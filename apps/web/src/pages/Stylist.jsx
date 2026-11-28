@@ -798,10 +798,7 @@ export default function Stylist() {
     }
 
     if (activeTab === 'match') {
-      if (!canAccessScheduler) {
-        setSelectedOutfitForDetail(null);
-        return;
-      }
+
 
       const activeDateStr = queryDate || (matchSelectedDay === 'today' ? todayStr : tomStr);
       const scheduledOutfit = (outfits || []).find(o => o.usage?.date === activeDateStr);
@@ -3357,27 +3354,7 @@ export default function Stylist() {
                     </section>
                   </TabsContent>
                   <TabsContent value="match">
-                    {!canAccessScheduler ? (
-                      <div className="bg-white rounded-[16px] border border-border shadow-sm p-8 sm:p-12 my-6 flex flex-col items-center text-center space-y-4 max-w-xl mx-auto">
-                        <div className="p-4 rounded-full bg-amber-500/10 text-amber-500">
-                          <Crown className="h-10 w-10" />
-                        </div>
-                        <h2 className="font-bold text-[22px] text-dark-brand">
-                          {t('stylist.dailySuggestion', { defaultValue: 'Daily Suggestions' })}
-                        </h2>
-                        <p className="text-[14px] font-semibold text-text-brand max-w-md leading-relaxed">
-                          {t('stylist.upgradeForDailySuggestionsDesc', { defaultValue: 'Upgrade to Manager or Professional to unlock Daily Suggestions.' })}
-                        </p>
-                        <div className="pt-2">
-                          <Button
-                            onClick={() => navigate('/pricing')}
-                            className="rounded-full px-6 py-2.5 font-bold"
-                          >
-                            {t('nav.pricing', { defaultValue: 'View Plans & Upgrade' })}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : selectedOutfitForDetail ? (
+                    selectedOutfitForDetail ? (
                       renderOutfitDetailPane()
                     ) : (
                       <>

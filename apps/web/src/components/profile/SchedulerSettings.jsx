@@ -156,10 +156,7 @@ export function SchedulerSettings() {
 
   const handlePushToggle = async (checked) => {
     if (busy) return;
-    if (checked && !canAccessScheduler) {
-      toast.error(t('common.upgradeToUse', { feature: t('common.features.scheduler') }));
-      return;
-    }
+
     setBusy(true);
     try {
       if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -230,10 +227,7 @@ export function SchedulerSettings() {
 
   const save = useCallback(async (overrides = {}) => {
     const targetEnabled = overrides.enabled !== undefined ? overrides.enabled : enabled;
-    if (targetEnabled && !canAccessScheduler) {
-      toast.error(t('common.upgradeToUse', { feature: t('common.features.scheduler') }));
-      return;
-    }
+
     setBusy(true);
     setSaved(false);
     try {
@@ -368,28 +362,15 @@ export function SchedulerSettings() {
         </div>
       </AccordionTrigger>
       <AccordionContent className="border-t border-border space-y-3 pt-4 pb-0 mt-3">
-        {!canAccessScheduler ? (
-          <div className="p-4 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start space-y-3">
-            <div className="font-semibold text-[14px] text-dark-brand">
-              {t('common.upgradeToUse', { feature: t('common.features.scheduler') })}
-            </div>
-            <div className="text-[12px] text-text-brand">
-              {t('profile.schedulerUpgradeDesc', { defaultValue: 'Daily outfit proposals and push alerts require a Manager or Professional subscription.' })}
-            </div>
-            <Button
-              size="sm"
-              onClick={() => navigate('/pricing')}
-              className="rounded-full"
-            >
-              {t('nav.pricing', { defaultValue: 'View Plans & Upgrade' })}
-            </Button>
-          </div>
-        ) : (
-          <>
         <div className="flex items-center justify-between gap-3 p-3 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start">
           <div className="space-y-1">
             <div className="font-semibold text-[14px] text-dark-brand">{t('profile.enableSchedulerProposals', { defaultValue: 'Enable Scheduler Proposals' })}</div>
-            <div className="text-[12px] text-text-brand font-semibold text-start">{t('profile.receivePushReminders', { defaultValue: 'Receive customized daily outfit proposals.' })}</div>
+            <div className="text-[12px] text-text-brand font-semibold text-start">
+              {t('profile.receivePushReminders', { defaultValue: 'Receive customized daily outfit proposals.' })}
+              <span className="block text-[11px] text-primary-brand mt-0.5 font-medium">
+                {t('profile.schedulerCreditNote', { defaultValue: 'Each daily proposal consumes 1 AI credit.' })}
+              </span>
+            </div>
           </div>
           <Switch
             checked={enabled}
@@ -663,8 +644,6 @@ export function SchedulerSettings() {
             </span>
           )}
         </div>
-        </>
-        )}
       </AccordionContent>
     </AccordionItem>
   );
