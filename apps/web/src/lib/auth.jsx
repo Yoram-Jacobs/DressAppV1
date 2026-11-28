@@ -61,11 +61,13 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const updateUserLocal = (patch) => {
-    const next = { ...(user || {}), ...patch };
-    setUser(next);
-    userStore.set(next);
-  };
+  const updateUserLocal = useCallback((patch) => {
+    setUser((prev) => {
+      const next = { ...(prev || {}), ...patch };
+      userStore.set(next);
+      return next;
+    });
+  }, []);
 
   return (
     <AuthContext.Provider

@@ -223,3 +223,50 @@ async def test_get_daily_proposal_returns_existing_without_credit_deduction():
         assert res["id"] == "prop_123"
         # deduct_user_credits must NOT have been called
         assert not mock_deduct.called
+
+
+@pytest.mark.anyio
+async def test_free_user_can_toggle_scheduler_settings_on_and_off():
+    """PATCH /users/me allows free users to enable and disable scheduler_settings & respect_occupation."""
+    from app.api.v1.users import update_me, UpdateUserIn
+
+    stored_user = {
+        "id": "u_free_toggle",
+        "email": "freetoggle@example.com",
+        "subscription": {"is_active": False, "plan_type": "free", "tier": "free"},
+        "scheduler_settings": {"enabled": True, "respect_occupation": True, "push_enabled": True},
+    }
+
+    async def fake_update_one(query, update_doc):
+        set_fields = update_doc.get("$set") or {}
+        for k, v in set_fields.items():
+            if k.startswith("scheduler_settings."):
+                sub_k = k.split(".", 1)[1]
+                stored_user["scheduler_settings"][sub_k] = v
+            else:
+                stored_user[k] = v
+
+    mock_db = MagicMock()
+    mock_db.users.update_one = AsyncMock(side_effect=fake_update_one)
+    mock_db.users.find_one = AsyncMock(side_effect=lambda q, proj=None: dict(stored_user))
+
+    with patch("app.api.v1.users.get_db", return_value=mock_db), \
+         patch("app.services.sync_service.broadcast_sync_event", new_callable=AsyncMock):
+
+        # Toggle respect_occupation OFF and push_enabled OFF while enabled is True
+        res1 = await update_me(
+            UpdateUserIn(scheduler_settings={"enabled": True, "respect_occupation": False, "push_enabled": False}),
+            user=dict(stored_user),
+        )
+        assert res1["scheduler_settings"]["enabled"] is True
+        assert res1["scheduler_settings"]["respect_occupation"] is False
+        assert res1["scheduler_settings"]["push_enabled"] is False
+
+        # Toggle enabled OFF
+        res2 = await update_me(
+            UpdateUserIn(scheduler_settings={"enabled": False, "respect_occupation": False, "push_enabled": False}),
+            user=dict(stored_user),
+        )
+        assert res2["scheduler_settings"]["enabled"] is False
+        assert res2["scheduler_settings"]["respect_occupation"] is False
+        assert res2["scheduler_settings"]["push_enabled"] is False

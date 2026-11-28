@@ -3164,9 +3164,6 @@ export default function Stylist() {
                       <TabsTrigger value="match" className="group inline-flex items-center gap-[7px] px-5 py-[11px] rounded-full text-[13px] font-bold text-[var(--text-color)] bg-transparent border-none shadow-none transition-all whitespace-nowrap hover:text-[var(--primary-color)] hover:bg-[var(--primary-shadow)] data-[state=active]:bg-[var(--primary-color)] data-[state=active]:text-white max-sm:flex-1 max-sm:justify-center max-sm:px-2.5 max-sm:py-2.5 max-sm:text-[11.5px]">
                         <CalendarCheck2 className="h-[15px] w-[15px] text-[var(--primary-color)] shrink-0 transition-all group-data-[state=active]:text-white" />
                         {t('stylist.dailySuggestion')}
-                        {!canAccessScheduler && (
-                          <Crown className="h-3.5 w-3.5 text-amber-500 ms-1 shrink-0" />
-                        )}
                       </TabsTrigger>
                     </TabsList>
                   </div>
@@ -3354,7 +3351,7 @@ export default function Stylist() {
                     </section>
                   </TabsContent>
                   <TabsContent value="match">
-                    selectedOutfitForDetail ? (
+                    {selectedOutfitForDetail ? (
                       renderOutfitDetailPane()
                     ) : (
                       <>

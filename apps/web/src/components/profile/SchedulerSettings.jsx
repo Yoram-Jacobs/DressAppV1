@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth';
-import { useTierLimits } from '@/hooks/useTierLimits';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
@@ -42,8 +40,6 @@ const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'satur
 export function SchedulerSettings() {
   const { t, i18n } = useTranslation();
   const { user, updateUserLocal } = useAuth();
-  const navigate = useNavigate();
-  const { canAccessScheduler } = useTierLimits();
 
   const [enabled, setEnabled] = useState(user?.scheduler_settings?.enabled || false);
   const [respectOccupation, setRespectOccupation] = useState(
@@ -67,17 +63,25 @@ export function SchedulerSettings() {
   const [tagDraft, setTagDraft] = useState('');
 
   const isDirtyRef = useRef(false);
+  const editVersionRef = useRef(0);
   const lastSavedJsonRef = useRef('');
+  const userRef = useRef(user);
+  userRef.current = user;
+
+  const markDirty = () => {
+    editVersionRef.current += 1;
+    isDirtyRef.current = true;
+  };
 
   // Sync state whenever user.scheduler_settings updates/loads
   useEffect(() => {
     if (!user?.scheduler_settings) return;
-    const sched = user.scheduler_settings;
-    const schedJson = JSON.stringify(sched);
-    // If local unsaved changes exist and this is not a response to our own save, preserve local edits
-    if (isDirtyRef.current && lastSavedJsonRef.current && schedJson !== lastSavedJsonRef.current) {
+    // Never overwrite unsaved local edits while a user toggle/edit or save is pending
+    if (isDirtyRef.current) {
       return;
     }
+    const sched = user.scheduler_settings;
+    const schedJson = JSON.stringify(sched);
     lastSavedJsonRef.current = schedJson;
     if (sched.enabled !== undefined) setEnabled(Boolean(sched.enabled));
     if (sched.respect_occupation !== undefined) setRespectOccupation(Boolean(sched.respect_occupation));
@@ -125,16 +129,19 @@ export function SchedulerSettings() {
           next.push(p);
         }
       });
-      isDirtyRef.current = true;
+      markDirty();
+      latestStateRef.current.selectedTags = next;
       return next;
     });
+    latestStateRef.current.tagDraft = '';
     setTagDraft('');
   };
 
   const removeTag = (tagToRemove) => {
     setSelectedTags(prev => {
       const next = prev.filter(t => t.toLowerCase() !== tagToRemove.toLowerCase());
-      isDirtyRef.current = true;
+      markDirty();
+      latestStateRef.current.selectedTags = next;
       return next;
     });
   };
@@ -142,6 +149,31 @@ export function SchedulerSettings() {
   const [pushEnabled, setPushEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  const latestStateRef = useRef({
+    enabled,
+    respectOccupation,
+    pushEnabled,
+    frequency,
+    weekday,
+    time,
+    styleOption,
+    customStyle,
+    selectedTags,
+    tagDraft,
+  });
+  latestStateRef.current = {
+    enabled,
+    respectOccupation,
+    pushEnabled,
+    frequency,
+    weekday,
+    time,
+    styleOption,
+    customStyle,
+    selectedTags,
+    tagDraft,
+  };
 
   useEffect(() => {
     if ('serviceWorker' in navigator && 'PushManager' in window) {
@@ -184,7 +216,22 @@ export function SchedulerSettings() {
           });
         }
         await api.subscribeWebPush(sub.toJSON());
+        latestStateRef.current.pushEnabled = true;
         setPushEnabled(true);
+        try {
+          const updated = await api.patchMe({
+            scheduler_settings: {
+              ...(userRef.current?.scheduler_settings || {}),
+              push_enabled: true,
+            },
+          });
+          if (updated) {
+            if (!isDirtyRef.current) {
+              lastSavedJsonRef.current = JSON.stringify(updated.scheduler_settings || {});
+            }
+            updateUserLocal(updated);
+          }
+        } catch { /* non-fatal if push subscription itself succeeded */ }
         toast.success(t('profile.pushSubscribed', { defaultValue: 'Push notifications enabled.' }));
       } else {
         const sub = await reg.pushManager.getSubscription();
@@ -192,7 +239,22 @@ export function SchedulerSettings() {
           await api.unsubscribeWebPush(sub.endpoint);
           await sub.unsubscribe();
         }
+        latestStateRef.current.pushEnabled = false;
         setPushEnabled(false);
+        try {
+          const updated = await api.patchMe({
+            scheduler_settings: {
+              ...(userRef.current?.scheduler_settings || {}),
+              push_enabled: false,
+            },
+          });
+          if (updated) {
+            if (!isDirtyRef.current) {
+              lastSavedJsonRef.current = JSON.stringify(updated.scheduler_settings || {});
+            }
+            updateUserLocal(updated);
+          }
+        } catch { /* ignore */ }
         toast.success(t('profile.pushUnsubscribed', { defaultValue: 'Push notifications disabled.' }));
       }
     } catch (err) {
@@ -226,14 +288,16 @@ export function SchedulerSettings() {
   };
 
   const save = useCallback(async (overrides = {}) => {
-    const targetEnabled = overrides.enabled !== undefined ? overrides.enabled : enabled;
+    const saveVersion = editVersionRef.current;
+    const curState = latestStateRef.current;
+    const curUser = userRef.current;
 
     setBusy(true);
     setSaved(false);
     try {
-      let currentTags = overrides.selectedTags !== undefined ? overrides.selectedTags : [...selectedTags];
-      const draft = overrides.tagDraft !== undefined ? overrides.tagDraft : tagDraft;
-      const currentStyleOption = overrides.styleOption !== undefined ? overrides.styleOption : styleOption;
+      let currentTags = overrides.selectedTags !== undefined ? overrides.selectedTags : [...curState.selectedTags];
+      const draft = overrides.tagDraft !== undefined ? overrides.tagDraft : curState.tagDraft;
+      const currentStyleOption = overrides.styleOption !== undefined ? overrides.styleOption : curState.styleOption;
 
       // If user typed in tagDraft without hitting Enter or +, capture it now
       if (currentStyleOption === 'tags' && draft && draft.trim()) {
@@ -243,25 +307,39 @@ export function SchedulerSettings() {
             currentTags.push(d);
           }
         });
+        latestStateRef.current.selectedTags = currentTags;
+        latestStateRef.current.tagDraft = '';
         setSelectedTags(currentTags);
         setTagDraft('');
       }
 
       const tagsStr = currentTags.join(', ');
-      const effectiveCustom = currentStyleOption === 'tags' ? tagsStr : (overrides.customStyle !== undefined ? overrides.customStyle : customStyle);
-      const effectiveDressFor = currentStyleOption === 'custom' ? effectiveCustom : currentStyleOption === 'tags' ? tagsStr : currentStyleOption;
-      const targetRespectOccupation = overrides.respectOccupation !== undefined ? overrides.respectOccupation : respectOccupation;
+      const effectiveCustom = currentStyleOption === 'tags'
+        ? tagsStr
+        : (overrides.customStyle !== undefined ? overrides.customStyle : curState.customStyle);
+      const effectiveDressFor = currentStyleOption === 'custom'
+        ? effectiveCustom
+        : currentStyleOption === 'tags'
+          ? tagsStr
+          : currentStyleOption;
+      const targetEnabled = overrides.enabled !== undefined ? overrides.enabled : curState.enabled;
+      const targetRespectOccupation = overrides.respectOccupation !== undefined ? overrides.respectOccupation : curState.respectOccupation;
+      const targetPushEnabled = overrides.pushEnabled !== undefined
+        ? overrides.pushEnabled
+        : (pushSupported ? curState.pushEnabled : Boolean(curUser?.scheduler_settings?.push_enabled));
 
       const schedPayload = {
-        ...(user?.scheduler_settings || {}),
-        enabled: overrides.enabled !== undefined ? overrides.enabled : enabled,
-        push_enabled: pushEnabled || Boolean(user?.scheduler_settings?.push_enabled),
-        frequency: overrides.frequency !== undefined ? overrides.frequency : frequency,
-        weekday: overrides.weekday !== undefined ? overrides.weekday : weekday,
-        time: overrides.time !== undefined ? overrides.time : time,
+        ...(curUser?.scheduler_settings || {}),
+        enabled: targetEnabled,
+        push_enabled: targetPushEnabled,
+        frequency: overrides.frequency !== undefined ? overrides.frequency : curState.frequency,
+        weekday: overrides.weekday !== undefined ? overrides.weekday : curState.weekday,
+        time: overrides.time !== undefined ? overrides.time : curState.time,
         style_option: currentStyleOption,
         custom_style: effectiveCustom,
-        selected_tags: currentStyleOption === 'tags' ? currentTags : (Array.isArray(user?.scheduler_settings?.selected_tags) ? user.scheduler_settings.selected_tags : []),
+        selected_tags: currentStyleOption === 'tags'
+          ? currentTags
+          : (Array.isArray(curUser?.scheduler_settings?.selected_tags) ? curUser.scheduler_settings.selected_tags : []),
         style_dress_for: effectiveDressFor,
         respect_occupation: targetRespectOccupation,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -271,14 +349,17 @@ export function SchedulerSettings() {
       const patchData = {
         scheduler_settings: schedPayload,
       };
-      if (user?.preferred_language !== activeLang) {
+      if (curUser?.preferred_language !== activeLang) {
         patchData.preferred_language = activeLang;
       }
 
       const updated = await api.patchMe(patchData);
-      lastSavedJsonRef.current = JSON.stringify(updated.scheduler_settings || schedPayload);
-      isDirtyRef.current = false;
-      updateUserLocal(updated);
+      // Only clear dirty state and sync back into user if no newer local toggle/edit occurred in flight
+      if (editVersionRef.current === saveVersion) {
+        lastSavedJsonRef.current = JSON.stringify(updated.scheduler_settings || schedPayload);
+        isDirtyRef.current = false;
+        updateUserLocal(updated);
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
       if (!overrides?.silent) {
@@ -291,13 +372,16 @@ export function SchedulerSettings() {
     } finally {
       setBusy(false);
     }
-  }, [user, enabled, pushEnabled, respectOccupation, frequency, weekday, time, styleOption, customStyle, selectedTags, tagDraft, updateUserLocal, t]);
+  }, [pushSupported, updateUserLocal, t, i18n.language]);
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
 
   useEffect(() => {
     const handleSaveFull = (e) => {
-      const isDirty = isDirtyRef.current || Boolean(tagDraft.trim());
+      const isDirty = isDirtyRef.current || Boolean(latestStateRef.current.tagDraft.trim());
       if (isDirty) {
-        const p = save({ silent: true });
+        const p = saveRef.current({ silent: true });
         if (e?.detail?.promises && Array.isArray(e.detail.promises)) {
           e.detail.promises.push(p);
         }
@@ -305,7 +389,7 @@ export function SchedulerSettings() {
     };
     window.addEventListener('dressapp:save-full-profile', handleSaveFull);
     return () => window.removeEventListener('dressapp:save-full-profile', handleSaveFull);
-  }, [save, tagDraft]);
+  }, []);
 
   const autoSaveTimerRef = useRef(null);
 
@@ -318,7 +402,7 @@ export function SchedulerSettings() {
 
     autoSaveTimerRef.current = setTimeout(() => {
       if (isDirtyRef.current) {
-        save({ silent: true });
+        saveRef.current({ silent: true });
       }
     }, 800);
 
@@ -327,18 +411,18 @@ export function SchedulerSettings() {
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [enabled, respectOccupation, frequency, weekday, time, styleOption, customStyle, selectedTags, save]);
+  }, [enabled, respectOccupation, frequency, weekday, time, styleOption, customStyle, selectedTags]);
 
   useEffect(() => {
     return () => {
-      if (isDirtyRef.current) {
-        save({ silent: true });
-      }
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
       }
+      if (isDirtyRef.current) {
+        saveRef.current({ silent: true });
+      }
     };
-  }, [save]);
+  }, []);
 
   return (
     <AccordionItem
@@ -375,7 +459,8 @@ export function SchedulerSettings() {
           <Switch
             checked={enabled}
             onCheckedChange={(val) => {
-              isDirtyRef.current = true;
+              markDirty();
+              latestStateRef.current.enabled = val;
               setEnabled(val);
             }}
             data-testid="scheduler-enabled-switch"
@@ -406,7 +491,8 @@ export function SchedulerSettings() {
               <Switch
                 checked={respectOccupation}
                 onCheckedChange={(val) => {
-                  isDirtyRef.current = true;
+                  markDirty();
+                  latestStateRef.current.respectOccupation = val;
                   setRespectOccupation(val);
                 }}
                 data-testid="scheduler-respect-occupation-switch"
@@ -418,7 +504,8 @@ export function SchedulerSettings() {
                 <Select
                   value={frequency}
                   onValueChange={(val) => {
-                    isDirtyRef.current = true;
+                    markDirty();
+                    latestStateRef.current.frequency = val;
                     setFrequency(val);
                   }}
                 >
@@ -437,7 +524,8 @@ export function SchedulerSettings() {
                   <Select
                     value={weekday}
                     onValueChange={(val) => {
-                      isDirtyRef.current = true;
+                      markDirty();
+                      latestStateRef.current.weekday = val;
                       setWeekday(val);
                     }}
                   >
@@ -459,8 +547,10 @@ export function SchedulerSettings() {
                   type="time"
                   value={time}
                   onChange={(e) => {
-                    isDirtyRef.current = true;
-                    setTime(e.target.value);
+                    const val = e.target.value;
+                    markDirty();
+                    latestStateRef.current.time = val;
+                    setTime(val);
                   }}
                 />
               </div>
@@ -471,7 +561,8 @@ export function SchedulerSettings() {
                 <Select
                   value={styleOption}
                   onValueChange={(val) => {
-                    isDirtyRef.current = true;
+                    markDirty();
+                    latestStateRef.current.styleOption = val;
                     setStyleOption(val);
                   }}
                 >
@@ -493,8 +584,10 @@ export function SchedulerSettings() {
                     id="s-custom-style"
                     value={customStyle}
                     onChange={(e) => {
-                      isDirtyRef.current = true;
-                      setCustomStyle(e.target.value);
+                      const val = e.target.value;
+                      markDirty();
+                      latestStateRef.current.customStyle = val;
+                      setCustomStyle(val);
                     }}
                     placeholder={t('profile.customStylePlaceholder', { defaultValue: 'e.g. Gym, Hiking, Church' })}
                   />
@@ -509,10 +602,11 @@ export function SchedulerSettings() {
                       value={tagDraft}
                       onChange={(e) => {
                         const val = e.target.value;
-                        isDirtyRef.current = true;
+                        markDirty();
                         if (val.includes(',')) {
                           addTag(val);
                         } else {
+                          latestStateRef.current.tagDraft = val;
                           setTagDraft(val);
                         }
                       }}

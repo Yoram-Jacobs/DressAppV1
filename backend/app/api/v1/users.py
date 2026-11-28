@@ -255,27 +255,6 @@ async def update_me(
             patch["cultural_context"], dict
         ) else patch["cultural_context"].model_dump()
 
-    # Free tier has no Schedule & push notifications
-    if "scheduler_settings" in patch and patch["scheduler_settings"] is not None:
-        sched_val = patch["scheduler_settings"]
-        sched_dict = sched_val if isinstance(sched_val, dict) else (getattr(sched_val, "model_dump", lambda: {})() or {})
-        if sched_dict.get("enabled") is True or sched_dict.get("push_enabled") is True:
-            sub = user.get("subscription") or {}
-            is_active = sub.get("is_active", False)
-            plan_type = sub.get("plan_type", "free")
-            tier = sub.get("tier", "free")
-            user_tier = "free"
-            if is_active and plan_type != "free":
-                if tier in ["pro", "manager"]:
-                    user_tier = "manager"
-                elif tier in ["business", "professional"]:
-                    user_tier = "professional"
-            if user_tier == "free":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Schedule & push notifications are only available on Manager or Professional tiers. Please upgrade your plan."
-                )
-
     # Embedded-document fields that must MERGE (not replace) so a
     # partial PATCH cannot wipe values the frontend wasn't aware of.
     _MERGEABLE_DICT_FIELDS = (
