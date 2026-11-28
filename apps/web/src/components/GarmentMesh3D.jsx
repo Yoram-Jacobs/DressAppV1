@@ -558,6 +558,395 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
  *      photo on top of the silhouette.
  */
 /**
+ * Heals narrow enclosed cutout transparency bites on light garment details (e.g. white
+ * sleeve stripes or piping that rembg eroded near outer borders) and trims only 1-2px
+ * semi-transparent studio background halo (< 215 alpha) on dark garments.
+ */
+export function healCutoutDetailNotches(rgba, w, h) {
+  if (!rgba || w < 8 || h < 8) return rgba;
+  const maxGap = Math.max(12, Math.round(h * 0.045));
+  const lumArr = new Float32Array(w * h);
+  let sumOpaqueLum = 0;
+  let cntOpaque = 0;
+  for (let p = 0; p < w * h; p++) {
+    const o = p * 4;
+    const lum = 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+    lumArr[p] = lum;
+    if (rgba[o + 3] >= 200) {
+      sumOpaqueLum += lum;
+      cntOpaque++;
+    }
+  }
+  const coreLum = cntOpaque > 0 ? sumOpaqueLum / cntOpaque : 128;
+
+  // Heal narrow vertical detail notches bounded immediately above & below by opaque garment
+  const healedAlpha = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) healedAlpha[p] = rgba[p * 4 + 3];
+  for (let x = 0; x < w; x++) {
+    let y = 0;
+    while (y < h) {
+      if (rgba[(y * w + x) * 4 + 3] < 190) {
+        const y0 = y;
+        while (y < h && rgba[(y * w + x) * 4 + 3] < 190) y++;
+        const y1 = y - 1;
+        const gapLen = y1 - y0 + 1;
+        if (
+          y0 > 0 &&
+          y1 < h - 1 &&
+          gapLen <= maxGap &&
+          rgba[((y0 - 1) * w + x) * 4 + 3] >= 150 &&
+          rgba[((y1 + 1) * w + x) * 4 + 3] >= 150
+        ) {
+          for (let yy = y0; yy <= y1; yy++) {
+            const p = yy * w + x;
+            const alp = rgba[p * 4 + 3];
+            if (lumArr[p] >= 190 && alp >= 2) {
+              healedAlpha[p] = 245;
+            }
+          }
+        }
+      } else {
+        y++;
+      }
+    }
+  }
+  for (let p = 0; p < w * h; p++) {
+    rgba[p * 4 + 3] = healedAlpha[p];
+  }
+
+  // Peel up to 2 passes of semi-transparent light studio halo (< 215 alpha) bordering dark garments
+  if (coreLum < 170) {
+    for (let pass = 0; pass < 2; pass++) {
+      const toZero = [];
+      for (let y = 0; y < h; y++) {
+        const row = y * w;
+        for (let x = 0; x < w; x++) {
+          const p = row + x;
+          const a = rgba[p * 4 + 3];
+          if (a < 20 || a >= 215) continue;
+          if (lumArr[p] <= coreLum + 55) continue;
+          const touchesBg =
+            x === 0 || x === w - 1 || y === 0 || y === h - 1 ||
+            rgba[(p - 1) * 4 + 3] < 32 ||
+            rgba[(p + 1) * 4 + 3] < 32 ||
+            rgba[(p - w) * 4 + 3] < 32 ||
+            rgba[(p + w) * 4 + 3] < 32;
+          if (touchesBg) toZero.push(p * 4 + 3);
+        }
+      }
+      if (toZero.length === 0) break;
+      for (let k = 0; k < toZero.length; k++) rgba[toZero[k]] = 0;
+    }
+  }
+  return rgba;
+}
+
+/**
+ * Extracts normalized 2D left/right sleeve wing UV envelopes (u, vTop, vBot) from a flat-lay top photo.
+ * Enables anatomical 3D sleeve UVs so shoulder/sleeve stripes and cuff prints wrap cleanly down arms.
+ */
+export function extractTopPhotoUvLayout(rgba, w, h) {
+  if (!rgba || w < 24 || h < 24) return null;
+  const lumAt = (x, y) => {
+    const o = (y * w + x) * 4;
+    return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+  };
+  const waistY0 = Math.floor(h * 0.55);
+  const waistY1 = Math.ceil(h * 0.90);
+  const waistXs = [];
+  for (let y = waistY0; y < waistY1; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      if (rgba[(row + x) * 4 + 3] >= 150) waistXs.push(x);
+    }
+  }
+  if (waistXs.length < 16) return null;
+  waistXs.sort((a, b) => a - b);
+  const uTorsoL = waistXs[Math.floor(waistXs.length * 0.02)] / w;
+  const uTorsoR = waistXs[Math.min(waistXs.length - 1, Math.floor(waistXs.length * 0.98))] / w;
+  const xSeamL = Math.round(uTorsoL * w);
+  const xSeamR = Math.round(uTorsoR * w);
+
+  let xMin = w;
+  let xMax = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      if (rgba[(row + x) * 4 + 3] >= 150) {
+        if (x < xMin) xMin = x;
+        if (x > xMax) xMax = x;
+      }
+    }
+  }
+  if (xMax <= xMin) return null;
+
+  const interpArr = (arr, t) => {
+    const idx = Math.max(0, Math.min(arr.length - 1, t * (arr.length - 1)));
+    const i0 = Math.floor(idx);
+    const i1 = Math.min(arr.length - 1, i0 + 1);
+    const f = idx - i0;
+    return arr[i0] * (1 - f) + arr[i1] * f;
+  };
+
+  const traceWing = (xStart, xEnd, step) => {
+    const cols = [];
+    for (let x = xStart; step > 0 ? x <= xEnd : x >= xEnd; x += step) {
+      let yt = -1;
+      for (let y = 0; y < h; y++) {
+        if (rgba[(y * w + x) * 4 + 3] >= 150) {
+          yt = y;
+          break;
+        }
+      }
+      if (yt < 0) continue;
+      let yb = yt;
+      const maxSearchY = Math.min(h - 1, Math.floor(h * 0.68));
+      for (let yy = yt + 1; yy <= maxSearchY; yy++) {
+        if (rgba[(yy * w + x) * 4 + 3] >= 150) {
+          yb = yy;
+        } else if (yy + 1 <= maxSearchY && rgba[((yy + 1) * w + x) * 4 + 3] >= 150) {
+          continue;
+        } else if (yy - yb > 3) {
+          break;
+        }
+      }
+      if (yb - yt >= 4) cols.push({ x, yt, yb, sp: yb - yt });
+    }
+    if (cols.length < 6) return null;
+
+    let bodySpan = 0;
+    for (let i = Math.max(2, Math.floor(cols.length / 3)); i < cols.length; i++) {
+      if (cols[i].sp > bodySpan) bodySpan = cols[i].sp;
+    }
+    if (bodySpan < 6) return null;
+    let endIdx = cols.length - 1;
+    while (endIdx > Math.floor(cols.length / 2) && cols[endIdx].sp < 0.45 * bodySpan) {
+      endIdx--;
+    }
+    const trimmed = cols.slice(0, endIdx + 1);
+    if (trimmed.length < 4) return null;
+
+    const uArr = trimmed.map((c) => c.x / w);
+    const vTopArr = trimmed.map((c) => 1.0 - c.yt / h);
+    const vBotArr = trimmed.map((c) => 1.0 - c.yb / h);
+    const spans = vTopArr.map((t, i) => t - vBotArr[i]);
+    const mid = Math.floor(spans.length / 2);
+    if (spans.length > 6) {
+      const slope = Math.max(0.001, Math.min(0.015, (spans[mid] - spans[spans.length - 2]) / Math.max(1, spans.length - 2 - mid)));
+      for (let i = mid - 1; i >= 0; i--) {
+        const expMax = spans[i + 1] + slope * 1.4;
+        if (spans[i] > expMax) {
+          spans[i] = expMax;
+          vBotArr[i] = vTopArr[i] - expMax;
+        }
+      }
+    }
+
+    // If a dark rolled seam rim sits immediately above a crisp light shoulder stripe, inset vTop
+    // slightly onto the stripe's leading edge so the 3D top ridge does not split stripes into eyelets.
+    const brightOffsets = [];
+    for (let i = Math.floor(trimmed.length / 4); i < trimmed.length; i++) {
+      const { x, yt, yb, sp } = trimmed[i];
+      const hi = Math.min(yb, yt + Math.max(8, Math.floor(0.28 * sp)));
+      if (hi - yt > 5 && lumAt(x, yt + 1) < 125) {
+        for (let k = 2; k <= Math.min(10, hi - yt); k++) {
+          if (lumAt(x, yt + k) >= 185) {
+            brightOffsets.push(k);
+            break;
+          }
+        }
+      }
+    }
+    if (brightOffsets.length >= Math.max(3, Math.floor(trimmed.length / 4))) {
+      brightOffsets.sort((a, b) => a - b);
+      const med = brightOffsets[Math.floor(brightOffsets.length / 2)];
+      const insetV = Math.min(6.5, med + 0.5) / h;
+      for (let i = 0; i < vTopArr.length; i++) {
+        vTopArr[i] -= insetV;
+      }
+    }
+
+    const SAMPLES = 33;
+    const u = new Array(SAMPLES);
+    const vTop = new Array(SAMPLES);
+    const vBot = new Array(SAMPLES);
+    for (let k = 0; k < SAMPLES; k++) {
+      const t = k / (SAMPLES - 1);
+      u[k] = interpArr(uArr, t);
+      vTop[k] = interpArr(vTopArr, t);
+      vBot[k] = interpArr(vBotArr, t);
+    }
+    return { u, vTop, vBot };
+  };
+
+  const left = (xSeamL - xMin) > w * 0.06 ? traceWing(xSeamL, xMin, -1) : null;
+  const right = (xMax - xSeamR) > w * 0.06 ? traceWing(xSeamR, xMax, 1) : null;
+  if (!left && !right) return null;
+  return { uTorsoL, uTorsoR, left, right };
+}
+
+/**
+ * Remaps short-sleeve arm UVs on canonical planar top_tshirt GLBs onto detected 2D sleeve wings
+ * using an anatomical sleeve-axis polar coordinate (theta around the arm ridge), preserving chest/torso UVs.
+ */
+export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout) {
+  if (!posAttr || !uvAttr || !layout) return false;
+  const count = posAttr.count;
+  if (count < 20) return false;
+
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  let maxAbsX = 0;
+  for (let i = 0; i < count; i++) {
+    const x = Math.abs(posAttr.getX(i));
+    const y = posAttr.getY(i);
+    if (y < yMin) yMin = y;
+    if (y > yMax) yMax = y;
+    if (x > maxAbsX) maxAbsX = x;
+  }
+  const heightY = Math.max(1e-4, yMax - yMin);
+  const yMid = yMin + 0.50 * heightY;
+  const ribLo = yMin + 0.30 * heightY;
+  const ribHi = yMin + 0.50 * heightY;
+  const ribXs = [];
+  for (let i = 0; i < count; i++) {
+    const y = posAttr.getY(i);
+    if (y >= ribLo && y <= ribHi) ribXs.push(Math.abs(posAttr.getX(i)));
+  }
+  ribXs.sort((a, b) => a - b);
+  const xTorsoHalf = ribXs.length ? ribXs[Math.floor(ribXs.length * 0.98)] : 0.18;
+  const xArmStart = Math.min(0.188, Math.max(0.140, Math.min(xTorsoHalf * 0.94, maxAbsX * 0.48)));
+
+  const interpTable = (arr, s) => {
+    const idx = Math.max(0, Math.min(arr.length - 1, s * (arr.length - 1)));
+    const i0 = Math.floor(idx);
+    const i1 = Math.min(arr.length - 1, i0 + 1);
+    const f = idx - i0;
+    return arr[i0] * (1 - f) + arr[i1] * f;
+  };
+
+  let modified = false;
+  for (const [sign, wing] of [[-1, layout.left], [1, layout.right]]) {
+    if (!wing) continue;
+    let innerMinY = Infinity, innerMaxY = -Infinity, innerSumZ = 0, innerCnt = 0;
+    let tipMaxX = -Infinity;
+    const armIndices = [];
+    for (let i = 0; i < count; i++) {
+      const sx = posAttr.getX(i) * sign;
+      const y = posAttr.getY(i);
+      if (sx > xArmStart && y > yMid) {
+        armIndices.push(i);
+        if (sx > tipMaxX) tipMaxX = sx;
+        if (sx < xArmStart + 0.035) {
+          if (y < innerMinY) innerMinY = y;
+          if (y > innerMaxY) innerMaxY = y;
+          innerSumZ += posAttr.getZ(i);
+          innerCnt++;
+        }
+      }
+    }
+    if (armIndices.length < 10 || innerCnt === 0) continue;
+    let outerMinY = Infinity, outerMaxY = -Infinity, outerSumZ = 0, outerCnt = 0;
+    for (const i of armIndices) {
+      const sx = posAttr.getX(i) * sign;
+      if (sx > tipMaxX - 0.025) {
+        const y = posAttr.getY(i);
+        if (y < outerMinY) outerMinY = y;
+        if (y > outerMaxY) outerMaxY = y;
+        outerSumZ += posAttr.getZ(i);
+        outerCnt++;
+      }
+    }
+    if (outerCnt === 0) continue;
+
+    const p0x = sign * (xArmStart + 0.008);
+    const p0y = 0.5 * (innerMinY + innerMaxY);
+    const p1x = sign * (tipMaxX - 0.008);
+    const p1y = 0.5 * (outerMinY + outerMaxY);
+    const ax = p1x - p0x;
+    const ay = p1y - p0y;
+    const axisLen = Math.max(1e-4, Math.hypot(ax, ay));
+    const ux = ax / axisLen;
+    const uy = ay / axisLen;
+    const nx = sign > 0 ? -uy : uy;
+    const ny = sign > 0 ? ux : -ux;
+
+    const NBINS = 13;
+    const pcBins = new Float64Array(NBINS);
+    const zcBins = new Float64Array(NBINS);
+    for (let bi = 0; bi < NBINS; bi++) {
+      const sb = bi / (NBINS - 1);
+      const perps = [];
+      const zs = [];
+      for (let i = 0; i < count; i++) {
+        const x = posAttr.getX(i);
+        const y = posAttr.getY(i);
+        if (x * sign <= xArmStart * 0.90 || y < innerMinY - 0.075) continue;
+        const dx = x - p0x;
+        const dy = y - p0y;
+        const s = (dx * ux + dy * uy) / axisLen;
+        if (Math.abs(s - sb) < 0.14) {
+          perps.push(dx * nx + dy * ny);
+          zs.push(posAttr.getZ(i));
+        }
+      }
+      if (perps.length > 0) {
+        perps.sort((a, b) => a - b);
+        zs.sort((a, b) => a - b);
+        pcBins[bi] = 0.5 * (perps[Math.floor(perps.length * 0.96)] + perps[Math.floor(perps.length * 0.04)]);
+        zcBins[bi] = 0.5 * (zs[Math.floor(zs.length * 0.96)] + zs[Math.floor(zs.length * 0.04)]);
+      } else if (bi > 0) {
+        pcBins[bi] = pcBins[bi - 1];
+        zcBins[bi] = zcBins[bi - 1];
+      }
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      const pcN = Float64Array.from(pcBins);
+      const zcN = Float64Array.from(zcBins);
+      for (let bi = 1; bi < NBINS - 1; bi++) {
+        pcN[bi] = 0.25 * pcBins[bi - 1] + 0.5 * pcBins[bi] + 0.25 * pcBins[bi + 1];
+        zcN[bi] = 0.25 * zcBins[bi - 1] + 0.5 * zcBins[bi] + 0.25 * zcBins[bi + 1];
+      }
+      pcBins.set(pcN);
+      zcBins.set(zcN);
+    }
+
+    for (let i = 0; i < count; i++) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      const z = posAttr.getZ(i);
+      const sx = x * sign;
+      if (sx <= xArmStart * 0.88 || y < innerMinY - 0.080) continue;
+      const dx = x - p0x;
+      const dy = y - p0y;
+      const s = (dx * ux + dy * uy) / axisLen;
+      if (s < -0.10 || s > 1.25) continue;
+      const wBlend = Math.max(0, Math.min(1, (sx - xArmStart * 0.88) / (xArmStart * 0.24)));
+      if (wBlend <= 0.001) continue;
+      const sc = Math.max(0, Math.min(1, s));
+      const pc = interpTable(pcBins, sc);
+      const zc = interpTable(zcBins, sc);
+      const dp = (dx * nx + dy * ny) - pc;
+      const dz = Math.abs(z - zc);
+      const theta = Math.atan2(dz, dp);
+      const rho = Math.min(0.985, theta / Math.PI);
+      const uNew = interpTable(wing.u, sc);
+      const vt = interpTable(wing.vTop, sc);
+      const vb = interpTable(wing.vBot, sc);
+      const vNew = vt * (1.0 - rho) + vb * rho;
+      uvAttr.setXY(
+        i,
+        uvAttr.getX(i) * (1.0 - wBlend) + uNew * wBlend,
+        uvAttr.getY(i) * (1.0 - wBlend) + vNew * wBlend
+      );
+      modified = true;
+    }
+  }
+  if (modified) uvAttr.needsUpdate = true;
+  return modified;
+}
+
+/**
  * Fills transparent canvas margins with clean edge fabric (sampling 2px inside seam)
  * and smoothly bridges interior underarm gaps. NEVER mirrors interior graphics!
  */
@@ -585,34 +974,18 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
     };
 
     const ALPHA_ON = 120;
-    // Pre-clean any residual white/light-gray studio shadow rim adjacent to transparent gaps/margins
-    // on solid non-light garments so sleeve-to-torso slits and bottom hems never retain bright jagged outlines!
+    // Only strip 1-2px semi-transparent (< 175) white/light-gray studio anti-aliasing fringe adjacent
+    // to transparent background. Never touch opaque (>= 175) logos, sleeve stripes, trims, or piping!
     if (domLum < 165) {
-      // Seed trapped opaque white studio backdrop slits between sleeves & torso (flanks / lower hem)
-      if (domLum < 140) {
-        for (let cy = 0; cy < H; cy++) {
-          const row = cy * W;
-          for (let cx = 0; cx < W; cx++) {
-            if (cx >= W * 0.28 && cx <= W * 0.72 && cy <= H * 0.78) continue;
-            const o = (row + cx) * 4;
-            if (px[o + 3] < ALPHA_ON) continue;
-            const r = px[o], g = px[o + 1], b = px[o + 2];
-            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-            const ch = Math.max(r, g, b) - Math.min(r, g, b);
-            if (lum > Math.max(200, domLum + 115) && ch <= 25) {
-              px[o + 3] = 0;
-            }
-          }
-        }
-      }
-      for (let pass = 0; pass < 28; pass++) {
+      for (let pass = 0; pass < 2; pass++) {
         const toClear = [];
         for (let cy = 0; cy < H; cy++) {
           const row = cy * W;
           for (let cx = 0; cx < W; cx++) {
             const p = row + cx;
             const o = p * 4;
-            if (px[o + 3] < ALPHA_ON) continue;
+            const alpha = px[o + 3];
+            if (alpha < ALPHA_ON || alpha >= 175) continue;
             const nearTrans =
               cx <= 1 || cx >= W - 2 || cy <= 1 || cy >= H - 2 ||
               px[(p - 1) * 4 + 3] < ALPHA_ON ||
@@ -623,7 +996,7 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
             const r = px[o], g = px[o + 1], b = px[o + 2];
             const lum = 0.299 * r + 0.587 * g + 0.114 * b;
             const ch = Math.max(r, g, b) - Math.min(r, g, b);
-            if (lum > domLum + 36 && ch <= 35) {
+            if (lum > domLum + 45 && ch <= 32) {
               toClear.push(o + 3);
             }
           }
@@ -807,8 +1180,8 @@ async function fetchAndCropTexture(url, patterned = false) {
     if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
     return null;
   }
-  // Cap the working resolution: keeps flood-fill / mask analysis fast, reduces main-thread blocking, and keeps GPU memory small
-  const MAX_SIDE = 384;
+  // Cap working resolution high enough to keep chest logos & multi-stripes sharp without blowing GPU memory
+  const MAX_SIDE = 768;
   const downScale = Math.min(1, MAX_SIDE / Math.max(srcW, srcH));
   const w = Math.max(1, Math.round(srcW * downScale));
   const h = Math.max(1, Math.round(srcH * downScale));
@@ -888,10 +1261,12 @@ async function fetchAndCropTexture(url, patterned = false) {
       if (Math.hypot(r - bgR, g - bgG, b - bgB) < 22 && r > 238 && g > 238 && b > 238) return true;
       return r > 246 && g > 246 && b > 246;
     };
+    healCutoutDetailNotches(data, w, h);
     bgMask = new Uint8Array(w * h);
     for (let p = 0; p < w * h; p++) {
-      // Treat semi-transparent cutout fringe / ghost shards (< 110 alpha) as background
-      if (data[p * 4 + 3] < 110) bgMask[p] = 1;
+      // Preserve semi-alpha detail edges (>= 32) so thin white logos and sleeve stripes survive;
+      // healCutoutDetailNotches already healed enclosed stripe bites and stripped 1-2px bright studio AA halo.
+      if (data[p * 4 + 3] < 32) bgMask[p] = 1;
     }
     if (isLightBg) {
       const stack = new Int32Array(w * h);
@@ -1029,41 +1404,39 @@ async function fetchAndCropTexture(url, patterned = false) {
           (altTransitionsPerRow >= 3.2 && lightCoreFrac >= 0.14 && darkCoreFrac >= 0.14);
 
         const coreChroma = Math.max(coreR, coreG, coreB) - Math.min(coreR, coreG, coreB);
-        // Strip light-gray/white studio background pockets & cast drop-shadows on solid non-white garments
-        // (NEVER on zebra print, striped, or multi-tone patterned garments where white is part of the fabric!)
-        if (!isMultiTonePattern && (coreLum < 180 || coreChroma > 24)) {
+        // Strip trapped bright studio background pockets between sleeves & torso on non-cutout photos
+        // ONLY inside enclosed underarm flank zones (never across sleeve stripes or chest logos).
+        if (!alreadyCutout && !isMultiTonePattern && (coreLum < 180 || coreChroma > 24)) {
+          const flankYMin = Math.floor(h * 0.28);
+          const flankYMax = Math.ceil(h * 0.85);
+          const flankLXMin = Math.floor(w * 0.16);
+          const flankLXMax = Math.ceil(w * 0.42);
+          const flankRXMin = Math.floor(w * 0.58);
+          const flankRXMax = Math.ceil(w * 0.84);
+          const inFlankZone = (x, y) =>
+            y >= flankYMin && y <= flankYMax &&
+            ((x >= flankLXMin && x <= flankLXMax) || (x >= flankRXMin && x <= flankRXMax));
           const isStudioFringe = (p) => {
             const o = p * 4;
             const r = data[o], g = data[o + 1], b = data[o + 2];
             const lum = 0.299 * r + 0.587 * g + 0.114 * b;
             const chroma = Math.max(r, g, b) - Math.min(r, g, b);
             const distCore = Math.hypot(r - coreR, g - coreG, b - coreB);
-            return (
-              (lum >= 200 && chroma <= 36 && distCore > 44) ||
-              (lum >= Math.max(106, coreLum + 36) && chroma <= 30 && distCore > 40)
-            );
+            return lum >= 220 && chroma <= 26 && distCore > 50;
           };
           const fQueue = new Int32Array(w * h);
           let fHead = 0;
           let fTail = 0;
-          for (let y = 0; y < h; y++) {
-            for (let x = 0; x < w; x++) {
+          for (let y = flankYMin; y <= Math.min(h - 1, flankYMax); y++) {
+            for (let x = flankLXMin; x <= Math.min(w - 1, flankRXMax); x++) {
+              if (!inFlankZone(x, y)) continue;
               const p = y * w + x;
               if (bgMask[p]) continue;
-              let touchesBg = x <= 1 || x >= w - 2 || y <= 1 || y >= h - 2;
-              if (!touchesBg) {
-                for (let dy = -2; dy <= 2 && !touchesBg; dy++) {
-                  const ny = y + dy;
-                  if (ny < 0 || ny >= h) continue;
-                  for (let dx = -2; dx <= 2; dx++) {
-                    const nx = x + dx;
-                    if (nx >= 0 && nx < w && bgMask[ny * w + nx]) {
-                      touchesBg = true;
-                      break;
-                    }
-                  }
-                }
-              }
+              const touchesBg =
+                (x > 0 && bgMask[p - 1]) ||
+                (x < w - 1 && bgMask[p + 1]) ||
+                (y > 0 && bgMask[p - w]) ||
+                (y < h - 1 && bgMask[p + w]);
               if (touchesBg && isStudioFringe(p)) {
                 bgMask[p] = 1;
                 fQueue[fTail++] = p;
@@ -1074,18 +1447,14 @@ async function fetchAndCropTexture(url, patterned = false) {
             const p = fQueue[fHead++];
             const x = p % w;
             const y = (p - x) / w;
-            for (let dy = -1; dy <= 1; dy++) {
+            for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+              const nx = x + dx;
               const ny = y + dy;
-              if (ny < 0 || ny >= h) continue;
-              for (let dx = -1; dx <= 1; dx++) {
-                if (dx === 0 && dy === 0) continue;
-                const nx = x + dx;
-                if (nx < 0 || nx >= w) continue;
-                const np = ny * w + nx;
-                if (!bgMask[np] && isStudioFringe(np)) {
-                  bgMask[np] = 1;
-                  fQueue[fTail++] = np;
-                }
+              if (nx < 0 || nx >= w || ny < 0 || ny >= h || !inFlankZone(nx, ny)) continue;
+              const np = ny * w + nx;
+              if (!bgMask[np] && isStudioFringe(np)) {
+                bgMask[np] = 1;
+                fQueue[fTail++] = np;
               }
             }
           }
@@ -1157,18 +1526,19 @@ async function fetchAndCropTexture(url, patterned = false) {
       }
     }
 
-    // 2. Trim the 1-2px semi-transparent halo that cut-outs carry (white catalog fringe)
-    for (let pass = 0; pass < 2; pass++) {
+    // 2. Trim only 1 pass of semi-transparent light fringe (< 200 alpha) without chewing into opaque details
+    for (let pass = 0; pass < 1; pass++) {
       const kill = [];
       for (let y = 0; y < cropH; y++) {
         for (let x = 0; x < cropW; x++) {
           const p = y * cropW + x;
-          if (eData[p * 4 + 3] === 0) continue;
+          const alpha = eData[p * 4 + 3];
+          if (alpha === 0 || alpha >= 200) continue;
           const left = x > 0 ? eData[(p - 1) * 4 + 3] : 255;
           const right = x < cropW - 1 ? eData[(p + 1) * 4 + 3] : 255;
           const up = y > 0 ? eData[(p - cropW) * 4 + 3] : 255;
           const down = y < cropH - 1 ? eData[(p + cropW) * 4 + 3] : 255;
-          if (Math.min(left, right, up, down) < 96) kill.push(p);
+          if (Math.min(left, right, up, down) < 64) kill.push(p);
         }
       }
       for (let k = 0; k < kill.length; k++) {
@@ -1176,188 +1546,139 @@ async function fetchAndCropTexture(url, patterned = false) {
       }
     }
 
-    // 3. Per-row edge despill & light-fringe trim: compares outer 15% of each span against
-    // adjacent interior fabric (15%..28% inward) to strip remaining gray/white cutout rims
-    // and replace the outermost 4 edge pixels' RGB with clean local fabric color.
-    // Skip for multi-tone/high-contrast patterns (zebra print, bold stripes, plaid) where
-    // an outer white stripe next to an inner black stripe is part of the pattern, not a studio rim!
+    // 3. Per-row edge despill & light-fringe trim: clean only 1-2px of semi-transparent (< 210) AA studio fringe
+    // without ever eroding opaque stripes, collar piping, or trims.
     if (!isMultiTonePattern) {
       for (let y = 0; y < cropH; y++) {
         const row = y * cropW;
         let x = 0;
         while (x < cropW) {
-          while (x < cropW && eData[(row + x) * 4 + 3] < 110) x++;
+          while (x < cropW && eData[(row + x) * 4 + 3] < 32) x++;
           if (x >= cropW) break;
           const a = x;
-          while (x < cropW && eData[(row + x) * 4 + 3] >= 110) x++;
+          while (x < cropW && eData[(row + x) * 4 + 3] >= 32) x++;
           const b = x - 1;
           const span = b - a + 1;
           if (span < 16) continue;
 
-          const d0 = Math.max(3, Math.min(14, Math.floor(span * 0.14)));
-          const d1 = Math.max(d0 + 2, Math.min(24, Math.floor(span * 0.28)));
+          const d0 = Math.min(2, Math.floor(span * 0.05));
+          const d1 = Math.max(d0 + 2, Math.min(18, Math.floor(span * 0.22)));
 
-          // Left interior reference
           let lR = 0, lG = 0, lB = 0, lN = 0;
           for (let cx = a + d0; cx <= Math.min(b, a + d1); cx++) {
             const o = (row + cx) * 4;
-            if (eData[o + 3] >= 180) {
+            if (eData[o + 3] >= 200) {
               lR += eData[o]; lG += eData[o + 1]; lB += eData[o + 2]; lN++;
             }
           }
-          // Right interior reference
           let rR = 0, rG = 0, rB = 0, rN = 0;
           for (let cx = Math.max(a, b - d1); cx <= b - d0; cx++) {
             const o = (row + cx) * 4;
-            if (eData[o + 3] >= 180) {
+            if (eData[o + 3] >= 200) {
               rR += eData[o]; rG += eData[o + 1]; rB += eData[o + 2]; rN++;
             }
           }
 
-          let newA = a;
           if (lN > 0) {
             lR /= lN; lG /= lN; lB /= lN;
             const lLum = 0.299 * lR + 0.587 * lG + 0.114 * lB;
             const lChroma = Math.max(lR, lG, lB) - Math.min(lR, lG, lB);
             for (let cx = a; cx < a + d0; cx++) {
               const o = (row + cx) * 4;
+              if (eData[o + 3] >= 210) break;
               const r = eData[o], g = eData[o + 1], bl = eData[o + 2];
               const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
               const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
-              if (lum - lLum > 24 && ch <= lChroma + 14) {
+              if (lum - lLum > 28 && ch <= lChroma + 14) {
                 eData[o + 3] = 0;
-                newA = cx + 1;
               } else {
                 break;
               }
             }
-            for (let cx = newA; cx <= Math.min(b, newA + 4); cx++) {
-              const o = (row + cx) * 4;
-              const lum = 0.299 * eData[o] + 0.587 * eData[o + 1] + 0.114 * eData[o + 2];
-              if (lum - lLum > 14) {
-                eData[o] = Math.round(lR);
-                eData[o + 1] = Math.round(lG);
-                eData[o + 2] = Math.round(lB);
-              }
-            }
           }
 
-          let newB = b;
           if (rN > 0) {
             rR /= rN; rG /= rN; rB /= rN;
             const rLum = 0.299 * rR + 0.587 * rG + 0.114 * rB;
             const rChroma = Math.max(rR, rG, rB) - Math.min(rR, rG, rB);
             for (let cx = b; cx > b - d0; cx--) {
               const o = (row + cx) * 4;
+              if (eData[o + 3] >= 210) break;
               const r = eData[o], g = eData[o + 1], bl = eData[o + 2];
               const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
               const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
-              if (lum - rLum > 24 && ch <= rChroma + 14) {
+              if (lum - rLum > 28 && ch <= rChroma + 14) {
                 eData[o + 3] = 0;
-                newB = cx - 1;
               } else {
                 break;
-              }
-            }
-            for (let cx = Math.max(newA, newB - 4); cx <= newB; cx++) {
-              const o = (row + cx) * 4;
-              const lum = 0.299 * eData[o] + 0.587 * eData[o + 1] + 0.114 * eData[o + 2];
-              if (lum - rLum > 14) {
-                eData[o] = Math.round(rR);
-                eData[o + 1] = Math.round(rG);
-                eData[o + 2] = Math.round(rB);
               }
             }
           }
         }
       }
 
-      // 3b. Per-column vertical bottom & top drop-shadow despill:
-      // Studio catalog cutouts (e.g. blazers, shirts) often retain a soft gray cast shadow
-      // hanging beneath the bottom hem and sleeve cuffs, which horizontal row-despill cannot see.
+      // 3b. Per-column vertical bottom & top semi-transparent AA fringe cleanup (max 2px, never opaque features)
       for (let x = 0; x < cropW; x++) {
         let y = 0;
         while (y < cropH) {
-          while (y < cropH && eData[(y * cropW + x) * 4 + 3] < 110) y++;
+          while (y < cropH && eData[(y * cropW + x) * 4 + 3] < 32) y++;
           if (y >= cropH) break;
           const aY = y;
-          while (y < cropH && eData[(y * cropW + x) * 4 + 3] >= 110) y++;
+          while (y < cropH && eData[(y * cropW + x) * 4 + 3] >= 32) y++;
           const bY = y - 1;
           const spanY = bY - aY + 1;
           if (spanY < 16) continue;
 
-          const d0Y = Math.max(3, Math.min(16, Math.floor(spanY * 0.14)));
-          const d1Y = Math.max(d0Y + 2, Math.min(28, Math.floor(spanY * 0.28)));
+          const d0Y = Math.min(2, Math.floor(spanY * 0.05));
+          const d1Y = Math.max(d0Y + 2, Math.min(18, Math.floor(spanY * 0.22)));
 
-          // Top interior reference
           let tR = 0, tG = 0, tB = 0, tN = 0;
           for (let cy = aY + d0Y; cy <= Math.min(bY, aY + d1Y); cy++) {
             const o = (cy * cropW + x) * 4;
-            if (eData[o + 3] >= 180) {
+            if (eData[o + 3] >= 200) {
               tR += eData[o]; tG += eData[o + 1]; tB += eData[o + 2]; tN++;
             }
           }
-          // Bottom interior reference
           let bR = 0, bG = 0, bB = 0, bN = 0;
           for (let cy = Math.max(aY, bY - d1Y); cy <= bY - d0Y; cy++) {
             const o = (cy * cropW + x) * 4;
-            if (eData[o + 3] >= 180) {
+            if (eData[o + 3] >= 200) {
               bR += eData[o]; bG += eData[o + 1]; bB += eData[o + 2]; bN++;
             }
           }
 
-          let newAY = aY;
           if (tN > 0) {
             tR /= tN; tG /= tN; tB /= tN;
             const tLum = 0.299 * tR + 0.587 * tG + 0.114 * tB;
             const tChroma = Math.max(tR, tG, tB) - Math.min(tR, tG, tB);
             for (let cy = aY; cy < aY + d0Y; cy++) {
               const o = (cy * cropW + x) * 4;
+              if (eData[o + 3] >= 210) break;
               const r = eData[o], g = eData[o + 1], bl = eData[o + 2];
               const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
               const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
-              if (lum - tLum > 22 && ch <= tChroma + 14) {
+              if (lum - tLum > 26 && ch <= tChroma + 14) {
                 eData[o + 3] = 0;
-                newAY = cy + 1;
               } else {
                 break;
               }
             }
-            for (let cy = newAY; cy <= Math.min(bY, newAY + 3); cy++) {
-              const o = (cy * cropW + x) * 4;
-              const lum = 0.299 * eData[o] + 0.587 * eData[o + 1] + 0.114 * eData[o + 2];
-              if (lum - tLum > 14) {
-                eData[o] = Math.round(tR);
-                eData[o + 1] = Math.round(tG);
-                eData[o + 2] = Math.round(tB);
-              }
-            }
           }
 
-          let newBY = bY;
           if (bN > 0) {
             bR /= bN; bG /= bN; bB /= bN;
             const bLum = 0.299 * bR + 0.587 * bG + 0.114 * bB;
             const bChroma = Math.max(bR, bG, bB) - Math.min(bR, bG, bB);
             for (let cy = bY; cy > bY - d0Y; cy--) {
               const o = (cy * cropW + x) * 4;
+              if (eData[o + 3] >= 210) break;
               const r = eData[o], g = eData[o + 1], bl = eData[o + 2];
               const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
               const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
-              if (lum - bLum > 22 && ch <= bChroma + 14) {
+              if (lum - bLum > 26 && ch <= bChroma + 14) {
                 eData[o + 3] = 0;
-                newBY = cy - 1;
               } else {
                 break;
-              }
-            }
-            for (let cy = Math.max(newAY, newBY - 4); cy <= newBY; cy++) {
-              const o = (cy * cropW + x) * 4;
-              const lum = 0.299 * eData[o] + 0.587 * eData[o + 1] + 0.114 * eData[o + 2];
-              if (lum - bLum > 14) {
-                eData[o] = Math.round(bR);
-                eData[o + 1] = Math.round(bG);
-                eData[o + 2] = Math.round(bB);
               }
             }
           }
@@ -1406,6 +1727,7 @@ async function fetchAndCropTexture(url, patterned = false) {
   texture.generateMipmaps = true;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
 
   const aspect = finalCropW / finalCropH;
@@ -1413,14 +1735,17 @@ async function fetchAndCropTexture(url, patterned = false) {
 
   let solidU = 0.5;
   let solidV = 0.5;
-  // Footwear photo layout: locate each shoe silhouette (column runs of opaque pixels)
-  // so every foot samples only inside its own shoe in the photo.
+  // Footwear & top sleeve photo layouts: locate silhouette wings & shoes before edge padding
   const effW = finalCropW;
   const effH = finalCropH;
   let shoeLayout = { mode: aspect > 1.25 ? 'side' : 'top', toeLeft: true, boxes: null, box: null };
+  let topUvLayout = null;
   try {
     const layoutData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
     shoeLayout = extractShoePhotoLayout(layoutData, effW, effH);
+    if (hasSleeves) {
+      topUvLayout = extractTopPhotoUvLayout(layoutData, effW, effH);
+    }
   } catch {
     // Keep default layout
   }
@@ -1506,6 +1831,7 @@ async function fetchAndCropTexture(url, patterned = false) {
     filledTexture.generateMipmaps = true;
     filledTexture.minFilter = THREE.LinearMipmapLinearFilter;
     filledTexture.magFilter = THREE.LinearFilter;
+    filledTexture.anisotropy = 4;
     filledTexture.needsUpdate = true;
   } catch {
     filledTexture = null;
@@ -1522,6 +1848,7 @@ async function fetchAndCropTexture(url, patterned = false) {
   opaqueTexture.colorSpace = THREE.SRGBColorSpace;
   opaqueTexture.wrapS = THREE.ClampToEdgeWrapping;
   opaqueTexture.wrapT = THREE.ClampToEdgeWrapping;
+  opaqueTexture.anisotropy = 4;
   opaqueTexture.needsUpdate = true;
 
   // Silhouette mask (grid resolution) + colour statistics for the silhouette shell builder:
@@ -1566,6 +1893,7 @@ async function fetchAndCropTexture(url, patterned = false) {
     fillCanvas: fillCanvas || cropCanvas,
     shellMask,
     canvasStats,
+    topUvLayout,
     shoeLayout: { ...shoeLayout, solidU, solidV },
     bounds: {
       uMin: 0,
@@ -1590,6 +1918,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
     aspect: 1.0,
     solidU: 0.5,
     solidV: 0.5,
+    topUvLayout: null,
     backTexture: null,
     backSource: null,
     sideProfile: null,
@@ -1610,6 +1939,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
         aspect: 1.0,
         solidU: 0.5,
         solidV: 0.5,
+        topUvLayout: null,
         backTexture: null,
         backSource: null,
         sideProfile: null,
@@ -1687,6 +2017,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
               aspect: 1.0,
               solidU: 0.5,
               solidV: 0.5,
+              topUvLayout: null,
               backTexture: null,
               backSource: null,
               sideProfile: null,
@@ -3467,6 +3798,7 @@ function GarmentTemplateMeshInner({
   fallbackGeometry = null,
   heelGeometry = null,
   hardwareGeometry = null,
+  topUvLayout = null,
 }) {
   const gltf = useGLTF(url, '/draco/');
 
@@ -3970,6 +4302,9 @@ function GarmentTemplateMeshInner({
             }
             geo.setAttribute('uv', new THREE.BufferAttribute(fallbackUvs, 2));
           }
+          if (templateId === 'top_tshirt' && topUvLayout && (topUvLayout.left || topUvLayout.right) && geo.attributes.uv) {
+            remapTopTshirtSleeveUvs(pos, geo.attributes.uv, topUvLayout);
+          }
         }
       }
     }
@@ -4151,7 +4486,7 @@ function GarmentTemplateMeshInner({
     }
 
     return geo;
-  }, [gltf, fallbackGeometry, morphField, morphInfluences, layerOffset, extraLayerOffset, rawSlot, garmentText, isMale, hasBottom, hasOuterwear, shellFit, fitProfile, templateId, texture, backTexture]);
+  }, [gltf, fallbackGeometry, morphField, morphInfluences, layerOffset, extraLayerOffset, rawSlot, garmentText, isMale, hasBottom, hasOuterwear, shellFit, fitProfile, templateId, texture, backTexture, topUvLayout]);
 
   const materials = useMemo(() => {
     const hasFrontTex = Boolean(texture);
@@ -4287,6 +4622,7 @@ export function GarmentMeshCore({
     aspect = 1.0,
     solidU = 0.5,
     solidV = 0.5,
+    topUvLayout = null,
     shoeLayout = null,
     shellMask = null,
     backTexture = null,
@@ -4761,6 +5097,7 @@ export function GarmentMeshCore({
         templateId={matchedTemplateId}
         texture={['glasses', 'necktie'].includes(rawSlot) ? (texture || opaqueTexture || filledTexture) : (filledTexture || opaqueTexture || texture)}
         backTexture={backTexture}
+        topUvLayout={topUvLayout}
         dominantColor={dominantColor}
         pbrProps={pbrProps}
         renderOrder={renderOrder}
@@ -4817,6 +5154,7 @@ export function GarmentMeshCore({
         templateId={matchedTemplateId}
         texture={['glasses', 'necktie'].includes(rawSlot) ? (texture || opaqueTexture || filledTexture) : (filledTexture || opaqueTexture || texture)}
         backTexture={backTexture}
+        topUvLayout={topUvLayout}
         dominantColor={dominantColor}
         pbrProps={pbrProps}
         renderOrder={renderOrder}
