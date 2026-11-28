@@ -146,14 +146,14 @@ function makeMockShoeWithCylinder() {
 }
 
 describe('Closed low-profile slip-on footwear retraction & cylinder removal', () => {
-  test('keeps avatar foot Z unshifted and comfortably fitted inside slip-on/loafer while keeping bare ankles visible', () => {
+  test('leaves real avatar foot & ankle completely unshifted and un-cramped inside closed low-profile shoes', () => {
     const pts = [
-      [0.155, 0.072, 0.070], // 0: midfoot/instep -> tucks below expanded leather upper
+      [0.155, 0.072, 0.070], // 0: midfoot/instep
       [0.148, 0.048, 0.105], // 1: forefoot vamp
       [0.148, 0.025, 0.165], // 2: toe box
-      [0.152, 0.020, -0.055], // 3: rear heel inside cavity (Z must NOT move forward!)
-      [0.145, 0.095, -0.005], // 4: bare ankle above collar -> untouched
-      [0.145, 0.120, 0.010], // 5: bare lower shin -> untouched
+      [0.152, 0.020, -0.055], // 3: rear heel
+      [0.145, 0.095, -0.005], // 4: bare ankle above collar
+      [0.145, 0.120, 0.010], // 5: bare lower shin
     ];
     const geo = makePointGeometry(pts);
     retractCoveredAvatarSkin(
@@ -163,44 +163,37 @@ describe('Closed low-profile slip-on footwear retraction & cylinder removal', ()
     );
     const arr = geo.attributes.position.array;
 
-    // Z coordinates NEVER move forward (~1 inch bug eliminated)
-    expect(arr[2]).toBeCloseTo(0.070, 5);
-    expect(arr[5]).toBeCloseTo(0.105, 5);
-    expect(arr[8]).toBeCloseTo(0.165, 5);
-    expect(arr[11]).toBeCloseTo(-0.055, 5);
-
-    // Gentle comfortable width (no harsh 0.15x/0.42x cylinder cramp)
-    expect(Math.abs(arr[0] - 0.148)).toBeGreaterThan(0.005);
-    // Dorsal midfoot/instep fits comfortably beneath expanded loafer upper (~0.068)
-    expect(arr[1]).toBeLessThan(0.060);
-    // Bare ankle & shin remain completely untouched above low-profile collar
-    expect(arr[12]).toBeCloseTo(0.145, 5);
-    expect(arr[13]).toBeCloseTo(0.095, 5);
-    expect(arr[14]).toBeCloseTo(-0.005, 5);
-    expect(arr[15]).toBeCloseTo(0.145, 5);
-    expect(arr[16]).toBeCloseTo(0.120, 5);
+    // Every X, Y, Z coordinate stays at 100% real anatomical position (zero cramp, zero Z-shift)
+    pts.forEach(([px, py, pz], idx) => {
+      expect(arr[idx * 3]).toBeCloseTo(px, 5);
+      expect(arr[idx * 3 + 1]).toBeCloseTo(py, 5);
+      expect(arr[idx * 3 + 2]).toBeCloseTo(pz, 5);
+    });
   });
 
-  test('works cleanly for female avatar foot & ankle coordinates under loafer/slip-on', () => {
+  test('works cleanly for female avatar foot & ankle coordinates under loafer/slip-on and sneaker', () => {
     const pts = [
       [0.175, 0.070, 0.110],
       [0.165, 0.098, 0.035],
     ];
-    const geo = makePointGeometry(pts);
-    retractCoveredAvatarSkin(
-      geo,
-      { hasShoes: true, shoeKind: 'loafer', shoeCollar: 0.092 },
-      false
-    );
-    const arr = geo.attributes.position.array;
-    expect(arr[1]).toBeLessThan(0.060);
-    expect(arr[2]).toBeCloseTo(0.110, 5);
-    expect(arr[3]).toBeCloseTo(0.165, 5);
-    expect(arr[4]).toBeCloseTo(0.098, 5);
-    expect(arr[5]).toBeCloseTo(0.035, 5);
+    for (const shoeKind of ['loafer', 'sneaker']) {
+      const geo = makePointGeometry(pts);
+      retractCoveredAvatarSkin(
+        geo,
+        { hasShoes: true, shoeKind, shoeCollar: 0.092 },
+        false
+      );
+      const arr = geo.attributes.position.array;
+      expect(arr[0]).toBeCloseTo(0.175, 5);
+      expect(arr[1]).toBeCloseTo(0.070, 5);
+      expect(arr[2]).toBeCloseTo(0.110, 5);
+      expect(arr[3]).toBeCloseTo(0.165, 5);
+      expect(arr[4]).toBeCloseTo(0.098, 5);
+      expect(arr[5]).toBeCloseTo(0.035, 5);
+    }
   });
 
-  test('removes cylindrical collarWall figures from closed shoes and replaces them with a flush footbed', () => {
+  test('removes cylindrical collarWall figures from closed shoes, adds flush footbed, and gives closed upper anatomical volume', () => {
     const raw = makeMockShoeWithCylinder();
     const refined = refineClosedShoeGeometry(raw, {
       isMale: true,
@@ -209,7 +202,6 @@ describe('Closed low-profile slip-on footwear retraction & cylinder removal', ()
 
     const g2 = refined.groups.filter((g) => g.materialIndex === 2);
     expect(g2.length).toBe(1);
-    // Every vertex referenced by group 2 (footbed) must lie flush on soleTop (< 0.005), NEVER tall cylinder (0.095)!
     const idx = refined.getIndex().array;
     const pos = refined.attributes.position.array;
     let maxGroup2Y = -Infinity;
@@ -219,9 +211,17 @@ describe('Closed low-profile slip-on footwear retraction & cylinder removal', ()
     }
     expect(maxGroup2Y).toBeLessThan(0.005);
 
-    // Closed loafer upper dorsal vertices gain comfortable +4..15mm headroom while welt stays fixed
-    expect(pos[2 * 3 + 1]).toBeGreaterThan(0.055);
+    // Closed loafer upper gains real anatomical loft (~0.08+ at dorsal instep while welt stays anchored)
+    expect(pos[2 * 3 + 1]).toBeGreaterThan(0.075);
     expect(pos[0 * 3 + 1]).toBeCloseTo(-0.005, 5);
+
+    // Closed sneaker upper also widens & lifts without keeping cylinders
+    const sneakerRefined = refineClosedShoeGeometry(makeMockShoeWithCylinder(), {
+      isMale: false,
+      spec: { kind: 'sneaker', collar: 0.105 },
+    });
+    expect(sneakerRefined.groups.filter((g) => g.materialIndex === 2).length).toBe(1);
+    expect(sneakerRefined.attributes.position.array[2 * 3 + 1]).toBeGreaterThan(0.070);
 
     // Sandals and boots bypass refineClosedShoeGeometry unchanged
     const rawSandal = makeMockShoeWithCylinder();
@@ -233,26 +233,22 @@ describe('Closed low-profile slip-on footwear retraction & cylinder removal', ()
   test('preserves open instep for heels/open-flats, leaves sandals untouched, and retracts boot shafts without Z push', () => {
     const instep = [0.175, 0.068, 0.110];
     const ankle = [0.160, 0.120, 0.035];
+    const toe = [0.175, 0.032, 0.210];
 
-    const heelGeo = makePointGeometry([instep, ankle]);
+    const heelGeo = makePointGeometry([instep, ankle, toe]);
     retractCoveredAvatarSkin(heelGeo, { hasShoes: true, shoeKind: 'heel', shoeCollar: 0.082 }, false);
     expect(heelGeo.attributes.position.array[1]).toBeCloseTo(0.068, 5);
+    expect(heelGeo.attributes.position.array[7]).toBeCloseTo(0.030, 5);
+    expect(heelGeo.attributes.position.array[8]).toBeCloseTo(0.210, 5); // toe Z unshifted
 
     const sandalGeo = makePointGeometry([instep, ankle]);
     retractCoveredAvatarSkin(sandalGeo, { hasShoes: true, shoeKind: 'sandal', shoeCollar: 0.065 }, false);
     expect(sandalGeo.attributes.position.array[1]).toBeCloseTo(0.068, 5);
 
-    const sneakerGeo = makePointGeometry([[0.155, 0.080, 0.060], [0.145, 0.118, -0.005]]);
-    retractCoveredAvatarSkin(sneakerGeo, { hasShoes: true, shoeKind: 'sneaker', shoeCollar: 0.105 }, true);
-    expect(sneakerGeo.attributes.position.array[1]).toBeLessThan(0.072);
-    expect(sneakerGeo.attributes.position.array[2]).toBeCloseTo(0.060, 5);
-    expect(sneakerGeo.attributes.position.array[3]).toBeCloseTo(0.145, 5);
-    expect(sneakerGeo.attributes.position.array[4]).toBeCloseTo(0.118, 5);
-
     const bootGeo = makePointGeometry([[0.155, 0.060, -0.020], [0.165, 0.120, -0.005]]);
     retractCoveredAvatarSkin(bootGeo, { hasShoes: true, shoeKind: 'ankle_boot', shoeCollar: 0.135 }, true);
-    expect(bootGeo.attributes.position.array[1]).toBeLessThan(0.056);
-    expect(bootGeo.attributes.position.array[2]).toBeCloseTo(-0.020, 5); // boot Z no longer pushed forward!
+    expect(bootGeo.attributes.position.array[1]).toBeCloseTo(0.056, 5);
+    expect(bootGeo.attributes.position.array[2]).toBeCloseTo(-0.020, 5);
     expect(bootGeo.attributes.position.array[4]).toBeCloseTo(0.120, 5);
     expect(bootGeo.attributes.position.array[3]).toBeLessThan(0.165);
   });

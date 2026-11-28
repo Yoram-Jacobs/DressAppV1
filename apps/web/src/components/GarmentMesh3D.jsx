@@ -3735,15 +3735,14 @@ export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = 
   };
 
   // Comfort-fit upper shell loft for closed shoes (loafer / slip-on / sneaker):
-  // stays 100% stitched to sole welt while giving natural foot volume inside.
+  // stays 100% stitched to sole welt while giving enough volume for the real un-cramped avatar foot.
   if (kind === 'loafer' || kind === 'sneaker') {
     const footCxAbs = isMale ? 0.148 : 0.170;
     const ankleZ = isMale ? -0.005 : 0.035;
     const ballZ = isMale ? 0.122 : 0.168;
+    const toeZ = isMale ? 0.203 : 0.245;
     const soleRefY = -0.005;
-    const latScale = kind === 'loafer' ? 0.06 : 0.03;
-    const dorsalLoftMin = kind === 'loafer' ? 0.004 : 0.002;
-    const dorsalLoftMax = kind === 'loafer' ? 0.015 : 0.005;
+    const latScale = kind === 'loafer' ? 0.09 : 0.07;
 
     for (const vi of upperVertSet) {
       const b = vi * 3;
@@ -3754,8 +3753,14 @@ export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = 
       const wallT = smooth(soleRefY + 0.003, soleRefY + 0.022, y);
       const footCx = (x < 0 ? -1 : 1) * footCxAbs;
       newPositions[b] = footCx + (x - footCx) * (1 + latScale * wallT);
-      const fwdBoost = smooth(ankleZ - 0.015, ballZ + 0.04, z);
-      const lift = dorsalLoftMin + (dorsalLoftMax - dorsalLoftMin) * fwdBoost;
+      let lift;
+      if (kind === 'loafer') {
+        const fwdBoost = smooth(ankleZ - 0.010, ankleZ + 0.042, z) * (1 - smooth(ballZ + 0.02, toeZ, z) * 0.5);
+        lift = 0.008 + 0.030 * fwdBoost;
+      } else {
+        const fwdBoost = smooth(ankleZ - 0.010, ankleZ + 0.042, z) * (1 - smooth(ankleZ + 0.080, ballZ, z));
+        lift = 0.006 + 0.018 * fwdBoost;
+      }
       newPositions[b + 1] = y + lift * wallT;
     }
   }
