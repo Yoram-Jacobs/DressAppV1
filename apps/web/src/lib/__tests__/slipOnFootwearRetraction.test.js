@@ -220,9 +220,28 @@ describe('Closed low-profile slip-on footwear retraction & cylinder removal', ()
     expect(rightMidX).toBeLessThan(0.148);
     expect(rightMidX).toBeGreaterThan(0.140);
 
-    // Z-alignment: collar throat moves forward around the real ankle while keeping heel behind bare heel
+    // Z-alignment: collar throat eases forward around the ankle while posterior upper collar hugs Achilles
     const rightMidZ = pos[6 * 3 + 2]; // originally at z=0.06
-    expect(rightMidZ).toBeGreaterThan(0.068);
+    expect(rightMidZ).toBeGreaterThan(0.065);
+
+    // Sidewall & Achilles checks on full height range (lower wall vs upper collar):
+    const wallTestGeo = makePointGeometry([
+      [0.1485 + 0.042, 0.028, 0.020], // lower lateral quarter wall (y=0.028): must flare outward, not pinch in
+      [0.1485, 0.080, -0.070],        // upper posterior Achilles tab (y=0.080): must pull forward toward Achilles
+      [0.1485, 0.004, -0.070],        // lower calcaneus heel cup (y=0.004): must stay anchored back behind heel
+    ]);
+    wallTestGeo.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 0.5, 0.5, 0.5, 0.5, 0.5], 2));
+    wallTestGeo.setIndex([0, 1, 2, 0, 0, 1]);
+    wallTestGeo.addGroup(0, 3, 0);
+    wallTestGeo.addGroup(3, 3, 1);
+    const wallRefined = refineClosedShoeGeometry(wallTestGeo, {
+      isMale: true,
+      spec: { kind: 'sneaker', collar: 0.105 },
+    });
+    const wp = wallRefined.attributes.position.array;
+    expect(wp[0]).toBeGreaterThan(0.1485 + 0.042); // lower lateral wall clears outer foot
+    expect(wp[5]).toBeGreaterThan(-0.070 + 0.015); // upper heel tab hugs Achilles forward
+    expect(wp[8]).toBeLessThan(-0.065);            // lower calcaneus heel stays back
 
     // Closed sneaker upper also widens, centers, & lifts without keeping cylinders
     const sneakerRefined = refineClosedShoeGeometry(makeMockShoeWithCylinder(), {

@@ -3736,18 +3736,37 @@ export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = 
     return t * t * (3 - 2 * t);
   };
 
-  // Unified X-centering & snug collar alignment (applied across both sole and upper so the welt stays watertight):
-  // 1. Shifts heel/collar inward onto the true ankle centerline (ankleCxAbs), tapering smoothly to forefoot midline.
-  // 2. Narrows the upper collar rim (y > 0.048 m around ankle) snugly around both sides of the ankle so no lateral gap forms.
-  // 3. Preserves heel-cap clearance behind the Achilles while centering the throat/tongue around the ankle and lofting uppers.
+  // Unified anatomical height-split fitting (applied across sole and upper so welt stays watertight):
+  // 1. Lower foot enclosure (y <= 0.050 m) stays centered on the real foot (no inward shift) and adds
+  //    vertical lower-quarter sidewall fullness so lateral midfoot / 5th-metatarsal bones never poke out.
+  // 2. Upper collar rim (y > 0.052 m around ankle) centers smoothly onto true ankle midline (ankleCxAbs)
+  //    and tapers snugly around both sides of the ankle so no lateral collar gap forms.
+  // 3. Upper posterior heel collar (y > 0.024 m behind ankle) contours forward toward the Achilles curve
+  //    while keeping the lower calcaneus heel cup and outsole anchored cleanly around the heel bone.
   const ankleCxAbs = isMale ? 0.1441 : 0.1657;
-  const heelShiftIn = isMale ? 0.0095 : 0.0053;
+  const footCxAbs = isMale ? 0.1485 : 0.1715;
+  const collarShiftIn = isMale ? 0.0085 : 0.0045;
   const heelZ = isMale ? -0.070 : -0.013;
   const ankleZ = isMale ? -0.005 : 0.035;
   const ballZ = isMale ? 0.122 : 0.168;
   const toeZ = isMale ? 0.203 : 0.245;
-  const soleRefY = -0.005;
-  const dzBase = kind === 'sneaker' ? 0.006 : 0.003;
+  const dzBase = kind === 'sneaker' ? 0.003 : 0.002;
+
+  // Measure actual sole welt top-Y per Z station so upper welt-edge vertices stay 100% welded to the sole (zero slit).
+  const soleTopBins = [];
+  for (const vi of soleVerts) {
+    const b = vi * 3;
+    soleTopBins.push([newPositions[b + 2], newPositions[b + 1]]);
+  }
+  const getLocalSoleTopY = (zVal) => {
+    let bestY = -Infinity;
+    for (let i = 0; i < soleTopBins.length; i++) {
+      if (Math.abs(soleTopBins[i][0] - zVal) <= 0.018 && soleTopBins[i][1] > bestY) {
+        bestY = soleTopBins[i][1];
+      }
+    }
+    return Number.isFinite(bestY) ? bestY : (kind === 'sneaker' ? 0.004 : -0.004);
+  };
 
   for (const vi of keptVertSet) {
     const b = vi * 3;
@@ -3756,27 +3775,47 @@ export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = 
     const zOld = newPositions[b + 2];
     const sign = xOld < 0 ? -1 : 1;
     const absX = Math.abs(xOld);
+    const isUpperVert = upperVertSet.has(vi);
+    const localSoleTopY = getLocalSoleTopY(zOld);
 
-    // Center heel/collar on ankle midline, tapering smoothly toward forefoot centerline
-    const collarWeight = 1 - smooth(ankleZ + 0.010, ballZ, zOld);
-    const centerShift = 0.0015 + (heelShiftIn - 0.0015) * collarWeight;
-    const xAbsCentered = absX - centerShift;
+    // 1. Lower sidewall fullness (above welt seam .. 0.056m) prevents sloped quarter panels from clipping outer foot
+    let xFitAbs = absX;
+    if (isUpperVert && yOld > localSoleTopY + 0.002 && yOld < 0.062 && zOld < toeZ - 0.025) {
+      const wallBellY = smooth(localSoleTopY + 0.002, localSoleTopY + 0.015, yOld) * (1 - smooth(0.036, 0.056, yOld));
+      const foreBackGate = smooth(heelZ - 0.015, heelZ + 0.012, zOld) * (1 - smooth(ballZ + 0.020, toeZ - 0.015, zOld));
+      const dxFoot = absX - footCxAbs;
+      // Outer (lateral) foot flares wider at 5th metatarsal/cuboid than inner arch
+      const sideGainBase = dxFoot > 0 ? (isMale ? 0.0078 : 0.0068) : 0.0030;
+      const sideGain = sideGainBase * (kind === 'loafer' ? 0.88 : 1.0);
+      const sideDir = dxFoot >= 0 ? 1 : -1;
+      const distGate = smooth(0.012, 0.028, Math.abs(dxFoot));
+      xFitAbs += sideDir * sideGain * wallBellY * foreBackGate * distGate;
+    }
 
-    // Snug upper collar walls above the heel-bone pad (y > 0.048) while keeping sole/forefoot roomy
-    const upperCollarMask = smooth(0.048, 0.074, yOld) * (1 - smooth(ankleZ + 0.015, ankleZ + 0.065, zOld));
-    const scaleX = 0.99 + (0.89 - 0.99) * upperCollarMask;
-    const xNew = sign * (ankleCxAbs + (xAbsCentered - ankleCxAbs) * scaleX);
+    // 2. Smoothly transition from foot centerline below (0 shift) to ankle centerline at collar rim (y > 0.052)
+    const collarZMask = 1 - smooth(ankleZ + 0.015, ankleZ + 0.068, zOld);
+    const upperCollarMask = smooth(0.052, 0.078, yOld) * collarZMask;
+    const xAbsCentered = xFitAbs - collarShiftIn * upperCollarMask;
+    const collarScaleX = 1.0 + (0.90 - 1.0) * upperCollarMask;
+    const xNew = sign * (ankleCxAbs + (xAbsCentered - ankleCxAbs) * collarScaleX);
 
-    // Z alignment: keep heel cap behind bare Achilles/heel tip while shifting collar throat forward around real ankle
+    // 3. Z alignment: keep lower heel cup anchored behind calcaneus while curving upper heel collar
+    // forward along the Achilles tendon so no posterior gap opens behind the leg, plus dorsal tongue ease.
     let zNew = zOld + dzBase;
-    const backGate = smooth(heelZ + 0.010, ankleZ - 0.005, zOld);
+    const achHeightT = smooth(0.028, 0.075, yOld);
+    const rearZoneT = 1 - smooth(heelZ + 0.005, ankleZ + 0.022, zOld);
+    const achPull = (isMale ? 0.022 : 0.015) * achHeightT * rearZoneT;
+    zNew += achPull;
+
+    const backGate = smooth(heelZ + 0.020, ankleZ, zOld);
     const frontGate = 1 - smooth(ballZ + 0.015, toeZ, zOld);
-    const throatBell = Math.exp(-Math.pow((zOld - (ankleZ + 0.005)) / 0.060, 2));
-    zNew += 0.024 * throatBell * backGate * frontGate;
+    const instepYGate = smooth(0.028, 0.062, yOld);
+    const throatBell = Math.exp(-Math.pow((zOld - (ankleZ + 0.010)) / 0.055, 2));
+    zNew += 0.018 * throatBell * backGate * frontGate * instepYGate;
 
     let yNew = yOld;
-    if ((kind === 'loafer' || kind === 'sneaker') && upperVertSet.has(vi) && yOld > soleRefY + 0.003) {
-      const wallT = smooth(soleRefY + 0.003, soleRefY + 0.022, yOld);
+    if ((kind === 'loafer' || kind === 'sneaker') && isUpperVert && yOld > localSoleTopY + 0.002) {
+      const wallT = smooth(localSoleTopY + 0.002, localSoleTopY + 0.022, yOld);
       let lift;
       if (kind === 'loafer') {
         const fwdBoost = smooth(ankleZ - 0.005, ankleZ + 0.045, zNew) * (1 - smooth(ballZ + 0.03, toeZ + dzBase, zNew) * 0.5);
