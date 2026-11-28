@@ -6,8 +6,10 @@ from app.services.fashion_rules_rag import (
     filter_modesty_closet_items,
     format_rules_for_prompt,
     get_all_rules,
+    get_brand_reconstruction_axioms,
     initialize_rules_cache,
     retrieve_fashion_axioms,
+    retrieve_garment_vision_axioms,
 )
 
 
@@ -113,3 +115,28 @@ def test_format_rules_for_prompt():
     assert "• [" in prompt_str
     # Token length estimate: ~4 chars per token -> should be well under 800 chars (<200 tokens)
     assert len(prompt_str) < 1000
+
+
+def test_adidas_three_stripes_rag_rule():
+    """Verify Adidas iconic three-stripes rule is seeded, retrieved by query or closet brand, and used in reconstruction."""
+    initialize_rules_cache()
+    rules_by_id = {r.id: r for r in get_all_rules()}
+    assert "rule_brand_adidas_three_stripes" in rules_by_id
+
+    by_query = retrieve_fashion_axioms(user_text="Style my black Adidas tee", top_k=4)
+    assert any(r.id == "rule_brand_adidas_three_stripes" for r in by_query)
+
+    by_closet = retrieve_fashion_axioms(
+        user_text="Casual outfit",
+        closet_summary=[{"id": "x1", "title": "Classic Black T-Shirt", "brand": "Adidas"}],
+        top_k=4,
+    )
+    assert any(r.id == "rule_brand_adidas_three_stripes" for r in by_closet)
+
+    vision_axioms = retrieve_garment_vision_axioms()
+    assert "Adidas" in vision_axioms
+    assert "three narrow" in vision_axioms.lower()
+
+    recon_clause = get_brand_reconstruction_axioms({"title": "Black Tee", "brand": "Adidas"})
+    assert "three distinct narrow" in recon_clause.lower()
+    assert get_brand_reconstruction_axioms({"title": "Plain Tee", "brand": "Uniqlo"}) == ""

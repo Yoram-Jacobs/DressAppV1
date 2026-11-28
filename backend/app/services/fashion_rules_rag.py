@@ -589,7 +589,20 @@ def retrieve_fashion_axioms(
     elif any(w in text_corpus for w in ("smart-casual", "smart casual", "dinner", "מסעדה")):
         add_rule("rule_occasion_smart_casual")
 
-    # Pattern and season cues
+    # Pattern, brand motif, and season cues
+    closet_brand_corpus = ""
+    if isinstance(closet_summary, list):
+        closet_brand_corpus = " ".join(
+            f"{it.get('brand') or ''} {it.get('title') or it.get('name') or ''} {' '.join(str(t) for t in (it.get('tags') or []))}"
+            for it in closet_summary
+            if isinstance(it, dict)
+        ).lower()
+    if any(
+        w in text_corpus or w in closet_brand_corpus
+        for w in ("adidas", "three stripes", "three-stripes", "3 stripes", "3-stripes", "אדידס", "שלושה פסים")
+    ):
+        add_rule("rule_brand_adidas_three_stripes")
+
     if any(w in text_corpus for w in ("pattern", "stripes", "checks", "plaid", "דוגמה", "פסים", "משבצות", "print")):
         add_rule("rule_pattern_scale_contrast")
         add_rule("rule_pattern_geometric_contrast")
@@ -877,14 +890,38 @@ def filter_gender_closet_items(
 
 
 def retrieve_garment_vision_axioms() -> str:
-    """Retrieve canonical cultural & traditional garment taxonomy axioms for GarmentVision."""
+    """Retrieve canonical cultural & traditional garment taxonomy & brand signature axioms for GarmentVision."""
     return (
-        "CULTURAL TAXONOMY AXIOMS:\n"
+        "CULTURAL & BRAND TAXONOMY AXIOMS:\n"
         "• Full Body: Galabiya, Kaftan (wide kimono/batwing sleeves, no shoulder seam), Thobe, Abaya, Sari, Lehenga, Hanbok, Kimono, Dirndl (open Abaya/Kaftan/Bisht -> 'Outerwear').\n"
         "• Top: Kurta/Kurti (defined shoulder seams, set-in sleeves, Mandarin collar, side slits), Kaftan Kurta, Guayabera.\n"
         "• Outerwear/Top: Sherwani, Achkan, Bandhgala, Nehru Jacket (standing Mandarin collar, center button placket; NEVER western Blazer/Suit).\n"
-        "• Accessories/Headwear: Kippah, Keffiyeh, Turban/Pagri, Hijab, Mitpachat, Shtreimel, Fez."
+        "• Accessories/Headwear: Kippah, Keffiyeh, Turban/Pagri, Hijab, Mitpachat, Shtreimel, Fez.\n"
+        "• Brand Signatures: Adidas garments canonically carry three narrow evenly spaced parallel contrast stripes symmetrically along both sleeves/shoulders or outer seams plus the Adidas chest/hip emblem (never 1 merged wide stripe or asymmetric single-sleeve)."
     )
+
+
+def get_brand_reconstruction_axioms(analysis: dict[str, Any] | None = None) -> str:
+    """Return compact RAG brand-signature reconstruction guidance when applicable (e.g. Adidas 3-Stripes)."""
+    if not isinstance(analysis, dict):
+        return ""
+    blob = " ".join(
+        str(analysis.get(k) or "")
+        for k in ("brand", "title", "name", "caption", "reconstruction_prompt", "item_type", "sub_category")
+    ).lower()
+    tags = analysis.get("tags") or []
+    if isinstance(tags, list):
+        blob = f"{blob} {' '.join(str(t) for t in tags)}".lower()
+    if any(kw in blob for kw in ("adidas", "three stripes", "three-stripes", "3 stripes", "3-stripes", "אדידס", "שלושה פסים")):
+        if not _RULES_CACHE:
+            initialize_rules_cache()
+        rule = _RULES_BY_ID.get("rule_brand_adidas_three_stripes")
+        if rule:
+            return (
+                " Preserve Adidas signature 3-Stripes motif: three distinct narrow evenly spaced parallel white/contrast "
+                "stripes running symmetrically along both left and right shoulders/sleeves (or outer seams), never collapsed into one wide band."
+            )
+    return ""
 
 
 

@@ -327,10 +327,12 @@ def build_mass_reconstruction_prompt(item_analysis: dict[str, Any]) -> str:
     spec_parts = [p for p in (color_str, mat_str, pattern, sub_cat) if p and p.lower() != "unknown"]
     spec_desc = " ".join(spec_parts) if spec_parts else title
     detail_clause = f" Details: {custom_prompt or caption}." if (custom_prompt or caption) else ""
+    from app.services.fashion_rules_rag import get_brand_reconstruction_axioms
+    brand_clause = get_brand_reconstruction_axioms(item_analysis)
 
     prompt = (
         f"Studio e-commerce flat-lay product photograph of an isolated {title} ({spec_desc})."
-        f"{detail_clause} "
+        f"{detail_clause}{brand_clause} "
         "Completely unfolded, vertical upright portrait (collar/waist at top, hem at bottom), "
         "front-facing, symmetrical, centered on pure solid white (#FFFFFF) with zero shadows. "
         "Even studio lighting preserving exact weave, stitching, and color. "

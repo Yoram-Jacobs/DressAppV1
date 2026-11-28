@@ -216,9 +216,11 @@ def _build_reconstruction_prompt(analysis: dict[str, Any]) -> str:
     if analysis.get("dress_code"):
         extras.append(f"{analysis['dress_code']} style")
     extras_str = (", " + ", ".join(extras)) if extras else ""
+    from app.services.fashion_rules_rag import get_brand_reconstruction_axioms
+    brand_clause = get_brand_reconstruction_axioms(analysis)
     prompt = (
         f"High-fidelity editorial product photograph of an isolated complete {descriptor}"
-        f"{extras_str}. Strictly vertical portrait orientation, completely unfolded, centered flat lay composition, "
+        f"{extras_str}.{brand_clause} Strictly vertical portrait orientation, completely unfolded, centered flat lay composition, "
         "pure uniform white studio background, balanced diffused softbox lighting, sharp fabric weave and stitch detail, front view. "
         "Negative: person, model, mannequin, hanger, closet rod, room, scenery, shadow, text, watermark."
     )

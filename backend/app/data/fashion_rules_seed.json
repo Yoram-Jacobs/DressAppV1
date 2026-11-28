@@ -2448,5 +2448,32 @@
     },
     "priority": 10,
     "example": "Plain unbranded grey cotton crewneck T-shirt, beige chino trousers, and unbranded white leather sneakers."
+  },
+  {
+    "id": "rule_brand_adidas_three_stripes",
+    "category": "texture_material",
+    "title": "Adidas Signature Three-Stripes Identity (פס השלוש של אדידס)",
+    "rule_statement": "All Adidas garments (T-shirts, track jackets, hoodies, joggers, shorts, sneakers) canonically feature Adidas's trademark Three-Stripes motif—three distinct, narrow, evenly spaced parallel contrast stripes (classic crisp white on dark apparel or high-contrast on light) running symmetrically along both shoulders/sleeves or outer leg seams, paired with the Adidas chest/hip emblem.",
+    "negative_constraint": "NEVER collapse Adidas's three narrow parallel stripes into a single wide band, omit the stripes from one sleeve or pant leg, or reconstruct/classify an Adidas 3-stripe garment as a plain unstriped basic.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "athletic",
+        "loungewear"
+      ],
+      "tags": [
+        "adidas",
+        "three_stripes",
+        "3_stripes",
+        "athletic",
+        "sportswear",
+        "streetwear",
+        "אדידס",
+        "שלושה פסים",
+        "ספורט"
+      ]
+    },
+    "priority": 9,
+    "example": "Black Adidas crewneck cotton T-shirt with three narrow parallel white stripes running symmetrically along the upper ridge of both sleeves and a crisp white Adidas logo on the left chest."
   }
 ]

@@ -614,6 +614,77 @@ export function healCutoutDetailNotches(rgba, w, h) {
     rgba[p * 4 + 3] = healedAlpha[p];
   }
 
+  // Also recover narrow enclosed transparent (alpha === 0) top-sleeve stripe slots punched out by
+  // background removal when the adjacent sleeve or mirrored opposite sleeve preserves bright stripes.
+  const topMargin = Math.max(20, Math.round(h * 0.055));
+  const yMirrorWin = Math.max(8, Math.round(h * 0.05));
+  const wingLimitL = Math.floor(w * 0.34);
+  const wingLimitR = Math.ceil(w * 0.66);
+  const findColTop = (x) => {
+    for (let y = 0; y < h; y++) {
+      if (healedAlpha[y * w + x] >= 150) return y;
+    }
+    return -1;
+  };
+  for (let x = 0; x < w; x++) {
+    if (x >= wingLimitL && x <= wingLimitR) continue;
+    const yt = findColTop(x);
+    if (yt < 0) continue;
+    let y = yt + 2;
+    const scanMax = Math.min(h - 1, yt + topMargin + maxGap);
+    while (y < scanMax) {
+      if (healedAlpha[y * w + x] < 140) {
+        const y0 = y;
+        while (y < scanMax && healedAlpha[y * w + x] < 140) y++;
+        const y1 = y - 1;
+        const gapLen = y1 - y0 + 1;
+        let botOpaque = 0;
+        for (let k = 1; k <= 14 && y1 + k < h; k++) {
+          if (healedAlpha[(y1 + k) * w + x] >= 150) botOpaque++;
+        }
+        if (y0 - yt >= 2 && y0 - yt <= topMargin && gapLen >= 2 && gapLen <= maxGap && botOpaque >= 10) {
+          let sumR = 0, sumG = 0, sumB = 0, cntB = 0;
+          const searchCol = (cx) => {
+            if (cx < 0 || cx >= w) return;
+            const cYt = findColTop(cx);
+            if (cYt < 0) return;
+            const sy0 = Math.max(cYt + 1, y0 - yMirrorWin);
+            const sy1 = Math.min(h - 1, y1 + yMirrorWin);
+            for (let sy = sy0; sy <= sy1; sy++) {
+              const sp = sy * w + cx;
+              if (healedAlpha[sp] >= 180 && lumArr[sp] >= 180 && lumArr[sp] - coreLum >= 60) {
+                sumR += rgba[sp * 4];
+                sumG += rgba[sp * 4 + 1];
+                sumB += rgba[sp * 4 + 2];
+                cntB++;
+              }
+            }
+          };
+          for (let dx = -16; dx <= 16; dx++) searchCol(x + dx);
+          if (cntB === 0) {
+            const mx = w - 1 - x;
+            for (let dx = -16; dx <= 16; dx++) searchCol(mx + dx);
+          }
+          if (cntB > 0) {
+            const sr = Math.round(sumR / cntB);
+            const sg = Math.round(sumG / cntB);
+            const sb = Math.round(sumB / cntB);
+            for (let yy = y0; yy <= y1; yy++) {
+              const p = yy * w + x;
+              rgba[p * 4] = sr;
+              rgba[p * 4 + 1] = sg;
+              rgba[p * 4 + 2] = sb;
+              rgba[p * 4 + 3] = 245;
+              healedAlpha[p] = 245;
+            }
+          }
+        }
+      } else {
+        y++;
+      }
+    }
+  }
+
   // Peel up to 2 passes of semi-transparent light studio halo (< 215 alpha) bordering dark garments
   if (coreLum < 170) {
     for (let pass = 0; pass < 2; pass++) {
@@ -723,12 +794,24 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     while (endIdx > Math.floor(cols.length / 2) && cols[endIdx].sp < 0.45 * bodySpan) {
       endIdx--;
     }
+    if (cols.length > 12) {
+      endIdx = Math.max(Math.floor(cols.length / 2), endIdx - Math.max(3, Math.floor(cols.length * 0.05)));
+    }
     const trimmed = cols.slice(0, endIdx + 1);
     if (trimmed.length < 4) return null;
 
     const uArr = trimmed.map((c) => c.x / w);
-    const vTopArr = trimmed.map((c) => 1.0 - c.yt / h);
-    const vBotArr = trimmed.map((c) => 1.0 - c.yb / h);
+    const rawTop = trimmed.map((c) => c.yt);
+    const smoothTop = rawTop.slice();
+    for (let pass = 0; pass < 2; pass++) {
+      const next = smoothTop.slice();
+      for (let i = 1; i < smoothTop.length - 1; i++) {
+        next[i] = 0.25 * smoothTop[i - 1] + 0.5 * smoothTop[i] + 0.25 * smoothTop[i + 1];
+      }
+      for (let i = 0; i < smoothTop.length; i++) smoothTop[i] = next[i];
+    }
+    const vTopArr = smoothTop.map((yt) => 1.0 - yt / h);
+    const vBotArr = trimmed.map((c) => Math.min(1.0 - c.yt / h - 0.01, 1.0 - (c.yb - 2.5) / h));
     const spans = vTopArr.map((t, i) => t - vBotArr[i]);
     const mid = Math.floor(spans.length / 2);
     if (spans.length > 6) {
@@ -742,41 +825,54 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       }
     }
 
-    // If a dark rolled seam rim sits immediately above a crisp light shoulder stripe, inset vTop
-    // slightly onto the stripe's leading edge so the 3D top ridge does not split stripes into eyelets.
-    const brightOffsets = [];
+    // Measure pixel-constant light top-shoulder stripe band offsets so narrow multi-stripes stay razor-sharp
+    // from shoulder all the way to cuff without tapering or mirror-doubling across the top ridge.
+    const topOffs = [];
+    const botOffs = [];
     for (let i = Math.floor(trimmed.length / 4); i < trimmed.length; i++) {
       const { x, yt, yb, sp } = trimmed[i];
-      const hi = Math.min(yb, yt + Math.max(8, Math.floor(0.28 * sp)));
-      if (hi - yt > 5 && lumAt(x, yt + 1) < 125) {
-        for (let k = 2; k <= Math.min(10, hi - yt); k++) {
-          if (lumAt(x, yt + k) >= 185) {
-            brightOffsets.push(k);
-            break;
-          }
+      const hi = Math.min(yb, yt + Math.max(14, Math.floor(0.38 * sp)));
+      let firstHit = -1;
+      let lastHit = -1;
+      for (let k = 1; k <= hi - yt; k++) {
+        if (lumAt(x, yt + k) >= 175) {
+          if (firstHit < 0) firstHit = k;
+          lastHit = k;
         }
       }
-    }
-    if (brightOffsets.length >= Math.max(3, Math.floor(trimmed.length / 4))) {
-      brightOffsets.sort((a, b) => a - b);
-      const med = brightOffsets[Math.floor(brightOffsets.length / 2)];
-      const insetV = Math.min(6.5, med + 0.5) / h;
-      for (let i = 0; i < vTopArr.length; i++) {
-        vTopArr[i] -= insetV;
+      if (firstHit >= 0) {
+        topOffs.push(Math.max(0, firstHit - 1));
+        botOffs.push(lastHit + 1);
       }
+    }
+    let vBandTopArr = vTopArr.slice();
+    let vBandBotArr = vTopArr.slice();
+    let hasBand = false;
+    if (topOffs.length >= Math.max(3, Math.floor(trimmed.length / 4))) {
+      hasBand = true;
+      topOffs.sort((a, b) => a - b);
+      botOffs.sort((a, b) => a - b);
+      const medTopV = topOffs[Math.floor(topOffs.length / 2)] / h;
+      const medBotV = botOffs[Math.floor(botOffs.length / 2)] / h;
+      vBandTopArr = vTopArr.map((vt, i) => Math.max(vBotArr[i] + 0.01, vt - medTopV));
+      vBandBotArr = vTopArr.map((vt, i) => Math.max(vBotArr[i] + 0.005, Math.min(vBandTopArr[i] - 0.005, vt - medBotV)));
     }
 
     const SAMPLES = 33;
     const u = new Array(SAMPLES);
     const vTop = new Array(SAMPLES);
     const vBot = new Array(SAMPLES);
+    const vBandTop = new Array(SAMPLES);
+    const vBandBot = new Array(SAMPLES);
     for (let k = 0; k < SAMPLES; k++) {
       const t = k / (SAMPLES - 1);
       u[k] = interpArr(uArr, t);
       vTop[k] = interpArr(vTopArr, t);
       vBot[k] = interpArr(vBotArr, t);
+      vBandTop[k] = interpArr(vBandTopArr, t);
+      vBandBot[k] = interpArr(vBandBotArr, t);
     }
-    return { u, vTop, vBot };
+    return { u, vTop, vBot, vBandTop, vBandBot, hasBand };
   };
 
   const left = (xSeamL - xMin) > w * 0.06 ? traceWing(xSeamL, xMin, -1) : null;
@@ -789,7 +885,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
  * Remaps short-sleeve arm UVs on canonical planar top_tshirt GLBs onto detected 2D sleeve wings
  * using an anatomical sleeve-axis polar coordinate (theta around the arm ridge), preserving chest/torso UVs.
  */
-export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout) {
+export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
   if (!posAttr || !uvAttr || !layout) return false;
   const count = posAttr.count;
   if (count < 20) return false;
@@ -815,7 +911,7 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout) {
   }
   ribXs.sort((a, b) => a - b);
   const xTorsoHalf = ribXs.length ? ribXs[Math.floor(ribXs.length * 0.98)] : 0.18;
-  const xArmStart = Math.min(0.188, Math.max(0.140, Math.min(xTorsoHalf * 0.94, maxAbsX * 0.48)));
+  const xArmStart = Math.min(0.188, Math.max(0.145, Math.min(xTorsoHalf * 0.94, maxAbsX * 0.49)));
 
   const interpTable = (arr, s) => {
     const idx = Math.max(0, Math.min(arr.length - 1, s * (arr.length - 1)));
@@ -825,10 +921,29 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout) {
     return arr[i0] * (1 - f) + arr[i1] * f;
   };
 
+  const linearFit = (xs, ys) => {
+    const n = xs.length;
+    if (n < 2) return [0, ys[0] || 0];
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) {
+      sx += xs[i]; sy += ys[i]; sxx += xs[i] * xs[i]; sxy += xs[i] * ys[i];
+    }
+    const denom = n * sxx - sx * sx;
+    if (Math.abs(denom) < 1e-8) return [0, sy / n];
+    const m = (n * sxy - sx * sy) / denom;
+    return [m, (sy - m * sx) / n];
+  };
+
+  const vSide = new Int8Array(count);
+  const vSc = new Float32Array(count);
+  const vWb = new Float32Array(count);
+  const vTheta = new Float32Array(count);
+  const wingsBySign = { [-1]: layout.left, [1]: layout.right };
+
   let modified = false;
   for (const [sign, wing] of [[-1, layout.left], [1, layout.right]]) {
     if (!wing) continue;
-    let innerMinY = Infinity, innerMaxY = -Infinity, innerSumZ = 0, innerCnt = 0;
+    let innerMinY = Infinity, innerMaxY = -Infinity, innerCnt = 0;
     let tipMaxX = -Infinity;
     const armIndices = [];
     for (let i = 0; i < count; i++) {
@@ -840,20 +955,18 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout) {
         if (sx < xArmStart + 0.035) {
           if (y < innerMinY) innerMinY = y;
           if (y > innerMaxY) innerMaxY = y;
-          innerSumZ += posAttr.getZ(i);
           innerCnt++;
         }
       }
     }
     if (armIndices.length < 10 || innerCnt === 0) continue;
-    let outerMinY = Infinity, outerMaxY = -Infinity, outerSumZ = 0, outerCnt = 0;
+    let outerMinY = Infinity, outerMaxY = -Infinity, outerCnt = 0;
     for (const i of armIndices) {
       const sx = posAttr.getX(i) * sign;
       if (sx > tipMaxX - 0.025) {
         const y = posAttr.getY(i);
         if (y < outerMinY) outerMinY = y;
         if (y > outerMaxY) outerMaxY = y;
-        outerSumZ += posAttr.getZ(i);
         outerCnt++;
       }
     }
@@ -871,79 +984,163 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout) {
     const nx = sign > 0 ? -uy : uy;
     const ny = sign > 0 ? ux : -ux;
 
-    const NBINS = 13;
-    const pcBins = new Float64Array(NBINS);
-    const zcBins = new Float64Array(NBINS);
-    for (let bi = 0; bi < NBINS; bi++) {
-      const sb = bi / (NBINS - 1);
-      const perps = [];
-      const zs = [];
-      for (let i = 0; i < count; i++) {
-        const x = posAttr.getX(i);
-        const y = posAttr.getY(i);
-        if (x * sign <= xArmStart * 0.90 || y < innerMinY - 0.075) continue;
-        const dx = x - p0x;
-        const dy = y - p0y;
-        const s = (dx * ux + dy * uy) / axisLen;
-        if (Math.abs(s - sb) < 0.14) {
-          perps.push(dx * nx + dy * ny);
-          zs.push(posAttr.getZ(i));
-        }
-      }
-      if (perps.length > 0) {
-        perps.sort((a, b) => a - b);
-        zs.sort((a, b) => a - b);
-        pcBins[bi] = 0.5 * (perps[Math.floor(perps.length * 0.96)] + perps[Math.floor(perps.length * 0.04)]);
-        zcBins[bi] = 0.5 * (zs[Math.floor(zs.length * 0.96)] + zs[Math.floor(zs.length * 0.04)]);
-      } else if (bi > 0) {
-        pcBins[bi] = pcBins[bi - 1];
-        zcBins[bi] = zcBins[bi - 1];
-      }
+    const fitS = [];
+    const fitP = [];
+    const fitZ = [];
+    const armFloorY = innerMinY - 0.025;
+    for (let i = 0; i < count; i++) {
+      const x = posAttr.getX(i);
+      const y = posAttr.getY(i);
+      if (x * sign <= xArmStart * 0.92 || y < armFloorY) continue;
+      const dx = x - p0x;
+      const dy = y - p0y;
+      const sc = Math.max(0, Math.min(1, (dx * ux + dy * uy) / axisLen));
+      fitS.push(sc);
+      fitP.push(dx * nx + dy * ny);
+      fitZ.push(posAttr.getZ(i));
     }
-    for (let pass = 0; pass < 2; pass++) {
-      const pcN = Float64Array.from(pcBins);
-      const zcN = Float64Array.from(zcBins);
-      for (let bi = 1; bi < NBINS - 1; bi++) {
-        pcN[bi] = 0.25 * pcBins[bi - 1] + 0.5 * pcBins[bi] + 0.25 * pcBins[bi + 1];
-        zcN[bi] = 0.25 * zcBins[bi - 1] + 0.5 * zcBins[bi] + 0.25 * zcBins[bi + 1];
-      }
-      pcBins.set(pcN);
-      zcBins.set(zcN);
-    }
+    const [pcSlope, pcIntercept] = linearFit(fitS, fitP);
+    const [zcSlope, zcIntercept] = linearFit(fitS, fitZ);
 
     for (let i = 0; i < count; i++) {
       const x = posAttr.getX(i);
       const y = posAttr.getY(i);
       const z = posAttr.getZ(i);
       const sx = x * sign;
-      if (sx <= xArmStart * 0.88 || y < innerMinY - 0.080) continue;
+      if (sx <= xArmStart * 0.92 || y < armFloorY) continue;
       const dx = x - p0x;
       const dy = y - p0y;
       const s = (dx * ux + dy * uy) / axisLen;
-      if (s < -0.10 || s > 1.25) continue;
-      const wBlend = Math.max(0, Math.min(1, (sx - xArmStart * 0.88) / (xArmStart * 0.24)));
-      if (wBlend <= 0.001) continue;
+      if (s < -0.04 || s > 1.25) continue;
+      const wb = Math.max(0, Math.min(1, (sx - xArmStart * 0.92) / (xArmStart * 0.18)));
+      if (wb <= 0.001) continue;
       const sc = Math.max(0, Math.min(1, s));
-      const pc = interpTable(pcBins, sc);
-      const zc = interpTable(zcBins, sc);
+      const pc = pcSlope * sc + pcIntercept;
+      const zc = zcSlope * sc + zcIntercept;
       const dp = (dx * nx + dy * ny) - pc;
-      const dz = Math.abs(z - zc);
-      const theta = Math.atan2(dz, dp);
-      const rho = Math.min(0.985, theta / Math.PI);
-      const uNew = interpTable(wing.u, sc);
-      const vt = interpTable(wing.vTop, sc);
-      const vb = interpTable(wing.vBot, sc);
-      const vNew = vt * (1.0 - rho) + vb * rho;
-      uvAttr.setXY(
-        i,
-        uvAttr.getX(i) * (1.0 - wBlend) + uNew * wBlend,
-        uvAttr.getY(i) * (1.0 - wBlend) + vNew * wBlend
-      );
+      const dz = z - zc;
+      vSide[i] = sign;
+      vSc[i] = sc;
+      vWb[i] = wb;
+      vTheta[i] = Math.atan2(dz, dp);
       modified = true;
     }
   }
-  if (modified) uvAttr.needsUpdate = true;
-  return modified;
+
+  if (!modified) return false;
+
+  const THETA_BAND = 0.52;
+  const computeUv = (i, forceSeamBack = false) => {
+    const sign = vSide[i];
+    const wing = wingsBySign[sign];
+    const sc = vSc[i];
+    const uNew = interpTable(wing.u, sc);
+    const vt = interpTable(wing.vTop, sc);
+    const vb = interpTable(wing.vBot, sc);
+    let vNew;
+    if (wing.hasBand && wing.vBandTop && wing.vBandBot) {
+      const bt = interpTable(wing.vBandTop, sc);
+      const bb = interpTable(wing.vBandBot, sc);
+      const th = vTheta[i];
+      if (forceSeamBack) {
+        vNew = Math.min(vt, bt + 0.004);
+      } else if (Math.abs(th) <= THETA_BAND) {
+        const f = (th + THETA_BAND) / (2.0 * THETA_BAND);
+        vNew = bt * (1.0 - f) + bb * f;
+      } else if (th > THETA_BAND) {
+        const f = (th - THETA_BAND) / (Math.PI - THETA_BAND);
+        vNew = bb * (1.0 - f) + vb * f;
+      } else {
+        const backTop = Math.max(vb + 0.01, bb - 0.025);
+        const f = (-THETA_BAND - th) / (Math.PI - THETA_BAND);
+        vNew = backTop * (1.0 - f) + vb * f;
+      }
+    } else {
+      const rho = Math.min(0.985, Math.abs(vTheta[i]) / Math.PI);
+      vNew = vt * (1.0 - rho) + vb * rho;
+    }
+    const wb = vWb[i];
+    return [
+      uvAttr.getX(i) * (1.0 - wb) + uNew * wb,
+      uvAttr.getY(i) * (1.0 - wb) + vNew * wb,
+    ];
+  };
+
+  const origUvs = [];
+  for (let i = 0; i < count; i++) {
+    if (vSide[i] !== 0) {
+      const [nu, nv] = computeUv(i, false);
+      origUvs.push({ i, nu, nv });
+    }
+  }
+
+  // Split any indexed arm triangle straddling the rear -THETA_BAND seam so rear triangles stay clean solid
+  if (geo && geo.index) {
+    const idxArr = geo.index.array;
+    const seamClones = new Map();
+    const extraIndices = [];
+    for (let t = 0; t < idxArr.length; t += 3) {
+      const i0 = idxArr[t], i1 = idxArr[t + 1], i2 = idxArr[t + 2];
+      const tri = [i0, i1, i2];
+      const hasBandArm = tri.some((k) => vSide[k] !== 0 && wingsBySign[vSide[k]]?.hasBand);
+      if (!hasBandArm) continue;
+      const hasBack = tri.some((k) => vSide[k] !== 0 && vTheta[k] < -THETA_BAND);
+      const hasFront = tri.some((k) => vSide[k] !== 0 && vTheta[k] >= -THETA_BAND);
+      if (hasBack && hasFront) {
+        for (let m = 0; m < 3; m++) {
+          const vi = tri[m];
+          if (vSide[vi] !== 0 && vTheta[vi] < -THETA_BAND) {
+            if (!seamClones.has(vi)) {
+              const newIdx = count + seamClones.size;
+              const [su, sv] = computeUv(vi, true);
+              seamClones.set(vi, { vi, newIdx, su, sv });
+            }
+            extraIndices.push({ posInIdx: t + m, newIdx: seamClones.get(vi).newIdx });
+          }
+        }
+      }
+    }
+    if (seamClones.size > 0) {
+      const normAttr = geo.attributes.normal;
+      const totalCount = count + seamClones.size;
+      const newPos = new Float32Array(totalCount * 3);
+      newPos.set(posAttr.array.subarray(0, count * 3));
+      const newUv = new Float32Array(totalCount * 2);
+      newUv.set(uvAttr.array.subarray(0, count * 2));
+      const newNorm = normAttr ? new Float32Array(totalCount * 3) : null;
+      if (newNorm) newNorm.set(normAttr.array.subarray(0, count * 3));
+      for (const item of seamClones.values()) {
+        newPos[item.newIdx * 3] = posAttr.getX(item.vi);
+        newPos[item.newIdx * 3 + 1] = posAttr.getY(item.vi);
+        newPos[item.newIdx * 3 + 2] = posAttr.getZ(item.vi);
+        newUv[item.newIdx * 2] = item.su;
+        newUv[item.newIdx * 2 + 1] = item.sv;
+        if (newNorm) {
+          newNorm[item.newIdx * 3] = normAttr.getX(item.vi);
+          newNorm[item.newIdx * 3 + 1] = normAttr.getY(item.vi);
+          newNorm[item.newIdx * 3 + 2] = normAttr.getZ(item.vi);
+        }
+      }
+      for (const { i, nu, nv } of origUvs) {
+        newUv[i * 2] = nu;
+        newUv[i * 2 + 1] = nv;
+      }
+      const nextIdxArr = new (idxArr.constructor)(idxArr.length);
+      nextIdxArr.set(idxArr);
+      for (const upd of extraIndices) nextIdxArr[upd.posInIdx] = upd.newIdx;
+      geo.setAttribute('position', new THREE.BufferAttribute(newPos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(newUv, 2));
+      if (newNorm) geo.setAttribute('normal', new THREE.BufferAttribute(newNorm, 3));
+      geo.setIndex(new THREE.BufferAttribute(nextIdxArr, 1));
+      return true;
+    }
+  }
+
+  for (const { i, nu, nv } of origUvs) {
+    uvAttr.setXY(i, nu, nv);
+  }
+  uvAttr.needsUpdate = true;
+  return true;
 }
 
 /**
@@ -1181,7 +1378,7 @@ async function fetchAndCropTexture(url, patterned = false) {
     return null;
   }
   // Cap working resolution high enough to keep chest logos & multi-stripes sharp without blowing GPU memory
-  const MAX_SIDE = 768;
+  const MAX_SIDE = 1024;
   const downScale = Math.min(1, MAX_SIDE / Math.max(srcW, srcH));
   const w = Math.max(1, Math.round(srcW * downScale));
   const h = Math.max(1, Math.round(srcH * downScale));
@@ -4303,7 +4500,7 @@ function GarmentTemplateMeshInner({
             geo.setAttribute('uv', new THREE.BufferAttribute(fallbackUvs, 2));
           }
           if (templateId === 'top_tshirt' && topUvLayout && (topUvLayout.left || topUvLayout.right) && geo.attributes.uv) {
-            remapTopTshirtSleeveUvs(pos, geo.attributes.uv, topUvLayout);
+            remapTopTshirtSleeveUvs(pos, geo.attributes.uv, topUvLayout, geo);
           }
         }
       }
