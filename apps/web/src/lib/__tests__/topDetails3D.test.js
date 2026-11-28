@@ -92,9 +92,21 @@ function readGlbPosUv(relPath) {
   const prim = gltf.meshes[0].primitives[0];
   const posArr = readAccessor(prim.attributes.POSITION);
   const uvArr = readAccessor(prim.attributes.TEXCOORD_0);
+  const idxAcc = gltf.accessors[prim.indices];
+  const idxBv = gltf.bufferViews[idxAcc.bufferView];
+  const idxOff = binOff + (idxBv.byteOffset || 0) + (idxAcc.byteOffset || 0);
+  const idxArr = new Uint32Array(idxAcc.count);
+  for (let i = 0; i < idxAcc.count; i++) {
+    idxArr[i] = idxAcc.componentType === 5123 ? buf.readUInt16LE(idxOff + i * 2) : buf.readUInt32LE(idxOff + i * 4);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+  geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
   return {
-    posAttr: new THREE.BufferAttribute(posArr, 3),
-    uvAttr: new THREE.BufferAttribute(uvArr, 2),
+    posAttr: geo.attributes.position,
+    uvAttr: geo.attributes.uv,
+    geo,
   };
 }
 
@@ -187,6 +199,26 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
     // Opaque chest logo must stay fully intact
     expect(rgba[(46 * w + 96) * 4 + 3]).toBe(255);
     expect(rgba[(46 * w + 96) * 4]).toBe(248);
+
+    // Symmetric alpha=0 [0,0,0,0] cutout stripe slot recovery:
+    // If left sleeve stripe pixels were completely wiped to [0,0,0,0] while right sleeve retains white stripes,
+    // healCutoutDetailNotches recovers the white stripe pixels from symmetric mirror matching.
+    const rgbaZeroed = buildSyntheticFlatLayTshirt(w, h);
+    for (let x = 8; x <= 32; x++) {
+      const t = (36 - x) / 30;
+      const yTop = Math.round(14 + t * 28);
+      for (let dy = 3; dy <= 7; dy++) {
+        const o = ((yTop + dy) * w + x) * 4;
+        rgbaZeroed[o] = 0;
+        rgbaZeroed[o + 1] = 0;
+        rgbaZeroed[o + 2] = 0;
+        rgbaZeroed[o + 3] = 0;
+      }
+    }
+    healCutoutDetailNotches(rgbaZeroed, w, h);
+    const healedZeroO = (testY * w + 15) * 4;
+    expect(rgbaZeroed[healedZeroO + 3]).toBeGreaterThanOrEqual(240);
+    expect(rgbaZeroed[healedZeroO]).toBeGreaterThan(200);
   });
 
   test('fillTransparentCanvasMargins preserves white chest logos and white sleeve stripes on dark garments', () => {
@@ -243,7 +275,7 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
     expect(layout.right.vTop[16]).toBeGreaterThan(layout.right.vTop[32]);
 
     for (const relPath of ['male/top_tshirt.glb', 'female/top_tshirt.glb']) {
-      const { posAttr, uvAttr } = readGlbPosUv(relPath);
+      const { posAttr, uvAttr, geo } = readGlbPosUv(relPath);
       const origChestUvs = [];
       for (let i = 0; i < posAttr.count; i++) {
         if (Math.abs(posAttr.getX(i)) < 0.11 && posAttr.getZ(i) > 0.04) {
@@ -252,24 +284,28 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
       }
       expect(origChestUvs.length).toBeGreaterThan(20);
 
-      const remapped = remapTopTshirtSleeveUvs(posAttr, uvAttr, layout);
+      expect(layout.left.hasBand).toBe(true);
+      expect(layout.right.hasBand).toBe(true);
+      const remapped = remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo);
       expect(remapped).toBe(true);
+      const finalPos = geo.attributes.position;
+      const finalUv = geo.attributes.uv;
 
       // 1. Torso/chest logo UVs remain completely intact
       for (const sample of origChestUvs) {
-        expect(uvAttr.getX(sample.i)).toBeCloseTo(sample.u, 6);
-        expect(uvAttr.getY(sample.i)).toBeCloseTo(sample.v, 6);
+        expect(finalUv.getX(sample.i)).toBeCloseTo(sample.u, 6);
+        expect(finalUv.getY(sample.i)).toBeCloseTo(sample.v, 6);
       }
 
       // 2. Top-ridge sleeve vertices near z ~ 0 map onto the diagonal sleeve wing (NOT empty margin below sleeve!)
       let checkedRidgeVerts = 0;
-      for (let i = 0; i < posAttr.count; i++) {
-        const x = posAttr.getX(i);
-        const y = posAttr.getY(i);
-        const z = posAttr.getZ(i);
+      for (let i = 0; i < finalPos.count; i++) {
+        const x = finalPos.getX(i);
+        const y = finalPos.getY(i);
+        const z = finalPos.getZ(i);
         if (x > 0.24 && y > 1.24 && Math.abs(z) < 0.025) {
-          const u = uvAttr.getX(i);
-          const v = uvAttr.getY(i);
+          const u = finalUv.getX(i);
+          const v = finalUv.getY(i);
           expect(u).toBeGreaterThanOrEqual(layout.uTorsoR - 0.05);
           expect(u).toBeLessThanOrEqual(0.99);
           expect(v).toBeGreaterThan(0.60);
