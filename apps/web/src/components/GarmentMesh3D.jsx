@@ -3665,6 +3665,21 @@ export function resolveGarmentSlot(garment, explicitSlot = '') {
     : resolved;
 }
 
+export function normalizeSlipOnFootwearSpec(spec, garmentText = '') {
+  if (!spec || spec.kind !== 'flat') return spec;
+  const text = String(garmentText || '').toLowerCase();
+  const isOpenTopFlat = /(?:ballet|ballerina|mary\s*jane|slingback|d['’]orsay|court\s*shoe|pumps?\b|בלרינה)/i.test(text);
+  const isClosedSlipOn = !isOpenTopFlat &&
+    /(?:slip[-\s]?on|סליפ[-\s]?און|loafer|moccasin|espadrille|boat\s*shoe|deck\s*shoe|driving\s*shoe|monk\s*strap|smoking\s*shoe)/i.test(text);
+  if (!isClosedSlipOn) return spec;
+  return {
+    ...spec,
+    kind: 'loafer',
+    collar: Math.min(Number(spec.collar) || 0.092, 0.092),
+    hasTongue: true,
+  };
+}
+
 /**
  * Extracts comprehensive metadata text from a garment and its rawItem so cut,
  * silhouette, length, sleeves, and material properties are always considered.
@@ -4832,7 +4847,13 @@ export function GarmentMeshCore({
   const garmentText = metadataText;
   const pbrProps = useMemo(() => resolveMaterialPBRProps(garmentText, rawSlot), [garmentText, rawSlot]);
   const footwearSpec = useMemo(
-    () => (rawSlot === 'shoes' ? normalizeFlatFootwearSpec(resolveFootwearSpec(garment), garmentText) : null),
+    () =>
+      rawSlot === 'shoes'
+        ? normalizeSlipOnFootwearSpec(
+            normalizeFlatFootwearSpec(resolveFootwearSpec(garment), garmentText),
+            garmentText
+          )
+        : null,
     [rawSlot, garment, garmentText]
   );
 

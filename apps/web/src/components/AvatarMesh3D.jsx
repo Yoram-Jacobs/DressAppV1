@@ -117,17 +117,23 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
     }
 
     // 1. Foot, toe, and boot-shaft enclosure under shoes:
-    // Sandals are open-toe/open-instep and NEVER shrink the avatar's feet.
-    // Low-cut shoes (pumps/heels/flats/loafers) only retract the covered toe/heel cup, keeping the instep natural.
-    // Closed shoes (sneakers/boots) retract covered foot & shaft skin inside the upper.
+    // - Sandals are open-toe/open-instep and NEVER shrink the avatar's feet.
+    // - Open-instep low shoes (pumps/heels/ballet flats) retract only covered toe/heel cups,
+    //   keeping the open dorsal instep and ankle bare.
+    // - Closed low-profile shoes (loafers/slip-ons/oxfords/sneakers) retract the entire foot,
+    //   forefoot, and instep inside the closed upper while keeping the bare ankle emerging naturally above the collar.
+    // - Boots/ankle boots retract the covered foot & lower-leg shaft up to the boot collar.
     const shoeKind = coveredZones?.shoeKind || null;
     const isSandal = shoeKind === 'sandal';
-    const isLowCutShoe = shoeKind === 'heel' || shoeKind === 'flat' || shoeKind === 'loafer';
+    const isOpenInstepShoe = shoeKind === 'heel' || shoeKind === 'flat';
+    const isBootShoe = shoeKind === 'boot' || shoeKind === 'ankle_boot';
+    const isClosedLowShoe = hasShoes && !isSandal && !isOpenInstepShoe && !isBootShoe;
     const shoeCollarY = Math.max(0.128, Number(coveredZones?.shoeCollar) || 0.128);
-    if (hasShoes && !isSandal && y < shoeCollarY) {
+    const maxShoeRetractY = isBootShoe ? shoeCollarY : 0.125;
+    if (hasShoes && !isSandal && y < maxShoeRetractY) {
       const sign = x < 0 ? -1 : 1;
       const cx = sign * footCx;
-      if (isLowCutShoe) {
+      if (isOpenInstepShoe) {
         const ballZ = isMale ? 0.122 : 0.168;
         const heelCupZ = isMale ? -0.022 : 0.035;
         const inToeOrHeel = z >= ballZ - 0.015 || z <= heelCupZ;
@@ -138,8 +144,40 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
         }
         continue;
       }
+      if (isClosedLowShoe) {
+        const isSneaker = shoeKind === 'sneaker';
+        const ankleZ = isMale ? -0.005 : 0.035;
+        const ballZ = isMale ? 0.122 : 0.168;
+        const yCollarLow = isSneaker ? 0.072 : 0.050;
+        const yFwdTop = isSneaker ? 0.112 : 0.095;
+        const zFrontStart = ankleZ + 0.008;
+        const zFrontFull = ankleZ + 0.032;
+        const ss = (e0, e1, v) => {
+          const t = Math.max(0, Math.min(1, (v - e0) / Math.max(1e-4, e1 - e0)));
+          return t * t * (3 - 2 * t);
+        };
+        const wCavity = 1 - ss(yCollarLow - 0.012, yCollarLow + 0.004, y);
+        const wFwd = ss(zFrontStart, zFrontFull, z) * (1 - ss(yFwdTop - 0.012, yFwdTop + 0.012, y));
+        const w = Math.max(wCavity, wFwd);
+        if (w > 1e-4) {
+          const fwdT = Math.max(0, Math.min(1, (z - ankleZ) / Math.max(1e-4, ballZ + 0.06 - ankleZ)));
+          const maxInShoeY = (isSneaker ? 0.075 : 0.050) - fwdT * (isSneaker ? 0.044 : 0.034);
+          const tx = cx + (x - cx) * 0.42;
+          const ty = Math.min(y, Math.max(0.012, maxInShoeY));
+          const tz = Math.max(z, ankleZ - 0.042);
+          arr[idx] = x + (tx - x) * w;
+          arr[idx + 1] = y + (ty - y) * w;
+          arr[idx + 2] = z + (tz - z) * w;
+        }
+        if (y >= yCollarLow - 0.006 && y < yCollarLow + 0.026 && z <= zFrontFull && w < 1) {
+          const tLat = 1 - ss(yCollarLow + 0.004, yCollarLow + 0.026, y);
+          const curX = arr[idx];
+          arr[idx] = curX + ((cx + (curX - cx) * 0.92) - curX) * (tLat * (1 - w));
+        }
+        continue;
+      }
       if (y < 0.088) {
-        // Safely compress foot, heel, and toe vertices inside the closed footwear upper/sole volume
+        // Safely compress foot, heel, and toe vertices inside the closed boot upper/sole volume
         arr[idx] = cx + (x - cx) * 0.15;
         arr[idx + 1] = 0.055 + (y - 0.010) * 0.25;
         arr[idx + 2] = footCz + (z - footCz) * 0.15;

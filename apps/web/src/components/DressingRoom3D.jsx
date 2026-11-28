@@ -35,6 +35,7 @@ import GarmentMesh3D, {
   resolveGarmentRenderOrder,
   resolveGarmentMetadataText,
   resolveGarmentSlot,
+  normalizeSlipOnFootwearSpec,
 } from './GarmentMesh3D';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
@@ -707,7 +708,11 @@ export default function DressingRoom3D({
   const footPose = useMemo(() => {
     const shoe = activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g));
     if (!shoe) return null;
-    const spec = normalizeFlatFootwearSpec(resolveFootwearSpec(shoe), resolveGarmentMetadataText(shoe));
+    const shoeText = resolveGarmentMetadataText(shoe);
+    const spec = normalizeSlipOnFootwearSpec(
+      normalizeFlatFootwearSpec(resolveFootwearSpec(shoe), shoeText),
+      shoeText
+    );
     return computeFootPose(isMale, spec.heelHeight, spec.soleThickness);
   }, [activeGarments, isGarmentVisible, isMale]);
 
@@ -757,7 +762,13 @@ export default function DressingRoom3D({
       (g) => isGarmentVisible(g) && isGarmentItemHooded(g)
     );
     const activeShoe = activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g));
-    const shoeSpec = activeShoe ? resolveFootwearSpec(activeShoe) : null;
+    const activeShoeText = activeShoe ? resolveGarmentMetadataText(activeShoe) : '';
+    const shoeSpec = activeShoe
+      ? normalizeSlipOnFootwearSpec(
+          normalizeFlatFootwearSpec(resolveFootwearSpec(activeShoe), activeShoeText),
+          activeShoeText
+        )
+      : null;
 
     return {
       hasTop: visibleSlots.has('top'),
