@@ -148,39 +148,33 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
         const isSneaker = shoeKind === 'sneaker';
         const ankleZ = isMale ? -0.005 : 0.035;
         const ballZ = isMale ? 0.122 : 0.168;
-        const yCollarLow = isSneaker ? 0.072 : 0.050;
-        const yFwdTop = isSneaker ? 0.112 : 0.095;
-        const zFrontStart = ankleZ + 0.008;
-        const zFrontFull = ankleZ + 0.032;
+        const yCollarLow = isSneaker ? 0.070 : 0.052;
+        const yFwdTop = isSneaker ? 0.110 : 0.102;
+        const zFrontStart = ankleZ + 0.010;
+        const zFrontFull = ankleZ + 0.036;
         const ss = (e0, e1, v) => {
           const t = Math.max(0, Math.min(1, (v - e0) / Math.max(1e-4, e1 - e0)));
           return t * t * (3 - 2 * t);
         };
-        const wCavity = 1 - ss(yCollarLow - 0.012, yCollarLow + 0.004, y);
-        const wFwd = ss(zFrontStart, zFrontFull, z) * (1 - ss(yFwdTop - 0.012, yFwdTop + 0.012, y));
+        const wCavity = 1 - ss(yCollarLow - 0.016, yCollarLow + 0.002, y);
+        const wFwd = ss(zFrontStart, zFrontFull, z) * (1 - ss(yFwdTop - 0.020, yFwdTop, y));
         const w = Math.max(wCavity, wFwd);
         if (w > 1e-4) {
+          // Keep natural Z position (zero forward shift) and gentle comfortable width ease
+          // so the avatar's feet rest comfortably inside the expanded closed shoe cavity.
           const fwdT = Math.max(0, Math.min(1, (z - ankleZ) / Math.max(1e-4, ballZ + 0.06 - ankleZ)));
-          const maxInShoeY = (isSneaker ? 0.075 : 0.050) - fwdT * (isSneaker ? 0.044 : 0.034);
-          const tx = cx + (x - cx) * 0.42;
-          const ty = Math.min(y, Math.max(0.012, maxInShoeY));
-          const tz = Math.max(z, ankleZ - 0.042);
+          const maxInShoeY = (isSneaker ? 0.078 : 0.064) - fwdT * (isSneaker ? 0.044 : 0.038);
+          const tx = cx + (x - cx) * 0.86;
+          const ty = Math.min(y, Math.max(0.010, maxInShoeY));
           arr[idx] = x + (tx - x) * w;
           arr[idx + 1] = y + (ty - y) * w;
-          arr[idx + 2] = z + (tz - z) * w;
-        }
-        if (y >= yCollarLow - 0.006 && y < yCollarLow + 0.026 && z <= zFrontFull && w < 1) {
-          const tLat = 1 - ss(yCollarLow + 0.004, yCollarLow + 0.026, y);
-          const curX = arr[idx];
-          arr[idx] = curX + ((cx + (curX - cx) * 0.92) - curX) * (tLat * (1 - w));
         }
         continue;
       }
       if (y < 0.088) {
-        // Safely compress foot, heel, and toe vertices inside the closed boot upper/sole volume
-        arr[idx] = cx + (x - cx) * 0.15;
-        arr[idx + 1] = 0.055 + (y - 0.010) * 0.25;
-        arr[idx + 2] = footCz + (z - footCz) * 0.15;
+        // Safely tuck covered foot skin comfortably inside the boot without shifting Z forward
+        arr[idx] = cx + (x - cx) * 0.72;
+        arr[idx + 1] = Math.min(y, 0.054);
         continue;
       }
       // For ankle boots & tall boots: retract calf / lower leg skin within the boot shaft

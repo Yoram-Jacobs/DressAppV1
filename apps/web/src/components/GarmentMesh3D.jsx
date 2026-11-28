@@ -3681,6 +3681,173 @@ export function normalizeSlipOnFootwearSpec(spec, garmentText = '') {
 }
 
 /**
+ * Strips detached collar-interior cylinders/plugs (materialIndex 2) from non-boot shoes,
+ * replaces them with a flush anatomical footbed deck built from the outsole contour,
+ * and adds comfortable dorsal/lateral upper room for closed loafers/slip-ons/sneakers
+ * so avatar feet sit naturally inside the shoe without shrinking or forward displacement.
+ */
+export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = {}) {
+  if (!geo || !geo.attributes?.position || !Array.isArray(geo.groups)) return geo;
+  const kind = spec?.kind || 'sneaker';
+  if (kind === 'sandal' || kind === 'boot' || kind === 'ankle_boot') return geo;
+
+  const posAttr = geo.attributes.position;
+  const uvAttr = geo.attributes.uv;
+  const idxAttr = geo.getIndex();
+  if (!idxAttr) return geo;
+
+  const oldPositions = posAttr.array;
+  const oldUvs = uvAttr ? uvAttr.array : null;
+  const oldIndices = idxAttr.array;
+  const oldVertCount = posAttr.count;
+
+  const soleVerts = [];
+  const upperVertSet = new Set();
+  const keptGroups = [];
+  const keptIndices = [];
+
+  for (const grp of geo.groups) {
+    if (grp.materialIndex === 2) {
+      // Drop floating collarWall cylinder, insoleCap drum, and socklinerCap cork plug.
+      continue;
+    }
+    const start = keptIndices.length;
+    const end = grp.start + grp.count;
+    for (let i = grp.start; i < end; i++) {
+      const vi = oldIndices[i];
+      keptIndices.push(vi);
+      if (grp.materialIndex === 1) {
+        soleVerts.push(vi);
+      } else if (grp.materialIndex === 0) {
+        upperVertSet.add(vi);
+      }
+    }
+    keptGroups.push({ start, count: grp.count, materialIndex: grp.materialIndex });
+  }
+
+  // Copy vertex attributes cleanly before modifying upper loft and appending flush footbed.
+  const newPositions = Array.from(oldPositions);
+  const newUvs = oldUvs ? Array.from(oldUvs) : new Array(oldVertCount * 2).fill(0.5);
+
+  const smooth = (e0, e1, v) => {
+    const t = Math.max(0, Math.min(1, (v - e0) / Math.max(1e-4, e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+
+  // Comfort-fit upper shell loft for closed shoes (loafer / slip-on / sneaker):
+  // stays 100% stitched to sole welt while giving natural foot volume inside.
+  if (kind === 'loafer' || kind === 'sneaker') {
+    const footCxAbs = isMale ? 0.148 : 0.170;
+    const ankleZ = isMale ? -0.005 : 0.035;
+    const ballZ = isMale ? 0.122 : 0.168;
+    const soleRefY = -0.005;
+    const latScale = kind === 'loafer' ? 0.06 : 0.03;
+    const dorsalLoftMin = kind === 'loafer' ? 0.004 : 0.002;
+    const dorsalLoftMax = kind === 'loafer' ? 0.015 : 0.005;
+
+    for (const vi of upperVertSet) {
+      const b = vi * 3;
+      const x = newPositions[b];
+      const y = newPositions[b + 1];
+      const z = newPositions[b + 2];
+      if (y <= soleRefY + 0.003) continue;
+      const wallT = smooth(soleRefY + 0.003, soleRefY + 0.022, y);
+      const footCx = (x < 0 ? -1 : 1) * footCxAbs;
+      newPositions[b] = footCx + (x - footCx) * (1 + latScale * wallT);
+      const fwdBoost = smooth(ankleZ - 0.015, ballZ + 0.04, z);
+      const lift = dorsalLoftMin + (dorsalLoftMax - dorsalLoftMin) * fwdBoost;
+      newPositions[b + 1] = y + lift * wallT;
+    }
+  }
+
+  // Build flush contour footbed deck (materialIndex: 2) directly inside sole welt perimeter per foot.
+  const footbedIdxStart = keptIndices.length;
+  for (const side of [-1, 1]) {
+    const pts = [];
+    for (const vi of soleVerts) {
+      const b = vi * 3;
+      const x = newPositions[b];
+      if ((side < 0 && x < 0) || (side > 0 && x >= 0)) {
+        pts.push([x, newPositions[b + 1], newPositions[b + 2]]);
+      }
+    }
+    if (pts.length < 12) continue;
+
+    let zMin = Infinity;
+    let zMax = -Infinity;
+    for (const p of pts) {
+      if (p[2] < zMin) zMin = p[2];
+      if (p[2] > zMax) zMax = p[2];
+    }
+    const zSpan = zMax - zMin;
+    if (zSpan < 0.05) continue;
+
+    const nRows = 24;
+    const slices = [];
+    for (let r = 0; r <= nRows; r++) {
+      const t = r / nRows;
+      const zc = zMin + 0.004 + t * (zSpan - 0.008);
+      const halfWin = (zSpan / nRows) * 0.75;
+      let topY = -Infinity;
+      const winPts = [];
+      for (const p of pts) {
+        if (Math.abs(p[2] - zc) <= halfWin) {
+          winPts.push(p);
+          if (p[1] > topY) topY = p[1];
+        }
+      }
+      if (!winPts.length || !Number.isFinite(topY)) continue;
+      let xMin = Infinity;
+      let xMax = -Infinity;
+      for (const p of winPts) {
+        if (p[1] >= topY - 0.005) {
+          if (p[0] < xMin) xMin = p[0];
+          if (p[0] > xMax) xMax = p[0];
+        }
+      }
+      if (!Number.isFinite(xMin) || !Number.isFinite(xMax)) continue;
+      const cx = (xMin + xMax) * 0.5;
+      const hw = Math.max(0.004, (xMax - xMin) * 0.48);
+      slices.push({ z: zc, cx, hw, y: topY + 0.0015 });
+    }
+    if (slices.length < 3) continue;
+
+    const baseVert = newPositions.length / 3;
+    for (let i = 0; i < slices.length; i++) {
+      const s = slices[i];
+      newPositions.push(s.cx - s.hw, s.y, s.z);
+      newPositions.push(s.cx + s.hw, s.y, s.z);
+      newUvs.push(0.25, i / Math.max(1, slices.length - 1));
+      newUvs.push(0.75, i / Math.max(1, slices.length - 1));
+    }
+    for (let i = 0; i < slices.length - 1; i++) {
+      const a = baseVert + i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      keptIndices.push(a, c, b, b, c, d);
+    }
+  }
+  const footbedIdxCount = keptIndices.length - footbedIdxStart;
+  if (footbedIdxCount > 0) {
+    keptGroups.push({ start: footbedIdxStart, count: footbedIdxCount, materialIndex: 2 });
+  }
+
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(newUvs, 2));
+  const useUint32 = newPositions.length / 3 > 65535;
+  out.setIndex(new THREE.BufferAttribute(useUint32 ? new Uint32Array(keptIndices) : new Uint16Array(keptIndices), 1));
+  for (const g of keptGroups) {
+    out.addGroup(g.start, g.count, g.materialIndex);
+  }
+  out.computeVertexNormals();
+  out.computeBoundingBox();
+  out.computeBoundingSphere();
+  return out;
+}
+
+/**
  * Extracts comprehensive metadata text from a garment and its rawItem so cut,
  * silhouette, length, sleeves, and material properties are always considered.
  */
@@ -5024,11 +5191,15 @@ export function GarmentMeshCore({
 
     // 5. SHOES
     if (rawSlot === 'shoes') {
-      return createRealisticFootwearGeometry({
+      const rawShoeGeo = createRealisticFootwearGeometry({
         isMale,
         spec: footwearSpec,
         layout: shoeLayout,
         standalone: isStandalone,
+      });
+      return refineClosedShoeGeometry(rawShoeGeo, {
+        isMale,
+        spec: footwearSpec,
       });
     }
 

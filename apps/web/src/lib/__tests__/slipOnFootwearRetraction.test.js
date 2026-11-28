@@ -69,7 +69,10 @@ jest.mock('@/components/DynamicAvatar', () => ({
 }));
 
 const { retractCoveredAvatarSkin } = require('@/components/AvatarMesh3D');
-const { normalizeSlipOnFootwearSpec } = require('@/components/GarmentMesh3D');
+const {
+  normalizeSlipOnFootwearSpec,
+  refineClosedShoeGeometry,
+} = require('@/components/GarmentMesh3D');
 
 function makePointGeometry(points) {
   const geo = new THREE.BufferGeometry();
@@ -79,22 +82,78 @@ function makePointGeometry(points) {
   return geo;
 }
 
-describe('Closed low-profile slip-on footwear retraction & classification', () => {
-  test('retracts midfoot/instep and toes inside closed slip-on/loafer shoes while keeping bare ankles visible', () => {
-    // Male points:
-    // 0: dorsal midfoot/instep (y=0.072, z=0.070) -> previously poked through top of slip-on!
-    // 1: forefoot vamp (y=0.048, z=0.105) -> inside slip-on vamp
-    // 2: toe box (y=0.025, z=0.165) -> inside toe box
-    // 3: rear sole/heel pad inside cavity (y=0.020, z=-0.055) -> inside heel cup
-    // 4: bare ankle above low collar (y=0.095, z=-0.005) -> MUST remain completely bare/unretracted
-    // 5: bare lower shin (y=0.120, z=0.010) -> MUST remain completely bare/unretracted
+function makeMockShoeWithCylinder() {
+  // Build minimal left+right shoe geometry matching footwearBuilder3D groups:
+  // group 0: upper dome vertices, group 1: sole contour vertices, group 2: legacy tall cylinder collarWall
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const geo = new THREE.BufferGeometry();
+
+  // Group 0 (upper): 4 vertices on +X right shoe & 4 on -X left shoe
+  for (const side of [-1, 1]) {
+    const cx = side * 0.148;
+    const base = positions.length / 3;
+    positions.push(
+      cx - 0.04, -0.005, 0.06,
+      cx + 0.04, -0.005, 0.06,
+      cx, 0.055, 0.06,
+      cx, 0.044, 0.12
+    );
+    uvs.push(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5);
+    indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+  }
+  const g0Start = 0;
+  const g0Count = indices.length;
+
+  // Group 1 (sole contour from z=-0.07 to z=0.19):
+  const g1Start = indices.length;
+  for (const side of [-1, 1]) {
+    const cx = side * 0.148;
+    const base = positions.length / 3;
+    const zVals = [-0.07, 0.0, 0.08, 0.16];
+    zVals.forEach((z) => {
+      positions.push(cx - 0.04, -0.005, z);
+      positions.push(cx + 0.04, -0.005, z);
+      uvs.push(0.2, 0.2, 0.8, 0.2);
+    });
+    for (let i = 0; i < zVals.length - 1; i++) {
+      const a = base + i * 2;
+      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  }
+  const g1Count = indices.length - g1Start;
+
+  // Group 2 (legacy tall detached cylinder collarWall extending up to y=0.095):
+  const g2Start = indices.length;
+  const cylBase = positions.length / 3;
+  positions.push(
+    0.12, 0.00, -0.02,
+    0.17, 0.00, -0.02,
+    0.15, 0.095, -0.02
+  );
+  uvs.push(0.5, 0.5, 0.5, 0.5, 0.5, 0.5);
+  indices.push(cylBase, cylBase + 1, cylBase + 2);
+  const g2Count = indices.length - g2Start;
+
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.addGroup(g0Start, g0Count, 0);
+  geo.addGroup(g1Start, g1Count, 1);
+  geo.addGroup(g2Start, g2Count, 2);
+  return geo;
+}
+
+describe('Closed low-profile slip-on footwear retraction & cylinder removal', () => {
+  test('keeps avatar foot Z unshifted and comfortably fitted inside slip-on/loafer while keeping bare ankles visible', () => {
     const pts = [
-      [0.155, 0.072, 0.070],
-      [0.148, 0.048, 0.105],
-      [0.148, 0.025, 0.165],
-      [0.152, 0.020, -0.055],
-      [0.145, 0.095, -0.005],
-      [0.145, 0.120, 0.010],
+      [0.155, 0.072, 0.070], // 0: midfoot/instep -> tucks below expanded leather upper
+      [0.148, 0.048, 0.105], // 1: forefoot vamp
+      [0.148, 0.025, 0.165], // 2: toe box
+      [0.152, 0.020, -0.055], // 3: rear heel inside cavity (Z must NOT move forward!)
+      [0.145, 0.095, -0.005], // 4: bare ankle above collar -> untouched
+      [0.145, 0.120, 0.010], // 5: bare lower shin -> untouched
     ];
     const geo = makePointGeometry(pts);
     retractCoveredAvatarSkin(
@@ -104,15 +163,16 @@ describe('Closed low-profile slip-on footwear retraction & classification', () =
     );
     const arr = geo.attributes.position.array;
 
-    // Dorsal midfoot/instep must drop well below loafer dorsal shell (~0.055 at z=0.070)
-    expect(arr[1]).toBeLessThan(0.050);
-    // Forefoot vamp must drop inside forefoot upper (<0.038)
-    expect(arr[4]).toBeLessThan(0.036);
-    // Toe box stays low & tucked toward foot centerline
-    expect(arr[7]).toBeLessThan(0.025);
-    expect(Math.abs(arr[6] - 0.148)).toBeLessThan(0.001);
-    // Lower heel pad retracted inward
-    expect(arr[10]).toBeLessThan(0.022);
+    // Z coordinates NEVER move forward (~1 inch bug eliminated)
+    expect(arr[2]).toBeCloseTo(0.070, 5);
+    expect(arr[5]).toBeCloseTo(0.105, 5);
+    expect(arr[8]).toBeCloseTo(0.165, 5);
+    expect(arr[11]).toBeCloseTo(-0.055, 5);
+
+    // Gentle comfortable width (no harsh 0.15x/0.42x cylinder cramp)
+    expect(Math.abs(arr[0] - 0.148)).toBeGreaterThan(0.005);
+    // Dorsal midfoot/instep fits comfortably beneath expanded loafer upper (~0.068)
+    expect(arr[1]).toBeLessThan(0.060);
     // Bare ankle & shin remain completely untouched above low-profile collar
     expect(arr[12]).toBeCloseTo(0.145, 5);
     expect(arr[13]).toBeCloseTo(0.095, 5);
@@ -121,10 +181,10 @@ describe('Closed low-profile slip-on footwear retraction & classification', () =
     expect(arr[16]).toBeCloseTo(0.120, 5);
   });
 
-  test('works identically for female avatar foot & ankle coordinates under loafer/slip-on', () => {
+  test('works cleanly for female avatar foot & ankle coordinates under loafer/slip-on', () => {
     const pts = [
-      [0.175, 0.070, 0.110], // female midfoot/instep poke-through point
-      [0.165, 0.098, 0.035], // female bare ankle above collar
+      [0.175, 0.070, 0.110],
+      [0.165, 0.098, 0.035],
     ];
     const geo = makePointGeometry(pts);
     retractCoveredAvatarSkin(
@@ -133,13 +193,44 @@ describe('Closed low-profile slip-on footwear retraction & classification', () =
       false
     );
     const arr = geo.attributes.position.array;
-    expect(arr[1]).toBeLessThan(0.048);
+    expect(arr[1]).toBeLessThan(0.060);
+    expect(arr[2]).toBeCloseTo(0.110, 5);
     expect(arr[3]).toBeCloseTo(0.165, 5);
     expect(arr[4]).toBeCloseTo(0.098, 5);
     expect(arr[5]).toBeCloseTo(0.035, 5);
   });
 
-  test('preserves open instep for heels/open-flats, leaves sandals untouched, and retracts boot shafts', () => {
+  test('removes cylindrical collarWall figures from closed shoes and replaces them with a flush footbed', () => {
+    const raw = makeMockShoeWithCylinder();
+    const refined = refineClosedShoeGeometry(raw, {
+      isMale: true,
+      spec: { kind: 'loafer', collar: 0.092 },
+    });
+
+    const g2 = refined.groups.filter((g) => g.materialIndex === 2);
+    expect(g2.length).toBe(1);
+    // Every vertex referenced by group 2 (footbed) must lie flush on soleTop (< 0.005), NEVER tall cylinder (0.095)!
+    const idx = refined.getIndex().array;
+    const pos = refined.attributes.position.array;
+    let maxGroup2Y = -Infinity;
+    for (let i = g2[0].start; i < g2[0].start + g2[0].count; i++) {
+      const y = pos[idx[i] * 3 + 1];
+      if (y > maxGroup2Y) maxGroup2Y = y;
+    }
+    expect(maxGroup2Y).toBeLessThan(0.005);
+
+    // Closed loafer upper dorsal vertices gain comfortable +4..15mm headroom while welt stays fixed
+    expect(pos[2 * 3 + 1]).toBeGreaterThan(0.055);
+    expect(pos[0 * 3 + 1]).toBeCloseTo(-0.005, 5);
+
+    // Sandals and boots bypass refineClosedShoeGeometry unchanged
+    const rawSandal = makeMockShoeWithCylinder();
+    expect(refineClosedShoeGeometry(rawSandal, { isMale: true, spec: { kind: 'sandal' } })).toBe(rawSandal);
+    const rawBoot = makeMockShoeWithCylinder();
+    expect(refineClosedShoeGeometry(rawBoot, { isMale: true, spec: { kind: 'boot' } })).toBe(rawBoot);
+  });
+
+  test('preserves open instep for heels/open-flats, leaves sandals untouched, and retracts boot shafts without Z push', () => {
     const instep = [0.175, 0.068, 0.110];
     const ankle = [0.160, 0.120, 0.035];
 
@@ -153,14 +244,16 @@ describe('Closed low-profile slip-on footwear retraction & classification', () =
 
     const sneakerGeo = makePointGeometry([[0.155, 0.080, 0.060], [0.145, 0.118, -0.005]]);
     retractCoveredAvatarSkin(sneakerGeo, { hasShoes: true, shoeKind: 'sneaker', shoeCollar: 0.105 }, true);
-    expect(sneakerGeo.attributes.position.array[1]).toBeLessThan(0.065);
+    expect(sneakerGeo.attributes.position.array[1]).toBeLessThan(0.072);
+    expect(sneakerGeo.attributes.position.array[2]).toBeCloseTo(0.060, 5);
     expect(sneakerGeo.attributes.position.array[3]).toBeCloseTo(0.145, 5);
     expect(sneakerGeo.attributes.position.array[4]).toBeCloseTo(0.118, 5);
 
-    const bootGeo = makePointGeometry([[0.155, 0.060, 0.080], [0.165, 0.120, -0.005]]);
+    const bootGeo = makePointGeometry([[0.155, 0.060, -0.020], [0.165, 0.120, -0.005]]);
     retractCoveredAvatarSkin(bootGeo, { hasShoes: true, shoeKind: 'ankle_boot', shoeCollar: 0.135 }, true);
+    expect(bootGeo.attributes.position.array[1]).toBeLessThan(0.056);
+    expect(bootGeo.attributes.position.array[2]).toBeCloseTo(-0.020, 5); // boot Z no longer pushed forward!
     expect(bootGeo.attributes.position.array[4]).toBeCloseTo(0.120, 5);
-    // Boot shaft retracts X toward legCx=0.145
     expect(bootGeo.attributes.position.array[3]).toBeLessThan(0.165);
   });
 
