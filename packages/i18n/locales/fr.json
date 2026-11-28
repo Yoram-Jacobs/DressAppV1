@@ -2264,7 +2264,12 @@
     "alreadyInstalled": "Déjà installée ?",
     "schedulerCreditNote": "Chaque proposition quotidienne consomme 1 crédit IA.",
     "schedulerUpgradeDesc": "Les suggestions quotidiennes consomment 1 crédit IA avec le forfait Gratuit, ou profitez d'un accès illimité avec Manager et Professionnel.",
-    "upgradeBtn": "Changer de forfait"
+    "upgradeBtn": "Changer de forfait",
+    "schedulerDescription": "Description",
+    "schedulerDescriptionPlaceholder": "ex. Toujours utiliser des t-shirts à manches courtes. Ne jamais associer un short avec une chemise à manches longues.",
+    "schedulerDescriptionDesc": "Décrivez les combinaisons de tenues souhaitées, longueurs de manches ou pièces à inclure ou éviter.",
+    "tags": "Étiquettes",
+    "tagsFilterDesc": "Filtrez les articles de votre garde-robe avec les étiquettes sélectionnées pour composer votre tenue quotidienne."
   },
   "admin": {
     "title": "Administrateur",

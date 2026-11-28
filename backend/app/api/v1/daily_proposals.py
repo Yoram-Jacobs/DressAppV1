@@ -19,7 +19,9 @@ from app.services.stylist_scheduler_brain import (
     generate_scheduled_proposals,
     item_has_any_tag,
     norm_category,
+    resolve_scheduler_preferences,
     resolve_user_target_weather,
+    violates_description_pairing,
 )
 
 
@@ -43,45 +45,12 @@ class ProposalGenerateIn(BaseModel):
 
 
 def _resolve_effective_style(user: dict, occasion: str | None = None) -> str:
-    sched = user.get("scheduler_settings") or {}
-    style_option = sched.get("style_option") or sched.get("style")
-    if style_option == "tags":
-        selected_tags = sched.get("selected_tags")
-        if isinstance(selected_tags, list) and selected_tags:
-            return ", ".join(str(t) for t in selected_tags if t).strip()
-        if sched.get("custom_style"):
-            return sched.get("custom_style").strip()
-        return "casual"
-    elif style_option == "custom":
-        if sched.get("custom_style"):
-            return sched.get("custom_style").strip()
-        if sched.get("style_dress_for") and sched.get("style_dress_for") not in ("custom", "tags", "daily", "default"):
-            return sched.get("style_dress_for").strip()
-        return "casual"
-
-    if sched.get("style_dress_for") and sched.get("style_dress_for") not in ("daily", "default", "custom", "tags"):
-        return sched.get("style_dress_for").strip()
-    if isinstance(sched.get("selected_tags"), list) and sched.get("selected_tags"):
-        return ", ".join(str(t) for t in sched.get("selected_tags") if t).strip()
-    if sched.get("custom_style"):
-        return sched.get("custom_style").strip()
-    if occasion and occasion != "daily":
-        return occasion.strip()
-    return "casual"
+    return resolve_scheduler_preferences(user, occasion=occasion)["effective_style"]
 
 
 def _is_tags_style(user: dict) -> tuple[bool, list[str]]:
-    sched = user.get("scheduler_settings") or {}
-    style_option = sched.get("style_option") or sched.get("style")
-    if style_option == "tags":
-        selected_tags = sched.get("selected_tags")
-        if isinstance(selected_tags, list) and selected_tags:
-            return True, [str(t).strip() for t in selected_tags if t and str(t).strip()]
-        if sched.get("custom_style"):
-            tags = [t.strip() for t in str(sched.get("custom_style")).replace(";", ",").split(",") if t.strip()]
-            return True, tags
-        return True, []
-    return False, []
+    prefs = resolve_scheduler_preferences(user)
+    return prefs["is_tags_filter"], prefs["filter_tags"]
 
 
 
@@ -404,7 +373,10 @@ async def _generate_and_save_daily_proposal(
             or i.get("thumbnail_data_url")
         )
 
-    is_tags_mode, filter_tags = _is_tags_style(user)
+    prefs = resolve_scheduler_preferences(user, occasion=occasion)
+    is_tags_mode = prefs["is_tags_filter"]
+    filter_tags = prefs["filter_tags"]
+    user_description = prefs["description"]
     user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
 
     # 1. Try AI-powered recommendation first (curates 1 daily outfit)
@@ -423,6 +395,7 @@ async def _generate_and_save_daily_proposal(
             target_date=date_str,
             filter_tags=filter_tags,
             is_tags_filter=is_tags_mode,
+            description=user_description,
         )
         recs = scheduler_res.get("outfit_recommendations") or []
         if recs:
@@ -560,8 +533,21 @@ async def _generate_and_save_daily_proposal(
             wear_penalty = min(wear_count * 20, 200)
             unworn_bonus = -50 if (wear_count == 0 and not last_worn) else 0
 
-            style_score = calculate_garment_style_score(item, effective_occasion, is_tags_mode=is_tags_mode)
-            is_general_casual = not is_tags_mode and (not effective_occasion or effective_occasion.lower() in ("casual", "daily", "everyday", "יומיומי"))
+            sched_ctx = user.get("scheduler_settings") or {}
+            style_score = calculate_garment_style_score(
+                item,
+                effective_occasion,
+                is_tags_mode=is_tags_mode,
+                occupation=user.get("occupation"),
+                respect_occupation=sched_ctx.get("respect_occupation", True),
+                user_gender=user.get("gender"),
+                description=user_description,
+            )
+            is_general_casual = (
+                not is_tags_mode
+                and not user_description
+                and (not effective_occasion or effective_occasion.lower() in ("casual", "daily", "everyday", "יומיומי"))
+            )
             normalized_style = min(style_score, 20) if is_general_casual else style_score
 
             date_seed = f"{date_str}_{iid}"
@@ -601,6 +587,11 @@ async def _generate_and_save_daily_proposal(
                 })
             if bottoms:
                 b0 = bottoms[0]
+                if user_description and tops:
+                    for b_cand in bottoms:
+                        if not violates_description_pairing([tops[0], b_cand], user_description):
+                            b0 = b_cand
+                            break
                 selected_items.append({
                     "id": b0.get("id"),
                     "closet_item_id": b0.get("id"),

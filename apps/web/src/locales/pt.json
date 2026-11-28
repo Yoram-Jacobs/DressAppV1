@@ -2264,7 +2264,12 @@
     "alreadyInstalled": "Já está instalada?",
     "schedulerCreditNote": "Cada proposta diária consome 1 crédito de IA.",
     "schedulerUpgradeDesc": "As sugestões diárias consomem 1 crédito de IA no plano Gratuito, ou desfrute de acesso ilimitado no Manager e Profissional.",
-    "upgradeBtn": "Fazer upgrade do plano"
+    "upgradeBtn": "Fazer upgrade do plano",
+    "schedulerDescription": "Descrição",
+    "schedulerDescriptionPlaceholder": "ex.: Sempre usar camisetas de manga curta. Nunca combinar shorts com camisas de manga longa.",
+    "schedulerDescriptionDesc": "Descreva as combinações de roupas desejadas, comprimentos de manga ou peças para incluir ou evitar.",
+    "tags": "Tags",
+    "tagsFilterDesc": "Filtre as peças do guarda-roupa com as tags selecionadas para combinar e montar o look diário sugerido."
   },
   "admin": {
     "title": "Administrador",

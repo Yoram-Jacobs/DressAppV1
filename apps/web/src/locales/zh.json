@@ -2264,7 +2264,12 @@
     "alreadyInstalled": "已经安装？",
     "schedulerCreditNote": "每个每日穿搭方案消耗1点AI积分。",
     "schedulerUpgradeDesc": "免费套餐下每日穿搭建议每次消耗1点AI积分，Manager与Professional套餐享无限畅用。",
-    "upgradeBtn": "升级方案"
+    "upgradeBtn": "升级方案",
+    "schedulerDescription": "描述",
+    "schedulerDescriptionPlaceholder": "例如：始终使用短袖T恤。切勿将短裤与长袖衬衫搭配。",
+    "schedulerDescriptionDesc": "描述理想的穿搭组合、袖长要求或希望包含或避免的衣物。",
+    "tags": "标签",
+    "tagsFilterDesc": "按所选标签筛选衣橱单品，组合并生成您的每日穿搭建议。"
   },
   "admin": {
     "title": "管理",

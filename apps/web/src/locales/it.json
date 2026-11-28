@@ -2264,7 +2264,12 @@
     "alreadyInstalled": "Già installata?",
     "schedulerCreditNote": "Ogni proposta giornaliera consuma 1 credito IA.",
     "schedulerUpgradeDesc": "I suggerimenti giornalieri consumano 1 credito IA nel piano Gratuito, oppure goditi l'accesso illimitato con Manager e Professional.",
-    "upgradeBtn": "Aggiorna piano"
+    "upgradeBtn": "Aggiorna piano",
+    "schedulerDescription": "Descrizione",
+    "schedulerDescriptionPlaceholder": "es. Usa sempre T-shirt a maniche corte. Non abbinare mai pantaloncini con camicie a maniche lunghe.",
+    "schedulerDescriptionDesc": "Descrivi le combinazioni di outfit desiderate, lunghezze delle maniche o capi da includere o evitare.",
+    "tags": "Tag",
+    "tagsFilterDesc": "Filtra i capi del guardaroba con i tag selezionati per combinare e creare il tuo outfit quotidiano."
   },
   "admin": {
     "title": "Amministratore",

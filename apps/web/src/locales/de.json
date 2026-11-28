@@ -2264,7 +2264,12 @@
     "alreadyInstalled": "Bereits installiert?",
     "schedulerCreditNote": "Jeder tägliche Outfit-Vorschlag verbraucht 1 KI-Credit.",
     "schedulerUpgradeDesc": "Tägliche Outfit-Vorschläge verbrauchen 1 KI-Credit im kostenlosen Plan, oder unbegrenzt mit Manager und Professional.",
-    "upgradeBtn": "Plan upgraden"
+    "upgradeBtn": "Plan upgraden",
+    "schedulerDescription": "Beschreibung",
+    "schedulerDescriptionPlaceholder": "z. B. Immer kurzärmlige T-Shirts verwenden. Niemals Shorts mit langärmligen Hemden kombinieren.",
+    "schedulerDescriptionDesc": "Beschreibe gewünschte Outfit-Kombinationen, Ärmellängen oder Artikel zum Einschließen oder Vermeiden.",
+    "tags": "Tags",
+    "tagsFilterDesc": "Kleidungsstücke im Kleiderschrank nach ausgewählten Tags filtern, um dein tägliches Outfit zusammenzustellen."
   },
   "admin": {
     "title": "Admin",

@@ -332,15 +332,19 @@ export function ProfileScreen() {
         else if (u.morning_notification_time) setMorningTime(u.morning_notification_time);
         if (sched.frequency) setSchedulerFrequency(sched.frequency);
         if (sched.style_option) setSchedulerStyleOption(sched.style_option);
-        if (sched.style_option === 'tags' && Array.isArray(sched.selected_tags) && sched.selected_tags.length > 0) {
-          setSchedulerCustomStyle(sched.selected_tags.join(', '));
-        } else if (sched.custom_style) {
+        if (sched.description !== undefined) {
+          setSchedulerCustomStyle(sched.description || '');
+        } else if (sched.style_option !== 'tags' && sched.custom_style) {
           setSchedulerCustomStyle(sched.custom_style);
-        } else if (Array.isArray(sched.selected_tags) && sched.selected_tags.length > 0) {
-          setSchedulerCustomStyle(sched.selected_tags.join(', '));
+        } else {
+          setSchedulerCustomStyle('');
         }
         if (Array.isArray(sched.selected_tags)) {
           setSchedulerSelectedTags(sched.selected_tags);
+        } else if (sched.style_option === 'tags' && sched.custom_style) {
+          setSchedulerSelectedTags(
+            String(sched.custom_style).split(',').map((s: string) => s.trim()).filter(Boolean)
+          );
         }
         if (sched.weather_sync !== undefined) setWeatherSync(sched.weather_sync);
         if (sched.calendar_sync !== undefined) setCalendarSync(sched.calendar_sync);
@@ -642,11 +646,14 @@ export function ProfileScreen() {
           time: morningTime,
           frequency: schedulerFrequency,
           style_option: schedulerStyleOption,
-          custom_style: schedulerCustomStyle,
-          selected_tags: schedulerStyleOption === 'tags'
-            ? (schedulerCustomStyle || '').split(',').map((s: string) => s.trim()).filter(Boolean)
-            : schedulerSelectedTags,
-          style_dress_for: schedulerStyleOption === 'custom' || schedulerStyleOption === 'tags' ? schedulerCustomStyle : schedulerStyleOption,
+          description: schedulerCustomStyle,
+          custom_style: schedulerCustomStyle || (schedulerStyleOption === 'tags' ? schedulerSelectedTags.join(', ') : ''),
+          selected_tags: schedulerSelectedTags,
+          style_dress_for: schedulerStyleOption === 'custom'
+            ? (schedulerCustomStyle || 'casual')
+            : schedulerStyleOption === 'tags'
+              ? (schedulerSelectedTags.join(', ') || 'casual')
+              : schedulerStyleOption,
           weather_sync: weatherSync,
           calendar_sync: calendarSync,
           respect_occupation: respectOccupation,
@@ -701,12 +708,10 @@ export function ProfileScreen() {
           if (s.time) setMorningTime(s.time);
           if (s.frequency) setSchedulerFrequency(s.frequency);
           if (s.style_option) setSchedulerStyleOption(s.style_option);
-          if (s.style_option === 'tags' && Array.isArray(s.selected_tags) && s.selected_tags.length > 0) {
-            setSchedulerCustomStyle(s.selected_tags.join(', '));
-          } else if (s.custom_style !== undefined) {
-            setSchedulerCustomStyle(s.custom_style);
-          } else if (Array.isArray(s.selected_tags) && s.selected_tags.length > 0) {
-            setSchedulerCustomStyle(s.selected_tags.join(', '));
+          if (s.description !== undefined) {
+            setSchedulerCustomStyle(s.description || '');
+          } else if (s.style_option !== 'tags' && s.custom_style !== undefined) {
+            setSchedulerCustomStyle(s.custom_style || '');
           }
           if (Array.isArray(s.selected_tags)) {
             setSchedulerSelectedTags(s.selected_tags);
@@ -1610,6 +1615,10 @@ export function ProfileScreen() {
                           setStyleOption={setSchedulerStyleOption}
                           customStyle={schedulerCustomStyle}
                           setCustomStyle={setSchedulerCustomStyle}
+                          description={schedulerCustomStyle}
+                          setDescription={setSchedulerCustomStyle}
+                          selectedTags={schedulerSelectedTags}
+                          setSelectedTags={setSchedulerSelectedTags}
                           weatherSync={weatherSync}
                           setWeatherSync={setWeatherSync}
                           calendarSync={calendarSync}

@@ -115,6 +115,246 @@ def norm_category(cat: Any) -> str:
     return "accessory"
 
 
+_GARMENT_CONCEPT_PATTERNS: dict[str, tuple[str, ...]] = {
+    "short_sleeve": ("short sleeve", "short-sleeve", "short sleeves", "שרוול קצר", "שרוולים קצרים", "חולצה קצרה", "קצרות", "קצרה"),
+    "long_sleeve": ("long sleeve", "long-sleeve", "long sleeves", "שרוול ארוך", "שרוולים ארוכים", "חולצה ארוכה", "ארוכות", "ארוכה"),
+    "tshirt": ("t-shirt", "t shirt", "tshirt", "tee", "tees", "טי שירט", "טי-שירט", "חולצת טי", "טישירט"),
+    "shirt": ("shirt", "shirts", "blouse", "polo", "button-down", "button down", "חולצה", "חולצות"),
+    "shorts": ("shorts", "bermuda", "שורטס", "מכנסיים קצרים", "מכנס קצר", "ברמודה"),
+    "pants": ("pants", "trousers", "slacks", "chinos", "jeans", "cargo", "מכנסיים", "מכנס", "ג'ינס", "דגמ\"ח"),
+    "jeans": ("jeans", "denim", "ג'ינס", "ג׳ינס"),
+    "hoodie": ("hoodie", "hoodies", "sweatshirt", "sweatshirts", "קפוצ'ון", "סווטשירט"),
+    "sweater": ("sweater", "sweaters", "cardigan", "knit", "סוודר", "קרדיגן"),
+    "tank": ("tank top", "tank", "sleeveless", "גופייה", "גופיה", "ללא שרוולים"),
+    "blazer": ("blazer", "suit", "jacket", "coat", "בלייזר", "חליפה", "ז'קט", "ג'קט", "מעיל"),
+    "sneakers": ("sneaker", "sneakers", "סניקרס", "נעלי ספורט"),
+    "boots": ("boot", "boots", "work boots", "safety shoes", "מגפיים", "נעלי בטיחות", "נעלי עבודה"),
+    "sandals": ("sandal", "sandals", "flip flop", "flip-flop", "slides", "סנדלים", "כפכפים"),
+}
+
+
+def _extract_item_text(item: dict[str, Any]) -> str:
+    parts = [
+        item.get("title"),
+        item.get("name"),
+        item.get("sub_category"),
+        item.get("item_type"),
+        item.get("category"),
+        item.get("dress_code"),
+        item.get("material"),
+        item.get("description"),
+        item.get("sleeve_length"),
+        item.get("color"),
+    ]
+    for k in ("tags", "custom_tags", "cultural_tags"):
+        vals = item.get(k) or []
+        if isinstance(vals, list):
+            parts.extend(str(v) for v in vals if v)
+    return " ".join(str(p).lower().strip() for p in parts if p)
+
+
+def _item_matches_concepts(item: dict[str, Any], concepts: set[str]) -> bool:
+    if not concepts:
+        return False
+    text = _extract_item_text(item)
+    cat = norm_category(item.get("category"))
+    for c in concepts:
+        pats = _GARMENT_CONCEPT_PATTERNS.get(c, ())
+        matched = any(p in text for p in pats)
+        if c == "short_sleeve":
+            # T-shirts / polos are short-sleeve unless explicitly marked long-sleeve or sleeveless
+            if "long sleeve" in text or "long-sleeve" in text or "ארוך" in text or "sleeveless" in text or "ללא שרוולים" in text:
+                matched = False
+            elif not matched and cat == "top" and any(p in text for p in _GARMENT_CONCEPT_PATTERNS["tshirt"]):
+                matched = True
+        elif c == "long_sleeve":
+            if "short sleeve" in text or "short-sleeve" in text or "קצר" in text:
+                matched = False
+            elif not matched and cat == "top" and any(w in text for w in ("sweater", "hoodie", "sweatshirt", "cardigan", "סוודר", "קפוצ'ון")):
+                matched = True
+        elif c == "shorts":
+            if cat not in ("bottom", "accessory") and cat != "":
+                # Only bottoms can be shorts
+                if cat in ("top", "shoes", "outerwear"):
+                    matched = False
+        elif c == "pants":
+            if any(sp in text for sp in _GARMENT_CONCEPT_PATTERNS["shorts"]):
+                matched = False
+        if not matched:
+            return False
+    return True
+
+
+def _extract_clause_concepts(text: str) -> set[str]:
+    low = f" {text.lower().strip()} "
+    found: set[str] = set()
+    for concept, pats in _GARMENT_CONCEPT_PATTERNS.items():
+        if any(p in low for p in pats):
+            found.add(concept)
+    # If clause mentions short-sleeve t-shirt, refine "shirt" vs "tshirt" so generic "shirt" isn't required separately
+    if "tshirt" in found and "shirt" in found and "t-shirt" in low or "t shirt" in low or "טי" in low:
+        found.discard("shirt")
+    # If clause mentions shorts, don't treat generic pants tokens as separate requirement
+    if "shorts" in found and "pants" in found and not any(w in low for w in ("long pants", "trousers", "jeans", "מכנסיים ארוכים")):
+        found.discard("pants")
+    return found
+
+
+_NEG_PREFIX_RE = re.compile(
+    r"(?:^|\b)(?:never|don't|do not|avoid|without|no|not)(?:\b|$)|(?:לעולם לא|אף פעם לא|בלי|ללא|אל)",
+    re.IGNORECASE,
+)
+_PAIR_CONN_RE = re.compile(r"\s+(?:with|paired with|alongside|together with|עם|ביחד עם)\s+", re.IGNORECASE)
+_MANDATE_RE = re.compile(
+    r"(?:^|\b)(?:always|only|must|prefer)(?:\b|$)|(?:תמיד|רק|חובה|העדף)",
+    re.IGNORECASE,
+)
+
+
+def resolve_scheduler_preferences(
+    user: dict[str, Any] | None,
+    occasion: str | None = None,
+) -> dict[str, Any]:
+    """Resolve unified scheduler preferences: base style, free-text description, and filter tags."""
+    sched = (user or {}).get("scheduler_settings") or {}
+    raw_style_opt = str(sched.get("style_option") or sched.get("style") or "").strip()
+    raw_dress_for = str(sched.get("style_dress_for") or "").strip()
+    raw_custom = str(sched.get("custom_style") or "").strip()
+    raw_desc = sched.get("description")
+
+    selected_tags_raw = sched.get("selected_tags")
+    filter_tags: list[str] = []
+    if isinstance(selected_tags_raw, list) and selected_tags_raw:
+        filter_tags = [str(t).strip() for t in selected_tags_raw if t and str(t).strip()]
+    elif raw_style_opt == "tags" and raw_custom:
+        filter_tags = [t.strip() for t in raw_custom.replace(";", ",").split(",") if t.strip()]
+
+    is_tags_filter = bool(filter_tags) or (raw_style_opt == "tags")
+
+    if raw_desc is not None and str(raw_desc).strip():
+        description = str(raw_desc).strip()
+    elif raw_style_opt != "tags" and raw_custom:
+        description = raw_custom
+    else:
+        description = ""
+
+    if raw_style_opt == "custom":
+        effective_style = (
+            description
+            or (raw_dress_for if raw_dress_for not in ("custom", "tags", "daily", "default", "") else "")
+            or "casual"
+        )
+    elif raw_style_opt == "tags":
+        effective_style = ", ".join(filter_tags) if filter_tags else (description or "casual")
+    elif raw_style_opt and raw_style_opt not in ("daily", "default"):
+        effective_style = raw_style_opt
+    elif raw_dress_for and raw_dress_for not in ("daily", "default", "custom", "tags"):
+        effective_style = raw_dress_for
+    elif filter_tags:
+        effective_style = ", ".join(filter_tags)
+    elif description:
+        effective_style = description
+    elif occasion and occasion != "daily":
+        effective_style = occasion.strip()
+    else:
+        effective_style = "casual"
+
+    return {
+        "style_option": raw_style_opt or "casual",
+        "effective_style": effective_style,
+        "description": description,
+        "filter_tags": filter_tags,
+        "is_tags_filter": is_tags_filter,
+    }
+
+
+def _extract_pairing_prohibitions(description: str | None) -> list[tuple[set[str], set[str]]]:
+    if not description or not description.strip():
+        return []
+    pairs: list[tuple[set[str], set[str]]] = []
+    for clause in re.split(r"[.;!\n]+", description):
+        cl = clause.strip()
+        if not cl or not _NEG_PREFIX_RE.search(cl):
+            continue
+        m = _PAIR_CONN_RE.search(cl)
+        if not m:
+            continue
+        left = cl[:m.start()]
+        right = cl[m.end():]
+        lc = _extract_clause_concepts(left)
+        rc = _extract_clause_concepts(right)
+        if lc and rc:
+            pairs.append((lc, rc))
+    return pairs
+
+
+def violates_description_pairing(
+    outfit_items: list[dict[str, Any]],
+    description: str | None,
+    item_lookup: dict[str, dict[str, Any]] | None = None,
+) -> bool:
+    """Return True if an outfit combination violates a 'never X with Y' rule in description."""
+    pairs = _extract_pairing_prohibitions(description)
+    if not pairs or not outfit_items:
+        return False
+    resolved_items: list[dict[str, Any]] = []
+    for it in outfit_items:
+        cid = str(it.get("closet_item_id") or it.get("id") or "")
+        base = item_lookup.get(cid, {}) if item_lookup else {}
+        resolved_items.append({**base, **it})
+
+    for left_c, right_c in pairs:
+        left_hits = [idx for idx, it in enumerate(resolved_items) if _item_matches_concepts(it, left_c)]
+        right_hits = [idx for idx, it in enumerate(resolved_items) if _item_matches_concepts(it, right_c)]
+        if left_hits and right_hits:
+            for li in left_hits:
+                for ri in right_hits:
+                    if li != ri or len(resolved_items) == 1:
+                        return True
+    return False
+
+
+def _score_description_preferences(item: dict[str, Any], description: str | None) -> int:
+    """Score a garment against positive mandates and single-item exclusions in user description."""
+    if not description or not description.strip():
+        return 0
+    delta = 0
+    cat = norm_category(item.get("category"))
+    for clause in re.split(r"[.;!\n]+", description):
+        cl = clause.strip()
+        if not cl:
+            continue
+        is_neg = bool(_NEG_PREFIX_RE.search(cl))
+        is_pair = bool(_PAIR_CONN_RE.search(cl))
+        concepts = _extract_clause_concepts(cl)
+        if is_neg and is_pair:
+            # Handled at outfit combination level (do not penalize items individually)
+            continue
+        if is_neg:
+            if concepts and _item_matches_concepts(item, concepts):
+                return -150
+            continue
+        if not concepts:
+            continue
+        top_concepts = {"short_sleeve", "long_sleeve", "tshirt", "shirt", "hoodie", "sweater", "tank"}
+        bottom_concepts = {"shorts", "pants", "jeans"}
+        shoe_concepts = {"sneakers", "boots", "sandals"}
+        applies_cat = None
+        if concepts & top_concepts:
+            applies_cat = "top"
+        elif concepts & bottom_concepts:
+            applies_cat = "bottom"
+        elif concepts & shoe_concepts:
+            applies_cat = "shoes"
+
+        is_mandate = bool(_MANDATE_RE.search(cl))
+        if _item_matches_concepts(item, concepts):
+            delta += 120 if is_mandate else 50
+        elif is_mandate and applies_cat and cat == applies_cat:
+            delta -= 200
+    return delta
+
+
 def calculate_garment_style_score(
     item: dict, 
     style_dress_for: str | None, 
@@ -122,6 +362,7 @@ def calculate_garment_style_score(
     occupation: str | None = None,
     respect_occupation: bool = False,
     user_gender: str | None = None,
+    description: str | None = None,
 ) -> int:
     brand = str(item.get("brand") or "").lower()
     title = str(item.get("title") or item.get("name") or "").lower()
@@ -129,11 +370,11 @@ def calculate_garment_style_score(
     cat = norm_category(item.get("category"))
     dress_code = str(item.get("dress_code") or "").lower()
     material = str(item.get("material") or "").lower()
-    description = str(item.get("description") or "").lower()
+    item_desc = str(item.get("description") or "").lower()
     tags = [str(t).lower().strip() for t in (item.get("tags") or []) if t]
     custom_tags = [str(t).lower().strip() for t in (item.get("custom_tags") or []) if t]
     cultural_tags = [str(t).lower().strip() for t in (item.get("cultural_tags") or []) if t]
-    all_text = f"{title} {brand} {sub_cat} {cat} {dress_code} {material} {description} {' '.join(tags)} {' '.join(custom_tags)} {' '.join(cultural_tags)}"
+    all_text = f"{title} {brand} {sub_cat} {cat} {dress_code} {material} {item_desc} {' '.join(tags)} {' '.join(custom_tags)} {' '.join(cultural_tags)}"
 
     # Immediate gender sanity constraint
     user_gender_norm = str(user_gender or "").lower().strip()
@@ -158,11 +399,18 @@ def calculate_garment_style_score(
                 return -100
 
 
-    if not style_dress_for and not (respect_occupation and occupation):
+    if not style_dress_for and not (respect_occupation and occupation) and not (description and description.strip()):
         return 0
         
     prompt_lower = (style_dress_for or "").strip().lower()
     score = 0
+
+    # 0. Apply explicit user free-text Description mandates & exclusions
+    if description and description.strip():
+        desc_score = _score_description_preferences(item, description)
+        if desc_score <= -100:
+            return desc_score
+        score += desc_score
     
     # 1. Expand synonyms for prompt_lower and individual tag tokens
     # When user provides multiple tags (e.g. "Work, Summer, Solid" or "עבודה, קיץ"),
@@ -677,6 +925,7 @@ async def get_rotation_prioritized_closet(
     recent_item_ids: list[str] | set[str] | None = None,
     recent_item_weights: dict[str, int] | None = None,
     target_date: str | None = None,
+    description: str | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch closet items prioritized for rotation, matching tag restrictions and weather/season.
 
@@ -883,6 +1132,7 @@ async def get_rotation_prioritized_closet(
             occupation=occupation,
             respect_occupation=respect_occupation,
             user_gender=user_gender,
+            description=description,
         )
         matches_season = matches_season_func(item, target_season)
         season_score = 15 if matches_season else 0
@@ -895,9 +1145,12 @@ async def get_rotation_prioritized_closet(
                 thermal_penalty = 800
 
         # Tiered style score for casual / everyday outfits:
-        # In casual/daily mode, do not let a single tag boost permanently overshadow all other clothes.
-        # Compress style score so rotation hash operates freely across all compatible everyday garments.
-        is_general_casual = not is_tags_filter and (not style_dress_for or style_dress_for.lower() in ("casual", "daily", "casual/daily dress", "everyday", "יומיומי"))
+        # In casual/daily mode without custom description rules, compress style score so rotation runs freely.
+        is_general_casual = (
+            not is_tags_filter
+            and not (description and description.strip())
+            and (not style_dress_for or style_dress_for.lower() in ("casual", "daily", "casual/daily dress", "everyday", "יומיומי"))
+        )
         normalized_style = min(style_score, 20) if is_general_casual else style_score
 
         # Dynamic daily rotation hash (changes every single day to rotate ties across days)
@@ -964,6 +1217,7 @@ async def get_rotation_prioritized_closet(
                 occupation=occupation,
                 respect_occupation=respect_occupation,
                 user_gender=user_gender,
+                description=description,
             ) > -50
         ]
         if valid_items:
@@ -1381,6 +1635,51 @@ def _get_scheduler_stylist_service(user: dict[str, Any]):
     api_key_resolved = resolve_user_custom_gemini_api_key(user)
     return stylist_brain_service(api_key=api_key_resolved, user=user)
 
+def _enforce_description_pairing_guardrail(
+    prop: dict[str, Any],
+    raw_closet: list[dict[str, Any]],
+    description: str | None,
+) -> None:
+    """Replace a conflicting garment if an outfit violates a 'never X with Y' description rule."""
+    if not description or not description.strip():
+        return
+    raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
+    items = prop.get("items") or []
+    if not violates_description_pairing(items, description, raw_by_id):
+        return
+
+    for idx, it in enumerate(items):
+        cid = it.get("closet_item_id") or it.get("id")
+        c_item = raw_by_id.get(cid)
+        if not c_item:
+            continue
+        c_role = norm_category(c_item.get("category") or it.get("role"))
+        candidates = [
+            x for x in raw_closet
+            if x.get("id") != cid and norm_category(x.get("category")) == c_role
+        ]
+        for cand in candidates:
+            trial = list(items)
+            trial[idx] = {
+                **it,
+                "id": cand["id"],
+                "closet_item_id": cand["id"],
+                "title": cand.get("title") or cand.get("name") or it.get("title"),
+                "name": cand.get("name") or cand.get("title") or it.get("name"),
+                "description": cand.get("title") or cand.get("name") or it.get("description"),
+            }
+            if not violates_description_pairing(trial, description, raw_by_id):
+                prop["items"] = trial
+                logger.info(
+                    "Enforced description pairing guardrail: replaced %s (%s) with %s (%s)",
+                    cid,
+                    c_item.get("title"),
+                    cand["id"],
+                    cand.get("title"),
+                )
+                return
+
+
 async def generate_scheduled_proposals(
     user: dict[str, Any],
     style_dress_for: str | None = None,
@@ -1390,27 +1689,30 @@ async def generate_scheduled_proposals(
     target_date: datetime | str | None = None,
     filter_tags: list[str] | None = None,
     is_tags_filter: bool = False,
+    description: str | None = None,
 ) -> dict[str, Any]:
     """Generate 1 scheduled outfit proposal using the rotation prioritized items."""
     user = dict(user)
     user.pop("_id", None)
     user_id = user["id"]
 
-    # Determine if tag filtering mode is active from user scheduler settings if not passed
+    # Determine unified preferences (base style, description, tags) from user scheduler settings
     sched_settings = user.get("scheduler_settings") or {}
     respect_occupation = sched_settings.get("respect_occupation", True)
     user_occupation = (user.get("occupation") or "").strip()
 
-    if not is_tags_filter and sched_settings.get("style_option") == "tags":
+    prefs = resolve_scheduler_preferences(user)
+    if not is_tags_filter and prefs["is_tags_filter"]:
         is_tags_filter = True
     if is_tags_filter and not filter_tags:
-        selected = sched_settings.get("selected_tags")
-        if isinstance(selected, list) and selected:
-            filter_tags = [str(t).strip() for t in selected if t and str(t).strip()]
-        elif sched_settings.get("custom_style"):
-            filter_tags = [t.strip() for t in str(sched_settings.get("custom_style")).replace(";", ",").split(",") if t.strip()]
-        elif style_dress_for:
+        if prefs["filter_tags"]:
+            filter_tags = list(prefs["filter_tags"])
+        elif style_dress_for and sched_settings.get("style_option") == "tags":
             filter_tags = [t.strip() for t in style_dress_for.replace(";", ",").split(",") if t.strip()]
+
+    user_description = (description if description is not None else prefs["description"]).strip()
+    if style_dress_for is None:
+        style_dress_for = prefs["effective_style"]
 
     # Determine target day and date for the outfit selection
     user_timezone = sched_settings.get("timezone") or "UTC"
@@ -1475,7 +1777,7 @@ async def generate_scheduled_proposals(
         for eid in exclude_item_ids:
             recent_item_weights[str(eid)] = 0
 
-    # Fetch closet items prioritized by tag restriction, rotation, and weather/season matching
+    # Fetch closet items prioritized by tag restriction, description rules, rotation, and weather/season matching
     raw_closet = await get_rotation_prioritized_closet(
         user_id,
         limit=50,
@@ -1488,6 +1790,7 @@ async def generate_scheduled_proposals(
         user_gender=user.get("gender"),
         recent_item_weights=recent_item_weights,
         target_date=target_date_str,
+        description=user_description,
     )
     
     # If exclude_item_ids passed (e.g. from previous daily proposals today), prioritize fresh items
@@ -1539,8 +1842,9 @@ async def generate_scheduled_proposals(
         syns_hint = ""
     style_display = f"{style_prompt}{syns_hint}"
 
-    is_multi_tag = len(tokens) > 1
-    tag_list_str = ", ".join(f"'{t}'" for t in tokens)
+    active_tag_tokens = filter_tags if (is_tags_filter and filter_tags) else tokens
+    is_multi_tag = len(active_tag_tokens) > 1
+    tag_list_str = ", ".join(f"'{t}'" for t in active_tag_tokens)
     syns_hint_str = f" or matching synonyms ({', '.join(syns_list[:8])})" if syns_list else ""
 
     if is_tags_filter:
@@ -1601,11 +1905,29 @@ async def generate_scheduled_proposals(
     weather_line = f"- {weather_info}\n" if weather_info else ""
     calendar_line = f"- {calendar_info}\n" if calendar_info else ""
     occupation_line = f"- User Occupation: '{user_occupation}' (Match to Occupation: ACTIVE)\n" if (respect_occupation and user_occupation) else ""
-    context_style_line = (
-        f"- Target Wardrobe Tag Filter: '{style_display}' (Strict Tag Mode: curate outfit from garments tagged {tag_list_str})\n"
-        if is_tags_filter
-        else f"- Target Occasion / Style Preference: '{style_display}'\n"
-    )
+    description_line = f"- User Outfit Combination Description & Rules: \"{user_description}\" (STRICT MANDATE)\n" if user_description else ""
+    if is_tags_filter and filter_tags:
+        tag_filter_display = ", ".join(filter_tags)
+        base_style_part = (
+            f"- Target Style Preference: '{style_display}'\n"
+            if style_dress_for and style_dress_for.strip().lower() not in ("tags", tag_filter_display.lower())
+            else ""
+        )
+        context_style_line = (
+            f"{base_style_part}"
+            f"- Target Wardrobe Tag Filter: '{tag_filter_display}' (Strict Tag Mode: curate outfit from garments tagged {tag_list_str})\n"
+        )
+    else:
+        context_style_line = f"- Target Occasion / Style Preference: '{style_display}'\n"
+
+    description_rule = ""
+    if user_description:
+        description_rule = (
+            f"2b. USER OUTFIT COMBINATION DESCRIPTION & CUSTOM CONSTRAINTS (HIGHEST PRIORITY):\n"
+            f"   - The user explicitly wrote this custom rule/description: \"{user_description}\".\n"
+            f"   - Strictly obey EVERY positive instruction (e.g. 'Always use short-sleeve T-shirts') AND EVERY negative or pairing prohibition (e.g. 'Never use shorts with long-sleeve shirts').\n"
+            f"   - Double-check your complete outfit combination against \"{user_description}\" before finalizing to ensure zero rule violations.\n"
+        )
 
     occupation_rule = ""
     if respect_occupation and user_occupation:
@@ -1680,6 +2002,7 @@ async def generate_scheduled_proposals(
         f"following Fashion and Social Rules and Restrictions.\n\n"
         f"CONTEXT & APPLIED FILTERS:\n"
         f"{context_style_line}"
+        f"{description_line}"
         f"{occupation_line}"
         f"{weather_line}"
         f"{calendar_line}\n"
@@ -1689,6 +2012,7 @@ async def generate_scheduled_proposals(
         f"2. APPLIED TAG FILTERS & STYLE VIBE:\n"
         f"{tag_vibe_rule}"
         f"   - Only when no matching tags are found for an essential category or to complete the full-body outfit (e.g. if there are no shoes with the tag), select neutral complementary items from the closet inventory below to complete the full-body outfit.\n"
+        f"{description_rule}"
         f"{occupation_rule}"
         f"4. STRICT WARDROBE ROTATION & DIVERSITY (MANDATORY):\n"
         f"{recent_items_prompt_section}"
@@ -1820,6 +2144,10 @@ async def generate_scheduled_proposals(
                         item["description"] = replacement.get("title") or replacement.get("name")
                         item["title"] = replacement.get("title") or replacement.get("name")
                         item["name"] = replacement.get("name") or replacement.get("title")
+
+        # Enforce free-text Description pairing prohibitions (e.g. "Never use shorts with long-sleeve shirts")
+        if user_description:
+            _enforce_description_pairing_guardrail(prop, raw_closet, user_description)
 
         # Guarantee complete outfit (Top + Bottom + Shoes or Dress + Shoes)
         _ensure_complete_outfit(prop, raw_closet)

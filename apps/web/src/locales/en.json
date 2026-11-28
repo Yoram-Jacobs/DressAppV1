@@ -2260,7 +2260,12 @@
     "alreadyInstalled": "Already installed?",
     "schedulerCreditNote": "Each daily proposal consumes 1 AI credit.",
     "schedulerUpgradeDesc": "Daily outfit suggestions consume 1 AI credit on the Free plan, or enjoy unlimited access on Manager and Professional.",
-    "upgradeBtn": "Upgrade Plan"
+    "upgradeBtn": "Upgrade Plan",
+    "schedulerDescription": "Description",
+    "schedulerDescriptionPlaceholder": "e.g. Always use short-sleeve T-shirts. Never use shorts with long-sleeve shirts.",
+    "schedulerDescriptionDesc": "Describe desired outfit combinations, sleeve lengths, or items to include or avoid.",
+    "tags": "Tags",
+    "tagsFilterDesc": "Filter closet items with the selected tag(s) to combine and curate your daily suggested outfit."
   },
   "admin": {
     "title": "Admin",

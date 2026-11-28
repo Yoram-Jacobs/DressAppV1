@@ -2264,7 +2264,12 @@
     "alreadyInstalled": "Al geïnstalleerd?",
     "schedulerCreditNote": "Elk dagelijks voorstel verbruikt 1 AI-credit.",
     "schedulerUpgradeDesc": "Dagelijkse outfitsuggesties verbruiken 1 AI-credit op het gratis abonnement, of geniet van onbeperkte toegang met Manager en Professional.",
-    "upgradeBtn": "Plan upgraden"
+    "upgradeBtn": "Plan upgraden",
+    "schedulerDescription": "Beschrijving",
+    "schedulerDescriptionPlaceholder": "bijv. Gebruik altijd T-shirts met korte mouwen. Combineer nooit een korte broek met een overhemd met lange mouwen.",
+    "schedulerDescriptionDesc": "Beschrijf gewenste outfitcombinaties, mouwlengtes of items om op te nemen of te vermijden.",
+    "tags": "Tags",
+    "tagsFilterDesc": "Filter kledingstukken in je kast op geselecteerde tags om je dagelijkse outfit samen te stellen."
   },
   "admin": {
     "title": "Beheerder",

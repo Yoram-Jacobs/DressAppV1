@@ -159,6 +159,7 @@ def _generate_fallback_advice(
     recent_item_weights: dict[str, int] | None = None,
     exclude_item_ids: set[str] | list[str] | None = None,
     target_date_str: str | None = None,
+    description: str | None = None,
 ) -> dict[str, Any]:
     """Generate outfit recommendations based on closet items and user preferences, with strict category validation and rotation."""
     if not closet_items:
@@ -173,6 +174,7 @@ def _generate_fallback_advice(
         matches_season_func,
         item_has_any_tag,
         calculate_garment_style_score,
+        violates_description_pairing,
     )
 
     clean_items = []
@@ -244,6 +246,7 @@ def _generate_fallback_advice(
             is_tags_mode=is_tags_filter,
             occupation=occupation,
             respect_occupation=respect_occupation,
+            description=description,
         )
         if matches_season_func(it, target_season):
             score += 10
@@ -343,6 +346,8 @@ def _generate_fallback_advice(
         top_is_formal = is_formal_shirt_or_blazer(top)
         for bottom in bottoms:
             if top.get("id") == bottom.get("id"):
+                continue
+            if description and violates_description_pairing([top, bottom], description):
                 continue
             for chosen_shoe in (shoes if shoes else [None]):
                 if chosen_shoe and chosen_shoe.get("id") in {top.get("id"), bottom.get("id")}:
@@ -1090,27 +1095,17 @@ async def check_scheduler_triggers() -> None:
                 except Exception as cal_exc:
                     logger.warning("Failed to fetch calendar events for user %s on %s: %s", user_id, target_date_str, cal_exc)
 
-                sched_style_option = sched.get("style_option") or sched.get("style")
-                is_tags_filter = (sched_style_option == "tags")
-                filter_tags = None
-                if is_tags_filter:
-                    selected_tags = sched.get("selected_tags")
-                    if isinstance(selected_tags, list) and selected_tags:
-                        filter_tags = [str(t).strip() for t in selected_tags if t and str(t).strip()]
-                        style_option = ", ".join(filter_tags)
-                    elif sched.get("custom_style"):
-                        filter_tags = [t.strip() for t in str(sched.get("custom_style")).replace(";", ",").split(",") if t.strip()]
-                        style_option = sched.get("custom_style").strip()
-                    else:
-                        style_option = "casual"
-                        is_tags_filter = False
-                elif sched_style_option == "custom":
-                    style_option = (sched.get("custom_style") or sched.get("style_dress_for") or "casual").strip()
-                else:
-                    style_option = (sched.get("style_dress_for") or sched_style_option or "casual").strip()
-
-                if not style_option or style_option in ("custom", "tags"):
-                    style_option = "casual"
+                from app.services.stylist_scheduler_brain import (
+                    generate_scheduled_proposals,
+                    get_recent_wardrobe_history,
+                    resolve_scheduler_preferences,
+                )
+                prefs = resolve_scheduler_preferences(user)
+                sched_style_option = prefs["style_option"]
+                is_tags_filter = prefs["is_tags_filter"]
+                filter_tags = prefs["filter_tags"] or None
+                user_description = prefs["description"]
+                style_option = prefs["effective_style"]
                 
                 # Sanitize user dict to prevent ObjectId JSON serialization errors
                 user_clean = dict(user)
@@ -1118,7 +1113,6 @@ async def check_scheduler_triggers() -> None:
 
                 try:
                     try:
-                        from app.services.stylist_scheduler_brain import generate_scheduled_proposals, get_recent_wardrobe_history
                         recent_weights, _ = await get_recent_wardrobe_history(user_id, target_date_str=target_date_str, lookback_days=14)
                         proposals_result = await generate_scheduled_proposals(
                             user_clean, 
@@ -1128,6 +1122,7 @@ async def check_scheduler_triggers() -> None:
                             target_date=target_date,
                             filter_tags=filter_tags,
                             is_tags_filter=is_tags_filter,
+                            description=user_description,
                         )
                         proposals = proposals_result.get("outfit_recommendations") or []
                         if not proposals:
@@ -1150,6 +1145,7 @@ async def check_scheduler_triggers() -> None:
                             lang=(user.get("preferred_language") or "en").lower().split("-")[0],
                             recent_item_weights=recent_weights if "recent_weights" in locals() else None,
                             target_date_str=target_date_str,
+                            description=user_description,
                         )
                         proposals = fallback_result.get("outfit_recommendations") or []
 

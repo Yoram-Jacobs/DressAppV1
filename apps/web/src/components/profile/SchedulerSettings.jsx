@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
@@ -51,7 +52,13 @@ export function SchedulerSettings() {
   const [weekday, setWeekday] = useState(user?.scheduler_settings?.weekday || 'monday');
   const [time, setTime] = useState(user?.scheduler_settings?.time || '07:00');
   const [styleOption, setStyleOption] = useState(user?.scheduler_settings?.style_option || 'casual');
-  const [customStyle, setCustomStyle] = useState(user?.scheduler_settings?.custom_style || '');
+  const [description, setDescription] = useState(() => {
+    const s = user?.scheduler_settings;
+    if (!s) return '';
+    if (s.description !== undefined) return s.description || '';
+    if (s.style_option !== 'tags' && s.custom_style) return s.custom_style;
+    return '';
+  });
   const [selectedTags, setSelectedTags] = useState(() => {
     const fromSched = user?.scheduler_settings?.selected_tags;
     if (Array.isArray(fromSched) && fromSched.length > 0) return fromSched;
@@ -89,15 +96,25 @@ export function SchedulerSettings() {
     if (sched.weekday) setWeekday(sched.weekday);
     if (sched.time) setTime(sched.time);
     if (sched.style_option) setStyleOption(sched.style_option);
-    if (sched.custom_style !== undefined) setCustomStyle(sched.custom_style || '');
+    if (sched.description !== undefined) {
+      setDescription(sched.description || '');
+    } else if (sched.style_option !== 'tags' && sched.custom_style !== undefined) {
+      setDescription(sched.custom_style || '');
+    } else {
+      setDescription('');
+    }
 
     const fromSched = sched.selected_tags;
-    if (Array.isArray(fromSched) && fromSched.length > 0) {
-      setSelectedTags(fromSched);
+    if (Array.isArray(fromSched)) {
+      if (fromSched.length > 0) {
+        setSelectedTags(fromSched);
+      } else if (sched.style_option === 'tags' && sched.custom_style) {
+        setSelectedTags(sched.custom_style.split(',').map(s => s.trim()).filter(Boolean));
+      } else {
+        setSelectedTags([]);
+      }
     } else if (sched.style_option === 'tags' && sched.custom_style) {
       setSelectedTags(sched.custom_style.split(',').map(s => s.trim()).filter(Boolean));
-    } else if (sched.style_option === 'tags' && Array.isArray(fromSched) && fromSched.length === 0) {
-      setSelectedTags([]);
     }
     isDirtyRef.current = false;
   }, [user?.scheduler_settings]);
@@ -158,7 +175,7 @@ export function SchedulerSettings() {
     weekday,
     time,
     styleOption,
-    customStyle,
+    description,
     selectedTags,
     tagDraft,
   });
@@ -170,7 +187,7 @@ export function SchedulerSettings() {
     weekday,
     time,
     styleOption,
-    customStyle,
+    description,
     selectedTags,
     tagDraft,
   };
@@ -300,7 +317,7 @@ export function SchedulerSettings() {
       const currentStyleOption = overrides.styleOption !== undefined ? overrides.styleOption : curState.styleOption;
 
       // If user typed in tagDraft without hitting Enter or +, capture it now
-      if (currentStyleOption === 'tags' && draft && draft.trim()) {
+      if (draft && draft.trim()) {
         const drafts = draft.split(',').map(s => s.trim()).filter(Boolean);
         drafts.forEach(d => {
           if (!currentTags.some(t => t.toLowerCase() === d.toLowerCase())) {
@@ -314,13 +331,14 @@ export function SchedulerSettings() {
       }
 
       const tagsStr = currentTags.join(', ');
-      const effectiveCustom = currentStyleOption === 'tags'
-        ? tagsStr
-        : (overrides.customStyle !== undefined ? overrides.customStyle : curState.customStyle);
+      const targetDescription = overrides.description !== undefined
+        ? overrides.description
+        : (overrides.customStyle !== undefined ? overrides.customStyle : curState.description);
+      const effectiveCustom = targetDescription || (currentStyleOption === 'tags' ? tagsStr : '');
       const effectiveDressFor = currentStyleOption === 'custom'
-        ? effectiveCustom
+        ? (targetDescription || 'casual')
         : currentStyleOption === 'tags'
-          ? tagsStr
+          ? (tagsStr || 'casual')
           : currentStyleOption;
       const targetEnabled = overrides.enabled !== undefined ? overrides.enabled : curState.enabled;
       const targetRespectOccupation = overrides.respectOccupation !== undefined ? overrides.respectOccupation : curState.respectOccupation;
@@ -336,10 +354,9 @@ export function SchedulerSettings() {
         weekday: overrides.weekday !== undefined ? overrides.weekday : curState.weekday,
         time: overrides.time !== undefined ? overrides.time : curState.time,
         style_option: currentStyleOption,
+        description: targetDescription,
         custom_style: effectiveCustom,
-        selected_tags: currentStyleOption === 'tags'
-          ? currentTags
-          : (Array.isArray(curUser?.scheduler_settings?.selected_tags) ? curUser.scheduler_settings.selected_tags : []),
+        selected_tags: currentTags,
         style_dress_for: effectiveDressFor,
         respect_occupation: targetRespectOccupation,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -411,7 +428,7 @@ export function SchedulerSettings() {
         clearTimeout(autoSaveTimerRef.current);
       }
     };
-  }, [enabled, respectOccupation, frequency, weekday, time, styleOption, customStyle, selectedTags]);
+  }, [enabled, respectOccupation, frequency, weekday, time, styleOption, description, selectedTags]);
 
   useEffect(() => {
     return () => {
@@ -577,114 +594,125 @@ export function SchedulerSettings() {
                   </SelectContent>
                 </Select>
               </div>
-              {styleOption === 'custom' && (
-                <div className="">
-                  <Label htmlFor="s-custom-style">{t('profile.dressForDemands', { defaultValue: 'Dress For Demands' })}</Label>
-                  <Input
-                    id="s-custom-style"
-                    value={customStyle}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      markDirty();
-                      latestStateRef.current.customStyle = val;
-                      setCustomStyle(val);
-                    }}
-                    placeholder={t('profile.customStylePlaceholder', { defaultValue: 'e.g. Gym, Hiking, Church' })}
-                  />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="s-description">{t('profile.schedulerDescription', { defaultValue: 'Description' })}</Label>
+              <Textarea
+                id="s-description"
+                rows={2}
+                value={description}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  markDirty();
+                  latestStateRef.current.description = val;
+                  setDescription(val);
+                }}
+                placeholder={t('profile.schedulerDescriptionPlaceholder', {
+                  defaultValue: 'e.g. Always use short-sleeve T-shirts. Never use shorts with long-sleeve shirts.',
+                })}
+                className="mb-0"
+                data-testid="scheduler-description-input"
+              />
+              <p className="text-[11px] text-text-brand">
+                {t('profile.schedulerDescriptionDesc', {
+                  defaultValue: 'Describe desired outfit combinations, sleeve lengths, or items to include or avoid.',
+                })}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="s-tag-input">{t('profile.tags', { defaultValue: 'Tags' })}</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="s-tag-input"
+                  value={tagDraft}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    markDirty();
+                    if (val.includes(',')) {
+                      addTag(val);
+                    } else {
+                      latestStateRef.current.tagDraft = val;
+                      setTagDraft(val);
+                    }
+                  }}
+                  onBlur={() => {
+                    if (tagDraft.trim()) {
+                      addTag();
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addTag();
+                    }
+                  }}
+                  placeholder={t('profile.tagsPlaceholder', { defaultValue: 'Type a tag and press Enter (e.g. Work, Summer, Solid)' })}
+                  data-testid="scheduler-tag-input"
+                />
+                {tagDraft.trim() && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => addTag()}
+                    className="rounded-lg px-3"
+                    data-testid="scheduler-add-tag-btn"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+              <p className="text-[11px] text-text-brand">
+                {t('profile.tagsFilterDesc', {
+                  defaultValue: 'Filter closet items with the selected tag(s) to combine and curate your daily suggested outfit.',
+                })}
+              </p>
+
+              {/* Selected Tags Badges */}
+              {selectedTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {selectedTags.map((tag) => (
+                    <Badge
+                      key={tag}
+                      variant="secondary"
+                      className="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 bg-primary-brand/15 text-primary-brand border border-primary-brand/30"
+                    >
+                      <span>{tag}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeTag(tag)}
+                        className="hover:text-destructive hover:scale-110 transition-transform"
+                        aria-label={`Remove ${tag}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
                 </div>
               )}
-              {styleOption === 'tags' && (
-                <div className="space-y-2">
-                  <Label htmlFor="s-tag-input">{t('profile.selectOrWriteTags', { defaultValue: 'Select or write tags' })}</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="s-tag-input"
-                      value={tagDraft}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        markDirty();
-                        if (val.includes(',')) {
-                          addTag(val);
-                        } else {
-                          latestStateRef.current.tagDraft = val;
-                          setTagDraft(val);
-                        }
-                      }}
-                      onBlur={() => {
-                        if (tagDraft.trim()) {
-                          addTag();
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addTag();
-                        }
-                      }}
-                      placeholder={t('profile.tagsPlaceholder', { defaultValue: 'Type a tag and press Enter (e.g. Work, Summer, Solid)' })}
-                      data-testid="scheduler-tag-input"
-                    />
-                    {tagDraft.trim() && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => addTag()}
-                        className="rounded-lg px-3"
-                        data-testid="scheduler-add-tag-btn"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
-                    )}
+
+              {/* Available Closet Tags Chips */}
+              {availableClosetTags.filter(t => !selectedTags.some(st => st.toLowerCase() === t.toLowerCase())).length > 0 && (
+                <div className="pt-1">
+                  <div className="text-[11px] text-text-brand font-medium mb-1.5">
+                    {t('profile.availableTags', { defaultValue: 'From your closet:' })}
                   </div>
-
-                  {/* Selected Tags Badges */}
-                  {selectedTags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {selectedTags.map((tag) => (
-                        <Badge
+                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
+                    {availableClosetTags
+                      .filter(t => !selectedTags.some(st => st.toLowerCase() === t.toLowerCase()))
+                      .map((tag) => (
+                        <button
                           key={tag}
-                          variant="secondary"
-                          className="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 bg-primary-brand/15 text-primary-brand border border-primary-brand/30"
+                          type="button"
+                          onClick={() => addTag(tag)}
+                          className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-secondary/10 hover:bg-primary-brand/20 hover:text-primary-brand text-muted-foreground border border-border/80 transition-colors inline-flex items-center gap-1"
                         >
-                          <span>{tag}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeTag(tag)}
-                            className="hover:text-destructive hover:scale-110 transition-transform"
-                            aria-label={`Remove ${tag}`}
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </Badge>
+                          <Plus className="h-2.5 w-2.5 opacity-60" />
+                          {tag}
+                        </button>
                       ))}
-                    </div>
-                  )}
-
-                  {/* Available Closet Tags Chips */}
-                  {availableClosetTags.filter(t => !selectedTags.some(st => st.toLowerCase() === t.toLowerCase())).length > 0 && (
-                    <div className="pt-2">
-                      <div className="text-[11px] text-text-brand font-medium mb-1.5">
-                        {t('profile.availableTags', { defaultValue: 'From your closet:' })}
-                      </div>
-                      <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
-                        {availableClosetTags
-                          .filter(t => !selectedTags.some(st => st.toLowerCase() === t.toLowerCase()))
-                          .map((tag) => (
-                            <button
-                              key={tag}
-                              type="button"
-                              onClick={() => addTag(tag)}
-                              className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-secondary/10 hover:bg-primary-brand/20 hover:text-primary-brand text-muted-foreground border border-border/80 transition-colors inline-flex items-center gap-1"
-                            >
-                              <Plus className="h-2.5 w-2.5 opacity-60" />
-                              {tag}
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-
-
+                  </div>
                 </div>
               )}
             </div>

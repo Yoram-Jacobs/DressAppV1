@@ -57,6 +57,10 @@ interface SchedulerProps {
   setStyleOption: (val: string) => void;
   customStyle: string;
   setCustomStyle: (val: string) => void;
+  description?: string;
+  setDescription?: (val: string) => void;
+  selectedTags?: string[];
+  setSelectedTags?: (val: string[]) => void;
   weatherSync: boolean;
   setWeatherSync: (val: boolean) => void;
   calendarSync: boolean;
@@ -77,6 +81,10 @@ export function SchedulerSettings({
   setStyleOption,
   customStyle,
   setCustomStyle,
+  description,
+  setDescription,
+  selectedTags: selectedTagsProp,
+  setSelectedTags: setSelectedTagsProp,
   weatherSync,
   setWeatherSync,
   calendarSync,
@@ -93,13 +101,17 @@ export function SchedulerSettings({
   const { items: closetItems } = useClosetStore({ prewarm: true });
   const [tagDraft, setTagDraft] = useState('');
 
+  const activeDescription = description !== undefined ? description : customStyle;
+  const handleDescriptionChange = setDescription || setCustomStyle;
+
   const selectedTags = useMemo(() => {
+    if (Array.isArray(selectedTagsProp)) return selectedTagsProp;
     if (styleOption !== 'tags') return [];
     return (customStyle || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-  }, [styleOption, customStyle]);
+  }, [selectedTagsProp, styleOption, customStyle]);
 
   const availableClosetTags = useMemo(() => {
     const tagsSet = new Set<string>();
@@ -126,13 +138,21 @@ export function SchedulerSettings({
         next.push(p);
       }
     });
-    setCustomStyle(next.join(', '));
+    if (setSelectedTagsProp) {
+      setSelectedTagsProp(next);
+    } else {
+      setCustomStyle(next.join(', '));
+    }
     setTagDraft('');
   };
 
   const removeTag = (tagToRemove: string) => {
     const updated = selectedTags.filter((t) => t.toLowerCase() !== tagToRemove.toLowerCase());
-    setCustomStyle(updated.join(', '));
+    if (setSelectedTagsProp) {
+      setSelectedTagsProp(updated);
+    } else {
+      setCustomStyle(updated.join(', '));
+    }
   };
 
   return (
@@ -283,130 +303,148 @@ export function SchedulerSettings({
         </View>
       </View>
 
-      {/* Tags Selector UI */}
-      {styleOption === 'tags' && (
-        <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.foreground }]}>
-            {t('profile.selectOrWriteTags', { defaultValue: 'Select or write tags' })}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }}>
-            <TextInput
-              style={[
-                styles.input,
-                { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border, flex: 1 },
-              ]}
-              value={tagDraft}
-              onChangeText={(val) => {
-                if (val.includes(',')) {
-                  addTag(val);
-                } else {
-                  setTagDraft(val);
-                }
-              }}
-              onBlur={() => {
-                if (tagDraft.trim().length > 0) {
-                  addTag();
-                }
-              }}
-              onSubmitEditing={() => addTag()}
-              placeholder={t('profile.tagsPlaceholder', { defaultValue: 'Type a tag and press Enter (e.g. Work, Summer, Solid)' })}
-              placeholderTextColor={colors.mutedFg}
-              returnKeyType="done"
-            />
-            {tagDraft.trim().length > 0 && (
-              <TouchableOpacity
-                onPress={() => addTag()}
-                style={{
-                  backgroundColor: colors.accent,
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: spacing.xs + 3,
-                  borderRadius: radii.md,
-                }}
-              >
-                <Lucide.Plus size={16} color="#FFFFFF" />
-              </TouchableOpacity>
-            )}
-          </View>
+      {/* Description Free-Text Field (Always Visible) */}
+      <View style={styles.field}>
+        <Text style={[styles.label, { color: colors.foreground }]}>
+          {t('profile.schedulerDescription', { defaultValue: 'Description' })}
+        </Text>
+        <TextInput
+          style={[
+            styles.input,
+            {
+              backgroundColor: colors.secondary,
+              color: colors.foreground,
+              borderColor: colors.border,
+              minHeight: 72,
+              textAlignVertical: 'top',
+            },
+          ]}
+          multiline
+          value={activeDescription}
+          onChangeText={handleDescriptionChange}
+          placeholder={t('profile.schedulerDescriptionPlaceholder', {
+            defaultValue: 'e.g. Always use short-sleeve T-shirts. Never use shorts with long-sleeve shirts.',
+          })}
+          placeholderTextColor={colors.mutedFg}
+        />
+        <Text style={[styles.toggleSub, { color: colors.mutedFg }]}>
+          {t('profile.schedulerDescriptionDesc', {
+            defaultValue: 'Describe desired outfit combinations, sleeve lengths, or items to include or avoid.',
+          })}
+        </Text>
+      </View>
 
-          {/* Selected Tags */}
-          {selectedTags.length > 0 && (
-            <View style={[styles.chipsContainer, { marginTop: spacing.xs }]}>
-              {selectedTags.map((tag) => (
-                <View
-                  key={tag}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: 'rgba(31, 111, 107, 0.16)',
-                      borderColor: colors.accent,
-                      borderWidth: 1,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.chipText, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>
-                    {tag}
-                  </Text>
-                  <TouchableOpacity onPress={() => removeTag(tag)}>
-                    <Lucide.X size={12} color={colors.mutedFg} />
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {/* Available Closet Tags */}
-          {availableClosetTags.filter((t) => !selectedTags.some((st) => st.toLowerCase() === t.toLowerCase())).length > 0 && (
-            <View style={{ marginTop: spacing.xs + 2 }}>
-              <Text style={{ fontSize: 11, color: colors.mutedFg, marginBottom: 4, fontFamily: fonts.bodyMedium }}>
-                {t('profile.availableTags', { defaultValue: 'From your closet:' })}
-              </Text>
-              <View style={styles.chipsContainer}>
-                {availableClosetTags
-                  .filter((t) => !selectedTags.some((st) => st.toLowerCase() === t.toLowerCase()))
-                  .map((tag) => (
-                    <TouchableOpacity
-                      key={tag}
-                      onPress={() => addTag(tag)}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: colors.secondary,
-                          borderColor: colors.border,
-                          borderWidth: 1,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 2,
-                        },
-                      ]}
-                    >
-                      <Lucide.Plus size={10} color={colors.mutedFg} />
-                      <Text style={[styles.chipText, { color: colors.mutedFg }]}>{tag}</Text>
-                    </TouchableOpacity>
-                  ))}
-              </View>
-            </View>
-          )}
-        </View>
-      )}
-
-      {/* Dress For Demands (Costume) Field */}
-      {styleOption === 'custom' && (
-        <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.foreground }]}>
-            {t('profile.dressForDemands', { defaultValue: 'Dress For Demands (Custom Occasion / Costume)' })}
-          </Text>
+      {/* Tags Selector UI (Always Visible) */}
+      <View style={styles.field}>
+        <Text style={[styles.label, { color: colors.foreground }]}>
+          {t('profile.tags', { defaultValue: 'Tags' })}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }}>
           <TextInput
-            style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-            value={customStyle}
-            onChangeText={setCustomStyle}
-            placeholder={t('profile.dressForDemandsPlaceholder', { defaultValue: 'e.g. Rainy day client presentation, Creative pitch, Wedding guest' })}
+            style={[
+              styles.input,
+              { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border, flex: 1 },
+            ]}
+            value={tagDraft}
+            onChangeText={(val) => {
+              if (val.includes(',')) {
+                addTag(val);
+              } else {
+                setTagDraft(val);
+              }
+            }}
+            onBlur={() => {
+              if (tagDraft.trim().length > 0) {
+                addTag();
+              }
+            }}
+            onSubmitEditing={() => addTag()}
+            placeholder={t('profile.tagsPlaceholder', { defaultValue: 'Type a tag and press Enter (e.g. Work, Summer, Solid)' })}
             placeholderTextColor={colors.mutedFg}
+            returnKeyType="done"
           />
+          {tagDraft.trim().length > 0 && (
+            <TouchableOpacity
+              onPress={() => addTag()}
+              style={{
+                backgroundColor: colors.accent,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: spacing.xs + 3,
+                borderRadius: radii.md,
+              }}
+            >
+              <Lucide.Plus size={16} color="#FFFFFF" />
+            </TouchableOpacity>
+          )}
         </View>
-      )}
+        <Text style={[styles.toggleSub, { color: colors.mutedFg }]}>
+          {t('profile.tagsFilterDesc', {
+            defaultValue: 'Filter closet items with the selected tag(s) to combine and curate your daily suggested outfit.',
+          })}
+        </Text>
+
+        {/* Selected Tags */}
+        {selectedTags.length > 0 && (
+          <View style={[styles.chipsContainer, { marginTop: spacing.xs }]}>
+            {selectedTags.map((tag) => (
+              <View
+                key={tag}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: 'rgba(31, 111, 107, 0.16)',
+                    borderColor: colors.accent,
+                    borderWidth: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipText, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>
+                  {tag}
+                </Text>
+                <TouchableOpacity onPress={() => removeTag(tag)}>
+                  <Lucide.X size={12} color={colors.mutedFg} />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* Available Closet Tags */}
+        {availableClosetTags.filter((t) => !selectedTags.some((st) => st.toLowerCase() === t.toLowerCase())).length > 0 && (
+          <View style={{ marginTop: spacing.xs + 2 }}>
+            <Text style={{ fontSize: 11, color: colors.mutedFg, marginBottom: 4, fontFamily: fonts.bodyMedium }}>
+              {t('profile.availableTags', { defaultValue: 'From your closet:' })}
+            </Text>
+            <View style={styles.chipsContainer}>
+              {availableClosetTags
+                .filter((t) => !selectedTags.some((st) => st.toLowerCase() === t.toLowerCase()))
+                .map((tag) => (
+                  <TouchableOpacity
+                    key={tag}
+                    onPress={() => addTag(tag)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: colors.secondary,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 2,
+                      },
+                    ]}
+                  >
+                    <Lucide.Plus size={10} color={colors.mutedFg} />
+                    <Text style={[styles.chipText, { color: colors.mutedFg }]}>{tag}</Text>
+                  </TouchableOpacity>
+                ))}
+            </View>
+          </View>
+        )}
+      </View>
 
       {/* Environment & Sync Toggles */}
       <View style={styles.togglesList}>

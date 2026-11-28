@@ -2264,7 +2264,12 @@
     "alreadyInstalled": "インストール済みですか？",
     "schedulerCreditNote": "毎日の提案は1回につき1 AIクレジットを消費します。",
     "schedulerUpgradeDesc": "毎日のコーデ提案は無料プランで1 AIクレジットを消費します。マネージャーまたはプロフェッショナルでは無制限でご利用いただけます。",
-    "upgradeBtn": "プランをアップグレード"
+    "upgradeBtn": "プランをアップグレード",
+    "schedulerDescription": "説明",
+    "schedulerDescriptionPlaceholder": "例：常に半袖Tシャツを使用する。長袖シャツとショートパンツは絶対に組み合わせない。",
+    "schedulerDescriptionDesc": "希望するコーディネートの組み合わせ、袖の長さ、含めたい・避けたいアイテムを自由に入力してください。",
+    "tags": "タグ",
+    "tagsFilterDesc": "選択したタグでクローゼットのアイテムを絞り込み、毎日の提案コーディネートを作成します。"
   },
   "admin": {
     "title": "管理",
