@@ -215,7 +215,16 @@ describe('Closed low-profile slip-on footwear retraction & cylinder removal', ()
     expect(pos[2 * 3 + 1]).toBeGreaterThan(0.075);
     expect(pos[0 * 3 + 1]).toBeCloseTo(-0.005, 5);
 
-    // Closed sneaker upper also widens & lifts without keeping cylinders
+    // X-centering: medial edge shifts inward toward x=0 and midline centers on ankle (0.144 male)
+    const rightMidX = pos[6 * 3]; // +X dorsal midline vertex originally at +0.148
+    expect(rightMidX).toBeLessThan(0.148);
+    expect(rightMidX).toBeGreaterThan(0.140);
+
+    // Z-alignment: collar throat moves forward around the real ankle while keeping heel behind bare heel
+    const rightMidZ = pos[6 * 3 + 2]; // originally at z=0.06
+    expect(rightMidZ).toBeGreaterThan(0.068);
+
+    // Closed sneaker upper also widens, centers, & lifts without keeping cylinders
     const sneakerRefined = refineClosedShoeGeometry(makeMockShoeWithCylinder(), {
       isMale: false,
       spec: { kind: 'sneaker', collar: 0.105 },
