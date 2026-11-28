@@ -3736,11 +3736,12 @@ export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = 
     return t * t * (3 - 2 * t);
   };
 
-  // Unified X-centering & Z-collar alignment (applied across both sole and upper so the welt stays watertight):
-  // 1. Centers the shoe visually on the avatar's ankle midline while giving medial & lateral bare-foot clearance.
-  // 2. Aligns the heel tab snugly behind the Achilles and shifts the collar throat forward around the real ankle.
-  // 3. Lofts closed loafer/sneaker uppers above the sole welt for full un-cramped anatomical foot volume.
-  const ankleCxAbs = isMale ? 0.144 : 0.166;
+  // Unified X-centering & snug collar alignment (applied across both sole and upper so the welt stays watertight):
+  // 1. Shifts heel/collar inward onto the true ankle centerline (ankleCxAbs), tapering smoothly to forefoot midline.
+  // 2. Narrows the upper collar rim (y > 0.048 m around ankle) snugly around both sides of the ankle so no lateral gap forms.
+  // 3. Preserves heel-cap clearance behind the Achilles while centering the throat/tongue around the ankle and lofting uppers.
+  const ankleCxAbs = isMale ? 0.1441 : 0.1657;
+  const heelShiftIn = isMale ? 0.0095 : 0.0053;
   const heelZ = isMale ? -0.070 : -0.013;
   const ankleZ = isMale ? -0.005 : 0.035;
   const ballZ = isMale ? 0.122 : 0.168;
@@ -3756,25 +3757,22 @@ export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = 
     const sign = xOld < 0 ? -1 : 1;
     const absX = Math.abs(xOld);
 
-    // Medial-to-lateral X centering on ankle midline without exposing outer pinky/heel edge
-    const tLat = smooth(ankleCxAbs - 0.045, ankleCxAbs + 0.045, absX);
-    let xShift = -0.016 + (0.010 - -0.016) * tLat;
-    if (kind === 'sneaker' && yOld > 0.050 && zOld < ankleZ + 0.025 && absX > ankleCxAbs + 0.010) {
-      // Ease pinched outer sneaker collar rim around lateral malleolus ankle bone
-      xShift += 0.007 * smooth(0.050, 0.075, yOld) * smooth(ankleCxAbs + 0.010, ankleCxAbs + 0.030, absX);
-    }
-    const xNew = sign * (absX + xShift);
+    // Center heel/collar on ankle midline, tapering smoothly toward forefoot centerline
+    const collarWeight = 1 - smooth(ankleZ + 0.010, ballZ, zOld);
+    const centerShift = 0.0015 + (heelShiftIn - 0.0015) * collarWeight;
+    const xAbsCentered = absX - centerShift;
 
-    // Z alignment: keep heel cap behind bare heel tip while centering collar opening & Achilles tab on real ankle
+    // Snug upper collar walls above the heel-bone pad (y > 0.048) while keeping sole/forefoot roomy
+    const upperCollarMask = smooth(0.048, 0.074, yOld) * (1 - smooth(ankleZ + 0.015, ankleZ + 0.065, zOld));
+    const scaleX = 0.99 + (0.89 - 0.99) * upperCollarMask;
+    const xNew = sign * (ankleCxAbs + (xAbsCentered - ankleCxAbs) * scaleX);
+
+    // Z alignment: keep heel cap behind bare Achilles/heel tip while shifting collar throat forward around real ankle
     let zNew = zOld + dzBase;
-    const backGate = smooth(heelZ - 0.004, ankleZ - 0.010, zOld);
+    const backGate = smooth(heelZ + 0.010, ankleZ - 0.005, zOld);
     const frontGate = 1 - smooth(ballZ + 0.015, toeZ, zOld);
     const throatBell = Math.exp(-Math.pow((zOld - (ankleZ + 0.005)) / 0.060, 2));
     zNew += 0.024 * throatBell * backGate * frontGate;
-    if (yOld > 0.045 && zOld < ankleZ - 0.010) {
-      const achT = smooth(0.045, 0.075, yOld) * (1 - smooth(heelZ + 0.015, ankleZ - 0.010, zOld));
-      zNew += 0.010 * achT;
-    }
 
     let yNew = yOld;
     if ((kind === 'loafer' || kind === 'sneaker') && upperVertSet.has(vi) && yOld > soleRefY + 0.003) {
