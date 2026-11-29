@@ -16,6 +16,11 @@ import {
   normalizeFlatFootwearSpec,
 } from '@/lib/footwearBuilder3D';
 import {
+  resolveBagSpec,
+  extractBagPhotoLayout,
+  createRealisticBagGeometry,
+} from '@/lib/bagBuilder3D';
+import {
   resolveGarmentTemplate,
   getTemplateGlbUrl,
   AVAILABLE_TEMPLATES,
@@ -1936,10 +1941,12 @@ async function fetchAndCropTexture(url, patterned = false) {
   const effW = finalCropW;
   const effH = finalCropH;
   let shoeLayout = { mode: aspect > 1.25 ? 'side' : 'top', toeLeft: true, boxes: null, box: null };
+  let bagLayout = null;
   let topUvLayout = null;
   try {
     const layoutData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
     shoeLayout = extractShoePhotoLayout(layoutData, effW, effH);
+    bagLayout = extractBagPhotoLayout(layoutData, effW, effH, dominantColor);
     if (hasSleeves) {
       topUvLayout = extractTopPhotoUvLayout(layoutData, effW, effH);
     }
@@ -2092,6 +2099,7 @@ async function fetchAndCropTexture(url, patterned = false) {
     canvasStats,
     topUvLayout,
     shoeLayout: { ...shoeLayout, solidU, solidV },
+    bagLayout,
     bounds: {
       uMin: 0,
       uMax: 1,
@@ -5075,6 +5083,7 @@ export function GarmentMeshCore({
     solidV = 0.5,
     topUvLayout = null,
     shoeLayout = null,
+    bagLayout = null,
     shellMask = null,
     backTexture = null,
     sideProfile = null,
@@ -5094,6 +5103,10 @@ export function GarmentMeshCore({
           )
         : null,
     [rawSlot, garment, garmentText]
+  );
+  const bagSpec = useMemo(
+    () => (rawSlot === 'bag' ? resolveBagSpec(garment, aspect) : null),
+    [rawSlot, garment, aspect]
   );
 
   // ── Silhouette shell fit: resolve early so base geometry and templates can safely use shellFit parameters ──
@@ -5275,7 +5288,19 @@ export function GarmentMeshCore({
       });
     }
 
-    // 6. ACCESSORIES (watch, necktie/scarf, belt, headwear, glasses, bag)
+    // 6. BAGS (backpack, belt_bag, crossbody, shoulder, tote, handbag, clutch)
+    if (rawSlot === 'bag') {
+      const bagLayerOffset =
+        (hasOuterwear ? LAYER_COLLISION_OFFSETS.outer_accessory : LAYER_COLLISION_OFFSETS.mid_layer + 0.004) + rxShift;
+      return createRealisticBagGeometry({
+        isMale,
+        spec: bagSpec,
+        layerOffset: bagLayerOffset,
+        standalone: isStandalone,
+      });
+    }
+
+    // 7. ACCESSORIES (watch, necktie/scarf, belt, headwear, glasses)
     const accessoryLayerOffset =
       rawSlot === 'necktie'
         ? LAYER_COLLISION_OFFSETS.outer_accessory
@@ -5289,7 +5314,7 @@ export function GarmentMeshCore({
       hasOuterwear,
       garmentText,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, isStandalone, shellFit, garment, extraLayerOffset]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, isStandalone, shellFit, garment, extraLayerOffset]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
@@ -5426,7 +5451,7 @@ export function GarmentMeshCore({
   const isTuckableTop = checkTuckableTop(rawSlot, matchedTemplateId, garmentText);
   const effectiveBypassSilhouette = bypassSilhouette || (itemIsHooded && hoodMode === 'on');
   const shouldTuck = isTuckableTop && hasBottom;
-  const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'belt', 'necktie', 'watch'].includes(rawSlot);
+  const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch'].includes(rawSlot);
 
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
@@ -5447,18 +5472,56 @@ export function GarmentMeshCore({
     };
     const frontMap = (rawSlot === 'shoes'
       ? (filledTexture || opaqueTexture || texture)
-      : ['top', 'outerwear', 'dress', 'bottom', 'belt', 'necktie', 'watch'].includes(rawSlot)
+      : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch'].includes(rawSlot)
         ? (filledTexture || opaqueTexture || texture)
         : texture) || null;
     const frontCol = rawSlot === 'shoes'
       ? ((opaqueTexture || texture) ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#94A3B8'))
-      : (texture ? '#FFFFFF' : dominantColor || '#CBD5E1');
+      : rawSlot === 'bag'
+        ? ((filledTexture || opaqueTexture || texture) ? '#FFFFFF' : (bagLayout?.bodyColor || dominantColor || '#3b2f2a'))
+        : (texture ? '#FFFFFF' : dominantColor || '#CBD5E1');
 
     const frontMat = new THREE.MeshStandardMaterial({
       ...baseProps,
       color: frontCol,
       map: frontMap,
     });
+    if (rawSlot === 'bag') {
+      const bodyHex = bagLayout?.bodyColor || (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#3b2f2a');
+      const strapHex = bagLayout?.strapColor || bodyHex;
+      const bodyMat = new THREE.MeshStandardMaterial({
+        ...baseProps,
+        side: THREE.DoubleSide,
+        transparent: false,
+        alphaTest: 0,
+        roughness: Math.max(0.45, pbrProps.roughness),
+        metalness: 0.05,
+        color: backTexture ? '#FFFFFF' : bodyHex,
+        map: backTexture || null,
+      });
+      const strapMat = new THREE.MeshStandardMaterial({
+        ...baseProps,
+        side: THREE.DoubleSide,
+        transparent: false,
+        alphaTest: 0,
+        roughness: Math.max(0.50, pbrProps.roughness),
+        metalness: 0.04,
+        color: strapHex,
+        map: null,
+      });
+      const hardwareMat = new THREE.MeshStandardMaterial({
+        ...baseProps,
+        side: THREE.DoubleSide,
+        transparent: false,
+        alphaTest: 0,
+        color: bagSpec?.hardwareTone === 'gold' ? '#d4af37' : '#d8dde6',
+        metalness: 0.90,
+        roughness: 0.20,
+        envMapIntensity: 1.45,
+        map: null,
+      });
+      return [frontMat, bodyMat, strapMat, hardwareMat];
+    }
     if (rawSlot === 'shoes') {
       const isSandal = footwearSpec?.kind === 'sandal';
       const footbedHex = shoeLayout?.footbedColor || dominantColor || shoeLayout?.soleColor || '#7a5238';
@@ -5498,7 +5561,7 @@ export function GarmentMeshCore({
       map: backTexture || null,
     });
     return [frontMat, backMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, renderOrderOffset]);
+  }, [filledTexture, opaqueTexture, texture, backTexture, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, renderOrderOffset]);
 
   useEffect(() => {
     return () => {
