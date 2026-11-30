@@ -5323,13 +5323,19 @@ export function GarmentMeshCore({
     const morphed = isStandalone
       ? baseGeometry
       : applyAvatarMorphsToGeometry(baseGeometry, morphField, morphInfluences, {
-          includeArms: rawSlot === 'watch',
+          includeArms:
+            rawSlot === 'watch' ||
+            (rawSlot === 'bag' &&
+              bagSpec &&
+              !bagSpec.hasLongShoulderStrap &&
+              bagSpec.kind !== 'backpack' &&
+              bagSpec.kind !== 'belt_bag'),
           rigidAnchor: isRigidAccessory,
           exactLowerBody: rawSlot === 'shoes' || (rawSlot === 'bottom' && !shellFit?.isSkirt),
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
-  }, [baseGeometry, morphField, morphInfluences, rawSlot, footPose, isStandalone]);
+  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone]);
 
   // ── Silhouette shell: the garment keeps its own photographed outline ──
   const shell = useMemo(() => {

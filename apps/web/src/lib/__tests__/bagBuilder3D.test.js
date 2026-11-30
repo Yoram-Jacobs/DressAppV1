@@ -156,20 +156,28 @@ describe('bagBuilder3D', () => {
     }
   });
 
-  test('tote, handbag, and clutch stay below chest level with two hand-carry handles instead of torso shoulder straps', () => {
-    for (const title of [
-      'Beige Monogram Tote Bag with Top Handles',
-      'Structured Top-Handle Handbag',
-      'Envelope Clutch',
+  test('tote, handbag, and clutch anchor handles directly into the avatar palm grip', () => {
+    for (const [isMale, palmX, palmY] of [
+      [false, -0.432, 0.795],
+      [true, -0.472, 0.865],
     ]) {
-      const bag = createRealisticBagGeometry({
-        isMale: false,
-        spec: resolveBagSpec({ title }),
-        standalone: false,
-      });
-      bag.computeBoundingBox();
-      expect(bag.boundingBox.max.y).toBeLessThan(1.02);
-      expect(bag.boundingBox.max.x).toBeLessThan(-0.10);
+      for (const title of [
+        'Beige Monogram Tote Bag with Top Handles',
+        'Structured Top-Handle Handbag',
+        'Envelope Clutch',
+      ]) {
+        const bag = createRealisticBagGeometry({
+          isMale,
+          spec: resolveBagSpec({ title }),
+          standalone: false,
+        });
+        bag.computeBoundingBox();
+        const cx = 0.5 * (bag.boundingBox.min.x + bag.boundingBox.max.x);
+        // Handle apex / clutch grip lands directly at right palm (-X)
+        expect(Math.abs(cx - palmX)).toBeLessThan(0.05);
+        expect(bag.boundingBox.max.y).toBeGreaterThan(palmY - 0.02);
+        expect(bag.boundingBox.max.y).toBeLessThan(palmY + 0.08);
+      }
     }
   });
 });

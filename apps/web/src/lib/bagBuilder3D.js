@@ -1314,6 +1314,18 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask
   let cz;
   let tf;
 
+  const hasLongStrap =
+    spec.hasLongShoulderStrap !== undefined
+      ? Boolean(spec.hasLongShoulderStrap)
+      : kind === 'crossbody' || kind === 'shoulder';
+  const useTwoTopHandles =
+    kind === 'handbag' || (kind === 'tote' && !hasLongStrap);
+  // Measured right-hand (-X) palm hollow grip coords from avatar_female_1.glb & avatar_male_1.glb
+  const palmGrip = isMale
+    ? { x: -0.472, y: 0.865, z: 0.036 }
+    : { x: -0.432, y: 0.795, z: 0.034 };
+  const handleH = kind === 'tote' ? 0.115 : 0.082;
+
   if (standalone) {
     cx = -0.24;
     cy = 0.82;
@@ -1324,20 +1336,31 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask
       new THREE.Vector3(0, 1, 0),
       new THREE.Vector3(0, 0, 1)
     );
+  } else if (useTwoTopHandles || kind === 'clutch') {
+    // Anchor hand-carried tote, handbag, and clutch directly to the avatar's right palm
+    if (kind === 'clutch') {
+      cx = palmGrip.x + 0.018;
+      cy = palmGrip.y - 0.018;
+      cz = palmGrip.z + 0.014;
+    } else {
+      cx = palmGrip.x + 0.012;
+      cy = palmGrip.y - handleH - height * 0.44;
+      cz = palmGrip.z;
+    }
+    const yaw = kind === 'clutch' ? -Math.PI * 0.40 : -Math.PI * 0.44;
+    const dirFront = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
+    const dirUp = new THREE.Vector3(0, 1, 0);
+    const dirRight = new THREE.Vector3().crossVectors(dirUp, dirFront).normalize();
+    tf = makeTransform([cx, cy, cz], dirRight, dirUp, dirFront);
   } else {
     const hipY = kind === 'shoulder' ? (isMale ? 0.95 : 0.92) : isMale ? 0.84 : 0.80;
     const hipSlice = sampleTorso(hipY, isMale);
-    const armClearedGap = Math.max(0.012, layerOffset) + depth * 0.5 + (kind === 'tote' ? 0.022 : 0.014);
+    const armClearedGap = Math.max(0.012, layerOffset) + depth * 0.5 + 0.014;
     cx = -(hipSlice.rx + armClearedGap);
-    cy =
-      kind === 'shoulder'
-        ? isMale ? 0.94 : 0.91
-        : kind === 'handbag' || (kind === 'tote' && !spec.hasLongShoulderStrap)
-          ? isMale ? 0.72 : 0.67
-          : isMale ? 0.82 : 0.78;
-    cz = hipSlice.cz + (kind === 'clutch' ? 0.032 : 0.022);
+    cy = kind === 'shoulder' ? (isMale ? 0.94 : 0.91) : (isMale ? 0.82 : 0.78);
+    cz = hipSlice.cz + 0.022;
 
-    const yaw = kind === 'clutch' ? -Math.PI * 0.34 : -Math.PI * 0.40;
+    const yaw = -Math.PI * 0.40;
     const dirFront = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
     const dirUp = new THREE.Vector3(0, 1, 0);
     const dirRight = new THREE.Vector3().crossVectors(dirUp, dirFront).normalize();
@@ -1386,21 +1409,15 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask
     });
   }
 
-  // Hand-carry two top handles for Tote (default) and Handbag
-  const hasLongStrap =
-    spec.hasLongShoulderStrap !== undefined
-      ? Boolean(spec.hasLongShoulderStrap)
-      : kind === 'crossbody' || kind === 'shoulder';
-  const useTwoTopHandles =
-    kind === 'handbag' || (kind === 'tote' && !hasLongStrap);
+  // Hand-carry two top handles anchored smoothly into avatar palm grip
   if (useTwoTopHandles) {
     const handleSpanX = clamp(handleSpanFrac * width, 0.048, topWidthActual * 0.34);
-    const handleH = kind === 'tote' ? 0.115 : 0.078;
     for (const zOff of [-depth * 0.22, depth * 0.22]) {
       c.appendArchHandle({
         pLeft: [topMidX - handleSpanX, height * 0.46, zOff],
         pRight: [topMidX + handleSpanX, height * 0.46, zOff],
         archHeight: handleH,
+        zLean: standalone ? 0 : -zOff * 0.72,
         radius: 0.0055,
         transform: tf,
         deformWeight: 0.0,
