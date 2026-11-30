@@ -5497,7 +5497,7 @@ export function GarmentMeshCore({
     if (rawSlot === 'bag') {
       const bodyHex = bagLayout?.bodyColor || (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#3b2f2a');
       const strapHex = bagLayout?.strapColor || bodyHex;
-      const useRealBackPhoto = backSource === 'photo' && Boolean(backTexture);
+      const sideBackMap = backTexture || frontMap || null;
       const bodyMat = new THREE.MeshStandardMaterial({
         ...baseProps,
         side: THREE.DoubleSide,
@@ -5505,8 +5505,8 @@ export function GarmentMeshCore({
         alphaTest: 0,
         roughness: Math.max(0.45, pbrProps.roughness),
         metalness: 0.05,
-        color: useRealBackPhoto ? '#FFFFFF' : bodyHex,
-        map: useRealBackPhoto ? backTexture : null,
+        color: sideBackMap ? '#FFFFFF' : bodyHex,
+        map: sideBackMap,
       });
       const strapMat = new THREE.MeshStandardMaterial({
         ...baseProps,

@@ -381,7 +381,7 @@ export function extractBagSilhouetteProfile(shellMask, kind = 'handbag', fullAsp
   // Skip upper rows containing separated photo handle arches (tote/handbag/shoulder/crossbody)
   // or thin floating strap tips so handles are sculpted in 3D and not pasted onto the body.
   const mayHaveTopHandles = ['tote', 'handbag', 'shoulder', 'crossbody'].includes(kind);
-  const minContinuousFrac = mayHaveTopHandles ? 0.56 : 0.24;
+  const minContinuousFrac = mayHaveTopHandles ? 0.76 : 0.24;
   const jScanLimit = jFirst + Math.floor((jLast - jFirst) * (mayHaveTopHandles ? 0.46 : 0.16));
 
   let jBodyTop = jFirst;
@@ -455,16 +455,16 @@ export function extractBagSilhouetteProfile(shellMask, kind = 'handbag', fullAsp
     const uR = uRight[k];
     const xLeftRel = clamp((uL - centerU) / maxSpanU, -0.68, 0.05);
     const xRightRel = clamp((uR - centerU) / maxSpanU, -0.05, 0.68);
-    const vImg = clamp(1.0 - jRows[k] / ny, 0.005, 0.995);
-    // Slightly inset horizontal UV inside opaque mask so boundary pixels remain clean
+    const vImg = clamp(1.0 - jRows[k] / ny, 0.015, 0.985);
+    // Inset horizontal UV cleanly inside opaque cutout mask so seams & gussets stay pattern-clean
     const span = uR - uL;
-    const inset = Math.min(0.012, span * 0.03);
+    const inset = clamp(span * 0.04, 0.012, 0.036);
     slices.push({
       tv: k / nSamples,
       xLeftRel,
       xRightRel,
-      uL_uv: clamp(uL + inset, 0.002, 0.996),
-      uR_uv: clamp(uR - inset, 0.004, 0.998),
+      uL_uv: clamp(uL + inset, 0.004, 0.994),
+      uR_uv: clamp(uR - inset, 0.006, 0.996),
       v_uv: vImg,
     });
   }
@@ -623,9 +623,21 @@ function createCollector() {
           yBase +
           topInfluence * (topArchDome * (1 - xNorm * xNorm) - hoboDip * (1 - xNorm * xNorm));
 
-        // UV: front face samples exact cutout pixel coordinates [uL_uv .. uR_uv] x [v_uv]
-        const uUv = ct >= 0 ? s.uL_uv + (s.uR_uv - s.uL_uv) * uNorm : tu;
-        const vUv = ct >= 0 ? s.v_uv : tv;
+        // UV: front & back share proportional 1:1 horizontal spacing across [uL_uv..uR_uv]
+        // while side gussets (`ct < 0` near +-pi/2) progress steadily in depth so motifs never stretch flat.
+        const uvSpan = s.uR_uv - s.uL_uv;
+        let uUv;
+        if (ct >= 0) {
+          uUv = s.uL_uv + uvSpan * uNorm;
+        } else {
+          // Near side gusset (`ct` near 0), smoothly sweep inward ~18% over gusset thickness then align 1:1 across back
+          const sideEdge = st >= 0 ? s.uR_uv : s.uL_uv;
+          const midBackU = s.uL_uv + uvSpan * uNorm;
+          const gussetDepthBlend = clamp(-ct / 0.55, 0, 1);
+          const gussetSwipe = (st >= 0 ? -0.16 : 0.16) * uvSpan * (1 - Math.abs(ct)) * 0.5;
+          uUv = clamp(sideEdge * (1 - gussetDepthBlend) + midBackU * gussetDepthBlend + gussetSwipe, s.uL_uv, s.uR_uv);
+        }
+        const vUv = s.v_uv;
 
         const vIdx = addVertex(lx, ly, lz, uUv, vUv, deformWeight, transform);
         ring.push({ idx: vIdx, ct });
@@ -640,13 +652,13 @@ function createCollector() {
         const c = shellRings[i + 1][j];
         const d = shellRings[i + 1][j + 1];
         const avgCt = 0.25 * (a.ct + b.ct + c.ct + d.ct);
-        // Front face triangles -> Mat 0 (clean photo texture); side gussets & back -> Mat 1
+        // Front face triangles -> Mat 0 (clean photo texture); side gussets & back -> Mat 1 (synthesized pattern)
         const matIdx = avgCt > 0.14 ? 0 : 1;
         addQuad(matIdx, a.idx, b.idx, d.idx, c.idx);
       }
     }
 
-    // Bottom & top watertight end caps (Material 1)
+    // Bottom & top watertight end caps (Material 1) carrying patterned interior UVs
     for (const [isTop, sliceIdx] of [
       [false, 0],
       [true, ny],
@@ -656,12 +668,14 @@ function createCollector() {
       const cx = 0.5 * (s.xLeftRel + s.xRightRel) * width;
       const capY = isTop ? hh + topArchDome * 0.5 - hoboDip * 0.5 : -hh;
       const backZOff = backWallOffsetFn ? backWallOffsetFn(s.tv, capY) * 0.5 : 0.0;
+      const uCapMid = 0.5 * (s.uL_uv + s.uR_uv);
+      const vCapCenter = isTop ? Math.max(0.06, s.v_uv - 0.08) : Math.min(0.94, s.v_uv + 0.08);
       const centerIdx = addVertex(
         cx,
         capY,
         backZOff,
-        0.5,
-        isTop ? 1.0 : 0.0,
+        uCapMid,
+        vCapCenter,
         deformWeight,
         transform
       );

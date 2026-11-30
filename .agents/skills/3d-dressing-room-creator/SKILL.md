@@ -24,7 +24,7 @@ Generating realistic, production-grade 3D dynamic garment models out of 2D garme
 
 ### 1. Garment Attribute Consistency & Back-View Synthesis
 - **Preserve Original Characteristics**: Keep garment attributes (colors, materials, fabric textures, prints, graphics, patterns, silhouette, and cut) identical and consistent across all 3D viewing angles (front, 3/4 turn, side profile, and back).
-- **Dump Front-Specific Details from Back View**: When synthesizing the back view from a front photo, **dump zippers, pockets, buttonflies, and fine front closure details**. The back view must exhibit a clean, coherent fabric weave, continuous seams, and natural back drape without front artifacts.
+- **Front-to-All-Sides Rule (When Only Front Image Exists)**: For **all items** (apparel, bags, accessories), when no image other than the front view is provided, apply the front view's colors and repeating patterns consistently across the back and side/gusset surfaces, while **excluding localized prints, graphics, hangtags, pockets, zippers, and buttons**. The back and side views must exhibit continuous weave/pattern coherence without front-closure or pocket artifacts.
 - **Point Cloud Mesh Alignment**: When an avatar is present, align the garment with the avatar’s point cloud mesh to fit the avatar’s body perfectly, while strictly maintaining the garment’s original silhouette and cut.
 
 ### 2. Strict Anatomical Anchors & Boundary Limits

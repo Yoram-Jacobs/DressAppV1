@@ -2144,6 +2144,74 @@ export function extractSideProfile(shellMask, sideAspect = 0.5, frontAspect = 1.
 export function synthesizeBackFabricData(data, w, h) {
   if (!data || !w || !h) return data;
 
+  const measureOsc = (samples) => {
+    if (samples.length < 4) return 0;
+    let hits = 0;
+    for (let k = 2; k < samples.length; k++) {
+      const d = Math.hypot(
+        samples[k][0] - samples[k - 2][0],
+        samples[k][1] - samples[k - 2][1],
+        samples[k][2] - samples[k - 2][2]
+      );
+      if (d > 8.5) hits++;
+    }
+    return hits / (samples.length - 2);
+  };
+
+  // Global pre-pass: detect item-wide repeating fabric pattern & clean core fabric median color
+  // so localized hangtags/pockets overlapping 1 flank never turn patterned rows into solid blur.
+  const globalR = [];
+  const globalG = [];
+  const globalB = [];
+  let patVotes = 0;
+  let totalVotes = 0;
+  const gStrideY = Math.max(1, Math.floor(h / 28));
+  const gStrideX = Math.max(1, Math.floor(w / 40));
+  for (let y = 0; y < h; y += gStrideY) {
+    const rowOff = y * w * 4;
+    let xL = -1;
+    let xR = -1;
+    for (let x = 0; x < w; x++) {
+      if (data[rowOff + x * 4 + 3] >= 96) {
+        if (xL < 0) xL = x;
+        xR = x;
+      }
+    }
+    if (xL < 0 || xR - xL < 16) continue;
+    const sp = xR - xL + 1;
+    const fl = [];
+    const fr = [];
+    for (let i = Math.floor(0.02 * sp); i < Math.floor(0.14 * sp); i++) {
+      const idx = rowOff + (xL + i) * 4;
+      if (data[idx + 3] >= 96) fl.push([data[idx], data[idx + 1], data[idx + 2]]);
+    }
+    for (let i = Math.floor(0.86 * sp); i < Math.floor(0.98 * sp); i++) {
+      const idx = rowOff + (xL + i) * 4;
+      if (data[idx + 3] >= 96) fr.push([data[idx], data[idx + 1], data[idx + 2]]);
+    }
+    if (fl.length >= 4 && fr.length >= 4) {
+      totalVotes++;
+      if (Math.min(measureOsc(fl), measureOsc(fr)) >= 0.08) patVotes++;
+    }
+    for (let x = xL; x <= xR; x += gStrideX) {
+      const idx = rowOff + x * 4;
+      if (data[idx + 3] >= 96) {
+        globalR.push(data[idx]);
+        globalG.push(data[idx + 1]);
+        globalB.push(data[idx + 2]);
+      }
+    }
+  }
+  const globalIsPatterned = totalVotes >= 3 && patVotes / totalVotes >= 0.45;
+  let globalMedRgb = null;
+  if (globalR.length > 0) {
+    globalR.sort((a, b) => a - b);
+    globalG.sort((a, b) => a - b);
+    globalB.sort((a, b) => a - b);
+    const m = Math.floor(globalR.length / 2);
+    globalMedRgb = [globalR[m], globalG[m], globalB[m]];
+  }
+
   for (let y = 0; y < h; y++) {
     const vRel = y / Math.max(1, h - 1);
     const rowOffset = y * w * 4;
@@ -2193,10 +2261,10 @@ export function synthesizeBackFabricData(data, w, h) {
         continue;
       }
 
-      // Clean outer flanks: left [2%..15%], right [85%..98%]
+      // Clean outer flanks: left [2%..12%], right [88%..98%]
       const lStart = Math.min(span - 1, Math.max(0, Math.floor(0.02 * span)));
-      const lEnd = Math.min(span, Math.max(lStart + 1, Math.floor(0.15 * span)));
-      const rStart = Math.min(span - 1, Math.max(0, Math.floor(0.85 * span)));
+      const lEnd = Math.min(span, Math.max(lStart + 1, Math.floor(0.12 * span)));
+      const rStart = Math.min(span - 1, Math.max(0, Math.floor(0.88 * span)));
       const rEnd = Math.min(span, Math.max(rStart + 1, Math.floor(0.98 * span)));
 
       let lSumR = 0, lSumG = 0, lSumB = 0, lCount = 0;
@@ -2228,12 +2296,39 @@ export function synthesizeBackFabricData(data, w, h) {
       if (!cL) cL = cR;
       if (!cR) cR = cL;
 
+      // If one flank was contaminated by an overlapping edge detail/hangtag (`||cL - cR||` huge),
+      // mirror the flank that aligns with the global core fabric color!
+      if (globalMedRgb && lSamples.length > 0 && rSamples.length > 0) {
+        const dFlank = Math.hypot(cL[0] - cR[0], cL[1] - cR[1], cL[2] - cR[2]);
+        if (dFlank > 44) {
+          const dLM = Math.hypot(cL[0] - globalMedRgb[0], cL[1] - globalMedRgb[1], cL[2] - globalMedRgb[2]);
+          const dRM = Math.hypot(cR[0] - globalMedRgb[0], cR[1] - globalMedRgb[1], cR[2] - globalMedRgb[2]);
+          if (dLM > dRM * 1.4 + 20) {
+            lSamples.length = 0;
+            rSamples.forEach((p) => lSamples.push(p));
+            cL = [...cR];
+          } else if (dRM > dLM * 1.4 + 20) {
+            rSamples.length = 0;
+            lSamples.forEach((p) => rSamples.push(p));
+            cR = [...cL];
+          }
+        }
+      }
+
       const grainSrc = [...lSamples, ...rSamples];
-      // Measure flank variance within each flank separately to be immune to lateral lighting gradients
+      // Measure flank variance and high-frequency oscillation within each flank separately
+      // so all-over patterns (including low-contrast monograms, pinstripes, plaid) are
+      // distinguished cleanly from smooth solid fabric with localized center details.
       const flankVarL = lSamples.length > 0 ? (lSamples.reduce((acc, s) => acc + Math.hypot(s[0] - cL[0], s[1] - cL[1], s[2] - cL[2]), 0) / lSamples.length) : 8;
       const flankVarR = rSamples.length > 0 ? (rSamples.reduce((acc, s) => acc + Math.hypot(s[0] - cR[0], s[1] - cR[1], s[2] - cR[2]), 0) / rSamples.length) : 8;
+      const oscL = measureOsc(lSamples);
+      const oscR = measureOsc(rSamples);
       const sigma = Math.max(flankVarL, flankVarR);
-      const isAllOverPatternRow = sigma >= 32;
+      const minFlankSigma = Math.min(flankVarL, flankVarR);
+      const isAllOverPatternRow =
+        globalIsPatterned ||
+        sigma >= 26 ||
+        (minFlankSigma >= 5.5 && Math.min(oscL, oscR) >= 0.08);
       const tol = Math.max(18, sigma * 1.9);
 
       const curR = new Float32Array(span);
@@ -2260,6 +2355,42 @@ export function synthesizeBackFabricData(data, w, h) {
         const db = cb - bB;
         diffBase[i] = Math.sqrt(dr * dr + dg * dg + db * db);
       }
+
+      // Compute nearest distance to bilateral flanking fabric color palette (handles two-tone/monogram patterns
+      // while rejecting unilateral contamination if a hangtag/pocket edge overlaps one flank).
+      const cleanFlankPool = [];
+      const minDistBetween = (pt, arr) => {
+        if (!arr.length) return 0;
+        let best = Infinity;
+        for (let k = 0; k < arr.length; k++) {
+          const d = Math.hypot(pt[0] - arr[k][0], pt[1] - arr[k][1], pt[2] - arr[k][2]);
+          if (d < best) best = d;
+        }
+        return best;
+      };
+      for (let k = 0; k < lSamples.length; k++) {
+        if (rSamples.length === 0 || minDistBetween(lSamples[k], rSamples) <= Math.max(38, sigma * 1.9)) {
+          cleanFlankPool.push(lSamples[k]);
+        }
+      }
+      for (let k = 0; k < rSamples.length; k++) {
+        if (lSamples.length === 0 || minDistBetween(rSamples[k], lSamples) <= Math.max(38, sigma * 1.9)) {
+          cleanFlankPool.push(rSamples[k]);
+        }
+      }
+      const paletteSrc = cleanFlankPool.length >= 4 ? cleanFlankPool : grainSrc;
+      const flankPalette = [];
+      const fStep = Math.max(1, Math.floor(paletteSrc.length / 24));
+      for (let k = 0; k < paletteSrc.length; k += fStep) flankPalette.push(paletteSrc[k]);
+      const distToFlankPalette = (r, g, b) => {
+        let best = Infinity;
+        for (let k = 0; k < flankPalette.length; k++) {
+          const p = flankPalette[k];
+          const d = Math.hypot(r - p[0], g - p[1], b - p[2]);
+          if (d < best) best = d;
+        }
+        return best;
+      };
 
       // 1. Center closures: zipper tracks, zipper pulls, button plackets, buttonflies, J-stitch fly seams, waistband button/fly
       const cMidL = Math.floor(0.35 * span);
@@ -2289,61 +2420,78 @@ export function synthesizeBackFabricData(data, w, h) {
       }
 
       // 2. Eliminate all front-view details: double-breasted buttons, zippers,
-      // zipper pulls, breast pockets, kangaroo/patch pockets, chest graphics, lettering, and plackets
-      // across the entire interior torso.
-      // On the back sheet of any top or outerwear, front graphics and lettering
-      // MUST ALWAYS be completely removed and replaced with clean base fabric.
+      // zipper pulls, breast pockets, kangaroo/patch pockets, hangtags, chest graphics, lettering, and plackets.
+      // When fabric is an all-over pattern row, preserve every pixel matching the flank pattern gamut
+      // and pattern-inpaint localized outlier details (dark hangtags, logos, hardware, buttons) symmetrically.
       const isChestTorsoZone = vRel >= 0.08 && vRel <= 0.90;
-      const pStart = Math.floor(0.05 * span);
-      const pEnd = Math.min(span - 1, Math.ceil(0.95 * span));
+      const pStart = isAllOverPatternRow ? 0 : Math.floor(0.05 * span);
+      const pEnd = isAllOverPatternRow ? span - 1 : Math.min(span - 1, Math.ceil(0.95 * span));
       if (pEnd > pStart + 2) {
         const isGraphic = new Uint8Array(span);
-        const fineThreshold = isAllOverPatternRow ? Math.max(10.0, sigma * 1.4) : Math.max(3.0, Math.min(6.5, sigma * 0.65));
-        for (let i = pStart + 1; i < pEnd; i++) {
-          const u_rel = i / (span - 1);
-          const inChestBox = isChestTorsoZone && u_rel >= 0.08 && u_rel <= 0.92;
-          const prevDiff = i > 0 ? Math.hypot(curR[i] - curR[i - 1], curG[i] - curG[i - 1], curB[i] - curB[i - 1]) : 0;
-          if (diffBase[i] > fineThreshold || (!isAllOverPatternRow && prevDiff > Math.max(4.5, sigma * 0.75)) || (inChestBox && diffBase[i] > (isAllOverPatternRow ? 7.0 : 2.5))) {
-            isGraphic[i] = 1;
+        const fineThreshold = Math.max(3.0, Math.min(6.5, sigma * 0.65));
+        const patternOutlierTol = Math.max(34.0, sigma * 2.15);
+        for (let i = isAllOverPatternRow ? 0 : pStart + 1; i <= (isAllOverPatternRow ? pEnd : pEnd - 1); i++) {
+          if (isAllOverPatternRow) {
+            // Keep repeating front pattern everywhere, flag localized outlier details (tags, buckles, pockets)
+            if (distToFlankPalette(curR[i], curG[i], curB[i]) > patternOutlierTol) {
+              isGraphic[i] = 1;
+            }
+          } else {
+            const u_rel = i / (span - 1);
+            const inChestBox = isChestTorsoZone && u_rel >= 0.08 && u_rel <= 0.92;
+            const prevDiff = i > 0 ? Math.hypot(curR[i] - curR[i - 1], curG[i] - curG[i - 1], curB[i] - curB[i - 1]) : 0;
+            if (diffBase[i] > fineThreshold || prevDiff > Math.max(4.5, sigma * 0.75) || (inChestBox && diffBase[i] > 2.5)) {
+              isGraphic[i] = 1;
+            }
           }
         }
 
-        if (!isAllOverPatternRow) {
-          // Dilate graphic mask by 3px on both sides to eradicate anti-aliased edge halos, pencil lines, and soft ink shading
-          const isGraphicDilated = new Uint8Array(isGraphic);
-          for (let i = 0; i < span; i++) {
-            if (isGraphic[i]) {
-              const start = Math.max(0, i - 3);
-              const end = Math.min(span - 1, i + 3);
-              for (let k = start; k <= end; k++) isGraphicDilated[k] = 1;
-            }
+        // Dilate detail mask (3px on solid fabric, 2px on patterned outlier details to remove edge fringes)
+        const dilateR = isAllOverPatternRow ? 2 : 3;
+        const isGraphicDilated = new Uint8Array(isGraphic);
+        for (let i = 0; i < span; i++) {
+          if (isGraphic[i]) {
+            const start = Math.max(0, i - dilateR);
+            const end = Math.min(span - 1, i + dilateR);
+            for (let k = start; k <= end; k++) isGraphicDilated[k] = 1;
           }
-          for (let i = 0; i < span; i++) {
-            isGraphic[i] = isGraphicDilated[i];
-          }
+        }
+        for (let i = 0; i < span; i++) {
+          isGraphic[i] = isGraphicDilated[i];
         }
 
         for (let i = 0; i < span; i++) {
           if (isGraphic[i]) {
-            let synR = baseR[i];
-            let synG = baseG[i];
-            let synB = baseB[i];
-            // Subtle high-frequency micro weave grain only; never repeat macro flank chunks
-            // that cause hallucinated periodic checkerboards!
-            const symI = Math.min(i, span - 1 - i);
-            const microNoise = Math.round(((symI * 37 + y * 17) % 5) - 2) * 0.5;
-            curR[i] = Math.max(0, Math.min(255, synR + microNoise));
-            curG[i] = Math.max(0, Math.min(255, synG + microNoise));
-            curB[i] = Math.max(0, Math.min(255, synB + microNoise));
+            if (isAllOverPatternRow && paletteSrc.length > 0) {
+              // Symmetric / clean bilateral pattern tile replacement so repeating pattern stays unbroken
+              const mirrorI = span - 1 - i;
+              if (!isGraphic[mirrorI] && distToFlankPalette(curR[mirrorI], curG[mirrorI], curB[mirrorI]) <= patternOutlierTol) {
+                curR[i] = curR[mirrorI];
+                curG[i] = curG[mirrorI];
+                curB[i] = curB[mirrorI];
+              } else {
+                const tileSample = paletteSrc[i % paletteSrc.length];
+                curR[i] = tileSample[0];
+                curG[i] = tileSample[1];
+                curB[i] = tileSample[2];
+              }
+            } else {
+              let synR = baseR[i];
+              let synG = baseG[i];
+              let synB = baseB[i];
+              const symI = Math.min(i, span - 1 - i);
+              const microNoise = Math.round(((symI * 37 + y * 17) % 5) - 2) * 0.5;
+              curR[i] = Math.max(0, Math.min(255, synR + microNoise));
+              curG[i] = Math.max(0, Math.min(255, synG + microNoise));
+              curB[i] = Math.max(0, Math.min(255, synB + microNoise));
+            }
             diffBase[i] = 0;
           }
         }
       }
 
-      // 4. Fill collar cavity & inner neck lining in upper 16% of garment height
-      // On the back view of a jacket, coat, or shirt, the collar is high and continuous,
-      // without the scoop or interior lining seen from the front.
-      if (vRel < 0.16) {
+      // 4. Fill collar cavity & inner neck lining in upper 16% of solid/non-patterned garments
+      if (!isAllOverPatternRow && vRel < 0.16) {
         const cStart = Math.floor(0.38 * span);
         const cEnd = Math.min(span - 1, Math.ceil(0.62 * span));
         const colL = Math.max(0, cStart - 2);

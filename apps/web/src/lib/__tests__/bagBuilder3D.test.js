@@ -66,6 +66,39 @@ describe('bagBuilder3D', () => {
     expect(topSlice.v_uv).toBeLessThan(0.70);
   });
 
+  test('wraps gusset and back UVs cleanly inside cutout pattern bounds for 360 consistency', () => {
+    const nx = 32;
+    const ny = 32;
+    const runsByRow = [];
+    for (let j = 0; j <= ny; j++) {
+      runsByRow.push(j >= 2 && j <= 30 ? [[4, 28]] : []);
+    }
+    const geo = createRealisticBagGeometry({
+      isMale: false,
+      spec: resolveBagSpec({ title: 'Beige Monogram Tote Bag' }),
+      standalone: true,
+      shellMask: { runsByRow, nx, ny },
+    });
+    const uvAttr = geo.attributes.uv;
+    const grpSideBack = geo.groups.find((g) => g.materialIndex === 1);
+    expect(grpSideBack).toBeDefined();
+    const idx = geo.getIndex();
+    let minU = Infinity;
+    let maxU = -Infinity;
+    for (let k = grpSideBack.start; k < grpSideBack.start + grpSideBack.count; k++) {
+      const vi = idx.getX(k);
+      const u = uvAttr.getX(vi);
+      const v = uvAttr.getY(vi);
+      if (u < minU) minU = u;
+      if (u > maxU) maxU = u;
+      expect(v).toBeGreaterThan(0.01);
+      expect(v).toBeLessThan(0.99);
+    }
+    // Sides/back UVs fold inside the pattern interior [~0.14..0.86] instead of spanning [0..1] margin pixels
+    expect(minU).toBeGreaterThan(0.10);
+    expect(maxU).toBeLessThan(0.90);
+  });
+
   test('extractBagPhotoLayout samples median leather tone and darkened strap color', () => {
     const w = 16;
     const h = 16;
