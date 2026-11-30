@@ -5086,6 +5086,7 @@ export function GarmentMeshCore({
     bagLayout = null,
     shellMask = null,
     backTexture = null,
+    backSource = null,
     sideProfile = null,
     ready: textureReady = false,
   } = useGarmentTexture(garment?.url, garment?.extraViews, isPatterned);
@@ -5297,6 +5298,7 @@ export function GarmentMeshCore({
         spec: bagSpec,
         layerOffset: bagLayerOffset,
         standalone: isStandalone,
+        shellMask,
       });
     }
 
@@ -5314,7 +5316,7 @@ export function GarmentMeshCore({
       hasOuterwear,
       garmentText,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, isStandalone, shellFit, garment, extraLayerOffset]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, isStandalone, shellMask, shellFit, garment, extraLayerOffset]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
@@ -5489,6 +5491,7 @@ export function GarmentMeshCore({
     if (rawSlot === 'bag') {
       const bodyHex = bagLayout?.bodyColor || (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#3b2f2a');
       const strapHex = bagLayout?.strapColor || bodyHex;
+      const useRealBackPhoto = backSource === 'photo' && Boolean(backTexture);
       const bodyMat = new THREE.MeshStandardMaterial({
         ...baseProps,
         side: THREE.DoubleSide,
@@ -5496,8 +5499,8 @@ export function GarmentMeshCore({
         alphaTest: 0,
         roughness: Math.max(0.45, pbrProps.roughness),
         metalness: 0.05,
-        color: backTexture ? '#FFFFFF' : bodyHex,
-        map: backTexture || null,
+        color: useRealBackPhoto ? '#FFFFFF' : bodyHex,
+        map: useRealBackPhoto ? backTexture : null,
       });
       const strapMat = new THREE.MeshStandardMaterial({
         ...baseProps,
@@ -5561,7 +5564,7 @@ export function GarmentMeshCore({
       map: backTexture || null,
     });
     return [frontMat, backMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, renderOrderOffset]);
+  }, [filledTexture, opaqueTexture, texture, backTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, renderOrderOffset]);
 
   useEffect(() => {
     return () => {

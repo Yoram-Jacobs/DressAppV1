@@ -13,11 +13,11 @@ export const BAG_KINDS = Object.freeze([
 // Measured directly from canonical avatar_female_1.glb and avatar_male_1.glb in world meters
 export const BAG_TORSO_FEMALE = [
   { y: 1.44, rx: 0.068, cz: 0.022, rzFront: 0.056, rzBack: 0.056 },
-  { y: 1.40, rx: 0.162, cz: 0.016, rzFront: 0.064, rzBack: 0.068 },
-  { y: 1.34, rx: 0.174, cz: 0.022, rzFront: 0.088, rzBack: 0.084 },
-  { y: 1.25, rx: 0.172, cz: 0.048, rzFront: 0.124, rzBack: 0.114 },
-  { y: 1.15, rx: 0.155, cz: 0.052, rzFront: 0.118, rzBack: 0.090 },
-  { y: 1.05, rx: 0.146, cz: 0.050, rzFront: 0.112, rzBack: 0.090 },
+  { y: 1.40, rx: 0.162, cz: 0.016, rzFront: 0.068, rzBack: 0.068 },
+  { y: 1.34, rx: 0.174, cz: 0.022, rzFront: 0.092, rzBack: 0.084 },
+  { y: 1.25, rx: 0.172, cz: 0.048, rzFront: 0.128, rzBack: 0.114 },
+  { y: 1.15, rx: 0.155, cz: 0.052, rzFront: 0.122, rzBack: 0.090 },
+  { y: 1.05, rx: 0.146, cz: 0.050, rzFront: 0.114, rzBack: 0.090 },
   { y: 0.95, rx: 0.166, cz: 0.024, rzFront: 0.132, rzBack: 0.118 },
   { y: 0.82, rx: 0.186, cz: 0.016, rzFront: 0.120, rzBack: 0.116 },
   { y: 0.65, rx: 0.186, cz: 0.032, rzFront: 0.110, rzBack: 0.100 },
@@ -25,15 +25,99 @@ export const BAG_TORSO_FEMALE = [
 
 export const BAG_TORSO_MALE = [
   { y: 1.52, rx: 0.072, cz: 0.008, rzFront: 0.064, rzBack: 0.068 },
-  { y: 1.48, rx: 0.182, cz: 0.004, rzFront: 0.080, rzBack: 0.092 },
-  { y: 1.40, rx: 0.194, cz: 0.012, rzFront: 0.104, rzBack: 0.116 },
-  { y: 1.30, rx: 0.188, cz: 0.026, rzFront: 0.124, rzBack: 0.142 },
-  { y: 1.18, rx: 0.168, cz: 0.034, rzFront: 0.114, rzBack: 0.112 },
-  { y: 1.08, rx: 0.152, cz: 0.042, rzFront: 0.104, rzBack: 0.104 },
+  { y: 1.48, rx: 0.182, cz: 0.004, rzFront: 0.082, rzBack: 0.092 },
+  { y: 1.40, rx: 0.194, cz: 0.012, rzFront: 0.106, rzBack: 0.116 },
+  { y: 1.30, rx: 0.188, cz: 0.026, rzFront: 0.126, rzBack: 0.142 },
+  { y: 1.18, rx: 0.168, cz: 0.034, rzFront: 0.116, rzBack: 0.112 },
+  { y: 1.08, rx: 0.152, cz: 0.042, rzFront: 0.106, rzBack: 0.104 },
   { y: 0.96, rx: 0.170, cz: 0.024, rzFront: 0.124, rzBack: 0.136 },
   { y: 0.86, rx: 0.184, cz: 0.018, rzFront: 0.114, rzBack: 0.114 },
   { y: 0.70, rx: 0.188, cz: 0.028, rzFront: 0.108, rzBack: 0.104 },
 ];
+
+// Measured midline back spine surface z(y) from avatar_female_1.glb & avatar_male_1.glb
+const BACK_SPINE_FEMALE = [
+  { y: 1.40, z: -0.056 },
+  { y: 1.32, z: -0.066 },
+  { y: 1.24, z: -0.049 },
+  { y: 1.16, z: -0.031 },
+  { y: 1.08, z: -0.034 },
+  { y: 1.00, z: -0.058 },
+  { y: 0.92, z: -0.101 },
+  { y: 0.86, z: -0.087 },
+];
+
+const BACK_SPINE_MALE = [
+  { y: 1.44, z: -0.102 },
+  { y: 1.36, z: -0.117 },
+  { y: 1.28, z: -0.110 },
+  { y: 1.20, z: -0.073 },
+  { y: 1.12, z: -0.059 },
+  { y: 1.04, z: -0.089 },
+  { y: 0.96, z: -0.108 },
+  { y: 0.90, z: -0.114 },
+];
+
+// Measured shoulder ridge crest y(z) across |x| ~ 0.085..0.125 (excluding hair)
+const SHOULDER_CREST_FEMALE = [
+  { z: -0.065, y: 1.372 },
+  { z: -0.040, y: 1.398 },
+  { z: -0.020, y: 1.416 },
+  { z: 0.000, y: 1.422 },
+  { z: 0.025, y: 1.416 },
+  { z: 0.050, y: 1.406 },
+  { z: 0.075, y: 1.388 },
+  { z: 0.095, y: 1.352 },
+];
+
+const SHOULDER_CREST_MALE = [
+  { z: -0.065, y: 1.504 },
+  { z: -0.040, y: 1.524 },
+  { z: -0.020, y: 1.532 },
+  { z: 0.000, y: 1.532 },
+  { z: 0.025, y: 1.526 },
+  { z: 0.050, y: 1.494 },
+  { z: 0.075, y: 1.474 },
+  { z: 0.095, y: 1.440 },
+];
+
+function sampleCurve1D(pts, keyIn, keyOut, val) {
+  if (val <= pts[0][keyIn]) return pts[0][keyOut];
+  const last = pts[pts.length - 1];
+  if (val >= last[keyIn]) return last[keyOut];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (val >= a[keyIn] && val <= b[keyIn]) {
+      const t = (val - a[keyIn]) / Math.max(1e-5, b[keyIn] - a[keyIn]);
+      return a[keyOut] * (1 - t) + b[keyOut] * t;
+    }
+  }
+  return last[keyOut];
+}
+
+export function sampleBackSpineZ(y, isMale) {
+  const pts = isMale ? BACK_SPINE_MALE : BACK_SPINE_FEMALE;
+  if (y >= pts[0].y) return pts[0].z;
+  const last = pts[pts.length - 1];
+  if (y <= last.y) return last.z;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (y <= a.y && y >= b.y) {
+      const t = (a.y - y) / Math.max(1e-5, a.y - b.y);
+      return a.z * (1 - t) + b.z * t;
+    }
+  }
+  return last.z;
+}
+
+export function sampleShoulderCrestY(xAbs, z, isMale) {
+  const baseY = sampleCurve1D(isMale ? SHOULDER_CREST_MALE : SHOULDER_CREST_FEMALE, 'z', 'y', z);
+  // Trapezius rises closer to neck midline (|x| < 0.095)
+  const trapLift = Math.max(0, 0.098 - xAbs) * (isMale ? 0.55 : 0.65);
+  return baseY + trapLift;
+}
 
 function sampleTorso(y, isMale) {
   const profile = isMale ? BAG_TORSO_MALE : BAG_TORSO_FEMALE;
@@ -159,6 +243,12 @@ export function resolveBagSpec(garment, aspect = 0.85) {
   const isHobo = /(?:hobo|crescent|baguette|סירה|חצי\s*ירח|הובו|בגט)/iu.test(text);
   const hasWristLoop =
     kind === 'clutch' && /(?:wristlet|wrist\s*strap|loop|לולאה)/iu.test(text);
+  // Totes carry by hand/two top handles unless explicitly described with a crossbody/shoulder strap
+  const hasLongShoulderStrap =
+    kind === 'crossbody' ||
+    kind === 'shoulder' ||
+    (kind === 'tote' &&
+      /(?:cross[\s-]?body\s*tote|with\s+shoulder\s*strap|convertible\s+tote|רצועת\s*כתף)/iu.test(text));
 
   return {
     kind,
@@ -168,11 +258,12 @@ export function resolveBagSpec(garment, aspect = 0.85) {
     hasFrontPocket,
     isHobo,
     hasWristLoop,
+    hasLongShoulderStrap,
   };
 }
 
 /**
- * Extracts a clean bag layout & solid body/strap accent colors from cutout pixels.
+ * Extracts clean body & strap accent colors from cutout pixels.
  */
 export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f2a') {
   const fallback = {
@@ -190,7 +281,7 @@ export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f
   let rowSamples = 0;
   const stride = Math.max(1, Math.floor(Math.min(effW, effH) / 48));
 
-  for (let y = Math.floor(effH * 0.25); y < Math.floor(effH * 0.88); y += stride) {
+  for (let y = Math.floor(effH * 0.28); y < Math.floor(effH * 0.88); y += stride) {
     let minX = effW;
     let maxX = -1;
     const rowOff = y * effW * 4;
@@ -202,7 +293,6 @@ export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f
         const r = rgbaData[rowOff + x * 4];
         const g = rgbaData[rowOff + x * 4 + 1];
         const b = rgbaData[rowOff + x * 4 + 2];
-        // Exclude pure specular white highlights
         if (r < 246 || g < 246 || b < 246) {
           rBins.push(r);
           gBins.push(g);
@@ -228,12 +318,192 @@ export function extractBagPhotoLayout(rgbaData, effW, effH, dominantHex = '#3b2f
     `#${[r, g, b].map((c) => clamp(Math.round(c), 0, 255).toString(16).padStart(2, '0')).join('')}`;
 
   const bodyColor = toHex(mr, mg, mb);
-  // Darken slightly for gussets/straps so seams & straps look grounded against prints
   const strapColor = toHex(mr * 0.78, mg * 0.78, mb * 0.78);
   const accentDark = toHex(mr * 0.62, mg * 0.62, mb * 0.62);
   const widthRatio = rowSamples > 0 ? clamp(rowWidths / rowSamples, 0.45, 1.0) : 1.0;
 
   return { bodyColor, strapColor, accentDark, widthRatio };
+}
+
+/**
+ * Extracts row-by-row left/right contour and UV crop bounds from `shellMask`
+ * so every 3D bag preserves its exact 2D cutout silhouette and separates
+ * top handles from the main bag body when present in the product photo.
+ */
+export function extractBagSilhouetteProfile(shellMask, kind = 'handbag', fullAspect = 0.85, nSamples = 20) {
+  if (!shellMask || !Array.isArray(shellMask.runsByRow) || !shellMask.nx || !shellMask.ny) {
+    return null;
+  }
+  const { runsByRow, nx, ny } = shellMask;
+  const spans = new Array(ny + 1).fill(null);
+
+  for (let j = 0; j <= ny; j++) {
+    const runs = runsByRow[j];
+    if (!runs || runs.length === 0) continue;
+    let rMin = Infinity;
+    let rMax = -Infinity;
+    for (let k = 0; k < runs.length; k++) {
+      if (runs[k][0] < rMin) rMin = runs[k][0];
+      if (runs[k][1] > rMax) rMax = runs[k][1];
+    }
+    const totalW = rMax - rMin;
+    if (totalW > 0.4) {
+      let gapW = 0;
+      if (runs.length >= 2) {
+        gapW = Math.max(0, runs[1][0] - runs[0][1]);
+      }
+      spans[j] = { rMin, rMax, totalW, nRuns: runs.length, gapW };
+    }
+  }
+
+  let jFirst = 0;
+  while (jFirst <= ny && !spans[jFirst]) jFirst++;
+  let jLast = ny;
+  while (jLast >= 0 && !spans[jLast]) jLast--;
+  if (jLast - jFirst < 4) return null;
+
+  // Inspect middle-lower body to determine median body width & centerline
+  const lowerMidWidths = [];
+  const lowerMidCenters = [];
+  const jMid0 = jFirst + Math.floor((jLast - jFirst) * 0.42);
+  const jMid1 = jFirst + Math.floor((jLast - jFirst) * 0.86);
+  for (let j = jMid0; j <= jMid1; j++) {
+    if (!spans[j]) continue;
+    lowerMidWidths.push(spans[j].totalW);
+    lowerMidCenters.push(0.5 * (spans[j].rMin + spans[j].rMax) / nx);
+  }
+  if (lowerMidWidths.length === 0) return null;
+  lowerMidWidths.sort((a, b) => a - b);
+  lowerMidCenters.sort((a, b) => a - b);
+  const medianW = lowerMidWidths[Math.floor(lowerMidWidths.length / 2)];
+  const centerU = lowerMidCenters[Math.floor(lowerMidCenters.length / 2)];
+
+  // Skip upper rows containing separated photo handle arches (tote/handbag/shoulder/crossbody)
+  // or thin floating strap tips so handles are sculpted in 3D and not pasted onto the body.
+  const mayHaveTopHandles = ['tote', 'handbag', 'shoulder', 'crossbody'].includes(kind);
+  const minContinuousFrac = mayHaveTopHandles ? 0.56 : 0.24;
+  const jScanLimit = jFirst + Math.floor((jLast - jFirst) * (mayHaveTopHandles ? 0.46 : 0.16));
+
+  let jBodyTop = jFirst;
+  let handleAnchorHalfSpan = 0.24;
+  let handleRowsFound = 0;
+  let sumHandleSpan = 0;
+
+  for (let j = jFirst; j <= jScanLimit; j++) {
+    const s = spans[j];
+    if (!s) continue;
+    const isSplitHandles =
+      mayHaveTopHandles && s.nRuns >= 2 && s.gapW > medianW * 0.12;
+    const isNarrowStrayTip = s.totalW < medianW * minContinuousFrac;
+    if (isSplitHandles || isNarrowStrayTip) {
+      if (isSplitHandles) {
+        sumHandleSpan += (s.rMax - s.rMin) / Math.max(1e-4, medianW);
+        handleRowsFound++;
+      }
+      jBodyTop = j + 1;
+      continue;
+    }
+    break;
+  }
+
+  // Ensure valid minimum body height
+  if (jLast - jBodyTop < Math.max(4, Math.floor((jLast - jFirst) * 0.35))) {
+    jBodyTop = jFirst;
+  }
+  if (handleRowsFound > 0) {
+    handleAnchorHalfSpan = clamp((sumHandleSpan / handleRowsFound) * 0.38, 0.16, 0.34);
+  }
+
+  // Fill any interior missing rows inside [jBodyTop .. jLast]
+  const uLeftRaw = [];
+  const uRightRaw = [];
+  const jRows = [];
+  for (let k = 0; k <= nSamples; k++) {
+    const tv = k / nSamples; // 0 bottom .. 1 top
+    const jFloat = jLast * (1 - tv) + jBodyTop * tv;
+    const jIdx = clamp(Math.round(jFloat), jBodyTop, jLast);
+    let s = spans[jIdx];
+    if (!s) {
+      for (let d = 1; d <= 6 && !s; d++) {
+        if (jIdx - d >= jBodyTop && spans[jIdx - d]) s = spans[jIdx - d];
+        else if (jIdx + d <= jLast && spans[jIdx + d]) s = spans[jIdx + d];
+      }
+    }
+    const uL = s ? clamp(s.rMin / nx, 0.0, 0.96) : Math.max(0.05, centerU - 0.35);
+    const uR = s ? clamp(s.rMax / nx, uL + 0.04, 1.0) : Math.min(0.95, centerU + 0.35);
+    uLeftRaw.push(uL);
+    uRightRaw.push(uR);
+    jRows.push(jFloat);
+  }
+
+  // Mild 3-tap smoothing on interior silhouette edges (preserving endpoints)
+  const uLeft = uLeftRaw.slice();
+  const uRight = uRightRaw.slice();
+  for (let k = 1; k < nSamples; k++) {
+    uLeft[k] = 0.25 * uLeftRaw[k - 1] + 0.5 * uLeftRaw[k] + 0.25 * uLeftRaw[k + 1];
+    uRight[k] = 0.25 * uRightRaw[k - 1] + 0.5 * uRightRaw[k] + 0.25 * uRightRaw[k + 1];
+  }
+
+  let maxSpanU = 0.08;
+  for (let k = 0; k <= nSamples; k++) {
+    maxSpanU = Math.max(maxSpanU, uRight[k] - uLeft[k]);
+  }
+
+  const slices = [];
+  for (let k = 0; k <= nSamples; k++) {
+    const uL = uLeft[k];
+    const uR = uRight[k];
+    const xLeftRel = clamp((uL - centerU) / maxSpanU, -0.68, 0.05);
+    const xRightRel = clamp((uR - centerU) / maxSpanU, -0.05, 0.68);
+    const vImg = clamp(1.0 - jRows[k] / ny, 0.005, 0.995);
+    // Slightly inset horizontal UV inside opaque mask so boundary pixels remain clean
+    const span = uR - uL;
+    const inset = Math.min(0.012, span * 0.03);
+    slices.push({
+      tv: k / nSamples,
+      xLeftRel,
+      xRightRel,
+      uL_uv: clamp(uL + inset, 0.002, 0.996),
+      uR_uv: clamp(uR - inset, 0.004, 0.998),
+      v_uv: vImg,
+    });
+  }
+
+  const bodyFracH = Math.max(0.25, (jLast - jBodyTop) / ny);
+  const bodyAspect = clamp((maxSpanU * fullAspect) / bodyFracH, 0.45, 2.0);
+
+  return {
+    slices,
+    bodyAspect,
+    handleAnchorHalfSpan,
+  };
+}
+
+function buildFallbackProfile({
+  topWidthRatio = 0.95,
+  cornerRoundness = 0.08,
+  nSamples = 20,
+}) {
+  const slices = [];
+  for (let k = 0; k <= nSamples; k++) {
+    const tv = k / nSamples;
+    const endRound =
+      tv < cornerRoundness
+        ? 0.84 + 0.16 * Math.sin((tv / cornerRoundness) * Math.PI * 0.5)
+        : tv > 1 - cornerRoundness
+          ? 0.86 + 0.14 * Math.sin(((1 - tv) / cornerRoundness) * Math.PI * 0.5)
+          : 1.0;
+    const halfSpan = 0.5 * (1 - tv + tv * topWidthRatio) * endRound;
+    slices.push({
+      tv,
+      xLeftRel: -halfSpan,
+      xRightRel: halfSpan,
+      uL_uv: 0.5 - halfSpan * 0.94,
+      uR_uv: 0.5 + halfSpan * 0.94,
+      v_uv: 0.04 + 0.92 * tv,
+    });
+  }
+  return slices;
 }
 
 function makeTransform(posArr, dirRight, dirUp, dirFront) {
@@ -245,7 +515,7 @@ function makeTransform(posArr, dirRight, dirUp, dirFront) {
 
 /**
  * Low-level mesh collector supporting 4 distinct material groups:
- *   0 = front photo panel
+ *   0 = front photo panel (mapped directly across authentic cutout silhouette)
  *   1 = gusset / back / base
  *   2 = straps / handles / belt
  *   3 = metallic hardware (zippers, clasps, D-rings, buckles)
@@ -276,77 +546,89 @@ function createCollector() {
   }
 
   /**
-   * Appends a sculpted closed rounded bag body shell centered around local origin (0, 0, 0),
-   * where local +Z is the decorative front face and local +Y is up.
+   * Builds a single watertight 3D volumetric bag body whose (x, y) outline follows
+   * `profileSlices` (either extracted from `shellMask` or fallback parametric outline).
+   * Front half-shell faces (`cos(theta) > 0.12`) use Material 0 with exact planar cutout UVs;
+   * side gussets, back wall, and end caps share welded vertices in Material 1.
    */
-  function appendBagBody({
+  function appendSilhouetteBagBody({
+    profileSlices,
     width,
     height,
     depth,
-    topWidthRatio = 1.0,
-    topDepthRatio = 0.85,
+    topDepthRatio = 0.80,
     topArchDome = 0.0,
     hoboDip = 0.0,
-    cornerSharpness = 0.38,
     backToFrontCurvature = 0.0,
     frontDome = 0.008,
+    backWallOffsetFn = null,
     transform = null,
     deformWeight = 0.0,
-    ny = 14,
-    nx = 24,
+    nx = 26,
   }) {
-    const hw0 = width * 0.5;
+    const slices = profileSlices && profileSlices.length >= 4
+      ? profileSlices
+      : buildFallbackProfile({});
+    const ny = slices.length - 1;
     const hh = height * 0.5;
     const hd0 = depth * 0.5;
-
     const shellRings = [];
 
-    // 1. Main gusseted side/back/top/bottom shell; planar photo front panel sits flush in Mat 0
     for (let i = 0; i <= ny; i++) {
-      const tv = i / ny; // 0 bottom .. 1 top
+      const s = slices[i];
+      const tv = s.tv;
       const yBase = -hh + tv * height;
+      const xL = s.xLeftRel * width;
+      const xR = s.xRightRel * width;
+      const sliceW = Math.max(0.015, xR - xL);
+      const xMid = 0.5 * (xL + xR);
 
-      // Top/bottom bevel pinch for soft leather seams
-      const endPinch =
+      const endPinchD =
         tv < 0.08
-          ? 0.86 + 0.14 * (tv / 0.08)
+          ? 0.82 + 0.18 * (tv / 0.08)
           : tv > 0.92
-            ? 0.88 + 0.12 * ((1 - tv) / 0.08)
+            ? 0.84 + 0.16 * ((1 - tv) / 0.08)
             : 1.0;
-
-      const wScale = (1 - tv + tv * topWidthRatio) * endPinch;
-      const dScale = (1 - tv + tv * topDepthRatio) * endPinch;
-      const hw = hw0 * wScale;
-      const hd = hd0 * dScale;
+      const hd = hd0 * (1 - tv + tv * topDepthRatio) * endPinchD;
+      const backZOff = backWallOffsetFn ? backWallOffsetFn(tv, yBase) : 0.0;
 
       const ring = [];
       for (let j = 0; j <= nx; j++) {
         const tu = j / nx;
-        const theta = -Math.PI + tu * Math.PI * 2;
+        const theta = -Math.PI + tu * Math.PI * 2; // 0 = +Z front center, +-PI = -Z back
         const st = Math.sin(theta);
         const ct = Math.cos(theta);
 
-        // Superellipse rounded rectangular cross-section
-        const sx = Math.sign(st) * Math.pow(Math.abs(st), cornerSharpness);
-        const sz = Math.sign(ct) * Math.pow(Math.abs(ct), cornerSharpness);
+        // Superellipse distribution across slice width & depth
+        const uSigned = Math.sign(st) * Math.pow(Math.abs(st), 0.72); // -1 .. +1
+        const uNorm = 0.5 + 0.5 * uSigned; // 0 left .. 1 right
+        const lx = xL + sliceW * uNorm;
+        const xNorm = clamp((lx - xMid) / (sliceW * 0.5), -1, 1);
 
-        const lx = hw * sx;
-        let lz = hd * sz;
+        let lz;
+        if (ct >= 0) {
+          lz =
+            hd * Math.pow(Math.max(0, ct), 0.42) +
+            frontDome * (1 - xNorm * xNorm * 0.55) -
+            backToFrontCurvature * xNorm * xNorm;
+        } else {
+          lz =
+            -hd * Math.pow(Math.max(0, -ct), 0.42) +
+            backZOff -
+            backToFrontCurvature * xNorm * xNorm;
+        }
 
-        // Subtle outward crown on front (+Z) and slight waist curve (belt bag) if needed
-        const frontFrac = Math.max(0, ct);
-        const xNorm = clamp(lx / Math.max(1e-4, hw), -1, 1);
-        lz += frontFrac * frontDome * (1 - xNorm * xNorm * 0.5);
-        lz -= backToFrontCurvature * xNorm * xNorm;
-
-        // Arch dome (for backpacks) or crescent dip (for hobo bags) across top region
         const topInfluence = Math.max(0, (tv - 0.55) / 0.45);
         const ly =
           yBase +
           topInfluence * (topArchDome * (1 - xNorm * xNorm) - hoboDip * (1 - xNorm * xNorm));
 
-        const vIdx = addVertex(lx, ly, lz, tu, tv, deformWeight, transform);
-        ring.push({ idx: vIdx });
+        // UV: front face samples exact cutout pixel coordinates [uL_uv .. uR_uv] x [v_uv]
+        const uUv = ct >= 0 ? s.uL_uv + (s.uR_uv - s.uL_uv) * uNorm : tu;
+        const vUv = ct >= 0 ? s.v_uv : tv;
+
+        const vIdx = addVertex(lx, ly, lz, uUv, vUv, deformWeight, transform);
+        ring.push({ idx: vIdx, ct });
       }
       shellRings.push(ring);
     }
@@ -357,17 +639,32 @@ function createCollector() {
         const b = shellRings[i][j + 1];
         const c = shellRings[i + 1][j];
         const d = shellRings[i + 1][j + 1];
-        addQuad(1, a.idx, b.idx, d.idx, c.idx);
+        const avgCt = 0.25 * (a.ct + b.ct + c.ct + d.ct);
+        // Front face triangles -> Mat 0 (clean photo texture); side gussets & back -> Mat 1
+        const matIdx = avgCt > 0.14 ? 0 : 1;
+        addQuad(matIdx, a.idx, b.idx, d.idx, c.idx);
       }
     }
 
-    // Bottom & top watertight caps (Material 1)
-    for (const [isTop, ring] of [
-      [false, shellRings[0]],
-      [true, shellRings[ny]],
+    // Bottom & top watertight end caps (Material 1)
+    for (const [isTop, sliceIdx] of [
+      [false, 0],
+      [true, ny],
     ]) {
+      const s = slices[sliceIdx];
+      const ring = shellRings[sliceIdx];
+      const cx = 0.5 * (s.xLeftRel + s.xRightRel) * width;
       const capY = isTop ? hh + topArchDome * 0.5 - hoboDip * 0.5 : -hh;
-      const centerIdx = addVertex(0, capY, 0, 0.5, isTop ? 1.0 : 0.0, deformWeight, transform);
+      const backZOff = backWallOffsetFn ? backWallOffsetFn(s.tv, capY) * 0.5 : 0.0;
+      const centerIdx = addVertex(
+        cx,
+        capY,
+        backZOff,
+        0.5,
+        isTop ? 1.0 : 0.0,
+        deformWeight,
+        transform
+      );
       for (let j = 0; j < nx; j++) {
         const p0 = ring[j].idx;
         const p1 = ring[j + 1].idx;
@@ -378,47 +675,10 @@ function createCollector() {
         }
       }
     }
-
-    // 2. Crisp Planar Photo Front Panel (Material 0) sitting flush in front of the gusset face
-    // Ensures 100% undistorted, un-smeared [0..1]x[0..1] UV projection of the bag cutout photo.
-    const fNu = 14;
-    const fNv = 14;
-    const fGrid = [];
-    for (let i = 0; i <= fNv; i++) {
-      const tv = i / fNv;
-      const vSafe = 0.08 + 0.84 * tv;
-      const endPinch =
-        vSafe < 0.12 ? 0.90 + 0.10 * (vSafe / 0.12) : vSafe > 0.88 ? 0.92 + 0.08 * ((1 - vSafe) / 0.12) : 1.0;
-      const hw = hw0 * (1 - vSafe + vSafe * topWidthRatio) * endPinch * 0.86;
-      const hd = hd0 * (1 - vSafe + vSafe * topDepthRatio) * endPinch;
-      const yBase = -hh + vSafe * height;
-      const topInfluence = Math.max(0, (vSafe - 0.55) / 0.45);
-      const row = [];
-      for (let j = 0; j <= fNu; j++) {
-        const tu = j / fNu; // 0 left .. 1 right
-        const xNorm = -1 + 2 * tu;
-        const lx = xNorm * hw;
-        const ly = yBase + topInfluence * (topArchDome * (1 - xNorm * xNorm) - hoboDip * (1 - xNorm * xNorm));
-        // Rounded square corner pull-back matched cleanly to superellipse corner curvature
-        const cornerCurve = Math.pow(Math.abs(xNorm), 2.8) * 0.14;
-        const lz =
-          hd * (1 - cornerCurve) +
-          frontDome * (1 - xNorm * xNorm * 0.4) -
-          backToFrontCurvature * xNorm * xNorm +
-          0.0045;
-        row.push(addVertex(lx, ly, lz, 0.04 + 0.92 * tu, 0.04 + 0.92 * tv, deformWeight, transform));
-      }
-      fGrid.push(row);
-    }
-    for (let i = 0; i < fNv; i++) {
-      for (let j = 0; j < fNu; j++) {
-        addQuad(0, fGrid[i][j], fGrid[i][j + 1], fGrid[i + 1][j + 1], fGrid[i + 1][j]);
-      }
-    }
   }
 
   /**
-   * Appends a smaller rounded sculptural box (front zip pocket, hardware bar, or flap lip).
+   * Appends a smaller rounded sculptural box (hardware bar, clasp, buckle, or D-ring).
    */
   function appendBox({
     matIdx,
@@ -476,8 +736,7 @@ function createCollector() {
   }
 
   /**
-   * Appends a rectangular/beveled ribbon strap extruded along a centerline point+normal spine.
-   * Each spine station: { pos: Vector3, normal: Vector3, halfWidth, halfThick, deformWeight }
+   * Appends a beveled ribbon strap extruded along a centerline point+normal spine.
    */
   function appendRibbonPath({ stations, matIdx = 2, capEnds = true }) {
     if (!stations || stations.length < 2) return;
@@ -495,7 +754,6 @@ function createCollector() {
       tan.normalize();
 
       norm.copy(s.normal || new THREE.Vector3(0, 0, 1));
-      // Orthogonalize normal to tangent so strap width never collapses at steep bends
       norm.addScaledVector(tan, -norm.dot(tan));
       if (norm.lengthSq() < 1e-8) {
         norm.set(1, 0, 0).cross(tan);
@@ -522,7 +780,7 @@ function createCollector() {
         const vz = s.pos.z + binorm.z * bMul + norm.z * nMul;
         return addVertex(vx, vy, vz, ci / 4, tv, dw, null);
       });
-      ring.push(ring[0]); // seam closure
+      ring.push(ring[0]);
       rings.push(ring);
     }
 
@@ -539,7 +797,7 @@ function createCollector() {
   }
 
   /**
-   * Appends a smooth tubular arched handle (for handbags, totes, backpack top grab loop).
+   * Appends a smooth tubular arched handle (totes, handbags, backpack top grab loop).
    */
   function appendArchHandle({
     pLeft,
@@ -631,71 +889,82 @@ function createCollector() {
     return geo;
   }
 
-  return { appendBagBody, appendBox, appendRibbonPath, appendArchHandle, buildGeometry };
+  return { appendSilhouetteBagBody, appendBox, appendRibbonPath, appendArchHandle, buildGeometry };
 }
 
-function buildBackpackGeometry({ isMale, spec, layerOffset, standalone }) {
+/**
+ * Generates dense shoulder-crossing stations directly over the measured trapezius
+ * crest so shoulder skin NEVER pokes through backpack/crossbody/shoulder straps.
+ */
+function buildShoulderSaddleStations({ xAbs, sideSign, clearance, isMale, halfWidth = 0.019 }) {
+  const zStations = [-0.060, -0.040, -0.020, 0.000, 0.025, 0.048, 0.070];
+  return zStations.map((z) => {
+    const crestY = sampleShoulderCrestY(xAbs, z, isMale);
+    const y = crestY + 0.013 + clearance;
+    // Tilt ribbon outward slightly matching natural trapezius slope so inner edge sits high over clavicle
+    const nVec = new THREE.Vector3(-sideSign * 0.22, 0.96, z * 1.4).normalize();
+    return {
+      pos: new THREE.Vector3(sideSign * xAbs, y, z),
+      normal: nVec,
+      halfWidth,
+      halfThick: 0.0038,
+      deformWeight: 1.0,
+    };
+  });
+}
+
+function buildBackpackGeometry({ isMale, spec, layerOffset, standalone, shellMask }) {
   const c = createCollector();
-  const aspectScaleW = clamp(0.86 + (spec.aspect - 0.78) * 0.34, 0.78, 1.15);
+  const profileInfo = extractBagSilhouetteProfile(shellMask, 'backpack', spec.aspect);
+  const effAspect = profileInfo ? profileInfo.bodyAspect : spec.aspect;
+  const aspectScaleW = clamp(0.88 + (effAspect - 0.78) * 0.34, 0.76, 1.15);
   const width = (isMale ? 0.30 : 0.275) * aspectScaleW;
-  const height = isMale ? 0.39 : 0.365;
-  const depth = isMale ? 0.145 : 0.132;
+  const height = isMale ? 0.375 : 0.350;
+  // Weighted bottom under gravity, tapering gently toward upper shoulder pull
+  const depth = isMale ? 0.145 : 0.134;
+  const profileSlices = profileInfo
+    ? profileInfo.slices
+    : buildFallbackProfile({ topWidthRatio: 0.80, cornerRoundness: 0.18 });
 
   if (standalone) {
-    // Centered cleanly on Garment Studio camera target [-0.24, 0.82, 0.04], facing +Z
-    const cx = -0.24;
-    const cy = 0.82;
-    const cz = 0.04;
     const tf = makeTransform(
-      [cx, cy, cz],
+      [-0.24, 0.82, 0.04],
       new THREE.Vector3(1, 0, 0),
       new THREE.Vector3(0, 1, 0),
       new THREE.Vector3(0, 0, 1)
     );
-    c.appendBagBody({
+    c.appendSilhouetteBagBody({
+      profileSlices,
       width,
       height,
       depth,
-      topWidthRatio: 0.80,
-      topDepthRatio: 0.78,
-      topArchDome: 0.028,
-      cornerSharpness: 0.36,
+      topDepthRatio: 0.64,
+      topArchDome: profileInfo ? 0.008 : 0.022,
       frontDome: 0.012,
       transform: tf,
       deformWeight: 0.0,
     });
-    // Top grab loop
+    const topSlice = profileSlices[profileSlices.length - 1];
+    const topMidX = 0.5 * (topSlice.xLeftRel + topSlice.xRightRel) * width;
     c.appendArchHandle({
-      pLeft: [-0.045, height * 0.5 + 0.012, -depth * 0.12],
-      pRight: [0.045, height * 0.5 + 0.012, -depth * 0.12],
-      archHeight: 0.052,
-      radius: 0.008,
+      pLeft: [topMidX - 0.042, height * 0.5 + 0.004, -depth * 0.12],
+      pRight: [topMidX + 0.042, height * 0.5 + 0.004, -depth * 0.12],
+      archHeight: 0.048,
+      radius: 0.0075,
       transform: tf,
     });
-    // Zipper hardware on top & pocket
-    c.appendBox({
-      matIdx: 3,
-      cx: 0,
-      cy: height * 0.36,
-      cz: depth * 0.45,
-      w: width * 0.52,
-      h: 0.007,
-      d: 0.008,
-      transform: tf,
-    });
-    // Backrest straps tucked neatly behind pack
     for (const side of [-1, 1]) {
-      const xS = side * width * 0.24;
+      const xS = side * width * 0.23;
       const stations = [];
       for (let i = 0; i <= 10; i++) {
         const t = i / 10;
-        const y = cy + height * (0.40 - t * 0.80);
-        const bulge = Math.sin(t * Math.PI) * 0.048;
+        const y = 0.82 + height * (0.40 - t * 0.80);
+        const bulge = Math.sin(t * Math.PI) * 0.044;
         stations.push({
-          pos: new THREE.Vector3(cx + xS + side * bulge * 0.18, y, cz - depth * 0.52 - bulge),
+          pos: new THREE.Vector3(-0.24 + xS + side * bulge * 0.18, y, 0.04 - depth * 0.44 - bulge),
           normal: new THREE.Vector3(0, 0, -1),
-          halfWidth: 0.021,
-          halfThick: 0.004,
+          halfWidth: 0.020,
+          halfThick: 0.0038,
           deformWeight: 0.0,
         });
       }
@@ -704,22 +973,19 @@ function buildBackpackGeometry({ isMale, spec, layerOffset, standalone }) {
     return c.buildGeometry();
   }
 
-  // Avatar back placement: inspect posterior zMin across back spine/scapulae band
-  const yTop = isMale ? 1.38 : 1.31;
+  // Gravity-aligned back hang height: lower weight settles toward mid/lower back while shoulder straps pull upper back snug
+  const yTop = isMale ? 1.33 : 1.26;
   const yBot = yTop - height;
-  const minSliceBackZ = Math.min(
-    sampleTorso(yTop, isMale).cz - sampleTorso(yTop, isMale).rzBack,
-    sampleTorso((yTop + yBot) * 0.5, isMale).cz - sampleTorso((yTop + yBot) * 0.5, isMale).rzBack,
-    sampleTorso(yBot, isMale).cz - sampleTorso(yBot, isMale).rzBack,
-    isMale ? -0.118 : -0.068
-  );
-
-  const clearance = Math.max(0.012, layerOffset);
-  const packCenterZ = minSliceBackZ - clearance - depth * 0.5;
   const packCenterY = (yTop + yBot) * 0.5;
+  const hd0 = depth * 0.5;
+  const backPadGap = Math.max(0.005, layerOffset - 0.006);
 
-  // Decorative front face of the backpack faces AWAY from the avatar (-Z),
-  // so local +X points toward -X (right of viewer looking from behind) -> prevents mirrored logos!
+  // Reference center Z anchored behind upper-mid back; inner backrest wall tracks sampleBackSpineZ(y)
+  // so ZERO empty triangular air wedge opens between the backpack and avatar's spine!
+  const refSpineZ = sampleBackSpineZ(yTop - height * 0.25, isMale);
+  const packCenterZ = refSpineZ - backPadGap - hd0 * 0.86;
+
+  // Decorative front face points away from avatar (-Z), with -X on viewer right -> no mirrored prints
   const tf = makeTransform(
     [0, packCenterY, packCenterZ],
     new THREE.Vector3(-1, 0, 0),
@@ -727,103 +993,134 @@ function buildBackpackGeometry({ isMale, spec, layerOffset, standalone }) {
     new THREE.Vector3(0, 0, -1)
   );
 
-  c.appendBagBody({
+  // In local coords before rotation, `-lz` maps to world `+Z` (toward the avatar's back!).
+  // Therefore shifting local `lzBack` so `packCenterZ - lzBack = sampleBackSpineZ(y) - backPadGap`:
+  // => `lzBackTarget = packCenterZ - (sampleBackSpineZ(y) - backPadGap)`
+  // Since `appendSilhouetteBagBody` uses `-hd + backWallOffsetFn`, `backWallOffsetFn = hd + (packCenterZ - (spineZ - backPadGap))`?
+  // Wait: worldZ = packCenterZ - lz! So we want `packCenterZ - lz_back = spineZ - backPadGap`,
+  // meaning `lz_back = packCenterZ - (spineZ - backPadGap)`.
+  // Note spineZ > packCenterZ (closer to +Z), so `lz_back < 0`!
+  const backWallOffsetFn = (tv, ly) => {
+    const worldY = packCenterY + ly;
+    const spineZ = sampleBackSpineZ(worldY, isMale);
+    const desiredLocalZ = packCenterZ - (spineZ - backPadGap);
+    const defaultLocalZ = -hd0 * (1 - tv + tv * 0.64);
+    // Clamp so weighted lower pack hugs lumbar curve smoothly without flattening outer volume
+    return Math.max(-0.045, Math.min(0.042, desiredLocalZ - defaultLocalZ));
+  };
+
+  c.appendSilhouetteBagBody({
+    profileSlices,
     width,
     height,
     depth,
-    topWidthRatio: 0.80,
-    topDepthRatio: 0.78,
-    topArchDome: 0.026,
-    cornerSharpness: 0.36,
+    topDepthRatio: 0.62, // Weighted gravity drape: fuller bottom, slimmer upper shoulder pull
+    topArchDome: profileInfo ? 0.008 : 0.020,
     frontDome: 0.012,
+    backWallOffsetFn,
     transform: tf,
     deformWeight: 0.0,
   });
 
+  const topSlice = profileSlices[profileSlices.length - 1];
+  const topMidX = 0.5 * (topSlice.xLeftRel + topSlice.xRightRel) * width;
   c.appendArchHandle({
-    pLeft: [-0.045, height * 0.5 + 0.012, -depth * 0.14],
-    pRight: [0.045, height * 0.5 + 0.012, -depth * 0.14],
-    archHeight: 0.048,
-    radius: 0.0075,
+    pLeft: [topMidX - 0.040, height * 0.5 + 0.004, -depth * 0.14],
+    pRight: [topMidX + 0.040, height * 0.5 + 0.004, -depth * 0.14],
+    archHeight: 0.046,
+    radius: 0.007,
     transform: tf,
     deformWeight: 0.0,
   });
 
-  // Metallic upper arch zip hardware
+  // Metallic zipper slider near top rim
   c.appendBox({
     matIdx: 3,
-    cx: 0,
-    cy: height * 0.35,
-    cz: depth * 0.45,
-    w: width * 0.50,
-    h: 0.007,
+    cx: topMidX,
+    cy: height * 0.40,
+    cz: depth * 0.34,
+    w: width * 0.36,
+    h: 0.006,
     d: 0.008,
     transform: tf,
     deformWeight: 0.0,
   });
 
-  // Contoured twin shoulder straps hugging collarbones + front pectorals + sweeping underarm to pack base
-  const shPeakY = (isMale ? 1.500 : 1.402) + Math.min(0.008, clearance * 0.25);
-  const shPeakX = isMale ? 0.112 : 0.104;
-  const shPeakZ = isMale ? -0.016 : 0.014;
-  const strapOuter = Math.max(0.005, clearance * 0.45);
+  // Contoured twin shoulder straps with dense shoulder-crest coverage (`0` skin poke!)
+  const strapXAbs = isMale ? 0.114 : 0.106;
+  const chestStrapClear = Math.max(0.010, layerOffset * 0.65);
 
   for (const side of [-1, 1]) {
     const stations = [];
-    // 1) Upper pack anchor up to shoulder peak (6 steps)
-    const pTopAnchor = new THREE.Vector3(side * 0.068, yTop - 0.02, packCenterZ + depth * 0.36);
-    for (let i = 0; i <= 5; i++) {
-      const t = i / 5;
-      const x = pTopAnchor.x * (1 - t) + side * shPeakX * t;
-      const y = pTopAnchor.y * (1 - t) + shPeakY * t;
+    // 1) Upper pack anchor rising diagonally to back of shoulder saddle (4 stations)
+    const upperAnchorZ = sampleBackSpineZ(yTop - 0.03, isMale) - backPadGap - 0.006;
+    const pBackAnchor = new THREE.Vector3(side * Math.min(width * 0.28, 0.078), yTop - 0.025, upperAnchorZ);
+    const saddle = buildShoulderSaddleStations({
+      xAbs: strapXAbs,
+      sideSign: side,
+      clearance: Math.max(0.008, layerOffset - 0.008),
+      isMale,
+      halfWidth: 0.019,
+    });
+    const firstSaddle = saddle[0].pos;
+    for (let i = 0; i < 4; i++) {
+      const t = i / 4;
+      const x = pBackAnchor.x * (1 - t) + firstSaddle.x * t;
+      const y = pBackAnchor.y * (1 - t) + firstSaddle.y * t;
       const slice = sampleTorso(y, isMale);
-      const backZ = slice.cz - slice.rzBack - strapOuter;
-      const zCurve = pTopAnchor.z * (1 - t) + Math.min(shPeakZ, backZ + 0.04 * t) * t;
-      const z = i === 5 ? shPeakZ : Math.min(zCurve, backZ + 0.025 * t);
+      const minSafeZ = Math.min(slice.cz - slice.rzBack, sampleBackSpineZ(y, isMale)) - 0.010;
+      const zLin = pBackAnchor.z * (1 - t) + firstSaddle.z * t;
       stations.push({
-        pos: new THREE.Vector3(x, y, z),
-        normal: new THREE.Vector3(side * 0.15, t > 0.7 ? 1 : 0.2, -1).normalize(),
-        halfWidth: 0.021,
-        halfThick: 0.0035,
+        pos: new THREE.Vector3(x, y, Math.min(zLin, minSafeZ)),
+        normal: new THREE.Vector3(side * 0.1, 0.3, -1).normalize(),
+        halfWidth: 0.019,
+        halfThick: 0.0038,
         deformWeight: 1.0,
       });
     }
-    // 2) Shoulder peak forward down chest slope to lateral rib underarm (8 steps)
+
+    // 2) Dense measured shoulder ridge saddle (7 stations) -> zero skin poke-through!
+    for (const st of saddle) {
+      stations.push(st);
+    }
+
+    // 3) Down pectoral slope curving under arm into lower backpack corner (10 stations)
+    const lastSaddle = saddle[saddle.length - 1].pos;
     const nFront = 9;
     for (let i = 1; i <= nFront; i++) {
       const t = i / nFront;
-      const y = shPeakY * (1 - t) + (yBot + 0.12) * t;
+      const y = lastSaddle.y * (1 - t) + (yBot + 0.11) * t;
       const slice = sampleTorso(y, isMale);
-      // Travel down pectoral curve then sweep around lateral torso below armpit (arm clears inside |x| < 0.175 above y=1.16)
-      const x = side * (shPeakX + (slice.rx - shPeakX + strapOuter * 0.4) * Math.pow(t, 1.35));
+      const x = side * (strapXAbs + (slice.rx - strapXAbs + chestStrapClear * 0.35) * Math.pow(t, 1.35));
       const ratioX = clamp(Math.abs(x) / Math.max(0.08, slice.rx), 0, 0.96);
-      const zEllipseFront = slice.cz + (slice.rzFront + strapOuter) * Math.sqrt(Math.max(0.04, 1 - ratioX * ratioX));
-      // Smoothly transition from front face onto lateral side near bottom
+      const zFrontSurf = slice.cz + (slice.rzFront + chestStrapClear) * Math.sqrt(Math.max(0.04, 1 - ratioX * ratioX));
       const zSideBlend = t > 0.65 ? (t - 0.65) / 0.35 : 0;
-      const z = zEllipseFront * (1 - zSideBlend) + slice.cz * zSideBlend;
+      const z = zFrontSurf * (1 - zSideBlend) + slice.cz * zSideBlend;
       stations.push({
         pos: new THREE.Vector3(x, y, z),
         normal: new THREE.Vector3(side * (0.2 + 0.8 * zSideBlend), 0.1 * (1 - t), 1 - zSideBlend).normalize(),
-        halfWidth: 0.021 - t * 0.005,
-        halfThick: 0.0032,
+        halfWidth: 0.019 - t * 0.005,
+        halfThick: 0.0034,
         deformWeight: 1.0,
       });
     }
-    // 3) Underarm loop back into lower outer corner of backpack (5 steps)
-    const pBotAnchor = new THREE.Vector3(side * (width * 0.44), yBot + 0.055, packCenterZ + depth * 0.25);
+
+    // 4) Underarm loop back into lower outer corner of backpack
+    const lowerSpineZ = sampleBackSpineZ(yBot + 0.06, isMale) - backPadGap - 0.014;
+    const pBotAnchor = new THREE.Vector3(side * (width * 0.40), yBot + 0.055, lowerSpineZ);
     const lastPos = stations[stations.length - 1].pos.clone();
     for (let i = 1; i <= 5; i++) {
       const t = i / 5;
       const x = lastPos.x * (1 - t) + pBotAnchor.x * t;
       const y = lastPos.y * (1 - t) + pBotAnchor.y * t;
       const slice = sampleTorso(y, isMale);
-      const zLim = slice.cz - slice.rzBack - strapOuter;
-      const z = Math.min(lastPos.z * (1 - t) + pBotAnchor.z * t, zLim + 0.03 * (1 - t));
+      const zLim = slice.cz - slice.rzBack - chestStrapClear;
+      const z = Math.min(lastPos.z * (1 - t) + pBotAnchor.z * t, zLim + 0.025 * (1 - t));
       stations.push({
         pos: new THREE.Vector3(x, y, z),
         normal: new THREE.Vector3(side * 0.6, 0, -0.8).normalize(),
-        halfWidth: 0.015,
-        halfThick: 0.003,
+        halfWidth: 0.014,
+        halfThick: 0.0032,
         deformWeight: 1.0,
       });
     }
@@ -833,11 +1130,15 @@ function buildBackpackGeometry({ isMale, spec, layerOffset, standalone }) {
   return c.buildGeometry();
 }
 
-function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone }) {
+function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone, shellMask }) {
   const c = createCollector();
+  const profileInfo = extractBagSilhouetteProfile(shellMask, 'belt_bag', spec.aspect);
   const width = isMale ? 0.22 : 0.20;
   const height = 0.105;
   const depth = 0.068;
+  const profileSlices = profileInfo
+    ? profileInfo.slices
+    : buildFallbackProfile({ topWidthRatio: 1.05, cornerRoundness: 0.25 });
 
   if (standalone) {
     const tf = makeTransform(
@@ -846,14 +1147,13 @@ function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone }) {
       new THREE.Vector3(0, 1, 0),
       new THREE.Vector3(0, 0, 1)
     );
-    c.appendBagBody({
+    c.appendSilhouetteBagBody({
+      profileSlices,
       width,
       height,
       depth,
-      topWidthRatio: 1.05,
       topDepthRatio: 0.90,
-      topArchDome: 0.008,
-      cornerSharpness: 0.55,
+      topArchDome: 0.006,
       backToFrontCurvature: 0.016,
       frontDome: 0.012,
       transform: tf,
@@ -863,12 +1163,11 @@ function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone }) {
       cx: 0,
       cy: height * 0.26,
       cz: depth * 0.48,
-      w: width * 0.64,
+      w: width * 0.58,
       h: 0.007,
       d: 0.008,
       transform: tf,
     });
-    // Neatly curved waist belt extending left/right behind bag
     const beltStations = [];
     for (let i = 0; i <= 16; i++) {
       const th = -Math.PI + (i / 16) * Math.PI * 2;
@@ -899,33 +1198,30 @@ function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone }) {
     new THREE.Vector3(0, 0, 1)
   );
 
-  c.appendBagBody({
+  c.appendSilhouetteBagBody({
+    profileSlices,
     width,
     height,
     depth,
-    topWidthRatio: 1.06,
     topDepthRatio: 0.88,
-    topArchDome: 0.008,
-    cornerSharpness: 0.55,
+    topArchDome: 0.006,
     backToFrontCurvature: 0.020,
     frontDome: 0.012,
     transform: tf,
     deformWeight: 0.0,
   });
 
-  // Top zip bar + side clasp hardware
   c.appendBox({
     matIdx: 3,
     cx: 0,
     cy: height * 0.25,
     cz: depth * 0.47,
-    w: width * 0.65,
+    w: width * 0.60,
     h: 0.007,
     d: 0.008,
     transform: tf,
   });
 
-  // 360-degree contoured waist belt (`deformWeight = 1.0`) hugging torso slice
   const rxBelt = slice.rx + clearance;
   const rzFrontBelt = slice.rzFront + clearance;
   const rzBackBelt = slice.rzBack + clearance;
@@ -946,7 +1242,6 @@ function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone }) {
   }
   c.appendRibbonPath({ stations: beltStations, matIdx: 2, capEnds: false });
 
-  // Back waist clasp buckle hardware
   c.appendBox({
     matIdx: 3,
     cx: 0,
@@ -964,46 +1259,43 @@ function buildBeltBagGeometry({ isMale, spec, layerOffset, standalone }) {
 /**
  * Shared builder for side-hung bags: crossbody, shoulder, tote, handbag, clutch.
  */
-function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
+function buildSideBagGeometry({ isMale, spec, layerOffset, standalone, shellMask }) {
   const c = createCollector();
-  const { kind, aspect } = spec;
+  const { kind } = spec;
+  const profileInfo = extractBagSilhouetteProfile(shellMask, kind, spec.aspect);
+  const aspect = profileInfo ? profileInfo.bodyAspect : spec.aspect;
+  const handleSpanFrac = profileInfo ? profileInfo.handleAnchorHalfSpan : 0.24;
 
-  // Dimensions tuned per bag archetype + modulated softly by photo aspect
   let width = 0.20;
   let height = 0.19;
   let depth = 0.075;
   let topWidthRatio = 0.94;
-  let topDepthRatio = 0.80;
-  let topArchDome = 0.0;
+  let topDepthRatio = 0.78;
   let hoboDip = 0.0;
-  let cornerSharpness = 0.38;
 
   if (kind === 'crossbody') {
     width = clamp(0.18 + (aspect - 0.85) * 0.06, 0.16, 0.24);
-    height = clamp(width / Math.max(0.75, Math.min(1.3, aspect)), 0.14, 0.22);
+    height = clamp(width / clamp(aspect, 0.75, 1.3), 0.14, 0.22);
     depth = 0.072;
     topWidthRatio = 0.95;
   } else if (kind === 'shoulder') {
     width = clamp(0.22 + (aspect - 0.95) * 0.06, 0.19, 0.27);
-    height = spec.isHobo ? 0.165 : 0.175;
+    height = spec.isHobo ? 0.165 : clamp(width / clamp(aspect, 0.85, 1.45), 0.14, 0.21);
     depth = 0.078;
     topWidthRatio = spec.isHobo ? 1.08 : 0.96;
-    hoboDip = spec.isHobo ? 0.026 : 0.0;
-    cornerSharpness = spec.isHobo ? 0.56 : 0.40;
+    hoboDip = spec.isHobo && !profileInfo ? 0.024 : 0.0;
   } else if (kind === 'tote') {
-    width = clamp(0.26 + (aspect - 0.85) * 0.07, 0.23, 0.32);
-    height = clamp(width / clamp(aspect, 0.72, 1.15), 0.24, 0.31);
+    width = clamp(0.27 + (aspect - 1.0) * 0.07, 0.24, 0.34);
+    height = clamp(width / clamp(aspect, 0.78, 1.45), 0.20, 0.30);
     depth = 0.105;
     topWidthRatio = 1.14;
-    topDepthRatio = 0.74;
-    cornerSharpness = 0.30;
+    topDepthRatio = 0.72;
   } else if (kind === 'handbag') {
-    width = clamp(0.23 + (aspect - 0.95) * 0.06, 0.20, 0.28);
-    height = clamp(width / clamp(aspect, 0.80, 1.35), 0.17, 0.23);
-    depth = 0.095;
+    width = clamp(0.23 + (aspect - 0.95) * 0.06, 0.20, 0.29);
+    height = clamp(width / clamp(aspect, 0.80, 1.38), 0.16, 0.23);
+    depth = 0.092;
     topWidthRatio = 0.86;
     topDepthRatio = 0.68;
-    cornerSharpness = 0.32;
   } else {
     // clutch
     width = clamp(0.22 + (aspect - 1.2) * 0.05, 0.19, 0.26);
@@ -1011,10 +1303,12 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
     depth = 0.038;
     topWidthRatio = 0.98;
     topDepthRatio = 0.75;
-    cornerSharpness = 0.28;
   }
 
-  // Bag center and orientation on avatar vs standalone turntable
+  const profileSlices = profileInfo
+    ? profileInfo.slices
+    : buildFallbackProfile({ topWidthRatio, cornerRoundness: 0.12 });
+
   let cx;
   let cy;
   let cz;
@@ -1033,16 +1327,16 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
   } else {
     const hipY = kind === 'shoulder' ? (isMale ? 0.95 : 0.92) : isMale ? 0.84 : 0.80;
     const hipSlice = sampleTorso(hipY, isMale);
-    const armClearedGap = Math.max(0.012, layerOffset) + depth * 0.5 + (kind === 'tote' ? 0.018 : 0.014);
+    const armClearedGap = Math.max(0.012, layerOffset) + depth * 0.5 + (kind === 'tote' ? 0.022 : 0.014);
     cx = -(hipSlice.rx + armClearedGap);
-    cy = kind === 'shoulder'
-      ? isMale ? 0.94 : 0.91
-      : kind === 'handbag'
-        ? isMale ? 0.74 : 0.70
-        : isMale ? 0.82 : 0.78;
+    cy =
+      kind === 'shoulder'
+        ? isMale ? 0.94 : 0.91
+        : kind === 'handbag' || (kind === 'tote' && !spec.hasLongShoulderStrap)
+          ? isMale ? 0.72 : 0.67
+          : isMale ? 0.82 : 0.78;
     cz = hipSlice.cz + (kind === 'clutch' ? 0.032 : 0.022);
 
-    // Angle decorative front outward (-X) with ~22 deg cant forward (+Z) so front 3/4 view & side view both read cleanly
     const yaw = kind === 'clutch' ? -Math.PI * 0.34 : -Math.PI * 0.40;
     const dirFront = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
     const dirUp = new THREE.Vector3(0, 1, 0);
@@ -1050,52 +1344,41 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
     tf = makeTransform([cx, cy, cz], dirRight, dirUp, dirFront);
   }
 
-  c.appendBagBody({
+  c.appendSilhouetteBagBody({
+    profileSlices,
     width,
     height,
     depth,
-    topWidthRatio,
     topDepthRatio,
-    topArchDome,
     hoboDip,
-    cornerSharpness,
     frontDome: kind === 'clutch' ? 0.005 : 0.009,
     transform: tf,
     deformWeight: 0.0,
   });
 
-  // Envelope flap / clasp hardware cues
+  const topSlice = profileSlices[profileSlices.length - 1];
+  const topWidthActual = Math.max(0.10, (topSlice.xRightRel - topSlice.xLeftRel) * width);
+  const topMidX = 0.5 * (topSlice.xLeftRel + topSlice.xRightRel) * width;
+
   if (spec.hasFlap) {
     c.appendBox({
-      matIdx: 1,
-      cx: 0,
-      cy: height * 0.16,
-      cz: depth * 0.48 + 0.006,
-      w: width * 0.90 * topWidthRatio,
-      h: height * 0.44,
-      d: 0.010,
-      transform: tf,
-      deformWeight: 0.0,
-    });
-    c.appendBox({
       matIdx: 3,
-      cx: 0,
-      cy: -height * 0.04,
-      cz: depth * 0.50 + 0.014,
-      w: 0.022,
-      h: 0.016,
+      cx: topMidX,
+      cy: -height * 0.02,
+      cz: depth * 0.49,
+      w: 0.020,
+      h: 0.015,
       d: 0.008,
       transform: tf,
       deformWeight: 0.0,
     });
   } else {
-    // Top zipper bar hardware
     c.appendBox({
       matIdx: 3,
-      cx: 0,
+      cx: topMidX,
       cy: height * 0.48,
       cz: 0,
-      w: width * 0.55 * topWidthRatio,
+      w: topWidthActual * 0.45,
       h: 0.006,
       d: 0.008,
       transform: tf,
@@ -1103,14 +1386,20 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
     });
   }
 
-  // Handles for handbag (and standalone tote / shoulder / crossbody turntable preview)
-  if (kind === 'handbag' || (kind === 'tote' && standalone)) {
-    const handleSpanX = width * 0.25 * topWidthRatio;
-    const handleH = kind === 'tote' ? 0.125 : 0.075;
-    for (const zOff of [-depth * 0.24, depth * 0.24]) {
+  // Hand-carry two top handles for Tote (default) and Handbag
+  const hasLongStrap =
+    spec.hasLongShoulderStrap !== undefined
+      ? Boolean(spec.hasLongShoulderStrap)
+      : kind === 'crossbody' || kind === 'shoulder';
+  const useTwoTopHandles =
+    kind === 'handbag' || (kind === 'tote' && !hasLongStrap);
+  if (useTwoTopHandles) {
+    const handleSpanX = clamp(handleSpanFrac * width, 0.048, topWidthActual * 0.34);
+    const handleH = kind === 'tote' ? 0.115 : 0.078;
+    for (const zOff of [-depth * 0.22, depth * 0.22]) {
       c.appendArchHandle({
-        pLeft: [-handleSpanX, height * 0.46, zOff],
-        pRight: [handleSpanX, height * 0.46, zOff],
+        pLeft: [topMidX - handleSpanX, height * 0.46, zOff],
+        pRight: [topMidX + handleSpanX, height * 0.46, zOff],
         archHeight: handleH,
         radius: 0.0055,
         transform: tf,
@@ -1119,8 +1408,8 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
     }
   } else if (kind === 'clutch' && spec.hasWristLoop) {
     c.appendArchHandle({
-      pLeft: [width * 0.46, height * 0.40, 0],
-      pRight: [width * 0.46, height * 0.32, 0.012],
+      pLeft: [topMidX + topWidthActual * 0.46, height * 0.40, 0],
+      pRight: [topMidX + topWidthActual * 0.46, height * 0.32, 0.012],
       archHeight: 0.022,
       xLean: 0.075,
       radius: 0.0035,
@@ -1129,11 +1418,11 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
     });
   }
 
-  // Standalone strap preview arch for shoulder/crossbody so turntable shows silhouette cleanly
-  if (standalone && (kind === 'crossbody' || kind === 'shoulder')) {
+  // Standalone arch for strapped bags (crossbody / shoulder / convertible shoulder tote)
+  if (standalone && hasLongStrap) {
     c.appendArchHandle({
-      pLeft: [-width * 0.44 * topWidthRatio, height * 0.45, 0],
-      pRight: [width * 0.44 * topWidthRatio, height * 0.45, 0],
+      pLeft: [topMidX - topWidthActual * 0.42, height * 0.45, 0],
+      pRight: [topMidX + topWidthActual * 0.42, height * 0.45, 0],
       archHeight: kind === 'crossbody' ? 0.22 : 0.145,
       zLean: -0.025,
       radius: 0.0065,
@@ -1143,22 +1432,20 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
     });
   }
 
-  // Avatar strap routing for shoulder / tote / crossbody (`deformWeight = 1.0`)
-  if (!standalone && (kind === 'crossbody' || kind === 'shoulder' || kind === 'tote')) {
+  // Avatar strap routing for crossbody / shoulder / explicit shoulder-tote
+  if (!standalone && hasLongStrap) {
     const yBagTop = cy + height * 0.46;
-    const strapOuter = Math.max(0.008, layerOffset * 0.55);
+    const strapOuter = Math.max(0.010, layerOffset * 0.65);
 
-    // World coords of bag front/back top strap rings (D-rings along bag width direction)
     const dirRight = new THREE.Vector3();
     const dirUp = new THREE.Vector3();
     const dirFront = new THREE.Vector3();
     tf.extractBasis(dirRight, dirUp, dirFront);
-    const ringOff = width * 0.42 * topWidthRatio;
+    const ringOff = topWidthActual * 0.40;
 
-    // Metallic D-rings
     c.appendBox({
       matIdx: 3,
-      cx: -ringOff,
+      cx: topMidX - ringOff,
       cy: height * 0.47,
       cz: 0,
       w: 0.014,
@@ -1169,7 +1456,7 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
     });
     c.appendBox({
       matIdx: 3,
-      cx: ringOff,
+      cx: topMidX + ringOff,
       cy: height * 0.47,
       cz: 0,
       w: 0.014,
@@ -1179,31 +1466,36 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
       deformWeight: 0.0,
     });
 
-    const ringFwd = new THREE.Vector3(cx, yBagTop, cz).addScaledVector(dirRight, -ringOff);
-    const ringBack = new THREE.Vector3(cx, yBagTop, cz).addScaledVector(dirRight, ringOff);
+    const ringFwd = new THREE.Vector3(cx, yBagTop, cz).addScaledVector(dirRight, topMidX - ringOff);
+    const ringBack = new THREE.Vector3(cx, yBagTop, cz).addScaledVector(dirRight, topMidX + ringOff);
     if (ringFwd.z < ringBack.z) {
       const tmp = ringFwd.clone();
       ringFwd.copy(ringBack);
       ringBack.copy(tmp);
     }
 
-    const shY = (isMale ? 1.500 : 1.402) + Math.min(0.008, strapOuter * 0.35);
-    const shX =
-      kind === 'crossbody'
-        ? isMale ? 0.110 : 0.100 // Opposite shoulder (+X)
-        : -(isMale ? 0.112 : 0.104); // Same-side shoulder (-X)
-    const shZ = isMale ? -0.016 : 0.014;
+    const shSide = kind === 'crossbody' ? 1 : -1;
+    const shXAbs = kind === 'crossbody' ? (isMale ? 0.110 : 0.102) : (isMale ? 0.114 : 0.106);
+    const saddle = buildShoulderSaddleStations({
+      xAbs: shXAbs,
+      sideSign: shSide,
+      clearance: Math.max(0.008, layerOffset - 0.008),
+      isMale,
+      halfWidth: 0.011,
+    });
+    const firstSaddle = saddle[0].pos;
+    const lastSaddle = saddle[saddle.length - 1].pos;
 
     const stations = [];
-    const nSegHalf = 14;
+    const nSegHalf = 11;
 
-    // 1. Front strap run: bag front ring -> torso chest slope -> shoulder peak
+    // 1. Front run: bag front ring -> chest slope -> front shoulder saddle edge
     for (let i = 0; i <= nSegHalf; i++) {
       const t = i / nSegHalf;
-      const y = ringFwd.y * (1 - t) + shY * t;
+      const y = ringFwd.y * (1 - t) + lastSaddle.y * t;
       const slice = sampleTorso(y, isMale);
       const sEase = t * t * (3 - 2 * t);
-      const xRaw = ringFwd.x * (1 - sEase) + shX * sEase;
+      const xRaw = ringFwd.x * (1 - sEase) + lastSaddle.x * sEase;
       const xClamped =
         kind === 'crossbody'
           ? clamp(xRaw, -slice.rx * 0.94, slice.rx * 0.94)
@@ -1211,26 +1503,29 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
       const ratioX = clamp(Math.abs(xClamped) / Math.max(0.08, slice.rx), 0, 0.92);
       const zSurf = slice.cz + (slice.rzFront + strapOuter) * Math.sqrt(Math.max(0.04, 1 - ratioX * ratioX));
       const blendSurf = clamp(t / 0.34, 0, 1);
-      const zTarget = i === nSegHalf ? shZ : zSurf;
-      const z = ringFwd.z * (1 - blendSurf) + zTarget * blendSurf;
+      const z = i === nSegHalf ? lastSaddle.z : ringFwd.z * (1 - blendSurf) + zSurf * blendSurf;
       const x = i === 0 ? ringFwd.x : xClamped;
-      const nVec = new THREE.Vector3(x * 0.4, t > 0.85 ? 1.0 : 0.15, 1.0 - t * 0.6).normalize();
       stations.push({
         pos: new THREE.Vector3(x, y, z),
-        normal: nVec,
+        normal: new THREE.Vector3(x * 0.4, 0.2, 1.0 - t * 0.5).normalize(),
         halfWidth: 0.011,
-        halfThick: 0.0024,
+        halfThick: 0.0026,
         deformWeight: 1.0,
       });
     }
 
-    // 2. Back strap run: shoulder peak -> back scapula curve -> bag rear ring
+    // 2. Shoulder ridge saddle (front -> back) so strap never slices shoulder skin
+    for (let k = saddle.length - 2; k >= 0; k--) {
+      stations.push(saddle[k]);
+    }
+
+    // 3. Back run: rear shoulder saddle edge -> scapula -> bag rear ring
     for (let i = 1; i <= nSegHalf; i++) {
       const t = i / nSegHalf;
-      const y = shY * (1 - t) + ringBack.y * t;
+      const y = firstSaddle.y * (1 - t) + ringBack.y * t;
       const slice = sampleTorso(y, isMale);
       const sEase = t * t * (3 - 2 * t);
-      const xRaw = shX * (1 - sEase) + ringBack.x * sEase;
+      const xRaw = firstSaddle.x * (1 - sEase) + ringBack.x * sEase;
       const xClamped =
         kind === 'crossbody'
           ? clamp(xRaw, -slice.rx * 0.94, slice.rx * 0.94)
@@ -1240,12 +1535,11 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
       const blendSurf = clamp((1 - t) / 0.34, 0, 1);
       const z = zSurf * blendSurf + ringBack.z * (1 - blendSurf);
       const x = i === nSegHalf ? ringBack.x : xClamped;
-      const nVec = new THREE.Vector3(x * 0.4, (1 - t) > 0.85 ? 1.0 : 0.15, -(1.0 - (1 - t) * 0.6)).normalize();
       stations.push({
         pos: new THREE.Vector3(x, y, z),
-        normal: nVec,
+        normal: new THREE.Vector3(x * 0.4, 0.2, -(1.0 - (1 - t) * 0.5)).normalize(),
         halfWidth: 0.011,
-        halfThick: 0.0024,
+        halfThick: 0.0026,
         deformWeight: 1.0,
       });
     }
@@ -1257,7 +1551,7 @@ function buildSideBagGeometry({ isMale, spec, layerOffset, standalone }) {
 }
 
 /**
- * Generates an anatomical 3D bag BufferGeometry with 4 material groups:
+ * Generates a silhouette-preserving anatomical 3D bag BufferGeometry with 4 material groups:
  *   0 = Front cutout photo panel
  *   1 = Body gusset / back / base
  *   2 = Strap / handles / waist belt
@@ -1268,13 +1562,14 @@ export function createRealisticBagGeometry({
   spec = null,
   layerOffset = 0.016,
   standalone = false,
+  shellMask = null,
 } = {}) {
   const effectiveSpec = spec || resolveBagSpec(null, 0.85);
   if (effectiveSpec.kind === 'backpack') {
-    return buildBackpackGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone });
+    return buildBackpackGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask });
   }
   if (effectiveSpec.kind === 'belt_bag') {
-    return buildBeltBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone });
+    return buildBeltBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask });
   }
-  return buildSideBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone });
+  return buildSideBagGeometry({ isMale, spec: effectiveSpec, layerOffset, standalone, shellMask });
 }

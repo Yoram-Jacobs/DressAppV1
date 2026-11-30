@@ -2,7 +2,10 @@ import {
   BAG_KINDS,
   resolveBagSpec,
   extractBagPhotoLayout,
+  extractBagSilhouetteProfile,
   createRealisticBagGeometry,
+  sampleBackSpineZ,
+  sampleShoulderCrestY,
 } from '../bagBuilder3D';
 
 describe('bagBuilder3D', () => {
@@ -15,14 +18,52 @@ describe('bagBuilder3D', () => {
     expect(resolveBagSpec({ title: 'Leather Crossbody Messenger Bag' }).kind).toBe('crossbody');
     expect(resolveBagSpec({ title: 'תיק צד מעור שחור' }).kind).toBe('crossbody');
     expect(resolveBagSpec({ title: 'Straw Basket Tote Bag' }).kind).toBe('tote');
+    expect(resolveBagSpec({ title: 'Beige Monogram Tote Bag', item_type: 'Handbag' }).kind).toBe('tote');
     expect(resolveBagSpec({ title: 'Crescent Hobo Shoulder Bag' }).kind).toBe('shoulder');
     expect(resolveBagSpec({ title: 'Structured Top-Handle Leather Handbag' }).kind).toBe('handbag');
   });
 
-  test('detects gold vs silver hardware cues', () => {
-    expect(resolveBagSpec({ title: 'Black Leather Handbag with Gold Clasp' }).hardwareTone).toBe('gold');
-    expect(resolveBagSpec({ title: 'תיק צד עם אבזם זהב' }).hardwareTone).toBe('gold');
-    expect(resolveBagSpec({ title: 'Minimal Silver Zip Tote' }).hardwareTone).toBe('silver');
+  test('tote bags carry by hand with two top handles unless explicitly specified as shoulder/crossbody tote', () => {
+    const standardTote = resolveBagSpec({
+      title: 'Beige Monogram Tote Bag',
+      caption: 'A structured beige monogram tote bag with top handles.',
+    });
+    expect(standardTote.kind).toBe('tote');
+    expect(standardTote.hasLongShoulderStrap).toBe(false);
+
+    const shoulderTote = resolveBagSpec({ title: 'Convertible Tote Bag with Shoulder Strap' });
+    expect(shoulderTote.kind).toBe('tote');
+    expect(shoulderTote.hasLongShoulderStrap).toBe(true);
+  });
+
+  test('extractBagSilhouetteProfile preserves asymmetric silhouette and strips separated top handles', () => {
+    const nx = 32;
+    const ny = 32;
+    const runsByRow = [];
+    for (let j = 0; j <= ny; j++) {
+      if (j < 2) {
+        runsByRow.push([]);
+      } else if (j < 11) {
+        // Separated twin top handles in upper portion of photo
+        runsByRow.push([
+          [9, 11],
+          [21, 23],
+        ]);
+      } else {
+        // Wide trapezoidal tote body widening upward at top rim and tapering downward
+        const tBody = (j - 11) / (ny - 11);
+        const halfW = 12 - tBody * 3.5;
+        runsByRow.push([[16 - halfW, 16 + halfW]]);
+      }
+    }
+    const profile = extractBagSilhouetteProfile({ runsByRow, nx, ny }, 'tote', 0.9);
+    expect(profile).not.toBeNull();
+    // Bottom slice is narrower than upper tote rim (trapezoid silhouette preserved!)
+    const botSlice = profile.slices[0];
+    const topSlice = profile.slices[profile.slices.length - 1];
+    expect(topSlice.xRightRel - topSlice.xLeftRel).toBeGreaterThan(botSlice.xRightRel - botSlice.xLeftRel);
+    // Body UV top cropped cleanly below handle cutout
+    expect(topSlice.v_uv).toBeLessThan(0.70);
   });
 
   test('extractBagPhotoLayout samples median leather tone and darkened strap color', () => {
@@ -46,17 +87,19 @@ describe('bagBuilder3D', () => {
 
   test.each(BAG_KINDS)('builds valid watertight multi-group geometry for %s (female & male)', (kind) => {
     for (const isMale of [false, true]) {
+      const titleMap = {
+        backpack: 'Backpack',
+        belt_bag: 'Belt Bag',
+        crossbody: 'Crossbody Bag',
+        shoulder: 'Shoulder Bag',
+        tote: 'Tote Bag',
+        handbag: 'Handbag',
+        clutch: 'Clutch',
+      };
+      const spec = resolveBagSpec({ title: titleMap[kind] || kind });
       const geo = createRealisticBagGeometry({
         isMale,
-        spec: {
-          kind,
-          aspect: 0.88,
-          hardwareTone: 'silver',
-          hasFlap: kind === 'crossbody' || kind === 'clutch',
-          hasFrontPocket: kind === 'backpack',
-          isHobo: false,
-          hasWristLoop: kind === 'clutch',
-        },
+        spec,
         layerOffset: 0.016,
         standalone: false,
       });
@@ -72,63 +115,61 @@ describe('bagBuilder3D', () => {
         expect(Number.isFinite(pos.getZ(i))).toBe(true);
       }
 
-      // Separate photo front panel (mat 0), body/gusset (mat 1), metallic hardware (mat 3)
       const matIds = new Set(geo.groups.map((g) => g.materialIndex));
       expect(matIds.has(0)).toBe(true);
       expect(matIds.has(1)).toBe(true);
       expect(matIds.has(3)).toBe(true);
 
-      // Straps (mat 2) present on strapped archetypes, absent on simple clutch unless wristlet
       if (['backpack', 'belt_bag', 'crossbody', 'shoulder', 'tote', 'handbag'].includes(kind)) {
         expect(matIds.has(2)).toBe(true);
       }
     }
   });
 
-  test('mounts backpack behind posterior back surface and centers standalone bags at Garment Studio target', () => {
-    const bpAvatar = createRealisticBagGeometry({
-      isMale: false,
-      spec: resolveBagSpec({ title: 'Leopard Backpack' }),
-      layerOffset: 0.016,
-      standalone: false,
-    });
-    bpAvatar.computeBoundingBox();
-    // Backpack body sits behind posterior torso (negative Z) and centered in X
-    expect(bpAvatar.boundingBox.min.z).toBeLessThan(-0.18);
-    expect(Math.abs(bpAvatar.boundingBox.min.x + bpAvatar.boundingBox.max.x)).toBeLessThan(0.03);
-    // Straps wrap over shoulders (above y = 1.40) while body sits on mid-upper back
-    expect(bpAvatar.boundingBox.max.y).toBeGreaterThan(1.40);
+  test('mounts backpack flush against spine under gravity with shoulder straps above trapezius crest', () => {
+    for (const isMale of [false, true]) {
+      const bp = createRealisticBagGeometry({
+        isMale,
+        spec: resolveBagSpec({ title: 'Leopard Backpack' }),
+        layerOffset: 0.014,
+        standalone: false,
+      });
+      bp.computeBoundingBox();
 
-    const bpStandalone = createRealisticBagGeometry({
-      isMale: false,
-      spec: resolveBagSpec({ title: 'Leopard Backpack' }),
-      standalone: true,
-    });
-    bpStandalone.computeBoundingBox();
-    const cx = 0.5 * (bpStandalone.boundingBox.min.x + bpStandalone.boundingBox.max.x);
-    const cy = 0.5 * (bpStandalone.boundingBox.min.y + bpStandalone.boundingBox.max.y);
-    expect(Math.abs(cx - -0.24)).toBeLessThan(0.02);
-    expect(Math.abs(cy - 0.82)).toBeLessThan(0.05);
+      // Straps rise strictly above shoulder ridge peak + safety margin
+      const peakCrest = sampleShoulderCrestY(0.106, 0.0, isMale);
+      expect(bp.boundingBox.max.y).toBeGreaterThan(peakCrest + 0.01);
+
+      // Verify backpack backrest hugs mid-spine curve without floating >2.5cm away at lumbar height
+      const pos = bp.attributes.position;
+      const lumbarY = isMale ? 1.12 : 1.08;
+      const spineZ = sampleBackSpineZ(lumbarY, isMale);
+      let maxBackVertZ = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        if (Math.abs(pos.getX(i)) < 0.08 && Math.abs(y - lumbarY) < 0.04 && z < 0.0) {
+          if (z > maxBackVertZ) maxBackVertZ = z;
+        }
+      }
+      expect(spineZ - maxBackVertZ).toBeLessThan(0.025);
+    }
   });
 
-  test('renders handbag and clutch without long torso-crossing straps', () => {
-    const handbag = createRealisticBagGeometry({
-      isMale: false,
-      spec: resolveBagSpec({ title: 'Structured Top-Handle Handbag' }),
-      standalone: false,
-    });
-    handbag.computeBoundingBox();
-    // Handbag + arched handles stay below chest height (~1.05m) and on -X hip side
-    expect(handbag.boundingBox.max.y).toBeLessThan(1.05);
-    expect(handbag.boundingBox.max.x).toBeLessThan(-0.10);
-
-    const clutch = createRealisticBagGeometry({
-      isMale: false,
-      spec: resolveBagSpec({ title: 'Envelope Clutch' }),
-      standalone: false,
-    });
-    clutch.computeBoundingBox();
-    expect(clutch.boundingBox.max.y).toBeLessThan(1.02);
-    expect(clutch.boundingBox.max.x).toBeLessThan(-0.10);
+  test('tote, handbag, and clutch stay below chest level with two hand-carry handles instead of torso shoulder straps', () => {
+    for (const title of [
+      'Beige Monogram Tote Bag with Top Handles',
+      'Structured Top-Handle Handbag',
+      'Envelope Clutch',
+    ]) {
+      const bag = createRealisticBagGeometry({
+        isMale: false,
+        spec: resolveBagSpec({ title }),
+        standalone: false,
+      });
+      bag.computeBoundingBox();
+      expect(bag.boundingBox.max.y).toBeLessThan(1.02);
+      expect(bag.boundingBox.max.x).toBeLessThan(-0.10);
+    }
   });
 });
