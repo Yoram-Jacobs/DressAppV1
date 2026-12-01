@@ -289,9 +289,9 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     }
     const isOuterArmVertex = Boolean(
       includeArms &&
-      y >= 0.82 &&
+      y >= 0.72 &&
       y <= 1.54 &&
-      Math.abs(x) > (0.156 + Math.max(0, 1.20 - y) * 0.38)
+      Math.abs(x) > (y < 0.82 ? 0.31 : (0.156 + Math.max(0, 1.20 - y) * 0.38))
     );
     const yHipLine = 0.90;
     const useExactLegOrFoot = exactLowerBody || y < 0.44;

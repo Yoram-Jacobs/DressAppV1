@@ -1,0 +1,176 @@
+import * as THREE from 'three';
+import {
+  resolveGloveSpec,
+  extractGlovePhotoLayout,
+  createRealisticGlovesGeometry,
+} from '../gloveBuilder3D';
+import {
+  normalizeGarmentRole,
+  resolveGarmentRenderOrder,
+} from '../../components/GarmentMesh3D';
+import { retractCoveredAvatarSkin } from '../../components/AvatarMesh3D';
+
+describe('gloveBuilder3D & gloves role integration', () => {
+  test('recognizes gloves and mittens across supported languages without hijacking core apparel', () => {
+    const gloveCases = [
+      { category: 'Accessories', title: 'Grey Sport Knit Gloves' },
+      { category: 'אביזרים', title: 'כפפות ספורט אפורות' },
+      { category: 'accessories', title: 'Guantes de cuero negro' },
+      { category: 'accessoires', title: 'Gants en laine' },
+      { category: 'accessoires', title: 'Lederhandschuhe' },
+      { category: 'accessories', title: 'قفازات شتوية' },
+      { category: 'аксессуары', title: 'Зимние перчатки' },
+      { category: 'аксессуары', title: 'Шерстяные варежки' },
+      { category: 'accessories', title: '黑色皮手套' },
+      { category: 'accessories', title: 'ニット手袋' },
+      { category: 'accessories', title: '니트 장갑' },
+      { category: 'accessories', title: 'ऊनी दस्ताने' },
+    ];
+    for (const item of gloveCases) {
+      expect(normalizeGarmentRole('', item.category, item.title)).toBe('gloves');
+    }
+
+    expect(normalizeGarmentRole('', 'Bottoms', 'מכנסי ספורט אפורים')).toBe('bottom');
+    expect(normalizeGarmentRole('', 'Tops', 'חולצת כפתורים לבנה')).toBe('top');
+    expect(normalizeGarmentRole('', 'Dresses', 'Evening Gown')).toBe('dress');
+    expect(resolveGarmentRenderOrder('gloves')).toBeGreaterThanOrEqual(14);
+  });
+
+  test('resolveGloveSpec detects regular, fingerless, mitten, and opera styles', () => {
+    const knit = resolveGloveSpec({ title: 'כפפות ספורט סרוגות' });
+    expect(knit.style).toBe('regular');
+    expect(knit.materialType).toBe('knit');
+    expect(knit.hasRibbedCuff).toBe(true);
+
+    const fingerless = resolveGloveSpec({ title: 'Fingerless Black Leather Cycling Gloves' });
+    expect(fingerless.style).toBe('fingerless');
+    expect(fingerless.materialType).toBe('leather');
+
+    const mittens = resolveGloveSpec({ title: 'Warm Wool Mittens' });
+    expect(mittens.style).toBe('mittens');
+    expect(mittens.hasRibbedCuff).toBe(true);
+
+    const opera = resolveGloveSpec({ title: 'Long Satin Opera Evening Gloves' });
+    expect(opera.style).toBe('opera');
+    expect(opera.materialType).toBe('satin');
+    expect(opera.cuffLengthM).toBeGreaterThan(0.15);
+  });
+
+  test('extractGlovePhotoLayout splits pair images and keeps UV spans inside opaque cloth', () => {
+    const w = 120;
+    const h = 140;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const fillRect = (x0, x1, y0, y1, r, g, b) => {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i = (y * w + x) * 4;
+          rgba[i] = r;
+          rgba[i + 1] = g;
+          rgba[i + 2] = b;
+          rgba[i + 3] = 255;
+        }
+      }
+    };
+    // Left glove (cols 14..48) and right glove (cols 72..106)
+    for (const base of [14, 72]) {
+      fillRect(base + 4, base + 28, 12, 42, 85, 92, 98); // cuff
+      fillRect(base, base + 34, 43, 92, 96, 102, 108); // palm + thumb
+      fillRect(base + 2, base + 7, 93, 126, 96, 102, 108); // pinky
+      fillRect(base + 9, base + 14, 93, 130, 96, 102, 108); // ring
+      fillRect(base + 16, base + 21, 93, 132, 96, 102, 108); // middle
+      fillRect(base + 23, base + 28, 93, 128, 96, 102, 108); // index
+      fillRect(base + 30, base + 35, 76, 106, 96, 102, 108); // thumb
+    }
+    const layout = extractGlovePhotoLayout(rgba, w, h);
+    expect(layout.isPair).toBe(true);
+    expect(layout.leftBox.uMax).toBeLessThan(0.5);
+    expect(layout.rightBox.uMin).toBeGreaterThan(0.5);
+    expect(layout.leftBox.rowSpans.length).toBeGreaterThan(8);
+    expect(layout.leftBox.fingerUs.length).toBe(5);
+  });
+
+  test.each([
+    { isMale: true, style: 'regular', standalone: false },
+    { isMale: false, style: 'regular', standalone: false },
+    { isMale: false, style: 'fingerless', standalone: false },
+    { isMale: false, style: 'mittens', standalone: false },
+    { isMale: true, style: 'opera', standalone: false },
+    { isMale: false, style: 'regular', standalone: true },
+  ])('createRealisticGlovesGeometry generates valid finite geometry (%o)', ({ isMale, style, standalone }) => {
+    const geo = createRealisticGlovesGeometry({
+      isMale,
+      spec: { style, materialType: 'knit', hasRibbedCuff: true, cuffLengthM: style === 'opera' ? 0.2 : 0.068 },
+      standalone,
+    });
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    const norm = geo.attributes.normal;
+    expect(pos.count).toBeGreaterThan(400);
+    expect(geo.groups.length).toBe(2);
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      expect(Number.isFinite(x)).toBe(true);
+      expect(Number.isFinite(y)).toBe(true);
+      expect(Number.isFinite(z)).toBe(true);
+      expect(Number.isFinite(norm.getX(i))).toBe(true);
+      expect(uv.getX(i)).toBeGreaterThanOrEqual(0);
+      expect(uv.getX(i)).toBeLessThanOrEqual(1);
+      expect(uv.getY(i)).toBeGreaterThanOrEqual(0);
+      expect(uv.getY(i)).toBeLessThanOrEqual(1);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+    }
+
+    if (standalone) {
+      expect(minX).toBeLessThan(-0.08);
+      expect(maxX).toBeGreaterThan(0.08);
+      expect(Math.abs(maxX)).toBeLessThan(0.25);
+    } else {
+      expect(minX).toBeLessThan(-0.38);
+      expect(maxX).toBeGreaterThan(0.38);
+    }
+  });
+
+  test('retractCoveredAvatarSkin tucks palm/purlicue inside regular gloves while keeping fingerless tips exposed', () => {
+    const buildGeo = () => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute(
+        'position',
+        new THREE.BufferAttribute(
+          new Float32Array([
+            0.482, 0.884, 0.103, // male purlicue web vertex
+            0.485, 0.825, 0.052, // male middle fingertip
+            0.050, 1.250, 0.040, // chest vertex (must stay untouched)
+          ]),
+          3
+        )
+      );
+      return g;
+    };
+
+    const gRegular = buildGeo();
+    retractCoveredAvatarSkin(
+      gRegular,
+      { hasGloves: true, gloveStyle: 'regular', gloveCuffY: 1.088 },
+      true
+    );
+    const pReg = gRegular.attributes.position;
+    expect(pReg.getZ(0)).toBeLessThan(0.085); // purlicue web retracted back cleanly
+    expect(pReg.getY(1)).toBeGreaterThan(0.825); // fingertip lifted slightly into glove dome
+    expect(pReg.getX(2)).toBeCloseTo(0.05, 5); // torso untouched
+
+    const gFingerless = buildGeo();
+    retractCoveredAvatarSkin(
+      gFingerless,
+      { hasGloves: true, gloveStyle: 'fingerless', gloveCuffY: 1.088 },
+      true
+    );
+    const pFl = gFingerless.attributes.position;
+    expect(pFl.getY(1)).toBeCloseTo(0.825, 5); // bare distal finger untouched in fingerless mode
+  });
+});

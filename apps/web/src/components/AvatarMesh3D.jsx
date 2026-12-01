@@ -51,8 +51,8 @@ export function getAvatarMetricTransform({ isMale = false, height = 170, morphIn
  */
 export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale = false, meshName = '', materialName = '') {
   if (!geometry || !coveredZones) return geometry;
-  const { hasTop, hasOuterwear, hasDress, hasBottom, hasShoes, hasHeadwear, hasHoodOn } = coveredZones;
-  if (!hasTop && !hasOuterwear && !hasDress && !hasBottom && !hasShoes && !hasHeadwear && !hasHoodOn) return geometry;
+  const { hasTop, hasOuterwear, hasDress, hasBottom, hasShoes, hasHeadwear, hasHoodOn, hasGloves } = coveredZones;
+  if (!hasTop && !hasOuterwear && !hasDress && !hasBottom && !hasShoes && !hasHeadwear && !hasHoodOn && !hasGloves) return geometry;
 
   const pos = geometry.attributes?.position;
   if (!pos) return geometry;
@@ -114,6 +114,65 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
         arr[idx + 2] = 0.042 + (z - 0.042) * 0.76;
       }
       continue;
+    }
+
+    // 1b. Covered hand, palm, wrist, and finger retraction under gloves/mittens:
+    // Slims covered hand/wrist/finger skin inside regular/mitten/opera gloves while leaving
+    // bare distal fingers untouched for fingerless styles and fading cleanly at the glove cuff edge.
+    const gloveMaxY = Math.min(1.24, Math.max(0.95, Number(coveredZones?.gloveCuffY) || (isMale ? 1.07 : 0.99)));
+    const gloveStyle = coveredZones?.gloveStyle || 'regular';
+    const isFingerless = gloveStyle === 'fingerless';
+    const armHandMinX = isMale ? 0.34 : 0.31;
+    if (hasGloves && absX >= armHandMinX && y <= gloveMaxY) {
+      const sign = x < 0 ? -1 : 1;
+      const fingerTipKeepY = isMale ? 0.870 : 0.802;
+      const thumbTipKeepZ = isMale ? 0.122 : 0.095;
+      const isBareFingerlessTip = isFingerless && (y < fingerTipKeepY || z > thumbTipKeepZ);
+      if (!isBareFingerlessTip) {
+        const cuffFade = Math.max(0, Math.min(1, (gloveMaxY - y) / 0.025));
+        const tipOpeningFade = isFingerless
+          ? Math.max(0, Math.min(1, Math.min((y - fingerTipKeepY) / 0.015, (thumbTipKeepZ - z) / 0.018)))
+          : 1.0;
+        const w = cuffFade * tipOpeningFade;
+        const wristY = isMale ? 1.020 : 0.940;
+        const knuckleRefY = isMale ? 0.897 : 0.822;
+        const thumbMaxX = isMale ? 0.463 : 0.417;
+        const isThumb = absX <= thumbMaxX && y >= (isMale ? 0.880 : 0.805) && z > (isMale ? 0.072 : 0.056);
+        if (y >= wristY) {
+          const tFore = Math.max(0, Math.min(1, (y - wristY) / Math.max(0.05, (isMale ? 1.22 : 1.16) - wristY)));
+          const foreCx = sign * ((isMale ? 0.441 : 0.388) + tFore * ((isMale ? 0.326 : 0.296) - (isMale ? 0.441 : 0.388)));
+          const foreCz = (isMale ? 0.021 : 0.014) + tFore * (-0.004 - (isMale ? 0.021 : 0.014));
+          arr[idx] = foreCx + (x - foreCx) * (1 - 0.34 * w);
+          arr[idx + 2] = foreCz + (z - foreCz) * (1 - 0.30 * w);
+        } else if (isThumb) {
+          // Interpolate along exact anatomical thumb axis from web root -> tip
+          const thumbRootY = isMale ? 0.960 : 0.885;
+          const thumbTipY = isMale ? 0.892 : 0.815;
+          const tTh = Math.max(0, Math.min(1, (thumbRootY - y) / Math.max(0.02, thumbRootY - thumbTipY)));
+          const thumbCx = sign * ((isMale ? 0.456 : 0.412) + tTh * ((isMale ? 0.451 : 0.402) - (isMale ? 0.456 : 0.412)));
+          const thumbCz = (isMale ? 0.072 : 0.050) + tTh * ((isMale ? 0.132 : 0.102) - (isMale ? 0.072 : 0.050));
+          arr[idx] = thumbCx + (x - thumbCx) * (1 - 0.40 * w);
+          arr[idx + 2] = thumbCz + (z - thumbCz) * (1 - 0.42 * w);
+          if (!isFingerless) {
+            arr[idx + 1] = y + (0.006 - tTh * 0.004) * w;
+          }
+        } else {
+          // Continuous wrist -> knuckle spine axis so upper palm, web flap & knuckles retract cleanly
+          const tPal = Math.max(0, Math.min(1, (wristY - y) / Math.max(0.04, wristY - knuckleRefY)));
+          const palmCx = sign * ((isMale ? 0.441 : 0.388) + tPal * ((isMale ? 0.483 : 0.439) - (isMale ? 0.441 : 0.388)));
+          const palmCz = (isMale ? 0.021 : 0.014) + tPal * ((isMale ? 0.042 : 0.024) - (isMale ? 0.021 : 0.014));
+          const purlicueWeb = z > (isMale ? 0.078 : 0.052) && y > (isMale ? 0.865 : 0.795);
+          const shrinkZ = purlicueWeb ? 0.56 : 0.28;
+          arr[idx] = palmCx + (x - palmCx) * (1 - 0.38 * w);
+          arr[idx + 2] = palmCz + (z - palmCz) * (1 - shrinkZ * w);
+          // Lift bottom fingernail tips inside rounded fingertip domes
+          const tipLiftY = isMale ? 0.840 : 0.768;
+          if (!isFingerless && y < tipLiftY) {
+            arr[idx + 1] = y + Math.min(0.005, (tipLiftY - y) * 0.25);
+          }
+        }
+        continue;
+      }
     }
 
     // 1. Foot, toe, and boot-shaft enclosure under shoes:

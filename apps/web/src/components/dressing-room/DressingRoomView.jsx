@@ -56,7 +56,7 @@ function mapClosetCategoryToSlot(item) {
   if (/(?:bottom|pant|trouser|jean|chino|short|skirt|מכנס|ג׳ינס|חצאית|שורט)/.test(cat)) {
     return 'bottom';
   }
-  if (/(?:accessor|belt|watch|bag|hat|scarf|tie|glass|חגור|שעון|תיק|כובע|צעיף)/.test(cat)) {
+  if (/(?:accessor|belt|watch|bag|hat|scarf|tie|glass|glove|mitten|חגור|שעון|תיק|כובע|צעיף|כפפ)/i.test(cat)) {
     return 'accessories';
   }
   return 'top';

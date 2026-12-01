@@ -42,6 +42,7 @@ import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
 import { closetStore } from '@/lib/closetStore';
 import { resolveFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
 import { normalizeFlatFootwearSpec } from '@/lib/footwearBuilder3D';
+import { resolveGloveSpec } from '@/lib/gloveBuilder3D';
 import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
 import { resolveGarmentLength } from '@/lib/garmentBuilder3D';
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
@@ -211,6 +212,7 @@ export const GARMENT_CAMERA_TARGETS = {
   watch: { target: [0.39, 1.00, 0.02], pos: [0.48, 1.06, 0.62] },
   headwear: { target: [0, 1.66, 0], pos: [0, 1.70, 0.95] },
   glasses: { target: [0, 1.58, 0], pos: [0, 1.60, 0.85] },
+  gloves: { target: [0, 0.89, 0.02], pos: [0, 0.93, 0.68] },
   bag: { target: [-0.24, 0.82, 0.04], pos: [-0.30, 0.88, 1.20] },
   accessory: { target: [0, 1.15, 0], pos: [0, 1.20, 1.25] },
   full: { target: [0, 0.85, 0], pos: [0, 0.96, 2.82] },
@@ -769,12 +771,19 @@ export default function DressingRoom3D({
         )
       : null;
 
+    const activeGloves = activeGarments.find((g) => g.slot === 'gloves' && isGarmentVisible(g));
+    const gloveSpec = activeGloves ? resolveGloveSpec(activeGloves) : null;
+    const gloveWristY = isMale ? 1.020 : 0.940;
+
     return {
       hasTop: visibleSlots.has('top'),
       hasOuterwear: visibleSlots.has('outerwear'),
       hasDress: visibleSlots.has('dress'),
       hasBottom: visibleSlots.has('bottom'),
       hasShoes: visibleSlots.has('shoes'),
+      hasGloves: visibleSlots.has('gloves'),
+      gloveStyle: gloveSpec?.style || 'regular',
+      gloveCuffY: gloveSpec ? Math.min(isMale ? 1.22 : 1.16, gloveWristY + gloveSpec.cuffLengthM) : undefined,
       shoeKind: shoeSpec?.kind || null,
       shoePeepToe: Boolean(shoeSpec?.isPeepToe),
       shoeSlingback: Boolean(shoeSpec?.isSlingback),

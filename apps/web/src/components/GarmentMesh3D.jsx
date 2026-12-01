@@ -22,6 +22,12 @@ import {
   createRealisticBagGeometry,
 } from '@/lib/bagBuilder3D';
 import {
+  isGloveText,
+  resolveGloveSpec,
+  extractGlovePhotoLayout,
+  createRealisticGlovesGeometry,
+} from '@/lib/gloveBuilder3D';
+import {
   resolveGarmentLength,
   extractApparelSilhouetteProfile,
   createRealisticDressGeometry,
@@ -212,6 +218,7 @@ export function inferRoleFromName(title) {
   if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|head\s*wrap|headwrap|turban|hijab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|ברט|בנדנה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
   if (/(?:^|[^\p{L}\p{N}])(?:glasses|sunglasses|eyewear|[הו]?משקפ(?:יים|י))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'glasses';
   if (/(?:^|[^\p{L}\p{N}])(?:bags?|purse|tote|backpack|handbag|satchel|crossbody|[הו]?(?:תיק|ארנק))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bag';
+  if (isGloveText(text)) return 'gloves';
   if (/(?:^|[^\p{L}\p{N}])(?:wristwatch|smartwatch|watch|watches|timepiece|bracelet|bracelets|bangle|[הו]?(?:שעון\s+יד|שעון|צמיד))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'watch';
   if (/(?:^|[^\p{L}\p{N}])(?:necktie|bow\s*tie|bowtie|cravat|necklace|pendant|choker|scarf|scarves|shawl|stole|pashmina|tie(?!\s*(?:dye|front|waist|belt|up|shoe))|[הו]?(?:עניבה|עניבת|פפיון|שרשרת|צעיף|צעיפים|שאל))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'necktie';
   if (/(?:^|[^\p{L}\p{N}])(?:belts?|[הו]?(?:חגורה|חגורת))(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])belt\s*(?:bag|loop)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
@@ -231,7 +238,7 @@ export function normalizeGarmentRole(role, category, title) {
   const inferred = inferRoleFromName(title);
   const OVERRIDABLE = [
     'top', 'bottom', 'outerwear', 'dress', 'shoes',
-    'necktie', 'watch', 'belt', 'headwear', 'glasses', 'bag', 'accessory',
+    'gloves', 'necktie', 'watch', 'belt', 'headwear', 'glasses', 'bag', 'accessory',
   ];
   if (inferred && inferred !== declared && OVERRIDABLE.includes(declared) && OVERRIDABLE.includes(inferred)) {
     return inferred;
@@ -250,6 +257,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   if (r === 'bottom' || r === 'pants' || r === 'skirt' || r === 'shorts') return 'bottom';
   if (r === 'top' || r === 'shirt') return 'top';
   if (r === 'shoes' || r === 'footwear') return 'shoes';
+  if (r === 'gloves' || r === 'glove' || r === 'mittens' || r === 'mitten') return 'gloves';
   if (r === 'watch' || r === 'wristwatch') return 'watch';
   if (r === 'necktie' || r === 'tie' || r === 'necklace' || r === 'scarf') return 'necktie';
   if (r === 'headwear' || r === 'hat') return 'headwear';
@@ -257,7 +265,10 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   if (r === 'belt') return 'belt';
   if (r === 'bag') return 'bag';
 
-  // 1b. Specific Accessories (Headscarf/Headwrap, Wristwatch, Necktie, Belt) checked before general tops/outerwear
+  // 1b. Specific Accessories (Gloves, Headscarf/Headwrap, Wristwatch, Necktie, Belt) checked before general tops/outerwear
+  if (isGloveText(text)) {
+    return 'gloves';
+  }
   if (/(?:^|[^\p{L}\p{N}])(?:hair\s*scarf|head\s*scarf|headscarf|head\s*wrap|headwrap|tichel|mitpachat|turban|hijab|bandana|מטפחת|כיסוי\s*ראש|טורבן|בנדנה|טיכל)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
     return 'headwear';
   }
@@ -1981,11 +1992,13 @@ async function fetchAndCropTexture(url, patterned = false) {
   const effH = finalCropH;
   let shoeLayout = { mode: aspect > 1.25 ? 'side' : 'top', toeLeft: true, boxes: null, box: null };
   let bagLayout = null;
+  let gloveLayout = null;
   let topUvLayout = null;
   try {
     const layoutData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
     shoeLayout = extractShoePhotoLayout(layoutData, effW, effH);
     bagLayout = extractBagPhotoLayout(layoutData, effW, effH, dominantColor);
+    gloveLayout = extractGlovePhotoLayout(layoutData, effW, effH);
     if (hasSleeves) {
       topUvLayout = extractTopPhotoUvLayout(layoutData, effW, effH);
     }
@@ -2139,6 +2152,7 @@ async function fetchAndCropTexture(url, patterned = false) {
     topUvLayout,
     shoeLayout: { ...shoeLayout, solidU, solidV },
     bagLayout,
+    gloveLayout,
     bounds: {
       uMin: 0,
       uMax: 1,
@@ -4076,6 +4090,7 @@ export function resolveGarmentRenderOrder(rawSlot, garmentText = '', isTucked = 
     case 'watch':
     case 'glasses':
     case 'headwear':
+    case 'gloves':
     case 'bag':
     case 'accessory':
       return 16;
@@ -5130,6 +5145,7 @@ export function GarmentMeshCore({
     topUvLayout = null,
     shoeLayout = null,
     bagLayout = null,
+    gloveLayout = null,
     shellMask = null,
     backTexture = null,
     backSource = null,
@@ -5158,6 +5174,10 @@ export function GarmentMeshCore({
   const bagSpec = useMemo(
     () => (rawSlot === 'bag' ? resolveBagSpec(garment, aspect) : null),
     [rawSlot, garment, aspect]
+  );
+  const gloveSpec = useMemo(
+    () => (rawSlot === 'gloves' ? resolveGloveSpec({ ...(garment || {}), title: garmentText }) : null),
+    [rawSlot, garment, garmentText]
   );
 
   // ── Silhouette shell fit: resolve early so base geometry and templates can safely use shellFit parameters ──
@@ -5370,6 +5390,19 @@ export function GarmentMeshCore({
       });
     }
 
+    // 7b. GLOVES & MITTENS (Full 5-finger, fingerless, mittens, opera/elbow gloves)
+    if (rawSlot === 'gloves') {
+      const gloveOffset = Math.max(0.0024, (extraLayerOffset || 0) + 0.0028);
+      return createRealisticGlovesGeometry({
+        isMale,
+        spec: gloveSpec,
+        layout: gloveLayout,
+        layerOffset: gloveOffset,
+        standalone: isStandalone,
+        garment,
+      });
+    }
+
     // 8. ACCESSORIES (watch, necktie/scarf, belt, glasses)
     const accessoryLayerOffset =
       rawSlot === 'necktie'
@@ -5384,7 +5417,7 @@ export function GarmentMeshCore({
       hasOuterwear,
       garmentText,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, gloveSpec, gloveLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
@@ -5398,6 +5431,7 @@ export function GarmentMeshCore({
       : applyAvatarMorphsToGeometry(baseGeometry, morphField, morphInfluences, {
           includeArms:
             rawSlot === 'watch' ||
+            rawSlot === 'gloves' ||
             upperHasArmSleeves ||
             (rawSlot === 'bag' &&
               bagSpec &&
@@ -5523,7 +5557,7 @@ export function GarmentMeshCore({
   const isTuckableTop = checkTuckableTop(rawSlot, matchedTemplateId, garmentText);
   const effectiveBypassSilhouette = bypassSilhouette || (itemIsHooded && hoodMode === 'on');
   const shouldTuck = isTuckableTop && hasBottom;
-  const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear'].includes(rawSlot);
+  const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot);
 
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
@@ -5544,14 +5578,16 @@ export function GarmentMeshCore({
     };
     const frontMap = (rawSlot === 'shoes'
       ? (filledTexture || opaqueTexture || texture)
-      : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'headwear'].includes(rawSlot)
+      : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot)
         ? (filledTexture || opaqueTexture || texture)
         : texture) || null;
     const frontCol = rawSlot === 'shoes'
       ? ((opaqueTexture || texture) ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#94A3B8'))
       : rawSlot === 'bag'
         ? ((filledTexture || opaqueTexture || texture) ? '#FFFFFF' : (bagLayout?.bodyColor || dominantColor || '#3b2f2a'))
-        : (frontMap ? '#FFFFFF' : dominantColor || '#CBD5E1');
+        : rawSlot === 'gloves'
+          ? (frontMap ? '#FFFFFF' : (gloveLayout?.dominantHex || dominantColor || '#4b5563'))
+          : (frontMap ? '#FFFFFF' : dominantColor || '#CBD5E1');
 
     const frontMat = new THREE.MeshStandardMaterial({
       ...baseProps,
@@ -5628,6 +5664,26 @@ export function GarmentMeshCore({
       });
       return [frontMat, soleMat, liningMat];
     }
+    if (rawSlot === 'gloves') {
+      let liningHex = '#22262e';
+      const cuffCol = gloveLayout?.cuffHex || gloveLayout?.dominantHex || dominantColor;
+      const m = typeof cuffCol === 'string' && cuffCol.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+      if (m) {
+        const shade = (hex) => Math.max(0, Math.round(parseInt(hex, 16) * 0.52)).toString(16).padStart(2, '0');
+        liningHex = `#${shade(m[1])}${shade(m[2])}${shade(m[3])}`;
+      }
+      const gloveLiningMat = new THREE.MeshStandardMaterial({
+        ...baseProps,
+        side: THREE.DoubleSide,
+        transparent: false,
+        alphaTest: 0,
+        roughness: 0.92,
+        metalness: 0.0,
+        color: liningHex,
+        map: null,
+      });
+      return [frontMat, gloveLiningMat];
+    }
     const resolvedBackMap =
       backTexture ||
       (['dress', 'bottom', 'top', 'outerwear', 'bag', 'headwear'].includes(rawSlot) ? frontMap : null);
@@ -5637,7 +5693,7 @@ export function GarmentMeshCore({
       map: resolvedBackMap,
     });
     return [frontMat, backMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, renderOrderOffset]);
+  }, [filledTexture, opaqueTexture, texture, backTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, gloveLayout, renderOrderOffset]);
 
   useEffect(() => {
     return () => {
@@ -5647,7 +5703,7 @@ export function GarmentMeshCore({
 
   if (!visible || !garment) return null;
 
-  const isAccessory = ['belt', 'glasses', 'watch', 'headwear', 'bag', 'jewelry', 'necktie', 'scarf', 'accessory'].includes(rawSlot);
+  const isAccessory = ['belt', 'glasses', 'watch', 'headwear', 'gloves', 'bag', 'jewelry', 'necktie', 'scarf', 'accessory'].includes(rawSlot);
   const isClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
   const isCoreClothing = isClothing;
   // Never render untextured solid black/opaque meshes before the garment texture is loaded,
