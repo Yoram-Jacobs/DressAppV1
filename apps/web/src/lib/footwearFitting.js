@@ -56,13 +56,17 @@ const SHAFT_PROFILE_FEMALE = [
   { y: 0.10, cx: 0.166, rx: 0.032, cz: 0.035, rz: 0.048 },
   { y: 0.20, cx: 0.165, rx: 0.035, cz: 0.028, rz: 0.044 },
   { y: 0.35, cx: 0.151, rx: 0.052, cz: 0.020, rz: 0.056 },
-  { y: 0.50, cx: 0.128, rx: 0.056, cz: 0.038, rz: 0.058 },
+  { y: 0.48, cx: 0.131, rx: 0.058, cz: 0.032, rz: 0.063 },
+  { y: 0.56, cx: 0.123, rx: 0.058, cz: 0.042, rz: 0.060 },
+  { y: 0.68, cx: 0.113, rx: 0.072, cz: 0.038, rz: 0.077 },
 ];
 const SHAFT_PROFILE_MALE = [
   { y: 0.10, cx: 0.142, rx: 0.038, cz: -0.002, rz: 0.052 },
   { y: 0.20, cx: 0.148, rx: 0.040, cz: 0.005, rz: 0.048 },
   { y: 0.35, cx: 0.142, rx: 0.056, cz: 0.012, rz: 0.060 },
-  { y: 0.50, cx: 0.130, rx: 0.060, cz: 0.022, rz: 0.062 },
+  { y: 0.48, cx: 0.139, rx: 0.058, cz: -0.004, rz: 0.070 },
+  { y: 0.56, cx: 0.120, rx: 0.059, cz: 0.020, rz: 0.071 },
+  { y: 0.68, cx: 0.111, rx: 0.074, cz: 0.039, rz: 0.081 },
 ];
 
 export function getFootAnatomy(isMale) {
@@ -162,8 +166,11 @@ export function resolveFootwearSpec(garment) {
   const faHw = Array.isArray(fa?.hardware) ? fa.hardware.map((h) => String(h).trim().toLowerCase()) : [];
 
   const isSandalFromFa = Boolean(faSil && faSil !== 'closed_shoe');
-  const isAnkleBoot = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:ankle\s*boots?|booties?|chelseas?|chukkas?|desert\s*boots?|combat\s*boots?|dr\.?\s*martens|bottines?|stiefeletten?|botin(?:es)?|ботильон[ыа]?|челси|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|[הו]?צ['’׳]?אקה|[הו]?קרסול)(?=$|[^\p{L}\p{N}])|短靴|切尔西|ショートブーツ|サイドゴア/iu);
-  const isBoot = !isSandalFromFa && !isAnkleBoot && has(/(?:^|[^\p{L}\p{N}])(?:boots?|bottes|stiefel|botas|stivali|сапог[иа]?|[הו]?מגפ(?:יים|י)?|جزمة)(?=$|[^\p{L}\p{N}])|靴子|ブーツ|부츠/iu);
+  const isOverTheKnee = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|cuissardes|[הו]?מגפי\s*ירך|מעל\s*הברך)(?=$|[^\p{L}\p{N}])|过膝|ニーハイ|싸이하이/iu);
+  const isKneeHigh = !isSandalFromFa && (isOverTheKnee || has(/(?:^|[^\p{L}\p{N}])(?:knee[-_\s]*high|tall\s*boots?|high\s*boots?|riding\s*boots?|wellington|bottes\s*hautes|hohe\s*stiefel|botas\s*altas|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפ(?:יים|י)\s*(?:גבוה(?:ים|ות)|ברך|ירך)|גבוה(?:ים|ות)))(?=$|[^\p{L}\p{N}])|长靴|ロングブーツ|롱부츠/iu));
+  const isBoot = !isSandalFromFa && (isKneeHigh || has(/(?:^|[^\p{L}\p{N}])(?:boots?|bottes|stiefel|botas|stivali|сапог[иа]?|[הו]?מגפ(?:יים|י)?|جزمة)(?=$|[^\p{L}\p{N}])|靴子|ブーツ|부츠/iu));
+  const isAnkleBoot = !isSandalFromFa && !isKneeHigh && has(/(?:^|[^\p{L}\p{N}])(?:ankle[-_\s]*boots?|booties?|chelseas?|chukkas?|desert\s*boots?|combat\s*boots?|dr\.?\s*martens|bottines?|stiefeletten?|botin(?:es)?|ботильон[ыа]?|челси|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|[הו]?צ['’׳]?אקה|[הו]?קרסול)(?=$|[^\p{L}\p{N}])|短靴|切尔西|ショートブーツ|サイドゴア/iu);
+  const isEffectiveBoot = isBoot && !isAnkleBoot;
   const isSneaker = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:sneakers?|trainers?|running(?:\s*shoes?)?|tennis\s*shoes?|athletic(?:\s*shoes?)?|baskets?|zapatillas?|кроссовк[иа]?|[הו]?סניקרס|נעלי\s*ספורט)(?=$|[^\p{L}\p{N}])|运动鞋|スニーカー|스니커즈/iu);
   const isSandal = isSandalFromFa || has(/(?:^|[^\p{L}\p{N}])(?:sandals?|flip[-_\s]*flops?|slides?|mules?|sandales?|sandalias?|сандал(?:ии|ей|и)?|босоножк\p{L}*|[הו]?סנדל(?:ים|י)?|[הו]?כפכפ(?:ים|י)?|صنادل|صندل)(?=$|[^\p{L}\p{N}])|凉鞋|サンダル|샌들/iu);
   const isLoaferOrOxford = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:loafers?|oxfords?|derb(?:y|ies)|brogues?|moccasins?|dress\s*shoes?|[הו]?מוקסינ(?:ים)?|[הו]?אוקספורד|נעלי\s*אלגנט)(?=$|[^\p{L}\p{N}])/iu);
@@ -183,7 +190,7 @@ export function resolveFootwearSpec(garment) {
     heelHeight = Math.min(0.14, explicitHeel / 100);
   }
   // Boots and dress oxfords carry a modest heel unless explicitly higher
-  if ((isBoot || isAnkleBoot) && heelHeight === 0) heelHeight = 0.028;
+  if ((isEffectiveBoot || isAnkleBoot) && heelHeight === 0) heelHeight = 0.028;
   else if (isLoaferOrOxford && heelHeight === 0) heelHeight = 0.018;
 
   const heelStyle = (faSole === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:stilettos?|[הו]?סטילטו|kitten)(?=$|[^\p{L}\p{N}])/iu)) ? 'stiletto'
@@ -194,10 +201,9 @@ export function resolveFootwearSpec(garment) {
   let kind = 'flat';
   let collar = 0.095;
   let soleThickness = 0.016;
-  if (isBoot) {
+  if (isEffectiveBoot) {
     kind = 'boot';
-    const isKneeHigh = has(/knee[-_\s]?high|over[-_\s]?the[-_\s]?knee|tall\s*boot|עד הברך|מעל הברך|מגפי עור|מגפיים גבוהים|גבוהים|bottes hautes|hohe stiefel|cuissardes|botas altas/);
-    collar = isKneeHigh ? 0.48 : 0.40;
+    collar = isOverTheKnee ? 0.62 : (isKneeHigh ? 0.48 : 0.40);
     soleThickness = isPlatform ? 0.038 : 0.022;
   } else if (isAnkleBoot) {
     kind = 'ankle_boot';

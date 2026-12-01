@@ -803,4 +803,47 @@ describe('createRealisticFootwearGeometry', () => {
     expect(inferred.kind).toBe('sandal');
     expect(inferred.heelStyle).toBe('stiletto');
   });
+
+  test('renders tall over-the-knee leather boots at thigh height without booties downgrade or inverted UVs', () => {
+    const otkGarment = {
+      name: 'מגפי עור שחורים',
+      sub_category: 'Boots',
+      item_type: 'Ankle Boots',
+      caption: 'מגפי עור גבוהים מעל הברך עם עקב גבוה.',
+    };
+    const otkSpec = resolveFootwearSpec(otkGarment);
+    expect(otkSpec.kind).toBe('boot');
+    expect(otkSpec.collar).toBeGreaterThanOrEqual(0.60);
+    expect(otkSpec.heelHeight).toBeGreaterThanOrEqual(0.08);
+
+    // Tall pair photo cutout (wider thigh cuff at top than ankle): must stay toeUp=false and yield high bootCollarRatio
+    const pw = 240;
+    const ph = 360;
+    const tallBootBuf = makeImageBuffer(pw, ph, (x, y) => {
+      const ny = (y - 16) / 328;
+      if (ny < 0 || ny > 1) return [0, 0, 0, 0];
+      for (const cxB of [68, 172]) {
+        const hw = ny < 0.20 ? 28 - ny * 35 : ny < 0.85 ? 21 : 25;
+        if (Math.abs(x - cxB) <= hw) return [28, 28, 32, 255];
+      }
+      return [0, 0, 0, 0];
+    });
+    const tallLayout = extractShoePhotoLayout(tallBootBuf, pw, ph);
+    expect(tallLayout.mode).toBe('pair');
+    expect(tallLayout.bootCollarRatio).toBeGreaterThan(2.8);
+
+    // Even if metadata only said generic Ankle Boots without tall text, tall photo cutout upgrades it to full boot
+    const rescued = normalizeFootwearSpecWithLayout(
+      resolveFootwearSpec({ name: 'Black Leather Boots', item_type: 'Ankle Boots' }),
+      tallLayout,
+      'Black Leather Boots Ankle Boots'
+    );
+    expect(rescued.kind).toBe('boot');
+    expect(rescued.collar).toBeGreaterThanOrEqual(0.60);
+
+    const otkGeo = createRealisticFootwearGeometry({ isMale: false, spec: otkSpec, layout: tallLayout, standalone: false });
+    assertValidGeometry(otkGeo);
+    expect(otkGeo.boundingBox.max.y).toBeGreaterThan(0.58);
+    otkGeo.dispose?.();
+  });
 });

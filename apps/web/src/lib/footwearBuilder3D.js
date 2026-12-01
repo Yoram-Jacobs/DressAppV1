@@ -41,14 +41,18 @@ const SHAFT_PROFILE_FEMALE = [
   { y: 0.10, cx: 0.166, rx: 0.032, cz: 0.035, rz: 0.048 },
   { y: 0.20, cx: 0.165, rx: 0.035, cz: 0.028, rz: 0.044 },
   { y: 0.35, cx: 0.151, rx: 0.052, cz: 0.020, rz: 0.056 },
-  { y: 0.50, cx: 0.128, rx: 0.056, cz: 0.038, rz: 0.058 },
+  { y: 0.48, cx: 0.131, rx: 0.058, cz: 0.032, rz: 0.063 },
+  { y: 0.56, cx: 0.123, rx: 0.058, cz: 0.042, rz: 0.060 },
+  { y: 0.68, cx: 0.113, rx: 0.072, cz: 0.038, rz: 0.077 },
 ];
 
 const SHAFT_PROFILE_MALE = [
   { y: 0.10, cx: 0.142, rx: 0.038, cz: -0.002, rz: 0.052 },
   { y: 0.20, cx: 0.148, rx: 0.040, cz: 0.005, rz: 0.048 },
   { y: 0.35, cx: 0.142, rx: 0.056, cz: 0.012, rz: 0.060 },
-  { y: 0.50, cx: 0.130, rx: 0.060, cz: 0.022, rz: 0.062 },
+  { y: 0.48, cx: 0.139, rx: 0.058, cz: -0.004, rz: 0.070 },
+  { y: 0.56, cx: 0.120, rx: 0.059, cz: 0.020, rz: 0.071 },
+  { y: 0.68, cx: 0.111, rx: 0.074, cz: 0.039, rz: 0.081 },
 ];
 
 export function getFootAnatomy(isMale) {
@@ -838,12 +842,33 @@ function analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, box, opts = 
     }
   }
 
-  // 4. Boot collar height ratio check (for continuous tall columns without heel arch gaps)
+  // 4. Boot collar height ratio check (for tall/knee/over-knee continuous leg shafts, even with heel arch below)
   let bootCollarRatio = null;
-  if (splitRows < 2) {
-    const aspectHOverW = bh / Math.max(1, bw);
-    if (aspectHOverW > 1.35) {
-      bootCollarRatio = clamp(aspectHOverW, 1.0, 2.8);
+  const aspectHOverW = bh / Math.max(1, bw);
+  if (aspectHOverW > 1.45) {
+    let solidShaftRows = 0;
+    let checkedShaftRows = 0;
+    const yS0 = box.py0 + Math.floor(bh * 0.12);
+    const yS1 = box.py0 + Math.floor(bh * 0.52);
+    for (let y = yS0; y <= yS1; y += 2) {
+      let minX = effW;
+      let maxX = -1;
+      let opCnt = 0;
+      const rowOff = y * effW;
+      for (let x = box.px0; x <= box.px1; x++) {
+        if (isOpaque((rowOff + x) * 4)) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          opCnt++;
+        }
+      }
+      if (maxX > minX + 4) {
+        checkedShaftRows++;
+        if (opCnt / (maxX - minX + 1) >= 0.58) solidShaftRows++;
+      }
+    }
+    if (splitRows < 2 || (checkedShaftRows >= 4 && solidShaftRows / checkedShaftRows >= 0.65)) {
+      bootCollarRatio = clamp(aspectHOverW, 1.0, 4.8);
     }
   }
 
@@ -1261,7 +1286,7 @@ export function shoeUVAnatomical(side, x, y, z, frame, layout, opts = {}) {
   }
 
   const bx = resolveShoeBox(side, layout);
-  const toeUp = !!bx.toeUp;
+  const toeUp = opts.isStandingBoot ? false : !!bx.toeUp;
   const acrossRaw = clamp((x - xMin) / xSpan, 0, 1);
   const acrossEff = Number.isFinite(opts.archU)
     ? lerp(acrossRaw, clamp(opts.archU, 0, 1), 0.75)
@@ -1320,14 +1345,23 @@ export function shoeUVAnatomical(side, x, y, z, frame, layout, opts = {}) {
     const shaftY0 = opts.shaftY0 !== undefined ? opts.shaftY0 : yMin;
     const shaftY1 = opts.shaftY1 !== undefined ? opts.shaftY1 : yMax;
     const elev = clamp((y - shaftY0) / Math.max(1e-4, shaftY1 - shaftY0), 0, 1);
-    const frontShaftMask = smoothstep(ankleZ - 0.025, ankleZ + 0.015, z);
-    const uShaftFront = lerp(0.18, 0.82, lateralU);
-    const uShaftBack = 0.5 + sideFactor * 0.22;
+    const hasLocalPolar = Number.isFinite(opts.shaftSin) && Number.isFinite(opts.shaftCos);
+    const frontShaftMask = hasLocalPolar
+      ? smoothstep(-0.25, 0.35, opts.shaftCos)
+      : smoothstep(ankleZ - 0.025, ankleZ + 0.015, z);
+    const localNormX = hasLocalPolar ? opts.shaftSin : (lateralU * 2 - 1);
+    const orientedX = toeUp ? -localNormX : localNormX;
+    const uShaftFront = clamp(0.5 + orientedX * 0.34, 0.14, 0.86);
+    const uShaftBack = clamp(0.5 - orientedX * 0.24, 0.22, 0.78);
     const uShaft = lerp(uShaftBack, uShaftFront, frontShaftMask);
-    const vShaft = lerp(0.24, 0.84, elev);
+    // Gentle organic offset strictly on posterior calf/thigh keeps natural leather creases from forming rear ring bands.
+    const diagOrganicShift = hasLocalPolar
+      ? smoothstep(-0.25, -0.85, opts.shaftCos) * 0.018 * Math.sin(opts.shaftSin * 2.0 + elev * 5.5)
+      : 0;
+    const vShaft = clamp(lerp(0.16, 0.90, elev) + diagOrganicShift, 0.06, 0.94);
     uBoxNorm = lerp(uBoxNorm, uShaft, bootShaftBlend);
     photoFromToe = lerp(photoFromToe, vShaft, bootShaftBlend);
-    edgeInset = lerp(edgeInset, 0.12, bootShaftBlend);
+    edgeInset = lerp(edgeInset, 0.10, bootShaftBlend);
   }
 
   const vPos = clamp(photoFromToe, 0.04, 0.96);
@@ -2191,6 +2225,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     shoeUVAnatomical(side, x, y, z, frame, layout, {
       archU,
       wallElev,
+      isStandingBoot: isBootKind,
       bootShaftBlend: isBootKind ? smoothstep(ankleY - 0.015, ankleY + 0.025, y) : 0,
       shaftY0: ankleY,
       shaftY1: sideCollarY,
@@ -2425,11 +2460,11 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     };
 
     const photoBootHeight = Number.isFinite(layout?.bootCollarRatio)
-      ? clamp(lerp(0.16, 0.47, clamp((layout.bootCollarRatio - 1.35) / 1.25, 0, 1)), 0.148, 0.48)
+      ? clamp(lerp(0.18, 0.63, clamp((layout.bootCollarRatio - 1.45) / 1.95, 0, 1)), 0.16, 0.63)
       : null;
     const yEnd = kind === 'ankle_boot'
       ? Math.max(0.148, ankleY + 0.068)
-      : (photoBootHeight && !(spec?.collar > 0.43) ? Math.max(0.28, photoBootHeight) : Math.max(0.36, spec?.collar || 0.40));
+      : Math.max(0.36, spec?.collar || 0.40, photoBootHeight && (spec?.collar || 0) < 0.56 ? photoBootHeight : 0);
     const shaftOff = kind === 'ankle_boot' ? 0.0055 : 0.007;
     // Align ankle collar center with the foot's own centerline and prevent forward collar overhang.
     const alignShaftCenter = (yVal, sp) => {
@@ -2506,8 +2541,8 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       };
     };
 
-    const nyBoot = 20;
-    const nBootLoop = 32;
+    const nyBoot = kind === 'boot' ? 34 : 22;
+    const nBootLoop = 36;
     const bootUpperGrid = buildGridPart(
       nyBoot,
       nBootLoop,
@@ -2525,28 +2560,42 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
         let x = lerp(bot.x, top.x, sXZ);
         let z = lerp(bot.z, top.z, sXZ);
 
-        // Tall boot calf contour above ankle
-        if (kind === 'boot' && vT > 0.35) {
+        // Tall boot calf & knee/thigh contour above ankle
+        if (kind === 'boot' && vT > 0.28) {
           const spY = sampleShaftAtY(y);
           const cY = alignShaftCenter(y, spY);
           const calfX = cY.cx + (spY.rx + shaftOff) * Math.sin(th);
           const calfZ = cY.cz + (spY.rz + shaftOff) * Math.cos(th);
-          const calfBlend = smoothstep(0.35, 0.85, vT);
+          const calfBlend = smoothstep(0.28, 0.72, vT);
           x = lerp(x, calfX, calfBlend);
           z = lerp(z, calfZ, calfBlend);
         }
 
-        // Subtle anatomical heel counter roundness at rear lower quarter & gentle front ankle clearance
+        // Subtle anatomical heel counter roundness, front ankle clearance & natural asymmetric leather slouch drape
         const heelCup = Math.max(0, -Math.cos(th)) * Math.sin(vT * Math.PI) * (1 - vT) * 0.005;
         const frontEaseAmp = standalone ? 0.008 : 0.022;
         const frontAnkleEase = Math.max(0, Math.cos(th)) * Math.sin(Math.pow(vT, 0.65) * Math.PI) * frontEaseAmp;
         z += frontAnkleEase - heelCup;
 
+        if (kind === 'boot' && yEnd >= 0.34) {
+          const slouchEnv = smoothstep(0.11, 0.24, y) * (1 - smoothstep(0.42, yEnd - 0.04, y));
+          if (slouchEnv > 0.01) {
+            const foldA = Math.sin(y * 34 + Math.cos(th) * 1.9 + 0.6 * Math.sin(th));
+            const foldB = Math.sin(y * 58 - Math.sin(th) * 2.3 + 0.8 * Math.cos(2 * th));
+            const foldOut = (0.5 + 0.5 * (0.62 * foldA + 0.38 * foldB)) * 0.0028 * slouchEnv;
+            x += Math.sin(th) * foldOut;
+            z += Math.cos(th) * foldOut;
+          }
+        }
+
         const [u, v] = shoeUVAnatomical(side, x, y, z, frame, layout, {
           wallElev: lerp(bot.wallElev, 1, smoothstep(0, 0.45, vT)),
+          isStandingBoot: isBootKind,
           bootShaftBlend: smoothstep(ankleY - 0.02, ankleY + 0.025, y),
           shaftY0: ankleY - 0.02,
           shaftY1: yEnd,
+          shaftSin: Math.sin(th),
+          shaftCos: Math.cos(th),
         });
         return { x, y, z, u, v };
       },
@@ -2845,6 +2894,18 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
 
   if (layout.detectedToeShape && (!spec.toeShape || spec.toeShape === 'round') && !/(?:round[-\s]*toe|ballet|ballerina|עגול|בלרינה)/iu.test(text)) {
     patch.toeShape = layout.detectedToeShape;
+  }
+
+  if (Number.isFinite(layout.bootCollarRatio) && layout.bootCollarRatio >= 1.85) {
+    const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|[הו]?מגפונ(?:ים)?)(?=$|[^\p{L}\p{N}])/iu.test(text);
+    const curKind = patch.kind || spec.kind;
+    if ((curKind === 'ankle_boot' && (!isBootieExplicit || layout.bootCollarRatio >= 2.35)) || curKind === 'boot') {
+      const targetCollar = layout.bootCollarRatio >= 2.70 ? 0.62 : (layout.bootCollarRatio >= 2.05 ? 0.48 : 0.40);
+      patch.kind = 'boot';
+      if ((spec.collar || 0) < targetCollar) {
+        patch.collar = targetCollar;
+      }
+    }
   }
 
   if (Object.keys(patch).length > 0) {

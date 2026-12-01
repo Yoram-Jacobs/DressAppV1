@@ -623,7 +623,10 @@ const hydrate = (a, user, t, i18n) => {
     } else if (subCanonical === 'sandals' || /sandal|סנדל/i.test(subRaw)) {
       itemRaw = 'flat_sandals';
     } else if (subCanonical === 'boots' || /boot|מגפ/i.test(subRaw)) {
-      itemRaw = 'ankle_boots';
+      const bootHint = `${out.name} ${out.title} ${out.caption}`.toLowerCase();
+      itemRaw = /(?:knee|thigh|tall|high|over[-_\s]*the[-_\s]*knee|ברך|גבוה|גבוהים|גבוהות|bottes\s*hautes|cuissardes|botas\s*altas)/i.test(bootHint)
+        ? 'tall_boots'
+        : 'ankle_boots';
     } else {
       itemRaw = subRaw;
     }
