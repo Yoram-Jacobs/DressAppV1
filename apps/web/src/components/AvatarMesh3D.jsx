@@ -136,7 +136,10 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
       if (isOpenInstepShoe) {
         const ballZ = isMale ? 0.122 : 0.168;
         const heelCupZ = isMale ? -0.022 : 0.035;
-        const inToeOrHeel = z >= ballZ - 0.015 || z <= heelCupZ;
+        const toeEndZ = isMale ? 0.203 : 0.245;
+        const toeCovered = coveredZones?.shoePeepToe ? z <= toeEndZ - 0.024 : true;
+        const heelCovered = coveredZones?.shoeSlingback ? false : z <= heelCupZ;
+        const inToeOrHeel = (z >= ballZ - 0.015 && toeCovered) || heelCovered;
         if (y < 0.045 && inToeOrHeel) {
           arr[idx] = cx + (x - cx) * 0.90;
           arr[idx + 1] = Math.min(y, 0.030);

@@ -14,6 +14,7 @@ import {
   extractShoePhotoLayout,
   createRealisticFootwearGeometry,
   normalizeFlatFootwearSpec,
+  normalizeFootwearSpecWithLayout,
 } from '@/lib/footwearBuilder3D';
 import {
   resolveBagSpec,
@@ -3735,7 +3736,7 @@ export function normalizeSlipOnFootwearSpec(spec, garmentText = '') {
 export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = {}) {
   if (!geo || !geo.attributes?.position || !Array.isArray(geo.groups)) return geo;
   const kind = spec?.kind || 'sneaker';
-  if (kind === 'sandal' || kind === 'boot' || kind === 'ankle_boot') return geo;
+  if (kind === 'sandal' || kind === 'boot' || kind === 'ankle_boot' || geo.userData?.hasSculptedOpenCollar) return geo;
 
   const posAttr = geo.attributes.position;
   const uvAttr = geo.attributes.uv;
@@ -5143,12 +5144,16 @@ export function GarmentMeshCore({
   const footwearSpec = useMemo(
     () =>
       rawSlot === 'shoes'
-        ? normalizeSlipOnFootwearSpec(
-            normalizeFlatFootwearSpec(resolveFootwearSpec(garment), garmentText),
+        ? normalizeFootwearSpecWithLayout(
+            normalizeSlipOnFootwearSpec(
+              normalizeFlatFootwearSpec(resolveFootwearSpec(garment), garmentText),
+              garmentText
+            ),
+            shoeLayout,
             garmentText
           )
         : null,
-    [rawSlot, garment, garmentText]
+    [rawSlot, garment, garmentText, shoeLayout]
   );
   const bagSpec = useMemo(
     () => (rawSlot === 'bag' ? resolveBagSpec(garment, aspect) : null),

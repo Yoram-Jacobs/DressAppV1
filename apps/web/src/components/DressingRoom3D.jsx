@@ -776,6 +776,8 @@ export default function DressingRoom3D({
       hasBottom: visibleSlots.has('bottom'),
       hasShoes: visibleSlots.has('shoes'),
       shoeKind: shoeSpec?.kind || null,
+      shoePeepToe: Boolean(shoeSpec?.isPeepToe),
+      shoeSlingback: Boolean(shoeSpec?.isSlingback),
       hasHeadwear: visibleSlots.has('headwear'),
       hasHoodOn: Boolean(hasHoodedGarment && hoodMode === 'on'),
       isSleeveless,

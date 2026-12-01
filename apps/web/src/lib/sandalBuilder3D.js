@@ -323,12 +323,18 @@ export function resolveSandalRecipe(spec = {}, layout = {}) {
   }
 
   const strapWidth = fa?.strap_width || (hasHeelHeight >= 0.04 ? 'delicate' : 'medium');
-  const toeStyle = fa?.toe_style || (forefootStrap === 'toe_post_only' || forefootStrap === 'v_thong' ? 'thong_post' : 'open_round');
+  const toeStyle = fa?.toe_style || (
+    (forefootStrap === 'toe_post_only' || forefootStrap === 'v_thong')
+      ? 'thong_post'
+      : (spec?.toeShape === 'square' ? 'open_square' : 'open_round')
+  );
 
+  const hwRaw = Array.isArray(fa?.hardware) ? fa.hardware.map((h) => String(h).trim().toLowerCase()) : [];
+  const explicitNoHw = Boolean(spec?.hasExplicitNoHardware) || hwRaw.includes('none');
   const hwSet = new Set(Array.isArray(fa?.hardware) ? fa.hardware.filter((h) => h && h !== 'none') : []);
   if (spec?.hasRingHardware || layout?.hasRingHardware) hwSet.add('metal_ring');
   if (spec?.hasStuds) hwSet.add('micro_studs');
-  if (spec?.hasBuckle) {
+  if (spec?.hasBuckle || (backStyle === 'ankle_strap' && !explicitNoHw && (hasHeelHeight >= 0.035 || silhouette === 'ankle_strap'))) {
     hwSet.add(backStyle === 'ankle_strap' ? 'ankle_buckle' : 'buckle');
   }
   const hardware = Array.from(hwSet);
@@ -555,16 +561,19 @@ function sampleDorsumArchPoint(metrics, side, z, xNorm, layout, clearance = 0.00
  * leather/cork insole top surface (Group 2) with sealed toe & heel contours.
  */
 function buildSandalFootbedParts(side, metrics, recipe) {
-  const soleH = recipe.soleThickness;
-  const z0 = metrics.heelBackZ - 0.011;
-  const z1 = metrics.toeTipZ + 0.014;
+  const isDelicateSole =
+    recipe.soleType === 'stiletto' ||
+    (recipe.heelHeight >= 0.04 && recipe.soleType !== 'flatform' && recipe.soleType !== 'contoured_cork' && recipe.soleThickness <= 0.014);
+  const soleH = isDelicateSole ? Math.min(recipe.soleThickness, 0.0075) : recipe.soleThickness;
+  const z0 = metrics.heelBackZ - (isDelicateSole ? 0.008 : 0.011);
+  const z1 = metrics.toeTipZ + (isDelicateSole ? 0.010 : 0.014);
   const zHeelAnchor = metrics.heelBackZ + 0.030;
   const zToeAnchor = metrics.toeTipZ - 0.028;
 
   const heelRef = evalFootSlice(metrics, side, zHeelAnchor);
   const toeRef = evalFootSlice(metrics, side, zToeAnchor);
   const ballRef = evalFootSlice(metrics, side, metrics.ballZ);
-  const solePad = 0.0068;
+  const solePad = isDelicateSole ? 0.0040 : 0.0068;
 
   const nz = 38;
   const slices = [];
@@ -932,12 +941,13 @@ function buildHorizontalPosteriorWrap(side, metrics, opts, layout) {
     yBackTop,
     yFrontTip,
     angSpanRad = 0.62 * Math.PI,
+    angSpanTopRad = null,
     thickness = 0.0030,
     zReachScale = 1.0,
     standalone = false,
   } = opts;
 
-  const nY = 6;
+  const nY = angSpanTopRad != null ? 10 : 6;
   const nArc = 18;
   const rzCup = 0.048 * zReachScale;
   const outerVerts = [];
@@ -947,10 +957,12 @@ function buildHorizontalPosteriorWrap(side, metrics, opts, layout) {
 
   for (let iy = 0; iy <= nY; iy++) {
     const vFrac = iy / nY;
+    const taper = angSpanTopRad != null ? Math.pow(smoothstep(0.06, 0.96, vFrac), 0.85) : 0;
+    const curAngSpan = angSpanTopRad != null ? lerp(angSpanRad, angSpanTopRad, taper) : angSpanRad;
     for (let j = 0; j <= nArc; j++) {
       const uFrac = j / nArc;
       const theta = uFrac * 2 - 1; // -1 medial wing tip, 0 posterior center, +1 lateral wing tip
-      const ang = theta * angSpanRad;
+      const ang = theta * curAngSpan;
 
       const rimH = lerp(yBackTop, yFrontTip, Math.pow(Math.abs(theta), 1.35));
       const y = lerp(yLowBottom, rimH, vFrac);
@@ -1090,8 +1102,8 @@ function buildHorizontalPosteriorWrap(side, metrics, opts, layout) {
 function buildHorizontalAnkleWrap(side, metrics, yAnkle, halfW, thick, layout) {
   const nSeg = 26;
   const ring = evalAnkleRing(metrics, side, yAnkle);
-  const rx = ring.rx + 0.0052;
-  const rz = ring.rz + 0.0052;
+  const rx = ring.rx + 0.0036;
+  const rz = ring.rz + 0.0036;
   const pts = [];
   for (let i = 0; i <= nSeg; i++) {
     const th = (i / nSeg) * Math.PI * 2;
@@ -1152,7 +1164,10 @@ export function buildModularSandalForSide(side, _legacyAnatomy, spec, layout, st
       if (wg) parts.push({ geometry: wg, materialIndex: 0 });
     }
   } else if (recipe.forefootStrap === 'single_band') {
-    const band = buildCurvedArchBand(side, metrics, metrics.ballZ + 0.004, 0.017 * recipe.widthScale, thick, layout, 0.006);
+    const isDelicateDress = recipe.strapWidth === 'delicate' || recipe.heelHeight >= 0.04;
+    const bandHalfW = isDelicateDress ? 0.0085 * recipe.widthScale : 0.017 * recipe.widthScale;
+    const bandZ = isDelicateDress ? metrics.ballZ + 0.015 : metrics.ballZ + 0.004;
+    const band = buildCurvedArchBand(side, metrics, bandZ, bandHalfW, isDelicateDress ? 0.0028 : thick, layout, isDelicateDress ? 0.002 : 0.006);
     if (band) parts.push({ geometry: band, materialIndex: 0 });
   } else if (recipe.forefootStrap === 'double_band') {
     const b1 = buildCurvedArchBand(side, metrics, metrics.ballZ + 0.006, 0.014 * recipe.widthScale, thick, layout, 0.005);
@@ -1249,32 +1264,37 @@ export function buildModularSandalForSide(side, _legacyAnatomy, spec, layout, st
       if (aWrap) parts.push({ geometry: aWrap, materialIndex: 0 });
     }
   } else if (recipe.backStyle === 'ankle_strap') {
+    const isDelicateDress = recipe.strapWidth === 'delicate' || recipe.heelHeight >= 0.04;
     parts.push(...buildHorizontalPosteriorWrap(side, metrics, {
       yLowBottom: -0.0055,
-      yBackTop: 0.058,
-      yFrontTip: 0.032,
-      angSpanRad: 0.56 * Math.PI,
+      yBackTop: isDelicateDress ? 0.097 : 0.062,
+      yFrontTip: isDelicateDress ? 0.092 : 0.036,
+      angSpanRad: 0.60 * Math.PI,
+      angSpanTopRad: isDelicateDress ? 0.16 * Math.PI : null,
       thickness: 0.0028,
       zReachScale: 0.96,
       standalone,
     }, layout));
-    // Vertical rear heel spine connecting heel counter smoothly up to ankle wrap
-    const spinePts = [];
-    for (let i = 0; i <= 7; i++) {
-      const t = i / 7;
-      const y = lerp(0.050, 0.098, t);
-      const r = evalAnkleRing(metrics, side, y);
-      spinePts.push({
-        p: new THREE.Vector3(r.cx, y, r.zBack - 0.0042),
-        n: new THREE.Vector3(0, 0, -1),
-        halfW: 0.0085,
-        thick: 0.0030,
-        uv: sandalStrapUV(side, metrics, 0, r.zBack, layout, { heelWall: true }),
-      });
+    if (!isDelicateDress) {
+      // Flat/chunky ankle-strap sandals keep a distinct rear strap loop bridge
+      const spinePts = [];
+      for (let i = 0; i <= 7; i++) {
+        const t = i / 7;
+        const y = lerp(0.052, 0.098, t);
+        const r = evalAnkleRing(metrics, side, y);
+        spinePts.push({
+          p: new THREE.Vector3(r.cx, y, r.zBack - 0.0042),
+          n: new THREE.Vector3(0, 0, -1),
+          halfW: 0.0085,
+          thick: 0.0030,
+          uv: sandalStrapUV(side, metrics, 0, r.zBack, layout, { heelWall: true }),
+        });
+      }
+      const spGeo = build3DLeatherStrap(spinePts);
+      if (spGeo) parts.push({ geometry: spGeo, materialIndex: 0 });
     }
-    const spGeo = build3DLeatherStrap(spinePts);
-    if (spGeo) parts.push({ geometry: spGeo, materialIndex: 0 });
-    const aWrap = buildHorizontalAnkleWrap(side, metrics, 0.096, 0.0072 * recipe.widthScale, 0.0032, layout);
+    const strapHalfW = isDelicateDress ? 0.0058 * recipe.widthScale : 0.0072 * recipe.widthScale;
+    const aWrap = buildHorizontalAnkleWrap(side, metrics, 0.096, strapHalfW, 0.0028, layout);
     if (aWrap) parts.push({ geometry: aWrap, materialIndex: 0 });
   } else if (recipe.backStyle === 'slingback') {
     parts.push(...buildHorizontalPosteriorWrap(side, metrics, {
@@ -1488,8 +1508,8 @@ export function buildModularSandalHardware({ isMale = false, spec = {}, layout =
 
     if (recipe.hardware.includes('ankle_buckle')) {
       const ring = evalAnkleRing(metrics, side, 0.096);
-      const bx = ring.cx + side * (ring.rx + 0.0092);
-      appendRectangularBuckle(bx, 0.096, ring.cz, side, 0.0075, 0.0090, 0.0018, verts, indices);
+      const bx = ring.cx + side * (ring.rx + 0.0068);
+      appendRectangularBuckle(bx, 0.096, ring.cz + 0.004, side, 0.0054, 0.0068, 0.0014, verts, indices);
     }
 
     if (recipe.hardware.includes('buckle')) {
@@ -1509,6 +1529,8 @@ export function buildModularSandalHardware({ isMale = false, spec = {}, layout =
   if (verts.length === 0) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  const uvArr = new Float32Array((verts.length / 3) * 2).fill(0.5);
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;

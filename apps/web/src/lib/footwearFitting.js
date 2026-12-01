@@ -162,21 +162,21 @@ export function resolveFootwearSpec(garment) {
   const faHw = Array.isArray(fa?.hardware) ? fa.hardware.map((h) => String(h).trim().toLowerCase()) : [];
 
   const isSandalFromFa = Boolean(faSil && faSil !== 'closed_shoe');
-  const isAnkleBoot = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:ankle\s*boot|bootie|chelsea|chukka|desert\s*boot|combat\s*boot|dr\.?\s*martens|bottines?|stiefelette|botin|ботильон|челси|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|[הו]?צ['’׳]?אקה|[הו]?קרסול)(?=$|[^\p{L}\p{N}])|短靴|切尔西|ショートブーツ|サイドゴア/iu);
-  const isBoot = !isSandalFromFa && !isAnkleBoot && has(/(?:^|[^\p{L}\p{N}])(?:boots?|bottes|stiefel|botas|stivali|сапог[и]?|[הו]?מגפ(?:יים|י)?|جزمة)(?=$|[^\p{L}\p{N}])|靴子|ブーツ|부츠/iu);
-  const isSneaker = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:sneaker|trainer|running|tennis\s*shoe|athletic|basket|zapatilla|кроссовк[иа]?|[הו]?סניקרס|נעלי\s*ספורט)(?=$|[^\p{L}\p{N}])|运动鞋|スニーカー|스니커즈/iu);
-  const isSandal = isSandalFromFa || has(/(?:^|[^\p{L}\p{N}])(?:sandal|flip.?flop|slide|mule|sandale|sandalia|сандал(?:ии|и)?|[הו]?סנדל(?:ים|י)?|[הו]?כפכפ(?:ים|י)?|صندل)(?=$|[^\p{L}\p{N}])|凉鞋|サンダル|샌들/iu);
-  const isLoaferOrOxford = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:loafer|oxford|derby|brogue|moccasin|dress\s*shoe|[הו]?מוקסין(?:ים)?|[הו]?אוקספורד|נעלי\s*אלגנט)(?=$|[^\p{L}\p{N}])/iu);
-  const isPlatform = faSole === 'flatform' || (Number.isFinite(faPlatCm) && faPlatCm >= 2.2) || has(/(?:^|[^\p{L}\p{N}])(?:platform|flatform|creeper|chunky|lug\s*sole|[הו]?פלטפורמ(?:ה|ות)?|סוליה\s*עבה)(?=$|[^\p{L}\p{N}])|厚底|プラットフォーム|통굽/iu);
+  const isAnkleBoot = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:ankle\s*boots?|booties?|chelseas?|chukkas?|desert\s*boots?|combat\s*boots?|dr\.?\s*martens|bottines?|stiefeletten?|botin(?:es)?|ботильон[ыа]?|челси|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|[הו]?צ['’׳]?אקה|[הו]?קרסול)(?=$|[^\p{L}\p{N}])|短靴|切尔西|ショートブーツ|サイドゴア/iu);
+  const isBoot = !isSandalFromFa && !isAnkleBoot && has(/(?:^|[^\p{L}\p{N}])(?:boots?|bottes|stiefel|botas|stivali|сапог[иа]?|[הו]?מגפ(?:יים|י)?|جزمة)(?=$|[^\p{L}\p{N}])|靴子|ブーツ|부츠/iu);
+  const isSneaker = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:sneakers?|trainers?|running(?:\s*shoes?)?|tennis\s*shoes?|athletic(?:\s*shoes?)?|baskets?|zapatillas?|кроссовк[иа]?|[הו]?סניקרס|נעלי\s*ספורט)(?=$|[^\p{L}\p{N}])|运动鞋|スニーカー|스니커즈/iu);
+  const isSandal = isSandalFromFa || has(/(?:^|[^\p{L}\p{N}])(?:sandals?|flip[-_\s]*flops?|slides?|mules?|sandales?|sandalias?|сандал(?:ии|ей|и)?|босоножк\p{L}*|[הו]?סנדל(?:ים|י)?|[הו]?כפכפ(?:ים|י)?|صنادل|صندل)(?=$|[^\p{L}\p{N}])|凉鞋|サンダル|샌들/iu);
+  const isLoaferOrOxford = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:loafers?|oxfords?|derb(?:y|ies)|brogues?|moccasins?|dress\s*shoes?|[הו]?מוקסינ(?:ים)?|[הו]?אוקספורד|נעלי\s*אלגנט)(?=$|[^\p{L}\p{N}])/iu);
+  const isPlatform = faSole === 'flatform' || (Number.isFinite(faPlatCm) && faPlatCm >= 2.2) || has(/(?:^|[^\p{L}\p{N}])(?:platforms?|flatforms?|creepers?|chunky|lug\s*soles?|[הו]?פלטפורמ(?:ה|ות)?|סוליה\s*עבה)(?=$|[^\p{L}\p{N}])|厚底|プラットフォーム|통굽/iu);
 
   let heelHeight = 0;
   if (fa?.heel_height_cm != null && Number.isFinite(faHeelCm) && faHeelCm >= 0) {
     heelHeight = Math.min(0.15, faHeelCm / 100);
-  } else if (faSole === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:stiletto|[הו]?סטילטו)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.10;
-  else if (has(/(?:^|[^\p{L}\p{N}])kitten(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.045;
-  else if (faSole === 'wedge' || has(/(?:^|[^\p{L}\p{N}])(?:wedge|[הו]?טריז)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.075;
-  else if (faSole === 'block_heel' || has(/(?:^|[^\p{L}\p{N}])(?:block\s*heel|chunky\s*heel|עקב\s*רחב)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.065;
-  else if (has(/(?:^|[^\p{L}\p{N}])(?:heels?|high.?heel|pumps?|talon|tacón|tacco|absatz|каблук|[הו]?עקב(?:ים)?|كعب)(?=$|[^\p{L}\p{N}])|高跟|ヒール|하이힐/iu)) heelHeight = 0.085;
+  } else if (faSole === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:stilettos?|[הו]?סטילטו)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.10;
+  else if (has(/(?:^|[^\p{L}\p{N}])kitten(?:\s*heels?)?(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.045;
+  else if (faSole === 'wedge' || has(/(?:^|[^\p{L}\p{N}])(?:wedges?|[הו]?טריז)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.075;
+  else if (faSole === 'block_heel' || has(/(?:^|[^\p{L}\p{N}])(?:block\s*heels?|chunky\s*heels?|stacked\s*heels?|עקב\s*רחב)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.065;
+  else if (has(/(?:^|[^\p{L}\p{N}])(?:heels?|heeled|high.?heel(?:ed|s)?|pumps?|courts?|talons?|tac[oó]n(?:es)?|tacc(?:o|hi)|abs[aä]tz(?:e)?|каблук\p{L}*|[הו]?עקב(?:ים)?|كعب)(?=$|[^\p{L}\p{N}])|高跟|ヒール|하이힐/iu)) heelHeight = 0.085;
   // Flat platform sandals/shoes elevate the entire sole (soleThickness) without tilting the heel above the forefoot.
 
   if (Number.isFinite(explicitHeel) && explicitHeel > 0) {
@@ -186,8 +186,8 @@ export function resolveFootwearSpec(garment) {
   if ((isBoot || isAnkleBoot) && heelHeight === 0) heelHeight = 0.028;
   else if (isLoaferOrOxford && heelHeight === 0) heelHeight = 0.018;
 
-  const heelStyle = (faSole === 'stiletto' || has(/stiletto|סטילטו|kitten/)) ? 'stiletto'
-    : (faSole === 'wedge' || has(/wedge|טריז/)) ? 'wedge'
+  const heelStyle = (faSole === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:stilettos?|[הו]?סטילטו|kitten)(?=$|[^\p{L}\p{N}])/iu)) ? 'stiletto'
+    : (faSole === 'wedge' || has(/(?:^|[^\p{L}\p{N}])(?:wedges?|[הו]?טריז)(?=$|[^\p{L}\p{N}])/iu)) ? 'wedge'
       : isPlatform ? 'platform'
         : 'block';
 
@@ -241,6 +241,21 @@ export function resolveFootwearSpec(garment) {
     has(/(?:^|[^\p{L}\p{N}])(?:buckles?|buckled|[הו]?(?:אבזם|אבזמים))(?=$|[^\p{L}\p{N}])/iu);
   const isFlipFlop = faSil === 'thong_flipflop' || has(/(?:^|[^\p{L}\p{N}])(?:flip[-_\s]*flops?|thongs?|tong|chanclas?|[הו]?(?:כפכף\s*אצבע|כפכפי\s*אצבע))(?=$|[^\p{L}\p{N}])/iu);
   const hasAnkleStrap = faBack === 'ankle_strap' || faSil === 'ankle_strap' || has(/(?:^|[^\p{L}\p{N}])(?:ankle[-_\s]*straps?|strappy|[הו]?(?:רצועת\s*קרסול|רצועה\s*בקרסול))(?=$|[^\p{L}\p{N}])/iu);
+  const hasExplicitNoHardware = faHw.includes('none') || has(/(?:^|[^\p{L}\p{N}])(?:no\s*buckle|buckleless|slip[-\s]*on|lace[-\s]*up|tie[-\s]*up|wrap[-\s]*around|ללא\s*אבזם|קשירה)(?=$|[^\p{L}\p{N}])/iu);
+
+  const isPeepToe = has(/(?:^|[^\p{L}\p{N}])(?:peep[-\s]*toe|open[-\s]*toe|פיפ\s*טואו|בוהן\s*פתוחה|bout\s*ouvert|boca\s*de\s*pez)(?=$|[^\p{L}\p{N}])/iu);
+  const isSlingback = faBack === 'slingback' || faSil === 'slingback' || has(/(?:^|[^\p{L}\p{N}])(?:slingbacks?|sling[-\s]*backs?|סלינגבק|עקב\s*פתוח|עקב\s*רצועה)(?=$|[^\p{L}\p{N}])/iu);
+  const isMaryJane = has(/(?:^|[^\p{L}\p{N}])(?:mary[-\s]*janes?|מרי\s*ג['’׳]?יין)(?=$|[^\p{L}\p{N}])/iu);
+  const isPointedExplicit = has(/(?:^|[^\p{L}\p{N}])(?:pointed[-\s]*toe|pointy|almond[-\s]*toe|מחודד\p{L}*|שפיץ|pointu\p{L}*|puntiagud\p{L}*|spitz\p{L}*|остронос\p{L}*|尖头|ポインテッド)(?=$|[^\p{L}\p{N}])/iu);
+  const isSquareExplicit = has(/(?:^|[^\p{L}\p{N}])(?:square[-\s]*toe|chisel[-\s]*toe|מרובע\p{L}*|קצה\s*מרובע|bout\s*carr[ée]|cuadrad\p{L}*|квадрат\p{L}*|方头|スクエア)(?=$|[^\p{L}\p{N}])/iu);
+  const isRoundExplicit = has(/(?:^|[^\p{L}\p{N}])(?:round[-\s]*toe|עגול\p{L}*|קצה\s*עגול|bout\s*rond|redond\p{L}*|кругл\p{L}*|圆头)(?=$|[^\p{L}\p{N}])/iu);
+  const isPointedImplicit = !isSandal && (heelStyle === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:pumps?|court\s*shoes?)(?=$|[^\p{L}\p{N}])/iu));
+  const isRoundImplicit = has(/(?:^|[^\p{L}\p{N}])(?:ballet|ballerina|mary[-\s]*janes?|בלרינה)(?=$|[^\p{L}\p{N}])/iu);
+  const toeShape = (fa?.toe_style === 'square' || (isSquareExplicit && !isRoundExplicit))
+    ? 'square'
+    : (fa?.toe_style === 'pointed' || isPointedExplicit || (isPointedImplicit && !isRoundExplicit && !isRoundImplicit && !isSquareExplicit))
+      ? 'pointed'
+      : 'round';
 
   let sandalStyle = null;
   if (kind === 'sandal') {
@@ -260,9 +275,14 @@ export function resolveFootwearSpec(garment) {
     hasRingHardware,
     hasStuds,
     hasBuckle,
+    hasExplicitNoHardware,
     hardwareTone: hasStuds && !hasRingHardware && !hasBuckle ? 'brass' : 'silver',
     isFlipFlop,
     hasAnkleStrap,
+    isPeepToe,
+    isSlingback,
+    isMaryJane,
+    toeShape,
     heelHeight,
     heelStyle,
     collar,
@@ -1188,8 +1208,9 @@ export function createFittedFootwearGeometry({ isMale = false, spec, layout } = 
 }
 
 /**
- * Builds the heel posts (or wedge / platform blocks) for heeled footwear in the posed,
- * lifted local frame. Returns null for flat footwear without heel elevation.
+ * Builds sculpted heel pillars (slender curved stilettos, rounded block heels, or
+ * contoured arch-hugging wedges) for heeled footwear in the posed, lifted local frame.
+ * Returns null for flat footwear without heel elevation.
  */
 export function createHeelGeometry({ isMale = false, spec, pose } = {}) {
   if (!pose?.active || !spec || spec.heelHeight < 0.02 || spec.heelStyle === 'platform') return null;
@@ -1203,8 +1224,12 @@ export function createHeelGeometry({ isMale = false, spec, pose } = {}) {
   const a = pose.anatomy;
   const floorY = -pose.groupLift;
   const verts = [];
+  const uvs = [];
   const indices = [];
   const p = { x: 0, y: 0, z: 0 };
+  const pArch = { x: 0, y: 0, z: 0 };
+
+  const nRadial = 16;
 
   [-1, 1].forEach((side) => {
     const prof = sampleProfile(a.profile, 'z', a.heelContactZ);
@@ -1213,39 +1238,161 @@ export function createHeelGeometry({ isMale = false, spec, pose } = {}) {
     poseFootPoint(cx, -spec.soleThickness, a.heelContactZ, pose, p);
     const topY = p.y;
     const topZ = p.z;
-    if (topY - floorY < 0.01) return;
+    const spanY = topY - floorY;
+    if (spanY < 0.01) return;
 
     const isStiletto = spec.heelStyle === 'stiletto';
-    const isWedge = spec.heelStyle === 'wedge' || spec.heelStyle === 'platform';
-    const topHalfW = isWedge ? 0.032 : isStiletto ? 0.018 : 0.024;
-    const topHalfD = isWedge ? 0.032 : isStiletto ? 0.018 : 0.024;
-    const botHalfW = isWedge ? 0.030 : isStiletto ? 0.006 : 0.019;
-    const botHalfD = isWedge ? 0.036 : isStiletto ? 0.006 : 0.019;
-    // Wedges extend forward toward the arch
-    const fwd = isWedge ? 0.055 : 0;
-    const base = verts.length / 3;
-    const box = [
-      [cx - topHalfW, topY, topZ - topHalfD], [cx + topHalfW, topY, topZ - topHalfD],
-      [cx + topHalfW, topY, topZ + topHalfD + fwd], [cx - topHalfW, topY, topZ + topHalfD + fwd],
-      [cx - botHalfW, floorY, topZ - botHalfD], [cx + botHalfW, floorY, topZ - botHalfD],
-      [cx + botHalfW, floorY, topZ + botHalfD + fwd], [cx - botHalfW, floorY, topZ + botHalfD + fwd],
-    ];
-    box.forEach((v) => verts.push(...v));
-    const faces = [
-      [0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0],
-    ];
-    faces.forEach(([q0, q1, q2, q3]) => {
-      indices.push(base + q0, base + q1, base + q2, base + q0, base + q2, base + q3);
-    });
+    const isWedge = spec.heelStyle === 'wedge';
+    const isKitten = isStiletto && spec.heelHeight <= 0.056;
+
+    if (isWedge) {
+      // Sculpted wedge sole hugging the posed outsole from rear heel forward to midfoot/ball arch
+      const zArchLocal = lerp(a.heelContactZ, a.ballZ, 0.92);
+      poseFootPoint(cx, -spec.soleThickness, zArchLocal, pose, pArch);
+      const profArch = sampleProfile(a.profile, 'z', zArchLocal);
+      const archHalfW = Math.max(0.026, (profArch.x1 - profArch.x0) * 0.48);
+      const heelHalfW = Math.max(0.025, (prof.x1 - prof.x0) * 0.46);
+
+      const nRows = 5;
+      const stride = nRadial + 1;
+      const base = verts.length / 3;
+      const rearZTop = topZ - 0.024;
+      const frontZTop = pArch.z;
+      const rearZBot = topZ - 0.017;
+      const frontZBot = lerp(topZ + 0.025, pArch.z, 0.62);
+
+      for (let r = 0; r <= nRows; r++) {
+        const vT = r / nRows; // 0 = floor base, 1 = top outsole seat
+        const yEdgeFront = lerp(floorY, pArch.y + 0.004, vT);
+        const yEdgeBack = lerp(floorY, topY + 0.004, vT);
+        const zBack = lerp(rearZBot, rearZTop, Math.pow(vT, 0.85));
+        const zFront = lerp(frontZBot, frontZTop, Math.pow(vT, 1.35));
+        const hw = lerp(heelHalfW * 0.90, Math.max(heelHalfW, archHalfW), vT);
+        for (let c = 0; c <= nRadial; c++) {
+          const th = (c / nRadial) * Math.PI * 2;
+          const sinT = Math.sin(th);
+          const cosT = Math.cos(th);
+          const zNorm = cosT * 0.5 + 0.5; // 0 = rear heel, 1 = front arch
+          const x = cx + sinT * hw * (0.94 + 0.06 * zNorm);
+          const z = lerp(zBack, zFront, zNorm);
+          const y = lerp(yEdgeBack, yEdgeFront, zNorm);
+          verts.push(x, y, z);
+          uvs.push(lerp(0.25, 0.75, c / nRadial), lerp(0.15, 0.85, vT));
+        }
+      }
+      for (let r = 0; r < nRows; r++) {
+        for (let c = 0; c < nRadial; c++) {
+          const v0 = base + r * stride + c;
+          const v1 = v0 + 1;
+          const v2 = v0 + stride;
+          const v3 = v2 + 1;
+          indices.push(v0, v1, v2, v1, v3, v2);
+        }
+      }
+      const botCenter = verts.length / 3;
+      verts.push(cx, floorY, (rearZBot + frontZBot) * 0.5);
+      uvs.push(0.5, 0.2);
+      for (let c = 0; c < nRadial; c++) {
+        indices.push(botCenter, base + c + 1, base + c);
+      }
+      const topRowBase = base + nRows * stride;
+      const topCenter = verts.length / 3;
+      verts.push(cx, (topY + pArch.y) * 0.5 + 0.004, (rearZTop + frontZTop) * 0.5);
+      uvs.push(0.5, 0.8);
+      for (let c = 0; c < nRadial; c++) {
+        indices.push(topCenter, topRowBase + c, topRowBase + c + 1);
+      }
+      return;
+    }
+
+    // Sculpted multi-ring Stiletto / Kitten / Rounded-Block heel post
+    const tSteps = isStiletto ? [0, 0.14, 0.34, 0.60, 0.85, 1.0] : [0, 0.32, 0.72, 1.0];
+    const nRows = tSteps.length - 1;
+    const stride = nRadial + 1;
+    const sideStart = verts.length / 3;
+
+    const topSeatY = topY + 0.005;
+    const tipZShift = isKitten ? -0.004 : isStiletto ? -0.001 : 0.000;
+
+    for (let r = 0; r <= nRows; r++) {
+      const t = tSteps[r]; // 0 = floor tip -> 1 = outsole seat
+      const y = lerp(floorY, topSeatY, t);
+      const tFromTop = 1 - t;
+      let rx;
+      let rz;
+      let zOffset;
+      let squircleExp;
+
+      if (isStiletto) {
+        const flare = Math.pow(Math.max(0, 1 - tFromTop / 0.42), 2.1);
+        const rTip = isKitten ? 0.0048 : 0.0041;
+        rx = lerp(rTip, isKitten ? 0.0125 : 0.0140, flare);
+        rz = lerp(rTip * 1.08, isKitten ? 0.0145 : 0.0165, flare);
+        zOffset = lerp(tipZShift, 0.003, flare);
+        squircleExp = 1.0;
+      } else {
+        rx = lerp(0.0175, 0.0225, Math.pow(t, 0.8));
+        rz = lerp(0.0195, 0.0245, Math.pow(t, 0.8));
+        zOffset = lerp(-0.001, 0.002, t);
+        squircleExp = 0.72;
+      }
+
+      for (let c = 0; c <= nRadial; c++) {
+        const th = (c / nRadial) * Math.PI * 2;
+        const sinT = Math.sin(th);
+        const cosT = Math.cos(th);
+        const xDir = squircleExp === 1 ? sinT : Math.sign(sinT) * Math.pow(Math.abs(sinT), squircleExp);
+        const zDir = squircleExp === 1 ? cosT : Math.sign(cosT) * Math.pow(Math.abs(cosT), squircleExp);
+        verts.push(cx + xDir * rx, y, topZ + zOffset + zDir * rz);
+        uvs.push(lerp(0.25, 0.75, c / nRadial), lerp(0.15, 0.85, t));
+      }
+    }
+
+    for (let r = 0; r < nRows; r++) {
+      for (let c = 0; c < nRadial; c++) {
+        const v0 = sideStart + r * stride + c;
+        const v1 = v0 + 1;
+        const v2 = v0 + stride;
+        const v3 = v2 + 1;
+        indices.push(v0, v1, v2, v1, v3, v2);
+      }
+    }
+
+    const botCapRing = verts.length / 3;
+    for (let c = 0; c <= nRadial; c++) {
+      const src = (sideStart + c) * 3;
+      verts.push(verts[src], verts[src + 1], verts[src + 2]);
+      uvs.push(0.5, 0.2);
+    }
+    const botCenter = verts.length / 3;
+    verts.push(cx, floorY, topZ + tipZShift);
+    uvs.push(0.5, 0.2);
+    for (let c = 0; c < nRadial; c++) {
+      indices.push(botCenter, botCapRing + c + 1, botCapRing + c);
+    }
+
+    const topCapRing = verts.length / 3;
+    const topSrcStart = sideStart + nRows * stride;
+    for (let c = 0; c <= nRadial; c++) {
+      const src = (topSrcStart + c) * 3;
+      verts.push(verts[src], verts[src + 1], verts[src + 2]);
+      uvs.push(0.5, 0.8);
+    }
+    const topCenter = verts.length / 3;
+    verts.push(cx, topSeatY, topZ + 0.002);
+    uvs.push(0.5, 0.8);
+    for (let c = 0; c < nRadial; c++) {
+      indices.push(topCenter, topCapRing + c, topCapRing + c + 1);
+    }
   });
 
   if (verts.length === 0) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
-  const flat = geo.toNonIndexed();
-  flat.computeVertexNormals();
-  return flat;
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**

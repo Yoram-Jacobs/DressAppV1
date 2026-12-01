@@ -4,9 +4,12 @@ import {
   createRealisticFootwearGeometry,
   getFootAnatomy,
   normalizeFlatFootwearSpec,
+  normalizeFootwearSpecWithLayout,
 } from '@/lib/footwearBuilder3D';
 import {
+  computeFootPose,
   createFootwearHardwareGeometry,
+  createHeelGeometry,
   resolveFootwearSpec,
 } from '@/lib/footwearFitting';
 import {
@@ -700,5 +703,104 @@ describe('createRealisticFootwearGeometry', () => {
     const r = parseInt(layout.footbedColor.slice(1, 3), 16);
     const b = parseInt(layout.footbedColor.slice(5, 7), 16);
     expect(r).toBeGreaterThan(b + 30);
+  });
+
+  test('routes plural Black Suede Heeled Sandals & multilingual footwear accurately without collapsing into pumps', () => {
+    const blackSandals = resolveFootwearSpec({
+      name: 'Black Suede Heeled Sandals',
+      category: 'Footwear',
+      caption: 'Elegant black suede heeled sandals featuring delicate straps and slim stiletto heels.',
+    });
+    expect(blackSandals.kind).toBe('sandal');
+    expect(blackSandals.sandalStyle).toBe('ankle_strap');
+    expect(blackSandals.heelStyle).toBe('stiletto');
+    expect(blackSandals.heelHeight).toBeGreaterThanOrEqual(0.08);
+
+    const recipe = resolveSandalRecipe(blackSandals, {});
+    expect(recipe.forefootStrap).toBe('single_band');
+    expect(recipe.backStyle).toBe('ankle_strap');
+    expect(recipe.hardware).toContain('ankle_buckle');
+
+    const pose = computeFootPose(false, blackSandals.heelHeight, blackSandals.soleThickness);
+    const heelGeo = createHeelGeometry({ isMale: false, spec: blackSandals, pose });
+    assertValidGeometry(heelGeo);
+    // Multi-ring sculpted stiletto has smooth radial geometry (> 48 triangles) rather than a 4-corner cube
+    expect(heelGeo.index.count / 3).toBeGreaterThan(100);
+    heelGeo.dispose?.();
+
+    const hwGeo = createFootwearHardwareGeometry({ isMale: false, spec: blackSandals, layout: {}, pose });
+    assertValidGeometry(hwGeo);
+    hwGeo.dispose?.();
+
+    expect(resolveFootwearSpec({ name: 'סנדלי עקב סטילטו' }).kind).toBe('sandal');
+    expect(resolveFootwearSpec({ name: 'Sandalias de tacón alto' }).kind).toBe('sandal');
+    expect(resolveFootwearSpec({ name: 'Stiletto Pumps' }).kind).toBe('heel');
+    expect(resolveFootwearSpec({ name: 'Stiletto Pumps' }).toeShape).toBe('pointed');
+    expect(resolveFootwearSpec({ name: 'Burgundy Square-Toe Mary Jane Flats' })).toMatchObject({
+      kind: 'flat',
+      toeShape: 'square',
+      isMaryJane: true,
+    });
+    expect(resolveFootwearSpec({ name: 'Cream Suede Peep-Toe Slingback Heels' })).toMatchObject({
+      kind: 'heel',
+      isPeepToe: true,
+      isSlingback: true,
+    });
+  });
+
+  test('builds valid sculpted low-cut pumps, slingbacks, Mary Janes, wedges & detects 3/4 heel silhouette', () => {
+    const courtCases = [
+      { name: 'Red Patent Pointed-Toe Stiletto Pumps', category: 'Footwear' },
+      { name: 'Cream Suede Peep-Toe Slingback Heels', category: 'Footwear' },
+      { name: 'Burgundy Square-Toe Mary Jane Flats', category: 'Footwear' },
+    ];
+    for (const item of courtCases) {
+      const spec = resolveFootwearSpec(item);
+      const geo = createRealisticFootwearGeometry({ isMale: false, spec, layout: null, standalone: false });
+      assertValidGeometry(geo);
+      expect(geo.userData?.hasSculptedOpenCollar).toBe(true);
+      geo.dispose?.();
+    }
+
+    const wedgeSpec = resolveFootwearSpec({
+      name: 'Tan Suede Wedge Sandals',
+      footwear_anatomy: { silhouette: 'wedge_sandal', sole_type: 'wedge', heel_height_cm: 8 },
+    });
+    const wedgePose = computeFootPose(false, wedgeSpec.heelHeight, wedgeSpec.soleThickness);
+    const wedgeHeel = createHeelGeometry({ isMale: false, spec: wedgeSpec, pose: wedgePose });
+    assertValidGeometry(wedgeHeel);
+    wedgeHeel.dispose?.();
+
+    // Side-angled heeled sandal cutout with open dorsal instep window and narrow stiletto heel stem
+    const w = 280;
+    const h = 160;
+    const sideSandalBuf = makeImageBuffer(w, h, (x, y) => {
+      const ny = (y - 16) / 128;
+      const nx = (x - 20) / 240;
+      if (ny < 0 || ny > 1 || nx < 0 || nx > 1) return [0, 0, 0, 0];
+      if (ny >= 0.04 && ny <= 0.18 && nx >= 0.68 && nx <= 0.92) {
+        if (!(ny > 0.07 && ny < 0.15 && nx > 0.72 && nx < 0.88)) return [30, 30, 35, 255];
+      }
+      if (ny > 0.14 && ny <= 0.56 && nx >= 0.74 && nx <= 0.90) return [30, 30, 35, 255];
+      // Curved insole shank connecting forefoot sole smoothly up into the heel seat
+      if (nx >= 0.44 && nx <= 0.80) {
+        const tArch = (nx - 0.44) / 0.36;
+        const yArch = 0.84 - tArch * 0.30;
+        if (Math.abs(ny - yArch) <= 0.045) return [30, 30, 35, 255];
+      }
+      if (ny > 0.56 && ny <= 0.96 && nx >= 0.80 && nx <= 0.85) return [30, 30, 35, 255];
+      if (ny >= 0.78 && ny <= 0.94 && nx >= 0.04 && nx <= 0.48) return [30, 30, 35, 255];
+      if (ny >= 0.66 && ny <= 0.76 && nx >= 0.14 && nx <= 0.36) return [30, 30, 35, 255];
+      return [0, 0, 0, 0];
+    });
+    const photoLayout = extractShoePhotoLayout(sideSandalBuf, w, h);
+    expect(photoLayout.mode).toBe('side');
+    expect(photoLayout.detectedHeelStyle).toBe('stiletto');
+    expect(photoLayout.isOpenSandalCut).toBe(true);
+    expect(photoLayout.hasAnkleStrap).toBe(true);
+
+    const inferred = normalizeFootwearSpecWithLayout(resolveFootwearSpec({ name: 'Black Footwear', category: 'Footwear' }), photoLayout, 'Black Footwear');
+    expect(inferred.kind).toBe('sandal');
+    expect(inferred.heelStyle).toBe('stiletto');
   });
 });
