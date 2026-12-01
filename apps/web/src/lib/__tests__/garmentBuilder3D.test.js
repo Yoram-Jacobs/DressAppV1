@@ -306,4 +306,114 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(beret.boundingBox.max.y).toBeGreaterThan(1.69); // clears female hair crown (1.690)
     expect(beanie.userData.hatKind).toBe('beanie');
   });
+
+  test('tucked male crew tee stays inside jeans waistband without false v-neck or scapula exposure', () => {
+    const crewMask = makeSyntheticMask({
+      nx: 60,
+      ny: 60,
+      runsAtFrac: (f, nx) => {
+        if (f < 0.08 || f > 0.92) return [];
+        if (f < 0.16) {
+          // Shallow rounded crew neck gap (~0.08 depth)
+          const gap = Math.max(0, (0.16 - f) / 0.08) * nx * 0.14;
+          return [[nx * 0.15, nx * 0.5 - gap], [nx * 0.5 + gap, nx * 0.85]];
+        }
+        return [[nx * 0.22, nx * 0.78]];
+      },
+    });
+    const prof = extractApparelSilhouetteProfile({
+      shellMask: crewMask,
+      aspect: 0.95,
+      rawSlot: 'top',
+      garmentText: 'beige short sleeve crew tshirt',
+    });
+    expect(prof.detectedNeckline).not.toBe('v_neck');
+
+    const topGeo = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 0.45,
+      hasBottom: true,
+      isTucked: true,
+      layerOffset: 0.009,
+      garmentText: 'beige short sleeve crew tshirt',
+      shellMask: crewMask,
+    });
+    const botGeo = createRealisticBottomGeometry({
+      isMale: true,
+      isSkirt: false,
+      isShorts: false,
+      yTop: 1.08,
+      yHem: 0.11,
+      layerOffset: 0.009,
+      hasBootShoe: true,
+      bootCollarY: 0.40,
+      garmentText: 'black straight jeans',
+    });
+
+    const maxExtentAtY = (geo, yMin, yMax) => {
+      const p = geo.attributes.position;
+      let maxX = 0; let minZ = Infinity; let maxZ = -Infinity;
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i);
+        if (y >= yMin && y <= yMax) {
+          maxX = Math.max(maxX, Math.abs(p.getX(i)));
+          minZ = Math.min(minZ, p.getZ(i));
+          maxZ = Math.max(maxZ, p.getZ(i));
+        }
+      }
+      return { maxX, minZ, maxZ };
+    };
+
+    const topWaist = maxExtentAtY(topGeo, 1.06, 1.08);
+    const botWaist = maxExtentAtY(botGeo, 1.055, 1.082);
+    expect(topWaist.maxX).toBeLessThan(botWaist.maxX);
+    expect(topWaist.maxZ).toBeLessThan(botWaist.maxZ);
+    expect(topWaist.minZ).toBeGreaterThan(botWaist.minZ);
+
+    // Back scapula clearance (y = 1.32..1.44): clears male back depth (< -0.116)
+    const backScap = maxExtentAtY(topGeo, 1.32, 1.44);
+    expect(backScap.minZ).toBeLessThan(-0.116);
+  });
+
+  test('jeans overlap pelvis-to-thigh cleanly and tuck inside tall boots while wide trousers drape outside', () => {
+    const straightJeans = createRealisticBottomGeometry({
+      isMale: true,
+      isSkirt: false,
+      isShorts: false,
+      yTop: 1.08,
+      yHem: 0.11,
+      layerOffset: 0.009,
+      hasBootShoe: true,
+      bootCollarY: 0.40,
+      garmentText: 'black straight jeans',
+    });
+    const widePants = createRealisticBottomGeometry({
+      isMale: false,
+      isSkirt: false,
+      isShorts: false,
+      yTop: 1.05,
+      yHem: 0.10,
+      layerOffset: 0.010,
+      hasBootShoe: true,
+      bootCollarY: 0.40,
+      garmentText: 'wide palazzo trousers',
+      fitProfile: { fit: 'loose' },
+    });
+
+    // Crotch saddle bridge closes perineum below y=0.84 (no vertical open gap)
+    const pS = straightJeans.attributes.position;
+    let hasCrotchBridge = false;
+    for (let i = 0; i < pS.count; i++) {
+      const x = Math.abs(pS.getX(i)); const y = pS.getY(i);
+      if (x < 0.04 && y >= 0.805 && y <= 0.845) hasCrotchBridge = true;
+    }
+    expect(hasCrotchBridge).toBe(true);
+    // Straight jeans end/tuck inside tall boot collar instead of poking outside calf at y=0.32
+    expect(straightJeans.boundingBox.min.y).toBeGreaterThanOrEqual(0.28);
+
+    const wideCalfW = measureWidthAtYBand(widePants, 0.32);
+    const straightCalfW = measureWidthAtYBand(straightJeans, 0.32);
+    expect(wideCalfW).toBeGreaterThan(straightCalfW + 0.06);
+  });
 });

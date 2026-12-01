@@ -222,9 +222,10 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
         continue;
       }
       if (y < 0.088) {
-        // Gently ease covered boot foot vertically without shifting Z forward or cramping X
+        // Gently ease covered boot foot vertically (keeping dorsal instep below bootBallY) without Z-shift
+        const bootVampMaxY = z > (isMale ? 0.04 : 0.08) ? 0.046 : 0.056;
         arr[idx] = cx + (x - cx) * 0.84;
-        arr[idx + 1] = Math.min(y, 0.056);
+        arr[idx + 1] = Math.min(y, bootVampMaxY);
         continue;
       }
       // For ankle boots & tall boots: retract calf / lower leg skin within the boot shaft
@@ -297,6 +298,9 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
         }
         arr[idx] = cx + (x - cx) * (1 - shrinkX * w);
         arr[idx + 2] = cz + (z - cz) * (1 - shrinkZ * w);
+        if (y >= 0.79 && y <= 0.86 && absX < 0.055) {
+          arr[idx + 1] = y + (Math.max(y, 0.838) - y) * w;
+        }
       }
     }
   }

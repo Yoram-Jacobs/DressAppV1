@@ -846,4 +846,25 @@ describe('createRealisticFootwearGeometry', () => {
     expect(otkGeo.boundingBox.max.y).toBeGreaterThan(0.58);
     otkGeo.dispose?.();
   });
+
+  test('male tall boot vamp clears retracted dorsum across ball and toe box without instep pokes', () => {
+    const bootGeo = createRealisticFootwearGeometry({
+      isMale: true,
+      spec: { kind: 'boot', collar: 0.40, heelHeight: 0, toeShape: 'round' },
+      standalone: false,
+    });
+    assertValidGeometry(bootGeo);
+    const pos = bootGeo.attributes.position;
+    let vampYAtBall = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i);
+      const y = pos.getY(i);
+      if (pos.getX(i) > 0.08 && z >= 0.085 && z <= 0.125 && y < 0.14) {
+        vampYAtBall = Math.max(vampYAtBall, y);
+      }
+    }
+    // Must stay clearly above retracted forefoot dorsum (~0.046m)
+    expect(vampYAtBall).toBeGreaterThan(0.056);
+    bootGeo.dispose?.();
+  });
 });

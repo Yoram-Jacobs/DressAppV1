@@ -1115,6 +1115,8 @@ export default function DressingRoom3D({
                               hasOuterwear={hasOuterwear}
                               hasBottom={coveredZones.hasBottom}
                               hasTop={coveredZones.hasTop}
+                              shoeKind={coveredZones.shoeKind}
+                              shoeCollar={coveredZones.shoeCollar}
                               morphInfluences={morphInfluences}
                               footPose={footPose}
                               showAvatar={showAvatar}

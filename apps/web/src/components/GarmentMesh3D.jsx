@@ -121,27 +121,32 @@ import {
 // ─── Anatomical Profiles Extracted from Avatar 3D Meshes (Exact Metric Coordinates) ───
 
 export const TORSO_PROFILE_FEMALE = [
-  { y: 1.46, rx: 0.058, cz: 0.020, rz: 0.056, rzFront: 0.056, rzBack: 0.056 }, // Snug crew collar / neck base (prevents exposed shoulders)
-  { y: 1.42, rx: 0.190, cz: 0.015, rz: 0.078, rzFront: 0.082, rzBack: 0.072 }, // Shoulder line / clavicle (zMin=-0.045, zMax=+0.067)
-  { y: 1.36, rx: 0.212, cz: 0.020, rz: 0.104, rzFront: 0.112, rzBack: 0.090 }, // Upper chest / scapulae top (zMin=-0.063, zMax=+0.100)
-  { y: 1.25, rx: 0.202, cz: 0.052, rz: 0.126, rzFront: 0.132, rzBack: 0.112 }, // Bust peak & scapulae (zMin=-0.057, zMax=+0.170)
-  { y: 1.15, rx: 0.172, cz: 0.054, rz: 0.116, rzFront: 0.124, rzBack: 0.094 }, // Under-bust (zMin=-0.028, zMax=+0.165)
-  { y: 1.05, rx: 0.148, cz: 0.052, rz: 0.110, rzFront: 0.116, rzBack: 0.095 }, // Natural waist / belly (rx=0.148, natural proportion)
-  { y: 0.95, rx: 0.172, cz: 0.024, rz: 0.128, rzFront: 0.138, rzBack: 0.120 }, // Upper hips / lower belly (zMin=-0.101, zMax=+0.151)
-  { y: 0.82, rx: 0.186, cz: 0.016, rz: 0.118, rzFront: 0.124, rzBack: 0.114 }, // Pelvis / crotch (exact outer alignment with leg rx=0.186)
-  { y: 0.65, rx: 0.186, cz: 0.032, rz: 0.108, rzFront: 0.112, rzBack: 0.100 }, // Upper thigh flare (skirts/dresses)
+  { y: 1.46, rx: 0.058, cz: 0.020, rz: 0.056, rzFront: 0.056, rzBack: 0.056 },
+  { y: 1.42, rx: 0.168, cz: 0.012, rz: 0.072, rzFront: 0.074, rzBack: 0.070 },
+  { y: 1.36, rx: 0.175, cz: 0.018, rz: 0.090, rzFront: 0.094, rzBack: 0.086 },
+  { y: 1.32, rx: 0.172, cz: 0.026, rz: 0.096, rzFront: 0.098, rzBack: 0.094 },
+  { y: 1.25, rx: 0.168, cz: 0.050, rz: 0.124, rzFront: 0.130, rzBack: 0.110 },
+  { y: 1.15, rx: 0.136, cz: 0.054, rz: 0.110, rzFront: 0.118, rzBack: 0.090 },
+  { y: 1.05, rx: 0.136, cz: 0.052, rz: 0.106, rzFront: 0.112, rzBack: 0.092 },
+  { y: 0.95, rx: 0.168, cz: 0.024, rz: 0.126, rzFront: 0.134, rzBack: 0.116 },
+  { y: 0.82, rx: 0.186, cz: 0.016, rz: 0.118, rzFront: 0.124, rzBack: 0.114 },
+  { y: 0.65, rx: 0.186, cz: 0.032, rz: 0.108, rzFront: 0.112, rzBack: 0.100 },
 ];
 
 export const TORSO_PROFILE_MALE = [
-  { y: 1.52, rx: 0.068, cz: 0.016, rz: 0.065, rzFront: 0.065, rzBack: 0.065 }, // Snug crew collar / neck base (prevents exposed shoulders)
-  { y: 1.48, rx: 0.210, cz: 0.010, rz: 0.092, rzFront: 0.092, rzBack: 0.090 }, // Shoulder line / clavicle (covers clavicles completely)
-  { y: 1.42, rx: 0.232, cz: 0.013, rz: 0.115, rzFront: 0.118, rzBack: 0.112 }, // Shoulders / upper chest (aligned with avatar acromion)
-  { y: 1.30, rx: 0.214, cz: 0.027, rz: 0.130, rzFront: 0.132, rzBack: 0.128 }, // Chest / pecs peak & scapulae
-  { y: 1.18, rx: 0.176, cz: 0.036, rz: 0.116, rzFront: 0.118, rzBack: 0.112 }, // Rib cage / lumbar taper
-  { y: 1.08, rx: 0.154, cz: 0.044, rz: 0.106, rzFront: 0.106, rzBack: 0.106 }, // Natural waist (no pinched corset waist)
-  { y: 0.96, rx: 0.172, cz: 0.025, rz: 0.128, rzFront: 0.128, rzBack: 0.128 }, // Upper hips / glutes
-  { y: 0.86, rx: 0.184, cz: 0.018, rz: 0.116, rzFront: 0.116, rzBack: 0.116 }, // Pelvis / crotch (exact outer alignment with leg cx+r=0.184)
-  { y: 0.70, rx: 0.188, cz: 0.028, rz: 0.110, rzFront: 0.110, rzBack: 0.106 }, // Thigh flare
+  { y: 1.52, rx: 0.068, cz: 0.010, rz: 0.065, rzFront: 0.065, rzBack: 0.065 },
+  { y: 1.48, rx: 0.208, cz: 0.004, rz: 0.088, rzFront: 0.090, rzBack: 0.088 },
+  { y: 1.44, rx: 0.214, cz: 0.005, rz: 0.110, rzFront: 0.112, rzBack: 0.110 },
+  { y: 1.38, rx: 0.184, cz: 0.019, rz: 0.134, rzFront: 0.135, rzBack: 0.135 },
+  { y: 1.32, rx: 0.172, cz: 0.027, rz: 0.141, rzFront: 0.142, rzBack: 0.142 },
+  { y: 1.26, rx: 0.163, cz: 0.030, rz: 0.128, rzFront: 0.128, rzBack: 0.128 },
+  { y: 1.20, rx: 0.156, cz: 0.037, rz: 0.112, rzFront: 0.112, rzBack: 0.111 },
+  { y: 1.14, rx: 0.144, cz: 0.042, rz: 0.102, rzFront: 0.102, rzBack: 0.102 },
+  { y: 1.08, rx: 0.148, cz: 0.044, rz: 0.106, rzFront: 0.106, rzBack: 0.106 },
+  { y: 1.00, rx: 0.168, cz: 0.028, rz: 0.128, rzFront: 0.130, rzBack: 0.128 },
+  { y: 0.94, rx: 0.178, cz: 0.018, rz: 0.132, rzFront: 0.132, rzBack: 0.132 },
+  { y: 0.86, rx: 0.184, cz: 0.012, rz: 0.116, rzFront: 0.116, rzBack: 0.116 },
+  { y: 0.70, rx: 0.188, cz: 0.028, rz: 0.110, rzFront: 0.110, rzBack: 0.106 },
 ];
 
 export const LEG_PROFILE_FEMALE = [
@@ -5120,6 +5125,8 @@ export function GarmentMeshCore({
   hasOuterwear = false,
   hasBottom = false,
   hasTop = false,
+  shoeKind = null,
+  shoeCollar = 0,
   morphInfluences = null,
   footPose = null,
   showAvatar = true,
@@ -5239,7 +5246,7 @@ export function GarmentMeshCore({
       const isTucked = hasBottom && isTuckable;
       const layerOffset = ((hasOuterwear || isTucked) ? LAYER_COLLISION_OFFSETS.base_top : LAYER_COLLISION_OFFSETS.mid_layer) + rxShift;
 
-      return createRealisticTopGeometry({
+      const topGeo = createRealisticTopGeometry({
         isMale,
         isOuterwear: false,
         hasSleeves: !hasOuterwear && !isStraplessTop && (sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask)),
@@ -5259,9 +5266,14 @@ export function GarmentMeshCore({
         fitProfile,
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
+        topUvLayout,
         getTorsoSlice,
         getLegSlice,
       });
+      if (topGeo && topUvLayout && (topUvLayout.left || topUvLayout.right) && topGeo.attributes?.uv) {
+        remapTopTshirtSleeveUvs(topGeo.attributes.position, topGeo.attributes.uv, topUvLayout, topGeo);
+      }
+      return topGeo;
     }
 
     // 2. OUTERWEAR (Parametric Photo-Silhouette Blazers, Coats, Trenches, Cardigans & Hooded Outerwear)
@@ -5332,6 +5344,7 @@ export function GarmentMeshCore({
         shellFit?.lengthType === 'bermuda'
       );
 
+      const hasBootShoe = shoeKind === 'boot' || shoeKind === 'ankle_boot';
       return createRealisticBottomGeometry({
         isMale,
         isSkirt,
@@ -5345,6 +5358,8 @@ export function GarmentMeshCore({
         aspect,
         fitProfile,
         silhouetteProfile: apparelSilhouette,
+        hasBootShoe,
+        bootCollarY: hasBootShoe ? (Number(shoeCollar) || (shoeKind === 'boot' ? 0.40 : 0.15)) : 0,
         getTorsoSlice,
         getLegSlice,
       });
@@ -5417,7 +5432,7 @@ export function GarmentMeshCore({
       hasOuterwear,
       garmentText,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, gloveSpec, gloveLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, footwearSpec, shoeLayout, bagSpec, gloveSpec, gloveLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';

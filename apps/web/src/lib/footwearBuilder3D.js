@@ -1356,7 +1356,7 @@ export function shoeUVAnatomical(side, x, y, z, frame, layout, opts = {}) {
     const uShaft = lerp(uShaftBack, uShaftFront, frontShaftMask);
     // Gentle organic offset strictly on posterior calf/thigh keeps natural leather creases from forming rear ring bands.
     const diagOrganicShift = hasLocalPolar
-      ? smoothstep(-0.25, -0.85, opts.shaftCos) * 0.018 * Math.sin(opts.shaftSin * 2.0 + elev * 5.5)
+      ? (1 - smoothstep(-0.85, -0.25, opts.shaftCos)) * 0.018 * Math.sin(opts.shaftSin * 2.0 + elev * 5.5)
       : 0;
     const vShaft = clamp(lerp(0.16, 0.90, elev) + diagOrganicShift, 0.06, 0.94);
     uBoxNorm = lerp(uBoxNorm, uShaft, bootShaftBlend);
@@ -2144,20 +2144,20 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
   const computeCollarAndDorsalY = (z, sAbs /* 0 at center spine, 1 at sole wall */) => {
     if (isBootKind) {
       const throatZ = ankleZ + 0.030;
-      const throatPeakY = ankleY + (standalone ? 0.036 : 0.042);
-      const bootBallY = yWelt + 0.048;
-      const bootToeY = yWelt + 0.030;
+      const throatPeakY = ankleY + (standalone ? 0.038 : 0.048);
+      const bootBallY = yWelt + 0.066;
+      const bootToeY = yWelt + 0.036;
       if (z <= throatZ) {
         return throatPeakY;
       }
       if (z <= ballZ) {
-        // Smooth concave bow from the ankle throat into the horizontal forefoot vamp
+        // Smooth concave bow from the ankle throat into the raised forefoot vamp with full instep clearance
         const lt = clamp((z - throatZ) / Math.max(1e-4, ballZ - throatZ), 0, 1);
-        return lerp(bootBallY, throatPeakY, Math.pow(1 - lt, standalone ? 2.1 : 1.55));
+        return lerp(bootBallY, throatPeakY, Math.pow(1 - lt, standalone ? 1.85 : 1.25));
       }
       // Rounded convex toe box dome down to the toe tip
       const tt = clamp((z - ballZ) / Math.max(1e-4, zEnd - ballZ), 0, 1);
-      return lerp(bootBallY, bootToeY, Math.pow(tt, 1.55));
+      return lerp(bootBallY, bootToeY, Math.pow(tt, 1.45));
     }
 
     if (kind === 'flat' || kind === 'heel') {
@@ -2470,7 +2470,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     const alignShaftCenter = (yVal, sp) => {
       const tallBlend = kind === 'ankle_boot' ? 0.15 : smoothstep(0.14, 0.34, yVal);
       const spCx = side > 0 ? sp.cx : -sp.cx;
-      const ankleCz = Math.min(sp.cz, stSplit.z + 0.004 - (sp.rz + shaftOff));
+      const ankleCz = Math.min(sp.cz, stSplit.z + 0.018 - (sp.rz + shaftOff));
       return {
         cx: lerp(stSplit.cx, spCx, tallBlend),
         cz: lerp(ankleCz, sp.cz, kind === 'ankle_boot' ? 0 : smoothstep(0.14, 0.34, yVal)),
@@ -2573,8 +2573,8 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
 
         // Subtle anatomical heel counter roundness, front ankle clearance & natural asymmetric leather slouch drape
         const heelCup = Math.max(0, -Math.cos(th)) * Math.sin(vT * Math.PI) * (1 - vT) * 0.005;
-        const frontEaseAmp = standalone ? 0.008 : 0.022;
-        const frontAnkleEase = Math.max(0, Math.cos(th)) * Math.sin(Math.pow(vT, 0.65) * Math.PI) * frontEaseAmp;
+        const frontEaseAmp = standalone ? 0.008 : 0.018;
+        const frontAnkleEase = Math.max(0, Math.cos(th)) * Math.sin(vT * Math.PI) * smoothstep(0.0, 0.25, vT) * frontEaseAmp;
         z += frontAnkleEase - heelCup;
 
         if (kind === 'boot' && yEnd >= 0.34) {
