@@ -654,10 +654,12 @@ def is_short_sleeve_top(it: dict[str, Any], all_text: str = "") -> bool:
     if is_explicit_long:
         return False
 
-    # Outerwear & knitwear with full sleeves are not short-sleeve
-    if sub_cat in {"sweater", "hoodie", "cardigan", "jacket", "coat", "blazer", "trench", "parka", "overcoat"}:
+    # Outerwear & heavy mid-layers with full sleeves are not short-sleeve (unless explicitly tagged a t-shirt/tee/polo)
+    if sub_cat in {"sweater", "sweatshirt", "sweatshirts", "hoodie", "cardigan", "pullover", "fleece", "knitwear", "jacket", "coat", "blazer", "trench", "parka", "overcoat"}:
         return False
-    if any(w in title for w in ("sweater", "hoodie", "cardigan", "jacket", "coat", "blazer", "סוודר", "קפוצ'ון", "מעיל", "ז'קט")):
+    if sub_cat not in {"t-shirt", "tshirt", "tee", "polo", "tank_top", "tank", "crop_top", "camisole", "tube_top", "sleeveless"} and any(
+        w in title for w in ("sweater", "sweatshirt", "hoodie", "cardigan", "pullover", "fleece", "knitwear", "jacket", "coat", "blazer", "סוודר", "סווטשירט", "קפוצ'ון", "קרדיגן", "פליז", "סריג", "מעיל", "ז'קט", "ג'קט")
+    ):
         return False
 
     # 2. Inherently short-sleeved or sleeveless sub-categories (T-shirts, polos, tanks)
@@ -3087,6 +3089,26 @@ def build_closet_inventory_analysis(
     }
 
 
+def _resolve_qa_weather(
+    weather: dict[str, Any] | None,
+    advice_payload: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Resolve weather context from explicit dict or advice_payload['weather_summary'] (e.g. '15°C · light rain · City')."""
+    if isinstance(weather, dict) and (weather.get("temp_c") is not None or weather.get("condition") or weather.get("description")):
+        return weather
+    summary = str(advice_payload.get("weather_summary") or "").strip()
+    if not summary:
+        return None
+    m = re.search(r"(-?\d+(?:\.\d+)?)\s*°\s*[cC]?", summary)
+    if not m:
+        return None
+    return {
+        "temp_c": float(m.group(1)),
+        "description": summary,
+        "condition": summary,
+    }
+
+
 async def evaluate_and_authorize_outfit(
     *,
     user_text: str,
@@ -3095,6 +3117,7 @@ async def evaluate_and_authorize_outfit(
     user_profile: dict[str, Any] | None = None,
     axioms: list[Any] | None = None,
     recent_item_ids: set[str] | list[str] | None = None,
+    weather: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Execute complete Quality Assurance check on stylist outfit recommendations.
 
@@ -3108,11 +3131,14 @@ async def evaluate_and_authorize_outfit(
     if advice_payload.get("qa_authorized") is True:
         return advice_payload
 
+    effective_weather = _resolve_qa_weather(weather, advice_payload)
+
     if axioms is None:
         try:
             from app.services.fashion_rules_rag import retrieve_fashion_axioms
             axioms = retrieve_fashion_axioms(
                 user_profile=user_profile,
+                weather=effective_weather,
                 user_text=user_text,
                 closet_summary=all_closet_items,
                 top_k=4,
@@ -3767,6 +3793,85 @@ async def evaluate_and_authorize_outfit(
                     used_item_ids.add(new_id)
                     roles_present.add(essential_role)
                     replacements_made.append(f"Added missing {essential_role}: '{new_name}'")
+
+        # 3b. Thermal Layering & Rain Completeness Check:
+        # Never authorize a bare short-sleeve T-shirt / sleeveless top in cool or rainy weather
+        # without adding outerwear (coat/jacket/hoodie) or swapping to a warm top (sweater/sweatshirt).
+        if effective_weather is not None:
+            from app.services.thermal_comfort import (
+                is_rainy_weather,
+                is_sleeveless_or_short_tee,
+                is_sweat_or_knit_layer,
+                is_warm_or_long_sleeve_top,
+                requires_thermal_layering,
+            )
+            needs_layering, thermal_assessment = requires_thermal_layering(
+                effective_weather, occasion=user_text, user_text=user_text
+            )
+            if needs_layering and thermal_assessment is not None and "outerwear" not in roles_present:
+                is_rain = is_rainy_weather(effective_weather)
+                top_idx = next((idx for idx, it in enumerate(valid_items) if str(it.get("role") or "").lower() == "top"), None)
+                top_entry = valid_items[top_idx] if top_idx is not None else None
+                top_doc = closet_map.get(str(top_entry.get("closet_item_id") or "")) if top_entry else None
+                top_is_sweater = bool(top_doc and is_sweat_or_knit_layer(top_doc))
+                top_is_bare_short = bool(top_doc and is_sleeveless_or_short_tee(top_doc))
+
+                if is_rain or thermal_assessment.band == "cold_full" or "dress" in roles_present or top_is_bare_short or not top_is_sweater:
+                    ow_rep = find_best_garment_replacement(
+                        role="outerwear",
+                        all_closet_items=all_closet_items,
+                        user_text=user_text,
+                        user_gender=user_gender,
+                        exclude_item_ids=used_item_ids,
+                        axioms=axioms,
+                        recent_item_ids=recent_set,
+                        do_dont_negative_rules=do_dont_negative_rules,
+                        is_business_or_meeting=is_business_or_meeting,
+                    )
+                    if ow_rep:
+                        ow_id = str(ow_rep.get("id") or ow_rep.get("_id"))
+                        ow_name = ow_rep.get("title") or ow_rep.get("name")
+                        valid_items.append({
+                            "role": "outerwear",
+                            "name": ow_name,
+                            "description": ow_name,
+                            "closet_item_id": ow_id,
+                            "image_url": ow_rep.get("image_url") or ow_rep.get("clean_image_url"),
+                        })
+                        used_item_ids.add(ow_id)
+                        roles_present.add("outerwear")
+                        replacements_made.append(f"Added weather outerwear: '{ow_name}'")
+                    elif top_idx is not None and top_doc is not None and top_is_bare_short:
+                        warm_pool = [
+                            c for c in all_closet_items
+                            if norm_category(c.get("category")) != "top" or is_warm_or_long_sleeve_top(c)
+                        ]
+                        warm_rep = find_best_garment_replacement(
+                            role="top",
+                            all_closet_items=warm_pool,
+                            user_text=user_text,
+                            user_gender=user_gender,
+                            exclude_item_ids=used_item_ids,
+                            axioms=axioms,
+                            recent_item_ids=recent_set,
+                            do_dont_negative_rules=do_dont_negative_rules,
+                            is_business_or_meeting=is_business_or_meeting,
+                        )
+                        if warm_rep:
+                            w_id = str(warm_rep.get("id") or warm_rep.get("_id"))
+                            w_name = warm_rep.get("title") or warm_rep.get("name")
+                            valid_items[top_idx] = {
+                                "role": "top",
+                                "name": w_name,
+                                "description": w_name,
+                                "closet_item_id": w_id,
+                                "image_url": warm_rep.get("image_url") or warm_rep.get("clean_image_url"),
+                            }
+                            used_item_ids.add(w_id)
+                            replacements_made.append(f"Replaced short-sleeve top with warm layer: '{w_name}'")
+
+        _QA_ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "belt": 5, "headwear": 6, "glasses": 7, "bag": 8, "accessory": 9}
+        valid_items.sort(key=lambda it: _QA_ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
 
         # Sanitize item names and descriptions for target language
         for it in valid_items:

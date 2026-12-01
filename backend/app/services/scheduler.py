@@ -175,7 +175,20 @@ def _generate_fallback_advice(
         item_has_any_tag,
         calculate_garment_style_score,
         violates_description_pairing,
+        _description_mandates_short_sleeve,
+        _build_hydrated_item,
     )
+    from app.services.thermal_comfort import (
+        is_heavy_coat_garment,
+        is_rain_appropriate_outerwear,
+        is_rainy_weather,
+        is_sleeveless_garment,
+        is_sleeveless_or_short_tee,
+        is_sweat_or_knit_layer,
+        is_warm_or_long_sleeve_top,
+        requires_thermal_layering,
+    )
+    from app.services.stylist_qa_engine import is_shorts_garment
 
     clean_items = []
     for it in closet_items:
@@ -184,9 +197,13 @@ def _generate_fallback_advice(
             c.pop("_id")
         clean_items.append(c)
 
-    # Determine target season
-    target_season = None
-    if weather_ctx:
+    # Determine target season and thermal comfort assessment
+    needs_layering, thermal_assessment = requires_thermal_layering(
+        weather_ctx, occasion=style_dress_for or ""
+    )
+    is_rain = is_rainy_weather(weather_ctx)
+    target_season = thermal_assessment.target_season if thermal_assessment else None
+    if not target_season and weather_ctx:
         temp = weather_ctx.get("temp_c")
         if temp is not None:
             if temp >= 23:
@@ -208,6 +225,9 @@ def _generate_fallback_advice(
     if is_tags_filter and filter_tags:
         tagged_tops = [it for it in tops if item_has_any_tag(it, filter_tags)]
         if tagged_tops:
+            if needs_layering and not outerwear and not any(is_warm_or_long_sleeve_top(it) for it in tagged_tops):
+                tagged_ids = {it.get("id") for it in tagged_tops}
+                tagged_tops = tagged_tops + [it for it in tops if it.get("id") not in tagged_ids and is_warm_or_long_sleeve_top(it)]
             tops = tagged_tops
         tagged_bottoms = [it for it in bottoms if item_has_any_tag(it, filter_tags)]
         if tagged_bottoms:
@@ -215,11 +235,12 @@ def _generate_fallback_advice(
         tagged_shoes = [it for it in shoes if item_has_any_tag(it, filter_tags)]
         if tagged_shoes:
             shoes = tagged_shoes
-        # Non-essential categories cleared if no tagged items exist
+        # Non-essential categories cleared if no tagged items exist (preserving outerwear in cool/rainy weather)
         tagged_dresses = [it for it in dresses if item_has_any_tag(it, filter_tags)]
         dresses = tagged_dresses
         tagged_outerwear = [it for it in outerwear if item_has_any_tag(it, filter_tags)]
-        outerwear = tagged_outerwear
+        if tagged_outerwear or not needs_layering:
+            outerwear = tagged_outerwear
         tagged_accessories = [it for it in accessories if item_has_any_tag(it, filter_tags)]
         accessories = tagged_accessories
 
@@ -250,6 +271,22 @@ def _generate_fallback_advice(
         )
         if matches_season_func(it, target_season):
             score += 10
+        if thermal_assessment is not None:
+            it_cat = norm_category(it.get("category"))
+            if not thermal_assessment.shorts_allowed and is_shorts_garment(it):
+                score -= 800
+            elif not thermal_assessment.heavy_coat_allowed and is_heavy_coat_garment(it):
+                score -= 800
+            elif needs_layering:
+                if it_cat == "top":
+                    if is_sleeveless_garment(it) and thermal_assessment.activity_level != "high":
+                        score -= 600
+                    elif is_sweat_or_knit_layer(it):
+                        score += 40
+                    elif is_warm_or_long_sleeve_top(it):
+                        score += 25
+                elif it_cat == "outerwear":
+                    score += 35 if (is_rain and is_rain_appropriate_outerwear(it)) else 15
 
         cid = str(it.get("id") or "")
         days_ago = (recent_item_weights or {}).get(cid)
@@ -341,7 +378,23 @@ def _generate_fallback_advice(
         dc = str(top.get("dress_code") or "").lower()
         return any(w in title for w in ("button", "dress shirt", "collared", "blazer", "suit", "חולצה מכופתרת", "בלייזר", "חליפה")) or dc in ("business", "formal")
 
-    # 1. Two-Piece outfits (Top + Bottom + Shoes, with optional Accessory)
+    def _pick_outerwear_for(base_items: list[dict[str, Any]], used_ids: set[str]) -> dict[str, Any] | None:
+        if not needs_layering or not outerwear:
+            return None
+        cands = [o for o in outerwear if o.get("id") not in used_ids]
+        if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
+            light = [o for o in cands if not is_heavy_coat_garment(o)]
+            if light or not is_rain:
+                cands = light
+        if description:
+            compat = [o for o in cands if not violates_description_pairing(base_items + [o], description)]
+            if compat:
+                cands = compat
+        return cands[0] if cands else None
+
+    short_mandated = _description_mandates_short_sleeve(description)
+
+    # 1. Two-Piece outfits (Top + Bottom + Shoes, with optional Outerwear/Accessory)
     for top in tops:
         top_is_formal = is_formal_shirt_or_blazer(top)
         for bottom in bottoms:
@@ -356,6 +409,11 @@ def _generate_fallback_advice(
                 if chosen_shoe:
                     used_ids.add(chosen_shoe.get("id"))
 
+                base_combo = [x for x in (top, bottom, chosen_shoe) if x]
+                chosen_ow = _pick_outerwear_for(base_combo, used_ids)
+                if chosen_ow:
+                    used_ids.add(chosen_ow.get("id"))
+
                 # Only pick accessories that don't clash (e.g. no neckties on casual T-shirts/shorts)
                 outfit_accs = [
                     a for a in accessories
@@ -363,11 +421,19 @@ def _generate_fallback_advice(
                 ]
                 chosen_acc = outfit_accs[0] if outfit_accs else None
 
+                # Thermal guard: heavily penalize bare short-sleeve/sleeveless top without outerwear or warm top in cool/rainy weather
+                bare_top_penalty = 0
+                if needs_layering and not chosen_ow and is_sleeveless_or_short_tee(top):
+                    if not (short_mandated and not is_sleeveless_garment(top)):
+                        bare_top_penalty = 500
+
                 score = (
                     score_item(top)
                     + score_item(bottom)
                     + (score_item(chosen_shoe) if chosen_shoe else 0)
+                    + (score_item(chosen_ow) if chosen_ow else 0)
                     + (score_item(chosen_acc) if chosen_acc else 0)
+                    - bare_top_penalty
                 )
                 top_clean = top.get("clean_image_url") or top.get("reconstructed_image_url") or top.get("cutout_url") or top.get("thumbnail_data_url") or top.get("image_url")
                 bottom_clean = bottom.get("clean_image_url") or bottom.get("reconstructed_image_url") or bottom.get("cutout_url") or bottom.get("thumbnail_data_url") or bottom.get("image_url")
@@ -387,7 +453,10 @@ def _generate_fallback_advice(
                         "id": top.get("id"),
                         "closet_item_id": top.get("id")
                     },
-                    {
+                ]
+                if chosen_ow:
+                    items.append(_build_hydrated_item(chosen_ow, "outerwear"))
+                items.append({
                         "role": "bottom",
                         "category": bottom.get("category") or "Bottom",
                         "sub_category": bottom.get("sub_category") or bottom.get("item_type") or "",
@@ -400,8 +469,7 @@ def _generate_fallback_advice(
                         "thumbnail_data_url": bottom.get("thumbnail_data_url") or bottom_clean,
                         "id": bottom.get("id"),
                         "closet_item_id": bottom.get("id")
-                    },
-                ]
+                    })
                 if chosen_shoe:
                     shoe_clean = chosen_shoe.get("clean_image_url") or chosen_shoe.get("reconstructed_image_url") or chosen_shoe.get("cutout_url") or chosen_shoe.get("thumbnail_data_url") or chosen_shoe.get("image_url")
                     items.append({
@@ -465,6 +533,11 @@ def _generate_fallback_advice(
             if chosen_shoe:
                 used_ids.add(chosen_shoe.get("id"))
 
+            base_combo = [x for x in (dress, chosen_shoe) if x]
+            chosen_ow = _pick_outerwear_for(base_combo, used_ids)
+            if chosen_ow:
+                used_ids.add(chosen_ow.get("id"))
+
             outfit_accs = [
                 a for a in accessories
                 if a.get("id") not in used_ids and (not is_formal_tie(a) or dress_is_formal)
@@ -474,6 +547,7 @@ def _generate_fallback_advice(
             score = (
                 score_item(dress) * 2
                 + (score_item(chosen_shoe) if chosen_shoe else 0)
+                + (score_item(chosen_ow) if chosen_ow else 0)
                 + (score_item(chosen_acc) if chosen_acc else 0)
             )
             dress_clean = dress.get("clean_image_url") or dress.get("reconstructed_image_url") or dress.get("cutout_url") or dress.get("thumbnail_data_url") or dress.get("image_url")
@@ -493,6 +567,8 @@ def _generate_fallback_advice(
                     "closet_item_id": dress.get("id")
                 },
             ]
+            if chosen_ow:
+                items.append(_build_hydrated_item(chosen_ow, "outerwear"))
             if chosen_shoe:
                 shoe_clean = chosen_shoe.get("clean_image_url") or chosen_shoe.get("reconstructed_image_url") or chosen_shoe.get("cutout_url") or chosen_shoe.get("thumbnail_data_url") or chosen_shoe.get("image_url")
                 items.append({

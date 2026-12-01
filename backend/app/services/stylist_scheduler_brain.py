@@ -1022,15 +1022,25 @@ async def get_rotation_prioritized_closet(
                 break
 
     # Determine target season & thermal comfort assessment
-    from app.services.thermal_comfort import assess_thermal_comfort, is_heavy_coat_garment
+    from app.services.thermal_comfort import (
+        assess_thermal_comfort,
+        is_heavy_coat_garment,
+        is_rain_appropriate_outerwear,
+        is_rainy_weather,
+        is_sleeveless_garment,
+        is_sweat_or_knit_layer,
+        is_warm_or_long_sleeve_top,
+        requires_thermal_layering,
+    )
     from app.services.stylist_qa_engine import is_shorts_garment
 
     ref_month = ref_date.month if "ref_date" in locals() and ref_date else datetime.now().month
-    thermal_assessment = assess_thermal_comfort(
+    needs_layering, thermal_assessment = requires_thermal_layering(
         weather,
         occasion=style_dress_for or "",
         month=ref_month,
     )
+    is_rain = is_rainy_weather(weather)
     target_season = thermal_assessment.target_season if thermal_assessment else None
 
     if not target_season:
@@ -1138,11 +1148,26 @@ async def get_rotation_prioritized_closet(
         season_score = 15 if matches_season else 0
 
         thermal_penalty = 0
+        thermal_fit_bonus = 0
+        item_cat = norm_category(item.get("category"))
         if thermal_assessment is not None:
             if not thermal_assessment.shorts_allowed and is_shorts_garment(item):
                 thermal_penalty = 800
             elif not thermal_assessment.heavy_coat_allowed and is_heavy_coat_garment(item):
                 thermal_penalty = 800
+            elif needs_layering:
+                if item_cat == "top":
+                    if is_sleeveless_garment(item) and thermal_assessment.activity_level != "high":
+                        thermal_penalty = 600
+                    elif is_sweat_or_knit_layer(item):
+                        thermal_fit_bonus = 40
+                    elif is_warm_or_long_sleeve_top(item):
+                        thermal_fit_bonus = 25
+                elif item_cat == "outerwear":
+                    if is_rain and is_rain_appropriate_outerwear(item):
+                        thermal_fit_bonus = 35
+                    else:
+                        thermal_fit_bonus = 15
 
         # Tiered style score for casual / everyday outfits:
         # In casual/daily mode without custom description rules, compress style score so rotation runs freely.
@@ -1158,13 +1183,13 @@ async def get_rotation_prioritized_closet(
         rot_hash = abs(hash(f"{user_id}_{cid}_{style_dress_for or ''}_{date_seed}")) % 1000
 
         # Sort order:
-        # 1. thermal_penalty: push thermally inappropriate garments (shorts in cool/cold, heavy coats in warm) last
+        # 1. thermal_penalty: push thermally inappropriate garments (shorts in cool/cold, heavy coats in warm, sleeveless in cold) last
         # 2. recent_penalty: 0 for fresh items (FIRST!), 40-1000 for recent items (LAST!)
         # 3. wear_penalty + unworn_bonus: items with fewer/zero wears come first
-        # 4. -season_score: season match bonus
+        # 4. -(season_score + thermal_fit_bonus): season & thermal layering suitability bonus
         # 5. -normalized_style: style suitability
         # 6. rot_hash: deterministic daily pseudo-random rotation to rotate different items each day
-        return (thermal_penalty, recent_penalty, wear_penalty + unworn_bonus, -season_score, -normalized_style, rot_hash)
+        return (thermal_penalty, recent_penalty, wear_penalty + unworn_bonus, -season_score - thermal_fit_bonus, -normalized_style, rot_hash)
 
     # Partition items into category buckets using global norm_category
     buckets: dict[str, list[dict[str, Any]]] = {
@@ -1187,10 +1212,13 @@ async def get_rotation_prioritized_closet(
 
     # When in strict tag filtering mode:
     # 1. For categories where the user HAS tagged items, restrict strictly to tagged items!
-    # 2. For non-essential categories (outerwear, dress, accessory) with NO tagged items, clear the bucket
-    #    so that unrequested blazers, dresses, etc. are NOT injected into casual/work looks.
-    # 3. For essential categories (top, bottom, shoes) with NO tagged items, allow untagged items as
-    #    neutral full-body outfit complements.
+    # 2. For outerwear with NO tagged items, preserve compatible outerwear when weather demands
+    #    thermal layering or rain protection so users are never left in a bare T-shirt in cold/rain.
+    # 3. For other non-essential categories (dress, accessory, or outerwear in warm dry weather) with NO
+    #    tagged items, clear the bucket so unrequested pieces are NOT injected.
+    # 4. For essential categories (top, bottom, shoes) with NO tagged items, allow untagged items as
+    #    neutral full-body outfit complements. In cool/rainy weather, if outerwear is empty and tagged tops
+    #    contain zero warm/long-sleeve pieces, also preserve untagged sweaters/sweatshirts/long-sleeve tops.
     if is_tags_filter and filter_tags:
         for cat_key in list(buckets.keys()):
             cat_items = buckets[cat_key]
@@ -1198,10 +1226,23 @@ async def get_rotation_prioritized_closet(
             if tagged_items:
                 buckets[cat_key] = tagged_items
             else:
-                if cat_key in ("outerwear", "dress", "accessory"):
+                if cat_key == "outerwear" and needs_layering:
+                    buckets[cat_key] = cat_items
+                elif cat_key in ("outerwear", "dress", "accessory"):
                     buckets[cat_key] = []
                 else:
                     buckets[cat_key] = cat_items
+        if needs_layering and not buckets["outerwear"] and buckets["top"]:
+            if not any(is_warm_or_long_sleeve_top(it) for it in buckets["top"]):
+                tagged_top_ids = {it.get("id") for it in buckets["top"]}
+                untagged_warm_tops = [
+                    it for it in items
+                    if norm_category(it.get("category")) == "top"
+                    and it.get("id") not in tagged_top_ids
+                    and is_warm_or_long_sleeve_top(it)
+                ]
+                if untagged_warm_tops:
+                    buckets["top"].extend(untagged_warm_tops)
 
     # Disqualify incompatible garments (style_score <= -50) when context/gender/occasion is specified
     is_mourning_prompt = any(w in (style_dress_for or "").lower() for w in (
@@ -1231,13 +1272,14 @@ async def get_rotation_prioritized_closet(
         buckets[cat_key].sort(key=sort_key)
 
     # Target distribution ratios for a balanced candidate pool
+    need_outer_quota = bool(needs_layering and buckets["outerwear"])
     if is_tags_filter:
         target_ratios = {
-            "top": 0.40,
-            "bottom": 0.40,
+            "top": 0.35 if need_outer_quota else 0.40,
+            "bottom": 0.35 if need_outer_quota else 0.40,
             "shoes": 0.20,
             "dress": 0.0,
-            "outerwear": 0.0 if not buckets["outerwear"] else 0.1,
+            "outerwear": 0.20 if need_outer_quota else (0.0 if not buckets["outerwear"] else 0.1),
             "accessory": 0.0 if not buckets["accessory"] else 0.05,
         }
         min_quotas = {
@@ -1245,25 +1287,25 @@ async def get_rotation_prioritized_closet(
             "bottom": 6 if buckets["bottom"] else 0,
             "shoes": 3 if buckets["shoes"] else 0,
             "dress": 0 if is_male else (1 if buckets["dress"] else 0),
-            "outerwear": 1 if buckets["outerwear"] else 0,
+            "outerwear": (min(len(buckets["outerwear"]), 5) if need_outer_quota else (1 if buckets["outerwear"] else 0)),
             "accessory": 1 if buckets["accessory"] else 0,
         }
     else:
         target_ratios = {
-            "top": 0.40 if is_male else 0.35,
-            "bottom": 0.40 if is_male else 0.35,
+            "top": (0.32 if need_outer_quota else 0.40) if is_male else (0.30 if need_outer_quota else 0.35),
+            "bottom": (0.32 if need_outer_quota else 0.40) if is_male else (0.30 if need_outer_quota else 0.35),
             "shoes": 0.20,
             "dress": 0.0 if is_male else 0.04,
-            "outerwear": 0.04,
+            "outerwear": 0.20 if need_outer_quota else 0.04,
             "accessory": 0.02,
         }
         min_quotas = {
-            "top": 4, 
-            "bottom": 4, 
-            "shoes": 4, 
-            "dress": 0 if is_male else 1, 
-            "outerwear": 1, 
-            "accessory": 1
+            "top": 4,
+            "bottom": 4,
+            "shoes": 4,
+            "dress": 0 if is_male else 1,
+            "outerwear": min(len(buckets["outerwear"]), 5) if need_outer_quota else 1,
+            "accessory": 1,
         }
 
     # Selected items list
@@ -1398,8 +1440,59 @@ async def check_event_similarities(
                         prop["why"] = (why + f" Note: {note}").strip()
 
 
-def _ensure_complete_outfit(prop: dict[str, Any], raw_closet: list[dict[str, Any]]) -> None:
-    """Ensure proposal contains valid, non-duplicated items with correct roles and complete coverage, strictly sorted in anatomical order."""
+def _description_mandates_short_sleeve(description: str | None) -> bool:
+    if not description or not description.strip():
+        return False
+    for clause in re.split(r"[.;!\n]+", description):
+        cl = clause.strip()
+        if not cl or _NEG_PREFIX_RE.search(cl):
+            continue
+        if _MANDATE_RE.search(cl):
+            concepts = _extract_clause_concepts(cl)
+            if "short_sleeve" in concepts or ("tshirt" in concepts and "long_sleeve" not in concepts):
+                return True
+    return False
+
+
+def _build_hydrated_item(c_item: dict[str, Any], role: str) -> dict[str, Any]:
+    clean_img = (
+        c_item.get("clean_image_url")
+        or c_item.get("reconstructed_image_url")
+        or c_item.get("cutout_url")
+        or c_item.get("thumbnail_data_url")
+        or c_item.get("image_url")
+    )
+    fallback_label = "Shoes" if role == "shoes" else role.title()
+    return {
+        "id": c_item["id"],
+        "closet_item_id": c_item["id"],
+        "role": role,
+        "category": c_item.get("category") or fallback_label,
+        "sub_category": c_item.get("sub_category") or c_item.get("item_type") or "",
+        "description": c_item.get("title") or c_item.get("name") or fallback_label,
+        "title": c_item.get("title") or c_item.get("name") or fallback_label,
+        "name": c_item.get("name") or c_item.get("title") or fallback_label,
+        "color": c_item.get("color") or (
+            c_item.get("colors")
+            and c_item.get("colors")[0]
+            and (c_item["colors"][0].get("name") if isinstance(c_item["colors"][0], dict) else c_item["colors"][0])
+        ) or "",
+        "clean_image_url": clean_img,
+        "image_url": clean_img,
+        "thumbnail_data_url": c_item.get("thumbnail_data_url") or clean_img,
+    }
+
+
+def _ensure_complete_outfit(
+    prop: dict[str, Any],
+    raw_closet: list[dict[str, Any]],
+    *,
+    weather: dict[str, Any] | None = None,
+    style_dress_for: str | None = None,
+    user_description: str | None = None,
+    lang: str = "en",
+) -> None:
+    """Ensure proposal contains valid, non-duplicated items with correct roles, thermal protection, and anatomical order."""
     raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
     items = prop.get("items") or []
 
@@ -1601,6 +1694,93 @@ def _ensure_complete_outfit(prop: dict[str, Any], raw_closet: list[dict[str, Any
             has_shoes = True
         else:
             missing_notes.append("shoes")
+
+    # 2b. Thermal Layering & Rain Protection Guardrail:
+    # In cool/cold (effective <= 17.9°C) or rainy weather, never leave an outfit with a bare
+    # short-sleeve T-shirt or sleeveless top lacking outerwear or a warm sweater/sweatshirt layer.
+    from app.services.thermal_comfort import (
+        is_heavy_coat_garment,
+        is_rain_appropriate_outerwear,
+        is_rainy_weather,
+        is_sleeveless_garment,
+        is_sleeveless_or_short_tee,
+        is_sweat_or_knit_layer,
+        is_warm_or_long_sleeve_top,
+        requires_thermal_layering,
+    )
+
+    needs_layering, thermal_assessment = requires_thermal_layering(
+        weather, occasion=style_dress_for or ""
+    )
+    if needs_layering and thermal_assessment is not None:
+        is_rain = is_rainy_weather(weather)
+        has_outerwear = "outerwear" in roles_present
+        top_idx = next((idx for idx, it in enumerate(sanitized_items) if it.get("role") == "top"), None)
+        top_doc = raw_by_id.get(sanitized_items[top_idx].get("closet_item_id")) if top_idx is not None else None
+        top_is_sweater_or_knit = bool(top_doc and is_sweat_or_knit_layer(top_doc))
+        top_is_bare_short = bool(top_doc and is_sleeveless_or_short_tee(top_doc))
+
+        need_outerwear_slot = not has_outerwear and (
+            is_rain
+            or thermal_assessment.band == "cold_full"
+            or has_dress
+            or top_is_bare_short
+            or not top_is_sweater_or_knit
+        )
+        if need_outerwear_slot:
+            ow_candidates = [
+                c for c in closet_by_role.get("outerwear", [])
+                if c.get("id") and c["id"] not in seen_ids
+            ]
+            if not thermal_assessment.heavy_coat_allowed:
+                light_ow = [c for c in ow_candidates if not is_heavy_coat_garment(c)]
+                if light_ow or not is_rain:
+                    ow_candidates = light_ow
+            if user_description:
+                compat_ow = [
+                    c for c in ow_candidates
+                    if not violates_description_pairing(sanitized_items + [c], user_description, raw_by_id)
+                ]
+                if compat_ow:
+                    ow_candidates = compat_ow
+            if is_rain and ow_candidates:
+                ow_candidates.sort(key=lambda c: 0 if is_rain_appropriate_outerwear(c) else 1)
+
+            if ow_candidates:
+                ow_item = ow_candidates[0]
+                seen_ids.add(ow_item["id"])
+                sanitized_items.append(_build_hydrated_item(ow_item, "outerwear"))
+                roles_present.add("outerwear")
+                has_outerwear = True
+                logger.info("Hydrated weather-required outerwear %s (%s) into proposal", ow_item["id"], ow_item.get("title"))
+
+        # If no outerwear exists in closet and chosen top is still a bare short-sleeve/sleeveless tee,
+        # upgrade to a warm sweater/sweatshirt/hoodie/long-sleeve top (unless short sleeves are explicitly mandated).
+        if not has_outerwear and top_idx is not None and top_doc is not None and top_is_bare_short:
+            short_mandated = _description_mandates_short_sleeve(user_description) and not is_sleeveless_garment(top_doc)
+            if not short_mandated:
+                warm_tops = [
+                    c for c in closet_by_role.get("top", [])
+                    if c.get("id") and c["id"] not in seen_ids and is_warm_or_long_sleeve_top(c)
+                ]
+                if user_description:
+                    compat_warm = []
+                    for wt in warm_tops:
+                        trial = list(sanitized_items)
+                        trial[top_idx] = wt
+                        if not violates_description_pairing(trial, user_description, raw_by_id):
+                            compat_warm.append(wt)
+                    if compat_warm:
+                        warm_tops = compat_warm
+                warm_tops.sort(key=lambda c: 0 if is_sweat_or_knit_layer(c) else 1)
+                if warm_tops:
+                    warm_item = warm_tops[0]
+                    seen_ids.add(warm_item["id"])
+                    sanitized_items[top_idx] = _build_hydrated_item(warm_item, "top")
+                    logger.info(
+                        "Upgraded bare short-sleeve top %s to warm top %s (%s) for cool/rainy weather",
+                        top_doc.get("id"), warm_item["id"], warm_item.get("title"),
+                    )
 
     # 3. CRITICAL: Strict Anatomical Layer Sort Order
     # Top/Dress (1) -> Outerwear (2) -> Bottom (3) -> Shoes/Footwear (4) -> Accessories (5+)
@@ -2036,8 +2216,9 @@ async def generate_scheduled_proposals(
         f"{thermal_line}"
         f"7. CALENDAR AWARE:\n"
         f"   - When calendar events are scheduled for the day, tailor the outfits to appropriately suit those event descriptions (e.g., formal/business for meetings, smart-casual for lunches, functional for active/outdoor events).\n"
-        f"8. COMPLETE FULL-BODY OUTFIT (MANDATORY TOP + BOTTOM + SHOES):\n"
+        f"8. COMPLETE FULL-BODY OUTFIT (MANDATORY TOP + BOTTOM + SHOES + WEATHER OUTERWEAR):\n"
         f"   - Every outfit recommendation MUST be a COMPLETE full-body outfit consisting of: 1) Either (a 'top' AND a 'bottom') OR a 'dress', and 2) 'shoes' (footwear). Add outerwear and accessories to complete the look.\n"
+        f"   - MANDATORY THERMAL & RAIN RULE: When temperature is <= 17°C (or effective temp <= 17.5°C) or conditions are rainy, you MUST include either 'outerwear' (jacket, coat, raincoat, cardigan, hoodie) OR a warm top (sweater, sweatshirt, fleece, hoodie). NEVER recommend a bare short-sleeve T-shirt or sleeveless top alone in <= 17°C or rainy weather!\n"
         f"   - Shoes/footwear are MANDATORY for every single outfit recommendation.\n"
         f"   - List items inside the 'items' array strictly in top-to-bottom anatomical order:\n"
         f"     1st: 'top' (or 'dress')\n"
@@ -2125,7 +2306,11 @@ async def generate_scheduled_proposals(
                     item["closet_item_id"] = None
         
         # Strict Tag Guardrail: Ensure every category with tagged items uses ONLY tagged items
+        # (preserving thermally required outerwear/warm tops when no tagged equivalent exists in cool/rainy weather)
         if is_tags_filter and filter_tags:
+            from app.services.thermal_comfort import is_warm_or_long_sleeve_top, requires_thermal_layering
+            needs_layering_guard, _ = requires_thermal_layering(weather, occasion=style_dress_for or "")
+            has_any_outerwear = any(norm_category(x.get("category")) == "outerwear" for x in raw_closet)
             raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
             for item in prop.get("items", []):
                 cid = item.get("closet_item_id")
@@ -2137,6 +2322,11 @@ async def generate_scheduled_proposals(
                         if norm_category(x.get("category")) == c_role and _item_has_any_tag(x, filter_tags)
                     ]
                     if cat_tagged and not _item_has_any_tag(c_item, filter_tags):
+                        if c_role == "top" and needs_layering_guard and not has_any_outerwear and is_warm_or_long_sleeve_top(c_item):
+                            warm_tagged = [x for x in cat_tagged if is_warm_or_long_sleeve_top(x)]
+                            if not warm_tagged:
+                                continue
+                            cat_tagged = warm_tagged
                         replacement = cat_tagged[0]
                         logger.info("Enforcing strict tag filter: replacing non-tagged %s (%s) with tagged item %s (%s)", cid, c_item.get("title"), replacement["id"], replacement.get("title"))
                         item["closet_item_id"] = replacement["id"]
@@ -2149,8 +2339,15 @@ async def generate_scheduled_proposals(
         if user_description:
             _enforce_description_pairing_guardrail(prop, raw_closet, user_description)
 
-        # Guarantee complete outfit (Top + Bottom + Shoes or Dress + Shoes)
-        _ensure_complete_outfit(prop, raw_closet)
+        # Guarantee complete outfit (Top + Bottom + Shoes or Dress + Shoes, plus outerwear/warm layer in cool/rainy weather)
+        _ensure_complete_outfit(
+            prop,
+            raw_closet,
+            weather=weather,
+            style_dress_for=style_dress_for,
+            user_description=user_description,
+            lang=user_lang,
+        )
     
     # Enforce exactly 1 curated proposal in return payload
     res_json["outfit_recommendations"] = proposals[:1]

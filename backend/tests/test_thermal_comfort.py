@@ -1,13 +1,18 @@
 """Unit tests for thermal comfort, garment transition, and layering rules."""
+from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.services.fashion_rules_rag import retrieve_fashion_axioms
 from app.services.gemini_stylist import prepare_stylist_prompt
-from app.services.stylist_qa_engine import filter_candidate_closet_by_axioms
+from app.services.stylist_qa_engine import evaluate_and_authorize_outfit, filter_candidate_closet_by_axioms
 from app.services.thermal_comfort import (
     assess_thermal_comfort,
     format_thermal_guidance,
     is_heavy_coat_garment,
+    is_rainy_weather,
+    is_sleeveless_or_short_tee,
+    is_warm_or_long_sleeve_top,
+    requires_thermal_layering,
 )
 
 
@@ -138,3 +143,180 @@ async def test_stylist_prompt_includes_thermal_guidance():
     assert "THERMAL COMFORT & LAYERING" in sys_msg
     assert "Shorts allowed: NO" in sys_msg
     assert format_thermal_guidance({"temp_c": 19, "condition": "Windy"}) != ""
+
+
+@pytest.mark.anyio
+async def test_rainy_15c_strict_tags_preserves_untagged_outerwear_and_warm_tops():
+    """In 15°C rain with tag filtering, untagged outerwear (and warm tops if no outerwear exists) are never wiped."""
+    from app.services.stylist_scheduler_brain import get_rotation_prioritized_closet
+
+    closet_with_coat = [
+        {"id": "tee1", "title": "חולצת טי קצרת שרוול", "category": "top", "tags": ["עבודה", "קז'ואל"]},
+        {"id": "jeans1", "title": "ג'ינס שחור עמיד", "category": "bottom", "tags": ["עבודה", "קז'ואל"]},
+        {"id": "boots1", "title": "מגפי עור", "category": "shoes", "tags": ["עבודה"]},
+        {"id": "coat1", "title": "מעיל גשם אפור", "category": "outerwear", "tags": ["חורף"]},
+    ]
+    rainy_15 = {"temp_c": 15, "condition": "Rain", "description": "light rain"}
+    assert is_rainy_weather(rainy_15) is True
+    needs, _ = requires_thermal_layering(rainy_15, month=12)
+    assert needs is True
+
+    mock_db = MagicMock()
+    async def iter_with_coat():
+        for it in closet_with_coat:
+            yield dict(it)
+    mock_cursor = MagicMock()
+    mock_cursor.__aiter__ = lambda self: iter_with_coat()
+    mock_db.closet_items.find.return_value = mock_cursor
+
+    with patch("app.services.stylist_scheduler_brain.get_db", return_value=mock_db), \
+         patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])):
+        prioritized = await get_rotation_prioritized_closet(
+            user_id="u_rain",
+            limit=20,
+            style_dress_for="עבודה, קז'ואל",
+            weather=rainy_15,
+            filter_tags=["עבודה", "קז'ואל"],
+            is_tags_filter=True,
+            target_date="2026-12-02",
+        )
+    assert any(it["id"] == "coat1" for it in prioritized)
+
+    # Also test closet with NO outerwear at all, only untagged sweatshirt/sweater
+    closet_no_coat = [
+        {"id": "tee1", "title": "Short-Sleeve Grey T-Shirt", "category": "top", "tags": ["עבודה"]},
+        {"id": "sweat1", "title": "Navy Fleece Sweatshirt", "category": "top", "tags": ["חורף"]},
+        {"id": "jeans1", "title": "Black Jeans", "category": "bottom", "tags": ["עבודה"]},
+        {"id": "boots1", "title": "Work Boots", "category": "shoes", "tags": ["עבודה"]},
+    ]
+    assert is_sleeveless_or_short_tee(closet_no_coat[0]) is True
+    assert is_warm_or_long_sleeve_top(closet_no_coat[1]) is True
+
+    async def iter_no_coat():
+        for it in closet_no_coat:
+            yield dict(it)
+    mock_cursor2 = MagicMock()
+    mock_cursor2.__aiter__ = lambda self: iter_no_coat()
+    mock_db.closet_items.find.return_value = mock_cursor2
+
+    with patch("app.services.stylist_scheduler_brain.get_db", return_value=mock_db), \
+         patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])):
+        prioritized2 = await get_rotation_prioritized_closet(
+            user_id="u_rain",
+            limit=20,
+            style_dress_for="עבודה",
+            weather=rainy_15,
+            filter_tags=["עבודה"],
+            is_tags_filter=True,
+            target_date="2026-12-02",
+        )
+    assert any(it["id"] == "sweat1" for it in prioritized2)
+
+
+@pytest.mark.anyio
+async def test_ensure_complete_outfit_prevents_bare_tee_in_15c_rain():
+    """Never allow a bare short-sleeve T-shirt in 15°C rain without coat/jacket OR sweater/sweatshirt."""
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+
+    rainy_15 = {"temp_c": 15, "condition": "Rain", "description": "light rain"}
+
+    # 1. Closet has outerwear -> must hydrate outerwear in anatomical order
+    prop_with_coat = {
+        "name": "קז'ואל מקצועי עמיד לגשם",
+        "why": "מתאים למזג האוויר הגשום.",
+        "items": [
+            {"closet_item_id": "tee1", "role": "top", "title": "חולצת טי קצרת שרוול"},
+            {"closet_item_id": "jeans1", "role": "bottom", "title": "ג'ינס שחור"},
+            {"closet_item_id": "boots1", "role": "shoes", "title": "מגפי עור"},
+        ],
+    }
+    closet_with_coat = [
+        {"id": "tee1", "title": "חולצת טי קצרת שרוול", "category": "top"},
+        {"id": "coat1", "title": "ז'קט גשם אפור", "category": "outerwear"},
+        {"id": "jeans1", "title": "ג'ינס שחור", "category": "bottom"},
+        {"id": "boots1", "title": "מגפי עור", "category": "shoes"},
+    ]
+    _ensure_complete_outfit(prop_with_coat, closet_with_coat, weather=rainy_15, lang="he")
+    roles = [it["role"] for it in prop_with_coat["items"]]
+    assert roles == ["top", "outerwear", "bottom", "shoes"]
+    assert any(it["closet_item_id"] == "coat1" for it in prop_with_coat["items"])
+
+    # 2. Closet has NO outerwear, but has a sweater/sweatshirt -> must swap bare tee to sweater
+    prop_no_coat = {
+        "name": "Rain Look",
+        "why": "Rainy work outfit.",
+        "items": [
+            {"closet_item_id": "tee1", "role": "top", "title": "Grey Short-Sleeve T-Shirt"},
+            {"closet_item_id": "jeans1", "role": "bottom", "title": "Black Jeans"},
+            {"closet_item_id": "boots1", "role": "shoes", "title": "Leather Boots"},
+        ],
+    }
+    closet_with_sweater = [
+        {"id": "tee1", "title": "Grey Short-Sleeve T-Shirt", "category": "top"},
+        {"id": "sw1", "title": "Charcoal Knit Sweater", "category": "top", "sub_category": "sweater"},
+        {"id": "jeans1", "title": "Black Jeans", "category": "bottom"},
+        {"id": "boots1", "title": "Leather Boots", "category": "shoes"},
+    ]
+    _ensure_complete_outfit(prop_no_coat, closet_with_sweater, weather=rainy_15, lang="en")
+    chosen_ids = {it["closet_item_id"] for it in prop_no_coat["items"]}
+    assert "sw1" in chosen_ids
+    assert "tee1" not in chosen_ids
+
+
+def test_scheduler_fallback_includes_outerwear_in_15c_rain_tag_mode():
+    """Fallback scheduler advice includes outerwear even in tag mode when 15°C rain requires layering."""
+    from app.services.scheduler import _generate_fallback_advice
+
+    closet = [
+        {"id": "tee1", "title": "Short-Sleeve Tee", "category": "top", "tags": ["work"]},
+        {"id": "jeans1", "title": "Black Jeans", "category": "bottom", "tags": ["work"]},
+        {"id": "boots1", "title": "Work Boots", "category": "shoes", "tags": ["work"]},
+        {"id": "coat1", "title": "Waterproof Rain Jacket", "category": "outerwear", "tags": ["winter"]},
+    ]
+    res = _generate_fallback_advice(
+        closet,
+        style_dress_for="work",
+        weather_ctx={"temp_c": 15, "condition": "Rain"},
+        filter_tags=["work"],
+        is_tags_filter=True,
+        target_date_str="2026-12-02",
+    )
+    items = res["outfit_recommendations"][0]["items"]
+    roles = [it["role"] for it in items]
+    assert "outerwear" in roles
+
+
+@pytest.mark.anyio
+async def test_qa_engine_adds_outerwear_for_rainy_15c_weather():
+    """Stylist QA Engine injects outerwear (or warm top) when weather is 15°C rain and LLM omitted it."""
+    closet = [
+        {"id": "t1", "title": "Grey T-Shirt", "category": "top", "sub_category": "t-shirt"},
+        {"id": "j1", "title": "Black Jeans", "category": "bottom", "sub_category": "jeans"},
+        {"id": "s1", "title": "Leather Boots", "category": "shoes", "sub_category": "boots"},
+        {"id": "ow1", "title": "Navy Rain Jacket", "category": "outerwear", "sub_category": "jacket"},
+    ]
+    advice = {
+        "reasoning_summary": "Outfit for today.",
+        "outfit_recommendations": [{
+            "name": "Casual Look",
+            "why": "Matches rainy weather.",
+            "items": [
+                {"role": "top", "name": "Grey T-Shirt", "closet_item_id": "t1"},
+                {"role": "bottom", "name": "Black Jeans", "closet_item_id": "j1"},
+                {"role": "shoes", "name": "Leather Boots", "closet_item_id": "s1"},
+            ],
+        }],
+        "shopping_suggestions": [],
+        "do_dont": [],
+        "spoken_reply": "Here is your outfit.",
+    }
+    reviewed = await evaluate_and_authorize_outfit(
+        user_text="What should I wear today?",
+        advice_payload=advice,
+        all_closet_items=closet,
+        user_profile={"preferred_language": "en", "sex": "male"},
+        weather={"temp_c": 15, "condition": "Rain"},
+    )
+    roles = [it["role"] for it in reviewed["outfit_recommendations"][0]["items"]]
+    assert roles == ["top", "outerwear", "bottom", "shoes"]
+    assert any(it["closet_item_id"] == "ow1" for it in reviewed["outfit_recommendations"][0]["items"])

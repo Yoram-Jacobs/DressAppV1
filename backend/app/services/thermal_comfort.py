@@ -41,8 +41,53 @@ _HEAVY_COAT_KEYWORDS = (
 _LIGHT_LAYER_KEYWORDS = (
     "hoodie", "cardigan", "light jacket", "denim jacket", "bomber",
     "windbreaker", "blazer", "overshirt", "shacket", "zip-up", "pullover",
-    "sweater", "knit", "vest", "gilet",
-    "קפוצ'ון", "קרדיגן", "ג'קט קל", "בלייזר", "סוודר",
+    "sweater", "sweatshirt", "knit", "vest", "gilet",
+    "קפוצ'ון", "קרדיגן", "ג'קט קל", "בלייזר", "סוודר", "סווטשירט",
+)
+
+_RAIN_CONDITION_KEYWORDS = (
+    "rain", "drizzle", "shower", "storm", "thunderstorm", "wet",
+    "גשם", "גשום", "טפטוף", "סערה", "مطر", "غزير",
+)
+
+_WARM_TOP_KEYWORDS = (
+    "sweater", "sweatshirt", "hoodie", "pullover", "cardigan", "fleece",
+    "knitwear", "turtleneck", "jumper", "thermal", "flannel",
+    "long sleeve", "long-sleeve", "longsleeve",
+    "סוודר", "סווטשירט", "קפוצ'ון", "קרדיגן", "פליז", "סריג", "גולף",
+    "שרוול ארוך", "שרוולים ארוכים", "חולצה ארוכה",
+    "كنزة", "سترة", "هودي", "أكمام طويلة",
+    "suéter", "sudadera", "manga larga", "pull", "sweat", "manches longues",
+    "pullover", "langarm", "maglione", "felpa", "maniche lunghe",
+    "свитер", "толстовка", "худи", "длинный рукав", "毛衣", "卫衣", "长袖",
+    "セーター", "パーカー", "長袖", "स्वेटर", "हुडी", "फुल स्लीव",
+)
+
+_SWEAT_OR_KNIT_KEYWORDS = (
+    "sweater", "sweatshirt", "hoodie", "pullover", "cardigan", "fleece",
+    "knitwear", "turtleneck", "jumper",
+    "סוודר", "סווטשירט", "קפוצ'ון", "קרדיגן", "פליז", "סריג", "גולף",
+    "كنزة", "هودي", "suéter", "sudadera", "pull", "sweat", "maglione", "felpa",
+    "свитер", "толстовка", "худи", "毛衣", "卫衣", "セーター", "パーカー", "स्वेटर", "हुडी",
+)
+
+_SLEEVELESS_KEYWORDS = (
+    "tank top", "tank_top", "sleeveless", "crop top", "crop_top",
+    "tube top", "tube_top", "camisole", "bralette", "muscle tee",
+    "גופייה", "גופיה", "ללא שרוולים", "חולצת בטן", "بدون أكمام",
+)
+
+_SHORT_TEE_KEYWORDS = (
+    "short sleeve", "short-sleeve", "shortsleeve", "t-shirt", "t shirt",
+    "tshirt", "polo", "tee", "שרוול קצר", "שרוולים קצרים", "חולצה קצרה",
+    "חולצת טי", "טי שירט", "טישירט", "פולו", "تي شيرت", "تيشيرت", "بولو",
+    "أكمام قصيرة", "كم قصير",
+)
+
+_RAIN_SHELL_KEYWORDS = (
+    "raincoat", "rain jacket", "waterproof", "trench", "windbreaker",
+    "anorak", "parka", "shell", "coat", "jacket", "puffer", "hoodie",
+    "מעיל גשם", "מעיל רוח", "מעיל", "ז'קט", "ג'קט", "קפוצ'ון",
 )
 
 
@@ -238,11 +283,27 @@ def assess_thermal_comfort(
             f"Full long outfit required: long trousers, long-sleeve shirt, and medium-to-heavy coat ({clo_target})."
         )
 
+    is_rain = is_rainy_weather(weather)
+    extra_directives: list[str] = []
+    if layering_need in ("light_outerwear", "medium_heavy_coat") or (is_rain and raw_temp_c <= 22.0):
+        extra_directives.append(
+            "- Outerwear / Warm Layer REQUIRED: NEVER recommend a bare short-sleeve T-shirt or "
+            "sleeveless top alone — pair it with outerwear (coat, jacket, raincoat, hoodie, or cardigan) "
+            "and/or choose a warm long-sleeve top (sweater, sweatshirt, fleece, knit)."
+        )
+    if is_rain:
+        extra_directives.append(
+            "- Rain protection REQUIRED: prioritize rain-resistant outerwear (jacket, coat, raincoat, windbreaker) "
+            "and closed weather-resistant footwear."
+        )
+    extra_block = ("\n" + "\n".join(extra_directives)) if extra_directives else ""
+
     prompt_directive = (
         f"THERMAL COMFORT & LAYERING ({clo_target} | {factors_str}):\n"
         f"- {guidance_summary}\n"
         f"- Shorts allowed: {'YES' if shorts_allowed else 'NO (use long trousers/jeans)'}. "
         f"Heavy winter coats allowed: {'YES' if heavy_coat_allowed else 'NO'}."
+        f"{extra_block}"
     )
 
     return ThermalAssessment(
@@ -276,19 +337,109 @@ def format_thermal_guidance(
     return assessment.prompt_directive if assessment else ""
 
 
-def is_heavy_coat_garment(item: dict[str, Any]) -> bool:
-    """Detect medium-to-heavy winter coats/puffers/parkas unsuitable for warm weather."""
-    text = " ".join([
+def _garment_blob(item: dict[str, Any]) -> str:
+    return " ".join([
         str(item.get("title") or ""),
         str(item.get("name") or ""),
         str(item.get("description") or ""),
         str(item.get("category") or ""),
         str(item.get("sub_category") or ""),
+        str(item.get("item_type") or ""),
         str(item.get("material") or ""),
         " ".join(str(t) for t in (item.get("tags") or [])),
     ]).lower()
+
+
+def is_rainy_weather(weather: dict[str, Any] | None) -> bool:
+    """Return True if weather summary/condition indicates rain, drizzle, storm, or wet conditions."""
+    if not weather or not isinstance(weather, dict):
+        return False
+    blob = " ".join([
+        str(weather.get("condition") or ""),
+        str(weather.get("description") or ""),
+        str(weather.get("weather_summary") or ""),
+    ]).lower()
+    return any(kw in blob for kw in _RAIN_CONDITION_KEYWORDS)
+
+
+def requires_thermal_layering(
+    weather: dict[str, Any] | None,
+    *,
+    occasion: str = "",
+    user_text: str = "",
+    month: int | None = None,
+) -> tuple[bool, ThermalAssessment | None]:
+    """Return (needs_layering, assessment) when temp or rain demands outerwear or a warm mid-layer."""
+    assessment = assess_thermal_comfort(
+        weather, occasion=occasion, user_text=user_text, month=month
+    )
+    if assessment is None:
+        return False, None
+    needs = assessment.layering_need in ("light_outerwear", "medium_heavy_coat") or (
+        is_rainy_weather(weather) and assessment.raw_temp_c <= 22.0
+    )
+    return needs, assessment
+
+
+def is_heavy_coat_garment(item: dict[str, Any]) -> bool:
+    """Detect medium-to-heavy winter coats/puffers/parkas unsuitable for warm weather."""
+    text = _garment_blob(item)
     if any(kw in text for kw in _HEAVY_COAT_KEYWORDS):
         return True
     if "coat" in text and not any(lt in text for lt in ("raincoat", "light", "linen")):
         return True
     return False
+
+
+def is_sweat_or_knit_layer(item: dict[str, Any]) -> bool:
+    """Return True for insulating mid-layer tops: sweaters, sweatshirts, hoodies, fleeces, cardigans, knits."""
+    text = _garment_blob(item)
+    return any(kw in text for kw in _SWEAT_OR_KNIT_KEYWORDS)
+
+
+def is_warm_or_long_sleeve_top(item: dict[str, Any]) -> bool:
+    """Return True if top provides arm coverage or thermal insulation (sweater/sweatshirt/hoodie/long-sleeve)."""
+    if is_sweat_or_knit_layer(item):
+        return True
+    sub_cat = str(item.get("sub_category") or "").lower().strip()
+    if sub_cat in ("t-shirt", "tshirt", "tee", "polo", "tank_top", "tank", "crop_top", "camisole", "tube_top", "sleeveless"):
+        return False
+    sleeve_len = str(item.get("sleeve_length") or "").lower().strip()
+    if sleeve_len in ("long", "long-sleeve", "long_sleeve", "full"):
+        return True
+    if sleeve_len in ("short", "short-sleeve", "short_sleeve", "sleeveless", "cap"):
+        return False
+    text = _garment_blob(item)
+    if any(kw in text for kw in _SLEEVELESS_KEYWORDS):
+        return False
+    return any(kw in text for kw in _WARM_TOP_KEYWORDS)
+
+
+def is_sleeveless_garment(item: dict[str, Any]) -> bool:
+    """Return True for sleeveless tops, tank tops, camisoles, and crop tops."""
+    if is_sweat_or_knit_layer(item):
+        return False
+    sleeve_len = str(item.get("sleeve_length") or "").lower().strip()
+    if sleeve_len == "sleeveless":
+        return True
+    text = _garment_blob(item)
+    return any(kw in text for kw in _SLEEVELESS_KEYWORDS)
+
+
+def is_sleeveless_or_short_tee(item: dict[str, Any]) -> bool:
+    """Return True for bare short-sleeve tees, polos, or sleeveless tops (not sweaters/sweatshirts/long-sleeve)."""
+    if is_warm_or_long_sleeve_top(item):
+        return False
+    sleeve_len = str(item.get("sleeve_length") or "").lower().strip()
+    if sleeve_len in ("short", "short-sleeve", "short_sleeve", "sleeveless", "cap", "elbow"):
+        return True
+    text = _garment_blob(item)
+    if any(kw in text for kw in _SLEEVELESS_KEYWORDS):
+        return True
+    return any(kw in text for kw in _SHORT_TEE_KEYWORDS)
+
+
+def is_rain_appropriate_outerwear(item: dict[str, Any]) -> bool:
+    """Return True if garment is a protective outer shell/jacket/coat/hoodie suited for rain."""
+    text = _garment_blob(item)
+    return any(kw in text for kw in _RAIN_SHELL_KEYWORDS)

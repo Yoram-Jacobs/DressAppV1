@@ -442,6 +442,24 @@ async def _generate_and_save_daily_proposal(
 
     # 2. Smart Diversified Closet Fallback if AI didn't return full outfit
     if not ai_generated or len(selected_items) < 2:
+        from app.services.thermal_comfort import (
+            is_heavy_coat_garment,
+            is_rain_appropriate_outerwear,
+            is_rainy_weather,
+            is_sleeveless_garment,
+            is_sleeveless_or_short_tee,
+            is_sweat_or_knit_layer,
+            is_warm_or_long_sleeve_top,
+            requires_thermal_layering,
+        )
+        from app.services.stylist_scheduler_brain import _description_mandates_short_sleeve
+        from app.services.stylist_qa_engine import is_shorts_garment
+
+        needs_layering, thermal_assessment = requires_thermal_layering(
+            target_weather, occasion=effective_occasion
+        )
+        is_rain = is_rainy_weather(target_weather)
+
         selected_items = []
         # Categorize items into buckets
         tops = [i for i in items if _cat(i) == "top"]
@@ -454,6 +472,9 @@ async def _generate_and_save_daily_proposal(
         if is_tags_mode and filter_tags:
             tagged_tops = [i for i in tops if item_has_any_tag(i, filter_tags)]
             if tagged_tops:
+                if needs_layering and not outerwear and not any(is_warm_or_long_sleeve_top(i) for i in tagged_tops):
+                    tagged_ids = {i.get("id") for i in tagged_tops}
+                    tagged_tops = tagged_tops + [i for i in tops if i.get("id") not in tagged_ids and is_warm_or_long_sleeve_top(i)]
                 tops = tagged_tops
             tagged_bottoms = [i for i in bottoms if item_has_any_tag(i, filter_tags)]
             if tagged_bottoms:
@@ -464,7 +485,8 @@ async def _generate_and_save_daily_proposal(
             tagged_dresses = [i for i in dresses if item_has_any_tag(i, filter_tags)]
             dresses = tagged_dresses
             tagged_outerwear = [i for i in outerwear if item_has_any_tag(i, filter_tags)]
-            outerwear = tagged_outerwear
+            if tagged_outerwear or not needs_layering:
+                outerwear = tagged_outerwear
             tagged_accessories = [i for i in accessories if item_has_any_tag(i, filter_tags)]
             accessories = tagged_accessories
 
@@ -550,9 +572,28 @@ async def _generate_and_save_daily_proposal(
             )
             normalized_style = min(style_score, 20) if is_general_casual else style_score
 
+            thermal_penalty = 0
+            thermal_fit_bonus = 0
+            item_cat = _cat(item)
+            if thermal_assessment is not None:
+                if not thermal_assessment.shorts_allowed and is_shorts_garment(item):
+                    thermal_penalty = 800
+                elif not thermal_assessment.heavy_coat_allowed and is_heavy_coat_garment(item):
+                    thermal_penalty = 800
+                elif needs_layering:
+                    if item_cat == "top":
+                        if is_sleeveless_garment(item) and thermal_assessment.activity_level != "high":
+                            thermal_penalty = 600
+                        elif is_sweat_or_knit_layer(item):
+                            thermal_fit_bonus = 40
+                        elif is_warm_or_long_sleeve_top(item):
+                            thermal_fit_bonus = 25
+                    elif item_cat == "outerwear":
+                        thermal_fit_bonus = 35 if (is_rain and is_rain_appropriate_outerwear(item)) else 15
+
             date_seed = f"{date_str}_{iid}"
             jitter = (abs(hash(date_seed)) % 1000) / 1000.0
-            return (recent_penalty, wear_penalty + unworn_bonus, -normalized_style, jitter)
+            return (thermal_penalty, recent_penalty, wear_penalty + unworn_bonus, -thermal_fit_bonus, -normalized_style, jitter)
 
         tops.sort(key=_fallback_sort_key)
         bottoms.sort(key=_fallback_sort_key)
@@ -577,6 +618,12 @@ async def _generate_and_save_daily_proposal(
         else:
             if tops:
                 t0 = tops[0]
+                if needs_layering and not outerwear and is_sleeveless_or_short_tee(t0):
+                    short_mandated = _description_mandates_short_sleeve(user_description) and not is_sleeveless_garment(t0)
+                    if not short_mandated:
+                        warm_cand = next((tc for tc in tops if is_warm_or_long_sleeve_top(tc)), None)
+                        if warm_cand:
+                            t0 = warm_cand
                 selected_items.append({
                     "id": t0.get("id"),
                     "closet_item_id": t0.get("id"),
@@ -612,17 +659,28 @@ async def _generate_and_save_daily_proposal(
                 "image_url": _best_img(s0),
             })
 
-        # Optionally add outerwear
-        if outerwear and random.random() < 0.5:
-            ow0 = outerwear[0]
-            selected_items.append({
-                "id": ow0.get("id"),
-                "closet_item_id": ow0.get("id"),
-                "role": "outerwear",
-                "name": ow0.get("title") or ow0.get("name") or "Outerwear",
-                "category": ow0.get("category"),
-                "image_url": _best_img(ow0),
-            })
+        # Always include outerwear when thermal comfort / rain requires it; optional otherwise
+        if outerwear and (needs_layering or random.random() < 0.5):
+            ow_pool = list(outerwear)
+            if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
+                light_ow = [o for o in ow_pool if not is_heavy_coat_garment(o)]
+                if light_ow or not is_rain:
+                    ow_pool = light_ow
+            if ow_pool:
+                ow0 = ow_pool[0]
+                if user_description:
+                    ow0 = next(
+                        (o for o in ow_pool if not violates_description_pairing(selected_items + [o], user_description)),
+                        ow_pool[0],
+                    )
+                selected_items.append({
+                    "id": ow0.get("id"),
+                    "closet_item_id": ow0.get("id"),
+                    "role": "outerwear",
+                    "name": ow0.get("title") or ow0.get("name") or "Outerwear",
+                    "category": ow0.get("category"),
+                    "image_url": _best_img(ow0),
+                })
 
         # Optionally add accessory
         if accessories and random.random() < 0.4:
@@ -654,6 +712,9 @@ async def _generate_and_save_daily_proposal(
                     "category": extra.get("category"),
                     "image_url": _best_img(extra),
                 })
+
+        _ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "accessory": 5}
+        selected_items.sort(key=lambda it: _ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
 
         # Generate vibrant title based on selected items & occasion
         user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]

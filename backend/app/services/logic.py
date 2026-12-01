@@ -195,6 +195,7 @@ async def get_styling_advice(
             advice_payload=result,
             all_closet_items=qa_inventory,
             user_profile=user_profile,
+            weather=weather_ctx,
         )
         latency["qa_ms"] = int((time.perf_counter() - t0) * 1000)
     except Exception as exc:  # noqa: BLE001
