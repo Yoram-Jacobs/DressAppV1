@@ -62,11 +62,12 @@ describe('Canonical 3D Garment & Accessory Templates Catalog', () => {
     expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Puffer Jacket', aspect: 0.95 })).toBe('top_outerwear_jacket');
   });
 
-  it('resolves dress archetypes: standard dress vs strapless dress', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'שמלת מידי סטרפלס מכווצת בגוון בז בהיר' })).toBe('dress_strapless');
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Strapless Evening Gown' })).toBe('dress_strapless');
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Tube Midi Dress' })).toBe('dress_strapless');
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Floral Summer Dress' })).toBe('dress');
+  it('routes dresses, bottoms, footwear, and bags to parametric/photo-silhouette builders (returns null)', () => {
+    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'שמלת מידי סטרפלס מכווצת בגוון בז בהיר' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Pencil Maxi Dress' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Denim Jeans Pants' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'חצאית מקסי קטיפה בורדו' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'A-Line Flowy Skirt' })).toBeNull();
   });
 
   it('resolves top archetypes: strapless/corset, singlet/tank, t-shirt, shirt, hoodie', () => {
@@ -82,19 +83,10 @@ describe('Canonical 3D Garment & Accessory Templates Catalog', () => {
     expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Fleece Pullover Hoodie' })).toBe('hoodie');
   });
 
-  it('resolves bottom archetypes: pants, shorts, bermuda, skirts', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Denim Jeans Pants' })).toBe('bottom_trousers');
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Athletic Running Shorts' })).toBe('bottom_shorts');
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Knee-length Bermuda Cargo' })).toBe('bermuda');
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Pencil Skirt' })).toBe('skirt_pencil');
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'A-Line Flowy Skirt' })).toBe('bottom_skirt');
-  });
-
   it('routes accessory and footwear slots to parametric/procedural builders (returns null)', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'headwear', garmentText: 'Baseball Cap' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'headwear', garmentText: 'Wool Fedora Hat' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'shoes', garmentText: 'Sneakers' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'bag', garmentText: 'Leather Tote Handbag' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'bag', garmentText: 'Crossbody Shoulder Bag' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'belt', garmentText: 'Classic Leather Belt' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'belt', garmentText: 'Classic Leather Belt' })).toBe('accessory_belt');
   });
 });

@@ -2091,11 +2091,11 @@ export function normalizeFlatFootwearSpec(spec, garmentText = '') {
     heelHeight = 0;
   }
   const hasRingHardware = Boolean(spec.hasRingHardware) ||
-    /\b(?:rings?|o-rings?|metal(?:lic)?\s*rings?|double\s*rings?|ring[-_\s]*details?|ring[-_\s]*ornaments?|ring[-_\s]*sandals?|טבעת|טבעות|חישוק|חישוקים|кольц[а-я]*|boucle\s*anneau|anneau|anillo)\b/i.test(garmentText || '');
+    /(?:^|[^\p{L}\p{N}])(?:rings?|o-rings?|metal(?:lic)?\s*rings?|double\s*rings?|ring[-_\s]*details?|ring[-_\s]*ornaments?|ring[-_\s]*sandals?|[הו]?(?:טבעת|טבעות|חישוק|חישוקים)|кольц\p{L}*|boucle\s*anneau|anneau|anillo)(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
   const hasStuds = Boolean(spec.hasStuds) ||
     /(?:micro[-_\s]?studs?|studded|rivet(?:s|ed)?|ניטים|משובץ)/i.test(garmentText || '');
   const hasBuckle = Boolean(spec.hasBuckle) ||
-    /\b(?:buckles?|buckled|אבזם|אבזמים)\b/i.test(garmentText || '');
+    /(?:^|[^\p{L}\p{N}])(?:buckles?|buckled|[הו]?(?:אבזם|אבזמים))(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
   return {
     ...spec,
     heelHeight,

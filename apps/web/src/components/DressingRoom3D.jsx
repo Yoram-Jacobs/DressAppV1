@@ -43,6 +43,14 @@ import { closetStore } from '@/lib/closetStore';
 import { resolveFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
 import { normalizeFlatFootwearSpec } from '@/lib/footwearBuilder3D';
 import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
+import { resolveGarmentLength } from '@/lib/garmentBuilder3D';
+import { resolveBottomLength } from '@/lib/garmentSilhouette';
+import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
+
+const RE_DRESSING_SKIRT = buildUnicodeTermRegex([
+  'skirt', 'skirts', 'miniskirt', 'חצאית', 'חצאיות', 'تنورة', 'falda', 'jupe', 'rock', 'gonna', 'saia', 'rok', 'юбка',
+  '半身裙', '短裙', '长裙', 'スカート', '스커트', '치마',
+]);
 import { useModalBack } from '@/lib/useModalBack';
 
 function isGarmentItemHooded(garment) {
@@ -728,10 +736,10 @@ export default function DressingRoom3D({
       .filter((g) => ['top', 'outerwear', 'dress'].includes(g.slot))
       .map((g) => resolveGarmentMetadataText(g));
     const isStrapless = upperGarmentTexts.length > 0 && upperGarmentTexts.every((txt) =>
-      /(?:strapless|tube|bandeau|corset|bustier|sweetheart|סטרפלס|בנדו|קורסט|מחוך|בוסטייה|טיוב)/i.test(txt)
+      /(?:^|[^\p{L}\p{N}])(?:strapless|tube|bandeau|corset|bustier|sweetheart|[הו]?(?:סטרפלס|בנדו|קורסט|מחוך|בוסטייה|טיוב))(?=$|[^\p{L}\p{N}])/iu.test(txt)
     );
     const isSleeveless = isStrapless || (upperGarmentTexts.length > 0 && upperGarmentTexts.every((txt) =>
-      /(?:singlet|tank|vest|sleeveless|cami|camisole|halter|גופי|אפודה|וסט)/i.test(txt)
+      /(?:^|[^\p{L}\p{N}])(?:singlet|tank|vest|sleeveless|cami|camisole|halter|[הו]?(?:גופי(?:ה|יה|ית|יות)|אפודה|וסט))(?=$|[^\p{L}\p{N}])/iu.test(txt)
     ));
 
     let bottomMinY = Infinity;
@@ -741,19 +749,10 @@ export default function DressingRoom3D({
         const txt = resolveGarmentMetadataText(g);
         let minY = 0.10;
         if (g.slot === 'dress') {
-          if (/(?:maxi|gown|evening|ארוכה|מקסי)/i.test(txt)) minY = 0.12;
-          else if (/(?:mini|קצרה|מיני)/i.test(txt)) minY = 0.72;
-          else minY = 0.48;
-        } else if (/(?:skirt|חצאית)/i.test(txt)) {
-          if (/(?:maxi|ארוכה|מקסי)/i.test(txt)) minY = 0.12;
-          else if (/(?:mini|קצרה|מיני)/i.test(txt)) minY = 0.72;
-          else minY = 0.45;
-        } else if (/(?:bermuda|ברמודה|capri|קפרי)/i.test(txt)) {
-          minY = 0.45;
-        } else if (/(?:short|שורט|קצרים)/i.test(txt)) {
-          minY = 0.60;
+          minY = resolveGarmentLength({ garment: g, garmentText: txt, slot: 'dress', isMale })?.yBottom ?? 0.48;
         } else {
-          minY = 0.10;
+          const isSkirt = hasUnicodeTerm(txt, RE_DRESSING_SKIRT);
+          minY = resolveBottomLength({ garment: g, garmentText: txt, isMale, isSkirt })?.yBottom ?? (isSkirt ? 0.45 : 0.10);
         }
         if (minY < bottomMinY) bottomMinY = minY;
       });

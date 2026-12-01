@@ -1179,9 +1179,10 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(resolveGarmentTemplate({ rawSlot: 'necktie', garmentText: 'Silk Necktie' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'headwear', garmentText: 'Wool Fedora Hat' })).toBeNull();
 
-    // Distinct repaired clothing templates preserved
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Mini Skirt Straight Cut' })).toBe('skirt_pencil');
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Pleated A-Line Midi Skirt' })).toBe('bottom_skirt');
+    // Dresses and bottoms route to parametric silhouette builders (`null`)
+    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Mini Skirt Straight Cut' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Pleated A-Line Midi Skirt' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Pencil Maxi Dress' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Light Grey Suit Vest Waistcoat' })).toBe('vest');
     expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Cotton Ribbed Tank Top' })).toBe('tank');
     expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Athletic Singlet' })).toBe('singlet');

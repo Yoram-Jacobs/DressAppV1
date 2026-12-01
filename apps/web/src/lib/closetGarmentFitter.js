@@ -202,7 +202,7 @@ export function getDefaultAvatarFitterGeometry(sex = 'female', customAnatomy = n
 export function isHoodieGarment(garment = {}) {
   if (!garment) return false;
   const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''}`;
-  return /\b(hoodies?|hooded)\b|קפוצ['׳’"]?ון|הודי|הודיס|هودي|capucha|capuche|kapuzen|худи|толстовк/i.test(text);
+  return /(?:(?:^|[^\p{L}\p{N}])(?:hoodies?|hooded|[הו]?(?:קפוצ['׳’"]?ון|הודי|הודיס)|هودي|capucha|capuche|kapuzen|худи|толстовк\p{L}*)(?=$|[^\p{L}\p{N}])|连帽|卫衣|パーカー|후드)/iu.test(text);
 }
 
 /**
@@ -212,10 +212,10 @@ export function isHoodieGarment(garment = {}) {
 export function isClosedOuterwear(garment = {}) {
   if (!garment) return false;
   const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''}`;
-  if (/\b(open[\s-]*front|cardigan|blazer|vest|gilet|kimono|shrug|bolero|poncho|cape)\b|קרדיגן|בלייזר|וסט|אפודה|עליונית/i.test(text)) {
+  if (/(?:^|[^\p{L}\p{N}])(?:open[\s-]*front|cardigan|blazer|vest|gilet|kimono|shrug|bolero|poncho|cape|[הו]?(?:קרדיגן|בלייזר|וסט|אפודה|עליונית))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
     return false;
   }
-  return /\b(hoodies?|hooded|sweatshirts?|pullovers?|sweaters?|fleeces?|anoraks?)\b|קפוצ['׳"]?ון|הודי|הודיס|סווטשירט|סוודר|פליז/i.test(text);
+  return /(?:^|[^\p{L}\p{N}])(?:hoodies?|hooded|sweatshirts?|pullovers?|sweaters?|fleeces?|anoraks?|[הו]?(?:קפוצ['׳"]?ון|הודי|הודיס|סווטשירט|סוודר|פליז))(?=$|[^\p{L}\p{N}])/iu.test(text);
 }
 
 /**
@@ -226,23 +226,23 @@ export function isClosedOuterwear(garment = {}) {
 export function getBottomRiseAndCrotchMetrics(garment = {}, g) {
   const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''}`.toLowerCase();
 
-  const isSkirt = /\b(skirts?|חצאית|חצאיות|تنورة|falda|jupe)\b/i.test(text);
-  const isBriefOrBikini = /\b(bikinis?|briefs?|thongs?|swim_briefs?|תחתונים|ביקיני)\b/i.test(text);
-  const isShort = /\b(shorts?|trunks?|boxers?|bermudas?|שורטס?|קצרים|ברמודה|شورت)\b/i.test(text);
-  const isLoose = /\b(wide|loose|palazzo|relaxed|baggy|joggers?|sweatpants?|cargo|רחבים|טרנינג|דגמ)\b/i.test(text);
+  const isSkirt = /(?:(?:^|[^\p{L}\p{N}])(?:skirts?|[הו]?(?:חצאית|חצאיות)|تنورة|falda|jupe|rock|gonna|saia|rok|юбка)(?=$|[^\p{L}\p{N}])|半身裙|短裙|长裙|スカート|스커트|치마)/iu.test(text);
+  const isBriefOrBikini = /(?:^|[^\p{L}\p{N}])(?:bikinis?|briefs?|thongs?|swim_briefs?|[הו]?(?:תחתונים|ביקיני))(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const isShort = /(?:(?:^|[^\p{L}\p{N}])(?:shorts?|trunks?|boxers?|bermudas?|[הו]?(?:שורטס?|קצרים|ברמודה)|شورت|шорты)(?=$|[^\p{L}\p{N}])|短裤|ショートパンツ|반바지)/iu.test(text);
+  const isLoose = /(?:(?:^|[^\p{L}\p{N}])(?:wide|loose|palazzo|relaxed|baggy|joggers?|sweatpants?|cargo|[הו]?(?:רחבים|טרנינג|דגמ['״"]?ח))(?=$|[^\p{L}\p{N}])|阔腿|ワイド|와이드)/iu.test(text);
 
   // Determine style riseRatio in [0.0 (waist upper limit) .. 1.0 (hip lower limit)]
   let riseStyle = 'mid_rise';
   let riseRatio = 0.35;
 
   if (
-    /\b(low[-_\s]*rise|hipster|hip[-_\s]*hugger|גזרה נמוכה)\b/i.test(text) ||
+    /(?:^|[^\p{L}\p{N}])(?:low[-_\s]*rise|hipster|hip[-_\s]*hugger|גזרה\s*נמוכה)(?=$|[^\p{L}\p{N}])/iu.test(text) ||
     isBriefOrBikini
   ) {
     riseStyle = 'low_rise';
     riseRatio = isBriefOrBikini ? 0.92 : 0.85;
   } else if (
-    /\b(high[-_\s]*rise|high[-_\s]*waist|tailored|pleat|dress\s*pants|dress\s*trousers|formal|palazzo|wide[-_\s]*leg|culotte|גזרה גבוהה|מחוייט|פליסה)\b/i.test(
+    /(?:^|[^\p{L}\p{N}])(?:high[-_\s]*rise|high[-_\s]*waist|tailored|pleat|dress\s*pants|dress\s*trousers|formal|palazzo|wide[-_\s]*leg|culotte|גזרה\s*גבוהה|מחוייט|פליסה)(?=$|[^\p{L}\p{N}])/iu.test(
       text
     ) ||
     isSkirt
@@ -250,7 +250,7 @@ export function getBottomRiseAndCrotchMetrics(garment = {}, g) {
     riseStyle = 'high_rise';
     riseRatio = 0.0;
   } else if (
-    /\b(joggers?|sweatpants?|track|cargo|relaxed|baggy|trunks?|boxers?|shorts?|טרנינג|שורטס?|מכנסי ים)\b/i.test(
+    /(?:^|[^\p{L}\p{N}])(?:joggers?|sweatpants?|track|cargo|relaxed|baggy|trunks?|boxers?|shorts?|טרנינג|שורטס?|מכנסי\s*ים)(?=$|[^\p{L}\p{N}])/iu.test(
       text
     )
   ) {
@@ -304,7 +304,7 @@ export function getGarmentAnatomicalEnvelope(
 ) {
   const g = getDefaultAvatarFitterGeometry(sex, customAnatomy);
   const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''}`.toLowerCase();
-  const isStrapless = /\b(strapless|tube\s*top|tube\s*dress|bandeau|off[\s-_]*shoulder|סטרפלס|בנדו)\b/i.test(text);
+  const isStrapless = /(?:^|[^\p{L}\p{N}])(?:strapless|tube\s*top|tube\s*dress|bandeau|off[\s_-]*shoulder|[הו]?(?:סטרפלס|בנדו))(?=$|[^\p{L}\p{N}])/iu.test(text);
 
   let yTop0 = g.yChin - 0.6;
   let yBot0 = g.yHip + 3.0;
@@ -314,24 +314,24 @@ export function getGarmentAnatomicalEnvelope(
 
   if (roleKey === 'dress' || roleKey === 'full_body') {
     yTop0 = isStrapless ? g.yChest - 7.5 : g.yChin - 0.6;
-    if (/\b(one_piece|swimsuit|monokini|bodysuit|בגד ים שלם)\b/i.test(text)) {
+    if (/(?:^|[^\p{L}\p{N}])(?:one_piece|swimsuit|monokini|bodysuit|בגד\s*ים\s*שלם)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yCrotch + 3.0;
       easeMult = 1.01;
-    } else if (/\b(mini|short\s+dress|שמלת מיני|שמלה קצרה)\b/i.test(text)) {
+    } else if (/(?:(?:^|[^\p{L}\p{N}])(?:mini|short\s+dress|[הו]?(?:שמלת\s*מיני|שמלה\s*קצרה|מיני|קצרה))(?=$|[^\p{L}\p{N}])|迷你|短裙|ミニ|미니)/iu.test(text)) {
       yBot0 = g.yCrotch + (g.yKnees - g.yCrotch) * 0.55;
       flareExtra = 4.0;
-    } else if (/\b(maxi|gown|abaya|kaftan|caftan|jalabiya|galabiya|thobe|kandura|saree|sari|jumpsuit|suit|מקסי|עבאיה|כפתן|גלבייה|אוברול)\b/i.test(text)) {
+    } else if (/(?:(?:^|[^\p{L}\p{N}])(?:maxi|gown|abaya|kaftan|caftan|jalabiya|galabiya|thobe|kandura|saree|sari|jumpsuit|suit|[הו]?(?:מקסי|ארוכה|עבאיה|כפתן|גלבייה|אוברול))(?=$|[^\p{L}\p{N}])|长款|长裙|マキシ|ロング|맥시|롱)/iu.test(text)) {
       yBot0 = g.yAnkles + 3.0;
-      flareExtra = /\b(abaya|kaftan|caftan|jalabiya|galabiya|gown|saree)\b/i.test(text) ? 14.5 : 5.0;
+      flareExtra = /(?:^|[^\p{L}\p{N}])(?:abaya|kaftan|caftan|jalabiya|galabiya|gown|saree|[הו]?(?:עבאיה|כפתן|גלבייה))(?=$|[^\p{L}\p{N}])/iu.test(text) ? 14.5 : 5.0;
     } else {
       yBot0 = g.yKnees + 6.0;
       flareExtra = 3.5;
     }
   } else if (roleKey === 'outerwear') {
     easeMult = 1.09;
-    if (/\b(crop|bolero|shrug|קרופ|עליונית קצרה)\b/i.test(text)) {
+    if (/(?:^|[^\p{L}\p{N}])(?:crop|bolero|shrug|[הו]?(?:קרופ|עליונית\s*קצרה))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yWaist + 4.0;
-    } else if (/\b(trench|overcoat|duster|cardigan|achkan|sherwani|long\s+coat|maxi\s+coat|מעיל ארוך|טרנץ)\b/i.test(text)) {
+    } else if (/(?:^|[^\p{L}\p{N}])(?:trench|overcoat|duster|cardigan|achkan|sherwani|long\s+coat|maxi\s+coat|[הו]?(?:מעיל\s*ארוך|טרנץ))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yKnees + 14.0;
       flareExtra = 6.5;
     } else {
@@ -346,19 +346,20 @@ export function getGarmentAnatomicalEnvelope(
 
     if (bottomMetrics.isBriefOrBikini) {
       yBot0 = bottomMetrics.yCrotchTarget + 1.5;
-    } else if (/\b(mini_skirt|mini\s+skirt|חצאית מיני)\b/i.test(text)) {
+    } else if (bottomMetrics.isSkirt && /(?:(?:^|[^\p{L}\p{N}])(?:mini_skirt|mini\s+skirt|mini|micro|[הו]?(?:חצאית\s*מיני|מיני|קצרה))(?=$|[^\p{L}\p{N}])|迷你|短裙|ミニ|미니)/iu.test(text)) {
       yBot0 = g.yCrotch + (g.yKnees - g.yCrotch) * 0.45;
       flareExtra = 6.0;
     } else if (bottomMetrics.isShort) {
-      yBot0 = /\b(bermuda|ברמודה|knee)\b/i.test(text)
+      yBot0 = /(?:^|[^\p{L}\p{N}])(?:bermuda|ברמודה|knee|עד\s*הברך)(?=$|[^\p{L}\p{N}])/iu.test(text)
         ? g.yKnees - 2.0
         : bottomMetrics.yCrotchTarget + (g.yKnees - bottomMetrics.yCrotchTarget) * 0.48;
       flareExtra = 2.0;
     } else if (bottomMetrics.isSkirt) {
-      const isMaxi = /\b(maxi|long|מקסי|ארוכה)\b/i.test(text);
+      const isMaxi = /(?:(?:^|[^\p{L}\p{N}])(?:maxi|long|[הו]?(?:מקסי|ארוכה)|ماكسي|طويلة|макси|длинная)(?=$|[^\p{L}\p{N}])|长裙|マキシ|ロング|맥시|롱)/iu.test(text);
+      const isPencilSkirt = /(?:(?:^|[^\p{L}\p{N}])(?:pencil|sheath|column|straight|narrow|[הו]?(?:עיפרון|עפרון|ישרה|צמודה))(?=$|[^\p{L}\p{N}])|铅笔裙|タイト|펜슬)/iu.test(text);
       yBot0 = isMaxi ? g.yAnkles + 1.0 : g.yKnees + 22.0;
-      flareExtra = /\b(pleat|a-line|a_line|flared|פליסה)\b/i.test(text) ? 13.0 : 8.0;
-    } else if (/\b(capris?|cropped|culottes?|pedal\s*pushers?|three[\s-]*quarters?)\b|3\/4|7\/8|קפרי|שבע\s*שמיניות|מתחת\s*לברך/i.test(text)) {
+      flareExtra = isPencilSkirt ? 2.0 : (/(?:^|[^\p{L}\p{N}])(?:pleat|a-line|a_line|flared|[הו]?פליסה|מתרחבת)(?=$|[^\p{L}\p{N}])/iu.test(text) ? 13.0 : 8.0);
+    } else if (/(?:^|[^\p{L}\p{N}])(?:capris?|cropped|culottes?|pedal\s*pushers?|three[\s-]*quarters?|3\/4|7\/8|קפרי|שבע\s*שמיניות|מתחת\s*לברך)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yKnees + 16.0;
       flareExtra = 2.5;
     } else {
@@ -366,15 +367,15 @@ export function getGarmentAnatomicalEnvelope(
       flareExtra = bottomMetrics.isLoose ? 5.5 : 1.5;
     }
   } else if (roleKey === 'shoes') {
-    const isBoot = /\b(boot|chelsea|ankle\s*boot|מגפיים|מגפי|מגפונים|بوت)\b/i.test(text);
+    const isBoot = /(?:^|[^\p{L}\p{N}])(?:boot|chelsea|ankle\s*boot|[הו]?(?:מגפיים|מגפי|מגפונים)|بوت)(?=$|[^\p{L}\p{N}])/iu.test(text);
     yTop0 = g.yAnkles - (isBoot ? 6.5 : 2.5);
     yBot0 = g.yFeet + 2.8;
   } else {
     // 'top'
     yTop0 = isStrapless ? g.yChest - 7.5 : g.yChin - 0.6;
-    if (/\b(crop|bralette|sports_bra|bikini_top|קרופ|חולצת בטן|חזיית)\b/i.test(text)) {
+    if (/(?:^|[^\p{L}\p{N}])(?:crop|bralette|sports_bra|bikini_top|[הו]?(?:קרופ|חולצת\s*בטן|חזיית))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yWaist - 2.0;
-    } else if (/\b(tunic|kurta|longline|kaftan|galabiya|טוניקה|קורטה)\b/i.test(text)) {
+    } else if (/(?:^|[^\p{L}\p{N}])(?:tunic|kurta|longline|kaftan|galabiya|[הו]?(?:טוניקה|קורטה))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
       yBot0 = g.yCrotch + 26.0;
       flareExtra = 4.5;
     } else {
@@ -1832,7 +1833,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
     const yAn = g.yAnkles + 3.0;
 
     const wTop = bm.avatarPelvisHalfWidthAtY(yTop) + 1.2;
-    const isChino = /\b(chino|slim|tapered)\b/i.test(text);
+    const isChino = /(?:^|[^\p{L}\p{N}])(?:chino|slim|tapered)(?=$|[^\p{L}\p{N}])/iu.test(text);
     const wHip = g.wHip + (isLoose ? 3.6 : isChino ? 2.0 : 2.4);
     const wOutKn = isLoose ? 46.8 : isChino ? 44.6 : 45.2;
     const wOutAn = isLoose ? 47.2 : isChino ? (g.isMale ? 43.2 : 43.8) : 44.8;
@@ -1932,7 +1933,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
   };
 
   if (roleKey === 'dress' || roleKey === 'full_body') {
-    const isMaxi = /\b(maxi|gown|abaya|kaftan|caftan|jalabiya|galabiya|thobe|saree|jumpsuit|suit)\b/i.test(text);
+    const isMaxi = /(?:(?:^|[^\p{L}\p{N}])(?:maxi|gown|abaya|kaftan|caftan|jalabiya|galabiya|thobe|saree|jumpsuit|suit|[הו]?(?:מקסי|ארוכה|עבאיה|כפתן|גלבייה|אוברול)|макси|длинная|ماكسي|طويلة)(?=$|[^\p{L}\p{N}])|长款|长裙|マキシ|ロング|맥시|롱)/iu.test(text);
     const hemY = isMaxi ? g.yAnkles + 3.0 : g.yKnees + 6.0;
     const polys = buildTorsoAndSleevesPolys({
       hemY,
@@ -1947,18 +1948,20 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
     });
     fillPolygonList(polys, baseRgb, seamRgb, 2);
   } else if (roleKey === 'bottom') {
-    const isSkirt = /\b(skirt|חצאית|تنورة|falda|jupe)\b/i.test(text);
+    const isSkirt = /(?:(?:^|[^\p{L}\p{N}])(?:skirt|skirts|[הו]?(?:חצאית|חצאיות)|تنورة|falda|jupe|rock|gonna|saia|rok|юбка)(?=$|[^\p{L}\p{N}])|半身裙|短裙|长裙|スカート|스커트|치마)/iu.test(text);
     if (isSkirt) {
-      const hemY = g.yKnees + 22.0;
-      const poly = buildSkirtPoly(hemY, 12.0);
+      const isMaxiSkirt = /(?:(?:^|[^\p{L}\p{N}])(?:maxi|long|[הו]?(?:מקסי|ארוכה)|ماكسي|طويلة|макси|длинная)(?=$|[^\p{L}\p{N}])|长裙|マキシ|ロング|맥시|롱)/iu.test(text);
+      const isPencilSkirt = /(?:(?:^|[^\p{L}\p{N}])(?:pencil|sheath|column|straight|narrow|[הו]?(?:עיפרון|עפרון|ישרה|צמודה))(?=$|[^\p{L}\p{N}])|铅笔裙|タイト|펜슬)/iu.test(text);
+      const hemY = isMaxiSkirt ? g.yAnkles + 1.0 : g.yKnees + 22.0;
+      const poly = buildSkirtPoly(hemY, isPencilSkirt ? 2.0 : 12.0);
       fillPolygonList([poly], baseRgb, seamRgb, 2);
     } else {
-      const isLoose = /\b(wide|loose|palazzo|relaxed|baggy)\b/i.test(text);
+      const isLoose = /(?:^|[^\p{L}\p{N}])(?:wide|loose|palazzo|relaxed|baggy|[הו]?(?:רחבים|רפוי))(?=$|[^\p{L}\p{N}])/iu.test(text);
       const poly = buildTrousersPoly(isLoose);
       fillPolygonList([poly], baseRgb, seamRgb, 2);
     }
   } else if (roleKey === 'outerwear') {
-    const isLong = /\b(trench|overcoat|duster|cardigan|achkan|long\s+coat)\b/i.test(text);
+    const isLong = /(?:^|[^\p{L}\p{N}])(?:trench|overcoat|duster|cardigan|achkan|long\s+coat|[הו]?(?:טרנץ|מעיל\s*ארוך|קרדיגן))(?=$|[^\p{L}\p{N}])/iu.test(text);
     const hemY = isLong ? g.yKnees + 14.0 : g.yHip + 9.0;
     const polys = buildTorsoAndSleevesPolys({
       hemY,
@@ -1984,7 +1987,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
     );
     strokeLine([[g.x0, g.yShoulders + 13.5], [g.x0, hemY]], seamRgb, 2);
   } else if (roleKey === 'shoes') {
-    const isBoot = /\b(boot|chelsea|מגפיים|מגפי)\b/i.test(text);
+    const isBoot = /(?:^|[^\p{L}\p{N}])(?:boot|chelsea|[הו]?(?:מגפיים|מגפי))(?=$|[^\p{L}\p{N}])/iu.test(text);
     const topShoeY = g.yAnkles - (isBoot ? 4.0 : 0.0);
     const yFt = g.yFeet;
     for (const sign of [-1, 1]) {
@@ -2014,8 +2017,8 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
     }
   } else {
     // 'top'
-    const isShortSleeve = /\b(t-shirt|tee|polo|short\s*sleeve|tank)\b/i.test(text);
-    const isLongline = /\b(tunic|kurta|longline)\b/i.test(text);
+    const isShortSleeve = /(?:^|[^\p{L}\p{N}])(?:t-shirt|tee|polo|short\s*sleeve|tank|[הו]?(?:חולצת\s*טי|גופייה|גופיה))(?=$|[^\p{L}\p{N}])/iu.test(text);
+    const isLongline = /(?:^|[^\p{L}\p{N}])(?:tunic|kurta|longline|[הו]?(?:טוניקה|קורטה))(?=$|[^\p{L}\p{N}])/iu.test(text);
     const hemY = isLongline ? g.yCrotch + 26.0 : g.yHip + 3.0;
     const polys = buildTorsoAndSleevesPolys({
       hemY,

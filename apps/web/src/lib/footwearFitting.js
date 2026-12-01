@@ -162,21 +162,21 @@ export function resolveFootwearSpec(garment) {
   const faHw = Array.isArray(fa?.hardware) ? fa.hardware.map((h) => String(h).trim().toLowerCase()) : [];
 
   const isSandalFromFa = Boolean(faSil && faSil !== 'closed_shoe');
-  const isAnkleBoot = !isSandalFromFa && has(/ankle\s*boot|bootie|chelsea|chukka|desert\s*boot|combat\s*boot|dr\.?\s*martens|מגפונ|צ['’׳]?לסי|צ['’׳]?אקה|קרסול|bottines?|stiefelette|botin|ботильон|челси|短靴|切尔西|ショートブーツ|サイドゴア/);
-  const isBoot = !isSandalFromFa && !isAnkleBoot && has(/boots?\b|מגפ|bottes|stiefel|botas|stivali|сапог|靴子|ブーツ|جزمة/);
-  const isSneaker = !isSandalFromFa && has(/sneaker|trainer|running|tennis\s*shoe|athletic|סניקרס|נעלי ספורט|basket|zapatilla|кроссовк|运动鞋|スニーカー/);
-  const isSandal = isSandalFromFa || has(/sandal|flip.?flop|slide|mule|סנדל|כפכפ|sandale|sandalia|сандал|凉鞋|サンダル|صندل/);
-  const isLoaferOrOxford = !isSandalFromFa && has(/loafer|oxford|derby|brogue|moccasin|dress\s*shoe|מוקסין|אוקספורד|נעלי אלגנט/);
-  const isPlatform = faSole === 'flatform' || (Number.isFinite(faPlatCm) && faPlatCm >= 2.2) || has(/platform|flatform|creeper|chunky|lug\s*sole|פלטפורמ|סוליה עבה|厚底|プラットフォーム/);
+  const isAnkleBoot = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:ankle\s*boot|bootie|chelsea|chukka|desert\s*boot|combat\s*boot|dr\.?\s*martens|bottines?|stiefelette|botin|ботильон|челси|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|[הו]?צ['’׳]?אקה|[הו]?קרסול)(?=$|[^\p{L}\p{N}])|短靴|切尔西|ショートブーツ|サイドゴア/iu);
+  const isBoot = !isSandalFromFa && !isAnkleBoot && has(/(?:^|[^\p{L}\p{N}])(?:boots?|bottes|stiefel|botas|stivali|сапог[и]?|[הו]?מגפ(?:יים|י)?|جزمة)(?=$|[^\p{L}\p{N}])|靴子|ブーツ|부츠/iu);
+  const isSneaker = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:sneaker|trainer|running|tennis\s*shoe|athletic|basket|zapatilla|кроссовк[иа]?|[הו]?סניקרס|נעלי\s*ספורט)(?=$|[^\p{L}\p{N}])|运动鞋|スニーカー|스니커즈/iu);
+  const isSandal = isSandalFromFa || has(/(?:^|[^\p{L}\p{N}])(?:sandal|flip.?flop|slide|mule|sandale|sandalia|сандал(?:ии|и)?|[הו]?סנדל(?:ים|י)?|[הו]?כפכפ(?:ים|י)?|صندل)(?=$|[^\p{L}\p{N}])|凉鞋|サンダル|샌들/iu);
+  const isLoaferOrOxford = !isSandalFromFa && has(/(?:^|[^\p{L}\p{N}])(?:loafer|oxford|derby|brogue|moccasin|dress\s*shoe|[הו]?מוקסין(?:ים)?|[הו]?אוקספורד|נעלי\s*אלגנט)(?=$|[^\p{L}\p{N}])/iu);
+  const isPlatform = faSole === 'flatform' || (Number.isFinite(faPlatCm) && faPlatCm >= 2.2) || has(/(?:^|[^\p{L}\p{N}])(?:platform|flatform|creeper|chunky|lug\s*sole|[הו]?פלטפורמ(?:ה|ות)?|סוליה\s*עבה)(?=$|[^\p{L}\p{N}])|厚底|プラットフォーム|통굽/iu);
 
   let heelHeight = 0;
   if (fa?.heel_height_cm != null && Number.isFinite(faHeelCm) && faHeelCm >= 0) {
     heelHeight = Math.min(0.15, faHeelCm / 100);
-  } else if (faSole === 'stiletto' || has(/stiletto|סטילטו/)) heelHeight = 0.10;
-  else if (has(/kitten/)) heelHeight = 0.045;
-  else if (faSole === 'wedge' || has(/wedge|טריז/)) heelHeight = 0.075;
-  else if (faSole === 'block_heel' || has(/block\s*heel|עקב רחב|chunky\s*heel/)) heelHeight = 0.065;
-  else if (has(/heels?\b|high.?heel|pumps?\b|עקב|עקבים|talon|tacón|tacco|absatz|каблук|高跟|ヒール|كعب/)) heelHeight = 0.085;
+  } else if (faSole === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:stiletto|[הו]?סטילטו)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.10;
+  else if (has(/(?:^|[^\p{L}\p{N}])kitten(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.045;
+  else if (faSole === 'wedge' || has(/(?:^|[^\p{L}\p{N}])(?:wedge|[הו]?טריז)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.075;
+  else if (faSole === 'block_heel' || has(/(?:^|[^\p{L}\p{N}])(?:block\s*heel|chunky\s*heel|עקב\s*רחב)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.065;
+  else if (has(/(?:^|[^\p{L}\p{N}])(?:heels?|high.?heel|pumps?|talon|tacón|tacco|absatz|каблук|[הו]?עקב(?:ים)?|كعب)(?=$|[^\p{L}\p{N}])|高跟|ヒール|하이힐/iu)) heelHeight = 0.085;
   // Flat platform sandals/shoes elevate the entire sole (soleThickness) without tilting the heel above the forefoot.
 
   if (Number.isFinite(explicitHeel) && explicitHeel > 0) {
@@ -234,13 +234,13 @@ export function resolveFootwearSpec(garment) {
   const hasTongue = kind === 'sneaker' || kind === 'loafer' || kind === 'ankle_boot' || kind === 'boot';
   const hasWelt = true;
   const hasRingHardware = faHw.includes('metal_ring') ||
-    has(/\b(?:rings?|o-rings?|metal(?:lic)?\s*rings?|double\s*rings?|ring[-_\s]*details?|ring[-_\s]*ornaments?|ring[-_\s]*sandals?|טבעת|טבעות|חישוק|חישוקים|кольц[а-я]*|boucle\s*anneau|anneau|anillo)\b/);
+    has(/(?:^|[^\p{L}\p{N}])(?:rings?|o-rings?|metal(?:lic)?\s*rings?|double\s*rings?|ring[-_\s]*details?|ring[-_\s]*ornaments?|ring[-_\s]*sandals?|[הו]?(?:טבעת|טבעות|חישוק|חישוקים)|кольц\p{L}*|boucle\s*anneau|anneau|anillo)(?=$|[^\p{L}\p{N}])/iu);
   const hasStuds = faHw.includes('micro_studs') ||
-    has(/(?:micro[-_\s]?studs?|studded|rivet(?:s|ed)?|ניטים|משובץ)/);
+    has(/(?:micro[-_\s]?studs?|studded|rivet(?:s|ed)?|ניטים|משובץ)/iu);
   const hasBuckle = faHw.includes('buckle') || faHw.includes('ankle_buckle') ||
-    has(/\b(?:buckles?|buckled|אבזם|אבזמים)\b/);
-  const isFlipFlop = faSil === 'thong_flipflop' || has(/\b(?:flip[-_\s]*flops?|thongs?\b|כפכף\s*אצבע|כפכפי\s*אצבע|tong\b|chanclas?)\b/);
-  const hasAnkleStrap = faBack === 'ankle_strap' || faSil === 'ankle_strap' || has(/\b(?:ankle[-_\s]*straps?|strappy|רצועת\s*קרסול|רצועה\s*בקרסול)\b/);
+    has(/(?:^|[^\p{L}\p{N}])(?:buckles?|buckled|[הו]?(?:אבזם|אבזמים))(?=$|[^\p{L}\p{N}])/iu);
+  const isFlipFlop = faSil === 'thong_flipflop' || has(/(?:^|[^\p{L}\p{N}])(?:flip[-_\s]*flops?|thongs?|tong|chanclas?|[הו]?(?:כפכף\s*אצבע|כפכפי\s*אצבע))(?=$|[^\p{L}\p{N}])/iu);
+  const hasAnkleStrap = faBack === 'ankle_strap' || faSil === 'ankle_strap' || has(/(?:^|[^\p{L}\p{N}])(?:ankle[-_\s]*straps?|strappy|[הו]?(?:רצועת\s*קרסול|רצועה\s*בקרסול))(?=$|[^\p{L}\p{N}])/iu);
 
   let sandalStyle = null;
   if (kind === 'sandal') {

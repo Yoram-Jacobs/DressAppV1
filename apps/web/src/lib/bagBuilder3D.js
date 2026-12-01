@@ -183,43 +183,43 @@ export function resolveBagSpec(garment, aspect = 0.85) {
   let kind = 'handbag';
 
   if (
-    /(?:\b(?:back\s*pack|rucksack|knapsack|daypack|school\s*bag|bookbag|drawstring\s*bag)\b|תיק\s*גב|תרמיל|תיק\s*טיולים|תיק\s*בית\s*ספר|mochila|sac\s*[àa]\s*dos|рюкзак|حقيبة\s*ظهر)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:back\s*pack|rucksack|knapsack|daypack|school\s*bag|bookbag|drawstring\s*bag|[הו]?(?:תיק\s*גב|תרמיל|תיק\s*טיולים|תיק\s*בית\s*ספר)|mochila|sac\s*[àa]\s*dos|рюкзак|حقيبة\s*ظهر)(?=$|[^\p{L}\p{N}])|双肩包|背包|リュック|백팩)/iu.test(
       text
     )
   ) {
     kind = 'backpack';
   } else if (
-    /(?:\b(?:belt\s*bag|fanny\s*pack|bum\s*bag|waist\s*bag|hip\s*bag|waist\s*pouch)\b|פאוץ['׳]?|תיק\s*מותן|riñonera|sac\s*banane|bauchtasche|поясная\s*сумка)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:belt\s*bag|fanny\s*pack|bum\s*bag|waist\s*bag|hip\s*bag|waist\s*pouch|[הו]?(?:פאוץ['׳]?|תיק\s*מותן)|riñonera|sac\s*banane|bauchtasche|поясная\s*сумка)(?=$|[^\p{L}\p{N}])|腰包|ボディバッグ|ウエストポーチ|힙색)/iu.test(
       text
     )
   ) {
     kind = 'belt_bag';
   } else if (
-    /(?:\b(?:clutch|evening\s*bag|minaudi[eè]re|wristlet|envelope\s*bag|wallet|coin\s*purse|cardholder)\b|קלאץ['׳]?|תיק\s*ערב|ארנק|pochette|abendtasche|клатч)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:clutch|evening\s*bag|minaudi[eè]re|wristlet|envelope\s*bag|wallet|coin\s*purse|cardholder|[הו]?(?:קלאץ['׳]?|תיק\s*ערב|ארנק)|pochette|abendtasche|клатч)(?=$|[^\p{L}\p{N}])|手拿包|クラッチ|클러치)/iu.test(
       text
     )
   ) {
     kind = 'clutch';
   } else if (
-    /(?:\b(?:cross[\s-]?body|messenger|sling\s*bag|camera\s*bag|courier\s*bag|satchel\s*cross)\b|תיק\s*צד|הצלב|אלכסון|מסנג['׳]?ר|bandolera|bandoulière|umhängetasche)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:cross[\s-]?body|messenger|sling\s*bag|camera\s*bag|courier\s*bag|satchel\s*cross|[הו]?(?:תיק\s*צד|הצלב|אלכסון|מסנג['׳]?ר)|bandolera|bandoulière|umhängetasche)(?=$|[^\p{L}\p{N}])|斜挎包|ショルダーバッグ|크로스백)/iu.test(
       text
     )
   ) {
     kind = 'crossbody';
   } else if (
-    /(?:\b(?:tote|shopper|beach\s*bag|market\s*bag|basket\s*bag|straw\s*bag|raffia\s*bag|weekender|duffel|duffle|carryall|gym\s*bag|barrel\s*bag)\b|תיק\s*נשיאה|טוט|שופר|תיק\s*ים|תיק\s*סל|סל\s*קש|צ['׳]?ימידן|תיק\s*ספורט|cabas|capazo|sac\s*panier|borsa\s*a\s*cesto|mandtas|korbtasche|сумка-шоппер)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:tote|shopper|beach\s*bag|market\s*bag|basket\s*bag|straw\s*bag|raffia\s*bag|weekender|duffel|duffle|carryall|gym\s*bag|barrel\s*bag|[הו]?(?:תיק\s*נשיאה|טוט|שופר|תיק\s*ים|תיק\s*סל|סל\s*קש|צ['׳]?ימידן|תיק\s*ספורט)|cabas|capazo|sac\s*panier|borsa\s*a\s*cesto|mandtas|korbtasche|сумка-шоппер)(?=$|[^\p{L}\p{N}])|托特包|トート|토트백)/iu.test(
       text
     )
   ) {
     kind = 'tote';
   } else if (
-    /(?:\b(?:shoulder\s*bag|hobo|baguette|underarm|crescent\s*bag|bucket\s*bag)\b|תיק\s*כתף|הובו|בגט|תיק\s*באקט|bolso\s*de\s*hombro|sac\s*épaule|schultertasche)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:shoulder\s*bag|hobo|baguette|underarm|crescent\s*bag|bucket\s*bag|[הו]?(?:תיק\s*כתף|הובו|בגט|תיק\s*באקט)|bolso\s*de\s*hombro|sac\s*épaule|schultertasche)(?=$|[^\p{L}\p{N}])|单肩包|腋下包|숄더백)/iu.test(
       text
     )
   ) {
     kind = 'shoulder';
   } else if (
-    /(?:\b(?:handbag|satchel|top[\s-]?handle|purse|doctor\s*bag|bowling\s*bag|frame\s*bag|briefcase|kelly|birkin)\b|תיק\s*יד|תיק\s*עור|תיק\s*קלאסי|sac\s*[àa]\s*main|handtasche|портфель)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:handbag|satchel|top[\s-]?handle|purse|doctor\s*bag|bowling\s*bag|frame\s*bag|briefcase|kelly|birkin|[הו]?(?:תיק\s*יד|תיק\s*עור|תיק\s*קלאסי)|sac\s*[àa]\s*main|handtasche|портфель)(?=$|[^\p{L}\p{N}])|手提包|ハンドバッグ|핸드백)/iu.test(
       text
     )
   ) {

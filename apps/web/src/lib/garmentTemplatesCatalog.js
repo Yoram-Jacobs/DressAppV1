@@ -160,6 +160,8 @@ export const CANONICAL_TEMPLATE_MAP = Object.freeze({
 });
 
 const PARAMETRIC_ONLY_SLOTS = new Set([
+  'dress',
+  'bottom',
   'shoes',
   'footwear',
   'bag',

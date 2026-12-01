@@ -68,16 +68,16 @@ export function inferListingGender(listing) {
   if (explicit) return explicit;
 
   const text = `${listing.title || ''} ${listing.description || ''} ${(listing.tags || []).join(' ')}`.toLowerCase();
-  if (/\b(men['’]?s|mens|for men|herren|homme|uomo|hombre)\b/.test(text)) {
+  if (/(?:^|[^\p{L}\p{N}])(?:men['’]?s|mens|for men|herren|homme|uomo|hombre|גברים|للرجال|мужской|мужские)(?=$|[^\p{L}\p{N}])|男装|メンズ|남성/iu.test(text)) {
     return 'men';
   }
-  if (/\b(women['’]?s|womens|for women|damen|femme|donna|mujer)\b/.test(text)) {
+  if (/(?:^|[^\p{L}\p{N}])(?:women['’]?s|womens|for women|damen|femme|donna|mujer|נשים|للنساء|женский|женские)(?=$|[^\p{L}\p{N}])|女装|レディース|여성/iu.test(text)) {
     return 'women';
   }
-  if (/\b(kids?|children|boys?|girls?|toddler)\b/.test(text)) {
+  if (/(?:^|[^\p{L}\p{N}])(?:kids?|children|boys?|girls?|toddler|ילדים|أطفال|дети)(?=$|[^\p{L}\p{N}])|童装|キッズ|아동/iu.test(text)) {
     return 'kids';
   }
-  if (/\b(unisex)\b/.test(text)) {
+  if (/(?:^|[^\p{L}\p{N}])(?:unisex|יוניסקס|унисекс)(?=$|[^\p{L}\p{N}])|均码男女同款|ユニセックス|유니섹스/iu.test(text)) {
     return 'unisex';
   }
   return null;
@@ -102,7 +102,7 @@ function parseLetterRange(str) {
     }
   }
   // Composite label e.g. "6 / M" or "10 / L"
-  const compMatch = cleaned.match(/\/\s*(XXXL|XXL|XXS|XS|XL|4XL|3XL|2XL|3X|2X|1XL|1X|S|M|L)\b/);
+  const compMatch = cleaned.match(/\/\s*(XXXL|XXL|XXS|XS|XL|4XL|3XL|2XL|3X|2X|1XL|1X|S|M|L)(?=$|[^\p{L}\p{N}])/u);
   if (compMatch && LETTER_SIZE_MAP[compMatch[1]] !== undefined) {
     const idx = LETTER_SIZE_MAP[compMatch[1]];
     return [idx, idx];
@@ -116,7 +116,7 @@ function parseLetterRange(str) {
 function parseSystemAndNumber(str) {
   if (!str) return { system: null, value: null };
   const raw = String(str).trim();
-  const sysMatch = raw.match(/\b(EU|EUR|IT|FR|US|UK|CM)\b/i);
+  const sysMatch = raw.match(/(?:^|[^\p{L}\p{N}])(EU|EUR|IT|FR|US|UK|CM)(?=$|[^\p{L}\p{N}])/iu);
   let system = null;
   if (sysMatch) {
     const token = sysMatch[1].toUpperCase();
@@ -183,8 +183,8 @@ export function compareSizes(listingSizeRaw, userSizeRaw, category = '') {
   if (
     ONE_SIZE_STRINGS.has(normListing.toLowerCase()) ||
     ONE_SIZE_STRINGS.has(normUser.toLowerCase()) ||
-    /\bone[\s-]*size\b|\bosfa\b/i.test(normListing) ||
-    /\bone[\s-]*size\b|\bosfa\b/i.test(normUser)
+    /(?:^|[^\p{L}\p{N}])(?:one[\s-]*size|osfa)(?=$|[^\p{L}\p{N}])/iu.test(normListing) ||
+    /(?:^|[^\p{L}\p{N}])(?:one[\s-]*size|osfa)(?=$|[^\p{L}\p{N}])/iu.test(normUser)
   ) {
     return { match: true, difference: 'one_size' };
   }

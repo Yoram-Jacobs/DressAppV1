@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { resolveGarmentLength } from './garmentBuilder3D.js';
+import { buildUnicodeTermRegex, hasUnicodeTerm } from './unicodeMatch.js';
 
 /**
  * Silhouette-driven garment shells
@@ -189,33 +191,85 @@ export function getAvatarShoulderRidgeY(absX, isMale = false) {
 /**
  * Piecewise linear interpolation across anatomical depth & contour profiles.
  */
+const RE_BOTTOM_MINI_SHORTS = buildUnicodeTermRegex([
+  'hot pants', 'hotpants', 'micro short', 'micro shorts', 'mini short', 'mini shorts',
+  'brief', 'briefs', 'thong', 'bikini', 'bikini bottom',
+  'קצרצר', 'קצרצרים', 'ביקיני', 'תחתונים',
+  'ميكرو شورت', 'بكيني', 'كلوت',
+  'biquini', 'braguita', 'culotte corta', 'slip', 'mini-short', 'tangas',
+  'трусы', 'бикини', 'плавки', 'мини-шорты',
+  '比基尼', '超短裤', '三角裤', 'ビキニ', 'ショートパンツ', '비키니', '핫팬츠',
+]);
+
+const RE_BOTTOM_BERMUDA = buildUnicodeTermRegex([
+  'bermuda', 'knee', 'knee-high', 'knee_length', 'knee-length',
+  'ברמודה', 'עד הברך', 'ברך', 'שורטס ברך',
+  'برمودا', 'للركبة',
+  'bermudas', 'rodilla', 'genou', 'knie', 'ginocchio', 'joelho',
+  'бермуды', 'до колена', 'бриджи',
+  '百慕大', '五分裤', '及膝裤', 'バミューダ', 'ハーフパンツ', '버뮤다',
+]);
+
+const RE_BOTTOM_SHORTS = buildUnicodeTermRegex([
+  'short', 'shorts', 'trunk', 'trunks', 'boxer', 'boxers', 'swim_short', 'swim short',
+  'שורט', 'שורטס', 'קצרים', 'קצר', 'מכנסי ים', 'מכנסי_ים', 'בוקסר', 'מכנסיים קצרים', 'מכנס קצר',
+  'شورت', 'شورتات', 'قصير',
+  'pantalón corto', 'pantalones cortos', 'calzones', 'bañador',
+  'short de bain', 'caleçon', 'kurze hose', 'kurz', 'pantaloncini', 'bermuda', 'korte broek',
+  'шорты', 'трусы-боксеры', 'короткие шорты',
+  '短裤', '热裤', 'ビーチパンツ', 'ショーパン', '반바지', '쇼츠',
+]);
+
+const RE_BOTTOM_CAPRI = buildUnicodeTermRegex([
+  'capri', 'cropped', 'culotte', 'culottes', '3/4', '7/8', 'seven_eighths', 'ankle pant', 'ankle pants',
+  'קפרי', 'שבע שמיניות', 'שלושת רבעי', 'שבע_שמיניות', 'מכנסיים קרופ', 'קרסול',
+  'كابري', 'قصير', 'بنطال قصير',
+  'capri', 'pirata', 'tobillero', 'corsaire', 'pantacourt', 'dreiviertel', 'knöchellang',
+  'pinocchietto', 'calça capri', 'driekwart',
+  'капри', 'укороченные', 'кюлоты', 'бриджи',
+  '七分裤', '九分裤', '阔腿七分', 'クロップド', 'カプリ', 'ガウチョ', '크롭', '카프리', '칠부',
+]);
+
+const RE_BOTTOM_FULL_PANTS = buildUnicodeTermRegex([
+  'pants', 'pant', 'trousers', 'trouser', 'chino', 'chinos', 'jean', 'jeans', 'slacks', 'sweatpants', 'jogger', 'joggers', 'leggings',
+  'pantalon', 'pantalón', 'pantalones', 'vaqueros', 'pantaloni', 'calça', 'calças', 'hose', 'broek', 'spijkerbroek',
+  'מכנס', 'מכנסי', 'מכנסיים', "ג'ינס", 'ג׳ינס', 'דגמ"ח', 'דגמ״ח', 'דגמח', 'צ\'ינו', 'טרנינג', 'טייץ',
+  'بنطال', 'بنطلون', 'جينز', 'سروال',
+  'брюки', 'штаны', 'джинсы', 'леггинсы', 'джоггеры', 'спортивные штаны',
+  '长裤', '裤子', '牛仔裤', '休闲裤', '西裤', '打底裤',
+  'パンツ', 'ズボン', 'ジーンズ', 'デニム', 'レギンス',
+  '바지', '팬츠', '청바지', '진', '트레이닝복', '레깅스',
+]);
+
 export function resolveBottomLength({
   garment = null,
   garmentText = '',
   aspect = 0.55,
   isMale = false,
   isSkirt = false,
+  shellMask = null,
 } = {}) {
   const g = garment || {};
   const metaText = `${g.length || ''} ${g.bottom_length || ''} ${g.item_length || ''} ${g.metadata?.length || ''} ${garmentText}`.toLowerCase();
 
   if (isSkirt) {
-    const isMini = /\b(mini|micro|קצרה|מיני)\b/i.test(metaText);
-    const isMaxi = /\b(maxi|gown|long|ארוכה|מקסי)\b/i.test(metaText);
-    if (isMini) return { lengthType: 'mini_skirt', yBottom: isMale ? 0.76 : 0.72 };
-    if (isMaxi) return { lengthType: 'maxi_skirt', yBottom: isMale ? 0.16 : 0.12 };
-    return { lengthType: 'midi_skirt', yBottom: isMale ? 0.48 : 0.44 };
+    return resolveGarmentLength({
+      garment: g,
+      garmentText,
+      slot: 'bottom',
+      isSkirt: true,
+      shellMask,
+      aspect,
+      isMale,
+    });
   }
 
-  // Bottoms (pants, shorts, culottes, etc.)
-  // 1. Explicit keywords in metadata or title
-  // Note: Hebrew characters are non-ASCII (\w is ASCII-only in standard JS regex), so use unicode boundaries
-  const isMiniShorts = /(?:^|[^\p{L}\p{N}])(hot\s*pants|micro\s*short|mini\s*short|קצרצר|ביקיני|תחתונים|brief|thong|bikini)(?:$|[^\p{L}\p{N}])/iu.test(metaText);
-  const isBermudaOrKnee = /(?:^|[^\p{L}\p{N}])(bermuda|knee|knee-high|knee_length|knee-length|ברמודה|עד הברך|ברך)(?:$|[^\p{L}\p{N}])/iu.test(metaText);
-  const isShortsText = /(?:^|[^\p{L}\p{N}])(short|shorts|trunk|trunks|boxer|boxers|swim_short|שורט|שורטס|קצרים|קצר|מכנסי ים|מכנסי_ים|בוקסר)(?:$|[^\p{L}\p{N}])/iu.test(metaText);
-  const isCapriOr78 = /(?:^|[^\p{L}\p{N}])(capri|cropped|culotte|culottes|3\/4|7\/8|seven_eighths|קפרי|שבע שמיניות|שלושת רבעי|שבע_שמיניות|ankle\s*pant)(?:$|[^\p{L}\p{N}])/iu.test(metaText);
-  // Full-length pants keywords: e.g. "pants", "trousers", "chinos", "jeans", "slacks", "sweatpants", "מכנסיים", "מכנס", "דגמ\"ח"
-  const isFullPantsExplicit = /(?:^|[^\p{L}\p{N}])(pants|pant|trousers|trouser|chinos?|jeans?|slacks|sweatpants|joggers?|pantalon|pantaloni|calça|calca|hose|מכנס(?:יים|י)?|דגמ['״"]?ח)(?:$|[^\p{L}\p{N}])/iu.test(metaText);
+  // Bottoms (pants, shorts, culottes, etc.) across all 13 languages with Unicode word boundaries
+  const isMiniShorts = hasUnicodeTerm(metaText, RE_BOTTOM_MINI_SHORTS);
+  const isBermudaOrKnee = hasUnicodeTerm(metaText, RE_BOTTOM_BERMUDA);
+  const isShortsText = hasUnicodeTerm(metaText, RE_BOTTOM_SHORTS);
+  const isCapriOr78 = hasUnicodeTerm(metaText, RE_BOTTOM_CAPRI);
+  const isFullPantsExplicit = hasUnicodeTerm(metaText, RE_BOTTOM_FULL_PANTS);
 
   let lengthType = 'full';
   if (isMiniShorts) {
@@ -2092,8 +2146,8 @@ export function classifyGroupView(frontStats, otherStats, hintText = '') {
   const colorDist = Math.sqrt(dr * dr + dg * dg + db * db);
   if (colorDist >= 85) return null;
 
-  if (/(?:\b(?:side|profile)\b|צד|פרופיל)/i.test(hint)) return 'side';
-  if (/(?:\b(?:back|rear|behind)\b|גב|אחור)/i.test(hint)) return 'back';
+  if (/(?:^|[^\p{L}\p{N}])(?:side|profile|[הו]?(?:צד|פרופיל)|جانبي|бок|lado|côté|seite|lato|lateral)(?=$|[^\p{L}\p{N}])|侧面|横|옆/iu.test(hint)) return 'side';
+  if (/(?:^|[^\p{L}\p{N}])(?:back|rear|behind|[הו]?(?:גב|אחור)|خلفي|сзади|espalda|dos|rückseite|retro|costas)(?=$|[^\p{L}\p{N}])|背面|後ろ|뒤/iu.test(hint)) return 'back';
 
   const aspectRatio = otherStats.aspect / Math.max(1e-3, frontStats.aspect);
   const areaRatio = otherStats.area / Math.max(1e-3, frontStats.area);

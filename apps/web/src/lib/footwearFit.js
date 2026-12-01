@@ -153,18 +153,18 @@ export function resolveFootwearSpec(garment) {
   const explicitPlatform = Number(garment?.rawItem?.platform_height_cm || garment?.platform_height_cm);
 
   const isAnkleBoot = has(/ankle\s*boot|bootie|chelsea|chukka|desert\s*boot|combat\s*boot|dr\.?\s*martens|מגפונ|צ['’׳]?לסי|צ['’׳]?אקה|קרסול|bottines?|stiefelette|botin|ботильон|челси|短靴|切尔西|ショートブーツ|サイドゴア/);
-  const isBoot = !isAnkleBoot && has(/boots?\b|מגפ|bottes|stiefel|botas|stivali|сапог|靴子|ブーツ|جزمة/);
-  const isSneaker = has(/sneaker|trainer|running|tennis\s*shoe|athletic|סניקרס|נעלי ספורט|basket|zapatilla|кроссовк|运动鞋|スニーカー/);
-  const isSandal = has(/sandal|flip.?flop|slide|mule|סנדל|כפכפ|sandale|sandalia|сандал|凉鞋|サンダル|صندل/);
-  const isLoaferOrOxford = has(/loafer|oxford|derby|brogue|moccasin|dress\s*shoe|מוקסין|אוקספורד|נעלי אלגנט/);
-  const isPlatform = has(/platform|flatform|creeper|chunky|lug\s*sole|פלטפורמ|סוליה עבה|厚底|プラットフォーム/);
+  const isBoot = !isAnkleBoot && has(/(?:^|[^\p{L}\p{N}])(?:boots?|bottes|stiefel|botas|stivali|сапог[и]?|[הו]?מגפ(?:יים|י)?|جزمة)(?=$|[^\p{L}\p{N}])|靴子|ブーツ|부츠/iu);
+  const isSneaker = has(/sneaker|trainer|running|tennis\s*shoe|athletic|סניקרס|נעלי ספורט|basket|zapatilla|кроссовк|运动鞋|スニーカー|스니커즈/iu);
+  const isSandal = has(/sandal|flip.?flop|slide|mule|סנדל|כפכפ|sandale|sandalia|сандал|凉鞋|サンダル|صندل|샌들/iu);
+  const isLoaferOrOxford = has(/loafer|oxford|derby|brogue|moccasin|dress\s*shoe|מוקסין|אוקספורד|נעלי אלגנט/iu);
+  const isPlatform = has(/platform|flatform|creeper|chunky|lug\s*sole|פלטפורמ|סוליה עבה|厚底|プラットフォーム|통굽/iu);
 
   let heelHeight = 0;
   if (has(/stiletto|סטילטו/)) heelHeight = 0.10;
   else if (has(/kitten/)) heelHeight = 0.045;
   else if (has(/wedge|טריז/)) heelHeight = 0.075;
   else if (has(/block\s*heel|עקב רחב|chunky\s*heel/)) heelHeight = 0.065;
-  else if (has(/heels?\b|high.?heel|pumps?\b|עקב|עקבים|talon|tacón|tacco|absatz|каблук|高跟|ヒール|كعب/)) heelHeight = 0.085;
+  else if (has(/(?:^|[^\p{L}\p{N}])(?:heels?|high.?heel|pumps?|talon|tacón|tacco|absatz|каблук|[הו]?עקב(?:ים)?|كعب)(?=$|[^\p{L}\p{N}])|高跟|ヒール|하이힐/iu)) heelHeight = 0.085;
   else if (isPlatform && !isSneaker) heelHeight = 0.045;
 
   if (Number.isFinite(explicitHeel) && explicitHeel > 0) {
@@ -413,7 +413,7 @@ function shoeUV(side, x, y, z, frame, layout) {
  * Guarantees 100% enclosure of the sole and full coverage of the foot so avatar
  * skin never pokes through.
  */
-export function createFittedFootwearGeometry({ isMale = false, spec, layout } = {}) {
+export function createFittedFootwearGeometry({ isMale = false, spec, layout, hasBottom = false } = {}) {
   const a = getFootAnatomy(isMale);
   const s = spec || resolveFootwearSpec(null);
   const isSneaker = s.kind === 'sneaker';
@@ -572,9 +572,9 @@ export function createFittedFootwearGeometry({ isMale = false, spec, layout } = 
       const ny = 14;
       const nTheta = 22;
       const yStart = 0.058;
-      const yEnd = s.collar;
-      // Sleek ankle-hugging elastic gusset for ankle/Chelsea boots so trousers drape cleanly over the shaft without z-fighting
-      const shaftOff = s.kind === 'ankle_boot' ? 0.0015 : off * 1.15;
+      const yEnd = hasBottom ? Math.min(s.collar, 0.125) : s.collar;
+      // Sleek ankle-hugging elastic gusset for ankle/Chelsea boots or boots worn under trousers so trousers drape cleanly over the shaft without z-fighting
+      const shaftOff = hasBottom ? 0.0005 : (s.kind === 'ankle_boot' ? 0.0015 : off * 1.15);
       const fullBox = { u0: 0, u1: 1, v0: 0, v1: 1 };
       const rawShaftBox = layout?.mode === 'pair' && layout?.boxes?.length === 2
         ? (side < 0 ? layout.boxes[0] : layout.boxes[1])
@@ -589,22 +589,26 @@ export function createFittedFootwearGeometry({ isMale = false, spec, layout } = 
         const vShaft = i / ny;
         const y = lerp(yStart, yEnd, vShaft);
         const sp = sampleProfile(a.shaft, 'y', y);
-        // Padded top collar lip on the final 2 rings
-        const collarLip = vShaft > 0.85 ? 0.0025 * ((vShaft - 0.85) / 0.15) : 0;
+        // Padded top collar lip when exposed, or inward ankle taper when tucked inside trousers
+        const collarLip = (!hasBottom && vShaft > 0.85)
+          ? 0.0025 * ((vShaft - 0.85) / 0.15)
+          : (hasBottom ? -0.007 * smoothstep(0.2, 1.0, vShaft) : 0);
         for (let j = 0; j <= nTheta; j++) {
-          const th = -Math.PI + (j / nTheta) * Math.PI * 2;
+          // Start seam at medial side (-PI/2) and mirror UV horizontally so back view (th = PI) is 100% seamless
+          const th = -Math.PI * 0.5 + (j / nTheta) * Math.PI * 2;
           const x = side * sp.cx + (sp.rx + shaftOff + collarLip) * Math.sin(th);
           const z = sp.cz + (sp.rz + shaftOff + collarLip) * Math.cos(th);
           verts.push(x, y, z);
+          const uSample = Math.max(0.08, Math.min(0.92, uMid + Math.sin(th) * uSpan * 0.72));
           if (layout?.mode === 'side') {
             uvs.push(
-              Math.max(0.05, Math.min(0.95, uMid + Math.sin(th) * uSpan)),
-              Math.min(0.95, Math.max(0.08, vLo + vShaft * (vHi - vLo)))
+              uSample,
+              Math.min(0.92, Math.max(0.10, vLo + vShaft * (vHi - vLo)))
             );
           } else {
             uvs.push(
-              Math.max(0.05, Math.min(0.95, uMid + Math.sin(th) * uSpan)),
-              Math.min(0.95, Math.max(0.08, lerp(vLo, vHi, vShaft)))
+              uSample,
+              Math.min(0.92, Math.max(0.10, lerp(vLo, vHi, vShaft)))
             );
           }
         }
