@@ -794,7 +794,7 @@ export default function DressingRoom3D({
       bottomMinY: Number.isFinite(bottomMinY) ? bottomMinY : undefined,
       shoeCollar: shoeSpec?.collar || 0.128,
     };
-  }, [activeGarments, isGarmentVisible, hoodMode]);
+  }, [activeGarments, isGarmentVisible, hoodMode, isMale]);
 
   const hasHoodedGarment = useMemo(
     () => activeGarments.some((g) => isGarmentVisible(g) && isGarmentItemHooded(g)),

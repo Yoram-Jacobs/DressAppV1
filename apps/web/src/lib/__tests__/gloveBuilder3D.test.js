@@ -87,6 +87,30 @@ describe('gloveBuilder3D & gloves role integration', () => {
     expect(layout.rightBox.uMin).toBeGreaterThan(0.5);
     expect(layout.leftBox.rowSpans.length).toBeGreaterThan(8);
     expect(layout.leftBox.fingerUs.length).toBe(5);
+    expect(layout.leftBox.fingerSpans.length).toBe(5);
+    expect(layout.rightBox.fingerSpans.length).toBe(5);
+    for (const [u0, u1] of layout.leftBox.fingerSpans) {
+      expect(u1).toBeGreaterThan(u0);
+    }
+    for (const [u0, u1] of layout.rightBox.fingerSpans) {
+      expect(u1).toBeGreaterThan(u0);
+    }
+
+    // Verify fingers receive varying UVs horizontally across each digit (no single-column barcode striping)
+    const pairGeo = createRealisticGlovesGeometry({
+      isMale: true,
+      layout,
+      standalone: true,
+    });
+    const pairPos = pairGeo.attributes.position;
+    const pairUv = pairGeo.attributes.uv;
+    const fingerUsRight = new Set();
+    for (let i = 0; i < pairPos.count; i++) {
+      if (pairPos.getX(i) > 0.04 && pairPos.getY(i) < 0.81) {
+        fingerUsRight.add(Number(pairUv.getX(i).toFixed(4)));
+      }
+    }
+    expect(fingerUsRight.size).toBeGreaterThan(8);
   });
 
   test.each([
@@ -163,6 +187,20 @@ describe('gloveBuilder3D & gloves role integration', () => {
     expect(pReg.getZ(0)).toBeLessThan(0.085); // purlicue web retracted back cleanly
     expect(pReg.getY(1)).toBeGreaterThan(0.825); // fingertip lifted slightly into glove dome
     expect(pReg.getX(2)).toBeCloseTo(0.05, 5); // torso untouched
+
+    // Verify male PIP dorsal knuckle & female PIP knuckle retract inward toward finger arch centerline
+    const buildPipGeo = (px, py, pz) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([px, py, pz]), 3));
+      return g;
+    };
+    const malePip = buildPipGeo(0.502, 0.870, 0.052);
+    retractCoveredAvatarSkin(malePip, { hasGloves: true, gloveStyle: 'regular', gloveCuffY: 1.088 }, true);
+    expect(malePip.attributes.position.getX(0)).toBeLessThan(0.496);
+
+    const femalePip = buildPipGeo(0.460, 0.796, 0.029);
+    retractCoveredAvatarSkin(femalePip, { hasGloves: true, gloveStyle: 'regular', gloveCuffY: 1.008 }, false);
+    expect(femalePip.attributes.position.getX(0)).toBeLessThan(0.456);
 
     const gFingerless = buildGeo();
     retractCoveredAvatarSkin(

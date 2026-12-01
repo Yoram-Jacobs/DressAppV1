@@ -157,18 +157,28 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
             arr[idx + 1] = y + (0.006 - tTh * 0.004) * w;
           }
         } else {
-          // Continuous wrist -> knuckle spine axis so upper palm, web flap & knuckles retract cleanly
+          // Continuous wrist -> knuckle -> fingertip arch axis so knuckles & PIP joints tuck cleanly
+          const fingerTipRefY = isMale ? 0.815 : 0.744;
+          const isFingerZone = y < knuckleRefY;
           const tPal = Math.max(0, Math.min(1, (wristY - y) / Math.max(0.04, wristY - knuckleRefY)));
-          const palmCx = sign * ((isMale ? 0.441 : 0.388) + tPal * ((isMale ? 0.483 : 0.439) - (isMale ? 0.441 : 0.388)));
+          const tFin = isFingerZone
+            ? Math.max(0, Math.min(1, (knuckleRefY - y) / Math.max(0.03, knuckleRefY - fingerTipRefY)))
+            : 0;
+          const basePalmCx = (isMale ? 0.441 : 0.388) + tPal * ((isMale ? 0.486 : 0.443) - (isMale ? 0.441 : 0.388));
+          const fingerArchCx = isFingerZone
+            ? (isMale ? 0.486 : 0.443) + Math.sin(tFin * Math.PI) * (isMale ? 0.004 : 0.006) - tFin * (isMale ? 0.008 : 0.003)
+            : basePalmCx;
+          const palmCx = sign * fingerArchCx;
           const palmCz = (isMale ? 0.021 : 0.014) + tPal * ((isMale ? 0.042 : 0.024) - (isMale ? 0.021 : 0.014));
           const purlicueWeb = z > (isMale ? 0.078 : 0.052) && y > (isMale ? 0.865 : 0.795);
-          const shrinkZ = purlicueWeb ? 0.56 : 0.28;
-          arr[idx] = palmCx + (x - palmCx) * (1 - 0.38 * w);
+          const shrinkX = isFingerZone ? 0.42 : 0.38;
+          const shrinkZ = purlicueWeb ? 0.56 : (isFingerZone ? 0.30 : 0.28);
+          arr[idx] = palmCx + (x - palmCx) * (1 - shrinkX * w);
           arr[idx + 2] = palmCz + (z - palmCz) * (1 - shrinkZ * w);
           // Lift bottom fingernail tips inside rounded fingertip domes
           const tipLiftY = isMale ? 0.840 : 0.768;
           if (!isFingerless && y < tipLiftY) {
-            arr[idx + 1] = y + Math.min(0.005, (tipLiftY - y) * 0.25);
+            arr[idx + 1] = y + Math.min(0.006, (tipLiftY - y) * 0.28);
           }
         }
         continue;
@@ -367,7 +377,7 @@ export default function AvatarMesh3D({
     if (!clonedScene) return;
     const hasCoverage = Boolean(
       coveredZones &&
-      (coveredZones.hasTop || coveredZones.hasOuterwear || coveredZones.hasDress || coveredZones.hasBottom || coveredZones.hasShoes || coveredZones.hasHeadwear || coveredZones.hasHoodOn)
+      (coveredZones.hasTop || coveredZones.hasOuterwear || coveredZones.hasDress || coveredZones.hasBottom || coveredZones.hasShoes || coveredZones.hasGloves || coveredZones.hasHeadwear || coveredZones.hasHoodOn)
     );
     clonedScene.traverse((node) => {
       const original = originalGeomMap.current.get(node);
@@ -400,6 +410,13 @@ export default function AvatarMesh3D({
       if (isNailsNode && coveredZones?.hasShoes && coveredZones?.shoeKind !== 'sandal') {
         if (!original.boundingBox) original.computeBoundingBox?.();
         if (original.boundingBox && original.boundingBox.max.y < 0.25) {
+          node.visible = false;
+          return;
+        }
+      }
+      if (isNailsNode && coveredZones?.hasGloves && coveredZones?.gloveStyle !== 'fingerless') {
+        if (!original.boundingBox) original.computeBoundingBox?.();
+        if (original.boundingBox && original.boundingBox.min.y > 0.65 && original.boundingBox.max.y < 1.05) {
           node.visible = false;
           return;
         }
