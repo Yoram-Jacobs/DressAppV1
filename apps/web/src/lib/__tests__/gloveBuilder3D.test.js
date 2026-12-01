@@ -211,4 +211,106 @@ describe('gloveBuilder3D & gloves role integration', () => {
     const pFl = gFingerless.attributes.position;
     expect(pFl.getY(1)).toBeCloseTo(0.825, 5); // bare distal finger untouched in fingerless mode
   });
+
+  test('detects medial tucked-thumb flat-lay pairs, swaps chirality, and tucks standalone thumbs palmarly', () => {
+    const w = 160, h = 160;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const fillRect = (x0, x1, y0, y1, r = 90, g = 96, b = 104) => {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i = (y * w + x) * 4;
+          rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
+        }
+      }
+    };
+    // Medial flat-lay pair with hidden thumbs (4 fingers only; shorter outer pinkies, longer inner index fingers):
+    // Left glove in photo = anatomical RIGHT hand (x: 16..58)
+    fillRect(20, 54, 14, 48); // cuff
+    fillRect(16, 58, 49, 98); // palm (no side thumb wing)
+    fillRect(18, 25, 99, 122); // pinky (outer left, shorter)
+    fillRect(28, 35, 99, 138); // ring
+    fillRect(38, 45, 99, 142); // middle
+    fillRect(48, 56, 99, 136); // index (medial right, longer)
+
+    // Right glove in photo = anatomical LEFT hand (x: 102..144)
+    fillRect(106, 140, 14, 48); // cuff
+    fillRect(102, 144, 49, 98); // palm (no side thumb wing)
+    fillRect(104, 112, 99, 136); // index (medial left, longer)
+    fillRect(115, 122, 99, 142); // middle
+    fillRect(125, 132, 99, 138); // ring
+    fillRect(135, 142, 99, 122); // pinky (outer right, shorter)
+
+    const layout = extractGlovePhotoLayout(rgba, w, h);
+    expect(layout.isPair).toBe(true);
+    expect(layout.thumbVisible).toBe(false);
+    expect(layout.thumbArrangement).toBe('medial');
+    expect(layout.leftHandBox).toEqual(layout.rightBox);
+    expect(layout.rightHandBox).toEqual(layout.leftBox);
+    expect(layout.leftHandBox.thumbSide).toBe('left');
+    expect(layout.rightHandBox.thumbSide).toBe('right');
+    // Hidden thumb span reuses opaque interior palmSafeU rather than protruding outside fingers
+    expect(layout.leftHandBox.fingerSpans[4]).toEqual(layout.leftHandBox.palmSafeU);
+    expect(layout.rightHandBox.fingerSpans[4]).toEqual(layout.rightHandBox.palmSafeU);
+
+    const standaloneGeo = createRealisticGlovesGeometry({ isMale: false, layout, standalone: true });
+    const pos = standaloneGeo.attributes.position;
+    const uv = standaloneGeo.attributes.uv;
+    let maxAbsX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      maxAbsX = Math.max(maxAbsX, Math.abs(pos.getX(i)));
+    }
+    // Without splayed thumbs sticking outward, both standalone gloves remain compact within |x| < 0.16m
+    expect(maxAbsX).toBeLessThan(0.16);
+    // Spot-check hidden-thumb UV V stays above vKnuckle (palmar fabric swatch, never dipping into inter-finger gaps)
+    let thumbVertCount = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i);
+      const y = pos.getY(i);
+      // Palmar tucked thumb protrudes on -Z (world z < -0.008) in palm band (0.83..0.91)
+      if (z < -0.008 && y >= 0.83 && y <= 0.91) {
+        thumbVertCount++;
+        expect(uv.getY(i)).toBeGreaterThanOrEqual(layout.leftHandBox.vKnuckle - 1e-4);
+        expect(uv.getY(i)).toBeLessThanOrEqual(layout.leftHandBox.vWrist + 1e-4);
+      }
+    }
+    expect(thumbVertCount).toBeGreaterThan(20);
+  });
+
+  test('preserves lateral arrangement and leftHandBox/rightHandBox identity for splayed-thumb pairs', () => {
+    const w = 160, h = 160;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const fillRect = (x0, x1, y0, y1) => {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i = (y * w + x) * 4;
+          rgba[i] = 92; rgba[i + 1] = 98; rgba[i + 2] = 104; rgba[i + 3] = 255;
+        }
+      }
+    };
+    // Lateral pair: LEFT glove has splayed thumb on OUTER LEFT (x: 10..17), RIGHT glove on OUTER RIGHT (x: 143..150)
+    fillRect(24, 54, 14, 48); // left cuff
+    fillRect(20, 58, 49, 98); // left palm
+    fillRect(10, 17, 74, 108); // left splayed thumb (outer left)
+    fillRect(21, 27, 99, 134); // index
+    fillRect(30, 36, 99, 140); // middle
+    fillRect(39, 45, 99, 136); // ring
+    fillRect(48, 54, 99, 124); // pinky
+
+    fillRect(106, 136, 14, 48); // right cuff
+    fillRect(102, 140, 49, 98); // right palm
+    fillRect(143, 150, 74, 108); // right splayed thumb (outer right)
+    fillRect(106, 112, 99, 124); // pinky
+    fillRect(115, 121, 99, 136); // ring
+    fillRect(124, 130, 99, 140); // middle
+    fillRect(133, 139, 99, 134); // index
+
+    const layout = extractGlovePhotoLayout(rgba, w, h);
+    expect(layout.isPair).toBe(true);
+    expect(layout.thumbVisible).toBe(true);
+    expect(layout.thumbArrangement).toBe('lateral');
+    expect(layout.leftHandBox).toEqual(layout.leftBox);
+    expect(layout.rightHandBox).toEqual(layout.rightBox);
+    expect(layout.leftHandBox.thumbSide).toBe('left');
+    expect(layout.rightHandBox.thumbSide).toBe('right');
+  });
 });

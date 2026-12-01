@@ -116,6 +116,20 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
     vKnuckle: 0.36,
     vWrist: 0.72,
     vCuffTop: 0.95,
+    thumbSide: 'left',
+    thumbVisible: true,
+    fingerSpans: [
+      [0.71, 0.85],
+      [0.54, 0.68],
+      [0.37, 0.51],
+      [0.20, 0.34],
+      [0.12, 0.24],
+    ],
+    fingerUs: [0.78, 0.61, 0.44, 0.27, 0.18],
+    palmSafeU: [0.26, 0.74],
+  };
+  const fallbackRightBox = {
+    ...fallbackBox,
     thumbSide: 'right',
     fingerSpans: [
       [0.14, 0.28],
@@ -125,12 +139,15 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
       [0.76, 0.88],
     ],
     fingerUs: [0.21, 0.37, 0.52, 0.67, 0.82],
-    palmSafeU: [0.26, 0.74],
   };
   const fallback = {
     isPair: false,
     leftBox: fallbackBox,
-    rightBox: fallbackBox,
+    rightBox: fallbackRightBox,
+    leftHandBox: fallbackBox,
+    rightHandBox: fallbackRightBox,
+    thumbArrangement: 'lateral',
+    thumbVisible: true,
     dominantHex: '#6c7278',
     cuffHex: '#5a6066',
   };
@@ -223,10 +240,14 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
       }
     }
 
-    // Detect thumb side by finding where upper-finger outer bulge disappears lower down
+    // Measure thumb bulge drop AND lower-fingertip lateral asymmetry (handles folded/tucked thumbs)
     let leftExtentMid = 0, rightExtentMid = 0;
     let leftExtentLow = 0, rightExtentLow = 0;
+    let lowLeftFg = 0, lowLeftTotal = 0;
+    let lowRightFg = 0, lowRightTotal = 0;
     const centerC = (c0 + c1) * 0.5;
+    const lowLeftEnd = Math.floor(c0 + bw * 0.25);
+    const lowRightStart = Math.ceil(c0 + bw * 0.75);
     for (const rb of rowBoxes) {
       const frac = (rb.r - topR) / heightR;
       if (frac >= 0.48 && frac <= 0.72) {
@@ -236,10 +257,29 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
         leftExtentLow = Math.max(leftExtentLow, centerC - rb.fc);
         rightExtentLow = Math.max(rightExtentLow, rb.lc - centerC);
       }
+      if (frac >= 0.82 && frac <= 0.92) {
+        for (let c = c0; c <= lowLeftEnd; c++) {
+          lowLeftTotal++;
+          if (isFg(c, rb.r)) lowLeftFg++;
+        }
+        for (let c = lowRightStart; c <= c1; c++) {
+          lowRightTotal++;
+          if (isFg(c, rb.r)) lowRightFg++;
+        }
+      }
     }
     const leftDrop = leftExtentMid - leftExtentLow;
     const rightDrop = rightExtentMid - rightExtentLow;
-    const thumbSide = leftDrop > rightDrop + Math.max(3, bw * 0.05) ? 'left' : 'right';
+    const leftLowMass = lowLeftTotal > 0 ? lowLeftFg / lowLeftTotal : 0;
+    const rightLowMass = lowRightTotal > 0 ? lowRightFg / lowRightTotal : 0;
+    const dropGap = Math.max(3, bw * 0.05);
+    const rawThumbSide = leftDrop > rightDrop + dropGap
+      ? 'left'
+      : rightDrop > leftDrop + dropGap
+        ? 'right'
+        : leftLowMass < rightLowMass
+          ? 'right'
+          : 'left';
 
     // Convert pixel row to Three.js UV V (1 = top of image, 0 = bottom of image)
     const toU = (c) => clamp01((c + 0.5) / w);
@@ -305,58 +345,23 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
       bestFingerRow = rowBoxes[Math.floor(rowBoxes.length * 0.78)];
     }
 
+    const midRows = rowBoxes.filter((rb) => {
+      const frac = (rb.r - topR) / heightR;
+      return frac >= 0.56 && frac <= 0.66;
+    });
+    const fingerBandRows = rowBoxes.filter((rb) => {
+      const frac = (rb.r - topR) / heightR;
+      return frac >= 0.74 && frac <= 0.82;
+    });
+    const midW = midRows.length ? median(midRows.map((rb) => rb.lc - rb.fc)) : bw;
+    const fingerBandW = fingerBandRows.length ? median(fingerBandRows.map((rb) => rb.lc - rb.fc)) : bw;
+    const hasFiveRuns = rowBoxes.some((rb) => {
+      const frac = (rb.r - topR) / heightR;
+      return frac >= 0.66 && frac <= 0.84 && rb.runs.length >= 5;
+    });
+    const boxThumbVisible = hasFiveRuns || (fingerBandW > 0 && midW >= fingerBandW * 1.16);
+
     const spanU = uMax - uMin;
-    let fingerSpans;
-    if (bestFingerRow && bestFingerRow.runs.length >= 4) {
-      const sorted = [...bestFingerRow.runs].sort((a, b) => a[0] - b[0]);
-      // When 5 runs exist, the thumb sits on thumbSide; otherwise locate thumb run higher up (66%..76%)
-      let main4 = sorted.slice(0, 4);
-      let thumbRun = null;
-      if (sorted.length >= 5) {
-        if (thumbSide === 'left') {
-          thumbRun = sorted[0];
-          main4 = sorted.slice(1, 5);
-        } else {
-          thumbRun = sorted[sorted.length - 1];
-          main4 = sorted.slice(0, 4);
-        }
-      } else {
-        for (let tf = 0.66; tf <= 0.76; tf += 0.02) {
-          const tr = Math.min(botR - 2, Math.max(knuckleRow + 1, topR + Math.round(heightR * tf)));
-          const trb = rowBoxes.find((x) => x.r >= tr);
-          if (trb && trb.runs.length >= 5) {
-            const tSorted = [...trb.runs].sort((a, b) => a[0] - b[0]);
-            thumbRun = thumbSide === 'left' ? tSorted[0] : tSorted[tSorted.length - 1];
-            break;
-          }
-        }
-      }
-      const spans4 = main4.map(([a, b]) => insetSpan(a, b));
-      const thumbSpan = thumbRun
-        ? insetSpan(thumbRun[0], thumbRun[1])
-        : (thumbSide === 'left'
-            ? [uMin + spanU * 0.05, uMin + spanU * 0.22]
-            : [uMin + spanU * 0.78, uMin + spanU * 0.95]);
-      fingerSpans = thumbSide === 'left'
-        ? [spans4[3], spans4[2], spans4[1], spans4[0], thumbSpan]
-        : [spans4[0], spans4[1], spans4[2], spans4[3], thumbSpan];
-    } else {
-      fingerSpans = thumbSide === 'left'
-        ? [
-            [uMin + spanU * 0.71, uMin + spanU * 0.89],
-            [uMin + spanU * 0.49, uMin + spanU * 0.68],
-            [uMin + spanU * 0.27, uMin + spanU * 0.46],
-            [uMin + spanU * 0.05, uMin + spanU * 0.24],
-            [uMin + spanU * 0.05, uMin + spanU * 0.22],
-          ]
-        : [
-            [uMin + spanU * 0.05, uMin + spanU * 0.24],
-            [uMin + spanU * 0.27, uMin + spanU * 0.46],
-            [uMin + spanU * 0.49, uMin + spanU * 0.68],
-            [uMin + spanU * 0.71, uMin + spanU * 0.89],
-            [uMin + spanU * 0.78, uMin + spanU * 0.95],
-          ];
-    }
     // Trim each digit span strictly inside opaque foreground pixels at mid-digit height
     // so fallback thumb/finger spans never brush against background cutout gaps.
     const clampSpanToFg = (span, rowRatio) => {
@@ -380,21 +385,94 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
       }
       return palmSafeU;
     };
-    fingerSpans = fingerSpans.map((sp, idx) => clampSpanToFg(sp, idx === 4 ? 0.72 : 0.79));
-    const fingerUs = fingerSpans.map(([a, b]) => (a + b) * 0.5);
 
+    const finalizeBox = (thumbSide, visibleThumb) => {
+      let fingerSpans;
+      if (bestFingerRow && bestFingerRow.runs.length >= 4) {
+        const sorted = [...bestFingerRow.runs].sort((a, b) => a[0] - b[0]);
+        let main4 = sorted.slice(0, 4);
+        let thumbRun = null;
+        if (visibleThumb) {
+          if (sorted.length >= 5) {
+            if (thumbSide === 'left') {
+              thumbRun = sorted[0];
+              main4 = sorted.slice(1, 5);
+            } else {
+              thumbRun = sorted[sorted.length - 1];
+              main4 = sorted.slice(0, 4);
+            }
+          } else {
+            for (let tf = 0.66; tf <= 0.76; tf += 0.02) {
+              const tr = Math.min(botR - 2, Math.max(knuckleRow + 1, topR + Math.round(heightR * tf)));
+              const trb = rowBoxes.find((x) => x.r >= tr);
+              if (trb && trb.runs.length >= 5) {
+                const tSorted = [...trb.runs].sort((a, b) => a[0] - b[0]);
+                thumbRun = thumbSide === 'left' ? tSorted[0] : tSorted[tSorted.length - 1];
+                break;
+              }
+            }
+          }
+        }
+        const spans4 = main4.map(([a, b]) => insetSpan(a, b));
+        const thumbSpan = !visibleThumb
+          ? palmSafeU
+          : thumbRun
+            ? insetSpan(thumbRun[0], thumbRun[1])
+            : (thumbSide === 'left'
+                ? [uMin + spanU * 0.05, uMin + spanU * 0.22]
+                : [uMin + spanU * 0.78, uMin + spanU * 0.95]);
+        fingerSpans = thumbSide === 'left'
+          ? [spans4[3], spans4[2], spans4[1], spans4[0], thumbSpan]
+          : [spans4[0], spans4[1], spans4[2], spans4[3], thumbSpan];
+      } else {
+        const thumbFallback = !visibleThumb
+          ? palmSafeU
+          : (thumbSide === 'left'
+              ? [uMin + spanU * 0.05, uMin + spanU * 0.22]
+              : [uMin + spanU * 0.78, uMin + spanU * 0.95]);
+        fingerSpans = thumbSide === 'left'
+          ? [
+              [uMin + spanU * 0.71, uMin + spanU * 0.89],
+              [uMin + spanU * 0.49, uMin + spanU * 0.68],
+              [uMin + spanU * 0.27, uMin + spanU * 0.46],
+              [uMin + spanU * 0.05, uMin + spanU * 0.24],
+              thumbFallback,
+            ]
+          : [
+              [uMin + spanU * 0.05, uMin + spanU * 0.24],
+              [uMin + spanU * 0.27, uMin + spanU * 0.46],
+              [uMin + spanU * 0.49, uMin + spanU * 0.68],
+              [uMin + spanU * 0.71, uMin + spanU * 0.89],
+              thumbFallback,
+            ];
+      }
+
+      fingerSpans = fingerSpans.map((sp, idx) =>
+        idx === 4 && !visibleThumb ? palmSafeU : clampSpanToFg(sp, idx === 4 ? 0.72 : 0.79)
+      );
+      const fingerUs = fingerSpans.map(([a, b]) => (a + b) * 0.5);
+
+      return {
+        uMin,
+        uMax,
+        vTip,
+        vKnuckle,
+        vWrist,
+        vCuffTop,
+        thumbSide,
+        thumbVisible: visibleThumb,
+        fingerSpans,
+        fingerUs,
+        palmSafeU,
+        rowSpans,
+      };
+    };
+
+    const initial = finalizeBox(rawThumbSide, boxThumbVisible);
     return {
-      uMin,
-      uMax,
-      vTip,
-      vKnuckle,
-      vWrist,
-      vCuffTop,
-      thumbSide,
-      fingerSpans,
-      fingerUs,
-      palmSafeU,
-      rowSpans,
+      ...initial,
+      _raw: { leftDrop, rightDrop, leftLowMass, rightLowMass, boxThumbVisible },
+      finalize: finalizeBox,
     };
   };
 
@@ -421,6 +499,42 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
     leftBox = analyzeBox(minCol, maxCol, minRow, maxRow);
     rightBox = leftBox;
   }
+
+  let thumbArrangement = 'lateral';
+  let thumbVisible = leftBox._raw ? leftBox._raw.boxThumbVisible : true;
+  if (isPair) {
+    thumbVisible = Boolean(leftBox._raw?.boxThumbVisible || rightBox._raw?.boxThumbVisible);
+    const lRaw = leftBox._raw;
+    const rRaw = rightBox._raw;
+    let medialScore = 0;
+    let lateralScore = 0;
+    if (thumbVisible) {
+      medialScore = (lRaw.rightDrop - lRaw.leftDrop) + (rRaw.leftDrop - rRaw.rightDrop);
+      lateralScore = (lRaw.leftDrop - lRaw.rightDrop) + (rRaw.rightDrop - rRaw.leftDrop);
+    } else {
+      medialScore = (lRaw.rightLowMass - lRaw.leftLowMass) + (rRaw.leftLowMass - rRaw.rightLowMass);
+      lateralScore = -medialScore;
+    }
+    thumbArrangement = medialScore >= lateralScore ? 'medial' : 'lateral';
+    const leftBoxThumbSide = thumbArrangement === 'medial' ? 'right' : 'left';
+    const rightBoxThumbSide = thumbArrangement === 'medial' ? 'left' : 'right';
+    leftBox = leftBox.finalize(leftBoxThumbSide, thumbVisible);
+    rightBox = rightBox.finalize(rightBoxThumbSide, thumbVisible);
+  }
+  const cleanBox = (b) => {
+    if (!b || !b.finalize) return b;
+    const { _raw, finalize, ...rest } = b;
+    return rest;
+  };
+  leftBox = cleanBox(leftBox);
+  rightBox = cleanBox(rightBox);
+
+  const leftHandBox = isPair
+    ? (thumbArrangement === 'medial' ? rightBox : leftBox)
+    : leftBox;
+  const rightHandBox = isPair
+    ? (thumbArrangement === 'medial' ? leftBox : rightBox)
+    : rightBox;
 
   // Extract median palm & cuff color from clean interior foreground pixels
   const palmR = [], palmG = [], palmB = [];
@@ -459,6 +573,10 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
     isPair,
     leftBox,
     rightBox,
+    leftHandBox,
+    rightHandBox,
+    thumbArrangement,
+    thumbVisible,
     dominantHex,
     cuffHex,
   };
@@ -545,9 +663,10 @@ function getAnatomicalHandSpec(isMale) {
 
 /**
  * Studio showcase neutral upright hand spec for Garment Only 360° mode:
- * dorsal backs face camera (+Z), fingers drape with gentle curl & splay, thumb sits at a natural ~26° rest angle.
+ * dorsal backs face camera (+Z), fingers drape with gentle curl & splay,
+ * and thumbs either abduct softly (~26°) or tuck/fold neatly underneath onto the inner palm (-lx).
  */
-function getStandaloneHandSpec() {
+function getStandaloneHandSpec({ tuckedThumb = false } = {}) {
   return {
     forearm: [
       { y: 1.18, cx: 0.0, cz: 0.0, rx: 0.030, rz: 0.035 },
@@ -569,16 +688,27 @@ function getStandaloneHandSpec() {
       { pts: [[0.003, 0.838, 0.010], [0.004, 0.804, 0.010], [0.001, 0.772, 0.010], [-0.004, 0.740, 0.010]], rx: [0.0128, 0.0100, 0.0086, 0.0070], rz: [0.0106, 0.0086, 0.0078, 0.0066] },
       { pts: [[0.002, 0.842, 0.028], [0.004, 0.810, 0.029], [0.001, 0.781, 0.031], [-0.003, 0.752, 0.032]], rx: [0.0126, 0.0098, 0.0084, 0.0068], rz: [0.0104, 0.0084, 0.0076, 0.0064] },
     ],
-    thumb: {
-      pts: [
-        [0.003, 0.900, 0.028],
-        [0.003, 0.870, 0.044],
-        [0.002, 0.842, 0.056],
-        [0.000, 0.816, 0.065],
-      ],
-      rx: [0.0180, 0.0135, 0.0112, 0.0088],
-      rz: [0.0180, 0.0130, 0.0108, 0.0084],
-    },
+    thumb: tuckedThumb
+      ? {
+          pts: [
+            [-0.010, 0.902, 0.021],
+            [-0.022, 0.878, 0.020],
+            [-0.027, 0.858, 0.010],
+            [-0.025, 0.842, -0.004],
+          ],
+          rx: [0.0130, 0.0110, 0.0095, 0.0080],
+          rz: [0.0140, 0.0120, 0.0105, 0.0085],
+        }
+      : {
+          pts: [
+            [0.003, 0.900, 0.028],
+            [0.003, 0.870, 0.044],
+            [0.002, 0.842, 0.056],
+            [0.000, 0.816, 0.065],
+          ],
+          rx: [0.0180, 0.0135, 0.0112, 0.0088],
+          rz: [0.0180, 0.0130, 0.0108, 0.0084],
+        },
     wristY: 0.955,
     knuckleY: 0.828,
   };
@@ -655,8 +785,11 @@ export function createRealisticGlovesGeometry({
   garment = null,
 } = {}) {
   const resolvedSpec = spec || resolveGloveSpec(garment || {});
-  const handSpec = standalone ? getStandaloneHandSpec() : getAnatomicalHandSpec(isMale);
   const photoLayout = layout || extractGlovePhotoLayout(null, 0, 0);
+  const tuckedThumb = standalone && photoLayout.thumbVisible === false;
+  const handSpec = standalone
+    ? getStandaloneHandSpec({ tuckedThumb })
+    : getAnatomicalHandSpec(isMale);
 
   const verts = [];
   const uvs = [];
@@ -668,10 +801,13 @@ export function createRealisticGlovesGeometry({
     idxArr.push(a, b, c);
   };
 
-  const buildOneGlove = (side) => {
-    // side = +1 (left hand +X on avatar; right-side displayed glove in standalone)
-    // side = -1 (right hand -X on avatar; left-side displayed glove in standalone)
-    const box = side > 0 ? photoLayout.rightBox : photoLayout.leftBox;
+  const buildOneGlove = (hand) => {
+    // hand = 'left' (anatomical LEFT hand, +X on avatar) or 'right' (anatomical RIGHT hand, -X on avatar)
+    const isLeftHand = hand === 'left';
+    const handSign = isLeftHand ? +1 : -1;
+    const box = isLeftHand
+      ? (photoLayout.leftHandBox || photoLayout.leftBox)
+      : (photoLayout.rightHandBox || photoLayout.rightBox);
     const uSpan = Math.max(0.05, box.uMax - box.uMin);
     const vTip = box.vTip;
     const vKnuckle = box.vKnuckle;
@@ -679,7 +815,8 @@ export function createRealisticGlovesGeometry({
     const vCuffTop = box.vCuffTop;
     const [safeU0, safeU1] = box.palmSafeU;
 
-    const flipWinding = standalone ? side > 0 : side < 0;
+    // Anatomical right hand mirrors +X -> -X (avatar) or (+lx,+lz)->(+lz,+lx) (standalone), reversing handedness.
+    const flipWinding = !isLeftHand;
     const pushOutwardTri = (idxArr, a, b, c) => {
       if (flipWinding) {
         pushTri(idxArr, a, c, b);
@@ -688,19 +825,24 @@ export function createRealisticGlovesGeometry({
       }
     };
 
+    const isMedialFlatLay = photoLayout.thumbArrangement === 'medial';
+    const standalonePosSign = isMedialFlatLay
+      ? (isLeftHand ? +1 : -1)
+      : (isLeftHand ? -1 : +1);
+
     const transformPt = (lx, ly, lz) => {
       if (standalone) {
-        // Face dorsal (+lx) toward camera (+Z), spread thumbs symmetrically outward (side * +lz -> ±X)
-        const tilt = side * 0.06;
-        const xCentered = side > 0 ? 0.088 : -0.088;
-        const sx = side * lz;
+        // Dorsal (+lx) faces camera (+Z); left hand keeps index (+lz) toward -X, right hand toward +X.
+        const tilt = standalonePosSign * 0.04;
+        const xCentered = standalonePosSign * 0.088;
+        const sx = isLeftHand ? -lz : lz;
         const sz = lx;
         const dy = ly - 0.88;
         const tx = sx * Math.cos(tilt) - dy * Math.sin(tilt);
         const ty = sx * Math.sin(tilt) + dy * Math.cos(tilt) + 0.88;
         return [xCentered + tx, ty, sz + 0.02];
       }
-      return [side * lx, ly, lz];
+      return [handSign * lx, ly, lz];
     };
 
     const emitVertex = (lx, ly, lz, u, v, weight = 1.0) => {
@@ -714,7 +856,7 @@ export function createRealisticGlovesGeometry({
     // Map dorsal vs palmar surface cleanly without repeating side logos inside the palm,
     // keeping readable text forward on BOTH hands and clamping strictly inside per-row foreground spans.
     const rowSpans = Array.isArray(box.rowSpans) ? box.rowSpans : null;
-    const flipU = standalone ? side < 0 : side > 0;
+    const indexAtUMin = box.thumbSide === 'left';
     const getRowSpanAtV = (v) => {
       if (!rowSpans || !rowSpans.length) return [box.uMin, box.uMax];
       const fracDown = clamp01((vCuffTop - v) / Math.max(1e-4, vCuffTop - vKnuckle));
@@ -722,7 +864,7 @@ export function createRealisticGlovesGeometry({
       return rowSpans[idx];
     };
     const mapSurfaceU = (cosDorsal, theta, v) => {
-      const sOrdered = flipU ? 0.5 + 0.5 * Math.cos(theta) : 0.5 - 0.5 * Math.cos(theta);
+      const sOrdered = indexAtUMin ? 0.5 + 0.5 * Math.cos(theta) : 0.5 - 0.5 * Math.cos(theta);
       const s = clamp01(sOrdered);
       const [rowU0, rowU1] = getRowSpanAtV(v);
       if (cosDorsal >= -0.05) {
@@ -767,8 +909,9 @@ export function createRealisticGlovesGeometry({
         : 2.02 + tp * 0.28; // natural rounded anatomical palm contour without boxy horizontal corners
 
       // Anatomical thenar web bulge on the anterior (+Z) palm where the thumb muscle emerges
+      const thenarAmp = standalone && tuckedThumb ? 0.005 : (isMale ? 0.017 : 0.016);
       const thenarLobe = !isCuff
-        ? (isMale ? 0.017 : 0.016) * Math.sin(Math.pow(tp, 0.72) * Math.PI * 0.85)
+        ? thenarAmp * Math.sin(Math.pow(tp, 0.72) * Math.PI * 0.85)
         : 0;
 
       // Rolled cuff lip flare at top edge + delicate vertical ribbing on knit cuffs
@@ -867,7 +1010,7 @@ export function createRealisticGlovesGeometry({
     }
 
     // ─── Helper: build a smooth curved digit tube + tip dome OR open fingerless rim ───
-    const buildDigitTube = (digit, fingerSpan, isFingerlessOpen, openCutT) => {
+    const buildDigitTube = (digit, fingerSpan, isFingerlessOpen, openCutT, vStart = vKnuckle, vEnd = vTip) => {
       const nSeg = isFingerlessOpen ? 5 : 10;
       const nRadial = 18;
       const tipCapRings = isFingerlessOpen ? 0 : 4;
@@ -876,12 +1019,9 @@ export function createRealisticGlovesGeometry({
       const fU1 = Array.isArray(fingerSpan) ? fingerSpan[1] : clamp01((fingerSpan ?? ((box.uMin + box.uMax) * 0.5)) + 0.025);
       const fUMid = (fU0 + fU1) * 0.5;
       const mapDigitU = (ca, sa) => {
-        const sOrdered = flipU ? 0.5 - 0.5 * sa : 0.5 + 0.5 * sa;
+        const sOrdered = indexAtUMin ? 0.5 - 0.5 * sa : 0.5 + 0.5 * sa;
         const s = clamp01(sOrdered);
-        if (ca >= -0.05) {
-          return fU0 + s * (fU1 - fU0);
-        }
-        return safeU0 + s * (safeU1 - safeU0);
+        return fU0 + s * (fU1 - fU0);
       };
 
       // Build stable initial normal perpendicular to tangent
@@ -910,7 +1050,7 @@ export function createRealisticGlovesGeometry({
           tan[0] * n1[1] - tan[1] * n1[0],
         ];
 
-        const vPhoto = vKnuckle - t * (vKnuckle - vTip);
+        const vPhoto = vStart - t * (vStart - vEnd);
         const rPad = clear * 0.85;
         const ring = [];
         for (let j = 0; j <= nRadial; j++) {
@@ -970,7 +1110,7 @@ export function createRealisticGlovesGeometry({
             const px = endState.pos[0] + endState.tan[0] * axAdvance + endState.rx * radScale * ca * endState.n1[0] + endState.rz * radScale * sa * endState.n2[0];
             const py = endState.pos[1] + endState.tan[1] * axAdvance + endState.rx * radScale * ca * endState.n1[1] + endState.rz * radScale * sa * endState.n2[1];
             const pz = endState.pos[2] + endState.tan[2] * axAdvance + endState.rx * radScale * ca * endState.n1[2] + endState.rz * radScale * sa * endState.n2[2];
-            capRing.push(emitVertex(px, py, pz, mapDigitU(ca, sa * radScale), vTip));
+            capRing.push(emitVertex(px, py, pz, mapDigitU(ca, sa * radScale), vEnd));
           }
           for (let j = 0; j < nRadial; j++) {
             const a = prevRing[j], b = prevRing[j + 1];
@@ -985,7 +1125,7 @@ export function createRealisticGlovesGeometry({
           endState.pos[1] + endState.tan[1] * domeLen,
           endState.pos[2] + endState.tan[2] * domeLen,
           fUMid,
-          vTip
+          vEnd
         );
         for (let j = 0; j < nRadial; j++) {
           pushOutwardTri(outerIndices, prevRing[j], prevRing[j + 1], tipV);
@@ -1050,17 +1190,23 @@ export function createRealisticGlovesGeometry({
       }
     }
 
-    // ─── 3. THUMB (always articulated & abducted forward +Z on avatar / outward in standalone) ───
+    // ─── 3. THUMB (abducted forward +Z on avatar / splayed or palmarly tucked in standalone) ───
+    const thumbOpen = resolvedSpec.style === 'fingerless' && !(standalone && tuckedThumb);
+    const hiddenThumb = photoLayout.thumbVisible === false;
+    const thumbVStart = hiddenThumb ? vWrist - (vWrist - vKnuckle) * 0.25 : vKnuckle;
+    const thumbVEnd = hiddenThumb ? vKnuckle + (vWrist - vKnuckle) * 0.12 : vTip;
     buildDigitTube(
       handSpec.thumb,
-      box.fingerSpans?.[4] ?? box.fingerUs[4] ?? box.uMax,
-      resolvedSpec.style === 'fingerless',
-      0.44
+      box.fingerSpans?.[4] ?? box.fingerUs?.[4] ?? box.palmSafeU ?? box.uMax,
+      thumbOpen,
+      0.44,
+      thumbVStart,
+      thumbVEnd
     );
   };
 
-  buildOneGlove(+1); // Avatar LEFT hand (+X)
-  buildOneGlove(-1); // Avatar RIGHT hand (-X)
+  buildOneGlove('left');  // Anatomical LEFT hand (+X on avatar)
+  buildOneGlove('right'); // Anatomical RIGHT hand (-X on avatar)
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
