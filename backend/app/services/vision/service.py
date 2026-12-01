@@ -2814,7 +2814,7 @@ class GarmentVisionService:
                 client = self._get_gemini() if self.api_key else GeminiClient(api_key=router_api_key)
                 system_prompt = (
                     "You are a fashion vision router. Classify this clothing photo into one of three pipelines:\n"
-                    "- 'single': Exactly ONE standalone garment, ONE pair of shoes, or ONE accessory (e.g. 1 hoodie, 1 shirt on a hanger, 1 pair of pants laid flat, 1 dress, 1 jacket, 1 pair of boots) with no human wearer.\n"
+                    "- 'single': Exactly ONE standalone garment, ONE pair of shoes/boots, ONE pair of gloves/mittens, or ONE accessory (e.g. 1 hoodie, 1 shirt on a hanger, 1 pair of pants laid flat, 1 dress, 1 jacket, 1 pair of boots, or 1 pair of gloves) with no human wearer.\n"
                     "- 'multi': A human model, person, or dressed full-body mannequin wearing an outfit of 2 or more garments.\n"
                     "- 'mass': A cluster of TWO OR MORE unworn garments, shoe pairs, or accessories in the same photo WITHOUT a human wearer — including garments hanging in a closet or on hangers/wall hooks, a rack or shelf of shoes (2+ pairs of shoes), a pile/stack of shirts or clothes, or multiple separate unworn garments arranged on a bed/floor/surface."
                 )

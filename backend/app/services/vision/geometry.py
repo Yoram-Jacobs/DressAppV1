@@ -361,6 +361,145 @@ def _nms_detections(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return kept
 
 
+_GLOVE_KEYWORDS: tuple[str, ...] = (
+    "glove", "gloves", "mitten", "mittens", "gauntlet", "gauntlets",
+    "כפפה", "כפפות",
+    "قفاز", "قفازات",
+    "handschuh", "handschuhe", "fäustling",
+    "guante", "guantes", "manopla",
+    "gant", "gants", "moufle",
+    "guanto", "guanti", "manopola",
+    "luva", "luvas",
+    "handschoen", "handschoenen", "wanten",
+    "перчатк", "варежк", "рукавиц",
+    "दस्ताने", "दस्ताना",
+    "手袋", "ミトン",
+    "手套", "连指手套",
+)
+
+_SCARF_KEYWORDS: tuple[str, ...] = (
+    "scarf", "scarves", "shawl", "wraps",
+    "צעיף", "צעיפים", "שאל",
+    "وشاح", "شال",
+    "schal", "halstuch",
+    "bufanda", "chal",
+    "écharpe", "echarpe", "foulard",
+    "sciarpa", "scialle",
+    "cachecol", "lenço",
+    "sjaal",
+    "шарф", "платок",
+    "स्कार्फ", "शॉल", "दुपट्टा",
+    "スカーフ", "マフラー", "ストール",
+    "围巾", "披肩",
+)
+
+_WEARABLE_RESCUE_KEYWORDS: tuple[str, ...] = _GLOVE_KEYWORDS + _SCARF_KEYWORDS + (
+    "belt", "sunglasses", "glasses", "eyewear", "hat", "cap", "beanie", "beret",
+    "bag", "handbag", "tote", "purse", "backpack", "shoe", "shoes", "sneaker",
+    "sneakers", "boot", "boots", "sandal", "sandals", "jewelry", "watch",
+    "necklace", "bracelet",
+    "חגורה", "משקפיים", "משקפי", "כובע", "תיק", "נעל", "נעליים", "סנדל",
+    "סנדלים", "מגף", "מגפיים", "סניקרס", "שעון", "שרשרת", "צמיד",
+)
+
+_NON_CLOTHING_OBJECT_PHRASES: tuple[str, ...] = (
+    "water bottle", "plastic bottle", "disposable bottle", "water flask",
+    "tumbler", "drink cup", "beverage", "thermos", "drinking glass",
+    "coffee mug", "coffee cup", "tea cup", "soda can", "aluminum can",
+    "smartphone", "cell phone", "mobile phone", "telephone", "iphone", "android phone",
+    "laptop", "tablet", "electronics", "keychain", "car keys",
+    "handheld object", "bare skin", "furniture", "umbrella stand",
+)
+
+_NON_CLOTHING_OBJECT_WORDS: tuple[str, ...] = (
+    "bottle", "flask", "phone", "keys", "book", "mug", "cup",
+)
+
+
+def _has_non_clothing_object(combined_text: str) -> bool:
+    """Return True when text clearly names a non-wearable physical object."""
+    import re as _re
+    if any(p in combined_text for p in _NON_CLOTHING_OBJECT_PHRASES):
+        return True
+    return any(_re.search(rf"\b{_re.escape(w)}\b", combined_text) for w in _NON_CLOTHING_OBJECT_WORDS)
+
+
+def _rescue_misflagged_wearable(
+    analysis: dict[str, Any] | None,
+    *,
+    language: str | None = None,
+) -> bool:
+    """Rescue genuine wearable items/accessories (especially gloves/scarves) that
+    an LLM mistakenly flagged ``is_clothing: false`` or ``non-clothing`` because
+    accessories are colloquially contrasted with core garments.
+
+    Mutates ``analysis`` in place and returns True if rescued.
+    """
+    if not isinstance(analysis, dict):
+        return False
+
+    title = str(analysis.get("title") or "").strip()
+    name = str(analysis.get("name") or "").strip()
+    sub_category = str(analysis.get("sub_category") or "").strip()
+    item_type = str(analysis.get("item_type") or "").strip()
+    caption = str(analysis.get("caption") or "").strip()
+    tags = analysis.get("tags") if isinstance(analysis.get("tags"), list) else []
+    tags_text = " ".join(str(t) for t in tags if t)
+
+    rescue_blob = f"{title} {name} {caption} {tags_text}".lower()
+    full_blob = f"{rescue_blob} {sub_category.lower()} {item_type.lower()}"
+    if _has_non_clothing_object(full_blob):
+        return False
+
+    if not any(kw in rescue_blob for kw in _WEARABLE_RESCUE_KEYWORDS):
+        return False
+
+    is_flagged = (
+        analysis.get("is_clothing") is False
+        or sub_category.lower().startswith(("non-clothing", "non_clothing"))
+        or item_type.lower().startswith(("non-clothing", "non_clothing"))
+        or title.lower() in ("unidentifiable", "לא מזוהה", "non-clothing", "non clothing", "non-clothing item")
+    )
+    if not is_flagged:
+        return False
+
+    analysis["is_clothing"] = True
+    is_he = (language in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in full_blob)
+    is_glove = any(kw in full_blob for kw in _GLOVE_KEYWORDS)
+    is_scarf = any(kw in full_blob for kw in _SCARF_KEYWORDS)
+
+    if is_glove:
+        analysis["category"] = "Accessories"
+        analysis["sub_category"] = "כפפות" if is_he else "Gloves"
+        if not item_type or item_type.lower().startswith(("non-clothing", "non_clothing")) or item_type.lower() in ("headwear", "bags", "belts", "unknown"):
+            analysis["item_type"] = "כפפות" if is_he else "Gloves"
+    elif is_scarf:
+        analysis["category"] = "Accessories"
+        analysis["sub_category"] = "צעיפים" if is_he else "Scarves & Wraps"
+        if not item_type or item_type.lower().startswith(("non-clothing", "non_clothing")):
+            analysis["item_type"] = "צעיף" if is_he else "Scarf"
+    else:
+        if sub_category.lower().startswith(("non-clothing", "non_clothing")):
+            analysis["sub_category"] = ""
+        if item_type.lower().startswith(("non-clothing", "non_clothing")):
+            analysis["item_type"] = ""
+        if not analysis.get("category"):
+            analysis["category"] = "Accessories"
+
+    bad_titles = ("unidentifiable", "לא מזוהה", "non-clothing", "non clothing", "non-clothing item")
+    if (not title or title.lower() in bad_titles) and name and name.lower() not in bad_titles:
+        analysis["title"] = name
+    elif not name and title and title.lower() not in bad_titles:
+        analysis["name"] = title
+    elif not title or title.lower() in bad_titles:
+        analysis["title"] = ("כפפות" if is_he else "Gloves") if is_glove else "Accessory"
+
+    if any(p in caption.lower() for p in ("לא לביש", "אינו בגד", "non-wearable", "not wearable", "non-clothing")):
+        analysis["caption"] = analysis["title"]
+
+    return True
+
+
 def _is_unidentifiable(analysis: dict[str, Any] | None) -> bool:
     """Return True when the LLM analysis indicates it couldn't make sense
     of the crop or when the crop is a discarded non-clothing object (water bottles,
@@ -369,26 +508,21 @@ def _is_unidentifiable(analysis: dict[str, Any] | None) -> bool:
     """
     if not analysis:
         return True
+    _rescue_misflagged_wearable(analysis)
     title = (analysis.get("title") or "").lower().strip()
     name = (analysis.get("name") or "").lower().strip()
     sub_category = (analysis.get("sub_category") or "").lower().strip()
     item_type = (analysis.get("item_type") or "").lower().strip()
     caption = (analysis.get("caption") or "").lower().strip()
+    tags = analysis.get("tags") if isinstance(analysis.get("tags"), list) else []
+    tags_text = " ".join(str(t) for t in tags if t).lower()
 
-    combined_text = f"{title} {name} {sub_category} {item_type} {caption}".lower()
+    combined_text = f"{title} {name} {sub_category} {item_type} {caption} {tags_text}".lower()
+
+    if _has_non_clothing_object(combined_text):
+        return True
 
     if any(s.startswith(p) for s in (sub_category, item_type) for p in ("non-clothing", "non_clothing")):
-        return True
-    
-    NON_CLOTHING_OBJECT_KEYWORDS = (
-        "water bottle", "plastic bottle", "bottle", "disposable bottle", "water flask", "flask",
-        "tumbler", "drink cup", "beverage", "thermos", "drinking glass",
-        "smartphone", "cell phone", "mobile phone", "telephone", "iphone", "android phone",
-        "laptop", "tablet", "electronics", "keys", "keychain", "car keys",
-        "coffee mug", "coffee cup", "tea cup", "soda can", "aluminum can",
-        "handheld object", "bare skin", "furniture", "book", "umbrella stand",
-    )
-    if any(w in combined_text for w in NON_CLOTHING_OBJECT_KEYWORDS):
         return True
 
     if any(t.startswith(p) for t in (title, name) for p in ("non-clothing", "non clothing")):
@@ -396,6 +530,7 @@ def _is_unidentifiable(analysis: dict[str, Any] | None) -> bool:
 
     GIVE_UP_PHRASES = (
         "unidentifiable",
+        "לא מזוהה",
         "obscured",
         "cannot identify",
         "can't identify",
@@ -415,14 +550,7 @@ def _is_unidentifiable(analysis: dict[str, Any] | None) -> bool:
         return True
 
     if analysis.get("is_clothing") is False:
-        # Check if the LLM mistakenly marked a genuine fashion accessory as is_clothing: false
-        # because accessories (belts, sunglasses, bags, jewelry) are colloquially distinguished from clothing.
-        GENUINE_ACCESSORY_KEYWORDS = (
-            "belt", "sunglasses", "glasses", "eyewear", "hat", "cap", "beanie", "bag", "handbag",
-            "tote", "purse", "backpack", "shoe", "shoes", "sneaker", "sneakers", "boot", "boots",
-            "sandal", "sandals", "scarf", "glove", "gloves", "jewelry", "watch", "necklace", "bracelet",
-        )
-        if any(w in combined_text for w in GENUINE_ACCESSORY_KEYWORDS):
+        if any(w in combined_text for w in _WEARABLE_RESCUE_KEYWORDS):
             analysis["is_clothing"] = True
         else:
             return True

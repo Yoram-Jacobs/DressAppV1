@@ -585,8 +585,11 @@ const hydrate = (a, user, t, i18n) => {
     }
   } else if (/boot|מגפ/i.test(itemRaw)) {
     subRaw = 'boots';
-  } else if (isBag || /bag|backpack|tote|purse|clutch|תיק/i.test(itemRaw) || /bag|backpack|tote|purse|clutch|תיק/i.test(fullBagBlob)) {
+  } else if (!/glove|mitten|כפפ/i.test(`${subRaw} ${out.name || ''} ${out.title || ''}`) && (isBag || /bag|backpack|tote|purse|clutch|תיק/i.test(itemRaw) || /bag|backpack|tote|purse|clutch|תיק/i.test(fullBagBlob))) {
     subRaw = 'bags';
+    out.category = 'Accessories';
+  } else if (/glove|mitten|כפפ/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''}`)) {
+    subRaw = 'gloves';
     out.category = 'Accessories';
   }
   const subCanonical = subRaw.toLowerCase().replace(/[\s\-]+/g, '_');
@@ -616,6 +619,15 @@ const hydrate = (a, user, t, i18n) => {
       itemRaw = 'leather_belt';
     } else if (subCanonical === 'scarves_and_wraps' || /scarf|צעיף/i.test(subRaw)) {
       itemRaw = 'knit_scarf';
+    } else if (subCanonical === 'gloves' || /glove|mitten|כפפ/i.test(subRaw)) {
+      const glvHint = `${out.name} ${out.title} ${out.caption}`.toLowerCase();
+      if (/ski|snow|סקי|שלג/i.test(glvHint)) {
+        itemRaw = lang === 'he' ? 'כפפות סקי' : 'ski_gloves';
+      } else if (/sport|athletic|running|touch|ספורט|ריצה|מגע/i.test(glvHint)) {
+        itemRaw = lang === 'he' ? 'כפפות ספורט' : 'athletic_gloves';
+      } else {
+        itemRaw = lang === 'he' ? 'כפפות חורף' : 'gloves';
+      }
     } else if (subCanonical === 'shoes' || /shoe|נעלי/i.test(subRaw)) {
       itemRaw = 'casual_shoes';
     } else if (subCanonical === 'sneakers' || /sneaker|סניקרס/i.test(subRaw)) {
@@ -639,7 +651,8 @@ const hydrate = (a, user, t, i18n) => {
     curPattern = 'embroidered';
   }
   const fullPatternBlob = `${out.name} ${out.title} ${out.caption} ${(Array.isArray(out.tags) ? out.tags : []).join(' ')}`.toLowerCase();
-  const isCapOrHeadwear = /cap|hat|headwear|baseball|כובע/.test(fullPatternBlob) || /headwear|accessories/i.test(`${out.category} ${out.sub_category}`);
+  const isGlovesItem = /glove|mitten|כפפ/i.test(`${subRaw} ${itemRaw} ${fullPatternBlob}`);
+  const isCapOrHeadwear = !isGlovesItem && (/cap|hat|headwear|baseball|כובע/.test(fullPatternBlob) || /headwear/i.test(`${out.sub_category}`));
   const hasTextOrWords = /word|words|letter|letters|lettering|text|slogan|typography|patch|emblem|crest|flag|כיתוב|מילה|אותיות|דגל|סמל/.test(fullPatternBlob);
   const isExplicitEmbroidered = /embroid|needlework|stitch|רקמ|רקום|תפיר/.test(fullPatternBlob);
 
@@ -3527,8 +3540,10 @@ export default function AddItem() {
     }, 1000);
 
     let perCardIds = {};
+    let readyCountByOrigCard = {};
     cardsToProcess.forEach((c) => {
       perCardIds[c.id] = [];
+      readyCountByOrigCard[c.id] = 0;
     });
     let flatSlotIds = [];
     const massRestrictedIndices = new Set();
@@ -3643,6 +3658,9 @@ export default function AddItem() {
         const slot = flatSlotIds[frame.index];
         if (!slot) return;
         const { id: slotId, origCard } = slot;
+        if (origCard) {
+          readyCountByOrigCard[origCard.id] = (readyCountByOrigCard[origCard.id] || 0) + 1;
+        }
 
         if (!canAccessMassUpload && isClusterOrRackItem(frame.analysis)) {
           console.warn("[AddItem] handleItem: detected cluster/rack item for free user, blocking slot", slotId);
@@ -3912,6 +3930,37 @@ export default function AddItem() {
             return c;
           }).filter(Boolean),
         );
+        resp.items.forEach((it, idx) => {
+          const orig = it.image_index !== undefined ? cardsToProcess[it.image_index] : cardsToProcess[idx];
+          if (orig) readyCountByOrigCard[orig.id] = (readyCountByOrigCard[orig.id] || 0) + 1;
+        });
+      }
+
+      const skippedOrigCards = cardsToProcess.filter((origCard, idx) => {
+        if (massRestrictedIndices.has(idx)) return false;
+        const hadSlots = (perCardIds[origCard.id] || []).length > 0;
+        const gotReady = (readyCountByOrigCard[origCard.id] || 0) > 0;
+        return hadSlots && !gotReady;
+      });
+      if (skippedOrigCards.length > 0) {
+        setCards((prev) => {
+          const existingIds = new Set(prev.map((c) => c.id));
+          const restored = skippedOrigCards
+            .filter((cp) => !existingIds.has(cp.id))
+            .map((cp) => ({
+              ...cp,
+              previewUrl: cp.base64
+                ? `data:${cp.mime || "image/jpeg"};base64,${cp.base64}`
+                : cp.previewUrl,
+              status: "error",
+              progress: 0,
+              fields: cp.fields || hydrate({}, user, t, i18n),
+              error: t("addItem.analyzeFailed", {
+                defaultValue: "Analysis failed",
+              }),
+            }));
+          return [...prev, ...restored];
+        });
       }
 
       const finalCount = resp?.count || (resp?.items || []).length;
@@ -3939,6 +3988,11 @@ export default function AddItem() {
         return;
       }
 
+      if (skippedOrigCards.length > 0) {
+        toast.error(
+          t("addItem.analyzeFailed", { defaultValue: "Analysis failed" }),
+        );
+      }
       toast.success(
         t("addItem.detected", {
           count: finalCount,
