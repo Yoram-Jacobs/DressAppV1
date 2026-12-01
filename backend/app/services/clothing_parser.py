@@ -2567,15 +2567,35 @@ def apply_alpha_intersection(
 
     is_acc = (
         norm_cat in {"accessory", "headwear", "bag", "belt", "jewelry"}
-        or norm_lbl in {"hat", "cap", "caps", "beanie", "bag", "belt", "necklace", "watch", "bracelet"}
+        or norm_lbl in {"hat", "cap", "caps", "beanie", "bag", "belt", "necklace", "watch", "bracelet", "glove", "gloves", "mitten", "mittens"}
         or (
             norm_lbl not in ("scarf", "shawl", "poncho", "cape")
             and not norm_lbl.startswith("cape")
-            and any(w in norm_lbl for w in ("hat", "beanie", "bag", "belt", "necklace", "watch", "bracelet"))
+            and any(w in norm_lbl for w in ("hat", "beanie", "bag", "belt", "necklace", "watch", "bracelet", "glove", "mitten", "כפפ"))
         )
     )
     if is_acc and not is_eyewear and norm_lbl not in ("scarf", "shawl", "poncho", "cape") and not norm_lbl.startswith("cape"):
         return matted_png_bytes
+
+    # Single-item safety check: when SegFormer only captures part of rembg's solid foreground
+    # (e.g. misclassifying a pair of gloves or textured accessory as a partial 'vest'/'shorts' box),
+    # never clip or truncate rembg's studio-grade cutout against a partial SegFormer mask.
+    if is_single_item and mask_resized is not None and not has_human and not has_other:
+        rembg_solid = new_alpha >= 32
+        rembg_cnt = int(rembg_solid.sum())
+        if rembg_cnt >= 100:
+            try:
+                from scipy import ndimage as _ndi
+                seg_loose = _ndi.binary_dilation(mask_resized > 40, iterations=8)
+                seg_cov = float((rembg_solid & seg_loose).sum()) / float(rembg_cnt)
+                if seg_cov < 0.85:
+                    logger.info(
+                        "apply_alpha_intersection: partial SegFormer coverage (%.2f < 0.85) on single item — preserving rembg matte",
+                        seg_cov,
+                    )
+                    return matted_png_bytes
+            except Exception:  # noqa: BLE001
+                pass
 
     # 1. Smooth, anti-aliased human mask subtraction (face, hair, skin, arms, legs)
     if has_human:
@@ -2737,11 +2757,12 @@ def apply_alpha_intersection(
                         )
                 else:
                     # Single items (flat lay or hanger): NO human throat/neck exists!
-                    # Excise wooden/plastic hanger struts and crossbars inside the neck opening
-                    # without cutting into legitimate garment fabric.
-                    max_neck_dip = min(Hc - 1, apex_y + max(16, int(0.28 * Hc)))
+                    # Excise narrow wooden/plastic hanger struts inside the upper collar opening
+                    # without cutting large rectangular regions out of dark garment fabric.
+                    g_h_span = max(1, int(ys.max()) - apex_y + 1)
+                    max_neck_dip = min(Hc - 1, apex_y + max(12, int(0.14 * g_h_span)))
                     neck_cols = np.zeros(Wc, dtype=bool)
-                    neck_cols[int(0.18 * Wc):int(0.82 * Wc)] = True
+                    neck_cols[int(0.28 * Wc):int(0.72 * Wc)] = True
                     in_neck_zone = (np.arange(Hc)[:, None] <= max_neck_dip) & neck_cols[None, :]
 
                     r = arr[:, :, 0].astype(float)
@@ -2758,9 +2779,10 @@ def apply_alpha_intersection(
                     is_hanger_material = is_wood | is_dark_hanger
 
                     # Only excise confirmed hanger material where SegFormer has low confidence,
-                    # and NEVER wipe legitimate bright/cream/colored garment fabric!
+                    # and limit to <= 4% of foreground area so dark fabric is never bitten out.
                     hanger_to_remove = in_neck_zone & is_hanger_material & (mask_resized < 80)
-                    if hanger_to_remove.any():
+                    fg_cnt = max(1, int((new_alpha >= 32).sum()))
+                    if hanger_to_remove.any() and int(hanger_to_remove.sum()) <= int(0.04 * fg_cnt):
                         new_alpha = np.where(hanger_to_remove, np.uint8(0), new_alpha)
         except Exception as _neck_exc:
             logger.debug("apply_alpha_intersection collar neck trim: %s", _neck_exc)

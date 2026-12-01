@@ -1480,6 +1480,17 @@ class GarmentVisionService:
                                 or any(w in best_lbl for w in ("shoe", "sandal", "heel", "boot", "sneaker", "slipper", "clog"))
                             )
                             seg_mask = best_det.get("mask") if best_det.get("mask") is not None else best_det.get("_mask_bbox")
+                            if len(detections) > 1:
+                                union_mask = None
+                                for d in detections:
+                                    dm = d.get("mask") if d.get("mask") is not None else d.get("_mask_bbox")
+                                    if dm is not None and bool(dm.any()):
+                                        if union_mask is None:
+                                            union_mask = dm.copy()
+                                        elif dm.shape == union_mask.shape:
+                                            union_mask = np.maximum(union_mask, dm)
+                                if union_mask is not None:
+                                    seg_mask = union_mask
                             if not is_footwear_det and seg_mask is not None and bool(seg_mask.any()):
                                 from app.services import clothing_parser as _cp
                                 h_mask = best_det.get("_human_mask_full") if best_det.get("_human_mask_full") is not None else (best_det.get("_human_mask_bbox") if best_det.get("_human_mask_bbox") is not None else best_det.get("_global_human_mask"))
