@@ -2086,6 +2086,60 @@ def _infer_glove_item_type(full_text: str, *, is_he: bool = False) -> str:
     return "כפפות קלאסיות" if is_he else "Classic Gloves"
 
 
+def _normalize_glove_fields(
+    analysis: dict[str, Any],
+    *,
+    language: str | None = None,
+    label: str | None = None,
+    kind: str | None = None,
+) -> bool:
+    """Detect and normalize genuine gloves/mittens onto Accessories/Gloves, preventing
+    SegFormer or accessory-schema fallbacks from reclassifying them as Bags, Headwear, Bottoms, or Shoes.
+    """
+    from .geometry import _GLOVE_KEYWORDS
+
+    curr_low = str(analysis.get("category") or "").strip().lower()
+    sub_low = str(analysis.get("sub_category") or "").strip().lower()
+    item_low = str(analysis.get("item_type") or "").strip().lower()
+    name_low = str(analysis.get("name") or "").strip().lower()
+    title_low = str(analysis.get("title") or "").strip().lower()
+    desc_low = str(analysis.get("description") or "").strip().lower()
+    cap_low = str(analysis.get("caption") or "").strip().lower()
+    tags_list = analysis.get("tags") if isinstance(analysis.get("tags"), list) else []
+    tags_txt = " ".join(str(t) for t in tags_list if t).lower()
+    glove_txt = f"{curr_low} {sub_low} {item_low} {name_low} {title_low} {desc_low} {cap_low} {tags_txt}"
+    lbl_low = (label or "").lower()
+    kind_low = (kind or "").lower()
+    is_explicit_bag_lbl = ("bag" in lbl_low or kind_low == "bag") and any(
+        w in name_low or w in title_low
+        for w in ("bag", "tote", "handbag", "purse", "backpack", "clutch", "תיק", "תרמיל")
+    )
+    if is_explicit_bag_lbl or not any(kw in glove_txt for kw in _GLOVE_KEYWORDS):
+        return False
+
+    is_he = (language in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in glove_txt)
+    analysis["is_clothing"] = True
+    analysis["category"] = "Accessories"
+    analysis["sub_category"] = "כפפות" if is_he else "Gloves"
+    if (
+        not item_low
+        or item_low in {
+            "gloves", "כפפות", "headwear", "כובע קלאסי", "bag", "bags", "handbag", "תיק",
+            "תיק יד", "belt", "belts", "חגורת עור", "shorts", "pants", "shoes", "upper_clothes",
+            "non-clothing", "non_clothing", "accessories", "accessory", "garment", "item",
+        }
+        or any(b in item_low for b in ("skirt", "pant", "short", "shoe", "boot", "bag", "תיק", "כובע", "חצאית", "מכנס", "חולצה", "קלאסי כפפות"))
+    ):
+        analysis["item_type"] = _infer_glove_item_type(glove_txt, is_he=is_he)
+    for fld in ("name", "title"):
+        val_g = str(analysis.get(fld) or "").strip()
+        if val_g and not any(kw in val_g.lower() for kw in _GLOVE_KEYWORDS) and any(
+            b in val_g.lower() for b in ("תיק", "bag", "handbag", "purse", "shorts", "pants", "מכנסי", "חצאית", "כובע")
+        ):
+            analysis[fld] = analysis["item_type"]
+    return True
+
+
 def _coerce_single_garment(
     parsed: dict[str, Any] | list[dict[str, Any]],
     user_gender: str | None = None,
@@ -2149,16 +2203,9 @@ def _coerce_single_garment(
     )
     is_belt_item = (not is_glove_item) and any(w in full_text or w in sub_lower for w in ("belt", "חגור"))
     if is_glove_item:
-        res["is_clothing"] = True
-        res["category"] = "Accessories"
+        _normalize_glove_fields(res, language=language)
         cat_lower = "accessories"
-        if not sub_lower or sub_lower in {
-            "top", "tops", "bottom", "bottoms", "shirt", "pants", "trousers", "shorts",
-            "shoes", "footwear", "t-shirt", "headwear", "bags", "bag", "handbag", "belts",
-            "belt", "vest", "non-clothing", "non_clothing", "accessories", "accessory", "gloves", "כפפות",
-        }:
-            res["sub_category"] = "כפפות" if is_he else "Gloves"
-            sub_lower = res["sub_category"].lower()
+        sub_lower = (res.get("sub_category") or "").strip().lower()
     elif is_headwear_item:
         res["category"] = "Accessories"
         cat_lower = "accessories"
@@ -4898,6 +4945,16 @@ def _enforce_segformer_category(
         _sanitize_cross_category_contamination(analysis, language=language)
         return analysis
 
+    if _normalize_glove_fields(analysis, language=language, label=label, kind=kind):
+        logger.info(
+            "garment_vision: preserving LLM gloves (%s / %s / %s) over SegFormer %r kind (label=%r)",
+            analysis.get("category"), analysis.get("sub_category"), analysis.get("item_type"), kind, label,
+        )
+        _sanitize_cross_category_contamination(analysis, language=language)
+        _sanitize_nude_color_hebrew(analysis, language=language)
+        _sanitize_hebrew_fashion_hallucinations(analysis, language=language)
+        return analysis
+
     if is_single_item and kind not in ("footwear", "bottom", "accessory", "headwear"):
         return analysis
     allowed = _SEGFORMER_KIND_TO_ALLOWED_CATEGORIES.get(kind)
@@ -4971,41 +5028,6 @@ def _enforce_segformer_category(
             current, analysis.get("sub_category"), kind,
         )
         _sanitize_cross_category_contamination(analysis, language=language)
-        return analysis
-
-    _tags_list = analysis.get("tags") if isinstance(analysis.get("tags"), list) else []
-    _tags_txt = " ".join(str(t) for t in _tags_list if t).lower()
-    _glove_txt = f"{curr_low} {sub_low} {item_low} {name_low} {title_low} {desc_low} {cap_low} {_tags_txt}"
-    _is_explicit_bag_lbl = ("bag" in lbl_low or kind == "bag") and any(
-        w in name_low or w in title_low
-        for w in ("bag", "tote", "handbag", "purse", "backpack", "clutch", "תיק", "תרמיל")
-    )
-    is_llm_gloves = (not _is_explicit_bag_lbl) and any(kw in _glove_txt for kw in _GLOVE_KEYWORDS)
-    if is_llm_gloves:
-        is_he_glv = (language in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in _glove_txt)
-        logger.info(
-            "garment_vision: preserving LLM gloves (%s / %s / %s) over SegFormer %r kind (label=%r)",
-            current, analysis.get("sub_category"), analysis.get("item_type"), kind, label,
-        )
-        analysis["is_clothing"] = True
-        analysis["category"] = "Accessories"
-        analysis["sub_category"] = "כפפות" if is_he_glv else "Gloves"
-        it_low_glv = str(analysis.get("item_type") or "").strip().lower()
-        if (
-            not it_low_glv
-            or it_low_glv in ("gloves", "כפפות", "headwear", "כובע קלאסי", "bags", "תיק", "תיק יד", "belts", "חגורת עור", "shorts", "pants", "shoes", "non-clothing", "non_clothing")
-            or any(b in it_low_glv for b in ("skirt", "pant", "short", "shoe", "boot", "bag", "תיק", "כובע", "חצאית", "מכנס", "חולצה", "קלאסי כפפות"))
-        ):
-            analysis["item_type"] = _infer_glove_item_type(_glove_txt, is_he=is_he_glv)
-        for fld in ("name", "title"):
-            val_g = str(analysis.get(fld) or "").strip()
-            if val_g and not any(kw in val_g.lower() for kw in _GLOVE_KEYWORDS) and any(
-                b in val_g.lower() for b in ("תיק", "bag", "handbag", "purse", "shorts", "pants", "מכנסי", "חצאית", "כובע")
-            ):
-                analysis[fld] = analysis["item_type"]
-        _sanitize_cross_category_contamination(analysis, language=language)
-        _sanitize_nude_color_hebrew(analysis, language=language)
-        _sanitize_hebrew_fashion_hallucinations(analysis, language=language)
         return analysis
 
     # If the LLM has identified the crop as a Bag / Handbag / Tote / Backpack / Purse / Clutch / Wallet,
