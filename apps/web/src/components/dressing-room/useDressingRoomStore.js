@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { useGLTF } from '@react-three/drei';
 import { isMaleGender } from '@/lib/gender';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
-import { resolveGarmentTemplate, getTemplateGlbUrl } from '@/lib/garmentTemplates';
+import { resolveGarmentTemplate, getTemplateGlbUrl } from '@/lib/garmentTemplatesCatalog';
 
 export const DRACO_DECODER_PATH = '/draco/';
 
@@ -63,6 +63,9 @@ export function getCanonicalAvatarGlb(gender = 'female') {
 
 export function preloadDressingRoomAsset(glbUrl) {
   if (!glbUrl || typeof glbUrl !== 'string') return;
+  if (typeof process !== 'undefined' && process.env?.NODE_ENV !== 'test' && glbUrl.includes('/models/templates/')) {
+    return;
+  }
   try {
     useGLTF?.preload?.(glbUrl, DRACO_DECODER_PATH);
   } catch {
@@ -70,59 +73,8 @@ export function preloadDressingRoomAsset(glbUrl) {
   }
 }
 
-export function resolveDefaultTemplateGlbForSlot(slot, gender = 'female', item = null) {
-  const normGender = normalizeGender(gender);
-  const isMale = normGender === 'male';
-  if (item && typeof item === 'object') {
-    const garmentText = [
-      item.name,
-      item.title,
-      item.sub_category,
-      item.subcategory,
-      item.item_type,
-      item.caption,
-    ]
-      .filter(Boolean)
-      .join(' ');
-    const templateId = resolveGarmentTemplate({
-      rawSlot: slot,
-      garmentText,
-      category: item.category || slot,
-    });
-    const url = templateId ? getTemplateGlbUrl(templateId, isMale) : null;
-    if (url) {
-      return url;
-    }
-  }
-  const baseDir = `/models/templates/${normGender}`;
-  switch (slot) {
-    case 'top':
-      return `${baseDir}/top_tshirt.glb`;
-    case 'bottom':
-      return `${baseDir}/bottom_trousers.glb`;
-    case 'outerwear':
-      return `${baseDir}/jacket_blazer.glb`;
-    case 'shoes': {
-      const shoeText = [
-        item?.name,
-        item?.title,
-        item?.sub_category,
-        item?.subcategory,
-        item?.item_type,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-      if (/boot|מגפ|botte|stiefel|bota/.test(shoeText)) {
-        return `${baseDir}/shoes_boots.glb`;
-      }
-      return `${baseDir}/shoes_sneakers.glb`;
-    }
-    case 'accessories':
-      return `${baseDir}/accessory_belt.glb`;
-    default:
-      return `${baseDir}/top_tshirt.glb`;
-  }
+export function resolveDefaultTemplateGlbForSlot() {
+  return null;
 }
 
 export function remapGenderTemplateUrl(glbUrl, gender) {
@@ -182,7 +134,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-f-top-white-tee',
       slot: 'top',
       name: 'Classic White Crew Tee',
-      glbUrl: '/models/templates/female/top_tshirt.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/w_tshirt_white_crew_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/w_tshirt_white_crew_cutout.png',
@@ -194,7 +146,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-f-top-longsleeve',
       slot: 'top',
       name: 'Fitted Long-Sleeve Top',
-      glbUrl: '/models/templates/female/top_longsleeve.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/w_top_white_longsleeve_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/w_top_white_longsleeve_cutout.png',
@@ -206,7 +158,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-f-bottom-trousers',
       slot: 'bottom',
       name: 'Tailored Grey Trousers',
-      glbUrl: '/models/templates/female/bottom_trousers.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/w_trousers_tailored_grey_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/w_trousers_tailored_grey_cutout.png',
@@ -219,7 +171,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-f-outerwear-blazer',
       slot: 'outerwear',
       name: 'Structured Black Blazer',
-      glbUrl: '/models/templates/female/jacket_blazer.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/w_blazer_suit_black_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/w_blazer_suit_black_cutout.png',
@@ -231,7 +183,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-f-shoes-pumps',
       slot: 'shoes',
       name: 'Black Leather Pumps',
-      glbUrl: '/models/templates/female/shoes_sneakers.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/w_heels_pumps_black_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/w_heels_pumps_black_cutout.png',
@@ -243,7 +195,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-f-acc-belt',
       slot: 'accessories',
       name: 'Waist Leather Belt',
-      glbUrl: '/models/templates/female/accessory_belt.glb',
+      glbUrl: null,
       textureUrl: null,
       layer: 3,
     },
@@ -253,7 +205,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-m-top-shirt',
       slot: 'top',
       name: 'Tailored Grey Dress Shirt',
-      glbUrl: '/models/templates/male/top_longsleeve.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/m_shirt_dress_grey_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/m_shirt_dress_grey_cutout.png',
@@ -265,7 +217,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-m-top-tee',
       slot: 'top',
       name: 'Classic Black Crew Tee',
-      glbUrl: '/models/templates/male/top_tshirt.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/m_tshirt_black_crew_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/m_tshirt_black_crew_cutout.png',
@@ -278,7 +230,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-m-bottom-trousers',
       slot: 'bottom',
       name: 'Charcoal Tailored Trousers',
-      glbUrl: '/models/templates/male/bottom_trousers.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/m_trousers_dress_charcoal_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/m_trousers_dress_charcoal_cutout.png',
@@ -290,7 +242,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-m-outerwear-blazer',
       slot: 'outerwear',
       name: 'Charcoal Single-Breasted Blazer',
-      glbUrl: '/models/templates/male/jacket_blazer.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/m_blazer_suit_charcoal_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/m_blazer_suit_charcoal_cutout.png',
@@ -302,7 +254,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-m-shoes-derby',
       slot: 'shoes',
       name: 'Rich Brown Leather Derby Shoes',
-      glbUrl: '/models/templates/male/shoes_sneakers.glb',
+      glbUrl: null,
       textureUrl: '/assets/onboarding/m_shoes_derby_brown_cutout.png',
       altTextureUrls: [
         '/assets/onboarding/m_shoes_derby_brown_cutout.png',
@@ -315,7 +267,7 @@ export const STARTER_GARMENT_CATALOG = Object.freeze({
       id: 'starter-m-acc-belt',
       slot: 'accessories',
       name: 'Tailored Leather Belt',
-      glbUrl: '/models/templates/male/accessory_belt.glb',
+      glbUrl: null,
       textureUrl: null,
       layer: 3,
     },

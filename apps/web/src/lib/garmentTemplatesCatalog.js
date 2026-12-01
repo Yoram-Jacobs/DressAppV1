@@ -1,11 +1,12 @@
 /**
- * Canonical 3D Garment Template Catalog & Category-Smart Router.
+ * Canonical 3D Garment & Accessory Router (100% Parametric Photo-Silhouette Builders).
  *
- * Maps clothing items (top, outerwear, dress, bottom) to their repaired,
- * gender-specific canonical GLB templates in `/models/templates/{female,male}/`,
- * while routing footwear (`shoes`) and accessories (`watch`, `belt`, `glasses`,
- * `headwear`, `bag`, `necktie`, `scarf`, `jewelry`) to parametric anatomical
- * geometry builders (`createFittedFootwearGeometry`, `createAnatomicalAccessoryGeometry`).
+ * Static Blender GLB templates under `/models/templates/` have been retired.
+ * Every clothing (`top`, `outerwear`, `dress`, `bottom`, `full_body`), footwear (`shoes`),
+ * and accessory (`bag`, `headwear`, `glasses`, `belt`, `necktie`, `scarf`, `watch`)
+ * routes directly to parametric photo-silhouette anatomical 3D builders (`resolveGarmentTemplate`
+ * returns `null`), while preserving archetype classification (`resolveGarmentArchetype`,
+ * `isHoodedGarment`) for downstream hood toggles and metadata logic.
  */
 
 export const TEMPLATE_CACHE_VERSION = 'clean21';
@@ -160,11 +161,21 @@ export const CANONICAL_TEMPLATE_MAP = Object.freeze({
 });
 
 const PARAMETRIC_ONLY_SLOTS = new Set([
+  'top',
+  'outerwear',
   'dress',
+  'full_body',
   'bottom',
   'shoes',
   'footwear',
   'bag',
+  'headwear',
+  'hat',
+  'glasses',
+  'belt',
+  'necktie',
+  'scarf',
+  'watch',
   'jewelry',
   'accessory',
 ]);
@@ -199,7 +210,7 @@ export function isHoodedGarment({
   category = '',
 } = {}) {
   const effectiveSlot = String(rawSlot || slot || '').toLowerCase().trim();
-  if (!effectiveSlot || PARAMETRIC_ONLY_SLOTS.has(effectiveSlot) || effectiveSlot === 'bottom' || effectiveSlot === 'dress') {
+  if (!effectiveSlot || (effectiveSlot !== 'top' && effectiveSlot !== 'outerwear')) {
     return false;
   }
   const text = `${garmentText} ${category} ${slot} ${rawSlot}`.toLowerCase();
@@ -214,21 +225,18 @@ export function isHoodedGarment({
 }
 
 /**
- * Resolves the gender-specific GLB URL for a canonical template ID, or null if invalid.
+ * Returns `null` because all garment & accessory slots use parametric 3D builders directly
+ * without loading static Blender GLB templates.
  */
-export function getTemplateGlbUrl(templateId, isMale = false) {
-  if (!templateId) return null;
-  const canonical = CANONICAL_TEMPLATE_MAP[templateId] || templateId;
-  if (!AVAILABLE_TEMPLATES.includes(canonical)) return null;
-  const sexFolder = isMale ? 'male' : 'female';
-  return `/models/templates/${sexFolder}/${canonical}.glb?v=${TEMPLATE_CACHE_VERSION}`;
+export function getTemplateGlbUrl() {
+  return null;
 }
 
 /**
- * Resolves the best-matching canonical 3D template ID for core clothing slots,
- * returning `null` for footwear and accessories so they always use fitted anatomical builders.
+ * Classifies the garment archetype identifier for clothing and accessory metadata
+ * (`hoodie`, `corset`, `trench_coat`, `hat_cap`, etc.) independent of 3D mesh routing.
  */
-export function resolveGarmentTemplate({
+export function resolveGarmentArchetype({
   rawSlot = '',
   garmentText = '',
   aspect = 0.75,
@@ -237,7 +245,7 @@ export function resolveGarmentTemplate({
   hoodMode = 'off',
 } = {}) {
   const effectiveSlot = String(rawSlot || slot || '').toLowerCase().trim();
-  if (!effectiveSlot || PARAMETRIC_ONLY_SLOTS.has(effectiveSlot)) {
+  if (!effectiveSlot) {
     return null;
   }
 
@@ -455,4 +463,24 @@ export function resolveGarmentTemplate({
   }
 
   return null;
+}
+
+/**
+ * Always returns `null`: all clothing, footwear, bag, headwear, and accessory slots
+ * render via parametric photo-silhouette 3D builders (zero Blender GLB collisions).
+ */
+export function resolveGarmentTemplate({
+  rawSlot = '',
+  garmentText = '',
+  aspect = 0.75,
+  slot = '',
+  category = '',
+  hoodMode = 'off',
+} = {}) {
+  const effectiveSlot = String(rawSlot || slot || '').toLowerCase().trim();
+  if (!effectiveSlot) {
+    return null;
+  }
+  const archetype = resolveGarmentArchetype({ rawSlot, garmentText, aspect, slot, category, hoodMode });
+  return archetype ? null : null;
 }

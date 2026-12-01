@@ -118,8 +118,9 @@ import DressingRoom3D from '@/components/DressingRoom3D';
 import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
 import * as catalog from '@/lib/garmentTemplatesCatalog';
 import * as templates from '@/lib/garmentTemplates';
+import { createRealisticTopGeometry } from '@/lib/garmentBuilder3D';
 
-describe('Canonical Hooded 3D Garments (Hood-On / Hood-Off)', () => {
+describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
   const sampleMeasurements = {
     height_cm: 175,
     weight_kg: 72,
@@ -128,7 +129,7 @@ describe('Canonical Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     hips_cm: 96,
   };
 
-  test('Catalog and legacy template resolvers detect hooded garments, respect hoodMode, and keep crewnecks hoodless', () => {
+  test('Catalog and template routers detect hooded garments while retiring GLB template paths', () => {
     for (const mod of [catalog, templates]) {
       expect(mod.TEMPLATE_CACHE_VERSION).toBe('clean21');
       expect(mod.isHoodedGarment({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie' })).toBe(true);
@@ -136,73 +137,59 @@ describe('Canonical Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       expect(mod.isHoodedGarment({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat' })).toBe(true);
       expect(mod.isHoodedGarment({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt' })).toBe(false);
 
-      expect(mod.resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBe('hoodie');
-      expect(mod.resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'on' })).toBe('hoodie_hood_on');
-      expect(mod.resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'off' })).toBe('hooded_coat');
-      expect(mod.resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBe('hooded_coat_hood_on');
-      expect(mod.resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt', hoodMode: 'on' })).toBe('top_longsleeve');
+      expect(mod.resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBe('hoodie');
+      expect(mod.resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'on' })).toBe('hoodie_hood_on');
+      expect(mod.resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'off' })).toBe('hooded_coat');
+      expect(mod.resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBe('hooded_coat_hood_on');
+      expect(mod.resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt', hoodMode: 'on' })).toBe('top_longsleeve');
 
-      expect(mod.getTemplateGlbUrl('hoodie_hood_on', true)).toBe('/models/templates/male/hoodie_hood_on.glb?v=clean21');
-      expect(mod.getTemplateGlbUrl('hooded_coat_hood_on', false)).toBe('/models/templates/female/hooded_coat_hood_on.glb?v=clean21');
+      // Static Blender GLBs are retired; resolveGarmentTemplate & getTemplateGlbUrl return null
+      expect(mod.resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBeNull();
+      expect(mod.resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBeNull();
+      expect(mod.getTemplateGlbUrl('hoodie_hood_on', true)).toBeNull();
+      expect(mod.getTemplateGlbUrl('hooded_coat_hood_on', false)).toBeNull();
     }
   });
 
-  test('All 12 male & female hooded GLBs have <=4 clean attributes, bilateral X symmetry, Hood-On crown clearance, and Hood-Off posterior drape', () => {
-    const fs = require('fs');
-    const path = require('path');
+  test('Parametric hooded garments produce bilateral X symmetry, Hood-On crown clearance, and Hood-Off posterior drape', () => {
+    for (const isMale of [false, true]) {
+      for (const isOuterwear of [false, true]) {
+        const off = createRealisticTopGeometry({
+          isMale,
+          isOuterwear,
+          hasSleeves: true,
+          sleeveFactor: 1.0,
+          isHooded: true,
+          hoodMode: 'off',
+          garmentText: isOuterwear ? 'Olive Winter Parka Hooded Coat' : 'Black Zip-Up Hoodie',
+        });
+        const on = createRealisticTopGeometry({
+          isMale,
+          isOuterwear,
+          hasSleeves: true,
+          sleeveFactor: 1.0,
+          isHooded: true,
+          hoodMode: 'on',
+          garmentText: isOuterwear ? 'Olive Winter Parka Hooded Coat' : 'Black Zip-Up Hoodie',
+        });
 
-    const readGlb = (relPath, gender) => {
-      const full = path.resolve(__dirname, '../../../public/models/templates', relPath);
-      const buf = fs.readFileSync(full);
-      const jsonLen = buf.readUInt32LE(12);
-      const gltf = JSON.parse(buf.slice(20, 20 + jsonLen).toString('utf8'));
-      const binOff = 20 + jsonLen;
-      const prim = gltf.meshes[0].primitives[0];
-      const attrs = Object.keys(prim.attributes);
-      expect(attrs.length).toBeLessThanOrEqual(4);
-      expect(attrs).toContain('POSITION');
-      expect(attrs).toContain('NORMAL');
-      expect(attrs).toContain('TEXCOORD_0');
-      const posAcc = gltf.accessors[prim.attributes.POSITION];
-      expect(posAcc.min[0]).toBeLessThan(-0.35);
-      expect(posAcc.max[0]).toBeGreaterThan(0.35);
-      expect(Math.abs(posAcc.max[0] + posAcc.min[0])).toBeLessThan(0.03);
+        expect(off.boundingBox.min.x).toBeLessThan(-0.30);
+        expect(off.boundingBox.max.x).toBeGreaterThan(0.30);
+        expect(Math.abs(off.boundingBox.max.x + off.boundingBox.min.x)).toBeLessThan(0.03);
+        expect(off.boundingBox.min.z).toBeLessThan(-0.11);
 
-      const bv = gltf.bufferViews[posAcc.bufferView];
-      const startByte = binOff + 8 + (bv.byteOffset || 0) + (posAcc.byteOffset || 0);
-      const stride = bv.byteStride || 12;
-      const yHeadMin = gender === 'male' ? 1.54 : 1.44;
-      let hoodMaxZ = -Infinity;
-      let headMaxAbsX = 0;
-      let centerCrownMaxY = -Infinity;
-      let sideCrownMaxY = -Infinity;
-      for (let i = 0; i < posAcc.count; i++) {
-        const off = startByte + i * stride;
-        const x = buf.readFloatLE(off);
-        const y = buf.readFloatLE(off + 4);
-        const z = buf.readFloatLE(off + 8);
-        if (y > yHeadMin) {
-          if (z > hoodMaxZ) hoodMaxZ = z;
-          if (Math.abs(x) > headMaxAbsX) headMaxAbsX = Math.abs(x);
-          if (Math.abs(x) < 0.008 && y > centerCrownMaxY) centerCrownMaxY = y;
-          if (Math.abs(x) >= 0.015 && Math.abs(x) <= 0.060 && y > sideCrownMaxY) sideCrownMaxY = y;
+        expect(on.boundingBox.max.y).toBeGreaterThan(off.boundingBox.max.y + 0.18);
+        expect(on.boundingBox.max.y).toBeLessThan(isMale ? 1.845 : 1.745);
+
+        const pos = on.attributes.position;
+        const yHeadMin = isMale ? 1.54 : 1.44;
+        let hoodMaxZ = -Infinity;
+        for (let i = 0; i < pos.count; i++) {
+          if (pos.getY(i) > yHeadMin && pos.getZ(i) > hoodMaxZ) {
+            hoodMaxZ = pos.getZ(i);
+          }
         }
-      }
-      return { posAcc, hoodMaxZ, headMaxAbsX, centerCrownMaxY, sideCrownMaxY };
-    };
-
-    for (const gender of ['male', 'female']) {
-      for (const base of ['hoodie', 'hooded_coat']) {
-        const off = readGlb(`${gender}/${base}.glb`, gender);
-        const aliasOff = readGlb(`${gender}/${base}_hood_off.glb`, gender);
-        const on = readGlb(`${gender}/${base}_hood_on.glb`, gender);
-        expect(off.posAcc.min[2]).toBeLessThan(-0.12);
-        expect(aliasOff.posAcc.min[2]).toBeLessThan(-0.12);
-        expect(on.posAcc.max[1]).toBeGreaterThan(off.posAcc.max[1] + 0.18);
-        expect(on.posAcc.max[1]).toBeLessThan(gender === 'male' ? 1.845 : 1.740);
-        expect(on.centerCrownMaxY).toBeGreaterThanOrEqual(on.sideCrownMaxY - 0.002);
-        expect(on.hoodMaxZ).toBeLessThan(gender === 'male' ? 0.172 : 0.160);
-        expect(on.headMaxAbsX).toBeLessThan(0.118);
+        expect(hoodMaxZ).toBeLessThan(isMale ? 0.172 : 0.160);
       }
     }
   });

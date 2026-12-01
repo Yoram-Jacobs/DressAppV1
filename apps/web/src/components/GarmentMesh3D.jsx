@@ -25,6 +25,8 @@ import {
   extractApparelSilhouetteProfile,
   createRealisticDressGeometry,
   createRealisticBottomGeometry,
+  createRealisticTopGeometry,
+  createRealisticHeadwearGeometry,
 } from '@/lib/garmentBuilder3D';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
 import {
@@ -76,11 +78,18 @@ const NON_TUCKABLE_TEMPLATE_IDS = [
   ...HOODED_TEMPLATE_IDS,
 ];
 
+const RE_NON_TUCKABLE_TOP = buildUnicodeTermRegex([
+  'overcoat', 'trench', 'jacket', 'blazer', 'coat', 'hoodie', 'hooded', 'cardigan',
+  'tunic', 'kurta', 'kurti', 'peplum', 'corset', 'bustier', 'vest', 'waistcoat', 'gilet',
+  'מעיל', "ז'קט", "ג'קט", 'בלייזר', 'קפוצ׳ון', "קפוצ'ון", 'קרדיגן', 'טוניקה', 'קורטה', 'כורטה', 'קורסט', 'מחוך', 'בוסטייה', 'וסט', 'אפודה',
+  'بليزر', 'جاكيت', 'كورسيه', 'هودي',
+]);
+
 function checkTuckableTop(rawSlot, templateId, garmentText) {
   return (
     rawSlot === 'top' &&
     !NON_TUCKABLE_TEMPLATE_IDS.includes(templateId) &&
-    !/(?:overcoat|trench|jacket|blazer|coat|מעיל|ז['’]קט|ג['’]קט|בלייזר)/i.test(garmentText)
+    !hasUnicodeTerm(garmentText, RE_NON_TUCKABLE_TOP)
   );
 }
 
@@ -5161,9 +5170,19 @@ export function GarmentMeshCore({
     }),
     [garment, rawSlot, garmentText, shellMask, shellFit]
   );
+  const itemIsHooded = useMemo(
+    () => isHoodedGarment({
+      rawSlot,
+      garmentText,
+      slot: slot || garment?.slot,
+      category: garment?.category || garment?.rawItem?.category,
+    }),
+    [rawSlot, garmentText, slot, garment]
+  );
+
   const apparelSilhouette = useMemo(
     () =>
-      (rawSlot === 'dress' || rawSlot === 'bottom') && shellMask
+      (['dress', 'bottom', 'top', 'outerwear'].includes(rawSlot)) && shellMask
         ? extractApparelSilhouetteProfile({
             shellMask,
             aspect,
@@ -5185,94 +5204,69 @@ export function GarmentMeshCore({
     const yShift = 0;
     const rxShift = Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0;
 
-    // 1. TOP
+    // 1. TOP (Parametric Photo-Silhouette Tops, Corsets, Bustiers, Strapless & Hoodies)
     if (rawSlot === 'top') {
-      const isCrop = garmentText.includes('crop') || garmentText.includes('sports_bra') || garmentText.includes('bralette') || garmentText.includes('קרופ') || garmentText.includes('חזיה');
-      const isLongline = garmentText.includes('kurta') || garmentText.includes('kurti') || garmentText.includes('tunic') || garmentText.includes('longline') || garmentText.includes('thobe') || garmentText.includes('טוניקה') || garmentText.includes('קורטה') || garmentText.includes('כורטה') || garmentText.includes('קורטי');
       const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'top', aspect });
       const necklineStyle = detectNecklineStyle({ garmentText, garment });
-      const isStraplessTop = shellFit?.isStrapless || necklineStyle === 'strapless';
-
-      let yTopBase = isMale ? 1.52 : 1.46;
-      if (isStraplessTop) {
-        yTopBase = isMale ? 1.34 : 1.28;
-      } else if (necklineStyle === 'v_neck' || necklineStyle === 'scoop') {
-        yTopBase = isMale ? 1.44 : 1.38;
-      } else if (necklineStyle === 'high_neck') {
-        yTopBase = isMale ? 1.54 : 1.48;
-      } else if (necklineStyle === 'crew_neck' || necklineStyle === 'collared' || necklineStyle === 'standard') {
-        yTopBase = isMale ? 1.52 : 1.46;
-      }
-      const yTop = yTopBase + yShift;
-      let yBottom = (isMale ? 0.96 : 0.92) + yShift;
-      if (isCrop) yBottom = (isMale ? 1.18 : 1.12) + yShift;
-      if (isLongline) yBottom = (isMale ? 0.75 : 0.70) + yShift;
-
-      const isExplicitOuterwear = /(?:coat|overcoat|trench|jacket|blazer|parka|puffer|מעיל|ז['’]קט|ג['’]קט|בלייזר)/i.test(garmentText);
+      const isStraplessTop = shellFit?.isStrapless || necklineStyle === 'strapless' || necklineStyle === 'sweetheart';
+      const isExplicitOuterwear = hasUnicodeTerm(garmentText, RE_NON_TUCKABLE_TOP);
       const isTuckable = !isExplicitOuterwear;
       const isTucked = hasBottom && isTuckable;
       const layerOffset = ((hasOuterwear || isTucked) ? LAYER_COLLISION_OFFSETS.base_top : LAYER_COLLISION_OFFSETS.mid_layer) + rxShift;
 
-      return createAnatomicalTopGeometry({
+      return createRealisticTopGeometry({
         isMale,
-        hasSleeves: !hasOuterwear && !isStraplessTop && sleeveStyle.type !== 'sleeveless',
-        sleeveFactor: hasOuterwear || isStraplessTop ? 0 : sleeveStyle.factor,
-        yTop,
-        yBottom,
-        layerOffset,
-        uSwatch: solidU,
-        vSwatch: solidV,
-        standalone: isStandalone,
+        isOuterwear: false,
+        hasSleeves: !hasOuterwear && !isStraplessTop && (sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask)),
+        sleeveFactor: hasOuterwear || isStraplessTop ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasBottom,
+        hasOuterwear,
         isTucked,
+        isHooded: itemIsHooded,
+        hoodMode,
+        yTop: shellFit?.yTop,
+        yBottom: shellFit?.yBottom,
+        layerOffset,
+        garmentText,
+        garment,
+        shellMask,
+        aspect,
+        fitProfile,
+        silhouetteProfile: apparelSilhouette,
+        necklineStyle,
+        getTorsoSlice,
+        getLegSlice,
       });
     }
 
-    // 2. OUTERWEAR (Blazers, Suits, Coats, Jackets, Cardigans)
+    // 2. OUTERWEAR (Parametric Photo-Silhouette Blazers, Coats, Trenches, Cardigans & Hooded Outerwear)
     if (rawSlot === 'outerwear') {
-      const isMaxi = garmentText.includes('maxi') || garmentText.includes('מקסי') || garmentText.includes('ankle') || garmentText.includes('קרסול') || garmentText.includes('duster');
-      const isCropJacket = garmentText.includes('bolero') || garmentText.includes('shrug') || garmentText.includes('עליונית קצרה') || garmentText.includes('קרופ') || (garmentText.includes('jacket') && garmentText.includes('crop'));
-      const isExplicitCoatKeyword = (
-        garmentText.includes('overcoat') || garmentText.includes('trench') || garmentText.includes('trenchcoat') ||
-        garmentText.includes('duster') || garmentText.includes('coat') || garmentText.includes('parka') ||
-        garmentText.includes('raincoat') || garmentText.includes('mac') || garmentText.includes('robe') ||
-        garmentText.includes('מעיל') || garmentText.includes('טרנץ') || garmentText.includes('חלוק') ||
-        garmentText.includes('manteau') || garmentText.includes('mantel') || garmentText.includes('cappotto') ||
-        garmentText.includes('abrigo') || garmentText.includes('пальто') || garmentText.includes('плащ')
-      );
-      const isStandardBlazerOrJacket = !isExplicitCoatKeyword && (
-        garmentText.includes('blazer') || garmentText.includes('suit') || garmentText.includes('jacket') ||
-        garmentText.includes('bomber') || garmentText.includes('biker') || garmentText.includes('denim') ||
-        garmentText.includes('windbreaker') || garmentText.includes('vest') || garmentText.includes('gilet') ||
-        garmentText.includes('בלייזר') || garmentText.includes('חליפה') || garmentText.includes('ז\'קט') ||
-        garmentText.includes('ז׳קט') || garmentText.includes('ג\'קט') || garmentText.includes('ג׳קט') ||
-        garmentText.includes('בומבר') || garmentText.includes('וסט') || garmentText.includes('אפודה')
-      );
-      const isExplicitShortJacket = (garmentText.includes('bomber') || garmentText.includes('biker') || garmentText.includes('בומבר') || garmentText.includes('קצר') || garmentText.includes('קצרה')) && !isExplicitCoatKeyword;
-      const isLongCoat = isMaxi || (!isCropJacket && !isExplicitShortJacket && !isStandardBlazerOrJacket && (
-        isExplicitCoatKeyword || (garmentText.includes('cardigan') && (garmentText.includes('long') || garmentText.includes('ארוך') || garmentText.includes('ארוכה'))) || aspect <= 0.88
-      ));
       const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'outerwear', aspect });
-
-      // Outerwear collar stands at 1.48 (F) / 1.54 (M), shoulder line overlays avatar shoulder line at 1.42 (F) / 1.48 (M)
-      const yTop = (isMale ? 1.54 : 1.48) + yShift;
-      let yBottom = (isMale ? 0.89 : 0.85) + yShift;
-      if (isMaxi) yBottom = (isMale ? 0.22 : 0.18) + yShift;
-      else if (isLongCoat) yBottom = (isMale ? 0.52 : 0.48) + yShift;
-      else if (isCropJacket) yBottom = (isMale ? 1.15 : 1.10) + yShift;
-
-      // Layer 7 (+0.016m): layered cleanly outside tops and bottoms
+      const necklineStyle = detectNecklineStyle({ garmentText, garment });
       const layerOffset = LAYER_COLLISION_OFFSETS.outerwear + rxShift;
 
-      return createAnatomicalTopGeometry({
+      return createRealisticTopGeometry({
         isMale,
-        hasSleeves: sleeveStyle.type !== 'sleeveless',
-        sleeveFactor: sleeveStyle.factor,
-        yTop,
-        yBottom,
+        isOuterwear: true,
+        hasSleeves: sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask),
+        sleeveFactor: Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasBottom,
+        hasOuterwear: false,
+        isTucked: false,
+        isHooded: itemIsHooded,
+        hoodMode,
+        yTop: shellFit?.yTop,
+        yBottom: shellFit?.yBottom,
         layerOffset,
-        uSwatch: solidU,
-        vSwatch: solidV,
-        standalone: isStandalone,
+        garmentText,
+        garment,
+        shellMask,
+        aspect,
+        fitProfile,
+        silhouetteProfile: apparelSilhouette,
+        necklineStyle,
+        getTorsoSlice,
+        getLegSlice,
       });
     }
 
@@ -5358,7 +5352,20 @@ export function GarmentMeshCore({
       });
     }
 
-    // 7. ACCESSORIES (watch, necktie/scarf, belt, headwear, glasses)
+    // 7. HEADWEAR (Baseball Caps, Fedoras, Beanies, Berets, Cowboy Hats, Headscarves)
+    if (rawSlot === 'headwear') {
+      const hatOffset = LAYER_COLLISION_OFFSETS.outer_accessory + rxShift;
+      return createRealisticHeadwearGeometry({
+        isMale,
+        layerOffset: hatOffset,
+        garmentText,
+        garment,
+        shellMask,
+        aspect,
+      });
+    }
+
+    // 8. ACCESSORIES (watch, necktie/scarf, belt, glasses)
     const accessoryLayerOffset =
       rawSlot === 'necktie'
         ? LAYER_COLLISION_OFFSETS.outer_accessory
@@ -5372,20 +5379,21 @@ export function GarmentMeshCore({
       hasOuterwear,
       garmentText,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, autoHasSleeves, aspect, solidU, solidV, footwearSpec, shoeLayout, bagSpec, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
-    const dressHasArmSleeves =
-      rawSlot === 'dress' &&
+    const upperHasArmSleeves =
+      ['top', 'outerwear', 'dress'].includes(rawSlot) &&
       Boolean(baseGeometry?.userData?.yTop) &&
-      (Boolean(apparelSilhouette?.sleeveFromMask) || (autoHasSleeves && detectSleeveStyle({ garmentText, rawSlot: 'dress', aspect }).factor > 0.05));
+      !baseGeometry?.userData?.isStrapless &&
+      (Boolean(apparelSilhouette?.sleeveFromMask) || (autoHasSleeves && detectSleeveStyle({ garmentText, rawSlot, aspect }).factor > 0.05));
     const morphed = isStandalone
       ? baseGeometry
       : applyAvatarMorphsToGeometry(baseGeometry, morphField, morphInfluences, {
           includeArms:
             rawSlot === 'watch' ||
-            dressHasArmSleeves ||
+            upperHasArmSleeves ||
             (rawSlot === 'bag' &&
               bagSpec &&
               !bagSpec.hasLongShoulderStrap &&
@@ -5478,16 +5486,6 @@ export function GarmentMeshCore({
     return posedHw;
   }, [rawSlot, visible, isMale, footwearSpec, shoeLayout, footPose, isStandalone, morphField, morphInfluences]);
 
-  const itemIsHooded = useMemo(
-    () => isHoodedGarment({
-      rawSlot,
-      garmentText,
-      slot: slot || garment?.slot,
-      category: garment?.category || garment?.rawItem?.category,
-    }),
-    [rawSlot, garmentText, slot, garment]
-  );
-
   const matchedTemplateId = useMemo(() => {
     return resolveGarmentTemplate({
       rawSlot,
@@ -5520,7 +5518,7 @@ export function GarmentMeshCore({
   const isTuckableTop = checkTuckableTop(rawSlot, matchedTemplateId, garmentText);
   const effectiveBypassSilhouette = bypassSilhouette || (itemIsHooded && hoodMode === 'on');
   const shouldTuck = isTuckableTop && hasBottom;
-  const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch'].includes(rawSlot);
+  const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear'].includes(rawSlot);
 
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
@@ -5541,14 +5539,14 @@ export function GarmentMeshCore({
     };
     const frontMap = (rawSlot === 'shoes'
       ? (filledTexture || opaqueTexture || texture)
-      : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch'].includes(rawSlot)
+      : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'headwear'].includes(rawSlot)
         ? (filledTexture || opaqueTexture || texture)
         : texture) || null;
     const frontCol = rawSlot === 'shoes'
       ? ((opaqueTexture || texture) ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#94A3B8'))
       : rawSlot === 'bag'
         ? ((filledTexture || opaqueTexture || texture) ? '#FFFFFF' : (bagLayout?.bodyColor || dominantColor || '#3b2f2a'))
-        : (texture ? '#FFFFFF' : dominantColor || '#CBD5E1');
+        : (frontMap ? '#FFFFFF' : dominantColor || '#CBD5E1');
 
     const frontMat = new THREE.MeshStandardMaterial({
       ...baseProps,
@@ -5627,7 +5625,7 @@ export function GarmentMeshCore({
     }
     const resolvedBackMap =
       backTexture ||
-      (['dress', 'bottom', 'top', 'outerwear', 'bag'].includes(rawSlot) ? frontMap : null);
+      (['dress', 'bottom', 'top', 'outerwear', 'bag', 'headwear'].includes(rawSlot) ? frontMap : null);
     const backMat = new THREE.MeshStandardMaterial({
       ...baseProps,
       color: resolvedBackMap ? '#FFFFFF' : fallbackCol,

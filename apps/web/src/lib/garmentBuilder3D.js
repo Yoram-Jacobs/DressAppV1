@@ -228,6 +228,108 @@ export const RE_ONE_SHOULDER = buildUnicodeTermRegex([
   '单肩', '斜肩', '不对称', 'ワンショルダー', '원숄더', '언밸런스',
 ]);
 
+export const RE_SWEETHEART_CUT = buildUnicodeTermRegex([
+  'sweetheart', 'bustier', 'corset', 'push-up', 'push up',
+  'קורסט', 'מחוך', 'בוסטייה', 'מחשוף לב',
+  'كورسيه', 'مشد', 'بوستير',
+  'corazón', 'cœur', 'coeur', 'herzausschnitt', 'cuore', 'корсет', 'сердечком',
+  '抹胸', 'ハート', '코르셋',
+]);
+
+export const RE_STRAPLESS_CUT = buildUnicodeTermRegex([
+  'strapless', 'tube', 'tube top', 'bandeau', 'bustier', 'corset', 'sweetheart',
+  'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב',
+  'بدون حمالات', 'كورسيه', 'مشد',
+  'sans bretelles', 'trägerlos', 'korsett', 'palabra de honor', 'senza spalline',
+  'sem alças', 'tomara que caia', 'strapless', 'без бретелей', 'бандо',
+  '无肩带', '抹胸', 'ベアトップ', '오프숄더', '스트랩리스',
+]);
+
+export const RE_CROP_TOP_CUT = buildUnicodeTermRegex([
+  'crop', 'cropped', 'crop top', 'bralette', 'sports bra', 'bandeau', 'belly top',
+  'קרופ', 'טופ קצר', 'חולצת בטן', 'חזייה', 'חזיה', 'גוזייה', 'גוזיה',
+  'قصير', 'توب قصير',
+  'court', 'corto', 'corto top', 'bauchfrei', 'укороченная', 'кроп',
+  '露脐', '短款', 'クロップ', 'ショート', '크롭',
+]);
+
+export const RE_TUNIC_CUT = buildUnicodeTermRegex([
+  'tunic', 'kurta', 'kurti', 'longline', 'thobe', 'kaftan', 'abaya', 'galabiya', 'jalabiya',
+  'טוניקה', 'קורטה', 'כורטה', 'קורטי', 'קפטן', 'עבאיה',
+  'تونيك', 'قفطان', 'عباية',
+  'tunique', 'túnica', 'tunika', 'туника', 'длинная',
+  '长款', 'チュニック', '튜닉',
+]);
+
+export const RE_BLAZER_JACKET_CUT = buildUnicodeTermRegex([
+  'blazer', 'suit jacket', 'sport coat', 'tuxedo', 'jacket', 'bomber', 'biker',
+  'moto', 'denim jacket', 'windbreaker', 'vest', 'waistcoat', 'gilet', 'bolero', 'shrug',
+  'בלייזר', 'מקטורן', 'חליפה', "ז'קט", "ג'קט", 'ג׳קט', 'ז׳קט', 'בומבר', 'וסט', 'אפודה', 'בולרו',
+  'بليزر', 'جاكيت', 'سترة',
+  'veste', 'chaqueta', 'americana', 'sakko', 'giacca', 'jaqueta', 'jasje', 'пиджак', 'жакет', 'куртка',
+  '西装', '夹克', 'ジャケット', 'ブレザー', '재킷', '블레이저',
+]);
+
+export const RE_COAT_OUTER_CUT = buildUnicodeTermRegex([
+  'overcoat', 'trench', 'trenchcoat', 'trench coat', 'duster', 'coat', 'parka',
+  'anorak', 'raincoat', 'mac', 'peacoat', 'robe', 'kimono', 'cardigan', 'puffer',
+  'מעיל', 'טרנץ', 'פארקה', 'אנורק', 'קרדיגן', 'קימונו', 'חלוק', 'מעיל גשם', 'מעיל צמר', 'מעיל פוך',
+  'معطف', 'باركا', 'كارديجان',
+  'manteau', 'mantel', 'abrigo', 'cappotto', 'casaco', 'jas', 'пальто', 'плащ', 'пуховик',
+  '大衣', '风衣', '开衫', 'コート', 'トレンチ', '코트', '가디건',
+]);
+
+export const RE_HOODED_ITEM = buildUnicodeTermRegex([
+  'hoodie', 'hooded', 'zip hoodie', 'pullover hood', 'parka', 'anorak', 'duffle coat',
+  'קפוצ׳ון', "קפוצ'ון", 'קפוצון', 'עם כובע', 'פארקה', 'אנורק',
+  'هودي', 'بغطاء رأس',
+  'capuche', 'kapuze', 'capucha', 'cappuccio', 'капюшон', 'худи', 'толстовка',
+  '连帽', '卫衣', 'フード', 'パーカー', '후드',
+]);
+
+export const RE_HAT_CAP = buildUnicodeTermRegex([
+  'baseball cap', 'baseball', 'trucker', 'snapback', 'cap', 'visor',
+  'flat cap', 'flatcap', 'driver cap', 'ivy cap', 'newsboy', 'gatsby', 'baker boy',
+  'מצחייה', 'מצחיה', 'בייסבול', 'קסקט', 'כובע מצחייה',
+  'كاب', 'قبعة بيسبول',
+  'casquette', 'gorra', 'kappe', 'schirmmütze', 'berretto', 'boné', 'pet', 'бейсболка', 'кепка',
+  '棒球帽', '鸭舌帽', 'キャップ', '野球帽', '야구모자', '캡',
+]);
+
+export const RE_HAT_BEANIE = buildUnicodeTermRegex([
+  'beanie', 'knit hat', 'watch cap', 'toque', 'tuque', 'pom-pom', 'pom pom', 'skullcap', 'kippah', 'yarmulke',
+  'כובע צמר', 'כובע גרב', 'כיפה',
+  'قبعة صوف', 'طاقية',
+  'bonnet', 'gorro', 'mütze', 'strickmütze', 'zuccotto', 'touca', 'muts', 'шапка', 'вязаная',
+  '针织帽', '毛线帽', 'ニット帽', '비니', '니트모자',
+]);
+
+export const RE_HAT_BERET = buildUnicodeTermRegex([
+  'beret', 'ברט', 'بيريه', 'béret', 'boina', 'baskenmütze', 'basco', 'берет', '贝雷帽', 'ベレー帽', '베레모',
+]);
+
+export const RE_HAT_COWBOY = buildUnicodeTermRegex([
+  'cowboy', 'stetson', 'western hat', 'cattleman', 'קאובוי', 'בוקר', 'בוקרים', 'رعاة البقر',
+  'vaquero', 'cowboyhut', 'ковбойская', '牛仔帽', 'カウボーイハット', '카우보이',
+]);
+
+export const RE_HAT_HEADSCARF = buildUnicodeTermRegex([
+  'headscarf', 'head scarf', 'head wrap', 'headwrap', 'bandana', 'bandanna', 'kerchief',
+  'tichel', 'mitpachat', 'turban', 'hijab',
+  'מטפחת', 'בנדנה', 'כיסוי ראש', 'טורבן', 'טיכל', 'חיג׳אב', "חיג'אב",
+  'حجاب', 'توربان', 'منديل',
+  'foulard', 'kopftuch', 'pañuelo', 'turbante', 'платок', 'тюрбан', 'бандана',
+  '头巾', 'スカーフ', 'ターバン', '두건', '히잡',
+]);
+
+export const RE_HAT_BRIMMED = buildUnicodeTermRegex([
+  'fedora', 'panama', 'trilby', 'sun hat', 'sunhat', 'floppy', 'straw hat', 'boater', 'bowler', 'derby', 'cloche', 'bucket hat', 'bucket',
+  'פדורה', 'מגבעת', 'כובע שמש', 'כובע קש', 'כובע טמבל', 'באולר', 'דרבי',
+  'قبعة شمس', 'فيدورا',
+  'chapeau', 'sombrero', 'panamá', 'strohhut', 'cappello', 'chapéu', 'hoed', 'шляпа', 'панама',
+  '渔夫帽', '草帽', '礼帽', 'ハット', 'バケットハット', '麦わら帽子', '페도라', '버킷햇', '밀짚모자',
+]);
+
 /**
  * Resolves skirt or dress hem height `yBottom` (meters from floor) using
  * 1) Explicit multilingual length keywords across all 13 languages, and
@@ -344,6 +446,7 @@ export function extractApparelSilhouetteProfile({
 
   const colMid = nx * 0.5;
   const isDress = rawSlot === 'dress';
+  const isUpperBody = rawSlot === 'dress' || rawSlot === 'top' || rawSlot === 'outerwear';
 
   // Per-row trunk span + outer span extraction
   const rowTrunkLeft = new Float32Array(hRows + 1);
@@ -392,7 +495,7 @@ export function extractApparelSilhouetteProfile({
 
     let tL = oMin;
     let tR = oMax;
-    if (isDress && rel <= 0.45 && runs.length >= 2) {
+    if (isUpperBody && rel <= 0.45 && runs.length >= 2) {
       // Distinguish split straps/neck opening (`rel < 0.22`) from hanging sleeves (`rel 0.22..0.45`)
       if (rel < 0.22 && runs.length === 2) {
         const innerGap = runs[1][0] - runs[0][1];
@@ -579,9 +682,11 @@ export function extractApparelSilhouetteProfile({
   const shoulderHeightAsym = Math.abs(jFirstLeft - jFirstRight) / Math.max(1, hRows);
   const isOneShoulder = hasUnicodeTerm(fullMeta, RE_ONE_SHOULDER) || shoulderHeightAsym > 0.085;
 
-  // Neckline heuristic from upper 22% cutout
+  // Neckline heuristic from upper 22% cutout + per-column top edge dip (sweetheart / scoop / plunge)
   let necklineFromMask = null;
-  if (isDress) {
+  let topDropByU = null;
+  let isSweetheartFromMask = false;
+  if (isUpperBody) {
     const topRatio = (rowTrunkRight[0] - rowTrunkLeft[0]) * cosTilt / Math.max(1, chestW);
     if (isOneShoulder) {
       necklineFromMask = 'one_shoulder';
@@ -601,11 +706,43 @@ export function extractApparelSilhouetteProfile({
       else if (avgGapBot > avgGapTop * 0.72) necklineFromMask = 'square';
       else necklineFromMask = 'scoop';
     }
+
+    // Per-column top contour across 9 horizontal buckets (captures sweetheart cups & plunge)
+    const upperK = Math.min(hRows, Math.max(2, Math.floor(hRows * 0.25)));
+    let topSpanL = rowOuterLeft[upperK];
+    let topSpanR = rowOuterRight[upperK];
+    for (let k = 0; k <= upperK; k++) {
+      if (rowOuterLeft[k] < topSpanL) topSpanL = rowOuterLeft[k];
+      if (rowOuterRight[k] > topSpanR) topSpanR = rowOuterRight[k];
+    }
+    const topSpanW = Math.max(2, topSpanR - topSpanL);
+    const nTopB = 9;
+    topDropByU = new Array(nTopB).fill(0);
+    for (let b = 0; b < nTopB; b++) {
+      const colStart = Math.floor(topSpanL + (b / nTopB) * topSpanW);
+      const colEnd = Math.ceil(topSpanL + ((b + 1) / nTopB) * topSpanW);
+      let firstJ = jTop + upperK;
+      for (let j = jTop; j <= jTop + upperK; j++) {
+        const runs = runsByRow[j] || [];
+        if (runs.some(([ra, rb]) => rb >= colStart && ra <= colEnd)) {
+          firstJ = j;
+          break;
+        }
+      }
+      topDropByU[b] = clamp((firstJ - jTop) / Math.max(1, hRows), 0, 0.28);
+    }
+    const cupMaxDrop = Math.min(topDropByU[2], topDropByU[6]);
+    if (topDropByU[4] > cupMaxDrop + 0.04 && topDropByU[1] > topDropByU[2] * 0.8) {
+      isSweetheartFromMask = true;
+      if (!necklineFromMask || necklineFromMask === 'scoop' || necklineFromMask === 'v_neck') {
+        necklineFromMask = 'sweetheart';
+      }
+    }
   }
 
   // Sleeves heuristic from outer wings vs trunk
   let sleeveFromMask = null;
-  if (isDress) {
+  if (isUpperBody) {
     let wingMaxRel = 0;
     let maxWingScale = 1.0;
     let cuffRelW = 1.0;
@@ -651,7 +788,7 @@ export function extractApparelSilhouetteProfile({
     colBottomJ[b] = lastJ;
     if (lastJ < minBotJ) minBotJ = lastJ;
   }
-  const hasAsymmetricHem = (jBot - minBotJ) / Math.max(1, hRows) > 0.055;
+  const hasAsymmetricHem = (jBot - minBotJ) / Math.max(1, hRows) > 0.042;
   if (hasAsymmetricHem) {
     for (let b = 0; b < hemBuckets; b++) {
       hemLiftByU[b] = clamp((jBot - colBottomJ[b]) / Math.max(1, hRows), 0, 0.34);
@@ -670,6 +807,8 @@ export function extractApparelSilhouetteProfile({
     heightToWaistRatio,
     heightToTorsoRatio,
     necklineFromMask,
+    isSweetheartFromMask,
+    topDropByU,
     isOneShoulder,
     oneShoulderSign: jFirstLeft > jFirstRight ? 1 : -1,
     sleeveFromMask,
@@ -1432,6 +1571,720 @@ export function createRealisticBottomGeometry({
     yTop: yWaist,
     yBottom: yAnkle,
     isSkirt: false,
+  };
+  return geo;
+}
+
+// ─── Photo-Silhouette 3D Tops, Corsets, Outerwear & Hooded Builder ───
+
+/**
+ * Generates an anatomically contoured 3D top, corset/bustier, blazer, coat, or hooded garment
+ * directly from photo cutout proportions (`shellMask`) + multilingual garment attributes.
+ * Replaces all static Blender GLB top/outerwear templates (`top_tshirt`, `corset`, `strapless_torso`,
+ * `jacket_blazer`, `coat`, `hoodie`, `hoodie_hood_on`, etc.).
+ */
+export function createRealisticTopGeometry({
+  isMale = false,
+  isOuterwear = false,
+  hasSleeves = true,
+  sleeveFactor = 1.0,
+  hasBottom = false,
+  hasOuterwear = false,
+  isTucked = false,
+  isHooded = false,
+  hoodMode = 'off',
+  yTop: yTopArg = null,
+  yBottom: yBottomArg = null,
+  layerOffset = 0.010,
+  garmentText = '',
+  garment = null,
+  shellMask = null,
+  aspect = 0.75,
+  fitProfile = null,
+  silhouetteProfile = null,
+  necklineStyle = null,
+  getTorsoSlice = null,
+  getLegSlice = null,
+} = {}) {
+  const geo = new THREE.BufferGeometry();
+  const torsoAt = typeof getTorsoSlice === 'function' ? getTorsoSlice : defaultGetTorsoSlice;
+  const legAt = typeof getLegSlice === 'function' ? getLegSlice : defaultGetLegSlice;
+  const fullText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.caption || ''}`.toLowerCase();
+
+  const rawSlot = isOuterwear ? 'outerwear' : 'top';
+  const profile =
+    silhouetteProfile ||
+    (shellMask
+      ? extractApparelSilhouetteProfile({
+          shellMask,
+          aspect,
+          rawSlot,
+          isSkirt: false,
+          garment,
+          garmentText: fullText,
+        })
+      : null);
+
+  const isSweetheart =
+    hasUnicodeTerm(fullText, RE_SWEETHEART_CUT) ||
+    necklineStyle === 'sweetheart' ||
+    Boolean(profile?.isSweetheartFromMask);
+  const isStraplessTop =
+    !isOuterwear &&
+    (hasUnicodeTerm(fullText, RE_STRAPLESS_CUT) ||
+      isSweetheart ||
+      necklineStyle === 'strapless' ||
+      profile?.necklineFromMask === 'strapless');
+  const resolvedNeck = isStraplessTop
+    ? (isSweetheart ? 'sweetheart' : 'strapless')
+    : (necklineStyle && necklineStyle !== 'standard'
+        ? necklineStyle
+        : profile?.necklineFromMask || 'crew_neck');
+
+  const isOneShoulderTop = !isOuterwear && !isStraplessTop && (resolvedNeck === 'one_shoulder' || profile?.isOneShoulder);
+  const isCrop = !isOuterwear && hasUnicodeTerm(fullText, RE_CROP_TOP_CUT);
+  const isTunic = hasUnicodeTerm(fullText, RE_TUNIC_CUT);
+  const isBlazerOrJacket = hasUnicodeTerm(fullText, RE_BLAZER_JACKET_CUT);
+  const isCoatOuter = isOuterwear && hasUnicodeTerm(fullText, RE_COAT_OUTER_CUT);
+  const isVest = /(?:^|[^\p{L}\p{N}])(?:vest|waistcoat|gilet|ווסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
+    !/(?:long sleeve|שרוול ארוך)/iu.test(fullText);
+  const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
+  const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
+
+  const effHasSleeves =
+    !isStraplessTop &&
+    !isVest &&
+    !hasOuterwear &&
+    (hasSleeves || Boolean(profile?.sleeveFromMask)) &&
+    resolvedNeck !== 'halter';
+  const effSleeveFactor = effHasSleeves
+    ? Math.max(sleeveFactor || 0, profile?.sleeveFromMask?.factor || 0.44)
+    : 0;
+  const sleeveCuffScale = profile?.sleeveFromMask?.cuffScale || 1.0;
+
+  // Vertical bounds calibrated to avatar torso/hips
+  let defaultYTop = isOuterwear
+    ? (isMale ? 1.535 : 1.475)
+    : (resolvedNeck === 'high_neck' ? (isMale ? 1.54 : 1.48) : (isMale ? 1.515 : 1.455));
+  if (isStraplessTop) {
+    defaultYTop = isMale ? 1.335 : 1.300;
+  }
+  const yTop = Number.isFinite(yTopArg) ? yTopArg : defaultYTop;
+
+  let defaultYBottom = isMale ? 0.96 : 0.93;
+  if (isOuterwear) {
+    const isMaxiOuter = hasUnicodeTerm(fullText, RE_MAXI_LENGTH);
+    const isCropOuter = hasUnicodeTerm(fullText, RE_CROP_TOP_CUT);
+    if (isMaxiOuter) defaultYBottom = isMale ? 0.22 : 0.18;
+    else if (isCoatOuter && !isBlazerOrJacket) defaultYBottom = isMale ? 0.52 : 0.48;
+    else if (isCropOuter) defaultYBottom = isMale ? 1.14 : 1.10;
+    else defaultYBottom = isMale ? 0.89 : 0.85;
+  } else {
+    if (isCrop) defaultYBottom = isMale ? 1.18 : 1.12;
+    else if (isTunic) defaultYBottom = isMale ? 0.74 : 0.70;
+    else if (isSweetheart) defaultYBottom = isMale ? 0.96 : 0.94;
+  }
+  const rawYBottom = Number.isFinite(yBottomArg) ? yBottomArg : defaultYBottom;
+  const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.00 : 0.97) : rawYBottom;
+  const yBottom = Math.min(yTop - 0.08, effBottom);
+
+  const yShoulder = isMale ? 1.48 : 1.42;
+  const yWaist = isMale ? 1.08 : 1.05;
+  const yBust = isMale ? 1.29 : 1.24;
+  const effLayerOffset = clamp(Number.isFinite(layerOffset) ? layerOffset : (isOuterwear ? 0.016 : 0.010), 0.0025, 0.036);
+
+  const shape = profile?.skirtShape || fitProfile?.fit || 'regular';
+  const fitEase =
+    fitProfile?.fit === 'oversized' || isCoatOuter
+      ? 0.022
+      : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
+        ? 0.012
+        : (fitProfile?.fit === 'slim' || isSweetheart ? 0.002 : 0.005);
+
+  const ny = 28;
+  const nx = 44;
+  const verts = [];
+  const uvs = [];
+  const deformWeights = [];
+  const frontIndices = [];
+  const backIndices = [];
+
+  for (let i = 0; i <= ny; i++) {
+    const vNorm = i / ny; // 0 = top edge, 1 = bottom hem
+    const vTex = 0.97 - vNorm * 0.93;
+    const isLowerTuck = isTucked && (yTop - vNorm * (yTop - yBottom)) <= (yWaist + 0.02);
+
+    // Sample normalized width curve if extracted from cutout
+    let maskWidthScale = 1.0;
+    if (profile?.widthByV && vNorm > 0.15) {
+      const idxF = clamp(vNorm * (profile.widthByV.length - 1), 0, profile.widthByV.length - 1);
+      const i0 = Math.floor(idxF);
+      const i1 = Math.min(profile.widthByV.length - 1, i0 + 1);
+      const frac = idxF - i0;
+      maskWidthScale = profile.widthByV[i0] * (1 - frac) + profile.widthByV[i1] * frac;
+    }
+
+    for (let j = 0; j <= nx; j++) {
+      const uFrac = j / nx;
+      const theta = -Math.PI + uFrac * 2 * Math.PI;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const absSin = Math.abs(sinT);
+      const isFront = cosT >= 0;
+
+      // Local top Y contour (carves sweetheart bust cups, strapless dip, V-neck, scoop, square, one-shoulder)
+      let yLocalTop = yTop;
+      if (isStraplessTop) {
+        if (isFront) {
+          if (isSweetheart) {
+            // Dual-cup sweetheart silhouette: peaks cleanly over BOTH breasts (`|sin| ≈ 0.45..0.75`),
+            // dips gracefully at center sternum (`|sin| = 0`), wraps under armhole at flanks (`|sin| = 1`).
+            let dropAmt = 0;
+            if (profile?.topDropByU) {
+              const uIdx = clamp((sinT + 1) * 4, 0, 8);
+              const b0 = Math.floor(uIdx);
+              const b1 = Math.min(8, b0 + 1);
+              const bf = uIdx - b0;
+              const rawDrop = profile.topDropByU[b0] * (1 - bf) + profile.topDropByU[b1] * bf;
+              dropAmt = clamp(rawDrop * 0.36, 0, 0.068);
+            }
+            const centerDip = Math.exp(-Math.pow(absSin / 0.28, 2)) * (isMale ? 0.036 : 0.056);
+            const sideSlope = smoothstep(0.68, 1.0, absSin) * 0.048;
+            const analyticDrop = centerDip + sideSlope;
+            const finalDrop = profile?.topDropByU ? (dropAmt * 0.45 + analyticDrop * 0.55) : analyticDrop;
+            yLocalTop = yTop - finalDrop;
+          } else {
+            // Straight / soft-arch bandeau strapless: gentle arch across front chest covering upper breasts
+            yLocalTop = yTop - 0.008 * Math.pow(cosT, 2) - smoothstep(0.75, 1.0, absSin) * 0.035;
+          }
+        } else {
+          // Continuous back strapless wrap at shoulder-blade height (never pinches or drops off)
+          yLocalTop = yTop - 0.052 - Math.abs(cosT) * 0.008;
+        }
+      } else if (isOneShoulderTop) {
+        const bareFactor = clamp(sinT * (profile?.oneShoulderSign || 1), 0, 1);
+        yLocalTop = yTop - smoothstep(0.05, 0.9, bareFactor) * 0.14;
+      } else if (isFront && cosT > 0.05) {
+        const openScale = clamp((cosT - 0.05) / 0.95, 0, 1);
+        if (resolvedNeck === 'v_neck') {
+          const dip = Math.max(0, 1 - absSin / 0.58);
+          yLocalTop = yTop - dip * (isMale ? 0.145 : 0.155) * openScale;
+        } else if (resolvedNeck === 'scoop') {
+          const dip = Math.max(0, 1 - Math.pow(absSin / 0.58, 2));
+          yLocalTop = yTop - dip * (isMale ? 0.095 : 0.105) * openScale;
+        } else if (resolvedNeck === 'square') {
+          const inSquare = 1 - smoothstep(0.42, 0.58, absSin);
+          yLocalTop = yTop - inSquare * 0.088 * openScale;
+        }
+      }
+
+      // Local bottom hem contour (preserves pointed corset basque tips, cropped/curved shirt hems)
+      let yLocalBot = yBottom;
+      if (!isTucked && profile?.hasAsymmetricHem && Array.isArray(profile.hemLiftByU)) {
+        const uIdx = clamp((sinT + 1) * 4, 0, 8);
+        const b0 = Math.floor(uIdx);
+        const b1 = Math.min(8, b0 + 1);
+        const bf = uIdx - b0;
+        const liftNorm = profile.hemLiftByU[b0] * (1 - bf) + profile.hemLiftByU[b1] * bf;
+        yLocalBot = clamp(yBottom + liftNorm * Math.min(0.24, yTop - yBottom), yBottom, yWaist + 0.08);
+      }
+
+      const y = yLocalTop - vNorm * (yLocalTop - yLocalBot);
+      const torso = torsoAt(Math.max(0.65, y), isMale);
+      const envBelowHip = y < 0.84 ? sampleMinLowerEnvelope(y, isMale, effLayerOffset, torsoAt, legAt) : null;
+
+      // Lateral & anterior/posterior ease calibrated cleanly against anatomical ribcage & bust
+      const uTuck = isLowerTuck ? smoothstep(yWaist + 0.02, Math.max(0.85, yBottom), y) : 0;
+      const localOff = isLowerTuck ? (effLayerOffset * (1 - uTuck) + 0.0015 * uTuck) : effLayerOffset;
+
+      // Ribcage half-width EXCLUDING arms (`<= 0.168m` female, `<= 0.184m` male at bust/mid-torso)
+      let baseRx = torso.rx;
+      if (y >= (isMale ? 1.20 : 1.16) && y <= (isMale ? 1.46 : 1.40)) {
+        const ribCap = effHasSleeves ? (isMale ? 0.184 : 0.168) : (isMale ? 0.172 : 0.166);
+        baseRx = Math.min(torso.rx, ribCap);
+      }
+
+      let targetRx = baseRx + localOff + (isLowerTuck ? -0.008 * uTuck : fitEase);
+      if (isOuterwear && y < yWaist) {
+        const flareExtra = (shape === 'aline' || shape === 'ballgown' || isCoatOuter)
+          ? (yWaist - y) * 0.20 * clamp(maskWidthScale - 0.1, 0.4, 1.5)
+          : 0;
+        targetRx = Math.max(targetRx, torso.rx + localOff + fitEase + flareExtra);
+      } else if (!isOuterwear && !isTucked && y < yWaist && profile?.widthByV) {
+        const maxFlareRatio = isSweetheart ? 1.04 : 1.10;
+        targetRx = Math.max(torso.rx + localOff, Math.min(torso.rx * maxFlareRatio + localOff, torso.rx * maskWidthScale + localOff));
+      }
+
+      if (envBelowHip) {
+        targetRx = Math.max(targetRx, envBelowHip.rx);
+      }
+
+      // Collar taper above shoulder line for non-strapless garments
+      const yNeckLine = isMale ? 1.495 : 1.435;
+      if (!isStraplessTop && y >= yNeckLine) {
+        const tCollar = smoothstep(yNeckLine, yTop, y);
+        const shoulderEdge = (effHasSleeves ? (isMale ? 0.194 : 0.176) : (isMale ? 0.178 : 0.162)) + localOff + (isOuterwear ? 0.010 : 0);
+        const neckRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.086)) + localOff;
+        targetRx = shoulderEdge * (1 - tCollar) + neckRx * tCollar;
+      }
+
+      const x = targetRx * sinT;
+
+      const cz = envBelowHip ? envBelowHip.cz : (torso.cz || 0);
+      const rawRzF = envBelowHip ? envBelowHip.rzFront : ((torso.rzFront || torso.rz) + localOff);
+      const rawRzB = envBelowHip ? envBelowHip.rzBack : ((torso.rzBack || torso.rz) + localOff);
+
+      // Female anatomical dual-mound bust contouring (`y ∈ [1.15, 1.31]`) ensures outer bust cups
+      // never clip avatar breasts even on tight sweetheart corsets (`bust +0.014..0.026m`)
+      let bustBump = 0;
+      if (!isMale && y >= 1.15 && y <= 1.31 && cosT > 0) {
+        const yBustPeakW = smoothstep(1.15, 1.24, y) * (1 - smoothstep(1.26, 1.32, y));
+        const cupMound = Math.exp(-Math.pow((absSin - 0.45) / 0.34, 2));
+        bustBump = (0.012 + 0.016 * cupMound) * yBustPeakW;
+      }
+
+      const backEase = isLowerTuck ? 0.003 * (1 - uTuck) : (isOuterwear ? 0.014 : 0.008);
+      const frontCos = Math.pow(Math.max(0, cosT), isStraplessTop ? 0.56 : 0.64);
+      const backCos = Math.pow(Math.max(0, -cosT), 0.72);
+      const effRzF = Math.max(rawRzF + bustBump + (isLowerTuck ? -0.012 * uTuck : fitEase * 0.55), isMale ? 0.07 : 0.065);
+      const effRzB = Math.max(rawRzB + backEase + (isOuterwear ? fitEase * 0.55 : 0), isMale ? 0.065 : 0.06);
+
+      const z = isFront ? cz + effRzF * frontCos : cz - effRzB * backCos;
+      verts.push(x, y, z);
+      deformWeights.push(1.0);
+
+      // Texture UV projection mapped tightly over local top/bottom silhouette bounds
+      const uHalfRange = isStraplessTop ? 0.44 : (effHasSleeves ? 0.30 : 0.44);
+      const uT = 0.5 + sinT * uHalfRange;
+      uvs.push(clamp(uT, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
+    }
+  }
+
+  for (let i = 0; i < ny; i++) {
+    for (let j = 0; j < nx; j++) {
+      const a = i * (nx + 1) + j;
+      const b = a + 1;
+      const c = a + (nx + 1);
+      const d = c + 1;
+      const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
+      if (Math.cos(thetaMid) >= 0) {
+        frontIndices.push(a, c, b, b, c, d);
+      } else {
+        backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  // Sleeves (using verified closed shoulder-cap root coordinates)
+  if (effHasSleeves && effSleeveFactor > 0.05) {
+    const sides = [-1, 1];
+    const nySleeve = Math.max(4, Math.round(10 * Math.min(1.0, effSleeveFactor * 1.4)));
+    const nxSleeve = 14;
+    const yArmStart = isMale ? 1.474 : 1.418;
+    const fullYArmEnd = isMale ? 0.96 : 0.90;
+    const yArmEnd = yArmStart - effSleeveFactor * (yArmStart - fullYArmEnd);
+    const xArmStart = (isMale ? 0.166 : 0.150) + effLayerOffset * 0.3;
+    const xArmEnd = xArmStart + effSleeveFactor * ((isMale ? 0.355 : 0.325) - xArmStart);
+    const zArmStart = 0.014;
+    const zArmEnd = zArmStart + effSleeveFactor * 0.024;
+    const rArmStart = (isOuterwear ? 0.076 : 0.072) + Math.min(0.012, effLayerOffset * 0.4);
+    const rArmEnd = ((isOuterwear ? 0.048 : 0.042) + Math.min(0.010, effLayerOffset * 0.3)) * sleeveCuffScale;
+    const vCuff = 0.85 - effSleeveFactor * 0.65;
+    const uCuffOffset = effSleeveFactor * 0.15;
+
+    for (const side of sides) {
+      if (isOneShoulderTop && side * (profile?.oneShoulderSign || 1) > 0) {
+        continue;
+      }
+      const startIdx = verts.length / 3;
+      for (let i = 0; i <= nySleeve; i++) {
+        const t = i / nySleeve;
+        const yArm = yArmStart - t * (yArmStart - yArmEnd);
+        const xArm = side * (xArmStart + t * (xArmEnd - xArmStart));
+        const zArm = zArmStart + t * (zArmEnd - zArmStart);
+        const rArm = rArmStart - t * (rArmStart - rArmEnd);
+        const vTex = 0.85 - t * (0.85 - vCuff);
+        const uCenter = side === -1 ? 0.22 - t * uCuffOffset : 0.78 + t * uCuffOffset;
+        for (let j = 0; j <= nxSleeve; j++) {
+          const theta = -Math.PI + (j / nxSleeve) * 2 * Math.PI;
+          verts.push(xArm + rArm * Math.sin(theta), yArm, zArm + rArm * Math.cos(theta));
+          deformWeights.push(1.0);
+          const uArm = uCenter + Math.sin(theta) * 0.08 * Math.min(1.0, effSleeveFactor);
+          uvs.push(clamp(uArm, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
+        }
+      }
+      for (let i = 0; i < nySleeve; i++) {
+        for (let j = 0; j < nxSleeve; j++) {
+          const a = startIdx + i * (nxSleeve + 1) + j;
+          const b = a + 1;
+          const c = a + (nxSleeve + 1);
+          const d = c + 1;
+          const thetaMid = -Math.PI + ((j + 0.5) / nxSleeve) * 2 * Math.PI;
+          if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+          else backIndices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+  }
+
+  // Parametric Hood (draped posterior cowl for Hood Off, or anatomical skull-enclosing hood for Hood On)
+  if (effectiveIsHooded) {
+    const nyHood = 10;
+    const nxHood = 16;
+    const hoodStartIdx = verts.length / 3;
+    if (effectiveHoodOn) {
+      const yBase = isMale ? 1.49 : 1.43;
+      const yApex = isMale ? 1.820 : 1.720;
+      const czHead = isMale ? 0.048 : 0.045;
+      const rxHead = (isMale ? 0.110 : 0.104) + effLayerOffset * 0.4;
+      const zBackHead = isMale ? -0.078 : -0.080;
+      const zFrontOpening = isMale ? 0.144 : 0.136;
+
+      for (let i = 0; i <= nyHood; i++) {
+        const v = i / nyHood; // 0 = collar base, 1 = crown apex
+        const phi = v * (Math.PI * 0.5);
+        const yH = yBase + Math.sin(phi) * (yApex - yBase);
+        const domeClose = v === 1 ? 0.04 : Math.pow(Math.cos(phi), 0.48);
+        const rx = rxHead * (v < 0.25 ? (0.88 + 0.12 * (v / 0.25)) : Math.max(0.04, domeClose));
+        // Wrap from back (-PI) across ears toward front face framing edge (+/-0.84 PI)
+        for (let j = 0; j <= nxHood; j++) {
+          const u = j / nxHood;
+          const alpha = (-0.84 + u * 1.68) * Math.PI; // 0 = center back, +/-0.84PI = front hood cheeks/brow
+          const xH = rx * Math.sin(alpha);
+          const backT = Math.cos(alpha);
+          const zSpanFront = czHead + (zFrontOpening - czHead) * Math.max(0.05, domeClose);
+          const zSpanBack = czHead + (zBackHead - czHead) * Math.max(0.05, domeClose);
+          const zH = backT >= 0
+            ? czHead + (zSpanBack - czHead) * backT
+            : czHead + (zSpanFront - czHead) * Math.abs(backT);
+          verts.push(xH, yH, zH);
+          deformWeights.push(0.0);
+          uvs.push(clamp(0.28 + u * 0.44, 0.04, 0.96), clamp(0.72 + v * 0.22, 0.04, 0.96));
+        }
+      }
+    } else {
+      // Folded posterior hood draped behind the neck/upper back
+      const yTopCowl = isMale ? 1.50 : 1.44;
+      const yBotCowl = isMale ? 1.35 : 1.29;
+      for (let i = 0; i <= nyHood; i++) {
+        const v = i / nyHood;
+        const yH = yTopCowl - v * (yTopCowl - yBotCowl);
+        const foldArch = Math.sin(v * Math.PI);
+        const rx = (isMale ? 0.125 : 0.115) * (1 - 0.15 * v);
+        const czBack = (isMale ? -0.055 : -0.048) - effLayerOffset;
+        for (let j = 0; j <= nxHood; j++) {
+          const u = j / nxHood;
+          const s = (u - 0.5) * 2; // -1 .. +1 across back shoulders
+          const xH = s * rx;
+          const zH = czBack - (0.048 + 0.032 * foldArch) * Math.cos(s * Math.PI * 0.45);
+          verts.push(xH, yH, zH);
+          deformWeights.push(1.0);
+          uvs.push(clamp(0.30 + u * 0.40, 0.04, 0.96), clamp(0.84 - v * 0.14, 0.04, 0.96));
+        }
+      }
+    }
+    for (let i = 0; i < nyHood; i++) {
+      for (let j = 0; j < nxHood; j++) {
+        const a = hoodStartIdx + i * (nxHood + 1) + j;
+        const b = a + 1;
+        const c = a + (nxHood + 1);
+        const d = c + 1;
+        backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  const allIndices = [...frontIndices, ...backIndices];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('deformWeight', new THREE.Float32BufferAttribute(deformWeights, 1));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
+  geo.clearGroups();
+  geo.addGroup(0, frontIndices.length, 0);
+  geo.addGroup(frontIndices.length, backIndices.length, 1);
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  geo.userData = {
+    ...(geo.userData || {}),
+    silhouetteShape: isSweetheart ? 'sweetheart' : (isStraplessTop ? 'strapless' : shape),
+    yTop,
+    yBottom,
+    isStrapless: isStraplessTop,
+    isSweetheart,
+    isHooded: effectiveIsHooded,
+    hoodOn: effectiveHoodOn,
+  };
+  return geo;
+}
+
+// ─── Photo-Silhouette 3D Hat / Headwear Builder ───
+
+/**
+ * Generates an anatomically fitted 3D hat or headscarf mesh tailored to avatar skull
+ * & brow coordinates (`avatar_female_1.glb` & `avatar_male_1.glb`) with `deformWeight = 0.0`.
+ * Supports baseball/flat caps (with front curved visor), fedoras/sun hats/bucket/cowboy hats
+ * (with 360-degree shaped brims & pinched crowns), knit beanies/kippahs (with ribbed cuff),
+ * berets (tilted disk crown), and headscarves/turbans/hijabs.
+ */
+export function createRealisticHeadwearGeometry({
+  isMale = false,
+  layerOffset = 0.012,
+  garmentText = '',
+  garment = null,
+  shellMask = null,
+  aspect = 1.0,
+} = {}) {
+  const geo = new THREE.BufferGeometry();
+  const fullText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.caption || ''}`.toLowerCase();
+
+  // Infer hat brim flare from photo cutout when unlabeled
+  let maskBrimRatio = 1.0;
+  if (Array.isArray(shellMask?.runsByRow) && shellMask.runsByRow.length >= 6) {
+    const runs = shellMask.runsByRow;
+    let jTop = 0;
+    while (jTop < runs.length && !runs[jTop]?.length) jTop++;
+    let jBot = runs.length - 1;
+    while (jBot >= 0 && !runs[jBot]?.length) jBot--;
+    const h = jBot - jTop;
+    if (h >= 5) {
+      const spanAt = (j) => {
+        const rs = runs[j] || [];
+        return rs.length ? Math.max(...rs.map((r) => r[1])) - Math.min(...rs.map((r) => r[0])) : 0;
+      };
+      const midW = spanAt(jTop + Math.floor(h * 0.40));
+      const botW = spanAt(jTop + Math.floor(h * 0.82));
+      if (midW > 0) maskBrimRatio = botW / midW;
+    }
+  }
+
+  let kind = 'fedora';
+  if (hasUnicodeTerm(fullText, RE_HAT_HEADSCARF)) kind = 'headscarf';
+  else if (hasUnicodeTerm(fullText, RE_HAT_BERET)) kind = 'beret';
+  else if (hasUnicodeTerm(fullText, RE_HAT_BEANIE)) kind = 'beanie';
+  else if (hasUnicodeTerm(fullText, RE_HAT_COWBOY)) kind = 'cowboy';
+  else if (hasUnicodeTerm(fullText, RE_HAT_CAP)) kind = 'baseball_cap';
+  else if (hasUnicodeTerm(fullText, RE_HAT_BRIMMED)) kind = 'fedora';
+  else if (maskBrimRatio >= 1.32 || aspect >= 1.18) kind = 'fedora';
+  else kind = 'beanie';
+
+  const isBucket = /(?:bucket|floppy|sun\s*hat|sunhat|כובע שמש|כובע טמבל|渔夫帽|バケット|버킷)/i.test(fullText);
+  const isSunHat = /(?:sun\s*hat|sunhat|straw\s*hat|floppy|beach\s*hat|כובע שמש|כובע קש|草帽)/i.test(fullText);
+  const isKippah = /(?:kippah|yarmulke|כיפה)/i.test(fullText);
+  const isBeanieCuffed = kind === 'beanie' && !isKippah;
+
+  // Measured skull & brow anchors (kept strictly above avatar eyes: F >= 1.59, M >= 1.685)
+  const cz = isMale ? 0.048 : 0.045;
+  const yBrim = isKippah
+    ? (isMale ? 1.75 : 1.655)
+    : kind === 'beanie'
+      ? (isMale ? 1.698 : 1.608)
+      : (isMale ? 1.705 : 1.615);
+  const off = clamp(Number.isFinite(layerOffset) ? layerOffset * 0.55 : 0.008, 0.004, 0.020);
+  const rxBase = (isMale ? 0.090 : 0.088) + off;
+  const rzBase = (isMale ? 0.112 : 0.105) + off;
+
+  const verts = [];
+  const uvs = [];
+  const deformWeights = [];
+  const frontIndices = [];
+  const backIndices = [];
+
+  if (kind === 'beret') {
+    const nyC = 12;
+    const nxC = 28;
+    const yBandBot = yBrim - 0.006;
+    const yCrownTop = yBrim + 0.088;
+    for (let i = 0; i <= nyC; i++) {
+      const v = i / nyC;
+      // Soft mushroom disk bulging out at v=0.45 and closing cleanly to 0 at apex
+      const rScale = v === 1
+        ? 0
+        : v < 0.22
+          ? 0.98 + v * 0.4
+          : (0.98 + Math.sin(clamp((v - 0.15) / 0.85, 0, 1) * Math.PI * 0.82) * 0.42) *
+            Math.pow(Math.cos(clamp((v - 0.55) / 0.45, 0, 1) * Math.PI * 0.5), 0.72);
+      const y = yBandBot + Math.sin(clamp(v, 0, 1) * Math.PI * 0.5) * (yCrownTop - yBandBot);
+      const driftX = v * 0.014;
+      const driftZ = -v * 0.012;
+      for (let j = 0; j <= nxC; j++) {
+        const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
+        const x = driftX + rxBase * rScale * Math.sin(theta);
+        const z = cz + driftZ + rzBase * rScale * Math.cos(theta);
+        const tiltY = (-0.012 * Math.cos(theta) + 0.008 * Math.sin(theta) * v) * (1 - v * 0.6);
+        verts.push(x, y + tiltY, z);
+        deformWeights.push(0.0);
+        uvs.push(clamp(0.5 + 0.42 * Math.sin(theta) * (1 - v * 0.4), 0.04, 0.96), clamp(0.15 + v * 0.78, 0.04, 0.96));
+      }
+    }
+    for (let i = 0; i < nyC; i++) {
+      for (let j = 0; j < nxC; j++) {
+        const a = i * (nxC + 1) + j;
+        const b = a + 1;
+        const c = a + (nxC + 1);
+        const d = c + 1;
+        const thetaMid = -Math.PI + ((j + 0.5) / nxC) * 2 * Math.PI;
+        if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  } else {
+    // 1. Crown Dome (shared with type-specific height, cuff, or crease shaping)
+    const nyCrown = 11;
+    const nxCrown = 28;
+    const crownH =
+      kind === 'headscarf' ? 0.092 :
+      isKippah ? 0.036 :
+      kind === 'beanie' ? 0.114 :
+      kind === 'cowboy' ? 0.112 :
+      kind === 'fedora' ? 0.098 : 0.095;
+    const yBaseStart = kind === 'headscarf' ? (yBrim - 0.055) : yBrim;
+
+    for (let i = 0; i <= nyCrown; i++) {
+      const v = i / nyCrown; // 0 = brim band, 1 = apex
+      let domeH = Math.sin(v * Math.PI * 0.5) * crownH;
+      let radialScale = v === 1 ? 0 : Math.cos(v * Math.PI * 0.5);
+      if (kind === 'fedora' || kind === 'cowboy') {
+        radialScale = v === 1 ? 0 : (v < 0.78 ? (1.0 - v * 0.14) : (1.0 - 0.78 * 0.14) * Math.cos(((v - 0.78) / 0.22) * Math.PI * 0.5));
+        domeH = Math.min(1, v / 0.85) * crownH;
+      } else if (kind === 'beanie') {
+        radialScale = v === 1 ? 0 : (v < 0.25 ? 1.06 - v * 0.22 : Math.cos(((v - 0.25) / 0.75) * Math.PI * 0.5));
+      } else if (kind === 'headscarf') {
+        radialScale = v === 1 ? 0 : (1.04 * (v < 0.4 ? 1.0 - v * 0.08 : Math.cos(((v - 0.4) / 0.6) * Math.PI * 0.5)));
+      }
+
+      const cuffThick = isBeanieCuffed && v < 0.28 ? 0.006 : 0;
+      const rx = v === 1 ? 0 : (rxBase + cuffThick) * radialScale;
+      const rz = v === 1 ? 0 : (rzBase + cuffThick) * radialScale;
+
+      for (let j = 0; j <= nxCrown; j++) {
+        const theta = -Math.PI + (j / nxCrown) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const yTilt = kind === 'headscarf' && cosT < 0 ? cosT * 0.032 * (1 - v) : -0.012 * cosT * (1 - v);
+        // Pinched longitudinal crease in fedora / cowboy crowns
+        let creaseDip = 0;
+        if ((kind === 'fedora' || kind === 'cowboy') && v > 0.74) {
+          const ridgeDip = Math.exp(-Math.pow(sinT / 0.35, 2));
+          creaseDip = -0.016 * ridgeDip * smoothstep(0.74, 0.96, v);
+        }
+        const x = rx * sinT;
+        const z = cz + rz * cosT;
+        const y = yBaseStart + domeH + yTilt + creaseDip;
+        verts.push(x, y, z);
+        deformWeights.push(0.0);
+        const vTex = (kind === 'baseball_cap' || kind === 'fedora' || kind === 'cowboy')
+          ? clamp(0.28 + v * 0.64, 0.04, 0.96)
+          : clamp(0.10 + v * 0.84, 0.04, 0.96);
+        uvs.push(clamp(0.5 + 0.40 * sinT, 0.04, 0.96), vTex);
+      }
+    }
+
+    for (let i = 0; i < nyCrown; i++) {
+      for (let j = 0; j < nxCrown; j++) {
+        const a = i * (nxCrown + 1) + j;
+        const b = a + 1;
+        const c = a + (nxCrown + 1);
+        const d = c + 1;
+        const thetaMid = -Math.PI + ((j + 0.5) / nxCrown) * 2 * Math.PI;
+        if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // 2. Curved Front Visor (`baseball_cap` / `flat_cap`)
+    if (kind === 'baseball_cap') {
+      const visorStartIdx = verts.length / 3;
+      const nyV = 5;
+      const nxV = 16;
+      const visorLen = isMale ? 0.078 : 0.074;
+      for (let i = 0; i <= nyV; i++) {
+        const v = i / nyV; // 0 = forehead brim root, 1 = outer visor tip
+        for (let j = 0; j <= nxV; j++) {
+          const u = j / nxV;
+          const theta = (-0.42 + u * 0.84) * Math.PI;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          const archDrop = 0.016 * (1 - cosT);
+          const extendR = v * visorLen * Math.pow(Math.max(0.2, cosT), 0.75);
+          const x = (rxBase + extendR * 0.72) * sinT;
+          const z = cz + (rzBase + extendR) * cosT;
+          const y = yBrim - 0.012 * cosT - v * (0.014 + archDrop);
+          verts.push(x, y, z);
+          deformWeights.push(0.0);
+          uvs.push(clamp(0.22 + u * 0.56, 0.04, 0.96), clamp(0.26 - v * 0.20, 0.04, 0.96));
+        }
+      }
+      for (let i = 0; i < nyV; i++) {
+        for (let j = 0; j < nxV; j++) {
+          const a = visorStartIdx + i * (nxV + 1) + j;
+          const b = a + 1;
+          const c = a + (nxV + 1);
+          const d = c + 1;
+          frontIndices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+
+    // 3. 360-Degree Brim (`fedora`, `sun_hat`, `bucket`, `cowboy`)
+    if (kind === 'fedora' || kind === 'cowboy') {
+      const brimStartIdx = verts.length / 3;
+      const nyB = 5;
+      const nxB = 28;
+      const brimW = kind === 'cowboy' ? 0.084 : (isSunHat ? 0.110 : (isBucket ? 0.056 : 0.064));
+      for (let i = 0; i <= nyB; i++) {
+        const v = i / nyB; // 0 = crown seam, 1 = outer brim rim
+        const curRx = rxBase + v * brimW;
+        const curRz = rzBase + v * brimW * 0.95;
+        for (let j = 0; j <= nxB; j++) {
+          const theta = -Math.PI + (j / nxB) * 2 * Math.PI;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          let brimSlope = -0.008 * v;
+          if (kind === 'cowboy') {
+            // Cowboy sides roll upward while front/back snap slightly down
+            brimSlope = v * (0.026 * Math.pow(Math.abs(sinT), 1.5) - 0.010 * cosT);
+          } else if (isBucket || isSunHat) {
+            brimSlope = -v * (isBucket ? 0.030 : 0.018);
+          } else {
+            brimSlope = -v * (0.012 * cosT - 0.006 * (cosT < 0 ? -cosT : 0));
+          }
+          const yTilt = -0.012 * cosT;
+          verts.push(curRx * sinT, yBrim + yTilt + brimSlope, cz + curRz * cosT);
+          deformWeights.push(0.0);
+          uvs.push(clamp(0.5 + 0.44 * sinT, 0.04, 0.96), clamp(0.28 - v * 0.22, 0.04, 0.96));
+        }
+      }
+      for (let i = 0; i < nyB; i++) {
+        for (let j = 0; j < nxB; j++) {
+          const a = brimStartIdx + i * (nxB + 1) + j;
+          const b = a + 1;
+          const c = a + (nxB + 1);
+          const d = c + 1;
+          const thetaMid = -Math.PI + ((j + 0.5) / nxB) * 2 * Math.PI;
+          if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+          else backIndices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+  }
+
+  const allIndices = [...frontIndices, ...backIndices];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('deformWeight', new THREE.Float32BufferAttribute(deformWeights, 1));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
+  geo.clearGroups();
+  geo.addGroup(0, frontIndices.length, 0);
+  geo.addGroup(frontIndices.length, backIndices.length, 1);
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  geo.userData = {
+    ...(geo.userData || {}),
+    hatKind: kind,
+    yBrim,
+    yTop: geo.boundingBox?.max?.y || yBrim + 0.1,
   };
   return geo;
 }

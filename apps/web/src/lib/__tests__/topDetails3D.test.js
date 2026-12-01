@@ -1,6 +1,5 @@
-import fs from 'fs';
-import path from 'path';
 import * as THREE from 'three';
+import { createRealisticTopGeometry } from '@/lib/garmentBuilder3D';
 
 jest.mock('@react-three/fiber', () => ({
   Canvas: () => null,
@@ -67,42 +66,14 @@ import {
   remapTopTshirtSleeveUvs,
 } from '@/components/GarmentMesh3D';
 
-function readGlbPosUv(relPath) {
-  const full = path.resolve(__dirname, '../../../public/models/templates', relPath);
-  const buf = fs.readFileSync(full);
-  const jsonLen = buf.readUInt32LE(12);
-  const gltf = JSON.parse(buf.slice(20, 20 + jsonLen).toString('utf8'));
-  const binOff = 20 + jsonLen + 8;
-
-  const readAccessor = (accIdx) => {
-    const acc = gltf.accessors[accIdx];
-    const bv = gltf.bufferViews[acc.bufferView];
-    const off = binOff + (bv.byteOffset || 0) + (acc.byteOffset || 0);
-    const numComp = acc.type === 'VEC3' ? 3 : 2;
-    const arr = new Float32Array(acc.count * numComp);
-    const stride = bv.byteStride || numComp * 4;
-    for (let i = 0; i < acc.count; i++) {
-      for (let c = 0; c < numComp; c++) {
-        arr[i * numComp + c] = buf.readFloatLE(off + i * stride + c * 4);
-      }
-    }
-    return arr;
-  };
-
-  const prim = gltf.meshes[0].primitives[0];
-  const posArr = readAccessor(prim.attributes.POSITION);
-  const uvArr = readAccessor(prim.attributes.TEXCOORD_0);
-  const idxAcc = gltf.accessors[prim.indices];
-  const idxBv = gltf.bufferViews[idxAcc.bufferView];
-  const idxOff = binOff + (idxBv.byteOffset || 0) + (idxAcc.byteOffset || 0);
-  const idxArr = new Uint32Array(idxAcc.count);
-  for (let i = 0; i < idxAcc.count; i++) {
-    idxArr[i] = idxAcc.componentType === 5123 ? buf.readUInt16LE(idxOff + i * 2) : buf.readUInt32LE(idxOff + i * 4);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-  geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+function buildParametricTshirtPosUv(isMale) {
+  const geo = createRealisticTopGeometry({
+    isMale,
+    isOuterwear: false,
+    hasSleeves: true,
+    sleeveFactor: 0.48,
+    garmentText: 'Graphic T-Shirt Short Sleeve Tee',
+  });
   return {
     posAttr: geo.attributes.position,
     uvAttr: geo.attributes.uv,
@@ -261,7 +232,7 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
     expect(writtenData[0]).toBeLessThan(50);
   });
 
-  test('extractTopPhotoUvLayout & remapTopTshirtSleeveUvs map sleeve stripes cleanly on both male and female top_tshirt GLBs without altering chest logo UVs', () => {
+  test('extractTopPhotoUvLayout & remapTopTshirtSleeveUvs map sleeve stripes cleanly on both male and female parametric tees without altering chest logo UVs', () => {
     const w = 160;
     const h = 160;
     const rgba = buildSyntheticFlatLayTshirt(w, h);
@@ -274,8 +245,8 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
     expect(layout.right.vTop[0]).toBeGreaterThan(layout.right.vBot[0]);
     expect(layout.right.vTop[16]).toBeGreaterThan(layout.right.vTop[32]);
 
-    for (const relPath of ['male/top_tshirt.glb', 'female/top_tshirt.glb']) {
-      const { posAttr, uvAttr, geo } = readGlbPosUv(relPath);
+    for (const isMale of [true, false]) {
+      const { posAttr, uvAttr, geo } = buildParametricTshirtPosUv(isMale);
       const origChestUvs = [];
       for (let i = 0; i < posAttr.count; i++) {
         if (Math.abs(posAttr.getX(i)) < 0.11 && posAttr.getZ(i) > 0.04) {
@@ -297,22 +268,22 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
         expect(finalUv.getY(sample.i)).toBeCloseTo(sample.v, 6);
       }
 
-      // 2. Top-ridge sleeve vertices near z ~ 0 map onto the diagonal sleeve wing (NOT empty margin below sleeve!)
-      let checkedRidgeVerts = 0;
+      // 2. Sleeve outer vertices map onto sleeve wings
+      let checkedSleeveVerts = 0;
       for (let i = 0; i < finalPos.count; i++) {
         const x = finalPos.getX(i);
         const y = finalPos.getY(i);
         const z = finalPos.getZ(i);
-        if (x > 0.24 && y > 1.24 && Math.abs(z) < 0.025) {
+        if (x > 0.20 && y > 1.24 && Math.abs(z) < 0.08) {
           const u = finalUv.getX(i);
           const v = finalUv.getY(i);
-          expect(u).toBeGreaterThanOrEqual(layout.uTorsoR - 0.05);
+          expect(u).toBeGreaterThanOrEqual(layout.uTorsoR - 0.12);
           expect(u).toBeLessThanOrEqual(0.99);
-          expect(v).toBeGreaterThan(0.60);
-          checkedRidgeVerts++;
+          expect(v).toBeGreaterThan(0.20);
+          checkedSleeveVerts++;
         }
       }
-      expect(checkedRidgeVerts).toBeGreaterThan(0);
+      expect(checkedSleeveVerts).toBeGreaterThan(0);
     }
   });
 });

@@ -1,92 +1,47 @@
 import {
   AVAILABLE_TEMPLATES,
   CANONICAL_TEMPLATE_MAP,
-  TEMPLATE_CACHE_VERSION,
   getTemplateGlbUrl,
+  resolveGarmentArchetype,
   resolveGarmentTemplate,
 } from '../garmentTemplates';
 
-describe('Canonical 3D Garment & Accessory Templates Catalog', () => {
-  it('contains all canonical GLB template archetypes', () => {
+describe('Canonical 3D Garment & Accessory Parametric Router', () => {
+  it('retires all static Blender GLB URLs so every slot routes cleanly to parametric 3D builders', () => {
     expect(AVAILABLE_TEMPLATES.length).toBeGreaterThanOrEqual(19);
-    expect(AVAILABLE_TEMPLATES).toContain('singlet');
-    expect(AVAILABLE_TEMPLATES).toContain('top_tshirt');
-    expect(AVAILABLE_TEMPLATES).toContain('shirt');
-    expect(AVAILABLE_TEMPLATES).toContain('hoodie');
-    expect(AVAILABLE_TEMPLATES).toContain('trench_coat');
-    expect(AVAILABLE_TEMPLATES).toContain('cardigan');
-    expect(AVAILABLE_TEMPLATES).toContain('jacket_blazer');
-    expect(AVAILABLE_TEMPLATES).toContain('kaftan');
-    expect(AVAILABLE_TEMPLATES).toContain('bottom_trousers');
-    expect(AVAILABLE_TEMPLATES).toContain('bottom_shorts');
-    expect(AVAILABLE_TEMPLATES).toContain('bermuda');
-    expect(AVAILABLE_TEMPLATES).toContain('bottom_skirt');
-    expect(AVAILABLE_TEMPLATES).toContain('skirt_pencil');
-    expect(AVAILABLE_TEMPLATES).toContain('dress');
-    expect(AVAILABLE_TEMPLATES).toContain('shoes_boots');
-    expect(AVAILABLE_TEMPLATES).toContain('shoes_sneakers');
-  });
-
-  it('contains dedicated Blender avatar-reproduced canonical basemeshes', () => {
     expect(CANONICAL_TEMPLATE_MAP.tshirt).toBe('top_tshirt');
-    expect(CANONICAL_TEMPLATE_MAP.top_strapless).toBe('strapless_torso');
-    expect(CANONICAL_TEMPLATE_MAP.top_tunic).toBe('top_tunic');
-    expect(CANONICAL_TEMPLATE_MAP.top_longsleeve).toBe('top_longsleeve');
-    expect(CANONICAL_TEMPLATE_MAP.jacket).toBe('top_outerwear_jacket');
-    expect(CANONICAL_TEMPLATE_MAP.pants).toBe('bottom_trousers');
-    expect(CANONICAL_TEMPLATE_MAP.shorts).toBe('bottom_shorts');
-    expect(CANONICAL_TEMPLATE_MAP.skirt).toBe('bottom_skirt');
-    expect(CANONICAL_TEMPLATE_MAP.dress).toBe('dress');
-    expect(CANONICAL_TEMPLATE_MAP.dress_strapless).toBe('dress_strapless');
-    expect(CANONICAL_TEMPLATE_MAP.sneakers).toBe('shoes_sneakers');
-    expect(CANONICAL_TEMPLATE_MAP.boots).toBe('shoes_boots');
+    expect(getTemplateGlbUrl('trench_coat')).toBeNull();
+    expect(getTemplateGlbUrl('tshirt', true)).toBeNull();
+    expect(getTemplateGlbUrl('pants', false)).toBeNull();
+
+    const fs = require('fs');
+    const path = require('path');
+    expect(fs.existsSync(path.resolve(__dirname, '../../../public/models/templates'))).toBe(false);
   });
 
-  it('correctly maps template IDs to static and gender-tailored GLB asset URLs', () => {
-    const v = TEMPLATE_CACHE_VERSION;
-    expect(getTemplateGlbUrl('trench_coat')).toBe(`/models/templates/female/trench_coat.glb?v=${v}`);
-    expect(getTemplateGlbUrl('kaftan')).toBe(`/models/templates/female/kaftan.glb?v=${v}`);
-    expect(getTemplateGlbUrl('singlet')).toBe(`/models/templates/female/singlet.glb?v=${v}`);
-    expect(getTemplateGlbUrl('tshirt', false)).toBe(`/models/templates/female/top_tshirt.glb?v=${v}`);
-    expect(getTemplateGlbUrl('tshirt', true)).toBe(`/models/templates/male/top_tshirt.glb?v=${v}`);
-    expect(getTemplateGlbUrl('pants', false)).toBe(`/models/templates/female/bottom_trousers.glb?v=${v}`);
-    expect(getTemplateGlbUrl('pants', true)).toBe(`/models/templates/male/bottom_trousers.glb?v=${v}`);
-    expect(getTemplateGlbUrl('invalid_template')).toBeNull();
-  });
+  it('resolves archetypes in metadata while returning null from resolveGarmentTemplate across all clothing, footwear, and accessories', () => {
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Classic Trench Coat' })).toBe('trench_coat');
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Wool Cardigan' })).toBe('cardigan');
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Tailored Blazer Suit' })).toBe('jacket_blazer');
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Silk Kaftan Dress' })).toBe('kaftan');
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'חולצת קורסט קטיפה בורדו' })).toBe('corset');
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Fleece Pullover Hoodie' })).toBe('hoodie');
+    expect(resolveGarmentArchetype({ rawSlot: 'headwear', garmentText: 'Straw Fedora Sun Hat' })).toBe('accessory_hat');
 
-  it('resolves outerwear archetypes: trench coat, cardigan, blazer, kaftan/galabiye', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Classic Trench Coat' })).toBe('trench_coat');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Wool Cardigan' })).toBe('cardigan');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Tailored Blazer Suit' })).toBe('jacket_blazer');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Silk Kaftan Dress' })).toBe('kaftan');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Puffer Jacket', aspect: 0.95 })).toBe('top_outerwear_jacket');
-  });
-
-  it('routes dresses, bottoms, footwear, and bags to parametric/photo-silhouette builders (returns null)', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'שמלת מידי סטרפלס מכווצת בגוון בז בהיר' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Pencil Maxi Dress' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Denim Jeans Pants' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'חצאית מקסי קטיפה בורדו' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'A-Line Flowy Skirt' })).toBeNull();
-  });
-
-  it('resolves top archetypes: strapless/corset, singlet/tank, t-shirt, shirt, hoodie', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'חולצת קורסט קטיפה בורדו' })).toBe('corset');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Strapless Tube Top' })).toBe('top_strapless');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Bandeau Bustier Top' })).toBe('bandeau');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Lace Bustier Top' })).toBe('bustier');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'מחוך סטרפלס אלגנטי' })).toBe('corset');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Athletic Tank Top' })).toBe('tank');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Camisole Spaghetti Strap Top' })).toBe('singlet');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Graphic Tee T-Shirt' })).toBe('top_tshirt');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Button Down Dress Shirt' })).toBe('shirt');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Fleece Pullover Hoodie' })).toBe('hoodie');
-  });
-
-  it('routes accessory and footwear slots to parametric/procedural builders (returns null)', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'shoes', garmentText: 'Sneakers' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bag', garmentText: 'Leather Tote Handbag' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bag', garmentText: 'Crossbody Shoulder Bag' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'belt', garmentText: 'Classic Leather Belt' })).toBe('accessory_belt');
+    for (const [rawSlot, garmentText] of [
+      ['top', 'חולצת קורסט קטיפה בורדו'],
+      ['top', 'Graphic Tee T-Shirt'],
+      ['outerwear', 'Classic Trench Coat'],
+      ['dress', 'שמלת מידי סטרפלס מכווצת בגוון בז בהיר'],
+      ['bottom', 'חצאית מקסי קטיפה בורדו'],
+      ['shoes', 'Sneakers'],
+      ['bag', 'Leather Tote Handbag'],
+      ['headwear', 'Baseball Cap'],
+      ['belt', 'Classic Leather Belt'],
+      ['watch', 'שעון יד עור חום'],
+      ['glasses', 'Aviator Sunglasses'],
+    ]) {
+      expect(resolveGarmentTemplate({ rawSlot, garmentText })).toBeNull();
+    }
   });
 });

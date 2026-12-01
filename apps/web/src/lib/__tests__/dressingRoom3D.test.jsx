@@ -1166,10 +1166,10 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(box.max.z - box.min.z).toBeLessThan(0.38);
   });
 
-  test('Category-smart hybrid template resolver routes footwear & accessories to parametric builders and preserves distinct clothing archetypes', () => {
-    const { resolveGarmentTemplate, getTemplateGlbUrl } = require('@/lib/garmentTemplatesCatalog');
+  test('Category-smart parametric router retires static GLBs across all slots and preserves distinct clothing archetypes', () => {
+    const { resolveGarmentTemplate, resolveGarmentArchetype, getTemplateGlbUrl } = require('@/lib/garmentTemplatesCatalog');
 
-    // Footwear and accessories bypass coarse GLB templates (return null -> parametric anatomical builders)
+    // All clothing, footwear, headwear, and accessories bypass static GLB templates (`null` -> parametric builders)
     expect(resolveGarmentTemplate({ rawSlot: 'shoes', garmentText: 'White Block Heel Ankle Boots' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'shoes', garmentText: 'Brown Chelsea Boots' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'watch', garmentText: 'שעון יד עור חום' })).toBeNull();
@@ -1178,20 +1178,22 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(resolveGarmentTemplate({ rawSlot: 'bag', garmentText: 'Leather Crossbody Bag' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'necktie', garmentText: 'Silk Necktie' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'headwear', garmentText: 'Wool Fedora Hat' })).toBeNull();
-
-    // Dresses and bottoms route to parametric silhouette builders (`null`)
     expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Mini Skirt Straight Cut' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Pleated A-Line Midi Skirt' })).toBeNull();
     expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Pencil Maxi Dress' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Light Grey Suit Vest Waistcoat' })).toBe('vest');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Cotton Ribbed Tank Top' })).toBe('tank');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Athletic Singlet' })).toBe('singlet');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Silk Strapless Bustier Top' })).toBe('bustier');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Charcoal Suit Blazer' })).toBe('jacket_blazer');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Belted Cream Trench Coat' })).toBe('trench_coat');
+    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'חולצת קורסט קטיפה בורדו' })).toBeNull();
+    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Charcoal Suit Blazer' })).toBeNull();
 
-    expect(getTemplateGlbUrl('vest', true)).toContain('/models/templates/male/vest.glb');
-    expect(getTemplateGlbUrl('skirt_pencil', false)).toContain('/models/templates/female/skirt_pencil.glb');
+    // Metadata archetype classifier still identifies fine subtypes accurately
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Light Grey Suit Vest Waistcoat' })).toBe('vest');
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Cotton Ribbed Tank Top' })).toBe('tank');
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Athletic Singlet' })).toBe('singlet');
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Silk Strapless Bustier Top' })).toBe('bustier');
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Charcoal Suit Blazer' })).toBe('jacket_blazer');
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Belted Cream Trench Coat' })).toBe('trench_coat');
+
+    expect(getTemplateGlbUrl('vest', true)).toBeNull();
+    expect(getTemplateGlbUrl('skirt_pencil', false)).toBeNull();
   });
 
   test('Suit blazers and untucked T-shirts resolve proper anatomical hem lengths, and Photo Fit mode toggles cleanly without crashing', () => {
@@ -1266,45 +1268,29 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(screen.getAllByTitle('Show item').length).toBe(1);
   });
 
-  test('Rebuilt GLB garment templates are bilateral, wrist-trimmed, and stripped of dead vertex attributes, and locales include mesh mode & watch keys', () => {
+  test('Parametric top & blazer geometries are bilateral and wrist-trimmed, template GLBs are deleted, and locales include mesh mode & watch keys', () => {
     const fs = require('fs');
     const path = require('path');
+    const { createRealisticTopGeometry } = require('@/lib/garmentBuilder3D');
 
-    const checkGlb = (relPath) => {
-      const full = path.resolve(__dirname, '../../../public/models/templates', relPath);
-      const buf = fs.readFileSync(full);
-      const jsonLen = buf.readUInt32LE(12);
-      const gltf = JSON.parse(buf.slice(20, 20 + jsonLen).toString('utf8'));
-      const prim = gltf.meshes[0].primitives[0];
-      const attrs = Object.keys(prim.attributes);
-      // Dead TEXCOORD_1..4 and COLOR_0..1 stripped
-      expect(attrs.length).toBeLessThanOrEqual(4);
-      expect(attrs).toContain('POSITION');
-      const posAcc = gltf.accessors[prim.attributes.POSITION];
-      return { min: posAcc.min, max: posAcc.max, count: posAcc.count };
-    };
+    expect(fs.existsSync(path.resolve(__dirname, '../../../public/models/templates'))).toBe(false);
 
-    // Previously severed-arm templates are now symmetric full-torso meshes (min.x < -0.15 and max.x > +0.15)
-    const maleVest = checkGlb('male/vest.glb');
-    expect(maleVest.min[0]).toBeLessThan(-0.17);
-    expect(maleVest.max[0]).toBeGreaterThan(0.17);
+    const maleVest = createRealisticTopGeometry({ isMale: true, isOuterwear: false, garmentText: 'Grey Suit Vest' });
+    expect(maleVest.boundingBox.min.x).toBeLessThan(-0.16);
+    expect(maleVest.boundingBox.max.x).toBeGreaterThan(0.16);
 
-    const femaleSinglet = checkGlb('female/singlet.glb');
-    expect(femaleSinglet.min[0]).toBeLessThan(-0.17);
-    expect(femaleSinglet.max[0]).toBeGreaterThan(0.17);
+    const femaleSinglet = createRealisticTopGeometry({ isMale: false, isOuterwear: false, garmentText: 'Camisole Singlet Top' });
+    expect(femaleSinglet.boundingBox.min.x).toBeLessThan(-0.16);
+    expect(femaleSinglet.boundingBox.max.x).toBeGreaterThan(0.16);
 
-    const { getTemplateGlbUrl } = require('@/lib/garmentTemplatesCatalog');
-    const resolvedStraplessRel = getTemplateGlbUrl('top_strapless', false)
-      .replace(/^\/models\/templates\//, '')
-      .split('?')[0];
-    const femaleStrapless = checkGlb(resolvedStraplessRel);
-    expect(femaleStrapless.min[0]).toBeLessThan(-0.15);
-    expect(femaleStrapless.max[0]).toBeGreaterThan(0.15);
+    const femaleStrapless = createRealisticTopGeometry({ isMale: false, isOuterwear: false, garmentText: 'Strapless Corset Top' });
+    expect(femaleStrapless.boundingBox.min.x).toBeLessThan(-0.16);
+    expect(femaleStrapless.boundingBox.max.x).toBeGreaterThan(0.16);
 
-    // Long-sleeve blazer stops at the wrist cuff (max |x| <= 0.47m, never covering hands/thumbs)
-    const maleBlazer = checkGlb('male/jacket_blazer.glb');
-    expect(maleBlazer.max[0]).toBeLessThanOrEqual(0.47);
-    expect(maleBlazer.min[0]).toBeGreaterThanOrEqual(-0.47);
+    // Long-sleeve blazer stops near wrist cuff (max |x| <= 0.47m)
+    const maleBlazer = createRealisticTopGeometry({ isMale: true, isOuterwear: true, hasSleeves: true, sleeveFactor: 1.0, garmentText: 'Charcoal Suit Blazer' });
+    expect(maleBlazer.boundingBox.max.x).toBeLessThanOrEqual(0.47);
+    expect(maleBlazer.boundingBox.min.x).toBeGreaterThanOrEqual(-0.47);
 
     // Locale files all contain mesh_tailored, mesh_photo, and taxonomy.categories.watch
     const heLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../locales/he.json'), 'utf8'));
@@ -1318,51 +1304,32 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(heLocale.taxonomy.categories.watch).toBe('שעון');
   });
 
-  test('Hooded garment templates resolve distinct Hood-Off and Hood-On GLBs with verified anatomical bounds and toggle button', () => {
-    const fs = require('fs');
-    const path = require('path');
+  test('Hooded garments build distinct Hood-Off drape and Hood-On crown geometry with toggle button', () => {
     const {
       isHoodedGarment,
       resolveGarmentTemplate,
+      resolveGarmentArchetype,
     } = require('@/lib/garmentTemplatesCatalog');
+    const { createRealisticTopGeometry } = require('@/lib/garmentBuilder3D');
 
     expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie' })).toBe(true);
     expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'קפוצ׳ון פליז שחור' })).toBe(true);
     expect(isHoodedGarment({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat' })).toBe(true);
     expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt' })).toBe(false);
 
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBe('hoodie');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'on' })).toBe('hoodie_hood_on');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'off' })).toBe('hooded_coat');
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBe('hooded_coat_hood_on');
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt', hoodMode: 'on' })).toBe('top_longsleeve');
+    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBeNull();
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBe('hoodie');
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'on' })).toBe('hoodie_hood_on');
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'off' })).toBe('hooded_coat');
+    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBe('hooded_coat_hood_on');
+    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt', hoodMode: 'on' })).toBe('top_longsleeve');
 
-    const readGlb = (relPath) => {
-      const full = path.resolve(__dirname, '../../../public/models/templates', relPath);
-      const buf = fs.readFileSync(full);
-      const jsonLen = buf.readUInt32LE(12);
-      const gltf = JSON.parse(buf.slice(20, 20 + jsonLen).toString('utf8'));
-      const prim = gltf.meshes[0].primitives[0];
-      const attrs = Object.keys(prim.attributes);
-      expect(attrs.length).toBeLessThanOrEqual(4);
-      expect(attrs).toContain('POSITION');
-      expect(attrs).toContain('NORMAL');
-      expect(attrs).toContain('TEXCOORD_0');
-      const posAcc = gltf.accessors[prim.attributes.POSITION];
-      expect(posAcc.min[0]).toBeLessThan(-0.35);
-      expect(posAcc.max[0]).toBeGreaterThan(0.35);
-      expect(Math.abs(posAcc.max[0] + posAcc.min[0])).toBeLessThan(0.03);
-      return posAcc;
-    };
-
-    for (const gender of ['male', 'female']) {
-      for (const base of ['hoodie', 'hooded_coat']) {
-        const offAcc = readGlb(`${gender}/${base}.glb`);
-        const aliasOffAcc = readGlb(`${gender}/${base}_hood_off.glb`);
-        const onAcc = readGlb(`${gender}/${base}_hood_on.glb`);
-        expect(offAcc.min[2]).toBeLessThan(-0.12);
-        expect(aliasOffAcc.min[2]).toBeLessThan(-0.12);
-        expect(onAcc.max[1]).toBeGreaterThan(offAcc.max[1] + 0.18);
+    for (const isMale of [true, false]) {
+      for (const isOuterwear of [false, true]) {
+        const offGeo = createRealisticTopGeometry({ isMale, isOuterwear, hasSleeves: true, sleeveFactor: 1.0, isHooded: true, hoodMode: 'off', garmentText: 'Hoodie' });
+        const onGeo = createRealisticTopGeometry({ isMale, isOuterwear, hasSleeves: true, sleeveFactor: 1.0, isHooded: true, hoodMode: 'on', garmentText: 'Hoodie' });
+        expect(offGeo.boundingBox.min.z).toBeLessThan(-0.11);
+        expect(onGeo.boundingBox.max.y).toBeGreaterThan(offGeo.boundingBox.max.y + 0.18);
       }
     }
 

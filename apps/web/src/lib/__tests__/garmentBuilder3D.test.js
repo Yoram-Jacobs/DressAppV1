@@ -8,6 +8,8 @@ import {
   extractApparelSilhouetteProfile,
   createRealisticDressGeometry,
   createRealisticBottomGeometry,
+  createRealisticTopGeometry,
+  createRealisticHeadwearGeometry,
 } from '../garmentBuilder3D';
 import { resolveBottomLength } from '../garmentSilhouette';
 import { resolveGarmentTemplate } from '../garmentTemplatesCatalog';
@@ -226,5 +228,82 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     const slimCalfW = measureWidthAtYBand(slimJeans, 0.28);
     const palazzoCalfW = measureWidthAtYBand(palazzoPants, 0.28);
     expect(palazzoCalfW).toBeGreaterThan(slimCalfW + 0.04);
+  });
+
+  test('sweetheart corset top covers full bust width 360°, dips at center plunge, and closes smoothly around waist', () => {
+    const corsetGeo = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: false,
+      hasSleeves: false,
+      garmentText: 'חולצת קורסט קטיפה בורדו חולצת קורסט סטרפלס מעוטרת בפנינים',
+    });
+
+    corsetGeo.computeBoundingBox();
+    expect(corsetGeo.userData.isStrapless).toBe(true);
+    expect(corsetGeo.userData.isSweetheart).toBe(true);
+    // Covers left & right female bust peaks (~1.29-1.30m) and wraps completely around back (zMin < -0.05)
+    expect(corsetGeo.boundingBox.max.y).toBeGreaterThanOrEqual(1.29);
+    expect(corsetGeo.boundingBox.min.z).toBeLessThan(-0.05);
+    expect(corsetGeo.boundingBox.max.z).toBeGreaterThan(0.175);
+
+    const pos = corsetGeo.attributes.position;
+    let centerTopY = -Infinity;
+    let cupTopY = -Infinity;
+    let maxBustAbsX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (z > 0.05 && Math.abs(x) < 0.03 && y > centerTopY) centerTopY = y;
+      if (z > 0.05 && Math.abs(x) >= 0.055 && Math.abs(x) <= 0.13 && y > cupTopY) cupTopY = y;
+      if (y >= 1.22 && y <= 1.28 && Math.abs(x) > maxBustAbsX) maxBustAbsX = Math.abs(x);
+    }
+    expect(cupTopY).toBeGreaterThan(centerTopY + 0.03);
+    expect(maxBustAbsX).toBeGreaterThanOrEqual(0.168);
+  });
+
+  test('hooded parametric top builds draped posterior cowl for Hood Off and full skull dome for Hood On', () => {
+    const offGeo = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: true,
+      hoodMode: 'off',
+      garmentText: 'Black Zip-Up Hoodie קפוצון',
+    });
+    const onGeo = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: true,
+      hoodMode: 'on',
+      garmentText: 'Black Zip-Up Hoodie קפוצון',
+    });
+
+    expect(offGeo.boundingBox.min.z).toBeLessThan(-0.11);
+    expect(onGeo.boundingBox.max.y).toBeGreaterThan(offGeo.boundingBox.max.y + 0.20);
+    expect(onGeo.boundingBox.max.y).toBeLessThan(1.85);
+    expect(onGeo.boundingBox.min.x).toBeLessThan(-0.32);
+    expect(onGeo.boundingBox.max.x).toBeGreaterThan(0.32);
+  });
+
+  test('parametric headwear builder fits skull above eyes and distinguishes baseball cap visor, fedora brim, cowboy roll, beret, and beanie', () => {
+    const cap = createRealisticHeadwearGeometry({ isMale: false, garmentText: 'Navy Baseball Cap מצחייה' });
+    const fedora = createRealisticHeadwearGeometry({ isMale: false, garmentText: 'Straw Fedora Sun Hat כובע שמש' });
+    const cowboy = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Brown Cowboy Hat קאובוי' });
+    const beret = createRealisticHeadwearGeometry({ isMale: false, garmentText: 'French Beret ברט' });
+    const beanie = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Knit Beanie כובע צמר' });
+
+    expect(cap.userData.hatKind).toBe('baseball_cap');
+    expect(cap.boundingBox.max.z).toBeGreaterThan(0.20); // anterior visor projects clear forward
+    expect(cap.boundingBox.min.y).toBeGreaterThan(1.57); // sits strictly above female eyes (~1.568)
+
+    expect(fedora.userData.hatKind).toBe('fedora');
+    expect(fedora.boundingBox.max.x - fedora.boundingBox.min.x).toBeGreaterThan(0.32); // wide sun brim
+
+    expect(cowboy.userData.hatKind).toBe('cowboy');
+    expect(beret.userData.hatKind).toBe('beret');
+    expect(beret.boundingBox.max.y).toBeGreaterThan(1.69); // clears female hair crown (1.690)
+    expect(beanie.userData.hatKind).toBe('beanie');
   });
 });
