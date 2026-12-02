@@ -2459,7 +2459,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       };
     };
 
-    const photoBootHeight = Number.isFinite(layout?.bootCollarRatio)
+    const photoBootHeight = layout?.mode !== 'top' && Number.isFinite(layout?.bootCollarRatio)
       ? clamp(lerp(0.18, 0.63, clamp((layout.bootCollarRatio - 1.45) / 1.95, 0, 1)), 0.16, 0.63)
       : null;
     const yEnd = kind === 'ankle_boot'
@@ -2849,8 +2849,13 @@ export function normalizeFlatFootwearSpec(spec, garmentText = '') {
     /(?:micro[-_\s]?studs?|studded|rivet(?:s|ed)?|ניטים|משובץ)/i.test(garmentText || '');
   const hasBuckle = Boolean(spec.hasBuckle) ||
     /(?:^|[^\p{L}\p{N}])(?:buckles?|buckled|[הו]?(?:אבזם|אבזמים))(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
+  const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|stiefeletten?|bottines?|bot[ií]n(?:es)?|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|מגפי\s*קרסול)(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
+  const kind = (isBootieExplicit && spec.kind === 'boot') ? 'ankle_boot' : spec.kind;
+  const collar = (isBootieExplicit && spec.kind === 'boot') ? Math.min(spec.collar || 0.16, 0.16) : spec.collar;
   return {
     ...spec,
+    kind,
+    collar,
     heelHeight,
     hasRingHardware,
     hasStuds,
@@ -2896,10 +2901,13 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
     patch.toeShape = layout.detectedToeShape;
   }
 
-  if (Number.isFinite(layout.bootCollarRatio) && layout.bootCollarRatio >= 1.85) {
-    const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|[הו]?מגפונ(?:ים)?)(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|stiefeletten?|bottines?|bot[ií]n(?:es)?|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|מגפי\s*קרסול)(?=$|[^\p{L}\p{N}])/iu.test(text);
+  if (isBootieExplicit && (patch.kind || spec.kind) === 'boot') {
+    patch.kind = 'ankle_boot';
+    patch.collar = Math.min(spec.collar || 0.16, 0.16);
+  } else if (layout.mode !== 'top' && Number.isFinite(layout.bootCollarRatio) && layout.bootCollarRatio >= 1.85) {
     const curKind = patch.kind || spec.kind;
-    if ((curKind === 'ankle_boot' && (!isBootieExplicit || layout.bootCollarRatio >= 2.35)) || curKind === 'boot') {
+    if ((curKind === 'ankle_boot' && !isBootieExplicit) || curKind === 'boot') {
       const targetCollar = layout.bootCollarRatio >= 2.70 ? 0.62 : (layout.bootCollarRatio >= 2.05 ? 0.48 : 0.40);
       patch.kind = 'boot';
       if ((spec.collar || 0) < targetCollar) {

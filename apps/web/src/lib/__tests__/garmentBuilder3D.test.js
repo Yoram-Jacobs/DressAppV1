@@ -453,4 +453,46 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(geo.attributes.position.count).toBeGreaterThan(100);
     }
   });
+
+  test('straight-cut jeans keep leg UVs inside opaque fabric and avoid skin-tight leggings silhouette', () => {
+    const jeansMask = makeSyntheticMask({
+      nx: 40,
+      ny: 80,
+      runsAtFrac: (f, nx) => {
+        if (f < 0.04 || f > 0.96) return [];
+        if (f < 0.34) return [[Math.round(nx * 0.20), Math.round(nx * 0.80)]];
+        return [
+          [Math.round(nx * 0.18), Math.round(nx * 0.42)],
+          [Math.round(nx * 0.58), Math.round(nx * 0.82)],
+        ];
+      },
+    });
+    const straightGeo = createRealisticBottomGeometry({
+      isMale: true,
+      isSkirt: false,
+      isShorts: false,
+      shellMask: jeansMask,
+      garmentText: "ג'ינס אינדיגו כהה בגזרה ישרה",
+    });
+    const slimGeo = createRealisticBottomGeometry({
+      isMale: true,
+      isSkirt: false,
+      isShorts: false,
+      shellMask: jeansMask,
+      garmentText: 'skinny slim fit jeans',
+      fitProfile: { fit: 'slim' },
+    });
+    expect(measureWidthAtYBand(straightGeo, 0.35)).toBeGreaterThan(measureWidthAtYBand(slimGeo, 0.35) + 0.015);
+    const uv = straightGeo.attributes.uv;
+    const pos = straightGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) < 0.78) {
+        const u = uv.getX(i);
+        // Must never sample inside the empty inter-leg gap (0.43..0.57) or outer margin (<0.18 / >0.82)
+        expect(u < 0.43 || u > 0.57).toBe(true);
+        expect(u).toBeGreaterThanOrEqual(0.18);
+        expect(u).toBeLessThanOrEqual(0.82);
+      }
+    }
+  });
 });

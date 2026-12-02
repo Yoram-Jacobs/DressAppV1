@@ -126,7 +126,7 @@ export function inferRoleFromName(title) {
   if (/(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuit|jumpsuits|romper|rompers|kaftan|caftan|abaya|anarkali|saree|sari|lehenga|thobe|galabiya|jalabiya|achkan|sherwani|kurta\s+set|[הו]?(?:שמלה|שמלת|אוברול|סרבל|גלבייה|גלביה|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה))(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|watch)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
   if (/(?:^|[^\p{L}\p{N}])(?:pants|jeans|trousers|chinos?|cargo|shorts|skirt|skirts|leggings|joggers|slacks|sweatpants|[הו]?(?:מכנס(?:יים|י)?|ג['’]ינס|חצאית|חצאיות|שורטס|טייץ))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
   if (/(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tees?|shirt|shirts|blouse|blouses|sweater|sweaters|hoodie|hoodies|sweatshirt|sweatshirts|pullover|pullovers|polo|tank|camisole|jersey|kurta|kurti|tunic|[הו]?(?:חולצ(?:ה|ת|ות)?|סוודר(?:ים)?|גופי(?:ה|יה|ית|יות)|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
-  if (/(?:^|[^\p{L}\p{N}])(?:shoes?|footwear|sneakers?|boots?|sandals?|loafers?|heels?|flats?|[הו]?(?:הנעלה|נעליים|נעלי|מגפיים|מגפי|מגפונים|סנדלים))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'shoes';
+  if (/(?:^|[^\p{L}\p{N}])(?:shoes?|footwear|sneakers?|boots?|sandals?|loafers?|heels?|flats?(?!\s*(?:cap|hat|brim|crown|front|lay|knit))|[הו]?(?:הנעלה|נעליים|נעלי|מגפיים|מגפי|מגפונים|סנדלים))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'shoes';
   if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|head\s*wrap|headwrap|turban|hijab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|ברט|בנדנה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
   if (/(?:^|[^\p{L}\p{N}])(?:glasses|sunglasses|eyewear|[הו]?משקפ(?:יים|י))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'glasses';
   if (/(?:^|[^\p{L}\p{N}])(?:bags?|purse|tote|backpack|handbag|satchel|crossbody|[הו]?(?:תיק|ארנק))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bag';
@@ -508,6 +508,82 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
     ctx.drawImage(frontCanvas, 0, 0);
     const imgData = ctx.getImageData(0, 0, W, H);
     synthesizeBackFabricData(imgData.data, W, H);
+
+    // Second-pass solid/heather cloth cleanup:
+    // On dark or solid garments (e.g. charcoal blazers, solid coats/shirts), front lapels,
+    // buttons, and pocket flaps have low absolute RGB delta and can survive flank-thresholding.
+    // When the core fabric has low variance (not an all-over stripe/plaid/floral print),
+    // smoothly reconstruct interior back cloth from per-row solid median + subtle weave grain.
+    const px = imgData.data;
+    const x0 = Math.floor(W * 0.22);
+    const x1 = Math.ceil(W * 0.78);
+    const y0 = Math.floor(H * 0.20);
+    const y1 = Math.ceil(H * 0.85);
+    const rSamples = [];
+    const gSamples = [];
+    const bSamples = [];
+    const step = Math.max(1, Math.floor(Math.min(W, H) / 64));
+    for (let cy = y0; cy < y1; cy += step) {
+      const rowOff = cy * W * 4;
+      for (let cx = x0; cx < x1; cx += step) {
+        const o = rowOff + cx * 4;
+        if (px[o + 3] >= 200) {
+          rSamples.push(px[o]);
+          gSamples.push(px[o + 1]);
+          bSamples.push(px[o + 2]);
+        }
+      }
+    }
+    if (rSamples.length >= 24) {
+      const median = (arr) => {
+        const s = arr.slice().sort((a, b) => a - b);
+        return s[Math.floor(s.length / 2)];
+      };
+      const medR = median(rSamples);
+      const medG = median(gSamples);
+      const medB = median(bSamples);
+      let madSum = 0;
+      for (let k = 0; k < rSamples.length; k++) {
+        madSum += Math.abs(rSamples[k] - medR) + Math.abs(gSamples[k] - medG) + Math.abs(bSamples[k] - medB);
+      }
+      const mad = madSum / (rSamples.length * 3);
+      // Solid, twill, wool, denim, or subtle heather cloth (keeps stripes/plaid/prints intact)
+      if (mad < 18) {
+        for (let cy = 0; cy < H; cy++) {
+          const rowOff = cy * W * 4;
+          let rowR = 0;
+          let rowG = 0;
+          let rowB = 0;
+          let rowN = 0;
+          for (let cx = x0; cx < x1; cx += 2) {
+            const o = rowOff + cx * 4;
+            if (px[o + 3] >= 200) {
+              const d = Math.abs(px[o] - medR) + Math.abs(px[o + 1] - medG) + Math.abs(px[o + 2] - medB);
+              if (d <= 48) {
+                rowR += px[o];
+                rowG += px[o + 1];
+                rowB += px[o + 2];
+                rowN++;
+              }
+            }
+          }
+          const baseR = rowN >= 8 ? (rowR / rowN) * 0.55 + medR * 0.45 : medR;
+          const baseG = rowN >= 8 ? (rowG / rowN) * 0.55 + medG * 0.45 : medG;
+          const baseB = rowN >= 8 ? (rowB / rowN) * 0.55 + medB * 0.45 : medB;
+          const vShade = 1.0 - 0.06 * Math.abs(cy / Math.max(1, H - 1) - 0.45);
+          for (let cx = 0; cx < W; cx++) {
+            const o = rowOff + cx * 4;
+            if (px[o + 3] >= 96) {
+              const weave = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
+              px[o] = Math.max(0, Math.min(255, Math.round(baseR * vShade + weave)));
+              px[o + 1] = Math.max(0, Math.min(255, Math.round(baseG * vShade + weave)));
+              px[o + 2] = Math.max(0, Math.min(255, Math.round(baseB * vShade + weave)));
+            }
+          }
+        }
+      }
+    }
+
     ctx.putImageData(imgData, 0, 0);
     return out;
   } catch {
@@ -1134,7 +1210,8 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
       if (domLum >= 165) return [r, g, b];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const ch = Math.max(r, g, b) - Math.min(r, g, b);
-      if (lum > Math.max(160, domLum + 35) && ch <= 35) return [domR, domG, domB];
+      const lumCutoff = domLum < 95 ? Math.max(105, domLum + 42) : Math.max(160, domLum + 35);
+      if (lum > lumCutoff && ch <= 35) return [domR, domG, domB];
       return [r, g, b];
     };
 
@@ -4399,6 +4476,7 @@ export function GarmentMeshCore({
         fitProfile,
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
+        topUvLayout,
         getTorsoSlice,
         getLegSlice,
       });

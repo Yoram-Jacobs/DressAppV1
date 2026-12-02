@@ -416,6 +416,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     // Standalone belts normalize to belt
     expect(normalizeGarmentRole('item_0', 'accessories', 'חגורת עור קלאסית בצבע שחור')).toBe('belt');
     expect(normalizeGarmentRole('item_0', 'accessories', 'Classic Brown Leather Belt')).toBe('belt');
+    // Flat cap must normalize to headwear (never shoes via "flat")
+    expect(normalizeGarmentRole('accessory', 'accessories', 'Black Tweed Flat Cap')).toBe('headwear');
 
     // 5. Profile calibration checks: shoulders & collar heights (aligned to torso acromion, not wrapping arms)
     const collarFemale = TORSO_PROFILE_FEMALE.find((p) => p.y >= 1.45);

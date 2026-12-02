@@ -867,4 +867,21 @@ describe('createRealisticFootwearGeometry', () => {
     expect(vampYAtBall).toBeGreaterThan(0.056);
     bootGeo.dispose?.();
   });
+
+  test('Hebrew and English Chelsea boots stay ankle-height even with tall-aspect pair cutouts', () => {
+    const heSpec = normalizeFlatFootwearSpec(
+      { kind: 'boot', collar: 0.40, heelHeight: 0.025, toeShape: 'round' },
+      "מגפי צ'לסי מעור חום עשיר"
+    );
+    expect(heSpec.kind).toBe('ankle_boot');
+    expect(heSpec.collar).toBeLessThanOrEqual(0.16);
+
+    const withTallPair = normalizeFootwearSpecWithLayout(
+      heSpec,
+      { mode: 'pair', bootCollarRatio: 2.85, isOpenSandalCut: false },
+      "מגפי צ'לסי מעור חום עשיר"
+    );
+    expect(withTallPair.kind).toBe('ankle_boot');
+    expect(withTallPair.collar).toBeLessThanOrEqual(0.16);
+  });
 });
