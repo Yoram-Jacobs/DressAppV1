@@ -505,4 +505,55 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       }
     }
   });
+
+  test('trousers pelvis bottom matches twin-leg cross-section at yCrotch with zero radial/depth step', () => {
+    for (const isMale of [true, false]) {
+      const yCrotch = isMale ? 0.86 : 0.82;
+      const geo = createRealisticBottomGeometry({
+        isMale,
+        isSkirt: false,
+        isShorts: false,
+        layerOffset: 0.009,
+        garmentText: isMale ? "ג'ינס אינדיגו כהה בגזרה ישרה" : 'straight leg denim jeans',
+      });
+      const pos = geo.attributes.position;
+      // Pelvis has (16 + 1) * (48 + 1) = 833 vertices; bottom row is i = 16
+      const nxPelvis = 48;
+      const pelvisRowStart = 16 * (nxPelvis + 1);
+      const pelvisRowEnd = pelvisRowStart + nxPelvis + 1;
+
+      let pelMaxX = 0; let pelMaxZ = -Infinity; let pelMinZ = Infinity;
+      for (let i = pelvisRowStart; i < pelvisRowEnd; i++) {
+        expect(Math.abs(pos.getY(i) - yCrotch)).toBeLessThan(1e-4);
+        pelMaxX = Math.max(pelMaxX, Math.abs(pos.getX(i)));
+        pelMaxZ = Math.max(pelMaxZ, pos.getZ(i));
+        pelMinZ = Math.min(pelMinZ, pos.getZ(i));
+      }
+
+      // First leg tube starts right after pelvis; its seam row is i = 3 (nyOverlap = 3, nxLeg = 28)
+      const legStart = 17 * (nxPelvis + 1);
+      const nxLeg = 28;
+      const legSeamStart = legStart + 3 * (nxLeg + 1);
+      const legSeamEnd = legSeamStart + nxLeg + 1;
+      let legMaxX = 0; let legMaxZ = -Infinity; let legMinZ = Infinity;
+      for (let i = legSeamStart; i < legSeamEnd; i++) {
+        expect(Math.abs(pos.getY(i) - yCrotch)).toBeLessThan(1e-4);
+        legMaxX = Math.max(legMaxX, Math.abs(pos.getX(i)));
+        legMaxZ = Math.max(legMaxZ, pos.getZ(i));
+        legMinZ = Math.min(legMinZ, pos.getZ(i));
+      }
+
+      // Zero horizontal shelf/step: pelvis bottom and leg seam row match within 4 mm
+      expect(Math.abs(pelMaxX - legMaxX)).toBeLessThan(0.004);
+      expect(Math.abs(pelMaxZ - legMaxZ)).toBeLessThan(0.004);
+      expect(Math.abs(pelMinZ - legMinZ)).toBeLessThan(0.004);
+
+      // Leg overlap top row (i = 0, y = yCrotch + 0.042) must stay tucked strictly inside pelvis outer width
+      let overMaxX = 0;
+      for (let i = legStart; i < legStart + nxLeg + 1; i++) {
+        overMaxX = Math.max(overMaxX, Math.abs(pos.getX(i)));
+      }
+      expect(overMaxX).toBeLessThan(pelMaxX - 0.010);
+    }
+  });
 });

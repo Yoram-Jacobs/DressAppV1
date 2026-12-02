@@ -1574,29 +1574,40 @@ export function createRealisticBottomGeometry({
   const yAnkle = isTuckedInBoot ? Math.min(yCrotch - 0.08, Math.max(rawAnkle, bootCollarY - 0.11)) : rawAnkle;
 
   // 1) Upper Pelvis & Waistband Shell (yWaist -> yCrotch)
-  const nyPelvis = 10;
-  const nxPelvis = 32;
+  // Smoothly morphs from the anatomical waist/hip oval into the EXACT twin-leg
+  // figure-8 cross-section at yCrotch so there is 0.0 mm radial/depth step and
+  // zero overhanging horizontal lip where the pelvis meets the bifurcated legs.
+  const nyPelvis = 16;
+  const nxPelvis = 48;
   const pelvisStartIdx = 0;
   const pelvisTexSpan = Math.min(0.42, Math.max(0.22, (yWaist - yCrotch) / Math.max(0.18, yWaist - yAnkle)));
+
+  // Shared seam parameters at yCrotch (exact match with leg tube row at y = yCrotch)
+  const hipBaseOff = Math.max(0.010, Math.min(layerOffset * 1.35, 0.014));
+  const hipEase = isWidePants ? 0.012 : (!isSlimPants ? 0.004 : 0);
+  const hipSeamOff = hipBaseOff + hipEase;
+  const legTopSlice = getLegSlice(yCrotch, isMale);
+  const legTopCx = legTopSlice.cx;
+  const legTopCz = legTopSlice.cz;
+  const legTopRxOut = Math.max(0.024, legTopSlice.r + hipSeamOff);
+  const legTopRxIn = Math.max(0.022, Math.min(legTopCx - 0.004, legTopSlice.r + hipSeamOff));
+  const legTopRzF = Math.max(0.026, (legTopSlice.rzFront || legTopSlice.r) + hipSeamOff);
+  const legTopRzB = Math.max(0.026, (legTopSlice.rzBack || legTopSlice.r) + hipSeamOff);
+  const legOuterEdge = legTopCx + legTopRxOut;
 
   for (let i = 0; i <= nyPelvis; i++) {
     const tPelvis = i / nyPelvis;
     const y = yWaist - tPelvis * (yWaist - yCrotch);
     const sliceTorso = getTorsoSlice(y, isMale);
-    const legTopSlice = getLegSlice(yCrotch, isMale);
-    const baseOff = Math.max(0.011, Math.min(layerOffset * 1.4, 0.016));
-    const pelvisEase = isWidePants ? 0.016 * smoothstep(0.15, 0.85, tPelvis) : 0;
-    const fitOff = baseOff + pelvisEase;
+    const fitOff = hipBaseOff + hipEase * smoothstep(0.12, 0.90, tPelvis);
 
-    const legOuterEdge = legTopSlice.cx + legTopSlice.r + fitOff;
-    const sBlend = smoothstep(0.65, 1.0, tPelvis);
-    const rx = (1 - sBlend) * (sliceTorso.rx + fitOff) + sBlend * legOuterEdge;
-    const cz = (1 - sBlend) * sliceTorso.cz + sBlend * legTopSlice.cz;
-    const rzFront = (1 - sBlend) * ((sliceTorso.rzFront || sliceTorso.rz) + fitOff) + sBlend * (legTopSlice.rzFront + fitOff);
-    const rzBack = (1 - sBlend) * ((sliceTorso.rzBack || sliceTorso.rz) + fitOff) + sBlend * (legTopSlice.rzBack + fitOff);
+    const sBlend = smoothstep(0.35, 1.0, tPelvis);
+    const rxOval = sliceTorso.rx + fitOff;
+    const czOval = sliceTorso.cz;
+    const rzFrontOval = (sliceTorso.rzFront || sliceTorso.rz) + fitOff;
+    const rzBackOval = (sliceTorso.rzBack || sliceTorso.rz) + fitOff + 0.003 * Math.sin(tPelvis * Math.PI);
+    const rx = (1 - sBlend) * rxOval + sBlend * legOuterEdge;
     const vTex = 0.92 - tPelvis * pelvisTexSpan * 0.88;
-    const frontPelvisExp = 0.65 * (1 - sBlend) + 1.0 * sBlend;
-    const backPelvisExp = 0.62 * (1 - sBlend) + 1.0 * sBlend;
 
     const [uPelvisMin, uPelvisMax] = sampleOpaqueUSpan(shellMask, vTex, 'full');
     const uPelvisCenter = (uPelvisMin + uPelvisMax) * 0.5;
@@ -1609,11 +1620,32 @@ export function createRealisticBottomGeometry({
       const cosT = Math.cos(theta);
       const isFront = cosT >= 0;
       const x = rx * sinT;
-      const centerT = Math.max(0, 1 - Math.abs(sinT) / 0.28);
-      const saddlePinch = Math.pow(tPelvis, 2.5) * centerT * 0.008;
-      const z = isFront
-        ? cz + Math.max(0.02, rzFront - saddlePinch) * Math.pow(Math.max(0, cosT), frontPelvisExp)
-        : cz - Math.max(0.02, rzBack - saddlePinch) * Math.pow(Math.max(0, -cosT), backPelvisExp);
+
+      // Upper torso/hip super-ellipse z
+      const zOval = isFront
+        ? czOval + rzFrontOval * Math.pow(Math.max(0, cosT), 0.65)
+        : czOval - rzBackOval * Math.pow(Math.max(0, -cosT), 0.62);
+
+      // Exact stadium-to-twin-leg cross-section at y = yCrotch:
+      // - Outer halves (|x| >= legTopCx) match the leg tubes' exact ellipse (0.0 mm step)
+      // - Center span (|x| < legTopCx) bridges smoothly across the fly/seat (0.96..1.0)
+      //   so the pelvis meets the crotch saddle bridge with zero skin poke and C1 smoothness
+      const xFig8 = legOuterEdge * sinT;
+      const side = xFig8 >= 0 ? 1 : -1;
+      const dx = xFig8 - side * legTopCx;
+      let fig8Cos;
+      if (Math.abs(xFig8) >= legTopCx) {
+        const sLeg = clamp(dx / Math.max(0.01, legTopRxOut), -1, 1);
+        fig8Cos = Math.sqrt(Math.max(0, 1 - sLeg * sLeg));
+      } else {
+        const uMid = 1 - Math.abs(xFig8) / Math.max(0.01, legTopCx);
+        fig8Cos = 1.0 - 0.04 * uMid * uMid;
+      }
+      const zFig8 = isFront
+        ? legTopCz + legTopRzF * fig8Cos
+        : legTopCz - legTopRzB * fig8Cos;
+
+      const z = (1 - sBlend) * zOval + sBlend * zFig8;
       verts.push(x, y, z);
       uvs.push(clamp(uPelvisCenter + uPelvisHalf * sinT, uPelvisMin, uPelvisMax), clamp(vTex, 0.04, 0.92));
     }
@@ -1631,37 +1663,40 @@ export function createRealisticBottomGeometry({
     }
   }
 
-  // 2) Bifurcated Leg Tubes starting +0.032m inside Pelvis to eliminate horizontal thigh seam gaps
-  const nyLeg = 20;
-  const nxLeg = 22;
+  // 2) Bifurcated Leg Tubes with exact y = yCrotch seam row + C1-smooth inward overlap tuck
+  const nyOverlap = 3;
+  const nyLegBelow = 22;
+  const nyLeg = nyOverlap + nyLegBelow;
+  const nxLeg = 28;
   const legSides = [-1, 1];
-  const yLegStart = yCrotch + 0.032;
-  const legTopRadius = getLegSlice(yCrotch, isMale).r + Math.max(0.006, Math.min(layerOffset, 0.012));
+  const yLegStart = yCrotch + 0.042;
+  const legTopRadius = legTopSlice.r + Math.max(0.006, Math.min(layerOffset, 0.012));
 
   for (const side of legSides) {
     const startIdx = verts.length / 3;
     for (let i = 0; i <= nyLeg; i++) {
-      const vLegRaw = i / nyLeg;
-      const y = yLegStart - vLegRaw * (yLegStart - yAnkle);
+      const y = i <= nyOverlap
+        ? yLegStart - (i / nyOverlap) * (yLegStart - yCrotch)
+        : yCrotch - ((i - nyOverlap) / nyLegBelow) * (yCrotch - yAnkle);
       const vLeg = clamp((yCrotch - y) / Math.max(0.06, yCrotch - yAnkle), 0, 1);
-      const tOver = clamp((y - yCrotch) / 0.032, 0, 1);
+      const tOver = clamp((y - yCrotch) / Math.max(1e-4, yLegStart - yCrotch), 0, 1);
       const slice = getLegSlice(Math.min(yCrotch, y), isMale);
-      const cx = side * slice.cx;
+      const cx = side * slice.cx * (1 - 0.12 * tOver * tOver);
       const cz = slice.cz;
-      const baseOff = Math.max(0.0085, Math.min(layerOffset, 0.012));
+      const baseOff = hipSeamOff;
       const minR = slice.r + baseOff;
 
-      // Blend target leg radius according to cutout & fit archetype
+      // Blend target leg ease smoothly from 0 at yCrotch so there is zero horizontal step at the hip seam
+      const seamRamp = 1 - smoothstep(yCrotch - 0.14, yCrotch, y);
       let outerAdd = 0;
       if (isWidePants) {
         const straightFloor = Math.max(minR, legTopRadius * (0.94 + (photoLegRatio ? clamp((photoLegRatio - 0.85) * 0.35, 0, 0.16) : 0.08)));
-        outerAdd = Math.max(0.014, straightFloor - minR);
+        outerAdd = Math.max(0.014, straightFloor - minR) * seamRamp;
       } else if (isFlaredPants && y < 0.50) {
         outerAdd = Math.max(0, (0.50 - y) * 0.24);
       } else if (!isSlimPants) {
-        // Straight-cut trousers drape as a relaxed column from mid-thigh to ankle instead of hugging calves like tights
-        const straightTargetR = Math.max(minR + 0.011, legTopRadius * 0.84);
-        outerAdd = Math.max(0.008, (straightTargetR - minR) * (1 - smoothstep(0.56, 0.82, y)));
+        const straightTargetR = Math.max(minR + 0.010, legTopRadius * 0.84);
+        outerAdd = Math.max(0.006, (straightTargetR - minR) * (1 - smoothstep(0.56, 0.82, y))) * seamRamp;
       }
 
       // Boot interaction: slim/straight trousers taper smoothly INSIDE boot shaft; wide/flared clear OVER boot
@@ -1676,7 +1711,8 @@ export function createRealisticBottomGeometry({
         bootOutAdd = 0.014 * tOverB;
       }
 
-      const overInset = -0.006 * tOver;
+      // C1-smooth inward tuck above yCrotch (zero slope at yCrotch so vertex normals stay continuous)
+      const overInset = -0.018 * Math.pow(tOver, 2.2);
       const innerFactor = isWidePants ? 0.55 : (!isSlimPants ? 0.68 : 0.30);
       const depthFactor = isSlimPants ? 0.72 : 0.85;
       const rxOuter = Math.max(0.024, minR + outerAdd + bootOutAdd + bootInShift + overInset);
@@ -1717,14 +1753,12 @@ export function createRealisticBottomGeometry({
 
   // 3) Crotch Saddle Bridge closing center perineum between inner thighs
   {
-    const crotchSlice = getLegSlice(yCrotch, isMale);
-    const nxCr = 6;
-    const nzCr = 8;
+    const nxCr = 8;
+    const nzCr = 10;
     const crStart = verts.length / 3;
-    const xSpan = 0.072;
-    const crOff = Math.max(0.008, Math.min(layerOffset, 0.012));
-    const zFrontCr = crotchSlice.cz + (crotchSlice.rzFront || crotchSlice.r) * 0.94 + crOff;
-    const zBackCr = crotchSlice.cz - (crotchSlice.rzBack || crotchSlice.r) * 0.94 - crOff;
+    const xSpan = 0.074;
+    const zFrontCr = legTopCz + legTopRzF * 0.96;
+    const zBackCr = legTopCz - legTopRzB * 0.96;
     const vCrotchTex = clamp(0.92 - pelvisTexSpan * 0.88, 0.06, 0.88);
     for (let iz = 0; iz <= nzCr; iz++) {
       const tz = iz / nzCr; // 0 = front, 1 = back
@@ -1733,7 +1767,7 @@ export function createRealisticBottomGeometry({
       for (let ix = 0; ix <= nxCr; ix++) {
         const tx = ix / nxCr; // 0 = -xSpan .. 1 = +xSpan
         const x = (-0.5 + tx) * 2 * xSpan;
-        const y = (yCrotch + 0.022) - saddleArch * 0.068 + Math.abs(x) * 0.12;
+        const y = (yCrotch + 0.020) - saddleArch * 0.066 + Math.abs(x) * 0.12;
         verts.push(x, y, z);
         uvs.push(clamp(0.46 + (tx - 0.5) * 0.08, 0.04, 0.96), vCrotchTex);
       }
