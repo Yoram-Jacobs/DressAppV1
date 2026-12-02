@@ -809,6 +809,7 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
   try {
     ctx.drawImage(frontCanvas, 0, 0);
     const imgData = ctx.getImageData(0, 0, W, H);
+    const origData = new Uint8ClampedArray(imgData.data);
     const profile = options?.preserveSurface !== undefined
       ? options
       : resolveBackSynthesisProfile(options);
@@ -826,6 +827,8 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
     // Second-pass solid/heather cloth cleanup:
     // On dark or solid garments (e.g. charcoal blazers, solid coats/shirts), front lapels,
     // buttons, and pocket flaps have low absolute RGB delta and can survive flank-thresholding.
+    // Reconstruct ONLY the front-detail torso interior using the garment's true outer flank
+    // & sleeve cloth color + weave grain so sleeves, shoulders, and side seams match front 1:1.
     if (!profile.preserveSurface) {
       const px = imgData.data;
       const x0 = Math.floor(W * 0.22);
@@ -852,6 +855,10 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
           const s = arr.slice().sort((a, b) => a - b);
           return s[Math.floor(s.length / 2)];
         };
+        const percentile = (arr, q) => {
+          const s = arr.slice().sort((a, b) => a - b);
+          return s[Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * q)))];
+        };
         const medR = median(rSamples);
         const medG = median(gSamples);
         const medB = median(bSamples);
@@ -861,35 +868,173 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
         }
         const mad = madSum / (rSamples.length * 3);
         if (mad < 18) {
-          for (let cy = 0; cy < H; cy++) {
+          // Sample true base cloth color from clean outer flanks & sleeves in origData
+          // (avoiding deep dark inner-torso V-neck/placket shadows that bias center medians dark)
+          const flankR = [];
+          const flankG = [];
+          const flankB = [];
+          const collectRuns = (buf, rowOff) => {
+            const runs = [];
+            let inR = false;
+            let sX = 0;
+            for (let x = 0; x < W; x++) {
+              if (buf[rowOff + x * 4 + 3] >= 96) {
+                if (!inR) { inR = true; sX = x; }
+              } else if (inR) {
+                inR = false; runs.push([sX, x - 1]);
+              }
+            }
+            if (inR) runs.push([sX, W - 1]);
+            const merged = [];
+            for (const r of runs) {
+              const prev = merged[merged.length - 1];
+              if (prev && r[0] - prev[1] <= Math.max(6, Math.floor(W * 0.12)) && prev[1] >= W * 0.30 && r[0] <= W * 0.70) {
+                prev[1] = r[1];
+              } else {
+                merged.push(r);
+              }
+            }
+            return merged;
+          };
+
+          for (let cy = Math.floor(H * 0.14); cy < Math.floor(H * 0.85); cy += Math.max(1, Math.floor(H / 48))) {
             const rowOff = cy * W * 4;
-            let rowR = 0;
-            let rowG = 0;
-            let rowB = 0;
-            let rowN = 0;
-            for (let cx = x0; cx < x1; cx += 2) {
-              const o = rowOff + cx * 4;
-              if (px[o + 3] >= 200) {
-                const d = Math.abs(px[o] - medR) + Math.abs(px[o + 1] - medG) + Math.abs(px[o + 2] - medB);
-                if (d <= 48) {
-                  rowR += px[o];
-                  rowG += px[o + 1];
-                  rowB += px[o + 2];
-                  rowN++;
+            const merged = collectRuns(origData, rowOff);
+            for (const [rx0, rx1] of merged) {
+              const sp = rx1 - rx0 + 1;
+              if (sp < 12) continue;
+              const isSleeve = merged.length > 1 && (rx1 < W * 0.38 || rx0 > W * 0.62);
+              const sampleCols = isSleeve
+                ? [Math.floor(rx0 + sp * 0.3), Math.floor(rx0 + sp * 0.5), Math.floor(rx0 + sp * 0.7)]
+                : [Math.floor(rx0 + sp * 0.06), Math.floor(rx0 + sp * 0.11), Math.floor(rx0 + sp * 0.89), Math.floor(rx0 + sp * 0.94)];
+              for (const sx of sampleCols) {
+                const o = rowOff + sx * 4;
+                if (origData[o + 3] >= 200) {
+                  const r = origData[o], g = origData[o + 1], b = origData[o + 2];
+                  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                  const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+                  const medLum = 0.299 * medR + 0.587 * medG + 0.114 * medB;
+                  const isWhiteHalo = medLum < 150 && lum >= 205 && chroma <= 32;
+                  const dMed = Math.abs(r - medR) + Math.abs(g - medG) + Math.abs(b - medB);
+                  if (!isWhiteHalo && dMed <= 140) {
+                    flankR.push(r);
+                    flankG.push(g);
+                    flankB.push(b);
+                  }
                 }
               }
             }
-            const baseR = rowN >= 8 ? (rowR / rowN) * 0.55 + medR * 0.45 : medR;
-            const baseG = rowN >= 8 ? (rowG / rowN) * 0.55 + medG * 0.45 : medG;
-            const baseB = rowN >= 8 ? (rowB / rowN) * 0.55 + medB * 0.45 : medB;
-            const vShade = 1.0 - 0.06 * Math.abs(cy / Math.max(1, H - 1) - 0.45);
-            for (let cx = 0; cx < W; cx++) {
-              const o = rowOff + cx * 4;
-              if (px[o + 3] >= 96) {
-                const weave = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
-                px[o] = Math.max(0, Math.min(255, Math.round(baseR * vShade + weave)));
-                px[o + 1] = Math.max(0, Math.min(255, Math.round(baseG * vShade + weave)));
-                px[o + 2] = Math.max(0, Math.min(255, Math.round(baseB * vShade + weave)));
+          }
+
+          // Use 65th-percentile outer/sleeve tone so dark crease shadows don't turn gray cloth black
+          const refR = flankR.length >= 12 ? percentile(flankR, 0.65) : medR;
+          const refG = flankG.length >= 12 ? percentile(flankG, 0.65) : medG;
+          const refB = flankB.length >= 12 ? percentile(flankB, 0.65) : medB;
+          const refLum = 0.299 * refR + 0.587 * refG + 0.114 * refB;
+
+          for (let cy = 0; cy < H; cy++) {
+            const rowOff = cy * W * 4;
+            const merged = collectRuns(origData, rowOff);
+            for (const [rx0, rx1] of merged) {
+              const sp = rx1 - rx0 + 1;
+              if (sp < 12) continue;
+              const isSleeve = merged.length > 1 && (rx1 < W * 0.38 || rx0 > W * 0.62);
+              if (isSleeve) {
+                // Sleeves never carry lapels/buttons/chest pockets — keep exact front sleeve color & texture
+                for (let cx = rx0; cx <= rx1; cx++) {
+                  const o = rowOff + cx * 4;
+                  px[o] = origData[o];
+                  px[o + 1] = origData[o + 1];
+                  px[o + 2] = origData[o + 2];
+                }
+                continue;
+              }
+
+              // Reconstruct torso front-detail zone [tL .. tR], keeping outer arms/shoulders & side seams synced with origData
+              const tL = Math.max(rx0 + Math.floor(sp * 0.06), Math.floor(W * 0.23));
+              const tR = Math.min(rx1 - Math.floor(sp * 0.06), Math.ceil(W * 0.77));
+              if (tR <= tL + 4) continue;
+
+              const sampleSideFlank = (a, b) => {
+                let sR = 0, sG = 0, sB = 0, sN = 0;
+                const samples = [];
+                for (let sx = Math.max(rx0, a); sx <= Math.min(rx1, b); sx++) {
+                  const o = rowOff + sx * 4;
+                  if (origData[o + 3] >= 180) {
+                    const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
+                    if (dRef <= 120) {
+                      sR += origData[o]; sG += origData[o + 1]; sB += origData[o + 2]; sN++;
+                      samples.push([origData[o], origData[o + 1], origData[o + 2]]);
+                    }
+                  }
+                }
+                if (sN < 2) return { col: [refR, refG, refB], rawMean: [refR, refG, refB], samples: [] };
+                const mR = sR / sN, mG = sG / sN, mB = sB / sN;
+                const mLum = 0.299 * mR + 0.587 * mG + 0.114 * mB;
+                // Anchor flank strongly to consistent outer/sleeve cloth tone so chest, waist, and sleeves match uniformly
+                const refW = mLum < refLum - 6 ? 0.85 : 0.72;
+                return {
+                  col: [mR * (1 - refW) + refR * refW, mG * (1 - refW) + refG * refW, mB * (1 - refW) + refB * refW],
+                  rawMean: [mR, mG, mB],
+                  samples,
+                };
+              };
+
+              const fL = sampleSideFlank(tL - Math.max(6, Math.floor(sp * 0.10)), tL);
+              const fR = sampleSideFlank(tR, tR + Math.max(6, Math.floor(sp * 0.10)));
+              const grainPool = [...fL.samples, ...fR.samples];
+              const feather = Math.max(4, Math.floor((tR - tL) * 0.08));
+
+              for (let cx = Math.max(rx0, tL - feather); cx <= Math.min(rx1, tR + feather); cx++) {
+                const o = rowOff + cx * 4;
+                if (px[o + 3] < 96) continue;
+                const t = (cx - tL) / Math.max(1, tR - tL);
+                const tc = Math.max(0, Math.min(1, t));
+                const s = tc * tc * (3 - 2 * tc);
+                const bR = fL.col[0] * (1 - s) + fR.col[0] * s;
+                const bG = fL.col[1] * (1 - s) + fR.col[1] * s;
+                const bB = fL.col[2] * (1 - s) + fR.col[2] * s;
+
+                let weave = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
+                if (grainPool.length >= 4) {
+                  const gIdx = (cx + cy * 5) % grainPool.length;
+                  const gS = grainPool[gIdx];
+                  const gRef = gIdx < fL.samples.length ? fL.rawMean : fR.rawMean;
+                  weave = (gS[0] - gRef[0] + (gS[1] - gRef[1]) + (gS[2] - gRef[2])) / 3 * 0.55 + weave * 0.4;
+                }
+                const synR = bR + weave;
+                const synG = bG + weave;
+                const synB = bB + weave;
+
+                let blend = 1;
+                if (cx < tL) blend = 1 - (tL - cx) / (feather + 1);
+                else if (cx > tR) blend = 1 - (cx - tR) / (feather + 1);
+
+                // Keep outer shoulder/sleeve/arm pixels pristine outside front-detail core
+                const baseO = origData[o + 3] >= 120 ? origData : px;
+                px[o] = Math.max(0, Math.min(255, Math.round(baseO[o] * (1 - blend) + synR * blend)));
+                px[o + 1] = Math.max(0, Math.min(255, Math.round(baseO[o + 1] * (1 - blend) + synG * blend)));
+                px[o + 2] = Math.max(0, Math.min(255, Math.round(baseO[o + 2] * (1 - blend) + synB * blend)));
+              }
+
+              // Restore clean outer arms/flanks from origData when outer pixels were dimmed by Pass 1
+              for (let cx = rx0; cx < Math.max(rx0, tL - feather); cx++) {
+                const o = rowOff + cx * 4;
+                if (origData[o + 3] >= 120) {
+                  const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
+                  if (dRef <= 120) {
+                    px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                  }
+                }
+              }
+              for (let cx = Math.min(rx1, tR + feather) + 1; cx <= rx1; cx++) {
+                const o = rowOff + cx * 4;
+                if (origData[o + 3] >= 120) {
+                  const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
+                  if (dRef <= 120) {
+                    px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                  }
+                }
               }
             }
           }

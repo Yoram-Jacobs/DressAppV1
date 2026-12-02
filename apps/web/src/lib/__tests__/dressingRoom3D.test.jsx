@@ -1502,28 +1502,34 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(blazerProf.mode).toBe('auto');
     expect(blazerProf.preserveSurface).toBe(false);
 
-    // Charcoal blazer in A-pose with sleeves, V-lapels, buttons & pockets must cleanly strip front details
+    // Charcoal blazer in A-pose with medium-gray sleeves, dark shadow body, V-lapels, buttons & pockets
+    // must keep back torso & sleeves consistent charcoal gray (never turning black) while stripping front details
     const bw = 120;
     const bh = 120;
     const bPx = new Uint8ClampedArray(bw * bh * 4);
     for (let y = 10; y < 110; y++) {
-      for (let x = 15; x < 105; x++) {
-        const o = (y * bw + x) * 4;
-        // Darker matte sleeves vs slightly lighter charcoal body + lighter lapels & pockets
-        const isSleeve = x < 34 || x > 86;
-        let r = isSleeve ? 20 : 34;
-        let g = isSleeve ? 21 : 35;
-        let b = isSleeve ? 23 : 38;
-        if (y < 62 && Math.abs(x - 60) < Math.round((62 - y) * 0.25)) {
-          r = 58; g = 60; b = 65; // lighter V-lapels
+      // Top [10..42]: joined shoulders + sleeves [6..113]; below y=42: separate left sleeve [6..26], torso [32..87], right sleeve [93..113]
+      const runs = y <= 42
+        ? [[6, 113]]
+        : [[6, 26], [32, 87], [93, 113]];
+      for (const [rx0, rx1] of runs) {
+        for (let x = rx0; x <= rx1; x++) {
+          const o = (y * bw + x) * 4;
+          const isSleeve = x < 30 || x > 89;
+          let r = isSleeve ? 68 : 42;
+          let g = isSleeve ? 70 : 44;
+          let b = isSleeve ? 74 : 48;
+          if (y < 62 && Math.abs(x - 60) < Math.round((62 - y) * 0.25)) {
+            r = 16; g = 17; b = 20; // dark V-neck cavity & lapel shadow biasing inner median dark
+          }
+          if ((y >= 58 && y <= 63) && Math.abs(x - 60) <= 3) {
+            r = 10; g = 10; b = 12; // front button
+          }
+          if (y >= 78 && y <= 84 && ((x >= 38 && x <= 50) || (x >= 70 && x <= 82))) {
+            r = 22; g = 23; b = 26; // hip pocket flaps
+          }
+          bPx[o] = r; bPx[o + 1] = g; bPx[o + 2] = b; bPx[o + 3] = 255;
         }
-        if ((y >= 58 && y <= 63) && Math.abs(x - 60) <= 3) {
-          r = 10; g = 10; b = 12; // front button
-        }
-        if (y >= 78 && y <= 84 && ((x >= 38 && x <= 50) || (x >= 70 && x <= 82))) {
-          r = 54; g = 56; b = 60; // hip pocket flaps
-        }
-        bPx[o] = r; bPx[o + 1] = g; bPx[o + 2] = b; bPx[o + 3] = 255;
       }
     }
     const { synthesizeBackFabricCanvas } = require('@/components/GarmentMesh3D');
@@ -1560,7 +1566,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     };
     const frontMock = makeCanvasMock(bPx, bw, bh);
     try {
-      synthesizeBackFabricCanvas(frontMock, '#222326', blazerProf);
+      synthesizeBackFabricCanvas(frontMock, '#44464a', blazerProf);
     } finally {
       document.createElement = origCreate;
     }
@@ -1570,9 +1576,13 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     const buttonO = (60 * bw + 60) * 4;
     const pocketO = (80 * bw + 44) * 4;
     const cleanO = (50 * bw + 44) * 4;
+    const sleeveO = (65 * bw + 16) * 4;
     expect(Math.abs(outBuf[lapelO] - outBuf[cleanO])).toBeLessThan(12);
     expect(Math.abs(outBuf[buttonO] - outBuf[cleanO])).toBeLessThan(12);
     expect(Math.abs(outBuf[pocketO] - outBuf[cleanO])).toBeLessThan(12);
+    // Sleeve preserves authentic front gray [68,70,74] and back torso stays matched charcoal gray (not black < 35)
+    expect(outBuf[sleeveO]).toBe(68);
+    expect(outBuf[cleanO]).toBeGreaterThanOrEqual(52);
 
     // Build synthetic 120x160 washed navy jeans cutout RGBA buffer
     const w = 120;
