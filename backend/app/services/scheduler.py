@@ -126,6 +126,7 @@ async def _cleanup_expired_trials_job() -> None:
             {
                 "trial_info.expires_at": {"$lte": now.isoformat()},
                 "trial_info": {"$exists": True},
+                "trial_info.expired": {"$ne": True},
             },
             {"id": 1}
         )
@@ -144,6 +145,17 @@ async def _cleanup_expired_trials_job() -> None:
         
     except Exception as e:
         logger.error(f"Error in cleanup_expired_trials job: {str(e)}")
+
+
+async def _subscription_pre_expiry_notifications_job() -> None:
+    """Daily task sending localized pre-expiry reminders for trial, monthly, and yearly plans."""
+    try:
+        from app.services.subscription_notifications import run_subscription_expiry_notifications
+
+        stats = await run_subscription_expiry_notifications()
+        logger.info("Pre-expiry notification job finished: %s", stats)
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Error in subscription_pre_expiry_notifications job: %s", exc)
 
 
 
@@ -179,14 +191,13 @@ def _generate_fallback_advice(
         _build_hydrated_item,
     )
     from app.services.thermal_comfort import (
+        augment_tagged_tops_for_layering,
         is_heavy_coat_garment,
-        is_rain_appropriate_outerwear,
         is_rainy_weather,
         is_sleeveless_garment,
         is_sleeveless_or_short_tee,
-        is_sweat_or_knit_layer,
-        is_warm_or_long_sleeve_top,
         requires_thermal_layering,
+        score_item_thermal_preference,
     )
     from app.services.stylist_qa_engine import is_shorts_garment
 
@@ -225,10 +236,9 @@ def _generate_fallback_advice(
     if is_tags_filter and filter_tags:
         tagged_tops = [it for it in tops if item_has_any_tag(it, filter_tags)]
         if tagged_tops:
-            if needs_layering and not outerwear and not any(is_warm_or_long_sleeve_top(it) for it in tagged_tops):
-                tagged_ids = {it.get("id") for it in tagged_tops}
-                tagged_tops = tagged_tops + [it for it in tops if it.get("id") not in tagged_ids and is_warm_or_long_sleeve_top(it)]
-            tops = tagged_tops
+            tops = augment_tagged_tops_for_layering(
+                tagged_tops, tops, has_outerwear=bool(outerwear), needs_layering=needs_layering
+            )
         tagged_bottoms = [it for it in bottoms if item_has_any_tag(it, filter_tags)]
         if tagged_bottoms:
             bottoms = tagged_bottoms
@@ -272,21 +282,15 @@ def _generate_fallback_advice(
         if matches_season_func(it, target_season):
             score += 10
         if thermal_assessment is not None:
-            it_cat = norm_category(it.get("category"))
-            if not thermal_assessment.shorts_allowed and is_shorts_garment(it):
-                score -= 800
-            elif not thermal_assessment.heavy_coat_allowed and is_heavy_coat_garment(it):
-                score -= 800
-            elif needs_layering:
-                if it_cat == "top":
-                    if is_sleeveless_garment(it) and thermal_assessment.activity_level != "high":
-                        score -= 600
-                    elif is_sweat_or_knit_layer(it):
-                        score += 40
-                    elif is_warm_or_long_sleeve_top(it):
-                        score += 25
-                elif it_cat == "outerwear":
-                    score += 35 if (is_rain and is_rain_appropriate_outerwear(it)) else 15
+            t_pen, t_bonus = score_item_thermal_preference(
+                it,
+                norm_category(it.get("category")),
+                thermal_assessment,
+                needs_layering=needs_layering,
+                is_rain=is_rain,
+                is_shorts=is_shorts_garment(it),
+            )
+            score += t_bonus - t_pen
 
         cid = str(it.get("id") or "")
         days_ago = (recent_item_weights or {}).get(cid)
@@ -1439,6 +1443,16 @@ def start_scheduler() -> None:
         misfire_grace_time=300,
     )
     logger.info("Trial cleanup job scheduled: daily at 02:15 UTC to expire and revert trial accounts")
+
+    # Pre-expiry reminders for trial, monthly, and yearly subscriptions (daily at 08:00 UTC)
+    _scheduler.add_job(
+        _subscription_pre_expiry_notifications_job,
+        CronTrigger(hour=8, minute=0, timezone="UTC"),
+        id="subscription_pre_expiry_notifications_daily",
+        replace_existing=True,
+        misfire_grace_time=3600,
+    )
+    logger.info("Subscription pre-expiry reminders scheduled: daily at 08:00 UTC")
 
 
 

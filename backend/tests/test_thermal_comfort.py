@@ -320,3 +320,68 @@ async def test_qa_engine_adds_outerwear_for_rainy_15c_weather():
     roles = [it["role"] for it in reviewed["outfit_recommendations"][0]["items"]]
     assert roles == ["top", "outerwear", "bottom", "shoes"]
     assert any(it["closet_item_id"] == "ow1" for it in reviewed["outfit_recommendations"][0]["items"])
+
+
+def test_score_item_thermal_preference_and_augment_tagged_tops():
+    """Shared thermal helpers penalize shorts/heavy coats appropriately and preserve warm tops under tag filters."""
+    from app.services.thermal_comfort import (
+        augment_tagged_tops_for_layering,
+        score_item_thermal_preference,
+    )
+
+    cool_assessment = assess_thermal_comfort({"temp_c": 19, "condition": "Rain"}, month=11)
+    assert cool_assessment is not None
+    assert cool_assessment.heavy_coat_allowed is False
+
+    shorts_pen, shorts_bonus = score_item_thermal_preference(
+        {"id": "sh1", "title": "Denim Shorts"},
+        "bottom",
+        cool_assessment,
+        needs_layering=True,
+        is_rain=True,
+        is_shorts=True,
+    )
+    assert (shorts_pen, shorts_bonus) == (800, 0)
+
+    coat_pen, _ = score_item_thermal_preference(
+        {"id": "hc1", "title": "Heavy Down Puffer Winter Parka"},
+        "outerwear",
+        cool_assessment,
+        needs_layering=True,
+        is_rain=True,
+    )
+    assert coat_pen == 800
+
+    sweater_pen, sweater_bonus = score_item_thermal_preference(
+        {"id": "sw1", "title": "Merino Knit Sweater", "sub_category": "sweater"},
+        "top",
+        cool_assessment,
+        needs_layering=True,
+        is_rain=True,
+    )
+    assert sweater_pen == 0 and sweater_bonus == 40
+
+    rain_ow_pen, rain_ow_bonus = score_item_thermal_preference(
+        {"id": "rj1", "title": "Waterproof Trench Rain Jacket"},
+        "outerwear",
+        cool_assessment,
+        needs_layering=True,
+        is_rain=True,
+    )
+    assert rain_ow_pen == 0 and rain_ow_bonus == 35
+
+    tee = {"id": "t1", "title": "Short-Sleeve Tee"}
+    sweater = {"id": "sw1", "title": "Wool Sweater", "sub_category": "sweater"}
+    augmented = augment_tagged_tops_for_layering(
+        [tee],
+        [tee, sweater],
+        has_outerwear=False,
+        needs_layering=True,
+    )
+    assert [it["id"] for it in augmented] == ["t1", "sw1"]
+    assert augment_tagged_tops_for_layering(
+        [tee],
+        [tee, sweater],
+        has_outerwear=True,
+        needs_layering=True,
+    ) == [tee]

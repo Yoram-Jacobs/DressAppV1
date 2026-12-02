@@ -1023,14 +1023,10 @@ async def get_rotation_prioritized_closet(
 
     # Determine target season & thermal comfort assessment
     from app.services.thermal_comfort import (
-        assess_thermal_comfort,
-        is_heavy_coat_garment,
-        is_rain_appropriate_outerwear,
+        augment_tagged_tops_for_layering,
         is_rainy_weather,
-        is_sleeveless_garment,
-        is_sweat_or_knit_layer,
-        is_warm_or_long_sleeve_top,
         requires_thermal_layering,
+        score_item_thermal_preference,
     )
     from app.services.stylist_qa_engine import is_shorts_garment
 
@@ -1147,27 +1143,14 @@ async def get_rotation_prioritized_closet(
         matches_season = matches_season_func(item, target_season)
         season_score = 15 if matches_season else 0
 
-        thermal_penalty = 0
-        thermal_fit_bonus = 0
-        item_cat = norm_category(item.get("category"))
-        if thermal_assessment is not None:
-            if not thermal_assessment.shorts_allowed and is_shorts_garment(item):
-                thermal_penalty = 800
-            elif not thermal_assessment.heavy_coat_allowed and is_heavy_coat_garment(item):
-                thermal_penalty = 800
-            elif needs_layering:
-                if item_cat == "top":
-                    if is_sleeveless_garment(item) and thermal_assessment.activity_level != "high":
-                        thermal_penalty = 600
-                    elif is_sweat_or_knit_layer(item):
-                        thermal_fit_bonus = 40
-                    elif is_warm_or_long_sleeve_top(item):
-                        thermal_fit_bonus = 25
-                elif item_cat == "outerwear":
-                    if is_rain and is_rain_appropriate_outerwear(item):
-                        thermal_fit_bonus = 35
-                    else:
-                        thermal_fit_bonus = 15
+        thermal_penalty, thermal_fit_bonus = score_item_thermal_preference(
+            item,
+            norm_category(item.get("category")),
+            thermal_assessment,
+            needs_layering=needs_layering,
+            is_rain=is_rain,
+            is_shorts=is_shorts_garment(item),
+        )
 
         # Tiered style score for casual / everyday outfits:
         # In casual/daily mode without custom description rules, compress style score so rotation runs freely.
@@ -1232,17 +1215,11 @@ async def get_rotation_prioritized_closet(
                     buckets[cat_key] = []
                 else:
                     buckets[cat_key] = cat_items
-        if needs_layering and not buckets["outerwear"] and buckets["top"]:
-            if not any(is_warm_or_long_sleeve_top(it) for it in buckets["top"]):
-                tagged_top_ids = {it.get("id") for it in buckets["top"]}
-                untagged_warm_tops = [
-                    it for it in items
-                    if norm_category(it.get("category")) == "top"
-                    and it.get("id") not in tagged_top_ids
-                    and is_warm_or_long_sleeve_top(it)
-                ]
-                if untagged_warm_tops:
-                    buckets["top"].extend(untagged_warm_tops)
+        if buckets["top"]:
+            all_tops = [it for it in items if norm_category(it.get("category")) == "top"]
+            buckets["top"] = augment_tagged_tops_for_layering(
+                buckets["top"], all_tops, has_outerwear=bool(buckets["outerwear"]), needs_layering=needs_layering
+            )
 
     # Disqualify incompatible garments (style_score <= -50) when context/gender/occasion is specified
     is_mourning_prompt = any(w in (style_dress_for or "").lower() for w in (

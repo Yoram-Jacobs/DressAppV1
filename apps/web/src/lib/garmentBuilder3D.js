@@ -13,7 +13,7 @@ import { buildUnicodeTermRegex, hasUnicodeTerm } from './unicodeMatch.js';
 
 // ─── Anatomical Profiles (Synchronized with GarmentMesh3D & avatar_{female,male}_1.glb) ───
 
-const DEFAULT_TORSO_FEMALE = [
+export const DEFAULT_TORSO_FEMALE = [
   { y: 1.46, rx: 0.058, cz: 0.020, rz: 0.056, rzFront: 0.056, rzBack: 0.056 },
   { y: 1.42, rx: 0.168, cz: 0.012, rz: 0.072, rzFront: 0.074, rzBack: 0.070 },
   { y: 1.36, rx: 0.175, cz: 0.018, rz: 0.090, rzFront: 0.094, rzBack: 0.086 },
@@ -26,7 +26,7 @@ const DEFAULT_TORSO_FEMALE = [
   { y: 0.65, rx: 0.186, cz: 0.032, rz: 0.108, rzFront: 0.112, rzBack: 0.100 },
 ];
 
-const DEFAULT_TORSO_MALE = [
+export const DEFAULT_TORSO_MALE = [
   { y: 1.52, rx: 0.068, cz: 0.010, rz: 0.065, rzFront: 0.065, rzBack: 0.065 },
   { y: 1.48, rx: 0.208, cz: 0.004, rz: 0.088, rzFront: 0.090, rzBack: 0.088 },
   { y: 1.44, rx: 0.214, cz: 0.005, rz: 0.110, rzFront: 0.112, rzBack: 0.110 },
@@ -42,7 +42,7 @@ const DEFAULT_TORSO_MALE = [
   { y: 0.70, rx: 0.188, cz: 0.028, rz: 0.110, rzFront: 0.110, rzBack: 0.106 },
 ];
 
-const DEFAULT_LEG_FEMALE = [
+export const DEFAULT_LEG_FEMALE = [
   { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.102, rzBack: 0.100 },
   { y: 0.75, cx: 0.101, r: 0.087, cz: 0.024, rzFront: 0.086, rzBack: 0.086 },
   { y: 0.65, cx: 0.115, r: 0.068, cz: 0.032, rzFront: 0.074, rzBack: 0.074 },
@@ -53,7 +53,7 @@ const DEFAULT_LEG_FEMALE = [
   { y: 0.10, cx: 0.167, r: 0.028, cz: 0.035, rzFront: 0.042, rzBack: 0.042 },
 ];
 
-const DEFAULT_LEG_MALE = [
+export const DEFAULT_LEG_MALE = [
   { y: 0.86, cx: 0.094, r: 0.092, cz: 0.018, rzFront: 0.116, rzBack: 0.114 },
   { y: 0.78, cx: 0.098, r: 0.094, cz: 0.024, rzFront: 0.104, rzBack: 0.102 },
   { y: 0.70, cx: 0.105, r: 0.084, cz: 0.028, rzFront: 0.090, rzBack: 0.090 },
@@ -333,6 +333,56 @@ export const RE_HAT_BRIMMED = buildUnicodeTermRegex([
   'قبعة شمس', 'فيدورا',
   'chapeau', 'sombrero', 'panamá', 'strohhut', 'cappello', 'chapéu', 'hoed', 'шляпа', 'панама',
   '渔夫帽', '草帽', '礼帽', 'ハット', 'バケットハット', '麦わら帽子', '페도라', '버킷햇', '밀짚모자',
+]);
+
+export const RE_SKIRT_TERMS = buildUnicodeTermRegex([
+  'skirt', 'skirts', 'miniskirt', 'skirted',
+  'חצאית', 'חצאיות', 'חצאית מיני', 'חצאית מקסי',
+  'تنورة', 'جيب',
+  'falda', 'minifalda',
+  'jupe', 'minijupe',
+  'rock', 'minirock', 'faltenrock', 'tellerrock',
+  'gonna', 'minigonna',
+  'saia', 'minissaia',
+  'rok', 'minirok', 'kokerrok',
+  'юбка', 'мини-юбка',
+  '半身裙', '短裙', '长裙', '百褶裙', '伞裙', '铅笔裙', 'a字裙',
+  'スカート', 'ミニスカート', 'ロングスカート', 'プリーツスカート',
+  '스커트', '치마', '미니스커트', '롱스커트',
+]);
+
+const RE_DRESS_STRAPLESS = buildUnicodeTermRegex([
+  'strapless', 'tube', 'bandeau', 'bustier', 'corset', 'sweetheart',
+  'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב', 'לב',
+  'sans bretelles', 'trägerlos', 'palabra de honor', 'sin tirantes',
+  'בדון حمالات', 'без бретелей', '抹胸', 'チューブトップ', '오프숄더',
+]);
+
+const RE_DRESS_HALTER = buildUnicodeTermRegex([
+  'halter', 'קולר', 'צווארון קולר', 'halterneck', 'dos nu', 'neckholder', 'cuello halter', 'холтер', '挂脖', 'ホルター', '홀터',
+]);
+
+const RE_DRESS_VNECK = buildUnicodeTermRegex([
+  'v-neck', 'v neck', 'vneck', 'plunge', 'surplice', 'wrap',
+  'פתח וי', 'מחשוף וי', 'צווארון וי', 'עמוק', 'מעטפת',
+  'col v', 'col en v', 'cuello en v', 'cuello v', 'escote en v', 'v-ausschnitt', 'scollo a v', 'v-hals', 'v-образный', 'v领', 'vネック', '브이넥',
+]);
+
+const RE_DRESS_SQUARE = buildUnicodeTermRegex([
+  'square neck', 'square-neck', 'צווארון מרובע', 'מחשוף מרובע', 'col carré', 'cuello cuadrado', 'karree', 'scollo quadrato', 'квадратный вырез', '方领', 'スクエアネック', '스퀘어넥',
+]);
+
+const RE_DRESS_SCOOP = buildUnicodeTermRegex([
+  'scoop', 'u-neck', 'u neck', 'מחשוף עגול', 'מחשוף נמוך', 'décolleté', 'decollete', 'escote redondo', 'rundausschnitt', 'scollo tondo',
+]);
+
+const RE_DRESS_HIGH_NECK = buildUnicodeTermRegex([
+  'turtleneck', 'mock neck', 'mock-neck', 'high neck', 'high-neck', 'roll neck', 'funnel',
+  'גולף', 'צווארון גולף', 'צווארון גבוה', 'col roulé', 'rollkragen', 'cuello alto', 'dolcevita', 'водолазка', 'высокий ворот', '高领', 'ハイネック', '터틀넥',
+]);
+
+const RE_DRESS_SLEEVELESS = buildUnicodeTermRegex([
+  'sleeveless', 'strapless', 'tank', 'camisole', 'ללא שרוולים', 'גופייה', 'גופיה',
 ]);
 
 /**
@@ -915,30 +965,12 @@ export function createRealisticDressGeometry({
   const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.neckline || ''} ${garment?.cut || ''} ${garment?.fit || ''}`.toLowerCase();
 
   // Resolve neckline cut (explicit text takes priority, then cutout mask heuristic)
-  const isExplicitStrapless = hasUnicodeTerm(lowerText, buildUnicodeTermRegex([
-    'strapless', 'tube', 'bandeau', 'bustier', 'corset', 'sweetheart',
-    'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב', 'לב',
-    'sans bretelles', 'trägerlos', 'palabra de honor', 'sin tirantes',
-    'بدון حمالات', 'без бретелей', '抹胸', 'チューブトップ', '오프숄더',
-  ]));
-  const isHalter = hasUnicodeTerm(lowerText, buildUnicodeTermRegex([
-    'halter', 'קולר', 'צווארון קולר', 'halterneck', 'dos nu', 'neckholder', 'cuello halter', 'холтер', '挂脖', 'ホルター', '홀터',
-  ]));
-  const isVNeck = hasUnicodeTerm(lowerText, buildUnicodeTermRegex([
-    'v-neck', 'v neck', 'vneck', 'plunge', 'surplice', 'wrap',
-    'פתח וי', 'מחשוף וי', 'צווארון וי', 'עמוק', 'מעטפת',
-    'col v', 'col en v', 'cuello en v', 'cuello v', 'escote en v', 'v-ausschnitt', 'scollo a v', 'v-hals', 'v-образный', 'v领', 'vネック', '브이넥',
-  ]));
-  const isSquareNeck = hasUnicodeTerm(lowerText, buildUnicodeTermRegex([
-    'square neck', 'square-neck', 'צווארון מרובע', 'מחשוף מרובע', 'col carré', 'cuello cuadrado', 'karree', 'scollo quadrato', 'квадратный вырез', '方领', 'スクエアネック', '스퀘어넥',
-  ]));
-  const isScoopNeck = hasUnicodeTerm(lowerText, buildUnicodeTermRegex([
-    'scoop', 'u-neck', 'u neck', 'מחשוף עגול', 'מחשוף נמוך', 'décolleté', 'decollete', 'escote redondo', 'rundausschnitt', 'scollo tondo',
-  ]));
-  const isHighNeck = hasUnicodeTerm(lowerText, buildUnicodeTermRegex([
-    'turtleneck', 'mock neck', 'mock-neck', 'high neck', 'high-neck', 'roll neck', 'funnel',
-    'גולף', 'צווארון גולף', 'צווארון גבוה', 'col roulé', 'rollkragen', 'cuello alto', 'dolcevita', 'водолазка', 'высокий ворот', '高领', 'ハイネック', '터틀넥',
-  ]));
+  const isExplicitStrapless = hasUnicodeTerm(lowerText, RE_DRESS_STRAPLESS);
+  const isHalter = hasUnicodeTerm(lowerText, RE_DRESS_HALTER);
+  const isVNeck = hasUnicodeTerm(lowerText, RE_DRESS_VNECK);
+  const isSquareNeck = hasUnicodeTerm(lowerText, RE_DRESS_SQUARE);
+  const isScoopNeck = hasUnicodeTerm(lowerText, RE_DRESS_SCOOP);
+  const isHighNeck = hasUnicodeTerm(lowerText, RE_DRESS_HIGH_NECK);
 
   let resolvedNeck = necklineStyle || 'crew_neck';
   if (isExplicitStrapless) resolvedNeck = 'strapless';
@@ -981,7 +1013,7 @@ export function createRealisticDressGeometry({
   let effSleeveFactor = hasSleeves ? sleeveFactor : 0;
   let effHasSleeves = hasSleeves && effSleeveFactor > 0.05;
   let sleeveCuffScale = 1.0;
-  if (!isStrapless && resolvedNeck !== 'halter' && !effHasSleeves && profile?.sleeveFromMask && !hasUnicodeTerm(lowerText, buildUnicodeTermRegex(['sleeveless', 'strapless', 'tank', 'camisole', 'ללא שרוולים', 'גופייה', 'גופיה']))) {
+  if (!isStrapless && resolvedNeck !== 'halter' && !effHasSleeves && profile?.sleeveFromMask && !hasUnicodeTerm(lowerText, RE_DRESS_SLEEVELESS)) {
     effHasSleeves = true;
     effSleeveFactor = profile.sleeveFromMask.factor;
     sleeveCuffScale = profile.sleeveFromMask.cuffScale || 1.0;
@@ -1731,9 +1763,9 @@ export function createRealisticTopGeometry({
   const sleeveCuffScale = profile?.sleeveFromMask?.cuffScale || 1.0;
 
   // Vertical bounds calibrated to avatar torso/hips
-  let defaultYTop = isOuterwear
-    ? (isMale ? 1.535 : 1.475)
-    : (resolvedNeck === 'high_neck' ? (isMale ? 1.54 : 1.48) : (isMale ? 1.515 : 1.455));
+  let defaultYTop = resolvedNeck === 'high_neck'
+    ? (isMale ? 1.54 : 1.48)
+    : (isOuterwear ? (isMale ? 1.520 : 1.460) : (isMale ? 1.515 : 1.455));
   if (isStraplessTop) {
     defaultYTop = isMale ? 1.335 : 1.300;
   }

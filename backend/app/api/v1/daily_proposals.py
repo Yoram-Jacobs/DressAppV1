@@ -443,14 +443,14 @@ async def _generate_and_save_daily_proposal(
     # 2. Smart Diversified Closet Fallback if AI didn't return full outfit
     if not ai_generated or len(selected_items) < 2:
         from app.services.thermal_comfort import (
+            augment_tagged_tops_for_layering,
             is_heavy_coat_garment,
-            is_rain_appropriate_outerwear,
             is_rainy_weather,
             is_sleeveless_garment,
             is_sleeveless_or_short_tee,
-            is_sweat_or_knit_layer,
             is_warm_or_long_sleeve_top,
             requires_thermal_layering,
+            score_item_thermal_preference,
         )
         from app.services.stylist_scheduler_brain import _description_mandates_short_sleeve
         from app.services.stylist_qa_engine import is_shorts_garment
@@ -472,10 +472,9 @@ async def _generate_and_save_daily_proposal(
         if is_tags_mode and filter_tags:
             tagged_tops = [i for i in tops if item_has_any_tag(i, filter_tags)]
             if tagged_tops:
-                if needs_layering and not outerwear and not any(is_warm_or_long_sleeve_top(i) for i in tagged_tops):
-                    tagged_ids = {i.get("id") for i in tagged_tops}
-                    tagged_tops = tagged_tops + [i for i in tops if i.get("id") not in tagged_ids and is_warm_or_long_sleeve_top(i)]
-                tops = tagged_tops
+                tops = augment_tagged_tops_for_layering(
+                    tagged_tops, tops, has_outerwear=bool(outerwear), needs_layering=needs_layering
+                )
             tagged_bottoms = [i for i in bottoms if item_has_any_tag(i, filter_tags)]
             if tagged_bottoms:
                 bottoms = tagged_bottoms
@@ -572,24 +571,14 @@ async def _generate_and_save_daily_proposal(
             )
             normalized_style = min(style_score, 20) if is_general_casual else style_score
 
-            thermal_penalty = 0
-            thermal_fit_bonus = 0
-            item_cat = _cat(item)
-            if thermal_assessment is not None:
-                if not thermal_assessment.shorts_allowed and is_shorts_garment(item):
-                    thermal_penalty = 800
-                elif not thermal_assessment.heavy_coat_allowed and is_heavy_coat_garment(item):
-                    thermal_penalty = 800
-                elif needs_layering:
-                    if item_cat == "top":
-                        if is_sleeveless_garment(item) and thermal_assessment.activity_level != "high":
-                            thermal_penalty = 600
-                        elif is_sweat_or_knit_layer(item):
-                            thermal_fit_bonus = 40
-                        elif is_warm_or_long_sleeve_top(item):
-                            thermal_fit_bonus = 25
-                    elif item_cat == "outerwear":
-                        thermal_fit_bonus = 35 if (is_rain and is_rain_appropriate_outerwear(item)) else 15
+            thermal_penalty, thermal_fit_bonus = score_item_thermal_preference(
+                item,
+                _cat(item),
+                thermal_assessment,
+                needs_layering=needs_layering,
+                is_rain=is_rain,
+                is_shorts=is_shorts_garment(item),
+            )
 
             date_seed = f"{date_str}_{iid}"
             jitter = (abs(hash(date_seed)) % 1000) / 1000.0

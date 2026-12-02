@@ -137,3 +137,33 @@ def test_enforce_segformer_category_preserves_upper_apparel():
     assert res is not None
     # Category must remain Top, NEVER overridden to Accessories
     assert res["category"] == "Top"
+
+
+def test_wearable_taxonomy_rescues_gloves_and_rejects_bottles():
+    """Shared wearable_taxonomy helper rescues misflagged gloves/scarves but never non-clothing objects."""
+    from app.services.vision.wearable_taxonomy import (
+        _has_non_clothing_object,
+        _rescue_misflagged_wearable,
+    )
+
+    glove_doc = {
+        "title": "כפפות ספורט אפורות",
+        "name": "כפפות ספורט",
+        "sub_category": "gloves",
+        "item_type": "winter gloves",
+        "is_clothing": False,
+        "category": "non-clothing",
+    }
+    assert _rescue_misflagged_wearable(glove_doc, language="he") is True
+    assert glove_doc["is_clothing"] is True
+    assert glove_doc["category"] == "Accessories"
+
+    bottle_doc = {
+        "title": "Water Bottle",
+        "name": "Stainless Water Flask",
+        "is_clothing": False,
+        "category": "non-clothing",
+    }
+    assert _has_non_clothing_object("water bottle") is True
+    assert _rescue_misflagged_wearable(bottle_doc, language="en") is False
+    assert bottle_doc["is_clothing"] is False

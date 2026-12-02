@@ -443,3 +443,53 @@ def is_rain_appropriate_outerwear(item: dict[str, Any]) -> bool:
     """Return True if garment is a protective outer shell/jacket/coat/hoodie suited for rain."""
     text = _garment_blob(item)
     return any(kw in text for kw in _RAIN_SHELL_KEYWORDS)
+
+
+def score_item_thermal_preference(
+    item: dict[str, Any],
+    item_cat: str,
+    thermal_assessment: ThermalAssessment | None,
+    *,
+    needs_layering: bool,
+    is_rain: bool,
+    is_shorts: bool = False,
+) -> tuple[int, int]:
+    """Return ``(thermal_penalty, thermal_fit_bonus)`` for ranking closet candidates."""
+    if thermal_assessment is None:
+        return 0, 0
+    if not thermal_assessment.shorts_allowed and is_shorts:
+        return 800, 0
+    if not thermal_assessment.heavy_coat_allowed and is_heavy_coat_garment(item):
+        return 800, 0
+    if needs_layering:
+        if item_cat == "top":
+            if is_sleeveless_garment(item) and thermal_assessment.activity_level != "high":
+                return 600, 0
+            if is_sweat_or_knit_layer(item):
+                return 0, 40
+            if is_warm_or_long_sleeve_top(item):
+                return 0, 25
+        elif item_cat == "outerwear":
+            return 0, (35 if (is_rain and is_rain_appropriate_outerwear(item)) else 15)
+    return 0, 0
+
+
+def augment_tagged_tops_for_layering(
+    tagged_tops: list[dict[str, Any]],
+    all_tops: list[dict[str, Any]],
+    *,
+    has_outerwear: bool,
+    needs_layering: bool,
+) -> list[dict[str, Any]]:
+    """Preserve warm/long-sleeve closet tops under strict tag filters when cool/rainy weather lacks outerwear."""
+    if not (needs_layering and not has_outerwear and tagged_tops):
+        return tagged_tops
+    if any(is_warm_or_long_sleeve_top(it) for it in tagged_tops):
+        return tagged_tops
+    tagged_ids = {it.get("id") for it in tagged_tops}
+    untagged_warm = [
+        it for it in all_tops
+        if it.get("id") not in tagged_ids and is_warm_or_long_sleeve_top(it)
+    ]
+    return [*tagged_tops, *untagged_warm] if untagged_warm else tagged_tops
+

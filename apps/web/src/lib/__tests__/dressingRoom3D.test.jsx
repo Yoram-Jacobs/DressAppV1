@@ -421,14 +421,14 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     const collarFemale = TORSO_PROFILE_FEMALE.find((p) => p.y >= 1.45);
     expect(collarFemale.y).toBeCloseTo(1.46, 2);
     const shoulderFemale = TORSO_PROFILE_FEMALE.find((p) => p.y === 1.36);
-    expect(shoulderFemale.rx).toBeGreaterThanOrEqual(0.21);
-    expect(shoulderFemale.rx).toBeLessThanOrEqual(0.225);
+    expect(shoulderFemale.rx).toBeGreaterThanOrEqual(0.165);
+    expect(shoulderFemale.rx).toBeLessThanOrEqual(0.185);
 
     const collarMale = TORSO_PROFILE_MALE.find((p) => p.y >= 1.50);
     expect(collarMale.y).toBeCloseTo(1.52, 2);
-    const shoulderMale = TORSO_PROFILE_MALE.find((p) => p.y === 1.42);
-    expect(shoulderMale.rx).toBeGreaterThanOrEqual(0.23);
-    expect(shoulderMale.rx).toBeLessThanOrEqual(0.245);
+    const shoulderMale = TORSO_PROFILE_MALE.find((p) => p.y === 1.44);
+    expect(shoulderMale.rx).toBeGreaterThanOrEqual(0.205);
+    expect(shoulderMale.rx).toBeLessThanOrEqual(0.225);
   });
 
   test('resolveEffectiveGarmentUrl resolves clean avatar overlay url for starter items', () => {
@@ -650,14 +650,31 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(0.011).toBeLessThan(jacketFit.layerOffset);
     expect(jacketFit.layerOffset).toBeLessThan(0.019); // outer scarf/strap layerOffset
 
-    expect(resolveGarmentRenderOrder('shoes', 'low sneakers')).toBeLessThan(resolveGarmentRenderOrder('bottom'));
-    expect(resolveGarmentRenderOrder('bottom')).toBeLessThan(resolveGarmentRenderOrder('top'));
-    expect(resolveGarmentRenderOrder('top')).toBeLessThan(resolveGarmentRenderOrder('belt'));
-    expect(resolveGarmentRenderOrder('belt')).toBeLessThan(resolveGarmentRenderOrder('necktie'));
-    expect(resolveGarmentRenderOrder('necktie')).toBeLessThan(resolveGarmentRenderOrder('shoes', 'chelsea boots'));
-    expect(resolveGarmentRenderOrder('shoes', 'chelsea boots')).toBeLessThan(resolveGarmentRenderOrder('outerwear'));
-    expect(resolveGarmentRenderOrder('outerwear')).toBeLessThan(resolveGarmentRenderOrder('necktie', 'cashmere scarf'));
-    expect(resolveGarmentRenderOrder('outerwear')).toBeLessThan(resolveGarmentRenderOrder('bag', 'crossbody bag'));
+    // Non-tuckable tops stay outside bottoms even when paired with bottoms
+    for (const label of ['fleece pullover hoodie', 'velvet corset top', 'lace bustier', 'tailored vest', 'embroidered tunic']) {
+      const fit = resolveShellFit({ rawSlot: 'top', garmentText: label, isMale: false, hasBottom: true, hasOuterwear: false });
+      expect(fit.isTucked).toBe(false);
+      expect(fit.layerOffset).toBeCloseTo(0.010, 4);
+    }
+
+    // Strict SKILL.md layer order: tucked top < bottom < untucked top < dress < necktie < belt < outerwear < shoes < outer accessory
+    expect(resolveGarmentRenderOrder('top', 't-shirt', true)).toBeLessThan(resolveGarmentRenderOrder('bottom'));
+    expect(resolveGarmentRenderOrder('bottom')).toBeLessThan(resolveGarmentRenderOrder('top', 'sweater', false));
+    expect(resolveGarmentRenderOrder('top', 'sweater', false)).toBeLessThan(resolveGarmentRenderOrder('dress'));
+    expect(resolveGarmentRenderOrder('dress')).toBeLessThan(resolveGarmentRenderOrder('necktie'));
+    expect(resolveGarmentRenderOrder('necktie')).toBeLessThan(resolveGarmentRenderOrder('belt'));
+    expect(resolveGarmentRenderOrder('belt')).toBeLessThan(resolveGarmentRenderOrder('outerwear'));
+    expect(resolveGarmentRenderOrder('outerwear')).toBeLessThan(resolveGarmentRenderOrder('shoes', 'low sneakers'));
+    expect(resolveGarmentRenderOrder('shoes', 'low sneakers')).toBeLessThan(resolveGarmentRenderOrder('shoes', 'chelsea boots'));
+    expect(resolveGarmentRenderOrder('shoes', 'chelsea boots')).toBeLessThan(resolveGarmentRenderOrder('necktie', 'cashmere scarf'));
+    expect(resolveGarmentRenderOrder('shoes', 'chelsea boots')).toBeLessThan(resolveGarmentRenderOrder('bag', 'crossbody bag'));
+
+    // Dead GarmentTemplateMesh branch and frontMap back-texture fallbacks stay removed
+    const fs = require('fs');
+    const path = require('path');
+    const garmentMeshSrc = fs.readFileSync(path.resolve(__dirname, '../../components/GarmentMesh3D.jsx'), 'utf8');
+    expect(garmentMeshSrc).not.toMatch(/GarmentTemplateMesh/);
+    expect(garmentMeshSrc).not.toMatch(/backTexture\s*\|\|\s*frontMap|resolvedBackMap\s*=\s*backTexture\s*\|\|\s*frontMap/);
   });
 
   test('retractCoveredAvatarSkin hides pelvis and foot skin under bottoms/shoes but never reshapes the body under tops', () => {

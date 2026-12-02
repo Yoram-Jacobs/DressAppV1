@@ -1,7 +1,6 @@
-import React, { useMemo, useState, useEffect, Suspense } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
-import { mergeBufferGeometries, mergeVertices } from 'three-stdlib';
 import { buildAvatarMorphField, applyAvatarMorphsToGeometry } from '@/lib/avatarMorphField';
 import { MALE_GLB_URL, FEMALE_GLB_URL } from './AvatarMesh3D';
 import {
@@ -28,6 +27,11 @@ import {
   createRealisticGlovesGeometry,
 } from '@/lib/gloveBuilder3D';
 import {
+  DEFAULT_TORSO_FEMALE,
+  DEFAULT_TORSO_MALE,
+  DEFAULT_LEG_FEMALE,
+  DEFAULT_LEG_MALE,
+  RE_SKIRT_TERMS,
   resolveGarmentLength,
   extractApparelSilhouetteProfile,
   createRealisticDressGeometry,
@@ -36,28 +40,7 @@ import {
   createRealisticHeadwearGeometry,
 } from '@/lib/garmentBuilder3D';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
-import {
-  resolveGarmentTemplate,
-  getTemplateGlbUrl,
-  AVAILABLE_TEMPLATES,
-  isHoodedGarment,
-} from '@/lib/garmentTemplatesCatalog';
-
-const RE_SKIRT_TERMS = buildUnicodeTermRegex([
-  'skirt', 'skirts', 'miniskirt', 'skirted',
-  'חצאית', 'חצאיות', 'חצאית מיני', 'חצאית מקסי',
-  'تنورة', 'جيب',
-  'falda', 'minifalda',
-  'jupe', 'minijupe',
-  'rock', 'minirock', 'faltenrock', 'tellerrock',
-  'gonna', 'minigonna',
-  'saia', 'minissaia',
-  'rok', 'minirok', 'kokerrok',
-  'юбка', 'мини-юбка',
-  '半身裙', '短裙', '长裙', '百褶裙', '伞裙', '铅笔裙', 'a字裙',
-  'スカート', 'ミニスカート', 'ロングスカート', 'プリーツスカート',
-  '스커트', '치마', '미니스커트', '롱스커트',
-]);
+import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
 
 const RE_SHORTS_TERMS = buildUnicodeTermRegex([
   'shorts', 'short pants', 'bermuda', 'hotpants', 'booty short', 'trunks', 'boxers',
@@ -66,25 +49,6 @@ const RE_SHORTS_TERMS = buildUnicodeTermRegex([
   '短裤', '热裤', 'ハーフパンツ', 'ショートパンツ', '반바지', '쇼츠',
 ]);
 
-const HOODED_TEMPLATE_IDS = [
-  'hoodie',
-  'hoodie_hood_off',
-  'hoodie_hood_on',
-  'hooded_coat',
-  'hooded_coat_hood_off',
-  'hooded_coat_hood_on',
-];
-
-const NON_TUCKABLE_TEMPLATE_IDS = [
-  'jacket',
-  'top_outerwear_jacket',
-  'coat',
-  'trench_coat',
-  'cardigan',
-  'jacket_blazer',
-  ...HOODED_TEMPLATE_IDS,
-];
-
 const RE_NON_TUCKABLE_TOP = buildUnicodeTermRegex([
   'overcoat', 'trench', 'jacket', 'blazer', 'coat', 'hoodie', 'hooded', 'cardigan',
   'tunic', 'kurta', 'kurti', 'peplum', 'corset', 'bustier', 'vest', 'waistcoat', 'gilet',
@@ -92,18 +56,8 @@ const RE_NON_TUCKABLE_TOP = buildUnicodeTermRegex([
   'بليزر', 'جاكيت', 'كورسيه', 'هودي',
 ]);
 
-function checkTuckableTop(rawSlot, templateId, garmentText) {
-  return (
-    rawSlot === 'top' &&
-    !NON_TUCKABLE_TEMPLATE_IDS.includes(templateId) &&
-    !hasUnicodeTerm(garmentText, RE_NON_TUCKABLE_TOP)
-  );
-}
-
-function blendHeadRadialCz(baseCz, y, isMale) {
-  const yHeadStart = isMale ? 1.54 : 1.44;
-  const headW = Math.max(0, Math.min(1, (y - yHeadStart) / 0.08));
-  return baseCz * (1 - headW) + 0.042 * headW;
+function checkTuckableTop(rawSlot, garmentText) {
+  return rawSlot === 'top' && !hasUnicodeTerm(garmentText, RE_NON_TUCKABLE_TOP);
 }
 import {
   analyzeGarmentFit,
@@ -118,59 +72,12 @@ import {
   resolveBottomLength,
 } from '@/lib/garmentSilhouette';
 
-// ─── Anatomical Profiles Extracted from Avatar 3D Meshes (Exact Metric Coordinates) ───
+// ─── Anatomical Profiles Imported from Single Source of Truth (garmentBuilder3D) ───
 
-export const TORSO_PROFILE_FEMALE = [
-  { y: 1.46, rx: 0.058, cz: 0.020, rz: 0.056, rzFront: 0.056, rzBack: 0.056 },
-  { y: 1.42, rx: 0.168, cz: 0.012, rz: 0.072, rzFront: 0.074, rzBack: 0.070 },
-  { y: 1.36, rx: 0.175, cz: 0.018, rz: 0.090, rzFront: 0.094, rzBack: 0.086 },
-  { y: 1.32, rx: 0.172, cz: 0.026, rz: 0.096, rzFront: 0.098, rzBack: 0.094 },
-  { y: 1.25, rx: 0.168, cz: 0.050, rz: 0.124, rzFront: 0.130, rzBack: 0.110 },
-  { y: 1.15, rx: 0.136, cz: 0.054, rz: 0.110, rzFront: 0.118, rzBack: 0.090 },
-  { y: 1.05, rx: 0.136, cz: 0.052, rz: 0.106, rzFront: 0.112, rzBack: 0.092 },
-  { y: 0.95, rx: 0.168, cz: 0.024, rz: 0.126, rzFront: 0.134, rzBack: 0.116 },
-  { y: 0.82, rx: 0.186, cz: 0.016, rz: 0.118, rzFront: 0.124, rzBack: 0.114 },
-  { y: 0.65, rx: 0.186, cz: 0.032, rz: 0.108, rzFront: 0.112, rzBack: 0.100 },
-];
-
-export const TORSO_PROFILE_MALE = [
-  { y: 1.52, rx: 0.068, cz: 0.010, rz: 0.065, rzFront: 0.065, rzBack: 0.065 },
-  { y: 1.48, rx: 0.208, cz: 0.004, rz: 0.088, rzFront: 0.090, rzBack: 0.088 },
-  { y: 1.44, rx: 0.214, cz: 0.005, rz: 0.110, rzFront: 0.112, rzBack: 0.110 },
-  { y: 1.38, rx: 0.184, cz: 0.019, rz: 0.134, rzFront: 0.135, rzBack: 0.135 },
-  { y: 1.32, rx: 0.172, cz: 0.027, rz: 0.141, rzFront: 0.142, rzBack: 0.142 },
-  { y: 1.26, rx: 0.163, cz: 0.030, rz: 0.128, rzFront: 0.128, rzBack: 0.128 },
-  { y: 1.20, rx: 0.156, cz: 0.037, rz: 0.112, rzFront: 0.112, rzBack: 0.111 },
-  { y: 1.14, rx: 0.144, cz: 0.042, rz: 0.102, rzFront: 0.102, rzBack: 0.102 },
-  { y: 1.08, rx: 0.148, cz: 0.044, rz: 0.106, rzFront: 0.106, rzBack: 0.106 },
-  { y: 1.00, rx: 0.168, cz: 0.028, rz: 0.128, rzFront: 0.130, rzBack: 0.128 },
-  { y: 0.94, rx: 0.178, cz: 0.018, rz: 0.132, rzFront: 0.132, rzBack: 0.132 },
-  { y: 0.86, rx: 0.184, cz: 0.012, rz: 0.116, rzFront: 0.116, rzBack: 0.116 },
-  { y: 0.70, rx: 0.188, cz: 0.028, rz: 0.110, rzFront: 0.110, rzBack: 0.106 },
-];
-
-export const LEG_PROFILE_FEMALE = [
-  { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.102, rzBack: 0.100 }, // Crotch / upper thigh (cx+r=0.186 matches pelvis rx)
-  { y: 0.75, cx: 0.101, r: 0.087, cz: 0.024, rzFront: 0.086, rzBack: 0.086 }, // Upper-mid thigh (smooth cz gradient)
-  { y: 0.65, cx: 0.115, r: 0.068, cz: 0.032, rzFront: 0.074, rzBack: 0.074 }, // Mid thigh (xmin=0.047, xmax=0.183)
-  { y: 0.50, cx: 0.129, r: 0.058, cz: 0.028, rzFront: 0.062, rzBack: 0.062 }, // Knee (xmin=0.071, xmax=0.187)
-  { y: 0.40, cx: 0.148, r: 0.060, cz: 0.003, rzFront: 0.059, rzBack: 0.059 }, // Back of knee / upper calf (xmin=0.088, xmax=0.208)
-  { y: 0.30, cx: 0.155, r: 0.053, cz: 0.010, rzFront: 0.054, rzBack: 0.054 }, // Calf (xmin=0.102, xmax=0.208)
-  { y: 0.20, cx: 0.166, r: 0.033, cz: 0.021, rzFront: 0.038, rzBack: 0.038 }, // Lower calf (xmin=0.133, xmax=0.199)
-  { y: 0.10, cx: 0.167, r: 0.028, cz: 0.035, rzFront: 0.042, rzBack: 0.042 }, // Ankle (xmin=0.139, xmax=0.195)
-];
-
-export const LEG_PROFILE_MALE = [
-  { y: 0.86, cx: 0.094, r: 0.090, cz: 0.018, rzFront: 0.114, rzBack: 0.112 }, // Crotch (cx+r=0.184 matches pelvis rx)
-  { y: 0.78, cx: 0.098, r: 0.090, cz: 0.024, rzFront: 0.096, rzBack: 0.096 }, // Upper thigh (smooth cz gradient, no forward ledge)
-  { y: 0.70, cx: 0.105, r: 0.082, cz: 0.028, rzFront: 0.086, rzBack: 0.086 }, // Mid thigh (smooth lateral curve)
-  { y: 0.58, cx: 0.115, r: 0.061, cz: 0.024, rzFront: 0.073, rzBack: 0.073 }, // Lower thigh (xmin=0.054, xmax=0.176)
-  { y: 0.50, cx: 0.133, r: 0.058, cz: 0.000, rzFront: 0.072, rzBack: 0.072 }, // Knee (xmin=0.075, xmax=0.191)
-  { y: 0.40, cx: 0.142, r: 0.066, cz: -0.022, rzFront: 0.062, rzBack: 0.062 }, // Back of knee / upper calf (xmin=0.076, xmax=0.208)
-  { y: 0.30, cx: 0.144, r: 0.059, cz: -0.025, rzFront: 0.052, rzBack: 0.052 }, // Calf (xmin=0.085, xmax=0.203)
-  { y: 0.20, cx: 0.149, r: 0.036, cz: -0.023, rzFront: 0.039, rzBack: 0.039 }, // Lower calf (xmin=0.113, xmax=0.185)
-  { y: 0.10, cx: 0.144, r: 0.034, cz: -0.004, rzFront: 0.050, rzBack: 0.050 }, // Ankle (xmin=0.110, xmax=0.178)
-];
+export const TORSO_PROFILE_FEMALE = DEFAULT_TORSO_FEMALE;
+export const TORSO_PROFILE_MALE = DEFAULT_TORSO_MALE;
+export const LEG_PROFILE_FEMALE = DEFAULT_LEG_FEMALE;
+export const LEG_PROFILE_MALE = DEFAULT_LEG_MALE;
 
 /**
  * Piecewise linear interpolation across anatomical depth & contour profiles.
@@ -351,6 +258,7 @@ export function extractImageAlphaBounds(img) {
 // Bounded LRU cache (capped at 16 textures) with automatic VRAM disposal
 const MAX_TEXTURE_CACHE_ENTRIES = 16;
 const textureCache = new Map();
+const pendingTexturePromises = new Map();
 
 function setTextureCache(key, entry) {
   if (textureCache.has(key)) {
@@ -1406,6 +1314,17 @@ async function fetchAndCropTexture(url, patterned = false) {
   if (textureCache.has(cacheKey)) {
     return textureCache.get(cacheKey);
   }
+  if (pendingTexturePromises.has(cacheKey)) {
+    return pendingTexturePromises.get(cacheKey);
+  }
+  const promise = loadAndCropTextureUncached(url, patterned, cacheKey).finally(() => {
+    pendingTexturePromises.delete(cacheKey);
+  });
+  pendingTexturePromises.set(cacheKey, promise);
+  return promise;
+}
+
+async function loadAndCropTextureUncached(url, patterned, cacheKey) {
 
   let img;
   let objectUrlToRevoke = null;
@@ -2307,6 +2226,30 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
   }, [url, extraKey, patterned]);
 
   return data;
+}
+
+export function useShoePhotoLayout(url, patterned = false) {
+  const [shoeLayout, setShoeLayout] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!url) {
+      setShoeLayout(null);
+      return undefined;
+    }
+    fetchAndCropTexture(url, patterned)
+      .then((res) => {
+        if (mounted) setShoeLayout(res?.shoeLayout || null);
+      })
+      .catch(() => {
+        if (mounted) setShoeLayout(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [url, patterned]);
+
+  return shoeLayout;
 }
 
 // ─── Sleeve Classification & Length Resolution ───
@@ -4063,34 +4006,33 @@ export function resolveMaterialPBRProps(garmentText = '', rawSlot = 'top') {
 }
 
 /**
- * Returns the physical layering renderOrder for each garment slot according to the
- * 9-Layer Collision Protocol:
- *  - Layer 1 (Undergarments / Base Tops tucked into bottoms): 6
- *  - Layer 2 (Low Shoes / Sneakers): 5
- *  - Layer 3 (Bottoms - Trousers / Jeans / Skirts): 8
- *  - Layer 4 (Dresses): 9
- *  - Layer 5 (Waist Accessories - Belts / Sashes): 10
- *  - Necktie (under outerwear): 11
- *  - Layer 6 (Mid & High-Shaft Boots): 12
- *  - Layer 7 (Outerwear - Cardigans / Jackets / Coats): 14
- *  - Layer 8 (Outer Accessories - Scarves / Shawls / Bags / Headwear / Glasses / Watch): 16
+ * Returns the physical layering renderOrder for each garment slot per SKILL.md:
+ *  - Tucked Base Tops: 5
+ *  - Bottoms (Trousers / Jeans / Skirts): 7
+ *  - Untucked Tops / Corsets / Mid-Layers: 8
+ *  - Dresses: 9
+ *  - Necktie (under belt/vest/outerwear): 10
+ *  - Waist Accessories (Belts / Sashes): 11
+ *  - Outerwear (Cardigans / Jackets / Coats): 12
+ *  - Footwear (Low Shoes 13, Boots 14)
+ *  - Outer Accessories (Scarves / Shawls / Bags / Headwear / Glasses / Watch / Gloves): 16
  */
 export function resolveGarmentRenderOrder(rawSlot, garmentText = '', isTucked = false) {
   switch (rawSlot) {
-    case 'shoes':
-      return /(?:boot|chelsea|מגפיים|מגפי)/i.test(garmentText) ? 12 : 5;
-    case 'bottom':
-      return 7;
     case 'top':
       return isTucked ? 5 : 8;
+    case 'bottom':
+      return 7;
     case 'dress':
       return 9;
-    case 'belt':
-      return 10;
     case 'necktie':
-      return /(?:scarf|shawl|wrap|stole|pashmina|צעיף|שאל|מטפחת)/i.test(garmentText) ? 16 : 11;
+      return /(?:scarf|shawl|wrap|stole|pashmina|צעיף|שאל|מטפחת)/i.test(garmentText) ? 16 : 10;
+    case 'belt':
+      return 11;
     case 'outerwear':
-      return 14;
+      return 12;
+    case 'shoes':
+      return /(?:boot|chelsea|מגפיים|מגפי)/i.test(garmentText) ? 14 : 13;
     case 'scarf':
     case 'watch':
     case 'glasses':
@@ -4167,14 +4109,14 @@ export function resolveShellFit({
   if (rawSlot === 'top') {
     const isCrop = has('crop', 'sports_bra', 'bralette', 'קרופ', 'חזיה');
     const isLongline = has('kurta', 'kurti', 'tunic', 'longline', 'thobe', 'טוניקה', 'קורטה', 'כורטה', 'קורטי');
-    const isExplicitOuterwear = has('coat', 'overcoat', 'trench', 'jacket', 'blazer', 'parka', 'puffer', 'מעיל', "ז'קט", 'בלייזר');
+    const isExplicitOuterwear = hasUnicodeTerm(fullText, RE_NON_TUCKABLE_TOP) || has('overcoat', 'parka', 'puffer');
     const isTuckable = !isExplicitOuterwear;
     const isTucked = hasBottom && isTuckable;
     // Standard untucked T-shirts / shirts end cleanly at the upper hip (0.96 M / 0.92 F), never thigh-length
     let yBottom = isMale ? 0.96 : 0.92;
     if (isCrop) yBottom = isMale ? 1.18 : 1.12;
     if (isLongline) yBottom = isMale ? 0.75 : 0.70;
-    const yTop = isStrapless ? (isMale ? 1.34 : 1.30) : (isMale ? 1.52 : 1.44);
+    const yTop = isStrapless ? (isMale ? 1.34 : 1.30) : (isMale ? 1.515 : 1.455);
     const fabricThickness = resolveFabricThickness(fullText, 'top', false);
     // Layer 1 (+0.003m) when tucked into bottom or worn under outerwear; Layer 4 (+0.010m) when worn as outer mid-layer
     const layerOffset = (hasOuterwear || isTucked)
@@ -4205,7 +4147,7 @@ export function resolveShellFit({
     const fabricThickness = resolveFabricThickness(fullText, 'outerwear', false);
     // Layer 7 (+0.016m): worn strictly outside bottoms (+0.007m) and mid-layers (+0.010m)
     return {
-      yTop: isMale ? 1.53 : 1.45,
+      yTop: isMale ? 1.520 : 1.460,
       yBottom,
       layerOffset: LAYER_COLLISION_OFFSETS.outerwear,
       fabricThickness,
@@ -4224,7 +4166,7 @@ export function resolveShellFit({
       aspect,
       isMale,
     });
-    const yTop = isStrapless ? (isMale ? 1.34 : 1.30) : (isMale ? 1.52 : 1.44);
+    const yTop = isStrapless ? (isMale ? 1.34 : 1.30) : (isMale ? 1.515 : 1.455);
     const fabricThickness = resolveFabricThickness(fullText, 'dress', false);
     return {
       yTop,
@@ -4270,852 +4212,7 @@ export function resolveShellFit({
  * inflated to the avatar's body profile; item-group back views supply the back sheet.
  * Footwear and accessories use dedicated fitted geometry.
  */
-/**
- * Renders a canonical 3D GLB garment archetype model with custom fabric texture,
- * avatar morph-field compliance, and physical layering order.
- */
-class GarmentTemplateErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false };
-  }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error) {
-    console.warn('[GarmentTemplate] Error loading 3D template, falling back to procedural mesh:', error?.message);
-    if (this.props.url) {
-      try {
-        useGLTF.clear?.(this.props.url);
-      } catch (_) {}
-    }
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return this.props.fallback || null;
-    }
-    return this.props.children;
-  }
-}
-
-function GarmentTemplateMeshInner({
-  templateId,
-  url,
-  texture,
-  backTexture,
-  dominantColor,
-  pbrProps,
-  renderOrder,
-  morphField,
-  morphInfluences,
-  rawSlot,
-  garmentText = '',
-  isMale = false,
-  hasBottom = false,
-  hasOuterwear = false,
-  layerOffset = 0,
-  extraLayerOffset = 0,
-  shellFit = null,
-  fitProfile = null,
-  fallbackGeometry = null,
-  heelGeometry = null,
-  hardwareGeometry = null,
-  topUvLayout = null,
-}) {
-  const gltf = useGLTF(url, '/draco/');
-
-  const geometry = useMemo(() => {
-    // Tuck state is needed by the ease, hem, tuck, AND radial-clearance passes below, so it must live at
-    // function scope (a block-scoped declaration here crashed every top/dress template with
-    // "ReferenceError: shouldTuck is not defined" and silently fell back to the procedural mesh).
-    const isTuckableTop = checkTuckableTop(rawSlot, templateId, garmentText);
-    const shouldTuck = isTuckableTop && hasBottom;
-    let geo = null;
-    if (gltf?.scene) {
-      const meshes = [];
-      gltf.scene.traverse((child) => {
-        if (child.isMesh && child.geometry) {
-          meshes.push(child.geometry.clone());
-        }
-      });
-      if (meshes.length === 1) {
-        geo = meshes[0];
-      } else if (meshes.length > 1) {
-        try {
-          meshes.forEach((g) => {
-            if (!g.attributes.uv && g.attributes.position) {
-              g.computeBoundingBox();
-              const bb = g.boundingBox;
-              const dx = Math.max(1e-4, bb.max.x - bb.min.x);
-              const dy = Math.max(1e-4, bb.max.y - bb.min.y);
-              const uvs = new Float32Array(g.attributes.position.count * 2);
-              for (let i = 0; i < g.attributes.position.count; i++) {
-                uvs[i * 2] = (g.attributes.position.getX(i) - bb.min.x) / dx;
-                uvs[i * 2 + 1] = (g.attributes.position.getY(i) - bb.min.y) / dy;
-              }
-              g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-            }
-          });
-          geo = mergeBufferGeometries(meshes, false);
-        } catch (err) {
-          console.warn('[GarmentTemplate] mergeBufferGeometries fallback to primary mesh:', err);
-          geo = meshes[0];
-        }
-      }
-    }
-    if (!geo && fallbackGeometry) {
-      geo = fallbackGeometry;
-    }
-    if (!geo) return null;
-    try {
-      geo = mergeVertices(geo, 0.0006);
-    } catch (e) {
-      // proceed if mergeVertices is unavailable
-    }
-    if (['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot)) {
-      const pos = geo.attributes.position;
-      const uv = geo.attributes.uv;
-      if (pos) {
-        geo.computeBoundingBox();
-        const bb = geo.boundingBox;
-        if (bb) {
-          // Canonical templates retain their continuous, welded, pre-tailored Blender geometry,
-          // and apply anchor-locked radial & lateral ease below the anatomical anchor based on fitProfile:
-          //   • Tops / Outerwear / Dresses: anchored strictly at the shoulders & neckline (tDrop = 0 at shoulders).
-          //   • Bottoms: anchored strictly at the waistline (tDrop = 0 at waist).
-          const fitMode = fitProfile?.fit || 'regular';
-          const preDrapedLooseTemplates = [...HOODED_TEMPLATE_IDS, 'cardigan', 'coat', 'trench_coat', 'kaftan', 'top_tunic', 'bermuda'];
-          const isPreDrapedLoose = preDrapedLooseTemplates.includes(templateId);
-          if (fitMode !== 'regular' && !(isPreDrapedLoose && fitMode === 'loose')) {
-            // Canonical templates already sit at exact draped cloth clearance;
-            // only apply gentle additional ease for loose/oversized/flared fits and never shrink < 1.0 into the avatar skin.
-            const rawW = Number.isFinite(fitProfile?.templateWidthScale) ? fitProfile.templateWidthScale : 1.0;
-            const rawD = Number.isFinite(fitProfile?.templateDepthScale) ? fitProfile.templateDepthScale : 1.0;
-            const wScale = Math.max(1.0, 1.0 + (rawW - 1.0) * (isPreDrapedLoose ? 0.35 : 0.65));
-            const dScale = Math.max(1.0, 1.0 + (rawD - 1.0) * (isPreDrapedLoose ? 0.35 : 0.65));
-            const yShoulderAnchor = isMale ? 1.48 : 1.42;
-            const yWaistAnchor = isMale ? 1.08 : 1.05;
-            const yCrotch = isMale ? 0.86 : 0.82;
-            const isBottomSlot = rawSlot === 'bottom';
-            const isSkirtSlot = Boolean(shellFit?.isSkirt);
-
-            for (let i = 0; i < pos.count; i++) {
-              let x = pos.getX(i);
-              const y = pos.getY(i);
-              let z = pos.getZ(i);
-
-              if (isBottomSlot) {
-                // Bottoms: locked 100% at the waistline (y >= yWaistAnchor - 0.03)
-                const tDrop = Math.max(0, Math.min(1, (yWaistAnchor - 0.03 - y) / 0.16));
-                const sDrop = tDrop * tDrop * (3 - 2 * tDrop);
-                if (sDrop > 0) {
-                  const slice = getTorsoSlice(Math.max(0.5, y), isMale);
-                  const cz = slice.cz || 0;
-                  if (isSkirtSlot || y >= yCrotch) {
-                    const flareAdd = fitMode === 'flared' ? Math.max(0, yCrotch - y) * (fitProfile?.flareRate || 0.28) : 0;
-                    x = x * (1 + (wScale - 1) * sDrop) + Math.sign(x) * flareAdd * sDrop;
-                    z = cz + (z - cz) * (1 + (dScale - 1) * sDrop) + Math.sign(z - cz) * flareAdd * 0.5 * sDrop;
-                  } else {
-                    // Pant / short legs: scale radially around each leg's anatomical center while preserving inner-crotch clearance
-                    const legSlice = getLegSlice(y, isMale);
-                    const side = x < 0 ? -1 : 1;
-                    const legCx = side * legSlice.cx;
-                    const dxLeg = x - legCx;
-                    const isInnerThigh = side * dxLeg < 0 && y > yCrotch - 0.10;
-                    const effWScale = isInnerThigh ? Math.min(1.02, wScale) : wScale;
-                    const flareLeg = fitMode === 'flared' ? Math.max(0, 0.50 - y) * (fitProfile?.flareRate || 0.22) : 0;
-                    x = legCx + dxLeg * (1 + (effWScale - 1) * sDrop) + (isInnerThigh ? 0 : side * flareLeg * sDrop);
-                    z = legSlice.cz + (z - legSlice.cz) * (1 + (dScale - 1) * sDrop);
-                  }
-                  pos.setXYZ(i, x, y, z);
-                }
-              } else {
-                // Tops / Outerwear / Full-Body: locked 100% at the shoulders & neckline (y >= yShoulderAnchor - 0.03)
-                const tDrop = Math.max(0, Math.min(1, (yShoulderAnchor - 0.03 - y) / 0.22));
-                const sDrop = tDrop * tDrop * (3 - 2 * tDrop);
-                if (sDrop > 0) {
-                  const slice = getTorsoSlice(Math.max(0.5, y), isMale);
-                  const cz = slice.cz || 0;
-                  // Anatomical armpit separation plane between torso ribcage and upper arm / sleeve
-                  const xArmpitSplit = isMale
-                    ? (0.180 + Math.max(0, 1.28 - y) * 0.42)
-                    : (0.150 + Math.max(0, 1.20 - y) * 0.40);
-                  const isSleeveVertex = Math.abs(x) > xArmpitSplit;
-                  if (isSleeveVertex) {
-                    // Sleeve vertices preserve their pre-tailored Blender inner-arm clearance (never pushed into the bicep),
-                    // while outer-arm X and Z depth expand radially around the true 3D arm axis (armCx, armCz).
-                    const side = x < 0 ? -1 : 1;
-                    const armCx = isMale
-                      ? (y >= 1.26 ? Math.max(0.215, 0.284 - (y - 1.26) * 0.95) : 0.284 + (1.26 - y) * 0.580)
-                      : (y >= 1.22 ? Math.max(0.165, 0.211 - (y - 1.22) * 1.10) : 0.211 + (1.22 - y) * 0.628);
-                    const armCz = isMale ? 0.004 : 0.008;
-                    const yWrist = isMale ? 0.975 : 0.895;
-                    // Taper sleeve ease to 0 at the wrist cuff so the wrist cuff stays tight & snug
-                    const tCuff = Math.max(0, Math.min(1, (y - (yWrist + 0.035)) / 0.08));
-                    const rScaleSleeve = 1.0 + (fitMode === 'oversized' ? 0.10 : (fitMode === 'loose' ? 0.05 : 0)) * tCuff;
-                    const dxArm = x - side * armCx;
-                    const dzArm = z - armCz;
-                    if (side * dxArm > 0) {
-                      x = side * armCx + dxArm * (1 + (rScaleSleeve - 1) * sDrop);
-                    }
-                    if (z >= armCz) {
-                      z = armCz + dzArm * (1 + (rScaleSleeve - 1) * sDrop);
-                    }
-                  } else {
-                    const isAlreadyFlaredTemplate = ['trench_coat', 'kaftan', 'hooded_coat', 'hooded_coat_hood_off', 'hooded_coat_hood_on'].includes(templateId);
-                    const flareAdd = (!shouldTuck && fitMode === 'flared' && !isAlreadyFlaredTemplate)
-                      ? Math.max(0, yWaistAnchor - y) * (fitProfile?.flareRate || 0.28)
-                      : 0;
-                    // Smoothly taper lateral torso X-scaling near the armpit boundary so torso wall never crowds inner sleeve
-                    const tTorsoX = Math.max(0, Math.min(1, (xArmpitSplit - Math.abs(x)) / 0.035));
-                    const sTorsoX = tTorsoX * tTorsoX * (3 - 2 * tTorsoX);
-                    const yArmpitTop = isMale ? 1.32 : 1.26;
-                    const yArmpitBot = isMale ? 1.18 : 1.14;
-                    const tArmpitY = y < yArmpitTop ? Math.max(0, Math.min(1, (yArmpitBot + 0.04 - y) / 0.12)) : 0;
-                    const sArmpitY = tArmpitY * tArmpitY * (3 - 2 * tArmpitY);
-                    const sLat = sDrop * sTorsoX * sArmpitY;
-                    const sDep = sDrop * sTorsoX;
-                    const effW = shouldTuck && y < yWaistAnchor ? 1.0 : wScale;
-                    const effD = shouldTuck && y < yWaistAnchor ? 1.0 : dScale;
-                    const tuckShrink = (shouldTuck && y < yWaistAnchor) ? Math.max(0.92, 1.0 - (yWaistAnchor - y) * 1.4) : 1.0;
-                    x = (x * (1 + (effW - 1) * sLat) + Math.sign(x) * flareAdd * sLat) * tuckShrink;
-                    z = cz + ((z - cz) * (1 + (effD - 1) * sDep) + Math.sign(z - cz) * flareAdd * 0.45 * sDep) * tuckShrink;
-                  }
-                  pos.setXYZ(i, x, y, z);
-                }
-              }
-            }
-            pos.needsUpdate = true;
-            geo.computeVertexNormals();
-            geo.computeBoundingBox();
-          }
-
-// (shouldTuck already defined above for ease and tucking)
-
-          // Dynamic vertical hem scaling across dress, bottom, untucked top, and outerwear:
-          // Keeps shoulders, necklines, sleeves, waistbands, and bifurcated pelvis 100% locked while matching shellFit.yBottom.
-          if (Number.isFinite(shellFit?.yBottom)) {
-            if (rawSlot === 'dress') {
-              const yHipAnchor = isMale ? 0.90 : 0.88;
-              const curHemY = geo.boundingBox.min.y;
-              const targetHemY = Math.max(0.14, Math.min(0.78, shellFit.yBottom));
-              const curSkirtSpan = Math.max(0.08, yHipAnchor - curHemY);
-              const targetSkirtSpan = Math.max(0.08, yHipAnchor - targetHemY);
-              if (Math.abs(targetHemY - curHemY) > 0.015) {
-                const skirtScaleY = targetSkirtSpan / curSkirtSpan;
-                for (let i = 0; i < pos.count; i++) {
-                  const y = pos.getY(i);
-                  if (y < yHipAnchor) {
-                    pos.setY(i, yHipAnchor - (yHipAnchor - y) * skirtScaleY);
-                  }
-                }
-                pos.needsUpdate = true;
-                geo.computeVertexNormals();
-                geo.computeBoundingBox();
-              }
-            } else if (rawSlot === 'bottom') {
-              const isSkirtBottom = Boolean(shellFit?.isSkirt);
-              const yLock = isSkirtBottom ? (isMale ? 1.02 : 0.98) : (isMale ? 0.81 : 0.78);
-              const curHemY = geo.boundingBox.min.y;
-              const maxAllowedHem = isSkirtBottom ? 0.80 : 0.65;
-              const targetHemY = Math.max(0.10, Math.min(maxAllowedHem, shellFit.yBottom));
-              if (curHemY < yLock - 0.03 && Math.abs(targetHemY - curHemY) > 0.015) {
-                if (isSkirtBottom) {
-                  const scaleY = Math.max(0.05, yLock - targetHemY) / Math.max(0.05, yLock - curHemY);
-                  for (let i = 0; i < pos.count; i++) {
-                    const y = pos.getY(i);
-                    if (y < yLock) {
-                      pos.setY(i, yLock - (yLock - y) * scaleY);
-                    }
-                  }
-                } else {
-                  // For pants / trousers:
-                  // Shortening (capris, cropped chinos, ankle pants) MUST only scale below the knee (y < yKneeAnchor)!
-                  // Anchoring at the knee keeps the knee and thigh 100% locked to the avatar's anatomy,
-                  // completely eliminating knee caps bursting through shifted trousers!
-                  const yKneeAnchor = isMale ? 0.48 : 0.44;
-                  if (curHemY < yKneeAnchor - 0.02) {
-                    const effTargetHemY = Math.min(yKneeAnchor - 0.02, Math.max(curHemY, targetHemY));
-                    const scaleY = Math.max(0.05, yKneeAnchor - effTargetHemY) / Math.max(0.05, yKneeAnchor - curHemY);
-                    for (let i = 0; i < pos.count; i++) {
-                      const y = pos.getY(i);
-                      if (y < yKneeAnchor) {
-                        pos.setY(i, yKneeAnchor - (yKneeAnchor - y) * scaleY);
-                      }
-                    }
-                  }
-                }
-                pos.needsUpdate = true;
-                geo.computeVertexNormals();
-                geo.computeBoundingBox();
-              }
-            } else if ((rawSlot === 'top' && !shouldTuck) || rawSlot === 'outerwear') {
-              const isDedicatedTunicTemplate = templateId === 'top_tunic' || templateId === 'tunic';
-              if (!isDedicatedTunicTemplate) {
-                const yTorsoLock = isMale ? 1.16 : 1.08;
-                const yHipCutoff = isMale ? 0.92 : 0.89;
-                const xSleeveGap = isMale ? 0.238 : 0.206;
-                let curTorsoHemY = Infinity;
-                for (let i = 0; i < pos.count; i++) {
-                  const x = pos.getX(i);
-                  const y = pos.getY(i);
-                  if (y < yTorsoLock && (y < yHipCutoff || Math.abs(x) <= xSleeveGap) && y < curTorsoHemY) {
-                    curTorsoHemY = y;
-                  }
-                }
-                const isLonglineTunic = /(?:kurta|kurti|tunic|longline|thobe|קורטה|כורטה|קורטי|טוניקה)/i.test(garmentText);
-                const minAllowed = (rawSlot === 'outerwear' || isLonglineTunic) ? 0.18 : 0.68;
-                const maxAllowed = yTorsoLock - 0.04;
-                const targetHemY = Math.max(minAllowed, Math.min(maxAllowed, shellFit.yBottom));
-                if (Number.isFinite(curTorsoHemY) && curTorsoHemY < yTorsoLock - 0.03 && Math.abs(targetHemY - curTorsoHemY) > 0.015) {
-                  const scaleY = Math.max(0.04, yTorsoLock - targetHemY) / Math.max(0.04, yTorsoLock - curTorsoHemY);
-                  for (let i = 0; i < pos.count; i++) {
-                    const x = pos.getX(i);
-                    const y = pos.getY(i);
-                    if (y < yTorsoLock && (y < yHipCutoff || Math.abs(x) <= xSleeveGap)) {
-                      pos.setY(i, yTorsoLock - (yTorsoLock - y) * scaleY);
-                    }
-                  }
-                  pos.needsUpdate = true;
-                  geo.computeVertexNormals();
-                  geo.computeBoundingBox();
-                }
-              }
-            }
-          }
-
-          // Sleeve Hem & Cuff Boundary Protection:
-          // Preserve authentic 3D rounded cuffs authored in canonical GLB basemeshes.
-          // Clamp sleeve UVs away from outer texture margins to eliminate hallucinated white border stripes.
-          const longSleeveTemplates = [...HOODED_TEMPLATE_IDS, 'top_outerwear_jacket', 'jacket', 'jacket_blazer', 'cardigan', 'coat', 'trench_coat', 'top_longsleeve', 'shirt', 'longsleeve', 'top_tunic', 'tunic', 'kurta_set', 'kaftan'];
-          const isLongSleeveGarment = longSleeveTemplates.includes(templateId) || (['top', 'outerwear', 'dress'].includes(rawSlot) && detectSleeveStyle({ garmentText }).type === 'long');
-          if (isLongSleeveGarment && pos && uv) {
-            const xCuffThresh = isMale ? 0.28 : 0.24;
-            const yCuffMax = isMale ? 1.08 : 1.00;
-            let uvsModified = false;
-            for (let i = 0; i < pos.count; i++) {
-              const x = pos.getX(i);
-              const y = pos.getY(i);
-              const vOrig = uv.getY(i);
-              // Inset vertical UV slightly away from bottom/top 2.5% canvas margin to avoid drop-shadow lines
-              if (vOrig < 0.028) {
-                uv.setY(i, 0.028);
-                uvsModified = true;
-              } else if (vOrig > 0.982) {
-                uv.setY(i, 0.982);
-                uvsModified = true;
-              }
-              if (y < yCuffMax && Math.abs(x) > xCuffThresh) {
-                const u = uv.getX(i);
-                // Clamp away from outer margin where white canvas padding or fringe resides
-                if (u > 0.88) {
-                  uv.setX(i, 0.86);
-                  uvsModified = true;
-                } else if (u < 0.12) {
-                  uv.setX(i, 0.14);
-                  uvsModified = true;
-                }
-              }
-            }
-            if (uvsModified) {
-              uv.needsUpdate = true;
-            }
-          }
-
-          // Dynamic Collar & Neckline Tailoring:
-          // Adapts template collar geometry to match the authentic garment neckline (strapless, V-neck, scoop, square, boat neck),
-          // ensuring crew necks are NOT forced on non-crew garments.
-          const isCoreTop = ['top', 'outerwear', 'dress'].includes(rawSlot);
-          if (isCoreTop && pos && !HOODED_TEMPLATE_IDS.includes(templateId)) {
-            const necklineType = detectNecklineStyle({ garmentText });
-            const isDedicatedStrapless = templateId === 'top_strapless' || templateId === 'dress_strapless';
-            const isStraplessTop = !isDedicatedStrapless && (shellFit?.isStrapless || necklineType === 'strapless');
-
-            if (isStraplessTop) {
-              // Smooth anatomical strapless contouring for fallback templates without dedicated strapless basemesh.
-              // Strictly preserves waist, hips, and skirt volume below yTorsoMin (y < 1.05),
-              // eliminating cubic box outlines and skirt squashing.
-              const yBustMax = isMale ? 1.34 : 1.28;
-              const yTorsoMin = isMale ? 1.30 : 1.24;
-              const xArmMax = isMale ? 0.180 : 0.155;
-              let straplessModified = false;
-              for (let i = 0; i < pos.count; i++) {
-                const x = pos.getX(i);
-                const y = pos.getY(i);
-                const z = pos.getZ(i);
-
-                // Smooth sweetheart bustline contouring: clavicle/neck vertices conform to curved bust profile
-                if (y > yBustMax) {
-                  const dip = (z > 0.02 && Math.abs(x) < 0.06) ? 0.015 * (1 - Math.abs(x) / 0.06) : 0;
-                  pos.setY(i, yBustMax - dip);
-                  straplessModified = true;
-                }
-                // Upper arm & shoulder trimming: ONLY above waist/hip level (y >= yTorsoMin), NEVER on skirts or pants!
-                if (y >= yTorsoMin && Math.abs(x) > xArmMax) {
-                  pos.setX(i, Math.sign(x) * xArmMax);
-                  straplessModified = true;
-                }
-              }
-              if (straplessModified) {
-                pos.needsUpdate = true;
-                geo.computeVertexNormals();
-                geo.computeBoundingBox();
-              }
-            } else if (necklineType === 'v_neck') {
-              // V-Neck: smoothly contour front center neck vertices into an authentic V dip
-              let neckModified = false;
-              const yNeckBase = isMale ? 1.48 : 1.42;
-              const yVDip = isMale ? 1.40 : 1.34;
-              for (let i = 0; i < pos.count; i++) {
-                const x = pos.getX(i);
-                const y = pos.getY(i);
-                const z = pos.getZ(i);
-                if (z > 0.005 && y > yVDip && Math.abs(x) < 0.09) {
-                  const targetY = yVDip + Math.abs(x) * ((yNeckBase - yVDip) / 0.09);
-                  if (y > targetY) {
-                    pos.setY(i, targetY);
-                    neckModified = true;
-                  }
-                }
-              }
-              if (neckModified) {
-                pos.needsUpdate = true;
-                geo.computeVertexNormals();
-                geo.computeBoundingBox();
-              }
-            } else if (necklineType === 'scoop') {
-              // Scoop Neck: round curved dip leaving clavicles and upper chest open
-              let neckModified = false;
-              const yScoopDip = isMale ? 1.42 : 1.36;
-              const yNeckBase = isMale ? 1.48 : 1.42;
-              for (let i = 0; i < pos.count; i++) {
-                const x = pos.getX(i);
-                const y = pos.getY(i);
-                const z = pos.getZ(i);
-                if (z > 0.005 && y > yScoopDip && Math.abs(x) < 0.08) {
-                  const tAcross = Math.abs(x) / 0.08;
-                  const targetY = yScoopDip + (tAcross * tAcross) * (yNeckBase - yScoopDip);
-                  if (y > targetY) {
-                    pos.setY(i, targetY);
-                    neckModified = true;
-                  }
-                }
-              }
-              if (neckModified) {
-                pos.needsUpdate = true;
-                geo.computeVertexNormals();
-                geo.computeBoundingBox();
-              }
-            } else if (necklineType === 'square') {
-              // Square Neck: horizontal dip across the chest
-              let neckModified = false;
-              const ySquareDip = isMale ? 1.42 : 1.36;
-              for (let i = 0; i < pos.count; i++) {
-                const x = pos.getX(i);
-                const y = pos.getY(i);
-                const z = pos.getZ(i);
-                if (z > 0.005 && y > ySquareDip && Math.abs(x) < 0.075) {
-                  pos.setY(i, ySquareDip);
-                  neckModified = true;
-                }
-              }
-              if (neckModified) {
-                pos.needsUpdate = true;
-                geo.computeVertexNormals();
-                geo.computeBoundingBox();
-              }
-            }
-          }
-
-          // Dynamic Waistband & Pelvis Tucking:
-          // When worn with a bottom garment, always tuck base tops (shirts, t-shirts, blouses, singlets, tanks)
-          // into the bottom garment's waistband and pelvis, eliminating merging and z-fighting.
-          if (shouldTuck && pos) {
-            const yTuckStart = isMale ? 1.085 : 1.045;
-            const yTuckFull = isMale ? 1.050 : 1.015;
-            const yHemMin = isMale ? 0.960 : 0.935;
-            const xSleeveGap = isMale ? 0.238 : 0.206;
-            const czDefault = isMale ? 0.025 : 0.035;
-            let tuckModified = false;
-
-            for (let i = 0; i < pos.count; i++) {
-              let x = pos.getX(i);
-              let y = pos.getY(i);
-              let z = pos.getZ(i);
-
-              // Tucking envelope: smoothly compress torso fabric inward starting at yTuckStart.
-              // Above yTuckStart (or outside xSleeveGap on sleeves), leaves 100% untucked so
-              // long sleeves and the upper torso retain their natural anatomical position!
-              // Below yTuckStart on the torso, pulls fabric strictly inside bottom waistband and clamps hem above pelvis/crotch.
-              if (y <= yTuckStart && Math.abs(x) <= xSleeveGap) {
-                const u = Math.min(1.0, Math.max(0.0, (yTuckStart - y) / Math.max(0.01, yTuckStart - yTuckFull)));
-                const tTuck = u * u * (3 - 2 * u);
-
-                // Terminate tucked top cleanly inside waistband/pelvis, never bleeding into thighs or skirt bottom
-                if (y < yHemMin) {
-                  y = yHemMin + (y - yHemMin) * 0.08;
-                }
-
-                const slice = getTorsoSlice(Math.max(0.85, y), isMale);
-                const cz = slice.cz || czDefault;
-                const rxLimit = (slice.rx || 0.145) + 0.0035;
-                const rzFrontLimit = (slice.rzFront || slice.rz || 0.105) + 0.0035;
-                const rzBackLimit = (slice.rzBack || slice.rz || 0.105) + 0.0035;
-
-                // Radial compression inside bottom garment
-                const currentRx = Math.abs(x);
-                if (currentRx > rxLimit) {
-                  const targetX = Math.sign(x) * (rxLimit + (currentRx - rxLimit) * 0.15);
-                  x = (1 - tTuck) * x + tTuck * targetX;
-                } else {
-                  x = x * (1 - 0.10 * tTuck);
-                }
-
-                const isFront = z >= cz;
-                const currentRz = Math.abs(z - cz);
-                const rzLimit = isFront ? rzFrontLimit : rzBackLimit;
-                if (currentRz > rzLimit) {
-                  const targetZ = cz + Math.sign(z - cz) * (rzLimit + (currentRz - rzLimit) * 0.15);
-                  z = (1 - tTuck) * z + tTuck * targetZ;
-                } else {
-                  z = cz + (z - cz) * (1 - (isFront ? 0.16 : 0.24) * tTuck);
-                }
-
-                pos.setXYZ(i, x, y, z);
-                tuckModified = true;
-              }
-            }
-            if (tuckModified) {
-              pos.needsUpdate = true;
-              geo.computeVertexNormals();
-              geo.computeBoundingBox();
-            }
-          }
-
-          // Preserve authored GLB UVs when they span full garment space; generate planar [0.04..0.96] UVs
-          // if template geometry lacks UVs or carries narrow body-atlas UVs (< 0.55 span).
-          let needsPlanarUv = !uv;
-          if (uv && uv.count > 0) {
-            let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity;
-            for (let i = 0; i < uv.count; i++) {
-              const uVal = uv.getX(i);
-              const vVal = uv.getY(i);
-              if (uVal < uMin) uMin = uVal;
-              if (uVal > uMax) uMax = uVal;
-              if (vVal < vMin) vMin = vVal;
-              if (vVal > vMax) vMax = vVal;
-            }
-            if ((uMax - uMin) < 0.55 || (vMax - vMin) < 0.55) {
-              needsPlanarUv = true;
-            }
-          }
-          if (needsPlanarUv) {
-            geo.computeBoundingBox();
-            const bbUpdated = geo.boundingBox;
-            const dx = Math.max(1e-4, bbUpdated.max.x - bbUpdated.min.x);
-            const dy = Math.max(1e-4, bbUpdated.max.y - bbUpdated.min.y);
-            const fallbackUvs = new Float32Array(pos.count * 2);
-            for (let i = 0; i < pos.count; i++) {
-              const x = pos.getX(i);
-              const y = pos.getY(i);
-              fallbackUvs[i * 2] = 0.04 + 0.92 * Math.max(0, Math.min(1, (x - bbUpdated.min.x) / dx));
-              fallbackUvs[i * 2] = Math.max(0.03, Math.min(0.97, fallbackUvs[i * 2]));
-              fallbackUvs[i * 2 + 1] = 0.04 + 0.92 * Math.max(0, Math.min(1, (y - bbUpdated.min.y) / dy));
-            }
-            geo.setAttribute('uv', new THREE.BufferAttribute(fallbackUvs, 2));
-          }
-          if (templateId === 'top_tshirt' && topUvLayout && (topUvLayout.left || topUvLayout.right) && geo.attributes.uv) {
-            remapTopTshirtSleeveUvs(pos, geo.attributes.uv, topUvLayout, geo);
-          }
-        }
-      }
-    }
-    if (morphField && morphInfluences && Object.keys(morphInfluences).length > 0) {
-      try {
-        const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot });
-        const hasSleeves = sleeveStyle.type !== 'sleeveless';
-        const includeArmsForSlot = ['top', 'outerwear', 'dress'].includes(rawSlot) ? hasSleeves : rawSlot === 'watch';
-        geo = applyAvatarMorphsToGeometry(geo, morphField, morphInfluences, {
-          minClearance: layerOffset + extraLayerOffset,
-          includeArms: includeArmsForSlot,
-          exactLowerBody: rawSlot === 'shoes' || (rawSlot === 'bottom' && !shellFit?.isSkirt),
-        });
-      } catch (e) {
-        // proceed with base geo
-      }
-    }
-
-    // Outward radial clearance from anatomical centerline (preserves both inner & outer walls of solidified GLBs)
-    // Ensures outerwear (blazers, coats, jackets) always clears inner tops AND trousers/skirts without z-fighting!
-    const isInnerTopUnderOuterwear = rawSlot === 'top' && hasOuterwear;
-    const isUntuckedTopOverBottom = rawSlot === 'top' && hasBottom && !hasOuterwear && !shouldTuck && !/(?:^|[^\p{L}\p{N}])(?:tuck|bodysuit|[הו]?בגד\s+גוף)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
-    const baseSlotBoost = rawSlot === 'outerwear'
-      ? (hasBottom ? 0.0175 : 0.0085)
-      : (isUntuckedTopOverBottom ? 0.0085 : (rawSlot === 'top' ? 0.0020 : 0));
-    const radialBoost = baseSlotBoost + (Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0);
-    if (geo && geo.attributes?.position && Math.abs(radialBoost) > 1e-5) {
-      const pos = geo.attributes.position;
-      const yCrotch = isMale ? 0.86 : 0.82;
-      const isBottomSlot = rawSlot === 'bottom';
-      const isSkirtSlot = Boolean(shellFit?.isSkirt);
-      const isCoreTopSlot = ['top', 'outerwear', 'dress'].includes(rawSlot);
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const y = pos.getY(i);
-        const z = pos.getZ(i);
-        let cx = 0;
-        let cz = 0;
-        let allowInnerX = true;
-        let localBoost = radialBoost;
-        if (isBottomSlot && !isSkirtSlot && y < yCrotch) {
-          const legSlice = getLegSlice(y, isMale);
-          const side = x < 0 ? -1 : 1;
-          cx = side * legSlice.cx;
-          cz = legSlice.cz;
-          if (side * (x - cx) < 0 && y > yCrotch - 0.12) allowInnerX = false;
-        } else if (isCoreTopSlot) {
-          const xArmpitSplit = isMale
-            ? (0.180 + Math.max(0, 1.28 - y) * 0.42)
-            : (0.150 + Math.max(0, 1.20 - y) * 0.40);
-          const tArm = Math.max(0, Math.min(1, (Math.abs(x) - (xArmpitSplit - 0.025)) / 0.050));
-          const wArm = tArm * tArm * (3 - 2 * tArm);
-          const side = x < 0 ? -1 : 1;
-          const armCx = isMale
-            ? (y >= 1.26 ? Math.max(0.215, 0.284 - (y - 1.26) * 0.95) : 0.284 + (1.26 - y) * 0.580)
-            : (y >= 1.22 ? Math.max(0.165, 0.211 - (y - 1.22) * 1.10) : 0.211 + (1.22 - y) * 0.628);
-          const armCz = isMale ? 0.004 : 0.008;
-          const sleeveBoost = (rawSlot === 'outerwear' ? 0.0080 : 0.0025) +
-            (Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0);
-
-          const torsoCz = blendHeadRadialCz(getTorsoSlice(Math.max(0.5, y), isMale).cz || 0, y, isMale);
-          const yTuckThresh = isMale ? 1.085 : 1.045;
-          let torsoBoost;
-          if (rawSlot === 'outerwear') {
-            const hipWeight = Math.max(0, Math.min(1, (1.24 - y) / 0.16));
-            torsoBoost = 0.0075 + (radialBoost - 0.0075) * hipWeight;
-          } else if (shouldTuck && y <= yTuckThresh) {
-            // Tucked waist/hem gently compresses to stay inside trousers waistband without penetrating skin
-            const tTuck = Math.min(1.0, Math.max(0.0, (yTuckThresh - y) / 0.07));
-            torsoBoost = (0.0025 * (1.0 - tTuck) + 0.0008 * tTuck) + (Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0);
-          } else if (isUntuckedTopOverBottom) {
-            const hipWeight = Math.max(0, Math.min(1, (1.24 - y) / 0.16));
-            torsoBoost = 0.0025 + (radialBoost - 0.0025) * hipWeight;
-          } else {
-            torsoBoost = 0.0025 + (Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0);
-          }
-
-          cx = (1 - wArm) * 0 + wArm * (side * armCx);
-          cz = (1 - wArm) * torsoCz + wArm * armCz;
-          localBoost = (1 - wArm) * torsoBoost + wArm * sleeveBoost;
-          if (wArm > 0.5 && side * (x - (side * armCx)) < 0) {
-            allowInnerX = false;
-          }
-        } else {
-          cz = blendHeadRadialCz(getTorsoSlice(Math.max(0.5, y), isMale).cz || 0, y, isMale);
-        }
-        const dx = x - cx;
-        const dz = z - cz;
-        const r = Math.hypot(dx, dz);
-        if (r > 1e-4) {
-          const pushX = allowInnerX ? (dx / r) * localBoost : 0;
-          const pushZ = (dz / r) * localBoost;
-          pos.setXYZ(i, x + pushX, y, z + pushZ);
-        }
-      }
-      pos.needsUpdate = true;
-      geo.computeVertexNormals();
-    }
-
-    // Split geometry faces into front and back spatial groups around the anatomical cross-section centerline cz(y),
-    // keeping both walls of solidified GLB templates paired on the correct anterior (+Z) or posterior (-Z) half.
-    if (geo && geo.index) {
-      const pos = geo.attributes.position;
-      const uvAttr = geo.attributes.uv;
-      const idx = geo.index.array;
-      const frontTriangles = [];
-      const backTriangles = [];
-      const hardwareTriangles = [];
-      const isBeltTemplate = templateId === 'accessory_belt' || templateId === 'belt';
-      const pA = new THREE.Vector3();
-      const pB = new THREE.Vector3();
-      const pC = new THREE.Vector3();
-      const yCrotch = isMale ? 0.86 : 0.82;
-      const isBottomBifurcated = rawSlot === 'bottom' && !shellFit?.isSkirt;
-      const isCoreTopSlot = ['top', 'outerwear', 'dress'].includes(rawSlot);
-
-      for (let i = 0; i < idx.length; i += 3) {
-        const i0 = idx[i], i1 = idx[i + 1], i2 = idx[i + 2];
-        if (
-          isBeltTemplate &&
-          uvAttr &&
-          uvAttr.getY(i0) < 0.05 &&
-          uvAttr.getY(i1) < 0.05 &&
-          uvAttr.getY(i2) < 0.05
-        ) {
-          hardwareTriangles.push(i0, i1, i2);
-          continue;
-        }
-        pA.fromBufferAttribute(pos, i0);
-        pB.fromBufferAttribute(pos, i1);
-        pC.fromBufferAttribute(pos, i2);
-        const midX = (pA.x + pB.x + pC.x) / 3;
-        const midY = (pA.y + pB.y + pC.y) / 3;
-        const midZ = (pA.z + pB.z + pC.z) / 3;
-        let splitZ = 0.005;
-        if (isBottomBifurcated && midY < yCrotch) {
-          splitZ = getLegSlice(midY, isMale).cz || 0;
-        } else if (isCoreTopSlot) {
-          const xArmpitSplit = isMale
-            ? (0.180 + Math.max(0, 1.28 - midY) * 0.42)
-            : (0.150 + Math.max(0, 1.20 - midY) * 0.40);
-          splitZ = Math.abs(midX) > xArmpitSplit
-            ? (isMale ? 0.004 : 0.008)
-            : (getTorsoSlice(Math.max(0.5, midY), isMale).cz || 0);
-        } else if (['bottom', 'belt'].includes(rawSlot)) {
-          splitZ = getTorsoSlice(Math.max(0.5, midY), isMale).cz || 0;
-        }
-        const isHoodOnTemplate = templateId === 'hoodie_hood_on' || templateId === 'hooded_coat_hood_on';
-        const hoodRegionMinY = isHoodOnTemplate && Math.abs(midX) < 0.14
-          ? (isMale ? 1.510 : 1.415)
-          : (isMale ? 1.545 : 1.450);
-        const isHoodedRegion = HOODED_TEMPLATE_IDS.includes(templateId) && Boolean(backTexture) && midY > hoodRegionMinY;
-        if (midZ < splitZ || isHoodedRegion) {
-          backTriangles.push(i0, i1, i2);
-        } else {
-          frontTriangles.push(i0, i1, i2);
-        }
-      }
-      if (backTriangles.length > 0 || hardwareTriangles.length > 0) {
-        const newIdx = new (idx.constructor)(frontTriangles.length + backTriangles.length + hardwareTriangles.length);
-        newIdx.set(frontTriangles, 0);
-        newIdx.set(backTriangles, frontTriangles.length);
-        newIdx.set(hardwareTriangles, frontTriangles.length + backTriangles.length);
-        geo.setIndex(new THREE.BufferAttribute(newIdx, 1));
-        geo.clearGroups();
-        if (frontTriangles.length > 0) {
-          geo.addGroup(0, frontTriangles.length, 0);
-        }
-        if (backTriangles.length > 0) {
-          geo.addGroup(frontTriangles.length, backTriangles.length, 1);
-        }
-        if (hardwareTriangles.length > 0) {
-          geo.addGroup(frontTriangles.length + backTriangles.length, hardwareTriangles.length, 2);
-        }
-      } else {
-        geo.clearGroups();
-        geo.addGroup(0, idx.length, 0);
-      }
-    }
-
-    return geo;
-  }, [gltf, fallbackGeometry, morphField, morphInfluences, layerOffset, extraLayerOffset, rawSlot, garmentText, isMale, hasBottom, hasOuterwear, shellFit, fitProfile, templateId, texture, backTexture, topUvLayout]);
-
-  const materials = useMemo(() => {
-    const hasFrontTex = Boolean(texture);
-    const hasBackTex = Boolean(backTexture);
-    const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
-    const isCoreClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
-    const baseProps = {
-      roughness: pbrProps?.roughness ?? 0.70,
-      metalness: pbrProps?.metalness ?? 0.05,
-      side: THREE.DoubleSide,
-      transparent: !isCoreClothing,
-      alphaTest: isCoreClothing ? 0 : 0.15,
-      depthWrite: true,
-      polygonOffset: true,
-      polygonOffsetFactor: rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1))),
-      polygonOffsetUnits: rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1))),
-    };
-    const frontMat = new THREE.MeshStandardMaterial({
-      ...baseProps,
-      color: hasFrontTex ? '#FFFFFF' : fallbackCol,
-      map: texture || null,
-    });
-    const useFrontTexForBeltBack = rawSlot === 'belt' && !hasBackTex && hasFrontTex;
-    const backMat = new THREE.MeshStandardMaterial({
-      ...baseProps,
-      color: (hasBackTex || useFrontTexForBeltBack) ? '#FFFFFF' : fallbackCol,
-      map: backTexture || (useFrontTexForBeltBack ? texture : null),
-    });
-    const isGoldHardware = /(?:gold|brass|bronze|זהב|ברונזה|נחושת)/i.test(garmentText || '');
-    const hardwareMat = new THREE.MeshStandardMaterial({
-      ...baseProps,
-      transparent: false,
-      alphaTest: 0,
-      color: isGoldHardware ? '#d4af37' : '#d8dde6',
-      metalness: 0.90,
-      roughness: 0.20,
-      envMapIntensity: 1.45,
-      map: null,
-    });
-    return [frontMat, backMat, hardwareMat];
-  }, [texture, backTexture, dominantColor, pbrProps, rawSlot, garmentText]);
-
-  useEffect(() => {
-    return () => {
-      if (geometry && geometry !== fallbackGeometry) {
-        geometry.dispose?.();
-      }
-      materials.forEach((m) => m?.dispose?.());
-    };
-  }, [geometry, fallbackGeometry, materials]);
-
-  if (!geometry) return null;
-
-  return (
-    <>
-      {!['shoes_boots', 'shoes_sneakers', 'boots', 'sneakers'].includes(templateId) && heelGeometry && (
-        <mesh geometry={heelGeometry} castShadow receiveShadow renderOrder={renderOrder}>
-          <meshStandardMaterial
-            color={dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#1e293b'}
-            roughness={0.35}
-            metalness={0.12}
-          />
-        </mesh>
-      )}
-      {hardwareGeometry && (
-        <mesh geometry={hardwareGeometry} castShadow receiveShadow renderOrder={renderOrder}>
-          <meshStandardMaterial
-            color={/(?:gold|brass|bronze|זהב|ברונזה|נחושת)/i.test(garmentText || '') ? '#a8875a' : '#d8dde6'}
-            metalness={0.90}
-            roughness={0.18}
-            envMapIntensity={1.45}
-          />
-        </mesh>
-      )}
-      <mesh
-        name={`garment-template-${templateId}`}
-        geometry={geometry}
-        material={materials}
-        castShadow
-        receiveShadow
-        renderOrder={renderOrder}
-      />
-    </>
-  );
-}
-
-export function GarmentTemplateMesh(props) {
-  const {
-    templateId,
-    isMale = false,
-    fallbackNode = null,
-  } = props;
-  const url = getTemplateGlbUrl(templateId, isMale);
-
-  if (!url) return fallbackNode;
-
-  return (
-    <GarmentTemplateErrorBoundary key={url} url={url} fallback={fallbackNode}>
-      <Suspense fallback={fallbackNode}>
-        <GarmentTemplateMeshInner {...props} url={url} />
-      </Suspense>
-    </GarmentTemplateErrorBoundary>
-  );
-}
 
 export function GarmentMeshCore({
   garment,
@@ -5540,17 +4637,6 @@ export function GarmentMeshCore({
     return posedHw;
   }, [rawSlot, visible, isMale, footwearSpec, shoeLayout, footPose, isStandalone, morphField, morphInfluences]);
 
-  const matchedTemplateId = useMemo(() => {
-    return resolveGarmentTemplate({
-      rawSlot,
-      garmentText,
-      aspect,
-      slot: slot || garment?.slot,
-      category: garment?.category || garment?.rawItem?.category,
-      hoodMode,
-    });
-  }, [rawSlot, garmentText, aspect, slot, garment, hoodMode]);
-
   // VRAM cleanup: dispose transient morphed and generated geometries on unmount / recompute
   useEffect(() => {
     return () => {
@@ -5569,7 +4655,7 @@ export function GarmentMeshCore({
     };
   }, [baseGeometry, geometry, shell, shellGeos, heelGeometry, hardwareGeometry]);
 
-  const isTuckableTop = checkTuckableTop(rawSlot, matchedTemplateId, garmentText);
+  const isTuckableTop = checkTuckableTop(rawSlot, garmentText);
   const effectiveBypassSilhouette = bypassSilhouette || (itemIsHooded && hoodMode === 'on');
   const shouldTuck = isTuckableTop && hasBottom;
   const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot);
@@ -5612,7 +4698,7 @@ export function GarmentMeshCore({
     if (rawSlot === 'bag') {
       const bodyHex = bagLayout?.bodyColor || (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#3b2f2a');
       const strapHex = bagLayout?.strapColor || bodyHex;
-      const sideBackMap = backTexture || frontMap || null;
+      const sideBackMap = backTexture || null;
       const bodyMat = new THREE.MeshStandardMaterial({
         ...baseProps,
         side: THREE.DoubleSide,
@@ -5699,9 +4785,7 @@ export function GarmentMeshCore({
       });
       return [frontMat, gloveLiningMat];
     }
-    const resolvedBackMap =
-      backTexture ||
-      (['dress', 'bottom', 'top', 'outerwear', 'bag', 'headwear'].includes(rawSlot) ? frontMap : null);
+    const resolvedBackMap = backTexture || null;
     const backMat = new THREE.MeshStandardMaterial({
       ...baseProps,
       color: resolvedBackMap ? '#FFFFFF' : fallbackCol,
@@ -5721,9 +4805,7 @@ export function GarmentMeshCore({
   const isAccessory = ['belt', 'glasses', 'watch', 'headwear', 'gloves', 'bag', 'jewelry', 'necktie', 'scarf', 'accessory'].includes(rawSlot);
   const isClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
   const isCoreClothing = isClothing;
-  // Never render untextured solid black/opaque meshes before the garment texture is loaded,
-  // unless a matched 3D template exists (which renders safely with dominantColor fallback).
-  if (!textureReady && !matchedTemplateId && !isAccessory) return null;
+  if (!textureReady && !isAccessory) return null;
   if (!isAccessory && !isClothing && !texture && !filledTexture && !opaqueTexture) return null;
 
   const renderOrder = resolveGarmentRenderOrder(rawSlot, garmentText, shouldTuck) + (Number.isFinite(renderOrderOffset) ? renderOrderOffset * 0.1 : 0);
@@ -5759,39 +4841,7 @@ export function GarmentMeshCore({
     </>
   ) : null;
 
-  // 1. Dedicated Canonical 3D Templates (Reproduced from Avatar Body via Blender):
-  //    Rendered in 3D Tailored mode (default) and whenever a canonical 3D template matches,
-  //    so garments wrap smoothly around the avatar with full 3D continuous volume (no flat razor-blade sheets).
-  if (matchedTemplateId && (!shellGeos || effectiveBypassSilhouette)) {
-    return (
-      <GarmentTemplateMesh
-        templateId={matchedTemplateId}
-        texture={['glasses', 'necktie'].includes(rawSlot) ? (texture || opaqueTexture || filledTexture) : (filledTexture || opaqueTexture || texture)}
-        backTexture={backTexture}
-        topUvLayout={topUvLayout}
-        dominantColor={dominantColor}
-        pbrProps={pbrProps}
-        renderOrder={renderOrder}
-        morphField={morphField}
-        morphInfluences={morphInfluences}
-        rawSlot={rawSlot}
-        garmentText={garmentText}
-        isMale={isMale}
-        hasBottom={hasBottom}
-        hasOuterwear={hasOuterwear}
-        layerOffset={shellFit?.layerOffset || 0}
-        extraLayerOffset={extraLayerOffset}
-        shellFit={shellFit}
-        fitProfile={fitProfile}
-        fallbackGeometry={geometry}
-        heelGeometry={heelGeometry}
-        hardwareGeometry={hardwareGeometry}
-        fallbackNode={fallbackProceduralMesh}
-      />
-    );
-  }
-
-  // 2. Photo Cutout Silhouette Shell (when user explicitly selects photo cutout mode)
+  // 1. Photo Cutout Silhouette Shell (when user explicitly selects photo cutout mode)
   if (isCoreClothing && shellGeos && texture && !effectiveBypassSilhouette) {
     const shellMaterialProps = {
       color: '#FFFFFF',
@@ -5819,36 +4869,7 @@ export function GarmentMeshCore({
     );
   }
 
-  if (matchedTemplateId) {
-    return (
-      <GarmentTemplateMesh
-        templateId={matchedTemplateId}
-        texture={['glasses', 'necktie'].includes(rawSlot) ? (texture || opaqueTexture || filledTexture) : (filledTexture || opaqueTexture || texture)}
-        backTexture={backTexture}
-        topUvLayout={topUvLayout}
-        dominantColor={dominantColor}
-        pbrProps={pbrProps}
-        renderOrder={renderOrder}
-        morphField={morphField}
-        morphInfluences={morphInfluences}
-        rawSlot={rawSlot}
-        garmentText={garmentText}
-        isMale={isMale}
-        hasBottom={hasBottom}
-        hasOuterwear={hasOuterwear}
-        layerOffset={shellFit?.layerOffset || 0}
-        extraLayerOffset={extraLayerOffset}
-        shellFit={shellFit}
-        fitProfile={fitProfile}
-        fallbackGeometry={geometry}
-        heelGeometry={heelGeometry}
-        hardwareGeometry={hardwareGeometry}
-        fallbackNode={fallbackProceduralMesh}
-      />
-    );
-  }
-
-  // 3. Fallback to silhouette shell if available
+  // 2. Fallback to silhouette shell if available
   if (shellGeos && texture) {
     const shellMaterialProps = {
       color: '#FFFFFF',

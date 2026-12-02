@@ -416,4 +416,41 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     const straightCalfW = measureWidthAtYBand(straightJeans, 0.32);
     expect(wideCalfW).toBeGreaterThan(straightCalfW + 0.06);
   });
+
+  test('non-high-neck tops/outerwear default shoulder anchor stays within torso profile & dress neckline presets build cleanly', () => {
+    const maleTee = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      yHem: 0.92,
+      garmentText: 'cotton v-neck t-shirt',
+    });
+    maleTee.computeBoundingBox();
+    expect(maleTee.boundingBox.max.y).toBeLessThanOrEqual(1.525);
+
+    const femaleBlazer = createRealisticTopGeometry({
+      isMale: false,
+      isOuterwear: true,
+      yHem: 0.88,
+      garmentText: 'tailored blazer jacket',
+    });
+    femaleBlazer.computeBoundingBox();
+    expect(femaleBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.465);
+
+    for (const label of [
+      'strapless evening gown',
+      'halter silk midi dress',
+      'deep v-neck wrap dress',
+      'square neck linen dress',
+      'turtleneck knit dress',
+    ]) {
+      const geo = createRealisticDressGeometry({
+        isMale: false,
+        yTop: 1.45,
+        yHem: 0.55,
+        garmentText: label,
+      });
+      geo.computeBoundingBox();
+      expect(geo.attributes.position.count).toBeGreaterThan(100);
+    }
+  });
 });

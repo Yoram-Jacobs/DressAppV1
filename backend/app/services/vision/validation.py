@@ -2096,7 +2096,7 @@ def _normalize_glove_fields(
     """Detect and normalize genuine gloves/mittens onto Accessories/Gloves, preventing
     SegFormer or accessory-schema fallbacks from reclassifying them as Bags, Headwear, Bottoms, or Shoes.
     """
-    from .geometry import _GLOVE_KEYWORDS
+    from .wearable_taxonomy import _GLOVE_KEYWORDS
 
     curr_low = str(analysis.get("category") or "").strip().lower()
     sub_low = str(analysis.get("sub_category") or "").strip().lower()
@@ -2171,7 +2171,7 @@ def _coerce_single_garment(
     else:
         return {}
 
-    from .geometry import _GLOVE_KEYWORDS, _rescue_misflagged_wearable
+    from .wearable_taxonomy import _GLOVE_KEYWORDS, _rescue_misflagged_wearable
     _rescue_misflagged_wearable(res, language=language)
 
     _sanitize_sleeve_and_cut_for_non_tops(res)
@@ -4804,7 +4804,7 @@ def _enforce_segformer_category(
     """
     if not isinstance(analysis, dict):
         return analysis
-    from .geometry import _GLOVE_KEYWORDS, _rescue_misflagged_wearable
+    from .wearable_taxonomy import _GLOVE_KEYWORDS, _rescue_misflagged_wearable
     _rescue_misflagged_wearable(analysis, language=language)
     if analysis.get("is_clothing") is False:
         return analysis

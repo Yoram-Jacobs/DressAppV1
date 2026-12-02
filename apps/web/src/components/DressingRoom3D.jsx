@@ -36,22 +36,21 @@ import GarmentMesh3D, {
   resolveGarmentMetadataText,
   resolveGarmentSlot,
   normalizeSlipOnFootwearSpec,
+  useShoePhotoLayout,
 } from './GarmentMesh3D';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
 import { closetStore } from '@/lib/closetStore';
 import { resolveFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
-import { normalizeFlatFootwearSpec } from '@/lib/footwearBuilder3D';
+import {
+  normalizeFlatFootwearSpec,
+  normalizeFootwearSpecWithLayout,
+} from '@/lib/footwearBuilder3D';
 import { resolveGloveSpec } from '@/lib/gloveBuilder3D';
 import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
-import { resolveGarmentLength } from '@/lib/garmentBuilder3D';
+import { RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
-import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
-
-const RE_DRESSING_SKIRT = buildUnicodeTermRegex([
-  'skirt', 'skirts', 'miniskirt', 'חצאית', 'חצאיות', 'تنورة', 'falda', 'jupe', 'rock', 'gonna', 'saia', 'rok', 'юбка',
-  '半身裙', '短裙', '长裙', 'スカート', '스커트', '치마',
-]);
+import { hasUnicodeTerm } from '@/lib/unicodeMatch';
 import { useModalBack } from '@/lib/useModalBack';
 
 function isGarmentItemHooded(garment) {
@@ -714,17 +713,29 @@ export default function DressingRoom3D({
     [layerVisibility]
   );
 
-  // Worn footwear drives the foot pose (heels) and lifts the whole figure off the floor
-  const footPose = useMemo(() => {
-    const shoe = activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g));
-    if (!shoe) return null;
-    const shoeText = resolveGarmentMetadataText(shoe);
-    const spec = normalizeSlipOnFootwearSpec(
-      normalizeFlatFootwearSpec(resolveFootwearSpec(shoe), shoeText),
+  const activeShoe = useMemo(
+    () => activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g)),
+    [activeGarments, isGarmentVisible]
+  );
+  const shoeLayout = useShoePhotoLayout(activeShoe?.url);
+  const activeShoeSpec = useMemo(() => {
+    if (!activeShoe) return null;
+    const shoeText = resolveGarmentMetadataText(activeShoe);
+    return normalizeFootwearSpecWithLayout(
+      normalizeSlipOnFootwearSpec(
+        normalizeFlatFootwearSpec(resolveFootwearSpec(activeShoe), shoeText),
+        shoeText
+      ),
+      shoeLayout,
       shoeText
     );
-    return computeFootPose(isMale, spec.heelHeight, spec.soleThickness);
-  }, [activeGarments, isGarmentVisible, isMale]);
+  }, [activeShoe, shoeLayout]);
+
+  // Worn footwear drives the foot pose (heels) and lifts the whole figure off the floor
+  const footPose = useMemo(() => {
+    if (!activeShoeSpec) return null;
+    return computeFootPose(isMale, activeShoeSpec.heelHeight, activeShoeSpec.soleThickness);
+  }, [activeShoeSpec, isMale]);
 
   const hasOuterwear = useMemo(() => {
     return activeGarments.some((g) => g.slot === 'outerwear' && isGarmentVisible(g));
@@ -753,7 +764,7 @@ export default function DressingRoom3D({
         if (g.slot === 'dress') {
           minY = resolveGarmentLength({ garment: g, garmentText: txt, slot: 'dress', isMale })?.yBottom ?? 0.48;
         } else {
-          const isSkirt = hasUnicodeTerm(txt, RE_DRESSING_SKIRT);
+          const isSkirt = hasUnicodeTerm(txt, RE_SKIRT_TERMS);
           minY = resolveBottomLength({ garment: g, garmentText: txt, isMale, isSkirt })?.yBottom ?? (isSkirt ? 0.45 : 0.10);
         }
         if (minY < bottomMinY) bottomMinY = minY;
@@ -762,14 +773,6 @@ export default function DressingRoom3D({
     const hasHoodedGarment = activeGarments.some(
       (g) => isGarmentVisible(g) && isGarmentItemHooded(g)
     );
-    const activeShoe = activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g));
-    const activeShoeText = activeShoe ? resolveGarmentMetadataText(activeShoe) : '';
-    const shoeSpec = activeShoe
-      ? normalizeSlipOnFootwearSpec(
-          normalizeFlatFootwearSpec(resolveFootwearSpec(activeShoe), activeShoeText),
-          activeShoeText
-        )
-      : null;
 
     const activeGloves = activeGarments.find((g) => g.slot === 'gloves' && isGarmentVisible(g));
     const gloveSpec = activeGloves ? resolveGloveSpec(activeGloves) : null;
@@ -784,17 +787,17 @@ export default function DressingRoom3D({
       hasGloves: visibleSlots.has('gloves'),
       gloveStyle: gloveSpec?.style || 'regular',
       gloveCuffY: gloveSpec ? Math.min(isMale ? 1.22 : 1.16, gloveWristY + gloveSpec.cuffLengthM) : undefined,
-      shoeKind: shoeSpec?.kind || null,
-      shoePeepToe: Boolean(shoeSpec?.isPeepToe),
-      shoeSlingback: Boolean(shoeSpec?.isSlingback),
+      shoeKind: activeShoeSpec?.kind || null,
+      shoePeepToe: Boolean(activeShoeSpec?.isPeepToe),
+      shoeSlingback: Boolean(activeShoeSpec?.isSlingback),
       hasHeadwear: visibleSlots.has('headwear'),
       hasHoodOn: Boolean(hasHoodedGarment && hoodMode === 'on'),
       isSleeveless,
       isStrapless,
       bottomMinY: Number.isFinite(bottomMinY) ? bottomMinY : undefined,
-      shoeCollar: shoeSpec?.collar || 0.128,
+      shoeCollar: activeShoeSpec?.collar || 0.128,
     };
-  }, [activeGarments, isGarmentVisible, hoodMode, isMale]);
+  }, [activeGarments, isGarmentVisible, hoodMode, isMale, activeShoeSpec]);
 
   const hasHoodedGarment = useMemo(
     () => activeGarments.some((g) => isGarmentVisible(g) && isGarmentItemHooded(g)),

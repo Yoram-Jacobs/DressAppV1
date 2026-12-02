@@ -1,52 +1,12 @@
 import { BufferAttribute, CanvasTexture, SRGBColorSpace, ClampToEdgeWrapping } from 'three';
+import {
+  DEFAULT_TORSO_FEMALE as TORSO_PROFILE_FEMALE,
+  DEFAULT_TORSO_MALE as TORSO_PROFILE_MALE,
+  DEFAULT_LEG_FEMALE as LEG_PROFILE_FEMALE,
+  DEFAULT_LEG_MALE as LEG_PROFILE_MALE,
+} from '@/lib/garmentBuilder3D';
 
-// ─── Anatomical Profiles Extracted from Canonical Avatar 3D Meshes ───
-export const TORSO_PROFILE_FEMALE = [
-  { y: 1.46, rx: 0.125, cz: 0.030, rz: 0.082, rzFront: 0.082, rzBack: 0.075 },
-  { y: 1.42, rx: 0.192, cz: 0.015, rz: 0.078, rzFront: 0.082, rzBack: 0.072 },
-  { y: 1.36, rx: 0.215, cz: 0.020, rz: 0.104, rzFront: 0.112, rzBack: 0.090 },
-  { y: 1.25, rx: 0.210, cz: 0.052, rz: 0.130, rzFront: 0.136, rzBack: 0.114 },
-  { y: 1.15, rx: 0.174, cz: 0.054, rz: 0.118, rzFront: 0.128, rzBack: 0.094 },
-  { y: 1.05, rx: 0.146, cz: 0.052, rz: 0.110, rzFront: 0.116, rzBack: 0.095 },
-  { y: 0.95, rx: 0.172, cz: 0.024, rz: 0.128, rzFront: 0.138, rzBack: 0.120 },
-  { y: 0.82, rx: 0.188, cz: 0.016, rz: 0.118, rzFront: 0.124, rzBack: 0.114 },
-  { y: 0.65, rx: 0.186, cz: 0.032, rz: 0.108, rzFront: 0.112, rzBack: 0.100 },
-];
-
-export const TORSO_PROFILE_MALE = [
-  { y: 1.52, rx: 0.145, cz: 0.016, rz: 0.088, rzFront: 0.085, rzBack: 0.082 },
-  { y: 1.48, rx: 0.220, cz: 0.008, rz: 0.098, rzFront: 0.096, rzBack: 0.096 },
-  { y: 1.42, rx: 0.235, cz: 0.013, rz: 0.122, rzFront: 0.124, rzBack: 0.122 },
-  { y: 1.30, rx: 0.215, cz: 0.027, rz: 0.140, rzFront: 0.142, rzBack: 0.138 },
-  { y: 1.18, rx: 0.178, cz: 0.036, rz: 0.116, rzFront: 0.118, rzBack: 0.112 },
-  { y: 1.08, rx: 0.148, cz: 0.044, rz: 0.106, rzFront: 0.106, rzBack: 0.106 },
-  { y: 0.96, rx: 0.172, cz: 0.025, rz: 0.128, rzFront: 0.128, rzBack: 0.128 },
-  { y: 0.86, rx: 0.184, cz: 0.018, rz: 0.116, rzFront: 0.116, rzBack: 0.116 },
-  { y: 0.70, rx: 0.188, cz: 0.028, rz: 0.110, rzFront: 0.110, rzBack: 0.106 },
-];
-
-export const LEG_PROFILE_FEMALE = [
-  { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.102, rzBack: 0.100 },
-  { y: 0.75, cx: 0.101, r: 0.087, cz: 0.032, rzFront: 0.086, rzBack: 0.086 },
-  { y: 0.65, cx: 0.115, r: 0.068, cz: 0.040, rzFront: 0.074, rzBack: 0.074 },
-  { y: 0.50, cx: 0.129, r: 0.058, cz: 0.036, rzFront: 0.062, rzBack: 0.062 },
-  { y: 0.40, cx: 0.148, r: 0.060, cz: 0.003, rzFront: 0.059, rzBack: 0.059 },
-  { y: 0.30, cx: 0.155, r: 0.053, cz: 0.010, rzFront: 0.054, rzBack: 0.054 },
-  { y: 0.20, cx: 0.166, r: 0.033, cz: 0.021, rzFront: 0.038, rzBack: 0.038 },
-  { y: 0.10, cx: 0.167, r: 0.028, cz: 0.035, rzFront: 0.042, rzBack: 0.042 },
-];
-
-export const LEG_PROFILE_MALE = [
-  { y: 0.86, cx: 0.094, r: 0.090, cz: 0.018, rzFront: 0.114, rzBack: 0.112 },
-  { y: 0.78, cx: 0.098, r: 0.090, cz: 0.036, rzFront: 0.092, rzBack: 0.092 },
-  { y: 0.70, cx: 0.105, r: 0.082, cz: 0.040, rzFront: 0.086, rzBack: 0.086 },
-  { y: 0.58, cx: 0.115, r: 0.061, cz: 0.029, rzFront: 0.073, rzBack: 0.073 },
-  { y: 0.50, cx: 0.133, r: 0.058, cz: 0.000, rzFront: 0.072, rzBack: 0.072 },
-  { y: 0.40, cx: 0.142, r: 0.066, cz: -0.022, rzFront: 0.062, rzBack: 0.062 },
-  { y: 0.30, cx: 0.144, r: 0.059, cz: -0.025, rzFront: 0.052, rzBack: 0.052 },
-  { y: 0.20, cx: 0.149, r: 0.036, cz: -0.023, rzFront: 0.039, rzBack: 0.039 },
-  { y: 0.10, cx: 0.144, r: 0.034, cz: -0.004, rzFront: 0.050, rzBack: 0.050 },
-];
+export { TORSO_PROFILE_FEMALE, TORSO_PROFILE_MALE, LEG_PROFILE_FEMALE, LEG_PROFILE_MALE };
 
 function interpolateProfile(profile, y) {
   if (!Array.isArray(profile) || profile.length === 0) return { y, cz: 0 };
