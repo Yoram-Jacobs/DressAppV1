@@ -5182,6 +5182,8 @@ export default function AddItem() {
                     disabled={isUrlLoading}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !isUrlLoading) {
+                        if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
+                        e.preventDefault();
                         handleUrlUpload(urlInput);
                       }
                     }}
@@ -5755,6 +5757,7 @@ export default function AddItem() {
                             onChange={(e) => setImportUrl(e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" && importUrl.trim() && !isExtracting) {
+                                if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
                                 e.preventDefault();
                                 handleExtractReceipt();
                               }
@@ -7716,6 +7719,7 @@ function TagsEditor({ idPrefix, items, onChange, disabled }) {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
+                if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
                 e.preventDefault();
                 add();
               }

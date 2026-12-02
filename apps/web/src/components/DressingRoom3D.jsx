@@ -1090,8 +1090,8 @@ export default function DressingRoom3D({
                 {/* Active Outfit Garments Worn in 3D Anatomical Fit (ordered strictly innermost to outermost) */}
                 {(() => {
                   const slotCounts = {};
-                  return [...activeGarments]
-                    .sort((a, b) => resolveGarmentRenderOrder(a.slot, a.name || a.title) - resolveGarmentRenderOrder(b.slot, b.name || b.title))
+                  return activeGarments
+                    .toSorted((a, b) => resolveGarmentRenderOrder(a.slot, a.name || a.title) - resolveGarmentRenderOrder(b.slot, b.name || b.title))
                     .map((garment) => {
                       const isVisible = isGarmentVisible(garment);
                       const itemIsHooded = isGarmentItemHooded(garment);

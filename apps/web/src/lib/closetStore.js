@@ -448,7 +448,7 @@ export const closetStore = {
 
   /** Bulk replace — used by the page after a filtered/semantic search. */
   replaceAll(items, total) {
-    const sorted = (items || []).filter(Boolean).slice().sort(_byCreatedDesc);
+    const sorted = (items || []).filter(Boolean).toSorted(_byCreatedDesc);
     const now = Date.now();
     _set({
       items: sorted,

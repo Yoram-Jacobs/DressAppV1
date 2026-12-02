@@ -149,7 +149,7 @@ const _initialProgress = {
   },
 };
 
-let _progressState = JSON.parse(JSON.stringify(_initialProgress));
+let _progressState = structuredClone(_initialProgress);
 const _progressListeners = new Set();
 function _notifyProgress() {
   _progressListeners.forEach((fn) => {
@@ -191,7 +191,7 @@ export const marketplaceProgress = {
     });
     _streamControllers.browse = null;
     _streamControllers.backfill = null;
-    _progressState = JSON.parse(JSON.stringify(_initialProgress));
+    _progressState = structuredClone(_initialProgress);
     _notifyProgress();
   },
 

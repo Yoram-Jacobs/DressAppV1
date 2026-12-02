@@ -956,7 +956,7 @@ export function analyzeFootwearCutout(croppedAlpha, cropW, cropH) {
 
   let splitX = valleyX;
   if (splitGapMidpoints.length >= 2) {
-    const sorted = [...splitGapMidpoints].sort((a, b) => a - b);
+    const sorted = splitGapMidpoints.toSorted((a, b) => a - b);
     const medianGap = sorted[Math.floor(sorted.length * 0.5)];
     splitX = Math.round(0.65 * medianGap + 0.35 * valleyX);
   }
@@ -1742,8 +1742,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
       16
     );
     const torsoL = torsoR
-      .slice()
-      .reverse()
+      .toReversed()
       .map(([px, py]) => [2.0 * x0 - px, py]);
     const polys = [[...torsoR, ...hemCurve, ...torsoL]];
 
@@ -1886,8 +1885,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
       )
     );
     const ptsL = ptsR
-      .slice()
-      .reverse()
+      .toReversed()
       .map(([px, py]) => [2.0 * x0 - px, py]);
     return [...ptsR, ...ptsL];
   };
@@ -1926,8 +1924,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
       14
     );
     const ptsL = ptsR
-      .slice()
-      .reverse()
+      .toReversed()
       .map(([px, py]) => [2.0 * x0 - px, py]);
     return [...ptsR, ...hemCurve, ...ptsL];
   };

@@ -330,7 +330,7 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
   let overlappedSplit = false;
   if (substantialRuns.length >= 2) {
     // Take the two largest horizontal runs as the pair.
-    const sortedBySize = [...substantialRuns].sort(
+    const sortedBySize = substantialRuns.toSorted(
       (a, b) => computeRunPixels(b[0], b[1]) - computeRunPixels(a[0], a[1])
     );
     const two = sortedBySize.slice(0, 2).sort((a, b) => a[0] - b[0]);

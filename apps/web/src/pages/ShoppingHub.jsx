@@ -704,6 +704,7 @@ export default function ShoppingHub() {
               onChange={(e) => setCurrentUrl(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
+                  if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
                   e.preventDefault();
                   handleAddressBarSubmit();
                 }

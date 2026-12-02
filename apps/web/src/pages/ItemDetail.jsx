@@ -424,7 +424,11 @@ function ChipList({ value, onChange, placeholder, disabled, testidPrefix }) {
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') { e.preventDefault(); add(); }
+          if (e.key === 'Enter') {
+            if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
+            e.preventDefault();
+            add();
+          }
         }}
         placeholder={placeholder}
         disabled={disabled}
@@ -3136,6 +3140,7 @@ export default function ItemDetail() {
                     onChange={(e) => setReanalyzePrompt(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
+                        if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
                         e.preventDefault();
                         onSendReanalyzePrompt();
                       }

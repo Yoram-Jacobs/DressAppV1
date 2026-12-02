@@ -103,14 +103,14 @@ function smoothstep(e0, e1, x) {
 
 function median(arr) {
   if (!arr || !arr.length) return 0;
-  const s = [...arr].sort((a, b) => a - b);
+  const s = arr.toSorted((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) * 0.5;
 }
 
 function percentile(arr, q) {
   if (!arr || !arr.length) return 0;
-  const s = [...arr].sort((a, b) => a - b);
+  const s = arr.toSorted((a, b) => a - b);
   const idx = clamp((s.length - 1) * q, 0, s.length - 1);
   const lo = Math.floor(idx);
   const hi = Math.ceil(idx);
@@ -603,7 +603,7 @@ export function extractApparelSilhouetteProfile({
     for (let k = Math.floor(hRows * 0.55); k <= Math.floor(hRows * 0.90); k++) {
       const runs = runsByRow[jTop + k] || [];
       if (runs.length >= 2) {
-        const sorted = [...runs].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+        const sorted = runs.toSorted((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
         legWidths.push(0.5 * ((sorted[0][1] - sorted[0][0]) + (sorted[1][1] - sorted[1][0])) * cosTilt);
       } else if (runs.length === 1) {
         legWidths.push(0.46 * (runs[0][1] - runs[0][0]) * cosTilt);

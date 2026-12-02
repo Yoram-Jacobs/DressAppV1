@@ -413,19 +413,32 @@ img {
 }
 
 /* --- PREMIUM SCROLLBAR --- */
-::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+* {
+  --scrollbar-thumb: var(--primary-color);
+  --scrollbar-track: var(--light-bg);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
 }
 
-::-webkit-scrollbar-track {
-  background: var(--light-bg);
-  border-radius: 20px;
-}
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
 
-::-webkit-scrollbar-thumb {
-  background: var(--primary-color);
-  border-radius: 20px;
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 20px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 20px;
+  }
 }
 
 /* --- PAYPAL BUTTONS OVERLAY PREVENTION --- */

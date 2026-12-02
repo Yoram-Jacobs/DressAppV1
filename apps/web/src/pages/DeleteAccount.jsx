@@ -197,6 +197,7 @@ export default function DeleteAccount() {
                       id="delete-email"
                       type="email"
                       value={userEmail}
+                      autoComplete="username"
                       disabled
                       className="rounded-xl bg-muted text-muted-foreground text-xs"
                     />
@@ -211,6 +212,7 @@ export default function DeleteAccount() {
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
                       placeholder={t('profile.enterPasswordPlaceholder', { defaultValue: 'Enter your password' })}
                       className="rounded-xl text-xs bg-card focus-visible:ring-ring focus-visible:ring-2"
                       required
