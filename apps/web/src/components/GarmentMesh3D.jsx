@@ -487,16 +487,318 @@ function dilateCanvasEdges(canvas, passes = 6) {
 }
 
 /**
- * Synthesizes the clean back fabric canvas from the front garment canvas:
- *   - Preserves base fabric colors, lighting gradients, and repeating patterns
- *     (stripes, plaid, herringbone, houndstooth, knit weave).
- *   - Bridges over center closures (zipper tracks, zipper pulls, button plackets, drawstrings).
- *   - Excludes and inpaints asymmetric breast pockets, pocket flaps, and front logos.
- *   - Excludes and inpaints chest/torso graphic prints, slogans, decals, and artwork.
- *   - Restores authentic high-frequency fabric grain/weave so the back sheet looks
- *     like real woven cloth, not flat blur.
+ * Classifies how front-to-back fabric synthesis should treat pattern, wash, and material attributes.
  */
-export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1') {
+export function resolveBackSynthesisProfile({ garmentText = '', rawSlot = 'top', patternLabel = '' } = {}) {
+  const cleanPattern = String(patternLabel || '').toLowerCase().trim();
+  const isExplicitPattern =
+    (Boolean(cleanPattern) && !/^(solid|plain|—|-|none|חלק|אחיד)$/i.test(cleanPattern)) ||
+    /(?:^|[^\p{L}\p{N}])(?:striped?|plaid|check(?:ed|ered)?|gingham|tartan|floral|polka|dots?|leopard|zebra|camo(?:uflage)?|paisley|houndstooth|herringbone|argyle|tie[- ]?dye|ombre|gradient|washed|stonewash|distressed|acid[- ]?wash|whisker(?:ed)?|marbled|mottled|heather|jacquard|פסים|משובץ|משבצות|פרחוני|מנוקד|נקודות|מנומר|הסוואה|משופשף|שטיפה|אומברה)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
+
+  const isWashedMaterial =
+    /(?:^|[^\p{L}\p{N}])(?:denim|jeans?|chambray|washed|stonewash|acid[- ]?wash|distressed|whisker(?:ed)?|corduroy|velvet|suede|tie[- ]?dye|ombre|ג['’׳]?ינס|דנים|שטיפה|משופשף|קורדורוי|קטיפה|זמש|אומברה)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
+
+  const isTexturedWeave =
+    /(?:^|[^\p{L}\p{N}])(?:tweed|boucle|herringbone|knitted?|knit|crochet|lace|sequin|linen|canvas|cable|ribbed|טוויד|סרוג|סריג|תחרה|פשתן)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
+
+  let mode = 'auto';
+  if (rawSlot === 'bottom' && (isWashedMaterial || isExplicitPattern)) mode = 'wash_bottom';
+  else if (isWashedMaterial) mode = 'wash_garment';
+  else if (isExplicitPattern) mode = 'pattern';
+
+  return {
+    mode,
+    rawSlot,
+    isExplicitPattern,
+    isWashedMaterial,
+    isTexturedWeave,
+    preserveSurface: Boolean(isExplicitPattern || isWashedMaterial || isTexturedWeave),
+  };
+}
+
+/**
+ * Detects smooth multi-tone fabric washes (e.g. washed indigo denim thighs/knees, ombre fades)
+ * directly from front cutout pixels so garments lacking explicit wash tags still keep their wash.
+ */
+export function detectSmoothWashPattern(data, w, h) {
+  if (!data || w < 16 || h < 16) return false;
+  let yTop = -1;
+  let yBottom = -1;
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      if (data[rowOff + x * 4 + 3] >= 96) {
+        if (yTop < 0) yTop = y;
+        yBottom = y;
+        break;
+      }
+    }
+  }
+  if (yTop < 0 || yBottom - yTop < 16) return false;
+
+  const oh = yBottom - yTop + 1;
+  const yStart = Math.min(yBottom, yTop + Math.floor(oh * 0.34));
+  const yEnd = Math.min(yBottom, yTop + Math.floor(oh * 0.88));
+  const strideY = Math.max(2, Math.floor((yEnd - yStart + 1) / 28));
+  let washRows = 0;
+  let scannedRows = 0;
+
+  for (let y = yStart; y <= yEnd; y += strideY) {
+    const rowOff = y * w * 4;
+    const runs = [];
+    let inRun = false;
+    let rStart = 0;
+    for (let x = 0; x < w; x++) {
+      if (data[rowOff + x * 4 + 3] >= 96) {
+        if (!inRun) {
+          inRun = true;
+          rStart = x;
+        }
+      } else if (inRun) {
+        inRun = false;
+        runs.push([rStart, x - 1]);
+      }
+    }
+    if (inRun) runs.push([rStart, w - 1]);
+
+    for (const [xMin, xMax] of runs) {
+      const span = xMax - xMin + 1;
+      if (span < 18) continue;
+
+      let eR = 0, eG = 0, eB = 0, eN = 0;
+      const eL = Math.max(1, Math.floor(span * 0.12));
+      const eRStart = Math.min(span - 1, Math.floor(span * 0.88));
+      for (let i = Math.floor(span * 0.02); i < span; i++) {
+        if (i >= eL && i < eRStart) continue;
+        if (i > Math.floor(span * 0.98)) break;
+        const o = rowOff + (xMin + i) * 4;
+        if (data[o + 3] >= 96) {
+          eR += data[o]; eG += data[o + 1]; eB += data[o + 2]; eN++;
+        }
+      }
+
+      let mR = 0, mG = 0, mB = 0, mN = 0;
+      const mStart = Math.floor(span * 0.30);
+      const mEnd = Math.ceil(span * 0.70);
+      let jumpSum = 0;
+      let jumpN = 0;
+      let prevLum = -1;
+      for (let i = mStart; i <= mEnd; i += 2) {
+        const o = rowOff + (xMin + i) * 4;
+        if (data[o + 3] >= 96) {
+          const r = data[o], g = data[o + 1], b = data[o + 2];
+          mR += r; mG += g; mB += b; mN++;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (prevLum >= 0) {
+            jumpSum += Math.abs(lum - prevLum);
+            jumpN++;
+          }
+          prevLum = lum;
+        }
+      }
+
+      if (eN >= 2 && mN >= 4) {
+        scannedRows++;
+        const dWash = Math.hypot(
+          mR / mN - eR / eN,
+          mG / mN - eG / eN,
+          mB / mN - eB / eN
+        );
+        const avgJump = jumpN > 0 ? jumpSum / jumpN : 0;
+        if (dWash >= 13 && avgJump < 12) {
+          washRows++;
+        }
+      }
+    }
+  }
+
+  return scannedRows >= 6 && (washRows / scannedRows) >= 0.35;
+}
+
+/**
+ * Reconstructs clean back-view fabric data for washed/denim/gradient garments:
+ *   - Keeps authentic washed pattern, thigh/knee fades, color gradients, and weave grain.
+ *   - Smoothly removes front-only hardware (zipper fly, waistband button, front placket, rivets).
+ */
+export function synthesizeWashedBackData(data, w, h, rawSlot = 'bottom') {
+  if (!data || w < 12 || h < 12) return data;
+
+  let yTop = -1;
+  let yBottom = -1;
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      if (data[rowOff + x * 4 + 3] >= 96) {
+        if (yTop < 0) yTop = y;
+        yBottom = y;
+        break;
+      }
+    }
+  }
+  if (yTop < 0 || yBottom - yTop < 12) return data;
+  const opaqueH = yBottom - yTop + 1;
+
+  const findRowRuns = (rowOff) => {
+    const runs = [];
+    let inRun = false;
+    let rStart = 0;
+    for (let x = 0; x < w; x++) {
+      if (data[rowOff + x * 4 + 3] >= 96) {
+        if (!inRun) {
+          inRun = true;
+          rStart = x;
+        }
+      } else if (inRun) {
+        inRun = false;
+        runs.push([rStart, x - 1]);
+      }
+    }
+    if (inRun) runs.push([rStart, w - 1]);
+    return runs;
+  };
+
+  const bridgeCenterWithFlankGrain = (rowOff, xMin, xMax, uL, uR, y) => {
+    const span = xMax - xMin + 1;
+    if (span < 16) return;
+    const iL = Math.max(1, Math.floor(uL * span));
+    const iR = Math.min(span - 2, Math.ceil(uR * span));
+    if (iR <= iL + 2) return;
+
+    const flStart = Math.max(0, Math.floor((uL - 0.16) * span));
+    const flEnd = Math.max(flStart + 1, Math.floor((uL - 0.015) * span));
+    const frStart = Math.min(span - 1, Math.ceil((uR + 0.015) * span));
+    const frEnd = Math.min(span, Math.ceil((uR + 0.16) * span));
+
+    const lPx = [];
+    let lSumR = 0, lSumG = 0, lSumB = 0;
+    for (let i = flStart; i < flEnd; i++) {
+      const o = rowOff + (xMin + i) * 4;
+      if (data[o + 3] >= 96) {
+        const px = [data[o], data[o + 1], data[o + 2]];
+        lPx.push(px);
+        lSumR += px[0]; lSumG += px[1]; lSumB += px[2];
+      }
+    }
+
+    const rPx = [];
+    let rSumR = 0, rSumG = 0, rSumB = 0;
+    for (let i = frStart; i < frEnd; i++) {
+      const o = rowOff + (xMin + i) * 4;
+      if (data[o + 3] >= 96) {
+        const px = [data[o], data[o + 1], data[o + 2]];
+        rPx.push(px);
+        rSumR += px[0]; rSumG += px[1]; rSumB += px[2];
+      }
+    }
+    if (lPx.length === 0 && rPx.length === 0) return;
+
+    const cL = lPx.length > 0
+      ? [lSumR / lPx.length, lSumG / lPx.length, lSumB / lPx.length]
+      : [rSumR / rPx.length, rSumG / rPx.length, rSumB / rPx.length];
+    const cR = rPx.length > 0
+      ? [rSumR / rPx.length, rSumG / rPx.length, rSumB / rPx.length]
+      : cL;
+
+    const grainPool = [...lPx, ...rPx];
+    const feather = 3;
+    const fStart = Math.max(0, iL - feather);
+    const fEnd = Math.min(span - 1, iR + feather);
+    for (let i = fStart; i <= fEnd; i++) {
+      const o = rowOff + (xMin + i) * 4;
+      if (data[o + 3] < 96) continue;
+      const t = (i - iL) / Math.max(1, iR - iL);
+      const tc = Math.max(0, Math.min(1, t));
+      const s = tc * tc * (3 - 2 * tc);
+      const baseR = (1 - s) * cL[0] + s * cR[0];
+      const baseG = (1 - s) * cL[1] + s * cR[1];
+      const baseB = (1 - s) * cL[2] + s * cR[2];
+
+      const gSample = grainPool[(i + y * 5) % grainPool.length];
+      const gMean = s < 0.5 ? cL : cR;
+      const synR = baseR + (gSample[0] - gMean[0]) * 0.72;
+      const synG = baseG + (gSample[1] - gMean[1]) * 0.72;
+      const synB = baseB + (gSample[2] - gMean[2]) * 0.72;
+
+      let alphaBlend = 1;
+      if (i < iL) alphaBlend = 1 - (iL - i) / (feather + 1);
+      else if (i > iR) alphaBlend = 1 - (i - iR) / (feather + 1);
+
+      data[o] = Math.max(0, Math.min(255, Math.round(data[o] * (1 - alphaBlend) + synR * alphaBlend)));
+      data[o + 1] = Math.max(0, Math.min(255, Math.round(data[o + 1] * (1 - alphaBlend) + synG * alphaBlend)));
+      data[o + 2] = Math.max(0, Math.min(255, Math.round(data[o + 2] * (1 - alphaBlend) + synB * alphaBlend)));
+    }
+  };
+
+  if (rawSlot === 'bottom') {
+    const yFlyEnd = Math.min(yBottom, yTop + Math.floor(opaqueH * 0.34));
+    const yPocketEnd = Math.min(yBottom, yTop + Math.floor(opaqueH * 0.24));
+    for (let y = yTop; y <= yBottom; y++) {
+      const rowOff = y * w * 4;
+      const runs = findRowRuns(rowOff);
+      for (const [xMin, xMax] of runs) {
+        if (y <= yFlyEnd && xMin <= w * 0.42 && xMax >= w * 0.58) {
+          const tFly = (y - yTop) / Math.max(1, yFlyEnd - yTop);
+          const flyHalf = 0.125 * (1 - 0.42 * tFly);
+          bridgeCenterWithFlankGrain(rowOff, xMin, xMax, 0.5 - flyHalf, 0.5 + flyHalf, y);
+        }
+        // Suppress bright metallic rivets/hangtags in top front pocket corners without disturbing denim wash
+        if (y <= yPocketEnd && (xMax - xMin) >= 24) {
+          const span = xMax - xMin + 1;
+          let sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+          for (let i = Math.floor(span * 0.10); i <= Math.ceil(span * 0.90); i += 3) {
+            const o = rowOff + (xMin + i) * 4;
+            if (data[o + 3] >= 96) {
+              sumR += data[o]; sumG += data[o + 1]; sumB += data[o + 2]; cnt++;
+            }
+          }
+          if (cnt >= 6) {
+            const meanR = sumR / cnt, meanG = sumG / cnt, meanB = sumB / cnt;
+            for (let i = 2; i < span - 2; i++) {
+              const o = rowOff + (xMin + i) * 4;
+              if (data[o + 3] < 96) continue;
+              const dRow = Math.hypot(data[o] - meanR, data[o + 1] - meanG, data[o + 2] - meanB);
+              if (dRow > 68) {
+                const refI = i < span * 0.5 ? Math.max(2, i - 6) : Math.min(span - 3, i + 6);
+                const ro = rowOff + (xMin + refI) * 4;
+                if (data[ro + 3] >= 96 && Math.hypot(data[ro] - meanR, data[ro + 1] - meanG, data[ro + 2] - meanB) <= 45) {
+                  data[o] = data[ro];
+                  data[o + 1] = data[ro + 1];
+                  data[o + 2] = data[ro + 2];
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    return data;
+  }
+
+  // Washed / denim top, jacket, or dress: bridge center placket & inner neck notch while keeping wash fades
+  const yNeckEnd = yTop + Math.floor(opaqueH * 0.16);
+  for (let y = yTop; y <= yBottom; y++) {
+    const rowOff = y * w * 4;
+    const runs = findRowRuns(rowOff);
+    for (const [xMin, xMax] of runs) {
+      if (xMin <= w * 0.42 && xMax >= w * 0.58) {
+        const halfW = y <= yNeckEnd ? 0.11 : 0.08;
+        bridgeCenterWithFlankGrain(rowOff, xMin, xMax, 0.5 - halfW, 0.5 + halfW, y);
+      }
+    }
+  }
+  return data;
+}
+
+/**
+ * Synthesizes the clean back fabric canvas from the front garment canvas:
+ *   - Preserves base fabric colors, washed denim fades, lighting gradients, and repeating
+ *     patterns (stripes, plaid, herringbone, houndstooth, knit weave).
+ *   - Bridges over center closures (zipper tracks, zipper pulls, button plackets, fly seams).
+ *   - Excludes and inpaints front-only logos, graphic prints, and pocket hardware.
+ *   - Restores authentic high-frequency fabric grain/weave so the back sheet looks
+ *     like real woven cloth rather than a flat solid fill.
+ */
+export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1', options = {}) {
   if (!frontCanvas || typeof document === 'undefined') return frontCanvas;
   const W = frontCanvas.width;
   const H = frontCanvas.height;
@@ -507,77 +809,87 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
   try {
     ctx.drawImage(frontCanvas, 0, 0);
     const imgData = ctx.getImageData(0, 0, W, H);
+    const profile = options?.preserveSurface !== undefined
+      ? options
+      : resolveBackSynthesisProfile(options);
+    const hasSmoothWash = detectSmoothWashPattern(imgData.data, W, H);
+
+    if (profile.mode === 'wash_bottom' || profile.mode === 'wash_garment' || (profile.rawSlot === 'bottom' && hasSmoothWash)) {
+      synthesizeWashedBackData(imgData.data, W, H, profile.rawSlot || 'bottom');
+      ctx.putImageData(imgData, 0, 0);
+      return out;
+    }
+
     synthesizeBackFabricData(imgData.data, W, H);
 
     // Second-pass solid/heather cloth cleanup:
-    // On dark or solid garments (e.g. charcoal blazers, solid coats/shirts), front lapels,
-    // buttons, and pocket flaps have low absolute RGB delta and can survive flank-thresholding.
-    // When the core fabric has low variance (not an all-over stripe/plaid/floral print),
-    // smoothly reconstruct interior back cloth from per-row solid median + subtle weave grain.
-    const px = imgData.data;
-    const x0 = Math.floor(W * 0.22);
-    const x1 = Math.ceil(W * 0.78);
-    const y0 = Math.floor(H * 0.20);
-    const y1 = Math.ceil(H * 0.85);
-    const rSamples = [];
-    const gSamples = [];
-    const bSamples = [];
-    const step = Math.max(1, Math.floor(Math.min(W, H) / 64));
-    for (let cy = y0; cy < y1; cy += step) {
-      const rowOff = cy * W * 4;
-      for (let cx = x0; cx < x1; cx += step) {
-        const o = rowOff + cx * 4;
-        if (px[o + 3] >= 200) {
-          rSamples.push(px[o]);
-          gSamples.push(px[o + 1]);
-          bSamples.push(px[o + 2]);
+    // On plain dark/solid garments (e.g. charcoal blazers, solid coats/shirts) where NO wash,
+    // pattern, or textured weave exists, front lapels/buttons can survive flank-thresholding.
+    if (!profile.preserveSurface && !hasSmoothWash) {
+      const px = imgData.data;
+      const x0 = Math.floor(W * 0.22);
+      const x1 = Math.ceil(W * 0.78);
+      const y0 = Math.floor(H * 0.20);
+      const y1 = Math.ceil(H * 0.85);
+      const rSamples = [];
+      const gSamples = [];
+      const bSamples = [];
+      const step = Math.max(1, Math.floor(Math.min(W, H) / 64));
+      for (let cy = y0; cy < y1; cy += step) {
+        const rowOff = cy * W * 4;
+        for (let cx = x0; cx < x1; cx += step) {
+          const o = rowOff + cx * 4;
+          if (px[o + 3] >= 200) {
+            rSamples.push(px[o]);
+            gSamples.push(px[o + 1]);
+            bSamples.push(px[o + 2]);
+          }
         }
       }
-    }
-    if (rSamples.length >= 24) {
-      const median = (arr) => {
-        const s = arr.slice().sort((a, b) => a - b);
-        return s[Math.floor(s.length / 2)];
-      };
-      const medR = median(rSamples);
-      const medG = median(gSamples);
-      const medB = median(bSamples);
-      let madSum = 0;
-      for (let k = 0; k < rSamples.length; k++) {
-        madSum += Math.abs(rSamples[k] - medR) + Math.abs(gSamples[k] - medG) + Math.abs(bSamples[k] - medB);
-      }
-      const mad = madSum / (rSamples.length * 3);
-      // Solid, twill, wool, denim, or subtle heather cloth (keeps stripes/plaid/prints intact)
-      if (mad < 18) {
-        for (let cy = 0; cy < H; cy++) {
-          const rowOff = cy * W * 4;
-          let rowR = 0;
-          let rowG = 0;
-          let rowB = 0;
-          let rowN = 0;
-          for (let cx = x0; cx < x1; cx += 2) {
-            const o = rowOff + cx * 4;
-            if (px[o + 3] >= 200) {
-              const d = Math.abs(px[o] - medR) + Math.abs(px[o + 1] - medG) + Math.abs(px[o + 2] - medB);
-              if (d <= 48) {
-                rowR += px[o];
-                rowG += px[o + 1];
-                rowB += px[o + 2];
-                rowN++;
+      if (rSamples.length >= 24) {
+        const median = (arr) => {
+          const s = arr.slice().sort((a, b) => a - b);
+          return s[Math.floor(s.length / 2)];
+        };
+        const medR = median(rSamples);
+        const medG = median(gSamples);
+        const medB = median(bSamples);
+        let madSum = 0;
+        for (let k = 0; k < rSamples.length; k++) {
+          madSum += Math.abs(rSamples[k] - medR) + Math.abs(gSamples[k] - medG) + Math.abs(bSamples[k] - medB);
+        }
+        const mad = madSum / (rSamples.length * 3);
+        if (mad < 14) {
+          for (let cy = 0; cy < H; cy++) {
+            const rowOff = cy * W * 4;
+            let rowR = 0;
+            let rowG = 0;
+            let rowB = 0;
+            let rowN = 0;
+            for (let cx = x0; cx < x1; cx += 2) {
+              const o = rowOff + cx * 4;
+              if (px[o + 3] >= 200) {
+                const d = Math.abs(px[o] - medR) + Math.abs(px[o + 1] - medG) + Math.abs(px[o + 2] - medB);
+                if (d <= 42) {
+                  rowR += px[o];
+                  rowG += px[o + 1];
+                  rowB += px[o + 2];
+                  rowN++;
+                }
               }
             }
-          }
-          const baseR = rowN >= 8 ? (rowR / rowN) * 0.55 + medR * 0.45 : medR;
-          const baseG = rowN >= 8 ? (rowG / rowN) * 0.55 + medG * 0.45 : medG;
-          const baseB = rowN >= 8 ? (rowB / rowN) * 0.55 + medB * 0.45 : medB;
-          const vShade = 1.0 - 0.06 * Math.abs(cy / Math.max(1, H - 1) - 0.45);
-          for (let cx = 0; cx < W; cx++) {
-            const o = rowOff + cx * 4;
-            if (px[o + 3] >= 96) {
-              const weave = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
-              px[o] = Math.max(0, Math.min(255, Math.round(baseR * vShade + weave)));
-              px[o + 1] = Math.max(0, Math.min(255, Math.round(baseG * vShade + weave)));
-              px[o + 2] = Math.max(0, Math.min(255, Math.round(baseB * vShade + weave)));
+            const baseR = rowN >= 8 ? (rowR / rowN) * 0.55 + medR * 0.45 : medR;
+            const baseG = rowN >= 8 ? (rowG / rowN) * 0.55 + medG * 0.45 : medG;
+            const baseB = rowN >= 8 ? (rowB / rowN) * 0.55 + medB * 0.45 : medB;
+            const vShade = 1.0 - 0.06 * Math.abs(cy / Math.max(1, H - 1) - 0.45);
+            for (let cx = 0; cx < W; cx++) {
+              const o = rowOff + cx * 4;
+              if (px[o + 3] >= 96) {
+                const weave = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
+                px[o] = Math.max(0, Math.min(255, Math.round(baseR * vShade + weave)));
+                px[o + 1] = Math.max(0, Math.min(255, Math.round(baseG * vShade + weave)));
+                px[o + 2] = Math.max(0, Math.min(255, Math.round(baseB * vShade + weave)));
+              }
             }
           }
         }
@@ -1352,7 +1664,7 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
   }
 }
 
-export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FFFFFF' }) {
+export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FFFFFF', backSynthOptions = {} }) {
   if (!frontCanvas || typeof document === 'undefined') return null;
   const W = frontCanvas.width;
   const H = frontCanvas.height;
@@ -1368,11 +1680,11 @@ export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FF
     ctx.drawImage(backCanvas, 0, 0, W, H);
   } else {
     // Synthesize back fabric excluding front-only graphics, prints, pockets, zippers
-    const cleanBackCanvas = synthesizeBackFabricCanvas(frontCanvas, dominantColor);
+    const cleanBackCanvas = synthesizeBackFabricCanvas(frontCanvas, dominantColor, backSynthOptions);
     ctx.drawImage(cleanBackCanvas, 0, 0);
   }
   // Fill transparent margins of the back canvas with clean edge fabric so UV boundaries never sample transparency
-  fillTransparentCanvasMargins(out, dominantColor);
+  fillTransparentCanvasMargins(out, dominantColor, Boolean(backSynthOptions?.preserveSurface));
 
   const tex = new THREE.CanvasTexture(out);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1385,23 +1697,24 @@ export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FF
   return tex;
 }
 
-async function fetchAndCropTexture(url, patterned = false) {
+async function fetchAndCropTexture(url, patterned = false, backSynthOptions = {}) {
   if (!url || typeof document === 'undefined') return null;
-  const cacheKey = `${url}::${patterned ? 'pat' : 'sol'}`;
+  const modeKey = `${backSynthOptions?.mode || 'auto'}-${backSynthOptions?.rawSlot || 'top'}-${backSynthOptions?.preserveSurface ? 1 : 0}`;
+  const cacheKey = `${url}::${patterned ? 'pat' : 'sol'}::${modeKey}`;
   if (textureCache.has(cacheKey)) {
     return textureCache.get(cacheKey);
   }
   if (pendingTexturePromises.has(cacheKey)) {
     return pendingTexturePromises.get(cacheKey);
   }
-  const promise = loadAndCropTextureUncached(url, patterned, cacheKey).finally(() => {
+  const promise = loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOptions).finally(() => {
     pendingTexturePromises.delete(cacheKey);
   });
   pendingTexturePromises.set(cacheKey, promise);
   return promise;
 }
 
-async function loadAndCropTextureUncached(url, patterned, cacheKey) {
+async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOptions = {}) {
 
   let img;
   let objectUrlToRevoke = null;
@@ -2063,7 +2376,12 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey) {
   // so margins are genuinely transparent and flank analysis never samples filled margin bands!
   let backTexture = null;
   try {
-    backTexture = buildBackTexture({ frontCanvas: cropCanvas, backCanvas: null, dominantColor });
+    backTexture = buildBackTexture({
+      frontCanvas: cropCanvas,
+      backCanvas: null,
+      dominantColor,
+      backSynthOptions,
+    });
   } catch {
     backTexture = null;
   }
@@ -2167,7 +2485,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey) {
   return res;
 }
 
-function useGarmentTexture(url, extraUrls = [], patterned = false) {
+function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOptions = {}) {
   const [data, setData] = useState({
     texture: null,
     opaqueTexture: null,
@@ -2185,8 +2503,16 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
     bounds: { uMin: 0, uMax: 1, vMin: 0, vMax: 1, hasSleeves: true },
   });
   const extraKey = (extraUrls || []).filter(Boolean).join('|');
+  const synthMode = backSynthOptions?.mode || 'auto';
+  const synthSlot = backSynthOptions?.rawSlot || 'top';
+  const synthPreserve = Boolean(backSynthOptions?.preserveSurface);
 
   useEffect(() => {
+    const resolvedSynthOpts = {
+      mode: synthMode,
+      rawSlot: synthSlot,
+      preserveSurface: synthPreserve,
+    };
     let mounted = true;
     if (!url) {
       setData({
@@ -2208,7 +2534,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
       return undefined;
     }
 
-    fetchAndCropTexture(url, patterned)
+    fetchAndCropTexture(url, patterned, resolvedSynthOpts)
       .then(async (res) => {
         if (!mounted) return;
         if (!res) throw new Error('fetchAndCropTexture returned null');
@@ -2228,7 +2554,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
         for (const u of candidates) {
           if (!u || u === url) continue;
           try {
-            const other = await fetchAndCropTexture(u, patterned);
+            const other = await fetchAndCropTexture(u, patterned, resolvedSynthOpts);
             if (!other?.canvas) continue;
             const viewRole = classifyGroupView(res.canvasStats, other.canvasStats, u);
             if (!backCanvas && (viewRole === 'back' || isConsistentView(res.canvasStats, other.canvasStats))) {
@@ -2247,6 +2573,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
               frontCanvas: res.canvas,
               backCanvas,
               dominantColor: res.dominantColor,
+              backSynthOptions: resolvedSynthOpts,
             })
           : null;
         setData((prev) => (prev.texture === res.texture
@@ -2300,7 +2627,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false) {
     return () => {
       mounted = false;
     };
-  }, [url, extraKey, patterned]);
+  }, [url, extraKey, patterned, synthMode, synthSlot, synthPreserve]);
 
   return data;
 }
@@ -4012,6 +4339,7 @@ export function refineClosedShoeGeometry(geo, { isMale = false, spec = null } = 
 export function resolveGarmentMetadataText(garment) {
   if (!garment) return '';
   const raw = garment.rawItem || {};
+  const listStr = (val) => (Array.isArray(val) ? val.join(' ') : val);
   return [
     garment.sub_category,
     garment.subcategory,
@@ -4023,6 +4351,11 @@ export function resolveGarmentMetadataText(garment) {
     garment.description,
     garment.material,
     garment.fabric,
+    listStr(garment.fabric_materials),
+    garment.pattern,
+    garment.color,
+    garment.primary_color,
+    listStr(garment.colors),
     garment.fit,
     garment.cut,
     garment.length,
@@ -4038,6 +4371,11 @@ export function resolveGarmentMetadataText(garment) {
     raw.description,
     raw.material,
     raw.fabric,
+    listStr(raw.fabric_materials),
+    raw.pattern,
+    raw.color,
+    raw.primary_color,
+    listStr(raw.colors),
     raw.fit,
     raw.cut,
     raw.length,
@@ -4313,7 +4651,14 @@ export function GarmentMeshCore({
 }) {
   const isStandalone = Boolean(!showAvatar || standaloneMode);
   const patternLabel = String(garment?.pattern || garment?.rawItem?.pattern || '').toLowerCase().trim();
-  const isPatterned = Boolean(patternLabel) && !/^(solid|plain|—|-|none|חלק|אחיד)$/i.test(patternLabel);
+  const metadataText = useMemo(() => resolveGarmentMetadataText(garment), [garment]);
+  const rawSlot = resolveGarmentSlot(garment, slot || garment?.slot);
+  const garmentText = metadataText;
+  const backSynthProfile = useMemo(
+    () => resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel }),
+    [garmentText, rawSlot, patternLabel]
+  );
+  const isPatterned = backSynthProfile.isExplicitPattern;
   const {
     texture,
     opaqueTexture = null,
@@ -4332,11 +4677,8 @@ export function GarmentMeshCore({
     backSource = null,
     sideProfile = null,
     ready: textureReady = false,
-  } = useGarmentTexture(garment?.url, garment?.extraViews, isPatterned);
+  } = useGarmentTexture(garment?.url, garment?.extraViews, isPatterned, backSynthProfile);
 
-  const metadataText = useMemo(() => resolveGarmentMetadataText(garment), [garment]);
-  const rawSlot = resolveGarmentSlot(garment, slot || garment?.slot);
-  const garmentText = metadataText;
   const pbrProps = useMemo(() => resolveMaterialPBRProps(garmentText, rawSlot), [garmentText, rawSlot]);
   const footwearSpec = useMemo(
     () =>

@@ -1759,7 +1759,10 @@ export function createRealisticBottomGeometry({
     const xSpan = 0.074;
     const zFrontCr = legTopCz + legTopRzF * 0.96;
     const zBackCr = legTopCz - legTopRzB * 0.96;
-    const vCrotchTex = clamp(0.92 - pelvisTexSpan * 0.88, 0.06, 0.88);
+    // Sample solid pelvic fabric slightly above the inter-leg cutout split so the saddle never hits gap shadow
+    const vCrotchTex = clamp(0.92 - pelvisTexSpan * 0.72, 0.14, 0.88);
+    const [uCrMin, uCrMax] = sampleOpaqueUSpan(shellMask, vCrotchTex, 'full');
+    const uCrMid = (uCrMin + uCrMax) * 0.5;
     for (let iz = 0; iz <= nzCr; iz++) {
       const tz = iz / nzCr; // 0 = front, 1 = back
       const z = zFrontCr * (1 - tz) + zBackCr * tz;
@@ -1769,7 +1772,7 @@ export function createRealisticBottomGeometry({
         const x = (-0.5 + tx) * 2 * xSpan;
         const y = (yCrotch + 0.020) - saddleArch * 0.066 + Math.abs(x) * 0.12;
         verts.push(x, y, z);
-        uvs.push(clamp(0.46 + (tx - 0.5) * 0.08, 0.04, 0.96), vCrotchTex);
+        uvs.push(clamp(uCrMid + (tx - 0.5) * 0.06, uCrMin, uCrMax), vCrotchTex);
       }
     }
     for (let iz = 0; iz < nzCr; iz++) {

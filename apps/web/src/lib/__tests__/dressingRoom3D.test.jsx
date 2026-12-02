@@ -1466,4 +1466,110 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(normalizeGarmentRole('item_0', 'Footwear', 'Sturdy Black Leather Australian Pull-On Boots')).toBe('shoes');
     expect(resolveGarmentSlot({ category: 'Accessories', caption: 'Italian Leather Waist Belt' })).toBe('belt');
   });
+
+  test('washed navy jeans preserve washed thigh/knee pattern on back while removing center fly & rivets', () => {
+    const {
+      resolveGarmentMetadataText,
+      resolveBackSynthesisProfile,
+      detectSmoothWashPattern,
+      synthesizeWashedBackData,
+    } = require('@/components/GarmentMesh3D');
+
+    // Pattern, color, and material attributes flow into metadata text & back synth profile
+    const jeansMeta = resolveGarmentMetadataText({
+      title: "ג'ינס אינדיגו כהה בגזרה ישרה",
+      material: 'Denim',
+      pattern: 'Washed',
+      color: 'Navy Blue',
+    });
+    expect(jeansMeta).toContain('washed');
+    expect(jeansMeta).toContain('denim');
+    expect(jeansMeta).toContain('navy blue');
+
+    const jeansProf = resolveBackSynthesisProfile({
+      garmentText: jeansMeta,
+      rawSlot: 'bottom',
+      patternLabel: 'Washed',
+    });
+    expect(jeansProf.mode).toBe('wash_bottom');
+    expect(jeansProf.preserveSurface).toBe(true);
+
+    const blazerProf = resolveBackSynthesisProfile({
+      garmentText: "ז'קט חליפה באפור פחם כהה",
+      rawSlot: 'outerwear',
+      patternLabel: 'Solid',
+    });
+    expect(blazerProf.mode).toBe('auto');
+    expect(blazerProf.preserveSurface).toBe(false);
+
+    // Build synthetic 120x160 washed navy jeans cutout RGBA buffer
+    const w = 120;
+    const h = 160;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 10; y < 150; y++) {
+      const f = (y - 10) / 140;
+      const runs = f < 0.35
+        ? [[22, 97]]
+        : [[22, 52], [67, 97]];
+      for (const [x0, x1] of runs) {
+        for (let x = x0; x <= x1; x++) {
+          const o = (y * w + x) * 4;
+          let r = 16, g = 24, b = 38; // dark indigo base
+          if (f >= 0.28 && f <= 0.84) {
+            // Stonewashed thigh & knee fade centered on each leg
+            const uLeg = f < 0.35
+              ? (x < 60 ? (x - 22) / 34 : (x - 63) / 34)
+              : (x - x0) / Math.max(1, x1 - x0);
+            const thighBump = Math.exp(-Math.pow((uLeg - 0.5) / 0.26, 2)) * Math.sin(((f - 0.25) / 0.62) * Math.PI);
+            const kFade = Math.max(0, thighBump);
+            r = Math.round(16 + kFade * 26);
+            g = Math.round(24 + kFade * 40);
+            b = Math.round(38 + kFade * 58);
+          }
+          data[o] = r;
+          data[o + 1] = g;
+          data[o + 2] = b;
+          data[o + 3] = 255;
+        }
+      }
+    }
+
+    // Add front silver button + dark zipper fly in upper pelvis [x=56..63, y=12..54]
+    for (let y = 14; y <= 52; y++) {
+      for (let x = 58; x <= 61; x++) {
+        const o = (y * w + x) * 4;
+        const isButton = y >= 14 && y <= 19;
+        data[o] = isButton ? 205 : 8;
+        data[o + 1] = isButton ? 200 : 10;
+        data[o + 2] = isButton ? 185 : 15;
+      }
+    }
+    // Add bright copper pocket rivet on front hip [x=30, y=24]
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const o = ((24 + dy) * w + (30 + dx)) * 4;
+        data[o] = 225;
+        data[o + 1] = 175;
+        data[o + 2] = 120;
+      }
+    }
+
+    expect(detectSmoothWashPattern(data, w, h)).toBe(true);
+    synthesizeWashedBackData(data, w, h, 'bottom');
+
+    // 1. Silver front button (y=16, x=60) and fly (y=36, x=60) must be replaced with dark indigo denim
+    const btnO = (16 * w + 60) * 4;
+    expect(data[btnO]).toBeLessThan(65);
+    expect(data[btnO + 2]).toBeLessThan(85);
+
+    // 2. Pocket copper rivet (y=24, x=30) must be suppressed to dark indigo
+    const rivetO = (24 * w + 30) * 4;
+    expect(data[rivetO]).toBeLessThan(65);
+
+    // 3. Washed thigh highlight (left leg center x=37, y=90 vs dark outer edge x=24, y=90) MUST be preserved!
+    const washedCenterO = (90 * w + 37) * 4;
+    const darkEdgeO = (90 * w + 24) * 4;
+    expect(data[washedCenterO + 2] - data[darkEdgeO + 2]).toBeGreaterThan(28);
+    expect(data[washedCenterO] - data[darkEdgeO]).toBeGreaterThan(12);
+  });
 });
