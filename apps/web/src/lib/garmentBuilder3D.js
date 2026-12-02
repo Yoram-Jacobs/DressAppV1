@@ -292,10 +292,17 @@ export const RE_HOODED_ITEM = buildUnicodeTermRegex([
   '连帽', '卫衣', 'フード', 'パーカー', '후드',
 ]);
 
+export const RE_HAT_FLAT_CAP = buildUnicodeTermRegex([
+  'flat cap', 'flat-cap', 'flatcap', 'ivy cap', 'driver cap', 'driving cap',
+  'newsboy', 'gatsby', 'cabbie', 'scally', 'duckbill', 'baker boy', 'peaky', 'tweed cap',
+  'קסקט', 'כובע קסקט', 'כובע נהג', 'כובע שטוח', 'כובע טוויד',
+  'schiebermütze', 'casquette plate', 'gorra plana', 'coppola', 'кепка плоская',
+  'ハンチング', '鸭舌帽', '헌팅캡',
+]);
+
 export const RE_HAT_CAP = buildUnicodeTermRegex([
   'baseball cap', 'baseball', 'trucker', 'snapback', 'cap', 'visor',
-  'flat cap', 'flatcap', 'driver cap', 'ivy cap', 'newsboy', 'gatsby', 'baker boy',
-  'מצחייה', 'מצחיה', 'בייסבול', 'קסקט', 'כובע מצחייה',
+  'מצחייה', 'מצחיה', 'בייסבול', 'כובע מצחייה',
   'كاب', 'قبعة بيسبول',
   'casquette', 'gorra', 'kappe', 'schirmmütze', 'berretto', 'boné', 'pet', 'бейсболка', 'кепка',
   '棒球帽', '鸭舌帽', 'キャップ', '野球帽', '야구모자', '캡',
@@ -2321,6 +2328,7 @@ export function createRealisticHeadwearGeometry({
   else if (hasUnicodeTerm(fullText, RE_HAT_BERET)) kind = 'beret';
   else if (hasUnicodeTerm(fullText, RE_HAT_BEANIE)) kind = 'beanie';
   else if (hasUnicodeTerm(fullText, RE_HAT_COWBOY)) kind = 'cowboy';
+  else if (hasUnicodeTerm(fullText, RE_HAT_FLAT_CAP)) kind = 'flat_cap';
   else if (hasUnicodeTerm(fullText, RE_HAT_CAP)) kind = 'baseball_cap';
   else if (hasUnicodeTerm(fullText, RE_HAT_BRIMMED)) kind = 'fedora';
   else if (maskBrimRatio >= 1.32 || aspect >= 1.18) kind = 'fedora';
@@ -2348,7 +2356,118 @@ export function createRealisticHeadwearGeometry({
   const frontIndices = [];
   const backIndices = [];
 
-  if (kind === 'beret') {
+  if (kind === 'flat_cap') {
+    // Dedicated Ivy / Tweed Flat Cap (newsboy / driver / scally silhouette):
+    // 1. Continuous forward-sloping wedge crown that hugs the rear occiput, clears hair crown
+    //    completely, swells gently at the temples, and sweeps smoothly forward over the curved peak.
+    const nyC = 18;
+    const nxC = 32;
+    const yCrownPeak = yBrim + (isMale ? 0.114 : 0.102);
+    const [uCapMin, uCapMax] = sampleOpaqueUSpan(shellMask, 0.50, 'full');
+    const uCapCenter = (uCapMin + uCapMax) * 0.5;
+    const uCapHalf = Math.min(0.36, (uCapMax - uCapMin) * 0.45);
+
+    for (let i = 0; i <= nyC; i++) {
+      const v = i / nyC; // 0 = headband rim, 1 = crown top center
+      const sinV = Math.sin(v * Math.PI * 0.5);
+      const cosV = Math.cos(v * Math.PI * 0.5);
+      // Full rounded rear-to-mid crown clearing hair completely, flattening gently on top deck
+      const deckH = Math.pow(sinV, 0.62) * (yCrownPeak - yBrim);
+      const midSwell = Math.sin(v * Math.PI);
+      const rxRing = v === 1 ? 0 : rxBase * (cosV * 1.02 + midSwell * 0.16);
+      const rzRing = v === 1 ? 0 : rzBase * (cosV * 1.03 + midSwell * 0.12);
+
+      for (let j = 0; j <= nxC; j++) {
+        const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const frontW = Math.max(0, cosT);
+        const backW = Math.max(0, -cosT);
+
+        // Rear band hugs down over the occiput (~3.2 cm lower in back); front clears brow cleanly
+        const yBandContour = -0.032 * Math.pow(backW, 1.25) - 0.006 * Math.pow(frontW, 1.5);
+        // Sleek forward-sloping flat-cap profile: fuller rounded back, sloping down into front nose
+        // Fade slopeDrop to 0 at v=1 so the crown apex stays smoothly closed above the hair
+        const slopeDrop = -0.024 * Math.pow(frontW, 1.2) * Math.sin(v * Math.PI) * (1 - 0.35 * v);
+        // Front crown sweeps forward over the stiff peak, creating the classic snapped-over nose
+        const zForwardPull = 0.048 * Math.pow(frontW, 1.3) * Math.sin(Math.pow(v, 0.55) * Math.PI);
+        const zBackCenterShift = -0.012 * Math.pow(v, 1.1);
+        const frontTaperX = 1.0 - 0.12 * Math.pow(frontW, 1.6) * (1 - v * 0.4);
+
+        const x = rxRing * frontTaperX * sinT;
+        const z = cz + zBackCenterShift + rzRing * cosT + zForwardPull;
+        const y = yBrim + yBandContour * (1 - Math.pow(v, 0.85)) + deckH + slopeDrop;
+
+        verts.push(x, y, z);
+        deformWeights.push(0.0);
+        const uTex = clamp(uCapCenter + uCapHalf * (cosT * 0.55 + sinT * 0.35) * (1 - v * 0.25), uCapMin, uCapMax);
+        const vTex = clamp(0.26 + v * 0.52 - frontW * 0.08, 0.14, 0.86);
+        uvs.push(uTex, vTex);
+      }
+    }
+    for (let i = 0; i < nyC; i++) {
+      for (let j = 0; j < nxC; j++) {
+        const a = i * (nxC + 1) + j;
+        const b = a + 1;
+        const c = a + (nxC + 1);
+        const d = c + 1;
+        frontIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // 2. Integrated Curved Thickened Peak / Short Bill (tapers smoothly to 0 at temples — no square flaps!)
+    const billLen = isMale ? 0.056 : 0.050;
+    const billThick = 0.0055;
+    const nyB = 6;
+    const nxB = 20;
+    const buildPeakLayer = (yOff, flip) => {
+      const startIdx = verts.length / 3;
+      for (let i = 0; i <= nyB; i++) {
+        const vb = i / nyB; // 0 = forehead root, 1 = curved front peak tip
+        const edgeRound = Math.sin(vb * Math.PI);
+        for (let j = 0; j <= nxB; j++) {
+          const ub = j / nxB;
+          const uCentered = (ub - 0.5) * 2; // -1 .. +1
+          const theta = uCentered * 0.40 * Math.PI;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          // Smooth crescent taper: full length at center brow, 0 at both temple corners
+          const crescent = Math.pow(Math.max(0, Math.cos(uCentered * Math.PI * 0.5)), 1.25);
+          const extendR = vb * billLen * crescent;
+          const x = (rxBase * 1.00 + extendR * 0.25) * sinT;
+          const z = cz + (rzBase * 1.01 + extendR) * cosT;
+          const yCenter = yBrim - 0.006 * cosT - vb * (0.014 * crescent + 0.004 * (1 - crescent));
+          const y = yCenter + yOff * (0.25 + 0.75 * edgeRound) * Math.max(0.25, crescent);
+          verts.push(x, y, z);
+          deformWeights.push(0.0);
+          const uTex = clamp(uCapCenter + uCapHalf * (0.25 + (ub - 0.5) * 0.60), uCapMin, uCapMax);
+          const vTex = clamp(0.24 - vb * 0.08, 0.14, 0.80);
+          uvs.push(uTex, vTex);
+        }
+      }
+      for (let i = 0; i < nyB; i++) {
+        for (let j = 0; j < nxB; j++) {
+          const a = startIdx + i * (nxB + 1) + j;
+          const b = a + 1;
+          const c = a + (nxB + 1);
+          const d = c + 1;
+          if (flip) frontIndices.push(a, b, c, b, d, c);
+          else frontIndices.push(a, c, b, b, c, d);
+        }
+      }
+      return startIdx;
+    };
+    const topPeakIdx = buildPeakLayer(+billThick * 0.5, false);
+    const botPeakIdx = buildPeakLayer(-billThick * 0.5, true);
+    const rimRowOff = nyB * (nxB + 1);
+    for (let j = 0; j < nxB; j++) {
+      const t0 = topPeakIdx + rimRowOff + j;
+      const t1 = t0 + 1;
+      const b0 = botPeakIdx + rimRowOff + j;
+      const b1 = b0 + 1;
+      frontIndices.push(t0, b0, t1, t1, b0, b1);
+    }
+  } else if (kind === 'beret') {
     const nyC = 12;
     const nxC = 28;
     const yBandBot = yBrim - 0.006;

@@ -305,6 +305,14 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(beret.userData.hatKind).toBe('beret');
     expect(beret.boundingBox.max.y).toBeGreaterThan(1.69); // clears female hair crown (1.690)
     expect(beanie.userData.hatKind).toBe('beanie');
+
+    const flatCap = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Black Tweed Flat Cap' });
+    expect(flatCap.userData.hatKind).toBe('flat_cap');
+    expect(flatCap.boundingBox.max.z).toBeGreaterThan(0.20); // integrated curved peak projects forward
+    expect(flatCap.boundingBox.min.y).toBeGreaterThan(1.65); // hugs occiput while staying above male eyes
+    // Seamless 360° tweed texture: all triangles live in Group 0 (no harsh vertical ear seam)
+    expect(flatCap.groups[0].count).toBeGreaterThan(0);
+    expect(flatCap.groups[1].count).toBe(0);
   });
 
   test('tucked male crew tee stays inside jeans waistband without false v-neck or scapula exposure', () => {
