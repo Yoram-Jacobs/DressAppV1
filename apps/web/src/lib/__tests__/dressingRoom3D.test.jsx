@@ -1495,12 +1495,84 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(jeansProf.preserveSurface).toBe(true);
 
     const blazerProf = resolveBackSynthesisProfile({
-      garmentText: "ז'קט חליפה באפור פחם כהה",
+      garmentText: "ז'קט חליפה באפור פחם כהה tweed textured",
       rawSlot: 'outerwear',
-      patternLabel: 'Solid',
+      patternLabel: 'Textured',
     });
     expect(blazerProf.mode).toBe('auto');
     expect(blazerProf.preserveSurface).toBe(false);
+
+    // Charcoal blazer in A-pose with sleeves, V-lapels, buttons & pockets must cleanly strip front details
+    const bw = 120;
+    const bh = 120;
+    const bPx = new Uint8ClampedArray(bw * bh * 4);
+    for (let y = 10; y < 110; y++) {
+      for (let x = 15; x < 105; x++) {
+        const o = (y * bw + x) * 4;
+        // Darker matte sleeves vs slightly lighter charcoal body + lighter lapels & pockets
+        const isSleeve = x < 34 || x > 86;
+        let r = isSleeve ? 20 : 34;
+        let g = isSleeve ? 21 : 35;
+        let b = isSleeve ? 23 : 38;
+        if (y < 62 && Math.abs(x - 60) < Math.round((62 - y) * 0.25)) {
+          r = 58; g = 60; b = 65; // lighter V-lapels
+        }
+        if ((y >= 58 && y <= 63) && Math.abs(x - 60) <= 3) {
+          r = 10; g = 10; b = 12; // front button
+        }
+        if (y >= 78 && y <= 84 && ((x >= 38 && x <= 50) || (x >= 70 && x <= 82))) {
+          r = 54; g = 56; b = 60; // hip pocket flaps
+        }
+        bPx[o] = r; bPx[o + 1] = g; bPx[o + 2] = b; bPx[o + 3] = 255;
+      }
+    }
+    const { synthesizeBackFabricCanvas } = require('@/components/GarmentMesh3D');
+    const makeCanvasMock = (buf, w, h) => {
+      const store = new Uint8ClampedArray(buf);
+      return {
+        width: w,
+        height: h,
+        getContext: () => ({
+          drawImage: () => {},
+          getImageData: () => ({ data: store }),
+          putImageData: (img) => store.set(img.data),
+          _store: store,
+        }),
+      };
+    };
+    const origCreate = document.createElement.bind(document);
+    let outBuf = null;
+    document.createElement = (tag) => {
+      if (tag === 'canvas') {
+        const store = new Uint8ClampedArray(bPx);
+        outBuf = store;
+        return {
+          width: bw,
+          height: bh,
+          getContext: () => ({
+            drawImage: () => {},
+            getImageData: () => ({ data: store }),
+            putImageData: (img) => store.set(img.data),
+          }),
+        };
+      }
+      return origCreate(tag);
+    };
+    const frontMock = makeCanvasMock(bPx, bw, bh);
+    try {
+      synthesizeBackFabricCanvas(frontMock, '#222326', blazerProf);
+    } finally {
+      document.createElement = origCreate;
+    }
+
+    // Lapel (x=54,y=36), button (x=60,y=60), and hip pocket (x=44,y=80) must converge to clean charcoal cloth
+    const lapelO = (36 * bw + 54) * 4;
+    const buttonO = (60 * bw + 60) * 4;
+    const pocketO = (80 * bw + 44) * 4;
+    const cleanO = (50 * bw + 44) * 4;
+    expect(Math.abs(outBuf[lapelO] - outBuf[cleanO])).toBeLessThan(12);
+    expect(Math.abs(outBuf[buttonO] - outBuf[cleanO])).toBeLessThan(12);
+    expect(Math.abs(outBuf[pocketO] - outBuf[cleanO])).toBeLessThan(12);
 
     // Build synthetic 120x160 washed navy jeans cutout RGBA buffer
     const w = 120;

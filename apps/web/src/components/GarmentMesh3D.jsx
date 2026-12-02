@@ -491,28 +491,28 @@ function dilateCanvasEdges(canvas, passes = 6) {
  */
 export function resolveBackSynthesisProfile({ garmentText = '', rawSlot = 'top', patternLabel = '' } = {}) {
   const cleanPattern = String(patternLabel || '').toLowerCase().trim();
-  const isExplicitPattern =
-    (Boolean(cleanPattern) && !/^(solid|plain|—|-|none|חלק|אחיד)$/i.test(cleanPattern)) ||
-    /(?:^|[^\p{L}\p{N}])(?:striped?|plaid|check(?:ed|ered)?|gingham|tartan|floral|polka|dots?|leopard|zebra|camo(?:uflage)?|paisley|houndstooth|herringbone|argyle|tie[- ]?dye|ombre|gradient|washed|stonewash|distressed|acid[- ]?wash|whisker(?:ed)?|marbled|mottled|heather|jacquard|פסים|משובץ|משבצות|פרחוני|מנוקד|נקודות|מנומר|הסוואה|משופשף|שטיפה|אומברה)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
+  const isExplicitMotif =
+    (Boolean(cleanPattern) && !/^(solid|plain|textured|woven|matte|twill|wool|heather|melange|—|-|none|חלק|אחיד)$/i.test(cleanPattern)) ||
+    /(?:^|[^\p{L}\p{N}])(?:striped?|plaid|check(?:ed|ered)?|gingham|tartan|floral|polka|dots?|leopard|zebra|camo(?:uflage)?|paisley|houndstooth|herringbone|argyle|tie[- ]?dye|ombre|gradient|marbled|jacquard|פסים|משובץ|משבצות|פרחוני|מנוקד|נקודות|מנומר|הסוואה|אומברה)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
 
-  const isWashedMaterial =
-    /(?:^|[^\p{L}\p{N}])(?:denim|jeans?|chambray|washed|stonewash|acid[- ]?wash|distressed|whisker(?:ed)?|corduroy|velvet|suede|tie[- ]?dye|ombre|ג['’׳]?ינס|דנים|שטיפה|משופשף|קורדורוי|קטיפה|זמש|אומברה)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
+  const isDenimOrWashed =
+    /(?:^|[^\p{L}\p{N}])(?:denim|jeans?|chambray|washed|stonewash|acid[- ]?wash|distressed|whisker(?:ed)?|tie[- ]?dye|ombre|ג['’׳]?ינס|דנים|שטיפה|משופשף|אומברה)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
 
-  const isTexturedWeave =
-    /(?:^|[^\p{L}\p{N}])(?:tweed|boucle|herringbone|knitted?|knit|crochet|lace|sequin|linen|canvas|cable|ribbed|טוויד|סרוג|סריג|תחרה|פשתן)(?=$|[^\p{L}\p{N}])/iu.test(garmentText);
-
+  // Repeating patterns and denim/washed fabrics preserve their surface variation on the back;
+  // plain suiting/wool/linen/cotton/blend coats and blazers remain eligible for solid-cloth cleanup
+  // so front lapels, buttons, and pocket flaps never leak onto the back.
   let mode = 'auto';
-  if (rawSlot === 'bottom' && (isWashedMaterial || isExplicitPattern)) mode = 'wash_bottom';
-  else if (isWashedMaterial) mode = 'wash_garment';
-  else if (isExplicitPattern) mode = 'pattern';
+  if (rawSlot === 'bottom' && (isDenimOrWashed || isExplicitMotif)) mode = 'wash_bottom';
+  else if (isDenimOrWashed) mode = 'wash_garment';
+  else if (isExplicitMotif) mode = 'pattern';
 
   return {
     mode,
     rawSlot,
-    isExplicitPattern,
-    isWashedMaterial,
-    isTexturedWeave,
-    preserveSurface: Boolean(isExplicitPattern || isWashedMaterial || isTexturedWeave),
+    isExplicitPattern: isExplicitMotif,
+    isExplicitMotif,
+    isWashedMaterial: isDenimOrWashed,
+    preserveSurface: Boolean(isExplicitMotif || isDenimOrWashed),
   };
 }
 
@@ -812,9 +812,10 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
     const profile = options?.preserveSurface !== undefined
       ? options
       : resolveBackSynthesisProfile(options);
-    const hasSmoothWash = detectSmoothWashPattern(imgData.data, W, H);
+    // Sleeve-to-torso luminance differences on A-pose jackets/tops must never be mistaken for leg washes.
+    const hasBottomWash = profile.rawSlot === 'bottom' && detectSmoothWashPattern(imgData.data, W, H);
 
-    if (profile.mode === 'wash_bottom' || profile.mode === 'wash_garment' || (profile.rawSlot === 'bottom' && hasSmoothWash)) {
+    if (profile.mode === 'wash_bottom' || profile.mode === 'wash_garment' || hasBottomWash) {
       synthesizeWashedBackData(imgData.data, W, H, profile.rawSlot || 'bottom');
       ctx.putImageData(imgData, 0, 0);
       return out;
@@ -823,9 +824,9 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
     synthesizeBackFabricData(imgData.data, W, H);
 
     // Second-pass solid/heather cloth cleanup:
-    // On plain dark/solid garments (e.g. charcoal blazers, solid coats/shirts) where NO wash,
-    // pattern, or textured weave exists, front lapels/buttons can survive flank-thresholding.
-    if (!profile.preserveSurface && !hasSmoothWash) {
+    // On dark or solid garments (e.g. charcoal blazers, solid coats/shirts), front lapels,
+    // buttons, and pocket flaps have low absolute RGB delta and can survive flank-thresholding.
+    if (!profile.preserveSurface) {
       const px = imgData.data;
       const x0 = Math.floor(W * 0.22);
       const x1 = Math.ceil(W * 0.78);
@@ -859,7 +860,7 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
           madSum += Math.abs(rSamples[k] - medR) + Math.abs(gSamples[k] - medG) + Math.abs(bSamples[k] - medB);
         }
         const mad = madSum / (rSamples.length * 3);
-        if (mad < 14) {
+        if (mad < 18) {
           for (let cy = 0; cy < H; cy++) {
             const rowOff = cy * W * 4;
             let rowR = 0;
@@ -870,7 +871,7 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
               const o = rowOff + cx * 4;
               if (px[o + 3] >= 200) {
                 const d = Math.abs(px[o] - medR) + Math.abs(px[o + 1] - medG) + Math.abs(px[o + 2] - medB);
-                if (d <= 42) {
+                if (d <= 48) {
                   rowR += px[o];
                   rowG += px[o + 1];
                   rowB += px[o + 2];
