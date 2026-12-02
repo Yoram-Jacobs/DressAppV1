@@ -308,7 +308,9 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
 
     const flatCap = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Black Tweed Flat Cap' });
     expect(flatCap.userData.hatKind).toBe('flat_cap');
-    expect(flatCap.boundingBox.max.z).toBeGreaterThan(0.20); // integrated curved peak projects forward
+    expect(flatCap.boundingBox.max.z).toBeGreaterThan(0.19); // subtle integrated curved peak attached at front edge
+    expect(flatCap.boundingBox.max.z).toBeLessThan(0.21); // shorter & tucked beneath crown (not a baseball visor)
+    expect(flatCap.boundingBox.max.x - flatCap.boundingBox.min.x).toBeLessThan(0.185); // snug tailored fit
     expect(flatCap.boundingBox.min.y).toBeGreaterThan(1.65); // hugs occiput while staying above male eyes
     // Seamless 360° tweed texture: all triangles live in Group 0 (no harsh vertical ear seam)
     expect(flatCap.groups[0].count).toBeGreaterThan(0);

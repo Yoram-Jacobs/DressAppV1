@@ -2357,25 +2357,31 @@ export function createRealisticHeadwearGeometry({
   const backIndices = [];
 
   if (kind === 'flat_cap') {
-    // Dedicated Ivy / Tweed Flat Cap (newsboy / driver / scally silhouette):
-    // 1. Continuous forward-sloping wedge crown that hugs the rear occiput, clears hair crown
-    //    completely, swells gently at the temples, and sweeps smoothly forward over the curved peak.
+    // Dedicated Ivy / Tweed Flat Cap (tailored British flat-cap silhouette):
+    // 1. Snug headband calibrated directly to avatar skull/hair contours (zero side/rear air gap).
+    // 2. Low-profile forward-sloping wedge crown whose front nose snaps flush onto the short curved peak
+    //    so only a subtle ~8-10 mm visor lip is visible at the front edge with zero separation.
     const nyC = 18;
     const nxC = 32;
-    const yCrownPeak = yBrim + (isMale ? 0.114 : 0.102);
+    const fcCz = isMale ? 0.047 : 0.040;
+    const fcRx = isMale ? 0.0835 : 0.0855;
+    const fcRz = isMale ? 0.108 : 0.103;
+    const yBand = isMale ? 1.706 : 1.612;
+    const yCrownPeak = yBand + (isMale ? 0.107 : 0.095);
     const [uCapMin, uCapMax] = sampleOpaqueUSpan(shellMask, 0.50, 'full');
     const uCapCenter = (uCapMin + uCapMax) * 0.5;
     const uCapHalf = Math.min(0.36, (uCapMax - uCapMin) * 0.45);
 
     for (let i = 0; i <= nyC; i++) {
-      const v = i / nyC; // 0 = headband rim, 1 = crown top center
+      const v = i / nyC; // 0 = snug headband rim, 1 = crown top center
       const sinV = Math.sin(v * Math.PI * 0.5);
       const cosV = Math.cos(v * Math.PI * 0.5);
-      // Full rounded rear-to-mid crown clearing hair completely, flattening gently on top deck
-      const deckH = Math.pow(sinV, 0.62) * (yCrownPeak - yBrim);
+      // Sleek low flat-cap deck that clears hair crown without looking oversized
+      const deckH = Math.pow(sinV, 0.66) * (yCrownPeak - yBand);
       const midSwell = Math.sin(v * Math.PI);
-      const rxRing = v === 1 ? 0 : rxBase * (cosV * 1.02 + midSwell * 0.16);
-      const rzRing = v === 1 ? 0 : rzBase * (cosV * 1.03 + midSwell * 0.12);
+      // Headband at v=0 hugs skull tightly (scale 1.0); subtle tailored ivy swell in mid-crown
+      const rxRing = v === 1 ? 0 : fcRx * (cosV + midSwell * 0.075);
+      const rzRing = v === 1 ? 0 : fcRz * (cosV + midSwell * 0.055);
 
       for (let j = 0; j <= nxC; j++) {
         const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
@@ -2384,19 +2390,21 @@ export function createRealisticHeadwearGeometry({
         const frontW = Math.max(0, cosT);
         const backW = Math.max(0, -cosT);
 
-        // Rear band hugs down over the occiput (~3.2 cm lower in back); front clears brow cleanly
-        const yBandContour = -0.032 * Math.pow(backW, 1.25) - 0.006 * Math.pow(frontW, 1.5);
-        // Sleek forward-sloping flat-cap profile: fuller rounded back, sloping down into front nose
-        // Fade slopeDrop to 0 at v=1 so the crown apex stays smoothly closed above the hair
-        const slopeDrop = -0.024 * Math.pow(frontW, 1.2) * Math.sin(v * Math.PI) * (1 - 0.35 * v);
-        // Front crown sweeps forward over the stiff peak, creating the classic snapped-over nose
-        const zForwardPull = 0.048 * Math.pow(frontW, 1.3) * Math.sin(Math.pow(v, 0.55) * Math.PI);
-        const zBackCenterShift = -0.012 * Math.pow(v, 1.1);
-        const frontTaperX = 1.0 - 0.12 * Math.pow(frontW, 1.6) * (1 - v * 0.4);
+        // Rear band hugs smoothly down around the occiput (-2.2 cm) flush against hair
+        const yBandContour = -0.022 * Math.pow(backW, 1.3) - 0.004 * Math.pow(frontW, 1.5);
+        const backHugInset = -0.002 * Math.pow(backW, 1.4) * (1 - v);
+        // Forward wedge slope: rounded back sloping smoothly down into the snapped-over front edge
+        const slopeDrop = -0.014 * Math.pow(frontW, 1.15) * Math.sin(v * Math.PI) * (1 - 0.55 * v);
+        // Snapped-down front nose sweeps forward directly onto the top of the short peak (zero gap!)
+        const noseCurve = Math.sin(Math.pow(v, 0.42) * Math.PI);
+        const zForwardPull = 0.036 * Math.pow(frontW, 1.35) * noseCurve;
+        // Front edge pulls down slightly at low v (v=0.05..0.35) so it seals flush onto the visor top
+        const frontSealDrop = -0.008 * Math.pow(frontW, 1.4) * Math.sin(clamp(v / 0.45, 0, 1) * Math.PI);
+        const frontTaperX = 1.0 - 0.12 * Math.pow(frontW, 1.5) * (1 - v * 0.4);
 
         const x = rxRing * frontTaperX * sinT;
-        const z = cz + zBackCenterShift + rzRing * cosT + zForwardPull;
-        const y = yBrim + yBandContour * (1 - Math.pow(v, 0.85)) + deckH + slopeDrop;
+        const z = fcCz + rzRing * cosT + zForwardPull + backHugInset;
+        const y = yBand + yBandContour * (1 - Math.pow(v, 0.85)) + deckH + slopeDrop + frontSealDrop;
 
         verts.push(x, y, z);
         deformWeights.push(0.0);
@@ -2415,28 +2423,28 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // 2. Integrated Curved Thickened Peak / Short Bill (tapers smoothly to 0 at temples — no square flaps!)
-    const billLen = isMale ? 0.056 : 0.050;
-    const billThick = 0.0055;
-    const nyB = 6;
+    // 2. Short Integrated Stiff Peak (snapped directly beneath the front crown edge — only ~8-10mm rim visible)
+    const billLen = isMale ? 0.041 : 0.037;
+    const billThick = 0.0045;
+    const nyB = 5;
     const nxB = 20;
     const buildPeakLayer = (yOff, flip) => {
       const startIdx = verts.length / 3;
       for (let i = 0; i <= nyB; i++) {
-        const vb = i / nyB; // 0 = forehead root, 1 = curved front peak tip
+        const vb = i / nyB; // 0 = forehead root inside crown, 1 = subtle front peak lip
         const edgeRound = Math.sin(vb * Math.PI);
         for (let j = 0; j <= nxB; j++) {
           const ub = j / nxB;
           const uCentered = (ub - 0.5) * 2; // -1 .. +1
-          const theta = uCentered * 0.40 * Math.PI;
+          const theta = uCentered * 0.36 * Math.PI;
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
-          // Smooth crescent taper: full length at center brow, 0 at both temple corners
-          const crescent = Math.pow(Math.max(0, Math.cos(uCentered * Math.PI * 0.5)), 1.25);
+          const crescent = Math.pow(Math.max(0, Math.cos(uCentered * Math.PI * 0.5)), 1.35);
           const extendR = vb * billLen * crescent;
-          const x = (rxBase * 1.00 + extendR * 0.25) * sinT;
-          const z = cz + (rzBase * 1.01 + extendR) * cosT;
-          const yCenter = yBrim - 0.006 * cosT - vb * (0.014 * crescent + 0.004 * (1 - crescent));
+          const x = (fcRx * 0.96 + extendR * 0.15) * sinT;
+          const z = fcCz + (fcRz * 0.99 + extendR) * cosT;
+          // Follows the exact bottom line of the snapped-down crown nose (zero vertical gap!)
+          const yCenter = yBand - 0.004 * cosT - vb * (0.006 * crescent);
           const y = yCenter + yOff * (0.25 + 0.75 * edgeRound) * Math.max(0.25, crescent);
           verts.push(x, y, z);
           deformWeights.push(0.0);
