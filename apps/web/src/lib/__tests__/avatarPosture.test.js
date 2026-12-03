@@ -30,9 +30,11 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
     const humpDz = normalizeMalePostureDeltaZ(0, 1.34, -0.117);
     expect(humpDz).toBeGreaterThan(0.020);
 
-    // Concave lumbar swayback hollow (y=1.10, z=-0.059) settles gently backward (-Z)
-    const lumbarDz = normalizeMalePostureDeltaZ(0, 1.10, -0.059);
-    expect(lumbarDz).toBeLessThan(-0.015);
+    // Concave lumbar swayback hollow (y=1.13, z=-0.059) settles gently backward (-Z)
+    // while keeping pelvis border (y <= 1.02) flat so no backward shelf forms
+    const lumbarDz = normalizeMalePostureDeltaZ(0, 1.13, -0.059);
+    expect(lumbarDz).toBeLessThan(-0.012);
+    expect(Math.abs(normalizeMalePostureDeltaZ(0, 1.00, -0.090))).toBeLessThan(0.001);
 
     // Outer arms & hands (|x| >= 0.25) remain untouched
     expect(normalizeMalePostureDeltaZ(0.26, 1.32, -0.06)).toBe(0);
@@ -43,6 +45,44 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
       normalizeMalePostureDeltaZ(-0.09, 1.34, -0.10),
       6
     );
+  });
+
+  test('normalizeMaleAvatarGeometry smooths hips_narrow and waist_thick pelvis-waist morph deltas without creating a backward step', () => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(new Float32Array([
+        0, 0.94, -0.114, // posterior glute
+        0, 1.02, -0.088, // pelvis-waist border
+        0, 1.12, -0.059, // lumbar waist
+      ]), 3)
+    );
+    const hipsNarrowAttr = new THREE.BufferAttribute(
+      new Float32Array([
+        -0.01, 0, 0.043,
+        -0.01, 0, 0.008,
+        0, 0, 0,
+      ]),
+      3
+    );
+    const waistThickAttr = new THREE.BufferAttribute(
+      new Float32Array([
+        0, 0, -0.002,
+        0, 0, -0.025,
+        0, 0, -0.030,
+      ]),
+      3
+    );
+    geo.morphTargetsRelative = true;
+    geo.morphAttributes = { position: [hipsNarrowAttr, waistThickAttr] };
+
+    normalizeMaleAvatarGeometry(geo, { hips_narrow: 0, waist_thick: 1 });
+
+    // Glute forward collapse in hips_narrow is attenuated so glutes don't cave behind the waist seam
+    expect(hipsNarrowAttr.getZ(0)).toBeLessThan(0.010);
+    // Waist_thick shelf just above underwear rim is tapered while full lumbar waist retains expansion
+    expect(Math.abs(waistThickAttr.getZ(1))).toBeLessThan(0.010);
+    expect(waistThickAttr.getZ(2)).toBeLessThan(-0.025);
   });
 
   test('normalizeMaleAvatarGeometry and normalizeMaleAvatarScene are strictly idempotent', () => {

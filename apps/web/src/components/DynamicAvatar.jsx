@@ -16,7 +16,7 @@ export const CANONICAL_FEMALE_SNAPSHOT_URL = '/models/avatar_female_canonical.pn
 // Cache rendered 3D WebGL snapshots (`data:image/png;base64,...`) keyed by avatar signature
 // so grids with 40+ Saved Outfit cards can render the 3D avatar instantaneously without
 // exceeding the browser's 8-16 active WebGL context limit.
-const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v6_';
+const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v7_';
 
 // Purge any stale pre-spread avatar snapshots from previous versions
 if (typeof window !== 'undefined') {
