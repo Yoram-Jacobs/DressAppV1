@@ -6,6 +6,8 @@ import { resolveHairProperties, applyAvatarAppearance } from './DynamicAvatar';
 
 export { applyAvatarAppearance };
 
+import { normalizeMaleAvatarScene } from '@/lib/avatarPosture';
+
 export const MALE_GLB_URL = '/models/avatar_male_1.glb?v=mblab4';
 export const FEMALE_GLB_URL = '/models/avatar_female_1.glb?v=mblab4';
 
@@ -347,6 +349,9 @@ export default function AvatarMesh3D({
   // synchronously so Three.js NEVER renders an unstyled default avatar (eliminating the blink).
   const clonedScene = useMemo(() => {
     if (!scene) return null;
+    if (isMale) {
+      normalizeMaleAvatarScene(scene, true);
+    }
     const clone = scene.clone(true);
     clone.traverse((node) => {
       if (node.isMesh && node.material) {

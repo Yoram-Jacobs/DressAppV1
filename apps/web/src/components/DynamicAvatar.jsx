@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { RotateCcw } from 'lucide-react';
 import { isMaleGender } from '@/lib/gender';
 
+import { normalizeMaleAvatarScene } from '@/lib/avatarPosture';
+
 const MALE_GLB_URL = '/models/avatar_male_1.glb?v=mblab4';
 const FEMALE_GLB_URL = '/models/avatar_female_1.glb?v=mblab4';
 
@@ -14,7 +16,7 @@ export const CANONICAL_FEMALE_SNAPSHOT_URL = '/models/avatar_female_canonical.pn
 // Cache rendered 3D WebGL snapshots (`data:image/png;base64,...`) keyed by avatar signature
 // so grids with 40+ Saved Outfit cards can render the 3D avatar instantaneously without
 // exceeding the browser's 8-16 active WebGL context limit.
-const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v5_';
+const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v6_';
 
 // Purge any stale pre-spread avatar snapshots from previous versions
 if (typeof window !== 'undefined') {
@@ -834,6 +836,9 @@ function Realistic3DAvatarMesh({
 
   const clonedScene = useMemo(() => {
     if (!scene) return null;
+    if (isMale) {
+      normalizeMaleAvatarScene(scene, true);
+    }
     const clone = scene.clone(true);
     clone.traverse((node) => {
       if (node.isMesh && node.material) {

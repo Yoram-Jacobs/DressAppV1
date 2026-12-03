@@ -65,9 +65,9 @@ export function DressingRoomScene({
   const [avatarMorphField, setAvatarMorphField] = useState(null);
 
   const handleAvatarSceneReady = useCallback((rawAvatarScene) => {
-    const field = buildAvatarMorphField(rawAvatarScene);
+    const field = buildAvatarMorphField(rawAvatarScene, { isMale: avatarGender === 'male' });
     setAvatarMorphField(field);
-  }, []);
+  }, [avatarGender]);
 
   // Reset cached morph field when gender changes until new avatar GLTF reports ready
   useEffect(() => {

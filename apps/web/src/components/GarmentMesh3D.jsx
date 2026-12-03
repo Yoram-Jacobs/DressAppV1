@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { buildAvatarMorphField, applyAvatarMorphsToGeometry } from '@/lib/avatarMorphField';
+import { MALE_HEAD_POSTURE_SHIFT_Z } from '@/lib/avatarPosture';
 import { MALE_GLB_URL, FEMALE_GLB_URL } from './AvatarMesh3D';
 import {
   resolveFootwearSpec,
@@ -4161,7 +4162,8 @@ export function createAnatomicalAccessoryGeometry(
       for (let j = 0; j <= nx; j++) {
         const u = j / nx;
         const theta = -Math.PI + u * 2 * Math.PI;
-        verts.push(r * Math.sin(theta), y, 0.035 + r * Math.cos(theta));
+        const headCenterZ = 0.035 + (isMale ? MALE_HEAD_POSTURE_SHIFT_Z : 0);
+        verts.push(r * Math.sin(theta), y, headCenterZ + r * Math.cos(theta));
         uvs.push(u, 1 - v);
         deformWeights.push(0.0);
       }
@@ -4175,6 +4177,7 @@ export function createAnatomicalAccessoryGeometry(
   } else if (type === 'glasses') {
     // Rigid Anchor Transformation: positioned forward of nose bridge and eyes so temples don't clip into cheeks
     const yEye = isMale ? 1.628 : 1.568;
+    const headShiftZ = isMale ? MALE_HEAD_POSTURE_SHIFT_Z : 0;
     const nxG = 12;
     const nyG = 2;
     for (let i = 0; i <= nyG; i++) {
@@ -4183,7 +4186,7 @@ export function createAnatomicalAccessoryGeometry(
       for (let j = 0; j <= nxG; j++) {
         const u = j / nxG;
         const x = (u - 0.5) * 0.142;
-        const curveZ = 0.154 - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * 0.024;
+        const curveZ = 0.154 + headShiftZ - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * 0.024;
         verts.push(x, y, curveZ);
         uvs.push(u, 1 - v);
         deformWeights.push(0.0);
@@ -5621,7 +5624,7 @@ function StandaloneGarmentMesh(props) {
 function AvatarFittedGarmentMesh(props) {
   // Only download & build the 18 MB avatar morph field when the avatar is actually shown
   const { scene: avatarScene } = useGLTF(props.isMale ? MALE_GLB_URL : FEMALE_GLB_URL, '/draco/');
-  const morphField = useMemo(() => buildAvatarMorphField(avatarScene), [avatarScene]);
+  const morphField = useMemo(() => buildAvatarMorphField(avatarScene, { isMale: Boolean(props.isMale) }), [avatarScene, props.isMale]);
   return <GarmentMeshCore {...props} morphField={morphField} />;
 }
 
