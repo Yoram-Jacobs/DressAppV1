@@ -1611,6 +1611,51 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(hRgba[(30 * hw + 20) * 4 + 3]).toBe(0); // 1px white cuff studio rim peeled
     expect(hRgba[(6 * hw + 20) * 4 + 3]).toBe(255); // genuine 5px white stripe preserved
 
+    // Post-crop stripOpaqueBrightStudioHalos peels 2px opaque bright rims AND heals 2px horizontal cuff/slit hairlines
+    const { stripOpaqueBrightStudioHalos } = require('@/components/GarmentMesh3D');
+    const sw = 60;
+    const sh = 60;
+    const sRgba = new Uint8ClampedArray(sw * sh * 4);
+    for (let y = 6; y <= 52; y++) {
+      for (let x = 6; x <= 54; x++) {
+        const o = (y * sw + x) * 4;
+        sRgba[o] = 36; sRgba[o + 1] = 38; sRgba[o + 2] = 42; sRgba[o + 3] = 255;
+      }
+    }
+    // 2px opaque bright white studio border on bottom sleeve cuff y=51..52
+    for (let y = 51; y <= 52; y++) {
+      for (let x = 6; x <= 54; x++) {
+        const o = (y * sw + x) * 4;
+        sRgba[o] = 232; sRgba[o + 1] = 232; sRgba[o + 2] = 232; sRgba[o + 3] = 255;
+      }
+    }
+    // 2px enclosed horizontal white hairline on right sleeve wing (x=42..52, y=42..43)
+    for (let y = 42; y <= 43; y++) {
+      for (let x = 42; x <= 52; x++) {
+        const o = (y * sw + x) * 4;
+        sRgba[o] = 235; sRgba[o + 1] = 235; sRgba[o + 2] = 235; sRgba[o + 3] = 255;
+      }
+    }
+    // 2px enclosed vertical white slit hairline (x=18..19, y=20..45)
+    for (let y = 20; y <= 45; y++) {
+      for (let x = 18; x <= 19; x++) {
+        const o = (y * sw + x) * 4;
+        sRgba[o] = 228; sRgba[o + 1] = 228; sRgba[o + 2] = 228; sRgba[o + 3] = 255;
+      }
+    }
+    // 5px genuine white design stripe on top shoulder (y=8..12, x=44..52)
+    for (let y = 8; y <= 12; y++) {
+      for (let x = 44; x <= 52; x++) {
+        const o = (y * sw + x) * 4;
+        sRgba[o] = 245; sRgba[o + 1] = 245; sRgba[o + 2] = 245; sRgba[o + 3] = 255;
+      }
+    }
+    stripOpaqueBrightStudioHalos(sRgba, sw, sh);
+    expect(sRgba[(52 * sw + 30) * 4 + 3]).toBe(0); // outer 2px opaque rim peeled
+    expect(sRgba[(42 * sw + 47) * 4]).toBeLessThan(70); // horizontal cuff hairline healed to dark charcoal
+    expect(sRgba[(30 * sw + 18) * 4]).toBeLessThan(70); // vertical slit hairline healed to dark charcoal
+    expect(sRgba[(10 * sw + 48) * 4]).toBeGreaterThan(220); // genuine 5px white design stripe untouched
+
     // Build synthetic 120x160 washed navy jeans cutout RGBA buffer
     const w = 120;
     const h = 160;

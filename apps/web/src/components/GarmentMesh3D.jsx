@@ -1233,6 +1233,129 @@ export function healCutoutDetailNotches(rgba, w, h) {
 }
 
 /**
+ * Strips 1-3px opaque bright neutral studio cutout halos along outer borders/slits
+ * AND 1-3px white cutout hairline creases on dark non-patterned garments (sleeves & hems)
+ * while preserving genuine >= 4px white cuffs, trims, or stripes.
+ */
+export function stripOpaqueBrightStudioHalos(rgba, w, h) {
+  if (!rgba || w < 12 || h < 12) return rgba;
+  let sumLum = 0;
+  let cnt = 0;
+  const stride = Math.max(1, Math.floor(Math.sqrt((w * h) / 3600)));
+  for (let y = 0; y < h; y += stride) {
+    for (let x = 0; x < w; x += stride) {
+      const o = (y * w + x) * 4;
+      if (rgba[o + 3] >= 200) {
+        sumLum += 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+        cnt++;
+      }
+    }
+  }
+  const coreLum = cnt > 0 ? sumLum / cnt : 128;
+  if (coreLum >= 120) return rgba;
+
+  const lumAt = (p) => {
+    const o = p * 4;
+    return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+  };
+
+  // 1. Peel up to 3px of bright neutral studio rim adjacent to transparent borders/slits
+  for (let pass = 0; pass < 3; pass++) {
+    const toZero = [];
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const p = row + x;
+        if (rgba[p * 4 + 3] < 32) continue;
+        const bgL = x === 0 || rgba[(p - 1) * 4 + 3] < 64;
+        const bgR = x === w - 1 || rgba[(p + 1) * 4 + 3] < 64;
+        const bgU = y === 0 || rgba[(p - w) * 4 + 3] < 64;
+        const bgD = y === h - 1 || rgba[(p + w) * 4 + 3] < 64;
+        if (!bgL && !bgR && !bgU && !bgD) continue;
+
+        const r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+        if (lum >= 115 && lum - coreLum >= 58 && chroma <= 32) {
+          const inDx = bgL && !bgR ? 4 : (bgR && !bgL ? -4 : 0);
+          const inDy = bgU && !bgD ? 4 : (bgD && !bgU ? -4 : 0);
+          const ix = Math.max(0, Math.min(w - 1, x + inDx));
+          const iy = Math.max(0, Math.min(h - 1, y + inDy));
+          const ip = iy * w + ix;
+          if (rgba[ip * 4 + 3] >= 160 && lumAt(ip) <= coreLum + 45) {
+            toZero.push(p * 4 + 3);
+          }
+        }
+      }
+    }
+    if (toZero.length === 0) break;
+    for (let k = 0; k < toZero.length; k++) rgba[toZero[k]] = 0;
+  }
+
+  // 2. Heal narrow 1-3px enclosed bright white hairlines sandwiched inside dark sleeve/slit regions
+  const darkCap = coreLum + 40;
+  const isBrightNeutral = (p) => {
+    const o = p * 4;
+    if (rgba[o + 3] < 120) return false;
+    const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    return lum >= 130 && lum - coreLum >= 65 && chroma <= 28;
+  };
+  const isDarkOpaque = (p) => rgba[p * 4 + 3] >= 180 && lumAt(p) <= darkCap;
+
+  // Horizontal bright hairlines <= 3px tall (e.g. sleeve cuff crease / slit remnant) in sleeves or lower hem
+  for (let x = 0; x < w; x++) {
+    const inSleeveCol = x < w * 0.34 || x > w * 0.66;
+    for (let y = 3; y < h - 3; y++) {
+      if (!inSleeveCol && y < h * 0.80) continue;
+      if (!isBrightNeutral(y * w + x)) continue;
+      let y1 = y;
+      while (y1 + 1 < h - 3 && y1 - y < 4 && isBrightNeutral((y1 + 1) * w + x)) y1++;
+      const thick = y1 - y + 1;
+      if (thick <= 3 && isDarkOpaque((y - 2) * w + x) && isDarkOpaque((y1 + 2) * w + x)) {
+        const tO = ((y - 2) * w + x) * 4;
+        const bO = ((y1 + 2) * w + x) * 4;
+        const mr = Math.round((rgba[tO] + rgba[bO]) * 0.5);
+        const mg = Math.round((rgba[tO + 1] + rgba[bO + 1]) * 0.5);
+        const mb = Math.round((rgba[tO + 2] + rgba[bO + 2]) * 0.5);
+        for (let yy = y; yy <= y1; yy++) {
+          const o = (yy * w + x) * 4;
+          rgba[o] = mr; rgba[o + 1] = mg; rgba[o + 2] = mb;
+        }
+      }
+      y = y1;
+    }
+  }
+
+  // Vertical bright hairlines <= 3px wide along sleeve-to-torso slit boundaries
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 3; x < w - 3; x++) {
+      const inSlitZone = (x >= w * 0.16 && x <= w * 0.40) || (x >= w * 0.60 && x <= w * 0.84);
+      if (!inSlitZone || !isBrightNeutral(row + x)) continue;
+      let x1 = x;
+      while (x1 + 1 < w - 3 && x1 - x < 4 && isBrightNeutral(row + x1 + 1)) x1++;
+      const thick = x1 - x + 1;
+      if (thick <= 3 && isDarkOpaque(row + x - 2) && isDarkOpaque(row + x1 + 2)) {
+        const lO = (row + x - 2) * 4;
+        const rO = (row + x1 + 2) * 4;
+        const mr = Math.round((rgba[lO] + rgba[rO]) * 0.5);
+        const mg = Math.round((rgba[lO + 1] + rgba[rO + 1]) * 0.5);
+        const mb = Math.round((rgba[lO + 2] + rgba[rO + 2]) * 0.5);
+        for (let xx = x; xx <= x1; xx++) {
+          const o = (row + xx) * 4;
+          rgba[o] = mr; rgba[o + 1] = mg; rgba[o + 2] = mb;
+        }
+      }
+      x = x1;
+    }
+  }
+
+  return rgba;
+}
+
+/**
  * Extracts normalized 2D left/right sleeve wing UV envelopes (u, vTop, vBot) from a flat-lay top photo.
  * Enables anatomical 3D sleeve UVs so shoulder/sleeve stripes and cuff prints wrap cleanly down arms.
  */
@@ -2415,6 +2538,9 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
           }
         }
       }
+
+      // 3c. Peel 1-3px opaque bright studio border halos & enclosed dark-garment cuff/slit hairlines
+      stripOpaqueBrightStudioHalos(eData, cropW, cropH);
     }
 
     // 4. Tight post-despill bounding box trim so cleared drop-shadow bands never leave empty bottom/side stripes

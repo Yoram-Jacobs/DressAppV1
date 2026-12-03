@@ -1391,10 +1391,13 @@ export function resolveSleeveVSpan(shellMask, side, defaultVTop = 0.84, defaultV
       .filter(([a, b]) => b - a >= 0.04);
     const hasSplitWing = uRuns.length >= 2 && (
       side < 0
-        ? (uRuns[0][0] < 0.34 && uRuns[0][1] < 0.44 && uRuns[1][0] - uRuns[0][1] >= 0.02)
-        : (uRuns[uRuns.length - 1][1] > 0.66 && uRuns[uRuns.length - 1][0] > 0.56 && uRuns[uRuns.length - 1][0] - uRuns[uRuns.length - 2][1] >= 0.02)
+        ? (uRuns[0][0] < 0.34 && uRuns[0][1] < 0.44 && uRuns[1][0] - uRuns[0][1] >= 0.005)
+        : (uRuns[uRuns.length - 1][1] > 0.66 && uRuns[uRuns.length - 1][0] > 0.56 && uRuns[uRuns.length - 1][0] - uRuns[uRuns.length - 2][1] >= 0.005)
     );
-    if (hasSplitWing) {
+    const hasOuterArm = uRuns.length === 1 && (
+      side < 0 ? uRuns[0][0] < 0.22 : uRuns[0][1] > 0.78
+    );
+    if (hasSplitWing || hasOuterArm) {
       wingRows++;
       missStreak = 0;
       lastWingV = 1 - r / ny;
