@@ -309,8 +309,8 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
 
     const flatCap = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Black Tweed Flat Cap' });
     expect(flatCap.userData.hatKind).toBe('flat_cap');
-    expect(flatCap.boundingBox.max.z).toBeGreaterThan(0.19); // subtle integrated curved peak attached at front edge
-    expect(flatCap.boundingBox.max.z).toBeLessThan(0.21); // shorter & tucked beneath crown (not a baseball visor)
+    expect(flatCap.boundingBox.max.z).toBeGreaterThan(0.16); // subtle integrated curved peak attached at normalized male forehead
+    expect(flatCap.boundingBox.max.z).toBeLessThan(0.18); // shorter & tucked beneath crown (not a baseball visor)
     expect(flatCap.boundingBox.max.x - flatCap.boundingBox.min.x).toBeLessThan(0.185); // snug tailored fit
     expect(flatCap.boundingBox.min.y).toBeGreaterThan(1.65); // hugs occiput while staying above male eyes
     // Seamless 360° tweed texture: all triangles live in Group 0 (no harsh vertical ear seam)
@@ -382,9 +382,9 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(topWaist.maxZ).toBeLessThan(botWaist.maxZ);
     expect(topWaist.minZ).toBeGreaterThan(botWaist.minZ);
 
-    // Back scapula clearance (y = 1.32..1.44): clears male back depth (< -0.116)
+    // Back scapula clearance (y = 1.32..1.44): clears normalized upright male back depth (< -0.105)
     const backScap = maxExtentAtY(topGeo, 1.32, 1.44);
-    expect(backScap.minZ).toBeLessThan(-0.116);
+    expect(backScap.minZ).toBeLessThan(-0.105);
   });
 
   test('jeans overlap pelvis-to-thigh cleanly and tuck inside tall boots while wide trousers drape outside', () => {

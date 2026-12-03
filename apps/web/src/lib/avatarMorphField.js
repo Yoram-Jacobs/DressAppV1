@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { normalizeMaleAvatarScene } from './avatarPosture';
 
 /**
  * Avatar Morph Field & Point-Cloud Non-Penetration Alignment
@@ -33,8 +34,11 @@ function cellKey(ix, iy, iz) {
  * morph displacement arrays, and spatial hashes for nearest-neighbour lookup.
  * Hair targets are ignored so hair styling never drags garments around.
  */
-export function buildAvatarMorphField(scene) {
+export function buildAvatarMorphField(scene, options = {}) {
   if (!scene || typeof scene.traverse !== 'function') return null;
+  if (options?.isMale) {
+    normalizeMaleAvatarScene(scene, true);
+  }
   if (fieldCache.has(scene)) return fieldCache.get(scene);
   try {
     return buildField(scene);

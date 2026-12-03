@@ -27,19 +27,19 @@ export const DEFAULT_TORSO_FEMALE = [
 ];
 
 export const DEFAULT_TORSO_MALE = [
-  { y: 1.52, rx: 0.068, cz: 0.010, rz: 0.065, rzFront: 0.065, rzBack: 0.065 },
-  { y: 1.48, rx: 0.208, cz: 0.004, rz: 0.088, rzFront: 0.090, rzBack: 0.088 },
-  { y: 1.44, rx: 0.214, cz: 0.005, rz: 0.110, rzFront: 0.112, rzBack: 0.110 },
-  { y: 1.38, rx: 0.184, cz: 0.019, rz: 0.134, rzFront: 0.135, rzBack: 0.135 },
-  { y: 1.32, rx: 0.172, cz: 0.027, rz: 0.141, rzFront: 0.142, rzBack: 0.142 },
-  { y: 1.26, rx: 0.163, cz: 0.030, rz: 0.128, rzFront: 0.128, rzBack: 0.128 },
-  { y: 1.20, rx: 0.156, cz: 0.037, rz: 0.112, rzFront: 0.112, rzBack: 0.111 },
-  { y: 1.14, rx: 0.144, cz: 0.042, rz: 0.102, rzFront: 0.102, rzBack: 0.102 },
-  { y: 1.08, rx: 0.148, cz: 0.044, rz: 0.106, rzFront: 0.106, rzBack: 0.106 },
-  { y: 1.00, rx: 0.168, cz: 0.028, rz: 0.128, rzFront: 0.130, rzBack: 0.128 },
+  { y: 1.52, rx: 0.068, cz: -0.011, rz: 0.065, rzFront: 0.065, rzBack: 0.065 },
+  { y: 1.48, rx: 0.208, cz: -0.003, rz: 0.089, rzFront: 0.089, rzBack: 0.089 },
+  { y: 1.44, rx: 0.214, cz: 0.012, rz: 0.105, rzFront: 0.105, rzBack: 0.105 },
+  { y: 1.38, rx: 0.184, cz: 0.034, rz: 0.120, rzFront: 0.120, rzBack: 0.120 },
+  { y: 1.32, rx: 0.172, cz: 0.042, rz: 0.127, rzFront: 0.127, rzBack: 0.127 },
+  { y: 1.26, rx: 0.163, cz: 0.037, rz: 0.121, rzFront: 0.121, rzBack: 0.121 },
+  { y: 1.20, rx: 0.156, cz: 0.033, rz: 0.113, rzFront: 0.113, rzBack: 0.113 },
+  { y: 1.14, rx: 0.144, cz: 0.026, rz: 0.108, rzFront: 0.108, rzBack: 0.108 },
+  { y: 1.08, rx: 0.148, cz: 0.028, rz: 0.112, rzFront: 0.112, rzBack: 0.112 },
+  { y: 1.00, rx: 0.168, cz: 0.025, rz: 0.131, rzFront: 0.131, rzBack: 0.131 },
   { y: 0.94, rx: 0.178, cz: 0.018, rz: 0.132, rzFront: 0.132, rzBack: 0.132 },
   { y: 0.86, rx: 0.184, cz: 0.012, rz: 0.116, rzFront: 0.116, rzBack: 0.116 },
-  { y: 0.70, rx: 0.188, cz: 0.028, rz: 0.110, rzFront: 0.110, rzBack: 0.106 },
+  { y: 0.70, rx: 0.188, cz: 0.030, rz: 0.108, rzFront: 0.108, rzBack: 0.108 },
 ];
 
 export const DEFAULT_LEG_FEMALE = [
@@ -2132,7 +2132,7 @@ export function createRealisticTopGeometry({
         ? smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y) * (1 - smoothstep(yTop - 0.02, yTop + 0.01, y) * 0.45)
         : 0;
       const backScapulaAdd = !isFront
-        ? (isOuterwear ? (isMale ? 0.005 : 0.004) : (isMale ? 0.020 : 0.014)) * scapZoneW * (0.52 + 0.48 * Math.exp(-Math.pow((absSin - 0.52) / 0.42, 2)))
+        ? (isOuterwear ? (isMale ? 0.008 : 0.006) : (isMale ? 0.008 : 0.006)) * scapZoneW * (0.52 + 0.48 * Math.exp(-Math.pow((absSin - 0.52) / 0.42, 2)))
         : 0;
       const frontPecAdd = isFront && isMale
         ? 0.012 * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
@@ -2140,7 +2140,7 @@ export function createRealisticTopGeometry({
 
       const backEase = isLowerTuck ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.007 : 0.010);
       const baseFrontExp = !isStraplessTop && y >= yWaist ? 0.52 : (isStraplessTop ? 0.56 : 0.62);
-      const baseBackExp = !isStraplessTop && y >= yWaist ? (isOuterwear ? 0.64 : 0.48) : 0.66;
+      const baseBackExp = !isStraplessTop && y >= yWaist ? 0.56 : 0.66;
       const frontExp = isLowerTuck ? baseFrontExp * (1 - uTuck) + 0.65 * uTuck : baseFrontExp;
       const backExp = isLowerTuck ? baseBackExp * (1 - uTuck) + 0.62 * uTuck : baseBackExp;
       const frontCos = Math.pow(Math.max(0, cosT), frontExp);
@@ -2285,10 +2285,10 @@ export function createRealisticTopGeometry({
     if (effectiveHoodOn) {
       const yBase = isMale ? 1.49 : 1.43;
       const yApex = isMale ? 1.820 : 1.720;
-      const czHead = isMale ? 0.048 : 0.045;
+      const czHead = isMale ? 0.019 : 0.045;
       const rxHead = (isMale ? 0.110 : 0.104) + effLayerOffset * 0.4;
-      const zBackHead = isMale ? -0.078 : -0.080;
-      const zFrontOpening = isMale ? 0.144 : 0.136;
+      const zBackHead = isMale ? -0.107 : -0.080;
+      const zFrontOpening = isMale ? 0.115 : 0.136;
 
       for (let i = 0; i <= nyHood; i++) {
         const v = i / nyHood; // 0 = collar base, 1 = crown apex
@@ -2425,7 +2425,7 @@ export function createRealisticHeadwearGeometry({
   const isBeanieCuffed = kind === 'beanie' && !isKippah;
 
   // Measured skull & brow anchors (kept strictly above avatar eyes: F >= 1.59, M >= 1.685)
-  const cz = isMale ? 0.048 : 0.045;
+  const cz = isMale ? 0.019 : 0.045;
   const yBrim = isKippah
     ? (isMale ? 1.75 : 1.655)
     : kind === 'beanie'
@@ -2448,7 +2448,7 @@ export function createRealisticHeadwearGeometry({
     //    so only a subtle ~8-10 mm visor lip is visible at the front edge with zero separation.
     const nyC = 18;
     const nxC = 32;
-    const fcCz = isMale ? 0.047 : 0.040;
+    const fcCz = isMale ? 0.018 : 0.040;
     const fcRx = isMale ? 0.0835 : 0.0855;
     const fcRz = isMale ? 0.108 : 0.103;
     const yBand = isMale ? 1.706 : 1.612;
