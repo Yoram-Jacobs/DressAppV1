@@ -10,6 +10,7 @@ import {
   createRealisticBottomGeometry,
   createRealisticTopGeometry,
   createRealisticHeadwearGeometry,
+  resolveSleeveVSpan,
 } from '../garmentBuilder3D';
 import { resolveBottomLength } from '../garmentSilhouette';
 import { resolveGarmentTemplate } from '../garmentTemplatesCatalog';
@@ -554,6 +555,51 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         overMaxX = Math.max(overMaxX, Math.abs(pos.getX(i)));
       }
       expect(overMaxX).toBeLessThan(pelMaxX - 0.010);
+    }
+  });
+
+  test('blazer sleeve UVs stay strictly inside actual sleeve cuff bounds without hitting bottom cuff edge halo', () => {
+    // Jacket photo where right sleeve ends at fracFromTop=0.58 (v=0.42), above vCuff=0.336
+    const jacketMask = makeSyntheticMask({
+      nx: 60,
+      ny: 60,
+      runsAtFrac: (f, nx) => {
+        if (f < 0.06 || f > 0.94) return [];
+        if (f <= 0.34) return [[Math.round(nx * 0.08), Math.round(nx * 0.92)]];
+        if (f <= 0.58) {
+          return [
+            [Math.round(nx * 0.08), Math.round(nx * 0.24)],
+            [Math.round(nx * 0.28), Math.round(nx * 0.72)],
+            [Math.round(nx * 0.76), Math.round(nx * 0.92)],
+          ];
+        }
+        return [
+          [Math.round(nx * 0.08), Math.round(nx * 0.24)],
+          [Math.round(nx * 0.28), Math.round(nx * 0.72)],
+        ];
+      },
+    });
+    const [vBotR, vTopR] = resolveSleeveVSpan(jacketMask, 1, 0.84, 0.336);
+    expect(vTopR).toBe(0.84);
+    expect(vBotR).toBeGreaterThanOrEqual(0.45); // Safely inset above v=0.42 cuff rim
+
+    const blazerGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 0.92,
+      yHem: 0.90,
+      shellMask: jacketMask,
+      garmentText: "ז'קט חליפה באפור פחם כהה",
+    });
+    const pos = blazerGeo.attributes.position;
+    const uv = blazerGeo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      // Right sleeve vertices (x > 0.24) must have v >= 0.45 and u >= 0.75 (never crossing cuff edge or hitting torso)
+      if (pos.getX(i) > 0.24) {
+        expect(uv.getY(i)).toBeGreaterThanOrEqual(0.45);
+        expect(uv.getX(i)).toBeGreaterThanOrEqual(0.75);
+      }
     }
   });
 });

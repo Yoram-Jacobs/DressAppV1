@@ -1584,6 +1584,33 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(outBuf[sleeveO]).toBe(68);
     expect(outBuf[cleanO]).toBeGreaterThanOrEqual(52);
 
+    // 1px opaque bright white studio border rim along dark cuff is peeled while genuine 5px white stripe survives
+    const { healCutoutDetailNotches } = require('@/components/GarmentMesh3D');
+    const hw = 40;
+    const hh = 40;
+    const hRgba = new Uint8ClampedArray(hw * hh * 4);
+    for (let y = 6; y <= 30; y++) {
+      for (let x = 6; x <= 34; x++) {
+        const o = (y * hw + x) * 4;
+        hRgba[o] = 36; hRgba[o + 1] = 38; hRgba[o + 2] = 42; hRgba[o + 3] = 255;
+      }
+    }
+    // 1px bright white studio halo at bottom cuff row y=30
+    for (let x = 6; x <= 34; x++) {
+      const o = (30 * hw + x) * 4;
+      hRgba[o] = 240; hRgba[o + 1] = 240; hRgba[o + 2] = 240; hRgba[o + 3] = 235;
+    }
+    // 5px genuine white design stripe inside top shoulder y=6..10
+    for (let y = 6; y <= 10; y++) {
+      for (let x = 14; x <= 26; x++) {
+        const o = (y * hw + x) * 4;
+        hRgba[o] = 245; hRgba[o + 1] = 245; hRgba[o + 2] = 245; hRgba[o + 3] = 255;
+      }
+    }
+    healCutoutDetailNotches(hRgba, hw, hh);
+    expect(hRgba[(30 * hw + 20) * 4 + 3]).toBe(0); // 1px white cuff studio rim peeled
+    expect(hRgba[(6 * hw + 20) * 4 + 3]).toBe(255); // genuine 5px white stripe preserved
+
     // Build synthetic 120x160 washed navy jeans cutout RGBA buffer
     const w = 120;
     const h = 160;

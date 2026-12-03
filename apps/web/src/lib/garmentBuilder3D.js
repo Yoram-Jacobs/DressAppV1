@@ -1367,6 +1367,50 @@ function sampleOpaqueUSpan(shellMask, vTex, region = 'full') {
   return fallback;
 }
 
+/**
+ * Resolves the safe vertical texture-V span `[vBotSafe, vTopSafe]` for a sleeve wing
+ * from `shellMask.runsByRow` so sleeve UVs never walk off the bottom cuff edge of a
+ * photo into a bright cutout halo or transparent margin fill.
+ */
+export function resolveSleeveVSpan(shellMask, side, defaultVTop = 0.84, defaultVBot = 0.28) {
+  const safeFallback = [clamp(defaultVBot, 0.08, defaultVTop - 0.12), defaultVTop];
+  if (!shellMask || !Array.isArray(shellMask.runsByRow) || !shellMask.runsByRow.length) {
+    return safeFallback;
+  }
+  const nx = Math.max(1, shellMask.nx || 40);
+  const ny = Math.max(1, shellMask.ny || shellMask.runsByRow.length - 1);
+  const startRow = clamp(Math.round((1 - defaultVTop) * ny), 0, ny);
+  const endRow = clamp(Math.round((1 - 0.06) * ny), startRow, ny);
+
+  let wingRows = 0;
+  let missStreak = 0;
+  let lastWingV = null;
+  for (let r = startRow; r <= endRow; r++) {
+    const uRuns = (shellMask.runsByRow[r] || [])
+      .map(([a, b]) => [clamp(a / nx, 0.02, 0.98), clamp(b / nx, 0.02, 0.98)])
+      .filter(([a, b]) => b - a >= 0.04);
+    const hasSplitWing = uRuns.length >= 2 && (
+      side < 0
+        ? (uRuns[0][0] < 0.34 && uRuns[0][1] < 0.44 && uRuns[1][0] - uRuns[0][1] >= 0.02)
+        : (uRuns[uRuns.length - 1][1] > 0.66 && uRuns[uRuns.length - 1][0] > 0.56 && uRuns[uRuns.length - 1][0] - uRuns[uRuns.length - 2][1] >= 0.02)
+    );
+    if (hasSplitWing) {
+      wingRows++;
+      missStreak = 0;
+      lastWingV = 1 - r / ny;
+    } else if (wingRows >= 3) {
+      missStreak++;
+      if (missStreak >= 2) break;
+    }
+  }
+
+  if (wingRows < 3 || lastWingV == null) {
+    return safeFallback;
+  }
+  const vBotSafe = clamp(Math.max(defaultVBot, lastWingV + 0.045), 0.10, defaultVTop - 0.14);
+  return [vBotSafe, defaultVTop];
+}
+
 // ─── 2. Parametric 3D Bottom Builder (Skirts & Trousers/Shorts) ───
 
 /**
@@ -2176,6 +2220,7 @@ export function createRealisticTopGeometry({
       if (isOneShoulderTop && side * (profile?.oneShoulderSign || 1) > 0) {
         continue;
       }
+      const [effVCuff, effVTop] = resolveSleeveVSpan(shellMask, side, 0.84, vCuff);
       const startIdx = verts.length / 3;
       // Forward (+Z) basis vector orthogonalized to arm axis so theta=0 is front (+Z), PI/2 is outward/up
       let nFwd = [0, 0, 1];
@@ -2196,7 +2241,7 @@ export function createRealisticTopGeometry({
         const capFlare = frac < 0.25 ? (1 + 0.08 * (1 - frac / 0.25)) : 1.0;
         const cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
         const effR = (r + sleeveEase) * capFlare * cuffScale;
-        const vTex = 0.84 - frac * (0.84 - vCuff);
+        const vTex = effVTop - frac * (effVTop - effVCuff);
         // Sample strictly inside the opaque sleeve run of the cutout (never drift into white/gray margin halo)
         const [uSlMin, uSlMax] = sampleOpaqueUSpan(shellMask, vTex, side === -1 ? 'left_sleeve' : 'right_sleeve');
         const uSlCenter = (uSlMin + uSlMax) * 0.5;

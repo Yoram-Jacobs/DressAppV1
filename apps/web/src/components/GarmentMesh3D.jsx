@@ -1187,7 +1187,9 @@ export function healCutoutDetailNotches(rgba, w, h) {
     }
   }
 
-  // Peel up to 2 passes of semi-transparent light studio halo (< 215 alpha) bordering dark garments
+  // Peel up to 2 passes of bright studio background halo bordering dark garments:
+  // both semi-transparent fringe (< 215 alpha) and 1-2px opaque bright neutral studio rims
+  // where pixels 4px inward are dark garment cloth (keeps 4px+ white stripes & trims intact).
   if (coreLum < 170) {
     for (let pass = 0; pass < 2; pass++) {
       const toZero = [];
@@ -1196,15 +1198,31 @@ export function healCutoutDetailNotches(rgba, w, h) {
         for (let x = 0; x < w; x++) {
           const p = row + x;
           const a = rgba[p * 4 + 3];
-          if (a < 20 || a >= 215) continue;
-          if (lumArr[p] <= coreLum + 55) continue;
-          const touchesBg =
-            x === 0 || x === w - 1 || y === 0 || y === h - 1 ||
-            rgba[(p - 1) * 4 + 3] < 32 ||
-            rgba[(p + 1) * 4 + 3] < 32 ||
-            rgba[(p - w) * 4 + 3] < 32 ||
-            rgba[(p + w) * 4 + 3] < 32;
-          if (touchesBg) toZero.push(p * 4 + 3);
+          if (a < 20) continue;
+          const bgL = x === 0 || rgba[(p - 1) * 4 + 3] < 32;
+          const bgR = x === w - 1 || rgba[(p + 1) * 4 + 3] < 32;
+          const bgU = y === 0 || rgba[(p - w) * 4 + 3] < 32;
+          const bgD = y === h - 1 || rgba[(p + w) * 4 + 3] < 32;
+          if (!bgL && !bgR && !bgU && !bgD) continue;
+
+          if (a < 215 && lumArr[p] > coreLum + 55) {
+            toZero.push(p * 4 + 3);
+            continue;
+          }
+          if (coreLum < 120) {
+            const r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
+            const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+            if (lumArr[p] >= 145 && lumArr[p] - coreLum >= 80 && chroma <= 28) {
+              const inDx = bgL && !bgR ? 4 : (bgR && !bgL ? -4 : 0);
+              const inDy = bgU && !bgD ? 4 : (bgD && !bgU ? -4 : 0);
+              const ix = Math.max(0, Math.min(w - 1, x + inDx));
+              const iy = Math.max(0, Math.min(h - 1, y + inDy));
+              const ip = iy * w + ix;
+              if (rgba[ip * 4 + 3] >= 180 && lumArr[ip] <= coreLum + 45) {
+                toZero.push(p * 4 + 3);
+              }
+            }
+          }
         }
       }
       if (toZero.length === 0) break;
@@ -1716,8 +1734,9 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
         }
       }
       if (left >= 0 && right >= left) {
-        const leftSample = Math.min(right, left + 5);
-        const rightSample = Math.max(left, right - 5);
+        const edgeDepth = domLum < 120 ? 7 : 5;
+        const leftSample = Math.min(right, left + edgeDepth);
+        const rightSample = Math.max(left, right - edgeDepth);
         const lOff = row + leftSample * 4;
         const rOff = row + rightSample * 4;
         const [lR, lG, lB] = px[lOff + 3] >= ALPHA_ON
