@@ -1374,6 +1374,27 @@ function sampleOpaqueUSpan(shellMask, vTex, region = 'full') {
     return [seg[0] + inset, seg[1] - inset];
   }
 
+  if (region === 'trunk') {
+    if (uRuns.length >= 2) {
+      let best = null;
+      let bestDist = Infinity;
+      for (const seg of uRuns) {
+        if (seg[1] - seg[0] < 0.14) continue;
+        const d = (seg[0] <= 0.5 && seg[1] >= 0.5) ? 0 : Math.min(Math.abs(seg[0] - 0.5), Math.abs(seg[1] - 0.5));
+        if (d < bestDist) {
+          bestDist = d;
+          best = seg;
+        }
+      }
+      if (best) {
+        const span = best[1] - best[0];
+        const inset = Math.max(0.02, span * 0.05);
+        if (span > inset * 2.2) return [best[0] + inset, best[1] - inset];
+      }
+    }
+    return [0.04, 0.96];
+  }
+
   return fallback;
 }
 
@@ -2126,7 +2147,7 @@ export function createRealisticTopGeometry({
       // Smooth organic shoulder slope from upper chest / acromion up to crew neck collar (zero shoulder skin holes)
       if (!isStraplessTop && y > yShoulder) {
         const tCollar = smoothstep(yShoulder, yTop, y);
-        const shoulderRef = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.014 : 0.012);
+        const shoulderRef = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.006 : 0.005);
         const neckRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + localOff;
         const slopedShoulder = shoulderRef * (1 - Math.pow(tCollar, 2.8)) + neckRx * Math.pow(tCollar, 2.8);
         targetRx = Math.max(targetRx, slopedShoulder);
@@ -2179,7 +2200,12 @@ export function createRealisticTopGeometry({
       const vLocal = (!isStraplessTop && (resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square'))
         ? clamp(0.90 - clamp((yTop - y) / Math.max(0.10, yTop - yBottom), 0, 1) * 0.82, 0.04, 0.94)
         : clamp(vTex, 0.04, 0.94);
-      uvs.push(clamp(uT, 0.04, 0.96), vLocal);
+      let finalU = uT;
+      if (shellMask && !isStraplessTop && effHasSleeves && vLocal < 0.76) {
+        const [trunkUMin, trunkUMax] = sampleOpaqueUSpan(shellMask, vLocal, 'trunk');
+        finalU = clamp(finalU, trunkUMin, trunkUMax);
+      }
+      uvs.push(clamp(finalU, 0.04, 0.96), vLocal);
     }
   }
 
@@ -2242,6 +2268,8 @@ export function createRealisticTopGeometry({
 
     const sleeveEase = effLayerOffset * 0.42 + fitEase * 0.35 + (isOuterwear ? 0.006 : 0.005);
     const vCuff = 0.84 - effSleeveFactor * 0.56;
+    const neckCollarRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + effLayerOffset;
+    const shoulderAcromionRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.006 : 0.005);
 
     for (const side of sides) {
       if (isOneShoulderTop && side * (profile?.oneShoulderSign || 1) > 0) {
@@ -2265,9 +2293,11 @@ export function createRealisticTopGeometry({
           nFwd[2] * tan[0] - nFwd[0] * tan[2],
           nFwd[0] * tan[1] - nFwd[1] * tan[0],
         ];
-        const capFlare = frac < 0.25 ? (1 + 0.08 * (1 - frac / 0.25)) : 1.0;
+        // Sew sleeve root cleanly INSIDE the torso armscye seam (no upward shoulder cap puffing)
+        // before opening smoothly flush with the outer deltoid curve.
+        const rootTuck = 0.78 + 0.22 * smoothstep(0.0, 0.18, t);
         const cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
-        const effR = (r + sleeveEase) * capFlare * cuffScale;
+        const effR = (r + sleeveEase) * rootTuck * cuffScale;
         const vTex = effVTop - frac * (effVTop - effVCuff);
         // Sample strictly inside the opaque sleeve run of the cutout (never drift into white/gray margin halo)
         const [uSlMin, uSlMax] = sampleOpaqueUSpan(shellMask, vTex, side === -1 ? 'left_sleeve' : 'right_sleeve');
@@ -2278,9 +2308,19 @@ export function createRealisticTopGeometry({
           const theta = -Math.PI + (j / nxSleeve) * 2 * Math.PI;
           const cosT = Math.cos(theta);
           const sinT = Math.sin(theta);
-          const vx = pos[0] + effR * (cosT * nFwd[0] + sinT * nLatRaw[0]);
-          const vy = pos[1] + effR * (cosT * nFwd[1] + sinT * nLatRaw[1]);
+          let vx = pos[0] + effR * (cosT * nFwd[0] + sinT * nLatRaw[0]);
+          let vy = pos[1] + effR * (cosT * nFwd[1] + sinT * nLatRaw[1]);
           const vz = pos[2] + effR * (cosT * nFwd[2] + sinT * nLatRaw[2]);
+          // Constrain upper sleeve-head vertices inside the torso shoulder slope so arm edges never pierce the shoulder
+          if (t < 0.22 && vy > pos[1]) {
+            const absVx = Math.abs(vx);
+            if (absVx < shoulderAcromionRx) {
+              const sFrac = clamp((absVx - neckCollarRx) / Math.max(0.02, shoulderAcromionRx - neckCollarRx), 0, 1);
+              const shoulderSlopeY = yTop - (yTop - yShoulder) * Math.pow(sFrac, 0.72);
+              const seamHide = 0.005 * (1 - smoothstep(0.08, 0.22, t));
+              vy = Math.min(vy, shoulderSlopeY - seamHide);
+            }
+          }
           verts.push(vx, vy, vz);
           deformWeights.push(1.0);
           const uArm = uSlCenter + sinT * uSlHalf;

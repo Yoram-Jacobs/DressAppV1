@@ -639,4 +639,62 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     // V-plunge apex UV drops below top collar cutout hole (< 0.80) so chest fabric is sampled cleanly
     expect(centerFrontTopV).toBeLessThan(0.80);
   });
+
+  test('sleeve roots tuck cleanly into torso shoulder armscye and torso UVs never bleed into underarm bays', () => {
+    const nx = 40;
+    const ny = 40;
+    const runsByRow = [];
+    for (let r = 0; r <= ny; r++) {
+      const f = r / ny;
+      if (f < 0.14) runsByRow.push([[12, 30]]);
+      else if (f < 0.34) runsByRow.push([[Math.max(2, Math.round(14 - f * 30)), 34]]);
+      else if (f < 0.72) runsByRow.push([[2, 10], [15, 30], [32, 38]]); // Underarm gaps on both sides
+      else runsByRow.push([[15, 30]]);
+    }
+    const blazerMask = { nx, ny, runsByRow };
+
+    for (const isMale of [true, false]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        shellMask: blazerMask,
+        topUvLayout: { uTorsoL: 0.375, uTorsoR: 0.75 },
+        garment: { title: 'Navy Tailored Blazer', category: 'outerwear' },
+        garmentText: 'Navy Tailored Blazer jacket',
+      });
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const nTorso = 29 * 45;
+
+      // 1. Collect upper torso roof points and verify no sleeve vertex pokes above torso shoulder
+      const torsoUpperPts = [];
+      for (let i = 0; i < 12 * 45; i++) {
+        torsoUpperPts.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
+      }
+      for (let i = nTorso; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        let roofY = -Infinity;
+        for (const [tx, ty, tz] of torsoUpperPts) {
+          if (Math.hypot(tx - vx, tz - vz) < 0.028 && ty > roofY) roofY = ty;
+        }
+        if (roofY > -Infinity) {
+          expect(vy).toBeLessThanOrEqual(roofY + 0.001);
+        }
+      }
+
+      // 2. Torso vertices below the upper shoulder stay cleanly inside trunk U span [0.36..0.74]
+      for (let i = 0; i < nTorso; i++) {
+        const vUv = uv.getY(i);
+        if (vUv < 0.76) {
+          const uUv = uv.getX(i);
+          expect(uUv).toBeGreaterThanOrEqual(0.36);
+          expect(uUv).toBeLessThanOrEqual(0.74);
+        }
+      }
+    }
+  });
 });

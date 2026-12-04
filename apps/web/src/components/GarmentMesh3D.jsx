@@ -1286,7 +1286,7 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
         const r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-        if (lum >= 115 && lum - coreLum >= 58 && chroma <= 32) {
+        if (lum >= 115 && lum - coreLum >= 58 && chroma <= 42) {
           const inDx = bgL && !bgR ? 4 : (bgR && !bgL ? -4 : 0);
           const inDy = bgU && !bgD ? 4 : (bgD && !bgU ? -4 : 0);
           const ix = Math.max(0, Math.min(w - 1, x + inDx));
@@ -1375,19 +1375,64 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     const o = (y * w + x) * 4;
     return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
   };
-  const waistY0 = Math.floor(h * 0.55);
-  const waistY1 = Math.ceil(h * 0.90);
-  const waistXs = [];
+  const waistY0 = Math.floor(h * 0.42);
+  const waistY1 = Math.ceil(h * 0.88);
+  const separatedTrunkRows = [];
+  const allWaistRows = [];
+  const holeBridgeMax = Math.max(2, Math.floor(w * 0.015));
+  const minRunSpan = Math.max(4, Math.floor(w * 0.08));
   for (let y = waistY0; y < waistY1; y++) {
     const row = y * w;
+    const rawRuns = [];
+    let inR = false;
+    let rStart = 0;
     for (let x = 0; x < w; x++) {
-      if (rgba[(row + x) * 4 + 3] >= 150) waistXs.push(x);
+      if (rgba[(row + x) * 4 + 3] >= 150) {
+        if (!inR) { inR = true; rStart = x; }
+      } else if (inR) {
+        inR = false;
+        rawRuns.push([rStart, x - 1]);
+      }
     }
+    if (inR) rawRuns.push([rStart, w - 1]);
+
+    // Merge tiny interior pinholes without bridging across underarm sleeve gaps
+    const runs = [];
+    for (const r of rawRuns) {
+      const prev = runs[runs.length - 1];
+      if (prev && r[0] - prev[1] <= holeBridgeMax) prev[1] = r[1];
+      else runs.push([r[0], r[1]]);
+    }
+    const sigRuns = runs.filter(([a, b]) => (b - a + 1) >= minRunSpan);
+    if (!sigRuns.length) continue;
+
+    // Pick the central trunk run (covering/closest to image center x = 0.5 * w)
+    let best = sigRuns[0];
+    let bestScore = Infinity;
+    const midX = w * 0.5;
+    for (const [a, b] of sigRuns) {
+      const containsMid = a <= midX && b >= midX;
+      const dist = containsMid ? 0 : Math.min(Math.abs(a - midX), Math.abs(b - midX));
+      const score = containsMid ? Math.abs((a + b) * 0.5 - midX) * 0.25 : 1000 + dist;
+      if (score < bestScore) {
+        bestScore = score;
+        best = [a, b];
+      }
+    }
+    if (sigRuns.length >= 2) separatedTrunkRows.push(best);
+    if (y >= Math.floor(h * 0.55)) allWaistRows.push(best);
   }
-  if (waistXs.length < 16) return null;
-  waistXs.sort((a, b) => a - b);
-  const uTorsoL = waistXs[Math.floor(waistXs.length * 0.02)] / w;
-  const uTorsoR = waistXs[Math.min(waistXs.length - 1, Math.floor(waistXs.length * 0.98))] / w;
+  const sourceRows = separatedTrunkRows.length >= 4 ? separatedTrunkRows : allWaistRows;
+  if (sourceRows.length < 2) return null;
+  const trunkLs = sourceRows.map((r) => r[0]).sort((a, b) => a - b);
+  const trunkRs = sourceRows.map((r) => r[1]).sort((a, b) => a - b);
+  const pickPct = (arr, q) => arr[Math.max(0, Math.min(arr.length - 1, Math.floor((arr.length - 1) * q)))];
+  let uTorsoL = (separatedTrunkRows.length >= 4 ? pickPct(trunkLs, 0.60) : pickPct(trunkLs, 0.50)) / w;
+  let uTorsoR = (separatedTrunkRows.length >= 4 ? pickPct(trunkRs, 0.40) : pickPct(trunkRs, 0.50)) / w;
+  if (uTorsoR - uTorsoL < 0.22) {
+    uTorsoL = Math.max(0.15, Math.min(uTorsoL, 0.36));
+    uTorsoR = Math.min(0.85, Math.max(uTorsoR, 0.64));
+  }
   const xSeamL = Math.round(uTorsoL * w);
   const xSeamR = Math.round(uTorsoR * w);
 
@@ -1815,16 +1860,28 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
     const domB = parseInt(hexColor.substring(4, 6), 16) || 200;
     const domLum = 0.299 * domR + 0.587 * domG + 0.114 * domB;
 
-    const sanitizeEdgeSample = (r, g, b) => {
-      if (domLum >= 165) return [r, g, b];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const ch = Math.max(r, g, b) - Math.min(r, g, b);
-      const lumCutoff = domLum < 95 ? Math.max(105, domLum + 42) : Math.max(160, domLum + 35);
-      if (lum > lumCutoff && ch <= 35) return [domR, domG, domB];
-      return [r, g, b];
-    };
-
     const ALPHA_ON = 120;
+    const sampleCleanClothWindow = (row, xStart, xEnd) => {
+      const a = Math.max(0, Math.min(xStart, xEnd));
+      const b = Math.min(W - 1, Math.max(xStart, xEnd));
+      let sR = 0, sG = 0, sB = 0, sN = 0;
+      for (let sx = a; sx <= b; sx++) {
+        const o = row + sx * 4;
+        if (px[o + 3] < ALPHA_ON) continue;
+        const r = px[o], g = px[o + 1], bl = px[o + 2];
+        if (!patterned && domLum < 165) {
+          const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
+          const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
+          const lumCutoff = domLum < 95 ? Math.max(105, domLum + 42) : Math.max(160, domLum + 35);
+          if (lum > lumCutoff && (ch <= 48 || Math.hypot(r - domR, g - domG, b - domB) > 75)) {
+            continue;
+          }
+        }
+        sR += r; sG += g; sB += bl; sN++;
+      }
+      if (sN > 0) return [sR / sN, sG / sN, sB / sN];
+      return [domR, domG, domB];
+    };
     // Only strip 1-2px semi-transparent (< 175) white/light-gray studio anti-aliasing fringe adjacent
     // to transparent background. Never touch opaque (>= 175) logos, sleeve stripes, trims, or piping!
     if (domLum < 165) {
@@ -1870,29 +1927,23 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
         const edgeDepth = domLum < 120 ? 7 : 5;
         const leftSample = Math.min(right, left + edgeDepth);
         const rightSample = Math.max(left, right - edgeDepth);
-        const lOff = row + leftSample * 4;
-        const rOff = row + rightSample * 4;
-        const [lR, lG, lB] = px[lOff + 3] >= ALPHA_ON
-          ? sanitizeEdgeSample(px[lOff], px[lOff + 1], px[lOff + 2])
-          : [domR, domG, domB];
-        const [rR, rG, rB] = px[rOff + 3] >= ALPHA_ON
-          ? sanitizeEdgeSample(px[rOff], px[rOff + 1], px[rOff + 2])
-          : [domR, domG, domB];
+        const [lR, lG, lB] = sampleCleanClothWindow(row, Math.min(right, left + 3), Math.min(right, leftSample + 5));
+        const [rR, rG, rB] = sampleCleanClothWindow(row, Math.max(left, rightSample - 5), Math.max(left, right - 3));
 
         for (let cx = 0; cx < W; cx++) {
           const o = row + cx * 4;
           if (px[o + 3] < ALPHA_ON) {
             if (cx < left) {
-              const noise = ((cx * 13 + cy * 7) % 3) - 1;
-              px[o] = Math.max(0, Math.min(255, lR + noise));
-              px[o + 1] = Math.max(0, Math.min(255, lG + noise));
-              px[o + 2] = Math.max(0, Math.min(255, lB + noise));
+              const noise = (((cx * 13 + cy * 7) % 3) - 1) * (domLum < 95 ? 0.5 : 1);
+              px[o] = Math.max(0, Math.min(255, Math.round(lR + noise)));
+              px[o + 1] = Math.max(0, Math.min(255, Math.round(lG + noise)));
+              px[o + 2] = Math.max(0, Math.min(255, Math.round(lB + noise)));
               px[o + 3] = 255;
             } else if (cx > right) {
-              const noise = ((cx * 13 + cy * 7) % 3) - 1;
-              px[o] = Math.max(0, Math.min(255, rR + noise));
-              px[o + 1] = Math.max(0, Math.min(255, rG + noise));
-              px[o + 2] = Math.max(0, Math.min(255, rB + noise));
+              const noise = (((cx * 13 + cy * 7) % 3) - 1) * (domLum < 95 ? 0.5 : 1);
+              px[o] = Math.max(0, Math.min(255, Math.round(rR + noise)));
+              px[o + 1] = Math.max(0, Math.min(255, Math.round(rG + noise)));
+              px[o + 2] = Math.max(0, Math.min(255, Math.round(rB + noise)));
               px[o + 3] = 255;
             } else {
               let gL = cx - 1;
@@ -1908,39 +1959,25 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
               if (isNeckKeyhole) {
                 px[o + 3] = 0;
               } else {
-                const sampleInset = Math.min(10, Math.max(5, Math.floor(gapWidth * 0.16)));
-                const sL = Math.max(left, gL - sampleInset);
-                const sR = Math.min(right, gR + sampleInset);
-                const oGL = row + sL * 4;
-                const oGR = row + sR * 4;
+                const winL1 = Math.max(left, gL - 2);
+                const winL0 = Math.max(left, winL1 - Math.min(10, Math.max(5, Math.floor(gapWidth * 0.16))));
+                const winR0 = Math.min(right, gR + 2);
+                const winR1 = Math.min(right, winR0 + Math.min(10, Math.max(5, Math.floor(gapWidth * 0.16))));
                 const tGap = (cx - gL) / Math.max(1, gR - gL);
 
-                const [colLR, colLG, colLB] = px[oGL + 3] >= ALPHA_ON
-                  ? sanitizeEdgeSample(px[oGL], px[oGL + 1], px[oGL + 2])
-                  : [domR, domG, domB];
-                const [colRR, colRG, colRB] = px[oGR + 3] >= ALPHA_ON
-                  ? sanitizeEdgeSample(px[oGR], px[oGR + 1], px[oGR + 2])
-                  : [domR, domG, domB];
+                const [colLR, colLG, colLB] = sampleCleanClothWindow(row, winL0, winL1);
+                const [colRR, colRG, colRB] = sampleCleanClothWindow(row, winR0, winR1);
 
                 const baseR = colLR * (1 - tGap) + colRR * tGap;
                 const baseG = colLG * (1 - tGap) + colRG * tGap;
                 const baseB = colLB * (1 - tGap) + colRB * tGap;
 
-                const grainSampleX = (cx % 2 === 0) ? sL : sR;
-                const oGrain = row + grainSampleX * 4;
-                const midRefR = (colLR + colRR) * 0.5;
-                const midRefG = (colLG + colRG) * 0.5;
-                const midRefB = (colLB + colRB) * 0.5;
-                const [grR, grG, grB] = px[oGrain + 3] >= ALPHA_ON
-                  ? sanitizeEdgeSample(px[oGrain], px[oGrain + 1], px[oGrain + 2])
-                  : [midRefR, midRefG, midRefB];
-                const grainDeltaR = (grR - midRefR) * 0.45;
-                const grainDeltaG = (grG - midRefG) * 0.45;
-                const grainDeltaB = (grB - midRefB) * 0.45;
+                // Subtle deterministic cloth grain (never alternate cx%2 sL/sR columns which creates dot/stripe moire)
+                const grainNoise = (((cx * 17 + cy * 31) % 5) - 2) * (domLum < 95 ? 0.45 : 0.75);
 
-                px[o] = Math.max(0, Math.min(255, Math.round(baseR + grainDeltaR)));
-                px[o + 1] = Math.max(0, Math.min(255, Math.round(baseG + grainDeltaG)));
-                px[o + 2] = Math.max(0, Math.min(255, Math.round(baseB + grainDeltaB)));
+                px[o] = Math.max(0, Math.min(255, Math.round(baseR + grainNoise)));
+                px[o + 1] = Math.max(0, Math.min(255, Math.round(baseG + grainNoise)));
+                px[o + 2] = Math.max(0, Math.min(255, Math.round(baseB + grainNoise)));
                 px[o + 3] = 255;
               }
             }

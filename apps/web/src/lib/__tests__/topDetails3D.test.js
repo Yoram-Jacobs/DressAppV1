@@ -286,4 +286,82 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
       expect(checkedSleeveVerts).toBeGreaterThan(0);
     }
   });
+
+  test('extractTopPhotoUvLayout isolates central trunk on asymmetric long-sleeve jackets and fillTransparentCanvasMargins fills underarm gaps without dot/stripe artifacts', () => {
+    const w = 160;
+    const h = 160;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const setPx = (x, y, r, g, b, a = 255) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const o = (y * w + x) * 4;
+      rgba[o] = r;
+      rgba[o + 1] = g;
+      rgba[o + 2] = b;
+      rgba[o + 3] = a;
+    };
+
+    // Blazer trunk: x in [58..118], y in [16..146] -> dark navy (20, 32, 68)
+    for (let y = 16; y <= 146; y++) {
+      for (let x = 58; x <= 118; x++) {
+        setPx(x, y, 20, 32, 68, 255);
+      }
+    }
+    // Outstretched left sleeve down to y=112, leaving clear underarm bay between sleeve and trunk x=58
+    for (let y = 26; y <= 112; y++) {
+      const t = (y - 26) / 86;
+      const x1 = Math.round(58 - t * 22);
+      const x0 = Math.max(4, x1 - 24);
+      for (let x = x0; x <= x1; x++) {
+        setPx(x, y, 18, 28, 60, 255);
+      }
+    }
+    // Bent right sleeve alongside hip down to y=128 with elbow gap at x=119..128
+    for (let y = 32; y <= 128; y++) {
+      const x0 = y < 50 ? 118 : 129;
+      const x1 = 148;
+      for (let x = x0; x <= x1; x++) {
+        setPx(x, y, 22, 36, 74, 255);
+      }
+    }
+    // Simulate a 2px bluish-white studio anti-aliasing fringe on both walls of the underarm bay
+    for (let y = 60; y <= 104; y++) {
+      const t = (y - 26) / 86;
+      const sleeveR = Math.round(58 - t * 22);
+      setPx(sleeveR, y, 165, 178, 205, 255);
+      setPx(58, y, 168, 180, 208, 255);
+    }
+
+    const layout = extractTopPhotoUvLayout(rgba, w, h);
+    expect(layout).not.toBeNull();
+    // uTorsoL/R stay anchored to the blazer trunk (~0.36..0.74), NOT pulled out to sleeves (~0.06..0.92)
+    expect(layout.uTorsoL).toBeGreaterThanOrEqual(0.34);
+    expect(layout.uTorsoR).toBeLessThanOrEqual(0.76);
+
+    let writtenData = null;
+    const fakeCanvas = {
+      width: w,
+      height: h,
+      getContext: () => ({
+        getImageData: () => ({ data: rgba }),
+        putImageData: (imgData) => {
+          writtenData = imgData.data;
+        },
+      }),
+    };
+    fillTransparentCanvasMargins(fakeCanvas, '#142044', false);
+    expect(writtenData).not.toBeNull();
+
+    // Check inside the filled underarm bay (y=82, x between left sleeve & trunk):
+    // must be smooth dark navy with zero bright halo leak or alternating even/odd column dots
+    for (let x = 45; x <= 55; x++) {
+      const o = (82 * w + x) * 4;
+      const lum = 0.299 * writtenData[o] + 0.587 * writtenData[o + 1] + 0.114 * writtenData[o + 2];
+      expect(lum).toBeLessThan(65);
+      if (x < 55) {
+        const oNext = (82 * w + (x + 1)) * 4;
+        const lumNext = 0.299 * writtenData[oNext] + 0.587 * writtenData[oNext + 1] + 0.114 * writtenData[oNext + 2];
+        expect(Math.abs(lumNext - lum)).toBeLessThan(8);
+      }
+    }
+  });
 });
