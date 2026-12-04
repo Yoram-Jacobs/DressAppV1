@@ -166,34 +166,12 @@ export default function ExtensionConnect() {
       // Fall through to postMessage path.
     }
 
-    // Path 2: window.postMessage to opener. The extension content
-    // script listens on this page and forwards the message to its
-    // service worker.
+    // Path 2: same-origin window.postMessage. The extension content script
+    // listens on this DressApp page and forwards the message to its service worker.
+    // Never send the auth token cross-origin to window.opener.
     if (!delivered) {
       try {
         window.postMessage(payload, window.location.origin);
-        if (window.opener && !window.opener.closed) {
-          // SECURITY: never postMessage an auth token with targetOrigin='*'
-          // — any other tab listening could read it. We derive the
-          // opener's origin from document.referrer (set by the browser
-          // when the opener navigated us here) and only post if we have
-          // a concrete https origin to target. If we can't determine it
-          // (referrer policy stripped it, etc.) we skip the opener path
-          // entirely — the in-page MessageEvent above is the canonical
-          // delivery channel; the opener notification is just a UX
-          // courtesy so the merchant page can self-close.
-          let openerOrigin = '';
-          try {
-            if (document.referrer) {
-              openerOrigin = new URL(document.referrer).origin;
-            }
-          } catch (_originErr) {
-            openerOrigin = '';
-          }
-          if (openerOrigin && openerOrigin.startsWith('https://')) {
-            window.opener.postMessage(payload, openerOrigin);
-          }
-        }
         delivered = true;
       } catch (e) {
         setPhase('error');

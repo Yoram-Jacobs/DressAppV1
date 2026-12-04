@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import os
+import uuid
 from cryptography.fernet import Fernet, MultiFernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -94,6 +95,9 @@ def create_access_token(subject: str, extra: dict[str, Any] | None = None) -> st
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "sub": subject,
+        "jti": str(uuid.uuid4()),
+        "iss": "dressapp",
+        "aud": "dressapp-api",
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=settings.JWT_EXPIRES_MIN)).timestamp()),
     }
@@ -104,11 +108,22 @@ def create_access_token(subject: str, extra: dict[str, Any] | None = None) -> st
 
 def decode_token(token: str) -> dict[str, Any]:
     try:
-        return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+        payload = jwt.decode(
+            token,
+            settings.JWT_SECRET,
+            algorithms=[settings.JWT_ALGORITHM],
+            options={"require": ["exp", "sub"], "verify_aud": False},
+        )
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token expired") from exc
     except jwt.InvalidTokenError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token") from exc
+
+    if "aud" in payload and payload.get("aud") != "dressapp-api":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token audience")
+    if "iss" in payload and payload.get("iss") != "dressapp":
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token issuer")
+    return payload
 
 
 def create_scoped_token(
@@ -123,12 +138,68 @@ def create_scoped_token(
     payload: dict[str, Any] = {
         "sub": subject,
         "scope": scope,
+        "jti": str(uuid.uuid4()),
+        "iss": "dressapp",
+        "aud": "dressapp-api",
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=expires_minutes)).timestamp()),
     }
     if extra:
         payload.update(extra)
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+async def is_token_revoked(jti: str | None) -> bool:
+    """Check whether a JWT ID (jti) has been explicitly revoked."""
+    if not jti:
+        return False
+    try:
+        db = get_db()
+        revoked_col = getattr(db, "revoked_tokens", None)
+        if revoked_col is None:
+            return False
+        doc = await revoked_col.find_one({"jti": jti}, {"_id": 0, "jti": 1})
+        return bool(doc)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Token revocation check skipped: %s", exc)
+        return False
+
+
+async def revoke_token(token: str | None) -> None:
+    """Persist a JWT's jti into revoked_tokens with its expiration for TTL cleanup."""
+    if not token:
+        return
+    try:
+        payload = decode_token(token.strip())
+    except HTTPException:
+        return
+    jti = payload.get("jti")
+    if not jti:
+        return
+    exp_ts = payload.get("exp")
+    if isinstance(exp_ts, (int, float)):
+        expires_at = datetime.fromtimestamp(float(exp_ts), tz=timezone.utc)
+    else:
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.JWT_EXPIRES_MIN)
+    try:
+        db = get_db()
+        revoked_col = getattr(db, "revoked_tokens", None)
+        if revoked_col is None:
+            return
+        await revoked_col.update_one(
+            {"jti": jti},
+            {
+                "$set": {
+                    "jti": jti,
+                    "sub": payload.get("sub"),
+                    "expires_at": expires_at,
+                    "revoked_at": datetime.now(timezone.utc).isoformat(),
+                }
+            },
+            upsert=True,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Failed to record revoked token jti=%s: %s", jti, exc)
 
 
 def sanitize_user_doc(user: dict[str, Any] | None) -> dict[str, Any]:
@@ -244,6 +315,9 @@ async def _authenticate_request(
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Missing or invalid CSRF token")
 
     payload = decode_token(token)
+    jti = payload.get("jti")
+    if jti and await is_token_revoked(jti):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token has been revoked")
     scope = payload.get("scope")
     if allowed_scopes is None:
         if scope:
@@ -354,10 +428,7 @@ def apply_tester_group(
     return base_roles, sub, modified
 
 
-def _primary_fernet() -> Fernet:
-    explicit = (os.environ.get("CREDENTIAL_ENCRYPTION_KEY") or "").strip()
-    if explicit:
-        return Fernet(explicit.encode())
+def _hkdf_fernet() -> Fernet:
     derived = HKDF(
         algorithm=hashes.SHA256(),
         length=32,
@@ -367,13 +438,23 @@ def _primary_fernet() -> Fernet:
     return Fernet(base64.urlsafe_b64encode(derived))
 
 
+def _primary_fernet() -> Fernet:
+    explicit = (os.environ.get("CREDENTIAL_ENCRYPTION_KEY") or "").strip()
+    if explicit:
+        return Fernet(explicit.encode())
+    return _hkdf_fernet()
+
+
 def _legacy_fernet() -> Fernet:
     key = hashlib.sha256(settings.JWT_SECRET.encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 
 
 def _get_api_key_cipher() -> MultiFernet:
-    return MultiFernet([_primary_fernet(), _legacy_fernet()])
+    explicit = (os.environ.get("CREDENTIAL_ENCRYPTION_KEY") or "").strip()
+    if explicit:
+        return MultiFernet([Fernet(explicit.encode()), _hkdf_fernet(), _legacy_fernet()])
+    return MultiFernet([_hkdf_fernet(), _legacy_fernet()])
 
 
 def encrypt_api_key(plain_key: str) -> str:
@@ -401,6 +482,18 @@ def decrypt_api_key(encrypted_key: str) -> str | None:
         logger.warning("Failed to decrypt API key via Fernet: %s", exc)
         # Never return raw Fernet ciphertext as a usable API key.
         return None
+
+
+def encrypt_secret(plain: str) -> str:
+    """Encrypt an OAuth token or secret credential at rest."""
+    return encrypt_api_key(plain)
+
+
+def decrypt_secret(value: str | None) -> str | None:
+    """Decrypt an OAuth token or secret credential (transparently handles legacy plaintext)."""
+    if not value or not isinstance(value, str):
+        return None
+    return decrypt_api_key(value)
 
 
 def resolve_user_gemini_api_key(user: dict[str, Any] | None = None) -> str | None:

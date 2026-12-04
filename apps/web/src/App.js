@@ -59,6 +59,7 @@ const Onboarding = lazy(() => import('@/pages/Onboarding'));
 const ShareTarget = lazy(() => import('@/pages/ShareTarget'));
 const ShoppingHub = lazy(() => import('@/pages/ShoppingHub'));
 const MigrationHub = lazy(() => import('@/pages/MigrationHub'));
+const DressingRoomView = lazy(() => import('@/components/dressing-room/DressingRoomView'));
 
 /** Global listener for migration events from the bookmarklet or cross-tab BroadcastChannel. */
 function MigrationMessageListener() {
@@ -96,6 +97,7 @@ function MigrationMessageListener() {
     };
 
     const handleWindowMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
       handlePayload(event.data);
     };
 
@@ -170,6 +172,14 @@ function App() {
                       <Route path="/home" element={<Home />} />
                       <Route path="/about" element={<AboutUs />} />
                       <Route path="/pricing" element={<Pricing />} />
+                      <Route
+                        path="/dressing-room"
+                        element={(
+                          <div className="p-3 sm:p-6">
+                            <DressingRoomView />
+                          </div>
+                        )}
+                      />
 
                       {/* Protected routes requiring authentication */}
                       <Route element={<ProtectedRoute />}>

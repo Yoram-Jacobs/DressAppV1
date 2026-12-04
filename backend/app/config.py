@@ -173,8 +173,7 @@ class Settings:
     # want to lock it down further.
     CORS_ORIGINS: str = os.environ.get(
         "CORS_ORIGINS",
-        "https://dressapp.co,https://www.dressapp.co,"
-        "https://ai-stylist-api.emergent.host",
+        "https://dressapp.co,https://www.dressapp.co",
     )
 
     # --- auth ---
@@ -385,10 +384,6 @@ class Settings:
     # Set to "0" to disable the local load (useful for tests / CI).
     FASHION_CLIP_ENABLED: bool = os.environ.get("FASHION_CLIP_ENABLED", "1") == "1"
 
-    # --- Groq (Whisper-v3) ---
-    GROQ_API_KEY: str | None = os.environ.get("GROQ_API_KEY")
-    WHISPER_MODEL: str = os.environ.get("WHISPER_MODEL", "whisper-large-v3")
-
     # --- Piper Offline TTS ---
     DEFAULT_TTS_MODEL: str = os.environ.get("DEFAULT_TTS_MODEL", "en_US-ryan-medium")
     DEFAULT_TTS_ENCODING: str = os.environ.get("DEFAULT_TTS_ENCODING", "mp3")
@@ -465,8 +460,14 @@ class Settings:
     )
 
     # --- Atzmai Sachir (Payment Gate) ---
-    ATZMAI_API_KEY: str = os.environ.get("ATZMAI_API_KEY", "test_api_key_public")
-    ATZMAI_CLIENT_SECRET: str = os.environ.get("ATZMAI_CLIENT_SECRET", "clientSecret")
+    ATZMAI_API_KEY: str = os.environ.get(
+        "ATZMAI_API_KEY",
+        "test_api_key_public" if _IS_DEV_OR_TEST else "",
+    )
+    ATZMAI_CLIENT_SECRET: str = os.environ.get(
+        "ATZMAI_CLIENT_SECRET",
+        "clientSecret" if _IS_DEV_OR_TEST else "",
+    )
     ATZMAI_BASE_URL: str = os.environ.get("ATZMAI_BASE_URL", "https://externalapi.atzmai.botlee.com/api")
     ATZMAI_AGENT_ID: int = int(os.environ.get("ATZMAI_AGENT_ID", "123"))
     ATZMAI_WEBHOOK_SECRET: str = os.environ.get("ATZMAI_WEBHOOK_SECRET", "")

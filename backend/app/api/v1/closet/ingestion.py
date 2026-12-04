@@ -17,6 +17,7 @@ from app.config import settings
 from app.services import repos
 from app.services.auth import (
     get_current_user,
+    require_admin,
     resolve_user_gemini_api_key,
     resolve_user_gemini_model,
 )
@@ -1235,7 +1236,10 @@ _ANALYZE_KEEPALIVE_INTERVAL_S = float(
 
 
 @router.get("/analyze/version", include_in_schema=False)
-async def analyze_version(probe: int = 0) -> dict[str, Any]:
+async def analyze_version(
+    probe: int = 0,
+    _admin: dict = Depends(require_admin),
+) -> dict[str, Any]:
     """Public, unauth code-version probe. Returns feature-presence
     booleans + deploy-mode flags. No secrets, no LLM calls, no DB hits.
     Safe to expose.

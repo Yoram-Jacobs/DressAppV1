@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import BaseModel
 
 from app.config import settings
@@ -14,6 +14,7 @@ from app.services.auth import (
     create_access_token,
     ensure_csrf_cookie,
     get_current_user,
+    revoke_token,
     sanitize_user_doc,
 )
 
@@ -59,8 +60,20 @@ async def me(
 
 
 @router.post("/logout")
-async def logout(response: Response) -> dict[str, Any]:
-    """Clear browser HttpOnly session and CSRF cookies."""
+async def logout(
+    request: Request,
+    response: Response,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Clear browser HttpOnly session and CSRF cookies and revoke active JWT."""
+    token: str | None = None
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+    elif request is not None:
+        token = request.cookies.get(SESSION_COOKIE_NAME)
+    if token:
+        await revoke_token(token)
+
     secure_cookie = not settings.is_dev_or_test
     response.delete_cookie(
         key=SESSION_COOKIE_NAME,

@@ -57,9 +57,12 @@ chainlit.md
 .ipynb_checkpoints/
 .vercel/
 
-# Docker local overrides
+# Docker local overrides & database backups
 deploy/docker-compose.override.yml
 deploy/docker-compose.local.yml
+deploy/backups/
+deploy/mongo_backup_atlas/
+deploy/**/*.gz
 
 # Environment & Credentials
 .env

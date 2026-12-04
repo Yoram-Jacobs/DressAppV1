@@ -67,6 +67,27 @@ export default function Login() {
               testId="login-google-button"
               className="w-full min-h-11"
             />
+            <p className="text-center text-[11px] leading-relaxed text-text-brand/80">
+              {t("auth.legalNoticePrefix", {
+                defaultValue: "By continuing, you agree to our",
+              })}{" "}
+              <Link
+                to="/terms"
+                className="text-primary-brand underline underline-offset-2 hover:opacity-80"
+                data-testid="login-terms-link"
+              >
+                {t("footer.termsOfUse", { defaultValue: "Terms of Service" })}
+              </Link>{" "}
+              {t("common.and", { defaultValue: "and" })}{" "}
+              <Link
+                to="/privacy"
+                className="text-primary-brand underline underline-offset-2 hover:opacity-80"
+                data-testid="login-privacy-link"
+              >
+                {t("footer.privacyPolicy", { defaultValue: "Privacy Policy" })}
+              </Link>
+              .
+            </p>
           </div>
 
           <p className="mt-4 text-xs font-semibold text-text-brand">

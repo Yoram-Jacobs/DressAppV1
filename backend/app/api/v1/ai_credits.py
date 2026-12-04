@@ -25,6 +25,7 @@ from app.models.credit import prune_expired_buckets
 
 from app.services import paypal_client
 from app.services.auth import get_current_user, get_current_user_optional
+from app.services.credit_manager import CREDIT_PACK_PRICES
 from app.services.pricing import get_user_ai_balance, apply_credit_rollover as apply_daily_allocation
 from app.services.token_meter import TokenMeter
 from app.config import settings
@@ -36,8 +37,8 @@ pricing_router = APIRouter(prefix="/pricing", tags=["pricing"])  # Complementary
 quota_router = APIRouter(prefix="/quota", tags=["quota"])  # Quota management endpoints
 
 
-_CREDIT_PACKS = {"10": 10, "50": 50, "100": 100}
-_CREDIT_PACK_PRICES_CENTS = {"10": 300, "50": 1200, "100": 2000}
+_CREDIT_PACKS = {k: v.credits_amount for k, v in CREDIT_PACK_PRICES.items()}
+_CREDIT_PACK_PRICES_CENTS = {k: v.price_cents for k, v in CREDIT_PACK_PRICES.items()}
 
 
 from app.services.security_validator import validate_app_redirect_url
@@ -710,7 +711,7 @@ async def get_status(
         return await check_quota_status(user)
     except Exception as e:
         logger.error(f"Error getting quota status for user {user.get('id', 'unknown')}: {str(e)}")
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve quota status")
 
 
 @quota_router.get("/config")
@@ -721,4 +722,4 @@ async def get_config() -> Dict[str, Any]:
         return await get_quota_config()
     except Exception as e:
         logger.error(f"Error getting quota config: {str(e)}")
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to retrieve quota configuration")

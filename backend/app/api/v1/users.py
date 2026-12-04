@@ -1,21 +1,27 @@
 """User profile routes."""
 from __future__ import annotations
 
+import json
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, ConfigDict
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.config import settings
 from app.db.database import get_db
 from app.models.schemas import CulturalContext, StyleProfile
 from app.services.auth import (
+    CSRF_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
     create_scoped_token,
     encrypt_api_key,
     ensure_csrf_cookie,
     get_current_user,
     get_current_user_optional,
+    revoke_token,
     sanitize_user_doc,
     verify_password,
 )
@@ -549,7 +555,10 @@ class DeleteAccountIn(BaseModel):
 @router.post("/me/delete")
 async def delete_me(
     payload: DeleteAccountIn,
-    user: dict = Depends(get_current_user)
+    request: Request,
+    response: Response,
+    authorization: str | None = Header(default=None),
+    user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
     db = get_db()
     
@@ -569,6 +578,13 @@ async def delete_me(
             )
 
     user_id = user["id"]
+
+    # 1b. Revoke Google OAuth tokens upstream before purging the user record
+    try:
+        from app.services.calendar_service import calendar_service
+        await calendar_service.disconnect_user(user_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Google OAuth disconnect during account deletion failed for %s: %s", user_id, exc)
     
     # 2. Collect IDs to delete embeddings
     closet_items = await db.closet_items.find({"user_id": user_id}, {"id": 1}).to_list(length=None)
@@ -587,6 +603,14 @@ async def delete_me(
     await db.simulated_notifications.delete_many({"user_id": user_id})
     await db.user_credits.delete_many({"user_id": user_id})
     await db.credit_topups.delete_many({"user_id": user_id})
+    if getattr(db, "shared_outfits", None) is not None:
+        await db.shared_outfits.delete_many({"$or": [{"owner_id": user_id}, {"user_id": user_id}]})
+    if getattr(db, "funnel_events", None) is not None:
+        await db.funnel_events.delete_many({"user_id": user_id})
+    if getattr(db, "atzmai_topups", None) is not None:
+        await db.atzmai_topups.delete_many({"user_id": user_id})
+    if getattr(db, "ai_credit_purchases", None) is not None:
+        await db.ai_credit_purchases.delete_many({"user_id": user_id})
     
     # Cascade Stylist sessions and messages
     sessions = await db.stylist_sessions.find({"user_id": user_id}, {"id": 1}).to_list(length=None)
@@ -598,6 +622,31 @@ async def delete_me(
     # Delete embeddings
     entity_ids = [user_id] + closet_item_ids + outfit_ids
     await db.embeddings.delete_many({"entity_id": {"$in": entity_ids}})
+
+    # Revoke caller JWT & clear browser cookies
+    token: str | None = None
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+    elif request is not None:
+        token = request.cookies.get(SESSION_COOKIE_NAME)
+    if token:
+        await revoke_token(token)
+
+    secure_cookie = not settings.is_dev_or_test
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        secure=secure_cookie,
+        samesite="lax",
+    )
+    response.delete_cookie(
+        key=CSRF_COOKIE_NAME,
+        path="/",
+        httponly=False,
+        secure=secure_cookie,
+        samesite="lax",
+    )
     
     # 4. Dispatch deletion notification email
     from app.services import email_service
@@ -664,9 +713,30 @@ async def validate_api_key(
 
 
 class FunnelEventIn(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    event: str  # "upload_started" | "upload_completed" | "turbo_cta_clicked" | "trial_opt_in"
+    model_config = ConfigDict(extra="forbid")
+    event: str = Field(..., min_length=1, max_length=64)
     metadata: dict[str, Any] | None = None
+
+    @field_validator("event")
+    @classmethod
+    def _validate_event_name(cls, v: str) -> str:
+        cleaned = (v or "").strip()
+        if not re.fullmatch(r"[a-z0-9_.-]{1,64}", cleaned):
+            raise ValueError("Invalid funnel event name")
+        return cleaned
+
+    @field_validator("metadata")
+    @classmethod
+    def _validate_metadata_size(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
+        if v is None:
+            return None
+        try:
+            encoded = json.dumps(v, ensure_ascii=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Metadata must be JSON-serializable") from exc
+        if len(encoded.encode("utf-8")) > 4096:
+            raise ValueError("Metadata payload exceeds 4096 byte limit")
+        return v
 
 
 @router.post("/funnel-event")

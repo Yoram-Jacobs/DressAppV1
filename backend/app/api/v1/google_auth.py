@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -39,7 +40,10 @@ from app.services.auth import (
     apply_tester_group,
     attach_session_cookies,
     create_access_token,
+    decrypt_secret,
+    encrypt_secret,
     get_current_user,
+    require_admin,
 )
 from app.services.calendar_service import (
     LOGIN_SCOPES,
@@ -169,10 +173,18 @@ async def google_oauth_start(
     frontend_origin = _resolve_trusted_frontend_origin(request, _frontend_origin(request))
 
     safe_next = next if (next and next.startswith("/") and not next.startswith("//")) else None
+    code_verifier, code_challenge = calendar_service.generate_pkce_pair()
+    nonce = secrets.token_urlsafe(24)
     state = _build_state(
         user["id"],
         purpose="google-oauth-link",
-        extra={"redirect_uri": redirect_uri, "frontend_origin": frontend_origin, "next": safe_next},
+        extra={
+            "redirect_uri": redirect_uri,
+            "frontend_origin": frontend_origin,
+            "next": safe_next,
+            "pkce_v": encrypt_secret(code_verifier),
+            "nonce": nonce,
+        },
     )
     try:
         url = calendar_service.build_authorization_url(
@@ -182,6 +194,8 @@ async def google_oauth_start(
             prompt="consent",
             include_granted_scopes=False,
             access_type="offline",
+            code_challenge=code_challenge,
+            nonce=nonce,
         )
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
@@ -237,7 +251,7 @@ async def _handle_calendar_link_callback(
 
     if error:
         logger.warning("Google OAuth error: %s", error)
-        return RedirectResponse(f"{redirect_base}?calendar=error&reason={error}")
+        return RedirectResponse(f"{redirect_base}?calendar=error&reason={quote(str(error), safe='')}")
     if not code or not state:
         return RedirectResponse(f"{redirect_base}?calendar=error&reason=missing_params")
 
@@ -245,15 +259,15 @@ async def _handle_calendar_link_callback(
         data = _read_state(state, expected_purpose="google-oauth-link")
     except HTTPException as exc:
         return RedirectResponse(
-            f"{redirect_base}?calendar=error&reason={exc.detail.replace(' ', '_')}"
+            f"{redirect_base}?calendar=error&reason={quote(str(exc.detail).replace(' ', '_'), safe='')}"
         )
     user_id = data.get("sub")
     if not user_id:
         return RedirectResponse(f"{redirect_base}?calendar=error&reason=missing_user")
 
     target_path = data.get("next") or "/me"
-    if not target_path.startswith("/"):
-        target_path = f"/{target_path}"
+    if not target_path.startswith("/") or target_path.startswith("//"):
+        target_path = "/me"
     if data.get("frontend_origin"):
         validated_origin = _resolve_trusted_frontend_origin(request, data.get("frontend_origin"))
         redirect_base = f"{validated_origin}{target_path}"
@@ -262,9 +276,13 @@ async def _handle_calendar_link_callback(
 
     sep = "&" if "?" in redirect_base else "?"
     redirect_uri = data.get("redirect_uri")
+    code_verifier = decrypt_secret(data.get("pkce_v"))
     try:
         tokens = await calendar_service.exchange_code(
-            code, request=request, redirect_uri=redirect_uri
+            code,
+            request=request,
+            redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
         )
     except Exception:  # noqa: BLE001
         logger.exception("Google token exchange failed")
@@ -315,14 +333,19 @@ async def google_re_consent(
         raise HTTPException(503, "Google OAuth not configured on server")
 
     safe_next = next if (next and next.startswith("/") and not next.startswith("//")) else None
+    frontend_origin = _resolve_trusted_frontend_origin(request, _frontend_origin(request))
+    code_verifier, code_challenge = calendar_service.generate_pkce_pair()
+    nonce = secrets.token_urlsafe(24)
     state = _build_state(
         user["id"],
         purpose="google-oauth-link",
         extra={
             "reconsent": True,
             "redirect_uri": calendar_service.resolve_redirect_uri(request),
-            "frontend_origin": _frontend_origin(request),
+            "frontend_origin": frontend_origin,
             "next": safe_next,
+            "pkce_v": encrypt_secret(code_verifier),
+            "nonce": nonce,
         },
     )
 
@@ -337,6 +360,8 @@ async def google_re_consent(
             prompt="consent",
             include_granted_scopes=True,
             access_type="offline",
+            code_challenge=code_challenge,
+            nonce=nonce,
         )
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
@@ -411,7 +436,8 @@ def _cached_exchange_response(cached_url: str, cached_jwt: str | None) -> HTMLRe
 
 
 def _login_error_redirect(origin: str, reason: str) -> RedirectResponse:
-    target = f"{origin}{LOGIN_FRONTEND_PATH}#error={reason}"
+    safe_reason = quote(str(reason), safe="")
+    target = f"{origin}{LOGIN_FRONTEND_PATH}#error={safe_reason}"
     return RedirectResponse(target)
 
 
@@ -446,6 +472,7 @@ def _mobile_scheme_redirect(url: str) -> HTMLResponse:
     primary_url = intent_url if intent_url else url
     safe_primary_url = _html.escape(primary_url, quote=True)
     js_intent_url = _json.dumps(intent_url if intent_url else url)
+    csp_nonce = secrets.token_urlsafe(16)
 
     page = f"""<!DOCTYPE html>
 <html lang="en">
@@ -453,7 +480,7 @@ def _mobile_scheme_redirect(url: str) -> HTMLResponse:
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Returning to DressApp</title>
-  <style>
+  <style nonce="{csp_nonce}">
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
     body {{
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -528,7 +555,7 @@ def _mobile_scheme_redirect(url: str) -> HTMLResponse:
     <a id="btn-open" class="btn" href="{safe_primary_url}">Open DressApp</a>
   </div>
 
-  <script>
+  <script nonce="{csp_nonce}">
     (function() {{
       var url = {js_url};
       var intentUrl = {js_intent_url};
@@ -558,7 +585,16 @@ def _mobile_scheme_redirect(url: str) -> HTMLResponse:
   </script>
 </body>
 </html>"""
-    return HTMLResponse(content=page)
+    return HTMLResponse(
+        content=page,
+        headers={
+            "Content-Security-Policy": (
+                f"default-src 'none'; style-src 'nonce-{csp_nonce}'; "
+                f"script-src 'nonce-{csp_nonce}'; base-uri 'none'; frame-ancestors 'none'"
+            ),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 def _smart_error_redirect(
@@ -570,12 +606,13 @@ def _smart_error_redirect(
     from the React Native app (``state_data['mobile']`` is True), otherwise
     to the standard web ``/auth/callback`` page.
     """
+    safe_reason = quote(str(reason), safe="")
     if state_data and state_data.get("mobile"):
         custom_return_url = _validate_return_url(state_data.get("return_url"))
         if custom_return_url:
             delimiter = "&" if ("#" in custom_return_url or "?" in custom_return_url) else "#"
-            return RedirectResponse(f"{custom_return_url}{delimiter}error={reason}", status_code=307)
-        return RedirectResponse(f"dressapp://auth/callback#error={reason}", status_code=307)
+            return RedirectResponse(f"{custom_return_url}{delimiter}error={safe_reason}", status_code=307)
+        return RedirectResponse(f"dressapp://auth/callback#error={safe_reason}", status_code=307)
     return _login_error_redirect(origin, reason)
 
 
@@ -619,6 +656,8 @@ async def google_login_start(
     )
 
     frontend_origin = _resolve_trusted_frontend_origin(request, _frontend_origin(request))
+    code_verifier, code_challenge = calendar_service.generate_pkce_pair()
+    nonce = secrets.token_urlsafe(24)
 
     state = _build_state(
         purpose="google-oauth-login",
@@ -630,6 +669,8 @@ async def google_login_start(
             "frontend_origin": frontend_origin,
             "return_url": _validate_return_url(return_url) if mobile else None,
             "ref": ref,
+            "pkce_v": encrypt_secret(code_verifier),
+            "nonce": nonce,
         },
     )
 
@@ -643,6 +684,8 @@ async def google_login_start(
             prompt="consent" if with_calendar else "select_account",
             include_granted_scopes=bool(with_calendar),
             access_type="offline" if with_calendar else "online",
+            code_challenge=code_challenge,
+            nonce=nonce,
         )
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
@@ -650,13 +693,12 @@ async def google_login_start(
 
 
 @auth_router.get("/login/diag")
-async def google_login_diag(request: Request) -> dict[str, Any]:
-    """Read-only diagnostic that returns the *exact* redirect_uri the
-    backend will send to Google for the sign-in flow. Use this to verify
-    the URI registered in your Google Cloud Console matches byte-for-byte.
-
-    Safe to expose: no secrets are leaked, only the public client_id and
-    the request-derived origin.
+async def google_login_diag(
+    request: Request,
+    _admin: dict = Depends(require_admin),
+) -> dict[str, Any]:
+    """Admin-only diagnostic that returns the *exact* redirect_uri the
+    backend will send to Google for the sign-in flow.
     """
     redirect_uri = calendar_service.resolve_redirect_uri(
         request, callback_path=LOGIN_CALLBACK_PATH
@@ -784,6 +826,7 @@ async def _handle_login_callback(
                 return _cached_exchange_response(cached_url, cached_jwt)
 
         pinned_redirect_uri = state_data.get("redirect_uri")
+        code_verifier = decrypt_secret(state_data.get("pkce_v"))
 
         # 1) Exchange the auth code.
         try:
@@ -792,16 +835,11 @@ async def _handle_login_callback(
                 request=request,
                 callback_path=callback_path,
                 redirect_uri=pinned_redirect_uri,
+                code_verifier=code_verifier,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             logger.exception("Google sign-in token exchange failed (redirect_uri=%s)", pinned_redirect_uri)
-            # Surface a compact reason so the user can see it in the URL hash
-            # without having to grep backend logs. We URL-quote-plus to avoid
-            # breaking the fragment parser on ``=`` / ``&`` characters.
-            from urllib.parse import quote_plus
-
-            reason = quote_plus(f"token_exchange_failed: {str(exc)[:160]}")
-            return _smart_error_redirect(origin, reason, state_data)
+            return _smart_error_redirect(origin, "token_exchange_failed", state_data)
 
         access_token = tokens.get("access_token")
         if not access_token:
@@ -1092,8 +1130,8 @@ async def sync_profile_from_google(
             token_scopes = tokens.get("scopes") or SCOPES
             
         creds = Credentials(
-            token=tokens.get("access_token"),
-            refresh_token=tokens.get("refresh_token"),
+            token=calendar_service._decrypt_token_field(tokens.get("access_token")),
+            refresh_token=calendar_service._decrypt_token_field(tokens.get("refresh_token")),
             token_uri=GOOGLE_TOKEN_URL,
             client_id=calendar_service.client_id,
             client_secret=calendar_service.client_secret,
@@ -1106,7 +1144,9 @@ async def sync_profile_from_google(
                 {"id": user["id"]},
                 {
                     "$set": {
-                        "google_calendar_tokens.access_token": creds.token,
+                        "google_calendar_tokens.access_token": (
+                            encrypt_secret(creds.token) if creds.token else None
+                        ),
                         "google_calendar_tokens.expires_at": (
                             datetime.now(timezone.utc) + timedelta(minutes=50)
                         ).isoformat(),
@@ -1115,7 +1155,8 @@ async def sync_profile_from_google(
             )
         access_token = creds.token
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Failed to refresh Google credentials: {exc}")
+        logger.warning("Failed to refresh Google credentials in sync-profile for user %s: %s", user["id"], exc)
+        raise HTTPException(status_code=400, detail="Failed to refresh Google credentials")
         
     extended_profile = await calendar_service.fetch_people_profile(access_token)
     if not extended_profile:

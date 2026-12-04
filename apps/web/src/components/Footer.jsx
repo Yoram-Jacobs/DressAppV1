@@ -332,7 +332,7 @@ export const Footer = () => {
         {/* Footer Bottom */}
         <div className="mt-[80px] flex flex-col gap-4 border-t border-white/10 pt-[20px] md:flex-row md:items-center md:justify-between max-[480px]:mt-[15px] max-[480px]:mb-[15px]">
           <p className="m-0 text-xs leading-6 text-white/50">
-            © {currentYear} DressApp Inc.{" "}
+            © {currentYear} DressApp Ltd.{" "}
             {t("footer.rights", {
               defaultValue:
                 "All rights reserved. Designed to luxurious ecological specifications.",

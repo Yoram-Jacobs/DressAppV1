@@ -231,6 +231,8 @@ async def ensure_indexes() -> None:
     await db.migration_sessions.create_index("id", unique=True, sparse=True)
     await db.migration_sessions.create_index([("user_id", 1), ("created_at", -1)])
     await db.campaign_notifications.create_index([("user_id", 1), ("created_at", -1)])
+    await db.subscription_notifications.create_index([("user_id", 1), ("created_at", -1)])
+    await db.subscription_notifications.create_index("dedup_key", unique=True, sparse=True)
 
     # --- Simulated Notifications ---
     await db.simulated_notifications.create_index([("user_id", 1), ("created_at", -1)])
@@ -241,6 +243,14 @@ async def ensure_indexes() -> None:
         name="simulated_notifications_ttl_30d",
     )
 
+
+    # --- Revoked JWTs (TTL auto-cleanup on expiration) ---
+    await db.revoked_tokens.create_index("jti", unique=True)
+    await db.revoked_tokens.create_index(
+        "expires_at",
+        expireAfterSeconds=0,
+        name="revoked_tokens_ttl",
+    )
 
     # --- token usage indexing for Admin panel queries ---
     await db.token_usage.create_index([("user_id", 1), ("created_at", -1)])

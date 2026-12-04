@@ -39,7 +39,9 @@ load_dotenv(ROOT_DIR / ".env")
 sys.path.insert(0, str(ROOT_DIR))
 
 from app.api.v1.router import api_v1_router  # noqa: E402
+from app.config import settings  # noqa: E402
 from app.db.database import close as close_db, ensure_indexes, get_client, get_db  # noqa: E402
+from app.middleware.rate_limit import RateLimitMiddleware  # noqa: E402
 from app.services.auth import require_admin  # noqa: E402
 from app.services.scheduler import shutdown_scheduler, start_scheduler  # noqa: E402
 from app.services.warmup import warmup_models  # noqa: E402
@@ -90,7 +92,15 @@ async def lifespan(_app: FastAPI):
         await close_db()
 
 
-app = FastAPI(title="DressApp API", version="0.1.0", lifespan=lifespan)
+_docs_enabled = not settings.is_prod_like
+app = FastAPI(
+    title="DressApp API",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 api_router = APIRouter(prefix="/api")
 
 
@@ -107,7 +117,10 @@ class StatusCheckCreate(BaseModel):
 
 @api_router.get("/")
 async def root() -> dict:
-    return {"message": "DressApp API is live", "docs": "/docs"}
+    payload: dict = {"message": "DressApp API is live"}
+    if not settings.is_prod_like:
+        payload["docs"] = "/docs"
+    return payload
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])
@@ -168,13 +181,21 @@ class FallbackStaticFiles(StaticFiles):
         norm_path = path.replace("\\", "/").lstrip("/")
         try:
             resp = await super().get_response(path, scope)
-            if resp.status_code == 404 and (norm_path.startswith("uploads/") or norm_path.startswith("items/")):
+            if (
+                settings.is_dev_or_test
+                and resp.status_code == 404
+                and (norm_path.startswith("uploads/") or norm_path.startswith("items/"))
+            ):
                 clean_path = norm_path if norm_path.startswith("uploads/") else f"uploads/{norm_path}"
                 return RedirectResponse(f"https://dressapp.co/static/{clean_path}", status_code=307)
             return resp
         except (StarletteHTTPException, Exception) as exc:
             status = getattr(exc, "status_code", 404)
-            if status == 404 and (norm_path.startswith("uploads/") or norm_path.startswith("items/")):
+            if (
+                settings.is_dev_or_test
+                and status == 404
+                and (norm_path.startswith("uploads/") or norm_path.startswith("items/"))
+            ):
                 clean_path = norm_path if norm_path.startswith("uploads/") else f"uploads/{norm_path}"
                 return RedirectResponse(f"https://dressapp.co/static/{clean_path}", status_code=307)
             raise
@@ -186,13 +207,18 @@ wiki_dir = ROOT_DIR.parent / "wiki"
 if wiki_dir.exists():
     app.mount("/wiki", StaticFiles(directory=str(wiki_dir)), name="wiki")
 
-# Production & development CORS origins (explicitly whitelisted, no wildcard regex)
-_cors_raw = os.environ.get(
-    "CORS_ORIGINS",
-    "https://dressapp.co,https://www.dressapp.co,http://localhost:3000,http://127.0.0.1:3000,http://localhost:8081",
-)
-_allowed_origins = [o.strip() for o in _cors_raw.split(",") if o.strip()]
+# Production & development CORS origins (unified with settings.CORS_ORIGINS, no wildcard)
+_allowed_origins = [
+    o.strip()
+    for o in (settings.CORS_ORIGINS or "").split(",")
+    if o.strip() and o.strip() != "*"
+]
+if settings.is_dev_or_test:
+    for dev_origin in ("http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:8081"):
+        if dev_origin not in _allowed_origins:
+            _allowed_origins.append(dev_origin)
 
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

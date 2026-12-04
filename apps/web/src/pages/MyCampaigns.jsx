@@ -524,7 +524,7 @@ export default function MyCampaigns() {
               {t('common.cancel')}
             </Button>
             <Button asChild>
-              <a href="/me?tab=payment" target="_blank">
+              <a href="/me?tab=payment" target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="h-4 w-4 me-1" />
                 {t('campaigns.billing.connectPayPal')}
               </a>

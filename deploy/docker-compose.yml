@@ -29,6 +29,8 @@ services:
     image: mongo:7
     container_name: dressapp-mongo
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: ["mongod", "--wiredTigerCacheSizeGB", "0.75", "--bind_ip_all"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-dressapp}
@@ -55,6 +57,8 @@ services:
     image: dressapp-backend:latest
     container_name: dressapp-backend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       mongo:
         condition: service_healthy
@@ -147,6 +151,8 @@ services:
     image: dressapp-frontend:latest
     container_name: dressapp-frontend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     expose:
       - "3000"
     healthcheck:
@@ -161,6 +167,8 @@ services:
     image: caddy:2-alpine
     container_name: dressapp-caddy
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "80:80"
       - "443:443"

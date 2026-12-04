@@ -18,7 +18,10 @@ is connected.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import logging
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -29,6 +32,7 @@ from googleapiclient.discovery import build
 
 from app.config import settings
 from app.db.database import get_db
+from app.services.auth import decrypt_secret, encrypt_secret
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +174,14 @@ class CalendarService:
         return "/me"
 
     # -------------------- OAuth URL --------------------
+    @staticmethod
+    def generate_pkce_pair() -> tuple[str, str]:
+        """Generate an RFC 7636 PKCE (code_verifier, S256 code_challenge) pair."""
+        code_verifier = secrets.token_urlsafe(48)
+        digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
+        code_challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+        return code_verifier, code_challenge
+
     def build_authorization_url(
         self,
         state: str,
@@ -179,6 +191,8 @@ class CalendarService:
         prompt: str | None = "consent",
         include_granted_scopes: bool = False,
         access_type: str = "offline",
+        code_challenge: str | None = None,
+        nonce: str | None = None,
     ) -> str:
         redirect_uri = self.resolve_redirect_uri(request, callback_path=callback_path)
         if not redirect_uri:
@@ -198,6 +212,11 @@ class CalendarService:
             params["prompt"] = prompt
         if include_granted_scopes:
             params["include_granted_scopes"] = "true"
+        if code_challenge:
+            params["code_challenge"] = code_challenge
+            params["code_challenge_method"] = "S256"
+        if nonce:
+            params["nonce"] = nonce
 
         from urllib.parse import urlencode
 
@@ -210,6 +229,7 @@ class CalendarService:
         request: Any = None,
         callback_path: str | None = None,
         redirect_uri: str | None = None,
+        code_verifier: str | None = None,
     ) -> dict[str, Any]:
         """Swap an auth code for access+refresh tokens. Raises on failure.
 
@@ -227,16 +247,19 @@ class CalendarService:
             redirect_uri,
             callback_path,
         )
+        form_data: dict[str, Any] = {
+            "code": code,
+            "client_id": self.client_id,
+            "client_secret": self.client_secret,
+            "redirect_uri": redirect_uri,
+            "grant_type": "authorization_code",
+        }
+        if code_verifier:
+            form_data["code_verifier"] = code_verifier
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.post(
                 GOOGLE_TOKEN_URL,
-                data={
-                    "code": code,
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "redirect_uri": redirect_uri,
-                    "grant_type": "authorization_code",
-                },
+                data=form_data,
                 headers={"Accept": "application/json"},
             )
         if resp.status_code != 200:
@@ -331,6 +354,10 @@ class CalendarService:
 
     # -------------------- persistence helpers --------------------
     @staticmethod
+    def _decrypt_token_field(val: str | None) -> str | None:
+        return decrypt_secret(val)
+
+    @staticmethod
     def _tokens_to_doc(tokens: dict[str, Any], email: str | None) -> dict[str, Any]:
         expires_at = None
         if tokens.get("expires_in"):
@@ -338,9 +365,11 @@ class CalendarService:
                 datetime.now(timezone.utc)
                 + timedelta(seconds=int(tokens["expires_in"]) - 30)
             ).isoformat()
+        raw_access = tokens.get("access_token")
+        raw_refresh = tokens.get("refresh_token")
         return {
-            "access_token": tokens.get("access_token"),
-            "refresh_token": tokens.get("refresh_token"),
+            "access_token": encrypt_secret(raw_access) if raw_access else None,
+            "refresh_token": encrypt_secret(raw_refresh) if raw_refresh else None,
             "token_type": tokens.get("token_type", "Bearer"),
             "scope": tokens.get("scope"),
             "expires_at": expires_at,
@@ -359,27 +388,17 @@ class CalendarService:
                 logger.warning("Failed to fetch Google userinfo: %s", exc)
         doc = self._tokens_to_doc(tokens, userinfo.get("email"))
 
-        # Log granted scopes so we can diagnose missing People API access.
+        # Log granted scopes at DEBUG for normal sign-ins unless People API scopes were granted.
         granted_scopes = (doc.get("scope") or "").split()
-        people_scopes = [
-            "https://www.googleapis.com/auth/user.birthday.read",
-            "https://www.googleapis.com/auth/user.phonenumbers.read",
-            "https://www.googleapis.com/auth/user.addresses.read",
-            "https://www.googleapis.com/auth/user.gender.read",
-        ]
-        missing_people = [s for s in people_scopes if s not in granted_scopes]
-        if missing_people:
-            logger.warning(
-                "persist_tokens_for_user: People API scopes MISSING for user %s — "
-                "granted=%s missing=%s. The OAuth consent screen may not be verified "
-                "in Google Cloud Console, or the user did not consent to these scopes.",
+        if any(s in granted_scopes for s in PEOPLE_SCOPES):
+            logger.info(
+                "persist_tokens_for_user: People API scopes granted for user %s — scopes=%s",
                 user_id,
                 granted_scopes,
-                missing_people,
             )
         else:
-            logger.info(
-                "persist_tokens_for_user: All People API scopes granted for user %s — scopes=%s",
+            logger.debug(
+                "persist_tokens_for_user: scopes for user %s — granted=%s",
                 user_id,
                 granted_scopes,
             )
@@ -390,10 +409,12 @@ class CalendarService:
         existing = await db.users.find_one({"id": user_id}) or {}
         prev = (existing.get("google_calendar_tokens") or {}) if existing else {}
         if self.has_calendar_scope(prev) and not self.has_calendar_scope(doc):
-            if prev.get("refresh_token"):
-                doc["refresh_token"] = prev["refresh_token"]
-            if prev.get("access_token") and not prev.get("calendar_scope_error"):
-                doc["access_token"] = prev["access_token"]
+            prev_refresh = self._decrypt_token_field(prev.get("refresh_token"))
+            if prev_refresh:
+                doc["refresh_token"] = encrypt_secret(prev_refresh)
+            prev_access = self._decrypt_token_field(prev.get("access_token"))
+            if prev_access and not prev.get("calendar_scope_error"):
+                doc["access_token"] = encrypt_secret(prev_access)
                 doc["expires_at"] = prev.get("expires_at")
             if prev.get("scope"):
                 merged_scopes = list(dict.fromkeys(
@@ -403,7 +424,9 @@ class CalendarService:
             if prev.get("calendar_scope_error"):
                 doc["calendar_scope_error"] = prev["calendar_scope_error"]
         elif not doc.get("refresh_token") and prev.get("refresh_token"):
-            doc["refresh_token"] = prev["refresh_token"]
+            prev_refresh = self._decrypt_token_field(prev.get("refresh_token"))
+            if prev_refresh:
+                doc["refresh_token"] = encrypt_secret(prev_refresh)
 
         # Autofill profile fields that are still empty. This gives users a
         # populated Profile page on first Google connect without silently
@@ -450,7 +473,10 @@ class CalendarService:
         db = get_db()
         user = await db.users.find_one({"id": user_id}) or {}
         tokens = user.get("google_calendar_tokens") or {}
-        token = tokens.get("refresh_token") or tokens.get("access_token")
+        token = (
+            self._decrypt_token_field(tokens.get("refresh_token"))
+            or self._decrypt_token_field(tokens.get("access_token"))
+        )
         if token:
             try:
                 async with httpx.AsyncClient(timeout=10.0) as client:
@@ -566,9 +592,12 @@ class CalendarService:
         else:
             token_scopes = tokens.get("scopes") or SCOPES
             
+        access_tok = self._decrypt_token_field(tokens.get("access_token"))
+        refresh_tok = self._decrypt_token_field(tokens.get("refresh_token"))
+
         creds = Credentials(
-            token=tokens.get("access_token"),
-            refresh_token=tokens.get("refresh_token"),
+            token=access_tok,
+            refresh_token=refresh_tok,
             token_uri=GOOGLE_TOKEN_URL,
             client_id=self.client_id,
             client_secret=self.client_secret,
@@ -577,13 +606,15 @@ class CalendarService:
         if not creds.valid and creds.refresh_token:
             # The library does a sync HTTP call; this is acceptable here.
             creds.refresh(GoogleAuthRequest())
-            # Persist refreshed token for subsequent calls.
+            # Persist encrypted refreshed token for subsequent calls.
             db = get_db()
             await db.users.update_one(
                 {"id": user_id},
                 {
                     "$set": {
-                        "google_calendar_tokens.access_token": creds.token,
+                        "google_calendar_tokens.access_token": (
+                            encrypt_secret(creds.token) if creds.token else None
+                        ),
                         "google_calendar_tokens.expires_at": (
                             datetime.now(timezone.utc) + timedelta(minutes=50)
                         ).isoformat(),
