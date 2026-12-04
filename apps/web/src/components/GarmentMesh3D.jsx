@@ -39,6 +39,9 @@ import {
   DEFAULT_LEG_FEMALE,
   DEFAULT_LEG_MALE,
   RE_SKIRT_TERMS,
+  RE_BLAZER_JACKET_CUT,
+  RE_COAT_OUTER_CUT,
+  RE_EXPLICIT_LONG_COAT,
   resolveGarmentLength,
   extractApparelSilhouetteProfile,
   createRealisticDressGeometry,
@@ -3189,6 +3192,11 @@ export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
   if (/(?:turtleneck|mock[-_\s]?neck|high[-_\s]?neck|roll neck|funnel|גולף|צווארון גולף|צווארון גבוה)/i.test(text)) {
     return 'high_neck';
   }
+  // 7b. Tailored Suit Blazers / Sport Coats naturally open in a V-lapel plunge
+  if (!/turtleneck|high[-_\s]?neck|mandarin|צווארון גבוה|גולף/i.test(text) &&
+      /(?:\b(?:blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן)/i.test(garmentText.toLowerCase() || text)) {
+    return 'v_neck';
+  }
   // 8. Crew Neck / Standard Round Neck (checked before generic collared so 'צווארון עגול' never matches 'collared')
   if (/(?:crew[-_\s]?neck|crewneck|round[-_\s]?neck|tee|t-?shirt|טי שירט|טי-שירט|חולצת טי|טישירט|צווארון עגול|פתח עגול|מחשוף עגול|טריקו)/i.test(text)) {
     return 'crew_neck';
@@ -4809,20 +4817,15 @@ export function resolveShellFit({
     return { yTop, yBottom, layerOffset, fabricThickness, isSkirt: false, isStrapless, isWideOrLoose, isTucked };
   }
   if (rawSlot === 'outerwear') {
+    const idText = `${garmentText} ${garment ? resolveGarmentIdentityText(garment) : ''}`.toLowerCase().trim();
+    const cutText = idText || fullText;
     const isMaxi = has('maxi', 'מקסי', 'ankle', 'קרסול', 'floor', 'עד הרצפה', 'דאסטר', 'duster');
     const isCrop = has('bolero', 'shrug', 'עליונית קצרה', 'קרופ', 'crop') || (has('jacket', 'זקט', 'גקט') && has('crop', 'קרופ', 'קצר', 'קצרה'));
-    const hasLongCoatKeyword = has(
-      'overcoat', 'trench', 'trenchcoat', 'duster', 'cardigan', 'coat', 'parka', 'robe', 'raincoat', 'mac', 'peacoat', 'kimono',
-      'מעיל', 'טרנץ', 'קרדיגן', 'חלוק', 'קימונו', 'מעיל גשם', 'מעיל רוח', 'מעיל פוך', 'מעיל צמר', 'מעיל חורף',
-      'manteau', 'mantel', 'cappotto', 'abrigo', 'пальто', 'плащ', 'ארוך', 'ארוכה', 'long coat', 'long blazer', 'long jacket'
-    );
+    const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT);
     const isStandardBlazerOrJacket =
-      !hasLongCoatKeyword &&
-      has(
-        'bomber', 'biker', 'בומבר', 'אופנוענים', 'short jacket',
-        'blazer', 'suit jacket', 'sport coat', 'tuxedo', 'בלייזר', 'מקטורן',
-        'jacket', 'זקט', 'גקט', "ז'קט", "ג'קט", 'ג׳קט', 'ז׳קט', 'vest', 'waistcoat', 'ווסט', 'אפודה'
-      );
+      !hasExplicitLongCoat &&
+      hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
+    const hasLongCoatKeyword = hasExplicitLongCoat || (!isStandardBlazerOrJacket && hasUnicodeTerm(fullText, RE_COAT_OUTER_CUT));
     const isLong = isMaxi || (!isCrop && !isStandardBlazerOrJacket && (hasLongCoatKeyword || aspect <= 0.88));
     let yBottom = isMale ? 0.89 : 0.85;
     if (isMaxi) yBottom = isMale ? 0.22 : 0.18;
@@ -4837,7 +4840,7 @@ export function resolveShellFit({
       fabricThickness,
       isSkirt: false,
       isStrapless: false,
-      isWideOrLoose: true,
+      isWideOrLoose: !isStandardBlazerOrJacket || isWideOrLoose,
     };
   }
   if (rawSlot === 'dress') {

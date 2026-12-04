@@ -279,8 +279,18 @@ export const RE_COAT_OUTER_CUT = buildUnicodeTermRegex([
   'overcoat', 'trench', 'trenchcoat', 'trench coat', 'duster', 'coat', 'parka',
   'anorak', 'raincoat', 'mac', 'peacoat', 'robe', 'kimono', 'cardigan', 'puffer',
   'מעיל', 'טרנץ', 'פארקה', 'אנורק', 'קרדיגן', 'קימונו', 'חלוק', 'מעיל גשם', 'מעיל צמר', 'מעיל פוך',
+  'מעיל', 'טרנץ', 'מנטו', 'קרדיגן',
   'معطف', 'باركا', 'كارديجان',
   'manteau', 'mantel', 'abrigo', 'cappotto', 'casaco', 'jas', 'пальто', 'плащ', 'пуховик',
+  '大衣', '风衣', '开衫', 'コート', 'トレンチ', '코트', '가디건',
+]);
+
+export const RE_EXPLICIT_LONG_COAT = buildUnicodeTermRegex([
+  'overcoat', 'trench', 'trenchcoat', 'trench coat', 'duster', 'parka',
+  'anorak', 'raincoat', 'mac', 'peacoat', 'robe', 'kimono', 'cardigan',
+  'long coat', 'long blazer', 'long jacket', 'longline coat', 'longline blazer',
+  'טרנץ', 'פארקה', 'אנורק', 'קרדיגן', 'קימונו', 'חלוק', 'מעיל גשם', 'מעיל צמר', 'מעיל פוך', 'מעיל ארוך', 'בלייזר ארוך', 'גלימה',
+  'מעיל טרנץ', 'מעיל רוח', 'manteau', 'mantel', 'abrigo', 'cappotto', 'casaco', 'пальто', 'плащ',
   '大衣', '风衣', '开衫', 'コート', 'トレンチ', '코트', '가디건',
 ]);
 
@@ -1889,7 +1899,9 @@ export function createRealisticTopGeometry({
   const geo = new THREE.BufferGeometry();
   const torsoAt = typeof getTorsoSlice === 'function' ? getTorsoSlice : defaultGetTorsoSlice;
   const legAt = typeof getLegSlice === 'function' ? getLegSlice : defaultGetLegSlice;
-  const fullText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.caption || ''}`.toLowerCase();
+  const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
+  const fullText = `${identityText} ${garment?.caption || ''}`.toLowerCase();
+  const cutText = identityText.trim() ? identityText : fullText;
 
   const rawSlot = isOuterwear ? 'outerwear' : 'top';
   const profile =
@@ -1923,9 +1935,12 @@ export function createRealisticTopGeometry({
 
   const isOneShoulderTop = !isOuterwear && !isStraplessTop && (resolvedNeck === 'one_shoulder' || profile?.isOneShoulder);
   const isCrop = !isOuterwear && hasUnicodeTerm(fullText, RE_CROP_TOP_CUT);
-  const isTunic = hasUnicodeTerm(fullText, RE_TUNIC_CUT);
-  const isBlazerOrJacket = hasUnicodeTerm(fullText, RE_BLAZER_JACKET_CUT);
-  const isCoatOuter = isOuterwear && hasUnicodeTerm(fullText, RE_COAT_OUTER_CUT);
+  const isTunic = hasUnicodeTerm(cutText, RE_TUNIC_CUT);
+  const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT) || hasUnicodeTerm(cutText, RE_MAXI_LENGTH);
+  const isBlazerOrJacket = !hasExplicitLongCoat && hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
+  const isCoatOuter = isOuterwear && !isBlazerOrJacket && (hasExplicitLongCoat || hasUnicodeTerm(cutText, RE_COAT_OUTER_CUT));
+  const isTailoredBlazer = isOuterwear && isBlazerOrJacket && /\b(blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן/i.test(cutText);
+  const resolvedNeckFinal = (isTailoredBlazer && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
   const isVest = /(?:^|[^\p{L}\p{N}])(?:vest|waistcoat|gilet|ווסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
     !/(?:long sleeve|שרוול ארוך)/iu.test(fullText);
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
@@ -1974,12 +1989,15 @@ export function createRealisticTopGeometry({
   const effLayerOffset = clamp(Number.isFinite(layerOffset) ? layerOffset : (isOuterwear ? 0.016 : 0.010), 0.0025, 0.036);
 
   const shape = profile?.skirtShape || fitProfile?.fit || 'regular';
+  const isSlimFitCut = fitProfile?.fit === 'slim' || /\bslim(?:[-\s]?fit)?\b|tailored|fitted|צמוד|מחויט/i.test(cutText);
   const fitEase =
     fitProfile?.fit === 'oversized' || isCoatOuter
       ? 0.022
-      : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
-        ? 0.012
-        : (fitProfile?.fit === 'slim' || isSweetheart ? 0.003 : 0.006);
+      : isBlazerOrJacket && isSlimFitCut
+        ? 0.005
+        : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
+          ? 0.012
+          : (fitProfile?.fit === 'slim' || isSweetheart ? 0.003 : 0.006);
 
   const ny = 28;
   const nx = 44;
@@ -2052,13 +2070,14 @@ export function createRealisticTopGeometry({
         yLocalTop = yTop - smoothstep(0.05, 0.9, bareFactor) * 0.14;
       } else if (isFront && cosT > 0.05) {
         const openScale = clamp((cosT - 0.05) / 0.95, 0, 1);
-        if (resolvedNeck === 'v_neck') {
+        if (resolvedNeckFinal === 'v_neck') {
           const dip = Math.max(0, 1 - absSin / 0.58);
-          yLocalTop = yTop - dip * (isMale ? 0.145 : 0.155) * openScale;
-        } else if (resolvedNeck === 'scoop') {
+          const vDepth = isTailoredBlazer ? (isMale ? 0.175 : 0.168) : (isMale ? 0.145 : 0.155);
+          yLocalTop = yTop - dip * vDepth * openScale;
+        } else if (resolvedNeckFinal === 'scoop') {
           const dip = Math.max(0, 1 - Math.pow(absSin / 0.58, 2));
           yLocalTop = yTop - dip * (isMale ? 0.095 : 0.105) * openScale;
-        } else if (resolvedNeck === 'square') {
+        } else if (resolvedNeckFinal === 'square') {
           const inSquare = 1 - smoothstep(0.42, 0.58, absSin);
           yLocalTop = yTop - inSquare * 0.088 * openScale;
         }
@@ -2155,7 +2174,12 @@ export function createRealisticTopGeometry({
       // Clean torso UV mapping without pulling across neck/armhole borders
       const uRaw = isStraplessTop ? (0.5 + sinT * 0.44) : (torsoUStart + sinT * torsoUHalf);
       const uT = isFront ? uRaw : clamp(torsoUStart + sinT * torsoUHalf * 0.85, 0.20, 0.80);
-      uvs.push(clamp(uT, 0.04, 0.96), clamp(vTex, 0.04, 0.94));
+      // For dipped V/scoop/square necklines, sample V at actual world height y so V-plunge
+      // reads actual chest lapels instead of stretched collar-hole background fill at v=0.90.
+      const vLocal = (!isStraplessTop && (resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square'))
+        ? clamp(0.90 - clamp((yTop - y) / Math.max(0.10, yTop - yBottom), 0, 1) * 0.82, 0.04, 0.94)
+        : clamp(vTex, 0.04, 0.94);
+      uvs.push(clamp(uT, 0.04, 0.96), vLocal);
     }
   }
 
@@ -2386,7 +2410,9 @@ export function createRealisticHeadwearGeometry({
   aspect = 1.0,
 } = {}) {
   const geo = new THREE.BufferGeometry();
-  const fullText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.caption || ''}`.toLowerCase();
+  const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
+  const fullText = `${identityText} ${garment?.caption || ''}`.toLowerCase();
+  const cutText = identityText.trim() ? identityText : fullText;
 
   // Infer hat brim flare from photo cutout when unlabeled
   let maskBrimRatio = 1.0;

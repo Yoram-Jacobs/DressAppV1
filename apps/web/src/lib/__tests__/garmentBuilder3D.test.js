@@ -602,4 +602,41 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       }
     }
   });
+
+  test('Light Grey Slim Fit Blazer stays hip-length (not knee-length coat/robe) and opens in a tailored V-lapel front', () => {
+    const blazerGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 0.92,
+      garment: {
+        title: 'Light Grey Slim Fit Blazer',
+        category: 'מעיל',
+        sub_category: 'Outerwear',
+        caption: 'Slim fit tailored blazer ideal over a white tee or wool coat layer',
+      },
+      garmentText: 'Light Grey Slim Fit Blazer מעיל',
+    });
+
+    // Must terminate at tailored male hip hem (~0.89m), NEVER stretch down to knee coat level (0.52m)
+    expect(blazerGeo.userData.yBottom).toBeCloseTo(0.89, 2);
+    expect(blazerGeo.boundingBox.min.y).toBeGreaterThan(0.82);
+
+    // Center-front neckline (|x| <= 0.025, z > 0.06) dips into an open V-lapel below the inner tee collar (y < 1.38)
+    const pos = blazerGeo.attributes.position;
+    const uv = blazerGeo.attributes.uv;
+    let centerFrontMaxY = -Infinity;
+    let centerFrontTopV = 1.0;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(pos.getX(i)) <= 0.025 && pos.getZ(i) > 0.06) {
+        if (pos.getY(i) > centerFrontMaxY) {
+          centerFrontMaxY = pos.getY(i);
+          centerFrontTopV = uv.getY(i);
+        }
+      }
+    }
+    expect(centerFrontMaxY).toBeLessThan(1.38);
+    // V-plunge apex UV drops below top collar cutout hole (< 0.80) so chest fabric is sampled cleanly
+    expect(centerFrontTopV).toBeLessThan(0.80);
+  });
 });
