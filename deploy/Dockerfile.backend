@@ -40,7 +40,7 @@ WORKDIR /app
 # to avoid pulling the ~2 GB CUDA wheels from PyPI.
 RUN pip install --no-cache-dir \
       --index-url https://download.pytorch.org/whl/cpu \
-      torch==2.5.1 torchvision==0.20.1
+      torch==2.6.0 torchvision==0.21.0
 
 COPY backend/requirements.txt ./requirements.txt
 COPY backend/requirements-ml.txt ./requirements-ml.txt
