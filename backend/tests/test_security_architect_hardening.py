@@ -23,7 +23,37 @@ if str(BACKEND_DIR) not in sys.path:
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("JWT_SECRET", "pytest-sec-arch-hardening-secret-987654")
 
-from tests.test_p0_remediations import _FakeCollection, _FakeDB  # noqa: E402
+from tests.test_p0_remediations import _FakeCollection, _FakeDB, _matches_filter  # noqa: E402
+
+
+class _QueryCursor:
+    def __init__(self, docs: list[dict]) -> None:
+        self._docs = list(docs)
+
+    def limit(self, n: int) -> "_QueryCursor":
+        self._docs = self._docs[:n]
+        return self
+
+    async def to_list(self, length: int | None = None) -> list[dict]:
+        return list(self._docs if length is None else self._docs[:length])
+
+
+class _FullTestCollection(_FakeCollection):
+    def find(self, flt: dict | None = None, projection: dict | None = None) -> _QueryCursor:
+        matched = [dict(d) for d in self.docs if _matches_filter(d, flt or {})]
+        return _QueryCursor(matched)
+
+    async def delete_one(self, flt: dict) -> SimpleNamespace:
+        for idx, d in enumerate(self.docs):
+            if _matches_filter(d, flt):
+                self.docs.pop(idx)
+                return SimpleNamespace(deleted_count=1)
+        return SimpleNamespace(deleted_count=0)
+
+    async def delete_many(self, flt: dict) -> SimpleNamespace:
+        before = len(self.docs)
+        self.docs = [d for d in self.docs if not _matches_filter(d, flt)]
+        return SimpleNamespace(deleted_count=before - len(self.docs))
 
 
 # ---------------------------------------------------------------------------
@@ -164,8 +194,9 @@ def test_multifernet_rotation_and_jwt_revocation_on_logout() -> None:
     from app.api.v1 import auth as auth_api
     from app.services import auth as auth_svc
 
-    # Encrypt under HKDF key, then add CREDENTIAL_ENCRYPTION_KEY and confirm both decrypt cleanly
-    enc_hkdf = auth_svc.encrypt_secret("refresh-before-rotation")
+    # Encrypt under HKDF key (explicit CREDENTIAL_ENCRYPTION_KEY unset), then rotate to explicit key
+    with patch.dict(os.environ, {"CREDENTIAL_ENCRYPTION_KEY": ""}):
+        enc_hkdf = auth_svc.encrypt_secret("refresh-before-rotation")
     new_key = Fernet.generate_key().decode()
     with patch.dict(os.environ, {"CREDENTIAL_ENCRYPTION_KEY": new_key}):
         assert auth_svc.decrypt_secret(enc_hkdf) == "refresh-before-rotation"
@@ -174,7 +205,7 @@ def test_multifernet_rotation_and_jwt_revocation_on_logout() -> None:
 
     # JWT revocation on POST /api/v1/auth/logout
     fake_db = _FakeDB()
-    fake_db.revoked_tokens = _FakeCollection([])
+    fake_db.revoked_tokens = _FullTestCollection([])
     fake_db.users.docs.append({"id": "u-rev", "email": "rev@dressapp.co", "roles": ["user"]})
 
     app = FastAPI()
@@ -207,23 +238,23 @@ async def test_delete_me_revokes_google_tokens_and_cascades() -> None:
     from app.services.calendar_service import calendar_service
 
     fake_db = _FakeDB()
-    fake_db.revoked_tokens = _FakeCollection([])
-    fake_db.shared_outfits = _FakeCollection([{"id": "so-1", "owner_id": "u-del"}])
-    fake_db.funnel_events = _FakeCollection([{"event": "x", "user_id": "u-del"}])
-    fake_db.atzmai_topups = _FakeCollection([{"id": "tz-1", "user_id": "u-del"}])
-    fake_db.ai_credit_purchases = _FakeCollection([{"id": "cp-1", "user_id": "u-del"}])
-    fake_db.closet_items = _FakeCollection([])
-    fake_db.outfits = _FakeCollection([])
-    fake_db.listings = _FakeCollection([])
-    fake_db.suitcases = _FakeCollection([])
-    fake_db.suitcase_archives = _FakeCollection([])
-    fake_db.simulated_notifications = _FakeCollection([])
-    fake_db.user_credits = _FakeCollection([])
-    fake_db.credit_topups = _FakeCollection([])
-    fake_db.stylist_sessions = _FakeCollection([])
-    fake_db.stylist_messages = _FakeCollection([])
-    fake_db.embeddings = _FakeCollection([])
-    fake_db.users.docs.append({"id": "u-del", "email": "del@dressapp.co", "roles": ["user"]})
+    fake_db.users = _FullTestCollection([{"id": "u-del", "email": "del@dressapp.co", "roles": ["user"]}])
+    fake_db.revoked_tokens = _FullTestCollection([])
+    fake_db.shared_outfits = _FullTestCollection([{"id": "so-1", "owner_id": "u-del"}])
+    fake_db.funnel_events = _FullTestCollection([{"event": "x", "user_id": "u-del"}])
+    fake_db.atzmai_topups = _FullTestCollection([{"id": "tz-1", "user_id": "u-del"}])
+    fake_db.ai_credit_purchases = _FullTestCollection([{"id": "cp-1", "user_id": "u-del"}])
+    fake_db.closet_items = _FullTestCollection([])
+    fake_db.outfits = _FullTestCollection([])
+    fake_db.listings = _FullTestCollection([])
+    fake_db.suitcases = _FullTestCollection([])
+    fake_db.suitcase_archives = _FullTestCollection([])
+    fake_db.simulated_notifications = _FullTestCollection([])
+    fake_db.user_credits = _FullTestCollection([])
+    fake_db.credit_topups = _FullTestCollection([])
+    fake_db.stylist_sessions = _FullTestCollection([])
+    fake_db.stylist_messages = _FullTestCollection([])
+    fake_db.embeddings = _FullTestCollection([])
 
     app = FastAPI()
     app.include_router(users.router, prefix="/api/v1")
@@ -325,6 +356,10 @@ def test_fallback_static_files_does_not_redirect_in_prod(tmp_path: Path) -> None
 # ---------------------------------------------------------------------------
 # 5. Static Security & Google Trust Surface Verification
 # ---------------------------------------------------------------------------
+@pytest.mark.skipif(
+    not (ROOT / "deploy" / "Caddyfile").exists(),
+    reason="Repo-root deploy/ and apps/web/public/ are outside backend container context",
+)
 def test_static_trust_and_security_files() -> None:
     caddy = (ROOT / "deploy" / "Caddyfile").read_text(encoding="utf-8")
     assert "upgrade-insecure-requests" in caddy
