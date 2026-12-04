@@ -279,6 +279,10 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
         rox += w * dx; roy += w * dy; roz += w * dz; rwSum += w;
       }
       rigidAnchorDelta = rwSum > 0 ? [rox / rwSum, roy / rwSum, roz / rwSum] : [0, 0, 0];
+      if ((heavyInf > 0 || waistInf > 0 || hipsInf > 0) && cz > 0.065 && cy >= 0.45 && cy <= 1.45) {
+        const minFrontPush = heavyInf * 0.028 + waistInf * 0.012 + hipsInf * 0.010;
+        if (rigidAnchorDelta[2] < minFrontPush) rigidAnchorDelta[2] = minFrontPush;
+      }
     }
   }
 

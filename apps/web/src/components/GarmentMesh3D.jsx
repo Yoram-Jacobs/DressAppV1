@@ -28,6 +28,12 @@ import {
   createRealisticGlovesGeometry,
 } from '@/lib/gloveBuilder3D';
 import {
+  resolveBeltSpec,
+  extractBeltPhotoLayout,
+  drawBeltStrapTextureCanvas,
+  createRealisticBeltGeometry,
+} from '@/lib/beltBuilder3D';
+import {
   DEFAULT_TORSO_FEMALE,
   DEFAULT_TORSO_MALE,
   DEFAULT_LEG_FEMALE,
@@ -2599,12 +2605,14 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   let shoeLayout = { mode: aspect > 1.25 ? 'side' : 'top', toeLeft: true, boxes: null, box: null };
   let bagLayout = null;
   let gloveLayout = null;
+  let beltLayout = null;
   let topUvLayout = null;
   try {
     const layoutData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
     shoeLayout = extractShoePhotoLayout(layoutData, effW, effH);
     bagLayout = extractBagPhotoLayout(layoutData, effW, effH, dominantColor);
     gloveLayout = extractGlovePhotoLayout(layoutData, effW, effH);
+    beltLayout = extractBeltPhotoLayout(layoutData, effW, effH, dominantColor);
     if (hasSleeves) {
       topUvLayout = extractTopPhotoUvLayout(layoutData, effW, effH);
     }
@@ -2764,6 +2772,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     shoeLayout: { ...shoeLayout, solidU, solidV },
     bagLayout,
     gloveLayout,
+    beltLayout,
     bounds: {
       uMin: 0,
       uMax: 1,
@@ -3929,6 +3938,8 @@ export function createAnatomicalAccessoryGeometry(
     hasBottom = false,
     hasOuterwear = false,
     garmentText = '',
+    beltSpec = null,
+    beltLayout = null,
   } = {}
 ) {
   const geo = new THREE.BufferGeometry();
@@ -4269,51 +4280,15 @@ export function createAnatomicalAccessoryGeometry(
       }
     }
   } else {
-    // Belt / Waistline accessory (Layer 5):
-    // Dynamic Parent Target: if an active bottom exists, wraps bottom_garment_obj (+0.007m + 0.002m = +0.009m);
-    // if worn over bare avatar/dress, wraps avatar_body at +0.011m.
-    // Buckle Protection Group: Belt_Strap (deformWeight = 1.0) vs Belt_Buckle (deformWeight = 0.0, flat Z plane).
-    const yBelt = isMale ? 1.08 : 1.05;
-    const beltHalfH = 0.022;
-    const slice = getTorsoSlice(yBelt, isMale);
-    const beltOffset = hasBottom
-      ? LAYER_COLLISION_OFFSETS.bottom + LAYER_COLLISION_OFFSETS.belt_over_bottom + 0.0015
-      : Math.max(LAYER_COLLISION_OFFSETS.belt, layerOffset);
-    const rx = slice.rx + beltOffset;
-    const rzFront = (slice.rzFront || slice.rz) + beltOffset;
-    const rzBack = (slice.rzBack || slice.rz) + beltOffset + 0.004;
-    const nyB = 4;
-    const nxB = 28;
-
-    for (let i = 0; i <= nyB; i++) {
-      const v = i / nyB;
-      const y = yBelt + beltHalfH - v * (beltHalfH * 2);
-      for (let j = 0; j <= nxB; j++) {
-        const u = j / nxB;
-        const theta = -Math.PI + u * 2 * Math.PI;
-        const isFront = Math.cos(theta) >= 0;
-        const x = rx * Math.sin(theta);
-        // Buckle Protection Group at center-front (|sin(theta)| < 0.18): flat undeformed plane
-        const isBuckle = isFront && Math.abs(Math.sin(theta)) < 0.18;
-        const z = isBuckle
-          ? slice.cz + rzFront + 0.004
-          : isFront
-            ? slice.cz + rzFront * Math.cos(theta)
-            : slice.cz - rzBack * Math.abs(Math.cos(theta));
-        verts.push(x, y, z);
-        uvs.push(u, 1 - v);
-        deformWeights.push(isBuckle ? 0.0 : 1.0);
-      }
-    }
-    for (let i = 0; i < nyB; i++) {
-      for (let j = 0; j < nxB; j++) {
-        const a = i * (nxB + 1) + j;
-        const b = a + 1;
-        const c = a + (nxB + 1);
-        const d = c + 1;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
+    return createRealisticBeltGeometry({
+      isMale,
+      hasBottom,
+      layerOffset,
+      getTorsoSlice,
+      garmentText,
+      beltSpec,
+      beltLayout,
+    });
   }
 
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
@@ -4966,6 +4941,7 @@ export function GarmentMeshCore({
     shoeLayout = null,
     bagLayout = null,
     gloveLayout = null,
+    beltLayout = null,
     shellMask = null,
     backTexture = null,
     backSource = null,
@@ -4996,6 +4972,35 @@ export function GarmentMeshCore({
     () => (rawSlot === 'gloves' ? resolveGloveSpec({ ...(garment || {}), title: garmentText }) : null),
     [rawSlot, garment, garmentText]
   );
+  const beltSpec = useMemo(
+    () => (rawSlot === 'belt' ? resolveBeltSpec(garment, garmentText) : null),
+    [rawSlot, garment, garmentText]
+  );
+  const beltStrapTexture = useMemo(() => {
+    if (rawSlot !== 'belt' || typeof document === 'undefined') return null;
+    try {
+      const canvas = document.createElement('canvas');
+      drawBeltStrapTextureCanvas(canvas, beltLayout, beltSpec);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    } catch {
+      return null;
+    }
+  }, [rawSlot, beltLayout, beltSpec]);
+
+  useEffect(() => {
+    return () => {
+      beltStrapTexture?.dispose?.();
+    };
+  }, [beltStrapTexture]);
 
   // ── Silhouette shell fit: resolve early so base geometry and templates can safely use shellFit parameters ──
   const shellFit = useMemo(
@@ -5242,8 +5247,10 @@ export function GarmentMeshCore({
       hasBottom,
       hasOuterwear,
       garmentText,
+      beltSpec,
+      beltLayout,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, footwearSpec, shoeLayout, bagSpec, gloveSpec, gloveLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, footwearSpec, shoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
@@ -5499,6 +5506,39 @@ export function GarmentMeshCore({
       });
       return [frontMat, gloveLiningMat];
     }
+    if (rawSlot === 'belt') {
+      const hardwareColorMap = {
+        gold: '#d4af37',
+        rose_gold: '#cf967e',
+        gunmetal: '#4b5058',
+        silver: '#d8dde6',
+      };
+      const resolvedTone = beltSpec?.explicitTone || beltLayout?.hardwareTone || 'silver';
+      const resolvedHwHex = hardwareColorMap[resolvedTone] || beltLayout?.hardwareHex || '#d8dde6';
+      const strapMat = new THREE.MeshStandardMaterial({
+        ...baseProps,
+        side: THREE.FrontSide,
+        transparent: false,
+        alphaTest: 0,
+        roughness: beltSpec?.isPatent ? 0.22 : (beltSpec?.isSuede ? 0.88 : 0.44),
+        metalness: 0.04,
+        envMapIntensity: beltSpec?.isPatent ? 1.15 : 0.85,
+        color: beltStrapTexture ? '#FFFFFF' : (beltLayout?.strapHex || fallbackCol),
+        map: beltStrapTexture || null,
+      });
+      const buckleHardwareMat = new THREE.MeshStandardMaterial({
+        ...baseProps,
+        side: THREE.FrontSide,
+        transparent: false,
+        alphaTest: 0,
+        color: resolvedHwHex,
+        metalness: 0.92,
+        roughness: 0.18,
+        envMapIntensity: 1.55,
+        map: null,
+      });
+      return [strapMat, buckleHardwareMat];
+    }
     const resolvedBackMap = backTexture || null;
     const backMat = new THREE.MeshStandardMaterial({
       ...baseProps,
@@ -5506,7 +5546,7 @@ export function GarmentMeshCore({
       map: resolvedBackMap,
     });
     return [frontMat, backMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, gloveLayout, renderOrderOffset]);
+  }, [filledTexture, opaqueTexture, texture, backTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset]);
 
   useEffect(() => {
     return () => {
