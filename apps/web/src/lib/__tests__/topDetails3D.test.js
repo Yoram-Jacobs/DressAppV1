@@ -50,6 +50,7 @@ import { synthesizeBackFabricData } from '@/lib/garmentSilhouette';
 
 import {
   fillTransparentCanvasMargins,
+  stripOpaqueBrightStudioHalos,
   healCutoutDetailNotches,
   extractTopPhotoUvLayout,
   detectFrontPlacketCenter,
@@ -867,5 +868,32 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
       rawSlot: 'dress',
     });
     expect(patTileInfo.applyToSleeves).toBe(true);
+
+    // 9. Olive-green long-sleeve tee: stripOpaqueBrightStudioHalos peels 3px vertical bright neutral
+    //    studio side halos down the trunk flanks while preserving bright chest graphics inside core
+    const olW = 140, olH = 140;
+    const olRgba = new Uint8ClampedArray(olW * olH * 4);
+    for (let y = 16; y < 128; y++) {
+      for (let x = 42; x <= 98; x++) {
+        const o = (y * olW + x) * 4;
+        const isHalo = x <= 44 || x >= 96;
+        olRgba[o] = isHalo ? 232 : 95;
+        olRgba[o + 1] = isHalo ? 234 : 112;
+        olRgba[o + 2] = isHalo ? 232 : 36;
+        olRgba[o + 3] = 255;
+      }
+    }
+    // Interior chest graphic
+    for (let y = 38; y <= 50; y++) {
+      for (let x = 58; x <= 82; x++) {
+        const o = (y * olW + x) * 4;
+        olRgba[o] = 228; olRgba[o + 1] = 230; olRgba[o + 2] = 220; olRgba[o + 3] = 255;
+      }
+    }
+    stripOpaqueBrightStudioHalos(olRgba, olW, olH);
+    expect(olRgba[(72 * olW + 42) * 4 + 3]).toBe(0);
+    expect(olRgba[(72 * olW + 44) * 4 + 3]).toBe(0);
+    expect(olRgba[(72 * olW + 98) * 4 + 3]).toBe(0);
+    expect(olRgba[(44 * olW + 70) * 4 + 3]).toBe(255);
   });
 });

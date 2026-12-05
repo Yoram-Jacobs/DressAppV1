@@ -1403,28 +1403,27 @@ export function healCutoutDetailNotches(rgba, w, h) {
  */
 export function stripOpaqueBrightStudioHalos(rgba, w, h) {
   if (!rgba || w < 12 || h < 12) return rgba;
-  let sumLum = 0;
-  let cnt = 0;
+  const lumSamples = [];
   const stride = Math.max(1, Math.floor(Math.sqrt((w * h) / 3600)));
   for (let y = 0; y < h; y += stride) {
     for (let x = 0; x < w; x += stride) {
       const o = (y * w + x) * 4;
       if (rgba[o + 3] >= 200) {
-        sumLum += 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
-        cnt++;
+        lumSamples.push(0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2]);
       }
     }
   }
-  const coreLum = cnt > 0 ? sumLum / cnt : 128;
-  if (coreLum >= 120) return rgba;
+  lumSamples.sort((a, b) => a - b);
+  const coreLum = lumSamples.length > 0 ? lumSamples[Math.floor(lumSamples.length * 0.5)] : 128;
+  if (coreLum >= 165) return rgba;
 
   const lumAt = (p) => {
     const o = p * 4;
     return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
   };
 
-  // 1. Peel up to 3px of bright neutral studio rim adjacent to transparent borders/slits
-  for (let pass = 0; pass < 3; pass++) {
+  // 1. Peel up to 4px of bright neutral studio rim adjacent to transparent borders/slits
+  for (let pass = 0; pass < 4; pass++) {
     const toZero = [];
     for (let y = 0; y < h; y++) {
       const row = y * w;
@@ -1442,7 +1441,9 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
         if (lum >= 115 && lum - coreLum >= 58 && chroma <= 42) {
           // Protect genuine white sleeve stripes/cuffs/trims touching the silhouette edge:
-          // if >= 5 neighboring opaque pixels in a 5x5 window are also bright, keep intact!
+          // skip if >= 5 neighboring opaque pixels in a 5x5 window are also bright, EXCEPT
+          // when this is a vertical neutral studio halo rim (chroma <= 24, lum >= 182) running
+          // continuously >= 6px down an open left/right border (bgL !== bgR) with dark garment cloth inward!
           let brightNbrs = 0;
           for (let ny = Math.max(0, y - 2); ny <= Math.min(h - 1, y + 2); ny++) {
             for (let nx = Math.max(0, x - 2); nx <= Math.min(w - 1, x + 2); nx++) {
@@ -1450,7 +1451,22 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
               if (rgba[np * 4 + 3] >= 180 && lumAt(np) >= 165) brightNbrs++;
             }
           }
-          if (brightNbrs >= 5) continue;
+          let isVerticalNeutralRim = false;
+          if (brightNbrs >= 5 && bgL !== bgR && !bgU && !bgD && lum >= 182 && chroma <= 24) {
+            let vRun = 0;
+            for (let dy = -3; dy <= 3; dy++) {
+              const sy = y + dy;
+              if (sy < 0 || sy >= h) continue;
+              const sp = sy * w + x;
+              const sA = rgba[sp * 4 + 3];
+              const sR = rgba[sp * 4], sG = rgba[sp * 4 + 1], sB = rgba[sp * 4 + 2];
+              const sLum = 0.299 * sR + 0.587 * sG + 0.114 * sB;
+              const sCh = Math.max(sR, sG, sB) - Math.min(sR, sG, sB);
+              if (sA >= 64 && sLum >= 178 && sCh <= 26) vRun++;
+            }
+            if (vRun >= 6) isVerticalNeutralRim = true;
+          }
+          if (brightNbrs >= 5 && !isVerticalNeutralRim) continue;
           const inDx = bgL && !bgR ? 4 : (bgR && !bgL ? -4 : 0);
           const inDy = bgU && !bgD ? 4 : (bgD && !bgU ? -4 : 0);
           const ix = Math.max(0, Math.min(w - 1, x + inDx));
@@ -1464,6 +1480,100 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
     }
     if (toZero.length === 0) break;
     for (let k = 0; k < toZero.length; k++) rgba[toZero[k]] = 0;
+  }
+
+  // 1b. Clear large neutral pale-grey/white un-matted rembg underarm shadow blobs (`>= 7px` thick
+  // in both axes touching a transparent gap in y >= 20%) when garment itself is dark or chromatic.
+  if (coreLum <= 145) {
+    const isNeutralStudio = (p) => {
+      const o = p * 4;
+      if (rgba[o + 3] < 120) return false;
+      const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const ch = Math.max(r, g, b) - Math.min(r, g, b);
+      return lum >= 176 && lum - coreLum >= 58 && ch <= 24;
+    };
+    const seen = new Uint8Array(w * h);
+    const yBlobMin = Math.floor(h * 0.20);
+    const yBlobMax = Math.ceil(h * 0.92);
+    for (let y = yBlobMin; y < yBlobMax; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const startP = y * w + x;
+        if (seen[startP] || !isNeutralStudio(startP)) continue;
+        const touchesBg =
+          rgba[(startP - 1) * 4 + 3] < 64 ||
+          rgba[(startP + 1) * 4 + 3] < 64 ||
+          rgba[(startP - w) * 4 + 3] < 64 ||
+          rgba[(startP + w) * 4 + 3] < 64;
+        const inSideSlitZone =
+          (x >= Math.floor(w * 0.16) && x <= Math.floor(w * 0.36)) ||
+          (x >= Math.floor(w * 0.64) && x <= Math.floor(w * 0.84));
+        const sO = startP * 4;
+        const sLum = 0.299 * rgba[sO] + 0.587 * rgba[sO + 1] + 0.114 * rgba[sO + 2];
+        const sCh = Math.max(rgba[sO], rgba[sO + 1], rgba[sO + 2]) - Math.min(rgba[sO], rgba[sO + 1], rgba[sO + 2]);
+        const isEnclosedUnderarmWhite =
+          !touchesBg &&
+          inSideSlitZone &&
+          y >= Math.floor(h * 0.22) &&
+          y <= Math.floor(h * 0.78) &&
+          sLum >= 222 &&
+          sCh <= 14;
+        if (!touchesBg && !isEnclosedUnderarmWhite) continue;
+        const comp = [];
+        const q = [startP];
+        seen[startP] = 1;
+        let touchesBgComp = touchesBg;
+        let bMinX = x, bMaxX = x, bMinY = y, bMaxY = y;
+        let interiorDeepCnt = 0;
+        for (let qi = 0; qi < q.length; qi++) {
+          const cp = q[qi];
+          comp.push(cp);
+          const cx = cp % w;
+          const cy = (cp - cx) / w;
+          if (cx < bMinX) bMinX = cx;
+          if (cx > bMaxX) bMaxX = cx;
+          if (cy < bMinY) bMinY = cy;
+          if (cy > bMaxY) bMaxY = cy;
+          if (!touchesBgComp && cx > 0 && cx < w - 1 && cy > 0 && cy < h - 1) {
+            if (rgba[(cp - 1) * 4 + 3] < 64 || rgba[(cp + 1) * 4 + 3] < 64 ||
+              rgba[(cp - w) * 4 + 3] < 64 || rgba[(cp + w) * 4 + 3] < 64) {
+              touchesBgComp = true;
+            }
+          }
+          // Count pixels buffered >= 3px away from non-neutral garment cloth on left/right/up/down
+          if (cx >= 3 && cx < w - 3 && cy >= 3 && cy < h - 3 &&
+            isNeutralStudio(cp - 3) && isNeutralStudio(cp + 3) &&
+            isNeutralStudio(cp - w * 3) && isNeutralStudio(cp + w * 3)) {
+            interiorDeepCnt++;
+          }
+          const nbrs = [
+            cx > 0 ? cp - 1 : -1,
+            cx + 1 < w ? cp + 1 : -1,
+            cy > 0 ? cp - w : -1,
+            cy + 1 < h ? cp + w : -1,
+          ];
+          for (let ni = 0; ni < 4; ni++) {
+            const np = nbrs[ni];
+            if (np < 0 || seen[np] || !isNeutralStudio(np)) continue;
+            const ny = (np / w) | 0;
+            if (ny < yBlobMin || ny >= yBlobMax) continue;
+            seen[np] = 1;
+            q.push(np);
+          }
+        }
+        const bw = bMaxX - bMinX + 1;
+        const bh = bMaxY - bMinY + 1;
+        // Ribbons/stripes/cuffs are narrow in at least one dimension (interiorDeepCnt ≈ 0);
+        // un-matted underarm shadow triangles have genuine >= 7x12 extent and deep interior studio pixels.
+        const minLen = touchesBgComp ? 90 : 160;
+        const minDeep = touchesBgComp ? 8 : 16;
+        if (bw >= 7 && bh >= 12 && comp.length >= minLen && interiorDeepCnt >= minDeep) {
+          for (let ci = 0; ci < comp.length; ci++) {
+            rgba[comp[ci] * 4 + 3] = 0;
+          }
+        }
+      }
+    }
   }
 
   // 2. Heal narrow 1-2px enclosed bright white hairlines sandwiched inside dark lower cuff/slit regions
@@ -1945,6 +2055,17 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
   const p92ColorDist = pickQ(coreColorDists, 0.92);
   const colorOutlierDist = Math.max(54, p92ColorDist * 1.25 + 16);
 
+  // Measure fraction of trunk pixels close to the trimmed global cloth color:
+  // on solid-base garments (including chest/front graphic tees like "ELLIOT ST"), >= 52% of trunk pixels
+  // share the uniform base cloth color, so clean cloth swatches MUST reject localized graphic/print energy
+  // rather than rewarding high-contrast lettering on the torso!
+  let cleanClothCnt = 0;
+  for (let i = 0; i < coreColorDists.length; i++) {
+    if (coreColorDists[i] <= 28) cleanClothCnt++;
+  }
+  const isSolidBaseGarment = coreColorDists.length > 0 && (cleanClothCnt / coreColorDists.length) >= 0.52;
+  const effColorOutlierDist = isSolidBaseGarment ? Math.min(colorOutlierDist, 32) : colorOutlierDist;
+
   let hasUniformFabric = true;
   if (upperR.length >= 8 && lowerR.length >= 8) {
     const dUL = Math.hypot(
@@ -1955,9 +2076,14 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
     hasUniformFabric = dUL < 68;
   }
 
-  // Generate clean interior candidate windows on left & right of placket (strictly inside trunk)
-  const rawW = Math.max(24, Math.min(128, Math.floor(trunkW * 0.34)));
-  const rawH = Math.max(24, Math.min(144, Math.floor(h * 0.26)));
+  // Generate clean interior candidate windows on left & right of center (plus narrower outer flanks
+  // and lower torso rows above the hem on wide-chest graphic tees so we always find a clean base cloth swatch).
+  const rawW = isSolidBaseGarment
+    ? Math.max(20, Math.min(96, Math.floor(trunkW * 0.24)))
+    : Math.max(24, Math.min(128, Math.floor(trunkW * 0.34)));
+  const rawH = isSolidBaseGarment
+    ? Math.max(20, Math.min(96, Math.floor(h * 0.18)))
+    : Math.max(24, Math.min(144, Math.floor(h * 0.26)));
   const leftZone0 = xL + edgePad;
   const leftZone1 = Math.max(leftZone0, xCenter - placketPad - rawW);
   const rightZone0 = Math.min(xR - edgePad - rawW, xCenter + placketPad);
@@ -1974,6 +2100,12 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
   };
   pushZoneXs(leftZone0, leftZone1);
   pushZoneXs(rightZone0, rightZone1);
+  if (isSolidBaseGarment) {
+    const flankLeft = Math.max(xL + 2, xCenter - Math.floor(trunkW * 0.42));
+    const flankRight = Math.min(xR - rawW - 2, xCenter + Math.floor(trunkW * 0.42) - rawW);
+    if (flankLeft + rawW <= xR - 2) candXs.push(flankLeft);
+    if (flankRight >= xL + 2) candXs.push(flankRight);
+  }
   // Fallback for very narrow cutouts where half-trunk < rawW
   if (!candXs.length) {
     const fX0 = Math.max(0, Math.min(w - rawW, xL + Math.floor((trunkW - rawW) * 0.5)));
@@ -1981,9 +2113,9 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
   }
 
   const candYs = [];
-  const yStartC = Math.max(0, Math.floor(h * 0.18));
-  const yEndC = Math.max(yStartC, Math.min(h - rawH, Math.floor(h * 0.86) - rawH));
-  const nYSteps = 6;
+  const yStartC = Math.max(0, Math.floor(h * 0.16));
+  const yEndC = Math.max(yStartC, Math.min(h - rawH, Math.floor(h * (isSolidBaseGarment ? 0.92 : 0.86)) - rawH));
+  const nYSteps = isSolidBaseGarment ? 9 : 6;
   for (let k = 0; k <= nYSteps; k++) {
     candYs.push(Math.round(yStartC + (k / nYSteps) * Math.max(0, yEndC - yStartC)));
   }
@@ -2019,7 +2151,7 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
           sumR += r; sumG += g; sumB += b;
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
           const colorDist = Math.hypot(r - refR, g - refG, b - refB);
-          if (lum < darkOutlierLum || lum > brightOutlierLum || colorDist > colorOutlierDist) outlierCnt++;
+          if (lum < darkOutlierLum || lum > brightOutlierLum || colorDist > effColorOutlierDist) outlierCnt++;
           const bx = Math.min(2, Math.floor((px * 3) / rawW));
           const bIdx = by * 3 + bx;
           blkLum[bIdx] += lum;
@@ -2062,17 +2194,18 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
       const subBlockRange = Number.isFinite(minBlkLum) && Number.isFinite(maxBlkLum)
         ? (maxBlkLum - minBlkLum)
         : 0;
-      // Gently prefer mid/lower trunk windows over upper-chest pocket zone when equally clean
-      const upperChestBias = cy < h * 0.34 ? 8.0 : 0.0;
+      // Gently prefer mid/lower trunk windows over upper-chest pocket/graphic zone when equally clean
+      const upperChestBias = cy < h * (isSolidBaseGarment ? 0.52 : 0.34) ? 8.0 : 0.0;
 
-      // Strongly penalize any patch touching buttons, dark chest pockets, logos, or harsh shadows
+      // Strongly penalize any patch touching buttons, dark chest pockets, logos, chest prints, or harsh shadows
+      const detailTerm = isSolidBaseGarment ? detailEnergy * 1.5 : -Math.min(22, detailEnergy) * 0.22;
       const score =
         outlierFrac * 600 +
         subBlockRange * 3.5 +
         meanShift * 1.4 +
         gradDrift * 0.9 +
-        upperChestBias -
-        Math.min(22, detailEnergy) * 0.22;
+        upperChestBias +
+        detailTerm;
       if (score < bestScore) {
         bestScore = score;
         bestPatch = { cx, cy, rawW, rawH, detailEnergy };
@@ -2994,6 +3127,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       const DETAIL_STATIONS = 65;
       let hitStations = 0;
       let upperMidHitStations = 0;
+      let coreHitStations = 0;
       let totalChecked = 0;
       let totalDetailPx = 0;
       for (let st = 2; st <= DETAIL_STATIONS - 3; st++) {
@@ -3003,6 +3137,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
         const pu = interpArr(perpU, sFrac);
         const pv = interpArr(perpV, sFrac);
         let stHits = 0;
+        let stCoreHits = 0;
         let stValid = 0;
         for (let m = -4; m <= 4; m++) {
           const sf = m * 0.20; // -0.80 .. +0.80 inside opaque inset sleeve cross-section
@@ -3021,18 +3156,25 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
           if (dWing >= 68 && (lumDiff >= 48 || chromaDiff >= 55)) {
             if (isColorBlockedSleeves || distToTorsoPalette(r, g, b) >= 52) {
               stHits++;
+              if (Math.abs(m) <= 2) stCoreHits++;
               totalDetailPx++;
             }
           }
         }
         if (stValid >= 3 && stHits / stValid >= 0.22) {
           hitStations++;
+          if (stCoreHits >= 1) coreHitStations++;
           if (sFrac <= 0.80) upperMidHitStations++;
         }
       }
       const stationFrac = hitStations / Math.max(1, DETAIL_STATIONS - 4);
       const detailAreaFrac = totalChecked > 0 ? totalDetailPx / totalChecked : 0;
-      hasDetail = hitStations >= 2 && stationFrac <= 0.60 && detailAreaFrac >= 0.012 && detailAreaFrac <= 0.48;
+      hasDetail =
+        hitStations >= 2 &&
+        coreHitStations >= 1 &&
+        stationFrac <= 0.60 &&
+        detailAreaFrac >= 0.012 &&
+        detailAreaFrac <= 0.48;
       detailOnlyAtCuff = hasDetail && upperMidHitStations === 0;
     }
 
@@ -4859,10 +5001,14 @@ export function buildShoeSurfaceTextures({
   };
 }
 
-async function fetchAndCropTexture(url, patterned = false, backSynthOptions = {}) {
-  if (!url || typeof document === 'undefined') return null;
+function buildTextureCacheKey(url, patterned = false, backSynthOptions = {}) {
   const modeKey = `${backSynthOptions?.mode || 'auto'}-${backSynthOptions?.rawSlot || 'top'}-${backSynthOptions?.preserveSurface ? 1 : 0}`;
-  const cacheKey = `${url}::${patterned ? 'pat' : 'sol'}::${modeKey}`;
+  return `${url}::${patterned ? 'pat' : 'sol'}::${modeKey}`;
+}
+
+export async function fetchAndCropTexture(url, patterned = false, backSynthOptions = {}) {
+  if (!url || typeof document === 'undefined') return null;
+  const cacheKey = buildTextureCacheKey(url, patterned, backSynthOptions);
   if (textureCache.has(cacheKey)) {
     return textureCache.get(cacheKey);
   }
@@ -4874,6 +5020,27 @@ async function fetchAndCropTexture(url, patterned = false, backSynthOptions = {}
   });
   pendingTexturePromises.set(cacheKey, promise);
   return promise;
+}
+
+/**
+ * Pre-warm garment cutout & texture caches before revealing the 3D dressing room
+ * so the avatar and all active garments appear together on the first visible frame.
+ */
+export async function preloadGarmentTextures(items = []) {
+  if (!Array.isArray(items) || items.length === 0 || typeof document === 'undefined') {
+    return;
+  }
+  const tasks = items.map((entry) => {
+    const garment = entry?.garment || entry;
+    if (!garment?.url) return Promise.resolve(null);
+    const slot = entry?.slot || garment?.slot;
+    const rawSlot = resolveGarmentSlot(garment, slot);
+    const garmentText = resolveGarmentMetadataText(garment);
+    const patternLabel = String(garment?.pattern || garment?.rawItem?.pattern || '').toLowerCase().trim();
+    const backSynthProfile = resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel });
+    return fetchAndCropTexture(garment.url, backSynthProfile.isExplicitPattern, backSynthProfile);
+  });
+  await Promise.allSettled(tasks);
 }
 
 async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOptions = {}) {
@@ -5682,32 +5849,55 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   return res;
 }
 
+const DEFAULT_GARMENT_TEXTURE_STATE = {
+  texture: null,
+  opaqueTexture: null,
+  filledTexture: null,
+  dominantColor: '#CBD5E1',
+  hasSleeves: true,
+  aspect: 1.0,
+  solidU: 0.5,
+  solidV: 0.5,
+  topUvLayout: null,
+  backTexture: null,
+  fabricTileTexture: null,
+  fabricTileMeta: null,
+  backSource: null,
+  sideProfile: null,
+  sideShoeImgData: null,
+  sideShoeLayout: null,
+  cleanCropImgData: null,
+  ready: false,
+  bounds: { uMin: 0, uMax: 1, vMin: 0, vMax: 1, hasSleeves: true },
+};
+
 function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOptions = {}) {
-  const [data, setData] = useState({
-    texture: null,
-    opaqueTexture: null,
-    filledTexture: null,
-    dominantColor: '#CBD5E1',
-    hasSleeves: true,
-    aspect: 1.0,
-    solidU: 0.5,
-    solidV: 0.5,
-    topUvLayout: null,
-    backTexture: null,
-    fabricTileTexture: null,
-    fabricTileMeta: null,
-    backSource: null,
-    sideProfile: null,
-    sideShoeImgData: null,
-    sideShoeLayout: null,
-    cleanCropImgData: null,
-    ready: false,
-    bounds: { uMin: 0, uMax: 1, vMin: 0, vMax: 1, hasSleeves: true },
-  });
-  const extraKey = (extraUrls || []).filter(Boolean).join('|');
   const synthMode = backSynthOptions?.mode || 'auto';
   const synthSlot = backSynthOptions?.rawSlot || 'top';
   const synthPreserve = Boolean(backSynthOptions?.preserveSurface);
+
+  const [data, setData] = useState(() => {
+    if (!url) {
+      return { ...DEFAULT_GARMENT_TEXTURE_STATE, ready: true };
+    }
+    const cacheKey = buildTextureCacheKey(url, patterned, {
+      mode: synthMode,
+      rawSlot: synthSlot,
+      preserveSurface: synthPreserve,
+    });
+    const cached = textureCache.get(cacheKey);
+    if (cached) {
+      return {
+        ...cached,
+        backTexture: cached.backTexture || null,
+        backSource: 'front-aligned',
+        sideProfile: null,
+        ready: true,
+      };
+    }
+    return DEFAULT_GARMENT_TEXTURE_STATE;
+  });
+  const extraKey = (extraUrls || []).filter(Boolean).join('|');
 
   useEffect(() => {
     const resolvedSynthOpts = {
@@ -8923,7 +9113,7 @@ function StandaloneGarmentMesh(props) {
 
 function AvatarFittedGarmentMesh(props) {
   // Only download & build the 18 MB avatar morph field when the avatar is actually shown
-  const { scene: avatarScene } = useGLTF(props.isMale ? MALE_GLB_URL : FEMALE_GLB_URL, '/draco/');
+  const { scene: avatarScene } = useGLTF(props.isMale ? MALE_GLB_URL : FEMALE_GLB_URL);
   const morphField = useMemo(() => buildAvatarMorphField(avatarScene, { isMale: Boolean(props.isMale) }), [avatarScene, props.isMale]);
   return <GarmentMeshCore {...props} morphField={morphField} />;
 }

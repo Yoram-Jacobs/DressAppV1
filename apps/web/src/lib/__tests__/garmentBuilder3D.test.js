@@ -1418,4 +1418,72 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(stMaxAbsX).toBeGreaterThan(0.24);
     expect(stMaxAbsX).toBeLessThan(0.36); // Short sleeve ends around mid-bicep, NOT wrist (>0.44m)
   });
+
+  test('long-sleeve T-shirts, polo shirts, and sweatshirts stay hip-length (never ankle dresses) across all languages', () => {
+    const lsTops = [
+      'Black Graphic Long-Sleeve T-Shirt',
+      'Olive Green Long Sleeve Tee',
+      'חולצת טריקו שרוול ארוך בצבע ירוק זית',
+      'חולצה ארוכה שחורה עם הדפס',
+      'Camiseta manga larga negra',
+      'T-shirt manche longue noir',
+      'Langarmshirt Olivgrün',
+      'Maglia manica lunga nera',
+      'Long-Sleeve Sweatshirt',
+      'Long Sleeve Hoodie',
+    ];
+    for (const title of lsTops) {
+      const slot = /sweatshirt|hoodie/i.test(title) ? 'outerwear' : 'top';
+      const len = resolveGarmentLength({
+        garment: { title, sub_category: slot === 'outerwear' ? 'Sweatshirt' : 'T-Shirt' },
+        garmentText: title,
+        slot,
+        isMale: true,
+        aspect: 1.05,
+      });
+      expect(len.yBottom).toBeGreaterThanOrEqual(0.84);
+      expect(len.lengthType).not.toBe('ankle_top');
+      expect(len.lengthType).not.toBe('maxi_outerwear');
+    }
+
+    // Even when passed to createRealisticTopGeometry with full long sleeves, tee stops at hip (not ankles)
+    const teeMask = makeSyntheticMask({
+      runsAtFrac: (frac, nx) => {
+        if (frac < 0.04 || frac > 0.96) return [];
+        if (frac >= 0.25 && frac <= 0.80) return [[2, 10], [13, 27], [30, 38]];
+        return [[4, nx - 4]];
+      },
+    });
+    const lsTeeGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      aspect: 0.95,
+      shellMask: teeMask,
+      garment: { title: 'Black Graphic Long-Sleeve T-Shirt', category: 'Top' },
+      garmentText: 'Black Graphic Long-Sleeve T-Shirt',
+    });
+    expect(lsTeeGeo.boundingBox.min.y).toBeGreaterThanOrEqual(0.92);
+    expect(lsTeeGeo.userData.hasSleeves).toBe(true);
+
+    // Genuine maxi dresses / coats remain ankle-length / knee-length even with sleeve modifiers
+    const shortSleeveMaxi = resolveGarmentLength({
+      garment: { title: 'Short-Sleeve Maxi Dress', category: 'Dress' },
+      garmentText: 'Short-Sleeve Maxi Dress',
+      slot: 'dress',
+      isMale: false,
+    });
+    expect(shortSleeveMaxi.lengthType).toBe('maxi_dress');
+    expect(shortSleeveMaxi.yBottom).toBeLessThanOrEqual(0.20);
+
+    const longCoat = resolveGarmentLength({
+      garment: { title: 'מעיל ארוך צמר שחור', category: 'Outerwear' },
+      garmentText: 'מעיל ארוך צמר שחור',
+      slot: 'outerwear',
+      isMale: true,
+    });
+    expect(longCoat.lengthType).toBe('knee_coat');
+    expect(longCoat.yBottom).toBeCloseTo(0.52, 2);
+  });
 });

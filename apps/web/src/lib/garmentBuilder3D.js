@@ -20,9 +20,9 @@ export const DEFAULT_TORSO_FEMALE = [
   { y: 1.32, rx: 0.172, cz: 0.026, rz: 0.096, rzFront: 0.098, rzBack: 0.094 },
   { y: 1.25, rx: 0.168, cz: 0.050, rz: 0.124, rzFront: 0.130, rzBack: 0.110 },
   { y: 1.15, rx: 0.136, cz: 0.054, rz: 0.110, rzFront: 0.118, rzBack: 0.090 },
-  { y: 1.05, rx: 0.136, cz: 0.052, rz: 0.106, rzFront: 0.112, rzBack: 0.092 },
-  { y: 0.95, rx: 0.168, cz: 0.024, rz: 0.126, rzFront: 0.134, rzBack: 0.116 },
-  { y: 0.82, rx: 0.186, cz: 0.016, rz: 0.118, rzFront: 0.124, rzBack: 0.114 },
+  { y: 1.05, rx: 0.139, cz: 0.050, rz: 0.108, rzFront: 0.112, rzBack: 0.098 },
+  { y: 0.95, rx: 0.168, cz: 0.024, rz: 0.126, rzFront: 0.134, rzBack: 0.120 },
+  { y: 0.82, rx: 0.186, cz: 0.016, rz: 0.118, rzFront: 0.124, rzBack: 0.118 },
   { y: 0.65, rx: 0.186, cz: 0.032, rz: 0.108, rzFront: 0.112, rzBack: 0.100 },
 ];
 
@@ -43,7 +43,7 @@ export const DEFAULT_TORSO_MALE = [
 ];
 
 export const DEFAULT_LEG_FEMALE = [
-  { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.102, rzBack: 0.100 },
+  { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.102, rzBack: 0.112 },
   { y: 0.75, cx: 0.101, r: 0.087, cz: 0.024, rzFront: 0.086, rzBack: 0.086 },
   { y: 0.65, cx: 0.115, r: 0.068, cz: 0.032, rzFront: 0.074, rzBack: 0.074 },
   { y: 0.50, cx: 0.129, r: 0.058, cz: 0.028, rzFront: 0.062, rzBack: 0.062 },
@@ -189,6 +189,34 @@ export const RE_MIDI_LENGTH = buildUnicodeTermRegex([
   'ミディ', 'ミモレ',
   '미디',
 ]);
+
+export const RE_EXPLICIT_MAXI_LENGTH = buildUnicodeTermRegex([
+  'maxi', 'maxidress', 'maxi dress', 'maxi-dress', 'maxi_dress',
+  'maxi skirt', 'maxi-skirt', 'maxi_skirt', 'floor-length', 'floor length', 'floor_length',
+  'ankle-length', 'ankle length', 'full length', 'full-length', 'long dress', 'long skirt',
+  'gown', 'ballgown', 'ball gown', 'evening gown', 'evening dress', 'wedding dress',
+  'kaftan', 'caftan', 'abaya', 'galabiya', 'jalabiya', 'thobe', 'saree', 'sari', 'lehenga', 'jumpsuit',
+  'מקסי', 'שמלת מקסי', 'שמלה ארוכה', 'חצאית מקסי', 'חצאית ארוכה', 'עד הרצפה', 'קרסול', 'עד הקרסול', 'שמלת ערב', 'כפתן', 'גלבייה', 'גלביה', 'עבאיה', 'אוברול',
+  'ماكسي', 'فستان طويل', 'تنورة طويلة', 'عباية', 'قفطان', 'جلابية', 'جمبسوت', 'بطول الكاحل', 'طويلة جداً',
+  'vestido largo', 'falda larga', 'hasta los tobillos', 'hasta el suelo', 'vestido de noche',
+  'robe longue', 'jupe longue', 'robe de soirée',
+  'maxikleid', 'maxirock', 'knöchellang', 'abendkleid', 'bodenlang',
+  'abito lungo', 'gonna lunga', 'alla caviglia', 'abito da sera',
+  'vestido longo', 'saia longa', 'até o tornozelo',
+  'maxijurk', 'maxirok', 'enkellang', 'avondjurk',
+  'макси', 'в пол', 'до щиколотки', 'вечернее платье', 'длинная юбка', 'длинное платье',
+  '长裙', '及踝', '拖地', '礼服', '晚礼服', '长连衣裙',
+  'マキシ', 'ロングドレス', 'ロングスカート', 'マキシ丈',
+  '맥시', '롱드레스', '롱스커트', '발목 길이', '이브닝드레스',
+]);
+
+const RE_SLEEVE_LENGTH_MODIFIERS = /(?:^|[^\p{L}\p{N}])(?:(?:long|short|full|mid|three[-\s]?quarter|3\/4|half|cap|elbow)[-\s]*sleeve(?:d|s)?|שרוולי(?:ם)?\s*(?:ארוכ(?:ים|ות)?|ארוך|קצר(?:ים|ות)?|קצר|באורך\s*מלא|שלושת\s*רבעי|3\/4)|(?:ארוכ(?:ים|ות)?|קצר(?:ים|ות)?)\s*שרוול|كم\s*(?:طويل|قصير)|أكمام\s*(?:طويلة|قصيرة)|بأكمام\s*(?:طويلة|قصيرة)|mangas?\s*(?:largas?|cortas?|longas?|curtas?)|manches?\s*(?:longues?|courtes?)|manic(?:a|he)\s*(?:lung(?:a|he)|cort(?:a|e))|(?:lang|kurz)arm\p{L}*|langärm\p{L}*|lange\s*(?:mouwen|ärmel)|kurze\s*ärmel|длинн\p{L}*\s*рукав\p{L}*|коротк\p{L}*\s*рукав\p{L}*|长袖|短袖|長袖|半袖|긴팔|반팔)(?=$|[^\p{L}\p{N}])/giu;
+
+const RE_STANDARD_SHIRT_OR_TEE = /(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tshirt|tees?|polos?|sweatshirts?|hoodies?|henleys?|pullovers?|sweaters?|blouses?|shirts?|חולצ(?:ה|ת|ות)|טי\s*שירט|סווטשירט|סווטשרט|קפוצ['’׳]?ון|סוודר)(?=$|[^\p{L}\p{N}])/iu;
+
+function stripSleeveLengthPhrases(text) {
+  return String(text || '').replace(RE_SLEEVE_LENGTH_MODIFIERS, ' ').replace(/\s+/g, ' ').trim();
+}
 
 export const RE_MAXI_LENGTH = buildUnicodeTermRegex([
   'maxi', 'maxidress', 'maxi dress', 'maxi-dress', 'maxi_dress',
@@ -520,15 +548,21 @@ export function resolveGarmentLength({
   const isTopSlot = slot === 'top';
   const anatomyY = ga?.hem_landmark ? resolveHemLandmarkY(ga.hem_landmark, isMale) : null;
 
-  // Explicit keywords across all 13 languages
-  const checkScope = (isOuterwearSlot || isTopSlot) ? cutText : metaText;
+  // Explicit keywords across all 13 languages (strip sleeve-length modifiers like "long-sleeve" / "שרוול ארוך"
+  // FIRST so sleeve descriptions never masquerade as maxi/ankle or mini hem lengths!)
+  const checkScope = stripSleeveLengthPhrases((isOuterwearSlot || isTopSlot) ? cutText : metaText);
+  const hemCutText = stripSleeveLengthPhrases(cutText);
   const isCropped = hasUnicodeTerm(checkScope, RE_CROP_TOP_CUT);
   const isMini = hasUnicodeTerm(checkScope, RE_MINI_LENGTH);
   const isBelowKnee = hasUnicodeTerm(checkScope, RE_BELOW_KNEE_LENGTH);
   const isAboveKnee = hasUnicodeTerm(checkScope, RE_ABOVE_KNEE_LENGTH);
   const isKnee = !isBelowKnee && !isAboveKnee && hasUnicodeTerm(checkScope, RE_KNEE_LENGTH);
   const isMidi = hasUnicodeTerm(checkScope, RE_MIDI_LENGTH);
-  const isMaxi = hasUnicodeTerm(checkScope, RE_MAXI_LENGTH);
+  // Top & outerwear slots require unambiguous floor/ankle/maxi terms (bare "long" / "ארוך" / "longue"
+  // on a shirt/hoodie/top never turns it into an ankle-length dress).
+  const isMaxi = (isOuterwearSlot || isTopSlot)
+    ? hasUnicodeTerm(checkScope, RE_EXPLICIT_MAXI_LENGTH)
+    : hasUnicodeTerm(checkScope, RE_MAXI_LENGTH);
 
   if (isSkirt) {
     const yWaist = isMale ? 1.08 : 1.05;
@@ -633,8 +667,14 @@ export function resolveGarmentLength({
   }
 
   if (isTopSlot) {
+    const hasTunicOrCultural =
+      hasUnicodeTerm(hemCutText, RE_ROBE_ARCHETYPE) ||
+      hasUnicodeTerm(hemCutText, RE_KURTA_ARCHETYPE) ||
+      hasUnicodeTerm(hemCutText, RE_ANKLE_CULTURAL_ARCHETYPE) ||
+      hasUnicodeTerm(hemCutText, RE_TUNIC_CUT);
+    const isExplicitTeeOrTop = !hasTunicOrCultural && RE_STANDARD_SHIRT_OR_TEE.test(hemCutText);
     if (isCropped) return { lengthType: 'cropped_top', yBottom: isMale ? 1.18 : 1.12, source: 'keyword' };
-    if (isMaxi || hasUnicodeTerm(cutText, RE_ANKLE_CULTURAL_ARCHETYPE)) {
+    if (isMaxi || hasUnicodeTerm(hemCutText, RE_ANKLE_CULTURAL_ARCHETYPE)) {
       return { lengthType: 'ankle_top', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
     }
     if (isBelowKnee) return { lengthType: 'below_knee_top', yBottom: isMale ? 0.40 : 0.36, source: 'keyword' };
@@ -642,20 +682,20 @@ export function resolveGarmentLength({
     if (isKnee) return { lengthType: 'knee_top', yBottom: isMale ? 0.50 : 0.46, source: 'keyword' };
     if (isAboveKnee) return { lengthType: 'above_knee_top', yBottom: isMale ? 0.58 : 0.54, source: 'keyword' };
     if (isMini) return { lengthType: 'upper_thigh_top', yBottom: isMale ? 0.76 : 0.72, source: 'keyword' };
-    if (anatomyY != null) {
+    if (anatomyY != null && (!isExplicitTeeOrTop || anatomyY >= (isMale ? 0.80 : 0.76))) {
       return { lengthType: `${ga.hem_landmark}_top`, yBottom: anatomyY, source: 'garment_anatomy' };
     }
-    if (hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE)) {
+    if (hasUnicodeTerm(hemCutText, RE_ROBE_ARCHETYPE)) {
       return { lengthType: 'below_knee_robe', yBottom: isMale ? 0.40 : 0.36, source: 'archetype' };
     }
-    if (hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE)) {
+    if (hasUnicodeTerm(hemCutText, RE_KURTA_ARCHETYPE)) {
       return { lengthType: 'knee_kurta', yBottom: isMale ? 0.50 : 0.46, source: 'archetype' };
     }
-    if (hasUnicodeTerm(cutText, RE_TUNIC_CUT)) {
+    if (hasUnicodeTerm(hemCutText, RE_TUNIC_CUT)) {
       return { lengthType: 'mid_thigh_tunic', yBottom: isMale ? 0.68 : 0.64, source: 'archetype' };
     }
     const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'top', isSkirt: false, garment, garmentText }) : null);
-    if (prof && Number.isFinite(prof.heightToTorsoRatio) && prof.heightToTorsoRatio >= 2.25) {
+    if (!isExplicitTeeOrTop && prof && Number.isFinite(prof.heightToTorsoRatio) && prof.heightToTorsoRatio >= 2.25) {
       const yBottom = clamp((isMale ? 1.48 : 1.42) - prof.heightToTorsoRatio * (isMale ? 0.34 : 0.32), isMale ? 0.42 : 0.38, isMale ? 0.88 : 0.84);
       return { lengthType: yBottom <= 0.56 ? 'knee_top' : 'mid_thigh_top', yBottom, source: 'photo' };
     }
@@ -3008,7 +3048,8 @@ export function createRealisticTopGeometry({
   const isKurta = hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE);
   const isRobe = hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE);
   const isTunic = hasUnicodeTerm(cutText, RE_TUNIC_CUT) || isKurta;
-  const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT) || hasUnicodeTerm(cutText, RE_MAXI_LENGTH);
+  const hemCutTop = stripSleeveLengthPhrases(cutText);
+  const hasExplicitLongCoat = hasUnicodeTerm(hemCutTop, RE_EXPLICIT_LONG_COAT) || hasUnicodeTerm(hemCutTop, RE_EXPLICIT_MAXI_LENGTH);
   const isBlazerOrJacket = !hasExplicitLongCoat && hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
   const isCoatOuter = isOuterwear && !isBlazerOrJacket && (hasExplicitLongCoat || hasUnicodeTerm(cutText, RE_COAT_OUTER_CUT));
   const isTailoredBlazer = isOuterwear && isBlazerOrJacket && /\b(blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן/i.test(cutText);
