@@ -1179,11 +1179,24 @@ function appendArmSleevesToGeometry({
   yShoulder,
   shoulderAcromionRx,
   effLayerOffset,
+  torsoCzAtArmscye = null,
   shellMask = null,
 }) {
   const sides = [-1, 1];
-  const nySleeve = Math.max(5, Math.round(12 * Math.min(1.0, effSleeveFactor * 1.4)));
-  const nxSleeve = 16;
+  const torsoVertCount = verts.length / 3;
+  const minRoofYFilter = isMale ? 1.24 : 1.18;
+  const torsoRoofPts = [];
+  for (let i = 0; i < torsoVertCount; i++) {
+    const ty = verts[i * 3 + 1];
+    const tx = verts[i * 3];
+    if (ty >= minRoofYFilter && Math.abs(tx) >= 0.08) {
+      torsoRoofPts.push([tx, ty, verts[i * 3 + 2]]);
+    }
+  }
+  const yAcromion = isMale ? 1.478 : 1.418;
+  const nySleeve = Math.max(8, Math.round(16 * Math.min(1.0, effSleeveFactor * 1.4)));
+  const nxSleeve = 20;
+  const effArmscyeCz = Number.isFinite(torsoCzAtArmscye) ? torsoCzAtArmscye : (isMale ? 0.020 : 0.018);
   const armPts = isMale
     ? [
         [0.145, 1.404, 0.004],
@@ -1208,10 +1221,12 @@ function appendArmSleevesToGeometry({
     const k = Math.min(segs - 1, Math.floor(sc));
     const f = sc - k;
     const p0 = armPts[k], p1 = armPts[k + 1];
+    const armscyeBlend = 1 - smoothstep(0.0, 0.30, t);
+    const zRaw = p0[2] + (p1[2] - p0[2]) * f;
     const pos = [
       side * (p0[0] + (p1[0] - p0[0]) * f),
       p0[1] + (p1[1] - p0[1]) * f,
-      p0[2] + (p1[2] - p0[2]) * f,
+      zRaw * (1 - armscyeBlend * 0.72) + effArmscyeCz * (armscyeBlend * 0.72),
     ];
     const tx = side * (p1[0] - p0[0]);
     const ty = p1[1] - p0[1];
@@ -1244,7 +1259,7 @@ function appendArmSleevesToGeometry({
         nFwd[2] * tan[0] - nFwd[0] * tan[2],
         nFwd[0] * tan[1] - nFwd[1] * tan[0],
       ];
-      const rootTuck = 0.78 + 0.22 * smoothstep(0.0, 0.18, t);
+      const rootTuck = 0.84 + 0.16 * smoothstep(0.0, 0.28, t);
       const cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
       const effR = (r + sleeveEase) * rootTuck * cuffScale;
       const vTex = effVTop - frac * (effVTop - effVCuff);
@@ -1259,13 +1274,25 @@ function appendArmSleevesToGeometry({
         const vx = pos[0] + effR * (cosT * nFwd[0] + sinT * nLatRaw[0]);
         let vy = pos[1] + effR * (cosT * nFwd[1] + sinT * nLatRaw[1]);
         const vz = pos[2] + effR * (cosT * nFwd[2] + sinT * nLatRaw[2]);
-        if (t < 0.22 && vy > pos[1]) {
-          const absVx = Math.abs(vx);
-          if (absVx < shoulderAcromionRx) {
-            const sFrac = clamp((absVx - neckCollarRx) / Math.max(0.02, shoulderAcromionRx - neckCollarRx), 0, 1);
-            const shoulderSlopeY = yTop - (yTop - yShoulder) * Math.pow(sFrac, 0.72);
-            const seamHide = 0.005 * (1 - smoothstep(0.08, 0.22, t));
-            vy = Math.min(vy, shoulderSlopeY - seamHide);
+        if (t < 0.42 && vy > pos[1]) {
+          let localRoofY = -Infinity;
+          for (let ri = 0; ri < torsoRoofPts.length; ri++) {
+            const tp = torsoRoofPts[ri];
+            if (Math.hypot(tp[0] - vx, tp[2] - vz) < 0.028 && tp[1] > localRoofY) {
+              localRoofY = tp[1];
+            }
+          }
+          if (localRoofY > -Infinity) {
+            if (vy > localRoofY - 0.002) {
+              vy = localRoofY - 0.002;
+            }
+          } else if (t < 0.38) {
+            const dxOut = Math.max(0, Math.abs(vx) - shoulderAcromionRx);
+            const deltoidCeiling = yAcromion - dxOut * 0.78;
+            const capW = 1 - smoothstep(0.24, 0.40, t);
+            if (vy > deltoidCeiling) {
+              vy = vy * (1 - capW) + deltoidCeiling * capW;
+            }
           }
         }
         verts.push(vx, vy, vz);
@@ -1286,6 +1313,92 @@ function appendArmSleevesToGeometry({
       }
     }
   }
+}
+
+/**
+ * Smooths vertex normals across the torso-to-sleeve armscye junction so set-in sleeves
+ * shade continuously into the shoulders without a dark vertical grazing crease.
+ */
+function blendSleeveArmscyeNormals(
+  geo,
+  torsoVertCount,
+  { isMale = false, shoulderAcromionRx = 0.21, yShoulder = 1.44, endVertCount = null } = {}
+) {
+  const posAttr = geo.attributes?.position;
+  const normAttr = geo.attributes?.normal;
+  if (!posAttr || !normAttr || torsoVertCount <= 0 || torsoVertCount >= posAttr.count) return;
+  const sleeveEnd = Number.isFinite(endVertCount) ? Math.min(posAttr.count, endVertCount) : posAttr.count;
+  if (sleeveEnd <= torsoVertCount) return;
+
+  const yArmpit = isMale ? 1.25 : 1.20;
+  const upperTorsoIndices = [];
+
+  for (let i = 0; i < torsoVertCount; i++) {
+    const y = posAttr.getY(i);
+    if (y < yArmpit - 0.04) continue;
+    const x = posAttr.getX(i);
+    const absX = Math.abs(x);
+    if (absX >= shoulderAcromionRx * 0.72) {
+      const nx = normAttr.getX(i);
+      const ny = normAttr.getY(i);
+      const nz = normAttr.getZ(i);
+      if (y >= yArmpit && Math.abs(nx) > 0.72) {
+        const signX = nx >= 0 ? 1 : -1;
+        const targetAbsX = 0.70;
+        const targetRem = Math.sqrt(1 - targetAbsX * targetAbsX);
+        const rem = Math.hypot(ny, nz);
+        if (rem > 0.02) {
+          normAttr.setXYZ(i, signX * targetAbsX, (ny / rem) * targetRem, (nz / rem) * targetRem);
+        } else {
+          const zSign = posAttr.getZ(i) >= 0 ? 1 : -1;
+          normAttr.setXYZ(i, signX * targetAbsX, 0.22, zSign * Math.sqrt(Math.max(0.01, targetRem * targetRem - 0.22 * 0.22)));
+        }
+      }
+    }
+    if (absX >= 0.09) {
+      upperTorsoIndices.push(i);
+    }
+  }
+
+  if (!upperTorsoIndices.length) {
+    normAttr.needsUpdate = true;
+    return;
+  }
+
+  for (let k = torsoVertCount; k < sleeveEnd; k++) {
+    const vx = posAttr.getX(k);
+    const vy = posAttr.getY(k);
+    const absX = Math.abs(vx);
+    if (vy < yArmpit - 0.04 || absX > shoulderAcromionRx + 0.070) continue;
+
+    const vz = posAttr.getZ(k);
+    const w = (1 - smoothstep(shoulderAcromionRx + 0.008, shoulderAcromionRx + 0.068, absX)) * 0.86;
+    if (w <= 0.01) continue;
+
+    let bestIdx = -1;
+    let bestD2 = Infinity;
+    for (let u = 0; u < upperTorsoIndices.length; u++) {
+      const tIdx = upperTorsoIndices[u];
+      const tx = posAttr.getX(tIdx);
+      if (tx * vx < 0) continue;
+      const dx = tx - vx;
+      const dy = posAttr.getY(tIdx) - vy;
+      const dz = posAttr.getZ(tIdx) - vz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestIdx = tIdx;
+      }
+    }
+    if (bestIdx < 0) continue;
+
+    const bx = normAttr.getX(k) * (1 - w) + normAttr.getX(bestIdx) * w;
+    const by = normAttr.getY(k) * (1 - w) + normAttr.getY(bestIdx) * w;
+    const bz = normAttr.getZ(k) * (1 - w) + normAttr.getZ(bestIdx) * w;
+    const bl = Math.hypot(bx, by, bz) || 1;
+    normAttr.setXYZ(k, bx / bl, by / bl, bz / bl);
+  }
+  normAttr.needsUpdate = true;
 }
 
 export function createRealisticDressGeometry({
@@ -1402,6 +1515,9 @@ export function createRealisticDressGeometry({
   const hipTorso = getTorsoSlice(yHip, isMale);
   const hipRefRx = hipTorso.rx + layerOffset;
 
+  const yDressShoulder = isMale ? 1.475 : 1.415;
+  const shoulderRef = getTorsoSlice(yDressShoulder, isMale).rx + layerOffset;
+
   const hasTrunkUv =
     effHasSleeves &&
     topUvLayout &&
@@ -1410,10 +1526,10 @@ export function createRealisticDressGeometry({
   const rawTrunkSpan = hasTrunkUv ? Math.max(0.12, topUvLayout.uTorsoR - topUvLayout.uTorsoL) : 0;
   const trunkBaseL = hasTrunkUv
     ? clamp(topUvLayout.uTorsoL + rawTrunkSpan * 0.06, 0.16, 0.38)
-    : (effHasSleeves ? (isArchetypeLongSleeve || aspect <= 0.78 ? 0.25 : 0.21) : 0.04);
+    : (effHasSleeves ? (isArchetypeLongSleeve || aspect <= 0.78 ? 0.27 : 0.21) : 0.04);
   const trunkBaseR = hasTrunkUv
     ? clamp(topUvLayout.uTorsoR - rawTrunkSpan * 0.06, 0.62, 0.84)
-    : (effHasSleeves ? (isArchetypeLongSleeve || aspect <= 0.78 ? 0.75 : 0.79) : 0.96);
+    : (effHasSleeves ? (isArchetypeLongSleeve || aspect <= 0.78 ? 0.73 : 0.79) : 0.96);
 
   for (let i = 0; i <= ny; i++) {
     const vNorm = i / ny;
@@ -1467,8 +1583,8 @@ export function createRealisticDressGeometry({
       targetRzF = minEnv.rzFront + radialExcess * 0.58;
       targetRzB = minEnv.rzBack + radialExcess * 0.58;
     } else if (yBase >= yWaist) {
-      // Smoothly blend waist -> ribcage -> shoulder -> collar (never including upper arms)
-      const yNeckLine = isMale ? 1.48 : 1.42;
+      // Smoothly blend waist -> ribcage -> shoulder -> collar (matching torso shoulder anatomy when sleeved)
+      const yNeckLine = effHasSleeves ? yDressShoulder : (isMale ? 1.48 : 1.42);
       const yBustSmooth = isMale ? 1.26 : 1.21;
       const tChestBlend = smoothstep(yWaist, yBustSmooth, yBase);
       const waistRx = Math.min(targetRx, torso.rx + (shape === 'pencil' || fitProfile?.fit === 'slim' ? Math.min(layerOffset, 0.005) : layerOffset));
@@ -1477,14 +1593,18 @@ export function createRealisticDressGeometry({
         targetRx = waistRx * (1 - tChestBlend) + Math.min(targetRx, chestRx) * tChestBlend;
       } else if (yBase >= yNeckLine) {
         const tCollar = smoothstep(yNeckLine, effYTop, yBase);
-        const shoulderEdge = (effHasSleeves ? (isMale ? 0.184 : 0.168) : (isMale ? 0.170 : 0.154)) + layerOffset;
+        const shoulderEdge = effHasSleeves ? shoulderRef : ((isMale ? 0.170 : 0.154) + layerOffset);
         const neckRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.106 : 0.088)) + layerOffset;
-        targetRx = shoulderEdge * (1 - tCollar) + neckRx * tCollar;
+        const slopePow = effHasSleeves ? Math.pow(tCollar, 1.5) : tCollar;
+        targetRx = shoulderEdge * (1 - slopePow) + neckRx * slopePow;
       } else {
-        const ribRx = (effHasSleeves ? (isMale ? 0.178 : 0.162) : (isMale ? 0.168 : 0.154)) + layerOffset;
+        const chestBaseRx = torso.rx + layerOffset;
+        const ribRx = effHasSleeves ? Math.max(chestBaseRx, (isMale ? 0.178 : 0.162) + layerOffset) : ((isMale ? 0.168 : 0.154) + layerOffset);
         const tShoulder = smoothstep(yBustSmooth, yNeckLine, yBase);
-        const shoulderEdge = (effHasSleeves ? (isMale ? 0.184 : 0.168) : (isMale ? 0.170 : 0.154)) + layerOffset;
-        const chestShoulderRx = ribRx * (1 - tShoulder) + shoulderEdge * tShoulder;
+        const shoulderEdge = effHasSleeves ? shoulderRef : ((isMale ? 0.170 : 0.154) + layerOffset);
+        const chestShoulderRx = effHasSleeves
+          ? (chestBaseRx * 0.55 + (ribRx * (1 - tShoulder) + shoulderEdge * tShoulder) * 0.45)
+          : (ribRx * (1 - tShoulder) + shoulderEdge * tShoulder);
         targetRx = waistRx * (1 - tChestBlend) + chestShoulderRx * tChestBlend;
       }
       if (resolvedNeck === 'halter' && !isStrapless) {
@@ -1568,8 +1688,10 @@ export function createRealisticDressGeometry({
 
       const bustFactor = Math.max(0, Math.cos(theta * 1.3));
       const bustBulge = y >= 1.12 && y <= 1.34 && !isMale ? 0.025 * bustFactor : 0;
-      const frontCos = Math.pow(Math.max(0, cosT), 0.66);
-      const backCos = Math.pow(Math.abs(cosT), 0.70);
+      const frontExp = (effHasSleeves && !isStrapless && yBase >= yWaist) ? 0.54 : 0.66;
+      const backExp = (effHasSleeves && !isStrapless && yBase >= yWaist) ? 0.58 : 0.70;
+      const frontCos = Math.pow(Math.max(0, cosT), frontExp);
+      const backCos = Math.pow(Math.abs(cosT), backExp);
       const backEase = y >= yHip ? 0.012 : 0;
       const z = isFront
         ? cz + (targetRzF + bustBulge + pleatWave) * frontCos
@@ -1623,9 +1745,9 @@ export function createRealisticDressGeometry({
   }
 
   // Optional 3D articulated sleeve tubes matching sleeve length & cuff flare
-  if (effHasSleeves && effSleeveFactor > 0.05) {
-    const yDressShoulder = isMale ? 1.47 : 1.41;
-    const shoulderAcromionRx = (isMale ? 0.184 : 0.168) + layerOffset;
+  const torsoVertCount = verts.length / 3;
+  const hasAppendedSleeves = effHasSleeves && effSleeveFactor > 0.05;
+  if (hasAppendedSleeves) {
     appendArmSleevesToGeometry({
       verts,
       uvs,
@@ -1641,8 +1763,9 @@ export function createRealisticDressGeometry({
       resolvedNeck,
       yTop: effYTop,
       yShoulder: yDressShoulder,
-      shoulderAcromionRx,
+      shoulderAcromionRx: shoulderRef,
       effLayerOffset: layerOffset,
+      torsoCzAtArmscye: getTorsoSlice(yDressShoulder - 0.04, isMale).cz,
       shellMask,
     });
   }
@@ -1655,6 +1778,13 @@ export function createRealisticDressGeometry({
   geo.addGroup(0, frontIndices.length, 0);
   geo.addGroup(frontIndices.length, backIndices.length, 1);
   geo.computeVertexNormals();
+  if (hasAppendedSleeves) {
+    blendSleeveArmscyeNormals(geo, torsoVertCount, {
+      isMale,
+      shoulderAcromionRx: shoulderRef,
+      yShoulder: yDressShoulder,
+    });
+  }
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   geo.userData = {
@@ -1731,14 +1861,14 @@ export function sampleOpaqueUSpan(shellMask, vTex, region = 'full') {
     let seg = null;
     if (uRuns.length >= 2) {
       seg = isLeft ? uRuns[0] : uRuns[uRuns.length - 1];
-      if (seg[1] - seg[0] > 0.36) {
+      if (seg[1] - seg[0] > 0.34) {
         const wSeg = seg[1] - seg[0];
-        seg = isLeft ? [seg[0], seg[0] + wSeg * 0.24] : [seg[1] - wSeg * 0.24, seg[1]];
+        seg = isLeft ? [seg[0], seg[0] + wSeg * 0.16] : [seg[1] - wSeg * 0.16, seg[1]];
       }
     } else {
       const [u0, u1] = uRuns[0];
       const w = u1 - u0;
-      seg = isLeft ? [u0, u0 + w * 0.24] : [u1 - w * 0.24, u1];
+      seg = isLeft ? [u0, u0 + w * 0.16] : [u1 - w * 0.16, u1];
     }
     const span = seg[1] - seg[0];
     const inset = Math.min(span * 0.24, Math.max(0.012, span * 0.18));
@@ -2631,9 +2761,13 @@ export function createRealisticTopGeometry({
   }
 
   // Sleeves (anatomical diagonal arm-axis tubes with orthonormal cross-sections embedded cleanly into deltoid root)
-  if (effHasSleeves && effSleeveFactor > 0.05) {
+  const torsoVertCount = (ny + 1) * (nx + 1);
+  let topShoulderRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.006 : 0.005);
+  let sleeveEndVertCount = torsoVertCount;
+  const hasAppendedSleeves = effHasSleeves && effSleeveFactor > 0.05;
+  if (hasAppendedSleeves) {
     const sleeveEase = effLayerOffset * 0.42 + fitEase * 0.35 + (isOuterwear ? 0.006 : 0.005);
-    const shoulderAcromionRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.006 : 0.005);
+    topShoulderRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.006 : 0.005);
     appendArmSleevesToGeometry({
       verts,
       uvs,
@@ -2649,10 +2783,12 @@ export function createRealisticTopGeometry({
       resolvedNeck,
       yTop,
       yShoulder,
-      shoulderAcromionRx,
+      shoulderAcromionRx: topShoulderRx,
       effLayerOffset,
+      torsoCzAtArmscye: torsoAt(yShoulder - 0.04, isMale).cz,
       shellMask,
     });
+    sleeveEndVertCount = verts.length / 3;
   }
 
   // Parametric Hood (draped posterior cowl for Hood Off, or anatomical skull-enclosing hood for Hood On)
@@ -2731,6 +2867,14 @@ export function createRealisticTopGeometry({
   geo.addGroup(0, frontIndices.length, 0);
   geo.addGroup(frontIndices.length, backIndices.length, 1);
   geo.computeVertexNormals();
+  if (hasAppendedSleeves) {
+    blendSleeveArmscyeNormals(geo, torsoVertCount, {
+      isMale,
+      shoulderAcromionRx: topShoulderRx,
+      yShoulder,
+      endVertCount: sleeveEndVertCount,
+    });
+  }
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   geo.userData = {

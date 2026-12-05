@@ -868,4 +868,83 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(uRMin).toBeGreaterThanOrEqual(0.81);
     expect(uRMax).toBeLessThanOrEqual(0.94);
   });
+
+  test('DRESS-slot Sherwani stitches sleeves seamlessly into shoulder roof with smooth normals and keeps single-run sleeve UVs clear of underarm slit', () => {
+    const sherwaniGeo = createRealisticDressGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      aspect: 0.48,
+      garment: { title: 'שרוואני כחול', category: 'Dress', garment_anatomy: null },
+      garmentText: 'שרוואני כחול',
+    });
+
+    const pos = sherwaniGeo.attributes.position;
+    const norm = sherwaniGeo.attributes.normal;
+    const nBody = 35 * 41;
+    const shoulderAcromionRx = 0.20875 + 0.010;
+    const yShoulder = 1.475;
+
+    const torsoUpper = [];
+    for (let i = 0; i < nBody; i++) {
+      const y = pos.getY(i);
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      if (y >= 1.25 && Math.abs(x) >= 0.09) {
+        torsoUpper.push({ i, x, y, z });
+      }
+      if (y >= 1.25 && Math.abs(x) >= shoulderAcromionRx * 0.72) {
+        expect(Math.abs(norm.getX(i))).toBeLessThanOrEqual(0.85);
+      }
+    }
+
+    for (let k = nBody; k < pos.count; k++) {
+      const vx = pos.getX(k);
+      const vy = pos.getY(k);
+      const vz = pos.getZ(k);
+      const absVx = Math.abs(vx);
+
+      if (absVx < shoulderAcromionRx) {
+        let roofY = -Infinity;
+        for (const t of torsoUpper) {
+          if (Math.hypot(t.x - vx, t.z - vz) < 0.044 && t.y > roofY) roofY = t.y;
+        }
+        if (roofY > -Infinity) {
+          expect(vy).toBeLessThanOrEqual(roofY + 0.001);
+        }
+      } else if (absVx <= shoulderAcromionRx + 0.04 && vy > 1.32) {
+        expect(vy).toBeLessThanOrEqual(yShoulder + 0.004);
+      }
+
+      if (vy >= 1.26 && absVx >= 0.14 && absVx <= shoulderAcromionRx + 0.015) {
+        let bestIdx = -1;
+        let bestD2 = Infinity;
+        for (const t of torsoUpper) {
+          if (t.x * vx < 0) continue;
+          const d2 = (t.x - vx) ** 2 + (t.y - vy) ** 2 + (t.z - vz) ** 2;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestIdx = t.i;
+          }
+        }
+        expect(bestIdx).toBeGreaterThanOrEqual(0);
+        const dot =
+          norm.getX(k) * norm.getX(bestIdx) +
+          norm.getY(k) * norm.getY(bestIdx) +
+          norm.getZ(k) * norm.getZ(bestIdx);
+        expect(dot).toBeGreaterThan(0.65);
+      }
+    }
+
+    // Single-run hanging-sleeve cutout [[2, 98]] must isolate outer 16% edges, clear of slits near 0.19..0.21 / 0.78..0.81
+    const singleRunMask = {
+      nx: 100,
+      ny: 10,
+      runsByRow: Array.from({ length: 11 }, () => [[2, 98]]),
+    };
+    const [, uLeftMax] = sampleOpaqueUSpan(singleRunMask, 0.5, 'left_sleeve');
+    const [uRightMin] = sampleOpaqueUSpan(singleRunMask, 0.5, 'right_sleeve');
+    expect(uLeftMax).toBeLessThanOrEqual(0.18);
+    expect(uRightMin).toBeGreaterThanOrEqual(0.82);
+  });
 });
