@@ -680,4 +680,192 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
     expect(bayBright).toBeGreaterThan(15);
     expect(bayDark).toBeGreaterThan(30);
   });
+
+  test('color-blocked raglan track sweatshirt preserves jet-black sleeves, twin white stripes, bottom-right logo, and spotless grey back without black square', () => {
+    const w = 240;
+    const h = 180;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const setPx = (x, y, r, g, b, a = 255) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const o = (y * w + x) * 4;
+      rgba[o] = r; rgba[o + 1] = g; rgba[o + 2] = b; rgba[o + 3] = a;
+    };
+
+    // Charcoal-grey torso [64..176] x [14..166]
+    for (let y = 14; y <= 166; y++) {
+      for (let x = 64; x <= 176; x++) {
+        setPx(x, y, 82, 80, 78, 255);
+      }
+    }
+    // Black ribbed bottom hem [64..176] x [156..166]
+    for (let y = 156; y <= 166; y++) {
+      for (let x = 64; x <= 176; x++) {
+        setPx(x, y, 14, 14, 15, 255);
+      }
+    }
+    // Diagonal black raglan shoulders + spread A-pose jet-black sleeves
+    for (let y = 18; y <= 158; y++) {
+      const t = (y - 18) / 140;
+      const lx0 = Math.round(52 - t * 42);
+      const lx1 = y < 80 ? Math.round(92 - ((y - 18) / 62) * 28) : Math.round(lx0 + 26);
+      for (let x = lx0; x <= lx1; x++) setPx(x, y, 14, 14, 15, 255);
+
+      const rx1 = Math.round(188 + t * 42);
+      const rx0 = y < 80 ? Math.round(148 + ((y - 18) / 62) * 28) : Math.round(rx1 - 26);
+      for (let x = rx0; x <= rx1; x++) setPx(x, y, 14, 14, 15, 255);
+    }
+    // Two crisp white upper-arm stripes on BOTH sleeves (3px thick each, y ~ 34..48)
+    for (let y = 34; y <= 48; y++) {
+      const isStripe = (y >= 35 && y <= 37) || (y >= 42 && y <= 44);
+      if (!isStripe) continue;
+      for (let x = 36; x <= 74; x++) {
+        const o = (y * w + x) * 4;
+        if (rgba[o + 3] >= 200 && rgba[o] < 30) setPx(x, y, 246, 246, 248, 255);
+      }
+      for (let x = 166; x <= 204; x++) {
+        const o = (y * w + x) * 4;
+        if (rgba[o + 3] >= 200 && rgba[o] < 30) setPx(x, y, 246, 246, 248, 255);
+      }
+    }
+    // Center dark zipper track x=119..121
+    for (let y = 16; y <= 164; y++) {
+      for (let x = 119; x <= 121; x++) setPx(x, y, 24, 24, 26, 255);
+    }
+    // Red V-chevron chest piping across torso (y = 48..60)
+    for (let x = 76; x <= 164; x++) {
+      const distMid = Math.abs(x - 120);
+      const yPiping = Math.round(62 - distMid * 0.28);
+      for (let dy = -1; dy <= 1; dy++) setPx(x, yPiping + dy, 168, 26, 36, 255);
+    }
+    // Bottom-right red/white crest logo at x=[158..168], y=[140..150] (u ~ 0.68, near right trunk edge 0.73)
+    for (let y = 140; y <= 150; y++) {
+      for (let x = 158; x <= 168; x++) {
+        const isCenter = x >= 161 && x <= 165 && y >= 143 && y <= 147;
+        setPx(x, y, isCenter ? 245 : 190, isCenter ? 245 : 32, isCenter ? 245 : 44, 255);
+      }
+    }
+
+    // 1. Layout detection: color-blocked sleeves, upper-arm stripes, spread-sleeve (NOT hanging), logo preserved!
+    const layout = extractTopPhotoUvLayout(rgba, w, h);
+    expect(layout).not.toBeNull();
+    expect(layout.isColorBlockedSleeves).toBe(true);
+    expect(layout.hasSleeveDetail).toBe(true);
+    expect(layout.hasHangingSleeves).toBe(false);
+    expect(layout.left?.trace?.u).toHaveLength(33);
+    expect(layout.right?.trace?.u).toHaveLength(33);
+    // Front torso UV half-span reaches bottom-right crest logo (~u=0.68..0.70)
+    expect(layout.uTorsoCenter + layout.uTorsoHalf).toBeGreaterThanOrEqual(168 / w - 0.01);
+
+    // 2. Sleeve trace hits jet-black sleeves AND crisp white upper-arm stripes without entering grey torso
+    let upperWhiteHits = 0;
+    let lowerBlackHits = 0;
+    for (const wing of [layout.left, layout.right]) {
+      for (let k = 1; k < 32; k++) {
+        const sx = Math.round(wing.trace.u[k] * (w - 1));
+        const sy = Math.round((1 - wing.trace.v[k]) * (h - 1));
+        const o = (sy * w + sx) * 4;
+        const lum = 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+        if (k <= 14 && lum >= 180) upperWhiteHits++;
+        if (k >= 16 && lum <= 35) lowerBlackHits++;
+      }
+    }
+    expect(upperWhiteHits).toBeGreaterThanOrEqual(2);
+    expect(lowerBlackHits).toBeGreaterThanOrEqual(20);
+
+    // 3. Fabric tile picks clean charcoal-grey torso cloth (zero crimson red piping, zero black raglan)
+    const tile = extractSeamlessFabricTile(rgba, w, h, { topUvLayout: layout, dominantColor: '#3a3938' });
+    expect(tile).not.toBeNull();
+    expect(tile.meanRgb[0]).toBeGreaterThan(60);
+    expect(tile.meanRgb[0] - tile.meanRgb[1]).toBeLessThan(15);
+
+    // 4. resolveFabricTileInfo disables sleeve & side tiling on solid color-blocked raglan sweatshirt
+    const tileInfo = resolveFabricTileInfo({
+      fabricTileMeta: { tileU: tile.tileU, tileV: tile.tileV, hasUniformFabric: tile.hasUniformFabric, isPatterned: tile.isPatterned },
+      topUvLayout: layout,
+      shellFit: { yTop: 1.515, yBottom: 0.90 },
+      isMale: true,
+      rawSlot: 'outerwear',
+    });
+    expect(tileInfo.applyToSleeves).toBe(false);
+    expect(tileInfo.applyToSides).toBe(false);
+
+    // 5. fillTransparentCanvasMargins preserves white upper-arm stripes & bottom-right logo while filling black sleeve margins black
+    const marginCopy = new Uint8ClampedArray(rgba);
+    let writtenMargin = null;
+    const fakeCanvas = {
+      width: w,
+      height: h,
+      getContext: () => ({
+        getImageData: () => ({ data: marginCopy }),
+        putImageData: (imgData) => { writtenMargin = imgData.data; },
+      }),
+    };
+    fillTransparentCanvasMargins(fakeCanvas, '#3a3938', false, tile, { isColorBlockedSleeves: true });
+    expect(writtenMargin).not.toBeNull();
+    // White stripe on left sleeve intact
+    expect(writtenMargin[(36 * w + 50) * 4]).toBeGreaterThan(220);
+    // Bottom-right crest logo intact
+    expect(writtenMargin[(145 * w + 163) * 4]).toBeGreaterThan(220);
+    // Outer margin left of black sleeve (x=5, y=100) stays dark black (< 35), not grey torso!
+    expect(writtenMargin[(100 * w + 5) * 4]).toBeLessThan(35);
+
+    // 6. Back synthesis produces clean charcoal-grey upper & lower back (ZERO black square!),
+    //    removes red V-chevron, center zipper & bottom-right logo, and keeps black sleeves + white stripes!
+    const backData = new Uint8ClampedArray(rgba);
+    synthesizeBackFabricData(backData, w, h, tile, layout);
+    // Upper chest center (x=120, y=42) must be charcoal-grey (~82), NEVER pitch-black (< 35)!
+    const upperCenterO = (42 * w + 120) * 4;
+    expect(backData[upperCenterO]).toBeGreaterThan(60);
+    expect(backData[upperCenterO + 1]).toBeGreaterThan(60);
+    // Red V-chevron piping at (x=100, y=56) removed (neutral grey, not red)
+    const pipeO = (56 * w + 100) * 4;
+    expect(backData[pipeO] - backData[pipeO + 1]).toBeLessThan(18);
+    expect(backData[pipeO]).toBeGreaterThan(60);
+    // Bottom-right red/white crest logo at (x=163, y=145) removed on back
+    const logoO = (145 * w + 163) * 4;
+    expect(backData[logoO]).toBeLessThan(120);
+    expect(backData[logoO] - backData[logoO + 1]).toBeLessThan(18);
+    // Left sleeve white stripe at (x=50, y=36) & black forearm at (x=30, y=110) preserved on back
+    expect(backData[(36 * w + 50) * 4]).toBeGreaterThan(220);
+    expect(backData[(110 * w + 30) * 4]).toBeLessThan(30);
+
+    // 7. V-neck back margin fill (preserveNeckKeyhole: false) closes interior front V-neck void completely
+    const vnW = 120, vnH = 120;
+    const vnData = new Uint8ClampedArray(vnW * vnH * 4);
+    for (let y = 10; y < 110; y++) {
+      for (let x = 20; x < 100; x++) {
+        // Transparent V-neck wedge at upper center (y=10..32, |x-60| < (32-y)*0.7)
+        if (y < 32 && Math.abs(x - 60) < (32 - y) * 0.7) continue;
+        const o = (y * vnW + x) * 4;
+        vnData[o] = 160; vnData[o + 1] = 164; vnData[o + 2] = 170; vnData[o + 3] = 255;
+      }
+    }
+    let vnWritten = null;
+    fillTransparentCanvasMargins(
+      {
+        width: vnW,
+        height: vnH,
+        getContext: () => ({
+          getImageData: () => ({ data: vnData }),
+          putImageData: (im) => { vnWritten = im.data; },
+        }),
+      },
+      '#a0a4aa',
+      false,
+      null,
+      { preserveNeckKeyhole: false }
+    );
+    expect(vnWritten[(18 * vnW + 60) * 4 + 3]).toBe(255);
+    expect(vnWritten[(18 * vnW + 60) * 4]).toBeGreaterThan(120);
+
+    // 8. Patterned uniform garments keep applyToSleeves=true even if a unilateral cuff artifact triggers detail
+    const patTileInfo = resolveFabricTileInfo({
+      fabricTileMeta: { tileU: 0.15, tileV: 0.15, hasUniformFabric: true, isPatterned: true },
+      topUvLayout: { ...layout, isColorBlockedSleeves: false, hasSleeveDetail: true, left: { hasBand: false }, right: { hasBand: true } },
+      shellFit: { yTop: 1.515, yBottom: 0.50 },
+      isMale: true,
+      rawSlot: 'dress',
+    });
+    expect(patTileInfo.applyToSleeves).toBe(true);
+  });
 });

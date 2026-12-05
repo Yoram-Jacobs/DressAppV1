@@ -609,4 +609,107 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
       expect(poked).toBe(0);
     }
   });
+
+  test('all-clothes morph parity: tops, sweatshirts, hoodies, and blazers receive polar skin clearance with zero poke-through on morphed avatars', () => {
+    const maleField = loadRealAvatarField('apps/web/public/models/avatar_male_1.glb', true);
+    const femaleField = loadRealAvatarField('apps/web/public/models/avatar_female_1.glb', false);
+
+    const topCases = [
+      {
+        field: maleField,
+        isMale: true,
+        isOuterwear: true,
+        isHooded: false,
+        title: 'Zip-Up Track Sweatshirt',
+        inf: { tall: 0.35, heavy: 0.55, waist_thick: 0.45, shoulders_wide: 0.30 },
+      },
+      {
+        field: maleField,
+        isMale: true,
+        isOuterwear: true,
+        isHooded: true,
+        title: 'Plaid Zip-Up Hoodie',
+        inf: { heavy: 0.65, waist_thick: 0.40 },
+      },
+      {
+        field: femaleField,
+        isMale: false,
+        isOuterwear: true,
+        isHooded: false,
+        title: 'Zip-Up Track Sweatshirt',
+        inf: { tall: 0.25, heavy: 0.45, busty: 0.45, hips_wide: 0.35 },
+      },
+    ];
+
+    for (const c of topCases) {
+      const baseGeo = createRealisticTopGeometry({
+        isMale: c.isMale,
+        isOuterwear: c.isOuterwear,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: c.isHooded,
+        hoodMode: 'off',
+        garment: { title: c.title, category: 'Outerwear' },
+        garmentText: c.title,
+      });
+      const morphed = applyAvatarMorphsToGeometry(baseGeo, c.field, c.inf, { includeArms: true });
+      const mp = morphed.attributes.position;
+      const torsoEnd = baseGeo.userData.armscyeMeta.torsoVertCount;
+
+      let yMinG = Infinity;
+      let yMaxG = -Infinity;
+      const czRef = c.isMale ? 0.015 : 0.025;
+      const bandMap = new Map();
+      for (let i = 0; i < torsoEnd; i++) {
+        const vx = mp.getX(i), vy = mp.getY(i), vz = mp.getZ(i);
+        if (vy < yMinG) yMinG = vy;
+        if (vy > yMaxG) yMaxG = vy;
+        const b = Math.round(vy / 0.03);
+        let list = bandMap.get(b);
+        if (!list) { list = []; bandMap.set(b, list); }
+        list.push([vx, vy, vz]);
+      }
+
+      let poked = 0;
+      for (let k = 0; k < c.field.torsoIndices.length; k++) {
+        const idx = c.field.torsoIndices[k];
+        let sx = c.field.basePositions[idx * 3];
+        let sy = c.field.basePositions[idx * 3 + 1];
+        let sz = c.field.basePositions[idx * 3 + 2];
+        for (const [name, w] of Object.entries(c.inf)) {
+          const arr = c.field.targets[name];
+          if (arr && w) {
+            sx += w * arr[idx * 3];
+            sy += w * arr[idx * 3 + 1];
+            sz += w * arr[idx * 3 + 2];
+          }
+        }
+        if (sy < yMinG + 0.012 || sy > yMaxG - 0.08) continue;
+        const b = Math.round(sy / 0.03);
+        const candidates = [
+          ...(bandMap.get(b) || []),
+          ...(bandMap.get(b - 1) || []),
+          ...(bandMap.get(b + 1) || []),
+        ];
+        if (candidates.length < 10) continue;
+        const ang = Math.atan2(sx, sz - czRef);
+        let bestG = null;
+        let bestDa = Infinity;
+        for (let ci = 0; ci < candidates.length; ci++) {
+          const gp = candidates[ci];
+          if (Math.abs(gp[1] - sy) > 0.032) continue;
+          const ga = Math.atan2(gp[0], gp[2] - czRef);
+          let da = Math.abs(ga - ang);
+          if (da > Math.PI) da = 2 * Math.PI - da;
+          if (da < bestDa) { bestDa = da; bestG = gp; }
+        }
+        if (bestG) {
+          const rSkin = Math.hypot(sx, sz - czRef);
+          const rG = Math.hypot(bestG[0], bestG[2] - czRef);
+          if (rSkin - rG > 0.002) poked++;
+        }
+      }
+      expect(poked).toBe(0);
+    }
+  });
 });

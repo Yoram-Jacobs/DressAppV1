@@ -747,19 +747,23 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   }
 
   // ── Pass B: Real Morphed-Avatar Polar Skin Envelope Clearance ──
-  // Guarantees zero belly, hip, thigh, knee, or calf skin poke-through across every morph state.
+  // Guarantees zero belly, hip, thigh, knee, or calf skin poke-through across every morph state
+  // for dresses, sherwanis, tops, sweatshirts, hoodies, blazers, coats, and kurtas while keeping
+  // rigid parts (dWeight < 0.5 such as hood domes, buckles, bag bodies) untouched.
   const applyTorsoEnvelope = Boolean(
     bodyEnv &&
     !isFootwearOrLowOnly &&
-    !deformWeightAttr &&
     !options?.rigidAnchor &&
-    baseYSpan > 0.25
+    baseYSpan > 0.25 &&
+    Boolean(geometry.userData?.silhouetteShape || !deformWeightAttr)
   );
+  const isTuckedTop = Boolean(geometry.userData?.isTucked);
   if (applyTorsoEnvelope) {
     const optClear = Number.isFinite(options?.minClearance) ? options.minClearance : 0;
     const cz = bodyEnv.envCzRef;
     for (let vi = 0; vi < pos.count; vi++) {
       if (isArmFlag[vi]) continue;
+      if (deformWeightAttr && deformWeightAttr.getX(vi) < 0.5) continue;
       const mx = pos.getX(vi);
       const my = pos.getY(vi);
       const mz = pos.getZ(vi);
@@ -774,7 +778,10 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const skinR = samplePolarGrid(bodyEnv.envMaxR, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
       if (skinR <= 0.02) continue;
 
-      const baseClear = my < bodyEnv.yCrotchMorphed ? 0.014 : 0.010;
+      let baseClear = my < bodyEnv.yCrotchMorphed ? 0.014 : 0.010;
+      if (isTuckedTop && my <= bodyEnv.yHipCrestMorphed + 0.16) {
+        baseClear = 0.004;
+      }
       const reqR = skinR + Math.max(baseClear, optClear);
       if (r < reqR) {
         const nextR = r + (reqR - r) * neckFade;
@@ -815,6 +822,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const sectorPts = Array.from({ length: DRAPE_NA }, () => []);
       for (let vi = 0; vi < pos.count; vi++) {
         if (isArmFlag[vi]) continue;
+        if (deformWeightAttr && deformWeightAttr.getX(vi) < 0.5) continue;
         const my = pos.getY(vi);
         if (my > yCrestTop + 0.06) continue;
         const mx = pos.getX(vi);
@@ -916,6 +924,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       // Apply gravity drape envelope to all non-arm torso/skirt/side-flank vertices below yCrestTop
       for (let vi = 0; vi < pos.count; vi++) {
         if (isArmFlag[vi]) continue;
+        if (deformWeightAttr && deformWeightAttr.getX(vi) < 0.5) continue;
         const my = pos.getY(vi);
         if (my >= yCrestTop) continue;
         const fade = 1 - smoothstep(yCrestTop - 0.04, yCrestTop, my);

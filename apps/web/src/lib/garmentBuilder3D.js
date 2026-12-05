@@ -697,6 +697,11 @@ export function extractApparelSilhouetteProfile({
   const colMid = nx * 0.5;
   const isDress = rawSlot === 'dress';
   const isUpperBody = rawSlot === 'dress' || rawSlot === 'top' || rawSlot === 'outerwear';
+  const fullMeta = `${garmentText} ${garment?.fit || ''} ${garment?.cut || ''} ${garment?.title || ''} ${garment?.name || ''}`.toLowerCase();
+  const isNonMermaidArchetype =
+    hasUnicodeTerm(fullMeta, RE_KURTA_ARCHETYPE) ||
+    hasUnicodeTerm(fullMeta, RE_ROBE_ARCHETYPE) ||
+    hasUnicodeTerm(fullMeta, RE_SLEEVED_CULTURAL_ARCHETYPE);
 
   // Per-row trunk span + outer span extraction
   const rowTrunkLeft = new Float32Array(hRows + 1);
@@ -777,9 +782,10 @@ export function extractApparelSilhouetteProfile({
         }
         tL = best[0];
         tR = best[1];
+        const wingRelLimit = (isDress || isNonMermaidArchetype) ? 0.78 : 0.92;
         if (
           rel >= 0.16 &&
-          rel <= 0.78 &&
+          rel <= wingRelLimit &&
           tL <= colMid + nx * 0.06 &&
           tR >= colMid - nx * 0.06 &&
           (oMax - oMin) / Math.max(1, tR - tL) > 1.18
@@ -900,11 +906,6 @@ export function extractApparelSilhouetteProfile({
   const waistToChest = isSkirt ? waistW / refLowerW : waistW / Math.max(1, chestW);
 
   // Classify dominant silhouette archetype (honoring explicit multilingual terms first)
-  const fullMeta = `${garmentText} ${garment?.fit || ''} ${garment?.cut || ''} ${garment?.title || ''} ${garment?.name || ''}`.toLowerCase();
-  const isNonMermaidArchetype =
-    hasUnicodeTerm(fullMeta, RE_KURTA_ARCHETYPE) ||
-    hasUnicodeTerm(fullMeta, RE_ROBE_ARCHETYPE) ||
-    hasUnicodeTerm(fullMeta, RE_SLEEVED_CULTURAL_ARCHETYPE);
   let skirtShape = 'straight';
   if (hasUnicodeTerm(fullMeta, RE_MERMAID_CUT) || (!isNonMermaidArchetype && kneeToHip < 0.94 && hemToHip > kneeToHip * 1.18)) {
     skirtShape = 'mermaid';
@@ -954,7 +955,8 @@ export function extractApparelSilhouetteProfile({
     let wingMaxRel = 0;
     let maxWingScale = 1.0;
     let cuffRelW = 1.0;
-    const maxSampleIdx = Math.floor(nSamples * 0.78);
+    const isLongBodyCanvas = isDress || isNonMermaidArchetype;
+    const maxSampleIdx = Math.floor(nSamples * (isLongBodyCanvas ? 0.78 : 0.94));
     for (let s = 2; s < maxSampleIdx; s++) {
       const rel = s / (nSamples - 1);
       const ratio = outerW[s] / Math.max(1, smoothW[s]);
@@ -967,9 +969,16 @@ export function extractApparelSilhouetteProfile({
     if (separatedWingRows >= 3 && separatedWingMaxRel > wingMaxRel) {
       wingMaxRel = separatedWingMaxRel;
     }
-    if (wingMaxRel >= 0.44) {
-      sleeveFromMask = { type: 'long', factor: 1.0, cuffScale: clamp(cuffRelW * 0.78, 0.85, 1.35) };
-    } else if (wingMaxRel >= 0.30) {
+    const isBellSleeve = /\b(?:bell|flared|trumpet|bishop|batwing|dolman)\s*sleeves?\b|שרוול\s*פעמון/i.test(fullMeta);
+    const hasExplicitLongSleeve = /\b(?:long[-\s]?sleeved?|sweatshirt|hoodie|jacket|blazer|coat|cardigan|sweater|pullover)\b|שרוול\s*ארוך|שרוולים\s*ארוכים/i.test(fullMeta);
+    const hasExplicitShortTee = !hasExplicitLongSleeve && /\b(?:t-?shirt|tshirt|tee|short[-\s]?sleeved?|polo)\b|טי\s*שירט|חולצת\s*טי|שרוול\s*קצר/i.test(fullMeta);
+    const longThresh = isLongBodyCanvas ? 0.44 : 0.68;
+    const threeQThresh = isLongBodyCanvas ? 0.30 : 0.54;
+    if (hasExplicitShortTee && wingMaxRel >= 0.12) {
+      sleeveFromMask = { type: 'short', factor: 0.44, cuffScale: 1.0 };
+    } else if (wingMaxRel >= longThresh) {
+      sleeveFromMask = { type: 'long', factor: 1.0, cuffScale: isBellSleeve ? clamp(cuffRelW * 0.78, 1.10, 1.35) : 1.0 };
+    } else if (wingMaxRel >= threeQThresh) {
       sleeveFromMask = { type: 'three_quarter', factor: 0.66, cuffScale: 1.0 };
     } else if (wingMaxRel >= 0.16) {
       sleeveFromMask = { type: 'short', factor: 0.44, cuffScale: 1.0 };
@@ -993,7 +1002,7 @@ export function extractApparelSilhouetteProfile({
       if (row3W / Math.max(1, chestW) >= 0.90 && Math.abs(row6W - (rowTrunkRight[0] - rowTrunkLeft[0]) * cosTilt) <= chestW * 0.06) {
         necklineFromMask = 'strapless';
       }
-    } else if (gapRowsUpper === 0 && topRatio <= 0.44) {
+    } else if (!sleeveFromMask && !isNonMermaidArchetype && rawSlot !== 'outerwear' && gapRowsUpper === 0 && topRatio <= 0.44) {
       necklineFromMask = 'halter';
     } else if (gapRowsUpper >= 2 && gapCountTop > 0 && gapCountBot > 0) {
       const avgGapTop = gapTopWidthSum / gapCountTop;
@@ -1203,26 +1212,62 @@ function resolveTorsoFrontUvSpan({
   }
 
   let uHalf;
+  const spreadSleeves = topUvLayout && topUvLayout.hasHangingSleeves === false;
+  const maxAllowedHalf = spreadSleeves ? 0.46 : 0.44;
   if (hasHalf) {
-    uHalf = clamp(topUvLayout.uTorsoHalf, 0.08, 0.44);
+    uHalf = clamp(topUvLayout.uTorsoHalf, 0.08, maxAllowedHalf);
   } else if (hasL && hasR) {
     const safeHalf = Math.min(uCenter - topUvLayout.uTorsoL, topUvLayout.uTorsoR - uCenter);
-    const rawHalf = safeHalf > 0.05 ? safeHalf * 0.86 : (topUvLayout.uTorsoR - topUvLayout.uTorsoL) * 0.40;
-    uHalf = clamp(rawHalf, 0.08, 0.44);
+    const insetRatio = spreadSleeves ? 0.94 : 0.86;
+    const rawHalf = safeHalf > 0.05 ? safeHalf * insetRatio : (topUvLayout.uTorsoR - topUvLayout.uTorsoL) * 0.40;
+    uHalf = clamp(rawHalf, 0.08, maxAllowedHalf);
   } else if (Number.isFinite(defaultHalf)) {
     uHalf = defaultHalf;
   } else {
     uHalf = isStrapless ? 0.44 : (effHasSleeves ? (isArchetypeLongSleeve || aspect <= 0.78 ? 0.21 : 0.28) : 0.46);
   }
 
-  // Keep symmetric bounds strictly inside [0.02, 0.98] without shifting uCenter
+  // Keep symmetric bounds strictly inside [0.02, 0.98] without shifting uCenter.
+  // For clean spread-sleeve garments (hasHangingSleeves === false), also expose separate
+  // uHalfLeft / uHalfRight reaching ~95% of each torso flank so off-center zippers stay dead-center
+  // while bottom-corner logos near uTorsoR remain 100% unclipped on the front view.
   uHalf = Math.min(uHalf, uCenter - 0.02, 0.98 - uCenter);
+  let uHalfLeft = uHalf;
+  let uHalfRight = uHalf;
+  if (spreadSleeves && hasL && hasR) {
+    uHalfLeft = clamp((uCenter - topUvLayout.uTorsoL) * 0.95, uHalf, Math.min(0.47, uCenter - 0.015));
+    uHalfRight = clamp((topUvLayout.uTorsoR - uCenter) * 0.95, uHalf, Math.min(0.47, 0.985 - uCenter));
+  }
   return {
     uCenter,
     uHalf,
-    uMin: uCenter - uHalf,
-    uMax: uCenter + uHalf,
+    uHalfLeft,
+    uHalfRight,
+    uMin: uCenter - uHalfLeft,
+    uMax: uCenter + uHalfRight,
   };
+}
+
+function resolveTorsoVRange(topUvLayout, defaultVTop, defaultVBot) {
+  if (
+    topUvLayout &&
+    Number.isFinite(topUvLayout.vTorsoTop) &&
+    Number.isFinite(topUvLayout.vTorsoBot) &&
+    topUvLayout.vTorsoTop - topUvLayout.vTorsoBot >= 0.40
+  ) {
+    const vTop = clamp(topUvLayout.vTorsoTop, 0.72, 0.98);
+    const vBot = clamp(topUvLayout.vTorsoBot, 0.02, 0.25);
+    if (vTop - vBot >= 0.40) return [vTop, vBot];
+  }
+  return [defaultVTop, defaultVBot];
+}
+
+function sampleTraceArray(arr, t) {
+  if (!arr || !arr.length) return 0;
+  const f = clamp(t, 0, 1) * (arr.length - 1);
+  const i0 = Math.floor(f);
+  const i1 = Math.min(arr.length - 1, i0 + 1);
+  return arr[i0] * (1 - (f - i0)) + arr[i1] * (f - i0);
 }
 
 /**
@@ -1383,6 +1428,7 @@ function appendArmSleevesToGeometry({
   backIndices,
   tileIndices = null,
   fabricTileConfig = null,
+  topUvLayout = null,
   isMale,
   effSleeveFactor,
   sleeveEase,
@@ -1409,30 +1455,30 @@ function appendArmSleevesToGeometry({
     }
   }
   const yAcromion = isMale ? 1.478 : 1.418;
-  const yShoulderCapRoof = Math.min(yAcromion, (Number.isFinite(yShoulder) ? yShoulder : yAcromion) + 0.001);
-  const nySleeve = Math.max(10, Math.round(18 * Math.min(1.0, effSleeveFactor * 1.4)));
+  const yShoulderCapRoof = Math.min(yAcromion, (Number.isFinite(yShoulder) ? yShoulder : yAcromion) + 0.002);
+  const nySleeve = Math.max(12, Math.round(24 * Math.min(1.0, effSleeveFactor * 1.35)));
   const nxSleeve = 20;
   const effArmscyeCz = Number.isFinite(torsoCzAtArmscye) ? torsoCzAtArmscye : (isMale ? 0.020 : 0.018);
 
-  // Calibrated directly against avatar_male_1.glb & avatar_female_1.glb arm centerlines to real wrist joint
+  // Calibrated directly against avatar_male_1.glb (wrist crease y=1.00, x=0.445) & avatar_female_1.glb (y=0.90, x=0.409)
   const armPts = isMale
     ? [
         [0.142, 1.406, 0.006],
         [0.208, 1.382, -0.008],
         [0.282, 1.258, -0.011],
-        [0.358, 1.136, 0.008],
-        [0.430, 1.030, 0.015],
+        [0.364, 1.128, 0.010],
+        [0.448, 0.996, 0.021],
       ]
     : [
         [0.128, 1.340, 0.014],
         [0.184, 1.298, 0.008],
-        [0.242, 1.178, -0.002],
-        [0.314, 1.054, 0.001],
-        [0.384, 0.942, 0.011],
+        [0.244, 1.174, 0.000],
+        [0.324, 1.038, 0.006],
+        [0.408, 0.902, 0.018],
       ];
   const armR = isMale
-    ? [0.094, 0.088, 0.072, 0.060, 0.050]
-    : [0.086, 0.073, 0.056, 0.045, 0.039];
+    ? [0.094, 0.088, 0.072, 0.058, 0.045]
+    : [0.086, 0.073, 0.056, 0.043, 0.036];
 
   const sampleArmAt = (side, t) => {
     const segs = armPts.length - 1;
@@ -1470,15 +1516,27 @@ function appendArmSleevesToGeometry({
   const vCuff = 0.84 - effSleeveFactor * 0.56;
   const useTile = Boolean(fabricTileConfig && tileIndices);
   const tMax = Math.min(1.0, effSleeveFactor);
+  let usedWingTrace = false;
 
   for (const side of sides) {
     if (isOneShoulder && side * (oneShoulderSign || 1) > 0) {
       continue;
     }
+    const wing = side === -1 ? topUvLayout?.left : topUvLayout?.right;
+    const wingTrace =
+      !useTile &&
+      wing?.trace &&
+      wing.trace.u?.length >= 4 &&
+      wing.trace.v?.length >= 4 &&
+      wing.trace.perpU?.length >= 4 &&
+      wing.trace.perpV?.length >= 4
+        ? wing.trace
+        : null;
+    if (wingTrace) usedWingTrace = true;
     const [effVCuff, effVTop] = resolveSleeveVSpan(shellMask, side, 0.84, vCuff);
     const startIdx = verts.length / 3;
 
-    // Precompute ring centerline arc length & mean radius for isotropic tiled sleeve UVs
+    // Precompute ring centerline arc length & mean radius for isotropic tiled & wing-trace sleeve UVs
     const ringSamples = [];
     const axisArc = new Float32Array(nySleeve + 1);
     let rSum = 0;
@@ -1496,6 +1554,11 @@ function appendArmSleevesToGeometry({
         axisArc[i] = axisArc[i - 1] + Math.hypot(cur[0] - prev[0], cur[1] - prev[1], cur[2] - prev[2]);
       }
     }
+    const totalSleeveArc = Math.max(1e-4, axisArc[nySleeve]);
+    // Offset wing-trace start past the buried internal armscye root (armPts[0]->armPts[1]) so
+    // upper-arm/raglan stripes (even high shoulder stripes k=2..6) emerge 100% outside the torso.
+    const armscyeRootArc = Math.min(totalSleeveArc * 0.34, isMale ? 0.074 : 0.064);
+    const visibleSleeveArc = Math.max(1e-4, totalSleeveArc - armscyeRootArc);
     const avgSleeveR = rSum / (nySleeve + 1);
     const circRepeats = useTile
       ? Math.max(1, Math.round((2 * Math.PI * avgSleeveR) / Math.max(0.04, fabricTileConfig.tileWorldW)))
@@ -1525,10 +1588,27 @@ function appendArmSleevesToGeometry({
       const effRFwd = effR * (1 + 0.10 * capBlend);
       const effRLat = effR;
 
-      const vTex = effVTop - frac * (effVTop - effVCuff);
-      const [uSlMin, uSlMax] = sampleOpaqueUSpan(shellMask, vTex, side === -1 ? 'left_sleeve' : 'right_sleeve');
-      const uSlCenter = (uSlMin + uSlMax) * 0.5;
-      const uSlHalf = Math.min(0.08, (uSlMax - uSlMin) * 0.48);
+      let traceU = 0;
+      let traceV = 0;
+      let tracePerpU = 0;
+      let tracePerpV = 0;
+      let vTex = 0.5;
+      let uSlMin = 0.16;
+      let uSlMax = 0.28;
+      let uSlCenter = 0.22;
+      let uSlHalf = 0.05;
+      if (wingTrace) {
+        const traceT = clamp((axisArc[i] - armscyeRootArc) / visibleSleeveArc, 0, 1);
+        traceU = sampleTraceArray(wingTrace.u, traceT);
+        traceV = sampleTraceArray(wingTrace.v, traceT);
+        tracePerpU = sampleTraceArray(wingTrace.perpU, traceT);
+        tracePerpV = sampleTraceArray(wingTrace.perpV, traceT);
+      } else if (!useTile) {
+        vTex = effVTop - frac * (effVTop - effVCuff);
+        [uSlMin, uSlMax] = sampleOpaqueUSpan(shellMask, vTex, side === -1 ? 'left_sleeve' : 'right_sleeve');
+        uSlCenter = (uSlMin + uSlMax) * 0.5;
+        uSlHalf = Math.min(0.08, (uSlMax - uSlMin) * 0.48);
+      }
 
       for (let j = 0; j <= nxSleeve; j++) {
         const theta = -Math.PI + (j / nxSleeve) * 2 * Math.PI;
@@ -1549,10 +1629,11 @@ function appendArmSleevesToGeometry({
           if (localRoofY > -Infinity && vy > localRoofY - 0.0006) {
             vy = localRoofY - 0.0006;
           }
-          if (t < 0.46 && Math.abs(vx) >= shoulderAcromionRx - 0.010) {
+          const xCapW = smoothstep(shoulderAcromionRx - 0.024, shoulderAcromionRx + 0.002, Math.abs(vx));
+          const capW = (1 - smoothstep(0.34, 0.46, t)) * xCapW;
+          if (capW > 1e-4) {
             const dxOut = Math.max(0, Math.abs(vx) - shoulderAcromionRx);
             const deltoidCeiling = yShoulderCapRoof - dxOut * 0.92 - dxOut * dxOut * 3.5;
-            const capW = 1 - smoothstep(0.34, 0.46, t);
             if (vy > deltoidCeiling) {
               vy = vy * (1 - capW) + deltoidCeiling * capW;
             }
@@ -1564,6 +1645,10 @@ function appendArmSleevesToGeometry({
           const uTile = (j / nxSleeve) * circRepeats;
           const vTile = -axisArc[i] / Math.max(0.04, fabricTileConfig.tileWorldH);
           uvs.push(uTile, vTile);
+        } else if (wingTrace) {
+          const uArm = clamp(traceU + sArm * tracePerpU, 0.01, 0.99);
+          const vArm = clamp(traceV + sArm * tracePerpV, 0.01, 0.99);
+          uvs.push(uArm, vArm);
         } else {
           const uArm = uSlCenter + sArm * uSlHalf;
           uvs.push(clamp(uArm, uSlMin, uSlMax), clamp(vTex, 0.06, 0.92));
@@ -1586,6 +1671,7 @@ function appendArmSleevesToGeometry({
       }
     }
   }
+  return { hasMappedSleeveUvs: usedWingTrace };
 }
 
 /**
@@ -1818,10 +1904,20 @@ export function createRealisticDressGeometry({
     isStrapless,
   });
 
+  const hasSpecialSleeves = Boolean(
+    topUvLayout?.left?.hasBand ||
+    topUvLayout?.right?.hasBand ||
+    topUvLayout?.hasSleeveDetail ||
+    topUvLayout?.isColorBlockedSleeves
+  );
   const useFabricTile = Boolean(fabricTileInfo && fabricTileInfo.enabled);
-  const useSideTile = useFabricTile && fabricTileInfo.applyToSides !== false;
-  const hasSleeveBand = Boolean(topUvLayout?.left?.hasBand || topUvLayout?.right?.hasBand);
-  const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSleeveBand;
+  const useSideTile =
+    useFabricTile &&
+    fabricTileInfo.applyToSides !== false &&
+    !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
+  const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
+  const [dressVTop, dressVBot] = resolveTorsoVRange(topUvLayout, 0.98, 0.04);
+  const dressVSpan = dressVTop - dressVBot;
   // When Group 2 wraps the side flanks, keep Group 0/1 safely inset inside the clean trunk interior
   // (avoid double-insetting when extractTopPhotoUvLayout already provides an inset uTorsoHalf).
   const hasExplicitDressHalf = Boolean(topUvLayout && Number.isFinite(topUvLayout.uTorsoHalf) && topUvLayout.uTorsoHalf > 0.04);
@@ -1831,7 +1927,7 @@ export function createRealisticDressGeometry({
         fabricTileInfo,
         uHalf: effectiveTrunkUHalf,
         refTorsoRx: Math.max(chestRefRx, hipRefRx),
-        vTexSpan: 0.94,
+        vTexSpan: dressVSpan,
         ySpan: effYTop - effYBottom,
       })
     : null;
@@ -1992,7 +2088,7 @@ export function createRealisticDressGeometry({
   for (let i = 0; i <= ny; i++) {
     const { vNorm, yBase, targetRx, targetRzF, targetRzB, cz, minEnv } = rings[i];
     const flareAmt = Math.max(0, targetRx - minEnv.rx);
-    const vTex = 0.98 - vNorm * 0.94;
+    const vTex = dressVTop - vNorm * dressVSpan;
 
     // Symmetric per-ring UV half-width around trunkUCenter (keeps center buttons dead-center at sinT = 0)
     let uHalfRing = effectiveTrunkUHalf;
@@ -2133,8 +2229,9 @@ export function createRealisticDressGeometry({
   const torsoVertCount = verts.length / 3;
   const hasAppendedSleeves = effHasSleeves && effSleeveFactor > 0.05;
   let sleeveEndVertCount = torsoVertCount;
+  let hasMappedSleeveUvs = false;
   if (hasAppendedSleeves) {
-    appendArmSleevesToGeometry({
+    const sleeveRes = appendArmSleevesToGeometry({
       verts,
       uvs,
       deformWeights: null,
@@ -2142,6 +2239,7 @@ export function createRealisticDressGeometry({
       backIndices,
       tileIndices: useSleeveTile ? tileIndices : null,
       fabricTileConfig: useSleeveTile ? tileScale : null,
+      topUvLayout,
       isMale,
       effSleeveFactor,
       sleeveEase: layerOffset * 0.45 + 0.006,
@@ -2156,6 +2254,7 @@ export function createRealisticDressGeometry({
       torsoCzAtArmscye: getTorsoSlice(yDressShoulder - 0.04, isMale).cz,
       shellMask,
     });
+    hasMappedSleeveUvs = Boolean(sleeveRes?.hasMappedSleeveUvs);
     sleeveEndVertCount = verts.length / 3;
   }
 
@@ -2216,6 +2315,7 @@ export function createRealisticDressGeometry({
     yTop: effYTop,
     yBottom: effYBottom,
     hasSleeves: hasAppendedSleeves,
+    hasMappedSleeveUvs,
     hasFabricTileGroup: tileIndices.length > 0,
     armscyeMeta,
     seamWeldPairs,
@@ -2316,7 +2416,7 @@ export function sampleOpaqueUSpan(shellMask, vTex, region = 'full') {
       }
       if (best) {
         const span = best[1] - best[0];
-        const inset = Math.max(0.025, span * 0.08);
+        const inset = Math.max(0.015, span * 0.04);
         if (span > inset * 2.2) return [best[0] + inset, best[1] - inset];
       }
     }
@@ -2879,17 +2979,28 @@ export function createRealisticTopGeometry({
     hasUnicodeTerm(fullText, RE_SWEETHEART_CUT) ||
     necklineStyle === 'sweetheart' ||
     Boolean(profile?.isSweetheartFromMask);
+  const allowMaskStrapless =
+    !isOuterwear &&
+    !(hasSleeves && Number(sleeveFactor) > 0.05) &&
+    !profile?.sleeveFromMask &&
+    !isHooded;
   const isStraplessTop =
     !isOuterwear &&
     (hasUnicodeTerm(fullText, RE_STRAPLESS_CUT) ||
       isSweetheart ||
       necklineStyle === 'strapless' ||
-      profile?.necklineFromMask === 'strapless');
+      (allowMaskStrapless && profile?.necklineFromMask === 'strapless'));
+  const rawMaskNeck = profile?.necklineFromMask || null;
+  const allowMaskHalter = !isOuterwear && !hasSleeves && !profile?.sleeveFromMask && !isHooded;
+  const safeMaskNeck =
+    (rawMaskNeck === 'halter' && !allowMaskHalter) || (rawMaskNeck === 'strapless' && !allowMaskStrapless)
+      ? null
+      : rawMaskNeck;
   const resolvedNeck = isStraplessTop
     ? (isSweetheart ? 'sweetheart' : 'strapless')
     : (necklineStyle && necklineStyle !== 'standard'
         ? necklineStyle
-        : profile?.necklineFromMask || 'crew_neck');
+        : safeMaskNeck || 'crew_neck');
 
   const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
   const isOneShoulderTop = !isOuterwear && !isStraplessTop && (resolvedNeck === 'one_shoulder' || profile?.isOneShoulder);
@@ -2917,8 +3028,22 @@ export function createRealisticTopGeometry({
     (anatomySleeveFactor != null
       ? anatomySleeveFactor > 0.05
       : (hasSleeves || isKurta || isRobe || Boolean(profile?.sleeveFromMask)));
+  const hasExplicitLongSleeveText = /\b(?:long[-\s]?sleeved?|sweatshirt|hoodie|jacket|blazer|coat|cardigan|sweater|pullover)\b|שרוול\s*ארוך|שרוולים\s*ארוכים/i.test(fullText);
+  const hasExplicitShortSleeveText = !hasExplicitLongSleeveText && /\b(?:t-?shirt|tshirt|tee|short[-\s]?sleeved?|polo)\b|טי\s*שירט|חולצת\s*טי|שרוול\s*קצר/i.test(fullText);
+  const hasExplicitShortFactor =
+    Number.isFinite(sleeveFactor) &&
+    sleeveFactor > 0.05 &&
+    sleeveFactor <= 0.55 &&
+    !isKurta &&
+    !isRobe &&
+    !isCoatOuter &&
+    (hasExplicitShortSleeveText || sleeveFactor <= 0.42);
   const effSleeveFactor = effHasSleeves
-    ? Math.max(sleeveFactor || 0, anatomySleeveFactor || 0, (isKurta || isRobe) ? 1.0 : 0, profile?.sleeveFromMask?.factor || 0.44)
+    ? (anatomySleeveFactor != null
+        ? anatomySleeveFactor
+        : hasExplicitShortFactor
+          ? sleeveFactor
+          : Math.max(sleeveFactor || 0, (isKurta || isRobe) ? 1.0 : 0, profile?.sleeveFromMask?.factor || 0.44))
     : 0;
   const sleeveCuffScale = profile?.sleeveFromMask?.cuffScale || 1.0;
 
@@ -2949,7 +3074,7 @@ export function createRealisticTopGeometry({
   const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.052 : 1.022) : rawYBottom;
   const yBottom = Math.min(yTop - 0.08, effBottom);
 
-  const yShoulder = isMale ? 1.460 : 1.400;
+  const yShoulder = isMale ? 1.472 : 1.412;
   const yWaist = isMale ? 1.08 : 1.05;
   const yHipTop = isMale ? 0.90 : 0.88;
   const yBust = isMale ? 1.29 : 1.24;
@@ -2957,6 +3082,14 @@ export function createRealisticTopGeometry({
 
   const shape = (isKurta || isRobe) ? 'straight' : (profile?.skirtShape || fitProfile?.fit || 'regular');
   const isSlimFitCut = fitProfile?.fit === 'slim' || /\bslim(?:[-\s]?fit)?\b|tailored|fitted|צמוד|מחויט/i.test(cutText);
+  const isRelaxedTopCut =
+    !isTucked &&
+    !isStraplessTop &&
+    !isSlimFitCut &&
+    !isSweetheart &&
+    (isOuterwear ||
+      effectiveIsHooded ||
+      /\b(?:sweatshirt|track\s*jacket|fleece|pullover|sweater|jumper|anorak|windbreaker|bomber|parka)\b|סווטשירט|סווטשרט|קפוצ׳ון/i.test(cutText));
   const fitEase =
     fitProfile?.fit === 'oversized' || isCoatOuter
       ? 0.022
@@ -2975,7 +3108,12 @@ export function createRealisticTopGeometry({
   const backIndices = [];
   const tileIndices = [];
 
-  const { uCenter: torsoUStart, uHalf: torsoUHalf } = resolveTorsoFrontUvSpan({
+  const {
+    uCenter: torsoUStart,
+    uHalf: torsoUHalf,
+    uHalfLeft: torsoUHalfLeft,
+    uHalfRight: torsoUHalfRight,
+  } = resolveTorsoFrontUvSpan({
     topUvLayout,
     shellMask,
     effHasSleeves,
@@ -2985,10 +3123,20 @@ export function createRealisticTopGeometry({
     defaultHalf: isStraplessTop ? 0.44 : (effHasSleeves ? 0.23 : 0.42),
   });
 
+  const hasSpecialSleeves = Boolean(
+    topUvLayout?.left?.hasBand ||
+    topUvLayout?.right?.hasBand ||
+    topUvLayout?.hasSleeveDetail ||
+    topUvLayout?.isColorBlockedSleeves
+  );
   const useFabricTile = Boolean(fabricTileInfo && fabricTileInfo.enabled);
-  const useSideTile = useFabricTile && fabricTileInfo.applyToSides !== false;
-  const hasSleeveBand = Boolean(topUvLayout?.left?.hasBand || topUvLayout?.right?.hasBand);
-  const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSleeveBand;
+  const useSideTile =
+    useFabricTile &&
+    fabricTileInfo.applyToSides !== false &&
+    !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
+  const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
+  const [topVTop, topVBot] = resolveTorsoVRange(topUvLayout, 0.96, 0.04);
+  const topVSpan = topVTop - topVBot;
   const hasExplicitTopHalf = Boolean(topUvLayout && Number.isFinite(topUvLayout.uTorsoHalf) && topUvLayout.uTorsoHalf > 0.04);
   const effectiveTopUHalf = (useSideTile && !hasExplicitTopHalf) ? torsoUHalf * 0.84 : torsoUHalf;
   const hipSliceTop = torsoAt(yHipTop, isMale);
@@ -3000,15 +3148,16 @@ export function createRealisticTopGeometry({
         fabricTileInfo,
         uHalf: effectiveTopUHalf,
         refTorsoRx: Math.max(chestRefRxTop, hipRefRxTop),
-        vTexSpan: 0.82,
+        vTexSpan: topVSpan,
         ySpan: yTop - yBottom,
       })
     : null;
   const isLongStraightGarment = !isTucked && yBottom < yHipTop - 0.05 && (isKurta || isRobe || isCoatOuter || shape === 'straight');
+  const isSpreadSleeveTop = Boolean(topUvLayout && topUvLayout.hasHangingSleeves === false);
 
   for (let i = 0; i <= ny; i++) {
     const vNorm = i / ny; // 0 = top edge, 1 = bottom hem
-    const vTex = 0.90 - vNorm * 0.82;
+    const vTex = topVTop - vNorm * topVSpan;
     const isLowerTuck = isTucked && (yTop - vNorm * (yTop - yBottom)) <= (yWaist + 0.034);
 
     // Sample normalized width curve if extracted from cutout
@@ -3112,6 +3261,12 @@ export function createRealisticTopGeometry({
         targetRx = Math.max(torso.rx + localOff, Math.min(torso.rx * maxFlareRatio + localOff, torso.rx * maskWidthScale + localOff));
       }
 
+      if (isRelaxedTopCut && y < yBust && y > yHipTop - 0.04) {
+        const waistSoftW = Math.sin(clamp((y - (yHipTop - 0.04)) / Math.max(0.08, yBust - (yHipTop - 0.04)), 0, 1) * Math.PI);
+        const relaxedWaistFloor = Math.min(chestRefRxTop, hipRefRxTop) * 0.90;
+        targetRx = Math.max(targetRx, targetRx * (1 - waistSoftW) + Math.max(targetRx, relaxedWaistFloor) * waistSoftW);
+      }
+
       if (isLongStraightGarment && y < yHipTop) {
         const belowHipFrac = clamp((yHipTop - y) / Math.max(0.08, yHipTop - yBottom), 0, 1);
         targetRx = Math.max(targetRx, hipRefRxTop * (1.02 + 0.04 * belowHipFrac));
@@ -3121,23 +3276,24 @@ export function createRealisticTopGeometry({
         targetRx = Math.max(targetRx, envBelowHip.rx);
       }
 
-      // Smooth anatomical chest -> acromion -> collar taper matching createRealisticDressGeometry
-      // (eliminates boxy/puffy shoulder-pad shelves on tops & blazers while maintaining full shoulder clearance)
+      // Smooth C1 anatomical chest -> acromion -> collar taper matching createRealisticDressGeometry
+      // for BOTH male & female tops/outerwear (eliminates boxy shelves & 9mm shoulder step at y=yShoulder).
       if (!isStraplessTop && y > yBust) {
         const shoulderEdgeRx = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.004 : 0.002);
         if (y >= yShoulder) {
           const tCollar = smoothstep(yShoulder, yTop, y);
           const neckRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + localOff;
-          const slopePow = effHasSleeves ? Math.pow(tCollar, 1.45) : tCollar;
+          const slopePow = effHasSleeves ? Math.pow(tCollar, 1.38) : tCollar;
           targetRx = shoulderEdgeRx * (1 - slopePow) + neckRx * slopePow;
-        } else if (isMale) {
+        } else {
           const chestBaseRx = torso.rx + localOff + fitEase * 0.45;
           const ribRx = effHasSleeves
-            ? Math.max(chestBaseRx, 0.178 + localOff)
-            : (0.168 + localOff);
+            ? Math.max(chestBaseRx, (isMale ? 0.178 : 0.164) + localOff)
+            : ((isMale ? 0.168 : 0.154) + localOff);
           const tSh = smoothstep(yBust, yShoulder, y);
-          const sleekShoulderRx = chestBaseRx * 0.55 + (ribRx * (1 - tSh) + shoulderEdgeRx * tSh) * 0.45;
-          targetRx = Math.min(targetRx, Math.max(torso.rx + localOff, sleekShoulderRx));
+          const chestMidRx = Math.max(torso.rx + localOff, chestBaseRx * 0.55 + ribRx * 0.45);
+          const sleekShoulderRx = chestMidRx * (1 - tSh) + shoulderEdgeRx * tSh;
+          targetRx = Math.max(torso.rx + localOff, targetRx * (1 - tSh) + sleekShoulderRx * tSh);
         }
       }
 
@@ -3159,8 +3315,10 @@ export function createRealisticTopGeometry({
       }
 
       // Scapula / rear-deltoid & pectoral fullness without creating a hunched outerwear back bulge
+      // Taper depth ease cleanly toward 0 across the collar (y >= yShoulder) so side profile hugs the neck
+      const collarDepthFade = !isStraplessTop ? (1 - smoothstep(yShoulder, yTop, y)) : 1.0;
       const scapZoneW = !isStraplessTop
-        ? smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y) * (1 - smoothstep(yTop - 0.02, yTop + 0.01, y) * 0.45)
+        ? smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y) * collarDepthFade
         : 0;
       const backScapulaAdd = !isFront
         ? (isOuterwear ? (isMale ? 0.008 : 0.006) : (isMale ? 0.008 : 0.006)) * scapZoneW * (0.52 + 0.48 * Math.exp(-Math.pow((absSin - 0.52) / 0.42, 2)))
@@ -3169,7 +3327,7 @@ export function createRealisticTopGeometry({
         ? 0.012 * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
         : 0;
 
-      const backEase = isLowerTuck ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.007 : 0.010);
+      const backEase = (isLowerTuck ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.007 : 0.010)) * (0.25 + 0.75 * collarDepthFade);
       const tUpperExp = smoothstep(yWaist - 0.06, yWaist + 0.08, y);
       const baseFrontExp = isStraplessTop ? 0.56 : (0.58 * (1 - tUpperExp) + 0.55 * tUpperExp);
       const baseBackExp = isStraplessTop ? 0.62 : (0.60 * (1 - tUpperExp) + 0.58 * tUpperExp);
@@ -3177,37 +3335,58 @@ export function createRealisticTopGeometry({
       const backExp = isLowerTuck ? baseBackExp * (1 - uTuck) + 0.62 * uTuck : baseBackExp;
       const frontCos = Math.pow(Math.max(0, cosT), frontExp);
       const backCos = Math.pow(Math.max(0, -cosT), backExp);
-      const effRzF = Math.max(rawRzF + bustBump + frontPecAdd + (isLowerTuck ? fitEase * 0.55 * (1 - uTuck) : fitEase * 0.55), isMale ? 0.07 : 0.065);
-      const effRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEase * 0.55 : 0), isMale ? 0.065 : 0.06);
+      const fitEaseDepth = (isLowerTuck ? fitEase * 0.55 * (1 - uTuck) : fitEase * 0.55) * (0.20 + 0.80 * collarDepthFade);
+      const effRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth, isMale ? 0.068 : 0.062);
+      const effRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
 
       const z = isFront ? cz + effRzF * frontCos : cz - effRzB * backCos;
       verts.push(x, y, z);
       deformWeights.push(1.0);
 
       // For dipped V/scoop/square necklines, sample V at actual world height y so V-plunge
-      // reads actual chest lapels instead of stretched collar-hole background fill at v=0.90.
+      // reads actual chest lapels instead of stretched collar-hole background fill at topVTop.
       const vLocal = (!isStraplessTop && (resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square'))
-        ? clamp(0.90 - clamp((yTop - y) / Math.max(0.10, yTop - yBottom), 0, 1) * 0.82, 0.04, 0.94)
-        : clamp(vTex, 0.04, 0.94);
+        ? clamp(topVTop - clamp((yTop - y) / Math.max(0.10, yTop - yBottom), 0, 1) * topVSpan, 0.02, 0.98)
+        : clamp(vTex, 0.02, 0.98);
+
+      // Narrow collar UV span smoothly above yShoulder so stand collars & neck trim map cleanly without outer corner drift
+      const collarNarrow = (!isStraplessTop && y >= yShoulder)
+        ? (1 - clamp((y - yShoulder) / Math.max(0.01, yTop - yShoulder), 0, 1) * 0.28)
+        : 1.0;
+      const uHalfRing = (useSideTile ? effectiveTopUHalf : torsoUHalf) * collarNarrow;
 
       let finalU;
       if (useSideTile) {
         if (isFront) {
-          finalU = torsoUStart + clamp(theta / SIDE_FLANK_THETA_CUT, -1, 1) * effectiveTopUHalf;
+          finalU = torsoUStart + clamp(theta / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
         } else {
           const alphaBack = theta >= 0 ? (Math.PI - theta) : (-Math.PI - theta);
-          finalU = torsoUStart + clamp(alphaBack / SIDE_FLANK_THETA_CUT, -1, 1) * effectiveTopUHalf;
+          finalU = torsoUStart + clamp(alphaBack / SIDE_FLANK_THETA_CUT, -1, 1) * uHalfRing;
         }
       } else {
-        const sWrap = 0.30 * sinT + 0.70 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
-        const uRaw = isStraplessTop ? (0.5 + sWrap * 0.44) : (torsoUStart + sWrap * torsoUHalf);
-        finalU = isFront ? uRaw : clamp(torsoUStart + sWrap * torsoUHalf * 0.85, 0.20, 0.80);
-        if (shellMask && !isStraplessTop && effHasSleeves && vLocal < 0.76) {
+        if (isSpreadSleeveTop && !isStraplessTop) {
+          // Front-facing projection reaches full clean torso flanks by |theta| ≈ 76° so bottom-corner
+          // logos (e.g. lower-right crest) stay squarely visible on the front view instead of wrapping
+          // sideways, while keeping center zippers/plackets locked dead-center at theta = 0.
+          const uHalfSide = (sinT >= 0 ? torsoUHalfRight : torsoUHalfLeft) * collarNarrow;
+          if (isFront) {
+            const sFront = Math.sin(clamp(theta / 1.32, -1, 1) * Math.PI * 0.5);
+            finalU = torsoUStart + sFront * uHalfSide;
+          } else {
+            const sBack = 0.35 * sinT + 0.65 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
+            finalU = clamp(torsoUStart + sBack * uHalfSide * 0.92, 0.04, 0.96);
+          }
+        } else {
+          const sWrap = 0.30 * sinT + 0.70 * ((2 / Math.PI) * Math.asin(clamp(sinT, -1, 1)));
+          const uRaw = isStraplessTop ? (0.5 + sWrap * 0.44) : (torsoUStart + sWrap * uHalfRing);
+          finalU = isFront ? uRaw : clamp(torsoUStart + sWrap * uHalfRing * 0.85, 0.04, 0.96);
+        }
+        if (shellMask && !isStraplessTop && effHasSleeves && vLocal < 0.76 && !isSpreadSleeveTop) {
           const [trunkUMin, trunkUMax] = sampleOpaqueUSpan(shellMask, vLocal, 'trunk');
           finalU = clamp(finalU, trunkUMin, trunkUMax);
         }
       }
-      uvs.push(clamp(finalU, 0.04, 0.96), vLocal);
+      uvs.push(clamp(finalU, 0.02, 0.98), vLocal);
     }
   }
 
@@ -3235,13 +3414,14 @@ export function createRealisticTopGeometry({
 
   // Sleeves (anatomical diagonal arm-axis tubes with orthonormal cross-sections embedded cleanly into deltoid root)
   const torsoVertCount = (ny + 1) * (nx + 1);
-  let topShoulderRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.003 : 0.001);
+  let topShoulderRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.004 : 0.002);
   let sleeveEndVertCount = torsoVertCount;
+  let hasMappedSleeveUvs = false;
   const hasAppendedSleeves = effHasSleeves && effSleeveFactor > 0.05;
   if (hasAppendedSleeves) {
     const sleeveEase = Math.min(0.012, effLayerOffset * 0.42 + fitEase * 0.25 + (isOuterwear ? 0.004 : 0.003));
-    topShoulderRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.003 : 0.001);
-    appendArmSleevesToGeometry({
+    topShoulderRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.004 : 0.002);
+    const sleeveRes = appendArmSleevesToGeometry({
       verts,
       uvs,
       deformWeights,
@@ -3249,6 +3429,7 @@ export function createRealisticTopGeometry({
       backIndices,
       tileIndices: useSleeveTile ? tileIndices : null,
       fabricTileConfig: useSleeveTile ? tileScale : null,
+      topUvLayout,
       isMale,
       effSleeveFactor,
       sleeveEase,
@@ -3263,6 +3444,7 @@ export function createRealisticTopGeometry({
       torsoCzAtArmscye: torsoAt(yShoulder - 0.04, isMale).cz,
       shellMask,
     });
+    hasMappedSleeveUvs = Boolean(sleeveRes?.hasMappedSleeveUvs);
     sleeveEndVertCount = verts.length / 3;
   }
 
@@ -3391,9 +3573,11 @@ export function createRealisticTopGeometry({
     yBottom,
     isStrapless: isStraplessTop,
     isSweetheart,
+    isTucked: Boolean(isTucked),
     isHooded: effectiveIsHooded,
     hoodOn: effectiveHoodOn,
     hasSleeves: hasAppendedSleeves,
+    hasMappedSleeveUvs,
     hasFabricTileGroup: tileIndices.length > 0,
     armscyeMeta: topArmscyeMeta,
     seamWeldPairs,

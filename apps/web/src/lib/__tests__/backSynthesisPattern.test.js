@@ -101,4 +101,53 @@ describe('synthesizeBackFabricData pattern preservation & detail removal', () =>
     expect(data[zipPx]).toBeLessThan(60);
     expect(data[zipPx + 2]).toBeGreaterThan(45);
   });
+
+  test('never paints a black square on the upper back of a color-blocked raglan sweatshirt even without topUvLayout', () => {
+    const w = 160;
+    const h = 120;
+    const data = makeRgbaCanvas(w, h, [0, 0, 0, 0]);
+    const setPx = (x, y, r, g, b) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const o = (y * w + x) * 4;
+      data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255;
+    };
+
+    // Grey torso [44..116] x [10..110]
+    for (let y = 10; y <= 110; y++) {
+      for (let x = 44; x <= 116; x++) setPx(x, y, 86, 84, 82);
+    }
+    // Jet-black raglan sleeves merged in upper half (y=12..52) and separated below (y=53..105)
+    for (let y = 12; y <= 105; y++) {
+      const t = (y - 12) / 93;
+      const lx0 = Math.round(32 - t * 24);
+      const lx1 = y <= 52 ? Math.round(58 - ((y - 12) / 40) * 14) : Math.round(lx0 + 18);
+      for (let x = lx0; x <= lx1; x++) setPx(x, y, 12, 12, 14);
+      const rx1 = Math.round(128 + t * 24);
+      const rx0 = y <= 52 ? Math.round(102 + ((y - 12) / 40) * 14) : Math.round(rx1 - 18);
+      for (let x = rx0; x <= rx1; x++) setPx(x, y, 12, 12, 14);
+    }
+    // White sleeve stripe at y=26..28 on left sleeve
+    for (let y = 26; y <= 28; y++) {
+      for (let x = 24; x <= 48; x++) setPx(x, y, 248, 248, 250);
+    }
+    // Dark center zipper + red chest V-piping + bottom-right red/white logo
+    for (let y = 12; y <= 108; y++) setPx(80, y, 20, 20, 22);
+    for (let x = 52; x <= 108; x++) setPx(x, 38, 175, 24, 32);
+    for (let y = 92; y <= 99; y++) {
+      for (let x = 104; x <= 112; x++) setPx(x, y, 210, 34, 46);
+    }
+
+    synthesizeBackFabricData(data, w, h);
+
+    // Upper back center (80, 30) & upper-mid chest (70, 38) stay charcoal grey (NO pitch-black square!)
+    expect(data[(30 * w + 80) * 4]).toBeGreaterThan(64);
+    expect(data[(38 * w + 70) * 4]).toBeGreaterThan(64);
+    // Red chest piping removed
+    expect(data[(38 * w + 70) * 4] - data[(38 * w + 70) * 4 + 1]).toBeLessThan(18);
+    // Bottom-right corner logo removed on back
+    expect(data[(95 * w + 108) * 4] - data[(95 * w + 108) * 4 + 1]).toBeLessThan(18);
+    // White sleeve stripe & black lower sleeve remain intact
+    expect(data[(27 * w + 34) * 4]).toBeGreaterThan(220);
+    expect(data[(80 * w + 18) * 4]).toBeLessThan(28);
+  });
 });

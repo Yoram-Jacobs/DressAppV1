@@ -840,7 +840,7 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
 
     const fabricTile = options?.fabricTile || null;
     const topUvLayout = options?.topUvLayout || null;
-    synthesizeBackFabricData(imgData.data, W, H, fabricTile);
+    synthesizeBackFabricData(imgData.data, W, H, fabricTile, topUvLayout);
 
     // If a front button placket was detected on a uniform fabric garment, cleanly inpaint the
     // narrow vertical placket seam strip with the seamless 2D fabric tile so zero button rims,
@@ -887,16 +887,23 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
     }
 
     // Second-pass solid/heather cloth cleanup:
-    // On dark or solid garments (e.g. charcoal blazers, solid coats/shirts), front lapels,
-    // buttons, and pocket flaps have low absolute RGB delta and can survive flank-thresholding.
-    // Reconstruct ONLY the front-detail torso interior using the garment's true outer flank
-    // & sleeve cloth color + weave grain so sleeves, shoulders, and side seams match front 1:1.
-    if (!profile.preserveSurface) {
+    // On dark or solid garments (e.g. charcoal blazers, solid coats/shirts, raglan sweatshirts),
+    // front lapels, buttons, piping, and pocket flaps can survive flank-thresholding.
+    // Reconstruct ONLY the front-detail torso interior using the garment's true torso cloth color
+    // + weave grain (NEVER sampling contrasting color-blocked sleeves into torso color, and NEVER
+    // overwriting all-over patterned prints like floral dresses or plaid hoodies!).
+    if (!profile.preserveSurface && !fabricTile?.isPatterned) {
       const px = imgData.data;
-      const x0 = Math.floor(W * 0.22);
-      const x1 = Math.ceil(W * 0.78);
-      const y0 = Math.floor(H * 0.20);
-      const y1 = Math.ceil(H * 0.85);
+      const isColorBlocked = Boolean(topUvLayout?.isColorBlockedSleeves);
+      const trunkX0 = Number.isFinite(topUvLayout?.uTorsoL) ? Math.round(topUvLayout.uTorsoL * W) : Math.floor(W * 0.22);
+      const trunkX1 = Number.isFinite(topUvLayout?.uTorsoR) ? Math.round(topUvLayout.uTorsoR * W) : Math.ceil(W * 0.78);
+      const trunkSpan = Math.max(16, trunkX1 - trunkX0);
+      const wingRgb = Array.isArray(topUvLayout?.sleeveRgb) ? topUvLayout.sleeveRgb : null;
+      const layoutTorsoRgb = Array.isArray(topUvLayout?.torsoRgb) ? topUvLayout.torsoRgb : null;
+      const x0 = Math.max(0, trunkX0 + Math.floor(trunkSpan * 0.12));
+      const x1 = Math.min(W, trunkX1 - Math.floor(trunkSpan * 0.12));
+      const y0 = Math.floor(H * 0.28);
+      const y1 = Math.ceil(H * 0.84);
       const rSamples = [];
       const gSamples = [];
       const bSamples = [];
@@ -921,17 +928,23 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
           const s = arr.slice().sort((a, b) => a - b);
           return s[Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * q)))];
         };
-        const medR = median(rSamples);
-        const medG = median(gSamples);
-        const medB = median(bSamples);
+        const medR = layoutTorsoRgb ? layoutTorsoRgb[0] : median(rSamples);
+        const medG = layoutTorsoRgb ? layoutTorsoRgb[1] : median(gSamples);
+        const medB = layoutTorsoRgb ? layoutTorsoRgb[2] : median(bSamples);
         let madSum = 0;
         for (let k = 0; k < rSamples.length; k++) {
           madSum += Math.abs(rSamples[k] - medR) + Math.abs(gSamples[k] - medG) + Math.abs(bSamples[k] - medB);
         }
         const mad = madSum / (rSamples.length * 3);
+        const isContrastingSleeve = (r, g, b) => {
+          if (!isColorBlocked || !wingRgb) return false;
+          const dW = Math.hypot(r - wingRgb[0], g - wingRgb[1], b - wingRgb[2]);
+          const dT = Math.hypot(r - medR, g - medG, b - medB);
+          return dW < 46 && dW + 16 < dT;
+        };
         if (mad < 18) {
-          // Sample true base cloth color from clean outer flanks & sleeves in origData
-          // (avoiding deep dark inner-torso V-neck/placket shadows that bias center medians dark)
+          // Sample true base torso cloth color from clean outer torso flanks (and matching sleeves ONLY
+          // when sleeves are NOT color-blocked!), avoiding dark V-neck/placket shadows and contrasting sleeves.
           const flankR = [];
           const flankG = [];
           const flankB = [];
@@ -959,26 +972,33 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
             return merged;
           };
 
-          for (let cy = Math.floor(H * 0.14); cy < Math.floor(H * 0.85); cy += Math.max(1, Math.floor(H / 48))) {
+          for (let cy = Math.floor(H * 0.24); cy < Math.floor(H * 0.84); cy += Math.max(1, Math.floor(H / 48))) {
             const rowOff = cy * W * 4;
             const merged = collectRuns(origData, rowOff);
             for (const [rx0, rx1] of merged) {
               const sp = rx1 - rx0 + 1;
               if (sp < 12) continue;
               const isSleeve = merged.length > 1 && (rx1 < W * 0.38 || rx0 > W * 0.62);
+              if (isSleeve && isColorBlocked) continue;
+              const isWideMerged = !isSleeve && (rx0 < trunkX0 - W * 0.04 || rx1 > trunkX1 + W * 0.04);
+              const effL = isWideMerged ? Math.max(rx0, trunkX0) : rx0;
+              const effR = isWideMerged ? Math.min(rx1, trunkX1) : rx1;
+              const effSp = effR - effL + 1;
+              if (effSp < 12) continue;
               const sampleCols = isSleeve
-                ? [Math.floor(rx0 + sp * 0.3), Math.floor(rx0 + sp * 0.5), Math.floor(rx0 + sp * 0.7)]
-                : [Math.floor(rx0 + sp * 0.06), Math.floor(rx0 + sp * 0.11), Math.floor(rx0 + sp * 0.89), Math.floor(rx0 + sp * 0.94)];
+                ? [Math.floor(effL + effSp * 0.3), Math.floor(effL + effSp * 0.5), Math.floor(effL + effSp * 0.7)]
+                : [Math.floor(effL + effSp * 0.08), Math.floor(effL + effSp * 0.14), Math.floor(effL + effSp * 0.86), Math.floor(effL + effSp * 0.92)];
               for (const sx of sampleCols) {
                 const o = rowOff + sx * 4;
                 if (origData[o + 3] >= 200) {
                   const r = origData[o], g = origData[o + 1], b = origData[o + 2];
+                  if (isContrastingSleeve(r, g, b)) continue;
                   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
                   const chroma = Math.max(r, g, b) - Math.min(r, g, b);
                   const medLum = 0.299 * medR + 0.587 * medG + 0.114 * medB;
                   const isWhiteHalo = medLum < 150 && lum >= 205 && chroma <= 32;
                   const dMed = Math.abs(r - medR) + Math.abs(g - medG) + Math.abs(b - medB);
-                  if (!isWhiteHalo && dMed <= 140) {
+                  if (!isWhiteHalo && dMed <= (isColorBlocked ? 90 : 140)) {
                     flankR.push(r);
                     flankG.push(g);
                     flankB.push(b);
@@ -988,13 +1008,20 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
             }
           }
 
-          // Use 65th-percentile outer/sleeve tone so dark crease shadows don't turn gray cloth black
-          const refR = flankR.length >= 12 ? percentile(flankR, 0.65) : medR;
-          const refG = flankG.length >= 12 ? percentile(flankG, 0.65) : medG;
-          const refB = flankB.length >= 12 ? percentile(flankB, 0.65) : medB;
+          // Use 65th-percentile clean torso flank tone (or fabricTile meanRgb on color-blocked garments)
+          let refR = flankR.length >= 12 ? percentile(flankR, 0.65) : medR;
+          let refG = flankG.length >= 12 ? percentile(flankG, 0.65) : medG;
+          let refB = flankB.length >= 12 ? percentile(flankB, 0.65) : medB;
+          if (isColorBlocked && Array.isArray(fabricTile?.meanRgb)) {
+            const [tr, tg, tb] = fabricTile.meanRgb;
+            if (Math.hypot(tr - medR, tg - medG, tb - medB) <= 45) {
+              refR = tr; refG = tg; refB = tb;
+            }
+          }
           const refLum = 0.299 * refR + 0.587 * refG + 0.114 * refB;
 
           for (let cy = 0; cy < H; cy++) {
+            const vRel = cy / Math.max(1, H - 1);
             const rowOff = cy * W * 4;
             const merged = collectRuns(origData, rowOff);
             for (const [rx0, rx1] of merged) {
@@ -1002,7 +1029,7 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
               if (sp < 12) continue;
               const isSleeve = merged.length > 1 && (rx1 < W * 0.38 || rx0 > W * 0.62);
               if (isSleeve) {
-                // Sleeves never carry lapels/buttons/chest pockets — keep exact front sleeve color & texture
+                // Sleeves never carry lapels/buttons/chest pockets — keep exact front sleeve color & stripes
                 for (let cx = rx0; cx <= rx1; cx++) {
                   const o = rowOff + cx * 4;
                   px[o] = origData[o];
@@ -1012,10 +1039,76 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                 continue;
               }
 
-              // Reconstruct torso front-detail zone [tL .. tR], keeping outer arms/shoulders & side seams synced with origData
-              const tL = Math.max(rx0 + Math.floor(sp * 0.06), Math.floor(W * 0.23));
-              const tR = Math.min(rx1 - Math.floor(sp * 0.06), Math.ceil(W * 0.77));
-              if (tR <= tL + 4) continue;
+              // On color-blocked garments, preserve matching dark ribbed bottom hem (vRel >= 0.87)
+              if (isColorBlocked && vRel >= 0.87) {
+                let hemDark = 0, hemTot = 0;
+                for (let cx = Math.max(rx0, trunkX0); cx <= Math.min(rx1, trunkX1); cx += 2) {
+                  const o = rowOff + cx * 4;
+                  if (origData[o + 3] >= 160) {
+                    hemTot++;
+                    if (isContrastingSleeve(origData[o], origData[o + 1], origData[o + 2])) hemDark++;
+                  }
+                }
+                if (hemTot >= 6 && hemDark / hemTot >= 0.65) continue;
+              }
+
+              // Reconstruct torso front-detail zone [tL .. tR], keeping outer sleeves, white stripes & raglan seams pristine.
+              // On color-blocked tops, scan OUTWARD from the torso center until hitting >= 4 consecutive contrasting
+              // sleeve pixels — immune to outer AA fringes, white sleeve stripes, and narrow raglan top rows,
+              // while spanning the FULL clean torso width so bottom-right corner logos are 100% erased on the back!
+              let tL = isColorBlocked
+                ? Math.max(rx0, trunkX0)
+                : Math.max(rx0 + Math.floor(sp * 0.06), Math.floor(W * 0.23));
+              let tR = isColorBlocked
+                ? Math.min(rx1, trunkX1)
+                : Math.min(rx1 - Math.floor(sp * 0.06), Math.ceil(W * 0.77));
+              if (isColorBlocked) {
+                const xMidTorso = Math.round(
+                  Number.isFinite(topUvLayout?.uTorsoCenter) ? topUvLayout.uTorsoCenter * W : (trunkX0 + trunkX1) * 0.5
+                );
+                const centerClear = Math.max(5, Math.round(trunkSpan * 0.08));
+                const limL = Math.max(rx0, trunkX0);
+                const limR = Math.min(rx1, trunkX1);
+                const startL = Math.max(limL, Math.min(limR, xMidTorso - centerClear));
+                const startR = Math.max(limL, Math.min(limR, xMidTorso + centerClear));
+                const MIN_SLEEVE_RUN = 4;
+                tL = limL;
+                let runL = 0;
+                for (let cx = startL; cx >= limL; cx--) {
+                  const o = rowOff + cx * 4;
+                  if (origData[o + 3] < 96 || isContrastingSleeve(origData[o], origData[o + 1], origData[o + 2])) {
+                    runL++;
+                    if (runL >= MIN_SLEEVE_RUN) { tL = cx + MIN_SLEEVE_RUN; break; }
+                  } else {
+                    runL = 0;
+                  }
+                }
+                tR = limR;
+                let runR = 0;
+                for (let cx = startR; cx <= limR; cx++) {
+                  const o = rowOff + cx * 4;
+                  if (origData[o + 3] < 96 || isContrastingSleeve(origData[o], origData[o + 1], origData[o + 2])) {
+                    runR++;
+                    if (runR >= MIN_SLEEVE_RUN) { tR = cx - MIN_SLEEVE_RUN; break; }
+                  } else {
+                    runR = 0;
+                  }
+                }
+                // Restore outer sleeve/raglan/white-stripe pixels outside [tL..tR] cleanly from origData
+                for (let cx = rx0; cx < tL; cx++) {
+                  const o = rowOff + cx * 4;
+                  if (origData[o + 3] >= 120) {
+                    px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                  }
+                }
+                for (let cx = tR + 1; cx <= rx1; cx++) {
+                  const o = rowOff + cx * 4;
+                  if (origData[o + 3] >= 120) {
+                    px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                  }
+                }
+              }
+              if (tR <= tL + 6) continue;
 
               const sampleSideFlank = (a, b) => {
                 let sR = 0, sG = 0, sB = 0, sN = 0;
@@ -1023,8 +1116,9 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                 for (let sx = Math.max(rx0, a); sx <= Math.min(rx1, b); sx++) {
                   const o = rowOff + sx * 4;
                   if (origData[o + 3] >= 180) {
+                    if (isContrastingSleeve(origData[o], origData[o + 1], origData[o + 2])) continue;
                     const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
-                    if (dRef <= 120) {
+                    if (dRef <= (isColorBlocked ? 75 : 120)) {
                       sR += origData[o]; sG += origData[o + 1]; sB += origData[o + 2]; sN++;
                       samples.push([origData[o], origData[o + 1], origData[o + 2]]);
                     }
@@ -1033,7 +1127,6 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                 if (sN < 2) return { col: [refR, refG, refB], rawMean: [refR, refG, refB], samples: [] };
                 const mR = sR / sN, mG = sG / sN, mB = sB / sN;
                 const mLum = 0.299 * mR + 0.587 * mG + 0.114 * mB;
-                // Anchor flank strongly to consistent outer/sleeve cloth tone so chest, waist, and sleeves match uniformly
                 const refW = mLum < refLum - 6 ? 0.85 : 0.72;
                 return {
                   col: [mR * (1 - refW) + refR * refW, mG * (1 - refW) + refG * refW, mB * (1 - refW) + refB * refW],
@@ -1042,12 +1135,17 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                 };
               };
 
-              const fL = sampleSideFlank(tL - Math.max(6, Math.floor(sp * 0.10)), tL);
-              const fR = sampleSideFlank(tR, tR + Math.max(6, Math.floor(sp * 0.10)));
+              const flankSpanW = Math.max(6, Math.floor((tR - tL) * 0.12));
+              const fL = isColorBlocked
+                ? sampleSideFlank(tL, tL + flankSpanW)
+                : sampleSideFlank(tL - Math.max(6, Math.floor(sp * 0.10)), tL);
+              const fR = isColorBlocked
+                ? sampleSideFlank(tR - flankSpanW, tR)
+                : sampleSideFlank(tR, tR + Math.max(6, Math.floor(sp * 0.10)));
               const grainPool = [...fL.samples, ...fR.samples];
-              const feather = Math.max(4, Math.floor((tR - tL) * 0.08));
+              const feather = isColorBlocked ? 2 : Math.max(4, Math.floor((tR - tL) * 0.08));
 
-              for (let cx = Math.max(rx0, tL - feather); cx <= Math.min(rx1, tR + feather); cx++) {
+              for (let cx = Math.max(rx0, tL - (isColorBlocked ? 0 : feather)); cx <= Math.min(rx1, tR + (isColorBlocked ? 0 : feather)); cx++) {
                 const o = rowOff + cx * 4;
                 if (px[o + 3] < 96) continue;
                 const t = (cx - tL) / Math.max(1, tR - tL);
@@ -1069,8 +1167,10 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                 const synB = bB + weave;
 
                 let blend = 1;
-                if (cx < tL) blend = 1 - (tL - cx) / (feather + 1);
-                else if (cx > tR) blend = 1 - (cx - tR) / (feather + 1);
+                if (!isColorBlocked) {
+                  if (cx < tL) blend = 1 - (tL - cx) / (feather + 1);
+                  else if (cx > tR) blend = 1 - (cx - tR) / (feather + 1);
+                }
 
                 // Keep outer shoulder/sleeve/arm pixels pristine outside front-detail core
                 const baseO = origData[o + 3] >= 120 ? origData : px;
@@ -1080,21 +1180,23 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
               }
 
               // Restore clean outer arms/flanks from origData when outer pixels were dimmed by Pass 1
-              for (let cx = rx0; cx < Math.max(rx0, tL - feather); cx++) {
-                const o = rowOff + cx * 4;
-                if (origData[o + 3] >= 120) {
-                  const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
-                  if (dRef <= 120) {
-                    px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+              if (!isColorBlocked) {
+                for (let cx = rx0; cx < Math.max(rx0, tL - feather); cx++) {
+                  const o = rowOff + cx * 4;
+                  if (origData[o + 3] >= 120) {
+                    const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
+                    if (dRef <= 120) {
+                      px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                    }
                   }
                 }
-              }
-              for (let cx = Math.min(rx1, tR + feather) + 1; cx <= rx1; cx++) {
-                const o = rowOff + cx * 4;
-                if (origData[o + 3] >= 120) {
-                  const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
-                  if (dRef <= 120) {
-                    px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                for (let cx = Math.min(rx1, tR + feather) + 1; cx <= rx1; cx++) {
+                  const o = rowOff + cx * 4;
+                  if (origData[o + 3] >= 120) {
+                    const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
+                    if (dRef <= 120) {
+                      px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                    }
                   }
                 }
               }
@@ -1339,6 +1441,16 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
         if (lum >= 115 && lum - coreLum >= 58 && chroma <= 42) {
+          // Protect genuine white sleeve stripes/cuffs/trims touching the silhouette edge:
+          // if >= 5 neighboring opaque pixels in a 5x5 window are also bright, keep intact!
+          let brightNbrs = 0;
+          for (let ny = Math.max(0, y - 2); ny <= Math.min(h - 1, y + 2); ny++) {
+            for (let nx = Math.max(0, x - 2); nx <= Math.min(w - 1, x + 2); nx++) {
+              const np = ny * w + nx;
+              if (rgba[np * 4 + 3] >= 180 && lumAt(np) >= 165) brightNbrs++;
+            }
+          }
+          if (brightNbrs >= 5) continue;
           const inDx = bgL && !bgR ? 4 : (bgR && !bgL ? -4 : 0);
           const inDy = bgU && !bgD ? 4 : (bgD && !bgU ? -4 : 0);
           const ix = Math.max(0, Math.min(w - 1, x + inDx));
@@ -1354,7 +1466,8 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
     for (let k = 0; k < toZero.length; k++) rgba[toZero[k]] = 0;
   }
 
-  // 2. Heal narrow 1-3px enclosed bright white hairlines sandwiched inside dark sleeve/slit regions
+  // 2. Heal narrow 1-2px enclosed bright white hairlines sandwiched inside dark lower cuff/slit regions
+  // while strictly preserving genuine 2-4px twin/triple diagonal or upper-arm white garment stripes!
   const darkCap = coreLum + 40;
   const isBrightNeutral = (p) => {
     const o = p * 4;
@@ -1366,32 +1479,40 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
   };
   const isDarkOpaque = (p) => rgba[p * 4 + 3] >= 180 && lumAt(p) <= darkCap;
 
-  // Horizontal bright hairlines <= 3px tall (e.g. sleeve cuff crease / slit remnant) in sleeves or lower hem
+  // Horizontal bright hairlines <= 2px tall only in lower cuff/hem crease zone (y >= 72% height)
+  // and NEVER if another bright stripe runs parallel within 3..18px vertically (paired sleeve stripes!).
   for (let x = 0; x < w; x++) {
-    const inSleeveCol = x < w * 0.34 || x > w * 0.66;
-    for (let y = 3; y < h - 3; y++) {
-      if (!inSleeveCol && y < h * 0.80) continue;
+    for (let y = Math.max(3, Math.floor(h * 0.72)); y < h - 3; y++) {
       if (!isBrightNeutral(y * w + x)) continue;
       let y1 = y;
       while (y1 + 1 < h - 3 && y1 - y < 4 && isBrightNeutral((y1 + 1) * w + x)) y1++;
       const thick = y1 - y + 1;
-      if (thick <= 3 && isDarkOpaque((y - 2) * w + x) && isDarkOpaque((y1 + 2) * w + x)) {
-        const tO = ((y - 2) * w + x) * 4;
-        const bO = ((y1 + 2) * w + x) * 4;
-        const mr = Math.round((rgba[tO] + rgba[bO]) * 0.5);
-        const mg = Math.round((rgba[tO + 1] + rgba[bO + 1]) * 0.5);
-        const mb = Math.round((rgba[tO + 2] + rgba[bO + 2]) * 0.5);
-        for (let yy = y; yy <= y1; yy++) {
-          const o = (yy * w + x) * 4;
-          rgba[o] = mr; rgba[o + 1] = mg; rgba[o + 2] = mb;
+      if (thick <= 2 && isDarkOpaque((y - 2) * w + x) && isDarkOpaque((y1 + 2) * w + x)) {
+        let hasParallelStripe = false;
+        for (let dy = 3; dy <= 18; dy++) {
+          if ((y - dy >= 0 && isBrightNeutral((y - dy) * w + x)) || (y1 + dy < h && isBrightNeutral((y1 + dy) * w + x))) {
+            hasParallelStripe = true;
+            break;
+          }
+        }
+        if (!hasParallelStripe) {
+          const tO = ((y - 2) * w + x) * 4;
+          const bO = ((y1 + 2) * w + x) * 4;
+          const mr = Math.round((rgba[tO] + rgba[bO]) * 0.5);
+          const mg = Math.round((rgba[tO + 1] + rgba[bO + 1]) * 0.5);
+          const mb = Math.round((rgba[tO + 2] + rgba[bO + 2]) * 0.5);
+          for (let yy = y; yy <= y1; yy++) {
+            const o = (yy * w + x) * 4;
+            rgba[o] = mr; rgba[o + 1] = mg; rgba[o + 2] = mb;
+          }
         }
       }
       y = y1;
     }
   }
 
-  // Vertical bright hairlines <= 3px wide along sleeve-to-torso slit boundaries
-  for (let y = 0; y < h; y++) {
+  // Vertical bright hairlines <= 2px wide along sleeve-to-torso slit boundaries (strictly below upper-arm stripe zone y >= 36%)
+  for (let y = Math.floor(h * 0.36); y < h; y++) {
     const row = y * w;
     for (let x = 3; x < w - 3; x++) {
       const inSlitZone = (x >= w * 0.16 && x <= w * 0.40) || (x >= w * 0.60 && x <= w * 0.84);
@@ -1399,15 +1520,24 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
       let x1 = x;
       while (x1 + 1 < w - 3 && x1 - x < 4 && isBrightNeutral(row + x1 + 1)) x1++;
       const thick = x1 - x + 1;
-      if (thick <= 3 && isDarkOpaque(row + x - 2) && isDarkOpaque(row + x1 + 2)) {
-        const lO = (row + x - 2) * 4;
-        const rO = (row + x1 + 2) * 4;
-        const mr = Math.round((rgba[lO] + rgba[rO]) * 0.5);
-        const mg = Math.round((rgba[lO + 1] + rgba[rO + 1]) * 0.5);
-        const mb = Math.round((rgba[lO + 2] + rgba[rO + 2]) * 0.5);
-        for (let xx = x; xx <= x1; xx++) {
-          const o = (row + xx) * 4;
-          rgba[o] = mr; rgba[o + 1] = mg; rgba[o + 2] = mb;
+      if (thick <= 2 && isDarkOpaque(row + x - 2) && isDarkOpaque(row + x1 + 2)) {
+        let hasParallelStripe = false;
+        for (let dx = 3; dx <= 18; dx++) {
+          if ((x - dx >= 0 && isBrightNeutral(row + x - dx)) || (x1 + dx < w && isBrightNeutral(row + x1 + dx))) {
+            hasParallelStripe = true;
+            break;
+          }
+        }
+        if (!hasParallelStripe) {
+          const lO = (row + x - 2) * 4;
+          const rO = (row + x1 + 2) * 4;
+          const mr = Math.round((rgba[lO] + rgba[rO]) * 0.5);
+          const mg = Math.round((rgba[lO + 1] + rgba[rO + 1]) * 0.5);
+          const mb = Math.round((rgba[lO + 2] + rgba[rO + 2]) * 0.5);
+          for (let xx = x; xx <= x1; xx++) {
+            const o = (row + xx) * 4;
+            rgba[o] = mr; rgba[o + 1] = mg; rgba[o + 2] = mb;
+          }
         }
       }
       x = x1;
@@ -1809,6 +1939,11 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
   const refLum = trimN > 0 ? trimLumSum / trimN : (0.299 * refR + 0.587 * refG + 0.114 * refB);
   const darkOutlierLum = Math.max(p05Lum - 8, refLum >= 36 ? refLum * 0.45 : -1);
   const brightOutlierLum = p95Lum + 18;
+  // Also measure color-distance spread so iso-luminant colored piping/logos (e.g. red V-chevron
+  // piping on charcoal grey) are rejected from clean fabric swatch candidates!
+  const coreColorDists = coreR.map((r, i) => Math.hypot(r - refR, coreG[i] - refG, coreB[i] - refB));
+  const p92ColorDist = pickQ(coreColorDists, 0.92);
+  const colorOutlierDist = Math.max(54, p92ColorDist * 1.25 + 16);
 
   let hasUniformFabric = true;
   if (upperR.length >= 8 && lowerR.length >= 8) {
@@ -1883,7 +2018,8 @@ export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, domi
           const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
           sumR += r; sumG += g; sumB += b;
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-          if (lum < darkOutlierLum || lum > brightOutlierLum) outlierCnt++;
+          const colorDist = Math.hypot(r - refR, g - refG, b - refB);
+          if (lum < darkOutlierLum || lum > brightOutlierLum || colorDist > colorOutlierDist) outlierCnt++;
           const bx = Math.min(2, Math.floor((px * 3) / rawW));
           const bIdx = by * 3 + bx;
           blkLum[bIdx] += lum;
@@ -2197,6 +2333,13 @@ export function resolveFabricTileInfo({
   if (!fabricTileMeta) return null;
   if (!['top', 'outerwear', 'dress'].includes(rawSlot)) return null;
   const hasSleeveBand = Boolean(topUvLayout?.left?.hasBand || topUvLayout?.right?.hasBand);
+  const hasSleeveDetail = Boolean(
+    topUvLayout?.hasSleeveDetail ||
+    topUvLayout?.left?.hasDetail ||
+    topUvLayout?.right?.hasDetail
+  );
+  const isColorBlockedSleeves = Boolean(topUvLayout?.isColorBlockedSleeves);
+  const hasHangingSleeves = Boolean(topUvLayout?.hasHangingSleeves);
   const ySpan = Math.max(
     0.25,
     (shellFit?.yTop ?? (isMale ? 1.515 : 1.455)) - (shellFit?.yBottom ?? (isMale ? 0.50 : 0.46))
@@ -2217,16 +2360,31 @@ export function resolveFabricTileInfo({
     Math.min(0.45, (fabricTileMeta.tileV * ySpan) / vSpan)
   );
   const allowTile = Boolean(fabricTileMeta.hasUniformFabric);
+  const isPatterned = Boolean(fabricTileMeta.isPatterned);
+  // Keep Group 2 isotropic side flanks on patterned or hanging-sleeve garments (Sherwani, plaid hoodies),
+  // but disable on solid color-blocked raglan garments so side seams wrap continuously across raglan
+  // shoulders & ribbed bottom hems without inserting a vertical grey divider strip!
+  const applyToSides = allowTile && (!isColorBlockedSleeves || isPatterned || hasHangingSleeves);
+  // For uniform all-over patterned garments without color-blocked sleeves (Sherwani, plaid hoodies,
+  // floral dresses), ALWAYS use isotropic fabricTile on sleeves so repeating patterns never warp and
+  // unilateral wrist-cuff cutout artifacts never bleed onto 3D sleeves!
+  const isUniformPatternedSleeves = isPatterned && !isColorBlockedSleeves;
+  const applyToSleeves =
+    allowTile &&
+    (isUniformPatternedSleeves || (!hasSleeveBand && !hasSleeveDetail && !isColorBlockedSleeves));
   return {
-    enabled: allowTile,
+    enabled: allowTile && (applyToSides || applyToSleeves),
     tileU: fabricTileMeta.tileU,
     tileV: fabricTileMeta.tileV,
     tileWidthM,
     tileHeightM,
     hasUniformFabric: allowTile,
-    isPatterned: Boolean(fabricTileMeta.isPatterned),
-    applyToSides: allowTile,
-    applyToSleeves: allowTile && !hasSleeveBand,
+    isPatterned,
+    hasSleeveBand,
+    hasSleeveDetail,
+    isColorBlockedSleeves,
+    applyToSides,
+    applyToSleeves,
   };
 }
 
@@ -2248,9 +2406,17 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
   const separatedTrunkRows = [];
   const lowerHemTrunkRows = [];
   const allWaistRows = [];
+  const leftGaps = [];
+  const rightGaps = [];
   const holeBridgeMax = Math.max(2, Math.floor(w * 0.015));
   const minRunSpan = Math.max(4, Math.floor(w * 0.08));
-  for (let y = waistY0; y < waistY1; y++) {
+  const rowMinX = new Int32Array(h).fill(-1);
+  const rowMaxX = new Int32Array(h).fill(-1);
+  const leftSepRunsByY = new Array(h).fill(null);
+  const rightSepRunsByY = new Array(h).fill(null);
+  const midX = w * 0.5;
+
+  for (let y = 0; y < h; y++) {
     const row = y * w;
     const rawRuns = [];
     let inR = false;
@@ -2264,6 +2430,9 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       }
     }
     if (inR) rawRuns.push([rStart, w - 1]);
+    if (!rawRuns.length) continue;
+    rowMinX[y] = rawRuns[0][0];
+    rowMaxX[y] = rawRuns[rawRuns.length - 1][1];
 
     // Merge tiny interior pinholes without bridging across underarm sleeve gaps
     const runs = [];
@@ -2277,29 +2446,42 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
 
     // Pick the central trunk run (covering/closest to image center x = 0.5 * w)
     let best = sigRuns[0];
+    let bestIdx = 0;
     let bestScore = Infinity;
-    const midX = w * 0.5;
-    for (const [a, b] of sigRuns) {
+    for (let ri = 0; ri < sigRuns.length; ri++) {
+      const [a, b] = sigRuns[ri];
       const containsMid = a <= midX && b >= midX;
       const dist = containsMid ? 0 : Math.min(Math.abs(a - midX), Math.abs(b - midX));
       const score = containsMid ? Math.abs((a + b) * 0.5 - midX) * 0.25 : 1000 + dist;
       if (score < bestScore) {
         bestScore = score;
         best = [a, b];
+        bestIdx = ri;
       }
     }
     const crossesCenter = best[0] <= midX + w * 0.08 && best[1] >= midX - w * 0.08;
-    if (sigRuns.length >= 3 && crossesCenter) {
-      threeRunTrunkRows.push(best);
-      separatedTrunkRows.push(best);
-    } else if (sigRuns.length === 2 && crossesCenter) {
-      const other = sigRuns[0][0] === best[0] && sigRuns[0][1] === best[1] ? sigRuns[1] : sigRuns[0];
-      twoRunTrunkRows.push({ trunk: best, wingOnRight: other[0] > best[1] });
-      separatedTrunkRows.push(best);
-    } else if (sigRuns.length === 1 && y >= Math.floor(h * 0.66) && crossesCenter) {
-      lowerHemTrunkRows.push(best);
+    const strictlyContainsMid = best[0] <= midX && best[1] >= midX;
+    // Only record separated sleeve runs below the neckline scoop where a real central trunk spans midX
+    // (never mistake the right half of a split crew/V-neck collar at y < 24% for a separated right sleeve!)
+    if (strictlyContainsMid && y >= waistY0 && sigRuns.length >= 2) {
+      if (bestIdx > 0) leftSepRunsByY[y] = sigRuns[0];
+      if (bestIdx < sigRuns.length - 1) rightSepRunsByY[y] = sigRuns[sigRuns.length - 1];
     }
-    if (y >= Math.floor(h * 0.55)) allWaistRows.push(best);
+    if (y >= waistY0 && y < waistY1) {
+      if (sigRuns.length >= 3 && crossesCenter) {
+        threeRunTrunkRows.push(best);
+        separatedTrunkRows.push(best);
+        if (bestIdx > 0) leftGaps.push((best[0] - sigRuns[bestIdx - 1][1]) / w);
+        if (bestIdx < sigRuns.length - 1) rightGaps.push((sigRuns[bestIdx + 1][0] - best[1]) / w);
+      } else if (sigRuns.length === 2 && crossesCenter) {
+        const other = bestIdx === 0 ? sigRuns[1] : sigRuns[0];
+        twoRunTrunkRows.push({ trunk: best, wingOnRight: other[0] > best[1] });
+        separatedTrunkRows.push(best);
+      } else if (sigRuns.length === 1 && y >= Math.floor(h * 0.66) && crossesCenter) {
+        lowerHemTrunkRows.push(best);
+      }
+      if (y >= Math.floor(h * 0.55)) allWaistRows.push(best);
+    }
   }
 
   const pickPct = (arr, q) => arr[Math.max(0, Math.min(arr.length - 1, Math.floor((arr.length - 1) * q)))];
@@ -2307,11 +2489,14 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
   let uTorsoR;
 
   if (threeRunTrunkRows.length >= 4) {
-    // Both left & right hanging sleeves are cleanly detached -> purest trunk bounds
+    // Both left & right sleeves are cleanly detached -> purest trunk bounds
     const ls = threeRunTrunkRows.map((r) => r[0]).sort((a, b) => a - b);
     const rs = threeRunTrunkRows.map((r) => r[1]).sort((a, b) => a - b);
-    uTorsoL = pickPct(ls, 0.60) / w;
-    uTorsoR = pickPct(rs, 0.40) / w;
+    const wideLeft = leftGaps.length >= 4 && pickPct(leftGaps.slice().sort((a, b) => a - b), 0.75) >= 0.032;
+    const wideRight = rightGaps.length >= 4 && pickPct(rightGaps.slice().sort((a, b) => a - b), 0.75) >= 0.032;
+    const useSpreadQuantile = wideLeft && wideRight && (w / Math.max(1, h)) >= 0.72;
+    uTorsoL = pickPct(ls, useSpreadQuantile ? 0.50 : 0.60) / w;
+    uTorsoR = pickPct(rs, useSpreadQuantile ? 0.50 : 0.40) / w;
   } else if (twoRunTrunkRows.length >= 4) {
     // Only one sleeve separated: check against lower-hem single-run rows so a merged opposite sleeve
     // never pulls uTorsoL/uTorsoR outward and shifts center buttons sideways!
@@ -2349,30 +2534,157 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
   }
   const xSeamL = Math.round(uTorsoL * w);
   const xSeamR = Math.round(uTorsoR * w);
-
-  // Detect true front placket / button centerline so front buttons align dead-center at x = 0.
-  // Inset front-face half-span cleanly (~78% of rawHalfSpan) because Group 2 seamlessly wraps the
-  // outer lateral flanks (|cosMid| < 0.42); this preserves front buttons, lapels, and chest pockets
-  // while strictly excluding outer-edge hanging-sleeve cuffs, shadows, and white-stripe cutout artifacts.
-  const placket = detectFrontPlacketCenter(rgba, w, h, uTorsoL, uTorsoR);
-  const uSilMid = (uTorsoL + uTorsoR) * 0.5;
-  const uTorsoCenter = placket ? placket.uCenter : uSilMid;
-  const rawHalfSpan = Math.min(uTorsoCenter - uTorsoL, uTorsoR - uTorsoCenter);
-  const uTorsoHalf = Math.max(0.10, Math.min(0.40, rawHalfSpan * 0.78));
-  const placketDetected = Boolean(placket);
+  const trunkWPx = Math.max(12, xSeamR - xSeamL);
 
   let xMin = w;
   let xMax = -1;
   for (let y = 0; y < h; y++) {
+    if (rowMinX[y] >= 0 && rowMinX[y] < xMin) xMin = rowMinX[y];
+    if (rowMaxX[y] > xMax) xMax = rowMaxX[y];
+  }
+  if (xMax <= xMin) return null;
+
+  const hasLeftWingExt = (xSeamL - xMin) > w * 0.06;
+  const hasRightWingExt = (xMax - xSeamR) > w * 0.06;
+  const aspectRatio = w / Math.max(1, h);
+  const hasSpreadOutWings =
+    aspectRatio >= 0.92 &&
+    threeRunTrunkRows.length >= 4 &&
+    (xSeamL - xMin) >= w * 0.14 &&
+    (xMax - xSeamR) >= w * 0.10;
+  const hasMergedSleeveSide =
+    !hasSpreadOutWings &&
+    twoRunTrunkRows.length >= 4 &&
+    threeRunTrunkRows.length < twoRunTrunkRows.length;
+  const p75GapL = leftGaps.length ? pickPct(leftGaps.slice().sort((a, b) => a - b), 0.75) : 0;
+  const p75GapR = rightGaps.length ? pickPct(rightGaps.slice().sort((a, b) => a - b), 0.75) : 0;
+  const hasWideBothBays =
+    hasSpreadOutWings ||
+    (leftGaps.length >= 4 && rightGaps.length >= 4 && p75GapL >= 0.032 && p75GapR >= 0.032);
+  const isShortSleeveOrSleeveless = !hasMergedSleeveSide && threeRunTrunkRows.length < 4 && lowerHemTrunkRows.length >= 8;
+  const hasHangingSleeves =
+    (hasLeftWingExt || hasRightWingExt) &&
+    (hasMergedSleeveSide || aspectRatio < 0.72 || (!isShortSleeveOrSleeveless && !hasWideBothBays));
+
+  // Detect true front placket / button centerline so front buttons align dead-center at x = 0.
+  // Keep tight 78% cuff-avoidance inset ONLY when hanging sleeves hug/merge with the lower trunk
+  // (e.g. Sherwani). On clean spread-sleeve tops/sweatshirts/tees, preserve 94% of clean trunk width
+  // so bottom-corner logos, side pockets, and raglan shoulder panels stay 100% visible!
+  const placket = detectFrontPlacketCenter(rgba, w, h, uTorsoL, uTorsoR);
+  const uSilMid = (uTorsoL + uTorsoR) * 0.5;
+  const uTorsoCenter = placket ? placket.uCenter : uSilMid;
+  const rawHalfSpan = Math.min(uTorsoCenter - uTorsoL, uTorsoR - uTorsoCenter);
+  const uTorsoHalf = hasHangingSleeves
+    ? Math.max(0.10, Math.min(0.40, rawHalfSpan * 0.78))
+    : Math.max(0.10, Math.min(0.46, rawHalfSpan * 0.94));
+  const placketDetected = Boolean(placket);
+
+  // Measure clean opaque torso vertical span (vTorsoTop .. vTorsoBot) so collars & bottom hems/logos stay unclipped
+  const xCenterPx = Math.max(0, Math.min(w - 1, Math.round(uTorsoCenter * w)));
+  let yTorsoTopPx = h - 1;
+  let yTorsoBotPx = 0;
+  const vScanL = Math.max(xSeamL, xCenterPx - Math.floor(trunkWPx * 0.22));
+  const vScanR = Math.min(xSeamR, xCenterPx + Math.floor(trunkWPx * 0.22));
+  for (let y = 0; y < h; y++) {
     const row = y * w;
-    for (let x = 0; x < w; x++) {
-      if (rgba[(row + x) * 4 + 3] >= 150) {
-        if (x < xMin) xMin = x;
-        if (x > xMax) xMax = x;
+    let op = 0;
+    for (let x = vScanL; x <= vScanR; x += 2) {
+      if (rgba[(row + x) * 4 + 3] >= 160) op++;
+    }
+    if (op >= Math.max(2, Math.floor((vScanR - vScanL) * 0.18))) {
+      if (y < yTorsoTopPx) yTorsoTopPx = y;
+      if (y > yTorsoBotPx) yTorsoBotPx = y;
+    }
+  }
+  if (yTorsoBotPx <= yTorsoTopPx) {
+    yTorsoTopPx = Math.floor(h * 0.04);
+    yTorsoBotPx = Math.floor(h * 0.96);
+  }
+  const vTorsoTop = Math.max(0.75, Math.min(0.98, 1.0 - (yTorsoTopPx + Math.max(1, h * 0.015)) / h));
+  const vTorsoBot = Math.max(0.02, Math.min(0.25, 1.0 - (yTorsoBotPx - Math.max(1, h * 0.015)) / h));
+
+  // Measure clean interior torso RGB + palette vs left & right sleeve wing RGB to detect
+  // color-blocked / raglan sleeves (e.g. black raglan sleeves on a charcoal-grey sweatshirt).
+  const torsoR = [], torsoG = [], torsoB = [];
+  const torsoPalette = [];
+  const tPadX = Math.max(3, Math.floor(trunkWPx * 0.14));
+  const tPlackPad = Math.max(3, Math.floor(trunkWPx * 0.10));
+  const cStepY = Math.max(1, Math.floor(h / 42));
+  const cStepX = Math.max(1, Math.floor(w / 48));
+  for (let y = Math.floor(h * 0.26); y < Math.floor(h * 0.84); y += cStepY) {
+    const row = y * w;
+    for (let x = xSeamL + tPadX; x <= xSeamR - tPadX; x += cStepX) {
+      if (Math.abs(x - xCenterPx) < tPlackPad && trunkWPx >= 36) continue;
+      const o = (row + x) * 4;
+      if (rgba[o + 3] >= 185) {
+        torsoR.push(rgba[o]); torsoG.push(rgba[o + 1]); torsoB.push(rgba[o + 2]);
       }
     }
   }
-  if (xMax <= xMin) return null;
+  const medArr = (arr) => {
+    const s = arr.slice().sort((a, b) => a - b);
+    return s[Math.floor(s.length / 2)];
+  };
+  const torsoRgb = torsoR.length >= 10
+    ? [medArr(torsoR), medArr(torsoG), medArr(torsoB)]
+    : null;
+  let torsoBrightCnt = 0;
+  for (let i = 0; i < torsoR.length; i++) {
+    if (0.299 * torsoR[i] + 0.587 * torsoG[i] + 0.114 * torsoB[i] >= 175) torsoBrightCnt++;
+  }
+  const torsoBrightFrac = torsoR.length > 0 ? torsoBrightCnt / torsoR.length : 0;
+  if (torsoR.length >= 8) {
+    const pStep = Math.max(1, Math.floor(torsoR.length / 48));
+    for (let i = 0; i < torsoR.length; i += pStep) {
+      torsoPalette.push([torsoR[i], torsoG[i], torsoB[i]]);
+    }
+  }
+  const distToTorsoPalette = (r, g, b) => {
+    if (!torsoPalette.length) return 0;
+    let best = Infinity;
+    for (let i = 0; i < torsoPalette.length; i++) {
+      const p = torsoPalette[i];
+      const d = Math.hypot(r - p[0], g - p[1], b - p[2]);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+
+  const sampleWingRgb = (side) => {
+    const sR = [], sG = [], sB = [];
+    const pad = Math.max(2, Math.floor(w * 0.015));
+    const x0 = side < 0 ? xMin : Math.min(w - 1, xSeamR + pad);
+    const x1 = side < 0 ? Math.max(0, xSeamL - pad) : xMax;
+    if (x1 <= x0 + 2) return null;
+    for (let y = Math.floor(h * 0.14); y < Math.floor(h * 0.90); y += cStepY) {
+      const row = y * w;
+      for (let x = x0; x <= x1; x += cStepX) {
+        const o = (row + x) * 4;
+        if (rgba[o + 3] >= 185) {
+          sR.push(rgba[o]); sG.push(rgba[o + 1]); sB.push(rgba[o + 2]);
+        }
+      }
+    }
+    if (sR.length < 8) return null;
+    return [medArr(sR), medArr(sG), medArr(sB)];
+  };
+  const leftWingRgb = hasLeftWingExt ? sampleWingRgb(-1) : null;
+  const rightWingRgb = hasRightWingExt ? sampleWingRgb(1) : null;
+  const sleeveRgb = leftWingRgb && rightWingRgb
+    ? [
+        Math.round((leftWingRgb[0] + rightWingRgb[0]) * 0.5),
+        Math.round((leftWingRgb[1] + rightWingRgb[1]) * 0.5),
+        Math.round((leftWingRgb[2] + rightWingRgb[2]) * 0.5),
+      ]
+    : (leftWingRgb || rightWingRgb);
+  const diffLeft = torsoRgb && leftWingRgb
+    ? Math.hypot(leftWingRgb[0] - torsoRgb[0], leftWingRgb[1] - torsoRgb[1], leftWingRgb[2] - torsoRgb[2])
+    : 0;
+  const diffRight = torsoRgb && rightWingRgb
+    ? Math.hypot(rightWingRgb[0] - torsoRgb[0], rightWingRgb[1] - torsoRgb[1], rightWingRgb[2] - torsoRgb[2])
+    : 0;
+  const sleeveTorsoColorDiff = Math.max(diffLeft, diffRight);
+  const isColorBlockedSleeves = Boolean(torsoRgb && sleeveRgb && sleeveTorsoColorDiff >= 36);
 
   const interpArr = (arr, t) => {
     const idx = Math.max(0, Math.min(arr.length - 1, t * (arr.length - 1)));
@@ -2382,7 +2694,356 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     return arr[i0] * (1 - f) + arr[i1] * f;
   };
 
-  const traceWing = (xStart, xEnd, step) => {
+  const clamp01 = (val, lo, hi) => Math.max(lo, Math.min(hi, val));
+
+  const buildWingAxisAndDetail = (side, colTrimmed, wingMedRgb) => {
+    const sepArr = side < 0 ? leftSepRunsByY : rightSepRunsByY;
+    const otherSepArr = side < 0 ? rightSepRunsByY : leftSepRunsByY;
+    const sepRows = [];
+    let otherFirstY = h, otherLastY = -1;
+    for (let y = 0; y < h; y++) {
+      if (sepArr[y]) sepRows.push({ y, x0: sepArr[y][0], x1: sepArr[y][1] });
+      if (otherSepArr[y]) {
+        if (y < otherFirstY) otherFirstY = y;
+        if (y > otherLastY) otherLastY = y;
+      }
+    }
+    const isTorsoMatchPx = (r, g, b) => {
+      if (!isColorBlockedSleeves || !torsoRgb || !wingMedRgb) return false;
+      const dT = Math.hypot(r - torsoRgb[0], g - torsoRgb[1], b - torsoRgb[2]);
+      const dW = Math.hypot(r - wingMedRgb[0], g - wingMedRgb[1], b - wingMedRgb[2]);
+      return dT < 50 && dT + 14 < dW;
+    };
+    const isWingClothPx = (r, g, b) => {
+      if (!wingMedRgb) return false;
+      const dW = Math.hypot(r - wingMedRgb[0], g - wingMedRgb[1], b - wingMedRgb[2]);
+      const dT = torsoRgb ? Math.hypot(r - torsoRgb[0], g - torsoRgb[1], b - torsoRgb[2]) : 999;
+      return dW < 52 && dW + 12 < dT;
+    };
+
+    const sepVertSpan = sepRows.length >= 2 ? (sepRows[sepRows.length - 1].y - sepRows[0].y) : 0;
+    const otherSepVertSpan = otherLastY > otherFirstY ? (otherLastY - otherFirstY) : 0;
+    const colHorizSpan = colTrimmed && colTrimmed.length >= 2
+      ? Math.abs(colTrimmed[colTrimmed.length - 1].x - colTrimmed[0].x)
+      : 0;
+    const hasPairedLongSleeve = sepRows.length >= 4 && (otherSepVertSpan >= h * 0.14 || (isColorBlockedSleeves && sepRows[sepRows.length - 1].y >= h * 0.68));
+    const useLongVerticalTrace =
+      (sepRows.length >= 8 && sepVertSpan >= Math.max(h * 0.14, colHorizSpan * 0.72)) ||
+      hasPairedLongSleeve ||
+      (isColorBlockedSleeves && sepRows.length >= 8 && sepVertSpan >= h * 0.10);
+
+    let rawPts = [];
+    if (useLongVerticalTrace) {
+      const topSliceCount = Math.max(3, Math.floor(sepRows.length * 0.25));
+      const widths = sepRows.slice(0, topSliceCount).map((r) => r.x1 - r.x0 + 1).sort((a, b) => a - b);
+      const refSleeveW = Math.max(6, Math.min(Math.round(w * 0.28), widths[Math.floor(widths.length / 2)]));
+      const ySplit = sepRows[0].y;
+      const upperRows = [];
+      let yGarmentTopPx = yTorsoTopPx;
+      for (let y = 0; y < h; y++) {
+        if (rowMinX[y] >= 0) { yGarmentTopPx = y; break; }
+      }
+      const minTopY = Math.max(0, yGarmentTopPx + Math.floor(h * 0.07));
+      const yWalkStop = minTopY;
+      // Require a solid run of torso pixels (>= 7px) AND verify sleeve cloth does NOT reappear further
+      // inward (so white stripes on navy sleeves of a white-torso raglan tee never falsely stop the walk!).
+      const minTorsoRun = Math.max(7, Math.round(refSleeveW * 0.18));
+      const stripeLookahead = Math.max(14, Math.round(refSleeveW * 0.48));
+      const torsoInnerPad = Math.max(10, Math.round(trunkWPx * 0.20));
+      for (let y = ySplit - 1; y >= yWalkStop; y--) {
+        const rxMin = rowMinX[y];
+        const rxMax = rowMaxX[y];
+        if (rxMin < 0 || rxMax < 0) break;
+        let x0, x1;
+        if (side < 0) {
+          x0 = rxMin;
+          const xStop = isColorBlockedSleeves
+            ? (xCenterPx - Math.max(8, Math.round(trunkWPx * 0.14)))
+            : (xSeamL + Math.round(trunkWPx * 0.14));
+          if (x0 >= xStop) break;
+          if (isColorBlockedSleeves && wingMedRgb && torsoRgb) {
+            const xLimit = Math.min(xCenterPx - torsoInnerPad, x0 + Math.round(refSleeveW * 1.24));
+            let hitTorso = 0;
+            let gapAlpha = 0;
+            x1 = xLimit;
+            for (let x = x0 + 3; x <= xLimit; x++) {
+              const o = (y * w + x) * 4;
+              if (rgba[o + 3] < 150) {
+                gapAlpha++;
+                if (gapAlpha >= 8) { x1 = x - gapAlpha; break; }
+                continue;
+              }
+              gapAlpha = 0;
+              if (isTorsoMatchPx(rgba[o], rgba[o + 1], rgba[o + 2])) {
+                hitTorso++;
+                if (hitTorso >= minTorsoRun) {
+                  let wingAhead = 0;
+                  for (let lx = x + 1; lx <= Math.min(xLimit, x + stripeLookahead); lx++) {
+                    const lo = (y * w + lx) * 4;
+                    if (rgba[lo + 3] >= 150 && isWingClothPx(rgba[lo], rgba[lo + 1], rgba[lo + 2])) wingAhead++;
+                  }
+                  if (wingAhead >= 3) {
+                    hitTorso = 0;
+                  } else {
+                    x1 = x - minTorsoRun;
+                    break;
+                  }
+                }
+              } else {
+                hitTorso = 0;
+              }
+            }
+          } else {
+            x1 = Math.min(xSeamL + Math.round(trunkWPx * 0.04), x0 + refSleeveW);
+          }
+        } else {
+          x1 = rxMax;
+          const xStop = isColorBlockedSleeves
+            ? (xCenterPx + Math.max(8, Math.round(trunkWPx * 0.14)))
+            : (xSeamR - Math.round(trunkWPx * 0.14));
+          if (x1 <= xStop) break;
+          if (isColorBlockedSleeves && wingMedRgb && torsoRgb) {
+            const xLimit = Math.max(xCenterPx + torsoInnerPad, x1 - Math.round(refSleeveW * 1.24));
+            let hitTorso = 0;
+            let gapAlpha = 0;
+            x0 = xLimit;
+            for (let x = x1 - 3; x >= xLimit; x--) {
+              const o = (y * w + x) * 4;
+              if (rgba[o + 3] < 150) {
+                gapAlpha++;
+                if (gapAlpha >= 8) { x0 = x + gapAlpha; break; }
+                continue;
+              }
+              gapAlpha = 0;
+              if (isTorsoMatchPx(rgba[o], rgba[o + 1], rgba[o + 2])) {
+                hitTorso++;
+                if (hitTorso >= minTorsoRun) {
+                  let wingAhead = 0;
+                  for (let lx = x - 1; lx >= Math.max(xLimit, x - stripeLookahead); lx--) {
+                    const lo = (y * w + lx) * 4;
+                    if (rgba[lo + 3] >= 150 && isWingClothPx(rgba[lo], rgba[lo + 1], rgba[lo + 2])) wingAhead++;
+                  }
+                  if (wingAhead >= 3) {
+                    hitTorso = 0;
+                  } else {
+                    x0 = x + minTorsoRun;
+                    break;
+                  }
+                }
+              } else {
+                hitTorso = 0;
+              }
+            }
+          } else {
+            x0 = Math.max(xSeamR - Math.round(trunkWPx * 0.04), x1 - refSleeveW);
+          }
+        }
+        if (x1 - x0 < Math.max(5, Math.round(refSleeveW * 0.22))) break;
+        upperRows.push({ y, x0, x1 });
+      }
+      upperRows.reverse();
+      const combined = [...upperRows, ...sepRows];
+      const trimTop = Math.min(3, Math.floor(combined.length * 0.015));
+      const trimBot = Math.min(Math.floor(combined.length * 0.10), Math.max(1, Math.floor(combined.length * 0.02)));
+      const sliced = combined.length > trimTop + trimBot + 4 ? combined.slice(trimTop, combined.length - trimBot) : combined;
+      rawPts = sliced.map((r) => ({ x: (r.x0 + r.x1) * 0.5, y: r.y }));
+    } else if (colTrimmed && colTrimmed.length >= 4) {
+      rawPts = colTrimmed.map((c) => ({ x: c.x, y: (c.yt + c.yb) * 0.5 }));
+    }
+    if (rawPts.length < 3) return { trace: null, hasDetail: false };
+
+    // Lightly smooth raw centerline before arc-length resampling
+    for (let pass = 0; pass < 2; pass++) {
+      const nx = rawPts.map((p) => p.x);
+      const ny = rawPts.map((p) => p.y);
+      for (let i = 1; i < rawPts.length - 1; i++) {
+        nx[i] = 0.25 * rawPts[i - 1].x + 0.5 * rawPts[i].x + 0.25 * rawPts[i + 1].x;
+        ny[i] = 0.25 * rawPts[i - 1].y + 0.5 * rawPts[i].y + 0.25 * rawPts[i + 1].y;
+      }
+      for (let i = 0; i < rawPts.length; i++) {
+        rawPts[i].x = nx[i];
+        rawPts[i].y = ny[i];
+      }
+    }
+
+    const cumLen = new Float32Array(rawPts.length);
+    for (let i = 1; i < rawPts.length; i++) {
+      cumLen[i] = cumLen[i - 1] + Math.hypot(rawPts[i].x - rawPts[i - 1].x, rawPts[i].y - rawPts[i - 1].y);
+    }
+    const totalLen = Math.max(1, cumLen[rawPts.length - 1]);
+    const samplePolyline = (sFrac) => {
+      const target = clamp01(sFrac, 0, 1) * totalLen;
+      let lo = 0;
+      let hi = rawPts.length - 1;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cumLen[mid] <= target) lo = mid;
+        else hi = mid;
+      }
+      const seg = Math.max(1e-5, cumLen[hi] - cumLen[lo]);
+      const f = clamp01((target - cumLen[lo]) / seg, 0, 1);
+      return {
+        x: rawPts[lo].x * (1 - f) + rawPts[hi].x * f,
+        y: rawPts[lo].y * (1 - f) + rawPts[hi].y * f,
+      };
+    };
+
+    const SAMPLES = 33;
+    const cxArr = new Float32Array(SAMPLES);
+    const cyArr = new Float32Array(SAMPLES);
+    for (let k = 0; k < SAMPLES; k++) {
+      const pt = samplePolyline(k / (SAMPLES - 1));
+      cxArr[k] = pt.x;
+      cyArr[k] = pt.y;
+    }
+
+    const maxRay = Math.max(12, Math.round(Math.min(w, h) * 0.22));
+    const castPerp = (sx, sy, dirX, dirY) => {
+      let hitTorso = 0;
+      let lastOk = 0;
+      const inRaglanZone = (px) => (side < 0 ? px >= xSeamL - 6 : px <= xSeamR + 6);
+      for (let step = 1; step <= maxRay; step++) {
+        const px = Math.round(sx + dirX * step);
+        const py = Math.round(sy + dirY * step);
+        if (px < 0 || px >= w || py < 0 || py >= h) break;
+        const o = (py * w + px) * 4;
+        if (rgba[o + 3] < 150) break;
+        if (inRaglanZone(px) && isTorsoMatchPx(rgba[o], rgba[o + 1], rgba[o + 2])) {
+          hitTorso++;
+          if (hitTorso >= 5) {
+            let wingAhead = 0;
+            for (let ls = step + 1; ls <= Math.min(maxRay, step + 10); ls++) {
+              const lpx = Math.round(sx + dirX * ls);
+              const lpy = Math.round(sy + dirY * ls);
+              if (lpx < 0 || lpx >= w || lpy < 0 || lpy >= h) break;
+              const lo = (lpy * w + lpx) * 4;
+              if (rgba[lo + 3] >= 150 && isWingClothPx(rgba[lo], rgba[lo + 1], rgba[lo + 2])) wingAhead++;
+            }
+            if (wingAhead >= 2) {
+              hitTorso = 0;
+              lastOk = step;
+            } else {
+              break;
+            }
+          }
+        } else {
+          hitTorso = 0;
+          lastOk = step;
+        }
+      }
+      return lastOk;
+    };
+
+    const traceU = new Array(SAMPLES);
+    const traceV = new Array(SAMPLES);
+    const perpU = new Array(SAMPLES);
+    const perpV = new Array(SAMPLES);
+    const perpDirX = new Float32Array(SAMPLES);
+    const perpDirY = new Float32Array(SAMPLES);
+    const halfRArr = new Float32Array(SAMPLES);
+
+    for (let k = 0; k < SAMPLES; k++) {
+      const kPrev = Math.max(0, k - 1);
+      const kNext = Math.min(SAMPLES - 1, k + 1);
+      const dx = cxArr[kNext] - cxArr[kPrev];
+      const dy = cyArr[kNext] - cyArr[kPrev];
+      const dLen = Math.hypot(dx, dy) || 1;
+      // Pixel perpendicular (+dy, -dx)/len maps directly to UV (-dv, +du) matching nLatRaw = (-ty, +tx, 0)
+      const pX = dy / dLen;
+      const pY = -dx / dLen;
+      perpDirX[k] = pX;
+      perpDirY[k] = pY;
+
+      const rPos = castPerp(cxArr[k], cyArr[k], pX, pY);
+      const rNeg = castPerp(cxArr[k], cyArr[k], -pX, -pY);
+      const spanSum = rPos + rNeg;
+      const shift = Math.max(-spanSum * 0.35, Math.min(spanSum * 0.35, (rPos - rNeg) * 0.5));
+      const rcx = clamp01(cxArr[k] + pX * shift, 1, w - 2);
+      const rcy = clamp01(cyArr[k] + pY * shift, 1, h - 2);
+      const halfR = Math.max(1.5, spanSum * 0.5 * 0.88);
+      cxArr[k] = rcx;
+      cyArr[k] = rcy;
+      halfRArr[k] = halfR;
+
+      traceU[k] = clamp01(rcx / w, 0.01, 0.99);
+      traceV[k] = clamp01(1.0 - rcy / h, 0.01, 0.99);
+      perpU[k] = (pX * halfR) / w;
+      perpV[k] = (-pY * halfR) / h;
+    }
+
+    // Light 1-pass smoothing on traceU/traceV/perpU/perpV so rings transition silkily
+    const smooth1 = (arr) => {
+      const copy = arr.slice();
+      for (let k = 1; k < arr.length - 1; k++) {
+        arr[k] = 0.25 * copy[k - 1] + 0.5 * copy[k] + 0.25 * copy[k + 1];
+      }
+    };
+    smooth1(traceU);
+    smooth1(traceV);
+    smooth1(perpU);
+    smooth1(perpV);
+
+    // Generalized high-contrast sleeve detail/stripe detector across 65 dense stations along the wing:
+    // catches upper-arm/bicep/forearm white stripes, varsity bands, contrasting cuffs, and sleeve badges,
+    // while returning false for uniform all-over jacquard/plaid/brocade shared with the torso!
+    let hasDetail = false;
+    let detailOnlyAtCuff = false;
+    if (wingMedRgb) {
+      const wingMedLum = 0.299 * wingMedRgb[0] + 0.587 * wingMedRgb[1] + 0.114 * wingMedRgb[2];
+      const wingMedChroma = Math.max(wingMedRgb[0], wingMedRgb[1], wingMedRgb[2]) - Math.min(wingMedRgb[0], wingMedRgb[1], wingMedRgb[2]);
+      const DETAIL_STATIONS = 65;
+      let hitStations = 0;
+      let upperMidHitStations = 0;
+      let totalChecked = 0;
+      let totalDetailPx = 0;
+      for (let st = 2; st <= DETAIL_STATIONS - 3; st++) {
+        const sFrac = st / (DETAIL_STATIONS - 1);
+        const uC = interpArr(traceU, sFrac);
+        const vC = interpArr(traceV, sFrac);
+        const pu = interpArr(perpU, sFrac);
+        const pv = interpArr(perpV, sFrac);
+        let stHits = 0;
+        let stValid = 0;
+        for (let m = -4; m <= 4; m++) {
+          const sf = m * 0.20; // -0.80 .. +0.80 inside opaque inset sleeve cross-section
+          const sx = Math.round(clamp01(uC + sf * pu, 0, 1) * (w - 1));
+          const sy = Math.round(clamp01(1.0 - (vC + sf * pv), 0, 1) * (h - 1));
+          const o = (sy * w + sx) * 4;
+          if (rgba[o + 3] < 175) continue;
+          const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+          stValid++;
+          totalChecked++;
+          const dWing = Math.hypot(r - wingMedRgb[0], g - wingMedRgb[1], b - wingMedRgb[2]);
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+          const lumDiff = Math.abs(lum - wingMedLum);
+          const chromaDiff = Math.abs(chroma - wingMedChroma);
+          if (dWing >= 68 && (lumDiff >= 48 || chromaDiff >= 55)) {
+            if (isColorBlockedSleeves || distToTorsoPalette(r, g, b) >= 52) {
+              stHits++;
+              totalDetailPx++;
+            }
+          }
+        }
+        if (stValid >= 3 && stHits / stValid >= 0.22) {
+          hitStations++;
+          if (sFrac <= 0.80) upperMidHitStations++;
+        }
+      }
+      const stationFrac = hitStations / Math.max(1, DETAIL_STATIONS - 4);
+      const detailAreaFrac = totalChecked > 0 ? totalDetailPx / totalChecked : 0;
+      hasDetail = hitStations >= 2 && stationFrac <= 0.60 && detailAreaFrac >= 0.012 && detailAreaFrac <= 0.48;
+      detailOnlyAtCuff = hasDetail && upperMidHitStations === 0;
+    }
+
+    return {
+      trace: { u: traceU, v: traceV, perpU, perpV },
+      hasDetail,
+      detailOnlyAtCuff,
+    };
+  };
+
+  const traceWing = (xStart, xEnd, step, side, wingMedRgb) => {
     const cols = [];
     for (let x = xStart; step > 0 ? x <= xEnd : x >= xEnd; x += step) {
       let yt = -1;
@@ -2394,7 +3055,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       }
       if (yt < 0) continue;
       let yb = yt;
-      const maxSearchY = Math.min(h - 1, Math.floor(h * 0.68));
+      const maxSearchY = Math.min(h - 1, Math.floor(h * 0.94));
       for (let yy = yt + 1; yy <= maxSearchY; yy++) {
         if (rgba[(yy * w + x) * 4 + 3] >= 150) {
           yb = yy;
@@ -2406,7 +3067,21 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       }
       if (yb - yt >= 4) cols.push({ x, yt, yb, sp: yb - yt });
     }
-    if (cols.length < 6) return null;
+    if (cols.length < 6) {
+      const axisOnly = buildWingAxisAndDetail(side, null, wingMedRgb);
+      if (!axisOnly.trace) return null;
+      return {
+        u: axisOnly.trace.u,
+        vTop: axisOnly.trace.v,
+        vBot: axisOnly.trace.v,
+        vBandTop: axisOnly.trace.v,
+        vBandBot: axisOnly.trace.v,
+        hasBand: false,
+        hasDetail: axisOnly.hasDetail,
+        wingRgb: wingMedRgb,
+        trace: axisOnly.trace,
+      };
+    }
 
     let bodySpan = 0;
     for (let i = Math.max(2, Math.floor(cols.length / 3)); i < cols.length; i++) {
@@ -2471,7 +3146,9 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     let vBandTopArr = vTopArr.slice();
     let vBandBotArr = vTopArr.slice();
     let hasBand = false;
-    if (topOffs.length >= Math.max(3, Math.floor(trimmed.length / 4))) {
+    // Bright top-ridge shoulder stripes belong to solid dark garments (e.g. Adidas 3-stripe tees);
+    // do not falsely trigger on bright all-over patterned plaid/floral motifs shared across the torso!
+    if (torsoBrightFrac < 0.08 && topOffs.length >= Math.max(3, Math.floor(trimmed.length / 4))) {
       hasBand = true;
       topOffs.sort((a, b) => a - b);
       botOffs.sort((a, b) => a - b);
@@ -2495,13 +3172,47 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       vBandTop[k] = interpArr(vBandTopArr, t);
       vBandBot[k] = interpArr(vBandBotArr, t);
     }
-    return { u, vTop, vBot, vBandTop, vBandBot, hasBand };
+
+    const axisRes = buildWingAxisAndDetail(side, trimmed, wingMedRgb);
+    return {
+      u,
+      vTop,
+      vBot,
+      vBandTop,
+      vBandBot,
+      hasBand,
+      hasDetail: axisRes.hasDetail,
+      detailOnlyAtCuff: axisRes.detailOnlyAtCuff,
+      wingRgb: wingMedRgb,
+      trace: axisRes.trace,
+    };
   };
 
-  const left = (xSeamL - xMin) > w * 0.06 ? traceWing(xSeamL, xMin, -1) : null;
-  const right = (xMax - xSeamR) > w * 0.06 ? traceWing(xSeamR, xMax, 1) : null;
+  const left = hasLeftWingExt ? traceWing(xSeamL, xMin, -1, -1, leftWingRgb) : null;
+  const right = hasRightWingExt ? traceWing(xSeamR, xMax, 1, 1, rightWingRgb) : null;
+  // Ignore unilateral wrist-tip cuff cutout artifacts (e.g. Sherwani right-cuff tag) when the opposite wing is clean
+  const unilateralCuffArtifact =
+    Boolean(left?.hasDetail !== right?.hasDetail) &&
+    ((left?.hasDetail && left?.detailOnlyAtCuff) || (right?.hasDetail && right?.detailOnlyAtCuff));
+  const hasSleeveDetail = !unilateralCuffArtifact && Boolean(left?.hasDetail || right?.hasDetail);
   if (!left && !right && !placketDetected && (uTorsoR - uTorsoL) > 0.88) return null;
-  return { uTorsoL, uTorsoR, uTorsoCenter, uTorsoHalf, placketDetected, left, right };
+  return {
+    uTorsoL,
+    uTorsoR,
+    uTorsoCenter,
+    uTorsoHalf,
+    vTorsoTop,
+    vTorsoBot,
+    placketDetected,
+    hasHangingSleeves,
+    isColorBlockedSleeves,
+    hasSleeveDetail,
+    torsoRgb,
+    sleeveRgb,
+    sleeveTorsoColorDiff,
+    left,
+    right,
+  };
 }
 
 /**
@@ -2770,7 +3481,7 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
  * Fills transparent canvas margins with clean edge fabric (sampling 2px inside seam)
  * and smoothly bridges interior underarm gaps. NEVER mirrors interior graphics!
  */
-export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', patterned = false, fabricTile = null) {
+export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', patterned = false, fabricTile = null, options = {}) {
   if (!canvas || typeof document === 'undefined') return;
   try {
     const W = canvas.width;
@@ -2784,7 +3495,11 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
     const domG = parseInt(hexColor.substring(2, 4), 16) || 200;
     const domB = parseInt(hexColor.substring(4, 6), 16) || 200;
     const domLum = 0.299 * domR + 0.587 * domG + 0.114 * domB;
+    const isColorBlockedSleeves = Boolean(options?.isColorBlockedSleeves);
+    const preserveNeckKeyhole = options?.preserveNeckKeyhole !== false;
+    // Never bleed torso fabricTile into outer margins next to contrasting color-blocked sleeves
     const useTileFill = Boolean(
+      !isColorBlockedSleeves &&
       fabricTile &&
       fabricTile.data &&
       fabricTile.width >= 8 &&
@@ -2799,6 +3514,30 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
     const sampleCleanClothWindow = (row, xStart, xEnd) => {
       const a = Math.max(0, Math.min(xStart, xEnd));
       const b = Math.min(W - 1, Math.max(xStart, xEnd));
+      if (isColorBlockedSleeves) {
+        // On color-blocked garments (e.g. white torso + navy sleeves, or grey torso + black sleeves),
+        // filter bright neutral studio fringe relative to LOCAL window cloth tone rather than blended domLum!
+        let minLum = 255;
+        const winPx = [];
+        for (let sx = a; sx <= b; sx++) {
+          const o = row + sx * 4;
+          if (px[o + 3] < ALPHA_ON) continue;
+          const r = px[o], g = px[o + 1], bl = px[o + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
+          if (lum < minLum) minLum = lum;
+          winPx.push([r, g, bl, lum, Math.max(r, g, bl) - Math.min(r, g, bl)]);
+        }
+        if (winPx.length > 0) {
+          let sR = 0, sG = 0, sB = 0, sN = 0;
+          for (const [r, g, bl, lum, ch] of winPx) {
+            if (minLum < 95 && lum > minLum + 105 && ch <= 32) continue;
+            sR += r; sG += g; sB += bl; sN++;
+          }
+          if (sN > 0) return [sR / sN, sG / sN, sB / sN];
+          return [winPx[0][0], winPx[0][1], winPx[0][2]];
+        }
+        return [domR, domG, domB];
+      }
       let sR = 0, sG = 0, sB = 0, sN = 0;
       for (let sx = a; sx <= b; sx++) {
         const o = row + sx * 4;
@@ -2893,6 +3632,7 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
               while (gR < right && px[row + gR * 4 + 3] < ALPHA_ON) gR++;
               const gapWidth = gR - gL - 1;
               const isNeckKeyhole =
+                preserveNeckKeyhole &&
                 cy < H * 0.28 &&
                 gapWidth >= Math.max(6, Math.floor(W * 0.06)) &&
                 gL >= W * 0.25 &&
@@ -2969,8 +3709,18 @@ export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FF
     });
     ctx.drawImage(cleanBackCanvas, 0, 0);
   }
-  // Fill transparent margins of the back canvas with clean edge fabric so UV boundaries never sample transparency
-  fillTransparentCanvasMargins(out, dominantColor, Boolean(backSynthOptions?.preserveSurface || fabricTile?.isPatterned), fabricTile);
+  // Fill transparent margins AND interior front neckline V-voids on the back canvas
+  // so V-neck blazers/cardigans/tops render a continuous solid back with zero neck hole!
+  fillTransparentCanvasMargins(
+    out,
+    dominantColor,
+    Boolean(backSynthOptions?.preserveSurface || fabricTile?.isPatterned),
+    fabricTile,
+    {
+      isColorBlockedSleeves: Boolean(topUvLayout?.isColorBlockedSleeves),
+      preserveNeckKeyhole: false,
+    }
+  );
 
   const tex = new THREE.CanvasTexture(out);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -4828,7 +5578,13 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     fillCanvas.height = effH;
     const fctx = fillCanvas.getContext('2d', { willReadFrequently: true });
     fctx.drawImage(cropCanvas, 0, 0);
-    fillTransparentCanvasMargins(fillCanvas, dominantColor, isMultiTonePattern || Boolean(fabricTile?.isPatterned), fabricTile);
+    fillTransparentCanvasMargins(
+      fillCanvas,
+      dominantColor,
+      isMultiTonePattern || Boolean(fabricTile?.isPatterned),
+      fabricTile,
+      { isColorBlockedSleeves: Boolean(topUvLayout?.isColorBlockedSleeves) }
+    );
 
     filledTexture = new THREE.CanvasTexture(fillCanvas);
     filledTexture.colorSpace = THREE.SRGBColorSpace;
@@ -4849,7 +5605,13 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   opaqueCanvas.height = effH;
   const opaqueCtx = opaqueCanvas.getContext('2d', { willReadFrequently: true });
   opaqueCtx.drawImage(cropCanvas, 0, 0);
-  fillTransparentCanvasMargins(opaqueCanvas, dominantColor, isMultiTonePattern || Boolean(fabricTile?.isPatterned), fabricTile);
+  fillTransparentCanvasMargins(
+    opaqueCanvas,
+    dominantColor,
+    isMultiTonePattern || Boolean(fabricTile?.isPatterned),
+    fabricTile,
+    { isColorBlockedSleeves: Boolean(topUvLayout?.isColorBlockedSleeves) }
+  );
   const opaqueTexture = new THREE.CanvasTexture(opaqueCanvas);
   opaqueTexture.colorSpace = THREE.SRGBColorSpace;
   opaqueTexture.wrapS = THREE.ClampToEdgeWrapping;
@@ -7260,6 +8022,30 @@ export function resolveShellFit({
  */
 
 
+/**
+ * Displaces vertices radially outward with deterministic sinusoidal bunching along
+ * the torso/armpit/hem when a loose inner garment is forced under a tight outer layer.
+ */
+function applyLayeringBunchingDisplacement(geo, amplitude = 0.011) {
+  const pos = geo?.attributes?.position;
+  if (!pos) return geo;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (y < 0.72 || y > 1.48) continue;
+    const rad = Math.hypot(x, z);
+    if (rad < 0.03) continue;
+    const wave = 0.55 + 0.45 * Math.sin(y * 34.0 + Math.abs(x) * 18.0);
+    const bump = amplitude * wave;
+    pos.setX(i, x + (x / rad) * bump);
+    pos.setZ(i, z + (z / rad) * bump);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals?.();
+  return geo;
+}
+
 export function GarmentMeshCore({
   garment,
   slot,
@@ -7279,6 +8065,8 @@ export function GarmentMeshCore({
   extraLayerOffset = 0,
   renderOrderOffset = 0,
   hoodMode = 'off',
+  layeringConflict = null,
+  showConflictHighlight = true,
 }) {
   const isStandalone = Boolean(!showAvatar || standaloneMode);
   const patternLabel = String(garment?.pattern || garment?.rawItem?.pattern || '').toLowerCase().trim();
@@ -7467,14 +8255,23 @@ export function GarmentMeshCore({
       const isStraplessTop = shellFit?.isStrapless || necklineStyle === 'strapless' || necklineStyle === 'sweetheart';
       const isExplicitOuterwear = hasUnicodeTerm(garmentText, RE_NON_TUCKABLE_TOP);
       const isTuckable = !isExplicitOuterwear;
-      const isTucked = hasBottom && isTuckable;
-      const layerOffset = ((hasOuterwear || isTucked) ? LAYER_COLLISION_OFFSETS.base_top : LAYER_COLLISION_OFFSETS.mid_layer) + rxShift;
+      const isConflictingInner = Boolean(
+        layeringConflict && (layeringConflict.inner_role || 'top') === 'top'
+      );
+      const isTucked = hasBottom && isTuckable && !isConflictingInner;
+      const layerOffset = (
+        isConflictingInner
+          ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017)
+          : (hasOuterwear || isTucked)
+            ? LAYER_COLLISION_OFFSETS.base_top
+            : LAYER_COLLISION_OFFSETS.mid_layer
+      ) + rxShift;
 
       const topGeo = createRealisticTopGeometry({
         isMale,
         isOuterwear: false,
-        hasSleeves: !hasOuterwear && !isStraplessTop && (sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask)),
-        sleeveFactor: hasOuterwear || isStraplessTop ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasSleeves: (!hasOuterwear || isConflictingInner) && !isStraplessTop && (sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask)),
+        sleeveFactor: (hasOuterwear && !isConflictingInner) || isStraplessTop ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         hasBottom,
         hasOuterwear,
         isTucked,
@@ -7495,7 +8292,18 @@ export function GarmentMeshCore({
         getTorsoSlice,
         getLegSlice,
       });
-      if (topGeo && topUvLayout && (topUvLayout.left || topUvLayout.right) && topGeo.attributes?.uv && !fabricTileInfo?.applyToSleeves) {
+      if (isConflictingInner && topGeo) {
+        applyLayeringBunchingDisplacement(topGeo, 0.011);
+      }
+      if (
+        topGeo &&
+        topUvLayout &&
+        (topUvLayout.left?.hasBand || topUvLayout.right?.hasBand) &&
+        sleeveStyle.factor <= 0.62 &&
+        !topGeo.userData?.hasMappedSleeveUvs &&
+        topGeo.attributes?.uv &&
+        !fabricTileInfo?.applyToSleeves
+      ) {
         remapTopTshirtSleeveUvs(topGeo.attributes.position, topGeo.attributes.uv, topUvLayout, topGeo);
       }
       return topGeo;
@@ -7505,7 +8313,10 @@ export function GarmentMeshCore({
     if (rawSlot === 'outerwear') {
       const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'outerwear', aspect, garment });
       const necklineStyle = detectNecklineStyle({ garmentText, garment });
-      const layerOffset = LAYER_COLLISION_OFFSETS.outerwear + rxShift;
+      const isConflictingOuter = Boolean(
+        layeringConflict && (layeringConflict.outer_role || 'outerwear') === 'outerwear'
+      );
+      const layerOffset = LAYER_COLLISION_OFFSETS.outerwear - (isConflictingOuter ? 0.004 : 0) + rxShift;
 
       return createRealisticTopGeometry({
         isMale,
@@ -7545,13 +8356,14 @@ export function GarmentMeshCore({
         (sleeveStyle.type !== 'sleeveless' && (autoHasSleeves || hasExplicitDressSleeves || sleeveStyle.factor >= 0.90)) ||
         Boolean(apparelSilhouette?.sleeveFromMask);
 
-      return createRealisticDressGeometry({
+      const isConflictingDress = Boolean(layeringConflict && layeringConflict.inner_role === 'dress');
+      const dressGeo = createRealisticDressGeometry({
         isMale,
         hasSleeves: (hasDressSleeves && sleeveStyle.type !== 'sleeveless') || Boolean(apparelSilhouette?.sleeveFromMask),
         sleeveFactor: Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         yTop: shellFit?.yTop,
         yBottom: shellFit?.yBottom,
-        layerOffset: LAYER_COLLISION_OFFSETS.mid_layer + rxShift,
+        layerOffset: (isConflictingDress ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017) : LAYER_COLLISION_OFFSETS.mid_layer) + rxShift,
         garmentText,
         garment,
         shellMask,
@@ -7564,6 +8376,10 @@ export function GarmentMeshCore({
         getTorsoSlice,
         getLegSlice,
       });
+      if (isConflictingDress && dressGeo) {
+        applyLayeringBunchingDisplacement(dressGeo, 0.011);
+      }
+      return dressGeo;
     }
 
     // 4. BOTTOM (Parametric Photo-Silhouette Skirts, Trousers & Shorts)
@@ -7667,7 +8483,7 @@ export function GarmentMeshCore({
       beltSpec,
       beltLayout,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
@@ -7804,6 +8620,14 @@ export function GarmentMeshCore({
     const isCoreClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
     const slotBias = rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (shouldTuck ? -1 : -2)));
     const totalBias = slotBias - (renderOrderOffset || 0) * 2;
+    const isConflictHighlightedOuter = Boolean(
+      showConflictHighlight &&
+      layeringConflict &&
+      rawSlot === (layeringConflict.outer_role || 'outerwear')
+    );
+    const conflictEmissiveProps = isConflictHighlightedOuter
+      ? { emissive: new THREE.Color('#f59e0b'), emissiveIntensity: 0.22 }
+      : {};
     const baseProps = {
       roughness: pbrProps.roughness,
       metalness: pbrProps.metalness,
@@ -7815,6 +8639,7 @@ export function GarmentMeshCore({
       polygonOffset: true,
       polygonOffsetFactor: totalBias,
       polygonOffsetUnits: totalBias,
+      ...conflictEmissiveProps,
     };
     const frontMap = (rawSlot === 'shoes'
       ? (shoeTextures?.upperTexture || filledTexture || opaqueTexture || texture)
@@ -7981,7 +8806,7 @@ export function GarmentMeshCore({
       map: resolvedFabricTileMap,
     });
     return [frontMat, backMat, fabricTileMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset]);
+  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight]);
 
   useEffect(() => {
     return () => {

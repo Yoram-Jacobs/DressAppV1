@@ -972,10 +972,10 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     }
     mCx /= nxRing;
     mCy /= nxRing;
-    // Real male wrist joint in avatar_male_1.glb sits at x≈0.430, y≈1.030
-    expect(mCx).toBeGreaterThanOrEqual(0.424);
-    expect(mCy).toBeGreaterThanOrEqual(1.015);
-    expect(mCy).toBeLessThanOrEqual(1.045);
+    // Real male wrist crease in avatar_male_1.glb sits at x≈0.445, y≈0.996..1.00
+    expect(mCx).toBeGreaterThanOrEqual(0.438);
+    expect(mCy).toBeGreaterThanOrEqual(0.985);
+    expect(mCy).toBeLessThanOrEqual(1.015);
 
     const femaleLongDress = createRealisticDressGeometry({
       isMale: false,
@@ -996,10 +996,10 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     }
     fCx /= nxRing;
     fCy /= nxRing;
-    // Real female wrist joint in avatar_female_1.glb sits at x≈0.384, y≈0.942
-    expect(fCx).toBeGreaterThanOrEqual(0.378);
-    expect(fCy).toBeGreaterThanOrEqual(0.928);
-    expect(fCy).toBeLessThanOrEqual(0.958);
+    // Real female wrist crease in avatar_female_1.glb sits at x≈0.409, y≈0.902
+    expect(fCx).toBeGreaterThanOrEqual(0.400);
+    expect(fCy).toBeGreaterThanOrEqual(0.890);
+    expect(fCy).toBeLessThanOrEqual(0.920);
   });
 
   test('straight-cut Sherwani drapes smoothly without hip shelf, avoids pencil pinch, and clears male calves 360° (Issues #5, #6, #7)', () => {
@@ -1197,5 +1197,225 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       }
       expect(maxShoulderCapYAt24).toBeLessThanOrEqual(1.452);
     }
+  });
+
+  test('color-blocked raglan sweatshirt maps wing.trace sleeve UVs cleanly onto upper-arm stripes, preserves bottom-right logo, and keeps seamless shoulders on male & female tops', () => {
+    const N = 33;
+    const makeDiagonalTrace = (side) => {
+      const u = [];
+      const v = [];
+      const perpU = [];
+      const perpV = [];
+      for (let k = 0; k < N; k++) {
+        const t = k / (N - 1);
+        // Diagonal A-pose raglan wing: shoulder (u≈0.28/0.78, v≈0.82) -> cuff (u≈0.07/0.93, v≈0.12)
+        const uc = side < 0 ? (0.28 - t * 0.21) : (0.78 + t * 0.15);
+        const vc = 0.82 - t * 0.70;
+        u.push(uc);
+        v.push(vc);
+        // (-dv, +du) normalized * 0.035 half-width
+        perpU.push(0.032);
+        perpV.push(side < 0 ? -0.012 : 0.012);
+      }
+      return { u, v, perpU, perpV };
+    };
+
+    const sweatshirtMask = makeSyntheticMask({
+      nx: 100,
+      ny: 100,
+      runsAtFrac: (f, nx) => {
+        if (f < 0.03 || f > 0.97) return [];
+        if (f < 0.15) return [[Math.round(nx * 0.38), Math.round(nx * 0.62)]];
+        if (f < 0.34) return [[Math.round(nx * (0.28 - (f - 0.15) * 0.5)), Math.round(nx * (0.78 + (f - 0.15) * 0.5))]];
+        if (f < 0.90) {
+          const sl = Math.max(2, Math.round(nx * (0.22 - (f - 0.34) * 0.28)));
+          const sr = Math.min(98, Math.round(nx * (0.80 + (f - 0.34) * 0.28)));
+          return [[sl, Math.min(24, sl + 11)], [26, 83], [Math.max(85, sr - 11), sr]];
+        }
+        return [[26, 83]];
+      },
+    });
+
+    const layout = {
+      uTorsoL: 0.26,
+      uTorsoR: 0.83,
+      uTorsoCenter: 0.53,
+      uTorsoHalf: 0.258,
+      placketDetected: true,
+      hasHangingSleeves: false,
+      isColorBlockedSleeves: true,
+      hasSleeveDetail: true,
+      left: { hasBand: false, hasDetail: true, trace: makeDiagonalTrace(-1) },
+      right: { hasBand: false, hasDetail: true, trace: makeDiagonalTrace(1) },
+    };
+    const solidTileInfo = {
+      enabled: true,
+      tileU: 0.18,
+      tileV: 0.18,
+      tileWidthM: 0.12,
+      tileHeightM: 0.12,
+      isPatterned: false,
+      applyToSides: true,
+      applyToSleeves: false,
+    };
+
+    for (const isMale of [true, false]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        aspect: 1.45,
+        shellMask: sweatshirtMask,
+        topUvLayout: layout,
+        fabricTileInfo: solidTileInfo,
+        garment: { title: 'Zip-Up Track Sweatshirt', category: 'Outerwear' },
+        garmentText: 'Zip-Up Track Sweatshirt',
+      });
+
+      // 1. Color-blocked non-patterned spread-sleeve sweatshirt disables Group 2 tile on BOTH sleeves AND sides
+      //    so raglan black shoulders & black ribbed bottom hem wrap seamlessly with zero grey divider strip!
+      expect(geo.groups.length).toBe(2);
+      expect(geo.userData.hasFabricTileGroup).toBe(false);
+      expect(geo.userData.hasMappedSleeveUvs).toBe(true);
+
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const norm = geo.attributes.normal;
+      const { torsoVertCount, sleeveEndVertCount, shoulderAcromionRx } = geo.userData.armscyeMeta;
+
+      // 2. Front torso preserves bottom-right logo region (u >= 0.76 at lower front v <= 0.22),
+      //    stand collar top (v >= 0.94), and dead-center zipper (u ≈ 0.53 at x = 0)
+      let logoRegionVerts = 0;
+      let maxFrontV = 0;
+      let minFrontV = 1;
+      for (let i = 0; i < torsoVertCount; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        const uVal = uv.getX(i);
+        const vVal = uv.getY(i);
+        if (z > 0.02) {
+          if (vVal > maxFrontV) maxFrontV = vVal;
+          if (vVal < minFrontV) minFrontV = vVal;
+          if (Math.abs(x) < 1e-4) {
+            expect(uVal).toBeCloseTo(0.53, 2);
+          }
+          if (x > 0.08 && uVal >= 0.75 && vVal >= 0.10 && vVal <= 0.24) {
+            logoRegionVerts++;
+          }
+        }
+      }
+      expect(logoRegionVerts).toBeGreaterThanOrEqual(4);
+      expect(maxFrontV).toBeGreaterThanOrEqual(0.94);
+      expect(minFrontV).toBeLessThanOrEqual(0.06);
+
+      // 3. Wing-trace sleeve UVs sample upper-arm stripe zone (v in [0.64..0.82]) OUTSIDE the torso shoulder
+      //    and stay strictly inside the real sleeve wing (never sampling central grey torso u in [0.34..0.72])
+      let leftUpperStripeVerts = 0;
+      let rightUpperStripeVerts = 0;
+      for (let k = torsoVertCount; k < sleeveEndVertCount; k++) {
+        const vx = pos.getX(k);
+        const uVal = uv.getX(k);
+        const vVal = uv.getY(k);
+        expect(uVal < 0.34 || uVal > 0.72).toBe(true);
+        if (vx < -(shoulderAcromionRx + 0.005) && vx > -(shoulderAcromionRx + 0.12) && vVal >= 0.62 && vVal <= 0.84) {
+          leftUpperStripeVerts++;
+        }
+        if (vx > (shoulderAcromionRx + 0.005) && vx < (shoulderAcromionRx + 0.12) && vVal >= 0.62 && vVal <= 0.84) {
+          rightUpperStripeVerts++;
+        }
+      }
+      expect(leftUpperStripeVerts).toBeGreaterThanOrEqual(15);
+      expect(rightUpperStripeVerts).toBeGreaterThanOrEqual(15);
+
+      // 4. Fitted wrist cuff (no bogus 1.35x bell-sleeve flare) & smooth C1 shoulder transition (zero 9mm step)
+      const perSide = Math.floor((sleeveEndVertCount - torsoVertCount) / 2);
+      const nxRing = 21;
+      const cuffStart = torsoVertCount + perSide + (perSide - nxRing);
+      let cx = 0, cy = 0, cz = 0;
+      for (let j = 0; j < nxRing; j++) {
+        cx += pos.getX(cuffStart + j);
+        cy += pos.getY(cuffStart + j);
+        cz += pos.getZ(cuffStart + j);
+      }
+      cx /= nxRing; cy /= nxRing; cz /= nxRing;
+      let cuffMaxR = 0;
+      for (let j = 0; j < nxRing; j++) {
+        cuffMaxR = Math.max(cuffMaxR, Math.hypot(pos.getX(cuffStart + j) - cx, pos.getY(cuffStart + j) - cy, pos.getZ(cuffStart + j) - cz));
+      }
+      expect(cuffMaxR).toBeLessThanOrEqual(isMale ? 0.068 : 0.058);
+
+      // Check smooth shoulder-to-chest torso rx continuity across upper rings (no abrupt step at yShoulder)
+      const nyTop = 28;
+      const nxTop = 44;
+      const upperRingRx = [];
+      for (let i = 1; i <= 10; i++) {
+        let rxMax = 0;
+        for (let j = 0; j <= nxTop; j++) {
+          rxMax = Math.max(rxMax, Math.abs(pos.getX(i * (nxTop + 1) + j)));
+        }
+        upperRingRx.push(rxMax);
+      }
+      for (let i = 2; i < upperRingRx.length; i++) {
+        expect(Math.abs(upperRingRx[i] - upperRingRx[i - 1])).toBeLessThan(0.022);
+      }
+
+      // Check stitched armscye normal continuity on both male & female tops
+      const torsoUpper = [];
+      for (let i = 0; i < torsoVertCount; i++) {
+        if (pos.getY(i) >= (isMale ? 1.25 : 1.20) && Math.abs(pos.getX(i)) >= 0.09) torsoUpper.push(i);
+      }
+      let checkedArmscye = 0;
+      for (let k = torsoVertCount; k < sleeveEndVertCount; k++) {
+        const vx = pos.getX(k);
+        const vy = pos.getY(k);
+        const vz = pos.getZ(k);
+        const absVx = Math.abs(vx);
+        if (vy >= (isMale ? 1.28 : 1.22) && absVx >= 0.14 && absVx <= shoulderAcromionRx + 0.015) {
+          let bestIdx = -1;
+          let bestD2 = Infinity;
+          for (const ti of torsoUpper) {
+            if (pos.getX(ti) * vx < 0) continue;
+            const d2 = (pos.getX(ti) - vx) ** 2 + (pos.getY(ti) - vy) ** 2 + (pos.getZ(ti) - vz) ** 2;
+            if (d2 < bestD2) { bestD2 = d2; bestIdx = ti; }
+          }
+          if (bestIdx >= 0) {
+            const dot = norm.getX(k) * norm.getX(bestIdx) + norm.getY(k) * norm.getY(bestIdx) + norm.getZ(k) * norm.getZ(bestIdx);
+            expect(dot).toBeGreaterThan(0.65);
+            checkedArmscye++;
+          }
+        }
+      }
+      expect(checkedArmscye).toBeGreaterThan(20);
+    }
+
+    // 5. Explicit short-sleeve raglan tee stays short-sleeved (never inflated to long wrist sleeves)
+    const shortTeeMask = makeSyntheticMask({
+      nx: 100,
+      ny: 100,
+      runsAtFrac: (f, nx) => {
+        if (f < 0.04 || f > 0.96) return [];
+        if (f < 0.48) return [[Math.round(nx * 0.08), Math.round(nx * 0.92)]];
+        return [[Math.round(nx * 0.24), Math.round(nx * 0.76)]];
+      },
+    });
+    const shortTeeGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 0.36,
+      aspect: 1.0,
+      shellMask: shortTeeMask,
+      topUvLayout: layout,
+      garment: { title: 'Varsity Raglan T-Shirt', category: 'Top' },
+      garmentText: 'Varsity Raglan T-Shirt',
+    });
+    const stPos = shortTeeGeo.attributes.position;
+    let stMaxAbsX = 0;
+    for (let i = 0; i < stPos.count; i++) {
+      stMaxAbsX = Math.max(stMaxAbsX, Math.abs(stPos.getX(i)));
+    }
+    expect(stMaxAbsX).toBeGreaterThan(0.24);
+    expect(stMaxAbsX).toBeLessThan(0.36); // Short sleeve ends around mid-bicep, NOT wrist (>0.44m)
   });
 });
