@@ -64,6 +64,8 @@ import {
   healCutoutDetailNotches,
   extractTopPhotoUvLayout,
   remapTopTshirtSleeveUvs,
+  detectSleeveStyle,
+  resolveShellFit,
 } from '@/components/GarmentMesh3D';
 
 function buildParametricTshirtPosUv(isMale) {
@@ -363,5 +365,40 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
         expect(Math.abs(lumNext - lum)).toBeLessThan(8);
       }
     }
+  });
+
+  test('detectSleeveStyle & resolveShellFit honor garment_anatomy and keep long narrow Kurtas/Robes sleeved at knee/below-knee lengths', () => {
+    const kurtaSleeve = detectSleeveStyle({
+      garmentText: 'Navy Blue Embroidered Kurta',
+      rawSlot: 'top',
+      aspect: 0.52,
+    });
+    expect(kurtaSleeve.type).toBe('long');
+    expect(kurtaSleeve.factor).toBeCloseTo(1.0, 2);
+
+    const kurtaFit = resolveShellFit({
+      rawSlot: 'top',
+      garmentText: 'Navy Blue Embroidered Kurta',
+      isMale: true,
+      hasBottom: true,
+      aspect: 0.52,
+    });
+    expect(kurtaFit.yBottom).toBeCloseTo(0.50, 2);
+    expect(kurtaFit.isTucked).toBe(false);
+
+    const robeFit = resolveShellFit({
+      rawSlot: 'outerwear',
+      garmentText: 'Plush Cotton Bath Robe',
+      isMale: false,
+      aspect: 0.55,
+      garment: { garment_anatomy: { hem_landmark: 'below_knee', sleeve_length: 'three_quarter' } },
+    });
+    expect(robeFit.yBottom).toBeCloseTo(0.36, 2);
+    expect(detectSleeveStyle({
+      garmentText: 'Plush Cotton Bath Robe',
+      rawSlot: 'outerwear',
+      aspect: 0.55,
+      garment: { garment_anatomy: { sleeve_length: 'three_quarter' } },
+    }).type).toBe('three_quarter');
   });
 });

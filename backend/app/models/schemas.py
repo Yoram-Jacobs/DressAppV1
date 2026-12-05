@@ -69,6 +69,17 @@ class FootwearAnatomy(BaseModel):
     hardware: list[str] = Field(default_factory=list)
 
 
+class GarmentAnatomy(BaseModel):
+    """Structured modular 3D geometry descriptor for clothing items."""
+    model_config = ConfigDict(extra="ignore")
+    hem_landmark: str | None = None
+    sleeve_length: str | None = None
+    neckline: str | None = None
+    silhouette_shape: str | None = None
+    has_front_opening: bool | None = None
+    side_slits: str | None = None
+
+
 class BaseDoc(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
     id: str = Field(default_factory=_new_id)
@@ -372,6 +383,7 @@ class ClosetItem(BaseDoc):
     image_quality_reason: str | None = None
     reconstruction_prompt: str | None = None
     footwear_anatomy: FootwearAnatomy | dict[str, Any] | None = None
+    garment_anatomy: GarmentAnatomy | dict[str, Any] | None = None
     # Phase O.6 — single-pass Eyes pipeline (background rembg matte).
     # ``clean_image_url`` is populated asynchronously after the item is
     # saved, by a FastAPI BackgroundTask that runs rembg on the raw
@@ -491,6 +503,7 @@ class GarmentAnalysis(BaseModel):
     image_quality_reason: str | None = None
     reconstruction_prompt: str | None = None
     footwear_anatomy: FootwearAnatomy | dict[str, Any] | None = None
+    garment_anatomy: GarmentAnatomy | dict[str, Any] | None = None
     model_used: str | None = None
     raw: dict[str, Any] | None = None
 

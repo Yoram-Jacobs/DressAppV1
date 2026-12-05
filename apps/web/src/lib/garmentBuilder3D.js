@@ -138,10 +138,39 @@ export const RE_MINI_LENGTH = buildUnicodeTermRegex([
 
 export const RE_KNEE_LENGTH = buildUnicodeTermRegex([
   'knee', 'knee-length', 'knee length', 'knee_length',
-  'ברך', 'עד הברך', 'אורך ברך',
+  'ברך', 'עד הברך', 'אורך ברך', 'לברך',
   'ركبة', 'للركبة',
   'rodilla', 'genou', 'knie', 'ginocchio', 'joelho', 'до колена', 'колено',
   '及膝', '膝丈', '무릎',
+]);
+
+export const RE_ABOVE_KNEE_LENGTH = buildUnicodeTermRegex([
+  'above-knee', 'above knee', 'above the knee',
+  'מעל הברך', 'au-dessus du genou', 'über dem knie', 'encima de la rodilla', 'sopra il ginocchio',
+  'acima do joelho', 'выше колена', '膝上', '무릎 위',
+]);
+
+export const RE_BELOW_KNEE_LENGTH = buildUnicodeTermRegex([
+  'below-knee', 'below knee', 'below the knee', 'sub-knee', 'past the knee', 'past knee',
+  'מתחת לברך', 'עד מתחת לברך', 'sous le genou', 'unter dem knie', 'bajo la rodilla',
+  'sotto il ginocchio', 'abaixo do joelho', 'ниже колена', '过膝', '膝下', '무릎 아래',
+]);
+
+export const RE_KURTA_ARCHETYPE = buildUnicodeTermRegex([
+  'kurta', 'sherwani', 'achkan', 'pathani', 'kameez',
+  'קורטה', 'כורטה', 'שרוואני', 'كورتا', 'شيرواني', 'курта', 'クルタ', '쿠르타',
+]);
+
+export const RE_ROBE_ARCHETYPE = buildUnicodeTermRegex([
+  'robe', 'bathrobe', 'bath robe', 'dressing gown', 'housecoat', 'kimono', 'duster', 'trench', 'trenchcoat', 'trench coat',
+  'חלוק', 'גלימה', 'קימונו', 'טרנץ', 'روب', 'كيمونو', 'peignoir', 'bademantel', 'bata', 'accappatoio', 'халат', 'гаун',
+  '浴袍', '和服', 'ローブ', 'バスローブ', '로브', '가운',
+]);
+
+export const RE_ANKLE_CULTURAL_ARCHETYPE = buildUnicodeTermRegex([
+  'kaftan', 'caftan', 'thobe', 'galabiya', 'jalabiya', 'abaya', 'evening gown', 'wedding dress', 'ballgown', 'ball gown',
+  'כפתן', 'גלבייה', 'גלביה', 'עבאיה', 'תוב', 'שמלת ערב', 'שמלת כלה',
+  'قفطان', 'جلابية', 'عباية', 'فستان سهرة',
 ]);
 
 export const RE_MIDI_LENGTH = buildUnicodeTermRegex([
@@ -402,10 +431,35 @@ const RE_DRESS_SLEEVELESS = buildUnicodeTermRegex([
   'sleeveless', 'strapless', 'tank', 'camisole', 'ללא שרוולים', 'גופייה', 'גופיה',
 ]);
 
+export const HEM_LANDMARKS = Object.freeze({
+  cropped: { M: 1.15, F: 1.10 },
+  waist: { M: 1.04, F: 1.01 },
+  high_hip: { M: 0.96, F: 0.93 },
+  hip: { M: 0.89, F: 0.85 },
+  upper_thigh: { M: 0.76, F: 0.72 },
+  mid_thigh: { M: 0.66, F: 0.62 },
+  above_knee: { M: 0.58, F: 0.54 },
+  knee: { M: 0.50, F: 0.46 },
+  below_knee: { M: 0.40, F: 0.36 },
+  mid_calf: { M: 0.32, F: 0.28 },
+  ankle: { M: 0.16, F: 0.12 },
+  floor: { M: 0.06, F: 0.04 },
+});
+
+export function resolveHemLandmarkY(landmark, isMale = false) {
+  const key = String(landmark || '').trim().toLowerCase().replace(/[-\s]+/g, '_');
+  const entry = HEM_LANDMARKS[key];
+  if (!entry) return null;
+  return isMale ? entry.M : entry.F;
+}
+
 /**
- * Resolves skirt or dress hem height `yBottom` (meters from floor) using
- * 1) Explicit multilingual length keywords across all 13 languages, and
- * 2) Calibrated photo cutout height-to-width ratio from `shellMask` / `aspect` when unlabeled.
+ * Resolves garment hem height `yBottom` (meters from floor) across all vertical apparel slots
+ * (`top`, `outerwear`, `dress`, `bottom`/skirt) using:
+ * 1) Explicit multilingual length keywords (`mini`, `above-knee`, `knee`, `below-knee`, `midi`, `maxi`, `cropped`),
+ * 2) Structured Vision `garment_anatomy.hem_landmark`,
+ * 3) Cultural & cut archetype defaults (`kurta` -> knee, `robe`/`trench` -> below-knee, `blazer` -> hip), and
+ * 4) Trunk-isolated photo proportion (`heightToTorsoRatio` / `heightToWaistRatio`) + `aspect` fallback.
  */
 export function resolveGarmentLength({
   garment = null,
@@ -418,38 +472,68 @@ export function resolveGarmentLength({
   isMale = false,
 } = {}) {
   const g = garment || {};
-  const metaText = [
+  const raw = g.rawItem || {};
+  const ga = g.garment_anatomy || raw.garment_anatomy || null;
+  const idOnlyText = [
     g.length,
     g.bottom_length,
     g.item_length,
     g.metadata?.length,
+    raw.length,
     g.sub_category,
     g.subcategory,
     g.item_type,
     g.name,
     g.title,
+    raw.sub_category,
+    raw.subcategory,
+    raw.item_type,
+    raw.name,
+    raw.title,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  const metaText = [
+    idOnlyText,
+    g.category,
     g.caption,
     g.description,
+    raw.caption,
+    raw.description,
     garmentText,
   ]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
+  const cutText = idOnlyText.trim() ? idOnlyText : metaText;
 
   const isDressSlot = slot === 'dress';
+  const isOuterwearSlot = slot === 'outerwear';
+  const isTopSlot = slot === 'top';
+  const anatomyY = ga?.hem_landmark ? resolveHemLandmarkY(ga.hem_landmark, isMale) : null;
 
   // Explicit keywords across all 13 languages
-  const isMini = hasUnicodeTerm(metaText, RE_MINI_LENGTH);
-  const isKnee = hasUnicodeTerm(metaText, RE_KNEE_LENGTH);
-  const isMidi = hasUnicodeTerm(metaText, RE_MIDI_LENGTH);
-  const isMaxi = hasUnicodeTerm(metaText, RE_MAXI_LENGTH);
+  const checkScope = (isOuterwearSlot || isTopSlot) ? cutText : metaText;
+  const isCropped = hasUnicodeTerm(checkScope, RE_CROP_TOP_CUT);
+  const isMini = hasUnicodeTerm(checkScope, RE_MINI_LENGTH);
+  const isBelowKnee = hasUnicodeTerm(checkScope, RE_BELOW_KNEE_LENGTH);
+  const isAboveKnee = hasUnicodeTerm(checkScope, RE_ABOVE_KNEE_LENGTH);
+  const isKnee = !isBelowKnee && !isAboveKnee && hasUnicodeTerm(checkScope, RE_KNEE_LENGTH);
+  const isMidi = hasUnicodeTerm(checkScope, RE_MIDI_LENGTH);
+  const isMaxi = hasUnicodeTerm(checkScope, RE_MAXI_LENGTH);
 
   if (isSkirt) {
     const yWaist = isMale ? 1.08 : 1.05;
     if (isMini) return { lengthType: 'mini_skirt', yBottom: isMale ? 0.76 : 0.72, source: 'keyword' };
     if (isMaxi) return { lengthType: 'maxi_skirt', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
+    if (isBelowKnee) return { lengthType: 'below_knee_skirt', yBottom: isMale ? 0.42 : 0.36, source: 'keyword' };
+    if (isAboveKnee) return { lengthType: 'above_knee_skirt', yBottom: isMale ? 0.60 : 0.56, source: 'keyword' };
     if (isKnee) return { lengthType: 'knee_skirt', yBottom: isMale ? 0.52 : 0.48, source: 'keyword' };
     if (isMidi) return { lengthType: 'midi_skirt', yBottom: isMale ? 0.42 : 0.36, source: 'keyword' };
+    if (anatomyY != null && anatomyY <= (isMale ? 0.86 : 0.82)) {
+      return { lengthType: `${ga.hem_landmark}_skirt`, yBottom: anatomyY, source: 'garment_anatomy' };
+    }
 
     // Unlabeled photo fallback: infer physical skirt drop from deskewed height / waist width
     const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'bottom', isSkirt: true, garment, garmentText }) : null);
@@ -468,8 +552,19 @@ export function resolveGarmentLength({
     const yShoulder = isMale ? 1.48 : 1.42;
     if (isMini) return { lengthType: 'mini_dress', yBottom: isMale ? 0.78 : 0.74, source: 'keyword' };
     if (isMaxi) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
+    if (isBelowKnee) return { lengthType: 'below_knee_dress', yBottom: isMale ? 0.42 : 0.38, source: 'keyword' };
+    if (isAboveKnee) return { lengthType: 'above_knee_dress', yBottom: isMale ? 0.62 : 0.58, source: 'keyword' };
     if (isKnee) return { lengthType: 'knee_dress', yBottom: isMale ? 0.56 : 0.52, source: 'keyword' };
     if (isMidi) return { lengthType: 'midi_dress', yBottom: isMale ? 0.44 : 0.38, source: 'keyword' };
+    if (anatomyY != null && anatomyY <= (isMale ? 0.86 : 0.82)) {
+      return { lengthType: `${ga.hem_landmark}_dress`, yBottom: anatomyY, source: 'garment_anatomy' };
+    }
+    if (hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE)) {
+      return { lengthType: 'below_knee_robe', yBottom: isMale ? 0.40 : 0.36, source: 'archetype' };
+    }
+    if (hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE)) {
+      return { lengthType: 'knee_kurta', yBottom: isMale ? 0.50 : 0.46, source: 'archetype' };
+    }
 
     const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'dress', isSkirt: false, garment, garmentText }) : null);
     if (prof && Number.isFinite(prof.heightToTorsoRatio) && prof.heightToTorsoRatio > 0) {
@@ -482,6 +577,82 @@ export function resolveGarmentLength({
     if (aspect < 0.42) return { lengthType: 'maxi_dress', yBottom: isMale ? 0.16 : 0.12, source: 'aspect' };
     if (aspect > 0.85) return { lengthType: 'mini_dress', yBottom: isMale ? 0.78 : 0.74, source: 'aspect' };
     return { lengthType: 'midi_dress', yBottom: isMale ? 0.55 : 0.50, source: 'default' };
+  }
+
+  if (isOuterwearSlot) {
+    const isBolero = hasUnicodeTerm(cutText, /\b(?:bolero|shrug)\b|בולרו|עליונית קצרה/i);
+    if (isMaxi || hasUnicodeTerm(cutText, RE_ANKLE_CULTURAL_ARCHETYPE)) {
+      return { lengthType: 'maxi_outerwear', yBottom: isMale ? 0.22 : 0.18, source: 'keyword' };
+    }
+    if (isCropped || isBolero) {
+      return { lengthType: 'cropped_outerwear', yBottom: isMale ? 1.15 : 1.10, source: 'keyword' };
+    }
+    if (isBelowKnee || isMidi) {
+      return { lengthType: 'below_knee_outerwear', yBottom: isMale ? 0.40 : 0.36, source: 'keyword' };
+    }
+    if (isAboveKnee) {
+      return { lengthType: 'above_knee_outerwear', yBottom: isMale ? 0.58 : 0.54, source: 'keyword' };
+    }
+    if (isKnee) {
+      return { lengthType: 'knee_outerwear', yBottom: isMale ? 0.50 : 0.46, source: 'keyword' };
+    }
+    if (anatomyY != null) {
+      return { lengthType: `${ga.hem_landmark}_outerwear`, yBottom: anatomyY, source: 'garment_anatomy' };
+    }
+    if (hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE)) {
+      return { lengthType: 'below_knee_robe', yBottom: isMale ? 0.40 : 0.36, source: 'archetype' };
+    }
+    if (hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE)) {
+      return { lengthType: 'knee_kurta', yBottom: isMale ? 0.50 : 0.46, source: 'archetype' };
+    }
+    const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT);
+    const isStandardBlazerOrJacket = !hasExplicitLongCoat && hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
+    if (isStandardBlazerOrJacket) {
+      return { lengthType: 'hip_jacket', yBottom: isMale ? 0.89 : 0.85, source: 'archetype' };
+    }
+    const hasCoatWord = hasExplicitLongCoat || hasUnicodeTerm(metaText, RE_COAT_OUTER_CUT);
+    if (hasCoatWord) {
+      return { lengthType: 'knee_coat', yBottom: isMale ? 0.52 : 0.48, source: 'archetype' };
+    }
+    if (aspect <= 0.88) {
+      const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'outerwear', isSkirt: false, garment, garmentText }) : null);
+      if (prof && Number.isFinite(prof.heightToTorsoRatio) && prof.heightToTorsoRatio >= 2.2) {
+        const yBottom = clamp((isMale ? 1.48 : 1.42) - prof.heightToTorsoRatio * (isMale ? 0.36 : 0.34), isMale ? 0.24 : 0.20, isMale ? 0.89 : 0.85);
+        return { lengthType: yBottom <= 0.46 ? 'below_knee_coat' : 'knee_coat', yBottom, source: 'photo' };
+      }
+      return { lengthType: 'knee_coat', yBottom: isMale ? 0.52 : 0.48, source: 'aspect' };
+    }
+    return { lengthType: 'hip_jacket', yBottom: isMale ? 0.89 : 0.85, source: 'default' };
+  }
+
+  if (isTopSlot) {
+    if (isCropped) return { lengthType: 'cropped_top', yBottom: isMale ? 1.18 : 1.12, source: 'keyword' };
+    if (isMaxi || hasUnicodeTerm(cutText, RE_ANKLE_CULTURAL_ARCHETYPE)) {
+      return { lengthType: 'ankle_top', yBottom: isMale ? 0.16 : 0.12, source: 'keyword' };
+    }
+    if (isBelowKnee) return { lengthType: 'below_knee_top', yBottom: isMale ? 0.40 : 0.36, source: 'keyword' };
+    if (isMidi) return { lengthType: 'mid_calf_top', yBottom: isMale ? 0.34 : 0.30, source: 'keyword' };
+    if (isKnee) return { lengthType: 'knee_top', yBottom: isMale ? 0.50 : 0.46, source: 'keyword' };
+    if (isAboveKnee) return { lengthType: 'above_knee_top', yBottom: isMale ? 0.58 : 0.54, source: 'keyword' };
+    if (isMini) return { lengthType: 'upper_thigh_top', yBottom: isMale ? 0.76 : 0.72, source: 'keyword' };
+    if (anatomyY != null) {
+      return { lengthType: `${ga.hem_landmark}_top`, yBottom: anatomyY, source: 'garment_anatomy' };
+    }
+    if (hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE)) {
+      return { lengthType: 'below_knee_robe', yBottom: isMale ? 0.40 : 0.36, source: 'archetype' };
+    }
+    if (hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE)) {
+      return { lengthType: 'knee_kurta', yBottom: isMale ? 0.50 : 0.46, source: 'archetype' };
+    }
+    if (hasUnicodeTerm(cutText, RE_TUNIC_CUT)) {
+      return { lengthType: 'mid_thigh_tunic', yBottom: isMale ? 0.68 : 0.64, source: 'archetype' };
+    }
+    const prof = silhouetteProfile || (shellMask ? extractApparelSilhouetteProfile({ shellMask, aspect, rawSlot: 'top', isSkirt: false, garment, garmentText }) : null);
+    if (prof && Number.isFinite(prof.heightToTorsoRatio) && prof.heightToTorsoRatio >= 2.25) {
+      const yBottom = clamp((isMale ? 1.48 : 1.42) - prof.heightToTorsoRatio * (isMale ? 0.34 : 0.32), isMale ? 0.42 : 0.38, isMale ? 0.88 : 0.84);
+      return { lengthType: yBottom <= 0.56 ? 'knee_top' : 'mid_thigh_top', yBottom, source: 'photo' };
+    }
+    return { lengthType: 'high_hip_top', yBottom: isMale ? 0.96 : 0.92, source: 'default' };
   }
 
   return { lengthType: 'standard', yBottom: isMale ? 0.50 : 0.46, source: 'default' };
@@ -567,8 +738,8 @@ export function extractApparelSilhouetteProfile({
 
     let tL = oMin;
     let tR = oMax;
-    if (isUpperBody && rel <= 0.45 && runs.length >= 2) {
-      // Distinguish split straps/neck opening (`rel < 0.22`) from hanging sleeves (`rel 0.22..0.45`)
+    if (isUpperBody && rel <= 0.96 && runs.length >= 2) {
+      // Distinguish split straps/neck opening (`rel < 0.22`) from hanging sleeves (`rel 0.22..0.96`)
       if (rel < 0.22 && runs.length === 2) {
         const innerGap = runs[1][0] - runs[0][1];
         if (innerGap > nx * 0.03 && innerGap < (oMax - oMin) * 0.65) {
@@ -947,6 +1118,149 @@ function sampleProfileCurve(arr, v) {
  * Builds a complete, 360° watertight Dress geometry (bodice + neckline cut + skirt + sleeves)
  * sculpted directly from the photographed silhouette and cut parameters.
  */
+function resolveSleeveFactorFromAnatomy(garment) {
+  const sl = garment?.garment_anatomy?.sleeve_length || garment?.rawItem?.garment_anatomy?.sleeve_length;
+  switch (sl) {
+    case 'sleeveless': return 0;
+    case 'cap': return 0.18;
+    case 'short': return 0.50;
+    case 'elbow':
+    case 'three_quarter': return 0.65;
+    case 'long': return 1.0;
+    default: return null;
+  }
+}
+
+/**
+ * Appends orthonormal articulated arm-axis sleeves with shoulder-armscye root tuck
+ * so sleeves never pierce shoulders and never clip elbows across tops, blazers, robes, or dresses.
+ */
+function appendArmSleevesToGeometry({
+  verts,
+  uvs,
+  deformWeights = null,
+  frontIndices,
+  backIndices,
+  isMale,
+  effSleeveFactor,
+  sleeveEase,
+  sleeveCuffScale = 1.0,
+  isOneShoulder = false,
+  oneShoulderSign = 1,
+  resolvedNeck = 'crew_neck',
+  yTop,
+  yShoulder,
+  shoulderAcromionRx,
+  effLayerOffset,
+  shellMask = null,
+}) {
+  const sides = [-1, 1];
+  const nySleeve = Math.max(5, Math.round(12 * Math.min(1.0, effSleeveFactor * 1.4)));
+  const nxSleeve = 16;
+  const armPts = isMale
+    ? [
+        [0.145, 1.404, 0.004],
+        [0.200, 1.384, -0.003],
+        [0.258, 1.335, -0.006],
+        [0.340, 1.185, -0.002],
+        [0.422, 1.005, 0.012],
+      ]
+    : [
+        [0.130, 1.335, 0.014],
+        [0.182, 1.308, 0.008],
+        [0.222, 1.245, 0.004],
+        [0.270, 1.115, -0.002],
+        [0.342, 1.005, 0.002],
+      ];
+  const armR = isMale
+    ? [0.090, 0.084, 0.064, 0.050, 0.043]
+    : [0.084, 0.076, 0.057, 0.046, 0.038];
+  const sampleArmAt = (side, t) => {
+    const segs = armPts.length - 1;
+    const sc = clamp(t, 0, 1) * segs;
+    const k = Math.min(segs - 1, Math.floor(sc));
+    const f = sc - k;
+    const p0 = armPts[k], p1 = armPts[k + 1];
+    const pos = [
+      side * (p0[0] + (p1[0] - p0[0]) * f),
+      p0[1] + (p1[1] - p0[1]) * f,
+      p0[2] + (p1[2] - p0[2]) * f,
+    ];
+    const tx = side * (p1[0] - p0[0]);
+    const ty = p1[1] - p0[1];
+    const tz = p1[2] - p0[2];
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    const r = armR[k] + (armR[k + 1] - armR[k]) * f;
+    return { pos, tan: [tx / tl, ty / tl, tz / tl], r };
+  };
+
+  const vCuff = 0.84 - effSleeveFactor * 0.56;
+  const neckCollarRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + effLayerOffset;
+
+  for (const side of sides) {
+    if (isOneShoulder && side * (oneShoulderSign || 1) > 0) {
+      continue;
+    }
+    const [effVCuff, effVTop] = resolveSleeveVSpan(shellMask, side, 0.84, vCuff);
+    const startIdx = verts.length / 3;
+    let nFwd = [0, 0, 1];
+    for (let i = 0; i <= nySleeve; i++) {
+      const frac = i / nySleeve;
+      const t = frac * Math.min(0.98, effSleeveFactor);
+      const { pos, tan, r } = sampleArmAt(side, t);
+      const dotF = nFwd[0] * tan[0] + nFwd[1] * tan[1] + nFwd[2] * tan[2];
+      nFwd = [nFwd[0] - dotF * tan[0], nFwd[1] - dotF * tan[1], nFwd[2] - dotF * tan[2]];
+      const nFl = Math.hypot(nFwd[0], nFwd[1], nFwd[2]) || 1;
+      nFwd = [nFwd[0] / nFl, nFwd[1] / nFl, nFwd[2] / nFl];
+      const nLatRaw = [
+        nFwd[1] * tan[2] - nFwd[2] * tan[1],
+        nFwd[2] * tan[0] - nFwd[0] * tan[2],
+        nFwd[0] * tan[1] - nFwd[1] * tan[0],
+      ];
+      const rootTuck = 0.78 + 0.22 * smoothstep(0.0, 0.18, t);
+      const cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
+      const effR = (r + sleeveEase) * rootTuck * cuffScale;
+      const vTex = effVTop - frac * (effVTop - effVCuff);
+      const [uSlMin, uSlMax] = sampleOpaqueUSpan(shellMask, vTex, side === -1 ? 'left_sleeve' : 'right_sleeve');
+      const uSlCenter = (uSlMin + uSlMax) * 0.5;
+      const uSlHalf = Math.min(0.055, (uSlMax - uSlMin) * 0.45);
+
+      for (let j = 0; j <= nxSleeve; j++) {
+        const theta = -Math.PI + (j / nxSleeve) * 2 * Math.PI;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        const vx = pos[0] + effR * (cosT * nFwd[0] + sinT * nLatRaw[0]);
+        let vy = pos[1] + effR * (cosT * nFwd[1] + sinT * nLatRaw[1]);
+        const vz = pos[2] + effR * (cosT * nFwd[2] + sinT * nLatRaw[2]);
+        if (t < 0.22 && vy > pos[1]) {
+          const absVx = Math.abs(vx);
+          if (absVx < shoulderAcromionRx) {
+            const sFrac = clamp((absVx - neckCollarRx) / Math.max(0.02, shoulderAcromionRx - neckCollarRx), 0, 1);
+            const shoulderSlopeY = yTop - (yTop - yShoulder) * Math.pow(sFrac, 0.72);
+            const seamHide = 0.005 * (1 - smoothstep(0.08, 0.22, t));
+            vy = Math.min(vy, shoulderSlopeY - seamHide);
+          }
+        }
+        verts.push(vx, vy, vz);
+        if (deformWeights) deformWeights.push(1.0);
+        const uArm = uSlCenter + sinT * uSlHalf;
+        uvs.push(clamp(uArm, uSlMin, uSlMax), clamp(vTex, 0.06, 0.92));
+      }
+    }
+    for (let i = 0; i < nySleeve; i++) {
+      for (let j = 0; j < nxSleeve; j++) {
+        const a = startIdx + i * (nxSleeve + 1) + j;
+        const b = a + 1;
+        const c = a + (nxSleeve + 1);
+        const d = c + 1;
+        const thetaMid = -Math.PI + ((j + 0.5) / nxSleeve) * 2 * Math.PI;
+        if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+}
+
 export function createRealisticDressGeometry({
   isMale = false,
   hasSleeves = false,
@@ -1026,11 +1340,12 @@ export function createRealisticDressGeometry({
     shape = (profile?.hemToHip || 1.25) >= 1.50 ? 'ballgown' : 'aline';
   }
 
-  // Sleeve setup (cutout wing detection augments keyword fallback)
-  let effSleeveFactor = hasSleeves ? sleeveFactor : 0;
-  let effHasSleeves = hasSleeves && effSleeveFactor > 0.05;
+  // Sleeve setup (structured Vision garment_anatomy + keyword/cutout wing detection)
+  const anatomyDressSleeve = resolveSleeveFactorFromAnatomy(garment);
+  let effSleeveFactor = anatomyDressSleeve != null ? anatomyDressSleeve : (hasSleeves ? sleeveFactor : 0);
+  let effHasSleeves = effSleeveFactor > 0.05;
   let sleeveCuffScale = 1.0;
-  if (!isStrapless && resolvedNeck !== 'halter' && !effHasSleeves && profile?.sleeveFromMask && !hasUnicodeTerm(lowerText, RE_DRESS_SLEEVELESS)) {
+  if (!isStrapless && resolvedNeck !== 'halter' && anatomyDressSleeve == null && !effHasSleeves && profile?.sleeveFromMask && !hasUnicodeTerm(lowerText, RE_DRESS_SLEEVELESS)) {
     effHasSleeves = true;
     effSleeveFactor = profile.sleeveFromMask.factor;
     sleeveCuffScale = profile.sleeveFromMask.cuffScale || 1.0;
@@ -1230,53 +1545,27 @@ export function createRealisticDressGeometry({
 
   // Optional 3D articulated sleeve tubes matching sleeve length & cuff flare
   if (effHasSleeves && effSleeveFactor > 0.05) {
-    const sides = [-1, 1];
-    const nySleeve = Math.max(4, Math.round(10 * Math.min(1.0, effSleeveFactor * 1.4)));
-    const nxSleeve = 14;
-    const yArmStart = isMale ? 1.465 : 1.412;
-    const fullYArmEnd = isMale ? 0.96 : 0.90;
-    const yArmEnd = yArmStart - effSleeveFactor * (yArmStart - fullYArmEnd);
-    const xArmStart = (isMale ? 0.160 : 0.148) + layerOffset * 0.3;
-    const xArmEnd = xArmStart + effSleeveFactor * ((isMale ? 0.355 : 0.325) - xArmStart);
-    const zArmStart = 0.015;
-    const zArmEnd = zArmStart + effSleeveFactor * 0.023;
-    const rArmStart = 0.068 + Math.min(0.012, layerOffset * 0.4);
-    const rArmEnd = (0.042 + Math.min(0.010, layerOffset * 0.3)) * sleeveCuffScale;
-    const vCuff = 0.85 - effSleeveFactor * 0.65;
-    const uCuffOffset = effSleeveFactor * 0.15;
-
-    for (const side of sides) {
-      if (resolvedNeck === 'one_shoulder' && side * (profile?.oneShoulderSign || 1) > 0) {
-        continue; // Keep bare shoulder uncovered on one-shoulder dress
-      }
-      const startIdx = verts.length / 3;
-      for (let i = 0; i <= nySleeve; i++) {
-        const t = i / nySleeve;
-        const yArm = yArmStart - t * (yArmStart - yArmEnd);
-        const xArm = side * (xArmStart + t * (xArmEnd - xArmStart));
-        const zArm = zArmStart + t * (zArmEnd - zArmStart);
-        const rArm = rArmStart - t * (rArmStart - rArmEnd);
-        const vTex = 0.85 - t * (0.85 - vCuff);
-        const uCenter = side === -1 ? 0.22 - t * uCuffOffset : 0.78 + t * uCuffOffset;
-        for (let j = 0; j <= nxSleeve; j++) {
-          const theta = -Math.PI + (j / nxSleeve) * 2 * Math.PI;
-          verts.push(xArm + rArm * Math.sin(theta), yArm, zArm + rArm * Math.cos(theta));
-          const uArm = uCenter + Math.sin(theta) * 0.08 * Math.min(1.0, effSleeveFactor);
-          uvs.push(clamp(uArm, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
-        }
-      }
-      for (let i = 0; i < nySleeve; i++) {
-        for (let j = 0; j < nxSleeve; j++) {
-          const a = startIdx + i * (nxSleeve + 1) + j;
-          const b = a + 1;
-          const c = a + (nxSleeve + 1);
-          const d = c + 1;
-          const thetaMid = -Math.PI + ((j + 0.5) / nxSleeve) * 2 * Math.PI;
-          if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
-          else backIndices.push(a, c, b, b, c, d);
-        }
-      }
-    }
+    const yDressShoulder = isMale ? 1.47 : 1.41;
+    const shoulderAcromionRx = (isMale ? 0.184 : 0.168) + layerOffset;
+    appendArmSleevesToGeometry({
+      verts,
+      uvs,
+      deformWeights: null,
+      frontIndices,
+      backIndices,
+      isMale,
+      effSleeveFactor,
+      sleeveEase: layerOffset * 0.45 + 0.006,
+      sleeveCuffScale,
+      isOneShoulder: resolvedNeck === 'one_shoulder',
+      oneShoulderSign: profile?.oneShoulderSign || 1,
+      resolvedNeck,
+      yTop: effYTop,
+      yShoulder: yDressShoulder,
+      shoulderAcromionRx,
+      effLayerOffset: layerOffset,
+      shellMask,
+    });
   }
 
   const allIndices = [...frontIndices, ...backIndices];
@@ -1954,31 +2243,38 @@ export function createRealisticTopGeometry({
         ? necklineStyle
         : profile?.necklineFromMask || 'crew_neck');
 
+  const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
   const isOneShoulderTop = !isOuterwear && !isStraplessTop && (resolvedNeck === 'one_shoulder' || profile?.isOneShoulder);
   const isCrop = !isOuterwear && hasUnicodeTerm(fullText, RE_CROP_TOP_CUT);
-  const isTunic = hasUnicodeTerm(cutText, RE_TUNIC_CUT);
+  const isKurta = hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE);
+  const isRobe = hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE);
+  const isTunic = hasUnicodeTerm(cutText, RE_TUNIC_CUT) || isKurta;
   const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT) || hasUnicodeTerm(cutText, RE_MAXI_LENGTH);
   const isBlazerOrJacket = !hasExplicitLongCoat && hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
   const isCoatOuter = isOuterwear && !isBlazerOrJacket && (hasExplicitLongCoat || hasUnicodeTerm(cutText, RE_COAT_OUTER_CUT));
   const isTailoredBlazer = isOuterwear && isBlazerOrJacket && /\b(blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן/i.test(cutText);
-  const resolvedNeckFinal = (isTailoredBlazer && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
+  const isOpenRobeFront = (isOuterwear || isRobe) && (ga?.has_front_opening === true || isRobe);
+  const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
   const isVest = /(?:^|[^\p{L}\p{N}])(?:vest|waistcoat|gilet|ווסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
     !/(?:long sleeve|שרוול ארוך)/iu.test(fullText);
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
   const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
 
+  const anatomySleeveFactor = resolveSleeveFactorFromAnatomy(garment);
   const effHasSleeves =
     !isStraplessTop &&
     !isVest &&
     !hasOuterwear &&
-    (hasSleeves || Boolean(profile?.sleeveFromMask)) &&
-    resolvedNeck !== 'halter';
+    resolvedNeck !== 'halter' &&
+    (anatomySleeveFactor != null
+      ? anatomySleeveFactor > 0.05
+      : (hasSleeves || isKurta || isRobe || Boolean(profile?.sleeveFromMask)));
   const effSleeveFactor = effHasSleeves
-    ? Math.max(sleeveFactor || 0, profile?.sleeveFromMask?.factor || 0.44)
+    ? Math.max(sleeveFactor || 0, anatomySleeveFactor || 0, (isKurta || isRobe) ? 0.96 : 0, profile?.sleeveFromMask?.factor || 0.44)
     : 0;
   const sleeveCuffScale = profile?.sleeveFromMask?.cuffScale || 1.0;
 
-  // Vertical bounds calibrated to avatar torso/hips
+  // Vertical bounds calibrated to avatar torso/hips/knees/calves via unified resolveGarmentLength
   let defaultYTop = resolvedNeck === 'high_neck'
     ? (isMale ? 1.54 : 1.48)
     : (isMale ? 1.520 : 1.460);
@@ -1987,18 +2283,19 @@ export function createRealisticTopGeometry({
   }
   const yTop = Number.isFinite(yTopArg) ? yTopArg : defaultYTop;
 
-  let defaultYBottom = isMale ? 0.96 : 0.93;
-  if (isOuterwear) {
-    const isMaxiOuter = hasUnicodeTerm(fullText, RE_MAXI_LENGTH);
-    const isCropOuter = hasUnicodeTerm(fullText, RE_CROP_TOP_CUT);
-    if (isMaxiOuter) defaultYBottom = isMale ? 0.22 : 0.18;
-    else if (isCoatOuter && !isBlazerOrJacket) defaultYBottom = isMale ? 0.52 : 0.48;
-    else if (isCropOuter) defaultYBottom = isMale ? 1.14 : 1.10;
-    else defaultYBottom = isMale ? 0.89 : 0.85;
-  } else {
-    if (isCrop) defaultYBottom = isMale ? 1.18 : 1.12;
-    else if (isTunic) defaultYBottom = isMale ? 0.74 : 0.70;
-    else if (isSweetheart) defaultYBottom = isMale ? 0.96 : 0.94;
+  const lengthInfo = resolveGarmentLength({
+    garment,
+    garmentText: fullText,
+    slot: isOuterwear ? 'outerwear' : 'top',
+    isSkirt: false,
+    shellMask,
+    silhouetteProfile: profile,
+    aspect,
+    isMale,
+  });
+  let defaultYBottom = lengthInfo.yBottom;
+  if (isSweetheart && !isOuterwear && lengthInfo.source === 'default') {
+    defaultYBottom = isMale ? 0.96 : 0.94;
   }
   const rawYBottom = Number.isFinite(yBottomArg) ? yBottomArg : defaultYBottom;
   const effBottom = isTucked ? Math.max(rawYBottom, isMale ? 1.052 : 1.022) : rawYBottom;
@@ -2209,14 +2506,32 @@ export function createRealisticTopGeometry({
     }
   }
 
+  const hasSideSlits =
+    !isTucked &&
+    yBottom <= (isMale ? 0.74 : 0.70) &&
+    ((ga?.side_slits && ga.side_slits !== 'none') || isKurta || isTunic);
+  const slitTopY = !hasSideSlits
+    ? -1
+    : ga?.side_slits === 'thigh'
+      ? (isMale ? 0.82 : 0.78)
+      : ga?.side_slits === 'short'
+        ? Math.min(isMale ? 0.78 : 0.74, yBottom + 0.15)
+        : (isMale ? 0.85 : 0.81);
+
   for (let i = 0; i < ny; i++) {
+    const rowMidY = yTop - ((i + 0.5) / ny) * (yTop - yBottom);
+    const inSlitZone = hasSideSlits && rowMidY <= slitTopY;
     for (let j = 0; j < nx; j++) {
       const a = i * (nx + 1) + j;
       const b = a + 1;
       const c = a + (nx + 1);
       const d = c + 1;
       const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
-      if (Math.cos(thetaMid) >= 0) {
+      const cosMid = Math.cos(thetaMid);
+      if (inSlitZone && Math.abs(cosMid) < 0.15) {
+        continue; // Authentic lateral side vents on kurtas & longline tunics
+      }
+      if (cosMid >= 0) {
         frontIndices.push(a, c, b, b, c, d);
       } else {
         backIndices.push(a, c, b, b, c, d);
@@ -2226,119 +2541,27 @@ export function createRealisticTopGeometry({
 
   // Sleeves (anatomical diagonal arm-axis tubes with orthonormal cross-sections embedded cleanly into deltoid root)
   if (effHasSleeves && effSleeveFactor > 0.05) {
-    const sides = [-1, 1];
-    const nySleeve = Math.max(5, Math.round(12 * Math.min(1.0, effSleeveFactor * 1.4)));
-    const nxSleeve = 16;
-    const armPts = isMale
-      ? [
-          [0.145, 1.404, 0.004],
-          [0.200, 1.384, -0.003],
-          [0.258, 1.335, -0.006],
-          [0.340, 1.185, -0.002],
-          [0.422, 1.005, 0.012],
-        ]
-      : [
-          [0.130, 1.335, 0.014],
-          [0.182, 1.308, 0.008],
-          [0.222, 1.245, 0.004],
-          [0.270, 1.115, -0.002],
-          [0.342, 1.005, 0.002],
-        ];
-    const armR = isMale
-      ? [0.090, 0.084, 0.064, 0.050, 0.043]
-      : [0.084, 0.076, 0.057, 0.046, 0.038];
-    const sampleArmAt = (side, t) => {
-      const segs = armPts.length - 1;
-      const sc = clamp(t, 0, 1) * segs;
-      const k = Math.min(segs - 1, Math.floor(sc));
-      const f = sc - k;
-      const p0 = armPts[k], p1 = armPts[k + 1];
-      const pos = [
-        side * (p0[0] + (p1[0] - p0[0]) * f),
-        p0[1] + (p1[1] - p0[1]) * f,
-        p0[2] + (p1[2] - p0[2]) * f,
-      ];
-      const tx = side * (p1[0] - p0[0]);
-      const ty = p1[1] - p0[1];
-      const tz = p1[2] - p0[2];
-      const tl = Math.hypot(tx, ty, tz) || 1;
-      const r = armR[k] + (armR[k + 1] - armR[k]) * f;
-      return { pos, tan: [tx / tl, ty / tl, tz / tl], r };
-    };
-
     const sleeveEase = effLayerOffset * 0.42 + fitEase * 0.35 + (isOuterwear ? 0.006 : 0.005);
-    const vCuff = 0.84 - effSleeveFactor * 0.56;
-    const neckCollarRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + effLayerOffset;
     const shoulderAcromionRx = torsoAt(yShoulder, isMale).rx + effLayerOffset + (isOuterwear ? 0.006 : 0.005);
-
-    for (const side of sides) {
-      if (isOneShoulderTop && side * (profile?.oneShoulderSign || 1) > 0) {
-        continue;
-      }
-      const [effVCuff, effVTop] = resolveSleeveVSpan(shellMask, side, 0.84, vCuff);
-      const startIdx = verts.length / 3;
-      // Forward (+Z) basis vector orthogonalized to arm axis so theta=0 is front (+Z), PI/2 is outward/up
-      let nFwd = [0, 0, 1];
-      for (let i = 0; i <= nySleeve; i++) {
-        const frac = i / nySleeve;
-        const t = frac * Math.min(0.98, effSleeveFactor);
-        const { pos, tan, r } = sampleArmAt(side, t);
-        const dotF = nFwd[0] * tan[0] + nFwd[1] * tan[1] + nFwd[2] * tan[2];
-        nFwd = [nFwd[0] - dotF * tan[0], nFwd[1] - dotF * tan[1], nFwd[2] - dotF * tan[2]];
-        const nFl = Math.hypot(nFwd[0], nFwd[1], nFwd[2]) || 1;
-        nFwd = [nFwd[0] / nFl, nFwd[1] / nFl, nFwd[2] / nFl];
-        // nLat = nFwd x (side * tan) adjusted so positive angle points upward/outward on deltoid
-        const nLatRaw = [
-          nFwd[1] * tan[2] - nFwd[2] * tan[1],
-          nFwd[2] * tan[0] - nFwd[0] * tan[2],
-          nFwd[0] * tan[1] - nFwd[1] * tan[0],
-        ];
-        // Sew sleeve root cleanly INSIDE the torso armscye seam (no upward shoulder cap puffing)
-        // before opening smoothly flush with the outer deltoid curve.
-        const rootTuck = 0.78 + 0.22 * smoothstep(0.0, 0.18, t);
-        const cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
-        const effR = (r + sleeveEase) * rootTuck * cuffScale;
-        const vTex = effVTop - frac * (effVTop - effVCuff);
-        // Sample strictly inside the opaque sleeve run of the cutout (never drift into white/gray margin halo)
-        const [uSlMin, uSlMax] = sampleOpaqueUSpan(shellMask, vTex, side === -1 ? 'left_sleeve' : 'right_sleeve');
-        const uSlCenter = (uSlMin + uSlMax) * 0.5;
-        const uSlHalf = Math.min(0.055, (uSlMax - uSlMin) * 0.45);
-
-        for (let j = 0; j <= nxSleeve; j++) {
-          const theta = -Math.PI + (j / nxSleeve) * 2 * Math.PI;
-          const cosT = Math.cos(theta);
-          const sinT = Math.sin(theta);
-          let vx = pos[0] + effR * (cosT * nFwd[0] + sinT * nLatRaw[0]);
-          let vy = pos[1] + effR * (cosT * nFwd[1] + sinT * nLatRaw[1]);
-          const vz = pos[2] + effR * (cosT * nFwd[2] + sinT * nLatRaw[2]);
-          // Constrain upper sleeve-head vertices inside the torso shoulder slope so arm edges never pierce the shoulder
-          if (t < 0.22 && vy > pos[1]) {
-            const absVx = Math.abs(vx);
-            if (absVx < shoulderAcromionRx) {
-              const sFrac = clamp((absVx - neckCollarRx) / Math.max(0.02, shoulderAcromionRx - neckCollarRx), 0, 1);
-              const shoulderSlopeY = yTop - (yTop - yShoulder) * Math.pow(sFrac, 0.72);
-              const seamHide = 0.005 * (1 - smoothstep(0.08, 0.22, t));
-              vy = Math.min(vy, shoulderSlopeY - seamHide);
-            }
-          }
-          verts.push(vx, vy, vz);
-          deformWeights.push(1.0);
-          const uArm = uSlCenter + sinT * uSlHalf;
-          uvs.push(clamp(uArm, uSlMin, uSlMax), clamp(vTex, 0.06, 0.92));
-        }
-      }
-      for (let i = 0; i < nySleeve; i++) {
-        for (let j = 0; j < nxSleeve; j++) {
-          const a = startIdx + i * (nxSleeve + 1) + j;
-          const b = a + 1;
-          const c = a + (nxSleeve + 1);
-          const d = c + 1;
-          const thetaMid = -Math.PI + ((j + 0.5) / nxSleeve) * 2 * Math.PI;
-          if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
-          else backIndices.push(a, c, b, b, c, d);
-        }
-      }
-    }
+    appendArmSleevesToGeometry({
+      verts,
+      uvs,
+      deformWeights,
+      frontIndices,
+      backIndices,
+      isMale,
+      effSleeveFactor,
+      sleeveEase,
+      sleeveCuffScale,
+      isOneShoulder: isOneShoulderTop,
+      oneShoulderSign: profile?.oneShoulderSign || 1,
+      resolvedNeck,
+      yTop,
+      yShoulder,
+      shoulderAcromionRx,
+      effLayerOffset,
+      shellMask,
+    });
   }
 
   // Parametric Hood (draped posterior cowl for Hood Off, or anatomical skull-enclosing hood for Hood On)

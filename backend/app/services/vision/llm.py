@@ -159,6 +159,7 @@ GEMINI_VISION_SYSTEM_PROMPT = (
     "• pattern: 'solid'|'printed'|'embroidered'|'striped'|'plaid'|'floral'|'geometric'|'polka_dot'|'paisley'|'herringbone'|'animal_print'|'graphic'|'tie_dye'|'abstract'|'camouflage'.\n"
     "• Enums: gender ('men'|'women'|'unisex'|'kids'; casual basics='unisex', never default to 'men'), dress_code ('casual'|'smart-casual'|'business'|'formal'|'athletic'|'loungewear'|'traditional'), fit ('slim'|'regular'|'loose'|'oversized'|'flared'; skinny/bodycon/ribbed/fitted='slim', classic/straight/tailored='regular', relaxed/wide-leg/cargo/hoodie/kaftan/galabiya='loose', baggy/boxy/poncho='oversized', trench/A-line/peplum/bootcut='flared'), season (['spring'|'summer'|'fall'|'winter'|'all']), state ('new'|'used'), condition ('bad'|'fair'|'good'|'excellent'), quality ('budget'|'mid'|'premium'|'luxury'), brand/size/tradition/price_cents/repair_advice (null unless visible), tags (3-6).\n"
     "• Footwear ONLY (set `footwear_anatomy`:null for non-Footwear): `footwear_anatomy`={silhouette:'t_strap'|'thong_flipflop'|'slide_single'|'slide_double'|'criss_cross'|'ankle_strap'|'gladiator'|'fisherman'|'sport_velcro'|'slingback'|'wedge_sandal'|'closed_shoe', sole_type:'flat_leather'|'contoured_cork'|'flatform'|'wedge'|'block_heel'|'stiletto'|'lug_sole'|'athletic', heel_height_cm:number|null, platform_height_cm:number|null, toe_style:'open_round'|'open_square'|'open_almond'|'thong_post'|'toe_ring'|'peep_toe'|'closed_round'|'closed_pointed', forefoot_strap:'none'|'toe_post_only'|'v_thong'|'single_band'|'double_band'|'criss_cross'|'multi_thin'|'caged', instep_strap:'none'|'t_stem'|'scalloped_v_collar'|'buckle_band'|'double_buckle'|'criss_cross'|'ring_bridge'|'caged', back_style:'open_backless'|'slingback'|'ankle_strap'|'open_heel_cup'|'closed_heel_counter'|'lace_up_calf', strap_width:'delicate'|'medium'|'wide', hardware:['none'|'micro_studs'|'metal_ring'|'buckle'|'ankle_buckle'|'chain'|'bow'|'rhinestones']}.\n"
+    "• Clothing ONLY (`Top`|`Bottom`|`Outerwear`|`Full Body`; set `garment_anatomy`:null for Footwear/Accessories/Underwear): `garment_anatomy`={hem_landmark:'cropped'|'waist'|'high_hip'|'hip'|'upper_thigh'|'mid_thigh'|'above_knee'|'knee'|'below_knee'|'mid_calf'|'ankle'|'floor' (Kurta/Sherwani='knee', Robe/Dressing Gown/Trench='below_knee', Blazer/Jacket='hip', Kaftan/Thobe/Abaya/Maxi='ankle'), sleeve_length:'sleeveless'|'cap'|'short'|'elbow'|'three_quarter'|'long', neckline:'crew'|'v_neck'|'scoop'|'square'|'collar'|'mandarin'|'turtleneck'|'strapless'|'sweetheart'|'halter'|'one_shoulder'|'open_lapel', silhouette_shape:'fitted'|'straight'|'a_line'|'flared'|'mermaid'|'boxy'|'draped', has_front_opening:bool, side_slits:'none'|'short'|'knee'|'thigh'}.\n"
     "• Quality: `image_quality_status`='complete'|'needs_completion'|'needs_reconstruction'; set `image_quality_reason` (English) and `reconstruction_prompt` (#F5F2EB product shot) when not 'complete', else null."
 )
 
@@ -402,6 +403,42 @@ _GARMENT_OBJECT_SCHEMA: dict[str, Any] = {
                             "ankle_buckle", "chain", "bow", "rhinestones",
                         ],
                     },
+                },
+            },
+        },
+        "garment_anatomy": {
+            "type": ["object", "null"],
+            "additionalProperties": False,
+            "description": "Structured 3D clothing geometry & anatomical hem landmark tags. Populate ONLY for Top, Bottom, Outerwear, or Full Body; otherwise set to null.",
+            "properties": {
+                "hem_landmark": {
+                    "type": ["string", "null"],
+                    "enum": [
+                        "cropped", "waist", "high_hip", "hip",
+                        "upper_thigh", "mid_thigh", "above_knee", "knee",
+                        "below_knee", "mid_calf", "ankle", "floor", None,
+                    ],
+                },
+                "sleeve_length": {
+                    "type": ["string", "null"],
+                    "enum": ["sleeveless", "cap", "short", "elbow", "three_quarter", "long", None],
+                },
+                "neckline": {
+                    "type": ["string", "null"],
+                    "enum": [
+                        "crew", "v_neck", "scoop", "square", "collar",
+                        "mandarin", "turtleneck", "strapless", "sweetheart",
+                        "halter", "one_shoulder", "open_lapel", None,
+                    ],
+                },
+                "silhouette_shape": {
+                    "type": ["string", "null"],
+                    "enum": ["fitted", "straight", "a_line", "flared", "mermaid", "boxy", "draped", None],
+                },
+                "has_front_opening": {"type": ["boolean", "null"]},
+                "side_slits": {
+                    "type": ["string", "null"],
+                    "enum": ["none", "short", "knee", "thigh", None],
                 },
             },
         },
@@ -707,6 +744,47 @@ MASS_CATALOG_ITEM_SCHEMA: dict[str, Any] = {
                             "ankle_buckle", "chain", "bow", "rhinestones",
                         ],
                     },
+                },
+            },
+        },
+        "garment_anatomy": {
+            "type": "object",
+            "nullable": True,
+            "description": "Populate ONLY for Top, Bottom, Outerwear, or Full Body (null for Footwear/Accessories).",
+            "properties": {
+                "hem_landmark": {
+                    "type": "string",
+                    "nullable": True,
+                    "enum": [
+                        "cropped", "waist", "high_hip", "hip",
+                        "upper_thigh", "mid_thigh", "above_knee", "knee",
+                        "below_knee", "mid_calf", "ankle", "floor",
+                    ],
+                },
+                "sleeve_length": {
+                    "type": "string",
+                    "nullable": True,
+                    "enum": ["sleeveless", "cap", "short", "elbow", "three_quarter", "long"],
+                },
+                "neckline": {
+                    "type": "string",
+                    "nullable": True,
+                    "enum": [
+                        "crew", "v_neck", "scoop", "square", "collar",
+                        "mandarin", "turtleneck", "strapless", "sweetheart",
+                        "halter", "one_shoulder", "open_lapel",
+                    ],
+                },
+                "silhouette_shape": {
+                    "type": "string",
+                    "nullable": True,
+                    "enum": ["fitted", "straight", "a_line", "flared", "mermaid", "boxy", "draped"],
+                },
+                "has_front_opening": {"type": "boolean", "nullable": True},
+                "side_slits": {
+                    "type": "string",
+                    "nullable": True,
+                    "enum": ["none", "short", "knee", "thigh"],
                 },
             },
         },
@@ -1290,6 +1368,8 @@ async def call_gemma_space_stream_attributes(
         lbl_low = (segformer_label or "").lower()
         if segformer_category == "footwear" or any(w in lbl_low for w in ("shoe", "sandal", "boot", "heel")):
             all_field_names.append("footwear_anatomy")
+        elif segformer_category in ("top", "bottom", "dress") or not segformer_category:
+            all_field_names.append("garment_anatomy")
 
         # Use authoritative Gemini SYSTEM_PROMPT (exact prompt used by Gemini Flash)
         # Keep system_prompt STATIC so llama-server can cache KV prefix across all batch items!

@@ -1137,6 +1137,64 @@ def _sanitize_footwear_anatomy(res: dict[str, Any]) -> None:
     res["footwear_anatomy"] = cleaned
 
 
+_GARMENT_ANATOMY_ENUMS: dict[str, set[str]] = {
+    "hem_landmark": {
+        "cropped", "waist", "high_hip", "hip",
+        "upper_thigh", "mid_thigh", "above_knee", "knee",
+        "below_knee", "mid_calf", "ankle", "floor",
+    },
+    "sleeve_length": {
+        "sleeveless", "cap", "short", "elbow", "three_quarter", "long",
+    },
+    "neckline": {
+        "crew", "v_neck", "scoop", "square", "collar",
+        "mandarin", "turtleneck", "strapless", "sweetheart",
+        "halter", "one_shoulder", "open_lapel",
+    },
+    "silhouette_shape": {
+        "fitted", "straight", "a_line", "flared", "mermaid", "boxy", "draped",
+    },
+    "side_slits": {"none", "short", "knee", "thigh"},
+}
+_CLOTHING_CATEGORIES_WITH_ANATOMY: set[str] = {"top", "bottom", "outerwear", "full body", "dress"}
+
+
+def _sanitize_garment_anatomy(res: dict[str, Any]) -> None:
+    """Validate and normalize structured ``garment_anatomy`` metadata."""
+    cat_l = str(res.get("category") or "").strip().lower()
+    if cat_l not in _CLOTHING_CATEGORIES_WITH_ANATOMY:
+        if "garment_anatomy" in res:
+            res["garment_anatomy"] = None
+        return
+
+    raw_ga = res.get("garment_anatomy")
+    if raw_ga is None:
+        return
+    if not isinstance(raw_ga, dict):
+        res["garment_anatomy"] = None
+        return
+
+    cleaned: dict[str, Any] = {}
+    for field, allowed in _GARMENT_ANATOMY_ENUMS.items():
+        val = raw_ga.get(field)
+        if isinstance(val, str):
+            norm = val.strip().lower().replace("-", "_").replace(" ", "_")
+            cleaned[field] = norm if norm in allowed else None
+        else:
+            cleaned[field] = None
+
+    raw_open = raw_ga.get("has_front_opening")
+    if isinstance(raw_open, bool):
+        cleaned["has_front_opening"] = raw_open
+    elif isinstance(raw_open, str):
+        low_open = raw_open.strip().lower()
+        cleaned["has_front_opening"] = True if low_open in ("true", "yes", "1") else (False if low_open in ("false", "no", "0") else None)
+    else:
+        cleaned["has_front_opening"] = None
+
+    res["garment_anatomy"] = cleaned
+
+
 def _sanitize_nude_color_hebrew(res: dict[str, Any], language: str | None = None) -> None:
     """Ensure 'ניוד' (nude) is never used in Hebrew vocabulary.
     
@@ -2177,6 +2235,7 @@ def _coerce_single_garment(
     _sanitize_sleeve_and_cut_for_non_tops(res)
     _sanitize_sandals_and_footwear(res)
     _sanitize_footwear_anatomy(res)
+    _sanitize_garment_anatomy(res)
     _sanitize_sweatpants_and_trainer(res)
     _sanitize_hoodie_and_sweatshirts(res, language=language)
     _sanitize_foreign_token_bleed(res, language=language)
@@ -2447,6 +2506,7 @@ def _coerce_single_garment(
     _sanitize_sleeve_and_cut_for_non_tops(res)
     _sanitize_sandals_and_footwear(res)
     _sanitize_footwear_anatomy(res)
+    _sanitize_garment_anatomy(res)
     _sanitize_sweatpants_and_trainer(res)
     _sanitize_hoodie_and_sweatshirts(res, language=language)
     _sanitize_tshirt_and_tops(res)
@@ -4320,6 +4380,7 @@ def _coerce_enums(
     if parsed.get("fabric_materials"):
         parsed["fabric_materials"] = normalize_weighted_tags(parsed["fabric_materials"])
     _sanitize_footwear_anatomy(parsed)
+    _sanitize_garment_anatomy(parsed)
     return parsed
 
 

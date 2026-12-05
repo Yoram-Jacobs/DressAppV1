@@ -340,6 +340,7 @@ const blankFields = () => ({
   image_quality_reason: "",
   reconstruction_prompt: "",
   footwear_anatomy: null,
+  garment_anatomy: null,
 });
 const sanitizeArabicBleedInHebrew = (text) => {
   if (!text || typeof text !== "string") return text;
@@ -3730,6 +3731,8 @@ export default function AddItem() {
                   frame.analysis?.reconstruction_prompt || null,
                 footwearAnatomy:
                   frame.analysis?.footwear_anatomy || null,
+                garmentAnatomy:
+                  frame.analysis?.garment_anatomy || null,
                 reconstructedUrl,
                 reconstructedB64: recValidated ? rec.image_b64 : null,
                 reconstructionMeta: recValidated
@@ -4257,6 +4260,8 @@ export default function AddItem() {
                   frame.analysis?.reconstruction_prompt || null,
                 footwearAnatomy:
                   frame.analysis?.footwear_anatomy || null,
+                garmentAnatomy:
+                  frame.analysis?.garment_anatomy || null,
                 reconstructedUrl,
                 reconstructedB64: recValidated ? rec.image_b64 : null,
                 reconstructionMeta: recValidated
@@ -7832,6 +7837,8 @@ function buildCreatePayload(card, inSuitcase = false, language = null) {
       f.reconstruction_prompt || card.reconstructionPrompt || undefined,
     footwear_anatomy:
       f.footwear_anatomy || card.footwearAnatomy || undefined,
+    garment_anatomy:
+      f.garment_anatomy || card.garmentAnatomy || undefined,
     language: language || undefined,
   };
   // Strip undefined to keep payload clean (Pydantic `extra=forbid` still accepts unset fields).

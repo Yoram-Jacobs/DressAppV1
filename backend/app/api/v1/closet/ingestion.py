@@ -2086,6 +2086,7 @@ async def reanalyze_item(
         "repair_advice",
         "tags",
         "footwear_anatomy",
+        "garment_anatomy",
     )
     update_doc: dict[str, Any] = {
         "updated_at": datetime.now(timezone.utc).isoformat(),

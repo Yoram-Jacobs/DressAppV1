@@ -4,7 +4,9 @@ import {
   unicodeBoundaryRegex,
 } from '../unicodeMatch';
 import {
+  HEM_LANDMARKS,
   resolveGarmentLength,
+  resolveHemLandmarkY,
   extractApparelSilhouetteProfile,
   createRealisticDressGeometry,
   createRealisticBottomGeometry,
@@ -696,5 +698,61 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         }
       }
     }
+  });
+
+  test('unifies hem lengths via anatomical landmarks, garment_anatomy, and cultural archetypes (Kurta knee-length with sleeves & side slits, Robe below-knee, Dresses by length)', () => {
+    // 1. Legacy Kurta item (narrow portrait aspect=0.52, slot='top', no garment_anatomy yet):
+    //    must reach knee height (~0.50 M / 0.46 F), keep long sleeves, and form lateral side slits.
+    const kurtaGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasSleeves: false, // Even if aspect <= 0.80 reported false, kurta archetype restores long sleeves
+      sleeveFactor: 0,
+      hasBottom: true,
+      aspect: 0.52,
+      garment: { title: 'Navy Blue Embroidered Kurta', category: 'Top', sub_category: 'Kurta' },
+      garmentText: 'Navy Blue Embroidered Kurta',
+    });
+    expect(kurtaGeo.userData.yBottom).toBeCloseTo(0.50, 2);
+    expect(kurtaGeo.boundingBox.min.y).toBeCloseTo(0.50, 1);
+    const kPos = kurtaGeo.attributes.position;
+    let maxArmReachX = 0;
+    for (let i = 0; i < kPos.count; i++) {
+      const ax = Math.abs(kPos.getX(i));
+      if (ax > maxArmReachX) maxArmReachX = ax;
+    }
+    expect(maxArmReachX).toBeGreaterThan(0.34); // Long sleeves generated cleanly
+
+    // 2. Robe archetype -> below-knee (~0.40 M / 0.36 F), below knee kurta
+    const robeResM = resolveGarmentLength({
+      garment: { title: 'Navy Waffle Bathrobe', category: 'Outerwear', sub_category: 'Coat' },
+      slot: 'outerwear',
+      aspect: 0.55,
+      isMale: true,
+    });
+    expect(robeResM.yBottom).toBeCloseTo(0.40, 2);
+
+    // 3. Structured Vision garment_anatomy controls dress lengths across the full anatomical scale
+    const lengths = [
+      ['mini', null, 0.74],
+      [null, 'above_knee', 0.54],
+      [null, 'knee', 0.46],
+      [null, 'below_knee', 0.36],
+      [null, 'mid_calf', 0.28],
+      [null, 'ankle', 0.12],
+      [null, 'floor', 0.04],
+    ];
+    for (const [kw, landmark, expectedY] of lengths) {
+      const res = resolveGarmentLength({
+        garment: {
+          title: kw ? `${kw} summer dress` : 'Summer Silk Dress',
+          garment_anatomy: landmark ? { hem_landmark: landmark } : null,
+        },
+        slot: 'dress',
+        isMale: false,
+      });
+      expect(res.yBottom).toBeCloseTo(expectedY, 2);
+    }
+    expect(resolveHemLandmarkY('below_knee', true)).toBeCloseTo(HEM_LANDMARKS.below_knee.M, 2);
   });
 });

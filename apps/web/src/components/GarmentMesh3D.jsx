@@ -61,9 +61,10 @@ const RE_SHORTS_TERMS = buildUnicodeTermRegex([
 
 const RE_NON_TUCKABLE_TOP = buildUnicodeTermRegex([
   'overcoat', 'trench', 'jacket', 'blazer', 'coat', 'hoodie', 'hooded', 'cardigan',
-  'tunic', 'kurta', 'kurti', 'peplum', 'corset', 'bustier', 'vest', 'waistcoat', 'gilet',
-  'מעיל', "ז'קט", "ג'קט", 'בלייזר', 'קפוצ׳ון', "קפוצ'ון", 'קרדיגן', 'טוניקה', 'קורטה', 'כורטה', 'קורסט', 'מחוך', 'בוסטייה', 'וסט', 'אפודה',
-  'بليزر', 'جاكيت', 'كورسيه', 'هودي',
+  'tunic', 'kurta', 'kurti', 'sherwani', 'robe', 'kimono', 'kaftan', 'caftan', 'thobe', 'abaya', 'duster',
+  'peplum', 'corset', 'bustier', 'vest', 'waistcoat', 'gilet',
+  'מעיל', "ז'קט", "ג'קט", 'בלייזר', 'קפוצ׳ון', "קפוצ'ון", 'קרדיגן', 'טוניקה', 'קורטה', 'כורטה', 'קורטי', 'חלוק', 'קימונו', 'כפתן', 'תוב', 'עבאיה', 'קורסט', 'מחוך', 'בוסטייה', 'וסט', 'אפודה',
+  'بليزر', 'جاكيت', 'كورسيه', 'هودي', 'كورتا', 'قفطان', 'عباية',
 ]);
 
 function checkTuckableTop(rawSlot, garmentText) {
@@ -2653,7 +2654,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     bagLayout = extractBagPhotoLayout(layoutData, effW, effH, dominantColor);
     gloveLayout = extractGlovePhotoLayout(layoutData, effW, effH);
     beltLayout = extractBeltPhotoLayout(layoutData, effW, effH, dominantColor);
-    if (hasSleeves) {
+    if (aspect > 0.35) {
       topUvLayout = extractTopPhotoUvLayout(layoutData, effW, effH);
     }
   } catch {
@@ -3003,7 +3004,14 @@ export function useShoePhotoLayout(url, patterned = false) {
  * Detects sleeve style and relative arm-coverage factor (0.0 = sleeveless, 1.0 = wrist)
  * using garment taxonomy, multilingual name/description tokens, slot role, and silhouette aspect ratio.
  */
-export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0 } = {}) {
+export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0, garment = null } = {}) {
+  const gaSleeve = garment?.garment_anatomy?.sleeve_length || garment?.rawItem?.garment_anatomy?.sleeve_length;
+  if (gaSleeve === 'sleeveless') return { type: 'sleeveless', factor: 0.0 };
+  if (gaSleeve === 'cap') return { type: 'cap', factor: 0.18 };
+  if (gaSleeve === 'short') return { type: 'short', factor: 0.50 };
+  if (gaSleeve === 'elbow' || gaSleeve === 'three_quarter') return { type: 'three_quarter', factor: 0.65 };
+  if (gaSleeve === 'long') return { type: 'long', factor: 1.0 };
+
   const text = (garmentText || '').toLowerCase();
 
   // 1. Explicit sleeveless keywords (highest precedence)
@@ -3093,6 +3101,30 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
     text.includes('jacket') ||
     text.includes('hoodie') ||
     text.includes('sweatshirt') ||
+    text.includes('kurta') ||
+    text.includes('sherwani') ||
+    text.includes('achkan') ||
+    text.includes('robe') ||
+    text.includes('bathrobe') ||
+    text.includes('dressing gown') ||
+    text.includes('kimono') ||
+    text.includes('kaftan') ||
+    text.includes('caftan') ||
+    text.includes('thobe') ||
+    text.includes('galabiya') ||
+    text.includes('abaya') ||
+    text.includes('tunic') ||
+    text.includes('kurti') ||
+    text.includes('קורטה') ||
+    text.includes('כורטה') ||
+    text.includes('חלוק') ||
+    text.includes('קימונו') ||
+    text.includes('כפתן') ||
+    text.includes('עבאיה') ||
+    text.includes('טוניקה') ||
+    text.includes('كورتا') ||
+    text.includes('قفطان') ||
+    text.includes('عباية') ||
     (!text.includes('short') && !text.includes('polo') && !text.includes('פולו') && !text.includes('קצר') && !text.includes('cort') && !text.includes('kurz') && (
       text.includes('button-down') ||
       text.includes('button down') ||
@@ -3198,6 +3230,24 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
  *  - 'standard': Default
  */
 export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
+  const gaNeck = garment?.garment_anatomy?.neckline || garment?.rawItem?.garment_anatomy?.neckline;
+  if (gaNeck) {
+    const neckMap = {
+      crew: 'crew_neck',
+      v_neck: 'v_neck',
+      open_lapel: 'v_neck',
+      scoop: 'scoop',
+      square: 'square',
+      collar: 'collared',
+      mandarin: 'collared',
+      turtleneck: 'high_neck',
+      strapless: 'strapless',
+      sweetheart: 'strapless',
+      halter: 'halter',
+      one_shoulder: 'one_shoulder',
+    };
+    if (neckMap[gaNeck]) return neckMap[gaNeck];
+  }
   const metaText = garment ? resolveGarmentMetadataText(garment) : '';
   const text = `${garmentText} ${metaText} ${garment?.neckline || ''}`.toLowerCase();
 
@@ -4836,38 +4886,45 @@ export function resolveShellFit({
   );
   const isWideOrLoose = has('wide', 'loose', 'baggy', 'oversized', 'hip-hop', 'hip hop', 'cargo', 'relaxed', 'boyfriend', 'flair', 'flare', 'palazzo', 'ball gown', 'רחב', 'רפוי', 'אוברסייז');
   if (rawSlot === 'top') {
-    const isCrop = has('crop', 'sports_bra', 'bralette', 'קרופ', 'חזיה');
-    const isLongline = has('kurta', 'kurti', 'tunic', 'longline', 'thobe', 'טוניקה', 'קורטה', 'כורטה', 'קורטי');
-    const isExplicitOuterwear = hasUnicodeTerm(fullText, RE_NON_TUCKABLE_TOP) || has('overcoat', 'parka', 'puffer');
+    const { lengthType, yBottom } = resolveGarmentLength({
+      garment,
+      garmentText: fullText,
+      slot: 'top',
+      isSkirt: false,
+      shellMask,
+      aspect,
+      isMale,
+    });
+    const isExplicitOuterwear =
+      hasUnicodeTerm(fullText, RE_NON_TUCKABLE_TOP) ||
+      has('overcoat', 'parka', 'puffer') ||
+      yBottom < (isMale ? 0.90 : 0.86);
     const isTuckable = !isExplicitOuterwear;
     const isTucked = hasBottom && isTuckable;
-    // Standard untucked T-shirts / shirts end cleanly at the upper hip (0.96 M / 0.92 F), never thigh-length
-    let yBottom = isMale ? 0.96 : 0.92;
-    if (isCrop) yBottom = isMale ? 1.18 : 1.12;
-    if (isLongline) yBottom = isMale ? 0.75 : 0.70;
     const yTop = isStrapless ? (isMale ? 1.34 : 1.30) : (isMale ? 1.515 : 1.455);
     const fabricThickness = resolveFabricThickness(fullText, 'top', false);
     // Layer 1 (+0.003m) when tucked into bottom or worn under outerwear; Layer 4 (+0.010m) when worn as outer mid-layer
     const layerOffset = (hasOuterwear || isTucked)
       ? LAYER_COLLISION_OFFSETS.base_top
       : LAYER_COLLISION_OFFSETS.mid_layer;
-    return { yTop, yBottom, layerOffset, fabricThickness, isSkirt: false, isStrapless, isWideOrLoose, isTucked };
+    return { yTop, yBottom, layerOffset, fabricThickness, isSkirt: false, isStrapless, isWideOrLoose, isTucked, lengthType };
   }
   if (rawSlot === 'outerwear') {
     const idText = `${garmentText} ${garment ? resolveGarmentIdentityText(garment) : ''}`.toLowerCase().trim();
     const cutText = idText || fullText;
-    const isMaxi = has('maxi', 'מקסי', 'ankle', 'קרסול', 'floor', 'עד הרצפה', 'דאסטר', 'duster');
-    const isCrop = has('bolero', 'shrug', 'עליונית קצרה', 'קרופ', 'crop') || (has('jacket', 'זקט', 'גקט') && has('crop', 'קרופ', 'קצר', 'קצרה'));
     const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT);
     const isStandardBlazerOrJacket =
       !hasExplicitLongCoat &&
       hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
-    const hasLongCoatKeyword = hasExplicitLongCoat || (!isStandardBlazerOrJacket && hasUnicodeTerm(fullText, RE_COAT_OUTER_CUT));
-    const isLong = isMaxi || (!isCrop && !isStandardBlazerOrJacket && (hasLongCoatKeyword || aspect <= 0.88));
-    let yBottom = isMale ? 0.89 : 0.85;
-    if (isMaxi) yBottom = isMale ? 0.22 : 0.18;
-    else if (isLong) yBottom = isMale ? 0.52 : 0.48;
-    else if (isCrop) yBottom = isMale ? 1.15 : 1.10;
+    const { lengthType, yBottom } = resolveGarmentLength({
+      garment,
+      garmentText: fullText,
+      slot: 'outerwear',
+      isSkirt: false,
+      shellMask,
+      aspect,
+      isMale,
+    });
     const fabricThickness = resolveFabricThickness(fullText, 'outerwear', false);
     // Layer 7 (+0.016m): worn strictly outside bottoms (+0.007m) and mid-layers (+0.010m)
     return {
@@ -4878,6 +4935,7 @@ export function resolveShellFit({
       isSkirt: false,
       isStrapless: false,
       isWideOrLoose: !isStandardBlazerOrJacket || isWideOrLoose,
+      lengthType,
     };
   }
   if (rawSlot === 'dress') {
@@ -5093,7 +5151,7 @@ export function GarmentMeshCore({
 
     // 1. TOP (Parametric Photo-Silhouette Tops, Corsets, Bustiers, Strapless & Hoodies)
     if (rawSlot === 'top') {
-      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'top', aspect });
+      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'top', aspect, garment });
       const necklineStyle = detectNecklineStyle({ garmentText, garment });
       const isStraplessTop = shellFit?.isStrapless || necklineStyle === 'strapless' || necklineStyle === 'sweetheart';
       const isExplicitOuterwear = hasUnicodeTerm(garmentText, RE_NON_TUCKABLE_TOP);
@@ -5133,7 +5191,7 @@ export function GarmentMeshCore({
 
     // 2. OUTERWEAR (Parametric Photo-Silhouette Blazers, Coats, Trenches, Cardigans & Hooded Outerwear)
     if (rawSlot === 'outerwear') {
-      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'outerwear', aspect });
+      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'outerwear', aspect, garment });
       const necklineStyle = detectNecklineStyle({ garmentText, garment });
       const layerOffset = LAYER_COLLISION_OFFSETS.outerwear + rxShift;
 
@@ -5165,10 +5223,13 @@ export function GarmentMeshCore({
 
     // 3. DRESS (Parametric Photo-Silhouette Contoured Dress)
     if (rawSlot === 'dress') {
-      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'dress', aspect });
+      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'dress', aspect, garment });
       const necklineStyle = detectNecklineStyle({ garmentText, garment });
+      const hasExplicitDressSleeves =
+        hasUnicodeTerm(garmentText, buildUnicodeTermRegex(['sleeve', 'sleeves', 'שרוול', 'שרוולים', 'manche', 'manga', 'ärmel'])) ||
+        Boolean(garment?.garment_anatomy?.sleeve_length && garment.garment_anatomy.sleeve_length !== 'sleeveless');
       const hasDressSleeves =
-        (autoHasSleeves && (hasUnicodeTerm(garmentText, buildUnicodeTermRegex(['sleeve', 'sleeves', 'שרוול', 'שרוולים', 'manche', 'manga', 'ärmel'])) || sleeveStyle.factor > 0)) ||
+        (sleeveStyle.type !== 'sleeveless' && (autoHasSleeves || hasExplicitDressSleeves || sleeveStyle.factor >= 0.90)) ||
         Boolean(apparelSilhouette?.sleeveFromMask);
 
       return createRealisticDressGeometry({

@@ -687,6 +687,7 @@ export default function DressingRoom3D({
         heel_height: g.heel_height,
         sole_type: g.sole_type,
         footwear_anatomy: g.footwear_anatomy || closetMatch?.footwear_anatomy || null,
+        garment_anatomy: g.garment_anatomy || closetMatch?.garment_anatomy || null,
         extraViews,
         rawItem: g,
       });
