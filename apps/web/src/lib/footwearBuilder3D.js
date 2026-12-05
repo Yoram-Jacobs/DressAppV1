@@ -458,11 +458,69 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     const toeUpScore = widthScore + lumCue + fillCue;
     const toeUp = toeUpScore > 0;
 
-    // Front 3/4 perspective check: narrower collar end + vertical/slightly tilted box framing.
+    // Detect recessed overhead collar/insole cavity (left+right padded collar walls flanking a darker/contrasting center).
+    // Overhead flat-lay photos (e.g. top-down sneaker pairs) exhibit a clear U-shaped collar opening at the heel end,
+    // whereas front-3/4 eye-level shots have a narrow tapered top without a recessed horizontal cavity.
+    let cavityContrastSlices = 0;
+    let cavityCheckedSlices = 0;
+    for (let k = 0; k < 10; k++) {
+      const fracFromHeel = lerp(0.10, 0.33, k / 9);
+      const y = clamp(Math.round(toeUp ? lerp(rb.py1, rb.py0, fracFromHeel) : lerp(rb.py0, rb.py1, fracFromHeel)), rb.py0, rb.py1);
+      const rowOff = y * effW;
+      let lx = -1;
+      let rx = -1;
+      for (let x = rb.px0; x <= rb.px1; x++) {
+        if (isOpaque((rowOff + x) * 4)) { lx = x; break; }
+      }
+      if (lx < 0) continue;
+      for (let x = rb.px1; x >= lx; x--) {
+        if (isOpaque((rowOff + x) * 4)) { rx = x; break; }
+      }
+      const span = rx - lx + 1;
+      if (span < 12) continue;
+      const cLums = [];
+      let cR = 0, cG = 0, cB = 0, cN = 0;
+      let rLumSum = 0, rR = 0, rG = 0, rB = 0, rN = 0;
+      const c0 = lx + Math.floor(span * 0.30);
+      const c1 = lx + Math.floor(span * 0.70);
+      const rl0 = lx + Math.floor(span * 0.07);
+      const rl1 = lx + Math.floor(span * 0.22);
+      const rr0 = lx + Math.floor(span * 0.78);
+      const rr1 = lx + Math.floor(span * 0.93);
+      for (let x = c0; x <= c1; x++) {
+        const o = (rowOff + x) * 4;
+        if (!isOpaque(o)) continue;
+        const r = rgbaData[o], g = rgbaData[o + 1], b = rgbaData[o + 2];
+        cLums.push(lum(r, g, b));
+        cR += r; cG += g; cB += b; cN++;
+      }
+      for (const [a, bEnd] of [[rl0, rl1], [rr0, rr1]]) {
+        for (let x = a; x <= bEnd; x++) {
+          const o = (rowOff + x) * 4;
+          if (!isOpaque(o)) continue;
+          const r = rgbaData[o], g = rgbaData[o + 1], b = rgbaData[o + 2];
+          rLumSum += lum(r, g, b);
+          rR += r; rG += g; rB += b; rN++;
+        }
+      }
+      if (cN >= 3 && rN >= 4) {
+        cavityCheckedSlices++;
+        cLums.sort((p, q) => p - q);
+        const cLum35 = cLums[Math.floor(cLums.length * 0.35)];
+        const rLumAvg = rLumSum / rN;
+        const colorDist = Math.hypot(cR / cN - rR / rN, cG / cN - rG / rN, cB / cN - rB / rN);
+        if (rLumAvg - cLum35 > 15 || colorDist > 34) {
+          cavityContrastSlices++;
+        }
+      }
+    }
+    const hasOverheadCavity = cavityCheckedSlices >= 4 && cavityContrastSlices / cavityCheckedSlices >= 0.35;
+
+    // Front 3/4 perspective check: narrower collar end + vertical/slightly tilted box framing without overhead cavity.
     const collarTipSpan = toeUp ? botTip.avgSpan : topTip.avgSpan;
     const collarTipRatio = collarTipSpan / maxSpan;
     const isFrontThreeQuarter =
-      collarTipRatio < 0.72 && boxAspect < 0.72 && bh > bw * 1.15;
+      !hasOverheadCavity && collarTipRatio < 0.72 && boxAspect < 0.72 && bh > bw * 1.15;
 
     return {
       ...rb,
@@ -472,6 +530,7 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
       area: bw * bh,
       toeUpScore,
       toeUp,
+      hasOverheadCavity,
       isFrontThreeQuarter,
     };
   };
@@ -518,8 +577,24 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
       toeLeft,
       toeUp: false,
       isFrontThreeQuarter: false,
+      isOverheadTopDown: false,
+      cavityBackFrac: 0.08,
+      cavityFrontFrac: 0.34,
+      tongueBackFrac: 0.36,
+      tongueFrontFrac: 0.48,
+      laceFrontFrac: 0.72,
       boxes: null,
-      box,
+      box: {
+        ...box,
+        pixelBox: { px0: rb.px0, px1: rb.px1, py0: rb.py0, py1: rb.py1, bw: w, bh: rb.py1 - rb.py0 + 1 },
+        isOverheadTopDown: false,
+        cavityBackFrac: 0.08,
+        cavityFrontFrac: 0.34,
+        tongueBackFrac: 0.36,
+        tongueFrontFrac: 0.48,
+        laceFrontFrac: 0.72,
+        lateralEdge: 'both',
+      },
       heroBoxIndex: null,
       tstrap: false,
       hasHeelCup: silCues.hasHeelCup,
@@ -531,6 +606,8 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
       bootCollarRatio: silCues.bootCollarRatio,
       soleColor,
       liningColor,
+      insoleColor: liningColor,
+      tongueColor: soleColor,
       footbedColor,
     };
   }
@@ -558,11 +635,241 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
         a1.toeUp = consensusToeUp;
       }
     }
-    if (a0.isFrontThreeQuarter || a1.isFrontThreeQuarter) {
+    if (a0.hasOverheadCavity || a1.hasOverheadCavity) {
+      a0.hasOverheadCavity = true;
+      a1.hasOverheadCavity = true;
+      a0.isFrontThreeQuarter = false;
+      a1.isFrontThreeQuarter = false;
+    } else if (a0.isFrontThreeQuarter || a1.isFrontThreeQuarter) {
       a0.isFrontThreeQuarter = true;
       a1.isFrontThreeQuarter = true;
     }
   }
+
+  /**
+   * Detects exact longitudinal anatomical boundaries along a single top-down shoe box
+   * measured from HEEL = 0.0 to TOE = 1.0:
+   * - cavityBackFrac / cavityFrontFrac: open ankle/insole cavity extent
+   * - tongueBackFrac / tongueFrontFrac: real tongue crest strictly forward of cavityFrontFrac
+   * - laceFrontFrac: end of eyestay/laces where forefoot toe box begins
+   * - insoleColor / tongueColor sampled cleanly from their respective zones
+   */
+  const analyzeAnatomicalZones = (b) => {
+    const isOverheadTopDown = Boolean(b.hasOverheadCavity || !b.isFrontThreeQuarter);
+    const defaults = {
+      isOverheadTopDown,
+      cavityBackFrac: 0.09,
+      cavityFrontFrac: 0.34,
+      tongueBackFrac: 0.36,
+      tongueFrontFrac: 0.47,
+      laceFrontFrac: 0.72,
+      insoleColor: '#1c1f26',
+      tongueColor: '#eceef2',
+    };
+    if (b.bw < 14 || b.bh < 20) return defaults;
+
+    const N_PROF = 48;
+    const slices = [];
+    for (let k = 0; k < N_PROF; k++) {
+      const frac = lerp(0.02, 0.98, k / (N_PROF - 1));
+      const y = clamp(
+        Math.round(b.toeUp ? lerp(b.py1, b.py0, frac) : lerp(b.py0, b.py1, frac)),
+        b.py0,
+        b.py1
+      );
+      const rowOff = y * effW;
+      let lx = -1;
+      let rx = -1;
+      for (let x = b.px0; x <= b.px1; x++) {
+        if (isOpaque((rowOff + x) * 4)) { lx = x; break; }
+      }
+      if (lx < 0) {
+        slices.push({ frac, valid: false, lumDrop: 0, colorDist: 0, cLum35: 128, cLumMed: 128, rLum: 128 });
+        continue;
+      }
+      for (let x = b.px1; x >= lx; x--) {
+        if (isOpaque((rowOff + x) * 4)) { rx = x; break; }
+      }
+      const span = rx - lx + 1;
+      if (span < 10) {
+        slices.push({ frac, valid: false, lumDrop: 0, colorDist: 0, cLum35: 128, cLumMed: 128, rLum: 128 });
+        continue;
+      }
+
+      const cLums = [];
+      let cR = 0, cG = 0, cB = 0, cN = 0;
+      let rLumSum = 0, rR = 0, rG = 0, rB = 0, rN = 0;
+      const c0 = lx + Math.floor(span * 0.32);
+      const c1 = lx + Math.floor(span * 0.68);
+      const rl0 = lx + Math.floor(span * 0.08);
+      const rl1 = lx + Math.floor(span * 0.22);
+      const rr0 = lx + Math.floor(span * 0.78);
+      const rr1 = lx + Math.floor(span * 0.92);
+
+      for (let x = c0; x <= c1; x++) {
+        const o = (rowOff + x) * 4;
+        if (!isOpaque(o)) continue;
+        const r = rgbaData[o], g = rgbaData[o + 1], bl = rgbaData[o + 2];
+        cLums.push(lum(r, g, bl));
+        cR += r; cG += g; cB += bl; cN++;
+      }
+      for (const [a, bEnd] of [[rl0, rl1], [rr0, rr1]]) {
+        for (let x = a; x <= bEnd; x++) {
+          const o = (rowOff + x) * 4;
+          if (!isOpaque(o)) continue;
+          const r = rgbaData[o], g = rgbaData[o + 1], bl = rgbaData[o + 2];
+          rLumSum += lum(r, g, bl);
+          rR += r; rG += g; rB += bl; rN++;
+        }
+      }
+
+      if (cN < 3 || rN < 4) {
+        slices.push({ frac, valid: false, lumDrop: 0, colorDist: 0, cLum35: 128, cLumMed: 128, rLum: 128 });
+        continue;
+      }
+
+      cLums.sort((p, q) => p - q);
+      // Median luminance rejects both thin bright insole text ("LOTTO") AND thin dark insole text ("NIKE").
+      const cLum35 = cLums[Math.floor(cLums.length * 0.35)];
+      const cLumMed = cLums[Math.floor(cLums.length * 0.50)];
+      const rLum = rLumSum / rN;
+      const colorDist = Math.hypot(cR / cN - rR / rN, cG / cN - rG / rN, cB / cN - rB / rN);
+      slices.push({
+        frac,
+        valid: true,
+        lumDrop: rLum - cLumMed,
+        colorDist,
+        cLum35,
+        cLumMed,
+        rLum,
+      });
+    }
+
+    // 3-tap smooth cavity score so single-pixel logo strokes never split the cavity run.
+    // Note: if center is brighter than flanking walls (e.g. white tongue flanked by dark navy eyestay/Swoosh),
+    // that is NEVER the recessed ankle cavity — zero out colorDist when lumDrop < -10.
+    const rawCavScore = (s) => {
+      if (!s.valid) return 0;
+      if (s.lumDrop < -10) return 0;
+      return Math.max(s.lumDrop, s.colorDist * 0.65);
+    };
+    const cavScore = slices.map((s, i) => {
+      const raw = rawCavScore(s);
+      const prev = i > 0 ? rawCavScore(slices[i - 1]) : raw;
+      const next = i < slices.length - 1 ? rawCavScore(slices[i + 1]) : raw;
+      return prev * 0.25 + raw * 0.50 + next * 0.25;
+    });
+
+    // Locate peak cavity contrast inside the anatomical heel/collar window [0.10 .. 0.30].
+    let peakIdx = -1;
+    let peakVal = 0;
+    const coreLums = [];
+    for (let i = 0; i < slices.length; i++) {
+      if (slices[i].frac >= 0.10 && slices[i].frac <= 0.30) {
+        if (slices[i].valid) coreLums.push(slices[i].cLumMed);
+        if (cavScore[i] > peakVal) {
+          peakVal = cavScore[i];
+          peakIdx = i;
+        }
+      }
+    }
+    coreLums.sort((p, q) => p - q);
+    const cavityCoreMedLum = coreLums.length ? coreLums[Math.floor(coreLums.length * 0.5)] : 80;
+
+    let cavityBackFrac = defaults.cavityBackFrac;
+    let cavityFrontFrac = defaults.cavityFrontFrac;
+    let foundBrightTongueStep = false;
+
+    if (peakIdx >= 0 && peakVal > 16) {
+      const cavThresh = Math.max(12, peakVal * 0.34);
+
+      // Walk backward toward heel rim to locate cavity back edge.
+      let backIdx = peakIdx;
+      while (backIdx > 0 && slices[backIdx - 1].frac >= 0.05 && cavScore[backIdx - 1] >= cavThresh) {
+        backIdx--;
+      }
+      cavityBackFrac = clamp(slices[backIdx].frac, 0.06, 0.16);
+
+      // Walk forward toward tongue/laces until cavity ends (sharp luminance rise onto tongue or contrast drop).
+      let frontIdx = peakIdx;
+      while (frontIdx < slices.length - 1 && slices[frontIdx + 1].frac <= 0.42) {
+        const nxt = slices[frontIdx + 1];
+        const nxtScore = cavScore[frontIdx + 1];
+        const jumpedBright =
+          nxt.valid &&
+          nxt.frac >= 0.23 &&
+          nxt.cLumMed - cavityCoreMedLum > 36 &&
+          nxt.cLumMed > 160;
+        if (jumpedBright) {
+          foundBrightTongueStep = true;
+          break;
+        }
+        if (nxtScore < cavThresh) {
+          const afterScore = frontIdx + 2 < slices.length ? cavScore[frontIdx + 2] : 0;
+          if (afterScore < cavThresh * 1.15) {
+            break;
+          }
+        }
+        frontIdx++;
+      }
+      cavityFrontFrac = clamp(slices[frontIdx].frac, 0.24, 0.40);
+    }
+
+    // Tongue starts strictly forward of the cavity front edge with clean margin past dark collar shadow.
+    const tongueBackFrac = clamp(cavityFrontFrac + 0.014, 0.255, 0.42);
+    const tongueFrontFrac = clamp(tongueBackFrac + 0.095, 0.355, 0.54);
+    const laceFrontFrac = clamp(Math.max(tongueFrontFrac + 0.16, 0.70), 0.64, 0.78);
+
+    // Sample clean insoleColor strictly inside [cavityBackFrac+0.03 .. cavityFrontFrac-0.03]
+    // and clean tongueColor strictly inside [tongueBackFrac+0.01 .. tongueFrontFrac-0.01].
+    const sampleZoneColor = (f0, f1, pct = 0.50, fallbackHex = '#1c1f26') => {
+      const samples = [];
+      const yA = clamp(Math.round(b.toeUp ? lerp(b.py1, b.py0, f0) : lerp(b.py0, b.py1, f0)), b.py0, b.py1);
+      const yB = clamp(Math.round(b.toeUp ? lerp(b.py1, b.py0, f1) : lerp(b.py0, b.py1, f1)), b.py0, b.py1);
+      const yLo = Math.min(yA, yB);
+      const yHi = Math.max(yA, yB);
+      const xLo = b.px0 + Math.floor(b.bw * 0.32);
+      const xHi = b.px0 + Math.floor(b.bw * 0.68);
+      for (let y = yLo; y <= yHi; y += 2) {
+        const rowOff = y * effW;
+        for (let x = xLo; x <= xHi; x += 2) {
+          const o = (rowOff + x) * 4;
+          if (!isOpaque(o)) continue;
+          const r = rgbaData[o], g = rgbaData[o + 1], bl = rgbaData[o + 2];
+          samples.push({ r, g, b: bl, lum: lum(r, g, bl) });
+        }
+      }
+      if (samples.length < 4) return fallbackHex;
+      samples.sort((p, q) => p.lum - q.lum);
+      const pick = samples[clamp(Math.floor(samples.length * pct), 0, samples.length - 1)];
+      return rgbToHex(pick.r, pick.g, pick.b);
+    };
+
+    const insoleColor = sampleZoneColor(
+      cavityBackFrac + 0.03,
+      Math.max(cavityBackFrac + 0.06, cavityFrontFrac - 0.03),
+      0.35,
+      '#1c1f26'
+    );
+    const tongueColor = sampleZoneColor(
+      tongueBackFrac + 0.01,
+      Math.max(tongueBackFrac + 0.04, tongueFrontFrac - 0.01),
+      0.65,
+      '#eceef2'
+    );
+
+    return {
+      isOverheadTopDown,
+      cavityBackFrac,
+      cavityFrontFrac,
+      tongueBackFrac,
+      tongueFrontFrac,
+      laceFrontFrac,
+      foundBrightTongueStep,
+      insoleColor,
+      tongueColor,
+    };
+  };
 
   const toNormalizedBox = (b, isPair, idx) => {
     // Tight inset so tongue crest & perimeter never leak adjacent shoe/white halo.
@@ -580,10 +887,10 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     const nv1 = Math.max(rawV1, rawV0 + 0.005);
     const minSpan = (nu1 - nu0) * 0.36;
 
-    // 24-bin median silhouette span from nv0 (bottom) to nv1 (top) to exclude smeared margins & outer sole rim.
-    const N_BINS = 24;
+    // 32-bin median silhouette span from nv0 (bottom) to nv1 (top) to track rounded toe/heel edges smoothly.
+    const N_BINS = 32;
     let spans = [];
-    const bandHalf = Math.max(2, Math.floor(b.bh / 36));
+    const bandHalf = Math.max(2, Math.floor(b.bh / 42));
     for (let k = 0; k < N_BINS; k++) {
       const vVal = lerp(nv0, nv1, k / (N_BINS - 1));
       const yCenter = Math.round((1 - vVal) * effH);
@@ -639,20 +946,69 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
       });
     }
 
+    const zones = analyzeAnatomicalZones(b);
+
     return {
       u0: nu0,
       u1: nu1,
       v0: nv0,
       v1: nv1,
       rowSpans: spans,
+      pixelBox: { px0: b.px0, px1: b.px1, py0: b.py0, py1: b.py1, bw: b.bw, bh: b.bh },
       toeUp: b.toeUp,
       isFrontThreeQuarter: b.isFrontThreeQuarter,
+      isOverheadTopDown: zones.isOverheadTopDown,
+      cavityBackFrac: zones.cavityBackFrac,
+      cavityFrontFrac: zones.cavityFrontFrac,
+      tongueBackFrac: zones.tongueBackFrac,
+      tongueFrontFrac: zones.tongueFrontFrac,
+      laceFrontFrac: zones.laceFrontFrac,
+      insoleColor: zones.insoleColor,
+      tongueColor: zones.tongueColor,
+      foundBrightTongueStep: Boolean(zones.foundBrightTongueStep),
+      lateralEdge: isPair ? (idx === 0 ? 'left' : 'right') : 'both',
       aspect: b.boxAspect,
     };
   };
 
   const isPair = analyzed.length >= 2;
   const uvBoxes = analyzed.map((b, i) => toNormalizedBox(b, isPair, i));
+
+  // Harmonize symmetric pair cavity/tongue boundaries so left & right shoes always align cleanly.
+  if (
+    isPair &&
+    uvBoxes.length >= 2 &&
+    uvBoxes[0].toeUp === uvBoxes[1].toeUp &&
+    uvBoxes[0].isOverheadTopDown &&
+    uvBoxes[1].isOverheadTopDown &&
+    Math.min(analyzed[0].bh, analyzed[1].bh) >= Math.max(analyzed[0].bh, analyzed[1].bh) * 0.85
+  ) {
+    const u0 = uvBoxes[0];
+    const u1 = uvBoxes[1];
+    const avgBack = (u0.cavityBackFrac + u1.cavityBackFrac) * 0.5;
+    let consensusFront;
+    if (u0.foundBrightTongueStep && !u1.foundBrightTongueStep) {
+      consensusFront = u0.cavityFrontFrac;
+    } else if (u1.foundBrightTongueStep && !u0.foundBrightTongueStep) {
+      consensusFront = u1.cavityFrontFrac;
+    } else if (Math.abs(u0.cavityFrontFrac - u1.cavityFrontFrac) > 0.05) {
+      // If one shoe overshot past a light tongue into dark laces, trust the earlier tongue transition.
+      consensusFront = Math.min(u0.cavityFrontFrac, u1.cavityFrontFrac);
+    } else {
+      consensusFront = (u0.cavityFrontFrac + u1.cavityFrontFrac) * 0.5;
+    }
+    consensusFront = clamp(consensusFront, 0.24, 0.40);
+    const consensusTongueBack = clamp(consensusFront + 0.014, 0.255, 0.42);
+    const consensusTongueFront = clamp(consensusTongueBack + 0.095, 0.355, 0.54);
+    const consensusLaceFront = clamp(Math.max(consensusTongueFront + 0.16, 0.70), 0.64, 0.78);
+    for (const ub of [u0, u1]) {
+      ub.cavityBackFrac = avgBack;
+      ub.cavityFrontFrac = consensusFront;
+      ub.tongueBackFrac = consensusTongueBack;
+      ub.tongueFrontFrac = consensusTongueFront;
+      ub.laceFrontFrac = consensusLaceFront;
+    }
+  }
   let heroBoxIndex = null;
   if (
     isPair &&
@@ -662,7 +1018,9 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
   ) {
     heroBoxIndex = analyzed[1].area >= analyzed[0].area ? 1 : 0;
   }
-  const primary = analyzed[heroBoxIndex !== null ? heroBoxIndex : analyzed.length - 1];
+  const primaryIdx = heroBoxIndex !== null ? heroBoxIndex : analyzed.length - 1;
+  const primary = analyzed[primaryIdx];
+  const primaryUvBox = uvBoxes[primaryIdx];
   const sandalHints = analyzeSandalCues(rgbaData, effW, effH, isOpaque, primary);
   const silCues = analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, primary, { isSideMode: false, toeUp: primary.toeUp });
   const { soleColor, liningColor, footbedColor } = extractPaletteFromPhoto(
@@ -675,11 +1033,20 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     isPair ? 'pair' : 'top'
   );
 
+  // Use true cavity insole color when darker or mid-grey (e.g. Nike Dunk grey insole vs Lotto black insole).
+  const resolvedInsoleColor = primaryUvBox?.insoleColor || liningColor;
+
   return {
     mode: isPair ? 'pair' : 'top',
     toeLeft: true,
     toeUp: primary.toeUp,
     isFrontThreeQuarter: primary.isFrontThreeQuarter,
+    isOverheadTopDown: Boolean(primaryUvBox?.isOverheadTopDown),
+    cavityBackFrac: primaryUvBox?.cavityBackFrac ?? 0.09,
+    cavityFrontFrac: primaryUvBox?.cavityFrontFrac ?? 0.34,
+    tongueBackFrac: primaryUvBox?.tongueBackFrac ?? 0.36,
+    tongueFrontFrac: primaryUvBox?.tongueFrontFrac ?? 0.47,
+    laceFrontFrac: primaryUvBox?.laceFrontFrac ?? 0.72,
     boxes: isPair ? uvBoxes : null,
     box: isPair ? null : uvBoxes[0],
     heroBoxIndex,
@@ -693,7 +1060,9 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     detectedToeShape: silCues.detectedToeShape,
     bootCollarRatio: silCues.bootCollarRatio,
     soleColor,
-    liningColor,
+    liningColor: primaryUvBox?.isOverheadTopDown ? resolvedInsoleColor : liningColor,
+    insoleColor: resolvedInsoleColor,
+    tongueColor: primaryUvBox?.tongueColor || soleColor,
     footbedColor,
   };
 }
@@ -1274,6 +1643,29 @@ export function shoeUVAnatomical(side, x, y, z, frame, layout, opts = {}) {
   const xSpan = Math.max(1e-4, xMax - xMin);
   const ySpan = Math.max(1e-4, yMax - yMin);
 
+  const bootShaftBlend = opts.isBootShaft
+    ? 1
+    : Number.isFinite(opts.bootShaftBlend)
+      ? clamp(opts.bootShaftBlend, 0, 1)
+      : 0;
+
+  // Continuous unwrapped 1024x512 upper atlas path (left shoe -X in u[0.015..0.485], right shoe +X in u[0.515..0.985]).
+  // Eliminates dorsal-to-sidewall seam & V-chevron warping while preserving full un-foreshortened side logos.
+  if (layout?.hasUnwrappedUpperAtlas && bootShaftBlend < 0.5 && mode !== 'side' && !opts.isStandingBoot) {
+    const acrossRawAtlas = clamp((x - xMin) / xSpan, 0, 1);
+    const uLocal = Number.isFinite(opts.atlasU)
+      ? clamp(opts.atlasU, 0, 1)
+      : Number.isFinite(opts.archU)
+        ? clamp(opts.archU, 0, 1)
+        : acrossRawAtlas;
+    const vLocal = Number.isFinite(opts.atlasV)
+      ? clamp(opts.atlasV, 0, 1)
+      : clamp((z - z0) / zSpan, 0, 1);
+    const uMinHalf = side < 0 ? 0.015 : 0.515;
+    const uMaxHalf = side < 0 ? 0.485 : 0.985;
+    return [lerp(uMinHalf, uMaxHalf, uLocal), lerp(0.02, 0.98, vLocal)];
+  }
+
   if (mode === 'side') {
     const bx = resolveShoeBox(side, layout);
     const along = clamp((z - z0) / zSpan, 0, 1);
@@ -1302,44 +1694,83 @@ export function shoeUVAnatomical(side, x, y, z, frame, layout, opts = {}) {
   let photoFromToe;
   let edgeInset = 0.12;
 
-  const bootShaftBlend = opts.isBootShaft
-    ? 1
-    : Number.isFinite(opts.bootShaftBlend)
-      ? clamp(opts.bootShaftBlend, 0, 1)
-      : 0;
+  const isOverheadDirect =
+    !opts.isStandingBoot &&
+    bootShaftBlend === 0 &&
+    (Boolean(bx.isOverheadTopDown) || Number.isFinite(bx.cavityFrontFrac));
 
-  // 1. Dorsal tongue + laces + forefoot vamp (ahead of tongueOriginZ):
-  const tongueOriginZ = frame.tongueStartZ !== undefined ? frame.tongueStartZ : ankleZ;
-  const fwdT = clamp((z - tongueOriginZ) / Math.max(1e-4, z1 - tongueOriginZ), 0, 1);
-  const curvedFwd = Math.pow(fwdT, 0.86);
-  const uDorsal = lerp(0.08, 0.92, lateralU);
-  // End at 0.14 at toe tip (z1) so knit upper stays above bottom outsole shadow / rubber rim [0.00..0.12].
-  const vDorsal = lerp(0.90, 0.14, curvedFwd);
+  if (isOverheadDirect) {
+    // Cavity-safe overhead top-down direct photo mapping (no V-chevron, zero insole bleed onto tongue!).
+    const tongueBackFrac = clamp(
+      Number.isFinite(bx.tongueBackFrac) ? bx.tongueBackFrac : (bx.cavityFrontFrac ?? 0.34) + 0.018,
+      0.26,
+      0.46
+    );
+    const tongueFrontFrac = clamp(
+      Number.isFinite(bx.tongueFrontFrac) ? bx.tongueFrontFrac : tongueBackFrac + 0.105,
+      tongueBackFrac + 0.04,
+      0.58
+    );
+    const tongueTopFromToe = clamp(1 - tongueBackFrac, 0.50, 0.74);
+    const tongueBaseFromToe = clamp(1 - tongueFrontFrac, 0.40, tongueTopFromToe - 0.04);
 
-  // 2. Properly oriented 2D knit/upper swatch for side quarters, heel counter & lower sidewalls:
-  //    Horizontal Z maps across U, vertical wallElev maps across V within the clean forefoot/vamp
-  //    fabric band [0.16..0.32], eliminating 90°-rotated vertical lace/collar stripes on sidewalls
-  //    and wrapping C-infinity smoothly across 0.5 at the back heel seam.
-  const alongShoe = clamp((z - z0) / zSpan, 0, 1);
-  const sideFactor = Math.sin((lateralU - 0.5) * Math.PI);
-  const uQuarter = 0.5 + sideFactor * lerp(0.12, 0.36, alongShoe);
-  const vQuarter = lerp(0.16, 0.32, clamp(wallElev * 0.82 + (1 - alongShoe) * 0.18, 0, 1));
+    if (opts.isTongue) {
+      // Strictly inside real tongue patch (never entering ankle/insole cavity!).
+      const tCrest = clamp(opts.tongueCrestT ?? 0.5, 0, 1);
+      uBoxNorm = lerp(0.24, 0.76, lateralU);
+      photoFromToe = lerp(tongueBaseFromToe, tongueTopFromToe, tCrest);
+      edgeInset = 0.04;
+    } else {
+      const alongShoe = clamp((z - z0) / zSpan, 0, 1);
+      const tongueOriginZ = frame.tongueStartZ !== undefined ? frame.tongueStartZ : ankleZ;
+      const fwdT = clamp((z - tongueOriginZ) / Math.max(1e-4, z1 - tongueOriginZ), 0, 1);
+      const sAbs = Math.abs(acrossEff - 0.5) * 2;
+      const isSideWall = smoothstep(0.55, 0.85, sAbs) * (1 - smoothstep(0.68, 0.90, wallElev));
 
-  // 3. Smooth saddle mask isolating tongue/laces to upper dorsal instep while unifying across forefoot toe box.
-  const sAbs = Math.abs(acrossEff - 0.5) * 2;
-  const zAhead = smoothstep(ankleZ - 0.012, tongueOriginZ, z);
-  const dorsalElev = smoothstep(0.24, 0.68, wallElev);
-  const dorsalCenter = 1 - smoothstep(0.60, 0.90, sAbs) * (1 - smoothstep(0.75, 0.92, wallElev));
-  const forefootUnify = smoothstep(0.38, 0.68, fwdT);
-  const saddleMask = clamp(
-    Math.max(zAhead * dorsalElev * dorsalCenter, zAhead * forefootUnify),
-    0,
-    1
-  );
+      // Dorsal vamp & toe box map smoothly from tongueFront (just ahead of tongue) down to toe tip (0.025).
+      const vDorsal = lerp(tongueTopFromToe, 0.025, Math.pow(fwdT, 0.90));
+      // Side quarters & outer walls preserve longitudinal progression along the real outer silhouette rim!
+      const vWall = lerp(0.94, 0.03, alongShoe);
+      const sideEdgeU = lateralU < 0.5
+        ? lerp(0.03, 0.22, wallElev)
+        : lerp(0.97, 0.78, wallElev);
 
-  uBoxNorm = lerp(uQuarter, uDorsal, saddleMask);
-  photoFromToe = lerp(vQuarter, vDorsal, saddleMask);
-  edgeInset = lerp(0.14, 0.07, saddleMask);
+      const uDorsal = lerp(0.04, 0.96, lateralU);
+      const zBehindThroat = 1 - smoothstep(ankleZ - 0.012, tongueOriginZ + 0.008, z);
+      const wallBlend = clamp(Math.max(isSideWall, zBehindThroat), 0, 1);
+
+      uBoxNorm = lerp(uDorsal, sideEdgeU, wallBlend);
+      photoFromToe = lerp(vDorsal, vWall, wallBlend);
+      edgeInset = lerp(0.03, 0.02, wallBlend);
+    }
+  } else {
+    // Front 3/4 perspective / standing boot / legacy synthetic box mapping.
+    const tongueOriginZ = frame.tongueStartZ !== undefined ? frame.tongueStartZ : ankleZ;
+    const fwdT = clamp((z - tongueOriginZ) / Math.max(1e-4, z1 - tongueOriginZ), 0, 1);
+    const curvedFwd = Math.pow(fwdT, 0.86);
+    const uDorsal = lerp(0.08, 0.92, lateralU);
+    const vDorsal = lerp(0.90, 0.14, curvedFwd);
+
+    const alongShoe = clamp((z - z0) / zSpan, 0, 1);
+    const sideFactor = Math.sin((lateralU - 0.5) * Math.PI);
+    const uQuarter = 0.5 + sideFactor * lerp(0.12, 0.36, alongShoe);
+    const vQuarter = lerp(0.16, 0.32, clamp(wallElev * 0.82 + (1 - alongShoe) * 0.18, 0, 1));
+
+    const sAbs = Math.abs(acrossEff - 0.5) * 2;
+    const zAhead = smoothstep(ankleZ - 0.012, tongueOriginZ, z);
+    const dorsalElev = smoothstep(0.24, 0.68, wallElev);
+    const dorsalCenter = 1 - smoothstep(0.60, 0.90, sAbs) * (1 - smoothstep(0.75, 0.92, wallElev));
+    const forefootUnify = smoothstep(0.38, 0.68, fwdT);
+    const saddleMask = clamp(
+      Math.max(zAhead * dorsalElev * dorsalCenter, zAhead * forefootUnify),
+      0,
+      1
+    );
+
+    uBoxNorm = lerp(uQuarter, uDorsal, saddleMask);
+    photoFromToe = lerp(vQuarter, vDorsal, saddleMask);
+    edgeInset = lerp(0.14, 0.07, saddleMask);
+  }
 
   if (bootShaftBlend > 0) {
     const shaftY0 = opts.shaftY0 !== undefined ? opts.shaftY0 : yMin;
@@ -1354,7 +1785,6 @@ export function shoeUVAnatomical(side, x, y, z, frame, layout, opts = {}) {
     const uShaftFront = clamp(0.5 + orientedX * 0.34, 0.14, 0.86);
     const uShaftBack = clamp(0.5 - orientedX * 0.24, 0.22, 0.78);
     const uShaft = lerp(uShaftBack, uShaftFront, frontShaftMask);
-    // Gentle organic offset strictly on posterior calf/thigh keeps natural leather creases from forming rear ring bands.
     const diagOrganicShift = hasLocalPolar
       ? (1 - smoothstep(-0.85, -0.25, opts.shaftCos)) * 0.018 * Math.sin(opts.shaftSin * 2.0 + elev * 5.5)
       : 0;
@@ -1364,7 +1794,7 @@ export function shoeUVAnatomical(side, x, y, z, frame, layout, opts = {}) {
     edgeInset = lerp(edgeInset, 0.10, bootShaftBlend);
   }
 
-  const vPos = clamp(photoFromToe, 0.04, 0.96);
+  const vPos = clamp(photoFromToe, 0.02, 0.98);
   const v = toeUp ? lerp(bx.v1, bx.v0, vPos) : lerp(bx.v0, bx.v1, vPos);
 
   let uSpan0 = lerp(bx.u0, bx.u1, edgeInset);
@@ -1430,6 +1860,12 @@ function sampleProfileStations(anatomy, side, numSlices, zPadBack = 0.006, zPadF
   const athleticLast = !!opts.athleticLast;
   const ballZ = opts.ballZ !== undefined ? opts.ballZ : anatomy.ballZ;
   const heelContactZ = opts.heelContactZ !== undefined ? opts.heelContactZ : anatomy.heelContactZ;
+  const toeApexExt = Number.isFinite(opts.toeApexExt) ? opts.toeApexExt : 0;
+  const heelApexExt = Number.isFinite(opts.heelApexExt) ? opts.heelApexExt : 0;
+  const zApexFront = zEnd + toeApexExt;
+  const zApexBack = zStart - heelApexExt;
+  const clusterEnds = Boolean(opts.clusterEnds);
+
   const ballKnot = evalKnot(ballZ);
   const cxBall = (ballKnot.xMin + ballKnot.xMax) * 0.5;
   const hwBall = (ballKnot.xMax - ballKnot.xMin) * 0.5;
@@ -1440,7 +1876,11 @@ function sampleProfileStations(anatomy, side, numSlices, zPadBack = 0.006, zPadF
   const stations = [];
   for (let i = 0; i <= numSlices; i++) {
     const linT = i / numSlices;
-    const z = lerp(zStart, zEnd, linT);
+    // Gentle cosine end-clustering packs extra stations into curved heel & toe-box zones.
+    const spacedT = clusterEnds
+      ? lerp(linT, 0.5 - 0.5 * Math.cos(linT * Math.PI), 0.32)
+      : linT;
+    const z = lerp(zStart, zEnd, spacedT);
     const rawBounds = evalKnot(z);
     let xMin = rawBounds.xMin;
     let xMax = rawBounds.xMax;
@@ -1448,44 +1888,47 @@ function sampleProfileStations(anatomy, side, numSlices, zPadBack = 0.006, zPadF
 
     if (athleticLast) {
       if (z > ballZ) {
-        // Natural toe-box last: respects pointed/square/round while enclosing bare foot bounds.
-        const tToe = clamp((z - ballZ) / Math.max(1e-4, zEnd - ballZ), 0, 1);
-        const toeInwardShift = (side > 0 ? -0.006 : 0.006) * Math.pow(tToe, 1.5);
+        // Smooth C1 elliptical anatomical toe last extending toward zApexFront (no flat boxy cliff!).
+        const toeSpan = Math.max(1e-4, zApexFront - ballZ);
+        const tToe = clamp((z - ballZ) / toeSpan, 0, 1);
+        const toeInwardShift = (side > 0 ? -0.0055 : 0.0055) * Math.pow(tToe, 1.45);
         const cxTarget = toeShape === 'square' ? cxBall : cxBall + toeInwardShift;
         const hwTarget = toeShape === 'pointed'
-          ? hwBall * Math.pow(Math.max(0.08, 1 - Math.pow(tToe, 1.35)), 0.82)
+          ? hwBall * Math.pow(Math.max(0.06, 1 - Math.pow(tToe, 1.35)), 0.82)
           : toeShape === 'square'
-            ? hwBall * Math.pow(Math.max(0.45, 1 - Math.pow(tToe, 4.0)), 0.28)
-            : hwBall * Math.pow(Math.max(0.19, 1 - Math.pow(tToe, 2.5)), 0.44);
+            ? hwBall * Math.pow(Math.max(0.32, 1 - Math.pow(tToe, 3.8)), 0.30)
+            : hwBall * Math.sqrt(Math.max(0.02, 1 - Math.pow(tToe, 2.05)));
         if (z <= smoothed[smoothed.length - 1].z) {
           xMin = toeShape === 'pointed' ? lerp(xMin, cxTarget - hwTarget, smoothstep(0.25, 1.0, tToe)) : Math.min(xMin, cxTarget - hwTarget);
           xMax = toeShape === 'pointed' ? lerp(xMax, cxTarget + hwTarget, smoothstep(0.25, 1.0, tToe)) : Math.max(xMax, cxTarget + hwTarget);
         } else {
           const ft = clamp((z - smoothed[smoothed.length - 1].z) / Math.max(1e-4, zEnd - smoothed[smoothed.length - 1].z), 0, 1);
           const toeEdge = evalKnot(smoothed[smoothed.length - 1].z);
-          const edgeFrac = (smoothed[smoothed.length - 1].z - ballZ) / Math.max(1e-4, zEnd - ballZ);
-          const toeInwardAtEdge = (side > 0 ? -0.006 : 0.006) * Math.pow(edgeFrac, 1.5);
+          const edgeFrac = clamp((smoothed[smoothed.length - 1].z - ballZ) / toeSpan, 0, 1);
+          const toeInwardAtEdge = (side > 0 ? -0.0055 : 0.0055) * Math.pow(edgeFrac, 1.45);
           const hwAtEdge = toeShape === 'pointed'
-            ? hwBall * Math.pow(Math.max(0.08, 1 - Math.pow(edgeFrac, 1.35)), 0.82)
+            ? hwBall * Math.pow(Math.max(0.06, 1 - Math.pow(edgeFrac, 1.35)), 0.82)
             : toeShape === 'square'
-              ? hwBall * Math.pow(Math.max(0.45, 1 - Math.pow(edgeFrac, 4.0)), 0.28)
-              : hwBall * Math.pow(Math.max(0.19, 1 - Math.pow(edgeFrac, 2.5)), 0.44);
+              ? hwBall * Math.pow(Math.max(0.32, 1 - Math.pow(edgeFrac, 3.8)), 0.30)
+              : hwBall * Math.sqrt(Math.max(0.02, 1 - Math.pow(edgeFrac, 2.05)));
           const edgeMin = Math.min(toeEdge.xMin, cxBall + toeInwardAtEdge - hwAtEdge);
           const edgeMax = Math.max(toeEdge.xMax, cxBall + toeInwardAtEdge + hwAtEdge);
           xMin = lerp(edgeMin, cxTarget - hwTarget, smoothstep(0, 1, ft));
           xMax = lerp(edgeMax, cxTarget + hwTarget, smoothstep(0, 1, ft));
         }
       } else if (z < heelContactZ) {
-        // Rounded athletic heel cup & outsole perimeter (eliminates pinched arrowhead heel).
-        const tHeel = clamp((heelContactZ - z) / Math.max(1e-4, heelContactZ - zStart), 0, 1);
-        const hwTarget = hwHeelRef * Math.pow(Math.max(0.14, 1 - Math.pow(tHeel, 2.3)), 0.45);
+        // Smooth C1 elliptical athletic heel cup extending toward zApexBack.
+        const heelSpan = Math.max(1e-4, heelContactZ - zApexBack);
+        const tHeel = clamp((heelContactZ - z) / heelSpan, 0, 1);
+        const hwTarget = hwHeelRef * Math.sqrt(Math.max(0.04, 1 - Math.pow(tHeel, 2.05)));
         if (z >= smoothed[0].z) {
           xMin = Math.min(xMin, cxHeelRef - hwTarget);
           xMax = Math.max(xMax, cxHeelRef + hwTarget);
         } else {
           const bt = clamp((smoothed[0].z - z) / Math.max(1e-4, smoothed[0].z - zStart), 0, 1);
           const heelEdge = evalKnot(smoothed[0].z);
-          const hwAtEdge = hwHeelRef * Math.pow(Math.max(0.14, 1 - Math.pow((heelContactZ - smoothed[0].z) / Math.max(1e-4, heelContactZ - zStart), 2.3)), 0.45);
+          const edgeFrac = clamp((heelContactZ - smoothed[0].z) / heelSpan, 0, 1);
+          const hwAtEdge = hwHeelRef * Math.sqrt(Math.max(0.04, 1 - Math.pow(edgeFrac, 2.05)));
           const edgeMin = Math.min(heelEdge.xMin, cxHeelRef - hwAtEdge);
           const edgeMax = Math.max(heelEdge.xMax, cxHeelRef + hwAtEdge);
           xMin = lerp(edgeMin, cxHeelRef - hwTarget, smoothstep(0, 1, bt));
@@ -2059,6 +2502,7 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
 function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
   const kind = spec?.kind || 'sneaker';
   const isBootKind = kind === 'boot' || kind === 'ankle_boot';
+  const isSneakerOrLoafer = kind === 'sneaker' || kind === 'loafer';
   const heelExtra = clamp(spec?.heelHeight || 0, 0, 0.14);
   const soleThickness = Math.max(
     0.010,
@@ -2066,17 +2510,39 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
   );
 
   const toeShape = spec?.toeShape || layout?.detectedToeShape || 'round';
-  const zPadBack = kind === 'sneaker' ? 0.010 : 0.007;
-  const zPadFront = kind === 'sneaker' ? 0.009 : 0.006;
-  const nSlices = 36;
+  const capExtHeel = kind === 'sneaker' ? 0.0095 : isBootKind ? 0.0080 : 0.0065;
+  const capExtToe = kind === 'sneaker' ? 0.0135 : isBootKind ? 0.0105 : 0.0095;
+  const zPadBack = kind === 'sneaker' ? 0.0065 : 0.0055;
+  const zPadFront = kind === 'sneaker' ? 0.0045 : 0.0040;
+  const nSlices = isSneakerOrLoafer ? 48 : 36;
   const { stations, zStart, zEnd } = sampleProfileStations(anatomy, side, nSlices, zPadBack, zPadFront, {
     athleticLast: kind === 'sneaker' || kind === 'loafer' || kind === 'boot' || kind === 'ankle_boot',
     toeShape,
     ballZ: anatomy.ballZ,
     heelContactZ: anatomy.heelContactZ,
+    toeApexExt: capExtToe,
+    heelApexExt: capExtHeel,
+    clusterEnds: isSneakerOrLoafer,
   });
 
-  const upperPad = kind === 'sneaker' ? 0.0065 : kind === 'boot' || kind === 'ankle_boot' ? 0.006 : 0.004;
+  const heelApexZ = stations[0].z - capExtHeel;
+  const toeApexZ = stations[nSlices].z + capExtToe;
+  const fullShoeZSpan = Math.max(1e-4, toeApexZ - heelApexZ);
+
+  // Tangent-matched elliptical cap starting angles so foreGrid->toeCapGrid and qGrid->heelEndCap are C1-continuous!
+  const phi0Toe =
+    toeShape === 'square'
+      ? 0.25
+      : Math.asin(clamp((zEnd - anatomy.ballZ) / Math.max(1e-4, toeApexZ - anatomy.ballZ), 0.35, 0.94));
+  const cosPhi0Toe = Math.max(0.18, Math.cos(phi0Toe));
+  const sinPhi0Toe = Math.sin(phi0Toe);
+  const phi0Heel = Math.asin(
+    clamp((anatomy.heelContactZ - zStart) / Math.max(1e-4, anatomy.heelContactZ - heelApexZ), 0.35, 0.94)
+  );
+  const cosPhi0Heel = Math.max(0.18, Math.cos(phi0Heel));
+  const sinPhi0Heel = Math.sin(phi0Heel);
+
+  const upperPad = kind === 'sneaker' ? 0.0065 : kind === 'boot' || kind === 'ankle_boot' ? 0.006 : 0.0045;
   const frameXMin = Math.min(...stations.map((s) => s.cx - s.hw - upperPad));
   const frameXMax = Math.max(...stations.map((s) => s.cx + s.hw + upperPad));
 
@@ -2089,12 +2555,18 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
   const yWelt = Math.min(-0.007, (soleBottomY || -0.0061) - 0.002);
   const yOutsoleBottom = yWelt - soleThickness;
 
-  const tongueCenterZ = ankleZ + 0.014;
+  let rAnkleSplit = 1;
+  const splitTargetZ = isBootKind ? ankleZ + 0.030 : ankleZ + 0.004;
+  while (rAnkleSplit < nSlices - 6 && stations[rAnkleSplit].z < splitTargetZ) {
+    rAnkleSplit++;
+  }
+  const throatZ = stations[rAnkleSplit].z;
+
   const sideCollarY =
     kind === 'sneaker'
-      ? ankleY + 0.008
+      ? ankleY + 0.005
       : kind === 'loafer'
-        ? ankleY - 0.016
+        ? ankleY - 0.012
         : kind === 'flat' || kind === 'heel'
           ? ankleY - 0.028
           : kind === 'ankle_boot'
@@ -2105,57 +2577,95 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
 
   const heelTabY =
     kind === 'sneaker'
-      ? ankleY + 0.020
-      : kind === 'loafer' || kind === 'flat' || kind === 'heel'
-        ? ankleY - 0.008
-        : bootFootTop + 0.006;
-
-  const tonguePeakY =
-    kind === 'sneaker'
-      ? ankleY + 0.026
+      ? ankleY + 0.015
       : kind === 'loafer'
-        ? ankleY + 0.004
-        : kind === 'boot' || kind === 'ankle_boot'
+        ? ankleY - 0.004
+        : kind === 'flat' || kind === 'heel'
+          ? ankleY - 0.008
+          : bootFootTop + 0.006;
+
+  // Low-top sneaker top-eyestay height meets qGrid seamlessly (dedicated sculpted tongue rises above it!).
+  const eyestayTopY =
+    kind === 'sneaker'
+      ? ankleY + 0.006
+      : kind === 'loafer'
+        ? ankleY - 0.004
+        : isBootKind
           ? bootFootTop
           : sideCollarY;
 
-  const toeCapY = yWelt + (kind === 'sneaker' ? 0.040 : 0.028);
-  const ballDorsalY = yWelt + (kind === 'sneaker' ? 0.064 : 0.044);
+  const tonguePeakY =
+    kind === 'sneaker'
+      ? ankleY + 0.0105
+      : kind === 'loafer'
+        ? ankleY + 0.001
+        : isBootKind
+          ? bootFootTop
+          : sideCollarY;
+
+  const toeCapY = yWelt + (kind === 'sneaker' ? 0.032 : kind === 'loafer' ? 0.034 : 0.028);
+  const ballDorsalY = yWelt + (kind === 'sneaker' ? 0.058 : kind === 'loafer' ? 0.058 : 0.044);
+
+  const evalStationAtZ = (zTarget) => {
+    const zC = clamp(zTarget, zStart, zEnd);
+    let idx = 0;
+    while (idx < nSlices - 1 && stations[idx + 1].z < zC) idx++;
+    const a = stations[idx];
+    const b = stations[idx + 1] || a;
+    const t = b.z > a.z ? clamp((zC - a.z) / (b.z - a.z), 0, 1) : 0;
+    return {
+      z: zC,
+      cx: lerp(a.cx, b.cx, t),
+      hw: lerp(a.hw, b.hw, t),
+      rawTop: lerp(a.rawTop, b.rawTop, t),
+    };
+  };
 
   const computeSoleProfile = (z) => {
     const heelT = clamp((z - zStart) / Math.max(1e-4, ballZ - zStart), 0, 1);
-    const springT = smoothstep(ballZ, zEnd, z);
+    const springT = smoothstep(ballZ, toeApexZ, z);
     const hasRealHeel = heelExtra > 0.01;
     // Athletic sneakers curl upward gently at the toe tip; flat no-heel boots/shoes sit flat on the floor.
     const toeSpringLift =
-      (kind === 'sneaker' ? 0.0055 : isBootKind ? (hasRealHeel ? 0.0025 : 0.0012) : 0.0025) *
+      (kind === 'sneaker' ? 0.0048 : isBootKind ? (hasRealHeel ? 0.0025 : 0.0012) : 0.0025) *
       springT *
       springT;
     const waistLift =
       isBootKind && hasRealHeel ? Math.sin(smoothstep(heelZ + 0.024, ballZ - 0.01, z) * Math.PI) * 0.003 : 0;
     const botY = yOutsoleBottom + waistLift + toeSpringLift;
     // Cup-sole foxing rises slightly above yWelt on sneakers; boots have a crisp Goodyear welt ledge.
-    const foxingRise = kind === 'sneaker' ? lerp(0.012, 0.005, heelT) : isBootKind ? 0.004 : 0.003;
+    const foxingRise = kind === 'sneaker' ? lerp(0.011, 0.006, heelT) : isBootKind ? 0.004 : 0.003;
     const topY = yWelt + foxingRise + toeSpringLift * 0.85;
-    const flange = (kind === 'sneaker' ? 0.0032 : isBootKind ? 0.0028 : 0.0020) * (1 - 0.15 * springT);
+    const flange = (kind === 'sneaker' ? 0.0028 : isBootKind ? 0.0028 : 0.0020) * (1 - 0.12 * springT);
     return { botY, topY, flange };
+  };
+
+  // Cross-section superellipse exponents: athletic upright sidewalls at midfoot -> smooth rounded dome at toe box!
+  // Slightly fuller dorsal shoulders when worn (!standalone) prevent avatar metatarsal/instep poke-through.
+  const getCrossSectionExponents = (z) => {
+    if (!isSneakerOrLoafer) return { xExp: 0.72, yExp: 0.78 };
+    const toeRoundT = smoothstep(ballZ - 0.028, zEnd, z);
+    const heelRoundT = 1 - smoothstep(zStart, heelZ + 0.032, z);
+    const roundBlend = Math.max(toeRoundT, heelRoundT * 0.75);
+    return {
+      xExp: lerp(standalone ? 0.80 : 0.76, 0.94, roundBlend),
+      yExp: lerp(standalone ? 0.82 : 0.74, standalone ? 0.90 : 0.84, roundBlend),
+    };
   };
 
   const computeCollarAndDorsalY = (z, sAbs /* 0 at center spine, 1 at sole wall */) => {
     if (isBootKind) {
-      const throatZ = ankleZ + 0.030;
+      const bootThroatZ = ankleZ + 0.030;
       const throatPeakY = ankleY + (standalone ? 0.038 : 0.048);
       const bootBallY = yWelt + 0.066;
       const bootToeY = yWelt + 0.036;
-      if (z <= throatZ) {
+      if (z <= bootThroatZ) {
         return throatPeakY;
       }
       if (z <= ballZ) {
-        // Smooth concave bow from the ankle throat into the raised forefoot vamp with full instep clearance
-        const lt = clamp((z - throatZ) / Math.max(1e-4, ballZ - throatZ), 0, 1);
+        const lt = clamp((z - bootThroatZ) / Math.max(1e-4, ballZ - bootThroatZ), 0, 1);
         return lerp(bootBallY, throatPeakY, Math.pow(1 - lt, standalone ? 1.85 : 1.25));
       }
-      // Rounded convex toe box dome down to the toe tip
       const tt = clamp((z - ballZ) / Math.max(1e-4, zEnd - ballZ), 0, 1);
       return lerp(bootBallY, bootToeY, Math.pow(tt, 1.45));
     }
@@ -2166,65 +2676,65 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       if (z >= throatStart && z <= throatEnd) {
         const inThroat = Math.sin(((z - throatStart) / Math.max(1e-4, throatEnd - throatStart)) * Math.PI);
         const sideWallFade = smoothstep(0.55, 0.92, sAbs);
-        const normalY = z < tongueCenterZ - 0.012 ? sideCollarY : lerp(ballDorsalY, toeCapY, 0.35);
+        const normalY = z < throatZ ? sideCollarY : lerp(ballDorsalY, toeCapY, 0.35);
         return lerp(lerp(normalY, 0.028, inThroat * 0.85), normalY, sideWallFade);
       }
     }
 
-    if (z < tongueCenterZ - 0.012) {
-      // Behind tongue (quarters & Achilles tab): lower on sides, higher at heel tab & toward tongue.
-      const backFrac = clamp((z - zStart) / Math.max(1e-4, tongueCenterZ - 0.012 - zStart), 0, 1);
-      // U-shaped dip at side collar (backFrac ~ 0.65)
-      const dip = Math.sin(backFrac * Math.PI) * (kind === 'sneaker' ? 0.012 : 0.016);
-      return lerp(heelTabY, sideCollarY + 0.004, backFrac) - dip;
+    if (z <= throatZ) {
+      // Rear quarters & Achilles heel tab: smooth U-dip under ankle malleolus rising cleanly to eyestayTopY at throatZ!
+      const backFrac = clamp((z - zStart) / Math.max(1e-4, throatZ - zStart), 0, 1);
+      const dip = Math.sin(backFrac * Math.PI) * (kind === 'sneaker' ? 0.013 : 0.015);
+      return lerp(heelTabY, eyestayTopY, backFrac) - dip;
     }
 
-    // Anterior zone (tongue -> laces -> ball -> toe):
-    const fwdT = clamp((z - (tongueCenterZ - 0.012)) / Math.max(1e-4, zEnd - (tongueCenterZ - 0.012)), 0, 1);
-    const ballFrac = clamp((ballZ - (tongueCenterZ - 0.012)) / Math.max(1e-4, zEnd - (tongueCenterZ - 0.012)), 0.25, 0.85);
+    // Anterior zone (eyestay -> laces -> ball -> sculpted rounded toe box): ZERO sudden tongue spike!
+    const fwdT = clamp((z - throatZ) / Math.max(1e-4, zEnd - throatZ), 0, 1);
+    const ballFrac = clamp((ballZ - throatZ) / Math.max(1e-4, zEnd - throatZ), 0.25, 0.85);
 
     let centerLineY;
     if (fwdT <= ballFrac) {
       const lt = fwdT / Math.max(1e-4, ballFrac);
-      // Proud tongue bump near lt = 0.0..0.22 transitioning smoothly to vamp/ball.
-      const tongueBoost = kind === 'sneaker' ? Math.exp(-Math.pow((lt - 0.06) / 0.16, 2)) * 0.014 : 0;
-      centerLineY = lerp(tonguePeakY, ballDorsalY, smoothstep(0, 1, lt)) + tongueBoost;
+      // Natural smooth instep slope from top eyelet down to ball of foot.
+      centerLineY = lerp(eyestayTopY, ballDorsalY, smoothstep(0, 1, lt));
     } else {
       const tt = (fwdT - ballFrac) / Math.max(1e-4, 1 - ballFrac);
-      centerLineY = lerp(ballDorsalY, toeCapY, Math.pow(tt, 1.15));
+      // Smooth convex sneaker toe-box dome sloping down to rounded front mudguard.
+      centerLineY = lerp(ballDorsalY, toeCapY, Math.pow(tt, 1.28));
     }
 
-    // Around the tongue/eyestay, center (sAbs < 0.45) rises slightly above outer eyestay rim.
-    if (kind === 'sneaker' && z < ballZ) {
-      const sideDrop = smoothstep(0.28, 0.72, sAbs) * 0.009 * (1 - fwdT / Math.max(1e-4, ballFrac));
-      return centerLineY - sideDrop;
+    // Ensure full avatar foot dorsal clearance across entire vamp & toe box when worn (zero loafer/sneaker poke-through).
+    if (!standalone && z > throatZ + 0.004) {
+      const stLocal = evalStationAtZ(z);
+      const footClearY = stLocal.rawTop + (kind === 'sneaker' ? 0.011 : 0.013);
+      const clearBlend = smoothstep(throatZ + 0.004, throatZ + 0.036, z);
+      centerLineY = Math.max(centerLineY, lerp(centerLineY, footClearY, clearBlend));
     }
+
     return centerLineY;
   };
 
   const parts = [];
 
-  let rAnkleSplit = 1;
-  const splitTargetZ = isBootKind ? ankleZ + 0.030 : ankleZ + 0.002;
-  while (rAnkleSplit < nSlices - 4 && stations[rAnkleSplit].z < splitTargetZ) {
-    rAnkleSplit++;
-  }
-
   const frame = {
-    z0: zStart,
-    z1: zEnd,
+    z0: heelApexZ,
+    z1: toeApexZ,
     xMin: frameXMin,
     xMax: frameXMax,
     yMin: soleBottomY,
     yMax: Math.max(tonguePeakY, sideCollarY) + 0.01,
     ankleZ,
-    tongueStartZ: stations[rAnkleSplit].z,
+    tongueStartZ: throatZ,
   };
 
-  const evalUpperUV = (x, y, z, archU = null, wallElev = 1) =>
+  const evalUpperUV = (x, y, z, archU = null, wallElev = 1, extraOpts = null) =>
     shoeUVAnatomical(side, x, y, z, frame, layout, {
       archU,
       wallElev,
+      atlasU: extraOpts?.atlasU,
+      atlasV: extraOpts?.atlasV !== undefined ? extraOpts.atlasV : clamp((z - heelApexZ) / fullShoeZSpan, 0, 1),
+      isTongue: extraOpts?.isTongue,
+      tongueCrestT: extraOpts?.tongueCrestT,
       isStandingBoot: isBootKind,
       bootShaftBlend: isBootKind ? smoothstep(ankleY - 0.015, ankleY + 0.025, y) : 0,
       shaftY0: ankleY,
@@ -2232,16 +2742,25 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     });
 
   // --- PART 1: GROUP 1 CONTOURED MIDSOLE & OUTSOLE FOXING ---
-  // Loop parameter c = 0..10:
-  // 0: bottom centerline (tread)
-  // 1..3: left bottom sole -> outer left outsole corner
-  // 4..6: vertical left midsole foxing wall -> welt shelf edge
-  // 7..9: vertical right midsole foxing wall -> outer right outsole corner -> right bottom sole
-  // Actually use clean symmetric ring c = 0..12 around entire sole perimeter at each station r = 0..nSlices:
-  // c=0: botCenter -> 1: botLeftMid -> 2: botLeftCorner -> 3: wallLeftLower -> 4: wallLeftUpper(flange) -> 5: weltLeftInner
-  // Wait: welt top meets upper at (cx - hw, topY) and (cx + hw, topY).
-  // Keep midsole strictly BELOW upper welt join so there's zero overlap clipping!
   const nSoleCols = 10;
+  const evalSoleRingPoint = (st, hw, botY, topY, flange, c) => {
+    const outerHW = hw + flange;
+    switch (c) {
+      case 0: return { x: st.cx - hw, y: topY };
+      case 1: return { x: st.cx - outerHW, y: topY - 0.0016 };
+      case 2: return { x: st.cx - (outerHW + 0.0010), y: lerp(botY, topY, 0.52) };
+      case 3: return { x: st.cx - (hw + flange * 0.45), y: botY + 0.0015 };
+      case 4: return { x: st.cx - hw * 0.55, y: botY };
+      case 5: return { x: st.cx, y: botY };
+      case 6: return { x: st.cx + hw * 0.55, y: botY };
+      case 7: return { x: st.cx + (hw + flange * 0.45), y: botY + 0.0015 };
+      case 8: return { x: st.cx + (outerHW + 0.0010), y: lerp(botY, topY, 0.52) };
+      case 9: return { x: st.cx + outerHW, y: topY - 0.0016 };
+      case 10:
+      default: return { x: st.cx + hw, y: topY };
+    }
+  };
+
   const soleGrid = buildGridPart(
     nSlices,
     nSoleCols,
@@ -2249,102 +2768,44 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       const st = stations[r];
       const hw = st.hw + upperPad;
       const { botY, topY, flange } = computeSoleProfile(st.z);
-      const outerHW = hw + flange;
-      let x = st.cx;
-      let y = botY;
-
-      switch (c) {
-        case 0: // left inner welt meeting upper wall
-          x = st.cx - hw;
-          y = topY;
-          break;
-        case 1: // left outer midsole rim bevel
-          x = st.cx - outerHW;
-          y = topY - 0.0018;
-          break;
-        case 2: // left midsole middle bulge
-          x = st.cx - (outerHW + 0.0012);
-          y = lerp(botY, topY, 0.52);
-          break;
-        case 3: // left bottom outsole edge
-          x = st.cx - (hw + flange * 0.45);
-          y = botY + 0.0015;
-          break;
-        case 4: // bottom left sole plate
-          x = st.cx - hw * 0.55;
-          y = botY;
-          break;
-        case 5: // bottom center tread
-          x = st.cx;
-          y = botY;
-          break;
-        case 6: // bottom right sole plate
-          x = st.cx + hw * 0.55;
-          y = botY;
-          break;
-        case 7: // right bottom outsole edge
-          x = st.cx + (hw + flange * 0.45);
-          y = botY + 0.0015;
-          break;
-        case 8: // right midsole middle bulge
-          x = st.cx + (outerHW + 0.0012);
-          y = lerp(botY, topY, 0.52);
-          break;
-        case 9: // right outer midsole rim bevel
-          x = st.cx + outerHW;
-          y = topY - 0.0018;
-          break;
-        case 10: // right inner welt meeting upper wall
-        default:
-          x = st.cx + hw;
-          y = topY;
-          break;
-      }
-      return { x, y, z: st.z, u: c / nSoleCols, v: r / nSlices };
+      const pt = evalSoleRingPoint(st, hw, botY, topY, flange, c);
+      return { x: pt.x, y: pt.y, z: st.z, u: c / nSoleCols, v: r / nSlices };
     },
     true
   );
   parts.push({ geometry: soleGrid, materialIndex: 1 });
 
-  // Endcaps for sole (rounded heel back cap & toe front cap cleanly closed at r=0 and r=nSlices).
-  const capExtHeel = kind === 'sneaker' ? 0.008 : isBootKind ? 0.0075 : 0.0045;
-  const capExtToe = kind === 'sneaker' ? 0.009 : isBootKind ? 0.0085 : 0.005;
+  // C1-smooth elliptical endcaps for sole (rounded heel back cap & toe front cap cleanly sharing apex with upper).
+  const nSoleCapRows = isSneakerOrLoafer ? 8 : 4;
   for (const endIdx of [0, nSlices]) {
+    const isToeEnd = endIdx === nSlices;
     const st = stations[endIdx];
     const hw = st.hw + upperPad;
     const { botY, topY, flange } = computeSoleProfile(st.z);
-    const capZ = endIdx === 0 ? st.z - capExtHeel : st.z + capExtToe;
-    const nSoleCapRows = 3;
+    const capZ = isToeEnd ? toeApexZ : heelApexZ;
+    const phi0 = isToeEnd ? phi0Toe : phi0Heel;
+    const cosPhi0 = isToeEnd ? cosPhi0Toe : cosPhi0Heel;
+    const sinPhi0 = isToeEnd ? sinPhi0Toe : sinPhi0Heel;
     const gCap = buildGridPart(
       nSoleCapRows,
       nSoleCols,
       (rr, c) => {
         const tCap = rr / nSoleCapRows;
-        const angle = tCap * Math.PI * 0.5;
-        const radialScale = Math.cos(angle);
-        const zBlend = Math.sin(angle);
-        const outerHW = hw + flange;
-        let rx = st.cx;
-        let ry = topY;
-        if (c === 0) { rx = st.cx - hw; ry = topY; }
-        else if (c === 1) { rx = st.cx - outerHW; ry = topY - 0.0018; }
-        else if (c === 2) { rx = st.cx - (outerHW + 0.0012); ry = lerp(botY, topY, 0.52); }
-        else if (c === 3) { rx = st.cx - (hw + flange * 0.45); ry = botY + 0.0015; }
-        else if (c === 4) { rx = st.cx - hw * 0.55; ry = botY; }
-        else if (c === 5) { rx = st.cx; ry = botY; }
-        else if (c === 6) { rx = st.cx + hw * 0.55; ry = botY; }
-        else if (c === 7) { rx = st.cx + (hw + flange * 0.45); ry = botY + 0.0015; }
-        else if (c === 8) { rx = st.cx + (outerHW + 0.0012); ry = lerp(botY, topY, 0.52); }
-        else if (c === 9) { rx = st.cx + outerHW; ry = topY - 0.0018; }
-        else { rx = st.cx + hw; ry = topY; }
-
+        const phi = lerp(phi0, Math.PI * 0.5, tCap);
+        const radialScale = isSneakerOrLoafer
+          ? Math.max(0, Math.cos(phi) / cosPhi0)
+          : Math.cos(tCap * Math.PI * 0.5);
+        const zBlend = isSneakerOrLoafer
+          ? clamp((Math.sin(phi) - sinPhi0) / Math.max(1e-4, 1 - sinPhi0), 0, 1)
+          : Math.sin(tCap * Math.PI * 0.5);
+        const ringPt = evalSoleRingPoint(st, hw, botY, topY, flange, c);
         // Converge cleanly onto exact welt-plane apex shared with toeCapGrid / heelEndCap.
-        const x = lerp(st.cx, rx, radialScale);
-        const y = lerp(topY, ry, radialScale);
+        const x = lerp(st.cx, ringPt.x, radialScale);
+        const y = lerp(topY, ringPt.y, Math.pow(radialScale, isSneakerOrLoafer ? 0.85 : 1.0));
         const z = lerp(st.z, capZ, zBlend);
-        return { x, y, z, u: 0.5 * radialScale, v: 0.5 };
+        return { x, y, z, u: 0.5 * radialScale, v: isToeEnd ? 1.0 : 0.0 };
       },
-      endIdx === nSlices
+      isToeEnd
     );
     parts.push({ geometry: gCap, materialIndex: 1 });
   }
@@ -2352,13 +2813,10 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
   // Separate heel pillar for raised heels/boots is rendered by createHeelGeometry in GarmentMesh3D.
   void heelExtra;
 
-  // --- PART 2: GROUP 0 UPPER SHELL + PROUD TONGUE + PADDED COLLAR ---
-  // Divide longitudinal shoe into:
-  //   (A) Forefoot / Tongue / Toe-Box (from rAnkleSplit near ankleZ to nSlices)
-  //   (B) Rear Quarters & Heel Counter (from r=0 to rAnkleSplit)
-  const nUpperArch = 16;
+  // --- PART 2: GROUP 0 UPPER SHELL (VAMP, TOE BOX, CONTINUOUS SIDE QUARTERS & HEEL COUNTER) ---
+  const nUpperArch = isSneakerOrLoafer ? 24 : 16;
 
-  // (A) Forefoot + Proud Tongue Grid (r = rAnkleSplit .. nSlices)
+  // (A) Forefoot / Vamp / Eyestay / Toe-Box Grid (r = rAnkleSplit .. nSlices)
   const nForeSlices = nSlices - rAnkleSplit;
   const foreGrid = buildGridPart(nForeSlices, nUpperArch, (rf, c) => {
     const r = rAnkleSplit + rf;
@@ -2366,60 +2824,64 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     const hw = st.hw + upperPad;
     const { topY: soleTopY } = computeSoleProfile(st.z);
     const uParam = c / nUpperArch; // 0 (left welt) -> 0.5 (dorsal centerline) -> 1.0 (right welt)
-    const theta = uParam * Math.PI; // 0 .. PI
-    const cosT = Math.cos(theta); // +1 left -> -1 right
-    const sinT = Math.sin(theta); // 0 edges -> 1 top spine
+    const theta = uParam * Math.PI;
+    const cosT = Math.cos(theta);
+    const sinT = Math.max(0, Math.sin(theta));
 
-    // Superellipse profile gives athletic sneaker flat sidewall + curved forefoot shoulder (power < 1).
     const sAbs = Math.abs(uParam - 0.5) * 2;
     const archHeight = computeCollarAndDorsalY(st.z, sAbs) - soleTopY;
+    const { xExp, yExp } = getCrossSectionExponents(st.z);
 
-    // Rounded side curve: broad low toe box, sculpted padded tongue & eyestay near ankleZ.
-    const xFrac = -Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.72);
-    const yFrac = Math.pow(Math.max(0, sinT), 0.78);
+    const xFrac = -Math.sign(cosT) * Math.pow(Math.abs(cosT), xExp);
+    const yFrac = Math.pow(sinT, yExp);
 
     const x = st.cx + xFrac * hw;
     const y = soleTopY + yFrac * Math.max(0.012, archHeight);
-    // Subtle forward tongue-tip arch fading from 0 at rf=0 so ankle seam with qGrid stays watertight.
-    const tongueTipPush =
-      kind === 'sneaker' && rf > 0 && rf <= 3
-        ? -0.0035 * Math.sin((rf / 3) * Math.PI) * Math.max(0, sinT - 0.35)
-        : 0;
-    const z = st.z + tongueTipPush;
-    const [u, v] = evalUpperUV(x, y, z, uParam, yFrac);
+    const z = st.z;
+    const [u, v] = evalUpperUV(x, y, z, uParam, yFrac, { atlasU: uParam });
     return { x, y, z, u, v };
   });
   parts.push({ geometry: foreGrid, materialIndex: 0 });
 
-  // Toe-tip rounded dome cap converging to the exact welt-plane apex shared with soleGrid endcap.
+  // C1-smooth elliptical toe dome cap converging to the exact welt-plane apex shared with soleGrid toe cap.
   const stToe = stations[nSlices];
   const toeHW = stToe.hw + upperPad;
   const { topY: toeSoleTop } = computeSoleProfile(stToe.z);
-  const toeDorsalY = computeCollarAndDorsalY(stToe.z, 0);
-  const toeApexZ = stToe.z + capExtToe;
-  const nUpperCapRows = 3;
+  const { xExp: toeXExp, yExp: toeYExp } = getCrossSectionExponents(stToe.z);
+  const nUpperCapRows = isSneakerOrLoafer ? 8 : 4;
   const toeCapGrid = buildGridPart(
     nUpperCapRows,
     nUpperArch,
     (rr, c) => {
       const tCap = rr / nUpperCapRows;
-      const angle = tCap * Math.PI * 0.5;
-      const radialScale = Math.cos(angle);
-      const zBlend = Math.sin(angle);
+      const phi = lerp(phi0Toe, Math.PI * 0.5, tCap);
+      const radialScale = isSneakerOrLoafer
+        ? Math.max(0, Math.cos(phi) / cosPhi0Toe)
+        : Math.cos(tCap * Math.PI * 0.5);
+      const zBlend = isSneakerOrLoafer
+        ? clamp((Math.sin(phi) - sinPhi0Toe) / Math.max(1e-4, 1 - sinPhi0Toe), 0, 1)
+        : Math.sin(tCap * Math.PI * 0.5);
       const uParam = c / nUpperArch;
       const theta = uParam * Math.PI;
       const cosT = Math.cos(theta);
       const sinT = Math.max(0, Math.sin(theta));
-      const xFrac = -Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.72);
-      const yFrac = Math.pow(sinT, 0.78);
+      const sAbs = Math.abs(uParam - 0.5) * 2;
+      const toeDorsalY = computeCollarAndDorsalY(stToe.z, sAbs);
+      // Smoothly relax superellipse toward pure smooth dome near apex.
+      const xExpCap = lerp(toeXExp, 0.98, tCap);
+      const yExpCap = lerp(toeYExp, 0.96, tCap);
+      const xFrac = -Math.sign(cosT) * Math.pow(Math.abs(cosT), xExpCap);
+      const yFrac = Math.pow(sinT, yExpCap);
       const xRing = stToe.cx + xFrac * toeHW;
       const yRing = toeSoleTop + yFrac * Math.max(0.012, toeDorsalY - toeSoleTop);
       const x = lerp(stToe.cx, xRing, radialScale);
-      const y = toeSoleTop + (yRing - toeSoleTop) * radialScale;
+      // Gentle convex front mudguard curve (upright lip at welt, smooth domed crown on top).
+      const yScale = isSneakerOrLoafer ? Math.pow(radialScale, 0.78) : radialScale;
+      const y = toeSoleTop + (yRing - toeSoleTop) * yScale;
       const z = lerp(stToe.z, toeApexZ, zBlend);
-      const archU = lerp(uParam, 0.5, tCap * 0.65);
-      const wallElev = yFrac * radialScale;
-      const [u, v] = evalUpperUV(x, y, z, archU, wallElev);
+      const archU = lerp(uParam, 0.5, zBlend * 0.50);
+      const wallElev = yFrac * yScale;
+      const [u, v] = evalUpperUV(x, y, z, archU, wallElev, { atlasU: archU });
       return { x, y, z, u, v };
     },
     false
@@ -2427,9 +2889,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
   parts.push({ geometry: toeCapGrid, materialIndex: 0 });
 
   // (B) Rear Quarters & Heel Counter (r = 0 .. rAnkleSplit)
-  // For boot / ankle_boot: ONE unified, continuous lofted Chelsea/tall boot mesh from the
-  // rear sole welt & foreGrid instep arch all the way up to the sculpted boot collar (no separate cylinder).
-  const sideSplitIdx = nUpperArch / 2; // 8 verts per side
+  const sideSplitIdx = nUpperArch / 2;
 
   if (isBootKind) {
     const stHeel = stations[0];
@@ -2653,43 +3113,55 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     parts.push({ geometry: botFloorGrid, materialIndex: 2 });
   } else {
     // Open-collar shoe (sneaker / loafer / flat / heel):
-    // Watertight heel-end dome cap converging to the exact welt-plane apex shared with soleGrid heel endcap.
+    // C1-smooth elliptical heel-end dome cap converging to exact welt-plane apex shared with soleGrid heel endcap.
     const stHeel = stations[0];
     const hHW = stHeel.hw + upperPad;
     const { topY: hSoleTop } = computeSoleProfile(stHeel.z);
-    const heelApexZ = stHeel.z - capExtHeel;
+    const { xExp: heelXExp, yExp: heelYExp } = getCrossSectionExponents(stHeel.z);
     const heelEndCap = buildGridPart(
       nUpperCapRows,
       nUpperArch,
       (rr, c) => {
         const tCap = rr / nUpperCapRows;
-        const angle = tCap * Math.PI * 0.5;
-        const radialScale = Math.cos(angle);
-        const zBlend = Math.sin(angle);
+        const phi = lerp(phi0Heel, Math.PI * 0.5, tCap);
+        const radialScale = isSneakerOrLoafer
+          ? Math.max(0, Math.cos(phi) / cosPhi0Heel)
+          : Math.cos(tCap * Math.PI * 0.5);
+        const zBlend = isSneakerOrLoafer
+          ? clamp((Math.sin(phi) - sinPhi0Heel) / Math.max(1e-4, 1 - sinPhi0Heel), 0, 1)
+          : Math.sin(tCap * Math.PI * 0.5);
         const uParam = c / nUpperArch;
         const tWall = uParam <= 0.5 ? uParam * 2 : (1 - uParam) * 2;
         const theta = uParam * Math.PI;
         const cosT = cosTVal(theta);
         const sinT = Math.max(0, Math.sin(theta));
         const archHeight = computeCollarAndDorsalY(stHeel.z, 1 - tWall) - hSoleTop;
-        const xFrac = -Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.72);
-        const wallElev = Math.pow(sinT, 0.78);
+        const xExpCap = lerp(heelXExp, 0.96, tCap);
+        const yExpCap = lerp(heelYExp, 0.94, tCap);
+        const xFrac = -Math.sign(cosT) * Math.pow(Math.abs(cosT), xExpCap);
+        const wallElev = Math.pow(sinT, yExpCap);
         const xRing = stHeel.cx + xFrac * hHW;
         const yRing = hSoleTop + wallElev * Math.max(0.015, archHeight);
-        const zRing = stHeel.z - 0.004 * Math.sin(tWall * Math.PI * 0.75);
+        const zRing = stHeel.z - 0.0025 * Math.sin(tWall * Math.PI * 0.75);
         const x = lerp(stHeel.cx, xRing, radialScale);
-        const y = hSoleTop + (yRing - hSoleTop) * radialScale;
+        const yScale = isSneakerOrLoafer ? Math.pow(radialScale, 0.82) : radialScale;
+        const y = hSoleTop + (yRing - hSoleTop) * yScale;
         const z = lerp(zRing, heelApexZ, zBlend);
-        const archU = lerp(uParam, 0.5, tCap * 0.65);
-        const [u, v] = evalUpperUV(x, y, z, archU, wallElev * radialScale);
+        const archU = lerp(uParam, 0.5, zBlend * 0.50);
+        const [u, v] = evalUpperUV(x, y, z, archU, wallElev * yScale, { atlasU: archU });
         return { x, y, z, u, v };
       },
       true
     );
     parts.push({ geometry: heelEndCap, materialIndex: 0 });
 
-    // Around heel counter r = 0..rAnkleSplit, outer wall rises from welt edge (soleTopY) to collarRimY,
-    // and meets foreGrid seamlessly at r = rAnkleSplit!
+    // Smooth rear quarters & heel counter (r = 0..rAnkleSplit) rising from sole welt to padded collar rim
+    // and meeting foreGrid seamlessly at r = rAnkleSplit with zero height/tangent kink.
+    const evalOpenRing = (fracFromBack) =>
+      isSneakerOrLoafer
+        ? smoothstep(0.0, 0.30, fracFromBack) * (1 - smoothstep(0.84, 1.0, fracFromBack))
+        : Math.sin(fracFromBack * Math.PI);
+
     for (const qSign of [-1, 1]) {
       const qGrid = buildGridPart(
         rAnkleSplit,
@@ -2698,28 +3170,34 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
           const st = stations[r];
           const hw = st.hw + upperPad;
           const { topY: soleTopY } = computeSoleProfile(st.z);
+          const { xExp, yExp } = getCrossSectionExponents(st.z);
           const archHeight = computeCollarAndDorsalY(st.z, 1 - cs / sideSplitIdx) - soleTopY;
 
           const fracFromBack = r / Math.max(1, rAnkleSplit);
-          const openRing = Math.sin(fracFromBack * Math.PI);
-          const innerCollarHW = hw * (kind === 'sneaker' ? 0.62 : 0.72);
+          const openRing = evalOpenRing(fracFromBack);
+          const innerCollarHW = hw * (kind === 'sneaker' ? 0.60 : 0.70);
           const rimTargetX = st.cx + qSign * innerCollarHW;
 
           const tWall = cs / sideSplitIdx; // 0 = sole welt edge -> 1 = top collar rim
           const uFrac = qSign < 0 ? lerp(0, 0.5, tWall) : lerp(1, 0.5, tWall);
           const theta = uFrac * Math.PI;
           const cosT = cosTVal(theta);
-          const archX = st.cx - Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.72) * hw;
+          const archX = st.cx - Math.sign(cosT) * Math.pow(Math.abs(cosT), xExp) * hw;
 
-          const x = lerp(archX, lerp(st.cx + qSign * hw, rimTargetX, tWall), openRing * smoothstep(0.35, 1.0, tWall));
-          const wallElev = Math.pow(Math.max(0, Math.sin(theta)), 0.78);
+          const x = lerp(archX, lerp(st.cx + qSign * hw, rimTargetX, tWall), openRing * smoothstep(0.32, 1.0, tWall));
+          const wallElev = Math.pow(Math.max(0, Math.sin(theta)), yExp);
           const y = soleTopY + wallElev * Math.max(0.015, archHeight);
-          const bulge = r === 0 ? -0.004 : r === 1 ? -0.001 : 0;
+          const bulge = r === 0 ? -0.0025 : r === 1 ? -0.0008 : 0;
           const z = st.z + bulge * Math.sin(tWall * Math.PI * 0.75);
+          // Keep open rear-quarter collar wall strictly inside outer leather bands [0..0.24] / [0.76..1.0]
+          // safely away from the collar-lining boundary so zero inner dark rim bleeds onto exterior quarters.
+          const rimAtlasU = qSign < 0 ? 0.24 : 0.76;
+          const atlasUEnd = lerp(0.5, rimAtlasU, openRing);
+          const atlasU = qSign < 0 ? lerp(0, atlasUEnd, tWall) : lerp(1, atlasUEnd, tWall);
           const rimArchU = qSign < 0 ? 0.19 : 0.81;
           const archUEnd = lerp(0.5, rimArchU, openRing);
           const archU = qSign < 0 ? lerp(0, archUEnd, tWall) : lerp(1, archUEnd, tWall);
-          const [u, v] = evalUpperUV(x, y, z, archU, wallElev);
+          const [u, v] = evalUpperUV(x, y, z, archU, wallElev, { atlasU });
           return { x, y, z, u, v };
         },
         qSign > 0
@@ -2727,51 +3205,155 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       parts.push({ geometry: qGrid, materialIndex: 0 });
     }
 
-    // --- PART 3: COLLAR INTERIOR & TONGUE LINING (GROUP 2) ---
-    // Keeps Group 2 strictly BEHIND z = ankleZ - 0.004 so the front tongue face (Group 0)
-    // and "NIKE AIR ZOOM" branding are NEVER clipped or occluded.
-    const nRing = 20;
-    const cavityBackZ = Math.max(heelZ + 0.016, stations[2].z);
-    const cavityFrontZ = ankleZ - 0.004;
-    const cavityMidZ = lerp(cavityBackZ, cavityFrontZ, 0.5);
-    const cavityHalfZ = Math.max(0.010, (cavityFrontZ - cavityBackZ) * 0.5);
+    // --- PART 2B: SCULPTED PADDED TONGUE (GROUP 3 when dedicated tongue texture present, else GROUP 0) ---
+    // Flush, cushioned sneaker/loafer tongue nested smoothly inside the eyestay U-throat (no thin detached tab!)
+    // with upright non-mirrored UVs strictly sampled from the real tongue zone (NEVER the ankle/insole cavity!).
+    if (isSneakerOrLoafer) {
+      const nTongueRows = 10;
+      const nTongueCols = 12;
+      const zTongueBase = stations[Math.min(nSlices - 3, rAnkleSplit + 6)].z;
+      const zTongueCrest = throatZ + 0.001;
+      const tongueMatIdx = layout?.hasDedicatedTongueTexture ? 3 : 0;
 
-    const getCollarPoint = (tAng, yFrac) => {
-      const zLocal = cavityMidZ - Math.cos(tAng) * cavityHalfZ;
-      const stIdx = clamp(
-        Math.round(((zLocal - zStart) / Math.max(1e-4, zEnd - zStart)) * nSlices),
-        1,
-        rAnkleSplit - 1
+      const evalTongueSurface = (vT, uT, thicknessOffset = 0, extraDropY = 0) => {
+        const zLin = lerp(zTongueBase, zTongueCrest, vT);
+        const st = evalStationAtZ(zLin);
+        const hw = st.hw + upperPad;
+        const vampBaseY = computeCollarAndDorsalY(zTongueBase, 0.0);
+        const tipRound = Math.pow(
+          Math.max(0.18, 1 - Math.pow(Math.max(0, (vT - 0.56) / 0.44), 2.2)),
+          0.44
+        );
+        const tongueHW = hw * (kind === 'sneaker' ? 0.47 : 0.44) * tipRound;
+        const acrossSigned = uT * 2 - 1; // -1 left -> +1 right
+        const x = st.cx + acrossSigned * tongueHW;
+        // Flush low-top instep curve rising smoothly to a soft cushioned crest without floating above collar.
+        const baseY = lerp(vampBaseY + 0.0008, tonguePeakY, Math.pow(vT, 0.85));
+        const pillowCrown = Math.sin(uT * Math.PI) * (kind === 'sneaker' ? 0.0034 : 0.0018) * smoothstep(0.0, 0.25, vT);
+        // Tuck lateral borders neatly underneath the eyestay panels so no floating tab edge appears in side view.
+        const eyestayTuck = -0.0048 * Math.pow(Math.abs(acrossSigned), 2.2) * (1 - smoothstep(0.65, 0.96, vT) * 0.55);
+        const crestCurveZ = Math.sin(uT * Math.PI) * 0.0020 * smoothstep(0.1, 0.8, vT);
+        const y = baseY + pillowCrown + eyestayTuck - thicknessOffset * 0.40 - extraDropY;
+        const z = zLin + crestCurveZ - thicknessOffset;
+        return { x, y, z };
+      };
+
+      const tongueFrontGrid = buildGridPart(
+        nTongueRows,
+        nTongueCols,
+        (r, c) => {
+          const vT = r / nTongueRows; // 0 = base under top laces -> 1 = rounded tongue crest
+          const uT = c / nTongueCols; // 0 = left (-X) -> 1 = right (+X)
+          const pt = evalTongueSurface(vT, uT, 0, 0);
+          if (layout?.hasDedicatedTongueTexture) {
+            return {
+              x: pt.x,
+              y: pt.y,
+              z: pt.z,
+              u: lerp(0.04, 0.96, uT),
+              v: lerp(0.04, 0.96, vT),
+            };
+          }
+          const [u, v] = evalUpperUV(pt.x, pt.y, pt.z, lerp(0.26, 0.74, uT), 0.95, {
+            isTongue: true,
+            tongueCrestT: vT,
+            atlasU: lerp(0.28, 0.72, uT),
+          });
+          return { x: pt.x, y: pt.y, z: pt.z, u, v };
+        },
+        true
       );
-      const st = stations[stIdx];
+      parts.push({ geometry: tongueFrontGrid, materialIndex: tongueMatIdx });
+
+      // Full cushioned top-edge roll & rear throat return closing the tongue smoothly down into the collar
+      // (eliminates any hollow air gap underneath the tongue crest in side profiles!).
+      const tongueReturnSteps = [
+        { vT: 1.00, thick: 0.0000, drop: 0.0000, vUv: 0.96 },
+        { vT: 0.99, thick: 0.0022, drop: -0.0010, vUv: 0.94 },
+        { vT: 0.95, thick: 0.0046, drop: 0.0018, vUv: 0.90 },
+        { vT: 0.78, thick: 0.0052, drop: 0.0085, vUv: 0.84 },
+        { vT: 0.55, thick: 0.0045, drop: 0.0150, vUv: 0.80 },
+      ];
+      const tongueLipGrid = buildGridPart(
+        tongueReturnSteps.length - 1,
+        nTongueCols,
+        (r, c) => {
+          const uT = c / nTongueCols;
+          const step = tongueReturnSteps[r];
+          const pt = evalTongueSurface(step.vT, uT, step.thick, step.drop);
+          if (layout?.hasDedicatedTongueTexture) {
+            return {
+              x: pt.x,
+              y: pt.y,
+              z: pt.z,
+              u: lerp(0.04, 0.96, uT),
+              v: step.vUv,
+            };
+          }
+          const [u, v] = evalUpperUV(pt.x, pt.y, pt.z, lerp(0.26, 0.74, uT), 0.95, {
+            isTongue: true,
+            tongueCrestT: 0.95,
+            atlasU: lerp(0.28, 0.72, uT),
+          });
+          return { x: pt.x, y: pt.y, z: pt.z, u, v };
+        },
+        true
+      );
+      parts.push({ geometry: tongueLipGrid, materialIndex: tongueMatIdx });
+    }
+
+    // --- PART 3: WATERTIGHT ROLLED COLLAR RIM & RECESSED CAVITY LINING / FOOTBED (GROUP 2) ---
+    // Keeps Group 2 strictly BEHIND z = ankleZ - 0.003 (< anatomy.ankleZ) so the front tongue face
+    // is never occluded and ankle opening shows authentic padded collar roll + interior footbed.
+    const nRing = 28;
+    const cavityBackZ = Math.max(heelZ + 0.010, stations[2].z);
+    const cavityFrontZ = ankleZ - 0.0035;
+    const cavityMidZ = lerp(cavityBackZ, cavityFrontZ, 0.5);
+    const cavityHalfZ = Math.max(0.012, (cavityFrontZ - cavityBackZ) * 0.5);
+
+    const getCollarPoint = (tAng, yFrac, rimRollInset = 0, rimRollDy = 0) => {
+      const zLocal = cavityMidZ - Math.cos(tAng) * cavityHalfZ;
+      const st = evalStationAtZ(zLocal);
       const hw = st.hw + upperPad;
       const { topY: soleTop } = computeSoleProfile(zLocal);
       const outerRimY = computeCollarAndDorsalY(zLocal, 0.2);
       const insoleY = soleTop + 0.0045;
 
-      const rxOuter = hw * (kind === 'sneaker' ? 0.62 : 0.72);
-      const rxInner = hw * (kind === 'sneaker' ? 0.50 : 0.64);
-      const rx = lerp(rxInner, rxOuter, yFrac);
-      const zInset = lerp(0.004, 0, yFrac);
-      const zAdj = cavityMidZ - Math.cos(tAng) * Math.max(0.006, cavityHalfZ - zInset);
+      const rxOuter = hw * (kind === 'sneaker' ? 0.60 : 0.70);
+      const rxInner = hw * (kind === 'sneaker' ? 0.48 : 0.60);
+      const rx = Math.max(0.012, lerp(rxInner, rxOuter, yFrac) - rimRollInset);
+      const zInset = lerp(0.0045, 0, yFrac) + rimRollInset * 0.65;
+      const zAdj = clamp(
+        cavityMidZ - Math.cos(tAng) * Math.max(0.006, cavityHalfZ - zInset),
+        zStart + 0.004,
+        ankleZ - 0.002
+      );
 
       return {
         x: st.cx + Math.sin(tAng) * rx,
-        y: lerp(insoleY, outerRimY - 0.001, yFrac),
+        y: lerp(insoleY, outerRimY - 0.0005, yFrac) + rimRollDy,
         z: zAdj,
       };
     };
 
-    const stMid = stations[Math.max(2, Math.floor(rAnkleSplit * 0.5))];
+    const stMid = evalStationAtZ(cavityMidZ);
     if (standalone) {
+      // Rolled padded collar rim transitioning smoothly into deep recessed interior wall.
+      const collarSteps = [
+        { yFrac: 1.00, inset: 0.0000, dy: 0.0000 },
+        { yFrac: 1.00, inset: 0.0022, dy: 0.0022 },
+        { yFrac: 0.94, inset: 0.0042, dy: 0.0000 },
+        { yFrac: 0.50, inset: 0.0030, dy: 0.0000 },
+        { yFrac: 0.00, inset: 0.0010, dy: 0.0000 },
+      ];
       const collarWall = buildGridPart(
-        3,
+        collarSteps.length - 1,
         nRing,
         (ry, c) => {
           const tAng = (c / nRing) * Math.PI * 2;
-          const yFrac = 1 - ry / 3;
-          const pt = getCollarPoint(tAng, yFrac);
-          return { x: pt.x, y: pt.y, z: pt.z, u: c / nRing, v: yFrac };
+          const step = collarSteps[ry];
+          const pt = getCollarPoint(tAng, step.yFrac, step.inset, step.dy);
+          return { x: pt.x, y: pt.y, z: pt.z, u: c / nRing, v: step.yFrac };
         },
         false
       );
@@ -2783,7 +3365,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
         nRing,
         (rc, c) => {
           if (rc === 0) {
-            const pt = getCollarPoint((c / nRing) * Math.PI * 2, 0);
+            const pt = getCollarPoint((c / nRing) * Math.PI * 2, 0, 0.0010, 0);
             return { ...pt, u: 0.5, v: 0.5 };
           }
           return { ...insoleCenter, u: 0.5, v: 0.5 };
@@ -2792,7 +3374,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       );
       parts.push({ geometry: insoleCap, materialIndex: 2 });
     } else {
-      // Shallow sockliner collar closure around avatar ankle to prevent seeing through collar gap.
+      // Clean rolled collar lip + shallow recessed sockliner closure around avatar ankle.
       const socklinerY = sideCollarY - 0.012;
       const socklinerCenter = { x: stMid.cx, y: socklinerY, z: cavityMidZ };
       const socklinerCap = buildGridPart(
@@ -2800,7 +3382,7 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
         nRing,
         (rc, c) => {
           if (rc === 0) {
-            const pt = getCollarPoint((c / nRing) * Math.PI * 2, 0.72);
+            const pt = getCollarPoint((c / nRing) * Math.PI * 2, 0.75, 0.0015, 0);
             return { x: pt.x, y: socklinerY, z: pt.z, u: 0.5, v: 0.5 };
           }
           return { ...socklinerCenter, u: 0.5, v: 0.5 };
@@ -2955,15 +3537,24 @@ export function createRealisticFootwearGeometry({
   }
 
   const merged = mergeGeometryParts(parts);
-  if (merged && isLowCourtCut) {
-    merged.userData = {
-      ...(merged.userData || {}),
-      hasSculptedOpenCollar: true,
-      toeShape: spec?.toeShape || safeLayout?.detectedToeShape || 'round',
-      isPeepToe: Boolean(spec?.isPeepToe),
-      isSlingback: Boolean(spec?.isSlingback),
-      isMaryJane: Boolean(spec?.isMaryJane),
-    };
+  if (merged) {
+    if (isLowCourtCut) {
+      merged.userData = {
+        ...(merged.userData || {}),
+        hasSculptedOpenCollar: true,
+        toeShape: spec?.toeShape || safeLayout?.detectedToeShape || 'round',
+        isPeepToe: Boolean(spec?.isPeepToe),
+        isSlingback: Boolean(spec?.isSlingback),
+        isMaryJane: Boolean(spec?.isMaryJane),
+      };
+    } else if (kind === 'sneaker' || kind === 'loafer') {
+      merged.userData = {
+        ...(merged.userData || {}),
+        hasSculptedClosedLast: true,
+        hasDedicatedTongueGroup: Boolean(safeLayout?.hasDedicatedTongueTexture),
+        toeShape: spec?.toeShape || safeLayout?.detectedToeShape || 'round',
+      };
+    }
   }
   return merged;
 }

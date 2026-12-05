@@ -72,6 +72,7 @@ const { retractCoveredAvatarSkin } = require('@/components/AvatarMesh3D');
 const {
   normalizeSlipOnFootwearSpec,
   refineClosedShoeGeometry,
+  synthesizeShoeSurfaceBuffers,
 } = require('@/components/GarmentMesh3D');
 
 function makePointGeometry(points) {
@@ -296,5 +297,352 @@ describe('Closed low-profile slip-on footwear retraction & cylinder removal', ()
     const balletFlat = normalizeSlipOnFootwearSpec(baseFlat, 'Black Leather Ballet Slip-On Flats');
     expect(balletFlat.kind).toBe('flat');
     expect(balletFlat.hasTongue).toBe(false);
+  });
+});
+
+function makeSculptedClosedShoeMock() {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const geo = new THREE.BufferGeometry();
+
+  // Group 0 (upper): heel, midfoot lateral wall, low dorsal instep, rounded toe tip
+  const g0Start = 0;
+  positions.push(
+    0.1485, 0.075, -0.070, // 0: heel collar top
+    0.1485 + 0.042, 0.028, 0.040, // 1: lower lateral midfoot wall
+    0.1485, 0.055, 0.063, // 2: dorsal instep (below bare male foot top 0.082 -> needs floor clearance on avatar)
+    0.1485, 0.025, 0.195  // 3: rounded toe tip (must stay 100% undistorted)
+  );
+  uvs.push(0.5, 0.05, 0.15, 0.45, 0.5, 0.55, 0.5, 0.98);
+  indices.push(0, 1, 2, 1, 3, 2);
+  const g0Count = indices.length - g0Start;
+
+  // Group 1 (sole welt)
+  const g1Start = indices.length;
+  const b1 = positions.length / 3;
+  positions.push(
+    0.10, -0.005, -0.070,
+    0.19, -0.005, -0.070,
+    0.15, -0.005, 0.195
+  );
+  uvs.push(0.1, 0.0, 0.9, 0.0, 0.5, 1.0);
+  indices.push(b1, b1 + 1, b1 + 2);
+  const g1Count = indices.length - g1Start;
+
+  // Group 2 (sculpted rolled collar lining + recessed footbed)
+  const g2Start = indices.length;
+  const b2 = positions.length / 3;
+  positions.push(
+    0.125, 0.068, -0.040,
+    0.172, 0.068, -0.040,
+    0.148, 0.005, -0.030
+  );
+  uvs.push(0.2, 0.8, 0.8, 0.8, 0.5, 0.2);
+  indices.push(b2, b2 + 1, b2 + 2);
+  const g2Count = indices.length - g2Start;
+
+  // Group 3 (dedicated sculpted padded tongue)
+  const g3Start = indices.length;
+  const b3 = positions.length / 3;
+  positions.push(
+    0.130, 0.082, 0.020,
+    0.167, 0.082, 0.020,
+    0.148, 0.098, 0.012
+  );
+  uvs.push(0.1, 0.1, 0.9, 0.1, 0.5, 0.95);
+  indices.push(b3, b3 + 1, b3 + 2);
+  const g3Count = indices.length - g3Start;
+
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.addGroup(g0Start, g0Count, 0);
+  geo.addGroup(g1Start, g1Count, 1);
+  geo.addGroup(g2Start, g2Count, 2);
+  geo.addGroup(g3Start, g3Count, 3);
+  geo.userData = { hasSculptedClosedLast: true };
+  return geo;
+}
+
+function makeSyntheticTopDownPairRGBA({ toeUp = true, variant = 'lotto' } = {}) {
+  const W = 240;
+  const H = 260;
+  const data = new Uint8ClampedArray(W * H * 4);
+  const setPx = (x, y, r, g, b, a = 255) => {
+    if (x < 0 || x >= W || y < 0 || y >= H) return;
+    const o = (y * W + x) * 4;
+    data[o] = r;
+    data[o + 1] = g;
+    data[o + 2] = b;
+    data[o + 3] = a;
+  };
+
+  const boxes = [
+    { px0: 18, px1: 108, py0: 16, py1: 244, outerIsLeft: true },
+    { px0: 132, px1: 222, py0: 16, py1: 244, outerIsLeft: false },
+  ];
+
+  for (const bx of boxes) {
+    const bw = bx.px1 - bx.px0 + 1;
+    const bh = bx.py1 - bx.py0 + 1;
+    for (let y = bx.py0; y <= bx.py1; y++) {
+      const s = toeUp ? 1 - (y - bx.py0) / (bh - 1) : (y - bx.py0) / (bh - 1); // 0=heel .. 1=toe
+      // Natural rounded sneaker silhouette width profile
+      const widthFrac = s < 0.15
+        ? Math.sqrt(Math.max(0.18, s / 0.15))
+        : s > 0.80
+          ? Math.sqrt(Math.max(0.16, (1 - s) / 0.20))
+          : 1.0;
+      const halfW = (bw * 0.5) * widthFrac;
+      const cx = (bx.px0 + bx.px1) * 0.5;
+      const xL = Math.round(cx - halfW);
+      const xR = Math.round(cx + halfW);
+
+      for (let x = xL; x <= xR; x++) {
+        const p = (x - xL) / Math.max(1, xR - xL);
+        const outerDist = bx.outerIsLeft ? p : 1 - p; // 0 at outer lateral edge -> 1 at inner medial edge
+
+        if (variant === 'lotto') {
+          // Base white leather sneaker
+          let col = [240, 241, 243];
+          // Pitch-black insole cavity strictly inside s in [0.08..0.33], p in [0.24..0.76]
+          if (s >= 0.08 && s <= 0.33 && p >= 0.24 && p <= 0.76) {
+            col = [18, 20, 24];
+          }
+          // Clean white tongue s in [0.35..0.47], p in [0.30..0.70] with subtle small navy label at center
+          else if (s >= 0.35 && s <= 0.47 && p >= 0.30 && p <= 0.70) {
+            col = [244, 245, 247];
+            if (s >= 0.39 && s <= 0.42 && p >= 0.46 && p <= 0.54) {
+              col = [26, 36, 68];
+            }
+          }
+          // Dark navy Lotto double-lozenge logo along outer lateral flank s in [0.38..0.64], outerDist in [0.03..0.19]
+          else if (s >= 0.38 && s <= 0.64 && outerDist >= 0.03 && outerDist <= 0.19) {
+            col = [24, 34, 72];
+          }
+          setPx(x, y, col[0], col[1], col[2], 255);
+        } else {
+          // Nike Dunk Low: navy mudguard/eyestay/heel/Swoosh, white perforated toe & quarter, grey insole
+          let col = [238, 240, 244]; // white leather
+          // Outer thin white rubber midsole rim
+          if (outerDist < 0.035 || outerDist > 0.965 || s > 0.965 || s < 0.025) {
+            col = [244, 245, 248];
+          }
+          // Grey insole cavity strictly inside s in [0.08..0.33], p in [0.25..0.75]
+          else if (s >= 0.08 && s <= 0.33 && p >= 0.25 && p <= 0.75) {
+            col = [132, 136, 144];
+          }
+          // Dark navy heel counter wrap
+          else if (s < 0.28) {
+            col = [30, 36, 66];
+          }
+          // Clean white tongue with small central navy NIKE tag
+          else if (s >= 0.35 && s <= 0.48 && p >= 0.30 && p <= 0.70) {
+            col = [242, 244, 246];
+            if (s >= 0.39 && s <= 0.43 && p >= 0.45 && p <= 0.55) {
+              col = [28, 34, 62];
+            }
+          }
+          // Dark navy outer Swoosh on midfoot lateral flank s in [0.34..0.66], outerDist in [0.05..0.19]
+          else if (s >= 0.34 && s <= 0.66 && outerDist >= 0.05 && outerDist <= 0.19) {
+            col = [28, 34, 64];
+          }
+          // Dark navy toe mudguard around forefoot perimeter
+          else if (s >= 0.70 && (outerDist < 0.21 || outerDist > 0.79 || s > 0.90)) {
+            col = [28, 34, 64];
+          }
+          setPx(x, y, col[0], col[1], col[2], 255);
+        }
+      }
+    }
+  }
+
+  const layoutBoxes = boxes.map((b) => ({
+    u0: b.px0 / W,
+    u1: (b.px1 + 1) / W,
+    v0: 1 - (b.py1 + 1) / H,
+    v1: 1 - b.py0 / H,
+    pixelBox: { px0: b.px0, px1: b.px1, py0: b.py0, py1: b.py1, bw: b.px1 - b.px0 + 1, bh: b.py1 - b.py0 + 1 },
+    toeUp,
+    cavityBackFrac: 0.08,
+    cavityFrontFrac: 0.34,
+    tongueBackFrac: 0.35,
+    tongueFrontFrac: 0.47,
+    insoleColor: variant === 'lotto' ? '#121418' : '#848890',
+    tongueColor: '#f2f4f6',
+  }));
+
+  return {
+    rgbaData: data,
+    width: W,
+    height: H,
+    shoeLayout: {
+      mode: 'pair',
+      toeUp,
+      boxes: layoutBoxes,
+      cavityBackFrac: 0.08,
+      cavityFrontFrac: 0.34,
+      tongueBackFrac: 0.35,
+      tongueFrontFrac: 0.47,
+      insoleColor: variant === 'lotto' ? '#121418' : '#848890',
+      tongueColor: '#f2f4f6',
+    },
+  };
+}
+
+describe('Sculpted closed shoe preservation & unwrapped shoe texture synthesis', () => {
+  test('refineClosedShoeGeometry preserves sculpted closed last untouched in standalone and gently clears avatar instep without toe/heel distortion', () => {
+    const sculpted = makeSculptedClosedShoeMock();
+    const standaloneOut = refineClosedShoeGeometry(sculpted, {
+      isMale: true,
+      spec: { kind: 'sneaker', collar: 0.105 },
+      standalone: true,
+    });
+    expect(standaloneOut).toBe(sculpted);
+    expect(standaloneOut.groups.map((g) => g.materialIndex)).toEqual([0, 1, 2, 3]);
+
+    const avatarOut = refineClosedShoeGeometry(sculpted, {
+      isMale: true,
+      spec: { kind: 'sneaker', collar: 0.105 },
+      standalone: false,
+    });
+    expect(avatarOut.groups.map((g) => g.materialIndex)).toEqual([0, 1, 2, 3]);
+    const pos = avatarOut.attributes.position.array;
+    // Heel collar Z stays un-crushed (no 2.2cm forward tilt), toe tip stays 100% pure
+    expect(pos[0 * 3 + 2]).toBeCloseTo(-0.070, 5);
+    expect(pos[3 * 3 + 0]).toBeCloseTo(0.1485, 5);
+    expect(pos[3 * 3 + 1]).toBeCloseTo(0.025, 5);
+    expect(pos[3 * 3 + 2]).toBeCloseTo(0.195, 5);
+    // Midfoot lateral wall gains gentle clearance & low dorsal instep rises smoothly above bare foot
+    expect(pos[1 * 3 + 0]).toBeGreaterThan(0.1485 + 0.042);
+    expect(pos[2 * 3 + 1]).toBeGreaterThan(0.082);
+  });
+
+  test('synthesizeShoeSurfaceBuffers keeps Lotto (toeUp=true) tongue clean white, preserves outer navy logo, and blocks heel insole bleed', () => {
+    const { rgbaData, width, height, shoeLayout } = makeSyntheticTopDownPairRGBA({ toeUp: true, variant: 'lotto' });
+    const res = synthesizeShoeSurfaceBuffers({ rgbaData, width, height, shoeLayout, dominantColor: '#f0f1f3' });
+    expect(res).not.toBeNull();
+    expect(res.hasUnwrappedUpperAtlas).toBe(true);
+    expect(res.hasDedicatedTongueTexture).toBe(true);
+
+    // 1. Tongue texture must have ZERO pitch-black insole pixels
+    let darkTonguePx = 0;
+    let tongueLumSum = 0;
+    const tTotal = res.tongueWidth * res.tongueHeight;
+    for (let i = 0; i < tTotal; i++) {
+      const o = i * 4;
+      const lv = 0.299 * res.tongueData[o] + 0.587 * res.tongueData[o + 1] + 0.114 * res.tongueData[o + 2];
+      tongueLumSum += lv;
+      if (lv < 40) darkTonguePx++;
+    }
+    expect(tongueLumSum / tTotal).toBeGreaterThan(210);
+    expect(darkTonguePx / tTotal).toBeLessThan(0.05);
+
+    // 2. Outer lateral sidewalls on BOTH feet must preserve the dark navy Lotto side emblem
+    const countNavyInRect = (u0, u1, v0, v1) => {
+      let navy = 0;
+      let total = 0;
+      const x0 = Math.floor(u0 * (res.upperWidth - 1));
+      const x1 = Math.ceil(u1 * (res.upperWidth - 1));
+      const y0 = Math.floor((1 - v1) * (res.upperHeight - 1));
+      const y1 = Math.ceil((1 - v0) * (res.upperHeight - 1));
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const o = (y * res.upperWidth + x) * 4;
+          const r = res.upperData[o];
+          const g = res.upperData[o + 1];
+          const b = res.upperData[o + 2];
+          total++;
+          if (b > r + 15 && 0.299 * r + 0.587 * g + 0.114 * b < 110) navy++;
+        }
+      }
+      return navy / Math.max(1, total);
+    };
+    // side=-1 outer lateral: uLocal in [0.04..0.24] -> u in [0.034..0.128], v in [0.40..0.62]
+    expect(countNavyInRect(0.034, 0.128, 0.40, 0.62)).toBeGreaterThan(0.35);
+    // side=+1 outer lateral: uLocal in [0.76..0.96] -> u in [0.872..0.966], v in [0.40..0.62]
+    expect(countNavyInRect(0.872, 0.966, 0.40, 0.62)).toBeGreaterThan(0.35);
+
+    // 3. Back heel counter (v in [0.03..0.11], center uLocal in [0.32..0.68]) must be clean white, NOT black insole
+    let heelLumSum = 0;
+    let heelCnt = 0;
+    for (let y = Math.floor((1 - 0.11) * (res.upperHeight - 1)); y <= Math.ceil((1 - 0.03) * (res.upperHeight - 1)); y++) {
+      for (let x = Math.floor(0.18 * res.upperWidth); x <= Math.ceil(0.32 * res.upperWidth); x++) {
+        const o = (y * res.upperWidth + x) * 4;
+        heelLumSum += 0.299 * res.upperData[o] + 0.587 * res.upperData[o + 1] + 0.114 * res.upperData[o + 2];
+        heelCnt++;
+      }
+    }
+    expect(heelLumSum / Math.max(1, heelCnt)).toBeGreaterThan(200);
+  });
+
+  test('synthesizeShoeSurfaceBuffers keeps Nike Dunk (toeUp=false) tongue clean white, preserves outer Swoosh & navy mudguard, and skips side mode', () => {
+    const { rgbaData, width, height, shoeLayout } = makeSyntheticTopDownPairRGBA({ toeUp: false, variant: 'dunk' });
+    const res = synthesizeShoeSurfaceBuffers({ rgbaData, width, height, shoeLayout, dominantColor: '#283050' });
+    expect(res).not.toBeNull();
+
+    // 1. Tongue must stay bright clean white (not grey insole ~136 lum!)
+    let tongueLumSum = 0;
+    let greyInsolePx = 0;
+    const tTotal = res.tongueWidth * res.tongueHeight;
+    for (let i = 0; i < tTotal; i++) {
+      const o = i * 4;
+      const r = res.tongueData[o];
+      const g = res.tongueData[o + 1];
+      const b = res.tongueData[o + 2];
+      const lv = 0.299 * r + 0.587 * g + 0.114 * b;
+      tongueLumSum += lv;
+      if (Math.hypot(r - 132, g - 136, b - 144) < 22) greyInsolePx++;
+    }
+    expect(tongueLumSum / tTotal).toBeGreaterThan(210);
+    expect(greyInsolePx / tTotal).toBeLessThan(0.02);
+
+    // 2. Outer lateral Swoosh on side=-1 (u in [0.04..0.13], v in [0.38..0.62]) must be preserved
+    let swooshNavy = 0;
+    let swooshTot = 0;
+    for (let y = Math.floor((1 - 0.62) * (res.upperHeight - 1)); y <= Math.ceil((1 - 0.38) * (res.upperHeight - 1)); y++) {
+      for (let x = Math.floor(0.04 * res.upperWidth); x <= Math.ceil(0.13 * res.upperWidth); x++) {
+        const o = (y * res.upperWidth + x) * 4;
+        const lv = 0.299 * res.upperData[o] + 0.587 * res.upperData[o + 1] + 0.114 * res.upperData[o + 2];
+        swooshTot++;
+        if (lv < 95 && res.upperData[o + 2] > res.upperData[o] + 10) swooshNavy++;
+      }
+    }
+    expect(swooshNavy / Math.max(1, swooshTot)).toBeGreaterThan(0.35);
+
+    // 3. Multi-POV real side photo overrides sidewall cleanly
+    const sideW = 128;
+    const sideH = 64;
+    const sideRgba = new Uint8ClampedArray(sideW * sideH * 4);
+    for (let i = 0; i < sideW * sideH; i++) {
+      sideRgba[i * 4] = 190;
+      sideRgba[i * 4 + 1] = 40;
+      sideRgba[i * 4 + 2] = 40;
+      sideRgba[i * 4 + 3] = 255;
+    }
+    const multiRes = synthesizeShoeSurfaceBuffers({
+      rgbaData,
+      width,
+      height,
+      shoeLayout,
+      sideViewRgba: sideRgba,
+      sideViewWidth: sideW,
+      sideViewHeight: sideH,
+      sideViewLayout: { mode: 'side', toeLeft: true, box: { u0: 0.02, u1: 0.98, v0: 0.02, v1: 0.98 } },
+    });
+    expect(multiRes.usedRealSidePhoto).toBe(true);
+    const sampleSideO = (Math.floor(0.5 * multiRes.upperHeight) * multiRes.upperWidth + Math.floor(0.06 * multiRes.upperWidth)) * 4;
+    expect(multiRes.upperData[sampleSideO]).toBeGreaterThan(150);
+
+    // 4. Primary side-view mode returns null so direct side-view UV projection stays untouched
+    expect(
+      synthesizeShoeSurfaceBuffers({
+        rgbaData: sideRgba,
+        width: sideW,
+        height: sideH,
+        shoeLayout: { mode: 'side', toeLeft: true },
+      })
+    ).toBeNull();
   });
 });
