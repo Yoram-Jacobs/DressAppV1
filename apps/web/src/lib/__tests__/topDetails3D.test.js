@@ -401,4 +401,40 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
       garment: { garment_anatomy: { sleeve_length: 'three_quarter' } },
     }).type).toBe('three_quarter');
   });
+
+  test('detectSleeveStyle & extractTopPhotoUvLayout classify Hebrew Sherwani (שרוואני כחול) as long-sleeved and isolate high hanging-sleeve trunks', () => {
+    const sherwaniSleeve = detectSleeveStyle({
+      garmentText: 'שרוואני כחול',
+      rawSlot: 'dress',
+      aspect: 0.48,
+    });
+    expect(sherwaniSleeve.type).toBe('long');
+    expect(sherwaniSleeve.factor).toBeCloseTo(1.0, 2);
+
+    const w = 120;
+    const h = 240;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const fillRect = (x0, x1, y0, y1) => {
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const o = (y * w + x) * 4;
+          rgba[o] = 20; rgba[o + 1] = 45; rgba[o + 2] = 110; rgba[o + 3] = 255;
+        }
+      }
+    };
+    // Shoulders
+    fillRect(34, 86, 10, 48);
+    // Hanging sleeves separating from y=0.28..0.62 (67..149)
+    fillRect(10, 26, 48, 149);
+    fillRect(94, 110, 48, 149);
+    // Tall straight central trunk down to knee (10..228)
+    fillRect(34, 86, 48, 228);
+
+    const layout = extractTopPhotoUvLayout(rgba, w, h);
+    expect(layout).not.toBeNull();
+    expect(layout.uTorsoL).toBeGreaterThanOrEqual(0.26);
+    expect(layout.uTorsoL).toBeLessThanOrEqual(0.32);
+    expect(layout.uTorsoR).toBeGreaterThanOrEqual(0.68);
+    expect(layout.uTorsoR).toBeLessThanOrEqual(0.75);
+  });
 });

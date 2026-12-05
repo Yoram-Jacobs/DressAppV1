@@ -42,6 +42,10 @@ import {
   RE_BLAZER_JACKET_CUT,
   RE_COAT_OUTER_CUT,
   RE_EXPLICIT_LONG_COAT,
+  RE_KURTA_ARCHETYPE,
+  RE_ROBE_ARCHETYPE,
+  RE_SLEEVED_CULTURAL_ARCHETYPE,
+  RE_TUNIC_CUT,
   resolveGarmentLength,
   extractApparelSilhouetteProfile,
   createRealisticDressGeometry,
@@ -63,7 +67,7 @@ const RE_NON_TUCKABLE_TOP = buildUnicodeTermRegex([
   'overcoat', 'trench', 'jacket', 'blazer', 'coat', 'hoodie', 'hooded', 'cardigan',
   'tunic', 'kurta', 'kurti', 'sherwani', 'robe', 'kimono', 'kaftan', 'caftan', 'thobe', 'abaya', 'duster',
   'peplum', 'corset', 'bustier', 'vest', 'waistcoat', 'gilet',
-  'מעיל', "ז'קט", "ג'קט", 'בלייזר', 'קפוצ׳ון', "קפוצ'ון", 'קרדיגן', 'טוניקה', 'קורטה', 'כורטה', 'קורטי', 'חלוק', 'קימונו', 'כפתן', 'תוב', 'עבאיה', 'קורסט', 'מחוך', 'בוסטייה', 'וסט', 'אפודה',
+  'מעיל', "ז'קט", "ג'קט", 'בלייזר', 'קפוצ׳ון', "קפוצ'ון", 'קרדיגן', 'טוניקה', 'קורטה', 'כורטה', 'קורטי', 'שרוואני', 'שרואני', 'שרבני', 'שרבאני', 'חלוק', 'קימונו', 'כפתן', 'תוב', 'עבאיה', 'קורסט', 'מחוך', 'בוסטייה', 'וסט', 'אפודה',
   'بليزر', 'جاكيت', 'كورسيه', 'هودي', 'كورتا', 'قفطان', 'عباية',
 ]);
 
@@ -1376,7 +1380,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     const o = (y * w + x) * 4;
     return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
   };
-  const waistY0 = Math.floor(h * 0.42);
+  const waistY0 = Math.floor(h * 0.24);
   const waistY1 = Math.ceil(h * 0.88);
   const separatedTrunkRows = [];
   const allWaistRows = [];
@@ -1420,7 +1424,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
         best = [a, b];
       }
     }
-    if (sigRuns.length >= 2) separatedTrunkRows.push(best);
+    if (sigRuns.length >= 2 && best[0] <= midX + w * 0.08 && best[1] >= midX - w * 0.08) separatedTrunkRows.push(best);
     if (y >= Math.floor(h * 0.55)) allWaistRows.push(best);
   }
   const sourceRows = separatedTrunkRows.length >= 4 ? separatedTrunkRows : allWaistRows;
@@ -3093,6 +3097,10 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
   const isExplicitLong =
     rawSlot === 'outerwear' ||
     hasExplicitLongTokens ||
+    hasUnicodeTerm(text, RE_KURTA_ARCHETYPE) ||
+    hasUnicodeTerm(text, RE_ROBE_ARCHETYPE) ||
+    hasUnicodeTerm(text, RE_SLEEVED_CULTURAL_ARCHETYPE) ||
+    hasUnicodeTerm(text, RE_TUNIC_CUT) ||
     text.includes('sweater') ||
     text.includes('pullover') ||
     text.includes('cardigan') ||
@@ -5235,7 +5243,7 @@ export function GarmentMeshCore({
       return createRealisticDressGeometry({
         isMale,
         hasSleeves: (hasDressSleeves && sleeveStyle.type !== 'sleeveless') || Boolean(apparelSilhouette?.sleeveFromMask),
-        sleeveFactor: sleeveStyle.factor,
+        sleeveFactor: Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         yTop: shellFit?.yTop,
         yBottom: shellFit?.yBottom,
         layerOffset: LAYER_COLLISION_OFFSETS.mid_layer + rxShift,
@@ -5246,6 +5254,7 @@ export function GarmentMeshCore({
         fitProfile,
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
+        topUvLayout,
         getTorsoSlice,
         getLegSlice,
       });

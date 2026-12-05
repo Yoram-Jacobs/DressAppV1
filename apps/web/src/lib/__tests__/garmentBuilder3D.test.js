@@ -13,6 +13,7 @@ import {
   createRealisticTopGeometry,
   createRealisticHeadwearGeometry,
   resolveSleeveVSpan,
+  sampleOpaqueUSpan,
 } from '../garmentBuilder3D';
 import { resolveBottomLength } from '../garmentSilhouette';
 import { resolveGarmentTemplate } from '../garmentTemplatesCatalog';
@@ -754,5 +755,117 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(res.yBottom).toBeCloseTo(expectedY, 2);
     }
     expect(resolveHemLandmarkY('below_knee', true)).toBeCloseTo(HEM_LANDMARKS.below_knee.M, 2);
+  });
+
+  test('DRESS-slot Hebrew Sherwani (שרוואני כחול) generates full long sleeves, clamps torso UVs inside trunk, avoids mermaid flare, and keeps knee length + side slits', () => {
+    const nx = 40;
+    const ny = 80;
+    const runsByRow = [];
+    for (let r = 0; r <= ny; r++) {
+      const f = r / ny;
+      if (f < 0.08) runsByRow.push([[12, 28]]); // Collar/shoulders
+      else if (f < 0.22) runsByRow.push([[3, 37]]); // Sleeves flush at upper armscye
+      else if (f < 0.62) runsByRow.push([[2, 9], [11, 29], [31, 38]]); // Hanging sleeves separated from straight trunk
+      else runsByRow.push([[11, 29]]); // Straight knee-to-below-hip hem
+    }
+    const sherwaniMask = { nx, ny, runsByRow };
+
+    const sherwaniGeo = createRealisticDressGeometry({
+      isMale: true,
+      hasSleeves: false,
+      sleeveFactor: 0,
+      aspect: 0.48,
+      shellMask: sherwaniMask,
+      topUvLayout: { uTorsoL: 0.275, uTorsoR: 0.725 },
+      garment: { title: 'שרוואני כחול', category: 'Dress', garment_anatomy: null },
+      garmentText: 'שרוואני כחול',
+    });
+
+    expect(sherwaniGeo.userData.silhouetteShape).not.toBe('mermaid');
+    expect(sherwaniGeo.userData.yBottom).toBeCloseTo(0.50, 2);
+    expect(sherwaniGeo.boundingBox.min.y).toBeCloseTo(0.50, 1);
+
+    const pos = sherwaniGeo.attributes.position;
+    const uv = sherwaniGeo.attributes.uv;
+    let maxAbsX = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const ax = Math.abs(pos.getX(i));
+      if (ax > maxAbsX) maxAbsX = ax;
+    }
+    expect(maxAbsX).toBeGreaterThanOrEqual(0.34);
+
+    // Body grid vertices below shoulder stay cleanly inside trunk UVs [0.20..0.80]
+    const nBody = 35 * 41;
+    for (let i = 0; i < nBody; i++) {
+      const y = pos.getY(i);
+      if (y < 1.44 && y > 0.56) {
+        const u = uv.getX(i);
+        expect(u).toBeGreaterThanOrEqual(0.20);
+        expect(u).toBeLessThanOrEqual(0.80);
+      }
+    }
+
+    // Verify lateral side slit quads below slitTopY (~0.85m) omit lateral seam vertices (j=10, j=30 -> cos(theta)=0)
+    const idx = sherwaniGeo.index.array;
+    const lateralSeamVerts = new Set();
+    for (let ring = 0; ring <= 34; ring++) {
+      lateralSeamVerts.add(ring * 41 + 10);
+      lateralSeamVerts.add(ring * 41 + 30);
+    }
+    let lowestSlitSeamTriY = Infinity;
+    for (let t = 0; t < idx.length; t += 3) {
+      const i0 = idx[t];
+      const i1 = idx[t + 1];
+      const i2 = idx[t + 2];
+      if (lateralSeamVerts.has(i0) || lateralSeamVerts.has(i1) || lateralSeamVerts.has(i2)) {
+        const ym = (pos.getY(i0) + pos.getY(i1) + pos.getY(i2)) / 3;
+        if (ym < lowestSlitSeamTriY) lowestSlitSeamTriY = ym;
+      }
+    }
+    expect(lowestSlitSeamTriY).toBeGreaterThan(0.78);
+  });
+
+  test('unlabeled hanging-sleeve dress detects long sleeves from mask, stops sleeve V-span at split cuff, and isolates asymmetric merged sleeve run', () => {
+    const nx = 40;
+    const ny = 80;
+    const runsByRow = [];
+    for (let r = 0; r <= ny; r++) {
+      const f = r / ny;
+      if (f < 0.10) runsByRow.push([[12, 28]]);
+      else if (f < 0.24) runsByRow.push([[3, 37]]);
+      else if (f < 0.58) runsByRow.push([[2, 9], [11, 29], [31, 38]]); // Hanging sleeves down to 58%
+      else if (f < 0.72) runsByRow.push([[11, 29]]); // Narrow waist below sleeves
+      else runsByRow.push([[8, 32]]); // Wide skirt hem lower down
+    }
+    const dressMask = { nx, ny, runsByRow };
+
+    const prof = extractApparelSilhouetteProfile({
+      shellMask: dressMask,
+      aspect: 0.50,
+      rawSlot: 'dress',
+      garment: { title: 'Navy Evening Dress', category: 'Dress', garment_anatomy: null },
+      garmentText: 'Navy Evening Dress',
+    });
+    expect(prof.sleeveFromMask).not.toBeNull();
+    expect(prof.sleeveFromMask.type).toBe('long');
+    expect(prof.sleeveFromMask.factor).toBeCloseTo(1.0, 2);
+
+    const [vBotSafe, vTopSafe] = resolveSleeveVSpan(dressMask, -1, 0.84, 0.28);
+    expect(vTopSafe).toBeCloseTo(0.84, 2);
+    // Split wing stops at f=0.575 (v=0.425) -> vBotSafe stops safely above skirt hem (~0.47), not walking down to 0.28
+    expect(vBotSafe).toBeGreaterThanOrEqual(0.44);
+
+    // Asymmetric merged cutout: left sleeve is merged into trunk [0.05..0.72], right sleeve separate [0.80..0.95]
+    const asymMask = {
+      nx: 100,
+      ny: 10,
+      runsByRow: Array.from({ length: 11 }, () => [[5, 72], [80, 95]]),
+    };
+    const [uLMin, uLMax] = sampleOpaqueUSpan(asymMask, 0.5, 'left_sleeve');
+    // Left sleeve must be trimmed to the outer 24% sleeve edge of [0.05..0.72] -> stays <= 0.22, never bleeding into chest
+    expect(uLMax).toBeLessThanOrEqual(0.22);
+    const [uRMin, uRMax] = sampleOpaqueUSpan(asymMask, 0.5, 'right_sleeve');
+    expect(uRMin).toBeGreaterThanOrEqual(0.81);
+    expect(uRMax).toBeLessThanOrEqual(0.94);
   });
 });
