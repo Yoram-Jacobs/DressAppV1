@@ -1486,4 +1486,95 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(longCoat.lengthType).toBe('knee_coat');
     expect(longCoat.yBottom).toBeCloseTo(0.52, 2);
   });
+
+  test('collared button-down shirts build a 3D standing & folded collar around the neck and hang smoothly under gravity when untucked (vs. tucked waistband fit)', () => {
+    const shirtMask = makeSyntheticMask({
+      runsAtFrac: (frac, nx) => {
+        if (frac < 0.03 || frac > 0.97) return [];
+        if (frac < 0.14) return [[Math.round(nx * 0.36), Math.round(nx * 0.64)]];
+        if (frac < 0.28) return [[Math.round(nx * 0.12), Math.round(nx * 0.88)]];
+        if (frac < 0.86) return [[2, 10], [13, 27], [30, 38]];
+        return [[13, 27]];
+      },
+    });
+
+    for (const isMale of [true, false]) {
+      // 1. Standalone untucked collared shirt -> standing 3D collar + smooth gravity drape
+      const untuckedShirt = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: false,
+        isTucked: false,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        aspect: 0.96,
+        shellMask: shirtMask,
+        garment: { title: isMale ? 'Lavender Button-Down Dress Shirt' : 'חולצה מכופתרת מפוספסת', category: 'Top' },
+        garmentText: isMale ? 'Lavender Button-Down Dress Shirt' : 'חולצה מכופתרת מפוספסת',
+      });
+
+      expect(untuckedShirt.userData.hasStandingCollar).toBe(true);
+      expect(untuckedShirt.userData.isTucked).toBe(false);
+      // Standing collar rises around the neck above yTop (1.52 M / 1.46 F)
+      expect(untuckedShirt.boundingBox.max.y).toBeGreaterThanOrEqual(isMale ? 1.555 : 1.490);
+
+      // Verify smooth untucked gravity drape across waist & pelvis (no inward pinch or step notch)
+      const pos = untuckedShirt.attributes.position;
+      const nx = 44;
+      const ny = 28;
+      const rings = [];
+      for (let i = 0; i <= ny; i++) {
+        let maxAbsX = 0;
+        let yAvg = 0;
+        for (let j = 0; j <= nx; j++) {
+          const idx = i * (nx + 1) + j;
+          maxAbsX = Math.max(maxAbsX, Math.abs(pos.getX(idx)));
+          yAvg += pos.getY(idx);
+        }
+        rings.push({ y: yAvg / (nx + 1), maxAbsX });
+      }
+      const ringAt = (targetY) => rings.reduce((best, r) => (Math.abs(r.y - targetY) < Math.abs(best.y - targetY) ? r : best), rings[0]);
+      const chestRing = ringAt(isMale ? 1.30 : 1.24);
+      const waistRing = ringAt(isMale ? 1.12 : 1.08);
+      const pelvisRing = ringAt(isMale ? 0.98 : 0.94);
+
+      expect(waistRing.maxAbsX).toBeGreaterThanOrEqual(chestRing.maxAbsX * 0.92);
+      expect(pelvisRing.maxAbsX).toBeGreaterThanOrEqual(chestRing.maxAbsX * 0.92);
+
+      // No discontinuous inward notch between adjacent rings below the chest
+      for (let i = 1; i < rings.length; i++) {
+        if (rings[i - 1].y <= (isMale ? 1.24 : 1.18) && rings[i].y >= (isMale ? 0.94 : 0.90)) {
+          expect(Math.abs(rings[i].maxAbsX - rings[i - 1].maxAbsX)).toBeLessThan(0.015);
+        }
+      }
+
+      // 2. Tucked collared shirt (full outfit) keeps tucked waist trim
+      const tuckedShirt = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: false,
+        isTucked: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        aspect: 0.96,
+        shellMask: shirtMask,
+        garment: { title: 'Lavender Button-Down Dress Shirt', category: 'Top' },
+        garmentText: 'Lavender Button-Down Dress Shirt',
+      });
+      expect(tuckedShirt.userData.hasStandingCollar).toBe(true);
+      expect(tuckedShirt.userData.isTucked).toBe(true);
+      expect(tuckedShirt.userData.yBottom).toBeGreaterThanOrEqual(isMale ? 1.05 : 1.02);
+    }
+
+    // 3. Crew-neck T-shirt must NOT generate a standing shirt collar
+    const crewTee = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 0.45,
+      aspect: 1.0,
+      garment: { title: 'Black Crew Neck T-Shirt', category: 'Top' },
+      garmentText: 'Black Crew Neck T-Shirt',
+    });
+    expect(crewTee.userData.hasStandingCollar).toBe(false);
+    expect(crewTee.boundingBox.max.y).toBeLessThanOrEqual(1.535);
+  });
 });

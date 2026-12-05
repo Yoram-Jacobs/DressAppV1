@@ -6353,8 +6353,8 @@ export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
   if (/(?:crew[-_\s]?neck|crewneck|round[-_\s]?neck|tee|t-?shirt|טי שירט|טי-שירט|חולצת טי|טישירט|צווארון עגול|פתח עגול|מחשוף עגול|טריקו)/i.test(text)) {
     return 'crew_neck';
   }
-  // 9. Collared / Button-down / Polo / Shirt Collar
-  if (/(?:button|collared|shirt collar|polo|mandarin|צווארון|מכופתרת|פולו|סיני)/i.test(text)) {
+  // 9. Collared / Button-down / Dress Shirt / Oxford / Polo / Shirt Collar
+  if (/(?:button|collared|shirt collar|dress\s*shirt|oxford|flannel|chambray|linen\s*shirt|denim\s*shirt|polo|mandarin|chemise|camisa|hemd|צווארון|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|פולו|סיני)/i.test(text)) {
     return 'collared';
   }
   return 'crew_neck';

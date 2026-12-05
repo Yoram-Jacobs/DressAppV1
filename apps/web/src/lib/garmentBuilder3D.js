@@ -3176,7 +3176,22 @@ export function createRealisticTopGeometry({
     fabricTileInfo.applyToSides !== false &&
     !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
   const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
-  const [topVTop, topVBot] = resolveTorsoVRange(topUvLayout, 0.96, 0.04);
+  const [rawTopVTop, topVBot] = resolveTorsoVRange(topUvLayout, 0.96, 0.04);
+  const isCrewTeeText = /\b(?:t-?shirts?|tshirt|tees?|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole)\b|טי\s*שירט|חולצת\s*טי|טישירט|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)/i.test(cutText);
+  const isCollaredShirt =
+    !isOuterwear &&
+    !isStraplessTop &&
+    !effectiveIsHooded &&
+    !isCrewTeeText &&
+    resolvedNeckFinal !== 'v_neck' &&
+    resolvedNeckFinal !== 'scoop' &&
+    resolvedNeckFinal !== 'square' &&
+    resolvedNeckFinal !== 'halter' &&
+    resolvedNeckFinal !== 'boat_neck' &&
+    (resolvedNeckFinal === 'collared' ||
+      Boolean(topUvLayout?.placketDetected) ||
+      /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון|פולו/i.test(cutText));
+  const topVTop = isCollaredShirt ? Math.min(rawTopVTop, 0.835) : rawTopVTop;
   const topVSpan = topVTop - topVBot;
   const hasExplicitTopHalf = Boolean(topUvLayout && Number.isFinite(topUvLayout.uTorsoHalf) && topUvLayout.uTorsoHalf > 0.04);
   const effectiveTopUHalf = (useSideTile && !hasExplicitTopHalf) ? torsoUHalf * 0.84 : torsoUHalf;
@@ -3297,12 +3312,24 @@ export function createRealisticTopGeometry({
           ? (yWaist - y) * 0.20 * clamp(maskWidthScale - 0.1, 0.4, 1.5)
           : 0;
         targetRx = Math.max(targetRx, torso.rx + localOff + fitEase + flareExtra);
-      } else if (!isOuterwear && !isTucked && y < yWaist && profile?.widthByV) {
-        const maxFlareRatio = isSweetheart ? 1.04 : 1.10;
-        targetRx = Math.max(torso.rx + localOff, Math.min(torso.rx * maxFlareRatio + localOff, torso.rx * maskWidthScale + localOff));
+      } else if (!isOuterwear && !isTucked && y < yWaist && profile?.widthByV && maskWidthScale > 1.02) {
+        const tFlare = 1 - smoothstep(yBottom, yWaist, y);
+        const maxFlareRatio = isSweetheart ? 1.04 : 1.08;
+        const flareRx = Math.min(torso.rx * maxFlareRatio + localOff + fitEase, torso.rx * maskWidthScale + localOff + fitEase);
+        targetRx = targetRx * (1 - tFlare) + Math.max(targetRx, flareRx) * tFlare;
       }
 
-      if (isRelaxedTopCut && y < yBust && y > yHipTop - 0.04) {
+      // Natural untucked gravity drape below chest: when a top/shirt is worn alone or untucked
+      // (`!isTucked`), fabric hangs smoothly downward over the waist & pelvis instead of stepping
+      // sharply inward into the anatomical waist hollow. Tucked shirts (`isTucked`) keep their
+      // snug waistband tuck untouched.
+      if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04) {
+        const tGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
+        const minDrapeRatio = isSlimFitCut ? 0.94 : 1.00;
+        const chestAnchorRx = Math.max(chestRefRxTop, hipRefRxTop);
+        const gravityFloorRx = chestAnchorRx * minDrapeRatio;
+        targetRx = Math.max(targetRx, targetRx * (1 - tGrav) + Math.max(targetRx, gravityFloorRx) * tGrav);
+      } else if (isRelaxedTopCut && y < yBust && y > yHipTop - 0.04) {
         const waistSoftW = Math.sin(clamp((y - (yHipTop - 0.04)) / Math.max(0.08, yBust - (yHipTop - 0.04)), 0, 1) * Math.PI);
         const relaxedWaistFloor = Math.min(chestRefRxTop, hipRefRxTop) * 0.90;
         targetRx = Math.max(targetRx, targetRx * (1 - waistSoftW) + Math.max(targetRx, relaxedWaistFloor) * waistSoftW);
@@ -3323,8 +3350,10 @@ export function createRealisticTopGeometry({
         const shoulderEdgeRx = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.004 : 0.002);
         if (y >= yShoulder) {
           const tCollar = smoothstep(yShoulder, yTop, y);
-          const neckRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + localOff;
-          const slopePow = effHasSleeves ? Math.pow(tCollar, 1.38) : tCollar;
+          const neckRx = (resolvedNeck === 'halter'
+            ? (isMale ? 0.075 : 0.065)
+            : (isCollaredShirt ? (isMale ? 0.086 : 0.074) : (isMale ? 0.104 : 0.088))) + localOff;
+          const slopePow = isCollaredShirt ? Math.pow(tCollar, 0.72) : (effHasSleeves ? Math.pow(tCollar, 1.38) : tCollar);
           targetRx = shoulderEdgeRx * (1 - slopePow) + neckRx * slopePow;
         } else {
           const chestBaseRx = torso.rx + localOff + fitEase * 0.45;
@@ -3341,8 +3370,17 @@ export function createRealisticTopGeometry({
       const x = targetRx * sinT;
 
       const cz = envBelowHip ? envBelowHip.cz : (torso.cz || 0);
-      const rawRzF = envBelowHip ? envBelowHip.rzFront : ((torso.rzFront || torso.rz) + localOff);
+      let rawRzF = envBelowHip ? envBelowHip.rzFront : ((torso.rzFront || torso.rz) + localOff);
       let rawRzB = envBelowHip ? envBelowHip.rzBack : ((torso.rzBack || torso.rz) + localOff);
+      if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
+        const tZGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
+        const chestSliceZ = torsoAt(isMale ? 1.30 : 1.24, isMale);
+        const chestRzF = (chestSliceZ.rzFront || chestSliceZ.rz) + localOff;
+        const chestRzB = (chestSliceZ.rzBack || chestSliceZ.rz) + localOff;
+        const zDrapeRatio = isSlimFitCut ? 0.88 : 0.94;
+        rawRzF = Math.max(rawRzF, rawRzF * (1 - tZGrav) + Math.max(rawRzF, chestRzF * zDrapeRatio) * tZGrav);
+        rawRzB = Math.max(rawRzB, rawRzB * (1 - tZGrav) + Math.max(rawRzB, chestRzB * zDrapeRatio) * tZGrav);
+      }
       if (isLongStraightGarment && y < yHipTop) {
         rawRzB = Math.max(rawRzB, cz - hipBackZTop);
       }
@@ -3381,7 +3419,10 @@ export function createRealisticTopGeometry({
       const effRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
 
       const z = isFront ? cz + effRzF * frontCos : cz - effRzB * backCos;
-      verts.push(x, y, z);
+      const yVertex = (!isStraplessTop && isCollaredShirt && y >= yShoulder)
+        ? y + Math.sin(smoothstep(yShoulder, yTop, y) * Math.PI) * (isMale ? 0.016 : 0.012) * smoothstep(0.25, 0.75, absSin)
+        : y;
+      verts.push(x, yVertex, z);
       deformWeights.push(1.0);
 
       // For dipped V/scoop/square necklines, sample V at actual world height y so V-plunge
@@ -3572,6 +3613,139 @@ export function createRealisticTopGeometry({
     }
   }
 
+  // 3D Standing & Folded Shirt Collar (rises cleanly around the avatar's neck with rolled turn-down leaf & front points)
+  if (isCollaredShirt) {
+    const neckSlice = torsoAt(yTop, isMale);
+    const czNeck = neckSlice.cz || 0;
+    const standH = isMale ? 0.040 : 0.035;
+    const rxBase = (isMale ? 0.086 : 0.074) + effLayerOffset;
+    const rzFBase = (neckSlice.rzFront || neckSlice.rz) + effLayerOffset + 0.006;
+    const rzBBase = (neckSlice.rzBack || neckSlice.rz) + effLayerOffset + 0.008;
+    const rxTop = (isMale ? 0.075 : 0.064) + effLayerOffset * 0.45;
+    const rzFTop = (isMale ? 0.072 : 0.062) + effLayerOffset * 0.45;
+    const rzBTop = (isMale ? 0.070 : 0.060) + effLayerOffset * 0.45;
+    const useCollarTile = Boolean(useFabricTile && tileScale);
+
+    // Part A: Standing collar band wrapping 360° around neck, rooted deep inside shirt yoke (zero gap)
+    const nyStand = 6;
+    const nxCol = 32;
+    const standStart = verts.length / 3;
+    const yStandRoot = yTop - 0.014;
+    for (let i = 0; i <= nyStand; i++) {
+      const s = i / nyStand;
+      const rx = rxBase * (1 - s) + rxTop * s;
+      const rzF = rzFBase * (1 - s) + rzFTop * s;
+      const rzB = rzBBase * (1 - s) + rzBTop * s;
+      for (let j = 0; j <= nxCol; j++) {
+        const uFrac = j / nxCol;
+        const theta = -Math.PI + uFrac * 2 * Math.PI;
+        const sinT = (j === 0 || j === nxCol) ? 0 : Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const frontDip = (isMale ? 0.012 : 0.010) * Math.pow(Math.max(0, cosT), 2.4);
+        const yC = yStandRoot + s * (yTop + standH - frontDip - yStandRoot);
+        const xC = rx * sinT;
+        const zC = cosT >= 0 ? czNeck + rzF * cosT : czNeck + rzB * cosT;
+        verts.push(xC, yC, zC);
+        deformWeights.push(1.0);
+        if (useCollarTile) {
+          const arcM = uFrac * 2 * Math.PI * ((rxTop + rzFTop) * 0.5);
+          uvs.push(arcM / tileScale.tileWorldW, (s * standH) / tileScale.tileWorldH);
+        } else {
+          uvs.push(
+            clamp(torsoUStart + sinT * torsoUHalf * 0.40, 0.06, 0.94),
+            clamp(topVTop - 0.05 - (1 - s) * 0.04, 0.12, 0.82)
+          );
+        }
+      }
+    }
+    for (let i = 0; i < nyStand; i++) {
+      for (let j = 0; j < nxCol; j++) {
+        const a = standStart + i * (nxCol + 1) + j;
+        const b = a + 1;
+        const c = a + (nxCol + 1);
+        const d = c + 1;
+        if (useCollarTile) {
+          tileIndices.push(a, b, c, b, d, c);
+        } else {
+          const thetaMid = -Math.PI + ((j + 0.5) / nxCol) * 2 * Math.PI;
+          if (Math.cos(thetaMid) >= 0) frontIndices.push(a, b, c, b, d, c);
+          else backIndices.push(a, b, c, b, d, c);
+        }
+      }
+    }
+
+    // Part B: Rolled turn-down collar leaf resting flush on the shirt yoke with crisp pointed front tips
+    const nyLeaf = 6;
+    const nxLeaf = 32;
+    const leafStart = verts.length / 3;
+    const frontGapTop = 0.08; // tight top-button closure at fold crest
+    for (let i = 0; i <= nyLeaf; i++) {
+      const v = i / nyLeaf; // 0 = upper rolled fold crest, 1 = outer collar edge/points
+      const rollArch = Math.sin(clamp(v / 0.28, 0, 1) * Math.PI * 0.5);
+      const crownLift = Math.sin(clamp(v / 0.34, 0, 1) * Math.PI) * 0.004;
+      const frontGapV = frontGapTop + Math.pow(v, 1.15) * 0.26; // classic triangular spread-collar V-notch
+      for (let j = 0; j <= nxLeaf; j++) {
+        const uFrac = j / nxLeaf;
+        const alpha = -1 + 2 * uFrac; // 0 = center back, -1 = left collar tip, +1 = right collar tip
+        const theta = Math.PI - alpha * (Math.PI - frontGapV);
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const absA = Math.abs(alpha);
+        const frontDip = (isMale ? 0.012 : 0.010) * Math.pow(Math.max(0, cosT), 2.4);
+        const yCrest = yTop + standH - frontDip;
+        const pointBonus = smoothstep(0.50, 0.96, absA) * (isMale ? 0.032 : 0.026);
+        // Drapes all the way down to rest flush onto the shirt yoke (yTop - 0.008 back/sides, yTop - 0.034 front points)
+        const leafDrop = standH + (isMale ? 0.008 : 0.006) + pointBonus;
+        const outFlare = 0.0035 + rollArch * 0.004 + Math.pow(v, 1.08) * (isMale ? 0.025 : 0.021);
+        const rx = rxTop + outFlare * (1 + 0.14 * (1 - Math.abs(cosT)) * v);
+        const rzF = rzFTop + outFlare * (1 + 0.24 * Math.max(0, cosT) * v);
+        const rzB = rzBTop + outFlare * (0.95 + 0.12 * Math.max(0, -cosT) * v);
+        const yL = yCrest + crownLift - Math.pow(v, 1.05) * leafDrop;
+        // Guarantee folded collar leaf & front collar points ALWAYS rest cleanly ON TOP OF the shirt yoke/chest
+        const yokeAtL = torsoAt(Math.max(yShoulder - 0.04, Math.min(yTop, yL)), isMale);
+        const yokeCz = yokeAtL.cz || czNeck;
+        const yokeFrontZ = yokeCz + (yokeAtL.rzFront || yokeAtL.rz) + effLayerOffset + fitEase * 0.55 + 0.014;
+        const yokeBackZ = yokeCz - (yokeAtL.rzBack || yokeAtL.rz) - effLayerOffset - 0.012;
+        const rawX = rx * sinT;
+        const rawZ = cosT >= 0 ? czNeck + rzF * cosT : czNeck + rzB * cosT;
+        const clearWeight = smoothstep(0.18, 0.85, v);
+        const minFrontZ = yokeCz + (yokeFrontZ - yokeCz) * Math.pow(Math.max(0, cosT), 0.55);
+        const maxBackZ = yokeCz + (yokeBackZ - yokeCz) * Math.pow(Math.max(0, -cosT), 0.58);
+        const xL = rawX;
+        const zL = cosT >= 0
+          ? Math.max(rawZ, rawZ * (1 - clearWeight) + Math.max(rawZ, minFrontZ) * clearWeight)
+          : Math.min(rawZ, rawZ * (1 - clearWeight) + Math.min(rawZ, maxBackZ) * clearWeight);
+        verts.push(xL, yL, zL);
+        deformWeights.push(1.0);
+        if (useCollarTile) {
+          const arcM = uFrac * 2 * (Math.PI - frontGapV) * ((rx + rzF) * 0.5);
+          uvs.push(arcM / tileScale.tileWorldW, (v * leafDrop) / tileScale.tileWorldH);
+        } else {
+          uvs.push(
+            clamp(torsoUStart + sinT * torsoUHalf * 0.42, 0.06, 0.94),
+            clamp(topVTop - 0.05 - v * 0.07, 0.12, 0.82)
+          );
+        }
+      }
+    }
+    for (let i = 0; i < nyLeaf; i++) {
+      for (let j = 0; j < nxLeaf; j++) {
+        const a = leafStart + i * (nxLeaf + 1) + j;
+        const b = a + 1;
+        const c = a + (nxLeaf + 1);
+        const d = c + 1;
+        if (useCollarTile) {
+          tileIndices.push(a, c, b, b, c, d);
+        } else {
+          const alphaMid = -1 + 2 * ((j + 0.5) / nxLeaf);
+          const thetaMid = Math.PI - alphaMid * (Math.PI - frontGapTop);
+          if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+          else backIndices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+  }
+
   const allIndices = tileIndices.length > 0
     ? [...frontIndices, ...backIndices, ...tileIndices]
     : [...frontIndices, ...backIndices];
@@ -3615,6 +3789,7 @@ export function createRealisticTopGeometry({
     isStrapless: isStraplessTop,
     isSweetheart,
     isTucked: Boolean(isTucked),
+    hasStandingCollar: Boolean(isCollaredShirt),
     isHooded: effectiveIsHooded,
     hoodOn: effectiveHoodOn,
     hasSleeves: hasAppendedSleeves,

@@ -318,10 +318,37 @@ function samplePolarGrid(grid, y, theta, yStep, nY, nA, conservativeMax = false)
   return Math.max(bilin, m4 * 0.995);
 }
 
+function dilatePolarGrid(rawMaxR) {
+  const envMaxR = new Float32Array(ENV_NY * ENV_NA);
+  for (let yBin = 0; yBin < ENV_NY; yBin++) {
+    const rowOff = yBin * ENV_NA;
+    for (let a = 0; a < ENV_NA; a++) {
+      const rC = rawMaxR[rowOff + a];
+      const rL = rawMaxR[rowOff + ((a - 1 + ENV_NA) % ENV_NA)];
+      const rR = rawMaxR[rowOff + ((a + 1) % ENV_NA)];
+      envMaxR[rowOff + a] = Math.max(rC, rL * 0.985, rR * 0.985);
+    }
+  }
+  const dilatedR = new Float32Array(ENV_NY * ENV_NA);
+  for (let yBin = 0; yBin < ENV_NY; yBin++) {
+    const rowOff = yBin * ENV_NA;
+    const prevOff = Math.max(0, yBin - 1) * ENV_NA;
+    const nextOff = Math.min(ENV_NY - 1, yBin + 1) * ENV_NA;
+    for (let a = 0; a < ENV_NA; a++) {
+      dilatedR[rowOff + a] = Math.max(
+        envMaxR[rowOff + a],
+        envMaxR[prevOff + a] * 0.985,
+        envMaxR[nextOff + a] * 0.985
+      );
+    }
+  }
+  return dilatedR;
+}
+
 /**
- * Computes and caches the morphed non-arm body's 1D vertical dy curve and
- * 2D polar skin envelope (y x angle -> max skin radius). Shared across all
- * garments worn on the same avatar morph state.
+ * Computes and caches the morphed non-arm body's 1D vertical dy curve, leg centerline
+ * tables, and 2D polar skin envelopes (torso/pelvis + bifurcated left/right legs).
+ * Shared across all garments worn on the same avatar morph state.
  */
 function getMorphedBodyEnvelope(field, active) {
   const key = active
@@ -380,8 +407,44 @@ function getMorphedBodyEnvelope(field, active) {
   }
   fillAndSmooth1D(legDyTable, hasDy, 0);
 
-  // 2. Populate 2D morphed skin polar max-radius grid around fixed (0, envCzRef)
+  const baseShoulderY = isMale ? 1.44 : 1.38;
+  const baseCrotchY = isMale ? 0.86 : 0.82;
+  const baseHipCrestY = isMale ? 0.94 : 0.90;
+  const yShoulderMorphed = baseShoulderY + sample1DTable(legDyTable, baseShoulderY, ENV_Y_STEP, ENV_NY);
+  const yCrotchMorphed = baseCrotchY + sample1DTable(legDyTable, baseCrotchY, ENV_Y_STEP, ENV_NY);
+  const yHipCrestMorphed = baseHipCrestY + sample1DTable(legDyTable, baseHipCrestY, ENV_Y_STEP, ENV_NY);
+
+  // 2. Build 1D morphed leg centerline tables below crotch so pants/shorts can track left/right legs cleanly
+  const legCxSum = new Float32Array(ENV_NY);
+  const legCzSum = new Float32Array(ENV_NY);
+  const legCnt = new Uint32Array(ENV_NY);
+  for (let k = 0; k < nTorso; k++) {
+    const mx = morphedPts[k * 3];
+    const my = morphedPts[k * 3 + 1];
+    const mz = morphedPts[k * 3 + 2];
+    if (my > yCrotchMorphed + 0.04 || Math.abs(mx) < 0.015) continue;
+    const yBin = Math.max(0, Math.min(ENV_NY - 1, Math.floor(my / ENV_Y_STEP)));
+    legCxSum[yBin] += Math.abs(mx);
+    legCzSum[yBin] += mz;
+    legCnt[yBin]++;
+  }
+  const legCxTable = new Float32Array(ENV_NY);
+  const legCzTable = new Float32Array(ENV_NY);
+  const hasLegC = new Uint8Array(ENV_NY);
+  for (let b = 0; b < ENV_NY; b++) {
+    if (legCnt[b] > 0) {
+      legCxTable[b] = legCxSum[b] / legCnt[b];
+      legCzTable[b] = legCzSum[b] / legCnt[b];
+      hasLegC[b] = 1;
+    }
+  }
+  fillAndSmooth1D(legCxTable, hasLegC, isMale ? 0.115 : 0.120);
+  fillAndSmooth1D(legCzTable, hasLegC, isMale ? 0.015 : 0.020);
+
+  // 3. Populate 2D morphed skin polar max-radius grids (torso + bifurcated left/right legs)
   const rawMaxR = new Float32Array(ENV_NY * ENV_NA);
+  const leftLegRawMaxR = new Float32Array(ENV_NY * ENV_NA);
+  const rightLegRawMaxR = new Float32Array(ENV_NY * ENV_NA);
   for (let k = 0; k < nTorso; k++) {
     const mx = morphedPts[k * 3];
     const my = morphedPts[k * 3 + 1];
@@ -395,44 +458,50 @@ function getMorphedBodyEnvelope(field, active) {
     else if (aBin >= ENV_NA) aBin = ENV_NA - 1;
     const cell = yBin * ENV_NA + aBin;
     if (r > rawMaxR[cell]) rawMaxR[cell] = r;
-  }
 
-  // Angularly fill gaps between sparse vertices on populated slices and dilate +/-1 sector
-  const envMaxR = new Float32Array(ENV_NY * ENV_NA);
-  for (let yBin = 0; yBin < ENV_NY; yBin++) {
-    const rowOff = yBin * ENV_NA;
-    for (let a = 0; a < ENV_NA; a++) {
-      const rC = rawMaxR[rowOff + a];
-      const rL = rawMaxR[rowOff + ((a - 1 + ENV_NA) % ENV_NA)];
-      const rR = rawMaxR[rowOff + ((a + 1) % ENV_NA)];
-      envMaxR[rowOff + a] = Math.max(rC, rL * 0.985, rR * 0.985);
+    if (my <= yCrotchMorphed + 0.05) {
+      const lCx = sample1DTable(legCxTable, my, ENV_Y_STEP, ENV_NY);
+      const lCz = sample1DTable(legCzTable, my, ENV_Y_STEP, ENV_NY);
+      if (mx <= 0.01) {
+        const ldx = mx + lCx;
+        const ldz = mz - lCz;
+        const lr = Math.hypot(ldx, ldz);
+        const lTheta = Math.atan2(ldx, ldz);
+        let laBin = Math.floor(((lTheta + Math.PI) / (2 * Math.PI)) * ENV_NA);
+        if (laBin < 0) laBin = 0;
+        else if (laBin >= ENV_NA) laBin = ENV_NA - 1;
+        const lCell = yBin * ENV_NA + laBin;
+        if (lr > leftLegRawMaxR[lCell]) leftLegRawMaxR[lCell] = lr;
+      }
+      if (mx >= -0.01) {
+        const rdx = mx - lCx;
+        const rdz = mz - lCz;
+        const rr = Math.hypot(rdx, rdz);
+        const rTheta = Math.atan2(rdx, rdz);
+        let raBin = Math.floor(((rTheta + Math.PI) / (2 * Math.PI)) * ENV_NA);
+        if (raBin < 0) raBin = 0;
+        else if (raBin >= ENV_NA) raBin = ENV_NA - 1;
+        const rCell = yBin * ENV_NA + raBin;
+        if (rr > rightLegRawMaxR[rCell]) rightLegRawMaxR[rCell] = rr;
+      }
     }
   }
-  // Vertical +/-1 slice dilation so triangle edges spanning between vertex rings never poke through
-  const dilatedR = new Float32Array(ENV_NY * ENV_NA);
-  for (let yBin = 0; yBin < ENV_NY; yBin++) {
-    const rowOff = yBin * ENV_NA;
-    const prevOff = Math.max(0, yBin - 1) * ENV_NA;
-    const nextOff = Math.min(ENV_NY - 1, yBin + 1) * ENV_NA;
-    for (let a = 0; a < ENV_NA; a++) {
-      dilatedR[rowOff + a] = Math.max(
-        envMaxR[rowOff + a],
-        envMaxR[prevOff + a] * 0.985,
-        envMaxR[nextOff + a] * 0.985
-      );
-    }
-  }
 
-  const baseShoulderY = isMale ? 1.44 : 1.38;
-  const baseCrotchY = isMale ? 0.86 : 0.82;
-  const baseHipCrestY = isMale ? 0.94 : 0.90;
+  const dilatedR = dilatePolarGrid(rawMaxR);
+  const leftLegMaxR = dilatePolarGrid(leftLegRawMaxR);
+  const rightLegMaxR = dilatePolarGrid(rightLegRawMaxR);
+
   const env = {
     legDyTable,
+    legCxTable,
+    legCzTable,
     envCzRef,
     envMaxR: dilatedR,
-    yShoulderMorphed: baseShoulderY + sample1DTable(legDyTable, baseShoulderY, ENV_Y_STEP, ENV_NY),
-    yCrotchMorphed: baseCrotchY + sample1DTable(legDyTable, baseCrotchY, ENV_Y_STEP, ENV_NY),
-    yHipCrestMorphed: baseHipCrestY + sample1DTable(legDyTable, baseHipCrestY, ENV_Y_STEP, ENV_NY),
+    leftLegMaxR,
+    rightLegMaxR,
+    yShoulderMorphed,
+    yCrotchMorphed,
+    yHipCrestMorphed,
   };
 
   if (field.envelopeCache) {
@@ -615,7 +684,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   }
   const baseYSpan = baseMaxY - baseMinY;
   const isFootwearOrLowOnly = exactLowerBody || baseMaxY < 0.48;
-  const bodyEnv = !isFootwearOrLowOnly && field.torsoIndices?.length > 0
+  const bodyEnv = (!options?.rigidAnchor && baseMaxY >= 0.48 && field.torsoIndices?.length > 0)
     ? getMorphedBodyEnvelope(field, active)
     : null;
 
@@ -791,22 +860,89 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     }
   }
 
+  // ── Pass B2: Bifurcated Lower-Body Envelope Clearance (Trousers & Shorts) ──
+  // Guarantees zero pelvis, glute, hip, thigh, knee, or calf skin poke-through across every
+  // morph state while preserving the avatar's un-shrunk, full pelvis/leg anatomy.
+  const applyLowerEnvelope = Boolean(
+    exactLowerBody &&
+    bodyEnv &&
+    !options?.rigidAnchor &&
+    baseMaxY >= 0.48 &&
+    baseYSpan > 0.16
+  );
+  if (applyLowerEnvelope) {
+    const optClear = Number.isFinite(options?.minClearance) ? options.minClearance : 0;
+    const lowerClear = Math.max(0.0055, optClear);
+    const cz = bodyEnv.envCzRef;
+    const yCrotch = bodyEnv.yCrotchMorphed;
+    for (let vi = 0; vi < pos.count; vi++) {
+      if (isArmFlag[vi]) continue;
+      if (deformWeightAttr && deformWeightAttr.getX(vi) < 0.5) continue;
+      const mx = pos.getX(vi);
+      const my = pos.getY(vi);
+      const mz = pos.getZ(vi);
+
+      if (my >= yCrotch + 0.025) {
+        // Keep interior leg-overlap tuck rings & crotch saddle near midline untouched
+        if (my <= yCrotch + 0.050 && Math.abs(mx) < 0.075) continue;
+        const dz = mz - cz;
+        const r = Math.hypot(mx, dz);
+        if (r < 0.02) continue;
+        const theta = Math.atan2(mx, dz);
+        const skinR = samplePolarGrid(bodyEnv.envMaxR, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
+        if (skinR <= 0.03) continue;
+        const reqR = skinR + lowerClear;
+        if (r < reqR) {
+          const scale = reqR / r;
+          pos.setXYZ(vi, mx * scale, my, cz + dz * scale);
+        }
+      } else {
+        // Bifurcated left/right leg tubes below crotch (skip inner crotch saddle bridge center)
+        if (my >= yCrotch - 0.045 && Math.abs(mx) < 0.058) continue;
+        const lCxAbs = sample1DTable(bodyEnv.legCxTable, my, ENV_Y_STEP, ENV_NY);
+        const lCz = sample1DTable(bodyEnv.legCzTable, my, ENV_Y_STEP, ENV_NY);
+        const isLeft = mx < 0;
+        const lCx = isLeft ? -lCxAbs : lCxAbs;
+        const dx = mx - lCx;
+        const dz = mz - lCz;
+        const rLeg = Math.hypot(dx, dz);
+        if (rLeg < 0.012) continue;
+        const theta = Math.atan2(dx, dz);
+        const legGrid = isLeft ? bodyEnv.leftLegMaxR : bodyEnv.rightLegMaxR;
+        const skinR = samplePolarGrid(legGrid, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
+        if (skinR <= 0.015) continue;
+        const reqR = skinR + lowerClear;
+        if (rLeg < reqR) {
+          const scale = reqR / rLeg;
+          pos.setXYZ(vi, lCx + dx * scale, my, lCz + dz * scale);
+        }
+      }
+    }
+  }
+
   // ── Pass C: Monotonic Gravity Drape Below Waist/Hip Crest ──
   // Prevents hanging garments (Sherwanis, Kurtas, straight dresses, robes, coats, A-line skirts)
   // from pinching inward or forming a horizontal shelf beneath the belly, hips, or buttocks.
   // Sweeps vertically WITHIN each angular sector (never interpolating across empty arcs) so
   // front belly or side widths can never bleed onto the back.
   const silhouetteShape = geometry.userData?.silhouetteShape || 'straight';
+  const isUntuckedTop = Boolean(
+    !geometry.userData?.isTucked &&
+    !geometry.userData?.isStrapless &&
+    !geometry.userData?.isSweetheart &&
+    baseMinY >= (isMaleField ? 0.84 : 0.80) &&
+    baseMinY <= (isMaleField ? 1.00 : 0.96) &&
+    baseMaxY > (isMaleField ? 1.38 : 1.32)
+  );
   const applyGravityDrape = Boolean(
     applyTorsoEnvelope &&
     silhouetteShape !== 'mermaid' &&
-    baseMinY < (isMaleField ? 0.84 : 0.80) &&
-    baseMaxY > (isMaleField ? 0.96 : 0.92)
+    ((baseMinY < (isMaleField ? 0.84 : 0.80) && baseMaxY > (isMaleField ? 0.96 : 0.92)) || isUntuckedTop)
   );
   if (applyGravityDrape) {
     const isPencil = silhouetteShape === 'pencil';
     const czAnchor = bodyEnv.envCzRef;
-    const yCrestTop = bodyEnv.yHipCrestMorphed + 0.18;
+    const yCrestTop = isUntuckedTop ? (isMaleField ? 1.30 : 1.25) : (bodyEnv.yHipCrestMorphed + 0.18);
     const DRAPE_NA = 36; // 10° angular sectors so every 40-col ring populates every sector
 
     let morphedMinY = Infinity;
