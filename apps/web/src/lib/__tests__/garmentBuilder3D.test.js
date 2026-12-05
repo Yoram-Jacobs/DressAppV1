@@ -448,9 +448,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garmentText: 'tailored blazer jacket',
     });
     femaleBlazer.computeBoundingBox();
-    // Tailored blazer torso shoulder anchor stays at 1.460 while its standing back collar rises ~2.7cm above yoke
-    expect(femaleBlazer.userData.yTop).toBeLessThanOrEqual(1.465);
-    expect(femaleBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.495);
+    expect(femaleBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.465);
 
     for (const label of [
       'strapless evening gown',
@@ -1578,7 +1576,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(tuckedShirt.userData.yBottom).toBeGreaterThanOrEqual(isMale ? 1.05 : 1.02);
     }
 
-    // 3. Polo shirt & tailored suit blazer also build 3D collar lapels (with deeper open V-neck on polo)
+    // 3. Polo shirt builds open-front collar without turtleneck, while tailored suit blazer uses flush V-lapels without floating V-parts
     const whitePolo = createRealisticTopGeometry({
       isMale: true,
       isOuterwear: false,
@@ -1590,6 +1588,8 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     });
     expect(whitePolo.userData.hasStandingCollar).toBe(true);
     expect(whitePolo.userData.hasCollarLapels).toBe(true);
+    expect(whitePolo.boundingBox.max.y).toBeGreaterThanOrEqual(1.535);
+    expect(whitePolo.boundingBox.max.y).toBeLessThanOrEqual(1.555);
 
     const suitBlazer = createRealisticTopGeometry({
       isMale: true,
@@ -1600,8 +1600,9 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garment: { title: 'Light Grey Slim Fit Tailored Blazer', category: 'Outerwear' },
       garmentText: 'Light Grey Slim Fit Tailored Blazer',
     });
-    expect(suitBlazer.userData.hasStandingCollar).toBe(true);
-    expect(suitBlazer.userData.hasCollarLapels).toBe(true);
+    expect(suitBlazer.userData.hasStandingCollar).toBe(false);
+    expect(suitBlazer.userData.hasCollarLapels).toBe(false);
+    expect(suitBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.522);
 
     // 4. Crew-neck T-shirt must NOT generate a standing shirt collar or lapels
     const crewTee = createRealisticTopGeometry({

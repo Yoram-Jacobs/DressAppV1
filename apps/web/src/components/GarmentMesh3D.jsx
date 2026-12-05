@@ -1966,7 +1966,11 @@ export function detectFrontPlacketCenter(rgba, w, h, uTrunkL = 0.25, uTrunkR = 0
   }
 
   const best = distinctCols[0];
-  if (best.medX < xL + trunkW * 0.22 || best.medX > xR - trunkW * 0.22) {
+  if (
+    best.medX < xL + trunkW * 0.22 ||
+    best.medX > xR - trunkW * 0.22 ||
+    best.distMid > trunkW * 0.14
+  ) {
     return null;
   }
   return { uCenter: best.medX / w, count: best.count, doubleBreasted: false };

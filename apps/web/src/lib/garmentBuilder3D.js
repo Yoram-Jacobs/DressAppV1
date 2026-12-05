@@ -3192,16 +3192,11 @@ export function createRealisticTopGeometry({
       Boolean(topUvLayout?.placketDetected) ||
       /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון|פולו/i.test(cutText));
   const isPoloShirt = isCollaredShirt && /\b(?:polo|golf\s*shirt|rugby\s*shirt|pique|henley)\b|פולו/i.test(cutText);
-  const isCollaredJacket =
-    isOuterwear &&
-    !isStraplessTop &&
-    !effectiveIsHooded &&
-    !isCrewTeeText &&
-    (isTailoredBlazer ||
-      /\b(?:jacket|coat|trench|tuxedo|suit|denim\s*jacket|leather\s*jacket|overshirt|shacket)\b|בלייזר|ג['’׳]?קט|ז['’׳]?קט|מעיל|מקטורן/i.test(cutText));
+  // Keep full 2D collar lapels visible on torso while trimming extreme top white cutout edge on collars & blazers
   const topVTop = isCollaredShirt
-    ? Math.min(rawTopVTop, isPoloShirt ? 0.795 : 0.835)
-    : (isCollaredJacket ? Math.min(rawTopVTop, 0.90) : rawTopVTop);
+    ? Math.min(rawTopVTop, 0.895)
+    : (isTailoredBlazer ? Math.min(rawTopVTop, 0.915) : rawTopVTop);
+  const collarStandH = isCollaredShirt ? (isPoloShirt ? (isMale ? 0.022 : 0.019) : (isMale ? 0.026 : 0.022)) : 0;
   const topVSpan = topVTop - topVBot;
   const hasExplicitTopHalf = Boolean(topUvLayout && Number.isFinite(topUvLayout.uTorsoHalf) && topUvLayout.uTorsoHalf > 0.04);
   const effectiveTopUHalf = (useSideTile && !hasExplicitTopHalf) ? torsoUHalf * 0.84 : torsoUHalf;
@@ -3276,6 +3271,19 @@ export function createRealisticTopGeometry({
       } else if (isOneShoulderTop) {
         const bareFactor = clamp(sinT * (profile?.oneShoulderSign || 1), 0, 1);
         yLocalTop = yTop - smoothstep(0.05, 0.9, bareFactor) * 0.14;
+      } else if (isCollaredShirt) {
+        // Unified, 100% watertight open-front collar stand integrated directly into torso upper ring:
+        // rises cleanly around the back & sides of the neck, then sweeps smoothly down into the front V-opening
+        // with ZERO separate detached mesh strips and ZERO skin gaps over the shoulders/trapezius.
+        const vWidth = isPoloShirt ? 0.42 : 0.40;
+        const vDepth = isPoloShirt ? (isMale ? 0.072 : 0.062) : (isMale ? 0.044 : 0.036);
+        const standBackW = 1 - smoothstep(-0.15, 0.65, cosT);
+        yLocalTop = yTop + collarStandH * standBackW;
+        if (isFront && cosT > 0.05) {
+          const openScale = clamp((cosT - 0.05) / 0.95, 0, 1);
+          const dip = Math.max(0, 1 - absSin / vWidth);
+          yLocalTop -= Math.pow(dip, 1.15) * vDepth * openScale;
+        }
       } else if (isFront && cosT > 0.05) {
         const openScale = clamp((cosT - 0.05) / 0.95, 0, 1);
         if (resolvedNeckFinal === 'v_neck') {
@@ -3288,12 +3296,6 @@ export function createRealisticTopGeometry({
         } else if (resolvedNeckFinal === 'square') {
           const inSquare = 1 - smoothstep(0.42, 0.58, absSin);
           yLocalTop = yTop - inSquare * 0.088 * openScale;
-        } else if (isCollaredShirt) {
-          // Authentic open-front V-neck opening for polo & collared shirts (never a closed turtleneck!)
-          const vWidth = isPoloShirt ? 0.50 : 0.38;
-          const vDepth = isPoloShirt ? (isMale ? 0.072 : 0.062) : (isMale ? 0.044 : 0.036);
-          const dip = Math.max(0, 1 - absSin / vWidth);
-          yLocalTop = yTop - Math.pow(dip, 1.15) * vDepth * openScale;
         }
       }
 
@@ -3365,12 +3367,19 @@ export function createRealisticTopGeometry({
       if (!isStraplessTop && y > yBust) {
         const shoulderEdgeRx = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.004 : 0.002);
         if (y >= yShoulder) {
-          const tCollar = smoothstep(yShoulder, yTop, y);
+          const yNeckRef = isCollaredShirt ? Math.min(y, yTop) : y;
+          const tCollar = smoothstep(yShoulder, yTop, yNeckRef);
           const neckRx = (resolvedNeck === 'halter'
             ? (isMale ? 0.075 : 0.065)
-            : (isCollaredShirt ? (isMale ? 0.086 : 0.074) : (isMale ? 0.104 : 0.088))) + localOff;
-          const slopePow = isCollaredShirt ? Math.pow(tCollar, 0.72) : (effHasSleeves ? Math.pow(tCollar, 1.38) : tCollar);
-          targetRx = shoulderEdgeRx * (1 - slopePow) + neckRx * slopePow;
+            : (isCollaredShirt ? (isMale ? 0.088 : 0.076) : (isMale ? 0.104 : 0.088))) + localOff;
+          const slopePow = isCollaredShirt ? Math.pow(tCollar, 1.65) : (effHasSleeves ? Math.pow(tCollar, 1.38) : tCollar);
+          const trapArch = isCollaredShirt ? Math.sin(tCollar * Math.PI) * 0.018 : 0;
+          targetRx = Math.max(torso.rx + localOff + (isCollaredShirt ? 0.008 : 0), shoulderEdgeRx * (1 - slopePow) + neckRx * slopePow) + trapArch;
+          if (isCollaredShirt && y > yTop && collarStandH > 0) {
+            const standT = clamp((y - yTop) / collarStandH, 0, 1);
+            const crestRx = (isMale ? 0.080 : 0.068) + localOff * 0.55;
+            targetRx = targetRx * (1 - standT) + crestRx * standT;
+          }
         } else {
           const chestBaseRx = torso.rx + localOff + fitEase * 0.45;
           const ribRx = effHasSleeves
@@ -3435,20 +3444,22 @@ export function createRealisticTopGeometry({
       const effRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
 
       const z = isFront ? cz + effRzF * frontCos : cz - effRzB * backCos;
-      const yVertex = (!isStraplessTop && isCollaredShirt && y >= yShoulder)
-        ? y + Math.sin(smoothstep(yShoulder, yTop, y) * Math.PI) * (isMale ? 0.016 : 0.012) * smoothstep(0.25, 0.75, absSin)
-        : y;
-      verts.push(x, yVertex, z);
+      const yTrapLift = (!isStraplessTop && isCollaredShirt && y >= yShoulder && y <= yTop)
+        ? Math.sin(smoothstep(yShoulder, yTop, y) * Math.PI) * (isMale ? 0.008 : 0.006) * smoothstep(0.45, 0.92, absSin)
+        : 0;
+      verts.push(x, y + yTrapLift, z);
       deformWeights.push(1.0);
 
-      // For dipped V/scoop/square necklines, sample V at actual world height y so V-plunge
-      // reads actual chest lapels instead of stretched collar-hole background fill at topVTop.
+      // For dipped V/scoop/square necklines & collared shirts, sample V at actual world height y
+      // so front lapels track real 2D chest edges while the standing back/side collar samples upper collar cloth.
       const vLocal = (!isStraplessTop && (resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square' || isCollaredShirt))
-        ? clamp(topVTop - clamp((yTop - y) / Math.max(0.10, yTop - yBottom), 0, 1) * topVSpan, 0.02, 0.98)
+        ? (y > yTop && collarStandH > 0
+            ? clamp(topVTop + ((y - yTop) / collarStandH) * Math.min(0.035, Math.max(0, rawTopVTop - topVTop)), 0.02, 0.96)
+            : clamp(topVTop - clamp((yTop - y) / Math.max(0.10, yTop - yBottom), 0, 1) * topVSpan, 0.02, 0.98))
         : clamp(vTex, 0.02, 0.98);
 
       // Narrow collar UV span smoothly above yShoulder so stand collars & neck trim map cleanly without outer corner drift
-      const collarNarrow = (!isStraplessTop && y >= yShoulder)
+      const collarNarrow = (!isStraplessTop && !isCollaredShirt && y >= yShoulder)
         ? (1 - clamp((y - yShoulder) / Math.max(0.01, yTop - yShoulder), 0, 1) * 0.28)
         : 1.0;
       const uHalfRing = (useSideTile ? effectiveTopUHalf : torsoUHalf) * collarNarrow;
@@ -3629,327 +3640,8 @@ export function createRealisticTopGeometry({
     }
   }
 
-  // 3D Open-Front Standing Collar + Sculpted Folded Collar Lapels (for polos & collared shirts)
-  if (isCollaredShirt) {
-    const neckSlice = torsoAt(yTop, isMale);
-    const czNeck = neckSlice.cz || 0;
-    const standH = isPoloShirt ? (isMale ? 0.026 : 0.022) : (isMale ? 0.032 : 0.027);
-    const rxBase = (isMale ? 0.086 : 0.074) + effLayerOffset;
-    const rzFBase = (neckSlice.rzFront || neckSlice.rz) + effLayerOffset + 0.006;
-    const rzBBase = (neckSlice.rzBack || neckSlice.rz) + effLayerOffset + 0.008;
-    const rxTop = (isMale ? 0.075 : 0.064) + effLayerOffset * 0.45;
-    const rzFTop = (isMale ? 0.072 : 0.062) + effLayerOffset * 0.45;
-    const rzBTop = (isMale ? 0.070 : 0.060) + effLayerOffset * 0.45;
-    const useCollarTile = Boolean(useFabricTile && tileScale);
-
-    // Part A: Open-front standing collar band (stops cleanly at the front V-opening — NEVER a closed turtleneck!)
-    const nyStand = 5;
-    const nxCol = 32;
-    const standStart = verts.length / 3;
-    const yStandRoot = yTop - 0.018;
-    const bandGapRad = isPoloShirt ? 0.42 : 0.28;
-    for (let i = 0; i <= nyStand; i++) {
-      const s = i / nyStand;
-      const rx = rxBase * (1 - s) + rxTop * s;
-      const rzF = rzFBase * (1 - s) + rzFTop * s;
-      const rzB = rzBBase * (1 - s) + rzBTop * s;
-      for (let j = 0; j <= nxCol; j++) {
-        const uFrac = j / nxCol;
-        const alpha = -1 + 2 * uFrac; // 0 = center back, -1/+1 = left/right edge of open front V
-        const absA = Math.abs(alpha);
-        const theta = Math.PI - alpha * (Math.PI - bandGapRad);
-        const sinT = Math.sin(theta);
-        const cosT = Math.cos(theta);
-        // Band tapers downward as it approaches the open front V-throat
-        const frontTaper = 1 - 0.58 * smoothstep(0.58, 1.0, absA);
-        const yCrestA = yTop + standH * frontTaper - (isPoloShirt ? 0.014 : 0.008) * smoothstep(0.62, 1.0, absA);
-        const yC = yStandRoot + s * (yCrestA - yStandRoot);
-        const xC = rx * sinT;
-        const zC = cosT >= 0 ? czNeck + rzF * cosT : czNeck + rzB * cosT;
-        verts.push(xC, yC, zC);
-        deformWeights.push(1.0);
-        if (useCollarTile) {
-          const arcM = uFrac * 2 * (Math.PI - bandGapRad) * ((rxTop + rzFTop) * 0.5);
-          uvs.push(arcM / tileScale.tileWorldW, (s * standH) / tileScale.tileWorldH);
-        } else {
-          uvs.push(
-            clamp(torsoUStart + sinT * torsoUHalf * 0.40, 0.06, 0.94),
-            clamp(topVTop - 0.06 - (1 - s) * 0.04, 0.12, 0.80)
-          );
-        }
-      }
-    }
-    for (let i = 0; i < nyStand; i++) {
-      for (let j = 0; j < nxCol; j++) {
-        const a = standStart + i * (nxCol + 1) + j;
-        const b = a + 1;
-        const c = a + (nxCol + 1);
-        const d = c + 1;
-        if (useCollarTile) {
-          tileIndices.push(a, c, b, b, c, d);
-        } else {
-          backIndices.push(a, c, b, b, c, d);
-        }
-      }
-    }
-
-    // Part B: Bold 3D Sculpted Folded Collar Lapels with characteristic pointed wings,
-    // continuous proud chest clearance (zero sinking!), beveled underside edge thickness,
-    // and direct 2D collar-wing UV mapping (preserving stripes, trims, and stitching)
-    const nyFace = 6;
-    const nyRim = 2; // beveled 6mm underside return for crisp tailored shadow & edge definition
-    const nyLeaf = nyFace + nyRim;
-    const nxLeaf = 40;
-    const leafStart = verts.length / 3;
-    for (let i = 0; i <= nyLeaf; i++) {
-      const isRim = i > nyFace;
-      const v = isRim ? 1.0 : (i / nyFace); // 0 = fold crest, 1 = outer lapel edge/points
-      const rimFrac = isRim ? ((i - nyFace) / nyRim) : 0; // 0 = outer edge, 1 = tucked underside return
-      const rollArch = Math.sin(clamp(v / 0.26, 0, 1) * Math.PI * 0.5);
-      const crownLift = Math.sin(clamp(v / 0.34, 0, 1) * Math.PI) * 0.0045;
-      // Inner V-edge sweeps neatly down toward the top button while outer wing spreads wide
-      const frontGapV = bandGapRad * (1 - 0.42 * v) + (isPoloShirt ? 0.06 : 0.04) * Math.pow(v, 1.3);
-      for (let j = 0; j <= nxLeaf; j++) {
-        const uFrac = j / nxLeaf;
-        const alpha = -1 + 2 * uFrac; // 0 = center back, -1 = left lapel inner V, +1 = right lapel inner V
-        const absA = Math.abs(alpha);
-        const theta = Math.PI - alpha * (Math.PI - frontGapV);
-        const sinT = Math.sin(theta);
-        const cosT = Math.cos(theta);
-        const frontTaper = 1 - 0.55 * smoothstep(0.60, 1.0, absA);
-        const yCrest = yTop + standH * frontTaper - (isPoloShirt ? 0.012 : 0.007) * smoothstep(0.64, 1.0, absA);
-
-        // Razor-sharp triangular pointed collar lapel silhouette (piecewise-linear corner at absA = 0.87,
-        // NOT a rounded Peter-Pan bell curve!): straight diagonal outer edge -> crisp pointed tip -> straight inner V-edge
-        let sharpTri = 0;
-        if (absA >= 0.44 && absA <= 0.87) {
-          sharpTri = (absA - 0.44) / (0.87 - 0.44); // crisp linear diagonal down to sharp corner tip
-        } else if (absA > 0.87) {
-          sharpTri = 1.0 - 0.52 * ((absA - 0.87) / 0.13); // crisp straight inner lapel edge into front V
-        }
-        const lapelExtraDrop = (isPoloShirt ? (isMale ? 0.056 : 0.047) : (isMale ? 0.046 : 0.038)) * sharpTri;
-        const leafDrop = (standH + (isMale ? 0.011 : 0.009)) + lapelExtraDrop;
-
-        // Tailored crisp spread: hugs neck at back/sides, sweeps outward to sharp triangular collar points in front
-        const spreadFlare = (isPoloShirt ? (isMale ? 0.026 : 0.022) : (isMale ? 0.024 : 0.020)) +
-          (isPoloShirt ? (isMale ? 0.026 : 0.022) : (isMale ? 0.022 : 0.018)) * sharpTri;
-        const outFlare = 0.004 + rollArch * 0.005 + Math.pow(v, 1.02) * spreadFlare;
-        const rx = rxTop + outFlare * (1 + 0.14 * (1 - Math.abs(cosT)) * v);
-        const rzF = rzFTop + outFlare * (1.05 + 0.22 * Math.max(0, cosT) * v);
-        const rzB = rzBTop + outFlare * (0.95 + 0.10 * Math.max(0, -cosT) * v);
-
-        const yEdge = yCrest + crownLift - Math.pow(v, 1.02) * leafDrop;
-        const rawX = rx * sinT;
-        const rawZ = cosT >= 0 ? czNeck + rzF * cosT : czNeck + rzB * cosT;
-
-        // Compute EXACT torso surface Z at (yEdge, rawX) so the ENTIRE folded collar lapel
-        // (from v=0.05 roll crest all the way to v=1.0 outer edge!) rides cleanly ON TOP of the shirt chest/yoke
-        const yClamped = Math.max(yShoulder - 0.12, Math.min(yTop, yEdge));
-        const yokeAtL = torsoAt(yClamped, isMale);
-        const yokeCz = yokeAtL.cz || czNeck;
-        const yokeRx = Math.max(0.08, yokeAtL.rx + effLayerOffset + fitEase);
-        const sinChest = clamp(rawX / yokeRx, -0.94, 0.94);
-        const cosChest = Math.sqrt(Math.max(0.02, 1 - sinChest * sinChest));
-        const collarFadeL = 1 - smoothstep(yShoulder, yTop, yClamped);
-        const scapWL = smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, yClamped) * collarFadeL;
-        const pecAddL = isMale ? 0.012 * scapWL * Math.exp(-Math.pow((Math.abs(sinChest) - 0.42) / 0.38, 2)) : 0;
-        const fitDepthL = fitEase * 0.55 * (0.20 + 0.80 * collarFadeL);
-        const chestEffRzF = Math.max((yokeAtL.rzFront || yokeAtL.rz) + effLayerOffset + pecAddL + fitDepthL, isMale ? 0.068 : 0.062);
-        const chestEffRzB = Math.max((yokeAtL.rzBack || yokeAtL.rz) + effLayerOffset + 0.010 * (0.25 + 0.75 * collarFadeL), isMale ? 0.064 : 0.058);
-        const exactChestFrontZ = yokeCz + chestEffRzF * Math.pow(cosChest, 0.55);
-        const exactChestBackZ = yokeCz - chestEffRzB * Math.pow(cosChest, 0.58);
-
-        // Smooth continuous relief: +0.7cm near fold crest rising to +1.5cm across lapel face & sharp tips
-        const lapelStandOff = 0.007 + (isPoloShirt ? 0.011 : 0.010) * Math.sin(v * Math.PI * 0.72) + 0.004 * sharpTri * v;
-        const frontLiftW = smoothstep(0.02, 0.22, v) * smoothstep(-0.08, 0.25, cosT);
-        const backLiftW = smoothstep(0.05, 0.30, v) * smoothstep(0.08, -0.25, cosT);
-        let faceZ = rawZ;
-        if (cosT >= -0.08) {
-          faceZ = Math.max(rawZ, rawZ * (1 - frontLiftW) + Math.max(rawZ, exactChestFrontZ + lapelStandOff) * frontLiftW);
-        } else {
-          faceZ = Math.min(rawZ, rawZ * (1 - backLiftW) + Math.min(rawZ, exactChestBackZ - 0.010) * backLiftW);
-        }
-
-        // Beveled underside return: turns 8mm inward toward chest & 3mm upward for crisp 3D edge shadow
-        const rimTuckZ = rimFrac * 0.009 * (cosT >= 0 ? -1 : 1);
-        const rimTuckX = rimFrac * 0.005 * (-Math.sign(rawX));
-        const rimLiftY = rimFrac * 0.003;
-
-        const xL = rawX + rimTuckX;
-        const yL = yEdge + rimLiftY;
-        const zL = faceZ + rimTuckZ;
-        verts.push(xL, yL, zL);
-        deformWeights.push(1.0);
-
-        if (cosT >= 0.0) {
-          // Project front visible collar lapels directly onto the 2D photo's real collar wings
-          // so outer edge trims (e.g. white polo navy double stripes!), collar buttons, and
-          // diagonal stripes align 1:1 with the 2D garment photo while staying clear of the center neck tag.
-          const sideSign = alpha >= 0 ? 1 : -1;
-          const absXNorm = clamp(Math.abs(rawX) / (isMale ? 0.225 : 0.195), 0.08, 0.56);
-          const uWing = clamp(torsoUStart + sideSign * Math.max(torsoUHalf * 0.14, absXNorm * torsoUHalf * 1.15), 0.05, 0.95);
-          const vTopSafe = Math.min(rawTopVTop - 0.055, 0.915);
-          const vWing = clamp(vTopSafe - v * (isPoloShirt ? 0.150 : 0.110), 0.10, 0.915);
-          uvs.push(uWing, vWing);
-        } else if (useCollarTile) {
-          const arcM = uFrac * 2 * (Math.PI - frontGapV) * ((rx + rzF) * 0.5);
-          uvs.push(arcM / tileScale.tileWorldW, (v * leafDrop) / tileScale.tileWorldH);
-        } else {
-          uvs.push(
-            clamp(torsoUStart + sinT * torsoUHalf * 0.42, 0.06, 0.94),
-            clamp(topVTop - 0.05 - v * 0.07, 0.12, 0.80)
-          );
-        }
-      }
-    }
-    for (let i = 0; i < nyLeaf; i++) {
-      for (let j = 0; j < nxLeaf; j++) {
-        const a = leafStart + i * (nxLeaf + 1) + j;
-        const b = a + 1;
-        const c = a + (nxLeaf + 1);
-        const d = c + 1;
-        const alphaMid = -1 + 2 * ((j + 0.5) / nxLeaf);
-        const thetaMid = Math.PI - alphaMid * (Math.PI - bandGapRad);
-        if (Math.cos(thetaMid) >= 0.0) {
-          frontIndices.push(a, c, b, b, c, d);
-        } else if (useCollarTile) {
-          tileIndices.push(a, c, b, b, c, d);
-        } else {
-          backIndices.push(a, c, b, b, c, d);
-        }
-      }
-    }
-  }
-
-  // 3D Standing Jacket Collar + Raised Notched Lapels (for blazers, suit jackets, and collared coats)
-  if (isCollaredJacket) {
-    const neckSlice = torsoAt(yTop, isMale);
-    const czNeck = neckSlice.cz || 0;
-    const standH = isMale ? 0.032 : 0.027;
-    const rxBase = (isMale ? 0.092 : 0.080) + effLayerOffset;
-    const rzBBase = (neckSlice.rzBack || neckSlice.rz) + effLayerOffset + 0.008;
-    const rxTop = (isMale ? 0.082 : 0.070) + effLayerOffset * 0.5;
-    const rzBTop = (isMale ? 0.074 : 0.064) + effLayerOffset * 0.5;
-    const useCollarTile = Boolean(useFabricTile && tileScale);
-
-    // Part J1: Standing & rolled back/side jacket collar wrapping around back of neck to shoulder gorge
-    const nyJCol = 6;
-    const nxJCol = 24;
-    const jColStart = verts.length / 3;
-    const jGapRad = 0.72; // opens cleanly into the front V-gorge where notched lapels begin
-    for (let i = 0; i <= nyJCol; i++) {
-      const f = i / nyJCol; // 0..0.45 = inner stand rising up, 0.45..1.0 = rolled outer collar leaf draping onto back yoke
-      const isOuter = f > 0.45;
-      const uRise = isOuter ? 1.0 : (f / 0.45);
-      const uFold = isOuter ? ((f - 0.45) / 0.55) : 0;
-      for (let j = 0; j <= nxJCol; j++) {
-        const uFrac = j / nxJCol;
-        const alpha = -1 + 2 * uFrac;
-        const absA = Math.abs(alpha);
-        const theta = Math.PI - alpha * (Math.PI - jGapRad);
-        const sinT = Math.sin(theta);
-        const cosT = Math.cos(theta);
-        const gorgeFade = 1 - 0.35 * smoothstep(0.68, 1.0, absA);
-        const yStand = (yTop - 0.012) + uRise * (standH * gorgeFade + 0.012);
-        const yOuter = (yTop + standH * gorgeFade) - Math.pow(uFold, 1.05) * (standH * gorgeFade + 0.014);
-        const yJ = isOuter ? yOuter : yStand;
-        const flare = isOuter ? (0.005 + uFold * 0.022) : 0;
-        const rx = (rxBase * (1 - uRise) + rxTop * uRise) + flare;
-        const rz = (rzBBase * (1 - uRise) + rzBTop * uRise) + flare;
-        const xJ = rx * sinT;
-        const zJ = czNeck + rz * cosT;
-        verts.push(xJ, yJ, zJ);
-        deformWeights.push(1.0);
-        if (useCollarTile) {
-          const arcM = uFrac * 2 * (Math.PI - jGapRad) * ((rx + rz) * 0.5);
-          uvs.push(arcM / tileScale.tileWorldW, (f * standH * 2) / tileScale.tileWorldH);
-        } else {
-          uvs.push(
-            clamp(torsoUStart + sinT * torsoUHalf * 0.45, 0.06, 0.94),
-            clamp(topVTop - 0.04 - uFold * 0.06, 0.12, 0.92)
-          );
-        }
-      }
-    }
-    for (let i = 0; i < nyJCol; i++) {
-      for (let j = 0; j < nxJCol; j++) {
-        const a = jColStart + i * (nxJCol + 1) + j;
-        const b = a + 1;
-        const c = a + (nxJCol + 1);
-        const d = c + 1;
-        if (useCollarTile) tileIndices.push(a, c, b, b, c, d);
-        else backIndices.push(a, c, b, b, c, d);
-      }
-    }
-
-    // Part J2: Twin Sculpted 3D Notched Lapels descending along the jacket's open V-front to button stance
-    const nyLap = 18;
-    const nxLap = 5; // 0..3 = visible front lapel face, 4..5 = 5mm beveled outer edge return
-    const yLapTop = yTop - 0.016;
-    const yLapBot = yTop - (isMale ? 0.285 : 0.255);
-    const vDepthBlazer = isTailoredBlazer ? (isMale ? 0.175 : 0.168) : (isMale ? 0.145 : 0.155);
-    for (const side of [-1, 1]) {
-      const lapStart = verts.length / 3;
-      for (let i = 0; i <= nyLap; i++) {
-        const t = i / nyLap; // 0 = upper collar gorge, 1 = top button stance
-        const yL = yLapTop - t * (yLapTop - yLapBot);
-        const sliceL = torsoAt(Math.max(yWaist, Math.min(yTop, yL)), isMale);
-        const czL = sliceL.cz || 0;
-        const rxTorso = sliceL.rx + effLayerOffset + fitEase;
-
-        // Inner edge follows the jacket's V-neckline cleanly down to the center button
-        const xInner = side * ((isMale ? 0.088 : 0.076) * Math.pow(1 - t, 1.15) + 0.010 * t);
-
-        // Classic tailored notched lapel width profile:
-        // t=0..0.16 upper collar tip -> sharp gorge notch dip at t=0.19 -> wide lapel peak at t=0.28 -> tapers to button at t=1.0
-        let lapW;
-        if (t < 0.16) {
-          lapW = (isMale ? 0.034 : 0.028) * (0.72 + 0.28 * (t / 0.16));
-        } else if (t < 0.21) {
-          // Crisp V-notch cutout at the lapel gorge
-          const nf = (t - 0.16) / 0.05;
-          lapW = (isMale ? 0.034 : 0.028) * (1 - 0.42 * Math.sin(nf * Math.PI));
-        } else if (t < 0.30) {
-          const pf = (t - 0.21) / 0.09;
-          lapW = (isMale ? 0.034 : 0.028) + (isMale ? 0.024 : 0.020) * smoothstep(0, 1, pf);
-        } else {
-          const tf = (t - 0.30) / 0.70;
-          lapW = (isMale ? 0.058 : 0.048) * Math.pow(1 - tf, 0.85) + 0.006 * tf;
-        }
-
-        for (let j = 0; j <= nxLap; j++) {
-          const isRim = j > 3;
-          const w = isRim ? 1.0 : (j / 3); // 0 = inner V-roll, 1 = outer notched lapel edge
-          const rimF = isRim ? ((j - 3) / 2) : 0;
-          const xRaw = xInner + side * (w * lapW);
-          const xL = xRaw - side * rimF * 0.005;
-          const sinApprox = clamp(xL / Math.max(0.08, rxTorso), -0.92, 0.92);
-          const cosApprox = Math.sqrt(Math.max(0.04, 1 - sinApprox * sinApprox));
-          const effRzFL = (sliceL.rzFront || sliceL.rz) + effLayerOffset + fitEase * 0.55 + (isMale ? 0.012 : 0.008);
-          const chestZ = czL + effRzFL * Math.pow(cosApprox, 0.55);
-          // Lapel rolls outward & stands 1.0..1.6 cm proud of the jacket chest, then tucks 7mm inward at rim
-          const rollRelief = 0.011 + 0.013 * Math.sin(w * Math.PI * 0.75) + 0.005 * (1 - t);
-          const zL = chestZ + rollRelief - rimF * 0.010;
-
-          verts.push(xL, yL, zL);
-          deformWeights.push(1.0);
-          const uLap = clamp(torsoUStart + (xRaw / Math.max(0.14, chestRefRxTop)) * effectiveTopUHalf * 0.92, 0.08, 0.92);
-          const vLap = clamp(topVTop - clamp((yTop - yL) / Math.max(0.10, yTop - yBottom), 0, 1) * topVSpan, 0.06, 0.95);
-          uvs.push(uLap, vLap);
-        }
-      }
-      for (let i = 0; i < nyLap; i++) {
-        for (let j = 0; j < nxLap; j++) {
-          const a = lapStart + i * (nxLap + 1) + j;
-          const b = a + 1;
-          const c = a + (nxLap + 1);
-          const d = c + 1;
-          if (side > 0) frontIndices.push(a, c, b, b, c, d);
-          else frontIndices.push(a, b, c, b, d, c);
-        }
-      }
-    }
-  }
+  // Collared shirts & polos integrate their standing back/side collar directly into the upper torso ring
+  // above — zero separate collar flaps or hanging V-parts needed.
 
   const allIndices = tileIndices.length > 0
     ? [...frontIndices, ...backIndices, ...tileIndices]
@@ -3994,8 +3686,8 @@ export function createRealisticTopGeometry({
     isStrapless: isStraplessTop,
     isSweetheart,
     isTucked: Boolean(isTucked),
-    hasStandingCollar: Boolean(isCollaredShirt || isCollaredJacket),
-    hasCollarLapels: Boolean(isCollaredShirt || isCollaredJacket),
+    hasStandingCollar: Boolean(isCollaredShirt),
+    hasCollarLapels: Boolean(isCollaredShirt),
     isHooded: effectiveIsHooded,
     hoodOn: effectiveHoodOn,
     hasSleeves: hasAppendedSleeves,
