@@ -949,4 +949,253 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(uLeftMax).toBeLessThanOrEqual(0.18);
     expect(uRightMin).toBeGreaterThanOrEqual(0.82);
   });
+
+  test('full-length sleeves reach real male & female wrist joints with flush deltoid shoulder cap (Issues #1 & #2)', () => {
+    const maleSherwani = createRealisticDressGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      aspect: 0.48,
+      garment: { title: 'שרוואני כחול', category: 'Dress' },
+      garmentText: 'שרוואני כחול',
+    });
+    const mPos = maleSherwani.attributes.position;
+    const { torsoVertCount: mTorsoEnd, sleeveEndVertCount: mSleeveEnd } = maleSherwani.userData.armscyeMeta;
+    const mPerSide = Math.floor((mSleeveEnd - mTorsoEnd) / 2);
+    const nxRing = 21;
+    // Measure right sleeve cuff centerline (last ring of 2nd sleeve)
+    const mCuffStart = mTorsoEnd + mPerSide + (mPerSide - nxRing);
+    let mCx = 0, mCy = 0;
+    for (let j = 0; j < nxRing; j++) {
+      mCx += mPos.getX(mCuffStart + j);
+      mCy += mPos.getY(mCuffStart + j);
+    }
+    mCx /= nxRing;
+    mCy /= nxRing;
+    // Real male wrist joint in avatar_male_1.glb sits at x≈0.430, y≈1.030
+    expect(mCx).toBeGreaterThanOrEqual(0.424);
+    expect(mCy).toBeGreaterThanOrEqual(1.015);
+    expect(mCy).toBeLessThanOrEqual(1.045);
+
+    const femaleLongDress = createRealisticDressGeometry({
+      isMale: false,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      aspect: 0.52,
+      garment: { title: 'Long Sleeve Straight Midi Dress', category: 'Dress' },
+      garmentText: 'Long Sleeve Straight Midi Dress',
+    });
+    const fPos = femaleLongDress.attributes.position;
+    const { torsoVertCount: fTorsoEnd, sleeveEndVertCount: fSleeveEnd } = femaleLongDress.userData.armscyeMeta;
+    const fPerSide = Math.floor((fSleeveEnd - fTorsoEnd) / 2);
+    const fCuffStart = fTorsoEnd + fPerSide + (fPerSide - nxRing);
+    let fCx = 0, fCy = 0;
+    for (let j = 0; j < nxRing; j++) {
+      fCx += fPos.getX(fCuffStart + j);
+      fCy += fPos.getY(fCuffStart + j);
+    }
+    fCx /= nxRing;
+    fCy /= nxRing;
+    // Real female wrist joint in avatar_female_1.glb sits at x≈0.384, y≈0.942
+    expect(fCx).toBeGreaterThanOrEqual(0.378);
+    expect(fCy).toBeGreaterThanOrEqual(0.928);
+    expect(fCy).toBeLessThanOrEqual(0.958);
+  });
+
+  test('straight-cut Sherwani drapes smoothly without hip shelf, avoids pencil pinch, and clears male calves 360° (Issues #5, #6, #7)', () => {
+    const sherwaniGeo = createRealisticDressGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      aspect: 0.48,
+      garment: { title: 'שרוואני כחול', category: 'Dress' },
+      garmentText: 'שרוואני כחול',
+    });
+    const pos = sherwaniGeo.attributes.position;
+    const nx = 40;
+    const ny = 34;
+
+    // Inspect each torso ring i=0..ny for hip shelf smoothness, straight gravity drape, and calf clearance
+    const ringStats = [];
+    for (let i = 0; i <= ny; i++) {
+      let maxAbsX = 0;
+      let minBackZ = Infinity;
+      let yAvg = 0;
+      let calfCornerBackZ = Infinity;
+      for (let j = 0; j <= nx; j++) {
+        const idx = i * (nx + 1) + j;
+        const x = pos.getX(idx);
+        const y = pos.getY(idx);
+        const z = pos.getZ(idx);
+        yAvg += y;
+        if (Math.abs(x) > maxAbsX) maxAbsX = Math.abs(x);
+        if (z < minBackZ) minBackZ = z;
+        // Posterolateral calf corner zone (|x| in [0.14..0.185], z < 0)
+        if (z < 0 && Math.abs(x) >= 0.14 && Math.abs(x) <= 0.185 && z < calfCornerBackZ) {
+          calfCornerBackZ = z;
+        }
+      }
+      ringStats.push({ y: yAvg / (nx + 1), maxAbsX, minBackZ, calfCornerBackZ });
+    }
+
+    // 1. No abrupt hip shelf discontinuity across y in [0.80, 1.10]
+    for (let i = 1; i < ringStats.length; i++) {
+      const a = ringStats[i - 1];
+      const b = ringStats[i];
+      if (a.y <= 1.12 && b.y >= 0.78) {
+        expect(Math.abs(b.maxAbsX - a.maxAbsX)).toBeLessThan(0.015);
+        expect(Math.abs(b.minBackZ - a.minBackZ)).toBeLessThan(0.016);
+      }
+    }
+
+    // 2. Straight gravity drape: hem width (y≈0.50) must NOT pinch narrower than hip width (y≈0.90)
+    const hipRing = ringStats.reduce((best, r) => (Math.abs(r.y - 0.90) < Math.abs(best.y - 0.90) ? r : best), ringStats[0]);
+    const hemRing = ringStats[ringStats.length - 1];
+    expect(hemRing.maxAbsX).toBeGreaterThanOrEqual(hipRing.maxAbsX - 0.002);
+
+    // 3. Zero bottom hem hole: posterolateral calf corner clears male calf skin (z=-0.077 at y=0.48..0.52) with margin
+    expect(hemRing.calfCornerBackZ).toBeLessThanOrEqual(-0.088);
+    expect(hemRing.maxAbsX).toBeGreaterThanOrEqual(0.205);
+  });
+
+  test('fabricTileInfo emits Group 2 isotropic side-flank & sleeve UVs with welded seam normals and dead-center placket UVs (Issues #3, #4, #8, #9)', () => {
+    const fabricTileInfo = {
+      enabled: true,
+      tileU: 0.22,
+      tileV: 0.11,
+      tileWidthM: 0.18,
+      tileHeightM: 0.12,
+      applyToSides: true,
+      applyToSleeves: true,
+    };
+    const asymLayout = {
+      uTorsoL: 0.24,
+      uTorsoR: 0.78,
+      uTorsoCenter: 0.545,
+      uTorsoHalf: 0.20,
+      placketDetected: true,
+    };
+
+    for (const geo of [
+      createRealisticDressGeometry({
+        isMale: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        aspect: 0.48,
+        topUvLayout: asymLayout,
+        fabricTileInfo,
+        garment: { title: 'שרוואני כחול', category: 'Dress' },
+        garmentText: 'שרוואני כחול',
+      }),
+      createRealisticTopGeometry({
+        isMale: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        aspect: 0.52,
+        topUvLayout: asymLayout,
+        fabricTileInfo,
+        garment: { title: 'Navy Blue Embroidered Kurta', category: 'Top', sub_category: 'Kurta' },
+        garmentText: 'Navy Blue Embroidered Kurta',
+      }),
+    ]) {
+      // 1. 3 material groups: 0=Front, 1=Back, 2=Side Flanks + Sleeves
+      expect(geo.groups.length).toBe(3);
+      expect(geo.groups.map((g) => g.materialIndex)).toEqual([0, 1, 2]);
+      expect(geo.groups[2].count).toBeGreaterThan(200);
+      expect(geo.userData.hasFabricTileGroup).toBe(true);
+
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const norm = geo.attributes.normal;
+      const { torsoVertCount, sleeveEndVertCount } = geo.userData.armscyeMeta;
+
+      // 2. Issue #9: Front center midline (|x| < 1e-4, z > 0) maps strictly to uTorsoCenter (0.545)
+      //    and Issue #8: Front/Back UVs honor explicit uTorsoHalf without exceeding it (no outer cuff sliver)
+      let centerFrontChecked = 0;
+      let maxFrontUDist = 0;
+      for (let i = 0; i < torsoVertCount; i++) {
+        if (Math.abs(pos.getX(i)) < 1e-4 && pos.getZ(i) > 0.04) {
+          expect(uv.getX(i)).toBeCloseTo(0.545, 3);
+          centerFrontChecked++;
+        }
+        const du = Math.abs(uv.getX(i) - 0.545);
+        if (du > maxFrontUDist) maxFrontUDist = du;
+      }
+      expect(centerFrontChecked).toBeGreaterThan(15);
+      expect(maxFrontUDist).toBeLessThanOrEqual(asymLayout.uTorsoHalf + 1e-4);
+
+      // 3. Issue #3: Sleeve UVs wrap an exact integer count around circumference (zero underarm seam jump)
+      const perSide = Math.floor((sleeveEndVertCount - torsoVertCount) / 2);
+      const nxRing = 21;
+      const uStart = uv.getX(torsoVertCount);
+      const uEnd = uv.getX(torsoVertCount + nxRing - 1);
+      expect(uStart).toBeCloseTo(0, 5);
+      expect(uEnd).toBeGreaterThanOrEqual(1);
+      expect(Math.abs(uEnd - Math.round(uEnd))).toBeLessThan(1e-5);
+
+      // 4. Issue #4: Side-flank vertices (after sleeveEndVertCount) span > 0.5 tile horizontally (zero 0-width smearing)
+      let flankMaxU = 0;
+      let flankMinV = Infinity;
+      let flankMaxV = -Infinity;
+      for (let i = sleeveEndVertCount; i < pos.count; i++) {
+        flankMaxU = Math.max(flankMaxU, uv.getX(i));
+        flankMinV = Math.min(flankMinV, uv.getY(i));
+        flankMaxV = Math.max(flankMaxV, uv.getY(i));
+      }
+      expect(flankMaxU).toBeGreaterThan(0.5);
+      expect(flankMaxV - flankMinV).toBeGreaterThan(2.0);
+
+      // 5. Welded seam normals: boundary pairs share identical unit normals (0° lighting crease)
+      const pairs = geo.userData.seamWeldPairs;
+      expect(pairs).toBeTruthy();
+      expect(pairs.length).toBeGreaterThan(20);
+      for (let p = 0; p < pairs.length; p += 2) {
+        const a = pairs[p];
+        const b = pairs[p + 1];
+        const dot =
+          norm.getX(a) * norm.getX(b) +
+          norm.getY(a) * norm.getY(b) +
+          norm.getZ(a) * norm.getZ(b);
+        expect(dot).toBeGreaterThan(0.999);
+      }
+    }
+
+    // 6. Sleeve-stripe protection: when topUvLayout.left.hasBand is true, sleeves keep photo UVs (not Group 2 tile)
+    const stripedTee = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 0.48,
+      topUvLayout: { ...asymLayout, left: { hasBand: true } },
+      fabricTileInfo,
+      garmentText: 'Navy Striped Short Sleeve T-Shirt',
+    });
+    const { torsoVertCount: sTorso, sleeveEndVertCount: sSleeve } = stripedTee.userData.armscyeMeta;
+    const sUv = stripedTee.attributes.uv;
+    for (let i = sTorso; i < sSleeve; i++) {
+      // Photo wing UVs stay inside [0.02..0.98], not integer-wrapped tile UVs >= 1.0
+      expect(sUv.getX(i)).toBeLessThanOrEqual(0.98);
+      expect(sUv.getY(i)).toBeGreaterThanOrEqual(0.04);
+    }
+
+    // 7. Sleek anatomical shoulder cap on male tops & blazers (no boxy/puffy deltoid shelf at |x| >= 0.24)
+    for (const topGeo of [
+      createRealisticTopGeometry({
+        isMale: true,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 0.92,
+        garmentText: 'Navy Tailored Suit Blazer',
+      }),
+      stripedTee,
+    ]) {
+      const p = topGeo.attributes.position;
+      let maxShoulderCapYAt24 = -Infinity;
+      for (let i = 0; i < p.count; i++) {
+        if (Math.abs(p.getX(i)) >= 0.245) {
+          if (p.getY(i) > maxShoulderCapYAt24) maxShoulderCapYAt24 = p.getY(i);
+        }
+      }
+      expect(maxShoulderCapYAt24).toBeLessThanOrEqual(1.452);
+    }
+  });
 });

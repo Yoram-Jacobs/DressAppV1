@@ -2195,8 +2195,74 @@ export function extractSideProfile(shellMask, sideAspect = 0.5, frontAspect = 1.
  *
  * Operates on Uint8ClampedArray or Uint8Array of RGBA bytes (length w * h * 4).
  */
-export function synthesizeBackFabricData(data, w, h) {
+export function synthesizeBackFabricData(data, w, h, fabricTile = null) {
   if (!data || !w || !h) return data;
+
+  // Optional ground-truth clean interior fabric tile (used for 2D seamless pattern inpainting
+  // of centered button plackets, pockets, and unilateral outer-edge foreign artifacts).
+  const hasTile = Boolean(
+    fabricTile &&
+    fabricTile.data &&
+    fabricTile.width >= 8 &&
+    fabricTile.height >= 8
+  );
+  const tilePalette = [];
+  let tileNnTol = 30;
+  let tileMinLum = 0;
+  let tileMeanLum = 128;
+  if (hasTile) {
+    const td = fabricTile.data;
+    const tw = fabricTile.width;
+    const th = fabricTile.height;
+    const nTile = tw * th;
+    const tStep = Math.max(1, Math.floor(nTile / 96));
+    let sumLum = 0, cnt = 0;
+    const lums = [];
+    for (let p = 0; p < nTile; p += tStep) {
+      const o = p * 4;
+      if (td[o + 3] >= 180) {
+        const r = td[o], g = td[o + 1], b = td[o + 2];
+        tilePalette.push([r, g, b]);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        lums.push(lum);
+        sumLum += lum;
+        cnt++;
+      }
+    }
+    if (cnt >= 6) {
+      tileMeanLum = sumLum / cnt;
+      lums.sort((a, b) => a - b);
+      tileMinLum = lums[Math.max(0, Math.floor(lums.length * 0.03))];
+      // Nearest-neighbor self-distance inside clean tile stays compact (~12..28) even for high-contrast jacquard/brocade
+      const nnDists = [];
+      for (let a = 0; a < tilePalette.length; a++) {
+        let best = Infinity;
+        for (let b = 0; b < tilePalette.length; b++) {
+          if (a === b) continue;
+          const d = Math.hypot(
+            tilePalette[a][0] - tilePalette[b][0],
+            tilePalette[a][1] - tilePalette[b][1],
+            tilePalette[a][2] - tilePalette[b][2]
+          );
+          if (d < best) best = d;
+        }
+        if (Number.isFinite(best)) nnDists.push(best);
+      }
+      nnDists.sort((a, b) => a - b);
+      const p95Nn = nnDists[Math.min(nnDists.length - 1, Math.floor(nnDists.length * 0.95))] || 14;
+      tileNnTol = Math.max(24, Math.min(44, p95Nn * 2.0 + 10));
+    }
+  }
+  const distToTilePalette = (r, g, b) => {
+    if (!tilePalette.length) return 0;
+    let best = Infinity;
+    for (let k = 0; k < tilePalette.length; k++) {
+      const p = tilePalette[k];
+      const d = Math.hypot(r - p[0], g - p[1], b - p[2]);
+      if (d < best) best = d;
+    }
+    return best;
+  };
 
   const measureOsc = (samples) => {
     if (samples.length < 4) return 0;
@@ -2483,11 +2549,15 @@ export function synthesizeBackFabricData(data, w, h) {
       if (pEnd > pStart + 2) {
         const isGraphic = new Uint8Array(span);
         const fineThreshold = Math.max(3.0, Math.min(6.5, sigma * 0.65));
-        const patternOutlierTol = Math.max(34.0, sigma * 2.15);
+        const patternOutlierTol = Math.max(34.0, Math.min(72.0, sigma * 1.9));
         for (let i = isAllOverPatternRow ? 0 : pStart + 1; i <= (isAllOverPatternRow ? pEnd : pEnd - 1); i++) {
           if (isAllOverPatternRow) {
-            // Keep repeating front pattern everywhere, flag localized outlier details (tags, buckles, pockets)
-            if (distToFlankPalette(curR[i], curG[i], curB[i]) > patternOutlierTol) {
+            // Keep repeating front pattern everywhere, flag localized outlier details (buttons, tags, dark pockets, foreign edge stripes)
+            const dFlankPal = distToFlankPalette(curR[i], curG[i], curB[i]);
+            const dTilePal = hasTile ? distToTilePalette(curR[i], curG[i], curB[i]) : 0;
+            const lumI = 0.299 * curR[i] + 0.587 * curG[i] + 0.114 * curB[i];
+            const isDarkPocketDrop = hasTile && lumI < tileMinLum - 12 && tileMeanLum - lumI >= 16;
+            if (dFlankPal > patternOutlierTol || (hasTile && (dTilePal > tileNnTol || isDarkPocketDrop))) {
               isGraphic[i] = 1;
             }
           } else {
@@ -2516,18 +2586,28 @@ export function synthesizeBackFabricData(data, w, h) {
 
         for (let i = 0; i < span; i++) {
           if (isGraphic[i]) {
-            if (isAllOverPatternRow && paletteSrc.length > 0) {
-              // Symmetric / clean bilateral pattern tile replacement so repeating pattern stays unbroken
-              const mirrorI = span - 1 - i;
-              if (!isGraphic[mirrorI] && distToFlankPalette(curR[mirrorI], curG[mirrorI], curB[mirrorI]) <= patternOutlierTol) {
-                curR[i] = curR[mirrorI];
-                curG[i] = curG[mirrorI];
-                curB[i] = curB[mirrorI];
+            if (isAllOverPatternRow && (hasTile || paletteSrc.length > 0)) {
+              // Prefer 2D seamless interior fabric tile when available (eliminates 1D streak fallback on dead-center buttons & edge patches)
+              if (hasTile) {
+                const tx = (xMin + i) % fabricTile.width;
+                const ty = y % fabricTile.height;
+                const to = (ty * fabricTile.width + tx) * 4;
+                curR[i] = fabricTile.data[to];
+                curG[i] = fabricTile.data[to + 1];
+                curB[i] = fabricTile.data[to + 2];
               } else {
-                const tileSample = paletteSrc[i % paletteSrc.length];
-                curR[i] = tileSample[0];
-                curG[i] = tileSample[1];
-                curB[i] = tileSample[2];
+                // Symmetric / clean bilateral pattern tile replacement so repeating pattern stays unbroken
+                const mirrorI = span - 1 - i;
+                if (!isGraphic[mirrorI] && distToFlankPalette(curR[mirrorI], curG[mirrorI], curB[mirrorI]) <= patternOutlierTol) {
+                  curR[i] = curR[mirrorI];
+                  curG[i] = curG[mirrorI];
+                  curB[i] = curB[mirrorI];
+                } else {
+                  const tileSample = paletteSrc[i % paletteSrc.length];
+                  curR[i] = tileSample[0];
+                  curG[i] = tileSample[1];
+                  curB[i] = tileSample[2];
+                }
               }
             } else {
               let synR = baseR[i];

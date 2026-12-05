@@ -286,6 +286,7 @@ function setTextureCache(key, entry) {
       oldEntry.opaqueTexture?.dispose?.();
       oldEntry.filledTexture?.dispose?.();
       oldEntry.backTexture?.dispose?.();
+      oldEntry.fabricTileTexture?.dispose?.();
     }
     textureCache.delete(oldestKey);
   }
@@ -837,7 +838,53 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
       return out;
     }
 
-    synthesizeBackFabricData(imgData.data, W, H);
+    const fabricTile = options?.fabricTile || null;
+    const topUvLayout = options?.topUvLayout || null;
+    synthesizeBackFabricData(imgData.data, W, H, fabricTile);
+
+    // If a front button placket was detected on a uniform fabric garment, cleanly inpaint the
+    // narrow vertical placket seam strip with the seamless 2D fabric tile so zero button rims,
+    // placket shadows, or vertical stitch lines bleed through to the back view.
+    if (
+      fabricTile &&
+      fabricTile.data &&
+      fabricTile.width >= 8 &&
+      fabricTile.height >= 8 &&
+      fabricTile.hasUniformFabric &&
+      topUvLayout?.placketDetected &&
+      Number.isFinite(topUvLayout.uTorsoCenter)
+    ) {
+      const px = imgData.data;
+      const td = fabricTile.data;
+      const tw = fabricTile.width;
+      const th = fabricTile.height;
+      const trunkSpanPx = Math.max(
+        16,
+        Math.round(((topUvLayout.uTorsoR ?? 0.72) - (topUvLayout.uTorsoL ?? 0.28)) * W)
+      );
+      const xCenter = Math.round(topUvLayout.uTorsoCenter * W);
+      const halfPlacket = Math.max(5, Math.round(trunkSpanPx * 0.085));
+      const feather = Math.max(3, Math.round(halfPlacket * 0.45));
+      const x0 = Math.max(0, xCenter - halfPlacket - feather);
+      const x1 = Math.min(W - 1, xCenter + halfPlacket + feather);
+      for (let cy = Math.floor(H * 0.04); cy < Math.ceil(H * 0.96); cy++) {
+        const rowOff = cy * W * 4;
+        const ty = cy % th;
+        for (let cx = x0; cx <= x1; cx++) {
+          const o = rowOff + cx * 4;
+          if (px[o + 3] < 96) continue;
+          const dist = Math.abs(cx - xCenter);
+          let blend = 1;
+          if (dist > halfPlacket) {
+            blend = Math.max(0, 1 - (dist - halfPlacket) / Math.max(1, feather));
+          }
+          const to = (ty * tw + (cx % tw)) * 4;
+          px[o] = Math.round(px[o] * (1 - blend) + td[to] * blend);
+          px[o + 1] = Math.round(px[o + 1] * (1 - blend) + td[to + 1] * blend);
+          px[o + 2] = Math.round(px[o + 2] * (1 - blend) + td[to + 2] * blend);
+        }
+      }
+    }
 
     // Second-pass solid/heather cloth cleanup:
     // On dark or solid garments (e.g. charcoal blazers, solid coats/shirts), front lapels,
@@ -1371,8 +1418,822 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
 }
 
 /**
- * Extracts normalized 2D left/right sleeve wing UV envelopes (u, vTop, vBot) from a flat-lay top photo.
- * Enables anatomical 3D sleeve UVs so shoulder/sleeve stripes and cuff prints wrap cleanly down arms.
+ * Detects the normalized horizontal centerline (`uCenter`) of a front button placket
+ * (single-breasted or double-breasted) inside the isolated garment trunk `[uTrunkL, uTrunkR]`.
+ * Immune to diamond brocade, plaid, stripes, dark pockets, and all-over polka dots.
+ */
+export function detectFrontPlacketCenter(rgba, w, h, uTrunkL = 0.25, uTrunkR = 0.75) {
+  if (!rgba || w < 24 || h < 24) return null;
+  const xL = Math.max(0, Math.round(uTrunkL * w));
+  const xR = Math.min(w - 1, Math.round(uTrunkR * w));
+  const trunkW = xR - xL;
+  if (trunkW < 18) return null;
+
+  const innerL = xL + Math.floor(trunkW * 0.20);
+  const innerR = xR - Math.floor(trunkW * 0.20);
+  let yTop = -1;
+  let yBot = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let opaque = 0;
+    for (let x = innerL; x <= innerR; x += 2) {
+      if (rgba[(row + x) * 4 + 3] >= 160) opaque++;
+    }
+    if (opaque >= Math.max(3, Math.floor((innerR - innerL) * 0.25))) {
+      if (yTop < 0) yTop = y;
+      yBot = y;
+    }
+  }
+  if (yTop < 0 || yBot - yTop < 24) return null;
+  const trunkH = yBot - yTop;
+
+  // Compute robust trunk core color median & 85th-percentile fabric spread
+  const rs = [];
+  const gs = [];
+  const bs = [];
+  const sampleStepY = Math.max(1, Math.floor(trunkH / 40));
+  const sampleStepX = Math.max(1, Math.floor(trunkW / 32));
+  const coreY0 = yTop + Math.floor(trunkH * 0.10);
+  const coreY1 = yBot - Math.floor(trunkH * 0.10);
+  const coreX0 = xL + Math.floor(trunkW * 0.10);
+  const coreX1 = xR - Math.floor(trunkW * 0.10);
+  for (let y = coreY0; y <= coreY1; y += sampleStepY) {
+    const row = y * w;
+    for (let x = coreX0; x <= coreX1; x += sampleStepX) {
+      const o = (row + x) * 4;
+      if (rgba[o + 3] >= 180) {
+        rs.push(rgba[o]);
+        gs.push(rgba[o + 1]);
+        bs.push(rgba[o + 2]);
+      }
+    }
+  }
+  if (rs.length < 24) return null;
+  const pickQ = (arr, q) => {
+    const s = arr.slice().sort((a, b) => a - b);
+    return s[Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * q)))];
+  };
+  const medR = pickQ(rs, 0.50);
+  const medG = pickQ(gs, 0.50);
+  const medB = pickQ(bs, 0.50);
+
+  const searchY0 = yTop + Math.floor(trunkH * 0.05);
+  const searchY1 = yBot - Math.floor(trunkH * 0.06);
+  const searchX0 = xL + Math.floor(trunkW * 0.16);
+  const searchX1 = xR - Math.floor(trunkW * 0.16);
+  const minRunW = Math.max(2, Math.floor(trunkW * 0.012));
+  const maxRunW = Math.max(8, Math.ceil(trunkW * 0.15));
+  const flankL0 = xL + Math.floor(trunkW * 0.06);
+  const flankL1 = xL + Math.floor(trunkW * 0.22);
+  const flankR0 = xR - Math.floor(trunkW * 0.22);
+  const flankR1 = xR - Math.floor(trunkW * 0.06);
+
+  // Build representative multi-tone cloth palette from clean outer trunk flanks so high-contrast
+  // two-tone patterns (diamond brocade, houndstooth, plaid) never inflate button thresholds.
+  const flankPalette = [];
+  const pStepY = Math.max(2, Math.floor(trunkH / 24));
+  const pStepX = Math.max(1, Math.floor(Math.max(1, flankL1 - flankL0) / 4));
+  for (let py = searchY0; py <= searchY1; py += pStepY) {
+    const pRow = py * w;
+    for (let fx = flankL0; fx <= flankL1; fx += pStepX) {
+      const o = (pRow + fx) * 4;
+      if (rgba[o + 3] >= 180) flankPalette.push([rgba[o], rgba[o + 1], rgba[o + 2]]);
+    }
+    for (let fx = flankR0; fx <= flankR1; fx += pStepX) {
+      const o = (pRow + fx) * 4;
+      if (rgba[o + 3] >= 180) flankPalette.push([rgba[o], rgba[o + 1], rgba[o + 2]]);
+    }
+  }
+  // Subsample to <= 64 representative cloth colors & compute nearest-neighbor palette radius
+  const compactPalette = [];
+  const cpStep = Math.max(1, Math.floor(flankPalette.length / 64));
+  for (let k = 0; k < flankPalette.length; k += cpStep) compactPalette.push(flankPalette[k]);
+  let p95Nn = 14;
+  if (compactPalette.length >= 6) {
+    const nnD = [];
+    for (let a = 0; a < compactPalette.length; a++) {
+      let best = Infinity;
+      for (let b = 0; b < compactPalette.length; b++) {
+        if (a === b) continue;
+        const d = Math.hypot(
+          compactPalette[a][0] - compactPalette[b][0],
+          compactPalette[a][1] - compactPalette[b][1],
+          compactPalette[a][2] - compactPalette[b][2]
+        );
+        if (d < best) best = d;
+      }
+      if (Number.isFinite(best)) nnD.push(best);
+    }
+    if (nnD.length) p95Nn = pickQ(nnD, 0.95);
+  }
+  const threshMed = 52;
+  const threshFlank = Math.max(46, Math.min(84, p95Nn * 2.0 + 34));
+
+  // Collect compact horizontal outlier runs per row & merge into 2D button blobs
+  const blobs = [];
+  const xLinkTol = Math.max(3, Math.round(trunkW * 0.045));
+  for (let y = searchY0; y <= searchY1; y++) {
+    const row = y * w;
+    // Combine per-row flank samples (rejects horizontal stripes) with trunk cloth palette
+    const rowFlank = compactPalette.slice();
+    const fStep = Math.max(1, Math.floor((flankL1 - flankL0) / 6));
+    for (let fx = flankL0; fx <= flankL1; fx += fStep) {
+      const o = (row + fx) * 4;
+      if (rgba[o + 3] >= 180) rowFlank.push([rgba[o], rgba[o + 1], rgba[o + 2]]);
+    }
+    for (let fx = flankR0; fx <= flankR1; fx += fStep) {
+      const o = (row + fx) * 4;
+      if (rgba[o + 3] >= 180) rowFlank.push([rgba[o], rgba[o + 1], rgba[o + 2]]);
+    }
+    if (rowFlank.length < 4) continue;
+
+    const isOutlierPx = (x) => {
+      const o = (row + x) * 4;
+      if (rgba[o + 3] < 160) return false;
+      const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+      const dMed = Math.hypot(r - medR, g - medG, b - medB);
+      if (dMed <= threshMed) return false;
+      let minFlank = Infinity;
+      for (let k = 0; k < rowFlank.length; k++) {
+        const d = Math.hypot(r - rowFlank[k][0], g - rowFlank[k][1], b - rowFlank[k][2]);
+        if (d < minFlank) minFlank = d;
+      }
+      return minFlank > threshFlank;
+    };
+
+    let x = searchX0;
+    while (x <= searchX1) {
+      if (!isOutlierPx(x)) {
+        x++;
+        continue;
+      }
+      const r0 = x;
+      while (x <= searchX1 && isOutlierPx(x)) x++;
+      const r1 = x - 1;
+      const runW = r1 - r0 + 1;
+      if (runW < minRunW || runW > maxRunW) continue;
+
+      // Require normal opaque trunk fabric immediately left & right (exclude neckline/cutout edges)
+      const checkL = Math.max(xL + 1, r0 - 3);
+      const checkR = Math.min(xR - 1, r1 + 3);
+      if (
+        rgba[(row + checkL) * 4 + 3] < 160 ||
+        rgba[(row + checkR) * 4 + 3] < 160 ||
+        isOutlierPx(checkL) ||
+        isOutlierPx(checkR)
+      ) {
+        continue;
+      }
+
+      let sR = 0, sG = 0, sB = 0;
+      for (let rx = r0; rx <= r1; rx++) {
+        const o = (row + rx) * 4;
+        sR += rgba[o]; sG += rgba[o + 1]; sB += rgba[o + 2];
+      }
+      const cx = (r0 + r1) * 0.5;
+      let attached = null;
+      for (let bi = blobs.length - 1; bi >= 0; bi--) {
+        const bl = blobs[bi];
+        if (y - bl.maxY > 2) break;
+        if (Math.abs(bl.cx - cx) <= xLinkTol) {
+          attached = bl;
+          break;
+        }
+      }
+      if (attached) {
+        attached.minX = Math.min(attached.minX, r0);
+        attached.maxX = Math.max(attached.maxX, r1);
+        attached.maxY = y;
+        attached.sumX += cx * runW;
+        attached.sumY += y * runW;
+        attached.sumR += sR;
+        attached.sumG += sG;
+        attached.sumB += sB;
+        attached.n += runW;
+        attached.cx = attached.sumX / attached.n;
+        attached.cy = attached.sumY / attached.n;
+      } else {
+        blobs.push({
+          minX: r0,
+          maxX: r1,
+          minY: y,
+          maxY: y,
+          sumX: cx * runW,
+          sumY: y * runW,
+          sumR: sR,
+          sumG: sG,
+          sumB: sB,
+          n: runW,
+          cx,
+          cy: y,
+        });
+      }
+    }
+  }
+
+  // Filter for button-shaped compact blobs
+  const minBtnH = Math.max(2, Math.floor(trunkH * 0.008));
+  const maxBtnH = Math.max(10, Math.ceil(trunkH * 0.090));
+  const buttons = blobs
+    .map((b) => {
+      const bw = b.maxX - b.minX + 1;
+      const bh = b.maxY - b.minY + 1;
+      return {
+        cx: b.cx,
+        cy: b.cy,
+        bw,
+        bh,
+        r: b.sumR / b.n,
+        g: b.sumG / b.n,
+        b: b.sumB / b.n,
+      };
+    })
+    .filter((b) => {
+      if (b.bh < minBtnH || b.bh > maxBtnH) return false;
+      const ar = b.bw / Math.max(1, b.bh);
+      return ar >= 0.35 && ar <= 2.85;
+    });
+
+  if (buttons.length < 2) return null;
+
+  const colTol = Math.max(4, trunkW * 0.048);
+  const minVertGap = Math.max(4, trunkH * 0.025);
+  const midTrunkX = (xL + xR) * 0.5;
+  const candidateCols = [];
+
+  for (let i = 0; i < buttons.length; i++) {
+    const seed = buttons[i];
+    const members = buttons
+      .filter(
+        (b) =>
+          Math.abs(b.cx - seed.cx) <= colTol &&
+          Math.hypot(b.r - seed.r, b.g - seed.g, b.b - seed.b) <= 78
+      )
+      .sort((a, b) => a.cy - b.cy);
+
+    // Count vertically distinct buttons along this column
+    const distinct = [];
+    for (const m of members) {
+      if (!distinct.length || m.cy - distinct[distinct.length - 1].cy >= minVertGap) {
+        distinct.push(m);
+      }
+    }
+    const minCount = trunkH / Math.max(1, trunkW) < 1.35 ? 2 : 3;
+    if (distinct.length < minCount) continue;
+    const vSpan = distinct[distinct.length - 1].cy - distinct[0].cy;
+    if (vSpan < trunkH * 0.16) continue;
+    const xsSorted = distinct.map((m) => m.cx).sort((a, b) => a - b);
+    const medX = xsSorted[Math.floor(xsSorted.length / 2)];
+    candidateCols.push({
+      medX,
+      count: distinct.length,
+      vSpan,
+      distMid: Math.abs(medX - midTrunkX),
+      members: distinct,
+    });
+  }
+
+  if (!candidateCols.length) return null;
+  candidateCols.sort((a, b) => b.count - a.count || b.vSpan - a.vSpan || a.distMid - b.distMid);
+
+  // Merge overlapping columns into disjoint vertical button lines
+  const distinctCols = [];
+  for (const col of candidateCols) {
+    if (distinctCols.every((c) => Math.abs(c.medX - col.medX) > colTol * 2.0)) {
+      distinctCols.push(col);
+    }
+  }
+
+  // Polka-dot / all-over stud guard: 3+ distinct vertical columns means repeating motif, not a placket
+  if (distinctCols.length >= 3) return null;
+
+  // Double-breasted guard: two symmetric parallel button columns -> center is their midpoint
+  if (distinctCols.length === 2) {
+    const [c0, c1] = distinctCols;
+    const sep = Math.abs(c0.medX - c1.medX);
+    if (
+      c0.count >= 2 &&
+      c1.count >= 2 &&
+      Math.abs(c0.count - c1.count) <= 1 &&
+      sep >= trunkW * 0.12 &&
+      sep <= trunkW * 0.52
+    ) {
+      const midDb = (c0.medX + c1.medX) * 0.5;
+      if (midDb >= xL + trunkW * 0.22 && midDb <= xR - trunkW * 0.22) {
+        return { uCenter: midDb / w, count: c0.count + c1.count, doubleBreasted: true };
+      }
+    }
+  }
+
+  const best = distinctCols[0];
+  if (best.medX < xL + trunkW * 0.22 || best.medX > xR - trunkW * 0.22) {
+    return null;
+  }
+  return { uCenter: best.medX / w, count: best.count, doubleBreasted: false };
+}
+
+/**
+ * Extracts a clean, seamless, illumination-leveled repeating fabric swatch directly from
+ * the garment's interior trunk cloth (strictly excluding buttons, chest pockets, cuffs,
+ * sleeves, and outer cutout borders) for isotropic 3D sleeve and side-flank tiling.
+ * Pure pixel-buffer function (no DOM) so it can be unit-tested directly in Node/Jest.
+ */
+export function extractSeamlessFabricTile(rgba, w, h, { topUvLayout = null, dominantColor = '#CBD5E1' } = {}) {
+  if (!rgba || w < 24 || h < 24) return null;
+
+  const uL = Number.isFinite(topUvLayout?.uTorsoL) ? topUvLayout.uTorsoL : 0.24;
+  const uR = Number.isFinite(topUvLayout?.uTorsoR) ? topUvLayout.uTorsoR : 0.76;
+  const uCenter = Number.isFinite(topUvLayout?.uTorsoCenter) ? topUvLayout.uTorsoCenter : (uL + uR) * 0.5;
+  const xL = Math.max(0, Math.round(uL * w));
+  const xR = Math.min(w - 1, Math.round(uR * w));
+  const trunkW = Math.max(16, xR - xL);
+  const xCenter = Math.round(uCenter * w);
+
+  // Measure global core trunk median color & upper-vs-lower uniformity
+  const coreR = [];
+  const coreG = [];
+  const coreB = [];
+  const upperR = [], upperG = [], upperB = [];
+  const lowerR = [], lowerG = [], lowerB = [];
+  const yScan0 = Math.floor(h * 0.18);
+  const yScan1 = Math.ceil(h * 0.86);
+  const sStepY = Math.max(1, Math.floor((yScan1 - yScan0) / 36));
+  const sStepX = Math.max(1, Math.floor(trunkW / 32));
+  const placketPad = Math.max(4, Math.round(trunkW * 0.11));
+  const edgePad = Math.max(4, Math.round(trunkW * 0.08));
+
+  for (let y = yScan0; y < yScan1; y += sStepY) {
+    const row = y * w;
+    for (let x = xL + edgePad; x <= xR - edgePad; x += sStepX) {
+      if (Math.abs(x - xCenter) < placketPad && trunkW >= 48) continue;
+      const o = (row + x) * 4;
+      if (rgba[o + 3] < 200) continue;
+      const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+      coreR.push(r); coreG.push(g); coreB.push(b);
+      if (y < h * 0.48) {
+        upperR.push(r); upperG.push(g); upperB.push(b);
+      } else if (y > h * 0.54) {
+        lowerR.push(r); lowerG.push(g); lowerB.push(b);
+      }
+    }
+  }
+  if (coreR.length < 16) return null;
+
+  const pickQ = (arr, q) => {
+    const s = arr.slice().sort((a, b) => a - b);
+    return s[Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * q)))];
+  };
+  const coreLums = coreR.map((r, i) => 0.299 * r + 0.587 * coreG[i] + 0.114 * coreB[i]);
+  const p05Lum = pickQ(coreLums, 0.05);
+  const p10Lum = pickQ(coreLums, 0.10);
+  const p90Lum = pickQ(coreLums, 0.90);
+  const p95Lum = pickQ(coreLums, 0.95);
+
+  // Use trimmed global MEAN (10th..90th luminance) rather than raw median so two-tone
+  // patterned weaves (e.g. dark navy base + light-blue diamonds) never reward a dark pocket
+  // window for pulling the patch mean down toward the dark background median!
+  let trimR = 0, trimG = 0, trimB = 0, trimLumSum = 0, trimN = 0;
+  for (let i = 0; i < coreR.length; i++) {
+    const lum = coreLums[i];
+    if (lum >= p10Lum && lum <= p90Lum) {
+      trimR += coreR[i];
+      trimG += coreG[i];
+      trimB += coreB[i];
+      trimLumSum += lum;
+      trimN++;
+    }
+  }
+  const refR = trimN > 0 ? trimR / trimN : pickQ(coreR, 0.50);
+  const refG = trimN > 0 ? trimG / trimN : pickQ(coreG, 0.50);
+  const refB = trimN > 0 ? trimB / trimN : pickQ(coreB, 0.50);
+  const refLum = trimN > 0 ? trimLumSum / trimN : (0.299 * refR + 0.587 * refG + 0.114 * refB);
+  const darkOutlierLum = Math.max(p05Lum - 8, refLum >= 36 ? refLum * 0.45 : -1);
+  const brightOutlierLum = p95Lum + 18;
+
+  let hasUniformFabric = true;
+  if (upperR.length >= 8 && lowerR.length >= 8) {
+    const dUL = Math.hypot(
+      pickQ(upperR, 0.50) - pickQ(lowerR, 0.50),
+      pickQ(upperG, 0.50) - pickQ(lowerG, 0.50),
+      pickQ(upperB, 0.50) - pickQ(lowerB, 0.50)
+    );
+    hasUniformFabric = dUL < 68;
+  }
+
+  // Generate clean interior candidate windows on left & right of placket (strictly inside trunk)
+  const rawW = Math.max(24, Math.min(128, Math.floor(trunkW * 0.34)));
+  const rawH = Math.max(24, Math.min(144, Math.floor(h * 0.26)));
+  const leftZone0 = xL + edgePad;
+  const leftZone1 = Math.max(leftZone0, xCenter - placketPad - rawW);
+  const rightZone0 = Math.min(xR - edgePad - rawW, xCenter + placketPad);
+  const rightZone1 = xR - edgePad - rawW;
+
+  const candXs = [];
+  const pushZoneXs = (z0, z1) => {
+    if (z1 < z0) return;
+    candXs.push(z0);
+    if (z1 > z0 + 6) {
+      candXs.push(Math.round((z0 + z1) * 0.5));
+      candXs.push(z1);
+    }
+  };
+  pushZoneXs(leftZone0, leftZone1);
+  pushZoneXs(rightZone0, rightZone1);
+  // Fallback for very narrow cutouts where half-trunk < rawW
+  if (!candXs.length) {
+    const fX0 = Math.max(0, Math.min(w - rawW, xL + Math.floor((trunkW - rawW) * 0.5)));
+    candXs.push(fX0);
+  }
+
+  const candYs = [];
+  const yStartC = Math.max(0, Math.floor(h * 0.18));
+  const yEndC = Math.max(yStartC, Math.min(h - rawH, Math.floor(h * 0.86) - rawH));
+  const nYSteps = 6;
+  for (let k = 0; k <= nYSteps; k++) {
+    candYs.push(Math.round(yStartC + (k / nYSteps) * Math.max(0, yEndC - yStartC)));
+  }
+
+  let bestPatch = null;
+  let bestScore = Infinity;
+
+  for (const cy of candYs) {
+    for (const cx of candXs) {
+      if (cx < 0 || cy < 0 || cx + rawW > w || cy + rawH > h) continue;
+      let opaqueCnt = 0;
+      let totalCnt = 0;
+      let outlierCnt = 0;
+      let sumR = 0, sumG = 0, sumB = 0;
+      let lLum = 0, rLum = 0, tLum = 0, bLum = 0;
+      let lN = 0, rN = 0, tN = 0, bN = 0;
+      let detailSum = 0, detailN = 0;
+      const blkLum = new Float32Array(9);
+      const blkCnt = new Int32Array(9);
+      const halfW = rawW * 0.5;
+      const halfH = rawH * 0.5;
+      const step = rawW >= 64 ? 2 : 1;
+
+      for (let py = 0; py < rawH; py += step) {
+        const row = (cy + py) * w;
+        const by = Math.min(2, Math.floor((py * 3) / rawH));
+        for (let px = 0; px < rawW; px += step) {
+          totalCnt++;
+          const o = (row + cx + px) * 4;
+          if (rgba[o + 3] < 210) continue;
+          opaqueCnt++;
+          const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+          sumR += r; sumG += g; sumB += b;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (lum < darkOutlierLum || lum > brightOutlierLum) outlierCnt++;
+          const bx = Math.min(2, Math.floor((px * 3) / rawW));
+          const bIdx = by * 3 + bx;
+          blkLum[bIdx] += lum;
+          blkCnt[bIdx]++;
+          if (px < halfW) { lLum += lum; lN++; } else { rLum += lum; rN++; }
+          if (py < halfH) { tLum += lum; tN++; } else { bLum += lum; bN++; }
+          if (px >= step) {
+            const po = (row + cx + px - step) * 4;
+            if (rgba[po + 3] >= 210) {
+              const pLum = 0.299 * rgba[po] + 0.587 * rgba[po + 1] + 0.114 * rgba[po + 2];
+              detailSum += Math.abs(lum - pLum);
+              detailN++;
+            }
+          }
+        }
+      }
+      if (totalCnt === 0 || opaqueCnt / totalCnt < 0.98) continue;
+
+      const outlierFrac = outlierCnt / opaqueCnt;
+      const mR = sumR / opaqueCnt;
+      const mG = sumG / opaqueCnt;
+      const mB = sumB / opaqueCnt;
+      const meanShift = Math.hypot(mR - refR, mG - refG, mB - refB);
+      const gradDrift =
+        (lN && rN ? Math.abs(lLum / lN - rLum / rN) : 0) +
+        (tN && bN ? Math.abs(tLum / tN - bLum / bN) : 0);
+      const detailEnergy = detailN > 0 ? detailSum / detailN : 0;
+
+      // 3x3 sub-block spatial homogeneity check: catches localized dark chest pockets, logos,
+      // hangtags, and button overlaps that drop/spike one sub-block vs repeating cloth weave!
+      let minBlkLum = Infinity;
+      let maxBlkLum = -Infinity;
+      for (let bi = 0; bi < 9; bi++) {
+        if (blkCnt[bi] > 0) {
+          const bl = blkLum[bi] / blkCnt[bi];
+          if (bl < minBlkLum) minBlkLum = bl;
+          if (bl > maxBlkLum) maxBlkLum = bl;
+        }
+      }
+      const subBlockRange = Number.isFinite(minBlkLum) && Number.isFinite(maxBlkLum)
+        ? (maxBlkLum - minBlkLum)
+        : 0;
+      // Gently prefer mid/lower trunk windows over upper-chest pocket zone when equally clean
+      const upperChestBias = cy < h * 0.34 ? 8.0 : 0.0;
+
+      // Strongly penalize any patch touching buttons, dark chest pockets, logos, or harsh shadows
+      const score =
+        outlierFrac * 600 +
+        subBlockRange * 3.5 +
+        meanShift * 1.4 +
+        gradDrift * 0.9 +
+        upperChestBias -
+        Math.min(22, detailEnergy) * 0.22;
+      if (score < bestScore) {
+        bestScore = score;
+        bestPatch = { cx, cy, rawW, rawH, detailEnergy };
+      }
+    }
+  }
+
+  if (!bestPatch) return null;
+
+  // Copy raw patch RGB into Float32 buffers for illumination leveling
+  const { cx: pX0, cy: pY0, rawW: pw, rawH: ph } = bestPatch;
+  const nPx = pw * ph;
+  const bufR = new Float32Array(nPx);
+  const bufG = new Float32Array(nPx);
+  const bufB = new Float32Array(nPx);
+  let sumMR = 0, sumMG = 0, sumMB = 0;
+  for (let y = 0; y < ph; y++) {
+    const srcRow = (pY0 + y) * w;
+    const dstRow = y * pw;
+    for (let x = 0; x < pw; x++) {
+      const o = (srcRow + pX0 + x) * 4;
+      const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+      bufR[dstRow + x] = r;
+      bufG[dstRow + x] = g;
+      bufB[dstRow + x] = b;
+      sumMR += r; sumMG += g; sumMB += b;
+    }
+  }
+  const meanR = sumMR / nPx;
+  const meanG = sumMG / nPx;
+  const meanB = sumMB / nPx;
+
+  // Separable low-frequency box blur to remove broad studio flash/fold gradients while keeping crisp weave/brocade
+  const blurRad = Math.max(5, Math.min(22, Math.floor(Math.min(pw, ph) * 0.20)));
+  const boxBlur = (src) => {
+    const tmp = new Float32Array(nPx);
+    const out = new Float32Array(nPx);
+    for (let y = 0; y < ph; y++) {
+      const row = y * pw;
+      let acc = 0;
+      const win = blurRad * 2 + 1;
+      for (let k = -blurRad; k <= blurRad; k++) {
+        acc += src[row + Math.max(0, Math.min(pw - 1, k))];
+      }
+      for (let x = 0; x < pw; x++) {
+        tmp[row + x] = acc / win;
+        const xRem = Math.max(0, Math.min(pw - 1, x - blurRad));
+        const xAdd = Math.max(0, Math.min(pw - 1, x + blurRad + 1));
+        acc += src[row + xAdd] - src[row + xRem];
+      }
+    }
+    for (let x = 0; x < pw; x++) {
+      let acc = 0;
+      const win = blurRad * 2 + 1;
+      for (let k = -blurRad; k <= blurRad; k++) {
+        acc += tmp[Math.max(0, Math.min(ph - 1, k)) * pw + x];
+      }
+      for (let y = 0; y < ph; y++) {
+        out[y * pw + x] = acc / win;
+        const yRem = Math.max(0, Math.min(ph - 1, y - blurRad));
+        const yAdd = Math.max(0, Math.min(ph - 1, y + blurRad + 1));
+        acc += tmp[yAdd * pw + x] - tmp[yRem * pw + x];
+      }
+    }
+    return out;
+  };
+
+  const lfR = boxBlur(bufR);
+  const lfG = boxBlur(bufG);
+  const lfB = boxBlur(bufB);
+  const levelStrength = 0.72;
+  for (let i = 0; i < nPx; i++) {
+    bufR[i] = Math.max(0, Math.min(255, bufR[i] - levelStrength * (lfR[i] - meanR)));
+    bufG[i] = Math.max(0, Math.min(255, bufG[i] - levelStrength * (lfG[i] - meanG)));
+    bufB[i] = Math.max(0, Math.min(255, bufB[i] - levelStrength * (lfB[i] - meanB)));
+  }
+
+  // Detect dominant repeating period via fast SAD autocorrelation so diamond/plaid/stripe tiles wrap in-phase
+  const minLagX = Math.max(12, Math.floor(pw * 0.42));
+  const maxLagX = Math.max(minLagX, Math.floor(pw * 0.80));
+  let bestDx = maxLagX;
+  let bestSadX = Infinity;
+  const stepYAuto = Math.max(1, Math.floor(ph / 28));
+  for (let dx = minLagX; dx <= maxLagX; dx++) {
+    const ov = pw - dx;
+    if (ov < 4) continue;
+    let sad = 0;
+    let cnt = 0;
+    for (let y = 0; y < ph; y += stepYAuto) {
+      const row = y * pw;
+      for (let x = 0; x < ov; x++) {
+        const a = row + x;
+        const b = row + x + dx;
+        sad += Math.abs(bufR[a] - bufR[b]) + Math.abs(bufG[a] - bufG[b]) + Math.abs(bufB[a] - bufB[b]);
+        cnt++;
+      }
+    }
+    const avgSad = cnt > 0 ? sad / cnt : Infinity;
+    if (avgSad < bestSadX) {
+      bestSadX = avgSad;
+      bestDx = dx;
+    }
+  }
+
+  const minLagY = Math.max(12, Math.floor(ph * 0.42));
+  const maxLagY = Math.max(minLagY, Math.floor(ph * 0.80));
+  let bestDy = maxLagY;
+  let bestSadY = Infinity;
+  const stepXAuto = Math.max(1, Math.floor(pw / 28));
+  for (let dy = minLagY; dy <= maxLagY; dy++) {
+    const ov = ph - dy;
+    if (ov < 4) continue;
+    let sad = 0;
+    let cnt = 0;
+    for (let y = 0; y < ov; y++) {
+      const rowA = y * pw;
+      const rowB = (y + dy) * pw;
+      for (let x = 0; x < pw; x += stepXAuto) {
+        sad += Math.abs(bufR[rowA + x] - bufR[rowB + x]) + Math.abs(bufG[rowA + x] - bufG[rowB + x]) + Math.abs(bufB[rowA + x] - bufB[rowB + x]);
+        cnt++;
+      }
+    }
+    const avgSad = cnt > 0 ? sad / cnt : Infinity;
+    if (avgSad < bestSadY) {
+      bestSadY = avgSad;
+      bestDy = dy;
+    }
+  }
+
+  const tileW = Math.max(12, bestDx);
+  const tileH = Math.max(12, bestDy);
+  const ovX = Math.max(1, Math.min(pw - tileW, Math.max(4, Math.round(tileW * 0.22))));
+  const ovY = Math.max(1, Math.min(ph - tileH, Math.max(4, Math.round(tileH * 0.22))));
+
+  // Horizontal toroidal cross-fade wrap
+  const hR = new Float32Array(tileW * ph);
+  const hG = new Float32Array(tileW * ph);
+  const hB = new Float32Array(tileW * ph);
+  for (let y = 0; y < ph; y++) {
+    const srcRow = y * pw;
+    const dstRow = y * tileW;
+    for (let x = 0; x < tileW; x++) {
+      if (x < ovX && tileW + x < pw) {
+        const t = x / ovX;
+        const s = t * t * (3 - 2 * t);
+        const a = srcRow + x;
+        const b = srcRow + tileW + x;
+        hR[dstRow + x] = bufR[b] * (1 - s) + bufR[a] * s;
+        hG[dstRow + x] = bufG[b] * (1 - s) + bufG[a] * s;
+        hB[dstRow + x] = bufB[b] * (1 - s) + bufB[a] * s;
+      } else {
+        hR[dstRow + x] = bufR[srcRow + x];
+        hG[dstRow + x] = bufG[srcRow + x];
+        hB[dstRow + x] = bufB[srcRow + x];
+      }
+    }
+  }
+
+  // Vertical toroidal cross-fade wrap -> final seamless RGBA tile buffer
+  const tileRgba = new Uint8ClampedArray(tileW * tileH * 4);
+  let varSum = 0;
+  for (let y = 0; y < tileH; y++) {
+    const rowA = y * tileW;
+    const rowB = (tileH + y) * tileW;
+    const useBlendY = y < ovY && tileH + y < ph;
+    const ty = useBlendY ? y / ovY : 1;
+    const sy = ty * ty * (3 - 2 * ty);
+    for (let x = 0; x < tileW; x++) {
+      const r = useBlendY ? hR[rowB + x] * (1 - sy) + hR[rowA + x] * sy : hR[rowA + x];
+      const g = useBlendY ? hG[rowB + x] * (1 - sy) + hG[rowA + x] * sy : hG[rowA + x];
+      const b = useBlendY ? hB[rowB + x] * (1 - sy) + hB[rowA + x] * sy : hB[rowA + x];
+      const o = (rowA + x) * 4;
+      tileRgba[o] = Math.max(0, Math.min(255, Math.round(r)));
+      tileRgba[o + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      tileRgba[o + 2] = Math.max(0, Math.min(255, Math.round(b)));
+      tileRgba[o + 3] = 255;
+      varSum += Math.hypot(r - meanR, g - meanG, b - meanB);
+    }
+  }
+
+  const avgDeviation = varSum / (tileW * tileH);
+  const isPatterned = avgDeviation >= 14 || bestPatch.detailEnergy >= 7.5;
+
+  return {
+    data: tileRgba,
+    width: tileW,
+    height: tileH,
+    tileU: tileW / w,
+    tileV: tileH / h,
+    hasUniformFabric,
+    isPatterned,
+    meanRgb: [Math.round(meanR), Math.round(meanG), Math.round(meanB)],
+    dominantColor,
+  };
+}
+
+/**
+ * Builds a Three.js RepeatWrapping CanvasTexture + metadata from a cropped garment canvas
+ * for isotropic sleeve & side-flank fabric pattern continuity.
+ */
+export function buildFabricTileTexture(cropCanvas, topUvLayout = null, dominantColor = '#CBD5E1') {
+  if (!cropCanvas || typeof document === 'undefined') return null;
+  try {
+    const W = cropCanvas.width;
+    const H = cropCanvas.height;
+    const ctx = cropCanvas.getContext('2d', { willReadFrequently: true });
+    const imgData = ctx.getImageData(0, 0, W, H);
+    const tile = extractSeamlessFabricTile(imgData.data, W, H, { topUvLayout, dominantColor });
+    if (!tile) return null;
+
+    const tileCanvas = document.createElement('canvas');
+    tileCanvas.width = tile.width;
+    tileCanvas.height = tile.height;
+    const tCtx = tileCanvas.getContext('2d');
+    const outImg = tCtx.createImageData(tile.width, tile.height);
+    outImg.data.set(tile.data);
+    tCtx.putImageData(outImg, 0, 0);
+
+    const tex = new THREE.CanvasTexture(tileCanvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+
+    return {
+      texture: tex,
+      canvas: tileCanvas,
+      tile,
+      meta: {
+        tileU: tile.tileU,
+        tileV: tile.tileV,
+        hasUniformFabric: tile.hasUniformFabric,
+        isPatterned: tile.isPatterned,
+        meanRgb: tile.meanRgb,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the `fabricTileInfo` contract passed into `createRealisticDressGeometry` and
+ * `createRealisticTopGeometry` so side flanks and sleeves render isotropic repeating cloth
+ * at the exact physical scale of the front torso photo.
+ */
+export function resolveFabricTileInfo({
+  fabricTileMeta = null,
+  topUvLayout = null,
+  shellFit = null,
+  isMale = false,
+  rawSlot = 'dress',
+} = {}) {
+  if (!fabricTileMeta) return null;
+  if (!['top', 'outerwear', 'dress'].includes(rawSlot)) return null;
+  const hasSleeveBand = Boolean(topUvLayout?.left?.hasBand || topUvLayout?.right?.hasBand);
+  const ySpan = Math.max(
+    0.25,
+    (shellFit?.yTop ?? (isMale ? 1.515 : 1.455)) - (shellFit?.yBottom ?? (isMale ? 0.50 : 0.46))
+  );
+  const refRx = isMale ? 0.19 : 0.17;
+  const trunkSpanU = topUvLayout && Number.isFinite(topUvLayout.uTorsoHalf)
+    ? topUvLayout.uTorsoHalf * 2
+    : (topUvLayout && Number.isFinite(topUvLayout.uTorsoL) && Number.isFinite(topUvLayout.uTorsoR)
+        ? Math.max(0.22, topUvLayout.uTorsoR - topUvLayout.uTorsoL)
+        : 0.44);
+  const vSpan = rawSlot === 'dress' ? 0.94 : 0.82;
+  const tileWidthM = Math.max(
+    0.05,
+    Math.min(0.45, (fabricTileMeta.tileU * 1.137 * refRx) / Math.max(0.12, trunkSpanU * 0.5))
+  );
+  const tileHeightM = Math.max(
+    0.05,
+    Math.min(0.45, (fabricTileMeta.tileV * ySpan) / vSpan)
+  );
+  const allowTile = Boolean(fabricTileMeta.hasUniformFabric);
+  return {
+    enabled: allowTile,
+    tileU: fabricTileMeta.tileU,
+    tileV: fabricTileMeta.tileV,
+    tileWidthM,
+    tileHeightM,
+    hasUniformFabric: allowTile,
+    isPatterned: Boolean(fabricTileMeta.isPatterned),
+    applyToSides: allowTile,
+    applyToSleeves: allowTile && !hasSleeveBand,
+  };
+}
+
+/**
+ * Extracts normalized 2D left/right sleeve wing UV envelopes (u, vTop, vBot) AND
+ * centered torso/placket alignment (`uTorsoL`, `uTorsoR`, `uTorsoCenter`, `uTorsoHalf`)
+ * from a flat-lay or ghost-mannequin top/dress cutout photo.
  */
 export function extractTopPhotoUvLayout(rgba, w, h) {
   if (!rgba || w < 24 || h < 24) return null;
@@ -1381,8 +2242,11 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     return 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
   };
   const waistY0 = Math.floor(h * 0.24);
-  const waistY1 = Math.ceil(h * 0.88);
+  const waistY1 = Math.ceil(h * 0.90);
+  const threeRunTrunkRows = [];
+  const twoRunTrunkRows = [];
   const separatedTrunkRows = [];
+  const lowerHemTrunkRows = [];
   const allWaistRows = [];
   const holeBridgeMax = Math.max(2, Math.floor(w * 0.015));
   const minRunSpan = Math.max(4, Math.floor(w * 0.08));
@@ -1424,22 +2288,78 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
         best = [a, b];
       }
     }
-    if (sigRuns.length >= 2 && best[0] <= midX + w * 0.08 && best[1] >= midX - w * 0.08) separatedTrunkRows.push(best);
+    const crossesCenter = best[0] <= midX + w * 0.08 && best[1] >= midX - w * 0.08;
+    if (sigRuns.length >= 3 && crossesCenter) {
+      threeRunTrunkRows.push(best);
+      separatedTrunkRows.push(best);
+    } else if (sigRuns.length === 2 && crossesCenter) {
+      const other = sigRuns[0][0] === best[0] && sigRuns[0][1] === best[1] ? sigRuns[1] : sigRuns[0];
+      twoRunTrunkRows.push({ trunk: best, wingOnRight: other[0] > best[1] });
+      separatedTrunkRows.push(best);
+    } else if (sigRuns.length === 1 && y >= Math.floor(h * 0.66) && crossesCenter) {
+      lowerHemTrunkRows.push(best);
+    }
     if (y >= Math.floor(h * 0.55)) allWaistRows.push(best);
   }
-  const sourceRows = separatedTrunkRows.length >= 4 ? separatedTrunkRows : allWaistRows;
-  if (sourceRows.length < 2) return null;
-  const trunkLs = sourceRows.map((r) => r[0]).sort((a, b) => a - b);
-  const trunkRs = sourceRows.map((r) => r[1]).sort((a, b) => a - b);
+
   const pickPct = (arr, q) => arr[Math.max(0, Math.min(arr.length - 1, Math.floor((arr.length - 1) * q)))];
-  let uTorsoL = (separatedTrunkRows.length >= 4 ? pickPct(trunkLs, 0.60) : pickPct(trunkLs, 0.50)) / w;
-  let uTorsoR = (separatedTrunkRows.length >= 4 ? pickPct(trunkRs, 0.40) : pickPct(trunkRs, 0.50)) / w;
+  let uTorsoL;
+  let uTorsoR;
+
+  if (threeRunTrunkRows.length >= 4) {
+    // Both left & right hanging sleeves are cleanly detached -> purest trunk bounds
+    const ls = threeRunTrunkRows.map((r) => r[0]).sort((a, b) => a - b);
+    const rs = threeRunTrunkRows.map((r) => r[1]).sort((a, b) => a - b);
+    uTorsoL = pickPct(ls, 0.60) / w;
+    uTorsoR = pickPct(rs, 0.40) / w;
+  } else if (twoRunTrunkRows.length >= 4) {
+    // Only one sleeve separated: check against lower-hem single-run rows so a merged opposite sleeve
+    // never pulls uTorsoL/uTorsoR outward and shifts center buttons sideways!
+    const ls = twoRunTrunkRows.map((r) => r.trunk[0]).sort((a, b) => a - b);
+    const rs = twoRunTrunkRows.map((r) => r.trunk[1]).sort((a, b) => a - b);
+    let xTL = pickPct(ls, 0.60);
+    let xTR = pickPct(rs, 0.40);
+    const rightWingCount = twoRunTrunkRows.filter((r) => r.wingOnRight).length;
+    const leftWingCount = twoRunTrunkRows.length - rightWingCount;
+    if (lowerHemTrunkRows.length >= 4) {
+      const hemL = pickPct(lowerHemTrunkRows.map((r) => r[0]).sort((a, b) => a - b), 0.50);
+      const hemR = pickPct(lowerHemTrunkRows.map((r) => r[1]).sort((a, b) => a - b), 0.50);
+      if (rightWingCount > leftWingCount && hemL - xTL > w * 0.05) {
+        xTL = hemL;
+      } else if (leftWingCount > rightWingCount && xTR - hemR > w * 0.05) {
+        xTR = hemR;
+      }
+    }
+    uTorsoL = xTL / w;
+    uTorsoR = xTR / w;
+  } else {
+    const sourceRows = separatedTrunkRows.length >= 4
+      ? separatedTrunkRows
+      : (lowerHemTrunkRows.length >= 4 ? lowerHemTrunkRows : allWaistRows);
+    if (sourceRows.length < 2) return null;
+    const trunkLs = sourceRows.map((r) => r[0]).sort((a, b) => a - b);
+    const trunkRs = sourceRows.map((r) => r[1]).sort((a, b) => a - b);
+    uTorsoL = (separatedTrunkRows.length >= 4 ? pickPct(trunkLs, 0.60) : pickPct(trunkLs, 0.50)) / w;
+    uTorsoR = (separatedTrunkRows.length >= 4 ? pickPct(trunkRs, 0.40) : pickPct(trunkRs, 0.50)) / w;
+  }
+
   if (uTorsoR - uTorsoL < 0.22) {
     uTorsoL = Math.max(0.15, Math.min(uTorsoL, 0.36));
     uTorsoR = Math.min(0.85, Math.max(uTorsoR, 0.64));
   }
   const xSeamL = Math.round(uTorsoL * w);
   const xSeamR = Math.round(uTorsoR * w);
+
+  // Detect true front placket / button centerline so front buttons align dead-center at x = 0.
+  // Inset front-face half-span cleanly (~78% of rawHalfSpan) because Group 2 seamlessly wraps the
+  // outer lateral flanks (|cosMid| < 0.42); this preserves front buttons, lapels, and chest pockets
+  // while strictly excluding outer-edge hanging-sleeve cuffs, shadows, and white-stripe cutout artifacts.
+  const placket = detectFrontPlacketCenter(rgba, w, h, uTorsoL, uTorsoR);
+  const uSilMid = (uTorsoL + uTorsoR) * 0.5;
+  const uTorsoCenter = placket ? placket.uCenter : uSilMid;
+  const rawHalfSpan = Math.min(uTorsoCenter - uTorsoL, uTorsoR - uTorsoCenter);
+  const uTorsoHalf = Math.max(0.10, Math.min(0.40, rawHalfSpan * 0.78));
+  const placketDetected = Boolean(placket);
 
   let xMin = w;
   let xMax = -1;
@@ -1580,8 +2500,8 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
 
   const left = (xSeamL - xMin) > w * 0.06 ? traceWing(xSeamL, xMin, -1) : null;
   const right = (xMax - xSeamR) > w * 0.06 ? traceWing(xSeamR, xMax, 1) : null;
-  if (!left && !right) return null;
-  return { uTorsoL, uTorsoR, left, right };
+  if (!left && !right && !placketDetected && (uTorsoR - uTorsoL) > 0.88) return null;
+  return { uTorsoL, uTorsoR, uTorsoCenter, uTorsoHalf, placketDetected, left, right };
 }
 
 /**
@@ -1850,7 +2770,7 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
  * Fills transparent canvas margins with clean edge fabric (sampling 2px inside seam)
  * and smoothly bridges interior underarm gaps. NEVER mirrors interior graphics!
  */
-export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', patterned = false) {
+export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', patterned = false, fabricTile = null) {
   if (!canvas || typeof document === 'undefined') return;
   try {
     const W = canvas.width;
@@ -1864,6 +2784,16 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
     const domG = parseInt(hexColor.substring(2, 4), 16) || 200;
     const domB = parseInt(hexColor.substring(4, 6), 16) || 200;
     const domLum = 0.299 * domR + 0.587 * domG + 0.114 * domB;
+    const useTileFill = Boolean(
+      fabricTile &&
+      fabricTile.data &&
+      fabricTile.width >= 8 &&
+      fabricTile.height >= 8 &&
+      (patterned || fabricTile.isPatterned)
+    );
+    const tileData = useTileFill ? fabricTile.data : null;
+    const tileW = useTileFill ? fabricTile.width : 0;
+    const tileH = useTileFill ? fabricTile.height : 0;
 
     const ALPHA_ON = 120;
     const sampleCleanClothWindow = (row, xStart, xEnd) => {
@@ -1874,13 +2804,16 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
         const o = row + sx * 4;
         if (px[o + 3] < ALPHA_ON) continue;
         const r = px[o], g = px[o + 1], bl = px[o + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
+        const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
         if (!patterned && domLum < 165) {
-          const lum = 0.299 * r + 0.587 * g + 0.114 * bl;
-          const ch = Math.max(r, g, bl) - Math.min(r, g, bl);
           const lumCutoff = domLum < 95 ? Math.max(105, domLum + 42) : Math.max(160, domLum + 35);
           if (lum > lumCutoff && (ch <= 48 || Math.hypot(r - domR, g - domG, b - domB) > 75)) {
             continue;
           }
+        } else if (domLum < 120 && lum > domLum + 95 && ch <= 34) {
+          // Reject isolated bright neutral white cuff/tag/stripe artifacts on dark patterned outer borders
+          continue;
         }
         sR += r; sG += g; sB += bl; sN++;
       }
@@ -1938,18 +2871,21 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
         for (let cx = 0; cx < W; cx++) {
           const o = row + cx * 4;
           if (px[o + 3] < ALPHA_ON) {
-            if (cx < left) {
-              const noise = (((cx * 13 + cy * 7) % 3) - 1) * (domLum < 95 ? 0.5 : 1);
-              px[o] = Math.max(0, Math.min(255, Math.round(lR + noise)));
-              px[o + 1] = Math.max(0, Math.min(255, Math.round(lG + noise)));
-              px[o + 2] = Math.max(0, Math.min(255, Math.round(lB + noise)));
-              px[o + 3] = 255;
-            } else if (cx > right) {
-              const noise = (((cx * 13 + cy * 7) % 3) - 1) * (domLum < 95 ? 0.5 : 1);
-              px[o] = Math.max(0, Math.min(255, Math.round(rR + noise)));
-              px[o + 1] = Math.max(0, Math.min(255, Math.round(rG + noise)));
-              px[o + 2] = Math.max(0, Math.min(255, Math.round(rB + noise)));
-              px[o + 3] = 255;
+            if (cx < left || cx > right) {
+              if (useTileFill) {
+                const to = ((cy % tileH) * tileW + (cx % tileW)) * 4;
+                px[o] = tileData[to];
+                px[o + 1] = tileData[to + 1];
+                px[o + 2] = tileData[to + 2];
+                px[o + 3] = 255;
+              } else {
+                const baseCol = cx < left ? [lR, lG, lB] : [rR, rG, rB];
+                const noise = (((cx * 13 + cy * 7) % 3) - 1) * (domLum < 95 ? 0.5 : 1);
+                px[o] = Math.max(0, Math.min(255, Math.round(baseCol[0] + noise)));
+                px[o + 1] = Math.max(0, Math.min(255, Math.round(baseCol[1] + noise)));
+                px[o + 2] = Math.max(0, Math.min(255, Math.round(baseCol[2] + noise)));
+                px[o + 3] = 255;
+              }
             } else {
               let gL = cx - 1;
               while (gL > left && px[row + gL * 4 + 3] < ALPHA_ON) gL--;
@@ -1963,6 +2899,12 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
                 gR <= W * 0.75;
               if (isNeckKeyhole) {
                 px[o + 3] = 0;
+              } else if (useTileFill) {
+                const to = ((cy % tileH) * tileW + (cx % tileW)) * 4;
+                px[o] = tileData[to];
+                px[o + 1] = tileData[to + 1];
+                px[o + 2] = tileData[to + 2];
+                px[o + 3] = 255;
               } else {
                 const winL1 = Math.max(left, gL - 2);
                 const winL0 = Math.max(left, winL1 - Math.min(10, Math.max(5, Math.floor(gapWidth * 0.16))));
@@ -2004,7 +2946,7 @@ export function fillTransparentCanvasMargins(canvas, dominantColor = '#FFFFFF', 
   }
 }
 
-export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FFFFFF', backSynthOptions = {} }) {
+export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FFFFFF', backSynthOptions = {}, fabricTile = null, topUvLayout = null }) {
   if (!frontCanvas || typeof document === 'undefined') return null;
   const W = frontCanvas.width;
   const H = frontCanvas.height;
@@ -2019,12 +2961,16 @@ export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FF
     // are preserved without front-photo bleed-through.
     ctx.drawImage(backCanvas, 0, 0, W, H);
   } else {
-    // Synthesize back fabric excluding front-only graphics, prints, pockets, zippers
-    const cleanBackCanvas = synthesizeBackFabricCanvas(frontCanvas, dominantColor, backSynthOptions);
+    // Synthesize back fabric excluding front-only graphics, prints, pockets, zippers, and buttons
+    const cleanBackCanvas = synthesizeBackFabricCanvas(frontCanvas, dominantColor, {
+      ...backSynthOptions,
+      fabricTile,
+      topUvLayout,
+    });
     ctx.drawImage(cleanBackCanvas, 0, 0);
   }
   // Fill transparent margins of the back canvas with clean edge fabric so UV boundaries never sample transparency
-  fillTransparentCanvasMargins(out, dominantColor, Boolean(backSynthOptions?.preserveSurface));
+  fillTransparentCanvasMargins(out, dominantColor, Boolean(backSynthOptions?.preserveSurface || fabricTile?.isPatterned), fabricTile);
 
   const tex = new THREE.CanvasTexture(out);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2717,6 +3663,18 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     solidV = 0.5;
   }
 
+  // Seamless repeating interior fabric tile (excludes buttons, pockets, cuffs, and outer edges):
+  // powers isotropic 3D sleeve & side-flank pattern continuity AND clean back-sheet detail inpainting.
+  let fabricTileResult = null;
+  try {
+    fabricTileResult = buildFabricTileTexture(cropCanvas, topUvLayout, dominantColor);
+  } catch {
+    fabricTileResult = null;
+  }
+  const fabricTile = fabricTileResult?.tile || null;
+  const fabricTileTexture = fabricTileResult?.texture || null;
+  const fabricTileMeta = fabricTileResult?.meta || null;
+
   // Back sheet texture: synthesize FIRST from the pristine un-padded cropCanvas
   // so margins are genuinely transparent and flank analysis never samples filled margin bands!
   let backTexture = null;
@@ -2726,6 +3684,8 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       backCanvas: null,
       dominantColor,
       backSynthOptions,
+      fabricTile,
+      topUvLayout,
     });
   } catch {
     backTexture = null;
@@ -2733,7 +3693,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
 
   // Gap-free variant for clothing shells:
   // Fills interior holes (armhole cutouts, inner wedges) and transparent margins
-  // with clean edge fabric color and weave noise. NEVER mirrors interior graphics into margins!
+  // with clean edge fabric color/repeating cloth tile. NEVER mirrors interior graphics into margins!
   let filledTexture = null;
   let fillCanvas = null;
   try {
@@ -2742,7 +3702,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     fillCanvas.height = effH;
     const fctx = fillCanvas.getContext('2d', { willReadFrequently: true });
     fctx.drawImage(cropCanvas, 0, 0);
-    fillTransparentCanvasMargins(fillCanvas, dominantColor, isMultiTonePattern);
+    fillTransparentCanvasMargins(fillCanvas, dominantColor, isMultiTonePattern || Boolean(fabricTile?.isPatterned), fabricTile);
 
     filledTexture = new THREE.CanvasTexture(fillCanvas);
     filledTexture.colorSpace = THREE.SRGBColorSpace;
@@ -2763,7 +3723,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   opaqueCanvas.height = effH;
   const opaqueCtx = opaqueCanvas.getContext('2d', { willReadFrequently: true });
   opaqueCtx.drawImage(cropCanvas, 0, 0);
-  fillTransparentCanvasMargins(opaqueCanvas, dominantColor, isMultiTonePattern);
+  fillTransparentCanvasMargins(opaqueCanvas, dominantColor, isMultiTonePattern || Boolean(fabricTile?.isPatterned), fabricTile);
   const opaqueTexture = new THREE.CanvasTexture(opaqueCanvas);
   opaqueTexture.colorSpace = THREE.SRGBColorSpace;
   opaqueTexture.wrapS = THREE.ClampToEdgeWrapping;
@@ -2804,6 +3764,8 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     backTexture,
     opaqueTexture,
     filledTexture,
+    fabricTileTexture,
+    fabricTileMeta,
     dominantColor,
     hasSleeves,
     aspect,
@@ -2843,6 +3805,8 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
     solidV: 0.5,
     topUvLayout: null,
     backTexture: null,
+    fabricTileTexture: null,
+    fabricTileMeta: null,
     backSource: null,
     sideProfile: null,
     ready: false,
@@ -5050,6 +6014,8 @@ export function GarmentMeshCore({
     beltLayout = null,
     shellMask = null,
     backTexture = null,
+    fabricTileTexture = null,
+    fabricTileMeta = null,
     backSource = null,
     sideProfile = null,
     ready: textureReady = false,
@@ -5148,6 +6114,11 @@ export function GarmentMeshCore({
     [rawSlot, shellMask, aspect, shellFit?.isSkirt, garment, garmentText]
   );
 
+  const fabricTileInfo = useMemo(() => {
+    if (!fabricTileMeta || !fabricTileTexture) return null;
+    return resolveFabricTileInfo({ fabricTileMeta, topUvLayout, shellFit, isMale, rawSlot });
+  }, [fabricTileMeta, fabricTileTexture, topUvLayout, shellFit, isMale, rawSlot]);
+
   // Build the appropriate 3D geometry matching this slot and garment type
   // (authored in the avatar's base, un-morphed coordinate space)
   const baseGeometry = useMemo(() => {
@@ -5188,10 +6159,11 @@ export function GarmentMeshCore({
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
         topUvLayout,
+        fabricTileInfo,
         getTorsoSlice,
         getLegSlice,
       });
-      if (topGeo && topUvLayout && (topUvLayout.left || topUvLayout.right) && topGeo.attributes?.uv) {
+      if (topGeo && topUvLayout && (topUvLayout.left || topUvLayout.right) && topGeo.attributes?.uv && !fabricTileInfo?.applyToSleeves) {
         remapTopTshirtSleeveUvs(topGeo.attributes.position, topGeo.attributes.uv, topUvLayout, topGeo);
       }
       return topGeo;
@@ -5224,6 +6196,7 @@ export function GarmentMeshCore({
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
         topUvLayout,
+        fabricTileInfo,
         getTorsoSlice,
         getLegSlice,
       });
@@ -5255,6 +6228,7 @@ export function GarmentMeshCore({
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
         topUvLayout,
+        fabricTileInfo,
         getTorsoSlice,
         getLegSlice,
       });
@@ -5360,7 +6334,7 @@ export function GarmentMeshCore({
       beltSpec,
       beltLayout,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, footwearSpec, shoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, shoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
@@ -5656,8 +6630,14 @@ export function GarmentMeshCore({
       color: resolvedBackMap ? '#FFFFFF' : fallbackCol,
       map: resolvedBackMap,
     });
-    return [frontMat, backMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset]);
+    const resolvedFabricTileMap = fabricTileTexture || resolvedBackMap || frontMap;
+    const fabricTileMat = new THREE.MeshStandardMaterial({
+      ...baseProps,
+      color: resolvedFabricTileMap ? '#FFFFFF' : fallbackCol,
+      map: resolvedFabricTileMap,
+    });
+    return [frontMat, backMat, fabricTileMat];
+  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset]);
 
   useEffect(() => {
     return () => {

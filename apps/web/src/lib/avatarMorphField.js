@@ -22,7 +22,18 @@ import { blendSleeveArmscyeNormals } from './garmentBuilder3D';
 
 const CELL = 0.05; // spatial hash cell size (metres)
 const K = 6; // neighbours per garment vertex
+const ENV_Y_STEP = 0.025; // 2.5 cm vertical slice height for morphed skin envelope & gravity drape
+const ENV_NY = 96; // covers y in [0.0, 2.40m]
+const ENV_NA = 48; // 7.5° angular sectors around body axis
+const MAX_ENVELOPE_CACHE = 12;
 const fieldCache = new WeakMap();
+
+function smoothstep(edge0, edge1, x) {
+  if (x <= edge0) return 0;
+  if (x >= edge1) return 1;
+  const t = (x - edge0) / Math.max(1e-6, edge1 - edge0);
+  return t * t * (3 - 2 * t);
+}
 
 // Packed 32-bit integer key for spatial hashing (avoids string allocation in hot loops)
 // Range: ix, iy, iz in [-512, 511]
@@ -42,14 +53,14 @@ export function buildAvatarMorphField(scene, options = {}) {
   }
   if (fieldCache.has(scene)) return fieldCache.get(scene);
   try {
-    return buildField(scene);
+    return buildField(scene, options?.isMale);
   } catch (err) {
     console.warn('Avatar morph field unavailable:', err);
     return null;
   }
 }
 
-function buildField(scene) {
+function buildField(scene, isMaleOpt) {
   scene.updateMatrixWorld?.(true);
   const positions = [];
   const targets = {}; // name -> number[] (flattened xyz displacement, aligned with positions)
@@ -99,6 +110,13 @@ function buildField(scene) {
   if (count === 0) return null;
 
   const basePositions = new Float32Array(positions);
+  let maxBaseY = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const by = basePositions[i * 3 + 1];
+    if (by > maxBaseY) maxBaseY = by;
+  }
+  const isMale = typeof isMaleOpt === 'boolean' ? isMaleOpt : maxBaseY > 1.73;
+
   const targetArrays = {};
   Object.entries(targets).forEach(([name, arr]) => {
     targetArrays[name] = new Float32Array(arr);
@@ -106,10 +124,13 @@ function buildField(scene) {
 
   const grid = new Map();
   const fullGrid = new Map();
+  const torsoIndicesArr = [];
+  const headCutY = isMale ? 1.50 : 1.44;
   for (let i = 0; i < count; i++) {
     const bx = basePositions[i * 3];
     const by = basePositions[i * 3 + 1];
     const bz = basePositions[i * 3 + 2];
+    const absX = Math.abs(bx);
     const key = cellKey(
       Math.floor(bx / CELL),
       Math.floor(by / CELL),
@@ -123,13 +144,20 @@ function buildField(scene) {
     }
     fullBucket.push(i);
 
-    // Exclude hanging upper arms, forearms, wrists, hands, and fingers
-    // from the primary torso/hip/leg grid so waist, pelvis, hip, thigh,
-    // skirt, dress hem, and pants garment vertices never inherit arm/hand morph weights.
-    const isArmVertex = (
-      (by >= 0.55 && by <= 1.05 && Math.abs(bx) > 0.198) ||
-      (by > 1.05 && by <= 1.38 && Math.abs(bx) > (0.165 + Math.max(0, 1.35 - by) * 0.28))
-    );
+    // Exclude hanging upper arms, forearms, wrists, hands, and fingers from the primary
+    // torso/hip/leg grid using exact anatomical X-gaps measured on avatar_{male,female}_1.glb
+    // so neither female elbows (y≈1.05..1.20) nor male outer deltoids (y≈1.33..1.44) leak in.
+    const isArmVertex = isMale
+      ? (
+          (by >= 0.55 && by <= 1.05 && absX > 0.205) ||
+          (by > 1.05 && by <= 1.32 && absX > (0.175 + Math.max(0, 1.30 - by) * 0.20)) ||
+          (by > 1.32 && by <= 1.44 && absX > 0.220)
+        )
+      : (
+          (by >= 0.55 && by <= 1.02 && absX > 0.200) ||
+          (by > 1.02 && by <= 1.22 && absX > (0.155 + Math.max(0, 1.20 - by) * 0.18)) ||
+          (by > 1.22 && by <= 1.38 && absX > 0.195)
+        );
     if (isArmVertex) {
       continue;
     }
@@ -139,9 +167,21 @@ function buildField(scene) {
       grid.set(key, bucket);
     }
     bucket.push(i);
+    if (by >= 0.05 && by <= headCutY) {
+      torsoIndicesArr.push(i);
+    }
   }
 
-  const field = { basePositions, targets: targetArrays, grid, fullGrid, count };
+  const field = {
+    basePositions,
+    targets: targetArrays,
+    grid,
+    fullGrid,
+    count,
+    isMale,
+    torsoIndices: new Int32Array(torsoIndicesArr),
+    envelopeCache: new Map(),
+  };
   fieldCache.set(scene, field);
   return field;
 }
@@ -216,10 +256,315 @@ function findNearest(field, x, y, z, includeArms = false) {
   return result;
 }
 
+function evalNearestDelta(field, active, x, y, z, includeArms) {
+  const nn = findNearest(field, x, y, z, includeArms);
+  if (nn.length === 0) return null;
+  let wSum = 0;
+  let ox = 0;
+  let oy = 0;
+  let oz = 0;
+  for (let n = 0; n < nn.length; n++) {
+    const { i, d2 } = nn[n];
+    const w = 1 / (d2 + 1e-6);
+    let dx = 0;
+    let dy = 0;
+    let dz = 0;
+    for (let t = 0; t < active.length; t++) {
+      const [name, inf] = active[t];
+      const arr = field.targets[name];
+      dx += inf * arr[i * 3];
+      dy += inf * arr[i * 3 + 1];
+      dz += inf * arr[i * 3 + 2];
+    }
+    ox += w * dx;
+    oy += w * dy;
+    oz += w * dz;
+    wSum += w;
+  }
+  return wSum > 0 ? [ox / wSum, oy / wSum, oz / wSum] : [0, 0, 0];
+}
+
+function sample1DTable(table, y, step, count) {
+  const f = y / step;
+  if (f <= 0) return table[0];
+  if (f >= count - 1) return table[count - 1];
+  const lo = Math.floor(f);
+  const hi = lo + 1;
+  const t = f - lo;
+  return table[lo] * (1 - t) + table[hi] * t;
+}
+
+function samplePolarGrid(grid, y, theta, yStep, nY, nA, conservativeMax = false) {
+  const fy = Math.max(0, Math.min(nY - 1.0001, y / yStep - 0.5));
+  const y0 = Math.floor(fy);
+  const y1 = Math.min(nY - 1, y0 + 1);
+  const ty = fy - y0;
+
+  let normA = ((theta + Math.PI) / (2 * Math.PI)) * nA - 0.5;
+  normA = ((normA % nA) + nA) % nA;
+  const a0 = Math.floor(normA) % nA;
+  const a1 = (a0 + 1) % nA;
+  const ta = normA - Math.floor(normA);
+
+  const r00 = grid[y0 * nA + a0];
+  const r01 = grid[y0 * nA + a1];
+  const r10 = grid[y1 * nA + a0];
+  const r11 = grid[y1 * nA + a1];
+  const r0 = r00 * (1 - ta) + r01 * ta;
+  const r1 = r10 * (1 - ta) + r11 * ta;
+  const bilin = r0 * (1 - ty) + r1 * ty;
+  if (!conservativeMax) return bilin;
+  const m4 = Math.max(r00, r01, r10, r11);
+  return Math.max(bilin, m4 * 0.995);
+}
+
+/**
+ * Computes and caches the morphed non-arm body's 1D vertical dy curve and
+ * 2D polar skin envelope (y x angle -> max skin radius). Shared across all
+ * garments worn on the same avatar morph state.
+ */
+function getMorphedBodyEnvelope(field, active) {
+  const key = active
+    .map(([name, w]) => `${name}:${Math.round(Number(w) * 10000)}`)
+    .sort()
+    .join('|');
+  const cached = field.envelopeCache?.get(key);
+  if (cached) return cached;
+
+  const { basePositions, targets, torsoIndices, isMale } = field;
+  const nTorso = torsoIndices ? torsoIndices.length : 0;
+
+  const legDySum = new Float32Array(ENV_NY);
+  const legDyCnt = new Uint32Array(ENV_NY);
+  const morphedPts = new Float32Array(nTorso * 3);
+  // Single fixed cylindrical axis inside the body across all heights so polar radii
+  // can be safely dilated and compared vertically without origin-shift artifacts.
+  const envCzRef = isMale ? 0.015 : 0.025;
+
+  for (let k = 0; k < nTorso; k++) {
+    const i = torsoIndices[k];
+    const i3 = i * 3;
+    const bx = basePositions[i3];
+    const by = basePositions[i3 + 1];
+    const bz = basePositions[i3 + 2];
+    let dx = 0;
+    let dy = 0;
+    let dz = 0;
+    for (let t = 0; t < active.length; t++) {
+      const [name, inf] = active[t];
+      const arr = targets[name];
+      dx += inf * arr[i3];
+      dy += inf * arr[i3 + 1];
+      dz += inf * arr[i3 + 2];
+    }
+    const mx = bx + dx;
+    const my = by + dy;
+    const mz = bz + dz;
+    morphedPts[k * 3] = mx;
+    morphedPts[k * 3 + 1] = my;
+    morphedPts[k * 3 + 2] = mz;
+
+    const bBin = Math.max(0, Math.min(ENV_NY - 1, Math.floor(by / ENV_Y_STEP)));
+    legDySum[bBin] += dy;
+    legDyCnt[bBin]++;
+  }
+
+  // 1. Build smooth 1D vertical dy table by base height y
+  const legDyTable = new Float32Array(ENV_NY);
+  const hasDy = new Uint8Array(ENV_NY);
+  for (let b = 0; b < ENV_NY; b++) {
+    if (legDyCnt[b] > 0) {
+      legDyTable[b] = legDySum[b] / legDyCnt[b];
+      hasDy[b] = 1;
+    }
+  }
+  fillAndSmooth1D(legDyTable, hasDy, 0);
+
+  // 2. Populate 2D morphed skin polar max-radius grid around fixed (0, envCzRef)
+  const rawMaxR = new Float32Array(ENV_NY * ENV_NA);
+  for (let k = 0; k < nTorso; k++) {
+    const mx = morphedPts[k * 3];
+    const my = morphedPts[k * 3 + 1];
+    const mz = morphedPts[k * 3 + 2];
+    const yBin = Math.max(0, Math.min(ENV_NY - 1, Math.floor(my / ENV_Y_STEP)));
+    const dz = mz - envCzRef;
+    const r = Math.hypot(mx, dz);
+    const theta = Math.atan2(mx, dz);
+    let aBin = Math.floor(((theta + Math.PI) / (2 * Math.PI)) * ENV_NA);
+    if (aBin < 0) aBin = 0;
+    else if (aBin >= ENV_NA) aBin = ENV_NA - 1;
+    const cell = yBin * ENV_NA + aBin;
+    if (r > rawMaxR[cell]) rawMaxR[cell] = r;
+  }
+
+  // Angularly fill gaps between sparse vertices on populated slices and dilate +/-1 sector
+  const envMaxR = new Float32Array(ENV_NY * ENV_NA);
+  for (let yBin = 0; yBin < ENV_NY; yBin++) {
+    const rowOff = yBin * ENV_NA;
+    for (let a = 0; a < ENV_NA; a++) {
+      const rC = rawMaxR[rowOff + a];
+      const rL = rawMaxR[rowOff + ((a - 1 + ENV_NA) % ENV_NA)];
+      const rR = rawMaxR[rowOff + ((a + 1) % ENV_NA)];
+      envMaxR[rowOff + a] = Math.max(rC, rL * 0.985, rR * 0.985);
+    }
+  }
+  // Vertical +/-1 slice dilation so triangle edges spanning between vertex rings never poke through
+  const dilatedR = new Float32Array(ENV_NY * ENV_NA);
+  for (let yBin = 0; yBin < ENV_NY; yBin++) {
+    const rowOff = yBin * ENV_NA;
+    const prevOff = Math.max(0, yBin - 1) * ENV_NA;
+    const nextOff = Math.min(ENV_NY - 1, yBin + 1) * ENV_NA;
+    for (let a = 0; a < ENV_NA; a++) {
+      dilatedR[rowOff + a] = Math.max(
+        envMaxR[rowOff + a],
+        envMaxR[prevOff + a] * 0.985,
+        envMaxR[nextOff + a] * 0.985
+      );
+    }
+  }
+
+  const baseShoulderY = isMale ? 1.44 : 1.38;
+  const baseCrotchY = isMale ? 0.86 : 0.82;
+  const baseHipCrestY = isMale ? 0.94 : 0.90;
+  const env = {
+    legDyTable,
+    envCzRef,
+    envMaxR: dilatedR,
+    yShoulderMorphed: baseShoulderY + sample1DTable(legDyTable, baseShoulderY, ENV_Y_STEP, ENV_NY),
+    yCrotchMorphed: baseCrotchY + sample1DTable(legDyTable, baseCrotchY, ENV_Y_STEP, ENV_NY),
+    yHipCrestMorphed: baseHipCrestY + sample1DTable(legDyTable, baseHipCrestY, ENV_Y_STEP, ENV_NY),
+  };
+
+  if (field.envelopeCache) {
+    if (field.envelopeCache.size >= MAX_ENVELOPE_CACHE) {
+      const oldestKey = field.envelopeCache.keys().next().value;
+      field.envelopeCache.delete(oldestKey);
+    }
+    field.envelopeCache.set(key, env);
+  }
+  return env;
+}
+
+function fillAndSmooth1D(arr, valid, fallback) {
+  const n = arr.length;
+  let firstValid = -1;
+  let lastValid = -1;
+  for (let i = 0; i < n; i++) {
+    if (valid[i]) {
+      if (firstValid < 0) firstValid = i;
+      lastValid = i;
+    }
+  }
+  if (firstValid < 0) {
+    arr.fill(fallback);
+    return;
+  }
+  for (let i = 0; i < firstValid; i++) arr[i] = arr[firstValid];
+  for (let i = lastValid + 1; i < n; i++) arr[i] = arr[lastValid];
+  let prev = firstValid;
+  for (let i = firstValid + 1; i <= lastValid; i++) {
+    if (valid[i]) {
+      if (i - prev > 1) {
+        for (let m = prev + 1; m < i; m++) {
+          const t = (m - prev) / (i - prev);
+          arr[m] = arr[prev] * (1 - t) + arr[i] * t;
+        }
+      }
+      prev = i;
+    }
+  }
+  const tmp = new Float32Array(n);
+  for (let pass = 0; pass < 2; pass++) {
+    tmp[0] = arr[0];
+    tmp[n - 1] = arr[n - 1];
+    for (let i = 1; i < n - 1; i++) {
+      tmp[i] = arr[i - 1] * 0.25 + arr[i] * 0.5 + arr[i + 1] * 0.25;
+    }
+    arr.set(tmp);
+  }
+}
+
+/**
+ * Welds vertex normals across coincident non-sleeve positions (e.g. split-UV Group 0/1/2
+ * seam boundaries including side-flank quads appended after sleeveEndVertCount, plus the
+ * back closure seam) so morphing never introduces a visible vertical shading crease.
+ */
+function weldCoincidentNormals(geometry, isArmFlag = null) {
+  const pos = geometry.attributes?.position;
+  const norm = geometry.attributes?.normal;
+  if (!pos || !norm) return;
+
+  const limit = pos.count;
+  const buckets = new Map();
+  for (let i = 0; i < limit; i++) {
+    if (isArmFlag && isArmFlag[i]) continue;
+    const kx = Math.round(pos.getX(i) * 2000);
+    const ky = Math.round(pos.getY(i) * 2000);
+    const kz = Math.round(pos.getZ(i) * 2000);
+    const key = `${kx},${ky},${kz}`;
+    let b = buckets.get(key);
+    if (!b) {
+      b = [];
+      buckets.set(key, b);
+    }
+    b.push(i);
+  }
+
+  for (const indices of buckets.values()) {
+    if (indices.length < 2) continue;
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
+    for (let k = 0; k < indices.length; k++) {
+      const idx = indices[k];
+      sx += norm.getX(idx);
+      sy += norm.getY(idx);
+      sz += norm.getZ(idx);
+    }
+    const len = Math.hypot(sx, sy, sz);
+    if (len > 1e-5) {
+      const nx = sx / len;
+      const ny = sy / len;
+      const nz = sz / len;
+      for (let k = 0; k < indices.length; k++) {
+        norm.setXYZ(indices[k], nx, ny, nz);
+      }
+    }
+  }
+  norm.needsUpdate = true;
+}
+
+/**
+ * After `blendSleeveArmscyeNormals` adjusts upper-torso armscye normals (`i < torsoVertCount`),
+ * copies those exact normals onto any coincident post-sleeve side-flank vertices (`k >= sleeveEndVertCount`)
+ * so Group 2 side flanks stay seamlessly shaded across both the vertical seam and the armscye.
+ */
+function syncPostSleeveSideNormals(geometry, torsoVertCount, sleeveEndVertCount) {
+  const pos = geometry.attributes?.position;
+  const norm = geometry.attributes?.normal;
+  if (!pos || !norm || !Number.isFinite(torsoVertCount) || !Number.isFinite(sleeveEndVertCount)) return;
+  if (sleeveEndVertCount >= pos.count) return;
+
+  const torsoNormals = new Map();
+  for (let i = 0; i < torsoVertCount; i++) {
+    const key = `${Math.round(pos.getX(i) * 2000)},${Math.round(pos.getY(i) * 2000)},${Math.round(pos.getZ(i) * 2000)}`;
+    if (!torsoNormals.has(key)) torsoNormals.set(key, i);
+  }
+  for (let k = sleeveEndVertCount; k < pos.count; k++) {
+    const key = `${Math.round(pos.getX(k) * 2000)},${Math.round(pos.getY(k) * 2000)},${Math.round(pos.getZ(k) * 2000)}`;
+    const ti = torsoNormals.get(key);
+    if (ti !== undefined) {
+      norm.setXYZ(k, norm.getX(ti), norm.getY(ti), norm.getZ(ti));
+    }
+  }
+  norm.needsUpdate = true;
+}
+
 /**
  * Returns a new geometry whose vertices carry the same morph displacement the
  * avatar body receives at the matching surface location, plus point-cloud
- * non-penetration safety clearance so avatar skin never pokes through.
+ * non-penetration safety clearance and natural gravity drape so avatar skin
+ * never pokes through and hip/posterior shelves never form.
  */
 export function applyAvatarMorphsToGeometry(geometry, field, influences, options = {}) {
   if (!geometry || !field) return geometry;
@@ -245,6 +590,12 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   const armRangeEnd = hasExplicitArmRange
     ? (Number.isFinite(armscyeMeta.sleeveEndVertCount) ? armscyeMeta.sleeveEndVertCount : pos.count)
     : 0;
+  const torsoVertLimit = hasExplicitArmRange ? armRangeStart : pos.count;
+  const isMaleField = typeof armscyeMeta?.isMale === 'boolean' ? armscyeMeta.isMale : Boolean(field.isMale);
+  const acromionX = Number.isFinite(armscyeMeta?.shoulderAcromionRx)
+    ? armscyeMeta.shoulderAcromionRx
+    : (isMaleField ? 0.205 : 0.175);
+
   const deformWeightAttr =
     out.attributes.deformWeight ||
     out.attributes._DEFORM_WEIGHT ||
@@ -254,6 +605,19 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   const waistInf = Math.max(0, Number(infObj.waist_thick) || 0);
   const hipsInf = Math.max(0, Number(infObj.hips_wide) || 0);
   const bustInf = Math.max(0, Number(infObj.busty) || 0);
+
+  let baseMinY = Infinity;
+  let baseMaxY = -Infinity;
+  for (let vi = 0; vi < torsoVertLimit; vi++) {
+    const by = pos.getY(vi);
+    if (by < baseMinY) baseMinY = by;
+    if (by > baseMaxY) baseMaxY = by;
+  }
+  const baseYSpan = baseMaxY - baseMinY;
+  const isFootwearOrLowOnly = exactLowerBody || baseMaxY < 0.48;
+  const bodyEnv = !isFootwearOrLowOnly && field.torsoIndices?.length > 0
+    ? getMorphedBodyEnvelope(field, active)
+    : null;
 
   // If geometry carries a `deformWeight` attribute (e.g. Belt_Buckle = 0, Belt_Strap = 1,
   // or Bag_Body = 0, Strap = 1), compute a single rigid anchor translation at the centroid of
@@ -271,22 +635,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     }
     if (rCount > 0) {
       cx /= rCount; cy /= rCount; cz /= rCount;
-      const nnR = findNearest(field, cx, cy, cz, includeArms);
-      let rwSum = 0, rox = 0, roy = 0, roz = 0;
-      for (let n = 0; n < nnR.length; n++) {
-        const { i, d2 } = nnR[n];
-        const w = 1 / (d2 + 1e-6);
-        let dx = 0, dy = 0, dz = 0;
-        for (let t = 0; t < active.length; t++) {
-          const [name, inf] = active[t];
-          const arr = field.targets[name];
-          dx += inf * arr[i * 3];
-          dy += inf * arr[i * 3 + 1];
-          dz += inf * arr[i * 3 + 2];
-        }
-        rox += w * dx; roy += w * dy; roz += w * dz; rwSum += w;
-      }
-      rigidAnchorDelta = rwSum > 0 ? [rox / rwSum, roy / rwSum, roz / rwSum] : [0, 0, 0];
+      rigidAnchorDelta = evalNearestDelta(field, active, cx, cy, cz, includeArms) || [0, 0, 0];
       if ((heavyInf > 0 || waistInf > 0 || hipsInf > 0) && cz > 0.065 && cy >= 0.45 && cy <= 1.45) {
         const minFrontPush = heavyInf * 0.028 + waistInf * 0.012 + hipsInf * 0.010;
         if (rigidAnchorDelta[2] < minFrontPush) rigidAnchorDelta[2] = minFrontPush;
@@ -294,6 +643,11 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     }
   }
 
+  // Reference hip crest strictly above the male gluteal-cleft dip at y=0.900
+  const yHipRef = isMaleField ? 0.94 : 0.90;
+  const isArmFlag = new Uint8Array(pos.count);
+
+  // ── Pass A: Smooth Base Morph Field Transfer ──
   for (let vi = 0; vi < pos.count; vi++) {
     const x = pos.getX(vi);
     const y = pos.getY(vi);
@@ -303,54 +657,67 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       pos.setXYZ(vi, x + rigidAnchorDelta[0], y + rigidAnchorDelta[1], z + rigidAnchorDelta[2]);
       continue;
     }
-    let isOuterArmVertex = false;
+
+    let armBlend = 0;
     if (includeArms) {
       if (hasExplicitArmRange) {
-        isOuterArmVertex = vi >= armRangeStart && vi < armRangeEnd && Math.abs(x) > 0.165;
-      } else {
-        isOuterArmVertex = Boolean(
-          y >= 0.72 &&
-          y <= 1.54 &&
-          Math.abs(x) > (y < 0.82 ? 0.31 : (0.156 + Math.max(0, 1.20 - y) * 0.38))
-        );
+        if (vi >= armRangeStart && vi < armRangeEnd) {
+          // C1-smooth transition from torso morph grid to arm morph grid across the deltoid
+          // so sleeve armscye vertices at |x| <= acromionX match the torso with 0.0 mm shear.
+          armBlend = smoothstep(acromionX - 0.015, acromionX + 0.055, Math.abs(x));
+          isArmFlag[vi] = 1;
+        }
+      } else if (y >= 0.72 && y <= 1.54) {
+        const armThreshX = y < 0.82 ? 0.31 : (0.156 + Math.max(0, 1.20 - y) * 0.38);
+        armBlend = smoothstep(armThreshX - 0.02, armThreshX + 0.04, Math.abs(x));
+        if (armBlend > 0.25) isArmFlag[vi] = 1;
       }
     }
-    const yHipLine = 0.90;
-    const useExactLegOrFoot = exactLowerBody || y < 0.44;
-    const lookupY = (isOuterArmVertex || useExactLegOrFoot) ? y : (y < yHipLine ? yHipLine : y);
-    // For non-arm or lower-body vertices below the hip line:
-    // - Fitted trousers and footwear (useExactLegOrFoot) query the exact leg/ankle/foot height y (clamped to |x| <= 0.22m).
-    // - Flared open-air hems (skirts, dresses, coats) query the smooth pelvis/hip envelope (|x| <= 0.185m at yHipLine).
-    const maxBodyXAtHip = useExactLegOrFoot ? 0.220 : 0.185;
-    const lookupX = (!includeArms || !isOuterArmVertex) && y < yHipLine
-      ? Math.max(-maxBodyXAtHip, Math.min(maxBodyXAtHip, x))
-      : x;
-    const nn = findNearest(field, lookupX, lookupY, z, isOuterArmVertex);
-    if (nn.length === 0) continue;
 
-    let wSum = 0;
-    let ox = 0, oy = 0, oz = 0;
+    let dxFinal = 0;
+    let dyFinal = 0;
+    let dzFinal = 0;
 
-    for (let n = 0; n < nn.length; n++) {
-      const { i, d2 } = nn[n];
-      const w = 1 / (d2 + 1e-6);
-      let dx = 0, dy = 0, dz = 0;
-      for (let t = 0; t < active.length; t++) {
-        const [name, inf] = active[t];
-        const arr = field.targets[name];
-        dx += inf * arr[i * 3];
-        dy += inf * arr[i * 3 + 1];
-        dz += inf * arr[i * 3 + 2];
+    if (armBlend >= 1 - 1e-4) {
+      const dArm = evalNearestDelta(field, active, x, y, z, true);
+      if (!dArm) continue;
+      [dxFinal, dyFinal, dzFinal] = dArm;
+    } else if (armBlend > 1e-4) {
+      const dTorso = evalNearestDelta(field, active, x, y, z, false);
+      const dArm = evalNearestDelta(field, active, x, y, z, true);
+      if (!dTorso && !dArm) continue;
+      const tD = dTorso || dArm;
+      const aD = dArm || dTorso;
+      dxFinal = tD[0] * (1 - armBlend) + aD[0] * armBlend;
+      dyFinal = tD[1] * (1 - armBlend) + aD[1] * armBlend;
+      dzFinal = tD[2] * (1 - armBlend) + aD[2] * armBlend;
+    } else {
+      let lookupX = x;
+      let lookupY = y;
+      let belowHipW = 0;
+      if (isFootwearOrLowOnly) {
+        if (y < yHipRef) {
+          lookupX = Math.max(-0.220, Math.min(0.220, x));
+        }
+      } else if (y < yHipRef + 0.04) {
+        // C1-smooth transition across the hip crest into open-air skirt/dress/coat drape
+        // (eliminates both the y=0.90 shelf kink and the y=0.44 hem discontinuity).
+        belowHipW = 1 - smoothstep(yHipRef - 0.04, yHipRef + 0.04, y);
+        lookupY = y * (1 - belowHipW) + yHipRef * belowHipW;
+        const clampedX = Math.max(-0.185, Math.min(0.185, x));
+        lookupX = x * (1 - belowHipW) + clampedX * belowHipW;
       }
-      ox += w * dx;
-      oy += w * dy;
-      oz += w * dz;
-      wSum += w;
-    }
 
-    let dxFinal = wSum > 0 ? ox / wSum : 0;
-    let dyFinal = wSum > 0 ? oy / wSum : 0;
-    let dzFinal = wSum > 0 ? oz / wSum : 0;
+      const dTorso = evalNearestDelta(field, active, lookupX, lookupY, z, false);
+      if (!dTorso) continue;
+      [dxFinal, dyFinal, dzFinal] = dTorso;
+
+      // Track true vertical leg length scaling (tall/short/legs_long/legs_short) smoothly below hip
+      if (belowHipW > 0 && bodyEnv) {
+        const legDy = sample1DTable(bodyEnv.legDyTable, y, ENV_Y_STEP, ENV_NY);
+        dyFinal = dyFinal * (1 - belowHipW) + legDy * belowHipW;
+      }
+    }
 
     // Smooth interior weight: strictly 0 near the side seam (z in [-0.025, +0.045]) so front and back
     // sheets never detach at the hip/thigh seam while still protecting anterolateral curves.
@@ -359,7 +726,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     const frontWeight = frontRamp * frontRamp * (3 - 2 * frontRamp);
     const backWeight = backRamp * backRamp * (3 - 2 * backRamp);
 
-    // Guarantee full envelope clearance when body-mass expansion morphs are active
+    // Guarantee baseline envelope clearance when body-mass expansion morphs are active
     if ((heavyInf > 0 || waistInf > 0 || hipsInf > 0 || bustInf > 0) && y >= 0.45 && y <= 1.45) {
       if (frontWeight > 0) {
         const minFrontPush = (heavyInf * 0.028 + waistInf * 0.012 + hipsInf * 0.010 + (y >= 1.12 && y <= 1.35 ? bustInf * 0.018 : 0)) * frontWeight;
@@ -376,12 +743,202 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       dzFinal = rigidAnchorDelta[2] * (1 - dWeight) + dzFinal * dWeight;
     }
 
-    const finalZ = z + dzFinal;
-
-    pos.setXYZ(vi, x + dxFinal, y + dyFinal, finalZ);
+    pos.setXYZ(vi, x + dxFinal, y + dyFinal, z + dzFinal);
   }
+
+  // ── Pass B: Real Morphed-Avatar Polar Skin Envelope Clearance ──
+  // Guarantees zero belly, hip, thigh, knee, or calf skin poke-through across every morph state.
+  const applyTorsoEnvelope = Boolean(
+    bodyEnv &&
+    !isFootwearOrLowOnly &&
+    !deformWeightAttr &&
+    !options?.rigidAnchor &&
+    baseYSpan > 0.25
+  );
+  if (applyTorsoEnvelope) {
+    const optClear = Number.isFinite(options?.minClearance) ? options.minClearance : 0;
+    const cz = bodyEnv.envCzRef;
+    for (let vi = 0; vi < pos.count; vi++) {
+      if (isArmFlag[vi]) continue;
+      const mx = pos.getX(vi);
+      const my = pos.getY(vi);
+      const mz = pos.getZ(vi);
+      const neckFade = 1 - smoothstep(bodyEnv.yShoulderMorphed + 0.015, bodyEnv.yShoulderMorphed + 0.065, my);
+      if (neckFade <= 0.01) continue;
+
+      const dz = mz - cz;
+      const r = Math.hypot(mx, dz);
+      if (r < 1e-4) continue;
+
+      const theta = Math.atan2(mx, dz);
+      const skinR = samplePolarGrid(bodyEnv.envMaxR, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
+      if (skinR <= 0.02) continue;
+
+      const baseClear = my < bodyEnv.yCrotchMorphed ? 0.014 : 0.010;
+      const reqR = skinR + Math.max(baseClear, optClear);
+      if (r < reqR) {
+        const nextR = r + (reqR - r) * neckFade;
+        const scale = nextR / r;
+        pos.setXYZ(vi, mx * scale, my, cz + dz * scale);
+      }
+    }
+  }
+
+  // ── Pass C: Monotonic Gravity Drape Below Waist/Hip Crest ──
+  // Prevents hanging garments (Sherwanis, Kurtas, straight dresses, robes, coats, A-line skirts)
+  // from pinching inward or forming a horizontal shelf beneath the belly, hips, or buttocks.
+  // Sweeps vertically WITHIN each angular sector (never interpolating across empty arcs) so
+  // front belly or side widths can never bleed onto the back.
+  const silhouetteShape = geometry.userData?.silhouetteShape || 'straight';
+  const applyGravityDrape = Boolean(
+    applyTorsoEnvelope &&
+    silhouetteShape !== 'mermaid' &&
+    baseMinY < (isMaleField ? 0.84 : 0.80) &&
+    baseMaxY > (isMaleField ? 0.96 : 0.92)
+  );
+  if (applyGravityDrape) {
+    const isPencil = silhouetteShape === 'pencil';
+    const czAnchor = bodyEnv.envCzRef;
+    const yCrestTop = bodyEnv.yHipCrestMorphed + 0.18;
+    const DRAPE_NA = 36; // 10° angular sectors so every 40-col ring populates every sector
+
+    let morphedMinY = Infinity;
+    for (let vi = 0; vi < pos.count; vi++) {
+      if (isArmFlag[vi]) continue;
+      const my = pos.getY(vi);
+      if (my < morphedMinY) morphedMinY = my;
+    }
+
+    const topBin = Math.min(ENV_NY - 1, Math.ceil(yCrestTop / ENV_Y_STEP));
+    const botBin = Math.max(0, Math.floor(morphedMinY / ENV_Y_STEP));
+    if (topBin > botBin) {
+      const sectorPts = Array.from({ length: DRAPE_NA }, () => []);
+      for (let vi = 0; vi < pos.count; vi++) {
+        if (isArmFlag[vi]) continue;
+        const my = pos.getY(vi);
+        if (my > yCrestTop + 0.06) continue;
+        const mx = pos.getX(vi);
+        const dz = pos.getZ(vi) - czAnchor;
+        const r = Math.hypot(mx, dz);
+        if (r < 1e-4) continue;
+        const theta = Math.atan2(mx, dz);
+        let aBin = Math.floor(((theta + Math.PI) / (2 * Math.PI)) * DRAPE_NA);
+        aBin = ((aBin % DRAPE_NA) + DRAPE_NA) % DRAPE_NA;
+        sectorPts[aBin].push([my, r]);
+      }
+
+      const maxSlopeByAngle = new Float32Array(DRAPE_NA);
+      for (let a = 0; a < DRAPE_NA; a++) {
+        const theta = -Math.PI + ((a + 0.5) / DRAPE_NA) * 2 * Math.PI;
+        const cosT = Math.cos(theta);
+        if (isPencil) {
+          maxSlopeByAngle[a] = 0.15;
+        } else if (cosT <= 0) {
+          // Sides (cosT = 0): strict vertical plumb line (0.00); back (cosT = -1): max 2.5mm per 10cm
+          maxSlopeByAngle[a] = 0.025 * (-cosT);
+        } else {
+          // Front belly (cosT = +1): smooth natural drape (max 14mm per 10cm, zero shelf)
+          maxSlopeByAngle[a] = 0.14 * cosT;
+        }
+      }
+
+      const drapeFloor = new Float32Array(ENV_NY * DRAPE_NA);
+      const hasSector = new Uint8Array(DRAPE_NA);
+
+      for (let a = 0; a < DRAPE_NA; a++) {
+        const pts = sectorPts[a];
+        if (pts.length === 0) continue;
+        hasSector[a] = 1;
+        // Sort descending by height y within this single angular sector
+        pts.sort((p1, p2) => p2[0] - p1[0]);
+
+        // Sample sector's raw radius profile on ENV_Y_STEP grid via 1D vertical interpolation
+        const slope = maxSlopeByAngle[a];
+        let carried = 0;
+        let ptr = 0;
+        for (let yBin = topBin; yBin >= botBin; yBin--) {
+          const ySample = (yBin + 0.5) * ENV_Y_STEP;
+          while (ptr < pts.length - 1 && pts[ptr + 1][0] >= ySample) {
+            ptr++;
+          }
+          let rawR;
+          if (ySample >= pts[0][0]) {
+            rawR = pts[0][1];
+          } else if (ySample <= pts[pts.length - 1][0]) {
+            rawR = pts[pts.length - 1][1];
+          } else {
+            const pHi = pts[ptr];
+            const pLo = pts[Math.min(pts.length - 1, ptr + 1)];
+            const span = Math.max(1e-5, pHi[0] - pLo[0]);
+            const t = Math.max(0, Math.min(1, (pHi[0] - ySample) / span));
+            rawR = pHi[1] * (1 - t) + pLo[1] * t;
+          }
+          if (yBin === topBin) {
+            carried = rawR;
+          } else {
+            carried = Math.max(rawR, carried - ENV_Y_STEP * slope);
+          }
+          drapeFloor[yBin * DRAPE_NA + a] = carried;
+        }
+      }
+
+      // Fill any unpopulated angular sector strictly from its immediate populated neighbors
+      for (let a = 0; a < DRAPE_NA; a++) {
+        if (hasSector[a]) continue;
+        let left = (a - 1 + DRAPE_NA) % DRAPE_NA;
+        let right = (a + 1) % DRAPE_NA;
+        let dL = 1;
+        let dR = 1;
+        while (!hasSector[left] && dL < DRAPE_NA) { left = (left - 1 + DRAPE_NA) % DRAPE_NA; dL++; }
+        while (!hasSector[right] && dR < DRAPE_NA) { right = (right + 1) % DRAPE_NA; dR++; }
+        if (hasSector[left] && hasSector[right]) {
+          const t = dL / (dL + dR);
+          for (let yBin = botBin; yBin <= topBin; yBin++) {
+            drapeFloor[yBin * DRAPE_NA + a] =
+              drapeFloor[yBin * DRAPE_NA + left] * (1 - t) +
+              drapeFloor[yBin * DRAPE_NA + right] * t;
+          }
+        }
+      }
+
+      // Gentle circular angular smoothing so neighboring sectors transition smoothly
+      const smoothFloor = new Float32Array(drapeFloor);
+      for (let yBin = botBin; yBin <= topBin; yBin++) {
+        const rowOff = yBin * DRAPE_NA;
+        for (let a = 0; a < DRAPE_NA; a++) {
+          const rL = drapeFloor[rowOff + ((a - 1 + DRAPE_NA) % DRAPE_NA)];
+          const rC = drapeFloor[rowOff + a];
+          const rR = drapeFloor[rowOff + ((a + 1) % DRAPE_NA)];
+          smoothFloor[rowOff + a] = Math.max(rC, rL * 0.15 + rC * 0.70 + rR * 0.15);
+        }
+      }
+
+      // Apply gravity drape envelope to all non-arm torso/skirt/side-flank vertices below yCrestTop
+      for (let vi = 0; vi < pos.count; vi++) {
+        if (isArmFlag[vi]) continue;
+        const my = pos.getY(vi);
+        if (my >= yCrestTop) continue;
+        const fade = 1 - smoothstep(yCrestTop - 0.04, yCrestTop, my);
+        if (fade <= 0.01) continue;
+        const mx = pos.getX(vi);
+        const dz = pos.getZ(vi) - czAnchor;
+        const r = Math.hypot(mx, dz);
+        if (r < 1e-4) continue;
+        const theta = Math.atan2(mx, dz);
+        const targetR = samplePolarGrid(smoothFloor, my, theta, ENV_Y_STEP, ENV_NY, DRAPE_NA, false);
+        if (r < targetR) {
+          const nextR = r + (targetR - r) * fade;
+          const scale = nextR / r;
+          pos.setXYZ(vi, mx * scale, my, czAnchor + dz * scale);
+        }
+      }
+    }
+  }
+
   pos.needsUpdate = true;
   out.computeVertexNormals();
+  // Weld split-UV seam normals across all non-sleeve torso/side-flank vertices (Group 0/1/2)
+  weldCoincidentNormals(out, isArmFlag);
   if (armscyeMeta) {
     blendSleeveArmscyeNormals(out, armscyeMeta.torsoVertCount, {
       isMale: armscyeMeta.isMale,
@@ -389,6 +946,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       yShoulder: armscyeMeta.yShoulder,
       endVertCount: armscyeMeta.sleeveEndVertCount,
     });
+    syncPostSleeveSideNormals(out, armscyeMeta.torsoVertCount, armscyeMeta.sleeveEndVertCount);
   }
   out.computeBoundingSphere();
   return out;

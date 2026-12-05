@@ -46,23 +46,15 @@ jest.mock('@/lib/garmentTemplatesCatalog', () => ({
   isHoodedGarment: () => false,
 }));
 
-jest.mock('@/lib/garmentSilhouette', () => ({
-  analyzeGarmentFit: () => ({ fit: 'regular' }),
-  buildSilhouetteShell: () => null,
-  chooseGridResolution: () => ({ nx: 32, ny: 32 }),
-  resampleAlphaMask: () => null,
-  extractRowRuns: () => [],
-  isConsistentView: () => true,
-  classifyGroupView: () => 'front',
-  extractSideProfile: () => null,
-  synthesizeBackFabricData: () => null,
-  resolveBottomLength: () => null,
-}));
+import { synthesizeBackFabricData } from '@/lib/garmentSilhouette';
 
 import {
   fillTransparentCanvasMargins,
   healCutoutDetailNotches,
   extractTopPhotoUvLayout,
+  detectFrontPlacketCenter,
+  extractSeamlessFabricTile,
+  resolveFabricTileInfo,
   remapTopTshirtSleeveUvs,
   detectSleeveStyle,
   resolveShellFit,
@@ -436,5 +428,256 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
     expect(layout.uTorsoL).toBeLessThanOrEqual(0.32);
     expect(layout.uTorsoR).toBeGreaterThanOrEqual(0.68);
     expect(layout.uTorsoR).toBeLessThanOrEqual(0.75);
+  });
+
+  test('detectFrontPlacketCenter & extractTopPhotoUvLayout center off-center button plackets and resist merged sleeves & polka dots', () => {
+    const w = 240;
+    const h = 320;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const setPx = (x, y, r, g, b, a = 255) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const o = (y * w + x) * 4;
+      rgba[o] = r; rgba[o + 1] = g; rgba[o + 2] = b; rgba[o + 3] = a;
+    };
+    const drawDiamondBrocade = (x, y) => {
+      const p = 14;
+      const dx = Math.abs((x % p) - p / 2);
+      const dy = Math.abs((y % p) - p / 2);
+      const onDiamond = Math.abs(dx + dy - p / 2) <= 1.3;
+      if (onDiamond) setPx(x, y, 88, 138, 212, 255);
+      else setPx(x, y, 18, 38, 92, 255);
+    };
+
+    // Trunk [62..178] (midpoint = 120 = 0.50), with left hanging sleeve merged near upper-mid [20..62]
+    // and detached right hanging sleeve [190..220], lower straight skirt [62..178] from y=210..308.
+    for (let y = 16; y <= 308; y++) {
+      for (let x = 62; x <= 178; x++) drawDiamondBrocade(x, y);
+    }
+    // Left hanging sleeve touching trunk (merged 2-run rows from y=70..195)
+    for (let y = 30; y <= 195; y++) {
+      for (let x = 22; x <= 62; x++) drawDiamondBrocade(x, y);
+    }
+    // Right hanging sleeve separated by underarm gap [179..191]
+    for (let y = 30; y <= 195; y++) {
+      for (let x = 192; x <= 220; x++) drawDiamondBrocade(x, y);
+    }
+
+    // 6 bright white circular front buttons shifted RIGHT of silhouette midpoint at x = 134 (u = 0.5583)
+    const btnX = 134;
+    for (const btnY of [58, 92, 126, 160, 194, 228]) {
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          if (dx * dx + dy * dy <= 16) setPx(btnX + dx, btnY + dy, 244, 246, 250, 255);
+        }
+      }
+    }
+    // Dark breast pocket on upper-right chest (must NOT confuse button detector)
+    for (let y = 70; y <= 84; y++) {
+      for (let x = 152; x <= 168; x++) setPx(x, y, 8, 12, 20, 255);
+    }
+
+    const layout = extractTopPhotoUvLayout(rgba, w, h);
+    expect(layout).not.toBeNull();
+    // Lower-hem disambiguation keeps uTorsoL near the true trunk (~0.26), not pulled out to merged left sleeve (0.09)
+    expect(layout.uTorsoL).toBeGreaterThanOrEqual(0.23);
+    expect(layout.uTorsoR).toBeLessThanOrEqual(0.77);
+    // Button placket detector locks dead-center onto x=134 (u=0.5583)
+    expect(layout.placketDetected).toBe(true);
+    expect(layout.uTorsoCenter).toBeCloseTo(btnX / w, 2);
+    expect(layout.uTorsoHalf).toBeGreaterThanOrEqual(0.12);
+    // Inset front-face span stays cleanly inside outer trunk borders (keeps outer-edge cuff/stripe artifacts off Group 0)
+    expect(layout.uTorsoCenter - layout.uTorsoHalf).toBeGreaterThanOrEqual(layout.uTorsoL + 0.02);
+    expect(layout.uTorsoCenter + layout.uTorsoHalf).toBeLessThanOrEqual(layout.uTorsoR - 0.02);
+
+    // Double-breasted guard: two symmetric button columns at x=98 and x=142 -> midpoint x=120 (u=0.50)
+    const dbRgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 16; y <= 300; y++) {
+      for (let x = 60; x <= 180; x++) {
+        const o = (y * w + x) * 4;
+        dbRgba[o] = 24; dbRgba[o + 1] = 36; dbRgba[o + 2] = 72; dbRgba[o + 3] = 255;
+      }
+    }
+    for (const bx of [98, 142]) {
+      for (const by of [72, 118, 164, 210]) {
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const o = ((by + dy) * w + (bx + dx)) * 4;
+            dbRgba[o] = 242; dbRgba[o + 1] = 242; dbRgba[o + 2] = 246; dbRgba[o + 3] = 255;
+          }
+        }
+      }
+    }
+    const dbPlacket = detectFrontPlacketCenter(dbRgba, w, h, 0.25, 0.75);
+    expect(dbPlacket).not.toBeNull();
+    expect(dbPlacket.doubleBreasted).toBe(true);
+    expect(dbPlacket.uCenter).toBeCloseTo(0.50, 2);
+
+    // Polka-dot guard: 5 vertical columns of white dots across trunk must NOT falsely trigger placket detection
+    const dotRgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 16; y <= 300; y++) {
+      for (let x = 60; x <= 180; x++) {
+        const o = (y * w + x) * 4;
+        dotRgba[o] = 24; dotRgba[o + 1] = 36; dotRgba[o + 2] = 72; dotRgba[o + 3] = 255;
+      }
+    }
+    for (const bx of [76, 98, 120, 142, 164]) {
+      for (const by of [60, 100, 140, 180, 220]) {
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const o = ((by + dy) * w + (bx + dx)) * 4;
+            dotRgba[o] = 242; dotRgba[o + 1] = 242; dotRgba[o + 2] = 246; dotRgba[o + 3] = 255;
+          }
+        }
+      }
+    }
+    expect(detectFrontPlacketCenter(dotRgba, w, h, 0.25, 0.75)).toBeNull();
+  });
+
+  test('extractSeamlessFabricTile, synthesizeBackFabricData, and fillTransparentCanvasMargins preserve crisp diamond brocade while eliminating buttons, dark pockets, and right-side white-stripe edge artifacts', () => {
+    const w = 240;
+    const h = 320;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const setPx = (x, y, r, g, b, a = 255) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const o = (y * w + x) * 4;
+      rgba[o] = r; rgba[o + 1] = g; rgba[o + 2] = b; rgba[o + 3] = a;
+    };
+    const drawDiamond = (x, y) => {
+      const p = 14;
+      const dx = Math.abs((x % p) - p / 2);
+      const dy = Math.abs((y % p) - p / 2);
+      const onDiamond = Math.abs(dx + dy - p / 2) <= 1.3;
+      if (onDiamond) setPx(x, y, 88, 138, 212, 255);
+      else setPx(x, y, 18, 38, 92, 255);
+    };
+
+    // Trunk [60..180] + sleeves [16..46] & [194..224]
+    for (let y = 16; y <= 308; y++) {
+      for (let x = 60; x <= 180; x++) drawDiamond(x, y);
+    }
+    for (let y = 30; y <= 190; y++) {
+      for (let x = 16; x <= 46; x++) drawDiamond(x, y);
+      for (let x = 194; x <= 224; x++) drawDiamond(x, y);
+    }
+    // 6 white center buttons at x = 120
+    for (const btnY of [58, 92, 126, 160, 194, 228]) {
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          if (dx * dx + dy * dy <= 16) setPx(120 + dx, btnY + dy, 245, 247, 252, 255);
+        }
+      }
+    }
+    // Dark chest pocket at [142..172] x [72..92] matching real Sherwani dark navy/black pocket [12, 16, 28]
+    for (let y = 72; y <= 92; y++) {
+      for (let x = 142; x <= 172; x++) setPx(x, y, 12, 16, 28, 255);
+    }
+    // Foreign right-side dark patch with horizontal white stripe at [168..180] x [215..238] (Issue #8)
+    for (let y = 215; y <= 238; y++) {
+      for (let x = 168; x <= 180; x++) {
+        const isStripe = y >= 225 && y <= 228;
+        setPx(x, y, isStripe ? 248 : 8, isStripe ? 248 : 10, isStripe ? 250 : 16, 255);
+      }
+    }
+
+    const layout = extractTopPhotoUvLayout(rgba, w, h);
+    expect(layout).not.toBeNull();
+
+    const tile = extractSeamlessFabricTile(rgba, w, h, { topUvLayout: layout, dominantColor: '#19326e' });
+    expect(tile).not.toBeNull();
+    expect(tile.width).toBeGreaterThanOrEqual(14);
+    expect(tile.height).toBeGreaterThanOrEqual(14);
+    expect(tile.isPatterned).toBe(true);
+    expect(tile.hasUniformFabric).toBe(true);
+    expect(tile.tileU).toBeCloseTo(tile.width / w, 4);
+    expect(tile.tileV).toBeCloseTo(tile.height / h, 4);
+
+    // 1. Tile preserves diamond brocade contrast (both navy and light-blue diamond pixels present)
+    //    while excluding ALL white button/stripe pixels and ALL black pocket pixels!
+    let navyPx = 0;
+    let diamondPx = 0;
+    let maxLum = 0;
+    let minLum = 255;
+    for (let p = 0; p < tile.width * tile.height; p++) {
+      const o = p * 4;
+      const lum = 0.299 * tile.data[o] + 0.587 * tile.data[o + 1] + 0.114 * tile.data[o + 2];
+      if (lum > maxLum) maxLum = lum;
+      if (lum < minLum) minLum = lum;
+      if (lum < 58) navyPx++;
+      if (lum > 105) diamondPx++;
+    }
+    expect(navyPx).toBeGreaterThan(20);
+    expect(diamondPx).toBeGreaterThan(20);
+    expect(maxLum).toBeLessThan(195); // Zero white buttons or white edge stripes!
+    expect(minLum).toBeGreaterThan(18); // Zero black pocket / dark foreign box!
+
+    // 2. Seamless wrap continuity across horizontal & vertical tile borders
+    let seamDiffX = 0;
+    for (let y = 0; y < tile.height; y++) {
+      const oL = (y * tile.width) * 4;
+      const oR = (y * tile.width + tile.width - 1) * 4;
+      seamDiffX += Math.abs(tile.data[oL] - tile.data[oR]) + Math.abs(tile.data[oL + 1] - tile.data[oR + 1]) + Math.abs(tile.data[oL + 2] - tile.data[oR + 2]);
+    }
+    expect(seamDiffX / (tile.height * 3)).toBeLessThan(28);
+
+    // 3. resolveFabricTileInfo enables isotropic tiling on Sherwani sleeves/sides,
+    //    but disables sleeve tiling on striped Adidas T-shirts (hasBand = true)
+    const sherwaniTileInfo = resolveFabricTileInfo({
+      fabricTileMeta: { tileU: tile.tileU, tileV: tile.tileV, hasUniformFabric: tile.hasUniformFabric, isPatterned: tile.isPatterned },
+      topUvLayout: layout,
+      shellFit: { yTop: 1.515, yBottom: 0.50 },
+      isMale: true,
+      rawSlot: 'dress',
+    });
+    expect(sherwaniTileInfo.enabled).toBe(true);
+    expect(sherwaniTileInfo.applyToSides).toBe(true);
+    expect(sherwaniTileInfo.applyToSleeves).toBe(true);
+
+    const adidasTileInfo = resolveFabricTileInfo({
+      fabricTileMeta: { tileU: tile.tileU, tileV: tile.tileV, hasUniformFabric: true, isPatterned: false },
+      topUvLayout: { ...layout, left: { hasBand: true }, right: { hasBand: true } },
+      shellFit: { yTop: 1.515, yBottom: 0.96 },
+      isMale: true,
+      rawSlot: 'top',
+    });
+    expect(adidasTileInfo.applyToSleeves).toBe(false);
+
+    // 4. Back synthesis with fabricTile strips white center buttons, dark chest pocket, AND right-side white-stripe patch
+    const backData = new Uint8ClampedArray(rgba);
+    synthesizeBackFabricData(backData, w, h, tile);
+    // White button at (120, 126) removed
+    const btnO = (126 * w + 120) * 4;
+    expect(0.299 * backData[btnO] + 0.587 * backData[btnO + 1] + 0.114 * backData[btnO + 2]).toBeLessThan(165);
+    // Dark chest pocket at (156, 79) removed (restored to blue brocade, not near-black)
+    const pktO = (79 * w + 156) * 4;
+    expect(backData[pktO + 2]).toBeGreaterThan(60);
+    // Foreign right-side white stripe at (174, 226) removed
+    const strO = (226 * w + 174) * 4;
+    expect(0.299 * backData[strO] + 0.587 * backData[strO + 1] + 0.114 * backData[strO + 2]).toBeLessThan(165);
+
+    // 5. fillTransparentCanvasMargins with fabricTile fills underarm bay with crisp patterned brocade (not flat streaks)
+    const marginCopy = new Uint8ClampedArray(rgba);
+    let writtenMargin = null;
+    const fakeCanvas = {
+      width: w,
+      height: h,
+      getContext: () => ({
+        getImageData: () => ({ data: marginCopy }),
+        putImageData: (imgData) => { writtenMargin = imgData.data; },
+      }),
+    };
+    fillTransparentCanvasMargins(fakeCanvas, '#19326e', true, tile);
+    expect(writtenMargin).not.toBeNull();
+    let bayBright = 0;
+    let bayDark = 0;
+    for (let y = 90; y <= 140; y++) {
+      for (let x = 48; x <= 58; x++) {
+        const o = (y * w + x) * 4;
+        const lum = 0.299 * writtenMargin[o] + 0.587 * writtenMargin[o + 1] + 0.114 * writtenMargin[o + 2];
+        if (lum > 100) bayBright++;
+        if (lum < 58) bayDark++;
+      }
+    }
+    expect(bayBright).toBeGreaterThan(15);
+    expect(bayDark).toBeGreaterThan(30);
   });
 });
