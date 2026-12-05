@@ -448,7 +448,9 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garmentText: 'tailored blazer jacket',
     });
     femaleBlazer.computeBoundingBox();
-    expect(femaleBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.465);
+    // Tailored blazer torso shoulder anchor stays at 1.460 while its standing back collar rises ~2.7cm above yoke
+    expect(femaleBlazer.userData.yTop).toBeLessThanOrEqual(1.465);
+    expect(femaleBlazer.boundingBox.max.y).toBeLessThanOrEqual(1.495);
 
     for (const label of [
       'strapless evening gown',
@@ -676,7 +678,8 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       for (let i = 0; i < 12 * 45; i++) {
         torsoUpperPts.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
       }
-      for (let i = nTorso; i < pos.count; i++) {
+      const nSleeveEnd = geo.userData?.armscyeMeta?.sleeveEndVertCount || pos.count;
+      for (let i = nTorso; i < nSleeveEnd; i++) {
         const vx = pos.getX(i);
         const vy = pos.getY(i);
         const vz = pos.getZ(i);
@@ -1513,12 +1516,23 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       });
 
       expect(untuckedShirt.userData.hasStandingCollar).toBe(true);
+      expect(untuckedShirt.userData.hasCollarLapels).toBe(true);
       expect(untuckedShirt.userData.isTucked).toBe(false);
-      // Standing collar rises around the neck above yTop (1.52 M / 1.46 F)
-      expect(untuckedShirt.boundingBox.max.y).toBeGreaterThanOrEqual(isMale ? 1.555 : 1.490);
+      // Open-front standing collar rises cleanly around the back/sides of the neck without looking like a turtleneck
+      expect(untuckedShirt.boundingBox.max.y).toBeGreaterThanOrEqual(isMale ? 1.540 : 1.480);
+      expect(untuckedShirt.boundingBox.max.y).toBeLessThanOrEqual(isMale ? 1.565 : 1.505);
+
+      // Verify genuine open front V-neck (center-front torso midline dips below yTop - 0.025, never a closed turtleneck)
+      const pos = untuckedShirt.attributes.position;
+      let maxFrontCenterY = -Infinity;
+      for (let i = 0; i < 29 * 45; i++) {
+        if (Math.abs(pos.getX(i)) < 0.012 && pos.getZ(i) > 0.04) {
+          maxFrontCenterY = Math.max(maxFrontCenterY, pos.getY(i));
+        }
+      }
+      expect(maxFrontCenterY).toBeLessThanOrEqual((isMale ? 1.520 : 1.460) - 0.025);
 
       // Verify smooth untucked gravity drape across waist & pelvis (no inward pinch or step notch)
-      const pos = untuckedShirt.attributes.position;
       const nx = 44;
       const ny = 28;
       const rings = [];
@@ -1564,7 +1578,32 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(tuckedShirt.userData.yBottom).toBeGreaterThanOrEqual(isMale ? 1.05 : 1.02);
     }
 
-    // 3. Crew-neck T-shirt must NOT generate a standing shirt collar
+    // 3. Polo shirt & tailored suit blazer also build 3D collar lapels (with deeper open V-neck on polo)
+    const whitePolo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 0.42,
+      aspect: 1.05,
+      garment: { title: 'White Navy-Trim Polo Shirt', category: 'Top' },
+      garmentText: 'White Navy-Trim Polo Shirt',
+    });
+    expect(whitePolo.userData.hasStandingCollar).toBe(true);
+    expect(whitePolo.userData.hasCollarLapels).toBe(true);
+
+    const suitBlazer = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      aspect: 0.92,
+      garment: { title: 'Light Grey Slim Fit Tailored Blazer', category: 'Outerwear' },
+      garmentText: 'Light Grey Slim Fit Tailored Blazer',
+    });
+    expect(suitBlazer.userData.hasStandingCollar).toBe(true);
+    expect(suitBlazer.userData.hasCollarLapels).toBe(true);
+
+    // 4. Crew-neck T-shirt must NOT generate a standing shirt collar or lapels
     const crewTee = createRealisticTopGeometry({
       isMale: true,
       isOuterwear: false,
@@ -1575,6 +1614,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garmentText: 'Black Crew Neck T-Shirt',
     });
     expect(crewTee.userData.hasStandingCollar).toBe(false);
+    expect(crewTee.userData.hasCollarLapels).toBe(false);
     expect(crewTee.boundingBox.max.y).toBeLessThanOrEqual(1.535);
   });
 });
