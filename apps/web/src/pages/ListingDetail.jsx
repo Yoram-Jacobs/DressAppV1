@@ -41,9 +41,9 @@ import { useAuth } from '@/lib/auth';
 import { PayPalCheckoutButton } from '@/lib/paypal';
 import PricingBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
+import { formatCurrency } from '@/lib/currency';
 
-const fmt = (cents, cur = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format((cents || 0) / 100);
+const fmt = (cents, cur = 'USD') => formatCurrency(cents, cur);
 
 export default function ListingDetail() {
   const { t } = useTranslation();

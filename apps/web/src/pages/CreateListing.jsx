@@ -13,8 +13,8 @@ import { api } from '@/lib/api';
 import { bestImageUrl } from '@/lib/itemImage';
 import PricingBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
-const fmt = (cents, cur = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format((cents || 0) / 100);
+import { formatCurrency } from '@/lib/currency';
+const fmt = (cents, cur = 'USD') => formatCurrency(cents, cur);
 
 /**
  * Build a starter listing description from the closet item's analysis.

@@ -302,11 +302,9 @@ const fileToBase64 = async (file, maxSide = 1280, quality = 0.8) => {
   });
 };
 
-const fmtCents = (cents, cur = "USD") =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: cur || "USD",
-  }).format((cents || 0) / 100);
+import { formatCurrency } from "@/lib/currency";
+
+const fmtCents = (cents, cur = "USD") => formatCurrency(cents, cur);
 
 const blankFields = () => ({
   name: "",

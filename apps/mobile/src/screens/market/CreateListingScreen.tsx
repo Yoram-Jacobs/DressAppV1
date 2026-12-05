@@ -76,12 +76,14 @@ export function CreateListingScreen() {
     setSubmitting(true);
     try {
       const priceCents = price ? Math.round(parseFloat(price) * 100) : 0;
+      const curMatch = String(currency || 'USD').trim().toUpperCase().match(/\b[A-Z]{3}\b/);
+      const safeCurrency = curMatch ? curMatch[0] : 'USD';
       await (api as any).createListing({
         item_id: selectedItemId,
         title: title.trim(),
         listing_type: listingType,
         price_cents: priceCents,
-        currency,
+        currency: safeCurrency,
         description: description.trim() || undefined,
         location: location.trim() || undefined,
       });

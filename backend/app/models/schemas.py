@@ -9,7 +9,9 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Literal, List
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.services.canonical import canonicalize_currency
 
 
 def _now_iso() -> str:
@@ -302,6 +304,11 @@ class RetailMetadata(BaseModel):
     currency: str = "USD"
     availability: Literal["in_stock", "low", "out_of_stock"] = "in_stock"
 
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _normalize_currency(cls, v: Any) -> str:
+        return canonicalize_currency(v, default="USD") or "USD"
+
 
 class ClosetItem(BaseDoc):
     user_id: str
@@ -437,6 +444,11 @@ class ClosetItem(BaseDoc):
     # --- Gradual Engagement Onboarding Starter Capsule ---
     is_starter_capsule: bool = False
 
+    @field_validator("currency", "purchase_currency", mode="before")
+    @classmethod
+    def _normalize_currency(cls, v: Any) -> str:
+        return canonicalize_currency(v, default="USD") or "USD"
+
 
 # ----------------- The Eyes: analyzer response payload -----------------
 class GarmentAnalysis(BaseModel):
@@ -487,6 +499,11 @@ class FinancialMetadata(BaseModel):
     stripe_processing_fee_percent: float = 2.9
     stripe_processing_fee_fixed_cents: int = 30
     estimated_seller_net_cents: int
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _normalize_currency(cls, v: Any) -> str:
+        return canonicalize_currency(v, default="USD") or "USD"
 
 
 class Listing(BaseDoc):

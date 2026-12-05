@@ -1291,10 +1291,19 @@ export function ItemDetailScreen() {
               </Text>
               <Text style={[styles.statValueCurrency, { color: colors.foreground }]}>
                 {priceUnits > 0
-                  ? new Intl.NumberFormat(i18n.language || 'en-US', {
-                      style: 'currency',
-                      currency: form.currency || 'USD',
-                    }).format(costPerWear)
+                  ? (() => {
+                      const rawCur = String(form.currency || 'USD').trim().toUpperCase();
+                      const match = rawCur.match(/\b[A-Z]{3}\b/);
+                      const safeCur = match ? match[0] : 'USD';
+                      try {
+                        return new Intl.NumberFormat(i18n.language || 'en-US', {
+                          style: 'currency',
+                          currency: safeCur,
+                        }).format(costPerWear);
+                      } catch {
+                        return `${costPerWear.toFixed(2)} ${safeCur}`;
+                      }
+                    })()
                   : '—'}
               </Text>
             </View>

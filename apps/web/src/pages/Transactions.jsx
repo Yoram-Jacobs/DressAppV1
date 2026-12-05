@@ -45,12 +45,10 @@ import { toast } from 'sonner';
 import PrivacyBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 import ReceiptIllustration from '../assets/img/receipt.png';
+import { formatCurrency } from '@/lib/currency';
 
 
-const fmt = (cents, cur = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD' }).format(
-    (cents || 0) / 100,
-  );
+const fmt = (cents, cur = 'USD') => formatCurrency(cents, cur);
 
 const STATUS_TONE = {
   pending: 'bg-amber-100 text-amber-900 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900',

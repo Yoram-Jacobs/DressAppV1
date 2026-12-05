@@ -83,6 +83,7 @@ import { useOutfitStore } from '@/lib/useOutfitStore';
 import { closetStore } from '@/lib/closetStore';
 import { workStore } from '@/lib/workStore';
 import { bestImageUrl, resolveMediaUrl, getStoredViewPreference, setStoredViewPreference } from '@/lib/itemImage';
+import { formatCurrency } from '@/lib/currency';
 import {
   labelForCategory,
   FIT_OPTIONS,
@@ -2067,8 +2068,10 @@ export default function ItemDetail() {
                     <div className="space-y-1">
                       <div className="text-[12px] font-semibold text-text-brand">{t('itemDetail.stats.costPerWear', { defaultValue: 'Cost per Wear' })}</div>
                       <div className="text-[18px] font-bold text-primary-brand">
-                        {new Intl.NumberFormat(i18n.language, { style: 'currency', currency: item.currency || 'USD' }).format(
-                          ((item.price_cents || 0) / 100) / (item.wear_count || 1)
+                        {formatCurrency(
+                          ((item.price_cents || 0) / 100) / (item.wear_count || 1),
+                          item.currency || 'USD',
+                          { locale: i18n.language, amountIsUnits: true },
                         )}
                       </div>
                     </div>

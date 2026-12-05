@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services.canonical import canonicalize_category
+from app.services.canonical import canonicalize_category, canonicalize_currency
 from app.services.upload_manager import UploadManager
 
 from app.db.database import get_db
@@ -149,6 +149,13 @@ def _sanitize_listing_browse_doc(doc: dict[str, Any]) -> dict[str, Any]:
         if not doc.get("images") and best_img:
             doc["images"] = [best_img]
 
+    if isinstance(doc.get("financial_metadata"), dict):
+        doc["financial_metadata"]["currency"] = (
+            canonicalize_currency(doc["financial_metadata"].get("currency"), default="USD") or "USD"
+        )
+    if doc.get("currency") is not None:
+        doc["currency"] = canonicalize_currency(doc.get("currency"), default="USD") or "USD"
+
     return doc
 
 
@@ -183,6 +190,11 @@ class CreateListingIn(BaseModel):
     @classmethod
     def _normalize_category(cls, v: Any) -> str:
         return canonicalize_category(v, default="Top") or "Top"
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _normalize_currency(cls, v: Any) -> str:
+        return canonicalize_currency(v, default="USD") or "USD"
 
 
 class UpdateListingIn(BaseModel):

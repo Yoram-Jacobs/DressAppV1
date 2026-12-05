@@ -9,7 +9,7 @@ from typing import Any, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services.canonical import canonicalize_category
+from app.services.canonical import canonicalize_category, canonicalize_currency
 
 from app.models.schemas import (
     DressCode,
@@ -203,6 +203,11 @@ class CreateItemIn(BaseModel):
     def _normalize_category(cls, v: Any) -> str:
         return canonicalize_category(v, default="Top") or "Top"
 
+    @field_validator("currency", "purchase_currency", mode="before")
+    @classmethod
+    def _normalize_currencies(cls, v: Any) -> str:
+        return canonicalize_currency(v, default="USD") or "USD"
+
 
 class UpdateItemIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -266,6 +271,13 @@ class UpdateItemIn(BaseModel):
         if v is None:
             return None
         return canonicalize_category(v)
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _normalize_optional_currency(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        return canonicalize_currency(v, default="USD")
 
 
 

@@ -24,10 +24,8 @@ import { useAdminStore, adminStore } from '@/lib/adminStore';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import PrivacyBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
-const fmtCents = (cents, cur = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD' }).format(
-    (cents || 0) / 100
-  );
+import { formatCurrency } from '@/lib/currency';
+const fmtCents = (cents, cur = 'USD') => formatCurrency(cents, cur);
 const fmtNum = (n) => new Intl.NumberFormat('en-US').format(n || 0);
 const PROVIDER_TONE = {
   ok: 'bg-emerald-100 text-emerald-900 border-emerald-200',

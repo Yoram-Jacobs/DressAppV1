@@ -18,6 +18,7 @@ from app.models.schemas import (
 )
 from app.services import repos
 from app.services.auth import get_current_user
+from app.services.canonical import canonicalize_currency
 from app.services.fees import compute_fees
 from app.services.fashion_clip import fashion_clip_service
 from app.services.image_compression import (
@@ -1002,12 +1003,12 @@ async def update_item(
     chosen_mode = "swap"  # safe default
     chosen_price_cents = 0
 
-    chosen_currency = (
+    chosen_currency = canonicalize_currency(
         patch.get("currency")
         or updated.get("currency")
-        or (prior or {}).get("currency")
-        or "USD"
-    )
+        or (prior or {}).get("currency"),
+        default="USD",
+    ) or "USD"
 
     if target_intent in _MARKETPLACE_INTENTS or target_source == "Shared":
         open_listing = True

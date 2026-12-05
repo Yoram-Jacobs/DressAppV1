@@ -25,10 +25,8 @@ import {
 import { api } from '@/lib/api';
 
 import { useTranslation } from 'react-i18next';
-const fmt = (cents, cur = 'USD') =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: cur }).format(
-    (cents || 0) / 100,
-  );
+import { formatCurrency } from '@/lib/currency';
+const fmt = (cents, cur = 'USD') => formatCurrency(cents, cur);
 
 const STATUS_COPY = {
   accepted: {

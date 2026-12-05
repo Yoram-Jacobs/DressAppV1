@@ -35,10 +35,8 @@ import { toast } from "sonner";
 import market5 from "@/assets/img/market5.webp";
 import ClosetBanner from "../assets/img/inner6.webp";
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
-const fmt = (cents, cur = "USD") =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: cur }).format(
-    (cents || 0) / 100,
-  );
+import { formatCurrency } from '@/lib/currency';
+const fmt = (cents, cur = "USD") => formatCurrency(cents, cur);
 
 // Status → color/icon mapping shared by the inline transactions table
 // (mirrors the standalone Transactions page styling so both surfaces
@@ -596,7 +594,7 @@ export default function Marketplace() {
                               </h4>
                               {((Array.isArray(l.tags) && l.tags.length > 0) || (Array.isArray(l.cultural_tags) && l.cultural_tags.length > 0)) && (
                                 <div className="flex flex-wrap gap-1 mt-1 mb-2">
-                                  {(l.tags || []).slice(0, 3).map((tag, idx) => (
+                                  {(Array.isArray(l.tags) ? l.tags : []).slice(0, 3).map((tag, idx) => (
                                     <span
                                       key={`tag-${idx}`}
                                       className="inline-flex items-center text-[9px] px-1.5 py-0.5 rounded-full bg-stone-100 text-stone-600 font-medium"
@@ -604,7 +602,7 @@ export default function Marketplace() {
                                       #{tag}
                                     </span>
                                   ))}
-                                  {(l.cultural_tags || []).slice(0, 2).map((ctag, idx) => (
+                                  {(Array.isArray(l.cultural_tags) ? l.cultural_tags : []).slice(0, 2).map((ctag, idx) => (
                                     <span
                                       key={`ctag-${idx}`}
                                       className="inline-flex items-center text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium"
@@ -612,9 +610,9 @@ export default function Marketplace() {
                                       #{ctag}
                                     </span>
                                   ))}
-                                  {((l.tags?.length || 0) + (l.cultural_tags?.length || 0) > 5) && (
+                                  {((Array.isArray(l.tags) ? l.tags.length : 0) + (Array.isArray(l.cultural_tags) ? l.cultural_tags.length : 0) > 5) && (
                                     <span className="text-[9px] text-stone-400 self-center">
-                                      +{((l.tags?.length || 0) + (l.cultural_tags?.length || 0)) - 5}
+                                      +{((Array.isArray(l.tags) ? l.tags.length : 0) + (Array.isArray(l.cultural_tags) ? l.cultural_tags.length : 0)) - 5}
                                     </span>
                                   )}
                                 </div>
@@ -1145,7 +1143,7 @@ function InlineTransactions() {
                           <Receipt className="h-4 w-4 text-primary-brand" />
                         </span>
                         <span className="font-bold text-sm">
-                          #{tx.listing_id.slice(0, 8)}
+                          #{String(tx.listing_id || tx.id || '').slice(0, 8)}
                         </span>
                       </div>
                     </td>
@@ -1161,11 +1159,13 @@ function InlineTransactions() {
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
                       <span className="text-xs font-bold text-text-brand">
-                        {new Date(tx.created_at).toLocaleDateString(undefined, {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {tx.created_at
+                          ? new Date(tx.created_at).toLocaleDateString(undefined, {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })
+                          : "—"}
                       </span>
                     </td>
                     <td className="px-4 py-4 text-right">
