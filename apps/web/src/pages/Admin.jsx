@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,6 +15,7 @@ import {
   RefreshCcw, Users as UsersIcon, ShoppingBag, Receipt, Activity, Sparkles,
   Settings, KeyRound, AlertTriangle, CheckCircle2, ShieldCheck, ShieldOff,
   Play, Search, ArrowUp, TrendingUp, Zap, Clock, Filter, UserCheck, ArrowRight,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, campaignApi } from '@/lib/api';
@@ -39,6 +40,138 @@ const tone = (errorRate) => {
   if (errorRate < 0.2) return 'warn';
   return 'bad';
 };
+function AdminTableScroll({ children }) {
+  const { t } = useTranslation();
+  const scrollRef = useRef(null);
+  const topScrollRef = useRef(null);
+  const syncingRef = useRef(null);
+  const [scrollState, setScrollState] = useState({
+    overflows: false,
+    canLeft: false,
+    canRight: false,
+    scrollWidth: 0,
+  });
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const overflows = el.scrollWidth > el.clientWidth + 2;
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      const pos = Math.abs(el.scrollLeft);
+      const isRtl = getComputedStyle(el).direction === 'rtl';
+      const canStart = pos > 2;
+      const canEnd = pos < maxScroll - 2;
+      setScrollState((prev) => {
+        const next = {
+          overflows,
+          canLeft: isRtl ? canEnd : canStart,
+          canRight: isRtl ? canStart : canEnd,
+          scrollWidth: el.scrollWidth,
+        };
+        if (
+          prev.overflows === next.overflows &&
+          prev.canLeft === next.canLeft &&
+          prev.canRight === next.canRight &&
+          prev.scrollWidth === next.scrollWidth
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    };
+
+    update();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    if (ro) {
+      ro.observe(el);
+      const inner = el.firstElementChild;
+      if (inner) {
+        ro.observe(inner);
+        if (inner.firstElementChild) ro.observe(inner.firstElementChild);
+      }
+    }
+    el.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+
+    return () => {
+      if (ro) ro.disconnect();
+      el.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [children]);
+
+  const handleMainScroll = () => {
+    if (syncingRef.current === 'top') return;
+    syncingRef.current = 'main';
+    if (topScrollRef.current && scrollRef.current) {
+      topScrollRef.current.scrollLeft = scrollRef.current.scrollLeft;
+    }
+    requestAnimationFrame(() => {
+      if (syncingRef.current === 'main') syncingRef.current = null;
+    });
+  };
+
+  const handleTopScroll = () => {
+    if (syncingRef.current === 'main') return;
+    syncingRef.current = 'top';
+    if (scrollRef.current && topScrollRef.current) {
+      scrollRef.current.scrollLeft = topScrollRef.current.scrollLeft;
+    }
+    requestAnimationFrame(() => {
+      if (syncingRef.current === 'top') syncingRef.current = null;
+    });
+  };
+
+  const scrollByAmount = (delta) => {
+    scrollRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="rounded-[12px] border border-border overflow-hidden bg-white">
+      {scrollState.overflows && (
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-shadow/60 border-b border-border">
+          <button
+            type="button"
+            onClick={() => scrollByAmount(-240)}
+            disabled={!scrollState.canLeft}
+            aria-label={t('common.scrollLeft', { defaultValue: 'Scroll left' })}
+            className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-md border border-border bg-white text-text-brand hover:bg-primary-shadow disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+          <div
+            ref={topScrollRef}
+            onScroll={handleTopScroll}
+            className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden"
+            style={{ scrollbarWidth: 'auto', height: '14px' }}
+            aria-hidden="true"
+          >
+            <div style={{ width: `${scrollState.scrollWidth}px`, height: '1px' }} />
+          </div>
+          <button
+            type="button"
+            onClick={() => scrollByAmount(240)}
+            disabled={!scrollState.canRight}
+            aria-label={t('common.scrollRight', { defaultValue: 'Scroll right' })}
+            className="h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-md border border-border bg-white text-text-brand hover:bg-primary-shadow disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      <div
+        ref={scrollRef}
+        onScroll={handleMainScroll}
+        className="w-full max-h-[70vh] overflow-auto touch-pan-x touch-pan-y"
+        style={{ scrollbarWidth: 'auto', WebkitOverflowScrolling: 'touch' }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
 export default function Admin() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -104,14 +237,14 @@ export default function Admin() {
           </div>
         </div>
       </PageHeroBanner>
-      <section className="bg-accent-beige px-[40px] py-[40px] max-[991px]:px-[15px] max-[991px]:py-[30px]
+      <section className="min-w-0 bg-accent-beige px-[40px] py-[40px] max-[991px]:px-[15px] max-[991px]:py-[30px]
             max-[767px]:px-[15px] max-[767px]:py-[30px]
             max-[480px]:px-[15px] max-[480px]:py-[30px]" data-testid="admin-page">
         <ExploreBackButton />
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full min-w-0">
           <TabsList
             className="
-            inline-flex flex-wrap h-auto w-fit
+            inline-flex flex-wrap h-auto w-fit max-w-full
             bg-white rounded-full p-1.5 gap-1
             border border-border shadow-sm mb-5 max-[480px]:rounded-[12px]
           "
@@ -217,15 +350,15 @@ export default function Admin() {
               {t('admin.funnelTitle', { defaultValue: 'Funnel & Conversion' })}
             </TabsTrigger>
           </TabsList>
-          <TabsContent value="overview" className=""><OverviewSection /></TabsContent>
-          <TabsContent value="funnel" className=""><FunnelSection /></TabsContent>
-          <TabsContent value="providers" className=""><ProvidersSection /></TabsContent>
-          <TabsContent value="trends" className=""><TrendScoutSection /></TabsContent>
-          <TabsContent value="users" className=""><UsersSection /></TabsContent>
-          <TabsContent value="listings" className=""><ListingsSection /></TabsContent>
-          <TabsContent value="transactions" className=""><TransactionsSection /></TabsContent>
-          <TabsContent value="system" className=""><SystemSection /></TabsContent>
-          <TabsContent value="campaigns" className=""><CampaignQueueTab /></TabsContent>
+          <TabsContent value="overview" className="min-w-0"><OverviewSection /></TabsContent>
+          <TabsContent value="funnel" className="min-w-0"><FunnelSection /></TabsContent>
+          <TabsContent value="providers" className="min-w-0"><ProvidersSection /></TabsContent>
+          <TabsContent value="trends" className="min-w-0"><TrendScoutSection /></TabsContent>
+          <TabsContent value="users" className="min-w-0"><UsersSection /></TabsContent>
+          <TabsContent value="listings" className="min-w-0"><ListingsSection /></TabsContent>
+          <TabsContent value="transactions" className="min-w-0"><TransactionsSection /></TabsContent>
+          <TabsContent value="system" className="min-w-0"><SystemSection /></TabsContent>
+          <TabsContent value="campaigns" className="min-w-0"><CampaignQueueTab /></TabsContent>
         </Tabs>
       </section>
     </>
@@ -522,9 +655,9 @@ function ProvidersInline({ summary }) {
 function ProviderTable({ rows }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-[12px] border border-border overflow-hidden overflow-x-auto">
+    <AdminTableScroll>
       <Table data-testid="admin-providers-table" wrapperClassName="overflow-visible">
-        <TableHeader>
+        <TableHeader className="sticky top-0 z-10 bg-white">
           <TableRow className="bg-primary-shadow border-b border-border hover:bg-primary-shadow">
             <TableHead className="bg-primary-shadow backdrop-blur z-10 text-[12px] font-bold uppercase tracking-wide text-text-brand">
               {t('pages.admin.provider')}
@@ -582,7 +715,7 @@ function ProviderTable({ rows }) {
           ))}
         </TableBody>
       </Table>
-    </div>
+    </AdminTableScroll>
   );
 }
 // -------------------- Providers --------------------
@@ -748,8 +881,8 @@ function UsersSection() {
     <div className="space-y-4">
       <Card className="bg-white border border-border shadow-sm rounded-[12px]">
         <CardContent className="p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="relative flex-1 max-w-md">
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <div className="relative flex-1 min-w-[180px] max-w-md">
               <Search className="h-4 w-4 absolute start-3 top-[15px] text-text-brand" />
               <Input
                 placeholder={t('pages.admin.search_by_email_or_display')}
@@ -765,9 +898,9 @@ function UsersSection() {
             </Button>
             <span className="text-[14px] text-dark-brand ms-auto font-semibold">{t('pages.admin.total_count', { count: total, defaultValue: '{{count}} total' })}</span>
           </div>
-          <div className="rounded-[12px] border border-border overflow-hidden overflow-x-auto">
+          <AdminTableScroll>
             <Table data-testid="admin-users-table" wrapperClassName="overflow-visible">
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-white">
                 <TableRow className="bg-primary-shadow border-b border-border hover:bg-primary-shadow">
                   <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand">
                     {t('auth.email', { defaultValue: 'Email' })}
@@ -895,7 +1028,7 @@ function UsersSection() {
                 })}
               </TableBody>
             </Table>
-          </div>
+          </AdminTableScroll>
         </CardContent>
       </Card>
     </div>
@@ -945,9 +1078,9 @@ function ListingsSection() {
       </div>
       <Card className="bg-white border border-border shadow-sm rounded-[12px]">
         <CardContent className="p-5">
-          <div className="rounded-[12px] border border-border overflow-hidden overflow-x-auto">
+          <AdminTableScroll>
             <Table data-testid="admin-listings-table" wrapperClassName="overflow-visible">
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-white">
                 <TableRow className="bg-primary-shadow border-b border-border hover:bg-primary-shadow">
                   <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand">
                     {t('pages.admin.listing')}
@@ -1016,7 +1149,7 @@ function ListingsSection() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </AdminTableScroll>
         </CardContent>
       </Card>
     </div>
@@ -1084,9 +1217,9 @@ function TransactionsSection() {
       </div>
       <Card className="rounded-[12px] bg-white border border-border shadow-sm">
         <CardContent className="p-5">
-          <div className="rounded-[12px] border border-border overflow-hidden overflow-x-auto">
+          <AdminTableScroll>
             <Table data-testid="admin-transactions-table" wrapperClassName="overflow-visible">
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-white">
                 <TableRow className="bg-primary-shadow border-b border-border hover:bg-primary-shadow">
                   <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand w-[200px]">
                     {t('pages.admin.tx')}
@@ -1140,7 +1273,7 @@ function TransactionsSection() {
                 })}
               </TableBody>
             </Table>
-          </div>
+          </AdminTableScroll>
         </CardContent>
       </Card>
     </div>
@@ -1259,7 +1392,7 @@ function CampaignQueueTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {['pending_approval', 'all'].map((s) => (
           <Button
             key={s}
@@ -1275,9 +1408,9 @@ function CampaignQueueTab() {
       </div>
       <Card className="rounded-[12px] bg-white border border-border shadow-sm">
         <CardContent className="p-5">
-          <div className="rounded-[12px] border border-border overflow-hidden overflow-x-auto">
+          <AdminTableScroll>
             <Table data-testid="admin-campaigns-table" wrapperClassName="overflow-visible">
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-white">
                 <TableRow className="bg-primary-shadow border-b border-border hover:bg-primary-shadow">
                   <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand">
                     {t('campaigns.admin.cover', { defaultValue: 'Cover' })}
@@ -1353,7 +1486,7 @@ function CampaignQueueTab() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </AdminTableScroll>
         </CardContent>
       </Card>
       <Dialog open={!!rejectId} onOpenChange={(o) => !o && setRejectId(null)}>

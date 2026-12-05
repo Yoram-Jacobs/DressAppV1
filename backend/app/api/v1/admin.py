@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.db.database import get_db
 from app.services import provider_activity
-from app.services.auth import require_admin, sanitize_user_doc
+from app.services.auth import require_admin, resolve_user_ai_model, sanitize_user_doc
 from app.services.trend_scout import latest_trend_cards, run_trend_scout
 
 logger = logging.getLogger(__name__)
@@ -297,7 +297,7 @@ async def list_users(
 
         # add AI configuration and billing fields
         ai_config = doc.get("ai_configuration") or {}
-        doc["selected_model"] = ai_config.get("selected_model") or "gemini-3.5-flash"
+        doc["selected_model"] = resolve_user_ai_model(doc)
         doc["credits_quota"] = ai_config.get("current_credits", 1000)
         doc["credits_used"] = ai_config.get("credits_used_this_month", 0)
         doc["dressapp_fee"] = doc["credits_used"] * 0.005

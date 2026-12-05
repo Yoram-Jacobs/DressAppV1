@@ -130,10 +130,17 @@ EYES_DEFAULT_MODEL = "Eyes v1"
 
 
 def default_ai_configuration() -> dict[str, Any]:
+    from app.config import settings
+
+    default_model = (
+        getattr(settings, "FREE_STYLIST_MODEL", None)
+        or getattr(settings, "DEFAULT_STYLIST_MODEL", None)
+        or "gemini-3.5-flash-lite"
+    )
     return {
         "provider_mode": "dressapp",
         "selected_provider": "dressapp",
-        "selected_model": EYES_DEFAULT_MODEL,
+        "selected_model": default_model,
         "custom_keys": {},
         "current_credits": 1000,
         "credits_used_this_month": 0,
