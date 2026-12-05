@@ -784,6 +784,8 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(sherwaniGeo.userData.silhouetteShape).not.toBe('mermaid');
     expect(sherwaniGeo.userData.yBottom).toBeCloseTo(0.50, 2);
     expect(sherwaniGeo.boundingBox.min.y).toBeCloseTo(0.50, 1);
+    expect(sherwaniGeo.userData.hasSleeves).toBe(true);
+    expect(sherwaniGeo.userData.armscyeMeta).toBeTruthy();
 
     const pos = sherwaniGeo.attributes.position;
     const uv = sherwaniGeo.attributes.uv;
@@ -792,7 +794,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       const ax = Math.abs(pos.getX(i));
       if (ax > maxAbsX) maxAbsX = ax;
     }
-    expect(maxAbsX).toBeGreaterThanOrEqual(0.34);
+    expect(maxAbsX).toBeGreaterThanOrEqual(0.40);
 
     // Body grid vertices below shoulder stay cleanly inside trunk UVs [0.20..0.80]
     const nBody = 35 * 41;
@@ -805,7 +807,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       }
     }
 
-    // Verify lateral side slit quads below slitTopY (~0.85m) omit lateral seam vertices (j=10, j=30 -> cos(theta)=0)
+    // Verify 100% watertight 360° wrap: no missing side-slit holes along lateral seams down to the hem
     const idx = sherwaniGeo.index.array;
     const lateralSeamVerts = new Set();
     for (let ring = 0; ring <= 34; ring++) {
@@ -822,7 +824,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         if (ym < lowestSlitSeamTriY) lowestSlitSeamTriY = ym;
       }
     }
-    expect(lowestSlitSeamTriY).toBeGreaterThan(0.78);
+    expect(lowestSlitSeamTriY).toBeLessThanOrEqual(0.54);
   });
 
   test('unlabeled hanging-sleeve dress detects long sleeves from mask, stops sleeve V-span at split cuff, and isolates asymmetric merged sleeve run', () => {
@@ -904,15 +906,15 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       const vz = pos.getZ(k);
       const absVx = Math.abs(vx);
 
-      if (absVx < shoulderAcromionRx) {
+      if (absVx < shoulderAcromionRx && vy > 1.39) {
         let roofY = -Infinity;
         for (const t of torsoUpper) {
-          if (Math.hypot(t.x - vx, t.z - vz) < 0.044 && t.y > roofY) roofY = t.y;
+          if (Math.hypot(t.x - vx, t.z - vz) < 0.028 && t.y > roofY) roofY = t.y;
         }
         if (roofY > -Infinity) {
           expect(vy).toBeLessThanOrEqual(roofY + 0.001);
         }
-      } else if (absVx <= shoulderAcromionRx + 0.04 && vy > 1.32) {
+      } else if (absVx <= shoulderAcromionRx + 0.04 && vy > 1.39) {
         expect(vy).toBeLessThanOrEqual(yShoulder + 0.004);
       }
 

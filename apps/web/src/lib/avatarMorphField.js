@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { normalizeMaleAvatarScene } from './avatarPosture';
+import { blendSleeveArmscyeNormals } from './garmentBuilder3D';
 
 /**
  * Avatar Morph Field & Point-Cloud Non-Penetration Alignment
@@ -181,7 +182,8 @@ function findNearest(field, x, y, z, includeArms = false) {
     }
   }
 
-  for (let r = 0; r <= 4; r++) {
+  const maxR = includeArms ? 6 : 4;
+  for (let r = 0; r <= maxR; r++) {
     for (let ix = cx - r; ix <= cx + r; ix++) {
       for (let iy = cy - r; iy <= cy + r; iy++) {
         for (let iz = cz - r; iz <= cz + r; iz++) {
@@ -237,6 +239,12 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
 
   const out = geometry.clone();
   const pos = out.attributes.position;
+  const armscyeMeta = geometry.userData?.armscyeMeta || null;
+  const hasExplicitArmRange = Boolean(armscyeMeta && Number.isFinite(armscyeMeta.torsoVertCount));
+  const armRangeStart = hasExplicitArmRange ? armscyeMeta.torsoVertCount : 0;
+  const armRangeEnd = hasExplicitArmRange
+    ? (Number.isFinite(armscyeMeta.sleeveEndVertCount) ? armscyeMeta.sleeveEndVertCount : pos.count)
+    : 0;
   const deformWeightAttr =
     out.attributes.deformWeight ||
     out.attributes._DEFORM_WEIGHT ||
@@ -295,12 +303,18 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       pos.setXYZ(vi, x + rigidAnchorDelta[0], y + rigidAnchorDelta[1], z + rigidAnchorDelta[2]);
       continue;
     }
-    const isOuterArmVertex = Boolean(
-      includeArms &&
-      y >= 0.72 &&
-      y <= 1.54 &&
-      Math.abs(x) > (y < 0.82 ? 0.31 : (0.156 + Math.max(0, 1.20 - y) * 0.38))
-    );
+    let isOuterArmVertex = false;
+    if (includeArms) {
+      if (hasExplicitArmRange) {
+        isOuterArmVertex = vi >= armRangeStart && vi < armRangeEnd && Math.abs(x) > 0.165;
+      } else {
+        isOuterArmVertex = Boolean(
+          y >= 0.72 &&
+          y <= 1.54 &&
+          Math.abs(x) > (y < 0.82 ? 0.31 : (0.156 + Math.max(0, 1.20 - y) * 0.38))
+        );
+      }
+    }
     const yHipLine = 0.90;
     const useExactLegOrFoot = exactLowerBody || y < 0.44;
     const lookupY = (isOuterArmVertex || useExactLegOrFoot) ? y : (y < yHipLine ? yHipLine : y);
@@ -338,10 +352,10 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     let dyFinal = wSum > 0 ? oy / wSum : 0;
     let dzFinal = wSum > 0 ? oz / wSum : 0;
 
-    // Smooth interior weight: strictly 0 near the side seam (z in [-0.035, +0.065]) so front and back
-    // sheets never detach at the hip/thigh seam and side-flank vertices never step discontinuously.
-    const frontRamp = z > 0.065 ? Math.min(1, (z - 0.065) / 0.040) : 0;
-    const backRamp = z < -0.035 ? Math.min(1, (-0.035 - z) / 0.040) : 0;
+    // Smooth interior weight: strictly 0 near the side seam (z in [-0.025, +0.045]) so front and back
+    // sheets never detach at the hip/thigh seam while still protecting anterolateral curves.
+    const frontRamp = z > 0.045 ? Math.min(1, (z - 0.045) / 0.038) : 0;
+    const backRamp = z < -0.025 ? Math.min(1, (-0.025 - z) / 0.038) : 0;
     const frontWeight = frontRamp * frontRamp * (3 - 2 * frontRamp);
     const backWeight = backRamp * backRamp * (3 - 2 * backRamp);
 
@@ -368,6 +382,14 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   }
   pos.needsUpdate = true;
   out.computeVertexNormals();
+  if (armscyeMeta) {
+    blendSleeveArmscyeNormals(out, armscyeMeta.torsoVertCount, {
+      isMale: armscyeMeta.isMale,
+      shoulderAcromionRx: armscyeMeta.shoulderAcromionRx,
+      yShoulder: armscyeMeta.yShoulder,
+      endVertCount: armscyeMeta.sleeveEndVertCount,
+    });
+  }
   out.computeBoundingSphere();
   return out;
 }

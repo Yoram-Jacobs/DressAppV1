@@ -5366,9 +5366,10 @@ export function GarmentMeshCore({
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
     const upperHasArmSleeves =
       ['top', 'outerwear', 'dress'].includes(rawSlot) &&
-      Boolean(baseGeometry?.userData?.yTop) &&
-      !baseGeometry?.userData?.isStrapless &&
-      (Boolean(apparelSilhouette?.sleeveFromMask) || (autoHasSleeves && detectSleeveStyle({ garmentText, rawSlot, aspect }).factor > 0.05));
+      (Boolean(baseGeometry?.userData?.hasSleeves) ||
+        (Boolean(baseGeometry?.userData?.yTop) &&
+          !baseGeometry?.userData?.isStrapless &&
+          (Boolean(apparelSilhouette?.sleeveFromMask) || detectSleeveStyle({ garmentText, rawSlot, aspect, garment }).factor > 0.05)));
     const morphed = isStandalone
       ? baseGeometry
       : applyAvatarMorphsToGeometry(baseGeometry, morphField, morphInfluences, {
@@ -5386,7 +5387,7 @@ export function GarmentMeshCore({
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
-  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect]);
+  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect, garment]);
 
   // ── Silhouette shell: the garment keeps its own photographed outline ──
   const shell = useMemo(() => {
@@ -5430,7 +5431,7 @@ export function GarmentMeshCore({
       ? shellFit.fabricThickness
       : (rawSlot === 'bottom' ? 0.0018 : 0.0020);
     const isTopOrOuter = ['top', 'outerwear'].includes(rawSlot);
-    const isDressWithSleeves = rawSlot === 'dress' && autoHasSleeves;
+    const isDressWithSleeves = rawSlot === 'dress' && (Boolean(baseGeometry?.userData?.hasSleeves) || autoHasSleeves);
     const includeArmsInShell = (isTopOrOuter && autoHasSleeves) || isDressWithSleeves;
     return {
       front: applyAvatarMorphsToGeometry(shell.front, morphField, morphInfluences, {
