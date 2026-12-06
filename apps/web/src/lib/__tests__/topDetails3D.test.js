@@ -896,4 +896,62 @@ describe('3D Garment Surface Details & T-Shirt Sleeve UV Preservation', () => {
     expect(olRgba[(72 * olW + 98) * 4 + 3]).toBe(0);
     expect(olRgba[(44 * olW + 70) * 4 + 3]).toBe(255);
   });
+
+  test('extractTopPhotoUvLayout resists upper collar/armhole 2-run cutout splits and stripOpaqueBrightStudioHalos preserves enclosed white left-chest logos', () => {
+    const w = 320;
+    const h = 312;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    const setPx = (x, y, r, g, b, a = 255) => {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const o = (y * w + x) * 4;
+      rgba[o] = r;
+      rgba[o + 1] = g;
+      rgba[o + 2] = b;
+      rgba[o + 3] = a;
+    };
+
+    // Torso [58..259] (u = 0.181 .. 0.809), y = [12..302]
+    for (let y = 12; y <= 302; y++) {
+      for (let x = 58; x <= 259; x++) {
+        setPx(x, y, 22, 22, 24, 255);
+      }
+    }
+    // Short sleeves [6..58] and [259..312]
+    for (let x = 6; x <= 58; x++) {
+      const t = (58 - x) / 52;
+      const yt = Math.round(28 + t * 52);
+      for (let y = yt; y <= yt + 42; y++) setPx(x, y, 22, 22, 24, 255);
+    }
+    for (let x = 259; x <= 312; x++) {
+      const t = (x - 259) / 53;
+      const yt = Math.round(28 + t * 52);
+      for (let y = yt; y <= yt + 42; y++) setPx(x, y, 22, 22, 24, 255);
+    }
+    // Simulate 7 upper 2-run cutout notch rows around y = 76..82 splitting right shoulder at x = 196..204 (u = 0.612)
+    for (let y = 76; y <= 82; y++) {
+      for (let x = 196; x <= 204; x++) {
+        setPx(x, y, 0, 0, 0, 0);
+      }
+    }
+    // Enclosed white Adidas-style chest logo at u ∈ [0.591, 0.641] (x = 189..205), y = 82..94 (~0.27*h)
+    for (let y = 84; y <= 96; y++) {
+      for (let x = 189; x <= 205; x++) {
+        setPx(x, y, 246, 246, 248, 255);
+      }
+    }
+
+    stripOpaqueBrightStudioHalos(rgba, w, h);
+    // White chest logo must remain 100% opaque & bright white
+    const logoIdx = (90 * w + 197) * 4;
+    expect(rgba[logoIdx + 3]).toBe(255);
+    expect(rgba[logoIdx]).toBeGreaterThan(235);
+
+    const layout = extractTopPhotoUvLayout(rgba, w, h);
+    expect(layout).not.toBeNull();
+    expect(layout.uTorsoL).toBeGreaterThanOrEqual(0.16);
+    expect(layout.uTorsoL).toBeLessThanOrEqual(0.21);
+    expect(layout.uTorsoR).toBeGreaterThanOrEqual(0.78);
+    expect(layout.uTorsoR).toBeLessThanOrEqual(0.84);
+    expect(Math.abs(layout.uTorsoCenter - 0.495)).toBeLessThan(0.025);
+  });
 });

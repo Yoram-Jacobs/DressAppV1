@@ -628,17 +628,18 @@ export default function DressingRoom3D({
       const g = typeof item === 'object' ? item : { id: item, slot: slotKey };
       if (!g.url && !g.image_url && !g.clean_image_url) return;
       const normSlot = resolveGarmentSlot(g, slotKey);
-      let frontUrl = resolveEffectiveGarmentUrl(g) || g.url || g.image_url;
-      if (normSlot === 'shoes' && typeof frontUrl === 'string') {
-        const onboardingShoeMatch = frontUrl.match(/^\/assets\/onboarding\/([wm]_[a-z0-9_]+)\.png(\?.*)?$/i);
-        if (onboardingShoeMatch && !/_cutout$/i.test(onboardingShoeMatch[1])) {
-          frontUrl = `/assets/onboarding/${onboardingShoeMatch[1]}_cutout.png${onboardingShoeMatch[2] || ''}`;
+      const rawFrontUrl = resolveEffectiveGarmentUrl(g) || g.url || g.image_url;
+      let frontUrl = rawFrontUrl;
+      if (typeof frontUrl === 'string') {
+        const onboardingAssetMatch = frontUrl.match(/^\/assets\/onboarding\/([wm]_[a-z0-9_]+)\.png(\?.*)?$/i);
+        if (onboardingAssetMatch && !/_cutout$/i.test(onboardingAssetMatch[1])) {
+          frontUrl = `/assets/onboarding/${onboardingAssetMatch[1]}_cutout.png${onboardingAssetMatch[2] || ''}`;
         }
       }
 
       // Item group: every other photo of the same garment (back / side views) removes the guesswork
       const extraViews = [];
-      const seenViews = new Set([frontUrl]);
+      const seenViews = new Set([frontUrl, rawFrontUrl].filter(Boolean));
       const pushView = (u) => {
         if (!u) return;
         const resolved = typeof u === 'string'

@@ -1513,17 +1513,17 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
           rgba[(startP + 1) * 4 + 3] < 64 ||
           rgba[(startP - w) * 4 + 3] < 64 ||
           rgba[(startP + w) * 4 + 3] < 64;
-        const inSideSlitZone =
-          (x >= Math.floor(w * 0.16) && x <= Math.floor(w * 0.36)) ||
-          (x >= Math.floor(w * 0.64) && x <= Math.floor(w * 0.84));
+        const inLowerSideSlitZone =
+          y >= Math.floor(h * 0.44) &&
+          y <= Math.floor(h * 0.78) &&
+          ((x >= Math.floor(w * 0.16) && x <= Math.floor(w * 0.28)) ||
+            (x >= Math.ceil(w * 0.72) && x <= Math.floor(w * 0.84)));
         const sO = startP * 4;
         const sLum = 0.299 * rgba[sO] + 0.587 * rgba[sO + 1] + 0.114 * rgba[sO + 2];
         const sCh = Math.max(rgba[sO], rgba[sO + 1], rgba[sO + 2]) - Math.min(rgba[sO], rgba[sO + 1], rgba[sO + 2]);
         const isEnclosedUnderarmWhite =
           !touchesBg &&
-          inSideSlitZone &&
-          y >= Math.floor(h * 0.22) &&
-          y <= Math.floor(h * 0.78) &&
+          inLowerSideSlitZone &&
           sLum >= 222 &&
           sCh <= 14;
         if (!touchesBg && !isEnclosedUnderarmWhite) continue;
@@ -1573,9 +1573,11 @@ export function stripOpaqueBrightStudioHalos(rgba, w, h) {
         const bh = bMaxY - bMinY + 1;
         // Ribbons/stripes/cuffs are narrow in at least one dimension (interiorDeepCnt ≈ 0);
         // un-matted underarm shadow triangles have genuine >= 7x12 extent and deep interior studio pixels.
+        const minW = touchesBgComp ? 7 : 10;
+        const minH = touchesBgComp ? 12 : 22;
         const minLen = touchesBgComp ? 90 : 160;
         const minDeep = touchesBgComp ? 8 : 16;
-        if (bw >= 7 && bh >= 12 && comp.length >= minLen && interiorDeepCnt >= minDeep) {
+        if (bw >= minW && bh >= minH && comp.length >= minLen && interiorDeepCnt >= minDeep) {
           for (let ci = 0; ci < comp.length; ci++) {
             rgba[comp[ci] * 4 + 3] = 0;
           }
@@ -2607,7 +2609,7 @@ export function resolveFabricTileInfo({
   // Keep Group 2 isotropic side flanks on patterned or hanging-sleeve garments (Sherwani, plaid hoodies),
   // but disable on solid color-blocked raglan garments so side seams wrap continuously across raglan
   // shoulders & ribbed bottom hems without inserting a vertical grey divider strip!
-  const applyToSides = allowTile && (!isColorBlockedSleeves || isPatterned || hasHangingSleeves);
+  const applyToSides = allowTile && (isPatterned || hasHangingSleeves || (!isColorBlockedSleeves && !hasSleeveBand));
   // For uniform all-over patterned garments without color-blocked sleeves (Sherwani, plaid hoodies,
   // floral dresses), ALWAYS use isotropic fabricTile on sleeves so repeating patterns never warp and
   // unilateral wrist-cuff cutout artifacts never bleed onto 3D sleeves!
@@ -2716,10 +2718,12 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
         separatedTrunkRows.push(best);
         if (bestIdx > 0) leftGaps.push((best[0] - sigRuns[bestIdx - 1][1]) / w);
         if (bestIdx < sigRuns.length - 1) rightGaps.push((sigRuns[bestIdx + 1][0] - best[1]) / w);
-      } else if (sigRuns.length === 2 && crossesCenter) {
+      } else if (sigRuns.length === 2 && crossesCenter && y >= Math.floor(h * 0.30)) {
         const other = bestIdx === 0 ? sigRuns[1] : sigRuns[0];
-        twoRunTrunkRows.push({ trunk: best, wingOnRight: other[0] > best[1] });
-        separatedTrunkRows.push(best);
+        if (other[1] < w * 0.34 || other[0] > w * 0.66) {
+          twoRunTrunkRows.push({ trunk: best, wingOnRight: other[0] > best[1] });
+          separatedTrunkRows.push(best);
+        }
       } else if (sigRuns.length === 1 && y >= Math.floor(h * 0.66) && crossesCenter) {
         lowerHemTrunkRows.push(best);
       }
@@ -2731,6 +2735,9 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
   let uTorsoL;
   let uTorsoR;
 
+  const minTwoRunCount = lowerHemTrunkRows.length >= 8
+    ? Math.max(4, Math.floor(lowerHemTrunkRows.length * 0.25))
+    : 4;
   if (threeRunTrunkRows.length >= 4) {
     // Both left & right sleeves are cleanly detached -> purest trunk bounds
     const ls = threeRunTrunkRows.map((r) => r[0]).sort((a, b) => a - b);
@@ -2740,9 +2747,9 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     const useSpreadQuantile = wideLeft && wideRight && (w / Math.max(1, h)) >= 0.72;
     uTorsoL = pickPct(ls, useSpreadQuantile ? 0.50 : 0.60) / w;
     uTorsoR = pickPct(rs, useSpreadQuantile ? 0.50 : 0.40) / w;
-  } else if (twoRunTrunkRows.length >= 4) {
+  } else if (twoRunTrunkRows.length >= minTwoRunCount) {
     // Only one sleeve separated: check against lower-hem single-run rows so a merged opposite sleeve
-    // never pulls uTorsoL/uTorsoR outward and shifts center buttons sideways!
+    // or upper collar/armhole notch never pulls uTorsoL/uTorsoR and shifts center collars/buttons sideways!
     const ls = twoRunTrunkRows.map((r) => r.trunk[0]).sort((a, b) => a - b);
     const rs = twoRunTrunkRows.map((r) => r.trunk[1]).sort((a, b) => a - b);
     let xTL = pickPct(ls, 0.60);
@@ -2757,18 +2764,23 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       } else if (leftWingCount > rightWingCount && xTR - hemR > w * 0.05) {
         xTR = hemR;
       }
+      if (Math.abs((xTL + xTR) * 0.5 - (hemL + hemR) * 0.5) > w * 0.035) {
+        if (xTL - hemL > w * 0.05) xTL = hemL;
+        if (hemR - xTR > w * 0.05) xTR = hemR;
+      }
     }
     uTorsoL = xTL / w;
     uTorsoR = xTR / w;
   } else {
-    const sourceRows = separatedTrunkRows.length >= 4
+    const useSepRows = separatedTrunkRows.length >= minTwoRunCount;
+    const sourceRows = useSepRows
       ? separatedTrunkRows
       : (lowerHemTrunkRows.length >= 4 ? lowerHemTrunkRows : allWaistRows);
     if (sourceRows.length < 2) return null;
     const trunkLs = sourceRows.map((r) => r[0]).sort((a, b) => a - b);
     const trunkRs = sourceRows.map((r) => r[1]).sort((a, b) => a - b);
-    uTorsoL = (separatedTrunkRows.length >= 4 ? pickPct(trunkLs, 0.60) : pickPct(trunkLs, 0.50)) / w;
-    uTorsoR = (separatedTrunkRows.length >= 4 ? pickPct(trunkRs, 0.40) : pickPct(trunkRs, 0.50)) / w;
+    uTorsoL = (useSepRows ? pickPct(trunkLs, 0.60) : pickPct(trunkLs, 0.50)) / w;
+    uTorsoR = (useSepRows ? pickPct(trunkRs, 0.40) : pickPct(trunkRs, 0.50)) / w;
   }
 
   if (uTorsoR - uTorsoL < 0.22) {
@@ -3379,9 +3391,10 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     // from shoulder all the way to cuff without tapering or mirror-doubling across the top ridge.
     const topOffs = [];
     const botOffs = [];
-    for (let i = Math.floor(trimmed.length / 4); i < trimmed.length; i++) {
+    let firstBandIdx = -1;
+    for (let i = Math.floor(trimmed.length * 0.06); i < trimmed.length; i++) {
       const { x, yt, yb, sp } = trimmed[i];
-      const hi = Math.min(yb, yt + Math.max(14, Math.floor(0.38 * sp)));
+      const hi = Math.min(yb, yt + Math.max(14, Math.floor(0.42 * sp)));
       let firstHit = -1;
       let lastHit = -1;
       for (let k = 1; k <= hi - yt; k++) {
@@ -3391,17 +3404,22 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
         }
       }
       if (firstHit >= 0) {
-        topOffs.push(Math.max(0, firstHit - 1));
-        botOffs.push(lastHit + 1);
+        if (firstBandIdx < 0) firstBandIdx = i;
+        topOffs.push(Math.max(1, firstHit - 2));
+        botOffs.push(lastHit + 3);
       }
     }
     let vBandTopArr = vTopArr.slice();
     let vBandBotArr = vTopArr.slice();
     let hasBand = false;
+    let bandStartFrac = 0;
     // Bright top-ridge shoulder stripes belong to solid dark garments (e.g. Adidas 3-stripe tees);
     // do not falsely trigger on bright all-over patterned plaid/floral motifs shared across the torso!
     if (torsoBrightFrac < 0.08 && topOffs.length >= Math.max(3, Math.floor(trimmed.length / 4))) {
       hasBand = true;
+      if (firstBandIdx > 0 && trimmed.length > 1) {
+        bandStartFrac = Math.min(0.32, (firstBandIdx + 1) / (trimmed.length - 1));
+      }
       topOffs.sort((a, b) => a - b);
       botOffs.sort((a, b) => a - b);
       const medTopV = topOffs[Math.floor(topOffs.length / 2)] / h;
@@ -3433,6 +3451,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       vBandTop,
       vBandBot,
       hasBand,
+      bandStartFrac,
       hasDetail: axisRes.hasDetail,
       detailOnlyAtCuff: axisRes.detailOnlyAtCuff,
       wingRgb: wingMedRgb,
@@ -3554,7 +3573,7 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
     if (x > maxAbsX) maxAbsX = x;
   }
   const heightY = Math.max(1e-4, yMax - yMin);
-  const yMid = yMin + 0.50 * heightY;
+  const yMid = yMin + 0.48 * heightY;
   const ribLo = yMin + 0.30 * heightY;
   const ribHi = yMin + 0.50 * heightY;
   const ribXs = [];
@@ -3593,13 +3612,19 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
   const vTheta = new Float32Array(count);
   const wingsBySign = { [-1]: layout.left, [1]: layout.right };
 
+  const armMeta = geo?.userData?.armscyeMeta;
+  const scanStart = 0;
+  const scanEnd = Number.isFinite(armMeta?.sleeveEndVertCount)
+    ? Math.max(0, Math.min(count, armMeta.sleeveEndVertCount))
+    : count;
+
   let modified = false;
   for (const [sign, wing] of [[-1, layout.left], [1, layout.right]]) {
     if (!wing) continue;
     let innerMinY = Infinity, innerMaxY = -Infinity, innerCnt = 0;
     let tipMaxX = -Infinity;
     const armIndices = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = scanStart; i < scanEnd; i++) {
       const sx = posAttr.getX(i) * sign;
       const y = posAttr.getY(i);
       if (sx > xArmStart && y > yMid) {
@@ -3640,8 +3665,8 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
     const fitS = [];
     const fitP = [];
     const fitZ = [];
-    const armFloorY = innerMinY - 0.025;
-    for (let i = 0; i < count; i++) {
+    const armFloorY = innerMinY - 0.035;
+    for (let i = scanStart; i < scanEnd; i++) {
       const x = posAttr.getX(i);
       const y = posAttr.getY(i);
       if (x * sign <= xArmStart * 0.92 || y < armFloorY) continue;
@@ -3655,17 +3680,18 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
     const [pcSlope, pcIntercept] = linearFit(fitS, fitP);
     const [zcSlope, zcIntercept] = linearFit(fitS, fitZ);
 
-    for (let i = 0; i < count; i++) {
+    const effArmRoot = armMeta ? Math.min(xArmStart * 0.92, 0.145) : xArmStart * 0.92;
+    for (let i = scanStart; i < scanEnd; i++) {
       const x = posAttr.getX(i);
       const y = posAttr.getY(i);
       const z = posAttr.getZ(i);
       const sx = x * sign;
-      if (sx <= xArmStart * 0.92 || y < armFloorY) continue;
+      if (sx <= effArmRoot || y < armFloorY) continue;
       const dx = x - p0x;
       const dy = y - p0y;
       const s = (dx * ux + dy * uy) / axisLen;
       if (s < -0.04 || s > 1.25) continue;
-      const wb = Math.max(0, Math.min(1, (sx - xArmStart * 0.92) / (xArmStart * 0.18)));
+      const wb = Math.max(0, Math.min(1, (sx - effArmRoot) / (xArmStart * 0.16)));
       if (wb <= 0.001) continue;
       const sc = Math.max(0, Math.min(1, s));
       const pc = pcSlope * sc + pcIntercept;

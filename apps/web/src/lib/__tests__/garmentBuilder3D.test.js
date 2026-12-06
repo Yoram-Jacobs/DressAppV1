@@ -2027,4 +2027,119 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(isCollaredShirtText('圆领T恤')).toBe(false);
     expect(isCollaredShirtText('牛津衬衫')).toBe(true);
   });
+
+  test('crew-neck T-shirt builds a round, snug neckband covering trapezius & collarbone and maps 3-stripe sleeves along the upper arm ridge', () => {
+    const samples = 33;
+    const makeBandWing = (u0, u1) => ({
+      u: Array.from({ length: samples }, (_, k) => u0 + (u1 - u0) * (k / (samples - 1))),
+      vTop: Array.from({ length: samples }, (_, k) => 0.82 - 0.12 * (k / (samples - 1))),
+      vBandTop: Array.from({ length: samples }, (_, k) => 0.81 - 0.12 * (k / (samples - 1))),
+      vBandBot: Array.from({ length: samples }, (_, k) => 0.76 - 0.12 * (k / (samples - 1))),
+      vBot: Array.from({ length: samples }, (_, k) => 0.62 - 0.10 * (k / (samples - 1))),
+      hasBand: true,
+      hasDetail: true,
+    });
+    const adidasLayout = {
+      uTorsoL: 0.18,
+      uTorsoR: 0.81,
+      uTorsoCenter: 0.495,
+      uTorsoHalf: 0.296,
+      vTorsoTop: 0.96,
+      vTorsoBot: 0.03,
+      hasHangingSleeves: false,
+      isColorBlockedSleeves: false,
+      hasSleeveDetail: true,
+      placketDetected: false,
+      left: makeBandWing(0.18, 0.06),
+      right: makeBandWing(0.81, 0.94),
+    };
+
+    for (const isMale of [true, false]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: false,
+        hasSleeves: true,
+        sleeveFactor: 0.42,
+        aspect: 1.02,
+        topUvLayout: adidasLayout,
+        garment: { title: 'חולצת טריקו שחורה קלאסית מכותנה עם צווארון עגול', category: 'Top' },
+        garmentText: 'חולצת טריקו שחורה קלאסית מכותנה עם צווארון עגול',
+      });
+
+      expect(geo.userData.hasStandingCollar).toBe(false);
+      expect(geo.userData.hasCollarLapels).toBe(false);
+      expect(geo.userData.hasCollarEdgeThickness).toBe(true);
+      expect(geo.userData.hasMappedSleeveUvs).toBe(true);
+
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const nx = 44;
+      // Top collar rim row i = 0 (j = 0..44)
+      const yBack = pos.getY(0);
+      const zBack = pos.getZ(0);
+      const xSideR = pos.getX(33); // theta = +pi/2
+      const ySideR = pos.getY(33);
+      const yFront = pos.getY(22); // theta = 0
+      const zFront = pos.getZ(22);
+
+      // 1. Snug at back & sides of neck (covering 100% of trapezius), comfortable scoop over collarbone in front
+      expect(yBack).toBeGreaterThanOrEqual(isMale ? 1.531 : 1.444);
+      expect(zBack).toBeLessThanOrEqual(isMale ? -0.071 : -0.029);
+      expect(xSideR).toBeLessThan(isMale ? 0.100 : 0.072);
+      expect(ySideR).toBeGreaterThan(yFront + (isMale ? 0.040 : 0.024));
+      expect(yBack - yFront).toBeGreaterThanOrEqual(isMale ? 0.050 : 0.028);
+      expect(zFront).toBeGreaterThanOrEqual(isMale ? 0.090 : 0.088);
+
+      // 2. True round/elliptical collar opening at ±45° (j = 16 & j = 28), not a square superellipse
+      const czMid = isMale ? 0.0 : 0.019;
+      for (const jDiag of [16, 28]) {
+        const xd = pos.getX(jDiag);
+        const zd = pos.getZ(jDiag) - czMid;
+        const ellNorm = (xd / xSideR) ** 2 + (zd / (zFront - czMid)) ** 2;
+        expect(ellNorm).toBeGreaterThan(0.72);
+        expect(ellNorm).toBeLessThan(1.16);
+      }
+
+      // 3. Left-chest Adidas logo zone (x ≈ +0.08m, y ≈ 1.38m on male) maps onto u ∈ [0.58, 0.65], v ∈ [0.68, 0.77]
+      if (isMale) {
+        let foundLogoZone = false;
+        for (let i = 0; i < geo.userData.armscyeMeta.torsoVertCount; i++) {
+          if (pos.getZ(i) > 0.06 && Math.abs(pos.getX(i) - 0.08) < 0.022 && Math.abs(pos.getY(i) - 1.39) < 0.025) {
+            const u = uv.getX(i);
+            const v = uv.getY(i);
+            if (u >= 0.57 && u <= 0.66 && v >= 0.68 && v <= 0.77) {
+              foundLogoZone = true;
+              break;
+            }
+          }
+        }
+        expect(foundLogoZone).toBe(true);
+      }
+
+      // 4. Native banded short-sleeve UVs: upper ridge samples [vBandBot..vBandTop], underarm samples < vBandBot,
+      //    and 100% of sleeve triangles belong to Group 0 (frontIndices) so backMat never overwrites stripes
+      const { torsoVertCount, sleeveEndVertCount } = geo.userData.armscyeMeta;
+      const stride = 24;
+      const nySlv = (sleeveEndVertCount - torsoVertCount) / (2 * stride) - 1;
+      expect(Number.isInteger(nySlv)).toBe(true);
+      const midRing = Math.floor(nySlv * 0.6);
+      for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+        const base = torsoVertCount + sideIdx * (nySlv + 1) * stride + midRing * stride;
+        const vRidgeTop = uv.getY(base + 9); // start of 3-stripe band
+        const vRidgeMid = uv.getY(base + 12); // exact upper ridge center (alpha = 0)
+        const vRidgeBot = uv.getY(base + 15); // bottom of 3-stripe band
+        const vArmpit = uv.getY(base + 0); // hidden underarm seam
+        expect(vRidgeTop).toBeGreaterThan(vRidgeMid);
+        expect(vRidgeMid).toBeGreaterThan(vRidgeBot);
+        expect(vArmpit).toBeLessThan(vRidgeBot);
+      }
+
+      const idxArr = geo.index.array;
+      const group0End = geo.groups[0].start + geo.groups[0].count;
+      for (let t = group0End; t < idxArr.length; t++) {
+        const vIdx = idxArr[t];
+        expect(vIdx < torsoVertCount || vIdx >= sleeveEndVertCount).toBe(true);
+      }
+    }
+  });
 });
