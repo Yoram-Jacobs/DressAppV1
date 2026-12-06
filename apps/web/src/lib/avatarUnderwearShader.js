@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const MODERN_UNDERWEAR_CACHE_KEY = 'dressapp-modern-bikini-v2';
+export const MODERN_UNDERWEAR_CACHE_KEY = 'dressapp-modern-bikini-v3';
 export const BIKINI_BODY_HEX = '#364152';
 export const BIKINI_TRIM_HEX = '#232B38';
 
@@ -21,45 +21,35 @@ varying vec3 vAvatarRestPos;
 float evalModernBikiniSdf(vec3 p, float isMale, out float trimWeight) {
   trimWeight = 0.0;
   float ax = abs(p.x);
-  if (ax >= 0.225) return 1.0;
-
-  bool inPelvisBand = p.y >= 0.77 && p.y <= 1.04;
-  bool inBustBand = isMale < 0.5 && p.y >= 1.13 && p.y <= 1.31;
-  if (!inPelvisBand && !inBustBand) return 1.0;
-
   float cz = isMale > 0.5 ? 0.015 : 0.025;
   float frontW = smoothstep(-0.025, 0.035, p.z - cz);
 
-  float dResult = 1.0;
+  float sideX = isMale > 0.5 ? 0.168 : 0.166;
+  float bridgeX = 0.028;
+  float tLeg = clamp((ax - bridgeX) / (sideX - bridgeX), 0.0001, 1.0);
+  float hipRamp = smoothstep(0.0, sideX, ax);
 
-  if (inPelvisBand) {
-    float sideX = isMale > 0.5 ? 0.168 : 0.166;
-    float bridgeX = 0.028;
-    float tLeg = clamp((ax - bridgeX) / (sideX - bridgeX), 0.0001, 1.0);
-    float hipRamp = smoothstep(0.0, sideX, ax);
+  // Smooth low-rise bikini waistband (gentle front U-dip, level across iliac hips & back — no bat wings)
+  float yTopFront = (isMale > 0.5 ? 0.978 : 0.942) + (isMale > 0.5 ? 0.012 : 0.020) * hipRamp;
+  float yTopBack = isMale > 0.5 ? 0.990 : 0.968;
+  float yTop = mix(yTopBack, yTopFront, frontW);
 
-    // Smooth low-rise bikini waistband (gentle front U-dip, level across iliac hips & back — no bat wings)
-    float yTopFront = (isMale > 0.5 ? 0.978 : 0.942) + (isMale > 0.5 ? 0.012 : 0.020) * hipRamp;
-    float yTopBack = isMale > 0.5 ? 0.990 : 0.968;
-    float yTop = mix(yTopBack, yTopFront, frontW);
+  // Sleek diagonal leg openings from flat crotch gusset up to clean 3.8-4.8 cm hip straps
+  float strapH = isMale > 0.5 ? 0.048 : 0.038;
+  float yHipBot = yTop - strapH;
+  float yCrotchBot = isMale > 0.5 ? 0.840 : 0.798;
+  float yBotFront = yCrotchBot + (yHipBot - yCrotchBot) * pow(tLeg, 0.88);
+  float yBotBack = yCrotchBot + (yHipBot - yCrotchBot) * pow(tLeg, 1.38);
+  float yBot = mix(yBotBack, yBotFront, frontW);
 
-    // Sleek diagonal leg openings from flat crotch gusset up to clean 3.8-4.8 cm hip straps
-    float strapH = isMale > 0.5 ? 0.048 : 0.038;
-    float yHipBot = yTop - strapH;
-    float yCrotchBot = isMale > 0.5 ? 0.840 : 0.798;
-    float yBotFront = yCrotchBot + (yHipBot - yCrotchBot) * pow(tLeg, 0.88);
-    float yBotBack = yCrotchBot + (yHipBot - yCrotchBot) * pow(tLeg, 1.38);
-    float yBot = mix(yBotBack, yBotFront, frontW);
-
-    float dBriefs = max(max(p.y - yTop, yBot - p.y), ax - 0.205);
-    if (dBriefs < 0.008) {
-      float bandDist = max(0.0, yTop - p.y);
-      trimWeight = 1.0 - smoothstep(0.0065, 0.0105, bandDist);
-    }
-    dResult = min(dResult, dBriefs);
+  // Continuous SDF across all of R^3 (zero early-return jumps so fwidth() never aliases on quads)
+  float dResult = max(max(p.y - yTop, yBot - p.y), ax - 0.205);
+  if (dResult < 0.008) {
+    float bandDist = max(0.0, yTop - p.y);
+    trimWeight = 1.0 - smoothstep(0.0065, 0.0105, bandDist);
   }
 
-  if (inBustBand) {
+  if (isMale < 0.5) {
     // Modern sculpted sweetheart bikini bralette/bandeau for female avatar
     float cupCurve = sin(clamp(ax / 0.150, 0.0, 1.0) * 3.14159265);
     float bustTopFront = 1.228 + 0.048 * cupCurve;
@@ -73,8 +63,7 @@ float evalModernBikiniSdf(vec3 p, float isMale, out float trimWeight) {
     float dTop = max(max(p.y - bustTop, bustBot - p.y), ax - 0.180);
     if (dTop < 0.008 && dTop <= dResult) {
       float underDist = max(0.0, p.y - bustBot);
-      float topTrim = 1.0 - smoothstep(0.0055, 0.0085, underDist);
-      trimWeight = max(trimWeight, topTrim);
+      trimWeight = 1.0 - smoothstep(0.0055, 0.0085, underDist);
     }
     dResult = min(dResult, dTop);
   }
@@ -87,7 +76,7 @@ const FRAG_COLOR_MODULATE = /* glsl */ `
 float bikiniTrimW = 0.0;
 float bikiniSdf = evalModernBikiniSdf(vAvatarRestPos, uBikiniIsMale, bikiniTrimW);
 float bikiniAA = max(fwidth(bikiniSdf), 0.0008);
-float bikiniCoverage = clamp(0.5 - bikiniSdf / bikiniAA, 0.0, 1.0);
+float bikiniCoverage = bikiniSdf > 0.012 ? 0.0 : clamp(0.5 - bikiniSdf / bikiniAA, 0.0, 1.0);
 if (bikiniCoverage > 0.001) {
   vec3 bikiniRgb = mix(uBikiniBodyColor, uBikiniTrimColor, bikiniTrimW);
   diffuseColor.rgb = mix(diffuseColor.rgb, bikiniRgb, bikiniCoverage);

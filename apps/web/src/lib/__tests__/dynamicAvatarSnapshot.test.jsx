@@ -75,7 +75,7 @@ describe('DynamicAvatar immediate custom snapshot & un-shrunk pelvis protection'
     expect(getCachedSnapshot(sig, true)).toBeNull();
 
     const fakePng = 'data:image/png;base64,' + 'X'.repeat(9000);
-    window.localStorage.setItem(`avatar_snap_v10_${sig}`, fakePng);
+    window.localStorage.setItem(`avatar_snap_v11_${sig}`, fakePng);
     expect(getCachedSnapshot(sig, true)).toBe(fakePng);
   });
 
@@ -181,6 +181,8 @@ describe('DynamicAvatar immediate custom snapshot & un-shrunk pelvis protection'
     expect(mockShader.fragmentShader).toContain('evalModernBikiniSdf');
     expect(mockShader.fragmentShader).toContain('bikiniCoverage');
     expect(mockShader.fragmentShader).not.toContain('stitchLine');
+    expect(mockShader.fragmentShader).not.toContain('inPelvisBand');
+    expect(mockShader.fragmentShader).not.toContain('inBustBand');
 
     const root = new THREE.Group();
     const skinMat = new THREE.MeshStandardMaterial({ name: 'MBLab_skin3' });
