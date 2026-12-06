@@ -56,6 +56,11 @@ import {
 } from '@/lib/garmentBuilder3D';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
 import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
+import {
+  resolveCollarLapelShaderConfig,
+  attachCollarLapelShader,
+  updateCollarLapelUniforms,
+} from '@/lib/collarLapelShader';
 
 const RE_SHORTS_TERMS = buildUnicodeTermRegex([
   'shorts', 'short pants', 'bermuda', 'hotpants', 'booty short', 'trunks', 'boxers',
@@ -9062,6 +9067,26 @@ export function GarmentMeshCore({
   const shouldTuck = isTuckableTop && hasBottom;
   const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot);
 
+  const hasLapelProfileAttr = Boolean(baseGeometry?.attributes?.aLapelProfile);
+  const collarLapelConfig = useMemo(() => {
+    if (!hasLapelProfileAttr || !['top', 'outerwear', 'dress'].includes(rawSlot)) {
+      return resolveCollarLapelShaderConfig({ rawSlot: 'none' });
+    }
+    const geoUD = baseGeometry?.userData;
+    return resolveCollarLapelShaderConfig({
+      rawSlot,
+      garmentText,
+      isTailoredBlazer: typeof geoUD?.isTailoredBlazer === 'boolean' ? geoUD.isTailoredBlazer : undefined,
+      isBlazerOrJacket: typeof geoUD?.hasLapelOuterwear === 'boolean' ? geoUD.hasLapelOuterwear : undefined,
+      isHooded: itemIsHooded,
+      hoodMode,
+      isCollaredShirt: typeof geoUD?.hasStandingCollar === 'boolean' ? geoUD.hasStandingCollar : hasCollaredTop,
+      collarOpen: typeof geoUD?.collarOpen === 'boolean' ? geoUD.collarOpen : (collarMode === 'open' ? true : collarMode === 'buttoned' ? false : !hasNecktie),
+      collarPreset: geoUD?.collarPreset || null,
+    });
+  }, [hasLapelProfileAttr, rawSlot, garmentText, baseGeometry, itemIsHooded, hoodMode, hasCollaredTop, collarMode, hasNecktie]);
+  const hasActiveCollarShader = collarLapelConfig.kind > 0;
+
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
     const isCoreClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
@@ -9258,8 +9283,18 @@ export function GarmentMeshCore({
       color: resolvedCollarMap ? '#FFFFFF' : fallbackCol,
       map: resolvedCollarMap,
     });
+    if (hasActiveCollarShader) {
+      attachCollarLapelShader(frontMat, collarLapelConfig);
+      attachCollarLapelShader(collarMat, collarLapelConfig);
+    }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight]);
+  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader]);
+
+  useEffect(() => {
+    if (!hasActiveCollarShader) return;
+    updateCollarLapelUniforms(fallbackMaterials[0], collarLapelConfig);
+    updateCollarLapelUniforms(fallbackMaterials[3], collarLapelConfig);
+  }, [fallbackMaterials, hasActiveCollarShader, collarLapelConfig]);
 
   useEffect(() => {
     return () => {

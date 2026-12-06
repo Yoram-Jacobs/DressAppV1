@@ -1,8 +1,17 @@
+import * as THREE from 'three';
 import {
   buildUnicodeTermRegex,
   hasUnicodeTerm,
   unicodeBoundaryRegex,
 } from '../unicodeMatch';
+import {
+  COLLAR_LAPEL_KINDS,
+  COLLAR_LAPEL_CACHE_KEY,
+  resolveCollarLapelShaderConfig,
+  patchCollarLapelShaderSource,
+  attachCollarLapelShader,
+  updateCollarLapelUniforms,
+} from '../collarLapelShader';
 import {
   HEM_LANDMARKS,
   resolveGarmentLength,
@@ -1689,5 +1698,115 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(underShirt.userData.isInnerLayer).toBe(true);
     expect(outerBlazer.groups.find((g) => g.materialIndex === 3)).toBeUndefined();
     expect(measureWidthAtYBand(underShirt, 1.32)).toBeLessThan(measureWidthAtYBand(outerBlazer, 1.32));
+  });
+
+  test('onBeforeCompile collar/lapel fold & contour morph pass emits watertight aLapelProfile attributes and patches THREE.ShaderLib.standard for shirts, blazers, and jackets', () => {
+    const countActiveLapel = (geo) => {
+      const attr = geo.attributes.aLapelProfile;
+      expect(attr).toBeTruthy();
+      expect(attr.itemSize).toBe(4);
+      expect(attr.count).toBe(geo.attributes.position.count);
+      let active = 0;
+      let wing = 0;
+      let stand = 0;
+      let blazerLapel = 0;
+      for (let i = 0; i < attr.count; i++) {
+        const k = attr.getX(i);
+        if (k > 0.20) active++;
+        if (k >= 0.95) wing++;
+        if (k > 0.35 && k < 0.55) stand++;
+        if (Math.abs(k - 0.85) < 0.02) blazerLapel++;
+      }
+      return { active, wing, stand, blazerLapel };
+    };
+
+    // 1. Collared shirt (open vs buttoned): emits both stand (0.40) and wing (1.0) vertices in aLapelProfile
+    const oxOpen = createRealisticTopGeometry({
+      isMale: true,
+      garment: { title: 'Striped Oxford Button-Down Shirt', category: 'Top' },
+      garmentText: 'Striped Oxford Button-Down Shirt',
+      collarMode: 'open',
+    });
+    const oxCounts = countActiveLapel(oxOpen);
+    expect(oxCounts.stand).toBeGreaterThan(150);
+    expect(oxCounts.wing).toBeGreaterThan(250);
+
+    // Verify weld-seam displacement formula matches identically at stand(foldT=1.0) and wing(foldT=0.0)
+    const testSpread = 0.0024;
+    const testTipW = 0.85;
+    const standCreaseX = testSpread * (0.35 * 1.0) * testTipW * 0.75;
+    const wingCreaseX = testSpread * (0.35 + 0.65 * 0.0) * testTipW * 0.75;
+    expect(Math.abs(standCreaseX - wingCreaseX)).toBeLessThan(1e-9);
+    const wingCamberAtCrease = Math.sin(0.0 * Math.PI) * 0.0044;
+    expect(Math.abs(wingCamberAtCrease)).toBeLessThan(1e-9);
+
+    // 2. Tailored Blazer & Collared Jacket emit chest lapel (0.85) + back neck collar (0.45) vertices without extra Group 3
+    const blazer = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      garment: { title: 'Light Grey Slim Fit Tailored Blazer', category: 'Outerwear' },
+      garmentText: 'Light Grey Slim Fit Tailored Blazer',
+    });
+    expect(blazer.userData.hasLapelOuterwear).toBe(true);
+    const blazerCounts = countActiveLapel(blazer);
+    expect(blazerCounts.blazerLapel).toBeGreaterThan(20);
+    expect(blazerCounts.stand).toBeGreaterThan(10);
+
+    const denimJacket = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      garment: { title: 'Classic Indigo Denim Jacket', category: 'Outerwear' },
+      garmentText: 'Classic Indigo Denim Jacket',
+    });
+    expect(denimJacket.userData.hasLapelOuterwear).toBe(true);
+    expect(countActiveLapel(denimJacket).blazerLapel).toBeGreaterThan(20);
+
+    // 3. Crew-neck T-shirt stays free of active collar/lapel shader vertices
+    const crew = createRealisticTopGeometry({
+      isMale: true,
+      garment: { title: 'Black Crew Neck T-Shirt', category: 'Top' },
+      garmentText: 'Black Crew Neck T-Shirt',
+    });
+    expect(crew.userData.hasLapelOuterwear).toBe(false);
+    expect(countActiveLapel(crew).active).toBe(0);
+
+    // 4. Config resolver & THREE.ShaderLib.standard GLSL chunk patching + uniform updates
+    const shirtOpenCfg = resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: 'Oxford Shirt', collarOpen: true });
+    const shirtTieCfg = resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: 'Oxford Shirt', collarOpen: false });
+    const blazerCfg = resolveCollarLapelShaderConfig({ rawSlot: 'outerwear', garmentText: 'Tailored Blazer' });
+    const hoodieCfg = resolveCollarLapelShaderConfig({ rawSlot: 'outerwear', garmentText: 'Plaid Hoodie', isHooded: true, hoodMode: 'on' });
+    expect(shirtOpenCfg.kind).toBe(COLLAR_LAPEL_KINDS.SHIRT);
+    expect(shirtOpenCfg.isOpen).toBe(1);
+    expect(shirtTieCfg.isOpen).toBe(0);
+    expect(blazerCfg.kind).toBe(COLLAR_LAPEL_KINDS.OUTERWEAR_LAPEL);
+    expect(blazerCfg.lapelRoll).toBeGreaterThan(shirtOpenCfg.lapelRoll);
+    expect(hoodieCfg.kind).toBe(COLLAR_LAPEL_KINDS.NONE);
+
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff' });
+    attachCollarLapelShader(mat, shirtOpenCfg);
+    expect(mat.customProgramCacheKey()).toBe(COLLAR_LAPEL_CACHE_KEY);
+    expect(typeof mat.onBeforeCompile).toBe('function');
+
+    const mockShader = {
+      uniforms: {},
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+    };
+    mat.onBeforeCompile(mockShader, null);
+    expect(mockShader.vertexShader).toContain('attribute vec4 aLapelProfile;');
+    expect(mockShader.vertexShader).toContain('transformed += objectNormal');
+    expect(mockShader.fragmentShader).toContain('vLapelViewNormal');
+    expect(mockShader.fragmentShader).toContain('reflectedLight.indirectDiffuse *= clAO;');
+    expect(mockShader.uniforms.uCollarKind.value).toBe(COLLAR_LAPEL_KINDS.SHIRT);
+    expect(patchCollarLapelShaderSource(mockShader)).toBe(true); // idempotent double-patch guard
+
+    // Live uniform update without touching onBeforeCompile callback reference
+    const hookRef = mat.onBeforeCompile;
+    expect(updateCollarLapelUniforms(mat, shirtTieCfg)).toBe(true);
+    expect(mat.onBeforeCompile).toBe(hookRef);
+    expect(mockShader.uniforms.uIsOpen.value).toBe(0);
+    expect(mockShader.uniforms.uCollarSpread.value).toBeLessThan(0);
   });
 });

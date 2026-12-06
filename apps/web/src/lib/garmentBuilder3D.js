@@ -3212,6 +3212,7 @@ export function createRealisticTopGeometry({
   const verts = [];
   const uvs = [];
   const deformWeights = [];
+  const lapelProfiles = [];
   const frontIndices = [];
   const backIndices = [];
   const tileIndices = [];
@@ -3267,6 +3268,13 @@ export function createRealisticTopGeometry({
   const effectiveCollarOpen = Boolean(
     isCollaredShirt &&
     (collarMode === 'open' ? true : collarMode === 'buttoned' ? false : !hasNecktie)
+  );
+  const isLapelOuterwear = Boolean(
+    isOuterwear &&
+    !isStraplessTop &&
+    !isVest &&
+    !effectiveHoodOn &&
+    (isTailoredBlazer || isBlazerOrJacket || isCoatOuter)
   );
   // Keep clean chest/placket pixels on collared shirts (excluding flat 2D neck hole & tag shadows
   // mapped onto the separate 2-piece 3D collar group instead)
@@ -3563,6 +3571,39 @@ export function createRealisticTopGeometry({
       });
       verts.push(surfPt.x, surfPt.y, surfPt.z);
       deformWeights.push(1.0);
+      const isOpenVLapel = resolvedNeckFinal === 'v_neck';
+      const maxLapelV = isOpenVLapel ? 0.34 : 0.22;
+      if (isLapelOuterwear && isFront && cosT > 0.25 && vNorm <= maxLapelV) {
+        // Chest V-lapel & notch region (`foldT` runs 0 inner V-gorge -> 1 outer lapel notch/roll crease)
+        const innerSin = isOpenVLapel ? 0.04 + (maxLapelV - vNorm) * 0.26 : 0.06 + (maxLapelV - vNorm) * 0.42;
+        const notchBell = smoothstep(0.0, maxLapelV * 0.55, vNorm) * (1 - smoothstep(maxLapelV * 0.55, maxLapelV, vNorm));
+        const outerSin = innerSin + 0.12 + 0.22 * notchBell;
+        if (absSin >= innerSin - 0.03 && absSin <= outerSin + 0.04) {
+          const lpFoldT = clamp((absSin - innerSin) / Math.max(0.08, outerSin - innerSin), 0, 1);
+          const lpFade = 1 - smoothstep(maxLapelV * 0.48, maxLapelV, vNorm);
+          const lpTipW =
+            (isOpenVLapel ? 1.0 : 0.55) *
+            lpFade *
+            smoothstep(0.0, 0.08, vNorm + 0.04) *
+            (1 - smoothstep(outerSin - 0.04, outerSin + 0.04, absSin));
+          lapelProfiles.push(0.85, lpFoldT, lpTipW, sinT >= 0 ? 1.0 : -1.0);
+        } else {
+          lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+        }
+      } else if (isLapelOuterwear && cosT <= 0.35 && vNorm <= 0.14) {
+        const nkFrac = 1 - clamp(vNorm / 0.14, 0, 1);
+        const nkMask = (1 - smoothstep(-0.20, 0.35, cosT)) * 0.65 + 0.35;
+        lapelProfiles.push(0.45, nkFrac, nkMask, Math.abs(sinT) < 0.05 ? 0.0 : (sinT >= 0 ? 1.0 : -1.0));
+      } else if (isCollaredShirt && isFront && cosT > 0.45 && vNorm <= 0.22 && absSin <= 0.26) {
+        lapelProfiles.push(
+          0.25,
+          1 - clamp(vNorm / 0.22, 0, 1),
+          1 - smoothstep(0.08, 0.26, absSin),
+          sinT >= 0 ? 1.0 : -1.0
+        );
+      } else {
+        lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+      }
 
       // For dipped V/scoop/square necklines & collared shirts, sample V at actual world height y
       // so front chest/buttons align cleanly with zero 2D cutout neck-hole blotches on the yoke.
@@ -3758,6 +3799,9 @@ export function createRealisticTopGeometry({
   //      joining the torso V-placket when open or closing to top button when buttoned (`0 mm` step).
   //   2) Steeply draped conical Folded Collar Wings welded 1:1 along top fold crease, rolling
   //      naturally downward around the neck with crisp chest-resting collar points.
+  while (lapelProfiles.length < (verts.length / 3) * 4) {
+    lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+  }
   const collarIndices = [];
   let collarVertStart = Infinity;
   const hasCollarButtons = Boolean(isCollaredShirt && collarPreset === 'oxford_button_down');
@@ -3812,6 +3856,8 @@ export function createRealisticTopGeometry({
         verts.push(pt.x, pt.y, pt.z);
         uvs.push(s, 0.03 + yNorm * 0.44);
         deformWeights.push(1.0);
+        const stTip = 1 - smoothstep(0.0, 0.45, Math.min(s, 1 - s));
+        lapelProfiles.push(0.40, yNorm, stTip, s < 0.5 ? 1.0 : -1.0);
       }
     }
     for (let i = 0; i < nyStand; i++) {
@@ -3907,9 +3953,11 @@ export function createRealisticTopGeometry({
       for (let j = 0; j <= nxCollar; j++) {
         const s = j / nxCollar;
         const pt = evalWingPoint(s, wNorm);
+        const pTipWg = Math.pow(clamp(1 - Math.min(s, 1 - s) / 0.145, 0, 1), 1.75);
         verts.push(pt.x, pt.y, pt.z);
         uvs.push(s, 0.51 + (1 - wNorm) * 0.48);
         deformWeights.push(1.0);
+        lapelProfiles.push(1.0, wNorm, pTipWg, s < 0.5 ? 1.0 : -1.0);
       }
     }
     for (let i = 0; i < nyWing; i++) {
@@ -3942,6 +3990,7 @@ export function createRealisticTopGeometry({
         verts.push(bx, by, bz);
         uvs.push(0.5, 0.62);
         deformWeights.push(1.0);
+        lapelProfiles.push(0.98, 0.86, 0.90, sideSign);
         for (let k = 0; k <= btnSegs; k++) {
           const phi = (k / btnSegs) * 2 * Math.PI;
           const cr = Math.cos(phi) * btnRadius;
@@ -3949,6 +3998,7 @@ export function createRealisticTopGeometry({
           verts.push(bx + cr * nzB, by + sr, bz - cr * nxB);
           uvs.push(0.5, 0.62);
           deformWeights.push(1.0);
+          lapelProfiles.push(0.98, 0.86, 0.90, sideSign);
         }
         for (let k = 1; k <= btnSegs; k++) {
           collarIndices.push(cIdx, cIdx + k, cIdx + k + 1);
@@ -3964,9 +4014,13 @@ export function createRealisticTopGeometry({
   if (collarIndices.length > 0) {
     allIndices = [...allIndices, ...collarIndices];
   }
+  while (lapelProfiles.length < (verts.length / 3) * 4) {
+    lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+  }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('deformWeight', new THREE.Float32BufferAttribute(deformWeights, 1));
+  geo.setAttribute('aLapelProfile', new THREE.Float32BufferAttribute(lapelProfiles, 4));
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
   geo.clearGroups();
   geo.addGroup(0, frontIndices.length, 0);
@@ -4010,6 +4064,8 @@ export function createRealisticTopGeometry({
     isInnerLayer: Boolean(!isOuterwear && hasOuterwear),
     hasStandingCollar: Boolean(isCollaredShirt),
     hasCollarLapels: Boolean(isCollaredShirt),
+    hasLapelOuterwear: isLapelOuterwear,
+    isTailoredBlazer: Boolean(isTailoredBlazer),
     collarPreset,
     collarOpen: effectiveCollarOpen,
     hasCollarButtons,
