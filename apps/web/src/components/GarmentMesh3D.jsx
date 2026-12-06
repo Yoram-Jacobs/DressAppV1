@@ -55,6 +55,7 @@ import {
   createRealisticHeadwearGeometry,
 } from '@/lib/garmentBuilder3D';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
+import { detectNecklineStyleFromText } from '@/lib/necklineClassifier';
 import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
 import {
   resolveCollarLapelShaderConfig,
@@ -6528,49 +6529,7 @@ export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
   }
   const metaText = garment ? resolveGarmentMetadataText(garment) : '';
   const text = `${garmentText} ${metaText} ${garment?.neckline || ''}`.toLowerCase();
-
-  // 1. Strapless / Tube / Corset / Bustier / Sweetheart
-  if (/(?:strapless|tube|bandeau|corset|bustier|sweetheart|סטרפלס|בנדו|קורסט|מחוך|בוסטייה|טיוב|sans bretelles|trägerlos|palabra de honor|بدון حمالات|كورسيه)/i.test(text)) {
-    return 'strapless';
-  }
-  // 2. V-Neck / Plunge
-  if (/(?:v[-_\s]?neck|vneck|plunge|פתח וי|מחשוף וי|צווארון וי|v-ausschnitt|col en v|cuello en v)/i.test(text)) {
-    return 'v_neck';
-  }
-  // 3. Scoop Neck / U-Neck / Low Plunging Round (excludes standard crew neck)
-  if (/(?:scoop|u[-_\s]?neck|low round|מחשוף עגול עמוק|מחשוף עגול נמוך|צווארון עגול נמוך|decollete|décolleté)/i.test(text)) {
-    return 'scoop';
-  }
-  // 4. Square Neck
-  if (/(?:square[-_\s]?neck|square neck|צווארון מרובע|מחשוף מרובע)/i.test(text)) {
-    return 'square';
-  }
-  // 5. Boat Neck / Bateau / Off-Shoulder / Bardot
-  if (/(?:boat[-_\s]?neck|boatneck|bateau|off[-_\s]?shoulder|bardot|כתפיים חשופות|צווארון סירה)/i.test(text)) {
-    return 'boat_neck';
-  }
-  // 6. Halter Neck
-  if (/(?:halter|קולר|צווארון קולר)/i.test(text)) {
-    return 'halter';
-  }
-  // 7. Turtleneck / High Neck / Mock Neck / Roll Neck
-  if (/(?:turtleneck|mock[-_\s]?neck|high[-_\s]?neck|roll neck|funnel|גולף|צווארון גולף|צווארון גבוה)/i.test(text)) {
-    return 'high_neck';
-  }
-  // 7b. Tailored Suit Blazers / Sport Coats naturally open in a V-lapel plunge
-  if (!/turtleneck|high[-_\s]?neck|mandarin|צווארון גבוה|גולף/i.test(text) &&
-      /(?:\b(?:blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן)/i.test(garmentText.toLowerCase() || text)) {
-    return 'v_neck';
-  }
-  // 8. Crew Neck / Standard Round Neck (checked before generic collared so 'צווארון עגול' never matches 'collared')
-  if (/(?:crew[-_\s]?neck|crewneck|round[-_\s]?neck|tee|t-?shirt|טי שירט|טי-שירט|חולצת טי|טישירט|צווארון עגול|פתח עגול|מחשוף עגול|טריקו)/i.test(text)) {
-    return 'crew_neck';
-  }
-  // 9. Collared / Button-down / Dress Shirt / Oxford / Polo / Shirt Collar
-  if (/(?:button|collared|shirt collar|dress\s*shirt|oxford|flannel|chambray|linen\s*shirt|denim\s*shirt|polo|mandarin|chemise|camisa|hemd|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון\s*(?:מכופתר|פולו|כפתורים|מחויט|חולצה|קלאסי|פתוח|סיני)|פולו|סיני)/i.test(text)) {
-    return 'collared';
-  }
-  return 'crew_neck';
+  return detectNecklineStyleFromText(text, garmentText);
 }
 
 

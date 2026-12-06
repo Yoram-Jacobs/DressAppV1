@@ -1,9 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import * as THREE from 'three';
 import {
   buildUnicodeTermRegex,
   hasUnicodeTerm,
   unicodeBoundaryRegex,
 } from '../unicodeMatch';
+import {
+  detectNecklineStyleFromText,
+  isCollaredShirtText,
+  isNonCollaredTopText,
+} from '../necklineClassifier';
 import {
   COLLAR_LAPEL_KINDS,
   COLLAR_LAPEL_CACHE_KEY,
@@ -1902,5 +1909,122 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     });
     expect(poloGeo.userData.hasStandingCollar).toBe(true);
     expect(poloGeo.userData.hasCollarLapels).toBe(true);
+  });
+
+  it('classifies crewnecks, V-necks, sweaters, stand-collar blouses, and collared shirts across all 14 languages', () => {
+    const localesDir = path.resolve(process.cwd(), 'packages/i18n/locales');
+    const altLocalesDir = path.resolve(process.cwd(), '../../packages/i18n/locales');
+    const activeLocalesDir = fs.existsSync(localesDir) ? localesDir : altLocalesDir;
+    const localeFiles = fs.readdirSync(activeLocalesDir).filter((f) => f.endsWith('.json')).sort();
+    expect(localeFiles.length).toBe(13);
+
+    const findKeys = (obj, wanted, out = {}) => {
+      if (!obj || typeof obj !== 'object') return out;
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v === 'string' && wanted.includes(k)) out[k] = v;
+        else if (v && typeof v === 'object') findKeys(v, wanted, out);
+      }
+      return out;
+    };
+
+    const crewKeys = ['m_tshirt_black_crew', 'm_tshirt_white_crew', 'w_tshirt_white_crew', 'm_tshirt_navy', 'm_top_tee_black'];
+    const nonCollaredKeys = ['m_sweater_shawl_knit', 'w_blouse_stand_collar'];
+    const collaredKeys = ['m_top_oxford_white', 'w_shirt_buttondown_striped', 'm_shirt_dress_grey', 'm_polo_white', 'm_top_polo_navy'];
+
+    for (const file of localeFiles) {
+      const json = JSON.parse(fs.readFileSync(path.join(activeLocalesDir, file), 'utf8'));
+      const found = findKeys(json, [...crewKeys, ...nonCollaredKeys, ...collaredKeys]);
+
+      for (const key of crewKeys) {
+        const title = found[key];
+        expect(title).toBeTruthy();
+        expect(isCollaredShirtText(title)).toBe(false);
+        expect(isNonCollaredTopText(title)).toBe(true);
+        expect(detectNecklineStyleFromText(title)).toBe('crew_neck');
+        expect(resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: title })?.kind).toBe(
+          COLLAR_LAPEL_KINDS.NONE
+        );
+      }
+
+      // Representative 3D build for m_tshirt_black_crew in every single locale
+      const crewTitle = found.m_tshirt_black_crew;
+      const crewGeo = createRealisticTopGeometry({
+        isMale: true,
+        hasSleeves: true,
+        sleeveFactor: 0.42,
+        garment: { title: crewTitle, category: 'Top' },
+        garmentText: crewTitle,
+      });
+      expect(crewGeo.userData.hasStandingCollar).toBe(false);
+      expect(crewGeo.userData.hasCollarLapels).toBe(false);
+
+      for (const key of nonCollaredKeys) {
+        const title = found[key];
+        expect(title).toBeTruthy();
+        expect(isCollaredShirtText(title)).toBe(false);
+        expect(isNonCollaredTopText(title)).toBe(true);
+        expect(resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: title })?.kind).toBe(
+          COLLAR_LAPEL_KINDS.NONE
+        );
+      }
+
+      for (const key of collaredKeys) {
+        const title = found[key];
+        expect(title).toBeTruthy();
+        expect(isCollaredShirtText(title)).toBe(true);
+        expect(detectNecklineStyleFromText(title)).toBe('collared');
+        expect(resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: title })?.kind).toBe(
+          COLLAR_LAPEL_KINDS.SHIRT
+        );
+      }
+    }
+
+    // V-neck tees across all 14 languages (13 locales + Korean)
+    const vNeckSamples = [
+      'Black V-Neck Cotton T-Shirt',
+      'חולצת טריקו עם צווארון וי',
+      'تي شيرت قطني بياقة V',
+      'Schwarzes V-Ausschnitt T-Shirt',
+      'Camiseta de algodón con cuello en V',
+      'T-shirt en coton à col en V',
+      'वी-नेक कॉटन टी-शर्ट',
+      'T-shirt giro in cotone scollo a V',
+      'コットンのVネックTシャツ',
+      '브이넥 코튼 티셔츠',
+      'Katoenen T-shirt met V-hals',
+      'Camiseta de algodão gola V',
+      'Хлопковая футболка с V-образным вырезом',
+      '纯棉V领T恤',
+    ];
+    for (const vTitle of vNeckSamples) {
+      expect(detectNecklineStyleFromText(vTitle)).toBe('v_neck');
+      expect(isCollaredShirtText(vTitle)).toBe(false);
+      expect(isNonCollaredTopText(vTitle)).toBe(true);
+      const geo = createRealisticTopGeometry({
+        isMale: true,
+        hasSleeves: true,
+        sleeveFactor: 0.42,
+        necklineStyle: detectNecklineStyleFromText(vTitle),
+        garment: { title: vTitle, category: 'Top' },
+        garmentText: vTitle,
+      });
+      expect(geo.userData.hasStandingCollar).toBe(false);
+      expect(geo.userData.hasCollarLapels).toBe(false);
+    }
+
+    // Korean (ko) crewneck & collared shirts + cross-language precedence edge cases
+    expect(detectNecklineStyleFromText('크루넥 티셔츠')).toBe('crew_neck');
+    expect(isCollaredShirtText('크루넥 티셔츠')).toBe(false);
+    expect(isCollaredShirtText('옥스포드 셔츠')).toBe(true);
+    expect(isCollaredShirtText('폴로 셔츠')).toBe(true);
+    expect(isCollaredShirtText('قميص قطني بياقة دائرية')).toBe(false);
+    expect(detectNecklineStyleFromText('قميص قطني بياقة دائرية')).toBe('crew_neck');
+    expect(isCollaredShirtText('पोलो टी-शर्ट')).toBe(true);
+    expect(detectNecklineStyleFromText('पोलो टी-शर्ट')).toBe('collared');
+    expect(isCollaredShirtText('Mouwloos hemd')).toBe(false);
+    expect(isCollaredShirtText('クルーネックTシャツ')).toBe(false);
+    expect(isCollaredShirtText('ボタンダウンシャツ')).toBe(true);
+    expect(isCollaredShirtText('圆领T恤')).toBe(false);
+    expect(isCollaredShirtText('牛津衬衫')).toBe(true);
   });
 });

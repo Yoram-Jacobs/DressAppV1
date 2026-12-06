@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from './unicodeMatch.js';
+import {
+  isNonCollaredTopText,
+  isCollaredShirtText,
+  isPoloShirtText,
+} from './necklineClassifier.js';
 
 /**
  * Photo-Silhouette-Driven 3D Dress & Bottom (Skirts, Trousers, Shorts) Builder.
@@ -3428,7 +3433,7 @@ export function createRealisticTopGeometry({
     !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
   const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
   const [rawTopVTop, topVBot] = resolveTorsoVRange(topUvLayout, 0.96, 0.04);
-  const isCrewTeeText = /\b(?:t-?shirts?|tshirt|tees?|crew[-\s]?neck|round[-\s]?neck|v[-\s]?neck|mock[-\s]?neck|turtleneck|boat[-\s]?neck|scoop|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole)\b|טי\s*שירט|חולצת\s*טי|טישירט|טריקו|צווארון\s*(?:עגול|וי|v|גולף|גבוה|סירה|מרובע|קולר)|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)/i.test(cutText);
+  const isCrewTeeText = isNonCollaredTopText(cutText);
   const isCollaredShirt =
     !isOuterwear &&
     !isStraplessTop &&
@@ -3441,10 +3446,11 @@ export function createRealisticTopGeometry({
     resolvedNeckFinal !== 'square' &&
     resolvedNeckFinal !== 'halter' &&
     resolvedNeckFinal !== 'boat_neck' &&
+    resolvedNeckFinal !== 'high_neck' &&
     (resolvedNeckFinal === 'collared' ||
       Boolean(topUvLayout?.placketDetected) ||
-      /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון\s*(?:מכופתר|פולו|כפתורים|מחויט|חולצה|קלאסי|פתוח|סיני)|פולו/i.test(cutText));
-  const isPoloShirt = isCollaredShirt && /\b(?:polo|golf\s*shirt|rugby\s*shirt|pique|henley)\b|פולו/i.test(cutText);
+      isCollaredShirtText(cutText));
+  const isPoloShirt = isCollaredShirt && isPoloShirtText(cutText);
   const collarPreset = isCollaredShirt
     ? resolveCollarPreset({ cutText, fullText, isPoloShirt, topUvLayout })
     : null;

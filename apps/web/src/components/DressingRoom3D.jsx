@@ -52,6 +52,7 @@ import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
 import { RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
 import { hasUnicodeTerm } from '@/lib/unicodeMatch';
+import { isNonCollaredTopText, isCollaredShirtText } from '@/lib/necklineClassifier';
 import { useModalBack } from '@/lib/useModalBack';
 
 function isGarmentItemHooded(garment) {
@@ -71,7 +72,8 @@ function isGarmentItemCollared(garment) {
   if (rawSlot !== 'top') return false;
   const metaText = resolveGarmentMetadataText(garment) || garment.name || garment.title || '';
   if (
-    /\b(?:t-?shirts?|tshirt|tees?|crew[-\s]?neck|round[-\s]?neck|mock[-\s]?neck|turtleneck|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole|strapless|sweetheart|halter|v[-\s]?neck|scoop|square|boat[-\s]?neck|kurta|kurti|robe|kaftan)\b|טי\s*שירט|חולצת\s*טי|טישירט|טריקו|צווארון\s*(?:עגול|וי|v|גולף|גבוה|סירה|מרובע|קולר)|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)|קורטה|כורטה/i.test(metaText)
+    /\b(?:kurta|kurti|robe|kaftan|sherwani)\b|קורטה|כורטה|שרוואני/i.test(metaText) ||
+    isNonCollaredTopText(metaText)
   ) {
     return false;
   }
@@ -79,12 +81,8 @@ function isGarmentItemCollared(garment) {
   if (['crew_neck', 'v_neck', 'scoop', 'square', 'halter', 'strapless', 'sweetheart', 'boat_neck', 'high_neck'].includes(neckRaw)) {
     return false;
   }
-  return (
-    neckRaw === 'collared' ||
-    /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון\s*(?:מכופתר|פולו|כפתורים|מחויט|חולצה|קלאסי|פתוח|סיני)|פולו/i.test(metaText)
-  );
+  return neckRaw === 'collared' || isCollaredShirtText(metaText);
 }
-
 function isGarmentItemNecktie(garment) {
   if (!garment) return false;
   const rawSlot = resolveGarmentSlot(garment, garment.slot);

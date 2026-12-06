@@ -47,7 +47,7 @@ export function buildUnicodeTermRegex(terms = [], { escapeTerms = true, flags = 
   }
   const parts = [];
   if (boundedTerms.length > 0) {
-    parts.push(`(?:^|[^\\p{L}\\p{N}])(?:${boundedTerms.join('|')})(?=$|[^\\p{L}\\p{N}])`);
+    parts.push(`(?:^|[^\\p{L}\\p{M}\\p{N}])(?:${boundedTerms.join('|')})(?=$|[^\\p{L}\\p{M}\\p{N}])`);
   }
   if (cjkTerms.length > 0) {
     parts.push(`(?:${cjkTerms.join('|')})`);
@@ -75,9 +75,9 @@ export function hasUnicodeTerm(text, matcherOrTerms) {
 
 /**
  * Wraps raw regex pattern alternatives (allowing character classes, `?`, `\s+`, etc.)
- * with Unicode word boundaries `(?:^|[^\p{L}\p{N}])(?:...)(?=$|[^\p{L}\p{N}])`
+ * with Unicode word boundaries `(?:^|[^\p{L}\p{M}\p{N}])(?:...)(?=$|[^\p{L}\p{M}\p{N}])`
  * instead of ASCII `\b`.
  */
 export function unicodeBoundaryRegex(patternSource, flags = 'iu') {
-  return new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${patternSource})(?=$|[^\\p{L}\\p{N}])`, flags);
+  return new RegExp(`(?:^|[^\\p{L}\\p{M}\\p{N}])(?:${patternSource})(?=$|[^\\p{L}\\p{M}\\p{N}])`, flags);
 }
