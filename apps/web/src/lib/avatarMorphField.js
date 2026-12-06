@@ -654,6 +654,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   const out = geometry.clone();
   const pos = out.attributes.position;
   const armscyeMeta = geometry.userData?.armscyeMeta || null;
+  const extraArmRange = geometry.userData?.extraArmVertRange || null;
   const hasExplicitArmRange = Boolean(armscyeMeta && Number.isFinite(armscyeMeta.torsoVertCount));
   const armRangeStart = hasExplicitArmRange ? armscyeMeta.torsoVertCount : 0;
   const armRangeEnd = hasExplicitArmRange
@@ -730,7 +731,10 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     let armBlend = 0;
     if (includeArms) {
       if (hasExplicitArmRange) {
-        if (vi >= armRangeStart && vi < armRangeEnd) {
+        if (
+          (vi >= armRangeStart && vi < armRangeEnd) ||
+          (extraArmRange && vi >= extraArmRange.start && vi < extraArmRange.end)
+        ) {
           // C1-smooth transition from torso morph grid to arm morph grid across the deltoid
           // so sleeve armscye vertices at |x| <= acromionX match the torso with 0.0 mm shear.
           armBlend = smoothstep(acromionX - 0.015, acromionX + 0.055, Math.abs(x));
@@ -852,7 +856,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
 
       let baseClear = geometry.userData?.isNecktieOverlay
         ? (geometry.userData?.isInnerLayer ? 0.011 : 0.024)
-        : (my < bodyEnv.yCrotchMorphed ? 0.014 : (geometry.userData?.isInnerLayer ? 0.003 : 0.010));
+        : (my < bodyEnv.yCrotchMorphed ? 0.014 : (geometry.userData?.isInnerLayer ? 0.003 : 0.005));
       if (isTuckedTop && my <= bodyEnv.yHipCrestMorphed + 0.16) {
         baseClear = 0.003;
       }
@@ -948,7 +952,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   if (applyGravityDrape) {
     const isPencil = silhouetteShape === 'pencil';
     const czAnchor = bodyEnv.envCzRef;
-    const yCrestTop = isUntuckedTop ? (isMaleField ? 1.30 : 1.25) : (bodyEnv.yHipCrestMorphed + 0.18);
+    const yCrestTop = isUntuckedTop ? (isMaleField ? 1.22 : 1.18) : (bodyEnv.yHipCrestMorphed + 0.18);
     const DRAPE_NA = 36; // 10° angular sectors so every 40-col ring populates every sector
 
     let morphedMinY = Infinity;
@@ -983,6 +987,8 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
         const cosT = Math.cos(theta);
         if (isPencil) {
           maxSlopeByAngle[a] = 0.15;
+        } else if (isUntuckedTop) {
+          maxSlopeByAngle[a] = cosT <= 0 ? (0.045 * (1 + cosT) + 0.025) : (0.14 * cosT + 0.045 * (1 - cosT));
         } else if (cosT <= 0) {
           // Sides (cosT = 0): strict vertical plumb line (0.00); back (cosT = -1): max 2.5mm per 10cm
           maxSlopeByAngle[a] = 0.025 * (-cosT);

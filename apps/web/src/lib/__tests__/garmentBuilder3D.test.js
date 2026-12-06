@@ -1840,4 +1840,67 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(tuckedOx.userData.hasTurnedUnderHem).toBe(false);
     expect(tuckedOx.userData.hasCollarEdgeThickness).toBe(true);
   });
+
+  it('keeps Hebrew crewneck & V-neck tees non-collared, preserves banded short-sleeve UV remap, and avoids torso ballooning', () => {
+    const crewText = 'חולצת טריקו שחורה קלאסית מכותנה עם צווארון עגול';
+    const vNeckText = 'חולצת טריקו עם צווארון וי';
+    const poloText = 'חולצת פולו עם צווארון קלאסי';
+
+    expect(resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: crewText })?.kind).toBe(
+      COLLAR_LAPEL_KINDS.NONE
+    );
+    expect(resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: vNeckText })?.kind).toBe(
+      COLLAR_LAPEL_KINDS.NONE
+    );
+    expect(resolveCollarLapelShaderConfig({ rawSlot: 'top', garmentText: poloText })?.kind).toBe(
+      COLLAR_LAPEL_KINDS.SHIRT
+    );
+
+    const traceStub = {
+      u: [0.22, 0.20, 0.18, 0.16],
+      v: [0.80, 0.72, 0.64, 0.56],
+      perpU: [0.05, 0.05, 0.05, 0.05],
+      perpV: [0.02, 0.02, 0.02, 0.02],
+    };
+    const teeGeo = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 0.42,
+      garment: { title: crewText, category: 'Top' },
+      garmentText: crewText,
+      topUvLayout: {
+        placketDetected: false,
+        vTop: 0.88,
+        vBot: 0.12,
+        left: { hasBand: true, trace: traceStub },
+        right: { hasBand: true, trace: traceStub },
+      },
+    });
+    expect(teeGeo.userData.hasStandingCollar).toBe(false);
+    expect(teeGeo.userData.hasCollarLapels).toBe(false);
+    expect(teeGeo.userData.hasMappedSleeveUvs).toBe(false);
+
+    // Snug male crewneck waist & front depth without 0.197m hip-floor balloon
+    const waistWidth = measureWidthAtYBand(teeGeo, 1.14, 0.03);
+    expect(waistWidth).toBeLessThan(0.360);
+    const pos = teeGeo.attributes.position;
+    let maxWaistZ = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (Math.abs(y - 1.14) <= 0.03) {
+        maxWaistZ = Math.max(maxWaistZ, pos.getZ(i));
+      }
+    }
+    expect(maxWaistZ).toBeLessThan(0.158);
+
+    const poloGeo = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: true,
+      sleeveFactor: 0.42,
+      garment: { title: poloText, category: 'Top' },
+      garmentText: poloText,
+    });
+    expect(poloGeo.userData.hasStandingCollar).toBe(true);
+    expect(poloGeo.userData.hasCollarLapels).toBe(true);
+  });
 });

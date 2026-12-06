@@ -3754,6 +3754,9 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
     }
     if (seamClones.size > 0) {
       const normAttr = geo.attributes.normal;
+      const dwAttr = geo.attributes.deformWeight;
+      const lapelAttr = geo.attributes.aLapelProfile;
+      const clothArcAttr = geo.attributes.aClothArc;
       const totalCount = count + seamClones.size;
       const newPos = new Float32Array(totalCount * 3);
       newPos.set(posAttr.array.subarray(0, count * 3));
@@ -3761,6 +3764,12 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
       newUv.set(uvAttr.array.subarray(0, count * 2));
       const newNorm = normAttr ? new Float32Array(totalCount * 3) : null;
       if (newNorm) newNorm.set(normAttr.array.subarray(0, count * 3));
+      const newDw = dwAttr ? new Float32Array(totalCount) : null;
+      if (newDw) newDw.set(dwAttr.array.subarray(0, count));
+      const newLapel = lapelAttr ? new Float32Array(totalCount * 4) : null;
+      if (newLapel) newLapel.set(lapelAttr.array.subarray(0, count * 4));
+      const newClothArc = clothArcAttr ? new Float32Array(totalCount * 2) : null;
+      if (newClothArc) newClothArc.set(clothArcAttr.array.subarray(0, count * 2));
       for (const item of seamClones.values()) {
         newPos[item.newIdx * 3] = posAttr.getX(item.vi);
         newPos[item.newIdx * 3 + 1] = posAttr.getY(item.vi);
@@ -3771,6 +3780,19 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
           newNorm[item.newIdx * 3] = normAttr.getX(item.vi);
           newNorm[item.newIdx * 3 + 1] = normAttr.getY(item.vi);
           newNorm[item.newIdx * 3 + 2] = normAttr.getZ(item.vi);
+        }
+        if (newDw) {
+          newDw[item.newIdx] = dwAttr.getX(item.vi);
+        }
+        if (newLapel) {
+          newLapel[item.newIdx * 4] = lapelAttr.getX(item.vi);
+          newLapel[item.newIdx * 4 + 1] = lapelAttr.getY(item.vi);
+          newLapel[item.newIdx * 4 + 2] = lapelAttr.getZ(item.vi);
+          newLapel[item.newIdx * 4 + 3] = lapelAttr.getW(item.vi);
+        }
+        if (newClothArc) {
+          newClothArc[item.newIdx * 2] = clothArcAttr.getX(item.vi);
+          newClothArc[item.newIdx * 2 + 1] = clothArcAttr.getY(item.vi);
         }
       }
       for (const { i, nu, nv } of origUvs) {
@@ -3783,7 +3805,14 @@ export function remapTopTshirtSleeveUvs(posAttr, uvAttr, layout, geo = null) {
       geo.setAttribute('position', new THREE.BufferAttribute(newPos, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(newUv, 2));
       if (newNorm) geo.setAttribute('normal', new THREE.BufferAttribute(newNorm, 3));
+      if (newDw) geo.setAttribute('deformWeight', new THREE.BufferAttribute(newDw, 1));
+      if (newLapel) geo.setAttribute('aLapelProfile', new THREE.BufferAttribute(newLapel, 4));
+      if (newClothArc) geo.setAttribute('aClothArc', new THREE.BufferAttribute(newClothArc, 2));
       geo.setIndex(new THREE.BufferAttribute(nextIdxArr, 1));
+      geo.userData = {
+        ...(geo.userData || {}),
+        extraArmVertRange: { start: count, end: totalCount },
+      };
       return true;
     }
   }
@@ -6538,7 +6567,7 @@ export function detectNecklineStyle({ garmentText = '', garment = null } = {}) {
     return 'crew_neck';
   }
   // 9. Collared / Button-down / Dress Shirt / Oxford / Polo / Shirt Collar
-  if (/(?:button|collared|shirt collar|dress\s*shirt|oxford|flannel|chambray|linen\s*shirt|denim\s*shirt|polo|mandarin|chemise|camisa|hemd|צווארון|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|פולו|סיני)/i.test(text)) {
+  if (/(?:button|collared|shirt collar|dress\s*shirt|oxford|flannel|chambray|linen\s*shirt|denim\s*shirt|polo|mandarin|chemise|camisa|hemd|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון\s*(?:מכופתר|פולו|כפתורים|מחויט|חולצה|קלאסי|פתוח|סיני)|פולו|סיני)/i.test(text)) {
     return 'collared';
   }
   return 'crew_neck';
@@ -8702,12 +8731,13 @@ export function GarmentMeshCore({
         layeringConflict && (layeringConflict.inner_role || 'top') === 'top'
       );
       const isTucked = hasBottom && isTuckable && !isConflictingInner;
+      const baseTopOff = Math.min(LAYER_COLLISION_OFFSETS.mid_layer, 0.0055);
       const layerOffset = (
         isConflictingInner
           ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017)
           : (hasOuterwear || isTucked)
             ? LAYER_COLLISION_OFFSETS.base_top
-            : LAYER_COLLISION_OFFSETS.mid_layer
+            : (hasBottom ? Math.min(LAYER_COLLISION_OFFSETS.mid_layer, 0.0065) : baseTopOff)
       ) + rxShift;
 
       const topGeo = createRealisticTopGeometry({

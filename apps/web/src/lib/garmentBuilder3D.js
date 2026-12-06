@@ -1554,7 +1554,6 @@ function computeTorsoMetricGrid(verts, ny, nx, startVertIdx = 0) {
       if (i > 0) {
         const upIdx = vIdx - (nx + 1);
         vAcc += Math.hypot(
-          verts[vIdx * 3] - verts[upIdx * 3],
           verts[vIdx * 3 + 1] - verts[upIdx * 3 + 1],
           verts[vIdx * 3 + 2] - verts[upIdx * 3 + 2]
         );
@@ -1809,8 +1808,9 @@ function appendArmSleevesToGeometry({
       continue;
     }
     const wing = side === -1 ? topUvLayout?.left : topUvLayout?.right;
+    const allowWingTrace = !useTile && !(wing?.hasBand && effSleeveFactor <= 0.62);
     const wingTrace =
-      !useTile &&
+      allowWingTrace &&
       wing?.trace &&
       wing.trace.u?.length >= 4 &&
       wing.trace.v?.length >= 4 &&
@@ -3367,7 +3367,7 @@ export function createRealisticTopGeometry({
   const yWaist = isMale ? 1.08 : 1.05;
   const yHipTop = isMale ? 0.90 : 0.88;
   const yBust = isMale ? 1.29 : 1.24;
-  const effLayerOffset = clamp(Number.isFinite(layerOffset) ? layerOffset : (isOuterwear ? 0.016 : 0.010), 0.0025, 0.036);
+  const effLayerOffset = clamp(Number.isFinite(layerOffset) ? layerOffset : (isOuterwear ? 0.015 : 0.006), 0.0025, 0.036);
 
   const shape = (isKurta || isRobe) ? 'straight' : (profile?.skirtShape || fitProfile?.fit || 'regular');
   const isSlimFitCut = fitProfile?.fit === 'slim' || /\bslim(?:[-\s]?fit)?\b|tailored|fitted|צמוד|מחויט/i.test(cutText);
@@ -3381,12 +3381,12 @@ export function createRealisticTopGeometry({
       /\b(?:sweatshirt|track\s*jacket|fleece|pullover|sweater|jumper|anorak|windbreaker|bomber|parka)\b|סווטשירט|סווטשרט|קפוצ׳ון/i.test(cutText));
   const rawFitEase =
     fitProfile?.fit === 'oversized' || isCoatOuter
-      ? 0.022
+      ? 0.019
       : isBlazerOrJacket && isSlimFitCut
-        ? 0.012
+        ? 0.011
         : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
-          ? 0.014
-          : (fitProfile?.fit === 'slim' || isSweetheart ? 0.003 : 0.006);
+          ? 0.011
+          : (fitProfile?.fit === 'slim' || isSweetheart ? 0.002 : 0.003);
   const fitEase = !isOuterwear && hasOuterwear ? -0.002 : rawFitEase;
 
   const ny = 28;
@@ -3428,7 +3428,7 @@ export function createRealisticTopGeometry({
     !(topUvLayout?.isColorBlockedSleeves && !fabricTileInfo.isPatterned && !topUvLayout?.hasHangingSleeves);
   const useSleeveTile = useFabricTile && fabricTileInfo.applyToSleeves !== false && !hasSpecialSleeves;
   const [rawTopVTop, topVBot] = resolveTorsoVRange(topUvLayout, 0.96, 0.04);
-  const isCrewTeeText = /\b(?:t-?shirts?|tshirt|tees?|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole)\b|טי\s*שירט|חולצת\s*טי|טישירט|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)/i.test(cutText);
+  const isCrewTeeText = /\b(?:t-?shirts?|tshirt|tees?|crew[-\s]?neck|round[-\s]?neck|v[-\s]?neck|mock[-\s]?neck|turtleneck|boat[-\s]?neck|scoop|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole)\b|טי\s*שירט|חולצת\s*טי|טישירט|טריקו|צווארון\s*(?:עגול|וי|v|גולף|גבוה|סירה|מרובע|קולר)|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)/i.test(cutText);
   const isCollaredShirt =
     !isOuterwear &&
     !isStraplessTop &&
@@ -3443,7 +3443,7 @@ export function createRealisticTopGeometry({
     resolvedNeckFinal !== 'boat_neck' &&
     (resolvedNeckFinal === 'collared' ||
       Boolean(topUvLayout?.placketDetected) ||
-      /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון|פולו/i.test(cutText));
+      /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון\s*(?:מכופתר|פולו|כפתורים|מחויט|חולצה|קלאסי|פתוח|סיני)|פולו/i.test(cutText));
   const isPoloShirt = isCollaredShirt && /\b(?:polo|golf\s*shirt|rugby\s*shirt|pique|henley)\b|פולו/i.test(cutText);
   const collarPreset = isCollaredShirt
     ? resolveCollarPreset({ cutText, fullText, isPoloShirt, topUvLayout })
@@ -3545,8 +3545,8 @@ export function createRealisticTopGeometry({
       targetRx = Math.min(targetRx, torso.rx + Math.max(0.001, localOff - 0.002));
     } else if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04) {
       const tGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
-      const minDrapeRatio = isOuterwear ? 1.01 : (isSlimFitCut ? 0.94 : 1.00);
-      const chestAnchorRx = Math.max(chestRefRxTop, hipRefRxTop);
+      const minDrapeRatio = isOuterwear ? 0.99 : ((isSlimFitCut || isCrewTeeText) ? 0.93 : 0.94);
+      const chestAnchorRx = chestRefRxTop;
       const gravityFloorRx = chestAnchorRx * minDrapeRatio;
       targetRx = Math.max(targetRx, targetRx * (1 - tGrav) + Math.max(targetRx, gravityFloorRx) * tGrav);
     } else if (isRelaxedTopCut && y < yBust && y > yHipTop - 0.04) {
@@ -3590,8 +3590,8 @@ export function createRealisticTopGeometry({
       } else {
         const chestBaseRx = torso.rx + localOff + fitEase * 0.45;
         const ribRx = effHasSleeves
-          ? Math.max(chestBaseRx, (isMale ? 0.178 : 0.164) + localOff)
-          : ((isMale ? 0.168 : 0.154) + localOff);
+          ? Math.max(chestBaseRx, (isMale ? 0.168 : 0.154) + localOff)
+          : ((isMale ? 0.158 : 0.146) + localOff);
         const tSh = smoothstep(yBust, yShoulder, y);
         const chestMidRx = Math.max(torso.rx + localOff, chestBaseRx * 0.55 + ribRx * 0.45);
         const sleekShoulderRx = chestMidRx * (1 - tSh) + shoulderEdgeRx * tSh;
@@ -3611,7 +3611,7 @@ export function createRealisticTopGeometry({
       const chestSliceZ = torsoAt(isMale ? 1.30 : 1.24, isMale);
       const chestRzF = (chestSliceZ.rzFront || chestSliceZ.rz) + localOff;
       const chestRzB = (chestSliceZ.rzBack || chestSliceZ.rz) + localOff;
-      const zDrapeRatio = isOuterwear ? 0.98 : (isSlimFitCut ? 0.88 : 0.94);
+      const zDrapeRatio = isOuterwear ? 0.96 : (isSlimFitCut ? 0.84 : 0.88);
       rawRzF = Math.max(rawRzF, rawRzF * (1 - tZGrav) + Math.max(rawRzF, chestRzF * zDrapeRatio) * tZGrav);
       rawRzB = Math.max(rawRzB, rawRzB * (1 - tZGrav) + Math.max(rawRzB, chestRzB * zDrapeRatio) * tZGrav);
     }
@@ -3632,13 +3632,13 @@ export function createRealisticTopGeometry({
       : 0;
     const underOuterDepthScale = !isOuterwear && hasOuterwear ? 0.0 : 1.0;
     const backScapulaAdd = !isFront
-      ? (isMale ? 0.008 : 0.006) * underOuterDepthScale * scapZoneW * (0.52 + 0.48 * Math.exp(-Math.pow((absSin - 0.52) / 0.42, 2)))
+      ? (isMale ? 0.005 : 0.004) * underOuterDepthScale * scapZoneW * (0.52 + 0.48 * Math.exp(-Math.pow((absSin - 0.52) / 0.42, 2)))
       : 0;
     const frontPecAdd = isFront && isMale
-      ? 0.012 * underOuterDepthScale * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
+      ? 0.007 * underOuterDepthScale * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
       : 0;
 
-    const backEase = (lowerTuckFlag ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.012 : 0.010 * underOuterDepthScale)) * (0.25 + 0.75 * collarDepthFade);
+    const backEase = (lowerTuckFlag ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.010 : 0.006 * underOuterDepthScale)) * (0.25 + 0.75 * collarDepthFade);
     const tUpperExp = smoothstep(yWaist - 0.06, yWaist + 0.08, y);
     const baseFrontExp = isStraplessTop ? 0.56 : (0.58 * (1 - tUpperExp) + 0.55 * tUpperExp);
     const baseBackExp = isStraplessTop ? 0.62 : (0.60 * (1 - tUpperExp) + 0.58 * tUpperExp);
@@ -3646,7 +3646,7 @@ export function createRealisticTopGeometry({
     const backExp = lowerTuckFlag ? baseBackExp * (1 - uTuck) + 0.62 * uTuck : baseBackExp;
     const frontCos = Math.pow(Math.max(0, cosT), frontExp);
     const backCos = Math.pow(Math.max(0, -cosT), backExp);
-    const fitEaseDepth = (lowerTuckFlag ? fitEase * 0.55 * (1 - uTuck) : fitEase * 0.55) * (0.20 + 0.80 * collarDepthFade);
+    const fitEaseDepth = (lowerTuckFlag ? fitEase * 0.45 * (1 - uTuck) : fitEase * 0.45) * (0.20 + 0.80 * collarDepthFade);
     const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth, isMale ? 0.068 : 0.062);
     const bodyRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
     const bodyZ = isFront ? czBase + bodyRzF * frontCos : czBase - bodyRzB * backCos;
@@ -3843,7 +3843,7 @@ export function createRealisticTopGeometry({
   }
   const canRemapVerticalArc = !isStraplessTop && resolvedNeckFinal === 'crew_neck' && !isCollaredShirt;
   if (canRemapVerticalArc) {
-    const arcMix = (useSideTile || !topUvLayout) ? 1.0 : 0.65;
+    const arcMix = (useSideTile || !topUvLayout) ? 0.75 : 0.35;
     for (let i = 0; i <= ny; i++) {
       for (let j = 0; j <= nx; j++) {
         const idx = i * (nx + 1) + j;
@@ -4355,6 +4355,7 @@ export function createRealisticTopGeometry({
     isStrapless: isStraplessTop,
     isSweetheart,
     isTucked: Boolean(isTucked),
+    isOuterwear: Boolean(isOuterwear),
     isInnerLayer: Boolean(!isOuterwear && hasOuterwear),
     hasStandingCollar: Boolean(isCollaredShirt),
     hasCollarLapels: Boolean(isCollaredShirt),

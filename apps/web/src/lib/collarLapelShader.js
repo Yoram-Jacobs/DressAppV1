@@ -13,7 +13,8 @@ export const COLLAR_LAPEL_CACHE_KEY = 'dressapp-collar-lapel-v2';
 
 const RE_BLAZER_OUTER = /\b(blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן/i;
 const RE_JACKET_OUTER = /\b(jacket|coat|trench|cardigan|overcoat|peacoat|parka|bomber|denim\s*jacket|leather\s*jacket|moto)\b|ז'קט|ג'קט|מעיל|קרדיגן/i;
-const RE_COLLARED_SHIRT = /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון|פולו/i;
+const RE_NON_COLLARED_TOP = /\b(?:t-?shirts?|tshirt|tees?|crew[-\s]?neck|round[-\s]?neck|v[-\s]?neck|scoop|square|halter|strapless|sweetheart|boat[-\s]?neck|mock[-\s]?neck|turtleneck|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole)\b|טי\s*שירט|חולצת\s*טי|טישירט|טריקו|צווארון\s*(?:עגול|וי|v|גולף|גבוה|סירה|מרובע|קולר)|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)/i;
+const RE_COLLARED_SHIRT = /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון\s*(?:מכופתר|פולו|כפתורים|מחויט|חולצה|קלאסי|פתוח|סיני)|פולו/i;
 
 /**
  * Resolves the GPU collar/lapel fold & contour morph configuration for a garment material.
@@ -60,7 +61,9 @@ export function resolveCollarLapelShaderConfig({
   const resolvedCollared =
     typeof isCollaredShirt === 'boolean'
       ? isCollaredShirt
-      : ['top', 'dress'].includes(slot) && hasUnicodeTerm(txt, RE_COLLARED_SHIRT);
+      : ['top', 'dress'].includes(slot) &&
+        !hasUnicodeTerm(txt, RE_NON_COLLARED_TOP) &&
+        hasUnicodeTerm(txt, RE_COLLARED_SHIRT);
 
   if (resolvedCollared) {
     const isPolo = collarPreset === 'polo_knit' || /\b(?:polo|golf\s*shirt|rugby\s*shirt|pique|henley)\b|פולו/i.test(txt);

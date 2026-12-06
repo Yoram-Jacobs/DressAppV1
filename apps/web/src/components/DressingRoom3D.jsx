@@ -71,17 +71,17 @@ function isGarmentItemCollared(garment) {
   if (rawSlot !== 'top') return false;
   const metaText = resolveGarmentMetadataText(garment) || garment.name || garment.title || '';
   if (
-    /\b(?:t-?shirts?|tshirt|tees?|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole|strapless|sweetheart|halter|v[-\s]?neck|scoop|square|boat[-\s]?neck|kurta|kurti|robe|kaftan)\b|טי\s*שירט|חולצת\s*טי|טישירט|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)|קורטה|כורטה/i.test(metaText)
+    /\b(?:t-?shirts?|tshirt|tees?|crew[-\s]?neck|round[-\s]?neck|mock[-\s]?neck|turtleneck|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole|strapless|sweetheart|halter|v[-\s]?neck|scoop|square|boat[-\s]?neck|kurta|kurti|robe|kaftan)\b|טי\s*שירט|חולצת\s*טי|טישירט|טריקו|צווארון\s*(?:עגול|וי|v|גולף|גבוה|סירה|מרובע|קולר)|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)|קורטה|כורטה/i.test(metaText)
   ) {
     return false;
   }
   const neckRaw = String(garment.neckline || garment.neckline_style || garment.rawItem?.neckline || '').toLowerCase();
-  if (['v_neck', 'scoop', 'square', 'halter', 'strapless', 'sweetheart', 'boat_neck', 'high_neck'].includes(neckRaw)) {
+  if (['crew_neck', 'v_neck', 'scoop', 'square', 'halter', 'strapless', 'sweetheart', 'boat_neck', 'high_neck'].includes(neckRaw)) {
     return false;
   }
   return (
     neckRaw === 'collared' ||
-    /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון|פולו/i.test(metaText)
+    /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון\s*(?:מכופתר|פולו|כפתורים|מחויט|חולצה|קלאסי|פתוח|סיני)|פולו/i.test(metaText)
   );
 }
 
