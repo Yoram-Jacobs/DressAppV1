@@ -48,20 +48,31 @@ export default function AvatarPage() {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
+  const initialMeasurements = user?.body_measurements || user?.measurements || null;
+  const initialGender = String(
+    initialMeasurements?.gender || user?.gender || user?.sex || 'female'
+  ).toLowerCase();
+  const isInitialMale = initialGender === 'male';
+  const hasCachedUserParams = Boolean(
+    user?.body_measurements || user?.measurements || user?.gender || user?.sex || user?.skin_tone
+  );
+
   // Body measurements state (cm)
-  const [measurements, setMeasurements] = useState({
-    height: 168,
-    shoulders: 38,
-    chest: 88,
-    waist: 68,
-    hip: 94,
-    armLength: 58,
-    inseam: 76,
-    gender: 'female'
-  });
+  const [measurements, setMeasurements] = useState(() => ({
+    height: Number(initialMeasurements?.height) || (isInitialMale ? 178 : 168),
+    shoulders: Number(initialMeasurements?.shoulders) || (isInitialMale ? 44 : 38),
+    chest: Number(initialMeasurements?.chest) || (isInitialMale ? 98 : 88),
+    waist: Number(initialMeasurements?.waist) || (isInitialMale ? 82 : 68),
+    hip: Number(initialMeasurements?.hips || initialMeasurements?.hip) || (isInitialMale ? 96 : 94),
+    armLength: Number(initialMeasurements?.arm_length || initialMeasurements?.armLength) || (isInitialMale ? 64 : 58),
+    inseam: Number(initialMeasurements?.inseam) || (isInitialMale ? 82 : 76),
+    gender: isInitialMale ? 'male' : 'female'
+  }));
 
   // Selected skin color state
-  const [skinColor, setSkinColor] = useState(DEFAULT_SKIN_TONE);
+  const [skinColor, setSkinColor] = useState(() =>
+    user?.skin_tone ? normalizeSkinTone(user.skin_tone) : DEFAULT_SKIN_TONE
+  );
 
   useEffect(() => {
     fetchParams();
@@ -307,6 +318,10 @@ export default function AvatarPage() {
                       {t('profile.replacePhoto', { defaultValue: 'Replace' })}
                     </Button>
                   </div>
+                </div>
+              ) : loading && !hasCachedUserParams ? (
+                <div className="w-full h-[480px] max-w-[280px] flex items-center justify-center">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
                 </div>
               ) : (
                 <div className="w-full h-[480px] max-w-[280px]">

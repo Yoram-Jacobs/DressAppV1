@@ -37,6 +37,7 @@ import GarmentMesh3D, {
   resolveGarmentSlot,
   normalizeSlipOnFootwearSpec,
   useShoePhotoLayout,
+  preloadGarmentTextures,
 } from './GarmentMesh3D';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
@@ -413,7 +414,7 @@ export default function DressingRoom3D({
   outfit = null,
   outfitItems,
   garments,
-  profile = {},
+  profile = null,
   measurements: propMeasurements,
   sex: propSex,
   skinColor: propSkinColor,
@@ -742,6 +743,42 @@ export default function DressingRoom3D({
     },
     [layerVisibility]
   );
+
+  const [studioGarmentsReady, setStudioGarmentsReady] = useState(false);
+  const hasRevealedStudioRef = useRef(false);
+
+  useEffect(() => {
+    if (!isDialogOpen) {
+      hasRevealedStudioRef.current = false;
+      setStudioGarmentsReady(false);
+      return undefined;
+    }
+    if (hasRevealedStudioRef.current) {
+      return undefined;
+    }
+    const preloadTargets = activeGarments.filter((g) => isGarmentVisible(g) && g?.url);
+    if (preloadTargets.length === 0) {
+      hasRevealedStudioRef.current = true;
+      setStudioGarmentsReady(true);
+      return undefined;
+    }
+
+    let cancelled = false;
+    setStudioGarmentsReady(false);
+    const reveal = () => {
+      if (cancelled) return;
+      hasRevealedStudioRef.current = true;
+      setStudioGarmentsReady(true);
+    };
+    const safetyTimer = setTimeout(reveal, 3500);
+    preloadGarmentTextures(preloadTargets).then(reveal, reveal);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(safetyTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDialogOpen, itemsSignature]);
 
   const activeShoe = useMemo(
     () => activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g)),
@@ -1114,7 +1151,11 @@ export default function DressingRoom3D({
             <StudioPedestal />
 
             {/* Shared Metric Space: avatar and garments are wrapped in the exact same metric transform */}
-            <group position={avatarMetricTransform.position} scale={avatarMetricTransform.scale}>
+            <group
+              position={avatarMetricTransform.position}
+              scale={avatarMetricTransform.scale}
+              visible={studioGarmentsReady}
+            >
               <group position={[0, (!showAvatar && !coveredZones.hasShoes) ? 0 : (footPose?.groupLift || 0), 0]}>
                 {/* 3D Realistic Human Avatar (meterScale=false to inherit parent group scale) */}
                 {showAvatar && (
@@ -1188,6 +1229,16 @@ export default function DressingRoom3D({
           </Canvas>
           </Suspense>
           </ErrorBoundary>
+
+          {/* ─── Atomic Studio Reveal Overlay (prevents naked-avatar flash while garment textures warm) ─── */}
+          {!studioGarmentsReady && !isContextLost && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none bg-[#F9F8F6]/85 backdrop-blur-sm">
+              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white/95 border border-[#E5DFD5] shadow-md text-xs font-medium text-[#1F2937]">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary-brand" />
+                <span>{t('dressing_room_3d.loading', { defaultValue: 'Preparing your 3D studio…' })}</span>
+              </div>
+            </div>
+          )}
 
           {/* ─── WebGL Context Restoring Banner ─── */}
           {isContextLost && (

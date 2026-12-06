@@ -46,15 +46,16 @@ export function getAvatarMetricTransform({ isMale = false, height = 170, morphIn
 
 
 /**
- * Hides avatar parts that sit fully inside garments WITHOUT reshaping the visible body:
- * underwear under tops/bottoms, hair under hats, feet inside shoes, and leg/pelvis skin
- * under bottoms/dresses. Upper-body garments (tops, outerwear, dress bodices) never deform
- * the avatar: the garment maps to the body, not the other way around.
+ * Gently tucks only peripheral extremities inside tight enclosing gear (hair under hat brims
+ * or worn hoods, fingers inside gloves, and calves/instep inside boots) while preserving 100%
+ * of the avatar's true anatomical shape across torso, bust, pelvis, hips, thighs, knees,
+ * and arms. Never hides or shrinks the pelvis/underwear mesh (which is part of the
+ * continuous surface mesh in MBLab GLBs), so the pelvis never turns transparent or narrow.
  */
 export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale = false, meshName = '', materialName = '') {
   if (!geometry || !coveredZones) return geometry;
-  const { hasTop, hasOuterwear, hasDress, hasBottom, hasShoes, hasHeadwear, hasHoodOn, hasGloves } = coveredZones;
-  if (!hasTop && !hasOuterwear && !hasDress && !hasBottom && !hasShoes && !hasHeadwear && !hasHoodOn && !hasGloves) return geometry;
+  const { hasShoes, hasHeadwear, hasHoodOn, hasGloves } = coveredZones;
+  if (!hasShoes && !hasHeadwear && !hasHoodOn && !hasGloves) return geometry;
 
   const pos = geometry.attributes?.position;
   if (!pos) return geometry;
@@ -67,10 +68,6 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
     (materialName && materialName.toLowerCase().includes('hair')) ||
     (meshName && meshName.toLowerCase().includes('hair'))
   );
-  const isUnderwearMesh = Boolean(
-    (materialName && materialName.includes('generic')) ||
-    (meshName && (meshName.endsWith('_1') || meshName.includes('generic')))
-  );
 
   for (let i = 0; i < n; i++) {
     const idx = i * 3;
@@ -78,23 +75,6 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
     const y = arr[idx + 1];
     const z = arr[idx + 2];
     const absX = Math.abs(x);
-
-    // 00. Modest underwear mesh handling:
-    // When wearing pants, shorts, skirt, or dress, retract panties deep into the pelvis core
-    // so underwear NEVER bleeds through the bottom garment or waistband!
-    // When wearing a top or dress, retract bra deep into chest core so it never bleeds through.
-    if (isUnderwearMesh) {
-      if ((hasBottom || hasDress) && y < 1.12) {
-        arr[idx] = x * 0.40;
-        arr[idx + 2] = 0.020 + (z - 0.020) * 0.40;
-        continue;
-      }
-      if ((hasTop || hasDress || hasOuterwear) && y >= 1.12) {
-        arr[idx] = x * 0.40;
-        arr[idx + 2] = 0.020 + (z - 0.020) * 0.40;
-        continue;
-      }
-    }
 
     // 0. Headwear hair/crown collision mask: subtly depress hair/crown geometry above hat brim
     // so hair never punches through the crown of a hat or cap.
@@ -240,71 +220,10 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
       continue;
     }
 
-    // 2. Upper-body garments (tops, outerwear, dress bodices) NEVER reshape the avatar.
-    // The garment maps to the body, not the other way around: torso, neck, shoulders, arms and
-    // armpits keep their exact morphed anatomy, and the garment templates carry their own
-    // positive skin clearance (Blender BVH clearance + avatar morph field minClearance).
-
-    // 3. Pelvis, hips, crotch, thighs, knees, and calves under bottom / dress:
-    // Length-aware vertical cutoff (bottomMinY) keeps bare knees/shins untouched under mini skirts & shorts,
-    // while retracting full legs under trousers/jeans so outer thigh & calf skin never pokes through!
-    const resolvedBottomMinY = Number.isFinite(coveredZones?.bottomMinY)
-      ? coveredZones.bottomMinY
-      : (hasBottom ? 0.08 : 0.46);
-    const maxBottomY = isMale ? 1.08 : 1.05;
-    if ((hasBottom || hasDress) && y >= resolvedBottomMinY && y <= maxBottomY) {
-      // Below y = 0.80, hands are out at absX >= 0.36, so ALL vertices with absX <= 0.26 are 100% leg skin!
-      const hipCutInner = y < 0.80 ? 0.25 : (isMale ? 0.22 : 0.205);
-      const hipCutOuter = y < 0.80 ? 0.31 : (isMale ? 0.29 : 0.27);
-      const hipBlend = absX <= hipCutInner
-        ? 1.0
-        : (absX >= hipCutOuter ? 0.0 : 0.5 * (1 + Math.cos(Math.PI * (absX - hipCutInner) / (hipCutOuter - hipCutInner))));
-
-      if (hipBlend > 1e-4) {
-        const sign = x < 0 ? -1 : 1;
-        const wBot = (hasBottom && hasShoes) ? 1.0 : Math.max(0, Math.min(1, (y - resolvedBottomMinY) / 0.045));
-        const w = wBot * hipBlend;
-
-        // Above crotch (y >= 0.82), retract toward pelvis center (0, 0.020).
-        // Below crotch (y < 0.82), retract each leg radially toward its anatomical bone axis (sign * legCx, legCz).
-        const legBlend = Math.max(0, Math.min(1, (0.82 - y) / 0.07));
-        const tLeg = Math.max(0, Math.min(1, (0.80 - y) / 0.66));
-        const legCx = isMale
-          ? 0.098 + tLeg * (0.148 - 0.098)
-          : 0.096 + tLeg * (0.166 - 0.096);
-        // Continuous smooth spline for legCz from hip (0.020) through knee (0.026) down to ankle (0.005) - NO discontinuous step jumps!
-        const legCz = isMale
-          ? 0.020 + 0.008 * Math.sin(Math.PI * tLeg) - 0.015 * tLeg
-          : 0.020 + 0.012 * Math.sin(Math.PI * tLeg) - 0.008 * tLeg;
-        const cx = sign * legCx * legBlend;
-        const cz = 0.020 * (1 - legBlend) + legCz * legBlend;
-        const isKneeZone = y >= 0.40 && y <= 0.60;
-        const isInnerThighZone = y >= 0.68 && y <= 0.84;
-        const isFrontKnee = isKneeZone && z > cz;
-        const isMedialThigh = isInnerThighZone && absX < (legCx * 1.05);
-
-        let shrinkX = 0.15;
-        let shrinkZ = 0.16;
-
-        if (isFrontKnee) {
-          // Front patella sticks out most in front of pants/trousers: retract deeply in Z and snugly in X!
-          shrinkZ = 0.42;
-          shrinkX = 0.28;
-        } else if (isKneeZone) {
-          shrinkZ = 0.28;
-          shrinkX = 0.22;
-        } else if (isMedialThigh) {
-          // Inner thigh skin between the legs: retract toward leg bone axis
-          shrinkX = 0.32;
-          shrinkZ = 0.24;
-        }
-        arr[idx] = cx + (x - cx) * (1 - shrinkX * w);
-        arr[idx + 2] = cz + (z - cz) * (1 - shrinkZ * w);
-        if (y >= 0.79 && y <= 0.86 && absX < 0.055) {
-          arr[idx + 1] = y + (Math.max(y, 0.838) - y) * w;
-        }
-      }
-    }
+    // 2. Body clothing (tops, outerwear, dresses, bottoms, skirts, shorts) NEVER reshapes
+    // or hides the avatar. The torso, bust, pelvis, hips, thighs, knees, and calves
+    // preserve their exact customized morphed anatomy, while garment builders & morph
+    // envelopes guarantee positive clearance over the avatar surface.
   }
 
   pos.needsUpdate = true;
@@ -335,7 +254,7 @@ export default function AvatarMesh3D({
   coveredZones = null,
 }) {
   const modelUrl = isMale ? MALE_GLB_URL : FEMALE_GLB_URL;
-  const { scene } = useGLTF(modelUrl, '/draco/');
+  const { scene } = useGLTF(modelUrl);
   const internalRef = useRef(null);
   const groupRef = externalGroupRef || internalRef;
   const originalGeomMap = useRef(new WeakMap());
@@ -386,11 +305,12 @@ export default function AvatarMesh3D({
     if (!clonedScene) return;
     const hasCoverage = Boolean(
       coveredZones &&
-      (coveredZones.hasTop || coveredZones.hasOuterwear || coveredZones.hasDress || coveredZones.hasBottom || coveredZones.hasShoes || coveredZones.hasGloves || coveredZones.hasHeadwear || coveredZones.hasHoodOn)
+      (coveredZones.hasShoes || coveredZones.hasGloves || coveredZones.hasHeadwear || coveredZones.hasHoodOn)
     );
     clonedScene.traverse((node) => {
       const original = originalGeomMap.current.get(node);
       if (!node.isMesh || !original) return;
+      node.visible = true;
       if (node.geometry !== original) {
         node.geometry.dispose?.();
         node.geometry = original;
@@ -398,20 +318,6 @@ export default function AvatarMesh3D({
       const matName = Array.isArray(node.material)
         ? node.material.map((m) => m?.name).join(' ')
         : (node.material?.name || '');
-      const isUnderwearNode = Boolean(
-        (matName && matName.includes('generic')) ||
-        (node.name && (node.name.endsWith('_1') || node.name.includes('generic')))
-      );
-      if (isUnderwearNode) {
-        const hideUnderwearCompletely = isMale
-          ? Boolean(coveredZones?.hasBottom || coveredZones?.hasDress)
-          : Boolean(
-              coveredZones?.hasDress ||
-              (coveredZones?.hasBottom && (coveredZones?.hasTop || coveredZones?.hasOuterwear))
-            );
-        node.visible = !hideUnderwearCompletely;
-        if (hideUnderwearCompletely) return;
-      }
       const isNailsNode = Boolean(
         (matName && matName.includes('nails')) ||
         (node.name && node.name.includes('nails'))
@@ -520,5 +426,5 @@ export default function AvatarMesh3D({
   );
 }
 
-useGLTF.preload(MALE_GLB_URL, '/draco/');
-useGLTF.preload(FEMALE_GLB_URL, '/draco/');
+useGLTF.preload(MALE_GLB_URL);
+useGLTF.preload(FEMALE_GLB_URL);

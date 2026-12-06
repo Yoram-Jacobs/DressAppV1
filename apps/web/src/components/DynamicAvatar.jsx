@@ -16,18 +16,25 @@ export const CANONICAL_FEMALE_SNAPSHOT_URL = '/models/avatar_female_canonical.pn
 // Cache rendered 3D WebGL snapshots (`data:image/png;base64,...`) keyed by avatar signature
 // so grids with 40+ Saved Outfit cards can render the 3D avatar instantaneously without
 // exceeding the browser's 8-16 active WebGL context limit.
-const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v7_';
+const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v8_';
+const MAX_LOCAL_SNAPSHOTS = 2;
 
-// Purge any stale pre-spread avatar snapshots from previous versions
-if (typeof window !== 'undefined') {
+function purgeLegacySnapshots(storage) {
+  if (!storage) return;
   try {
-    for (let i = sessionStorage.length - 1; i >= 0; i--) {
-      const k = sessionStorage.key(i);
+    for (let i = storage.length - 1; i >= 0; i--) {
+      const k = storage.key(i);
       if (k && k.startsWith('avatar_snap_') && !k.startsWith(SNAPSHOT_STORAGE_PREFIX)) {
-        sessionStorage.removeItem(k);
+        storage.removeItem(k);
       }
     }
   } catch {}
+}
+
+// Purge any stale pre-spread or legacy avatar snapshots from previous versions
+if (typeof window !== 'undefined') {
+  purgeLegacySnapshots(window.sessionStorage);
+  purgeLegacySnapshots(window.localStorage);
 }
 
 const rendered3DAvatarSnapshotCache = new Map();
@@ -87,32 +94,77 @@ class Avatar3DErrorBoundary extends React.Component {
   }
 }
 
-export function getCachedSnapshot(sig, isMale = false) {
+function persistSnapshotToLocalStorage(storageKey, dataUrl) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const writeWithEviction = () => {
+    const keys = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(SNAPSHOT_STORAGE_PREFIX) && k !== storageKey) {
+        keys.push(k);
+      }
+    }
+    while (keys.length >= MAX_LOCAL_SNAPSHOTS) {
+      const oldestKey = keys.shift();
+      if (oldestKey) window.localStorage.removeItem(oldestKey);
+    }
+    window.localStorage.setItem(storageKey, dataUrl);
+  };
+  try {
+    writeWithEviction();
+  } catch {
+    // QuotaExceededError fallback: remove all other avatar snapshots and retry once
+    try {
+      for (let i = window.localStorage.length - 1; i >= 0; i--) {
+        const k = window.localStorage.key(i);
+        if (k && k.startsWith(SNAPSHOT_STORAGE_PREFIX)) {
+          window.localStorage.removeItem(k);
+        }
+      }
+      window.localStorage.setItem(storageKey, dataUrl);
+    } catch {}
+  }
+}
+
+export function getCachedSnapshot(sig, _isMale = false) {
   if (sig && rendered3DAvatarSnapshotCache.has(sig)) {
     const cached = rendered3DAvatarSnapshotCache.get(sig);
-    if (cached && (cached.startsWith('/models/') || cached.length > 8000)) {
+    if (cached && cached.length > 8000) {
       return cached;
     }
   }
   if (typeof window !== 'undefined' && sig) {
+    const storageKey = SNAPSHOT_STORAGE_PREFIX + sig;
     try {
-      const stored = sessionStorage.getItem(SNAPSHOT_STORAGE_PREFIX + sig);
-      if (stored && stored.length > 8000) {
-        rendered3DAvatarSnapshotCache.set(sig, stored);
-        return stored;
+      const storedSession = window.sessionStorage?.getItem(storageKey);
+      if (storedSession && storedSession.length > 8000) {
+        rendered3DAvatarSnapshotCache.set(sig, storedSession);
+        return storedSession;
+      }
+    } catch {}
+    try {
+      const storedLocal = window.localStorage?.getItem(storageKey);
+      if (storedLocal && storedLocal.length > 8000) {
+        rendered3DAvatarSnapshotCache.set(sig, storedLocal);
+        try {
+          window.sessionStorage?.setItem(storageKey, storedLocal);
+        } catch {}
+        return storedLocal;
       }
     } catch {}
   }
-  // Immediate fallback to canonical 3D GLB model snapshot
-  return isMale ? CANONICAL_MALE_SNAPSHOT_URL : CANONICAL_FEMALE_SNAPSHOT_URL;
+  // Never flash the generic curly-black-hair canonical image on a cache miss when WebGL can render.
+  return null;
 }
 
 function notifySnapshotSubscribers(sig, dataUrl) {
   rendered3DAvatarSnapshotCache.set(sig, dataUrl);
   if (typeof window !== 'undefined') {
+    const storageKey = SNAPSHOT_STORAGE_PREFIX + sig;
     try {
-      sessionStorage.setItem(SNAPSHOT_STORAGE_PREFIX + sig, dataUrl);
+      window.sessionStorage?.setItem(storageKey, dataUrl);
     } catch {}
+    persistSnapshotToLocalStorage(storageKey, dataUrl);
   }
   snapshotSubscribers.forEach((cb) => {
     try {
@@ -969,7 +1021,7 @@ function Realistic3DAvatarMesh({
 
       timerId = setTimeout(() => {
         rafId = requestAnimationFrame(tryCaptureSnapshot);
-      }, 100);
+      }, 16);
 
       return () => {
         cancelled = true;
@@ -1002,7 +1054,7 @@ function Realistic3DAvatarMesh({
     // Snapshots are NEVER captured while interactive (user is actively interacting with the live 3D avatar)
     if (interactive || !signature || rendered3DAvatarSnapshotCache.has(signature)) return;
     frameCountRef.current += 1;
-    if (frameCountRef.current >= 6 && frameCountRef.current <= 40) {
+    if (frameCountRef.current >= 2 && frameCountRef.current <= 40) {
       try {
         if (isCanvasFrameRendered(gl)) {
           const dataUrl = gl.domElement?.toDataURL?.('image/png');
@@ -1102,6 +1154,7 @@ export default function DynamicAvatar({
   );
   const [canMountWebGL, setCanMountWebGL] = useState(false);
   const [isWebGLFrameReady, setIsWebGLFrameReady] = useState(false);
+  const [hasWebGLError, setHasWebGLError] = useState(false);
   const acquiredSlotRef = useRef(false);
 
   const [avatarRotationY, setAvatarRotationY] = useState(0);
@@ -1167,6 +1220,7 @@ export default function DynamicAvatar({
 
   const handleContextLost = useCallback((e) => {
     e?.preventDefault?.();
+    setHasWebGLError(true);
     setCanMountWebGL(false);
     setIsWebGLFrameReady(false);
     if (acquiredSlotRef.current) {
@@ -1177,11 +1231,17 @@ export default function DynamicAvatar({
   }, []);
 
   const handleContextRestored = useCallback(() => {
+    setHasWebGLError(false);
     if (interactive) {
       setIsWebGLFrameReady(false);
       setCanMountWebGL(true);
     }
   }, [interactive]);
+
+  const handleWebGLError = useCallback(() => {
+    setHasWebGLError(true);
+    handleContextLost();
+  }, [handleContextLost]);
 
   const acquireSlot = useCallback(() => {
     if (
@@ -1214,15 +1274,16 @@ export default function DynamicAvatar({
   // Slot Management Lifecycle
   useEffect(() => {
     let isMounted = true;
+    const needsWebGL = interactive || !getCachedSnapshot(avatarSignature, isMale);
 
     const handleSlotAttempt = () => {
       if (!isMounted) return;
-      if (interactive || !rendered3DAvatarSnapshotCache.has(avatarSignature)) {
+      if (interactive || !getCachedSnapshot(avatarSignature, isMale)) {
         acquireSlot();
       }
     };
 
-    if (interactive || !rendered3DAvatarSnapshotCache.has(avatarSignature)) {
+    if (needsWebGL) {
       const got = acquireSlot();
       if (!got) {
         slotReleaseSubscribers.add(handleSlotAttempt);
@@ -1234,22 +1295,18 @@ export default function DynamicAvatar({
       slotReleaseSubscribers.delete(handleSlotAttempt);
       releaseSlot();
     };
-  }, [canUseWebGL, interactive, acquireSlot, releaseSlot]);
+  }, [canUseWebGL, interactive, avatarSignature, isMale, acquireSlot, releaseSlot]);
 
   // Snapshot updates & subscription
   useEffect(() => {
     const cached = getCachedSnapshot(avatarSignature, isMale);
-    const isRealCustomSnapshot =
-      cached &&
-      cached !== CANONICAL_MALE_SNAPSHOT_URL &&
-      cached !== CANONICAL_FEMALE_SNAPSHOT_URL;
-    if (isRealCustomSnapshot) {
+    if (cached) {
       setSnapshotUrl(cached);
       if (!interactive) {
         releaseSlot();
       }
     } else {
-      setSnapshotUrl(isMale ? CANONICAL_MALE_SNAPSHOT_URL : CANONICAL_FEMALE_SNAPSHOT_URL);
+      setSnapshotUrl(null);
       if (canUseWebGL && !interactive) {
         acquireSlot();
       }
@@ -1297,7 +1354,8 @@ export default function DynamicAvatar({
   }, [avatarSignature, isMale, interactive, releaseSlot]);
 
   const canonicalFallbackUrl = isMale ? CANONICAL_MALE_SNAPSHOT_URL : CANONICAL_FEMALE_SNAPSHOT_URL;
-  const activeSnapshotSrc = snapshotUrl || canonicalFallbackUrl;
+  const shouldShowCanonicalFallback = !snapshotUrl && (!canUseWebGL || hasWebGLError);
+  const activeSnapshotSrc = snapshotUrl || (shouldShowCanonicalFallback ? canonicalFallbackUrl : null);
   const hideStaticImgBecauseWebGLReady = interactive && canUseWebGL && canMountWebGL && isWebGLFrameReady;
 
   return (
@@ -1309,8 +1367,8 @@ export default function DynamicAvatar({
       data-hair-color={hairProps.color}
       data-interactive={interactive ? 'true' : 'false'}
     >
-      {/* Initial load indicator before 3D model frame is ready */}
-      {!snapshotUrl && !canMountWebGL && (
+      {/* Initial load indicator before 3D model or cached custom snapshot is ready */}
+      {!activeSnapshotSrc && !isWebGLFrameReady && (
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-[1] gap-2">
           <div className="w-8 h-8 rounded-full border-2 border-primary-brand/30 border-t-primary-brand animate-spin" />
         </div>
@@ -1372,7 +1430,7 @@ export default function DynamicAvatar({
             <directionalLight position={[120, 180, 260]} intensity={1.35} />
             <directionalLight position={[-120, 80, 180]} intensity={0.55} />
             <directionalLight position={[0, 140, -200]} intensity={0.35} />
-            <Avatar3DErrorBoundary onError={handleContextLost}>
+            <Avatar3DErrorBoundary onError={handleWebGLError}>
               <Suspense fallback={null}>
                 <Realistic3DAvatarMesh
                   isMale={isMale}
@@ -1407,29 +1465,33 @@ export default function DynamicAvatar({
 
       {/* 
         Single Static 3D Avatar Snapshot:
-        - Visible initially and while 3D WebGL is loading (or if WebGL is unavailable), ensuring the avatar container is NEVER blank.
+        - Shows only the user's cached custom snapshot while WebGL boots (never the generic curly-black-hair canonical image),
+          falling back to the canonical static image ONLY when WebGL is unavailable or failed.
         - Once live 3D WebGL has rendered its first frame (isWebGLFrameReady), this static image is cleanly hidden (sr-only opacity-0)
           so there is never a ghost or duplicate avatar behind the live 3D model.
       */}
-      <img
-        src={activeSnapshotSrc}
-        alt={isMale ? '3D Male Avatar' : '3D Female Avatar'}
-        aria-hidden="true"
-        className={
-          hideStaticImgBecauseWebGLReady
-            ? 'sr-only opacity-0 pointer-events-none'
-            : 'absolute inset-0 w-full h-full object-contain pointer-events-none z-[1]'
-        }
-        onError={() => {
-          if (activeSnapshotSrc !== canonicalFallbackUrl) {
-            try {
-              sessionStorage.removeItem(SNAPSHOT_STORAGE_PREFIX + avatarSignature);
-            } catch {}
-            rendered3DAvatarSnapshotCache.delete(avatarSignature);
-            setSnapshotUrl(canonicalFallbackUrl);
+      {activeSnapshotSrc && (
+        <img
+          src={activeSnapshotSrc}
+          alt={isMale ? '3D Male Avatar' : '3D Female Avatar'}
+          aria-hidden="true"
+          className={
+            hideStaticImgBecauseWebGLReady
+              ? 'sr-only opacity-0 pointer-events-none'
+              : 'absolute inset-0 w-full h-full object-contain pointer-events-none z-[1]'
           }
-        }}
-      />
+          onError={() => {
+            if (activeSnapshotSrc !== canonicalFallbackUrl) {
+              try {
+                window.sessionStorage?.removeItem(SNAPSHOT_STORAGE_PREFIX + avatarSignature);
+                window.localStorage?.removeItem(SNAPSHOT_STORAGE_PREFIX + avatarSignature);
+              } catch {}
+              rendered3DAvatarSnapshotCache.delete(avatarSignature);
+              setSnapshotUrl(null);
+            }
+          }}
+        />
+      )}
 
       {/* Loading spinner while 3D mesh is preparing in interactive mode */}
       {interactive && canUseWebGL && canMountWebGL && !isWebGLFrameReady && (

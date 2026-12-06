@@ -679,7 +679,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(garmentMeshSrc).not.toMatch(/backTexture\s*\|\|\s*frontMap|resolvedBackMap\s*=\s*backTexture\s*\|\|\s*frontMap/);
   });
 
-  test('retractCoveredAvatarSkin hides pelvis and foot skin under bottoms/shoes but never reshapes the body under tops', () => {
+  test('retractCoveredAvatarSkin preserves chest and pelvis/hip skin under tops and bottoms while tucking foot skin inside shoes', () => {
     const THREE = require('three');
     const { retractCoveredAvatarSkin } = require('@/components/AvatarMesh3D');
 
@@ -703,11 +703,12 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(pos.getX(0)).toBeCloseTo(0.12, 6);
     expect(pos.getY(0)).toBeCloseTo(1.20, 6);
     expect(pos.getZ(0)).toBeCloseTo(0.14, 6);
-    // Hip skin under a bottom is retracted inward toward the bone axis
-    expect(pos.getX(1)).toBeLessThan(0.15);
-    expect(pos.getZ(1)).toBeLessThan(0.13);
-    // Foot Z is retracted toward foot center (0.095)
-    expect(pos.getZ(2)).toBeLessThan(0.18);
+    // Pelvis and hip skin under a bottom keep their exact un-shrunk anatomy
+    expect(pos.getX(1)).toBeCloseTo(0.15, 6);
+    expect(pos.getY(1)).toBeCloseTo(0.90, 6);
+    expect(pos.getZ(1)).toBeCloseTo(0.13, 6);
+    // Default closed low shoes leave the anatomical foot vertices intact
+    expect(pos.getZ(2)).toBeCloseTo(0.18, 6);
 
     // A T-shirt alone must not shrink the neck, upper arm, pelvis or thighs (male avatar)
     const bodyVerts = [

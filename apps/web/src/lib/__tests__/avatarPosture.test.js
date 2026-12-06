@@ -13,6 +13,7 @@ import {
 import {
   createRealisticDressGeometry,
   createRealisticTopGeometry,
+  createRealisticBottomGeometry,
   createRealisticHeadwearGeometry,
 } from '@/lib/garmentBuilder3D';
 
@@ -710,6 +711,88 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
         }
       }
       expect(poked).toBe(0);
+    }
+  });
+
+  test('morphed slim trousers preserve positive clearance over un-shrunk female and male pelvis and leg skin', () => {
+    const maleField = loadRealAvatarField('apps/web/public/models/avatar_male_1.glb', true);
+    const femaleField = loadRealAvatarField('apps/web/public/models/avatar_female_1.glb', false);
+
+    const cases = [
+      { field: femaleField, isMale: false, inf: {} },
+      { field: femaleField, isMale: false, inf: { tall: 0.25, heavy: 0.45, hips_wide: 0.40 } },
+      { field: maleField, isMale: true, inf: {} },
+      { field: maleField, isMale: true, inf: { tall: 0.30, heavy: 0.50, hips_wide: 0.35 } },
+    ];
+
+    for (let caseIdx = 0; caseIdx < cases.length; caseIdx++) {
+      const c = cases[caseIdx];
+      const baseGeo = createRealisticBottomGeometry({
+        isMale: c.isMale,
+        isSkirt: false,
+        isLoose: false,
+        garment: { title: 'Slim Chinos', category: 'Bottoms' },
+        garmentText: 'Slim Chinos',
+      });
+      const morphed = applyAvatarMorphsToGeometry(baseGeo, c.field, c.inf, {
+        includeArms: false,
+        exactLowerBody: true,
+      });
+      const mesh = new THREE.Mesh(morphed, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      mesh.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(mesh);
+      const rc = new THREE.Raycaster();
+      const yScale = 1 + 0.14 * (c.inf?.tall || 0);
+      const yCrotch = (c.isMale ? 0.86 : 0.82) * yScale;
+      const saddleX = c.field.saddleHalfWidth || 0.036;
+
+      const mp = morphed.attributes.position;
+      const legCenters = new Map();
+      for (let i = 0; i < mp.count; i++) {
+        const vx = mp.getX(i), vy = mp.getY(i), vz = mp.getZ(i);
+        const side = vx >= 0 ? 'R' : 'L';
+        const key = `${side}_${Math.round(vy / 0.025)}`;
+        let acc = legCenters.get(key);
+        if (!acc) { acc = { sx: 0, sz: 0, n: 0 }; legCenters.set(key, acc); }
+        acc.sx += vx; acc.sz += vz; acc.n += 1;
+      }
+
+      const pokes = [];
+      for (const idx of c.field.torsoIndices) {
+        let sx = c.field.basePositions[idx * 3];
+        let sy = c.field.basePositions[idx * 3 + 1];
+        let sz = c.field.basePositions[idx * 3 + 2];
+        for (const [name, w] of Object.entries(c.inf)) {
+          const arr = c.field.targets[name];
+          if (arr && w) {
+            sx += w * arr[idx * 3];
+            sy += w * arr[idx * 3 + 1];
+            sz += w * arr[idx * 3 + 2];
+          }
+        }
+        if (sy < box.min.y + 0.02 || sy > box.max.y - 0.015) continue;
+        if (sy > 0.70 * yScale && Math.abs(sx) > 0.28) continue;
+
+        const isLegZone = sy < yCrotch;
+        if (isLegZone && Math.abs(sx) < saddleX) continue;
+        const side = sx >= 0 ? 'R' : 'L';
+        const band = Math.round(sy / 0.025);
+        const legAcc = isLegZone ? legCenters.get(`${side}_${band}`) : null;
+        const cx = isLegZone && legAcc ? legAcc.sx / legAcc.n : (isLegZone ? (sx >= 0 ? 0.095 : -0.095) : 0);
+        const cz = isLegZone && legAcc ? legAcc.sz / legAcc.n : 0.02;
+        const dx = sx - cx;
+        const dz = sz - cz;
+        const aR = Math.hypot(dx, dz);
+        if (aR < 0.015) continue;
+        rc.set(new THREE.Vector3(cx, sy, cz), new THREE.Vector3(dx / aR, 0, dz / aR));
+        const hits = rc.intersectObject(mesh, false);
+        if (hits.length === 0) continue;
+        const gR = hits[hits.length - 1].distance;
+        if (aR - gR > 0.002) {
+          pokes.push({ sy: +sy.toFixed(3), sx: +sx.toFixed(3), sz: +sz.toFixed(3), pokeMm: +((aR - gR) * 1000).toFixed(1) });
+        }
+      }
+      expect(pokes).toEqual([]);
     }
   });
 });

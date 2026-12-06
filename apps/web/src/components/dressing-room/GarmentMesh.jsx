@@ -614,23 +614,13 @@ export function GarmentMesh({
         const matName = Array.isArray(mesh.material)
           ? mesh.material.map((m) => m?.name || '').join(' ')
           : mesh.material?.name || '';
-        const isUnderwearNode = Boolean(
-          matName.includes('generic') ||
-            (mesh.name && (mesh.name.endsWith('_1') || mesh.name.includes('generic')))
-        );
-        if (isUnderwearNode && coveredZones) {
-          const hideUnderwear = isMale
-            ? Boolean(coveredZones.hasBottom)
-            : Boolean(coveredZones.hasBottom && (coveredZones.hasTop || coveredZones.hasOuterwear));
-          mesh.visible = !hideUnderwear;
-          if (hideUnderwear) return;
-        }
+        mesh.visible = true;
         const hasAnyGarment = Boolean(
           coveredZones &&
-            (coveredZones.hasTop ||
-              coveredZones.hasBottom ||
-              coveredZones.hasOuterwear ||
-              coveredZones.hasShoes)
+            (coveredZones.hasShoes ||
+              coveredZones.hasHeadwear ||
+              coveredZones.hasHoodOn ||
+              coveredZones.hasGloves)
         );
         if (hasAnyGarment) {
           const retracted = retractCoveredAvatarSkin(
