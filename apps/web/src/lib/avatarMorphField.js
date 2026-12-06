@@ -824,9 +824,12 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     !isFootwearOrLowOnly &&
     !options?.rigidAnchor &&
     baseYSpan > 0.25 &&
-    Boolean(geometry.userData?.silhouetteShape || !deformWeightAttr)
+    Boolean(geometry.userData?.silhouetteShape || geometry.userData?.isNecktieOverlay || !deformWeightAttr)
   );
   const isTuckedTop = Boolean(geometry.userData?.isTucked);
+  const collarVertStart = Number.isFinite(geometry.userData?.collarVertStart)
+    ? geometry.userData.collarVertStart
+    : Infinity;
   if (applyTorsoEnvelope) {
     const optClear = Number.isFinite(options?.minClearance) ? options.minClearance : 0;
     const cz = bodyEnv.envCzRef;
@@ -847,11 +850,14 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const skinR = samplePolarGrid(bodyEnv.envMaxR, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
       if (skinR <= 0.02) continue;
 
-      let baseClear = my < bodyEnv.yCrotchMorphed ? 0.014 : (geometry.userData?.isInnerLayer ? 0.003 : 0.010);
+      let baseClear = geometry.userData?.isNecktieOverlay
+        ? (geometry.userData?.isInnerLayer ? 0.011 : 0.024)
+        : (my < bodyEnv.yCrotchMorphed ? 0.014 : (geometry.userData?.isInnerLayer ? 0.003 : 0.010));
       if (isTuckedTop && my <= bodyEnv.yHipCrestMorphed + 0.16) {
         baseClear = 0.003;
       }
-      const reqR = skinR + Math.max(baseClear, optClear);
+      const collarOverlayBoost = (vi >= collarVertStart && !geometry.userData?.isInnerLayer) ? 0.0052 : 0;
+      const reqR = skinR + Math.max(baseClear, optClear) + collarOverlayBoost;
       if (r < reqR) {
         const nextR = r + (reqR - r) * neckFade;
         const scale = nextR / r;

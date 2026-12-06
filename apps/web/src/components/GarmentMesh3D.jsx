@@ -2505,20 +2505,18 @@ export function buildCollarTexture(cropCanvas, fabricTileResult = null, topUvLay
     }
 
     // 1. Folded Collar Wing Half (`y = 0..63`, where y=0 is top fold crest, y=63 is outer wing edge)
-    // Subtle fold crease shadow along crest (`y = 0..4`)
-    const crestGrad = ctx.createLinearGradient(0, 0, 0, 5);
-    crestGrad.addColorStop(0, 'rgba(15, 23, 42, 0.14)');
+    // Gentle fold crease shading along crest (`y = 0..3`)
+    const crestGrad = ctx.createLinearGradient(0, 0, 0, 4);
+    crestGrad.addColorStop(0, 'rgba(15, 23, 42, 0.06)');
     crestGrad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
     ctx.fillStyle = crestGrad;
-    ctx.fillRect(0, 0, W, 5);
+    ctx.fillRect(0, 0, W, 4);
 
-    // Subtle tailored edge shadow & fine topstitch inset line along outer wing border (`y = 58..63`)
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
-    ctx.fillRect(0, 61, W, 3);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.10)';
-    ctx.fillRect(0, 59, W, 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.fillRect(0, 57, W, 1);
+    // Crisp tailored edge definition along outer wing border (`y = 61..63`) so same-fabric collar points remain clearly sculpted
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.09)';
+    ctx.fillRect(0, 62, W, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+    ctx.fillRect(0, 60, W, 1);
 
     // Optional symmetric contrast tipping stripe(s) (e.g. White Polo Navy-Trim Collar)
     const collarInfo = topUvLayout?.collarInfo;
@@ -2531,16 +2529,16 @@ export function buildCollarTexture(cropCanvas, fabricTileResult = null, topUvLay
     }
 
     // 2. Collar Stand Half (`y = 64..127`, where y=64 is fold crease top, y=127 is neck-base seam)
-    // Crisp fold occlusion shadow tucked immediately beneath the folded wing leaf
-    const standCreaseGrad = ctx.createLinearGradient(0, 64, 0, 74);
-    standCreaseGrad.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+    // Subtle fold occlusion shadow tucked under wing leaf (light enough to keep inside neck clean)
+    const standCreaseGrad = ctx.createLinearGradient(0, 64, 0, 71);
+    standCreaseGrad.addColorStop(0, 'rgba(15, 23, 42, 0.09)');
     standCreaseGrad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
     ctx.fillStyle = standCreaseGrad;
-    ctx.fillRect(0, 64, W, 10);
+    ctx.fillRect(0, 64, W, 7);
 
-    // Subtle inner stand shading & crisp seam edge along base
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.07)';
-    ctx.fillRect(0, 124, W, 4);
+    // Barely perceptible neck-base seam shade
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.03)';
+    ctx.fillRect(0, 125, W, 3);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -7432,11 +7430,11 @@ export function createAnatomicalAccessoryGeometry(
       : nestUnderCollar
         ? (hasOuterwear ? LAYER_COLLISION_OFFSETS.base_top + 0.005 : LAYER_COLLISION_OFFSETS.mid_layer + 0.004)
         : Math.max(LAYER_COLLISION_OFFSETS.mid_layer + 0.002, layerOffset);
-    const yTop = isMale ? (nestUnderCollar ? 1.500 : 1.500) : (nestUnderCollar ? 1.430 : 1.440);
-    const yKnotBottom = isMale ? 1.466 : 1.400;
+    const yTop = isMale ? (nestUnderCollar ? 1.508 : 1.502) : (nestUnderCollar ? 1.434 : 1.436);
+    const yKnotBottom = isMale ? 1.472 : 1.402;
     const yTip = isMale ? 1.06 : 1.04;
 
-    // 1. Neck Strap around the neck (tucked strictly between collar stand +3.4mm and outer folded wing +7.5mm)
+    // 1. Neck Strap around the neck (tucked strictly between collar stand +3.2mm and outer folded wing +8..13mm)
     const smoothT = (a, b, x) => {
       const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
       return t * t * (3 - 2 * t);
@@ -7449,15 +7447,20 @@ export function createAnatomicalAccessoryGeometry(
       for (let j = 0; j <= nxCollar; j++) {
         const u = j / nxCollar;
         if (nestUnderCollar) {
-          const gapAng = 0.14;
+          const gapAng = 0.08;
           const theta = gapAng + u * (2 * Math.PI - 2 * gapAng);
           const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
           const backRatio = 1 - smoothT(-0.35, 0.75, cosT);
-          const yBandTop = (isMale ? 1.539 : 1.452) * backRatio + (yTop - 0.001) * (1 - backRatio);
-          const yBandBot = (isMale ? 1.527 : 1.441) * backRatio + (yTop - 0.012) * (1 - backRatio);
+          const backTopY = hasOuterwear ? (isMale ? 1.526 : 1.439) : (isMale ? 1.539 : 1.448);
+          const backBotY = hasOuterwear ? (isMale ? 1.520 : 1.433) : (isMale ? 1.533 : 1.442);
+          const yBandTop = backTopY * backRatio + (yTop - 0.002) * (1 - backRatio);
+          const yBandBot = backBotY * backRatio + (yTop - 0.011) * (1 - backRatio);
           const y = yBandTop - v * (yBandTop - yBandBot);
-          const neckPt = sampleAnatomicalNeckRing(y, theta, isMale, 0.0046);
-          verts.push(neckPt.x, neckPt.y, neckPt.z);
+          const neckPt = sampleAnatomicalNeckRing(y, theta, isMale, 0.0024);
+          const maxStrapRx = isMale ? 0.066 : 0.051;
+          const strapX = Math.min(neckPt.rx, maxStrapRx) * sinT;
+          verts.push(strapX, neckPt.y, neckPt.z);
         } else {
           const y = yTop - v * (yTop - (isMale ? 1.44 : 1.385));
           const slice = getTorsoSlice(y, isMale);
@@ -7509,18 +7512,18 @@ export function createAnatomicalAccessoryGeometry(
         halfWidth = Math.max(0.002, 0.042 * (1 - tt)); // crisp V-point tip
       }
 
-      const neckFront = (nestUnderCollar && v <= knotSpanFrac + 0.08)
-        ? sampleAnatomicalNeckRing(y, 0, isMale, 0.0052)
+      const neckFront = (nestUnderCollar && v <= knotSpanFrac + 0.06)
+        ? sampleAnatomicalNeckRing(y, 0, isMale, 0.0042)
         : null;
-      // Clear shirt chest surface + manubrium sternum ramp + untucked waist drape + female bust ease;
+      // Clear shirt chest placket + untucked fit ease across full sternum/belly without floating at neck;
       // when worn under outerwear (`hasOuterwear`), tuck the lower blade smoothly inside the buttoned blazer front below y ≈ 1.32.
       const shirtFrontBonus = (!isScarf && (hasCollaredTop || hasTop))
         ? (hasOuterwear
-            ? (isMale ? 0.016 : 0.018)
-            : (isMale ? 0.035 : 0.036))
+            ? (isMale ? 0.019 : 0.020)
+            : (isMale ? 0.030 : 0.035))
         : tieOffset;
       const manubriumBump = (!isScarf && (hasCollaredTop || hasTop))
-        ? Math.exp(-Math.pow((y - (isMale ? 1.445 : 1.385)) / 0.045, 2)) * (hasOuterwear ? 0.016 : 0.030)
+        ? Math.exp(-Math.pow((y - (isMale ? 1.462 : 1.394)) / 0.034, 2)) * (hasOuterwear ? 0.002 : 0.003)
         : 0;
       const underBlazerFade = (!isScarf && hasOuterwear)
         ? smoothT(isMale ? 1.36 : 1.30, isMale ? 1.24 : 1.18, y)
@@ -7555,6 +7558,10 @@ export function createAnatomicalAccessoryGeometry(
         const d = c + 1;
         indices.push(a, c, b, b, c, d);
       }
+    }
+    if (!isScarf) {
+      geo.userData.isNecktieOverlay = true;
+      geo.userData.isInnerLayer = Boolean(hasOuterwear);
     }
   } else if (type === 'headwear') {
     // Rigid Anchor Transformation: snug scale offset on Head crown with zero shrinkwrap deformation
