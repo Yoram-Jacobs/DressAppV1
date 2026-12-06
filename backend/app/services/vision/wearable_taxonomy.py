@@ -36,7 +36,35 @@ _SCARF_KEYWORDS: tuple[str, ...] = (
     "围巾", "披肩",
 )
 
-_WEARABLE_RESCUE_KEYWORDS: tuple[str, ...] = _GLOVE_KEYWORDS + _SCARF_KEYWORDS + (
+_LATIN_GLOVE_RE = re.compile(
+    r"(?<![a-zA-Z\u00C0-\u024F])(?:"
+    r"gloves?|mittens?|gauntlets?|handschuhe?|fäustling|"
+    r"guant[ei]s?|guanto|manopla|manopola|gants?|moufle|luvas?|handschoen(?:en)?|wanten"
+    r")(?![a-zA-Z\u00C0-\u024F])",
+    re.IGNORECASE,
+)
+
+_NON_LATIN_GLOVE_KEYWORDS: tuple[str, ...] = (
+    "כפפה", "כפפות",
+    "قفاز", "قفازات",
+    "перчатк", "варежк", "рукавиц",
+    "दस्ताने", "दस्ताना",
+    "手袋", "ミトン",
+    "手套", "连指手套",
+)
+
+
+def has_glove_keyword(text: str | None) -> bool:
+    """Return True when ``text`` contains a genuine glove/mitten keyword (avoiding substring hits like 'gant' in 'élégant')."""
+    if not text:
+        return False
+    low = str(text).lower()
+    if _LATIN_GLOVE_RE.search(low):
+        return True
+    return any(kw in low for kw in _NON_LATIN_GLOVE_KEYWORDS)
+
+
+_WEARABLE_NON_GLOVE_RESCUE_KEYWORDS: tuple[str, ...] = _SCARF_KEYWORDS + (
     "belt", "sunglasses", "glasses", "eyewear", "hat", "cap", "beanie", "beret",
     "bag", "handbag", "tote", "purse", "backpack", "shoe", "shoes", "sneaker",
     "sneakers", "boot", "boots", "sandal", "sandals", "jewelry", "watch",
@@ -44,6 +72,7 @@ _WEARABLE_RESCUE_KEYWORDS: tuple[str, ...] = _GLOVE_KEYWORDS + _SCARF_KEYWORDS +
     "חגורה", "משקפיים", "משקפי", "כובע", "תיק", "נעל", "נעליים", "סנדל",
     "סנדלים", "מגף", "מגפיים", "סניקרס", "שעון", "שרשרת", "צמיד",
 )
+_WEARABLE_RESCUE_KEYWORDS: tuple[str, ...] = _GLOVE_KEYWORDS + _WEARABLE_NON_GLOVE_RESCUE_KEYWORDS
 
 _NON_CLOTHING_OBJECT_PHRASES: tuple[str, ...] = (
     "water bottle", "plastic bottle", "disposable bottle", "water flask",
@@ -93,7 +122,7 @@ def _rescue_misflagged_wearable(
     if _has_non_clothing_object(full_blob):
         return False
 
-    if not any(kw in rescue_blob for kw in _WEARABLE_RESCUE_KEYWORDS):
+    if not (has_glove_keyword(rescue_blob) or any(kw in rescue_blob for kw in _WEARABLE_NON_GLOVE_RESCUE_KEYWORDS)):
         return False
 
     is_flagged = (
@@ -107,7 +136,7 @@ def _rescue_misflagged_wearable(
 
     analysis["is_clothing"] = True
     is_he = (language in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in full_blob)
-    is_glove = any(kw in full_blob for kw in _GLOVE_KEYWORDS)
+    is_glove = has_glove_keyword(full_blob)
     is_scarf = any(kw in full_blob for kw in _SCARF_KEYWORDS)
 
     if is_glove:

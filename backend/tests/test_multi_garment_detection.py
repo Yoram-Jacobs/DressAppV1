@@ -4240,6 +4240,97 @@ def test_two_tone_sweater_chest_gap_between_sleeves_healed():
     assert (chest_patch > 180).all(), f"Chest band has missing piece! Min alpha: {chest_patch.min()}"
 
 
+def test_flatlay_pants_never_hijacked_by_smaller_shoes_in_nms():
+    """Regression: flat-lay pants (has_human=False) with an overlapping smaller Shoes
+    speck/toe detection (e.g. iou~0.16, cont~0.41) must NEVER rename pants to Shoes."""
+    import numpy as np
+    from app.services.clothing_parser import _suppress_overlapping_garments
+
+    H, W = 800, 400
+    # Large black cotton pants laid flat in center
+    pants_mask = np.zeros((H, W), dtype=np.uint8)
+    pants_mask[220:580, 60:340] = 1  # area = 360 * 280 = 100,800
+
+    # Small phantom Shoes patch overlapping bottom leg / hem (containment >= 0.40)
+    shoes_mask = np.zeros((H, W), dtype=np.uint8)
+    shoes_mask[520:630, 220:300] = 1  # overlaps pants at y=520..580 (cont > 0.40, area < 0.25 * pants)
+
+    by_label = {
+        "pants": {"label": "pants", "category": "bottom", "score": 0.95, "mask": pants_mask},
+        "Shoes": {"label": "Shoes", "category": "footwear", "score": 0.90, "mask": shoes_mask},
+    }
+
+    result = _suppress_overlapping_garments(by_label, has_human=False)
+    assert "pants" in result, f"Expected pants to survive NMS, got {list(result.keys())}"
+    assert result["pants"]["category"] == "bottom"
+    assert "Shoes" not in result, "Phantom small Shoes speck inside flatlay pants should be suppressed"
+
+
+def test_enforce_segformer_category_preserves_fullframe_pants_over_false_footwear():
+    """Regression: full-frame VLM analysis of black cotton pants must NOT be overridden
+    to Footwear/Shoes by a false SegFormer 'footwear' label."""
+    from app.services.vision.validation import _enforce_segformer_category, _coerce_single_garment
+
+    analysis = {
+        "name": "Black Cotton Chinos",
+        "title": "Black Cotton Chinos",
+        "caption": "Versatile black casual pants crafted from durable cotton.",
+        "category": "Bottom",
+        "sub_category": "Pants",
+        "item_type": "Chinos",
+        "colors": [{"name": "Black", "pct": 100}],
+        "fabric_materials": [{"name": "Cotton", "pct": 100}],
+    }
+
+    enforced = _enforce_segformer_category(
+        analysis,
+        segformer_kind="footwear",
+        label="Shoes",
+        is_single_item=True,
+        language="en",
+    )
+    coerced = _coerce_single_garment(enforced, language="en")
+
+    assert coerced["category"] == "Bottom"
+    assert coerced["sub_category"] == "Pants"
+    assert "Shoe" not in coerced["name"]
+    assert "pants" in coerced["caption"].lower()
+
+
+def test_footwear_override_cleans_apparel_caption_and_cotton_material():
+    """When SegFormer footwear legitimately overrides a mislabeled knit sneaker (Top/Sweater),
+    stale apparel captions and Cotton material must not leak into 'Cotton Casual Shoes'."""
+    from app.services.vision.validation import _enforce_segformer_category, _coerce_single_garment
+
+    hallucinated = {
+        "name": "Black Cotton Sweater",
+        "title": "Black Cotton Sweater",
+        "caption": "Comfortable black cotton sweater for everyday wear.",
+        "category": "Top",
+        "sub_category": "Sweater",
+        "item_type": "crew_neck_sweater",
+        "size": "M",
+        "colors": [{"name": "Black", "pct": 100}],
+        "fabric_materials": [{"name": "Cotton", "pct": 100}],
+    }
+
+    enforced = _enforce_segformer_category(
+        hallucinated,
+        segformer_kind="footwear",
+        label="shoes",
+        is_single_item=False,
+        language="en",
+    )
+    coerced = _coerce_single_garment(enforced, language="en")
+
+    assert coerced["category"] == "Footwear"
+    assert "sweater" not in coerced["caption"].lower()
+    assert "Cotton" not in coerced["name"]
+    assert all(m["name"] != "Cotton" for m in coerced.get("fabric_materials", []))
+    assert coerced.get("size") != "M"
+
+
+
 
 
 

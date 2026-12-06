@@ -1146,7 +1146,10 @@ def _suppress_overlapping_garments(
                 continue
 
             is_flatlay_top_bottom = False
-            is_footwear_candidate = (not has_human) and (not has_torso_upper) and has_footwear
+            # Only consolidate overlapping fragments into footwear when footwear itself
+            # is the larger (kept) item; a smaller Shoes detection or speck must NEVER
+            # hijack and rename a larger real apparel garment (e.g. flat-lay pants).
+            is_footwear_candidate = (not has_human) and (not has_torso_upper) and (kept_cat == "footwear")
             if kept_cat != item_cat:
                 garment_set = {"top", "dress", "outerwear"} if not has_human else {"top", "outerwear"}
                 is_garment_pair = kept_cat in garment_set and item_cat in garment_set
@@ -1351,7 +1354,7 @@ def _suppress_overlapping_garments(
 
             # Merge smaller into kept_item
             kept_item["mask"] = np.maximum(kept_item["mask"], item["mask"])
-            if is_footwear_candidate or kept_cat == "footwear" or item_cat == "footwear":
+            if kept_cat == "footwear":
                 kept_lbl = "Shoes"
                 kept_item["label"] = "Shoes"
                 kept_item["category"] = "footwear"
