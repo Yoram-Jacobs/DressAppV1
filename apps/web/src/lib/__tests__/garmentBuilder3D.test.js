@@ -1796,10 +1796,14 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     };
     mat.onBeforeCompile(mockShader, null);
     expect(mockShader.vertexShader).toContain('attribute vec4 aLapelProfile;');
+    expect(mockShader.vertexShader).toContain('attribute vec2 aClothArc;');
     expect(mockShader.vertexShader).toContain('transformed += objectNormal');
     expect(mockShader.fragmentShader).toContain('vLapelViewNormal');
+    expect(mockShader.fragmentShader).toContain('vClothMetres');
+    expect(mockShader.fragmentShader).toContain('fwidth(vClothMetres');
     expect(mockShader.fragmentShader).toContain('reflectedLight.indirectDiffuse *= clAO;');
     expect(mockShader.uniforms.uCollarKind.value).toBe(COLLAR_LAPEL_KINDS.SHIRT);
+    expect(mockShader.uniforms.uWeaveFreq.value).toBeGreaterThan(100);
     expect(patchCollarLapelShaderSource(mockShader)).toBe(true); // idempotent double-patch guard
 
     // Live uniform update without touching onBeforeCompile callback reference
@@ -1808,5 +1812,32 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(mat.onBeforeCompile).toBe(hookRef);
     expect(mockShader.uniforms.uIsOpen.value).toBe(0);
     expect(mockShader.uniforms.uCollarSpread.value).toBeLessThan(0);
+
+    // 5. Metric arc-length weave attribute (aClothArc) & turned-under hem/collar thickness
+    const arcAttr = oxOpen.attributes.aClothArc;
+    expect(arcAttr).toBeTruthy();
+    expect(arcAttr.itemSize).toBe(2);
+    expect(arcAttr.count).toBe(oxOpen.attributes.position.count);
+    expect(oxOpen.userData.hasTurnedUnderHem).toBe(true);
+    expect(oxOpen.userData.hasCollarEdgeThickness).toBe(true);
+    expect(blazer.userData.hasTurnedUnderHem).toBe(true);
+    let hemReturnVerts = 0;
+    const lpOx = oxOpen.attributes.aLapelProfile;
+    for (let i = 0; i < lpOx.count; i++) {
+      if (Math.abs(lpOx.getX(i) + 1.0) < 0.01 && lpOx.getY(i) >= 0.95) hemReturnVerts++;
+    }
+    expect(hemReturnVerts).toBeGreaterThan(30);
+    // Vertical meridian arc distance advances monotonically from shoulder (0) to waist/hem (>0.4m)
+    expect(arcAttr.getY(0)).toBe(0);
+    expect(arcAttr.getY(26 * 41)).toBeGreaterThan(0.35);
+    // Tucked shirt omits unnecessary turned-under bottom hem while keeping collar edge thickness
+    const tuckedOx = createRealisticTopGeometry({
+      isMale: true,
+      isTucked: true,
+      garment: { title: 'Striped Oxford Button-Down Shirt', category: 'Top' },
+      garmentText: 'Striped Oxford Button-Down Shirt',
+    });
+    expect(tuckedOx.userData.hasTurnedUnderHem).toBe(false);
+    expect(tuckedOx.userData.hasCollarEdgeThickness).toBe(true);
   });
 });

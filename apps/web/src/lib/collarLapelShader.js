@@ -9,7 +9,7 @@ export const COLLAR_LAPEL_KINDS = Object.freeze({
   OUTERWEAR_LAPEL: 2,
 });
 
-export const COLLAR_LAPEL_CACHE_KEY = 'dressapp-collar-lapel-v1';
+export const COLLAR_LAPEL_CACHE_KEY = 'dressapp-collar-lapel-v2';
 
 const RE_BLAZER_OUTER = /\b(blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן/i;
 const RE_JACKET_OUTER = /\b(jacket|coat|trench|cardigan|overcoat|peacoat|parka|bomber|denim\s*jacket|leather\s*jacket|moto)\b|ז'קט|ג'קט|מעיל|קרדיגן/i;
@@ -42,6 +42,7 @@ export function resolveCollarLapelShaderConfig({
       : slot === 'outerwear' && (resolvedTailoredBlazer || hasUnicodeTerm(txt, RE_JACKET_OUTER));
 
   if (slot === 'outerwear' && !hoodActive && (resolvedTailoredBlazer || resolvedJacketOuter)) {
+    const isDenim = /\b(?:denim|jean)\b|ג'ינס|דנים/i.test(txt);
     return {
       kind: COLLAR_LAPEL_KINDS.OUTERWEAR_LAPEL,
       isOpen: 1,
@@ -50,7 +51,9 @@ export function resolveCollarLapelShaderConfig({
       contourMorph: 1.0,
       creaseAO: resolvedTailoredBlazer ? 0.26 : 0.20,
       edgeBevel: resolvedTailoredBlazer ? 0.20 : 0.16,
-      clothGrain: resolvedTailoredBlazer ? 0.045 : 0.035,
+      clothGrain: resolvedTailoredBlazer ? 0.048 : 0.040,
+      weaveFreq: isDenim ? 160.0 : (resolvedTailoredBlazer ? 145.0 : 175.0),
+      weaveTwill: (resolvedTailoredBlazer || isDenim) ? 1.0 : 0.0,
     };
   }
 
@@ -70,7 +73,9 @@ export function resolveCollarLapelShaderConfig({
       contourMorph: 1.0,
       creaseAO: isPolo ? 0.16 : 0.19,
       edgeBevel: isPolo ? 0.12 : 0.16,
-      clothGrain: 0.03,
+      clothGrain: isPolo ? 0.036 : 0.032,
+      weaveFreq: isPolo ? 165.0 : 210.0,
+      weaveTwill: 0.0,
     };
   }
 
@@ -83,6 +88,8 @@ export function resolveCollarLapelShaderConfig({
     creaseAO: 0,
     edgeBevel: 0,
     clothGrain: 0,
+    weaveFreq: 190.0,
+    weaveTwill: 0.0,
   };
 }
 
@@ -99,6 +106,8 @@ export function createCollarLapelUniforms(config = {}) {
     uCreaseAO: { value: Number(config.creaseAO) || 0 },
     uEdgeBevel: { value: Number(config.edgeBevel) || 0 },
     uClothGrain: { value: Number(config.clothGrain) || 0 },
+    uWeaveFreq: { value: Number(config.weaveFreq) || 190.0 },
+    uWeaveTwill: { value: Number(config.weaveTwill) || 0.0 },
   };
 }
 
@@ -116,11 +125,14 @@ export function updateCollarLapelUniforms(material, config = {}) {
   u.uCreaseAO.value = Number(config.creaseAO) || 0;
   u.uEdgeBevel.value = Number(config.edgeBevel) || 0;
   u.uClothGrain.value = Number(config.clothGrain) || 0;
+  if (u.uWeaveFreq) u.uWeaveFreq.value = Number(config.weaveFreq) || 190.0;
+  if (u.uWeaveTwill) u.uWeaveTwill.value = Number(config.weaveTwill) || 0.0;
   return true;
 }
 
 const VERT_COMMON_DECL = /* glsl */ `
 attribute vec4 aLapelProfile;
+attribute vec2 aClothArc;
 uniform float uCollarKind;
 uniform float uIsOpen;
 uniform float uLapelRoll;
@@ -128,6 +140,7 @@ uniform float uCollarSpread;
 uniform float uContourMorph;
 varying vec4 vLapelProfile;
 varying vec3 vLapelViewNormal;
+varying vec2 vClothMetres;
 `;
 
 const VERT_BEGIN_NORMAL = /* glsl */ `
@@ -140,7 +153,8 @@ if (aLapelProfile.x > 0.20 && uCollarKind > 0.5 && uContourMorph > 0.001) {
       uCollarKind < 1.5 ? -0.92 : -0.46,
       0.08
     ));
-    float clTilt = (uCollarKind < 1.5 ? 0.20 : 0.28) * clSlope * mix(0.45, 1.0, clamp(aLapelProfile.z, 0.0, 1.0));
+    float clTiltWeight = (uCollarKind < 1.5) ? mix(0.45, 1.0, clamp(aLapelProfile.z, 0.0, 1.0)) : clamp(aLapelProfile.z, 0.0, 1.0);
+    float clTilt = (uCollarKind < 1.5 ? 0.20 : 0.28) * clSlope * clTiltWeight;
     objectNormal = normalize(objectNormal + clRollDir * clTilt);
   } else if (aLapelProfile.x > 0.32 && aLapelProfile.x < 0.58) {
     objectNormal = normalize(objectNormal + vec3(0.0, 0.08 * clSlope, 0.0));
@@ -150,6 +164,7 @@ if (aLapelProfile.x > 0.20 && uCollarKind > 0.5 && uContourMorph > 0.001) {
 
 const VERT_BEGIN_VERTEX = /* glsl */ `
 vLapelProfile = aLapelProfile;
+vClothMetres = (dot(aClothArc, aClothArc) > 1e-8) ? aClothArc : uv * vec2(0.86, 0.72);
 if (aLapelProfile.x > 0.20 && uCollarKind > 0.5 && uContourMorph > 0.001) {
   float clKind = aLapelProfile.x;
   float clFoldT = clamp(aLapelProfile.y, 0.0, 1.0);
@@ -176,10 +191,11 @@ if (aLapelProfile.x > 0.20 && uCollarKind > 0.5 && uContourMorph > 0.001) {
       transformed.x += clSide * uCollarSpread * clFoldT * clTipW * 0.40 * uContourMorph;
     }
   } else {
-    // Blazers & Tailored Jackets: chest lapel 3D fold loft + rolled back/side collar crest
+    // Blazers & Tailored Jackets: tangent-angle arc-preserving lapel loft + rolled back/side collar crest
     if (clKind > 0.65) {
+      float clAlpha = clamp(clArch * 0.88, -1.35, 1.35);
       float clEdgeCurl = smoothstep(0.76, 1.0, clFoldT) * -0.22;
-      float clLoft = (clArch + clEdgeCurl) * uLapelRoll * clTipW * uContourMorph;
+      float clLoft = (sin(clAlpha) + clEdgeCurl) * uLapelRoll * clTipW * uContourMorph;
       vec3 clLoftDir = normalize(vec3(clSide * 0.24, 0.08, 0.96));
       transformed += clLoftDir * clLoft;
       transformed.x += clSide * uCollarSpread * clFoldT * clTipW * 0.42 * uContourMorph;
@@ -202,55 +218,91 @@ uniform float uIsOpen;
 uniform float uCreaseAO;
 uniform float uEdgeBevel;
 uniform float uClothGrain;
+uniform float uWeaveFreq;
+uniform float uWeaveTwill;
 uniform float uContourMorph;
 varying vec4 vLapelProfile;
 varying vec3 vLapelViewNormal;
+varying vec2 vClothMetres;
 `;
 
 const FRAG_NORMAL_PERTURB = /* glsl */ `
-if (vLapelProfile.x > 0.20 && uCollarKind > 0.5 && uContourMorph > 0.001) {
-  float clFragT = clamp(vLapelProfile.y, 0.0, 1.0);
-  vec3 clN = normalize( mix( normal, vLapelViewNormal, 0.35 ) );
-  if (vLapelProfile.x > 0.65) {
-    float clCurvSlope = cos(clFragT * 3.14159265) * 0.14 * mix(0.45, 1.0, vLapelProfile.z) * uContourMorph;
-    clN = normalize(clN + vec3(vLapelProfile.w * clCurvSlope * 0.45, -clCurvSlope * 0.55, 0.0));
+if (uContourMorph > 0.001) {
+  vec3 clN = normalize( normal );
+  if (vLapelProfile.x > 0.20 && uCollarKind > 0.5) {
+    float clFragT = clamp(vLapelProfile.y, 0.0, 1.0);
+    float clTipMask = clamp(vLapelProfile.z, 0.0, 1.0);
+    float clViewBlend = smoothstep(0.25, 0.70, vLapelProfile.x) * clTipMask * 0.24 * uContourMorph;
+    clN = normalize( mix( clN, vLapelViewNormal, clViewBlend ) );
+    if (vLapelProfile.x > 0.55) {
+      float clLapelRamp = smoothstep(0.55, 0.80, vLapelProfile.x) * clTipMask;
+      float clCurvSlope = cos(clFragT * 3.14159265) * 0.14 * clLapelRamp * uContourMorph;
+      clN = normalize(clN + vec3(vLapelProfile.w * clCurvSlope * 0.45, -clCurvSlope * 0.55, 0.0));
+    }
   }
-  float clWeave = sin((clFragT * 42.0 + vLapelProfile.z * 18.0) * 3.14159265) * uClothGrain * uContourMorph;
-  normal = normalize(clN + vec3(clWeave * 0.18, clWeave * 0.12, 0.0));
+  // Metric rest-pose warp/weft interlacement (fwidth AA prevents wide-view moire shimmer across bust/waist folds)
+  if (uClothGrain > 0.0005) {
+    float clFreq = max(60.0, uWeaveFreq);
+    vec2 clW = vClothMetres * clFreq * 6.2831853;
+    vec2 clDeriv = fwidth(vClothMetres * clFreq);
+    float clWeaveAA = 1.0 - smoothstep(0.32, 0.85, max(clDeriv.x, clDeriv.y));
+    float clDiagPhase = uWeaveTwill * clW.y * 0.5;
+    float clWarpSlope = cos(clW.x + clDiagPhase) * sin(clW.y);
+    float clWeftSlope = sin(clW.x + clDiagPhase) * cos(clW.y);
+    float clGrainGain = uClothGrain * clWeaveAA * uContourMorph;
+    clN = normalize(clN + vec3(clWarpSlope * 0.24 * clGrainGain, clWeftSlope * 0.24 * clGrainGain, 0.0));
+  }
+  normal = clN;
 }
 `;
 
 const FRAG_AOMAP_MODULATE = /* glsl */ `
-if (vLapelProfile.x > 0.20 && uCollarKind > 0.5 && uContourMorph > 0.001) {
+if ((vLapelProfile.x < -0.15 || vLapelProfile.x > 0.20) && uContourMorph > 0.001) {
   float clP = vLapelProfile.x;
   float clT = clamp(vLapelProfile.y, 0.0, 1.0);
   float clTip = clamp(vLapelProfile.z, 0.0, 1.0);
   float clAO = 1.0;
   float clSheen = 0.0;
-  if (uCollarKind < 1.5) {
-    if (clP > 0.70) {
-      // Soft crease shadow along top fold (clT ~ 0) & crisp bevel edge along wing tip/hem (clT ~ 0.94)
-      clAO -= exp(-clT * 10.0) * (uCreaseAO * 0.55) * uContourMorph;
-      clAO -= smoothstep(0.90, 1.0, clT) * (uCreaseAO * 0.32) * uContourMorph;
-      clSheen = sin(clT * 3.14159265) * uEdgeBevel * 0.22 * uContourMorph;
-    } else if (clP > 0.32) {
-      // Stand tucked in shadow immediately beneath overhanging collar wing crest (clT -> 1.0)
-      clAO -= exp(-(1.0 - clT) * 8.5) * uCreaseAO * uContourMorph;
-    }
-  } else {
-    if (clP > 0.65) {
-      // Deep tailored V-gorge shadow under lapel fold + crisp pressed roll highlight along arched belly
-      clAO -= exp(-clT * 7.5) * uCreaseAO * clTip * uContourMorph;
-      clAO -= smoothstep(0.88, 1.0, clT) * (uCreaseAO * 0.38) * clTip * uContourMorph;
-      clSheen = sin(clT * 3.14159265) * uEdgeBevel * 0.30 * clTip * uContourMorph;
-    } else if (clP > 0.32) {
-      clAO -= smoothstep(0.75, 1.0, clT) * (uCreaseAO * 0.35) * uContourMorph;
-      clSheen = clT * uEdgeBevel * 0.16 * uContourMorph;
+  if (clP < -0.15) {
+    // Turned-under bottom hem strip (negative partKind prevents interpolation overlap with 0.0->0.85 lapel borders)
+    float hemW = smoothstep(-0.15, -0.85, clP);
+    clAO -= smoothstep(0.35, 1.0, clT) * 0.28 * hemW * uContourMorph;
+    float hemStPx = fwidth(vClothMetres.x * 240.0);
+    float hemStAA = 1.0 - smoothstep(0.35, 0.90, hemStPx);
+    float hemSt = smoothstep(0.70, 0.94, sin(vClothMetres.x * 240.0 * 6.2831853)) * smoothstep(0.05, 0.25, clT) * (1.0 - smoothstep(0.28, 0.52, clT));
+    clAO -= hemSt * 0.10 * hemStAA * hemW * uContourMorph;
+    clSheen = sin(clT * 3.14159265) * 0.14 * hemW * uContourMorph;
+  } else if (uCollarKind > 0.5) {
+    if (uCollarKind < 1.5) {
+      if (clP > 0.70) {
+        // Soft crease shadow along top fold (clT ~ 0), outer edge thickness highlight & metric collar stitch
+        clAO -= exp(-clT * 10.0) * (uCreaseAO * 0.55) * uContourMorph;
+        clAO -= smoothstep(0.90, 1.0, clT) * (uCreaseAO * 0.34) * uContourMorph;
+        float colStPx = fwidth(vClothMetres.x * 260.0);
+        float colStAA = 1.0 - smoothstep(0.35, 0.90, colStPx);
+        float colSt = smoothstep(0.72, 0.95, sin(vClothMetres.x * 260.0 * 6.2831853)) * smoothstep(0.82, 0.90, clT) * (1.0 - smoothstep(0.92, 0.98, clT));
+        clAO -= colSt * 0.12 * colStAA * uContourMorph;
+        clSheen = sin(clT * 3.14159265) * uEdgeBevel * 0.24 * uContourMorph;
+      } else if (clP > 0.32) {
+        // Stand tucked in shadow immediately beneath overhanging collar wing crest (clT -> 1.0)
+        clAO -= exp(-(1.0 - clT) * 8.5) * uCreaseAO * uContourMorph;
+      }
+    } else {
+      if (clP > 0.62) {
+        float clLapelMask = smoothstep(0.62, 0.80, clP) * clTip;
+        clAO -= exp(-clT * 7.5) * uCreaseAO * clLapelMask * uContourMorph;
+        clAO -= smoothstep(0.88, 1.0, clT) * (uCreaseAO * 0.38) * clLapelMask * uContourMorph;
+        clSheen = sin(clT * 3.14159265) * uEdgeBevel * 0.30 * clLapelMask * uContourMorph;
+      } else if (clP > 0.32) {
+        float clNeckGate = smoothstep(0.32, 0.42, clP) * (1.0 - smoothstep(0.50, 0.62, clP)) * smoothstep(0.28, 0.55, clTip);
+        clAO -= smoothstep(0.75, 1.0, clT) * (uCreaseAO * 0.35) * clNeckGate * uContourMorph;
+        clSheen = clT * uEdgeBevel * 0.16 * clNeckGate * uContourMorph;
+      }
     }
   }
-  clAO = clamp(clAO, 0.58, 1.0);
+  clAO = clamp(clAO, 0.56, 1.0);
   reflectedLight.indirectDiffuse *= clAO;
-  reflectedLight.directDiffuse *= mix(1.0, clAO, 0.65);
+  reflectedLight.directDiffuse *= mix(1.0, clAO, 0.60);
   reflectedLight.indirectSpecular += vec3(clSheen * 0.08);
   reflectedLight.directSpecular += vec3(clSheen * 0.06);
 }

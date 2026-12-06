@@ -1435,6 +1435,25 @@ function appendSideFlankTileStrip({
     const nColVerts = (jMax - jMin) + 2; // inclusive of boundary vertex columns jMin..jMax+1
     const stripStart = verts.length / 3;
 
+    // Pre-integrate true 3D meridian arc length down each column so bust/waist slopes never stretch weave UVs
+    const colArcs = Array.from({ length: nColVerts }, () => new Float32Array(ny + 1));
+    for (let k = 0; k < nColVerts; k++) {
+      const j = jMin + k;
+      let acc = 0;
+      for (let i = 0; i <= ny; i++) {
+        const origIdx = i * (nx + 1) + j;
+        if (i > 0) {
+          const prevOrig = (i - 1) * (nx + 1) + j;
+          acc += Math.hypot(
+            verts[origIdx * 3] - verts[prevOrig * 3],
+            verts[origIdx * 3 + 1] - verts[prevOrig * 3 + 1],
+            verts[origIdx * 3 + 2] - verts[prevOrig * 3 + 2]
+          );
+        }
+        colArcs[k][i] = acc;
+      }
+    }
+
     for (let i = 0; i <= ny; i++) {
       let sArc = 0;
       let prevX = 0;
@@ -1454,7 +1473,9 @@ function appendSideFlankTileStrip({
         const flankIdx = verts.length / 3;
         verts.push(x, y, z);
         if (deformWeights) deformWeights.push(1.0);
-        uvs.push(sArc / tileWorldW, (y - yBottomRef) / tileWorldH);
+        const totalColArc = colArcs[k][ny];
+        const arcFromHem = Math.max(0, totalColArc - colArcs[k][i]);
+        uvs.push(sArc / tileWorldW, arcFromHem / tileWorldH);
         // Weld normals on boundary edges (k === 0 and k === nColVerts - 1) so lighting is 100% continuous
         if (k === 0 || k === nColVerts - 1) {
           seamWeldPairs.push(origIdx, flankIdx);
@@ -1499,6 +1520,167 @@ export function weldGarmentSeamNormals(geo) {
     normAttr.setXYZ(b, ux, uy, uz);
   }
   normAttr.needsUpdate = true;
+}
+
+/**
+ * Integrates true 3D surface arc length (in metres) horizontally and vertically across a
+ * topological `(ny + 1) x (nx + 1)` grid so fabric weaves stay undistorted across bust/waist curves.
+ */
+function computeTorsoMetricGrid(verts, ny, nx, startVertIdx = 0) {
+  const count = (ny + 1) * (nx + 1);
+  const clothArcs = new Float32Array(count * 2);
+  const vArcFracs = new Float32Array(count);
+
+  // Horizontal ring distance in metres (`0 -> circumference`)
+  for (let i = 0; i <= ny; i++) {
+    let hAcc = 0;
+    for (let j = 0; j <= nx; j++) {
+      const localIdx = i * (nx + 1) + j;
+      const vIdx = startVertIdx + localIdx;
+      if (j > 0) {
+        const pIdx = vIdx - 1;
+        hAcc += Math.hypot(verts[vIdx * 3] - verts[pIdx * 3], verts[vIdx * 3 + 2] - verts[pIdx * 3 + 2]);
+      }
+      clothArcs[localIdx * 2] = hAcc;
+    }
+  }
+
+  // Vertical meridian 3D distance in metres (`0 -> total drop`), plus normalized `[0..1]` per column
+  for (let j = 0; j <= nx; j++) {
+    let vAcc = 0;
+    for (let i = 0; i <= ny; i++) {
+      const localIdx = i * (nx + 1) + j;
+      const vIdx = startVertIdx + localIdx;
+      if (i > 0) {
+        const upIdx = vIdx - (nx + 1);
+        vAcc += Math.hypot(
+          verts[vIdx * 3] - verts[upIdx * 3],
+          verts[vIdx * 3 + 1] - verts[upIdx * 3 + 1],
+          verts[vIdx * 3 + 2] - verts[upIdx * 3 + 2]
+        );
+      }
+      clothArcs[localIdx * 2 + 1] = vAcc;
+    }
+    const totalCol = Math.max(1e-5, clothArcs[(ny * (nx + 1) + j) * 2 + 1]);
+    for (let i = 0; i <= ny; i++) {
+      const localIdx = i * (nx + 1) + j;
+      vArcFracs[localIdx] = clothArcs[localIdx * 2 + 1] / totalCol;
+    }
+  }
+
+  return { clothArcs, vArcFracs };
+}
+
+/**
+ * Turns a free cloth boundary row under along a half-circle roll (`phi ∈ [0, 0.96*PI]`)
+ * with an inward-tucked return strip sitting at `-(2r + 0.2mm)` to prevent razor-thin CG edges
+ * and underside dark gaps (3d-cloth-material Rule #9 & Gotcha #8).
+ */
+function appendTurnedUnderEdgeStrip({
+  verts,
+  uvs,
+  deformWeights,
+  lapelProfiles,
+  clothArcs,
+  edgeIndices,
+  prevIndices,
+  baseArcs = null,
+  czAtY,
+  radius = 0.0017,
+  returnDepth = 0.011,
+  partKind = 0.14,
+  baseFoldT = 0.0,
+  tipWFn = null,
+  sideSignFn = null,
+  routeQuadIndices,
+}) {
+  const nCols = edgeIndices.length;
+  if (nCols < 2 || radius <= 0) return;
+
+  // Profile steps: 0.35pi, 0.70pi, 0.96pi curve, then inner facing return at 2r + 0.2mm
+  const phis = [0.35 * Math.PI, 0.70 * Math.PI, 0.96 * Math.PI];
+  const rowIndices = [edgeIndices];
+  const nSteps = phis.length + 1; // 3 curve rings + 1 inner return ring
+
+  for (let sIdx = 0; sIdx < nSteps; sIdx++) {
+    const ring = new Int32Array(nCols);
+    const isReturn = sIdx === nSteps - 1;
+    const phi = isReturn ? Math.PI : phis[sIdx];
+    const stepFrac = (sIdx + 1) / nSteps;
+
+    for (let k = 0; k < nCols; k++) {
+      const eIdx = edgeIndices[k];
+      const pIdx = prevIndices[k];
+      const ex = verts[eIdx * 3];
+      const ey = verts[eIdx * 3 + 1];
+      const ez = verts[eIdx * 3 + 2];
+      const px = verts[pIdx * 3];
+      const py = verts[pIdx * 3 + 1];
+      const pz = verts[pIdx * 3 + 2];
+
+      let tx = ex - px;
+      let ty = ey - py;
+      let tz = ez - pz;
+      const tLen = Math.hypot(tx, ty, tz) || 1;
+      tx /= tLen;
+      ty /= tLen;
+      tz /= tLen;
+
+      const cz = czAtY ? czAtY(ey) : 0;
+      let nxOut = ex;
+      let nzOut = ez - cz;
+      const nLen = Math.hypot(nxOut, nzOut) || 1;
+      nxOut /= nLen;
+      nzOut /= nLen;
+
+      let vx;
+      let vy;
+      let vz;
+      let stepArcM;
+      if (isReturn) {
+        const backOffset = 2.0 * radius + 0.0002;
+        vx = ex - tx * returnDepth - nxOut * backOffset;
+        vy = ey - ty * returnDepth;
+        vz = ez - tz * returnDepth - nzOut * backOffset;
+        stepArcM = radius * 0.96 * Math.PI + returnDepth;
+      } else {
+        const sPhi = Math.sin(phi);
+        const cOff = 1.0 - Math.cos(phi);
+        vx = ex + tx * (radius * sPhi) - nxOut * (radius * cOff);
+        vy = ey + ty * (radius * sPhi);
+        vz = ez + tz * (radius * sPhi) - nzOut * (radius * cOff);
+        stepArcM = radius * phi;
+      }
+
+      const newIdx = verts.length / 3;
+      verts.push(vx, vy, vz);
+      ring[k] = newIdx;
+
+      const origU = uvs[eIdx * 2];
+      const origV = uvs[eIdx * 2 + 1];
+      // Nudge UV slightly inside opaque interior margin so turned-under return never samples transparent fringe
+      uvs.push(origU, clamp(origV + stepFrac * 0.014, 0.02, 0.98));
+      deformWeights.push(deformWeights[eIdx] ?? 1.0);
+
+      const arcU = baseArcs ? baseArcs[k * 2] : (clothArcs[eIdx * 2] || 0);
+      const arcV = (baseArcs ? baseArcs[k * 2 + 1] : (clothArcs[eIdx * 2 + 1] || 0)) + stepArcM;
+      clothArcs.push(arcU, arcV);
+
+      const foldT = clamp(baseFoldT + (1.0 - baseFoldT) * stepFrac, 0, 1);
+      const tipW = tipWFn ? tipWFn(k, nCols) : 1.0;
+      const sideS = sideSignFn ? sideSignFn(k, nCols, vx) : (vx >= 0 ? 1.0 : -1.0);
+      lapelProfiles.push(partKind, foldT, tipW, sideS);
+    }
+    rowIndices.push(ring);
+  }
+
+  for (let r = 0; r < nSteps; r++) {
+    const topRow = rowIndices[r];
+    const botRow = rowIndices[r + 1];
+    for (let k = 0; k < nCols - 1; k++) {
+      routeQuadIndices(k, topRow[k], botRow[k], topRow[k + 1], botRow[k + 1]);
+    }
+  }
 }
 
 // ─── 1. Parametric 3D Dress Builder ───
@@ -3213,6 +3395,7 @@ export function createRealisticTopGeometry({
   const uvs = [];
   const deformWeights = [];
   const lapelProfiles = [];
+  const clothArcs = [];
   const frontIndices = [];
   const backIndices = [];
   const tileIndices = [];
@@ -3653,6 +3836,24 @@ export function createRealisticTopGeometry({
     }
   }
 
+  // Integrate exact 3D arc length across torso ring/meridians so bust & waist curves never stretch weaves
+  const { clothArcs: torsoMetricArcs, vArcFracs } = computeTorsoMetricGrid(verts, ny, nx, 0);
+  for (let k = 0; k < torsoMetricArcs.length; k++) {
+    clothArcs.push(torsoMetricArcs[k]);
+  }
+  const canRemapVerticalArc = !isStraplessTop && resolvedNeckFinal === 'crew_neck' && !isCollaredShirt;
+  if (canRemapVerticalArc) {
+    const arcMix = (useSideTile || !topUvLayout) ? 1.0 : 0.65;
+    for (let i = 0; i <= ny; i++) {
+      for (let j = 0; j <= nx; j++) {
+        const idx = i * (nx + 1) + j;
+        const arcV = clamp(topVTop - vArcFracs[idx] * topVSpan, 0.02, topVTop);
+        const origV = uvs[idx * 2 + 1];
+        uvs[idx * 2 + 1] = clamp(origV * (1 - arcMix) + arcV * arcMix, 0.02, 0.98);
+      }
+    }
+  }
+
   for (let i = 0; i < ny; i++) {
     for (let j = 0; j < nx; j++) {
       const a = i * (nx + 1) + j;
@@ -3724,6 +3925,56 @@ export function createRealisticTopGeometry({
       yBottomRef: yBottom,
       tileWorldW: tileScale.tileWorldW,
       tileWorldH: tileScale.tileWorldH,
+    });
+  }
+
+  // Turned-under bottom hem thickness (`3d-cloth-material` Rule #9 + Gotcha #8) AFTER sleeves & flanks so armscyeMeta indices stay exact
+  if (!isTucked) {
+    while (lapelProfiles.length < (verts.length / 3) * 4) {
+      lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
+    }
+    while (clothArcs.length < (verts.length / 3) * 2) {
+      const vi = clothArcs.length / 2;
+      clothArcs.push((uvs[vi * 2] || 0) * 0.65, (uvs[vi * 2 + 1] || 0) * 0.65);
+    }
+    const hemEdgeRow = new Int32Array(nx + 1);
+    const hemPrevRow = new Int32Array(nx + 1);
+    for (let j = 0; j <= nx; j++) {
+      hemEdgeRow[j] = ny * (nx + 1) + j;
+      hemPrevRow[j] = (ny - 1) * (nx + 1) + j;
+    }
+    const hemRadius = isOuterwear ? 0.0024 : 0.0017;
+    const hemReturnDepth = isOuterwear ? 0.015 : 0.011;
+    appendTurnedUnderEdgeStrip({
+      verts,
+      uvs,
+      deformWeights,
+      lapelProfiles,
+      clothArcs,
+      edgeIndices: hemEdgeRow,
+      prevIndices: hemPrevRow,
+      czAtY: (y) => torsoAt(y, isMale).cz,
+      radius: hemRadius,
+      returnDepth: hemReturnDepth,
+      partKind: -1.0,
+      baseFoldT: 0.0,
+      routeQuadIndices: (k, a, c, b, d) => {
+        const thetaMid = -Math.PI + ((k + 0.5) / nx) * 2 * Math.PI;
+        const cosMid = Math.cos(thetaMid);
+        if (useSideTile) {
+          if (cosMid >= SIDE_FLANK_COS_CUT) {
+            frontIndices.push(a, c, b, b, c, d);
+          } else if (cosMid <= -SIDE_FLANK_COS_CUT) {
+            backIndices.push(a, c, b, b, c, d);
+          } else {
+            tileIndices.push(a, c, b, b, c, d);
+          }
+        } else if (cosMid >= 0) {
+          frontIndices.push(a, c, b, b, c, d);
+        } else {
+          backIndices.push(a, c, b, b, c, d);
+        }
+      },
     });
   }
 
@@ -3948,6 +4199,10 @@ export function createRealisticTopGeometry({
     };
 
     const wingStartIdx = verts.length / 3;
+    while (clothArcs.length < wingStartIdx * 2) {
+      const vi = clothArcs.length / 2;
+      clothArcs.push((uvs[vi * 2] || 0) * 0.45, (uvs[vi * 2 + 1] || 0) * 0.08);
+    }
     for (let i = 0; i <= nyWing; i++) {
       const wNorm = i / nyWing;
       for (let j = 0; j <= nxCollar; j++) {
@@ -3960,6 +4215,10 @@ export function createRealisticTopGeometry({
         lapelProfiles.push(1.0, wNorm, pTipWg, s < 0.5 ? 1.0 : -1.0);
       }
     }
+    const { clothArcs: wingMetricArcs } = computeTorsoMetricGrid(verts, nyWing, nxCollar, wingStartIdx);
+    for (let k = 0; k < wingMetricArcs.length; k++) {
+      clothArcs.push(wingMetricArcs[k]);
+    }
     for (let i = 0; i < nyWing; i++) {
       for (let j = 0; j < nxCollar; j++) {
         const a = wingStartIdx + i * (nxCollar + 1) + j;
@@ -3969,6 +4228,36 @@ export function createRealisticTopGeometry({
         collarIndices.push(a, c, b, b, c, d);
       }
     }
+
+    // Turned-under outer collar wing edge thickness (Group 3, zero inside-out edges & torso clearance safe)
+    const wingEdgeRow = new Int32Array(nxCollar + 1);
+    const wingPrevRow = new Int32Array(nxCollar + 1);
+    for (let j = 0; j <= nxCollar; j++) {
+      wingEdgeRow[j] = wingStartIdx + nyWing * (nxCollar + 1) + j;
+      wingPrevRow[j] = wingStartIdx + (nyWing - 1) * (nxCollar + 1) + j;
+    }
+    appendTurnedUnderEdgeStrip({
+      verts,
+      uvs,
+      deformWeights,
+      lapelProfiles,
+      clothArcs,
+      edgeIndices: wingEdgeRow,
+      prevIndices: wingPrevRow,
+      czAtY: (y) => sampleAnatomicalNeckRing(y, 0, isMale, 0.002).cz,
+      radius: hasOuterwear ? 0.00045 : 0.0011,
+      returnDepth: hasOuterwear ? 0.005 : 0.0085,
+      partKind: 1.0,
+      baseFoldT: 0.90,
+      tipWFn: (k) => {
+        const s = k / nxCollar;
+        return Math.pow(clamp(1 - Math.min(s, 1 - s) / 0.145, 0, 1), 1.75);
+      },
+      sideSignFn: (k) => ((k / nxCollar) < 0.5 ? 1.0 : -1.0),
+      routeQuadIndices: (_k, a, c, b, d) => {
+        collarIndices.push(a, c, b, b, c, d);
+      },
+    });
 
     // Optional subtle 3D collar-point buttons (`oxford_button_down`) seated cleanly on left & right points
     if (hasCollarButtons) {
@@ -4017,10 +4306,15 @@ export function createRealisticTopGeometry({
   while (lapelProfiles.length < (verts.length / 3) * 4) {
     lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
   }
+  while (clothArcs.length < (verts.length / 3) * 2) {
+    const vi = clothArcs.length / 2;
+    clothArcs.push((uvs[vi * 2] || 0) * 0.65, (uvs[vi * 2 + 1] || 0) * 0.65);
+  }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('deformWeight', new THREE.Float32BufferAttribute(deformWeights, 1));
   geo.setAttribute('aLapelProfile', new THREE.Float32BufferAttribute(lapelProfiles, 4));
+  geo.setAttribute('aClothArc', new THREE.Float32BufferAttribute(clothArcs, 2));
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
   geo.clearGroups();
   geo.addGroup(0, frontIndices.length, 0);
@@ -4065,6 +4359,8 @@ export function createRealisticTopGeometry({
     hasStandingCollar: Boolean(isCollaredShirt),
     hasCollarLapels: Boolean(isCollaredShirt),
     hasLapelOuterwear: isLapelOuterwear,
+    hasTurnedUnderHem: !isTucked,
+    hasCollarEdgeThickness: Boolean(isCollaredShirt && collarStandH > 0),
     isTailoredBlazer: Boolean(isTailoredBlazer),
     collarPreset,
     collarOpen: effectiveCollarOpen,
