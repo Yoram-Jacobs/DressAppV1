@@ -336,7 +336,7 @@ export default function AvatarPage() {
                     gender={measurements.gender}
                     skinColor={skinColor}
                     hair={user?.hair || {}}
-                    showGuideLines={true}
+                    showGuideLines={false}
                     interactive={true}
                   />
                 </div>

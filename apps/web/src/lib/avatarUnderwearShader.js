@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const MODERN_UNDERWEAR_CACHE_KEY = 'dressapp-modern-bikini-v1';
+export const MODERN_UNDERWEAR_CACHE_KEY = 'dressapp-modern-bikini-v2';
 export const BIKINI_BODY_HEX = '#364152';
 export const BIKINI_TRIM_HEX = '#232B38';
 
@@ -54,9 +54,7 @@ float evalModernBikiniSdf(vec3 p, float isMale, out float trimWeight) {
     float dBriefs = max(max(p.y - yTop, yBot - p.y), ax - 0.205);
     if (dBriefs < 0.008) {
       float bandDist = max(0.0, yTop - p.y);
-      float waistTrim = 1.0 - smoothstep(0.0065, 0.0095, bandDist);
-      float stitchLine = smoothstep(0.0008, 0.0, abs(bandDist - 0.0082)) * 0.45;
-      trimWeight = max(waistTrim, stitchLine);
+      trimWeight = 1.0 - smoothstep(0.0065, 0.0105, bandDist);
     }
     dResult = min(dResult, dBriefs);
   }
