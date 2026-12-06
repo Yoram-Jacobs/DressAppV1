@@ -33,7 +33,7 @@ export default function Profile() {
   const [searchParams] = useSearchParams();
   const [form, setForm] = useState({
     preferred_language: (user?.preferred_language || i18n.language || 'en').toLowerCase(),
-    preferred_voice_id: user?.preferred_voice_id || 'aura-2-thalia-en',
+    preferred_voice_id: user?.preferred_voice_id || 'en_US-ryan-medium',
   });
   const [langBusy, setLangBusy] = useState(false);
   const [expandedItems, setExpandedItems] = useState([]);
@@ -119,10 +119,11 @@ export default function Profile() {
     const DEFAULT_VOICES = {
       en: 'en_US-ryan-medium',
       es: 'es_ES-carl-medium',
-      fr: 'fr_FR-gilles-low',
+      fr: 'fr_FR-siwis-medium',
       de: 'de_DE-thorsten-medium',
       it: 'it_IT-riccardo-medium',
       pt: 'pt_BR-faber-medium',
+      nl: 'nl_NL-alex-medium',
       ru: 'ru_RU-dmitri-medium',
       zh: 'zh_CN-huayan-medium',
       ja: 'ja_JP-koko-medium',
