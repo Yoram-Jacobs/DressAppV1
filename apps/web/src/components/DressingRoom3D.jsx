@@ -23,7 +23,6 @@ import {
   ChevronRight,
   ChevronLeft,
   ExternalLink,
-  AlertTriangle,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -38,14 +37,11 @@ import GarmentMesh3D, {
   resolveGarmentSlot,
   normalizeSlipOnFootwearSpec,
   useShoePhotoLayout,
-  preloadGarmentTextures,
 } from './GarmentMesh3D';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
 import { closetStore } from '@/lib/closetStore';
 import { resolveFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
-import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
-import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import {
   normalizeFlatFootwearSpec,
   normalizeFootwearSpecWithLayout,
@@ -74,7 +70,7 @@ function isGarmentItemCollared(garment) {
   if (rawSlot !== 'top') return false;
   const metaText = resolveGarmentMetadataText(garment) || garment.name || garment.title || '';
   if (
-    /\b(?:t-?shirts?|tshirt|tees?|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole|strapless|sweetheart|halter|v[-\s]?neck|scoop|square|boat[-\s]?neck)\b|טי\s*שירט|חולצת\s*טי|טישירט|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)/i.test(metaText)
+    /\b(?:t-?shirts?|tshirt|tees?|sweatshirts?|hoodies?|pullovers?|sweaters?|tank|camisole|strapless|sweetheart|halter|v[-\s]?neck|scoop|square|boat[-\s]?neck|kurta|kurti|robe|kaftan)\b|טי\s*שירט|חולצת\s*טי|טישירט|סווטשירט|קפוצ['’׳]?ון|סוודר|גופי(?:ה|יה)|קורטה|כורטה/i.test(metaText)
   ) {
     return false;
   }
@@ -417,7 +413,7 @@ export default function DressingRoom3D({
   outfit = null,
   outfitItems,
   garments,
-  profile = null,
+  profile = {},
   measurements: propMeasurements,
   sex: propSex,
   skinColor: propSkinColor,
@@ -429,11 +425,6 @@ export default function DressingRoom3D({
   focusedSlot,
   standaloneMode = false,
   onItemClick,
-  weather = null,
-  occasion = 'daily',
-  location = null,
-  closetItems = null,
-  onReplaceItem = null,
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -564,7 +555,6 @@ export default function DressingRoom3D({
   const [hoodMode, setHoodMode] = useState('off'); // 'off' (draped back) | 'on' (up over head)
   const [collarModeOverride, setCollarModeOverride] = useState(null); // null = auto ('buttoned' with tie, else 'open') | 'open' | 'buttoned'
   const [layerVisibility, setLayerVisibility] = useState({});
-  const [showConflictHighlight, setShowConflictHighlight] = useState(true);
   const [showRack, setShowRack] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 640 ? false : true));
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -721,14 +711,8 @@ export default function DressingRoom3D({
         fabric_materials: g.fabric_materials || closetMatch?.fabric_materials || [],
         fit: g.fit || closetMatch?.fit || g.cut || '',
         cut: g.cut || g.fit || '',
-        silhouette: g.silhouette || closetMatch?.silhouette || '',
-        sleeve_length: g.sleeve_length || closetMatch?.sleeve_length || '',
-        dress_code: g.dress_code || closetMatch?.dress_code || '',
-        title: g.title || closetMatch?.title || g.name || '',
-        color: g.color || closetMatch?.color || '',
-        colors: g.colors || closetMatch?.colors || null,
         length: g.length || '',
-        pattern: g.pattern || closetMatch?.pattern || '',
+        pattern: g.pattern || '',
         heel_height: g.heel_height,
         sole_type: g.sole_type,
         footwear_anatomy: g.footwear_anatomy || closetMatch?.footwear_anatomy || null,
@@ -758,42 +742,6 @@ export default function DressingRoom3D({
     },
     [layerVisibility]
   );
-
-  const [studioGarmentsReady, setStudioGarmentsReady] = useState(false);
-  const hasRevealedStudioRef = useRef(false);
-
-  useEffect(() => {
-    if (!isDialogOpen) {
-      hasRevealedStudioRef.current = false;
-      setStudioGarmentsReady(false);
-      return undefined;
-    }
-    if (hasRevealedStudioRef.current) {
-      return undefined;
-    }
-    const preloadTargets = activeGarments.filter((g) => isGarmentVisible(g) && g?.url);
-    if (preloadTargets.length === 0) {
-      hasRevealedStudioRef.current = true;
-      setStudioGarmentsReady(true);
-      return undefined;
-    }
-
-    let cancelled = false;
-    setStudioGarmentsReady(false);
-    const reveal = () => {
-      if (cancelled) return;
-      hasRevealedStudioRef.current = true;
-      setStudioGarmentsReady(true);
-    };
-    const safetyTimer = setTimeout(reveal, 2200);
-    preloadGarmentTextures(preloadTargets).then(reveal, reveal);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(safetyTimer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDialogOpen, itemsSignature]);
 
   const activeShoe = useMemo(
     () => activeGarments.find((g) => g.slot === 'shoes' && isGarmentVisible(g)),
@@ -901,29 +849,6 @@ export default function DressingRoom3D({
   useEffect(() => {
     setCollarModeOverride(null);
   }, [itemsSignature, hasNecktie]);
-
-  const aestheticEval = useMemo(() => {
-    const visibleItems = activeGarments.filter(isGarmentVisible);
-    return evaluateOutfitAestheticsClient(visibleItems, {
-      userProfile: effectiveProfile || { sex: activeSex },
-      weather: weather || outfit?.weather || null,
-      occasion: occasion || outfit?.occasion || 'daily',
-      location,
-      closetItems: closetItems || closetStore.getSnapshot?.().items || [],
-    });
-  }, [activeGarments, isGarmentVisible, effectiveProfile, activeSex, weather, outfit, occasion, location, closetItems]);
-
-  const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
-
-  const { affectedItemIdsSet, affectedRolesSet } = useMemo(() => {
-    const ids = new Set();
-    const roles = new Set();
-    (aestheticEval?.issues || []).forEach((iss) => {
-      (iss.affected_item_ids || []).forEach((id) => ids.add(String(id)));
-      (iss.affected_roles || []).forEach((r) => roles.add(String(r)));
-    });
-    return { affectedItemIdsSet: ids, affectedRolesSet: roles };
-  }, [aestheticEval]);
 
   const hairProps = useMemo(() => {
     return resolveHairProperties(activeHair, isMale);
@@ -1189,11 +1114,7 @@ export default function DressingRoom3D({
             <StudioPedestal />
 
             {/* Shared Metric Space: avatar and garments are wrapped in the exact same metric transform */}
-            <group
-              position={avatarMetricTransform.position}
-              scale={avatarMetricTransform.scale}
-              visible={studioGarmentsReady}
-            >
+            <group position={avatarMetricTransform.position} scale={avatarMetricTransform.scale}>
               <group position={[0, (!showAvatar && !coveredZones.hasShoes) ? 0 : (footPose?.groupLift || 0), 0]}>
                 {/* 3D Realistic Human Avatar (meterScale=false to inherit parent group scale) */}
                 {showAvatar && (
@@ -1256,8 +1177,6 @@ export default function DressingRoom3D({
                               hoodMode={itemIsHooded ? hoodMode : 'off'}
                               extraLayerOffset={intraSlotIndex * 0.006}
                               renderOrderOffset={intraSlotIndex}
-                              layeringConflict={tightOverLooseConflict}
-                              showConflictHighlight={showConflictHighlight}
                             />
                           </Suspense>
                         </SafeGarmentWrapper>
@@ -1269,16 +1188,6 @@ export default function DressingRoom3D({
           </Canvas>
           </Suspense>
           </ErrorBoundary>
-
-          {/* ─── Atomic Studio Reveal Overlay (prevents naked-avatar flash while garment textures warm) ─── */}
-          {!studioGarmentsReady && !isContextLost && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none bg-[#F9F8F6]/85 backdrop-blur-sm">
-              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white/95 border border-[#E5DFD5] shadow-md text-xs font-medium text-[#1F2937]">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary-brand" />
-                <span>{t('dressing_room_3d.loading', { defaultValue: 'Preparing your 3D studio…' })}</span>
-              </div>
-            </div>
-          )}
 
           {/* ─── WebGL Context Restoring Banner ─── */}
           {isContextLost && (
@@ -1524,30 +1433,6 @@ export default function DressingRoom3D({
                 </>
               )}
 
-              {tightOverLooseConflict && (
-                <>
-                  <div className="h-4 w-px bg-[#E5DFD5] mx-1 shrink-0" />
-                  <Button
-                    type="button"
-                    variant={showConflictHighlight ? 'default' : 'ghost'}
-                    size="sm"
-                    onClick={() => setShowConflictHighlight((prev) => !prev)}
-                    className={`text-xs font-semibold rounded-xl px-2.5 sm:px-3 py-1.5 h-8 flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-all ${
-                      showConflictHighlight
-                        ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-md'
-                        : 'text-[#374151] hover:text-[#111827] hover:bg-[#F5F2EB]'
-                    }`}
-                    data-testid="toggle-conflict-highlight-btn"
-                    title={t('aesthetics.toggleHighlight', { defaultValue: 'Highlight Layering Fit Conflict' })}
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">
-                      {t('aesthetics.needsAttention', { defaultValue: 'Needs Attention' })}
-                    </span>
-                  </Button>
-                </>
-              )}
-
               <div className="h-4 w-px bg-[#E5DFD5] mx-1 shrink-0" />
 
               {/* Toggle Avatar / Garment-Only view (Zara 3D style) */}
@@ -1603,17 +1488,6 @@ export default function DressingRoom3D({
             </div>
           </div>
 
-          {/* ─── Aesthetic & Layering Conflict HUD Overlay ─── */}
-          {aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
-            <div className="absolute bottom-20 start-4 z-20 max-w-xs sm:max-w-sm pointer-events-auto">
-              <OutfitAestheticNotice
-                evaluation={aestheticEval}
-                compact={true}
-                onReplaceItem={onReplaceItem}
-              />
-            </div>
-          )}
-
           {/* ─── Side Garment Rack & Layer Toggle Drawer ─── */}
           {activeGarments.length > 0 && (
             <aside
@@ -1652,9 +1526,6 @@ export default function DressingRoom3D({
                   <div className="flex flex-col gap-1.5 overflow-y-auto max-h-[46vh] pe-1 scrollbar-thin scrollbar-thumb-[#D8D0C5]">
                     {activeGarments.map((g) => {
                       const isVisible = isGarmentVisible(g);
-                      const hasConflict =
-                        affectedItemIdsSet.has(String(g.id)) ||
-                        affectedRolesSet.has(String(g.slot));
                       return (
                         <div
                           key={`rack-${g.slot}-${g.id}`}
@@ -1670,9 +1541,7 @@ export default function DressingRoom3D({
                           title={t('dressing_room_3d.view_item_details', { defaultValue: 'View item details' })}
                           className={`group flex items-center justify-between p-2 rounded-xl transition-all border cursor-pointer select-none ${
                             isVisible
-                              ? hasConflict
-                                ? 'bg-amber-50/90 border-amber-400 text-[#1F2937] hover:bg-amber-50 hover:border-amber-500 shadow-xs'
-                                : 'bg-[#FAF8F5] border-[#E8E1D5] text-[#1F2937] hover:bg-white hover:border-primary-brand/50 hover:shadow-sm'
+                              ? 'bg-[#FAF8F5] border-[#E8E1D5] text-[#1F2937] hover:bg-white hover:border-primary-brand/50 hover:shadow-sm'
                               : 'bg-[#F5F2EB]/50 border-[#E8E1D5]/40 text-[#9CA3AF] opacity-60'
                           }`}
                           data-testid={`rack-item-${g.slot}`}
@@ -1697,15 +1566,6 @@ export default function DressingRoom3D({
                                 <span className="text-[9px] uppercase tracking-wider text-primary-brand font-medium">
                                   {t(`taxonomy.categories.${g.slot}`, { defaultValue: g.slot })}
                                 </span>
-                                {hasConflict && (
-                                  <span
-                                    className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-amber-800 bg-amber-200/70 px-1.5 py-0.2 rounded-full"
-                                    data-testid={`rack-warning-${g.slot}`}
-                                  >
-                                    <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
-                                    <span>{t('aesthetics.needsAttention', { defaultValue: 'Needs Attention' })}</span>
-                                  </span>
-                                )}
                                 <ExternalLink className="w-2.5 h-2.5 text-[#9CA3AF] group-hover:text-primary-brand opacity-0 group-hover:opacity-100 transition-opacity" />
                               </div>
                             </div>
