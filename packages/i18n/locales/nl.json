@@ -6111,7 +6111,11 @@
     "mesh_mode_photo_active": "Foto-pasvorm actief — klik voor 3D Pasvorm",
     "hood_on": "Capuchon op",
     "hood_off": "Capuchon af",
-    "restoring_context": "3D-studio wordt hersteld…"
+    "restoring_context": "3D-studio wordt hersteld…",
+    "collar_open": "Kraag open",
+    "collar_buttoned": "Kraag dichtgeknoopt",
+    "collar_open_tooltip": "Kraag open — klik om dicht te knopen",
+    "collar_buttoned_tooltip": "Kraag dichtgeknoopt — klik om te openen"
   },
   "dressingRoom": {
     "title": "3D-paskamer",

@@ -14,6 +14,8 @@ import {
   createRealisticHeadwearGeometry,
   resolveSleeveVSpan,
   sampleOpaqueUSpan,
+  sampleAnatomicalNeckRing,
+  resolveCollarPreset,
 } from '../garmentBuilder3D';
 import { resolveBottomLength } from '../garmentSilhouette';
 import { resolveGarmentTemplate } from '../garmentTemplatesCatalog';
@@ -1516,9 +1518,9 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(untuckedShirt.userData.hasStandingCollar).toBe(true);
       expect(untuckedShirt.userData.hasCollarLapels).toBe(true);
       expect(untuckedShirt.userData.isTucked).toBe(false);
-      // Open-front standing collar rises cleanly around the back/sides of the neck without looking like a turtleneck
-      expect(untuckedShirt.boundingBox.max.y).toBeGreaterThanOrEqual(isMale ? 1.540 : 1.480);
-      expect(untuckedShirt.boundingBox.max.y).toBeLessThanOrEqual(isMale ? 1.565 : 1.505);
+      // Open-front 2-piece collar hugs the neck below the jaw cleanly without torso-hole stretching
+      expect(untuckedShirt.boundingBox.max.y).toBeGreaterThanOrEqual(isMale ? 1.540 : 1.450);
+      expect(untuckedShirt.boundingBox.max.y).toBeLessThanOrEqual(isMale ? 1.558 : 1.472);
 
       // Verify genuine open front V-neck (center-front torso midline dips below yTop - 0.025, never a closed turtleneck)
       const pos = untuckedShirt.attributes.position;
@@ -1617,5 +1619,75 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(crewTee.userData.hasStandingCollar).toBe(false);
     expect(crewTee.userData.hasCollarLapels).toBe(false);
     expect(crewTee.boundingBox.max.y).toBeLessThanOrEqual(1.535);
+  });
+
+  test('2-piece tailored collars support presets, Open vs Buttoned/Tie modes, Group 3 collar group, snug anatomical neck fit, and under-blazer nesting', () => {
+    // 1. Preset resolution & dedicated Group 3 collar geometry
+    expect(resolveCollarPreset({ cutText: 'white navy-trim polo shirt', isPoloShirt: true })).toBe('polo_knit');
+    expect(resolveCollarPreset({ cutText: 'striped oxford button-down shirt' })).toBe('oxford_button_down');
+    expect(resolveCollarPreset({ cutText: 'lavender dress shirt' })).toBe('dress_spread');
+
+    const oxfordOpen = createRealisticTopGeometry({
+      isMale: true,
+      garment: { title: 'Striped Oxford Button-Down Shirt', category: 'Top' },
+      garmentText: 'Striped Oxford Button-Down Shirt',
+      collarMode: 'auto',
+      hasNecktie: false,
+    });
+    expect(oxfordOpen.userData.collarPreset).toBe('oxford_button_down');
+    expect(oxfordOpen.userData.collarOpen).toBe(true);
+    expect(oxfordOpen.userData.hasCollarButtons).toBe(true);
+    const collarGroupOpen = oxfordOpen.groups.find((g) => g.materialIndex === 3);
+    expect(collarGroupOpen).toBeTruthy();
+    expect(collarGroupOpen.count).toBeGreaterThan(200);
+
+    // 2. Equipping a necktie auto-buttons the collar (`collarOpen: false`) unless manually overridden to 'open'
+    const oxfordWithTie = createRealisticTopGeometry({
+      isMale: true,
+      garment: { title: 'Striped Oxford Button-Down Shirt', category: 'Top' },
+      garmentText: 'Striped Oxford Button-Down Shirt',
+      collarMode: 'auto',
+      hasNecktie: true,
+    });
+    expect(oxfordWithTie.userData.collarOpen).toBe(false);
+
+    const manualOpenWithTie = createRealisticTopGeometry({
+      isMale: true,
+      garment: { title: 'Striped Oxford Button-Down Shirt', category: 'Top' },
+      garmentText: 'Striped Oxford Button-Down Shirt',
+      collarMode: 'open',
+      hasNecktie: true,
+    });
+    expect(manualOpenWithTie.userData.collarOpen).toBe(true);
+
+    // 3. Snug anatomical neck ring hugs GLB neck tightly (+3.6mm clearance, zero side/nape gap)
+    const maleCrest = sampleAnatomicalNeckRing(1.540, Math.PI * 0.5, true, 0.0036);
+    const femaleCrest = sampleAnatomicalNeckRing(1.450, Math.PI * 0.5, false, 0.0036);
+    expect(maleCrest.rx).toBeLessThanOrEqual(0.082);
+    expect(femaleCrest.rx).toBeLessThanOrEqual(0.064);
+
+    // 4. Inner collared shirt under blazer stays marked isInnerLayer and strictly narrower than outerwear blazer
+    const underShirt = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: false,
+      hasOuterwear: true,
+      hasSleeves: false,
+      hasNecktie: true,
+      collarMode: 'buttoned',
+      layerOffset: 0.0045,
+      garment: { title: 'Lavender Dress Shirt', category: 'Top' },
+      garmentText: 'Lavender Dress Shirt',
+    });
+    const outerBlazer = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      layerOffset: 0.016,
+      garment: { title: 'Light Grey Slim Fit Tailored Blazer', category: 'Outerwear' },
+      garmentText: 'Light Grey Slim Fit Tailored Blazer',
+    });
+    expect(underShirt.userData.isInnerLayer).toBe(true);
+    expect(outerBlazer.groups.find((g) => g.materialIndex === 3)).toBeUndefined();
+    expect(measureWidthAtYBand(underShirt, 1.32)).toBeLessThan(measureWidthAtYBand(outerBlazer, 1.32));
   });
 });

@@ -6108,7 +6108,11 @@
     "mesh_mode_photo_active": "フォトフィット有効 — クリックで3Dテーラードに切替",
     "hood_on": "フード着用",
     "hood_off": "フード外す",
-    "restoring_context": "3Dスタジオを復元中…"
+    "restoring_context": "3Dスタジオを復元中…",
+    "collar_open": "襟を開く",
+    "collar_buttoned": "襟を留める",
+    "collar_open_tooltip": "襟が開いています — クリックでボタンを留めます",
+    "collar_buttoned_tooltip": "襟が留まっています — クリックで開きます"
   },
   "dressingRoom": {
     "title": "3D試着室",

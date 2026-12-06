@@ -6100,7 +6100,11 @@
     "mesh_mode_photo_active": "Foto-Passform aktiv — für 3D-Maßschnitt klicken",
     "hood_on": "Kapuze aufgesetzt",
     "hood_off": "Kapuze abgesetzt",
-    "restoring_context": "3D-Studio wird wiederhergestellt…"
+    "restoring_context": "3D-Studio wird wiederhergestellt…",
+    "collar_open": "Kragen offen",
+    "collar_buttoned": "Kragen zugeknöpft",
+    "collar_open_tooltip": "Kragen offen — zum Zuknöpfen klicken",
+    "collar_buttoned_tooltip": "Kragen zugeknöpft — zum Öffnen klicken"
   },
   "dressingRoom": {
     "title": "3D-Umkleidekabine",

@@ -38,6 +38,7 @@ import {
   DEFAULT_TORSO_MALE,
   DEFAULT_LEG_FEMALE,
   DEFAULT_LEG_MALE,
+  sampleAnatomicalNeckRing,
   RE_SKIRT_TERMS,
   RE_BLAZER_JACKET_CUT,
   RE_COAT_OUTER_CUT,
@@ -287,6 +288,7 @@ function setTextureCache(key, entry) {
       oldEntry.filledTexture?.dispose?.();
       oldEntry.backTexture?.dispose?.();
       oldEntry.fabricTileTexture?.dispose?.();
+      oldEntry.collarTexture?.dispose?.();
     }
     textureCache.delete(oldestKey);
   }
@@ -2456,6 +2458,106 @@ export function buildFabricTileTexture(cropCanvas, topUvLayout = null, dominantC
 }
 
 /**
+ * Builds a dedicated 256x128 UV-mapped CanvasTexture (`Group 3`) for tailored 2-piece shirt/polo
+ * collars: lower half (`v ∈ [0, 0.5]`) covers the collar stand & inner lining shade; upper half
+ * (`v ∈ [0.5, 1.0]`) covers the folded collar wings with seamless weave/stripe continuity,
+ * crisp crease/edge topstitching, and symmetric contrast tipping stripes when detected.
+ */
+export function buildCollarTexture(cropCanvas, fabricTileResult = null, topUvLayout = null, dominantColor = '#CBD5E1') {
+  if (typeof document === 'undefined' || (!cropCanvas && !fabricTileResult?.canvas)) return null;
+  try {
+    const W = 256;
+    const H = 128;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+
+    const tileCanvas = fabricTileResult?.canvas || null;
+    const baseRgb = topUvLayout?.torsoRgb || fabricTileResult?.meta?.meanRgb || null;
+    const fallbackCss = baseRgb
+      ? `rgb(${baseRgb[0]},${baseRgb[1]},${baseRgb[2]})`
+      : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#E5E7EB');
+    ctx.fillStyle = fallbackCss;
+    ctx.fillRect(0, 0, W, H);
+
+    if (tileCanvas && tileCanvas.width > 0 && tileCanvas.height > 0) {
+      const tileW = 64;
+      const tileH = Math.max(32, Math.round((tileW * tileCanvas.height) / tileCanvas.width));
+      for (let ty = 0; ty < H; ty += tileH) {
+        for (let tx = 0; tx < W; tx += tileW) {
+          ctx.drawImage(tileCanvas, tx, ty, tileW, tileH);
+        }
+      }
+    } else if (cropCanvas) {
+      // Sample clean mid-chest cloth strip when seamless tile isn't available
+      const sx = Math.round((topUvLayout?.uTorsoCenter ?? 0.5) * cropCanvas.width + cropCanvas.width * 0.08);
+      const sw = Math.max(8, Math.round(cropCanvas.width * 0.14));
+      const sy = Math.round(cropCanvas.height * 0.36);
+      const sh = Math.max(8, Math.round(cropCanvas.height * 0.18));
+      const cx0 = Math.max(0, Math.min(cropCanvas.width - sw, sx));
+      for (let ty = 0; ty < H; ty += 64) {
+        for (let tx = 0; tx < W; tx += 64) {
+          ctx.drawImage(cropCanvas, cx0, sy, sw, sh, tx, ty, 64, 64);
+        }
+      }
+    }
+
+    // 1. Folded Collar Wing Half (`y = 0..63`, where y=0 is top fold crest, y=63 is outer wing edge)
+    // Subtle fold crease shadow along crest (`y = 0..4`)
+    const crestGrad = ctx.createLinearGradient(0, 0, 0, 5);
+    crestGrad.addColorStop(0, 'rgba(15, 23, 42, 0.14)');
+    crestGrad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+    ctx.fillStyle = crestGrad;
+    ctx.fillRect(0, 0, W, 5);
+
+    // Subtle tailored edge shadow & fine topstitch inset line along outer wing border (`y = 58..63`)
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.fillRect(0, 61, W, 3);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.10)';
+    ctx.fillRect(0, 59, W, 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(0, 57, W, 1);
+
+    // Optional symmetric contrast tipping stripe(s) (e.g. White Polo Navy-Trim Collar)
+    const collarInfo = topUvLayout?.collarInfo;
+    if (collarInfo?.hasTipping && Array.isArray(collarInfo.stripeRgb)) {
+      const [sr, sg, sb] = collarInfo.stripeRgb;
+      ctx.fillStyle = `rgb(${sr},${sg},${sb})`;
+      // Clean twin tipping stripes along outer collar wing hem (`y = 54..55` & `y = 58..60`)
+      ctx.fillRect(0, 58, W, 3);
+      ctx.fillRect(0, 54, W, 2);
+    }
+
+    // 2. Collar Stand Half (`y = 64..127`, where y=64 is fold crease top, y=127 is neck-base seam)
+    // Crisp fold occlusion shadow tucked immediately beneath the folded wing leaf
+    const standCreaseGrad = ctx.createLinearGradient(0, 64, 0, 74);
+    standCreaseGrad.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+    standCreaseGrad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+    ctx.fillStyle = standCreaseGrad;
+    ctx.fillRect(0, 64, W, 10);
+
+    // Subtle inner stand shading & crisp seam edge along base
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.07)';
+    ctx.fillRect(0, 124, W, 4);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Resolves the `fabricTileInfo` contract passed into `createRealisticDressGeometry` and
  * `createRealisticTopGeometry` so side flanks and sleeves render isotropic repeating cloth
  * at the exact physical scale of the front torso photo.
@@ -3341,6 +3443,71 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     Boolean(left?.hasDetail !== right?.hasDetail) &&
     ((left?.hasDetail && left?.detailOnlyAtCuff) || (right?.hasDetail && right?.detailOnlyAtCuff));
   const hasSleeveDetail = !unilateralCuffArtifact && Boolean(left?.hasDetail || right?.hasDetail);
+
+  // Detect 2D flat-lay neck-hole / brand-tag end (`vCleanYokeTop`) so collared shirt torso chest UVs
+  // exclude dark cutout interior shadows, and extract symmetric contrast collar tipping/buttons info.
+  let vCleanYokeTop = Math.min(vTorsoTop, 0.845);
+  let collarInfo = null;
+  if (torsoRgb) {
+    const tLum = 0.299 * torsoRgb[0] + 0.587 * torsoRgb[1] + 0.114 * torsoRgb[2];
+    const yokeScanL = Math.max(0, xCenterPx - Math.floor(trunkWPx * 0.22));
+    const yokeScanR = Math.min(w - 1, xCenterPx + Math.floor(trunkWPx * 0.22));
+    const yScanMax = Math.min(h - 1, Math.floor(h * 0.24));
+    let yHoleEnd = yTorsoTopPx;
+    const tipR = [], tipG = [], tipB = [];
+    let tipL = 0, tipRCount = 0, wingChecked = 0;
+
+    for (let y = yTorsoTopPx; y <= yScanMax; y++) {
+      const row = y * w;
+      let holeOrShadowHits = 0;
+      for (let x = yokeScanL; x <= yokeScanR; x += 2) {
+        const o = (row + x) * 4;
+        const a = rgba[o + 3];
+        const inCenterHole = Math.abs(x - xCenterPx) <= Math.max(4, Math.floor(trunkWPx * 0.14));
+        if (a < 150) {
+          if (inCenterHole) holeOrShadowHits += 2;
+          continue;
+        }
+        const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+        const dPal = distToTorsoPalette(r, g, b);
+        if (dPal >= 40) {
+          holeOrShadowHits++;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const distFromCtr = Math.abs(x - xCenterPx);
+          if (
+            y >= yTorsoTopPx + Math.floor(h * 0.08) &&
+            y <= Math.floor(h * 0.20) &&
+            distFromCtr >= Math.floor(trunkWPx * 0.15) &&
+            distFromCtr <= Math.floor(trunkWPx * 0.34) &&
+            Math.abs(lum - tLum) >= 72 &&
+            dPal >= 78
+          ) {
+            tipR.push(r); tipG.push(g); tipB.push(b);
+            if (x < xCenterPx) tipL++;
+            else tipRCount++;
+          }
+        }
+        if (Math.abs(x - xCenterPx) >= Math.floor(trunkWPx * 0.08)) wingChecked++;
+      }
+      if (holeOrShadowHits >= 2) yHoleEnd = y;
+    }
+
+    if (yHoleEnd > yTorsoTopPx + 2) {
+      vCleanYokeTop = Math.max(0.75, Math.min(0.845, 1.0 - (yHoleEnd + Math.max(4, Math.round(h * 0.015))) / h));
+    }
+
+    const tipFrac = wingChecked > 0 ? tipR.length / wingChecked : 0;
+    const hasTipping =
+      tipL >= 4 &&
+      tipRCount >= 4 &&
+      tipFrac >= 0.015 &&
+      tipFrac <= 0.34;
+    collarInfo = {
+      hasTipping,
+      stripeRgb: hasTipping ? [medArr(tipR), medArr(tipG), medArr(tipB)] : null,
+    };
+  }
+
   if (!left && !right && !placketDetected && (uTorsoR - uTorsoL) > 0.88) return null;
   return {
     uTorsoL,
@@ -3349,6 +3516,8 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     uTorsoHalf,
     vTorsoTop,
     vTorsoBot,
+    vCleanYokeTop,
+    collarInfo,
     placketDetected,
     hasHangingSleeves,
     isColorBlockedSleeves,
@@ -5721,6 +5890,12 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   const fabricTile = fabricTileResult?.tile || null;
   const fabricTileTexture = fabricTileResult?.texture || null;
   const fabricTileMeta = fabricTileResult?.meta || null;
+  let collarTexture = null;
+  try {
+    collarTexture = buildCollarTexture(cropCanvas, fabricTileResult, topUvLayout, dominantColor);
+  } catch {
+    collarTexture = null;
+  }
 
   // Back sheet texture: synthesize FIRST from the pristine un-padded cropCanvas
   // so margins are genuinely transparent and flank analysis never samples filled margin bands!
@@ -5825,6 +6000,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     filledTexture,
     fabricTileTexture,
     fabricTileMeta,
+    collarTexture,
     dominantColor,
     hasSleeves,
     aspect,
@@ -5866,6 +6042,7 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   backTexture: null,
   fabricTileTexture: null,
   fabricTileMeta: null,
+  collarTexture: null,
   backSource: null,
   sideProfile: null,
   sideShoeImgData: null,
@@ -7101,6 +7278,9 @@ export function createAnatomicalAccessoryGeometry(
     layerOffset = LAYER_COLLISION_OFFSETS.belt,
     hasBottom = false,
     hasOuterwear = false,
+    hasTop = false,
+    hasCollaredTop = false,
+    collarOpen = false,
     garmentText = '',
     beltSpec = null,
     beltLayout = null,
@@ -7243,29 +7423,49 @@ export function createAnatomicalAccessoryGeometry(
       indices.push(dialStartIdx, dialStartIdx + j, dialStartIdx + j + 1);
     }
   } else if (type === 'necktie' || type === 'scarf') {
-    // Contoured 3D Necktie or Outer Scarf/Shawl (Layer 8: +0.019m over jackets and collars)
+    // Contoured 3D Necktie (nested strictly inside collared shirt fold with knot framed in V-cradle)
+    // or Outer Scarf/Shawl (Layer 8 wrapped outside outerwear and collars).
     const isScarf = type === 'scarf' || /(?:scarf|shawl|wrap|stole|pashmina|צעיף|שאל|מטפחת)/i.test(garmentText);
+    const nestUnderCollar = !isScarf && (hasCollaredTop || (hasTop && !collarOpen));
     const tieOffset = isScarf
       ? Math.max(LAYER_COLLISION_OFFSETS.outer_accessory, layerOffset)
-      : Math.max(LAYER_COLLISION_OFFSETS.mid_layer + 0.002, layerOffset);
-    const yTop = isMale ? 1.50 : 1.44;
-    const yKnotBottom = isMale ? 1.44 : 1.385;
+      : nestUnderCollar
+        ? (hasOuterwear ? LAYER_COLLISION_OFFSETS.base_top + 0.005 : LAYER_COLLISION_OFFSETS.mid_layer + 0.004)
+        : Math.max(LAYER_COLLISION_OFFSETS.mid_layer + 0.002, layerOffset);
+    const yTop = isMale ? (nestUnderCollar ? 1.500 : 1.500) : (nestUnderCollar ? 1.430 : 1.440);
+    const yKnotBottom = isMale ? 1.466 : 1.400;
     const yTip = isMale ? 1.06 : 1.04;
 
-    // 1. Collar Loop around the neck (yTop -> yKnotBottom)
+    // 1. Neck Strap around the neck (tucked strictly between collar stand +3.4mm and outer folded wing +7.5mm)
+    const smoothT = (a, b, x) => {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
     const nyCollar = 3;
-    const nxCollar = 20;
+    const nxCollar = 24;
     const collarStartIdx = verts.length / 3;
     for (let i = 0; i <= nyCollar; i++) {
       const v = i / nyCollar;
-      const y = yTop - v * (yTop - yKnotBottom);
-      const slice = getTorsoSlice(y, isMale);
-      const rx = Math.min(slice.rx, isMale ? 0.082 : 0.068) + tieOffset;
-      const rz = Math.min(slice.rz, isMale ? 0.078 : 0.066) + tieOffset;
       for (let j = 0; j <= nxCollar; j++) {
         const u = j / nxCollar;
-        const theta = -Math.PI + u * 2 * Math.PI;
-        verts.push(rx * Math.sin(theta), y, slice.cz + rz * Math.cos(theta));
+        if (nestUnderCollar) {
+          const gapAng = 0.14;
+          const theta = gapAng + u * (2 * Math.PI - 2 * gapAng);
+          const cosT = Math.cos(theta);
+          const backRatio = 1 - smoothT(-0.35, 0.75, cosT);
+          const yBandTop = (isMale ? 1.539 : 1.452) * backRatio + (yTop - 0.001) * (1 - backRatio);
+          const yBandBot = (isMale ? 1.527 : 1.441) * backRatio + (yTop - 0.012) * (1 - backRatio);
+          const y = yBandTop - v * (yBandTop - yBandBot);
+          const neckPt = sampleAnatomicalNeckRing(y, theta, isMale, 0.0046);
+          verts.push(neckPt.x, neckPt.y, neckPt.z);
+        } else {
+          const y = yTop - v * (yTop - (isMale ? 1.44 : 1.385));
+          const slice = getTorsoSlice(y, isMale);
+          const theta = -Math.PI + u * 2 * Math.PI;
+          const rx = Math.min(slice.rx, isMale ? 0.082 : 0.068) + tieOffset;
+          const rz = Math.min(slice.rz, isMale ? 0.078 : 0.066) + tieOffset;
+          verts.push(rx * Math.sin(theta), y, slice.cz + rz * Math.cos(theta));
+        }
         uvs.push(0.35 + u * 0.30, 0.96 - v * 0.08);
         deformWeights.push(1.0);
       }
@@ -7278,12 +7478,16 @@ export function createAnatomicalAccessoryGeometry(
     }
 
     // 2. Front Tie Knot / Scarf Drape Blade (yTop -> yTip)
-    const nyBlade = 18;
+    const nyBlade = 22;
     const nxBlade = 6;
     const bladeStartIdx = verts.length / 3;
+    const ySpanBlade = Math.max(0.10, yTop - yTip);
+    const knotSpanFrac = (yTop - yKnotBottom) / ySpanBlade;
+    const chestSliceTie = getTorsoSlice(isMale ? 1.30 : 1.24, isMale);
+    const chestAnchorTieZ = chestSliceTie.cz + (chestSliceTie.rzFront || chestSliceTie.rz);
     for (let i = 0; i <= nyBlade; i++) {
       const v = i / nyBlade; // 0 at top knot, 1 at bottom tip
-      const y = yTop - v * (yTop - yTip);
+      const y = yTop - v * ySpanBlade;
       const slice = getTorsoSlice(y, isMale);
 
       let halfWidth;
@@ -7291,24 +7495,53 @@ export function createAnatomicalAccessoryGeometry(
       if (isScarf) {
         halfWidth = 0.065 + Math.sin(v * Math.PI) * 0.020;
         knotBumpZ = 0.006;
-      } else if (v < 0.14) {
-        const kt = v / 0.14;
-        halfWidth = 0.028 - kt * 0.011; // 2.8cm down to 1.7cm at knot base
-        knotBumpZ = Math.sin(kt * Math.PI) * 0.009;
+      } else if (v <= knotSpanFrac) {
+        const kt = v / Math.max(0.02, knotSpanFrac);
+        halfWidth = (nestUnderCollar ? 0.022 : 0.026) - kt * (nestUnderCollar ? 0.009 : 0.010);
+        knotBumpZ = Math.sin(kt * Math.PI * 0.72) * (nestUnderCollar ? 0.009 : 0.009);
       } else if (v < 0.86) {
-        const bt = (v - 0.14) / (0.86 - 0.14);
-        halfWidth = 0.017 + bt * 0.027; // tapers out to 4.4cm wide blade
+        const bt = (v - knotSpanFrac) / (0.86 - knotSpanFrac);
+        halfWidth = 0.013 + bt * 0.029; // expands naturally down chest placket to 4.2cm blade
+        const postKnotEase = Math.max(0, 1 - (v - knotSpanFrac) / 0.14);
+        knotBumpZ = postKnotEase * 0.0055;
       } else {
         const tt = (v - 0.86) / 0.14;
-        halfWidth = Math.max(0.002, 0.044 * (1 - tt)); // crisp V-point tip
+        halfWidth = Math.max(0.002, 0.042 * (1 - tt)); // crisp V-point tip
       }
 
-      const rzFront = (slice.rzFront || slice.rz) + tieOffset + knotBumpZ;
+      const neckFront = (nestUnderCollar && v <= knotSpanFrac + 0.08)
+        ? sampleAnatomicalNeckRing(y, 0, isMale, 0.0052)
+        : null;
+      // Clear shirt chest surface + manubrium sternum ramp + untucked waist drape + female bust ease;
+      // when worn under outerwear (`hasOuterwear`), tuck the lower blade smoothly inside the buttoned blazer front below y ≈ 1.32.
+      const shirtFrontBonus = (!isScarf && (hasCollaredTop || hasTop))
+        ? (hasOuterwear
+            ? (isMale ? 0.016 : 0.018)
+            : (isMale ? 0.035 : 0.036))
+        : tieOffset;
+      const manubriumBump = (!isScarf && (hasCollaredTop || hasTop))
+        ? Math.exp(-Math.pow((y - (isMale ? 1.445 : 1.385)) / 0.045, 2)) * (hasOuterwear ? 0.016 : 0.030)
+        : 0;
+      const underBlazerFade = (!isScarf && hasOuterwear)
+        ? smoothT(isMale ? 1.36 : 1.30, isMale ? 1.24 : 1.18, y)
+        : 0;
+      const tLowDrape = (!isScarf && !hasOuterwear && (hasCollaredTop || hasTop) && y < (isMale ? 1.30 : 1.24))
+        ? smoothT(isMale ? 1.30 : 1.24, isMale ? 1.12 : 1.08, y)
+        : 0;
+      const rawTorsoZ = slice.cz + (slice.rzFront || slice.rz);
+      const drapedTorsoZ = rawTorsoZ * (1 - tLowDrape) + Math.max(rawTorsoZ, chestAnchorTieZ * 0.96) * tLowDrape;
+      const bustClear = (!isScarf && !isMale && y >= 1.15 && y <= 1.32 && (hasCollaredTop || hasTop))
+        ? Math.sin(Math.max(0, Math.min(1, (y - 1.15) / 0.17)) * Math.PI) * (hasOuterwear ? 0.008 : 0.015)
+        : 0;
+      const baseFrontZ = drapedTorsoZ + (shirtFrontBonus + manubriumBump + bustClear) * (1 - 0.85 * underBlazerFade);
+      const rzFrontZ = neckFront
+        ? Math.max(baseFrontZ, neckFront.z + 0.0045)
+        : baseFrontZ;
       for (let j = 0; j <= nxBlade; j++) {
         const u = j / nxBlade; // 0..1 across tie width
         const x = (u - 0.5) * 2 * halfWidth;
-        const bevelZ = Math.sin(u * Math.PI) * 0.004;
-        const z = slice.cz + rzFront + bevelZ;
+        const bevelZ = Math.sin(u * Math.PI) * (v <= knotSpanFrac ? 0.005 : 0.0035);
+        const z = rzFrontZ + knotBumpZ + bevelZ;
         verts.push(x, y, z);
         uvs.push(0.32 + u * 0.36, 0.98 - v * 0.94);
         deformWeights.push(1.0);
@@ -8248,6 +8481,9 @@ export function GarmentMeshCore({
   hasOuterwear = false,
   hasBottom = false,
   hasTop = false,
+  hasNecktie = false,
+  hasCollaredTop = false,
+  collarMode = 'auto',
   shoeKind = null,
   shoeCollar = 0,
   morphInfluences = null,
@@ -8294,6 +8530,7 @@ export function GarmentMeshCore({
     backTexture = null,
     fabricTileTexture = null,
     fabricTileMeta = null,
+    collarTexture = null,
     backSource = null,
     sideProfile = null,
     ready: textureReady = false,
@@ -8471,6 +8708,8 @@ export function GarmentMeshCore({
         isTucked,
         isHooded: itemIsHooded,
         hoodMode,
+        hasNecktie,
+        collarMode,
         yTop: shellFit?.yTop,
         yBottom: shellFit?.yBottom,
         layerOffset,
@@ -8522,6 +8761,8 @@ export function GarmentMeshCore({
         isTucked: false,
         isHooded: itemIsHooded,
         hoodMode,
+        hasNecktie,
+        collarMode,
         yTop: shellFit?.yTop,
         yBottom: shellFit?.yBottom,
         layerOffset,
@@ -8673,18 +8914,22 @@ export function GarmentMeshCore({
       layerOffset: accessoryLayerOffset + rxShift,
       hasBottom,
       hasOuterwear,
+      hasTop,
+      hasCollaredTop,
+      collarOpen: collarMode === 'open',
       garmentText,
       beltSpec,
       beltLayout,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
     const upperHasArmSleeves =
       ['top', 'outerwear', 'dress'].includes(rawSlot) &&
-      (Boolean(baseGeometry?.userData?.hasSleeves) ||
-        (Boolean(baseGeometry?.userData?.yTop) &&
+      (baseGeometry?.userData?.hasSleeves === true ||
+        (baseGeometry?.userData?.hasSleeves === undefined &&
+          Boolean(baseGeometry?.userData?.yTop) &&
           !baseGeometry?.userData?.isStrapless &&
           (Boolean(apparelSilhouette?.sleeveFromMask) || detectSleeveStyle({ garmentText, rawSlot, aspect, garment }).factor > 0.05)));
     const morphed = isStandalone
@@ -8701,6 +8946,7 @@ export function GarmentMeshCore({
               bagSpec.kind !== 'belt_bag'),
           rigidAnchor: isRigidAccessory,
           exactLowerBody: rawSlot === 'shoes' || (rawSlot === 'bottom' && !shellFit?.isSkirt),
+          minClearance: rawSlot === 'outerwear' ? 0.022 : undefined,
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
@@ -8999,8 +9245,14 @@ export function GarmentMeshCore({
       color: resolvedFabricTileMap ? '#FFFFFF' : fallbackCol,
       map: resolvedFabricTileMap,
     });
-    return [frontMat, backMat, fabricTileMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight]);
+    const resolvedCollarMap = collarTexture || resolvedFabricTileMap;
+    const collarMat = new THREE.MeshStandardMaterial({
+      ...baseProps,
+      color: resolvedCollarMap ? '#FFFFFF' : fallbackCol,
+      map: resolvedCollarMap,
+    });
+    return [frontMat, backMat, fabricTileMat, collarMat];
+  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight]);
 
   useEffect(() => {
     return () => {

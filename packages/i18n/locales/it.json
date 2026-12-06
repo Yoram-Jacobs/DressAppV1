@@ -6107,7 +6107,11 @@
     "mesh_mode_photo_active": "Vestibilità Foto attiva — clicca per Taglio 3D",
     "hood_on": "Cappuccio su",
     "hood_off": "Cappuccio giù",
-    "restoring_context": "Ripristino dello studio 3D…"
+    "restoring_context": "Ripristino dello studio 3D…",
+    "collar_open": "Colletto aperto",
+    "collar_buttoned": "Colletto abbottonato",
+    "collar_open_tooltip": "Colletto aperto — clicca per abbottonare",
+    "collar_buttoned_tooltip": "Colletto abbottonato — clicca per aprire"
   },
   "dressingRoom": {
     "title": "Camerino 3D",

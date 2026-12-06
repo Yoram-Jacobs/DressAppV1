@@ -847,9 +847,9 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const skinR = samplePolarGrid(bodyEnv.envMaxR, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
       if (skinR <= 0.02) continue;
 
-      let baseClear = my < bodyEnv.yCrotchMorphed ? 0.014 : 0.010;
+      let baseClear = my < bodyEnv.yCrotchMorphed ? 0.014 : (geometry.userData?.isInnerLayer ? 0.003 : 0.010);
       if (isTuckedTop && my <= bodyEnv.yHipCrestMorphed + 0.16) {
-        baseClear = 0.004;
+        baseClear = 0.003;
       }
       const reqR = skinR + Math.max(baseClear, optClear);
       if (r < reqR) {

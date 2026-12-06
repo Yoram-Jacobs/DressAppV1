@@ -6109,7 +6109,11 @@
     "mesh_mode_photo_active": "Режим По фото активен — нажмите для 3D-кроя",
     "hood_on": "Капюшон надет",
     "hood_off": "Капюшон снят",
-    "restoring_context": "Восстановление 3D-студии…"
+    "restoring_context": "Восстановление 3D-студии…",
+    "collar_open": "Воротник расстёгнут",
+    "collar_buttoned": "Воротник застёгнут",
+    "collar_open_tooltip": "Воротник расстёгнут — нажмите, чтобы застегнуть",
+    "collar_buttoned_tooltip": "Воротник застёгнут — нажмите, чтобы расстегнуть"
   },
   "dressingRoom": {
     "title": "3D-примерочная",

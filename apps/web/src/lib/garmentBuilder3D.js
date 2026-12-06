@@ -92,6 +92,70 @@ function defaultGetLegSlice(y, isMale) {
   return interpProfile(isMale ? DEFAULT_LEG_MALE : DEFAULT_LEG_FEMALE, y);
 }
 
+// Anatomical GLB-calibrated neck slices (`avatar_male_1.glb` post-posture & `avatar_female_1.glb`)
+// so shirt collar stands and under-collar neckties hug real neck geometry with zero nape/lateral gap.
+const ANATOMICAL_NECK_MALE = [
+  { y: 1.548, rx: 0.064, cz: 0.001, rzFront: 0.065, rzBack: 0.066 },
+  { y: 1.538, rx: 0.078, cz: 0.000, rzFront: 0.067, rzBack: 0.070 },
+  { y: 1.528, rx: 0.098, cz: -0.002, rzFront: 0.068, rzBack: 0.073 },
+  { y: 1.518, rx: 0.118, cz: -0.005, rzFront: 0.071, rzBack: 0.077 },
+  { y: 1.505, rx: 0.138, cz: -0.007, rzFront: 0.073, rzBack: 0.079 },
+  { y: 1.485, rx: 0.190, cz: -0.007, rzFront: 0.077, rzBack: 0.079 },
+];
+
+const ANATOMICAL_NECK_FEMALE = [
+  { y: 1.455, rx: 0.050, cz: 0.025, rzFront: 0.049, rzBack: 0.049 },
+  { y: 1.445, rx: 0.052, cz: 0.021, rzFront: 0.048, rzBack: 0.048 },
+  { y: 1.435, rx: 0.059, cz: 0.017, rzFront: 0.050, rzBack: 0.049 },
+  { y: 1.425, rx: 0.073, cz: 0.014, rzFront: 0.051, rzBack: 0.051 },
+  { y: 1.415, rx: 0.092, cz: 0.012, rzFront: 0.052, rzBack: 0.052 },
+  { y: 1.400, rx: 0.160, cz: 0.011, rzFront: 0.056, rzBack: 0.056 },
+];
+
+/**
+ * Samples the real anatomical neck & trapezius cross-section at world height `y` and angle `theta`.
+ * In front of the sternocleidomastoid hollow (`cos(theta) > 0`), lateral width stays compact
+ * around the cylindrical throat radius rather than flaring across the lower lateral trapezius.
+ */
+export function sampleAnatomicalNeckRing(y, theta = 0, isMale = false, clearance = 0) {
+  const sl = interpProfile(isMale ? ANATOMICAL_NECK_MALE : ANATOMICAL_NECK_FEMALE, y);
+  const sinT = Math.sin(theta);
+  const cosT = Math.cos(theta);
+  const frontMask = smoothstep(-0.05, 0.55, cosT);
+  const rxCyl = isMale ? 0.074 : 0.056;
+  const rx = sl.rx * (1 - frontMask) + Math.min(sl.rx, rxCyl) * frontMask + clearance;
+  const rzF = sl.rzFront + clearance;
+  const rzB = sl.rzBack + clearance + (isMale ? 0.004 : 0.003) * smoothstep(-0.15, -0.85, cosT);
+  const frontCos = Math.pow(Math.max(0, cosT), 0.72);
+  const backCos = Math.pow(Math.max(0, -cosT), 0.56);
+  const x = rx * sinT;
+  const z = cosT >= 0 ? sl.cz + rzF * frontCos : sl.cz - rzB * backCos;
+  return { x, y, z, rx, cz: sl.cz, rzFront: rzF, rzBack: rzB };
+}
+
+/**
+ * Resolves the tailored 2-piece collar preset (`dress_spread` | `oxford_button_down` | `polo_knit`)
+ * for collared tops.
+ */
+export function resolveCollarPreset({
+  cutText = '',
+  fullText = '',
+  isPoloShirt = false,
+  topUvLayout = null,
+} = {}) {
+  const txt = `${cutText} ${fullText}`.toLowerCase();
+  if (isPoloShirt || /\b(?:polo|golf\s*shirt|rugby\s*shirt|pique|knit\s*collar)\b|פולו/i.test(txt)) {
+    return 'polo_knit';
+  }
+  if (
+    /\b(?:oxford|button[-\s]?down)\b|אוקספורד|כפתורי\s*צווארון/i.test(txt) ||
+    Boolean(topUvLayout?.collarInfo?.hasCollarButtons)
+  ) {
+    return 'oxford_button_down';
+  }
+  return 'dress_spread';
+}
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -2979,6 +3043,8 @@ export function createRealisticTopGeometry({
   isTucked = false,
   isHooded = false,
   hoodMode = 'off',
+  hasNecktie = false,
+  collarMode = 'auto',
   yTop: yTopArg = null,
   yBottom: yBottomArg = null,
   layerOffset = 0.010,
@@ -3131,14 +3197,15 @@ export function createRealisticTopGeometry({
     (isOuterwear ||
       effectiveIsHooded ||
       /\b(?:sweatshirt|track\s*jacket|fleece|pullover|sweater|jumper|anorak|windbreaker|bomber|parka)\b|סווטשירט|סווטשרט|קפוצ׳ון/i.test(cutText));
-  const fitEase =
+  const rawFitEase =
     fitProfile?.fit === 'oversized' || isCoatOuter
       ? 0.022
       : isBlazerOrJacket && isSlimFitCut
-        ? 0.005
+        ? 0.012
         : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
-          ? 0.012
+          ? 0.014
           : (fitProfile?.fit === 'slim' || isSweetheart ? 0.003 : 0.006);
+  const fitEase = !isOuterwear && hasOuterwear ? -0.002 : rawFitEase;
 
   const ny = 28;
   const nx = 44;
@@ -3183,6 +3250,8 @@ export function createRealisticTopGeometry({
     !isStraplessTop &&
     !effectiveIsHooded &&
     !isCrewTeeText &&
+    !isKurta &&
+    !isRobe &&
     resolvedNeckFinal !== 'v_neck' &&
     resolvedNeckFinal !== 'scoop' &&
     resolvedNeckFinal !== 'square' &&
@@ -3192,11 +3261,39 @@ export function createRealisticTopGeometry({
       Boolean(topUvLayout?.placketDetected) ||
       /\b(?:dress\s*shirt|oxford|button[-\s]?(?:down|up)|collared|polo|flannel|chambray|linen\s*shirt|denim\s*shirt|chemise|camisa|hemd)\b|מכופתרת|חולצת\s*כפתורים|חולצה\s*אלגנטית|צווארון|פולו/i.test(cutText));
   const isPoloShirt = isCollaredShirt && /\b(?:polo|golf\s*shirt|rugby\s*shirt|pique|henley)\b|פולו/i.test(cutText);
-  // Keep full 2D collar lapels visible on torso while trimming extreme top white cutout edge on collars & blazers
+  const collarPreset = isCollaredShirt
+    ? resolveCollarPreset({ cutText, fullText, isPoloShirt, topUvLayout })
+    : null;
+  const effectiveCollarOpen = Boolean(
+    isCollaredShirt &&
+    (collarMode === 'open' ? true : collarMode === 'buttoned' ? false : !hasNecktie)
+  );
+  // Keep clean chest/placket pixels on collared shirts (excluding flat 2D neck hole & tag shadows
+  // mapped onto the separate 2-piece 3D collar group instead)
   const topVTop = isCollaredShirt
-    ? Math.min(rawTopVTop, 0.895)
+    ? Math.min(rawTopVTop, topUvLayout?.vCleanYokeTop ?? 0.815)
     : (isTailoredBlazer ? Math.min(rawTopVTop, 0.915) : rawTopVTop);
-  const collarStandH = isCollaredShirt ? (isPoloShirt ? (isMale ? 0.022 : 0.019) : (isMale ? 0.026 : 0.022)) : 0;
+  const collarStandH = isCollaredShirt
+    ? (collarPreset === 'polo_knit'
+        ? (isMale ? 0.017 : 0.015)
+        : (isMale ? 0.022 : 0.019)) * (hasOuterwear ? 0.92 : 1.0)
+    : 0;
+  const collarSeamBaseY = (cosT, absSin = 0) => {
+    const backSideT = smoothstep(-0.55, 0.55, cosT);
+    const yBack = isMale ? 1.526 : 1.438;
+    const ySide = isMale ? 1.522 : 1.432;
+    const yFront = isMale ? (effectiveCollarOpen ? 1.486 : 1.491) : (effectiveCollarOpen ? 1.416 : 1.421);
+    const yBS = cosT < 0 ? (yBack * (1 - smoothstep(-1, 0, cosT)) + ySide * smoothstep(-1, 0, cosT)) : (ySide * (1 - backSideT) + yFront * backSideT);
+    if (!effectiveCollarOpen) return yBS;
+    const vW = collarPreset === 'polo_knit' ? 0.24 : 0.26;
+    const vD = collarPreset === 'polo_knit' ? (isMale ? 0.072 : 0.058) : (isMale ? 0.058 : 0.048);
+    if (cosT > 0.25) {
+      const openScale = clamp((cosT - 0.25) / 0.75, 0, 1);
+      const dip = Math.max(0, 1 - absSin / vW);
+      return yBS - Math.pow(dip, 1.12) * vD * openScale;
+    }
+    return yBS;
+  };
   const topVSpan = topVTop - topVBot;
   const hasExplicitTopHalf = Boolean(topUvLayout && Number.isFinite(topUvLayout.uTorsoHalf) && topUvLayout.uTorsoHalf > 0.04);
   const effectiveTopUHalf = (useSideTile && !hasExplicitTopHalf) ? torsoUHalf * 0.84 : torsoUHalf;
@@ -3215,6 +3312,153 @@ export function createRealisticTopGeometry({
     : null;
   const isLongStraightGarment = !isTucked && yBottom < yHipTop - 0.05 && (isKurta || isRobe || isCoatOuter || shape === 'straight');
   const isSpreadSleeveTop = Boolean(topUvLayout && topUvLayout.hasHangingSleeves === false);
+
+  const evalTorsoSurfaceAt = (theta, yIn, { lowerTuckFlag = false, hemMaskWidthScale = 1.0 } = {}) => {
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const absSin = Math.abs(sinT);
+    const isFront = cosT >= 0;
+    const y = yIn;
+    const torso = torsoAt(Math.max(0.65, y), isMale);
+    const envBelowHip = y < (isMale ? 0.86 : 0.82) ? sampleMinLowerEnvelope(y, isMale, effLayerOffset, torsoAt, legAt) : null;
+    const uTuck = lowerTuckFlag ? (1 - smoothstep(yWaist + 0.002, yWaist + 0.034, y)) : 0;
+    const untuckHemClear = (!isTucked && hasBottom) ? (1 - smoothstep(yWaist - 0.02, yWaist + 0.06, y)) * 0.008 : 0;
+    const localOff = (lowerTuckFlag ? (effLayerOffset * (1 - uTuck) + 0.004 * uTuck) : effLayerOffset) + untuckHemClear;
+
+    let baseRx = torso.rx;
+    if (isStraplessTop && y >= (isMale ? 1.20 : 1.16)) {
+      baseRx = Math.min(torso.rx, isMale ? 0.172 : 0.166);
+    }
+    let targetRx = baseRx + localOff + (lowerTuckFlag ? fitEase * (1 - uTuck) : fitEase);
+    if (isOuterwear && y < yWaist) {
+      const flareExtra = (shape === 'aline' || shape === 'ballgown' || isCoatOuter)
+        ? (yWaist - y) * 0.20 * clamp(hemMaskWidthScale - 0.1, 0.4, 1.5)
+        : 0;
+      targetRx = Math.max(targetRx, torso.rx + localOff + fitEase + flareExtra);
+    } else if (!isOuterwear && !isTucked && y < yWaist && profile?.widthByV && hemMaskWidthScale > 1.02) {
+      const tFlare = 1 - smoothstep(yBottom, yWaist, y);
+      const maxFlareRatio = isSweetheart ? 1.04 : 1.08;
+      const flareRx = Math.min(torso.rx * maxFlareRatio + localOff + fitEase, torso.rx * hemMaskWidthScale + localOff + fitEase);
+      targetRx = targetRx * (1 - tFlare) + Math.max(targetRx, flareRx) * tFlare;
+    }
+
+    if (!isOuterwear && hasOuterwear) {
+      // Inner top worn under blazer/jacket/coat stays snug within outerwear cavity
+      targetRx = Math.min(targetRx, torso.rx + Math.max(0.001, localOff - 0.002));
+    } else if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04) {
+      const tGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
+      const minDrapeRatio = isOuterwear ? 1.01 : (isSlimFitCut ? 0.94 : 1.00);
+      const chestAnchorRx = Math.max(chestRefRxTop, hipRefRxTop);
+      const gravityFloorRx = chestAnchorRx * minDrapeRatio;
+      targetRx = Math.max(targetRx, targetRx * (1 - tGrav) + Math.max(targetRx, gravityFloorRx) * tGrav);
+    } else if (isRelaxedTopCut && y < yBust && y > yHipTop - 0.04) {
+      const waistSoftW = Math.sin(clamp((y - (yHipTop - 0.04)) / Math.max(0.08, yBust - (yHipTop - 0.04)), 0, 1) * Math.PI);
+      const relaxedWaistFloor = Math.min(chestRefRxTop, hipRefRxTop) * 0.90;
+      targetRx = Math.max(targetRx, targetRx * (1 - waistSoftW) + Math.max(targetRx, relaxedWaistFloor) * waistSoftW);
+    }
+    if (isLongStraightGarment && y < yHipTop) {
+      const belowHipFrac = clamp((yHipTop - y) / Math.max(0.08, yHipTop - yBottom), 0, 1);
+      targetRx = Math.max(targetRx, hipRefRxTop * (1.02 + 0.04 * belowHipFrac));
+    }
+    if (envBelowHip) {
+      targetRx = Math.max(targetRx, envBelowHip.rx);
+    }
+
+    let neckBlend = 0;
+    let neckSample = null;
+    const collarStandBaseClear = isCollaredShirt ? (hasOuterwear ? 0.0026 : 0.0034) : localOff;
+    if (!isStraplessTop && y > yBust) {
+      const shoulderEdgeRx = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.004 : 0.002);
+      if (y >= yShoulder) {
+        if (isCollaredShirt) {
+          const ySeamHere = collarSeamBaseY(cosT, absSin);
+          neckBlend = smoothstep(yShoulder, Math.max(yShoulder + 0.015, ySeamHere), y);
+          neckSample = sampleAnatomicalNeckRing(Math.max(yShoulder, y), theta, isMale, collarStandBaseClear);
+          const shoulderSlope = Math.pow(neckBlend, 1.35);
+          const trapPad = Math.sin(neckBlend * Math.PI) * (isMale ? 0.010 : 0.007) * (1 - smoothstep(0.0, 0.65, cosT));
+          targetRx = Math.max(
+            neckSample.rx,
+            shoulderEdgeRx * (1 - shoulderSlope) + neckSample.rx * shoulderSlope
+          ) + trapPad;
+        } else {
+          const tCollar = smoothstep(yShoulder, yTop, y);
+          const neckRx = (resolvedNeck === 'halter' ? (isMale ? 0.075 : 0.065) : (isMale ? 0.104 : 0.088)) + localOff;
+          const slopePow = effHasSleeves ? Math.pow(tCollar, 1.38) : tCollar;
+          targetRx = Math.max(torso.rx + localOff, shoulderEdgeRx * (1 - slopePow) + neckRx * slopePow);
+        }
+      } else {
+        const chestBaseRx = torso.rx + localOff + fitEase * 0.45;
+        const ribRx = effHasSleeves
+          ? Math.max(chestBaseRx, (isMale ? 0.178 : 0.164) + localOff)
+          : ((isMale ? 0.168 : 0.154) + localOff);
+        const tSh = smoothstep(yBust, yShoulder, y);
+        const chestMidRx = Math.max(torso.rx + localOff, chestBaseRx * 0.55 + ribRx * 0.45);
+        const sleekShoulderRx = chestMidRx * (1 - tSh) + shoulderEdgeRx * tSh;
+        targetRx = Math.max(torso.rx + localOff, targetRx * (1 - tSh) + sleekShoulderRx * tSh);
+      }
+    }
+
+    const x = targetRx * sinT;
+    const czBase = envBelowHip ? envBelowHip.cz : (torso.cz || 0);
+    let rawRzF = envBelowHip ? envBelowHip.rzFront : ((torso.rzFront || torso.rz) + localOff);
+    let rawRzB = envBelowHip ? envBelowHip.rzBack : ((torso.rzBack || torso.rz) + localOff);
+    if (!isOuterwear && hasOuterwear && !isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
+      rawRzF = (torso.rzFront || torso.rz) + localOff;
+      rawRzB = (torso.rzBack || torso.rz) + localOff;
+    } else if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
+      const tZGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
+      const chestSliceZ = torsoAt(isMale ? 1.30 : 1.24, isMale);
+      const chestRzF = (chestSliceZ.rzFront || chestSliceZ.rz) + localOff;
+      const chestRzB = (chestSliceZ.rzBack || chestSliceZ.rz) + localOff;
+      const zDrapeRatio = isOuterwear ? 0.98 : (isSlimFitCut ? 0.88 : 0.94);
+      rawRzF = Math.max(rawRzF, rawRzF * (1 - tZGrav) + Math.max(rawRzF, chestRzF * zDrapeRatio) * tZGrav);
+      rawRzB = Math.max(rawRzB, rawRzB * (1 - tZGrav) + Math.max(rawRzB, chestRzB * zDrapeRatio) * tZGrav);
+    }
+    if (isLongStraightGarment && y < yHipTop) {
+      rawRzB = Math.max(rawRzB, czBase - hipBackZTop);
+    }
+
+    let bustBump = 0;
+    if (!isMale && y >= 1.15 && y <= 1.31 && cosT > 0) {
+      const yBustPeakW = smoothstep(1.15, 1.24, y) * (1 - smoothstep(1.26, 1.32, y));
+      const cupMound = Math.exp(-Math.pow((absSin - 0.45) / 0.34, 2));
+      bustBump = (0.012 + 0.016 * cupMound) * yBustPeakW;
+    }
+
+    const collarDepthFade = !isStraplessTop ? (1 - smoothstep(yShoulder, yTop, y)) : 1.0;
+    const scapZoneW = !isStraplessTop
+      ? smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y) * collarDepthFade
+      : 0;
+    const underOuterDepthScale = !isOuterwear && hasOuterwear ? 0.0 : 1.0;
+    const backScapulaAdd = !isFront
+      ? (isMale ? 0.008 : 0.006) * underOuterDepthScale * scapZoneW * (0.52 + 0.48 * Math.exp(-Math.pow((absSin - 0.52) / 0.42, 2)))
+      : 0;
+    const frontPecAdd = isFront && isMale
+      ? 0.012 * underOuterDepthScale * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
+      : 0;
+
+    const backEase = (lowerTuckFlag ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.012 : 0.010 * underOuterDepthScale)) * (0.25 + 0.75 * collarDepthFade);
+    const tUpperExp = smoothstep(yWaist - 0.06, yWaist + 0.08, y);
+    const baseFrontExp = isStraplessTop ? 0.56 : (0.58 * (1 - tUpperExp) + 0.55 * tUpperExp);
+    const baseBackExp = isStraplessTop ? 0.62 : (0.60 * (1 - tUpperExp) + 0.58 * tUpperExp);
+    const frontExp = lowerTuckFlag ? baseFrontExp * (1 - uTuck) + 0.65 * uTuck : baseFrontExp;
+    const backExp = lowerTuckFlag ? baseBackExp * (1 - uTuck) + 0.62 * uTuck : baseBackExp;
+    const frontCos = Math.pow(Math.max(0, cosT), frontExp);
+    const backCos = Math.pow(Math.max(0, -cosT), backExp);
+    const fitEaseDepth = (lowerTuckFlag ? fitEase * 0.55 * (1 - uTuck) : fitEase * 0.55) * (0.20 + 0.80 * collarDepthFade);
+    const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth, isMale ? 0.068 : 0.062);
+    const bodyRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
+    const bodyZ = isFront ? czBase + bodyRzF * frontCos : czBase - bodyRzB * backCos;
+    const zTrapPad = (neckSample && !isFront)
+      ? -Math.sin(neckBlend * Math.PI) * (isMale ? 0.008 : 0.005)
+      : 0;
+    const z = (neckSample ? (bodyZ * (1 - neckBlend) + neckSample.z * neckBlend) : bodyZ) + zTrapPad;
+    const yTrapLift = (isCollaredShirt && y >= yShoulder && neckSample)
+      ? Math.sin(neckBlend * Math.PI) * (isMale ? 0.005 : 0.003) * smoothstep(0.35, 0.90, absSin)
+      : 0;
+
+    return { x, y: y + yTrapLift, z, rx: targetRx, cz: neckSample ? (czBase * (1 - neckBlend) + neckSample.cz * neckBlend) : czBase };
+  };
 
   for (let i = 0; i <= ny; i++) {
     const vNorm = i / ny; // 0 = top edge, 1 = bottom hem
@@ -3272,18 +3516,10 @@ export function createRealisticTopGeometry({
         const bareFactor = clamp(sinT * (profile?.oneShoulderSign || 1), 0, 1);
         yLocalTop = yTop - smoothstep(0.05, 0.9, bareFactor) * 0.14;
       } else if (isCollaredShirt) {
-        // Unified, 100% watertight open-front collar stand integrated directly into torso upper ring:
-        // rises cleanly around the back & sides of the neck, then sweeps smoothly down into the front V-opening
-        // with ZERO separate detached mesh strips and ZERO skin gaps over the shoulders/trapezius.
-        const vWidth = isPoloShirt ? 0.42 : 0.40;
-        const vDepth = isPoloShirt ? (isMale ? 0.072 : 0.062) : (isMale ? 0.044 : 0.036);
-        const standBackW = 1 - smoothstep(-0.15, 0.65, cosT);
-        yLocalTop = yTop + collarStandH * standBackW;
-        if (isFront && cosT > 0.05) {
-          const openScale = clamp((cosT - 0.05) / 0.95, 0, 1);
-          const dip = Math.max(0, 1 - absSin / vWidth);
-          yLocalTop -= Math.pow(dip, 1.15) * vDepth * openScale;
-        }
+        // End shirt torso cleanly along the 360-degree anatomical neck-base seam (`collarSeamBaseY`),
+        // opening smoothly into an unbuttoned front V-placket when `effectiveCollarOpen` is true.
+        // The separate 2-piece Collar Stand & Folded Wings (Group 3) stitch directly onto this seam.
+        yLocalTop = collarSeamBaseY(cosT, absSin);
       } else if (isFront && cosT > 0.05) {
         const openScale = clamp((cosT - 0.05) / 0.95, 0, 1);
         if (resolvedNeckFinal === 'v_neck') {
@@ -3311,151 +3547,18 @@ export function createRealisticTopGeometry({
       }
 
       const y = yLocalTop - vNorm * (yLocalTop - yLocalBot);
-      const torso = torsoAt(Math.max(0.65, y), isMale);
-      const envBelowHip = y < (isMale ? 0.86 : 0.82) ? sampleMinLowerEnvelope(y, isMale, effLayerOffset, torsoAt, legAt) : null;
-
-      // Tucking smoothly compresses torso radius & depth inside the jeans waistband (`yBottom >= 1.02..1.05`)
-      const uTuck = isLowerTuck ? (1 - smoothstep(yWaist + 0.002, yWaist + 0.034, y)) : 0;
-      const untuckHemClear = (!isTucked && hasBottom) ? (1 - smoothstep(yWaist - 0.02, yWaist + 0.06, y)) * 0.008 : 0;
-      const localOff = (isLowerTuck ? (effLayerOffset * (1 - uTuck) + 0.004 * uTuck) : effLayerOffset) + untuckHemClear;
-
-      let baseRx = torso.rx;
-      if (isStraplessTop && y >= (isMale ? 1.20 : 1.16)) {
-        baseRx = Math.min(torso.rx, isMale ? 0.172 : 0.166);
-      }
-
-      let targetRx = baseRx + localOff + (isLowerTuck ? fitEase * (1 - uTuck) : fitEase);
-      if (isOuterwear && y < yWaist) {
-        const flareExtra = (shape === 'aline' || shape === 'ballgown' || isCoatOuter)
-          ? (yWaist - y) * 0.20 * clamp(maskWidthScale - 0.1, 0.4, 1.5)
-          : 0;
-        targetRx = Math.max(targetRx, torso.rx + localOff + fitEase + flareExtra);
-      } else if (!isOuterwear && !isTucked && y < yWaist && profile?.widthByV && maskWidthScale > 1.02) {
-        const tFlare = 1 - smoothstep(yBottom, yWaist, y);
-        const maxFlareRatio = isSweetheart ? 1.04 : 1.08;
-        const flareRx = Math.min(torso.rx * maxFlareRatio + localOff + fitEase, torso.rx * maskWidthScale + localOff + fitEase);
-        targetRx = targetRx * (1 - tFlare) + Math.max(targetRx, flareRx) * tFlare;
-      }
-
-      // Natural untucked gravity drape below chest: when a top/shirt is worn alone or untucked
-      // (`!isTucked`), fabric hangs smoothly downward over the waist & pelvis instead of stepping
-      // sharply inward into the anatomical waist hollow. Tucked shirts (`isTucked`) keep their
-      // snug waistband tuck untouched.
-      if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04) {
-        const tGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
-        const minDrapeRatio = isSlimFitCut ? 0.94 : 1.00;
-        const chestAnchorRx = Math.max(chestRefRxTop, hipRefRxTop);
-        const gravityFloorRx = chestAnchorRx * minDrapeRatio;
-        targetRx = Math.max(targetRx, targetRx * (1 - tGrav) + Math.max(targetRx, gravityFloorRx) * tGrav);
-      } else if (isRelaxedTopCut && y < yBust && y > yHipTop - 0.04) {
-        const waistSoftW = Math.sin(clamp((y - (yHipTop - 0.04)) / Math.max(0.08, yBust - (yHipTop - 0.04)), 0, 1) * Math.PI);
-        const relaxedWaistFloor = Math.min(chestRefRxTop, hipRefRxTop) * 0.90;
-        targetRx = Math.max(targetRx, targetRx * (1 - waistSoftW) + Math.max(targetRx, relaxedWaistFloor) * waistSoftW);
-      }
-
-      if (isLongStraightGarment && y < yHipTop) {
-        const belowHipFrac = clamp((yHipTop - y) / Math.max(0.08, yHipTop - yBottom), 0, 1);
-        targetRx = Math.max(targetRx, hipRefRxTop * (1.02 + 0.04 * belowHipFrac));
-      }
-
-      if (envBelowHip) {
-        targetRx = Math.max(targetRx, envBelowHip.rx);
-      }
-
-      // Smooth C1 anatomical chest -> acromion -> collar taper matching createRealisticDressGeometry
-      // for BOTH male & female tops/outerwear (eliminates boxy shelves & 9mm shoulder step at y=yShoulder).
-      if (!isStraplessTop && y > yBust) {
-        const shoulderEdgeRx = torsoAt(yShoulder, isMale).rx + localOff + (isOuterwear ? 0.004 : 0.002);
-        if (y >= yShoulder) {
-          const yNeckRef = isCollaredShirt ? Math.min(y, yTop) : y;
-          const tCollar = smoothstep(yShoulder, yTop, yNeckRef);
-          const neckRx = (resolvedNeck === 'halter'
-            ? (isMale ? 0.075 : 0.065)
-            : (isCollaredShirt ? (isMale ? 0.088 : 0.076) : (isMale ? 0.104 : 0.088))) + localOff;
-          const slopePow = isCollaredShirt ? Math.pow(tCollar, 1.65) : (effHasSleeves ? Math.pow(tCollar, 1.38) : tCollar);
-          const trapArch = isCollaredShirt ? Math.sin(tCollar * Math.PI) * 0.018 : 0;
-          targetRx = Math.max(torso.rx + localOff + (isCollaredShirt ? 0.008 : 0), shoulderEdgeRx * (1 - slopePow) + neckRx * slopePow) + trapArch;
-          if (isCollaredShirt && y > yTop && collarStandH > 0) {
-            const standT = clamp((y - yTop) / collarStandH, 0, 1);
-            const crestRx = (isMale ? 0.080 : 0.068) + localOff * 0.55;
-            targetRx = targetRx * (1 - standT) + crestRx * standT;
-          }
-        } else {
-          const chestBaseRx = torso.rx + localOff + fitEase * 0.45;
-          const ribRx = effHasSleeves
-            ? Math.max(chestBaseRx, (isMale ? 0.178 : 0.164) + localOff)
-            : ((isMale ? 0.168 : 0.154) + localOff);
-          const tSh = smoothstep(yBust, yShoulder, y);
-          const chestMidRx = Math.max(torso.rx + localOff, chestBaseRx * 0.55 + ribRx * 0.45);
-          const sleekShoulderRx = chestMidRx * (1 - tSh) + shoulderEdgeRx * tSh;
-          targetRx = Math.max(torso.rx + localOff, targetRx * (1 - tSh) + sleekShoulderRx * tSh);
-        }
-      }
-
-      const x = targetRx * sinT;
-
-      const cz = envBelowHip ? envBelowHip.cz : (torso.cz || 0);
-      let rawRzF = envBelowHip ? envBelowHip.rzFront : ((torso.rzFront || torso.rz) + localOff);
-      let rawRzB = envBelowHip ? envBelowHip.rzBack : ((torso.rzBack || torso.rz) + localOff);
-      if (!isTucked && !isStraplessTop && !isSweetheart && !isCrop && y < yBust + 0.04 && !envBelowHip) {
-        const tZGrav = 1 - smoothstep(yBust - 0.12, yBust + 0.04, y);
-        const chestSliceZ = torsoAt(isMale ? 1.30 : 1.24, isMale);
-        const chestRzF = (chestSliceZ.rzFront || chestSliceZ.rz) + localOff;
-        const chestRzB = (chestSliceZ.rzBack || chestSliceZ.rz) + localOff;
-        const zDrapeRatio = isSlimFitCut ? 0.88 : 0.94;
-        rawRzF = Math.max(rawRzF, rawRzF * (1 - tZGrav) + Math.max(rawRzF, chestRzF * zDrapeRatio) * tZGrav);
-        rawRzB = Math.max(rawRzB, rawRzB * (1 - tZGrav) + Math.max(rawRzB, chestRzB * zDrapeRatio) * tZGrav);
-      }
-      if (isLongStraightGarment && y < yHipTop) {
-        rawRzB = Math.max(rawRzB, cz - hipBackZTop);
-      }
-
-      // Female anatomical dual-mound bust contouring (`y ∈ [1.15, 1.31]`)
-      let bustBump = 0;
-      if (!isMale && y >= 1.15 && y <= 1.31 && cosT > 0) {
-        const yBustPeakW = smoothstep(1.15, 1.24, y) * (1 - smoothstep(1.26, 1.32, y));
-        const cupMound = Math.exp(-Math.pow((absSin - 0.45) / 0.34, 2));
-        bustBump = (0.012 + 0.016 * cupMound) * yBustPeakW;
-      }
-
-      // Scapula / rear-deltoid & pectoral fullness without creating a hunched outerwear back bulge
-      // Taper depth ease cleanly toward 0 across the collar (y >= yShoulder) so side profile hugs the neck
-      const collarDepthFade = !isStraplessTop ? (1 - smoothstep(yShoulder, yTop, y)) : 1.0;
-      const scapZoneW = !isStraplessTop
-        ? smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y) * collarDepthFade
-        : 0;
-      const backScapulaAdd = !isFront
-        ? (isOuterwear ? (isMale ? 0.008 : 0.006) : (isMale ? 0.008 : 0.006)) * scapZoneW * (0.52 + 0.48 * Math.exp(-Math.pow((absSin - 0.52) / 0.42, 2)))
-        : 0;
-      const frontPecAdd = isFront && isMale
-        ? 0.012 * scapZoneW * Math.exp(-Math.pow((absSin - 0.42) / 0.38, 2))
-        : 0;
-
-      const backEase = (isLowerTuck ? (0.010 * (1 - uTuck)) : (isOuterwear ? 0.007 : 0.010)) * (0.25 + 0.75 * collarDepthFade);
-      const tUpperExp = smoothstep(yWaist - 0.06, yWaist + 0.08, y);
-      const baseFrontExp = isStraplessTop ? 0.56 : (0.58 * (1 - tUpperExp) + 0.55 * tUpperExp);
-      const baseBackExp = isStraplessTop ? 0.62 : (0.60 * (1 - tUpperExp) + 0.58 * tUpperExp);
-      const frontExp = isLowerTuck ? baseFrontExp * (1 - uTuck) + 0.65 * uTuck : baseFrontExp;
-      const backExp = isLowerTuck ? baseBackExp * (1 - uTuck) + 0.62 * uTuck : baseBackExp;
-      const frontCos = Math.pow(Math.max(0, cosT), frontExp);
-      const backCos = Math.pow(Math.max(0, -cosT), backExp);
-      const fitEaseDepth = (isLowerTuck ? fitEase * 0.55 * (1 - uTuck) : fitEase * 0.55) * (0.20 + 0.80 * collarDepthFade);
-      const effRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth, isMale ? 0.068 : 0.062);
-      const effRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
-
-      const z = isFront ? cz + effRzF * frontCos : cz - effRzB * backCos;
-      const yTrapLift = (!isStraplessTop && isCollaredShirt && y >= yShoulder && y <= yTop)
-        ? Math.sin(smoothstep(yShoulder, yTop, y) * Math.PI) * (isMale ? 0.008 : 0.006) * smoothstep(0.45, 0.92, absSin)
-        : 0;
-      verts.push(x, y + yTrapLift, z);
+      const surfPt = evalTorsoSurfaceAt(theta, y, {
+        lowerTuckFlag: isLowerTuck,
+        hemMaskWidthScale: maskWidthScale,
+      });
+      verts.push(surfPt.x, surfPt.y, surfPt.z);
       deformWeights.push(1.0);
 
       // For dipped V/scoop/square necklines & collared shirts, sample V at actual world height y
-      // so front lapels track real 2D chest edges while the standing back/side collar samples upper collar cloth.
+      // so front chest/buttons align cleanly with zero 2D cutout neck-hole blotches on the yoke.
+      const vRefTop = isCollaredShirt ? collarSeamBaseY(-1, 0) : yTop;
       const vLocal = (!isStraplessTop && (resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square' || isCollaredShirt))
-        ? (y > yTop && collarStandH > 0
-            ? clamp(topVTop + ((y - yTop) / collarStandH) * Math.min(0.035, Math.max(0, rawTopVTop - topVTop)), 0.02, 0.96)
-            : clamp(topVTop - clamp((yTop - y) / Math.max(0.10, yTop - yBottom), 0, 1) * topVSpan, 0.02, 0.98))
+        ? clamp(topVTop - clamp((vRefTop - y) / Math.max(0.10, vRefTop - yBottom), 0, 1) * topVSpan, 0.02, topVTop)
         : clamp(vTex, 0.02, 0.98);
 
       // Narrow collar UV span smoothly above yShoulder so stand collars & neck trim map cleanly without outer corner drift
@@ -3640,12 +3743,200 @@ export function createRealisticTopGeometry({
     }
   }
 
-  // Collared shirts & polos integrate their standing back/side collar directly into the upper torso ring
-  // above — zero separate collar flaps or hanging V-parts needed.
+  // True 2-Piece Tailored Collar (`isCollaredShirt`, Group 3):
+  //   1) Snug 360-degree Collar Stand hugging anatomical GLB neck (+2.8 mm clearance, zero nape gap;
+  //      buttoned around throat when tie active/buttoned mode, opening cleanly into V-placket when open).
+  //   2) Crisp, Straight-Edged Folded Collar Wings (Lapels) creasing sharply from the top rim of the stand
+  //      with a subtle ~3 mm thickness step at the back/sides and resting flush onto chest/yoke in front
+  //      (compact inside blazer lapels when `hasOuterwear`, plus optional 3D Oxford collar-point buttons).
+  const collarIndices = [];
+  const hasCollarButtons = Boolean(isCollaredShirt && collarPreset === 'oxford_button_down');
+  if (isCollaredShirt && collarStandH > 0) {
+    const nxCollar = 56;
+    const nyStand = 4;
+    const nyWing = 7;
+    const outerCompact = hasOuterwear ? 0.84 : 1.0;
+    const standClear = hasOuterwear ? 0.0028 : 0.0036;
 
-  const allIndices = tileIndices.length > 0
+    // Match open collar stand base directly to torso V-opening width (`0.22..0.24`),
+    // or frame the tie knot neatly in buttoned mode.
+    const thetaGapBase = effectiveCollarOpen ? (collarPreset === 'polo_knit' ? 0.22 : 0.24) : 0.034;
+    const thetaGapTop = effectiveCollarOpen
+      ? (collarPreset === 'polo_knit' ? 0.25 : 0.26)
+      : (hasNecktie ? 0.095 : 0.068);
+
+    const evalStandPoint = (s, yNorm) => {
+      // yNorm: 1.0 = top fold crease rim, 0.0 = base seam stitched onto shirt torso
+      const gapAng = thetaGapBase * (1 - yNorm) + thetaGapTop * yNorm;
+      const theta = gapAng + s * (2 * Math.PI - 2 * gapAng);
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      const absSin = Math.abs(sinT);
+      const yBase = collarSeamBaseY(cosT, absSin);
+      const frontOpenFade = effectiveCollarOpen ? (1 - 0.38 * smoothstep(0.55, 1.0, cosT)) : 1.0;
+      const hLocal = collarStandH * frontOpenFade;
+      const yPt = yBase + yNorm * hLocal;
+      const neckPt = sampleAnatomicalNeckRing(yPt, theta, isMale, standClear);
+      return { x: neckPt.x, y: neckPt.y, z: neckPt.z, cz: neckPt.cz, theta, cosT, absSin, yBase, hLocal };
+    };
+
+    // Part A: Collar Stand (built top-to-bottom so quads face strictly outward)
+    const standStartIdx = verts.length / 3;
+    for (let i = 0; i <= nyStand; i++) {
+      const yNorm = 1 - i / nyStand;
+      for (let j = 0; j <= nxCollar; j++) {
+        const s = j / nxCollar;
+        const pt = evalStandPoint(s, yNorm);
+        verts.push(pt.x, pt.y, pt.z);
+        uvs.push(s, 0.03 + yNorm * 0.44);
+        deformWeights.push(1.0);
+      }
+    }
+    for (let i = 0; i < nyStand; i++) {
+      for (let j = 0; j < nxCollar; j++) {
+        const a = standStartIdx + i * (nxCollar + 1) + j;
+        const b = a + 1;
+        const c = a + (nxCollar + 1);
+        const d = c + 1;
+        collarIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // Part B: Folded Collar Wings (creasing crisply over top rim of stand, lying flush on yoke/chest)
+    const backDrop = collarStandH + (collarPreset === 'polo_knit' ? 0.009 : 0.007);
+    const extraPoint = (
+      collarPreset === 'oxford_button_down'
+        ? (isMale ? 0.030 : 0.025)
+        : collarPreset === 'polo_knit'
+          ? (isMale ? 0.020 : 0.017)
+          : (isMale ? 0.028 : 0.024)
+    ) * (hasOuterwear ? 0.88 : 1.0);
+    const wingSpreadDelta = (
+      effectiveCollarOpen
+        ? (collarPreset === 'polo_knit' ? 0.26 : (collarPreset === 'oxford_button_down' ? 0.24 : 0.28))
+        : (collarPreset === 'oxford_button_down' ? 0.17 : (collarPreset === 'polo_knit' ? 0.25 : 0.28))
+    ) * outerCompact;
+
+    const wingStepOut = hasOuterwear
+      ? 0.0036
+      : (hasNecktie ? 0.0062 : 0.0044);
+    const frontTieLift = hasNecktie && !effectiveCollarOpen ? (hasOuterwear ? 0.0035 : 0.0060) : 0;
+
+    const evalWingPoint = (s, wNorm) => {
+      // wNorm: 0.0 = top fold crease, 1.0 = outer bottom collar edge & sharp tips
+      const foldGap = thetaGapTop + wNorm * wingSpreadDelta;
+      const theta = foldGap + s * (2 * Math.PI - 2 * foldGap);
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      const absSin = Math.abs(sinT);
+      const sEdgeDist = Math.min(s, 1 - s);
+
+      const topPt = evalStandPoint(s, 1.0);
+      // Piecewise-linear point elongation from shoulder side (`sEdgeDist = 0.20`) to straight front point (`0.0`)
+      const pTip = clamp(1 - sEdgeDist / 0.20, 0, 1);
+      const totalDrop = backDrop + pTip * extraPoint;
+      const yWingRaw = topPt.y - wNorm * totalDrop;
+
+      // Blend outward along fold roll (`wNorm <= 0.18`), then hug stand outer face & front torso chest (`wNorm > 0.18`)
+      const rollW = smoothstep(0.0, 0.20, wNorm);
+      const standUnder = sampleAnatomicalNeckRing(Math.max(topPt.yBase, yWingRaw), theta, isMale, standClear);
+      const torsoUnder = evalTorsoSurfaceAt(theta, Math.min(collarSeamBaseY(cosT, absSin), yWingRaw), {});
+
+      const frontMask = smoothstep(0.02, 0.55, cosT);
+      const tieKnotClear = frontTieLift * (1 - wNorm * 0.35) * smoothstep(0.48, 1.0, cosT);
+      const thickness = wingStepOut * (0.30 + 0.70 * rollW);
+
+      // Horizontal X: smooth around neck/chest (`standUnder.rx` at back/sides, transitioning flush in front)
+      const radLen = Math.max(0.03, Math.hypot(standUnder.x, standUnder.z - standUnder.cz));
+      const radDirX = standUnder.x / radLen;
+      const radDirZ = (standUnder.z - standUnder.cz) / radLen;
+      const standOutX = standUnder.x + radDirX * thickness;
+      const standOutZ = standUnder.z + radDirZ * thickness;
+
+      const xChest = (standOutX * (1 - wNorm * 0.35)) + (torsoUnder.x + sinT * 0.0040) * (wNorm * 0.35);
+      const xW = standOutX * (1 - frontMask) + xChest * frontMask;
+
+      // Clear BOTH +Y collarbone/shoulder slope AND +Z front chest above Pass B envelope seamlessly
+      const frontClavicleMask = smoothstep(-0.15, 0.45, cosT);
+      const shoulderRidgeW = smoothstep(0.25, 0.90, absSin) * frontClavicleMask;
+      const ySlopeLift = shoulderRidgeW * Math.sin(wNorm * Math.PI * 0.85) * 0.0075 + frontClavicleMask * 0.0038 * rollW;
+      const yWing = yWingRaw + ySlopeLift;
+      const zChestOut = Math.max(standOutZ, torsoUnder.z + (hasOuterwear ? 0.0068 : 0.0115) + tieKnotClear);
+      const zTarget = cosT > -0.15
+        ? (standOutZ * (1 - frontClavicleMask) + zChestOut * frontClavicleMask)
+        : standOutZ;
+
+      const creaseLen = Math.max(0.04, Math.hypot(topPt.x, topPt.z - topPt.cz));
+      const creaseX = topPt.x + (topPt.x / creaseLen) * 0.0014;
+      const creaseZ = topPt.z + ((topPt.z - topPt.cz) / creaseLen) * 0.0014;
+      const x = creaseX * (1 - rollW) + xW * rollW;
+      const z = creaseZ * (1 - rollW) + zTarget * rollW;
+      return { x, y: yWing, z, sinT, cosT };
+    };
+
+    const wingStartIdx = verts.length / 3;
+    for (let i = 0; i <= nyWing; i++) {
+      const wNorm = i / nyWing;
+      for (let j = 0; j <= nxCollar; j++) {
+        const s = j / nxCollar;
+        const pt = evalWingPoint(s, wNorm);
+        verts.push(pt.x, pt.y, pt.z);
+        uvs.push(s, 0.51 + (1 - wNorm) * 0.48);
+        deformWeights.push(1.0);
+      }
+    }
+    for (let i = 0; i < nyWing; i++) {
+      for (let j = 0; j < nxCollar; j++) {
+        const a = wingStartIdx + i * (nxCollar + 1) + j;
+        const b = a + 1;
+        const c = a + (nxCollar + 1);
+        const d = c + 1;
+        collarIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // Optional subtle 3D collar-point buttons (`oxford_button_down`) seated cleanly on left & right points
+    if (hasCollarButtons) {
+      const btnSegs = 10;
+      const btnRadius = isMale ? 0.0040 : 0.0036;
+      const btnLift = 0.0018;
+      for (const sTip of [0.025, 0.975]) {
+        const bp = evalWingPoint(sTip, 0.86);
+        const sideSign = bp.x >= 0 ? 1 : -1;
+        // Outward normal tilted slightly away from sternum midline
+        const nLen = Math.hypot(sideSign * 0.25, 0.96);
+        const nxB = (sideSign * 0.25) / nLen;
+        const nzB = 0.96 / nLen;
+        const bx = bp.x + nxB * btnLift;
+        const by = bp.y;
+        const bz = bp.z + nzB * btnLift;
+        // Orthonormal tangents on button disc plane: right = (+nzB, 0, -nxB), up = (0, 1, 0)
+        const cIdx = verts.length / 3;
+        verts.push(bx, by, bz);
+        uvs.push(0.5, 0.62);
+        deformWeights.push(1.0);
+        for (let k = 0; k <= btnSegs; k++) {
+          const phi = (k / btnSegs) * 2 * Math.PI;
+          const cr = Math.cos(phi) * btnRadius;
+          const sr = Math.sin(phi) * btnRadius;
+          verts.push(bx + cr * nzB, by + sr, bz - cr * nxB);
+          uvs.push(0.5, 0.62);
+          deformWeights.push(1.0);
+        }
+        for (let k = 1; k <= btnSegs; k++) {
+          collarIndices.push(cIdx, cIdx + k, cIdx + k + 1);
+        }
+      }
+    }
+  }
+
+  let allIndices = tileIndices.length > 0
     ? [...frontIndices, ...backIndices, ...tileIndices]
     : [...frontIndices, ...backIndices];
+  geo.setIndex(null);
+  if (collarIndices.length > 0) {
+    allIndices = [...allIndices, ...collarIndices];
+  }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('deformWeight', new THREE.Float32BufferAttribute(deformWeights, 1));
@@ -3655,6 +3946,9 @@ export function createRealisticTopGeometry({
   geo.addGroup(frontIndices.length, backIndices.length, 1);
   if (tileIndices.length > 0) {
     geo.addGroup(frontIndices.length + backIndices.length, tileIndices.length, 2);
+  }
+  if (collarIndices.length > 0) {
+    geo.addGroup(frontIndices.length + backIndices.length + tileIndices.length, collarIndices.length, 3);
   }
   geo.userData = {
     ...(geo.userData || {}),
@@ -3686,8 +3980,12 @@ export function createRealisticTopGeometry({
     isStrapless: isStraplessTop,
     isSweetheart,
     isTucked: Boolean(isTucked),
+    isInnerLayer: Boolean(!isOuterwear && hasOuterwear),
     hasStandingCollar: Boolean(isCollaredShirt),
     hasCollarLapels: Boolean(isCollaredShirt),
+    collarPreset,
+    collarOpen: effectiveCollarOpen,
+    hasCollarButtons,
     isHooded: effectiveIsHooded,
     hoodOn: effectiveHoodOn,
     hasSleeves: hasAppendedSleeves,

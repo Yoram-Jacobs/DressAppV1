@@ -6107,7 +6107,11 @@
     "mesh_mode_photo_active": "फ़ोटो फ़िट सक्रिय — 3D टेलर्ड के लिए क्लिक करें",
     "hood_on": "हुड पहना हुआ",
     "hood_off": "हुड उतारा हुआ",
-    "restoring_context": "3D स्टूडियो पुनर्स्थापित किया जा रहा है…"
+    "restoring_context": "3D स्टूडियो पुनर्स्थापित किया जा रहा है…",
+    "collar_open": "कॉलर खुला",
+    "collar_buttoned": "कॉलर बंद",
+    "collar_open_tooltip": "कॉलर खुला — बंद करने के लिए क्लिक करें",
+    "collar_buttoned_tooltip": "कॉलर बंद — खोलने के लिए क्लिक करें"
   },
   "dressingRoom": {
     "title": "3D ड्रेसिंग रूम",

@@ -6107,7 +6107,11 @@
     "mesh_mode_photo_active": "Ajuste Foto ativo — clique para Corte 3D",
     "hood_on": "Capuz colocado",
     "hood_off": "Capuz abaixado",
-    "restoring_context": "Restaurando o estúdio 3D…"
+    "restoring_context": "Restaurando o estúdio 3D…",
+    "collar_open": "Colarinho aberto",
+    "collar_buttoned": "Colarinho abotoado",
+    "collar_open_tooltip": "Colarinho aberto — clique para abotoar",
+    "collar_buttoned_tooltip": "Colarinho abotoado — clique para abrir"
   },
   "dressingRoom": {
     "title": "Provador 3D",

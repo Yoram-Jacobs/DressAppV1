@@ -6089,7 +6089,11 @@
     "mesh_mode_tailored_active": "3D Tailored Active — click to switch to Photo Fit",
     "mesh_mode_photo_active": "Photo Fit Active — click to switch to 3D Tailored",
     "hood_on": "Hood On",
-    "hood_off": "Hood Off"
+    "hood_off": "Hood Off",
+    "collar_open": "Collar Open",
+    "collar_buttoned": "Collar Buttoned",
+    "collar_open_tooltip": "Collar Open — click to button collar",
+    "collar_buttoned_tooltip": "Collar Buttoned — click to open collar"
   },
   "dressingRoom": {
     "title": "3D Dressing Room",

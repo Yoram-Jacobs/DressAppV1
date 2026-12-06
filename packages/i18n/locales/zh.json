@@ -6107,7 +6107,11 @@
     "mesh_mode_photo_active": "照片贴合已启用 — 点击切换至3D剪裁",
     "hood_on": "戴上兜帽",
     "hood_off": "放下兜帽",
-    "restoring_context": "正在恢复 3D 试衣工作室…"
+    "restoring_context": "正在恢复 3D 试衣工作室…",
+    "collar_open": "敞开领口",
+    "collar_buttoned": "扣紧领口",
+    "collar_open_tooltip": "领口敞开 — 点击扣上领口",
+    "collar_buttoned_tooltip": "领口扣紧 — 点击敞开领口"
   },
   "dressingRoom": {
     "title": "3D试衣间",

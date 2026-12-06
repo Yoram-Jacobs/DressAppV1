@@ -6100,7 +6100,11 @@
     "mesh_mode_photo_active": "Ajustement Photo actif — cliquez pour Coupe 3D",
     "hood_on": "Capuche mise",
     "hood_off": "Capuche baissée",
-    "restoring_context": "Restauration du studio 3D…"
+    "restoring_context": "Restauration du studio 3D…",
+    "collar_open": "Col ouvert",
+    "collar_buttoned": "Col boutonné",
+    "collar_open_tooltip": "Col ouvert — cliquer pour boutonner",
+    "collar_buttoned_tooltip": "Col boutonné — cliquer pour ouvrir"
   },
   "dressingRoom": {
     "title": "Cabine d'essayage 3D",
