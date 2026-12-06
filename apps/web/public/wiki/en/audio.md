@@ -88,7 +88,7 @@ graph TD
 
 #### 2. Spoken Response Mode (Text-to-Speech Output)
 * **Auto-Play**: After the AI Stylist processes a request, the response is played automatically if server audio is generated.
-* **Manual Replay**: Each AI message card contains a dynamic button labeled **Play reply** (or localized variants like **השמע תשובה**). Clicking it streams the synthesized audio again.
+* **Manual Replay**: Each AI message card contains a dynamic button labeled **Play reply** (or localized variants like **השמע תשובה**). On the web, clicking it streams the synthesized audio again; in the mobile app, it speaks the reply on-device (offline Piper voice, or the Android system voice for Hebrew and Japanese).
 * **Toggle Stop**: Clicking the button while audio is playing immediately cancels the audio stream.
 
 ### Error Handling & User Feedback
@@ -169,16 +169,30 @@ if (ttsSupportedRef.current && !audioUrl) {
 ```
 
 #### On-Device Piper Offline TTS Blueprint (Mobile Client Pods)
-For mobile platforms (React Native, Android, and iOS) where servers should be bypassed for offline operations:
-* **Sherpa-ONNX Integration**: Uses the ONNX runtime to execute VITS models locally.
+For mobile platforms (Expo / React Native, Native Android, and Native iOS) where servers should be bypassed for offline operations:
+* **Engine & Runtime Baseline**: Targets **Piper TTS `v1.8.0`** ([`OHF-Voice/piper1-gpl`](https://github.com/OHF-Voice/piper1-gpl/releases)) and **Sherpa-ONNX `v1.13.8`** (`k2-fsa/sherpa-onnx`, bundling `onnxruntime v1.28.2`).
+* **Piper `v1.8.0` Capabilities**: Supports split-model streaming (`model.encoder.onnx` + `model.decoder.onnx` with ~0.2 s time-to-first-audio in `libpiper`), `HebrewPhonemizer` (Nakdimon-based diacritics/niqqud), native Thai (`TLTK`), strict `ValueError` phoneme validation, and ~3× faster multi-threaded `onnxruntime` execution.
+* **Sherpa-ONNX `v1.13.8` Mobile Bindings**:
+  * **React Native / Expo (SDK 57, RN 0.86.3)**: Requires **EAS Dev Client / `npx expo prebuild`** (not Expo Go). Primary TurboModule candidate `react-native-sherpa-onnx` (`XDcobra`, includes Expo config plugin, currently pinned to `v1.12.x`), or cross-platform `@siteed/sherpa-onnx.rn` (`v1.3.1`, iOS/Android/Web WASM).
+  * **Native Android (Kotlin)**: JitPack `com.github.k2-fsa:sherpa-onnx:v1.13.8` using `OfflineTtsVitsModelConfig` inside `OfflineTtsModelConfig` -> `OfflineTtsConfig`.
+  * **Native iOS (Swift)**: Swift Package Manager (`Package.swift`, iOS SPM fixes in `v1.13.6+`) or `.xcframework` (`./build-ios.sh`) using `SherpaOnnxOfflineTtsConfig`.
 * **Component Architecture**:
-  1. **Model & Config (`*.onnx`, `*.onnx.json`)**: Pre-trained voice weights stored inside the application package.
-  2. **Lexicon (`lexicon.txt`)**: Maps words directly to phonetic sounds.
-  3. **Tokens (`tokens.txt`)**: Maps phonemes to specific model output layers.
+  1. **Model & Config (`*.onnx` or split `*.encoder.onnx` + `*.decoder.onnx`, `*.onnx.json`)**: Pre-trained voice weights downloaded on demand.
+  2. **Tokens (`tokens.txt`)**: Maps phonemes to specific model output layers.
+  3. **Lexicon (`lexicon.txt`, optional)**: Maps words directly to phonetic sounds.
   4. **Phonemizer (`espeak-ng-data`)**: Compiled assets executing language-specific phoneme translation on-device.
-* **Language-Voice Mapping**: The app automatically sets the default voice ID mapping during registration or language switches, eliminating manual dropdown configurations:
-  * **English**: `en_US-ryan-medium`
-  * **Hebrew**: `he_IL-hebrew-medium` (community model)
-  * **Arabic**: `ar_JO-kareem-low`
-  * **Hindi**: `hi_IN-rohan-medium`
-  * **Spanish**: `es_ES-carl-medium`
+* **13-Language Default Mapping**: The app automatically sets `preferred_voice_id` during registration or language switches, eliminating manual dropdown configurations. Eleven languages use offline Piper voices; Hebrew and Japanese use the Android system voice (`expo-speech`):
+  * **English (`en`)**: `en_US-ryan-medium` (Piper)
+  * **Hebrew (`he`)**: `he_IL-hebrew-medium` (Android system voice `he-il-x-heb-local`; the Hebrew Piper model needs a phonemizer that Sherpa-ONNX does not include)
+  * **Arabic (`ar`)**: `ar_JO-kareem-low` (Piper)
+  * **Spanish (`es`)**: `es_ES-carl-medium` (Piper)
+  * **French (`fr`)**: `fr_FR-siwis-medium` (Piper)
+  * **German (`de`)**: `de_DE-thorsten-medium` (Piper)
+  * **Italian (`it`)**: `it_IT-riccardo-medium` (Piper)
+  * **Portuguese (`pt`)**: `pt_BR-faber-medium` (Piper)
+  * **Dutch (`nl`)**: `nl_NL-alex-medium` (Piper)
+  * **Russian (`ru`)**: `ru_RU-dmitri-medium` (Piper)
+  * **Chinese (`zh`)**: `zh_CN-huayan-medium` (Piper)
+  * **Japanese (`ja`)**: `ja_JP-koko-medium` (Android system voice; no Piper archive is published)
+  * **Hindi (`hi`)**: `hi_IN-rohan-medium` (Piper)
+* **As Shipped in `apps/mobile`**: The app uses `@siteed/sherpa-onnx.rn@1.3.1` (Sherpa-ONNX runtime `v1.13.0`) with a `patch-package` fix for its Kotlin `Tts.kt`. Voice archives download once from the `k2-fsa/sherpa-onnx` `tts-models` release. See `piper_integration.md`, section 4, for the code map, lessons learned, and the testing checklist.

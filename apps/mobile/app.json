@@ -80,6 +80,7 @@
           "androidCollapsedTitle": "DressApp"
         }
       ],
+      "@siteed/sherpa-onnx.rn",
       "./plugins/withGooglePlayRequirements.js"
     ],
     "scheme": "dressapp",

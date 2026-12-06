@@ -1,0 +1,43 @@
+diff --git a/node_modules/@siteed/sherpa-onnx.rn/android/src/main/kotlin/com/k2fsa/sherpa/onnx/Tts.kt b/node_modules/@siteed/sherpa-onnx.rn/android/src/main/kotlin/com/k2fsa/sherpa/onnx/Tts.kt
+index 603409e3..4dffadd0 100644
+--- a/node_modules/@siteed/sherpa-onnx.rn/android/src/main/kotlin/com/k2fsa/sherpa/onnx/Tts.kt
++++ b/node_modules/@siteed/sherpa-onnx.rn/android/src/main/kotlin/com/k2fsa/sherpa/onnx/Tts.kt
+@@ -56,13 +56,38 @@ data class OfflineTtsPocketModelConfig(
+     var voiceEmbeddingCacheCapacity: Int = 0,
+ )
+ 
++data class OfflineTtsZipVoiceModelConfig(
++    var tokens: String = "",
++    var encoder: String = "",
++    var decoder: String = "",
++    var vocoder: String = "",
++    var dataDir: String = "",
++    var lexicon: String = "",
++    var featScale: Float = 0.1f,
++    var tShift: Float = 0.5f,
++    var targetRms: Float = 0.1f,
++    var guidanceScale: Float = 1.0f,
++)
++
++data class OfflineTtsSupertonicModelConfig(
++    var durationPredictor: String = "",
++    var textEncoder: String = "",
++    var vectorEstimator: String = "",
++    var vocoder: String = "",
++    var ttsJson: String = "",
++    var unicodeIndexer: String = "",
++    var voiceStyle: String = "",
++)
++
+ data class OfflineTtsModelConfig(
+     var vits: OfflineTtsVitsModelConfig = OfflineTtsVitsModelConfig(),
+     var matcha: OfflineTtsMatchaModelConfig = OfflineTtsMatchaModelConfig(),
+     var kokoro: OfflineTtsKokoroModelConfig = OfflineTtsKokoroModelConfig(),
++    var zipvoice: OfflineTtsZipVoiceModelConfig = OfflineTtsZipVoiceModelConfig(),
+     // MODIFIED(v1.12.28): added kitten and pocket fields to match JNI ABI; upstream was missing these
+     var kitten: OfflineTtsKittenModelConfig = OfflineTtsKittenModelConfig(),
+     var pocket: OfflineTtsPocketModelConfig = OfflineTtsPocketModelConfig(),
++    var supertonic: OfflineTtsSupertonicModelConfig = OfflineTtsSupertonicModelConfig(),
+     var numThreads: Int = 1,
+     var debug: Boolean = false,
+     var provider: String = "cpu",

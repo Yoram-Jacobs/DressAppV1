@@ -44,6 +44,13 @@ import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { useClosetStore } from '@mobile/lib/stores/closetStore';
+import { userStore } from '@mobile/lib/stores';
+import { DEFAULT_PIPER_VOICES_BY_LANG } from '@mobile/components/profile/AIConfiguration';
+import {
+  speakOffline,
+  stopOfflineSpeech,
+  type PiperProgressEvent,
+} from '@mobile/services/piperTts';
 import { ConversationSidebar, StylistSession } from './ConversationSidebar';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
 
@@ -108,6 +115,8 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [isRecording, setIsRecording] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [ttsProgress, setTtsProgress] = useState<string | null>(null);
 
   // Attached media state
   const [attachedImage, setAttachedImage] = useState<{ uri: string; name?: string } | null>(null);
@@ -160,6 +169,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
     return () => {
       showSub.remove();
       hideSub.remove();
+      void stopOfflineSpeech();
     };
   }, []);
 
@@ -181,6 +191,50 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
       return prev;
     });
   }, [i18n.language, t]);
+
+  // Offline Piper TTS Playback
+  const handleToggleSpeak = async (msgId: string, content: string) => {
+    if (!content) return;
+    if (speakingMsgId === msgId) {
+      await stopOfflineSpeech();
+      setSpeakingMsgId(null);
+      setTtsProgress(null);
+      return;
+    }
+
+    if (speakingMsgId) {
+      await stopOfflineSpeech();
+    }
+
+    const userLang = (i18n.language || 'en').split('-')[0].toLowerCase();
+    const isHebrewText = /[\u0590-\u05FF]/.test(content);
+    const savedVoice = userStore.getSnapshot()?.user?.preferred_voice_id;
+    const voiceId =
+      isHebrewText || userLang === 'he'
+        ? 'he_IL-hebrew-medium'
+        : savedVoice && !savedVoice.startsWith('aura-2-')
+          ? savedVoice
+          : DEFAULT_PIPER_VOICES_BY_LANG[userLang] || 'en_US-ryan-medium';
+
+    try {
+      setSpeakingMsgId(msgId);
+      setTtsProgress(null);
+      await speakOffline(content, {
+        voiceId,
+        onProgress: (ev: PiperProgressEvent) => {
+          setTtsProgress(ev.message);
+        },
+      });
+    } catch (err: any) {
+      Alert.alert(
+        t('common.error', { defaultValue: 'Error' }),
+        err?.message || t('stylist.ttsFailed', { defaultValue: 'Offline speech playback failed.' })
+      );
+    } finally {
+      setSpeakingMsgId(null);
+      setTtsProgress(null);
+    }
+  };
 
   // Helper to hydrate outfit recommendations with real closet item images
   const hydrateOutfits = (rawOutfits: any[]): StylistOutfitCard[] => {
@@ -996,6 +1050,46 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   >
                     {msg.timestamp}
                   </Text>
+                )}
+
+                {!isUser && Boolean(msg.content) && (
+                  <View style={[styles.ttsRow, isRtl ? { flexDirection: 'row-reverse' } : { flexDirection: 'row' }]}>
+                    <TouchableOpacity
+                      style={[
+                        styles.ttsPillBtn,
+                        {
+                          backgroundColor: speakingMsgId === msg.id ? colors.accent : colors.secondary,
+                          borderColor: speakingMsgId === msg.id ? colors.accent : colors.border,
+                        },
+                      ]}
+                      onPress={() => handleToggleSpeak(msg.id, msg.content)}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        speakingMsgId === msg.id
+                          ? t('stylist.stopSpeaking', { defaultValue: 'Stop speaking' })
+                          : t('stylist.playReply', { defaultValue: 'Play reply' })
+                      }
+                    >
+                      {speakingMsgId === msg.id && ttsProgress ? (
+                        <ActivityIndicator size="small" color="#FFF" />
+                      ) : speakingMsgId === msg.id ? (
+                        <Lucide.VolumeX size={13} color="#FFF" />
+                      ) : (
+                        <Lucide.Volume2 size={13} color={colors.foreground} />
+                      )}
+                      <Text
+                        style={[
+                          styles.ttsPillText,
+                          { color: speakingMsgId === msg.id ? '#FFF' : colors.foreground },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {speakingMsgId === msg.id
+                          ? ttsProgress || t('stylist.stopSpeaking', { defaultValue: 'Stop speaking' })
+                          : t('stylist.playReply', { defaultValue: 'Play reply' })}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 )}
 
                 {/* Hydrated Outfit Recommendations */}
@@ -1843,6 +1937,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tryOnBtnText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs - 1,
+  },
+  ttsRow: {
+    marginTop: 8,
+    alignItems: 'center',
+  },
+  ttsPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    maxWidth: '100%',
+  },
+  ttsPillText: {
     fontFamily: fonts.bodySemiBold,
     fontSize: fontSizes.xs - 1,
   },

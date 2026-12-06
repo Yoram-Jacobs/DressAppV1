@@ -21,6 +21,10 @@ ${R8_RULES_MARKER}
 -dontwarn okio.**
 -keep class com.project.dressapp.** { *; }
 -keep class co.dressapp.mobile.** { *; }
+-keep class net.siteed.sherpaonnx.** { *; }
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn net.siteed.sherpaonnx.**
+-dontwarn com.k2fsa.sherpa.onnx.**
 `;
 
 function upsertGradleProperty(properties, key, value) {

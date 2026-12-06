@@ -1,111 +1,111 @@
-# DressApp Audio & Speech Architecture: STT & TTS Deep-Dive
+# بنية الصوت والكلام في DressApp: دراسة معمّقة لـ STT وTTS
 
-This document provides a comprehensive technical breakdown, architectural analysis, and user guide for the Speech-to-Text and Text-to-Speech subsystems within the DressApp ecosystem. It details both the server-side multimodal AI pipelines and the local web/mobile client speech fallbacks.
+يقدّم هذا المستند تفصيلاً تقنياً شاملاً وتحليلاً معمارياً ودليلاً للمستخدم لأنظمة تحويل الكلام إلى نص (STT) وتحويل النص إلى كلام (TTS) الفرعية ضمن منظومة DressApp. كما يوضح كلاً من مسارات الذكاء الاصطناعي متعدّدة الوسائط من جهة الخادم وبدائل النطق المحلية في تطبيقات الويب والهواتف من جهة العميل.
 
 ---
 
-## 1. Executive Summary & Value Proposition
+## 1. الملخص التنفيذي والقيمة المقدّمة
 
-### High-Level Overview
-DressApp integrates a dual-tier, highly resilient audio system designed to offer an immersive, hands-free conversation loop with the AI Virtual Stylist. The system supports full bidirectional speech:
-* **Speech-to-Text**: Transcribes user voice commands to guide closet queries, outfit creation, and style advice. It automatically routes between an on-premises Gemma4 sidecar container and Google's native Gemini 3.5 Flash-Lite multimodal endpoint.
-* **Text-to-Speech**: Synthesizes the Virtual Stylist's outfit advice into high-quality spoken audio. It leverages Gemini's native audio generation capabilities at the server level, with automatic client-side Web Speech synthesis and on-device offline Piper TTS engines for mobile pods.
+### نظرة عامة رفيعة المستوى
+يدمج تطبيق DressApp نظاماً صوتياً ثنائي المستويات وعالي الموثوقية، صُمّم لتوفير حلقة محادثة غامرة دون استخدام اليدين مع منسّق الأزياء الافتراضي بالذكاء الاصطناعي. يدعم النظام تخاطباً صوتياً ثنائي الاتجاه بالكامل:
+* **تحويل الكلام إلى نص (STT)**: يفرّغ الأوامر الصوتية للمستخدمين لتوجيه عمليات البحث في الخزانة وتنسيق الإطلالات وتقديم نصائح الأناقة. يوجّه النظام الطلبات تلقائياً بين حاوية Gemma4 المحلية الجانبية (Sidecar) ونقطة النهاية الأصلية متعدّدة الوسائط Gemini 3.5 Flash-Lite من Google.
+* **تحويل النص إلى كلام (TTS)**: يحوّل نصائح الإطلالات من منسّق الأزياء الافتراضي إلى صوت منطوق عالي الجودة. يعتمد على قدرات توليد الصوت الأصلية في Gemini على مستوى الخادم، مع تراجع تلقائي إلى تركيب الكلام عبر Web Speech في المتصفح ومحركات Piper TTS العاملة على الجهاز دون اتصال بالإنترنت لتطبيقات الهواتف.
 
-### Architectural Flow
+### تدفق البنية المعمارية
 
 ```mermaid
 graph TD
-    User([User]) -->|Voice Input| FE[React Frontend]
+    User(["المستخدم"]) -->|إدخال صوتي| FE["واجهة React الأمامية"]
     
-    subgraph Client-Side (Browser / Mobile)
-        FE -->|1. Web Speech API STT| LocalSTT[Local Speech Recognition]
-        FE -->|2. Mic Recording| WebM[Audio Blob: audio/webm]
-        LocalSTT -->|Text Transcript| TextQuery[Text Input Field]
+    subgraph ClientSide["جهة العميل (المتصفح / الهاتف)"]
+        FE -->|1. Web Speech API STT| LocalSTT["تعرّف محلي على الكلام"]
+        FE -->|2. تسجيل الميكروفون| WebM["ملف صوتي: audio/webm"]
+        LocalSTT -->|نص مفرّغ| TextQuery["حقل إدخال النص"]
     end
 
-    WebM -->|POST /api/v1/stylist| API[FastAPI Gateway]
+    WebM -->|POST /api/v1/stylist| API["بوابة FastAPI"]
     TextQuery -->|POST /api/v1/stylist| API
 
-    subgraph Backend Services
-        API --> STT[STT Service: EyesSTTService]
-        STT -->|Check Override| Provider{Provider?}
-        Provider -->|Gemma| Gemma[Gemma4 Sidecar Container]
-        Provider -->|Gemini| GeminiSTT[Gemini 3.5 Flash-Lite Multimodal]
-        Gemma -->|Fallback| GeminiSTT
+    subgraph BackendServices["خدمات الخلفية"]
+        API --> STT["خدمة STT: EyesSTTService"]
+        STT -->|فحص التجاوز| Provider{"المزوّد؟"}
+        Provider -->|Gemma| Gemma["حاوية Gemma4 الجانبية"]
+        Provider -->|Gemini| GeminiSTT["Gemini 3.5 Flash-Lite متعدد الوسائط"]
+        Gemma -->|احتياطي| GeminiSTT
         
-        API --> Brain[Stylist Brain Service]
-        Brain -->|Text Response| TTS[TTS Service: GeminiTTSService]
-        TTS -->|gemini-3.8-flash-tts response_modalities: AUDIO| GeminiTTS[Gemini 3.5 Flash-Lite Multimodal]
+        API --> Brain["خدمة عقل المنسّق"]
+        Brain -->|استجابة نصية| TTS["خدمة TTS: GeminiTTSService"]
+        TTS -->|gemini-3.8-flash-tts response_modalities: AUDIO| GeminiTTS["Gemini Flash TTS"]
     end
 
-    GeminiTTS -->|Raw Audio Bytes| TTS
-    TTS -->|Base64 Encoded| API
-    API -->|JSON Response: tts_audio_base64| FE
+    GeminiTTS -->|بايتات صوتية خام| TTS
+    TTS -->|ترميز Base64| API
+    API -->|استجابة JSON: tts_audio_base64| FE
     
-    FE -->|Decode & Play| Playback[HTML Audio / Waveform Player]
-    FE -->|Fallback if No Server Audio| LocalTTS[Web Speech API: speechSynthesis]
+    FE -->|فك الترميز والتشغيل| Playback["مشغّل HTML Audio / الموجة الصوتية"]
+    FE -->|احتياطي عند غياب صوت الخادم| LocalTTS["Web Speech API: speechSynthesis"]
 ```
 
-### User Value Proposition
-* **Frictionless Interaction**: Users can describe styling dilemmas, query closet items, and request outfit matches entirely hands-free.
-* **Low Latency & High Snappiness**: Real-time client-side speech recognition provides instant visual transcription feedback as the user speaks.
-* **Fail-Safe Robustness**: If the dedicated Gemma4 model fails, the system automatically falls back to Gemini 3.5 Flash-Lite. If server-side speech generation fails, the browser immediately synthesizes text locally using the Web Speech API.
-* **Privacy & Offline Capabilities**: The Piper/Sherpa-ONNX integration pattern ensures that mobile client applications can run speech generation entirely on-device, saving server bandwidth and securing user privacy.
+### القيمة المقدّمة للمستخدم
+* **تفاعل سلس دون عوائق**: يمكن وصف معضلات تنسيق الملابس والاستعلام عن قطع الخزانة وطلب تنسيق الإطلالات بالصوت بالكامل دون استخدام اليدين.
+* **زمن استجابة منخفض وسرعة عالية**: يوفّر التعرّف الفوري على الكلام في جهة العميل تغذية بصرية لحظية للنص أثناء التحدث.
+* **متانة عالية وآلية احتياطية آمنة**: في حال تعثّر نموذج Gemma4 المخصّص، ينتقل النظام تلقائياً إلى Gemini 3.5 Flash-Lite. وإذا فشل توليد الصوت من جهة الخادم، يتولّى المتصفح فوراً تركيب النص محلياً عبر Web Speech API.
+* **الخصوصية والعمل دون اتصال**: يضمن نمط تكامل Piper / Sherpa-ONNX قدرة تطبيقات الهواتف على توليد الكلام بالكامل على الجهاز، مما يوفّر نطاق الخادم ويحمي خصوصية المستخدم.
 
 ---
 
-## 2. Comprehensive User Manual
+## 2. دليل المستخدم الشامل
 
-### Visual Interface Topology
+### البنية المرئية للواجهة (لوحة محادثة المنسّق)
 
 ```text
 +---------------------------------------------------------+
-| [<-] AI Stylist                      [Session List] [ ] |
+| [<-] AI Stylist                      [قائمة الجلسات] [ ]|
 +---------------------------------------------------------+
 |                                                         |
-|  (AI) Here is an elegant outfit recommendation...       |
-|      [================== Waveform Player ============]  |
+|  (AI) إليك توصية بإطلالة أنيقة...                       |
+|      [================== مشغّل الموجة الصوتية ========]  |
 |                                                         |
-|  (User) "What shoes go well with these green sneakers?" |
+|  (المستخدم) "ما الحذاء المناسب مع هذا الحذاء الأخضر؟"   |
 |                                                         |
-|  (AI) I suggest styling them with beige chinos.         |
+|  (AI) أقترح تنسيقه مع بنطال تشينو بلون بيج.             |
 |      +-------------------------------------------+      |
-|      | [Volume Icon] Play reply (השמע תשובה)     |      |
+|      | [أيقونة الصوت] تشغيل الرد (Play reply)    |      |
 |      +-------------------------------------------+      |
 |                                                         |
 +---------------------------------------------------------+
-| [📷] [🎤 Hold/Tap to Speak] [ Type your message...  ] [>]|
+| [📷] [🎤 اضغط/أبقِ للتحدث] [ اكتب رسالتك هنا...    ] [>]|
 +---------------------------------------------------------+
 ```
 
-### Mode & Workflow Walkthroughs
+### مسارات العمل وأوضاع الاستخدام
 
-#### 1. Voice Query Mode
-* **Start Recording**: The user taps the microphone (`[🎤]`) button in the stylist input bar.
-* **Browser STT**: In supported browsers, the system requests mic permissions and invokes `window.SpeechRecognition`. Interim transcripts appear in the input bar in real time.
-* **Recording/Fallback**: On browsers lacking speech recognition APIs, the interface defaults to recording raw WebM audio chunks via `MediaRecorder`.
-* **Submitting**: Once speech stops, the text query is automatically populated and sent. If the fallback recording was used, the audio binary is packaged in a `MultipartForm` under `voice_audio` and analyzed on the backend.
+#### 1. وضع الاستعلام الصوتي (إدخال الكلام إلى نص)
+* **بدء التسجيل**: يتم النقر على زر الميكروفون (`[🎤]`) في شريط إدخال منسّق الأزياء.
+* **STT عبر المتصفح (الأساسي)**: في المتصفحات المدعومة (مثل Chrome وSafari)، يطلب النظام أذونات الميكروفون ويستدعي `window.SpeechRecognition`. وتظهر النصوص المبدئية في حقل الإدخال لحظياً.
+* **التسجيل / الوضع الاحتياطي (البديل)**: في المتصفحات التي تفتقر إلى واجهات التعرّف على الكلام (مثل Firefox Desktop)، يتحوّل النظام تلقائياً إلى تسجيل مقاطع صوتية خام بصيغة WebM عبر `MediaRecorder`.
+* **الإرسال**: بمجرد توقف الكلام، يُعبّأ الاستعلام النصي ويُرسل تلقائياً. وإذا استُخدم التسجيل الاحتياطي، تُحزَم البيانات الصوتية الثنائية ضمن `MultipartForm` تحت الحقل `voice_audio` وتُحلّل في الخلفية.
 
-#### 2. Spoken Response Mode
-* **Auto-Play**: After the AI Stylist processes a request, the response is played automatically if server audio is generated.
-* **Manual Replay**: Each AI message card contains a dynamic button labeled **Play reply** (or localized variants like **השמע תשובה**). Clicking it streams the synthesized audio again.
-* **Toggle Stop**: Clicking the button while audio is playing immediately cancels the audio stream.
+#### 2. وضع الاستجابة المنطوقة (مخرجات النص إلى كلام)
+* **التشغيل التلقائي**: بعد معالجة منسّق الأزياء للطلب، تُشغّل الاستجابة تلقائياً إذا تم توليد صوت على الخادم.
+* **إعادة التشغيل اليدوية**: تحتوي كل بطاقة رسالة من الذكاء الاصطناعي على زر ديناميكي يحمل تسمية **تشغيل الرد** (أو الصيغ المترجمة مثل **Play reply**). على الويب، يؤدي النقر عليه إلى إعادة بث الصوت المركّب؛ وفي تطبيق الهاتف، ينطق الرد على الجهاز (صوت Piper دون اتصال، أو صوت نظام Android للعبرية واليابانية).
+* **التبديل للإيقاف**: يؤدي النقر على الزر أثناء تشغيل الصوت إلى إيقاف البث الصوتي فوراً.
 
-### Error Handling & User Feedback
-* **Microphone Permissions Denied**: The frontend catches permission errors and raises a toast notification instructing the user to enable microphone access in browser settings.
-* **Unsupported Browser Fallbacks**: If the browser lacks native recognition, the UI safely falls back to standard text inputs.
-* **Text-to-Speech Silence**: If speech synthesis fails, a console trace logs the failure, and the interface resets the speech button back to the idle state to prevent button lock-ups.
+### معالجة الأخطاء وتنبيهات المستخدم
+* **رفض أذونات الميكروفون**: تلتقط الواجهة الأمامية أخطاء الأذونات وتعرض إشعاراً (Toast) يوجّه المستخدم إلى تفعيل الوصول إلى الميكروفون في إعدادات المتصفح.
+* **بدائل المتصفحات غير المدعومة**: إذا لم يدعم المتصفح التعرّف الأصلي على الكلام، تعود الواجهة بأمان إلى إدخال النص القياسي.
+* **الصمت عند تعذّر TTS**: إذا فشل تركيب الكلام، يُسجّل التتبع في وحدة التحكم، وتعيد الواجهة زر الكلام إلى وضع الخمول لتجنب تعلّق الزر.
 
 ---
 
-## 3. Technology Stack & Capability Deep-Dive
+## 3. التعمّق في المكدس التقني والقدرات
 
-### Core Orchestration & AI/Logic
+### التنسيق الأساسي والذكاء الاصطناعي والمنطق
 
-#### Dual-Tier Speech-to-Text
-The backend orchestrator uses `EyesSTTService` to implement a robust, fail-safe dual-path transcription system:
-1. **Dedicated Container Path**: When `EYES_PROVIDER=gemma` is active, the service submits a `POST` request with the audio file to the Gemma4 container space.
-2. **Native Multimodal Path**: If the Gemma container fails or is bypassed, `GeminiSTTService` takes over. The audio bytes are converted into an inline multimodal object and processed directly by Gemini:
+#### تحويل الكلام إلى نص ثنائي المستويات (`stt_service.py`)
+يستخدم المنسّق في الخلفية الفئة `EyesSTTService` لتنفيذ نظام تفريغ ثنائي المسارات موثوق وقادر على التعافي التلقائي:
+1. **مسار الحاوية المخصّصة (Gemma4)**: عند تفعيل `EYES_PROVIDER=gemma`، ترسل الخدمة طلب `POST` يتضمّن الملف الصوتي إلى مساحة حاوية Gemma4 (`EYES_GEMMA_SPACE_URL`).
+2. **المسار الأصلي متعدّد الوسائط (Gemini 3.5 Flash-Lite)**: إذا تعثّرت حاوية Gemma أو تم تجاوزها، تتولّى خدمة `GeminiSTTService` المهمة. تُحوّل بايتات الصوت إلى كائن متعدّد الوسائط مضمّن وتُعالج مباشرة عبر Gemini:
    ```python
    # Gemini STT transcription request configuration
    text = await client.vision(
@@ -117,9 +117,9 @@ The backend orchestrator uses `EyesSTTService` to implement a robust, fail-safe 
    )
    ```
 
-#### Multimodal Server-Side TTS
-Instead of relying on third-party cloud audio APIs, DressApp leverages **Gemini 3.5 Flash-Lite** native speech synthesis:
-* **Audio Model Config**: The request requests Gemini to respond explicitly in audio format:
+#### تحويل النص إلى كلام متعدّد الوسائط من جهة الخادم (`tts_service.py`)
+بدلاً من الاعتماد على واجهات برمجة صوتية سحابية من طرف ثالث، يستفيد DressApp من تركيب الكلام الأصلي في **Gemini Flash TTS** (`gemini-3.8-flash-tts`):
+* **إعداد نموذج الصوت**: يطلب الطلب من Gemini الاستجابة صراحةً بصيغة صوتية:
   ```python
   config = {
       "response_modalities": ["AUDIO"],
@@ -132,35 +132,35 @@ Instead of relying on third-party cloud audio APIs, DressApp leverages **Gemini 
       }
   }
   ```
-* **Payload extraction**: The backend extracts the returned audio bytes from the candidate's `inline_data.data` parts, encodes them to base64, and returns them to the frontend.
+* **استخراج الحمولة (Payload)**: تستخرج الخلفية بايتات الصوت العائدة من أجزاء `inline_data.data` للمرشّح، وترمّزها بصيغة Base64، ثم تعيدها إلى الواجهة الأمامية.
 
 ---
 
-### Data & Context Pipelines
+### مسارات البيانات والسياق
 
-#### Backend API Pipeline
-When a stylist query hits the backend:
-1. `logic.py` checks if `voice_audio` is provided. If so, it invokes `stt_service.transcribe` to resolve the audio into a textual transcript.
-2. The transcript is processed by the Stylist Brain to generate a contextual recommendation.
-3. The generated text is fed to `tts_service.speak_to_bytes` using the user's preferred voice.
-4. The output bytes are converted to base64 and returned in `tts_audio_base64`.
-5. Each stage logs its latency to monitor performance.
+#### مسار واجهة برمجة التطبيقات في الخلفية (`logic.py`)
+عند وصول استعلام منسّق الأزياء إلى الخلفية:
+1. يتحقق `logic.py` مما إذا كان الحقل `voice_audio` متوفراً. وإذا كان متوفراً، يستدعي `stt_service.transcribe` لتحويل الصوت إلى نص مفرّغ.
+2. يعالج عقل المنسّق (Stylist Brain) النص المفرّغ لتوليد توصية ملائمة للسياق.
+3. يُمرّر النص المُنشأ إلى `tts_service.speak_to_bytes` باستخدام الصوت المفضّل للمستخدم.
+4. تُحوّل بايتات المخرجات إلى Base64 وتُعاد ضمن الحقل `tts_audio_base64`.
+5. تسجّل كل مرحلة زمن الاستجابة الخاص بها (`whisper_ms`، `stylist_brain_ms`، `tts_ms`) لمراقبة الأداء.
 
 ---
 
-### Frontend & Client Architecture
+### بنية الواجهة الأمامية والعميل
 
-#### Web Speech API Wrapper
-* **BCP-47 Mapping**: The frontend maps local 2-letter language codes to their full BCP-47 counterparts to fetch correct regional speech synthesis voices.
-* **Ensure Voices Loaded**: Chrome and Safari load system-native voices asynchronously. The frontend primes voices using a promise-wrapped listener on the `voiceschanged` event:
+#### غلاف Web Speech API (`speech.js`)
+* **تعيين BCP-47**: تحوّل الواجهة الأمامية رموز اللغات المحلية المكوّنة من حرفين إلى نظيراتها الكاملة وفق BCP-47 (مثل `he` -> `he-IL`، `ar` -> `ar-SA`) لجلب أصوات تركيب الكلام الإقليمية الصحيحة.
+* **ضمان تحميل الأصوات**: يحمّل متصفحا Chrome وSafari أصوات النظام بشكل غير متزامن. تُجهّز الواجهة الأمامية الأصوات مسبقاً باستخدام مستمع مغلّف بوعد (Promise) على الحدث `voiceschanged`:
   ```javascript
   const synth = window.speechSynthesis;
   synth.addEventListener('voiceschanged', () => resolve(synth.getVoices()));
   ```
-* **Voice Matching Hierarchy**: If the exact regional voice is missing, it falls back to the parent language prefix or bare language code before defaulting to standard English.
+* **تسلسل مطابقة الأصوات**: في حال غياب الصوت الإقليمي الدقيق، يرجع النظام إلى بادئة اللغة الأصل أو رمز اللغة المجرّد قبل الاعتماد على الإنجليزية القياسية كخيار أخير.
 
-#### Local TTS Fallback
-If the backend does not return `tts_audio_base64`, the frontend leverages the client browser's native text-to-speech engine:
+#### التراجع إلى TTS المحلي
+إذا لم تُعد الخلفية `tts_audio_base64` (أو كانت قيمته null)، تعتمد الواجهة الأمامية على محرك تحويل النص إلى كلام الأصلي في متصفح العميل:
 ```javascript
 // Native browser speech fallback call
 if (ttsSupportedRef.current && !audioUrl) {
@@ -168,17 +168,31 @@ if (ttsSupportedRef.current && !audioUrl) {
 }
 ```
 
-#### On-Device Piper Offline TTS Blueprint
-For mobile platforms where servers should be bypassed for offline operations:
-* **Sherpa-ONNX Integration**: Uses the ONNX runtime to execute VITS models locally.
-* **Component Architecture**:
-  1. **Model & Config**: Pre-trained voice weights stored inside the application package.
-  2. **Lexicon**: Maps words directly to phonetic sounds.
-  3. **Tokens**: Maps phonemes to specific model output layers.
-  4. **Phonemizer**: Compiled assets executing language-specific phoneme translation on-device.
-* **Language-Voice Mapping**: The app automatically sets the default voice ID mapping during registration or language switches, eliminating manual dropdown configurations:
-  * **English**: `en_US-ryan-medium`
-  * **Hebrew**: `he_IL-hebrew-medium`
-  * **Arabic**: `ar_JO-kareem-low`
-  * **Hindi**: `hi_IN-rohan-medium`
-  * **Spanish**: `es_ES-carl-medium`
+#### مخطط Piper TTS دون اتصال على الجهاز (وحدات عميل الهواتف)
+لمنصات الهواتف المحمولة (Expo / React Native وAndroid الأصلي وiOS الأصلي) حيث ينبغي تجاوز الخوادم للعمل دون اتصال بالإنترنت:
+* **خط الأساس للمحرك وبيئة التشغيل**: يستهدف **Piper TTS `v1.8.0`** ([`OHF-Voice/piper1-gpl`](https://github.com/OHF-Voice/piper1-gpl/releases)) و**Sherpa-ONNX `v1.13.8`** (`k2-fsa/sherpa-onnx`، الذي يضمّن `onnxruntime v1.28.2`).
+* **قدرات Piper `v1.8.0`**: يدعم البث عبر النماذج المقسّمة (`model.encoder.onnx` + `model.decoder.onnx` بزمن وصول إلى أول مقطع صوتي يبلغ نحو 0.2 ثانية في `libpiper`)، و`HebrewPhonemizer` (التشكيل العبري المعتمد على Nakdimon)، والتايلاندية الأصلية (`TLTK`)، والتحقق الصارم من الصوتيات عبر `ValueError`، وتنفيذ `onnxruntime` متعدّد الخيوط الأسرع بنحو 3 أضعاف.
+* **حزم ربط Sherpa-ONNX `v1.13.8` للهواتف**:
+  * **React Native / Expo (SDK 57, RN 0.86.3)**: يتطلب **EAS Dev Client / `npx expo prebuild`** (لا يعمل على Expo Go). المرشّح الأساسي من نوع TurboModule هو `react-native-sherpa-onnx` (`XDcobra`، يتضمّن ملحق إعداد Expo، مثبّت حالياً على `v1.12.x`)، أو البديل متعدّد المنصات `@siteed/sherpa-onnx.rn` (`v1.3.1`، لمنصات iOS/Android/Web WASM).
+  * **Android الأصلي (Kotlin)**: عبر JitPack `com.github.k2-fsa:sherpa-onnx:v1.13.8` باستخدام `OfflineTtsVitsModelConfig` داخل `OfflineTtsModelConfig` -> `OfflineTtsConfig`.
+  * **iOS الأصلي (Swift)**: عبر Swift Package Manager (`Package.swift`، مع إصلاحات iOS SPM في `v1.13.6+`) أو `.xcframework` (`./build-ios.sh`) باستخدام `SherpaOnnxOfflineTtsConfig`.
+* **بنية المكوّنات**:
+  1. **النموذج والإعدادات (`*.onnx` أو المقسّم `*.encoder.onnx` + `*.decoder.onnx`، `*.onnx.json`)**: أوزان صوتية مدرّبة مسبقاً تُنزّل عند الطلب.
+  2. **الرموز (`tokens.txt`)**: تربط الصوتيات بطبقات المخرجات المحدّدة في النموذج.
+  3. **المعجم (`lexicon.txt`، اختياري)**: يربط الكلمات مباشرةً بالأصوات الصوتية.
+  4. **محوّل الصوتيات (`espeak-ng-data`)**: أصول مصرّفة تنفّذ ترجمة الصوتيات الخاصة بكل لغة على الجهاز.
+* **التعيين الافتراضي لـ 13 لغة**: يضبط التطبيق الحقل `preferred_voice_id` تلقائياً أثناء التسجيل أو عند تبديل اللغة، مما يلغي الحاجة إلى قوائم الإعداد اليدوية. تستخدم إحدى عشرة لغة أصوات Piper دون اتصال؛ وتستخدم العبرية واليابانية صوت نظام Android (`expo-speech`):
+  * **الإنجليزية (`en`)**: `en_US-ryan-medium` (Piper)
+  * **العبرية (`he`)**: `he_IL-hebrew-medium` (صوت نظام Android `he-il-x-heb-local`؛ يحتاج نموذج Piper العبري إلى محوّل صوتيات لا يتضمّنه Sherpa-ONNX)
+  * **العربية (`ar`)**: `ar_JO-kareem-low` (Piper)
+  * **الإسبانية (`es`)**: `es_ES-carl-medium` (Piper)
+  * **الفرنسية (`fr`)**: `fr_FR-siwis-medium` (Piper)
+  * **الألمانية (`de`)**: `de_DE-thorsten-medium` (Piper)
+  * **الإيطالية (`it`)**: `it_IT-riccardo-medium` (Piper)
+  * **البرتغالية (`pt`)**: `pt_BR-faber-medium` (Piper)
+  * **الهولندية (`nl`)**: `nl_NL-alex-medium` (Piper)
+  * **الروسية (`ru`)**: `ru_RU-dmitri-medium` (Piper)
+  * **الصينية (`zh`)**: `zh_CN-huayan-medium` (Piper)
+  * **اليابانية (`ja`)**: `ja_JP-koko-medium` (صوت نظام Android؛ لم يُنشر أرشيف Piper)
+  * **الهندية (`hi`)**: `hi_IN-rohan-medium` (Piper)
+* **كما تم شحنه في `apps/mobile`**: يستخدم التطبيق `@siteed/sherpa-onnx.rn@1.3.1` (بيئة تشغيل Sherpa-ONNX `v1.13.0`) مع إصلاح `patch-package` لملف Kotlin `Tts.kt`. تُنزّل أرشيفات الأصوات مرة واحدة من إصدار `tts-models` في `k2-fsa/sherpa-onnx`. راجع `piper_integration.md`، القسم 4، للاطلاع على خريطة الشيفرة والدروس المستفادة وقائمة التحقق للاختبار.
