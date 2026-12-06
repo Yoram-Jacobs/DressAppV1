@@ -6,6 +6,7 @@ import { RotateCcw } from 'lucide-react';
 import { isMaleGender } from '@/lib/gender';
 
 import { normalizeMaleAvatarScene } from '@/lib/avatarPosture';
+import { attachModernUnderwearShader } from '@/lib/avatarUnderwearShader';
 
 const MALE_GLB_URL = '/models/avatar_male_1.glb?v=mblab4';
 const FEMALE_GLB_URL = '/models/avatar_female_1.glb?v=mblab4';
@@ -16,7 +17,7 @@ export const CANONICAL_FEMALE_SNAPSHOT_URL = '/models/avatar_female_canonical.pn
 // Cache rendered 3D WebGL snapshots (`data:image/png;base64,...`) keyed by avatar signature
 // so grids with 40+ Saved Outfit cards can render the 3D avatar instantaneously without
 // exceeding the browser's 8-16 active WebGL context limit.
-const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v8_';
+const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v9_';
 const MAX_LOCAL_SNAPSHOTS = 2;
 
 function purgeLegacySnapshots(storage) {
@@ -792,6 +793,7 @@ export function applyAvatarAppearance(scene, {
         mat.color.copy(skinThreeColor);
         mat.roughness = 0.52;
         mat.metalness = 0.04;
+        attachModernUnderwearShader(mat, { isMale });
         mat.needsUpdate = true;
       } else if (matName.includes('nails')) {
         mat.color.copy(nailColor);
@@ -799,10 +801,12 @@ export function applyAvatarAppearance(scene, {
         mat.metalness = 0.05;
         mat.needsUpdate = true;
       } else if (matName.includes('generic')) {
-        // Built-in modest underwear / briefs (chic graphite charcoal with soft matte fabric finish)
-        mat.color.set('#4A5568');
-        mat.roughness = 0.68;
+        // Match avatar skin base so MBLab's bat-wing mesh seam vanishes, while the GPU
+        // fragment pass renders modern bikini briefs (and female bikini top) smoothly across skin+generic.
+        mat.color.copy(skinThreeColor);
+        mat.roughness = 0.52;
         mat.metalness = 0.04;
+        attachModernUnderwearShader(mat, { isMale });
         mat.needsUpdate = true;
       } else if (matName.includes('cornea')) {
         mat.transparent = true;

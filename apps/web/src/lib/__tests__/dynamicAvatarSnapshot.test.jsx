@@ -56,8 +56,13 @@ import DynamicAvatar, {
   CANONICAL_MALE_SNAPSHOT_URL,
   CANONICAL_FEMALE_SNAPSHOT_URL,
   getCachedSnapshot,
+  applyAvatarAppearance,
 } from '@/components/DynamicAvatar';
 import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
+import {
+  MODERN_UNDERWEAR_CACHE_KEY,
+  patchModernUnderwearShaderSource,
+} from '@/lib/avatarUnderwearShader';
 
 describe('DynamicAvatar immediate custom snapshot & un-shrunk pelvis protection', () => {
   beforeEach(() => {
@@ -70,7 +75,7 @@ describe('DynamicAvatar immediate custom snapshot & un-shrunk pelvis protection'
     expect(getCachedSnapshot(sig, true)).toBeNull();
 
     const fakePng = 'data:image/png;base64,' + 'X'.repeat(9000);
-    window.localStorage.setItem(`avatar_snap_v8_${sig}`, fakePng);
+    window.localStorage.setItem(`avatar_snap_v9_${sig}`, fakePng);
     expect(getCachedSnapshot(sig, true)).toBe(fakePng);
   });
 
@@ -162,5 +167,34 @@ describe('DynamicAvatar immediate custom snapshot & un-shrunk pelvis protection'
     expect(underwearMesh.geometry.attributes.position.getX(1)).toBeCloseTo(0.14, 5);
     expect(skinMesh.geometry.attributes.position.getX(0)).toBeCloseTo(-0.15, 5);
     expect(skinMesh.geometry.attributes.position.getX(1)).toBeCloseTo(0.15, 5);
+  });
+
+  test('applyAvatarAppearance hides MBLab bat-wing seam and attaches modern bikini GLSL shader cleanly', () => {
+    const mockShader = {
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+      uniforms: {},
+    };
+    expect(patchModernUnderwearShaderSource(mockShader)).toBe(true);
+    expect(mockShader.vertexShader).toContain('vAvatarRestPos');
+    expect(mockShader.fragmentShader).toContain('evalModernBikiniSdf');
+    expect(mockShader.fragmentShader).toContain('bikiniCoverage');
+
+    const root = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ name: 'MBLab_skin3' });
+    const genericMat = new THREE.MeshStandardMaterial({ name: 'MBlab_generic' });
+    root.add(new THREE.Mesh(new THREE.BufferGeometry(), skinMat));
+    root.add(new THREE.Mesh(new THREE.BufferGeometry(), genericMat));
+
+    applyAvatarAppearance(root, { skinColor: '#D8A878', isMale: true });
+    expect(genericMat.color.getHexString()).toBe(skinMat.color.getHexString());
+    expect(genericMat.roughness).toBeCloseTo(skinMat.roughness, 4);
+    expect(genericMat.customProgramCacheKey()).toBe(MODERN_UNDERWEAR_CACHE_KEY);
+    expect(skinMat.customProgramCacheKey()).toBe(MODERN_UNDERWEAR_CACHE_KEY);
+    expect(genericMat.userData.modernUnderwearUniforms.uBikiniIsMale.value).toBe(1.0);
+
+    applyAvatarAppearance(root, { skinColor: '#D8A878', isMale: false });
+    expect(genericMat.userData.modernUnderwearUniforms.uBikiniIsMale.value).toBe(0.0);
+    expect(skinMat.userData.modernUnderwearUniforms.uBikiniIsMale.value).toBe(0.0);
   });
 });
