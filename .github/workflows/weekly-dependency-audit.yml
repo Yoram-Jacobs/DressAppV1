@@ -134,8 +134,8 @@ jobs:
                       pinned.setdefault(m.group(1).lower(), (m.group(1), m.group(2)))
 
           notes = {
-              "transformers": "Coupled with huggingface_hub (5.5.4 breaks on >=1.12)",
-              "huggingface_hub": "Coupled with transformers==5.5.4",
+              "transformers": "Coupled with huggingface_hub, tokenizers, safetensors (5.26.0 reqs huggingface_hub<3.0,>=2.4.0)",
+              "huggingface_hub": "Coupled with transformers==5.26.0",
               "torch": "Must use CPU wheel index in Dockerfile.backend",
               "torchvision": "Must match CPU torch version",
           }

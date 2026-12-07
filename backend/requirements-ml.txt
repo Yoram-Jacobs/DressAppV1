@@ -23,13 +23,13 @@
 # version contract explicit.
 
 # Local SegFormer pipeline (clothing_parser.py)
-torch==2.6.0
-torchvision==0.21.0
-transformers==5.5.4
-tokenizers==0.22.2
-safetensors==0.5.2
-accelerate==1.13.0
-peft==0.19.1
+torch==2.15.0
+torchvision==0.29.2
+transformers==5.26.0
+tokenizers==0.23.3
+safetensors==0.8.0
+accelerate==1.16.0
+peft==0.22.0
 einops==0.8.2
 
 # Mask post-processing (clothing_parser._postprocess_mask)
@@ -37,14 +37,14 @@ scipy==1.17.1
 
 # Local background matting (background_matting.py)
 rembg==2.0.89
-onnxruntime==1.19.2
+onnxruntime==1.32.0
 
 # Native Google Gemini SDK — primary chat/vision/streaming client for
 # garment_vision, gemini_stylist, vision_verifier, session_titles,
 # trend_scout, and api/v1/sizes. Pinned identically to requirements.txt
 # so ML-deploy and lightweight-deploy stay in lockstep.
-google-genai==2.4.0
+google-genai==3.7.0
 
 # Body-measurement predictor (body_predictor.py, train_body_model.py)
 scikit-learn==1.6.1
-joblib==1.5.1
+joblib==1.6.0

@@ -40,7 +40,7 @@ WORKDIR /app
 # to avoid pulling the ~2 GB CUDA wheels from PyPI.
 RUN pip install --no-cache-dir \
       --index-url https://download.pytorch.org/whl/cpu \
-      torch==2.6.0 torchvision==0.21.0
+      torch==2.15.0 torchvision==0.29.2
 
 COPY backend/requirements.txt ./requirements.txt
 COPY backend/requirements-ml.txt ./requirements-ml.txt
@@ -51,7 +51,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # requirements file so the lightweight pod install doesn't pull ML weights.
 RUN pip install --no-cache-dir -r requirements-ml.txt
 
-RUN pip install --no-cache-dir trimesh==5.2.0
+RUN pip install --no-cache-dir trimesh==5.2.2
 
 # --- Application code ------------------------------------------------
 COPY backend/ ./backend/

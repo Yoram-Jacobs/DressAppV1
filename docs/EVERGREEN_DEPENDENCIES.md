@@ -42,12 +42,12 @@ Manifests:
 
 | Group | Pinned Packages | Notes / Coupling Constraints |
 |---|---|---|
-| **Web / Core** | `fastapi==0.110.1`, `starlette==0.37.2`, `uvicorn==0.32.0`, `pydantic==2.12.5`, `pydantic_core==2.41.5`, `httpx==0.28.1`, `aiohttp==3.13.5`, `APScheduler==3.11.2`, `python-multipart==0.0.34`, `websockets==16.0`, `uvloop==0.22.1` | Keep `fastapi` and `starlette` mutually compatible |
-| **Database & Storage** | `motor==3.3.1`, `pymongo==4.5.0`, `aioboto3==13.3.0` | `aioboto3` resolves `boto3`/`botocore`/`s3transfer` (Cloudflare R2 S3) |
-| **Auth & Security (High Priority)** | `cryptography==46.0.7`, `PyJWT==2.15.1`, `bcrypt==4.1.3`, `passlib==1.7.4`, `certifi==2026.11.20`, `urllib3==2.6.3`, `requests==2.33.1`, `google-auth==2.49.1`, `google-auth-oauthlib==1.3.1` | Prioritize CVEs on `cryptography`, `PyJWT`, `urllib3`, `requests` |
-| **AI / External SDKs** | `google-genai==2.4.0`, `google-ai-generativelanguage==0.6.15`, `google-api-python-client==2.194.0`, `openai==1.99.9`, `stripe==15.0.1`, `resend==2.29.0`, `pywebpush==1.14.0`, `pypdf==7.3.0`, `beautifulsoup4==4.12.3` | `google-genai` drives all production Gemini chat/vision/image calls |
-| **Local ML / Vision / 3D** | `torch==2.6.0`, `torchvision==0.21.0`, `transformers==5.5.4`, `huggingface_hub==1.11.0`, `tokenizers==0.22.2`, `safetensors==0.5.2`, `accelerate==1.13.0`, `peft==0.19.1`, `rembg==2.0.89`, `onnxruntime==1.19.2`, `opencv-python-headless==4.13.0.92`, `scikit-image==0.26.0`, `scikit-learn==1.6.1`, `scipy==1.17.1`, `numpy==2.4.4`, `pillow==13.0.0`, `trimesh==5.2.0` | **Hard coupling:** `transformers==5.5.4` imports `is_offline_mode`, removed in `huggingface_hub>=1.12` — always test & bump together. `torch`/`torchvision` must use the CPU-only wheel index in `Dockerfile.backend`. `trimesh==5.2.0` is pinned in both `Dockerfile.backend` and `requirements-tryon3d.txt`. |
-| **Dev / QA** | `pytest==9.0.3`, `mypy==1.20.0`, `flake8==7.3.0`, `black==26.3.1`, `isort==8.0.1` | Check `pyproject.toml`/CI compatibility before major bumps |
+| **Web / Core** | `fastapi==0.165.2`, `starlette==1.10.0`, `uvicorn==0.55.0`, `pydantic==2.14.4`, `pydantic_core==2.50.5`, `httpx==0.29.0`, `aiohttp==3.14.5`, `APScheduler==3.11.3`, `python-multipart==0.0.34`, `websockets==17.4`, `uvloop==0.23.0` | Keep `fastapi` and `starlette` mutually compatible (`fastapi==0.165.2` requires `starlette>=1.6.0`) |
+| **Database & Storage** | `motor==3.7.1`, `pymongo==4.20.2`, `aioboto3==13.3.0` | `motor==3.7.1` requires `pymongo<5.0,>=4.9`; hold `aioboto3==13.3.0` (`15.5.0` forces `multidict<7.0`, reintroducing `6.7.1` CVEs); `aioboto3` resolves `boto3`/`botocore`/`s3transfer` (Cloudflare R2 S3) |
+| **Auth & Security (High Priority)** | `cryptography==51.0.1`, `PyJWT==2.15.1`, `bcrypt==5.1.0`, `passlib==1.9.6`, `certifi==2026.11.20`, `urllib3==2.8.0`, `requests==2.34.2`, `google-auth==2.63.3`, `google-auth-oauthlib==1.5.0` | Prioritize CVEs on `cryptography`, `PyJWT`, `urllib3`, `requests` |
+| **AI / External SDKs** | `google-genai==3.7.0`, `google-ai-generativelanguage==0.12.1`, `google-api-python-client==2.203.0`, `openai==3.65.0`, `stripe==17.1.0`, `resend==2.56.3`, `pywebpush==2.5.0`, `pypdf==7.3.0`, `beautifulsoup4==4.15.0` | `google-genai==3.7.0` drives all production Gemini calls and requires `tenacity<9.2.0` (`9.1.4` held) |
+| **Local ML / Vision / 3D** | `torch==2.15.0`, `torchvision==0.29.2`, `transformers==5.26.0`, `huggingface_hub==2.6.0`, `tokenizers==0.23.3`, `safetensors==0.8.0`, `accelerate==1.16.0`, `peft==0.22.0`, `rembg==2.0.89`, `onnxruntime==1.32.0`, `opencv-python-headless==5.1.0.95`, `scikit-image==0.26.0`, `scikit-learn==1.6.1`, `scipy==1.17.1`, `numpy==2.4.4`, `pillow==13.0.0`, `trimesh==5.2.2` | **Hard coupling:** `transformers==5.26.0` requires `huggingface_hub<3.0,>=2.4.0`, `tokenizers<0.24.0,>=0.23.1`, and `safetensors>=0.8.0` — always test & bump together (`5.5.4` broke on `>=1.12`). `torch`/`torchvision` must use the CPU-only wheel index in `Dockerfile.backend`. Hold `scikit-learn==1.6.1` (ANSUR II joblib model) and `numpy==2.4.4`/`scipy==1.17.1` (`Dockerfile.backend` uses `python:3.11-slim`, while latest releases require `>=3.12`). `trimesh==5.2.2` is pinned in both `Dockerfile.backend` and `requirements-tryon3d.txt`. |
+| **Dev / QA** | `pytest==9.2.0`, `mypy==2.4.1`, `flake8==7.5.0`, `black==26.12.0`, `isort==9.0.2` | Check `pyproject.toml`/CI compatibility before major bumps |
 | **Parked Eyes & Training** | `inference-server/eyes/requirements.txt` (`fastapi==0.115.6`, `huggingface_hub==0.27.0`), `inference-server/eyes/training/requirements-train.txt` (`bitsandbytes`, `trl`, `datasets`, `runpod`, `paramiko`) | Only active when `eyes` profile or LoRA training workflows run |
 
 ---
@@ -55,24 +55,24 @@ Manifests:
 ## 3. JavaScript / TypeScript Workspaces & Browser Extension
 
 ### Monorepo & Shared Packages
-- **Root ([`package.json`](../package.json)):** `yarn@1.22.22`, Turborepo (`npx turbo`), `lightningcss@1.30.1`, and security `resolutions` (`cross-spawn`, `proxy-addr`, `shell-quote`, `websocket-driver`, `media-typer`, `reselect`).
+- **Root ([`package.json`](../package.json)):** `yarn@1.22.22`, Turborepo (`npx turbo`), `lightningcss@1.30.1`, and security `resolutions` (`cross-spawn`, `proxy-addr`, `shell-quote`, `websocket-driver`, `node-forge`, `body-parser`, `compression`, `follow-redirects`, `http-proxy-middleware`, `launch-editor`, `underscore`, `qs`, `terser`, `fast-uri`, `source-map-js`).
 - **Shared Packages:**
   - [`packages/api-client/package.json`](../packages/api-client/package.json): `axios@^1.22.0`
-  - [`packages/i18n/package.json`](../packages/i18n/package.json): `i18next@^26.0.6`, `react-i18next@^17.0.4`
-  - [`packages/types/package.json`](../packages/types/package.json): `zod@^3.24.4`
+  - [`packages/i18n/package.json`](../packages/i18n/package.json): `i18next@^27.2.11`, `react-i18next@^18.0.3`
+  - [`packages/types/package.json`](../packages/types/package.json): `zod@^3.24.4` *(held on v3 alongside `@expo/cli`)*
 
 ### Web App ([`apps/web/package.json`](../apps/web/package.json))
 - **Core & State:** `react@^19.0.0`, `react-dom@^19.0.0`, `react-router-dom@^7.18.7`, `zustand@^5.0.15`, `axios@^1.22.0`, `zod@^3.24.4`
-- **3D & Visualization:** `three@^0.184.0`, `@react-three/fiber@^9.6.1`, `@react-three/drei@^10.7.7`, `three-stdlib@^2.36.1`, `recharts@^3.10.1`, `framer-motion@^12.38.0`, `swiper@^14.2.0`, `html2canvas@^1.4.1`, `html5-qrcode@^2.3.8`
-- **UI & Payments:** `tailwindcss@^3.4.17`, `@radix-ui/react-*` primitives, `lucide-react@^1.41.0`, `sonner@^2.0.3`, `bootstrap@^5.3.8`, `react-bootstrap@^2.10.10`, `vaul@^1.1.2`, `cmdk@^1.1.1`, `next-themes@^0.4.6`, `@paypal/react-paypal-js@^9.1.1`
-- **Build / Test / Lint:** `@craco/craco@^7.1.0`, `react-scripts@5.0.1` *(legacy CRA — watch transitive CVEs)*, `eslint@9.23.0`, `@playwright/test@^1.62.0`, `puppeteer@^25.1.0`, `@testing-library/react@^16.3.2`
+- **3D & Visualization:** `three@^0.187.0`, `@react-three/fiber@^9.6.1`, `@react-three/drei@^10.7.7`, `three-stdlib@^2.36.1`, `recharts@^3.10.1`, `framer-motion@^15.0.1`, `swiper@^14.2.0`, `html2canvas@^1.4.1`, `html5-qrcode@^2.3.8`
+- **UI & Payments:** `tailwindcss@^3.4.17`, `@radix-ui/react-*` primitives, `lucide-react@^1.88.0`, `sonner@^2.0.3`, `bootstrap@^5.3.9`, `react-bootstrap@^2.10.10`, `vaul@^1.1.2`, `cmdk@^1.1.1`, `next-themes@^0.4.6`, `@paypal/react-paypal-js@^9.1.1`
+- **Build / Test / Lint:** `@craco/craco@^7.1.0`, `react-scripts@5.0.1` *(legacy CRA — Vite migration required to clear remaining transitive webpack/postcss/svgo advisories)*, `eslint@^9.39.5` *(held on 9.x until `eslint-plugin-react` supports ESLint 10)*, `eslint-plugin-react-hooks@5.2.0` *(v7 adds React Compiler `react-hooks/refs` errors during CRA builds)*, `@playwright/test@^1.65.2`, `puppeteer@^26.0.0`, `@testing-library/react@^16.3.3`
 - **External CDN Assets ([`apps/web/public/index.html`](../apps/web/public/index.html), [`apps/web/src/index.css`](../apps/web/src/index.css)):**
   - Font Awesome `6.7.2` (`cdnjs.cloudflare.com`, SRI-pinned)
   - Bootstrap Icons `1.13.1` (`cdn.jsdelivr.net`, SRI-pinned)
   - Google Fonts (`Manrope`, `Playfair Display`, `Plus Jakarta Sans`, `Heebo`, `Assistant`, `Cairo`, `Rubik`)
 
 ### Mobile App ([`apps/mobile/package.json`](../apps/mobile/package.json), [`app.json`](../apps/mobile/app.json), [`eas.json`](../apps/mobile/eas.json))
-- **Core SDK (Coupled):** `expo@~57.0.20`, `react-native@0.86.3`, `react@19.2.3`, `expo-*` suite (`expo-camera`, `expo-notifications`, `expo-secure-store`, `expo-updates`, etc.), `react-native-reanimated@4.5.1`, `react-native-worklets@0.10.1`, `react-native-screens@~4.26.0`, `react-native-safe-area-context@~5.7.0`, `react-native-svg@15.15.4`, `react-native-webview@13.16.1`, `@react-navigation/*@^7.x`, `@siteed/sherpa-onnx.rn`
+- **Core SDK (Coupled):** `expo@~57.0.34`, `react-native@0.86.3`, `react@19.2.3`, `expo-*` suite (`expo-asset`, `expo-camera`, `expo-notifications`, `expo-secure-store`, `expo-updates`, etc.), `react-native-reanimated@4.5.1`, `react-native-worklets@0.10.1`, `react-native-screens@~4.26.0`, `react-native-safe-area-context@~5.7.0`, `react-native-svg@15.15.4`, `react-native-webview@13.16.1`, `@react-navigation/*@^7.x`, `@siteed/sherpa-onnx.rn@1.3.1` *(held for `patch-package` ABI patch)*
 - **Pre-release / Nightly Watch (High Drift Risk):** `nativewind@5.0.0-preview.2`, `react-native-css@0.0.0-nightly.5ce6396`, `tailwindcss@^4.0.0`
 - **TypeScript & CLI:** `typescript@~5.8.3` *(keep aligned with Expo SDK; do **not** jump to TypeScript `7.0.x` until Expo SDK officially supports it)*, EAS CLI `>= 12.0.0`
 
@@ -80,7 +80,7 @@ Manifests:
 - `@bubblewrap/cli@^1.28.1`, Android Gradle Plugin `8.9.1`, Gradle wrapper
 
 ### Chrome Extension ([`chrome-extension/package.json`](../chrome-extension/package.json), [`manifest.json`](../chrome-extension/manifest.json))
-- `react@^18.3.1`, `react-dom@^18.3.1`, `vite@^6.0.7`, `@crxjs/vite-plugin@^2.0.0`, `tailwindcss@^3.4.17`, `lucide-react@^0.468.0`, Manifest V3 spec
+- `react@^18.3.1`, `react-dom@^18.3.1`, `vite@^8.4.1`, `@crxjs/vite-plugin@^3.0.0`, `tailwindcss@^3.4.17`, `lucide-react@^1.88.0`, Manifest V3 spec
 
 ---
 
