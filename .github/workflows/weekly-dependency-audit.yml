@@ -1,0 +1,425 @@
+name: Weekly Evergreen Dependency Audit
+
+on:
+  schedule:
+    - cron: '0 7 * * 1' # Every Monday at 07:00 UTC
+  workflow_dispatch:
+    inputs:
+      open_issue:
+        description: 'Create or update the rolling audit GitHub issue'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  python-audit:
+    name: Python Dependencies & PyPI Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Audit Tool
+        run: python -m pip install --upgrade pip pip-audit
+
+      - name: Run pip-audit & Check PyPI Latest Versions
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          import subprocess
+          import urllib.request
+          from pathlib import Path
+
+          lines = ["## Python Dependencies Audit", ""]
+
+          req_files = [
+              "backend/requirements.txt",
+              "backend/requirements-ml.txt",
+              "backend/requirements-tryon3d.txt",
+              "inference-server/eyes/requirements.txt",
+          ]
+
+          lines.append("### Vulnerability Scan (`pip-audit`)")
+          for req in req_files:
+              p = Path(req)
+              if not p.exists():
+                  continue
+              res = subprocess.run(
+                  ["pip-audit", "--no-deps", "--disable-pip", "--format", "markdown", "-r", req],
+                  capture_output=True,
+                  text=True,
+              )
+              out = (res.stdout or "").strip()
+              err = (res.stderr or "").strip()
+              lines.append(f"#### `{req}`")
+              if res.returncode == 0 and not out:
+                  lines.append("No known vulnerabilities found.")
+              else:
+                  body = out or err or f"Exited with code {res.returncode}"
+                  lines.append(body[:6000])
+              lines.append("")
+
+          tracked = [
+              "fastapi",
+              "starlette",
+              "uvicorn",
+              "pydantic",
+              "google-genai",
+              "cryptography",
+              "PyJWT",
+              "bcrypt",
+              "python-jose",
+              "certifi",
+              "urllib3",
+              "requests",
+              "motor",
+              "pymongo",
+              "aioboto3",
+              "transformers",
+              "huggingface_hub",
+              "torch",
+              "torchvision",
+              "rembg",
+              "onnxruntime",
+              "trimesh",
+              "opencv-python-headless",
+              "scikit-learn",
+              "numpy",
+              "pillow",
+              "stripe",
+              "resend",
+              "pypdf",
+              "pywebpush",
+          ]
+
+          pinned = {}
+          for src in ("backend/requirements.txt", "backend/requirements-ml.txt", "deploy/Dockerfile.backend"):
+              sp = Path(src)
+              if not sp.exists():
+                  continue
+              for raw in sp.read_text(encoding="utf-8", errors="replace").splitlines():
+                  s = raw.strip()
+                  if not s or s.startswith("#"):
+                      continue
+                  for m in re.finditer(r"([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+-]+)", s):
+                      pinned.setdefault(m.group(1).lower(), (m.group(1), m.group(2)))
+
+          notes = {
+              "transformers": "Coupled with huggingface_hub (5.5.4 breaks on >=1.12)",
+              "huggingface_hub": "Coupled with transformers==5.5.4",
+              "torch": "Must use CPU wheel index in Dockerfile.backend",
+              "torchvision": "Must match CPU torch version",
+          }
+
+          lines.append("### PyPI Version Drift (Key Packages)")
+          lines.append("| Package | Current Pin | Latest PyPI | Status | Notes |")
+          lines.append("|---|---|---|---|---|")
+          for pkg in tracked:
+              key = pkg.lower()
+              disp_name, cur = pinned.get(key, (pkg, "—"))
+              latest = "error"
+              status = "unknown"
+              try:
+                  req = urllib.request.Request(
+                      f"https://pypi.org/pypi/{pkg}/json",
+                      headers={"User-Agent": "dressapp-weekly-audit"},
+                  )
+                  with urllib.request.urlopen(req, timeout=10) as resp:
+                      data = json.loads(resp.read().decode("utf-8"))
+                      latest = data["info"]["version"]
+                  if cur == "—":
+                      status = "unpinned"
+                  elif cur == latest:
+                      status = "up-to-date"
+                  else:
+                      status = "update available"
+              except Exception as exc:
+                  latest = f"lookup failed ({type(exc).__name__})"
+              lines.append(f"| `{disp_name}` | `{cur}` | `{latest}` | {status} | {notes.get(key, '')} |")
+
+          Path("report-python.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
+      - name: Upload Python Audit Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-python
+          path: report-python.md
+          retention-days: 14
+
+  js-ts-and-skills-audit:
+    name: JS/TS Workspaces & Agent Skills Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable Corepack (Yarn)
+        run: corepack enable
+
+      - name: Audit JS/TS Workspaces & Agent Skills
+        run: |
+          {
+            echo "## JS / TS Workspaces & Agent Skills Audit"
+            echo ""
+
+            for dir in apps/web apps/mobile chrome-extension; do
+              echo "### Workspace: \`$dir\`"
+              if [ ! -f "$dir/package.json" ]; then
+                echo "Missing \`$dir/package.json\`, skipped."
+                echo ""
+                continue
+              fi
+
+              echo "<details><summary>Outdated packages (\`yarn outdated\`)</summary>"
+              echo ""
+              echo '```text'
+              (cd "$dir" && yarn outdated --non-interactive 2>&1 || true) | head -n 120
+              echo '```'
+              echo "</details>"
+              echo ""
+
+              echo "<details><summary>Security advisories (\`yarn audit --level high\`)</summary>"
+              echo ""
+              echo '```text'
+              (cd "$dir" && yarn audit --level high --groups dependencies 2>&1 || true) | tail -n 80
+              echo '```'
+              echo "</details>"
+              echo ""
+            done
+
+            if [ -f "apps/android-twa/package.json" ]; then
+              echo "### Workspace: \`apps/android-twa\`"
+              echo "<details><summary>Outdated packages (\`npm outdated\`)</summary>"
+              echo ""
+              echo '```text'
+              (cd "apps/android-twa" && npm outdated 2>&1 || true) | head -n 60
+              echo '```'
+              echo "</details>"
+              echo ""
+            fi
+
+            echo "### External Agent Skills (\`skills-lock.json\`)"
+            echo '```text'
+            (npx --yes skills check 2>&1 || true) | head -n 100
+            echo '```'
+            echo ""
+          } > report-js.md
+
+      - name: Upload JS/TS & Skills Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-js
+          path: report-js.md
+          retention-days: 14
+
+  infra-and-trivy-audit:
+    name: Trivy Filesystem & Base Image Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Trivy Filesystem Scan (CRITICAL, HIGH)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'table'
+          output: 'trivy-fs.txt'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Trivy Scan — mongo:7
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'mongo:7'
+          format: 'table'
+          output: 'trivy-img-mongo.txt'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Trivy Scan — python:3.11-slim
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'python:3.11-slim'
+          format: 'table'
+          output: 'trivy-img-python.txt'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Trivy Scan — node:22-bookworm-slim
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'node:22-bookworm-slim'
+          format: 'table'
+          output: 'trivy-img-node.txt'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Trivy Scan — nginx:1.27-alpine
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'nginx:1.27-alpine'
+          format: 'table'
+          output: 'trivy-img-nginx.txt'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Trivy Scan — caddy:2-alpine
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'caddy:2-alpine'
+          format: 'table'
+          output: 'trivy-img-caddy.txt'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Compile Infrastructure Trivy Report
+        run: |
+          {
+            echo "## Infrastructure & Security Scan (Trivy CRITICAL/HIGH)"
+            echo ""
+            for pair in \
+              "Filesystem (repo):trivy-fs.txt" \
+              "Docker Base (mongo:7):trivy-img-mongo.txt" \
+              "Docker Base (python:3.11-slim):trivy-img-python.txt" \
+              "Docker Base (node:22-bookworm-slim):trivy-img-node.txt" \
+              "Docker Base (nginx:1.27-alpine):trivy-img-nginx.txt" \
+              "Docker Base (caddy:2-alpine):trivy-img-caddy.txt"
+            do
+              label="${pair%%:*}"
+              file="${pair##*:}"
+              echo "<details><summary>$label</summary>"
+              echo ""
+              echo '```text'
+              if [ -f "$file" ]; then
+                head -n 80 "$file"
+              else
+                echo "Report file missing."
+              fi
+              echo '```'
+              echo "</details>"
+              echo ""
+            done
+          } > report-infra.md
+
+      - name: Upload Infrastructure Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-infra
+          path: report-infra.md
+          retention-days: 14
+
+  publish-summary:
+    name: Publish Weekly Audit Summary & Issue
+    needs: [python-audit, js-ts-and-skills-audit, infra-and-trivy-audit]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Download Audit Reports
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: audit-reports
+
+      - name: Assemble Combined Audit Report
+        run: |
+          {
+            echo "# Weekly Evergreen Dependency & Security Audit"
+            echo ""
+            echo "- **Run Date (UTC):** $(date -u +'%Y-%m-%d %H:%M UTC')"
+            echo "- **Commit:** \`${{ github.sha }}\`"
+            echo "- **Inventory Reference:** \`docs/EVERGREEN_DEPENDENCIES.md\`"
+            echo "- **Workflow Run:** https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo ""
+
+            for part in \
+              audit-reports/report-python/report-python.md \
+              audit-reports/report-js/report-js.md \
+              audit-reports/report-infra/report-infra.md
+            do
+              if [ -f "$part" ]; then
+                cat "$part"
+                echo ""
+              fi
+            done
+
+            cat <<'MANUAL'
+          ## Manual Weekly Checks (Outside CI)
+
+          - [ ] **Hetzner VPS OS & Docker:** `wsl ssh root@178.105.144.142 "apt update -qq && apt list --upgradable && docker version --format '{{.Server.Version}}'"`
+          - [ ] **Expo SDK Health:** `cd apps/mobile && npx expo-doctor && npx expo install --check`
+          - [ ] **External AI Models:** Verify Google Gemini deprecation notices (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite-image`) & RunPod `flux.2-klein-4b`
+          - [ ] **Store & Extension Policies:** Check Google Play target API / Android SDK deadlines, Apple Xcode / iOS SDK deadlines, and Chrome Web Store Manifest V3 notices
+          MANUAL
+          } > weekly-dependency-audit-report.md
+
+          cat weekly-dependency-audit-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Combined Audit Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-dependency-audit-report
+          path: weekly-dependency-audit-report.md
+          retention-days: 30
+
+      - name: Create or Update Rolling Audit Issue
+        if: github.event_name == 'schedule' || inputs.open_issue != false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="Weekly Evergreen Dependency & Security Audit"
+          BODY_FILE="weekly-dependency-audit-issue.md"
+          python - <<'PY'
+          from pathlib import Path
+          content = Path("weekly-dependency-audit-report.md").read_text(encoding="utf-8", errors="replace")
+          limit = 58000
+          if len(content) > limit:
+              content = content[:limit] + "\n\n... *(truncated to fit GitHub issue size limit; download full `weekly-dependency-audit-report` workflow artifact)*\n"
+          Path("weekly-dependency-audit-issue.md").write_text(content, encoding="utf-8")
+          PY
+
+          ISSUE_NUM=$(gh issue list \
+            --repo "${{ github.repository }}" \
+            --state open \
+            --search "\"$TITLE\" in:title" \
+            --json number,title \
+            --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)
+
+          if [ -n "$ISSUE_NUM" ]; then
+            gh issue edit "$ISSUE_NUM" --repo "${{ github.repository }}" --body-file "$BODY_FILE"
+          else
+            gh issue create \
+              --repo "${{ github.repository }}" \
+              --title "$TITLE" \
+              --label "needs-triage" \
+              --body-file "$BODY_FILE" \
+            || gh issue create \
+              --repo "${{ github.repository }}" \
+              --title "$TITLE" \
+              --body-file "$BODY_FILE"
+          fi
