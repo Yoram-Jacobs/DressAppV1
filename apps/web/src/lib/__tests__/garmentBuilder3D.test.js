@@ -368,9 +368,27 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(flatCap.boundingBox.max.z).toBeLessThan(0.18); // shorter & tucked beneath crown (not a baseball visor)
     expect(flatCap.boundingBox.max.x - flatCap.boundingBox.min.x).toBeLessThan(0.185); // snug tailored fit
     expect(flatCap.boundingBox.min.y).toBeGreaterThan(1.65); // hugs occiput while staying above male eyes
+    expect(flatCap.boundingBox.max.y).toBeGreaterThan(1.778); // clears retracted male skull/hair without poke-through
+    expect(flatCap.boundingBox.max.y).toBeLessThan(1.800); // sleek low-profile ivy wedge (not a tall bowl)
     // Seamless 360° tweed texture: all triangles live in Group 0 (no harsh vertical ear seam)
     expect(flatCap.groups[0].count).toBeGreaterThan(0);
     expect(flatCap.groups[1].count).toBe(0);
+    // Elevated-front planar UVs stay strictly inside solid cap cloth so herringbone chevrons run seamlessly across apex
+    const fcUvAttr = flatCap.getAttribute('uv');
+    let fcMinU = Infinity, fcMaxU = -Infinity, fcMinV = Infinity, fcMaxV = -Infinity;
+    for (let i = 0; i < fcUvAttr.count; i++) {
+      fcMinU = Math.min(fcMinU, fcUvAttr.getX(i));
+      fcMaxU = Math.max(fcMaxU, fcUvAttr.getX(i));
+      fcMinV = Math.min(fcMinV, fcUvAttr.getY(i));
+      fcMaxV = Math.max(fcMaxV, fcUvAttr.getY(i));
+    }
+    expect(fcMinU).toBeGreaterThan(0.10);
+    expect(fcMaxU).toBeLessThan(0.90);
+    expect(fcMinV).toBeGreaterThanOrEqual(0.14);
+    expect(fcMaxV).toBeLessThanOrEqual(0.78);
+    const apexIdx = 18 * 33; // row v=1 center vertex
+    expect(fcUvAttr.getY(apexIdx)).toBeGreaterThan(0.42);
+    expect(fcUvAttr.getY(apexIdx)).toBeLessThan(0.68);
   });
 
   test('tucked male crew tee stays inside jeans waistband without false v-neck or scapula exposure', () => {

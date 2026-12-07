@@ -4771,31 +4771,42 @@ export function createRealisticHeadwearGeometry({
   const backIndices = [];
 
   if (kind === 'flat_cap') {
-    // Dedicated Ivy / Tweed Flat Cap (tailored British flat-cap silhouette):
-    // 1. Snug headband calibrated directly to avatar skull/hair contours (zero side/rear air gap).
-    // 2. Low-profile forward-sloping wedge crown whose front nose snaps flush onto the short curved peak
-    //    so only a subtle ~8-10 mm visor lip is visible at the front edge with zero separation.
+    // Dedicated British Ivy / Duckbill Flat Cap:
+    // 1. Snug occipital/brow headband hiding temple hair cleanly (zero brow hair poke or gap).
+    // 2. Classic sleek forward-canted teardrop wedge crown curving gently inward to a broad top
+    //    deck, tapering cleanly forward onto the curved stiff visor (matching flat-cap side profile).
+    // 3. Elevated-front planar (x, z - dy) UVs centered inside opaque cap cloth so tweed/herringbone
+    //    chevrons stay crisp across the top deck AND wrap naturally down the sides without stretching.
     const nyC = 18;
     const nxC = 32;
-    const fcCz = isMale ? 0.018 : 0.040;
-    const fcRx = isMale ? 0.0835 : 0.0855;
-    const fcRz = isMale ? 0.108 : 0.103;
-    const yBand = isMale ? 1.706 : 1.612;
-    const yCrownPeak = yBand + (isMale ? 0.107 : 0.095);
-    const [uCapMin, uCapMax] = sampleOpaqueUSpan(shellMask, 0.50, 'full');
+    const fcCz = isMale ? 0.019 : 0.041;
+    const fcRx = isMale ? 0.0840 : 0.0825;
+    const fcRz = isMale ? 0.105 : 0.101;
+    const yBand = isMale ? 1.696 : 1.606;
+    const crownRise = isMale ? 0.089 : 0.082;
+
+    const [uMinMid, uMaxMid] = sampleOpaqueUSpan(shellMask, 0.45, 'full');
+    const [uMinTop, uMaxTop] = sampleOpaqueUSpan(shellMask, 0.65, 'full');
+    const uSafeMin = Math.max(uMinMid, uMinTop);
+    const uSafeMax = Math.min(uMaxMid, uMaxTop);
+    const hasSafeSpan = uSafeMax - uSafeMin > 0.20;
+    const uCapMin = hasSafeSpan ? uSafeMin : uMinMid;
+    const uCapMax = hasSafeSpan ? uSafeMax : uMaxMid;
     const uCapCenter = (uCapMin + uCapMax) * 0.5;
-    const uCapHalf = Math.min(0.36, (uCapMax - uCapMin) * 0.45);
+    const uEll = Math.min(0.32, Math.max(0.14, (uCapMax - uCapMin) * 0.44));
+    const vCapCenter = 0.49;
+    const vEll = 0.26;
 
     for (let i = 0; i <= nyC; i++) {
-      const v = i / nyC; // 0 = snug headband rim, 1 = crown top center
+      const v = i / nyC; // 0 = snug headband rim, 1 = broad flat deck center
       const sinV = Math.sin(v * Math.PI * 0.5);
       const cosV = Math.cos(v * Math.PI * 0.5);
-      // Sleek low flat-cap deck that clears hair crown without looking oversized
-      const deckH = Math.pow(sinV, 0.66) * (yCrownPeak - yBand);
-      const midSwell = Math.sin(v * Math.PI);
-      // Headband at v=0 hugs skull tightly (scale 1.0); subtle tailored ivy swell in mid-crown
-      const rxRing = v === 1 ? 0 : fcRx * (cosV + midSwell * 0.075);
-      const rzRing = v === 1 ? 0 : fcRz * (cosV + midSwell * 0.055);
+      // Rounded-flat crown deck clearing retracted skull & hair cleanly while sloping cleanly from sides
+      const deckH = Math.pow(sinV, 0.42) * crownRise;
+      // Gently tapered ivy dome: snug skull band -> slight lower cheek curve -> smoothly tapered top
+      const midSwell = Math.sin(Math.pow(v, 0.85) * Math.PI);
+      const rxRing = v === 1 ? 0 : fcRx * (0.98 * Math.pow(cosV, 0.88) + midSwell * 0.075);
+      const rzRing = v === 1 ? 0 : fcRz * (Math.pow(cosV, 0.84) + midSwell * 0.045);
 
       for (let j = 0; j <= nxC; j++) {
         const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
@@ -4804,26 +4815,34 @@ export function createRealisticHeadwearGeometry({
         const frontW = Math.max(0, cosT);
         const backW = Math.max(0, -cosT);
 
-        // Rear band hugs smoothly down around the occiput (-2.2 cm) flush against hair
-        const yBandContour = -0.022 * Math.pow(backW, 1.3) - 0.004 * Math.pow(frontW, 1.5);
+        // Rear band hugs occiput (-2.1 cm), front brow clears upper forehead corners & sits flush on visor root
+        const yBandContour = -0.021 * Math.pow(backW, 1.3) - 0.004 * Math.pow(frontW, 1.2);
         const backHugInset = -0.002 * Math.pow(backW, 1.4) * (1 - v);
-        // Forward wedge slope: rounded back sloping smoothly down into the snapped-over front edge
-        const slopeDrop = -0.014 * Math.pow(frontW, 1.15) * Math.sin(v * Math.PI) * (1 - 0.55 * v);
-        // Snapped-down front nose sweeps forward directly onto the top of the short peak (zero gap!)
-        const noseCurve = Math.sin(Math.pow(v, 0.42) * Math.PI);
-        const zForwardPull = 0.036 * Math.pow(frontW, 1.35) * noseCurve;
-        // Front edge pulls down slightly at low v (v=0.05..0.35) so it seals flush onto the visor top
-        const frontSealDrop = -0.008 * Math.pow(frontW, 1.4) * Math.sin(clamp(v / 0.45, 0, 1) * Math.PI);
-        const frontTaperX = 1.0 - 0.12 * Math.pow(frontW, 1.5) * (1 - v * 0.4);
+        // Classic British wedge slope fading smoothly to 0 at v=1 via cosV (zero apex bump!)
+        const wedgeCant = (-0.017 * Math.pow(frontW, 1.15) + 0.005 * Math.pow(backW, 1.2)) * Math.sin(v * Math.PI) * cosV;
+        // Forward-extended crown apron + brow root clearance ahead of forehead corners (z ~ 0.118 at +-30deg)
+        const browClearZ = 0.015 * Math.pow(frontW, 1.05) * Math.pow(1 - v, 0.7);
+        const noseCurve = Math.sin(Math.pow(v, 0.45) * Math.PI);
+        const zForwardPull = browClearZ + 0.026 * Math.pow(frontW, 1.35) * noseCurve * (1 - 0.25 * v);
+        const frontSealDrop = -0.006 * Math.pow(frontW, 1.4) * Math.sin(clamp(v / 0.40, 0, 1) * Math.PI) * cosV;
+        const frontTaperX = 1.0 - (0.04 + 0.10 * Math.pow(v, 0.6)) * Math.pow(frontW, 1.4);
 
         const x = rxRing * frontTaperX * sinT;
         const z = fcCz + rzRing * cosT + zForwardPull + backHugInset;
-        const y = yBand + yBandContour * (1 - Math.pow(v, 0.85)) + deckH + slopeDrop + frontSealDrop;
+        const y = yBand + yBandContour * (1 - Math.pow(v, 0.85)) + deckH + wedgeCant + frontSealDrop;
 
         verts.push(x, y, z);
         deformWeights.push(0.0);
-        const uTex = clamp(uCapCenter + uCapHalf * (cosT * 0.55 + sinT * 0.35) * (1 - v * 0.25), uCapMin, uCapMax);
-        const vTex = clamp(0.26 + v * 0.52 - frontW * 0.08, 0.14, 0.86);
+
+        // Elevated-front orthographic UVs (x, z vs height) keep top & side herringbone crisp without vertical streaking
+        const nxPlanar = clamp(x / (fcRx * 1.06), -1, 1);
+        const nzTilted = clamp(
+          ((z - fcCz) / (fcRz * 1.15)) * 0.64 - (((y - yBand) / crownRise) - 0.45) * 0.48,
+          -1,
+          1,
+        );
+        const uTex = clamp(uCapCenter + nxPlanar * uEll, uCapMin + 0.02, uCapMax - 0.02);
+        const vTex = clamp(vCapCenter - nzTilted * vEll, 0.20, 0.78);
         uvs.push(uTex, vTex);
       }
     }
@@ -4837,33 +4856,33 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // 2. Short Integrated Stiff Peak (snapped directly beneath the front crown edge — only ~8-10mm rim visible)
-    const billLen = isMale ? 0.041 : 0.037;
-    const billThick = 0.0045;
-    const nyB = 5;
-    const nxB = 20;
+    // 2. Integrated Stiff Curved Peak seated strictly inside & beneath front crown rim (zero pinhole gap)
+    const peakLen = isMale ? 0.062 : 0.056;
+    const billThick = 0.0046;
+    const nyB = 6;
+    const nxB = 22;
     const buildPeakLayer = (yOff, flip) => {
       const startIdx = verts.length / 3;
       for (let i = 0; i <= nyB; i++) {
-        const vb = i / nyB; // 0 = forehead root inside crown, 1 = subtle front peak lip
-        const edgeRound = Math.sin(vb * Math.PI);
+        const vb = i / nyB; // 0 = anchored deep inside forehead band, 1 = curved front peak tip
+        const edgeRound = Math.max(0.45, Math.sin(vb * Math.PI));
         for (let j = 0; j <= nxB; j++) {
           const ub = j / nxB;
           const uCentered = (ub - 0.5) * 2; // -1 .. +1
-          const theta = uCentered * 0.36 * Math.PI;
+          const theta = uCentered * 0.42 * Math.PI;
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
-          const crescent = Math.pow(Math.max(0, Math.cos(uCentered * Math.PI * 0.5)), 1.35);
-          const extendR = vb * billLen * crescent;
-          const x = (fcRx * 0.96 + extendR * 0.15) * sinT;
-          const z = fcCz + (fcRz * 0.99 + extendR) * cosT;
-          // Follows the exact bottom line of the snapped-down crown nose (zero vertical gap!)
-          const yCenter = yBand - 0.004 * cosT - vb * (0.006 * crescent);
-          const y = yCenter + yOff * (0.25 + 0.75 * edgeRound) * Math.max(0.25, crescent);
+          const crescent = Math.pow(Math.max(0, Math.cos(uCentered * Math.PI * 0.5)), 1.25);
+          const extendR = vb * peakLen * crescent;
+          const x = (fcRx * 0.92 + extendR * 0.14) * sinT;
+          const z = fcCz + (fcRz * 0.85 + extendR) * cosT;
+          const yCenter = yBand + 0.002 * (1 - vb) - 0.003 * cosT - vb * (0.009 * crescent);
+          const y = yCenter + yOff * edgeRound * Math.max(0.30, crescent);
           verts.push(x, y, z);
           deformWeights.push(0.0);
-          const uTex = clamp(uCapCenter + uCapHalf * (0.25 + (ub - 0.5) * 0.60), uCapMin, uCapMax);
-          const vTex = clamp(0.24 - vb * 0.08, 0.14, 0.80);
+          const nxPeak = clamp(x / (fcRx * 1.06), -1, 1);
+          const uTex = clamp(uCapCenter + nxPeak * uEll * 0.92, uCapMin + 0.02, uCapMax - 0.02);
+          const vTex = clamp(0.22 - vb * 0.06, 0.14, 0.30);
           uvs.push(uTex, vTex);
         }
       }

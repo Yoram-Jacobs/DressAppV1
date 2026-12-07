@@ -5357,7 +5357,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     }
     const alreadyCutout = borderTotal > 0 && (transparentBorderCount / borderTotal) > 0.25;
 
-    // Detect solid/white background from 4 image corners only when not already a transparent cutout
+    // Detect solid studio background from 4 image corners only when not already a transparent cutout
     const cornerOffsets = [
       (2 * w + 2) * 4,
       (2 * w + (w - 3)) * 4,
@@ -5365,28 +5365,60 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       ((h - 3) * w + (w - 3)) * 4,
     ];
     let crSum = 0, cgSum = 0, cbSum = 0, cCount = 0;
+    const cornerSamples = [];
     for (const off of cornerOffsets) {
       if (off >= 0 && off < data.length - 4 && data[off + 3] > 40) {
-        crSum += data[off];
-        cgSum += data[off + 1];
-        cbSum += data[off + 2];
+        const cr = data[off], cg = data[off + 1], cb = data[off + 2];
+        crSum += cr;
+        cgSum += cg;
+        cbSum += cb;
         cCount++;
+        cornerSamples.push([cr, cg, cb]);
       }
     }
+    let isNeutralStudioBg = false;
     if (cCount > 0 && !alreadyCutout) {
       bgR = crSum / cCount;
       bgG = cgSum / cCount;
       bgB = cbSum / cCount;
       isLightBg = bgR > 220 && bgG > 220 && bgB > 220;
+      if (!isLightBg && cCount >= 3) {
+        let maxCornerDist = 0;
+        let maxCornerChroma = 0;
+        for (const [cr, cg, cb] of cornerSamples) {
+          const d = Math.hypot(cr - bgR, cg - bgG, cb - bgB);
+          if (d > maxCornerDist) maxCornerDist = d;
+          const chroma = Math.max(cr, cg, cb) - Math.min(cr, cg, cb);
+          if (chroma > maxCornerChroma) maxCornerChroma = chroma;
+        }
+        const bgChroma = Math.max(bgR, bgG, bgB) - Math.min(bgR, bgG, bgB);
+        // Uniform neutral light-grey studio wall (e.g. [180..220]) — remove only when all corners agree
+        isNeutralStudioBg = bgR >= 178 && bgG >= 178 && bgB >= 178
+          && bgChroma <= 16
+          && maxCornerChroma <= 20
+          && maxCornerDist <= 55;
+      }
     }
 
     // Background mask: fully transparent pixels are always background; near-white
-    // catalog backdrop is only background when it is connected to the image border
-    // and closely matches the studio backdrop (so cream/white zebra stripes or white shirts stay intact).
+    // (or uniform neutral light-grey studio wall) catalog backdrop is only background when
+    // connected to the image border and closely matching the studio backdrop (so cream/white
+    // zebra stripes, light shirts, or grey garments stay intact).
     const isLightPixel = (o) => {
       const r = data[o], g = data[o + 1], b = data[o + 2];
       if (Math.hypot(r - bgR, g - bgG, b - bgB) < 22 && r > 238 && g > 238 && b > 238) return true;
       return r > 246 && g > 246 && b > 246;
+    };
+    const isNeutralStudioPixel = (o, parentO) => {
+      const r = data[o], g = data[o + 1], b = data[o + 2];
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+      if (chroma > 22 || r < 168 || g < 168 || b < 168) return false;
+      if (Math.hypot(r - bgR, g - bgG, b - bgB) > 38) return false;
+      if (parentO >= 0) {
+        const pr = data[parentO], pg = data[parentO + 1], pb = data[parentO + 2];
+        if (Math.hypot(r - pr, g - pg, b - pb) > 16) return false;
+      }
+      return true;
     };
     healCutoutDetailNotches(data, w, h);
     bgMask = new Uint8Array(w * h);
@@ -5414,6 +5446,34 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
         if (x < w - 1) push(p + 1);
         if (y > 0) push(p - w);
         if (y < h - 1) push(p + w);
+      }
+    } else if (isNeutralStudioBg) {
+      const preFloodMask = new Uint8Array(bgMask);
+      const stack = new Int32Array(w * h);
+      let sp = 0;
+      let floodedCount = 0;
+      const pushNeutral = (p, parentP) => {
+        if (!bgMask[p] && isNeutralStudioPixel(p * 4, parentP >= 0 ? parentP * 4 : -1)) {
+          bgMask[p] = 1;
+          stack[sp++] = p;
+          floodedCount++;
+        }
+      };
+      for (let x = 0; x < w; x++) { pushNeutral(x, -1); pushNeutral((h - 1) * w + x, -1); }
+      for (let y = 0; y < h; y++) { pushNeutral(y * w, -1); pushNeutral(y * w + (w - 1), -1); }
+      while (sp > 0) {
+        const p = stack[--sp];
+        const x = p % w;
+        const y = (p - x) / w;
+        if (x > 0) pushNeutral(p - 1, p);
+        if (x < w - 1) pushNeutral(p + 1, p);
+        if (y > 0) pushNeutral(p - w, p);
+        if (y < h - 1) pushNeutral(p + w, p);
+      }
+      // Safety guard: revert if flood fill captured almost nothing or ate a light-grey garment
+      const totalPx = w * h;
+      if (floodedCount < totalPx * 0.10 || floodedCount > totalPx * 0.92) {
+        bgMask.set(preFloodMask);
       }
     }
 
