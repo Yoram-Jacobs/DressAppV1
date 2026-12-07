@@ -2727,13 +2727,15 @@ const RE_HW_TRAPPER = /(?:^|[^\p{L}\p{N}])(?:trapper|ushanka|aviator\s*hat|bombe
 const RE_HW_LEGIONNAIRE = /(?:^|[^\p{L}\p{N}])(?:legionnaire|sahara|saharienne|neck\s*flap|sun\s*flap|flap\s*cap|kepi|לגיונר|ליגיונר|מגן\s*עורף)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BEANIE = /(?:^|[^\p{L}\p{N}])(?:beanies?|skullcaps?|toques?|tuques?|watch\s*caps?|knit\s*caps?|pom\s*hats?|bobble\s*hats?|כובע\s*צמר|כובע\s*גרב)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_COWBOY = /(?:^|[^\p{L}\p{N}])(?:cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|קאובוי)(?=$|[^\p{L}\p{N}])/iu;
-const RE_HW_FLAT_CAP = /(?:^|[^\p{L}\p{N}])(?:flat\s*cap|newsboy|gatsby|cabbie|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|קסקט)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_NEWSBOY = /(?:^|[^\p{L}\p{N}])(?:newsboy|baker\s*boy|bakerboy|gatsby|cabbie|8-panel|eight\s*panel|applejack|poorboy|peaky|כובע\s*(?:ניוזבוי|גטסבי)|gavroche|ballonmütze|восьмиклинка|报童帽|八角帽|キャスケット|뉴스보이캡)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_FLAT_CAP = /(?:^|[^\p{L}\p{N}])(?:flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|tweed\s*cap|קסקט)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BRIMMED = /(?:^|[^\p{L}\p{N}])(?:fedoras?|trilby|panama|bowler|derby|boater|bucket|sun\s*hat|sunhat|straw\s*hat|floppy|beach\s*hat|cloche|sombrero|פדורה|מגבעת|קלוש|כובע\s*(?:שמש|קש|טמבל))(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BASEBALL_CAP = /(?:^|[^\p{L}\p{N}])(?:baseball|snapback|trucker|dad\s*hat|strapback|fitted\s*cap|visor|sports?\s*cap|tennis\s*cap|running\s*cap|golf\s*cap|caps?|כובע\s*מצחייה|מצחייה)(?=$|[^\p{L}\p{N}])/iu;
 
 const HEADWEAR_SPEC = {
   baseball_cap: { wFactor: 1.14, topFrac: -0.21, maxBotFrac: 0.365, targetCrownFrac: 0.42 },
   flat_cap:     { wFactor: 1.10, topFrac: -0.17, maxBotFrac: 0.35,  targetCrownFrac: 0.38 },
+  newsboy:      { wFactor: 1.14, topFrac: -0.20, maxBotFrac: 0.36,  targetCrownFrac: 0.42 },
   beanie:       { wFactor: 1.07, topFrac: -0.22, maxBotFrac: 0.28,  targetCrownFrac: 0.46 },
   kippah:       { wFactor: 0.66, topFrac: -0.12, maxBotFrac: 0.10,  targetCrownFrac: 0.22 },
   beret:        { wFactor: 1.24, topFrac: -0.20, maxBotFrac: 0.25,  targetCrownFrac: 0.42 },
@@ -2764,6 +2766,7 @@ export function classifyHeadwear2D(garment = {}) {
     if (RE_HW_LEGIONNAIRE.test(t)) return 'legionnaire';
     if (RE_HW_BEANIE.test(t)) return 'beanie';
     if (RE_HW_COWBOY.test(t)) return 'cowboy';
+    if (RE_HW_NEWSBOY.test(t)) return 'newsboy';
     if (RE_HW_FLAT_CAP.test(t)) return 'flat_cap';
     if (RE_HW_BRIMMED.test(t)) return 'fedora';
     return null;

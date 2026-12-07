@@ -456,9 +456,17 @@ export const RE_HAT_LEGIONNAIRE = buildUnicodeTermRegex([
   'кепка с защитой шеи', 'сахарка', '防晒护颈帽', '护颈帽', '护颈遮阳帽', 'たれ付き帽子', '日除け帽子', 'フラップキャップ', '플랩캡', '목가리개 모자',
 ]);
 
+export const RE_HAT_NEWSBOY = buildUnicodeTermRegex([
+  'newsboy', 'newsboy cap', 'newsboy hat', 'baker boy', 'bakerboy', 'gatsby', 'gatsby cap',
+  'cabbie', 'cabbie cap', '8-panel', 'eight panel', 'applejack', 'poorboy', 'peaky', 'peaky blinders',
+  'כובע ניוזבוי', 'כובע גטסבי', 'כובע קסקט נפוח',
+  'casquette gavroche', 'gavroche', 'ballonmütze', 'gorra gavroche', 'coppola otto spicchi',
+  'кепка-восьмиклинка', 'восьмиклинка', '报童帽', '八角帽', 'キャスケット', '뉴스보이캡', '팔각모',
+]);
+
 export const RE_HAT_FLAT_CAP = buildUnicodeTermRegex([
   'flat cap', 'flat-cap', 'flatcap', 'ivy cap', 'driver cap', 'driving cap',
-  'newsboy', 'gatsby', 'cabbie', 'scally', 'duckbill', 'baker boy', 'peaky', 'tweed cap',
+  'scally', 'duckbill', 'tweed cap',
   'קסקט', 'כובע קסקט', 'כובע נהג', 'כובע שטוח', 'כובע טוויד',
   'schiebermütze', 'casquette plate', 'gorra plana', 'coppola', 'кепка плоская',
   'ハンチング', '鸭舌帽', '헌팅캡',
@@ -4780,6 +4788,7 @@ export function createRealisticHeadwearGeometry({
     if (hasUnicodeTerm(txt, RE_HAT_LEGIONNAIRE)) return 'legionnaire';
     if (hasUnicodeTerm(txt, RE_HAT_BEANIE)) return 'beanie';
     if (hasUnicodeTerm(txt, RE_HAT_COWBOY)) return 'cowboy';
+    if (hasUnicodeTerm(txt, RE_HAT_NEWSBOY)) return 'newsboy';
     if (hasUnicodeTerm(txt, RE_HAT_FLAT_CAP)) return 'flat_cap';
     if (hasUnicodeTerm(txt, RE_HAT_BRIMMED)) return 'fedora';
     if (hasUnicodeTerm(txt, RE_HAT_CAP_EXPLICIT)) return 'baseball_cap';
@@ -4833,13 +4842,106 @@ export function createRealisticHeadwearGeometry({
   const frontIndices = [];
   const backIndices = [];
 
+  const analyzeHeadwearMask = (mask) => {
+    const res = { vCrownBot: 0.04, vCrownTop: 0.94, hasTopKnob: false, hasSplitBraids: false };
+    const rows = mask?.runsByRow;
+    if (!Array.isArray(rows) || rows.length < 6) return res;
+    const nx = Math.max(1, mask.nx || 40);
+    const lastIdx = rows.length - 1;
+    const rowStats = new Array(rows.length);
+    let peakRunW = 0;
+    for (let r = 0; r <= lastIdx; r++) {
+      const v = 1 - r / lastIdx;
+      const runs = (rows[r] || [])
+        .map(([a, b]) => [clamp(a / nx, 0, 1), clamp(b / nx, 0, 1)])
+        .filter(([a, b]) => b - a >= 0.02);
+      let maxRunW = 0;
+      let widestRun = null;
+      for (const run of runs) {
+        const rw = run[1] - run[0];
+        if (rw > maxRunW) { maxRunW = rw; widestRun = run; }
+      }
+      let hasSplitGap = false;
+      let leftRun = null;
+      let rightRun = null;
+      if (runs.length >= 2) {
+        for (let k = 0; k < runs.length - 1; k++) {
+          if (runs[k + 1][0] - runs[k][1] >= 0.18) {
+            hasSplitGap = true;
+            leftRun = runs[0];
+            rightRun = runs[runs.length - 1];
+            break;
+          }
+        }
+      }
+      if (maxRunW > peakRunW) peakRunW = maxRunW;
+      rowStats[r] = { v, runs, maxRunW, widestRun, hasSplitGap, leftRun, rightRun };
+    }
+    if (peakRunW <= 0.10) return res;
+
+    let vBot = 0.04;
+    for (let r = lastIdx; r >= 0; r--) {
+      if (rowStats[r].maxRunW >= 0.55 * peakRunW) {
+        vBot = rowStats[r].v;
+        break;
+      }
+    }
+    let vTop = 0.94;
+    for (let r = 0; r <= lastIdx; r++) {
+      if (rowStats[r].maxRunW >= 0.42 * peakRunW) {
+        vTop = rowStats[r].v;
+        break;
+      }
+    }
+    if (vTop - vBot < 0.22) {
+      vBot = 0.04;
+      vTop = 0.94;
+    }
+
+    let hasTopKnob = false;
+    if (vTop <= 0.88) {
+      for (let r = 0; r <= lastIdx; r++) {
+        const st = rowStats[r];
+        if (st.v > vTop + 0.01 && st.maxRunW > 0 && st.maxRunW < 0.40 * peakRunW && st.widestRun) {
+          const mid = (st.widestRun[0] + st.widestRun[1]) * 0.5;
+          if (Math.abs(mid - 0.5) <= 0.24) {
+            hasTopKnob = true;
+            break;
+          }
+        }
+      }
+    }
+
+    let hasSplitBraids = false;
+    if (vBot >= 0.20) {
+      for (let r = 0; r <= lastIdx; r++) {
+        const st = rowStats[r];
+        if (st.v < vBot - 0.01 && st.hasSplitGap && st.leftRun && st.rightRun) {
+          if (st.leftRun[0] < 0.44 && st.rightRun[1] > 0.56) {
+            hasSplitBraids = true;
+            break;
+          }
+        }
+      }
+    }
+
+    return { vCrownBot: vBot, vCrownTop: vTop, hasTopKnob, hasSplitBraids };
+  };
+
+  const maskInfo = analyzeHeadwearMask(shellMask);
+  const clampUVToOpaqueRow = (u, v, inset = 0.03) => {
+    const [uMinR, uMaxR] = sampleOpaqueUSpan(shellMask, v, 'full');
+    if (uMaxR - uMinR <= inset * 2.2) return clamp(u, 0.18, 0.82);
+    return clamp(u, uMinR + inset, uMaxR - inset);
+  };
+
   if (kind === 'flat_cap') {
     // Dedicated British Ivy / Duckbill Flat Cap:
     // 1. Snug occipital/brow headband hiding temple hair cleanly (zero brow hair poke or gap).
     // 2. Classic sleek forward-canted teardrop wedge crown curving gently inward to a broad top
     //    deck, tapering cleanly forward onto the curved stiff visor (matching flat-cap side profile).
-    // 3. Elevated-front planar (x, z - dy) UVs centered inside opaque cap cloth so tweed/herringbone
-    //    chevrons stay crisp across the top deck AND wrap naturally down the sides without stretching.
+    // 3. Elevated-front planar (x, z - dy) UVs strictly clamped inside opaque cloth bounds
+    //    [vClothMin..vClothMax] and clampUVToOpaqueRow so shadow/arch background never leaks in.
     const nyC = 18;
     const nxC = 32;
     const fcCz = isMale ? 0.019 : 0.041;
@@ -4848,17 +4950,20 @@ export function createRealisticHeadwearGeometry({
     const yBand = isMale ? 1.696 : 1.606;
     const crownRise = isMale ? 0.089 : 0.082;
 
-    const [uMinMid, uMaxMid] = sampleOpaqueUSpan(shellMask, 0.45, 'full');
-    const [uMinTop, uMaxTop] = sampleOpaqueUSpan(shellMask, 0.65, 'full');
+    const clothSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
+    const vClothMin = clamp(maskInfo.vCrownBot + 0.10 * clothSpan, 0.14, 0.45);
+    const vClothMax = clamp(maskInfo.vCrownTop - 0.08 * clothSpan, 0.62, 0.88);
+    const [uMinMid, uMaxMid] = sampleOpaqueUSpan(shellMask, (vClothMin + vClothMax) * 0.5, 'full');
+    const [uMinTop, uMaxTop] = sampleOpaqueUSpan(shellMask, clamp(vClothMax - 0.06, 0.25, 0.85), 'full');
     const uSafeMin = Math.max(uMinMid, uMinTop);
     const uSafeMax = Math.min(uMaxMid, uMaxTop);
     const hasSafeSpan = uSafeMax - uSafeMin > 0.20;
     const uCapMin = hasSafeSpan ? uSafeMin : uMinMid;
     const uCapMax = hasSafeSpan ? uSafeMax : uMaxMid;
     const uCapCenter = (uCapMin + uCapMax) * 0.5;
-    const uEll = Math.min(0.32, Math.max(0.14, (uCapMax - uCapMin) * 0.44));
-    const vCapCenter = 0.49;
-    const vEll = 0.26;
+    const uEll = Math.min(0.30, Math.max(0.14, (uCapMax - uCapMin) * 0.42));
+    const vCapCenter = (vClothMin + vClothMax) * 0.5;
+    const vEll = Math.min(0.24, Math.max(0.10, (vClothMax - vClothMin) * 0.46));
 
     for (let i = 0; i <= nyC; i++) {
       const v = i / nyC; // 0 = snug headband rim, 1 = broad flat deck center
@@ -4897,15 +5002,15 @@ export function createRealisticHeadwearGeometry({
         verts.push(x, y, z);
         deformWeights.push(0.0);
 
-        // Elevated-front orthographic UVs (x, z vs height) keep top & side herringbone crisp without vertical streaking
+        // Elevated-front orthographic UVs (x, z vs height) clamped strictly inside opaque crown cloth
         const nxPlanar = clamp(x / (fcRx * 1.06), -1, 1);
         const nzTilted = clamp(
           ((z - fcCz) / (fcRz * 1.15)) * 0.64 - (((y - yBand) / crownRise) - 0.45) * 0.48,
           -1,
           1,
         );
-        const uTex = clamp(uCapCenter + nxPlanar * uEll, uCapMin + 0.02, uCapMax - 0.02);
-        const vTex = clamp(vCapCenter - nzTilted * vEll, 0.20, 0.78);
+        const vTex = clamp(vCapCenter - nzTilted * vEll, vClothMin, vClothMax);
+        const uTex = clampUVToOpaqueRow(uCapCenter + nxPlanar * uEll, vTex, 0.04);
         uvs.push(uTex, vTex);
       }
     }
@@ -4924,6 +5029,8 @@ export function createRealisticHeadwearGeometry({
     const billThick = 0.0046;
     const nyB = 6;
     const nxB = 22;
+    const vPeakMin = clamp(vClothMin + 0.04 * clothSpan, vClothMin, vClothMax - 0.08);
+    const vPeakMax = clamp(vClothMin + 0.22 * clothSpan, vPeakMin + 0.04, vClothMax);
     const buildPeakLayer = (yOff, flip) => {
       const startIdx = verts.length / 3;
       for (let i = 0; i <= nyB; i++) {
@@ -4944,8 +5051,8 @@ export function createRealisticHeadwearGeometry({
           verts.push(x, y, z);
           deformWeights.push(0.0);
           const nxPeak = clamp(x / (fcRx * 1.06), -1, 1);
-          const uTex = clamp(uCapCenter + nxPeak * uEll * 0.92, uCapMin + 0.02, uCapMax - 0.02);
-          const vTex = clamp(0.22 - vb * 0.06, 0.14, 0.30);
+          const vTex = clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax);
+          const uTex = clampUVToOpaqueRow(uCapCenter + nxPeak * uEll * 0.90, vTex, 0.04);
           uvs.push(uTex, vTex);
         }
       }
@@ -4970,6 +5077,189 @@ export function createRealisticHeadwearGeometry({
       const b0 = botPeakIdx + rimRowOff + j;
       const b1 = b0 + 1;
       frontIndices.push(t0, b0, t1, t1, b0, b1);
+    }
+  } else if (kind === 'newsboy') {
+    // Dedicated 8-Panel Newsboy / Gatsby / Baker Boy Cap:
+    // 1. Snug occipital/brow headband clearing forehead corners cleanly.
+    // 2. Fuller bloused 8-panel crown with subtle panel lobe puff and forward overhang over the visor.
+    // 3. Integrated stiff curved peak seated inside and beneath the bloused front crown rim.
+    // 4. Classic 3D fabric-covered button at the crown apex (0, yBand + crownRise, nbCz).
+    const nyC = 18;
+    const nxC = 32;
+    const nbCz = isMale ? 0.019 : 0.041;
+    const nbRx = isMale ? 0.091 : 0.088;
+    const nbRz = isMale ? 0.111 : 0.106;
+    const yBand = isMale ? 1.696 : 1.606;
+    const crownRise = isMale ? 0.098 : 0.090;
+
+    const clothSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
+    const vClothMin = clamp(maskInfo.vCrownBot + 0.10 * clothSpan, 0.14, 0.45);
+    const vClothMax = clamp(maskInfo.vCrownTop - 0.08 * clothSpan, 0.62, 0.88);
+    const [uMinMid, uMaxMid] = sampleOpaqueUSpan(shellMask, (vClothMin + vClothMax) * 0.5, 'full');
+    const [uMinTop, uMaxTop] = sampleOpaqueUSpan(shellMask, clamp(vClothMax - 0.06, 0.25, 0.85), 'full');
+    const uSafeMin = Math.max(uMinMid, uMinTop);
+    const uSafeMax = Math.min(uMaxMid, uMaxTop);
+    const hasSafeSpan = uSafeMax - uSafeMin > 0.20;
+    const uCapMin = hasSafeSpan ? uSafeMin : uMinMid;
+    const uCapMax = hasSafeSpan ? uSafeMax : uMaxMid;
+    const uCapCenter = (uCapMin + uCapMax) * 0.5;
+    const uEll = Math.min(0.30, Math.max(0.14, (uCapMax - uCapMin) * 0.42));
+    const vCapCenter = (vClothMin + vClothMax) * 0.5;
+    const vEll = Math.min(0.24, Math.max(0.10, (vClothMax - vClothMin) * 0.46));
+
+    for (let i = 0; i <= nyC; i++) {
+      const v = i / nyC;
+      const sinV = Math.sin(v * Math.PI * 0.5);
+      const cosV = Math.cos(v * Math.PI * 0.5);
+      const deckH = Math.pow(sinV, 0.50) * crownRise;
+      const midSwell = Math.sin(Math.pow(v, 0.82) * Math.PI);
+      const rxBaseRing = v === 1 ? 0 : nbRx * (0.94 * Math.pow(cosV, 0.78) + midSwell * 0.16);
+      const rzBaseRing = v === 1 ? 0 : nbRz * (0.96 * Math.pow(cosV, 0.76) + midSwell * 0.12);
+
+      for (let j = 0; j <= nxC; j++) {
+        const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const frontW = Math.max(0, cosT);
+        const backW = Math.max(0, -cosT);
+
+        // Subtle 8-panel bloused lobes fading to 0 at headband (v=0) and button apex (v=1)
+        const panelPuff = 0.0028 * Math.abs(Math.sin(4 * theta)) * Math.sin(v * Math.PI) * cosV;
+        const rxRing = v === 1 ? 0 : rxBaseRing + panelPuff;
+        const rzRing = v === 1 ? 0 : rzBaseRing + panelPuff;
+
+        const yBandContour = -0.021 * Math.pow(backW, 1.3) - 0.004 * Math.pow(frontW, 1.2);
+        const backHugInset = -0.002 * Math.pow(backW, 1.4) * (1 - v);
+        // Classic forward-bloused newsboy overhang over the stiff peak
+        const browClearZ = 0.014 * Math.pow(frontW, 1.05) * Math.pow(1 - v, 0.7);
+        const overhangCurve = Math.sin(Math.pow(v, 0.55) * Math.PI);
+        const zForwardPull = browClearZ + 0.024 * Math.pow(frontW, 1.25) * overhangCurve * (1 - 0.30 * v);
+        const frontDrop = -0.008 * Math.pow(frontW, 1.3) * Math.sin(v * Math.PI) * cosV;
+        const frontTaperX = 1.0 - 0.04 * Math.pow(v, 0.6) * Math.pow(frontW, 1.4);
+
+        const x = rxRing * frontTaperX * sinT;
+        const z = nbCz + rzRing * cosT + zForwardPull + backHugInset;
+        const y = yBand + yBandContour * (1 - Math.pow(v, 0.85)) + deckH + frontDrop;
+
+        verts.push(x, y, z);
+        deformWeights.push(0.0);
+
+        const nxPlanar = clamp(x / (nbRx * 1.12), -1, 1);
+        const nzTilted = clamp(
+          ((z - nbCz) / (nbRz * 1.18)) * 0.64 - (((y - yBand) / crownRise) - 0.45) * 0.48,
+          -1,
+          1,
+        );
+        const vTex = clamp(vCapCenter - nzTilted * vEll, vClothMin, vClothMax);
+        const uTex = clampUVToOpaqueRow(uCapCenter + nxPlanar * uEll, vTex, 0.04);
+        uvs.push(uTex, vTex);
+      }
+    }
+    for (let i = 0; i < nyC; i++) {
+      for (let j = 0; j < nxC; j++) {
+        const a = i * (nxC + 1) + j;
+        const b = a + 1;
+        const c = a + (nxC + 1);
+        const d = c + 1;
+        frontIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // 2. Integrated Stiff Curved Peak seated inside & beneath the bloused front crown rim
+    const peakLen = isMale ? 0.058 : 0.052;
+    const billThick = 0.0046;
+    const nyB = 6;
+    const nxB = 22;
+    const vPeakMin = clamp(vClothMin + 0.04 * clothSpan, vClothMin, vClothMax - 0.08);
+    const vPeakMax = clamp(vClothMin + 0.22 * clothSpan, vPeakMin + 0.04, vClothMax);
+    const buildNbPeakLayer = (yOff, flip) => {
+      const startIdx = verts.length / 3;
+      for (let i = 0; i <= nyB; i++) {
+        const vb = i / nyB;
+        const edgeRound = Math.max(0.45, Math.sin(vb * Math.PI));
+        for (let j = 0; j <= nxB; j++) {
+          const ub = j / nxB;
+          const uCentered = (ub - 0.5) * 2;
+          const theta = uCentered * 0.41 * Math.PI;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          const crescent = Math.pow(Math.max(0, Math.cos(uCentered * Math.PI * 0.5)), 1.25);
+          const extendR = vb * peakLen * crescent;
+          const x = (nbRx * 0.86 + extendR * 0.14) * sinT;
+          const z = nbCz + (nbRz * 0.82 + extendR) * cosT;
+          const yCenter = yBand + 0.002 * (1 - vb) - 0.003 * cosT - vb * (0.009 * crescent);
+          const y = yCenter + yOff * edgeRound * Math.max(0.30, crescent);
+          verts.push(x, y, z);
+          deformWeights.push(0.0);
+          const nxPeak = clamp(x / (nbRx * 1.12), -1, 1);
+          const vTex = clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax);
+          const uTex = clampUVToOpaqueRow(uCapCenter + nxPeak * uEll * 0.90, vTex, 0.04);
+          uvs.push(uTex, vTex);
+        }
+      }
+      for (let i = 0; i < nyB; i++) {
+        for (let j = 0; j < nxB; j++) {
+          const a = startIdx + i * (nxB + 1) + j;
+          const b = a + 1;
+          const c = a + (nxB + 1);
+          const d = c + 1;
+          if (flip) frontIndices.push(a, b, c, b, d, c);
+          else frontIndices.push(a, c, b, b, c, d);
+        }
+      }
+      return startIdx;
+    };
+    const topNbPeakIdx = buildNbPeakLayer(+billThick * 0.5, false);
+    const botNbPeakIdx = buildNbPeakLayer(-billThick * 0.5, true);
+    const rimNbRowOff = nyB * (nxB + 1);
+    for (let j = 0; j < nxB; j++) {
+      const t0 = topNbPeakIdx + rimNbRowOff + j;
+      const t1 = t0 + 1;
+      const b0 = botNbPeakIdx + rimNbRowOff + j;
+      const b1 = b0 + 1;
+      frontIndices.push(t0, b0, t1, t1, b0, b1);
+    }
+
+    // 3. Classic Fabric-Covered Top Button at the 8-Panel Crown Apex
+    const rBtn = 0.0115;
+    const hBtn = 0.0068;
+    const nyBtn = 5;
+    const nxBtn = 16;
+    const yApex = yBand + crownRise;
+    const btnStartIdx = verts.length / 3;
+    const vBtn = clamp(vClothMax - 0.04 * clothSpan, vClothMin, vClothMax);
+    for (let i = 0; i <= nyBtn; i++) {
+      const tBtn = i / nyBtn; // 0 = tucked base rim, 0.25 = outer equator, 1 = domed center top
+      let rRing;
+      let yRel;
+      if (tBtn <= 0.25) {
+        const s = tBtn / 0.25;
+        rRing = rBtn * (0.72 + 0.28 * s);
+        yRel = -0.0015 + s * 0.0028;
+      } else {
+        const s = (tBtn - 0.25) / 0.75; // 0 .. 1 dome
+        rRing = s === 1 ? 0 : rBtn * Math.cos(s * Math.PI * 0.5);
+        yRel = 0.0013 + Math.sin(s * Math.PI * 0.5) * (hBtn - 0.0028);
+      }
+      for (let j = 0; j <= nxBtn; j++) {
+        const th = -Math.PI + (j / nxBtn) * 2 * Math.PI;
+        const x = rRing * Math.sin(th);
+        const z = nbCz + rRing * Math.cos(th);
+        const y = yApex + yRel;
+        verts.push(x, y, z);
+        deformWeights.push(0.0);
+        const uBtn = clampUVToOpaqueRow(uCapCenter + 0.05 * Math.sin(th), vBtn, 0.04);
+        uvs.push(uBtn, clamp(vBtn - tBtn * 0.04, vClothMin, vClothMax));
+      }
+    }
+    for (let i = 0; i < nyBtn; i++) {
+      for (let j = 0; j < nxBtn; j++) {
+        const a = btnStartIdx + i * (nxBtn + 1) + j;
+        const b = a + 1;
+        const c = a + (nxBtn + 1);
+        const d = c + 1;
+        frontIndices.push(a, c, b, b, c, d);
+      }
     }
   } else if (kind === 'trapper') {
     // Dedicated Quilted Trapper / Ushanka / Aviator Hat:
@@ -5486,12 +5776,15 @@ export function createRealisticHeadwearGeometry({
       kind === 'baseball_cap' ? (isMale ? 0.092 : 0.086) : 0.095;
     const yBaseStart = kind === 'headscarf' ? (yBrim - 0.055) : yBrim;
 
-    const [uBMinMid, uBMaxMid] = sampleOpaqueUSpan(shellMask, 0.38, 'full');
-    const [uBMinTop, uBMaxTop] = sampleOpaqueUSpan(shellMask, 0.68, 'full');
+    const beanieCrownSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
+    const vBeanieLo = maskInfo.vCrownBot;
+    const vBeanieHi = maskInfo.vCrownTop;
+    const [uBMinMid, uBMaxMid] = sampleOpaqueUSpan(shellMask, vBeanieLo + 0.25 * beanieCrownSpan, 'full');
+    const [uBMinTop, uBMaxTop] = sampleOpaqueUSpan(shellMask, vBeanieLo + 0.65 * beanieCrownSpan, 'full');
     const uBSafeMin = Math.max(uBMinMid, uBMinTop) + 0.03;
     const uBSafeMax = Math.min(uBMaxMid, uBMaxTop) - 0.03;
-    const uBeanieMin = uBSafeMax - uBSafeMin > 0.22 ? uBSafeMin : 0.16;
-    const uBeanieMax = uBSafeMax - uBSafeMin > 0.22 ? uBSafeMax : 0.84;
+    const uBeanieMin = uBSafeMax - uBSafeMin > 0.22 ? uBSafeMin : 0.18;
+    const uBeanieMax = uBSafeMax - uBSafeMin > 0.22 ? uBSafeMax : 0.82;
     const uBeanieC = (uBeanieMin + uBeanieMax) * 0.5;
     const uBeanieHalf = Math.min(0.32, Math.max(0.14, (uBeanieMax - uBeanieMin) * 0.45));
 
@@ -5565,12 +5858,19 @@ export function createRealisticHeadwearGeometry({
           const apexSpread = 0.36 * (1 - 0.78 * backMask) * (1 - 0.70 * smoothstep(0.72, 1.0, v));
           uTex = clamp(0.5 + apexSpread * sinT, 0.04, 0.96);
         } else if (kind === 'beanie') {
-          // Collapses smoothly to solid upper knit center (uBeanieC, 0.74) at apex v=1 — zero top bowtie hole
-          const vFrontBeanie = clamp(0.06 + v * 0.68, 0.05, 0.76);
-          const vBackBeanie = clamp(0.42 + v * 0.32, 0.38, 0.76);
+          // Sample strictly inside contiguous crown rows [vCrownLower..vCrownUpper] and clamp per-row so
+          // Peruvian earflap braids / pom-pom neck gaps never appear on the beanie crown.
+          const hasExteriorFeature = maskInfo.hasTopKnob || maskInfo.hasSplitBraids;
+          const vCrownUpper = hasExteriorFeature
+            ? Math.max(vBeanieLo + 0.22, vBeanieHi - 0.02)
+            : Math.min(0.76, vBeanieLo + 0.80 * beanieCrownSpan);
+          const vCrownLower = clamp(vBeanieLo + 0.03 * beanieCrownSpan, 0.05, vCrownUpper - 0.14);
+          const vFrontBeanie = clamp(vCrownLower + v * (vCrownUpper - vCrownLower), vCrownLower, vCrownUpper);
+          const vBackStart = Math.max(vCrownLower + (vCrownUpper - vCrownLower) * 0.42, vCrownUpper - 0.34);
+          const vBackBeanie = clamp(vBackStart + v * (vCrownUpper - vBackStart), vBackStart, vCrownUpper);
           vTex = vFrontBeanie * (1 - backMask) + vBackBeanie * backMask;
           const beanieSpread = uBeanieHalf * (1 - 0.72 * backMask) * (1 - smoothstep(0.45, 1.0, v));
-          uTex = clamp(uBeanieC + beanieSpread * sinT, uBeanieMin, uBeanieMax);
+          uTex = clampUVToOpaqueRow(clamp(uBeanieC + beanieSpread * sinT, uBeanieMin, uBeanieMax), vTex, 0.03);
         } else {
           vTex = (kind === 'fedora' || kind === 'cowboy')
             ? clamp(0.28 + v * 0.64, 0.04, 0.96)
@@ -5590,6 +5890,99 @@ export function createRealisticHeadwearGeometry({
         const thetaMid = -Math.PI + ((j + 0.5) / nxCrown) * 2 * Math.PI;
         if (kind === 'baseball_cap' || kind === 'beanie' || Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
         else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // 1b. Optional 3D Fluffy Pom-Pom & Hanging Peruvian Earflap Braids for Beanies
+    if (kind === 'beanie' && !isKippah) {
+      const hasPomTerm = /pom[\s-]?pom|pompom|bobble|פונפון|ポンポン|방울/i.test(fullText);
+      if (hasPomTerm || maskInfo.hasTopKnob) {
+        const nyP = 8;
+        const nxP = 14;
+        const rPom = 0.025;
+        const pomYCenter = yBaseStart + crownH + 0.014;
+        const pomZCenter = cz;
+        const vPom = maskInfo.hasTopKnob
+          ? clamp(vBeanieHi + 0.06, 0.80, 0.94)
+          : clamp(vBeanieHi - 0.08, 0.65, 0.85);
+        const [uPomMin, uPomMax] = sampleOpaqueUSpan(shellMask, vPom, 'full');
+        const uPomC = (uPomMin + uPomMax) * 0.5;
+        const uPomHalf = Math.min(0.10, Math.max(0.02, (uPomMax - uPomMin) * 0.35));
+        const pomStart = verts.length / 3;
+        for (let i = 0; i <= nyP; i++) {
+          const phi = -Math.PI * 0.5 + (i / nyP) * Math.PI;
+          const cosPhi = Math.cos(phi);
+          const sinPhi = Math.sin(phi);
+          for (let j = 0; j <= nxP; j++) {
+            const th = -Math.PI + (j / nxP) * 2 * Math.PI;
+            const tuft = 1 + 0.08 * Math.sin(3 * phi) * Math.cos(5 * th);
+            const r = rPom * tuft;
+            const x = r * cosPhi * Math.sin(th);
+            const y = pomYCenter + r * sinPhi;
+            const z = pomZCenter + r * cosPhi * Math.cos(th);
+            verts.push(x, y, z);
+            deformWeights.push(0.0);
+            const uP = clamp(uPomC + uPomHalf * Math.sin(th) * cosPhi, 0.04, 0.96);
+            const vP = clamp(vPom + 0.03 * sinPhi, 0.04, 0.96);
+            uvs.push(uP, vP);
+          }
+        }
+        for (let i = 0; i < nyP; i++) {
+          for (let j = 0; j < nxP; j++) {
+            const a = pomStart + i * (nxP + 1) + j;
+            const b = a + 1;
+            const c = a + (nxP + 1);
+            const d = c + 1;
+            frontIndices.push(a, c, b, b, c, d);
+          }
+        }
+      }
+
+      if (maskInfo.hasSplitBraids) {
+        const nyBr = 12;
+        const nxBr = 10;
+        const braidDrop = 0.145;
+        const addHangingBraid = (side) => {
+          const startIdx = verts.length / 3;
+          const reg = side < 0 ? 'left_leg' : 'right_leg';
+          const vBraidTop = clamp(vBeanieLo - 0.02, 0.14, 0.72);
+          for (let i = 0; i <= nyBr; i++) {
+            const vb = i / nyBr; // 0 = top seamlessly tucked at beanie rim, 1 = bottom tassel tip
+            const y = yBaseStart + 0.004 - vb * braidDrop;
+            // Flare gently past avatar ears (|x| <= 0.0873 at y=1.66) then taper down to a compact braided cord
+            const earFlare = Math.sin(clamp(vb / 0.35, 0, 1) * Math.PI * 0.5) * (1 - smoothstep(0.28, 0.72, vb));
+            const cxSide = side * (rxBase * 0.97 + 0.015 * earFlare - 0.006 * smoothstep(0.45, 1.0, vb));
+            const czSide = cz - 0.012 - 0.006 * vb;
+            const tUpper = vb / 0.25;
+            const tLower = (vb - 0.25) / 0.75;
+            const cordRx = vb < 0.25 ? (0.010 - 0.0015 * tUpper) : (0.0085 - 0.0040 * tLower);
+            const cordRz = vb < 0.25 ? (0.024 - 0.010 * tUpper) : (0.014 - 0.0085 * tLower);
+            const vSample = clamp(vBraidTop + (0.06 - vBraidTop) * vb, 0.05, 0.85);
+            const [uS0, uS1] = sampleOpaqueUSpan(shellMask, vSample, reg);
+            const uSC = (uS0 + uS1) * 0.5;
+            const uSH = Math.max(0.015, (uS1 - uS0) * 0.35);
+            for (let j = 0; j <= nxBr; j++) {
+              const th = -Math.PI + (j / nxBr) * 2 * Math.PI;
+              const twist = 1 + 0.09 * Math.sin(vb * Math.PI * 10 + th * 2);
+              const x = cxSide + cordRx * twist * Math.sin(th);
+              const z = czSide + cordRz * twist * Math.cos(th);
+              verts.push(x, y, z);
+              deformWeights.push(0.0);
+              uvs.push(clamp(uSC + uSH * Math.sin(th), 0.03, 0.97), vSample);
+            }
+          }
+          for (let i = 0; i < nyBr; i++) {
+            for (let j = 0; j < nxBr; j++) {
+              const a = startIdx + i * (nxBr + 1) + j;
+              const b = a + 1;
+              const c = a + (nxBr + 1);
+              const d = c + 1;
+              frontIndices.push(a, c, b, b, c, d);
+            }
+          }
+        };
+        addHangingBraid(-1);
+        addHangingBraid(1);
       }
     }
 

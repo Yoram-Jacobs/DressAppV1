@@ -460,6 +460,77 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       isMale: true,
       garment: { title: 'Olive Panama Hat', caption: 'structured crown cap with curled visor' },
     }).userData.hatKind).toBe('fedora');
+
+    // Newsboy / Baker Boy / Gatsby cap classification (multilingual) + bloused 8-panel crown & top button
+    for (const nbTitle of ['Newsboy Cap', 'Baker Boy Hat', 'Gatsby Tweed Cap', 'כובע גטסבי', 'キャスケット', '报童帽']) {
+      expect(createRealisticHeadwearGeometry({ isMale: true, garmentText: nbTitle }).userData.hatKind).toBe('newsboy');
+    }
+    const newsboySideMask = makeSyntheticMask({
+      nx: 64,
+      ny: 64,
+      runsAtFrac: (f) => {
+        // runsAtFrac: f=0 is top row (v=1), f=1 is bottom row (v=0)
+        if (f < 0.24 || f > 0.76) return [];
+        if (f < 0.30) return [[28, 36]]; // top button knob
+        return [[10, 56]];               // dense tweed crown + front peak
+      },
+    });
+    const newsboy = createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: 'Dark Charcoal Newsboy Cap',
+      shellMask: newsboySideMask,
+    });
+    expect(newsboy.userData.hatKind).toBe('newsboy');
+    expect(newsboy.boundingBox.max.y).toBeGreaterThan(flatCap.boundingBox.max.y + 0.008); // fuller crown + 3D top button
+    expect(newsboy.boundingBox.max.x - newsboy.boundingBox.min.x).toBeGreaterThan(flatCap.boundingBox.max.x - flatCap.boundingBox.min.x);
+    expect(newsboy.groups[0].count).toBeGreaterThan(0);
+    expect(newsboy.groups[1].count).toBe(0);
+    // All Newsboy crown, peak & button UVs stay strictly inside solid tweed cloth [0.24..0.76] -> v in [0.24..0.76]
+    const nbUv = newsboy.getAttribute('uv');
+    for (let i = 0; i < nbUv.count; i++) {
+      expect(nbUv.getY(i)).toBeGreaterThanOrEqual(0.24);
+      expect(nbUv.getY(i)).toBeLessThanOrEqual(0.76);
+      expect(nbUv.getX(i)).toBeGreaterThan(0.16);
+      expect(nbUv.getX(i)).toBeLessThan(0.86);
+    }
+    // Check 3D top button vertices sit directly above crown apex near x=0, z=0.019
+    const nbPos = newsboy.getAttribute('position');
+    let maxBtnY = -Infinity;
+    for (let i = 0; i < nbPos.count; i++) {
+      if (Math.hypot(nbPos.getX(i), nbPos.getZ(i) - 0.019) < 0.013) {
+        maxBtnY = Math.max(maxBtnY, nbPos.getY(i));
+      }
+    }
+    expect(maxBtnY).toBeGreaterThan(1.797);
+
+    // Peruvian / Chullo pom-pom beanie with split lower braids: crown UVs skip inter-braid gap & build 3D pom + braids
+    const chulloMask = makeSyntheticMask({
+      nx: 64,
+      ny: 64,
+      runsAtFrac: (f) => {
+        if (f < 0.08 || f > 0.94) return [];
+        if (f < 0.20) return [[26, 38]];          // centered top pom-pom knob (v ~ 0.80..0.92)
+        if (f < 0.54) return [[14, 50]];          // contiguous patterned knit crown (v ~ 0.46..0.80)
+        return [[14, 21], [43, 50]];              // split left & right hanging braids with wide empty center gap
+      },
+    });
+    const chulloBeanie = createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: 'Patterned Pom Pom Beanie',
+      shellMask: chulloMask,
+    });
+    expect(chulloBeanie.userData.hatKind).toBe('beanie');
+    expect(chulloBeanie.boundingBox.max.y).toBeGreaterThan(1.82); // 3D pom-pom perched on crown apex
+    expect(chulloBeanie.boundingBox.min.y).toBeLessThan(1.57);    // 3D hanging earflap braids descend cleanly
+    expect(chulloBeanie.boundingBox.max.x - chulloBeanie.boundingBox.min.x).toBeGreaterThan(0.18); // braids flare clear of male ears
+    expect(chulloBeanie.groups[0].count).toBeGreaterThan(0);
+    expect(chulloBeanie.groups[1].count).toBe(0);
+    // Crown vertices (rows 0..16, first 17*33=561 vertices) never sample the bottom inter-braid gap (v < 0.46)
+    const chUv = chulloBeanie.getAttribute('uv');
+    for (let i = 0; i < 17 * 33; i++) {
+      expect(chUv.getY(i)).toBeGreaterThan(0.45);
+      expect(chUv.getY(i)).toBeLessThan(0.81);
+    }
   });
 
   test('tucked male crew tee stays inside jeans waistband without false v-neck or scapula exposure', () => {
