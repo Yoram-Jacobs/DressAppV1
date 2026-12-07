@@ -360,3 +360,128 @@ async def test_analyze_auto_save_skips_exact_duplicate_even_after_disconnect():
                 await asyncio.wait_for(t, timeout=2.0)
 
         assert mock_save.call_count == 0
+
+
+@pytest.mark.anyio
+async def test_analyze_passes_wait_for_matte_and_defer_matte_frame_flag():
+    """Verify ingestion passes wait_for_matte=True when auto_save=True and
+    propagates frame-level defer_matte into CreateItemIn so un-matted crops still
+    get background matting queued post-save.
+    """
+    user = _dummy_user()
+    payload = AnalyzeIn(image_base64="dGVzdGltYWdl", auto_save=True)
+    mock_request = MagicMock(spec=Request)
+    mock_request.headers = {"accept": "application/x-ndjson"}
+
+    seen_kwargs = {}
+    mock_vision = MagicMock()
+
+    async def mock_streamer(*args, **kwargs):
+        seen_kwargs.update(kwargs)
+        yield {"type": "detect", "count": 1, "items_meta": [{"label": "hat", "crop_base64": "Y3JvcA==", "crop_mime": "image/png", "defer_matte": False}]}
+        yield {
+            "type": "item",
+            "index": 0,
+            "image_index": 0,
+            "crop_base64": "cmF3anBlZw==",
+            "crop_mime": "image/jpeg",
+            "matted": False,
+            "defer_matte": True,
+            "analysis": {"title": "Black Beanie", "category": "accessories", "sub_category": "headwear"},
+        }
+        yield {"type": "done", "count": 1}
+
+    mock_vision.analyze_outfits_stream = mock_streamer
+    saved_calls = []
+
+    async def fake_save(u, item_in):
+        saved_calls.append(item_in)
+        return {"id": "saved-hat-1", "title": item_in.title, "category": item_in.category}
+
+    with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
+         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
+         patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
+         patch("app.api.v1.closet.items.save_closet_item_document", side_effect=fake_save):
+
+        resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
+        async for _ in resp.body_iterator:
+            pass
+
+    assert seen_kwargs.get("wait_for_matte") is True
+    assert len(saved_calls) == 1
+    assert saved_calls[0].defer_matte is True
+    assert saved_calls[0].image_mime == "image/jpeg"
+
+
+@pytest.mark.anyio
+async def test_defer_matte_prevents_pseudo_png_promotion_and_queues_bg_matte():
+    """Verify save_closet_item_document does NOT mark clean_image_status='ready'
+    or skip _run_background_matte when defer_matte=True, even if the payload
+    arrives wrapped as image/png, and encoder_pipeline respects clean_image_status='pending'.
+    """
+    import base64
+    import io
+    from PIL import Image
+    from app.api.v1.closet.common import CreateItemIn
+    from app.api.v1.closet.items import save_closet_item_document
+    from app.services.encoder_pipeline import process_image_pipeline
+
+    buf = io.BytesIO()
+    Image.new("RGBA", (32, 32), (200, 180, 160, 255)).save(buf, format="PNG")
+    png_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    user = _dummy_user()
+    item_in = CreateItemIn(
+        title="Padded Hat Crop",
+        category="Accessories",
+        sub_category="Headwear",
+        crop_base64=png_b64,
+        image_mime="image/png",
+        from_one_pass=True,
+        defer_matte=True,
+    )
+
+    inserted_docs = []
+    mock_db = MagicMock()
+    mock_db.closet_items = MagicMock()
+    mock_db.closet_items.count_documents = AsyncMock(return_value=0)
+    mock_db.closet_items.update_one = AsyncMock()
+
+    async def fake_insert(coll, doc):
+        inserted_docs.append(dict(doc))
+        return dict(doc)
+
+    scheduled_bg = []
+
+    class DummyBg:
+        def add_task(self, fn, *args):
+            scheduled_bg.append((fn.__name__, args))
+
+    with patch("app.api.v1.closet.items.get_db", return_value=mock_db), \
+         patch("app.api.v1.closet.items.repos.insert", side_effect=fake_insert), \
+         patch("app.api.v1.closet.items.fashion_clip_service", None), \
+         patch("app.services.upload_manager.UploadManager.upload_data_url", new_callable=AsyncMock, return_value="/static/uploads/raw.png"), \
+         patch("app.services.thumbnails.ensure_thumbnail_and_placeholder", new_callable=AsyncMock, return_value=("thumb", "ph")), \
+         patch("app.services.sync_service.broadcast_sync_event", new_callable=AsyncMock):
+
+        doc = await save_closet_item_document(user, item_in, background_tasks=DummyBg())
+
+    assert doc.get("clean_image_url") is None
+    assert doc.get("clean_image_status") == "pending"
+    assert any(name == "_run_background_matte" for name, _ in scheduled_bg)
+
+    # Now verify encoder_pipeline refuses to promote webp into clean_image_url while pending
+    mock_db_enc = MagicMock()
+    mock_db_enc.closet_items.find_one = AsyncMock(
+        return_value={"clean_image_url": None, "clean_image_status": "pending"}
+    )
+    mock_db_enc.closet_items.update_one = AsyncMock()
+
+    with patch("app.services.encoder_pipeline.get_db", return_value=mock_db_enc), \
+         patch("app.services.upload_manager.UploadManager.upload_bytes", new_callable=AsyncMock, return_value="/static/uploads/var.webp"):
+        await process_image_pipeline(doc["id"], user["id"], buf.getvalue(), "image/png", buf.getvalue())
+
+    mock_db_enc.closet_items.update_one.assert_awaited_once()
+    update_ops = mock_db_enc.closet_items.update_one.call_args.args[1]
+    assert "clean_image_url" not in update_ops["$set"]

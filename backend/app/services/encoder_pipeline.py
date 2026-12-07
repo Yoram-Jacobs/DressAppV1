@@ -114,9 +114,15 @@ async def process_image_pipeline(
         update_set = {"image_variants": variants}
 
         try:
-            existing_doc = await db.closet_items.find_one({"id": item_id, "user_id": user_id}, {"clean_image_url": 1})
+            existing_doc = await db.closet_items.find_one(
+                {"id": item_id, "user_id": user_id},
+                {"clean_image_url": 1, "clean_image_status": 1},
+            )
             current_clean = existing_doc.get("clean_image_url") if existing_doc else None
-            if not current_clean or (isinstance(current_clean, str) and current_clean.startswith("data:image/")):
+            current_status = existing_doc.get("clean_image_status") if existing_doc else None
+            if current_status != "pending" and (
+                not current_clean or (isinstance(current_clean, str) and current_clean.startswith("data:image/"))
+            ):
                 if variants.get("webp", {}).get("large"):
                     update_set["clean_image_url"] = variants["webp"]["large"]
                 elif orig_url:

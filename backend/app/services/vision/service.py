@@ -2881,6 +2881,7 @@ class GarmentVisionService:
         mode: str | None = None,
         max_reconstructions: int = 100,
         user: dict[str, Any] | None = None,
+        wait_for_matte: bool = False,
         **kwargs: Any,
     ) -> "AsyncIterator[dict[str, Any]]":
         """Streaming end-to-end variant that accepts multiple photos with mixed characteristics.
@@ -3321,6 +3322,42 @@ class GarmentVisionService:
         for slot_idx, _, _, _, _ in mass_slots:
             matted_events[slot_idx].set()
         matted_cutouts: dict[int, tuple[bytes, str]] = {}
+        matte_wait_timeout = 45.0 if wait_for_matte else 4.0
+
+        async def _resolve_slot_crop(
+            slot_idx: int,
+            raw_bytes: bytes,
+            raw_mime: str,
+        ) -> tuple[str, str, bool, bool]:
+            """Wait for slot matting and return (crop_b64, crop_mime, is_matted, defer_matte).
+
+            Never falls back to pre-fitted PNGs when matting timed out or failed;
+            uses the raw JPEG with defer_matte=True so downstream save paths run
+            post-save background matting instead of mistaking a padded JPEG for a cutout.
+            """
+            if settings.AUTO_MATTE_CROPS and not matted_events[slot_idx].is_set():
+                try:
+                    await asyncio.wait_for(
+                        matted_events[slot_idx].wait(),
+                        timeout=matte_wait_timeout,
+                    )
+                except (asyncio.TimeoutError, Exception):
+                    pass
+
+            m_res = matted_cutouts.get(slot_idx)
+            if m_res:
+                return (
+                    base64.b64encode(m_res[0]).decode("ascii"),
+                    m_res[1],
+                    True,
+                    False,
+                )
+            return (
+                base64.b64encode(raw_bytes).decode("ascii"),
+                raw_mime or "image/jpeg",
+                False,
+                bool(settings.AUTO_MATTE_CROPS),
+            )
 
         async def _matte_worker() -> None:
             try:
@@ -3623,16 +3660,9 @@ class GarmentVisionService:
                             },
                         })
 
-                        if settings.AUTO_MATTE_CROPS and not matted_events[slot_idx].is_set():
-                            try:
-                                await asyncio.wait_for(matted_events[slot_idx].wait(), timeout=4.0)
-                            except (asyncio.TimeoutError, Exception):
-                                pass
-
-                        m_res = matted_cutouts.get(slot_idx)
-                        meta_crop = items_meta[slot_idx] if slot_idx < len(items_meta) else {}
-                        crop_b64 = base64.b64encode(m_res[0]).decode("ascii") if m_res else meta_crop.get("crop_base64")
-                        crop_mime = m_res[1] if m_res else meta_crop.get("crop_mime", "image/png")
+                        crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
+                            slot_idx, c_bytes, c_mime,
+                        )
 
                         await frame_queue.put({
                             "type": "item",
@@ -3641,6 +3671,8 @@ class GarmentVisionService:
                             "analysis": analysis,
                             "crop_base64": crop_b64,
                             "crop_mime": crop_mime,
+                            "matted": is_matted,
+                            "defer_matte": defer_matte,
                             "label": analysis.get("sub_category") or analysis.get("item_type"),
                             "needs_reconstruction": needs_reconstruction,
                             "reconstruction_reasons": reasons,
@@ -3797,16 +3829,9 @@ class GarmentVisionService:
                             })
                             return
 
-                        if settings.AUTO_MATTE_CROPS and not matted_events[slot_idx].is_set():
-                            try:
-                                await asyncio.wait_for(matted_events[slot_idx].wait(), timeout=4.0)
-                            except (asyncio.TimeoutError, Exception):
-                                pass
-
-                        m_res = matted_cutouts.get(slot_idx)
-                        meta_crop = items_meta[slot_idx] if slot_idx < len(items_meta) else {}
-                        crop_b64 = base64.b64encode(m_res[0]).decode("ascii") if m_res else meta_crop.get("crop_base64")
-                        crop_mime = m_res[1] if m_res else meta_crop.get("crop_mime", "image/png")
+                        crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
+                            slot_idx, c_bytes, c_mime,
+                        )
 
                         await frame_queue.put({
                             "type": "item",
@@ -3815,6 +3840,8 @@ class GarmentVisionService:
                             "analysis": analysis,
                             "crop_base64": crop_b64,
                             "crop_mime": crop_mime,
+                            "matted": is_matted,
+                            "defer_matte": defer_matte,
                             "label": analysis.get("sub_category") or analysis.get("item_type"),
                             "needs_reconstruction": needs_reconstruction,
                             "reconstruction_reasons": reasons,
@@ -3982,16 +4009,9 @@ class GarmentVisionService:
                                                 slot_idx, repr(exc)[:160],
                                             )
 
-                                    if settings.AUTO_MATTE_CROPS and not matted_events[slot_idx].is_set():
-                                        try:
-                                            await asyncio.wait_for(matted_events[slot_idx].wait(), timeout=4.0)
-                                        except (asyncio.TimeoutError, Exception):
-                                            pass
-
-                                    m_res = matted_cutouts.get(slot_idx)
-                                    meta_crop = items_meta[slot_idx] if slot_idx < len(items_meta) else {}
-                                    crop_b64 = base64.b64encode(m_res[0]).decode("ascii") if m_res else meta_crop.get("crop_base64")
-                                    crop_mime = m_res[1] if m_res else meta_crop.get("crop_mime", "image/png")
+                                    crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
+                                        slot_idx, c_bytes, c_mime,
+                                    )
 
                                     await frame_queue.put({
                                         "type": "item",
@@ -4000,6 +4020,8 @@ class GarmentVisionService:
                                         "analysis": analysis,
                                         "crop_base64": crop_b64,
                                         "crop_mime": crop_mime,
+                                        "matted": is_matted,
+                                        "defer_matte": defer_matte,
                                         "label": analysis.get("sub_category") or analysis.get("item_type"),
                                         "needs_reconstruction": needs_reconstruction,
                                         "reconstruction_reasons": reasons,
@@ -4105,16 +4127,9 @@ class GarmentVisionService:
                                         })
                                         continue
 
-                                    if settings.AUTO_MATTE_CROPS and not matted_events[slot_idx].is_set():
-                                        try:
-                                            await asyncio.wait_for(matted_events[slot_idx].wait(), timeout=4.0)
-                                        except (asyncio.TimeoutError, Exception):
-                                            pass
-
-                                    m_res = matted_cutouts.get(slot_idx)
-                                    meta_crop = items_meta[slot_idx] if slot_idx < len(items_meta) else {}
-                                    crop_b64 = base64.b64encode(m_res[0]).decode("ascii") if m_res else meta_crop.get("crop_base64")
-                                    crop_mime = m_res[1] if m_res else meta_crop.get("crop_mime", "image/png")
+                                    crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
+                                        slot_idx, c_bytes, c_mime,
+                                    )
 
                                     await frame_queue.put({
                                         "type": "item",
@@ -4123,6 +4138,8 @@ class GarmentVisionService:
                                         "analysis": fallback_analysis,
                                         "crop_base64": crop_b64,
                                         "crop_mime": crop_mime,
+                                        "matted": is_matted,
+                                        "defer_matte": defer_matte,
                                         "label": fallback_analysis.get("sub_category") or fallback_analysis.get("item_type"),
                                         "needs_reconstruction": False,
                                         "reconstruction_reasons": [],

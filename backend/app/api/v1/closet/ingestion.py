@@ -498,7 +498,7 @@ def _build_auto_save_item_in(
         is_duplicate=is_duplicate,
         in_suitcase=payload.in_suitcase,
         from_one_pass=True,
-        defer_matte=bool(meta.get("defer_matte", False)),
+        defer_matte=bool(frame.get("defer_matte", meta.get("defer_matte", False))),
         needs_reconstruction=bool(frame.get("needs_reconstruction", False)),
         reconstruction_reasons=list(frame.get("reconstruction_reasons") or []),
         image_quality_status=_clean_opt_str(analysis.get("image_quality_status")),
@@ -727,6 +727,7 @@ async def analyze_item_image(
                     mode=eff_mode,
                     max_reconstructions=nb_remaining,
                     user=user,
+                    wait_for_matte=bool(getattr(payload, "auto_save", False)),
                 )
                 items_meta: list[dict[str, Any]] = []
 
@@ -914,8 +915,9 @@ async def analyze_item_image(
                                 "potential_duplicate": dup,
                                 "reconstruction_advised": False,
                                 "one_pass": False,
-                                "defer_matte": meta.get(
-                                    "defer_matte", False,
+                                "defer_matte": frame.get(
+                                    "defer_matte",
+                                    meta.get("defer_matte", False),
                                 ),
                                 "needs_reconstruction": frame.get(
                                     "needs_reconstruction", False,
@@ -1066,6 +1068,7 @@ async def analyze_item_image(
                 mode=eff_mode,
                 max_reconstructions=nb_remaining,
                 user=user,
+                wait_for_matte=bool(getattr(payload, "auto_save", False)),
             )
             from app.services.vision import _is_unidentifiable
 
@@ -1086,7 +1089,7 @@ async def analyze_item_image(
                                     "potential_duplicate": None,
                                     "reconstruction_advised": False,
                                     "one_pass": False,
-                                    "defer_matte": meta.get("defer_matte", False),
+                                    "defer_matte": frame.get("defer_matte", meta.get("defer_matte", False)),
                                     "needs_reconstruction": False,
                                     "reconstruction_reasons": [],
                                 }
@@ -1204,7 +1207,7 @@ async def analyze_item_image(
                                 "potential_duplicate": dup,
                                 "reconstruction_advised": False,
                                 "one_pass": False,
-                                "defer_matte": meta.get("defer_matte", False),
+                                "defer_matte": frame.get("defer_matte", meta.get("defer_matte", False)),
                                 "needs_reconstruction": frame.get(
                                     "needs_reconstruction", False,
                                 ),

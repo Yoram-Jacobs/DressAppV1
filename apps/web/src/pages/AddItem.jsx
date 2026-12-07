@@ -2818,9 +2818,9 @@ export default function AddItem() {
     } catch (_) {}
 
     // BG_THRESHOLD: above this we skip the per-card editor and run
-    // the auto-save batch path. Anything above 12 is clearly a bulk
-    // wardrobe dump.
-    const BG_THRESHOLD = 12;
+    // the auto-save batch path. Anything above 5 (6+ photos) is a batch
+    // wardrobe upload.
+    const BG_THRESHOLD = 5;
     const isBatch = files.length > BG_THRESHOLD;
 
     if (isBatch) {
@@ -3277,7 +3277,7 @@ export default function AddItem() {
                   mime_type: rec.mime_type || "image/png",
                 }
               : null,
-            deferMatte: !!meta.defer_matte,
+            deferMatte: !!(frame.defer_matte ?? meta.defer_matte),
             ...(photoObj?.sourceMeta || {}),
           };
 

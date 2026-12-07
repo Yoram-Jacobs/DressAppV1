@@ -265,8 +265,8 @@ async def save_closet_item_document(
     if payload.clean_image_url:
         doc["clean_image_url"] = payload.clean_image_url
         doc["clean_image_status"] = "ready"
-    else:
-        # If the crop or image is a transparent PNG (e.g. from rembg/SegFormer),
+    elif not payload.defer_matte:
+        # If the crop or image is a genuinely matted PNG (and matting wasn't deferred),
         # treat it as clean_image_url immediately.
         primary_url = doc.get("segmented_image_url") or doc.get("original_image_url")
         if primary_url and ("image/png" in primary_url[:30].lower()):
