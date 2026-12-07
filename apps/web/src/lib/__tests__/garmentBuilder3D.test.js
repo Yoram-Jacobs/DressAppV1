@@ -414,6 +414,52 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(createRealisticHeadwearGeometry({ isMale: true, garmentText: 'шапка-ушанка' }).userData.hatKind).toBe('trapper');
     expect(createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Winter Fliegermütze' }).userData.hatKind).toBe('trapper');
     expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'フライトキャップ' }).userData.hatKind).toBe('trapper');
+
+    // Legionnaire / Sahara neck-cape sun hat classification & dedicated 3D cape geometry
+    const legionSideMask = makeSyntheticMask({
+      nx: 64,
+      ny: 64,
+      runsAtFrac: (f) => {
+        if (f < 0.06 || f > 0.94) return [];
+        if (f < 0.42) return [[22, 54]]; // crown shifted toward cape side
+        if (f < 0.56) return [[4, 56]];  // wide band with visor protruding left
+        return [[30, 56]];               // asymmetric hanging neck cape on right
+      },
+    });
+    const legionnaire = createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: 'Legionnaire Hat',
+      garment: { title: 'Navy Legionnaire Hat', caption: 'outdoor sun cap with curved visor and long neck flap' },
+      aspect: 0.85,
+      shellMask: legionSideMask,
+    });
+    expect(legionnaire.userData.hatKind).toBe('legionnaire');
+    expect(legionnaire.boundingBox.min.y).toBeLessThan(1.56); // long neck-shielding sun cape descends behind nape
+    expect(legionnaire.boundingBox.max.y).toBeGreaterThan(1.780); // clears retracted male skull/hair
+    expect(legionnaire.boundingBox.max.z).toBeGreaterThan(0.185); // full front curved sun visor
+    expect(legionnaire.groups[0].count).toBeGreaterThan(0);
+    expect(legionnaire.groups[1].count).toBe(0);
+
+    // Side-profile neck-cape mask rescues even generic "Outdoor Sun Cap" titles from collapsing to baseball_cap
+    expect(createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: 'Outdoor Sun Cap',
+      aspect: 0.85,
+      shellMask: legionSideMask,
+    }).userData.hatKind).toBe('legionnaire');
+
+    // Multilingual legionnaire classification & caption immunity for distinct hat archetypes
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'כובע לגיונר כחול' }).userData.hatKind).toBe('legionnaire');
+    expect(createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Casquette saharienne' }).userData.hatKind).toBe('legionnaire');
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: '防晒护颈帽' }).userData.hatKind).toBe('legionnaire');
+    expect(createRealisticHeadwearGeometry({
+      isMale: false,
+      garment: { title: 'Camel Bucket Hat', caption: 'woven cotton cap with rounded visor-like brim' },
+    }).userData.hatKind).toBe('fedora');
+    expect(createRealisticHeadwearGeometry({
+      isMale: true,
+      garment: { title: 'Olive Panama Hat', caption: 'structured crown cap with curled visor' },
+    }).userData.hatKind).toBe('fedora');
   });
 
   test('tucked male crew tee stays inside jeans waistband without false v-neck or scapula exposure', () => {

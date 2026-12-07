@@ -2723,6 +2723,8 @@ const fittedHeadwear2DCache = new Map();
 const RE_HW_HEADSCARF = /(?:^|[^\p{L}\p{N}])(?:head\s*scarf|headscarf|hair\s*scarf|head\s*wrap|headwrap|turban|hijab|tichel|mitpachat|[הו]?(?:מטפחת|טורבן|טיכל|חיג['’]?אב|כיסוי\s*ראש))(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_KIPPAH = /(?:^|[^\p{L}\p{N}])(?:kippah|yarmulke|kippa|[הו]?כיפה)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BERET = /(?:^|[^\p{L}\p{N}])(?:beret|boina|béret|[הו]?ברט)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_TRAPPER = /(?:^|[^\p{L}\p{N}])(?:trapper|ushanka|aviator\s*hat|bomber\s*hat|trooper\s*hat|earflap|כובע\s*(?:טייס|פרווה|אוזניים)|אושנקה|ушанка)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_LEGIONNAIRE = /(?:^|[^\p{L}\p{N}])(?:legionnaire|sahara|saharienne|neck\s*flap|sun\s*flap|flap\s*cap|kepi|לגיונר|ליגיונר|מגן\s*עורף)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BEANIE = /(?:^|[^\p{L}\p{N}])(?:beanies?|skullcaps?|toques?|tuques?|watch\s*caps?|knit\s*caps?|pom\s*hats?|bobble\s*hats?|כובע\s*צמר|כובע\s*גרב)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_COWBOY = /(?:^|[^\p{L}\p{N}])(?:cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|קאובוי)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_FLAT_CAP = /(?:^|[^\p{L}\p{N}])(?:flat\s*cap|newsboy|gatsby|cabbie|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|קסקט)(?=$|[^\p{L}\p{N}])/iu;
@@ -2738,6 +2740,8 @@ const HEADWEAR_SPEC = {
   fedora:       { wFactor: 1.54, topFrac: -0.23, maxBotFrac: 0.31,  targetCrownFrac: 0.46 },
   cowboy:       { wFactor: 1.66, topFrac: -0.27, maxBotFrac: 0.31,  targetCrownFrac: 0.50 },
   headscarf:    { wFactor: 1.26, topFrac: -0.14, maxBotFrac: 0.62,  targetCrownFrac: 0.72 },
+  trapper:      { wFactor: 1.24, topFrac: -0.20, maxBotFrac: 1.05,  targetCrownFrac: 0.44 },
+  legionnaire:  { wFactor: 1.20, topFrac: -0.20, maxBotFrac: 1.15,  targetCrownFrac: 0.42 },
 };
 
 /**
@@ -2746,18 +2750,25 @@ const HEADWEAR_SPEC = {
  * @returns {string}
  */
 export function classifyHeadwear2D(garment = {}) {
-  const text = typeof garment === 'string'
+  const idText = typeof garment === 'string'
     ? garment
-    : `${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''}`.toLowerCase();
-  if (RE_HW_HEADSCARF.test(text)) return 'headscarf';
-  if (RE_HW_KIPPAH.test(text)) return 'kippah';
-  if (RE_HW_BERET.test(text)) return 'beret';
-  if (RE_HW_BEANIE.test(text)) return 'beanie';
-  if (RE_HW_COWBOY.test(text)) return 'cowboy';
-  if (RE_HW_FLAT_CAP.test(text)) return 'flat_cap';
-  if (RE_HW_BRIMMED.test(text)) return 'fedora';
-  if (RE_HW_BASEBALL_CAP.test(text)) return 'baseball_cap';
-  return 'baseball_cap';
+    : `${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.title || ''} ${garment?.name || ''}`.toLowerCase();
+  const fullText = typeof garment === 'string'
+    ? garment
+    : `${idText} ${garment?.caption || ''}`.toLowerCase();
+  const matchSpecific = (t) => {
+    if (RE_HW_HEADSCARF.test(t)) return 'headscarf';
+    if (RE_HW_KIPPAH.test(t)) return 'kippah';
+    if (RE_HW_BERET.test(t)) return 'beret';
+    if (RE_HW_TRAPPER.test(t)) return 'trapper';
+    if (RE_HW_LEGIONNAIRE.test(t)) return 'legionnaire';
+    if (RE_HW_BEANIE.test(t)) return 'beanie';
+    if (RE_HW_COWBOY.test(t)) return 'cowboy';
+    if (RE_HW_FLAT_CAP.test(t)) return 'flat_cap';
+    if (RE_HW_BRIMMED.test(t)) return 'fedora';
+    return null;
+  };
+  return matchSpecific(idText) || (RE_HW_BASEBALL_CAP.test(idText) ? 'baseball_cap' : null) || matchSpecific(fullText) || (RE_HW_BASEBALL_CAP.test(fullText) ? 'baseball_cap' : 'baseball_cap');
 }
 
 function scanAlphaSpans(alpha, w, h, threshold = 45) {
