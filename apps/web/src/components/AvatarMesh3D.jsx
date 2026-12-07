@@ -76,13 +76,17 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
     const z = arr[idx + 2];
     const absX = Math.abs(x);
 
-    // 0. Headwear hair/crown collision mask: subtly depress hair/crown geometry above hat brim
-    // so hair never punches through the crown of a hat or cap.
+    // 0. Headwear hair/crown collision mask: compress hair & crown subtly inside hat brim
+    // so thick hair/skull never pokes through a snug cap without distorting lower face/jaw.
     if (hasHeadwear && y > hatBrimY) {
-      const tCrown = Math.min(1.0, (y - hatBrimY) / 0.12);
-      arr[idx] = x * (1 - 0.08 * tCrown);
-      arr[idx + 1] = y - 0.012 * tCrown;
-      arr[idx + 2] = 0.03 + (z - 0.03) * (1 - 0.08 * tCrown);
+      const tCrown = Math.min(1.0, (y - hatBrimY) / 0.10);
+      const radXRetract = isHairMesh ? 0.22 : 0.08;
+      const radZRetract = isHairMesh ? 0.28 : 0.08;
+      const yRetract = isHairMesh ? 0.032 : 0.012;
+      const czSkull = isMale ? 0.019 : 0.045;
+      arr[idx] = x * (1 - radXRetract * tCrown);
+      arr[idx + 1] = y - yRetract * tCrown;
+      arr[idx + 2] = czSkull + (z - czSkull) * (1 - radZRetract * tCrown);
       continue;
     }
 

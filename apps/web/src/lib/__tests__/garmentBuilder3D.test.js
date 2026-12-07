@@ -340,7 +340,17 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       shellMask: maleOverheadCapMask,
       aspect: 60 / 68,
     });
-    expect(maleCap.boundingBox.max.x - maleCap.boundingBox.min.x).toBeLessThan(0.195); // snug skull width (not mushrooming)
+    expect(maleCap.boundingBox.max.x - maleCap.boundingBox.min.x).toBeLessThan(0.178); // snug skull width (not sphere-ballooned)
+    expect(maleCap.boundingBox.min.y).toBeGreaterThan(1.668); // keeps brow & temples free of drooping side flaps
+    // Temple seam check: lateral brim ends taper to zero drop without vertical cliff
+    const capPos = maleCap.getAttribute('position');
+    for (let i = 0; i < capPos.count; i++) {
+      if (Math.abs(capPos.getX(i)) > 0.068 && capPos.getZ(i) > 0.04) {
+        expect(capPos.getY(i)).toBeGreaterThan(1.682);
+      }
+    }
+    expect(maleCap.groups[0].count).toBeGreaterThan(0);
+    expect(maleCap.groups[1].count).toBe(0); // continuous 360° crown UVs without harsh ear cut
     const uvAttr = maleCap.getAttribute('uv');
     expect(uvAttr.getY(0)).toBeGreaterThan(0.32); // overhead flat-lay cap lifts crown UV root past visor bill
 
