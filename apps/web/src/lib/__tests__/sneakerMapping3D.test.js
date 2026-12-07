@@ -884,4 +884,43 @@ describe('createRealisticFootwearGeometry', () => {
     expect(withTallPair.kind).toBe('ankle_boot');
     expect(withTallPair.collar).toBeLessThanOrEqual(0.16);
   });
+
+  test('top-down overhead pair of generic gray leather boots (מגפי עור אפורים) stays ankle-boot height instead of knee/over-knee', () => {
+    const pw = 240;
+    const ph = 260;
+    const overheadBootPairBuf = makeImageBuffer(pw, ph, (x, y) => {
+      if (y < 14 || y > 246) return [0, 0, 0, 0];
+      const f = (y - 14) / 232;
+      for (const cx of [66, 174]) {
+        const hw = f < 0.35 ? 36 : f < 0.72 ? 34 : 38 * Math.sqrt(Math.max(0.1, 1 - Math.pow((f - 0.72) / 0.28, 2)));
+        const dx = Math.abs(x - cx);
+        if (dx <= hw) {
+          // Recessed dark ankle collar cavity in upper heel end (`f = 0.08..0.32`), lighter collar & gray suede vamp below
+          if (f >= 0.08 && f <= 0.32 && dx < hw * 0.55) {
+            return [20, 18, 18, 255];
+          }
+          if (f <= 0.36) return [105, 92, 85, 255];
+          return [96, 94, 92, 255];
+        }
+      }
+      return [0, 0, 0, 0];
+    });
+    const layout = extractShoePhotoLayout(overheadBootPairBuf, pw, ph);
+    expect(layout.mode).toBe('pair');
+    expect(layout.hasOverheadCavity).toBe(true);
+    expect(layout.bootCollarRatio).toBeNull();
+
+    const baseSpec = normalizeFlatFootwearSpec(
+      resolveFootwearSpec({ title: 'מגפי עור אפורים' }),
+      'מגפי עור אפורים'
+    );
+    const refined = normalizeFootwearSpecWithLayout(baseSpec, layout, 'מגפי עור אפורים');
+    expect(refined.kind).toBe('ankle_boot');
+    expect(refined.collar).toBeLessThanOrEqual(0.16);
+
+    const geo = createRealisticFootwearGeometry({ isMale: true, spec: refined, layout, standalone: false });
+    assertValidGeometry(geo);
+    expect(geo.boundingBox.max.y).toBeLessThan(0.22);
+    geo.dispose?.();
+  });
 });

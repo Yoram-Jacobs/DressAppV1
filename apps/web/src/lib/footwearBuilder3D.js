@@ -578,6 +578,7 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
       toeUp: false,
       isFrontThreeQuarter: false,
       isOverheadTopDown: false,
+      hasOverheadCavity: false,
       cavityBackFrac: 0.08,
       cavityFrontFrac: 0.34,
       tongueBackFrac: 0.36,
@@ -1022,7 +1023,11 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
   const primary = analyzed[primaryIdx];
   const primaryUvBox = uvBoxes[primaryIdx];
   const sandalHints = analyzeSandalCues(rgbaData, effW, effH, isOpaque, primary);
-  const silCues = analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, primary, { isSideMode: false, toeUp: primary.toeUp });
+  const silCues = analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, primary, {
+    isSideMode: false,
+    toeUp: primary.toeUp,
+    hasOverheadCavity: Boolean(primary.hasOverheadCavity),
+  });
   const { soleColor, liningColor, footbedColor } = extractPaletteFromPhoto(
     rgbaData,
     effW,
@@ -1042,6 +1047,7 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     toeUp: primary.toeUp,
     isFrontThreeQuarter: primary.isFrontThreeQuarter,
     isOverheadTopDown: Boolean(primaryUvBox?.isOverheadTopDown),
+    hasOverheadCavity: Boolean(primary.hasOverheadCavity),
     cavityBackFrac: primaryUvBox?.cavityBackFrac ?? 0.09,
     cavityFrontFrac: primaryUvBox?.cavityFrontFrac ?? 0.34,
     tongueBackFrac: primaryUvBox?.tongueBackFrac ?? 0.36,
@@ -1211,10 +1217,12 @@ function analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, box, opts = 
     }
   }
 
-  // 4. Boot collar height ratio check (for tall/knee/over-knee continuous leg shafts, even with heel arch below)
+  // 4. Boot collar height ratio check (for tall/knee/over-knee continuous leg shafts, even with heel arch below).
+  // Skip overhead top-down collar cavity cutouts (`hasOverheadCavity`), whose height is foot length, not leg shaft height.
   let bootCollarRatio = null;
   const aspectHOverW = bh / Math.max(1, bw);
-  if (aspectHOverW > 1.45) {
+  const minAspectForShaft = opts.isSideMode ? 1.45 : 2.65;
+  if (!opts.hasOverheadCavity && aspectHOverW > minAspectForShaft) {
     let solidShaftRows = 0;
     let checkedShaftRows = 0;
     const yS0 = box.py0 + Math.floor(bh * 0.12);
@@ -2919,9 +2927,10 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       };
     };
 
-    const photoBootHeight = layout?.mode !== 'top' && Number.isFinite(layout?.bootCollarRatio)
-      ? clamp(lerp(0.18, 0.63, clamp((layout.bootCollarRatio - 1.45) / 1.95, 0, 1)), 0.16, 0.63)
-      : null;
+    const photoBootHeight =
+      layout?.mode !== 'top' && !layout?.hasOverheadCavity && Number.isFinite(layout?.bootCollarRatio)
+        ? clamp(lerp(0.18, 0.63, clamp((layout.bootCollarRatio - 1.45) / 1.95, 0, 1)), 0.16, 0.63)
+        : null;
     const yEnd = kind === 'ankle_boot'
       ? Math.max(0.148, ankleY + 0.068)
       : Math.max(0.36, spec?.collar || 0.40, photoBootHeight && (spec?.collar || 0) < 0.56 ? photoBootHeight : 0);
@@ -3484,10 +3493,18 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
   }
 
   const isBootieExplicit = /(?:^|[^\p{L}\p{N}])(?:booties?|chelsea|chukka|desert\s*boot|stiefeletten?|bottines?|bot[ií]n(?:es)?|[הו]?מגפונ(?:ים)?|[הו]?צ['’׳]?לסי|מגפי\s*קרסול)(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const isExplicitTallBoot = /(?:^|[^\p{L}\p{N}])(?:over[-_\s]*the[-_\s]*knee|thigh[-_\s]*high|knee[-_\s]*high|tall\s*boots?|high\s*boots?|riding\s*boots?|wellington|cuissardes|[הו]?(?:עד\s*הברך|מגפי\s*ברך|מגפי\s*ירך|מגפ(?:יים|י)\s*(?:גבוה(?:ים|ות)|ברך|ירך)|מעל\s*הברך)|גבוה(?:ים|ות))(?=$|[^\p{L}\p{N}])|过膝|长靴|ロングブーツ|ニーハイ|롱부츠|싸이하이/iu.test(text);
+  const curShaftAnatomy = String(spec?.footwearAnatomy?.shaft_height || '').toLowerCase();
+  const isExplicitTallAnatomy = curShaftAnatomy === 'knee' || curShaftAnatomy === 'knee_high' || curShaftAnatomy === 'over_the_knee' || curShaftAnatomy === 'thigh';
   if (isBootieExplicit && (patch.kind || spec.kind) === 'boot') {
     patch.kind = 'ankle_boot';
     patch.collar = Math.min(spec.collar || 0.16, 0.16);
-  } else if (layout.mode !== 'top' && Number.isFinite(layout.bootCollarRatio) && layout.bootCollarRatio >= 1.85) {
+  } else if (layout.hasOverheadCavity && (patch.kind || spec.kind) === 'boot' && !isExplicitTallBoot && !isExplicitTallAnatomy) {
+    // Overhead top-down collar cavity photos look straight down into ankle/combat boots,
+    // never 40-62cm knee/thigh shafts -> prevent generic "boots"/"מגפי" from inflating to knee boots.
+    patch.kind = 'ankle_boot';
+    patch.collar = Math.min(spec.collar || 0.16, 0.16);
+  } else if (layout.mode !== 'top' && !layout.hasOverheadCavity && Number.isFinite(layout.bootCollarRatio) && layout.bootCollarRatio >= 1.85) {
     const curKind = patch.kind || spec.kind;
     if ((curKind === 'ankle_boot' && !isBootieExplicit) || curKind === 'boot') {
       const targetCollar = layout.bootCollarRatio >= 2.70 ? 0.62 : (layout.bootCollarRatio >= 2.05 ? 0.48 : 0.40);
