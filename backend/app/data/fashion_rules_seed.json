@@ -2475,5 +2475,2119 @@
     },
     "priority": 9,
     "example": "Black Adidas crewneck cotton T-shirt with three narrow parallel white stripes running symmetrically along the upper ridge of both sleeves and a crisp white Adidas logo on the left chest."
+  },
+  {
+    "id": "rule_women_fit_undergarment_foundation",
+    "category": "silhouette_proportion",
+    "title": "Seamless Skin-Tone Undergarment Foundation",
+    "rule_statement": "Build every outfit from invisible, supportive undergarments matched to skin undertone rather than white fabric; eliminate visible panty lines, bra strap slippage, and sheer show-through before styling outer layers.",
+    "negative_constraint": "Never recommend stark white bras under white tops, visible panty lines under fitted skirts/trousers, or ill-fitting bands that cut into the torso and distort outer drape.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "undergarments",
+        "vpl",
+        "sheer",
+        "white_shirt",
+        "silk",
+        "bodycon",
+        "foundation"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Dress: Ivory silk crepe button-down blouse over a seamless skin-tone microfiber bra; Bottom: Cream high-waisted tailored wool trousers with seamless skin-tone briefs; Layer/Outerwear: Camel tailored blazer; Footwear: Espresso leather pointed-toe slingback pumps; Accessories: Gold hoop earrings and structured tan leather shoulder bag."
+  },
+  {
+    "id": "rule_women_fit_widest_point_tailoring",
+    "category": "silhouette_proportion",
+    "title": "Fit-Over-Brand & Buy-for-Widest-Point Tailoring",
+    "rule_statement": "Prioritize tailored fit over brand logos or tag sizes: buy non-stretch garments to fit the widest anatomical point (bust or hips) cleanly, then tailor the waist, sleeves, or hem to eliminate pulling.",
+    "negative_constraint": "Never prioritize a designer label or lower numeric size over clean drape; avoid recommending unhemmed pooling trousers or tight garments stretched across the hips or bust.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "tailoring",
+        "fit",
+        "alterations",
+        "widest_point",
+        "halo_effect",
+        "polish"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Dress: Crisp cotton poplin shirt sized for bust clearance with subtle back darts tailored at the waist; Bottom: High-rise wide-leg navy trousers hemmed precisely to the wearer's planned heel height; Layer/Outerwear: Navy single-breasted blazer with waist suppression; Footwear: Almond-toe black leather ankle boots; Accessories: Slim black leather belt with brushed brass buckle."
+  },
+  {
+    "id": "rule_women_fit_structural_checkpoints",
+    "category": "silhouette_proportion",
+    "title": "Women's Shoulder, Bust, Rise & Sleeve Fit Checkpoints",
+    "rule_statement": "Verify five fit checkpoints: tailored shoulder seams sit on the acromion bone, button plackets lie flat without bust gapping, hip fabric shows zero horizontal pull lines, sleeves end at the wrist bone, and trouser rise sits cleanly.",
+    "negative_constraint": "Avoid tops with gaping chest buttons, pinched or drooping structured blazer shoulders, pulling across the upper thigh/hip, or trousers with excess crotch bunching.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:female",
+        "fit_check",
+        "shoulder_seam",
+        "bust_gapping",
+        "trouser_rise",
+        "inseam",
+        "sleeve_length"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Concealed-placket white cotton-silk blouse with wrist-bone cuffs; Bottom: Mid-to-high-rise charcoal wool trousers with clean front drape and zero thigh pull lines; Layer/Outerwear: Structured charcoal blazer with shoulder seams aligned to the natural acromion edge; Footwear: Black calfskin loafers; Accessories: Minimalist silver stud earrings and structured leather tote."
+  },
+  {
+    "id": "rule_women_fit_mobility_comfort_check",
+    "category": "silhouette_proportion",
+    "title": "Functional Mobility & Seated Comfort Prerequisite",
+    "rule_statement": "Enforce physical comfort and ease of movement as prerequisites for elegance: garments must allow natural sitting, walking, reaching, and breathing without riding up, slipping straps, or pinching.",
+    "negative_constraint": "Do not recommend restrictive bodycon cuts, overly steep stiletto heels for long-standing/walking events, or unstable strapless silhouettes without structural boning or secure support.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "dress",
+        "bottom",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "comfort",
+        "mobility",
+        "poise",
+        "all_day",
+        "travel",
+        "workwear"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: Breathable wool-stretch sheath midi dress with back walking vent and non-slip bodice lining; Layer/Outerwear: Soft-shouldered navy knit blazer with stretch ease; Footwear: Cushioned 45mm block-heel leather pumps; Accessories: Structured crossbody-to-shoulder leather bag."
+  },
+  {
+    "id": "rule_women_shape_hourglass_waist",
+    "category": "silhouette_proportion",
+    "title": "Hourglass Shape: Waist Preservation & Balanced Contours",
+    "rule_statement": "For Hourglass frames (balanced bust and hips with a narrow waist), preserve natural symmetry by highlighting the waistline with wrap cuts, belted layers, high-rise bottoms, and body-skimming fabrics.",
+    "negative_constraint": "Avoid shapeless boxy sacks, dropped-waist shifts, or stiff oversized jackets worn unbuttoned without waist definition that turn an hourglass frame into a rectangle.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "dress",
+        "top",
+        "bottom",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "hourglass",
+        "body_shape",
+        "waist_definition",
+        "wrap_dress",
+        "high_rise"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Burgundy silk jersey wrap midi dress cinching cleanly at the natural waist with a V-neckline; Layer/Outerwear: Tailored camel wool coat with a tie belt; Footwear: Nude-to-skin pointed leather pumps; Accessories: Delicate gold pendant necklace and medium structured shoulder bag."
+  },
+  {
+    "id": "rule_women_shape_pear_triangle_balance",
+    "category": "silhouette_proportion",
+    "title": "Pear / Triangle Shape: Upper-Body Focus & Hip Skimming",
+    "rule_statement": "For Pear/Triangle frames (hips wider than shoulders), draw focus upward using boat/cowl necklines, structured shoulders, and brighter tops, while streamlining hips in darker A-line, straight, or wide-leg bottoms.",
+    "negative_constraint": "Avoid bulky cargo pockets, heavy embellishments, horizontal stripes, or ultra-clingy light-colored fabrics across the hips; avoid jacket hems terminating directly across the widest hip line.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "pear",
+        "triangle",
+        "body_shape",
+        "a_line",
+        "boat_neck",
+        "shoulder_balance"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Ivory boat-neck blouse with subtle pleated shoulder detail; Bottom: Dark navy high-waisted wide-leg crepe trousers skimming smoothly over the hips; Layer/Outerwear: Cropped textured ivory bouclé jacket ending at the high hip; Footwear: Navy pointed-toe low-block heels; Accessories: Statement pearl-and-gold drop earrings drawing focus near the face."
+  },
+  {
+    "id": "rule_women_shape_inverted_triangle_balance",
+    "category": "silhouette_proportion",
+    "title": "Inverted Triangle Shape: Shoulder Softening & Lower Volume",
+    "rule_statement": "For Inverted Triangle frames (shoulders or bust broader than hips), soften the upper line with V-necks, scoop necks, and clean raglan/set-in sleeves, while adding hip volume via pleated, A-line, or wide-leg bottoms.",
+    "negative_constraint": "Avoid padded shoulders, boat necks, Bardot off-the-shoulder ruffles, puff sleeves, or heavy chest pockets that widen the shoulder line, paired with ultra-skinny dark leggings.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "inverted_triangle",
+        "broad_shoulders",
+        "body_shape",
+        "v_neck",
+        "pleated_skirt",
+        "wide_leg"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Fitted black fine-knit V-neck top with clean set-in sleeves; Bottom: Cream box-pleated A-line midi skirt adding fluid volume to the lower half; Layer/Outerwear: Unpadded soft-shouldered taupe trench coat; Footwear: Tan leather pointed ankle boots or slingbacks; Accessories: Slim waist belt and medium structured crossbody bag resting at the hip."
+  },
+  {
+    "id": "rule_women_shape_apple_vertical_elongation",
+    "category": "silhouette_proportion",
+    "title": "Apple / Round Shape: Vertical Elongation & Midsection Skim",
+    "rule_statement": "For Apple frames (fuller midsection, slimmer limbs), create unbroken vertical torso lines via V-necks, open structured jackets, and fluid empire or A-line silhouettes that skim the waist while showcasing legs and forearms.",
+    "negative_constraint": "Avoid stiff clingy fabrics, thick waist-cinching belts cutting across the midriff, cropped boxy tops ending at the stomach, or heavy horizontal stripes across the torso.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "dress",
+        "top",
+        "outerwear",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:female",
+        "apple",
+        "oval",
+        "round",
+        "body_shape",
+        "empire_waist",
+        "vertical_line",
+        "open_blazer"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Emerald fluid V-neck silk-blend tunic blouse skimming smoothly past the midsection; Bottom: Straight-leg dark charcoal ankle trousers highlighting sleek lower legs; Layer/Outerwear: Longline open-front charcoal blazer creating twin vertical framing lines; Footwear: Pointed-toe black leather kitten-heel pumps; Accessories: Elongated pendant necklace echoing the V-neckline."
+  },
+  {
+    "id": "rule_women_shape_rectangle_dimension",
+    "category": "silhouette_proportion",
+    "title": "Rectangle / Athletic Shape: Waist Illusion & Tactile Dimension",
+    "rule_statement": "For Rectangle frames (uniform bust, waist, and hip widths), create curves and waist definition using belted waists, wrap silhouettes, peplums, cropped jackets, pleated skirts, and textured upper/lower accents.",
+    "negative_constraint": "Avoid shapeless straight column shifts or boxy oversized tees worn untucked over straight skinny pants with zero waist marking or textural break.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "dress",
+        "top",
+        "bottom",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "rectangle",
+        "straight",
+        "athletic",
+        "body_shape",
+        "belted",
+        "peplum",
+        "dimension"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Soft cream ribbed scoop-neck top tucked cleanly into the waistband; Bottom: High-waisted terracotta pleated wide-leg trousers; Layer/Outerwear: Cropped cognac suede jacket or belted linen blazer; Footwear: Cream leather almond-toe loafers; Accessories: Cognac leather waist belt with sculptural gold buckle."
+  },
+  {
+    "id": "rule_women_proportion_petite_tall_hemlines",
+    "category": "silhouette_proportion",
+    "title": "Petite & Tall Vertical Line & Hemline Breakpoint Rule",
+    "rule_statement": "Never terminate a skirt, dress, or cropped pant at the widest part of the thigh or calf. Petite frames (<5'4\") maximize height via tonal vertical lines and high waists; tall frames carry long coats, maxi hems, and color-blocking.",
+    "negative_constraint": "Forbid mid-calf capris or boxy midi hems cutting straight across the widest calf bulge on petite frames; avoid overly short sleeves or micro-cropped rises on tall frames that look outgrown.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "bottom",
+        "dress",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "petite",
+        "tall",
+        "hemline",
+        "calf",
+        "thigh",
+        "vertical_line",
+        "proportions"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Dress: *(Petite)* Tonal ivory silk shell tucked into high-rise ivory trousers; Bottom: Full-length high-waisted ivory wide-leg trousers skimming 1 cm above the floor over heels; Layer/Outerwear: Cropped ivory blazer ending above the hip bone; Footwear: Ivory/nude pointed-toe pumps extending the leg line; Accessories: Small structured ivory top-handle bag."
+  },
+  {
+    "id": "rule_women_proportion_neckline_shoulder_geometry",
+    "category": "silhouette_proportion",
+    "title": "Neckline-to-Face, Neck & Shoulder Geometry",
+    "rule_statement": "Match neckline geometry to neck length, bust, and shoulder width: V-necks and open collars elongate short necks and narrow broad shoulders; boat, square, and halter necks widen narrow shoulders; cowls and scoops soften angularity.",
+    "negative_constraint": "Avoid high, tight crewnecks or heavy turtlenecks paired with short necks and very full busts without a vertical necklace or open outer jacket V-line to relieve chest heaviness.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "top",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "neckline",
+        "v_neck",
+        "boat_neck",
+        "scoop_neck",
+        "shoulders",
+        "face_framing"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: Soft-draped teal V-neck silk blouse with unbuttoned top collar; Bottom: Tailored charcoal straight-leg trousers; Layer/Outerwear: Unstructured charcoal blazer worn open; Footwear: Black pointed-toe leather flats; Accessories: Delicate gold Y-necklace mirroring the V-neck angle."
+  },
+  {
+    "id": "rule_women_style_third_piece_rule",
+    "category": "silhouette_proportion",
+    "title": "The Third-Piece Layering & Depth Formula",
+    "rule_statement": "Elevate any two-piece outfit (top + bottom, or standalone dress) by adding an intentional third piece—blazer, cardigan, vest, scarf, or structured belt—to inject architectural framing, visual depth, and completeness.",
+    "negative_constraint": "Never ship a smart-casual or business-casual recommendation consisting solely of a plain top and plain bottom with zero third layer, belt, or focal accessory unless deliberately styling minimalist eveningwear.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:female",
+        "third_piece",
+        "layering",
+        "blazer",
+        "vest",
+        "scarf",
+        "belt",
+        "polish"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Crisp white heavyweight cotton tee; Bottom: Dark-indigo straight-leg jeans; Layer/Outerwear: Tailored beige linen blazer (the Third Piece); Footwear: Cognac leather loafers; Accessories: Tortoiseshell sunglasses and cognac leather belt."
+  },
+  {
+    "id": "rule_women_style_sandwich_bookending",
+    "category": "color_harmony",
+    "title": "The Sandwich / Bookending Rule (Color & Visual Weight)",
+    "rule_statement": "Balance an outfit by echoing the top/outerwear's color and visual weight in the footwear, sandwiching a contrasting mid-layer (trousers, skirt, or dress) in between so heavy shoes or dark tops feel anchored.",
+    "negative_constraint": "Avoid pairing heavy dark winter boots with a delicate pastel top and light pants without repeating a dark or weighty element above the waist (bag, belt, or jacket).",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "sandwich_rule",
+        "bookending",
+        "visual_weight",
+        "color_echo",
+        "balance"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Cream cashmere crewneck sweater (top bread); Bottom: Medium-wash straight-leg denim jeans (filling); Layer/Outerwear: Optional beige trench coat; Footwear: Cream leather minimalist sneakers or cream ankle boots (bottom bread); Accessories: Gold hoop earrings and tan suede shoulder bag."
+  },
+  {
+    "id": "rule_women_style_one_bold_focal",
+    "category": "color_harmony",
+    "title": "One Bold Item Focus (Focal Restraint Axiom)",
+    "rule_statement": "Anchor each outfit around a single bold focal element (statement color, dramatic texture, bold print, or sculptural jewelry) and support it with quiet, structured neutrals so competing statements never clash.",
+    "negative_constraint": "Do not combine two or more high-drama focal items (e.g., sequined top + animal-print pants + bright statement necklace) in a single outfit outside maximalist costume themes.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "dress",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:female",
+        "one_bold_item",
+        "focal_point",
+        "restraint",
+        "statement_piece"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Fitted matte black merino turtleneck; Bottom: Cobalt blue satin bias-cut midi skirt (the single bold focal piece); Layer/Outerwear: Black tailored wool blazer; Footwear: Sleek black suede pointed-toe pumps; Accessories: Minimal gold stud earrings and black leather clutch."
+  },
+  {
+    "id": "rule_women_style_three_word_method",
+    "category": "occasion_dress_code",
+    "title": "The Three-Word Method (Practical + Aspirational + Emotional)",
+    "rule_statement": "Filter outfit curation through Allison Bornstein's Three-Word Method: 1 Practical word (everyday reality), 1 Aspirational word (style direction), and 1 Emotional word (desired feeling) to preserve intentional personal tension.",
+    "negative_constraint": "Avoid flattening a user's entire look into one sterile aesthetic trope (e.g., all-corporate stiffness or all-athleisure) when their closet offers contrasting pieces.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "three_word_method",
+        "allison_bornstein",
+        "personal_style",
+        "contrast",
+        "curation"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: Delicate ivory lace-trim silk camisole (*Emotional: Romantic*); Bottom: Relaxed straight-leg vintage-wash jeans (*Practical: Relaxed*); Layer/Outerwear: Sharp oversized camel wool blazer (*Aspirational: Polished*); Footwear: Clean tan leather loafers; Accessories: Vintage gold chain necklace and structured saddle bag."
+  },
+  {
+    "id": "rule_women_style_wrong_shoe_theory",
+    "category": "occasion_dress_code",
+    "title": "High-Low Mixing & Wrong Shoe Theory",
+    "rule_statement": "Inject modern editorial tension via the Wrong Shoe Theory: pair feminine/formal garments with grounded utilitarian shoes (slip dress + sneakers/loafers) or relaxed bottoms with sleek heels, provided shoes are pristine.",
+    "negative_constraint": "Do not apply Wrong Shoe Theory to strict formal dress codes (gala, formal evening, conservative Business Formal) or use scuffed, muddy, worn-out gym trainers.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual"
+      ],
+      "primary_roles": [
+        "footwear",
+        "dress",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:female",
+        "wrong_shoe_theory",
+        "high_low",
+        "allison_bornstein",
+        "editorial",
+        "sneakers",
+        "loafers"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: Champagne bias-cut satin slip midi dress; Layer/Outerwear: Slightly oversized charcoal wool blazer; Footwear: Crisp clean white leather minimalist sneakers or chunky black penny loafers; Accessories: Slim black sunglasses and structured leather shoulder bag."
+  },
+  {
+    "id": "rule_women_style_micro_adjustments",
+    "category": "silhouette_proportion",
+    "title": "Intentional Styling Micro-Adjustments (Tucks, Cuffs & Waist Marking)",
+    "rule_statement": "Apply deliberate micro-styling adjustments—a French tuck or full tuck to mark the waist in 1/3:2/3 ratios, pushed-up sleeves exposing slender wrists, and unfastened blazer cuffs—to turn basic staples into polished looks.",
+    "negative_constraint": "Avoid leaving long boxy button-downs or sweaters completely untucked over mid-rise/wide bottoms (creating a 50:50 stumpiness) or letting overly long cuffs swallow the hands.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "french_tuck",
+        "styling_hack",
+        "sleeve_push",
+        "waist_marking",
+        "proportion"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Relaxed sky-blue Oxford shirt styled with a clean French tuck and rolled cuffs at mid-forearm; Bottom: High-waisted cream wide-leg cotton-linen trousers; Layer/Outerwear: Navy blazer with sleeves gently pushed to reveal the shirt cuff; Footwear: Tan leather woven mules or loafers; Accessories: Thin tan leather belt visible at the front tuck and minimalist gold watch."
+  },
+  {
+    "id": "rule_women_style_signature_uniform",
+    "category": "occasion_dress_code",
+    "title": "Signature Uniform Formula & Confident Outfit Repeating",
+    "rule_statement": "Reduce daily decision fatigue by establishing 2-3 proven silhouette uniform formulas (e.g., fitted knit + wide trousers + blazer) and confidently repeating and remixing core high-quality pieces across different accessories.",
+    "negative_constraint": "Avoid recommending hyper-trendy single-wear outfits or discarding versatile existing wardrobe staples simply because they were styled recently.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "signature_look",
+        "uniform",
+        "capsule",
+        "repeat_outfits",
+        "decision_fatigue"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: Fine-gauge black merino crewneck knit; Bottom: High-waisted taupe pleated tailored trousers; Layer/Outerwear: Structured black or camel wool blazer; Footwear: *(Day)* White leather sneakers; *(Evening swap)* Pointed black slingback heels; Accessories: Consistent signature gold hoops + structured tote (day) or clutch (evening)."
+  },
+  {
+    "id": "rule_women_color_undertone_near_face",
+    "category": "color_harmony",
+    "title": "Skin Undertone Proximity Rule (Warm, Cool & Olive)",
+    "rule_statement": "Keep colors that harmonize with the wearer's skin undertone (warm/golden, cool/blue-pink, or olive-neutral) directly near the face (tops, scarves, collars); place non-native undertones below the waist in skirts, pants, or shoes.",
+    "negative_constraint": "Avoid placing stark yellow-orange hues directly under cool-pink skin or icy optic white/chalky pastels directly under warm golden-autumn skin when flattering alternatives exist in the closet.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "dress",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "undertone",
+        "warm",
+        "cool",
+        "olive",
+        "color_analysis",
+        "near_face",
+        "byferial"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: *(Warm Autumn)* Warm ivory silk blouse + camel blazer near the jawline; Bottom: Cool charcoal tailored trousers (kept away from the face); Layer/Outerwear: Camel wool coat; Footwear: Espresso suede ankle boots; Accessories: Warm brushed-gold hoop earrings."
+  },
+  {
+    "id": "rule_women_color_personal_contrast",
+    "category": "color_harmony",
+    "title": "Personal Contrast Level Matching (High / Medium / Low)",
+    "rule_statement": "Match the value contrast of garments near the face to the wearer's natural hair-skin-eye contrast: high-contrast features carry stark black-and-white pairings; low-contrast features glow in tonal, blended values.",
+    "negative_constraint": "Avoid boxing low-contrast complexions into harsh high-contrast black-and-white stripes or stark black turtlenecks right at the chin without softening layers.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "top",
+        "dress",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "contrast_level",
+        "high_contrast",
+        "low_contrast",
+        "value",
+        "color_analysis"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: *(Low Contrast)* Soft oatmeal cashmere sweater over a champagne silk cami; Bottom: Warm taupe straight-leg wool trousers; Layer/Outerwear: Sand-colored double-faced wool coat; Footwear: Soft bone/taupe leather loafers; Accessories: Brushed champagne-gold necklace and taupe leather bag."
+  },
+  {
+    "id": "rule_women_color_rule_of_three",
+    "category": "color_harmony",
+    "title": "Rule of Three Colors (2 Neutrals + 1 Accent)",
+    "rule_statement": "Cap everyday outfit palettes at up to three colors—ideally two anchor neutrals (navy, black, white, cream, camel, grey, denim) plus one intentional accent color—distributed roughly 60-30-10 for visual calm.",
+    "negative_constraint": "Avoid combining four or more unrelated saturated colors (e.g., red top, green skirt, yellow bag, purple shoes) in daily or business outfits.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:female",
+        "rule_of_three",
+        "two_neutrals",
+        "accent_color",
+        "palette",
+        "capsule"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Crisp white cotton button-down (Neutral 1); Bottom: Camel high-waisted tailored trousers (Neutral 2); Layer/Outerwear: Camel wool coat (Neutral 2); Footwear: Burgundy leather pointed pumps (10% Accent); Accessories: Burgundy structured leather crossbody echoing the shoes."
+  },
+  {
+    "id": "rule_women_pattern_strategic_placement",
+    "category": "texture_material",
+    "title": "Strategic Pattern Scale & Body-Zone Placement",
+    "rule_statement": "Use patterns to sculpt attention: place bright or large prints on zones you want to emphasize, keep streamlined solids on zones to minimize, and match print scale to overall body frame (small-medium for petite, bold for tall).",
+    "negative_constraint": "Avoid bold horizontal stripes across areas the wearer wishes to de-emphasize, and avoid overly bold prints in formal conservative business interviews.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "pattern_placement",
+        "print_scale",
+        "stripes",
+        "petite",
+        "body_shape"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: *(Pear frame)* Medium-scale navy-and-cream striped boat-neck knit top drawing focus upward; Bottom: Solid dark navy A-line midi skirt streamlining the lower half; Layer/Outerwear: Solid navy tailored blazer; Footwear: Cream leather slingback flats; Accessories: Simple gold studs and navy leather tote."
+  },
+  {
+    "id": "rule_women_dresscode_casual_smart_casual",
+    "category": "occasion_dress_code",
+    "title": "Women's Casual vs. Smart Casual Protocols",
+    "rule_statement": "Keep Casual relaxed yet neat (clean unripped denim, cotton tees, sundresses, flats/clean sneakers—never lounge sweatpants); elevate Smart Casual by pairing one casual staple with a tailored blazer, silk/knit top, and loafers or low heels.",
+    "negative_constraint": "Prohibit ripped/distressed jeans, athletic tracksuits, novelty slogan tees, and beach flip-flops in Smart Casual settings.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "casual",
+        "smart_casual",
+        "dressy_casual",
+        "denim",
+        "dinner",
+        "brunch"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Dress: Soft cream silk-blend shell top; Bottom: Clean dark-indigo straight-leg jeans (zero distressing); Layer/Outerwear: Navy unconstructed wool-blend blazer; Footwear: Tan leather loafers or pristine white leather low-top sneakers; Accessories: Delicate gold chain and structured crossbody bag."
+  },
+  {
+    "id": "rule_women_dresscode_business_tiers",
+    "category": "occasion_dress_code",
+    "title": "Women's Business Casual vs. Business Formal Suiting",
+    "rule_statement": "Business Formal demands a matched dark pantsuit, skirt suit, or sheath + blazer with modest neckline and closed-toe leather pumps/loafers; Business Casual allows tailored pants/skirts with blouses or fine knits.",
+    "negative_constraint": "Strictly forbid denim, crop tops, plunging necklines, mini skirts above mid-thigh, athletic sneakers, or beach sandals in Business Casual and Business Formal environments.",
+    "criteria": {
+      "dress_codes": [
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "bottom",
+        "dress",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "business_formal",
+        "business_casual",
+        "interview",
+        "workwear",
+        "pantsuit",
+        "skirt_suit",
+        "office"
+      ]
+    },
+    "priority": 10,
+    "example": "Top/Dress: Crisp ivory matte silk crew-neck shell blouse; Bottom: Matched navy tailored straight-leg suit trousers (or below-knee pencil skirt); Layer/Outerwear: Matched navy single-breasted wool blazer; Footwear: Closed-toe black calfskin 45mm block-heel pumps or sleek leather loafers; Accessories: Pearl stud earrings and structured black leather work tote."
+  },
+  {
+    "id": "rule_women_dresscode_cocktail_black_tie_opt",
+    "category": "occasion_dress_code",
+    "title": "Women's Cocktail / Semi-Formal & Black Tie Optional",
+    "rule_statement": "For Cocktail/Semi-Formal, wear a knee-to-midi dress, refined LBD, or silk/velvet/lace evening trousers + festive blouse with heels/dressy sandals and clutch; Black Tie Optional invites floor-length gowns or ultra-dressy cocktail ensembles.",
+    "negative_constraint": "Prohibit casual cotton jersey T-shirts, denim jackets, chunky day totes, coarse daytime knits, and everyday sneakers at Cocktail or Black Tie Optional events.",
+    "criteria": {
+      "dress_codes": [
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "dress",
+        "top",
+        "bottom",
+        "footwear",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:female",
+        "cocktail",
+        "semi_formal",
+        "black_tie_optional",
+        "creative_black_tie",
+        "lbd",
+        "wedding_guest"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Dress: Forest-green silk charmeuse wrap midi dress; Layer/Outerwear: Black tailored velvet or crepe evening blazer draped over shoulders; Footwear: Delicate metallic champagne strappy kitten-heel sandals; Accessories: Sculptural gold drop earrings and compact satin box clutch."
+  },
+  {
+    "id": "rule_women_dresscode_gala_and_etiquette",
+    "category": "occasion_dress_code",
+    "title": "Women's Black Tie, White Tie & Social/Venue Etiquette",
+    "rule_statement": "Black Tie requires a floor-length evening gown; White Tie mandates a formal ball gown with fine jewelry and optional opera gloves. Respect host and venue etiquette, and err toward slightly dressier when unsure.",
+    "negative_constraint": "Strictly forbid short cocktail minis, casual jumpsuits, denim, neon clubwear, loud casual prints, or wearing white/ivory to someone else's bridal ceremony unless explicitly requested.",
+    "criteria": {
+      "dress_codes": [
+        "formal",
+        "black_tie",
+        "white_tie"
+      ],
+      "primary_roles": [
+        "dress",
+        "outerwear",
+        "footwear",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:female",
+        "black_tie",
+        "white_tie",
+        "gala",
+        "etiquette",
+        "ball_gown",
+        "evening_wear",
+        "wedding"
+      ]
+    },
+    "priority": 10,
+    "example": "Top/Dress: Floor-length midnight-navy silk crepe column gown with subtle architectural drape; Layer/Outerwear: Silk-cashmere evening stole for ceremony shoulder coverage; Footwear: Satin or fine leather evening pumps matching the gown tone; Accessories: One high-impact diamond/pearl statement earring pair and metallic minaudière clutch."
+  },
+  {
+    "id": "rule_women_footwear_hem_pairing",
+    "category": "silhouette_proportion",
+    "title": "Trouser & Skirt Hem-to-Shoe Pairing Matrix",
+    "rule_statement": "Calibrate hem length to footwear: wide-leg trousers require a slight/no break kissing the shoe top (avoid floor drag or awkward high-water gaps); midi skirts pair seamlessly with sleek knee-high boots or ankle-exposing heels/flats.",
+    "negative_constraint": "Never let wide-leg trousers puddle/drag dirty hems under flat shoes, and avoid stiff ankle boots that leave an awkward 2-inch gap beneath a straight midi skirt on shorter frames.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "bottom",
+        "footwear",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "hem_to_shoe",
+        "trouser_break",
+        "midi_skirt",
+        "knee_high_boots",
+        "wide_leg"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Fine-knit espresso merino turtleneck; Bottom: Pleated camel wool midi skirt; Layer/Outerwear: Espresso tailored wool coat; Footwear: Espresso knee-high leather boots extending cleanly up beneath the midi skirt hem; Accessories: Espresso structured leather shoulder bag."
+  },
+  {
+    "id": "rule_women_footwear_leg_elongation",
+    "category": "silhouette_proportion",
+    "title": "Leg-Elongating Footwear Geometry",
+    "rule_statement": "Lengthen the leg line with pointed or almond toes, low vamps that expose the top of the foot, and shoes matching either the pant color or the wearer's skin tone; avoid thick contrasting ankle straps when seeking height.",
+    "negative_constraint": "Avoid thick, high-contrast black ankle-strap sandals with bare legs and midi skirts on petite frames aiming to maximize perceived leg length.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "footwear",
+        "bottom",
+        "dress"
+      ],
+      "tags": [
+        "target_gender:female",
+        "pointed_toe",
+        "low_vamp",
+        "nude_shoes",
+        "leg_elongation",
+        "petite",
+        "illusion_dressing"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Dress: Knee-skimming dusty-rose A-line crepe dress; Layer/Outerwear: Soft beige tailored trench coat; Footwear: Skin-tone-matched suede pointed-toe low-vamp kitten heels (no ankle strap); Accessories: Delicate gold bracelet and small beige top-handle bag."
+  },
+  {
+    "id": "rule_women_accessories_scale_and_cohesion",
+    "category": "occasion_dress_code",
+    "title": "Accessory Scale-to-Frame, \"Invisible Thread\" & Subtraction",
+    "rule_statement": "Scale jewelry and bags proportionally to body frame (small-medium for petite, medium-large for tall), unify hardware metals/tones via a subtle \"invisible thread,\" and apply Coco Chanel's subtraction rule—remove one excess accessory.",
+    "negative_constraint": "Never pair mismatched bright yellow-gold chunky earrings with a bright chrome bag chain and oversized carryall on a petite frame, or stack five competing statement accessories simultaneously.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:female",
+        "accessory_scale",
+        "invisible_thread",
+        "coco_chanel",
+        "restraint",
+        "jewelry",
+        "hardware"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Ivory silk wrap blouse; Bottom: High-waisted olive tailored trousers; Layer/Outerwear: Camel wool coat; Footwear: Cognac leather almond-toe boots; Accessories: Medium brushed-gold hoop earrings, cognac belt with matching brushed-gold buckle, and medium structured cognac bag (no competing necklace or stacked bangles)."
+  },
+  {
+    "id": "rule_women_accessories_structured_bag",
+    "category": "occasion_dress_code",
+    "title": "Handbag Structure & Formality Alignment",
+    "rule_statement": "Match handbag structure and size to the occasion: structured satchels/totes for business, compact clutches or box bags for cocktail/formal, and crossbody/shoulder bags hitting near the hip bone for casual—never dragging below the hip.",
+    "negative_constraint": "Never pair an oversized nylon gym backpack, worn canvas tote, or drooping mid-thigh crossbody with tailored business suits or evening cocktail dresses.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:female",
+        "handbag",
+        "structured_bag",
+        "clutch",
+        "tote",
+        "strap_length",
+        "formality"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Charcoal fine-knit sweater; Bottom: Tailored charcoal wool trousers; Layer/Outerwear: Structured camel double-breasted coat; Footwear: Black leather ankle boots; Accessories: Architectural black box-calf top-handle satchel (for office) swapped to a slim black clutch for dinner."
+  },
+  {
+    "id": "rule_women_fabric_natural_drape_quality",
+    "category": "texture_material",
+    "title": "Natural Fiber & Drape Quality Hierarchy",
+    "rule_statement": "Prioritize high-quality natural and regenerated fibers (silk, merino wool, cashmere, cotton poplin, linen, Tencel) with clean gravity drape and opaque weight over stiff, static-prone cheap synthetics; optimize cost-per-wear.",
+    "negative_constraint": "Avoid thin, unlined, shiny 100% polyester blouses or stiff clingy synthetics for professional, formal, or warm-weather styling when natural-fiber alternatives are present.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "dress",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "natural_fibers",
+        "drape",
+        "silk",
+        "wool",
+        "cashmere",
+        "quality",
+        "longevity"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Dress: Matte 100% mulberry silk crepe de chine blouse; Bottom: Lightweight worsted-wool wide-leg trousers with breathable Bemberg lining; Layer/Outerwear: Fine-gauge cashmere cardigan draped over shoulders; Footwear: Full-grain calfskin loafers; Accessories: Full-grain leather belt and tote."
+  },
+  {
+    "id": "rule_women_grooming_garment_condition",
+    "category": "texture_material",
+    "title": "Garment Maintenance, Shoe Care & Grooming Finish",
+    "rule_statement": "Enforce pristine finishing: steam delicate silks/knits, iron crisp cotton/wool, de-pill sweaters with a fabric shaver/comb, remove lint from dark coats, maintain clean polished shoes/heel caps, and pair with neat hair and nails.",
+    "negative_constraint": "Never ship heavily wrinkled linen/cotton shirts, pilled knits, scuffed leather toes, exposed worn heel metal, or lint-covered black coats to professional or formal engagements.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "grooming",
+        "steaming",
+        "pilling",
+        "shoe_care",
+        "lint",
+        "maintenance",
+        "polish"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Dress: Crisp, freshly pressed white 100% cotton poplin shirt; Bottom: Steamed, lint-rolled black wool-crepe cigarette trousers; Layer/Outerwear: De-pilled black cashmere crew cardigan; Footwear: Conditioned, buffed black leather pumps with intact heel caps; Accessories: Clean brushed-leather tote and neatly manicured hands."
+  },
+  {
+    "id": "rule_women_layering_transitional_dresses",
+    "category": "weather_thermodynamics",
+    "title": "Transitional & Cool-Weather Dress & Skirt Layering",
+    "rule_statement": "Extend dresses and skirts across cool seasons by layering fitted second-skin turtlenecks underneath or tucked fine-gauge knits on top, topped with a trench/wool coat and grounded with opaque tights and knee-high or ankle boots.",
+    "negative_constraint": "Avoid pairing delicate strappy summer slip dresses with bare legs and open sandals below 16°C, or layering bulky chunky knits underneath tight sleeveless armholes that bunch awkwardly.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "dress",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:female",
+        "transitional_layering",
+        "slip_dress",
+        "midi_skirt",
+        "tights",
+        "boots",
+        "autumn",
+        "spring"
+      ],
+      "min_temp_c": 5.0,
+      "max_temp_c": 19.0,
+      "requires_layering": true
+    },
+    "priority": 8,
+    "example": "Top/Dress: Champagne satin slip midi dress layered over a fitted black second-skin merino turtleneck; Layer/Outerwear: Belted camel wool overcoat or trench coat ending below the dress hem; Footwear: Sleek black leather knee-high boots tucking beneath the midi hem; Accessories: Structured black leather shoulder bag."
+  },
+  {
+    "id": "rule_men_fit_over_brand_golden_rule",
+    "category": "silhouette_proportion",
+    "title": "Fit-Over-Price Golden Rule & Tailor Baseline",
+    "rule_statement": "Prioritize tailored fit over brand logos or price: a well-fitted budget garment outperforms an ill-fitting luxury piece. Use comfort during movement as the baseline—no pinching/bunching (too small) and no billowing/sagging (too large).",
+    "negative_constraint": "Never recommend buying off-the-rack suits or shirts 1–2 sizes too large, prioritizing a designer label over shoulder/chest fit, or front-loading an entire custom wardrobe in exotic fabrics before validating fit.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "fit",
+        "tailoring",
+        "alterations",
+        "mtm",
+        "bespoke",
+        "halo_effect"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: Crisp white cotton poplin dress shirt tailored cleanly at the waist; Bottom: Dark navy tailored worsted-wool trousers hemmed cleanly to shoe height; Layer/Outerwear: Half-canvassed navy 2-button suit jacket with shoulder-hugging fit; Footwear: Black box-calf cap-toe Oxfords; Accessories: Black calfskin belt and slim silver dress watch."
+  },
+  {
+    "id": "rule_men_fit_dress_shirt_checklist",
+    "category": "silhouette_proportion",
+    "title": "Dress Shirt 8-Point Fit & Collar Checklist",
+    "rule_statement": "Verify 8 shirt-fit points: 2 fingers inside buttoned collar, shoulder seam on bone edge, tapered torso without waist billowing, high tapered armholes, cuffs to thumb base (½\" past jacket), and tucked hem to fly bottom.",
+    "negative_constraint": "Strictly forbid wearing long-tailed dress shirts untucked, wearing shirts with overhanging shoulder seams, or pairing buttoned collars that gap or strangle the neck.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "top"
+      ],
+      "tags": [
+        "target_gender:male",
+        "dress_shirt",
+        "collar",
+        "cuffs",
+        "sleeve_length",
+        "untucked",
+        "rmrs"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: Light-blue poplin pocketless dress shirt with collar stays, tapered waist, and ½\" cuff reveal; Bottom: Mid-rise charcoal flannel trousers at the natural waist; Layer/Outerwear: Charcoal worsted suit jacket; Footwear: Black cap-toe Oxford balmorals; Accessories: Conservative burgundy grenadine tie and black leather dress belt."
+  },
+  {
+    "id": "rule_men_fit_jacket_buttoning_checkpoints",
+    "category": "silhouette_proportion",
+    "title": "Suit Jacket & Blazer Structural Checkpoints & Buttoning Rules",
+    "rule_statement": "Jacket shoulder seams must end on the natural shoulder bone, collar hug shirt cleanly, chest close with zero \"X\" crease, and rear hem cover the seat. Leave bottom button undone on single-breasted jackets; keep double-breasted buttoned.",
+    "negative_constraint": "Never button the bottom button of a single-breasted jacket or waistcoat, never tolerate a visible shirt-to-jacket collar gap, and avoid single-vented double-breasted jackets or fused boxy shoulders.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "suit_jacket",
+        "blazer",
+        "buttoning",
+        "collar_gap",
+        "shoulders",
+        "vents",
+        "canvassed"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: White spread-collar barrel-cuff dress shirt showing ½\" cuff; Bottom: Navy worsted trousers with double side-vent matching jacket; Layer/Outerwear: Half-canvassed 2-button navy suit jacket (top button fastened, bottom unbuttoned); Footwear: Dark brown leather Oxfords or Derbies; Accessories: Patterned silk pocket square and dark brown belt."
+  },
+  {
+    "id": "rule_men_fit_trouser_rise_taper_break",
+    "category": "silhouette_proportion",
+    "title": "Trouser Rise, Pinch-Test Taper & Hem Break Calibration",
+    "rule_statement": "Wear dress trousers at the natural waist (mid/high rise) and casual jeans/chinos at the hip with 0.5\"–1\" thigh slack (Pinch Test); taper cleanly to the ankle with no break or a slight break covering 50–75% of shoe length—never pooling.",
+    "negative_constraint": "Forbid drop-crotch pants, heavy fabric stacking/puddling over shoes, \"painted-on\" skintight denim (\"yoga tights\"), and wearing dress slacks low beneath a protruding belly.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:male",
+        "trousers",
+        "jeans",
+        "rise",
+        "trouser_break",
+        "pinch_test",
+        "taper",
+        "hemming"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Fine-gauge navy merino crewneck over white tee; Bottom: Medium-rise slim-tapered dark indigo jeans with 0.75\" thigh slack and slight break; Layer/Outerwear: Unstructured camel hopsack blazer; Footwear: Espresso suede Chelsea boots; Accessories: Espresso suede belt."
+  },
+  {
+    "id": "rule_men_fit_casual_tees_knits_stretch",
+    "category": "silhouette_proportion",
+    "title": "T-Shirt, Polo & Casual Stretch-Fabric Fit Standards",
+    "rule_statement": "Casual T-shirts and polos must hit the shoulder bone, hug the upper bicep cleanly, follow torso lines without billowing, and terminate around mid-fly; cap elastane in everyday jeans and chinos at <=1% stretch for crisp shape retention.",
+    "negative_constraint": "Avoid stretched bacon-neck collars, wide flaring tee sleeves, overly long tees hanging below the crotch, and high-spandex \"jeggings\" denim with artificial sheen.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:male",
+        "tshirt",
+        "polo",
+        "bicep_fit",
+        "stretch_limit",
+        "denim",
+        "casual_fit"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Heavyweight 100% combed-cotton white crewneck tee (shoulder seams on bone, mid-bicep sleeves, mid-fly hem); Bottom: 99% cotton / 1% elastane dark-indigo tapered jeans; Layer/Outerwear: Olive cotton Harrington jacket; Footwear: Clean minimalist white leather low-top sneakers; Accessories: Steel field watch on nylon or brown leather strap."
+  },
+  {
+    "id": "rule_men_shape_trapezoid_athletic",
+    "category": "silhouette_proportion",
+    "title": "Trapezoid / Balanced Athletic Frame Styling",
+    "rule_statement": "For Trapezoid frames (broad shoulders tapering naturally to a trim waist), emphasize natural symmetry with tailored slim/close-fit trousers, gently waist-suppressed blazers, and distinctive subtle accents so the look never reads generic.",
+    "negative_constraint": "Avoid boxy untailored sack cuts that erase waist taper, overly skinny/short novelty ties, and bland monotonous pairings lacking any personal accent.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "trapezoid",
+        "athletic",
+        "body_shape",
+        "tailored",
+        "waist_taper"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Shirt: Crisp light-blue pinpoint Oxford shirt; Bottom: Slim-tailored medium-grey wool trousers; Layer/Outerwear: Navy hopsack blazer with natural waist suppression; Footwear: Oxblood leather penny loafers or brogues; Accessories: Navy-and-burgundy patterned silk pocket square and brown leather dress watch."
+  },
+  {
+    "id": "rule_men_shape_inverted_triangle_muscular",
+    "category": "silhouette_proportion",
+    "title": "Inverted Triangle / Broad-Chest Frame Balancing",
+    "rule_statement": "For Inverted Triangle frames (broad chest/shoulders, narrow hips), soften upper bulk using unstructured/unpadded jackets, regular V-neck tees, and slim shirts sized for chest room, balanced by straight or athletic-taper trousers.",
+    "negative_constraint": "Strictly avoid padded jacket shoulders, wide sweeping peak lapels, boat/scoop necklines, skintight \"costume\" tees, and skinny jeans creating a \"chicken-leg\" silhouette.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "inverted_triangle",
+        "muscular",
+        "broad_shoulders",
+        "body_shape",
+        "athletic_taper",
+        "unstructured"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Soft grey cotton-spandex V-neck tee or slim-fit shirt sized for chest ease; Bottom: Straight-leg dark charcoal chinos or windowpane-check wool trousers; Layer/Outerwear: Unstructured navy cotton-wool blazer with zero shoulder padding; Footwear: Substantial brown suede chukka or wingtip boots; Accessories: Brown leather belt and medium-weight diver or chronograph watch."
+  },
+  {
+    "id": "rule_men_shape_rectangle_slim",
+    "category": "silhouette_proportion",
+    "title": "Rectangle / Slim Frame: Shoulder Width & Dimensional Layering",
+    "rule_statement": "For Rectangle/thin frames (even shoulder-to-hip width), build a trapezoid line using lightly structured jackets with back waist taper, horizontal chest stripes, layered knits, trouser pleats/cuffs, and flapped pockets.",
+    "negative_constraint": "Avoid boxy double-breasted jackets on very thin frames (which accentuate squareness and bulk), narrow jetted pockets that flatten thin hips, and baggy oversized hoodies.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:male",
+        "rectangle",
+        "slim",
+        "thin",
+        "body_shape",
+        "breton",
+        "structured_shoulders",
+        "cuffs"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Navy-and-white horizontal Breton striped long-sleeve tee or OCBD under fine-gauge oatmeal crewneck; Bottom: Olive pleated cotton chinos with 1.5\" trouser cuffs; Layer/Outerwear: Structured camel single-breasted sport coat lightly suppressed at the back waist; Footwear: Chestnut leather brogue Derbies; Accessories: Slim 38–40 mm leather-strap watch and woven belt."
+  },
+  {
+    "id": "rule_men_shape_triangle_wider_hips",
+    "category": "silhouette_proportion",
+    "title": "Triangle Frame: Shoulder Broadening & Dark Midsection Grounding",
+    "rule_statement": "For Triangle frames (waist/hips wider than shoulders), square shoulders with structured-shoulder single-breasted jackets and bright upper chest panels while keeping the midsection in slimming dark solids and straight trousers.",
+    "negative_constraint": "Avoid slouchy raglan/bomber shoulders that round the upper torso, double-breasted jackets, tight clingy polos, roll-necks, bold waist belts, and skinny tapered trousers.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:male",
+        "triangle",
+        "pear_male",
+        "body_shape",
+        "structured_shoulders",
+        "straight_leg"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Crewneck knit with lighter/brighter upper chest panel fading into dark navy midsection (or crisp white shirt + waistcoat); Bottom: Straight-leg dark charcoal wool or dark indigo trousers; Layer/Outerwear: Single-breasted navy overcoat or structured blazer with clean shoulder line; Footwear: Dark oxblood leather Derbies; Accessories: Subtle bright silk pocket square drawing focus near the chest/face."
+  },
+  {
+    "id": "rule_men_shape_oval_stocky",
+    "category": "silhouette_proportion",
+    "title": "Oval / Stocky Build: Vertical Framing & Suspenders Over Tight Belts",
+    "rule_statement": "For Oval/stocky builds, wear dark solid single-breasted jackets forming a clean central \"V\", natural-waist trousers held by suspenders/braces instead of tight belts, wider shirt collars, and substantial shoes.",
+    "negative_constraint": "Strictly avoid tight belts cutting beneath the belly, sharp aggressive jacket waist suppression, vertical stripes that warp visibly over the stomach, and flashy midsection buckles or patterns.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "bottom",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "oval",
+        "big_and_tall",
+        "stocky",
+        "body_shape",
+        "suspenders",
+        "braces",
+        "natural_waist"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Crisp light-blue dress shirt with semi-spread collar and full-length 3.5\" silk tie reaching trouser waistband; Bottom: High-rise dark charcoal wool trousers held by hidden button-in suspenders (zero belt); Layer/Outerwear: Dark charcoal single-breasted 2-button suit jacket with deep front V; Footwear: Substantial black or deep burgundy Goodyear-welted leather Derbies/Chelsea boots; Accessories: 42–45 mm structured steel dress watch proportioned to wrist/frame."
+  },
+  {
+    "id": "rule_men_proportion_short_tall_verticality",
+    "category": "silhouette_proportion",
+    "title": "Short (<5'8\") Vertical Elongation vs. Tall (>6'3\") Horizontal Breaks",
+    "rule_statement": "Short men (<5'8\") elongate legs via matched suits/tonal columns, high gorges, peak lapels, no-break high-rise trousers, Rule of Thirds, and 7\" shorts; tall men (>6'3\") balance stature with pocket flaps, cuffs, belts, and full breaks.",
+    "negative_constraint": "Forbid short men from wearing shorts past the knee, chunky thick-heeled shoes, unmatched high-contrast jacket/pant splits when aiming for height, or long pooling pants/tees; forbid very narrow vertical stripes on men >6'3\".",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "bottom",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "short_men",
+        "tall_men",
+        "petite_male",
+        "rule_of_thirds",
+        "no_break",
+        "shorts_inseam"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: *(Short frame)* Tucked crisp white shirt (1/3 upper zone) with four-in-hand navy tie; Bottom: Matched navy high-waisted trousers (2/3 lower zone) tailored to clean no-break; Layer/Outerwear: Matched navy blazer with slightly higher gorge and trim waist; Footwear: Sleek split-toe or almond-toe dark brown leather shoes (low-profile heel); Accessories: Hidden suspenders or low-contrast tonal belt."
+  },
+  {
+    "id": "rule_men_proportion_face_collar_eyewear_hats",
+    "category": "silhouette_proportion",
+    "title": "Face-Shape Geometry for Collars, Ties, Sunglasses & Hats",
+    "rule_statement": "Counterbalance face geometry: pair thin/long faces with spread/cutaway collars, round/oval sunglasses, and low-crown porkpies; pair round/square faces with point/tab collars, rectangular/square/browline frames, and angled fedoras.",
+    "negative_constraint": "Avoid cutaway collars, club collars, and rounded bowler hats on round faces; avoid pointed collars and tall narrow hats on long thin faces; never recommend oversized sunglasses.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "face_shape",
+        "collar_style",
+        "spread_collar",
+        "point_collar",
+        "sunglasses",
+        "hats"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Shirt: *(Round face)* Crisp white straight-point collar dress shirt creating vertical lines; Bottom: Tailored navy wool trousers; Layer/Outerwear: Charcoal blazer; Footwear: Dark brown cap-toe Derbies; Accessories: Medium-fit tortoise Wayfarer or Browline sunglasses (48–52 mm lens) and angled grey fur-felt fedora (for formal outerwear only)."
+  },
+  {
+    "id": "rule_men_style_neutral_capsule_3_to_1",
+    "category": "color_harmony",
+    "title": "Men's Neutral Capsule Foundation & 3:1 Ratio",
+    "rule_statement": "Build a high-combinatorial menswear capsule around universal neutrals (navy, charcoal, grey, white, black, olive, khaki/camel, brown) at a 3:1 ratio of solid neutrals to accent colors or patterns so almost every top pairs with every bottom.",
+    "negative_constraint": "Avoid accumulating isolated novelty colors, bright statement pants, or busy patterned shirts before core neutral staples (navy blazer, white/light-blue shirts, dark jeans, grey trousers) are covered.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "capsule",
+        "neutrals",
+        "3_to_1",
+        "interchangeable",
+        "minimalist",
+        "staples"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Light-blue Oxford cloth button-down (OCBD); Bottom: Olive green straight-tapered cotton chinos; Layer/Outerwear: Navy unstructured wool-hopsack blazer; Footwear: Medium-brown suede loafers or minimalist white leather sneakers; Accessories: Brown braided or smooth leather belt and steel field watch."
+  },
+  {
+    "id": "rule_men_style_casual_elevation_ladder",
+    "category": "occasion_dress_code",
+    "title": "Casual Upgrade Ladder (Fit -> Footwear -> Simplicity) & Detail Heuristic",
+    "rule_statement": "Upgrade casual outfits in strict order: (1) dial in fit, (2) swap worn gym trainers for minimalist sneakers, boots, or loafers, (3) strip loud graphics for clean solids. Remember: more pockets, seams, color, and texture = more casual.",
+    "negative_constraint": "Strictly avoid graphic/slogan tees, distressed/ripped jeans, baggy boot-cut denim, oversized athletic sneakers, and corporate logo polos in elevated casual or date settings.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "footwear",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "casual_upgrade",
+        "dark_denim",
+        "minimalist_sneakers",
+        "ocbd",
+        "tmf",
+        "simplicity"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Fitted charcoal merino polo or solid white OCBD (sleeves neatly rolled mid-forearm); Bottom: Clean dark-indigo unripped tapered denim; Layer/Outerwear: Dark brown suede trucker jacket or olive overshirt; Footwear: Crisp white leather minimalist sneakers (zero loud logos); Accessories: Brushed steel chronograph watch and dark brown leather belt."
+  },
+  {
+    "id": "rule_men_style_odd_jacket_separates_contrast",
+    "category": "color_harmony",
+    "title": "Odd Jacket & Trousers Separates Contrast Rule",
+    "rule_statement": "When pairing an odd blazer or sport coat with non-matching trousers, enforce clear contrast in both color and fabric weave (e.g., textured navy hopsack blazer + medium-grey flannel pants); never wear an orphaned smooth worsted suit jacket.",
+    "negative_constraint": "Never pair a smooth worsted charcoal or pinstripe suit jacket with jeans or near-matching dark trousers; avoid wearing navy jackets with nearly identical dark-navy chinos unless clearly separated in texture.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:male",
+        "odd_jacket",
+        "separates",
+        "blazer",
+        "sport_coat",
+        "contrast",
+        "orphaned_suit"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: Crisp white and light-blue bengal-stripe dress shirt; Bottom: Medium-grey worsted flannel trousers (clear light/texture contrast against jacket); Layer/Outerwear: Textured navy hopsack blazer with patch pockets and horn buttons; Footwear: Dark brown suede penny loafers or brogue Derbies; Accessories: Burgundy/cream printed silk pocket square and dark brown leather belt."
+  },
+  {
+    "id": "rule_men_style_layering_hierarchy",
+    "category": "texture_material",
+    "title": "Men's Thin-to-Thick & Smooth-to-Textured Layering Hierarchy",
+    "rule_statement": "Layer inside-out, thin-to-thick, smooth-to-textured: (1) fitted tee/OCBD/chambray, (2) cardigan, V-neck, or overshirt, (3) unstructured blazer, field/leather jacket, or tailored wool overcoat—never puffy coats over suits.",
+    "negative_constraint": "Strictly forbid puffy down ski jackets or technical nylon shells over tailored suits/blazers, matching blue denim jackets with identical blue jeans, and bulky hoodies bunched under slim blazers.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "layering",
+        "cardigan",
+        "overshirt",
+        "overcoat",
+        "canadian_tuxedo",
+        "winter"
+      ],
+      "requires_layering": true
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Light-blue brushed Oxford button-down shirt (collar points tucked cleanly); Bottom: Charcoal wool flannel tailored trousers; Layer/Outerwear: Fine-gauge navy merino V-neck sweater under a tailored camel wool Chesterfield overcoat; Footwear: Espresso leather Goodyear-welted Chelsea boots; Accessories: Dark cashmere scarf and espresso leather gloves."
+  },
+  {
+    "id": "rule_men_style_signature_uniform_investment",
+    "category": "occasion_dress_code",
+    "title": "Signature Uniform, Rule of Seven & Smart Investment Allocation",
+    "rule_statement": "Adopt a repeatable signature uniform to cut decision fatigue, keep visible focal elements <=7 points of interest (Rule of Seven), and invest budget in durable shoes, leather jackets, and cashmere—never buying fake-sale items.",
+    "negative_constraint": "Never wear >7 competing focal details simultaneously, never buy discounted ill-fitting items solely for the markdown, and avoid keeping a plastic Bic pen clipped in a suit pocket (use metal-barrelled or hidden).",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "outerwear",
+        "footwear",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "rule_of_seven",
+        "signature_uniform",
+        "investment",
+        "cost_per_wear",
+        "decision_fatigue"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Shirt: Crisp white dress shirt (1); Bottom: Navy tailored trousers (2); Layer/Outerwear: Charcoal textured blazer (3); Footwear: Dark brown Goodyear-welted cap-toe Derbies (4); Accessories: Subtle silk pocket square (5), brown belt (6), steel dress watch (7) — exact 7-point visual harmony."
+  },
+  {
+    "id": "rule_men_color_first_suit_hierarchy",
+    "category": "color_harmony",
+    "title": "First-Suit Navy & Charcoal Priority (Fluorescent Black Warning)",
+    "rule_statement": "Build formal tailoring around Navy Blue first (versatile, warm, authoritative) and Charcoal Grey second (formal, crisp); avoid solid Black suits for daytime office or fluorescent lighting unless for funerals or Black Tie.",
+    "negative_constraint": "Never recommend a solid black suit as a man's first everyday business/interview suit or pair a black business suit with brown or oxblood shoes.",
+    "criteria": {
+      "dress_codes": [
+        "business",
+        "formal",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:male",
+        "first_suit",
+        "navy_suit",
+        "charcoal_suit",
+        "black_suit",
+        "interview",
+        "office"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: Crisp white spread-collar cotton dress shirt; Bottom: Matched mid-weight solid navy worsted-wool trousers; Layer/Outerwear: Matched solid navy 2-button notch-lapel suit jacket; Footwear: Black or rich dark brown leather cap-toe Oxfords; Accessories: Deep burgundy silk grenadine tie and crisp white linen pocket square."
+  },
+  {
+    "id": "rule_men_color_complexion_contrast",
+    "category": "color_harmony",
+    "title": "Personal Complexion Contrast Matching (Flusser Contrast Axiom)",
+    "rule_statement": "Match contrast near the face to hair-skin-eye contrast: high-contrast men suit crisp white shirts + dark suits + bold ties; low-contrast men look sharpest in softer tonal shades and textured weaves rather than stark black-white.",
+    "negative_constraint": "Avoid putting low-contrast blond/silver-haired men into stark jet-black suits with optic-white shirts and loud primary ties without softening mid-tone bridges; avoid washed-out monochrome beige on medium-contrast skin.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "outerwear",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "complexion_contrast",
+        "alan_flusser",
+        "high_contrast",
+        "low_contrast",
+        "color_harmony"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: *(Low contrast)* Soft sky-blue end-on-end cotton dress shirt; Bottom: Medium-grey brushed wool flannel trousers; Layer/Outerwear: Soft slate-navy textured hopsack blazer; Footwear: Espresso suede loafers or brown leather Derbies; Accessories: Muted rust-and-navy wool-silk tie and soft cream pocket square."
+  },
+  {
+    "id": "rule_men_color_suit_to_shoe_darkness",
+    "category": "color_harmony",
+    "title": "Suit-to-Shoe Darkness Matrix & \"No Near-Miss\" Rule",
+    "rule_statement": "Footwear must be as dark as or darker than trousers with clear shade separation (no \"near-miss\" look-alikes): Black suit -> ONLY black shoes; Charcoal -> black or deep burgundy (NO brown); Brown suit -> darker brown/burgundy (NO black).",
+    "negative_constraint": "Strictly forbid brown or burgundy shoes with black suits, brown shoes with charcoal suits, black shoes with brown suits, or \"almost-matching\" near-miss shades.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "footwear",
+        "bottom",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "suit_shoes",
+        "shoe_color",
+        "charcoal",
+        "navy",
+        "oxblood",
+        "no_near_miss"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: Crisp white cotton poplin dress shirt; Bottom: Charcoal grey tailored suit trousers; Layer/Outerwear: Matched charcoal grey suit jacket; Footwear: Mirror-shined black calfskin Oxfords (or deep oxblood dress shoes—never brown); Accessories: Black leather dress belt (matching black shoes) and silver-case dress watch."
+  },
+  {
+    "id": "rule_men_color_tie_pocket_square_socks",
+    "category": "color_harmony",
+    "title": "Tie Darkness, Non-Matching Pocket Square & Trouser-Matched OTC Socks",
+    "rule_statement": "Keep neckties darker than the dress shirt, choose pocket squares that complement rather than match the tie identically (vary texture/pattern), and match over-the-calf (OTC) dress socks to the trousers—never the shoes.",
+    "negative_constraint": "Strictly forbid pre-packaged identical tie + pocket square sets, white/athletic gym socks with dress trousers, ankle-length socks exposing bare shin under suits, and clip-on neckties.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "accessory",
+        "top",
+        "bottom"
+      ],
+      "tags": [
+        "target_gender:male",
+        "necktie",
+        "pocket_square",
+        "dress_socks",
+        "otc_socks",
+        "coordination"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Pale sky-blue herringbone dress shirt; Bottom: Medium-grey wool suit trousers; Layer/Outerwear: Medium-grey tailored suit jacket; Footwear: Dark burgundy leather Oxfords with **charcoal/grey OTC wool dress socks**; Accessories: Deep navy matte grenadine tie + white linen pocket square edged in navy (complementing without matching)."
+  },
+  {
+    "id": "rule_men_proportion_tie_lapel_pattern_scale",
+    "category": "texture_material",
+    "title": "Tie-to-Lapel Width, Tie Length & Pattern-Scale Separation",
+    "rule_statement": "Match necktie blade width to jacket lapel width (~3\"–3.5\" classic), end the tie tip mid-belt-buckle with a crisp dimple below the knot, and never pair two adjacent garments sharing the exact same pattern scale.",
+    "negative_constraint": "Never wear skinny 1.5\" ties with wide peak lapels or wide 4\" ties with skinny lapels; never let a tie dangle past the belt or float inches above it; never stack identical stripe widths on shirt and tie.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "accessory",
+        "top",
+        "outerwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "tie_width",
+        "lapel_width",
+        "tie_length",
+        "pattern_mixing",
+        "pattern_scale",
+        "dimple"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Fine light-blue micro-tattersall dress shirt; Bottom: Navy chalk-stripe tailored suit trousers (bold wider pattern); Layer/Outerwear: Navy chalk-stripe suit jacket with 3.25\" notch lapels; Footwear: Black cap-toe Oxfords; Accessories: Solid textured burgundy 3.25\" wool-silk tie with neat dimple ending cleanly at mid-buckle."
+  },
+  {
+    "id": "rule_men_dresscode_casual_weekend",
+    "category": "occasion_dress_code",
+    "title": "Elevated Casual, Weekend & Date-Night Men's Calibration",
+    "rule_statement": "Keep Casual sharp: pair dark unripped jeans, chinos, or earth-tone cords with fitted plain tees, polos, Henleys, or OCBDs and minimalist sneakers, loafers, or boots; reserve gym sweats and flip-flops for fitness or beach.",
+    "negative_constraint": "Prohibit ripped/distressed baggy denim, oversized athletic basketball trainers, foam beach flip-flops off the sand, stained hoodies, deep unbuttoned chests down to the navel, and business suits on casual dates.",
+    "criteria": {
+      "dress_codes": [
+        "casual"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "casual",
+        "weekend",
+        "date_night",
+        "henley",
+        "chinos",
+        "dark_jeans"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Crisp white and navy striped casual OCBD (top 2 buttons open, cuffs rolled twice); Bottom: Slim-tapered dark-indigo non-distressed jeans; Layer/Outerwear: Tobacco suede bomber or unconstructed navy blazer; Footwear: Brown suede Chelsea boots or chukka boots; Accessories: Brown leather strap chronograph watch and matching belt."
+  },
+  {
+    "id": "rule_men_dresscode_smart_business_casual",
+    "category": "occasion_dress_code",
+    "title": "Smart Casual vs. Business Casual Menswear Standards",
+    "rule_statement": "Business Casual anchors offices with collared shirts (button-down/polo), pressed wool slacks or chinos, optional sport coats, and leather loafers/Derbies; Smart Casual bridges social events with dark clean denim or white leather sneakers.",
+    "negative_constraint": "Never pair French-cuff shirts with casual sport coats, never wear athletic gym sneakers, fleece hoodies, or logo-embroidered corporate fleece vests in Business Casual, and avoid distressed denim.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "business_casual",
+        "smart_casual",
+        "chinos",
+        "sport_coat",
+        "loafers",
+        "office"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: *(Business Casual)* Pale blue pinpoint Oxford shirt (top button undone); Bottom: Medium-grey wool flannel trousers; Layer/Outerwear: Navy textured wool blazer (plus fine-gauge camel cardigan in cool weather); Footwear: Dark brown suede or calfskin penny loafers / blucher brogues; Accessories: Complementary patterned silk pocket square and dark brown belt."
+  },
+  {
+    "id": "rule_men_dresscode_business_formal_interview",
+    "category": "occasion_dress_code",
+    "title": "Business Formal & Job Interview (+1 Formality Tier) Protocol",
+    "rule_statement": "Business Formal mandates a matched navy/charcoal 2-button notch-lapel worsted suit, white or pale-blue spread/point shirt, conservative silk tie, and black cap-toe Oxfords; dress one tier above the target role for interviews.",
+    "negative_constraint": "Strictly forbid wearing a suit without a tie to traditional interviews, pairing denim/chinos/loafers/sneakers with Business Formal, wearing novelty ties, or wearing unbuttoned double-breasted jackets.",
+    "criteria": {
+      "dress_codes": [
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "bottom",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "business_formal",
+        "interview",
+        "oxfords",
+        "notch_lapel",
+        "executive",
+        "suit_and_tie"
+      ]
+    },
+    "priority": 10,
+    "example": "Top/Shirt: Crisp white pocketless cotton poplin point-collar dress shirt; Bottom: Matched charcoal worsted-wool flat-front trousers with medium/slight break; Layer/Outerwear: Matched charcoal 2-button notch-lapel half-canvassed suit jacket; Footwear: Black box-calf cap-toe Balmoral Oxfords with leather soles and charcoal OTC socks; Accessories: Conservative navy silk tie, black leather belt, white linen flat-fold pocket square, thin dress watch."
+  },
+  {
+    "id": "rule_men_dresscode_cocktail_black_tie_opt",
+    "category": "occasion_dress_code",
+    "title": "Cocktail / Semi-Formal & Black Tie Optional Protocol",
+    "rule_statement": "For Cocktail/Semi-Formal, wear a dark suit (darker after 6 PM) or sharp blazer + tailored trousers with dress shirt, optional tie, and dress shoes; Black Tie Optional mandates a solid dark suit, white shirt, dark tie, and black Oxfords.",
+    "negative_constraint": "Prohibit loud busy checks/plaids at Black Tie Optional events, casual jeans/sneakers/polos at Cocktail receptions, and unbuttoned sloppy shirt plackets.",
+    "criteria": {
+      "dress_codes": [
+        "cocktail",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "bottom",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "cocktail",
+        "semi_formal",
+        "black_tie_optional",
+        "evening",
+        "wedding_guest"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: *(Black Tie Optional)* Crisp white French-cuff poplin dress shirt; Bottom: Matched midnight-navy or charcoal worsted trousers; Layer/Outerwear: Matched midnight-navy suit jacket (no loud pattern); Footwear: Mirror-shined black wholecut or cap-toe Oxford shoes with OTC black socks; Accessories: Charcoal silk satin or grenadine tie, silver cufflinks, white linen pocket square."
+  },
+  {
+    "id": "rule_men_dresscode_black_white_tie",
+    "category": "occasion_dress_code",
+    "title": "Men's Black Tie & White Tie Strict Evening Protocol",
+    "rule_statement": "Black Tie: ventless black/midnight-blue peak/shawl dinner jacket, single-braid beltless trousers, white stud shirt, hand-tied black bow tie, cummerbund/waistcoat, patent/mirror shoes + OTC socks. White Tie: tailcoat + white piqué kit.",
+    "negative_constraint": "Strictly forbid wearing a belt in Black Tie or White Tie (use braces/side adjusters only), clip-on/pre-tied bow ties, business neckties, center/side jacket vents on dinner jackets, brown shoes, or sports/diver watches.",
+    "criteria": {
+      "dress_codes": [
+        "black_tie",
+        "white_tie",
+        "formal"
+      ],
+      "primary_roles": [
+        "outerwear",
+        "top",
+        "bottom",
+        "footwear",
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "black_tie",
+        "white_tie",
+        "tuxedo",
+        "tailcoat",
+        "bow_tie",
+        "cummerbund",
+        "opera_pumps"
+      ]
+    },
+    "priority": 10,
+    "example": "Top/Shirt: White marcella/pleated French-cuff formal shirt with black onyx studs and cufflinks; Bottom: High-waisted beltless black barathea trousers with single silk outseam braid (internal braces); Layer/Outerwear: Ventless black barathea tuxedo jacket with silk grosgrain peak lapels; Footwear: Black patent leather opera pumps or mirror-shined plain-toe Oxfords with black silk OTC socks; Accessories: Hand-tied black silk bow tie, black silk cummerbund, plain white linen pocket square (no wristwatch)."
+  },
+  {
+    "id": "rule_men_psychology_halo_seven_sins",
+    "category": "occasion_dress_code",
+    "title": "Style Psychology, Halo Effect & Avoiding the 7 Deadly Style Sins",
+    "rule_statement": "Dress one notch above peers (never underdress—you can remove a jacket/tie) to project competence and symmetry; avoid the 7 Deadly Style Sins: bad fit, wrong occasion, clashing patterns/colors, wrong build, cheap bulk, sloppy details.",
+    "negative_constraint": "Never underdress for key professional or social milestones, wear scuffed neglected shoes, pair gloomy solid grey dress shirts under dark suits in high-stakes pitches, or choose cheap fast-fashion volume over 5–10 well-made shirts.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "style_psychology",
+        "halo_effect",
+        "seven_deadly_sins",
+        "respect",
+        "authority",
+        "overdress_slightly"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Crisp white dress shirt with collar stays and clean ironed placket; Bottom: Tailored navy wool suit trousers; Layer/Outerwear: Matched navy half-canvassed blazer/suit jacket; Footwear: Mirror-buffed dark brown or black leather Oxfords (well-cared shoes anchor conscientiousness); Accessories: Deep red repeating-pattern silk tie (authority signal) and classic analog dress watch."
+  },
+  {
+    "id": "rule_men_footwear_formality_ladder",
+    "category": "occasion_dress_code",
+    "title": "Men's 7-Level Footwear Formality Ladder & Denim Pairing Rules",
+    "rule_statement": "Formality ladder: Cap-Toe Oxford -> Wholecut -> Semi-Brogue -> Wingtip (more broguing = less formal) -> Derby/Monk/Chelsea -> Chukka -> Loafer -> Minimalist Sneaker. Never pair Oxfords with jeans or boots/loafers with shorts.",
+    "negative_constraint": "Strictly forbid closed-lace Balmoral Oxfords with jeans or chinos, wingtips at funerals, exotic leather on brogues, Chelsea boots or dress loafers with shorts, and square-toed dress shoes as a staple.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "oxfords",
+        "derbies",
+        "loafers",
+        "chelsea_boots",
+        "brogues",
+        "double_monk",
+        "shoe_ladder"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: *(Smart Casual w/ Jeans)* Fitted light-blue OCBD + navy blazer; Bottom: Slim dark-indigo clean denim (slight break); Layer/Outerwear: Navy wool-hopsack blazer; Footwear: Chestnut leather Blucher/Derby brogues or espresso suede Chelsea boots (never Balmoral Oxfords); Accessories: Chestnut leather belt matching shoe leather."
+  },
+  {
+    "id": "rule_men_accessories_belt_leather_metal_sync",
+    "category": "occasion_dress_code",
+    "title": "Leather Belt, Watch Strap & Hardware Metal Synchronization",
+    "rule_statement": "With belt loops, match belt leather color, finish, and buckle metal to shoes, watch strap, rings, cufflinks, and tie bar (\"metal matches metal\"); never wear a belt with braces or on tuxedo/side-adjuster trousers.",
+    "negative_constraint": "Strictly forbid mixing brown shoes with a black belt/watch strap (or vice versa), wearing suspenders/braces and a belt simultaneously, and wearing belts on Black/White Tie or side-tab trousers.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal",
+        "cocktail"
+      ],
+      "primary_roles": [
+        "accessory",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "belt",
+        "leather_matching",
+        "metal_matching",
+        "watch_strap",
+        "braces",
+        "hardware"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: Crisp white French-cuff dress shirt; Bottom: Navy tailored trousers with belt loops; Layer/Outerwear: Navy suit jacket; Footwear: Dark walnut/brown leather cap-toe Oxfords; Accessories: Matching dark walnut leather belt with brushed-gold buckle, gold-case dress watch on walnut leather strap, and matching brushed-gold cufflinks."
+  },
+  {
+    "id": "rule_men_accessories_watch_scale_formality",
+    "category": "occasion_dress_code",
+    "title": "Men's Watch Wrist-Scale Proportion & Dress-Code Matching",
+    "rule_statement": "Scale watch case to wrist (38–45 mm, ~7–9 mm thin to clear cuffs; strap ~50% of case): wear an ultra-thin white-dial black-leather dress watch (or none) for Black Tie, analog leather for Business, and steel/canvas for casual.",
+    "negative_constraint": "Never pair digital sport watches, bright neon racers, >46 mm oversized flashy cases, or thick nylon dive straps with tailored Business Formal suits or formal eveningwear; avoid wearing fine leather dress watches in athletic sports.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal",
+        "black_tie"
+      ],
+      "primary_roles": [
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "watch",
+        "wrist_scale",
+        "dress_watch",
+        "strap",
+        "formality"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Light-blue barrel-cuff dress shirt (cuff sized cleanly over watch); Bottom: Charcoal tailored trousers; Layer/Outerwear: Charcoal 2-button business suit; Footwear: Black calfskin Oxfords; Accessories: 40 mm × 7 mm silver-case analog white-dial dress watch on smooth tonal-stitched black leather strap."
+  },
+  {
+    "id": "rule_men_accessories_jewelry_restraint",
+    "category": "occasion_dress_code",
+    "title": "Men's Jewelry Restraint, Ring Cap & Tie-Clip Placement",
+    "rule_statement": "Keep jewelry understated: cap rings at 2–3 total (or 1 statement ring alone), balance a left-wrist watch with <=1 slim right-wrist bracelet in business, tuck chains inside collared shirts, and clip tie bars at center placket.",
+    "negative_constraint": "Strictly forbid piercing silk ties with front tie tacks, exposing leather cords/dog tags/chokers with collared business shirts, stacking gaudy oversized rings across multiple fingers, or wearing novelty costume jewelry with tailoring.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "jewelry",
+        "rings",
+        "bracelet",
+        "tie_clip",
+        "cufflinks",
+        "necklace",
+        "restraint"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Shirt: Crisp white French-cuff dress shirt + navy silk tie; Bottom: Navy worsted suit trousers; Layer/Outerwear: Navy suit jacket; Footwear: Black leather Oxfords; Accessories: Plain gold/platinum wedding band, understated silver bar cufflinks, and slim silver tie bar clipped across the mid-placket (no exposed necklace or chunky bracelets)."
+  },
+  {
+    "id": "rule_men_accessories_hats_sunglasses_bags",
+    "category": "occasion_dress_code",
+    "title": "Men's Hat Dress-Code Pairing, Sunglasses Fit & Bag Alignment",
+    "rule_statement": "Pair felt Fedoras, Homburgs, and Porkpies strictly with suits, blazers, or overcoats (never jeans + tees); fit sunglasses to face (Aviators/Wraps suit all; avoid Oversized); pair tailoring with leather briefcases, not nylon backpacks.",
+    "negative_constraint": "Strictly forbid wearing classic fedoras with T-shirts, jeans, or plaid barn coats; forbid oversized sunglasses on any face shape, sunglasses indoors/at night, and nylon/athletic backpacks or messenger bags crushing suit shoulders.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "hats",
+        "fedora",
+        "panama",
+        "sunglasses",
+        "briefcase",
+        "backpack",
+        "bags"
+      ]
+    },
+    "priority": 7,
+    "example": "Top/Shirt: Crisp light-blue poplin shirt; Bottom: Tailored charcoal wool trousers; Layer/Outerwear: Charcoal wool Chesterfield overcoat over blazer; Footwear: Black leather Derby boots; Accessories: Structured espresso/black leather briefcase (no backpack straps), medium tortoise Browline sunglasses outdoors, and charcoal fur-felt Homburg/Fedora handled strictly by the brim."
+  },
+  {
+    "id": "rule_men_weather_hot_breathable_tailoring",
+    "category": "weather_thermodynamics",
+    "title": "Hot-Weather Sharp Dressing, Open-Weave Cloths & Global Shorts Etiquette",
+    "rule_statement": "Above 25°C, choose breathable weaves (linen, 6–9.5 oz fresco wool, seersucker, poplin, <12 oz denim), unlined/half-lined jackets, light reflective hues, and deep V-neck undershirts; wear trousers in conservative global cities.",
+    "negative_constraint": "Strictly forbid 100% polyester/nylon, polyester jacket linings, >16 oz heavy denim, and silk in intense sun/heat; never wear socks or suit jackets with shorts, plain white short-sleeve dress shirts with ties, or visible crew-neck undershirts peeking beneath open collars.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business"
+      ],
+      "primary_roles": [
+        "top",
+        "bottom",
+        "outerwear",
+        "footwear"
+      ],
+      "tags": [
+        "target_gender:male",
+        "hot_weather",
+        "summer",
+        "linen",
+        "fresco_wool",
+        "seersucker",
+        "guayabera",
+        "shorts",
+        "undershirt"
+      ],
+      "min_temp_c": 25.0
+    },
+    "priority": 9,
+    "example": "Top/Shirt: White breathable cotton-linen button-down over a moisture-wicking deep V-neck undershirt (invisible at collar); Bottom: Sand/khaki 7 oz tropical wool or lightweight chino trousers; Layer/Outerwear: Unlined navy hopsack or crisp seersucker 2-button sport coat; Footwear: Unlined tan suede penny loafers with hidden no-show cotton socks; Accessories: Polarized metal Aviators and vented natural Panama straw hat outdoors."
+  },
+  {
+    "id": "rule_men_maintenance_garment_shoe_care",
+    "category": "texture_material",
+    "title": "Wardrobe Maintenance, Cedar Shoe Trees & Wool/Shirt Care",
+    "rule_statement": "Brush shoes after every wear, insert cedar shoe trees, polish weekly, and wipe winter road salt promptly (2:1 water/vinegar); rest wool suits 1–2 days on wide contoured wooden hangers, brush/steam wool, and dry-clean rarely.",
+    "negative_constraint": "Strictly forbid wire hangers under tailored jackets, direct hot-iron contact on wool suits, enzyme stain removers on wool or silk, tumble-drying wool, polishing shoe heels with wax, or wearing damp un-treed shoes two days straight.",
+    "criteria": {
+      "dress_codes": [
+        "smart-casual",
+        "business",
+        "formal"
+      ],
+      "primary_roles": [
+        "footwear",
+        "outerwear",
+        "top"
+      ],
+      "tags": [
+        "target_gender:male",
+        "maintenance",
+        "shoe_trees",
+        "shoe_polish",
+        "road_salt",
+        "hangers",
+        "steaming",
+        "ironing"
+      ]
+    },
+    "priority": 9,
+    "example": "Top/Shirt: Freshly damp-ironed white poplin dress shirt (collar stays re-inserted after pressing); Bottom: Brushed, steamed charcoal worsted trousers hung on felt trouser bar; Layer/Outerwear: Rested charcoal suit jacket returned to broad curved wooden hanger; Footwear: Conditioned, wax-buffed black cap-toe Oxfords stored with split-toe cedar shoe trees; Accessories: Pressed black leather dress belt hung vertically."
+  },
+  {
+    "id": "rule_men_grooming_hair_beard_skin_finish",
+    "category": "occasion_dress_code",
+    "title": "Hair, Beard, Shave & Skin Grooming Alignment with Attire",
+    "rule_statement": "Match hair and beard neatness to attire: keep corporate hair in the \"Safety Zone\" (off collar, above ears/brows), maintain clean-shaven or edged 3–5 mm stubble/short beard (neckline above Adam's apple), and use SPF >=15 + subtle scent.",
+    "negative_constraint": "Strictly forbid untamed neckbeards, massive wild beards/handlebar mustaches/soul patches in conservative corporate formal wear, comb-overs on thinning hair (cut short or buzz cleanly), body lotion/Vaseline on the face, and overpowering cologne clouds.",
+    "criteria": {
+      "dress_codes": [
+        "casual",
+        "smart-casual",
+        "business",
+        "formal",
+        "black_tie"
+      ],
+      "primary_roles": [
+        "accessory"
+      ],
+      "tags": [
+        "target_gender:male",
+        "grooming",
+        "haircut",
+        "beard",
+        "neckline",
+        "skincare",
+        "shaving",
+        "fragrance"
+      ]
+    },
+    "priority": 8,
+    "example": "Top/Shirt: Crisp light-blue business shirt framing a clean-edged tapered haircut and freshly edged neckline; Bottom: Tailored navy worsted trousers; Layer/Outerwear: Matched navy business suit jacket; Footwear: Polished dark brown or black cap-toe Oxfords; Accessories: Clean hydrated skin (SPF >=15), neat 3–4 mm edged stubble or clean shave, and 1–2 sprays of subtle woody/citrus signature cologne."
   }
 ]

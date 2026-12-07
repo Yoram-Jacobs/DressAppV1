@@ -43,7 +43,6 @@ def check_keys() -> None:
         # does not authenticate to HuggingFace. If you came here
         # adding it back, see
         # quarantine/2026-05-sabotage/READ_THIS_FIRST.md.
-        "GROQ_API_KEY",
         "OPENWEATHER_API_KEY",
         "MONGO_URL",
     ]:

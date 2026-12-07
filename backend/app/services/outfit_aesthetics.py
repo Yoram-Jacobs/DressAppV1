@@ -1,0 +1,1371 @@
+"""Unified Outfit Aesthetic, Fit-Layering & Contextual Rule Evaluator.
+
+Deterministically evaluates complete or partial outfits against DressApp's
+168 ground-truth fashion axioms across:
+1. Layering & fit physics (e.g. tight outer layer over loose/bulky inner layer).
+2. Color harmony, 60-30-10 / Rule of Three, warm/cool clashes & suit-to-shoe rules.
+3. Pattern-scale clashes on adjacent garments.
+4. Silhouette volume balance & user body-shape / height / undertone suitability.
+5. Footwear & accessory formality alignment.
+6. Weather & thermodynamic comfort (`assess_thermal_comfort`).
+7. Location / geopolitical & sacred-venue rules.
+8. Event dress-code & modesty constraints.
+
+Used by:
+- `POST /api/v1/outfits/evaluate` (2D/3D displays & manual outfit builder)
+- `stylist_scheduler_brain.py` & `daily_proposals.py` (Daily Auto-Creator gate & repair)
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any
+
+from app.services.fashion_rules_rag import (
+    _extract_user_profile_signals,
+    filter_gender_closet_items,
+    filter_modesty_closet_items,
+    retrieve_fashion_axioms,
+)
+from app.services.thermal_comfort import (
+    assess_thermal_comfort,
+    is_heavy_coat_garment,
+    is_rainy_weather,
+    is_sleeveless_garment,
+    is_sleeveless_or_short_tee,
+    is_warm_or_long_sleeve_top,
+    requires_thermal_layering,
+)
+
+logger = logging.getLogger(__name__)
+
+# ─── Fit & Bulk Classification ─────────────────────────────────────────────────
+
+_TIGHT_KEYWORDS = (
+    "tight", "skinny", "bodycon", "compression", "fitted", "slim fit", "slim-fit",
+    "slim", "tailored", "cropped", "corset", "bustier", "pencil", "sheath",
+    "second skin", "second-skin", "form fitting", "form-fitting", "ribbed", "stretch",
+    "צמוד", "צמודה", "סקיני", "מחויט", "מחויטת", "קרופ", "גזרה צרה",
+    "ضيق", "مفصل", "slim", "ajustado", "cintré", "eng", "attillato",
+)
+_FITTED_KEYWORDS = (
+    "fitted", "slim", "tailored", "structured", "trim", "athletic fit",
+    "מחויט", "מחויטת", "גזרה צמודה", "מוצמד",
+)
+_LOOSE_KEYWORDS = (
+    "loose", "relaxed", "baggy", "wide", "wide-leg", "wide leg", "boyfriend",
+    "slouchy", "flowy", "draped", "boxy", "flare", "flared", "palazzo", "kaftan",
+    "caftan", "tunic", "batwing", "dolman", "balloon", "peplum", "a-line",
+    "רפוי", "רפויה", "רחב", "רחבה", "באגי", "נפוח", "נפוחה", "משוחרר",
+    "فضفاض", "واسع", "holgado", "ample", "locker", "largo",
+)
+_OVERSIZED_BULKY_KEYWORDS = (
+    "oversized", "over-sized", "over sized", "chunky", "cable knit", "cable-knit",
+    "puffer", "quilted", "shearling", "heavy knit", "hoodie", "sweatshirt",
+    "fleece", "parka", "blanket", "poncho", "extra loose",
+    "אוברסייז", "אובר סייז", "קפוצ'ון", "סווטשירט", "סוודר עבה", "פליז",
+    "ضخم", "كبير جدا", "سويت شيرت",
+)
+
+_TIGHT_OUTER_GARMENTS = (
+    "corset", "bustier", "waistcoat", "vest", "cropped jacket", "slim blazer",
+    "fitted blazer", "moto jacket", "biker jacket", "denim jacket", "bolero",
+    "shrug", "fitted cardigan", "מחוך", "בוסטייה", "ווסט", "וסט", "בולרו",
+    "ז'קט צמוד", "ג'קט צמוד", "בלייזר צמוד",
+)
+
+# ─── Color & Pattern Vocabularies ──────────────────────────────────────────────
+
+_NEUTRAL_COLORS = frozenset({
+    "black", "white", "ivory", "cream", "ecru", "beige", "tan", "khaki", "camel",
+    "sand", "taupe", "oatmeal", "grey", "gray", "charcoal", "silver", "navy",
+    "midnight", "dark blue", "indigo", "denim", "brown", "espresso", "chocolate",
+    "cognac", "chestnut", "olive", "stone", "bone",
+    "שחור", "לבן", "שמנת", "אפור", "בז'", "כחול כהה", "חום", "זית", "ג'ינס",
+    "أسود", "أبيض", "رمادي", "بيج", "بني", "كحلي",
+})
+_WARM_NEUTRALS = frozenset({
+    "beige", "cream", "ivory", "ecru", "camel", "tan", "khaki", "sand",
+    "oatmeal", "brown", "espresso", "chocolate", "cognac", "chestnut", "olive", "stone",
+    "שמנת", "בז'", "חום", "זית", "כאמל",
+})
+_COOL_NEUTRALS = frozenset({
+    "cool grey", "cool gray", "silver", "charcoal", "ice grey", "slate", "optic white",
+    "אפור קר", "כסף", "פחם",
+})
+_SATURATED_COLORS = (
+    "red", "crimson", "burgundy", "maroon", "wine", "oxblood", "coral", "orange",
+    "rust", "terracotta", "yellow", "mustard", "gold", "green", "emerald", "sage",
+    "teal", "turquoise", "cyan", "blue", "cobalt", "royal blue", "sky blue",
+    "purple", "violet", "lavender", "plum", "magenta", "pink", "fuchsia", "neon",
+    "אדום", "כתום", "צהוב", "ירוק", "תכלת", "כחול", "סגול", "ורוד", "בורדו", "טורקיז",
+    "أحمر", "أخضر", "أزرق", "أصفر", "برتقالي", "بنفسجي", "وردي",
+)
+_SOLID_PATTERNS = frozenset({
+    "", "solid", "plain", "none", "monochrome", "solid color", "חלק", "אחיד", "سادة",
+})
+_PATTERN_SCALE_MAP: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("pinstripe", "micro", "thin stripe", "pin dot", "herringbone", "houndstooth", "subtle"), "small"),
+    (("stripe", "striped", "check", "checked", "gingham", "polka", "dot", "פסים", "משבצות", "נקודות"), "medium"),
+    (("plaid", "tartan", "floral", "leopard", "animal", "camo", "camouflage", "graphic", "tie-dye", "paisley", "פרחוני", "מנומר", "הסוואה", "גרפי"), "bold"),
+)
+
+_HIGH_FORMALITY_SLOTS = ("oxford", "balmoral", "wholecut", "pump", "heels", "stiletto", "tuxedo", "tailcoat", "gown", "suit", "blazer", "pantsuit", "skirt suit", "חליפה", "עקבים", "שמלת ערב")
+_CASUAL_ATHLETIC_ITEMS = ("sneaker", "sneakers", "trainer", "gym", "sweatpant", "sweatpants", "joggers", "tracksuit", "hoodie", "flip-flop", "flip-flops", "flip flop", "flip flops", "slides", "graphic tee", "backpack", "סניקרס", "קפוצ'ון", "טרנינג", "כפכפים", "תרמיל")
+_CAMO_KEYWORDS = ("camo", "camouflage", "הסוואה", "צבאי", "مموّه", "تمويه")
+_SHORTS_KEYWORDS = ("short", "shorts", "bermuda", "שורט", "שורטס", "קצרים", "ברמודה", "شورت")
+_JEANS_CHINOS_KEYWORDS = ("jean", "jeans", "denim", "chino", "chinos", "ג'ינס", "צ'ינו", "جينز")
+
+
+def _norm_role(item: dict[str, Any]) -> str:
+    """Normalize raw category/role strings to canonical DressApp outfit roles."""
+    raw = str(item.get("role") or item.get("category") or "").strip().lower().replace(" ", "_").replace("-", "_")
+    title = str(item.get("title") or item.get("name") or item.get("sub_category") or "").lower()
+
+    if raw in ("outerwear", "jacket", "jackets", "coat", "coats", "blazer", "blazers", "trench", "parka", "overcoat"):
+        return "outerwear"
+    if raw in ("dress", "dresses", "gown", "jumpsuit", "romper", "one_piece", "full_body"):
+        return "dress"
+    if raw in ("top", "tops", "shirt", "shirts", "t_shirt", "tshirt", "blouse", "sweater", "hoodie", "polo", "knitwear", "tank", "camisole"):
+        return "top"
+    if raw in ("bottom", "bottoms", "pants", "trousers", "jeans", "shorts", "skirt", "skirts", "chinos", "leggings", "joggers"):
+        return "bottom"
+    if raw in ("shoes", "footwear", "shoe", "boots", "sneakers", "sandals", "loafers", "heels"):
+        return "shoes"
+    if raw in ("belt", "watch", "bag", "headwear", "hat", "glasses", "scarf", "necktie", "tie", "gloves", "earrings"):
+        return raw
+    if raw in ("accessory", "accessories"):
+        if any(w in title for w in ("belt", "חגורה")):
+            return "belt"
+        if any(w in title for w in ("bag", "purse", "tote", "clutch", "backpack", "תיק")):
+            return "bag"
+        if any(w in title for w in ("hat", "cap", "fedora", "beanie", "כובע")):
+            return "headwear"
+        if any(w in title for w in ("tie", "bowtie", "bow tie", "necktie", "עניבה", "פפיון")):
+            return "necktie"
+        return "accessory"
+
+    # Infer from title when role/category missing
+    if any(w in title for w in ("coat", "jacket", "blazer", "cardigan", "vest", "waistcoat", "corset", "מעיל", "בלייזר", "ז'קט", "ג'קט")):
+        return "outerwear"
+    if any(w in title for w in ("dress", "gown", "jumpsuit", "שמלה", "אוברול")) and "dress shirt" not in title:
+        return "dress"
+    if any(w in title for w in ("pants", "jeans", "trousers", "shorts", "skirt", "chinos", "leggings", "מכנסיים", "חצאית", "ג'ינס", "שורטס")):
+        return "bottom"
+    if any(w in title for w in ("shoe", "sneaker", "boot", "loafer", "heel", "sandal", "oxford", "derby", "נעל", "מגף", "סניקרס")):
+        return "shoes"
+    if any(w in title for w in ("shirt", "tee", "t-shirt", "blouse", "sweater", "hoodie", "top", "polo", "חולצה", "סוודר", "קפוצ'ון", "גופייה")):
+        return "top"
+    return "accessory"
+
+
+def _item_text(item: dict[str, Any]) -> str:
+    parts = [
+        item.get("title"),
+        item.get("name"),
+        item.get("description"),
+        item.get("category"),
+        item.get("sub_category"),
+        item.get("item_type"),
+        item.get("fit"),
+        item.get("cut"),
+        item.get("silhouette"),
+        item.get("material"),
+        item.get("pattern"),
+        item.get("dress_code"),
+        item.get("sleeve_length"),
+        item.get("toe_style"),
+        item.get("color"),
+    ]
+    colors = item.get("colors")
+    if isinstance(colors, list):
+        for c in colors:
+            parts.append(c.get("name") if isinstance(c, dict) else c)
+    for k in ("tags", "custom_tags"):
+        vals = item.get(k)
+        if isinstance(vals, list):
+            parts.extend(str(v) for v in vals if v)
+    return " ".join(str(p).lower().strip() for p in parts if p)
+
+
+def _has_any(text: str, terms: tuple[str, ...] | frozenset[str]) -> bool:
+    for term in terms:
+        if term.isascii():
+            if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", text):
+                return True
+        elif term in text:
+            return True
+    return False
+
+
+def classify_garment_fit(item: dict[str, Any]) -> dict[str, Any]:
+    """Classify a garment's fit tightness/bulk into rank 0..4 (tight -> oversized/chunky)."""
+    if not isinstance(item, dict):
+        return {"fit_level": "regular", "fit_rank": 2, "is_bulky": False}
+
+    explicit_fit = str(item.get("fit") or item.get("cut") or item.get("silhouette") or "").lower().strip()
+    text = _item_text(item)
+    role = _norm_role(item)
+
+    if explicit_fit in ("tight", "skinny", "bodycon", "compression", "corset"):
+        return {"fit_level": "tight", "fit_rank": 0, "is_bulky": False}
+    if explicit_fit in ("fitted", "slim", "slim-fit", "slim fit", "tailored"):
+        return {"fit_level": "fitted", "fit_rank": 1, "is_bulky": False}
+    if explicit_fit in ("oversized", "chunky", "baggy", "boxy"):
+        return {"fit_level": "oversized", "fit_rank": 4, "is_bulky": True}
+    if explicit_fit in ("loose", "relaxed", "wide", "wide-leg", "flowy"):
+        return {"fit_level": "loose", "fit_rank": 3, "is_bulky": True}
+
+    is_oversized = _has_any(text, _OVERSIZED_BULKY_KEYWORDS)
+    is_loose = _has_any(text, _LOOSE_KEYWORDS)
+    is_tight_explicit = _has_any(text, ("tight", "bodycon", "skinny", "corset", "bustier", "compression", "second skin", "second-skin", "צמוד", "צמודה", "סקיני", "מחוך"))
+    is_fitted = _has_any(text, _FITTED_KEYWORDS) or _has_any(text, _TIGHT_KEYWORDS)
+
+    # Disambiguate "fitted hoodie" vs generic "oversized hoodie": explicit oversized/loose wins over regular,
+    # while explicit tight/fitted on non-bulky items sets rank 0/1.
+    if is_oversized and not is_tight_explicit:
+        return {"fit_level": "chunky" if any(w in text for w in ("chunky", "cable", "hoodie", "puffer", "shearling", "קפוצ'ון")) else "oversized", "fit_rank": 4, "is_bulky": True}
+    if is_loose and not is_tight_explicit:
+        return {"fit_level": "loose", "fit_rank": 3, "is_bulky": True}
+    if is_tight_explicit:
+        return {"fit_level": "tight", "fit_rank": 0, "is_bulky": False}
+    if is_fitted or (role == "outerwear" and _has_any(text, _TIGHT_OUTER_GARMENTS)):
+        return {"fit_level": "fitted", "fit_rank": 1, "is_bulky": False}
+
+    # Inherent silhouettes when no fit keyword is given
+    if role == "outerwear" and any(w in text for w in ("blazer", "suit jacket", "biker", "moto", "cropped", "בלייזר")):
+        return {"fit_level": "fitted", "fit_rank": 1, "is_bulky": False}
+    if role == "top" and any(w in text for w in ("camisole", "tank", "turtleneck", "bodysuit", "גופייה", "גולף")):
+        return {"fit_level": "fitted", "fit_rank": 1, "is_bulky": False}
+
+    return {"fit_level": "regular", "fit_rank": 2, "is_bulky": False}
+
+
+def _extract_primary_color(item: dict[str, Any]) -> str:
+    c = str(item.get("color") or "").strip().lower()
+    if not c and isinstance(item.get("colors"), list) and item["colors"]:
+        c0 = item["colors"][0]
+        c = str(c0.get("name") if isinstance(c0, dict) else c0).strip().lower()
+    if c:
+        return c
+    text = _item_text(item)
+    for token in tuple(_NEUTRAL_COLORS) + _SATURATED_COLORS:
+        if _has_any(text, (token,)):
+            return token
+    return ""
+
+
+def _extract_pattern_info(item: dict[str, Any]) -> tuple[str, str | None]:
+    pat = str(item.get("pattern") or "").strip().lower()
+    text = _item_text(item)
+    probe = pat if pat and pat not in _SOLID_PATTERNS else ""
+    if not probe:
+        for kws, _scale in _PATTERN_SCALE_MAP:
+            for kw in kws:
+                if _has_any(text, (kw,)):
+                    probe = kw
+                    break
+            if probe:
+                break
+    if not probe or probe in _SOLID_PATTERNS:
+        return "solid", None
+    for kws, scale in _PATTERN_SCALE_MAP:
+        if any(kw in probe for kw in kws):
+            return probe, scale
+    return probe, "medium"
+
+
+def _resolve_location_text(user_profile: dict[str, Any], location: str | None) -> str:
+    parts: list[str] = []
+    if location:
+        parts.append(str(location))
+    addr = user_profile.get("address")
+    if isinstance(addr, dict):
+        for k in ("city", "region", "country"):
+            if addr.get(k):
+                parts.append(str(addr[k]))
+    home = user_profile.get("home_location") or user_profile.get("location")
+    if isinstance(home, dict):
+        for k in ("city", "region", "country", "name"):
+            if home.get(k):
+                parts.append(str(home[k]))
+    cc = user_profile.get("cultural_context")
+    if isinstance(cc, dict) and cc.get("region"):
+        parts.append(str(cc["region"]))
+    return " ".join(parts).strip()
+
+
+def _build_issue(
+    *,
+    code: str,
+    severity: str,
+    rule_id: str,
+    title: str,
+    message: str,
+    action: str,
+    affected_roles: list[str],
+    affected_item_ids: list[str],
+    visual_effect: dict[str, Any] | None = None,
+    replacement_role: str | None = None,
+    max_target_fit_rank: int | None = None,
+) -> dict[str, Any]:
+    issue: dict[str, Any] = {
+        "code": code,
+        "severity": severity,
+        "rule_id": rule_id,
+        "title": title,
+        "message": message,
+        "action": action,
+        "affected_roles": affected_roles,
+        "affected_item_ids": [str(i) for i in affected_item_ids if i],
+    }
+    if visual_effect:
+        issue["visual_effect"] = visual_effect
+    if replacement_role:
+        issue["suggested_replacement_criteria"] = {
+            "role": replacement_role,
+            **({"max_fit_rank": max_target_fit_rank} if max_target_fit_rank is not None else {}),
+        }
+    return issue
+
+
+def suggest_closet_replacements(
+    issue: dict[str, Any],
+    outfit_items: list[dict[str, Any]],
+    closet_items: list[dict[str, Any]] | None,
+    *,
+    user_profile: dict[str, Any] | None = None,
+    weather: dict[str, Any] | None = None,
+    location: str | None = None,
+    occasion: str = "daily",
+    calendar_events: list[dict[str, Any]] | None = None,
+    limit: int = 3,
+) -> list[dict[str, Any]]:
+    """Find top 1-3 closet candidates for the offending slot that resolve the aesthetic issue."""
+    if not closet_items:
+        return []
+
+    criteria = issue.get("suggested_replacement_criteria") or {}
+    target_role = criteria.get("role") or (issue.get("affected_roles") or [None])[0]
+    if not target_role:
+        return []
+    max_fit_rank = criteria.get("max_fit_rank")
+
+    current_ids = {str(it.get("id") or it.get("closet_item_id") or "") for it in outfit_items}
+    eligible_closet = filter_modesty_closet_items(
+        filter_gender_closet_items(closet_items, (user_profile or {}).get("sex") or (user_profile or {}).get("gender")),
+        (user_profile or {}).get("modesty_level"),
+    )
+
+    candidates: list[tuple[int, dict[str, Any]]] = []
+    for cand in eligible_closet:
+        cid = str(cand.get("id") or cand.get("closet_item_id") or "")
+        if not cid or cid in current_ids:
+            continue
+        if _norm_role(cand) != target_role:
+            continue
+        if max_fit_rank is not None and classify_garment_fit(cand)["fit_rank"] > int(max_fit_rank):
+            continue
+
+        trial = [it for it in outfit_items if _norm_role(it) != target_role] + [cand]
+        trial_eval = evaluate_outfit_aesthetics(
+            trial,
+            user_profile=user_profile,
+            weather=weather,
+            location=location,
+            occasion=occasion,
+            calendar_events=calendar_events,
+            closet_items=None,
+        )
+        if any(i.get("code") == issue.get("code") for i in trial_eval["issues"]):
+            continue
+        candidates.append((trial_eval["harmony_score"], cand))
+
+    candidates.sort(key=lambda pair: pair[0], reverse=True)
+    return [
+        {
+            "id": str(c.get("id") or c.get("closet_item_id")),
+            "closet_item_id": str(c.get("id") or c.get("closet_item_id")),
+            "role": target_role,
+            "name": c.get("title") or c.get("name") or target_role.title(),
+            "fit": classify_garment_fit(c)["fit_level"],
+            "image_url": c.get("reconstructed_image_url") or c.get("clean_image_url") or c.get("image_url") or c.get("thumbnail_url"),
+            "projected_harmony_score": score,
+        }
+        for score, c in candidates[:limit]
+    ]
+
+
+def evaluate_outfit_aesthetics(
+    items: list[dict[str, Any]] | None,
+    *,
+    user_profile: dict[str, Any] | None = None,
+    weather: dict[str, Any] | None = None,
+    location: str | None = None,
+    occasion: str = "daily",
+    calendar_events: list[dict[str, Any]] | None = None,
+    closet_items: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Deterministically audit an outfit across layering, color, pattern, body cut, footwear, weather, location, and event."""
+    items = [it for it in (items or []) if isinstance(it, dict)]
+    user_profile = user_profile or {}
+    if not items:
+        return {
+            "harmony_score": 50,
+            "is_aesthetic_pass": False,
+            "issues": [],
+            "visual_conflicts": [],
+            "active_rule_ids": [],
+            "suggested_replacements": {},
+            "wardrobe_gap_note": None,
+        }
+
+    event_str = " ".join(
+        str(e.get("summary") or e.get("title") or "")
+        for e in (calendar_events or [])
+        if isinstance(e, dict)
+    ).strip()
+    location_str = _resolve_location_text(user_profile, location)
+    full_context = f"{occasion or ''} {event_str} {location_str}".strip()
+    signals = _extract_user_profile_signals(user_profile, full_context.lower())
+    is_female = signals["is_female"]
+    is_male = signals["is_male"]
+
+    active_axioms = retrieve_fashion_axioms(
+        user_profile=user_profile,
+        weather=weather,
+        occasion=occasion,
+        user_text=f"{event_str} {location_str}".strip(),
+        closet_summary=items,
+        top_k=6,
+    )
+    active_rule_ids = [r.id for r in active_axioms]
+
+    by_role: dict[str, list[dict[str, Any]]] = {}
+    for it in items:
+        by_role.setdefault(_norm_role(it), []).append(it)
+
+    issues: list[dict[str, Any]] = []
+    visual_conflicts: list[dict[str, Any]] = []
+    score = 88
+
+    # Structural completeness baseline
+    roles_present = set(by_role.keys())
+    has_core_body = ("top" in roles_present and "bottom" in roles_present) or ("dress" in roles_present)
+    if has_core_body:
+        score += 5
+    else:
+        score -= 10
+    if "shoes" in roles_present:
+        score += 4
+    else:
+        score -= 6
+
+    # ------------------------------------------------------------------
+    # 1. Layering & Fit Physics (Tight Outer over Loose Inner)
+    # ------------------------------------------------------------------
+    outer_candidates = list(by_role.get("outerwear", []))
+    # Also check tight vest/corset mistakenly placed in "top" alongside another inner top
+    tops = by_role.get("top", [])
+    dresses = by_role.get("dress", [])
+
+    inner_upper: dict[str, Any] | None = tops[0] if tops else (dresses[0] if dresses else None)
+    inner_role = "top" if tops else ("dress" if dresses else None)
+
+    if len(tops) >= 2:
+        ranked_tops = sorted(tops, key=lambda t: classify_garment_fit(t)["fit_rank"])
+        if classify_garment_fit(ranked_tops[0])["fit_rank"] <= 1 and classify_garment_fit(ranked_tops[-1])["fit_rank"] >= 3:
+            if any(w in _item_text(ranked_tops[0]) for w in _TIGHT_OUTER_GARMENTS):
+                outer_candidates.append(ranked_tops[0])
+                inner_upper = ranked_tops[-1]
+                inner_role = "top"
+
+    if outer_candidates and inner_upper and inner_role:
+        outer = outer_candidates[0]
+        outer_fit = classify_garment_fit(outer)
+        inner_fit = classify_garment_fit(inner_upper)
+        outer_text = _item_text(outer)
+        outer_is_tight_cut = outer_fit["fit_rank"] <= 1 or _has_any(outer_text, _TIGHT_OUTER_GARMENTS)
+        is_inner_bulky_or_loose = inner_fit["fit_rank"] >= 3 or (inner_fit["is_bulky"] and outer_fit["fit_rank"] <= 1)
+
+        if outer_is_tight_cut and is_inner_bulky_or_loose and outer is not inner_upper:
+            inner_id = str(inner_upper.get("id") or inner_upper.get("closet_item_id") or "")
+            outer_id = str(outer.get("id") or outer.get("closet_item_id") or "")
+            inner_name = inner_upper.get("title") or inner_upper.get("name") or inner_role
+            outer_name = outer.get("title") or outer.get("name") or "outerwear"
+            v_effect = {
+                "type": "layering_bunching",
+                "inner_item_id": inner_id,
+                "outer_item_id": outer_id,
+                "inner_role": inner_role,
+                "outer_role": _norm_role(outer),
+                "inner_fit": inner_fit["fit_level"],
+                "outer_fit": outer_fit["fit_level"],
+                "zones": ["torso", "sleeves", "hem"],
+            }
+            visual_conflicts.append(v_effect)
+            issues.append(
+                _build_issue(
+                    code="tight_over_loose_layering",
+                    severity="high",
+                    rule_id="rule_men_style_layering_hierarchy" if is_male else "rule_women_fit_structural_checkpoints",
+                    title="Tight Layer Over Loose Garment",
+                    message=(
+                        f"'{outer_name}' ({outer_fit['fit_level']}) is worn over loose/bulky '{inner_name}' "
+                        f"({inner_fit['fit_level']}), causing visible fabric bunching and pulling."
+                    ),
+                    action="Replace the loose inner garment with a tighter/fitted one that will not interfere with the garment above it.",
+                    affected_roles=[inner_role, _norm_role(outer)],
+                    affected_item_ids=[inner_id, outer_id],
+                    visual_effect=v_effect,
+                    replacement_role=inner_role,
+                    max_target_fit_rank=1,
+                )
+            )
+            score -= 22
+
+    # ------------------------------------------------------------------
+    # 2. Color Harmony, Rule of Three & Suit-to-Shoe Matrix
+    # ------------------------------------------------------------------
+    colors_by_item: list[tuple[dict[str, Any], str]] = []
+    for it in items:
+        col = _extract_primary_color(it)
+        if col:
+            colors_by_item.append((it, col))
+
+    saturated_set = {
+        col for _, col in colors_by_item
+        if col not in _NEUTRAL_COLORS and not any(n in col for n in _NEUTRAL_COLORS)
+    }
+    if len(saturated_set) >= 3:
+        issues.append(
+            _build_issue(
+                code="color_clash",
+                severity="high",
+                rule_id="rule_women_color_rule_of_three" if is_female else "rule_color_60_30_10",
+                title="Competing Saturated Colors",
+                message=f"Outfit mixes {len(saturated_set)} competing non-neutral colors ({', '.join(sorted(saturated_set))}).",
+                action="Anchor at least 2 garments in neutrals and keep only 1 intentional accent hue.",
+                affected_roles=[_norm_role(it) for it, c in colors_by_item if c in saturated_set],
+                affected_item_ids=[str(it.get("id") or it.get("closet_item_id") or "") for it, c in colors_by_item if c in saturated_set],
+                replacement_role="top" if "top" in by_role else "bottom",
+            )
+        )
+        score -= 18
+
+    has_warm_neutral = any(any(wn in c for wn in _WARM_NEUTRALS) for _, c in colors_by_item)
+    has_cool_neutral = any(any(cn in c for cn in _COOL_NEUTRALS) for _, c in colors_by_item)
+    has_crisp_bridge = any(c in ("white", "black", "navy", "לבן", "שחור") for _, c in colors_by_item)
+    if has_warm_neutral and has_cool_neutral and not has_crisp_bridge and len(colors_by_item) >= 2:
+        issues.append(
+            _build_issue(
+                code="color_undertone_clash",
+                severity="medium",
+                rule_id="rule_color_neutral_anchor",
+                title="Warm/Cool Neutral Undertone Clash",
+                message="Warm beige/camel/brown tones clash with cool grey/charcoal without a crisp white or navy bridge.",
+                action="Bridge with a crisp white/navy piece or unify around consistent warm or cool neutrals.",
+                affected_roles=["top", "bottom"],
+                affected_item_ids=[],
+            )
+        )
+        score -= 8
+
+    # Suit-to-shoe & separates rules (particularly critical for tailored looks / men)
+    shoes_list = by_role.get("shoes", [])
+    bottoms_list = by_role.get("bottom", [])
+    if shoes_list and (bottoms_list or outer_candidates):
+        shoe = shoes_list[0]
+        shoe_col = _extract_primary_color(shoe)
+        shoe_text = _item_text(shoe)
+        pant = bottoms_list[0] if bottoms_list else outer_candidates[0]
+        pant_col = _extract_primary_color(pant)
+        pant_text = _item_text(pant)
+        is_tailored_pant = any(w in pant_text for w in ("suit", "trouser", "slacks", "wool", "flannel", "dress pant", "חליפה", "מחויט"))
+        is_black_pant = "black" in pant_col or "שחור" in pant_col
+        is_charcoal_pant = "charcoal" in pant_col or "פחם" in pant_col
+        is_brown_pant = any(w in pant_col for w in ("brown", "espresso", "chocolate", "camel", "tan", "חום"))
+        is_navy_pant = "navy" in pant_col or "כחול כהה" in pant_col
+
+        is_brown_shoe = any(w in shoe_col for w in ("brown", "tan", "cognac", "chestnut", "espresso", "חום"))
+        is_burgundy_shoe = any(w in shoe_col for w in ("burgundy", "oxblood", "maroon", "בורדו"))
+        is_black_shoe = "black" in shoe_col or "שחור" in shoe_col
+        is_navy_shoe = "navy" in shoe_col
+
+        shoe_id = str(shoe.get("id") or shoe.get("closet_item_id") or "")
+        pant_id = str(pant.get("id") or pant.get("closet_item_id") or "")
+
+        if is_tailored_pant and is_black_pant and (is_brown_shoe or is_burgundy_shoe):
+            issues.append(
+                _build_issue(
+                    code="suit_shoe_color_clash",
+                    severity="high",
+                    rule_id="rule_men_color_suit_to_shoe_darkness",
+                    title="Suit-to-Shoe Color Clash",
+                    message="Black tailored trousers/suits strictly require black dress shoes—avoid brown or burgundy footwear.",
+                    action="Swap to black leather dress shoes.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id, pant_id],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 20
+        elif is_tailored_pant and is_charcoal_pant and is_brown_shoe:
+            issues.append(
+                _build_issue(
+                    code="suit_shoe_color_clash",
+                    severity="high",
+                    rule_id="rule_men_color_suit_to_shoe_darkness",
+                    title="Charcoal Suit with Brown Shoes",
+                    message="Brown shoes against charcoal trousers create an unintended near-miss or casual imbalance.",
+                    action="Replace brown shoes with black or deep oxblood dress shoes.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id, pant_id],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 18
+        elif is_tailored_pant and is_brown_pant and is_black_shoe:
+            issues.append(
+                _build_issue(
+                    code="suit_shoe_color_clash",
+                    severity="high",
+                    rule_id="rule_men_color_suit_to_shoe_darkness",
+                    title="Brown Suit with Black Shoes",
+                    message="Black shoes appear overly harsh beneath a brown/earth tailored suit.",
+                    action="Pair brown suits with darker brown or burgundy leather shoes.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id, pant_id],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 18
+        elif is_tailored_pant and is_navy_pant and is_navy_shoe and "sneaker" not in shoe_text:
+            issues.append(
+                _build_issue(
+                    code="suit_shoe_color_clash",
+                    severity="medium",
+                    rule_id="rule_men_color_suit_to_shoe_darkness",
+                    title="Navy Dress Shoes on Navy Suit",
+                    message="Navy dress shoes blend into navy suit trousers with low contrast.",
+                    action="Switch to black, rich dark brown, or oxblood shoes.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 10
+
+        # Orphaned suit jacket / near-miss separates check
+        if outer_candidates and bottoms_list:
+            ow_text = _item_text(outer_candidates[0])
+            ow_col = _extract_primary_color(outer_candidates[0])
+            if "suit jacket" in ow_text and _has_any(pant_text, _JEANS_CHINOS_KEYWORDS):
+                issues.append(
+                    _build_issue(
+                        code="near_miss_separates",
+                        severity="medium",
+                        rule_id="rule_men_style_odd_jacket_separates_contrast",
+                        title="Orphaned Suit Jacket Over Casual Bottoms",
+                        message="A smooth worsted suit jacket looks mismatched over jeans or casual chinos.",
+                        action="Swap to a textured odd blazer/sport coat (hopsack, tweed, flannel) or matched suit trousers.",
+                        affected_roles=["outerwear"],
+                        affected_item_ids=[str(outer_candidates[0].get("id") or "")],
+                        replacement_role="outerwear",
+                    )
+                )
+                score -= 12
+            elif (
+                ow_col and pant_col and ow_col == pant_col
+                and "suit" not in ow_text and "suit" not in pant_text
+                and "denim" in ow_text and "denim" in pant_text and "blue" in ow_col
+            ):
+                issues.append(
+                    _build_issue(
+                        code="near_miss_separates",
+                        severity="medium",
+                        rule_id="rule_men_style_layering_hierarchy",
+                        title="Matched Blue Denim ('Canadian Tuxedo')",
+                        message="Identical-wash blue denim jacket and jeans lack textural or value separation.",
+                        action="Swap either the jacket or jeans to contrasting tones (chinos, black/charcoal, or olive).",
+                        affected_roles=["outerwear", "bottom"],
+                        affected_item_ids=[str(outer_candidates[0].get("id") or ""), pant_id],
+                        replacement_role="bottom",
+                    )
+                )
+                score -= 10
+
+    # ------------------------------------------------------------------
+    # 3. Pattern-Scale Clash
+    # ------------------------------------------------------------------
+    patterned_items: list[tuple[dict[str, Any], str, str]] = []
+    for it in items:
+        pat, scale = _extract_pattern_info(it)
+        if pat != "solid" and scale:
+            patterned_items.append((it, pat, scale))
+
+    if len(patterned_items) >= 2:
+        scales = [sc for _, _, sc in patterned_items]
+        adjacent_same_scale = len(scales) >= 2 and (len(set(scales)) < len(scales) or any(sc == "bold" for sc in scales))
+        if adjacent_same_scale:
+            p_ids = [str(it.get("id") or it.get("closet_item_id") or "") for it, _, _ in patterned_items]
+            p_roles = [_norm_role(it) for it, _, _ in patterned_items]
+            issues.append(
+                _build_issue(
+                    code="pattern_clash",
+                    severity="high",
+                    rule_id="rule_pattern_scale_contrast",
+                    title="Clashing Pattern Scales",
+                    message=f"Competing patterns ({', '.join(p for _, p, _ in patterned_items)}) overwhelm visual balance.",
+                    action="Replace one patterned piece with a solid neutral anchor or clearly vary pattern scales.",
+                    affected_roles=p_roles,
+                    affected_item_ids=p_ids,
+                    replacement_role=p_roles[-1],
+                )
+            )
+            score -= 18
+
+    # ------------------------------------------------------------------
+    # 4. Silhouette Double-Volume & Body-Shape Cut Suitability
+    # ------------------------------------------------------------------
+    if tops and bottoms_list:
+        top_fit = classify_garment_fit(tops[0])
+        bot_fit = classify_garment_fit(bottoms_list[0])
+        has_belt = "belt" in roles_present or any("belted" in _item_text(it) for it in items)
+        if top_fit["fit_rank"] >= 3 and bot_fit["fit_rank"] >= 3 and not has_belt:
+            issues.append(
+                _build_issue(
+                    code="double_volume_clash",
+                    severity="medium",
+                    rule_id="rule_proportion_volume_counterbalance",
+                    title="Unbalanced Double Volume",
+                    message="Pairing a loose/oversized top with wide/baggy bottoms without waist definition foreshortens proportions.",
+                    action="Swap one piece for a fitted/structured cut or cinch the waist with a belt/tuck.",
+                    affected_roles=["top", "bottom"],
+                    affected_item_ids=[str(tops[0].get("id") or ""), str(bottoms_list[0].get("id") or "")],
+                    replacement_role="top",
+                    max_target_fit_rank=1,
+                )
+            )
+            score -= 12
+
+    b_shape = signals.get("body_shape")
+    h_tier = signals.get("height_tier")
+    if b_shape or h_tier:
+        top_text = _item_text(tops[0]) if tops else (_item_text(dresses[0]) if dresses else "")
+        bot_text = _item_text(bottoms_list[0]) if bottoms_list else ""
+        ow_text = _item_text(outer_candidates[0]) if outer_candidates else ""
+
+        if is_female:
+            if b_shape == "hourglass" and (
+                any(w in top_text for w in ("boxy", "sack", "shapeless", "drop waist", "dropped waist"))
+                or (tops and classify_garment_fit(tops[0])["fit_rank"] >= 4 and "belt" not in roles_present)
+            ):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_women_shape_hourglass_waist",
+                        title="Cut Hides Hourglass Waist",
+                        message="Boxy/oversized un-cinched silhouettes erase natural Hourglass symmetry.",
+                        action="Choose wrap cuts, fitted knits, or add a belt to define the waist.",
+                        affected_roles=["top" if tops else "dress"],
+                        affected_item_ids=[str((tops[0] if tops else dresses[0]).get("id") or "")],
+                        replacement_role="top" if tops else "dress",
+                        max_target_fit_rank=2,
+                    )
+                )
+                score -= 12
+            elif b_shape == "pear" and any(w in bot_text for w in ("cargo", "ruffle", "hip pocket", "horizontal stripe")):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_women_shape_pear_triangle_balance",
+                        title="Hip-Expanding Cut on Pear Frame",
+                        message="Bulky cargo pockets or horizontal hip volume accentuate wider hips instead of skimming cleanly.",
+                        action="Swap to dark A-line skirts or clean straight/wide-leg trousers and highlight the upper frame.",
+                        affected_roles=["bottom"],
+                        affected_item_ids=[str(bottoms_list[0].get("id") or "")],
+                        replacement_role="bottom",
+                    )
+                )
+                score -= 12
+            elif b_shape == "inverted_triangle" and (
+                any(w in f"{top_text} {ow_text}" for w in ("puff sleeve", "shoulder pad", "boat neck", "bardot"))
+                and any(w in bot_text for w in ("skinny", "legging"))
+            ):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_women_shape_inverted_triangle_balance",
+                        title="Top-Heavy Cut on Inverted Triangle Frame",
+                        message="Shoulder-widening tops paired with skinny bottoms exaggerate upper-to-lower imbalance.",
+                        action="Use V-neck/soft-shoulder tops with A-line, pleated, or wide-leg bottoms.",
+                        affected_roles=["top", "bottom"],
+                        affected_item_ids=[str(bottoms_list[0].get("id") or "")],
+                        replacement_role="bottom",
+                    )
+                )
+                score -= 12
+            elif b_shape == "apple" and (
+                ("belt" in roles_present and any(w in top_text for w in ("tight", "clingy", "crop")))
+                or "horizontal stripe" in top_text
+            ):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_women_shape_apple_vertical_elongation",
+                        title="Midsection-Clinging Cut on Apple Frame",
+                        message="Clingy midriff cuts or horizontal torso stripes compress vertical flow.",
+                        action="Prefer fluid V-neck or empire silhouettes paired with an open structured jacket.",
+                        affected_roles=["top"],
+                        affected_item_ids=[str(tops[0].get("id") or "")],
+                        replacement_role="top",
+                    )
+                )
+                score -= 12
+            if h_tier == "petite" and any(w in bot_text for w in ("capri", "mid-calf", "culotte")):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_women_proportion_petite_tall_hemlines",
+                        title="Leg-Shortening Hemline on Petite Frame",
+                        message="Mid-calf capri/culotte cuts bisect the calf horizontally and shorten petite legs.",
+                        action="Choose knee-skimming or full-length ankle/high-rise silhouettes.",
+                        affected_roles=["bottom"],
+                        affected_item_ids=[str(bottoms_list[0].get("id") or "")],
+                        replacement_role="bottom",
+                    )
+                )
+                score -= 10
+        elif is_male:
+            if b_shape == "inverted_triangle" and (
+                any(w in ow_text for w in ("padded", "peak lapel", "structured shoulder")) and "skinny" in bot_text
+            ):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_men_shape_inverted_triangle_muscular",
+                        title="Top-Heavy Cut on Broad-Chest Frame",
+                        message="Padded shoulders paired with skinny jeans create a disproportionate top-heavy look.",
+                        action="Choose unstructured shoulders with straight or athletic-taper trousers.",
+                        affected_roles=["bottom"],
+                        affected_item_ids=[str(bottoms_list[0].get("id") or "")],
+                        replacement_role="bottom",
+                    )
+                )
+                score -= 12
+            elif b_shape == "oval" and (
+                (tops and classify_garment_fit(tops[0])["fit_rank"] == 0)
+                or "horizontal stripe" in top_text
+            ):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_men_shape_oval_stocky",
+                        title="Clinging Midsection Cut on Oval Build",
+                        message="Skin-tight tops or curving torso stripes emphasize midsection width.",
+                        action="Opt for clean tailored regular-fit solids framed by a single-breasted jacket.",
+                        affected_roles=["top"],
+                        affected_item_ids=[str(tops[0].get("id") or "")],
+                        replacement_role="top",
+                    )
+                )
+                score -= 12
+            if h_tier == "short" and any(w in bot_text for w in ("long shorts", "below knee", "below-knee", "cargo short")):
+                issues.append(
+                    _build_issue(
+                        code="body_cut_mismatch",
+                        severity="medium",
+                        rule_id="rule_men_proportion_short_tall_verticality",
+                        title="Leg-Shortening Below-Knee Shorts",
+                        message="Shorts extending past the knee visually cut shorter legs down.",
+                        action="Switch to tailored 5\"–7\" shorts ending 1\"–3\" above the knee.",
+                        affected_roles=["bottom"],
+                        affected_item_ids=[str(bottoms_list[0].get("id") or "")],
+                        replacement_role="bottom",
+                    )
+                )
+                score -= 10
+
+    # ------------------------------------------------------------------
+    # 5. Footwear & Accessory Formality Pairing
+    # ------------------------------------------------------------------
+    if shoes_list and bottoms_list:
+        shoe_text = _item_text(shoes_list[0])
+        bot_text = _item_text(bottoms_list[0])
+        shoe_id = str(shoes_list[0].get("id") or shoes_list[0].get("closet_item_id") or "")
+        if ("oxford" in shoe_text or "balmoral" in shoe_text) and _has_any(bot_text, _JEANS_CHINOS_KEYWORDS + _SHORTS_KEYWORDS):
+            issues.append(
+                _build_issue(
+                    code="footwear_formality_clash",
+                    severity="high",
+                    rule_id="rule_men_footwear_formality_ladder",
+                    title="Balmoral Oxfords Paired with Casual Bottoms",
+                    message="Closed-lacing dress Oxfords clash with casual jeans, chinos, or shorts.",
+                    action="Swap to Derbies, loafers, Chelsea boots, or minimalist sneakers.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 16
+        elif any(w in shoe_text for w in ("chelsea boot", "dress boot", "loafer", "מגפיים", "מוקסינים")) and _has_any(bot_text, _SHORTS_KEYWORDS):
+            issues.append(
+                _build_issue(
+                    code="footwear_formality_clash",
+                    severity="high",
+                    rule_id="rule_men_footwear_formality_ladder",
+                    title="Boots or Dress Loafers with Shorts",
+                    message="Chelsea boots and dress shoes do not harmonize with casual shorts.",
+                    action="Pair shorts with clean low-top sneakers, boat shoes, espadrilles, or leather sandals.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 16
+        elif _has_any(shoe_text, ("flip-flop", "flip-flops", "flip flop", "flip flops", "slides", "rubber sandal", "rubber sandals", "כפכפים")) and (
+            _has_any(bot_text, ("suit", "trouser", "slacks", "blazer", "midi", "skirt", "מחויט"))
+            or any(w in (occasion or "").lower() for w in ("business", "work", "office", "meeting", "interview", "formal", "עבודה"))
+        ):
+            issues.append(
+                _build_issue(
+                    code="footwear_formality_clash",
+                    severity="high",
+                    rule_id="rule_men_footwear_formality_ladder" if is_male else "rule_women_footwear_leg_elongation",
+                    title="Casual Flip-Flops in Professional Look",
+                    message="Rubber flip-flops or slides undercut tailored/work silhouettes.",
+                    action="Replace with loafers, clean minimalist sneakers, flats, or block heels.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 18
+
+    # Belt vs shoe leather color sync
+    if "belt" in by_role and shoes_list:
+        belt_col = _extract_primary_color(by_role["belt"][0])
+        shoe_col = _extract_primary_color(shoes_list[0])
+        if ("black" in belt_col and any(w in shoe_col for w in ("brown", "tan", "cognac"))) or (
+            any(w in belt_col for w in ("brown", "tan", "cognac")) and "black" in shoe_col
+        ):
+            issues.append(
+                _build_issue(
+                    code="accessory_formality_clash",
+                    severity="medium",
+                    rule_id="rule_men_accessories_belt_leather_metal_sync" if is_male else "rule_accessories_leather_hardware_sync",
+                    title="Belt & Shoe Leather Mismatch",
+                    message="Black belt with brown shoes (or vice versa) breaks visual continuity.",
+                    action="Match belt leather color and finish to your footwear.",
+                    affected_roles=["belt", "shoes"],
+                    affected_item_ids=[str(by_role["belt"][0].get("id") or "")],
+                    replacement_role="belt",
+                )
+            )
+            score -= 10
+
+    # Formal tie paired with tee/hoodie/shorts
+    if "necktie" in by_role and any(_has_any(_item_text(it), ("t-shirt", "tee", "hoodie", "tank", "shorts", "טי שירט", "קפוצ'ון", "שורטס")) for it in items):
+        issues.append(
+            _build_issue(
+                code="accessory_formality_clash",
+                severity="high",
+                rule_id="rule_men_color_tie_pocket_square_socks",
+                title="Formal Necktie with Casual Tee or Shorts",
+                message="A formal necktie/bowtie clashes sharply with casual tees, hoodies, or shorts.",
+                action="Remove the necktie or switch to a collared dress shirt and tailored trousers.",
+                affected_roles=["necktie"],
+                affected_item_ids=[str(by_role["necktie"][0].get("id") or "")],
+            )
+        )
+        score -= 18
+
+    # ------------------------------------------------------------------
+    # 6. Weather & Thermal Alignment
+    # ------------------------------------------------------------------
+    if isinstance(weather, dict):
+        needs_layering, thermal = requires_thermal_layering(weather, occasion=occasion, user_text=event_str)
+        is_rain = is_rainy_weather(weather)
+        has_outer = bool(outer_candidates)
+        has_warm_top = any(is_warm_or_long_sleeve_top(t) for t in tops)
+
+        if thermal is not None:
+            if not thermal.shorts_allowed and any(_has_any(_item_text(b), _SHORTS_KEYWORDS) for b in bottoms_list):
+                issues.append(
+                    _build_issue(
+                        code="weather_thermal_mismatch",
+                        severity="high",
+                        rule_id="rule_weather_transitional_layering",
+                        title="Shorts Too Cold for Weather",
+                        message=f"Shorts are unsuitable at {thermal.effective_temp_c:.0f}°C effective temperature.",
+                        action="Replace shorts with full-length trousers or jeans.",
+                        affected_roles=["bottom"],
+                        affected_item_ids=[str(bottoms_list[0].get("id") or "")],
+                        replacement_role="bottom",
+                    )
+                )
+                score -= 22
+
+            if needs_layering and not has_outer and not has_warm_top:
+                target_slot = "outerwear" if not outer_candidates else "top"
+                issues.append(
+                    _build_issue(
+                        code="weather_thermal_mismatch",
+                        severity="high",
+                        rule_id="rule_weather_cold_full_coats",
+                        title="Insufficient Thermal / Rain Layering",
+                        message=f"Conditions ({thermal.effective_temp_c:.0f}°C{' / rain' if is_rain else ''}) require outerwear or a warm long-sleeve layer.",
+                        action="Add a jacket/coat or switch to a warm long-sleeve sweater/top.",
+                        affected_roles=["top" if tops else "dress"],
+                        affected_item_ids=[str(inner_upper.get("id") or "")] if inner_upper else [],
+                        replacement_role=target_slot,
+                    )
+                )
+                score -= 22
+
+            if not thermal.heavy_coat_allowed and any(is_heavy_coat_garment(o) for o in outer_candidates):
+                issues.append(
+                    _build_issue(
+                        code="weather_thermal_mismatch",
+                        severity="high",
+                        rule_id="rule_weather_summer_breathability",
+                        title="Heavy Coat Too Warm for Weather",
+                        message=f"Heavy winter outerwear is excessive at {thermal.effective_temp_c:.0f}°C.",
+                        action="Remove the heavy coat or replace with a breathable lightweight layer.",
+                        affected_roles=["outerwear"],
+                        affected_item_ids=[str(outer_candidates[0].get("id") or "")],
+                        replacement_role="outerwear",
+                    )
+                )
+                score -= 20
+
+            if is_rain and shoes_list and any(w in _item_text(shoes_list[0]) for w in ("suede", "sandal", "flip-flop", "canvas", "זמש", "סנדלים")):
+                issues.append(
+                    _build_issue(
+                        code="weather_thermal_mismatch",
+                        severity="high",
+                        rule_id="rule_weather_precipitation_protection",
+                        title="Non-Waterproof Footwear in Rain",
+                        message="Raw suede, canvas, or open sandals are damaged and unsafe in rainy weather.",
+                        action="Swap to closed weather-resistant leather shoes or boots.",
+                        affected_roles=["shoes"],
+                        affected_item_ids=[str(shoes_list[0].get("id") or "")],
+                        replacement_role="shoes",
+                    )
+                )
+                score -= 16
+
+    # ------------------------------------------------------------------
+    # 7. Location & Geopolitical Safety
+    # ------------------------------------------------------------------
+    geo_rule_ids = {r.id for r in active_axioms if r.id.startswith("rule_geopolitical_")}
+    if "rule_geopolitical_camouflage_military_ban" in geo_rule_ids:
+        camo_hits = [it for it in items if _has_any(_item_text(it), _CAMO_KEYWORDS)]
+        if camo_hits:
+            issues.append(
+                _build_issue(
+                    code="location_safety_violation",
+                    severity="critical",
+                    rule_id="rule_geopolitical_camouflage_military_ban",
+                    title="Prohibited Camouflage for Location",
+                    message=f"Civilian camouflage apparel is legally prohibited in '{location_str}'.",
+                    action="Immediately replace camouflage items with solid, non-military garments.",
+                    affected_roles=[_norm_role(c) for c in camo_hits],
+                    affected_item_ids=[str(c.get("id") or "") for c in camo_hits],
+                    replacement_role=_norm_role(camo_hits[0]),
+                )
+            )
+            score -= 40
+
+    if "rule_geopolitical_state_modesty_regimes" in geo_rule_ids:
+        revealing_hits = [
+            it for it in items
+            if is_sleeveless_garment(it)
+            or _has_any(_item_text(it), _SHORTS_KEYWORDS + ("mini skirt", "crop top", "bikini", "מיני", "חולצת בטן"))
+        ]
+        if revealing_hits:
+            issues.append(
+                _build_issue(
+                    code="location_safety_violation",
+                    severity="critical",
+                    rule_id="rule_geopolitical_state_modesty_regimes",
+                    title="Location Modesty Law Violation",
+                    message=f"Shorts, mini cuts, or bare shoulders violate public decency statutes in '{location_str}'.",
+                    action="Cover shoulders and knees with loose, opaque full-length garments.",
+                    affected_roles=[_norm_role(r) for r in revealing_hits],
+                    affected_item_ids=[str(r.get("id") or "") for r in revealing_hits],
+                    replacement_role=_norm_role(revealing_hits[0]),
+                )
+            )
+            score -= 40
+
+    # ------------------------------------------------------------------
+    # 8. Event Dress Code & Modesty Compliance
+    # ------------------------------------------------------------------
+    occ_low = f"{occasion or ''} {event_str}".lower()
+    is_formal_event = any(w in occ_low for w in ("black tie", "black-tie", "white tie", "white-tie", "business formal", "interview", "gala", "ראיון", "גאלה"))
+    is_cocktail_event = any(w in occ_low for w in ("cocktail", "semi-formal", "semi formal", "wedding", "חתונה", "קוקטייל"))
+    if is_formal_event or is_cocktail_event:
+        casual_offenders = [
+            it for it in items
+            if _has_any(_item_text(it), ("hoodie", "sweatpant", "sweatpants", "joggers", "flip-flop", "flip-flops", "flip flop", "flip flops", "graphic tee", "ripped", "distressed", "קפוצ'ון", "טרנינג", "כפכפים", "קרוע"))
+            or (is_formal_event and _has_any(_item_text(it), ("sneaker", "jeans", "denim", "shorts", "סניקרס", "ג'ינס", "שורטס")))
+        ]
+        if casual_offenders:
+            issues.append(
+                _build_issue(
+                    code="event_dresscode_mismatch",
+                    severity="high",
+                    rule_id="rule_men_dresscode_business_formal_interview" if is_male else "rule_women_dresscode_business_tiers",
+                    title="Too Casual for Scheduled Event",
+                    message=f"Casual items conflict with '{occasion or event_str}' dress-code expectations.",
+                    action="Upgrade casual garments to tailored formalwear and dress shoes.",
+                    affected_roles=[_norm_role(c) for c in casual_offenders],
+                    affected_item_ids=[str(c.get("id") or "") for c in casual_offenders],
+                    replacement_role=_norm_role(casual_offenders[0]),
+                )
+            )
+            score -= 22
+
+    # Wedding guest white dress guard (for women)
+    if is_female and any(w in occ_low for w in ("wedding", "חתונה", "חופה")):
+        white_dresses = [d for d in dresses if any(w in _extract_primary_color(d) for w in ("white", "ivory", "cream", "לבן", "שמנת"))]
+        if white_dresses:
+            issues.append(
+                _build_issue(
+                    code="event_dresscode_mismatch",
+                    severity="critical",
+                    rule_id="rule_women_dresscode_gala_and_etiquette",
+                    title="White/Ivory Dress at Wedding",
+                    message="Wearing white or ivory dresses as a wedding guest conflicts with bridal etiquette.",
+                    action="Swap to a jewel-tone, pastel, navy, or floral dress.",
+                    affected_roles=["dress"],
+                    affected_item_ids=[str(white_dresses[0].get("id") or "")],
+                    replacement_role="dress",
+                )
+            )
+            score -= 30
+
+    # Personal modesty guard
+    mod_level = str(user_profile.get("modesty_level") or "").lower().strip()
+    if mod_level in ("conservative", "orthodox", "high", "modest"):
+        mod_offenders = [
+            it for it in items
+            if _has_any(_item_text(it), ("bikini", "crop top", "tube top", "strapless", "mini skirt", "cutoffs", "sheer", "סטרפלס", "מיני", "חולצת בטן"))
+            or (is_sleeveless_garment(it) and not outer_candidates)
+        ]
+        if mod_offenders:
+            issues.append(
+                _build_issue(
+                    code="modesty_violation",
+                    severity="critical",
+                    rule_id="rule_cultural_modesty_conservative",
+                    title="Modesty Profile Violation",
+                    message="Outfit includes uncovered/revealing pieces conflicting with your modesty preference.",
+                    action="Swap for modest covered cuts or layer with opaque outerwear.",
+                    affected_roles=[_norm_role(m) for m in mod_offenders],
+                    affected_item_ids=[str(m.get("id") or "") for m in mod_offenders],
+                    replacement_role=_norm_role(mod_offenders[0]),
+                )
+            )
+            score -= 35
+
+    clamped_score = max(0, min(100, int(round(score))))
+    has_blocking_issue = any(i["severity"] in ("critical", "high") for i in issues)
+    is_pass = not has_blocking_issue and clamped_score >= 70
+
+    suggested_replacements: dict[str, list[dict[str, Any]]] = {}
+    if closet_items and issues:
+        for iss in issues:
+            reps = suggest_closet_replacements(
+                iss,
+                items,
+                closet_items,
+                user_profile=user_profile,
+                weather=weather,
+                location=location_str,
+                occasion=occasion,
+                calendar_events=calendar_events,
+            )
+            if reps:
+                suggested_replacements[iss["code"]] = reps
+
+    return {
+        "harmony_score": clamped_score,
+        "is_aesthetic_pass": is_pass,
+        "issues": issues,
+        "visual_conflicts": visual_conflicts,
+        "active_rule_ids": active_rule_ids,
+        "suggested_replacements": suggested_replacements,
+        "wardrobe_gap_note": None,
+    }
+
+
+def _build_wardrobe_gap_note(issues: list[dict[str, Any]]) -> str | None:
+    if not issues:
+        return None
+    top_issue = sorted(issues, key=lambda i: 0 if i["severity"] == "critical" else (1 if i["severity"] == "high" else 2))[0]
+    return f"Limited closet match ({top_issue['title']}): {top_issue['action']}"
+
+
+def repair_outfit_aesthetics(
+    outfit_items: list[dict[str, Any]],
+    candidate_closet: list[dict[str, Any]],
+    *,
+    user_profile: dict[str, Any] | None = None,
+    weather: dict[str, Any] | None = None,
+    location: str | None = None,
+    occasion: str = "daily",
+    calendar_events: list[dict[str, Any]] | None = None,
+    recent_item_weights: dict[str, int] | None = None,
+    filter_tags: list[str] | None = None,
+    is_tags_filter: bool = False,
+    user_description: str | None = None,
+    max_passes: int = 4,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Iteratively repair aesthetic/contextual violations using eligible closet garments."""
+    _item_has_any_tag = None
+    violates_description_pairing = None
+    if (is_tags_filter and filter_tags) or user_description:
+        from app.services.stylist_scheduler_brain import _item_has_any_tag, violates_description_pairing
+
+    user_profile = user_profile or {}
+    recent_item_weights = recent_item_weights or {}
+    eligible_closet = filter_modesty_closet_items(
+        filter_gender_closet_items(candidate_closet, user_profile.get("sex") or user_profile.get("gender")),
+        user_profile.get("modesty_level"),
+    )
+    eligible_ids = {str(it.get("id") or "") for it in eligible_closet if it.get("id")}
+
+    # Prune any ineligible items first if eligible replacements exist
+    current: list[dict[str, Any]] = []
+    for it in outfit_items:
+        cid = str(it.get("closet_item_id") or it.get("id") or "")
+        if eligible_ids and cid and cid not in eligible_ids:
+            role = _norm_role(it)
+            rep = next((c for c in eligible_closet if _norm_role(c) == role), None)
+            if rep:
+                current.append({**rep, "role": role, "closet_item_id": rep["id"]})
+                continue
+        current.append(dict(it))
+
+    needs_layering, _ = requires_thermal_layering(weather, occasion=occasion)
+
+    evaluation = evaluate_outfit_aesthetics(
+        current,
+        user_profile=user_profile,
+        weather=weather,
+        location=location,
+        occasion=occasion,
+        calendar_events=calendar_events,
+    )
+
+    for _ in range(max_passes):
+        if evaluation["is_aesthetic_pass"] or not evaluation["issues"]:
+            break
+
+        improved = False
+        sorted_issues = sorted(
+            evaluation["issues"],
+            key=lambda i: 0 if i["severity"] == "critical" else (1 if i["severity"] == "high" else 2),
+        )
+
+        for iss in sorted_issues:
+            criteria = iss.get("suggested_replacement_criteria") or {}
+            target_roles = [criteria["role"]] if criteria.get("role") else list(iss.get("affected_roles") or [])
+            max_fit_rank = criteria.get("max_fit_rank")
+            current_ids = {str(x.get("closet_item_id") or x.get("id") or "") for x in current}
+
+            best_trial: list[dict[str, Any]] | None = None
+            best_eval: dict[str, Any] | None = None
+            best_rank_key: tuple[int, int, int, int] = (-1, -1, -9999, -9999)
+
+            for role in target_roles:
+                for cand in eligible_closet:
+                    cid = str(cand.get("id") or "")
+                    if not cid or cid in current_ids:
+                        continue
+                    if _norm_role(cand) != role:
+                        continue
+                    if is_tags_filter and filter_tags and not _item_has_any_tag(cand, filter_tags):
+                        continue
+                    if max_fit_rank is not None and classify_garment_fit(cand)["fit_rank"] > int(max_fit_rank):
+                        continue
+
+                    replaced = [{**cand, "role": role, "closet_item_id": cid} if _norm_role(x) == role else x for x in current]
+                    if user_description and violates_description_pairing(replaced, user_description):
+                        continue
+
+                    trial_eval = evaluate_outfit_aesthetics(
+                        replaced,
+                        user_profile=user_profile,
+                        weather=weather,
+                        location=location,
+                        occasion=occasion,
+                        calendar_events=calendar_events,
+                    )
+                    days_ago = recent_item_weights.get(cid)
+                    freshness = 0 if (days_ago is not None and days_ago <= 1) else 1
+                    rank_key = (
+                        1 if trial_eval["is_aesthetic_pass"] else 0,
+                        trial_eval["harmony_score"],
+                        freshness,
+                        -(len(trial_eval["issues"])),
+                    )
+                    base_key = (
+                        1 if evaluation["is_aesthetic_pass"] else 0,
+                        evaluation["harmony_score"],
+                        0,
+                        -(len(evaluation["issues"])),
+                    )
+                    if rank_key > best_rank_key and (
+                        trial_eval["is_aesthetic_pass"]
+                        or trial_eval["harmony_score"] > evaluation["harmony_score"]
+                        or len(trial_eval["issues"]) < len(evaluation["issues"])
+                    ) and rank_key >= base_key:
+                        best_rank_key = rank_key
+                        best_trial = replaced
+                        best_eval = trial_eval
+
+                # If optional outerwear itself causes the conflict and weather doesn't require it, try dropping outerwear
+                if (
+                    not best_trial
+                    and role == "outerwear"
+                    and not needs_layering
+                    and iss["code"] in ("tight_over_loose_layering", "weather_thermal_mismatch", "near_miss_separates")
+                ):
+                    dropped = [x for x in current if _norm_role(x) != "outerwear"]
+                    if len(dropped) >= 2:
+                        drop_eval = evaluate_outfit_aesthetics(
+                            dropped,
+                            user_profile=user_profile,
+                            weather=weather,
+                            location=location,
+                            occasion=occasion,
+                            calendar_events=calendar_events,
+                        )
+                        if drop_eval["harmony_score"] > evaluation["harmony_score"]:
+                            best_trial = dropped
+                            best_eval = drop_eval
+
+            if best_trial is not None and best_eval is not None:
+                current = best_trial
+                evaluation = best_eval
+                improved = True
+                break
+
+        if not improved:
+            break
+
+    if not evaluation["is_aesthetic_pass"] and evaluation["issues"]:
+        evaluation["wardrobe_gap_note"] = _build_wardrobe_gap_note(evaluation["issues"])
+
+    return current, evaluation

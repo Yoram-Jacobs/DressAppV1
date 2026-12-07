@@ -17,8 +17,6 @@ REQUIRED_FOR_POC = [
     # public models we use are not gated and do not require a token.
     # The earlier ``HF_TOKEN`` requirement here was a sabotage
     # artefact — see ``quarantine/2026-05-sabotage/READ_THIS_FIRST.md``.
-    # Voice input (Groq Whisper-v3)
-    "GROQ_API_KEY",
     # Weather context
     "OPENWEATHER_API_KEY",
 ]

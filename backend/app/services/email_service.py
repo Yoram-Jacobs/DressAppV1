@@ -114,17 +114,19 @@ _GREEN_PRAISE = (
 )
 
 
-def _wrap(content_html: str, *, preheader: str = "") -> str:
-    """Wrap inner content in the standard email skeleton."""
+def _wrap(content_html: str, *, preheader: str = "", lang: str = "en") -> str:
+    """Wrap inner content in the standard email skeleton (RTL-aware for he/ar)."""
+    short_lang = (lang or "en").lower().split("-")[0]
+    dir_attr = "rtl" if short_lang in ("he", "ar") else "ltr"
     return f"""\
 <!doctype html>
-<html lang="en">
+<html lang="{short_lang}" dir="{dir_attr}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{_BRAND_NAME}</title>
 </head>
-<body style="margin:0;padding:0;background:{_BG};font-family:Helvetica,Arial,sans-serif;color:#222;">
+<body dir="{dir_attr}" style="margin:0;padding:0;background:{_BG};font-family:Helvetica,Arial,sans-serif;color:#222;direction:{dir_attr};">
 <span style="display:none!important;font-size:1px;color:{_BG};opacity:0;">{preheader}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_BG};padding:24px 0;">
   <tr><td align="center">
@@ -141,7 +143,7 @@ def _wrap(content_html: str, *, preheader: str = "") -> str:
           </td>
         </tr></table>
       </td></tr>
-      <tr><td style="padding:28px 32px 12px 32px;font-size:15px;line-height:1.55;">
+      <tr><td dir="{dir_attr}" style="padding:28px 32px 12px 32px;font-size:15px;line-height:1.55;text-align:{'right' if dir_attr == 'rtl' else 'left'};">
         {content_html}
       </td></tr>
       <tr><td style="padding:18px 32px 28px 32px;border-top:1px solid #eee;
@@ -1050,3 +1052,36 @@ async def send_store_request_email(
         from_sender=f"{clean_user_name} via DressApp <{_SENDER}>",
         reply_to=clean_user_email,
     )
+
+
+def render_subscription_expiry_html(
+    *,
+    heading: str,
+    body_text: str,
+    warning_text: str | None = None,
+    cta_label: str,
+    cta_href: str,
+    lang: str = "en",
+    preheader: str = "",
+) -> str:
+    """Render an RTL-aware HTML email for trial and subscription expiry reminders."""
+    import html as _html
+
+    safe_heading = _html.escape(heading)
+    safe_body = _html.escape(body_text)
+    safe_cta = _html.escape(cta_label)
+    warning_block = ""
+    if warning_text:
+        safe_warn = _html.escape(warning_text)
+        warning_block = (
+            f'<div style="margin:14px 0;padding:12px 14px;border-radius:10px;'
+            f'background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:14px;">'
+            f'{safe_warn}</div>'
+        )
+    content = (
+        f'<h1 style="margin:0 0 14px;font-size:22px;color:{_BRAND_COLOR};">{safe_heading}</h1>'
+        f'<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">{safe_body}</p>'
+        f'{warning_block}'
+        f'{_btn(safe_cta, cta_href, color=_ACCENT)}'
+    )
+    return _wrap(content, preheader=preheader or heading, lang=lang)

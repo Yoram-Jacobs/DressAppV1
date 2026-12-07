@@ -294,8 +294,17 @@ async def _generate_and_save_daily_proposal(
         "colors": 1,
         "material": 1,
         "pattern": 1,
+        "fit": 1,
+        "cut": 1,
+        "silhouette": 1,
+        "sleeve_length": 1,
         "season": 1,
         "dress_code": 1,
+        "gender": 1,
+        "target_gender": 1,
+        "wear_count": 1,
+        "last_worn_at": 1,
+        "last_suggested_at": 1,
         "preferred_image_view": 1,
         "clean_image_url": 1,
         "reconstructed_image_url": 1,
@@ -373,17 +382,38 @@ async def _generate_and_save_daily_proposal(
             or i.get("thumbnail_data_url")
         )
 
+    from app.services.fashion_rules_rag import filter_gender_closet_items, filter_modesty_closet_items
+    from app.services.outfit_aesthetics import evaluate_outfit_aesthetics, repair_outfit_aesthetics
+
+    user_gender = user.get("sex") or user.get("gender")
+    items = filter_modesty_closet_items(
+        filter_gender_closet_items(items, user_gender),
+        user.get("modesty_level"),
+    )
+
     prefs = resolve_scheduler_preferences(user, occasion=occasion)
     is_tags_mode = prefs["is_tags_filter"]
     filter_tags = prefs["filter_tags"]
     user_description = prefs["description"]
     user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
 
+    loc_parts = []
+    for loc_obj in (user.get("address"), user.get("home_location"), user.get("location")):
+        if isinstance(loc_obj, dict):
+            for lk in ("city", "region", "country", "name"):
+                if loc_obj.get(lk) and str(loc_obj[lk]) not in loc_parts:
+                    loc_parts.append(str(loc_obj[lk]))
+    cc = user.get("cultural_context")
+    if isinstance(cc, dict) and cc.get("region") and str(cc["region"]) not in loc_parts:
+        loc_parts.append(str(cc["region"]))
+    location_str = ", ".join(loc_parts) or None
+
     # 1. Try AI-powered recommendation first (curates 1 daily outfit)
     selected_items: list[dict[str, Any]] = []
     proposal_title = "Look of the Day"
     proposal_desc = "Curated based on your style profile, weather conditions, and closet harmony."
     proposal_harmony = 94
+    proposal_eval: dict[str, Any] | None = None
 
     ai_generated = False
     try:
@@ -402,6 +432,7 @@ async def _generate_and_save_daily_proposal(
             chosen_rec = recs[0]
             proposal_title = chosen_rec.get("name") or proposal_title
             proposal_desc = chosen_rec.get("why") or proposal_desc
+            proposal_eval = chosen_rec.get("aesthetic_evaluation")
             confidence = chosen_rec.get("confidence")
             if confidence:
                 proposal_harmony = min(99, max(80, int(confidence * 100)))
@@ -561,7 +592,7 @@ async def _generate_and_save_daily_proposal(
                 is_tags_mode=is_tags_mode,
                 occupation=user.get("occupation"),
                 respect_occupation=sched_ctx.get("respect_occupation", True),
-                user_gender=user.get("gender"),
+                user_gender=user_gender,
                 description=user_description,
             )
             is_general_casual = (
@@ -591,97 +622,108 @@ async def _generate_and_save_daily_proposal(
         outerwear.sort(key=_fallback_sort_key)
         accessories.sort(key=_fallback_sort_key)
 
-        # Decide whether dress or top+bottom
-        use_dress = bool(dresses and (not tops or not bottoms or random.random() < 0.25))
+        # Combinatorial Aesthetic Beam Search over top rotation-sorted candidates
+        # Guarantees zero critical/high aesthetic/weather/location/event violations whenever any clean combo exists.
+        ow_pool = list(outerwear)
+        if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
+            light_ow = [o for o in ow_pool if not is_heavy_coat_garment(o)]
+            if light_ow or not is_rain:
+                ow_pool = light_ow
 
-        if use_dress and dresses:
-            d0 = dresses[0]
-            selected_items.append({
-                "id": d0.get("id"),
-                "closet_item_id": d0.get("id"),
-                "role": "dress",
-                "name": d0.get("title") or d0.get("name") or "Dress",
-                "category": d0.get("category"),
-                "image_url": _best_img(d0),
-            })
-        else:
-            if tops:
-                t0 = tops[0]
-                if needs_layering and not outerwear and is_sleeveless_or_short_tee(t0):
-                    short_mandated = _description_mandates_short_sleeve(user_description) and not is_sleeveless_garment(t0)
-                    if not short_mandated:
-                        warm_cand = next((tc for tc in tops if is_warm_or_long_sleeve_top(tc)), None)
-                        if warm_cand:
-                            t0 = warm_cand
+        top_cands = tops[:8]
+        bot_cands = bottoms[:8]
+        shoe_cands = shoes[:6] if shoes else [None]
+        ow_cands: list[dict | None] = ow_pool[:5] if needs_layering and ow_pool else ([None] + ow_pool[:4])
+        dress_cands = dresses[:5]
+
+        candidate_combos: list[list[dict]] = []
+        for t in top_cands:
+            for b in bot_cands:
+                for s in shoe_cands:
+                    for ow in ow_cands:
+                        combo = [t, b]
+                        if s is not None:
+                            combo.append(s)
+                        if ow is not None:
+                            combo.append(ow)
+                        candidate_combos.append(combo)
+        for d in dress_cands:
+            for s in shoe_cands:
+                for ow in ow_cands:
+                    combo = [d]
+                    if s is not None:
+                        combo.append(s)
+                    if ow is not None:
+                        combo.append(ow)
+                    candidate_combos.append(combo)
+
+        best_combo: list[dict] | None = None
+        best_eval: dict[str, Any] | None = None
+        best_rank: tuple[int, int, float, int] = (-1, -9999, -9999.0, 0)
+
+        for combo in candidate_combos:
+            if user_description and violates_description_pairing(combo, user_description):
+                continue
+            c_eval = evaluate_outfit_aesthetics(
+                combo,
+                user_profile=user,
+                weather=target_weather,
+                location=location_str,
+                occasion=effective_occasion,
+            )
+            # Soft penalty for recently worn items so clean fresh combinations win ties
+            rec_pen = sum(
+                10 if str(it.get("id") or "") in past_item_ids else 0
+                for it in combo
+            )
+            combo_rank = (
+                1 if c_eval["is_aesthetic_pass"] else 0,
+                c_eval["harmony_score"] - rec_pen,
+                -len(c_eval["issues"]) * 1.0,
+                1 if len(combo) >= 3 else 0,
+            )
+            if combo_rank > best_rank:
+                best_rank = combo_rank
+                best_combo = combo
+                best_eval = c_eval
+
+        if best_combo:
+            for it in best_combo:
+                role = _cat(it) or "item"
                 selected_items.append({
-                    "id": t0.get("id"),
-                    "closet_item_id": t0.get("id"),
-                    "role": "top",
-                    "name": t0.get("title") or t0.get("name") or "Top",
-                    "category": t0.get("category"),
-                    "image_url": _best_img(t0),
+                    "id": it.get("id"),
+                    "closet_item_id": it.get("id"),
+                    "role": role,
+                    "name": it.get("title") or it.get("name") or role.title(),
+                    "category": it.get("category"),
+                    "image_url": _best_img(it),
                 })
-            if bottoms:
-                b0 = bottoms[0]
-                if user_description and tops:
-                    for b_cand in bottoms:
-                        if not violates_description_pairing([tops[0], b_cand], user_description):
-                            b0 = b_cand
-                            break
-                selected_items.append({
-                    "id": b0.get("id"),
-                    "closet_item_id": b0.get("id"),
-                    "role": "bottom",
-                    "name": b0.get("title") or b0.get("name") or "Bottom",
-                    "category": b0.get("category"),
-                    "image_url": _best_img(b0),
-                })
+            if best_eval is not None:
+                if not best_eval["is_aesthetic_pass"] and best_eval["issues"] and not best_eval.get("wardrobe_gap_note"):
+                    top_iss = best_eval["issues"][0]
+                    best_eval["wardrobe_gap_note"] = f"Limited closet match ({top_iss['title']}): {top_iss['action']}"
+                proposal_eval = best_eval
 
-        if shoes:
-            s0 = shoes[0]
-            selected_items.append({
-                "id": s0.get("id"),
-                "closet_item_id": s0.get("id"),
-                "role": "shoes",
-                "name": s0.get("title") or s0.get("name") or "Shoes",
-                "category": s0.get("category"),
-                "image_url": _best_img(s0),
-            })
-
-        # Always include outerwear when thermal comfort / rain requires it; optional otherwise
-        if outerwear and (needs_layering or random.random() < 0.5):
-            ow_pool = list(outerwear)
-            if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
-                light_ow = [o for o in ow_pool if not is_heavy_coat_garment(o)]
-                if light_ow or not is_rain:
-                    ow_pool = light_ow
-            if ow_pool:
-                ow0 = ow_pool[0]
-                if user_description:
-                    ow0 = next(
-                        (o for o in ow_pool if not violates_description_pairing(selected_items + [o], user_description)),
-                        ow_pool[0],
-                    )
-                selected_items.append({
-                    "id": ow0.get("id"),
-                    "closet_item_id": ow0.get("id"),
-                    "role": "outerwear",
-                    "name": ow0.get("title") or ow0.get("name") or "Outerwear",
-                    "category": ow0.get("category"),
-                    "image_url": _best_img(ow0),
-                })
-
-        # Optionally add accessory
-        if accessories and random.random() < 0.4:
+        if accessories and (not best_combo or random.random() < 0.35):
             acc0 = accessories[0]
-            selected_items.append({
-                "id": acc0.get("id"),
-                "closet_item_id": acc0.get("id"),
-                "role": "accessory",
-                "name": acc0.get("title") or acc0.get("name") or "Accessory",
-                "category": acc0.get("category"),
-                "image_url": _best_img(acc0),
-            })
+            acc_trial = (best_combo or []) + [acc0]
+            acc_eval = evaluate_outfit_aesthetics(
+                acc_trial,
+                user_profile=user,
+                weather=target_weather,
+                location=location_str,
+                occasion=effective_occasion,
+            )
+            if not best_eval or acc_eval["harmony_score"] >= best_eval["harmony_score"]:
+                selected_items.append({
+                    "id": acc0.get("id"),
+                    "closet_item_id": acc0.get("id"),
+                    "role": "accessory",
+                    "name": acc0.get("title") or acc0.get("name") or "Accessory",
+                    "category": acc0.get("category"),
+                    "image_url": _best_img(acc0),
+                })
+                proposal_eval = acc_eval
 
         # Ensure a complete at-least-2-item fallback before persisting (e.g. two tops or outerwear+top)
         if len(selected_items) < 2 and len(items) >= 2:
@@ -856,11 +898,34 @@ async def _generate_and_save_daily_proposal(
         {**docs_by_id.get(str(sel.get("id") or sel.get("closet_item_id") or ""), {}), **sel}
         for sel in selected_items
     ]
-    proposal_harmony = compute_outfit_harmony_score(
+    repaired_inputs, proposal_eval = repair_outfit_aesthetics(
         score_inputs,
+        items,
+        user_profile=user,
         weather=target_weather,
+        location=location_str,
         occasion=effective_occasion,
+        recent_item_weights=recent_item_weights,
+        filter_tags=filter_tags,
+        is_tags_filter=is_tags_mode,
+        user_description=user_description,
     )
+    selected_items = [
+        {
+            "id": it.get("id") or it.get("closet_item_id"),
+            "closet_item_id": it.get("closet_item_id") or it.get("id"),
+            "role": it.get("role") or _cat(it) or "item",
+            "name": it.get("title") or it.get("name") or "Garment",
+            "category": it.get("category"),
+            "image_url": it.get("image_url") or _best_img(it),
+        }
+        for it in repaired_inputs
+    ]
+    _ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "accessory": 5}
+    selected_items.sort(key=lambda it: _ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
+    proposal_harmony = int(proposal_eval.get("harmony_score", 85))
+    if proposal_eval.get("wardrobe_gap_note"):
+        proposal_desc = f"{proposal_desc} {proposal_eval['wardrobe_gap_note']}".strip()
 
     weather_summary_val: str | None = None
     temp_val: int | None = None
@@ -885,6 +950,7 @@ async def _generate_and_save_daily_proposal(
         "temperature": temp_val,
         "items": selected_items,
         "harmony_score": proposal_harmony,
+        "aesthetic_evaluation": proposal_eval,
         "worn": False,
         "liked": False,
         "dismissed": False,

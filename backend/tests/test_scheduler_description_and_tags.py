@@ -169,3 +169,114 @@ async def test_generate_scheduled_proposals_prompt_and_guardrail():
 
     final_items = res["outfit_recommendations"][0]["items"]
     assert not violates_description_pairing(final_items, user["scheduler_settings"]["description"], {x["id"]: x for x in closet})
+
+
+def test_no_mix_dress_codes_and_casual_work_tags_reject_smart_casual_shirt():
+    """Never mix Smart-casual shirt with Casual items or select Smart-casual for Casual+Work tags."""
+    from app.services.stylist_scheduler_brain import _enforce_description_pairing_guardrail
+
+    smart_shirt = {
+        "id": "top_smart",
+        "title": "Light Blue Cotton Striped Shirt",
+        "category": "Top",
+        "sub_category": "Tailored Shirts",
+        "dress_code": "Smart-casual",
+        "tags": ["עבודה", "Casual"],
+    }
+    casual_tee = {
+        "id": "top_casual",
+        "title": "Charcoal Cotton Short-Sleeve T-Shirt",
+        "category": "Top",
+        "sub_category": "T-Shirts",
+        "dress_code": "casual",
+        "tags": ["עבודה", "Casual", "קז'ואל"],
+    }
+    casual_jacket = {
+        "id": "ow_casual",
+        "title": "Athletic Color Block Full Zip Jacket",
+        "category": "Outerwear",
+        "dress_code": "casual",
+        "tags": ["Casual"],
+    }
+    casual_pants = {
+        "id": "bot_casual",
+        "title": "Black Cotton Pants",
+        "category": "Bottom",
+        "dress_code": "casual",
+        "tags": ["עבודה", "Casual"],
+    }
+    casual_boots = {
+        "id": "sh_casual",
+        "title": "Sturdy Black Leather Work Boots",
+        "category": "Footwear",
+        "dress_code": "casual",
+        "tags": ["עבודה"],
+    }
+
+    desc = "אף פעם לא לשלב מכנסיים קצרים עם חולצה ארוכה. לא לשלב פריטים בעלי קוד לבוש שונה."
+    closet = [smart_shirt, casual_tee, casual_jacket, casual_pants, casual_boots]
+    lookup = {it["id"]: it for it in closet}
+
+    # 1. Mixing Smart-casual + Casual violates the uniform dress-code rule
+    assert violates_description_pairing([smart_shirt, casual_jacket, casual_pants, casual_boots], desc, lookup) is True
+    assert violates_description_pairing([casual_tee, casual_jacket, casual_pants, casual_boots], desc, lookup) is False
+
+    # 2. Scoring with Casual + Work tags & active_onthego occupation disqualifies Smart-casual tailored shirt
+    score_smart = calculate_garment_style_score(
+        smart_shirt,
+        "עבודה, Casual, קז'ואל",
+        is_tags_mode=True,
+        occupation="active_onthego",
+        respect_occupation=True,
+        description=desc,
+    )
+    score_casual = calculate_garment_style_score(
+        casual_tee,
+        "עבודה, Casual, קז'ואל",
+        is_tags_mode=True,
+        occupation="active_onthego",
+        respect_occupation=True,
+        description=desc,
+    )
+    assert score_smart <= -50
+    assert score_casual > 0
+
+    # 3. Guardrail swaps out the Smart-casual outlier in favor of matching Casual top
+    prop = {
+        "name": "Casual Look",
+        "why": "Work look.",
+        "items": [
+            {"closet_item_id": "top_smart", "role": "top", "title": smart_shirt["title"]},
+            {"closet_item_id": "ow_casual", "role": "outerwear", "title": casual_jacket["title"]},
+            {"closet_item_id": "bot_casual", "role": "bottom", "title": casual_pants["title"]},
+            {"closet_item_id": "sh_casual", "role": "shoes", "title": casual_boots["title"]},
+        ],
+    }
+    mutated = _enforce_description_pairing_guardrail(
+        prop,
+        closet,
+        desc,
+        style_dress_for="עבודה, Casual, קז'ואל",
+        is_tags_mode=True,
+        occupation="active_onthego",
+        respect_occupation=True,
+    )
+    assert mutated is True
+    chosen_ids = {it["closet_item_id"] for it in prop["items"]}
+    assert "top_casual" in chosen_ids
+    assert "top_smart" not in chosen_ids
+
+    # 4. Deterministic fallback obeys uniform dress-code rule as well
+    res = _generate_fallback_advice(
+        closet,
+        style_dress_for="עבודה, Casual, קז'ואל",
+        weather_ctx={"temp_c": 12, "condition": "Rain"},
+        filter_tags=["עבודה", "Casual", "קז'ואל"],
+        is_tags_filter=True,
+        occupation="active_onthego",
+        respect_occupation=True,
+        description=desc,
+    )
+    fb_ids = {it["closet_item_id"] for it in res["outfit_recommendations"][0]["items"]}
+    assert "top_smart" not in fb_ids
+    assert "top_casual" in fb_ids

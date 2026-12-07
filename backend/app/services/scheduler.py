@@ -385,11 +385,32 @@ def _generate_fallback_advice(
     def _pick_outerwear_for(base_items: list[dict[str, Any]], used_ids: set[str]) -> dict[str, Any] | None:
         if not needs_layering or not outerwear:
             return None
-        cands = [o for o in outerwear if o.get("id") not in used_ids]
+        from app.services.thermal_comfort import (
+            collect_suit_group_ids,
+            is_protective_sleeved_outerwear,
+            is_rain_appropriate_outerwear,
+            is_suit_waistcoat,
+        )
+
+        suit_gids = collect_suit_group_ids(clean_items)
+        has_bare_top = any(is_sleeveless_or_short_tee(it) for it in base_items)
+        cands = [
+            o for o in outerwear
+            if o.get("id") not in used_ids
+            and not is_suit_waistcoat(o, clean_items, suit_group_ids=suit_gids)
+            and (not (is_rain or has_bare_top) or is_protective_sleeved_outerwear(o))
+        ]
         if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
             light = [o for o in cands if not is_heavy_coat_garment(o)]
             if light or not is_rain:
                 cands = light
+        if is_rain and cands:
+            cands.sort(
+                key=lambda o: (
+                    0 if is_rain_appropriate_outerwear(o) else 1,
+                    -score_item(o),
+                )
+            )
         if description:
             compat = [o for o in cands if not violates_description_pairing(base_items + [o], description)]
             if compat:
@@ -414,9 +435,14 @@ def _generate_fallback_advice(
                     used_ids.add(chosen_shoe.get("id"))
 
                 base_combo = [x for x in (top, bottom, chosen_shoe) if x]
+                if description and violates_description_pairing(base_combo, description):
+                    continue
                 chosen_ow = _pick_outerwear_for(base_combo, used_ids)
                 if chosen_ow:
                     used_ids.add(chosen_ow.get("id"))
+                full_combo = base_combo + ([chosen_ow] if chosen_ow else [])
+                if description and violates_description_pairing(full_combo, description):
+                    continue
 
                 # Only pick accessories that don't clash (e.g. no neckties on casual T-shirts/shorts)
                 outfit_accs = [

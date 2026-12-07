@@ -41,8 +41,25 @@ _HEAVY_COAT_KEYWORDS = (
 _LIGHT_LAYER_KEYWORDS = (
     "hoodie", "cardigan", "light jacket", "denim jacket", "bomber",
     "windbreaker", "blazer", "overshirt", "shacket", "zip-up", "pullover",
-    "sweater", "sweatshirt", "knit", "vest", "gilet",
+    "sweater", "sweatshirt", "knit",
     "קפוצ'ון", "קרדיגן", "ג'קט קל", "בלייזר", "סוודר", "סווטשירט",
+)
+
+_VEST_WAISTCOAT_KEYWORDS = (
+    "vest", "waistcoat", "gilet", "ווסט", "וסט", "ג'ילט", "ז'ילט",
+    "صدرية", "chaleco", "weste", "colete", "жилет", "ベスト", "马甲", "背心",
+)
+
+_INSULATED_VEST_KEYWORDS = (
+    "puffer", "padded", "quilted", "down", "fleece", "insulated", "thermal",
+    "sherpa", "utility", "work", "fishing", "cargo",
+    "פוך", "מרופד", "מרופדת", "פליז", "תרמי",
+)
+
+_TAILORED_WAISTCOAT_KEYWORDS = (
+    "waistcoat", "suit vest", "dress vest", "three-piece", "three piece", "3-piece",
+    "tailored", "notched lapel", "lapel", "tuxedo", "blazer", "suit",
+    "חליפה", "מחויט", "מחויטת", "דש", "ווסט מחויט", "וסט מחויט", "וסט חליפה",
 )
 
 _RAIN_CONDITION_KEYWORDS = (
@@ -288,8 +305,9 @@ def assess_thermal_comfort(
     if layering_need in ("light_outerwear", "medium_heavy_coat") or (is_rain and raw_temp_c <= 22.0):
         extra_directives.append(
             "- Outerwear / Warm Layer REQUIRED: NEVER recommend a bare short-sleeve T-shirt or "
-            "sleeveless top alone — pair it with outerwear (coat, jacket, raincoat, hoodie, or cardigan) "
-            "and/or choose a warm long-sleeve top (sweater, sweatshirt, fleece, knit)."
+            "sleeveless top alone — pair it with sleeved outerwear (coat, jacket, raincoat, hoodie, or cardigan) "
+            "and/or choose a warm long-sleeve top (sweater, sweatshirt, fleece, knit). "
+            "NEVER treat a sleeveless suit vest/waistcoat (ווסט/waistcoat) as warm outerwear or rain protection."
         )
     if is_rain:
         extra_directives.append(
@@ -439,8 +457,86 @@ def is_sleeveless_or_short_tee(item: dict[str, Any]) -> bool:
     return any(kw in text for kw in _SHORT_TEE_KEYWORDS)
 
 
+def is_vest_or_waistcoat(item: dict[str, Any]) -> bool:
+    """Return True if garment is a sleeveless vest, gilet, or suit waistcoat."""
+    text = _garment_blob(item)
+    return any(kw in text for kw in _VEST_WAISTCOAT_KEYWORDS)
+
+
+def is_insulated_puffer_vest(item: dict[str, Any]) -> bool:
+    """Return True only for insulated outdoor puffer/fleece/utility vests (not suit waistcoats)."""
+    if not is_vest_or_waistcoat(item):
+        return False
+    text = _garment_blob(item)
+    dc = str(item.get("dress_code") or "").lower().strip()
+    if dc in ("business", "formal", "black_tie", "black tie", "cocktail"):
+        return False
+    if any(kw in text for kw in _TAILORED_WAISTCOAT_KEYWORDS):
+        return False
+    return any(kw in text for kw in _INSULATED_VEST_KEYWORDS)
+
+
+def collect_suit_group_ids(closet_items: list[dict[str, Any]] | None) -> set[str]:
+    """Return all ``group_id`` values belonging to suit/blazer/formal sets."""
+    suit_gids: set[str] = set()
+    if not closet_items:
+        return suit_gids
+    for sib in closet_items:
+        gid = sib.get("group_id")
+        if not gid:
+            continue
+        sib_dc = str(sib.get("dress_code") or "").lower().strip()
+        sib_txt = _garment_blob(sib)
+        if sib_dc in ("business", "formal", "black_tie", "black tie") or any(
+            w in sib_txt for w in ("suit", "blazer", "tuxedo", "three-piece", "three piece", "חליפה", "בלייזר", "מחויט")
+        ):
+            suit_gids.add(str(gid))
+    return suit_gids
+
+
+def is_suit_waistcoat(
+    item: dict[str, Any],
+    closet_items: list[dict[str, Any]] | None = None,
+    suit_group_ids: set[str] | None = None,
+) -> bool:
+    """Return True for formal/tailored waistcoats or any non-insulated dress vest from a suit set."""
+    if not is_vest_or_waistcoat(item):
+        return False
+    if is_insulated_puffer_vest(item):
+        return False
+    text = _garment_blob(item)
+    dc = str(item.get("dress_code") or "").lower().strip()
+    if dc in ("business", "formal", "black_tie", "black tie", "cocktail"):
+        return True
+    if any(kw in text for kw in _TAILORED_WAISTCOAT_KEYWORDS):
+        return True
+    gid = item.get("group_id")
+    if gid:
+        if suit_group_ids and str(gid) in suit_group_ids:
+            return True
+        if closet_items:
+            for sib in closet_items:
+                if sib.get("group_id") != gid or sib.get("id") == item.get("id"):
+                    continue
+                sib_dc = str(sib.get("dress_code") or "").lower().strip()
+                sib_txt = _garment_blob(sib)
+                if sib_dc in ("business", "formal", "black_tie", "black tie") or any(
+                    w in sib_txt for w in ("suit", "blazer", "tuxedo", "חליפה", "בלייזר", "מחויט")
+                ):
+                    return True
+    # Any plain vest/waistcoat lacking insulated puffer/fleece/utility markers provides no winter/rain shell
+    return True
+
+
+def is_protective_sleeved_outerwear(item: dict[str, Any]) -> bool:
+    """Return True if outerwear has full sleeves/shell coverage (excludes sleeveless vests/waistcoats)."""
+    return not is_vest_or_waistcoat(item)
+
+
 def is_rain_appropriate_outerwear(item: dict[str, Any]) -> bool:
     """Return True if garment is a protective outer shell/jacket/coat/hoodie suited for rain."""
+    if is_vest_or_waistcoat(item):
+        return False
     text = _garment_blob(item)
     return any(kw in text for kw in _RAIN_SHELL_KEYWORDS)
 
@@ -470,6 +566,10 @@ def score_item_thermal_preference(
             if is_warm_or_long_sleeve_top(item):
                 return 0, 25
         elif item_cat == "outerwear":
+            if is_suit_waistcoat(item) or (is_rain and is_vest_or_waistcoat(item)):
+                return 750, 0
+            if is_vest_or_waistcoat(item):
+                return 250, 0
             return 0, (35 if (is_rain and is_rain_appropriate_outerwear(item)) else 15)
     return 0, 0
 

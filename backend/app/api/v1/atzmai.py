@@ -17,8 +17,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/atzmai", tags=["atzmai"])
 
-_PACK_PRICES = {"10": 1000, "25": 2500, "50": 5000}
-
 class AtzmaiTopupIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pack: Literal["10", "25", "50", "custom"]
@@ -137,8 +135,8 @@ async def atzmai_webhook(
         logger.warning(f"Unauthorized Atzmai webhook call rejected for payment ID: {atzmai_payment_id}")
         raise HTTPException(403, "Invalid or missing webhook verification token")
 
-    if topup.get("status") == "captured":
-        logger.info(f"Atzmai payment {atzmai_payment_id} already marked as captured. Skipping.")
+    if topup.get("status") in ("captured", "capturing"):
+        logger.info(f"Atzmai payment {atzmai_payment_id} already marked as captured/capturing. Skipping.")
         return {"ok": True, "duplicate": True}
 
     # Determine success status across different payment methods' callback schemas
@@ -160,123 +158,40 @@ async def atzmai_webhook(
         is_success = True
 
     new_status = "captured" if is_success else "failed"
-    
-    await db.atzmai_topups.update_one(
-        {"atzmai_payment_id": atzmai_payment_id},
+
+    # Atomically claim state transition before any downstream provisioning
+    lock_res = await db.atzmai_topups.update_one(
+        {"atzmai_payment_id": atzmai_payment_id, "status": {"$nin": ["captured", "capturing"]}},
         {
             "$set": {
                 "status": new_status,
                 "webhook_payload": payload.model_dump(),
-                "captured_at": _now_iso(),
-                "updated_at": _now_iso()
+                "captured_at": _now_iso() if new_status == "captured" else None,
+                "updated_at": _now_iso(),
             }
-        }
+        },
     )
+    if getattr(lock_res, "modified_count", 1) == 0:
+        logger.info(f"Concurrent or duplicate Atzmai webhook skipped for payment {atzmai_payment_id}")
+        return {"ok": True, "duplicate": True}
 
     if new_status == "captured":
         user_id = topup["user_id"]
         currency = topup["currency"]
         amount_cents = int(topup["amount_cents"])
         tx_type = topup.get("type", "topup")
-        
+
+        if tx_type in ("topup", "ai_credits"):
+            logger.warning(
+                "Retired Atzmai webhook tx_type=%s for payment %s; skipping legacy crediting",
+                tx_type,
+                atzmai_payment_id,
+            )
+            return {"ok": True, "status": new_status, "retired": True}
+
         user_record = await db.users.find_one({"id": user_id})
-        
-        if tx_type == "topup":
-            # Credit balance atomically.
-            await db.user_credits.update_one(
-                {"user_id": user_id, "currency": currency},
-                {
-                    "$inc": {"balance_cents": amount_cents},
-                    "$setOnInsert": {
-                        "id": str(uuid.uuid4()),
-                        "user_id": user_id,
-                        "currency": currency,
-                        "created_at": _now_iso(),
-                    },
-                    "$set": {"updated_at": _now_iso()},
-                },
-                upsert=True,
-            )
 
-            # Update user's profile credits
-            credits_purchased = int(amount_cents * 2)  # $0.005 per credit (amount_cents * 2)
-            if user_record:
-                ai_config = user_record.get("ai_configuration") or {}
-                existing_credits = int(ai_config.get("current_credits", 1000))
-                await db.users.update_one(
-                    {"id": user_id},
-                    {
-                        "$set": {
-                            "ai_configuration.current_credits": existing_credits + credits_purchased,
-                            "ai_configuration.credits_used_this_month": 0,
-                        }
-                    }
-                )
-
-                # Send localized email receipt
-                import asyncio
-                asyncio.create_task(
-                    trigger_success_email(
-                        user_record=user_record,
-                        amount_cents=amount_cents,
-                        currency=currency,
-                        credits_purchased=credits_purchased,
-                        atzmai_payment_id=atzmai_payment_id
-                    )
-                )
-                    
-        elif tx_type == "ai_credits":
-            # AI credit pack purchase
-            pack_size = topup.get("pack", "10")
-            from app.api.v1.ai_credits import _CREDIT_PACKS
-            credits_added = _CREDIT_PACKS.get(pack_size, 10)
-            
-            await db.ai_credit_purchases.update_one(
-                {"paypal_order_id": atzmai_payment_id},
-                {
-                    "$set": {
-                        "status": "captured",
-                        "captured_at": _now_iso(),
-                        "updated_at": _now_iso(),
-                    }
-                }
-            )
-            
-            if user_record:
-                from datetime import datetime, timezone
-                new_bucket = {
-                    "amount": credits_added,
-                    "type": "paid",
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                    "expires_at": None,
-                }
-                updated_buckets = user_record.get("credit_buckets", [])
-                updated_buckets.append(new_bucket)
-                
-                ai_config = user_record.get("ai_configuration") or {}
-                existing_credits = int(ai_config.get("current_credits", 1000))
-                
-                await db.users.update_one(
-                    {"id": user_id},
-                    {
-                        "$set": {
-                            "credit_buckets": updated_buckets,
-                            "ai_configuration.current_credits": existing_credits + credits_added
-                        }
-                    }
-                )
-                import asyncio
-                asyncio.create_task(
-                    trigger_success_email(
-                        user_record=user_record,
-                        amount_cents=amount_cents,
-                        currency=currency,
-                        credits_purchased=credits_added,
-                        atzmai_payment_id=atzmai_payment_id
-                    )
-                )
-                
-        elif tx_type == "campaign_daily":
+        if tx_type == "campaign_daily":
             # Campaign daily running payment capture
             campaign_id = topup.get("campaign_id")
             today = datetime.now(timezone.utc).date().isoformat()
@@ -309,13 +224,14 @@ async def atzmai_webhook(
                 tier = "professional"
             if not tier:
                 tier = "manager"
-                
+
             plan_type = topup.get("plan_type", "monthly")
-            
+
             duration_days = 365 if plan_type == "yearly" else 30
-            from datetime import datetime, timezone, timedelta
+            from datetime import timedelta
+            now_iso = _now_iso()
             expires_at = (datetime.now(timezone.utc) + timedelta(days=duration_days)).isoformat()
-            
+
             sub_doc = {
                 "is_active": True,
                 "plan_type": plan_type,
@@ -324,31 +240,39 @@ async def atzmai_webhook(
                 "paypal_subscription_id": None,
                 "atzmai_subscription_id": atzmai_payment_id,
                 "expires_at": expires_at,
+                "last_credit_cycle_start": now_iso,
                 "cancelled_at": None,
             }
-            
+
             await db.users.update_one(
                 {"id": user_id},
                 {
                     "$set": {
                         "subscription": sub_doc,
-                        "updated_at": datetime.now(timezone.utc).isoformat(),
+                        "updated_at": now_iso,
                     }
                 }
             )
-            
-            if user_record:
+
+            from app.services.billing_service import restore_plan_demotion_items
+            from app.services.credit_manager import ensure_monthly_subscription_credits
+            await restore_plan_demotion_items(db, user_id)
+            refreshed_user = await db.users.find_one({"id": user_id})
+            if refreshed_user:
+                await ensure_monthly_subscription_credits(refreshed_user, db)
+
+            if refreshed_user or user_record:
                 import asyncio
                 asyncio.create_task(
                     trigger_success_email(
-                        user_record=user_record,
+                        user_record=refreshed_user or user_record,
                         amount_cents=amount_cents,
                         currency=currency,
                         credits_purchased=0,
                         atzmai_payment_id=atzmai_payment_id
                     )
                 )
-                
+
         elif tx_type == "marketplace":
             # Marketplace listing purchase
             tx = await db.transactions.find_one({"paypal.order_id": atzmai_payment_id})

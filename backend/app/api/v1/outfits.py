@@ -846,6 +846,80 @@ async def save_outfit_share_card(
     }
 
 
+class EvaluateOutfitItemIn(BaseModel):
+    id: str | None = None
+    closet_item_id: str | None = None
+    role: str | None = None
+    category: str | None = None
+    sub_category: str | None = None
+    title: str | None = None
+    name: str | None = None
+    color: str | None = None
+    colors: list[Any] | None = None
+    pattern: str | None = None
+    material: str | None = None
+    fit: str | None = None
+    cut: str | None = None
+    silhouette: str | None = None
+    sleeve_length: str | None = None
+    dress_code: str | None = None
+    tags: list[str] | None = None
+
+
+class EvaluateOutfitIn(BaseModel):
+    items: list[EvaluateOutfitItemIn] = []
+    weather: dict[str, Any] | None = None
+    location: str | None = None
+    occasion: str | None = "daily"
+    event_name: str | None = None
+    include_replacements: bool = True
+
+
+@router.post("/evaluate")
+async def evaluate_outfit_endpoint(
+    payload: EvaluateOutfitIn,
+    user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Evaluate a user-assembled or previewed outfit against all RAG aesthetic, layering, weather, location, and event rules."""
+    from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
+    from app.services.stylist_scheduler_brain import resolve_user_target_weather
+
+    db = get_db()
+    uid = user["id"]
+
+    # Fetch user's closet items to hydrate minimal item stubs and suggest compliant swaps
+    closet_cursor = db.closet_items.find({"user_id": uid, "is_duplicate": {"$ne": True}}, {"_id": 0})
+    closet_items = [doc async for doc in closet_cursor]
+    closet_by_id = {str(it.get("id")): it for it in closet_items if it.get("id")}
+
+    hydrated_items: list[dict[str, Any]] = []
+    for raw_it in payload.items:
+        it_dict = raw_it.model_dump(exclude_none=True)
+        cid = str(it_dict.get("closet_item_id") or it_dict.get("id") or "")
+        if cid and cid in closet_by_id:
+            merged = {**closet_by_id[cid], **it_dict}
+            hydrated_items.append(merged)
+        else:
+            hydrated_items.append(it_dict)
+
+    weather = payload.weather
+    if weather is None:
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        weather = await resolve_user_target_weather(user, today_str)
+
+    events = [{"title": payload.event_name}] if payload.event_name else None
+    result = evaluate_outfit_aesthetics(
+        hydrated_items,
+        user_profile=user,
+        weather=weather,
+        location=payload.location,
+        occasion=payload.occasion or "daily",
+        calendar_events=events,
+        closet_items=closet_items if payload.include_replacements else None,
+    )
+    return result
+
+
 @router.get("/{outfit_id}/share-card/image")
 async def get_outfit_share_card_image(outfit_id: str) -> Response:
     """Serve the verified raster image of the outfit's share card."""

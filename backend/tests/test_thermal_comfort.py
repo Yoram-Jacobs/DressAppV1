@@ -385,3 +385,101 @@ def test_score_item_thermal_preference_and_augment_tagged_tops():
         has_outerwear=True,
         needs_layering=True,
     ) == [tee]
+
+
+def test_suit_waistcoat_penalized_and_replaced_in_17c_rain():
+    """Three-piece suit waistcoats provide zero arm warmth/rain shell and are replaced for rainy/casual/active looks."""
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+    from app.services.thermal_comfort import (
+        collect_suit_group_ids,
+        is_protective_sleeved_outerwear,
+        is_rain_appropriate_outerwear,
+        is_suit_waistcoat,
+        score_item_thermal_preference,
+    )
+
+    closet = [
+        {"id": "tee1", "title": "Short-Sleeve T-Shirt", "category": "top"},
+        {"id": "vest1", "title": "Grey Button Vest", "category": "outerwear", "group_id": "suit_3pc"},
+        {"id": "jkt_suit", "title": "Grey Tailored Suit Blazer", "category": "outerwear", "group_id": "suit_3pc", "dress_code": "business"},
+        {"id": "rj1", "title": "Waterproof Hooded Rain Jacket", "category": "outerwear"},
+        {"id": "jeans1", "title": "Denim Jeans", "category": "bottom"},
+        {"id": "sneak1", "title": "Sneakers", "category": "shoes"},
+    ]
+
+    suit_gids = collect_suit_group_ids(closet)
+    assert "suit_3pc" in suit_gids
+    assert is_suit_waistcoat(closet[1], closet, suit_group_ids=suit_gids) is True
+    assert is_protective_sleeved_outerwear(closet[1]) is False
+    assert is_rain_appropriate_outerwear(closet[1]) is False
+    assert is_protective_sleeved_outerwear(closet[3]) is True
+    assert is_rain_appropriate_outerwear(closet[3]) is True
+
+    rainy_17 = {"temp_c": 17, "condition": "Rain", "description": "rain showers"}
+    assessment = assess_thermal_comfort(rainy_17, month=12)
+    pen, bonus = score_item_thermal_preference(
+        closet[1], "outerwear", assessment, needs_layering=True, is_rain=True
+    )
+    assert pen == 750 and bonus == 0
+
+    prop = {
+        "name": "Practical Casual",
+        "why": "Includes grey vest and tee.",
+        "items": [
+            {"closet_item_id": "tee1", "role": "top", "title": "Short-Sleeve T-Shirt"},
+            {"closet_item_id": "vest1", "role": "outerwear", "title": "Grey Button Vest"},
+            {"closet_item_id": "jeans1", "role": "bottom", "title": "Denim Jeans"},
+            {"closet_item_id": "sneak1", "role": "shoes", "title": "Sneakers"},
+        ],
+    }
+    _ensure_complete_outfit(
+        prop,
+        closet,
+        weather=rainy_17,
+        style_dress_for="casual",
+        occupation="active_onthego",
+        respect_occupation=True,
+        lang="en",
+    )
+    ids = {it["closet_item_id"] for it in prop["items"]}
+    assert "vest1" not in ids
+    assert "jkt_suit" not in ids
+    assert "rj1" in ids
+
+
+@pytest.mark.anyio
+async def test_qa_engine_replaces_suit_vest_with_rain_jacket_in_17c_rain():
+    """QA Engine strips a 3-piece suit waistcoat in rainy 17°C casual active mode and selects sleeved rainwear."""
+    closet = [
+        {"id": "t1", "title": "Short-Sleeve T-Shirt", "category": "top", "sub_category": "t-shirt"},
+        {"id": "vest1", "title": "Grey Tailored Suit Vest", "category": "outerwear", "dress_code": "business"},
+        {"id": "rj1", "title": "Waterproof Windbreaker Jacket", "category": "outerwear", "sub_category": "jacket"},
+        {"id": "j1", "title": "Denim Jeans", "category": "bottom", "sub_category": "jeans"},
+        {"id": "s1", "title": "Work Sneakers", "category": "shoes", "sub_category": "sneakers"},
+    ]
+    advice = {
+        "reasoning_summary": "Outfit with vest.",
+        "outfit_recommendations": [{
+            "name": "Casual Look",
+            "why": "Warm vest over T-shirt.",
+            "items": [
+                {"role": "top", "name": "Short-Sleeve T-Shirt", "closet_item_id": "t1"},
+                {"role": "outerwear", "name": "Grey Tailored Suit Vest", "closet_item_id": "vest1"},
+                {"role": "bottom", "name": "Denim Jeans", "closet_item_id": "j1"},
+                {"role": "shoes", "name": "Work Sneakers", "closet_item_id": "s1"},
+            ],
+        }],
+        "shopping_suggestions": [],
+        "do_dont": [],
+        "spoken_reply": "Here is your outfit.",
+    }
+    reviewed = await evaluate_and_authorize_outfit(
+        user_text="casual outfit for tomorrow",
+        advice_payload=advice,
+        all_closet_items=closet,
+        user_profile={"preferred_language": "en", "sex": "male", "occupation": "active_onthego"},
+        weather={"temp_c": 17, "condition": "Rain"},
+    )
+    ids = {it["closet_item_id"] for it in reviewed["outfit_recommendations"][0]["items"]}
+    assert "vest1" not in ids
+    assert "rj1" in ids

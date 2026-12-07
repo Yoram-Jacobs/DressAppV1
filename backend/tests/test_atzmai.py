@@ -102,8 +102,8 @@ async def test_get_topup_status_endpoint():
 
 
 @pytest.mark.anyio
-async def test_webhook_endpoint_success():
-    # Test POST /api/v1/atzmai/webhook
+async def test_webhook_endpoint_retires_legacy_topup():
+    # Test POST /api/v1/atzmai/webhook skips legacy crediting for retired topup type
     mock_db = AsyncMock()
     mock_db.atzmai_topups.find_one = AsyncMock(return_value={
         "id": "atz_123",
@@ -111,24 +111,14 @@ async def test_webhook_endpoint_success():
         "user_id": "test_user_id",
         "status": "pending",
         "amount_cents": 1000,
-        "currency": "ILS"
+        "currency": "ILS",
+        "type": "topup",
     })
-    mock_db.atzmai_topups.update_one = AsyncMock()
+    mock_db.atzmai_topups.update_one = AsyncMock(return_value=type("R", (), {"modified_count": 1})())
     mock_db.user_credits.update_one = AsyncMock()
-    
-    mock_user_record = {
-        "id": "test_user_id",
-        "email": "test@user.com",
-        "ai_configuration": {
-            "current_credits": 100
-        }
-    }
-    mock_db.users.find_one = AsyncMock(return_value=mock_user_record)
     mock_db.users.update_one = AsyncMock()
 
-    with patch("app.api.v1.atzmai.get_db", return_value=mock_db), \
-         patch("app.services.email_service.send_thank_you_payment", new_callable=AsyncMock) as mock_email:
-        
+    with patch("app.api.v1.atzmai.get_db", return_value=mock_db):
         response = client.post(
             "/api/v1/atzmai/webhook",
             json={
@@ -141,11 +131,48 @@ async def test_webhook_endpoint_success():
         data = response.json()
         assert data["ok"] is True
         assert data["status"] == "captured"
+        assert data["retired"] is True
 
-        # Verify DB updates
+        # Status transitioned atomically, no legacy credits or ad-wallet balances minted
         mock_db.atzmai_topups.update_one.assert_called_once()
-        mock_db.user_credits.update_one.assert_called_once()
-        mock_db.users.update_one.assert_called_once()
+        mock_db.user_credits.update_one.assert_not_called()
+        mock_db.users.update_one.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_webhook_subscription_provisions_credits_and_restores_items():
+    mock_db = AsyncMock()
+    mock_db.atzmai_topups.find_one = AsyncMock(return_value={
+        "id": "atz_sub_1",
+        "atzmai_payment_id": "sub_pay_1",
+        "user_id": "u_sub_1",
+        "status": "pending",
+        "amount_cents": 1000,
+        "currency": "USD",
+        "type": "subscription",
+        "tier": "manager",
+        "plan_type": "monthly",
+    })
+    mock_db.atzmai_topups.update_one = AsyncMock(return_value=type("R", (), {"modified_count": 1})())
+    mock_user = {"id": "u_sub_1", "email": "sub@user.com"}
+    mock_db.users.find_one = AsyncMock(return_value=mock_user)
+    mock_db.users.update_one = AsyncMock()
+
+    with patch("app.api.v1.atzmai.get_db", return_value=mock_db), \
+         patch("app.services.billing_service.restore_plan_demotion_items", new_callable=AsyncMock) as mock_restore, \
+         patch("app.services.credit_manager.ensure_monthly_subscription_credits", new_callable=AsyncMock) as mock_credits, \
+         patch("app.api.v1.atzmai.trigger_success_email", new_callable=AsyncMock):
+        response = client.post(
+            "/api/v1/atzmai/webhook",
+            json={"atzmai_payment_id": "sub_pay_1", "status": "completed"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data == {"ok": True, "status": "captured"}
+        sub_set = mock_db.users.update_one.call_args[0][1]["$set"]["subscription"]
+        assert sub_set["last_credit_cycle_start"] is not None
+        mock_restore.assert_awaited_once_with(mock_db, "u_sub_1")
+        mock_credits.assert_awaited_once()
 
 
 @pytest.mark.anyio

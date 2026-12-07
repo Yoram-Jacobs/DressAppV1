@@ -296,11 +296,13 @@ async def list_users(
         doc.pop("google_calendar_tokens", None)
 
         # add AI configuration and billing fields
+        from app.services.credit_manager import modular_credits_to_usd
+
         ai_config = doc.get("ai_configuration") or {}
         doc["selected_model"] = resolve_user_ai_model(doc)
         doc["credits_quota"] = ai_config.get("current_credits", 1000)
         doc["credits_used"] = ai_config.get("credits_used_this_month", 0)
-        doc["dressapp_fee"] = doc["credits_used"] * 0.005
+        doc["dressapp_fee"] = modular_credits_to_usd(doc["credits_used"])
 
         # Billing History sum
         doc["billing_history_sum"] = (topup_sums.get(uid, 0)) / 100.0
@@ -691,12 +693,10 @@ async def system_view(_: dict = Depends(require_admin)) -> dict[str, Any]:
             "image_provider": "google-nano-banana",
             "segmentation_model": settings.HF_SAM_MODEL,
             "tts_model": settings.DEFAULT_TTS_MODEL,
-            "whisper_model": settings.WHISPER_MODEL,
         },
         "keys_present": {
             "EMERGENT_LLM_KEY": _has(settings.EMERGENT_LLM_KEY),
             "GEMINI_API_KEY": _has(settings.GEMINI_API_KEY),
-            "GROQ_API_KEY": _has(settings.GROQ_API_KEY),
             "OPENWEATHER_API_KEY": _has(settings.OPENWEATHER_API_KEY),
             "GOOGLE_OAUTH_CLIENT_ID": _has(settings.GOOGLE_OAUTH_CLIENT_ID),
             "GOOGLE_OAUTH_CLIENT_SECRET": _has(settings.GOOGLE_OAUTH_CLIENT_SECRET),

@@ -13,6 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from app.config import settings
 from app.services.auth import get_current_user
 from app.services.calendar_service import calendar_service
 from app.services.logic import get_styling_advice
@@ -257,7 +258,7 @@ async def stylist_endpoint(
         "body_measurements": user.get("body_measurements"),
         "modesty_level": user.get("modesty_level") or (user.get("cultural_context") or {}).get("dress_conservativeness"),
         "preferred_language": (language or user.get("preferred_language") or "en").lower(),
-        "preferred_voice_id": user.get("preferred_voice_id") or voice_id or "aura-2-thalia-en",
+        "preferred_voice_id": user.get("preferred_voice_id") or voice_id or settings.DEFAULT_TTS_MODEL,
         "style_profile": user.get("style_profile"),
         "cultural_context": user.get("cultural_context"),
         "conversation_history": conv_history_list,

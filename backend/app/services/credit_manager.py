@@ -108,23 +108,38 @@ CREDIT_PACK_PRICES: Dict[str, CreditPackPrice] = {
         credits_amount=10,
         price_cents=300,
         discounted_price_cents=300,
-        savings_cents=0
+        savings_cents=0,
     ),
     CreditPack.FIFTY: CreditPackPrice(
         pack=CreditPack.FIFTY,
         credits_amount=50,
         price_cents=1200,
         discounted_price_cents=1200,
-        savings_cents=0
+        savings_cents=300,
     ),
     CreditPack.HUNDRED: CreditPackPrice(
         pack=CreditPack.HUNDRED,
         credits_amount=100,
         price_cents=2000,
         discounted_price_cents=2000,
-        savings_cents=0
+        savings_cents=1000,
     ),
 }
+
+MODULAR_BASE_CENTS_PER_CREDIT = 20  # $0.20/cr from the 100-credit ($20) modular tier
+
+
+def credits_for_amount_cents(amount_cents: int, pack: str | None = None) -> int:
+    """Resolve modular AI credits for a pack key or custom USD cent amount."""
+    if pack and pack in CREDIT_PACK_PRICES:
+        return CREDIT_PACK_PRICES[pack].credits_amount
+    cents = max(0, int(amount_cents or 0))
+    return max(1, cents // MODULAR_BASE_CENTS_PER_CREDIT) if cents > 0 else 0
+
+
+def modular_credits_to_usd(credits: float) -> float:
+    """Convert credit count to USD using the modular $0.20/credit base rate."""
+    return round(max(0.0, float(credits or 0)) * (MODULAR_BASE_CENTS_PER_CREDIT / 100.0), 4)
 
 FREE_CREDIT_ROLLOVER_DAYS = 30
 CREDIT_OVERAGE_PRICE_PER_TEN = 199
@@ -1386,6 +1401,7 @@ async def start_pro_trial(user_id: str, days: int = 14) -> dict:
         expiry_iso = expiry.isoformat()
         subscription = user_record.get("subscription") or {}
         subscription["plan_type"] = "pro"
+        subscription["tier"] = "manager"
         subscription["is_active"] = True
         subscription["expires_at"] = expiry_iso
         trial_info = {
@@ -1425,6 +1441,7 @@ async def start_business_trial(user_id: str, days: int = 30) -> dict:
         expiry_iso = expiry.isoformat()
         subscription = user_record.get("subscription") or {}
         subscription["plan_type"] = "business"
+        subscription["tier"] = "professional"
         subscription["is_active"] = True
         subscription["expires_at"] = expiry_iso
         trial_info = {
@@ -1457,34 +1474,57 @@ async def check_trial_expiration(user_id: str) -> dict:
         user_record = await db.users.find_one({"id": user_id})
         if not user_record:
             return {"success": False, "error": "User not found"}
-        
+
         subscription = user_record.get("subscription") or {}
         trial_info = user_record.get("trial_info") or {}
-        
+
         if not subscription.get("is_active") or subscription.get("plan_type") == "free":
-            return {"success": True, "expired": False}
-        
+            return {"success": True, "expired": False, "trial_expired": False}
+
         expires_at_str = subscription.get("expires_at")
         if not expires_at_str:
-            return {"success": True, "expired": False}
-            
+            return {"success": True, "expired": False, "trial_expired": False}
+
         expires_at = datetime.fromisoformat(expires_at_str.replace("Z", "+00:00"))
-        if datetime.now(timezone.utc) > expires_at:
-            subscription["plan_type"] = "free"
-            subscription["is_active"] = True
-            subscription["expires_at"] = None
+        now = datetime.now(timezone.utc)
+        if now > expires_at:
+            from app.services.billing_service import demote_user_to_free_plan
+            from app.services.subscription_notifications import notify_plan_demoted
+
+            prior_tier = (
+                "professional"
+                if (subscription.get("tier") or subscription.get("plan_type")) in ("business", "professional")
+                else "manager"
+            )
+            demotion_res = await demote_user_to_free_plan(db, user_record)
+            now_iso = now.isoformat()
             await db.users.update_one(
                 {"id": user_id},
                 {
                     "$set": {
-                        "subscription": subscription,
-                        "ai_configuration.ai_provider_mode": "standard",
-                        "ai_configuration.ai_monthly_limit": 100
+                        "subscription.expires_at": None,
+                        "trial_info.expired": True,
+                        "trial_info.expired_at": now_iso,
+                        "updated_at": now_iso,
                     }
-                }
+                },
             )
-            return {"success": True, "expired": True}
-        return {"success": True, "expired": False}
+            try:
+                await notify_plan_demoted(
+                    db,
+                    user_record,
+                    archived_count=int(demotion_res.get("archived_closet_items_count") or 0),
+                    prior_tier=prior_tier,
+                )
+            except Exception as notify_exc:  # noqa: BLE001
+                logger.warning("Post-demotion notification skipped for user %s: %s", user_id, notify_exc)
+            return {
+                "success": True,
+                "expired": True,
+                "trial_expired": True,
+                "demotion": demotion_res,
+            }
+        return {"success": True, "expired": False, "trial_expired": False}
     except Exception as e:
         logger.error(f"Error in check_trial_expiration: {e}")
         return {"success": False, "error": str(e)}
@@ -1555,7 +1595,8 @@ async def cleanup_expired_trials() -> dict:
         now = datetime.now(timezone.utc)
         cursor = db.users.find({
             "trial_info.expires_at": {"$lte": now.isoformat()},
-            "trial_info": {"$exists": True}
+            "trial_info": {"$exists": True},
+            "trial_info.expired": {"$ne": True},
         })
         cleaned_count = 0
         async for user in cursor:

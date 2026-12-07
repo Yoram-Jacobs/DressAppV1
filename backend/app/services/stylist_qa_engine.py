@@ -1334,11 +1334,27 @@ def find_best_garment_replacement(
     recent_item_ids: set[str] | list[str] | None = None,
     do_dont_negative_rules: list[str] | None = None,
     is_business_or_meeting: bool = False,
+    occupation: str | None = None,
+    respect_occupation: bool = False,
+    weather: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Search user's closet metadata for the best matching replacement garment for a specific role."""
+    from app.services.thermal_comfort import (
+        collect_suit_group_ids,
+        is_protective_sleeved_outerwear,
+        is_rain_appropriate_outerwear,
+        is_rainy_weather,
+        is_suit_waistcoat,
+        is_vest_or_waistcoat,
+        requires_thermal_layering,
+    )
+
     allowed_cats = ROLE_ALLOWED_CATEGORIES.get(role, set())
     is_mourning = _is_mourning_context(user_text)
     recent_set = {str(x) for x in recent_item_ids} if recent_item_ids else set()
+    suit_group_ids = collect_suit_group_ids(all_closet_items)
+    needs_layering, _ = requires_thermal_layering(weather, occasion=user_text, user_text=user_text)
+    is_rain = is_rainy_weather(weather)
 
     # Prune opposite-gender items immediately from replacement candidates
     from app.services.fashion_rules_rag import filter_gender_closet_items
@@ -1426,10 +1442,21 @@ def find_best_garment_replacement(
                 if any(w in all_text_it for w in ("tank top", "tank", "sleeveless", "גופייה", "crop top", "חולצת בטן")):
                     continue
 
+        if role in ("outerwear", "jacket"):
+            if is_suit_waistcoat(it, all_closet_items, suit_group_ids=suit_group_ids) and (
+                not is_business_or_meeting or needs_layering or is_rain
+            ):
+                continue
+            if (is_rain or needs_layering) and is_vest_or_waistcoat(it):
+                continue
+
         score = calculate_garment_style_score(
             it,
             user_text,
             user_gender=user_gender,
+            occupation=occupation,
+            respect_occupation=respect_occupation,
+            suit_group_ids=suit_group_ids,
         )
         if score <= -50:
             continue
@@ -1444,23 +1471,27 @@ def find_best_garment_replacement(
         sug_val = last_sug if last_sug else "0000-00-00"
         worn_val = last_worn if last_worn else "0000-00-00"
 
+        # Prefer rain-appropriate sleeved outerwear when rain/thermal protection is active
+        rain_prio = 0
+        if role in ("outerwear", "jacket") and (is_rain or needs_layering):
+            if is_rain and is_rain_appropriate_outerwear(it):
+                rain_prio = 0
+            elif is_protective_sleeved_outerwear(it):
+                rain_prio = 1
+            else:
+                rain_prio = 2
+
         # Deterministic rotation hash based on query + cid + role so tied items rotate
         rot_hash = abs(hash(f"{user_text}_{cid}_{role}")) % 1000
 
-        candidates.append((is_recent, -score, sug_val, worn_val, wear_count, rot_hash, it))
+        candidates.append((rain_prio, is_recent, -score, sug_val, worn_val, wear_count, rot_hash, it))
 
     if not candidates:
         return None
 
-    # Sort candidates by:
-    # 1. Non-recent first (is_recent=0)
-    # 2. Highest style score first (-score)
-    # 3. Oldest suggested timestamp first (sug_val == "0000-00-00" first)
-    # 4. Oldest worn timestamp first (worn_val)
-    # 5. Lowest wear count
-    # 6. Rotational hash to break ties evenly
-    candidates.sort(key=lambda x: (x[0], x[1], x[2], x[3], x[4], x[5]))
-    best_item = candidates[0][6]
+    # Sort candidates by rain/thermal suitability, recency, style score, history, wear count, rotation hash
+    candidates.sort(key=lambda x: (x[0], x[1], x[2], x[3], x[4], x[5], x[6]))
+    best_item = candidates[0][7]
     return best_item
 
 
@@ -3794,27 +3825,70 @@ async def evaluate_and_authorize_outfit(
                     roles_present.add(essential_role)
                     replacements_made.append(f"Added missing {essential_role}: '{new_name}'")
 
-        # 3b. Thermal Layering & Rain Completeness Check:
-        # Never authorize a bare short-sleeve T-shirt / sleeveless top in cool or rainy weather
-        # without adding outerwear (coat/jacket/hoodie) or swapping to a warm top (sweater/sweatshirt).
+        # 3b. Thermal Layering, Formality & Rain Completeness Check:
+        # Never authorize a sleeveless suit waistcoat / non-insulating vest as cool/rainy outerwear
+        # or in casual/physical work contexts, and never leave a bare short-sleeve T-shirt in
+        # cool or rainy weather without sleeved outerwear or a warm sweater/sweatshirt.
         if effective_weather is not None:
             from app.services.thermal_comfort import (
+                collect_suit_group_ids,
                 is_rainy_weather,
                 is_sleeveless_or_short_tee,
+                is_suit_waistcoat,
                 is_sweat_or_knit_layer,
+                is_vest_or_waistcoat,
                 is_warm_or_long_sleeve_top,
                 requires_thermal_layering,
+            )
+
+            qa_suit_groups = collect_suit_group_ids(all_closet_items)
+            user_occ = (user_profile or {}).get("occupation")
+            respect_occ = bool(
+                ((user_profile or {}).get("scheduler_settings") or {}).get("respect_occupation", True)
             )
             needs_layering, thermal_assessment = requires_thermal_layering(
                 effective_weather, occasion=user_text, user_text=user_text
             )
+            is_rain = is_rainy_weather(effective_weather)
+            top_idx = next((idx for idx, it in enumerate(valid_items) if str(it.get("role") or "").lower() == "top"), None)
+            top_entry = valid_items[top_idx] if top_idx is not None else None
+            top_doc = closet_map.get(str(top_entry.get("closet_item_id") or "")) if top_entry else None
+            top_is_bare_short = bool(top_doc and is_sleeveless_or_short_tee(top_doc))
+
+            # Strip any suit waistcoat or sleeveless vest mis-selected as cool/rainy/casual outerwear
+            cleaned_items: list[dict[str, Any]] = []
+            for it in valid_items:
+                if str(it.get("role") or "").lower() == "outerwear":
+                    ow_cid = str(it.get("closet_item_id") or "")
+                    ow_doc = closet_map.get(ow_cid) or it
+                    is_suit_v = is_suit_waistcoat(ow_doc, all_closet_items, suit_group_ids=qa_suit_groups)
+                    is_vest = is_vest_or_waistcoat(ow_doc)
+                    style_sc = calculate_garment_style_score(
+                        ow_doc,
+                        user_text,
+                        user_gender=user_gender,
+                        occupation=user_occ,
+                        respect_occupation=respect_occ,
+                        suit_group_ids=qa_suit_groups,
+                    )
+                    if style_sc <= -50 or (is_suit_v and not is_business_or_meeting) or (
+                        needs_layering and is_vest and (is_rain or top_is_bare_short or is_suit_v)
+                    ):
+                        logger.info("QA: Dropping inappropriate vest/waistcoat '%s' from outerwear", ow_doc.get("title") or it.get("name"))
+                        if ow_cid:
+                            used_item_ids.discard(ow_cid)
+                        roles_present.discard("outerwear")
+                        replacements_made.append(f"Removed inappropriate vest '{ow_doc.get('title') or it.get('name')}'")
+                        continue
+                cleaned_items.append(it)
+            valid_items = cleaned_items
+            top_idx = next((idx for idx, it in enumerate(valid_items) if str(it.get("role") or "").lower() == "top"), None)
+            top_entry = valid_items[top_idx] if top_idx is not None else None
+            top_doc = closet_map.get(str(top_entry.get("closet_item_id") or "")) if top_entry else None
+            top_is_bare_short = bool(top_doc and is_sleeveless_or_short_tee(top_doc))
+
             if needs_layering and thermal_assessment is not None and "outerwear" not in roles_present:
-                is_rain = is_rainy_weather(effective_weather)
-                top_idx = next((idx for idx, it in enumerate(valid_items) if str(it.get("role") or "").lower() == "top"), None)
-                top_entry = valid_items[top_idx] if top_idx is not None else None
-                top_doc = closet_map.get(str(top_entry.get("closet_item_id") or "")) if top_entry else None
                 top_is_sweater = bool(top_doc and is_sweat_or_knit_layer(top_doc))
-                top_is_bare_short = bool(top_doc and is_sleeveless_or_short_tee(top_doc))
 
                 if is_rain or thermal_assessment.band == "cold_full" or "dress" in roles_present or top_is_bare_short or not top_is_sweater:
                     ow_rep = find_best_garment_replacement(
@@ -3827,6 +3901,9 @@ async def evaluate_and_authorize_outfit(
                         recent_item_ids=recent_set,
                         do_dont_negative_rules=do_dont_negative_rules,
                         is_business_or_meeting=is_business_or_meeting,
+                        occupation=user_occ,
+                        respect_occupation=respect_occ,
+                        weather=effective_weather,
                     )
                     if ow_rep:
                         ow_id = str(ow_rep.get("id") or ow_rep.get("_id"))
@@ -3856,6 +3933,9 @@ async def evaluate_and_authorize_outfit(
                             recent_item_ids=recent_set,
                             do_dont_negative_rules=do_dont_negative_rules,
                             is_business_or_meeting=is_business_or_meeting,
+                            occupation=user_occ,
+                            respect_occupation=respect_occ,
+                            weather=effective_weather,
                         )
                         if warm_rep:
                             w_id = str(warm_rep.get("id") or warm_rep.get("_id"))

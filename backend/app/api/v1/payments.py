@@ -30,6 +30,7 @@ from app.models.schemas import (
 )
 from app.services import paypal_client
 from app.services.auth import get_current_user
+from app.services.credit_manager import CREDIT_PACK_PRICES, add_paid_credits, credits_for_amount_cents
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +150,7 @@ async def paypal_webhook(req: Request) -> dict[str, Any]:
 
 async def _handle_capture_event(evt: dict[str, Any]) -> None:
     resource = evt.get("resource") or {}
+    event_type = evt.get("event_type", "")
     capture_id = resource.get("id")
     supplementary = resource.get("supplementary_data") or {}
     related = supplementary.get("related_ids") or {}
@@ -156,15 +158,18 @@ async def _handle_capture_event(evt: dict[str, Any]) -> None:
     status = resource.get("status")
     db = get_db()
     if order_id:
+        updates: dict[str, Any] = {
+            "paypal.capture_id": capture_id,
+            "paypal.status": status,
+            "updated_at": _now_iso(),
+        }
+        if event_type == "PAYMENT.CAPTURE.REFUNDED":
+            updates["status"] = "refunded"
+        elif event_type == "PAYMENT.CAPTURE.DENIED":
+            updates["status"] = "failed"
         await db.transactions.update_one(
             {"paypal.order_id": order_id},
-            {
-                "$set": {
-                    "paypal.capture_id": capture_id,
-                    "paypal.status": status,
-                    "updated_at": _now_iso(),
-                }
-            },
+            {"$set": updates},
         )
 
 
@@ -188,7 +193,7 @@ async def _handle_payout_item_event(evt: dict[str, Any]) -> None:
 # ------------------------------------------------------------------
 # Credits
 # ------------------------------------------------------------------
-_PACK_PRICES = {"10": 300, "50": 1200, "100": 2000}
+_PACK_PRICES = {k: v.price_cents for k, v in CREDIT_PACK_PRICES.items()}
 
 
 class TopupIn(BaseModel):
@@ -381,11 +386,7 @@ async def capture_topup(
 
         # Update user's profile credits and credit bucket with purchased paid credits
         pack_key = topup.get("pack")
-        if pack_key in ("10", "50", "100"):
-            credits_purchased = int(pack_key)
-        else:
-            credits_purchased = max(1, int(topup["amount_cents"]) // 20)
-        from app.services.credit_manager import add_paid_credits
+        credits_purchased = credits_for_amount_cents(int(topup["amount_cents"]), pack_key)
         await add_paid_credits(user["id"], credits_purchased)
 
         ai_config = user.get("ai_configuration") or {}
@@ -549,9 +550,25 @@ async def listing_buy_capture(
     if not topup:
         raise HTTPException(404, "Payment record not found")
 
+    # Atomically claim capture lock to prevent concurrent double-capture / double-payout
+    lock_res = await db.transactions.update_one(
+        {"id": tx["id"], "buyer_id": user["id"], "status": {"$in": ["pending", "failed"]}},
+        {"$set": {"status": "capturing", "updated_at": _now_iso()}},
+    )
+    if getattr(lock_res, "modified_count", 1) == 0:
+        latest = await db.transactions.find_one(
+            {"id": tx["id"], "buyer_id": user["id"]}, {"_id": 0}
+        ) or tx
+        if latest.get("status") == "paid":
+            return {"ok": True, "already_captured": True, "transaction": latest}
+        raise HTTPException(409, "Listing payment capture is already in progress")
+
     try:
         captured = await paypal_client.capture_order(order_id)
     except paypal_client.PayPalError as exc:
+        await db.transactions.update_one(
+            {"id": tx["id"]}, {"$set": {"status": "failed", "updated_at": _now_iso()}}
+        )
         raise HTTPException(502, {"paypal_error": str(exc.body)}) from exc
 
     is_captured, capture_id, _payer, reason = paypal_client.verify_capture_result(
@@ -568,6 +585,9 @@ async def listing_buy_capture(
         )
 
     if not is_captured:
+        await db.transactions.update_one(
+            {"id": tx["id"]}, {"$set": {"status": "pending", "updated_at": _now_iso()}}
+        )
         raise HTTPException(400, f"Listing payment has not been captured yet ({reason})")
 
     capture_id = capture_id or f"pay_cap_{uuid.uuid4().hex[:12]}"

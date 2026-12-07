@@ -193,3 +193,33 @@ def test_fallback_advice_with_occupation():
     # Heavy duty cargo pants should be selected over delicate silk slacks
     assert "bot1" in item_ids
     assert "bot2" not in item_ids
+
+
+def test_active_onthego_and_casual_disqualify_three_piece_suit_vest():
+    """Structured active_onthego occupation and casual style both reject 3-piece suit waistcoats."""
+    suit_vest = {
+        "id": "vest_3pc",
+        "title": "Grey Button Vest",
+        "category": "outerwear",
+        "group_id": "g_suit",
+    }
+    suit_gids = {"g_suit"}
+
+    score_active = calculate_garment_style_score(
+        suit_vest,
+        style_dress_for="work",
+        is_tags_mode=True,
+        occupation="active_onthego",
+        respect_occupation=True,
+        suit_group_ids=suit_gids,
+    )
+    score_casual = calculate_garment_style_score(
+        suit_vest,
+        style_dress_for="casual",
+        is_tags_mode=False,
+        occupation=None,
+        respect_occupation=False,
+        suit_group_ids=suit_gids,
+    )
+    assert score_active == -100
+    assert score_casual == -100

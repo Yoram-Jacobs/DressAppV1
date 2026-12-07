@@ -90,6 +90,225 @@ def get_all_rules() -> list[FashionRule]:
     return list(_RULES_CACHE)
 
 
+_FEMALE_GENDERS = frozenset({"female", "woman", "women", "f", "אישה", "נשים"})
+_MALE_GENDERS = frozenset({"male", "man", "men", "m", "גבר", "גברים"})
+
+_FEMALE_BODY_SHAPE_RULES: dict[str, str] = {
+    "hourglass": "rule_women_shape_hourglass_waist",
+    "pear": "rule_women_shape_pear_triangle_balance",
+    "inverted_triangle": "rule_women_shape_inverted_triangle_balance",
+    "apple": "rule_women_shape_apple_vertical_elongation",
+    "rectangle": "rule_women_shape_rectangle_dimension",
+}
+
+_MALE_BODY_SHAPE_RULES: dict[str, str] = {
+    "trapezoid": "rule_men_shape_trapezoid_athletic",
+    "inverted_triangle": "rule_men_shape_inverted_triangle_muscular",
+    "rectangle": "rule_men_shape_rectangle_slim",
+    "triangle": "rule_men_shape_triangle_wider_hips",
+    "oval": "rule_men_shape_oval_stocky",
+}
+
+_WOMEN_TOPIC_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("undergarment", "undergarments", "lingerie", "bra", "vpl", "panty", "sheer", "see-through", "see through", "white blouse", "white shirt", "white dress", "bodycon"), "rule_women_fit_undergarment_foundation"),
+    (("tailor", "tailoring", "alteration", "alterations", "widest point", "does not fit", "doesn't fit", "bust", "hips"), "rule_women_fit_widest_point_tailoring"),
+    (("shoulder seam", "bust gap", "gapping", "trouser rise", "inseam", "sleeve length", "fit check"), "rule_women_fit_structural_checkpoints"),
+    (("comfort", "comfortable", "mobility", "all day", "all-day", "walking", "standing"), "rule_women_fit_mobility_comfort_check"),
+    (("petite", "tall", "hemline", "hem length", "calf", "midi length", "proportions"), "rule_women_proportion_petite_tall_hemlines"),
+    (("neckline", "v-neck", "v neck", "boat neck", "scoop neck", "turtleneck", "cowl", "sweetheart"), "rule_women_proportion_neckline_shoulder_geometry"),
+    (("third piece", "3rd piece", "layering", "blazer", "cardigan", "vest"), "rule_women_style_third_piece_rule"),
+    (("sandwich", "bookend", "bookending", "visual weight"), "rule_women_style_sandwich_bookending"),
+    (("bold", "statement piece", "focal point", "focal piece", "one bold"), "rule_women_style_one_bold_focal"),
+    (("three word", "three-word", "3 word", "3-word", "allison bornstein", "personal style"), "rule_women_style_three_word_method"),
+    (("wrong shoe", "high-low", "high low", "sneakers with dress", "loafers with skirt"), "rule_women_style_wrong_shoe_theory"),
+    (("french tuck", "half tuck", "tuck in", "sleeve push", "cuff", "untucked", "50/50"), "rule_women_style_micro_adjustments"),
+    (("signature look", "signature uniform", "uniform", "repeat outfit", "repeating", "decision fatigue"), "rule_women_style_signature_uniform"),
+    (("undertone", "skin tone", "warm tone", "cool tone", "olive skin", "near face", "near the face"), "rule_women_color_undertone_near_face"),
+    (("contrast level", "high contrast", "low contrast", "hair color"), "rule_women_color_personal_contrast"),
+    (("rule of three", "two neutrals", "2 neutrals", "accent color", "color palette"), "rule_women_color_rule_of_three"),
+    (("print", "prints", "pattern", "patterns", "stripes", "floral", "polka"), "rule_women_pattern_strategic_placement"),
+    (("hem to shoe", "hem-to-shoe", "wide-leg", "wide leg", "palazzo", "midi skirt", "knee-high boots", "ankle boots"), "rule_women_footwear_hem_pairing"),
+    (("elongate legs", "longer legs", "pointed toe", "low vamp", "nude shoe", "nude heels", "ankle strap"), "rule_women_footwear_leg_elongation"),
+    (("jewelry", "necklace", "earrings", "gold or silver", "metals", "hardware", "invisible thread", "scale"), "rule_women_accessories_scale_and_cohesion"),
+    (("handbag", "bag", "purse", "clutch", "tote", "satchel", "crossbody", "strap"), "rule_women_accessories_structured_bag"),
+    (("fabric", "fabrics", "silk", "cashmere", "wool", "linen", "polyester", "drape", "quality", "cost per wear"), "rule_women_fabric_natural_drape_quality"),
+    (("steam", "steaming", "iron", "wrinkle", "pilling", "lint", "grooming", "shoe care", "polish"), "rule_women_grooming_garment_condition"),
+    (("slip dress", "tights", "layer a dress", "skirt in winter", "skirt in fall", "autumn"), "rule_women_layering_transitional_dresses"),
+)
+
+_MEN_TOPIC_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("fit", "tailor", "tailoring", "alteration", "mtm", "bespoke", "custom suit"), "rule_men_fit_over_brand_golden_rule"),
+    (("dress shirt", "shirt fit", "collar", "cuff", "cuffs", "untucked", "shirt tail", "armhole"), "rule_men_fit_dress_shirt_checklist"),
+    (("jacket", "blazer", "suit jacket", "button", "double-breasted", "double breasted", "collar gap", "lapel", "vents"), "rule_men_fit_jacket_buttoning_checkpoints"),
+    (("trouser", "trousers", "pants", "chinos", "jeans", "rise", "break", "no break", "taper", "pinch test", "hem"), "rule_men_fit_trouser_rise_taper_break"),
+    (("t-shirt", "tshirt", "tee", "polo", "stretch", "elastane", "bicep"), "rule_men_fit_casual_tees_knits_stretch"),
+    (("capsule", "neutral", "neutrals", "3:1", "interchangeable", "basics", "staples"), "rule_men_style_neutral_capsule_3_to_1"),
+    (("casual upgrade", "dark denim", "minimalist sneakers", "ocbd", "graphic tee", "hoodie"), "rule_men_style_casual_elevation_ladder"),
+    (("odd jacket", "separates", "sport coat", "sportcoat", "blazer with chinos", "orphaned suit"), "rule_men_style_odd_jacket_separates_contrast"),
+    (("layering", "layer", "cardigan", "overshirt", "overcoat", "canadian tuxedo", "puffer"), "rule_men_style_layering_hierarchy"),
+    (("uniform", "rule of seven", "investment", "fake sale", "budget", "cost per wear"), "rule_men_style_signature_uniform_investment"),
+    (("first suit", "navy suit", "charcoal suit", "black suit", "fluorescent"), "rule_men_color_first_suit_hierarchy"),
+    (("complexion", "contrast level", "flusser", "high contrast", "low contrast", "blond", "bald"), "rule_men_color_complexion_contrast"),
+    (("shoe color", "shoes with", "charcoal", "navy", "brown suit", "oxblood", "burgundy", "near-miss"), "rule_men_color_suit_to_shoe_darkness"),
+    (("necktie", "neckties", "silk tie", "tie knot", "pocket square", "socks", "otc", "over-the-calf"), "rule_men_color_tie_pocket_square_socks"),
+    (("tie width", "lapel width", "pattern", "stripes", "plaid", "check", "dimple", "tie length"), "rule_men_proportion_tie_lapel_pattern_scale"),
+    (("halo effect", "seven deadly", "deadly sins", "respect", "authority", "overdress"), "rule_men_psychology_halo_seven_sins"),
+    (("oxford", "oxfords", "derby", "derbies", "blucher", "loafer", "loafers", "chelsea", "brogue", "wingtip", "monk", "chukka", "dress shoes", "shoe ladder"), "rule_men_footwear_formality_ladder"),
+    (("belt", "belts", "braces", "suspenders", "watch strap", "metal", "buckle"), "rule_men_accessories_belt_leather_metal_sync"),
+    (("watch", "watches", "timepiece", "wrist", "mm", "diver", "chronograph"), "rule_men_accessories_watch_scale_formality"),
+    (("jewelry", "ring", "rings", "bracelet", "cufflinks", "tie clip", "tie bar", "necklace", "chain"), "rule_men_accessories_jewelry_restraint"),
+    (("hat", "hats", "fedora", "homburg", "porkpie", "panama", "sunglasses", "briefcase", "backpack"), "rule_men_accessories_hats_sunglasses_bags"),
+    (("hot weather", "summer", "linen", "fresco", "seersucker", "guayabera", "shorts", "undershirt", "sweat"), "rule_men_weather_hot_breathable_tailoring"),
+    (("maintenance", "shoe tree", "shoe trees", "polish", "spit shine", "road salt", "hanger", "dry clean", "iron", "steam"), "rule_men_maintenance_garment_shoe_care"),
+    (("hair", "haircut", "beard", "stubble", "shave", "shaving", "grooming", "skincare", "cologne", "fragrance"), "rule_men_grooming_hair_beard_skin_finish"),
+)
+
+
+def _has_keyword(text: str, keywords: tuple[str, ...]) -> bool:
+    """Match keywords with word-boundary safety for ASCII terms."""
+    for kw in keywords:
+        if kw.isascii():
+            if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", text):
+                return True
+        elif kw in text:
+            return True
+    return False
+
+
+def _extract_user_profile_signals(
+    user_profile: dict[str, Any],
+    text_corpus: str,
+) -> dict[str, Any]:
+    """Extract normalized gender, body shape, height tier, undertone, contrast, and face shape."""
+    gen_norm = str(user_profile.get("sex") or user_profile.get("gender") or "").lower().strip()
+    is_female = gen_norm in _FEMALE_GENDERS
+    is_male = gen_norm in _MALE_GENDERS
+
+    bm = user_profile.get("body_measurements")
+    bm_dict = bm if isinstance(bm, dict) else {}
+    sp = user_profile.get("style_profile")
+    sp_dict = sp if isinstance(sp, dict) else {}
+
+    body_notes = str(sp_dict.get("body_notes") or user_profile.get("body_notes") or "").lower()
+    shape_blob = " ".join(
+        str(v)
+        for v in (
+            user_profile.get("body_shape"),
+            user_profile.get("body_type"),
+            bm_dict.get("body_shape"),
+            bm_dict.get("body_type"),
+            body_notes,
+            text_corpus,
+        )
+        if v
+    ).lower()
+
+    body_shape: str | None = None
+    if is_female:
+        if _has_keyword(shape_blob, ("inverted_triangle", "inverted triangle", "broad shoulders", "משולש הפוך")):
+            body_shape = "inverted_triangle"
+        elif _has_keyword(shape_blob, ("hourglass", "שעון חול")):
+            body_shape = "hourglass"
+        elif _has_keyword(shape_blob, ("pear", "triangle", "אגס")):
+            body_shape = "pear"
+        elif _has_keyword(shape_blob, ("apple", "round", "oval", "תפוח")):
+            body_shape = "apple"
+        elif _has_keyword(shape_blob, ("rectangle", "straight", "athletic", "מלבן")):
+            body_shape = "rectangle"
+    elif is_male:
+        if _has_keyword(shape_blob, ("inverted_triangle", "inverted triangle", "broad shoulders", "broad chest", "muscular", "משולש הפוך")):
+            body_shape = "inverted_triangle"
+        elif _has_keyword(shape_blob, ("trapezoid", "athletic", "טרפז")):
+            body_shape = "trapezoid"
+        elif _has_keyword(shape_blob, ("rectangle", "slim", "thin", "skinny", "מלבן")):
+            body_shape = "rectangle"
+        elif _has_keyword(shape_blob, ("triangle", "pear", "wider hips", "משולש")):
+            body_shape = "triangle"
+        elif _has_keyword(shape_blob, ("oval", "stocky", "big and tall", "big & tall", "large build", "round")):
+            body_shape = "oval"
+
+    height_tier: str | None = str(
+        user_profile.get("height_tier") or bm_dict.get("height_tier") or ""
+    ).lower().strip() or None
+    if not height_tier:
+        raw_h_cm = user_profile.get("height_cm") or bm_dict.get("height_cm")
+        if raw_h_cm is None:
+            raw_h_in = user_profile.get("height_in") or bm_dict.get("height_in")
+            if raw_h_in is not None:
+                try:
+                    raw_h_cm = float(raw_h_in) * 2.54
+                except (TypeError, ValueError):
+                    raw_h_cm = None
+        if raw_h_cm is not None:
+            try:
+                h_cm = float(raw_h_cm)
+                if is_female:
+                    if h_cm <= 162.5:
+                        height_tier = "petite"
+                    elif h_cm >= 173.0:
+                        height_tier = "tall"
+                elif is_male:
+                    if h_cm <= 173.0:
+                        height_tier = "short"
+                    elif h_cm >= 190.5:
+                        height_tier = "tall"
+            except (TypeError, ValueError):
+                pass
+
+    if not height_tier:
+        height_blob = f"{body_notes} {text_corpus}"
+        if is_female:
+            if _has_keyword(height_blob, ("petite", "פטיט", "נמוכה")):
+                height_tier = "petite"
+            elif _has_keyword(height_blob, ("tall", "גבוהה")):
+                height_tier = "tall"
+        elif is_male:
+            if _has_keyword(height_blob, ("short man", "short men", "short guy", "short frame", "petite", "נמוך")) or (
+                body_notes and _has_keyword(body_notes, ("short",))
+            ):
+                height_tier = "short"
+            elif _has_keyword(height_blob, ("tall", "גבוה")):
+                height_tier = "tall"
+
+    undertone = str(
+        user_profile.get("undertone") or bm_dict.get("undertone") or user_profile.get("skin_undertone") or ""
+    ).lower().strip() or None
+    if not undertone and _has_keyword(f"{body_notes} {text_corpus}", ("warm undertone", "cool undertone", "olive undertone", "neutral undertone", "skin undertone")):
+        undertone = "detected"
+
+    contrast_level = str(
+        user_profile.get("contrast_level") or bm_dict.get("contrast_level") or ""
+    ).lower().strip() or None
+    if not contrast_level and _has_keyword(f"{body_notes} {text_corpus}", ("high contrast", "low contrast", "medium contrast", "contrast level")):
+        contrast_level = "detected"
+
+    face_shape = str(
+        user_profile.get("face_shape") or bm_dict.get("face_shape") or ""
+    ).lower().strip() or None
+    if not face_shape and _has_keyword(
+        f"{body_notes} {text_corpus}",
+        ("round face", "square face", "oval face", "long face", "oblong face", "heart face", "diamond face", "face shape"),
+    ):
+        face_shape = "detected"
+
+    has_style_words = bool(
+        user_profile.get("style_words")
+        or sp_dict.get("style_words")
+        or _has_keyword(text_corpus, ("three word", "three-word", "3 word", "3-word"))
+    )
+
+    return {
+        "is_female": is_female,
+        "is_male": is_male,
+        "body_shape": body_shape,
+        "height_tier": height_tier,
+        "undertone": undertone,
+        "contrast_level": contrast_level,
+        "face_shape": face_shape,
+        "has_style_words": has_style_words,
+    }
+
+
 def retrieve_fashion_axioms(
     *,
     user_profile: dict[str, Any] | None = None,
@@ -106,11 +325,18 @@ def retrieve_fashion_axioms(
     user_profile = user_profile or {}
     weather = weather or {}
     text_corpus = f"{occasion or ''} {user_text or ''}".lower()
+    signals = _extract_user_profile_signals(user_profile, text_corpus)
+    is_female = signals["is_female"]
+    is_male = signals["is_male"]
 
     selected: list[FashionRule] = []
     selected_ids: set[str] = set()
 
     def add_rule(r_id: str) -> None:
+        if is_female and r_id.startswith("rule_men_"):
+            return
+        if is_male and r_id.startswith("rule_women_"):
+            return
         if r_id in _RULES_BY_ID and r_id not in selected_ids and len(selected) < top_k:
             selected.append(_RULES_BY_ID[r_id])
             selected_ids.add(r_id)
@@ -167,7 +393,9 @@ def retrieve_fashion_axioms(
         add_rule("rule_cultural_ceremony_etiquette")
 
     # Black Tie & Formal Galas
-    if any(w in text_corpus for w in ("black tie", "black-tie", "gala", "opera", "tuxedo", "טוקסידו", "ערב חגיגי", "charity ball", "white tie")):
+    if any(w in text_corpus for w in ("black tie", "black-tie", "gala", "opera", "tuxedo", "טוקסידו", "ערב חגיגי", "charity ball", "white tie")) and not any(
+        opt in text_corpus for opt in ("black tie optional", "creative black tie")
+    ):
         add_rule("rule_cultural_western_black_tie")
 
     # Christian Church, Mass & Holy Land Sanctuaries
@@ -546,6 +774,7 @@ def retrieve_fashion_axioms(
     if is_rain:
         add_rule("rule_weather_precipitation_protection")
 
+    eff_temp: float | None = None
     if temp is not None:
         try:
             from app.services.thermal_comfort import assess_thermal_comfort
@@ -565,29 +794,128 @@ def retrieve_fashion_axioms(
                 add_rule("rule_weather_crossover_transition")
             else:
                 add_rule("rule_weather_summer_breathability")
+                if eff_temp > 25.0 and is_male:
+                    add_rule("rule_men_weather_hot_breathable_tailoring")
         except (ValueError, TypeError):
             pass
 
+    if eff_temp is not None and 5.0 <= eff_temp <= 19.0 and is_female:
+        closet_garment_blob = ""
+        if isinstance(closet_summary, list):
+            closet_garment_blob = " ".join(
+                f"{it.get('category') or ''} {it.get('sub_category') or ''} {it.get('title') or it.get('name') or ''}"
+                for it in closet_summary
+                if isinstance(it, dict)
+            ).lower()
+        if any(w in text_corpus or w in closet_garment_blob for w in ("dress", "skirt", "slip dress", "midi", "שמלה", "חצאית")):
+            add_rule("rule_women_layering_transitional_dresses")
+
     # -------------------------------------------------------------
-    # 3. Occasion & Dress Code
+    # 3. Occasion & Dress Code (Gender-Aware)
     # -------------------------------------------------------------
-    if any(w in text_corpus for w in ("interview", "business", "formal", "suit", "ראיון", "עבודה", "law", "finance")):
-        add_rule("rule_occasion_business_formal")
-        add_rule("rule_psychology_warmth_competence_navy")
-        add_rule("rule_tailoring_proportions_collar_button")
-        add_rule("rule_accessories_leather_hardware_sync")
-    elif any(w in text_corpus for w in ("black tie", "black-tie", "tuxedo", "gala", "טוקסידו")):
-        add_rule("rule_formal_black_tie_waistband")
-        add_rule("rule_accessories_leather_hardware_sync")
+    deferred_occasion_rules: list[str] = []
+    if any(w in text_corpus for w in ("black tie optional", "creative black tie", "semi-formal", "semi formal", "cocktail", "קוקטייל")) and (is_female or is_male):
+        if is_female:
+            add_rule("rule_women_dresscode_cocktail_black_tie_opt")
+        elif is_male:
+            add_rule("rule_men_dresscode_cocktail_black_tie_opt")
+    elif any(w in text_corpus for w in ("black tie", "black-tie", "white tie", "white-tie", "tuxedo", "gala", "טוקסידו")):
+        if is_female:
+            add_rule("rule_women_dresscode_gala_and_etiquette")
+        elif is_male:
+            add_rule("rule_men_dresscode_black_white_tie")
+            add_rule("rule_men_accessories_belt_leather_metal_sync")
+        else:
+            add_rule("rule_formal_black_tie_waistband")
+            add_rule("rule_accessories_leather_hardware_sync")
+    elif any(w in text_corpus for w in ("interview", "business formal", "business", "formal", "suit", "ראיון", "עבודה", "law", "finance", "office", "workwear")) and not any(
+        w in text_corpus for w in ("business casual", "smart casual", "smart-casual")
+    ):
+        if is_female:
+            add_rule("rule_women_dresscode_business_tiers")
+            deferred_occasion_rules.extend(["rule_women_fit_structural_checkpoints", "rule_women_accessories_structured_bag"])
+        elif is_male:
+            add_rule("rule_men_dresscode_business_formal_interview")
+            add_rule("rule_men_color_suit_to_shoe_darkness")
+            deferred_occasion_rules.extend(["rule_men_color_first_suit_hierarchy", "rule_men_fit_jacket_buttoning_checkpoints"])
+        else:
+            add_rule("rule_occasion_business_formal")
+            add_rule("rule_psychology_warmth_competence_navy")
+            add_rule("rule_tailoring_proportions_collar_button")
+            add_rule("rule_accessories_leather_hardware_sync")
     elif any(w in text_corpus for w in ("date", "romantic", "sexy", "cocktail", "יציאה", "דייט", "alluring")):
-        add_rule("rule_psychology_singular_reveal")
-        add_rule("rule_occasion_smart_casual")
+        if is_female:
+            add_rule("rule_psychology_singular_reveal")
+            add_rule("rule_women_style_one_bold_focal")
+        elif is_male:
+            add_rule("rule_men_dresscode_casual_weekend")
+            add_rule("rule_men_style_casual_elevation_ladder")
+        else:
+            add_rule("rule_psychology_singular_reveal")
+            add_rule("rule_occasion_smart_casual")
     elif any(w in text_corpus for w in ("kid", "child", "children", "baby", "infant", "toddler", "ילד", "ילדה", "תינוק", "ילדים")):
         add_rule("rule_pediatric_textile_sensory_safety")
     elif any(w in text_corpus for w in ("creative", "tech", "startup", "agency", "nonconformity", "sneaker")):
         add_rule("rule_style_creative_nonconformity")
-    elif any(w in text_corpus for w in ("smart-casual", "smart casual", "dinner", "מסעדה")):
-        add_rule("rule_occasion_smart_casual")
+        if is_female:
+            add_rule("rule_women_style_wrong_shoe_theory")
+    elif any(w in text_corpus for w in ("smart-casual", "smart casual", "business casual", "dinner", "brunch", "מסעדה")):
+        if is_female:
+            add_rule("rule_women_dresscode_casual_smart_casual")
+            add_rule("rule_women_style_third_piece_rule")
+        elif is_male:
+            add_rule("rule_men_dresscode_smart_business_casual")
+            add_rule("rule_men_style_odd_jacket_separates_contrast")
+        else:
+            add_rule("rule_occasion_smart_casual")
+    elif any(w in text_corpus for w in ("casual", "weekend", "everyday", "קז'ואל", "יומיום")):
+        if is_female:
+            add_rule("rule_women_dresscode_casual_smart_casual")
+        elif is_male:
+            add_rule("rule_men_dresscode_casual_weekend")
+
+    # -------------------------------------------------------------
+    # 3a. User Profile Personalization (Gender-Gated)
+    # -------------------------------------------------------------
+    if is_female:
+        shape_rule = _FEMALE_BODY_SHAPE_RULES.get(signals["body_shape"] or "")
+        if shape_rule:
+            add_rule(shape_rule)
+        if signals["height_tier"] in ("petite", "tall"):
+            add_rule("rule_women_proportion_petite_tall_hemlines")
+            if signals["height_tier"] == "petite":
+                add_rule("rule_women_footwear_leg_elongation")
+        if signals["undertone"]:
+            add_rule("rule_women_color_undertone_near_face")
+        if signals["contrast_level"]:
+            add_rule("rule_women_color_personal_contrast")
+        if signals["has_style_words"]:
+            add_rule("rule_women_style_three_word_method")
+    elif is_male:
+        shape_rule = _MALE_BODY_SHAPE_RULES.get(signals["body_shape"] or "")
+        if shape_rule:
+            add_rule(shape_rule)
+        if signals["height_tier"] in ("short", "tall"):
+            add_rule("rule_men_proportion_short_tall_verticality")
+        if signals["contrast_level"]:
+            add_rule("rule_men_color_complexion_contrast")
+        if signals["face_shape"]:
+            add_rule("rule_men_proportion_face_collar_eyewear_hats")
+
+    # -------------------------------------------------------------
+    # 3b. Gender-Aware Topic Cues & Deferred Occasion Rules
+    # -------------------------------------------------------------
+    if is_female:
+        for kws, r_id in _WOMEN_TOPIC_RULES:
+            if _has_keyword(text_corpus, kws):
+                add_rule(r_id)
+    elif is_male:
+        for kws, r_id in _MEN_TOPIC_RULES:
+            if _has_keyword(text_corpus, kws):
+                add_rule(r_id)
+
+    for r_id in deferred_occasion_rules:
+        add_rule(r_id)
 
     # Pattern, brand motif, and season cues
     closet_brand_corpus = ""
