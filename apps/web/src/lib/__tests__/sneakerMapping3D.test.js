@@ -923,4 +923,55 @@ describe('createRealisticFootwearGeometry', () => {
     expect(geo.boundingBox.max.y).toBeLessThan(0.22);
     geo.dispose?.();
   });
+
+  test('distinguishes ankle, knee-high, and over-the-knee boots by width-to-height proportions in both front and side views', () => {
+    // 1. Side-L knee-high boot (shaft ~42cm vs foot length ~26cm -> H/L ≈ 1.62)
+    const sideKneeBuf = makeImageBuffer(240, 320, (x, y) => {
+      if (y < 20 || y > 280) return [0, 0, 0, 0];
+      const f = (y - 20) / 260;
+      // Foot length = 160px (`x=40..200`), calf shaft = 64px (`x=45..109`) -> bh/footLen = 260/160 = 1.625
+      if (f < 0.72) return (x >= 45 && x <= 109) ? [45, 32, 26, 255] : [0, 0, 0, 0];
+      return (x >= 40 && x <= 200) ? [45, 32, 26, 255] : [0, 0, 0, 0];
+    });
+    const sideKneeLayout = extractShoePhotoLayout(sideKneeBuf, 240, 320);
+    expect(sideKneeLayout.inferredBootTier).toBe('knee');
+    expect(sideKneeLayout.inferredBootCollarM).toBeCloseTo(0.48, 2);
+
+    // 2. Front-view knee-high boot pair (`H/W ≈ 3.4` per boot, not over-the-knee `>= 4.05`)
+    const frontKneeBuf = makeImageBuffer(240, 320, (x, y) => {
+      if (y < 20 || y > 292) return [0, 0, 0, 0];
+      for (const cx of [66, 174]) {
+        // 80px wide x 272px tall -> H/W = 3.40 -> knee-high (~0.48m), NOT over-the-knee (0.62m)
+        if (Math.abs(x - cx) <= 40) return [32, 30, 30, 255];
+      }
+      return [0, 0, 0, 0];
+    });
+    const frontKneeLayout = extractShoePhotoLayout(frontKneeBuf, 240, 320);
+    expect(frontKneeLayout.inferredBootTier).toBe('knee');
+    const frontKneeSpec = normalizeFootwearSpecWithLayout(
+      resolveFootwearSpec({ title: 'מגפי עור' }),
+      frontKneeLayout,
+      'מגפי עור'
+    );
+    expect(frontKneeSpec.kind).toBe('boot');
+    expect(frontKneeSpec.collar).toBeCloseTo(0.48, 2);
+
+    // 3. Front-view ankle boot pair (`H/W ≈ 1.85` -> must stay `ankle_boot` ~0.16m, never knee/over-knee)
+    const frontAnkleBuf = makeImageBuffer(260, 220, (x, y) => {
+      if (y < 30 || y > 178) return [0, 0, 0, 0];
+      for (const cx of [70, 190]) {
+        if (Math.abs(x - cx) <= 40) return [60, 56, 54, 255];
+      }
+      return [0, 0, 0, 0];
+    });
+    const frontAnkleLayout = extractShoePhotoLayout(frontAnkleBuf, 260, 220);
+    expect(frontAnkleLayout.inferredBootTier).toBe('ankle');
+    const frontAnkleSpec = normalizeFootwearSpecWithLayout(
+      resolveFootwearSpec({ title: 'מגפי עור אפורים' }),
+      frontAnkleLayout,
+      'מגפי עור אפורים'
+    );
+    expect(frontAnkleSpec.kind).toBe('ankle_boot');
+    expect(frontAnkleSpec.collar).toBeLessThanOrEqual(0.16);
+  });
 });
