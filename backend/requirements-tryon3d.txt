@@ -3,10 +3,10 @@
 opencv-python-headless==4.13.0.92
 trimesh==5.2.0
 numpy==2.4.4
-pillow==12.2.0
+pillow==13.0.0
 scipy==1.17.1
 fastapi==0.110.1
-python-multipart==0.0.12
+python-multipart==0.0.34
 uvicorn==0.32.0
 pytest==9.0.3
 httpx==0.28.1

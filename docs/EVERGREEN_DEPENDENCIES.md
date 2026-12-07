@@ -2,13 +2,13 @@
 
 > **Purpose.** Complete reference of every dependency, container base image, external AI model, third-party API, store policy, and developer tool in DressApp that receives updates outside this repository.
 >
-> **Automated Weekly Audit:** [`.github/workflows/weekly-dependency-audit.yml`](../.github/workflows/weekly-dependency-audit.yml) runs automatically every **Monday at 07:00 UTC** (and on manual `workflow_dispatch`) to audit Python packages, JS/TS workspaces, agent skills, and Docker/filesystem CVEs.
+> **Automated Weekly Audit:** [`.github/workflows/weekly-dependency-audit.yml`](../.github/workflows/weekly-dependency-audit.yml) runs automatically every **Monday at 07:17 UTC** (and on manual `workflow_dispatch`) to audit Python packages, JS/TS workspaces, agent skills, and Docker/filesystem CVEs.
 
 ---
 
 ## Update Policy & Cadence
 
-- **Schedule:** Automated checks run weekly (Monday `07:00 UTC`); manual external checks (VPS OS, AI model deprecations, store deadlines) follow the [Weekly Audit Runbook](#8-weekly-audit-runbook).
+- **Schedule:** Automated checks run weekly (Monday `07:17 UTC`); manual external checks (VPS OS, AI model deprecations, store deadlines) follow the [Weekly Audit Runbook](#8-weekly-audit-runbook).
 - **Security-First Triage:** `CRITICAL` and `HIGH` CVEs on auth/crypto/runtime packages take immediate priority (`security-scan.yml` blocks `CRITICAL` on `main`).
 - **Coupled Pin Hygiene:** Never bump tightly coupled dependencies independently (notably `transformers` ↔ `huggingface_hub`, `torch` CPU wheel index, `expo` ↔ `react-native` ↔ `typescript`).
 
@@ -42,11 +42,11 @@ Manifests:
 
 | Group | Pinned Packages | Notes / Coupling Constraints |
 |---|---|---|
-| **Web / Core** | `fastapi==0.110.1`, `starlette==0.37.2`, `uvicorn==0.32.0`, `pydantic==2.12.5`, `pydantic_core==2.41.5`, `httpx==0.28.1`, `aiohttp==3.13.5`, `APScheduler==3.11.2`, `python-multipart==0.0.12`, `websockets==16.0`, `uvloop==0.22.1` | Keep `fastapi` and `starlette` mutually compatible |
+| **Web / Core** | `fastapi==0.110.1`, `starlette==0.37.2`, `uvicorn==0.32.0`, `pydantic==2.12.5`, `pydantic_core==2.41.5`, `httpx==0.28.1`, `aiohttp==3.13.5`, `APScheduler==3.11.2`, `python-multipart==0.0.34`, `websockets==16.0`, `uvloop==0.22.1` | Keep `fastapi` and `starlette` mutually compatible |
 | **Database & Storage** | `motor==3.3.1`, `pymongo==4.5.0`, `aioboto3==13.3.0` | `aioboto3` resolves `boto3`/`botocore`/`s3transfer` (Cloudflare R2 S3) |
-| **Auth & Security (High Priority)** | `cryptography==46.0.7`, `PyJWT==2.15.1`, `bcrypt==4.1.3`, `passlib==1.7.4`, `python-jose==3.5.0`, `certifi==2026.11.20`, `urllib3==2.6.3`, `requests==2.33.1`, `google-auth==2.49.1`, `google-auth-oauthlib==1.3.1` | Prioritize CVEs on `cryptography`, `PyJWT`, `python-jose`, `urllib3`, `requests` |
-| **AI / External SDKs** | `google-genai==2.4.0`, `google-ai-generativelanguage==0.6.15`, `google-api-python-client==2.194.0`, `openai==1.99.9`, `stripe==15.0.1`, `resend==2.29.0`, `pywebpush==1.14.0`, `pypdf==5.3.0`, `beautifulsoup4==4.12.3` | `google-genai` drives all production Gemini chat/vision/image calls |
-| **Local ML / Vision / 3D** | `torch==2.6.0`, `torchvision==0.21.0`, `transformers==5.5.4`, `huggingface_hub==1.11.0`, `tokenizers==0.22.2`, `safetensors==0.5.2`, `accelerate==1.13.0`, `peft==0.19.1`, `rembg==2.0.60`, `onnxruntime==1.19.2`, `opencv-python-headless==4.13.0.92`, `scikit-image==0.26.0`, `scikit-learn==1.6.1`, `scipy==1.17.1`, `numpy==2.4.4`, `pillow==13.0.0`, `trimesh==5.2.0` | **Hard coupling:** `transformers==5.5.4` imports `is_offline_mode`, removed in `huggingface_hub>=1.12` — always test & bump together. `torch`/`torchvision` must use the CPU-only wheel index in `Dockerfile.backend`. `trimesh==5.2.0` is pinned in both `Dockerfile.backend` and `requirements-tryon3d.txt`. |
+| **Auth & Security (High Priority)** | `cryptography==46.0.7`, `PyJWT==2.15.1`, `bcrypt==4.1.3`, `passlib==1.7.4`, `certifi==2026.11.20`, `urllib3==2.6.3`, `requests==2.33.1`, `google-auth==2.49.1`, `google-auth-oauthlib==1.3.1` | Prioritize CVEs on `cryptography`, `PyJWT`, `urllib3`, `requests` |
+| **AI / External SDKs** | `google-genai==2.4.0`, `google-ai-generativelanguage==0.6.15`, `google-api-python-client==2.194.0`, `openai==1.99.9`, `stripe==15.0.1`, `resend==2.29.0`, `pywebpush==1.14.0`, `pypdf==7.3.0`, `beautifulsoup4==4.12.3` | `google-genai` drives all production Gemini chat/vision/image calls |
+| **Local ML / Vision / 3D** | `torch==2.6.0`, `torchvision==0.21.0`, `transformers==5.5.4`, `huggingface_hub==1.11.0`, `tokenizers==0.22.2`, `safetensors==0.5.2`, `accelerate==1.13.0`, `peft==0.19.1`, `rembg==2.0.89`, `onnxruntime==1.19.2`, `opencv-python-headless==4.13.0.92`, `scikit-image==0.26.0`, `scikit-learn==1.6.1`, `scipy==1.17.1`, `numpy==2.4.4`, `pillow==13.0.0`, `trimesh==5.2.0` | **Hard coupling:** `transformers==5.5.4` imports `is_offline_mode`, removed in `huggingface_hub>=1.12` — always test & bump together. `torch`/`torchvision` must use the CPU-only wheel index in `Dockerfile.backend`. `trimesh==5.2.0` is pinned in both `Dockerfile.backend` and `requirements-tryon3d.txt`. |
 | **Dev / QA** | `pytest==9.0.3`, `mypy==1.20.0`, `flake8==7.3.0`, `black==26.3.1`, `isort==8.0.1` | Check `pyproject.toml`/CI compatibility before major bumps |
 | **Parked Eyes & Training** | `inference-server/eyes/requirements.txt` (`fastapi==0.115.6`, `huggingface_hub==0.27.0`), `inference-server/eyes/training/requirements-train.txt` (`bitsandbytes`, `trl`, `datasets`, `runpod`, `paramiko`) | Only active when `eyes` profile or LoRA training workflows run |
 
@@ -57,12 +57,12 @@ Manifests:
 ### Monorepo & Shared Packages
 - **Root ([`package.json`](../package.json)):** `yarn@1.22.22`, Turborepo (`npx turbo`), `lightningcss@1.30.1`, and security `resolutions` (`cross-spawn`, `proxy-addr`, `shell-quote`, `websocket-driver`, `media-typer`, `reselect`).
 - **Shared Packages:**
-  - [`packages/api-client/package.json`](../packages/api-client/package.json): `axios@^1.8.4`
+  - [`packages/api-client/package.json`](../packages/api-client/package.json): `axios@^1.22.0`
   - [`packages/i18n/package.json`](../packages/i18n/package.json): `i18next@^26.0.6`, `react-i18next@^17.0.4`
   - [`packages/types/package.json`](../packages/types/package.json): `zod@^3.24.4`
 
 ### Web App ([`apps/web/package.json`](../apps/web/package.json))
-- **Core & State:** `react@^19.0.0`, `react-dom@^19.0.0`, `react-router-dom@^7.14.1`, `zustand@^5.0.15`, `axios@^1.8.4`, `zod@^3.24.4`
+- **Core & State:** `react@^19.0.0`, `react-dom@^19.0.0`, `react-router-dom@^7.18.7`, `zustand@^5.0.15`, `axios@^1.22.0`, `zod@^3.24.4`
 - **3D & Visualization:** `three@^0.184.0`, `@react-three/fiber@^9.6.1`, `@react-three/drei@^10.7.7`, `three-stdlib@^2.36.1`, `recharts@^3.10.1`, `framer-motion@^12.38.0`, `swiper@^14.2.0`, `html2canvas@^1.4.1`, `html5-qrcode@^2.3.8`
 - **UI & Payments:** `tailwindcss@^3.4.17`, `@radix-ui/react-*` primitives, `lucide-react@^1.41.0`, `sonner@^2.0.3`, `bootstrap@^5.3.8`, `react-bootstrap@^2.10.10`, `vaul@^1.1.2`, `cmdk@^1.1.1`, `next-themes@^0.4.6`, `@paypal/react-paypal-js@^9.1.1`
 - **Build / Test / Lint:** `@craco/craco@^7.1.0`, `react-scripts@5.0.1` *(legacy CRA — watch transitive CVEs)*, `eslint@9.23.0`, `@playwright/test@^1.62.0`, `puppeteer@^25.1.0`, `@testing-library/react@^16.3.2`
@@ -139,7 +139,7 @@ Configured in [`backend/app/config.py`](../backend/app/config.py) and [`CONCRETE
 ## 8. Weekly Audit Runbook
 
 ### Automated (GitHub Actions)
-[`.github/workflows/weekly-dependency-audit.yml`](../.github/workflows/weekly-dependency-audit.yml) runs every Monday at `07:00 UTC` and:
+[`.github/workflows/weekly-dependency-audit.yml`](../.github/workflows/weekly-dependency-audit.yml) runs every Monday at `07:17 UTC` and:
 1. Audits Python dependencies (`pip-audit` + PyPI latest version comparison & coupling flags).
 2. Audits JS/TS workspaces (`yarn outdated` / `yarn audit --level high` across `apps/web`, `apps/mobile`, `chrome-extension`, `npm outdated` in `apps/android-twa`) and agent skills (`npx skills check`).
 3. Scans the repository filesystem and production Docker base images (`mongo:7`, `python:3.11-slim`, `node:22-bookworm-slim`, `nginx:1.27-alpine`, `caddy:2-alpine`) with Trivy (`CRITICAL,HIGH`).

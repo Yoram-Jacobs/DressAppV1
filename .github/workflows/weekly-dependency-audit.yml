@@ -2,7 +2,8 @@ name: Weekly Evergreen Dependency Audit
 
 on:
   schedule:
-    - cron: '0 7 * * 1' # Every Monday at 07:00 UTC
+    # Off-minute Monday schedule (07:17 UTC = 09:17 IST / 10:17 IDT) to avoid :00 UTC cron queue drops
+    - cron: '17 7 * * 1'
   workflow_dispatch:
     inputs:
       open_issue:
@@ -11,6 +12,10 @@ on:
         type: boolean
         default: true
 
+concurrency:
+  group: weekly-dependency-audit-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -18,6 +23,7 @@ jobs:
   python-audit:
     name: Python Dependencies & PyPI Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,13 +32,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: 'pip'
 
       - name: Install Audit Tool
+        timeout-minutes: 3
         run: python -m pip install --upgrade pip pip-audit
 
       - name: Run pip-audit & Check PyPI Latest Versions
+        timeout-minutes: 6
         run: |
           python - <<'PY'
+          import concurrent.futures
           import json
           import re
           import subprocess
@@ -53,19 +63,24 @@ jobs:
               p = Path(req)
               if not p.exists():
                   continue
-              res = subprocess.run(
-                  ["pip-audit", "--no-deps", "--disable-pip", "--format", "markdown", "-r", req],
-                  capture_output=True,
-                  text=True,
-              )
-              out = (res.stdout or "").strip()
-              err = (res.stderr or "").strip()
-              lines.append(f"#### `{req}`")
-              if res.returncode == 0 and not out:
-                  lines.append("No known vulnerabilities found.")
-              else:
-                  body = out or err or f"Exited with code {res.returncode}"
-                  lines.append(body[:6000])
+              try:
+                  res = subprocess.run(
+                      ["pip-audit", "--no-deps", "--disable-pip", "--format", "markdown", "-r", req],
+                      capture_output=True,
+                      text=True,
+                      timeout=120,
+                  )
+                  out = (res.stdout or "").strip()
+                  err = (res.stderr or "").strip()
+                  lines.append(f"#### `{req}`")
+                  if res.returncode == 0 and not out:
+                      lines.append("No known vulnerabilities found.")
+                  else:
+                      body = out or err or f"Exited with code {res.returncode}"
+                      lines.append(body[:6000])
+              except subprocess.TimeoutExpired:
+                  lines.append(f"#### `{req}`")
+                  lines.append("Timed out after 120s while running `pip-audit`.")
               lines.append("")
 
           tracked = [
@@ -77,7 +92,6 @@ jobs:
               "cryptography",
               "PyJWT",
               "bcrypt",
-              "python-jose",
               "certifi",
               "urllib3",
               "requests",
@@ -99,10 +113,16 @@ jobs:
               "resend",
               "pypdf",
               "pywebpush",
+              "python-multipart",
           ]
 
           pinned = {}
-          for src in ("backend/requirements.txt", "backend/requirements-ml.txt", "deploy/Dockerfile.backend"):
+          for src in (
+              "backend/requirements.txt",
+              "backend/requirements-ml.txt",
+              "backend/requirements-tryon3d.txt",
+              "deploy/Dockerfile.backend",
+          ):
               sp = Path(src)
               if not sp.exists():
                   continue
@@ -120,14 +140,9 @@ jobs:
               "torchvision": "Must match CPU torch version",
           }
 
-          lines.append("### PyPI Version Drift (Key Packages)")
-          lines.append("| Package | Current Pin | Latest PyPI | Status | Notes |")
-          lines.append("|---|---|---|---|---|")
-          for pkg in tracked:
+          def lookup_pypi(pkg: str):
               key = pkg.lower()
               disp_name, cur = pinned.get(key, (pkg, "—"))
-              latest = "error"
-              status = "unknown"
               try:
                   req = urllib.request.Request(
                       f"https://pypi.org/pypi/{pkg}/json",
@@ -144,7 +159,16 @@ jobs:
                       status = "update available"
               except Exception as exc:
                   latest = f"lookup failed ({type(exc).__name__})"
-              lines.append(f"| `{disp_name}` | `{cur}` | `{latest}` | {status} | {notes.get(key, '')} |")
+                  status = "unknown"
+              return f"| `{disp_name}` | `{cur}` | `{latest}` | {status} | {notes.get(key, '')} |"
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              rows = list(pool.map(lookup_pypi, tracked))
+
+          lines.append("### PyPI Version Drift (Key Packages)")
+          lines.append("| Package | Current Pin | Latest PyPI | Status | Notes |")
+          lines.append("|---|---|---|---|---|")
+          lines.extend(rows)
 
           Path("report-python.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
           PY
@@ -159,6 +183,7 @@ jobs:
   js-ts-and-skills-audit:
     name: JS/TS Workspaces & Agent Skills Check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,47 +192,84 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'yarn'
 
       - name: Enable Corepack (Yarn)
         run: corepack enable
 
+      - name: Install Dependencies (Lockfiles Only, No Scripts)
+        timeout-minutes: 8
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+          CI: 'true'
+        run: |
+          yarn install --frozen-lockfile --ignore-scripts --non-interactive --network-timeout 120000
+          if [ -f "chrome-extension/package.json" ]; then
+            (cd chrome-extension && yarn install --frozen-lockfile --ignore-scripts --non-interactive --network-timeout 120000)
+          fi
+          if [ -f "apps/android-twa/package-lock.json" ]; then
+            (cd apps/android-twa && npm ci --workspaces=false --legacy-peer-deps --ignore-scripts --no-audit --no-fund)
+          fi
+
       - name: Audit JS/TS Workspaces & Agent Skills
+        timeout-minutes: 5
+        env:
+          CI: 'true'
         run: |
           {
             echo "## JS / TS Workspaces & Agent Skills Audit"
             echo ""
 
-            for dir in apps/web apps/mobile chrome-extension; do
-              echo "### Workspace: \`$dir\`"
-              if [ ! -f "$dir/package.json" ]; then
-                echo "Missing \`$dir/package.json\`, skipped."
-                echo ""
-                continue
-              fi
+            echo "### Monorepo Workspaces (\`apps/web\`, \`apps/mobile\`, \`packages/*\`)"
+            echo "<details><summary>Outdated packages (\`yarn outdated\`)</summary>"
+            echo ""
+            echo '```text'
+            (timeout 60s yarn outdated --non-interactive < /dev/null 2>&1 || true) | head -n 150
+            echo '```'
+            echo "</details>"
+            echo ""
 
+            echo "<details><summary>Security advisories (\`yarn audit --level high --groups dependencies\`)</summary>"
+            echo ""
+            echo '```text'
+            (timeout 60s yarn audit --level high --groups dependencies < /dev/null 2>&1 || true) | tail -n 80
+            echo '```'
+            echo "</details>"
+            echo ""
+
+            if [ -f "chrome-extension/package.json" ]; then
+              echo "### Workspace: \`chrome-extension\`"
               echo "<details><summary>Outdated packages (\`yarn outdated\`)</summary>"
               echo ""
               echo '```text'
-              (cd "$dir" && yarn outdated --non-interactive 2>&1 || true) | head -n 120
+              (cd "chrome-extension" && timeout 60s yarn outdated --non-interactive < /dev/null 2>&1 || true) | head -n 80
               echo '```'
               echo "</details>"
               echo ""
 
-              echo "<details><summary>Security advisories (\`yarn audit --level high\`)</summary>"
+              echo "<details><summary>Security advisories (\`yarn audit --level high --groups dependencies\`)</summary>"
               echo ""
               echo '```text'
-              (cd "$dir" && yarn audit --level high --groups dependencies 2>&1 || true) | tail -n 80
+              (cd "chrome-extension" && timeout 60s yarn audit --level high --groups dependencies < /dev/null 2>&1 || true) | tail -n 60
               echo '```'
               echo "</details>"
               echo ""
-            done
+            fi
 
             if [ -f "apps/android-twa/package.json" ]; then
               echo "### Workspace: \`apps/android-twa\`"
-              echo "<details><summary>Outdated packages (\`npm outdated\`)</summary>"
+              echo "<details><summary>Outdated packages (\`npm outdated\`) </summary>"
               echo ""
               echo '```text'
-              (cd "apps/android-twa" && npm outdated 2>&1 || true) | head -n 60
+              (cd "apps/android-twa" && timeout 60s npm outdated --workspaces=false < /dev/null 2>&1 || true) | head -n 60
+              echo '```'
+              echo "</details>"
+              echo ""
+
+              echo "<details><summary>Security advisories (\`npm audit --omit=dev --audit-level=high\`)</summary>"
+              echo ""
+              echo '```text'
+              (cd "apps/android-twa" && timeout 60s npm audit --workspaces=false --omit=dev --audit-level=high < /dev/null 2>&1 || true) | tail -n 60
               echo '```'
               echo "</details>"
               echo ""
@@ -215,7 +277,7 @@ jobs:
 
             echo "### External Agent Skills (\`skills-lock.json\`)"
             echo '```text'
-            (npx --yes skills check 2>&1 || true) | head -n 100
+            (timeout 90s npx --yes skills check < /dev/null 2>&1 || true) | head -n 100
             echo '```'
             echo ""
           } > report-js.md
@@ -230,11 +292,14 @@ jobs:
   infra-and-trivy-audit:
     name: Trivy Filesystem & Base Image Scan
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Trivy Filesystem Scan (CRITICAL, HIGH)
+        timeout-minutes: 5
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
@@ -243,56 +308,92 @@ jobs:
           output: 'trivy-fs.txt'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          timeout: '3m0s'
           exit-code: '0'
 
       - name: Trivy Scan — mongo:7
+        timeout-minutes: 4
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: 'true'
         with:
+          skip-setup-trivy: 'true'
+          cache: 'false'
           image-ref: 'mongo:7'
           format: 'table'
           output: 'trivy-img-mongo.txt'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          timeout: '3m0s'
           exit-code: '0'
 
       - name: Trivy Scan — python:3.11-slim
+        timeout-minutes: 4
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: 'true'
         with:
+          skip-setup-trivy: 'true'
+          cache: 'false'
           image-ref: 'python:3.11-slim'
           format: 'table'
           output: 'trivy-img-python.txt'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          timeout: '3m0s'
           exit-code: '0'
 
       - name: Trivy Scan — node:22-bookworm-slim
+        timeout-minutes: 4
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: 'true'
         with:
+          skip-setup-trivy: 'true'
+          cache: 'false'
           image-ref: 'node:22-bookworm-slim'
           format: 'table'
           output: 'trivy-img-node.txt'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          timeout: '3m0s'
           exit-code: '0'
 
       - name: Trivy Scan — nginx:1.27-alpine
+        timeout-minutes: 4
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: 'true'
         with:
+          skip-setup-trivy: 'true'
+          cache: 'false'
           image-ref: 'nginx:1.27-alpine'
           format: 'table'
           output: 'trivy-img-nginx.txt'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          timeout: '3m0s'
           exit-code: '0'
 
       - name: Trivy Scan — caddy:2-alpine
+        timeout-minutes: 4
+        continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: 'true'
         with:
+          skip-setup-trivy: 'true'
+          cache: 'false'
           image-ref: 'caddy:2-alpine'
           format: 'table'
           output: 'trivy-img-caddy.txt'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          timeout: '3m0s'
           exit-code: '0'
 
       - name: Compile Infrastructure Trivy Report
@@ -316,7 +417,7 @@ jobs:
               if [ -f "$file" ]; then
                 head -n 80 "$file"
               else
-                echo "Report file missing."
+                echo "Scan failed or timed out; report file missing."
               fi
               echo '```'
               echo "</details>"
@@ -336,6 +437,7 @@ jobs:
     needs: [python-audit, js-ts-and-skills-audit, infra-and-trivy-audit]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: write
@@ -355,6 +457,7 @@ jobs:
             echo "- **Commit:** \`${{ github.sha }}\`"
             echo "- **Inventory Reference:** \`docs/EVERGREEN_DEPENDENCIES.md\`"
             echo "- **Workflow Run:** https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "- **Job Results:** python=\`${{ needs.python-audit.result }}\`, js/skills=\`${{ needs.js-ts-and-skills-audit.result }}\`, trivy=\`${{ needs.infra-and-trivy-audit.result }}\`"
             echo ""
 
             for part in \
