@@ -110,6 +110,7 @@ export const closet = {
     const url = `${apiBase}/api/v1/closet/analyze`;
     let token = tokenStore.get();
     return (async () => {
+      let streamStarted = false;
       try {
         if (token && typeof token.then === 'function') {
           token = await token;
@@ -143,6 +144,7 @@ export const closet = {
           throw err;
         }
 
+        streamStarted = true;
         let reader = null;
         try {
           reader = resp.body?.getReader ? resp.body.getReader() : null;
@@ -308,6 +310,16 @@ export const closet = {
         };
       } catch (streamErr) {
         if (streamErr?.response?.data?.detail || streamErr?.response?.data?._error) {
+          throw streamErr;
+        }
+        // Once the server has returned HTTP 200 streaming headers (or the
+        // browser aborted the request on navigation/backgrounding), the
+        // backend pipeline is already running and billing credits. Never
+        // re-POST /closet/analyze a second time.
+        if (streamStarted || streamErr?.name === 'AbortError') {
+          if (streamStarted && streamErr && typeof streamErr === 'object') {
+            streamErr.streamStarted = true;
+          }
           throw streamErr;
         }
         console.warn('[analyzeItemImage] Stream failed, falling back to standard axios POST:', streamErr);

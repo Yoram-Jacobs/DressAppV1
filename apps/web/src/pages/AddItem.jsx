@@ -3281,7 +3281,7 @@ export default function AddItem() {
             ...(photoObj?.sourceMeta || {}),
           };
 
-          if (frame.potential_duplicate) {
+          if (frame.potential_duplicate && !frame.saved) {
             const dupCard = {
               id: `bgdup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               file: null,
@@ -3301,6 +3301,27 @@ export default function AddItem() {
             setBgBatch((b) =>
               b ? { ...b, pendingDuplicates: pendingDuplicatesTotal, processed: savedPhotoIndices.size } : null,
             );
+            return;
+          }
+
+          // When auto_save=true succeeded on the backend, avoid a duplicate
+          // POST /closet and simply hydrate the local closet store.
+          if (frame.saved && (frame.item_doc || frame.item_id)) {
+            const docToStore = frame.item_doc || {
+              id: frame.item_id,
+              ...(cardLike.fields || {}),
+              clean_image_url: frame.clean_image_url || undefined,
+              original_image_url: frame.original_image_url || undefined,
+              thumbnail_data_url: frame.thumbnail_data_url || undefined,
+            };
+            try {
+              closetStore.upsert(docToStore);
+            } catch {
+              /* ignore */
+            }
+            savedTotal += 1;
+            savedPhotoIndices.add(photoIdx);
+            setBgBatch((b) => (b ? { ...b, saved: savedTotal, processed: savedPhotoIndices.size } : null));
             return;
           }
 
@@ -3355,6 +3376,15 @@ export default function AddItem() {
             language: requestLang,
             mode: pipelineMode,
             multi: pipelineMode !== "single",
+            auto_save: true,
+            in_suitcase: !!isSuitcase,
+            source_metas: validPhotos.map((p) => ({
+              source_sha256: p.sourceMeta.sourceSha256 || null,
+              source_phash: p.sourceMeta.sourcePhash || null,
+              source_color_sig: p.sourceMeta.sourceColorSig || null,
+              source_filename: p.sourceMeta.sourceFilename || null,
+              source_size_bytes: p.sourceMeta.sourceSizeBytes ?? null,
+            })),
           },
           {
             onDetect: handleDetect,
@@ -3401,6 +3431,23 @@ export default function AddItem() {
             requiredCount: validPhotos.length,
             pendingCards: [],
           });
+          return;
+        }
+
+        if (err?.streamStarted) {
+          await Promise.all(savePromises);
+          try {
+            await closetStore.prewarm({ force: true });
+          } catch (_) {
+            /* ignore */
+          }
+          toast.message(
+            t("addItem.bgUpload.processingBody", {
+              defaultValue:
+                "You can leave this page — we’ll keep going in the background. Edit any misfits in your closet when we’re done.",
+            }),
+          );
+          setBgBatch(null);
           return;
         }
 

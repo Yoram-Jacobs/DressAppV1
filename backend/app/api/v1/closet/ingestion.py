@@ -355,6 +355,167 @@ class AnalyzeIn(BaseModel):
     # When True, automatically saves analyzed items to the closet.
     # Default is False: items remain in-memory for review and are only saved when user clicks Save.
     auto_save: bool = False
+    # Optional per-photo client fingerprints (aligned by image index in images_base64)
+    # so server-side auto_save preserves source_sha256 / source_phash / source_color_sig.
+    source_metas: list[dict[str, Any]] | None = None
+    # Optional suitcase provenance forwarded by batch/background uploaders.
+    in_suitcase: bool | None = None
+
+
+_OPT_GENDER_ALLOWED = {"men", "women", "unisex", "kids"}
+_OPT_DRESS_CODE_ALLOWED = {
+    "casual", "smart-casual", "business", "formal", "athletic", "loungewear", "traditional",
+}
+_OPT_FIT_ALLOWED = {"slim", "regular", "loose", "oversized", "flared"}
+_OPT_STATE_ALLOWED = {"new", "used"}
+_OPT_CONDITION_ALLOWED = {"bad", "fair", "good", "excellent"}
+_OPT_QUALITY_ALLOWED = {"budget", "mid", "premium", "luxury"}
+
+
+def _clean_opt_enum(val: Any, allowed: set[str], default: str | None = None) -> str | None:
+    if isinstance(val, str):
+        norm = val.strip().lower()
+        if norm in allowed:
+            return norm
+    return default
+
+
+def _clean_opt_str(val: Any) -> str | None:
+    if val is None:
+        return None
+    s = str(val).strip()
+    return s or None
+
+
+def _get_source_meta(payload: AnalyzeIn, image_index: int) -> dict[str, Any]:
+    metas = getattr(payload, "source_metas", None)
+    if isinstance(metas, list) and 0 <= image_index < len(metas):
+        entry = metas[image_index]
+        if isinstance(entry, dict):
+            return entry
+    return {}
+
+
+def _build_dup_payload(
+    *,
+    analysis: dict[str, Any],
+    eff_crop_b64: str | None,
+    eff_crop_mime: str,
+    parent_img_bytes: bytes | None,
+    source_meta: dict[str, Any],
+) -> dict[str, Any]:
+    dup_payload: dict[str, Any] = {
+        **analysis,
+        "crop_base64": eff_crop_b64,
+        "crop_mime": eff_crop_mime,
+        "clean_image_url": analysis.get("clean_image_url"),
+        "thumbnail_data_url": analysis.get("thumbnail_data_url"),
+        "parent_image_bytes": parent_img_bytes,
+    }
+    for key in ("source_sha256", "source_phash", "source_color_sig"):
+        if source_meta.get(key) and not dup_payload.get(key):
+            dup_payload[key] = source_meta[key]
+    return dup_payload
+
+
+def _build_auto_save_item_in(
+    *,
+    analysis: dict[str, Any],
+    eff_crop_b64: str | None,
+    eff_crop_mime: str,
+    meta: dict[str, Any],
+    frame: dict[str, Any],
+    payload: AnalyzeIn,
+    source_meta: dict[str, Any],
+    user_lang: str,
+    is_duplicate: bool = False,
+):
+    from app.api.v1.closet.common import CreateItemIn
+    from app.services.vision.validation import normalize_weighted_tags
+
+    norm_colors = normalize_weighted_tags(analysis.get("colors") or analysis.get("color"))
+    norm_fabrics = normalize_weighted_tags(analysis.get("fabric_materials"))
+
+    raw_price = analysis.get("price_cents")
+    try:
+        price_cents = max(0, int(round(float(raw_price)))) if raw_price is not None else 2500
+    except (TypeError, ValueError):
+        price_cents = 2500
+
+    raw_season = analysis.get("season")
+    if isinstance(raw_season, list):
+        season = [str(s).strip() for s in raw_season if str(s).strip()]
+    elif isinstance(raw_season, str) and raw_season.strip():
+        season = [raw_season.strip()]
+    else:
+        season = []
+
+    raw_tags = analysis.get("tags")
+    tags = [str(t).strip() for t in raw_tags if str(t).strip()] if isinstance(raw_tags, list) else []
+
+    raw_size_bytes = source_meta.get("source_size_bytes")
+    try:
+        source_size_bytes = int(raw_size_bytes) if raw_size_bytes is not None else None
+    except (TypeError, ValueError):
+        source_size_bytes = None
+
+    title_val = _clean_opt_str(analysis.get("title")) or _clean_opt_str(analysis.get("name")) or "Unnamed Garment"
+    name_val = _clean_opt_str(analysis.get("name")) or title_val
+
+    return CreateItemIn(
+        source="Private",
+        name=name_val,
+        title=title_val,
+        caption=_clean_opt_str(analysis.get("caption")),
+        category=_clean_opt_str(analysis.get("category")) or "Top",
+        sub_category=_clean_opt_str(analysis.get("sub_category")),
+        item_type=_clean_opt_str(analysis.get("item_type")),
+        brand=_clean_opt_str(analysis.get("brand")),
+        gender=_clean_opt_enum(analysis.get("gender"), _OPT_GENDER_ALLOWED),
+        dress_code=_clean_opt_enum(analysis.get("dress_code"), _OPT_DRESS_CODE_ALLOWED),
+        fit=_clean_opt_enum(analysis.get("fit"), _OPT_FIT_ALLOWED),
+        season=season,
+        tradition=_clean_opt_str(analysis.get("tradition")),
+        size=_clean_opt_str(analysis.get("size")),
+        color=_clean_opt_str(analysis.get("color")) or (norm_colors[0]["name"] if norm_colors else None),
+        colors=norm_colors,
+        material=_clean_opt_str(analysis.get("material")) or (norm_fabrics[0]["name"] if norm_fabrics else None),
+        fabric_materials=norm_fabrics,
+        pattern=_clean_opt_str(analysis.get("pattern")),
+        state=_clean_opt_enum(analysis.get("state"), _OPT_STATE_ALLOWED, "used"),
+        condition=_clean_opt_enum(analysis.get("condition"), _OPT_CONDITION_ALLOWED, "good"),
+        quality=_clean_opt_enum(analysis.get("quality"), _OPT_QUALITY_ALLOWED, "mid"),
+        price_cents=price_cents,
+        tags=tags,
+        crop_base64=eff_crop_b64,
+        image_mime=eff_crop_mime,
+        reconstructed_image_b64=eff_crop_b64 if frame.get("reconstructed") else None,
+        source_sha256=_clean_opt_str(source_meta.get("source_sha256")),
+        source_phash=_clean_opt_str(source_meta.get("source_phash")),
+        source_color_sig=_clean_opt_str(source_meta.get("source_color_sig")),
+        source_filename=_clean_opt_str(source_meta.get("source_filename")),
+        source_size_bytes=source_size_bytes,
+        is_duplicate=is_duplicate,
+        in_suitcase=payload.in_suitcase,
+        from_one_pass=True,
+        defer_matte=bool(meta.get("defer_matte", False)),
+        needs_reconstruction=bool(frame.get("needs_reconstruction", False)),
+        reconstruction_reasons=list(frame.get("reconstruction_reasons") or []),
+        image_quality_status=_clean_opt_str(analysis.get("image_quality_status")),
+        image_quality_reason=_clean_opt_str(analysis.get("image_quality_reason")),
+        reconstruction_prompt=_clean_opt_str(analysis.get("reconstruction_prompt")),
+        footwear_anatomy=analysis.get("footwear_anatomy") if isinstance(analysis.get("footwear_anatomy"), dict) else None,
+        garment_anatomy=analysis.get("garment_anatomy") if isinstance(analysis.get("garment_anatomy"), dict) else None,
+        language=user_lang,
+    )
+
+
+def _lean_saved_item_doc(saved_doc: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(saved_doc, dict):
+        return saved_doc
+    if "clip_embedding" not in saved_doc and "_id" not in saved_doc:
+        return saved_doc
+    return {k: v for k, v in saved_doc.items() if k not in ("clip_embedding", "_id")}
 
 
 _apply_defaults = closet_service._apply_defaults
@@ -551,9 +712,11 @@ async def analyze_item_image(
 
     if wants_ndjson:
         queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+        client_disconnected = False
 
         async def _run_analysis_pipeline() -> None:
             analyzed_items_count = 0
+            auto_saved_count = 0
             mass_restricted_count = 0
             try:
                 streamer = active_vision.analyze_outfits_stream(
@@ -571,16 +734,44 @@ async def analyze_item_image(
                     ftype = frame.get("type")
                     if ftype == "detect":
                         items_meta = frame.get("items_meta") or []
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                     elif ftype == "progress":
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                     elif ftype == "field":
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                     elif ftype == "matte":
                         idx = frame.get("index", -1)
                         if 0 <= idx < len(items_meta):
                             items_meta[idx]["crop_base64"] = frame.get("crop_base64")
                             items_meta[idx]["crop_mime"] = frame.get("crop_mime", "image/png")
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                     elif ftype == "item":
                         idx = frame.get("index", -1)
@@ -620,7 +811,8 @@ async def analyze_item_image(
                             })
                         else:
                             # Gatekeeper: check for duplicate before saving
-                            img_idx = frame.get("image_index", 0)
+                            img_idx = frame.get("image_index", 0) or 0
+                            src_meta = _get_source_meta(payload, img_idx)
                             parent_img_bytes = (
                                 raw_list[img_idx]
                                 if (
@@ -632,79 +824,65 @@ async def analyze_item_image(
                             )
                             eff_crop_b64 = frame.get("crop_base64") or meta.get("crop_base64")
                             eff_crop_mime = frame.get("crop_mime") or meta.get("crop_mime", "image/png" if str(eff_crop_b64).startswith("iVBORw") else "image/jpeg")
-                            dup_payload = {
-                                **analysis,
-                                "crop_base64": eff_crop_b64,
-                                "crop_mime": eff_crop_mime,
-                                "clean_image_url": analysis.get("clean_image_url"),
-                                "thumbnail_data_url": analysis.get("thumbnail_data_url"),
-                                "parent_image_bytes": parent_img_bytes,
-                            }
+                            dup_payload = _build_dup_payload(
+                                analysis=analysis,
+                                eff_crop_b64=eff_crop_b64,
+                                eff_crop_mime=eff_crop_mime,
+                                parent_img_bytes=parent_img_bytes,
+                                source_meta=src_meta,
+                            )
                             dup = None
                             try:
                                 dup = await find_potential_duplicate(user["id"], dup_payload)
                             except Exception as dup_err:
                                 logger.warning("Duplicate check failed: %s", dup_err)
 
+                            dup_reason = str((dup or {}).get("match_reason") or "")
+                            is_exact_dup = dup_reason in ("visual_hash_exact", "parent_photo_exact_match")
+                            # When the user stays on the page, skip auto-save for any duplicate so
+                            # they can confirm in the modal. Once the client has disconnected in
+                            # auto_save mode, still save soft metadata lookalikes (flagged as
+                            # is_duplicate=True) rather than silently discarding distinct items.
+                            should_auto_save = bool(getattr(payload, "auto_save", False)) and (
+                                not dup or (client_disconnected and not is_exact_dup)
+                            )
+
                             saved_doc = None
-                            if dup:
+                            if dup and not should_auto_save:
                                 logger.info(
-                                    "Duplicate gatekeeper flagged item '%s' as duplicate of '%s' (id=%s) for user %s",
+                                    "Duplicate gatekeeper flagged item '%s' as duplicate of '%s' (id=%s, reason=%s) for user %s",
                                     analysis.get("name") or analysis.get("title"),
                                     dup.get("title"),
                                     dup.get("id"),
+                                    dup_reason,
                                     user["id"],
                                 )
-                            elif getattr(payload, "auto_save", False):
-                                # Only save when caller explicitly sets auto_save=True
+                            elif should_auto_save:
                                 try:
-                                    from app.api.v1.closet.common import CreateItemIn
                                     from app.api.v1.closet.items import save_closet_item_document
 
-                                    from app.services.vision.validation import normalize_weighted_tags
-
-                                    norm_colors = normalize_weighted_tags(analysis.get("colors") or analysis.get("color"))
-                                    norm_fabrics = normalize_weighted_tags(analysis.get("fabric_materials"))
-
-                                    item_in = CreateItemIn(
-                                        source="Private",
-                                        name=analysis.get("name") or analysis.get("title") or "Unnamed Garment",
-                                        title=analysis.get("title") or analysis.get("name") or "Unnamed Garment",
-                                        caption=analysis.get("caption"),
-                                        category=analysis.get("category") or "Top",
-                                        sub_category=analysis.get("sub_category"),
-                                        item_type=analysis.get("item_type"),
-                                        brand=analysis.get("brand"),
-                                        gender=analysis.get("gender"),
-                                        dress_code=analysis.get("dress_code"),
-                                        fit=analysis.get("fit"),
-                                        season=analysis.get("season") or [],
-                                        tradition=analysis.get("tradition"),
-                                        size=analysis.get("size"),
-                                        color=analysis.get("color") or (norm_colors[0]["name"] if norm_colors else None),
-                                        colors=norm_colors,
-                                        material=analysis.get("material") or (norm_fabrics[0]["name"] if norm_fabrics else None),
-                                        fabric_materials=norm_fabrics,
-                                        pattern=analysis.get("pattern"),
-                                        state=analysis.get("state") or "used",
-                                        condition=analysis.get("condition") or "good",
-                                        quality=analysis.get("quality") or "mid",
-                                        price_cents=analysis.get("price_cents") or 2500,
-                                        tags=analysis.get("tags") or [],
-                                        crop_base64=eff_crop_b64,
-                                        image_mime=eff_crop_mime,
-                                        from_one_pass=True,
-                                        defer_matte=meta.get("defer_matte", False),
+                                    item_in = _build_auto_save_item_in(
+                                        analysis=analysis,
+                                        eff_crop_b64=eff_crop_b64,
+                                        eff_crop_mime=eff_crop_mime,
+                                        meta=meta,
+                                        frame=frame,
+                                        payload=payload,
+                                        source_meta=src_meta,
+                                        user_lang=user_lang,
+                                        is_duplicate=bool(dup),
                                     )
                                     res = await save_closet_item_document(user, item_in)
                                     saved_doc = res if (isinstance(res, dict) and "id" in res) else (res.get("item") if isinstance(res, dict) else res)
+                                    saved_doc = _lean_saved_item_doc(saved_doc)
                                     if isinstance(saved_doc, dict):
+                                        auto_saved_count += 1
                                         logger.info(
-                                            "Explicitly auto-saved analyzed item %s (%s - %s) to closet for user %s",
-                                            saved_doc.get("id"), saved_doc.get("category"), saved_doc.get("sub_category"), user["id"],
+                                            "Auto-saved analyzed item %s (%s - %s) to closet for user %s (disconnected=%s)",
+                                            saved_doc.get("id"), saved_doc.get("category"), saved_doc.get("sub_category"), user["id"], client_disconnected,
                                         )
                                 except Exception as save_err:
-                                    logger.warning("Failed to save item to closet: %s", save_err)
+                                    logger.exception("Failed to auto-save item to closet for user %s: %s", user["id"], save_err)
 
                             analyzed_items_count += 1
 
@@ -748,9 +926,23 @@ async def analyze_item_image(
                             }
                             await queue.put(out_frame)
                     elif ftype == "item_skip":
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                     elif ftype == "mass_restricted":
                         mass_restricted_count += 1
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                     elif ftype == "done":
                         if mass_restricted_count > 0 and cost > 0:
@@ -782,10 +974,24 @@ async def analyze_item_image(
                                 )
                             except Exception as extra_err:
                                 logger.warning("Failed to deduct extra multi-garment credits: %s", extra_err)
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                     elif ftype == "error":
                         if analyzed_items_count == 0:
                             await try_refund()
+                        logger.info(
+                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                            user["id"],
+                            client_disconnected,
+                            analyzed_items_count,
+                            auto_saved_count,
+                        )
                         await queue.put(frame)
                         return
 
@@ -827,9 +1033,12 @@ async def analyze_item_image(
                     if frame.get("type") in ("done", "error"):
                         break
             except (asyncio.CancelledError, GeneratorExit):
+                nonlocal client_disconnected
+                client_disconnected = True
                 logger.info(
-                    "Client disconnected from /analyze stream for user %s; background pipeline continues to save items to closet.",
+                    "Client disconnected from /analyze stream for user %s; background pipeline continues (auto_save=%s).",
                     user["id"],
+                    bool(getattr(payload, "auto_save", False)),
                 )
                 raise
 
@@ -916,7 +1125,8 @@ async def analyze_item_image(
                         continue
                     if not _is_unidentifiable(analysis):
                         from app.services.duplicate_detection import find_potential_duplicate
-                        img_idx = frame.get("image_index", 0)
+                        img_idx = frame.get("image_index", 0) or 0
+                        src_meta = _get_source_meta(payload, img_idx)
                         parent_img_bytes = (
                             raw_list[img_idx]
                             if (eff_mode == "single" and len(items_meta) <= 1 and 0 <= img_idx < len(raw_list))
@@ -924,14 +1134,13 @@ async def analyze_item_image(
                         )
                         eff_crop_b64 = frame.get("crop_base64") or meta.get("crop_base64")
                         eff_crop_mime = frame.get("crop_mime") or meta.get("crop_mime", "image/png" if str(eff_crop_b64).startswith("iVBORw") else "image/jpeg")
-                        dup_payload = {
-                            **analysis,
-                            "crop_base64": eff_crop_b64,
-                            "crop_mime": eff_crop_mime,
-                            "clean_image_url": analysis.get("clean_image_url"),
-                            "thumbnail_data_url": analysis.get("thumbnail_data_url"),
-                            "parent_image_bytes": parent_img_bytes,
-                        }
+                        dup_payload = _build_dup_payload(
+                            analysis=analysis,
+                            eff_crop_b64=eff_crop_b64,
+                            eff_crop_mime=eff_crop_mime,
+                            parent_img_bytes=parent_img_bytes,
+                            source_meta=src_meta,
+                        )
                         dup = None
                         try:
                             dup = await find_potential_duplicate(user["id"], dup_payload)
@@ -949,53 +1158,28 @@ async def analyze_item_image(
                             )
                         elif getattr(payload, "auto_save", False):
                             try:
-                                from app.api.v1.closet.common import CreateItemIn
                                 from app.api.v1.closet.items import save_closet_item_document
 
-                                from app.services.vision.validation import normalize_weighted_tags
-
-                                norm_colors = normalize_weighted_tags(analysis.get("colors") or analysis.get("color"))
-                                norm_fabrics = normalize_weighted_tags(analysis.get("fabric_materials"))
-
-                                item_in = CreateItemIn(
-                                    source="Private",
-                                    name=analysis.get("name") or analysis.get("title") or "Unnamed Garment",
-                                    title=analysis.get("title") or analysis.get("name") or "Unnamed Garment",
-                                    caption=analysis.get("caption"),
-                                    category=analysis.get("category") or "Top",
-                                    sub_category=analysis.get("sub_category"),
-                                    item_type=analysis.get("item_type"),
-                                    brand=analysis.get("brand"),
-                                    gender=analysis.get("gender"),
-                                    dress_code=analysis.get("dress_code"),
-                                    fit=analysis.get("fit"),
-                                    season=analysis.get("season") or [],
-                                    tradition=analysis.get("tradition"),
-                                    size=analysis.get("size"),
-                                    color=analysis.get("color") or (norm_colors[0]["name"] if norm_colors else None),
-                                    colors=norm_colors,
-                                    material=analysis.get("material") or (norm_fabrics[0]["name"] if norm_fabrics else None),
-                                    fabric_materials=norm_fabrics,
-                                    pattern=analysis.get("pattern"),
-                                    state=analysis.get("state") or "used",
-                                    condition=analysis.get("condition") or "good",
-                                    quality=analysis.get("quality") or "mid",
-                                    price_cents=analysis.get("price_cents") or 2500,
-                                    tags=analysis.get("tags") or [],
-                                    crop_base64=eff_crop_b64,
-                                    image_mime=eff_crop_mime,
-                                    from_one_pass=True,
-                                    defer_matte=meta.get("defer_matte", False),
+                                item_in = _build_auto_save_item_in(
+                                    analysis=analysis,
+                                    eff_crop_b64=eff_crop_b64,
+                                    eff_crop_mime=eff_crop_mime,
+                                    meta=meta,
+                                    frame=frame,
+                                    payload=payload,
+                                    source_meta=src_meta,
+                                    user_lang=user_lang,
                                 )
                                 res = await save_closet_item_document(user, item_in)
                                 saved_doc = res if (isinstance(res, dict) and "id" in res) else (res.get("item") if isinstance(res, dict) else res)
+                                saved_doc = _lean_saved_item_doc(saved_doc)
                                 if isinstance(saved_doc, dict):
                                     logger.info(
                                         "Explicitly auto-saved analyzed item %s (%s - %s) to closet for user %s",
                                         saved_doc.get("id"), saved_doc.get("category"), saved_doc.get("sub_category"), user["id"],
                                     )
                             except Exception as save_err:
-                                logger.warning("Failed to save item to closet: %s", save_err)
+                                logger.exception("Failed to auto-save item to closet for user %s: %s", user["id"], save_err)
 
                         crop_b64 = eff_crop_b64
                         crop_mime = eff_crop_mime

@@ -137,4 +137,47 @@ describe('@dressapp/api-client browser cookie & CSRF protections', () => {
     expect(init.headers['X-CSRF-Token']).toBe('test-csrf-abc');
     expect(last).toEqual({ type: 'done', repaired: 2 });
   });
+
+  test('closet.analyzeItemImage does not re-POST after stream has started on mid-stream disconnect', async () => {
+    const { client } = createApiClient({
+      getToken: () => null,
+      setToken: () => {},
+      clearToken: () => {},
+    });
+    const postSpy = jest.spyOn(client, 'post');
+
+    const encoder = new TextEncoder();
+    const abortErr = new Error('network connection lost');
+    const readMock = jest
+      .fn()
+      .mockResolvedValueOnce({
+        value: encoder.encode(`${JSON.stringify({ type: 'detect', count: 2 })}\n`),
+        done: false,
+      })
+      .mockRejectedValueOnce(abortErr);
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        getReader: () => ({
+          read: readMock,
+          releaseLock: jest.fn(),
+        }),
+      },
+    });
+
+    await expect(
+      closet.analyzeItemImage(
+        { images_base64: ['aW1nMQ=='], auto_save: true },
+        { onDetect: jest.fn(), onItem: jest.fn() }
+      )
+    ).rejects.toMatchObject({
+      message: 'network connection lost',
+      streamStarted: true,
+    });
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(postSpy).not.toHaveBeenCalled();
+  });
 });

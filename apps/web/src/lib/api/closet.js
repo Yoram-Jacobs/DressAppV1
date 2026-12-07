@@ -99,6 +99,7 @@ export const closet = {
     const url = `${baseUrl}/api/v1/closet/analyze`;
     const csrf = getCsrfToken();
     return (async () => {
+      let streamStarted = false;
       try {
         const resp = await fetch(url, {
           method: 'POST',
@@ -130,6 +131,7 @@ export const closet = {
         if (!reader) {
           throw new Error('Streaming response body not readable');
         }
+        streamStarted = true;
         const decoder = new TextDecoder('utf-8');
         let buffer = '';
         const emittedItems = [];
@@ -230,6 +232,16 @@ export const closet = {
         };
       } catch (streamErr) {
         if (streamErr?.response?.data?.detail || streamErr?.response?.data?._error) {
+          throw streamErr;
+        }
+        // Once the server has returned HTTP 200 streaming headers (or the
+        // browser aborted the request on navigation/backgrounding), the
+        // backend pipeline is already running and billing credits. Never
+        // re-POST /closet/analyze a second time.
+        if (streamStarted || streamErr?.name === 'AbortError') {
+          if (streamStarted && streamErr && typeof streamErr === 'object') {
+            streamErr.streamStarted = true;
+          }
           throw streamErr;
         }
         console.warn('[analyzeItemImage] Stream failed, falling back to standard axios POST:', streamErr);

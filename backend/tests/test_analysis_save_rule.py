@@ -176,3 +176,187 @@ async def test_batch_sync_does_not_save_by_default():
         assert data.get("count") == 1
         assert data.get("items")[0].get("saved") is False
         assert data.get("items")[0].get("item_id") is None
+
+
+@pytest.mark.anyio
+async def test_analyze_auto_save_persists_after_client_disconnect():
+    """Regression test: when client disconnects mid-stream during auto_save=True
+    (e.g., user leaves page or mobile browser drops connection), the background
+    pipeline continues running and still persists every analyzed item to the closet
+    with client source_metas and in_suitcase preserved.
+    """
+    import asyncio
+    import json
+    from app.api.v1.closet import common as closet_common
+
+    user = _dummy_user()
+    payload = AnalyzeIn(
+        images_base64=["aW1nMQ==", "aW1nMg=="],
+        auto_save=True,
+        in_suitcase=True,
+        source_metas=[
+            {
+                "source_sha256": "sha-photo-0",
+                "source_phash": "0011223344556677",
+                "source_color_sig": "aabbccddeeff",
+                "source_filename": "shirt.jpg",
+                "source_size_bytes": 12345,
+            },
+            {
+                "source_sha256": "sha-photo-1",
+                "source_phash": "8899aabbccddeeff",
+                "source_color_sig": "112233445566",
+                "source_filename": "pants.jpg",
+                "source_size_bytes": 23456,
+            },
+        ],
+    )
+
+    mock_request = MagicMock(spec=Request)
+    mock_request.headers = {"accept": "application/x-ndjson"}
+
+    continue_after_detect = asyncio.Event()
+    pipeline_finished = asyncio.Event()
+    mock_vision = MagicMock()
+
+    async def mock_streamer(*args, **kwargs):
+        yield {
+            "type": "detect",
+            "count": 2,
+            "items_meta": [
+                {"label": "shirt", "crop_base64": "Y3JvcDE=", "crop_mime": "image/png"},
+                {"label": "pants", "crop_base64": "Y3JvcDI=", "crop_mime": "image/png"},
+            ],
+        }
+        await continue_after_detect.wait()
+        yield {
+            "type": "item",
+            "index": 0,
+            "image_index": 0,
+            "analysis": {
+                "title": "Black Graphic Tee",
+                "category": "top",
+                "sub_category": "t-shirt",
+                "gender": "",
+                "dress_code": "",
+                "fit": "invalid_fit_value",
+                "colors": [{"name": "black"}],
+            },
+        }
+        yield {
+            "type": "item",
+            "index": 1,
+            "image_index": 1,
+            "analysis": {
+                "title": "Olive Cargo Pants",
+                "category": "bottom",
+                "sub_category": "cargo pants",
+                "price_cents": "3900",
+                "colors": [{"name": "olive"}],
+            },
+        }
+        yield {"type": "done", "count": 2}
+        pipeline_finished.set()
+
+    mock_vision.analyze_outfits_stream = mock_streamer
+
+    saved_calls = []
+
+    async def fake_save(u, item_in):
+        saved_calls.append(item_in)
+        return {
+            "id": f"saved-{len(saved_calls)}",
+            "title": item_in.title,
+            "category": item_in.category,
+            "clip_embedding": [0.1] * 10,
+        }
+
+    # Item 1 returns None; item 2 returns a soft metadata lookalike while client is disconnected
+    dup_side_effect = [
+        None,
+        {"id": "existing-1", "title": "Old Cargo Pants", "match_reason": "metadata_match"},
+    ]
+
+    with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
+         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
+         patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, side_effect=dup_side_effect), \
+         patch("app.api.v1.closet.items.save_closet_item_document", side_effect=fake_save):
+
+        resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
+        gen = resp.body_iterator
+        first_chunk = await gen.__anext__()
+        first_frame = json.loads(first_chunk.decode("utf-8").strip())
+        assert first_frame["type"] == "detect"
+
+        # Simulate browser/Firefox dropping the HTTP stream mid-flight
+        await gen.aclose()
+        # Allow the background pipeline task to proceed after disconnect
+        await asyncio.sleep(0)
+        continue_after_detect.set()
+        await asyncio.wait_for(pipeline_finished.wait(), timeout=2.0)
+        # Drain any active tracked tasks
+        for t in list(closet_common._active_background_tasks):
+            if not t.done():
+                await asyncio.wait_for(t, timeout=2.0)
+
+        assert len(saved_calls) == 2
+        assert saved_calls[0].title == "Black Graphic Tee"
+        assert saved_calls[0].gender is None
+        assert saved_calls[0].fit is None
+        assert saved_calls[0].source_sha256 == "sha-photo-0"
+        assert saved_calls[0].source_filename == "shirt.jpg"
+        assert saved_calls[0].in_suitcase is True
+        assert saved_calls[0].is_duplicate is False
+
+        assert saved_calls[1].title == "Olive Cargo Pants"
+        assert saved_calls[1].price_cents == 3900
+        assert saved_calls[1].source_sha256 == "sha-photo-1"
+        assert saved_calls[1].in_suitcase is True
+        assert saved_calls[1].is_duplicate is True
+
+
+@pytest.mark.anyio
+async def test_analyze_auto_save_skips_exact_duplicate_even_after_disconnect():
+    """Exact byte/hash duplicates remain skipped after client disconnect."""
+    import asyncio
+    import json
+    from app.api.v1.closet import common as closet_common
+
+    user = _dummy_user()
+    payload = AnalyzeIn(images_base64=["aW1nMQ=="], auto_save=True)
+    mock_request = MagicMock(spec=Request)
+    mock_request.headers = {"accept": "application/x-ndjson"}
+
+    continue_after_detect = asyncio.Event()
+    pipeline_finished = asyncio.Event()
+    mock_vision = MagicMock()
+
+    async def mock_streamer(*args, **kwargs):
+        yield {"type": "detect", "count": 1, "items_meta": [{"label": "shirt", "crop_base64": "Y3JvcA==", "crop_mime": "image/png"}]}
+        await continue_after_detect.wait()
+        yield {"type": "item", "index": 0, "image_index": 0, "analysis": {"title": "Exact Dup Tee", "category": "top"}}
+        yield {"type": "done", "count": 1}
+        pipeline_finished.set()
+
+    mock_vision.analyze_outfits_stream = mock_streamer
+
+    with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
+         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
+         patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value={"id": "existing-1", "title": "Exact Dup Tee", "match_reason": "visual_hash_exact"}), \
+         patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock) as mock_save:
+
+        resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
+        gen = resp.body_iterator
+        first_chunk = await gen.__anext__()
+        assert json.loads(first_chunk.decode("utf-8").strip())["type"] == "detect"
+        await gen.aclose()
+        await asyncio.sleep(0)
+        continue_after_detect.set()
+        await asyncio.wait_for(pipeline_finished.wait(), timeout=2.0)
+        for t in list(closet_common._active_background_tasks):
+            if not t.done():
+                await asyncio.wait_for(t, timeout=2.0)
+
+        assert mock_save.call_count == 0
