@@ -4743,7 +4743,7 @@ export function createRealisticHeadwearGeometry({
   const isBeanieCuffed = kind === 'beanie' && !isKippah;
 
   // Measured skull & brow anchors (kept strictly above avatar eyes: F >= 1.59, M >= 1.685)
-  const cz = isMale ? (kind === 'baseball_cap' ? 0.0185 : 0.019) : (kind === 'baseball_cap' ? 0.044 : 0.045);
+  const cz = isMale ? (kind === 'baseball_cap' ? 0.020 : 0.019) : (kind === 'baseball_cap' ? 0.045 : 0.045);
   const yBrim = isKippah
     ? (isMale ? 1.75 : 1.655)
     : kind === 'beanie'
@@ -4752,14 +4752,14 @@ export function createRealisticHeadwearGeometry({
         ? (isMale ? 1.693 : 1.607)
         : (isMale ? 1.705 : 1.615);
   const off = clamp(Number.isFinite(layerOffset) ? layerOffset * 0.55 : 0.008, 0.004, 0.020);
-  const capOff = kind === 'baseball_cap' ? clamp(off * 0.45, 0.002, 0.0055) : clamp(off, 0.004, 0.011);
+  const capOff = kind === 'baseball_cap' ? clamp(off * 0.30, 0.0018, 0.0032) : clamp(off, 0.004, 0.011);
   const rxBase = kind === 'baseball_cap'
-    ? (isMale ? 0.080 : 0.0775) + capOff
+    ? (isMale ? 0.0815 : 0.0785) + capOff
     : isKippah
       ? (isMale ? 0.0835 : 0.081) + capOff
       : (isMale ? 0.090 : 0.088) + off;
   const rzBase = kind === 'baseball_cap'
-    ? (isMale ? 0.1085 : 0.102) + capOff
+    ? (isMale ? 0.1070 : 0.1000) + capOff
     : isKippah
       ? (isMale ? 0.104 : 0.098) + capOff
       : (isMale ? 0.112 : 0.105) + off;
@@ -4946,10 +4946,10 @@ export function createRealisticHeadwearGeometry({
       let radialScaleX = v === 1 ? 0 : Math.cos(v * Math.PI * 0.5);
       let radialScaleZ = radialScaleX;
       if (kind === 'baseball_cap') {
-        // Structured front buckram & oval skull contour: keep temples slim while clearing front forehead curls
-        radialScaleX = v === 1 ? 0 : (1 - 0.08 * v) * Math.pow(Math.cos(v * Math.PI * 0.5), 0.96);
-        radialScaleZ = v === 1 ? 0 : Math.pow(Math.cos(v * Math.PI * 0.5), 0.80);
-        domeH = Math.pow(Math.sin(v * Math.PI * 0.5), 0.86) * crownH;
+        // Tailored oval skull fit wrapping occiput cleanly without pinching upper corners
+        radialScaleX = v === 1 ? 0 : (1 - 0.04 * v) * Math.pow(Math.cos(v * Math.PI * 0.5), 0.80);
+        radialScaleZ = v === 1 ? 0 : Math.pow(Math.cos(v * Math.PI * 0.5), 0.76);
+        domeH = Math.pow(Math.sin(v * Math.PI * 0.5), 0.88) * crownH;
       } else if (kind === 'fedora' || kind === 'cowboy') {
         radialScaleX = v === 1 ? 0 : (v < 0.78 ? (1.0 - v * 0.14) : (1.0 - 0.78 * 0.14) * Math.cos(((v - 0.78) / 0.22) * Math.PI * 0.5));
         radialScaleZ = radialScaleX;
@@ -4970,9 +4970,9 @@ export function createRealisticHeadwearGeometry({
         const theta = -Math.PI + (j / nxCrown) * 2 * Math.PI;
         const sinT = Math.sin(theta);
         const cosT = Math.cos(theta);
-        // C-infinity smooth rim contour for baseball_cap (no tangent kink at +-PI/2)
+        // C-infinity smooth rim contour hugging lower occiput & front brow cleanly
         const yTilt = kind === 'baseball_cap'
-          ? (-0.002 * cosT - 0.007 * cosT * cosT) * (1 - v)
+          ? (-0.002 * cosT - 0.008 * cosT * cosT - 0.003 * Math.max(0, -cosT)) * (1 - v)
           : (kind === 'headscarf' && cosT < 0 ? cosT * 0.032 * (1 - v) : -0.012 * cosT * (1 - v));
         // Pinched longitudinal crease in fedora / cowboy crowns
         let creaseDip = 0;
@@ -4980,8 +4980,15 @@ export function createRealisticHeadwearGeometry({
           const ridgeDip = Math.exp(-Math.pow(sinT / 0.35, 2));
           creaseDip = -0.016 * ridgeDip * smoothstep(0.74, 0.96, v);
         }
-        const x = rx * sinT;
-        const z = cz + rz * cosT;
+        // Gentle strap hug around lower rim (`v < 0.18`) + subtle front brow corner clearance
+        const bandTuck = kind === 'baseball_cap'
+          ? 1 - 0.015 * (1 - smoothstep(0.0, 0.18, v)) * (0.40 + 0.60 * Math.max(0, -cosT))
+          : 1.0;
+        const browCornerClear = (kind === 'baseball_cap' && cosT > 0.15)
+          ? 0.0032 * smoothstep(0.15, 0.85, cosT) * (1 - smoothstep(0.0, 0.35, v))
+          : 0;
+        const x = (rx + browCornerClear) * bandTuck * sinT;
+        const z = cz + (rz + browCornerClear) * bandTuck * cosT;
         const y = yBaseStart + domeH + yTilt + creaseDip;
         verts.push(x, y, z);
         deformWeights.push(0.0);
@@ -5024,8 +5031,10 @@ export function createRealisticHeadwearGeometry({
           const theta = -Math.PI + (j / nxBand) * 2 * Math.PI;
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
-          const yRimTilt = -0.002 * cosT - 0.007 * cosT * cosT;
-          verts.push(rxBase * scaleR * sinT, yBaseStart + yRimTilt + lipLift, cz + rzBase * scaleR * cosT);
+          const yRimTilt = -0.002 * cosT - 0.008 * cosT * cosT - 0.003 * Math.max(0, -cosT);
+          const rimTuck = 1 - 0.015 * (0.40 + 0.60 * Math.max(0, -cosT));
+          const rimBrowClear = cosT > 0.15 ? 0.0032 * smoothstep(0.15, 0.85, cosT) : 0;
+          verts.push((rxBase + rimBrowClear) * scaleR * rimTuck * sinT, yBaseStart + yRimTilt + lipLift, cz + (rzBase + rimBrowClear) * scaleR * rimTuck * cosT);
           deformWeights.push(0.0);
           uvs.push(clamp(0.5 + 0.12 * sinT, 0.35, 0.65), 0.86);
         }
@@ -5040,7 +5049,7 @@ export function createRealisticHeadwearGeometry({
 
       const visorStartIdx = verts.length / 3;
       const nxV = 28;
-      const visorLen = isMale ? 0.072 : 0.068;
+      const visorLen = isMale ? 0.066 : 0.062;
       const thetaMax = 0.34 * Math.PI;
       // Profile stations around visor thickness loop: [radialFrac, surfaceSide (+1 top, 0 tip, -1 bot), vUv]
       const visorStations = [
@@ -5059,21 +5068,22 @@ export function createRealisticHeadwearGeometry({
       for (let i = 0; i < visorStations.length; i++) {
         const [radFrac, sideY, vUv] = visorStations[i];
         const vExt = Math.max(0, radFrac);
-        // Root (radFrac <= 0) tucks 1.5% inward behind outer crown panel so crown stitches DOWN onto visor
-        const tuckScale = radFrac < 0 ? (1 + radFrac * 0.85) : (radFrac === 0 ? 0.986 : 1.0);
+        const tuckScale = radFrac < 0 ? (1 + radFrac * 0.72) : 1.0;
         for (let j = 0; j <= nxV; j++) {
           const u = j / nxV;
           const theta = -thetaMax + u * (2 * thetaMax);
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
           const edgeFade = Math.sin(u * Math.PI); // strictly 0 at both temple corners
-          const yRoot = yBrim - 0.002 * cosT - 0.007 * cosT * cosT;
+          const yRoot = yBrim - 0.002 * cosT - 0.008 * cosT * cosT;
+          const rootTuck = 1 - 0.015 * 0.40;
+          const rootBrowClear = cosT > 0.15 ? 0.0032 * smoothstep(0.15, 0.85, cosT) : 0;
           const extendR = vExt * visorLen * Math.pow(edgeFade, 1.25);
           const archDrop = vExt * edgeFade * (0.011 + 0.004 * (1 - edgeFade));
           const halfThick = 0.0014 * edgeFade * (1 - 0.20 * vExt);
           const tuckLift = radFrac < 0 ? 0.0042 * edgeFade : (radFrac === 0 && sideY > 0 ? 0.0012 * edgeFade : 0);
-          const x = (rxBase * tuckScale + extendR * 0.09) * sinT;
-          const z = cz + (rzBase * tuckScale + extendR) * cosT;
+          const x = ((rxBase + rootBrowClear) * rootTuck * tuckScale + extendR * 0.09) * sinT;
+          const z = cz + ((rzBase + rootBrowClear) * rootTuck * tuckScale + extendR) * cosT;
           const y = yRoot - archDrop + sideY * halfThick + tuckLift;
           verts.push(x, y, z);
           deformWeights.push(0.0);

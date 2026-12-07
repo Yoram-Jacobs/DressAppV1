@@ -340,13 +340,13 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       shellMask: maleOverheadCapMask,
       aspect: 60 / 68,
     });
-    expect(maleCap.boundingBox.max.x - maleCap.boundingBox.min.x).toBeLessThan(0.178); // snug skull width (not sphere-ballooned)
-    expect(maleCap.boundingBox.min.y).toBeGreaterThan(1.668); // keeps brow & temples free of drooping side flaps
+    expect(maleCap.boundingBox.max.x - maleCap.boundingBox.min.x).toBeLessThan(0.175); // snug skull width (not sphere-ballooned)
+    expect(maleCap.boundingBox.min.y).toBeGreaterThan(1.665); // keeps brow & temples free of drooping side flaps
     // Temple seam check: lateral brim ends taper to zero drop without vertical cliff
     const capPos = maleCap.getAttribute('position');
     for (let i = 0; i < capPos.count; i++) {
       if (Math.abs(capPos.getX(i)) > 0.068 && capPos.getZ(i) > 0.04) {
-        expect(capPos.getY(i)).toBeGreaterThan(1.682);
+        expect(capPos.getY(i)).toBeGreaterThan(1.678);
       }
     }
     expect(maleCap.groups[0].count).toBeGreaterThan(0);
