@@ -7,9 +7,13 @@ import { isMaleGender } from '@/lib/gender';
 import DynamicAvatar, { getFullAvatarAnatomy } from './DynamicAvatar';
 import {
   FittedGarmentLayer,
+  FittedHeadwearOverlay,
   resolveOnboardingAvatarFit,
 } from './AvatarViewer2D';
 import { isClosedOuterwear } from '@/lib/closetGarmentFitter';
+import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import { closetStore } from '@/lib/closetStore';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
 /**
  * Normalizes an outfit piece to get its transparent studio image URL.
@@ -100,6 +104,12 @@ export default function OutfitPiecePreview({
   shapeParams,
   hair,
   showAvatar = true,
+  weather = null,
+  occasion = 'daily',
+  location = null,
+  closetItems = null,
+  onReplaceItem = null,
+  showAestheticNotice = true,
 }) {
   // User profile resolution with instant local fallback
   const { user } = useAuth?.() || {};
@@ -223,6 +233,32 @@ export default function OutfitPiecePreview({
   }, [rawMeasurements, effectiveSex]);
 
   const hasDress = Boolean(slots.dress);
+  const aestheticEval = useMemo(() => {
+    const slotList = [
+      slots.outerwear,
+      slots.top,
+      slots.dress,
+      slots.bottom,
+      slots.shoes,
+      slots.belt,
+      slots.bag,
+      slots.headwear,
+      ...(slots.others || []),
+    ].filter(Boolean);
+    const computed = evaluateOutfitAestheticsClient(slotList, {
+      userProfile: effectiveProfile || { sex: effectiveSex },
+      weather: weather || outfit?.weather || null,
+      occasion: occasion || outfit?.occasion || 'daily',
+      location: location || null,
+      closetItems: closetItems || closetStore.getSnapshot?.().items || [],
+    });
+    const serverGap = outfit?.aesthetic_evaluation?.wardrobe_gap_note || null;
+    if (serverGap && !computed.wardrobe_gap_note) {
+      return { ...computed, wardrobe_gap_note: serverGap };
+    }
+    return computed;
+  }, [slots, effectiveProfile, effectiveSex, weather, occasion, location, closetItems, outfit]);
+  const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
   const totalPlaced =
     (slots.headwear ? 1 : 0) +
     (slots.outerwear ? 1 : 0) +
@@ -336,6 +372,8 @@ export default function OutfitPiecePreview({
             avatarFit={resolveOnboardingAvatarFit(slots.dress)}
             liveAnatomy={liveAnatomy}
             roleKey="dress"
+            hasOuterwear={Boolean(slots.outerwear)}
+            tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.dress.id || slots.dress.closet_item_id))}
             onClick={
               onItemClick && (slots.dress.id || slots.dress.closet_item_id)
@@ -351,13 +389,15 @@ export default function OutfitPiecePreview({
         )}
 
         {/* Top (Shirts, Tees, Blouses, Sweaters) -> zIndex 20 */}
-        {slots.top && !hasDress && !isClosedOuterwear(slots.outerwear) && (
+        {slots.top && !hasDress && (!isClosedOuterwear(slots.outerwear) || Boolean(tightOverLooseConflict)) && (
           <FittedGarmentLayer
             key={`preview-top-${slots.top.id || slots.top.imageUrl}`}
             garment={slots.top}
             avatarFit={resolveOnboardingAvatarFit(slots.top)}
             liveAnatomy={liveAnatomy}
             roleKey="top"
+            hasOuterwear={Boolean(slots.outerwear)}
+            tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.top.id || slots.top.closet_item_id))}
             onClick={
               onItemClick && (slots.top.id || slots.top.closet_item_id)
@@ -396,6 +436,7 @@ export default function OutfitPiecePreview({
             avatarFit={resolveOnboardingAvatarFit(slots.outerwear)}
             liveAnatomy={liveAnatomy}
             roleKey="outerwear"
+            tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.outerwear.id || slots.outerwear.closet_item_id))}
             onClick={
               onItemClick && (slots.outerwear.id || slots.outerwear.closet_item_id)
@@ -428,18 +469,14 @@ export default function OutfitPiecePreview({
 
         {/* Headwear -> zIndex 50 */}
         {slots.headwear && (
-          <div
-            className="absolute top-[3.5%] left-1/2 -translate-x-1/2 w-[34%] aspect-square pointer-events-none flex items-center justify-center"
-            style={{ zIndex: 50 }}
+          <FittedHeadwearOverlay
+            garment={slots.headwear}
+            liveAnatomy={liveAnatomy}
+            alt={slots.headwear.title || slots.headwear.name || ''}
             title={slots.headwear.title || slots.headwear.name}
-          >
-            <img
-              src={slots.headwear.imageUrl}
-              alt=""
-              loading="lazy"
-              className="w-full h-full object-contain object-bottom filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.12)] transition-transform duration-200"
-            />
-          </div>
+            zIndexClass="z-[50]"
+            filterClassName="filter drop-shadow-[0_4px_6px_rgba(0,0,0,0.12)] transition-transform duration-200"
+          />
         )}
 
         {/* Fallback for unclassified single items */}
@@ -458,6 +495,15 @@ export default function OutfitPiecePreview({
         )}
 
       </div>
+      {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
+        <div className="absolute bottom-2 start-2 end-2 z-[60] pointer-events-auto">
+          <OutfitAestheticNotice
+            evaluation={aestheticEval}
+            compact={true}
+            onReplaceItem={onReplaceItem}
+          />
+        </div>
+      )}
     </div>
   );
 }

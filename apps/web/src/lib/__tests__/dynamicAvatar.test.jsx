@@ -5,7 +5,13 @@ import DynamicAvatar, {
   computeMorphInfluences,
   resolveHairProperties,
   getDefaultAvatarHair,
+  getFullAvatarAnatomy,
 } from '@/components/DynamicAvatar';
+import {
+  classifyHeadwear2D,
+  analyzeHeadwearContour,
+  fitHeadwearForAvatar2D,
+} from '@/lib/closetGarmentFitter';
 import { useProfileForm } from '@/components/profile/useProfileForm';
 import { renderHook, act } from '@testing-library/react';
 import AvatarViewer from '@/components/AvatarViewer';
@@ -356,5 +362,62 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(screen.getByTestId('outfit-piece-preview')).toBeInTheDocument();
     expect(container.querySelector('[data-testid="dynamic-3d-avatar"]')).toBeInTheDocument();
     expect(container.querySelectorAll('svg path').length).toBe(0);
+  });
+
+  test('2D headwear fitter proportionally sizes caps to avatar skull, straightens tilt, and foreshortens overhead visors above eyes', () => {
+    expect(classifyHeadwear2D({ title: 'Black BE THERE Baseball Cap', sub_category: 'caps' })).toBe('baseball_cap');
+    expect(classifyHeadwear2D({ title: 'Straw Panama Fedora Hat' })).toBe('fedora');
+    expect(classifyHeadwear2D({ title: 'Knit Winter Beanie' })).toBe('beanie');
+    expect(classifyHeadwear2D({ title: 'French Wool Beret' })).toBe('beret');
+
+    // Synthetic overhead baseball cap contour tilted +12 deg with downward visor bill
+    const w = 100;
+    const h = 116;
+    const alpha = new Uint8ClampedArray(w * h);
+    for (let y = 6; y < h - 4; y++) {
+      const f = (y - 6) / (h - 10);
+      const tiltShift = (f - 0.5) * 18; // ~12 deg roll tilt
+      const halfSpan = f < 0.56
+        ? 40 * Math.sin(Math.min(1, f / 0.45) * Math.PI * 0.55 + 0.35)
+        : 38 * Math.max(0.18, 1 - ((f - 0.56) / 0.44) * 0.72);
+      const cx = 50 + tiltShift;
+      const x0 = Math.max(0, Math.round(cx - halfSpan));
+      const x1 = Math.min(w - 1, Math.round(cx + halfSpan));
+      for (let x = x0; x <= x1; x++) {
+        alpha[y * w + x] = 255;
+      }
+    }
+    const analysis = analyzeHeadwearContour(alpha, w, h, 'baseball_cap');
+    expect(analysis.isSegmented).toBe(true);
+    expect(Math.abs(analysis.rollDeg)).toBeGreaterThan(6);
+    expect(analysis.hasDownwardVisor).toBe(true);
+    expect(analysis.seamRatio).toBeGreaterThan(0.42);
+    expect(analysis.seamRatio).toBeLessThan(0.70);
+
+    // Proportional box over male avatar anatomy (178cm): width <= 21% (skull-fitted), bottom above eyes (~15.33%)
+    const maleAnatomy = getFullAvatarAnatomy({ height: 178, gender: 'male' });
+    const fitted = fitHeadwearForAvatar2D({ title: 'Black Baseball Cap', url: 'https://example.com/cap.png' }, null, maleAnatomy);
+    expect(parseFloat(fitted.box.widthPct)).toBeLessThan(21);
+    expect(parseFloat(fitted.box.widthPct)).toBeGreaterThan(15);
+    const botPct = parseFloat(fitted.box.topPct) + parseFloat(fitted.box.heightPct);
+    expect(botPct).toBeLessThan(15.0);
+
+    // Rendered OutfitPiecePreview headwear overlay must also stay skull-sized (never 32-34%)
+    const { container } = render(
+      <OutfitPiecePreview
+        gender="male"
+        outfitItems={{
+          headwear_0: {
+            id: 'hw-cap-1',
+            name: 'BE THERE Black Cap',
+            role: 'headwear',
+            clean_image_url: 'https://example.com/be-there-cap.png',
+          },
+        }}
+      />
+    );
+    const hwEl = container.querySelector('[data-testid="fitted-headwear-overlay"]');
+    expect(hwEl).toBeTruthy();
+    expect(parseFloat(hwEl.style.width)).toBeLessThan(21);
   });
 });

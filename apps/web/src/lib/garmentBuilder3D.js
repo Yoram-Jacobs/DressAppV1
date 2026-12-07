@@ -4687,8 +4687,9 @@ export function createRealisticHeadwearGeometry({
   const fullText = `${identityText} ${garment?.caption || ''}`.toLowerCase();
   const cutText = identityText.trim() ? identityText : fullText;
 
-  // Infer hat brim flare from photo cutout when unlabeled
+  // Infer hat brim flare & overhead crown-to-visor UV seam from photo cutout
   let maskBrimRatio = 1.0;
+  let vCapSeam = 0.28;
   if (Array.isArray(shellMask?.runsByRow) && shellMask.runsByRow.length >= 6) {
     const runs = shellMask.runsByRow;
     let jTop = 0;
@@ -4702,8 +4703,26 @@ export function createRealisticHeadwearGeometry({
         return rs.length ? Math.max(...rs.map((r) => r[1])) - Math.min(...rs.map((r) => r[0])) : 0;
       };
       const midW = spanAt(jTop + Math.floor(h * 0.40));
-      const botW = spanAt(jTop + Math.floor(h * 0.82));
+      const botW = spanAt(jTop + Math.floor(h * 0.84));
       if (midW > 0) maskBrimRatio = botW / midW;
+
+      // Overhead cap cutouts narrow cleanly along the lower visor bill -> lift crown UV root
+      let peakW = 0;
+      let peakJ = jTop + Math.floor(h * 0.42);
+      for (let j = jTop + Math.floor(h * 0.30); j <= jTop + Math.floor(h * 0.65); j++) {
+        const wj = spanAt(j);
+        if (wj > peakW) {
+          peakW = wj;
+          peakJ = j;
+        }
+      }
+      if (peakW > 0 && aspect < 1.15 && botW < peakW * 0.86) {
+        let seamJ = peakJ;
+        for (let j = peakJ; j <= jTop + Math.floor(h * 0.66); j++) {
+          if (spanAt(j) >= peakW * 0.90) seamJ = j;
+        }
+        vCapSeam = clamp(1 - (seamJ - jTop) / h, 0.32, 0.48);
+      }
     }
   }
 
@@ -4731,8 +4750,13 @@ export function createRealisticHeadwearGeometry({
       ? (isMale ? 1.698 : 1.608)
       : (isMale ? 1.705 : 1.615);
   const off = clamp(Number.isFinite(layerOffset) ? layerOffset * 0.55 : 0.008, 0.004, 0.020);
-  const rxBase = (isMale ? 0.090 : 0.088) + off;
-  const rzBase = (isMale ? 0.112 : 0.105) + off;
+  const capOff = clamp(off, 0.004, 0.011);
+  const rxBase = (kind === 'baseball_cap' || isKippah)
+    ? (isMale ? 0.0835 : 0.081) + capOff
+    : (isMale ? 0.090 : 0.088) + off;
+  const rzBase = (kind === 'baseball_cap' || isKippah)
+    ? (isMale ? 0.104 : 0.098) + capOff
+    : (isMale ? 0.112 : 0.105) + off;
 
   const verts = [];
   const uvs = [];
@@ -4906,7 +4930,7 @@ export function createRealisticHeadwearGeometry({
       isKippah ? 0.036 :
       kind === 'beanie' ? 0.114 :
       kind === 'cowboy' ? 0.112 :
-      kind === 'fedora' ? 0.098 : 0.095;
+      kind === 'fedora' ? 0.098 : 0.105;
     const yBaseStart = kind === 'headscarf' ? (yBrim - 0.055) : yBrim;
 
     for (let i = 0; i <= nyCrown; i++) {
@@ -4942,9 +4966,11 @@ export function createRealisticHeadwearGeometry({
         const y = yBaseStart + domeH + yTilt + creaseDip;
         verts.push(x, y, z);
         deformWeights.push(0.0);
-        const vTex = (kind === 'baseball_cap' || kind === 'fedora' || kind === 'cowboy')
-          ? clamp(0.28 + v * 0.64, 0.04, 0.96)
-          : clamp(0.10 + v * 0.84, 0.04, 0.96);
+        const vTex = kind === 'baseball_cap'
+          ? clamp(vCapSeam + v * (0.94 - vCapSeam), 0.04, 0.96)
+          : (kind === 'fedora' || kind === 'cowboy')
+            ? clamp(0.28 + v * 0.64, 0.04, 0.96)
+            : clamp(0.10 + v * 0.84, 0.04, 0.96);
         uvs.push(clamp(0.5 + 0.40 * sinT, 0.04, 0.96), vTex);
       }
     }
@@ -4976,12 +5002,12 @@ export function createRealisticHeadwearGeometry({
           const cosT = Math.cos(theta);
           const archDrop = 0.016 * (1 - cosT);
           const extendR = v * visorLen * Math.pow(Math.max(0.2, cosT), 0.75);
-          const x = (rxBase + extendR * 0.72) * sinT;
+          const x = (rxBase + extendR * 0.14) * sinT;
           const z = cz + (rzBase + extendR) * cosT;
           const y = yBrim - 0.012 * cosT - v * (0.014 + archDrop);
           verts.push(x, y, z);
           deformWeights.push(0.0);
-          uvs.push(clamp(0.22 + u * 0.56, 0.04, 0.96), clamp(0.26 - v * 0.20, 0.04, 0.96));
+          uvs.push(clamp(0.22 + u * 0.56, 0.04, 0.96), clamp((vCapSeam - 0.02) * (1 - v * 0.82), 0.04, 0.96));
         }
       }
       for (let i = 0; i < nyV; i++) {

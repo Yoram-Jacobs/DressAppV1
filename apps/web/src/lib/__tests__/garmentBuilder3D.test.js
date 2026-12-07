@@ -319,6 +319,30 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(cap.userData.hatKind).toBe('baseball_cap');
     expect(cap.boundingBox.max.z).toBeGreaterThan(0.20); // anterior visor projects clear forward
     expect(cap.boundingBox.min.y).toBeGreaterThan(1.57); // sits strictly above female eyes (~1.568)
+    const maleOverheadCapMask = makeSyntheticMask({
+      nx: 60,
+      ny: 68,
+      runsAtFrac: (f, nx) => {
+        if (f < 0.06 || f > 0.94) return [];
+        if (f < 0.56) {
+          const r = 0.38 * Math.sin(Math.min(1, (f - 0.06) / 0.45) * Math.PI * 0.55 + 0.35);
+          return [[nx * (0.5 - r), nx * (0.5 + r)]];
+        }
+        // Downward U-shaped tapered visor bill
+        const taper = 1 - ((f - 0.56) / 0.38) * 0.72;
+        const r = 0.34 * taper;
+        return [[nx * (0.5 - r), nx * (0.5 + r)]];
+      },
+    });
+    const maleCap = createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: 'Black Baseball Cap',
+      shellMask: maleOverheadCapMask,
+      aspect: 60 / 68,
+    });
+    expect(maleCap.boundingBox.max.x - maleCap.boundingBox.min.x).toBeLessThan(0.195); // snug skull width (not mushrooming)
+    const uvAttr = maleCap.getAttribute('uv');
+    expect(uvAttr.getY(0)).toBeGreaterThan(0.32); // overhead flat-lay cap lifts crown UV root past visor bill
 
     expect(fedora.userData.hatKind).toBe('fedora');
     expect(fedora.boundingBox.max.x - fedora.boundingBox.min.x).toBeGreaterThan(0.32); // wide sun brim

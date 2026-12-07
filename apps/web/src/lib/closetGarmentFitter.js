@@ -2716,3 +2716,547 @@ export function extractBodyPhotoAnatomy(
   return photoAnatomy;
 }
 
+// ─── 2D Headwear Classification, Orientation & Anatomical Skull Fitting ───
+
+const fittedHeadwear2DCache = new Map();
+
+const RE_HW_HEADSCARF = /(?:^|[^\p{L}\p{N}])(?:head\s*scarf|headscarf|hair\s*scarf|head\s*wrap|headwrap|turban|hijab|tichel|mitpachat|[הו]?(?:מטפחת|טורבן|טיכל|חיג['’]?אב|כיסוי\s*ראש))(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_KIPPAH = /(?:^|[^\p{L}\p{N}])(?:kippah|yarmulke|kippa|[הו]?כיפה)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BERET = /(?:^|[^\p{L}\p{N}])(?:beret|boina|béret|[הו]?ברט)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BEANIE = /(?:^|[^\p{L}\p{N}])(?:beanies?|skullcaps?|toques?|tuques?|watch\s*caps?|knit\s*caps?|pom\s*hats?|bobble\s*hats?|כובע\s*צמר|כובע\s*גרב)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_COWBOY = /(?:^|[^\p{L}\p{N}])(?:cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|קאובוי)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_FLAT_CAP = /(?:^|[^\p{L}\p{N}])(?:flat\s*cap|newsboy|gatsby|cabbie|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|קסקט)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BRIMMED = /(?:^|[^\p{L}\p{N}])(?:fedoras?|trilby|panama|bowler|derby|boater|bucket|sun\s*hat|sunhat|straw\s*hat|floppy|beach\s*hat|cloche|sombrero|פדורה|מגבעת|קלוש|כובע\s*(?:שמש|קש|טמבל))(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_BASEBALL_CAP = /(?:^|[^\p{L}\p{N}])(?:baseball|snapback|trucker|dad\s*hat|strapback|fitted\s*cap|visor|sports?\s*cap|tennis\s*cap|running\s*cap|golf\s*cap|caps?|כובע\s*מצחייה|מצחייה)(?=$|[^\p{L}\p{N}])/iu;
+
+const HEADWEAR_SPEC = {
+  baseball_cap: { wFactor: 1.14, topFrac: -0.21, maxBotFrac: 0.365, targetCrownFrac: 0.42 },
+  flat_cap:     { wFactor: 1.10, topFrac: -0.17, maxBotFrac: 0.35,  targetCrownFrac: 0.38 },
+  beanie:       { wFactor: 1.07, topFrac: -0.22, maxBotFrac: 0.28,  targetCrownFrac: 0.46 },
+  kippah:       { wFactor: 0.66, topFrac: -0.12, maxBotFrac: 0.10,  targetCrownFrac: 0.22 },
+  beret:        { wFactor: 1.24, topFrac: -0.20, maxBotFrac: 0.25,  targetCrownFrac: 0.42 },
+  fedora:       { wFactor: 1.54, topFrac: -0.23, maxBotFrac: 0.31,  targetCrownFrac: 0.46 },
+  cowboy:       { wFactor: 1.66, topFrac: -0.27, maxBotFrac: 0.31,  targetCrownFrac: 0.50 },
+  headscarf:    { wFactor: 1.26, topFrac: -0.14, maxBotFrac: 0.62,  targetCrownFrac: 0.72 },
+};
+
+/**
+ * Classifies a headwear catalog item into its anatomical 2D fitting style.
+ * @param {object|string} garment
+ * @returns {string}
+ */
+export function classifyHeadwear2D(garment = {}) {
+  const text = typeof garment === 'string'
+    ? garment
+    : `${garment?.sub_category || ''} ${garment?.item_type || ''} ${garment?.title || ''} ${garment?.name || ''} ${garment?.caption || ''}`.toLowerCase();
+  if (RE_HW_HEADSCARF.test(text)) return 'headscarf';
+  if (RE_HW_KIPPAH.test(text)) return 'kippah';
+  if (RE_HW_BERET.test(text)) return 'beret';
+  if (RE_HW_BEANIE.test(text)) return 'beanie';
+  if (RE_HW_COWBOY.test(text)) return 'cowboy';
+  if (RE_HW_FLAT_CAP.test(text)) return 'flat_cap';
+  if (RE_HW_BRIMMED.test(text)) return 'fedora';
+  if (RE_HW_BASEBALL_CAP.test(text)) return 'baseball_cap';
+  return 'baseball_cap';
+}
+
+function scanAlphaSpans(alpha, w, h, threshold = 45) {
+  const left = new Int32Array(h).fill(-1);
+  const right = new Int32Array(h).fill(-1);
+  const width = new Float32Array(h);
+  const midX = new Float32Array(h);
+  let opaqueCount = 0;
+  let maxW = 0;
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    let l = -1;
+    let r = -1;
+    for (let x = 0; x < w; x++) {
+      if (alpha[rowOff + x] > threshold) {
+        opaqueCount++;
+        if (l < 0) l = x;
+        r = x;
+      }
+    }
+    if (l >= 0) {
+      left[y] = l;
+      right[y] = r;
+      const rw = r - l + 1;
+      width[y] = rw;
+      midX[y] = 0.5 * (l + r);
+      if (rw > maxW) maxW = rw;
+    }
+  }
+  return { left, right, width, midX, opaqueCount, maxW };
+}
+
+/**
+ * Analyzes a cropped headwear alpha mask to detect:
+ *  - whether it is a clean cutout (`isSegmented`) vs opaque rectangle
+ *  - unintentional in-plane tilt (`rollDeg`) to straighten upright hats
+ *  - crown-to-visor seam (`ySeam`, `hasDownwardVisor`) when overhead flat-lay caps
+ *    point their bill downward across what would become the avatar's eyes/face.
+ */
+export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
+  if (!alpha || w < 8 || h < 8) {
+    return {
+      isSegmented: false,
+      rollDeg: 0,
+      hasDownwardVisor: false,
+      ySeam: h,
+      seamRatio: 1,
+      isSideProfile: w > h * 1.28,
+      maxW: w,
+    };
+  }
+
+  const spans = scanAlphaSpans(alpha, w, h, 45);
+  const fillRatio = spans.opaqueCount / Math.max(1, w * h);
+  const isSegmented = fillRatio < 0.92;
+  const maxW = Math.max(1, spans.maxW);
+  const isSideProfile = w > h * 1.28;
+
+  // Estimate unintentional roll tilt from vertical centerlines of upper/mid crown
+  let rollDeg = 0;
+  if (isSegmented && !isSideProfile && kind !== 'beret' && kind !== 'headscarf') {
+    const y0 = Math.floor(h * 0.16);
+    const y1 = Math.floor(h * 0.58);
+    let sw = 0;
+    let sy = 0;
+    let sx = 0;
+    let syy = 0;
+    let syx = 0;
+    let count = 0;
+    for (let y = y0; y <= y1; y++) {
+      if (spans.width[y] >= maxW * 0.42) {
+        const wt = spans.width[y];
+        const mx = spans.midX[y];
+        sw += wt;
+        sy += wt * y;
+        sx += wt * mx;
+        syy += wt * y * y;
+        syx += wt * y * mx;
+        count++;
+      }
+    }
+    if (count >= 6 && sw > 0) {
+      const meanY = sy / sw;
+      const meanX = sx / sw;
+      const denom = syy - sw * meanY * meanY;
+      if (denom > 1e-3) {
+        const slopeDxDy = (syx - sw * meanY * meanX) / denom;
+        const deg = (Math.atan(slopeDxDy) * 180) / Math.PI;
+        // Only straighten meaningful tilted photos and avoid over-rotating asymmetric brims
+        if (Math.abs(deg) >= 3.5 && Math.abs(deg) <= 36) {
+          rollDeg = deg;
+        }
+      }
+    }
+  }
+
+  // Detect overhead flat-lay caps whose curved visor points downward (`ySeam..h-1`)
+  let hasDownwardVisor = false;
+  let ySeam = h - 1;
+  if (
+    isSegmented &&
+    !isSideProfile &&
+    (kind === 'baseball_cap' || kind === 'flat_cap') &&
+    h / maxW >= 0.78
+  ) {
+    const searchStart = Math.max(2, Math.floor(h * 0.34));
+    const searchEnd = Math.min(h - 3, Math.floor(h * 0.68));
+    // Crown widens to temple band around yMax; lower brow seam is the lowest row staying broad
+    // right before the bill begins narrowing cleanly toward the rounded visor tip.
+    let crownPeakY = searchStart;
+    let crownPeakW = 0;
+    for (let y = searchStart; y <= searchEnd; y++) {
+      if (spans.width[y] > crownPeakW) {
+        crownPeakW = spans.width[y];
+        crownPeakY = y;
+      }
+    }
+    let seamCand = crownPeakY;
+    const minSeamW = crownPeakW * 0.93;
+    for (let y = crownPeakY; y <= searchEnd; y++) {
+      if (spans.width[y] >= minSeamW) {
+        seamCand = y;
+      }
+    }
+    // Refine to local notch or inflection if one exists shortly after crownPeakY
+    let bestDropSeam = seamCand;
+    for (let y = Math.max(Math.floor(h * 0.42), crownPeakY); y <= searchEnd; y++) {
+      const lookAhead = Math.min(h - 1, y + Math.max(3, Math.round(h * 0.08)));
+      if (spans.width[y] >= crownPeakW * 0.88 && spans.width[lookAhead] < spans.width[y] * 0.90) {
+        bestDropSeam = y;
+        break;
+      }
+    }
+    const candidateY = Math.max(Math.floor(h * 0.44), Math.min(Math.floor(h * 0.66), bestDropSeam));
+    const visorFrac = (h - 1 - candidateY) / Math.max(1, h);
+    const wVisorMid = spans.width[Math.min(h - 1, Math.round(candidateY + (h - 1 - candidateY) * 0.55))];
+    const wVisorTip = spans.width[Math.min(h - 1, Math.round(candidateY + (h - 1 - candidateY) * 0.85))];
+    if (visorFrac >= 0.24 && (wVisorMid < maxW * 0.92 || wVisorTip < maxW * 0.72 || h / maxW >= 0.88)) {
+      hasDownwardVisor = true;
+      ySeam = candidateY;
+    }
+  }
+
+  return {
+    isSegmented,
+    rollDeg,
+    hasDownwardVisor,
+    ySeam,
+    seamRatio: ySeam / Math.max(1, h),
+    isSideProfile,
+    maxW,
+    fillRatio,
+  };
+}
+
+function stripWhiteBorderBackdropIfOpaque(data, w, h) {
+  const n = w * h;
+  if (n < 64) return false;
+  let borderCount = 0;
+  let whiteBorderCount = 0;
+  let transparentCount = 0;
+  const isNeutralWhite = (p) => (
+    data[p + 3] > 220 &&
+    data[p] >= 234 &&
+    data[p + 1] >= 234 &&
+    data[p + 2] >= 234 &&
+    Math.max(data[p], data[p + 1], data[p + 2]) - Math.min(data[p], data[p + 1], data[p + 2]) <= 18
+  );
+  for (let x = 0; x < w; x++) {
+    for (const y of [0, h - 1]) {
+      borderCount++;
+      const p = (y * w + x) * 4;
+      if (data[p + 3] < 40) transparentCount++;
+      else if (isNeutralWhite(p)) whiteBorderCount++;
+    }
+  }
+  for (let y = 1; y < h - 1; y++) {
+    for (const x of [0, w - 1]) {
+      borderCount++;
+      const p = (y * w + x) * 4;
+      if (data[p + 3] < 40) transparentCount++;
+      else if (isNeutralWhite(p)) whiteBorderCount++;
+    }
+  }
+  // Only run on non-transparent product photos resting on a bright neutral white backdrop
+  if (transparentCount > borderCount * 0.10 || whiteBorderCount < borderCount * 0.80) {
+    return false;
+  }
+
+  const visited = new Uint8Array(n);
+  const queue = new Int32Array(n);
+  let head = 0;
+  let tail = 0;
+  const tryPush = (idx) => {
+    if (visited[idx]) return;
+    if (!isNeutralWhite(idx * 4)) return;
+    visited[idx] = 1;
+    queue[tail++] = idx;
+  };
+  for (let x = 0; x < w; x++) {
+    tryPush(x);
+    tryPush((h - 1) * w + x);
+  }
+  for (let y = 1; y < h - 1; y++) {
+    tryPush(y * w);
+    tryPush(y * w + (w - 1));
+  }
+  while (head < tail) {
+    const idx = queue[head++];
+    const x = idx % w;
+    const y = (idx - x) / w;
+    if (x > 0) tryPush(idx - 1);
+    if (x + 1 < w) tryPush(idx + 1);
+    if (y > 0) tryPush(idx - w);
+    if (y + 1 < h) tryPush(idx + w);
+  }
+  const removedFrac = tail / n;
+  if (removedFrac < 0.08 || removedFrac > 0.88) return false;
+  for (let i = 0; i < tail; i++) {
+    data[queue[i] * 4 + 3] = 0;
+  }
+  return true;
+}
+
+function cropRgbaTight(srcCanvas, alphaThreshold = 35) {
+  const w = srcCanvas.width;
+  const h = srcCanvas.height;
+  const ctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  let fringeModified = stripWhiteBorderBackdropIfOpaque(data, w, h);
+
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w;
+    for (let x = 0; x < w; x++) {
+      const p = (rowOff + x) * 4;
+      let a = data[p + 3];
+      if (a > 0 && a < 90 && data[p] > 218 && data[p + 1] > 218 && data[p + 2] > 218) {
+        a = 0;
+        data[p + 3] = 0;
+        fringeModified = true;
+      }
+      if (a > alphaThreshold) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (fringeModified) {
+    ctx.putImageData(imgData, 0, 0);
+  }
+  if (maxX < minX || maxY < minY) return null;
+
+  const cropW = maxX - minX + 1;
+  const cropH = maxY - minY + 1;
+  const cropCanvas = document.createElement('canvas');
+  cropCanvas.width = cropW;
+  cropCanvas.height = cropH;
+  const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
+  if (!cropCtx) return null;
+  cropCtx.drawImage(srcCanvas, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+  const cropData = cropCtx.getImageData(0, 0, cropW, cropH).data;
+  const alpha = new Uint8ClampedArray(cropW * cropH);
+  for (let i = 0; i < cropW * cropH; i++) {
+    alpha[i] = cropData[i * 4 + 3];
+  }
+  return { canvas: cropCanvas, alpha, w: cropW, h: cropH };
+}
+
+function rotateCanvasUpright(cropCanvas, rollDeg) {
+  const cw = cropCanvas.width;
+  const ch = cropCanvas.height;
+  const rad = (-rollDeg * Math.PI) / 180;
+  const diag = Math.ceil(Math.hypot(cw, ch)) + 4;
+  const rotCanvas = document.createElement('canvas');
+  rotCanvas.width = diag;
+  rotCanvas.height = diag;
+  const rctx = rotCanvas.getContext('2d', { willReadFrequently: true });
+  if (!rctx) return null;
+  rctx.save();
+  rctx.translate(diag * 0.5, diag * 0.5);
+  rctx.rotate(rad);
+  rctx.drawImage(cropCanvas, -cw * 0.5, -ch * 0.5);
+  rctx.restore();
+  return cropRgbaTight(rotCanvas, 35);
+}
+
+/**
+ * Re-projects an overhead/flat-lay baseball or flat cap onto a front-worn perspective:
+ * - Crown rows (`0..ySeam`) stay crisp and upright (preserving logos and embroidery)
+ *   with a slight natural temple perspective pinch near the brow edge.
+ * - Downward-pointing visor (`ySeam..h-1`) is pitch-foreshortened into an arched
+ *   front brow brim (~24% of crown height) with subtle under-bill depth contrast.
+ */
+function renderFrontPitchedCapCanvas(cropCanvas, alpha, w, h, ySeam) {
+  const crownH = Math.max(12, ySeam);
+  const visorSrcH = Math.max(4, h - 1 - ySeam);
+  const outW = Math.max(32, w);
+  // Overhead flat-lay caps show deeper back-to-front crown depth; pitch upper dome gently to front view
+  const crownOutH = Math.min(crownH, Math.max(14, Math.round(outW * 0.58)));
+  const visorOutH = Math.max(7, Math.round(crownOutH * 0.21));
+  const outH = crownOutH + visorOutH;
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = outW;
+  outCanvas.height = outH;
+  const octx = outCanvas.getContext('2d', { willReadFrequently: true });
+  if (!octx) return cropCanvas;
+
+  // 1. Project upright crown (`0..ySeam`) onto front view with arched brow contour
+  //    Compress upper/rear dome slightly more than lower front logo panel so emblems stay crisp
+  const crownCurveLift = Math.max(1.5, crownOutH * 0.045);
+  const colSlices = Math.min(48, Math.max(16, Math.round(outW / 3)));
+  const sliceW = outW / colSlices;
+  const splitSrcY = Math.round(crownH * 0.42);
+  const splitOutY = Math.round(crownOutH * 0.36);
+
+  for (let c = 0; c < colSlices; c++) {
+    const sx0 = (c / colSlices) * outW;
+    const sw = Math.max(1, sliceW + 0.6);
+    const u = (c + 0.5) / colSlices; // 0..1 left..right
+    const archOffset = Math.sin(u * Math.PI) * crownCurveLift; // brow center curves gently upward in front view
+
+    // Upper dome band (soft pitch foreshortening)
+    octx.drawImage(
+      cropCanvas,
+      sx0, 0, sw, splitSrcY,
+      sx0, 0, sw, splitOutY
+    );
+    // Lower front emblem panel (preserved upright above brow arch)
+    octx.drawImage(
+      cropCanvas,
+      sx0, splitSrcY, sw, Math.max(2, crownH - splitSrcY),
+      sx0, splitOutY, sw, Math.max(2, crownOutH - splitOutY - archOffset)
+    );
+
+    // 2. Foreshortened arched front visor strip (`ySeam..h-1` compressed & arched over brow)
+    const syV0 = ySeam;
+    const dyV0 = Math.max(1, crownOutH - archOffset - 1);
+    const edgeDrop = (1 - Math.sin(u * Math.PI)) * (visorOutH * 0.24);
+    const stripVisorH = Math.max(3, visorOutH * (1 - 0.15 * Math.pow(Math.abs(u - 0.5) * 2, 2)));
+    octx.drawImage(
+      cropCanvas,
+      sx0, syV0, sw, visorSrcH,
+      sx0, dyV0 + edgeDrop * 0.25, sw, stripVisorH
+    );
+  }
+
+  // Subtle under-bill cast gradient along compressed visor so it reads as projecting forward
+  const grad = octx.createLinearGradient(0, Math.max(0, crownOutH - crownCurveLift), 0, outH);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0.24)');
+  grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.12)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0.04)');
+  octx.save();
+  octx.globalCompositeOperation = 'source-atop';
+  octx.fillStyle = grad;
+  octx.fillRect(0, Math.max(0, crownOutH - crownCurveLift - 1), outW, outH - Math.max(0, crownOutH - crownCurveLift - 1));
+  octx.restore();
+
+  // Final tight crop to eliminate any leftover transparent rim around arched visor
+  return cropRgbaTight(outCanvas, 20)?.canvas || outCanvas;
+}
+
+/**
+ * Fits any 2D headwear item onto `liveAnatomy` (`200 x 450` SVG space):
+ *  - Proportional skull sizing (~18.8% for baseball caps vs old 32-34% oversize)
+ *  - Upright leveling for tilted hat photos
+ *  - Front-view visor pitch foreshortening for overhead flat-lay caps so
+ *    eyebrows, eyes, nose, and face stay strictly uncovered.
+ */
+export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = null) {
+  const anatomy = liveAnatomy || getDefaultAvatarFitterGeometry('female');
+  const W = 200;
+  const H = anatomy.viewBoxHeight || 450;
+  const isMale = Boolean(anatomy.isMale);
+  const kind = classifyHeadwear2D(garment);
+  const spec = HEADWEAR_SPEC[kind] || HEADWEAR_SPEC.baseball_cap;
+
+  const yHeadTop = Number.isFinite(anatomy.yHeadTop) ? anatomy.yHeadTop : 52;
+  const yChin = Number.isFinite(anatomy.yChin) ? anatomy.yChin : (yHeadTop + 47);
+  const headH = Math.max(24, yChin - yHeadTop);
+  const templeW = headH * (isMale ? 0.695 : 0.675);
+  const cx = typeof anatomy.centerXAtY === 'function'
+    ? anatomy.centerXAtY(yHeadTop + headH * 0.25)
+    : (anatomy.X0 || 100);
+
+  const imgW = loadedImg ? (loadedImg.naturalWidth || loadedImg.width || 0) : 0;
+  const imgH = loadedImg ? (loadedImg.naturalHeight || loadedImg.height || 0) : 0;
+  const srcUrl = garment?.clean_image_url || garment?.image_url || garment?.imageUrl || garment?.url || '';
+  const cacheKey = `v1::${srcUrl}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
+  if (fittedHeadwear2DCache.has(cacheKey)) {
+    return fittedHeadwear2DCache.get(cacheKey);
+  }
+
+  let canvas = null;
+  let rollDeg = 0;
+  let foreshortenedVisor = false;
+  let seamRatio = 1;
+  let isSideProfile = false;
+  let naturalAspect = spec.targetCrownFrac / (spec.wFactor * 0.70);
+
+  if (loadedImg && imgW >= 16 && imgH >= 16 && typeof document !== 'undefined') {
+    try {
+      const maxDim = 512;
+      const scale = Math.min(1, maxDim / Math.max(imgW, imgH));
+      const sw = Math.max(8, Math.round(imgW * scale));
+      const sh = Math.max(8, Math.round(imgH * scale));
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = sw;
+      srcCanvas.height = sh;
+      const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+      if (sctx) {
+        sctx.drawImage(loadedImg, 0, 0, sw, sh);
+        let cropped = cropRgbaTight(srcCanvas, 35);
+        if (cropped && cropped.w >= 10 && cropped.h >= 10) {
+          let analysis = analyzeHeadwearContour(cropped.alpha, cropped.w, cropped.h, kind);
+          if (Math.abs(analysis.rollDeg) >= 3.5) {
+            rollDeg = analysis.rollDeg;
+            const upright = rotateCanvasUpright(cropped.canvas, rollDeg);
+            if (upright && upright.w >= 10 && upright.h >= 10) {
+              cropped = upright;
+              analysis = analyzeHeadwearContour(cropped.alpha, cropped.w, cropped.h, kind);
+            }
+          }
+          isSideProfile = analysis.isSideProfile;
+          seamRatio = analysis.seamRatio;
+          if (analysis.hasDownwardVisor) {
+            canvas = renderFrontPitchedCapCanvas(cropped.canvas, cropped.alpha, cropped.w, cropped.h, analysis.ySeam);
+            foreshortenedVisor = true;
+          } else {
+            canvas = cropped.canvas;
+          }
+          if (canvas && canvas.width > 0 && canvas.height > 0) {
+            naturalAspect = canvas.height / canvas.width;
+          }
+        }
+      }
+    } catch {
+      // CORS-tainted external URL or canvas unsupported -> fall through to proportional box only
+      canvas = null;
+    }
+  }
+
+  // Compute exact anatomical box in `200 x H` SVG space keeping face & eyes uncovered
+  const widthAdjust = isSideProfile && (kind === 'baseball_cap' || kind === 'flat_cap') ? 1.16 : 1.0;
+  let targetW = templeW * spec.wFactor * widthAdjust;
+  const topY = yHeadTop + headH * spec.topFrac;
+  const maxBotY = yHeadTop + headH * spec.maxBotFrac;
+  const maxBoxH = Math.max(headH * 0.22, maxBotY - topY);
+
+  let targetH = Math.min(maxBoxH, targetW * naturalAspect);
+  // If an unsegmented photo is very tall relative to skull envelope, constrain width so aspect stays intact
+  if (canvas && canvas.width > 0 && canvas.height > 0 && targetW * naturalAspect > maxBoxH * 1.02) {
+    targetH = maxBoxH;
+    targetW = Math.max(templeW * 0.72, Math.min(targetW, targetH / naturalAspect));
+  }
+
+  // Anchor bottom cleanly onto upper brow line for crown hats (kippah sits high on apex)
+  const anchorBotY = kind === 'kippah'
+    ? Math.min(maxBotY, topY + targetH)
+    : maxBotY;
+  const finalTopY = Math.max(2, anchorBotY - targetH);
+
+  const box = {
+    x: Number((cx - targetW * 0.5).toFixed(2)),
+    y: Number(finalTopY.toFixed(2)),
+    width: Number(targetW.toFixed(2)),
+    height: Number(targetH.toFixed(2)),
+    leftPct: `${((cx / W) * 100).toFixed(2)}%`,
+    topPct: `${((finalTopY / H) * 100).toFixed(2)}%`,
+    widthPct: `${((targetW / W) * 100).toFixed(2)}%`,
+    heightPct: `${((targetH / H) * 100).toFixed(2)}%`,
+  };
+
+  const result = {
+    canvas,
+    box,
+    meta: {
+      kind,
+      rollDeg: Number(rollDeg.toFixed(2)),
+      seamRatio: Number(seamRatio.toFixed(3)),
+      foreshortenedVisor,
+      isSideProfile,
+    },
+  };
+
+  if (srcUrl && (canvas || !loadedImg)) {
+    if (fittedHeadwear2DCache.size > 80) fittedHeadwear2DCache.clear();
+    fittedHeadwear2DCache.set(cacheKey, result);
+  }
+  return result;
+}
+
+

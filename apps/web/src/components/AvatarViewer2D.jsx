@@ -21,9 +21,12 @@ import {
 } from '@/lib/onboardingDataset';
 import {
   fitClosetGarmentToDefaultAvatar,
+  fitHeadwearForAvatar2D,
   extractBodyPhotoAnatomy,
   isClosedOuterwear,
 } from '@/lib/closetGarmentFitter';
+import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
 export const FITTED_AVATAR_SLOTS = new Set(['dress', 'top', 'bottom', 'outerwear', 'shoes']);
 
@@ -707,12 +710,132 @@ function resolveEffectiveGarmentUrl(garment) {
  * space so collar, shoulders, chest, waist, hips, knees, ankles, and feet resize
  * independently to hug the live avatar.
  */
+/**
+ * Anatomically sized & front-view projected headwear overlay shared by `AvatarViewer2D`
+ * and `OutfitPiecePreview`. Straightens tilted flat-lay hats, foreshortens downward
+ * baseball-cap visors into a crisp brow arch, and anchors tightly to skull landmarks.
+ */
+export function FittedHeadwearOverlay({
+  garment,
+  liveAnatomy,
+  alt = '',
+  title,
+  zIndexClass = 'z-[50]',
+  onClick,
+  animateMotion = null,
+  filterClassName = 'drop-shadow-md',
+}) {
+  const effectiveUrl = useMemo(
+    () => resolveEffectiveGarmentUrl(garment) || String(garment?.imageUrl || garment?.clean_image_url || ''),
+    [garment]
+  );
+
+  const [loadedImg, setLoadedImg] = useState(
+    () => (effectiveUrl && loadedOnboardingImageCache.get(effectiveUrl)) || null
+  );
+
+  useEffect(() => {
+    if (!effectiveUrl || typeof Image === 'undefined') {
+      if (!effectiveUrl) setLoadedImg(null);
+      return;
+    }
+    if (loadedOnboardingImageCache.has(effectiveUrl)) {
+      setLoadedImg(loadedOnboardingImageCache.get(effectiveUrl));
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      loadedOnboardingImageCache.set(effectiveUrl, img);
+      if (!cancelled) setLoadedImg(img);
+    };
+    img.onerror = () => {
+      loadedOnboardingImageCache.set(effectiveUrl, null);
+      if (!cancelled) setLoadedImg(null);
+    };
+    img.src = effectiveUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveUrl]);
+
+  const fitted = useMemo(
+    () => fitHeadwearForAvatar2D(garment, loadedImg, liveAnatomy),
+    [garment, loadedImg, liveAnatomy]
+  );
+
+  const renderSrc = useMemo(() => {
+    if (fitted?.dataUrl) return fitted.dataUrl;
+    if (fitted?.canvas && typeof fitted.canvas.toDataURL === 'function') {
+      try {
+        const url = fitted.canvas.toDataURL('image/png');
+        fitted.dataUrl = url;
+        return url;
+      } catch {
+        return effectiveUrl;
+      }
+    }
+    return effectiveUrl;
+  }, [fitted, effectiveUrl]);
+
+  if (!renderSrc) return null;
+
+  const box = fitted?.box || { topPct: '7.5%', leftPct: '50%', widthPct: '18.8%', heightPct: '6.5%' };
+  const clickable = typeof onClick === 'function';
+  const boxStyle = {
+    top: box.topPct,
+    left: box.leftPct,
+    width: box.widthPct,
+    height: box.heightPct,
+    zIndex: 50,
+  };
+  const baseClass = `absolute ${zIndexClass} ${clickable ? 'cursor-pointer hover:scale-[1.03] transition-transform pointer-events-auto' : 'pointer-events-none'} flex items-end justify-center`;
+
+  if (animateMotion) {
+    return (
+      <motion.div
+        data-testid="fitted-headwear-overlay"
+        initial={animateMotion.initial || { opacity: 0, y: -10, x: '-50%' }}
+        animate={animateMotion.animate || { opacity: 1, y: 0, x: '-50%' }}
+        style={boxStyle}
+        className={`${baseClass} ${filterClassName}`}
+        onClick={onClick}
+        title={title || alt}
+      >
+        <img
+          src={renderSrc}
+          alt={alt}
+          className="w-full h-full object-contain object-bottom"
+        />
+      </motion.div>
+    );
+  }
+
+  return (
+    <div
+      data-testid="fitted-headwear-overlay"
+      style={{ ...boxStyle, transform: 'translateX(-50%)' }}
+      className={baseClass}
+      title={title || alt}
+    >
+      <img
+        src={renderSrc}
+        alt={alt}
+        loading="lazy"
+        className={`w-full h-full object-contain object-bottom ${filterClassName}`}
+      />
+    </div>
+  );
+}
+
 export function FittedGarmentLayer({
   garment,
   avatarFit,
   liveAnatomy,
   roleKey,
   hasOuterwear = false,
+  tightOverLooseConflict = null,
   clickable = false,
   onClick,
   zIndexClass = 'z-[20]',
@@ -803,9 +926,15 @@ export function FittedGarmentLayer({
     : dynamicClosetFit?.imageSource || loadedImg;
 
   const layerEaseMultiplier = useMemo(() => {
+    if (tightOverLooseConflict) {
+      const innerRole = tightOverLooseConflict.inner_role || 'top';
+      const outerRole = tightOverLooseConflict.outer_role || 'outerwear';
+      if (roleKey === innerRole) return 1.09;
+      if (roleKey === outerRole) return 0.96;
+    }
     if (roleKey === 'outerwear') return 1.02;
     return 1.0;
-  }, [roleKey]);
+  }, [roleKey, tightOverLooseConflict]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -877,7 +1006,7 @@ export function FittedGarmentLayer({
       const dw = widthLive * SCALE;
       const dh = heightLive * SCALE + 0.85; // sub-pixel overlap prevents slice seams
 
-      if (roleKey === 'top' && hasOuterwear && y0Top < defaultAnatomy.yHip) {
+      if (roleKey === 'top' && hasOuterwear && !tightOverLooseConflict && y0Top < defaultAnatomy.yHip) {
         // Clip the inner top slice to the central neck/chest corridor so its cap/short
         // sleeves never stick out past the outerwear shoulders or sleeves.
         const tCorridor = Math.max(
@@ -903,7 +1032,7 @@ export function FittedGarmentLayer({
         ctx.drawImage(activeImageSource, 0, sy, natW, sh, dx, dy, dw, dh);
       }
     }
-  }, [activeImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, redrawCounter]);
+  }, [activeImageSource, activeAvatarFit, defaultAnatomy, liveAnatomy, layerEaseMultiplier, roleKey, hasOuterwear, tightOverLooseConflict, redrawCounter]);
 
   const fallbackBox = useMemo(() => {
     const vb = activeAvatarFit?.default_viewbox || { x: 55, y: 75, width: 90, height: 150 };
@@ -957,6 +1086,35 @@ export function FittedGarmentLayer({
             height={fallbackBox.height}
             preserveAspectRatio="none"
           />
+        )}
+        {tightOverLooseConflict && roleKey === (tightOverLooseConflict.outer_role || 'outerwear') && (
+          <g data-testid="layering-conflict-overlay-2d" className="pointer-events-none">
+            <rect
+              x={fallbackBox.x - 4}
+              y={fallbackBox.y - 2}
+              width={fallbackBox.width + 8}
+              height={fallbackBox.height + 6}
+              rx={10}
+              fill="rgba(245, 158, 11, 0.14)"
+              stroke="rgba(217, 119, 6, 0.85)"
+              strokeWidth="1.8"
+              strokeDasharray="4 3"
+            />
+            <path
+              d={`M ${liveAnatomy.cx - liveAnatomy.shoulderHalf * 0.95} ${liveAnatomy.yChest + 8} Q ${liveAnatomy.cx - liveAnatomy.waistHalf * 0.92} ${(liveAnatomy.yChest + liveAnatomy.yWaist) / 2}, ${liveAnatomy.cx - liveAnatomy.hipHalf * 0.88} ${liveAnatomy.yWaist + 8}`}
+              fill="none"
+              stroke="rgba(225, 29, 72, 0.78)"
+              strokeWidth="1.6"
+              strokeDasharray="3 2"
+            />
+            <path
+              d={`M ${liveAnatomy.cx + liveAnatomy.shoulderHalf * 0.95} ${liveAnatomy.yChest + 8} Q ${liveAnatomy.cx + liveAnatomy.waistHalf * 0.92} ${(liveAnatomy.yChest + liveAnatomy.yWaist) / 2}, ${liveAnatomy.cx + liveAnatomy.hipHalf * 0.88} ${liveAnatomy.yWaist + 8}`}
+              fill="none"
+              stroke="rgba(225, 29, 72, 0.78)"
+              strokeWidth="1.6"
+              strokeDasharray="3 2"
+            />
+          </g>
         )}
         <foreignObject x="0" y="0" width="200" height="450">
           <canvas
@@ -1235,6 +1393,13 @@ export default function AvatarViewer2D({
   interactive = false,
   enable3DTryOn = true,
   useBodyPhoto = false,
+  weather = null,
+  occasion = 'daily',
+  location = null,
+  closetItems = null,
+  onReplaceItem = null,
+  showAestheticNotice = true,
+  onEvaluationChange = null,
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -1555,7 +1720,13 @@ export default function AvatarViewer2D({
            category: item.category || closetItem?.category || '',
            sub_category: item.sub_category || closetItem?.sub_category || '',
            item_type: item.item_type || closetItem?.item_type || '',
+           title: item.title || closetItem?.title || '',
            name: item.name || item.title || closetItem?.name || closetItem?.title || '',
+           fit: item.fit || closetItem?.fit || '',
+           cut: item.cut || closetItem?.cut || '',
+           silhouette: item.silhouette || closetItem?.silhouette || '',
+           sleeve_length: item.sleeve_length || closetItem?.sleeve_length || '',
+           dress_code: item.dress_code || closetItem?.dress_code || '',
            color: item.color || closetItem?.color || '',
            hex_color: item.hex_color || closetItem?.hex_color || '',
            colors: item.colors || closetItem?.colors || null,
@@ -1570,6 +1741,23 @@ export default function AvatarViewer2D({
   }, [outfitItems]);
 
   const hasOuterwear = Boolean(garments.outerwear && garments.outerwear.url);
+  const aestheticEval = useMemo(
+    () =>
+      evaluateOutfitAestheticsClient(garments, {
+        userProfile: user || { sex },
+        weather,
+        occasion,
+        location,
+        closetItems: closetItems || closetStore.getSnapshot().items || [],
+      }),
+    [garments, user, sex, weather, occasion, location, closetItems]
+  );
+
+  useEffect(() => {
+    onEvaluationChange?.(aestheticEval);
+  }, [aestheticEval, onEvaluationChange]);
+
+  const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
   const bottomTopo = useMemo(() => getBottomTopography(garments.bottom), [garments.bottom]);
   const dressTopo = useMemo(() => getDressTopography(garments.dress), [garments.dress]);
   const topTopo = useMemo(() => getTopTopography(garments.top, hasOuterwear), [garments.top, hasOuterwear]);
@@ -1668,6 +1856,19 @@ export default function AvatarViewer2D({
     if (!garment || (!garment.url && !FITTED_AVATAR_SLOTS.has(roleKey))) return null;
     const clickable = onItemClick && garment.id;
 
+    if (roleKey === 'headwear') {
+      return (
+        <FittedHeadwearOverlay
+          garment={garment}
+          liveAnatomy={liveAnatomy}
+          alt={altText}
+          title={garment.name || altText}
+          animateMotion={{ initial, animate }}
+          onClick={clickable ? (e) => { e.stopPropagation(); onItemClick(garment.id); } : undefined}
+        />
+      );
+    }
+
     // 1. All Clothing & Footwear Slots on 2D Avatar AND Real Full-Body Photo Avatar:
     //    Uses pre-fitted onboarding `avatar_fit` when present, or dynamically fits
     //    any user closet item via `fitClosetGarmentToDefaultAvatar` (Hybrid Real-Photo
@@ -1686,6 +1887,7 @@ export default function AvatarViewer2D({
           liveAnatomy={liveAnatomy}
           roleKey={roleKey}
           hasOuterwear={hasOuterwear}
+          tightOverLooseConflict={tightOverLooseConflict}
           clickable={Boolean(clickable)}
           onClick={clickable ? (e) => { e.stopPropagation(); onItemClick(garment.id); } : undefined}
           zIndexClass={zIndexClass}
@@ -1763,13 +1965,12 @@ export default function AvatarViewer2D({
       const leftPct = `${((cx / W) * 100).toFixed(2)}%`;
 
       if (roleKey === 'headwear') {
-        const crownBottomY = (liveAnatomy.yHeadTop || 52) + headH * 0.42;
-        const boxH = 18;
+        const hw = fitHeadwearForAvatar2D(garment, null, liveAnatomy);
         dynamicStyle = {
-          top: `${Math.max(0, ((crownBottomY / H) * 100) - boxH).toFixed(2)}%`,
-          left: leftPct,
-          width: '32%',
-          height: `${boxH}%`,
+          top: hw.box.topPct,
+          left: hw.box.leftPct,
+          width: hw.box.widthPct,
+          height: hw.box.heightPct,
         };
       } else if (roleKey === 'glasses') {
         const yEyes = (liveAnatomy.yHeadTop || 52) + headH * 0.48;
@@ -1870,7 +2071,7 @@ export default function AvatarViewer2D({
               onError={() => { setBodyPhotoError(true); }}
             />
             {/* Render Try-On Garments & Accessories on top of real body photo */}
-            {renderGarment('headwear', t('taxonomy.categories.headwear', { defaultValue: 'Headwear' }), 'top-[3.5%] left-1/2 w-[34%] aspect-square z-[50]', { opacity: 0, y: -10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
+            {renderGarment('headwear', t('taxonomy.categories.headwear', { defaultValue: 'Headwear' }), 'top-[7.5%] left-1/2 w-[19%] z-[50]', { opacity: 0, y: -10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
             {renderGarment('glasses', t('taxonomy.categories.glasses', { defaultValue: 'Glasses' }), 'top-[14%] left-1/2 w-[20%] h-[5%] z-[48]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
             {renderGarment('earrings', t('taxonomy.sub_category.earrings', { defaultValue: 'Earrings' }), 'top-[15%] left-1/2 w-[34%] h-[7.5%] z-[46]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
             {renderGarment('scarf', t('taxonomy.sub_category.scarves_and_wraps', { defaultValue: 'Scarf' }), 'top-[17.0%] left-1/2 w-[32%] h-[20%] z-[36]', { opacity: 0, y: -5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-top', 'contain')}
@@ -1880,7 +2081,7 @@ export default function AvatarViewer2D({
               renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
             ) : (
               <>
-                {!isClosedOuterwear(garments.outerwear) && renderGarment('top', t('taxonomy.categories.top', { defaultValue: 'Top' }), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
+                {(!isClosedOuterwear(garments.outerwear) || Boolean(tightOverLooseConflict)) && renderGarment('top', t('taxonomy.categories.top', { defaultValue: 'Top' }), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
                 {renderGarment('bottom', t('taxonomy.categories.bottom', { defaultValue: 'Bottom' }), bottomTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.hips / scales.width }, bottomTopo.align, 'contain')}
               </>
             )}
@@ -1933,7 +2134,7 @@ export default function AvatarViewer2D({
             className="w-full h-full"
           >
             {/* ─── Layered Clothes & Accessories (Segmented transparent PNG overlays) ─── */}
-            {renderGarment('headwear', t('taxonomy.categories.headwear', { defaultValue: 'Headwear' }), 'top-[3.5%] left-1/2 w-[34%] aspect-square z-[50]', { opacity: 0, y: -10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
+            {renderGarment('headwear', t('taxonomy.categories.headwear', { defaultValue: 'Headwear' }), 'top-[7.5%] left-1/2 w-[19%] z-[50]', { opacity: 0, y: -10, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-bottom', 'contain')}
             {renderGarment('glasses', t('taxonomy.categories.glasses', { defaultValue: 'Glasses' }), 'top-[14%] left-1/2 w-[20%] h-[5%] z-[48]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
             {renderGarment('earrings', t('taxonomy.sub_category.earrings', { defaultValue: 'Earrings' }), 'top-[15%] left-1/2 w-[34%] h-[7.5%] z-[46]', { opacity: 0, x: "-50%" }, { opacity: 1, x: "-50%" }, 'object-center', 'contain')}
             {renderGarment('scarf', t('taxonomy.sub_category.scarves_and_wraps', { defaultValue: 'Scarf' }), 'top-[17.0%] left-1/2 w-[32%] h-[20%] z-[36]', { opacity: 0, y: -5, x: "-50%" }, { opacity: 1, y: 0, x: "-50%" }, 'object-top', 'contain')}
@@ -1943,7 +2144,7 @@ export default function AvatarViewer2D({
               renderGarment('dress', t('taxonomy.categories.dress', { defaultValue: 'Dress' }), dressTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%" }, dressTopo.align, 'contain')
             ) : (
               <>
-                {!isClosedOuterwear(garments.outerwear) && renderGarment('top', t('taxonomy.categories.top', { defaultValue: 'Top' }), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
+                {(!isClosedOuterwear(garments.outerwear) || Boolean(tightOverLooseConflict)) && renderGarment('top', t('taxonomy.categories.top', { defaultValue: 'Top' }), topTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.chest / scales.width }, topTopo.align, 'contain')}
                 {renderGarment('bottom', t('taxonomy.categories.bottom', { defaultValue: 'Bottom' }), bottomTopo.classes, { opacity: 0, scale: 0.95, x: "-50%" }, { opacity: 1, scale: 1, x: "-50%", scaleX: scales.hips / scales.width }, bottomTopo.align, 'contain')}
               </>
             )}
@@ -1979,6 +2180,17 @@ export default function AvatarViewer2D({
           </DynamicAvatar>
         )}
       </div>
+
+      {/* Aesthetic / Layering Warning Overlay */}
+      {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
+        <div className="absolute top-2.5 start-2.5 z-40 max-w-[calc(100%-3.75rem)]">
+          <OutfitAestheticNotice
+            evaluation={aestheticEval}
+            compact={!interactive}
+            onReplaceItem={onReplaceItem}
+          />
+        </div>
+      )}
 
       {/* Floating Layer Quick-Select Bar on the Mannequin (allows inspecting covered underlayers) */}
       {onItemClick && Object.keys(garments).length > 0 && (
@@ -2048,6 +2260,11 @@ export default function AvatarViewer2D({
             skinColor={activeSkinColor}
             hair={activeHair}
             shapeParams={params}
+            weather={weather}
+            occasion={occasion}
+            location={location}
+            closetItems={closetItems}
+            onReplaceItem={onReplaceItem}
           />
         </Suspense>
       )}
