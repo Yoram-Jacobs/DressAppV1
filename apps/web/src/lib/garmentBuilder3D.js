@@ -4763,16 +4763,16 @@ export function createRealisticHeadwearGeometry({
         ? (isMale ? 1.693 : 1.607)
         : (isMale ? 1.705 : 1.615);
   const off = clamp(Number.isFinite(layerOffset) ? layerOffset * 0.55 : 0.008, 0.004, 0.020);
-  const capOff = kind === 'baseball_cap' ? clamp(off * 0.30, 0.0018, 0.0032) : clamp(off, 0.004, 0.011);
+  const capOff = (kind === 'baseball_cap' || kind === 'beanie') ? clamp(off * 0.30, 0.0018, 0.0036) : clamp(off, 0.004, 0.011);
   const rxBase = kind === 'baseball_cap'
     ? (isMale ? 0.0815 : 0.0785) + capOff
-    : isKippah
-      ? (isMale ? 0.0835 : 0.081) + capOff
+    : kind === 'beanie'
+      ? (isKippah ? (isMale ? 0.0835 : 0.081) : (isMale ? 0.0835 : 0.0810)) + capOff
       : (isMale ? 0.090 : 0.088) + off;
   const rzBase = kind === 'baseball_cap'
     ? (isMale ? 0.1070 : 0.1000) + capOff
-    : isKippah
-      ? (isMale ? 0.104 : 0.098) + capOff
+    : kind === 'beanie'
+      ? (isKippah ? (isMale ? 0.104 : 0.098) : (isMale ? 0.107 : 0.100)) + capOff
       : (isMale ? 0.112 : 0.105) + off;
 
   const verts = [];
@@ -5192,16 +5192,25 @@ export function createRealisticHeadwearGeometry({
     }
   } else {
     // 1. Crown Dome (shared with type-specific height, cuff, or crease shaping)
-    const nyCrown = kind === 'baseball_cap' ? 12 : 11;
-    const nxCrown = kind === 'baseball_cap' ? 32 : 28;
+    const nyCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 16 : 11;
+    const nxCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 32 : 28;
     const crownH =
       kind === 'headscarf' ? 0.092 :
       isKippah ? 0.036 :
-      kind === 'beanie' ? 0.114 :
+      kind === 'beanie' ? (isMale ? 0.102 : 0.095) :
       kind === 'cowboy' ? 0.112 :
       kind === 'fedora' ? 0.098 :
       kind === 'baseball_cap' ? (isMale ? 0.092 : 0.086) : 0.095;
     const yBaseStart = kind === 'headscarf' ? (yBrim - 0.055) : yBrim;
+
+    const [uBMinMid, uBMaxMid] = sampleOpaqueUSpan(shellMask, 0.38, 'full');
+    const [uBMinTop, uBMaxTop] = sampleOpaqueUSpan(shellMask, 0.68, 'full');
+    const uBSafeMin = Math.max(uBMinMid, uBMinTop) + 0.03;
+    const uBSafeMax = Math.min(uBMaxMid, uBMaxTop) - 0.03;
+    const uBeanieMin = uBSafeMax - uBSafeMin > 0.22 ? uBSafeMin : 0.16;
+    const uBeanieMax = uBSafeMax - uBSafeMin > 0.22 ? uBSafeMax : 0.84;
+    const uBeanieC = (uBeanieMin + uBeanieMax) * 0.5;
+    const uBeanieHalf = Math.min(0.32, Math.max(0.14, (uBeanieMax - uBeanieMin) * 0.45));
 
     for (let i = 0; i <= nyCrown; i++) {
       const v = i / nyCrown; // 0 = brim band, 1 = apex
@@ -5218,14 +5227,19 @@ export function createRealisticHeadwearGeometry({
         radialScaleZ = radialScaleX;
         domeH = Math.min(1, v / 0.85) * crownH;
       } else if (kind === 'beanie') {
-        radialScaleX = v === 1 ? 0 : (v < 0.25 ? 1.06 - v * 0.22 : Math.cos(((v - 0.25) / 0.75) * Math.PI * 0.5));
+        // C1-smooth knit dome without any hard radial kink or step tear at cuff top
+        domeH = Math.pow(Math.sin(v * Math.PI * 0.5), 0.86) * crownH;
+        const lowerSnug = 1.0 - 0.05 * smoothstep(0.0, 0.34, v);
+        const upperDome = v <= 0.30 ? 1.0 : Math.pow(Math.cos(((v - 0.30) / 0.70) * Math.PI * 0.5), 0.76);
+        radialScaleX = v === 1 ? 0 : lowerSnug * upperDome;
         radialScaleZ = radialScaleX;
       } else if (kind === 'headscarf') {
         radialScaleX = v === 1 ? 0 : (1.04 * (v < 0.4 ? 1.0 - v * 0.08 : Math.cos(((v - 0.4) / 0.6) * Math.PI * 0.5)));
         radialScaleZ = radialScaleX;
       }
 
-      const cuffThick = isBeanieCuffed && v < 0.28 ? 0.006 : 0;
+      // Smooth rounded knit cuff swell (C1 continuous, zero hard step crease at v=0.28)
+      const cuffThick = isBeanieCuffed ? Math.sin(clamp(v / 0.34, 0, 1) * Math.PI) * 0.0045 : 0;
       const rx = v === 1 ? 0 : (rxBase + cuffThick) * radialScaleX;
       const rz = v === 1 ? 0 : (rzBase + cuffThick) * radialScaleZ;
 
@@ -5234,9 +5248,13 @@ export function createRealisticHeadwearGeometry({
         const sinT = Math.sin(theta);
         const cosT = Math.cos(theta);
         // C-infinity smooth rim contour hugging lower occiput & front brow cleanly
+        const frontW = Math.max(0, cosT);
+        const backW = Math.max(0, -cosT);
         const yTilt = kind === 'baseball_cap'
           ? (-0.002 * cosT - 0.008 * cosT * cosT - 0.003 * Math.max(0, -cosT)) * (1 - v)
-          : (kind === 'headscarf' && cosT < 0 ? cosT * 0.032 * (1 - v) : -0.012 * cosT * (1 - v));
+          : kind === 'beanie'
+            ? (isKippah ? -0.006 * cosT * (1 - v) : (0.002 * frontW - 0.022 * Math.pow(backW, 1.3)) * (1 - v))
+            : (kind === 'headscarf' && cosT < 0 ? cosT * 0.032 * (1 - v) : -0.012 * cosT * (1 - v));
         // Pinched longitudinal crease in fedora / cowboy crowns
         let creaseDip = 0;
         if ((kind === 'fedora' || kind === 'cowboy') && v > 0.74) {
@@ -5247,7 +5265,7 @@ export function createRealisticHeadwearGeometry({
         const bandTuck = kind === 'baseball_cap'
           ? 1 - 0.015 * (1 - smoothstep(0.0, 0.18, v)) * (0.40 + 0.60 * Math.max(0, -cosT))
           : 1.0;
-        const browCornerClear = (kind === 'baseball_cap' && cosT > 0.15)
+        const browCornerClear = ((kind === 'baseball_cap' || kind === 'beanie') && cosT > 0.15)
           ? 0.0032 * smoothstep(0.15, 0.85, cosT) * (1 - smoothstep(0.0, 0.35, v))
           : 0;
         const x = (rx + browCornerClear) * bandTuck * sinT;
@@ -5255,17 +5273,28 @@ export function createRealisticHeadwearGeometry({
         const y = yBaseStart + domeH + yTilt + creaseDip;
         verts.push(x, y, z);
         deformWeights.push(0.0);
-        const backMask = kind === 'baseball_cap' ? (1 - smoothstep(-0.55, -0.08, cosT)) : 0;
+        const backMask = (kind === 'baseball_cap' || kind === 'beanie') ? (1 - smoothstep(-0.55, -0.08, cosT)) : 0;
         const vFrontCap = clamp(vCapSeam + v * (0.90 - vCapSeam), 0.04, 0.94);
-        const vTex = kind === 'baseball_cap'
-          ? vFrontCap * (1 - backMask) + clamp(0.84 + v * 0.08, 0.84, 0.92) * backMask
-          : (kind === 'fedora' || kind === 'cowboy')
+        let vTex;
+        let uTex;
+        if (kind === 'baseball_cap') {
+          vTex = vFrontCap * (1 - backMask) + clamp(0.84 + v * 0.08, 0.84, 0.92) * backMask;
+          const apexSpread = 0.36 * (1 - 0.78 * backMask) * (1 - 0.70 * smoothstep(0.72, 1.0, v));
+          uTex = clamp(0.5 + apexSpread * sinT, 0.04, 0.96);
+        } else if (kind === 'beanie') {
+          // Collapses smoothly to solid upper knit center (uBeanieC, 0.74) at apex v=1 — zero top bowtie hole
+          const vFrontBeanie = clamp(0.18 + v * 0.56, 0.16, 0.76);
+          const vBackBeanie = clamp(0.42 + v * 0.32, 0.38, 0.76);
+          vTex = vFrontBeanie * (1 - backMask) + vBackBeanie * backMask;
+          const beanieSpread = uBeanieHalf * (1 - 0.72 * backMask) * (1 - smoothstep(0.45, 1.0, v));
+          uTex = clamp(uBeanieC + beanieSpread * sinT, uBeanieMin, uBeanieMax);
+        } else {
+          vTex = (kind === 'fedora' || kind === 'cowboy')
             ? clamp(0.28 + v * 0.64, 0.04, 0.96)
             : clamp(0.10 + v * 0.84, 0.04, 0.96);
-        const apexSpread = kind === 'baseball_cap'
-          ? 0.36 * (1 - 0.78 * backMask) * (1 - 0.70 * smoothstep(0.72, 1.0, v))
-          : 0.40;
-        uvs.push(clamp(0.5 + apexSpread * sinT, 0.04, 0.96), vTex);
+          uTex = clamp(0.5 + 0.40 * sinT, 0.04, 0.96);
+        }
+        uvs.push(uTex, vTex);
       }
     }
 
@@ -5276,7 +5305,7 @@ export function createRealisticHeadwearGeometry({
         const c = a + (nxCrown + 1);
         const d = c + 1;
         const thetaMid = -Math.PI + ((j + 0.5) / nxCrown) * 2 * Math.PI;
-        if (kind === 'baseball_cap' || Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+        if (kind === 'baseball_cap' || kind === 'beanie' || Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
         else backIndices.push(a, c, b, b, c, d);
       }
     }

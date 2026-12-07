@@ -361,6 +361,16 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(beret.userData.hatKind).toBe('beret');
     expect(beret.boundingBox.max.y).toBeGreaterThan(1.69); // clears female hair crown (1.690)
     expect(beanie.userData.hatKind).toBe('beanie');
+    expect(beanie.boundingBox.max.y).toBeGreaterThan(1.785); // clears retracted male skull/hair cleanly
+    expect(beanie.boundingBox.min.y).toBeGreaterThan(1.665); // hugs occiput cleanly while staying above brow/eyes
+    expect(beanie.boundingBox.max.x - beanie.boundingBox.min.x).toBeLessThan(0.185); // snug tailored knit fit
+    expect(beanie.groups[0].count).toBeGreaterThan(0);
+    expect(beanie.groups[1].count).toBe(0); // continuous Group 0 texture without side seams
+    const beanieUvs = beanie.getAttribute('uv');
+    const beanieApexIdx = 16 * 33;
+    expect(beanieUvs.getY(beanieApexIdx)).toBeLessThanOrEqual(0.76); // never reaches upper white/grey background corners
+    expect(beanieUvs.getX(beanieApexIdx)).toBeGreaterThan(0.45);
+    expect(beanieUvs.getX(beanieApexIdx)).toBeLessThan(0.55);
 
     const flatCap = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Black Tweed Flat Cap' });
     expect(flatCap.userData.hatKind).toBe('flat_cap');
