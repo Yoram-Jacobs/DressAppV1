@@ -5477,6 +5477,91 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       }
     }
 
+    // Remove enclosed studio-background holes trapped inside accessory loops (e.g. chin-strapped
+    // trapper earflaps or tote/bucket handles) — handles both raw studio photos and rembg PNG cutouts
+    // that missed an interior loop hole — while leaving small logos, patches, and light hats untouched.
+    const optSlot = String(backSynthOptions?.rawSlot || '').toLowerCase();
+    const isAccessoryLoopSlot = optSlot === 'headwear' || optSlot === 'hat' || optSlot === 'bag' || optSlot === 'scarf' || optSlot === 'accessories';
+    if (isAccessoryLoopSlot && (isLightBg || isNeutralStudioBg || alreadyCutout)) {
+      const holeVisited = new Uint8Array(w * h);
+      const holeQueue = new Int32Array(w * h);
+      const minHolePx = Math.max(40, Math.floor(w * h * 0.005));
+      const maxHolePx = Math.floor(w * h * 0.22);
+      const minNeutralVal = 158;
+      for (let p = 0; p < w * h; p++) {
+        if (bgMask[p] || holeVisited[p] || data[p * 4 + 3] < 40) continue;
+        const po0 = p * 4;
+        const r0 = data[po0], g0 = data[po0 + 1], b0 = data[po0 + 2];
+        const ch0 = Math.max(r0, g0, b0) - Math.min(r0, g0, b0);
+        if (ch0 > 22 || r0 < minNeutralVal || g0 < minNeutralVal || b0 < minNeutralVal) continue;
+        if (!alreadyCutout && Math.hypot(r0 - bgR, g0 - bgG, b0 - bgB) > 52) continue;
+        holeVisited[p] = 1;
+        let head = 0, tail = 0;
+        let sumR = 0, sumG = 0, sumB = 0;
+        let touchesOuterBg = 0;
+        let edgeChecks = 0, contrastEdges = 0;
+        holeQueue[tail++] = p;
+        while (head < tail) {
+          const curr = holeQueue[head++];
+          const co = curr * 4;
+          sumR += data[co]; sumG += data[co + 1]; sumB += data[co + 2];
+          const cLum = 0.299 * data[co] + 0.587 * data[co + 1] + 0.114 * data[co + 2];
+          const cx = curr % w, cy = (curr - cx) / w;
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            const nx = cx + dx, ny = cy + dy;
+            if (nx < 0 || nx >= w || ny < 0 || ny >= h) { touchesOuterBg++; continue; }
+            const np = ny * w + nx;
+            if (bgMask[np] || data[np * 4 + 3] < 40) { touchesOuterBg++; continue; }
+            if (holeVisited[np]) continue;
+            const no = np * 4;
+            const nr = data[no], ng = data[no + 1], nb = data[no + 2];
+            const nCh = Math.max(nr, ng, nb) - Math.min(nr, ng, nb);
+            const closeSeed = Math.hypot(nr - r0, ng - g0, nb - b0) <= 46;
+            const stepSmooth = Math.hypot(nr - data[co], ng - data[co + 1], nb - data[co + 2]) <= 18;
+            if (nCh <= 22 && nr >= minNeutralVal && ng >= minNeutralVal && nb >= minNeutralVal && closeSeed && stepSmooth) {
+              holeVisited[np] = 1;
+              holeQueue[tail++] = np;
+            } else {
+              edgeChecks++;
+              const nLum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+              if (cLum - nLum >= 28) contrastEdges++;
+            }
+          }
+        }
+        if (tail >= minHolePx && tail <= maxHolePx) {
+          const isEnclosedContrastHole = alreadyCutout
+            ? (touchesOuterBg <= Math.max(8, tail * 0.01) && edgeChecks > 0 && (contrastEdges / edgeChecks) >= 0.45)
+            : (Math.hypot((sumR / tail) - bgR, (sumG / tail) - bgG, (sumB / tail) - bgB) <= 38);
+          if (isEnclosedContrastHole) {
+            for (let k = 0; k < tail; k++) bgMask[holeQueue[k]] = 1;
+            // Strip 1-2px bright anti-aliased fringe along the inner edge of the removed hole
+            for (let pass = 0; pass < 2; pass++) {
+              const haloAdd = [];
+              for (let k = 0; k < tail; k++) {
+                const hp = holeQueue[k];
+                const hx = hp % w, hy = (hp - hx) / w;
+                for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                  const nx = hx + dx, ny = hy + dy;
+                  if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                  const np = ny * w + nx;
+                  if (bgMask[np]) continue;
+                  const no = np * 4;
+                  const nr = data[no], ng = data[no + 1], nb = data[no + 2];
+                  if (nr >= 135 && ng >= 135 && nb >= 135 && (Math.max(nr, ng, nb) - Math.min(nr, ng, nb)) <= 24) {
+                    haloAdd.push(np);
+                  }
+                }
+              }
+              for (let k = 0; k < haloAdd.length; k++) {
+                bgMask[haloAdd[k]] = 1;
+                holeQueue[tail++] = haloAdd[k];
+              }
+            }
+          }
+        }
+      }
+    }
+
     // Connected-component island filter: remove tiny detached border shards / floating dust
     // while keeping all garment pattern components (e.g. zebra stripes, color blocks).
     try {

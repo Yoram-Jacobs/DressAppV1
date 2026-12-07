@@ -389,6 +389,21 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     const apexIdx = 18 * 33; // row v=1 center vertex
     expect(fcUvAttr.getY(apexIdx)).toBeGreaterThan(0.42);
     expect(fcUvAttr.getY(apexIdx)).toBeLessThan(0.68);
+
+    const trapper = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Olive Green Trapper Hat' });
+    expect(trapper.userData.hatKind).toBe('trapper');
+    expect(trapper.boundingBox.max.y).toBeGreaterThan(1.780); // clears retracted male skull/hair cleanly
+    expect(trapper.boundingBox.min.y).toBeLessThan(1.600); // earflaps descend alongside lower cheeks/jawline
+    expect(trapper.boundingBox.max.x - trapper.boundingBox.min.x).toBeGreaterThan(0.180); // earflaps clear male ear helix (|x| <= 0.0873 m)
+    expect(trapper.boundingBox.max.z).toBeLessThan(0.175); // compact padded front cuff/peak (not a long baseball visor)
+    expect(trapper.groups[0].count).toBeGreaterThan(0);
+    expect(trapper.groups[1].count).toBe(0);
+
+    // Multilingual trapper / ushanka / aviator hat classification (HE, RU, DE, JA)
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'כובע טייס פרווה' }).userData.hatKind).toBe('trapper');
+    expect(createRealisticHeadwearGeometry({ isMale: true, garmentText: 'шапка-ушанка' }).userData.hatKind).toBe('trapper');
+    expect(createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Winter Fliegermütze' }).userData.hatKind).toBe('trapper');
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'フライトキャップ' }).userData.hatKind).toBe('trapper');
   });
 
   test('tucked male crew tee stays inside jeans waistband without false v-neck or scapula exposure', () => {

@@ -436,6 +436,16 @@ export const RE_HOODED_ITEM = buildUnicodeTermRegex([
   '连帽', '卫衣', 'フード', 'パーカー', '후드',
 ]);
 
+export const RE_HAT_TRAPPER = buildUnicodeTermRegex([
+  'trapper', 'trapper hat', 'ushanka', 'aviator hat', 'bomber hat', 'trooper hat', 'earflap', 'ear flap', 'fur hat',
+  'כובע טייס', 'כובע פרווה', 'כובע אוזניים', 'כובע ציידים', 'אושנקה', 'טראפר',
+  'قبعة صياد', 'قبعة فراء', 'قبعة فرو', 'أوشانكا',
+  'chapka', 'bonnet trappeur', 'trappeur', 'gorro trampero', 'gorro con orejeras', 'gorro de aviador',
+  'fliegermütze', 'fellmütze', 'ohrenklappenmütze', 'pelzmütze', 'colbacco', 'cappello da aviatore',
+  'pilotenmuts', 'bontmuts', 'ушанка', 'шапка-ушанка', 'меховая шапка',
+  '雷锋帽', '护耳帽', '飞行员帽', 'フライトキャップ', 'パイロットキャップ', 'ロシア帽', '트래퍼햇', '군밤모자',
+]);
+
 export const RE_HAT_FLAT_CAP = buildUnicodeTermRegex([
   'flat cap', 'flat-cap', 'flatcap', 'ivy cap', 'driver cap', 'driving cap',
   'newsboy', 'gatsby', 'cabbie', 'scally', 'duckbill', 'baker boy', 'peaky', 'tweed cap',
@@ -4729,6 +4739,7 @@ export function createRealisticHeadwearGeometry({
   let kind = 'fedora';
   if (hasUnicodeTerm(fullText, RE_HAT_HEADSCARF)) kind = 'headscarf';
   else if (hasUnicodeTerm(fullText, RE_HAT_BERET)) kind = 'beret';
+  else if (hasUnicodeTerm(fullText, RE_HAT_TRAPPER)) kind = 'trapper';
   else if (hasUnicodeTerm(fullText, RE_HAT_BEANIE)) kind = 'beanie';
   else if (hasUnicodeTerm(fullText, RE_HAT_COWBOY)) kind = 'cowboy';
   else if (hasUnicodeTerm(fullText, RE_HAT_FLAT_CAP)) kind = 'flat_cap';
@@ -4907,6 +4918,239 @@ export function createRealisticHeadwearGeometry({
       const b0 = botPeakIdx + rimRowOff + j;
       const b1 = b0 + 1;
       frontIndices.push(t0, b0, t1, t1, b0, b1);
+    }
+  } else if (kind === 'trapper') {
+    // Dedicated Quilted Trapper / Ushanka / Aviator Hat:
+    // 1. Insulated dome crown clearing male/female retracted skull + hair cleanly, with
+    //    elevated planar UVs mapped strictly into the upper crown cloth (never dipping into chin gap).
+    // 2. Compact thick padded front brow peak / upturned cuff nested seamlessly into forehead rim.
+    // 3. Double-sided volumetric hanging left/right earflaps flared smoothly outside avatar ears
+    //    (|x| >= 0.095 at ear height so ears never clip) tapering beside jawline + rear nape curtain.
+    const trCz = isMale ? 0.019 : 0.042;
+    const trRx = (isMale ? 0.0845 : 0.0820) + capOff * 0.4;
+    const trRz = (isMale ? 0.109 : 0.102) + capOff * 0.4;
+    const yBand = isMale ? 1.696 : 1.608;
+    const crownH = isMale ? 0.092 : 0.085;
+
+    const [uMinCrown, uMaxCrown] = sampleOpaqueUSpan(shellMask, 0.72, 'full');
+    const [uMinMid, uMaxMid] = sampleOpaqueUSpan(shellMask, 0.56, 'full');
+    const uSafeMin = Math.max(uMinCrown, uMinMid);
+    const uSafeMax = Math.min(uMaxCrown, uMaxMid);
+    const uCrownMin = uSafeMax - uSafeMin > 0.18 ? uSafeMin : uMinCrown;
+    const uCrownMax = uSafeMax - uSafeMin > 0.18 ? uSafeMax : uMaxCrown;
+    const uCrownC = (uCrownMin + uCrownMax) * 0.5;
+    const uCrownHalf = Math.min(0.30, Math.max(0.14, (uCrownMax - uCrownMin) * 0.43));
+
+    const [uMinFlapRow, uMaxFlapRow] = sampleOpaqueUSpan(shellMask, 0.25, 'full');
+    const flapRowWidth = Math.max(0.40, uMaxFlapRow - uMinFlapRow);
+    // Anchor earflap UVs strictly inside the outer 18% left/right flap fabric strips so chin gaps are never sampled
+    const uFlapMinL = clamp(uMinFlapRow + 0.04, 0.08, 0.26);
+    const uFlapMaxL = clamp(uFlapMinL + flapRowWidth * 0.16, uFlapMinL + 0.06, 0.30);
+    const uFlapMaxR = clamp(uMaxFlapRow - 0.04, 0.74, 0.92);
+    const uFlapMinR = clamp(uFlapMaxR - flapRowWidth * 0.16, 0.70, uFlapMaxR - 0.06);
+
+    // Part A: Insulated quilted crown dome
+    const nyC = 16;
+    const nxC = 32;
+    for (let i = 0; i <= nyC; i++) {
+      const v = i / nyC;
+      const sinV = Math.sin(v * Math.PI * 0.5);
+      const cosV = Math.cos(v * Math.PI * 0.5);
+      const domeH = Math.pow(sinV, 0.74) * crownH;
+      const rxRing = v === 1 ? 0 : trRx * (1.0 - 0.04 * v) * Math.pow(cosV, 0.68);
+      const rzRing = v === 1 ? 0 : trRz * Math.pow(cosV, 0.68);
+
+      for (let j = 0; j <= nxC; j++) {
+        const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const frontW = Math.max(0, cosT);
+        const backW = Math.max(0, -cosT);
+        const yRimTilt = (-0.004 * frontW - 0.014 * Math.pow(backW, 1.3)) * (1 - v);
+        const browFwd = 0.010 * Math.pow(frontW, 1.1) * Math.pow(1 - v, 0.8);
+        const x = rxRing * sinT;
+        const z = trCz + rzRing * cosT + browFwd;
+        const y = yBand + domeH + yRimTilt;
+
+        verts.push(x, y, z);
+        deformWeights.push(0.0);
+        const nxP = clamp(x / (trRx * 1.05), -1, 1);
+        const nzP = clamp(((z - trCz) / (trRz * 1.12)) * 0.62 - ((y - yBand) / crownH - 0.45) * 0.42, -1, 1);
+        const uTex = clamp(uCrownC + nxP * uCrownHalf, uCrownMin + 0.03, uCrownMax - 0.03);
+        const vTex = clamp(0.74 - nzP * 0.13, 0.58, 0.91);
+        uvs.push(uTex, vTex);
+      }
+    }
+    for (let i = 0; i < nyC; i++) {
+      for (let j = 0; j < nxC; j++) {
+        const a = i * (nxC + 1) + j;
+        const b = a + 1;
+        const c = a + (nxC + 1);
+        const d = c + 1;
+        frontIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // Part B: Compact thick padded front brow peak / cuff (seated inside forehead rim, zero pinhole gap)
+    const peakStart = verts.length / 3;
+    const nxP = 22;
+    const peakMaxA = 0.36 * Math.PI;
+    const peakLen = isMale ? 0.025 : 0.022;
+    // Closed padded bolster cross-section: [radFrac, yOffMeters, vTex]
+    const bolsterLoop = [
+      [-0.08,  0.006, 0.56], // anchored inside front brow band
+      [ 0.15,  0.008, 0.54],
+      [ 0.62,  0.006, 0.50],
+      [ 0.96,  0.001, 0.46],
+      [ 1.00, -0.004, 0.44],
+      [ 0.72, -0.007, 0.46],
+      [ 0.18, -0.006, 0.50],
+      [-0.08, -0.003, 0.54],
+    ];
+    for (let s = 0; s < bolsterLoop.length; s++) {
+      const [rFrac, yOff, vP] = bolsterLoop[s];
+      const extF = Math.max(0, rFrac);
+      const tuck = rFrac < 0 ? 0.93 : 1.0;
+      for (let j = 0; j <= nxP; j++) {
+        const ub = j / nxP;
+        const uC = (ub - 0.5) * 2;
+        const theta = uC * peakMaxA;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const crescent = Math.pow(Math.max(0, Math.cos(uC * Math.PI * 0.5)), 1.15);
+        const ext = extF * peakLen * crescent;
+        const x = (trRx * tuck + ext * 0.12) * sinT;
+        const z = trCz + (trRz * tuck + 0.008 * Math.pow(Math.max(0, cosT), 1.1) + ext) * cosT;
+        const y = yBand - 0.004 * cosT - ext * 0.14 + yOff * (0.35 + 0.65 * crescent);
+        verts.push(x, y, z);
+        deformWeights.push(0.0);
+        const uTex = clamp(uCrownC + uC * uCrownHalf * 0.85, uCrownMin + 0.03, uCrownMax - 0.03);
+        uvs.push(uTex, vP);
+      }
+    }
+    for (let s = 0; s < bolsterLoop.length - 1; s++) {
+      for (let j = 0; j < nxP; j++) {
+        const a = peakStart + s * (nxP + 1) + j;
+        const b = a + 1;
+        const c = a + (nxP + 1);
+        const d = c + 1;
+        frontIndices.push(a, c, b, b, c, d);
+      }
+    }
+
+    // Part C: Volumetric quilted & fur-lined earflaps + contoured rear nape guard (clears ears |x| <= 0.0873 m)
+    const flapHalfThick = 0.0042;
+    const flapLen = isMale ? 0.124 : 0.114;
+    const napeDrop = isMale ? 0.044 : 0.040;
+    const nyF = 12;
+    const nxF = 28;
+    // Flap+nape wrap starts neatly behind peak temples (0.38*PI -> -0.38*PI) so side junction stays flush
+    const flapStartA = 0.38 * Math.PI;
+    const flapSpanA = 2 * Math.PI - 2 * flapStartA; // 223.2 deg wrapping sides + back
+    const buildEarflapSurface = (isInner) => {
+      const startIdx = verts.length / 3;
+      for (let i = 0; i <= nyF; i++) {
+        const vf = i / nyF; // 0 = flush inside crown base, 1 = rounded bottom earflap tips
+        const outerTransition = smoothstep(0.0, 0.22, vf);
+        const radialBias = isInner ? -flapHalfThick : (0.0005 + (flapHalfThick - 0.0005) * outerTransition);
+        // Lateral flare swells outward around ear helix (vf=0.25..0.55) to ~0.092 m (clears |x|_ear <= 0.0873 m), then tapers smoothly
+        const earClear = Math.sin(clamp(vf / 0.72, 0, 1) * Math.PI) * 0.0065;
+        const jawIn = vf > 0.55 ? ((vf - 0.55) / 0.45) * 0.011 : 0;
+        const bottomRimRound = vf > 0.85 ? (isInner ? -0.0015 : +0.0015) * ((vf - 0.85) / 0.15) : 0;
+
+        for (let j = 0; j <= nxF; j++) {
+          const uj = j / nxF;
+          // Sweep front cheek edge smoothly backward as it descends to meet cheek/jawline naturally
+          const baseTheta = flapStartA + uj * flapSpanA;
+          const frontSweptBack = uj < 0.20
+            ? 0.07 * Math.PI * (1 - uj / 0.20) * vf
+            : (uj > 0.80 ? -0.07 * Math.PI * ((uj - 0.80) / 0.20) * vf : 0);
+          const theta = baseTheta + frontSweptBack;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          const absSin = Math.abs(sinT);
+          const backW = Math.max(0, -cosT);
+
+          // Twin symmetrical rounded earflap lobes peaking over left/right ears (absSin ~ 1), rising smoothly into rear nape skirt
+          const leftCenter = -0.54 * Math.PI;
+          const rightCenter = 0.54 * Math.PI;
+          const distSide = sinT >= 0 ? Math.abs(theta - rightCenter) : Math.abs((theta > Math.PI ? theta - 2 * Math.PI : theta) - leftCenter);
+          const earLobeEnv = Math.pow(Math.max(0, Math.cos(clamp(distSide / (0.28 * Math.PI), 0, 1) * Math.PI * 0.5)), 1.35);
+          const napeEnv = Math.pow(backW, 1.4);
+          const localDropMax = Math.max(earLobeEnv * flapLen, napeEnv * napeDrop);
+          // Smooth cheek corner curve descending cleanly from behind brow bolster
+          const edgePinch = 1.0 - 0.92 * Math.pow(Math.max(0, 1 - uj / 0.14), 1.4) - 0.92 * Math.pow(Math.max(0, (uj - 0.86) / 0.14), 1.4);
+          const yRoot = yBand + 0.002 - 0.014 * Math.pow(backW, 1.3);
+          const y = yRoot - vf * localDropMax * clamp(edgePinch, 0.04, 1.0);
+
+          const rxLocal = (trRx * 0.99) + earClear * absSin - jawIn * earLobeEnv + radialBias + bottomRimRound;
+          const rzLocal = (trRz * 0.98) + earClear * 0.35 + radialBias;
+          const x = rxLocal * sinT;
+          const z = trCz + rzLocal * cosT + 0.006 * vf * earLobeEnv;
+
+          verts.push(x, y, z);
+          deformWeights.push(0.0);
+
+          // Sample outer/inner earflap UVs strictly inside outer solid left/right earflap strips
+          let uTex;
+          let vTex;
+          if (sinT < -0.22) {
+            const uT = isInner ? (0.45 + 0.35 * (1 - vf)) : (0.25 + 0.45 * (1 - Math.abs(sinT)));
+            uTex = clamp(uFlapMinL + (uFlapMaxL - uFlapMinL) * uT, uFlapMinL, uFlapMaxL);
+            vTex = isInner ? clamp(0.24 - vf * 0.08, 0.12, 0.30) : clamp(0.40 - vf * 0.20 * earLobeEnv, 0.14, 0.42);
+          } else if (sinT > 0.22) {
+            const uT = isInner ? (0.55 - 0.35 * (1 - vf)) : (0.75 - 0.45 * (1 - Math.abs(sinT)));
+            uTex = clamp(uFlapMinR + (uFlapMaxR - uFlapMinR) * uT, uFlapMinR, uFlapMaxR);
+            vTex = isInner ? clamp(0.24 - vf * 0.08, 0.12, 0.30) : clamp(0.40 - vf * 0.20 * earLobeEnv, 0.14, 0.42);
+          } else {
+            if (isInner) {
+              // Inner rear nape lining samples solid dark earflap strip rather than center chin gap
+              uTex = clamp((uFlapMinL + uFlapMaxL) * 0.50, uFlapMinL, uFlapMaxL);
+              vTex = clamp(0.24 - vf * 0.06, 0.12, 0.28);
+            } else {
+              uTex = clamp(uCrownC + sinT * uCrownHalf, uCrownMin + 0.04, uCrownMax - 0.04);
+              vTex = clamp(0.62 - vf * 0.08, 0.50, 0.68);
+            }
+          }
+          uvs.push(uTex, vTex);
+        }
+      }
+      for (let i = 0; i < nyF; i++) {
+        for (let j = 0; j < nxF; j++) {
+          const a = startIdx + i * (nxF + 1) + j;
+          const b = a + 1;
+          const c = a + (nxF + 1);
+          const d = c + 1;
+          if (isInner) frontIndices.push(a, b, c, b, d, c);
+          else frontIndices.push(a, c, b, b, c, d);
+        }
+      }
+      return startIdx;
+    };
+    const outerFlapIdx = buildEarflapSurface(false);
+    const innerFlapIdx = buildEarflapSurface(true);
+    // Stitch closed volumetric bottom rim and front cheek vertical edges of earflaps
+    const botOff = nyF * (nxF + 1);
+    for (let j = 0; j < nxF; j++) {
+      const o0 = outerFlapIdx + botOff + j;
+      const o1 = o0 + 1;
+      const n0 = innerFlapIdx + botOff + j;
+      const n1 = n0 + 1;
+      frontIndices.push(o0, n0, o1, o1, n0, n1);
+    }
+    for (let i = 0; i < nyF; i++) {
+      // Right cheek front edge (j=0) & left cheek front edge (j=nxF)
+      const rO0 = outerFlapIdx + i * (nxF + 1);
+      const rO1 = rO0 + (nxF + 1);
+      const rI0 = innerFlapIdx + i * (nxF + 1);
+      const rI1 = rI0 + (nxF + 1);
+      frontIndices.push(rO0, rO1, rI0, rI0, rO1, rI1);
+
+      const lO0 = outerFlapIdx + i * (nxF + 1) + nxF;
+      const lO1 = lO0 + (nxF + 1);
+      const lI0 = innerFlapIdx + i * (nxF + 1) + nxF;
+      const lI1 = lI0 + (nxF + 1);
+      frontIndices.push(lO0, lI0, lO1, lO1, lI0, lI1);
     }
   } else if (kind === 'beret') {
     const nyC = 12;
