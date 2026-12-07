@@ -5566,7 +5566,7 @@ export function createRealisticHeadwearGeometry({
           uTex = clamp(0.5 + apexSpread * sinT, 0.04, 0.96);
         } else if (kind === 'beanie') {
           // Collapses smoothly to solid upper knit center (uBeanieC, 0.74) at apex v=1 — zero top bowtie hole
-          const vFrontBeanie = clamp(0.18 + v * 0.56, 0.16, 0.76);
+          const vFrontBeanie = clamp(0.06 + v * 0.68, 0.05, 0.76);
           const vBackBeanie = clamp(0.42 + v * 0.32, 0.38, 0.76);
           vTex = vFrontBeanie * (1 - backMask) + vBackBeanie * backMask;
           const beanieSpread = uBeanieHalf * (1 - 0.72 * backMask) * (1 - smoothstep(0.45, 1.0, v));

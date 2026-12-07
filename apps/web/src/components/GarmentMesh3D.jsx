@@ -5475,6 +5475,98 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       if (floodedCount < totalPx * 0.10 || floodedCount > totalPx * 0.92) {
         bgMask.set(preFloodMask);
       }
+    } else if (!alreadyCutout && cCount >= 4) {
+      // Adaptive perimeter contrast flood-fill for real tabletop/wall photos with natural lighting
+      // gradients or mottled stone/concrete surfaces where a dark/mid garment sits in the center.
+      let minCLum = Infinity;
+      let sumCLum = 0;
+      let maxCChroma = 0;
+      for (const [cr, cg, cb] of cornerSamples) {
+        const cLum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+        if (cLum < minCLum) minCLum = cLum;
+        sumCLum += cLum;
+        const cCh = Math.max(cr, cg, cb) - Math.min(cr, cg, cb);
+        if (cCh > maxCChroma) maxCChroma = cCh;
+      }
+      const borderLum = sumCLum / cornerSamples.length;
+      if (minCLum >= 105 && maxCChroma <= 34) {
+        // Measure 25th-percentile luminance across central 44% box (ignores white chest logos/prints)
+        const cLums = [];
+        const cStep = Math.max(1, Math.floor(Math.sqrt((w * h) / 2500)));
+        for (let y = Math.floor(h * 0.28); y < Math.floor(h * 0.72); y += cStep) {
+          for (let x = Math.floor(w * 0.28); x < Math.floor(w * 0.72); x += cStep) {
+            const p = y * w + x;
+            if (data[p * 4 + 3] >= 120) {
+              const o = p * 4;
+              cLums.push(0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2]);
+            }
+          }
+        }
+        if (cLums.length >= 25) {
+          cLums.sort((a, b) => a - b);
+          const subjectCoreLum = cLums[Math.floor(cLums.length * 0.25)];
+          if (borderLum - subjectCoreLum >= 48) {
+            const lumFloor = Math.max(subjectCoreLum + 32, subjectCoreLum + 0.38 * (borderLum - subjectCoreLum));
+            const preFloodMask = new Uint8Array(bgMask);
+            const stack = new Int32Array(w * h);
+            let sp = 0;
+            let floodedCount = 0;
+            const pushAdaptive = (p, parentP) => {
+              if (bgMask[p] || data[p * 4 + 3] < 40) return;
+              const o = p * 4;
+              const r = data[o], g = data[o + 1], b = data[o + 2];
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              const ch = Math.max(r, g, b) - Math.min(r, g, b);
+              if (lum < lumFloor || ch > 38) return;
+              if (parentP >= 0) {
+                const po = parentP * 4;
+                if (Math.hypot(r - data[po], g - data[po + 1], b - data[po + 2]) > 22) return;
+              }
+              bgMask[p] = 1;
+              stack[sp++] = p;
+              floodedCount++;
+            };
+            for (let x = 0; x < w; x++) { pushAdaptive(x, -1); pushAdaptive((h - 1) * w + x, -1); }
+            for (let y = 0; y < h; y++) { pushAdaptive(y * w, -1); pushAdaptive(y * w + (w - 1), -1); }
+            while (sp > 0) {
+              const p = stack[--sp];
+              const x = p % w, y = (p - x) / w;
+              if (x > 0) pushAdaptive(p - 1, p);
+              if (x < w - 1) pushAdaptive(p + 1, p);
+              if (y > 0) pushAdaptive(p - w, p);
+              if (y < h - 1) pushAdaptive(p + w, p);
+            }
+            const totalPx = w * h;
+            let coreOpaque = 0, coreTotal = 0;
+            for (let y = Math.floor(h * 0.38); y < Math.floor(h * 0.62); y += 2) {
+              for (let x = Math.floor(w * 0.38); x < Math.floor(w * 0.62); x += 2) {
+                coreTotal++;
+                if (!bgMask[y * w + x]) coreOpaque++;
+              }
+            }
+            const coreFrac = coreTotal > 0 ? coreOpaque / coreTotal : 0;
+            if (floodedCount < totalPx * 0.14 || floodedCount > totalPx * 0.90 || coreFrac < 0.15) {
+              bgMask.set(preFloodMask);
+            } else {
+              isNeutralStudioBg = true;
+              // Trim 1px bright transition halo bordering the newly stripped tabletop/wall
+              const haloTrim = [];
+              for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                  const p = y * w + x;
+                  if (bgMask[p]) continue;
+                  if (!bgMask[p - 1] && !bgMask[p + 1] && !bgMask[p - w] && !bgMask[p + w]) continue;
+                  const o = p * 4;
+                  const lum = 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2];
+                  const ch = Math.max(data[o], data[o + 1], data[o + 2]) - Math.min(data[o], data[o + 1], data[o + 2]);
+                  if (lum >= lumFloor - 16 && ch <= 28) haloTrim.push(p);
+                }
+              }
+              for (let k = 0; k < haloTrim.length; k++) bgMask[haloTrim[k]] = 1;
+            }
+          }
+        }
+      }
     }
 
     // Remove enclosed studio-background holes trapped inside accessory loops (e.g. chin-strapped
