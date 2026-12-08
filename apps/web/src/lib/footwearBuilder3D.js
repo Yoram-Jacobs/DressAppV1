@@ -376,6 +376,104 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
         tightenBox(fgX0, Math.max(fgX0 + 2, vx - 1), 0, seamPad),
         tightenBox(Math.min(fgX1 - 2, vx + 1), fgX1, seamPad, 0),
       ];
+    } else if (fgAspect >= 0.65 && fgAspect <= 1.38) {
+      // Sheared diagonal valley/notch split for 3/4 overlapping pairs stacked obliquely (e.g. 4cdc front photo)
+      const midY = (fgY0 + fgY1) * 0.5;
+      let bestDiag = null;
+      for (let k = -0.80; k <= 0.8001; k += 0.08) {
+        if (Math.abs(k) < 0.12) continue;
+        const off = Math.ceil(Math.abs(k) * fgH) + 2;
+        const uLen = fgW + off * 2;
+        const cov = new Int32Array(uLen);
+        const minYArr = new Int32Array(uLen).fill(fgY1 + 1);
+        const maxYArr = new Int32Array(uLen).fill(-1);
+        let uMin = uLen;
+        let uMax = -1;
+        for (let y = fgY0; y <= fgY1; y++) {
+          const rowOff = y * effW;
+          for (let x = fgX0; x <= fgX1; x++) {
+            if (!isOpaque((rowOff + x) * 4)) continue;
+            const u = Math.round((x - fgX0) - k * (y - midY)) + off;
+            if (u < 0 || u >= uLen) continue;
+            cov[u]++;
+            if (y < minYArr[u]) minYArr[u] = y;
+            if (y > maxYArr[u]) maxYArr[u] = y;
+            if (u < uMin) uMin = u;
+            if (u > uMax) uMax = u;
+          }
+        }
+        const uSpan = uMax - uMin + 1;
+        if (uSpan < 16) continue;
+        const s0 = uMin + Math.floor(uSpan * 0.25);
+        const s1 = uMin + Math.floor(uSpan * 0.75);
+        let bestU = s0;
+        let minC = Infinity;
+        for (let u = s0; u <= s1; u++) {
+          if (cov[u] < minC) {
+            minC = cov[u];
+            bestU = u;
+          }
+        }
+        let lp = 0;
+        let rp = 0;
+        let lTop = fgY1 + 1;
+        let rTop = fgY1 + 1;
+        let lBot = -1;
+        let rBot = -1;
+        for (let u = uMin; u < bestU; u++) {
+          if (cov[u] > lp) lp = cov[u];
+          if (cov[u] > 0 && minYArr[u] < lTop) lTop = minYArr[u];
+          if (cov[u] > 0 && maxYArr[u] > lBot) lBot = maxYArr[u];
+        }
+        for (let u = bestU + 1; u <= uMax; u++) {
+          if (cov[u] > rp) rp = cov[u];
+          if (cov[u] > 0 && minYArr[u] < rTop) rTop = minYArr[u];
+          if (cov[u] > 0 && maxYArr[u] > rBot) rBot = maxYArr[u];
+        }
+        const minP = Math.min(lp, rp);
+        if (minP <= 0) continue;
+        const ratio = minC / minP;
+        const topNotch = (minYArr[bestU] - Math.max(lTop, rTop)) / Math.max(1, fgH);
+        const botNotch = (Math.min(lBot, rBot) - maxYArr[bestU]) / Math.max(1, fgH);
+        const score = (1 - ratio) + Math.max(0, topNotch) * 0.8 + Math.max(0, botNotch) * 0.8;
+        if (!bestDiag || score > bestDiag.score) {
+          bestDiag = { k, uSeam: fgX0 + (bestU - off), midY, ratio, topNotch, botNotch, minP, score };
+        }
+      }
+      if (bestDiag && bestDiag.ratio <= 0.80 && (bestDiag.ratio <= 0.73 || bestDiag.topNotch >= 0.09 || bestDiag.botNotch >= 0.12)) {
+        const { k, uSeam, midY } = bestDiag;
+        const buildDiagBox = (keepSide) => {
+          let tx0 = fgX1;
+          let tx1 = fgX0;
+          let ty0 = fgY1;
+          let ty1 = fgY0;
+          let cnt = 0;
+          let sumY = 0;
+          for (let y = fgY0; y <= fgY1; y++) {
+            const seamX = uSeam + k * (y - midY);
+            const rowOff = y * effW;
+            for (let x = fgX0; x <= fgX1; x++) {
+              if ((x - seamX) * keepSide < 0) continue;
+              if (isOpaque((rowOff + x) * 4)) {
+                cnt++;
+                sumY += y;
+                if (x < tx0) tx0 = x;
+                if (x > tx1) tx1 = x;
+                if (y < ty0) ty0 = y;
+                if (y > ty1) ty1 = y;
+              }
+            }
+          }
+          if (cnt === 0 || tx1 <= tx0 || ty1 <= ty0) return null;
+          return { px0: tx0, px1: tx1, py0: ty0, py1: ty1, cnt, meanY: sumY / cnt, diagSplit: { uSeam, slope: k, midY, keepSide } };
+        };
+        const bL = buildDiagBox(-1);
+        const bR = buildDiagBox(1);
+        if (bL && bR && bL.cnt >= totalOpaque * 0.22 && bR.cnt >= totalOpaque * 0.22) {
+          overlappedSplit = true;
+          rawBoxes = [bL, bR];
+        }
+      }
     }
   }
 
@@ -969,6 +1067,7 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
       foundBrightTongueStep: Boolean(zones.foundBrightTongueStep),
       lateralEdge: isPair ? (idx === 0 ? 'left' : 'right') : 'both',
       aspect: b.boxAspect,
+      ...(b.diagSplit ? { diagSplit: b.diagSplit } : {}),
     };
   };
 
@@ -1011,13 +1110,17 @@ export function extractShoePhotoLayout(rgbaData, effW, effH) {
     }
   }
   let heroBoxIndex = null;
-  if (
-    isPair &&
-    overlappedSplit &&
-    analyzed[0].isFrontThreeQuarter &&
-    Math.min(analyzed[0].bw, analyzed[1].bw) < Math.max(analyzed[0].bw, analyzed[1].bw) * 0.86
-  ) {
-    heroBoxIndex = analyzed[1].area >= analyzed[0].area ? 1 : 0;
+  if (isPair && overlappedSplit) {
+    if (analyzed[0].diagSplit || analyzed[1].diagSplit) {
+      const score0 = (analyzed[0].meanY ?? analyzed[0].py1) + (analyzed[0].cnt ?? analyzed[0].area) * 0.002;
+      const score1 = (analyzed[1].meanY ?? analyzed[1].py1) + (analyzed[1].cnt ?? analyzed[1].area) * 0.002;
+      heroBoxIndex = score1 >= score0 ? 1 : 0;
+    } else if (
+      analyzed[0].isFrontThreeQuarter &&
+      Math.min(analyzed[0].bw, analyzed[1].bw) < Math.max(analyzed[0].bw, analyzed[1].bw) * 0.86
+    ) {
+      heroBoxIndex = analyzed[1].area >= analyzed[0].area ? 1 : 0;
+    }
   }
   const primaryIdx = heroBoxIndex !== null ? heroBoxIndex : analyzed.length - 1;
   const primary = analyzed[primaryIdx];

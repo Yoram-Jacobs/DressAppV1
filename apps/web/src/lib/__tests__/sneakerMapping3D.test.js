@@ -17,6 +17,7 @@ import {
   resolveSandalRecipe,
   evalFootDorsumSurface,
 } from '@/lib/sandalBuilder3D';
+import { synthesizeShoeSurfaceBuffers } from '@/components/GarmentMesh3D';
 
 function makeImageBuffer(w, h, paintPixel) {
   const buf = new Uint8ClampedArray(w * h * 4);
@@ -973,5 +974,214 @@ describe('createRealisticFootwearGeometry', () => {
     );
     expect(frontAnkleSpec.kind).toBe('ankle_boot');
     expect(frontAnkleSpec.collar).toBeLessThanOrEqual(0.16);
+  });
+});
+
+describe('synthesizeShoeSurfaceBuffers', () => {
+  function sampleUpper(res, side, uLocal, vLocal) {
+    const uStart = side < 0 ? 0.015 : 0.515;
+    const uEnd = side < 0 ? 0.485 : 0.985;
+    const uUV = uStart + (uEnd - uStart) * uLocal;
+    const vUV = 0.02 + 0.96 * vLocal;
+    const cx = Math.min(res.upperWidth - 1, Math.max(0, Math.round(uUV * (res.upperWidth - 1))));
+    const cy = Math.min(res.upperHeight - 1, Math.max(0, Math.round((1 - vUV) * (res.upperHeight - 1))));
+    const o = (cy * res.upperWidth + cx) * 4;
+    const r = res.upperData[o];
+    const g = res.upperData[o + 1];
+    const b = res.upperData[o + 2];
+    return { r, g, b, lum: 0.299 * r + 0.587 * g + 0.114 * b };
+  }
+
+  test('projects uploaded pair back photo cleanly onto rear heel counter without white center oval', () => {
+    const fw = 160;
+    const fh = 180;
+    const frontBuf = makeImageBuffer(fw, fh, (x, y) => {
+      if (x < 42 || x > 118 || y < 14 || y > 164) return [0, 0, 0, 0];
+      const s = (y - 14) / 150;
+      const p = (x - 42) / 76;
+      if (s < 0.24) return [24, 24, 26, 255]; // dark black heel collar
+      if (s < 0.34 && p > 0.25 && p < 0.75) return [20, 20, 22, 255]; // dark insole cavity
+      return [192, 192, 188, 255]; // light-grey geometric forefoot
+    });
+    const frontLayout = extractShoePhotoLayout(frontBuf, fw, fh);
+
+    const bw = 160;
+    const bh = 120;
+    const backBuf = makeImageBuffer(bw, bh, (x, y) => {
+      const inLeftHeel = x >= 18 && x <= 62;
+      const inRightHeel = x >= 98 && x <= 142;
+      if ((!inLeftHeel && !inRightHeel) || y < 18 || y > 106) return [0, 0, 0, 0];
+      if (y >= 88) return [242, 242, 240, 255]; // white rubber sole at bottom of back photo
+      return [22, 22, 26, 255]; // black heel counter
+    });
+    const backLayout = extractShoePhotoLayout(backBuf, bw, bh);
+
+    const res = synthesizeShoeSurfaceBuffers({
+      rgbaData: frontBuf,
+      width: fw,
+      height: fh,
+      shoeLayout: frontLayout,
+      dominantColor: '#b8b8b4',
+      backViewRgba: backBuf,
+      backViewWidth: bw,
+      backViewHeight: bh,
+      backViewLayout: backLayout,
+    });
+
+    expect(res).not.toBeNull();
+    expect(res.usedRealBackPhoto).toBe(true);
+    for (const side of [-1, 1]) {
+      const centerHeel = sampleUpper(res, side, 0.50, 0.06);
+      expect(centerHeel.lum).toBeLessThan(70);
+    }
+  });
+
+  test('preserves dark heel counter on two-tone sneaker without back photo while keeping white Lotto heel white', () => {
+    const fw = 160;
+    const fh = 180;
+    const twoToneBuf = makeImageBuffer(fw, fh, (x, y) => {
+      if (x < 40 || x > 120 || y < 14 || y > 164) return [0, 0, 0, 0];
+      const s = (y - 14) / 150;
+      if (s < 0.26) return [24, 24, 26, 255]; // outer rear flanks & curve are all black
+      return [195, 195, 190, 255]; // bright light-grey forefoot
+    });
+    const twoToneRes = synthesizeShoeSurfaceBuffers({
+      rgbaData: twoToneBuf,
+      width: fw,
+      height: fh,
+      shoeLayout: extractShoePhotoLayout(twoToneBuf, fw, fh),
+      dominantColor: '#999999',
+    });
+    expect(sampleUpper(twoToneRes, -1, 0.50, 0.06).lum).toBeLessThan(85);
+
+    const lottoWhiteBuf = makeImageBuffer(fw, fh, (x, y) => {
+      if (x < 40 || x > 120 || y < 14 || y > 164) return [0, 0, 0, 0];
+      const s = (y - 14) / 150;
+      const p = (x - 40) / 80;
+      if (s > 0.10 && s < 0.28 && p > 0.22 && p < 0.78) return [22, 22, 25, 255]; // dark interior insole only
+      return [238, 238, 238, 255]; // crisp white outer rear flanks & white forefoot
+    });
+    const lottoRes = synthesizeShoeSurfaceBuffers({
+      rgbaData: lottoWhiteBuf,
+      width: fw,
+      height: fh,
+      shoeLayout: extractShoePhotoLayout(lottoWhiteBuf, fw, fh),
+      dominantColor: '#eeeeee',
+    });
+    expect(sampleUpper(lottoRes, -1, 0.50, 0.06).lum).toBeGreaterThan(180);
+  });
+
+  test('isolates foreground shoe in overlapping stacked side photos without sampling ghost second shoe', () => {
+    const fw = 150;
+    const fh = 170;
+    const frontBuf = makeImageBuffer(fw, fh, (x, y) => {
+      if (x < 38 || x > 112 || y < 15 || y > 155) return [0, 0, 0, 0];
+      const s = (y - 15) / 140;
+      if (s < 0.30) return [30, 30, 34, 255];
+      return [120, 120, 122, 255];
+    });
+    const frontLayout = extractShoePhotoLayout(frontBuf, fw, fh);
+
+    // Side view 140x96 (aspect = 1.46) with stacked ghost red shoe in upper-left/top behind foreground low-top toe
+    const sw = 140;
+    const sh = 96;
+    const sideBuf = makeImageBuffer(sw, sh, (x, y) => {
+      if (x < 10 || x > 130) return [0, 0, 0, 0];
+      const along = (x - 10) / 120; // 0 = left toe, 1 = right heel
+      const fgTop = Math.round(along < 0.38 ? 50 : 34); // low toe box on left (y=50), taller collar on right (y=34)
+      const fgBot = 86;
+      if (y >= fgTop && y <= fgBot) {
+        if (y >= 74) return [235, 235, 235, 255]; // white rubber sole
+        return [88, 90, 94, 255]; // neutral grey/charcoal foreground sneaker
+      }
+      // Stacked second shoe peeking high above the foreground toe & midfoot (y in [12..fgTop-1])
+      if (along > 0.12 && along < 0.85 && y >= 12 && y < fgTop) {
+        return [220, 32, 32, 255]; // bright crimson ghost shoe
+      }
+      return [0, 0, 0, 0];
+    });
+    const sideLayout = extractShoePhotoLayout(sideBuf, sw, sh);
+    expect(sideLayout.mode).toBe('side');
+
+    const res = synthesizeShoeSurfaceBuffers({
+      rgbaData: frontBuf,
+      width: fw,
+      height: fh,
+      shoeLayout: frontLayout,
+      dominantColor: '#666668',
+      sideViewRgba: sideBuf,
+      sideViewWidth: sw,
+      sideViewHeight: sh,
+      sideViewLayout: sideLayout,
+    });
+    expect(res.usedRealSidePhoto).toBe(true);
+    // Sample upper sidewall near forefoot (uLocal=0.22, vLocal=0.72) — must stay neutral grey, never red!
+    const foreWall = sampleUpper(res, -1, 0.22, 0.72);
+    expect(foreWall.r - foreWall.g).toBeLessThan(25);
+    expect(foreWall.lum).toBeLessThan(150);
+  });
+
+  test('deskews tilted 3/4 diagonal front sneaker so toe box samples clean knit without dark outsole smudge', () => {
+    const w = 180;
+    const h = 180;
+    const rad = (24 * Math.PI) / 180;
+    const cosA = Math.cos(rad);
+    const sinA = Math.sin(rad);
+    const tiltedBuf = makeImageBuffer(w, h, (x, y) => {
+      const dx = x - 90;
+      const dy = y - 90;
+      const u = dx * cosA + dy * sinA;
+      const v = -dx * sinA + dy * cosA;
+      if (Math.abs(u) > 28 || Math.abs(v) > 64) return [0, 0, 0, 0];
+      if (v > 58 || Math.abs(u) > 25) return [22, 22, 24, 255]; // thin outer dark rubber rim
+      if (v < -30 && Math.abs(u) < 16) return [24, 24, 26, 255]; // insole cavity near heel (top end)
+      return [212, 212, 208, 255]; // clean knit upper
+    });
+    const layout = extractShoePhotoLayout(tiltedBuf, w, h);
+    const res = synthesizeShoeSurfaceBuffers({
+      rgbaData: tiltedBuf,
+      width: w,
+      height: h,
+      shoeLayout: layout,
+      dominantColor: '#d0d0cc',
+    });
+    expect(res).not.toBeNull();
+    const toeCenter = sampleUpper(res, -1, 0.50, 0.82);
+    expect(toeCenter.lum).toBeGreaterThan(165);
+  });
+
+  test('splits oblique diagonal overlapping 3/4 pair via sheared valley into heroBoxIndex=1 with diagSplit while leaving single tilted shoes intact', () => {
+    const w = 180;
+    const h = 165;
+    const k = -0.62;
+    const diagPairBuf = makeImageBuffer(w, h, (x, y) => {
+      // Back-left shoe shifted upper-left, front-right foreground shoe shifted lower-right along slope k=-0.62
+      const backCx = 66 + k * (y - 56) * 0.45;
+      const frontCx = 120 + k * (y - 90) * 0.45;
+      const inBack = y >= 6 && y <= 112 && Math.abs(x - backCx) <= 26;
+      const inFront = y >= 20 && y <= 152 && Math.abs(x - frontCx) <= 30;
+      if (!inBack && !inFront) return [0, 0, 0, 0];
+      if (y <= 55) return [28, 28, 32, 255];
+      if (y >= 134) return [236, 236, 236, 255];
+      return [178, 178, 174, 255];
+    });
+    const pairLayout = extractShoePhotoLayout(diagPairBuf, w, h);
+    expect(pairLayout.mode).toBe('pair');
+    expect(pairLayout.boxes).toHaveLength(2);
+    expect(pairLayout.heroBoxIndex).toBe(1);
+    expect(pairLayout.boxes[0].diagSplit).toBeDefined();
+    expect(pairLayout.boxes[1].diagSplit).toBeDefined();
+
+    // Single tilted shoe (30 deg) must NOT false-split into a pair
+    const rad = (30 * Math.PI) / 180;
+    const ca = Math.cos(rad);
+    const sa = Math.sin(rad);
+    const singleTiltedBuf = makeImageBuffer(180, 180, (x, y) => {
+      const u = (x - 90) * ca + (y - 90) * sa;
+      const v = -(x - 90) * sa + (y - 90) * ca;
+      if (Math.abs(u) <= 28 && Math.abs(v) <= 64) return [180, 180, 178, 255];
+      return [0, 0, 0, 0];
+    });
+    expect(extractShoePhotoLayout(singleTiltedBuf, 180, 180).mode).toBe('top');
   });
 });

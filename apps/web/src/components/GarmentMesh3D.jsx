@@ -4128,6 +4128,10 @@ export function synthesizeShoeSurfaceBuffers({
   sideViewWidth = 0,
   sideViewHeight = 0,
   sideViewLayout = null,
+  backViewRgba = null,
+  backViewWidth = 0,
+  backViewHeight = 0,
+  backViewLayout = null,
 } = {}) {
   if (!rgbaData || !width || !height || !shoeLayout) return null;
   const mode = shoeLayout.mode || 'top';
@@ -4262,47 +4266,433 @@ export function synthesizeShoeSurfaceBuffers({
     };
   };
 
-  // Analyze per-box row spans, adaptive midsole-rim trim, cavity mask, and clean heel/tongue colors.
+  // Optional multi-POV real side-view & back-view helpers (declare before analyzeBoxForUnwrap so heel fallback can read side heel color).
+  const hasRealSidePhoto = Boolean(
+    sideViewRgba && sideViewWidth >= 16 && sideViewHeight >= 16 && sideViewLayout?.mode === 'side'
+  );
+  let sideViewBox = null;
+  let sideViewAlphaCut = true;
+  let sideBotY = null;
+  let sideTopY = null;
+  let sideFrontRefH = 0;
+  let sideHeelOuterRGB = null;
+  if (hasRealSidePhoto) {
+    let sc = 0;
+    let tc = 0;
+    for (let y = 0; y < sideViewHeight; y += 2) {
+      for (let x = 0; x < sideViewWidth; x += 2) {
+        sc++;
+        if (sideViewRgba[(y * sideViewWidth + x) * 4 + 3] < 128) tc++;
+      }
+    }
+    sideViewAlphaCut = sc > 0 && tc / sc >= 0.02;
+    const sb = sideViewLayout.box || { u0: 0.02, u1: 0.98, v0: 0.02, v1: 0.98 };
+    const sbPx0 = clampVal(Math.floor(sb.u0 * sideViewWidth), 0, sideViewWidth - 2);
+    const sbPx1 = clampVal(Math.ceil(sb.u1 * sideViewWidth) - 1, sbPx0 + 1, sideViewWidth - 1);
+    const sbPy0 = clampVal(Math.floor((1 - sb.v1) * sideViewHeight), 0, sideViewHeight - 2);
+    const sbPy1 = clampVal(Math.ceil((1 - sb.v0) * sideViewHeight) - 1, sbPy0 + 1, sideViewHeight - 1);
+    const sbW = sbPx1 - sbPx0 + 1;
+    const sbH = sbPy1 - sbPy0 + 1;
+    sideBotY = new Float32Array(sbW);
+    sideTopY = new Float32Array(sbW);
+    const sbValid = new Uint8Array(sbW);
+    for (let dx = 0; dx < sbW; dx++) {
+      const sx = sbPx0 + dx;
+      let tY = -1;
+      let bY = -1;
+      for (let y = sbPy0; y <= sbPy1; y++) {
+        if (isFg(sideViewRgba, sideViewWidth, sx, y, sideViewAlphaCut, 120)) { tY = y; break; }
+      }
+      if (tY < 0) {
+        for (let y = sbPy0; y <= sbPy1; y++) {
+          if (isFg(sideViewRgba, sideViewWidth, sx, y, sideViewAlphaCut, 45)) { tY = y; break; }
+        }
+      }
+      if (tY >= 0) {
+        for (let y = sbPy1; y >= tY; y--) {
+          if (isFg(sideViewRgba, sideViewWidth, sx, y, sideViewAlphaCut, 120)) { bY = y; break; }
+        }
+        if (bY < tY) {
+          for (let y = sbPy1; y >= tY; y--) {
+            if (isFg(sideViewRgba, sideViewWidth, sx, y, sideViewAlphaCut, 45)) { bY = y; break; }
+          }
+        }
+      }
+      if (tY >= 0 && bY > tY) {
+        sbValid[dx] = 1;
+        sideTopY[dx] = tY;
+        sideBotY[dx] = bY;
+      }
+    }
+    let firstValidCol = -1;
+    let lastValidCol = -1;
+    for (let dx = 0; dx < sbW; dx++) {
+      if (sbValid[dx]) {
+        if (firstValidCol < 0) firstValidCol = dx;
+        lastValidCol = dx;
+      }
+    }
+    if (firstValidCol < 0) {
+      for (let dx = 0; dx < sbW; dx++) { sideTopY[dx] = sbPy0; sideBotY[dx] = sbPy1; }
+    } else {
+      for (let dx = 0; dx < firstValidCol; dx++) { sideTopY[dx] = sideTopY[firstValidCol]; sideBotY[dx] = sideBotY[firstValidCol]; }
+      for (let dx = lastValidCol + 1; dx < sbW; dx++) { sideTopY[dx] = sideTopY[lastValidCol]; sideBotY[dx] = sideBotY[lastValidCol]; }
+      for (let dx = firstValidCol + 1; dx < lastValidCol; dx++) {
+        if (!sbValid[dx]) { sideTopY[dx] = sideTopY[dx - 1]; sideBotY[dx] = sideBotY[dx - 1]; }
+      }
+    }
+    for (let pass = 0; pass < 5; pass++) {
+      const cT = sideTopY.slice();
+      const cB = sideBotY.slice();
+      for (let dx = 1; dx < sbW - 1; dx++) {
+        sideTopY[dx] = cT[dx - 1] * 0.25 + cT[dx] * 0.5 + cT[dx + 1] * 0.25;
+        sideBotY[dx] = cB[dx - 1] * 0.25 + cB[dx] * 0.5 + cB[dx + 1] * 0.25;
+      }
+    }
+    sideFrontRefH = Math.min(sbH, sbW / 2.15);
+    const sideUpperBotY = new Float32Array(sbW);
+    for (let dx = 0; dx < sbW; dx++) {
+      const bY = sideBotY[dx];
+      const tY = sideTopY[dx];
+      const distFromToe = (sideViewLayout.toeLeft !== false)
+        ? (dx / Math.max(1, sbW - 1))
+        : (1 - dx / Math.max(1, sbW - 1));
+      const baseSoleCut = sideFrontRefH * (0.17 + 0.07 * smooth01(0.60, 0.95, distFromToe));
+      let upperLumSum = 0;
+      let upperLumCnt = 0;
+      const uYStart = clampVal(Math.round(bY - 0.55 * sideFrontRefH), sbPy0, sbPy1);
+      const uYEnd = clampVal(Math.round(bY - 0.30 * sideFrontRefH), sbPy0, sbPy1);
+      const sx = sbPx0 + dx;
+      for (let y = Math.min(uYStart, uYEnd); y <= Math.max(uYStart, uYEnd); y++) {
+        if (isFg(sideViewRgba, sideViewWidth, sx, y, sideViewAlphaCut, 100)) {
+          const o = (y * sideViewWidth + sx) * 4;
+          upperLumSum += lumOf(sideViewRgba[o], sideViewRgba[o + 1], sideViewRgba[o + 2]);
+          upperLumCnt++;
+        }
+      }
+      let colUpperBot = bY - baseSoleCut;
+      if (upperLumCnt > 0) {
+        const upperLum = upperLumSum / upperLumCnt;
+        if (upperLum < 125) {
+          const minSoleY = clampVal(Math.round(bY - 0.34 * sideFrontRefH), Math.round(tY) + 4, Math.round(bY));
+          let soleTopY = Math.round(colUpperBot);
+          let startedSole = false;
+          for (let y = Math.round(bY); y >= minSoleY; y--) {
+            if (!isFg(sideViewRgba, sideViewWidth, sx, y, sideViewAlphaCut, 60)) continue;
+            const o = (y * sideViewWidth + sx) * 4;
+            const r = sideViewRgba[o];
+            const g = sideViewRgba[o + 1];
+            const b = sideViewRgba[o + 2];
+            const lum = lumOf(r, g, b);
+            const ch = chromaOf(r, g, b);
+            if (lum > upperLum + 45 && lum > 142 && ch < 34) {
+              startedSole = true;
+              soleTopY = y;
+            } else if (startedSole) {
+              break;
+            }
+          }
+          if (startedSole) {
+            colUpperBot = Math.min(colUpperBot, soleTopY - 2);
+          }
+        }
+      }
+      sideUpperBotY[dx] = clampVal(colUpperBot, tY + 4, Math.max(tY + 4, bY - 4));
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      const cUB = sideUpperBotY.slice();
+      for (let dx = 1; dx < sbW - 1; dx++) {
+        sideUpperBotY[dx] = clampVal(
+          cUB[dx - 1] * 0.25 + cUB[dx] * 0.5 + cUB[dx + 1] * 0.25,
+          sideTopY[dx] + 4,
+          Math.max(sideTopY[dx] + 4, sideBotY[dx] - 4)
+        );
+      }
+    }
+    sideViewBox = {
+      px0: sbPx0,
+      px1: sbPx1,
+      py0: sbPy0,
+      py1: sbPy1,
+      w: sbW,
+      h: sbH,
+      toeLeft: sideViewLayout.toeLeft !== false,
+      upperBotY: sideUpperBotY,
+    };
+
+    // Sample clean outer heel counter color from the rear end of the side view (skips bottom sole and background shoe)
+    const sideHeelPool = [];
+    for (const vHeel of [0.05, 0.08, 0.12]) {
+      const alongH = sideViewBox.toeLeft ? (1 - vHeel) : vHeel;
+      const sfx = lerpVal(sideViewBox.px0, sideViewBox.px1, clampVal(alongH * 0.94 + 0.03, 0.02, 0.98));
+      const dxH = clampVal(Math.round(sfx) - sideViewBox.px0, 0, sbW - 1);
+      const bY = sideBotY[dxH];
+      const tY = sideTopY[dxH];
+      const uBot = bY - sideFrontRefH * 0.20;
+      const uTop = Math.max(tY + 1, bY - Math.min(bY - tY, sideFrontRefH * 0.92));
+      for (const tH of [0.30, 0.45, 0.60, 0.72]) {
+        const sfy = lerpVal(uBot, uTop, tH);
+        if (isFg(sideViewRgba, sideViewWidth, Math.round(sfx), Math.round(sfy), sideViewAlphaCut, 80)) {
+          const c = sampleBilinear(sideViewRgba, sideViewWidth, sideViewHeight, sfx, sfy, domRGB, sideViewAlphaCut);
+          sideHeelPool.push({ rgb: c, lum: lumOf(c[0], c[1], c[2]) });
+        }
+      }
+    }
+    if (sideHeelPool.length >= 4) {
+      sideHeelPool.sort((a, b) => a.lum - b.lum);
+      sideHeelOuterRGB = sideHeelPool[Math.floor(sideHeelPool.length * 0.5)].rgb;
+    }
+  }
+
+  // Optional real back-view photo preparation (separates paired left/right standing heels and skips rubber soles).
+  const hasRealBackPhoto = Boolean(backViewRgba && backViewWidth >= 16 && backViewHeight >= 16);
+  let backViewAlphaCut = true;
+  const backHeelCache = new Map();
+  const analyzeBackHeelBox = (side) => {
+    if (!hasRealBackPhoto) return null;
+    if (backHeelCache.has(side)) return backHeelCache.get(side);
+    let bs = 0;
+    let bt = 0;
+    for (let y = 0; y < backViewHeight; y += 2) {
+      for (let x = 0; x < backViewWidth; x += 2) {
+        bs++;
+        if (backViewRgba[(y * backViewWidth + x) * 4 + 3] < 128) bt++;
+      }
+    }
+    backViewAlphaCut = bs > 0 && bt / bs >= 0.02;
+    let bx = null;
+    if (backViewLayout?.mode === 'pair' && Array.isArray(backViewLayout.boxes) && backViewLayout.boxes.length >= 2) {
+      bx = side > 0 ? backViewLayout.boxes[0] : backViewLayout.boxes[1];
+    } else if (backViewLayout?.box) {
+      bx = backViewLayout.box;
+    }
+    const px0 = bx?.pixelBox ? clampVal(Math.floor(bx.pixelBox.px0), 0, backViewWidth - 2) : clampVal(Math.floor((bx?.u0 ?? 0.04) * backViewWidth), 0, backViewWidth - 2);
+    const px1 = bx?.pixelBox ? clampVal(Math.ceil(bx.pixelBox.px1), px0 + 1, backViewWidth - 1) : clampVal(Math.ceil((bx?.u1 ?? 0.96) * backViewWidth) - 1, px0 + 1, backViewWidth - 1);
+    const py0 = bx?.pixelBox ? clampVal(Math.floor(bx.pixelBox.py0), 0, backViewHeight - 2) : clampVal(Math.floor((1 - (bx?.v1 ?? 0.96)) * backViewHeight), 0, backViewHeight - 2);
+    const py1 = bx?.pixelBox ? clampVal(Math.ceil(bx.pixelBox.py1), py0 + 1, backViewHeight - 1) : clampVal(Math.ceil((1 - (bx?.v0 ?? 0.04)) * backViewHeight) - 1, py0 + 1, backViewHeight - 1);
+    const bh = py1 - py0 + 1;
+    const rowL = new Float32Array(bh);
+    const rowR = new Float32Array(bh);
+    const rValid = new Uint8Array(bh);
+    for (let dy = 0; dy < bh; dy++) {
+      const y = py0 + dy;
+      let lx = -1;
+      let rx = -1;
+      for (let x = px0; x <= px1; x++) {
+        if (isFg(backViewRgba, backViewWidth, x, y, backViewAlphaCut, 120)) { lx = x; break; }
+      }
+      if (lx < 0) {
+        for (let x = px0; x <= px1; x++) {
+          if (isFg(backViewRgba, backViewWidth, x, y, backViewAlphaCut, 45)) { lx = x; break; }
+        }
+      }
+      if (lx >= 0) {
+        for (let x = px1; x >= lx; x--) {
+          if (isFg(backViewRgba, backViewWidth, x, y, backViewAlphaCut, 120)) { rx = x; break; }
+        }
+        if (rx < lx) {
+          for (let x = px1; x >= lx; x--) {
+            if (isFg(backViewRgba, backViewWidth, x, y, backViewAlphaCut, 45)) { rx = x; break; }
+          }
+        }
+      }
+      if (lx >= 0 && rx > lx + 2) {
+        rValid[dy] = 1;
+        rowL[dy] = lx;
+        rowR[dy] = rx;
+      }
+    }
+    let firstV = -1;
+    let lastV = -1;
+    for (let dy = 0; dy < bh; dy++) {
+      if (rValid[dy]) { if (firstV < 0) firstV = dy; lastV = dy; }
+    }
+    if (firstV < 0) {
+      for (let dy = 0; dy < bh; dy++) { rowL[dy] = px0; rowR[dy] = px1; }
+    } else {
+      for (let dy = 0; dy < firstV; dy++) { rowL[dy] = rowL[firstV]; rowR[dy] = rowR[firstV]; }
+      for (let dy = lastV + 1; dy < bh; dy++) { rowL[dy] = rowL[lastV]; rowR[dy] = rowR[lastV]; }
+      for (let dy = firstV + 1; dy < lastV; dy++) {
+        if (!rValid[dy]) { rowL[dy] = rowL[dy - 1]; rowR[dy] = rowR[dy - 1]; }
+      }
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      const cL = rowL.slice();
+      const cR = rowR.slice();
+      for (let dy = 1; dy < bh - 1; dy++) {
+        rowL[dy] = cL[dy - 1] * 0.25 + cL[dy] * 0.5 + cL[dy + 1] * 0.25;
+        rowR[dy] = cR[dy - 1] * 0.25 + cR[dy] * 0.5 + cR[dy + 1] * 0.25;
+      }
+    }
+    // Detect white/bright rubber sole band at bottom of standing heel so back projection starts cleanly above midsole
+    const sampleBackRowLum = (dy) => {
+      const i = clampVal(Math.round(dy), 0, bh - 1);
+      const y = py0 + i;
+      const xL = rowL[i];
+      const xR = rowR[i];
+      let sum = 0;
+      let cnt = 0;
+      for (let j = 0; j <= 4; j++) {
+        const fx = lerpVal(xL, xR, lerpVal(0.28, 0.72, j / 4));
+        const c = sampleBilinear(backViewRgba, backViewWidth, backViewHeight, fx, y, domRGB, backViewAlphaCut);
+        sum += lumOf(c[0], c[1], c[2]);
+        cnt++;
+      }
+      return cnt ? sum / cnt : 140;
+    };
+    let upperLumSum = 0;
+    let upperCnt = 0;
+    for (let dy = Math.floor(bh * 0.25); dy <= Math.floor(bh * 0.55); dy += 2) {
+      upperLumSum += sampleBackRowLum(dy);
+      upperCnt++;
+    }
+    const upperBackLum = upperCnt ? upperLumSum / upperCnt : 120;
+    let soleCutFrac = 0.24;
+    if (upperBackLum < 130) {
+      let detectedSoleFrac = soleCutFrac;
+      for (let dy = bh - 2; dy >= Math.floor(bh * 0.64); dy--) {
+        const rl = sampleBackRowLum(dy);
+        if (rl <= upperBackLum + 42) {
+          detectedSoleFrac = clampVal((bh - 1 - dy) / Math.max(1, bh), 0.16, 0.36);
+          break;
+        }
+      }
+      soleCutFrac = detectedSoleFrac;
+    }
+    const upperBotY = Math.max(py0 + 4, (py1 - bh * soleCutFrac) - 2);
+    const upperTopY = py0 + Math.max(2, bh * 0.06);
+    const out = { px0, px1, py0, py1, bh, rowL, rowR, upperBotY, upperTopY };
+    backHeelCache.set(side, out);
+    return out;
+  };
+
+  // Analyze per-box row spans, diagonal overlap split guard, optional 3/4 principal-axis deskew, adaptive midsole-rim trim, cavity mask, and clean heel/tongue colors.
   const analyzeBoxForUnwrap = (bx) => {
     const pb = resolvePixelBox(bx);
     const toeUp = Boolean(bx?.toeUp ?? shoeLayout.toeUp);
+    const diagSplit = bx?.diagSplit || null;
+    const inDiagHalf = (px, py) => {
+      if (!diagSplit) return true;
+      const seamX = diagSplit.uSeam + diagSplit.slope * (py - diagSplit.midY);
+      return ((px - seamX) * diagSplit.keepSide) >= -1;
+    };
     const bh = pb.bh;
     const bw = pb.bw;
+
+    // Estimate 2nd-moment principal axis angle of oblique 3/4 front shoes (e.g. diagonal catalog pair)
+    let mCnt = 0;
+    let sumX = 0;
+    let sumY = 0;
+    for (let y = pb.py0; y <= pb.py1; y += 2) {
+      for (let x = pb.px0; x <= pb.px1; x += 2) {
+        if (inDiagHalf(x, y) && isFg(rgbaData, width, x, y, hasAlphaCutout, 120)) {
+          sumX += x;
+          sumY += y;
+          mCnt++;
+        }
+      }
+    }
+    const centX = mCnt > 0 ? sumX / mCnt : (pb.px0 + pb.px1) * 0.5;
+    const centY = mCnt > 0 ? sumY / mCnt : (pb.py0 + pb.py1) * 0.5;
+    let mxx = 0;
+    let myy = 0;
+    let mxy = 0;
+    if (mCnt >= 20) {
+      for (let y = pb.py0; y <= pb.py1; y += 2) {
+        for (let x = pb.px0; x <= pb.px1; x += 2) {
+          if (inDiagHalf(x, y) && isFg(rgbaData, width, x, y, hasAlphaCutout, 120)) {
+            const dx = x - centX;
+            const dy = y - centY;
+            mxx += dx * dx;
+            myy += dy * dy;
+            mxy += dx * dy;
+          }
+        }
+      }
+      mxx /= mCnt;
+      myy /= mCnt;
+      mxy /= mCnt;
+    }
+    const tiltRad = mCnt >= 20 ? 0.5 * Math.atan2(-2 * mxy, myy - mxx) : 0;
+    const enableDeskew = mCnt >= 20 && myy > mxx && Math.abs(tiltRad) >= 0.14 && Math.abs(tiltRad) <= 0.72;
+    const deskewAngle = enableDeskew ? clampVal(tiltRad, -0.58, 0.58) : 0;
+    const cosA = Math.cos(deskewAngle);
+    const sinA = Math.sin(deskewAngle);
+    const mapLocalToPhoto = (lx, ly) => {
+      if (deskewAngle === 0) return [lx, ly];
+      const dx = lx - centX;
+      const dy = ly - centY;
+      return [centX + dx * cosA - dy * sinA, centY + dx * sinA + dy * cosA];
+    };
+    const isBoxLocalFg = (lx, ly, minAlpha) => {
+      const [px, py] = mapLocalToPhoto(lx, ly);
+      const rx = Math.round(px);
+      const ry = Math.round(py);
+      if (rx < pb.px0 || rx > pb.px1 || ry < pb.py0 || ry > pb.py1) return false;
+      if (!inDiagHalf(rx, ry)) return false;
+      return isFg(rgbaData, width, rx, ry, hasAlphaCutout, minAlpha);
+    };
+    const sampleBoxXY = (lx, ly, fb = domRGB) => {
+      const [px, py] = mapLocalToPhoto(lx, ly);
+      const cPy = clampVal(py, pb.py0, pb.py1);
+      let cPx = clampVal(px, pb.px0, pb.px1);
+      if (diagSplit) {
+        const seamX = diagSplit.uSeam + diagSplit.slope * (cPy - diagSplit.midY);
+        if (diagSplit.keepSide > 0) cPx = Math.max(cPx, seamX + 1);
+        else cPx = Math.min(cPx, seamX - 1);
+        cPx = clampVal(cPx, pb.px0, pb.px1);
+      }
+      return sampleBilinear(
+        rgbaData,
+        width,
+        height,
+        cPx,
+        cPy,
+        fb,
+        hasAlphaCutout
+      );
+    };
 
     const rawL = new Float32Array(bh);
     const rawR = new Float32Array(bh);
     const innerL = new Float32Array(bh);
     const innerR = new Float32Array(bh);
     const validRow = new Uint8Array(bh);
+    const scanPadX = deskewAngle === 0 ? 0 : Math.round(bh * 0.25);
+    const scanMinX = pb.px0 - scanPadX;
+    const scanMaxX = pb.px1 + scanPadX;
 
     for (let dy = 0; dy < bh; dy++) {
       const y = pb.py0 + dy;
       let lx = -1;
       let rx = -1;
-      for (let x = pb.px0; x <= pb.px1; x++) {
-        if (isFg(rgbaData, width, x, y, hasAlphaCutout, 150)) {
+      let hasLx = false;
+      for (let x = scanMinX; x <= scanMaxX; x++) {
+        if (isBoxLocalFg(x, y, 150)) {
           lx = x;
+          hasLx = true;
           break;
         }
       }
-      if (lx < 0) {
-        for (let x = pb.px0; x <= pb.px1; x++) {
-          if (isFg(rgbaData, width, x, y, hasAlphaCutout, 45)) {
+      if (!hasLx) {
+        for (let x = scanMinX; x <= scanMaxX; x++) {
+          if (isBoxLocalFg(x, y, 45)) {
             lx = x;
+            hasLx = true;
             break;
           }
         }
       }
-      if (lx >= 0) {
-        for (let x = pb.px1; x >= lx; x--) {
-          if (isFg(rgbaData, width, x, y, hasAlphaCutout, 150)) {
+      if (hasLx) {
+        for (let x = scanMaxX; x >= lx; x--) {
+          if (isBoxLocalFg(x, y, 150)) {
             rx = x;
             break;
           }
         }
         if (rx < lx) {
-          for (let x = pb.px1; x >= lx; x--) {
-            if (isFg(rgbaData, width, x, y, hasAlphaCutout, 45)) {
+          for (let x = scanMaxX; x >= lx; x--) {
+            if (isBoxLocalFg(x, y, 45)) {
               rx = x;
               break;
             }
@@ -4310,7 +4700,7 @@ export function synthesizeShoeSurfaceBuffers({
         }
       }
 
-      if (lx >= 0 && rx > lx + 4) {
+      if (hasLx && rx > lx + 4) {
         validRow[dy] = 1;
         rawL[dy] = lx;
         rawR[dy] = rx;
@@ -4319,9 +4709,20 @@ export function synthesizeShoeSurfaceBuffers({
 
         // Adaptive symmetric outsole/midsole-rim trim:
         //  - Peels thin contrasting bright rubber midsole rim outside dark leather (e.g. Nike Dunk mudguard/heel)
-        //  - Peels thin dark rubber outsole toe/heel bumper outside bright white leather (e.g. Lotto toe)
+        //  - Peels thin dark rubber outsole toe/heel bumper outside bright/light-grey upper (e.g. Lotto & 4cdc toes)
         //  - Never eats into mid-quarter side logos on white uppers.
         const sRow = toeUp ? 1 - dy / Math.max(1, bh - 1) : dy / Math.max(1, bh - 1);
+        const readLocalLumCh = (sx) => {
+          const [px, py] = mapLocalToPhoto(sx, y);
+          const ix = clampVal(Math.round(px), pb.px0, pb.px1);
+          const iy = clampVal(Math.round(py), pb.py0, pb.py1);
+          const o = (iy * width + ix) * 4;
+          return {
+            ok: isFg(rgbaData, width, ix, iy, hasAlphaCutout, 120),
+            lum: lumOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]),
+            ch: chromaOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]),
+          };
+        };
         const trimEdge = (startX, dir) => {
           const baseX = clampVal(startX + dir * aaTrim, lx, rx);
           const outerEnd = Math.max(aaTrim + 1, Math.round(rowW * 0.045));
@@ -4334,19 +4735,19 @@ export function synthesizeShoeSurfaceBuffers({
           let oCnt = 0;
           for (let d = aaTrim; d <= outerEnd; d++) {
             const sx = clampVal(startX + dir * d, lx, rx);
-            if (!isFg(rgbaData, width, sx, y, hasAlphaCutout, 120)) continue;
-            const o = (y * width + sx) * 4;
-            oLum += lumOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]);
-            oCh += chromaOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]);
+            const pxInfo = readLocalLumCh(sx);
+            if (!pxInfo.ok) continue;
+            oLum += pxInfo.lum;
+            oCh += pxInfo.ch;
             oCnt++;
           }
           let iLum = 0;
           let iCnt = 0;
           for (let d = inStart; d <= inEnd; d++) {
             const sx = clampVal(startX + dir * d, lx, rx);
-            if (!isFg(rgbaData, width, sx, y, hasAlphaCutout, 120)) continue;
-            const o = (y * width + sx) * 4;
-            iLum += lumOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]);
+            const pxInfo = readLocalLumCh(sx);
+            if (!pxInfo.ok) continue;
+            iLum += pxInfo.lum;
             iCnt++;
           }
           if (oCnt >= 2 && iCnt >= 2) {
@@ -4358,19 +4759,17 @@ export function synthesizeShoeSurfaceBuffers({
               const maxWalk = Math.min(14, Math.round(rowW * 0.095));
               for (let d = aaTrim; d <= maxWalk; d++) {
                 const sx = clampVal(startX + dir * d, lx, rx);
-                const o = (y * width + sx) * 4;
-                if (lumOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]) <= avgIL + 38) {
+                if (readLocalLumCh(sx).lum <= avgIL + 38) {
                   return sx;
                 }
               }
             }
-            // Case 2: dark rubber outsole toe/heel bumper rim outside bright white leather (skip midfoot logos!)
-            if ((sRow > 0.68 || sRow < 0.22) && avgIL > 175 && avgOL < avgIL - 45 && avgOL < 135) {
+            // Case 2: dark rubber outsole toe/heel bumper rim outside white/light-grey upper (skip midfoot logos!)
+            if ((sRow > 0.68 || sRow < 0.22) && avgIL > 142 && avgOL < avgIL - 40 && avgOL < 118) {
               const maxWalk = Math.min(10, Math.round(rowW * 0.075));
               for (let d = aaTrim; d <= maxWalk; d++) {
                 const sx = clampVal(startX + dir * d, lx, rx);
-                const o = (y * width + sx) * 4;
-                if (lumOf(rgbaData[o], rgbaData[o + 1], rgbaData[o + 2]) >= avgIL - 35) {
+                if (readLocalLumCh(sx).lum >= avgIL - 32) {
                   return sx;
                 }
               }
@@ -4441,7 +4840,7 @@ export function synthesizeShoeSurfaceBuffers({
     };
 
     // Detect vertical outsole/midsole rim trim at front toe tip & rear heel tip
-    // (handles both bright white midsole tips outside dark mudguards AND dark rubber toe bumpers outside white uppers).
+    // (handles both bright white midsole tips outside dark mudguards AND dark rubber/shadow toe rims outside light/grey uppers).
     let toeTrimFrac = 0.015;
     let heelTrimFrac = 0.015;
     {
@@ -4453,7 +4852,7 @@ export function synthesizeShoeSurfaceBuffers({
           const [xL, xR] = getSpanAtY(fy);
           for (let j = 0; j <= 4; j++) {
             const fx = lerpVal(xL, xR, lerpVal(0.35, 0.65, j / 4));
-            const c = sampleBilinear(rgbaData, width, height, fx, fy, domRGB, hasAlphaCutout);
+            const c = sampleBoxXY(fx, fy, domRGB);
             sum += lumOf(c[0], c[1], c[2]);
             cnt++;
           }
@@ -4471,8 +4870,8 @@ export function synthesizeShoeSurfaceBuffers({
             break;
           }
         }
-      } else if (mudLum > 170 && tipLum < mudLum - 38) {
-        // Dark rubber outsole bumper outside bright white toe (e.g. Lotto)
+      } else if (mudLum > 140 && tipLum < mudLum - 35) {
+        // Dark rubber outsole bumper/shadow outside light/medium-grey toe (e.g. Lotto & 4cdc)
         for (let step = 1; step <= 16; step++) {
           const sf = 1 - step * 0.0045;
           if (sampleBandLum(sf - 0.004, sf) >= mudLum - 22) {
@@ -4503,7 +4902,7 @@ export function synthesizeShoeSurfaceBuffers({
       const [xL, xR] = getSpanAtY(fy);
       for (let j = 0; j <= 6; j++) {
         const fx = lerpVal(xL, xR, lerpVal(0.36, 0.64, j / 6));
-        const c = sampleBilinear(rgbaData, width, height, fx, fy, [40, 42, 48], hasAlphaCutout);
+        const c = sampleBoxXY(fx, fy, [40, 42, 48]);
         insoleSamples.push({ rgb: c, lum: lumOf(c[0], c[1], c[2]) });
       }
     }
@@ -4515,18 +4914,16 @@ export function synthesizeShoeSurfaceBuffers({
 
     // Measure TRUE outer heel-counter leather strictly from the outermost shell rim:
     //  1) Forefoot outer leather (foreEdgeMedRGB) distinguishes white-leather sneakers (Lotto) from
-    //     dark-overlay sneakers (Nike Dunk) so cropped dark inner collar linings can never paint white heels dark.
-    //  2) Rear heel outer curve (s in [0.004..0.032], p in [0.26..0.74]) — catches Nike Dunk's solid dark navy
-    //     rear heel overlay while rejecting dark inner collar lining matching dark insoleRGB!
-    //  3) Outer rear flanks (s in [0.08..min(0.26, cavFront*0.82)], p in [0.016..0.058] & [0.942..0.984]),
-    //     rejecting dark lining pixels -> catches Lotto's clean white rear leather!
+    //     two-tone / dark-overlay sneakers (Nike Dunk, 4cdc).
+    //  2) Rear heel outer curve & outer flanks track totalRearChecked vs darkRearCount BEFORE lining filtering
+    //     so true black/dark heel counters on light-toe two-tone sneakers are NEVER overwritten by bright white!
     const foreEdgeSamples = [];
     for (let k = 0; k <= 5; k++) {
       const s = lerpVal(0.74, 0.89, k / 5);
       const fy = sToY(s);
       const [xL, xR] = getSpanAtY(fy);
       for (const pFrac of [0.025, 0.055, 0.945, 0.975]) {
-        const c = sampleBilinear(rgbaData, width, height, lerpVal(xL, xR, pFrac), fy, domRGB, hasAlphaCutout);
+        const c = sampleBoxXY(lerpVal(xL, xR, pFrac), fy, domRGB);
         foreEdgeSamples.push({ rgb: c, lum: lumOf(c[0], c[1], c[2]) });
       }
     }
@@ -4543,6 +4940,9 @@ export function synthesizeShoeSurfaceBuffers({
       return false;
     };
 
+    let totalRearChecked = 0;
+    let darkRearCount = 0;
+    const allRearDarkSamples = [];
     const rearCurveSamples = [];
     for (let k = 0; k <= 5; k++) {
       const s = lerpVal(0.004, 0.032, k / 5);
@@ -4550,9 +4950,15 @@ export function synthesizeShoeSurfaceBuffers({
       const [xL, xR] = getSpanAtY(fy);
       for (const pFrac of [0.26, 0.38, 0.50, 0.62, 0.74]) {
         const fx = lerpVal(xL, xR, pFrac);
-        const c = sampleBilinear(rgbaData, width, height, fx, fy, domRGB, hasAlphaCutout);
+        const c = sampleBoxXY(fx, fy, domRGB);
+        const lv = lumOf(c[0], c[1], c[2]);
+        totalRearChecked++;
+        if (lv < 85) {
+          darkRearCount++;
+          allRearDarkSamples.push({ rgb: c, lum: lv });
+        }
         if (!isDarkCollarLining(c)) {
-          rearCurveSamples.push({ rgb: c, lum: lumOf(c[0], c[1], c[2]) });
+          rearCurveSamples.push({ rgb: c, lum: lv });
         }
       }
     }
@@ -4563,9 +4969,15 @@ export function synthesizeShoeSurfaceBuffers({
       const [xL, xR] = getSpanAtY(fy);
       for (const pFrac of [0.016, 0.035, 0.058, 0.942, 0.965, 0.984]) {
         const fx = lerpVal(xL, xR, pFrac);
-        const c = sampleBilinear(rgbaData, width, height, fx, fy, domRGB, hasAlphaCutout);
+        const c = sampleBoxXY(fx, fy, domRGB);
+        const lv = lumOf(c[0], c[1], c[2]);
+        totalRearChecked++;
+        if (lv < 85) {
+          darkRearCount++;
+          allRearDarkSamples.push({ rgb: c, lum: lv });
+        }
         if (!isDarkCollarLining(c)) {
-          rearFlankSamples.push({ rgb: c, lum: lumOf(c[0], c[1], c[2]) });
+          rearFlankSamples.push({ rgb: c, lum: lv });
         }
       }
     }
@@ -4579,6 +4991,15 @@ export function synthesizeShoeSurfaceBuffers({
         if (curveDark.length >= rearCurveSamples.length * 0.35) {
           return curveDark[Math.floor(curveDark.length * 0.5)].rgb;
         }
+      }
+      // Two-tone heel authority from verified side view when no back photo is present (and distinct from forefoot color)
+      if (hasRealSidePhoto && sideHeelOuterRGB && !hasRealBackPhoto && rgbDist(sideHeelOuterRGB, foreEdgeMedRGB) > 45) {
+        return sideHeelOuterRGB;
+      }
+      // True dark outer heel counter on two-tone light-toe sneaker (both outer rear flanks & rear curve dark)
+      if (totalRearChecked >= 10 && darkRearCount / totalRearChecked >= 0.62 && allRearDarkSamples.length >= 4) {
+        allRearDarkSamples.sort((a, b) => a.lum - b.lum);
+        return allRearDarkSamples[Math.floor(allRearDarkSamples.length * 0.5)].rgb;
       }
       // On bright-leather sneakers (e.g. Lotto), use verified clean outer rear flank leather (white!).
       if (rearFlankSamples.length >= 6) {
@@ -4603,7 +5024,7 @@ export function synthesizeShoeSurfaceBuffers({
         const [xL, xR] = getSpanAtY(fy);
         for (const d of [0.06, 0.095, 0.13, 0.165, 0.195]) {
           const pFrac = isLeftInPhoto ? d : 1 - d;
-          const c = sampleBilinear(rgbaData, width, height, lerpVal(xL, xR, pFrac), fy, heelOuterRGB, hasAlphaCutout);
+          const c = sampleBoxXY(lerpVal(xL, xR, pFrac), fy, heelOuterRGB);
           pool.push({ rgb: c, lum: lumOf(c[0], c[1], c[2]) });
         }
       }
@@ -4633,7 +5054,7 @@ export function synthesizeShoeSurfaceBuffers({
         let n = 0;
         for (let j = 0; j <= 4; j++) {
           const fx = xL + lerpVal(p0, p1, j / 4) * span;
-          const c = sampleBilinear(rgbaData, width, height, fx, fyMud, heelOuterRGB, hasAlphaCutout);
+          const c = sampleBoxXY(fx, fyMud, heelOuterRGB);
           r += c[0];
           g += c[1];
           b += c[2];
@@ -4676,6 +5097,7 @@ export function synthesizeShoeSurfaceBuffers({
       innerR,
       sToY,
       getSpanAtY,
+      sampleBoxXY,
       toeTrimFrac,
       heelTrimFrac,
       cavBack,
@@ -4692,34 +5114,7 @@ export function synthesizeShoeSurfaceBuffers({
     };
   };
 
-  // Optional multi-POV real side-view photo sampler.
-  const hasRealSidePhoto = Boolean(
-    sideViewRgba && sideViewWidth >= 16 && sideViewHeight >= 16 && sideViewLayout?.mode === 'side'
-  );
-  let sideViewBox = null;
-  let sideViewAlphaCut = true;
-  if (hasRealSidePhoto) {
-    let sc = 0;
-    let tc = 0;
-    for (let y = 0; y < sideViewHeight; y += 2) {
-      for (let x = 0; x < sideViewWidth; x += 2) {
-        sc++;
-        if (sideViewRgba[(y * sideViewWidth + x) * 4 + 3] < 128) tc++;
-      }
-    }
-    sideViewAlphaCut = sc > 0 && tc / sc >= 0.02;
-    const sb = sideViewLayout.box || { u0: 0.02, u1: 0.98, v0: 0.02, v1: 0.98 };
-    sideViewBox = {
-      px0: clampVal(Math.floor(sb.u0 * sideViewWidth), 0, sideViewWidth - 2),
-      px1: clampVal(Math.ceil(sb.u1 * sideViewWidth) - 1, 1, sideViewWidth - 1),
-      py0: clampVal(Math.floor((1 - sb.v1) * sideViewHeight), 0, sideViewHeight - 2),
-      py1: clampVal(Math.ceil((1 - sb.v0) * sideViewHeight) - 1, 1, sideViewHeight - 1),
-      toeLeft: sideViewLayout.toeLeft !== false,
-    };
-  }
-
-  // Smooth C1 sidewall-to-dorsal mapping: maps uLocal in [0..1] -> photo row fraction p in [0..1],
-  // gently un-foreshortening outer flanks [0..0.28] & [0.72..1] into [0..pL] & [pR..1] with zero seam.
+  // Multi-POV upper atlas assembly (with foreground side isolation & real back heel projection).
   const mapUArchToPhotoP = (uLocal, pL, pR) => {
     const uSh = 0.28;
     if (uLocal <= uSh) {
@@ -4746,7 +5141,7 @@ export function synthesizeShoeSurfaceBuffers({
 
   const analysisCache = new Map();
   const getAnalysis = (bx) => {
-    const key = `${bx.u0?.toFixed(4)}_${bx.u1?.toFixed(4)}_${bx.v0?.toFixed(4)}_${bx.v1?.toFixed(4)}_${bx.toeUp ? 1 : 0}`;
+    const key = `${bx.u0?.toFixed(4)}_${bx.u1?.toFixed(4)}_${bx.v0?.toFixed(4)}_${bx.v1?.toFixed(4)}_${bx.toeUp ? 1 : 0}_${bx.diagSplit ? bx.diagSplit.keepSide : 0}`;
     if (!analysisCache.has(key)) analysisCache.set(key, analyzeBoxForUnwrap(bx));
     return analysisCache.get(key);
   };
@@ -4754,6 +5149,7 @@ export function synthesizeShoeSurfaceBuffers({
   for (const cfg of sideConfigs) {
     const { box, mirrorX } = getBoxForSide(cfg.side);
     const info = getAnalysis(box);
+    const backHeelBox = hasRealBackPhoto ? analyzeBackHeelBox(cfg.side) : null;
 
     for (let cy = 0; cy < UH; cy++) {
       // Three.js flipY=true: cy=0 -> v=1.0 (toe), cy=UH-1 -> v=0.0 (heel).
@@ -4768,7 +5164,7 @@ export function synthesizeShoeSurfaceBuffers({
       const sampleAtP = (pPhoto) => {
         const pFinal = flipX ? 1 - pPhoto : pPhoto;
         const fx = lerpVal(xL, xR, clampVal(pFinal, 0.005, 0.995));
-        return sampleBilinear(rgbaData, width, height, fx, fy, info.heelOuterRGB, hasAlphaCutout);
+        return info.sampleBoxXY(fx, fy, info.heelOuterRGB);
       };
 
       const leftQuarterBase = flipX ? info.midQuarterRightRGB : info.midQuarterLeftRGB;
@@ -4898,22 +5294,54 @@ export function synthesizeShoeSurfaceBuffers({
           }
         }
 
-        // Multi-POV real side-view photo override on vertical sidewalls when available in item group.
+        // Multi-POV real side-view photo override on vertical sidewalls with foreground shoe isolation
+        // and per-column adaptive white-midsole trim (so curved rear wedge soles never bleed onto black heels).
         if (hasRealSidePhoto && sideViewBox && (uLocal < 0.30 || uLocal > 0.70)) {
           const sideT = uLocal < 0.5 ? (uLocal / 0.28) : ((1 - uLocal) / 0.28);
-          const blendW = 1 - smooth01(0.84, 1.07, sideT);
+          const sideBackFade = rearHeelMask > 0.01 && hasRealBackPhoto
+            ? (1 - rearHeelMask * smooth01(0.08, 0.22, uLocal) * (1 - smooth01(0.78, 0.92, uLocal)))
+            : 1.0;
+          const blendW = (1 - smooth01(0.84, 1.07, sideT)) * sideBackFade;
           if (blendW > 0.01) {
             const along = sideViewBox.toeLeft ? (1 - vLocal) : vLocal;
             const sfx = lerpVal(sideViewBox.px0, sideViewBox.px1, clampVal(along * 0.94 + 0.03, 0.01, 0.99));
-            // Skip bottom ~18% sole thickness in side photo so upper sidewall starts at welt.
-            const elevInSide = lerpVal(0.80, 0.16, clampVal(sideT, 0, 1));
-            const sfy = lerpVal(sideViewBox.py0, sideViewBox.py1, elevInSide);
+            const dx = clampVal(Math.round(sfx) - sideViewBox.px0, 0, sideViewBox.w - 1);
+            const bY = sideBotY[dx];
+            const tY = sideTopY[dx];
+            const upperBotY = sideViewBox.upperBotY[dx];
+            const soleCutPx = Math.max(4, bY - upperBotY);
+            const profileHFrac = clampVal(0.38 + 0.58 * smooth01(0.08, 0.72, 1 - vLocal), 0.38, 0.96);
+            const upperMaxPx = Math.min(bY - tY, sideFrontRefH * profileHFrac);
+            const upperTopY = Math.max(tY + 1, bY - Math.max(soleCutPx + 4, upperMaxPx));
+            const sfy = lerpVal(upperBotY, upperTopY, clampVal(sideT, 0, 1));
             if (isFg(sideViewRgba, sideViewWidth, Math.round(sfx), Math.round(sfy), sideViewAlphaCut, 60)) {
               const sideRGB = sampleBilinear(sideViewRgba, sideViewWidth, sideViewHeight, sfx, sfy, rgb, sideViewAlphaCut);
               rgb = [
                 lerpVal(rgb[0], sideRGB[0], blendW),
                 lerpVal(rgb[1], sideRGB[1], blendW),
                 lerpVal(rgb[2], sideRGB[2], blendW),
+              ];
+            }
+          }
+        }
+
+        // Multi-POV real back-view photo projection onto the rear heel counter (eliminates white center oval & captures heel tab).
+        if (backHeelBox && rearHeelMask > 0.01) {
+          const uCenterFade = smooth01(0.08, 0.22, uLocal) * (1 - smooth01(0.78, 0.92, uLocal));
+          const backWeight = clampVal(rearHeelMask * uCenterFade, 0, 1);
+          if (backWeight > 0.01) {
+            const heelEndV = Math.max(0.11, info.cavBack + 0.04);
+            const yNorm = clampVal((vLocal / heelEndV) * Math.sin(uLocal * Math.PI), 0, 1);
+            const bfy = lerpVal(backHeelBox.upperBotY, backHeelBox.upperTopY, yNorm);
+            const dyB = clampVal(Math.round(bfy - backHeelBox.py0), 0, backHeelBox.bh - 1);
+            const pBackX = clampVal(1 - uLocal, 0.06, 0.94);
+            const bfx = lerpVal(backHeelBox.rowL[dyB], backHeelBox.rowR[dyB], pBackX);
+            if (isFg(backViewRgba, backViewWidth, Math.round(bfx), Math.round(bfy), backViewAlphaCut, 60)) {
+              const backRGB = sampleBilinear(backViewRgba, backViewWidth, backViewHeight, bfx, bfy, rgb, backViewAlphaCut);
+              rgb = [
+                lerpVal(rgb[0], backRGB[0], backWeight),
+                lerpVal(rgb[1], backRGB[1], backWeight),
+                lerpVal(rgb[2], backRGB[2], backWeight),
               ];
             }
           }
@@ -4969,7 +5397,7 @@ export function synthesizeShoeSurfaceBuffers({
     let shB = 0;
     let shCnt = 0;
     for (const pSh of [0.28, 0.32, 0.36, 0.64, 0.68, 0.72]) {
-      const c = sampleBilinear(rgbaData, width, height, lerpVal(xL, xR, pSh), fy, domRGB, hasAlphaCutout);
+      const c = tongueInfo.sampleBoxXY(lerpVal(xL, xR, pSh), fy, domRGB);
       shR += c[0];
       shG += c[1];
       shB += c[2];
@@ -4979,7 +5407,7 @@ export function synthesizeShoeSurfaceBuffers({
     let cMaxLum = 0;
     let cCnt = 0;
     for (let j = 0; j <= 8; j++) {
-      const c = sampleBilinear(rgbaData, width, height, lerpVal(xL, xR, lerpVal(0.32, 0.68, j / 8)), fy, domRGB, hasAlphaCutout);
+      const c = tongueInfo.sampleBoxXY(lerpVal(xL, xR, lerpVal(0.32, 0.68, j / 8)), fy, domRGB);
       const lv = lumOf(c[0], c[1], c[2]);
       cLumSum += lv;
       if (lv > cMaxLum) cMaxLum = lv;
@@ -5027,7 +5455,7 @@ export function synthesizeShoeSurfaceBuffers({
     const [xL, xR] = tongueInfo.getSpanAtY(fy);
     for (let j = 0; j <= 8; j++) {
       const fx = lerpVal(xL, xR, lerpVal(0.28, 0.72, j / 8));
-      const c = sampleBilinear(rgbaData, width, height, fx, fy, domRGB, hasAlphaCutout);
+      const c = tongueInfo.sampleBoxXY(fx, fy, domRGB);
       const lv = lumOf(c[0], c[1], c[2]);
       if (hasBrightTongue && rgbDist(c, tongueInfo.insoleRGB) < 28 && lv < peakBrightLum - 25) continue;
       tongueSamples.push({ rgb: c, lum: lv });
@@ -5090,7 +5518,7 @@ export function synthesizeShoeSurfaceBuffers({
       const pX = lerpVal(0.28, 0.72, uOrient);
       const fx = lerpVal(xL, xR, pX);
 
-      let rgb = sampleBilinear(rgbaData, width, height, fx, fy, tongueBaseRGB, hasAlphaCutout);
+      let rgb = tongueInfo.sampleBoxXY(fx, fy, tongueBaseRGB);
 
       // Belt-and-suspenders guard strictly at the TOP crest & far outer margins (never inside central tag text!).
       const isTopCrestEdge = vNorm > 0.72 || uNorm < 0.16 || uNorm > 0.84;
@@ -5131,6 +5559,7 @@ export function synthesizeShoeSurfaceBuffers({
     safeTongueBack,
     safeTongueFront,
     usedRealSidePhoto: hasRealSidePhoto,
+    usedRealBackPhoto: hasRealBackPhoto,
   };
 }
 
@@ -5145,6 +5574,8 @@ export function buildShoeSurfaceTextures({
   dominantColor = '#e2e4e8',
   sideViewImgData = null,
   sideViewLayout = null,
+  backViewImgData = null,
+  backViewLayout = null,
 } = {}) {
   if (!shoeLayout || shoeLayout.mode === 'side') return null;
   let rgbaData = imgData?.data || null;
@@ -5175,6 +5606,10 @@ export function buildShoeSurfaceTextures({
     sideViewWidth: sideViewImgData?.width || 0,
     sideViewHeight: sideViewImgData?.height || 0,
     sideViewLayout,
+    backViewRgba: backViewImgData?.data || null,
+    backViewWidth: backViewImgData?.width || 0,
+    backViewHeight: backViewImgData?.height || 0,
+    backViewLayout,
   });
   if (!synthesized) return null;
 
@@ -6364,6 +6799,8 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   sideProfile: null,
   sideShoeImgData: null,
   sideShoeLayout: null,
+  backShoeImgData: null,
+  backShoeLayout: null,
   cleanCropImgData: null,
   ready: false,
   bounds: { uMin: 0, uMax: 1, vMin: 0, vMax: 1, hasSleeves: true },
@@ -6420,6 +6857,8 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         sideProfile: null,
         sideShoeImgData: null,
         sideShoeLayout: null,
+        backShoeImgData: null,
+        backShoeLayout: null,
         cleanCropImgData: null,
         ready: true,
         bounds: { uMin: 0, uMax: 1, vMin: 0, vMax: 1, hasSleeves: true },
@@ -6445,17 +6884,39 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         let sideProfile = null;
         let sideShoeImgData = null;
         let sideShoeLayout = null;
+        let backShoeImgData = null;
+        let backShoeLayout = null;
         const candidates = extraKey ? extraKey.split('|') : [];
         for (const u of candidates) {
           if (!u || u === url) continue;
           try {
             const other = await fetchAndCropTexture(u, patterned, resolvedSynthOpts);
             if (!other?.canvas) continue;
-            if (synthSlot === 'shoes' && !sideShoeImgData && other.shoeLayout?.mode === 'side') {
-              sideShoeImgData = other.cleanCropImgData || null;
-              sideShoeLayout = other.shoeLayout;
-            }
             const viewRole = classifyGroupView(res.canvasStats, other.canvasStats, u);
+            if (synthSlot === 'shoes') {
+              if (!sideShoeImgData && other.shoeLayout?.mode === 'side') {
+                sideShoeImgData = other.cleanCropImgData || null;
+                sideShoeLayout = other.shoeLayout;
+              } else if (!backShoeImgData && other.shoeLayout?.mode !== 'side' && other.cleanCropImgData) {
+                const bBoxes = other.shoeLayout?.boxes;
+                const isStandingBackPair = other.shoeLayout?.mode === 'pair' && Array.isArray(bBoxes) && bBoxes.length >= 2
+                  && (bBoxes[1].u0 - bBoxes[0].u1 >= 0.06)
+                  && bBoxes.every((bx) => {
+                    const bw = bx?.pixelBox ? (bx.pixelBox.px1 - bx.pixelBox.px0 + 1) : ((bx.u1 - bx.u0) * (other.cleanCropImgData.width || 1));
+                    const bh = bx?.pixelBox ? (bx.pixelBox.py1 - bx.pixelBox.py0 + 1) : ((bx.v1 - bx.v0) * (other.cleanCropImgData.height || 1));
+                    const asp = bw / Math.max(1, bh);
+                    return asp >= 0.38 && asp <= 0.95;
+                  });
+                const singleAsp = Number.isFinite(other.aspect)
+                  ? other.aspect
+                  : (other.cleanCropImgData.width / Math.max(1, other.cleanCropImgData.height));
+                const isStandingSingleHeel = other.shoeLayout?.mode === 'top' && singleAsp >= 0.42 && singleAsp <= 0.95 && viewRole !== 'front';
+                if (viewRole === 'back' || /(?:back|rear|heel)/i.test(u) || isStandingBackPair || isStandingSingleHeel) {
+                  backShoeImgData = other.cleanCropImgData;
+                  backShoeLayout = other.shoeLayout;
+                }
+              }
+            }
             if (!backCanvas && (viewRole === 'back' || isConsistentView(res.canvasStats, other.canvasStats))) {
               backCanvas = other.fillCanvas || other.canvas;
             } else if (!sideProfile && viewRole === 'side' && other.shellMask) {
@@ -6466,7 +6927,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
           }
         }
         if (!mounted) return;
-        if (!backCanvas && !sideProfile && !sideShoeImgData) return;
+        if (!backCanvas && !sideProfile && !sideShoeImgData && !backShoeImgData) return;
         const nextBackTexture = backCanvas
           ? buildBackTexture({
               frontCanvas: res.canvas,
@@ -6483,6 +6944,8 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
               sideProfile: sideProfile || prev.sideProfile,
               sideShoeImgData: sideShoeImgData || prev.sideShoeImgData,
               sideShoeLayout: sideShoeLayout || prev.sideShoeLayout,
+              backShoeImgData: backShoeImgData || prev.backShoeImgData,
+              backShoeLayout: backShoeLayout || prev.backShoeLayout,
             }
           : prev));
       })
@@ -8810,6 +9273,8 @@ export function GarmentMeshCore({
     cleanCropImgData = null,
     sideShoeImgData = null,
     sideShoeLayout = null,
+    backShoeImgData = null,
+    backShoeLayout = null,
     shellMask = null,
     backTexture = null,
     fabricTileTexture = null,
@@ -8886,11 +9351,13 @@ export function GarmentMeshCore({
         dominantColor,
         sideViewImgData: sideShoeImgData,
         sideViewLayout: sideShoeLayout,
+        backViewImgData: backShoeImgData,
+        backViewLayout: backShoeLayout,
       });
     } catch {
       return null;
     }
-  }, [rawSlot, footwearSpec?.kind, shoeLayout, cleanCropImgData, cropCanvas, dominantColor, sideShoeImgData, sideShoeLayout]);
+  }, [rawSlot, footwearSpec?.kind, shoeLayout, cleanCropImgData, cropCanvas, dominantColor, sideShoeImgData, sideShoeLayout, backShoeImgData, backShoeLayout]);
 
   useEffect(() => {
     return () => {
