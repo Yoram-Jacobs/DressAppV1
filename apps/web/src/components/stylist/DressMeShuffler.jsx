@@ -43,6 +43,8 @@ import { useDailySuggestionsStore } from '@/lib/dailySuggestionsStore';
 import { useAuth } from '@/lib/auth';
 import AvatarViewer from '@/components/AvatarViewer';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
 const DRESS_CODE_OPTIONS = ['all', 'casual', 'smart-casual', 'business', 'formal', 'athletic', 'loungewear'];
 
@@ -91,7 +93,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
 
   // Weather, Location, Calendar, Rationale
   const [coords] = useStoreState(shufflerUIStore, 'coords');
-  const [, setWeather] = useStoreState(shufflerUIStore, 'weather');
+  const [weather, setWeather] = useStoreState(shufflerUIStore, 'weather');
   const [includeCalendar, setIncludeCalendar] = useStoreState(shufflerUIStore, 'includeCalendar');
   const [calendarEvents, setCalendarEvents] = useStoreState(shufflerUIStore, 'calendarEvents');
   const [calendarLoading, setCalendarLoading] = useStoreState(shufflerUIStore, 'calendarLoading');
@@ -519,6 +521,47 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
     });
     return map;
   }, [currentOutfitPieces]);
+
+  // Real-time Aesthetic, Fit-Layering & Context Evaluation
+  const aestheticEval = useMemo(() => {
+    const pieceList = currentOutfitPieces.map(({ item, role }) => ({ ...item, role }));
+    return evaluateOutfitAestheticsClient(pieceList, {
+      userProfile: user || {},
+      weather: weather || null,
+      occasion: selectedStyle === 'all' ? 'daily' : selectedStyle,
+      closetItems: items,
+    });
+  }, [currentOutfitPieces, user, weather, selectedStyle, items]);
+
+  const handleReplaceSlotItem = (targetRole, replacementItem) => {
+    const targetId = replacementItem?.id || replacementItem?.closet_item_id;
+    if (!targetId) return;
+
+    const selectFromList = (filteredList, setFocusIdx, setSelectedIdx, apiInst) => {
+      const idx = filteredList.findIndex((it) => (it.id || it.closet_item_id) === targetId);
+      if (idx !== -1) {
+        setFocusIdx(idx);
+        setSelectedIdx(idx);
+        apiInst?.scrollTo(idx, true);
+        return true;
+      }
+      return false;
+    };
+
+    if (targetRole === 'outerwear') {
+      selectFromList(filteredOuterwears, setOuterwearFocusIdx, setOuterwearSelectedIdx, outerwearApi);
+    } else if (targetRole === 'top') {
+      selectFromList(filteredTops, setTopFocusIdx, setTopSelectedIdx, topApi);
+    } else if (targetRole === 'dress') {
+      selectFromList(filteredFullBodies, setFullBodyFocusIdx, setFullBodySelectedIdx, fullBodyApi);
+    } else if (targetRole === 'bottom') {
+      selectFromList(filteredBottoms, setBottomFocusIdx, setBottomSelectedIdx, bottomApi);
+    } else if (targetRole === 'shoes') {
+      selectFromList(filteredShoes, setShoeFocusIdx, setShoeSelectedIdx, shoeApi);
+    } else {
+      selectFromList(filteredAccessories, setAccessoryFocusIdx, setAccessorySelectedIdx, accessoryApi);
+    }
+  };
 
   // Save Outfit
   const handleSave = async () => {
@@ -1100,6 +1143,15 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
             </div>
           )}
 
+          {aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
+            <OutfitAestheticNotice
+              evaluation={aestheticEval}
+              defaultExpanded={true}
+              onReplaceItem={handleReplaceSlotItem}
+              className="mt-4"
+            />
+          )}
+
           {/* Action Buttons */}
           <div className="flex items-center gap-3 mt-5">
             <Button
@@ -1117,10 +1169,16 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
               disabled={saving || isSpinning || currentOutfitPieces.length === 0}
               variant="outline"
               data-testid="shuffler-save-btn"
-              className="w-full h-auto rounded-full border border-black/10 bg-white px-7 py-3 font-sans text-sm font-semibold text-[var(--dark-color)] shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-[var(--primary-color)] hover:shadow-[var(--shadow-medium)]"
+              className={`w-full h-auto rounded-full px-7 py-3 font-sans text-sm font-semibold shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-medium)] ${
+                aestheticEval?.issues?.length > 0
+                  ? 'border border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                  : 'border border-black/10 bg-white text-[var(--dark-color)] hover:bg-white hover:text-[var(--primary-color)]'
+              }`}
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
-              {t('common.save', { defaultValue: 'Save Outfit' })}
+              {aestheticEval?.issues?.length > 0
+                ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
+                : t('common.save', { defaultValue: 'Save Outfit' })}
             </Button>
           </div>
         </div>
@@ -1140,11 +1198,16 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
           </DialogHeader>
           <div className="relative w-full aspect-[4/5] bg-[#ece7de]/30 rounded-xl overflow-hidden border border-border my-2 flex items-center justify-center">
             <AvatarViewer
+              interactive={true}
               shapeParams={user?.avatar_shape_params || {}}
               measurements={user?.body_measurements || user?.measurements}
               skinColor={user?.skin_tone}
-              sex={user?.sex || 'female'}
+              sex={user?.gender || user?.sex || 'female'}
               outfitItems={avatarPiecesMap}
+              weather={weather || null}
+              occasion={selectedStyle === 'all' ? 'daily' : selectedStyle}
+              closetItems={items}
+              onReplaceItem={handleReplaceSlotItem}
             />
           </div>
           <div className="flex flex-wrap gap-1.5 justify-center py-1">

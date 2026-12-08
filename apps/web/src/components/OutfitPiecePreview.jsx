@@ -11,6 +11,9 @@ import {
   resolveOnboardingAvatarFit,
 } from './AvatarViewer2D';
 import { isClosedOuterwear } from '@/lib/closetGarmentFitter';
+import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import { closetStore } from '@/lib/closetStore';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
 /**
  * Normalizes an outfit piece to get its transparent studio image URL.
@@ -101,6 +104,12 @@ export default function OutfitPiecePreview({
   shapeParams,
   hair,
   showAvatar = true,
+  weather = null,
+  occasion = 'daily',
+  location = null,
+  closetItems = null,
+  onReplaceItem = null,
+  showAestheticNotice = true,
 }) {
   // User profile resolution with instant local fallback
   const { user } = useAuth?.() || {};
@@ -224,6 +233,32 @@ export default function OutfitPiecePreview({
   }, [rawMeasurements, effectiveSex]);
 
   const hasDress = Boolean(slots.dress);
+  const aestheticEval = useMemo(() => {
+    const slotList = [
+      slots.outerwear,
+      slots.top,
+      slots.dress,
+      slots.bottom,
+      slots.shoes,
+      slots.belt,
+      slots.bag,
+      slots.headwear,
+      ...(slots.others || []),
+    ].filter(Boolean);
+    const computed = evaluateOutfitAestheticsClient(slotList, {
+      userProfile: effectiveProfile || { sex: effectiveSex },
+      weather: weather || outfit?.weather || null,
+      occasion: occasion || outfit?.occasion || 'daily',
+      location: location || null,
+      closetItems: closetItems || closetStore.getSnapshot?.().items || [],
+    });
+    const serverGap = outfit?.aesthetic_evaluation?.wardrobe_gap_note || null;
+    if (serverGap && !computed.wardrobe_gap_note) {
+      return { ...computed, wardrobe_gap_note: serverGap };
+    }
+    return computed;
+  }, [slots, effectiveProfile, effectiveSex, weather, occasion, location, closetItems, outfit]);
+  const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
   const totalPlaced =
     (slots.headwear ? 1 : 0) +
     (slots.outerwear ? 1 : 0) +
@@ -337,6 +372,8 @@ export default function OutfitPiecePreview({
             avatarFit={resolveOnboardingAvatarFit(slots.dress)}
             liveAnatomy={liveAnatomy}
             roleKey="dress"
+            hasOuterwear={Boolean(slots.outerwear)}
+            tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.dress.id || slots.dress.closet_item_id))}
             onClick={
               onItemClick && (slots.dress.id || slots.dress.closet_item_id)
@@ -352,13 +389,15 @@ export default function OutfitPiecePreview({
         )}
 
         {/* Top (Shirts, Tees, Blouses, Sweaters) -> zIndex 20 */}
-        {slots.top && !hasDress && !isClosedOuterwear(slots.outerwear) && (
+        {slots.top && !hasDress && (!isClosedOuterwear(slots.outerwear) || Boolean(tightOverLooseConflict)) && (
           <FittedGarmentLayer
             key={`preview-top-${slots.top.id || slots.top.imageUrl}`}
             garment={slots.top}
             avatarFit={resolveOnboardingAvatarFit(slots.top)}
             liveAnatomy={liveAnatomy}
             roleKey="top"
+            hasOuterwear={Boolean(slots.outerwear)}
+            tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.top.id || slots.top.closet_item_id))}
             onClick={
               onItemClick && (slots.top.id || slots.top.closet_item_id)
@@ -397,6 +436,7 @@ export default function OutfitPiecePreview({
             avatarFit={resolveOnboardingAvatarFit(slots.outerwear)}
             liveAnatomy={liveAnatomy}
             roleKey="outerwear"
+            tightOverLooseConflict={tightOverLooseConflict}
             clickable={Boolean(onItemClick && (slots.outerwear.id || slots.outerwear.closet_item_id))}
             onClick={
               onItemClick && (slots.outerwear.id || slots.outerwear.closet_item_id)
@@ -455,6 +495,15 @@ export default function OutfitPiecePreview({
         )}
 
       </div>
+      {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
+        <div className="absolute bottom-2 start-2 end-2 z-[60] pointer-events-auto">
+          <OutfitAestheticNotice
+            evaluation={aestheticEval}
+            compact={true}
+            onReplaceItem={onReplaceItem}
+          />
+        </div>
+      )}
     </div>
   );
 }

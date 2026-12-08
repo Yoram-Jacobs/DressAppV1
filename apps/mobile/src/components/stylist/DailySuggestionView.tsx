@@ -792,6 +792,21 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
                 );
               })()}
 
+              {/* Wardrobe Gap / Sparse-Closet Notice */}
+              {(() => {
+                const gapNote =
+                  targetOutfit?.aesthetic_evaluation?.wardrobe_gap_note ||
+                  activeProposal?.aesthetic_evaluation?.wardrobe_gap_note ||
+                  null;
+                if (!gapNote) return null;
+                return (
+                  <View style={styles.gapNoticeBox}>
+                    <Lucide.AlertTriangle size={14} color="#B45309" />
+                    <Text style={styles.gapNoticeText}>{gapNote}</Text>
+                  </View>
+                );
+              })()}
+
               {/* Action Buttons Row */}
               <View style={styles.todayActionsRow}>
                 {/* Try On / View on Avatar */}
@@ -1342,6 +1357,25 @@ const styles = StyleSheet.create({
   lockedUpgradeBtnText: {
     fontFamily: fonts.bodyBold,
     fontSize: fontSizes.sm,
+  },
+  gapNoticeBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: spacing.sm,
+  },
+  gapNoticeText: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: fontSizes.xs,
+    color: '#92400E',
+    lineHeight: 17,
   },
 });
 

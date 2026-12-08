@@ -81,6 +81,67 @@ export function OutfitPlannerView({ onTryOn }: { onTryOn?: (slots: PlannerSlotIt
 
   // Swap Item Modal
   const [pickerSlotKey, setPickerSlotKey] = useState<string | null>(null);
+  const [aestheticEval, setAestheticEval] = useState<any | null>(null);
+
+  useEffect(() => {
+    const activeItems = slots
+      .filter((s) => s.item)
+      .map((s) => ({
+        id: s.item!.id,
+        closet_item_id: s.item!.id,
+        role: s.key === 'accessories' ? 'accessory' : s.key,
+        title: s.item!.name,
+        category: s.item!.category,
+      }));
+    if (activeItems.length < 2) {
+      setAestheticEval(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .evaluateOutfit({ items: activeItems, occasion: 'daily' })
+        .then((res: any) => {
+          if (!cancelled) setAestheticEval(res);
+        })
+        .catch(() => {
+          if (!cancelled) setAestheticEval(null);
+        });
+    }, 220);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [slots]);
+
+  const handleApplyReplacement = (targetRole: string, rep: any) => {
+    const cid = rep?.closet_item_id || rep?.id;
+    if (!cid) return;
+    const matchedCloset = closetItems.find((i: any) => i && (i.id === cid || i._id === cid));
+    const slotKey = targetRole === 'outerwear' || targetRole === 'top' || targetRole === 'bottom' || targetRole === 'shoes'
+      ? targetRole
+      : targetRole === 'dress'
+      ? 'top'
+      : 'accessories';
+    setSlots((prev) =>
+      prev.map((slot) =>
+        slot.key === slotKey
+          ? {
+              ...slot,
+              item: {
+                id: cid,
+                name: rep.name || matchedCloset?.name || matchedCloset?.title || slot.role,
+                category: matchedCloset?.category || slot.role,
+                brand: matchedCloset?.brand,
+                image_url:
+                  (matchedCloset && getItemImageUrl(matchedCloset)) ||
+                  resolveImageUrl(rep.image_url || matchedCloset?.clean_image_url || matchedCloset?.image_url),
+              },
+            }
+          : slot
+      )
+    );
+  };
 
   // Initialize slots from cached closet items once available
   useEffect(() => {
@@ -436,15 +497,67 @@ export function OutfitPlannerView({ onTryOn }: { onTryOn?: (slots: PlannerSlotIt
         })}
       </View>
 
+      {/* Aesthetic & Layering Conflict Soft Warning Banner */}
+      {aestheticEval && Array.isArray(aestheticEval.issues) && aestheticEval.issues.length > 0 && (
+        <View style={styles.aestheticBanner}>
+          <View style={[styles.aestheticHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+            <Lucide.AlertTriangle size={16} color="#B45309" />
+            <Text style={styles.aestheticHeading}>
+              {t('aesthetics.needsAttentionHeading', { defaultValue: 'Outfit Needs Attention' })}
+            </Text>
+          </View>
+          <Text style={styles.aestheticBody}>
+            {aestheticEval.issues[0].code === 'tight_over_loose_layering'
+              ? t('aesthetics.tightOverLooseSummary', { defaultValue: 'This outfit does not look balanced: wearing a tight outer layer over a loose inner garment causes bunching. Replace the loose garment with a tighter one that will not interfere with the garment above it.' })
+              : aestheticEval.issues[0].message}
+          </Text>
+          {aestheticEval.issues[0].action && aestheticEval.issues[0].code !== 'tight_over_loose_layering' && (
+            <Text style={styles.aestheticAction}>{aestheticEval.issues[0].action}</Text>
+          )}
+          {(() => {
+            const firstIssue = aestheticEval.issues[0];
+            const reps = aestheticEval.suggested_replacements?.[firstIssue.code] || [];
+            const role = firstIssue.suggested_replacement_criteria?.role || firstIssue.affected_roles?.[0];
+            if (!reps.length || !role) return null;
+            return (
+              <View style={[styles.swapChipsRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                <Text style={styles.swapChipsLabel}>
+                  {t('aesthetics.quickSwap', { defaultValue: 'Try instead:' })}
+                </Text>
+                {reps.slice(0, 3).map((rep: any) => (
+                  <TouchableOpacity
+                    key={rep.id || rep.closet_item_id}
+                    style={styles.swapChipBtn}
+                    onPress={() => handleApplyReplacement(role, rep)}
+                  >
+                    <Text style={styles.swapChipText} numberOfLines={1}>
+                      {rep.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            );
+          })()}
+        </View>
+      )}
+
       {/* Bottom Actions */}
       <View style={[styles.bottomActionsRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
         <TouchableOpacity
-          style={[styles.saveLookBtn, { backgroundColor: colors.primary }]}
+          style={[
+            styles.saveLookBtn,
+            {
+              backgroundColor:
+                aestheticEval?.issues?.length > 0 ? '#D97706' : colors.primary,
+            },
+          ]}
           onPress={handleSaveOutfit}
         >
           <Lucide.BookmarkCheck size={16} color="#FFF" />
           <Text style={styles.saveLookBtnText}>
-            {t('stylist.saveLook', { defaultValue: 'Save Look' })}
+            {aestheticEval?.issues?.length > 0
+              ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
+              : t('stylist.saveLook', { defaultValue: 'Save Look' })}
           </Text>
         </TouchableOpacity>
 
@@ -732,5 +845,58 @@ const styles = StyleSheet.create({
   pickerBrand: {
     fontFamily: fonts.body,
     fontSize: 9.5,
+  },
+  aestheticBanner: {
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    backgroundColor: '#FFFBEB',
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  aestheticHeaderRow: {
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  aestheticHeading: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.sm,
+    color: '#92400E',
+  },
+  aestheticBody: {
+    fontFamily: fonts.body,
+    fontSize: fontSizes.xs,
+    color: '#78350F',
+    lineHeight: 18,
+  },
+  aestheticAction: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: fontSizes.xs,
+    color: '#92400E',
+  },
+  swapChipsRow: {
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: 4,
+  },
+  swapChipsLabel: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    color: '#92400E',
+  },
+  swapChipBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: radii.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  swapChipText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    color: '#92400E',
+    maxWidth: 140,
   },
 });

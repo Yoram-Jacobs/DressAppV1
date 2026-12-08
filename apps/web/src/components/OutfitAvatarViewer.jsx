@@ -18,6 +18,13 @@ export default function OutfitAvatarViewer({
   onItemClick,
   badgeContent,
   interactive = false,
+  weather = null,
+  occasion = 'daily',
+  location = null,
+  closetItems = null,
+  onReplaceItem = null,
+  showAestheticNotice = true,
+  onEvaluationChange = null,
   children,
 }) {
   const { t } = useTranslation();
@@ -36,6 +43,13 @@ export default function OutfitAvatarViewer({
           outfitItems={outfitItemsMap}
           onItemClick={onItemClick}
           interactive={true}
+          weather={weather}
+          occasion={occasion}
+          location={location}
+          closetItems={closetItems}
+          onReplaceItem={onReplaceItem}
+          showAestheticNotice={showAestheticNotice}
+          onEvaluationChange={onEvaluationChange}
         />
       ) : (
         <OutfitPiecePreview
@@ -46,6 +60,12 @@ export default function OutfitAvatarViewer({
           skinColor={skinColor}
           hair={hair}
           sex={effectiveSex}
+          weather={weather}
+          occasion={occasion}
+          location={location}
+          closetItems={closetItems}
+          onReplaceItem={onReplaceItem}
+          showAestheticNotice={showAestheticNotice}
         />
       )}
       {badgeContent && (

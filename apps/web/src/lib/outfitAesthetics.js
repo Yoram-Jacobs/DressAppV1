@@ -1,0 +1,698 @@
+/**
+ * Client-side Deterministic Outfit Aesthetic, Fit-Layering & Contextual Rule Evaluator.
+ * Mirrors backend `outfit_aesthetics.py` for instant 0ms feedback in 2D/3D previews
+ * and manual outfit builder UIs (complementing `POST /api/v1/outfits/evaluate`).
+ */
+
+const TIGHT_KEYWORDS = [
+  'tight', 'skinny', 'bodycon', 'compression', 'fitted', 'slim fit', 'slim-fit',
+  'slim', 'tailored', 'cropped', 'corset', 'bustier', 'pencil', 'sheath',
+  'second skin', 'second-skin', 'form fitting', 'form-fitting', 'ribbed', 'stretch',
+  'צמוד', 'צמודה', 'סקיני', 'מחויט', 'מחויטת', 'קרופ', 'גזרה צרה',
+  'ضيق', 'مفصل', 'ajustado', 'cintré', 'eng', 'attillato',
+];
+
+const FITTED_KEYWORDS = [
+  'fitted', 'slim', 'tailored', 'structured', 'trim', 'athletic fit',
+  'מחויט', 'מחויטת', 'גזרה צמודה', 'מוצמד',
+];
+
+const LOOSE_KEYWORDS = [
+  'loose', 'relaxed', 'baggy', 'wide', 'wide-leg', 'wide leg', 'boyfriend',
+  'slouchy', 'flowy', 'draped', 'boxy', 'flare', 'flared', 'palazzo', 'kaftan',
+  'caftan', 'tunic', 'batwing', 'dolman', 'balloon', 'peplum', 'a-line',
+  'רפוי', 'רפויה', 'רחב', 'רחבה', 'באגי', 'נפוח', 'נפוחה', 'משוחרר',
+  'فضفاض', 'واسع', 'holgado', 'ample', 'locker', 'largo',
+];
+
+const OVERSIZED_BULKY_KEYWORDS = [
+  'oversized', 'over-sized', 'over sized', 'chunky', 'cable knit', 'cable-knit',
+  'puffer', 'quilted', 'shearling', 'heavy knit', 'hoodie', 'sweatshirt',
+  'fleece', 'parka', 'blanket', 'poncho', 'extra loose',
+  'אוברסייז', 'אובר סייז', 'קפוצ\'ון', 'סווטשירט', 'סוודר עבה', 'פליז',
+  'ضخم', 'كبير جدا', 'سويت شيرت',
+];
+
+const TIGHT_OUTER_GARMENTS = [
+  'corset', 'bustier', 'waistcoat', 'vest', 'cropped jacket', 'slim blazer',
+  'fitted blazer', 'moto jacket', 'biker jacket', 'denim jacket', 'bolero',
+  'shrug', 'fitted cardigan', 'מחוך', 'בוסטייה', 'ווסט', 'וסט', 'בולרו',
+  'ז\'קט צמוד', 'ג\'קט צמוד', 'בלייזר צמוד',
+];
+
+const NEUTRAL_COLORS = new Set([
+  'black', 'white', 'ivory', 'cream', 'ecru', 'beige', 'tan', 'khaki', 'camel',
+  'sand', 'taupe', 'oatmeal', 'grey', 'gray', 'charcoal', 'silver', 'navy',
+  'midnight', 'dark blue', 'indigo', 'denim', 'brown', 'espresso', 'chocolate',
+  'cognac', 'chestnut', 'olive', 'stone', 'bone',
+  'שחור', 'לבן', 'שמנת', 'אפור', 'בז\'', 'כחול כהה', 'חום', 'זית', 'ג\'ינס',
+  'أسود', 'أبيض', 'رمادي', 'بيج', 'بني', 'كحلي',
+]);
+
+const SATURATED_COLORS = [
+  'red', 'crimson', 'burgundy', 'maroon', 'wine', 'oxblood', 'coral', 'orange',
+  'rust', 'terracotta', 'yellow', 'mustard', 'gold', 'green', 'emerald', 'sage',
+  'teal', 'turquoise', 'cyan', 'blue', 'cobalt', 'royal blue', 'sky blue',
+  'purple', 'violet', 'lavender', 'plum', 'magenta', 'pink', 'fuchsia', 'neon',
+  'אדום', 'כתום', 'צהוב', 'ירוק', 'תכלת', 'כחול', 'סגול', 'ורוד', 'בורדו', 'טורקיז',
+];
+
+const SOLID_PATTERNS = new Set(['', 'solid', 'plain', 'none', 'monochrome', 'solid color', 'חלק', 'אחיד', 'سادة']);
+
+const PATTERN_SCALES = [
+  { terms: ['pinstripe', 'micro', 'thin stripe', 'pin dot', 'herringbone', 'houndstooth', 'subtle'], scale: 'small' },
+  { terms: ['stripe', 'striped', 'check', 'checked', 'gingham', 'polka', 'dot', 'פסים', 'משבצות', 'נקודות'], scale: 'medium' },
+  { terms: ['plaid', 'tartan', 'floral', 'leopard', 'animal', 'camo', 'camouflage', 'graphic', 'tie-dye', 'paisley', 'פרחוני', 'מנומר', 'הסוואה', 'גרפי'], scale: 'bold' },
+];
+
+const CARIBBEAN_CAMO_BAN = ['barbados', 'jamaica', 'trinidad', 'tobago', 'antigua', 'barbuda', 'st lucia', 'saint lucia', 'grenada', 'dominica', 'bahamas'];
+const STRICT_STATE_MODESTY = ['saudi', 'riyadh', 'jeddah', 'iran', 'tehran', 'afghanistan', 'kabul'];
+
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasTerm(text, term) {
+  if (!text || !term) return false;
+  if (/^[\x00-\x7F]+$/.test(term)) {
+    return new RegExp(`(?<![a-z0-9])${escapeRegex(term)}(?![a-z0-9])`, 'i').test(text);
+  }
+  return text.includes(term.toLowerCase());
+}
+
+function hasAny(text, terms) {
+  return terms.some((term) => hasTerm(text, term));
+}
+
+export function normalizeOutfitRole(item, roleHint = '') {
+  if (!item || typeof item !== 'object') return 'accessory';
+  const raw = String(item.slot || item.role || item.category || roleHint || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  const title = String(item.title || item.name || item.sub_category || '').toLowerCase();
+
+  if (['outerwear', 'jacket', 'jackets', 'coat', 'coats', 'blazer', 'blazers', 'trench', 'parka', 'overcoat'].includes(raw)) {
+    return 'outerwear';
+  }
+  if (['dress', 'dresses', 'gown', 'jumpsuit', 'romper', 'one_piece', 'full_body'].includes(raw)) {
+    return 'dress';
+  }
+  if (['top', 'tops', 'shirt', 'shirts', 't_shirt', 'tshirt', 'blouse', 'sweater', 'hoodie', 'polo', 'knitwear', 'tank', 'camisole'].includes(raw)) {
+    return 'top';
+  }
+  if (['bottom', 'bottoms', 'pants', 'trousers', 'jeans', 'shorts', 'skirt', 'skirts', 'chinos', 'leggings', 'joggers'].includes(raw)) {
+    return 'bottom';
+  }
+  if (['shoes', 'footwear', 'shoe', 'boots', 'sneakers', 'sandals', 'loafers', 'heels'].includes(raw)) {
+    return 'shoes';
+  }
+  if (['belt', 'watch', 'bag', 'headwear', 'hat', 'glasses', 'scarf', 'necktie', 'tie', 'gloves', 'earrings'].includes(raw)) {
+    return raw;
+  }
+
+  if (['coat', 'jacket', 'blazer', 'cardigan', 'vest', 'waistcoat', 'corset', 'מעיל', 'בלייזר', 'ז\'קט', 'ג\'קט'].some((w) => title.includes(w))) {
+    return 'outerwear';
+  }
+  if (['dress', 'gown', 'jumpsuit', 'שמלה', 'אוברול'].some((w) => title.includes(w)) && !title.includes('dress shirt')) {
+    return 'dress';
+  }
+  if (['pants', 'jeans', 'trousers', 'shorts', 'skirt', 'chinos', 'leggings', 'מכנסיים', 'חצאית', 'ג\'ינס', 'שורטס'].some((w) => title.includes(w))) {
+    return 'bottom';
+  }
+  if (['shoe', 'sneaker', 'boot', 'loafer', 'heel', 'sandal', 'oxford', 'derby', 'נעל', 'מגף', 'סניקרס', 'כפכפ'].some((w) => title.includes(w))) {
+    return 'shoes';
+  }
+  if (['shirt', 'tee', 't-shirt', 'blouse', 'sweater', 'hoodie', 'top', 'polo', 'חולצה', 'סוודר', 'קפוצ\'ון', 'גופייה'].some((w) => title.includes(w))) {
+    return 'top';
+  }
+  return 'accessory';
+}
+
+function getItemText(item) {
+  if (!item || typeof item !== 'object') return '';
+  const src = item.rawItem && typeof item.rawItem === 'object' ? { ...item.rawItem, ...item } : item;
+  const parts = [
+    src.title,
+    src.name,
+    src.description,
+    src.category,
+    src.sub_category,
+    src.item_type,
+    src.fit,
+    src.cut,
+    src.silhouette,
+    src.material,
+    src.pattern,
+    src.dress_code,
+    src.sleeve_length,
+    src.toe_style,
+    src.color,
+  ];
+  if (Array.isArray(src.colors)) {
+    src.colors.forEach((c) => parts.push(typeof c === 'object' && c ? c.name : c));
+  }
+  if (Array.isArray(src.tags)) parts.push(...src.tags);
+  if (Array.isArray(src.custom_tags)) parts.push(...src.custom_tags);
+  return parts
+    .filter(Boolean)
+    .map((v) => String(v).toLowerCase().trim())
+    .join(' ');
+}
+
+export function classifyGarmentFitClient(item) {
+  if (!item || typeof item !== 'object') {
+    return { fit_level: 'regular', fit_rank: 2, is_bulky: false };
+  }
+  const src = item.rawItem && typeof item.rawItem === 'object' ? { ...item.rawItem, ...item } : item;
+  const explicitFit = String(src.fit || src.cut || src.silhouette || '').toLowerCase().trim();
+  const text = getItemText(src);
+  const role = normalizeOutfitRole(src);
+
+  if (['tight', 'skinny', 'bodycon', 'compression', 'corset'].includes(explicitFit)) {
+    return { fit_level: 'tight', fit_rank: 0, is_bulky: false };
+  }
+  if (['fitted', 'slim', 'slim-fit', 'slim fit', 'tailored'].includes(explicitFit)) {
+    return { fit_level: 'fitted', fit_rank: 1, is_bulky: false };
+  }
+  if (['oversized', 'chunky', 'baggy', 'boxy'].includes(explicitFit)) {
+    return { fit_level: 'oversized', fit_rank: 4, is_bulky: true };
+  }
+  if (['loose', 'relaxed', 'wide', 'wide-leg', 'flowy'].includes(explicitFit)) {
+    return { fit_level: 'loose', fit_rank: 3, is_bulky: true };
+  }
+
+  const isOversized = hasAny(text, OVERSIZED_BULKY_KEYWORDS);
+  const isLoose = hasAny(text, LOOSE_KEYWORDS);
+  const isTightExplicit = hasAny(text, ['tight', 'bodycon', 'skinny', 'corset', 'bustier', 'compression', 'second skin', 'second-skin', 'צמוד', 'צמודה', 'סקיני', 'מחוך']);
+  const isFitted = hasAny(text, FITTED_KEYWORDS) || hasAny(text, TIGHT_KEYWORDS);
+
+  if (isOversized && !isTightExplicit) {
+    const chunky = ['chunky', 'cable', 'hoodie', 'puffer', 'shearling', 'קפוצ\'ון'].some((w) => text.includes(w));
+    return { fit_level: chunky ? 'chunky' : 'oversized', fit_rank: 4, is_bulky: true };
+  }
+  if (isLoose && !isTightExplicit) {
+    return { fit_level: 'loose', fit_rank: 3, is_bulky: true };
+  }
+  if (isTightExplicit) {
+    return { fit_level: 'tight', fit_rank: 0, is_bulky: false };
+  }
+  if (isFitted || (role === 'outerwear' && hasAny(text, TIGHT_OUTER_GARMENTS))) {
+    return { fit_level: 'fitted', fit_rank: 1, is_bulky: false };
+  }
+
+  if (role === 'outerwear' && ['blazer', 'suit jacket', 'biker', 'moto', 'cropped', 'בלייזר'].some((w) => text.includes(w))) {
+    return { fit_level: 'fitted', fit_rank: 1, is_bulky: false };
+  }
+  if (role === 'top' && ['camisole', 'tank', 'turtleneck', 'bodysuit', 'גופייה', 'גולף'].some((w) => text.includes(w))) {
+    return { fit_level: 'fitted', fit_rank: 1, is_bulky: false };
+  }
+
+  return { fit_level: 'regular', fit_rank: 2, is_bulky: false };
+}
+
+function extractPrimaryColor(item) {
+  const src = item?.rawItem && typeof item.rawItem === 'object' ? { ...item.rawItem, ...item } : item;
+  let c = String(src?.color || '').trim().toLowerCase();
+  if (!c && Array.isArray(src?.colors) && src.colors.length > 0) {
+    const c0 = src.colors[0];
+    c = String(typeof c0 === 'object' && c0 ? c0.name : c0 || '').trim().toLowerCase();
+  }
+  if (c) return c;
+  const text = getItemText(src);
+  for (const token of [...NEUTRAL_COLORS, ...SATURATED_COLORS]) {
+    if (hasTerm(text, token)) return token;
+  }
+  return '';
+}
+
+function extractPatternScale(item) {
+  const src = item?.rawItem && typeof item.rawItem === 'object' ? { ...item.rawItem, ...item } : item;
+  const pat = String(src?.pattern || '').trim().toLowerCase();
+  const text = getItemText(src);
+  let probe = pat && !SOLID_PATTERNS.has(pat) ? pat : '';
+  if (!probe) {
+    for (const grp of PATTERN_SCALES) {
+      const hit = grp.terms.find((kw) => hasTerm(text, kw));
+      if (hit) {
+        probe = hit;
+        break;
+      }
+    }
+  }
+  if (!probe || SOLID_PATTERNS.has(probe)) return null;
+  for (const grp of PATTERN_SCALES) {
+    if (grp.terms.some((kw) => probe.includes(kw))) return grp.scale;
+  }
+  return 'medium';
+}
+
+function normalizeInputItems(itemsOrSlots) {
+  if (!itemsOrSlots) return [];
+  if (Array.isArray(itemsOrSlots)) {
+    return itemsOrSlots
+      .filter((it) => it && typeof it === 'object')
+      .map((it) => ({ ...it, _role: normalizeOutfitRole(it) }));
+  }
+  if (typeof itemsOrSlots === 'object') {
+    const list = [];
+    Object.entries(itemsOrSlots).forEach(([slotKey, val]) => {
+      if (!val || typeof val !== 'object') return;
+      const roleHint = slotKey.split('_')[0];
+      list.push({ ...val, _role: normalizeOutfitRole(val, roleHint) });
+    });
+    return list;
+  }
+  return [];
+}
+
+function getItemId(item) {
+  return String(item?.id || item?.closet_item_id || item?.rawItem?.id || '');
+}
+
+function getItemName(item, fallback = 'Garment') {
+  return item?.title || item?.name || item?.rawItem?.title || item?.rawItem?.name || fallback;
+}
+
+export function findBetterFitReplacements(issue, currentItems, closetItems, context = {}, limit = 3) {
+  if (!issue || !Array.isArray(closetItems) || closetItems.length === 0) return [];
+  const targetRole = issue.suggested_replacement_criteria?.role || issue.affected_roles?.[0];
+  if (!targetRole) return [];
+  const maxFitRank = issue.suggested_replacement_criteria?.max_fit_rank;
+  const currentIds = new Set(currentItems.map(getItemId).filter(Boolean));
+
+  const scored = [];
+  for (const cand of closetItems) {
+    if (!cand || typeof cand !== 'object') continue;
+    const cid = getItemId(cand);
+    if (!cid || currentIds.has(cid)) continue;
+    if (normalizeOutfitRole(cand) !== targetRole) continue;
+    const fitInfo = classifyGarmentFitClient(cand);
+    if (maxFitRank !== undefined && maxFitRank !== null && fitInfo.fit_rank > Number(maxFitRank)) continue;
+
+    const trial = currentItems.filter((it) => normalizeOutfitRole(it) !== targetRole).concat([{ ...cand, _role: targetRole }]);
+    const trialEval = evaluateOutfitAestheticsClient(trial, { ...context, closetItems: null });
+    if (trialEval.issues.some((i) => i.code === issue.code)) continue;
+
+    scored.push({
+      score: trialEval.harmony_score,
+      item: {
+        id: cid,
+        closet_item_id: cid,
+        role: targetRole,
+        name: getItemName(cand, targetRole),
+        fit: fitInfo.fit_level,
+        image_url: cand.reconstructed_image_url || cand.clean_image_url || cand.image_url || cand.thumbnail_url || cand.imageUrl || null,
+        projected_harmony_score: trialEval.harmony_score,
+        rawItem: cand,
+      },
+    });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.item);
+}
+
+export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
+  const {
+    userProfile = {},
+    weather = null,
+    occasion = 'daily',
+    location = null,
+    closetItems = null,
+  } = options;
+
+  const items = normalizeInputItems(itemsOrSlots);
+  if (items.length === 0) {
+    return {
+      harmony_score: 50,
+      is_aesthetic_pass: false,
+      issues: [],
+      visual_conflicts: [],
+      tightOverLooseConflict: null,
+      suggested_replacements: {},
+      wardrobe_gap_note: null,
+    };
+  }
+
+  const byRole = {};
+  items.forEach((it) => {
+    const r = it._role || normalizeOutfitRole(it);
+    if (!byRole[r]) byRole[r] = [];
+    byRole[r].push(it);
+  });
+
+  const issues = [];
+  const visualConflicts = [];
+  let score = 88;
+
+  const hasCoreBody = (byRole.top && byRole.bottom) || byRole.dress;
+  score += hasCoreBody ? 5 : -10;
+  score += byRole.shoes ? 4 : -6;
+
+  // 1. Layering & Fit Physics (Tight over Loose)
+  const outerCandidates = [...(byRole.outerwear || [])];
+  const tops = byRole.top || [];
+  const dresses = byRole.dress || [];
+  let innerUpper = tops[0] || dresses[0] || null;
+  let innerRole = tops[0] ? 'top' : dresses[0] ? 'dress' : null;
+
+  if (tops.length >= 2) {
+    const ranked = [...tops].sort((a, b) => classifyGarmentFitClient(a).fit_rank - classifyGarmentFitClient(b).fit_rank);
+    if (
+      classifyGarmentFitClient(ranked[0]).fit_rank <= 1 &&
+      classifyGarmentFitClient(ranked[ranked.length - 1]).fit_rank >= 3 &&
+      hasAny(getItemText(ranked[0]), TIGHT_OUTER_GARMENTS)
+    ) {
+      outerCandidates.push(ranked[0]);
+      innerUpper = ranked[ranked.length - 1];
+      innerRole = 'top';
+    }
+  }
+
+  let tightOverLooseConflict = null;
+  if (outerCandidates.length > 0 && innerUpper && innerRole) {
+    const outer = outerCandidates[0];
+    if (outer !== innerUpper) {
+      const outerFit = classifyGarmentFitClient(outer);
+      const innerFit = classifyGarmentFitClient(innerUpper);
+      const outerTightCut = outerFit.fit_rank <= 1 || hasAny(getItemText(outer), TIGHT_OUTER_GARMENTS);
+      const innerBulkyOrLoose = innerFit.fit_rank >= 3 || (innerFit.is_bulky && outerFit.fit_rank <= 1);
+
+      if (outerTightCut && innerBulkyOrLoose) {
+        const innerId = getItemId(innerUpper);
+        const outerId = getItemId(outer);
+        const vEffect = {
+          type: 'layering_bunching',
+          inner_item_id: innerId,
+          outer_item_id: outerId,
+          inner_role: innerRole,
+          outer_role: outer._role || 'outerwear',
+          inner_fit: innerFit.fit_level,
+          outer_fit: outerFit.fit_level,
+          zones: ['torso', 'sleeves', 'hem'],
+        };
+        tightOverLooseConflict = vEffect;
+        visualConflicts.push(vEffect);
+        issues.push({
+          code: 'tight_over_loose_layering',
+          severity: 'high',
+          rule_id: String(userProfile?.sex || '').toLowerCase() === 'male'
+            ? 'rule_men_style_layering_hierarchy'
+            : 'rule_women_fit_structural_checkpoints',
+          title: 'Tight Layer Over Loose Garment',
+          message: `'${getItemName(outer, 'Outerwear')}' (${outerFit.fit_level}) is worn over loose/bulky '${getItemName(innerUpper, innerRole)}' (${innerFit.fit_level}), causing visible fabric bunching and pulling.`,
+          action: 'Replace the loose inner garment with a tighter/fitted one that will not interfere with the garment above it.',
+          affected_roles: [innerRole, outer._role || 'outerwear'],
+          affected_item_ids: [innerId, outerId].filter(Boolean),
+          visual_effect: vEffect,
+          suggested_replacement_criteria: { role: innerRole, max_fit_rank: 1 },
+        });
+        score -= 22;
+      }
+    }
+  }
+
+  // 2. Color & Suit-to-Shoe Matrix
+  const colors = items.map((it) => ({ item: it, color: extractPrimaryColor(it) })).filter((x) => x.color);
+  const saturated = new Set(
+    colors
+      .map((x) => x.color)
+      .filter((col) => !NEUTRAL_COLORS.has(col) && ![...NEUTRAL_COLORS].some((n) => col.includes(n)))
+  );
+  if (saturated.size >= 3) {
+    issues.push({
+      code: 'color_clash',
+      severity: 'high',
+      rule_id: 'rule_color_60_30_10',
+      title: 'Competing Saturated Colors',
+      message: `Outfit mixes ${saturated.size} competing non-neutral colors (${[...saturated].sort().join(', ')}).`,
+      action: 'Anchor at least 2 garments in neutrals and keep only 1 intentional accent hue.',
+      affected_roles: [byRole.top ? 'top' : 'bottom'],
+      affected_item_ids: [],
+      suggested_replacement_criteria: { role: byRole.top ? 'top' : 'bottom' },
+    });
+    score -= 18;
+  }
+
+  const shoesList = byRole.shoes || [];
+  const bottomsList = byRole.bottom || [];
+  if (shoesList.length > 0 && (bottomsList.length > 0 || outerCandidates.length > 0)) {
+    const shoe = shoesList[0];
+    const pant = bottomsList[0] || outerCandidates[0];
+    const shoeCol = extractPrimaryColor(shoe);
+    const pantCol = extractPrimaryColor(pant);
+    const pantText = getItemText(pant);
+    const isTailoredPant = ['suit', 'trouser', 'slacks', 'wool', 'flannel', 'dress pant', 'מחויט'].some((w) => pantText.includes(w));
+    const isBlackPant = pantCol.includes('black') || pantCol.includes('שחור');
+    const isBrownShoe = ['brown', 'tan', 'cognac', 'chestnut', 'espresso', 'חום'].some((w) => shoeCol.includes(w));
+    const isBurgundyShoe = ['burgundy', 'oxblood', 'maroon', 'בורדו'].some((w) => shoeCol.includes(w));
+    const isBrownPant = ['brown', 'espresso', 'chocolate', 'camel', 'tan', 'חום'].some((w) => pantCol.includes(w));
+    const isBlackShoe = shoeCol.includes('black') || shoeCol.includes('שחור');
+
+    if (isTailoredPant && isBlackPant && (isBrownShoe || isBurgundyShoe)) {
+      issues.push({
+        code: 'suit_shoe_color_clash',
+        severity: 'high',
+        rule_id: 'rule_men_footwear_suit_shoe_color_matrix',
+        title: 'Brown/Oxblood Shoes with Black Trousers',
+        message: 'Black tailored trousers or suits must pair strictly with black leather footwear.',
+        action: 'Swap shoes to polished black Oxfords, Derbies, or black loafers.',
+        affected_roles: ['shoes'],
+        affected_item_ids: [getItemId(shoe)].filter(Boolean),
+        suggested_replacement_criteria: { role: 'shoes' },
+      });
+      score -= 18;
+    } else if (isTailoredPant && isBrownPant && isBlackShoe) {
+      issues.push({
+        code: 'suit_shoe_color_clash',
+        severity: 'high',
+        rule_id: 'rule_men_footwear_suit_shoe_color_matrix',
+        title: 'Black Shoes with Brown/Earth Trousers',
+        message: 'Warm brown tailored trousers clash visually with harsh black leather shoes.',
+        action: 'Swap shoes to dark brown, oxblood, cognac, or warm suede footwear.',
+        affected_roles: ['shoes'],
+        affected_item_ids: [getItemId(shoe)].filter(Boolean),
+        suggested_replacement_criteria: { role: 'shoes' },
+      });
+      score -= 16;
+    }
+  }
+
+  // 3. Pattern Scale Clashes
+  if (tops.length > 0 && (outerCandidates.length > 0 || bottomsList.length > 0)) {
+    const topScale = extractPatternScale(tops[0]);
+    const neighbor = outerCandidates[0] || bottomsList[0];
+    const neighborScale = extractPatternScale(neighbor);
+    if (topScale && neighborScale && ((topScale === 'bold' && neighborScale === 'bold') || (topScale === 'medium' && neighborScale === 'medium'))) {
+      issues.push({
+        code: 'pattern_clash',
+        severity: 'high',
+        rule_id: 'rule_texture_pattern_scale_variation',
+        title: 'Same-Scale Pattern Clash',
+        message: `Adjacent ${neighbor._role || 'garment'} and top share competing ${topScale}-scale patterns.`,
+        action: 'Swap one patterned garment for a solid neutral or a distinctly smaller/larger pattern scale.',
+        affected_roles: ['top', neighbor._role || 'bottom'],
+        affected_item_ids: [getItemId(tops[0]), getItemId(neighbor)].filter(Boolean),
+        suggested_replacement_criteria: { role: outerCandidates[0] ? 'outerwear' : 'top' },
+      });
+      score -= 18;
+    }
+  }
+
+  // 4. Silhouette Double-Volume & Body Cut Balance
+  if (tops.length > 0 && bottomsList.length > 0) {
+    const topFit = classifyGarmentFitClient(tops[0]);
+    const botFit = classifyGarmentFitClient(bottomsList[0]);
+    if (topFit.fit_rank >= 3 && botFit.fit_rank >= 3 && !byRole.belt) {
+      issues.push({
+        code: 'double_volume_clash',
+        severity: 'medium',
+        rule_id: 'rule_silhouette_thirds_volume',
+        title: 'Double-Volume Silhouette Imbalance',
+        message: 'Pairing an un-tucked loose/oversized top with wide/baggy bottoms loses proportion balance.',
+        action: 'Apply Volume Opposition (fitted top + wide bottom OR loose top + slim bottom) or define the waist.',
+        affected_roles: ['top', 'bottom'],
+        affected_item_ids: [getItemId(tops[0]), getItemId(bottomsList[0])].filter(Boolean),
+        suggested_replacement_criteria: { role: 'top', max_fit_rank: 1 },
+      });
+      score -= 12;
+    }
+  }
+
+  // 5. Footwear Formality
+  if (shoesList.length > 0 && bottomsList.length > 0) {
+    const shoeText = getItemText(shoesList[0]);
+    const botText = getItemText(bottomsList[0]);
+    const shoeId = getItemId(shoesList[0]);
+    if (['oxford', 'balmoral'].some((w) => shoeText.includes(w)) && hasAny(botText, ['jean', 'jeans', 'denim', 'chino', 'chinos', 'short', 'shorts'])) {
+      issues.push({
+        code: 'footwear_formality_clash',
+        severity: 'high',
+        rule_id: 'rule_men_footwear_formality_ladder',
+        title: 'Balmoral Oxfords Paired with Casual Bottoms',
+        message: 'Closed-lacing dress Oxfords clash with casual jeans, chinos, or shorts.',
+        action: 'Swap to Derbies, loafers, Chelsea boots, or minimalist sneakers.',
+        affected_roles: ['shoes'],
+        affected_item_ids: [shoeId].filter(Boolean),
+        suggested_replacement_criteria: { role: 'shoes' },
+      });
+      score -= 16;
+    } else if (
+      hasAny(shoeText, ['flip-flop', 'flip-flops', 'flip flop', 'flip flops', 'slides', 'כפכפים']) &&
+      (hasAny(botText, ['suit', 'trouser', 'slacks', 'blazer', 'midi', 'skirt', 'מחויט']) ||
+        ['business', 'work', 'office', 'meeting', 'interview', 'formal'].some((w) => String(occasion || '').toLowerCase().includes(w)))
+    ) {
+      issues.push({
+        code: 'footwear_formality_clash',
+        severity: 'high',
+        rule_id: 'rule_men_footwear_formality_ladder',
+        title: 'Casual Flip-Flops in Professional Look',
+        message: 'Rubber flip-flops or slides undercut tailored/work silhouettes.',
+        action: 'Replace with loafers, clean minimalist sneakers, flats, or block heels.',
+        affected_roles: ['shoes'],
+        affected_item_ids: [shoeId].filter(Boolean),
+        suggested_replacement_criteria: { role: 'shoes' },
+      });
+      score -= 18;
+    }
+  }
+
+  // 6. Weather Thermodynamics
+  if (weather && typeof weather === 'object') {
+    const temp = Number(weather.temp_c ?? weather.temperature_c ?? weather.temp ?? 20);
+    const cond = String(weather.condition || weather.summary || '').toLowerCase();
+    const isCold = Number.isFinite(temp) && temp <= 12;
+    const isHot = Number.isFinite(temp) && temp >= 28;
+    const isRainy = ['rain', 'drizzle', 'shower', 'storm', 'wet', 'גשם'].some((w) => cond.includes(w));
+
+    if (isCold && outerCandidates.length === 0) {
+      issues.push({
+        code: 'weather_thermal_mismatch',
+        severity: 'high',
+        rule_id: 'rule_thermal_cold_layering',
+        title: 'Insufficient Thermal Layering for Cold Weather',
+        message: `Current weather (${Math.round(temp)}°C) calls for warm outerwear layering.`,
+        action: 'Add a structured coat, jacket, blazer, or sweater layer.',
+        affected_roles: ['outerwear'],
+        affected_item_ids: [],
+        suggested_replacement_criteria: { role: 'outerwear' },
+      });
+      score -= 18;
+    }
+    if (isHot && outerCandidates.some((ow) => ['puffer', 'parka', 'heavy coat', 'overcoat', 'wool coat', 'trench', 'מעיל'].some((w) => getItemText(ow).includes(w)))) {
+      issues.push({
+        code: 'weather_thermal_mismatch',
+        severity: 'high',
+        rule_id: 'rule_thermal_hot_breathability',
+        title: 'Heavy Coat in Hot Weather',
+        message: `Heavy coat is unsuitable for ${Math.round(temp)}°C heat.`,
+        action: 'Remove heavy outerwear and keep breathable fabrics.',
+        affected_roles: ['outerwear'],
+        affected_item_ids: [getItemId(outerCandidates[0])].filter(Boolean),
+        suggested_replacement_criteria: { role: 'outerwear' },
+      });
+      score -= 22;
+    }
+    if (isRainy && shoesList.some((sh) => ['suede', 'canvas', 'sandal', 'flip-flop', 'flip-flops', 'espadrille'].some((w) => getItemText(sh).includes(w)))) {
+      issues.push({
+        code: 'weather_thermal_mismatch',
+        severity: 'medium',
+        rule_id: 'rule_weather_rain_footwear',
+        title: 'Rain-Vulnerable Footwear',
+        message: 'Suede, canvas, or open sandals are exposed to moisture damage in rainy weather.',
+        action: 'Switch to water-resistant leather boots or treated closed-toe footwear.',
+        affected_roles: ['shoes'],
+        affected_item_ids: [getItemId(shoesList[0])].filter(Boolean),
+        suggested_replacement_criteria: { role: 'shoes' },
+      });
+      score -= 12;
+    }
+  }
+
+  // 7. Location Geopolitical Guards
+  const locLow = String(location || userProfile?.home_location?.country || userProfile?.cultural_context?.region || '').toLowerCase();
+  if (locLow) {
+    if (CARIBBEAN_CAMO_BAN.some((c) => locLow.includes(c))) {
+      const camo = items.find((it) => hasAny(getItemText(it), ['camo', 'camouflage', 'הסוואה']));
+      if (camo) {
+        issues.push({
+          code: 'location_safety_violation',
+          severity: 'critical',
+          rule_id: 'rule_geopolitical_camouflage_military_ban',
+          title: 'Prohibited Camouflage for Location',
+          message: `Civilian camouflage is restricted in '${location}'.`,
+          action: 'Replace camouflage garments with solid, non-military pieces.',
+          affected_roles: [camo._role],
+          affected_item_ids: [getItemId(camo)].filter(Boolean),
+          suggested_replacement_criteria: { role: camo._role },
+        });
+        score -= 40;
+      }
+    }
+    if (STRICT_STATE_MODESTY.some((c) => locLow.includes(c))) {
+      const rev = items.find((it) => hasAny(getItemText(it), ['shorts', 'mini skirt', 'crop top', 'sleeveless', 'tank top']));
+      if (rev) {
+        issues.push({
+          code: 'location_safety_violation',
+          severity: 'critical',
+          rule_id: 'rule_geopolitical_state_modesty_regimes',
+          title: 'Location Modesty Law Violation',
+          message: `Short or sleeveless cuts conflict with public dress codes in '${location}'.`,
+          action: 'Cover shoulders and knees with loose, opaque full-length garments.',
+          affected_roles: [rev._role],
+          affected_item_ids: [getItemId(rev)].filter(Boolean),
+          suggested_replacement_criteria: { role: rev._role },
+        });
+        score -= 40;
+      }
+    }
+  }
+
+  // 8. Event Dress Code
+  const occLow = String(occasion || '').toLowerCase();
+  const isFormalEvent = ['black tie', 'black-tie', 'white tie', 'business formal', 'interview', 'gala'].some((w) => occLow.includes(w));
+  const isCocktail = ['cocktail', 'semi-formal', 'semi formal', 'wedding'].some((w) => occLow.includes(w));
+  if (isFormalEvent || isCocktail) {
+    const off = items.find((it) => {
+      const txt = getItemText(it);
+      return hasAny(txt, ['hoodie', 'sweatpants', 'joggers', 'flip-flop', 'flip-flops', 'graphic tee', 'distressed', 'ripped']) ||
+        (isFormalEvent && hasAny(txt, ['sneaker', 'sneakers', 'jeans', 'denim', 'shorts']));
+    });
+    if (off) {
+      issues.push({
+        code: 'event_dresscode_mismatch',
+        severity: 'high',
+        rule_id: 'rule_women_dresscode_business_tiers',
+        title: 'Too Casual for Scheduled Event',
+        message: `Casual garments conflict with '${occasion}' dress-code expectations.`,
+        action: 'Upgrade casual garments to tailored formalwear and dress shoes.',
+        affected_roles: [off._role],
+        affected_item_ids: [getItemId(off)].filter(Boolean),
+        suggested_replacement_criteria: { role: off._role },
+      });
+      score -= 22;
+    }
+  }
+
+  const clampedScore = Math.max(0, Math.min(100, Math.round(score)));
+  const hasBlocking = issues.some((i) => i.severity === 'critical' || i.severity === 'high');
+
+  const suggestedReplacements = {};
+  if (Array.isArray(closetItems) && closetItems.length > 0 && issues.length > 0) {
+    issues.forEach((iss) => {
+      const reps = findBetterFitReplacements(iss, items, closetItems, { userProfile, weather, occasion, location });
+      if (reps.length > 0) suggestedReplacements[iss.code] = reps;
+    });
+  }
+
+  return {
+    harmony_score: clampedScore,
+    is_aesthetic_pass: !hasBlocking && clampedScore >= 70,
+    issues,
+    visual_conflicts: visualConflicts,
+    tightOverLooseConflict,
+    suggested_replacements: suggestedReplacements,
+    wardrobe_gap_note: null,
+  };
+}

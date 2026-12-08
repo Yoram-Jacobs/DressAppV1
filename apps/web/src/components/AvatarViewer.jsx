@@ -14,6 +14,13 @@ export default function AvatarViewer({
   interactive = false,
   enable3DTryOn = true,
   useBodyPhoto = false,
+  weather = null,
+  occasion = 'daily',
+  location = null,
+  closetItems = null,
+  onReplaceItem = null,
+  showAestheticNotice = true,
+  onEvaluationChange = null,
 }) {
   const effectiveSex = isMaleGender(sex) ? 'male' : 'female';
   return (
@@ -30,6 +37,13 @@ export default function AvatarViewer({
       interactive={interactive}
       enable3DTryOn={enable3DTryOn}
       useBodyPhoto={useBodyPhoto}
+      weather={weather}
+      occasion={occasion}
+      location={location}
+      closetItems={closetItems}
+      onReplaceItem={onReplaceItem}
+      showAestheticNotice={showAestheticNotice}
+      onEvaluationChange={onEvaluationChange}
     />
   );
 }

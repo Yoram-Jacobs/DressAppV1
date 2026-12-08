@@ -70,6 +70,7 @@ import { ConversationSidebar } from '@/components/stylist/ConversationSidebar';
 import { OutfitCanvasMessage } from '@/components/OutfitCanvas';
 import AvatarViewer from '@/components/AvatarViewer';
 import OutfitPiecePreview from '@/components/OutfitPiecePreview';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import DressingRoom3D from '@/components/DressingRoom3D';
 import { labelForRole, labelForDressCode } from '@/lib/taxonomy';
 import { formatOutfitTitle, formatOutfitDescription } from '@/lib/outfitLocalization';
@@ -2059,7 +2060,7 @@ export default function Stylist() {
     if (voiceBlob) body.append('voice_audio', voiceBlob, 'voice.webm');
     if (imageFile) body.append('image', imageFile);
     body.append('language', userLang);
-    body.append('voice_id', user?.preferred_voice_id || 'aura-2-thalia-en');
+    body.append('voice_id', user?.preferred_voice_id || 'en_US-ryan-medium');
     if (activeSessionId) body.append('session_id', activeSessionId);
     if (ttsSupportedRef.current) body.append('skip_tts', 'true');
     // Augment the turn with the device coordinates so the stylist can
@@ -2858,6 +2859,9 @@ export default function Stylist() {
                 skinColor={user?.skin_tone}
                 sex={user?.gender || user?.sex || 'female'}
                 outfitItems={getOutfitPiecesMap(selectedOutfitForDetail, closetItems)}
+                weather={selectedOutfitForDetail?.weather || null}
+                occasion={selectedOutfitForDetail?.prompt || 'daily'}
+                closetItems={closetItems}
                 interactive={true}
               />
             </div>
@@ -2924,6 +2928,12 @@ export default function Stylist() {
                       <p className="text-sm text-[var(--text-color)] leading-6 font-semibold">
                         {getOutfitDescription(selectedOutfitForDetail.description) || labelForDressCode((selectedOutfitForDetail.prompt || '').toLowerCase(), t)}
                       </p>
+                    )}
+                    {selectedOutfitForDetail.aesthetic_evaluation?.wardrobe_gap_note && (
+                      <OutfitAestheticNotice
+                        evaluation={selectedOutfitForDetail.aesthetic_evaluation}
+                        defaultExpanded={true}
+                      />
                     )}
                   </>
                 )}
@@ -3073,6 +3083,9 @@ export default function Stylist() {
             skinColor={user?.skin_tone}
             hair={user?.hair}
             shapeParams={user?.avatar_shape_params || {}}
+            weather={selectedOutfitForDetail?.weather || null}
+            occasion={selectedOutfitForDetail?.prompt || 'daily'}
+            closetItems={closetItems}
           />
         )}
       </div>

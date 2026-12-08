@@ -1,0 +1,335 @@
+import React from 'react';
+import '@testing-library/jest-dom';
+import { render, screen, fireEvent } from '@testing-library/react';
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key, options) => {
+      if (options && typeof options.defaultValue === 'string') {
+        return Object.entries(options).reduce(
+          (acc, [k, v]) => (k === 'defaultValue' ? acc : acc.replaceAll(`{{${k}}}`, String(v))),
+          options.defaultValue
+        );
+      }
+      return key;
+    },
+    i18n: { dir: () => 'ltr', changeLanguage: () => Promise.resolve() },
+  }),
+}));
+
+jest.mock('react-router-dom', () => ({
+  useNavigate: () => jest.fn(),
+  useLocation: () => ({ pathname: '/stylist' }),
+}));
+
+jest.mock('@/lib/useModalBack', () => ({
+  useModalBack: () => {},
+}));
+
+jest.mock('@/components/ui/dialog', () => ({
+  Dialog: ({ children, open }) => (open ? <div>{children}</div> : null),
+  DialogContent: ({ children, ...props }) => <div {...props}>{children}</div>,
+  DialogTitle: ({ children }) => <div>{children}</div>,
+  DialogDescription: ({ children }) => <div>{children}</div>,
+}));
+
+jest.mock('@react-three/fiber', () => ({
+  Canvas: ({ children }) => <div data-testid="mock-three-canvas">{children}</div>,
+  useThree: () => ({ camera: { position: { set: jest.fn(), lerp: jest.fn(), distanceTo: () => 0.01 } } }),
+  useFrame: () => {},
+}));
+
+jest.mock('@react-three/drei', () => ({
+  OrbitControls: () => null,
+  ContactShadows: () => null,
+  useGLTF: Object.assign(() => ({ scene: { clone: () => ({ traverse: () => {} }) } }), { preload: jest.fn() }),
+}));
+
+jest.mock('@/lib/footwearFitting', () => ({
+  resolveFootwearSpec: () => ({ kind: 'sneaker', heelHeight: 0.02, soleThickness: 0.02, collar: 0.08 }),
+  computeFootPose: () => ({ heelHeight: 0, angle: 0 }),
+  poseAvatarGeometry: (g) => g,
+}));
+
+jest.mock('@/components/AvatarMesh3D', () => ({
+  __esModule: true,
+  default: () => <div data-testid="mock-avatar-mesh-3d" />,
+  getAvatarMetricTransform: () => ({ scale: [1, 1, 1], positionY: 0 }),
+}));
+
+const capturedGarmentMeshProps = [];
+jest.mock('@/components/GarmentMesh3D', () => {
+  const MockGarmentMesh = (props) => {
+    capturedGarmentMeshProps.push(props);
+    return (
+      <div
+        data-testid={`mock-garment-mesh-${props.slot}`}
+        data-conflict={props.layeringConflict ? props.layeringConflict.type : 'none'}
+        data-highlight={String(Boolean(props.showConflictHighlight))}
+      />
+    );
+  };
+  return {
+    __esModule: true,
+    default: MockGarmentMesh,
+    normalizeGarmentRole: (r) => String(r || '').toLowerCase(),
+    resolveGarmentRenderOrder: (slot) => (slot === 'outerwear' ? 12 : 8),
+    resolveGarmentMetadataText: (g) => `${g?.title || g?.name || ''} ${g?.fit || ''}`.toLowerCase(),
+    resolveGarmentSlot: (g, fallback) => String(g?.category || g?.slot || fallback || 'top').toLowerCase(),
+    normalizeSlipOnFootwearSpec: (s) => s,
+    useShoePhotoLayout: () => null,
+    preloadGarmentTextures: () => Promise.resolve(),
+  };
+});
+
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', sex: 'male' },
+    loading: false,
+  }),
+}));
+
+jest.mock('@/lib/api', () => ({
+  userStore: {
+    get: () => ({ sex: 'male' }),
+    subscribe: () => () => {},
+  },
+  closet: {
+    list: jest.fn().mockResolvedValue([]),
+  },
+}));
+
+jest.mock('@/lib/closetStore', () => ({
+  closetStore: {
+    getSnapshot: () => ({ items: [] }),
+    subscribe: () => () => {},
+  },
+}));
+
+jest.mock('framer-motion', () => ({
+  motion: {
+    div: ({ children, ...props }) => <div {...props}>{children}</div>,
+  },
+}));
+
+jest.mock('@/components/DynamicAvatar', () => {
+  const MockAvatar = ({ children }) => <div data-testid="mock-dynamic-avatar">{children}</div>;
+  return {
+    __esModule: true,
+    default: MockAvatar,
+    getFullAvatarAnatomy: () => ({
+      cx: 100,
+      shoulderHalf: 22,
+      chestHalf: 20,
+      waistHalf: 16,
+      hipHalf: 20,
+      yNeck: 58,
+      yShoulder: 76,
+      yChest: 112,
+      yWaist: 168,
+      yHip: 205,
+      yKnee: 315,
+      yAnkle: 410,
+      yFoot: 435,
+    }),
+    getDefaultAvatarAnatomy: () => ({
+      cx: 100,
+      shoulderHalf: 22,
+      chestHalf: 20,
+      waistHalf: 16,
+      hipHalf: 20,
+      yNeck: 58,
+      yShoulder: 76,
+      yChest: 112,
+      yWaist: 168,
+      yHip: 205,
+      yKnee: 315,
+      yAnkle: 410,
+      yFoot: 435,
+    }),
+    warpDefaultAvatarPoint: (x, y) => ({ x, y }),
+    computeMorphInfluences: () => ({}),
+    resolveHairProperties: () => ({}),
+  };
+});
+
+import { classifyGarmentFitClient, evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
+import OutfitPiecePreview from '@/components/OutfitPiecePreview';
+import DressingRoom3D from '@/components/DressingRoom3D';
+
+describe('outfitAesthetics client evaluator and UI conflict rendering', () => {
+  const looseHoodie = {
+    id: 'top-hoodie',
+    category: 'Top',
+    title: 'Oversized Knit Hoodie',
+    fit: 'oversized',
+    color: 'cream',
+    pattern: 'solid',
+    image_url: 'https://example.com/hoodie.png',
+  };
+
+  const fittedTee = {
+    id: 'top-fitted',
+    category: 'Top',
+    title: 'Fitted Crewneck Tee',
+    fit: 'fitted',
+    color: 'white',
+    pattern: 'solid',
+    image_url: 'https://example.com/tee.png',
+  };
+
+  const slimClosedJacket = {
+    id: 'ow-jacket',
+    category: 'Outerwear',
+    title: 'Slim Zipped Moto Jacket',
+    fit: 'tight',
+    color: 'black',
+    pattern: 'solid',
+    description: 'closed zipped slim-fit leather jacket',
+    image_url: 'https://example.com/jacket.png',
+  };
+
+  const slimChinos = {
+    id: 'bot-chinos',
+    category: 'Bottom',
+    title: 'Slim Navy Chinos',
+    fit: 'fitted',
+    color: 'navy',
+    pattern: 'solid',
+    image_url: 'https://example.com/chinos.png',
+  };
+
+  const leatherLoafers = {
+    id: 'shoe-loafer',
+    category: 'Shoes',
+    title: 'Brown Leather Loafers',
+    color: 'brown',
+    image_url: 'https://example.com/loafers.png',
+  };
+
+  test('detects tight-over-loose layering conflict, emits layering_bunching metadata, and recommends fitted swaps', () => {
+    expect(classifyGarmentFitClient(looseHoodie).is_bulky).toBe(true);
+    expect(classifyGarmentFitClient(fittedTee).fit_rank).toBeLessThanOrEqual(1);
+
+    const res = evaluateOutfitAestheticsClient(
+      [looseHoodie, slimClosedJacket, slimChinos, leatherLoafers],
+      {
+        userProfile: { sex: 'male' },
+        weather: { temp_c: 18, condition: 'Clear' },
+        occasion: 'casual',
+        closetItems: [looseHoodie, fittedTee, slimClosedJacket, slimChinos, leatherLoafers],
+      }
+    );
+
+    expect(res.is_aesthetic_pass).toBe(false);
+    expect(res.tightOverLooseConflict).toBeTruthy();
+    expect(res.tightOverLooseConflict.type).toBe('layering_bunching');
+    expect(res.tightOverLooseConflict.inner_item_id).toBe('top-hoodie');
+    expect(res.tightOverLooseConflict.outer_item_id).toBe('ow-jacket');
+    expect(res.issues.some((i) => i.code === 'tight_over_loose_layering')).toBe(true);
+    const reps = res.suggested_replacements.tight_over_loose_layering || [];
+    expect(reps.some((r) => r.id === 'top-fitted')).toBe(true);
+  });
+
+  test('evaluates color, pattern, suit-shoe, footwear, weather, location, and event rules', () => {
+    const res = evaluateOutfitAestheticsClient(
+      [
+        { id: 't1', category: 'Top', title: 'Camo Plaid Shirt', color: 'red', pattern: 'plaid', fit: 'oversized' },
+        { id: 'b1', category: 'Bottom', title: 'Black Suit Wool Trousers', color: 'black', fit: 'wide' },
+        { id: 's1', category: 'Shoes', title: 'Cognac Brown Dress Shoes', color: 'brown' },
+      ],
+      {
+        userProfile: { sex: 'male' },
+        weather: { temp_c: 8, condition: 'Heavy Rain' },
+        location: 'Barbados',
+        occasion: 'black tie gala',
+      }
+    );
+
+    const codes = new Set(res.issues.map((i) => i.code));
+    expect(codes.has('suit_shoe_color_clash')).toBe(true);
+    expect(codes.has('double_volume_clash')).toBe(true);
+    expect(codes.has('weather_thermal_mismatch')).toBe(true);
+    expect(codes.has('location_safety_violation')).toBe(true);
+  });
+
+  test('OutfitAestheticNotice renders Needs Attention banner, replacement chips, and wardrobe_gap_note', () => {
+    const evalData = evaluateOutfitAestheticsClient(
+      [looseHoodie, slimClosedJacket, slimChinos, leatherLoafers],
+      {
+        closetItems: [looseHoodie, fittedTee, slimClosedJacket, slimChinos, leatherLoafers],
+      }
+    );
+    evalData.wardrobe_gap_note = 'Limited closet match (Cold Weather): Add a warmer coat.';
+
+    const onReplaceItem = jest.fn();
+    render(
+      <OutfitAestheticNotice
+        evaluation={evalData}
+        defaultExpanded={true}
+        onReplaceItem={onReplaceItem}
+      />
+    );
+
+    expect(screen.getByTestId('outfit-aesthetic-notice')).toBeInTheDocument();
+    expect(screen.getByText(/Outfit Needs Attention/i)).toBeInTheDocument();
+    expect(screen.getByText(/Replace the loose garment with a tighter one/i)).toBeInTheDocument();
+    expect(screen.getByTestId('wardrobe-gap-note')).toHaveTextContent('Limited closet match');
+
+    const swapBtn = screen.getByTestId('swap-suggestion-top-fitted');
+    fireEvent.click(swapBtn);
+    expect(onReplaceItem).toHaveBeenCalledTimes(1);
+    expect(onReplaceItem.mock.calls[0][0]).toBe('top');
+    expect(onReplaceItem.mock.calls[0][1].id).toBe('top-fitted');
+  });
+
+  test('OutfitPiecePreview keeps loose inner garment visible under closed tight outerwear and renders 2D conflict overlay', () => {
+    render(
+      <OutfitPiecePreview
+        outfitItems={{
+          top: looseHoodie,
+          outerwear: slimClosedJacket,
+          bottom: slimChinos,
+          shoes: leatherLoafers,
+        }}
+        closetItems={[looseHoodie, fittedTee, slimClosedJacket, slimChinos, leatherLoafers]}
+      />
+    );
+
+    expect(screen.getByTestId('fitted-garment-layer-top')).toBeInTheDocument();
+    expect(screen.getByTestId('fitted-garment-layer-outerwear')).toBeInTheDocument();
+    expect(screen.getByTestId('layering-conflict-overlay-2d')).toBeInTheDocument();
+    expect(screen.getByTestId('outfit-aesthetic-badge')).toBeInTheDocument();
+  });
+
+  test('DressingRoom3D passes layeringConflict + highlight state to GarmentMesh3D and renders rack conflict badges', () => {
+    capturedGarmentMeshProps.length = 0;
+    render(
+      <DressingRoom3D
+        open={true}
+        onOpenChange={() => {}}
+        outfitItems={{
+          top: looseHoodie,
+          outerwear: slimClosedJacket,
+          bottom: slimChinos,
+          shoes: leatherLoafers,
+        }}
+        closetItems={[looseHoodie, fittedTee, slimClosedJacket, slimChinos, leatherLoafers]}
+      />
+    );
+
+    expect(screen.getByTestId('toggle-conflict-highlight-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('rack-warning-top')).toBeInTheDocument();
+    expect(screen.getByTestId('rack-warning-outerwear')).toBeInTheDocument();
+    expect(screen.getByTestId('outfit-aesthetic-badge')).toBeInTheDocument();
+
+    const topMesh = screen.getByTestId('mock-garment-mesh-top');
+    const owMesh = screen.getByTestId('mock-garment-mesh-outerwear');
+    expect(topMesh).toHaveAttribute('data-conflict', 'layering_bunching');
+    expect(owMesh).toHaveAttribute('data-highlight', 'true');
+
+    fireEvent.click(screen.getByTestId('toggle-conflict-highlight-btn'));
+    expect(screen.getByTestId('mock-garment-mesh-outerwear')).toHaveAttribute('data-highlight', 'false');
+  });
+});

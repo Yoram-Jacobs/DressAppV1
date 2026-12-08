@@ -9,6 +9,16 @@ import { api } from '@mobile/lib/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
+export interface AestheticEvaluation {
+  harmony_score?: number;
+  is_aesthetic_pass?: boolean;
+  issues?: any[];
+  visual_conflicts?: any[];
+  active_rule_ids?: string[];
+  suggested_replacements?: Record<string, any>;
+  wardrobe_gap_note?: string | null;
+}
+
 export interface DailyOutfitSuggestion {
   id: string;
   date: string;
@@ -22,6 +32,7 @@ export interface DailyOutfitSuggestion {
   harmony_score?: number;
   matching_grade?: number;
   reasoning?: string;
+  aesthetic_evaluation?: AestheticEvaluation | null;
   worn?: boolean;
   liked?: boolean;
   dismissed?: boolean;
