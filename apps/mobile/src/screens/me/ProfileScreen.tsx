@@ -66,6 +66,7 @@ import {
   StyleProfileSection,
   HairSection,
   AIConfiguration,
+  DEFAULT_PIPER_VOICES_BY_LANG,
   SchedulerSettings,
   CalendarConnect,
   LocationCard,
@@ -187,7 +188,7 @@ export function ProfileScreen() {
   // AI Config State
   const [selectedProvider, setSelectedProvider] = useState('dressapp');
   const [selectedModel, setSelectedModel] = useState('Eyes v1');
-  const [preferredVoiceId, setPreferredVoiceId] = useState('aura-2-thalia-en');
+  const [preferredVoiceId, setPreferredVoiceId] = useState('en_US-ryan-medium');
   const [customKeys, setCustomKeys] = useState<Record<string, boolean>>({});
 
   // Outfit Scheduler State
@@ -321,7 +322,12 @@ export function ProfileScreen() {
         } else {
           setSelectedModel('Eyes v1');
         }
-        if (u.preferred_voice_id) setPreferredVoiceId(u.preferred_voice_id);
+        const langKey = (u.preferred_language || 'en').toLowerCase().split('-')[0];
+        if (u.preferred_voice_id && !u.preferred_voice_id.startsWith('aura-2-')) {
+          setPreferredVoiceId(u.preferred_voice_id);
+        } else {
+          setPreferredVoiceId(DEFAULT_PIPER_VOICES_BY_LANG[langKey] || 'en_US-ryan-medium');
+        }
         if (u.ai_configuration?.custom_keys) setCustomKeys(u.ai_configuration.custom_keys);
 
         // Outfit Scheduler
@@ -737,9 +743,12 @@ export function ProfileScreen() {
 
   const handleLanguageSelect = async (langCode: string) => {
     try {
+      const langKey = langCode.toLowerCase().split('-')[0];
+      const voiceId = DEFAULT_PIPER_VOICES_BY_LANG[langKey] || 'en_US-ryan-medium';
+      setPreferredVoiceId(voiceId);
       await AsyncStorage.setItem('dressapp.lang', langCode).catch(() => {});
       await i18n.changeLanguage(langCode);
-      await api.patchMe({ preferred_language: langCode }).catch(() => {});
+      await api.patchMe({ preferred_language: langCode, preferred_voice_id: voiceId }).catch(() => {});
       setLangModalOpen(false);
       await applyRtl(langCode);
     } catch (e) {

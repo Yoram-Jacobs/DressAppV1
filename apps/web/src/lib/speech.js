@@ -6,8 +6,8 @@
  *  - Text-to-Speech  ->  window.speechSynthesis
  *
  * When unsupported (e.g. Firefox desktop), `isSTTSupported()` / `isTTSSupported()`
- * return `false` and callers should fall back to the existing server-side
- * Groq Whisper / Piper Offline pipeline.
+ * return `false` and callers should fall back to the server-side
+ * Gemini/Gemma STT & Gemini TTS / mobile Piper v1.8.0 (Sherpa-ONNX) pipeline.
  */
 
 /* ---------- BCP-47 locale mapping ---------- */
@@ -22,6 +22,7 @@ const BCP47 = {
   de: 'de-DE',
   it: 'it-IT',
   pt: 'pt-PT',
+  nl: 'nl-NL',
   ru: 'ru-RU',
   zh: 'zh-CN',
   ja: 'ja-JP',
