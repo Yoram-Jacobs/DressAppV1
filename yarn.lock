@@ -3560,10 +3560,10 @@
   dependencies:
     nanoid "^3.3.20"
 
-"@react-three/drei@^10.7.7":
-  version "10.7.8"
-  resolved "https://registry.npmjs.org/@react-three/drei/-/drei-10.7.8.tgz"
-  integrity sha512-rJXyuzLm2Xq0kafHuR47ajDGbOe/pEhzIr4m8E8zwzQs0iNjloFDqBwRhrXmP/w+onLeYyN3EYPFW/cwWK/4yA==
+"@react-three/drei@^10.7.9":
+  version "10.7.9"
+  resolved "https://registry.yarnpkg.com/@react-three/drei/-/drei-10.7.9.tgz#bc5f6ee0b1b40980b438f3c1dac88f039ad69b5e"
+  integrity sha512-wP4Y6o58KFi+hT1zCfjJarRtPCT6WW/lo53WMiA/aCORuUvBzW916XsCtadnIB1KB+3IQNcDU5JeVh/gYb8MYw==
   dependencies:
     "@babel/runtime" "^7.26.0"
     "@mediapipe/tasks-vision" "0.10.17"
@@ -3587,18 +3587,18 @@
     utility-types "^3.11.0"
     zustand "^5.0.1"
 
-"@react-three/fiber@^9.6.1":
-  version "9.7.0"
-  resolved "https://registry.npmjs.org/@react-three/fiber/-/fiber-9.7.0.tgz"
-  integrity sha512-EWm9FwcaOZQu/ExFW5rggoCMM1NJet5YbxVxKaOE+KSncrjU0Wx7017qSyGFvupviK89nMYGCWU3BIK4dI1clw==
+"@react-three/fiber@^9.8.2":
+  version "9.8.2"
+  resolved "https://registry.yarnpkg.com/@react-three/fiber/-/fiber-9.8.2.tgz#c4ca62cec8a2fd51302694d504a6807f82f8e993"
+  integrity sha512-6s0ejw0bT1myQ/aLLugcil8/zBmNnnHw/AISWF1yfDLOxfX3yYaTS+0IkpJITEnm/SSMLtxje6CJDt0i5Wu1Sw==
   dependencies:
     "@babel/runtime" "^7.17.8"
     "@types/webxr" "*"
     base64-js "^1.5.1"
     buffer "^6.0.3"
-    its-fine "^2.0.0"
+    its-fine "^2.1.1"
     react-use-measure "^2.1.7"
-    scheduler "^0.27.0"
+    scheduler "^0.28.0"
     suspend-react "^0.1.3"
     use-sync-external-store "^1.4.0"
     zustand "^5.0.3"
@@ -8638,12 +8638,12 @@ fraction.js@^5.3.4:
   resolved "https://registry.npmjs.org/fraction.js/-/fraction.js-5.3.4.tgz"
   integrity sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ==
 
-framer-motion@^15.0.1:
-  version "15.0.1"
-  resolved "https://registry.yarnpkg.com/framer-motion/-/framer-motion-15.0.1.tgz#c01be0fbbc9c86f5fd212db8f0a7782accba018c"
-  integrity sha512-lYgjjb9z1kC9HqPf7XXNn8P2XMwONFHOVDR9leT8pFxMi5D2Lu0mGpe2FH8GAz+7vS35zS8GS+IK/+/QOoDcQA==
+framer-motion@^15.0.2:
+  version "15.0.2"
+  resolved "https://registry.yarnpkg.com/framer-motion/-/framer-motion-15.0.2.tgz#e5461d0a953af32a9c994e8bdeac11e1820eaacf"
+  integrity sha512-/yY8W6Fkgno4UreORp3I/DzVa2IBCjMWEZ4/c0QdYApKpsBaVY1eRRVbLMh1DviJsZvl/hCDCkrjMGXec2dgsw==
   dependencies:
-    motion-dom "15.0.1"
+    motion-dom "15.0.2"
     motion-utils "15.0.0"
 
 framer-motion@^6.5.1:
@@ -9925,10 +9925,10 @@ iterator.prototype@^1.1.5:
     has-symbols "^1.1.0"
     set-function-name "^2.0.2"
 
-its-fine@^2.0.0:
-  version "2.0.0"
-  resolved "https://registry.npmjs.org/its-fine/-/its-fine-2.0.0.tgz"
-  integrity sha512-KLViCmWx94zOvpLwSlsx6yOCeMhZYaxrJV87Po5k/FoZzcPSahvK5qJ7fYhS61sZi5ikmh2S3Hz55A2l3U69ng==
+its-fine@^2.1.1:
+  version "2.1.1"
+  resolved "https://registry.yarnpkg.com/its-fine/-/its-fine-2.1.1.tgz#e61e716ac9061e83ff63f8e052373daed2d5e8b6"
+  integrity sha512-C5ZoVkeqSt0Aje0tzESO+iT/EQpNFNL39GkP7mCACtoZUFD6GcyerFCr6kp0ZtiII4W9HoYkY48Soy5xE/uHKw==
   dependencies:
     "@types/react-reconciler" "^0.28.9"
 
@@ -10975,10 +10975,10 @@ lucide-react-native@^1.88.0:
   resolved "https://registry.yarnpkg.com/lucide-react-native/-/lucide-react-native-1.88.0.tgz#3ba841db2f22c3883e2d8b8c3775ac1c4079d917"
   integrity sha512-n7YmlUVqND+UvdrVbYDzUtd954WgHuJfquI70jz7NsZSAIU5M9FscGxarTxCEWdkTUkB0oRjSYsIprt5FzBk6w==
 
-lucide-react@^1.88.0:
-  version "1.88.0"
-  resolved "https://registry.yarnpkg.com/lucide-react/-/lucide-react-1.88.0.tgz#a218e0524bacd85599a9d8f89fe44d43d9078b12"
-  integrity sha512-kXYtoW6WrOopqyMdqOogyUb1LgTQp2RkXtvq3OyQz2owX895fkxaVwQO/eS63ToBCqrUa/BXyd4XM47dzLVs5Q==
+lucide-react@^1.89.0:
+  version "1.89.0"
+  resolved "https://registry.yarnpkg.com/lucide-react/-/lucide-react-1.89.0.tgz#0f001828f66d4df2c9395fd097f9e7e4d526c13c"
+  integrity sha512-yBHSg1Axuap6ebaiCNd88ZRE8hEIGyRYiX/4WdXf4bTT5kx/OkDyoILBpB1HaNuA5YvrZXH3A42aeK85mAxV9A==
 
 lz-string@^1.5.0:
   version "1.5.0"
@@ -11662,10 +11662,10 @@ moti@^0.30.0:
   dependencies:
     framer-motion "^6.5.1"
 
-motion-dom@15.0.1:
-  version "15.0.1"
-  resolved "https://registry.yarnpkg.com/motion-dom/-/motion-dom-15.0.1.tgz#8c1f0a2e73a8c4f1e7c003872fdf97f84be8829e"
-  integrity sha512-0hO6D4NzfT7MJ685nEFcpQddbHFS64Xm2J1XDx1FEZw2C7mZYU9aF8mltz8l9manRl0bGEaYELP5/3WuCORK1A==
+motion-dom@15.0.2:
+  version "15.0.2"
+  resolved "https://registry.yarnpkg.com/motion-dom/-/motion-dom-15.0.2.tgz#c6ddd71e82c36ceeea9a3581343676f28bc84865"
+  integrity sha512-fFpgpfgrANJ7Xp+MY7USe//PCHPXMsWOq7udKFP0qhNLsv8+r/vTm3qTMQZL5NWKNtxBltDUNvIA2UZMFCql9g==
   dependencies:
     motion-utils "15.0.0"
 
@@ -14048,6 +14048,11 @@ scheduler@0.27.0, scheduler@^0.27.0:
   resolved "https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz"
   integrity sha512-eNv+WrVbKu1f3vbYJT/xtiF5syA5HPIMtf9IgY/nKg0sWqzAUEvqY/xm7OcZc/qafLx/iO9FgOmeSAp4v5ti/Q==
 
+scheduler@^0.28.0:
+  version "0.28.0"
+  resolved "https://registry.yarnpkg.com/scheduler/-/scheduler-0.28.0.tgz#03d3ca348aeaf8b7502f64468f217b27523f9695"
+  integrity sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==
+
 schema-utils@2.7.0:
   version "2.7.0"
   resolved "https://registry.npmjs.org/schema-utils/-/schema-utils-2.7.0.tgz"
@@ -14886,7 +14891,7 @@ tailwindcss-safe-area@^1.1.0:
   resolved "https://registry.npmjs.org/tailwindcss-safe-area/-/tailwindcss-safe-area-1.3.0.tgz"
   integrity sha512-RoxnW1zAjBWC3XK+row7Qj5toRMRlKNN/p3FLXb6fTGKxDGWT6JP/mcNX1yf09xRficQ308hbwiedgniepSp1Q==
 
-tailwindcss@4.3.3, tailwindcss@^4, tailwindcss@^4.0.0:
+tailwindcss@4.3.3, tailwindcss@^4.0.0:
   version "4.3.3"
   resolved "https://registry.npmjs.org/tailwindcss/-/tailwindcss-4.3.3.tgz"
   integrity sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ==

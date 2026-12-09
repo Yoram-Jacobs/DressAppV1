@@ -51,7 +51,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # requirements file so the lightweight pod install doesn't pull ML weights.
 RUN pip install --no-cache-dir -r requirements-ml.txt
 
-RUN pip install --no-cache-dir trimesh==5.2.2
+RUN pip install --no-cache-dir trimesh==5.2.3
 
 # --- Application code ------------------------------------------------
 COPY backend/ ./backend/
