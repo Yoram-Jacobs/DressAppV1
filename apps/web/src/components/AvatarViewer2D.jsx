@@ -1469,9 +1469,14 @@ export default function AvatarViewer2D({
     };
   }, [params]);
 
-  // Determine outfit garment URLs and IDs
-  const garments = useMemo(() => {
+  // Determine outfit garment URLs and IDs (res keeps 1 card per slot for 2D preview; res3d preserves layered items like hoodie + coat)
+  const { garments, garmentsFor3D } = useMemo(() => {
     const res = {};
+    const res3d = {};
+    const isOuterMidLayerDoc = (doc) =>
+      /(?:hoodie|sweatshirt|sweater|cardigan|fleece|pullover|knit|vest|waistcoat|gilet|קפוצ['׳]?ון|סוודר|סווטשירט|קרדיגן|פליז|וסט|ווסט|هودي|كنزة|sudadera|suéter|felpa|maglione|худи|толстовка|свитер|卫衣|毛衣|パーカー|セーター|हुडी|स्वेटर)/i.test(
+        `${doc?.title || ''} ${doc?.name || ''} ${doc?.sub_category || ''} ${doc?.item_type || ''}`
+      );
     const allClosetItems = (closetStore.getSnapshot().items || []).filter(Boolean);
 
     const resolveSlot = (roleName, itemObj, dbItem) => {
@@ -1631,7 +1636,7 @@ export default function AvatarViewer2D({
       ? outfitItems.map((item, idx) => [`item_${idx}`, item])
       : Object.entries(outfitItems || {});
 
-    rawItems.forEach(([roleKey, item]) => {
+    rawItems.forEach(([roleKey, item], rawIdx) => {
       if (item) {
         const itemId = item.closet_item_id || item.id || item._id;
         const closetItem = allClosetItems.find(it => it && (it.id === itemId || it._id === itemId));
@@ -1655,22 +1660,24 @@ export default function AvatarViewer2D({
                 bySlot[gSlot].push(gItem);
               }
             });
-            Object.entries(bySlot).forEach(([gSlot, slotGroupItems]) => {
+            Object.entries(bySlot).forEach(([gSlot, slotGroupItems], gIdx) => {
               const gItem = slotGroupItems[0];
               const gUrl = resolveMediaUrl(bestImageUrl(gItem) || gItem.clean_image_url || gItem.reconstructed_image_url || gItem.image_data_url || gItem.segmented_image_url || gItem.image_url || gItem.original_image_url);
               const extraUrls = slotGroupItems
                 .slice(1)
                 .map(m => resolveMediaUrl(bestImageUrl(m) || m.clean_image_url || m.reconstructed_image_url || m.image_data_url || m.segmented_image_url || m.image_url || m.original_image_url))
                 .filter(u => u && u !== gUrl);
-              res[gSlot] = {
+              const builtGroupEntry = {
                 url: gUrl,
                 placeholder: resolveMediaUrl(gItem.placeholder_data_url || null),
                 id: gItem.id || gItem._id,
                 group_id: groupId,
                 view_urls: extraUrls,
+                role: gSlot,
                 category: gItem.category || '',
                 sub_category: gItem.sub_category || '',
                 item_type: gItem.item_type || '',
+                title: gItem.title || gItem.name || '',
                 name: gItem.name || gItem.title || '',
                 color: gItem.color || '',
                 hex_color: gItem.hex_color || '',
@@ -1679,6 +1686,11 @@ export default function AvatarViewer2D({
                 material: gItem.material || '',
                 avatar_fit: gItem.avatar_fit || null,
               };
+              if (!res[gSlot] || (gSlot === 'outerwear' && isOuterMidLayerDoc(res[gSlot]) && !isOuterMidLayerDoc(builtGroupEntry))) {
+                res[gSlot] = builtGroupEntry;
+              }
+              const key3d = !res3d[gSlot] ? gSlot : `${gSlot}_${rawIdx}_${gIdx}`;
+              res3d[key3d] = builtGroupEntry;
             });
             return;
           } else if (groupItems.length > 1) {
@@ -1711,12 +1723,13 @@ export default function AvatarViewer2D({
           ...groupSameSlotUrls,
         ].filter(u => u && u !== garmentUrl)));
 
-        res[slot] = {
+        const builtEntry = {
            url: garmentUrl,
            placeholder: resolveMediaUrl(item.placeholder_data_url || item.placeholder || closetItem?.placeholder_data_url || null),
            id: item.closet_item_id || item.id || closetItem?.id || closetItem?._id || null,
            group_id: groupId,
            view_urls: combinedViewUrls,
+           role: slot,
            category: item.category || closetItem?.category || '',
            sub_category: item.sub_category || closetItem?.sub_category || '',
            item_type: item.item_type || closetItem?.item_type || '',
@@ -1734,10 +1747,15 @@ export default function AvatarViewer2D({
            material: item.material || closetItem?.material || '',
            avatar_fit: item.avatar_fit || closetItem?.avatar_fit || null,
         };
+        if (!res[slot] || (slot === 'outerwear' && isOuterMidLayerDoc(res[slot]) && !isOuterMidLayerDoc(builtEntry))) {
+          res[slot] = builtEntry;
+        }
+        const key3d = !res3d[slot] ? slot : `${slot}_${rawIdx}`;
+        res3d[key3d] = builtEntry;
 
       }
     });
-    return res;
+    return { garments: res, garmentsFor3D: res3d };
   }, [outfitItems]);
 
   const hasOuterwear = Boolean(garments.outerwear && garments.outerwear.url);
@@ -2254,7 +2272,7 @@ export default function AvatarViewer2D({
           <DressingRoom3D
             open={isDressingRoomOpen}
             onOpenChange={setIsDressingRoomOpen}
-            outfitItems={garments}
+            outfitItems={garmentsFor3D}
             measurements={computedMeasurements}
             sex={sex}
             skinColor={activeSkinColor}

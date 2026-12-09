@@ -191,11 +191,16 @@ def _generate_fallback_advice(
         _build_hydrated_item,
     )
     from app.services.thermal_comfort import (
+        augment_accessories_for_weather,
+        augment_tagged_outerwear_for_weather,
         augment_tagged_tops_for_layering,
         is_heavy_coat_garment,
         is_rainy_weather,
         is_sleeveless_garment,
         is_sleeveless_or_short_tee,
+        is_summer_headwear,
+        needs_warm_headwear,
+        pick_complementary_layer,
         requires_thermal_layering,
         score_item_thermal_preference,
     )
@@ -231,6 +236,8 @@ def _generate_fallback_advice(
     dresses = [it for it in clean_items if norm_category(it.get("category")) == "dress"]
     outerwear = [it for it in clean_items if norm_category(it.get("category")) == "outerwear"]
     accessories = [it for it in clean_items if norm_category(it.get("category")) == "accessory"]
+    all_outerwear = list(outerwear)
+    all_accessories = list(accessories)
 
     # When in strict tag filtering mode:
     if is_tags_filter and filter_tags:
@@ -250,9 +257,13 @@ def _generate_fallback_advice(
         dresses = tagged_dresses
         tagged_outerwear = [it for it in outerwear if item_has_any_tag(it, filter_tags)]
         if tagged_outerwear or not needs_layering:
-            outerwear = tagged_outerwear
+            outerwear = augment_tagged_outerwear_for_weather(
+                tagged_outerwear, all_outerwear, thermal_assessment, is_rain=is_rain
+            )
         tagged_accessories = [it for it in accessories if item_has_any_tag(it, filter_tags)]
-        accessories = tagged_accessories
+        accessories = augment_accessories_for_weather(
+            tagged_accessories, all_accessories, thermal_assessment, is_rain=is_rain
+        )
 
     # Check if there is at least one exact case-insensitive tag match in the user's closet
     has_exact_tag_match = False
@@ -444,10 +455,30 @@ def _generate_fallback_advice(
                 if description and violates_description_pairing(full_combo, description):
                     continue
 
+                chosen_ow2 = (
+                    pick_complementary_layer(
+                        [chosen_ow],
+                        top,
+                        [o for o in outerwear if o.get("id") not in used_ids],
+                        thermal_assessment,
+                        is_rain=is_rain,
+                    )
+                    if chosen_ow
+                    else None
+                )
+                if chosen_ow2 and description and violates_description_pairing(full_combo + [chosen_ow2], description):
+                    chosen_ow2 = None
+                if chosen_ow2:
+                    used_ids.add(chosen_ow2.get("id"))
+                    full_combo = [*full_combo, chosen_ow2]
+
                 # Only pick accessories that don't clash (e.g. no neckties on casual T-shirts/shorts)
+                want_warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
                 outfit_accs = [
                     a for a in accessories
-                    if a.get("id") not in used_ids and (not is_formal_tie(a) or top_is_formal)
+                    if a.get("id") not in used_ids
+                    and (not is_formal_tie(a) or top_is_formal)
+                    and not (want_warm_hat and is_summer_headwear(a))
                 ]
                 chosen_acc = outfit_accs[0] if outfit_accs else None
 
@@ -462,6 +493,7 @@ def _generate_fallback_advice(
                     + score_item(bottom)
                     + (score_item(chosen_shoe) if chosen_shoe else 0)
                     + (score_item(chosen_ow) if chosen_ow else 0)
+                    + (score_item(chosen_ow2) if chosen_ow2 else 0)
                     + (score_item(chosen_acc) if chosen_acc else 0)
                     - bare_top_penalty
                 )
@@ -486,6 +518,8 @@ def _generate_fallback_advice(
                 ]
                 if chosen_ow:
                     items.append(_build_hydrated_item(chosen_ow, "outerwear"))
+                if chosen_ow2:
+                    items.append(_build_hydrated_item(chosen_ow2, "outerwear"))
                 items.append({
                         "role": "bottom",
                         "category": bottom.get("category") or "Bottom",
@@ -568,9 +602,12 @@ def _generate_fallback_advice(
             if chosen_ow:
                 used_ids.add(chosen_ow.get("id"))
 
+            want_warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
             outfit_accs = [
                 a for a in accessories
-                if a.get("id") not in used_ids and (not is_formal_tie(a) or dress_is_formal)
+                if a.get("id") not in used_ids
+                and (not is_formal_tie(a) or dress_is_formal)
+                and not (want_warm_hat and is_summer_headwear(a))
             ]
             chosen_acc = outfit_accs[0] if outfit_accs else None
 

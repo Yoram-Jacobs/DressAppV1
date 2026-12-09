@@ -32,6 +32,7 @@ import AvatarMesh3D, { getAvatarMetricTransform } from './AvatarMesh3D';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useGLTF } from '@react-three/drei';
 import GarmentMesh3D, {
+  LAYER_COLLISION_OFFSETS,
   normalizeGarmentRole,
   resolveGarmentRenderOrder,
   resolveGarmentMetadataText,
@@ -707,7 +708,7 @@ export default function DressingRoom3D({
 
       list.push({
         slot: normSlot,
-        id: g.id || slotKey,
+        id: g.id || g.closet_item_id || slotKey,
         name: g.name || g.title || g.caption || slotKey,
         url: frontUrl,
         category: g.category || slotKey,
@@ -739,8 +740,8 @@ export default function DressingRoom3D({
     });
 
     // Sort active garments in physical real-world overlay order:
-    // bottom (6) -> top (8) -> dress (9) -> belt (10) -> necktie (11) -> outerwear (12) -> shoes (14) -> watch/accessory (15)
-    list.sort((a, b) => resolveGarmentRenderOrder(a.slot) - resolveGarmentRenderOrder(b.slot));
+    // bottom (7) -> top (8) -> dress (9) -> necktie (10) -> belt (11) -> outerwear (12 mid-layer -> 12.5 outer coat) -> shoes (13/14) -> watch/accessory (16)
+    list.sort((a, b) => resolveGarmentRenderOrder(a.slot, resolveGarmentMetadataText(a)) - resolveGarmentRenderOrder(b.slot, resolveGarmentMetadataText(b)));
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itemsSignature]);
@@ -1218,15 +1219,38 @@ export default function DressingRoom3D({
                 {/* Active Outfit Garments Worn in 3D Anatomical Fit (ordered strictly innermost to outermost) */}
                 {(() => {
                   const slotCounts = {};
-                  return activeGarments
-                    .toSorted((a, b) => resolveGarmentRenderOrder(a.slot, a.name || a.title) - resolveGarmentRenderOrder(b.slot, b.name || b.title))
-                    .map((garment) => {
+                  const sortedGarments = activeGarments.toSorted(
+                    (a, b) =>
+                      resolveGarmentRenderOrder(a.slot, resolveGarmentMetadataText(a)) -
+                      resolveGarmentRenderOrder(b.slot, resolveGarmentMetadataText(b))
+                  );
+                  const visibleOuterwear = sortedGarments.filter((g) => g.slot === 'outerwear' && isGarmentVisible(g));
+                  const hasCoatLayer = visibleOuterwear.length >= 2;
+                  return sortedGarments.map((garment) => {
                       const isVisible = isGarmentVisible(garment);
                       const itemIsHooded = isGarmentItemHooded(garment);
                       const intraSlotIndex = isVisible ? (slotCounts[garment.slot] || 0) : 0;
                       if (isVisible) {
                         slotCounts[garment.slot] = intraSlotIndex + 1;
                       }
+                      const isOverCoat = garment.slot === 'outerwear' && isVisible && intraSlotIndex > 0;
+                      const hasOverCoat =
+                        garment.slot === 'outerwear' && isVisible && intraSlotIndex < visibleOuterwear.length - 1;
+                      const hasSleevedOverCoat =
+                        hasOverCoat &&
+                        visibleOuterwear.slice(intraSlotIndex + 1).some(
+                          (ow) =>
+                            !/(?:^|[^\p{L}\p{N}])(?:vests?|waistcoat|gilet|ווסט|וסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(
+                              resolveGarmentMetadataText(ow)
+                            )
+                        );
+                      const coatExtraOffset =
+                        garment.slot === 'outerwear'
+                          ? (intraSlotIndex > 0
+                              ? (LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear) +
+                                (intraSlotIndex - 1) * 0.008
+                              : 0)
+                          : intraSlotIndex * 0.006;
                       return (
                         <SafeGarmentWrapper
                           key={`${garment.slot}-${garment.id}`}
@@ -1254,8 +1278,12 @@ export default function DressingRoom3D({
                               standaloneMode={!showAvatar}
                               bypassSilhouette={meshMode === 'tailored' || (itemIsHooded && hoodMode === 'on')}
                               hoodMode={itemIsHooded ? hoodMode : 'off'}
-                              extraLayerOffset={intraSlotIndex * 0.006}
+                              extraLayerOffset={coatExtraOffset}
                               renderOrderOffset={intraSlotIndex}
+                              isOverCoat={isOverCoat}
+                              hasOverCoat={hasOverCoat}
+                              hasSleevedOverCoat={hasSleevedOverCoat}
+                              hasCoatLayer={hasCoatLayer}
                               layeringConflict={tightOverLooseConflict}
                               showConflictHighlight={showConflictHighlight}
                             />

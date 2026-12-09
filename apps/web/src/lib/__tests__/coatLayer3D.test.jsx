@@ -1,0 +1,294 @@
+import React from 'react';
+import '@testing-library/jest-dom';
+import { render, screen, fireEvent } from '@testing-library/react';
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key, options) => (options && options.defaultValue) || key,
+    i18n: { dir: () => 'ltr', changeLanguage: () => new Promise(() => {}) },
+  }),
+  Translation: ({ children }) => children((key, options) => (options && options.defaultValue) || key),
+}));
+
+const mockNavigate = jest.fn();
+jest.mock('react-router-dom', () => ({
+  useNavigate: () => mockNavigate,
+  useLocation: () => ({ pathname: '/stylist' }),
+}));
+
+jest.mock('@/lib/auth', () => ({
+  useAuth: () => ({
+    user: null,
+    loading: false,
+  }),
+}));
+
+jest.mock('@/lib/api', () => ({
+  userStore: {
+    get: () => null,
+    subscribe: () => () => {},
+  },
+  closet: {
+    list: jest.fn().mockResolvedValue([]),
+  },
+}));
+
+jest.mock('framer-motion', () => ({
+  motion: {
+    div: ({ children, ...props }) => <div {...props}>{children}</div>,
+  },
+}));
+
+jest.mock('@/components/ui/dialog', () => ({
+  Dialog: ({ children, open }) => (open ? <div>{children}</div> : null),
+  DialogContent: ({ children, ...props }) => <div {...props}>{children}</div>,
+  DialogTitle: ({ children }) => <div>{children}</div>,
+  DialogDescription: ({ children }) => <div>{children}</div>,
+  DialogHeader: ({ children }) => <div>{children}</div>,
+  DialogFooter: ({ children }) => <div>{children}</div>,
+}));
+
+jest.mock('@react-three/fiber', () => ({
+  Canvas: ({ children }) => <div data-testid="mock-three-canvas">{children}</div>,
+  useThree: () => ({
+    camera: {
+      position: { set: jest.fn(), lerp: jest.fn(), distanceTo: () => 0.01 },
+    },
+  }),
+  useFrame: () => {},
+}));
+
+jest.mock('@react-three/drei', () => ({
+  useGLTF: Object.assign(
+    () => ({
+      scene: {
+        clone: () => ({
+          traverse: (cb) => {
+            cb({
+              isMesh: true,
+              material: {
+                name: 'skin',
+                color: { copy: jest.fn(), set: jest.fn() },
+                needsUpdate: false,
+                clone: jest.fn().mockReturnThis(),
+              },
+              morphTargetDictionary: { tall: 0 },
+              morphTargetInfluences: [0],
+            });
+          },
+        }),
+      },
+    }),
+    { preload: jest.fn() }
+  ),
+  OrbitControls: () => <div data-testid="mock-orbit-controls" />,
+  ContactShadows: () => <div data-testid="mock-contact-shadows" />,
+}));
+
+import DressingRoom3D from '@/components/DressingRoom3D';
+import AvatarViewer2D from '@/components/AvatarViewer2D';
+import {
+  LAYER_COLLISION_OFFSETS,
+  resolveGarmentRenderOrder,
+  resolveShellFit,
+} from '@/components/GarmentMesh3D';
+import { createRealisticTopGeometry } from '@/lib/garmentBuilder3D';
+
+describe('Dedicated Coat Layer Mesh in 3D Try-On', () => {
+  const baseMeasurements = {
+    height: 178,
+    shoulders: 45,
+    chest: 100,
+    waist: 84,
+    hips: 98,
+    inseam: 82,
+    gender: 'male',
+  };
+
+  test('LAYER_COLLISION_OFFSETS.outer_coat strictly exceeds outerwear offset', () => {
+    expect(LAYER_COLLISION_OFFSETS.outer_coat).toBe(0.025);
+    expect(LAYER_COLLISION_OFFSETS.outer_coat).toBeGreaterThan(LAYER_COLLISION_OFFSETS.outerwear);
+    expect(LAYER_COLLISION_OFFSETS.outerwear).toBe(0.016);
+  });
+
+  test('resolveGarmentRenderOrder places coat shells after mid-layer outerwear across languages', () => {
+    expect(resolveGarmentRenderOrder('outerwear', 'Olive Graphic Hoodie')).toBe(12);
+    expect(resolveGarmentRenderOrder('outerwear', 'Waterproof Rain Jacket')).toBe(12.5);
+    expect(resolveGarmentRenderOrder('outerwear', 'מעיל גשם')).toBe(12.5);
+    expect(resolveGarmentRenderOrder('outerwear', 'Veste imperméable')).toBe(12.5);
+    expect(resolveGarmentRenderOrder('outerwear', 'Wasserdichte Regenjacke')).toBe(12.5);
+    expect(resolveGarmentRenderOrder('outerwear', '防水冲锋衣')).toBe(12.5);
+  });
+
+  test('resolveShellFit and createRealisticTopGeometry enclose mid-layer hoodie inside outer coat shell', () => {
+    const innerFit = resolveShellFit({
+      rawSlot: 'outerwear',
+      garmentText: 'Olive Graphic Hoodie',
+      isMale: true,
+      hasOverCoat: true,
+    });
+    const outerFit = resolveShellFit({
+      rawSlot: 'outerwear',
+      garmentText: 'Waterproof Rain Jacket',
+      isMale: true,
+      isOverCoat: true,
+    });
+
+    expect(innerFit.layerOffset).toBeCloseTo(0.013, 4);
+    expect(outerFit.layerOffset).toBeCloseTo(0.025, 4);
+
+    const innerHoodieGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasOuterwear: true,
+      hasSleeves: false,
+      sleeveFactor: 0,
+      layerOffset: innerFit.layerOffset,
+      garmentText: 'Olive Graphic Hoodie',
+    });
+    const outerCoatGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasOuterwear: false,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      layerOffset: outerFit.layerOffset,
+      garmentText: 'Waterproof Rain Jacket',
+    });
+
+    innerHoodieGeo.computeBoundingBox();
+    outerCoatGeo.computeBoundingBox();
+
+    expect(outerCoatGeo.boundingBox.max.z).toBeGreaterThan(innerHoodieGeo.boundingBox.max.z);
+    expect(outerCoatGeo.boundingBox.min.z).toBeLessThan(innerHoodieGeo.boundingBox.min.z);
+    expect(outerCoatGeo.boundingBox.max.x).toBeGreaterThan(innerHoodieGeo.boundingBox.max.x);
+    expect(outerCoatGeo.boundingBox.min.x).toBeLessThan(innerHoodieGeo.boundingBox.min.x);
+  });
+
+  test('DressingRoom3D sorts hoodie before rain jacket and toggles only the clicked outerwear layer', () => {
+    const twoOuterwearItems = {
+      top_0: {
+        id: 'tee-1',
+        name: 'Grey Heather Long-Sleeve T-Shirt',
+        url: 'https://example.com/tee.png',
+        category: 'top',
+        role: 'top',
+      },
+      outerwear_1: {
+        id: 'coat-1',
+        name: 'Waterproof Rain Jacket',
+        url: 'https://example.com/rainjacket.png',
+        category: 'outerwear',
+        role: 'outerwear',
+      },
+      outerwear_2: {
+        id: 'hoodie-1',
+        name: 'Olive Graphic Hoodie',
+        url: 'https://example.com/hoodie.png',
+        category: 'outerwear',
+        role: 'outerwear',
+      },
+      bottom_3: {
+        id: 'jeans-1',
+        name: 'Blue Washed Jeans',
+        url: 'https://example.com/jeans.png',
+        category: 'bottom',
+        role: 'bottom',
+      },
+      shoes_4: {
+        id: 'boots-1',
+        name: 'Sturdy Black Leather Boots',
+        url: 'https://example.com/boots.png',
+        category: 'shoes',
+        role: 'shoes',
+      },
+    };
+
+    render(
+      <DressingRoom3D
+        open={true}
+        onOpenChange={jest.fn()}
+        outfitItems={twoOuterwearItems}
+        measurements={baseMeasurements}
+        sex="male"
+      />
+    );
+
+    const owCards = screen.getAllByTestId('rack-item-outerwear');
+    expect(owCards).toHaveLength(2);
+    expect(owCards[0]).toHaveTextContent('Olive Graphic Hoodie');
+    expect(owCards[1]).toHaveTextContent('Waterproof Rain Jacket');
+
+    // Click the Hide button on Waterproof Rain Jacket (second outerwear card)
+    const coatHideBtn = owCards[1].querySelector('button[title="Hide item"]');
+    expect(coatHideBtn).not.toBeNull();
+    fireEvent.click(coatHideBtn);
+
+    // Rain jacket is now hidden ("Show item"), while hoodie remains visible ("Hide item")
+    expect(owCards[1].querySelector('button[title="Show item"]')).not.toBeNull();
+    expect(owCards[0].querySelector('button[title="Hide item"]')).not.toBeNull();
+  });
+
+  test('AvatarViewer2D preserves both outerwear layers when opening DressingRoom3D', async () => {
+    const layeredOutfit = {
+      top_0: {
+        id: 'tee-1',
+        closet_item_id: 'tee-1',
+        name: 'Grey Heather Long-Sleeve T-Shirt',
+        url: 'https://example.com/tee.png',
+        category: 'top',
+        role: 'top',
+      },
+      outerwear_1: {
+        id: 'hoodie-1',
+        closet_item_id: 'hoodie-1',
+        name: 'Olive Graphic Hoodie',
+        url: 'https://example.com/hoodie.png',
+        category: 'outerwear',
+        role: 'outerwear',
+      },
+      outerwear_2: {
+        id: 'coat-1',
+        closet_item_id: 'coat-1',
+        name: 'Waterproof Rain Jacket',
+        url: 'https://example.com/rainjacket.png',
+        category: 'outerwear',
+        role: 'outerwear',
+      },
+      bottom_3: {
+        id: 'jeans-1',
+        closet_item_id: 'jeans-1',
+        name: 'Blue Washed Jeans',
+        url: 'https://example.com/jeans.png',
+        category: 'bottom',
+        role: 'bottom',
+      },
+      shoes_4: {
+        id: 'boots-1',
+        closet_item_id: 'boots-1',
+        name: 'Sturdy Black Leather Boots',
+        url: 'https://example.com/boots.png',
+        category: 'shoes',
+        role: 'shoes',
+      },
+    };
+
+    render(
+      <AvatarViewer2D
+        interactive={true}
+        enable3DTryOn={true}
+        outfitItems={layeredOutfit}
+        measurements={baseMeasurements}
+        sex="male"
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('open-dressing-room-3d-btn'));
+    await screen.findByTestId('dressing-room-3d-dialog', {}, { timeout: 8000 });
+
+    const owCards = await screen.findAllByTestId('rack-item-outerwear', {}, { timeout: 8000 });
+    expect(owCards).toHaveLength(2);
+    expect(owCards[0]).toHaveTextContent('Olive Graphic Hoodie');
+    expect(owCards[1]).toHaveTextContent('Waterproof Rain Jacket');
+  });
+});

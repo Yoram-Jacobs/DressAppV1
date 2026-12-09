@@ -113,6 +113,22 @@ let webpackConfig = {
         '^@dressapp/api-client$': path.resolve(__dirname, '../../packages/api-client/src/index.js'),
         '^@dressapp/api-client/(.*)$': path.resolve(__dirname, '../../packages/api-client/$1'),
       };
+      jestConfig.transform = {
+        ...(jestConfig.transform || {}),
+        '^.+\\.(js|jsx|mjs|cjs|ts|tsx)$': [
+          require.resolve('babel-jest'),
+          {
+            presets: [[require.resolve('babel-preset-react-app'), { runtime: 'automatic' }]],
+            plugins: [require.resolve('@babel/plugin-transform-class-static-block')],
+            babelrc: false,
+            configFile: false,
+          },
+        ],
+      };
+      jestConfig.transformIgnorePatterns = [
+        '[/\\\\]node_modules[/\\\\](?!(three|three-stdlib)[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$',
+        '^.+\\.module\\.(css|sass|scss)$',
+      ];
       return jestConfig;
     },
   },

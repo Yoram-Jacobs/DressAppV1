@@ -1288,7 +1288,21 @@ def repair_outfit_aesthetics(
             best_eval: dict[str, Any] | None = None
             best_rank_key: tuple[int, int, int, int] = (-1, -1, -9999, -9999)
 
+            affected_ids = {str(aid) for aid in (iss.get("affected_item_ids") or []) if aid}
             for role in target_roles:
+                target_idx = next(
+                    (
+                        idx for idx, x in enumerate(current)
+                        if _norm_role(x) == role
+                        and str(x.get("closet_item_id") or x.get("id") or "") in affected_ids
+                    ),
+                    None,
+                )
+                if target_idx is None:
+                    target_idx = next((idx for idx, x in enumerate(current) if _norm_role(x) == role), None)
+                if target_idx is None:
+                    continue
+
                 for cand in eligible_closet:
                     cid = str(cand.get("id") or "")
                     if not cid or cid in current_ids:
@@ -1300,7 +1314,10 @@ def repair_outfit_aesthetics(
                     if max_fit_rank is not None and classify_garment_fit(cand)["fit_rank"] > int(max_fit_rank):
                         continue
 
-                    replaced = [{**cand, "role": role, "closet_item_id": cid} if _norm_role(x) == role else x for x in current]
+                    replaced = [
+                        {**cand, "role": role, "closet_item_id": cid} if idx == target_idx else x
+                        for idx, x in enumerate(current)
+                    ]
                     if user_description and violates_description_pairing(replaced, user_description):
                         continue
 

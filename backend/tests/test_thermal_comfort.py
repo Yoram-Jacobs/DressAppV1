@@ -483,3 +483,204 @@ async def test_qa_engine_replaces_suit_vest_with_rain_jacket_in_17c_rain():
     ids = {it["closet_item_id"] for it in reviewed["outfit_recommendations"][0]["items"]}
     assert "vest1" not in ids
     assert "rj1" in ids
+
+
+def test_hoodie_not_treated_as_rain_shell():
+    """A hoodie is a mid-layer, not rain protection; a waterproof jacket is."""
+    from app.services.thermal_comfort import is_rain_appropriate_outerwear
+
+    hoodie = {"id": "h", "title": "Olive Graphic Hoodie", "category": "outerwear"}
+    rain_jacket = {"id": "rj", "title": "Waterproof Insulated Rain Jacket", "category": "outerwear"}
+    assert is_rain_appropriate_outerwear(hoodie) is False
+    assert is_rain_appropriate_outerwear(rain_jacket) is True
+
+
+def test_rainy_hoodie_outfit_adds_rain_jacket_and_swaps_cap_for_beanie():
+    """In 11°C rain, a hoodie mid-layer gets a rain shell on top and a cap swaps to a beanie."""
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+
+    closet = [
+        {"id": "tee", "title": "Grey Heather Long-Sleeve T-Shirt", "category": "top", "sleeve_length": "long"},
+        {"id": "hoodie", "title": "Olive Graphic Hoodie", "category": "outerwear"},
+        {"id": "rainjacket", "title": "Waterproof Insulated Rain Jacket", "category": "outerwear"},
+        {"id": "jeans", "title": "Blue Washed Jeans", "category": "bottom"},
+        {"id": "boots", "title": "Sturdy Black Leather Boots", "category": "shoes"},
+        {"id": "cap", "title": "Black Embroidered Baseball Cap", "category": "Accessories"},
+        {"id": "beanie", "title": "Black Knit Beanie", "category": "Accessories"},
+    ]
+    prop = {
+        "name": "Warm Casual Work Look",
+        "why": "Layered for rain.",
+        "items": [
+            {"closet_item_id": "tee", "role": "top", "title": "Grey Heather Long-Sleeve T-Shirt"},
+            {"closet_item_id": "hoodie", "role": "outerwear", "title": "Olive Graphic Hoodie"},
+            {"closet_item_id": "jeans", "role": "bottom", "title": "Blue Washed Jeans"},
+            {"closet_item_id": "boots", "role": "shoes", "title": "Sturdy Black Leather Boots"},
+            {"closet_item_id": "cap", "role": "accessory", "title": "Black Embroidered Baseball Cap"},
+        ],
+    }
+    _ensure_complete_outfit(
+        prop,
+        closet,
+        weather={"temp_c": 11, "condition": "Rain", "description": "rain"},
+        style_dress_for="casual",
+        lang="en",
+    )
+    ow_ids = [it["closet_item_id"] for it in prop["items"] if it["role"] == "outerwear"]
+    acc_ids = [it["closet_item_id"] for it in prop["items"] if it["role"] in ("accessory", "headwear")]
+    assert ow_ids == ["hoodie", "rainjacket"]
+    assert acc_ids == ["beanie"]
+    assert "cap" not in {it["closet_item_id"] for it in prop["items"]}
+
+
+def test_two_outerwear_kept_in_rain_capped_in_warm_weather():
+    """Two complementary outerwear layers survive in rain, while warm weather keeps only one."""
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+
+    closet = [
+        {"id": "tee", "title": "Long-Sleeve T-Shirt", "category": "top", "sleeve_length": "long"},
+        {"id": "hoodie", "title": "Olive Graphic Hoodie", "category": "outerwear"},
+        {"id": "rainjacket", "title": "Waterproof Rain Jacket", "category": "outerwear"},
+        {"id": "jeans", "title": "Denim Jeans", "category": "bottom"},
+        {"id": "boots", "title": "Leather Boots", "category": "shoes"},
+    ]
+    base_items = [
+        {"closet_item_id": "tee", "role": "top"},
+        {"closet_item_id": "hoodie", "role": "outerwear"},
+        {"closet_item_id": "rainjacket", "role": "outerwear"},
+        {"closet_item_id": "jeans", "role": "bottom"},
+        {"closet_item_id": "boots", "role": "shoes"},
+    ]
+    rain_prop = {"name": "Rain Look", "why": "Two layers.", "items": [dict(x) for x in base_items]}
+    _ensure_complete_outfit(
+        rain_prop,
+        closet,
+        weather={"temp_c": 12, "condition": "Rain", "description": "rain"},
+        style_dress_for="casual",
+        lang="en",
+    )
+    assert [it["closet_item_id"] for it in rain_prop["items"] if it["role"] == "outerwear"] == [
+        "hoodie",
+        "rainjacket",
+    ]
+
+    warm_prop = {"name": "Warm Look", "why": "Sunny.", "items": [dict(x) for x in base_items]}
+    _ensure_complete_outfit(
+        warm_prop,
+        closet,
+        weather={"temp_c": 26, "condition": "Clear"},
+        style_dress_for="casual",
+        lang="en",
+    )
+    assert len([it for it in warm_prop["items"] if it["role"] == "outerwear"]) == 1
+
+
+def test_headwear_thermal_scoring():
+    """Caps are penalized in 10°C rain, beanies boosted in cold, and beanies penalized in 28°C heat."""
+    from app.services.thermal_comfort import (
+        assess_thermal_comfort,
+        score_item_thermal_preference,
+    )
+
+    cap = {"id": "cap", "title": "Black Embroidered Baseball Cap", "category": "Accessories"}
+    beanie = {"id": "beanie", "title": "Black Knit Beanie", "category": "Accessories"}
+
+    cold_rain = assess_thermal_comfort({"temp_c": 10, "condition": "Rain", "description": "rain"}, month=12)
+    assert score_item_thermal_preference(cap, "accessory", cold_rain, needs_layering=True, is_rain=True) == (500, 0)
+    assert score_item_thermal_preference(beanie, "accessory", cold_rain, needs_layering=True, is_rain=True) == (0, 40)
+
+    hot_clear = assess_thermal_comfort({"temp_c": 28, "condition": "Clear"}, month=7)
+    assert score_item_thermal_preference(beanie, "accessory", hot_clear, needs_layering=False, is_rain=False) == (500, 0)
+
+
+def test_pick_complementary_layer_none_for_rain_jacket_in_15c_drizzle():
+    """A 15°C-effective drizzle with a rain jacket already selected does not force an extra mid-layer."""
+    from app.services.thermal_comfort import assess_thermal_comfort, pick_complementary_layer
+
+    hoodie = {"id": "hoodie", "title": "Olive Graphic Hoodie", "category": "outerwear"}
+    rain_jacket = {"id": "rainjacket", "title": "Waterproof Rain Jacket", "category": "outerwear"}
+    tee = {"id": "tee", "title": "Short-Sleeve T-Shirt", "category": "top"}
+
+    drizzle_15 = assess_thermal_comfort({"temp_c": 17, "condition": "Drizzle", "description": "drizzle"}, month=4)
+    assert drizzle_15 is not None and drizzle_15.band != "cold_full"
+    assert pick_complementary_layer([rain_jacket], tee, [hoodie], drizzle_15, is_rain=True) is None
+
+
+def test_rain_shell_keywords_i18n_all_13_locales():
+    """Multilingual rainproof shells classify as rain shells while hoodies and training tops stay excluded."""
+    from app.services.thermal_comfort import (
+        is_rain_appropriate_outerwear,
+        is_vest_or_waistcoat,
+        is_weather_shell_outerwear,
+    )
+
+    shells = [
+        {"id": "en", "title": "Waterproof Rain Shell", "category": "outerwear"},
+        {"id": "he", "title": "מעיל גשם עמיד למים", "category": "outerwear"},
+        {"id": "ar", "title": "معطف واق من المطر", "category": "outerwear"},
+        {"id": "es", "title": "Chaqueta impermeable con capucha", "category": "outerwear"},
+        {"id": "fr", "title": "Veste imperméable", "category": "outerwear"},
+        {"id": "de", "title": "Wasserdichte Regenjacke", "category": "outerwear"},
+        {"id": "it", "title": "Giacca impermeabile", "category": "outerwear"},
+        {"id": "pt", "title": "Jaqueta impermeável", "category": "outerwear"},
+        {"id": "nl", "title": "Waterdichte regenjas", "category": "outerwear"},
+        {"id": "ru", "title": "Водонепроницаемый дождевик", "category": "outerwear"},
+        {"id": "zh", "title": "防水冲锋衣", "category": "outerwear"},
+        {"id": "ja", "title": "防水レインジャケット", "category": "outerwear"},
+        {"id": "hi", "title": "वॉटरप्रूफ रेनकोट", "category": "outerwear"},
+    ]
+    for item in shells:
+        assert is_rain_appropriate_outerwear(item) is True, item["id"]
+        assert is_weather_shell_outerwear(item) is True, item["id"]
+
+    # French "Veste imperméable" must not collide with bare English "vest"
+    assert is_vest_or_waistcoat(shells[4]) is False
+
+    non_shells = [
+        {"id": "tr", "title": "Training Track Top", "category": "outerwear"},
+        {"id": "h_he", "title": "קפוצ'ון פליז", "category": "outerwear"},
+        {"id": "h_ar", "title": "هودي قطن", "category": "outerwear"},
+        {"id": "h_es", "title": "Sudadera con capucha", "category": "outerwear"},
+        {"id": "h_ru", "title": "Худи оверсайз", "category": "outerwear"},
+        {"id": "h_zh", "title": "连帽卫衣", "category": "outerwear"},
+        {"id": "h_ja", "title": "パーカー", "category": "outerwear"},
+    ]
+    for item in non_shells:
+        assert is_rain_appropriate_outerwear(item) is False, item["id"]
+        assert is_weather_shell_outerwear(item) is False, item["id"]
+
+
+def test_headwear_keywords_i18n():
+    """Multilingual warm beanies and summer caps classify accurately without false positives."""
+    from app.services.thermal_comfort import (
+        is_headwear,
+        is_summer_headwear,
+        is_warm_headwear,
+    )
+
+    beanies = [
+        {"id": "de", "title": "Strickmütze Schwarz", "category": "Accessories"},
+        {"id": "fr", "title": "Bonnet en laine", "category": "Accessories"},
+        {"id": "ru", "title": "Вязаная шапка", "category": "Accessories"},
+        {"id": "zh", "title": "黑色毛线帽", "category": "Accessories"},
+        {"id": "ja", "title": "ニット帽", "category": "Accessories"},
+        {"id": "ar", "title": "قبعة صوف شتوية", "category": "Accessories"},
+    ]
+    for item in beanies:
+        assert is_headwear(item) is True, item["id"]
+        assert is_warm_headwear(item) is True, item["id"]
+        assert is_summer_headwear(item) is False, item["id"]
+
+    caps = [
+        {"id": "fr_c", "title": "Casquette de baseball", "category": "Accessories"},
+        {"id": "ru_c", "title": "Черная бейсболка", "category": "Accessories"},
+        {"id": "zh_c", "title": "黑色棒球帽", "category": "Accessories"},
+        {"id": "ja_c", "title": "ベースボールキャップ", "category": "Accessories"},
+    ]
+    for item in caps:
+        assert is_headwear(item) is True, item["id"]
+        assert is_summer_headwear(item) is True, item["id"]
+        assert is_warm_headwear(item) is False, item["id"]
+
+    assert is_headwear({"id": "scarf", "title": "Carpet Pattern Scarf", "category": "Accessories"}) is False
+    assert is_headwear({"id": "capri", "title": "Capri Pants", "category": "Bottom"}) is False

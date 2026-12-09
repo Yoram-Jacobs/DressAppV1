@@ -175,6 +175,9 @@ export function normalizeGarmentRole(role, category, title) {
     'gloves', 'necktie', 'watch', 'belt', 'headwear', 'glasses', 'bag', 'accessory',
   ];
   if (inferred && inferred !== declared && OVERRIDABLE.includes(declared) && OVERRIDABLE.includes(inferred)) {
+    if (declared === 'outerwear' && inferred === 'top' && isOuterwearMidLayer(title)) {
+      return 'outerwear';
+    }
     return inferred;
   }
   return declared;
@@ -7990,6 +7993,7 @@ export const LAYER_COLLISION_OFFSETS = Object.freeze({
   belt_over_bottom: 0.002,
   boots: 0.013,
   outerwear: 0.016,
+  outer_coat: 0.025,
   outer_accessory: 0.019,
   bag_strap_delta: 0.003,
 });
@@ -8984,6 +8988,20 @@ export function resolveMaterialPBRProps(garmentText = '', rawSlot = 'top') {
   return { roughness: 0.76, metalness: 0.02, envMapIntensity: 0.72 };
 }
 
+const RE_OUTERWEAR_MIDLAYER_WORDS =
+  /(?:(?:^|[^\p{L}\p{N}])(?:hoodies?|sweatshirts?|sweaters?|cardigans?|fleeces?|pullovers?|knitwear|knit|vests?|waistcoats?|gilets?|קפוצ['׳]?ון|קפוצ['׳]?ונים|סוודר|סוודרים|סווטשירט|קרדיגן|פליז|וסט|ווסט|هودي|كنزة|sudadera|suéter|felpa|maglione|худи|толстовка|свитер|हुडी|स्वेटर)(?=$|[^\p{L}\p{N}])|卫衣|毛衣|パーカー|セーター)/iu;
+
+const RE_OUTERWEAR_COAT_SHELL_WORDS =
+  /(?:rain\s*coat|rain\s*jacket|rainproof|waterproof|water[-\s]?resistant|softshell|hardshell|gore[-\s]?tex|overcoat|trench|parka|anorak|windbreaker|puffer|coat|jacket|blazer|מעיל|ז['׳]?קט|ג['׳]?קט|בלייזר|معطف|جاكيت|impermeable|chubasquero|gabardina|abrigo|chaqueta|imperméable|manteau|veste|doudoune|regenjacke|regenmantel|mantel|jacke|impermeabile|cappotto|giacca|piumino|impermeável|casaco|jaqueta|regenjas|winterjas|дождевик|ветровка|плащ|куртка|пальто|пуховик|雨衣|冲锋衣|风衣|大衣|羽绒服|夹克|レインコート|レインジャケット|コート|ジャケット|रेनकोट|कोट|जैकेट)/i;
+
+export function isOuterwearMidLayer(garmentText = '') {
+  return RE_OUTERWEAR_MIDLAYER_WORDS.test(String(garmentText || ''));
+}
+
+export function isOuterwearCoatShell(garmentText = '') {
+  return RE_OUTERWEAR_COAT_SHELL_WORDS.test(String(garmentText || ''));
+}
+
 /**
  * Returns the physical layering renderOrder for each garment slot per SKILL.md:
  *  - Tucked Base Tops: 5
@@ -8992,7 +9010,7 @@ export function resolveMaterialPBRProps(garmentText = '', rawSlot = 'top') {
  *  - Dresses: 9
  *  - Necktie (under belt/vest/outerwear): 10
  *  - Waist Accessories (Belts / Sashes): 11
- *  - Outerwear (Cardigans / Jackets / Coats): 12
+ *  - Outerwear Mid-Layers (Hoodies / Cardigans / Vests): 12, Outer Coat Shells: 12.5
  *  - Footwear (Low Shoes 13, Boots 14)
  *  - Outer Accessories (Scarves / Shawls / Bags / Headwear / Glasses / Watch / Gloves): 16
  */
@@ -9009,7 +9027,7 @@ export function resolveGarmentRenderOrder(rawSlot, garmentText = '', isTucked = 
     case 'belt':
       return 11;
     case 'outerwear':
-      return 12;
+      return (isOuterwearCoatShell(garmentText) && !isOuterwearMidLayer(garmentText)) ? 12.5 : 12;
     case 'shoes':
       return /(?:boot|chelsea|מגפיים|מגפי)/i.test(garmentText) ? 14 : 13;
     case 'scarf':
@@ -9075,6 +9093,8 @@ export function resolveShellFit({
   garment = null,
   aspect = 0.55,
   shellMask = null,
+  isOverCoat = false,
+  hasOverCoat = false,
 } = {}) {
   const fullText = `${garmentText} ${resolveGarmentMetadataText(garment)}`.toLowerCase();
   const has = (...words) => words.some((w) => fullText.includes(w));
@@ -9126,11 +9146,14 @@ export function resolveShellFit({
       isMale,
     });
     const fabricThickness = resolveFabricThickness(fullText, 'outerwear', false);
-    // Layer 7 (+0.016m): worn strictly outside bottoms (+0.007m) and mid-layers (+0.010m)
+    const layerOffset = isOverCoat
+      ? LAYER_COLLISION_OFFSETS.outer_coat
+      : (hasOverCoat ? LAYER_COLLISION_OFFSETS.mid_layer + 0.003 : LAYER_COLLISION_OFFSETS.outerwear);
+    // Layer 7 (+0.016m, or +0.025m over mid-layer coat): worn strictly outside bottoms and mid-layers
     return {
       yTop: isMale ? 1.520 : 1.460,
       yBottom,
-      layerOffset: LAYER_COLLISION_OFFSETS.outerwear,
+      layerOffset,
       fabricThickness,
       isSkirt: false,
       isStrapless: false,
@@ -9244,6 +9267,10 @@ export function GarmentMeshCore({
   hoodMode = 'off',
   layeringConflict = null,
   showConflictHighlight = true,
+  isOverCoat = false,
+  hasOverCoat = false,
+  hasSleevedOverCoat = false,
+  hasCoatLayer = false,
 }) {
   const isStandalone = Boolean(!showAvatar || standaloneMode);
   const patternLabel = String(garment?.pattern || garment?.rawItem?.pattern || '').toLowerCase().trim();
@@ -9378,8 +9405,8 @@ export function GarmentMeshCore({
 
   // ── Silhouette shell fit: resolve early so base geometry and templates can safely use shellFit parameters ──
   const shellFit = useMemo(
-    () => resolveShellFit({ rawSlot, garmentText, isMale, hasOuterwear, hasBottom, garment, aspect, shellMask }),
-    [rawSlot, garmentText, isMale, hasOuterwear, hasBottom, garment, aspect, shellMask]
+    () => resolveShellFit({ rawSlot, garmentText, isMale, hasOuterwear, hasBottom, garment, aspect, shellMask, isOverCoat, hasOverCoat }),
+    [rawSlot, garmentText, isMale, hasOuterwear, hasBottom, garment, aspect, shellMask, isOverCoat, hasOverCoat]
   );
   const fitProfile = useMemo(
     () => analyzeGarmentFit({
@@ -9501,15 +9528,21 @@ export function GarmentMeshCore({
       const isConflictingOuter = Boolean(
         layeringConflict && (layeringConflict.outer_role || 'outerwear') === 'outerwear'
       );
-      const layerOffset = LAYER_COLLISION_OFFSETS.outerwear - (isConflictingOuter ? 0.004 : 0) + rxShift;
+      const coatDelta = LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear;
+      const baseOwOff = isOverCoat
+        ? LAYER_COLLISION_OFFSETS.outer_coat
+        : (hasOverCoat ? LAYER_COLLISION_OFFSETS.mid_layer + 0.003 : LAYER_COLLISION_OFFSETS.outerwear);
+      const extraCoatShift = isOverCoat ? Math.max(0, rxShift - coatDelta) : rxShift;
+      const layerOffset = baseOwOff - (isConflictingOuter ? 0.004 : 0) + extraCoatShift;
+      const suppressInnerSleeves = Boolean(hasSleevedOverCoat && !isConflictingOuter);
 
       return createRealisticTopGeometry({
         isMale,
         isOuterwear: true,
-        hasSleeves: sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask),
-        sleeveFactor: Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasSleeves: !suppressInnerSleeves && (sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask)),
+        sleeveFactor: suppressInnerSleeves ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         hasBottom,
-        hasOuterwear: false,
+        hasOuterwear: suppressInnerSleeves,
         isTucked: false,
         isHooded: itemIsHooded,
         hoodMode,
@@ -9617,8 +9650,9 @@ export function GarmentMeshCore({
 
     // 6. BAGS (backpack, belt_bag, crossbody, shoulder, tote, handbag, clutch)
     if (rawSlot === 'bag') {
+      const coatBoost = hasCoatLayer && hasOuterwear ? (LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear) : 0;
       const bagLayerOffset =
-        (hasOuterwear ? LAYER_COLLISION_OFFSETS.outer_accessory : LAYER_COLLISION_OFFSETS.mid_layer + 0.004) + rxShift;
+        (hasOuterwear ? LAYER_COLLISION_OFFSETS.outer_accessory : LAYER_COLLISION_OFFSETS.mid_layer + 0.004) + coatBoost + rxShift;
       return createRealisticBagGeometry({
         isMale,
         spec: bagSpec,
@@ -9655,12 +9689,13 @@ export function GarmentMeshCore({
     }
 
     // 8. ACCESSORIES (watch, necktie/scarf, belt, glasses)
+    const coatBoost = hasCoatLayer && rawSlot !== 'belt' ? (LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear) : 0;
     const accessoryLayerOffset =
-      rawSlot === 'necktie'
+      (rawSlot === 'necktie'
         ? LAYER_COLLISION_OFFSETS.outer_accessory
         : rawSlot === 'belt'
           ? LAYER_COLLISION_OFFSETS.belt
-          : LAYER_COLLISION_OFFSETS.outer_accessory;
+          : LAYER_COLLISION_OFFSETS.outer_accessory) + coatBoost;
     return createAnatomicalAccessoryGeometry(rawSlot, {
       isMale,
       layerOffset: accessoryLayerOffset + rxShift,
@@ -9673,7 +9708,7 @@ export function GarmentMeshCore({
       beltSpec,
       beltLayout,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
@@ -9698,16 +9733,19 @@ export function GarmentMeshCore({
               bagSpec.kind !== 'belt_bag'),
           rigidAnchor: isRigidAccessory,
           exactLowerBody: rawSlot === 'shoes' || (rawSlot === 'bottom' && !shellFit?.isSkirt),
-          minClearance: rawSlot === 'outerwear' ? 0.022 : undefined,
+          minClearance: rawSlot === 'outerwear' ? (isOverCoat ? 0.029 : (hasOverCoat ? 0.015 : 0.022)) : undefined,
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
-  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect, garment]);
+  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect, garment, isOverCoat, hasOverCoat]);
 
   // ── Silhouette shell: the garment keeps its own photographed outline ──
   const shell = useMemo(() => {
     if (!visible || !shellFit || !shellMask || bypassSilhouette) return null;
     try {
+      const rxShift = Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0;
+      const coatDelta = LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear;
+      const shellExtraOffset = isOverCoat ? Math.max(0, rxShift - coatDelta) : rxShift;
       const built = buildSilhouetteShell({
         fitProfile,
         runsByRow: shellMask.runsByRow,
@@ -9723,10 +9761,10 @@ export function GarmentMeshCore({
         isStandalone,
         yTop: shellFit.yTop,
         yBottom: shellFit.yBottom,
-        layerOffset: (shellFit.layerOffset || 0) + (Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0),
+        layerOffset: (shellFit.layerOffset || 0) + shellExtraOffset,
         fabricThickness: shellFit.fabricThickness,
         poseSleeves: false,
-        hasOuterwear,
+        hasOuterwear: rawSlot === 'outerwear' ? Boolean(hasSleevedOverCoat) : hasOuterwear,
         sideProfile,
         getTorsoSlice,
         getLegSlice,
@@ -9736,7 +9774,7 @@ export function GarmentMeshCore({
       console.warn('Silhouette shell unavailable, using procedural fallback:', err);
       return null;
     }
-  }, [visible, shellFit, fitProfile, shellMask, aspect, rawSlot, isMale, isStandalone, hasOuterwear, sideProfile, bypassSilhouette, extraLayerOffset]);
+  }, [visible, shellFit, fitProfile, shellMask, aspect, rawSlot, isMale, isStandalone, hasOuterwear, sideProfile, bypassSilhouette, extraLayerOffset, isOverCoat, hasSleevedOverCoat]);
   const shellGeos = useMemo(() => {
     if (!shell) return null;
     if (isStandalone) {
@@ -9830,7 +9868,8 @@ export function GarmentMeshCore({
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
     const isCoreClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
-    const slotBias = rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (shouldTuck ? -1 : -2)));
+    const owBias = isOverCoat ? -9 : (hasOverCoat ? -6 : -7);
+    const slotBias = rawSlot === 'outerwear' ? owBias : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (shouldTuck ? -1 : -2)));
     const totalBias = slotBias - (renderOrderOffset || 0) * 2;
     const isConflictHighlightedOuter = Boolean(
       showConflictHighlight &&
@@ -10028,7 +10067,7 @@ export function GarmentMeshCore({
       attachCollarLapelShader(collarMat, collarLapelConfig);
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader]);
+  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;
@@ -10096,8 +10135,8 @@ export function GarmentMeshCore({
       envMapIntensity: pbrProps.envMapIntensity,
       alphaToCoverage: false,
       polygonOffset: true,
-      polygonOffsetFactor: rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1))),
-      polygonOffsetUnits: rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1))),
+      polygonOffsetFactor: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
+      polygonOffsetUnits: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
     };
     return (
       <>
@@ -10124,8 +10163,8 @@ export function GarmentMeshCore({
       envMapIntensity: pbrProps.envMapIntensity,
       alphaToCoverage: false,
       polygonOffset: true,
-      polygonOffsetFactor: rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1))),
-      polygonOffsetUnits: rawSlot === 'outerwear' ? -7 : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1))),
+      polygonOffsetFactor: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
+      polygonOffsetUnits: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
     };
     return (
       <>

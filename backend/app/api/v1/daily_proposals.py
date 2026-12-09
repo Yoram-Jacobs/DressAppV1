@@ -474,12 +474,18 @@ async def _generate_and_save_daily_proposal(
     # 2. Smart Diversified Closet Fallback if AI didn't return full outfit
     if not ai_generated or len(selected_items) < 2:
         from app.services.thermal_comfort import (
+            augment_accessories_for_weather,
+            augment_tagged_outerwear_for_weather,
             augment_tagged_tops_for_layering,
             is_heavy_coat_garment,
             is_rainy_weather,
             is_sleeveless_garment,
             is_sleeveless_or_short_tee,
+            is_summer_headwear,
+            is_warm_headwear,
             is_warm_or_long_sleeve_top,
+            needs_warm_headwear,
+            pick_complementary_layer,
             requires_thermal_layering,
             score_item_thermal_preference,
         )
@@ -499,6 +505,8 @@ async def _generate_and_save_daily_proposal(
         dresses = [i for i in items if _cat(i) == "dress"]
         outerwear = [i for i in items if _cat(i) == "outerwear"]
         accessories = [i for i in items if _cat(i) == "accessory"]
+        all_outerwear = list(outerwear)
+        all_accessories = list(accessories)
 
         if is_tags_mode and filter_tags:
             tagged_tops = [i for i in tops if item_has_any_tag(i, filter_tags)]
@@ -516,9 +524,13 @@ async def _generate_and_save_daily_proposal(
             dresses = tagged_dresses
             tagged_outerwear = [i for i in outerwear if item_has_any_tag(i, filter_tags)]
             if tagged_outerwear or not needs_layering:
-                outerwear = tagged_outerwear
+                outerwear = augment_tagged_outerwear_for_weather(
+                    tagged_outerwear, all_outerwear, thermal_assessment, is_rain=is_rain
+                )
             tagged_accessories = [i for i in accessories if item_has_any_tag(i, filter_tags)]
-            accessories = tagged_accessories
+            accessories = augment_accessories_for_weather(
+                tagged_accessories, all_accessories, thermal_assessment, is_rain=is_rain
+            )
 
         # Sort each bucket: heavily penalize recent items, prioritize unworn/fewer wears, matching custom style tag, with date-salted jitter
         def _fallback_sort_key(item: dict) -> tuple:
@@ -704,26 +716,52 @@ async def _generate_and_save_daily_proposal(
                     best_eval["wardrobe_gap_note"] = f"Limited closet match ({top_iss['title']}): {top_iss['action']}"
                 proposal_eval = best_eval
 
-        if accessories and (not best_combo or random.random() < 0.35):
-            acc0 = accessories[0]
-            acc_trial = (best_combo or []) + [acc0]
-            acc_eval = evaluate_outfit_aesthetics(
-                acc_trial,
-                user_profile=user,
-                weather=target_weather,
-                location=location_str,
-                occasion=effective_occasion,
+            combo_ids = {it.get("id") for it in best_combo if it.get("id")}
+            combo_ow = [it for it in best_combo if _cat(it) == "outerwear"]
+            combo_top = next((it for it in best_combo if _cat(it) == "top"), None)
+            comp_cands = [
+                o for o in outerwear
+                if o.get("id") and o.get("id") not in combo_ids
+                and not (user_description and violates_description_pairing(best_combo + [o], user_description))
+            ]
+            extra_ow = pick_complementary_layer(
+                combo_ow, combo_top, comp_cands, thermal_assessment, is_rain=is_rain
             )
-            if not best_eval or acc_eval["harmony_score"] >= best_eval["harmony_score"]:
+            if extra_ow:
+                best_combo = [*best_combo, extra_ow]
                 selected_items.append({
-                    "id": acc0.get("id"),
-                    "closet_item_id": acc0.get("id"),
-                    "role": "accessory",
-                    "name": acc0.get("title") or acc0.get("name") or "Accessory",
-                    "category": acc0.get("category"),
-                    "image_url": _best_img(acc0),
+                    "id": extra_ow.get("id"),
+                    "closet_item_id": extra_ow.get("id"),
+                    "role": "outerwear",
+                    "name": extra_ow.get("title") or extra_ow.get("name") or "Outerwear",
+                    "category": extra_ow.get("category"),
+                    "image_url": _best_img(extra_ow),
                 })
-                proposal_eval = acc_eval
+
+        if accessories:
+            acc0 = accessories[0]
+            warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
+            if not (warm_hat and is_summer_headwear(acc0)):
+                force_hat = warm_hat and is_warm_headwear(acc0)
+                if not best_combo or force_hat or random.random() < 0.35:
+                    acc_trial = (best_combo or []) + [acc0]
+                    acc_eval = evaluate_outfit_aesthetics(
+                        acc_trial,
+                        user_profile=user,
+                        weather=target_weather,
+                        location=location_str,
+                        occasion=effective_occasion,
+                    )
+                    if not best_eval or acc_eval["harmony_score"] >= best_eval["harmony_score"]:
+                        selected_items.append({
+                            "id": acc0.get("id"),
+                            "closet_item_id": acc0.get("id"),
+                            "role": "accessory",
+                            "name": acc0.get("title") or acc0.get("name") or "Accessory",
+                            "category": acc0.get("category"),
+                            "image_url": _best_img(acc0),
+                        })
+                        proposal_eval = acc_eval
 
         # Ensure a complete at-least-2-item fallback before persisting (e.g. two tops or outerwear+top)
         if len(selected_items) < 2 and len(items) >= 2:

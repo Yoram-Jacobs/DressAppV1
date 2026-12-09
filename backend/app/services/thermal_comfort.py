@@ -5,6 +5,7 @@ used across both the daily Outfit Scheduler and the AI Stylist chat / QA engine.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -36,6 +37,17 @@ _HEAVY_COAT_KEYWORDS = (
     "heavy coat", "winter coat", "shearling", "fur coat", "trench coat",
     "peacoat", "duffle coat", "anorak",
     "מעיל פוך", "מעיל צמר", "מעיל חורף", "מעיל כבד", "פארקה",
+    "معطف شتوي", "معطف صوف", "معطف ثقيل",
+    "abrigo de invierno", "abrigo de lana", "plumífero",
+    "manteau d'hiver", "manteau en laine", "doudoune",
+    "wintermantel", "wollmantel", "daunenjacke", "daunenmantel",
+    "cappotto invernale", "cappotto di lana", "piumino",
+    "casaco de inverno", "sobretudo", "casaco de lã",
+    "winterjas", "wollen jas", "donsjas",
+    "зимнее пальто", "пуховик", "шуба", "дубленка",
+    "羽绒服", "羊毛大衣", "厚外套", "棉服", "派克大衣",
+    "ダウンコート", "ダウンジャケット", "ウールコート", "冬用コート",
+    "विंटर कोट", "ऊनी कोट", "पफर जैकेट",
 )
 
 _LIGHT_LAYER_KEYWORDS = (
@@ -45,8 +57,10 @@ _LIGHT_LAYER_KEYWORDS = (
     "קפוצ'ון", "קרדיגן", "ג'קט קל", "בלייזר", "סוודר", "סווטשירט",
 )
 
+_VEST_WORD_RE = re.compile(r"\bvests?\b", re.IGNORECASE)
+
 _VEST_WAISTCOAT_KEYWORDS = (
-    "vest", "waistcoat", "gilet", "ווסט", "וסט", "ג'ילט", "ז'ילט",
+    "waistcoat", "gilet", "ווסט", "וסט", "ג'ילט", "ז'ילט",
     "صدرية", "chaleco", "weste", "colete", "жилет", "ベスト", "马甲", "背心",
 )
 
@@ -65,6 +79,16 @@ _TAILORED_WAISTCOAT_KEYWORDS = (
 _RAIN_CONDITION_KEYWORDS = (
     "rain", "drizzle", "shower", "storm", "thunderstorm", "wet",
     "גשם", "גשום", "טפטוף", "סערה", "مطر", "غزير",
+    "lluvia", "lluvioso", "llovizna", "tormenta",
+    "pluie", "pluvieux", "averse", "orage",
+    "regen", "regnerisch", "nieselregen", "sturm",
+    "pioggia", "piovoso", "temporale",
+    "chuva", "chuvoso", "garoa", "tempestade",
+    "regenachtig", "motregen", "onweer",
+    "дождь", "дождливо", "ливень", "гроза",
+    "雨", "下雨", "暴雨", "毛毛雨",
+    "小雨", "大雨", "雷雨",
+    "बारिश", "वर्षा", "बूंदाबांदी", "तूफान",
 )
 
 _WARM_TOP_KEYWORDS = (
@@ -102,9 +126,55 @@ _SHORT_TEE_KEYWORDS = (
 )
 
 _RAIN_SHELL_KEYWORDS = (
-    "raincoat", "rain jacket", "waterproof", "trench", "windbreaker",
-    "anorak", "parka", "shell", "coat", "jacket", "puffer", "hoodie",
-    "מעיל גשם", "מעיל רוח", "מעיל", "ז'קט", "ג'קט", "קפוצ'ון",
+    # en
+    "raincoat", "rain jacket", "rainproof", "rain shell",
+    "waterproof", "water-resistant", "water resistant",
+    "trench", "windbreaker", "anorak", "parka", "shell",
+    "softshell", "hardshell", "gore-tex", "goretex",
+    "coat", "jacket", "puffer",
+    # he
+    "מעיל גשם", "מעיל רוח", "עמיד למים", "עמיד בגשם", "דוחה מים",
+    "מעיל", "ז'קט", "ג'קט", "פארקה", "טרנץ'",
+    # ar
+    "معطف مطر", "معطف واق من المطر", "جاكيت مطر", "سترة مطر",
+    "مقاوم للماء", "ضد الماء", "واقي من المطر", "سترة واقية من الرياح",
+    "معطف", "جاكيت", "سترة", "باركا", "ترنش",
+    # es
+    "impermeable", "chubasquero", "gabardina", "cortavientos", "rompevientos",
+    "chaqueta de lluvia", "chaqueta impermeable", "abrigo", "chaqueta",
+    "cazadora", "plumífero",
+    # fr
+    "imperméable", "k-way", "coupe-vent", "ciré", "manteau", "veste",
+    "blouson", "doudoune", "déperlant", "résistant à l'eau",
+    # de
+    "regenjacke", "regenmantel", "wasserdicht", "wasserabweisend", "windjacke",
+    "übergangsjacke", "mantel", "jacke", "daunenjacke", "steppjacke",
+    "funktionsjacke", "softshelljacke", "hardshelljacke",
+    # it
+    "impermeabile", "antipioggia", "antivento", "giacca a vento",
+    "giacca antipioggia", "idrorepellente", "cappotto", "giacca", "giubbotto",
+    "piumino",
+    # pt
+    "impermeável", "impermeavel", "capa de chuva", "jaqueta impermeável",
+    "corta-vento", "casaco", "jaqueta", "sobretudo", "anoraque",
+    "resistente à água",
+    # nl
+    "regenjas", "regenjack", "winterjas", "tussenjas", "zomerjas", "overjas",
+    "windjack", "waterdicht", "waterafstotend", "trenchcoat", "softshelljas",
+    "hardshelljas", "donsjas", "spijkerjas",
+    # ru
+    "дождевик", "ветровка", "плащ", "водонепроницаем", "влагозащит",
+    "непромокаем", "куртка", "пальто", "пуховик", "парка", "анорак", "софтшелл",
+    # zh
+    "雨衣", "冲锋衣", "防水", "防风", "防雨", "风衣", "外套", "夹克", "大衣",
+    "羽绒服", "派克大衣", "软壳", "硬壳",
+    # ja
+    "レインコート", "レインジャケット", "カッパ", "防水", "撥水", "防風",
+    "ウインドブレーカー", "ウィンドブレーカー", "シェルジャケット", "トレンチコート",
+    "コート", "ジャケット", "ダウンジャケット", "アノラック",
+    # hi
+    "रेनकोट", "बरसाती", "वॉटरप्रूफ", "वाटरप्रूफ", "जलरोधक", "विंडब्रेकर",
+    "कोट", "जैकेट", "पफर", "ओवरकोट",
 )
 
 
@@ -460,7 +530,7 @@ def is_sleeveless_or_short_tee(item: dict[str, Any]) -> bool:
 def is_vest_or_waistcoat(item: dict[str, Any]) -> bool:
     """Return True if garment is a sleeveless vest, gilet, or suit waistcoat."""
     text = _garment_blob(item)
-    return any(kw in text for kw in _VEST_WAISTCOAT_KEYWORDS)
+    return bool(_VEST_WORD_RE.search(text)) or any(kw in text for kw in _VEST_WAISTCOAT_KEYWORDS)
 
 
 def is_insulated_puffer_vest(item: dict[str, Any]) -> bool:
@@ -534,11 +604,157 @@ def is_protective_sleeved_outerwear(item: dict[str, Any]) -> bool:
 
 
 def is_rain_appropriate_outerwear(item: dict[str, Any]) -> bool:
-    """Return True if garment is a protective outer shell/jacket/coat/hoodie suited for rain."""
+    """Return True if garment is a protective outer shell/jacket/coat suited for rain."""
     if is_vest_or_waistcoat(item):
         return False
     text = _garment_blob(item)
     return any(kw in text for kw in _RAIN_SHELL_KEYWORDS)
+
+
+_WARM_HEADWEAR_KEYWORDS = (
+    "beanie", "knit hat", "knitted hat", "knit cap", "wool hat", "wool cap",
+    "winter hat", "toque", "tuque", "trapper", "ushanka", "earflap", "ear flap",
+    "balaclava", "bobble hat", "pom-pom", "pompom", "pom pom", "fleece hat",
+    "thermal hat", "watch cap",
+    "כובע גרב", "כובע צמר", "כובע חורף", "כובע סרוג", "ביני",
+    "قبعة صوف", "قبعة شتوية", "بيني",
+    "gorro de lana", "gorro de punto", "gorro de invierno",
+    "bonnet", "bonnet en laine", "chapka",
+    "mütze", "strickmütze", "wollmütze", "wintermütze", "bommelmütze",
+    "berretto di lana", "berretto invernale", "zuccotto",
+    "gorro", "touca", "gorro de lã",
+    "muts", "wintermuts", "gebreide muts",
+    "шапка", "вязаная шапка", "зимняя шапка", "ушанка", "бини",
+    "毛线帽", "针织帽", "冷帽", "雷锋帽", "冬帽",
+    "ニット帽", "ビーニー", "ウール帽", "冬用帽子",
+    "ऊनी टोपी", "बीनी", "सर्दियों की टोपी",
+)
+
+_HEADWEAR_RE = re.compile(
+    r"\b(?:hat|hats|cap|caps|beanie|beanies|headwear|toque|tuque|balaclava|visor|snapback|fedora|beret"
+    r"|gorro|gorros|gorra|gorras|sombrero|sombreros|bonnet|bonnets|casquette|casquettes|chapeau|chapeaux"
+    r"|[\wäöüß]*mützen?|[\wäöüß]*kappen?|hut|hüte|sonnenhut|strohhut|cappello|cappelli|berretto|berretti|cappellino|cappellini"
+    r"|boné|bonés|touca|toucas|chapéu|chapéus|[\w]*muts(?:en)?|petje|baseballpet|(?<!recycled )pet|hoed|hoeden"
+    r"|шапка|шапки|кепка|кепки|бейсболка|бейсболки|шляпа|шляпы|панама|бини|ушанка)\b"
+    r"|כובע|ביני|מצחיי?ה|قبعة|كاب|بيني|帽|帽子|キャップ|ハット|ニット帽|ビーニー|टोपी|कैप",
+    re.IGNORECASE,
+)
+
+_SUMMER_HEADWEAR_RE = re.compile(
+    r"\b(?:baseball|snapback|trucker|visor|sun ?hat|straw hat|panama|bucket hat|cap|caps"
+    r"|gorra(?: de béisbol| de beisbol)?|sombrero de sol|casquette|chapeau de soleil|chapeau de paille"
+    r"|baseballkappe|basecap|sonnenhut|schildmütze|cappellino|cappello di paglia"
+    r"|boné|chapéu de sol|baseballpet|zonnehoed|бейсболка|кепка|панама)\b"
+    r"|מצחיי?ה|כובע שמש|כובע קש|كاب|قبعة بيسبول|قبعة شمس"
+    r"|棒球帽|鸭舌帽|遮阳帽|草帽|ベースボールキャップ|キャップ|サンバイザー|麦わら帽子|बेसबॉल कैप|धूप की टोपी",
+    re.IGNORECASE,
+)
+
+
+def is_headwear(item: dict[str, Any]) -> bool:
+    """Return True if accessory item is headwear (cap, beanie, hat, visor)."""
+    return bool(_HEADWEAR_RE.search(_garment_blob(item)))
+
+
+def is_warm_headwear(item: dict[str, Any]) -> bool:
+    """Return True for cold-weather insulating hats (beanie, wool/knit hat, trapper, etc.)."""
+    return is_headwear(item) and any(k in _garment_blob(item) for k in _WARM_HEADWEAR_KEYWORDS)
+
+
+def is_summer_headwear(item: dict[str, Any]) -> bool:
+    """Return True for warm-weather caps/hats (baseball cap, snapback, sun hat, visor)."""
+    return is_headwear(item) and not is_warm_headwear(item) and bool(_SUMMER_HEADWEAR_RE.search(_garment_blob(item)))
+
+
+def needs_warm_headwear(assessment: ThermalAssessment | None, *, is_rain: bool = False) -> bool:
+    """Return True when cold or cool-rain weather calls for a warm hat instead of a baseball cap."""
+    if assessment is None:
+        return False
+    return assessment.band == "cold_full" or (is_rain and assessment.effective_temp_c <= 15.0)
+
+
+def is_midlayer_outerwear(item: dict[str, Any]) -> bool:
+    """Return True for insulating mid-layers (hoodie, sweatshirt, sweater, cardigan, insulated vest)."""
+    return is_sweat_or_knit_layer(item) or is_insulated_puffer_vest(item)
+
+
+def is_weather_shell_outerwear(item: dict[str, Any]) -> bool:
+    """Return True for sleeved protective outer shells (rain jacket, coat, windbreaker, jacket)."""
+    return (
+        is_protective_sleeved_outerwear(item)
+        and not is_sweat_or_knit_layer(item)
+        and (is_rain_appropriate_outerwear(item) or is_heavy_coat_garment(item))
+    )
+
+
+def needs_outer_shell(assessment: ThermalAssessment | None, *, is_rain: bool) -> bool:
+    """Return True when weather requires an outer weather shell (rain or cold_full)."""
+    return assessment is not None and (is_rain or assessment.band == "cold_full")
+
+
+def pick_complementary_layer(
+    existing_outerwear: list[dict[str, Any]],
+    top_doc: dict[str, Any] | None,
+    candidates: list[dict[str, Any]],
+    assessment: ThermalAssessment | None,
+    *,
+    is_rain: bool,
+) -> dict[str, Any] | None:
+    """Pick a second outerwear layer (mid-layer + outer shell) when rain/cold needs it and 1 outerwear exists."""
+    if not needs_outer_shell(assessment, is_rain=is_rain) or len(existing_outerwear) != 1:
+        return None
+    assert assessment is not None
+    cur = existing_outerwear[0]
+    pool = [
+        c for c in candidates
+        if c.get("id") and c.get("id") != cur.get("id")
+        and (not is_vest_or_waistcoat(c) or is_insulated_puffer_vest(c))
+    ]
+    if is_midlayer_outerwear(cur):
+        shells = [c for c in pool if is_weather_shell_outerwear(c)]
+        if not assessment.heavy_coat_allowed:
+            light = [c for c in shells if not is_heavy_coat_garment(c)]
+            if light:
+                shells = light
+        shells.sort(
+            key=lambda c: (
+                0 if (is_rain and is_rain_appropriate_outerwear(c)) else 1,
+                0 if (assessment.band == "cold_full" and is_heavy_coat_garment(c)) else 1,
+            )
+        )
+        return shells[0] if shells else None
+    if assessment.band == "cold_full" and is_weather_shell_outerwear(cur) and not (top_doc and is_sweat_or_knit_layer(top_doc)):
+        mids = [c for c in pool if is_midlayer_outerwear(c)]
+        return mids[0] if mids else None
+    return None
+
+
+def augment_tagged_outerwear_for_weather(
+    tagged: list[dict[str, Any]],
+    all_outerwear: list[dict[str, Any]],
+    assessment: ThermalAssessment | None,
+    *,
+    is_rain: bool,
+) -> list[dict[str, Any]]:
+    """Preserve weather-shell outerwear under strict tag filters when rain/cold lacks a tagged shell."""
+    if not tagged or not needs_outer_shell(assessment, is_rain=is_rain) or any(is_weather_shell_outerwear(i) for i in tagged):
+        return tagged
+    ids = {i.get("id") for i in tagged}
+    return [*tagged, *[i for i in all_outerwear if i.get("id") not in ids and is_weather_shell_outerwear(i)]]
+
+
+def augment_accessories_for_weather(
+    tagged: list[dict[str, Any]],
+    all_accessories: list[dict[str, Any]],
+    assessment: ThermalAssessment | None,
+    *,
+    is_rain: bool,
+) -> list[dict[str, Any]]:
+    """Include untagged warm headwear when cold/rain needs warm headwear and none is tagged."""
+    if not needs_warm_headwear(assessment, is_rain=is_rain) or any(is_warm_headwear(i) for i in tagged):
+        return list(tagged)
+    ids = {i.get("id") for i in tagged}
+    return [*tagged, *[i for i in all_accessories if i.get("id") not in ids and is_warm_headwear(i)]]
 
 
 def score_item_thermal_preference(
@@ -552,6 +768,15 @@ def score_item_thermal_preference(
 ) -> tuple[int, int]:
     """Return ``(thermal_penalty, thermal_fit_bonus)`` for ranking closet candidates."""
     if thermal_assessment is None:
+        return 0, 0
+    if item_cat in ("accessory", "headwear") and is_headwear(item):
+        if needs_warm_headwear(thermal_assessment, is_rain=is_rain):
+            if is_summer_headwear(item):
+                return 500, 0
+            if is_warm_headwear(item):
+                return 0, 40
+        elif thermal_assessment.band == "warm_shorts" and is_warm_headwear(item):
+            return 500, 0
         return 0, 0
     if not thermal_assessment.shorts_allowed and is_shorts:
         return 800, 0
