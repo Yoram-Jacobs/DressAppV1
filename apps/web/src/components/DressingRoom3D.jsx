@@ -648,31 +648,51 @@ export default function DressingRoom3D({
         }
       }
 
-      // Item group: every other photo of the same garment (back / side views) removes the guesswork
+      // Item group: every other photo of the same garment (back / side / top views) removes the guesswork
       const extraViews = [];
+      const extraViewMeta = {};
       const seenViews = new Set([frontUrl, rawFrontUrl].filter(Boolean));
-      const pushView = (u) => {
+      const extractHint = (u, fieldHint = '') => {
+        if (!u || typeof u === 'string') return fieldHint;
+        return [
+          fieldHint,
+          u.view_angle,
+          u.angle,
+          u.side,
+          u.view,
+          u.caption,
+          u.title,
+          u.name,
+        ].filter(Boolean).join(' ').trim();
+      };
+      const pushView = (u, fieldHint = '') => {
         if (!u) return;
         const resolved = typeof u === 'string'
           ? u
           : (resolveEffectiveGarmentUrl(u) || u.clean_image_url || u.url || u.image_url);
-        if (resolved && !seenViews.has(resolved)) {
+        if (!resolved) return;
+        const hint = extractHint(u, fieldHint);
+        if (!seenViews.has(resolved)) {
           seenViews.add(resolved);
           extraViews.push(resolved);
+          if (hint) extraViewMeta[resolved] = hint;
+        } else if (hint && !extraViewMeta[resolved]) {
+          extraViewMeta[resolved] = hint;
         }
       };
-      (Array.isArray(g.view_urls) ? g.view_urls : []).forEach(pushView);
-      (Array.isArray(g.additional_images) ? g.additional_images : []).forEach(pushView);
-      (Array.isArray(g.images) ? g.images : []).forEach(pushView);
-      (Array.isArray(g.views) ? g.views : []).forEach(pushView);
-      (Array.isArray(g.pov_images) ? g.pov_images : []).forEach(pushView);
-      (Array.isArray(g.angles) ? g.angles : []).forEach(pushView);
-      if (g.back_image_url) pushView(g.back_image_url);
-      if (g.back_view_url) pushView(g.back_view_url);
-      if (g.rear_image_url) pushView(g.rear_image_url);
-      if (g.side_image_url) pushView(g.side_image_url);
-      if (g.side_view_url) pushView(g.side_view_url);
-      if (g.profile_image_url) pushView(g.profile_image_url);
+      (Array.isArray(g.view_urls) ? g.view_urls : []).forEach((u) => pushView(u));
+      (Array.isArray(g.additional_images) ? g.additional_images : []).forEach((u) => pushView(u));
+      (Array.isArray(g.images) ? g.images : []).forEach((u) => pushView(u));
+      (Array.isArray(g.views) ? g.views : []).forEach((u) => pushView(u));
+      (Array.isArray(g.pov_images) ? g.pov_images : []).forEach((u) => pushView(u));
+      (Array.isArray(g.angles) ? g.angles : []).forEach((u) => pushView(u));
+      if (g.back_image_url) pushView(g.back_image_url, 'back');
+      if (g.back_view_url) pushView(g.back_view_url, 'back');
+      if (g.rear_image_url) pushView(g.rear_image_url, 'back');
+      if (g.side_image_url) pushView(g.side_image_url, 'side');
+      if (g.side_view_url) pushView(g.side_view_url, 'side');
+      if (g.profile_image_url) pushView(g.profile_image_url, 'side');
+      if (g.top_image_url) pushView(g.top_image_url, 'top');
       (Array.isArray(g.group_members) ? g.group_members : []).forEach((m) => {
         if (!m || m.id === g.id) return;
         pushView(m);
@@ -688,10 +708,11 @@ export default function DressingRoom3D({
         ? allClosetItems.find((it) => (it.id || it._id) === itemId)
         : null;
       if (closetMatch) {
-        (Array.isArray(closetMatch.view_urls) ? closetMatch.view_urls : []).forEach(pushView);
-        (Array.isArray(closetMatch.additional_images) ? closetMatch.additional_images : []).forEach(pushView);
-        if (closetMatch.back_image_url) pushView(closetMatch.back_image_url);
-        if (closetMatch.side_image_url) pushView(closetMatch.side_image_url);
+        (Array.isArray(closetMatch.view_urls) ? closetMatch.view_urls : []).forEach((u) => pushView(u));
+        (Array.isArray(closetMatch.additional_images) ? closetMatch.additional_images : []).forEach((u) => pushView(u));
+        if (closetMatch.back_image_url) pushView(closetMatch.back_image_url, 'back');
+        if (closetMatch.side_image_url) pushView(closetMatch.side_image_url, 'side');
+        if (closetMatch.top_image_url) pushView(closetMatch.top_image_url, 'top');
       }
       const effectiveGroupId = g.group_id || closetMatch?.group_id;
       if (effectiveGroupId && allClosetItems.length > 0) {
@@ -735,6 +756,7 @@ export default function DressingRoom3D({
         footwear_anatomy: g.footwear_anatomy || closetMatch?.footwear_anatomy || null,
         garment_anatomy: g.garment_anatomy || closetMatch?.garment_anatomy || null,
         extraViews,
+        extraViewMeta,
         rawItem: g,
       });
     });

@@ -87,12 +87,13 @@ import {
   chooseGridResolution,
   resampleAlphaMask,
   extractRowRuns,
-  isConsistentView,
   classifyGroupView,
+  resolveGroupViews,
   extractSideProfile,
   synthesizeBackFabricData,
   resolveBottomLength,
 } from '@/lib/garmentSilhouette';
+import { buildMultiViewGarmentTextures } from '@/lib/multiViewTextureCompositor';
 
 // ─── Anatomical Profiles Imported from Single Source of Truth (garmentBuilder3D) ───
 
@@ -5708,7 +5709,15 @@ export async function preloadGarmentTextures(items = []) {
     const garmentText = resolveGarmentMetadataText(garment);
     const patternLabel = String(garment?.pattern || garment?.rawItem?.pattern || '').toLowerCase().trim();
     const backSynthProfile = resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel });
-    return fetchAndCropTexture(garment.url, backSynthProfile.isExplicitPattern, backSynthProfile);
+    const reqs = [fetchAndCropTexture(garment.url, backSynthProfile.isExplicitPattern, backSynthProfile)];
+    if (Array.isArray(garment.extraViews)) {
+      for (const extraUrl of garment.extraViews.slice(0, 4)) {
+        if (extraUrl && extraUrl !== garment.url) {
+          reqs.push(fetchAndCropTexture(extraUrl, backSynthProfile.isExplicitPattern, backSynthProfile));
+        }
+      }
+    }
+    return Promise.allSettled(reqs);
   });
   await Promise.allSettled(tasks);
 }
@@ -6866,6 +6875,8 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   solidV: 0.5,
   topUvLayout: null,
   headwearLayout: null,
+  headwearAtlasTexture: null,
+  multiViewBeltStrapTexture: null,
   backTexture: null,
   fabricTileTexture: null,
   fabricTileMeta: null,
@@ -6881,7 +6892,7 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   bounds: { uMin: 0, uMax: 1, vMin: 0, vMax: 1, hasSleeves: true },
 };
 
-function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOptions = {}) {
+function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOptions = {}, extraViewMeta = null) {
   const synthMode = backSynthOptions?.mode || 'auto';
   const synthSlot = backSynthOptions?.rawSlot || 'top';
   const synthPreserve = Boolean(backSynthOptions?.preserveSurface);
@@ -6900,6 +6911,8 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
       return {
         ...cached,
         backTexture: cached.backTexture || null,
+        headwearAtlasTexture: null,
+        multiViewBeltStrapTexture: null,
         backSource: 'front-aligned',
         sideProfile: null,
         ready: true,
@@ -6908,6 +6921,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
     return DEFAULT_GARMENT_TEXTURE_STATE;
   });
   const extraKey = (extraUrls || []).filter(Boolean).join('|');
+  const extraMetaKey = extraViewMeta ? JSON.stringify(extraViewMeta) : '';
 
   useEffect(() => {
     const resolvedSynthOpts = {
@@ -6927,6 +6941,9 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         solidU: 0.5,
         solidV: 0.5,
         topUvLayout: null,
+        headwearLayout: null,
+        headwearAtlasTexture: null,
+        multiViewBeltStrapTexture: null,
         backTexture: null,
         backSource: null,
         sideProfile: null,
@@ -6947,13 +6964,15 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         if (!res) throw new Error('fetchAndCropTexture returned null');
         setData({
           ...res,
+          headwearAtlasTexture: null,
+          multiViewBeltStrapTexture: null,
           backTexture: res.backTexture || null,
           backSource: 'front-aligned',
           sideProfile: null,
           ready: true,
         });
 
-        // ── Item group: inspect additional POV images for back and side views ──
+        // ── Item group: inspect all additional POV images (back, leftSide, rightSide, top) ──
         if (!res.canvas || !res.shellMask) return;
         let backCanvas = null;
         let sideProfile = null;
@@ -6962,12 +6981,15 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         let backShoeImgData = null;
         let backShoeLayout = null;
         const candidates = extraKey ? extraKey.split('|') : [];
+        const parsedMeta = extraMetaKey ? JSON.parse(extraMetaKey) : null;
+        const loadedViews = [];
         for (const u of candidates) {
           if (!u || u === url) continue;
           try {
             const other = await fetchAndCropTexture(u, patterned, resolvedSynthOpts);
             if (!other?.canvas) continue;
-            const viewRole = classifyGroupView(res.canvasStats, other.canvasStats, u);
+            const hintText = [parsedMeta?.[u], u].filter(Boolean).join(' ');
+            const viewRole = classifyGroupView(res.canvasStats, other.canvasStats, hintText, { inItemGroup: true });
             if (synthSlot === 'shoes') {
               if (!sideShoeImgData && other.shoeLayout?.mode === 'side') {
                 sideShoeImgData = other.cleanCropImgData || null;
@@ -6986,36 +7008,76 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
                   ? other.aspect
                   : (other.cleanCropImgData.width / Math.max(1, other.cleanCropImgData.height));
                 const isStandingSingleHeel = other.shoeLayout?.mode === 'top' && singleAsp >= 0.42 && singleAsp <= 0.95 && viewRole !== 'front';
-                if (viewRole === 'back' || /(?:back|rear|heel)/i.test(u) || isStandingBackPair || isStandingSingleHeel) {
+                if (viewRole === 'back' || /(?:back|rear|heel)/i.test(hintText) || isStandingBackPair || isStandingSingleHeel) {
                   backShoeImgData = other.cleanCropImgData;
                   backShoeLayout = other.shoeLayout;
                 }
               }
-            }
-            if (!backCanvas && (viewRole === 'back' || isConsistentView(res.canvasStats, other.canvasStats))) {
-              backCanvas = other.fillCanvas || other.canvas;
-            } else if (!sideProfile && viewRole === 'side' && other.shellMask) {
-              sideProfile = extractSideProfile(other.shellMask, other.aspect, res.aspect);
+            } else {
+              loadedViews.push({
+                url: u,
+                other,
+                stats: other.canvasStats,
+                shellMask: other.shellMask,
+                hintText,
+              });
             }
           } catch {
             // ignore unusable view
           }
         }
         if (!mounted) return;
-        if (!backCanvas && !sideProfile && !sideShoeImgData && !backShoeImgData) return;
-        const nextBackTexture = backCanvas
-          ? buildBackTexture({
-              frontCanvas: res.canvas,
-              backCanvas,
+
+        let resolvedViews = { back: null, leftSide: null, rightSide: null, top: null };
+        if (synthSlot !== 'shoes' && loadedViews.length > 0) {
+          resolvedViews = resolveGroupViews(res.canvasStats, loadedViews);
+          if (resolvedViews.back?.other) {
+            backCanvas = resolvedViews.back.other.fillCanvas || resolvedViews.back.other.canvas;
+          }
+          const sideForDepth = resolvedViews.leftSide?.other || resolvedViews.rightSide?.other;
+          if (sideForDepth?.shellMask) {
+            sideProfile = extractSideProfile(sideForDepth.shellMask, sideForDepth.aspect, res.aspect);
+          }
+        }
+
+        const hasMultiNonShoeViews = Boolean(
+          resolvedViews.back || resolvedViews.leftSide || resolvedViews.rightSide || resolvedViews.top
+        );
+        if (!hasMultiNonShoeViews && !backCanvas && !sideProfile && !sideShoeImgData && !backShoeImgData) return;
+
+        const multiViewTex = (synthSlot !== 'shoes' && hasMultiNonShoeViews)
+          ? buildMultiViewGarmentTextures({
+              slot: synthSlot,
+              frontSource: res.fillCanvas || res.canvas,
+              backSource: resolvedViews.back?.other?.fillCanvas || resolvedViews.back?.other?.canvas || null,
+              leftSideSource: resolvedViews.leftSide?.other?.fillCanvas || resolvedViews.leftSide?.other?.canvas || null,
+              rightSideSource: resolvedViews.rightSide?.other?.fillCanvas || resolvedViews.rightSide?.other?.canvas || null,
+              topSource: resolvedViews.top?.other?.fillCanvas || resolvedViews.top?.other?.canvas || null,
               dominantColor: res.dominantColor,
-              backSynthOptions: resolvedSynthOpts,
             })
           : null;
+
+        const nextBackTexture = multiViewTex?.backTexture
+          || (backCanvas
+            ? buildBackTexture({
+                frontCanvas: res.canvas,
+                backCanvas,
+                dominantColor: res.dominantColor,
+                backSynthOptions: resolvedSynthOpts,
+              })
+            : null);
+
         setData((prev) => (prev.texture === res.texture
           ? {
               ...prev,
+              headwearAtlasTexture: multiViewTex?.headwearAtlasTexture || prev.headwearAtlasTexture,
+              headwearLayout: multiViewTex?.headwearAtlasMeta
+                ? { ...(prev.headwearLayout || {}), ...multiViewTex.headwearAtlasMeta }
+                : prev.headwearLayout,
+              multiViewBeltStrapTexture: multiViewTex?.beltStrapTexture || prev.multiViewBeltStrapTexture,
+              fabricTileTexture: multiViewTex?.sideTileTexture || prev.fabricTileTexture,
               backTexture: nextBackTexture || prev.backTexture,
-              backSource: backCanvas ? 'photo' : prev.backSource,
+              backSource: (backCanvas || multiViewTex?.usedRealBackPhoto) ? 'photo' : prev.backSource,
               sideProfile: sideProfile || prev.sideProfile,
               sideShoeImgData: sideShoeImgData || prev.sideShoeImgData,
               sideShoeLayout: sideShoeLayout || prev.sideShoeLayout,
@@ -7066,7 +7128,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
     return () => {
       mounted = false;
     };
-  }, [url, extraKey, patterned, synthMode, synthSlot, synthPreserve]);
+  }, [url, extraKey, extraMetaKey, patterned, synthMode, synthSlot, synthPreserve]);
 
   return data;
 }
@@ -9057,6 +9119,9 @@ export function resolveMaterialPBRProps(garmentText = '', rawSlot = 'top') {
   if (rawSlot === 'shoes' || rawSlot === 'belt' || rawSlot === 'bag') {
     return { roughness: 0.48, metalness: 0.04, envMapIntensity: 0.85 };
   }
+  if (rawSlot === 'headwear') {
+    return { roughness: 0.86, metalness: 0.01, envMapIntensity: 0.48 };
+  }
   return { roughness: 0.76, metalness: 0.02, envMapIntensity: 0.72 };
 }
 
@@ -9369,6 +9434,8 @@ export function GarmentMeshCore({
     gloveLayout = null,
     beltLayout = null,
     headwearLayout = null,
+    headwearAtlasTexture = null,
+    multiViewBeltStrapTexture = null,
     canvas: cropCanvas = null,
     cleanCropImgData = null,
     sideShoeImgData = null,
@@ -9383,7 +9450,7 @@ export function GarmentMeshCore({
     backSource = null,
     sideProfile = null,
     ready: textureReady = false,
-  } = useGarmentTexture(garment?.url, garment?.extraViews, isPatterned, backSynthProfile);
+  } = useGarmentTexture(garment?.url, garment?.extraViews, isPatterned, backSynthProfile, garment?.extraViewMeta);
 
   const pbrProps = useMemo(() => resolveMaterialPBRProps(garmentText, rawSlot), [garmentText, rawSlot]);
   const footwearSpec = useMemo(
@@ -9968,9 +10035,11 @@ export function GarmentMeshCore({
     };
     const frontMap = (rawSlot === 'shoes'
       ? (shoeTextures?.upperTexture || filledTexture || opaqueTexture || texture)
-      : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot)
-        ? (filledTexture || opaqueTexture || texture)
-        : texture) || null;
+      : rawSlot === 'headwear'
+        ? (headwearAtlasTexture || filledTexture || opaqueTexture || texture)
+        : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'gloves'].includes(rawSlot)
+          ? (filledTexture || opaqueTexture || texture)
+          : texture) || null;
     const frontCol = rawSlot === 'shoes'
       ? ((shoeTextures?.upperTexture || opaqueTexture || texture) ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#94A3B8'))
       : rawSlot === 'bag'
@@ -10094,6 +10163,7 @@ export function GarmentMeshCore({
       };
       const resolvedTone = beltSpec?.explicitTone || beltLayout?.hardwareTone || 'silver';
       const resolvedHwHex = hardwareColorMap[resolvedTone] || beltLayout?.hardwareHex || '#d8dde6';
+      const effectiveBeltStrapTexture = multiViewBeltStrapTexture || beltStrapTexture;
       const strapMat = new THREE.MeshStandardMaterial({
         ...baseProps,
         side: THREE.FrontSide,
@@ -10102,8 +10172,8 @@ export function GarmentMeshCore({
         roughness: beltSpec?.isPatent ? 0.22 : (beltSpec?.isSuede ? 0.88 : 0.44),
         metalness: 0.04,
         envMapIntensity: beltSpec?.isPatent ? 1.15 : 0.85,
-        color: beltStrapTexture ? '#FFFFFF' : (beltLayout?.strapHex || fallbackCol),
-        map: beltStrapTexture || null,
+        color: effectiveBeltStrapTexture ? '#FFFFFF' : (beltLayout?.strapHex || fallbackCol),
+        map: effectiveBeltStrapTexture || null,
       });
       const buckleHardwareMat = new THREE.MeshStandardMaterial({
         ...baseProps,
@@ -10118,7 +10188,9 @@ export function GarmentMeshCore({
       });
       return [strapMat, buckleHardwareMat];
     }
-    const resolvedBackMap = backTexture || null;
+    const resolvedBackMap = rawSlot === 'headwear' && headwearAtlasTexture
+      ? headwearAtlasTexture
+      : (backTexture || null);
     const backMat = new THREE.MeshStandardMaterial({
       ...baseProps,
       color: resolvedBackMap ? '#FFFFFF' : fallbackCol,
@@ -10141,7 +10213,7 @@ export function GarmentMeshCore({
       attachCollarLapelShader(collarMat, collarLapelConfig);
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, opaqueTexture, texture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
+  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;

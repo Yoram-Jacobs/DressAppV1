@@ -2122,42 +2122,198 @@ export function buildSilhouetteShell({
  * Decides whether another group image is a plausible back view of the host
  * garment: similar overall colour and a comparable silhouette area & aspect ratio.
  */
-export function isConsistentView(frontStats, otherStats) {
+const HEBREW_ANGLE_BACK_RE = /(?:^|[^\p{L}\p{N}])(?:back|rear|behind|[הומל]?(?:גב|אחור|מאחור)|خلفي|сзади|espalda|dos|rückseite|retro|costas)(?=$|[^\p{L}\p{N}])|背面|後ろ|뒤/iu;
+const ANGLE_SIDE_RE = /(?:^|[^\p{L}\p{N}])(?:side|profile|left|right|[הומל]?(?:צד|פרופיל|שמאל|ימין)|جانبي|бок|lado|côté|seite|lato|lateral)(?=$|[^\p{L}\p{N}])|侧面|横|옆/iu;
+const ANGLE_TOP_RE = /(?:^|[^\p{L}\p{N}])(?:top|overhead|crown|above|bird'?s[- ]eye|[הומל]?(?:למעלה|מלמעלה|עליון)|علوي|сверху|arriba|dessus|oben|sopra|cima)(?=$|[^\p{L}\p{N}])|上面|上|위/iu;
+const ANGLE_LEFT_RE = /(?:^|[^\p{L}\p{N}])(?:left|lhs|[הומל]?שמאל|يسار|слева|izquierda|gauche|links|sinistra|esquerda)(?=$|[^\p{L}\p{N}])|左/iu;
+const ANGLE_RIGHT_RE = /(?:^|[^\p{L}\p{N}])(?:right|rhs|[הומל]?ימין|يمين|справа|derecha|droite|rechts|destra|direita)(?=$|[^\p{L}\p{N}])|右/iu;
+
+function computeChromaticDistance(meanA, meanB) {
+  const sumA = Math.max(15, meanA[0] + meanA[1] + meanA[2]);
+  const sumB = Math.max(15, meanB[0] + meanB[1] + meanB[2]);
+  const dr = meanA[0] / sumA - meanB[0] / sumB;
+  const dg = meanA[1] / sumA - meanB[1] / sumB;
+  const db = meanA[2] / sumA - meanB[2] / sumB;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+export function isConsistentView(frontStats, otherStats, hintText = '') {
   if (!frontStats || !otherStats) return false;
+  const hint = String(hintText || '').toLowerCase();
   const dr = frontStats.mean[0] - otherStats.mean[0];
   const dg = frontStats.mean[1] - otherStats.mean[1];
   const db = frontStats.mean[2] - otherStats.mean[2];
   const colorDist = Math.sqrt(dr * dr + dg * dg + db * db);
+  const chromaDist = computeChromaticDistance(frontStats.mean, otherStats.mean);
   // Note: frontStats.area is a fraction in (0, 1], so use 1e-3 (not 1) as denominator floor!
   const areaRatio = otherStats.area / Math.max(1e-3, frontStats.area);
   const aspectRatio = otherStats.aspect / Math.max(1e-3, frontStats.aspect);
-  return colorDist < 72 && areaRatio > 0.48 && areaRatio < 2.1 && aspectRatio > 0.62 && aspectRatio < 1.55;
+  const hasExplicitAngleHint = ANGLE_SIDE_RE.test(hint) || HEBREW_ANGLE_BACK_RE.test(hint) || ANGLE_TOP_RE.test(hint);
+  // Dark shadowed cavities on front vs bright lit exterior on back/sides are allowed when an explicit angle
+  // hint is present; unhinted standalone calls keep strict RGB colorDist < 72 to reject mismatched dark/light items.
+  const colorOk = hasExplicitAngleHint
+    ? (colorDist < 260 && chromaDist < 0.34)
+    : colorDist < 72;
+  const geomOk = hasExplicitAngleHint
+    ? (areaRatio > 0.25 && areaRatio < 2.6 && aspectRatio > 0.28 && aspectRatio < 2.4)
+    : (areaRatio > 0.48 && areaRatio < 2.1 && aspectRatio > 0.62 && aspectRatio < 1.55);
+  return colorOk && geomOk;
 }
 
 /**
- * Classifies an additional item-group POV image as 'back', 'side', or null.
+ * Classifies an additional item-group POV image as 'back', 'side', 'top', or null.
+ * When `options.inItemGroup` is true (grouped closet item or explicit angle caption),
+ * shadowed-front vs sunlit-back luminance shifts within the same neutral/beige fabric hue are allowed.
  */
-export function classifyGroupView(frontStats, otherStats, hintText = '') {
+export function classifyGroupView(frontStats, otherStats, hintText = '', options = {}) {
   if (!frontStats || !otherStats) return null;
   const hint = String(hintText || '').toLowerCase();
   const dr = frontStats.mean[0] - otherStats.mean[0];
   const dg = frontStats.mean[1] - otherStats.mean[1];
   const db = frontStats.mean[2] - otherStats.mean[2];
   const colorDist = Math.sqrt(dr * dr + dg * dg + db * db);
-  if (colorDist >= 85) return null;
+  const chromaDist = computeChromaticDistance(frontStats.mean, otherStats.mean);
 
-  if (/(?:^|[^\p{L}\p{N}])(?:side|profile|[הו]?(?:צד|פרופיל)|جانبي|бок|lado|côté|seite|lato|lateral)(?=$|[^\p{L}\p{N}])|侧面|横|옆/iu.test(hint)) return 'side';
-  if (/(?:^|[^\p{L}\p{N}])(?:back|rear|behind|[הו]?(?:גב|אחור)|خلفي|сзади|espalda|dos|rückseite|retro|costas)(?=$|[^\p{L}\p{N}])|背面|後ろ|뒤/iu.test(hint)) return 'back';
+  const hasSideHint = ANGLE_SIDE_RE.test(hint);
+  const hasBackHint = HEBREW_ANGLE_BACK_RE.test(hint);
+  const hasTopHint = ANGLE_TOP_RE.test(hint);
+  const hasExplicitHint = hasSideHint || hasBackHint || hasTopHint;
+  const inItemGroup = Boolean(options?.inItemGroup);
+
+  if (hasExplicitHint || inItemGroup) {
+    if (colorDist >= 265 && chromaDist >= 0.34) return null;
+    if (inItemGroup && !hasExplicitHint && colorDist >= 195 && chromaDist >= 0.20) return null;
+  } else if (colorDist >= 85) {
+    return null;
+  }
+
+  if (hasTopHint) return 'top';
+  if (hasSideHint) return 'side';
+  if (hasBackHint) return 'back';
 
   const aspectRatio = otherStats.aspect / Math.max(1e-3, frontStats.aspect);
   const areaRatio = otherStats.area / Math.max(1e-3, frontStats.area);
+  // Symmetric back silhouette vs narrower or skewed side profile
   if (aspectRatio >= 0.62 && aspectRatio <= 1.55 && areaRatio > 0.45 && areaRatio < 2.2) {
     return 'back';
   }
   if (aspectRatio >= 0.20 && aspectRatio < 0.62 && areaRatio > 0.25 && areaRatio < 1.8) {
     return 'side';
   }
+  if (aspectRatio > 1.55 && aspectRatio <= 2.4 && areaRatio > 0.35 && areaRatio < 2.2) {
+    return 'side';
+  }
   return null;
+}
+
+/**
+ * Determines whether a side-view image shows the garment facing/extending 'left' or 'right',
+ * using hint text first and horizontal centroid / brim protrusion asymmetry as geometric fallback.
+ */
+export function classifySideOrientation(shellMask = null, hintText = '') {
+  const hint = String(hintText || '').toLowerCase();
+  if (ANGLE_LEFT_RE.test(hint)) return 'left';
+  if (ANGLE_RIGHT_RE.test(hint)) return 'right';
+  if (!shellMask || !shellMask.rows || !shellMask.width || !shellMask.height) return null;
+
+  const { rows, width, height } = shellMask;
+  // Compare lateral mass in lower vs upper half and weighted X centroid of foreground bounds:
+  // If front brim/toe/flap juts to the left vs right relative to crown center, detect dominant side.
+  let sumX = 0;
+  let sumW = 0;
+  let topSumX = 0;
+  let topSumW = 0;
+  let midSumX = 0;
+  let midSumW = 0;
+  for (let r = 0; r < height; r++) {
+    const row = rows[r];
+    if (!row || !row.valid) continue;
+    const w = Math.max(0, row.right - row.left);
+    const cx = 0.5 * (row.left + row.right);
+    sumX += cx * w;
+    sumW += w;
+    const ny = r / Math.max(1, height - 1);
+    if (ny < 0.38) {
+      topSumX += cx * w;
+      topSumW += w;
+    } else if (ny >= 0.38 && ny <= 0.72) {
+      midSumX += cx * w;
+      midSumW += w;
+    }
+  }
+  if (sumW <= 0) return null;
+  const globalCx = (sumX / sumW) / Math.max(1, width - 1);
+  if (topSumW > 0 && midSumW > 0) {
+    const topCx = (topSumX / topSumW) / Math.max(1, width - 1);
+    const midCx = (midSumX / midSumW) / Math.max(1, width - 1);
+    const shift = midCx - topCx;
+    if (Math.abs(shift) > 0.035) {
+      return shift < 0 ? 'left' : 'right';
+    }
+  }
+  if (Math.abs(globalCx - 0.5) > 0.04) {
+    return globalCx < 0.5 ? 'left' : 'right';
+  }
+  return null;
+}
+
+/**
+ * Classifies and assigns extra item-group candidates into unique angle buckets:
+ * { back, leftSide, rightSide, top }.
+ */
+export function resolveGroupViews(frontStats, candidates = []) {
+  const result = { back: null, leftSide: null, rightSide: null, top: null };
+  if (!frontStats || !Array.isArray(candidates) || candidates.length === 0) return result;
+
+  const unassignedSides = [];
+  for (const cand of candidates) {
+    if (!cand || !cand.stats) continue;
+    const kind = classifyGroupView(frontStats, cand.stats, cand.hintText || '', { inItemGroup: true });
+    if (kind === 'top') {
+      if (!result.top) result.top = cand;
+    } else if (kind === 'back') {
+      if (!result.back) {
+        result.back = cand;
+      } else {
+        // Two symmetric non-front candidates: if no side exists yet, treat extra symmetric angle as side
+        unassignedSides.push(cand);
+      }
+    } else if (kind === 'side') {
+      const orient = classifySideOrientation(cand.shellMask, cand.hintText || '');
+      if (orient === 'left' && !result.leftSide) {
+        result.leftSide = cand;
+      } else if (orient === 'right' && !result.rightSide) {
+        result.rightSide = cand;
+      } else {
+        unassignedSides.push(cand);
+      }
+    } else if (!result.back && isConsistentView(frontStats, cand.stats, cand.hintText || '')) {
+      result.back = cand;
+    } else if (!result.leftSide || !result.rightSide) {
+      // Grouped item sibling without clear aspect match: queue as side candidate if chromatic distance is plausible
+      const chroma = computeChromaticDistance(frontStats.mean, cand.stats.mean);
+      if (chroma < 0.28) {
+        unassignedSides.push(cand);
+      }
+    }
+  }
+
+  for (const sideCand of unassignedSides) {
+    const orient = classifySideOrientation(sideCand.shellMask, sideCand.hintText || '');
+    if (orient === 'left' && !result.leftSide) {
+      result.leftSide = sideCand;
+    } else if (orient === 'right' && !result.rightSide) {
+      result.rightSide = sideCand;
+    } else if (!result.leftSide) {
+      result.leftSide = sideCand;
+    } else if (!result.rightSide) {
+      result.rightSide = sideCand;
+    } else if (!result.back) {
+      result.back = sideCand;
+    }
+  }
+
+  return result;
 }
 
 /**

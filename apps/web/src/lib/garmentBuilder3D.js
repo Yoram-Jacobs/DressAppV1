@@ -4947,6 +4947,19 @@ export function createRealisticHeadwearGeometry({
   };
 
   const maskInfo = analyzeHeadwearMask(shellMask);
+  const atlasMeta = headwearLayout?.hasMultiViewAtlas ? headwearLayout : null;
+  const atlasPanV0 = atlasMeta?.panoramaVMin ?? 0.02;
+  const atlasPanV1 = atlasMeta?.panoramaVMax ?? 0.76;
+  const atlasTopV1 = atlasMeta?.crownTopVMax ?? 0.98;
+  const atlasPanSpan = atlasPanV1 - atlasPanV0;
+  // Continuous un-wrapped U for RepeatWrapping atlas so seams crossing +-PI never invert interpolation
+  const mapAtlasU = (theta) => 0.5 + theta / (2 * Math.PI);
+  const mapAtlasPanV = (vRel) => clamp(atlasPanV0 + clamp(vRel, 0, 1) * atlasPanSpan, atlasPanV0, atlasPanV1);
+  const mapAtlasCrownV = (vRelPan, vHeightFrac) => {
+    const panV = mapAtlasPanV(vRelPan);
+    const domeT = smoothstep(0.55, 0.96, vHeightFrac);
+    return clamp(panV + (atlasTopV1 - panV) * domeT, atlasPanV0, atlasTopV1);
+  };
   const clampUVToOpaqueRow = (u, v, inset = 0.03) => {
     const [uMinR, uMaxR] = sampleOpaqueUSpan(shellMask, v, 'full');
     if (uMaxR - uMinR <= inset * 2.2) return clamp(u, 0.18, 0.82);
@@ -5027,8 +5040,12 @@ export function createRealisticHeadwearGeometry({
           -1,
           1,
         );
-        const vTex = clamp(vCapCenter - nzTilted * vEll, vClothMin, vClothMax);
-        const uTex = clampUVToOpaqueRow(uCapCenter + nxPlanar * uEll, vTex, 0.04);
+        const vTex = atlasMeta
+          ? mapAtlasCrownV(clamp(0.45 + v * 0.45, 0.35, 0.95), v)
+          : clamp(vCapCenter - nzTilted * vEll, vClothMin, vClothMax);
+        const uTex = atlasMeta
+          ? mapAtlasU(theta)
+          : clampUVToOpaqueRow(uCapCenter + nxPlanar * uEll, vTex, 0.04);
         uvs.push(uTex, vTex);
       }
     }
@@ -5069,8 +5086,12 @@ export function createRealisticHeadwearGeometry({
           verts.push(x, y, z);
           deformWeights.push(0.0);
           const nxPeak = clamp(x / (fcRx * 1.06), -1, 1);
-          const vTex = clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax);
-          const uTex = clampUVToOpaqueRow(uCapCenter + nxPeak * uEll * 0.90, vTex, 0.04);
+          const vTex = atlasMeta
+            ? mapAtlasPanV(clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax))
+            : clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax);
+          const uTex = atlasMeta
+            ? mapAtlasU(theta)
+            : clampUVToOpaqueRow(uCapCenter + nxPeak * uEll * 0.90, vTex, 0.04);
           uvs.push(uTex, vTex);
         }
       }
@@ -5168,8 +5189,12 @@ export function createRealisticHeadwearGeometry({
           -1,
           1,
         );
-        const vTex = clamp(vCapCenter - nzTilted * vEll, vClothMin, vClothMax);
-        const uTex = clampUVToOpaqueRow(uCapCenter + nxPlanar * uEll, vTex, 0.04);
+        const vTex = atlasMeta
+          ? mapAtlasCrownV(clamp(0.45 + v * 0.45, 0.35, 0.95), v)
+          : clamp(vCapCenter - nzTilted * vEll, vClothMin, vClothMax);
+        const uTex = atlasMeta
+          ? mapAtlasU(theta)
+          : clampUVToOpaqueRow(uCapCenter + nxPlanar * uEll, vTex, 0.04);
         uvs.push(uTex, vTex);
       }
     }
@@ -5210,8 +5235,12 @@ export function createRealisticHeadwearGeometry({
           verts.push(x, y, z);
           deformWeights.push(0.0);
           const nxPeak = clamp(x / (nbRx * 1.12), -1, 1);
-          const vTex = clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax);
-          const uTex = clampUVToOpaqueRow(uCapCenter + nxPeak * uEll * 0.90, vTex, 0.04);
+          const vTex = atlasMeta
+            ? mapAtlasPanV(clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax))
+            : clamp(vPeakMax - vb * (vPeakMax - vPeakMin), vClothMin, vClothMax);
+          const uTex = atlasMeta
+            ? mapAtlasU(theta)
+            : clampUVToOpaqueRow(uCapCenter + nxPeak * uEll * 0.90, vTex, 0.04);
           uvs.push(uTex, vTex);
         }
       }
@@ -5336,8 +5365,8 @@ export function createRealisticHeadwearGeometry({
         deformWeights.push(0.0);
         const nxP = clamp(x / (trRx * 1.05), -1, 1);
         const nzP = clamp(((z - trCz) / (trRz * 1.12)) * 0.62 - ((y - yBand) / crownH - 0.45) * 0.42, -1, 1);
-        const uTex = clamp(uCrownC + nxP * uCrownHalf, uCrownMin + 0.03, uCrownMax - 0.03);
-        const vTex = clamp(0.74 - nzP * 0.13, 0.58, 0.91);
+        const uTex = atlasMeta ? mapAtlasU(theta) : clamp(uCrownC + nxP * uCrownHalf, uCrownMin + 0.03, uCrownMax - 0.03);
+        const vTex = atlasMeta ? mapAtlasCrownV(clamp(0.55 + v * 0.38, 0.50, 0.94), v) : clamp(0.74 - nzP * 0.13, 0.58, 0.91);
         uvs.push(uTex, vTex);
       }
     }
@@ -5384,8 +5413,8 @@ export function createRealisticHeadwearGeometry({
         const y = yBand - 0.004 * cosT - ext * 0.14 + yOff * (0.35 + 0.65 * crescent);
         verts.push(x, y, z);
         deformWeights.push(0.0);
-        const uTex = clamp(uCrownC + uC * uCrownHalf * 0.85, uCrownMin + 0.03, uCrownMax - 0.03);
-        uvs.push(uTex, vP);
+        const uTex = atlasMeta ? mapAtlasU(theta) : clamp(uCrownC + uC * uCrownHalf * 0.85, uCrownMin + 0.03, uCrownMax - 0.03);
+        uvs.push(uTex, atlasMeta ? mapAtlasPanV(vP) : vP);
       }
     }
     for (let s = 0; s < bolsterLoop.length - 1; s++) {
@@ -5471,6 +5500,10 @@ export function createRealisticHeadwearGeometry({
               uTex = clamp(uCrownC + sinT * uCrownHalf, uCrownMin + 0.04, uCrownMax - 0.04);
               vTex = clamp(0.62 - vf * 0.08, 0.50, 0.68);
             }
+          }
+          if (atlasMeta && !isInner) {
+            uTex = mapAtlasU(theta);
+            vTex = mapAtlasPanV(clamp(0.54 - vf * 0.44, 0.06, 0.58));
           }
           uvs.push(uTex, vTex);
         }
@@ -5599,9 +5632,16 @@ export function createRealisticHeadwearGeometry({
 
         verts.push(x, y, z);
         deformWeights.push(0.0);
-        const uSpread = uCrownHalf * (1 - 0.75 * smoothstep(0.55, 1.0, v));
-        const vTex = clamp(vCrownLo + v * (vCrownHi - vCrownLo) - 0.02 * cosT * (1 - v), vCrownLo, vCrownHi);
-        const uTex = clampUVToOpaqueRow(clamp(uCrownC + uSpread * sinT, uCrownMin, uCrownMax), vTex, 0.03);
+        let uTex;
+        let vTex;
+        if (atlasMeta) {
+          vTex = mapAtlasCrownV(clamp(vCrownLo + v * (vCrownHi - vCrownLo) - 0.015 * cosT * (1 - v), vCrownLo, vCrownHi), v);
+          uTex = mapAtlasU(theta);
+        } else {
+          const uSpread = uCrownHalf * (1 - 0.75 * smoothstep(0.55, 1.0, v));
+          vTex = clamp(vCrownLo + v * (vCrownHi - vCrownLo) - 0.02 * cosT * (1 - v), vCrownLo, vCrownHi);
+          uTex = clampUVToOpaqueRow(clamp(uCrownC + uSpread * sinT, uCrownMin, uCrownMax), vTex, 0.03);
+        }
         uvs.push(uTex, vTex);
       }
     }
@@ -5655,8 +5695,12 @@ export function createRealisticHeadwearGeometry({
         const y = yRoot - archDrop + sideY * halfThick + tuckLift;
         verts.push(x, y, z);
         deformWeights.push(0.0);
-        const vTex = clamp(vBrimHi - vUv * (vBrimHi - vBrimLo), vBrimLo, vBrimHi);
-        const uTex = clampUVToOpaqueRow(clamp(uVisorC + (u - 0.5) * 2 * uVisorHalf, uVisorMin, uVisorMax), vTex, 0.03);
+        const vTex = atlasMeta
+          ? mapAtlasPanV(clamp(vBrimHi - vUv * (vBrimHi - vBrimLo), vBrimLo, vBrimHi))
+          : clamp(vBrimHi - vUv * (vBrimHi - vBrimLo), vBrimLo, vBrimHi);
+        const uTex = atlasMeta
+          ? mapAtlasU(theta)
+          : clampUVToOpaqueRow(clamp(uVisorC + (u - 0.5) * 2 * uVisorHalf, uVisorMin, uVisorMax), vTex, 0.03);
         uvs.push(uTex, vTex);
       }
     }
@@ -5716,7 +5760,17 @@ export function createRealisticHeadwearGeometry({
 
           let vTex;
           let uTex;
-          if (!isInner && useBrightOuterCapeFromBrim) {
+          if (atlasMeta) {
+            if (!isInner) {
+              // Exterior cape wraps 360 around sides (+X / -X) and rear (-Z) drawing directly from real side/back views
+              vTex = mapAtlasPanV(clamp(0.46 - vk * 0.41, 0.04, 0.48));
+              uTex = mapAtlasU(theta);
+            } else {
+              // Inner facing surface under brim samples shaded interior or dark front-bottom region
+              vTex = mapAtlasPanV(clamp(0.42 - vk * 0.28, 0.12, 0.45));
+              uTex = clamp(uCapeMin + (uCapeMax - uCapeMin) * uj, 0.40, 0.60);
+            }
+          } else if (!isInner && useBrightOuterCapeFromBrim) {
             vTex = clamp(vBrimHi - vk * (vBrimHi - vBrimLo), vBrimLo, vBrimHi);
             uTex = clampUVToOpaqueRow(clamp(uVisorC + (uj - 0.5) * 1.6 * uVisorHalf, uVisorMin, uVisorMax), vTex, 0.03);
           } else {
@@ -5785,7 +5839,10 @@ export function createRealisticHeadwearGeometry({
         const tiltY = (-0.012 * Math.cos(theta) + 0.008 * Math.sin(theta) * v) * (1 - v * 0.6);
         verts.push(x, y + tiltY, z);
         deformWeights.push(0.0);
-        uvs.push(clamp(0.5 + 0.42 * Math.sin(theta) * (1 - v * 0.4), 0.04, 0.96), clamp(0.15 + v * 0.78, 0.04, 0.96));
+        uvs.push(
+          atlasMeta ? mapAtlasU(theta) : clamp(0.5 + 0.42 * Math.sin(theta) * (1 - v * 0.4), 0.04, 0.96),
+          atlasMeta ? mapAtlasCrownV(clamp(0.18 + v * 0.72, 0.15, 0.92), v) : clamp(0.15 + v * 0.78, 0.04, 0.96)
+        );
       }
     }
     for (let i = 0; i < nyC; i++) {
@@ -5889,7 +5946,15 @@ export function createRealisticHeadwearGeometry({
         const vFrontCap = clamp(vCapSeam + v * (0.90 - vCapSeam), 0.04, 0.94);
         let vTex;
         let uTex;
-        if (kind === 'baseball_cap') {
+        if (atlasMeta) {
+          const baseVRel = (kind === 'fedora' || kind === 'cowboy')
+            ? clamp(0.28 + v * 0.64, 0.06, 0.94)
+            : (kind === 'baseball_cap'
+              ? clamp(vCapSeam + v * (0.90 - vCapSeam), 0.10, 0.92)
+              : clamp(0.12 + v * 0.80, 0.06, 0.94));
+          vTex = mapAtlasCrownV(baseVRel, v);
+          uTex = mapAtlasU(theta);
+        } else if (kind === 'baseball_cap') {
           vTex = vFrontCap * (1 - backMask) + clamp(0.84 + v * 0.08, 0.84, 0.92) * backMask;
           const apexSpread = 0.36 * (1 - 0.78 * backMask) * (1 - 0.70 * smoothstep(0.72, 1.0, v));
           uTex = clamp(0.5 + apexSpread * sinT, 0.04, 0.96);
@@ -6091,7 +6156,10 @@ export function createRealisticHeadwearGeometry({
           const y = yRoot - archDrop + sideY * halfThick + tuckLift;
           verts.push(x, y, z);
           deformWeights.push(0.0);
-          uvs.push(clamp(0.24 + u * 0.52, 0.04, 0.96), clamp((vCapSeam - 0.02) * (1 - vUv * 0.84), 0.04, 0.96));
+          uvs.push(
+            atlasMeta ? mapAtlasU(theta) : clamp(0.24 + u * 0.52, 0.04, 0.96),
+            atlasMeta ? mapAtlasPanV(clamp((vCapSeam - 0.02) * (1 - vUv * 0.84), 0.04, 0.96)) : clamp((vCapSeam - 0.02) * (1 - vUv * 0.84), 0.04, 0.96)
+          );
         }
       }
       const nSt = visorStations.length;
@@ -6132,7 +6200,10 @@ export function createRealisticHeadwearGeometry({
           const yTilt = -0.012 * cosT;
           verts.push(curRx * sinT, yBrim + yTilt + brimSlope, cz + curRz * cosT);
           deformWeights.push(0.0);
-          uvs.push(clamp(0.5 + 0.44 * sinT, 0.04, 0.96), clamp(0.28 - v * 0.22, 0.04, 0.96));
+          uvs.push(
+            atlasMeta ? mapAtlasU(theta) : clamp(0.5 + 0.44 * sinT, 0.04, 0.96),
+            atlasMeta ? mapAtlasPanV(clamp(0.28 - v * 0.22, 0.04, 0.96)) : clamp(0.28 - v * 0.22, 0.04, 0.96)
+          );
         }
       }
       for (let i = 0; i < nyB; i++) {
