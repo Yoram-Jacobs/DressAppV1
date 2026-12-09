@@ -98,6 +98,18 @@ export function ScrollRestoration() {
       if (mainContent) mainContent.scrollTop = mainY;
     };
 
+    const isCameraFabNavigation =
+      location.pathname === '/closet/add' &&
+      (new URLSearchParams(location.search).get('source') === 'camera' ||
+        Boolean(location.state?.fromCameraFab));
+
+    // Green camera FAB intentionally lands directly on the AddItem upload section instead of top of page
+    if (isCameraFabNavigation) {
+      isInitialMountRef.current = false;
+      prevKeyRef.current = location.key;
+      return undefined;
+    }
+
     // Always start at the top on page refresh or initial session mount
     if (isInitialMountRef.current) {
       isInitialMountRef.current = false;
@@ -154,7 +166,7 @@ export function ScrollRestoration() {
 
     prevKeyRef.current = location.key;
     return () => cancelAnimationFrame(rAF);
-  }, [location.pathname, location.search, location.hash, location.key]);
+  }, [location.pathname, location.search, location.hash, location.key, location.state?.fromCameraFab]);
 
   return null;
 }

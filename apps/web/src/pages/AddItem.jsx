@@ -1748,6 +1748,9 @@ export default function AddItem() {
   };
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
+  const captureSectionRef = useRef(null);
+  const uploadDropzoneRef = useRef(null);
+  const [captureTab, setCaptureTab] = useState("upload");
   // Patch 12 (May 2026) — analyzeCard in-flight guard. The user reported
   // a single upload producing two `/analyze` passes 90 s apart (saving
   // 8 items where 4 were expected). The exact trigger was elusive
@@ -1759,7 +1762,6 @@ export default function AddItem() {
   // duplicate invocation. Cleared in the ``finally`` block.
   const analyzeInFlight = useRef(new Set());
 
-  const pickFiles = () => fileInputRef.current?.click();
   const openCamera = () => cameraInputRef.current?.click();
   const openScanner = () => setScanOpen(true);
 
@@ -1871,15 +1873,60 @@ export default function AddItem() {
 
   const sourceParam = searchParams.get("source");
 
-  // Hydrate from a DPP scan or auto-open the multi-select media picker when navigated with ?source=camera
+  const scrollToUploadControls = () => {
+    if (typeof window === "undefined") return;
+    const sectionEl = captureSectionRef.current;
+    const dropzoneEl = uploadDropzoneRef.current;
+    const targetEl = sectionEl || dropzoneEl;
+    if (!targetEl) return;
+
+    const mainEl = document.getElementById("main-content");
+    const usesMainScroller = Boolean(mainEl && mainEl.scrollHeight > mainEl.clientHeight + 2);
+    const currentScrollY = usesMainScroller
+      ? mainEl.scrollTop
+      : (window.scrollY || window.pageYOffset || document.documentElement?.scrollTop || 0);
+    const viewportH = usesMainScroller ? mainEl.clientHeight : window.innerHeight;
+    const scrollerTop = usesMainScroller ? mainEl.getBoundingClientRect().top : 0;
+
+    // Leave clearance under the sticky top navbar, and ensure the upload buttons clear the bottom nav bar
+    const topNavOffset = 72;
+    const bottomNavClearance = 108;
+    const targetTopInDoc = currentScrollY + (targetEl.getBoundingClientRect().top - scrollerTop);
+    let targetY = Math.max(0, targetTopInDoc - topNavOffset);
+
+    if (dropzoneEl) {
+      const dropBottomInDoc = currentScrollY + (dropzoneEl.getBoundingClientRect().bottom - scrollerTop);
+      const minYForButtons = dropBottomInDoc - (viewportH - bottomNavClearance);
+      if (minYForButtons > targetY) {
+        targetY = minYForButtons;
+      }
+    }
+
+    const prefersReduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const behavior = prefersReduced ? "auto" : "smooth";
+
+    if (usesMainScroller) {
+      mainEl.scrollTo({ top: targetY, behavior });
+    } else {
+      window.scrollTo({ top: targetY, behavior });
+    }
+  };
+
+  // Hydrate from a DPP scan or scroll straight to the upload controls when navigated via bottom camera FAB (?source=camera)
   useEffect(() => {
     if (sourceParam === "camera") {
-      searchParams.delete("source");
-      setSearchParams(searchParams, { replace: true });
-      const timer = setTimeout(() => {
-        pickFiles();
-      }, 150);
-      return () => clearTimeout(timer);
+      setCaptureTab("upload");
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("source");
+      setSearchParams(nextParams, { replace: true, state: { fromCameraFab: true } });
+      const rafId = requestAnimationFrame(() => scrollToUploadControls());
+      const timer = setTimeout(() => scrollToUploadControls(), 120);
+      return () => {
+        cancelAnimationFrame(rafId);
+        clearTimeout(timer);
+      };
     }
     if (sourceParam !== "dpp") return undefined;
     let raw = null;
@@ -1890,8 +1937,9 @@ export default function AddItem() {
       /* ignore */
     }
     // Always clear the query string so a browser refresh doesn't replay.
-    searchParams.delete("source");
-    setSearchParams(searchParams, { replace: true });
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("source");
+    setSearchParams(nextParams, { replace: true });
     if (!raw) return undefined;
     let parsed = null;
     try {
@@ -4933,7 +4981,9 @@ export default function AddItem() {
           </div>
         </div>
       </PageHeroBanner>
-      <section className="w-full overflow-hidden bg-[var(--accent-beige)] px-[40px] py-[80px] max-[991px]:px-[15px] max-[991px]:py-[30px]
+      <section
+        ref={captureSectionRef}
+        className="w-full overflow-hidden bg-[var(--accent-beige)] px-[40px] py-[80px] max-[991px]:px-[15px] max-[991px]:py-[30px]
             max-[767px]:px-[15px] max-[767px]:py-[30px]
             max-[480px]:px-[15px] max-[480px]:py-[30px]">
         {/* go-back-button */}
@@ -5465,7 +5515,7 @@ export default function AddItem() {
               </div>
             </div>
           ) : cards.length === 0 ? (
-            <Tabs defaultValue="upload" className="w-full">
+            <Tabs value={captureTab} onValueChange={setCaptureTab} className="w-full">
               <div className="flex w-full justify-center">
                 <TabsList className="inline-flex mb-10 items-center gap-1 rounded-full bg-white p-[5px]">
                   <TabsTrigger
@@ -5505,6 +5555,7 @@ export default function AddItem() {
                 className="mt-0 focus-visible:ring-0 focus-visible:ring-offset-0"
               >
                 <div
+                  ref={uploadDropzoneRef}
                   className="w-full border-2 border-dashed border-border rounded-[12px] p-10 max-[480px]:p-5 bg-white flex flex-col items-center text-center cursor-pointer hover:bg-card/85 transition-colors"
                   data-testid="add-item-dropzone"
                   onClick={pickFilesWithMemory}
