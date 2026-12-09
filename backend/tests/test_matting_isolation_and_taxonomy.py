@@ -167,3 +167,69 @@ def test_wearable_taxonomy_rescues_gloves_and_rejects_bottles():
     assert _has_non_clothing_object("water bottle") is True
     assert _rescue_misflagged_wearable(bottle_doc, language="en") is False
     assert bottle_doc["is_clothing"] is False
+
+
+def test_strip_hanger_hook_preserves_headwear_and_offcenter_loop():
+    """Verify off-center hat hanging loops and headwear items are not clipped by strip_hanger_hook."""
+    arr = np.zeros((300, 300, 4), dtype=np.uint8)
+    # Hat body: x=50..250, y=90..260 (bbox_w=200 -> center 35%..65% is x=120..180)
+    arr[90:260, 50:250] = [190, 175, 155, 255]
+    # Off-center hanging loop on left crown: x=75..85, y=45..90
+    arr[45:90, 75:85] = [180, 165, 145, 255]
+
+    im = Image.fromarray(arr, "RGBA")
+
+    out_default = np.array(strip_hanger_hook(im))
+    assert (out_default[50:88, 75:85, 3] == 255).all(), "Off-center hanging loop must be preserved"
+
+    out_headwear = np.array(strip_hanger_hook(im, category="headwear"))
+    assert (out_headwear[50:88, 75:85, 3] == 255).all(), "Headwear category must bypass strip_hanger_hook"
+
+
+def test_apply_alpha_intersection_preserves_hat_top_crown_strap():
+    """Verify vertical dark-taupe crown straps and wide tops are preserved on single items."""
+    H, W = 200, 200
+    arr = np.zeros((H, W, 4), dtype=np.uint8)
+    # Wide crown / top strap extending above SegFormer's coarse apex (rows 20..40, cols 60..140)
+    arr[20:170, 45:155] = [210, 195, 175, 255]
+    # Vertical dark-taupe crown strap inside upper zone (rows 45..70, cols 95..105)
+    arr[45:70, 95:105] = [68, 59, 50, 255]
+
+    buf = io.BytesIO()
+    Image.fromarray(arr, "RGBA").save(buf, format="PNG")
+    matted_bytes = buf.getvalue()
+
+    # SegFormer misclassified back view as dress with coarse apex at y=42 and low confidence on strap
+    seg_mask = np.zeros((H, W), dtype=np.uint8)
+    seg_mask[42:170, 45:155] = 220
+    seg_mask[42:75, 92:108] = 50
+
+    res = apply_alpha_intersection(
+        matted_bytes,
+        seg_mask,
+        category="dress",
+        label="dress",
+        is_single_item=True,
+    )
+    assert res is not None
+    out_alpha = np.array(Image.open(io.BytesIO(res)).convert("RGBA"))[:, :, 3]
+    assert (out_alpha[22:38, 65:135] == 255).all(), "Wide crown above coarse apex must be preserved"
+    assert (out_alpha[48:68, 97:103] == 255).all(), "Vertical dark-taupe strap must not be excised as wood hanger"
+
+
+def test_detect_human_presence_rejects_overlapping_single_item_split():
+    """Verify _detect_human_presence does not treat a single item split into overlapping top+shorts as a human."""
+    from app.services.vision.geometry import _detect_human_presence
+
+    overlapping_hat_split = [
+        {"category": "top", "label": "Upper-clothes", "bbox": [120, 150, 860, 840]},
+        {"category": "bottom", "label": "Pants", "bbox": [140, 160, 880, 830]},
+    ]
+    assert _detect_human_presence(overlapping_hat_split) is False
+
+    real_outfit_stack = [
+        {"category": "top", "label": "Upper-clothes", "bbox": [120, 300, 480, 700]},
+        {"category": "bottom", "label": "Pants", "bbox": [460, 310, 900, 690]},
+    ]
+    assert _detect_human_presence(real_outfit_stack) is True
+

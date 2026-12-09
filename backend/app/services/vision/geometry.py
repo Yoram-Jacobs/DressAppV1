@@ -268,12 +268,19 @@ def _detect_human_presence(items: list[dict[str, Any]]) -> bool:
 
     if tops and bottoms:
         min_top_y = min(d["bbox"][0] for d in tops)
+        max_top_y = max(d["bbox"][2] for d in tops)
         min_bot_y = min(d["bbox"][0] for d in bottoms)
         max_bot_y = max(d["bbox"][2] for d in bottoms)
         top_cx = (min(d["bbox"][1] for d in tops) + max(d["bbox"][3] for d in tops)) / 2.0
         bot_cx = (min(d["bbox"][1] for d in bottoms) + max(d["bbox"][3] for d in bottoms)) / 2.0
         if min_top_y < min_bot_y and (max_bot_y - min_top_y) >= 250 and abs(top_cx - bot_cx) <= 250:
-            return True
+            if shoes:
+                return True
+            y_ov = max(0, min(max_top_y, max_bot_y) - max(min_top_y, min_bot_y))
+            min_seg_h = max(1, min(max_top_y - min_top_y, max_bot_y - min_bot_y))
+            top_h = max(1, max_top_y - min_top_y)
+            if (y_ov / float(min_seg_h)) < 0.55 and min_bot_y >= min_top_y + int(0.18 * top_h):
+                return True
     if tops and shoes:
         # Tops without bottoms and shoes separated by empty air is a rack with shoes on floor,
         # unless a long dress/jumpsuit spans down towards footwear along the body column

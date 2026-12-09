@@ -1625,6 +1625,13 @@ async def parse_garments(
                         and (x_ov / float(min(uw, bw))) >= 0.35
                         and ((by2 - uy1) >= int(0.25 * H) or (max_lower_y2 - uy1) >= int(0.40 * H))
                     ):
+                        if not raw_shoe_bbs:
+                            y_ov = max(0, min(uy2, by2) - max(uy1, by1))
+                            min_seg_h = max(1, min(uy2 - uy1, by2 - by1))
+                            u_h = max(1, uy2 - uy1)
+                            # Without shoes, require genuine vertical separation (not two overlapping masks on one item)
+                            if (y_ov / float(min_seg_h)) >= 0.55 or by1 < uy1 + int(0.18 * u_h):
+                                continue
                         has_anatomical_outfit_stack = True
                         break
                 if has_anatomical_outfit_stack:
@@ -1642,11 +1649,13 @@ async def parse_garments(
             b = arr[:, :, 2].astype(float)
             cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
             cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
+            luma = 0.299 * r + 0.587 * g + 0.114 * b
             is_skin = (
                 (cr >= 133.0) & (cr <= 173.0) &
                 (cb >= 77.0) & (cb <= 127.0) &
                 (r > g) & (g > b) &
-                ((r - g) >= 12.0)
+                ((r - g) >= 12.0) &
+                (r >= 75.0) & (g >= 40.0) & (b >= 20.0) & (luma >= 60.0)
             )
             garment_occupied = class_mask > 0
             skin_outside_garments = is_skin & (~garment_occupied)
@@ -2647,11 +2656,13 @@ def apply_alpha_intersection(
             b = arr[:, :, 2].astype(float)
             cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
             cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
+            luma = 0.299 * r + 0.587 * g + 0.114 * b
             is_skin = (
                 (cr >= 133.0) & (cr <= 173.0) &
                 (cb >= 77.0) & (cb <= 127.0) &
                 (r > g) & (g > b) &
                 ((r - g) >= 12.0) &
+                (r >= 75.0) & (g >= 40.0) & (b >= 20.0) & (luma >= 60.0) &
                 (new_alpha > 30)
             )
             skin_protect = garment_protect
@@ -2726,11 +2737,11 @@ def apply_alpha_intersection(
             if len(garment_pts[0]) > 0:
                 ys, xs = garment_pts
                 apex_y = int(ys.min())
-                # Anything above the garment apex is strictly head / neck / background / hanger hook
-                if apex_y > 2:
-                    new_alpha[:max(0, apex_y - 2), :] = 0
 
                 if not is_single_item:
+                    # Anything above the garment apex on multi-item / human wearer is head / neck / hanger hook
+                    if apex_y > 2:
+                        new_alpha[:max(0, apex_y - 2), :] = 0
                     # Column-wise contour trimming along the central neckline/collar notch for human wearers
                     col_min_y = np.full(Wc, Hc, dtype=int)
                     np.minimum.at(col_min_y, xs, ys)
@@ -2760,8 +2771,26 @@ def apply_alpha_intersection(
                         )
                 else:
                     # Single items (flat lay or hanger): NO human throat/neck exists!
-                    # Excise narrow wooden/plastic hanger struts inside the upper collar opening
-                    # without cutting large rectangular regions out of dark garment fabric.
+                    # Preserve wide garment tops (hat crowns/straps, two-tone yokes) above SegFormer's coarse apex_y,
+                    # and only strip narrow centered hanger hooks above apex_y.
+                    if apex_y > 2:
+                        solid_fg = new_alpha >= 32
+                        if solid_fg.any():
+                            fg_xs = np.where(solid_fg)[1]
+                            fg_x_min, fg_x_max = int(fg_xs.min()), int(fg_xs.max())
+                            fg_bbox_w = max(1, fg_x_max - fg_x_min + 1)
+                            narrow_hook_w = min(35, max(15, int(Wc * 0.08)))
+                            for hy in range(0, max(0, apex_y - 2)):
+                                hxs = np.where(solid_fg[hy, :])[0]
+                                if len(hxs) == 0:
+                                    continue
+                                hw = int(hxs[-1] - hxs[0] + 1)
+                                hxc = float(hxs[-1] + hxs[0]) / 2.0
+                                if hw <= narrow_hook_w and (fg_x_min + 0.35 * fg_bbox_w) <= hxc <= (fg_x_min + 0.65 * fg_bbox_w):
+                                    new_alpha[hy, max(0, int(hxs[0]) - 2):min(Wc, int(hxs[-1]) + 3)] = 0
+
+                    # Excise narrow horizontal wooden/plastic hanger crossbars inside the upper collar opening
+                    # without cutting vertical straps or dark-taupe garment fabric.
                     g_h_span = max(1, int(ys.max()) - apex_y + 1)
                     max_neck_dip = min(Hc - 1, apex_y + max(12, int(0.14 * g_h_span)))
                     neck_cols = np.zeros(Wc, dtype=bool)
@@ -2771,22 +2800,35 @@ def apply_alpha_intersection(
                     r = arr[:, :, 0].astype(float)
                     g = arr[:, :, 1].astype(float)
                     b = arr[:, :, 2].astype(float)
-                    # Wood chrominance: warm brownish tones (r > g > b) with darker luminance
+                    # Wood chrominance: warm brownish tones, excluding dark-taupe fabric (e.g. RGB ~ 68,59,50)
                     is_wood = (
                         (r > g) & (g > b) &
-                        (r < 175.0) & (g < 145.0) & (b < 120.0) &
-                        ((r - b) >= 16.0)
+                        (r >= 100.0) & (r < 185.0) &
+                        (g >= 65.0) & (g < 150.0) &
+                        (b >= 30.0) & (b < 115.0) &
+                        ((r - b) >= 22.0)
                     )
                     # Dark plastic/wire: very low luminance
-                    is_dark_hanger = (r < 55.0) & (g < 55.0) & (b < 55.0)
+                    is_dark_hanger = (r < 45.0) & (g < 45.0) & (b < 45.0)
                     is_hanger_material = is_wood | is_dark_hanger
 
-                    # Only excise confirmed hanger material where SegFormer has low confidence,
-                    # and limit to <= 4% of foreground area so dark fabric is never bitten out.
-                    hanger_to_remove = in_neck_zone & is_hanger_material & (mask_resized < 80)
-                    fg_cnt = max(1, int((new_alpha >= 32).sum()))
-                    if hanger_to_remove.any() and int(hanger_to_remove.sum()) <= int(0.04 * fg_cnt):
-                        new_alpha = np.where(hanger_to_remove, np.uint8(0), new_alpha)
+                    # Only excise confirmed horizontal crossbar components where SegFormer has low confidence,
+                    # and limit to <= 4% of foreground area so dark fabric or vertical straps are never bitten out.
+                    raw_hanger = in_neck_zone & is_hanger_material & (mask_resized < 80) & (new_alpha >= 32)
+                    if raw_hanger.any():
+                        from scipy import ndimage as _ndi
+                        h_lbl, h_num = _ndi.label(raw_hanger)
+                        hanger_to_remove = np.zeros_like(raw_hanger, dtype=bool)
+                        for h_idx in range(1, h_num + 1):
+                            c_mask = h_lbl == h_idx
+                            c_ys, c_xs = np.where(c_mask)
+                            comp_h = int(c_ys.max() - c_ys.min() + 1)
+                            comp_w = int(c_xs.max() - c_xs.min() + 1)
+                            if comp_w >= comp_h * 1.1 and comp_w >= 8:
+                                hanger_to_remove |= c_mask
+                        fg_cnt = max(1, int((new_alpha >= 32).sum()))
+                        if hanger_to_remove.any() and int(hanger_to_remove.sum()) <= int(0.04 * fg_cnt):
+                            new_alpha = np.where(hanger_to_remove, np.uint8(0), new_alpha)
         except Exception as _neck_exc:
             logger.debug("apply_alpha_intersection collar neck trim: %s", _neck_exc)
 

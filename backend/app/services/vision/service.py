@@ -1429,7 +1429,18 @@ class GarmentVisionService:
                 "already-cropped matte: starting rembg on %d-byte image",
                 len(image_bytes),
             )
-            result = await background_matting.matte_crop(image_bytes)
+            primary_cat: str | None = None
+            if detections:
+                best_det_for_cat = max(
+                    detections,
+                    key=lambda d: (
+                        max(0, d.get("bbox", [0, 0, 0, 0])[2] - d.get("bbox", [0, 0, 0, 0])[0])
+                        * max(0, d.get("bbox", [0, 0, 0, 0])[3] - d.get("bbox", [0, 0, 0, 0])[1])
+                    ),
+                )
+                primary_cat = best_det_for_cat.get("category") or best_det_for_cat.get("kind")
+
+            result = await background_matting.matte_crop(image_bytes, category=primary_cat)
             dt = _t.time() - t0
             if result:
                 logger.info(
@@ -1452,15 +1463,17 @@ class GarmentVisionService:
                             if garment_top_y is not None:
                                 arr_chk = np.array(Image.open(io.BytesIO(res_b) if isinstance(res_b, (bytes, bytearray)) else res_b))
                                 solid_ys = np.where(arr_chk[:, :, 3] >= 32)[0]
-                                if len(solid_ys) > 0 and int(solid_ys.min()) > garment_top_y + 25:
+                                h_px = max(1, arr_chk.shape[0])
+                                garment_top_y_px = int((float(garment_top_y) / 1000.0) * h_px)
+                                if len(solid_ys) > 0 and int(solid_ys.min()) > garment_top_y_px + 25:
                                     should_strip_hook = False
                                     logger.info(
-                                        "already-cropped matte: rembg y_min=%d is below SegFormer top_y=%d (upper dropout), skipping strip_hanger_hook",
-                                        int(solid_ys.min()), garment_top_y,
+                                        "already-cropped matte: rembg y_min=%d is below SegFormer top_y_px=%d (upper dropout), skipping strip_hanger_hook",
+                                        int(solid_ys.min()), garment_top_y_px,
                                     )
 
                         if should_strip_hook:
-                            res_b = strip_hanger_hook(res_b)
+                            res_b = strip_hanger_hook(res_b, category=primary_cat)
                     except Exception as exc:
                         logger.debug("_whole_image_matte island filter failed: %s", exc)
 
@@ -1808,7 +1821,10 @@ class GarmentVisionService:
         matted_crops: list[tuple[dict[str, Any], bytes, str]] = []
         for det, cbytes, mime in raw_crops:
             try:
-                matted = await background_matting.matte_crop(cbytes)
+                matted = await background_matting.matte_crop(
+                    cbytes,
+                    category=det.get("category") or det.get("kind"),
+                )
             except Exception as exc:  # noqa: BLE001
                 logger.info(
                     "auto-matte failed for %s: %s — checking mask fallback",
@@ -2605,7 +2621,10 @@ class GarmentVisionService:
                 if mime != "image/png":
                     try:
                         from app.services import background_matting
-                        matted = await background_matting.matte_crop(cbytes)
+                        matted = await background_matting.matte_crop(
+                            cbytes,
+                            category=det.get("category") or det.get("kind"),
+                        )
                         if matted:
                             cbytes = matted
                             mime = "image/png"

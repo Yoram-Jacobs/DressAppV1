@@ -159,16 +159,31 @@ def drop_disconnected_islands(
     return cleaned
 
 
-def strip_hanger_hook(image_rgba: Image.Image | bytes) -> Image.Image | bytes:
+_NON_HANGER_CATEGORIES = {
+    "accessories", "accessory", "headwear", "hat", "footwear", "shoes",
+    "bag", "belt", "jewelry", "eyewear", "sunglasses", "socks", "underwear",
+}
+
+
+def _is_non_hanger_category(category: str | None) -> bool:
+    return bool(category and category.strip().lower() in _NON_HANGER_CATEGORIES)
+
+
+def strip_hanger_hook(
+    image_rgba: Image.Image | bytes,
+    category: str | None = None,
+) -> Image.Image | bytes:
     """Detect and zero-out thin hanger hooks and wire stalks above garment shoulders.
 
     Hanger hooks are typically vertical or arched metallic/plastic stalks located
-    at the top of the crop (top 40% of height), centered horizontally (x between 15%
-    and 85% of width), and narrow (< 45px or < 12% of crop width).
-    Once the garment shoulders / collar curve begins, row width expands dramatically
-    (> 2.5x the hook width, or > 20% of image width).
-    This function zeroes out any narrow hook stalk directly above the shoulder apex.
+    at the top of the crop (top 35% of height), centered horizontally within the
+    garment's own bounding box (35%..65%), and narrow (< 35px or < 5% of crop width).
+    Once the garment shoulders / collar curve begins, row width expands dramatically.
+    Non-hanger categories (headwear, footwear, bags, accessories, etc.) are skipped.
     """
+    if _is_non_hanger_category(category):
+        return image_rgba
+
     is_bytes = isinstance(image_rgba, (bytes, bytearray))
     if is_bytes:
         im = Image.open(io.BytesIO(image_rgba)).convert("RGBA")
@@ -184,6 +199,9 @@ def strip_hanger_hook(image_rgba: Image.Image | bytes) -> Image.Image | bytes:
     Hc, Wc = alpha.shape
     y_indices, x_indices = np.where(solid)
     y_min = int(y_indices.min())
+    x_min_box = int(x_indices.min())
+    x_max_box = int(x_indices.max())
+    bbox_w = max(1, x_max_box - x_min_box + 1)
 
     max_scan_y = min(Hc, y_min + int(Hc * 0.35))
     narrow_threshold = min(35, max(15, int(Wc * 0.05)))
@@ -200,7 +218,7 @@ def strip_hanger_hook(image_rgba: Image.Image | bytes) -> Image.Image | bytes:
         if w > narrow_threshold or w >= max(50, int(Wc * 0.10)):
             shoulder_y = y
             break
-        if 0.25 * Wc <= x_center <= 0.75 * Wc:
+        if (x_min_box + 0.35 * bbox_w) <= x_center <= (x_min_box + 0.65 * bbox_w):
             hook_rows_x.append((int(xs[0]), int(xs[-1])))
 
     # Must be a true vertical hook stalk (at least 8 rows tall, average width <= narrow_threshold)
@@ -235,6 +253,7 @@ def carve_studio_background_cavities(
     bg_brightness_min: float = 195.0,
     bg_saturation_max: float = 0.18,
     contrast_delta_min: float = 60.0,
+    category: str | None = None,
 ) -> Image.Image | bytes:
     """Detect and carve out studio background pockets in underarm/armpit gaps.
 
@@ -252,6 +271,9 @@ def carve_studio_background_cavities(
       6. Zeroes out the alpha of the carved gaps with gentle boundary anti-aliasing.
     """
     from scipy import ndimage
+
+    if _is_non_hanger_category(category):
+        return image_rgba
 
     is_bytes = isinstance(image_rgba, (bytes, bytearray))
     if is_bytes:
@@ -335,12 +357,21 @@ def carve_studio_background_cavities(
     # carving white regions risks punching holes into the folds, pleats, or flanks!
     white_ref = np.array([250.0, 250.0, 250.0])
     color_dist_to_white = float(np.linalg.norm(med_fab_color - white_ref))
-    if color_dist_to_white < 110.0 and med_fab_sat < 0.32 and med_fab_bright > 180.0:
+    all_solid_rgb = rgb[alpha >= 200]
+    if len(all_solid_rgb) > 0:
+        all_max = all_solid_rgb.max(axis=-1).astype(float)
+        all_min = all_solid_rgb.min(axis=-1).astype(float)
+        all_sat = (all_max - all_min) / np.maximum(all_max, 1.0)
+        light_low_sat_frac = float(((all_max > 175.0) & (all_sat < 0.32)).mean())
+    else:
+        light_low_sat_frac = 0.0
+    if (color_dist_to_white < 110.0 and med_fab_sat < 0.32 and med_fab_bright > 180.0) or light_low_sat_frac >= 0.25:
         logger.info(
-            "carve_studio_background_cavities: skipped carving for light/nude garment (dist_to_white=%.1f, sat=%.3f, bright=%.1f)",
+            "carve_studio_background_cavities: skipped carving for light/two-tone garment (dist_to_white=%.1f, sat=%.3f, bright=%.1f, light_frac=%.2f)",
             color_dist_to_white,
             med_fab_sat,
             med_fab_bright,
+            light_low_sat_frac,
         )
         return image_rgba
 
@@ -357,7 +388,7 @@ def carve_studio_background_cavities(
     dist_to_white = np.sqrt((r - 250.0)**2 + (g - 250.0)**2 + (b - 250.0)**2)
     # The candidate gap must have high contrast away from the garment's median fabric color
     dist_to_fabric = np.sqrt((r - med_fab_color[0])**2 + (g - med_fab_color[1])**2 + (b - med_fab_color[2])**2)
-    is_white_gap = (solid) & (bright >= bg_brightness_min) & (sat <= bg_saturation_max) & (dist_to_white < 75.0) & (dist_to_fabric >= contrast_delta_min)
+    is_white_gap = (solid) & (bright >= bg_brightness_min) & (sat <= bg_saturation_max) & (dist_to_white < 55.0) & (dist_to_fabric >= contrast_delta_min)
 
     # Spatial Restriction: Underarm / Armpit flank zones
     flank_mask = np.zeros((H, W), dtype=bool)
@@ -395,11 +426,14 @@ def carve_studio_background_cavities(
         if comp_h < 10 and comp_w < 10:
             continue
 
-        # Check lateral enclosure: is there fabric to the left AND to the right of this component?
-        # A true armpit gap is strictly bounded between a sleeve (outer) and torso (inner).
-        # Without sleeves on either side (e.g. strapless dress or sleeveless bodice), carving is rejected.
+        # Check lateral enclosure and sharp border contrast on BOTH sides:
+        # A true armpit gap is strictly bounded between a sleeve (outer) and torso (inner)
+        # with crisp contrast against adjacent fabric on both sides.
         enclosed_rows = 0
         tested_rows = 0
+        comp_rgb = rgb[comp_mask].astype(float)
+        comp_med_rgb = np.median(comp_rgb, axis=0) if len(comp_rgb) > 0 else np.array([250.0, 250.0, 250.0])
+        min_border_contrast = 0.85 * contrast_delta_min
         for cy in range(int(c_ys.min()), int(c_ys.max()) + 1, max(1, (int(c_ys.max()) - int(c_ys.min())) // 10)):
             row_xs = c_xs[c_ys == cy]
             if len(row_xs) == 0:
@@ -407,10 +441,15 @@ def carve_studio_background_cavities(
             tested_rows += 1
             left_x = int(row_xs.min())
             right_x = int(row_xs.max())
-            has_left_fabric = np.any((solid[cy, x_min:left_x]) & (~candidate_mask[cy, x_min:left_x]))
-            has_right_fabric = np.any((solid[cy, right_x:x_max]) & (~candidate_mask[cy, right_x:x_max]))
-            if has_left_fabric and has_right_fabric:
-                enclosed_rows += 1
+            left_cols = np.where((solid[cy, x_min:left_x]) & (~candidate_mask[cy, x_min:left_x]))[0]
+            right_cols = np.where((solid[cy, right_x:x_max]) & (~candidate_mask[cy, right_x:x_max]))[0]
+            if len(left_cols) > 0 and len(right_cols) > 0:
+                lx = x_min + int(left_cols[-1])
+                rx = right_x + int(right_cols[0])
+                l_delta = float(np.linalg.norm(rgb[cy, lx].astype(float) - comp_med_rgb))
+                r_delta = float(np.linalg.norm(rgb[cy, rx].astype(float) - comp_med_rgb))
+                if l_delta >= min_border_contrast and r_delta >= min_border_contrast:
+                    enclosed_rows += 1
 
         if tested_rows > 0 and (enclosed_rows / tested_rows) < 0.60:
             continue
@@ -440,7 +479,7 @@ def carve_studio_background_cavities(
     return cleaned
 
 
-def _rembg_remove(image_bytes: bytes) -> bytes | None:
+def _rembg_remove(image_bytes: bytes, category: str | None = None) -> bytes | None:
     """Blocking helper — call inside asyncio.to_thread.
 
     Pre-resize input to ``BACKGROUND_MATTING_MAX_EDGE`` px to keep rembg
@@ -528,9 +567,9 @@ def _rembg_remove(image_bytes: bytes) -> bytes | None:
                 alpha_full = alpha_small
             full_rgba = original.convert("RGBA")
             full_rgba.putalpha(alpha_full)
-            full_rgba = carve_studio_background_cavities(full_rgba)
+            full_rgba = carve_studio_background_cavities(full_rgba, category=category)
             full_rgba = drop_disconnected_islands(full_rgba, min_area_ratio=0.05)
-            full_rgba = strip_hanger_hook(full_rgba)
+            full_rgba = strip_hanger_hook(full_rgba, category=category)
             buf = io.BytesIO()
             full_rgba.save(buf, format="PNG", optimize=True)
             out = buf.getvalue()
@@ -649,7 +688,10 @@ async def _faithfulness_ok(original: bytes, matted: bytes) -> bool:
         return True
 
 
-async def remove_background(image_bytes: bytes) -> dict[str, Any]:
+async def remove_background(
+    image_bytes: bytes,
+    category: str | None = None,
+) -> dict[str, Any]:
     """Return `{image_png, provider, faithful}`.
 
     * `image_png` is transparent-background PNG bytes, or `None` if all
@@ -668,7 +710,7 @@ async def remove_background(image_bytes: bytes) -> dict[str, Any]:
 
     if not matted:
         t0 = time.time()
-        matted = await asyncio.to_thread(_rembg_remove, image_bytes)
+        matted = await asyncio.to_thread(_rembg_remove, image_bytes, category)
         provider_activity.record(
             "background_matting",
             ok=matted is not None,
@@ -692,7 +734,10 @@ async def remove_background(image_bytes: bytes) -> dict[str, Any]:
     }
 
 
-async def matte_crop(image_bytes: bytes) -> bytes | None:
+async def matte_crop(
+    image_bytes: bytes,
+    category: str | None = None,
+) -> bytes | None:
     """Lightweight variant used by the multi-item analyzer.
 
     Runs the same rembg pipeline but SKIPS the CLIP faithfulness guard
@@ -707,7 +752,7 @@ async def matte_crop(image_bytes: bytes) -> bytes | None:
         if remote:
             return remote
     try:
-        return await asyncio.to_thread(_rembg_remove, image_bytes)
+        return await asyncio.to_thread(_rembg_remove, image_bytes, category)
     except Exception as exc:  # noqa: BLE001
         logger.info("matte_crop failed: %s", exc)
         return None

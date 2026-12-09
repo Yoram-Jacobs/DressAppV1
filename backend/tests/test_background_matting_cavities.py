@@ -93,3 +93,32 @@ def test_carve_studio_background_cavities_nude_strapless_dress():
     # Flanks and highlights must remain 100% intact without any holes
     assert np.all(out_arr[80:460, 100:250, 3] == 255), "Nude strapless dress fabric must not be carved"
 
+
+def test_carve_studio_background_cavities_two_tone_hat_preserved():
+    """Verify two-tone hats (dark center band + light beige flaps) are never perforated."""
+    arr = np.zeros((400, 400, 4), dtype=np.uint8)
+    arr[:, :, :3] = [245, 245, 245]  # Studio white backdrop
+
+    # Hat silhouette: beige outer flaps [212, 200, 185] with shaded seam [165, 155, 142]
+    arr[100:320, 60:340, :3] = [212, 200, 185]
+    arr[100:320, 60:340, 3] = 255
+
+    # Central dark mesh band pulls core median dark [35, 35, 38]
+    arr[140:270, 140:260, :3] = [35, 35, 38]
+    arr[140:270, 140:260, 3] = 255
+
+    # Bright lit beige panel on left flap bounded by shaded seam [170, 160, 145]
+    arr[160:240, 75:130, :3] = [170, 160, 145]
+    arr[168:232, 83:122, :3] = [234, 230, 224]
+
+    im = Image.fromarray(arr, "RGBA")
+
+    # Even without category hint, two-tone light-panel guard + border contrast must protect the flap
+    out_no_cat = np.array(carve_studio_background_cavities(im))
+    assert np.all(out_no_cat[168:232, 83:122, 3] == 255), "Lit beige hat flap must not be carved"
+
+    # With headwear category, carving is skipped altogether
+    out_hat = np.array(carve_studio_background_cavities(im, category="headwear"))
+    assert np.all(out_hat[100:320, 60:340, 3] == 255), "Headwear must skip studio cavity carving"
+
+
