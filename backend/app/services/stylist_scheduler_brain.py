@@ -856,20 +856,24 @@ def matches_season_func(item: dict, target_season: str | None) -> bool:
             
     return False
 
+def _norm_tag_token(val: str) -> str:
+    return val.strip().lower().replace("\u05f3", "'").replace("\u2019", "'").replace("\u2018", "'")
+
+
 def _item_has_any_tag(item: dict, target_tags: list[str]) -> bool:
     if not target_tags:
         return True
-    it_tags = [str(t).lower().strip() for t in (item.get("tags") or []) if t]
-    it_custom = [str(t).lower().strip() for t in (item.get("custom_tags") or []) if t]
-    it_cultural = [str(t).lower().strip() for t in (item.get("cultural_tags") or []) if t]
+    it_tags = [_norm_tag_token(str(t)) for t in (item.get("tags") or []) if t]
+    it_custom = [_norm_tag_token(str(t)) for t in (item.get("custom_tags") or []) if t]
+    it_cultural = [_norm_tag_token(str(t)) for t in (item.get("cultural_tags") or []) if t]
     combined = it_tags + it_custom + it_cultural
     for tgt in target_tags:
-        tgt_clean = tgt.strip().lower()
+        tgt_clean = _norm_tag_token(tgt)
         if not tgt_clean:
             continue
         if any(tgt_clean == t or tgt_clean in t or t in tgt_clean for t in combined):
             return True
-        tgt_syns = SYNONYMS.get(tgt_clean, [])
+        tgt_syns = [_norm_tag_token(s) for s in SYNONYMS.get(tgt_clean, [])]
         if any(s in combined for s in tgt_syns):
             return True
     return False
@@ -1832,6 +1836,7 @@ def _ensure_complete_outfit(
         is_headwear,
         is_heavy_coat_garment,
         is_midlayer_outerwear,
+        is_non_warm_headwear,
         is_protective_sleeved_outerwear,
         is_rain_appropriate_outerwear,
         is_rainy_weather,
@@ -2043,6 +2048,14 @@ def _ensure_complete_outfit(
     # Seasonal headwear guardrail: prefer warm hats in cold/rain, drop warm hats on hot summer days
     if thermal_assessment is not None:
         if needs_warm_headwear(thermal_assessment, is_rain=is_rain):
+            base_for_hat = [
+                it for it in sanitized_items
+                if not (
+                    it.get("role") in ("accessory", "headwear")
+                    and raw_by_id.get(it.get("closet_item_id"))
+                    and is_non_warm_headwear(raw_by_id[it["closet_item_id"]])
+                )
+            ]
             warm_cands = [
                 c for c in closet_by_role.get("accessory", [])
                 if c.get("id") and c["id"] not in seen_ids
@@ -2054,13 +2067,23 @@ def _ensure_complete_outfit(
                     respect_occupation=respect_occupation,
                     suit_group_ids=suit_group_ids,
                 ) > -50
+                and not (user_description and violates_description_pairing(base_for_hat + [c], user_description, raw_by_id))
             ]
+            has_patterned_piece = any(
+                str((raw_by_id.get(it.get("closet_item_id")) or {}).get("pattern") or it.get("pattern") or "").lower().strip()
+                not in ("", "solid", "none")
+                for it in base_for_hat
+            )
+            if has_patterned_piece and warm_cands:
+                warm_cands.sort(
+                    key=lambda c: 0 if str(c.get("pattern") or "").lower().strip() in ("", "solid", "none") else 1
+                )
             replaced_cap = False
             rebuilt_items: list[dict[str, Any]] = []
             for it in sanitized_items:
                 if not replaced_cap and it.get("role") in ("accessory", "headwear") and warm_cands:
                     acc_doc = raw_by_id.get(it.get("closet_item_id"))
-                    if acc_doc and is_summer_headwear(acc_doc):
+                    if acc_doc and is_non_warm_headwear(acc_doc):
                         seen_ids.discard(acc_doc["id"])
                         chosen_warm = warm_cands[0]
                         seen_ids.add(chosen_warm["id"])
@@ -2081,7 +2104,7 @@ def _ensure_complete_outfit(
                 kept_items: list[dict[str, Any]] = []
                 for it in sanitized_items:
                     acc_doc = raw_by_id.get(it.get("closet_item_id"))
-                    if it.get("role") in ("accessory", "headwear") and acc_doc and is_summer_headwear(acc_doc):
+                    if it.get("role") in ("accessory", "headwear") and acc_doc and is_non_warm_headwear(acc_doc):
                         seen_ids.discard(acc_doc["id"])
                         items_mutated = True
                         continue
@@ -2774,9 +2797,17 @@ async def generate_scheduled_proposals(
                             c_role == "outerwear"
                             and needs_outer_shell(guard_assess, is_rain=guard_rain)
                             and is_weather_shell_outerwear(c_item)
-                            and not any(is_weather_shell_outerwear(x) for x in cat_tagged)
                         ):
-                            continue
+                            if _description_forbids_dress_code_mixing(user_description):
+                                c_dc = _canonical_dress_code(c_item)
+                                has_matching_tagged_shell = any(
+                                    is_weather_shell_outerwear(x) and (not c_dc or _canonical_dress_code(x) == c_dc)
+                                    for x in cat_tagged
+                                )
+                            else:
+                                has_matching_tagged_shell = any(is_weather_shell_outerwear(x) for x in cat_tagged)
+                            if not has_matching_tagged_shell:
+                                continue
                         if (
                             c_role == "accessory"
                             and is_warm_headwear(c_item)

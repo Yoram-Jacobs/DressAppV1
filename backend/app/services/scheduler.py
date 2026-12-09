@@ -195,6 +195,7 @@ def _generate_fallback_advice(
         augment_tagged_outerwear_for_weather,
         augment_tagged_tops_for_layering,
         is_heavy_coat_garment,
+        is_non_warm_headwear,
         is_rainy_weather,
         is_sleeveless_garment,
         is_sleeveless_or_short_tee,
@@ -478,7 +479,7 @@ def _generate_fallback_advice(
                     a for a in accessories
                     if a.get("id") not in used_ids
                     and (not is_formal_tie(a) or top_is_formal)
-                    and not (want_warm_hat and is_summer_headwear(a))
+                    and not (want_warm_hat and is_non_warm_headwear(a))
                 ]
                 chosen_acc = outfit_accs[0] if outfit_accs else None
 
@@ -607,7 +608,7 @@ def _generate_fallback_advice(
                 a for a in accessories
                 if a.get("id") not in used_ids
                 and (not is_formal_tie(a) or dress_is_formal)
-                and not (want_warm_hat and is_summer_headwear(a))
+                and not (want_warm_hat and is_non_warm_headwear(a))
             ]
             chosen_acc = outfit_accs[0] if outfit_accs else None
 

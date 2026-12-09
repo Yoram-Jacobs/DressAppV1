@@ -34,9 +34,11 @@ _SUNNY_KEYWORDS = (
 
 _HEAVY_COAT_KEYWORDS = (
     "puffer", "parka", "overcoat", "wool coat", "down coat", "down jacket",
-    "heavy coat", "winter coat", "shearling", "fur coat", "trench coat",
+    "heavy coat", "winter coat", "winter jacket", "thermal jacket", "insulated jacket",
+    "tactical jacket", "ski jacket", "snow jacket",
+    "shearling", "fur coat", "trench coat",
     "peacoat", "duffle coat", "anorak",
-    "מעיל פוך", "מעיל צמר", "מעיל חורף", "מעיל כבד", "פארקה",
+    "מעיל פוך", "מעיל צמר", "מעיל חורף", "מעיל כבד", "מעיל תרמי", "ג'קט חורף", "ז'קט חורף", "פארקה",
     "معطف شتوي", "معطف صوف", "معطف ثقيل",
     "abrigo de invierno", "abrigo de lana", "plumífero",
     "manteau d'hiver", "manteau en laine", "doudoune",
@@ -632,20 +634,22 @@ _WARM_HEADWEAR_KEYWORDS = (
 
 _HEADWEAR_RE = re.compile(
     r"\b(?:hat|hats|cap|caps|beanie|beanies|headwear|toque|tuque|balaclava|visor|snapback|fedora|beret"
+    r"|bandana|bandanas|headscarf|kerchief|durag|do-rag|boonie|legionnaire"
     r"|gorro|gorros|gorra|gorras|sombrero|sombreros|bonnet|bonnets|casquette|casquettes|chapeau|chapeaux"
     r"|[\wäöüß]*mützen?|[\wäöüß]*kappen?|hut|hüte|sonnenhut|strohhut|cappello|cappelli|berretto|berretti|cappellino|cappellini"
     r"|boné|bonés|touca|toucas|chapéu|chapéus|[\w]*muts(?:en)?|petje|baseballpet|(?<!recycled )pet|hoed|hoeden"
     r"|шапка|шапки|кепка|кепки|бейсболка|бейсболки|шляпа|шляпы|панама|бини|ушанка)\b"
-    r"|כובע|ביני|מצחיי?ה|قبعة|كاب|بيني|帽|帽子|キャップ|ハット|ニット帽|ビーニー|टोपी|कैप",
+    r"|כובע|כובע טיולים|כובע לגיונר|כובע טמבל|ביני|בנדנה|מצחיי?ה|قبعة|كاب|بيني|帽|帽子|キャップ|ハット|ニット帽|ビーニー|टोपी|कैप",
     re.IGNORECASE,
 )
 
 _SUMMER_HEADWEAR_RE = re.compile(
     r"\b(?:baseball|snapback|trucker|visor|sun ?hat|straw hat|panama|bucket hat|cap|caps"
+    r"|bandana|bandanas|headscarf|kerchief|durag|do-rag|boonie|safari hat|hiking hat|legionnaire|sun-protection|sun protection"
     r"|gorra(?: de béisbol| de beisbol)?|sombrero de sol|casquette|chapeau de soleil|chapeau de paille"
     r"|baseballkappe|basecap|sonnenhut|schildmütze|cappellino|cappello di paglia"
     r"|boné|chapéu de sol|baseballpet|zonnehoed|бейсболка|кепка|панама)\b"
-    r"|מצחיי?ה|כובע שמש|כובע קש|كاب|قبعة بيسبول|قبعة شمس"
+    r"|מצחיי?ה|כובע שמש|כובע קש|כובע טיולים|הגנה משמש|כובע לגיונר|כובע טמבל|בנדנה|كاب|قبعة بيسبول|قبعة شمس"
     r"|棒球帽|鸭舌帽|遮阳帽|草帽|ベースボールキャップ|キャップ|サンバイザー|麦わら帽子|बेसबॉल कैप|धूप की टोपी",
     re.IGNORECASE,
 )
@@ -664,6 +668,11 @@ def is_warm_headwear(item: dict[str, Any]) -> bool:
 def is_summer_headwear(item: dict[str, Any]) -> bool:
     """Return True for warm-weather caps/hats (baseball cap, snapback, sun hat, visor)."""
     return is_headwear(item) and not is_warm_headwear(item) and bool(_SUMMER_HEADWEAR_RE.search(_garment_blob(item)))
+
+
+def is_non_warm_headwear(item: dict[str, Any]) -> bool:
+    """Return True for any headwear that does not insulate in cold weather (caps, bandanas, sun/hiking hats, mesh hats)."""
+    return is_headwear(item) and not is_warm_headwear(item)
 
 
 def needs_warm_headwear(assessment: ThermalAssessment | None, *, is_rain: bool = False) -> bool:
@@ -692,6 +701,20 @@ def needs_outer_shell(assessment: ThermalAssessment | None, *, is_rain: bool) ->
     return assessment is not None and (is_rain or assessment.band == "cold_full")
 
 
+def _is_slim_outer_fit(item: dict[str, Any]) -> bool:
+    fit_val = str(item.get("fit") or "").lower().strip()
+    if fit_val in ("slim", "tight", "fitted", "skinny"):
+        return True
+    return "slim fit" in _garment_blob(item)
+
+
+def _is_winter_season_item(item: dict[str, Any]) -> bool:
+    seasons = item.get("season") if item.get("season") is not None else item.get("seasons")
+    if isinstance(seasons, str):
+        seasons = [seasons]
+    return "winter" in [str(s).lower().strip() for s in (seasons or [])]
+
+
 def pick_complementary_layer(
     existing_outerwear: list[dict[str, Any]],
     top_doc: dict[str, Any] | None,
@@ -718,8 +741,9 @@ def pick_complementary_layer(
                 shells = light
         shells.sort(
             key=lambda c: (
+                1 if _is_slim_outer_fit(c) else 0,
                 0 if (is_rain and is_rain_appropriate_outerwear(c)) else 1,
-                0 if (assessment.band == "cold_full" and is_heavy_coat_garment(c)) else 1,
+                0 if (assessment.band == "cold_full" and (is_heavy_coat_garment(c) or _is_winter_season_item(c))) else 1,
             )
         )
         return shells[0] if shells else None
@@ -736,11 +760,25 @@ def augment_tagged_outerwear_for_weather(
     *,
     is_rain: bool,
 ) -> list[dict[str, Any]]:
-    """Preserve weather-shell outerwear under strict tag filters when rain/cold lacks a tagged shell."""
-    if not tagged or not needs_outer_shell(assessment, is_rain=is_rain) or any(is_weather_shell_outerwear(i) for i in tagged):
+    """Preserve weather-shell outerwear under strict tag filters when rain/cold lacks a tagged shell for a dress code."""
+    if not tagged or not needs_outer_shell(assessment, is_rain=is_rain):
         return tagged
+    tagged_shell_dcs = {
+        str(i.get("dress_code") or "").strip().lower().replace("-", "_")
+        for i in tagged
+        if is_weather_shell_outerwear(i)
+    }
     ids = {i.get("id") for i in tagged}
-    return [*tagged, *[i for i in all_outerwear if i.get("id") not in ids and is_weather_shell_outerwear(i)]]
+    extra_shells = [
+        i for i in all_outerwear
+        if i.get("id") not in ids
+        and is_weather_shell_outerwear(i)
+        and (
+            not tagged_shell_dcs
+            or str(i.get("dress_code") or "").strip().lower().replace("-", "_") not in tagged_shell_dcs
+        )
+    ]
+    return [*tagged, *extra_shells] if extra_shells else tagged
 
 
 def augment_accessories_for_weather(
@@ -771,7 +809,7 @@ def score_item_thermal_preference(
         return 0, 0
     if item_cat in ("accessory", "headwear") and is_headwear(item):
         if needs_warm_headwear(thermal_assessment, is_rain=is_rain):
-            if is_summer_headwear(item):
+            if is_non_warm_headwear(item):
                 return 500, 0
             if is_warm_headwear(item):
                 return 0, 40

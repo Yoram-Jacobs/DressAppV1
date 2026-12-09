@@ -478,9 +478,12 @@ async def _generate_and_save_daily_proposal(
             augment_tagged_outerwear_for_weather,
             augment_tagged_tops_for_layering,
             is_heavy_coat_garment,
+            is_midlayer_outerwear,
+            is_non_warm_headwear,
             is_rainy_weather,
             is_sleeveless_garment,
             is_sleeveless_or_short_tee,
+            is_suit_waistcoat,
             is_summer_headwear,
             is_warm_headwear,
             is_warm_or_long_sleeve_top,
@@ -722,6 +725,16 @@ async def _generate_and_save_daily_proposal(
             comp_cands = [
                 o for o in outerwear
                 if o.get("id") and o.get("id") not in combo_ids
+                and not is_suit_waistcoat(o, items)
+                and calculate_garment_style_score(
+                    o,
+                    effective_occasion,
+                    is_tags_mode=is_tags_mode,
+                    occupation=user.get("occupation"),
+                    respect_occupation=sched_ctx.get("respect_occupation", True),
+                    user_gender=user_gender,
+                    description=user_description,
+                ) > -50
                 and not (user_description and violates_description_pairing(best_combo + [o], user_description))
             ]
             extra_ow = pick_complementary_layer(
@@ -739,12 +752,16 @@ async def _generate_and_save_daily_proposal(
                 })
 
         if accessories:
-            acc0 = accessories[0]
             warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
-            if not (warm_hat and is_summer_headwear(acc0)):
-                force_hat = warm_hat and is_warm_headwear(acc0)
+            acc_candidates = [a for a in accessories if not (warm_hat and is_non_warm_headwear(a))]
+            if warm_hat:
+                acc_candidates.sort(key=lambda a: 0 if is_warm_headwear(a) else 1)
+            for cand in acc_candidates:
+                if user_description and violates_description_pairing((best_combo or []) + [cand], user_description):
+                    continue
+                force_hat = warm_hat and is_warm_headwear(cand)
                 if not best_combo or force_hat or random.random() < 0.35:
-                    acc_trial = (best_combo or []) + [acc0]
+                    acc_trial = (best_combo or []) + [cand]
                     acc_eval = evaluate_outfit_aesthetics(
                         acc_trial,
                         user_profile=user,
@@ -754,14 +771,15 @@ async def _generate_and_save_daily_proposal(
                     )
                     if not best_eval or acc_eval["harmony_score"] >= best_eval["harmony_score"]:
                         selected_items.append({
-                            "id": acc0.get("id"),
-                            "closet_item_id": acc0.get("id"),
+                            "id": cand.get("id"),
+                            "closet_item_id": cand.get("id"),
                             "role": "accessory",
-                            "name": acc0.get("title") or acc0.get("name") or "Accessory",
-                            "category": acc0.get("category"),
-                            "image_url": _best_img(acc0),
+                            "name": cand.get("title") or cand.get("name") or "Accessory",
+                            "category": cand.get("category"),
+                            "image_url": _best_img(cand),
                         })
                         proposal_eval = acc_eval
+                        break
 
         # Ensure a complete at-least-2-item fallback before persisting (e.g. two tops or outerwear+top)
         if len(selected_items) < 2 and len(items) >= 2:
@@ -783,7 +801,15 @@ async def _generate_and_save_daily_proposal(
                 })
 
         _ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "accessory": 5}
-        selected_items.sort(key=lambda it: _ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
+        _raw_by_id = {str(i.get("id")): i for i in items if i.get("id")}
+
+        def _fallback_role_key(it: dict) -> tuple[int, int]:
+            role = str(it.get("role") or "").lower()
+            doc = _raw_by_id.get(str(it.get("closet_item_id") or it.get("id") or ""))
+            ow_sub = 0 if role != "outerwear" else (0 if (doc and is_midlayer_outerwear(doc)) else 1)
+            return (_ROLE_ORDER.get(role, 99), ow_sub)
+
+        selected_items.sort(key=_fallback_role_key)
 
         # Generate vibrant title based on selected items & occasion
         user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]

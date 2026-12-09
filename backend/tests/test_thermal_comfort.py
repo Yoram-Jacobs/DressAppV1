@@ -684,3 +684,136 @@ def test_headwear_keywords_i18n():
 
     assert is_headwear({"id": "scarf", "title": "Carpet Pattern Scarf", "category": "Accessories"}) is False
     assert is_headwear({"id": "capri", "title": "Capri Pants", "category": "Bottom"}) is False
+
+
+def test_cold_outfit_replaces_bandana_with_solid_beanie_and_adds_casual_thermal_jacket():
+    """In cold_full weather with a patterned hoodie and uniform-dress-code rules, bandanas swap for a solid beanie and untagged casual thermal jackets layer on top."""
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+    from app.services.thermal_comfort import (
+        assess_thermal_comfort,
+        augment_tagged_outerwear_for_weather,
+        is_non_warm_headwear,
+    )
+
+    tee = {"id": "tee1", "title": "Off-white long-sleeve crewneck tee", "category": "Top", "dress_code": "casual"}
+    hoodie = {
+        "id": "hoodie1",
+        "title": "קפוצ'ון רוכסן שחור",
+        "category": "Outerwear",
+        "dress_code": "casual",
+        "pattern": "geometric",
+        "tags": ["עבודה"],
+    }
+    athletic_rain = {
+        "id": "rain_ath",
+        "title": "מעיל גשם שחור עם פסים זוהרים",
+        "category": "Outerwear",
+        "sub_category": "ז׳קטים",
+        "item_type": "מעיל גשם",
+        "dress_code": "athletic",
+        "tags": ["קז'ואל"],
+    }
+    slim_autumn_jkt = {
+        "id": "slim_aut",
+        "title": "Grey Striped Rib Bomber Jacket",
+        "category": "Outerwear",
+        "dress_code": "casual",
+        "fit": "slim",
+        "season": ["spring", "fall"],
+    }
+    thermal_jkt = {
+        "id": "therm_jkt",
+        "title": "ARCHON.TX Winter Thermal Tactical Jacket",
+        "category": "Outerwear",
+        "dress_code": "casual",
+        "fit": "regular",
+        "season": ["fall", "winter"],
+        "pattern": "solid",
+    }
+    jeans = {"id": "jeans1", "title": "ג'ינס כחול כהה ישר לגברים", "category": "Bottom", "dress_code": "casual"}
+    boots = {"id": "boots1", "title": "מגפי עור אפורים", "category": "Shoes", "dress_code": "casual"}
+    bandana = {
+        "id": "bandana1",
+        "title": "Black Paisley Bandana",
+        "category": "Accessories",
+        "sub_category": "Headwear",
+        "item_type": "Bandana",
+        "dress_code": "casual",
+        "pattern": "paisley",
+        "tags": ["עבודה"],
+    }
+    hiking_hat = {
+        "id": "hike1",
+        "title": "כובע טיולים עם שרוך הידוק",
+        "category": "Accessories",
+        "sub_category": "כובעים",
+        "dress_code": "casual",
+        "tags": ["הגנה משמש"],
+    }
+    geo_beanie = {
+        "id": "beanie_geo",
+        "title": "Black Flecked Cuffed Beanie",
+        "category": "Accessories",
+        "sub_category": "Headwear",
+        "item_type": "Beanie",
+        "dress_code": "casual",
+        "pattern": "geometric",
+    }
+    solid_beanie = {
+        "id": "beanie_solid",
+        "title": "Black Cuffed Beanie",
+        "category": "Accessories",
+        "sub_category": "Headwear",
+        "item_type": "Beanie",
+        "dress_code": "casual",
+        "pattern": "solid",
+    }
+
+    assert is_non_warm_headwear(bandana) is True
+    assert is_non_warm_headwear(hiking_hat) is True
+
+    cold_weather = {"temp_c": 16, "feels_like_c": 16, "condition": "Clouds", "description": "מעונן חלקית", "temp_min_c": 8}
+    assessment = assess_thermal_comfort(cold_weather, month=12)
+    assert assessment is not None and assessment.band == "cold_full"
+
+    augmented = augment_tagged_outerwear_for_weather(
+        [hoodie, athletic_rain],
+        [hoodie, athletic_rain, slim_autumn_jkt, thermal_jkt],
+        assessment,
+        is_rain=False,
+    )
+    assert any(it["id"] == "therm_jkt" for it in augmented)
+
+    closet = [tee, hoodie, athletic_rain, slim_autumn_jkt, thermal_jkt, jeans, boots, bandana, hiking_hat, geo_beanie, solid_beanie]
+    prop = {
+        "name": "Warm Casual Look",
+        "why": "Layered look.",
+        "items": [
+            {"closet_item_id": "tee1", "role": "top"},
+            {"closet_item_id": "hoodie1", "role": "outerwear"},
+            {"closet_item_id": "jeans1", "role": "bottom"},
+            {"closet_item_id": "boots1", "role": "shoes"},
+            {"closet_item_id": "bandana1", "role": "accessory"},
+        ],
+    }
+    desc = "אף פעם לא לשלב מכנסיים קצרים עם חולצה ארוכה. לא לשלב פריטים בעלי קוד לבוש שונה."
+    _ensure_complete_outfit(
+        prop,
+        closet,
+        weather=cold_weather,
+        style_dress_for="עבודה, Casual, קז׳ואל",
+        user_description=desc,
+        lang="he",
+    )
+    ow_ids = [it["closet_item_id"] for it in prop["items"] if it["role"] == "outerwear"]
+    acc_ids = [it["closet_item_id"] for it in prop["items"] if it["role"] in ("accessory", "headwear")]
+    assert ow_ids == ["hoodie1", "therm_jkt"]
+    assert acc_ids == ["beanie_solid"]
+
+
+def test_hebrew_geresh_tag_normalization():
+    """Hebrew Geresh (׳) and ASCII apostrophe (') match symmetrically in strict tag filters."""
+    from app.services.stylist_scheduler_brain import _item_has_any_tag
+
+    assert _item_has_any_tag({"tags": ["קז'ואל"]}, ["קז׳ואל"]) is True
+    assert _item_has_any_tag({"tags": ["קז׳ואל"]}, ["קז'ואל"]) is True
