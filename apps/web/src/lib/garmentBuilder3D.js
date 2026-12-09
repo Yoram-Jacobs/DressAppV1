@@ -448,12 +448,21 @@ export const RE_HAT_TRAPPER = buildUnicodeTermRegex([
 
 export const RE_HAT_LEGIONNAIRE = buildUnicodeTermRegex([
   'legionnaire', 'legionnaire hat', 'legionnaire cap', 'sahara cap', 'sahara hat', 'neck flap', 'sun flap', 'cape hat', 'neck drape', 'flap cap', 'kepi',
+  'neck shield', 'neck cover', 'neck protection', 'neck curtain', 'back flap', 'nape flap', 'nape shield', 'nape protection', 'flap hat',
   'כובע לגיונר', 'כובע ליגיונר', 'לגיונר', 'מגן עורף', 'מצחייה עם מגן עורף', 'כובע סהרה',
+  'כיסוי עורף', 'כיסוי לעורף', 'הגנה לעורף', 'הגנה מלאה לעורף', 'הגנת עורף', 'בד עורף', 'כיסוי צוואר', 'מגן צוואר', 'כיסוי רחב מאחור',
   'قبعة صحراوية', 'قبعة بحماية رقبة',
   'casquette saharienne', 'saharienne', 'casquette légionnaire', 'képi',
   'gorra sahariana', 'gorra legionario', 'gorra con cubrenuca', 'cubrenuca',
   'nackenschutz', 'schirmmütze mit nackenschutz', 'cappello legionario', 'cappello sahariano',
   'кепка с защитой шеи', 'сахарка', '防晒护颈帽', '护颈帽', '护颈遮阳帽', 'たれ付き帽子', '日除け帽子', 'フラップキャップ', '플랩캡', '목가리개 모자',
+]);
+
+export const RE_HAT_HIKING_WIDE_BRIM = buildUnicodeTermRegex([
+  'wide brim', 'wide-brim', 'wide brimmed', 'hiking', 'safari', 'boonie', 'bush hat',
+  'sun hat', 'sunhat', 'outdoor hat', 'trail hat',
+  'כובע טיולים', 'כובע שטח', 'כובע ספארי', 'רחב שוליים', 'שוליים רחבים', 'כובע שמש',
+  'chapeau safari', 'sonnenhut', 'sombrero safari', 'પાઘડી', 'панама туристическая', '渔夫防晒帽', 'サファリハット',
 ]);
 
 export const RE_HAT_NEWSBOY = buildUnicodeTermRegex([
@@ -4715,6 +4724,7 @@ export function createRealisticHeadwearGeometry({
   garment = null,
   shellMask = null,
   aspect = 1.0,
+  headwearLayout = null,
 } = {}) {
   const geo = new THREE.BufferGeometry();
   const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
@@ -4766,20 +4776,25 @@ export function createRealisticHeadwearGeometry({
   if (Array.isArray(shellMask?.runsByRow) && shellMask.runsByRow.length >= 6) {
     const [uC0, uC1] = sampleOpaqueUSpan(shellMask, 0.74, 'full');
     const [uM0, uM1] = sampleOpaqueUSpan(shellMask, 0.54, 'full');
-    const [uB0, uB1] = sampleOpaqueUSpan(shellMask, 0.22, 'full');
     const cCenter = (uC0 + uC1) * 0.5;
-    const bCenter = (uB0 + uB1) * 0.5;
     const midSpan = uM1 - uM0;
-    const botSpan = uB1 - uB0;
-    const visorLeftProtrude = (uC0 - uM0 > 0.10) && (uB0 > uM0 + 0.14) && (bCenter > cCenter - 0.04);
-    const visorRightProtrude = (uM1 - uC1 > 0.10) && (uB1 < uM1 - 0.14) && (bCenter < cCenter + 0.04);
-    if (aspect <= 1.08 && midSpan > 0.45 && botSpan > 0.18 && botSpan < midSpan * 0.80 && (visorLeftProtrude || visorRightProtrude)) {
-      hasAsymmetricNeckCapeMask = true;
+    for (const vTail of [0.22, 0.14]) {
+      const [uB0, uB1] = sampleOpaqueUSpan(shellMask, vTail, 'full');
+      const bCenter = (uB0 + uB1) * 0.5;
+      const botSpan = uB1 - uB0;
+      const visorLeftProtrude = (uC0 - uM0 > 0.07) && (uB0 > uM0 + 0.12) && (bCenter > cCenter - 0.04);
+      const visorRightProtrude = (uM1 - uC1 > 0.07) && (uB1 < uM1 - 0.12) && (bCenter < cCenter + 0.04);
+      if (aspect <= 1.22 && midSpan > 0.45 && botSpan > 0.16 && botSpan < midSpan * 0.80 && (visorLeftProtrude || visorRightProtrude)) {
+        hasAsymmetricNeckCapeMask = true;
+        break;
+      }
     }
   }
 
   // Classify identity fields (title/name/sub_category/item_type) before caption so AI captions
   // describing non-baseball hats ("curved visor", "cap-like crown") never override distinct hat archetypes.
+  // However, an explicit neck-flap/legionnaire caption or silhouette ALWAYS promotes generic sun/classic
+  // hats (fedora/baseball_cap) so neck capes are never lost as fedoras.
   const classifyHatText = (txt) => {
     if (!txt || !txt.trim()) return null;
     if (hasUnicodeTerm(txt, RE_HAT_HEADSCARF)) return 'headscarf';
@@ -4796,6 +4811,9 @@ export function createRealisticHeadwearGeometry({
   };
 
   let kind = classifyHatText(identityText);
+  if ((!kind || kind === 'fedora' || kind === 'baseball_cap') && (hasUnicodeTerm(fullText, RE_HAT_LEGIONNAIRE) || hasAsymmetricNeckCapeMask)) {
+    kind = 'legionnaire';
+  }
   if (!kind && hasUnicodeTerm(identityText, RE_HAT_CAP)) {
     kind = hasAsymmetricNeckCapeMask ? 'legionnaire' : 'baseball_cap';
   }
@@ -5495,21 +5513,28 @@ export function createRealisticHeadwearGeometry({
       frontIndices.push(lO0, lI0, lO1, lO1, lI0, lI1);
     }
   } else if (kind === 'legionnaire') {
-    // Dedicated Legionnaire / Sahara Sun-Flap Cap:
-    // 1. Sport nylon crown dome calibrated above retracted skull & hair, mapping strictly inside
-    //    the opaque upper-crown cloth band so side-profile photos never sample empty visor-above air.
-    // 2. Full curved sun visor projecting cleanly forward without gap, mapped to opaque visor cloth.
-    // 3. Long flowing pleated sun-shield cape wrapping sides & rear neck (~208 deg, ~15 cm drop)
-    //    clearing avatar ears (|x| >= 0.094 > 0.0873 m) and hanging free behind neck/trapezius,
-    //    mapped strictly inside opaque cape cloth so side-profile empty bays stay untouched.
+    // Dedicated Legionnaire / Wide-Brimmed Hiking Neck-Flap Sun Hat:
+    // 1. Sport / hiking crown dome calibrated above retracted skull & hair, mapping cleanly across
+    //    headband + mesh/cloth crown bands up to the upper crown panel while clamping inside opaque rows.
+    // 2. Curved sun visor (compact cap visor for legionnaire caps, or wide-wrapping ~200 deg outdoor
+    //    hiking sun brim for safari/hiking/boonie neck-flap hats) projecting seamlessly from the band.
+    // 3. Long flowing pleated sun-shield cape wrapping sides & rear neck (~15 cm drop) clearing ears,
+    //    sampling exterior bright cloth when a front view exposes a dark under-cape shadow cavity.
+    const isWideBrimLegionnaire = hasUnicodeTerm(fullText, RE_HAT_HIKING_WIDE_BRIM);
     const lgCz = isMale ? 0.019 : 0.042;
     const lgRx = (isMale ? 0.0835 : 0.0805) + capOff * 0.35;
     const lgRz = (isMale ? 0.107 : 0.100) + capOff * 0.35;
     const yBand = isMale ? 1.696 : 1.608;
-    const crownH = isMale ? 0.091 : 0.085;
+    const crownH = isMale ? (isWideBrimLegionnaire ? 0.095 : 0.091) : (isWideBrimLegionnaire ? 0.089 : 0.085);
 
-    const [uC0, uC1] = sampleOpaqueUSpan(shellMask, 0.74, 'full');
-    const [uC0b, uC1b] = sampleOpaqueUSpan(shellMask, 0.82, 'full');
+    const vCrownLo = clamp(headwearLayout?.vCrownLo ?? 0.60, 0.50, 0.72);
+    const vCrownHi = clamp(headwearLayout?.vCrownHi ?? 0.92, vCrownLo + 0.14, 0.96);
+    const vBrimLo = clamp(headwearLayout?.vBrimLo ?? 0.48, 0.35, 0.60);
+    const vBrimHi = clamp(headwearLayout?.vBrimHi ?? 0.63, vBrimLo + 0.05, 0.70);
+    const useBrightOuterCapeFromBrim = Boolean(headwearLayout?.hasDarkUnderCapeBottom);
+
+    const [uC0, uC1] = sampleOpaqueUSpan(shellMask, clamp(vCrownLo + 0.30 * (vCrownHi - vCrownLo), 0.55, 0.85), 'full');
+    const [uC0b, uC1b] = sampleOpaqueUSpan(shellMask, clamp(vCrownLo + 0.65 * (vCrownHi - vCrownLo), 0.62, 0.92), 'full');
     const uCrRaw0 = Math.max(uC0, uC0b);
     const uCrRaw1 = Math.min(uC1, uC1b);
     const crownSpanOk = (uCrRaw1 - uCrRaw0) > 0.16;
@@ -5521,9 +5546,9 @@ export function createRealisticHeadwearGeometry({
     const uCrownC = (uCrownMin + uCrownMax) * 0.5;
     const uCrownHalf = (uCrownMax - uCrownMin) * 0.5;
 
-    const [uM0, uM1] = sampleOpaqueUSpan(shellMask, 0.54, 'full');
-    let uVisorMin = clamp(uCrownC - uCrownHalf * 0.70, 0.08, 0.84);
-    let uVisorMax = clamp(uCrownC + uCrownHalf * 0.70, uVisorMin + 0.08, 0.92);
+    const [uM0, uM1] = sampleOpaqueUSpan(shellMask, (vBrimLo + vBrimHi) * 0.5, 'full');
+    let uVisorMin = clamp(uCrownC - uCrownHalf * 0.72, 0.08, 0.84);
+    let uVisorMax = clamp(uCrownC + uCrownHalf * 0.72, uVisorMin + 0.08, 0.92);
     if (uCrownRawMin - uM0 > 0.10) {
       // Sideways profile with visor extending left
       uVisorMin = clamp(uM0 + 0.05, 0.05, uCrownRawMin);
@@ -5547,16 +5572,18 @@ export function createRealisticHeadwearGeometry({
     const uCapeMin = clamp(uCapeRawMin + capeInset, 0.06, 0.88);
     const uCapeMax = clamp(uCapeRawMax - capeInset, uCapeMin + 0.08, 0.94);
 
-    // Part A: Sport crown dome
+    // Part A: Crown dome
     const nyC = 14;
     const nxC = 32;
     for (let i = 0; i <= nyC; i++) {
       const v = i / nyC;
       const sinV = Math.sin(v * Math.PI * 0.5);
       const cosV = Math.cos(v * Math.PI * 0.5);
-      const domeH = Math.pow(sinV, 0.84) * crownH;
-      const rxRing = v === 1 ? 0 : lgRx * (1 - 0.04 * v) * Math.pow(cosV, 0.78);
-      const rzRing = v === 1 ? 0 : lgRz * Math.pow(cosV, 0.76);
+      const domeH = isWideBrimLegionnaire
+        ? Math.pow(sinV, 0.76) * crownH
+        : Math.pow(sinV, 0.84) * crownH;
+      const rxRing = v === 1 ? 0 : lgRx * (1 - 0.04 * v) * Math.pow(cosV, isWideBrimLegionnaire ? 0.72 : 0.78);
+      const rzRing = v === 1 ? 0 : lgRz * Math.pow(cosV, isWideBrimLegionnaire ? 0.70 : 0.76);
 
       for (let j = 0; j <= nxC; j++) {
         const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
@@ -5573,8 +5600,8 @@ export function createRealisticHeadwearGeometry({
         verts.push(x, y, z);
         deformWeights.push(0.0);
         const uSpread = uCrownHalf * (1 - 0.75 * smoothstep(0.55, 1.0, v));
-        const uTex = clamp(uCrownC + uSpread * sinT, uCrownMin, uCrownMax);
-        const vTex = clamp(0.60 + v * 0.26 - 0.03 * cosT * (1 - v), 0.56, 0.88);
+        const vTex = clamp(vCrownLo + v * (vCrownHi - vCrownLo) - 0.02 * cosT * (1 - v), vCrownLo, vCrownHi);
+        const uTex = clampUVToOpaqueRow(clamp(uCrownC + uSpread * sinT, uCrownMin, uCrownMax), vTex, 0.03);
         uvs.push(uTex, vTex);
       }
     }
@@ -5588,11 +5615,11 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // Part B: Stiff curved sun visor anchored cleanly inside forehead band
+    // Part B: Stiff curved sun visor (compact cap peak or wide-brimmed hiking sun brim)
     const visorStart = verts.length / 3;
-    const nxV = 26;
-    const visorLen = isMale ? 0.068 : 0.062;
-    const vThetaMax = 0.35 * Math.PI;
+    const nxV = isWideBrimLegionnaire ? 36 : 26;
+    const visorLen = isWideBrimLegionnaire ? (isMale ? 0.078 : 0.072) : (isMale ? 0.068 : 0.062);
+    const vThetaMax = isWideBrimLegionnaire ? (0.72 * Math.PI) : (0.35 * Math.PI);
     const lgVisorStations = [
       [-0.08,  1.0, 0.02],
       [ 0.00,  0.4, 0.08],
@@ -5615,19 +5642,21 @@ export function createRealisticHeadwearGeometry({
         const sinT = Math.sin(theta);
         const cosT = Math.cos(theta);
         const edgeFade = Math.sin(u * Math.PI);
+        const sideBrimTaper = isWideBrimLegionnaire ? Math.pow(edgeFade, 0.42) : Math.pow(edgeFade, 1.25);
         const yRoot = yBand - 0.002 * cosT - 0.008 * cosT * cosT;
         const rootClear = cosT > 0.15 ? 0.0032 * smoothstep(0.15, 0.85, cosT) : 0;
-        const extendR = vExt * visorLen * Math.pow(edgeFade, 1.25);
-        const archDrop = vExt * edgeFade * (0.012 + 0.004 * (1 - edgeFade));
+        const extendR = vExt * visorLen * sideBrimTaper;
+        const archDrop = vExt * edgeFade * (isWideBrimLegionnaire ? (0.015 + 0.005 * (1 - edgeFade)) : (0.012 + 0.004 * (1 - edgeFade)));
         const halfThick = 0.0014 * edgeFade * (1 - 0.20 * vExt);
         const tuckLift = radFrac < 0 ? 0.0042 * edgeFade : (radFrac === 0 && sideY > 0 ? 0.0012 * edgeFade : 0);
-        const x = ((lgRx + rootClear) * tuckScale + extendR * 0.09) * sinT;
+        const radialScaleX = isWideBrimLegionnaire ? ((lgRx + rootClear) * tuckScale + extendR * 0.92) : ((lgRx + rootClear) * tuckScale + extendR * 0.09);
+        const x = radialScaleX * sinT;
         const z = lgCz + ((lgRz + rootClear) * tuckScale + extendR) * cosT;
         const y = yRoot - archDrop + sideY * halfThick + tuckLift;
         verts.push(x, y, z);
         deformWeights.push(0.0);
-        const uTex = clamp(uVisorC + (u - 0.5) * 2 * uVisorHalf, uVisorMin, uVisorMax);
-        const vTex = clamp(0.61 - vUv * 0.06, 0.53, 0.64);
+        const vTex = clamp(vBrimHi - vUv * (vBrimHi - vBrimLo), vBrimLo, vBrimHi);
+        const uTex = clampUVToOpaqueRow(clamp(uVisorC + (u - 0.5) * 2 * uVisorHalf, uVisorMin, uVisorMax), vTex, 0.03);
         uvs.push(uTex, vTex);
       }
     }
@@ -5641,13 +5670,13 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // Part C: Long flowing pleated Legionnaire sun cape covering ears, nape & upper back neck
+    // Part C: Long flowing pleated Legionnaire / Hiking sun cape covering ears, nape & upper back neck
     const capeHalfThick = 0.0014;
-    const capeLen = isMale ? 0.148 : 0.138;
+    const capeLen = isWideBrimLegionnaire ? (isMale ? 0.154 : 0.144) : (isMale ? 0.148 : 0.138);
     const nyK = 14;
     const nxK = 30;
-    const capeStartA = 0.42 * Math.PI; // begins just behind visor temple corners
-    const capeSpanA = 2 * Math.PI - 2 * capeStartA; // ~208.8 deg wrapping sides & rear neck
+    const capeStartA = isWideBrimLegionnaire ? 0.48 * Math.PI : 0.42 * Math.PI; // begins seamlessly beneath rear brim edges
+    const capeSpanA = 2 * Math.PI - 2 * capeStartA; // wrapping sides & rear neck
     const buildSunCapeSurface = (isInner) => {
       const startIdx = verts.length / 3;
       for (let i = 0; i <= nyK; i++) {
@@ -5685,8 +5714,15 @@ export function createRealisticHeadwearGeometry({
           verts.push(x, y, z);
           deformWeights.push(0.0);
 
-          const uTex = clamp(uCapeMin + (uCapeMax - uCapeMin) * uj, uCapeMin, uCapeMax);
-          const vTex = clamp(0.42 - vk * 0.28, 0.12, 0.45);
+          let vTex;
+          let uTex;
+          if (!isInner && useBrightOuterCapeFromBrim) {
+            vTex = clamp(vBrimHi - vk * (vBrimHi - vBrimLo), vBrimLo, vBrimHi);
+            uTex = clampUVToOpaqueRow(clamp(uVisorC + (uj - 0.5) * 1.6 * uVisorHalf, uVisorMin, uVisorMax), vTex, 0.03);
+          } else {
+            vTex = clamp(0.42 - vk * 0.28, 0.12, 0.45);
+            uTex = clampUVToOpaqueRow(clamp(uCapeMin + (uCapeMax - uCapeMin) * uj, uCapeMin, uCapeMax), vTex, 0.03);
+          }
           uvs.push(uTex, vTex);
         }
       }

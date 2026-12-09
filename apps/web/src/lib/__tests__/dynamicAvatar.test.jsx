@@ -369,6 +369,13 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(classifyHeadwear2D({ title: 'Straw Panama Fedora Hat' })).toBe('fedora');
     expect(classifyHeadwear2D({ title: 'Knit Winter Beanie' })).toBe('beanie');
     expect(classifyHeadwear2D({ title: 'French Wool Beret' })).toBe('beret');
+    expect(
+      classifyHeadwear2D({
+        title: 'כובע טיולים עם שרוך הידוק',
+        sub_category: 'Headwear',
+        caption: 'כובע שטח דו-גווני עם כיסוי עורף להגנה מקסימלית מהשמש.',
+      })
+    ).toBe('legionnaire');
 
     // Synthetic overhead baseball cap contour tilted +12 deg with downward visor bill
     const w = 100;

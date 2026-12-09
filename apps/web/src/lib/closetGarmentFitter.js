@@ -2724,7 +2724,7 @@ const RE_HW_HEADSCARF = /(?:^|[^\p{L}\p{N}])(?:head\s*scarf|headscarf|hair\s*sca
 const RE_HW_KIPPAH = /(?:^|[^\p{L}\p{N}])(?:kippah|yarmulke|kippa|[הו]?כיפה)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BERET = /(?:^|[^\p{L}\p{N}])(?:beret|boina|béret|[הו]?ברט)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_TRAPPER = /(?:^|[^\p{L}\p{N}])(?:trapper|ushanka|aviator\s*hat|bomber\s*hat|trooper\s*hat|earflap|כובע\s*(?:טייס|פרווה|אוזניים)|אושנקה|ушанка)(?=$|[^\p{L}\p{N}])/iu;
-const RE_HW_LEGIONNAIRE = /(?:^|[^\p{L}\p{N}])(?:legionnaire|sahara|saharienne|neck\s*flap|sun\s*flap|flap\s*cap|kepi|לגיונר|ליגיונר|מגן\s*עורף)(?=$|[^\p{L}\p{N}])/iu;
+const RE_HW_LEGIONNAIRE = /(?:^|[^\p{L}\p{N}])(?:legionnaire|sahara|saharienne|neck\s*flap|sun\s*flap|flap\s*cap|neck\s*shield|neck\s*cover|neck\s*protection|back\s*flap|nape\s*flap|kepi|לגיונר|ליגיונר|מגן\s*עורף|כיסוי\s*עורף|כיסוי\s*לעורף|הגנה\s*(?:מלאה\s*)?לעורף|הגנת\s*עורף|מגן\s*צוואר|כיסוי\s*צוואר)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BEANIE = /(?:^|[^\p{L}\p{N}])(?:beanies?|skullcaps?|toques?|tuques?|watch\s*caps?|knit\s*caps?|pom\s*hats?|bobble\s*hats?|כובע\s*צמר|כובע\s*גרב)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_COWBOY = /(?:^|[^\p{L}\p{N}])(?:cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|קאובוי)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_NEWSBOY = /(?:^|[^\p{L}\p{N}])(?:newsboy|baker\s*boy|bakerboy|gatsby|cabbie|8-panel|eight\s*panel|applejack|poorboy|peaky|כובע\s*(?:ניוזבוי|גטסבי)|gavroche|ballonmütze|восьмиклинка|报童帽|八角帽|キャスケット|뉴스보이캡)(?=$|[^\p{L}\p{N}])/iu;
@@ -2771,7 +2771,11 @@ export function classifyHeadwear2D(garment = {}) {
     if (RE_HW_BRIMMED.test(t)) return 'fedora';
     return null;
   };
-  return matchSpecific(idText) || (RE_HW_BASEBALL_CAP.test(idText) ? 'baseball_cap' : null) || matchSpecific(fullText) || (RE_HW_BASEBALL_CAP.test(fullText) ? 'baseball_cap' : 'baseball_cap');
+  const idMatch = matchSpecific(idText);
+  if ((!idMatch || idMatch === 'fedora' || idMatch === 'baseball_cap') && RE_HW_LEGIONNAIRE.test(fullText)) {
+    return 'legionnaire';
+  }
+  return idMatch || (RE_HW_BASEBALL_CAP.test(idText) ? 'baseball_cap' : null) || matchSpecific(fullText) || (RE_HW_BASEBALL_CAP.test(fullText) ? 'baseball_cap' : 'baseball_cap');
 }
 
 function scanAlphaSpans(alpha, w, h, threshold = 45) {

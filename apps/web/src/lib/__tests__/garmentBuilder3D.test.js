@@ -461,6 +461,56 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       garment: { title: 'Olive Panama Hat', caption: 'structured crown cap with curled visor' },
     }).userData.hatKind).toBe('fedora');
 
+    // Wide-brimmed hiking/safari hat with neck flap ("כיסוי עורף" / "neck shield" / "back flap")
+    // must classify as 'legionnaire' (never 'fedora'), render a wide front+side brim + hanging cape,
+    // and map exterior cape UVs out of dark under-brim interior shadows when headwearLayout flags them.
+    const hikingNeckCapeGeo = createRealisticHeadwearGeometry({
+      isMale: true,
+      garment: {
+        title: 'כובע טיולים עם שרוך הידוק',
+        item_type: 'Classic Hat',
+        sub_category: 'Headwear',
+        caption: 'כובע שטח דו-גווני עם כיסוי עורף להגנה מקסימלית מהשמש.',
+      },
+      aspect: 1.18,
+      headwearLayout: {
+        vBrimLo: 0.45,
+        vBrimHi: 0.65,
+        vCrownLo: 0.62,
+        vCrownHi: 0.92,
+        hasDarkUnderCapeBottom: true,
+      },
+    });
+    expect(hikingNeckCapeGeo.userData.hatKind).toBe('legionnaire');
+    expect(hikingNeckCapeGeo.boundingBox.min.y).toBeLessThan(1.56);
+    expect(hikingNeckCapeGeo.boundingBox.max.x - hikingNeckCapeGeo.boundingBox.min.x).toBeGreaterThan(0.28);
+    expect(hikingNeckCapeGeo.groups[0].count).toBeGreaterThan(0);
+    expect(hikingNeckCapeGeo.groups[1].count).toBe(0);
+
+    // Side-profile wide-aspect hiking neck-flap cutout with cape narrowing at v=0.14
+    const wideSideCapeMask = makeSyntheticMask({
+      nx: 64,
+      ny: 64,
+      runsAtFrac: (f) => {
+        if (f < 0.05 || f > 0.95) return [];
+        if (f < 0.38) return [[14, 48]]; // crown
+        if (f < 0.68) return [[2, 60]];  // wide front+side brim
+        if (f < 0.82) return [[6, 56]];  // flared cape body
+        return [[42, 60]];               // trailing neck-cape tail on right (v ~ 0.14)
+      },
+    });
+    expect(createRealisticHeadwearGeometry({
+      isMale: false,
+      garment: { title: 'Sun Hat', item_type: 'Classic Hat' },
+      aspect: 1.18,
+      shellMask: wideSideCapeMask,
+    }).userData.hatKind).toBe('legionnaire');
+    expect(createRealisticHeadwearGeometry({
+      isMale: true,
+      garment: { title: 'Wide Brim Hiking Hat', caption: 'khaki safari sun hat with breathable mesh crown and neck protection flap' },
+      aspect: 1.16,
+    }).userData.hatKind).toBe('legionnaire');
+
     // Newsboy / Baker Boy / Gatsby cap classification (multilingual) + bloused 8-panel crown & top button
     for (const nbTitle of ['Newsboy Cap', 'Baker Boy Hat', 'Gatsby Tweed Cap', 'כובע גטסבי', 'キャスケット', '报童帽']) {
       expect(createRealisticHeadwearGeometry({ isMale: true, garmentText: nbTitle }).userData.hatKind).toBe('newsboy');

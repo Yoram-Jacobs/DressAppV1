@@ -6044,7 +6044,9 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
         const po0 = p * 4;
         const r0 = data[po0], g0 = data[po0 + 1], b0 = data[po0 + 2];
         const ch0 = Math.max(r0, g0, b0) - Math.min(r0, g0, b0);
-        if (ch0 > 22 || r0 < minNeutralVal || g0 < minNeutralVal || b0 < minNeutralVal) continue;
+        const effMinNeutral = alreadyCutout ? 232 : minNeutralVal;
+        const effMaxCh = alreadyCutout ? 12 : 22;
+        if (ch0 > effMaxCh || r0 < effMinNeutral || g0 < effMinNeutral || b0 < effMinNeutral) continue;
         if (!alreadyCutout && Math.hypot(r0 - bgR, g0 - bgG, b0 - bgB) > 52) continue;
         holeVisited[p] = 1;
         let head = 0, tail = 0;
@@ -6069,7 +6071,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
             const nCh = Math.max(nr, ng, nb) - Math.min(nr, ng, nb);
             const closeSeed = Math.hypot(nr - r0, ng - g0, nb - b0) <= 46;
             const stepSmooth = Math.hypot(nr - data[co], ng - data[co + 1], nb - data[co + 2]) <= 18;
-            if (nCh <= 22 && nr >= minNeutralVal && ng >= minNeutralVal && nb >= minNeutralVal && closeSeed && stepSmooth) {
+            if (nCh <= effMaxCh && nr >= effMinNeutral && ng >= effMinNeutral && nb >= effMinNeutral && closeSeed && stepSmooth) {
               holeVisited[np] = 1;
               holeQueue[tail++] = np;
             } else {
@@ -6568,6 +6570,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   let bagLayout = null;
   let gloveLayout = null;
   let beltLayout = null;
+  let headwearLayout = null;
   let topUvLayout = null;
   try {
     const layoutData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
@@ -6575,6 +6578,73 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     bagLayout = extractBagPhotoLayout(layoutData, effW, effH, dominantColor);
     gloveLayout = extractGlovePhotoLayout(layoutData, effW, effH);
     beltLayout = extractBeltPhotoLayout(layoutData, effW, effH, dominantColor);
+    if (String(backSynthOptions?.rawSlot || '').toLowerCase() === 'headwear') {
+      const N_BINS = 20;
+      const binLums = Array.from({ length: N_BINS }, () => []);
+      const binMinX = new Float32Array(N_BINS).fill(1);
+      const binMaxX = new Float32Array(N_BINS).fill(0);
+      const stepY = Math.max(1, Math.floor(effH / 120));
+      const stepX = Math.max(1, Math.floor(effW / 120));
+      for (let cy = 0; cy < effH; cy += stepY) {
+        const vPos = 1.0 - cy / Math.max(1, effH - 1);
+        const bi = Math.min(N_BINS - 1, Math.max(0, Math.floor(vPos * N_BINS)));
+        for (let cx = 0; cx < effW; cx += stepX) {
+          const idx = (cy * effW + cx) * 4;
+          if (layoutData[idx + 3] < 40) continue;
+          const lum = 0.299 * layoutData[idx] + 0.587 * layoutData[idx + 1] + 0.114 * layoutData[idx + 2];
+          binLums[bi].push(lum);
+          const uPos = cx / Math.max(1, effW - 1);
+          if (uPos < binMinX[bi]) binMinX[bi] = uPos;
+          if (uPos > binMaxX[bi]) binMaxX[bi] = uPos;
+        }
+      }
+      const medAt = (arr) => {
+        if (!arr.length) return -1;
+        const s = arr.slice().sort((a, b) => a - b);
+        return s[s.length >> 1];
+      };
+      const meds = binLums.map(medAt);
+      const spans = binLums.map((_, bi) => Math.max(0, binMaxX[bi] - binMinX[bi]));
+      // Find brightest cloth band in middle/brim range v in [0.40..0.70] (bins 8..13)
+      let peakBin = 10;
+      let peakLum = -1;
+      for (let bi = 8; bi <= 13; bi++) {
+        if (meds[bi] > peakLum && spans[bi] >= 0.30) {
+          peakLum = meds[bi];
+          peakBin = bi;
+        }
+      }
+      let bLoBin = peakBin;
+      let bHiBin = peakBin;
+      if (peakLum >= 90) {
+        while (bLoBin > 7 && meds[bLoBin - 1] >= peakLum * 0.72) bLoBin--;
+        while (bHiBin < 14 && meds[bHiBin + 1] >= peakLum * 0.72) bHiBin++;
+      }
+      const vBrimLo = Math.max(0.38, bLoBin / N_BINS);
+      const vBrimHi = Math.min(0.68, (bHiBin + 1) / N_BINS);
+      // Compare lower cape region v in [0.10..0.38] (bins 2..7) against brim cloth brightness
+      const botMeds = [];
+      for (let bi = 2; bi <= 7; bi++) {
+        if (meds[bi] >= 0 && spans[bi] >= 0.25) botMeds.push(meds[bi]);
+      }
+      const botLum = botMeds.length ? botMeds.reduce((a, b) => a + b, 0) / botMeds.length : -1;
+      const hasDarkUnderCapeBottom = peakLum >= 120 && botLum >= 0 && botLum < peakLum * 0.62;
+      let vCrownHi = 0.92;
+      for (let bi = N_BINS - 1; bi >= 14; bi--) {
+        if (meds[bi] >= 0 && spans[bi] >= 0.24) {
+          vCrownHi = Math.min(0.95, (bi + 0.85) / N_BINS);
+          break;
+        }
+      }
+      const vCrownLo = Math.max(0.56, Math.min(0.68, vBrimHi - 0.03));
+      headwearLayout = {
+        vBrimLo,
+        vBrimHi,
+        vCrownLo,
+        vCrownHi: Math.max(vCrownLo + 0.16, vCrownHi),
+        hasDarkUnderCapeBottom,
+      };
+    }
     if (aspect > 0.35) {
       topUvLayout = extractTopPhotoUvLayout(layoutData, effW, effH);
     }
@@ -6771,6 +6841,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     bagLayout,
     gloveLayout,
     beltLayout,
+    headwearLayout,
     bounds: {
       uMin: 0,
       uMax: 1,
@@ -6794,6 +6865,7 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   solidU: 0.5,
   solidV: 0.5,
   topUvLayout: null,
+  headwearLayout: null,
   backTexture: null,
   fabricTileTexture: null,
   fabricTileMeta: null,
@@ -9296,6 +9368,7 @@ export function GarmentMeshCore({
     bagLayout = null,
     gloveLayout = null,
     beltLayout = null,
+    headwearLayout = null,
     canvas: cropCanvas = null,
     cleanCropImgData = null,
     sideShoeImgData = null,
@@ -9672,6 +9745,7 @@ export function GarmentMeshCore({
         garment,
         shellMask,
         aspect,
+        headwearLayout,
       });
     }
 
@@ -9708,7 +9782,7 @@ export function GarmentMeshCore({
       beltSpec,
       beltLayout,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
