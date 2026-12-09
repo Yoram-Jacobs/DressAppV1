@@ -1869,18 +1869,19 @@ export default function AddItem() {
       onFiles: (files) => handleFiles(files),
     });
 
-  // Hydrate from a DPP scan or auto-open Camera when navigated with ?source=camera
+  const sourceParam = searchParams.get("source");
+
+  // Hydrate from a DPP scan or auto-open the multi-select media picker when navigated with ?source=camera
   useEffect(() => {
-    const src = searchParams.get("source");
-    if (src === "camera") {
+    if (sourceParam === "camera") {
       searchParams.delete("source");
       setSearchParams(searchParams, { replace: true });
-      setTimeout(() => {
-        openCamera();
+      const timer = setTimeout(() => {
+        pickFiles();
       }, 150);
-      return;
+      return () => clearTimeout(timer);
     }
-    if (src !== "dpp") return;
+    if (sourceParam !== "dpp") return undefined;
     let raw = null;
     try {
       raw = sessionStorage.getItem("dpp_draft");
@@ -1891,18 +1892,19 @@ export default function AddItem() {
     // Always clear the query string so a browser refresh doesn't replay.
     searchParams.delete("source");
     setSearchParams(searchParams, { replace: true });
-    if (!raw) return;
+    if (!raw) return undefined;
     let parsed = null;
     try {
       parsed = JSON.parse(raw);
     } catch (_) {
-      return;
+      return undefined;
     }
     const res = parsed?.payload;
-    if (!res) return;
+    if (!res) return undefined;
     hydrateFromDpp(res);
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [sourceParam]);
 
   const hydrateFromDpp = (res) => {
     const items = res?.items || [];
@@ -4964,6 +4966,7 @@ export default function AddItem() {
             type="file"
             accept="image/*"
             capture="environment"
+            multiple
             className="sr-only"
             data-testid="add-item-camera-input"
             onChange={(e) => {
