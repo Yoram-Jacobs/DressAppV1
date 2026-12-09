@@ -1868,7 +1868,7 @@ export default function ItemDetail() {
           {/* ---------- Image / Visual column ---------- */}
           <div className="lg:col-span-2 space-y-4">
             {/* image-card */}
-            <Card className="rounded-[12px] bg-white overflow-hidden shadow-sm border border-border relative">
+            <Card className="rounded-[12px] bg-white overflow-hidden shadow-sm border border-border">
               <AspectRatio ratio={4 / 3} className="bg-white dark:bg-[#F5F2EB]">
                 {preferredImage ? (
                   <img
@@ -1923,71 +1923,6 @@ export default function ItemDetail() {
                   </div>
                 )}
               </AspectRatio>
-              {/* Replace photo controls (subtle pill row, shown only when an image exists).
-                Mirrors the no-image state's two-button choice so the user always has
-                "Take photo" (camera) and "Choose from library" (gallery) at hand.
-                Phase O.6 adds an optional third pill: "Repair photo" — only shown
-                when the one-pass /analyze response advised it (and the user hasn't
-                already accepted a reshoot for this item). */}
-              {preferredImage && (
-                <div className="absolute bottom-3 end-3 inline-flex items-center gap-1.5 flex-wrap justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setIs3DOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-gray-800 shadow-md backdrop-blur-sm transition-all hover:bg-white hover:scale-105 active:scale-95 border border-black/5"
-                    data-testid="item-detail-3d-tryon-btn"
-                    title={t("dressingRoom.view3D", { defaultValue: "3D View" })}
-                    aria-label={t("dressingRoom.view3D", { defaultValue: "3D View" })}
-                  >
-                    <Box className="h-3.5 w-3.5 text-primary-brand" />
-                    <span>{t("dressingRoom.view3D", { defaultValue: "3D View" })}</span>
-                  </button>
-                  {showRepairPhotoCta && (
-                    <button
-                      type="button"
-                      onClick={onReshootPhoto}
-                      disabled={reshootingPhoto || uploadingPhoto}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-primary-brand !text-white border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-primary-hover"
-                      data-testid="item-detail-repair-photo-btn"
-                      aria-label={t('item.repairPhoto', { defaultValue: 'Repair photo' })}
-                    >
-                      {reshootingPhoto ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Sparkles className="h-3 w-3" />
-                      )}
-                      {reshootingPhoto
-                        ? t('item.repairingPhoto', { defaultValue: 'Restoring…' })
-                        : t('item.repairPhoto', { defaultValue: 'Repair photo' })}
-                    </button>
-                  )}                <button
-                    type="button"
-                    onClick={openCameraCapture}
-                    disabled={uploadingPhoto}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-background/90 backdrop-blur border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors disabled:opacity-60"
-                    data-testid="item-detail-take-photo-replace-btn"
-                    aria-label={t('itemDetail.photo.takeLabel', { defaultValue: 'Take photo' })}
-                  >
-                    {uploadingPhoto ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : (
-                      <Camera className="h-3 w-3 text-primary-brand" />
-                    )}
-                    {t('itemDetail.photo.takeLabel', { defaultValue: 'Take photo' })}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onPickPhoto}
-                    disabled={uploadingPhoto}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-background/90 backdrop-blur border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors disabled:opacity-60"
-                    data-testid="item-detail-replace-photo-btn"
-                    aria-label={t('itemDetail.photo.replaceLabel')}
-                  >
-                    <Images className="h-3 w-3 text-primary-brand" />
-                    {t('itemDetail.photo.replaceLabel')}
-                  </button>
-                </div>
-              )}
               {/* Hidden inputs — one for the library picker, one for direct
                 camera capture. Separate elements (rather than flipping a
                 single input's ``capture`` attr) avoid race conditions on
@@ -2009,49 +1944,128 @@ export default function ItemDetail() {
                 data-testid="item-detail-camera-input"
                 onChange={onPhotoFileChosen}
               />
-              {hasReconstruction && (
-                <>
-                  <div
-                    className="absolute top-3 start-3 inline-flex items-center gap-1.5 rounded-full bg-background/90 backdrop-blur border border-border px-2.5 py-1 text-[11px] font-semibold"
-                    data-testid="item-detail-repaired-badge"
-                  >
-                    <Wand2 className="h-3 w-3 text-primary-brand" />
-                    {showingOriginal
-                      ? t('itemDetail.repair.showingOriginal')
-                      : t('itemDetail.repair.showingRepaired')}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !showingOriginal;
-                      setShowingOriginal(next);
-                      const pref = next ? 'clean' : 'reconstructed';
-                      if (item?.id) {
-                        api.patchItem(item.id, { preferred_image_view: pref }).catch(() => { });
-                        closetStore.upsert({ id: item.id, preferred_image_view: pref, thumbnail_data_url: null });
-                        setItem((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
-                        setForm((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
-                      }
-                    }}
-                    className="absolute top-3 end-3 inline-flex items-center gap-1.5 rounded-full bg-background/90 backdrop-blur border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors"
-                    data-testid="item-detail-toggle-reconstruction"
-                  >
-                    <RefreshCw className="h-3 w-3" />
-                    {showingOriginal
-                      ? t('itemDetail.repair.showRepaired', { defaultValue: 'Show repaired' })
-                      : t('itemDetail.repair.showOriginal', { defaultValue: 'Original crop' })}
-                  </button>
-                </>
-              )}
-              <div className="absolute bottom-3 start-3 hidden md:flex items-center gap-2">
-                <SourceTagBadge source={item.source} intent={item.marketplace_intent} />
-                <Badge
-                  variant="outline"
-                  className="rounded-full text-[10px] bg-background/90 backdrop-blur"
+              {(preferredImage || hasReconstruction) && (
+                <div
+                  className="border-t border-border/70 bg-stone-50/70 px-3 py-2.5 flex flex-col gap-2"
+                  data-testid="item-detail-photo-toolbar"
                 >
-                  {labelForCategory(form.category, t)}
-                </Badge>
-              </div>
+                  {(preferredImage || hasReconstruction) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {preferredImage && (
+                        <button
+                          type="button"
+                          onClick={() => setIs3DOpen(true)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-gray-800 shadow-xs transition-all hover:bg-secondary border border-border"
+                          data-testid="item-detail-3d-tryon-btn"
+                          title={t("dressingRoom.view3D", { defaultValue: "3D View" })}
+                          aria-label={t("dressingRoom.view3D", { defaultValue: "3D View" })}
+                        >
+                          <Box className="h-3.5 w-3.5 text-primary-brand shrink-0" />
+                          <span>{t("dressingRoom.view3D", { defaultValue: "3D View" })}</span>
+                        </button>
+                      )}
+                      {hasReconstruction && (
+                        <div className="inline-flex flex-wrap items-center gap-1.5">
+                          <div
+                            className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-semibold"
+                            data-testid="item-detail-repaired-badge"
+                          >
+                            <Wand2 className="h-3 w-3 text-primary-brand shrink-0" />
+                            <span>
+                              {showingOriginal
+                                ? t('itemDetail.repair.showingOriginal')
+                                : t('itemDetail.repair.showingRepaired')}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = !showingOriginal;
+                              setShowingOriginal(next);
+                              const pref = next ? 'clean' : 'reconstructed';
+                              if (item?.id) {
+                                api.patchItem(item.id, { preferred_image_view: pref }).catch(() => { });
+                                closetStore.upsert({ id: item.id, preferred_image_view: pref, thumbnail_data_url: null });
+                                setItem((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
+                                setForm((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors"
+                            data-testid="item-detail-toggle-reconstruction"
+                          >
+                            <RefreshCw className="h-3 w-3 shrink-0" />
+                            <span>
+                              {showingOriginal
+                                ? t('itemDetail.repair.showRepaired', { defaultValue: 'Show repaired' })
+                                : t('itemDetail.repair.showOriginal', { defaultValue: 'Original crop' })}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {preferredImage && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex flex-wrap items-center gap-1.5">
+                        {showRepairPhotoCta && (
+                          <button
+                            type="button"
+                            onClick={onReshootPhoto}
+                            disabled={reshootingPhoto || uploadingPhoto}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-primary-brand !text-white border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-primary-hover"
+                            data-testid="item-detail-repair-photo-btn"
+                            aria-label={t('item.repairPhoto', { defaultValue: 'Repair photo' })}
+                          >
+                            {reshootingPhoto ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3 w-3" />
+                            )}
+                            {reshootingPhoto
+                              ? t('item.repairingPhoto', { defaultValue: 'Restoring…' })
+                              : t('item.repairPhoto', { defaultValue: 'Repair photo' })}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={openCameraCapture}
+                          disabled={uploadingPhoto}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors disabled:opacity-60"
+                          data-testid="item-detail-take-photo-replace-btn"
+                          aria-label={t('itemDetail.photo.takeLabel', { defaultValue: 'Take photo' })}
+                        >
+                          {uploadingPhoto ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Camera className="h-3 w-3 text-primary-brand shrink-0" />
+                          )}
+                          <span>{t('itemDetail.photo.takeLabel', { defaultValue: 'Take photo' })}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onPickPhoto}
+                          disabled={uploadingPhoto}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors disabled:opacity-60"
+                          data-testid="item-detail-replace-photo-btn"
+                          aria-label={t('itemDetail.photo.replaceLabel')}
+                        >
+                          <Images className="h-3 w-3 text-primary-brand shrink-0" />
+                          <span>{t('itemDetail.photo.replaceLabel')}</span>
+                        </button>
+                      </div>
+                      <div className="hidden md:flex items-center gap-1.5">
+                        <SourceTagBadge source={item.source} intent={item.marketplace_intent} />
+                        <Badge
+                          variant="outline"
+                          className="rounded-full text-[10px] bg-white"
+                        >
+                          {labelForCategory(form.category, t)}
+                        </Badge>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </Card>
             {/* Wardrobe Insights / Wear Stats */}
             <Card className="rounded-[12px] bg-white overflow-hidden shadow-sm border border-border" data-testid="item-insights-card">

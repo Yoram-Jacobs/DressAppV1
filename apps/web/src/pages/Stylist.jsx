@@ -2863,6 +2863,7 @@ export default function Stylist() {
                 occasion={selectedOutfitForDetail?.prompt || 'daily'}
                 closetItems={closetItems}
                 interactive={true}
+                enable3DTryOn={false}
               />
             </div>
           </div>
