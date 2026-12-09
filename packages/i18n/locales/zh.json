@@ -6130,7 +6130,11 @@
     "collar_open": "敞开领口",
     "collar_buttoned": "扣紧领口",
     "collar_open_tooltip": "领口敞开 — 点击扣上领口",
-    "collar_buttoned_tooltip": "领口扣紧 — 点击敞开领口"
+    "collar_buttoned_tooltip": "领口扣紧 — 点击敞开领口",
+    "bandana_full": "全包头巾",
+    "bandana_folded": "折叠发带",
+    "bandana_full_tooltip": "全包头式头巾 — 点击折叠为发带",
+    "bandana_folded_tooltip": "折叠发带 — 点击切换全包头巾"
   },
   "dressingRoom": {
     "title": "3D试衣间",

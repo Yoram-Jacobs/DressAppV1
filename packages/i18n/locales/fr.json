@@ -6123,7 +6123,11 @@
     "collar_open": "Col ouvert",
     "collar_buttoned": "Col boutonné",
     "collar_open_tooltip": "Col ouvert — cliquer pour boutonner",
-    "collar_buttoned_tooltip": "Col boutonné — cliquer pour ouvrir"
+    "collar_buttoned_tooltip": "Col boutonné — cliquer pour ouvrir",
+    "bandana_full": "Bandana complet",
+    "bandana_folded": "Bandeau plié",
+    "bandana_full_tooltip": "Bandana couvrant — appuyez pour plier en bandeau",
+    "bandana_folded_tooltip": "Bandeau plié — appuyez pour le bandana complet"
   },
   "dressingRoom": {
     "title": "Cabine d'essayage 3D",

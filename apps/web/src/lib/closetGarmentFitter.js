@@ -3307,12 +3307,16 @@ function renderCrownBandanaCanvas(cropCanvas, alpha, w, h, kind) {
  *  - Front-view visor pitch foreshortening for overhead flat-lay caps so
  *    eyebrows, eyes, nose, and face stay strictly uncovered.
  */
-export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = null) {
+export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = null, options = {}) {
   const anatomy = liveAnatomy || getDefaultAvatarFitterGeometry('female');
   const W = 200;
   const H = anatomy.viewBoxHeight || 450;
   const isMale = Boolean(anatomy.isMale);
-  const kind = classifyHeadwear2D(garment);
+  let kind = classifyHeadwear2D(garment);
+  const bandanaStyle = options?.bandanaStyle;
+  if ((kind === 'bandana' || kind === 'headband') && (bandanaStyle === 'folded' || bandanaStyle === 'full')) {
+    kind = bandanaStyle === 'folded' ? 'headband' : 'bandana';
+  }
   const spec = HEADWEAR_SPEC[kind] || HEADWEAR_SPEC.baseball_cap;
 
   const yHeadTop = Number.isFinite(anatomy.yHeadTop) ? anatomy.yHeadTop : 52;

@@ -6127,7 +6127,11 @@
     "collar_open": "Cuello abierto",
     "collar_buttoned": "Cuello abotonado",
     "collar_open_tooltip": "Cuello abierto — haz clic para abotonar",
-    "collar_buttoned_tooltip": "Cuello abotonado — haz clic para abrir"
+    "collar_buttoned_tooltip": "Cuello abotonado — haz clic para abrir",
+    "bandana_full": "Bandana completa",
+    "bandana_folded": "Banda doblada",
+    "bandana_full_tooltip": "Bandana de cobertura total — toca para doblar como cinta",
+    "bandana_folded_tooltip": "Cinta doblada — toca para cobertura total"
   },
   "dressingRoom": {
     "title": "Probador 3D",

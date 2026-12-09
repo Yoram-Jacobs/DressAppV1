@@ -6112,7 +6112,11 @@
     "collar_open": "Collar Open",
     "collar_buttoned": "Collar Buttoned",
     "collar_open_tooltip": "Collar Open — click to button collar",
-    "collar_buttoned_tooltip": "Collar Buttoned — click to open collar"
+    "collar_buttoned_tooltip": "Collar Buttoned — click to open collar",
+    "bandana_full": "Full Bandana",
+    "bandana_folded": "Folded Band",
+    "bandana_full_tooltip": "Full-crown bandana — tap to fold as headband",
+    "bandana_folded_tooltip": "Folded headband — tap for full-crown bandana"
   },
   "dressingRoom": {
     "title": "3D Dressing Room",

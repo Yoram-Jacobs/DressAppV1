@@ -6130,7 +6130,11 @@
     "collar_open": "ياقة مفتوحة",
     "collar_buttoned": "ياقة مزررة",
     "collar_open_tooltip": "ياقة مفتوحة — انقر لإغلاق الياقة",
-    "collar_buttoned_tooltip": "ياقة مزررة — انقر لفتح الياقة"
+    "collar_buttoned_tooltip": "ياقة مزررة — انقر لفتح الياقة",
+    "bandana_full": "باندانا كاملة",
+    "bandana_folded": "باندانا مطوية",
+    "bandana_full_tooltip": "باندانا تغطي الرأس بالكامل — اضغط للطي كعصابة",
+    "bandana_folded_tooltip": "عصابة مطوية — اضغط لتغطية الرأس بالكامل"
   },
   "dressingRoom": {
     "title": "غرفة قياس ثلاثية الأبعاد",

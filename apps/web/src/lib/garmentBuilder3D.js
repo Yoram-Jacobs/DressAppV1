@@ -4737,6 +4737,7 @@ export function createRealisticHeadwearGeometry({
   shellMask = null,
   aspect = 1.0,
   headwearLayout = null,
+  bandanaStyle = null,
 } = {}) {
   const geo = new THREE.BufferGeometry();
   const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
@@ -4839,6 +4840,9 @@ export function createRealisticHeadwearGeometry({
     else if (hasUnicodeTerm(fullText, RE_HAT_CAP)) kind = 'baseball_cap';
     else if (maskBrimRatio >= 1.32 || aspect >= 1.18) kind = 'fedora';
     else kind = 'beanie';
+  }
+  if ((kind === 'bandana' || kind === 'headband') && (bandanaStyle === 'folded' || bandanaStyle === 'full')) {
+    kind = bandanaStyle === 'folded' ? 'headband' : 'bandana';
   }
 
   const isBucket = /(?:bucket|floppy|sun\s*hat|sunhat|כובע שמש|כובע טמבל|渔夫帽|バケット|버킷)/i.test(fullText);

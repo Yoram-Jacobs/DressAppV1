@@ -2486,5 +2486,28 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         expect(hbPos.getY(i)).toBeLessThan(1.735);
       }
     }
+
+    // 4. Explicit bandanaStyle override switches any bandana/headband cleanly between folded and full-crown
+    const foldedOverride = createRealisticHeadwearGeometry({
+      isMale: true,
+      aspect: 1.05,
+      shellMask: triMask,
+      garment: { title: 'Black Paisley Bandana', category: 'Accessory' },
+      garmentText: 'Black Paisley Bandana',
+      bandanaStyle: 'folded',
+    });
+    expect(foldedOverride.userData.hatKind).toBe('headband');
+    expect(foldedOverride.boundingBox.max.y).toBeLessThan(1.745);
+
+    const fullOverride = createRealisticHeadwearGeometry({
+      isMale: true,
+      aspect: 1.0,
+      shellMask: triMask,
+      garment: { title: 'Cotton Headband', category: 'Headwear' },
+      garmentText: 'Cotton Headband',
+      bandanaStyle: 'full',
+    });
+    expect(fullOverride.userData.hatKind).toBe('bandana');
+    expect(fullOverride.boundingBox.max.y).toBeGreaterThan(1.782);
   });
 });

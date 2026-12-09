@@ -6134,7 +6134,11 @@
     "collar_open": "Kraag open",
     "collar_buttoned": "Kraag dichtgeknoopt",
     "collar_open_tooltip": "Kraag open — klik om dicht te knopen",
-    "collar_buttoned_tooltip": "Kraag dichtgeknoopt — klik om te openen"
+    "collar_buttoned_tooltip": "Kraag dichtgeknoopt — klik om te openen",
+    "bandana_full": "Volledige bandana",
+    "bandana_folded": "Gevouwen band",
+    "bandana_full_tooltip": "Volledige bandana — tik om als hoofdband te vouwen",
+    "bandana_folded_tooltip": "Gevouwen hoofdband — tik voor volledige bandana"
   },
   "dressingRoom": {
     "title": "3D-paskamer",

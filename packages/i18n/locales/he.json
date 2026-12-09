@@ -6190,7 +6190,11 @@
     "collar_open": "צווארון פתוח",
     "collar_buttoned": "צווארון מכופתר",
     "collar_open_tooltip": "צווארון פתוח — לחץ לסגירת הצווארון",
-    "collar_buttoned_tooltip": "צווארון מכופתר — לחץ לפתיחת הצווארון"
+    "collar_buttoned_tooltip": "צווארון מכופתר — לחץ לפתיחת הצווארון",
+    "bandana_full": "בנדנה מלאה",
+    "bandana_folded": "בנדנה מקופלת",
+    "bandana_full_tooltip": "בנדנה מלאה — לחץ לקיפול כסרט ראש",
+    "bandana_folded_tooltip": "בנדנה מקופלת — לחץ לכיסוי ראש מלא"
   },
   "dressingRoom": {
     "title": "חדר מדידה בתלת-ממד",

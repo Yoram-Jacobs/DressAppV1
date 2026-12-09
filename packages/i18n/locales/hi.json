@@ -6130,7 +6130,11 @@
     "collar_open": "कॉलर खुला",
     "collar_buttoned": "कॉलर बंद",
     "collar_open_tooltip": "कॉलर खुला — बंद करने के लिए क्लिक करें",
-    "collar_buttoned_tooltip": "कॉलर बंद — खोलने के लिए क्लिक करें"
+    "collar_buttoned_tooltip": "कॉलर बंद — खोलने के लिए क्लिक करें",
+    "bandana_full": "फुल बंडाना",
+    "bandana_folded": "मुड़ा हुआ बैंड",
+    "bandana_full_tooltip": "पूरा सिर ढकने वाला बंडाना — हेडबैंड के लिए मोड़ने हेतु टैप करें",
+    "bandana_folded_tooltip": "मुड़ा हुआ हेडबैंड — पूरे बंडाना के लिए टैप करें"
   },
   "dressingRoom": {
     "title": "3D ड्रेसिंग रूम",

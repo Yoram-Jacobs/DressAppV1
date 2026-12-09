@@ -53,7 +53,7 @@ import {
 } from '@/lib/footwearBuilder3D';
 import { resolveGloveSpec } from '@/lib/gloveBuilder3D';
 import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
-import { RE_HAT_HEADBAND, RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
+import { RE_HAT_BANDANA, RE_HAT_HEADBAND, RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
 import { hasUnicodeTerm } from '@/lib/unicodeMatch';
 import { isNonCollaredTopText, isCollaredShirtText } from '@/lib/necklineClassifier';
@@ -68,6 +68,30 @@ function isGarmentItemHooded(garment) {
     category: garment.category || garment.rawItem?.category,
     garmentText: metaText,
   });
+}
+
+function classifyBandanaHeadwearStyle(garment) {
+  if (!garment || garment.slot !== 'headwear') return null;
+  const idTxt = [
+    garment.title,
+    garment.name,
+    garment.sub_category,
+    garment.item_type,
+    garment.rawItem?.title,
+    garment.rawItem?.name,
+    garment.rawItem?.sub_category,
+    garment.rawItem?.item_type,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const fullTxt = resolveGarmentMetadataText(garment) || idTxt;
+  if (hasUnicodeTerm(idTxt, RE_HAT_HEADBAND)) return 'folded';
+  if (hasUnicodeTerm(idTxt, RE_HAT_BANDANA)) return 'full';
+  if (fullTxt && fullTxt !== idTxt) {
+    if (hasUnicodeTerm(fullTxt, RE_HAT_HEADBAND)) return 'folded';
+    if (hasUnicodeTerm(fullTxt, RE_HAT_BANDANA)) return 'full';
+  }
+  return null;
 }
 
 function isGarmentItemCollared(garment) {
@@ -434,6 +458,8 @@ export default function DressingRoom3D({
   location = null,
   closetItems = null,
   onReplaceItem = null,
+  bandanaStyle: controlledBandanaStyle = null,
+  onBandanaStyleChange = null,
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -562,6 +588,7 @@ export default function DressingRoom3D({
   const [cameraPreset, setCameraPreset] = useState(null);
   const [meshMode, setMeshMode] = useState('tailored'); // 'tailored' (canonical basemesh) | 'photo' (cutout shell)
   const [hoodMode, setHoodMode] = useState('off'); // 'off' (draped back) | 'on' (up over head)
+  const [internalBandanaStyle, setInternalBandanaStyle] = useState(null); // null = auto | 'folded' | 'full'
   const [collarModeOverride, setCollarModeOverride] = useState(null); // null = auto ('buttoned' with tie, else 'open') | 'open' | 'buttoned'
   const [layerVisibility, setLayerVisibility] = useState({});
   const [showConflictHighlight, setShowConflictHighlight] = useState(true);
@@ -883,23 +910,16 @@ export default function DressingRoom3D({
     const gloveSpec = activeGloves ? resolveGloveSpec(activeGloves) : null;
     const gloveWristY = isMale ? 1.020 : 0.940;
 
+    const bandanaOverride = controlledBandanaStyle !== null ? controlledBandanaStyle : internalBandanaStyle;
+
     // Open-crown headbands leave the avatar's top hair intact; full-crown hats & bandanas retract hair under the dome.
     const visibleHeadwear = visibleGarments.filter((g) => g.slot === 'headwear');
     const hasClosedCrownHeadwear = visibleHeadwear.some((g) => {
-      const idTxt = [
-        g.title,
-        g.name,
-        g.sub_category,
-        g.item_type,
-        g.rawItem?.title,
-        g.rawItem?.name,
-        g.rawItem?.sub_category,
-        g.rawItem?.item_type,
-      ]
-        .filter(Boolean)
-        .join(' ');
-      const fullTxt = resolveGarmentMetadataText(g) || idTxt;
-      return !hasUnicodeTerm(idTxt || fullTxt, RE_HAT_HEADBAND);
+      const bandanaKind = classifyBandanaHeadwearStyle(g);
+      if (bandanaKind) {
+        return (bandanaOverride || bandanaKind) === 'full';
+      }
+      return true;
     });
 
     return {
@@ -921,7 +941,44 @@ export default function DressingRoom3D({
       bottomMinY: Number.isFinite(bottomMinY) ? bottomMinY : undefined,
       shoeCollar: activeShoeSpec?.collar || 0.128,
     };
-  }, [activeGarments, isGarmentVisible, hoodMode, isMale, activeShoeSpec]);
+  }, [activeGarments, isGarmentVisible, hoodMode, controlledBandanaStyle, internalBandanaStyle, isMale, activeShoeSpec]);
+
+  const defaultBandanaStyle = useMemo(() => {
+    for (const g of activeGarments) {
+      if (!isGarmentVisible(g) || g.slot !== 'headwear') continue;
+      const style = classifyBandanaHeadwearStyle(g);
+      if (style) return style;
+    }
+    return null;
+  }, [activeGarments, isGarmentVisible]);
+
+  const hasBandanaGarment = Boolean(defaultBandanaStyle);
+  const bandanaStyleOverride = controlledBandanaStyle !== null ? controlledBandanaStyle : internalBandanaStyle;
+  const effectiveBandanaStyle = hasBandanaGarment ? (bandanaStyleOverride || defaultBandanaStyle || 'full') : null;
+
+  const activeHeadwearSignature = useMemo(
+    () =>
+      activeGarments
+        .filter((g) => g.slot === 'headwear')
+        .map((g) => g.id || g.url || '')
+        .join('|'),
+    [activeGarments]
+  );
+
+  useEffect(() => {
+    if (controlledBandanaStyle === null) {
+      setInternalBandanaStyle(null);
+    }
+  }, [activeHeadwearSignature, controlledBandanaStyle]);
+
+  const handleToggleBandanaStyle = useCallback(() => {
+    if (!hasBandanaGarment) return;
+    const next = effectiveBandanaStyle === 'full' ? 'folded' : 'full';
+    if (controlledBandanaStyle === null) {
+      setInternalBandanaStyle(next);
+    }
+    onBandanaStyleChange?.(next);
+  }, [hasBandanaGarment, effectiveBandanaStyle, controlledBandanaStyle, onBandanaStyleChange]);
 
   const hasHoodedGarment = useMemo(
     () => activeGarments.some((g) => isGarmentVisible(g) && isGarmentItemHooded(g)),
@@ -1319,6 +1376,7 @@ export default function DressingRoom3D({
                               standaloneMode={!showAvatar}
                               bypassSilhouette={meshMode === 'tailored' || (itemIsHooded && hoodMode === 'on')}
                               hoodMode={itemIsHooded ? hoodMode : 'off'}
+                              bandanaStyle={garment.slot === 'headwear' ? effectiveBandanaStyle : null}
                               extraLayerOffset={coatExtraOffset}
                               renderOrderOffset={intraSlotIndex}
                               isOverCoat={isOverCoat}
@@ -1588,6 +1646,64 @@ export default function DressingRoom3D({
                       {effectiveCollarMode === 'buttoned'
                         ? t('dressing_room_3d.collar_buttoned', { defaultValue: 'Collar Buttoned' })
                         : t('dressing_room_3d.collar_open', { defaultValue: 'Collar Open' })}
+                    </span>
+                  </Button>
+                </>
+              )}
+
+              {hasBandanaGarment && (
+                <>
+                  <div className="h-4 w-px bg-[#E5DFD5] mx-1 shrink-0" />
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={handleToggleBandanaStyle}
+                    className={`text-xs font-semibold rounded-xl px-2.5 sm:px-3 py-1.5 h-8 flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-all ${
+                      effectiveBandanaStyle === 'full'
+                        ? 'bg-[#1B4D3E] hover:bg-[#153D31] text-white shadow-md'
+                        : 'bg-amber-600 hover:bg-amber-700 text-white shadow-md'
+                    }`}
+                    data-testid="toggle-bandana-style-btn"
+                    title={
+                      effectiveBandanaStyle === 'full'
+                        ? t('dressing_room_3d.bandana_full_tooltip', { defaultValue: 'Full-crown bandana — tap to fold as headband' })
+                        : t('dressing_room_3d.bandana_folded_tooltip', { defaultValue: 'Folded headband — tap for full-crown bandana' })
+                    }
+                    aria-label={
+                      effectiveBandanaStyle === 'full'
+                        ? t('dressing_room_3d.bandana_full', { defaultValue: 'Full Bandana' })
+                        : t('dressing_room_3d.bandana_folded', { defaultValue: 'Folded Band' })
+                    }
+                  >
+                    <svg
+                      className="w-3.5 h-3.5 shrink-0 text-white/95"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      {effectiveBandanaStyle === 'full' ? (
+                        <>
+                          <path d="M5 14c0-4.5 3-8 7-8s7 3.5 7 8" />
+                          <path d="M4 14h16v2.5c0 .8-.7 1.5-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14Z" />
+                          <path d="M18 16.5l3 3" />
+                        </>
+                      ) : (
+                        <>
+                          <path d="M4 10.5c2-1.5 14-1.5 16 0v3.5c-2 1.2-14 1.2-16 0v-3.5Z" />
+                          <path d="M18.5 13l2.5 3.5" />
+                          <path d="M16.5 13.5l1.5 4" />
+                        </>
+                      )}
+                    </svg>
+                    <span className="text-[11px] sm:text-xs">
+                      {effectiveBandanaStyle === 'full'
+                        ? t('dressing_room_3d.bandana_full', { defaultValue: 'Full Bandana' })
+                        : t('dressing_room_3d.bandana_folded', { defaultValue: 'Folded Band' })}
                     </span>
                   </Button>
                 </>

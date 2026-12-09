@@ -22,6 +22,7 @@ import {
 import {
   fitClosetGarmentToDefaultAvatar,
   fitHeadwearForAvatar2D,
+  classifyHeadwear2D,
   extractBodyPhotoAnatomy,
   isClosedOuterwear,
 } from '@/lib/closetGarmentFitter';
@@ -724,6 +725,7 @@ export function FittedHeadwearOverlay({
   onClick,
   animateMotion = null,
   filterClassName = 'drop-shadow-md',
+  bandanaStyle = null,
 }) {
   const effectiveUrl = useMemo(
     () => resolveEffectiveGarmentUrl(garment) || String(garment?.imageUrl || garment?.clean_image_url || ''),
@@ -761,8 +763,8 @@ export function FittedHeadwearOverlay({
   }, [effectiveUrl]);
 
   const fitted = useMemo(
-    () => fitHeadwearForAvatar2D(garment, loadedImg, liveAnatomy),
-    [garment, loadedImg, liveAnatomy]
+    () => fitHeadwearForAvatar2D(garment, loadedImg, liveAnatomy, { bandanaStyle }),
+    [garment, loadedImg, liveAnatomy, bandanaStyle]
   );
 
   const renderSrc = useMemo(() => {
@@ -1404,6 +1406,7 @@ export default function AvatarViewer2D({
   const { t } = useTranslation();
   const { user } = useAuth();
   const [isDressingRoomOpen, setIsDressingRoomOpen] = useState(false);
+  const [bandanaStyleOverride, setBandanaStyleOverride] = useState(null);
 
   const activeBodyPhotoUrl = useBodyPhoto && (bodyPhotoUrl || user?.body_photo_url)
     ? resolveMediaUrl(bodyPhotoUrl || user?.body_photo_url)
@@ -1777,6 +1780,19 @@ export default function AvatarViewer2D({
   }, [aestheticEval, onEvaluationChange]);
 
   const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
+  const headwear2DKind = useMemo(
+    () => (garments.headwear ? classifyHeadwear2D(garments.headwear) : null),
+    [garments.headwear]
+  );
+  const hasBandana2D = headwear2DKind === 'bandana' || headwear2DKind === 'headband';
+  const effectiveBandanaStyle = hasBandana2D
+    ? (bandanaStyleOverride || (headwear2DKind === 'headband' ? 'folded' : 'full'))
+    : null;
+  const headwearKey2D = `${garments.headwear?.id || ''}:${garments.headwear?.url || ''}`;
+  useEffect(() => {
+    setBandanaStyleOverride(null);
+  }, [headwearKey2D]);
+
   const bottomTopo = useMemo(() => getBottomTopography(garments.bottom), [garments.bottom]);
   const dressTopo = useMemo(() => getDressTopography(garments.dress), [garments.dress]);
   const topTopo = useMemo(() => getTopTopography(garments.top, hasOuterwear), [garments.top, hasOuterwear]);
@@ -1883,6 +1899,7 @@ export default function AvatarViewer2D({
           alt={altText}
           title={garment.name || altText}
           animateMotion={{ initial, animate }}
+          bandanaStyle={effectiveBandanaStyle}
           onClick={clickable ? (e) => { e.stopPropagation(); onItemClick(garment.id); } : undefined}
         />
       );
@@ -1984,7 +2001,7 @@ export default function AvatarViewer2D({
       const leftPct = `${((cx / W) * 100).toFixed(2)}%`;
 
       if (roleKey === 'headwear') {
-        const hw = fitHeadwearForAvatar2D(garment, null, liveAnatomy);
+        const hw = fitHeadwearForAvatar2D(garment, null, liveAnatomy, { bandanaStyle: effectiveBandanaStyle });
         dynamicStyle = {
           top: hw.box.topPct,
           left: hw.box.leftPct,
@@ -2249,6 +2266,63 @@ export default function AvatarViewer2D({
         </div>
       )}
 
+      {/* 2D Bandana Wear-Style Toggle (Folded Back-Tied Band vs. Full-Crown Wrap) */}
+      {interactive && hasBandana2D && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setBandanaStyleOverride(effectiveBandanaStyle === 'full' ? 'folded' : 'full');
+          }}
+          className={`absolute bottom-2.5 start-2.5 z-40 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-bold backdrop-blur-md border shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer ${
+            effectiveBandanaStyle === 'full'
+              ? 'bg-[#1B4D3E]/90 hover:bg-[#1B4D3E] text-white border-emerald-700/60'
+              : 'bg-amber-600/90 hover:bg-amber-600 text-white border-amber-500/60'
+          }`}
+          title={
+            effectiveBandanaStyle === 'full'
+              ? t('dressing_room_3d.bandana_full_tooltip', { defaultValue: 'Full-crown bandana — tap to fold as headband' })
+              : t('dressing_room_3d.bandana_folded_tooltip', { defaultValue: 'Folded headband — tap for full-crown bandana' })
+          }
+          aria-label={
+            effectiveBandanaStyle === 'full'
+              ? t('dressing_room_3d.bandana_full', { defaultValue: 'Full Bandana' })
+              : t('dressing_room_3d.bandana_folded', { defaultValue: 'Folded Band' })
+          }
+          data-testid="toggle-bandana-style-2d-btn"
+        >
+          <svg
+            className="w-3.5 h-3.5 shrink-0 text-white"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            {effectiveBandanaStyle === 'full' ? (
+              <>
+                <path d="M5 14c0-4.5 3-8 7-8s7 3.5 7 8" />
+                <path d="M4 14h16v2.5c0 .8-.7 1.5-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14Z" />
+                <path d="M18 16.5l3 3" />
+              </>
+            ) : (
+              <>
+                <path d="M4 10.5c2-1.5 14-1.5 16 0v3.5c-2 1.2-14 1.2-16 0v-3.5Z" />
+                <path d="M18.5 13l2.5 3.5" />
+                <path d="M16.5 13.5l1.5 4" />
+              </>
+            )}
+          </svg>
+          <span>
+            {effectiveBandanaStyle === 'full'
+              ? t('dressing_room_3d.bandana_full', { defaultValue: 'Full Bandana' })
+              : t('dressing_room_3d.bandana_folded', { defaultValue: 'Folded Band' })}
+          </span>
+        </button>
+      )}
+
       {/* 3D Try-On Studio Trigger (visible when interactive is enabled) */}
       {interactive && enable3DTryOn && (
         <button
@@ -2284,6 +2358,8 @@ export default function AvatarViewer2D({
             location={location}
             closetItems={closetItems}
             onReplaceItem={onReplaceItem}
+            bandanaStyle={effectiveBandanaStyle}
+            onBandanaStyleChange={setBandanaStyleOverride}
           />
         </Suspense>
       )}

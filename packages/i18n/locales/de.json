@@ -6123,7 +6123,11 @@
     "collar_open": "Kragen offen",
     "collar_buttoned": "Kragen zugeknöpft",
     "collar_open_tooltip": "Kragen offen — zum Zuknöpfen klicken",
-    "collar_buttoned_tooltip": "Kragen zugeknöpft — zum Öffnen klicken"
+    "collar_buttoned_tooltip": "Kragen zugeknöpft — zum Öffnen klicken",
+    "bandana_full": "Volles Bandana",
+    "bandana_folded": "Gefaltetes Band",
+    "bandana_full_tooltip": "Vollflächiges Bandana — tippen für Stirnband-Faltung",
+    "bandana_folded_tooltip": "Gefaltetes Stirnband — tippen für volles Bandana"
   },
   "dressingRoom": {
     "title": "3D-Umkleidekabine",

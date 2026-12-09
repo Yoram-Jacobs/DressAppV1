@@ -6131,7 +6131,11 @@
     "collar_open": "襟を開く",
     "collar_buttoned": "襟を留める",
     "collar_open_tooltip": "襟が開いています — クリックでボタンを留めます",
-    "collar_buttoned_tooltip": "襟が留まっています — クリックで開きます"
+    "collar_buttoned_tooltip": "襟が留まっています — クリックで開きます",
+    "bandana_full": "フルバンダナ",
+    "bandana_folded": "折りたたみバンド",
+    "bandana_full_tooltip": "頭全体を覆うバンダナ — タップしてヘアバンド風に折りたたむ",
+    "bandana_folded_tooltip": "折りたたみバンド — タップして頭全体カバーに切替"
   },
   "dressingRoom": {
     "title": "3D試着室",

@@ -6130,7 +6130,11 @@
     "collar_open": "Colarinho aberto",
     "collar_buttoned": "Colarinho abotoado",
     "collar_open_tooltip": "Colarinho aberto — clique para abotoar",
-    "collar_buttoned_tooltip": "Colarinho abotoado — clique para abrir"
+    "collar_buttoned_tooltip": "Colarinho abotoado — clique para abrir",
+    "bandana_full": "Bandana completa",
+    "bandana_folded": "Faixa dobrada",
+    "bandana_full_tooltip": "Bandana de cobertura total — toque para dobrar em faixa",
+    "bandana_folded_tooltip": "Faixa dobrada — toque para bandana de cobertura total"
   },
   "dressingRoom": {
     "title": "Provador 3D",

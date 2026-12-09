@@ -6130,7 +6130,11 @@
     "collar_open": "Colletto aperto",
     "collar_buttoned": "Colletto abbottonato",
     "collar_open_tooltip": "Colletto aperto — clicca per abbottonare",
-    "collar_buttoned_tooltip": "Colletto abbottonato — clicca per aprire"
+    "collar_buttoned_tooltip": "Colletto abbottonato — clicca per aprire",
+    "bandana_full": "Bandana completa",
+    "bandana_folded": "Fascia piegata",
+    "bandana_full_tooltip": "Bandana a copertura totale — tocca per piegarla a fascia",
+    "bandana_folded_tooltip": "Fascia piegata — tocca per bandana a copertura totale"
   },
   "dressingRoom": {
     "title": "Camerino 3D",
