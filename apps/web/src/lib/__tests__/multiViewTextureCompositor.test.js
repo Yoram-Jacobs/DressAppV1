@@ -69,6 +69,7 @@ describe('multi-view classification & group angle resolution', () => {
   test('resolveGroupViews distributes unique back, leftSide, rightSide, top candidates', () => {
     const frontStats = { mean: [62, 49, 40], area: 0.42, aspect: 1.05 };
     const candidates = [
+      { id: 'f_dup', stats: { mean: [181, 171, 162], area: 0.46, aspect: 0.96 }, hintText: 'חזית' },
       { id: 'b', stats: { mean: [181, 171, 162], area: 0.46, aspect: 0.96 }, hintText: 'מאחור' },
       { id: 'l', stats: { mean: [198, 190, 184], area: 0.44, aspect: 1.02 }, hintText: 'left side' },
       { id: 'r', stats: { mean: [163, 150, 138], area: 0.41, aspect: 1.08 }, hintText: 'right side' },
@@ -79,6 +80,48 @@ describe('multi-view classification & group angle resolution', () => {
     expect(resolved.leftSide?.id).toBe('l');
     expect(resolved.rightSide?.id).toBe('r');
     expect(resolved.top?.id).toBe('t');
+  });
+
+  test('supports classifyGroupView, isConsistentView, and classifySideOrientation across all DressApp languages', () => {
+    const frontStats = { mean: [62, 49, 40], area: 0.42, aspect: 1.05 };
+    const brightStats = { mean: [185, 175, 166], area: 0.45, aspect: 0.98 };
+
+    const localeCases = [
+      // [lang, front, back, side, top, left, right]
+      ['en', 'Front view', 'Back view', 'Side profile', 'Top view', 'Left side', 'Right side'],
+      ['he', 'חזית', 'מבט מאחור', 'מבט מהצד', 'מבט מלמעלה', 'צד שמאל', 'צד ימין'],
+      ['ar', 'الأمام', 'عرض خلفي', 'عرض جانبي', 'من الأعلى', 'الجانب الأيسر', 'الجانب الأيمن'],
+      ['de', 'Vorderseite', 'Rückansicht', 'Seitenansicht', 'Draufsicht', 'Linke Seite', 'Rechte Seite'],
+      ['es', 'Frente', 'Vista trasera', 'Vista lateral', 'Vista superior', 'Lado izquierdo', 'Lado derecho'],
+      ['fr', 'Vue de devant', 'Vue de dos', 'Vue de côté', 'Vue de dessus', 'Côté gauche', 'Côté droit'],
+      ['hi', 'सामने', 'बैक व्यू', 'साइड व्यू', 'ऊपर से', 'बाएँ', 'दाएँ'],
+      ['it', 'Fronte', 'Vista posteriore', 'Vista laterale', "Vista dall'alto", 'Sinistra', 'Destra'],
+      ['ja', '正面', '背面', '側面', '上から', '左', '右'],
+      ['nl', 'Voorkant', 'Achteraanzicht', 'Zijaanzicht', 'Bovenaanzicht', 'Links', 'Rechts'],
+      ['pt', 'Frente', 'Vista traseira', 'Vista lateral', 'Vista superior', 'Lado esquerdo', 'Lado direito'],
+      ['ru', 'Спереди', 'Вид сзади', 'Вид сбоку', 'Вид сверху', 'Слева', 'Справа'],
+      ['zh', '正面', '背面', '侧面', '俯视', '左侧', '右侧'],
+      ['ko', '정면', '뒷면', '측면', '위에서', '왼쪽', '오른쪽'],
+    ];
+
+    for (const [, frontLbl, backLbl, sideLbl, topLbl, leftLbl, rightLbl] of localeCases) {
+      expect(isConsistentView(frontStats, brightStats, frontLbl)).toBe(true);
+      expect(isConsistentView(frontStats, brightStats, backLbl)).toBe(true);
+      expect(isConsistentView(frontStats, brightStats, sideLbl)).toBe(true);
+      expect(isConsistentView(frontStats, brightStats, topLbl)).toBe(true);
+
+      expect(classifyGroupView(frontStats, brightStats, frontLbl)).toBe('front');
+      expect(classifyGroupView(frontStats, brightStats, backLbl)).toBe('back');
+      expect(classifyGroupView(frontStats, brightStats, sideLbl)).toBe('side');
+      expect(classifyGroupView(frontStats, brightStats, topLbl)).toBe('top');
+
+      expect(classifySideOrientation(null, leftLbl)).toBe('left');
+      expect(classifySideOrientation(null, rightLbl)).toBe('right');
+    }
+
+    // Garment category terms like English "Top" or Japanese "上着" must not misclassify back photos as overhead 'top'
+    expect(classifyGroupView(frontStats, brightStats, 'Black Cotton Tank Top', { inItemGroup: true })).toBe('back');
+    expect(classifyGroupView(frontStats, brightStats, '黒の上着', { inItemGroup: true })).toBe('back');
   });
 });
 

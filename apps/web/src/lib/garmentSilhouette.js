@@ -2119,14 +2119,206 @@ export function buildSilhouetteShell({
 }
 
 /**
- * Decides whether another group image is a plausible back view of the host
- * garment: similar overall colour and a comparable silhouette area & aspect ratio.
+ * Multilingual POV angle matchers covering all 13 DressApp locales
+ * (`ar`, `de`, `en`, `es`, `fr`, `he`, `hi`, `it`, `ja`, `nl`, `pt`, `ru`, `zh`) plus `ko`.
  */
-const HEBREW_ANGLE_BACK_RE = /(?:^|[^\p{L}\p{N}])(?:back|rear|behind|[הומל]?(?:גב|אחור|מאחור)|خلفي|сзади|espalda|dos|rückseite|retro|costas)(?=$|[^\p{L}\p{N}])|背面|後ろ|뒤/iu;
-const ANGLE_SIDE_RE = /(?:^|[^\p{L}\p{N}])(?:side|profile|left|right|[הומל]?(?:צד|פרופיל|שמאל|ימין)|جانبي|бок|lado|côté|seite|lato|lateral)(?=$|[^\p{L}\p{N}])|侧面|横|옆/iu;
-const ANGLE_TOP_RE = /(?:^|[^\p{L}\p{N}])(?:top|overhead|crown|above|bird'?s[- ]eye|[הומל]?(?:למעלה|מלמעלה|עליון)|علوي|сверху|arriba|dessus|oben|sopra|cima)(?=$|[^\p{L}\p{N}])|上面|上|위/iu;
-const ANGLE_LEFT_RE = /(?:^|[^\p{L}\p{N}])(?:left|lhs|[הומל]?שמאל|يسار|слева|izquierda|gauche|links|sinistra|esquerda)(?=$|[^\p{L}\p{N}])|左/iu;
-const ANGLE_RIGHT_RE = /(?:^|[^\p{L}\p{N}])(?:right|rhs|[הומל]?ימין|يمين|справа|derecha|droite|rechts|destra|direita)(?=$|[^\p{L}\p{N}])|右/iu;
+const ANGLE_FRONT_RE = buildUnicodeTermRegex([
+  // en
+  'front', 'front view', 'frontView',
+  // he
+  'חזית', 'קדימה', 'לפנים', 'מלפנים', 'מבט קדמי', 'מבט מלפנים',
+  // ar
+  'أمام', 'امام', 'أمامي', 'امامي', 'الأمام', 'الامام', 'عرض أمامي', 'من الأمام',
+  // de
+  'vorderseite', 'vorderansicht', 'vorne', 'frontansicht',
+  // es
+  'frente', 'delantero', 'delantera', 'delante', 'vista frontal', 'vista delantera',
+  // fr
+  'devant', 'face', 'avant', 'vue de face', 'vue de devant',
+  // hi
+  'सामने', 'आगे', 'फ्रंट', 'सामने का दृश्य',
+  // it
+  'fronte', 'davanti', 'anteriore', 'vista frontale',
+  // ja
+  '正面', '前面', '前側', 'フロント',
+  // nl
+  'voorkant', 'vooraanzicht', 'voorzijde',
+  // pt
+  'frente', 'dianteira', 'dianteiro', 'vista frontal',
+  // ru
+  'спереди', 'вид спереди', 'лицевая', 'фас',
+  // zh
+  '正面', '前面', '正视',
+  // ko
+  '정면', '앞', '앞면', '앞쪽',
+]);
+
+const ANGLE_BACK_RE = buildUnicodeTermRegex([
+  // en
+  'back', 'rear', 'behind', 'back view', 'rear view',
+  // he
+  'גב', 'אחור', 'מאחור', 'אחורי', 'אחורית', 'מהגב', 'מבט מאחור', 'מבט אחורי',
+  // ar
+  'خلف', 'خلفي', 'خلفية', 'وراء', 'عرض خلفي', 'من الخلف',
+  // de
+  'rückseite', 'rückansicht', 'rücken', 'hinten', 'von hinten',
+  // es
+  'espalda', 'atrás', 'atras', 'detrás', 'detras', 'trasero', 'trasera', 'dorso', 'vista trasera',
+  // fr
+  'dos', 'arrière', 'arriere', 'derrière', 'derriere', 'vue de dos', 'vue arrière',
+  // hi
+  'पीछे', 'पीठ', 'बैक', 'बैक व्यू', 'पिछला',
+  // it
+  'retro', 'dietro', 'schiena', 'posteriore', 'vista posteriore',
+  // ja
+  '背面', '後ろ', '後側', '真後ろ', 'バック',
+  // nl
+  'achterkant', 'achteraanzicht', 'achterzijde', 'achter', 'rug', 'van achter',
+  // pt
+  'costas', 'atrás', 'atras', 'traseiro', 'traseira', 'verso', 'vista traseira',
+  // ru
+  'сзади', 'вид сзади', 'задний', 'задняя', 'спина', 'спинка',
+  // zh
+  '背面', '后面', '后背', '背后', '背部', '后视图',
+  // ko
+  '뒤', '뒷면', '후면', '뒤쪽',
+]);
+
+const ANGLE_SIDE_CORE_RE = buildUnicodeTermRegex([
+  // en
+  'side', 'profile', 'side view', 'side profile',
+  // he
+  'צד', 'מהצד', 'צדי', 'פרופיל', 'מבט צד', 'מבט מהצד',
+  // ar
+  'جانب', 'جانبي', 'جانبية', 'عرض جانبي', 'بروفايل', 'بروفيل',
+  // de
+  'seite', 'seitenansicht', 'seitlich', 'profil',
+  // es
+  'lado', 'lateral', 'perfil', 'vista lateral', 'de lado',
+  // fr
+  'côté', 'cote', 'profil', 'latéral', 'latérale', 'laterale', 'vue de côté', 'vue de cote', 'vue de profil',
+  // hi
+  'साइड', 'साइड व्यू', 'प्रोफ़ाइल', 'प्रोफाइल', 'बगल', 'पार्श्व',
+  // it
+  'lato', 'laterale', 'profilo', 'vista laterale', 'di lato',
+  // ja
+  '側面', '横', '横向き', 'サイド', 'プロフィール',
+  // nl
+  'zijkant', 'zijaanzicht', 'zijde', 'opzij', 'profiel',
+  // pt
+  'lado', 'lateral', 'perfil', 'vista lateral', 'de lado',
+  // ru
+  'бок', 'сбоку', 'вид сбоку', 'боковой', 'боковая', 'профиль',
+  // zh
+  '侧面', '侧视', '侧边', '侧面照',
+  // ko
+  '옆', '옆면', '측면', '프로필',
+]);
+
+const ANGLE_LEFT_RE = buildUnicodeTermRegex([
+  // en
+  'left', 'lhs', 'left side', 'left view',
+  // he
+  'שמאל', 'שמאלי', 'שמאלית', 'צד שמאל',
+  // ar
+  'يسار', 'أيسر', 'ايسر', 'يسرى', 'الجانب الأيسر',
+  // de
+  'links', 'linke', 'linker', 'linke seite',
+  // es
+  'izquierda', 'izquierdo', 'lado izquierdo',
+  // fr
+  'gauche', 'côté gauche', 'cote gauche',
+  // hi
+  'बाएं', 'बाएँ', 'बायें', 'बायां', 'बायाँ',
+  // it
+  'sinistra', 'sinistro', 'lato sinistro',
+  // ja
+  '左', '左側', '左向き',
+  // nl
+  'links', 'linker', 'linkerkant',
+  // pt
+  'esquerda', 'esquerdo', 'lado esquerdo',
+  // ru
+  'слева', 'левый', 'левая', 'левая сторона',
+  // zh
+  '左', '左侧', '左边',
+  // ko
+  '왼쪽', '좌측',
+]);
+
+const ANGLE_RIGHT_RE = buildUnicodeTermRegex([
+  // en
+  'right', 'rhs', 'right side', 'right view',
+  // he
+  'ימין', 'ימני', 'ימנית', 'צד ימין',
+  // ar
+  'يمين', 'أيمن', 'ايمن', 'يمنى', 'الجانب الأيمن',
+  // de
+  'rechts', 'rechte', 'rechter', 'rechte seite',
+  // es
+  'derecha', 'derecho', 'lado derecho',
+  // fr
+  'droite', 'droit', 'côté droit', 'cote droit',
+  // hi
+  'दाएं', 'दाएँ', 'दायें', 'दायां', 'दायाँ',
+  // it
+  'destra', 'destro', 'lato destro',
+  // ja
+  '右', '右側', '右向き',
+  // nl
+  'rechts', 'rechter', 'rechterkant',
+  // pt
+  'direita', 'direito', 'lado direito',
+  // ru
+  'справа', 'правый', 'правая', 'правая сторона',
+  // zh
+  '右', '右侧', '右边',
+  // ko
+  '오른쪽', '우측',
+]);
+
+// Compound / unambiguous overhead camera phrases (safe even alongside garment titles like "Tank Top" or "上着")
+const ANGLE_TOP_PHRASE_RE = buildUnicodeTermRegex([
+  // en
+  'top view', 'top angle', 'from top', 'from above', 'overhead', 'crown view', "bird's-eye", 'birds-eye',
+  // he
+  'למעלה', 'מלמעלה', 'מבט מלמעלה', 'מבט עליון', 'חלק עליון',
+  // ar
+  'أعلى', 'اعلى', 'من الأعلى', 'من الاعلى', 'عرض علوي', 'فوق',
+  // de
+  'draufsicht', 'von oben', 'oberseite', 'ansicht von oben',
+  // es
+  'desde arriba', 'vista superior', 'arriba', 'parte superior',
+  // fr
+  'vue de dessus', 'au-dessus', 'dessus',
+  // hi
+  'ऊपर से', 'टॉप व्यू', 'ऊपरी दृश्य', 'शीर्ष',
+  // it
+  "dall'alto", 'dall alto', "vista dall'alto", 'vista dall alto', 'vista superiore', 'sopra',
+  // ja
+  '上面', '上から', '真上', 'トップビュー',
+  // nl
+  'bovenaanzicht', 'bovenkant', 'van boven', 'bovenzijde',
+  // pt
+  'de cima', 'vista superior', 'por cima',
+  // ru
+  'сверху', 'вид сверху', 'верхний вид',
+  // zh
+  '上面', '顶部', '顶视', '俯视', '从上面',
+  // ko
+  '윗면', '위쪽', '위에서', '상단',
+]);
+
+// Standalone bare "top"-like tokens only count when the caption/field itself is purely that word (e.g. `top_image_url` -> "top")
+const ANGLE_TOP_EXACT_RE = /^\s*(?:top|above|crown|עליון|טופ|oben|haut|cima|topo|boven|верх|ऊपर|टॉप|上|위)\s*$/iu;
+
+function matchesTopHint(hint) {
+  return Boolean(hint) && (hasUnicodeTerm(hint, ANGLE_TOP_PHRASE_RE) || ANGLE_TOP_EXACT_RE.test(hint));
+}
+
+function matchesSideHint(hint) {
+  return Boolean(hint) && (hasUnicodeTerm(hint, ANGLE_SIDE_CORE_RE) || hasUnicodeTerm(hint, ANGLE_LEFT_RE) || hasUnicodeTerm(hint, ANGLE_RIGHT_RE));
+}
 
 function computeChromaticDistance(meanA, meanB) {
   const sumA = Math.max(15, meanA[0] + meanA[1] + meanA[2]);
@@ -2137,9 +2329,14 @@ function computeChromaticDistance(meanA, meanB) {
   return Math.sqrt(dr * dr + dg * dg + db * db);
 }
 
+/**
+ * Decides whether another item-group POV image is a plausible companion view of the host
+ * garment across all 13+ supported DressApp languages: comparable silhouette proportions and
+ * consistent color (allowing shadow-vs-sunlight shifts when an explicit angle caption is present).
+ */
 export function isConsistentView(frontStats, otherStats, hintText = '') {
   if (!frontStats || !otherStats) return false;
-  const hint = String(hintText || '').toLowerCase();
+  const hint = String(hintText || '').trim().toLowerCase();
   const dr = frontStats.mean[0] - otherStats.mean[0];
   const dg = frontStats.mean[1] - otherStats.mean[1];
   const db = frontStats.mean[2] - otherStats.mean[2];
@@ -2148,7 +2345,11 @@ export function isConsistentView(frontStats, otherStats, hintText = '') {
   // Note: frontStats.area is a fraction in (0, 1], so use 1e-3 (not 1) as denominator floor!
   const areaRatio = otherStats.area / Math.max(1e-3, frontStats.area);
   const aspectRatio = otherStats.aspect / Math.max(1e-3, frontStats.aspect);
-  const hasExplicitAngleHint = ANGLE_SIDE_RE.test(hint) || HEBREW_ANGLE_BACK_RE.test(hint) || ANGLE_TOP_RE.test(hint);
+  const hasExplicitAngleHint =
+    matchesSideHint(hint) ||
+    hasUnicodeTerm(hint, ANGLE_BACK_RE) ||
+    matchesTopHint(hint) ||
+    hasUnicodeTerm(hint, ANGLE_FRONT_RE);
   // Dark shadowed cavities on front vs bright lit exterior on back/sides are allowed when an explicit angle
   // hint is present; unhinted standalone calls keep strict RGB colorDist < 72 to reject mismatched dark/light items.
   const colorOk = hasExplicitAngleHint
@@ -2161,23 +2362,26 @@ export function isConsistentView(frontStats, otherStats, hintText = '') {
 }
 
 /**
- * Classifies an additional item-group POV image as 'back', 'side', 'top', or null.
+ * Classifies an additional item-group POV image as 'back', 'side', 'top', 'front', or null,
+ * supporting angle captions in all 13 DressApp languages plus geometric silhouette fallback.
  * When `options.inItemGroup` is true (grouped closet item or explicit angle caption),
  * shadowed-front vs sunlit-back luminance shifts within the same neutral/beige fabric hue are allowed.
  */
 export function classifyGroupView(frontStats, otherStats, hintText = '', options = {}) {
   if (!frontStats || !otherStats) return null;
-  const hint = String(hintText || '').toLowerCase();
+  const hint = String(hintText || '').trim().toLowerCase();
   const dr = frontStats.mean[0] - otherStats.mean[0];
   const dg = frontStats.mean[1] - otherStats.mean[1];
   const db = frontStats.mean[2] - otherStats.mean[2];
   const colorDist = Math.sqrt(dr * dr + dg * dg + db * db);
   const chromaDist = computeChromaticDistance(frontStats.mean, otherStats.mean);
 
-  const hasSideHint = ANGLE_SIDE_RE.test(hint);
-  const hasBackHint = HEBREW_ANGLE_BACK_RE.test(hint);
-  const hasTopHint = ANGLE_TOP_RE.test(hint);
-  const hasExplicitHint = hasSideHint || hasBackHint || hasTopHint;
+  const hasSideCoreHint = hasUnicodeTerm(hint, ANGLE_SIDE_CORE_RE);
+  const hasSideDirHint = hasUnicodeTerm(hint, ANGLE_LEFT_RE) || hasUnicodeTerm(hint, ANGLE_RIGHT_RE);
+  const hasBackHint = hasUnicodeTerm(hint, ANGLE_BACK_RE);
+  const hasTopHint = matchesTopHint(hint);
+  const hasFrontHint = hasUnicodeTerm(hint, ANGLE_FRONT_RE);
+  const hasExplicitHint = hasSideCoreHint || hasSideDirHint || hasBackHint || hasTopHint || hasFrontHint;
   const inItemGroup = Boolean(options?.inItemGroup);
 
   if (hasExplicitHint || inItemGroup) {
@@ -2188,8 +2392,10 @@ export function classifyGroupView(frontStats, otherStats, hintText = '', options
   }
 
   if (hasTopHint) return 'top';
-  if (hasSideHint) return 'side';
+  if (hasSideCoreHint) return 'side';
   if (hasBackHint) return 'back';
+  if (hasSideDirHint) return 'side';
+  if (hasFrontHint) return 'front';
 
   const aspectRatio = otherStats.aspect / Math.max(1e-3, frontStats.aspect);
   const areaRatio = otherStats.area / Math.max(1e-3, frontStats.area);
@@ -2208,12 +2414,13 @@ export function classifyGroupView(frontStats, otherStats, hintText = '', options
 
 /**
  * Determines whether a side-view image shows the garment facing/extending 'left' or 'right',
- * using hint text first and horizontal centroid / brim protrusion asymmetry as geometric fallback.
+ * using localized caption hints across all DressApp languages first and horizontal centroid /
+ * brim protrusion asymmetry as geometric fallback.
  */
 export function classifySideOrientation(shellMask = null, hintText = '') {
   const hint = String(hintText || '').toLowerCase();
-  if (ANGLE_LEFT_RE.test(hint)) return 'left';
-  if (ANGLE_RIGHT_RE.test(hint)) return 'right';
+  if (hasUnicodeTerm(hint, ANGLE_LEFT_RE)) return 'left';
+  if (hasUnicodeTerm(hint, ANGLE_RIGHT_RE)) return 'right';
   if (!shellMask || !shellMask.rows || !shellMask.width || !shellMask.height) return null;
 
   const { rows, width, height } = shellMask;
@@ -2269,7 +2476,10 @@ export function resolveGroupViews(frontStats, candidates = []) {
   for (const cand of candidates) {
     if (!cand || !cand.stats) continue;
     const kind = classifyGroupView(frontStats, cand.stats, cand.hintText || '', { inItemGroup: true });
-    if (kind === 'top') {
+    if (kind === 'front') {
+      // Explicit duplicate front angle must never hijack rear or lateral buckets
+      continue;
+    } else if (kind === 'top') {
       if (!result.top) result.top = cand;
     } else if (kind === 'back') {
       if (!result.back) {
