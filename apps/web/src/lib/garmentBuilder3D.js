@@ -512,13 +512,25 @@ export const RE_HAT_COWBOY = buildUnicodeTermRegex([
   'vaquero', 'cowboyhut', 'ковбойская', '牛仔帽', 'カウボーイハット', '카우보이',
 ]);
 
+export const RE_HAT_HEADBAND = buildUnicodeTermRegex([
+  'headband', 'headbands', 'head band', 'sweatband', 'sweatbands', 'hairband', 'hairbands', 'hair band',
+  'bandeau', 'stirnband',
+  'סרט ראש', 'סרט זיעה', 'קשת',
+  'عصابة رأس', 'повязка', '发带', 'ヘアバンド', '헤어밴드',
+]);
+
+export const RE_HAT_BANDANA = buildUnicodeTermRegex([
+  'bandana', 'bandanas', 'bandanna', 'bandannas', 'do-rag', 'dorag', 'durag', 'kerchief',
+  'בנדנה', 'בנדנות', 'باندانا', 'бандана', '头巾', 'バンダナ', '반다나',
+]);
+
 export const RE_HAT_HEADSCARF = buildUnicodeTermRegex([
-  'headscarf', 'head scarf', 'head wrap', 'headwrap', 'bandana', 'bandanna', 'kerchief',
+  'headscarf', 'head scarf', 'head wrap', 'headwrap',
   'tichel', 'mitpachat', 'turban', 'hijab',
-  'מטפחת', 'בנדנה', 'כיסוי ראש', 'טורבן', 'טיכל', 'חיג׳אב', "חיג'אב",
+  'מטפחת', 'כיסוי ראש', 'טורבן', 'טיכל', 'חיג׳אב', "חיג'אב",
   'حجاب', 'توربان', 'منديل',
-  'foulard', 'kopftuch', 'pañuelo', 'turbante', 'платок', 'тюрбан', 'бандана',
-  '头巾', 'スカーフ', 'ターバン', '두건', '히잡',
+  'foulard', 'kopftuch', 'pañuelo', 'turbante', 'платок', 'тюрбан',
+  'スカーフ', 'ターバン', '두건', '히잡',
 ]);
 
 export const RE_HAT_BRIMMED = buildUnicodeTermRegex([
@@ -4797,6 +4809,8 @@ export function createRealisticHeadwearGeometry({
   // hats (fedora/baseball_cap) so neck capes are never lost as fedoras.
   const classifyHatText = (txt) => {
     if (!txt || !txt.trim()) return null;
+    if (hasUnicodeTerm(txt, RE_HAT_HEADBAND)) return 'headband';
+    if (hasUnicodeTerm(txt, RE_HAT_BANDANA)) return 'bandana';
     if (hasUnicodeTerm(txt, RE_HAT_HEADSCARF)) return 'headscarf';
     if (hasUnicodeTerm(txt, RE_HAT_BERET)) return 'beret';
     if (hasUnicodeTerm(txt, RE_HAT_TRAPPER)) return 'trapper';
@@ -5856,18 +5870,328 @@ export function createRealisticHeadwearGeometry({
         else backIndices.push(a, c, b, b, c, d);
       }
     }
+  } else if (kind === 'bandana') {
+    // Dedicated Tied Crown Bandana / Do-Rag:
+    // 1. Snug skull-hugging full-crown wrap clearing retracted skull & forehead completely
+    //    (zero bald scalp poke-through, zero oversized tire gap, strictly above eyes).
+    // 2. Subtle folded forehead band ridge + radial gather folds converging at the occiput.
+    // 3. Sculpted 3D rear knot, central triangular nape drape flap, and twin tapered tied tails.
+    // 4. All vertices in Group 0 with UVs strictly clamped inside opaque paisley/fabric rows.
+    const bdCz = isMale ? 0.021 : 0.044;
+    const bdRx = isMale ? 0.0845 : 0.0820;
+    const bdRz = isMale ? 0.1100 : 0.1015;
+    const yBand = isMale ? 1.695 : 1.606;
+    const crownH = isMale ? 0.098 : 0.088;
+
+    const bdSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
+    const vBdBot = clamp(maskInfo.vCrownBot + 0.18 * bdSpan, 0.22, 0.48);
+    const vBdTop = clamp(maskInfo.vCrownTop - 0.06 * bdSpan, 0.62, 0.90);
+    const [uMinBdMid, uMaxBdMid] = sampleOpaqueUSpan(shellMask, (vBdBot + vBdTop) * 0.5, 'full');
+    const [uMinBdTop, uMaxBdTop] = sampleOpaqueUSpan(shellMask, clamp(vBdTop - 0.06, 0.28, 0.88), 'full');
+    const uSafeMin = Math.max(uMinBdMid, uMinBdTop) + 0.03;
+    const uSafeMax = Math.min(uMaxBdMid, uMaxBdTop) - 0.03;
+    const uBdCenter = uSafeMax - uSafeMin > 0.20 ? (uSafeMin + uSafeMax) * 0.5 : 0.5;
+    const uBdHalf = uSafeMax - uSafeMin > 0.20 ? Math.min(0.32, (uSafeMax - uSafeMin) * 0.42) : 0.26;
+    const sampleBdUV = (uNorm, vNorm) => {
+      const vTex = clamp(vBdBot + clamp(vNorm, 0, 1) * (vBdTop - vBdBot), vBdBot, vBdTop);
+      const uTex = clampUVToOpaqueRow(clamp(uBdCenter + clamp(uNorm, -1, 1) * uBdHalf, 0.08, 0.92), vTex, 0.055);
+      return [uTex, vTex];
+    };
+    const uTriWrap = (th) => (Math.abs(th) <= Math.PI * 0.5
+      ? th / (Math.PI * 0.5)
+      : (th > 0 ? 2 - th / (Math.PI * 0.5) : -2 - th / (Math.PI * 0.5)));
+
+    // Part 1: Full-crown dome + inward-tucked lower hem lip
+    const nyC = 18;
+    const nxC = 36;
+    const totalRings = nyC + 2; // ring 0 = inner hem lip, rings 1..nyC+1 = outer lower rim..apex
+    const domeStartIdx = verts.length / 3;
+    for (let ring = 0; ring <= totalRings - 1; ring++) {
+      const isInnerLip = ring === 0;
+      const v = isInnerLip ? 0 : (ring - 1) / nyC;
+      const sinV = Math.sin(v * Math.PI * 0.5);
+      const cosV = Math.cos(v * Math.PI * 0.5);
+      const domeH = Math.pow(sinV, 0.82) * crownH;
+      const radScaleX = v === 1 ? 0 : (1.0 - 0.03 * v) * Math.pow(cosV, 0.78);
+      const radScaleZ = v === 1 ? 0 : Math.pow(cosV, 0.74);
+
+      for (let j = 0; j <= nxC; j++) {
+        const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const frontW = Math.max(0, cosT);
+        const backW = Math.max(0, -cosT);
+        const foldSwell = isInnerLip
+          ? -0.0040
+          : Math.sin(clamp(v / 0.28, 0, 1) * Math.PI) * 0.0026 * (0.65 + 0.35 * frontW);
+        const gatherWave = v === 1
+          ? 0
+          : 0.0018 * Math.sin(theta * 14) * smoothstep(-0.35, -0.95, cosT) * (1 - smoothstep(0.0, 0.58, v));
+        const browClear = cosT > 0.20 ? 0.0028 * smoothstep(0.20, 0.85, cosT) * (1 - smoothstep(0.0, 0.35, v)) : 0;
+        const rx = v === 1 ? 0 : (bdRx + foldSwell + gatherWave + browClear) * radScaleX;
+        const rz = v === 1 ? 0 : (bdRz + foldSwell + gatherWave + browClear) * radScaleZ;
+        const yRimTilt = (0.003 * frontW - 0.028 * Math.pow(backW, 1.35)) * (1 - v);
+        const lipDy = isInnerLip ? 0.0025 : 0;
+
+        verts.push(rx * sinT, yBand + domeH + yRimTilt + lipDy, bdCz + rz * cosT);
+        deformWeights.push(0.0);
+        const [uT, vT] = sampleBdUV(uTriWrap(theta) * (1 - 0.65 * v), 0.10 + v * 0.86);
+        uvs.push(uT, vT);
+      }
+    }
+    for (let i = 0; i < totalRings - 1; i++) {
+      for (let j = 0; j < nxC; j++) {
+        const a = domeStartIdx + i * (nxC + 1) + j;
+        const b = a + 1;
+        const c = a + (nxC + 1);
+        const d = c + 1;
+        frontIndices.push(a, b, c, b, d, c);
+      }
+    }
+
+    // Part 2: Sculpted 3D Rear Occiput Knot
+    const knotY = yBand - 0.026;
+    const knotZ = bdCz - bdRz - 0.007;
+    const knotStartIdx = verts.length / 3;
+    const nyK = 10;
+    const nxK = 16;
+    for (let i = 0; i <= nyK; i++) {
+      const phi = -Math.PI * 0.5 + (i / nyK) * Math.PI;
+      const cosP = Math.cos(phi);
+      const sinP = Math.sin(phi);
+      for (let j = 0; j <= nxK; j++) {
+        const th = -Math.PI + (j / nxK) * 2 * Math.PI;
+        const pinch = 1.0 - 0.14 * Math.exp(-Math.pow(Math.sin(th) / 0.25, 2)) * cosP;
+        const x = 0.017 * pinch * cosP * Math.sin(th);
+        const y = knotY + 0.013 * pinch * sinP;
+        const z = knotZ + 0.014 * cosP * Math.cos(th);
+        verts.push(x, y, z);
+        deformWeights.push(0.0);
+        const [uT, vT] = sampleBdUV(0.28 * Math.sin(th) * cosP, 0.35 + 0.30 * sinP);
+        uvs.push(uT, vT);
+      }
+    }
+    for (let i = 0; i < nyK; i++) {
+      for (let j = 0; j < nxK; j++) {
+        const a = knotStartIdx + i * (nxK + 1) + j;
+        const b = a + 1;
+        const c = a + (nxK + 1);
+        const d = c + 1;
+        frontIndices.push(a, b, c, b, d, c);
+      }
+    }
+
+    // Part 3: Central Triangular Rear Drape Flap behind nape
+    const flapLen = isMale ? 0.056 : 0.050;
+    const flapNy = 8;
+    const flapNx = 10;
+    const pushFlapSheet = (zOff, flip) => {
+      const startIdx = verts.length / 3;
+      for (let i = 0; i <= flapNy; i++) {
+        const vf = i / flapNy; // 0 = under knot, 1 = tapered lower V-tip
+        const halfW = 0.048 * (1 - vf * 0.86) + 0.005 * Math.sin(vf * Math.PI);
+        const zDrape = knotZ + 0.003 - 0.010 * Math.sin(vf * Math.PI * 0.65) + zOff;
+        const yDrape = knotY + 0.004 - vf * flapLen;
+        for (let j = 0; j <= flapNx; j++) {
+          const uf = (j / flapNx - 0.5) * 2; // -1..1
+          const foldZ = 0.0022 * Math.cos(uf * Math.PI * 1.5) * (1 - 0.4 * vf);
+          verts.push(uf * halfW, yDrape, zDrape + foldZ);
+          deformWeights.push(0.0);
+          const [uT, vT] = sampleBdUV(uf * 0.52 * (1 - vf * 0.55), 0.58 - vf * 0.44);
+          uvs.push(uT, vT);
+        }
+      }
+      for (let i = 0; i < flapNy; i++) {
+        for (let j = 0; j < flapNx; j++) {
+          const a = startIdx + i * (flapNx + 1) + j;
+          const b = a + 1;
+          const c = a + (flapNx + 1);
+          const d = c + 1;
+          if (!flip) frontIndices.push(a, c, b, b, c, d);
+          else frontIndices.push(a, b, c, b, d, c);
+        }
+      }
+    };
+    pushFlapSheet(0.0011, false);
+    pushFlapSheet(-0.0011, true);
+
+    // Part 4: Two Tapered Tied Fabric Tails curving outward and downward from rear knot
+    const tailLen = isMale ? 0.088 : 0.078;
+    const tailNy = 9;
+    const tailNx = 8;
+    for (const sideSign of [-1, 1]) {
+      const tailStart = verts.length / 3;
+      for (let i = 0; i <= tailNy; i++) {
+        const vt = i / tailNy; // 0 = knot root, 1 = tapered tail tip
+        const cxT = sideSign * (0.010 + 0.036 * Math.sin(vt * Math.PI * 0.72));
+        const cyT = knotY - 0.004 - vt * tailLen;
+        const czT = knotZ - 0.006 - 0.014 * Math.sin(vt * Math.PI * 0.85);
+        const halfW = 0.014 * Math.sin(clamp(vt + 0.18, 0.18, 1.0) * Math.PI * 0.85) + 0.003 * (1 - vt);
+        const halfTh = 0.0028 * (1 - 0.65 * vt);
+        for (let j = 0; j <= tailNx; j++) {
+          const th = -Math.PI + (j / tailNx) * 2 * Math.PI;
+          const x = cxT + halfW * Math.cos(th);
+          const y = cyT + halfTh * Math.sin(th) * 0.3;
+          const z = czT + halfTh * Math.sin(th);
+          verts.push(x, y, z);
+          deformWeights.push(0.0);
+          const [uT, vT] = sampleBdUV(sideSign * 0.25 + 0.14 * Math.cos(th), 0.70 - vt * 0.52);
+          uvs.push(uT, vT);
+        }
+      }
+      for (let i = 0; i < tailNy; i++) {
+        for (let j = 0; j < tailNx; j++) {
+          const a = tailStart + i * (tailNx + 1) + j;
+          const b = a + 1;
+          const c = a + (tailNx + 1);
+          const d = c + 1;
+          frontIndices.push(a, b, c, b, d, c);
+        }
+      }
+    }
+  } else if (kind === 'headband') {
+    // Dedicated Open-Crown Folded Forehead Headband:
+    // Leaves 100% of top avatar hair visible (NO crown dome) while hugging the un-retracted
+    // forehead, temples, and occiput above the eyebrows/ears with a compact rear knot & short tails.
+    const hbCz = isMale ? 0.020 : 0.044;
+    const hbRx = isMale ? 0.0838 : 0.0815;
+    const hbRz = isMale ? 0.1095 : 0.1015;
+    const yFrontCenter = isMale ? 1.708 : 1.618;
+    const bandHalfH = isMale ? 0.021 : 0.019;
+    const bandThick = 0.0028;
+
+    const hbSpan = Math.max(0.20, maskInfo.vCrownTop - maskInfo.vCrownBot);
+    const vHbBot = clamp(maskInfo.vCrownBot + 0.16 * hbSpan, 0.20, 0.48);
+    const vHbTop = clamp(maskInfo.vCrownTop - 0.10 * hbSpan, 0.60, 0.88);
+    const uHbTriWrap = (th) => (Math.abs(th) <= Math.PI * 0.5
+      ? th / (Math.PI * 0.5)
+      : (th > 0 ? 2 - th / (Math.PI * 0.5) : -2 - th / (Math.PI * 0.5)));
+    const sampleHbUV = (uNorm, vNorm) => {
+      const vTex = clamp(vHbBot + clamp(vNorm, 0, 1) * (vHbTop - vHbBot), vHbBot, vHbTop);
+      const [uMinR, uMaxR] = sampleOpaqueUSpan(shellMask, vTex, 'full');
+      const uC = (uMinR + uMaxR) * 0.5;
+      const uHalf = Math.min(0.32, Math.max(0.12, (uMaxR - uMinR) * 0.42));
+      const uTex = clampUVToOpaqueRow(clamp(uC + clamp(uNorm, -1, 1) * uHalf, 0.08, 0.92), vTex, 0.055);
+      return [uTex, vTex];
+    };
+
+    // Closed cross-section profile around headband circumference:
+    // stations follow outer bottom -> outer pleat -> outer top -> inner top -> inner bottom
+    const stations = [
+      { vH: 0.00, rOff: 0.0000, vTex: 0.08 },
+      { vH: 0.25, rOff: bandThick + 0.0010, vTex: 0.28 },
+      { vH: 0.50, rOff: bandThick + 0.0002, vTex: 0.50 },
+      { vH: 0.75, rOff: bandThick + 0.0010, vTex: 0.72 },
+      { vH: 1.00, rOff: 0.0000, vTex: 0.92 },
+      { vH: 0.85, rOff: -0.0012, vTex: 0.78 },
+      { vH: 0.15, rOff: -0.0012, vTex: 0.22 },
+      { vH: 0.00, rOff: 0.0000, vTex: 0.08 },
+    ];
+    const nxH = 36;
+    const stripStart = verts.length / 3;
+    for (let sIdx = 0; sIdx < stations.length; sIdx++) {
+      const st = stations[sIdx];
+      const yOff = (st.vH - 0.5) * 2 * bandHalfH;
+      for (let j = 0; j <= nxH; j++) {
+        const theta = -Math.PI + (j / nxH) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const backW = Math.max(0, -cosT);
+        const ySlant = -0.026 * Math.pow(backW, 1.25);
+        const archOverEar = 0.003 * Math.exp(-Math.pow(cosT / 0.35, 2)) * (st.vH < 0.3 ? 1 : 0);
+        const rx = hbRx + st.rOff;
+        const rz = hbRz + st.rOff;
+        verts.push(rx * sinT, yFrontCenter + ySlant + archOverEar + yOff, hbCz + rz * cosT);
+        deformWeights.push(0.0);
+        const [uT, vT] = sampleHbUV(uHbTriWrap(theta) * 0.90, st.vTex);
+        uvs.push(uT, vT);
+      }
+    }
+    for (let i = 0; i < stations.length - 1; i++) {
+      for (let j = 0; j < nxH; j++) {
+        const a = stripStart + i * (nxH + 1) + j;
+        const b = a + 1;
+        const c = a + (nxH + 1);
+        const d = c + 1;
+        frontIndices.push(a, b, c, b, d, c);
+      }
+    }
+
+    // Compact 3D rear knot & short tails behind occiput hair
+    const hbKnotY = yFrontCenter - 0.026;
+    const hbKnotZ = hbCz - hbRz - bandThick - 0.005;
+    const hbKnotStart = verts.length / 3;
+    const nyK = 8;
+    const nxK = 14;
+    for (let i = 0; i <= nyK; i++) {
+      const phi = -Math.PI * 0.5 + (i / nyK) * Math.PI;
+      const cosP = Math.cos(phi);
+      const sinP = Math.sin(phi);
+      for (let j = 0; j <= nxK; j++) {
+        const th = -Math.PI + (j / nxK) * 2 * Math.PI;
+        const pinch = 1.0 - 0.12 * Math.exp(-Math.pow(Math.sin(th) / 0.25, 2)) * cosP;
+        verts.push(
+          0.015 * pinch * cosP * Math.sin(th),
+          hbKnotY + 0.012 * pinch * sinP,
+          hbKnotZ + 0.013 * cosP * Math.cos(th),
+        );
+        deformWeights.push(0.0);
+        const [uT, vT] = sampleHbUV(0.28 * Math.sin(th) * cosP, 0.45 + 0.30 * sinP);
+        uvs.push(uT, vT);
+      }
+    }
+    for (let i = 0; i < nyK; i++) {
+      for (let j = 0; j < nxK; j++) {
+        const a = hbKnotStart + i * (nxK + 1) + j;
+        const b = a + 1;
+        const c = a + (nxK + 1);
+        const d = c + 1;
+        frontIndices.push(a, b, c, b, d, c);
+      }
+    }
+
+    const tailLen = isMale ? 0.068 : 0.060;
+    const tailNy = 7;
+    const tailNx = 8;
+    for (const sideSign of [-1, 1]) {
+      const tailStart = verts.length / 3;
+      for (let i = 0; i <= tailNy; i++) {
+        const vt = i / tailNy;
+        const cxT = sideSign * (0.008 + 0.028 * Math.sin(vt * Math.PI * 0.72));
+        const cyT = hbKnotY - 0.003 - vt * tailLen;
+        const czT = hbKnotZ - 0.004 - 0.010 * Math.sin(vt * Math.PI * 0.85);
+        const halfW = 0.011 * Math.sin(clamp(vt + 0.20, 0.20, 1.0) * Math.PI * 0.85) + 0.003 * (1 - vt);
+        const halfTh = 0.0024 * (1 - 0.65 * vt);
+        for (let j = 0; j <= tailNx; j++) {
+          const th = -Math.PI + (j / tailNx) * 2 * Math.PI;
+          verts.push(cxT + halfW * Math.cos(th), cyT + halfTh * Math.sin(th) * 0.3, czT + halfTh * Math.sin(th));
+          deformWeights.push(0.0);
+          const [uT, vT] = sampleHbUV(sideSign * 0.22 + 0.14 * Math.cos(th), 0.70 - vt * 0.48);
+          uvs.push(uT, vT);
+        }
+      }
+      for (let i = 0; i < tailNy; i++) {
+        for (let j = 0; j < tailNx; j++) {
+          const a = tailStart + i * (tailNx + 1) + j;
+          const b = a + 1;
+          const c = a + (tailNx + 1);
+          const d = c + 1;
+          frontIndices.push(a, b, c, b, d, c);
+        }
+      }
+    }
   } else {
     // 1. Crown Dome (shared with type-specific height, cuff, or crease shaping)
     const nyCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 16 : 11;
     const nxCrown = (kind === 'baseball_cap' || kind === 'beanie') ? 32 : 28;
     const crownH =
-      kind === 'headscarf' ? 0.092 :
+      kind === 'headscarf' ? (isMale ? 0.104 : 0.096) :
       isKippah ? 0.036 :
       kind === 'beanie' ? (isMale ? 0.102 : 0.095) :
       kind === 'cowboy' ? 0.112 :
       kind === 'fedora' ? 0.098 :
       kind === 'baseball_cap' ? (isMale ? 0.092 : 0.086) : 0.095;
-    const yBaseStart = kind === 'headscarf' ? (yBrim - 0.055) : yBrim;
+    const yBaseStart = kind === 'headscarf' ? (yBrim - 0.012) : yBrim;
 
     const beanieCrownSpan = Math.max(0.24, maskInfo.vCrownTop - maskInfo.vCrownBot);
     const vBeanieLo = maskInfo.vCrownBot;
@@ -5903,7 +6227,7 @@ export function createRealisticHeadwearGeometry({
         radialScaleX = v === 1 ? 0 : lowerSnug * upperDome;
         radialScaleZ = radialScaleX;
       } else if (kind === 'headscarf') {
-        radialScaleX = v === 1 ? 0 : (1.04 * (v < 0.4 ? 1.0 - v * 0.08 : Math.cos(((v - 0.4) / 0.6) * Math.PI * 0.5)));
+        radialScaleX = v === 1 ? 0 : (0.97 * (v < 0.4 ? 1.0 - v * 0.08 : Math.cos(((v - 0.4) / 0.6) * Math.PI * 0.5)));
         radialScaleZ = radialScaleX;
       }
 

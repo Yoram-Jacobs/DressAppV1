@@ -2386,4 +2386,105 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       }
     }
   });
+
+  test('bandana builds a snug full-crown wrap with rear knot/flap/tails and clamped opaque UVs, headband stays open-crown, and headscarf clears skull', () => {
+    // 1. Multilingual classification checks
+    const bandanaTitles = ['Black Paisley Bandana', 'Do-Rag', 'בנדנה שחורה', 'バンダナ'];
+    for (const title of bandanaTitles) {
+      const geo = createRealisticHeadwearGeometry({
+        isMale: true,
+        aspect: 1.0,
+        garment: { title, category: 'Accessories', sub_category: 'Scarves & Wraps' },
+        garmentText: title,
+      });
+      expect(geo.userData.hatKind).toBe('bandana');
+    }
+
+    const headbandTitles = ['Athletic Headband', 'Cotton Sweatband', 'סרט ראש', 'ヘアバンド'];
+    for (const title of headbandTitles) {
+      const geo = createRealisticHeadwearGeometry({
+        isMale: true,
+        aspect: 1.0,
+        garment: { title, category: 'Headwear' },
+        garmentText: title,
+      });
+      expect(geo.userData.hatKind).toBe('headband');
+    }
+
+    for (const title of ['Silk Headscarf', 'מטפחת ראש']) {
+      const geo = createRealisticHeadwearGeometry({
+        isMale: true,
+        aspect: 1.0,
+        garment: { title, category: 'Headwear' },
+        garmentText: title,
+      });
+      expect(geo.userData.hatKind).toBe('headscarf');
+      expect(geo.boundingBox.max.y).toBeGreaterThan(1.785);
+    }
+
+    // 2. Triangular paisley bandana mask (wide near top v=1, narrow V-tip near bottom v=0)
+    const triMask = makeSyntheticMask({
+      nx: 40,
+      ny: 80,
+      runsAtFrac: (frac, nx) => {
+        // Note in runsByRow row 0 is v=1 (top); frac increases from top (0) to bottom (1)
+        const v = 1 - frac;
+        if (v > 0.90 || v < 0.14) return [];
+        const halfFrac = 0.44 * clamp((v - 0.14) / 0.76, 0.08, 1.0);
+        const l = Math.max(0, Math.floor((0.5 - halfFrac) * nx));
+        const r = Math.min(nx, Math.ceil((0.5 + halfFrac) * nx));
+        return r - l >= 2 ? [[l, r]] : [];
+      },
+    });
+    function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+
+    const bandanaGeo = createRealisticHeadwearGeometry({
+      isMale: true,
+      aspect: 1.05,
+      shellMask: triMask,
+      garment: { title: 'Black Paisley Bandana', category: 'Accessory' },
+      garmentText: 'Black Paisley Bandana',
+    });
+    const bdBox = bandanaGeo.boundingBox;
+    const bdWidth = bdBox.max.x - bdBox.min.x;
+    expect(bdBox.max.y).toBeGreaterThan(1.782); // Clears retracted male skull top (1.7736) cleanly
+    expect(bdBox.min.y).toBeLessThan(1.64); // Includes rear hanging tails & nape drape flap
+    expect(bdBox.min.z).toBeLessThan(-0.10); // Rear knot + tails extend past occiput (-0.089)
+    expect(bdWidth).toBeLessThan(0.185); // Snug to skull (NOT a >0.24m tire)
+    // All front brow vertices stay strictly above eyes (y > 1.682)
+    const bdPos = bandanaGeo.attributes.position;
+    const bdUv = bandanaGeo.attributes.uv;
+    for (let i = 0; i < bdPos.count; i++) {
+      if (bdPos.getZ(i) > 0.09) {
+        expect(bdPos.getY(i)).toBeGreaterThan(1.682);
+      }
+      // Every UV lies strictly inside opaque triangular rows of triMask
+      const u = bdUv.getX(i);
+      const v = bdUv.getY(i);
+      const [uMin, uMax] = sampleOpaqueUSpan(triMask, v, 'full');
+      expect(u).toBeGreaterThanOrEqual(uMin);
+      expect(u).toBeLessThanOrEqual(uMax);
+    }
+
+    // 3. Open-crown headband keeps crown apex hair (y > 1.745) open & uncovered
+    const headbandGeo = createRealisticHeadwearGeometry({
+      isMale: true,
+      aspect: 1.0,
+      shellMask: triMask,
+      garment: { title: 'Black Paisley Headband', category: 'Headwear' },
+      garmentText: 'Black Paisley Headband',
+    });
+    const hbBox = headbandGeo.boundingBox;
+    const hbWidth = hbBox.max.x - hbBox.min.x;
+    expect(hbBox.max.y).toBeLessThan(1.745); // Leaves top avatar hair completely uncovered!
+    expect(hbBox.min.z).toBeLessThan(-0.10); // Rear knot & tails present
+    expect(hbWidth).toBeLessThan(0.185); // Snug forehead & hair wrap
+    const hbPos = headbandGeo.attributes.position;
+    for (let i = 0; i < hbPos.count; i++) {
+      if (hbPos.getZ(i) > 0.08) {
+        expect(hbPos.getY(i)).toBeGreaterThan(1.680);
+        expect(hbPos.getY(i)).toBeLessThan(1.735);
+      }
+    }
+  });
 });

@@ -2720,6 +2720,8 @@ export function extractBodyPhotoAnatomy(
 
 const fittedHeadwear2DCache = new Map();
 
+const RE_HW_HEADBAND = /(?:^|[^\p{L}\p{N}])(?:headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|bandeau|stirnband|[הו]?(?:סרט\s*ראש|סרט\s*זיעה|קשת)|عصابة\s*رأس|повязка)(?=$|[^\p{L}\p{N}])|发带|ヘアバンド|헤어밴드/iu;
+const RE_HW_BANDANA = /(?:^|[^\p{L}\p{N}])(?:bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|[הו]?(?:בנדנה|בנדנות)|باندانا|бандана)(?=$|[^\p{L}\p{N}])|头巾|バンダナ|반다나/iu;
 const RE_HW_HEADSCARF = /(?:^|[^\p{L}\p{N}])(?:head\s*scarf|headscarf|hair\s*scarf|head\s*wrap|headwrap|turban|hijab|tichel|mitpachat|[הו]?(?:מטפחת|טורבן|טיכל|חיג['’]?אב|כיסוי\s*ראש))(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_KIPPAH = /(?:^|[^\p{L}\p{N}])(?:kippah|yarmulke|kippa|[הו]?כיפה)(?=$|[^\p{L}\p{N}])/iu;
 const RE_HW_BERET = /(?:^|[^\p{L}\p{N}])(?:beret|boina|béret|[הו]?ברט)(?=$|[^\p{L}\p{N}])/iu;
@@ -2742,6 +2744,8 @@ const HEADWEAR_SPEC = {
   fedora:       { wFactor: 1.54, topFrac: -0.23, maxBotFrac: 0.31,  targetCrownFrac: 0.46 },
   cowboy:       { wFactor: 1.66, topFrac: -0.27, maxBotFrac: 0.31,  targetCrownFrac: 0.50 },
   headscarf:    { wFactor: 1.26, topFrac: -0.14, maxBotFrac: 0.62,  targetCrownFrac: 0.72 },
+  bandana:      { wFactor: 1.08, topFrac: -0.10, maxBotFrac: 0.30,  targetCrownFrac: 0.40 },
+  headband:     { wFactor: 1.05, topFrac: 0.06,  maxBotFrac: 0.28,  targetCrownFrac: 0.22 },
   trapper:      { wFactor: 1.24, topFrac: -0.20, maxBotFrac: 1.05,  targetCrownFrac: 0.44 },
   legionnaire:  { wFactor: 1.20, topFrac: -0.20, maxBotFrac: 1.15,  targetCrownFrac: 0.42 },
 };
@@ -2759,6 +2763,8 @@ export function classifyHeadwear2D(garment = {}) {
     ? garment
     : `${idText} ${garment?.caption || ''}`.toLowerCase();
   const matchSpecific = (t) => {
+    if (RE_HW_HEADBAND.test(t)) return 'headband';
+    if (RE_HW_BANDANA.test(t)) return 'bandana';
     if (RE_HW_HEADSCARF.test(t)) return 'headscarf';
     if (RE_HW_KIPPAH.test(t)) return 'kippah';
     if (RE_HW_BERET.test(t)) return 'beret';
@@ -2836,7 +2842,7 @@ export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
 
   // Estimate unintentional roll tilt from vertical centerlines of upper/mid crown
   let rollDeg = 0;
-  if (isSegmented && !isSideProfile && kind !== 'beret' && kind !== 'headscarf') {
+  if (isSegmented && !isSideProfile && kind !== 'beret' && kind !== 'headscarf' && kind !== 'bandana' && kind !== 'headband') {
     const y0 = Math.floor(h * 0.16);
     const y1 = Math.floor(h * 0.58);
     let sw = 0;
@@ -3148,6 +3154,153 @@ function renderFrontPitchedCapCanvas(cropCanvas, alpha, w, h, ySeam) {
 }
 
 /**
+ * Re-projects a triangular or square flat-lay bandana / folded headband onto a crisp
+ * front-view 2D crown skull dome (or curved forehead strip for `headband`) using
+ * strictly opaque interior pixels so corner cutouts never leak white edges.
+ */
+function renderCrownBandanaCanvas(cropCanvas, alpha, w, h, kind) {
+  if (!cropCanvas || !alpha || w < 10 || h < 10) return cropCanvas;
+  const spans = scanAlphaSpans(alpha, w, h, 45);
+  const maxW = Math.max(1, spans.maxW);
+  const fillRatio = spans.opaqueCount / Math.max(1, w * h);
+
+  let topSum = 0;
+  let topCnt = 0;
+  let botSum = 0;
+  let botCnt = 0;
+  for (let y = 0; y < Math.max(1, Math.floor(h * 0.30)); y++) {
+    if (spans.width[y] > 0) { topSum += spans.width[y]; topCnt++; }
+  }
+  for (let y = Math.floor(h * 0.65); y < h; y++) {
+    if (spans.width[y] > 0) { botSum += spans.width[y]; botCnt++; }
+  }
+  const wTop = topCnt > 0 ? topSum / topCnt : maxW;
+  const wBot = botCnt > 0 ? botSum / botCnt : 0;
+
+  if (kind === 'bandana') {
+    const isFlatTriangle = wTop > wBot * 1.15 || wBot < maxW * 0.58 || fillRatio < 0.72;
+    if (!isFlatTriangle) return cropCanvas;
+
+    const srcCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
+    if (!srcCtx) return cropCanvas;
+    const srcImg = srcCtx.getImageData(0, 0, w, h).data;
+
+    const outW = Math.min(320, Math.max(160, w));
+    const outH = Math.round(outW * 0.54);
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const octx = outCanvas.getContext('2d', { willReadFrequently: true });
+    if (!octx) return cropCanvas;
+
+    const outImg = octx.createImageData(outW, outH);
+    const out = outImg.data;
+    const validRows = [];
+    for (let y = 0; y < h; y++) {
+      if (spans.width[y] >= maxW * 0.28) validRows.push(y);
+    }
+    const ySrcStart = validRows.length > 0 ? validRows[0] : 0;
+    const ySrcEnd = validRows.length > 0 ? validRows[validRows.length - 1] : h - 1;
+    const ySpan = Math.max(1, ySrcEnd - ySrcStart);
+
+    for (let ox = 0; ox < outW; ox++) {
+      const u = (ox + 0.5) / outW; // 0..1 left..right temple
+      const xc = (u - 0.5) * 2; // -1..1
+      const yTopCurve = outH * (0.04 + 0.34 * Math.pow(Math.abs(xc), 1.85));
+      const yBotCurve = outH * (0.94 + 0.05 * (1 - Math.sin(u * Math.PI)));
+      const bandH = Math.max(2, yBotCurve - yTopCurve);
+      // Slight temple cylinder darkening + folded brow crease around ~72% height
+      const cylShade = 1.0 - 0.18 * Math.pow(Math.abs(xc), 1.7);
+
+      for (let oy = Math.floor(yTopCurve); oy <= Math.min(outH - 1, Math.ceil(yBotCurve)); oy++) {
+        if (oy < 0 || oy >= outH) continue;
+        const vNorm = Math.max(0, Math.min(1, (oy - yTopCurve) / bandH));
+        // Soft edge AA at top dome and bottom brow hem
+        const dEdge = Math.min(oy - yTopCurve, yBotCurve - oy);
+        const edgeAlpha = dEdge < 1.3 ? Math.max(0, Math.min(1, dEdge / 1.3)) : 1;
+
+        // Map upper dome from widest opaque core (`0..0.72` of height), avoiding tip narrowing at bottom
+        const syFloat = ySrcStart + vNorm * ySpan * 0.72;
+        const sy = Math.max(0, Math.min(h - 1, Math.round(syFloat)));
+        const rowL = spans.left[sy] >= 0 ? spans.left[sy] : 0;
+        const rowR = spans.right[sy] >= 0 ? spans.right[sy] : w - 1;
+        const rowW = Math.max(1, rowR - rowL + 1);
+        const inset = Math.max(1, rowW * 0.045);
+        const sx = Math.max(0, Math.min(w - 1, Math.round(rowL + inset + u * Math.max(1, rowW - 2 * inset))));
+        const sp = (sy * w + sx) * 4;
+        const dp = (oy * outW + ox) * 4;
+
+        const creaseShade = 1.0 - 0.12 * Math.exp(-Math.pow((vNorm - 0.72) / 0.06, 2));
+        const shade = cylShade * creaseShade;
+        out[dp] = Math.round(srcImg[sp] * shade);
+        out[dp + 1] = Math.round(srcImg[sp + 1] * shade);
+        out[dp + 2] = Math.round(srcImg[sp + 2] * shade);
+        out[dp + 3] = Math.round(Math.min(255, Math.max(180, srcImg[sp + 3])) * edgeAlpha);
+      }
+    }
+    octx.putImageData(outImg, 0, 0);
+    return cropRgbaTight(outCanvas, 20)?.canvas || outCanvas;
+  }
+
+  if (kind === 'headband' && h / w > 0.42) {
+    const srcCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
+    if (!srcCtx) return cropCanvas;
+    const srcImg = srcCtx.getImageData(0, 0, w, h).data;
+
+    const outW = Math.min(320, Math.max(160, w));
+    const outH = Math.round(outW * 0.28);
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = outW;
+    outCanvas.height = outH;
+    const octx = outCanvas.getContext('2d', { willReadFrequently: true });
+    if (!octx) return cropCanvas;
+
+    const outImg = octx.createImageData(outW, outH);
+    const out = outImg.data;
+    const midYStart = Math.floor(h * 0.12);
+    const midYEnd = Math.min(h - 1, Math.ceil(h * 0.48));
+    const midYSpan = Math.max(1, midYEnd - midYStart);
+
+    for (let ox = 0; ox < outW; ox++) {
+      const u = (ox + 0.5) / outW;
+      const xc = (u - 0.5) * 2;
+      const bowY = outH * (0.14 * (1 - Math.sin(u * Math.PI)));
+      const yTopCurve = Math.max(0, bowY + 1);
+      const yBotCurve = Math.min(outH - 1, yTopCurve + outH * 0.76);
+      const bandH = Math.max(2, yBotCurve - yTopCurve);
+      const cylShade = 1.0 - 0.16 * Math.pow(Math.abs(xc), 1.6);
+
+      for (let oy = Math.floor(yTopCurve); oy <= Math.ceil(yBotCurve); oy++) {
+        if (oy < 0 || oy >= outH) continue;
+        const vNorm = Math.max(0, Math.min(1, (oy - yTopCurve) / bandH));
+        const dEdge = Math.min(oy - yTopCurve, yBotCurve - oy);
+        const edgeAlpha = dEdge < 1.2 ? Math.max(0, Math.min(1, dEdge / 1.2)) : 1;
+
+        const sy = Math.max(0, Math.min(h - 1, Math.round(midYStart + vNorm * midYSpan)));
+        const rowL = spans.left[sy] >= 0 ? spans.left[sy] : 0;
+        const rowR = spans.right[sy] >= 0 ? spans.right[sy] : w - 1;
+        const rowW = Math.max(1, rowR - rowL + 1);
+        const inset = Math.max(1, rowW * 0.045);
+        const sx = Math.max(0, Math.min(w - 1, Math.round(rowL + inset + u * Math.max(1, rowW - 2 * inset))));
+        const sp = (sy * w + sx) * 4;
+        const dp = (oy * outW + ox) * 4;
+
+        const pleatShade = 1.0 - 0.07 * Math.abs(Math.sin(vNorm * Math.PI * 2.5));
+        const shade = cylShade * pleatShade;
+        out[dp] = Math.round(srcImg[sp] * shade);
+        out[dp + 1] = Math.round(srcImg[sp + 1] * shade);
+        out[dp + 2] = Math.round(srcImg[sp + 2] * shade);
+        out[dp + 3] = Math.round(Math.min(255, Math.max(180, srcImg[sp + 3])) * edgeAlpha);
+      }
+    }
+    octx.putImageData(outImg, 0, 0);
+    return cropRgbaTight(outCanvas, 20)?.canvas || outCanvas;
+  }
+
+  return cropCanvas;
+}
+
+/**
  * Fits any 2D headwear item onto `liveAnatomy` (`200 x 450` SVG space):
  *  - Proportional skull sizing (~18.8% for baseball caps vs old 32-34% oversize)
  *  - Upright leveling for tilted hat photos
@@ -3173,7 +3326,7 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   const imgW = loadedImg ? (loadedImg.naturalWidth || loadedImg.width || 0) : 0;
   const imgH = loadedImg ? (loadedImg.naturalHeight || loadedImg.height || 0) : 0;
   const srcUrl = garment?.clean_image_url || garment?.image_url || garment?.imageUrl || garment?.url || '';
-  const cacheKey = `v1::${srcUrl}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
+  const cacheKey = `v2::${srcUrl}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
   if (fittedHeadwear2DCache.has(cacheKey)) {
     return fittedHeadwear2DCache.get(cacheKey);
   }
@@ -3213,6 +3366,8 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
           if (analysis.hasDownwardVisor) {
             canvas = renderFrontPitchedCapCanvas(cropped.canvas, cropped.alpha, cropped.w, cropped.h, analysis.ySeam);
             foreshortenedVisor = true;
+          } else if (kind === 'bandana' || kind === 'headband') {
+            canvas = renderCrownBandanaCanvas(cropped.canvas, cropped.alpha, cropped.w, cropped.h, kind);
           } else {
             canvas = cropped.canvas;
           }

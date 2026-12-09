@@ -1533,8 +1533,9 @@ export default function AvatarViewer2D({
       if (s === 'gloves' || s === 'glove' || s === 'mittens') s = 'gloves';
       if (s === 'bag' || s === 'bags') s = 'bag';
 
-      const isHat = /\b(hats?|caps?|beanies?|berets?|fedoras?|visors?|flat\s+caps?|bonnets?|bucket\s+hats?|helmets?|turbans?|kippahs?|yarmulkes?|yamulkas?|keffiyehs?|kaffias?|shemaghs?|ghutras?|agals?|hijabs?|niqabs?|tarbooshes?|fezes?|fez|shtreimels?|sombreros?|panamas?|headbands?|mitpachat)\b/i.test(allText) ||
-                    /(?:כובע|קובע|ברט|מצחייה|קסקט|טורבן|כיפה|כיפות|יארמולקה|כפייה|כאפייה|שמאג|עגאל|עקאל|חיג['’]אב|חג['’]אב|תרבוש|שטריימל|סומבררו|כומתה|פדורה|מטפחת|סודרא|קשת|סרט ראש|قبعة|طاقية|كوفية|شماغ|عقال|عمامة|طربوش|حجاب|نقاب)/i.test(allText);
+      const isHat = /\b(hats?|caps?|beanies?|berets?|fedoras?|visors?|flat\s+caps?|bonnets?|bucket\s+hats?|helmets?|turbans?|kippahs?|yarmulkes?|yamulkas?|keffiyehs?|kaffias?|shemaghs?|ghutras?|agals?|hijabs?|niqabs?|tarbooshes?|fezes?|fez|shtreimels?|sombreros?|panamas?|headbands?|hairbands?|hair\s*bands?|sweatbands?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|head\s*wraps?|headwraps?|head\s*scar(?:f|ves)|headscar(?:f|ves)|mitpachat)\b/i.test(allText) ||
+                    /(?:כובע|קובע|ברט|מצחייה|קסקט|טורבן|כיפה|כיפות|יארמולקה|כפייה|כאפייה|שמאג|עגאל|עקאל|חיג['’]אב|חג['’]אב|תרבוש|שטריימל|סומבררו|כומתה|פדורה|מטפחת|סודרא|קשת|סרט\s*ראש|סרט\s*זיעה|בנדנה|בנדנות|כיסוי\s*ראש|قبعة|طاقية|كوفية|شماغ|عقال|عمامة|طربوش|حجاب|نقاب|باندانا|با?ندانا|бандана|头巾|发带|バンダナ|ヘアバンド|반다나|헤어밴드)/i.test(allText);
+      const isExplicitNeckBandana = /\b(neckerchiefs?|neck\s*bandanas?|neck\s*scar(?:f|ves))\b/i.test(allText);
 
       const isBelt = /\b(belts?|waistbands?|sashes?|cummerbunds?)\b/i.test(allText) ||
                      /(?:חגורה|חגור|חגורות|אבזם|אבזמי|חזאם|حزام|أحزمة|ceintures?|gürtel|cinture?|cinturón|cintos?|ремень|ремни|пояс|腰带|皮带|ベルト)/i.test(allText);
@@ -1558,7 +1559,7 @@ export default function AvatarViewer2D({
       const isBag = /\b(bags?|backpacks?|totes?|clutches?|purses?|satchels?|briefcases?|duffels?|cross-?body|shoulder\s*bags?)\b/i.test(allText) ||
                     /(?:תיק|תיקים|ארנק|ארנקים|תרמיל|תרמילים|ילקוט|حقيبة|حقائب|شنطة|شنط|sacs?|taschen?|borse?|bolsos?|bolsas?|сумка|сумки|рюкзак|包|背包|手提包|バッグ|リュック)/i.test(allText);
 
-      if (isHat && (s === 'accessory' || s === 'accessories' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'headwear';
+      if (isHat && !isExplicitNeckBandana && (s === 'accessory' || s === 'accessories' || s === 'scarf' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'headwear';
       if (isBelt && (s === 'accessory' || s === 'accessories' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'belt';
       if (isGlasses && (s === 'accessory' || s === 'accessories' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'glasses';
       if (isEarrings && (s === 'accessory' || s === 'accessories' || !s || s === 'item' || s === 'garment' || s === 'other')) s = 'earrings';

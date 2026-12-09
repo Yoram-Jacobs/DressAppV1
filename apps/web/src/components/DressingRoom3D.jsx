@@ -53,7 +53,7 @@ import {
 } from '@/lib/footwearBuilder3D';
 import { resolveGloveSpec } from '@/lib/gloveBuilder3D';
 import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
-import { RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
+import { RE_HAT_HEADBAND, RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
 import { hasUnicodeTerm } from '@/lib/unicodeMatch';
 import { isNonCollaredTopText, isCollaredShirtText } from '@/lib/necklineClassifier';
@@ -883,6 +883,25 @@ export default function DressingRoom3D({
     const gloveSpec = activeGloves ? resolveGloveSpec(activeGloves) : null;
     const gloveWristY = isMale ? 1.020 : 0.940;
 
+    // Open-crown headbands leave the avatar's top hair intact; full-crown hats & bandanas retract hair under the dome.
+    const visibleHeadwear = visibleGarments.filter((g) => g.slot === 'headwear');
+    const hasClosedCrownHeadwear = visibleHeadwear.some((g) => {
+      const idTxt = [
+        g.title,
+        g.name,
+        g.sub_category,
+        g.item_type,
+        g.rawItem?.title,
+        g.rawItem?.name,
+        g.rawItem?.sub_category,
+        g.rawItem?.item_type,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const fullTxt = resolveGarmentMetadataText(g) || idTxt;
+      return !hasUnicodeTerm(idTxt || fullTxt, RE_HAT_HEADBAND);
+    });
+
     return {
       hasTop: visibleSlots.has('top'),
       hasOuterwear: visibleSlots.has('outerwear'),
@@ -895,7 +914,7 @@ export default function DressingRoom3D({
       shoeKind: activeShoeSpec?.kind || null,
       shoePeepToe: Boolean(activeShoeSpec?.isPeepToe),
       shoeSlingback: Boolean(activeShoeSpec?.isSlingback),
-      hasHeadwear: visibleSlots.has('headwear'),
+      hasHeadwear: hasClosedCrownHeadwear,
       hasHoodOn: Boolean(hasHoodedGarment && hoodMode === 'on'),
       isSleeveless,
       isStrapless,
