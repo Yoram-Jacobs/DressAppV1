@@ -952,6 +952,56 @@ def test_pick_segformer_mask_returns_worn_hijab_and_builds_other_mask():
     assert p2 is None and hm2 is None
 
 
+def test_promote_headwear_hood_in_mask_separates_hijab_from_hoodie():
+    """Verify hood co-occurring with headwear or framing a distant face hole promotes to headwear while hoodie hoods stay attached."""
+    import numpy as np
+    from app.services.clothing_parser import _promote_headwear_hood_in_mask
+
+    id2label = {
+        0: "unlabelled",
+        2: "top, t-shirt, sweatshirt",
+        16: "headband, head covering, hair accessory",
+        28: "hood",
+    }
+
+    sp = np.zeros((100, 100), dtype=np.uint8)
+    sp[5:55, 25:75] = 28
+    sp[20:45, 38:62] = 0
+    sp[55:70, 42:58] = 16
+    sp[55:98, 5:95] = 2
+    promoted = _promote_headwear_hood_in_mask(sp, id2label)
+    assert np.all(promoted[sp == 28] == 16), "Hijab hood + headwear must promote to headwear (16)"
+
+    hoodie = np.zeros((100, 100), dtype=np.uint8)
+    hoodie[22:36, 38:62] = 28
+    hoodie[34:90, 20:80] = 2
+    kept_hoodie = _promote_headwear_hood_in_mask(hoodie, id2label)
+    assert np.all(kept_hoodie[hoodie == 28] == 28), "Attached hoodie hood must remain hood for top absorption"
+
+
+def test_framed_face_detection_includes_enclosed_eyes_and_undercap():
+    """Verify enclosed face opening removes dark non-skin details (eyes/undercap) even on camel backdrop."""
+    import numpy as np
+    from app.services.clothing_parser import _detect_framed_face_skin_mask
+
+    H, W = 120, 100
+    class_mask = np.zeros((H, W), dtype=np.uint8)
+    class_mask[10:95, 15:85] = 16
+    class_mask[20:54, 34:66] = 0
+
+    skin_outside = np.zeros((H, W), dtype=bool)
+    skin_outside[25:54, 34:66] = True
+    skin_outside[:40, :6] = True
+    skin_outside[:40, 94:] = True
+    skin_outside[32:35, 42:47] = False
+    skin_outside[32:35, 53:58] = False
+
+    face_mask = _detect_framed_face_skin_mask(skin_outside, class_mask, (H, W))
+    assert face_mask[33, 44], "Dark eyes inside face hole must be covered by face_mask"
+    assert face_mask[22, 50], "Enclosed hairline/undercap inside face hole must be covered by face_mask"
+    assert not face_mask[15, 2], "Warm camel wall border must never be marked as face"
+
+
 
 
 

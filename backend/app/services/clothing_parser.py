@@ -284,6 +284,63 @@ def _resize_for_inference(pil: Image.Image) -> Image.Image:
     return pil.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.BILINEAR)
 
 
+def _promote_headwear_hood_in_mask(
+    small_pred: np.ndarray,
+    id2label: dict[int, str],
+) -> np.ndarray:
+    """Promote ``hood`` predictions that represent a worn hijab/headscarf into
+    headwear instead of letting upper-subpart absorption fuse/delete the crown.
+
+    On hooded jackets/sweatshirts worn up or down, ``hood`` either has no
+    co-occurring headwear class or lies within ``max_reach`` of the torso
+    garment. On hijabs/headscarves, SegFormer routinely splits the head wrap
+    across ``hood`` and ``headband, head covering, hair accessory`` or leaves
+    a tall face-framing hood extending above a distant chest/top garment.
+    """
+    from scipy import ndimage
+
+    hood_cids = [cid for cid, name in id2label.items() if (name or "").lower() == "hood"]
+    hw_cids = [cid for cid, name in id2label.items() if _get_label_category(name) == "headwear"]
+    if not hood_cids or not hw_cids:
+        return small_pred
+
+    hood_m = np.isin(small_pred, hood_cids)
+    total = max(1, small_pred.size)
+    hood_px = int(hood_m.sum())
+    if hood_px < max(64, int(0.01 * total)):
+        return small_pred
+
+    H, W = small_pred.shape
+    hw_m = np.isin(small_pred, hw_cids)
+    should_promote = int(hw_m.sum()) >= max(16, int(0.002 * total))
+    if not should_promote:
+        ys_h = np.where(hood_m)[0]
+        if len(ys_h) and int(ys_h.min()) <= int(0.32 * H):
+            upper_garment_cids = {
+                cid for cid, name in id2label.items()
+                if _get_label_category(name) in _UPPER_GARMENT_CATEGORIES
+            }
+            upper_mask = np.isin(small_pred, list(upper_garment_cids))
+            max_reach = int(0.25 * min(H, W))
+            if not np.any(upper_mask):
+                far_frac = 1.0
+            else:
+                dist = ndimage.distance_transform_edt(~upper_mask)
+                far_frac = float((dist[hood_m] > max_reach).mean())
+            if far_frac >= 0.25:
+                occ = small_pred > 0
+                filled = ndimage.binary_fill_holes(ndimage.binary_closing(occ, structure=np.ones((5, 5), dtype=bool)))
+                holes = (filled if filled is not None else occ) & (~occ)
+                if int(holes[:int(0.65 * H), :].sum()) >= max(60, int(0.004 * total)):
+                    should_promote = True
+
+    if should_promote:
+        out = small_pred.copy()
+        out[hood_m] = hw_cids[0]
+        return out
+    return small_pred
+
+
 def _run_inference(pil_full: Image.Image) -> np.ndarray:
     """Return a class-id mask at the FULL original resolution with minimal memory usage."""
     _load_model()
@@ -302,6 +359,8 @@ def _run_inference(pil_full: Image.Image) -> np.ndarray:
     )
     small_pred = logits_up.argmax(dim=1).squeeze(0).cpu().numpy().astype(np.uint8)  # (H', W')
     del inputs, outputs, logits, logits_up
+
+    small_pred = _promote_headwear_hood_in_mask(small_pred, _id2label)
 
     # Absorb fine-grained sub-parts (sleeves, collars, lapels, pockets, zippers, ruffles, etc.)
     # Upper-body subparts (sleeves, collars, lapels, hoods) must ONLY be absorbed into upper garments
@@ -826,6 +885,9 @@ def _detect_framed_face_skin_mask(
         return face_mask
 
     garment_occ = class_mask > 0
+    enclosed_holes = ndimage.binary_fill_holes(garment_occ)
+    enclosed_holes = (enclosed_holes & (~garment_occ)) if enclosed_holes is not None else np.zeros((H, W), dtype=bool)
+    hole_labeled, hole_n = ndimage.label(enclosed_holes)
     labeled, n = ndimage.label(skin_outside_garments)
     if n == 0:
         return face_mask
@@ -864,6 +926,15 @@ def _detect_framed_face_skin_mask(
             closed_comp = ndimage.binary_closing(comp, structure=np.ones((5, 5), dtype=bool))
             filled_comp = ndimage.binary_fill_holes(closed_comp)
             face_mask |= (filled_comp if filled_comp is not None else closed_comp)
+            if hole_n > 0:
+                overlap_hole_ids = np.unique(hole_labeled[comp])
+                for hid in overlap_hole_ids:
+                    if hid <= 0:
+                        continue
+                    hcomp = hole_labeled == hid
+                    h_area = int(hcomp.sum())
+                    if h_area > 0 and (int((hcomp & skin_outside_garments).sum()) / float(h_area)) >= 0.45:
+                        face_mask |= hcomp
 
     return face_mask
 
