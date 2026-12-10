@@ -3381,6 +3381,8 @@ def apply_alpha_intersection(
                 return None
 
     arr[:, :, 3] = new_alpha
+    # Purge concealed RGB data on fully transparent pixels so downstream steps cannot resurrect it.
+    arr[new_alpha == 0, :3] = 0
     out = Image.fromarray(arr, mode="RGBA")
     try:
         from app.services.background_matting import drop_disconnected_islands, strip_hanger_hook

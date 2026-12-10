@@ -919,6 +919,10 @@ def test_apply_alpha_intersection_preserves_full_hijab_crown_while_excising_face
     assert np.mean(out_arr[11:18, 55:72, 3]) > 200, "Missing top-right rembg crown above face must be preserved"
     assert np.mean(out_arr[18:40, 65:72, 3]) > 200, "Missing right-side rembg crown drape must be preserved"
     assert np.mean(out_arr[24:42, 42:58, 3]) < 40, "Model face inside hijab must be excised"
+    excised_face = out_arr[24:42, 42:58]
+    zero_alpha = excised_face[:, :, 3] == 0
+    assert zero_alpha.any(), "Expected fully transparent face pixels in excised region"
+    assert np.all(excised_face[zero_alpha, :3] == 0), "Transparent excised face pixels must have RGB purged to (0,0,0)"
     assert np.mean(out_arr[85:110, 20:45, 3]) < 40, "Underlying coat must be excised"
 
 

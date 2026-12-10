@@ -301,17 +301,38 @@ def _fit_crop_to_card(
             num_solid = int(np.sum(alpha_arr > 30))
             coverage = num_solid / float(max(1, alpha_arr.size))
             if num_solid > 25 and (coverage >= 0.005 or num_solid >= 100):
-                # Ensure interior garment core is solid opaque (>= 250) so white/light garments
-                # never appear semi-transparent or X-ray-like against card backgrounds
+                # Heal tiny interior matte pinholes and boost core opacity (>= 250) so light
+                # garments do not appear faint, while keeping large enclosed cutouts
+                # (hijab face openings, bag handles, keyholes, arm-waist gaps) transparent.
                 try:
                     from scipy import ndimage
                     alpha_bin = alpha_arr > 30
                     filled_holes = ndimage.binary_fill_holes(alpha_bin)
                     enclosed_holes = filled_holes & (~alpha_bin)
+                    pinhole_mask = np.zeros_like(alpha_bin, dtype=bool)
                     if enclosed_holes.any():
-                        alpha_arr = np.where(enclosed_holes, np.uint8(250), alpha_arr)
+                        fg_ys, fg_xs = np.where(alpha_bin)
+                        fg_h = max(1, int(fg_ys.max() - fg_ys.min() + 1))
+                        fg_w = max(1, int(fg_xs.max() - fg_xs.min() + 1))
+                        max_pinhole_area = min(250, max(16, int(0.002 * num_solid)))
+                        max_pinhole_w = max(12, int(0.05 * fg_w))
+                        max_pinhole_h = max(12, int(0.05 * fg_h))
+                        hole_labels, _num_holes = ndimage.label(enclosed_holes)
+                        for hole_idx, sl in enumerate(ndimage.find_objects(hole_labels), start=1):
+                            if sl is None:
+                                continue
+                            comp_h = sl[0].stop - sl[0].start
+                            comp_w = sl[1].stop - sl[1].start
+                            if comp_h > max_pinhole_h or comp_w > max_pinhole_w:
+                                continue
+                            comp = hole_labels[sl] == hole_idx
+                            if int(comp.sum()) <= max_pinhole_area:
+                                pinhole_mask[sl] |= comp
+                        if pinhole_mask.any():
+                            alpha_arr = np.where(pinhole_mask, np.uint8(250), alpha_arr)
 
-                    core_mask = ndimage.binary_erosion(filled_holes, iterations=1)
+                    healed_bin = alpha_bin | pinhole_mask
+                    core_mask = ndimage.binary_erosion(healed_bin, iterations=1)
                     if core_mask.any():
                         alpha_arr = np.where(core_mask & (alpha_arr > 0) & (alpha_arr < 250), np.maximum(alpha_arr, np.uint8(250)), alpha_arr)
                     r_ch, g_ch, b_ch, _ = rgba.split()
