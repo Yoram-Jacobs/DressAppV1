@@ -2198,6 +2198,84 @@ def _normalize_glove_fields(
     return True
 
 
+def _normalize_hijab_headwear_fields(
+    analysis: dict[str, Any],
+    *,
+    language: str | None = None,
+    label: str | None = None,
+    kind: str | None = None,
+) -> bool:
+    """Detect and normalize hijabs, headscarves, and head wraps onto
+    Accessories / Headwear / Hijab so they are never misfiled under
+    Scarves & Wraps (which maps 3D avatars to NECKTIE instead of headwear).
+    """
+    from .wearable_taxonomy import has_headscarf_hijab_keyword, has_specific_hijab_keyword
+
+    sub_low = str(analysis.get("sub_category") or "").strip().lower()
+    item_low = str(analysis.get("item_type") or "").strip().lower()
+    name_low = str(analysis.get("name") or "").strip().lower()
+    title_low = str(analysis.get("title") or "").strip().lower()
+    desc_low = str(analysis.get("description") or "").strip().lower()
+    cap_low = str(analysis.get("caption") or "").strip().lower()
+    tags_list = analysis.get("tags") if isinstance(analysis.get("tags"), list) else []
+    tags_txt = " ".join(str(t) for t in tags_list if t).lower()
+    lbl_low = (label or "").strip().lower()
+    kind_low = (kind or "").strip().lower()
+
+    hijab_txt = f"{sub_low} {item_low} {name_low} {title_low} {desc_low} {cap_low} {tags_txt} {lbl_low}"
+    if not has_headscarf_hijab_keyword(hijab_txt):
+        return False
+
+    # Do not reclassify a full-body abaya/dress/kaftan crop merely because its styling caption mentions a hijab.
+    title_name_txt = f"{name_low} {title_low}"
+    if (
+        kind_low != "headwear"
+        and "hijab" not in lbl_low
+        and any(d in title_name_txt for d in ("abaya", "kaftan", "caftan", "jalabiya", "galabiya", "dress", "gown", "שמלה", "עבאיה", "קפטן"))
+        and not has_headscarf_hijab_keyword(title_name_txt)
+    ):
+        return False
+
+    is_he = (language in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in hijab_txt)
+    is_specific_hijab = has_specific_hijab_keyword(hijab_txt) or "hijab" in lbl_low
+    is_turban = ("turban" in hijab_txt or "טורבן" in hijab_txt or "توربان" in hijab_txt) and not is_specific_hijab
+
+    if is_specific_hijab:
+        canon_item = "חיג'אב" if is_he else "Hijab"
+    elif is_turban:
+        canon_item = "טורבן" if is_he else "Turban"
+    else:
+        canon_item = "כיסוי ראש" if is_he else "Headscarf"
+
+    analysis["is_clothing"] = True
+    analysis["category"] = "Accessories"
+    analysis["sub_category"] = "כובעים" if is_he else "Headwear"
+
+    bad_item_tokens = (
+        "scarf", "scarves", "shawl", "wrap", "cape", "poncho", "headwear",
+        "hat", "classic hat", "accessories", "accessory", "garment", "item",
+        "non-clothing", "non_clothing", "צעיף", "כובע קלאסי", "שאל", "שכמייה",
+    )
+    if not item_low or any(t in item_low for t in bad_item_tokens):
+        analysis["item_type"] = canon_item
+
+    curr_dc = str(analysis.get("dress_code") or "").strip().lower()
+    if not curr_dc or curr_dc in ("casual", "loungewear"):
+        analysis["dress_code"] = "traditional"
+
+    for fld in ("name", "title"):
+        val_h = str(analysis.get(fld) or "").strip()
+        if not val_h or has_headscarf_hijab_keyword(val_h):
+            continue
+        if is_he:
+            updated = re.sub(r"\b(צעיף|שאל|שכמייה|כובע)\b", canon_item, val_h).strip()
+        else:
+            updated = re.sub(r"(?i)\b(scarf|scarves|shawl|wrap|cape|poncho|hat)\b", canon_item, val_h).strip()
+        analysis[fld] = updated if updated != val_h else f"{val_h} {canon_item}".strip()
+
+    return True
+
+
 def _coerce_single_garment(
     parsed: dict[str, Any] | list[dict[str, Any]],
     user_gender: str | None = None,
@@ -2247,18 +2325,24 @@ def _coerce_single_garment(
     tags_list = res.get("tags") if isinstance(res.get("tags"), list) else []
     tags_text = " ".join(str(t) for t in tags_list if t).lower()
     full_text = f"{res.get('item_type', '')} {res.get('name', '')} {res.get('title', '')} {res.get('caption', '')} {tags_text}".lower()
+    from .wearable_taxonomy import has_headscarf_hijab_keyword
     is_he = ((language or "").lower() in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in full_text)
 
     # Ensure gloves, headwear and accessories are properly rooted in Accessories
     is_glove_item = has_glove_keyword(f"{full_text} {sub_lower}")
+    is_hijab_or_headscarf = (not is_glove_item) and _normalize_hijab_headwear_fields(res, language=language)
     is_headwear_item = (
         not is_glove_item
         and (
-            bool(re.search(r"\b(hats?|caps?|beanies?|visors?|headwear|berets?|fedora|chullo)\b", f"{full_text} {sub_lower}"))
+            is_hijab_or_headscarf
+            or bool(re.search(r"\b(hats?|caps?|beanies?|visors?|headwear|berets?|fedora|chullo)\b", f"{full_text} {sub_lower}"))
             or "כובע" in full_text
             or "כובע" in sub_lower
         )
-        and not any(w in sub_lower or w in full_text for w in ("cape", "poncho", "capes & ponchos", "שכמי", "פונצ'ו"))
+        and not (
+            not is_hijab_or_headscarf
+            and any(w in sub_lower or w in full_text for w in ("cape", "poncho", "capes & ponchos", "שכמי", "פונצ'ו"))
+        )
     )
     is_belt_item = (not is_glove_item) and any(w in full_text or w in sub_lower for w in ("belt", "חגור"))
     if is_glove_item:
@@ -2268,7 +2352,9 @@ def _coerce_single_garment(
     elif is_headwear_item:
         res["category"] = "Accessories"
         cat_lower = "accessories"
-        if not sub_lower or sub_lower in {"top", "tops", "bottom", "bottoms", "shirt", "pants", "trousers", "t-shirt"}:
+        if is_hijab_or_headscarf:
+            sub_lower = (res.get("sub_category") or "").strip().lower()
+        elif not sub_lower or sub_lower in {"top", "tops", "bottom", "bottoms", "shirt", "pants", "trousers", "t-shirt", "scarves & wraps"}:
             res["sub_category"] = "Headwear"
             sub_lower = "headwear"
     elif is_belt_item:
@@ -2352,7 +2438,7 @@ def _coerce_single_garment(
                 res["sub_category"] = "כפפות" if is_he else "Gloves"
             elif any(w in full_text for w in ("sunglass", "glasses", "shades", "eyewear", "משקפ")):
                 res["sub_category"] = "Sunglasses"
-            elif any(w in full_text for w in ("hat", "cap", "beanie", "trapper", "beret", "fedora", "כובע")):
+            elif has_headscarf_hijab_keyword(full_text) or any(w in full_text for w in ("hat", "cap", "beanie", "trapper", "beret", "fedora", "כובע")):
                 res["sub_category"] = "Headwear"
             elif any(w in full_text for w in ("bag", "backpack", "tote", "purse", "clutch", "handbag", "תיק")):
                 res["sub_category"] = "Bags"
@@ -4438,6 +4524,7 @@ _SEGFORMER_KIND_TO_ALLOWED_CATEGORIES: dict[str, set[str]] = {
     "footwear": {"footwear"},
     "accessory": {"accessories", "accessory"},
     "headwear": {"accessories", "accessory"},
+    "hijab": {"accessories", "accessory"},
     "bag": {"accessories", "accessory"},
 }
 
@@ -4452,6 +4539,7 @@ _SEGFORMER_KIND_TO_DEFAULT_CATEGORY: dict[str, str] = {
     "footwear": "Footwear",
     "accessory": "Accessories",
     "headwear": "Accessories",
+    "hijab": "Accessories",
     "bag": "Accessories",
 }
 
@@ -4868,7 +4956,12 @@ def _enforce_segformer_category(
     """
     if not isinstance(analysis, dict):
         return analysis
-    from .wearable_taxonomy import has_glove_keyword, _rescue_misflagged_wearable
+    from .wearable_taxonomy import (
+        has_glove_keyword,
+        has_headscarf_hijab_keyword,
+        has_specific_hijab_keyword,
+        _rescue_misflagged_wearable,
+    )
     _rescue_misflagged_wearable(analysis, language=language)
     if analysis.get("is_clothing") is False:
         return analysis
@@ -4877,9 +4970,14 @@ def _enforce_segformer_category(
     if "non-clothing" in str(analysis.get("title") or "").lower():
         return analysis
     if not segformer_kind:
+        _normalize_hijab_headwear_fields(analysis, language=language, label=label, kind=segformer_kind)
         return analysis
     kind = segformer_kind.strip().lower()
+    lbl_low = (label or "").lower()
     comb_txt = f"{analysis.get('name', '')} {analysis.get('title', '')} {analysis.get('caption', '')} {analysis.get('sub_category', '')} {analysis.get('item_type', '')}".lower()
+    if _normalize_hijab_headwear_fields(analysis, language=language, label=label, kind=kind):
+        _sanitize_cross_category_contamination(analysis, language=language)
+        return analysis
     is_paired_upper_tunic = (
         kind == "top"
         and not is_single_item
@@ -4887,6 +4985,8 @@ def _enforce_segformer_category(
     )
     is_cultural_full = (
         not is_paired_upper_tunic
+        and kind != "headwear"
+        and "hijab" not in lbl_low
         and any(w in comb_txt for w in ("abaya", "kaftan", "caftan", "jalabiya", "galabiya", "djellaba", "jumpsuit", "romper", "thobe", "kandura", "עבאיה", "גלבייה", "ג'לביה"))
     )
     if is_cultural_full:
@@ -5084,9 +5184,13 @@ def _enforce_segformer_category(
     # never override it with SegFormer's non-accessory/non-headwear kind (SegFormer often confuses hats/caps with tops, pants, or footwear).
     _hw_txt = f"{curr_low} {sub_low} {title_low} {desc_low}"
     is_llm_headwear = (
-        bool(re.search(r"\b(hats?|caps?|beanies?|visors?|headwear|berets?|fedora|chullo)\b", _hw_txt))
+        has_headscarf_hijab_keyword(_hw_txt)
+        or bool(re.search(r"\b(hats?|caps?|beanies?|visors?|headwear|berets?|fedora|chullo)\b", _hw_txt))
         or "כובע" in _hw_txt
-    ) and not any(w in _hw_txt for w in ("cape", "poncho", "capes & ponchos", "שכמי", "פונצ'ו"))
+    ) and (
+        has_headscarf_hijab_keyword(_hw_txt)
+        or not any(w in _hw_txt for w in ("cape", "poncho", "capes & ponchos", "שכמי", "פונצ'ו"))
+    )
     if is_llm_headwear and "bag" not in lbl_low and kind != "bag":
         analysis["category"] = "Accessories"
         if not analysis.get("sub_category") or analysis.get("sub_category").lower() in ("top", "bottom", "shoes", "footwear", "pants", "shirt", "trousers", "sweatpants", "t-shirt"):
@@ -5596,9 +5700,14 @@ def _enforce_segformer_category(
         if "bag" in lbl_low or kind == "bag":
             analysis["sub_category"] = "תיקים" if is_he_override else "Bags"
             analysis["item_type"] = "תיק יד" if is_he_override else "Handbag"
-        elif kind == "headwear" or any(h in lbl_low for h in ("hat", "cap", "beanie", "trapper", "beret", "fedora", "כובע")):
+        elif kind == "headwear" or "hijab" in lbl_low or any(h in lbl_low for h in ("hat", "cap", "beanie", "trapper", "beret", "fedora", "כובע")):
             analysis["sub_category"] = "כובעים" if is_he_override else "Headwear"
-            analysis["item_type"] = "כובע קלאסי" if is_he_override else "Classic Hat"
+            if "hijab" in lbl_low or has_specific_hijab_keyword(f"{curr_name_raw} {curr_cap_raw}"):
+                analysis["item_type"] = "חיג'אב" if is_he_override else "Hijab"
+            elif has_headscarf_hijab_keyword(f"{curr_name_raw} {curr_cap_raw}"):
+                analysis["item_type"] = "כיסוי ראש" if is_he_override else "Headscarf"
+            else:
+                analysis["item_type"] = "כובע קלאסי" if is_he_override else "Classic Hat"
         elif any(b in lbl_low for b in ("belt", "waistband", "חגור")):
             analysis["sub_category"] = "חגורות" if is_he_override else "Belts"
             analysis["item_type"] = "חגורת עור" if is_he_override else "Leather Belt"

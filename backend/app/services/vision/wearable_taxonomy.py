@@ -53,6 +53,45 @@ _NON_LATIN_GLOVE_KEYWORDS: tuple[str, ...] = (
     "手套", "连指手套",
 )
 
+_LATIN_HEADSCARF_HIJAB_RE = re.compile(
+    r"(?<![a-zA-Z\u00C0-\u024F])(?:"
+    r"hijabs?|shaylas?|khimars?|niqabs?|hiyabs?|burqas?|burkas?|"
+    r"headscar(?:f|ves)|head\s*wraps?|headwrap|head\s*covering|"
+    r"tichels?|mitpach[ao]t|turbans?|keffiyehs?|kuffiyehs?|shemaghs?|ghutras?|"
+    r"kopftuch|hoofddoek(?:en)?"
+    r")(?![a-zA-Z\u00C0-\u024F])",
+    re.IGNORECASE,
+)
+
+_NON_LATIN_HEADSCARF_HIJAB_KEYWORDS: tuple[str, ...] = (
+    "חיג'אב", "חיגאב", "חג'אב", "חגאב", "טיכל", "מטפחת ראש", "כאפייה", "שמאג", "טורבן",
+    "حجاب", "شيلة", "خمار", "طرحة", "نقاب", "كوفية", "عمامة",
+    "хиджаб", "тюрбан",
+    "ヒジャブ", "ターバン",
+    "हिजाब",
+    "头巾", "包头巾",
+)
+
+
+def has_headscarf_hijab_keyword(text: str | None) -> bool:
+    """Return True when ``text`` clearly identifies a hijab, headscarf, or wrapped headwear."""
+    if not text:
+        return False
+    low = str(text).lower()
+    if _LATIN_HEADSCARF_HIJAB_RE.search(low):
+        return True
+    return any(kw in low for kw in _NON_LATIN_HEADSCARF_HIJAB_KEYWORDS)
+
+
+def has_specific_hijab_keyword(text: str | None) -> bool:
+    """Return True when ``text`` specifically names a hijab / shayla / khimar."""
+    if not text:
+        return False
+    low = str(text).lower()
+    if re.search(r"\b(hijabs?|shaylas?|khimars?|niqabs?|hiyabs?)\b", low, re.IGNORECASE):
+        return True
+    return any(kw in low for kw in ("חיג'אב", "חיגאב", "חג'אב", "חגאב", "حجاب", "شيلة", "خمار", "хиджаб", "ヒジャブ", "हिजाब"))
+
 
 def has_glove_keyword(text: str | None) -> bool:
     """Return True when ``text`` contains a genuine glove/mitten keyword (avoiding substring hits like 'gant' in 'élégant')."""
@@ -137,13 +176,22 @@ def _rescue_misflagged_wearable(
     analysis["is_clothing"] = True
     is_he = (language in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in full_blob)
     is_glove = has_glove_keyword(full_blob)
-    is_scarf = any(kw in full_blob for kw in _SCARF_KEYWORDS)
+    is_headscarf = has_headscarf_hijab_keyword(full_blob)
+    is_scarf = (not is_headscarf) and any(kw in full_blob for kw in _SCARF_KEYWORDS)
 
     if is_glove:
         analysis["category"] = "Accessories"
         analysis["sub_category"] = "כפפות" if is_he else "Gloves"
         if not item_type or item_type.lower().startswith(("non-clothing", "non_clothing")) or item_type.lower() in ("headwear", "bags", "belts", "unknown"):
             analysis["item_type"] = "כפפות" if is_he else "Gloves"
+    elif is_headscarf:
+        analysis["category"] = "Accessories"
+        analysis["sub_category"] = "כובעים" if is_he else "Headwear"
+        if not item_type or item_type.lower().startswith(("non-clothing", "non_clothing")) or "scarf" in item_type.lower():
+            if has_specific_hijab_keyword(full_blob):
+                analysis["item_type"] = "חיג'אב" if is_he else "Hijab"
+            else:
+                analysis["item_type"] = "כיסוי ראש" if is_he else "Headscarf"
     elif is_scarf:
         analysis["category"] = "Accessories"
         analysis["sub_category"] = "צעיפים" if is_he else "Scarves & Wraps"

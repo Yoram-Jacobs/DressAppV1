@@ -63,6 +63,8 @@ _CANONICAL_LABEL: dict[str, str] = {
     "headband, head covering, hair accessory": "headwear",
     "Headwear": "headwear",
     "headwear": "headwear",
+    "hijab": "hijab",
+    "Hijab": "hijab",
     "tie": "tie",
     "glove": "gloves",
     "watch": "watch",
@@ -146,6 +148,7 @@ _LABEL_MAP: dict[str, str | None] = {
     "cape": "outerwear",
     "glasses": "accessory",
     "headband, head covering, hair accessory": "headwear",
+    "hijab": "headwear",
     "tie": "accessory",
     "glove": "accessory",
     "watch": "accessory",
@@ -786,7 +789,91 @@ def _mask_bbox(mask: np.ndarray) -> tuple[int, int, int, int] | None:
     return int(ys.min()), int(xs.min()), int(ys.max()), int(xs.max())
 
 
-def _postprocess_mask(mask: np.ndarray, keep_top_k: int = 1) -> np.ndarray:
+def _compute_skin_rgb_mask(arr: np.ndarray) -> np.ndarray:
+    """Return boolean YCbCr+RGB skin mask for an HxWx3+ uint8 image array."""
+    r = arr[:, :, 0].astype(float)
+    g = arr[:, :, 1].astype(float)
+    b = arr[:, :, 2].astype(float)
+    cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    luma = 0.299 * r + 0.587 * g + 0.114 * b
+    return (
+        (cr >= 133.0) & (cr <= 173.0) &
+        (cb >= 77.0) & (cb <= 127.0) &
+        (r > g) & (g > b) &
+        ((r - g) >= 12.0) &
+        (r >= 75.0) & (g >= 40.0) & (b >= 20.0) & (luma >= 60.0)
+    )
+
+
+def _detect_framed_face_skin_mask(
+    skin_outside_garments: np.ndarray,
+    class_mask: np.ndarray,
+    frame_shape: tuple[int, int],
+) -> np.ndarray:
+    """Detect an interior human face skin blob framed by upper headwear/garments.
+
+    Used on 47-class fashion SegFormer models (which lack explicit Face/Hair
+    classes) so portraits with headwear/hijabs or warm-tinted studio edges
+    still recognize the wearer's face and preserve the face cutout hole.
+    """
+    from scipy import ndimage
+
+    H, W = frame_shape
+    total = max(1, H * W)
+    face_mask = np.zeros((H, W), dtype=bool)
+    if skin_outside_garments is None or not skin_outside_garments.any():
+        return face_mask
+
+    garment_occ = class_mask > 0
+    labeled, n = ndimage.label(skin_outside_garments)
+    if n == 0:
+        return face_mask
+
+    min_area = max(150, int(0.004 * total))
+    sizes = ndimage.sum(skin_outside_garments, labeled, range(1, n + 1))
+    for idx_0, sz in enumerate(sizes):
+        if int(sz) < min_area:
+            continue
+        comp = labeled == (idx_0 + 1)
+        ys, xs = np.where(comp)
+        if not len(ys):
+            continue
+        cy1, cy2 = int(ys.min()), int(ys.max())
+        cx1, cx2 = int(xs.min()), int(xs.max())
+        cw = max(1, cx2 - cx1)
+        ch = max(1, cy2 - cy1)
+        # Must sit well inside the upper half away from outer backdrop borders
+        if cx1 < int(0.08 * W) or cx2 > int(0.92 * W):
+            continue
+        if cy1 < int(0.015 * H) or cy2 > int(0.65 * H):
+            continue
+        if cw > int(0.55 * W) or not (0.35 <= (ch / float(cw)) <= 2.8):
+            continue
+
+        # Must be framed on left, right, AND above by detected garment/headwear pixels
+        ax1 = max(0, cx1 - int(0.08 * W))
+        ax2 = min(W, cx2 + int(0.08 * W) + 1)
+        ay1 = max(0, cy1 - int(0.14 * H))
+        has_above = int(garment_occ[ay1:max(ay1 + 1, cy1 + 4), ax1:ax2].sum()) >= 30
+        lx1 = max(0, cx1 - int(0.25 * W))
+        rx2 = min(W, cx2 + int(0.25 * W) + 1)
+        has_left = int(garment_occ[cy1:cy2 + 1, lx1:cx1 + 1].sum()) >= 30
+        has_right = int(garment_occ[cy1:cy2 + 1, cx2:rx2].sum()) >= 30
+        if has_above and has_left and has_right:
+            closed_comp = ndimage.binary_closing(comp, structure=np.ones((5, 5), dtype=bool))
+            filled_comp = ndimage.binary_fill_holes(closed_comp)
+            face_mask |= (filled_comp if filled_comp is not None else closed_comp)
+
+    return face_mask
+
+
+def _postprocess_mask(
+    mask: np.ndarray,
+    keep_top_k: int = 1,
+    *,
+    exclude_mask: np.ndarray | None = None,
+) -> np.ndarray:
     """Clean up a noisy SegFormer binary mask into a clean garment cutout.
 
     Raw SegFormer output is per-pixel argmax with no spatial regularisation,
@@ -831,10 +918,13 @@ def _postprocess_mask(mask: np.ndarray, keep_top_k: int = 1) -> np.ndarray:
     structure = np.ones((k, k), dtype=bool)
     closed = ndimage.binary_closing(binary, structure=structure, iterations=1)
 
-    # 2) Fill enclosed holes (shadows misclassified as background).
+    # 2) Fill enclosed holes (shadows misclassified as background),
+    #    never filling over an explicitly detected human face/skin region.
     filled = ndimage.binary_fill_holes(closed)
     if filled is None:  # type: ignore[truthy-bool]
         filled = closed
+    if exclude_mask is not None and exclude_mask.shape == filled.shape and exclude_mask.any():
+        filled = filled & (~exclude_mask.astype(bool))
 
     # 3) Keep only significant connected components. Drops floating specks
     #    far from the main garment which would otherwise pollute the
@@ -1554,11 +1644,20 @@ async def parse_garments(
     if not is_side_by_side_unworn_cluster:
         # Multiple tops or multiple bottoms or 3+ shoes indicates a multi-garment cluster
         if len(raw_upper_bbs) >= 2:
-            top_xs = [(b[1] + b[3]) / 2.0 for b in raw_upper_bbs]
-            top_ws = [max(1, b[3] - b[1]) for b in raw_upper_bbs]
             for i_a in range(len(raw_upper_bbs)):
+                ay1, ax1, ay2, ax2 = raw_upper_bbs[i_a]
+                aw = max(1, ax2 - ax1)
+                acx = (ax1 + ax2) / 2.0
                 for i_b in range(i_a + 1, len(raw_upper_bbs)):
-                    if abs(top_xs[i_a] - top_xs[i_b]) > 0.25 * min(top_ws[i_a], top_ws[i_b]):
+                    by1, bx1, by2, bx2 = raw_upper_bbs[i_b]
+                    bw = max(1, bx2 - bx1)
+                    bcx = (bx1 + bx2) / 2.0
+                    x_ov = max(0, min(ax2, bx2) - max(ax1, bx1))
+                    # Layered upper garments (e.g. asymmetrically draped hijab/shawl over abaya/top)
+                    # share high horizontal containment (>= 65% of narrower item's width).
+                    if (x_ov / float(min(aw, bw))) >= 0.65:
+                        continue
+                    if abs(acx - bcx) > 0.25 * min(aw, bw):
                         is_side_by_side_unworn_cluster = True
                         break
                 if is_side_by_side_unworn_cluster:
@@ -1637,6 +1736,7 @@ async def parse_garments(
                 if has_anatomical_outfit_stack:
                     break
 
+    raw_face_skin_mask: np.ndarray | None = None
     if human_class_ids and (has_head or has_any_human):
         human_mask_full = np.isin(class_mask, list(human_class_ids)).astype(np.uint8)
     else:
@@ -1644,19 +1744,7 @@ async def parse_garments(
         # combined with skin chrominance outside garment masks (rejecting warm walls/backgrounds).
         try:
             arr = np.array(img)
-            r = arr[:, :, 0].astype(float)
-            g = arr[:, :, 1].astype(float)
-            b = arr[:, :, 2].astype(float)
-            cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
-            cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
-            luma = 0.299 * r + 0.587 * g + 0.114 * b
-            is_skin = (
-                (cr >= 133.0) & (cr <= 173.0) &
-                (cb >= 77.0) & (cb <= 127.0) &
-                (r > g) & (g > b) &
-                ((r - g) >= 12.0) &
-                (r >= 75.0) & (g >= 40.0) & (b >= 20.0) & (luma >= 60.0)
-            )
+            is_skin = _compute_skin_rgb_mask(arr)
             garment_occupied = class_mask > 0
             skin_outside_garments = is_skin & (~garment_occupied)
             skin_px = int(skin_outside_garments.sum())
@@ -1670,9 +1758,27 @@ async def parse_garments(
             border_skin_frac = float((skin_outside_garments & border_mask).sum()) / float(max(1, int(border_mask.sum())))
             is_warm_wall_bg = border_skin_frac >= 0.06 or (border_skin_frac > 0.02 and skin_frac < 2.2 * border_skin_frac)
 
+            framed_face = _detect_framed_face_skin_mask(
+                skin_outside_garments,
+                class_mask,
+                (H, W),
+            )
+            if framed_face.any():
+                raw_face_skin_mask = framed_face
+                has_head = True
+                has_any_human = True
+                if not has_vertical_belt:
+                    is_side_by_side_unworn_cluster = False
+
             if is_side_by_side_unworn_cluster:
                 human_mask_full = None
                 has_any_human = False
+            elif framed_face.any():
+                human_mask_full = (
+                    skin_outside_garments.astype(np.uint8)
+                    if (not is_warm_wall_bg and skin_frac <= 0.25)
+                    else framed_face.astype(np.uint8)
+                )
             elif has_anatomical_outfit_stack and raw_shoe_bbs and not is_side_by_side_unworn_cluster:
                 # Full-body standing person wearing clothes + shoes
                 if not is_warm_wall_bg:
@@ -2076,6 +2182,56 @@ async def parse_garments(
     has_torso_clothing = bool(distinct_cats & {"top", "dress", "outerwear"})
     has_human = bool(has_human or has_head or has_any_human or has_anatomical_outfit_stack or (has_torso_clothing and human_mask_full is not None and int(human_mask_full.sum()) >= 150))
 
+    # 2a-6) Worn Hijab / Headscarf consolidation:
+    # SegFormer splits a worn hijab/headscarf into a crown ("Hat") plus draped
+    # fabric ("cape") framed tightly around a detected human face opening.
+    # Merge crown + drape as "hijab" (category="headwear") instead of merging
+    # Hat into an outerwear cape or swallowing underlying abaya/dress pieces.
+    cape_keys = [k for k in list(by_label.keys()) if k.lower() == "cape" or k.lower().startswith("cape#")]
+    if has_human and cape_keys and (human_mask_full is not None and human_mask_full.any()):
+        face_ref = raw_face_skin_mask if (raw_face_skin_mask is not None and raw_face_skin_mask.any()) else (human_mask_full > 0)
+        cape_masks = [by_label[ck]["mask"] for ck in cape_keys if by_label[ck].get("mask") is not None]
+        if cape_masks:
+            cape_union = np.maximum.reduce(cape_masks)
+            cape_bb = _mask_bbox(cape_union)
+            hat_entry = by_label.get("Hat")
+            hat_bb = _mask_bbox(hat_entry["mask"]) if (hat_entry and hat_entry.get("mask") is not None) else None
+            is_hijab_drape = False
+            if cape_bb is not None:
+                cy1, cx1, cy2, cx2 = cape_bb
+                if hat_bb is not None:
+                    hy1, hx1, hy2, hx2 = hat_bb
+                    hw = max(1, hx2 - hx1)
+                    horiz_ov = max(0, min(hx2, cx2) - max(hx1, cx1))
+                    if hy1 <= int(0.35 * H) and hy2 >= cy1 - int(0.05 * H) and horiz_ov >= int(0.30 * hw):
+                        by1, by2 = min(hy1, cy1), max(hy2, cy1 + int(0.35 * H))
+                        bx1, bx2 = min(hx1, cx1), max(hx2, cx2)
+                        if int(face_ref[by1:min(H, by2 + 1), bx1:min(W, bx2 + 1)].sum()) >= 50:
+                            is_hijab_drape = True
+                elif cy1 <= int(0.22 * H):
+                    # Pure-cape prediction curving above and on both sides of face hole
+                    fy_xs = np.where(face_ref)
+                    if len(fy_xs[0]):
+                        fy1, fy2 = int(fy_xs[0].min()), int(fy_xs[0].max())
+                        fx1, fx2 = int(fy_xs[1].min()), int(fy_xs[1].max())
+                        if cy1 < fy1 and cx1 < fx1 and cx2 > fx2 and fy2 <= int(0.60 * H):
+                            is_hijab_drape = True
+            if is_hijab_drape:
+                combined_hijab = cape_union.copy()
+                if "Hat" in by_label:
+                    h_it = by_label.pop("Hat")
+                    if h_it.get("mask") is not None:
+                        combined_hijab = np.maximum(combined_hijab, h_it["mask"])
+                for ck in cape_keys:
+                    by_label.pop(ck, None)
+                by_label["hijab"] = {
+                    "label": "hijab",
+                    "category": "headwear",
+                    "score": 0.95,
+                    "mask": combined_hijab,
+                }
+                logger.info("clothing_parser: consolidated worn crown/drape around face into 'hijab' (headwear)")
+
     # 2b) Patch 12e (May 2026) — Option B2 pair recovery for footwear.
     #     When the unified Shoes mask is anatomically lopsided (one
     #     half of the frame carries < 30% the mass of the other), the
@@ -2101,9 +2257,17 @@ async def parse_garments(
     #     edges, drop floating specks. Without this step the alpha
     #     channel on cropped PNGs looks like swiss cheese.
     for item in by_label.values():
+        cat_cur = (item.get("category") or "").lower()
+        lbl_cur = (item.get("label") or "").lower()
+        face_excl = (
+            raw_face_skin_mask
+            if (raw_face_skin_mask is not None and raw_face_skin_mask.any() and (cat_cur in ("headwear", "accessory") or lbl_cur in ("hijab", "cape", "scarf")))
+            else None
+        )
         item["mask"] = _postprocess_mask(
             item["mask"],
-            keep_top_k=2 if item["label"] in ("Shoes", "Belt", "belt", "Hat", "hat", "Headwear", "headwear") else 1,
+            keep_top_k=2 if item["label"] in ("Shoes", "Belt", "belt", "Hat", "hat", "Headwear", "headwear", "hijab") else 1,
+            exclude_mask=face_excl,
         )
 
     # 2d) Patch 12 (May 2026) — inter-label overlap suppression.
@@ -2520,6 +2684,26 @@ def apply_alpha_intersection(
     _DILATE_MAX_PX = 4 if is_eyewear else 16
     dilate_px = max(_DILATE_MIN_PX, min(_DILATE_MAX_PX, int(round(_dilate_pct * min(Hc, Wc) * 0.5))))
 
+    # Initialize new_alpha with rembg's studio-grade alpha
+    new_alpha = arr[:, :, 3].copy()
+    has_human = human_mask is not None and bool(human_mask.any())
+    has_other = other_mask is not None and bool(other_mask.any())
+    if is_footwear and (is_single_item or (not has_human and not has_other)):
+        return matted_png_bytes
+
+    human_resized: np.ndarray | None = None
+    if has_human:
+        try:
+            norm_human = _normalize_mask_to_u8(human_mask)
+            if norm_human.shape != (Hc, Wc):
+                human_resized = np.array(
+                    Image.fromarray(norm_human, mode="L").resize((Wc, Hc), Image.BILINEAR)
+                )
+            else:
+                human_resized = norm_human
+        except Exception:  # noqa: BLE001
+            human_resized = None
+
     mask_resized = None
     garment_core = None
     if seg_mask_bbox is not None:
@@ -2552,11 +2736,15 @@ def apply_alpha_intersection(
             from scipy import ndimage
             mask_bin_core = mask_resized > 64
             closed_core = ndimage.binary_closing(mask_bin_core, structure=np.ones((3 if is_multi_segment else 5, 3 if is_multi_segment else 5), dtype=bool), iterations=1)
-            # Fill enclosed holes inside garment body (protects fabric from shadow-dropout chewing).
-            # Bottoms (pants, jeans, chinos) are solid opaque fabric; enclosed holes are dark folds/shadows.
+            # Fill enclosed holes inside garment body (protects fabric from shadow-dropout chewing),
+            # but never fill over enclosed human face/skin holes in headwear/hijabs.
             filled_core = closed_core if is_multi_segment else ndimage.binary_fill_holes(closed_core)
-            # garment_protect covers the garment interior where mask is confident or filled
+            is_head_or_acc = norm_cat in ("headwear", "accessory") or any(k in norm_lbl for k in ("hijab", "hat", "scarf", "cape"))
+            if human_resized is not None and is_head_or_acc:
+                filled_core = filled_core & (human_resized <= 80)
             garment_protect = filled_core | (mask_resized > 50)
+            if human_resized is not None and is_head_or_acc:
+                garment_protect = garment_protect & (human_resized <= 90)
             core_iter = max(1, min(2, int(round(min(Hc, Wc) * 0.005))))
             garment_core = ndimage.binary_erosion(filled_core, iterations=core_iter)
         except Exception:  # noqa: BLE001
@@ -2570,28 +2758,23 @@ def apply_alpha_intersection(
         garment_weight = None
         garment_protect = None
 
-    # Initialize new_alpha with rembg's studio-grade alpha
-    new_alpha = arr[:, :, 3].copy()
-    has_human = human_mask is not None and bool(human_mask.any())
-    has_other = other_mask is not None and bool(other_mask.any())
-    if is_footwear and (is_single_item or (not has_human and not has_other)):
-        return matted_png_bytes
-
     is_acc = (
         norm_cat in {"accessory", "headwear", "bag", "belt", "jewelry"}
-        or norm_lbl in {"hat", "cap", "caps", "beanie", "bag", "belt", "necklace", "watch", "bracelet", "glove", "gloves", "mitten", "mittens"}
+        or norm_lbl in {"hat", "cap", "caps", "beanie", "hijab", "bag", "belt", "necklace", "watch", "bracelet", "glove", "gloves", "mitten", "mittens"}
         or (
             norm_lbl not in ("scarf", "shawl", "poncho", "cape")
             and not norm_lbl.startswith("cape")
-            and any(w in norm_lbl for w in ("hat", "beanie", "bag", "belt", "necklace", "watch", "bracelet", "glove", "mitten", "כפפ"))
+            and any(w in norm_lbl for w in ("hat", "beanie", "hijab", "bag", "belt", "necklace", "watch", "bracelet", "glove", "mitten", "כפפ"))
         )
     )
-    if is_acc and not is_eyewear and norm_lbl not in ("scarf", "shawl", "poncho", "cape") and not norm_lbl.startswith("cape"):
+    if is_acc and not is_eyewear and not has_human and not has_other and norm_lbl not in ("scarf", "shawl", "poncho", "cape") and not norm_lbl.startswith("cape"):
         return matted_png_bytes
 
     # Single-item safety check: when SegFormer only captures part of rembg's solid foreground
     # (e.g. misclassifying a pair of gloves or textured accessory as a partial 'vest'/'shorts' box),
-    # never clip or truncate rembg's studio-grade cutout against a partial SegFormer mask.
+    # never clip or truncate rembg's studio-grade cutout against a partial SegFormer mask, while
+    # still allowing small hanger-hook / yoke-dropout cleanups.
+    partial_single_seg = False
     if is_single_item and mask_resized is not None and not has_human and not has_other:
         rembg_solid = new_alpha >= 32
         rembg_cnt = int(rembg_solid.sum())
@@ -2602,23 +2785,16 @@ def apply_alpha_intersection(
                 seg_cov = float((rembg_solid & seg_loose).sum()) / float(rembg_cnt)
                 if seg_cov < 0.85:
                     logger.info(
-                        "apply_alpha_intersection: partial SegFormer coverage (%.2f < 0.85) on single item — preserving rembg matte",
+                        "apply_alpha_intersection: partial SegFormer coverage (%.2f < 0.85) on single item — skipping envelope clip",
                         seg_cov,
                     )
-                    return matted_png_bytes
+                    partial_single_seg = True
             except Exception:  # noqa: BLE001
                 pass
 
     # 1. Smooth, anti-aliased human mask subtraction (face, hair, skin, arms, legs)
-    if has_human:
+    if has_human and human_resized is not None:
         try:
-            norm_human = _normalize_mask_to_u8(human_mask)
-            if norm_human.shape != (Hc, Wc):
-                human_resized = np.array(
-                    Image.fromarray(norm_human, mode="L").resize((Wc, Hc), Image.BILINEAR)
-                )
-            else:
-                human_resized = norm_human
 
             # Zero out human mask over the target garment interior so garment fabric is NEVER chewed
             if garment_protect is not None and garment_protect.any():
@@ -2649,22 +2825,9 @@ def apply_alpha_intersection(
     # 2. Human skin chrominance filter outside confident garment body
     # (Excises bare neck skin, hanging hands next to jacket hems, fingers on waistbands, bare legs)
     skin_excised = None
-    if (not is_single_item) or is_eyewear or is_acc or (mask_resized is not None):
+    if ((not is_single_item) or is_eyewear or is_acc or (mask_resized is not None)) and not partial_single_seg:
         try:
-            r = arr[:, :, 0].astype(float)
-            g = arr[:, :, 1].astype(float)
-            b = arr[:, :, 2].astype(float)
-            cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
-            cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
-            luma = 0.299 * r + 0.587 * g + 0.114 * b
-            is_skin = (
-                (cr >= 133.0) & (cr <= 173.0) &
-                (cb >= 77.0) & (cb <= 127.0) &
-                (r > g) & (g > b) &
-                ((r - g) >= 12.0) &
-                (r >= 75.0) & (g >= 40.0) & (b >= 20.0) & (luma >= 60.0) &
-                (new_alpha > 30)
-            )
+            is_skin = _compute_skin_rgb_mask(arr) & (new_alpha > 30)
             skin_protect = garment_protect
             is_nude_garment = False
             if mask_resized is not None:
@@ -2687,14 +2850,14 @@ def apply_alpha_intersection(
                             (mask_resized <= 40)
                             | (mask_resized < 180 if not is_nude_garment else is_waist_zone)
                         )
-                    elif norm_cat in {"top", "outerwear", "suit", "fullbody", "dress"}:
+                    elif norm_cat in {"top", "outerwear", "suit", "fullbody", "dress", "headwear", "accessory"} or any(w in norm_lbl for w in ("hijab", "hat", "scarf")):
                         if is_nude_garment:
                             # Hands hanging next to jacket hems (bottom 25% of jacket crop)
                             y_coords = np.arange(Hc)[:, None]
                             is_hem_zone = y_coords >= (0.75 * Hc)
                             is_skin = is_skin & ((mask_resized <= 40) | (is_hem_zone & (mask_resized < 180)))
                         else:
-                            # Non-nude garment: excise neck/cuff skin even where SegFormer bled moderate weights (<180)
+                            # Non-nude garment: excise neck/cuff/face skin even where SegFormer bled moderate weights (<180)
                             is_skin = is_skin & (mask_resized < 180)
 
                     if not is_nude_garment:
@@ -2835,8 +2998,8 @@ def apply_alpha_intersection(
     # 3. Soft envelope boundary containment (multi-garment separation handled by dilated soft envelope below)
     pass
 
-    # 3b. Suppress adjacent garments (pants over shoes, shirts under jackets, straps) using other_mask
-    if other_mask is not None and bool(other_mask.any()) and not is_single_item:
+    # 3b. Suppress adjacent garments (pants over shoes, shirts under jackets, abayas under hijabs) using other_mask
+    if other_mask is not None and bool(other_mask.any()) and (not is_single_item or has_human):
         try:
             norm_other = _normalize_mask_to_u8(other_mask)
             if norm_other.shape != (Hc, Wc):
@@ -2871,7 +3034,7 @@ def apply_alpha_intersection(
 
     # 4. Intersect with the smooth, dilated soft envelope of the target garment.
     # Excludes far-away background debris, detached plants, and hooks outside the garment envelope.
-    if mask_resized is not None:
+    if mask_resized is not None and not partial_single_seg:
         try:
             from scipy import ndimage
             mask_bin = mask_resized > 50
@@ -2881,6 +3044,10 @@ def apply_alpha_intersection(
                 iterations=1
             )
             filled = closed if is_multi_segment else ndimage.binary_fill_holes(closed)
+            if filled is None:  # type: ignore[truthy-bool]
+                filled = closed
+            if human_resized is not None and (norm_cat in ("headwear", "accessory") or any(k in norm_lbl for k in ("hijab", "hat", "scarf", "cape"))):
+                filled = filled & (human_resized <= 80)
             
             if is_footwear:
                 # Footwear parsing models (ATR / LIP / DeepFashion) omit ankle straps, buckles,

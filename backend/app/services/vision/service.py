@@ -1887,6 +1887,13 @@ class GarmentVisionService:
                             else:
                                 human_res = norm_human
                             mask_res = _np.where(human_res > 120, _np.uint8(0), mask_res)
+                        if other_mask_bbox is not None and bool(other_mask_bbox.any()):
+                            norm_other = _cp._normalize_mask_to_u8(other_mask_bbox)
+                            if norm_other.shape != (Hc, Wc):
+                                other_res = _np.array(Image.fromarray(norm_other, mode="L").resize((Wc, Hc), Image.BILINEAR))
+                            else:
+                                other_res = norm_other
+                            mask_res = _np.where(other_res > 120, _np.uint8(0), mask_res)
                         alpha_im = Image.fromarray(mask_res, mode="L").filter(ImageFilter.GaussianBlur(radius=1.8))
                         im_arr = _np.array(im, dtype=_np.uint8)
                         alpha_arr = _np.array(alpha_im, dtype=_np.uint8)
@@ -3066,9 +3073,12 @@ class GarmentVisionService:
                         force_multi_from_router = True
                         has_human_wearer = True
                     elif routed_pipe == "single":
-                        force_single_from_router = True
-                        has_human_wearer = False
-                        has_multi_body_zones = False
+                        if has_human_wearer and len(detections or []) >= 2:
+                            force_multi_from_router = True
+                        else:
+                            force_single_from_router = True
+                            has_human_wearer = False
+                            has_multi_body_zones = False
 
                 if unworn_cluster_hint and not cutout_only and not can_use_cluster:
                     logger.info(

@@ -712,6 +712,106 @@ def test_kurta_female_model_traditional_no_rings_hebrew():
         assert t not in ("טבעות", "rings", "ring")
 
 
+def test_postprocess_mask_preserves_excluded_face_hole():
+    """Verify _postprocess_mask keeps excluded face-hole pixels clear instead of filling enclosed holes."""
+    import numpy as np
+    from app.services.clothing_parser import _postprocess_mask
+
+    ring = np.zeros((120, 120), dtype=np.uint8)
+    ring[15:95, 20:100] = 1
+    face = np.zeros((120, 120), dtype=bool)
+    face[28:55, 45:75] = True
+    ring[face] = 0
+
+    cleaned = _postprocess_mask(ring, keep_top_k=1, exclude_mask=face)
+    # Outer ring remains solid while face interior remains empty
+    assert cleaned[18:24, 50:70].mean() > 0.8
+    assert cleaned[34:49, 50:70].sum() == 0
+
+
+def test_apply_alpha_intersection_excises_face_and_abaya_from_worn_hijab():
+    """Verify worn headwear/hijab cutout removes both the enclosed model face and underlying dress."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from app.services.clothing_parser import apply_alpha_intersection
+
+    img_arr = np.zeros((120, 120, 4), dtype=np.uint8)
+    # Burgundy hijab crown & shoulder drape
+    img_arr[10:95, 20:95] = [125, 30, 45, 255]
+    # Model's face oval in the upper center opening
+    img_arr[22:50, 42:72] = [215, 165, 130, 255]
+    # Underlying black abaya/dress visible at lower right
+    img_arr[70:115, 55:100] = [18, 18, 20, 255]
+
+    buf = io.BytesIO()
+    Image.fromarray(img_arr, mode="RGBA").save(buf, format="PNG")
+    png_bytes = buf.getvalue()
+
+    seg_mask = np.zeros((120, 120), dtype=np.uint8)
+    seg_mask[10:90, 20:95] = 255
+    seg_mask[22:50, 42:72] = 0
+    seg_mask[70:115, 55:100] = 0
+
+    human_mask = np.zeros((120, 120), dtype=np.uint8)
+    human_mask[22:50, 42:72] = 255
+
+    other_mask = np.zeros((120, 120), dtype=np.uint8)
+    other_mask[70:115, 55:100] = 255
+
+    out_png = apply_alpha_intersection(
+        png_bytes,
+        seg_mask_bbox=seg_mask,
+        category="headwear",
+        label="hijab",
+        human_mask=human_mask,
+        other_mask=other_mask,
+        is_single_item=False,
+    )
+    assert out_png is not None
+    out_arr = np.array(Image.open(io.BytesIO(out_png)))
+
+    assert np.mean(out_arr[55:80, 25:45, 3]) > 200, "Hijab drape fabric must stay opaque"
+    assert np.mean(out_arr[27:45, 47:67, 3]) < 40, "Model face inside hijab must be excised"
+    assert np.mean(out_arr[78:105, 65:92, 3]) < 40, "Underlying abaya/dress must be excised"
+
+
+def test_framed_face_detection_and_hijab_abaya_nms_separation():
+    """Framed face blob inside crown+drape overrides warm wall noise and prevents headwear/dress merging."""
+    import numpy as np
+    from app.services.clothing_parser import (
+        _detect_framed_face_skin_mask,
+        _suppress_overlapping_garments,
+    )
+
+    H, W = 120, 100
+    class_mask = np.zeros((H, W), dtype=np.uint8)
+    hijab_mask = np.zeros((H, W), dtype=np.uint8)
+    dress_mask = np.zeros((H, W), dtype=np.uint8)
+    hijab_mask[10:95, 15:85] = 1
+    hijab_mask[20:46, 36:64] = 0
+    dress_mask[75:115, 40:82] = 1
+    dress_mask[75:95, 40:82] = 1
+    class_mask[hijab_mask > 0] = 13
+    class_mask[dress_mask > 0] = 11
+
+    skin_outside = np.zeros((H, W), dtype=bool)
+    skin_outside[22:44, 38:62] = True  # Interior framed face
+    skin_outside[:, :3] = True  # Simulated warm wall strip on left border
+
+    face_mask = _detect_framed_face_skin_mask(skin_outside, class_mask, (H, W))
+    assert face_mask[30, 50]
+    assert not face_mask[30, 1], "Border wall skin strip must not be classified as face"
+
+    by_label = {
+        "hijab": {"label": "hijab", "category": "headwear", "score": 0.95, "mask": hijab_mask},
+        "dress": {"label": "dress", "category": "dress", "score": 0.95, "mask": dress_mask},
+    }
+    kept = _suppress_overlapping_garments(by_label, has_human=True, count_hint=None)
+    assert "hijab" in kept
+    assert "dress" in kept
+
+
 
 
 

@@ -233,3 +233,74 @@ def test_detect_human_presence_rejects_overlapping_single_item_split():
     ]
     assert _detect_human_presence(real_outfit_stack) is True
 
+
+def test_hijab_reclassified_from_scarf_to_headwear_and_abaya_preserved():
+    """Hijab cues in caption/title normalize Scarves -> Headwear/Hijab without hijacking an Abaya dress or plain scarf."""
+    from app.services.vision.validation import _coerce_single_garment
+
+    raw_hijab = {
+        "is_clothing": True,
+        "name": "Burgundy Lace Trimmed Chiffon Scarf",
+        "title": "Burgundy Lace Trimmed Chiffon Scarf",
+        "caption": "A elegant burgundy chiffon hijab featuring delicate lace trim.",
+        "category": "Accessories",
+        "sub_category": "Scarves & Wraps",
+        "item_type": "Scarves",
+        "colors": [{"name": "Burgundy", "pct": 100}],
+        "tags": ["chiffon", "lace", "modest"],
+    }
+    coerced = _coerce_single_garment(dict(raw_hijab))
+    assert coerced["category"] == "Accessories"
+    assert coerced["sub_category"] == "Headwear"
+    assert coerced["item_type"] == "Hijab"
+    assert coerced["name"] == "Burgundy Lace Trimmed Chiffon Hijab"
+    assert coerced["title"] == "Burgundy Lace Trimmed Chiffon Hijab"
+    assert coerced.get("dress_code") == "traditional"
+
+    enforced = _enforce_segformer_category(
+        dict(raw_hijab),
+        segformer_kind="headwear",
+        label="hijab",
+        is_single_item=False,
+        language="en",
+    )
+    assert enforced is not None
+    assert enforced["category"] == "Accessories"
+    assert enforced["sub_category"] == "Headwear"
+    assert enforced["item_type"] == "Hijab"
+    assert "Hijab" in enforced["name"]
+
+    # Plain neck scarf without hijab/headscarf keywords stays Scarves & Wraps
+    plain_scarf = _coerce_single_garment({
+        "is_clothing": True,
+        "name": "Burgundy Wool Knit Scarf",
+        "title": "Burgundy Wool Knit Scarf",
+        "caption": "Soft burgundy wool winter scarf with fringed ends.",
+        "category": "Accessories",
+        "sub_category": "Scarves & Wraps",
+        "item_type": "Scarf",
+        "colors": [{"name": "Burgundy", "pct": 100}],
+        "tags": ["wool", "winter"],
+    })
+    assert plain_scarf["sub_category"] == "Scarves & Wraps"
+    assert plain_scarf["item_type"] == "Scarf"
+
+    # Full-body Abaya whose styling note mentions a hijab stays Full Body (dress)
+    abaya = _enforce_segformer_category(
+        {
+            "is_clothing": True,
+            "name": "Black Ribbed Abaya",
+            "title": "Black Ribbed Abaya",
+            "caption": "Long black ribbed abaya styled with a matching hijab.",
+            "category": "Full Body",
+            "sub_category": "Abaya",
+            "item_type": "Abaya",
+        },
+        segformer_kind="dress",
+        label="dress",
+        is_single_item=False,
+        language="en",
+    )
+    assert abaya is not None
+    assert abaya["category"] == "Full Body"
+    assert abaya["item_type"] == "Abaya"
