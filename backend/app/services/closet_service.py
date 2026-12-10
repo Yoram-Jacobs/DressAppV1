@@ -74,16 +74,6 @@ def pick_segformer_mask_for_category(
 ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
     if not garments:
         return None, None
-    target_kind = (
-        _CATEGORY_TO_SEGFORMER_KIND.get((category or "").strip().lower())
-        if category
-        else None
-    )
-    if target_kind in ("accessory", "headwear"):
-        # SegFormer ATR human parser cannot reliably segment standalone accessories
-        # (belts, bags, scarves, hats, jewelry). Returning None, None ensures rembg's
-        # clean studio cutout is preserved without being eaten or fragmented.
-        return None, None
 
     def _area(g: Dict[str, Any]) -> int:
         m = g.get("mask")
@@ -93,6 +83,26 @@ def pick_segformer_mask_for_category(
             return int(m.sum())
         except Exception:
             return 0
+
+    target_kind = (
+        _CATEGORY_TO_SEGFORMER_KIND.get((category or "").strip().lower())
+        if category
+        else None
+    )
+    if target_kind in ("accessory", "headwear"):
+        for g in garments:
+            hm = g.get("_human_mask_full")
+            if (
+                str(g.get("label") or "").strip().lower() == "hijab"
+                and _area(g) > 0
+                and hm is not None
+                and bool(np.any(hm))
+            ):
+                return g.get("mask"), hm
+        # SegFormer ATR human parser cannot reliably segment standalone accessories
+        # (belts, bags, scarves, hats, jewelry). Returning None, None ensures rembg's
+        # clean studio cutout is preserved without being eaten or fragmented.
+        return None, None
 
     if target_kind:
         matches = [g for g in garments if g.get("category") == target_kind]
@@ -106,6 +116,26 @@ def pick_segformer_mask_for_category(
         return None, None
     best_fallback = max(candidates, key=_area)
     return best_fallback.get("mask"), best_fallback.get("_human_mask_full")
+
+
+def build_other_garments_mask(
+    garments: List[Dict[str, Any]],
+    chosen_mask: Optional[np.ndarray],
+) -> Optional[np.ndarray]:
+    """Return the pixelwise union of all garment masks in ``garments`` except ``chosen_mask``."""
+    if not garments or chosen_mask is None:
+        return None
+    others = [
+        g["mask"]
+        for g in garments
+        if g.get("mask") is not None
+        and g.get("mask") is not chosen_mask
+        and g["mask"].shape == chosen_mask.shape
+        and bool(np.any(g["mask"]))
+    ]
+    if not others:
+        return None
+    return np.maximum.reduce(others)
 
 def bytes_from_data_url(url: Optional[str]) -> Optional[bytes]:
     if not isinstance(url, str) or not url.startswith("data:"):
@@ -302,10 +332,16 @@ async def run_background_matte(
 
     seg_mask = None
     human_mask = None
+    other_mask = None
+    matched_label = None
     if settings.USE_LOCAL_CLOTHING_PARSER:
         try:
             garments = await _cp.parse_garments(raw_bytes)
             seg_mask, human_mask = pick_segformer_mask_for_category(garments, category)
+            if seg_mask is not None and garments:
+                other_mask = build_other_garments_mask(garments, seg_mask)
+                matched = next((g for g in garments if g.get("mask") is seg_mask), None)
+                matched_label = matched.get("label") if matched else None
             if seg_mask is None and garments:
                 logger.info(
                     "Background matte SegFormer: parsed %d instance(s) for item %s "
@@ -345,9 +381,11 @@ async def run_background_matte(
                 result,
                 seg_mask,
                 category=category,
+                label=matched_label,
                 human_mask=human_mask,
+                other_mask=other_mask,
                 is_padded_canvas=True,
-                is_single_item=True,
+                is_single_item=not (matched_label == "hijab" and other_mask is not None),
             )
             if refined:
                 logger.info(

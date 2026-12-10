@@ -868,6 +868,87 @@ def _detect_framed_face_skin_mask(
     return face_mask
 
 
+def _recover_hijab_crown_mask(
+    hijab_mask: np.ndarray,
+    face_mask: np.ndarray,
+    img_arr: np.ndarray,
+    class_mask: np.ndarray,
+) -> np.ndarray:
+    """Recover smooth unlabelled hijab fabric curving over the crown/sides of a framed face."""
+    from scipy import ndimage
+
+    if hijab_mask is None or face_mask is None or not (hijab_mask > 0).any() or not (face_mask > 0).any():
+        return hijab_mask
+    H, W = hijab_mask.shape[:2]
+    if img_arr.shape[:2] != (H, W) or class_mask.shape[:2] != (H, W):
+        return hijab_mask
+
+    face_bin = face_mask > 0
+    f_ys, f_xs = np.where(face_bin)
+    if not len(f_ys):
+        return hijab_mask
+    fy1, fx1, fy2, fx2 = int(f_ys.min()), int(f_xs.min()), int(f_ys.max()), int(f_xs.max())
+    face_h = max(1, fy2 - fy1)
+    face_w = max(1, fx2 - fx1)
+
+    roi_y1 = max(0, fy1 - int(0.60 * face_h))
+    roi_y2 = min(H, fy2 + int(0.15 * face_h))
+    roi_x1 = max(0, fx1 - int(0.55 * face_w))
+    roi_x2 = min(W, fx2 + int(0.55 * face_w))
+    roi_mask = np.zeros((H, W), dtype=bool)
+    roi_mask[roi_y1:roi_y2, roi_x1:roi_x2] = True
+
+    skin_rgb = _compute_skin_rgb_mask(img_arr)
+    cand = roi_mask & (class_mask == 0) & (~face_bin) & (~skin_rgb)
+    if not cand.any():
+        return hijab_mask
+
+    hijab_bin = hijab_mask > 0
+    h_pixels = img_arr[hijab_bin].astype(float)
+    if not len(h_pixels):
+        return hijab_mask
+    h_p15 = np.percentile(h_pixels, 15, axis=0)
+    h_p50 = np.percentile(h_pixels, 50, axis=0)
+    h_p85 = np.percentile(h_pixels, 85, axis=0)
+
+    rgb_f = img_arr.astype(float)
+    dist_h = np.minimum(
+        np.minimum(
+            np.linalg.norm(rgb_f - h_p15, axis=2),
+            np.linalg.norm(rgb_f - h_p50, axis=2),
+        ),
+        np.linalg.norm(rgb_f - h_p85, axis=2),
+    )
+
+    border_w = max(1, int(0.08 * W))
+    bg_zone = class_mask == 0
+    top_mask = np.zeros((H, W), dtype=bool)
+    top_mask[:roi_y2, :border_w] = True
+    top_mask[:roi_y2, W - border_w:] = True
+    bg_pixels = img_arr[bg_zone & top_mask].astype(float)
+    if len(bg_pixels) >= 30:
+        bg_med = np.median(bg_pixels, axis=0)
+        dist_bg = np.linalg.norm(rgb_f - bg_med, axis=2)
+        color_match = (dist_h <= 65.0) & (dist_h <= 0.55 * dist_bg)
+        if float(bg_med.mean()) >= 150.0 and float(h_p50.mean()) <= 80.0:
+            color_match &= rgb_f.mean(axis=2) <= max(115.0, float(h_p85.mean()) + 35.0)
+    else:
+        color_match = dist_h <= 45.0
+
+    grow = cand & color_match
+    if not grow.any():
+        return hijab_mask
+
+    union = hijab_bin | grow
+    labeled, _ = ndimage.label(union, structure=np.ones((3, 3), dtype=bool))
+    seed_labels = np.unique(labeled[hijab_bin])
+    seed_labels = seed_labels[seed_labels > 0]
+    if not len(seed_labels):
+        return hijab_mask
+    recovered = np.isin(labeled, seed_labels) & (~face_bin)
+    return recovered.astype(np.uint8)
+
+
 def _postprocess_mask(
     mask: np.ndarray,
     keep_top_k: int = 1,
@@ -1251,11 +1332,14 @@ def _suppress_overlapping_garments(
                     or {kept_cat, item_cat} == {"outerwear", "bottom"}
                 )
                 if not (is_garment_pair or is_flatlay_top_bottom or is_footwear_candidate):
-                    # Attached hood / collar rule: if headwear or scarf meets the upper border/neckline of top/outerwear,
-                    # it is an attached hood or collar and MUST be merged into the jacket/top!
+                    # Attached hood / collar rule (flat-lay/hanger only): if headwear or scarf meets
+                    # the upper border/neckline of top/outerwear, it is an attached hood or collar.
+                    # Never merge a worn hijab/headwear on a human wearer into underlying top/outerwear!
                     is_attached_hood = (
-                        kept_cat in {"top", "outerwear"}
+                        (not has_human)
+                        and kept_cat in {"top", "outerwear"}
                         and item_cat in {"headwear", "scarf"}
+                        and "hijab" not in item_lbl_l
                         and bb_item and bb_kept
                     )
                     if is_attached_hood:
@@ -2232,6 +2316,47 @@ async def parse_garments(
                 }
                 logger.info("clothing_parser: consolidated worn crown/drape around face into 'hijab' (headwear)")
 
+    # Direct Hat/Headwear framing a human face (even without a 'cape' drape region) is a worn hijab/headscarf.
+    if (
+        "hijab" not in by_label
+        and has_human
+        and raw_face_skin_mask is not None
+        and raw_face_skin_mask.any()
+        and "Hat" in by_label
+        and by_label["Hat"].get("mask") is not None
+    ):
+        hat_bb = _mask_bbox(by_label["Hat"]["mask"])
+        face_bb = _mask_bbox(raw_face_skin_mask)
+        if hat_bb is not None and face_bb is not None:
+            hy1, hx1, hy2, hx2 = hat_bb
+            fy1, fx1, fy2, fx2 = face_bb
+            face_h = max(1, fy2 - fy1)
+            if hy1 < fy1 + int(0.15 * face_h) and hy2 >= fy2 - int(0.05 * face_h) and min(hx2, fx2) > max(hx1, fx1):
+                h_it = by_label.pop("Hat")
+                by_label["hijab"] = {
+                    "label": "hijab",
+                    "category": "headwear",
+                    "score": 0.95,
+                    "mask": h_it["mask"],
+                }
+                logger.info("clothing_parser: promoted face-framing headwear to 'hijab'")
+
+    if (
+        "hijab" in by_label
+        and by_label["hijab"].get("mask") is not None
+        and raw_face_skin_mask is not None
+        and raw_face_skin_mask.any()
+    ):
+        try:
+            by_label["hijab"]["mask"] = _recover_hijab_crown_mask(
+                by_label["hijab"]["mask"],
+                raw_face_skin_mask,
+                np.array(img),
+                class_mask,
+            )
+        except Exception as _crown_exc:  # noqa: BLE001
+            logger.debug("clothing_parser: hijab crown recovery skipped: %s", _crown_exc)
+
     # 2b) Patch 12e (May 2026) — Option B2 pair recovery for footwear.
     #     When the unified Shoes mask is anatomically lopsided (one
     #     half of the frame carries < 30% the mass of the other), the
@@ -2266,7 +2391,7 @@ async def parse_garments(
         )
         item["mask"] = _postprocess_mask(
             item["mask"],
-            keep_top_k=2 if item["label"] in ("Shoes", "Belt", "belt", "Hat", "hat", "Headwear", "headwear", "hijab") else 1,
+            keep_top_k=2 if item["label"] in ("Shoes", "Belt", "belt", "Hat", "hat", "Headwear", "headwear") else 1,
             exclude_mask=face_excl,
         )
 
@@ -2999,6 +3124,7 @@ def apply_alpha_intersection(
     pass
 
     # 3b. Suppress adjacent garments (pants over shoes, shirts under jackets, abayas under hijabs) using other_mask
+    other_resized: np.ndarray | None = None
     if other_mask is not None and bool(other_mask.any()) and (not is_single_item or has_human):
         try:
             norm_other = _normalize_mask_to_u8(other_mask)
@@ -3048,6 +3174,31 @@ def apply_alpha_intersection(
                 filled = closed
             if human_resized is not None and (norm_cat in ("headwear", "accessory") or any(k in norm_lbl for k in ("hijab", "hat", "scarf", "cape"))):
                 filled = filled & (human_resized <= 80)
+
+            if (norm_lbl == "hijab" or "hijab" in norm_lbl) and human_resized is not None and (human_resized > 80).any():
+                try:
+                    face_ys = np.where(human_resized > 80)[0]
+                    if len(face_ys) > 0:
+                        f_h = max(1, int(face_ys.max()) - int(face_ys.min()) + 1)
+                        crown_limit_y = min(Hc, int(face_ys.max()) + max(6, int(0.08 * f_h)))
+                        rembg_crown = (
+                            (new_alpha > 40)
+                            & (np.arange(Hc)[:, None] <= crown_limit_y)
+                            & (human_resized <= 80)
+                        )
+                        if skin_excised is not None and skin_excised.shape == (Hc, Wc):
+                            rembg_crown &= (~skin_excised)
+                        if other_resized is not None and other_resized.shape == (Hc, Wc):
+                            rembg_crown &= (other_resized <= 80)
+                        if rembg_crown.any() and filled.any():
+                            cand_crown = filled | rembg_crown
+                            lab_c, _ = ndimage.label(cand_crown, structure=np.ones((3, 3), dtype=bool))
+                            seed_c = np.unique(lab_c[filled])
+                            seed_c = seed_c[seed_c > 0]
+                            if len(seed_c):
+                                filled = np.isin(lab_c, seed_c) & (human_resized <= 80)
+                except Exception:  # noqa: BLE001
+                    pass
             
             if is_footwear:
                 # Footwear parsing models (ATR / LIP / DeepFashion) omit ankle straps, buckles,

@@ -812,6 +812,142 @@ def test_framed_face_detection_and_hijab_abaya_nms_separation():
     assert "dress" in kept
 
 
+def test_suppress_overlapping_garments_keeps_worn_hijab_separate_from_coat():
+    """Worn hijab and outer coat stay separate when has_human=True, while flat-lay hood still merges into coat."""
+    import numpy as np
+    from app.services.clothing_parser import _suppress_overlapping_garments
+
+    H, W = 120, 100
+    coat_mask = np.zeros((H, W), dtype=np.uint8)
+    coat_mask[50:115, 15:85] = 1
+
+    hijab_mask = np.zeros((H, W), dtype=np.uint8)
+    hijab_mask[8:72, 32:68] = 1  # touches/overlaps coat neckline
+
+    by_label_worn = {
+        "hijab": {"label": "hijab", "category": "headwear", "score": 0.95, "mask": hijab_mask.copy()},
+        "coat": {"label": "coat", "category": "outerwear", "score": 0.95, "mask": coat_mask.copy()},
+    }
+    kept_worn = _suppress_overlapping_garments(by_label_worn, has_human=True, count_hint=None)
+    assert "hijab" in kept_worn
+    assert "coat" in kept_worn
+
+    hood_mask = np.zeros((H, W), dtype=np.uint8)
+    hood_mask[35:54, 38:62] = 1
+    by_label_flatlay = {
+        "coat": {"label": "coat", "category": "outerwear", "score": 0.95, "mask": coat_mask.copy()},
+        "Hat": {"label": "Hat", "category": "headwear", "score": 0.95, "mask": hood_mask},
+    }
+    kept_flatlay = _suppress_overlapping_garments(by_label_flatlay, has_human=False, count_hint=1)
+    assert "coat" in kept_flatlay
+    assert "Hat" not in kept_flatlay
+
+
+def test_recover_hijab_crown_mask_reclaims_unlabelled_crown_without_stealing_coat_or_face():
+    """Missing right-side hijab crown labelled unlabelled (cid=0) is recovered by color connectivity without stealing coat or face."""
+    import numpy as np
+    from app.services.clothing_parser import _recover_hijab_crown_mask
+
+    H, W = 120, 100
+    img_arr = np.full((H, W, 3), 215, dtype=np.uint8)  # Bright studio backdrop
+    # Dark charcoal jersey hijab crown & neck wrap (12..65, 30..70) excluding face (22..48, 38..62)
+    img_arr[12:66, 30:71] = [40, 39, 41]
+    img_arr[22:48, 38:63] = [195, 130, 95]  # Face skin (r > g > b)
+    # Coat below y=66
+    img_arr[66:115, 15:85] = [30, 30, 32]
+
+    face_mask = np.zeros((H, W), dtype=bool)
+    face_mask[22:48, 38:63] = True
+
+    class_mask = np.zeros((H, W), dtype=np.uint8)
+    # Only left/bottom of hijab segmented (right crown x=52..70 left as cid=0)
+    hijab_seg = np.zeros((H, W), dtype=np.uint8)
+    hijab_seg[12:66, 30:52] = 1
+    hijab_seg[48:66, 52:71] = 1
+    hijab_seg[22:48, 38:52] = 0
+    class_mask[hijab_seg > 0] = 16
+    class_mask[66:115, 15:85] = 10  # Coat class id
+
+    recovered = _recover_hijab_crown_mask(hijab_seg, face_mask, img_arr, class_mask)
+    assert recovered[16, 62] == 1, "Top-right unlabelled crown connected to hijab must be recovered"
+    assert recovered[35, 50] == 0, "Framed face pixels must stay excluded"
+    assert recovered[80, 50] == 0, "Coat pixels below must not be absorbed"
+    assert recovered[15, 10] == 0, "Bright background border must stay excluded"
+
+
+def test_apply_alpha_intersection_preserves_full_hijab_crown_while_excising_face_and_coat():
+    """When SegFormer misses the top-right hijab crown, apply_alpha_intersection keeps rembg's full crown while removing face & coat."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from app.services.clothing_parser import apply_alpha_intersection
+
+    H, W = 120, 100
+    img_arr = np.zeros((H, W, 4), dtype=np.uint8)
+    # Full rembg hijab crown & drape (solid alpha)
+    img_arr[10:78, 28:74] = [38, 38, 40, 255]
+    # Coat underneath (y=68..115)
+    img_arr[68:115, 15:85] = [25, 25, 28, 255]
+    # Re-paint overlapping hijab right drape on y=68..78, x=52..72
+    img_arr[68:78, 52:72] = [38, 38, 40, 255]
+
+    buf = io.BytesIO()
+    Image.fromarray(img_arr, mode="RGBA").save(buf, format="PNG")
+
+    seg_mask = np.zeros((H, W), dtype=np.uint8)
+    seg_mask[10:68, 28:50] = 255  # Top-right crown (y=10..42, x=52..74) missing!
+    seg_mask[44:78, 52:72] = 255
+
+    human_mask = np.zeros((H, W), dtype=np.uint8)
+    human_mask[20:46, 38:62] = 255
+
+    other_mask = np.zeros((H, W), dtype=np.uint8)
+    other_mask[68:115, 15:50] = 255
+
+    out_png = apply_alpha_intersection(
+        buf.getvalue(),
+        seg_mask_bbox=seg_mask,
+        category="headwear",
+        label="hijab",
+        human_mask=human_mask,
+        other_mask=other_mask,
+        is_single_item=False,
+    )
+    assert out_png is not None
+    out_arr = np.array(Image.open(io.BytesIO(out_png)))
+
+    assert np.mean(out_arr[11:18, 55:72, 3]) > 200, "Missing top-right rembg crown above face must be preserved"
+    assert np.mean(out_arr[18:40, 65:72, 3]) > 200, "Missing right-side rembg crown drape must be preserved"
+    assert np.mean(out_arr[24:42, 42:58, 3]) < 40, "Model face inside hijab must be excised"
+    assert np.mean(out_arr[85:110, 20:45, 3]) < 40, "Underlying coat must be excised"
+
+
+def test_pick_segformer_mask_returns_worn_hijab_and_builds_other_mask():
+    """pick_segformer_mask_for_category returns worn hijab mask while still skipping standalone hats/bags."""
+    import numpy as np
+    from app.services.closet_service import build_other_garments_mask, pick_segformer_mask_for_category
+
+    hijab_m = np.ones((10, 10), dtype=np.uint8)
+    coat_m = np.ones((10, 10), dtype=np.uint8)
+    human_m = np.ones((10, 10), dtype=np.uint8)
+
+    garments_with_hijab = [
+        {"label": "hijab", "category": "headwear", "mask": hijab_m, "_human_mask_full": human_m},
+        {"label": "coat", "category": "outerwear", "mask": coat_m, "_human_mask_full": None},
+    ]
+    picked, picked_hm = pick_segformer_mask_for_category(garments_with_hijab, "Accessories")
+    assert picked is hijab_m
+    assert picked_hm is human_m
+    other = build_other_garments_mask(garments_with_hijab, picked)
+    assert other is not None and np.array_equal(other, coat_m)
+
+    garments_standalone_hat = [
+        {"label": "hat", "category": "headwear", "mask": hijab_m, "_human_mask_full": None},
+    ]
+    p2, hm2 = pick_segformer_mask_for_category(garments_standalone_hat, "Headwear")
+    assert p2 is None and hm2 is None
+
+
 
 
 

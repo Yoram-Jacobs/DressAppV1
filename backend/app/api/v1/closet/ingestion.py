@@ -1866,8 +1866,10 @@ async def clean_item_background(
         or any(w in sub_str for w in ("hat", "cap", "beanie", "bag", "belt", "necklace", "watch", "bracelet", "scarf", "tie", "gloves", "wallet"))
         or any(w in cat_str for w in ("accessory", "accessories", "bag", "belt", "jewelry", "חגור", "תיק", "כובע", "צעיף"))
     )
+    hijab_hint_blob = f"{cat_str} {sub_str} {str(item.get('item_type') or '').lower()} {str(item.get('title') or '').lower()}"
+    is_hijab_item = any(w in hijab_hint_blob for w in ("hijab", "headscarf", "shayla", "khimar", "חיג'אב", "חיגאב"))
 
-    if settings.USE_LOCAL_CLOTHING_PARSER and not is_acc_item:
+    if settings.USE_LOCAL_CLOTHING_PARSER and (not is_acc_item or is_hijab_item):
         # Patch: Run rembg and SegFormer concurrently to halve the latency
         bg_task = asyncio.create_task(background_matting.remove_background(crop_bytes))
         cp_task = asyncio.create_task(_cp.parse_garments(crop_bytes))
@@ -1915,13 +1917,16 @@ async def clean_item_background(
     # isolated straps, buckles, belts, and collars are never eaten.
     refined_png: bytes = result["image_png"]
     intersection_applied = False
-    if settings.USE_LOCAL_CLOTHING_PARSER and not is_acc_item:
+    if settings.USE_LOCAL_CLOTHING_PARSER and (not is_acc_item or is_hijab_item):
         seg_mask = None
         human_mask = None
+        other_mask = None
         try:
             seg_mask, human_mask = _pick_segformer_mask_for_category(
                 garments, item.get("category")
             )
+            if seg_mask is not None and garments:
+                other_mask = closet_service.build_other_garments_mask(garments, seg_mask)
             if seg_mask is None and garments:
                 logger.info(
                     "/clean-background SegFormer parsed %d instance(s) for "
@@ -1941,9 +1946,10 @@ async def clean_item_background(
                     result["image_png"],
                     seg_mask,
                     category=item.get("category"),
-                    label=item.get("sub_category") or item.get("item_type") or item.get("title"),
+                    label="hijab" if is_hijab_item else (item.get("sub_category") or item.get("item_type") or item.get("title")),
                     human_mask=human_mask,
-                    is_single_item=True,
+                    other_mask=other_mask,
+                    is_single_item=not (is_hijab_item and other_mask is not None),
                 )
                 if maybe_refined:
                     logger.info(
