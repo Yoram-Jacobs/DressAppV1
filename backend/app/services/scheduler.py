@@ -412,9 +412,17 @@ def _generate_fallback_advice(
             and not is_suit_waistcoat(o, clean_items, suit_group_ids=suit_gids)
             and (not (is_rain or has_bare_top) or is_protective_sleeved_outerwear(o))
         ]
+        if description:
+            compat = [o for o in cands if not violates_description_pairing(base_items + [o], description)]
+            if compat:
+                cands = compat
         if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
             light = [o for o in cands if not is_heavy_coat_garment(o)]
-            if light or not is_rain:
+            chilly_morning_coat_ok = bool(
+                thermal_assessment.commute_temp_c is not None
+                and thermal_assessment.commute_temp_c <= 13.0
+            )
+            if light or (not is_rain and not chilly_morning_coat_ok):
                 cands = light
         if is_rain and cands:
             cands.sort(
@@ -423,10 +431,6 @@ def _generate_fallback_advice(
                     -score_item(o),
                 )
             )
-        if description:
-            compat = [o for o in cands if not violates_description_pairing(base_items + [o], description)]
-            if compat:
-                cands = compat
         return cands[0] if cands else None
 
     short_mandated = _description_mandates_short_sleeve(description)

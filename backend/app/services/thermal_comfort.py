@@ -195,6 +195,16 @@ class ThermalAssessment:
     sun_wind_factor: str  # "sunny_warm" | "wind_shade_cool" | "neutral"
     guidance_summary: str
     prompt_directive: str
+    commute_temp_c: float | None = None
+
+
+def _safe_float(val: Any) -> float | None:
+    if val is None:
+        return None
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return None
 
 
 def _extract_temp_c(weather: dict[str, Any] | None) -> float | None:
@@ -205,12 +215,23 @@ def _extract_temp_c(weather: dict[str, Any] | None) -> float | None:
         temp = weather.get("temperature")
     if temp is None and isinstance(weather.get("main"), dict):
         temp = weather["main"].get("temp")
-    if temp is None:
-        return None
-    try:
-        return float(temp)
-    except (ValueError, TypeError):
-        return None
+    return _safe_float(temp)
+
+
+def _extract_commute_temp_c(
+    weather: dict[str, Any], raw_temp_c: float
+) -> tuple[float | None, float | None, float | None]:
+    """Return (commute_temp_c, temp_min_c, temp_max_c) using explicit morning forecast or 30% diurnal estimate."""
+    morning_temp = _safe_float(weather.get("morning_temp_c"))
+    temp_min = _safe_float(weather.get("temp_min_c"))
+    temp_max = _safe_float(weather.get("temp_max_c"))
+    if morning_temp is not None:
+        return round(morning_temp, 1), temp_min, temp_max
+    if temp_min is not None:
+        hi = max(raw_temp_c, temp_max) if temp_max is not None else raw_temp_c
+        commute = round(temp_min + 0.3 * max(0.0, hi - temp_min), 1)
+        return commute, temp_min, temp_max
+    return None, None, temp_max
 
 
 def _detect_activity_level(occasion: str = "", user_text: str = "") -> str:
@@ -287,7 +308,25 @@ def assess_thermal_comfort(
     # Spring tolerates cooler temps better (+1.5°C); Autumn feels brisk after summer (-1.5°C)
     season_shift = 1.5 if acclimatization == "spring" else (-1.5 if acclimatization == "autumn" else 0.0)
 
-    effective_temp_c = round(raw_temp_c + sun_wind_shift + season_shift, 1)
+    day_effective_c = round(raw_temp_c + sun_wind_shift + season_shift, 1)
+    commute_temp_c, temp_min_c, temp_max_c = _extract_commute_temp_c(weather, raw_temp_c)
+    morning_effective_c = (
+        round(commute_temp_c + min(0.0, sun_wind_shift) + season_shift, 1)
+        if commute_temp_c is not None
+        else None
+    )
+
+    effective_temp_c = day_effective_c
+    has_chilly_morning = bool(
+        morning_effective_c is not None
+        and morning_effective_c <= 17.5
+        and morning_effective_c < day_effective_c
+    )
+    if has_chilly_morning and morning_effective_c is not None:
+        if morning_effective_c < 14.0 and (day_effective_c < 14.0 or raw_temp_c <= 15.0):
+            effective_temp_c = min(day_effective_c, morning_effective_c)
+        else:
+            effective_temp_c = min(day_effective_c, max(14.0, morning_effective_c))
 
     # Determine band based on effective temperature
     if effective_temp_c > 22.0:
@@ -336,6 +375,13 @@ def assess_thermal_comfort(
         factor_notes.append("autumn acclimatization (18°C feels brisker after summer)")
     if activity_level == "high":
         factor_notes.append("high physical exertion (metabolic heat lowers shorts threshold to 10-15°C)")
+    if has_chilly_morning and commute_temp_c is not None:
+        if temp_min_c is not None and temp_max_c is not None:
+            factor_notes.append(
+                f"chilly morning commute (~{commute_temp_c:.0f}°C; daily range {temp_min_c:.0f}°C–{temp_max_c:.0f}°C)"
+            )
+        else:
+            factor_notes.append(f"chilly morning commute (~{commute_temp_c:.0f}°C)")
 
     factors_str = "; ".join(factor_notes) if factor_notes else "standard conditions"
 
@@ -374,12 +420,22 @@ def assess_thermal_comfort(
 
     is_rain = is_rainy_weather(weather)
     extra_directives: list[str] = []
-    if layering_need in ("light_outerwear", "medium_heavy_coat") or (is_rain and raw_temp_c <= 22.0):
+    if (
+        layering_need in ("light_outerwear", "medium_heavy_coat")
+        or raw_temp_c <= 17.5
+        or (is_rain and raw_temp_c <= 22.0)
+    ):
         extra_directives.append(
             "- Outerwear / Warm Layer REQUIRED: NEVER recommend a bare short-sleeve T-shirt or "
-            "sleeveless top alone — pair it with sleeved outerwear (coat, jacket, raincoat, hoodie, or cardigan) "
+            "sleeveless top alone — pair it with removable sleeved outerwear (coat, jacket, blazer, raincoat, hoodie, or cardigan) "
             "and/or choose a warm long-sleeve top (sweater, sweatshirt, fleece, knit). "
+            "Even if the user prefers short-sleeve shirts (worn indoors in heated/AC workspaces), ALWAYS pair the short-sleeve base top with removable outerwear for the morning commute and stepping outside. "
             "NEVER treat a sleeveless suit vest/waistcoat (ווסט/waistcoat) as warm outerwear or rain protection."
+        )
+    if has_chilly_morning and commute_temp_c is not None:
+        extra_directives.append(
+            f"- Morning commute layering: morning commute temperature is ~{commute_temp_c:.0f}°C; "
+            f"dress in removable layers for the chilly morning commute even though afternoon warms to ~{raw_temp_c:.0f}°C."
         )
     if is_rain:
         extra_directives.append(
@@ -410,6 +466,7 @@ def assess_thermal_comfort(
         sun_wind_factor=sun_wind_factor,
         guidance_summary=guidance_summary,
         prompt_directive=prompt_directive,
+        commute_temp_c=commute_temp_c,
     )
 
 
@@ -465,8 +522,10 @@ def requires_thermal_layering(
     )
     if assessment is None:
         return False, None
-    needs = assessment.layering_need in ("light_outerwear", "medium_heavy_coat") or (
-        is_rainy_weather(weather) and assessment.raw_temp_c <= 22.0
+    needs = (
+        assessment.layering_need in ("light_outerwear", "medium_heavy_coat")
+        or assessment.raw_temp_c <= 17.5
+        or (is_rainy_weather(weather) and assessment.raw_temp_c <= 22.0)
     )
     return needs, assessment
 
@@ -476,7 +535,9 @@ def is_heavy_coat_garment(item: dict[str, Any]) -> bool:
     text = _garment_blob(item)
     if any(kw in text for kw in _HEAVY_COAT_KEYWORDS):
         return True
-    if "coat" in text and not any(lt in text for lt in ("raincoat", "light", "linen")):
+    if "blazer" in text or "בלייזר" in text:
+        return False
+    if "coat" in text and not any(lt in text for lt in ("raincoat", "light", "linen", "waistcoat")):
         return True
     return False
 

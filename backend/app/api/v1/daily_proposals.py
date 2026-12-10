@@ -642,7 +642,14 @@ async def _generate_and_save_daily_proposal(
         ow_pool = list(outerwear)
         if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
             light_ow = [o for o in ow_pool if not is_heavy_coat_garment(o)]
-            if light_ow or not is_rain:
+            chilly_morning_coat_ok = bool(
+                thermal_assessment.commute_temp_c is not None
+                and thermal_assessment.commute_temp_c <= 13.0
+            )
+            if user_description and chilly_morning_coat_ok:
+                heavy_ow = [o for o in ow_pool if is_heavy_coat_garment(o)]
+                ow_pool = light_ow + heavy_ow
+            elif light_ow or (not is_rain and not chilly_morning_coat_ok):
                 ow_pool = light_ow
 
         top_cands = tops[:8]

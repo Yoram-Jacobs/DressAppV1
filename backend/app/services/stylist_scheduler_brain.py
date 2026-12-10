@@ -210,9 +210,9 @@ _MANDATE_RE = re.compile(
     re.IGNORECASE,
 )
 _NO_MIX_DRESS_CODE_RE = re.compile(
-    r"(?:לא|אף\s*פעם\s*לא|לעולם\s*לא|אל|בלי|ללא)\s+(?:לשלב|תשלב|לערבב|תערבב).*?קוד(?:י)?\s*לבוש.*?(?:שונה|שונים|אחר|אחרים)"
+    r"(?:לא|אף\s*פעם\s*לא|לעולם\s*לא|אל|בלי|ללא)\s+(?:לשלב|תשלב|לערבב|תערבב)[^.;!,\n]*?קוד(?:י)?\s*לבוש"
     r"|קוד\s+לבוש\s+אחיד"
-    r"|(?:never|don'?t|do\s+not|avoid|no|not)\s+(?:mix|combine|pair|wear).*?(?:different\s+dress\s*codes?|mixed\s+dress\s*codes?|dress\s*codes?)"
+    r"|(?:never|don'?t|do\s+not|avoid|no|not)\s+(?:mix|combine|pair|wear)[^.;!,\n]*?(?:different\s+dress\s*codes?|mixed\s+dress\s*codes?|dress\s*codes?)"
     r"|(?:same|uniform|consistent|matching)\s+dress\s*code",
     re.IGNORECASE,
 )
@@ -310,7 +310,7 @@ def _extract_pairing_prohibitions(description: str | None) -> list[tuple[set[str
     if not description or not description.strip():
         return []
     pairs: list[tuple[set[str], set[str]]] = []
-    for clause in re.split(r"[.;!\n]+", description):
+    for clause in re.split(r"[.;!,\n]+", description):
         cl = clause.strip()
         if not cl or not _NEG_PREFIX_RE.search(cl):
             continue
@@ -368,7 +368,7 @@ def _score_description_preferences(item: dict[str, Any], description: str | None
         return 0
     delta = 0
     cat = norm_category(item.get("category"))
-    for clause in re.split(r"[.;!\n]+", description):
+    for clause in re.split(r"[.;!,\n]+", description):
         cl = clause.strip()
         if not cl:
             continue
@@ -562,20 +562,43 @@ def calculate_garment_style_score(
         elif is_trade_or_physical:
             from app.services.thermal_comfort import is_suit_waistcoat
 
-            # Hard-disqualify formal business tailoring, 3-piece suit waistcoats, blazers, ties & fragile silks
-            if (
-                dress_code in ("business", "formal", "black_tie", "black tie", "cocktail")
-                or is_suit_waistcoat(item, suit_group_ids=suit_group_ids)
-                or any(w in all_text for w in ("blazer", "suit", "tuxedo", "waistcoat", "dress shirt", "silk", "necktie", "tie", "חליפה", "בלייזר", "עניבה", "טוקסידו", "מחויט", "מחויטת"))
-            ):
-                return -100
-            # Penalize smart-casual / tailored shirts in physical/field/active_onthego work
-            dc_norm_occ = dress_code.replace("-", "_").replace(" ", "_")
-            if dc_norm_occ == "smart_casual" or "tailored shirts" in sub_cat:
-                score -= 70
-            # Boost utility pants, work boots, safety footwear, durable t-shirts/hoodies/jackets
-            if any(w in all_text for w in ("cargo", "utility", "work", "boot", "boots", "safety", "durable", "sturdy", "hoodie", "fleece", "denim", "t-shirt", "tee", "jacket", "windbreaker", "raincoat", "מגפיים", "נעלי עבודה", "נעלי בטיחות", "בגדי עבודה", "דגמ\"ח", "דגמח", "עבודה", "מעיל", "ז'קט")):
-                score += 45
+            is_explicit_smart_or_formal = any(
+                w in prompt_lower
+                for w in (
+                    "smart casual", "smart-casual", "smart_casual",
+                    "business casual", "business-casual", "business", "formal",
+                    "office", "meeting", "wedding", "dinner", "restaurant",
+                    "סמארט", "אלגנטי", "עסקי", "פגישה", "חתונה", "משרד",
+                )
+            )
+            requests_formal = any(
+                w in prompt_lower
+                for w in ("formal", "business", "wedding", "cocktail", "עסקי", "חתונה")
+            )
+            if is_explicit_smart_or_formal:
+                # Honor explicit smart-casual/business preference for blazers while still banning
+                # 3-piece suit waistcoats, tuxedos, neckties, fragile silks, and overly formal suits.
+                if (
+                    is_suit_waistcoat(item, suit_group_ids=suit_group_ids)
+                    or any(w in all_text for w in ("tuxedo", "waistcoat", "necktie", "silk", "טוקסידו", "עניבה", "משי"))
+                    or (not requests_formal and dress_code in ("formal", "black_tie", "black tie", "cocktail"))
+                ):
+                    return -100
+            else:
+                # Hard-disqualify formal business tailoring, 3-piece suit waistcoats, blazers, ties & fragile silks
+                if (
+                    dress_code in ("business", "formal", "black_tie", "black tie", "cocktail")
+                    or is_suit_waistcoat(item, suit_group_ids=suit_group_ids)
+                    or any(w in all_text for w in ("blazer", "suit", "tuxedo", "waistcoat", "dress shirt", "silk", "necktie", "tie", "חליפה", "בלייזר", "עניבה", "טוקסידו", "מחויט", "מחויטת"))
+                ):
+                    return -100
+                # Penalize smart-casual / tailored shirts in physical/field/active_onthego work
+                dc_norm_occ = dress_code.replace("-", "_").replace(" ", "_")
+                if dc_norm_occ == "smart_casual" or "tailored shirts" in sub_cat:
+                    score -= 70
+                # Boost utility pants, work boots, safety footwear, durable t-shirts/hoodies/jackets
+                if any(w in all_text for w in ("cargo", "utility", "work", "boot", "boots", "safety", "durable", "sturdy", "hoodie", "fleece", "denim", "t-shirt", "tee", "jacket", "windbreaker", "raincoat", "מגפיים", "נעלי עבודה", "נעלי בטיחות", "בגדי עבודה", "דגמ\"ח", "דגמח", "עבודה", "מעיל", "ז'קט")):
+                    score += 45
 
         elif is_medical:
             if any(w in all_text for w in ("sneaker", "comfortable", "scrubs", "polo", "clean", "נעלי ספורט", "נוחות")):
@@ -1548,7 +1571,7 @@ async def check_event_similarities(
 def _description_mandates_short_sleeve(description: str | None) -> bool:
     if not description or not description.strip():
         return False
-    for clause in re.split(r"[.;!\n]+", description):
+    for clause in re.split(r"[.;!,\n]+", description):
         cl = clause.strip()
         if not cl or _NEG_PREFIX_RE.search(cl):
             continue
@@ -1598,6 +1621,7 @@ def _ensure_complete_outfit(
     lang: str = "en",
     occupation: str | None = None,
     respect_occupation: bool = False,
+    month: int | None = None,
 ) -> None:
     """Ensure proposal contains valid, non-duplicated items with correct roles, thermal protection, and anatomical order."""
     raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
@@ -1614,7 +1638,7 @@ def _ensure_complete_outfit(
         requires_thermal_layering as _early_req_layering,
     )
 
-    _early_needs, _early_assess = _early_req_layering(weather, occasion=style_dress_for or "")
+    _early_needs, _early_assess = _early_req_layering(weather, occasion=style_dress_for or "", month=month)
     max_outerwear = 2 if (_early_needs and _early_needs_shell(_early_assess, is_rain=_early_is_rainy(weather))) else 1
     accepted_ow: list[dict[str, Any]] = []
 
@@ -1879,7 +1903,7 @@ def _ensure_complete_outfit(
     )
 
     needs_layering, thermal_assessment = requires_thermal_layering(
-        weather, occasion=style_dress_for or ""
+        weather, occasion=style_dress_for or "", month=month
     )
     is_rain = is_rainy_weather(weather)
     items_mutated = False
@@ -1947,10 +1971,6 @@ def _ensure_complete_outfit(
                 and not is_suit_waistcoat(c, raw_closet, suit_group_ids=suit_group_ids)
                 and (not (is_rain or top_is_bare_short) or is_protective_sleeved_outerwear(c))
             ]
-            if not thermal_assessment.heavy_coat_allowed:
-                light_ow = [c for c in ow_candidates if not is_heavy_coat_garment(c)]
-                if light_ow or not is_rain:
-                    ow_candidates = light_ow
             if user_description:
                 compat_ow = [
                     c for c in ow_candidates
@@ -1958,11 +1978,40 @@ def _ensure_complete_outfit(
                 ]
                 if compat_ow:
                     ow_candidates = compat_ow
-            if is_rain and ow_candidates:
+                elif _description_forbids_dress_code_mixing(user_description):
+                    from collections import Counter
+
+                    existing_dcs = [
+                        _canonical_dress_code({**raw_by_id.get(str(it.get("closet_item_id") or ""), {}), **it})
+                        for it in sanitized_items
+                    ]
+                    dc_counts = Counter(dc for dc in existing_dcs if dc)
+                    dom_dc = dc_counts.most_common(1)[0][0] if dc_counts else ""
+                    if dom_dc:
+                        dom_ow = [c for c in ow_candidates if _canonical_dress_code(c) == dom_dc]
+                        if dom_ow:
+                            ow_candidates = dom_ow
+            if not thermal_assessment.heavy_coat_allowed:
+                light_ow = [c for c in ow_candidates if not is_heavy_coat_garment(c)]
+                chilly_morning_coat_ok = bool(
+                    thermal_assessment.commute_temp_c is not None
+                    and thermal_assessment.commute_temp_c <= 13.0
+                )
+                if light_ow or (not is_rain and not chilly_morning_coat_ok):
+                    ow_candidates = light_ow
+            if ow_candidates:
                 ow_candidates.sort(
                     key=lambda c: (
-                        0 if is_rain_appropriate_outerwear(c) else 1,
+                        0 if (not is_rain or is_rain_appropriate_outerwear(c)) else 1,
                         0 if is_protective_sleeved_outerwear(c) else 1,
+                        -calculate_garment_style_score(
+                            c,
+                            style_dress_for,
+                            occupation=occupation,
+                            respect_occupation=respect_occupation,
+                            description=user_description,
+                            suit_group_ids=suit_group_ids,
+                        ),
                     )
                 )
 
@@ -2488,10 +2537,19 @@ async def generate_scheduled_proposals(
         temp = weather.get("temp_c")
         feels = weather.get("feels_like_c")
         wind = weather.get("wind_speed")
+        morning_temp = weather.get("morning_temp_c")
+        t_min = weather.get("temp_min_c")
+        t_max = weather.get("temp_max_c")
         cond = weather.get("condition") or weather.get("description")
         extra_bits = []
         if feels is not None and temp is not None and feels != temp:
             extra_bits.append(f"feels like {feels}°C")
+        if morning_temp is not None:
+            extra_bits.append(f"morning commute ~{morning_temp}°C")
+        if t_min is not None and t_max is not None:
+            extra_bits.append(f"daily range {t_min}°C–{t_max}°C")
+        elif t_min is not None:
+            extra_bits.append(f"low {t_min}°C")
         if wind is not None:
             extra_bits.append(f"wind {wind} m/s")
         extra_str = f" ({', '.join(extra_bits)})" if extra_bits else ""
@@ -2507,6 +2565,7 @@ async def generate_scheduled_proposals(
     thermal_directive = format_thermal_guidance(
         weather,
         occasion=f"{style_display} {calendar_info}",
+        month=target_date_obj.month,
     )
     thermal_line = f"- {thermal_directive}\n" if thermal_directive else ""
 
@@ -2558,11 +2617,17 @@ async def generate_scheduled_proposals(
             if _description_forbids_dress_code_mixing(user_description)
             else ""
         )
+        short_sleeve_outerwear_line = (
+            "   - INDOOR SHORT-SLEEVE BASE + COMMUTE OUTERWEAR: Even though the user prefers short-sleeve shirts (worn indoors in heated/AC spaces), NEVER send them out in cool/cold morning commutes or outdoor weather without removable sleeved outerwear (jacket, blazer, cardigan, hoodie, or coat) on top.\n"
+            if _description_mandates_short_sleeve(user_description)
+            else ""
+        )
         description_rule = (
             f"2b. USER OUTFIT COMBINATION DESCRIPTION & CUSTOM CONSTRAINTS (HIGHEST PRIORITY):\n"
             f"   - The user explicitly wrote this custom rule/description: \"{user_description}\".\n"
             f"   - Strictly obey EVERY positive instruction (e.g. 'Always use short-sleeve T-shirts') AND EVERY negative or pairing prohibition (e.g. 'Never use shorts with long-sleeve shirts').\n"
             f"{no_mix_line}"
+            f"{short_sleeve_outerwear_line}"
             f"   - Double-check your complete outfit combination against \"{user_description}\" before finalizing to ensure zero rule violations.\n"
         )
 
@@ -2678,7 +2743,7 @@ async def generate_scheduled_proposals(
         f"   - When calendar events are scheduled for the day, tailor the outfits to appropriately suit those event descriptions (e.g., formal/business for meetings, smart-casual for lunches, functional for active/outdoor events).\n"
         f"8. COMPLETE FULL-BODY OUTFIT (MANDATORY TOP + BOTTOM + SHOES + WEATHER OUTERWEAR):\n"
         f"   - Every outfit recommendation MUST be a COMPLETE full-body outfit consisting of: 1) Either (a 'top' AND a 'bottom') OR a 'dress', and 2) 'shoes' (footwear). Add outerwear and accessories to complete the look.\n"
-        f"   - MANDATORY THERMAL & RAIN RULE: When temperature is <= 17°C (or effective temp <= 17.5°C) or conditions are rainy, you MUST include either sleeved 'outerwear' (jacket, coat, raincoat, cardigan, hoodie) OR a warm top (sweater, sweatshirt, fleece, hoodie). NEVER recommend a bare short-sleeve T-shirt or sleeveless top alone in <= 17°C or rainy weather, and NEVER count a sleeveless suit vest / waistcoat (ווסט) as warm outerwear or rain protection!\n"
+        f"   - MANDATORY THERMAL & RAIN RULE: When temperature is <= 17.5°C, morning commute temperature is chilly (<= 15°C), effective temp <= 17.5°C, or conditions are rainy, you MUST include sleeved 'outerwear' (jacket, blazer, coat, raincoat, cardigan, hoodie) — especially over a short-sleeve indoor base top — or a warm top (sweater, sweatshirt, fleece, hoodie). NEVER recommend a bare short-sleeve T-shirt or sleeveless top alone for cool commutes or rainy weather, and NEVER count a sleeveless suit vest / waistcoat (ווסט) as warm outerwear or rain protection!\n"
         f"   - Shoes/footwear are MANDATORY for every single outfit recommendation.\n"
         f"   - List items inside the 'items' array strictly in top-to-bottom anatomical order:\n"
         f"     1st: 'top' (or 'dress')\n"
@@ -2778,7 +2843,7 @@ async def generate_scheduled_proposals(
                 needs_warm_headwear,
                 requires_thermal_layering,
             )
-            needs_layering_guard, guard_assess = requires_thermal_layering(weather, occasion=style_dress_for or "")
+            needs_layering_guard, guard_assess = requires_thermal_layering(weather, occasion=style_dress_for or "", month=target_date_obj.month)
             guard_rain = is_rainy_weather(weather)
             has_any_outerwear = any(norm_category(x.get("category")) == "outerwear" for x in raw_closet)
             raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
@@ -2855,6 +2920,7 @@ async def generate_scheduled_proposals(
             lang=user_lang,
             occupation=user_occupation,
             respect_occupation=respect_occupation,
+            month=target_date_obj.month,
         )
 
         # Re-verify pairing / uniform dress code after hydration in case thermal outerwear introduced a clash

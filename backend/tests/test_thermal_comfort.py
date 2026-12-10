@@ -817,3 +817,220 @@ def test_hebrew_geresh_tag_normalization():
 
     assert _item_has_any_tag({"tags": ["קז'ואל"]}, ["קז׳ואל"]) is True
     assert _item_has_any_tag({"tags": ["קז׳ואל"]}, ["קז'ואל"]) is True
+
+
+def test_weather_extract_tomorrow_morning_commute_temp():
+    """Local timezone conversion extracts morning commute temperature (8:00 local) separately from midday peak."""
+    from datetime import datetime, timedelta, timezone as dt_timezone
+    from app.services.weather_service import _extract_tomorrow_forecast, get_target_weather
+
+    tz_offset = 7200  # Asia/Jerusalem winter (+02:00)
+    local_tz = dt_timezone(timedelta(seconds=tz_offset))
+    tom_date = (datetime.now(local_tz) + timedelta(days=1)).date()
+
+    hourly_temps = [
+        (2, 8.39, "Clear", "clear sky"),
+        (5, 8.04, "Clear", "clear sky"),
+        (8, 11.37, "Clear", "clear sky"),
+        (11, 17.47, "Clear", "clear sky"),
+        (14, 18.04, "Clear", "clear sky"),
+        (17, 15.10, "Clear", "clear sky"),
+    ]
+    entries = []
+    for hr, temp, cond, desc in hourly_temps:
+        utc_dt = datetime(tom_date.year, tom_date.month, tom_date.day, hr, 0, tzinfo=local_tz).astimezone(dt_timezone.utc)
+        entries.append({
+            "dt": int(utc_dt.timestamp()),
+            "dt_txt": utc_dt.strftime("%Y-%m-%d %H:%M:%S"),
+            "main": {"temp": temp},
+            "weather": [{"main": cond, "description": desc, "icon": "01d"}],
+        })
+
+    tom = _extract_tomorrow_forecast(entries, tz_offset_sec=tz_offset)
+    assert tom is not None
+    assert tom["morning_temp_c"] == 11
+    assert tom["temp_min_c"] == 8
+    assert tom["temp_max_c"] == 18
+    assert tom["temp_c"] == 18
+
+    target = get_target_weather({"humidity": 64, "wind_speed": 2.59, "city": "Beersheba", "country": "IL", "tomorrow": tom})
+    assert target is not None
+    assert target["morning_temp_c"] == 11
+    assert target["temp_min_c"] == 8
+    assert target["temp_max_c"] == 18
+
+
+def test_chilly_morning_commute_and_17c_clear_require_layering():
+    """18°C Clear Sky with an 11°C morning commute (or 17°C Clear) triggers layering and forbids shorts."""
+    w_commute = {
+        "temp_c": 18,
+        "condition": "Clear",
+        "description": "Clear Sky",
+        "morning_temp_c": 11,
+        "temp_min_c": 8,
+        "temp_max_c": 18,
+    }
+    needs, assessment = requires_thermal_layering(w_commute, occasion="smart-casual", month=12)
+    assert needs is True
+    assert assessment is not None
+    assert assessment.band == "cool_layered"
+    assert assessment.shorts_allowed is False
+    assert assessment.commute_temp_c == 11.0
+    assert "morning commute" in assessment.prompt_directive.lower()
+    assert "short-sleeve" in assessment.prompt_directive.lower()
+    assert "removable outerwear" in assessment.prompt_directive.lower()
+
+    w_17_clear = {"temp_c": 17, "condition": "Clear", "description": "Clear Sky"}
+    needs_17, _ = requires_thermal_layering(w_17_clear, occasion="smart-casual", month=12)
+    assert needs_17 is True
+
+
+def test_smart_casual_active_onthego_commute_adds_smart_casual_blazer_over_short_sleeve_top():
+    """Explicit smart-casual style with active_onthego allows a smart-casual blazer over a short-sleeve base top for 11°C->18°C."""
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit, calculate_garment_style_score
+
+    top = {
+        "id": "top_ss",
+        "title": "חולצה לבנה נינוחה מתערובת פשתן וכותנה",
+        "category": "Top",
+        "sub_category": "חולצות מכופתרות",
+        "item_type": "חולצה נינוחה עם שרוול קצר",
+        "dress_code": "smart-casual",
+    }
+    chinos = {
+        "id": "bot_chino",
+        "title": "Burgundy Chino Pants",
+        "category": "Bottom",
+        "dress_code": "smart-casual",
+    }
+    sneakers = {
+        "id": "sh_sneak",
+        "title": "סניקרס נמוכות בכחול נייבי ולבן",
+        "category": "Footwear",
+        "dress_code": "casual",
+    }
+    suit_vest = {
+        "id": "vest_biz",
+        "title": "Grey Tailored Suit Waistcoat",
+        "category": "Outerwear",
+        "dress_code": "business",
+        "group_id": "suit3pc",
+    }
+    casual_bomber = {
+        "id": "bomber_cas",
+        "title": "Terracotta Brown Bomber Jacket",
+        "category": "Outerwear",
+        "dress_code": "casual",
+    }
+    smart_blazer = {
+        "id": "blazer_sc",
+        "title": "Navy Blue Tailored Blazer",
+        "category": "Outerwear",
+        "sub_category": "Coats",
+        "dress_code": "smart-casual",
+    }
+
+    desc = "תמיד להשתמש בחולצות T עם שרוול קצר, לעולם לא חולצות ארוכות עם מכנסיים קצרים, לעולם לא לערבב קוד לבוש באותה תלבושת."
+    suit_gids = {"suit3pc"}
+
+    assert calculate_garment_style_score(
+        smart_blazer, "smart-casual", occupation="active_onthego", respect_occupation=True, description=desc, suit_group_ids=suit_gids
+    ) > -50
+    assert calculate_garment_style_score(
+        suit_vest, "smart-casual", occupation="active_onthego", respect_occupation=True, description=desc, suit_group_ids=suit_gids
+    ) == -100
+
+    closet = [top, chinos, sneakers, suit_vest, casual_bomber, smart_blazer]
+    prop = {
+        "name": "Smart Casual Commute Look",
+        "why": "Balanced smart casual look.",
+        "items": [
+            {"closet_item_id": "top_ss", "role": "top", "title": top["title"]},
+            {"closet_item_id": "bot_chino", "role": "bottom", "title": chinos["title"]},
+            {"closet_item_id": "sh_sneak", "role": "shoes", "title": sneakers["title"]},
+        ],
+    }
+    weather = {
+        "temp_c": 18,
+        "condition": "Clear",
+        "description": "Clear Sky",
+        "morning_temp_c": 11,
+        "temp_min_c": 8,
+        "temp_max_c": 18,
+    }
+    _ensure_complete_outfit(
+        prop,
+        closet,
+        weather=weather,
+        style_dress_for="smart-casual",
+        user_description=desc,
+        lang="en",
+        occupation="active_onthego",
+        respect_occupation=True,
+        month=12,
+    )
+    chosen_ids = {it["closet_item_id"] for it in prop["items"]}
+    assert "top_ss" in chosen_ids
+    assert "blazer_sc" in chosen_ids
+    assert "bomber_cas" not in chosen_ids
+    assert "vest_biz" not in chosen_ids
+
+
+@pytest.mark.anyio
+async def test_scheduled_prompt_includes_morning_commute_and_indoor_short_sleeve_guidance():
+    """Scheduler prompt exposes morning commute temperature, daily range, and removable commute outerwear rule."""
+    from app.services.stylist_scheduler_brain import generate_scheduled_proposals
+
+    desc = "תמיד להשתמש בחולצות T עם שרוול קצר, לעולם לא חולצות ארוכות עם מכנסיים קצרים, לעולם לא לערבב קוד לבוש באותה תלבושת."
+    user = {
+        "id": "u_commute",
+        "preferred_language": "en",
+        "gender": "male",
+        "occupation": "active_onthego",
+        "scheduler_settings": {
+            "enabled": True,
+            "respect_occupation": True,
+            "style_option": "smart-casual",
+            "style_dress_for": "smart-casual",
+            "description": desc,
+        },
+    }
+    closet = [
+        {"id": "top_ss", "title": "White Short-Sleeve Linen-Cotton Shirt", "category": "Top", "dress_code": "smart-casual"},
+        {"id": "ow_sc", "title": "Navy Blue Tailored Blazer", "category": "Outerwear", "dress_code": "smart-casual"},
+        {"id": "bot_sc", "title": "Burgundy Chino Pants", "category": "Bottom", "dress_code": "smart-casual"},
+        {"id": "sh_sc", "title": "Black Leather Chelsea Boots", "category": "Footwear", "dress_code": "smart-casual"},
+    ]
+    mock_service = MagicMock()
+    mock_service.advise = AsyncMock(return_value={
+        "reasoning_summary": "Smart casual look.",
+        "outfit_recommendations": [{
+            "name": "Smart Casual Morning Look",
+            "why": "Layered for morning commute.",
+            "items": [
+                {"closet_item_id": "top_ss", "role": "top", "title": "White Short-Sleeve Linen-Cotton Shirt"},
+                {"closet_item_id": "ow_sc", "role": "outerwear", "title": "Navy Blue Tailored Blazer"},
+                {"closet_item_id": "bot_sc", "role": "bottom", "title": "Burgundy Chino Pants"},
+                {"closet_item_id": "sh_sc", "role": "shoes", "title": "Black Leather Chelsea Boots"},
+            ],
+        }],
+    })
+    weather = {
+        "temp_c": 18,
+        "condition": "Clear",
+        "description": "Clear Sky",
+        "morning_temp_c": 11,
+        "temp_min_c": 8,
+        "temp_max_c": 18,
+    }
+    with patch("app.services.stylist_scheduler_brain._get_scheduler_stylist_service", return_value=mock_service), \
+         patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])), \
+         patch("app.services.stylist_scheduler_brain.get_rotation_prioritized_closet", new_callable=AsyncMock, return_value=closet), \
+         patch("app.services.stylist_scheduler_brain.update_suggested_timestamps", new_callable=AsyncMock):
+        await generate_scheduled_proposals(user, weather=weather, target_date="2026-12-11")
+
+    prompt_text = mock_service.advise.call_args.kwargs.get("user_text", "")
+    assert "morning commute ~11°C" in prompt_text
+    assert "daily range 8°C–18°C" in prompt_text
+    assert "INDOOR SHORT-SLEEVE BASE + COMMUTE OUTERWEAR" in prompt_text
+
