@@ -1124,6 +1124,535 @@ function stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH) {
   };
 }
 
+function medianNumber(values, fallback = 0) {
+  if (!values || values.length === 0) return fallback;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+/**
+ * Separates the central torso core `[torsoLeftX, torsoRightX]` from extended left
+ * and right sleeve wings in a flat-lay or wide-A-pose top cutout, and traces each
+ * sleeve column-by-column outward from the torso edge to the cuff tip.
+ */
+export function detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU = 0.5) {
+  const none = { needsSleeveRetarget: false };
+  if (!croppedAlpha || cropW < 28 || cropH < 28) {
+    return none;
+  }
+
+  const centerPx = Math.max(2, Math.min(cropW - 3, topCenterU * (cropW - 1)));
+  const minRunW = Math.max(2, Math.floor(cropW * 0.03));
+  const yStart = Math.floor(cropH * 0.24);
+  const yEnd = Math.floor(cropH * 0.94);
+
+  const gapTorsoLefts = [];
+  const gapTorsoRights = [];
+  const lowerTorsoLefts = [];
+  const lowerTorsoRights = [];
+
+  for (let y = yStart; y <= yEnd; y++) {
+    const rowOff = y * cropW;
+    const runs = [];
+    let inRun = false;
+    let r0 = 0;
+    for (let x = 0; x < cropW; x++) {
+      if (croppedAlpha[rowOff + x] > 55) {
+        if (!inRun) {
+          inRun = true;
+          r0 = x;
+        }
+      } else if (inRun) {
+        if (x - r0 >= minRunW) runs.push({ start: r0, end: x - 1 });
+        inRun = false;
+      }
+    }
+    if (inRun && cropW - r0 >= minRunW) {
+      runs.push({ start: r0, end: cropW - 1 });
+    }
+
+    if (runs.length >= 2) {
+      let torsoRun = runs.find((r) => r.start <= centerPx && centerPx <= r.end);
+      if (!torsoRun) {
+        torsoRun = runs.reduce((best, cur) => {
+          const curDist = Math.abs(0.5 * (cur.start + cur.end) - centerPx);
+          const bestDist = Math.abs(0.5 * (best.start + best.end) - centerPx);
+          return curDist < bestDist ? cur : best;
+        });
+      }
+      const runFrac = (torsoRun.end - torsoRun.start + 1) / cropW;
+      if (runFrac >= 0.22 && runFrac <= 0.78) {
+        gapTorsoLefts.push(torsoRun.start);
+        gapTorsoRights.push(torsoRun.end);
+      }
+    } else if (y >= Math.floor(cropH * 0.72) && runs.length === 1) {
+      const r = runs[0];
+      const runFrac = (r.end - r.start + 1) / cropW;
+      if (runFrac >= 0.22 && runFrac <= 0.76 && r.start < centerPx && r.end > centerPx) {
+        lowerTorsoLefts.push(r.start);
+        lowerTorsoRights.push(r.end);
+      }
+    }
+  }
+
+  const leftSamples = [];
+  const rightSamples = [];
+  const gapWeight = gapTorsoLefts.length >= 2 ? 2 : 1;
+  for (let w = 0; w < gapWeight; w++) {
+    for (let i = 0; i < gapTorsoLefts.length; i++) {
+      leftSamples.push(gapTorsoLefts[i]);
+      rightSamples.push(gapTorsoRights[i]);
+    }
+  }
+  for (let i = 0; i < lowerTorsoLefts.length; i++) {
+    leftSamples.push(lowerTorsoLefts[i]);
+    rightSamples.push(lowerTorsoRights[i]);
+  }
+
+  if (leftSamples.length < 2 || rightSamples.length < 2) {
+    return none;
+  }
+
+  const torsoLeftX = Math.max(0, Math.min(cropW - 2, Math.round(medianNumber(leftSamples, cropW * 0.3))));
+  const torsoRightX = Math.max(torsoLeftX + 1, Math.min(cropW - 1, Math.round(medianNumber(rightSamples, cropW * 0.7))));
+  const torsoWidth = torsoRightX - torsoLeftX;
+  const torsoFrac = torsoWidth / cropW;
+  const minWingPx = Math.max(8, cropW * 0.10);
+
+  if (torsoFrac < 0.24 || torsoFrac > 0.76 || torsoLeftX < minWingPx || cropW - 1 - torsoRightX < minWingPx) {
+    return none;
+  }
+
+  const collectColRuns = (x, maxY = cropH - 1) => {
+    const colRuns = [];
+    let inRun = false;
+    let r0 = 0;
+    const yLim = Math.min(cropH - 1, maxY);
+    for (let y = 0; y <= yLim; y++) {
+      if (croppedAlpha[y * cropW + x] > 55) {
+        if (!inRun) {
+          inRun = true;
+          r0 = y;
+        }
+      } else if (inRun) {
+        if (y - r0 >= 2) colRuns.push({ start: r0, end: y - 1 });
+        inRun = false;
+      }
+    }
+    if (inRun && yLim + 1 - r0 >= 2) {
+      colRuns.push({ start: r0, end: yLim });
+    }
+    return colRuns;
+  };
+
+  const traceWing = (side) => {
+    const torsoEdgeX = side < 0 ? torsoLeftX : torsoRightX;
+    const probeOffset = Math.max(2, Math.round(cropW * 0.02));
+    const xProbe = Math.max(0, Math.min(cropW - 1, torsoEdgeX + side * probeOffset));
+    const probeRuns = collectColRuns(xProbe, Math.floor(cropH * 0.82));
+    if (probeRuns.length === 0) return null;
+
+    // Pick the upper/dominant sleeve run at the armpit probe column
+    const seedRun = probeRuns.reduce((best, cur) => {
+      const curScore = (cur.end - cur.start) - cur.start * 0.35;
+      const bestScore = (best.end - best.start) - best.start * 0.35;
+      return curScore > bestScore ? cur : best;
+    });
+
+    let prevTop = seedRun.start;
+    let prevBot = seedRun.end;
+    const sleeveBotCap = Math.min(cropH - 1, prevBot + Math.round(cropH * 0.06));
+    const overlapPx = Math.max(2, Math.round(torsoWidth * 0.08));
+    const xRoot = side < 0
+      ? Math.min(cropW - 2, torsoLeftX + overlapPx)
+      : Math.max(1, torsoRightX - overlapPx);
+
+    const rawCols = [];
+    let missStreak = 0;
+    const distTol = Math.max(6, Math.round(cropH * 0.12));
+
+    for (let x = xRoot; side < 0 ? x >= 0 : x < cropW; x += side) {
+      const insideTorso = side < 0 ? x >= torsoLeftX : x <= torsoRightX;
+      const colRuns = collectColRuns(x, insideTorso ? sleeveBotCap : cropH - 1);
+      let bestRun = null;
+      let bestScore = -Infinity;
+
+      for (const r of colRuns) {
+        const overlap = Math.min(prevBot, r.end) - Math.max(prevTop, r.start);
+        const gap = overlap >= 0 ? 0 : Math.max(prevTop - r.end, r.start - prevBot);
+        if (overlap >= 0 || gap <= distTol) {
+          const score = overlap * 3 - gap * 2 - Math.abs(r.start - prevTop) * 0.25;
+          if (score > bestScore) {
+            bestScore = score;
+            bestRun = r;
+          }
+        }
+      }
+
+      if (bestRun) {
+        missStreak = 0;
+        // Clamp inward overlap root against lower torso seam leak
+        const topClamped = insideTorso ? Math.max(0, Math.min(bestRun.start, seedRun.start + 4)) : bestRun.start;
+        const botClamped = insideTorso ? Math.min(bestRun.end, sleeveBotCap) : bestRun.end;
+        if (botClamped > topClamped + 1) {
+          rawCols.push({
+            x,
+            yTop: topClamped,
+            yBot: botClamped,
+          });
+          prevTop = topClamped;
+          prevBot = botClamped;
+        }
+      } else {
+        missStreak += 1;
+        if (missStreak >= 2 && rawCols.length >= 2) break;
+      }
+    }
+
+    if (rawCols.length < 4) return null;
+
+    // Determine root thickness from columns near the torso boundary
+    const rootSamples = rawCols.slice(0, Math.min(rawCols.length, Math.max(4, overlapPx + 3)));
+    const rootThickness = Math.max(
+      4,
+      medianNumber(rootSamples.map((c) => c.yBot - c.yTop + 1), prevBot - prevTop + 1)
+    );
+
+    // Trim faint trailing cuff slivers while preserving >= 4 columns
+    const minTipThick = Math.max(3, rootThickness * 0.18);
+    while (rawCols.length > 4) {
+      const last = rawCols[rawCols.length - 1];
+      if (last.yBot - last.yTop + 1 < minTipThick) {
+        rawCols.pop();
+      } else {
+        break;
+      }
+    }
+
+    // 3-tap moving average smoothing on yTop & yBot
+    const columns = rawCols.map((col, idx) => {
+      let sumTop = 0;
+      let sumBot = 0;
+      let cnt = 0;
+      for (let k = Math.max(0, idx - 1); k <= Math.min(rawCols.length - 1, idx + 1); k++) {
+        sumTop += rawCols[k].yTop;
+        sumBot += rawCols[k].yBot;
+        cnt += 1;
+      }
+      const yTop = sumTop / cnt;
+      const yBot = Math.max(yTop + 2, sumBot / cnt);
+      return {
+        x: col.x,
+        yTop,
+        yBot,
+        yMid: 0.5 * (yTop + yBot),
+        thickness: yBot - yTop + 1,
+      };
+    });
+
+    const first = columns[0];
+    const last = columns[columns.length - 1];
+    const edgeCol = columns.find((c) => (side < 0 ? c.x <= torsoEdgeX : c.x >= torsoEdgeX)) || first;
+    const lengthPx = Math.hypot(last.x - edgeCol.x, last.yMid - edgeCol.yMid);
+
+    return {
+      xRoot: first.x,
+      xEdge: torsoEdgeX,
+      xTip: last.x,
+      columns,
+      lengthPx,
+      yMidRoot: edgeCol.yMid,
+      yMidTip: last.yMid,
+      rootThickness,
+    };
+  };
+
+  const leftWing = traceWing(-1);
+  const rightWing = traceWing(1);
+  if (!leftWing || !rightWing) {
+    return none;
+  }
+
+  const leftSpanPx = Math.abs(leftWing.xEdge - leftWing.xTip);
+  const rightSpanPx = Math.abs(rightWing.xTip - rightWing.xEdge);
+  if (leftSpanPx < minWingPx || rightSpanPx < minWingPx) {
+    return none;
+  }
+
+  const sleeveLenPx = Math.max(leftWing.lengthPx, rightWing.lengthPx);
+  const lenToTorsoW = sleeveLenPx / Math.max(1, torsoWidth);
+  const lenToTorsoH = sleeveLenPx / Math.max(1, cropH);
+  const wingSpanRatio = (leftSpanPx + rightSpanPx) / Math.max(1, cropW);
+  const tipAsymmetryFrac = Math.abs(leftWing.yMidTip - rightWing.yMidTip) / Math.max(1, cropH);
+  const needsSleeveRetarget = wingSpanRatio >= 0.24 || tipAsymmetryFrac >= 0.08;
+
+  return {
+    needsSleeveRetarget,
+    torsoLeftX,
+    torsoRightX,
+    torsoWidth,
+    torsoLeftU: torsoLeftX / Math.max(1, cropW - 1),
+    torsoRightU: torsoRightX / Math.max(1, cropW - 1),
+    leftWing,
+    rightWing,
+    sleeveLenPx,
+    lenToTorsoW,
+    lenToTorsoH,
+    wingSpanRatio,
+    tipAsymmetryFrac,
+  };
+}
+
+/**
+ * Estimates target normalized reach `[0..1]` along the avatar's canonical arm
+ * (`0` = sleeveless, `0.38` = short sleeve, `0.72` = 3/4 sleeve, `0.95` = wrist/long sleeve)
+ * from multilingual garment metadata combined with measured wing geometry.
+ */
+export function estimateTargetSleeveArmFrac(garment = {}, sleeveInfo = null) {
+  const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.sleeve_length || ''}`.toLowerCase();
+
+  if (
+    /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank|vest|gilet|camisole|strapless|tube\s*top|bandeau|[הו]?(?:גופייה|גופיה|וסט)|ללא\s*שרוולים)(?=$|[^\p{L}\p{N}])|无袖|ノースリーブ|민소매)/iu.test(
+      text
+    )
+  ) {
+    return 0;
+  }
+
+  if (
+    /(?:(?:^|[^\p{L}\p{N}])(?:long[\s_-]*sleeve|hoodies?|hooded|sweatshirts?|pullovers?|sweaters?|jackets?|coats?|blazers?|cardigans?|fleeces?|parkas?|trench|[הו]?(?:קפוצ['׳’"]?ון|הודי|הודיס|סווטשירט|סוודר|ז['׳]?קט|ג['׳]?קט|מעיל)|שרוול\s*ארוך)(?=$|[^\p{L}\p{N}])|长袖|连帽|卫衣|長袖|パーカー|긴팔|후드)/iu.test(
+      text
+    )
+  ) {
+    return 0.95;
+  }
+
+  if (
+    /(?:^|[^\p{L}\p{N}])(?:3\/4|three[\s_-]*quarters?|שלושת\s*רבעי)(?=$|[^\p{L}\p{N}])/iu.test(text)
+  ) {
+    return 0.72;
+  }
+
+  const lenToTorsoW = sleeveInfo?.lenToTorsoW || 0;
+  const lenToTorsoH = sleeveInfo?.lenToTorsoH || 0;
+
+  if (
+    /(?:(?:^|[^\p{L}\p{N}])(?:short[\s_-]*sleeve|t[\s_-]*shirt|tee|polo|[הו]?(?:טישירט|חולצת\s*טי)|שרוול\s*קצר)(?=$|[^\p{L}\p{N}])|短袖|半袖|반팔)/iu.test(
+      text
+    )
+  ) {
+    if (lenToTorsoW >= 0.72 || lenToTorsoH >= 0.65) {
+      return 0.95;
+    }
+    return 0.38;
+  }
+
+  if (lenToTorsoW >= 0.68 || lenToTorsoH >= 0.62) {
+    return 0.95;
+  }
+  if (lenToTorsoW >= 0.50) {
+    return 0.72;
+  }
+  if (lenToTorsoW <= 0) {
+    return 0;
+  }
+  return Math.max(0.26, Math.min(0.45, lenToTorsoW * 0.98));
+}
+
+/**
+ * Returns canonical 2D avatar arm spine waypoints calibrated against the
+ * rendered `avatar_male_canonical.png` and `avatar_female_canonical.png` A-pose arms.
+ */
+export function getCanonicalArmSpine(g, isLooseOrOuterwear = false) {
+  const ease = isLooseOrOuterwear ? 1.18 : 1.09;
+  const armSpanScale = Number.isFinite(g.yWrist) && Number.isFinite(g.yShoulders)
+    ? Math.max(0.78, Math.min(1.22, (g.yWrist - g.yShoulders) / (g.isMale ? 116.3 : 115.0)))
+    : 1.0;
+
+  if (g.isMale) {
+    return [
+      { t: 0.00, dx: 34.0, y: g.yShoulders + 7.0 * armSpanScale, r: 13.6 * ease },
+      { t: 0.28, dx: 52.5, y: g.yShoulders + 32.0 * armSpanScale, r: 11.4 * ease },
+      { t: 0.54, dx: 66.0, y: g.yShoulders + 53.0 * armSpanScale, r: 10.6 * ease },
+      { t: 0.80, dx: 80.0, y: g.yShoulders + 75.0 * armSpanScale, r: 9.4 * ease },
+      { t: 1.00, dx: 92.0, y: g.yShoulders + 93.0 * armSpanScale, r: 7.4 * ease },
+    ];
+  }
+  return [
+    { t: 0.00, dx: 29.0, y: g.yShoulders + 8.0 * armSpanScale, r: 11.8 * ease },
+    { t: 0.30, dx: 44.5, y: g.yShoulders + 35.0 * armSpanScale, r: 9.8 * ease },
+    { t: 0.55, dx: 58.0, y: g.yShoulders + 55.5 * armSpanScale, r: 9.6 * ease },
+    { t: 0.80, dx: 70.5, y: g.yShoulders + 76.0 * armSpanScale, r: 8.4 * ease },
+    { t: 1.00, dx: 79.0, y: g.yShoulders + 90.0 * armSpanScale, r: 6.2 * ease },
+  ];
+}
+
+function sampleCanonicalArmSpine(waypoints, tNorm, side, x0) {
+  const t = Math.max(0, Math.min(1, tNorm));
+  let idx = 0;
+  while (idx < waypoints.length - 2 && t > waypoints[idx + 1].t) {
+    idx += 1;
+  }
+  const p0 = waypoints[idx];
+  const p1 = waypoints[idx + 1];
+  const segSpan = Math.max(1e-4, p1.t - p0.t);
+  const f = Math.max(0, Math.min(1, (t - p0.t) / segSpan));
+
+  const dx = p0.dx + f * (p1.dx - p0.dx);
+  const y = p0.y + f * (p1.y - p0.y);
+  const r = p0.r + f * (p1.r - p0.r);
+
+  const txRaw = side * (p1.dx - p0.dx);
+  const tyRaw = p1.y - p0.y;
+  const len = Math.max(1e-4, Math.hypot(txRaw, tyRaw));
+  const tx = txRaw / len;
+  const ty = tyRaw / len;
+
+  // Normal pointing toward the upper/outer side of the downward-angled arm
+  const nxTop = side * ty;
+  const nyTop = -Math.abs(tx);
+
+  return {
+    cx: x0 + side * dx,
+    cy: y,
+    r,
+    nxTop,
+    nyTop,
+  };
+}
+
+/**
+ * Generates paired source/destination quad strips mapping a sleeve wing onto
+ * the canonical avatar arm spine (`200 x 450` SVG coordinates).
+ */
+export function buildSleeveRetargetQuads(
+  wing,
+  side,
+  g,
+  yTop0,
+  targetArmFrac,
+  isLooseOrOuterwear = false,
+  segments = 14
+) {
+  if (!wing || !wing.columns || wing.columns.length < 2 || targetArmFrac <= 0) {
+    return [];
+  }
+
+  const waypoints = getCanonicalArmSpine(g, isLooseOrOuterwear);
+  const stations = [];
+  const capX = g.x0 + side * (g.wShoulders * 0.72);
+  const capY = yTop0 + (g.yShoulders - yTop0) * 0.38;
+
+  for (let k = 0; k <= segments; k++) {
+    const u = k / segments;
+    const fCol = u * (wing.columns.length - 1);
+    const i0 = Math.floor(fCol);
+    const i1 = Math.min(wing.columns.length - 1, i0 + 1);
+    const cf = fCol - i0;
+    const c0 = wing.columns[i0];
+    const c1 = wing.columns[i1];
+
+    const sx = c0.x + cf * (c1.x - c0.x);
+    const syTop = c0.yTop + cf * (c1.yTop - c0.yTop);
+    const syBot = c0.yBot + cf * (c1.yBot - c0.yBot);
+    const sThick = c0.thickness + cf * (c1.thickness - c0.thickness);
+
+    const tArm = Math.max(0, Math.min(1, u * targetArmFrac));
+    const sp = sampleCanonicalArmSpine(waypoints, tArm, side, g.x0);
+
+    const expTaper = 1 - 0.38 * u;
+    const photoRatio = (sThick / Math.max(4, wing.rootThickness)) / Math.max(0.4, expTaper);
+    const rMod = sp.r * Math.max(0.95, Math.min(1.22, photoRatio));
+
+    let dTopX = sp.cx + sp.nxTop * rMod;
+    let dTopY = sp.cy + sp.nyTop * rMod;
+    const dBotX = Math.max(1.2, Math.min(SVG_W - 1.2, sp.cx - sp.nxTop * rMod));
+    const dBotY = Math.max(yTop0, Math.min(SVG_H - 2, sp.cy - sp.nyTop * rMod));
+
+    if (u < 0.18) {
+      const wCap = Math.pow(1 - u / 0.18, 2);
+      dTopX = dTopX * (1 - wCap) + capX * wCap;
+      dTopY = dTopY * (1 - wCap) + capY * wCap;
+    }
+
+    dTopX = Math.max(1.2, Math.min(SVG_W - 1.2, dTopX));
+    dTopY = Math.max(yTop0, Math.min(SVG_H - 2, dTopY));
+
+    stations.push({
+      sTop: { x: sx, y: syTop },
+      sBot: { x: sx, y: syBot },
+      dTop: { x: dTopX, y: dTopY },
+      dBot: { x: dBotX, y: dBotY },
+    });
+  }
+
+  const quads = [];
+  for (let k = 0; k < stations.length - 1; k++) {
+    const a = stations[k];
+    const b = stations[k + 1];
+    quads.push({
+      sTop0: a.sTop,
+      sTop1: b.sTop,
+      sBot0: a.sBot,
+      sBot1: b.sBot,
+      dTop0: a.dTop,
+      dTop1: b.dTop,
+      dBot0: a.dBot,
+      dBot1: b.dBot,
+    });
+  }
+  return quads;
+}
+
+function drawTexturedTriangle(ctx, img, s0, s1, s2, d0, d1, d2) {
+  const denom = (s0.x - s2.x) * (s1.y - s2.y) - (s1.x - s2.x) * (s0.y - s2.y);
+  if (!Number.isFinite(denom) || Math.abs(denom) < 1e-4) return;
+
+  const a = ((d0.x - d2.x) * (s1.y - s2.y) - (d1.x - d2.x) * (s0.y - s2.y)) / denom;
+  const b = ((d0.y - d2.y) * (s1.y - s2.y) - (d1.y - d2.y) * (s0.y - s2.y)) / denom;
+  const c = ((d1.x - d2.x) * (s0.x - s2.x) - (d0.x - d2.x) * (s1.x - s2.x)) / denom;
+  const d = ((d1.y - d2.y) * (s0.x - s2.x) - (d0.y - d2.y) * (s1.x - s2.x)) / denom;
+  const e = d2.x - a * s2.x - c * s2.y;
+  const f = d2.y - b * s2.x - d * s2.y;
+
+  if (
+    !Number.isFinite(a) ||
+    !Number.isFinite(b) ||
+    !Number.isFinite(c) ||
+    !Number.isFinite(d) ||
+    !Number.isFinite(e) ||
+    !Number.isFinite(f)
+  ) {
+    return;
+  }
+
+  // Expand clip boundary radially by ~0.55px so adjacent strips have zero hairline seams
+  const cx = (d0.x + d1.x + d2.x) / 3;
+  const cy = (d0.y + d1.y + d2.y) / 3;
+  const expand = (pt) => {
+    const vx = pt.x - cx;
+    const vy = pt.y - cy;
+    const dist = Math.hypot(vx, vy);
+    if (dist < 1e-4) return pt;
+    const scale = (dist + 0.55) / dist;
+    return { x: cx + vx * scale, y: cy + vy * scale };
+  };
+  const c0 = expand(d0);
+  const c1 = expand(d1);
+  const c2 = expand(d2);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(c0.x, c0.y);
+  ctx.lineTo(c1.x, c1.y);
+  ctx.lineTo(c2.x, c2.y);
+  ctx.closePath();
+  ctx.clip();
+  ctx.transform(a, b, c, d, e, f);
+  ctx.drawImage(img, 0, 0);
+  ctx.restore();
+}
+
 /**
  * Tier 1: Warps a real segmented closet garment cutout (`cropCanvas`, `croppedAlpha`)
  * onto the Default Avatar's `400 x 900` canvas so its collar, shoulders, chest,
@@ -1424,53 +1953,126 @@ function warpRealGarmentPhotoToDefaultCanvas(
     );
 
     const midPhotoX = Math.max(1, Math.min(cropW - 1, Math.round(topCenterU * cropW)));
-    for (let s = 0; s < SLICES; s++) {
-      const t0 = s / SLICES;
-      const t1 = (s + 1) / SLICES;
-      const v0 = mapSvgFractionToPhotoV(t0);
-      const v1 = mapSvgFractionToPhotoV(t1);
-      const sy = v0 * cropH;
-      const sh = Math.max(1, (v1 - v0) * cropH);
-      const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
-      const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
-      const dy = ySvgTop * SCALE;
-      const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+    const sleeveInfo = detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU);
+    const targetArmFrac = estimateTargetSleeveArmFrac(garment, sleeveInfo);
 
-      const leftSpanU = Math.max(0.05, topCenterU - smoothU0[s]);
-      const rightSpanU = Math.max(0.05, smoothU1[s] - topCenterU);
+    if (
+      sleeveInfo.needsSleeveRetarget &&
+      targetArmFrac > 0.15 &&
+      (roleKey === 'top' || roleKey === 'outerwear')
+    ) {
+      const isLooseOrOuterwear =
+        roleKey === 'outerwear' || isHoodieGarment(garment) || isClosedOuterwear(garment);
 
-      // Symmetrize any asymmetrically outstretched sleeve so both sides drape along the avatar arms
-      const effLeftSpanU = Math.min(leftSpanU, Math.max(rightSpanU * 1.12, 0.5 * coreShoulderSpanU));
-      const effRightSpanU = Math.min(rightSpanU, Math.max(leftSpanU * 1.12, 0.5 * coreShoulderSpanU));
+      // Pass 1: Retarget both sleeve wings via monotonic affine triangle strips onto canonical arms
+      const scalePt = (pt) => ({ x: pt.x * SCALE, y: pt.y * SCALE });
+      const drawWingQuads = (wing, side) => {
+        const quads = buildSleeveRetargetQuads(
+          wing,
+          side,
+          g,
+          yTop0,
+          targetArmFrac,
+          isLooseOrOuterwear
+        );
+        for (const q of quads) {
+          const dT0 = scalePt(q.dTop0);
+          const dT1 = scalePt(q.dTop1);
+          const dB0 = scalePt(q.dBot0);
+          const dB1 = scalePt(q.dBot1);
+          drawTexturedTriangle(ctx, cropCanvas, q.sTop0, q.sTop1, q.sBot1, dT0, dT1, dB1);
+          drawTexturedTriangle(ctx, cropCanvas, q.sTop0, q.sBot1, q.sBot0, dT0, dB1, dB0);
+        }
+      };
+      drawWingQuads(sleeveInfo.leftWing, -1);
+      drawWingQuads(sleeveInfo.rightWing, 1);
 
-      const leftScale = effLeftSpanU / leftSpanU;
-      const rightScale = effRightSpanU / rightSpanU;
-
-      const leftDestW = topCenterU * shoulderFullSvgWidth * leftScale * SCALE;
-      const rightDestW = (1 - topCenterU) * shoulderFullSvgWidth * rightScale * SCALE;
-
-      ctx.drawImage(
-        cropCanvas,
-        0,
-        sy,
-        midPhotoX,
-        sh,
-        g.x0 * SCALE - leftDestW,
-        dy,
-        leftDestW + 0.5,
-        dh
+      // Pass 2: Draw ONLY the clean central torso core onto the canonical torso envelope
+      // (eliminates any underarm/sleeve cutout holes or asymmetric per-row crushing)
+      const torsoMidX = Math.max(
+        sleeveInfo.torsoLeftX + 2,
+        Math.min(sleeveInfo.torsoRightX - 2, midPhotoX)
       );
-      ctx.drawImage(
-        cropCanvas,
-        midPhotoX,
-        sy,
-        cropW - midPhotoX,
-        sh,
-        g.x0 * SCALE,
-        dy,
-        rightDestW,
-        dh
-      );
+      const leftTorsoSrcW = Math.max(1, torsoMidX - sleeveInfo.torsoLeftX);
+      const rightTorsoSrcW = Math.max(1, sleeveInfo.torsoRightX - torsoMidX);
+      const torsoTargetHalfW =
+        Math.max(g.wChest + 6.5, g.wHip + 4.5, g.wShoulders * 0.84) * env.easeMult;
+      const torsoHalfDestPx = torsoTargetHalfW * SCALE;
+
+      for (let s = 0; s < SLICES; s++) {
+        const t0 = s / SLICES;
+        const t1 = (s + 1) / SLICES;
+        const v0 = mapSvgFractionToPhotoV(t0);
+        const v1 = mapSvgFractionToPhotoV(t1);
+        const sy = v0 * cropH;
+        const sh = Math.max(1, (v1 - v0) * cropH);
+        const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
+        const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
+        const dy = ySvgTop * SCALE;
+        const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+
+        ctx.drawImage(
+          cropCanvas,
+          sleeveInfo.torsoLeftX,
+          sy,
+          leftTorsoSrcW,
+          sh,
+          g.x0 * SCALE - torsoHalfDestPx,
+          dy,
+          torsoHalfDestPx + 0.5,
+          dh
+        );
+        ctx.drawImage(
+          cropCanvas,
+          torsoMidX,
+          sy,
+          rightTorsoSrcW,
+          sh,
+          g.x0 * SCALE,
+          dy,
+          torsoHalfDestPx,
+          dh
+        );
+      }
+    } else {
+      // Smooth garment-wide horizontal scaling (never crush individual torso slices)
+      const leftDestW = topCenterU * shoulderFullSvgWidth * SCALE;
+      const rightDestW = (1 - topCenterU) * shoulderFullSvgWidth * SCALE;
+      for (let s = 0; s < SLICES; s++) {
+        const t0 = s / SLICES;
+        const t1 = (s + 1) / SLICES;
+        const v0 = mapSvgFractionToPhotoV(t0);
+        const v1 = mapSvgFractionToPhotoV(t1);
+        const sy = v0 * cropH;
+        const sh = Math.max(1, (v1 - v0) * cropH);
+        const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
+        const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
+        const dy = ySvgTop * SCALE;
+        const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
+
+        ctx.drawImage(
+          cropCanvas,
+          0,
+          sy,
+          midPhotoX,
+          sh,
+          g.x0 * SCALE - leftDestW,
+          dy,
+          leftDestW + 0.5,
+          dh
+        );
+        ctx.drawImage(
+          cropCanvas,
+          midPhotoX,
+          sy,
+          cropW - midPhotoX,
+          sh,
+          g.x0 * SCALE,
+          dy,
+          rightDestW,
+          dh
+        );
+      }
     }
     if (options.hoodStripped) {
       ctx.save();
@@ -2199,7 +2801,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
   }
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
-  const cacheKey = `v5::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v6::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

@@ -1,0 +1,226 @@
+import {
+  detectTopTorsoAndSleeves,
+  estimateTargetSleeveArmFrac,
+  buildSleeveRetargetQuads,
+  getDefaultAvatarFitterGeometry,
+  getGarmentAnatomicalEnvelope,
+} from '../closetGarmentFitter';
+
+/**
+ * Helper to fill a horizontal span [x0, x1] in row y of an alpha mask.
+ */
+function fillRowSpan(alpha, width, height, y, x0, x1) {
+  if (y < 0 || y >= height) return;
+  const start = Math.max(0, Math.round(x0));
+  const end = Math.min(width - 1, Math.round(x1));
+  for (let x = start; x <= end; x++) {
+    alpha[y * width + x] = 255;
+  }
+}
+
+/**
+ * Builds a synthetic flat-lay hoodie cutout mirroring the user's navy zip hoodie
+ * after hood trimming: central torso in [0.30..0.69] * W, wide-spread left wing
+ * ending around v = 0.68, and asymmetrically lower right wing ending around v = 0.78.
+ */
+function createAsymmetricHoodieAlphaMask(width = 180, height = 80) {
+  const alpha = new Uint8ClampedArray(width * height);
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+
+  for (let y = 0; y < height; y++) {
+    const v = y / Math.max(1, height - 1);
+
+    // Central torso silhouette (collar widening cleanly into torso core)
+    if (v <= 0.14) {
+      const f = v / 0.14;
+      fillRowSpan(alpha, width, height, y, lerp(0.41, 0.305, f) * width, lerp(0.59, 0.685, f) * width);
+    } else if (v <= 0.96) {
+      fillRowSpan(alpha, width, height, y, 0.305 * width, 0.685 * width);
+    }
+
+    // Left sleeve wing: slopes from (0.305, v=0.14) to tip (0.01, v=0.66), ending higher than right sleeve
+    if (v >= 0.12 && v <= 0.68) {
+      const u = (v - 0.12) / (0.68 - 0.12);
+      const outerX = lerp(0.305, 0.01, Math.min(1, u * 1.08)) * width;
+      const innerX = u < 0.72
+        ? 0.305 * width
+        : lerp(0.27, 0.04, (u - 0.72) / 0.28) * width;
+      if (outerX < innerX) {
+        fillRowSpan(alpha, width, height, y, outerX, innerX);
+      }
+    }
+
+    // Right sleeve wing: extends further down to v = 0.79 (asymmetric cuff drop)
+    if (v >= 0.12 && v <= 0.79) {
+      const u = (v - 0.12) / (0.79 - 0.12);
+      const outerX = lerp(0.685, 0.99, Math.min(1, u * 1.06)) * width;
+      const innerX = u < 0.68
+        ? 0.685 * width
+        : lerp(0.71, 0.92, (u - 0.68) / 0.32) * width;
+      if (innerX < outerX) {
+        fillRowSpan(alpha, width, height, y, innerX, outerX);
+      }
+    }
+  }
+
+  return alpha;
+}
+
+/**
+ * Builds a synthetic flat-lay short-sleeve T-shirt cutout (wings end early in upper half).
+ */
+function createShortSleeveTeeAlphaMask(width = 160, height = 100) {
+  const alpha = new Uint8ClampedArray(width * height);
+  const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+
+  for (let y = 0; y < height; y++) {
+    const v = y / Math.max(1, height - 1);
+    if (v <= 0.12) {
+      const f = v / 0.12;
+      fillRowSpan(alpha, width, height, y, lerp(0.38, 0.25, f) * width, lerp(0.62, 0.75, f) * width);
+    } else if (v <= 0.96) {
+      fillRowSpan(alpha, width, height, y, 0.25 * width, 0.75 * width);
+    }
+
+    if (v >= 0.10 && v <= 0.38) {
+      const u = (v - 0.10) / 0.28;
+      fillRowSpan(alpha, width, height, y, lerp(0.25, 0.08, u) * width, 0.25 * width);
+      fillRowSpan(alpha, width, height, y, 0.75 * width, lerp(0.75, 0.92, u) * width);
+    }
+  }
+
+  return alpha;
+}
+
+/**
+ * Builds a synthetic sleeveless tank top alpha mask (single solid torso column, no sleeve wings).
+ */
+function createSleevelessTankAlphaMask(width = 120, height = 120) {
+  const alpha = new Uint8ClampedArray(width * height);
+  for (let y = 0; y < height; y++) {
+    fillRowSpan(alpha, width, height, y, 0.18 * width, 0.82 * width);
+  }
+  return alpha;
+}
+
+describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () => {
+  test('isolates torso core and detects retargeting need on asymmetric flat-lay hoodie', () => {
+    const W = 180;
+    const H = 80;
+    const alpha = createAsymmetricHoodieAlphaMask(W, H);
+
+    const info = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+
+    expect(info.needsSleeveRetarget).toBe(true);
+    expect(info.torsoLeftU).toBeGreaterThanOrEqual(0.27);
+    expect(info.torsoLeftU).toBeLessThanOrEqual(0.34);
+    expect(info.torsoRightU).toBeGreaterThanOrEqual(0.65);
+    expect(info.torsoRightU).toBeLessThanOrEqual(0.72);
+    expect(info.lenToTorsoW).toBeGreaterThanOrEqual(0.72);
+    expect(info.tipAsymmetryFrac).toBeGreaterThanOrEqual(0.05);
+    expect(info.leftWing.columns.length).toBeGreaterThanOrEqual(10);
+    expect(info.rightWing.columns.length).toBeGreaterThanOrEqual(10);
+  });
+
+  test('estimates full wrist reach for named hoodie and generic long-sleeve top', () => {
+    const W = 180;
+    const H = 80;
+    const alpha = createAsymmetricHoodieAlphaMask(W, H);
+    const info = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+
+    expect(estimateTargetSleeveArmFrac({ category: 'Top', name: 'Navy Zip Hoodie' }, info)).toBeCloseTo(0.95, 2);
+    expect(estimateTargetSleeveArmFrac({ category: 'Top' }, info)).toBeCloseTo(0.95, 2);
+  });
+
+  test('retargets both asymmetric hoodie sleeves symmetrically to canonical wrists on male & female avatars', () => {
+    const W = 180;
+    const H = 80;
+    const alpha = createAsymmetricHoodieAlphaMask(W, H);
+    const info = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+    const garment = { category: 'Top', name: 'Navy Zip Hoodie' };
+    const armFrac = estimateTargetSleeveArmFrac(garment, info);
+
+    // Male default avatar
+    const maleEnv = getGarmentAnatomicalEnvelope(garment, 'top', 'male');
+    const maleG = getDefaultAvatarFitterGeometry('male');
+    const maleLeftQuads = buildSleeveRetargetQuads(info.leftWing, -1, maleG, maleEnv.yTop0, armFrac, true);
+    const maleRightQuads = buildSleeveRetargetQuads(info.rightWing, 1, maleG, maleEnv.yTop0, armFrac, true);
+
+    expect(maleLeftQuads.length).toBeGreaterThanOrEqual(8);
+    expect(maleRightQuads.length).toBeGreaterThanOrEqual(8);
+
+    const lastML = maleLeftQuads[maleLeftQuads.length - 1];
+    const lastMR = maleRightQuads[maleRightQuads.length - 1];
+    const leftCuffCenter = {
+      x: 0.5 * (lastML.dTop1.x + lastML.dBot1.x),
+      y: 0.5 * (lastML.dTop1.y + lastML.dBot1.y),
+    };
+    const rightCuffCenter = {
+      x: 0.5 * (lastMR.dTop1.x + lastMR.dBot1.x),
+      y: 0.5 * (lastMR.dTop1.y + lastMR.dBot1.y),
+    };
+
+    // Wrists measured on canonical male snapshot sit near x = 100 +/- 90, y ~ 202..208
+    expect(Math.abs(leftCuffCenter.x - 10.5)).toBeLessThanOrEqual(5);
+    expect(Math.abs(rightCuffCenter.x - 189.5)).toBeLessThanOrEqual(5);
+    expect(Math.abs(leftCuffCenter.y - 205)).toBeLessThanOrEqual(6);
+    expect(Math.abs(leftCuffCenter.y - rightCuffCenter.y)).toBeLessThan(1.0);
+
+    // Shoulder cap coverage at sleeve root
+    expect(maleLeftQuads[0].dTop0.y).toBeLessThanOrEqual(116);
+    expect(maleRightQuads[0].dTop0.y).toBeLessThanOrEqual(116);
+
+    // Every destination quad stays within 200x450 viewBox and is non-degenerate
+    for (const q of [...maleLeftQuads, ...maleRightQuads]) {
+      for (const pt of [q.dTop0, q.dTop1, q.dBot0, q.dBot1]) {
+        expect(pt.x).toBeGreaterThanOrEqual(0);
+        expect(pt.x).toBeLessThanOrEqual(200);
+        expect(pt.y).toBeGreaterThanOrEqual(0);
+        expect(pt.y).toBeLessThanOrEqual(450);
+      }
+      expect(Math.hypot(q.dTop0.x - q.dBot0.x, q.dTop0.y - q.dBot0.y)).toBeGreaterThan(2);
+    }
+
+    // Female default avatar
+    const femEnv = getGarmentAnatomicalEnvelope(garment, 'top', 'female');
+    const femG = getDefaultAvatarFitterGeometry('female');
+    const femLeftQuads = buildSleeveRetargetQuads(info.leftWing, -1, femG, femEnv.yTop0, armFrac, true);
+    const femRightQuads = buildSleeveRetargetQuads(info.rightWing, 1, femG, femEnv.yTop0, armFrac, true);
+    const lastFL = femLeftQuads[femLeftQuads.length - 1];
+    const lastFR = femRightQuads[femRightQuads.length - 1];
+    const femLeftCuff = {
+      x: 0.5 * (lastFL.dTop1.x + lastFL.dBot1.x),
+      y: 0.5 * (lastFL.dTop1.y + lastFL.dBot1.y),
+    };
+    const femRightCuff = {
+      x: 0.5 * (lastFR.dTop1.x + lastFR.dBot1.x),
+      y: 0.5 * (lastFR.dTop1.y + lastFR.dBot1.y),
+    };
+
+    expect(Math.abs(femLeftCuff.x - 23.0)).toBeLessThanOrEqual(5);
+    expect(Math.abs(femRightCuff.x - 177.0)).toBeLessThanOrEqual(5);
+    expect(Math.abs(femLeftCuff.y - 207)).toBeLessThanOrEqual(5);
+    expect(Math.abs(femLeftCuff.y - femRightCuff.y)).toBeLessThan(1.0);
+  });
+
+  test('keeps short-sleeve T-shirts at upper arm without stretching to wrists', () => {
+    const W = 160;
+    const H = 100;
+    const alpha = createShortSleeveTeeAlphaMask(W, H);
+    const info = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+
+    const armFrac = estimateTargetSleeveArmFrac({ category: 'Top', sub_category: 'T-Shirt' }, info);
+    expect(armFrac).toBeGreaterThan(0);
+    expect(armFrac).toBeLessThanOrEqual(0.45);
+  });
+
+  test('does not retarget sleeveless tank tops', () => {
+    const W = 120;
+    const H = 120;
+    const alpha = createSleevelessTankAlphaMask(W, H);
+    const info = detectTopTorsoAndSleeves(alpha, W, H, 0.5);
+
+    expect(info.needsSleeveRetarget).toBe(false);
+    expect(estimateTargetSleeveArmFrac({ category: 'Top', name: 'Black Tank Top' }, info)).toBe(0);
+  });
+});
