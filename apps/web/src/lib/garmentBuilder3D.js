@@ -436,6 +436,16 @@ export const RE_HOODED_ITEM = buildUnicodeTermRegex([
   '连帽', '卫衣', 'フード', 'パーカー', '후드',
 ]);
 
+export const RE_HOODIE_SWEATSHIRT_CUT = buildUnicodeTermRegex([
+  'hoodie', 'hoodies', 'zip hoodie', 'zip-up hoodie', 'zip up hoodie', 'pullover hoodie',
+  'sweatshirt', 'sweatshirts', 'pullover', 'fleece',
+  'קפוצ׳ון', "קפוצ'ון", 'קפוצון', 'הודי', 'הודיס', 'סווטשירט', 'סווטשרט', 'פליז',
+  'هودي', 'سويت شيرت',
+  'sudadera', 'sweat à capuche', 'kapuzenpullover', 'felpa', 'moletom',
+  'худи', 'толстовка', 'свитшот',
+  '卫衣', '连帽卫衣', 'パーカー', 'スウェット', '후드', '후드티', '맨투맨',
+]);
+
 export const RE_HAT_TRAPPER = buildUnicodeTermRegex([
   'trapper', 'trapper hat', 'ushanka', 'aviator hat', 'bomber hat', 'trooper hat', 'earflap', 'ear flap', 'fur hat',
   'כובע טייס', 'כובע פרווה', 'כובע אוזניים', 'כובע ציידים', 'אושנקה', 'טראפר',
@@ -762,7 +772,17 @@ export function resolveGarmentLength({
     if (isKnee) {
       return { lengthType: 'knee_outerwear', yBottom: isMale ? 0.50 : 0.46, source: 'keyword' };
     }
-    if (anatomyY != null) {
+    const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT);
+    const hasCoatWord = hasExplicitLongCoat || hasUnicodeTerm(metaText, RE_COAT_OUTER_CUT);
+    const hasLongArchetype =
+      hasExplicitLongCoat ||
+      hasCoatWord ||
+      hasUnicodeTerm(hemCutText, RE_ROBE_ARCHETYPE) ||
+      hasUnicodeTerm(hemCutText, RE_KURTA_ARCHETYPE) ||
+      hasUnicodeTerm(hemCutText, RE_TUNIC_CUT);
+    const isHoodieOrSweatshirt = !hasLongArchetype && hasUnicodeTerm(hemCutText, RE_HOODIE_SWEATSHIRT_CUT);
+
+    if (anatomyY != null && (!isHoodieOrSweatshirt || anatomyY >= (isMale ? 0.80 : 0.76))) {
       return { lengthType: `${ga.hem_landmark}_outerwear`, yBottom: anatomyY, source: 'garment_anatomy' };
     }
     if (hasUnicodeTerm(cutText, RE_ROBE_ARCHETYPE)) {
@@ -771,12 +791,13 @@ export function resolveGarmentLength({
     if (hasUnicodeTerm(cutText, RE_KURTA_ARCHETYPE)) {
       return { lengthType: 'knee_kurta', yBottom: isMale ? 0.50 : 0.46, source: 'archetype' };
     }
-    const hasExplicitLongCoat = hasUnicodeTerm(cutText, RE_EXPLICIT_LONG_COAT);
     const isStandardBlazerOrJacket = !hasExplicitLongCoat && hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
     if (isStandardBlazerOrJacket) {
       return { lengthType: 'hip_jacket', yBottom: isMale ? 0.89 : 0.85, source: 'archetype' };
     }
-    const hasCoatWord = hasExplicitLongCoat || hasUnicodeTerm(metaText, RE_COAT_OUTER_CUT);
+    if (isHoodieOrSweatshirt) {
+      return { lengthType: 'hip_hoodie', yBottom: isMale ? 0.89 : 0.85, source: 'archetype' };
+    }
     if (hasCoatWord) {
       return { lengthType: 'knee_coat', yBottom: isMale ? 0.52 : 0.48, source: 'archetype' };
     }
@@ -3543,7 +3564,14 @@ export function createRealisticTopGeometry({
   const yBust = isMale ? 1.29 : 1.24;
   const effLayerOffset = clamp(Number.isFinite(layerOffset) ? layerOffset : (isOuterwear ? 0.015 : 0.006), 0.0025, 0.036);
 
-  const shape = (isKurta || isRobe) ? 'straight' : (profile?.skirtShape || fitProfile?.fit || 'regular');
+  const isHoodieSweatshirtCut =
+    !hasExplicitLongCoat &&
+    !isCoatOuter &&
+    !isRobe &&
+    !isKurta &&
+    !isTunic &&
+    hasUnicodeTerm(hemCutTop, RE_HOODIE_SWEATSHIRT_CUT);
+  const shape = (isKurta || isRobe || isHoodieSweatshirtCut) ? 'straight' : (profile?.skirtShape || fitProfile?.fit || 'regular');
   const isSlimFitCut = fitProfile?.fit === 'slim' || /\bslim(?:[-\s]?fit)?\b|tailored|fitted|צמוד|מחויט/i.test(cutText);
   const isRelaxedTopCut =
     !isTucked &&
@@ -3634,11 +3662,16 @@ export function createRealisticTopGeometry({
     !effectiveHoodOn &&
     (isTailoredBlazer || isBlazerOrJacket || isCoatOuter)
   );
-  // Keep clean chest/placket pixels on collared shirts (excluding flat 2D neck hole & tag shadows
-  // mapped onto the separate 2-piece 3D collar group instead)
-  const topVTop = isCollaredShirt
-    ? Math.min(rawTopVTop, topUvLayout?.vCleanYokeTop ?? 0.815)
-    : (isTailoredBlazer ? Math.min(rawTopVTop, 0.915) : rawTopVTop);
+  // Keep clean chest/placket pixels on collared shirts and exclude protruding hood dome / interior
+  // from 3D front chest UVs on hooded tops & hoodies.
+  const hoodTopV = Number.isFinite(topUvLayout?.vHoodCollarTop)
+    ? topUvLayout.vHoodCollarTop
+    : Math.min(topUvLayout?.vCleanYokeTop ?? 0.74, 0.74);
+  const topVTop = effectiveIsHooded
+    ? Math.min(rawTopVTop, hoodTopV)
+    : isCollaredShirt
+      ? Math.min(rawTopVTop, topUvLayout?.vCleanYokeTop ?? 0.815)
+      : (isTailoredBlazer ? Math.min(rawTopVTop, 0.915) : rawTopVTop);
   const isRoundNeckTop = Boolean(
     !isOuterwear &&
     !isCollaredShirt &&
@@ -4356,18 +4389,19 @@ export function createRealisticTopGeometry({
         }
       }
     } else {
-      // Folded posterior hood draped behind the neck/upper back
-      const yTopCowl = isMale ? 1.50 : 1.44;
-      const yBotCowl = isMale ? 1.35 : 1.29;
+      // Folded posterior hood draped strictly behind the upper back & below the front neckline/shoulders
+      // so it is never visible from the front view and renders cleanly from rear/3-4 back views.
+      const yTopCowl = isMale ? 1.466 : 1.404;
+      const yBotCowl = isMale ? 1.320 : 1.260;
       for (let i = 0; i <= nyHood; i++) {
         const v = i / nyHood;
         const yH = yTopCowl - v * (yTopCowl - yBotCowl);
         const foldArch = Math.sin(v * Math.PI);
-        const rx = (isMale ? 0.125 : 0.115) * (1 - 0.15 * v);
-        const czBack = (isMale ? -0.055 : -0.048) - effLayerOffset;
+        const rx = (isMale ? 0.088 : 0.080) + (isMale ? 0.032 : 0.028) * Math.sin(v * Math.PI * 0.78);
+        const czBack = (isMale ? -0.056 : -0.049) - effLayerOffset;
         for (let j = 0; j <= nxHood; j++) {
           const u = j / nxHood;
-          const s = (u - 0.5) * 2; // -1 .. +1 across back shoulders
+          const s = (u - 0.5) * 2; // -1 .. +1 across upper back
           const xH = s * rx;
           const zH = czBack - (0.048 + 0.032 * foldArch) * Math.cos(s * Math.PI * 0.45);
           verts.push(xH, yH, zH);
@@ -4382,7 +4416,12 @@ export function createRealisticTopGeometry({
         const b = a + 1;
         const c = a + (nxHood + 1);
         const d = c + 1;
-        backIndices.push(a, c, b, b, c, d);
+        if (effectiveHoodOn) {
+          backIndices.push(a, c, b, b, c, d);
+        } else {
+          // Outward normals point strictly toward -Z (rear of avatar)
+          backIndices.push(a, b, c, b, d, c);
+        }
       }
     }
   }

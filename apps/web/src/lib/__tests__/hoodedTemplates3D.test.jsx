@@ -115,10 +115,11 @@ jest.mock('@react-three/drei', () => ({
 }));
 
 import DressingRoom3D from '@/components/DressingRoom3D';
+import { extractTopPhotoUvLayout } from '@/components/GarmentMesh3D';
 import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
 import * as catalog from '@/lib/garmentTemplatesCatalog';
 import * as templates from '@/lib/garmentTemplates';
-import { createRealisticTopGeometry } from '@/lib/garmentBuilder3D';
+import { createRealisticTopGeometry, resolveGarmentLength } from '@/lib/garmentBuilder3D';
 
 describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
   const sampleMeasurements = {
@@ -302,5 +303,148 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       expect(he.dressing_room_3d.hood_on).toBe('כובע חבוש');
       expect(he.dressing_room_3d.hood_off).toBe('כובע מקופל');
     }
+  });
+
+  test('Outerwear hoodies keep hip length and straight cut instead of rendering as full-body dresses', () => {
+    const grayHoodie = {
+      name: 'Grey and Black Zip Hoodie',
+      category: 'Outerwear',
+      garment_anatomy: { hem_landmark: 'ankle' },
+    };
+    const hoodieLen = resolveGarmentLength({
+      garment: grayHoodie,
+      garmentText: 'Grey and Black Zip Hoodie',
+      slot: 'outerwear',
+      aspect: 0.62,
+      isMale: true,
+    });
+    expect(hoodieLen.lengthType).toBe('hip_hoodie');
+    expect(hoodieLen.yBottom).toBeGreaterThanOrEqual(0.85);
+
+    const hoodieGeo = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: true,
+      hoodMode: 'off',
+      aspect: 0.62,
+      garment: grayHoodie,
+      garmentText: 'Grey and Black Zip Hoodie',
+      silhouetteProfile: { skirtShape: 'aline', heightToTorsoRatio: 3.2 },
+    });
+    expect(hoodieGeo.userData.yBottom).toBeGreaterThanOrEqual(0.85);
+    expect(hoodieGeo.userData.silhouetteShape).toBe('straight');
+
+    // Actual hooded coats / parkas must still resolve to knee/below-knee coat length
+    const parkaLen = resolveGarmentLength({
+      garment: { name: 'Olive Winter Parka Hooded Coat', category: 'Outerwear' },
+      garmentText: 'Olive Winter Parka Hooded Coat',
+      slot: 'outerwear',
+      aspect: 0.62,
+      isMale: true,
+    });
+    expect(parkaLen.yBottom).toBeLessThanOrEqual(0.56);
+  });
+
+  test('Hood-Off hides posterior hood behind front neckline and excludes flat-lay hood pixels from front UVs', () => {
+    for (const isMale of [false, true]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: true,
+        hoodMode: 'off',
+        garmentText: 'Grey and Black Zip Hoodie',
+        topUvLayout: {
+          uTorsoL: 0.25,
+          uTorsoR: 0.75,
+          uTorsoCenter: 0.5,
+          uTorsoHalf: 0.22,
+          vTorsoTop: 0.96,
+          vTorsoBot: 0.04,
+          vHoodCollarTop: 0.64,
+          hasProtrudingHood: true,
+        },
+      });
+
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const idx = geo.index.array;
+
+      // Group 0 torso front shell: every front torso vertex UV v must stay at or below vHoodCollarTop
+      const gFront = geo.groups[0];
+      const torsoVertCount = geo.userData?.armscyeMeta?.torsoVertCount ?? (29 * 45);
+      let maxFrontTorsoUvY = -Infinity;
+      for (let i = gFront.start; i < gFront.start + gFront.count; i++) {
+        const vi = idx[i];
+        if (vi < torsoVertCount && uv.getY(vi) > maxFrontTorsoUvY) {
+          maxFrontTorsoUvY = uv.getY(vi);
+        }
+      }
+      expect(maxFrontTorsoUvY).toBeLessThanOrEqual(0.645);
+
+      // Posterior cowl vertices sit at the end of back group (Group 1, 11 * 17 = 187 vertices):
+      // all must lie strictly below the front neckline & shoulder height and behind the upper back.
+      const hoodVertCount = 11 * 17;
+      const startHoodV = pos.count - hoodVertCount;
+      let maxHoodY = -Infinity;
+      let minHoodZ = Infinity;
+      for (let vi = startHoodV; vi < pos.count; vi++) {
+        const y = pos.getY(vi);
+        const z = pos.getZ(vi);
+        if (y > maxHoodY) maxHoodY = y;
+        if (z < minHoodZ) minHoodZ = z;
+      }
+      expect(maxHoodY).toBeLessThanOrEqual(isMale ? 1.470 : 1.408);
+      expect(minHoodZ).toBeLessThan(-0.11);
+    }
+
+    // Verify extractTopPhotoUvLayout detects protruding hood dome & contrasting striped interior
+    const W = 120;
+    const H = 140;
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    const setPx = (x, y, r, g, b) => {
+      if (x < 0 || x >= W || y < 0 || y >= H) return;
+      const o = (y * W + x) * 4;
+      rgba[o] = r;
+      rgba[o + 1] = g;
+      rgba[o + 2] = b;
+      rgba[o + 3] = 255;
+    };
+    for (let y = 6; y < 134; y++) {
+      const v = y / H;
+      if (v < 0.25) {
+        // Protruding hood dome with black/white striped interior
+        const x0 = Math.round(W * 0.40);
+        const x1 = Math.round(W * 0.60);
+        for (let x = x0; x <= x1; x++) {
+          const isStripe = (y % 4) < 2;
+          setPx(x, y, isStripe ? 25 : 230, isStripe ? 25 : 230, isStripe ? 28 : 235);
+        }
+      } else {
+        // Light grey hoodie torso + sleeves, with striped interior dipping down to v = 0.34
+        const torL = Math.round(W * 0.26);
+        const torR = Math.round(W * 0.74);
+        const wingL = v < 0.72 ? Math.round(W * 0.08) : torL;
+        const wingR = v < 0.72 ? Math.round(W * 0.92) : torR;
+        for (let x = wingL; x <= wingR; x++) {
+          if (v < 0.34 && x >= Math.round(W * 0.42) && x <= Math.round(W * 0.58)) {
+            const isStripe = (y % 4) < 2;
+            setPx(x, y, isStripe ? 25 : 230, isStripe ? 25 : 230, isStripe ? 28 : 235);
+          } else if (x <= torR && x >= torL) {
+            setPx(x, y, 210, 212, 216);
+          } else if (x < torL - 6 || x > torR + 6) {
+            setPx(x, y, 210, 212, 216);
+          }
+        }
+      }
+    }
+
+    const layout = extractTopPhotoUvLayout(rgba, W, H);
+    expect(layout).not.toBeNull();
+    expect(layout.hasProtrudingHood).toBe(true);
+    expect(layout.vHoodCollarTop).toBeLessThanOrEqual(0.72);
   });
 });
