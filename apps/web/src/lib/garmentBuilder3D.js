@@ -4374,7 +4374,7 @@ export function createRealisticTopGeometry({
       const zCollarF = isMale ? 0.094 : 0.082;
       const yBackTop = isMale ? 1.775 : 1.678;
       const yBackNape = isMale ? 1.500 : 1.430;
-      const zBackOcc = isMale ? -0.108 : -0.084;
+      const zBackOcc = isMale ? -0.120 : -0.098;
       const collarRx = (isMale ? 0.094 : 0.082) + effLayerOffset * 0.5;
       const headCoreY = yCenter - 0.02;
 
@@ -4388,10 +4388,10 @@ export function createRealisticTopGeometry({
         const zF = zBrow * browW + (zCheek * (1 - absS * absS) + zCollarF * absS * absS) * (1 - browW);
 
         const yB = yBackTop * (1 - absS) + yBackNape * absS;
-        const zB = zBackOcc - 0.018 * Math.sin(absS * Math.PI);
+        const zB = zBackOcc - 0.022 * Math.sin(absS * Math.PI);
 
         const collarW = Math.pow(smoothstep(0.72, 1.0, absS), 1.4);
-        const xDome = xF * Math.cos(t * Math.PI * 0.5) * (1 + 0.15 * Math.sin(t * Math.PI));
+        const xDome = xF * Math.pow(Math.max(0, Math.cos(t * Math.PI * 0.5)), 0.58) * (1 + 0.16 * Math.sin(t * Math.PI));
         const xCollarArc = signS * (Math.abs(xF) * Math.pow(1 - t, 1.2) + collarRx * Math.sin(t * Math.PI));
         const x = xDome * (1 - collarW) + xCollarArc * collarW;
 
@@ -4892,6 +4892,7 @@ export function createRealisticHeadwearGeometry({
   aspect = 1.0,
   headwearLayout = null,
   bandanaStyle = null,
+  hasHoodOn = false,
 } = {}) {
   const geo = new THREE.BufferGeometry();
   const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
@@ -6086,9 +6087,10 @@ export function createRealisticHeadwearGeometry({
           ? 0
           : 0.0018 * Math.sin(theta * 14) * smoothstep(-0.35, -0.95, cosT) * (1 - smoothstep(0.0, 0.58, v));
         const browClear = cosT > 0.20 ? 0.0028 * smoothstep(0.20, 0.85, cosT) * (1 - smoothstep(0.0, 0.35, v)) : 0;
-        const rx = v === 1 ? 0 : (bdRx + foldSwell + gatherWave + browClear) * radScaleX;
-        const rz = v === 1 ? 0 : (bdRz + foldSwell + gatherWave + browClear) * radScaleZ;
-        const yRimTilt = (0.003 * frontW - 0.028 * Math.pow(backW, 1.35)) * (1 - v);
+        const backTuck = hasHoodOn ? (1 - smoothstep(-0.35, 0.25, cosT)) : 0;
+        const rx = v === 1 ? 0 : (bdRx + foldSwell + gatherWave + browClear - 0.006 * backTuck) * radScaleX;
+        const rz = v === 1 ? 0 : (bdRz + foldSwell + gatherWave + browClear - 0.010 * backTuck) * radScaleZ;
+        const yRimTilt = (0.003 * frontW - 0.028 * Math.pow(backW, 1.35) * (1 - 0.35 * backTuck)) * (1 - v);
         const lipDy = isInnerLip ? 0.0025 : 0;
 
         verts.push(rx * sinT, yBand + domeH + yRimTilt + lipDy, bdCz + rz * cosT);
@@ -6107,103 +6109,105 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // Part 2: Sculpted 3D Rear Occiput Knot
-    const knotY = yBand - 0.026;
-    const knotZ = bdCz - bdRz - 0.007;
-    const knotStartIdx = verts.length / 3;
-    const nyK = 10;
-    const nxK = 16;
-    for (let i = 0; i <= nyK; i++) {
-      const phi = -Math.PI * 0.5 + (i / nyK) * Math.PI;
-      const cosP = Math.cos(phi);
-      const sinP = Math.sin(phi);
-      for (let j = 0; j <= nxK; j++) {
-        const th = -Math.PI + (j / nxK) * 2 * Math.PI;
-        const pinch = 1.0 - 0.14 * Math.exp(-Math.pow(Math.sin(th) / 0.25, 2)) * cosP;
-        const x = 0.017 * pinch * cosP * Math.sin(th);
-        const y = knotY + 0.013 * pinch * sinP;
-        const z = knotZ + 0.014 * cosP * Math.cos(th);
-        verts.push(x, y, z);
-        deformWeights.push(0.0);
-        const [uT, vT] = sampleBdUV(0.28 * Math.sin(th) * cosP, 0.35 + 0.30 * sinP);
-        uvs.push(uT, vT);
-      }
-    }
-    for (let i = 0; i < nyK; i++) {
-      for (let j = 0; j < nxK; j++) {
-        const a = knotStartIdx + i * (nxK + 1) + j;
-        const b = a + 1;
-        const c = a + (nxK + 1);
-        const d = c + 1;
-        frontIndices.push(a, b, c, b, d, c);
-      }
-    }
-
-    // Part 3: Central Triangular Rear Drape Flap behind nape
-    const flapLen = isMale ? 0.056 : 0.050;
-    const flapNy = 8;
-    const flapNx = 10;
-    const pushFlapSheet = (zOff, flip) => {
-      const startIdx = verts.length / 3;
-      for (let i = 0; i <= flapNy; i++) {
-        const vf = i / flapNy; // 0 = under knot, 1 = tapered lower V-tip
-        const halfW = 0.048 * (1 - vf * 0.86) + 0.005 * Math.sin(vf * Math.PI);
-        const zDrape = knotZ + 0.003 - 0.010 * Math.sin(vf * Math.PI * 0.65) + zOff;
-        const yDrape = knotY + 0.004 - vf * flapLen;
-        for (let j = 0; j <= flapNx; j++) {
-          const uf = (j / flapNx - 0.5) * 2; // -1..1
-          const foldZ = 0.0022 * Math.cos(uf * Math.PI * 1.5) * (1 - 0.4 * vf);
-          verts.push(uf * halfW, yDrape, zDrape + foldZ);
-          deformWeights.push(0.0);
-          const [uT, vT] = sampleBdUV(uf * 0.52 * (1 - vf * 0.55), 0.58 - vf * 0.44);
-          uvs.push(uT, vT);
-        }
-      }
-      for (let i = 0; i < flapNy; i++) {
-        for (let j = 0; j < flapNx; j++) {
-          const a = startIdx + i * (flapNx + 1) + j;
-          const b = a + 1;
-          const c = a + (flapNx + 1);
-          const d = c + 1;
-          if (!flip) frontIndices.push(a, c, b, b, c, d);
-          else frontIndices.push(a, b, c, b, d, c);
-        }
-      }
-    };
-    pushFlapSheet(0.0011, false);
-    pushFlapSheet(-0.0011, true);
-
-    // Part 4: Two Tapered Tied Fabric Tails curving outward and downward from rear knot
-    const tailLen = isMale ? 0.088 : 0.078;
-    const tailNy = 9;
-    const tailNx = 8;
-    for (const sideSign of [-1, 1]) {
-      const tailStart = verts.length / 3;
-      for (let i = 0; i <= tailNy; i++) {
-        const vt = i / tailNy; // 0 = knot root, 1 = tapered tail tip
-        const cxT = sideSign * (0.010 + 0.036 * Math.sin(vt * Math.PI * 0.72));
-        const cyT = knotY - 0.004 - vt * tailLen;
-        const czT = knotZ - 0.006 - 0.014 * Math.sin(vt * Math.PI * 0.85);
-        const halfW = 0.014 * Math.sin(clamp(vt + 0.18, 0.18, 1.0) * Math.PI * 0.85) + 0.003 * (1 - vt);
-        const halfTh = 0.0028 * (1 - 0.65 * vt);
-        for (let j = 0; j <= tailNx; j++) {
-          const th = -Math.PI + (j / tailNx) * 2 * Math.PI;
-          const x = cxT + halfW * Math.cos(th);
-          const y = cyT + halfTh * Math.sin(th) * 0.3;
-          const z = czT + halfTh * Math.sin(th);
+    if (!hasHoodOn) {
+      // Part 2: Sculpted 3D Rear Occiput Knot
+      const knotY = yBand - 0.026;
+      const knotZ = bdCz - bdRz - 0.007;
+      const knotStartIdx = verts.length / 3;
+      const nyK = 10;
+      const nxK = 16;
+      for (let i = 0; i <= nyK; i++) {
+        const phi = -Math.PI * 0.5 + (i / nyK) * Math.PI;
+        const cosP = Math.cos(phi);
+        const sinP = Math.sin(phi);
+        for (let j = 0; j <= nxK; j++) {
+          const th = -Math.PI + (j / nxK) * 2 * Math.PI;
+          const pinch = 1.0 - 0.14 * Math.exp(-Math.pow(Math.sin(th) / 0.25, 2)) * cosP;
+          const x = 0.017 * pinch * cosP * Math.sin(th);
+          const y = knotY + 0.013 * pinch * sinP;
+          const z = knotZ + 0.014 * cosP * Math.cos(th);
           verts.push(x, y, z);
           deformWeights.push(0.0);
-          const [uT, vT] = sampleBdUV(sideSign * 0.25 + 0.14 * Math.cos(th), 0.70 - vt * 0.52);
+          const [uT, vT] = sampleBdUV(0.28 * Math.sin(th) * cosP, 0.35 + 0.30 * sinP);
           uvs.push(uT, vT);
         }
       }
-      for (let i = 0; i < tailNy; i++) {
-        for (let j = 0; j < tailNx; j++) {
-          const a = tailStart + i * (tailNx + 1) + j;
+      for (let i = 0; i < nyK; i++) {
+        for (let j = 0; j < nxK; j++) {
+          const a = knotStartIdx + i * (nxK + 1) + j;
           const b = a + 1;
-          const c = a + (tailNx + 1);
+          const c = a + (nxK + 1);
           const d = c + 1;
           frontIndices.push(a, b, c, b, d, c);
+        }
+      }
+
+      // Part 3: Central Triangular Rear Drape Flap behind nape
+      const flapLen = isMale ? 0.056 : 0.050;
+      const flapNy = 8;
+      const flapNx = 10;
+      const pushFlapSheet = (zOff, flip) => {
+        const startIdx = verts.length / 3;
+        for (let i = 0; i <= flapNy; i++) {
+          const vf = i / flapNy; // 0 = under knot, 1 = tapered lower V-tip
+          const halfW = 0.048 * (1 - vf * 0.86) + 0.005 * Math.sin(vf * Math.PI);
+          const zDrape = knotZ + 0.003 - 0.010 * Math.sin(vf * Math.PI * 0.65) + zOff;
+          const yDrape = knotY + 0.004 - vf * flapLen;
+          for (let j = 0; j <= flapNx; j++) {
+            const uf = (j / flapNx - 0.5) * 2; // -1..1
+            const foldZ = 0.0022 * Math.cos(uf * Math.PI * 1.5) * (1 - 0.4 * vf);
+            verts.push(uf * halfW, yDrape, zDrape + foldZ);
+            deformWeights.push(0.0);
+            const [uT, vT] = sampleBdUV(uf * 0.52 * (1 - vf * 0.55), 0.58 - vf * 0.44);
+            uvs.push(uT, vT);
+          }
+        }
+        for (let i = 0; i < flapNy; i++) {
+          for (let j = 0; j < flapNx; j++) {
+            const a = startIdx + i * (flapNx + 1) + j;
+            const b = a + 1;
+            const c = a + (flapNx + 1);
+            const d = c + 1;
+            if (!flip) frontIndices.push(a, c, b, b, c, d);
+            else frontIndices.push(a, b, c, b, d, c);
+          }
+        }
+      };
+      pushFlapSheet(0.0011, false);
+      pushFlapSheet(-0.0011, true);
+
+      // Part 4: Two Tapered Tied Fabric Tails curving outward and downward from rear knot
+      const tailLen = isMale ? 0.088 : 0.078;
+      const tailNy = 9;
+      const tailNx = 8;
+      for (const sideSign of [-1, 1]) {
+        const tailStart = verts.length / 3;
+        for (let i = 0; i <= tailNy; i++) {
+          const vt = i / tailNy; // 0 = knot root, 1 = tapered tail tip
+          const cxT = sideSign * (0.010 + 0.036 * Math.sin(vt * Math.PI * 0.72));
+          const cyT = knotY - 0.004 - vt * tailLen;
+          const czT = knotZ - 0.006 - 0.014 * Math.sin(vt * Math.PI * 0.85);
+          const halfW = 0.014 * Math.sin(clamp(vt + 0.18, 0.18, 1.0) * Math.PI * 0.85) + 0.003 * (1 - vt);
+          const halfTh = 0.0028 * (1 - 0.65 * vt);
+          for (let j = 0; j <= tailNx; j++) {
+            const th = -Math.PI + (j / tailNx) * 2 * Math.PI;
+            const x = cxT + halfW * Math.cos(th);
+            const y = cyT + halfTh * Math.sin(th) * 0.3;
+            const z = czT + halfTh * Math.sin(th);
+            verts.push(x, y, z);
+            deformWeights.push(0.0);
+            const [uT, vT] = sampleBdUV(sideSign * 0.25 + 0.14 * Math.cos(th), 0.70 - vt * 0.52);
+            uvs.push(uT, vT);
+          }
+        }
+        for (let i = 0; i < tailNy; i++) {
+          for (let j = 0; j < tailNx; j++) {
+            const a = tailStart + i * (tailNx + 1) + j;
+            const b = a + 1;
+            const c = a + (tailNx + 1);
+            const d = c + 1;
+            frontIndices.push(a, b, c, b, d, c);
+          }
         }
       }
     }
@@ -6257,8 +6261,9 @@ export function createRealisticHeadwearGeometry({
         const backW = Math.max(0, -cosT);
         const ySlant = -0.026 * Math.pow(backW, 1.25);
         const archOverEar = 0.003 * Math.exp(-Math.pow(cosT / 0.35, 2)) * (st.vH < 0.3 ? 1 : 0);
-        const rx = hbRx + st.rOff;
-        const rz = hbRz + st.rOff;
+        const backTuck = hasHoodOn ? (1 - smoothstep(-0.45, 0.15, cosT)) : 0;
+        const rx = hbRx + st.rOff - 0.006 * backTuck;
+        const rz = hbRz + st.rOff - 0.006 * backTuck;
         verts.push(rx * sinT, yFrontCenter + ySlant + archOverEar + yOff, hbCz + rz * cosT);
         deformWeights.push(0.0);
         const [uT, vT] = sampleHbUV(uHbTriWrap(theta) * 0.90, st.vTex);
@@ -6275,66 +6280,68 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // Compact 3D rear knot & short tails behind occiput hair
-    const hbKnotY = yFrontCenter - 0.026;
-    const hbKnotZ = hbCz - hbRz - bandThick - 0.005;
-    const hbKnotStart = verts.length / 3;
-    const nyK = 8;
-    const nxK = 14;
-    for (let i = 0; i <= nyK; i++) {
-      const phi = -Math.PI * 0.5 + (i / nyK) * Math.PI;
-      const cosP = Math.cos(phi);
-      const sinP = Math.sin(phi);
-      for (let j = 0; j <= nxK; j++) {
-        const th = -Math.PI + (j / nxK) * 2 * Math.PI;
-        const pinch = 1.0 - 0.12 * Math.exp(-Math.pow(Math.sin(th) / 0.25, 2)) * cosP;
-        verts.push(
-          0.015 * pinch * cosP * Math.sin(th),
-          hbKnotY + 0.012 * pinch * sinP,
-          hbKnotZ + 0.013 * cosP * Math.cos(th),
-        );
-        deformWeights.push(0.0);
-        const [uT, vT] = sampleHbUV(0.28 * Math.sin(th) * cosP, 0.45 + 0.30 * sinP);
-        uvs.push(uT, vT);
-      }
-    }
-    for (let i = 0; i < nyK; i++) {
-      for (let j = 0; j < nxK; j++) {
-        const a = hbKnotStart + i * (nxK + 1) + j;
-        const b = a + 1;
-        const c = a + (nxK + 1);
-        const d = c + 1;
-        frontIndices.push(a, b, c, b, d, c);
-      }
-    }
-
-    const tailLen = isMale ? 0.068 : 0.060;
-    const tailNy = 7;
-    const tailNx = 8;
-    for (const sideSign of [-1, 1]) {
-      const tailStart = verts.length / 3;
-      for (let i = 0; i <= tailNy; i++) {
-        const vt = i / tailNy;
-        const cxT = sideSign * (0.008 + 0.028 * Math.sin(vt * Math.PI * 0.72));
-        const cyT = hbKnotY - 0.003 - vt * tailLen;
-        const czT = hbKnotZ - 0.004 - 0.010 * Math.sin(vt * Math.PI * 0.85);
-        const halfW = 0.011 * Math.sin(clamp(vt + 0.20, 0.20, 1.0) * Math.PI * 0.85) + 0.003 * (1 - vt);
-        const halfTh = 0.0024 * (1 - 0.65 * vt);
-        for (let j = 0; j <= tailNx; j++) {
-          const th = -Math.PI + (j / tailNx) * 2 * Math.PI;
-          verts.push(cxT + halfW * Math.cos(th), cyT + halfTh * Math.sin(th) * 0.3, czT + halfTh * Math.sin(th));
+    if (!hasHoodOn) {
+      // Compact 3D rear knot & short tails behind occiput hair
+      const hbKnotY = yFrontCenter - 0.026;
+      const hbKnotZ = hbCz - hbRz - bandThick - 0.005;
+      const hbKnotStart = verts.length / 3;
+      const nyK = 8;
+      const nxK = 14;
+      for (let i = 0; i <= nyK; i++) {
+        const phi = -Math.PI * 0.5 + (i / nyK) * Math.PI;
+        const cosP = Math.cos(phi);
+        const sinP = Math.sin(phi);
+        for (let j = 0; j <= nxK; j++) {
+          const th = -Math.PI + (j / nxK) * 2 * Math.PI;
+          const pinch = 1.0 - 0.12 * Math.exp(-Math.pow(Math.sin(th) / 0.25, 2)) * cosP;
+          verts.push(
+            0.015 * pinch * cosP * Math.sin(th),
+            hbKnotY + 0.012 * pinch * sinP,
+            hbKnotZ + 0.013 * cosP * Math.cos(th),
+          );
           deformWeights.push(0.0);
-          const [uT, vT] = sampleHbUV(sideSign * 0.22 + 0.14 * Math.cos(th), 0.70 - vt * 0.48);
+          const [uT, vT] = sampleHbUV(0.28 * Math.sin(th) * cosP, 0.45 + 0.30 * sinP);
           uvs.push(uT, vT);
         }
       }
-      for (let i = 0; i < tailNy; i++) {
-        for (let j = 0; j < tailNx; j++) {
-          const a = tailStart + i * (tailNx + 1) + j;
+      for (let i = 0; i < nyK; i++) {
+        for (let j = 0; j < nxK; j++) {
+          const a = hbKnotStart + i * (nxK + 1) + j;
           const b = a + 1;
-          const c = a + (tailNx + 1);
+          const c = a + (nxK + 1);
           const d = c + 1;
           frontIndices.push(a, b, c, b, d, c);
+        }
+      }
+
+      const tailLen = isMale ? 0.068 : 0.060;
+      const tailNy = 7;
+      const tailNx = 8;
+      for (const sideSign of [-1, 1]) {
+        const tailStart = verts.length / 3;
+        for (let i = 0; i <= tailNy; i++) {
+          const vt = i / tailNy;
+          const cxT = sideSign * (0.008 + 0.028 * Math.sin(vt * Math.PI * 0.72));
+          const cyT = hbKnotY - 0.003 - vt * tailLen;
+          const czT = hbKnotZ - 0.004 - 0.010 * Math.sin(vt * Math.PI * 0.85);
+          const halfW = 0.011 * Math.sin(clamp(vt + 0.20, 0.20, 1.0) * Math.PI * 0.85) + 0.003 * (1 - vt);
+          const halfTh = 0.0024 * (1 - 0.65 * vt);
+          for (let j = 0; j <= tailNx; j++) {
+            const th = -Math.PI + (j / tailNx) * 2 * Math.PI;
+            verts.push(cxT + halfW * Math.cos(th), cyT + halfTh * Math.sin(th) * 0.3, czT + halfTh * Math.sin(th));
+            deformWeights.push(0.0);
+            const [uT, vT] = sampleHbUV(sideSign * 0.22 + 0.14 * Math.cos(th), 0.70 - vt * 0.48);
+            uvs.push(uT, vT);
+          }
+        }
+        for (let i = 0; i < tailNy; i++) {
+          for (let j = 0; j < tailNx; j++) {
+            const a = tailStart + i * (tailNx + 1) + j;
+            const b = a + 1;
+            const c = a + (tailNx + 1);
+            const d = c + 1;
+            frontIndices.push(a, b, c, b, d, c);
+          }
         }
       }
     }

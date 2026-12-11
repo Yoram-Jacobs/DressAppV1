@@ -119,7 +119,11 @@ import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba } from '@/compon
 import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
 import * as catalog from '@/lib/garmentTemplatesCatalog';
 import * as templates from '@/lib/garmentTemplates';
-import { createRealisticTopGeometry, resolveGarmentLength } from '@/lib/garmentBuilder3D';
+import {
+  createRealisticTopGeometry,
+  createRealisticHeadwearGeometry,
+  resolveGarmentLength,
+} from '@/lib/garmentBuilder3D';
 
 describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
   const sampleMeasurements = {
@@ -547,5 +551,71 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       expect(hoodMaxZ).toBeLessThan(isMale ? 0.172 : 0.160);
       expect(geo.boundingBox.max.y).toBeLessThan(isMale ? 1.845 : 1.745);
     }
+  });
+
+  test('Bandana worn under Hood-On keeps front band visible while tucking rear crown and suppressing rear knot/tails inside hood', () => {
+    const bandanaOff = createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: 'Black Paisley Bandana',
+      bandanaStyle: 'full',
+      hasHoodOn: false,
+    });
+    const bandanaUnderHood = createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: 'Black Paisley Bandana',
+      bandanaStyle: 'full',
+      hasHoodOn: true,
+    });
+    const hoodOn = createRealisticTopGeometry({
+      isMale: true,
+      isOuterwear: true,
+      hasSleeves: true,
+      sleeveFactor: 1.0,
+      isHooded: true,
+      hoodMode: 'on',
+      garmentText: 'Navy Zip Hoodie',
+    });
+
+    bandanaOff.computeBoundingBox();
+    bandanaUnderHood.computeBoundingBox();
+    hoodOn.computeBoundingBox();
+
+    // Rear of tucked bandana sits strictly inside hood back with > 1.5cm margin (no rear knot/tails bleeding through)
+    expect(bandanaUnderHood.boundingBox.min.z).toBeGreaterThan(hoodOn.boundingBox.min.z + 0.015);
+    expect(bandanaUnderHood.boundingBox.min.z).toBeGreaterThan(bandanaOff.boundingBox.min.z + 0.015);
+
+    // Front forehead band stays visible under the hood brow
+    expect(bandanaUnderHood.boundingBox.max.z).toBeGreaterThanOrEqual(0.12);
+    expect(Math.abs(bandanaUnderHood.boundingBox.max.z - bandanaOff.boundingBox.max.z)).toBeLessThanOrEqual(0.002);
+
+    // Verify rear parietal crown half-width stays strictly inside hood outer wall in the rear skull zone
+    const bdPos = bandanaUnderHood.attributes.position;
+    let bdRearMaxAbsX = 0;
+    for (let i = 0; i < bdPos.count; i++) {
+      const y = bdPos.getY(i);
+      const z = bdPos.getZ(i);
+      if (y >= 1.70 && y <= 1.77 && z <= -0.04 && z >= -0.09) {
+        const ax = Math.abs(bdPos.getX(i));
+        if (ax > bdRearMaxAbsX) bdRearMaxAbsX = ax;
+      }
+    }
+
+    const hoodGroup = hoodOn.groups.find((g) => g.materialIndex === 3);
+    const hPos = hoodOn.attributes.position;
+    const hUv = hoodOn.attributes.uv;
+    const hIdx = hoodOn.index.array;
+    let hoodRearMinAbsXAtWall = 0;
+    for (let i = hoodGroup.start; i < hoodGroup.start + hoodGroup.count; i++) {
+      const vi = hIdx[i];
+      if (hUv.getY(vi) < 0.52) continue;
+      const y = hPos.getY(vi);
+      const z = hPos.getZ(vi);
+      if (y >= 1.70 && y <= 1.77 && z <= -0.04 && z >= -0.09) {
+        const ax = Math.abs(hPos.getX(vi));
+        if (ax > hoodRearMinAbsXAtWall) hoodRearMinAbsXAtWall = ax;
+      }
+    }
+
+    expect(hoodRearMinAbsXAtWall).toBeGreaterThan(bdRearMaxAbsX);
   });
 });

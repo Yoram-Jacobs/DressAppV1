@@ -9857,6 +9857,7 @@ export function GarmentMeshCore({
   extraLayerOffset = 0,
   renderOrderOffset = 0,
   hoodMode = 'off',
+  hasHoodOn = false,
   bandanaStyle = null,
   layeringConflict = null,
   showConflictHighlight = true,
@@ -10271,6 +10272,7 @@ export function GarmentMeshCore({
         aspect,
         headwearLayout,
         bandanaStyle,
+        hasHoodOn: Boolean(hasHoodOn),
       });
     }
 
@@ -10307,7 +10309,7 @@ export function GarmentMeshCore({
       beltSpec,
       beltLayout,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer]);
 
   const geometry = useMemo(() => {
     const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';

@@ -1376,6 +1376,7 @@ export default function DressingRoom3D({
                               standaloneMode={!showAvatar}
                               bypassSilhouette={meshMode === 'tailored' || (itemIsHooded && hoodMode === 'on')}
                               hoodMode={itemIsHooded ? hoodMode : 'off'}
+                              hasHoodOn={coveredZones.hasHoodOn}
                               bandanaStyle={garment.slot === 'headwear' ? effectiveBandanaStyle : null}
                               extraLayerOffset={coatExtraOffset}
                               renderOrderOffset={intraSlotIndex}
