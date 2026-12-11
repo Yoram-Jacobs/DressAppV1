@@ -4353,44 +4353,158 @@ export function createRealisticTopGeometry({
     });
   }
 
-  // Parametric Hood (draped posterior cowl for Hood Off, or anatomical skull-enclosing hood for Hood On)
+  // Parametric Hood routed to Group 3 (`hoodIndices` bound to dual-band `hoodTexture`):
+  //   - Hood Off: tucked folded posterior cowl draped behind upper back (`v` in top outer band)
+  //   - Hood On: natural horseshoe tunnel hood with rounded brow arch, rolled front lip, and
+  //     inset double-walled inner lining (outer band v in [0.54..0.96], inner lining v in [0.06..0.46])
+  const hoodIndices = [];
+  let hoodStartIdx = Infinity;
+  let hoodEndIdx = -1;
   if (effectiveIsHooded) {
-    const nyHood = 10;
-    const nxHood = 16;
-    const hoodStartIdx = verts.length / 3;
+    hoodStartIdx = verts.length / 3;
     if (effectiveHoodOn) {
-      const yBase = isMale ? 1.49 : 1.43;
-      const yApex = isMale ? 1.820 : 1.720;
+      const ns = 24;
+      const nt = 14;
+      const yCenter = isMale ? 1.655 : 1.565;
+      const rxOpen = isMale ? 0.104 : 0.096;
+      const ryOpen = isMale ? 0.158 : 0.146;
       const czHead = isMale ? 0.019 : 0.045;
-      const rxHead = (isMale ? 0.110 : 0.104) + effLayerOffset * 0.4;
-      const zBackHead = isMale ? -0.107 : -0.080;
-      const zFrontOpening = isMale ? 0.115 : 0.136;
+      const zBrow = isMale ? 0.118 : 0.134;
+      const zCheek = isMale ? 0.088 : 0.106;
+      const zCollarF = isMale ? 0.094 : 0.082;
+      const yBackTop = isMale ? 1.775 : 1.678;
+      const yBackNape = isMale ? 1.500 : 1.430;
+      const zBackOcc = isMale ? -0.108 : -0.084;
+      const collarRx = (isMale ? 0.094 : 0.082) + effLayerOffset * 0.5;
+      const headCoreY = yCenter - 0.02;
 
-      for (let i = 0; i <= nyHood; i++) {
-        const v = i / nyHood; // 0 = collar base, 1 = crown apex
-        const phi = v * (Math.PI * 0.5);
-        const yH = yBase + Math.sin(phi) * (yApex - yBase);
-        const domeClose = v === 1 ? 0.04 : Math.pow(Math.cos(phi), 0.48);
-        const rx = rxHead * (v < 0.25 ? (0.88 + 0.12 * (v / 0.25)) : Math.max(0.04, domeClose));
-        // Wrap from back (-PI) across ears toward front face framing edge (+/-0.84 PI)
-        for (let j = 0; j <= nxHood; j++) {
-          const u = j / nxHood;
-          const alpha = (-0.84 + u * 1.68) * Math.PI; // 0 = center back, +/-0.84PI = front hood cheeks/brow
-          const xH = rx * Math.sin(alpha);
-          const backT = Math.cos(alpha);
-          const zSpanFront = czHead + (zFrontOpening - czHead) * Math.max(0.05, domeClose);
-          const zSpanBack = czHead + (zBackHead - czHead) * Math.max(0.05, domeClose);
-          const zH = backT >= 0
-            ? czHead + (zSpanBack - czHead) * backT
-            : czHead + (zSpanFront - czHead) * Math.abs(backT);
-          verts.push(xH, yH, zH);
+      const evalOuterHood = (s, t) => {
+        const absS = Math.abs(s);
+        const signS = s < 0 ? -1 : (s > 0 ? 1 : 0);
+        const ang = s * Math.PI * 0.88;
+        const xF = Math.sin(ang) * rxOpen * (1 - 0.10 * absS * absS);
+        const yF = yCenter + Math.cos(ang) * ryOpen;
+        const browW = Math.pow(Math.max(0, Math.cos(s * Math.PI * 0.5)), 1.4);
+        const zF = zBrow * browW + (zCheek * (1 - absS * absS) + zCollarF * absS * absS) * (1 - browW);
+
+        const yB = yBackTop * (1 - absS) + yBackNape * absS;
+        const zB = zBackOcc - 0.018 * Math.sin(absS * Math.PI);
+
+        const collarW = Math.pow(smoothstep(0.72, 1.0, absS), 1.4);
+        const xDome = xF * Math.cos(t * Math.PI * 0.5) * (1 + 0.15 * Math.sin(t * Math.PI));
+        const xCollarArc = signS * (Math.abs(xF) * Math.pow(1 - t, 1.2) + collarRx * Math.sin(t * Math.PI));
+        const x = xDome * (1 - collarW) + xCollarArc * collarW;
+
+        const crownLift =
+          (isMale ? 0.016 : 0.014) *
+          Math.sin(t * Math.PI) *
+          Math.pow(Math.max(0, 1 - absS * 1.15), 1.4);
+        const napeSag =
+          -0.008 *
+          Math.sin(t * Math.PI) *
+          smoothstep(0.45, 0.95, absS) *
+          smoothstep(0.45, 1.0, t);
+        const y = yF * (1 - t) + yB * t + crownLift + napeSag;
+        const z = zF * Math.cos(t * Math.PI * 0.5) + zB * Math.sin(t * Math.PI * 0.5);
+        return { x, y, z };
+      };
+
+      const evalInnerHood = (s, t) => {
+        const p = evalOuterHood(s, t);
+        const vx = -p.x;
+        const vy = headCoreY - p.y;
+        const vz = czHead - p.z;
+        const vLen = Math.max(1e-4, Math.hypot(vx, vy, vz));
+        const tWall = 0.0055 * (1 - 0.65 * t * t);
+        return {
+          x: p.x + (vx / vLen) * tWall,
+          y: p.y + (vy / vLen) * tWall,
+          z: p.z + (vz / vLen) * tWall,
+        };
+      };
+
+      // Part 1: Outer hood shell (`v` in top outer band [0.54..0.96])
+      const outerGridStart = verts.length / 3;
+      for (let i = 0; i <= nt; i++) {
+        const t = i / nt;
+        const vTex = 0.54 + (1 - t) * 0.42;
+        for (let j = 0; j <= ns; j++) {
+          const uFrac = j / ns;
+          const s = -1 + uFrac * 2;
+          const p = evalOuterHood(s, t);
+          verts.push(p.x, p.y, p.z);
           deformWeights.push(0.0);
-          uvs.push(clamp(0.28 + u * 0.44, 0.04, 0.96), clamp(0.72 + v * 0.22, 0.04, 0.96));
+          uvs.push(clamp(0.06 + uFrac * 0.88, 0.02, 0.98), clamp(vTex, 0.52, 0.98));
+        }
+      }
+      for (let i = 0; i < nt; i++) {
+        for (let j = 0; j < ns; j++) {
+          const a = outerGridStart + i * (ns + 1) + j;
+          const b = a + 1;
+          const c = a + (ns + 1);
+          const d = c + 1;
+          hoodIndices.push(a, b, c, b, d, c);
+        }
+      }
+
+      // Part 2: Rounded front hem lip connecting outer rim to inner lining (`v` 0.54 -> 0.46)
+      const lipStart = verts.length / 3;
+      for (let r = 0; r < 3; r++) {
+        const vTex = r === 0 ? 0.54 : (r === 1 ? 0.50 : 0.46);
+        for (let j = 0; j <= ns; j++) {
+          const uFrac = j / ns;
+          const s = -1 + uFrac * 2;
+          const pOut = evalOuterHood(s, 0);
+          const pIn = evalInnerHood(s, 0);
+          const p = r === 0
+            ? pOut
+            : r === 1
+              ? { x: 0.5 * (pOut.x + pIn.x), y: 0.5 * (pOut.y + pIn.y), z: 0.5 * (pOut.z + pIn.z) + 0.003 }
+              : pIn;
+          verts.push(p.x, p.y, p.z);
+          deformWeights.push(0.0);
+          uvs.push(clamp(0.06 + uFrac * 0.88, 0.02, 0.98), vTex);
+        }
+      }
+      for (let r = 0; r < 2; r++) {
+        for (let j = 0; j < ns; j++) {
+          const a = lipStart + r * (ns + 1) + j;
+          const b = a + 1;
+          const c = a + (ns + 1);
+          const d = c + 1;
+          hoodIndices.push(a, c, b, b, c, d);
+        }
+      }
+
+      // Part 3: Inner hood lining shell (`v` in bottom lining band [0.06..0.44], inward normals)
+      const innerGridStart = verts.length / 3;
+      for (let i = 0; i <= nt; i++) {
+        const t = i / nt;
+        for (let j = 0; j <= ns; j++) {
+          const uFrac = j / ns;
+          const s = -1 + uFrac * 2;
+          const p = evalInnerHood(s, t);
+          // Preserve horizontal stripe orientation across the inner hood walls
+          const vLining = 0.06 + (1 - Math.abs(s)) * 0.38;
+          verts.push(p.x, p.y, p.z);
+          deformWeights.push(0.0);
+          uvs.push(clamp(0.06 + t * 0.88, 0.02, 0.98), clamp(vLining, 0.02, 0.48));
+        }
+      }
+      for (let i = 0; i < nt; i++) {
+        for (let j = 0; j < ns; j++) {
+          const a = innerGridStart + i * (ns + 1) + j;
+          const b = a + 1;
+          const c = a + (ns + 1);
+          const d = c + 1;
+          hoodIndices.push(a, c, b, b, c, d);
         }
       }
     } else {
       // Folded posterior hood draped strictly behind the upper back & below the front neckline/shoulders
-      // so it is never visible from the front view and renders cleanly from rear/3-4 back views.
+      // mapped to outer hood band (`v` in [0.56..0.94]) so back hood reflects true outer hood color.
+      const nyHood = 10;
+      const nxHood = 16;
       const yTopCowl = isMale ? 1.466 : 1.404;
       const yBotCowl = isMale ? 1.320 : 1.260;
       for (let i = 0; i <= nyHood; i++) {
@@ -4406,24 +4520,21 @@ export function createRealisticTopGeometry({
           const zH = czBack - (0.048 + 0.032 * foldArch) * Math.cos(s * Math.PI * 0.45);
           verts.push(xH, yH, zH);
           deformWeights.push(1.0);
-          uvs.push(clamp(0.30 + u * 0.40, 0.04, 0.96), clamp(0.84 - v * 0.14, 0.04, 0.96));
+          uvs.push(clamp(0.12 + u * 0.76, 0.04, 0.96), clamp(0.92 - v * 0.34, 0.54, 0.96));
         }
       }
-    }
-    for (let i = 0; i < nyHood; i++) {
-      for (let j = 0; j < nxHood; j++) {
-        const a = hoodStartIdx + i * (nxHood + 1) + j;
-        const b = a + 1;
-        const c = a + (nxHood + 1);
-        const d = c + 1;
-        if (effectiveHoodOn) {
-          backIndices.push(a, c, b, b, c, d);
-        } else {
+      for (let i = 0; i < nyHood; i++) {
+        for (let j = 0; j < nxHood; j++) {
+          const a = hoodStartIdx + i * (nxHood + 1) + j;
+          const b = a + 1;
+          const c = a + (nxHood + 1);
+          const d = c + 1;
           // Outward normals point strictly toward -Z (rear of avatar)
-          backIndices.push(a, b, c, b, d, c);
+          hoodIndices.push(a, b, c, b, d, c);
         }
       }
     }
+    hoodEndIdx = verts.length / 3;
   }
 
   // True 2-Piece Tailored Collar (`isCollaredShirt`, Group 3):
@@ -4681,8 +4792,9 @@ export function createRealisticTopGeometry({
     ? [...frontIndices, ...backIndices, ...tileIndices]
     : [...frontIndices, ...backIndices];
   geo.setIndex(null);
-  if (collarIndices.length > 0) {
-    allIndices = [...allIndices, ...collarIndices];
+  const detailIndices = collarIndices.length > 0 ? collarIndices : hoodIndices;
+  if (detailIndices.length > 0) {
+    allIndices = [...allIndices, ...detailIndices];
   }
   while (lapelProfiles.length < (verts.length / 3) * 4) {
     lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
@@ -4703,8 +4815,8 @@ export function createRealisticTopGeometry({
   if (tileIndices.length > 0) {
     geo.addGroup(frontIndices.length + backIndices.length, tileIndices.length, 2);
   }
-  if (collarIndices.length > 0) {
-    geo.addGroup(frontIndices.length + backIndices.length + tileIndices.length, collarIndices.length, 3);
+  if (detailIndices.length > 0) {
+    geo.addGroup(frontIndices.length + backIndices.length + tileIndices.length, detailIndices.length, 3);
   }
   geo.userData = {
     ...(geo.userData || {}),
@@ -4748,6 +4860,9 @@ export function createRealisticTopGeometry({
     collarOpen: effectiveCollarOpen,
     hasCollarButtons,
     collarVertStart,
+    hoodVertStart: hoodStartIdx,
+    hoodVertEnd: hoodEndIdx,
+    hasHoodGroup: hoodIndices.length > 0,
     isHooded: effectiveIsHooded,
     hoodOn: effectiveHoodOn,
     hasSleeves: hasAppendedSleeves,

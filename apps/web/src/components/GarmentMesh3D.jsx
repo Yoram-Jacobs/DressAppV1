@@ -299,6 +299,7 @@ function setTextureCache(key, entry) {
       oldEntry.backTexture?.dispose?.();
       oldEntry.fabricTileTexture?.dispose?.();
       oldEntry.collarTexture?.dispose?.();
+      oldEntry.hoodTexture?.dispose?.();
     }
     textureCache.delete(oldestKey);
   }
@@ -2551,6 +2552,313 @@ export function buildCollarTexture(cropCanvas, fabricTileResult = null, topUvLay
     // Barely perceptible neck-base seam shade
     ctx.fillStyle = 'rgba(15, 23, 42, 0.03)';
     ctx.fillRect(0, 125, W, 3);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts outer hood fabric RGB and inner hood lining bounds/contrast from a garment cutout RGBA buffer.
+ * Powers `buildHoodTexture` and unit tests so two-tone hoodies (e.g. navy outer hood + striped inner lining)
+ * render both surfaces faithfully without gray torso bleed.
+ */
+export function extractHoodBandColorsFromRgba(rgba, w, h, topUvLayout = null) {
+  if (!rgba || w < 16 || h < 16) return null;
+
+  const hMinX = new Int32Array(h).fill(-1);
+  const hMaxX = new Int32Array(h).fill(-1);
+  let yHoodTop = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let mn = -1;
+    let mx = -1;
+    let cnt = 0;
+    for (let x = 0; x < w; x++) {
+      if (rgba[(row + x) * 4 + 3] >= 150) {
+        if (mn < 0) mn = x;
+        mx = x;
+        cnt++;
+      }
+    }
+    if (cnt >= 4 && mn >= 0) {
+      hMinX[y] = mn;
+      hMaxX[y] = mx;
+      if (yHoodTop < 0) yHoodTop = y;
+    }
+  }
+  if (yHoodTop < 0) return null;
+
+  const vHoodTop = Number.isFinite(topUvLayout?.vHoodCollarTop) ? topUvLayout.vHoodCollarTop : 0.70;
+  const yHoodBot = Math.min(h - 1, Math.max(yHoodTop + 16, Math.round((1.0 - vHoodTop) * h)));
+  const hoodH = Math.max(12, yHoodBot - yHoodTop);
+
+  const medNum = (arr) => {
+    if (!arr.length) return 128;
+    const s = arr.slice().sort((a, b) => a - b);
+    return s[Math.floor(s.length / 2)];
+  };
+
+  // Sample outer hood crown + outer lateral hood wall flanks (excluding central opening cavity)
+  const oR = [];
+  const oG = [];
+  const oB = [];
+  const yCrown0 = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.06));
+  const yCrown1 = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.36));
+  const yFlank1 = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.85));
+
+  for (let y = yCrown0; y <= yFlank1; y++) {
+    const mn = hMinX[y];
+    const mx = hMaxX[y];
+    if (mn < 0 || mx <= mn + 4) continue;
+    const span = mx - mn;
+    const row = y * w;
+    if (y <= yCrown1) {
+      for (let x = mn + Math.floor(span * 0.14); x <= mx - Math.floor(span * 0.14); x += 2) {
+        const o = (row + x) * 4;
+        if (rgba[o + 3] >= 175) {
+          oR.push(rgba[o]);
+          oG.push(rgba[o + 1]);
+          oB.push(rgba[o + 2]);
+        }
+      }
+    } else {
+      const leftEnd = mn + Math.floor(span * 0.22);
+      const rightStart = mx - Math.floor(span * 0.22);
+      for (let x = mn + 2; x <= leftEnd; x += 2) {
+        const o = (row + x) * 4;
+        if (rgba[o + 3] >= 175) {
+          oR.push(rgba[o]);
+          oG.push(rgba[o + 1]);
+          oB.push(rgba[o + 2]);
+        }
+      }
+      for (let x = rightStart; x <= mx - 2; x += 2) {
+        const o = (row + x) * 4;
+        if (rgba[o + 3] >= 175) {
+          oR.push(rgba[o]);
+          oG.push(rgba[o + 1]);
+          oB.push(rgba[o + 2]);
+        }
+      }
+    }
+  }
+  const outerRgb = oR.length >= 6 ? [medNum(oR), medNum(oG), medNum(oB)] : null;
+
+  // Locate clean central hood-lining interior box (excluding lower 16% brand tags/drawstrings)
+  const yInStart = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.36));
+  const yInEnd = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.84));
+  const candidateRows = [];
+  for (let y = yInStart; y <= yInEnd; y++) {
+    const mn = hMinX[y];
+    const mx = hMaxX[y];
+    if (mn < 0 || mx <= mn + 8) continue;
+    const span = mx - mn;
+    const midL = mn + Math.floor(span * 0.24);
+    const midR = mx - Math.floor(span * 0.24);
+    if (midR - midL < 8) continue;
+    const row = y * w;
+    let op = 0;
+    let tot = 0;
+    let lSum = 0;
+    for (let x = midL; x <= midR; x++) {
+      tot++;
+      const o = (row + x) * 4;
+      if (rgba[o + 3] >= 175) {
+        op++;
+        lSum += 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+      }
+    }
+    if (tot >= 6 && op / tot >= 0.85) {
+      candidateRows.push({ y, x0: midL, x1: midR, meanLum: lSum / op });
+    }
+  }
+
+  let innerBox = null;
+  let innerRgb = null;
+  let innerLumaRange = 0;
+  let hasDistinctLining = false;
+
+  if (candidateRows.length >= 6) {
+    const maxW = Math.max(...candidateRows.map((r) => r.x1 - r.x0));
+    const wideRows = candidateRows.filter((r) => r.x1 - r.x0 >= maxW * 0.62);
+    if (wideRows.length >= 6) {
+      const x0 = Math.max(...wideRows.map((r) => r.x0));
+      const x1 = Math.min(...wideRows.map((r) => r.x1));
+      const y0 = wideRows[0].y;
+      const y1 = wideRows[wideRows.length - 1].y;
+      if (x1 - x0 >= 8 && y1 - y0 >= 6) {
+        innerBox = { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+        const iR = [];
+        const iG = [];
+        const iB = [];
+        let minLum = Infinity;
+        let maxLum = -Infinity;
+        for (let y = y0; y <= y1; y++) {
+          const row = y * w;
+          let rSum = 0;
+          let rCnt = 0;
+          for (let x = x0; x <= x1; x++) {
+            const o = (row + x) * 4;
+            if (rgba[o + 3] >= 175) {
+              iR.push(rgba[o]);
+              iG.push(rgba[o + 1]);
+              iB.push(rgba[o + 2]);
+              rSum += 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+              rCnt++;
+            }
+          }
+          if (rCnt > 0) {
+            const rl = rSum / rCnt;
+            if (rl < minLum) minLum = rl;
+            if (rl > maxLum) maxLum = rl;
+          }
+        }
+        if (iR.length >= 6) {
+          innerRgb = [medNum(iR), medNum(iG), medNum(iB)];
+        }
+        if (Number.isFinite(minLum) && Number.isFinite(maxLum)) {
+          innerLumaRange = maxLum - minLum;
+        }
+        const outerInnerDiff =
+          outerRgb && innerRgb
+            ? Math.hypot(outerRgb[0] - innerRgb[0], outerRgb[1] - innerRgb[1], outerRgb[2] - innerRgb[2])
+            : 0;
+        hasDistinctLining = innerLumaRange >= 32 || outerInnerDiff >= 36;
+      }
+    }
+  }
+
+  return {
+    yHoodTop,
+    yHoodBot,
+    outerRgb,
+    innerRgb,
+    innerBox,
+    innerLumaRange,
+    hasDistinctLining,
+    hMinX,
+    hMaxX,
+  };
+}
+
+/**
+ * Builds a dedicated 256 x 256 dual-band hood texture atlas for hooded tops & outerwear:
+ *   - Top half (WebGL v in [0.50 .. 1.00]): Outer hood crown & wall fabric
+ *   - Bottom half (WebGL v in [0.00 .. 0.50]): Inner hood lining (e.g. striped grey/navy interior)
+ */
+export function buildHoodTexture(cropCanvas, fabricTileResult = null, topUvLayout = null, dominantColor = '#CBD5E1') {
+  if (!cropCanvas || typeof document === 'undefined') return null;
+  try {
+    const srcW = cropCanvas.width;
+    const srcH = cropCanvas.height;
+    if (srcW < 16 || srcH < 16) return null;
+    const sctx = cropCanvas.getContext('2d', { willReadFrequently: true });
+    if (!sctx) return null;
+    const rgba = sctx.getImageData(0, 0, srcW, srcH).data;
+    const info = extractHoodBandColorsFromRgba(rgba, srcW, srcH, topUvLayout);
+    if (!info) return null;
+
+    const hexToRgb = (hex) => {
+      const clean = String(hex || '#CBD5E1').replace('#', '').trim();
+      if (clean.length !== 6) return [180, 185, 195];
+      return [
+        parseInt(clean.slice(0, 2), 16) || 180,
+        parseInt(clean.slice(2, 4), 16) || 185,
+        parseInt(clean.slice(4, 6), 16) || 195,
+      ];
+    };
+    const baseRgb =
+      info.outerRgb ||
+      topUvLayout?.torsoRgb ||
+      fabricTileResult?.meta?.meanRgb ||
+      hexToRgb(dominantColor);
+
+    const S = 256;
+    const HALF = 128;
+    const c = document.createElement('canvas');
+    c.width = S;
+    c.height = S;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+
+    // 1. Top Half (y = 0..127 -> v in [0.50..1.00]): Outer Hood Shell
+    ctx.fillStyle = `rgb(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]})`;
+    ctx.fillRect(0, 0, S, HALF);
+
+    // Preserve real crown knit/pattern weave when a uniform opaque outer crown patch exists
+    const hoodH = Math.max(12, info.yHoodBot - info.yHoodTop);
+    const crY0 = Math.min(info.yHoodBot, info.yHoodTop + Math.floor(hoodH * 0.08));
+    const crY1 = Math.min(info.yHoodBot, info.yHoodTop + Math.floor(hoodH * 0.34));
+    let crL = 0;
+    let crR = srcW - 1;
+    let validCrRows = 0;
+    for (let y = crY0; y <= crY1; y++) {
+      const mn = info.hMinX[y];
+      const mx = info.hMaxX[y];
+      if (mn < 0 || mx <= mn + 8) continue;
+      const span = mx - mn;
+      const rowL = mn + Math.floor(span * 0.24);
+      const rowR = mx - Math.floor(span * 0.24);
+      let nearOuter = 0;
+      let total = 0;
+      for (let x = rowL; x <= rowR; x++) {
+        const o = (y * srcW + x) * 4;
+        if (rgba[o + 3] >= 175) {
+          total++;
+          const d = Math.hypot(rgba[o] - baseRgb[0], rgba[o + 1] - baseRgb[1], rgba[o + 2] - baseRgb[2]);
+          if (d < 48) nearOuter++;
+        }
+      }
+      if (total >= 6 && nearOuter / total >= 0.82) {
+        if (validCrRows === 0) {
+          crL = rowL;
+          crR = rowR;
+        } else {
+          crL = Math.max(crL, rowL);
+          crR = Math.min(crR, rowR);
+        }
+        validCrRows++;
+      }
+    }
+    if (validCrRows >= 6 && crR - crL >= 10) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, S, HALF);
+      ctx.clip();
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(cropCanvas, crL, crY0, crR - crL + 1, crY1 - crY0 + 1, 0, 0, S, HALF);
+      ctx.restore();
+    }
+
+    // 2. Bottom Half (y = 128..255 -> v in [0.00..0.50]): Inner Hood Lining
+    const shadeRgb = [
+      Math.max(0, Math.round(baseRgb[0] * 0.86)),
+      Math.max(0, Math.round(baseRgb[1] * 0.86)),
+      Math.max(0, Math.round(baseRgb[2] * 0.86)),
+    ];
+    ctx.fillStyle = `rgb(${shadeRgb[0]}, ${shadeRgb[1]}, ${shadeRgb[2]})`;
+    ctx.fillRect(0, HALF, S, HALF);
+
+    if (info.innerBox && info.innerBox.w >= 8 && info.innerBox.h >= 6) {
+      const b = info.innerBox;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, HALF, S, HALF);
+      ctx.clip();
+      ctx.drawImage(cropCanvas, b.x0, b.y0, b.w, b.h, 0, HALF, S, HALF);
+      ctx.restore();
+    }
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -6865,6 +7173,15 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   } catch {
     collarTexture = null;
   }
+  let hoodTexture = null;
+  try {
+    const slotLower = String(backSynthOptions?.rawSlot || '').toLowerCase();
+    if (slotLower === 'top' || slotLower === 'outerwear' || topUvLayout?.hasProtrudingHood) {
+      hoodTexture = buildHoodTexture(cropCanvas, fabricTileResult, topUvLayout, dominantColor);
+    }
+  } catch {
+    hoodTexture = null;
+  }
 
   // Back sheet texture: synthesize FIRST from the pristine un-padded cropCanvas
   // so margins are genuinely transparent and flank analysis never samples filled margin bands!
@@ -6970,6 +7287,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     fabricTileTexture,
     fabricTileMeta,
     collarTexture,
+    hoodTexture,
     dominantColor,
     hasSleeves,
     aspect,
@@ -7016,6 +7334,7 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   fabricTileTexture: null,
   fabricTileMeta: null,
   collarTexture: null,
+  hoodTexture: null,
   backSource: null,
   sideProfile: null,
   sideShoeImgData: null,
@@ -7046,6 +7365,7 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
       return {
         ...cached,
         backTexture: cached.backTexture || null,
+        hoodTexture: cached.hoodTexture || null,
         headwearAtlasTexture: null,
         multiViewBeltStrapTexture: null,
         backSource: 'front-aligned',
@@ -9583,6 +9903,7 @@ export function GarmentMeshCore({
     fabricTileTexture = null,
     fabricTileMeta = null,
     collarTexture = null,
+    hoodTexture = null,
     backSource = null,
     sideProfile = null,
     ready: textureReady = false,
@@ -10339,7 +10660,9 @@ export function GarmentMeshCore({
       color: resolvedFabricTileMap ? '#FFFFFF' : fallbackCol,
       map: resolvedFabricTileMap,
     });
-    const resolvedCollarMap = collarTexture || resolvedFabricTileMap;
+    const resolvedCollarMap = itemIsHooded
+      ? (hoodTexture || resolvedBackMap || resolvedFabricTileMap)
+      : (collarTexture || resolvedFabricTileMap);
     const collarMat = new THREE.MeshStandardMaterial({
       ...baseProps,
       color: resolvedCollarMap ? '#FFFFFF' : fallbackCol,
@@ -10347,16 +10670,20 @@ export function GarmentMeshCore({
     });
     if (hasActiveCollarShader) {
       attachCollarLapelShader(frontMat, collarLapelConfig);
-      attachCollarLapelShader(collarMat, collarLapelConfig);
+      if (!itemIsHooded) {
+        attachCollarLapelShader(collarMat, collarLapelConfig);
+      }
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
+  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;
     updateCollarLapelUniforms(fallbackMaterials[0], collarLapelConfig);
-    updateCollarLapelUniforms(fallbackMaterials[3], collarLapelConfig);
-  }, [fallbackMaterials, hasActiveCollarShader, collarLapelConfig]);
+    if (!itemIsHooded) {
+      updateCollarLapelUniforms(fallbackMaterials[3], collarLapelConfig);
+    }
+  }, [fallbackMaterials, hasActiveCollarShader, collarLapelConfig, itemIsHooded]);
 
   useEffect(() => {
     return () => {

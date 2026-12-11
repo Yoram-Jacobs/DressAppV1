@@ -91,14 +91,25 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
       continue;
     }
 
-    // 0b. Hood-On hair retraction: tuck crown, rear, and temporal hair inside the hood opening
-    // without disturbing non-hair head/face skin meshes.
+    // 0b. Hood-On hair retraction: preserve visible front forehead/temple hairline inside the
+    // hood opening while gently tucking only high crown, wide outer sides, and rear occiput
+    // hair so hair never pokes through the hood fabric without making the avatar bald.
     if (hasHoodOn && isHairMesh) {
-      if (z < (isMale ? 0.142 : 0.138) || y > (isMale ? 1.705 : 1.605) || absX > 0.072) {
-        const skullCy = isMale ? 1.69 : 1.59;
-        arr[idx] = x * 0.76;
-        arr[idx + 1] = y > skullCy ? skullCy + (y - skullCy) * 0.74 : y;
-        arr[idx + 2] = 0.042 + (z - 0.042) * 0.76;
+      const crownTopY = isMale ? 1.772 : 1.672;
+      const occiputMaxZ = isMale ? 0.018 : 0.038;
+      const sideMaxX = 0.082;
+      const skullCy = isMale ? 1.69 : 1.59;
+      const isFrontHairline = z >= occiputMaxZ && y <= crownTopY && absX <= sideMaxX;
+      if (!isFrontHairline) {
+        if (absX > sideMaxX) {
+          arr[idx] = x * 0.76;
+        }
+        if (y > crownTopY) {
+          arr[idx + 1] = skullCy + (y - skullCy) * 0.74;
+        }
+        if (z < occiputMaxZ) {
+          arr[idx + 2] = 0.042 + (z - 0.042) * 0.76;
+        }
       }
       continue;
     }
@@ -408,7 +419,7 @@ export default function AvatarMesh3D({
       ? Object.fromEntries(
           Object.entries(morphInfluences).map(([k, v]) => [
             k,
-            k.startsWith('hair_') ? Math.min(Number(v) || 0, 0.18) : v,
+            k.startsWith('hair_') ? Math.min(Number(v) || 0, 0.35) : v,
           ])
         )
       : morphInfluences;

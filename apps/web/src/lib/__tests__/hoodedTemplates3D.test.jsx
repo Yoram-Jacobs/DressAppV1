@@ -115,7 +115,7 @@ jest.mock('@react-three/drei', () => ({
 }));
 
 import DressingRoom3D from '@/components/DressingRoom3D';
-import { extractTopPhotoUvLayout } from '@/components/GarmentMesh3D';
+import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba } from '@/components/GarmentMesh3D';
 import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
 import * as catalog from '@/lib/garmentTemplatesCatalog';
 import * as templates from '@/lib/garmentTemplates';
@@ -204,6 +204,8 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
           0.0, 1.80, 0.042,
           0.09, 1.66, 0.05,
           0.0, 1.66, -0.05,
+          0.0, 1.74, 0.095,
+          0.055, 1.72, 0.085,
         ]),
         3
       )
@@ -213,6 +215,13 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     expect(hp[1]).toBeLessThan(1.80);
     expect(hp[3]).toBeCloseTo(0.09 * 0.76, 4);
     expect(hp[8]).toBeGreaterThan(-0.05);
+    // Front forehead & temple hairline stay untouched so avatar never looks bald
+    expect(hp[9]).toBeCloseTo(0.0, 5);
+    expect(hp[10]).toBeCloseTo(1.74, 5);
+    expect(hp[11]).toBeCloseTo(0.095, 5);
+    expect(hp[12]).toBeCloseTo(0.055, 5);
+    expect(hp[13]).toBeCloseTo(1.72, 5);
+    expect(hp[14]).toBeCloseTo(0.085, 5);
 
     const skinGeo = new THREE.BufferGeometry();
     skinGeo.setAttribute(
@@ -446,5 +455,97 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     expect(layout).not.toBeNull();
     expect(layout.hasProtrudingHood).toBe(true);
     expect(layout.vHoodCollarTop).toBeLessThanOrEqual(0.72);
+  });
+
+  test('extractHoodBandColorsFromRgba separates navy outer hood crown from striped inner hood lining on grey hoodies', () => {
+    const W = 140;
+    const H = 180;
+    const rgba = new Uint8ClampedArray(W * H * 4);
+    const setPx = (x, y, r, g, b) => {
+      if (x < 0 || x >= W || y < 0 || y >= H) return;
+      const o = (y * W + x) * 4;
+      rgba[o] = r;
+      rgba[o + 1] = g;
+      rgba[o + 2] = b;
+      rgba[o + 3] = 255;
+    };
+
+    for (let y = 8; y < 172; y++) {
+      const v = y / H;
+      if (v < 0.30) {
+        const x0 = Math.round(W * 0.34);
+        const x1 = Math.round(W * 0.66);
+        for (let x = x0; x <= x1; x++) {
+          const isOuterWall = v < 0.14 || x < x0 + Math.round((x1 - x0) * 0.20) || x > x1 - Math.round((x1 - x0) * 0.20);
+          if (isOuterWall) {
+            setPx(x, y, 40, 44, 58); // Dark navy outer hood
+          } else {
+            const isStripe = (y % 6) < 3;
+            setPx(x, y, isStripe ? 42 : 205, isStripe ? 46 : 208, isStripe ? 60 : 212);
+          }
+        }
+      } else {
+        const x0 = Math.round(W * 0.20);
+        const x1 = Math.round(W * 0.80);
+        for (let x = x0; x <= x1; x++) {
+          setPx(x, y, 212, 214, 216); // Light grey hoodie torso
+        }
+      }
+    }
+
+    const hoodBands = extractHoodBandColorsFromRgba(rgba, W, H, { vHoodCollarTop: 0.70 });
+    expect(hoodBands).not.toBeNull();
+    expect(hoodBands.outerRgb).not.toBeNull();
+    const outerLum = 0.299 * hoodBands.outerRgb[0] + 0.587 * hoodBands.outerRgb[1] + 0.114 * hoodBands.outerRgb[2];
+    expect(outerLum).toBeLessThan(80);
+    expect(hoodBands.hasDistinctLining).toBe(true);
+    expect(hoodBands.innerLumaRange).toBeGreaterThanOrEqual(50);
+  });
+
+  test('Hood-On builds natural double-walled rounded hood in Group 3 with outer/inner UVs and rounded front brow', () => {
+    for (const isMale of [false, true]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: true,
+        hoodMode: 'on',
+        garmentText: 'Grey and Navy Zip Hoodie',
+      });
+
+      expect(geo.userData.hasHoodGroup).toBe(true);
+      const hoodGroup = geo.groups.find((g) => g.materialIndex === 3);
+      expect(hoodGroup).toBeDefined();
+      expect(hoodGroup.count).toBeGreaterThan(0);
+
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      const idx = geo.index.array;
+      let hasOuterBandUv = false;
+      let hasLiningBandUv = false;
+      let browCenterMaxZ = -Infinity;
+      let hoodMaxZ = -Infinity;
+
+      for (let i = hoodGroup.start; i < hoodGroup.start + hoodGroup.count; i++) {
+        const vi = idx[i];
+        const x = pos.getX(vi);
+        const y = pos.getY(vi);
+        const z = pos.getZ(vi);
+        const uvY = uv.getY(vi);
+        if (uvY >= 0.52) hasOuterBandUv = true;
+        if (uvY <= 0.48) hasLiningBandUv = true;
+        if (z > hoodMaxZ) hoodMaxZ = z;
+        if (Math.abs(x) < 0.025 && y > (isMale ? 1.79 : 1.69) && z > browCenterMaxZ) {
+          browCenterMaxZ = z;
+        }
+      }
+
+      expect(hasOuterBandUv).toBe(true);
+      expect(hasLiningBandUv).toBe(true);
+      expect(browCenterMaxZ).toBeGreaterThanOrEqual(isMale ? 0.105 : 0.120);
+      expect(hoodMaxZ).toBeLessThan(isMale ? 0.172 : 0.160);
+      expect(geo.boundingBox.max.y).toBeLessThan(isMale ? 1.845 : 1.745);
+    }
   });
 });
