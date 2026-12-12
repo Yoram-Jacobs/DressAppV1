@@ -138,7 +138,7 @@ _LABEL_MAP: dict[str, str | None] = {
     "unlabelled": None,
     "shirt, blouse": "top",
     "top, t-shirt, sweatshirt": "top",
-    "sweater": "top",
+    "sweater": "outerwear",
     "cardigan": "outerwear",
     "jacket": "outerwear",
     "vest": "top",

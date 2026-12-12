@@ -125,7 +125,6 @@ const DRESS_CODE_OPTIONS = [
   "business",
   "formal",
   "athletic",
-  "loungewear",
   "traditional",
 ];
 const GENDER_OPTIONS = ["men", "women", "unisex", "kids"];

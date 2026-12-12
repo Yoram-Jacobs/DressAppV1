@@ -44,7 +44,7 @@ GarmentGender = Literal["men", "women", "unisex", "kids"]
 GarmentFit = Literal["slim", "regular", "loose", "oversized", "flared"]
 MarketplaceIntent = Literal["own", "for_sale", "donate", "swap", "rent"]
 DressCode = Literal[
-    "casual", "smart-casual", "business", "formal", "athletic", "loungewear", "traditional"
+    "casual", "smart-casual", "business", "formal", "athletic", "traditional"
 ]
 
 

@@ -3106,7 +3106,7 @@ def test_validation_multilingual_support_across_all_languages():
     assert _normalise_dress_code("sportlich") == "athletic"
     assert _normalise_dress_code("деловой") == "business"
     assert _normalise_dress_code("商务休闲") == "smart-casual"
-    assert _normalise_dress_code("ルームウェア") == "loungewear"
+    assert _normalise_dress_code("ルームウェア") == "casual"
 
     # 3. Pattern aliases in 13 languages
     cases = [
@@ -3666,7 +3666,7 @@ def test_hoodie_subcategory_never_identified_as_tshirt():
         "tags": ["hoodie", "streetwear"],
     }
     coerced = _coerce_enums(raw, "women")
-    assert coerced["category"] == "Top"
+    assert coerced["category"] == "Outerwear"
     assert coerced["sub_category"] == "Hoodie"
     assert coerced["item_type"] == "Hoodie"
 
@@ -3677,7 +3677,7 @@ def test_hoodie_subcategory_never_identified_as_tshirt():
         is_single_item=True,
         language="en",
     )
-    assert enforced["category"] == "Top"
+    assert enforced["category"] == "Outerwear"
     assert enforced["sub_category"] == "Hoodie"
     assert enforced["item_type"] == "Hoodie"
 

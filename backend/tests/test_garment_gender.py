@@ -315,9 +315,9 @@ def test_dress_code_inference():
     gym_tank = {"category": "Top", "sub_category": "tank top", "item_type": "athletic_tank"}
     assert _coerce_enums(gym_tank)["dress_code"] == "athletic"
 
-    # Pajamas -> loungewear
+    # Pajamas -> casual (there is no 'loungewear' dress code)
     pajamas = {"category": "Bottom", "sub_category": "Pants", "item_type": "Silk Pajama Pants"}
-    assert _coerce_enums(pajamas)["dress_code"] == "loungewear"
+    assert _coerce_enums(pajamas)["dress_code"] == "casual"
 
     # Tuxedo -> formal
     tux = {"category": "Outerwear", "sub_category": "Jacket", "item_type": "Black Tie Tuxedo"}

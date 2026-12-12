@@ -128,7 +128,7 @@ const DRESS_CODE_OPTIONS = [
   'business',
   'formal',
   'athletic',
-  'loungewear',
+  'traditional',
 ];
 const GENDER_OPTIONS = ['men', 'women', 'unisex', 'kids'];
 const SEASON_OPTIONS = ['spring', 'summer', 'fall', 'winter', 'all'];

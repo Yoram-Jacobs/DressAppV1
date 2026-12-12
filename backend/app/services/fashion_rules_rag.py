@@ -164,15 +164,81 @@ _MEN_TOPIC_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
 )
 
 
+_CJK_NO_SPACE_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f\uac00-\ud7af]")
+_HEBREW_RE = re.compile(r"[\u0590-\u05ff]")
+_ARABIC_RE = re.compile(r"[\u0600-\u06ff]")
+
+# Multilingual mourning / funeral / condolence lexicon across all 13 DressApp languages
+# (EN, HE, AR, ES, FR, DE, IT, PT, NL, RU, ZH, JA, HI).
+# Avoids ambiguous everyday Hebrew words like bare 'אבל' ('but') or 'משמר השבעה' (town name).
+MOURNING_FUNERAL_TERMS_13L: tuple[str, ...] = (
+    # EN
+    "shiva", "sitting shiva", "mourning", "funeral", "condolence", "condolences", "bereavement", "memorial service", "eulogy",
+    # HE (explicit mourning phrases; never bare 'אבל' or place name 'משמר השבעה')
+    "ניחום אבלים", "בית אבלים", "אבלים", "יושב שבעה", "יושבת שבעה", "יושבים שבעה",
+    "ביקור שבעה", "לביקור שבעה", "לשבעה", "בשבעה", "לבוש שבעה", "בגדי שבעה",
+    "לוויה", "הלוויה", "אזכרה", "יום אבל", "ימי אבל", "טקס אבל", "בגדי אבל", "לבוש אבל",
+    # AR
+    "عزاء", "جنازة", "مأتم", "تشييع", "حداد", "واجب العزاء", "بيت عزاء", "تعزية",
+    # ES
+    "entierro", "sepelio", "velorio", "velatorio", "duelo", "luto", "pésame", "condolencias",
+    # FR
+    "funérailles", "obsèques", "enterrement", "deuil", "condoléances", "veillée funèbre",
+    # DE
+    "beerdigung", "begräbnis", "trauerfeier", "trauer", "trauerkleidung", "beileid", "kondolenz",
+    # IT
+    "funerale", "esequie", "lutto", "cordoglio", "condoglianze", "camera ardente",
+    # PT
+    "velório", "enterro", "sepultamento", "pêsames", "condolências",
+    # NL
+    "begrafenis", "uitvaart", "crematie", "rouw", "rouwkleding", "condoleance", "gecondoleerd",
+    # RU
+    "похороны", "траур", "панихида", "прощание", "соболезнования", "поминки",
+    # ZH
+    "葬礼", "丧礼", "追悼会", "吊唁", "守丧", "丧服", "殡仪馆",
+    # JA
+    "お葬式", "葬儀", "告別式", "お通夜", "通夜", "法事", "喪服", "弔問",
+    # HI
+    "अंतिम संस्कार", "अंत्येष्टि", "शोक सभा", "श्रद्धांजलि", "मातम", "जनाज़ा",
+)
+
+
 def _has_keyword(text: str, keywords: tuple[str, ...]) -> bool:
-    """Match keywords with word-boundary safety for ASCII terms."""
+    """Match keywords with Unicode word-boundary safety across all 13 DressApp languages."""
+    if not text:
+        return False
+    t = text.lower()
     for kw in keywords:
-        if kw.isascii():
-            if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", text):
+        k = kw.lower().strip()
+        if not k:
+            continue
+        if _CJK_NO_SPACE_RE.search(k):
+            if k in t:
                 return True
-        elif kw in text:
+            continue
+        esc = re.escape(k)
+        # Allow standard single-letter Hebrew/Arabic proclitic prepositions on unambiguous >=4-char nouns
+        if _HEBREW_RE.search(k) and " " not in k and len(k) >= 4:
+            pat = rf"(?<!\w)(?:[בלהמכ]|ו[בלהמכ])?{esc}(?!\w)"
+        elif _ARABIC_RE.search(k) and " " not in k and len(k) >= 3:
+            pat = rf"(?<!\w)(?:ال|بال|لل|وال|فال)?{esc}(?!\w)"
+        else:
+            pat = rf"(?<!\w){esc}(?!\w)"
+        if re.search(pat, t, flags=re.UNICODE):
             return True
     return False
+
+
+def is_mourning_or_funeral_context(text: str | None) -> bool:
+    """Return True when text indicates mourning, Shiva, funeral, or condolence across all 13 languages."""
+    if not text:
+        return False
+    t = text.lower().strip()
+    if t == "שבעה":
+        return True
+    # Scrub Israeli town name 'משמר השבעה' (Mishmar HaShiva) so it never false-triggers mourning rules
+    t_clean = t.replace("משמר השבעה", " ").replace("באר שבע", " ")
+    return _has_keyword(t_clean, MOURNING_FUNERAL_TERMS_13L)
 
 
 def _extract_user_profile_signals(
@@ -345,121 +411,149 @@ def retrieve_fashion_axioms(
     # 1. Hard Cultural & Modesty Constraints (Highest Priority = 10)
     # -------------------------------------------------------------
     modesty_level = str(user_profile.get("modesty_level") or "").lower().strip()
-    if modesty_level in ("conservative", "orthodox", "high", "modest") or any(w in text_corpus for w in ("tzniut", "צניעות", "חרדי", "דתי", "modest")):
+    if modesty_level in ("conservative", "orthodox", "high", "modest") or _has_keyword(
+        text_corpus,
+        (
+            "tzniut", "modest", "modesty", "צניעות", "לבוש צנוע", "חרדי", "חרדית", "דתי", "דתייה",
+            "محجبة", "محتشم", "لباس محتشم", "recatado", "modesto", "tenue modeste", "bescheiden",
+            "abbigliamento sobrio", "скромная одежда", "保守穿搭", "控えめな服装", "शालीन पहनावा",
+        ),
+    ):
         add_rule("rule_cultural_modesty_conservative")
         add_rule("rule_cultural_jewish_tzniut")
 
-    # Jewish Shiva & Mourning
-    if any(w in text_corpus for w in ("shiva", "שבעה", "אבל", "אבלים", "לוויה", "הלוויה", "ניחום", "mourning", "funeral", "condolence", "condolences", "bereavement", "عزاء")):
-        if any(w in text_corpus for w in ("chinese funeral", "japanese funeral", "korean funeral", "葬礼", "お葬式", "告別式", "장례식")):
+    # Mourning, Shiva & Funerals (All 13 DressApp languages)
+    if is_mourning_or_funeral_context(text_corpus):
+        if _has_keyword(text_corpus, ("chinese funeral", "japanese funeral", "korean funeral", "葬礼", "丧礼", "お葬式", "葬儀", "告別式", "お通夜", "장례식")):
             add_rule("rule_cultural_east_asian_funeral")
-        elif any(w in text_corpus for w in ("hindu funeral", "antyeshti", "cremation", "अंतिम_संस्कार", "अंतिम संस्कार", "shraddh")):
+        elif _has_keyword(text_corpus, ("hindu funeral", "antyeshti", "cremation", "अंतिम_संस्कार", "अंतिम संस्कार", "अंत्येष्टि", "shraddh")):
             add_rule("rule_cultural_hindu_antyeshti")
         else:
             add_rule("rule_cultural_mourning_shiva")
 
     # Hindu Funerals (Antyeshti)
-    if any(w in text_corpus for w in ("antyeshti", "अंतिम_संस्कार", "अंतिम संस्कार", "hindu funeral", "cremation")):
+    if _has_keyword(text_corpus, ("antyeshti", "अंतिम_संस्कार", "अंतिम संस्कार", "अंत्येष्टि", "hindu funeral", "cremation")):
         add_rule("rule_cultural_hindu_antyeshti")
 
     # Hindu Weddings & Diwali
-    if any(w in text_corpus for w in ("hindu wedding", "vivaha", "विवाह", "sangeet", "baraat", "diwali", "दिवाली", "shaadi")):
+    if _has_keyword(text_corpus, ("hindu wedding", "vivaha", "विवाह", "sangeet", "baraat", "diwali", "दिवाली", "shaadi", "शादी")):
         add_rule("rule_cultural_hindu_vivaha")
 
-    # Islamic Friday Prayer & Mosque
-    if any(w in text_corpus for w in (
+    # Islamic Friday Prayer & Mosque (All 13 languages)
+    if _has_keyword(text_corpus, (
         "jumuah", "mosque", "masjid", "friday prayer", "islamic prayer", "salah", "salat", "namaz", "ramadan",
         "جمعة", "مسجد", "صلاة الجمعة", "صلاة", "رمضان",
         "מסגד", "תפילת יום שישי", "תפילה במסגד", "רמדאן", "ג'ומעה",
         "mezquita", "mosquée", "moschee", "moschea", "mesquita", "moskee",
-        "мечеть", "пятничная молитва", "清真寺", "主麻", "モスク", "金曜礼拝", "मस्जिद", "नमाज़"
+        "мечеть", "пятничная молитва", "рамадан", "清真寺", "主麻", "斋月", "モスク", "金曜礼拝", "ラマダン", "मस्जिद", "नमाज़", "रमज़ान"
     )):
         add_rule("rule_cultural_islamic_jumuah")
 
-    # Jewish Shabbat & Holidays
-    if any(w in text_corpus for w in ("shabbat", "shabbos", "שבת", "yom tov", "חג", "קידוש", "פסח", "ראש השנה", "סוכות")):
+    # Jewish Shabbat & Holidays (word-boundary safe: never matches 'חג' inside 'חגורה' belt!)
+    if _has_keyword(text_corpus, (
+        "shabbat", "shabbos", "שבת", "ערב שבת", "yom tov", "יום טוב", "ערב חג", "ארוחת חג",
+        "קידוש", "פסח", "ראש השנה", "סוכות", "שבועות",
+        "sabbat", "chabbat", "שבת שלום", "шаббат", "安息日", "シャバット", "शब्बात"
+    )):
         add_rule("rule_cultural_jewish_shabbat")
 
     # East Asian Funerals
-    if any(w in text_corpus for w in ("chinese funeral", "japanese funeral", "korean funeral", "葬礼", "お葬式", "告別式", "장례식")):
+    if _has_keyword(text_corpus, ("chinese funeral", "japanese funeral", "korean funeral", "葬礼", "丧礼", "お葬式", "葬儀", "告別式", "お通夜", "장례식")):
         add_rule("rule_cultural_east_asian_funeral")
 
     # East Asian Weddings
-    if any(w in text_corpus for w in ("chinese wedding", "japanese wedding", "korean wedding", "婚礼", "喜酒", "結婚式", "결혼식")):
+    if _has_keyword(text_corpus, ("chinese wedding", "japanese wedding", "korean wedding", "婚礼", "喜酒", "結婚式", "披露宴", "결혼식")):
         add_rule("rule_cultural_east_asian_wedding")
 
-    # Western Ceremonies & Weddings
-    if any(w in text_corpus for w in ("wedding", "חתונה", "ceremony", "sacred")) and not any(w in text_corpus for w in ("hindu wedding", "chinese wedding", "japanese wedding", "korean wedding", "vivaha", "婚礼")):
+    # Western Ceremonies & Weddings (All 13 languages)
+    if _has_keyword(text_corpus, (
+        "wedding", "חתונה", "חופה", "זفاف", "عرس", "boda", "mariage", "hochzeit", "matrimonio",
+        "casamento", "bruiloft", "huwelijk", "свадьба", "ceremony", "sacred",
+    )) and not _has_keyword(text_corpus, ("hindu wedding", "chinese wedding", "japanese wedding", "korean wedding", "vivaha", "婚礼", "結婚式", "결혼식")):
         add_rule("rule_cultural_ceremony_etiquette")
 
-    # Black Tie & Formal Galas
-    if any(w in text_corpus for w in ("black tie", "black-tie", "gala", "opera", "tuxedo", "טוקסידו", "ערב חגיגי", "charity ball", "white tie")) and not any(
-        opt in text_corpus for opt in ("black tie optional", "creative black tie")
+    # Black Tie & Formal Galas (All 13 languages)
+    if _has_keyword(text_corpus, (
+        "black tie", "black-tie", "gala", "opera", "tuxedo", "טוקסידו", "ערב חגיגי", "גאלה",
+        "charity ball", "white tie", "חליפת ערב", "بدلة سهرة", "حفل غالا", "etiqueta", "esmoquin",
+        "tenue de gala", "abendgala", "serata di gala", "гала", "смокинг", "晚宴", "黑领结", "ガラ", "タキシード", "गाला"
+    )) and not _has_keyword(
+        text_corpus, ("black tie optional", "creative black tie")
     ):
         add_rule("rule_cultural_western_black_tie")
 
-    # Christian Church, Mass & Holy Land Sanctuaries
-    if any(w in text_corpus for w in (
+    # Christian Church, Mass & Holy Land Sanctuaries (All 13 languages; word-boundary safe against 'massage'/'massive')
+    if _has_keyword(text_corpus, (
         "church", "mass", "bethlehem", "cathedral", "vatican", "basilica",
         "sunday mass", "midnight mass", "holy sepulchre", "nativity",
         "כנסייה", "כנסיית", "מיסה", "בית לחם", "כנסיית המולד", "כנסיית הקבר",
-        "كنيسة", "قداس", "بيت لحم"
+        "كنيسة", "قداس", "بيت لحم",
+        "iglesia", "misa", "catedral", "église", "messe", "cathédrale",
+        "kirche", "gottesdienst", "kathedrale", "chiesa", "messa", "cattedrale",
+        "igreja", "missa", "kerk", "kerkbezoek", "церковь", "собор", "богослужение",
+        "教堂", "弥撒", "教会", "ミサ", "चर्च", "गिरजाघर"
     )):
         add_rule("rule_cultural_christian_church_mass")
 
     # Vatican & Papal Audience Protocol
-    if any(w in text_corpus for w in (
+    if _has_keyword(text_corpus, (
         "vatican", "papal", "pope", "holy see", "mantilla", "privilege du blanc", "apostolic palace",
-        "וותיקן", "פגישה עם האפיפיור", "האפיפיור", "الفاتيكان", "لقاء البابا", "vaticano", "audiencia papal"
+        "וותיקן", "פגישה עם האפיפיור", "האפיפיור", "الفاتيكان", "لقاء البابا", "vaticano", "audiencia papal",
+        "vatikan", "ватикан", "梵蒂冈", "バチカン", "वेटिकन"
     )):
         add_rule("rule_cultural_vatican_papal_audience")
 
     # Eastern Orthodox & Coptic Sanctuary
-    if any(w in text_corpus for w in (
+    if _has_keyword(text_corpus, (
         "eastern orthodox", "orthodox church", "coptic", "greek orthodox", "russian orthodox", "monastery", "mount athos",
-        "קופטית", "אורתודוקסית", "כנסייה אורתודוקסית", "מנזר", "كنيسة أرثوذكسية", "قبطية", "دير"
+        "קופטית", "כנסייה אורתודוקסית", "מנזר", "كنيسة أرثوذكسية", "قبطية", "دير",
+        "православный храм", "монастырь"
     )):
         add_rule("rule_cultural_christian_eastern_orthodox")
 
-    # Western White Tie Protocol
-    if any(w in text_corpus for w in (
+    # Western White Tie Protocol (word-boundary safe against 'fraction')
+    if _has_keyword(text_corpus, (
         "white tie", "white-tie", "cravate blanche", "tailcoat", "state banquet", "nobel prize",
-        "וויט טאי", "עניבה לבנה", "סעודת מדינה", "ربطة عنق بيضاء", "frac"
+        "וויט טאי", "עניבה לבנה", "סעודת מדינה", "ربطة عنق بيضاء", "frac", "frack", "фрак"
     )):
         add_rule("rule_cultural_western_white_tie")
 
-    # Synagogue & Kotel Prayer Etiquette
-    if any(w in text_corpus for w in (
+    # Synagogue & Kotel Prayer Etiquette (All 13 languages)
+    if _has_keyword(text_corpus, (
         "synagogue", "beit knesset", "shul", "kotel", "western wall", "tallit", "kippah",
-        "בית כנסת", "כותל", "תפילה", "שחרית", "מנחה", "ערבית", "כיפה", "טלית", "كنيس"
+        "בית כנסת", "כותל", "תפילה בבית כנסת", "שחרית", "מנחה", "ערבית", "כיפה", "טלית", "كنيس",
+        "sinagoga", "synagoge", "синагога", "犹太教堂", "シナゴーグ", "सिनागॉग"
     )):
         add_rule("rule_cultural_jewish_synagogue_prayer")
 
     # Brit Milah & Jewish Simchas
-    if any(w in text_corpus for w in (
-        "brit milah", "bris", "simchat bat", "pidyon haben", "baby naming",
-        "ברית מילה", "ברית", "שמחת בת", "פדיון הבן", "שמחה משפחתית"
+    if _has_keyword(text_corpus, (
+        "brit milah", "bris", "simchat bat", "pidyon haben", "baby naming", "bar mitzvah", "bat mitzvah",
+        "ברית מילה", "לברית", "שמחת בת", "פדיון הבן", "בר מצווה", "בת מצווה", "שמחה משפחתית"
     )):
         add_rule("rule_cultural_jewish_brit_milah_simcha")
 
     # Tisha B'Av & Yom Kippur Non-Leather Fast
-    if any(w in text_corpus for w in (
+    if _has_keyword(text_corpus, (
         "tisha b'av", "tisha bav", "yom kippur", "neilat hasandal",
-        "תשעה באב", "יום כיפור", "צום", "איסור נעילת הסנדל", "נעלי בד"
+        "תשעה באב", "יום כיפור", "יום הכיפורים", "איסור נעילת הסנדל", "נעלי בד",
+        "йом кипур", "赎罪日", "ヨム・キプール", "योम किप्पुर"
     )):
         add_rule("rule_cultural_jewish_tisha_bav_fast")
 
     # Islamic Hajj & Umrah Pilgrimage (Ihram)
-    if any(w in text_corpus for w in (
+    if _has_keyword(text_corpus, (
         "ihram", "hajj", "umrah", "makkah", "pilgrimage", "tawaf",
-        "حج", "عمرة", "إحرام", "مكة المكرمة", "المسجد الحرام", "איחראם", "חאג'", "עומרה"
+        "حج", "عمرة", "إحرام", "مكة المكرمة", "المسجد الحرام", "איחראם", "חאג'", "עומרה",
+        "хадж", "умра", "朝觐", "ハッジ", "हज", "उमराह"
     )):
         add_rule("rule_cultural_islamic_hajj_umrah_ihram")
 
-    # Islamic Eid al-Fitr & Eid al-Adha
-    if any(w in text_corpus for w in (
+    # Islamic Eid al-Fitr & Eid al-Adha (word-boundary safe: never matches German 'Kleid'!)
+    if _has_keyword(text_corpus, (
         "eid", "eid al-fitr", "eid al-adha", "eid mubarak",
-        "عيد الفطر", "عيد الأضحى", "ملابس العيد", "עיד אל פיטר", "עיד אל אדחא"
+        "عيد الفطر", "عيد الأضحى", "ملابس العيد", "עיד אל פיטר", "עיד אל אדחא",
+        "ураза-байрам", "курбан-байрам", "开斋节", "古尔邦节", "イード", "ईद"
     )):
         add_rule("rule_cultural_islamic_eid_festive")
 
@@ -530,25 +624,27 @@ def retrieve_fashion_axioms(
     )):
         add_rule("rule_cultural_islamic_regional_se_asia_batik")
 
-    # Hindu Temple Darshan & Non-Leather Sanctum
-    if any(w in text_corpus for w in (
+    # Hindu Temple Darshan & Non-Leather Sanctum (All 13 languages)
+    if _has_keyword(text_corpus, (
         "temple darshan", "darshan", "puja", "mandir", "hindu temple", "no leather",
-        "मंदिर", "दर्शन", "पूजा", "מקדש הינדי", "פוג'ה", "דארשאן"
+        "मंदिर", "दर्शन", "पूजा", "מקדש הינדי", "פוג'ה", "דארשאן",
+        "معبد هندوسي", "templo hindú", "temple hindou", "hindu-tempel", "tempio indù", "индуистский храм", "印度教寺庙", "ヒンドゥー教寺院"
     )):
         add_rule("rule_cultural_hindu_temple_darshan")
 
     # South Indian Kerala Temple (Mundu)
-    if any(w in text_corpus for w in (
+    if _has_keyword(text_corpus, (
         "kerala temple", "mundu", "veshti", "kasavu", "set mundu", "guruvayur", "padmanabhaswamy",
         "കേരളം", "മുണ്ട്", "ക്ഷേത്രം", "मुंडू", "מונדו", "דרום הודו"
     )):
         add_rule("rule_cultural_hindu_kerala_mundu")
 
-    # Buddhist Temple Etiquette & Saffron Taboo
-    if any(w in text_corpus for w in (
+    # Buddhist Temple Etiquette & Saffron Taboo (word-boundary safe against 'water'/'watch')
+    if _has_keyword(text_corpus, (
         "buddhist temple", "wat", "theravada", "mahayana", "saffron taboo", "monk robe",
         "wat phra kaew", "temple of the tooth", "pagoda", "buddha",
-        "วัด", "ทำบุญ", "佛寺", "寺庙礼仪", "מקדש בודהיסטי", "בודהיזם"
+        "วัด", "ทำบุญ", "佛寺", "寺庙礼仪", "מקדש בודהיסטי", "בודהיזם",
+        "templo budista", "temple bouddhiste", "buddhistischer tempel", "tempio buddista", "буддийский храм", "仏教寺院", "बौद्ध मंदिर"
     )):
         add_rule("rule_cultural_buddhist_temple_etiquette")
 

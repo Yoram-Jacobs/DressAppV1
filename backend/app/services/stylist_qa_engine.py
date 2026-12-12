@@ -36,12 +36,15 @@ from app.services.stylist_scheduler_brain import (
 logger = logging.getLogger(__name__)
 
 ROLE_ALLOWED_CATEGORIES: dict[str, set[str]] = {
-    "top": {"top", "tops", "shirt", "blouse", "sweater", "hoodie", "cardigan", "t-shirt", "polo"},
+    "top": {"top", "tops", "shirt", "blouse", "t-shirt", "polo", "underwear"},
     "bottom": {"bottom", "bottoms", "pants", "trousers", "jeans", "shorts", "skirt"},
     "shoes": {"shoes", "footwear", "sneakers", "boots", "loafers", "sandals", "heels", "slippers", "shoe"},
-    "outerwear": {"outerwear", "jacket", "coat", "blazer", "cardigan", "trench", "vest", "waistcoat"},
+    "outerwear": {
+        "outerwear", "jacket", "coat", "blazer", "cardigan", "trench", "vest", "waistcoat",
+        "sweater", "hoodie", "sweatshirt", "knitwear", "pullover", "raincoat", "windbreaker", "windcoat",
+    },
     "accessory": {"accessory", "accessories", "bag", "belt", "hat", "glasses", "jewelry", "scarf", "tie", "necktie"},
-    "dress": {"dress", "dresses", "one-piece", "jumpsuit"},
+    "dress": {"dress", "dresses", "one-piece", "jumpsuit", "full body", "full_body"},
     "headwear": {"accessory", "accessories", "hat", "headwear"},
     "glasses": {"accessory", "accessories", "glasses", "eyewear"},
     "belt": {"accessory", "accessories", "belt"},
@@ -166,8 +169,9 @@ def check_garment_role_mismatch(item: dict[str, Any], role: str) -> str | None:
     is_dress = bool(RE_DRESS_WORDS.search(title_name_sub))
     is_accessory = bool(RE_ACCESSORY_WORDS.search(title_name_sub))
 
-    # 1. Role: TOP — strictly reject bottoms, footwear, dresses, accessories, heavy outerwear
+    # 1. Role: TOP — strictly reject bottoms, footwear, dresses, accessories, and ALL outerwear/sweaters/hoodies
     if role_norm == "top":
+        from app.services.thermal_comfort import is_outer_or_midlayer_garment
         if is_bottom and not is_top:
             return f"Item '{item_label}' contains bottom keywords (pants/cargo/trousers/shorts/jeans/skirt) but was placed in 'top' role."
         if is_shoes and not is_top:
@@ -176,6 +180,8 @@ def check_garment_role_mismatch(item: dict[str, Any], role: str) -> str | None:
             return f"Item '{item_label}' is a full-body dress but was placed in 'top' role."
         if is_accessory and not (is_top or is_outerwear):
             return f"Item '{item_label}' is an accessory but was placed in 'top' role."
+        if is_outer_or_midlayer_garment(item):
+            return f"Item '{item_label}' is outerwear/sweater/hoodie and must use 'outerwear' role with a base shirt underneath."
         if is_outerwear and not is_top and any(w in title_name_sub for w in ("trench", "coat", "parka", "puffer", "מעיל", "overcoat")):
             return f"Item '{item_label}' is heavy outerwear but was placed in 'top' role."
         if any(w in title_name_sub for w in ("suit vest", "waistcoat", "וסט מחויט", "וסט חליפה")):
@@ -201,8 +207,9 @@ def check_garment_role_mismatch(item: dict[str, Any], role: str) -> str | None:
         if (is_top or is_bottom or is_outerwear or is_dress or is_accessory) and not is_shoes:
             return f"Item '{item_label}' is clothing/accessory but was placed in 'shoes' role."
 
-    # 4. Role: OUTERWEAR — strictly reject bottoms, footwear, dresses, accessories
+    # 4. Role: OUTERWEAR — strictly reject bottoms, footwear, dresses, accessories, and standalone base shirts
     elif role_norm in ("outerwear", "jacket"):
+        from app.services.thermal_comfort import is_outer_or_midlayer_garment
         if is_bottom and not is_outerwear:
             return f"Item '{item_label}' is a bottom garment but was placed in 'outerwear' role."
         if is_shoes and not is_outerwear:
@@ -211,6 +218,8 @@ def check_garment_role_mismatch(item: dict[str, Any], role: str) -> str | None:
             return f"Item '{item_label}' is a full-body dress but was placed in 'outerwear' role."
         if is_accessory and not is_outerwear:
             return f"Item '{item_label}' is an accessory but was placed in 'outerwear' role."
+        if is_top and not is_outerwear and not is_outer_or_midlayer_garment(item):
+            return f"Item '{item_label}' is a base top/shirt and cannot be placed in 'outerwear' role."
 
     # 5. Role: FULL BODY / DRESS — strictly reject separates, shoes, accessories
     elif role_norm in ("dress", "full_body", "dresses", "one_piece"):
@@ -308,23 +317,34 @@ def is_item_mourning_inappropriate(it: dict[str, Any], role: str) -> bool:
 def _is_mourning_context(text: str | None) -> bool:
     if not text:
         return False
-    t = text.lower()
-    return any(w in t for w in (
-        "שבעה", "אבל", "ניחום", "לוויה", "הלוויה", "אבלים", "ניחום אבלים", "בית אבלים",
-        "shiva", "mourning", "condolence", "condolences", "funeral", "memorial", "bereavement"
-    ))
+    from app.services.fashion_rules_rag import is_mourning_or_funeral_context
+    return is_mourning_or_funeral_context(text)
+
+
+_CHURCH_TERMS_13L = (
+    "church", "sunday mass", "midnight mass", "holy mass", "catholic mass", "bethlehem", "cathedral",
+    "vatican", "basilica", "holy sepulchre", "nativity",
+    "כנסייה", "כנסיית", "מיסה", "בית לחם", "כנסיית המולד", "כנסיית הקבר", "ותיקן",
+    "كنيسة", "قداس", "بيت لحم", "كاتدرائية", "الفاتيكان",
+    "iglesia", "misa", "catedral", "vaticano",
+    "église", "messe", "cathédrale",
+    "kirche", "gottesdienst", "kathedrale", "vatikan",
+    "chiesa", "messa", "cattedrale",
+    "igreja", "missa",
+    "kerk", "kathedraal",
+    "церковь", "храм", "собор", "месса", "литургия",
+    "教堂", "弥撒", "大教堂", "梵蒂冈",
+    "教会", "ミサ", "大聖堂", "バチカン",
+    "चर्च", "गिरजाघर", "कैथेड्रल", "वेटिकन",
+)
 
 
 def _is_church_context(text: str | None) -> bool:
     if not text:
         return False
+    from app.services.fashion_rules_rag import _has_keyword
     t = text.lower()
-    return any(w in t for w in (
-        "church", "mass", "bethlehem", "cathedral", "vatican", "basilica",
-        "sunday mass", "midnight mass", "holy sepulchre", "nativity",
-        "כנסייה", "כנסיית", "מיסה", "בית לחם", "כנסיית המולד", "כנסיית הקבר",
-        "كنيسة", "قداس", "بيت لحم"
-    ))
+    return _has_keyword(t, _CHURCH_TERMS_13L)
 
 
 COLOR_SYNONYMS: dict[str, set[str]] = {
@@ -404,33 +424,34 @@ def is_predominantly_white_garment(item: dict[str, Any]) -> bool:
 
 RE_SHORTS_TERMS = re.compile(
     r"\b("
-    # English
+    # English (including capris / 3/4-length / pedal pushers / cropped cargo pants)
     r"shorts\b|short\s+pants|shorts?(?![\s\-_]*(?:sleeves?|sleeved|arm|curt[ao]s?))|bermuda|bermudas|swim\s+trunks|trunks|boardshorts|cut-?offs?|hot\s+pants|"
+    r"capris?|pedal\s+pushers?|3/4[\s\-]*(?:length|pants?|trousers?)|cropped\s+(?:cargo\s+)?(?:pants?|trousers?)|"
     # Spanish
-    r"pantalones?\s+cortos?|pantal[oó]n\s+corto|bermudas?|ba[ñn]ador|"
+    r"pantalones?\s+cortos?|pantal[oó]n\s+corto|pantalones?\s+capri|piratas?|bermudas?|ba[ñn]ador|"
     # French
-    r"shorts?|pantacourts?|bermudas?|culottes?\s+courtes?|cale[cç]on\s+de\s+bain|"
+    r"shorts?|pantacourts?|corsaires?|bermudas?|culottes?\s+courtes?|cale[cç]on\s+de\s+bain|"
     # German
-    r"kurze\s+hosen?|shorts?|bermudas?|badehosen?|"
+    r"kurze\s+hosen?|caprihosen?|3/4[\s\-]*hosen?|shorts?|bermudas?|badehosen?|"
     # Italian
-    r"pantaloncini|pantaloni\s+corti|shorts?|bermuda|costume\s+da\s+bagno|"
+    r"pantaloncini|pantaloni\s+corti|pinocchietti|pinocchietto|pantaloni\s+capri|shorts?|bermuda|costume\s+da\s+bagno|"
     # Portuguese
-    r"cal[cç][oõ]es|cal[cç][aã]o|bermudas?|shorts?|"
+    r"cal[cç][oõ]es|cal[cç][aã]o|cal[cç]as?\s+capri|cors[aá]rios?|bermudas?|shorts?|"
     # Dutch
-    r"korte\s+broek|shorts?|bermudas?|zwembroek|"
+    r"korte\s+broek|capribroek(?:en)?|driekwartsbroek(?:en)?|shorts?|bermudas?|zwembroek|"
     # Russian
-    r"шорты|короткие\s+штаны|бермуды|плавки|"
+    r"шорты|короткие\s+штаны|бермуды|плавки|капри|бриджи|"
     # Chinese
-    r"短裤|五分裤|热裤|沙滩裤|"
+    r"短裤|五分裤|七分裤|热裤|沙滩裤|"
     # Japanese
-    r"ショートパンツ|短パン|ハーフパンツ|水着|"
+    r"ショートパンツ|短パン|ハーフパンツ|カプリパンツ|カプリ|七分丈パンツ|水着|"
     # Hindi
-    r"शॉर्ट्स|निक्कर|हाफ\s+पैंट"
+    r"शॉर्ट्स|निक्कर|हाफ\s+पैंट|कैपरी"
     r")\b|"
     # Hebrew
-    r"(?:מכנסיים\s+קצרים|מכנס\s+קצר|שורטס|ברמודה|מכנסי\s+קצרים|בגד\s+ים|בגדי\s+ים)|"
+    r"(?:מכנסיים\s+קצרים|מכנס\s+קצר|שורטס|ברמודה|מכנסי\s+קצרים|בגד\s+ים|בגדי\s+ים|קפרי|מכנסי\s+קפרי|מכנסי\s+שלושת\s+רבעי|שלושת\s+רבעי)|"
     # Arabic
-    r"(?:شورت|سروال\s+قصير|بنطال\s+قصير|سراويل\s+قصيرة|برמודה|مايوه|ملابس\s+سباحة)",
+    r"(?:شورت|سروال\s+قصير|بنطال\s+قصير|سراويل\s+قصيرة|برمודה|برمودا|مايوه|ملابس\s+سباحة|كابري|بنطلون\s+كابري|برمودا)",
     re.IGNORECASE | re.UNICODE,
 )
 
@@ -528,13 +549,19 @@ RE_REVEALING_BEACH_TERMS = re.compile(
 
 
 def is_shorts_garment(it: dict[str, Any], all_text: str = "", role: str | None = None) -> bool:
-    """Return True if garment is shorts, short pants, trunks, or beach swimwear."""
+    """Return True if garment is shorts, capris/3/4-length pants, short pants, trunks, or beach swimwear."""
     cat = norm_category(it.get("category"))
     sub_cat = str(it.get("sub_category") or "").lower().strip()
+    item_type = str(it.get("item_type") or "").lower().strip()
     cut = str(it.get("cut") or "").lower().strip()
-    if sub_cat in {"shorts", "short_pants", "bermuda", "swimwear", "beachwear", "trunks", "swim_trunks", "boardshorts", "bikini", "hot_pants"}:
+    if sub_cat in {
+        "shorts", "short_pants", "bermuda", "swimwear", "beachwear", "trunks", "swim_trunks",
+        "boardshorts", "bikini", "hot_pants", "capri", "capris", "cargo capris", "cropped pants", "3/4 pants",
+    } or item_type in {
+        "shorts", "bermuda", "capri", "capris", "cargo capris", "3/4 pants", "pedal pushers",
+    }:
         return True
-    if cut in {"short", "mini"} and (role == "bottom" or cat == "bottom"):
+    if cut in {"short", "mini", "capri", "3/4"} and (role == "bottom" or cat == "bottom"):
         return True
     if not all_text:
         all_text = " ".join([
@@ -543,6 +570,7 @@ def is_shorts_garment(it: dict[str, Any], all_text: str = "", role: str | None =
             str(it.get("description") or ""),
             str(it.get("category") or ""),
             str(it.get("sub_category") or ""),
+            str(it.get("item_type") or ""),
             " ".join(str(t) for t in (it.get("tags") or [])),
         ]).lower()
     return bool(RE_SHORTS_TERMS.search(all_text))
@@ -1341,10 +1369,13 @@ def find_best_garment_replacement(
     """Search user's closet metadata for the best matching replacement garment for a specific role."""
     from app.services.thermal_comfort import (
         collect_suit_group_ids,
+        is_item_seasonally_allowed,
+        is_outer_or_midlayer_garment,
         is_protective_sleeved_outerwear,
         is_rain_appropriate_outerwear,
         is_rainy_weather,
         is_suit_waistcoat,
+        is_true_base_top,
         is_vest_or_waistcoat,
         requires_thermal_layering,
     )
@@ -1353,14 +1384,15 @@ def find_best_garment_replacement(
     is_mourning = _is_mourning_context(user_text)
     recent_set = {str(x) for x in recent_item_ids} if recent_item_ids else set()
     suit_group_ids = collect_suit_group_ids(all_closet_items)
-    needs_layering, _ = requires_thermal_layering(weather, occasion=user_text, user_text=user_text)
+    needs_layering, thermal_assessment = requires_thermal_layering(weather, occasion=user_text, user_text=user_text)
+    target_season = thermal_assessment.target_season if thermal_assessment else None
     is_rain = is_rainy_weather(weather)
 
     # Prune opposite-gender items immediately from replacement candidates
     from app.services.fashion_rules_rag import filter_gender_closet_items
     all_closet_items = filter_gender_closet_items(all_closet_items, user_gender)
 
-    # 1. Filter candidates by category, gender, and axiom negative constraints
+    # 1. Filter candidates by category, gender, seasonal/thermal compliance, and axiom negative constraints
     candidates = []
     for it in all_closet_items:
         cid = str(it.get("id") or it.get("_id") or "")
@@ -1368,11 +1400,31 @@ def find_best_garment_replacement(
             continue
 
         cat = norm_category(it.get("category"))
-        if cat not in allowed_cats and str(it.get("category") or "").lower() not in allowed_cats:
-            continue
+        raw_cat = str(it.get("category") or "").lower()
+        if role in ("outerwear", "jacket"):
+            if cat not in allowed_cats and raw_cat not in allowed_cats and not is_outer_or_midlayer_garment(it):
+                continue
+            if not is_outer_or_midlayer_garment(it):
+                continue
+        elif role == "top":
+            if (cat not in allowed_cats and raw_cat not in allowed_cats) or not is_true_base_top(it):
+                continue
+        else:
+            if cat not in allowed_cats and raw_cat not in allowed_cats:
+                continue
 
         if check_garment_role_mismatch(it, role=role) is not None:
             continue
+
+        if weather is not None:
+            if not is_item_seasonally_allowed(
+                it,
+                target_season,
+                thermal_assessment,
+                is_rain=is_rain,
+                is_shorts=is_shorts_garment(it, role=role),
+            ):
+                continue
 
         if axioms:
             is_axiom_clean = True
@@ -3350,6 +3402,35 @@ async def evaluate_and_authorize_outfit(
             )):
                 do_dont_negative_rules.append(dd)
 
+    from app.services.thermal_comfort import (
+        fullbody_requires_base_layer,
+        is_headwear,
+        is_item_seasonally_allowed,
+        is_midlayer_outerwear,
+        is_outer_or_midlayer_garment,
+        is_rainy_weather,
+        is_true_base_top,
+        is_warm_headwear,
+        is_weather_shell_outerwear,
+        needs_outer_shell,
+        needs_warm_headwear,
+        pick_complementary_layer,
+        requires_thermal_layering,
+    )
+
+    qa_needs_layering = False
+    qa_thermal_assessment = None
+    qa_is_rain = False
+    qa_target_season: str | None = None
+    qa_needs_warm_hat = False
+    if effective_weather is not None:
+        qa_needs_layering, qa_thermal_assessment = requires_thermal_layering(
+            effective_weather, occasion=user_text, user_text=user_text
+        )
+        qa_is_rain = is_rainy_weather(effective_weather)
+        qa_target_season = qa_thermal_assessment.target_season if qa_thermal_assessment else None
+        qa_needs_warm_hat = needs_warm_headwear(qa_thermal_assessment, is_rain=qa_is_rain)
+
     for rec_idx, rec in enumerate(recommendations):
 
         items = rec.get("items") or []
@@ -3363,11 +3444,24 @@ async def evaluate_and_authorize_outfit(
                 continue
 
             role = str(it.get("role") or "").lower().strip()
-            allowed_cats = ROLE_ALLOWED_CATEGORIES.get(role, set())
             cid = str(it.get("closet_item_id") or "")
 
             item_data = closet_map.get(cid)
             is_valid_item = bool(item_data)
+
+            # Promote any outerwear / sweater / hoodie placed in 'top' to 'outerwear'
+            # so 'top' remains reserved for a true base shirt underneath.
+            if role == "top" and item_data and is_outer_or_midlayer_garment(item_data):
+                logger.info(
+                    "QA: Promoting outerwear/midlayer '%s' (cid=%s) from role='top' to role='outerwear'",
+                    item_data.get("title") or it.get("name"),
+                    cid,
+                )
+                role = "outerwear"
+                it["role"] = "outerwear"
+                replacements_made.append(f"Promoted '{item_data.get('title') or it.get('name')}' to outerwear")
+
+            allowed_cats = ROLE_ALLOWED_CATEGORIES.get(role, set())
 
             # Variety check across multiple outfit recommendations in the same session:
             # If item was already used in a preceding recommendation of this payload,
@@ -3394,9 +3488,15 @@ async def evaluate_and_authorize_outfit(
                     item_data = None
                 else:
                     cat = norm_category(item_data.get("category"))
+                    raw_cat_low = str(item_data.get("category") or "").lower()
                     sub_cat = str(item_data.get("sub_category") or "").lower().strip()
-                    if allowed_cats and cat not in allowed_cats and str(item_data.get("category") or "").lower() not in allowed_cats and sub_cat not in allowed_cats:
+                    is_legacy_ow = role in ("outerwear", "jacket") and is_outer_or_midlayer_garment(item_data)
+                    if allowed_cats and not is_legacy_ow and cat not in allowed_cats and raw_cat_low not in allowed_cats and sub_cat not in allowed_cats:
                         logger.warning("QA: Mismatch role=%s vs item_cat=%s sub_cat=%s for cid=%s", role, cat, sub_cat, cid)
+                        is_valid_item = False
+                        item_data = None
+                    elif role == "top" and not is_true_base_top(item_data):
+                        logger.warning("QA: Non-base top in role=top for cid=%s", cid)
                         is_valid_item = False
                         item_data = None
 
@@ -3584,6 +3684,53 @@ async def evaluate_and_authorize_outfit(
                                 item_data = None
                                 break
 
+            # Zero-exception seasonal & thermal compliance gate
+            if is_valid_item and item_data and effective_weather is not None:
+                if not is_item_seasonally_allowed(
+                    item_data,
+                    qa_target_season,
+                    qa_thermal_assessment,
+                    is_rain=qa_is_rain,
+                    is_shorts=is_shorts_garment(item_data, role=role),
+                ):
+                    logger.warning(
+                        "QA: Seasonal/thermal violation in %s: '%s' (season=%s)",
+                        role,
+                        item_data.get("title") or it.get("name"),
+                        qa_target_season,
+                    )
+                    if role in ("accessory", "accessories", "headwear", "hat") and is_headwear(item_data) and qa_needs_warm_hat:
+                        warm_hat_pool = [c for c in all_closet_items if is_warm_headwear(c)]
+                        warm_hat = find_best_garment_replacement(
+                            role="headwear" if role in ("headwear", "hat") else "accessory",
+                            all_closet_items=warm_hat_pool,
+                            user_text=user_text,
+                            user_gender=user_gender,
+                            exclude_item_ids=used_item_ids,
+                            axioms=axioms,
+                            recent_item_ids=recent_set,
+                            do_dont_negative_rules=do_dont_negative_rules,
+                            is_business_or_meeting=is_business_or_meeting,
+                            weather=effective_weather,
+                        )
+                        if warm_hat:
+                            new_id = str(warm_hat.get("id") or warm_hat.get("_id"))
+                            it["closet_item_id"] = new_id
+                            it["name"] = warm_hat.get("title") or warm_hat.get("name")
+                            it["description"] = warm_hat.get("title") or warm_hat.get("name")
+                            it["image_url"] = warm_hat.get("image_url") or warm_hat.get("clean_image_url")
+                            used_item_ids.add(new_id)
+                            roles_present.add(role)
+                            valid_items.append(it)
+                            replacements_made.append(f"Replaced non-warm headwear with warm hat '{it['name']}'")
+                        else:
+                            replacements_made.append(
+                                f"Dropped non-warm headwear '{item_data.get('title') or it.get('name')}' for cold weather"
+                            )
+                        continue
+                    is_valid_item = False
+                    item_data = None
+
             # If invalid or unmapped, attempt to find best replacement in closet metadata
             if not is_valid_item:
                 # If it's a bizarre non-garment (e.g. apron / סינר), drop or replace
@@ -3603,6 +3750,7 @@ async def evaluate_and_authorize_outfit(
                     recent_item_ids=recent_set,
                     do_dont_negative_rules=do_dont_negative_rules,
                     is_business_or_meeting=is_business_or_meeting,
+                    weather=effective_weather,
                 )
                 if replacement:
                     new_id = str(replacement.get("id") or replacement.get("_id"))
@@ -3731,10 +3879,28 @@ async def evaluate_and_authorize_outfit(
         outerwear_in_outfit = [it for it in valid_items if str(it.get("role") or "").lower() in ("outerwear", "jacket")]
         if len(outerwear_in_outfit) > 1:
             outerwear_in_outfit.sort(key=get_item_score, reverse=True)
-            best_outerwear = outerwear_in_outfit[0]
-            logger.warning("QA: Detected %d outerwear items. Keeping best '%s' and dropping duplicates.", len(outerwear_in_outfit), best_outerwear.get("name"))
-            valid_items = [it for it in valid_items if str(it.get("role") or "").lower() not in ("outerwear", "jacket")] + [best_outerwear]
-            replacements_made.append(f"Pruned duplicate outerwear, kept best '{best_outerwear.get('name')}'")
+            allow_dual_layers = effective_weather is None or needs_outer_shell(qa_thermal_assessment, is_rain=qa_is_rain)
+            mids = [
+                it for it in outerwear_in_outfit
+                if is_midlayer_outerwear(closet_map.get(str(it.get("closet_item_id") or ""), it))
+            ]
+            shells = [
+                it for it in outerwear_in_outfit
+                if not is_midlayer_outerwear(closet_map.get(str(it.get("closet_item_id") or ""), it))
+                and is_weather_shell_outerwear(closet_map.get(str(it.get("closet_item_id") or ""), it))
+            ]
+            if allow_dual_layers and mids and shells:
+                kept_ow = [mids[0], shells[0]]
+                valid_items = [it for it in valid_items if str(it.get("role") or "").lower() not in ("outerwear", "jacket")] + kept_ow
+                if len(outerwear_in_outfit) > 2:
+                    replacements_made.append(
+                        f"Pruned extra outerwear, kept mid-layer '{mids[0].get('name')}' + outer shell '{shells[0].get('name')}'"
+                    )
+            else:
+                best_outerwear = outerwear_in_outfit[0]
+                logger.warning("QA: Detected %d outerwear items. Keeping best '%s' and dropping duplicates.", len(outerwear_in_outfit), best_outerwear.get("name"))
+                valid_items = [it for it in valid_items if str(it.get("role") or "").lower() not in ("outerwear", "jacket")] + [best_outerwear]
+                replacements_made.append(f"Pruned duplicate outerwear, kept best '{best_outerwear.get('name')}'")
 
         # E. FULL BODY (DRESS) VS SEPARATES RESOLUTION
         dresses_in_outfit = [
@@ -3796,34 +3962,65 @@ async def evaluate_and_authorize_outfit(
                 replacements_made.append(f"Pruned duplicate {sub_slot_name}, kept best '{best_sub.get('name')}'")
 
 
-        # 3. Completeness Check: Ensure essential roles exist (top, bottom, shoes)
-        for essential_role in ("top", "bottom", "shoes"):
-            if essential_role not in roles_present and "dress" not in roles_present:
-                logger.info("QA: Missing essential role '%s' in outfit %d. Searching closet...", essential_role, rec_idx)
-                replacement = find_best_garment_replacement(
-                    role=essential_role,
-                    all_closet_items=all_closet_items,
-                    user_text=user_text,
-                    user_gender=user_gender,
-                    exclude_item_ids=used_item_ids,
-                    axioms=axioms,
-                    recent_item_ids=recent_set,
-                    do_dont_negative_rules=do_dont_negative_rules,
-                )
-                if replacement:
-                    new_id = str(replacement.get("id") or replacement.get("_id"))
-                    new_name = replacement.get("title") or replacement.get("name")
-                    injected_item = {
-                        "role": essential_role,
-                        "name": new_name,
-                        "description": new_name,
-                        "closet_item_id": new_id,
-                        "image_url": replacement.get("image_url") or replacement.get("clean_image_url"),
-                    }
-                    valid_items.append(injected_item)
-                    used_item_ids.add(new_id)
-                    roles_present.add(essential_role)
-                    replacements_made.append(f"Added missing {essential_role}: '{new_name}'")
+        # 3. Completeness Check:
+        # - Shoes are always mandatory.
+        # - Bottom is mandatory unless a full-body dress is present.
+        # - A true base shirt ('top') is mandatory whenever:
+        #   (a) no full-body dress is present (including whenever ANY outerwear/sweater/hoodie is worn), OR
+        #   (b) outerwear is present, OR
+        #   (c) a full-body garment (abaya, galabiya, kurta dress, or winter/cool non-wool dress) requires a base shirt/thermal layer underneath.
+        roles_present = {str(it.get("role") or "").lower() for it in valid_items}
+        has_dress = bool(dresses_in_outfit) or ("dress" in roles_present or "full_body" in roles_present)
+        active_dress_doc = (
+            closet_map.get(str(dresses_in_outfit[0].get("closet_item_id") or ""), dresses_in_outfit[0])
+            if dresses_in_outfit
+            else None
+        )
+        dress_needs_base = bool(
+            active_dress_doc is not None
+            and fullbody_requires_base_layer(active_dress_doc, qa_thermal_assessment, is_rain=qa_is_rain)
+        )
+        required_essential_roles: list[str] = []
+        if "top" not in roles_present and (
+            not has_dress
+            or "outerwear" in roles_present
+            or "jacket" in roles_present
+            or dress_needs_base
+        ):
+            required_essential_roles.append("top")
+        if "bottom" not in roles_present and not has_dress:
+            required_essential_roles.append("bottom")
+        if "shoes" not in roles_present and "footwear" not in roles_present:
+            required_essential_roles.append("shoes")
+
+        for essential_role in required_essential_roles:
+            logger.info("QA: Missing essential role '%s' in outfit %d. Searching closet...", essential_role, rec_idx)
+            replacement = find_best_garment_replacement(
+                role=essential_role,
+                all_closet_items=all_closet_items,
+                user_text=user_text,
+                user_gender=user_gender,
+                exclude_item_ids=used_item_ids,
+                axioms=axioms,
+                recent_item_ids=recent_set,
+                do_dont_negative_rules=do_dont_negative_rules,
+                is_business_or_meeting=is_business_or_meeting,
+                weather=effective_weather,
+            )
+            if replacement:
+                new_id = str(replacement.get("id") or replacement.get("_id"))
+                new_name = replacement.get("title") or replacement.get("name")
+                injected_item = {
+                    "role": essential_role,
+                    "name": new_name,
+                    "description": new_name,
+                    "closet_item_id": new_id,
+                    "image_url": replacement.get("image_url") or replacement.get("clean_image_url"),
+                }
+                valid_items.append(injected_item)
+                used_item_ids.add(new_id)
+                roles_present.add(essential_role)
+                replacements_made.append(f"Added missing {essential_role}: '{new_name}'")
 
         # 3b. Thermal Layering, Formality & Rain Completeness Check:
         # Never authorize a sleeveless suit waistcoat / non-insulating vest as cool/rainy outerwear
@@ -3950,7 +4147,51 @@ async def evaluate_and_authorize_outfit(
                             used_item_ids.add(w_id)
                             replacements_made.append(f"Replaced short-sleeve top with warm layer: '{w_name}'")
 
-        _QA_ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "belt": 5, "headwear": 6, "glasses": 7, "bag": 8, "accessory": 9}
+            # If 1 outerwear layer is present (e.g. hoodie/sweater mid-layer) and weather needs an outer shell (rain or cold_full), add complementary outer shell
+            existing_ow_docs = [
+                closet_map.get(str(it.get("closet_item_id") or ""), it)
+                for it in valid_items
+                if str(it.get("role") or "").lower() in ("outerwear", "jacket")
+            ]
+            if len(existing_ow_docs) == 1 and needs_outer_shell(thermal_assessment, is_rain=is_rain):
+                shell_pool = [
+                    c for c in all_closet_items
+                    if str(c.get("id") or c.get("_id") or "") not in used_item_ids
+                    and is_outer_or_midlayer_garment(c)
+                    and is_item_seasonally_allowed(
+                        c,
+                        qa_target_season,
+                        thermal_assessment,
+                        is_rain=is_rain,
+                        is_shorts=False,
+                    )
+                    and calculate_garment_style_score(
+                        c,
+                        user_text,
+                        user_gender=user_gender,
+                        occupation=user_occ,
+                        respect_occupation=respect_occ,
+                        suit_group_ids=qa_suit_groups,
+                    ) > -50
+                ]
+                extra_layer = pick_complementary_layer(
+                    existing_ow_docs, top_doc, shell_pool, thermal_assessment, is_rain=is_rain
+                )
+                if extra_layer:
+                    ex_id = str(extra_layer.get("id") or extra_layer.get("_id"))
+                    ex_name = extra_layer.get("title") or extra_layer.get("name")
+                    valid_items.append({
+                        "role": "outerwear",
+                        "name": ex_name,
+                        "description": ex_name,
+                        "closet_item_id": ex_id,
+                        "image_url": extra_layer.get("image_url") or extra_layer.get("clean_image_url"),
+                    })
+                    used_item_ids.add(ex_id)
+                    roles_present.add("outerwear")
+                    replacements_made.append(f"Added complementary outer shell: '{ex_name}'")
+
+        _QA_ROLE_ORDER = {"top": 1, "dress": 2, "full_body": 2, "outerwear": 3, "jacket": 3, "bottom": 4, "shoes": 5, "footwear": 5, "belt": 6, "headwear": 7, "glasses": 8, "bag": 9, "accessory": 10}
         valid_items.sort(key=lambda it: _QA_ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
 
         # Sanitize item names and descriptions for target language

@@ -180,20 +180,22 @@ async def prepare_stylist_prompt(
     user_gender = (user_profile or {}).get("sex") or (user_profile or {}).get("gender")
     clean_closet = filter_gender_closet_items(clean_closet, user_gender)
     first_evt = calendar_events[0].get("title") if (calendar_events and isinstance(calendar_events, list)) else None
+    is_scheduler_session = bool(session_id and str(session_id).startswith("scheduled-scheduler-"))
+    axiom_user_text = "" if is_scheduler_session else user_text
     axioms = retrieve_fashion_axioms(
         user_profile=user_profile,
         weather=weather,
         occasion=first_evt,
-        user_text=user_text,
+        user_text=axiom_user_text,
         closet_summary=clean_closet,
         top_k=4,
     )
-    axioms_text = format_rules_for_prompt(axioms)
+    axioms_text = "" if is_scheduler_session else format_rules_for_prompt(axioms)
     if axioms_text:
         sys_msg = sys_msg + "\n\n" + axioms_text + "\n"
 
     from app.services.thermal_comfort import format_thermal_guidance
-    thermal_guidance = format_thermal_guidance(
+    thermal_guidance = "" if is_scheduler_session else format_thermal_guidance(
         weather,
         occasion=first_evt or "",
         user_text=user_text or "",
@@ -202,11 +204,11 @@ async def prepare_stylist_prompt(
         sys_msg = sys_msg + "\n" + thermal_guidance + "\n"
 
     conv_hist = (user_profile or {}).get("conversation_history") if isinstance(user_profile, dict) else None
-    text_only_mode = is_text_only_stylist_query(user_text, conv_hist)
+    text_only_mode = False if is_scheduler_session else is_text_only_stylist_query(user_text, conv_hist)
 
     # Candidate closet pre-filter: Purge items violating retrieved RAG negative constraints before LLM inference
     # (Skip aggressive occasion pre-filtering when user is auditing/exploring their entire closet)
-    if not text_only_mode:
+    if not text_only_mode and not is_scheduler_session:
         clean_closet, _ = filter_candidate_closet_by_axioms(
             clean_closet,
             axioms,

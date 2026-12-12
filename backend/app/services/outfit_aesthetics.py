@@ -29,11 +29,17 @@ from app.services.fashion_rules_rag import (
 )
 from app.services.thermal_comfort import (
     assess_thermal_comfort,
+    fullbody_requires_base_layer,
     is_heavy_coat_garment,
+    is_item_seasonally_allowed,
+    is_non_warm_headwear,
+    is_outer_or_midlayer_garment,
     is_rainy_weather,
     is_sleeveless_garment,
     is_sleeveless_or_short_tee,
+    is_true_base_top,
     is_warm_or_long_sleeve_top,
+    needs_warm_headwear,
     requires_thermal_layering,
 )
 
@@ -113,13 +119,21 @@ _PATTERN_SCALE_MAP: tuple[tuple[tuple[str, ...], str], ...] = (
 _HIGH_FORMALITY_SLOTS = ("oxford", "balmoral", "wholecut", "pump", "heels", "stiletto", "tuxedo", "tailcoat", "gown", "suit", "blazer", "pantsuit", "skirt suit", "חליפה", "עקבים", "שמלת ערב")
 _CASUAL_ATHLETIC_ITEMS = ("sneaker", "sneakers", "trainer", "gym", "sweatpant", "sweatpants", "joggers", "tracksuit", "hoodie", "flip-flop", "flip-flops", "flip flop", "flip flops", "slides", "graphic tee", "backpack", "סניקרס", "קפוצ'ון", "טרנינג", "כפכפים", "תרמיל")
 _CAMO_KEYWORDS = ("camo", "camouflage", "הסוואה", "צבאי", "مموّه", "تمويه")
-_SHORTS_KEYWORDS = ("short", "shorts", "bermuda", "שורט", "שורטס", "קצרים", "ברמודה", "شورت")
+_SHORTS_KEYWORDS = (
+    "short", "shorts", "bermuda", "capri", "capris", "3/4", "pedal pusher",
+    "pantacourt", "caprihose", "pinocchietti", "pinocchietto", "capribroek", "driekwartsbroek",
+    "капри", "бриджи", "七分裤", "カプリ", "कैपरी",
+    "שורט", "שורטס", "קצרים", "ברמודה", "קפרי", "שלושת רבעי", "شورت", "كابري",
+)
 _JEANS_CHINOS_KEYWORDS = ("jean", "jeans", "denim", "chino", "chinos", "ג'ינס", "צ'ינו", "جينز")
 
 
 def _norm_role(item: dict[str, Any]) -> str:
     """Normalize raw category/role strings to canonical DressApp outfit roles."""
-    raw = str(item.get("role") or item.get("category") or "").strip().lower().replace(" ", "_").replace("-", "_")
+    explicit_role = str(item.get("role") or "").strip().lower().replace(" ", "_").replace("-", "_")
+    if not explicit_role and is_outer_or_midlayer_garment(item):
+        return "outerwear"
+    raw = explicit_role or str(item.get("category") or "").strip().lower().replace(" ", "_").replace("-", "_")
     title = str(item.get("title") or item.get("name") or item.get("sub_category") or "").lower()
 
     if raw in ("outerwear", "jacket", "jackets", "coat", "coats", "blazer", "blazers", "trench", "parka", "overcoat"):
@@ -357,17 +371,34 @@ def suggest_closet_replacements(
         (user_profile or {}).get("modesty_level"),
     )
 
+    _, rep_thermal = requires_thermal_layering(weather, occasion=occasion)
+    rep_is_rain = is_rainy_weather(weather)
+    rep_season = rep_thermal.target_season if rep_thermal else None
+
     candidates: list[tuple[int, dict[str, Any]]] = []
     for cand in eligible_closet:
         cid = str(cand.get("id") or cand.get("closet_item_id") or "")
         if not cid or cid in current_ids:
             continue
-        if _norm_role(cand) != target_role:
+        cand_role = "outerwear" if is_outer_or_midlayer_garment(cand) else ("top" if is_true_base_top(cand) else _norm_role(cand))
+        if cand_role != target_role and not (target_role == "top" and is_true_base_top(cand)):
+            continue
+        if target_role == "top" and not is_true_base_top(cand):
+            continue
+        if target_role == "outerwear" and not is_outer_or_midlayer_garment(cand):
+            continue
+        if rep_thermal is not None and not is_item_seasonally_allowed(
+            cand,
+            rep_season,
+            rep_thermal,
+            is_rain=rep_is_rain,
+            is_shorts=_has_any(_item_text(cand), _SHORTS_KEYWORDS),
+        ):
             continue
         if max_fit_rank is not None and classify_garment_fit(cand)["fit_rank"] > int(max_fit_rank):
             continue
 
-        trial = [it for it in outfit_items if _norm_role(it) != target_role] + [cand]
+        trial = [it for it in outfit_items if _norm_role(it) != target_role] + [{**cand, "role": target_role}]
         trial_eval = evaluate_outfit_aesthetics(
             trial,
             user_profile=user_profile,
@@ -989,8 +1020,44 @@ def evaluate_outfit_aesthetics(
         score -= 18
 
     # ------------------------------------------------------------------
-    # 6. Weather & Thermal Alignment
+    # 6. Weather, Base-Layer & Thermal Alignment
     # ------------------------------------------------------------------
+    eval_is_rain = is_rainy_weather(weather) if isinstance(weather, dict) else False
+    _, eval_thermal = requires_thermal_layering(weather, occasion=occasion, user_text=event_str) if isinstance(weather, dict) else (False, None)
+    has_true_base_shirt = any(is_true_base_top(t) for t in tops)
+    if outer_candidates and not has_true_base_shirt and not dresses:
+        issues.append(
+            _build_issue(
+                code="missing_base_layer",
+                severity="high",
+                rule_id="rule_layering_mandatory_base_shirt",
+                title="Outerwear Requires Base Shirt Underneath",
+                message="All outerwear (including coats, sweaters, hoodies, raincoats, windcoats, and jackets) requires a base shirt underneath.",
+                action="Add a fitted T-shirt, shirt, polo, or thermal base top underneath the outerwear.",
+                affected_roles=["top", "outerwear"],
+                affected_item_ids=[str(outer_candidates[0].get("id") or "")],
+                replacement_role="top",
+            )
+        )
+        score -= 20
+    elif dresses and not has_true_base_shirt and any(
+        fullbody_requires_base_layer(d, eval_thermal, is_rain=eval_is_rain) for d in dresses
+    ):
+        issues.append(
+            _build_issue(
+                code="missing_base_layer",
+                severity="high",
+                rule_id="rule_layering_fullbody_base_shirt",
+                title="Full-Body Garment Requires Base / Thermal Layer",
+                message="Non-wool full-body garments (such as abaya, galabiya, kurta dress, or winter dresses) require a shirt or warm thermal layer underneath.",
+                action="Add a base shirt or warm thermal undershirt beneath the full-body garment.",
+                affected_roles=["top", "dress"],
+                affected_item_ids=[str(dresses[0].get("id") or "")],
+                replacement_role="top",
+            )
+        )
+        score -= 18
+
     if isinstance(weather, dict):
         needs_layering, thermal = requires_thermal_layering(weather, occasion=occasion, user_text=event_str)
         is_rain = is_rainy_weather(weather)
@@ -1004,15 +1071,63 @@ def evaluate_outfit_aesthetics(
                         code="weather_thermal_mismatch",
                         severity="high",
                         rule_id="rule_weather_transitional_layering",
-                        title="Shorts Too Cold for Weather",
-                        message=f"Shorts are unsuitable at {thermal.effective_temp_c:.0f}°C effective temperature.",
-                        action="Replace shorts with full-length trousers or jeans.",
+                        title="Shorts / Capris Too Cold for Weather",
+                        message=f"Shorts or capris are unsuitable at {thermal.effective_temp_c:.0f}°C effective temperature.",
+                        action="Replace shorts or capris with full-length trousers or jeans.",
                         affected_roles=["bottom"],
                         affected_item_ids=[str(bottoms_list[0].get("id") or "")],
                         replacement_role="bottom",
                     )
                 )
                 score -= 22
+
+            non_warm_hats = [it for it in items if is_non_warm_headwear(it)]
+            if non_warm_hats and needs_warm_headwear(thermal, is_rain=is_rain):
+                hat_role = _norm_role(non_warm_hats[0])
+                issues.append(
+                    _build_issue(
+                        code="weather_thermal_mismatch",
+                        severity="high",
+                        rule_id="rule_weather_cold_full_coats",
+                        title="Summer Hat Unsuitable for Cold Weather",
+                        message="Baseball caps and summer sun hats provide no thermal warmth in cold weather.",
+                        action="Swap to a warm knit beanie, wool hat, or trapper hat.",
+                        affected_roles=[hat_role],
+                        affected_item_ids=[str(non_warm_hats[0].get("id") or "")],
+                        replacement_role=hat_role,
+                    )
+                )
+                score -= 20
+
+            flagged_seasonal_ids = {
+                aid for iss in issues if iss["code"] == "weather_thermal_mismatch" for aid in iss.get("affected_item_ids", [])
+            }
+            for it in items:
+                it_id = str(it.get("id") or it.get("closet_item_id") or "")
+                if it_id in flagged_seasonal_ids:
+                    continue
+                it_role = _norm_role(it)
+                if not is_item_seasonally_allowed(
+                    it,
+                    thermal.target_season,
+                    thermal,
+                    is_rain=is_rain,
+                    is_shorts=_has_any(_item_text(it), _SHORTS_KEYWORDS),
+                ):
+                    issues.append(
+                        _build_issue(
+                            code="weather_thermal_mismatch",
+                            severity="high",
+                            rule_id="rule_weather_seasonal_compliance",
+                            title="Out-of-Season Garment",
+                            message=f"'{it.get('title') or it.get('name') or 'Garment'}' is not suitable for {thermal.target_season} conditions.",
+                            action=f"Replace with a {thermal.target_season}-appropriate {it_role}.",
+                            affected_roles=[it_role],
+                            affected_item_ids=[it_id] if it_id else [],
+                            replacement_role=it_role,
+                        )
+                    )
+                    score -= 20
 
             if needs_layering and not has_outer and not has_warm_top:
                 target_slot = "outerwear" if not outer_candidates else "top"
@@ -1257,7 +1372,9 @@ def repair_outfit_aesthetics(
                 continue
         current.append(dict(it))
 
-    needs_layering, _ = requires_thermal_layering(weather, occasion=occasion)
+    needs_layering, repair_thermal = requires_thermal_layering(weather, occasion=occasion)
+    repair_is_rain = is_rainy_weather(weather)
+    repair_season = repair_thermal.target_season if repair_thermal else None
 
     evaluation = evaluate_outfit_aesthetics(
         current,
@@ -1307,7 +1424,20 @@ def repair_outfit_aesthetics(
                     cid = str(cand.get("id") or "")
                     if not cid or cid in current_ids:
                         continue
-                    if _norm_role(cand) != role:
+                    cand_eff_role = "outerwear" if is_outer_or_midlayer_garment(cand) else ("top" if is_true_base_top(cand) else _norm_role(cand))
+                    if cand_eff_role != role and not (role == "top" and is_true_base_top(cand)):
+                        continue
+                    if role == "top" and not is_true_base_top(cand):
+                        continue
+                    if role == "outerwear" and not is_outer_or_midlayer_garment(cand):
+                        continue
+                    if repair_thermal is not None and not is_item_seasonally_allowed(
+                        cand,
+                        repair_season,
+                        repair_thermal,
+                        is_rain=repair_is_rain,
+                        is_shorts=_has_any(_item_text(cand), _SHORTS_KEYWORDS),
+                    ):
                         continue
                     if is_tags_filter and filter_tags and not _item_has_any_tag(cand, filter_tags):
                         continue

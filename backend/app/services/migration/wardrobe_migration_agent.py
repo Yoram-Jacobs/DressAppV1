@@ -516,7 +516,7 @@ class WardrobeMigrationAgent:
                 '- "pattern": one of "solid", "striped", "plaid", "floral", "polka dot", "geometric", "abstract", "camouflage", "animal print", "other"\n'
                 '- "material": one of "cotton", "polyester", "denim", "leather", "silk", "wool", "linen", "nylon", "spandex", "mixed", "other"\n'
                 '- "style": one of "casual", "formal", "sporty", "bohemian", "classic", "streetwear", "vintage", "minimalist", "preppy", "other"\n'
-                '- "dress_code": one of "casual", "smart-casual", "business", "formal", "athletic", "loungewear"\n'
+                '- "dress_code": one of "casual", "smart-casual", "business", "formal", "athletic", "traditional"\n'
                 '- "gender": one of "women", "men", "unisex"\n'
                 '- "season": lowercase array from "spring", "summer", "fall", "winter"\n'
                 '- "item_type": a specific short description like "t-shirt", "jeans", "sneakers", etc.\n'
@@ -565,7 +565,7 @@ class WardrobeMigrationAgent:
             _dresscode_map = {
                 "casual": "casual", "smart-casual": "smart-casual", "smart casual": "smart-casual",
                 "business casual": "smart-casual", "business": "business", "formal": "formal",
-                "athletic": "athletic", "sporty": "athletic", "loungewear": "loungewear",
+                "athletic": "athletic", "sporty": "athletic", "loungewear": "casual", "traditional": "traditional",
             }
             _g = (stylist_result.get("gender") or "").lower().strip()
             stylist_result["gender"] = _gender_map.get(_g, "unisex")

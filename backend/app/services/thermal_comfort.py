@@ -323,7 +323,7 @@ def assess_thermal_comfort(
         and morning_effective_c < day_effective_c
     )
     if has_chilly_morning and morning_effective_c is not None:
-        if morning_effective_c < 14.0 and (day_effective_c < 14.0 or raw_temp_c <= 15.0):
+        if morning_effective_c < 14.0 and raw_temp_c <= 22.0:
             effective_temp_c = min(day_effective_c, morning_effective_c)
         else:
             effective_temp_c = min(day_effective_c, max(14.0, morning_effective_c))
@@ -339,13 +339,19 @@ def assess_thermal_comfort(
         band = "crossover"
         clo_target = "~0.45-0.55 clo"
         layering_need = "carryable_light_layer"
-        target_season = "autumn" if acclimatization == "autumn" else "spring"
+        if acclimatization == "winter" and morning_effective_c is not None and morning_effective_c < 15.0:
+            target_season = "winter"
+        else:
+            target_season = "autumn" if acclimatization == "autumn" else "spring"
         heavy_coat_allowed = False
     elif effective_temp_c >= 14.0:
         band = "cool_layered"
         clo_target = "~0.61 clo"
         layering_need = "light_outerwear"
-        target_season = "autumn" if acclimatization == "autumn" else "spring"
+        if acclimatization == "winter":
+            target_season = "winter"
+        else:
+            target_season = "autumn" if acclimatization == "autumn" else "spring"
         heavy_coat_allowed = False
     else:
         band = "cold_full"
@@ -427,8 +433,9 @@ def assess_thermal_comfort(
     ):
         extra_directives.append(
             "- Outerwear / Warm Layer REQUIRED: NEVER recommend a bare short-sleeve T-shirt or "
-            "sleeveless top alone — pair it with removable sleeved outerwear (coat, jacket, blazer, raincoat, hoodie, or cardigan) "
-            "and/or choose a warm long-sleeve top (sweater, sweatshirt, fleece, knit). "
+            "sleeveless top alone — pair it with removable sleeved outerwear (coat, jacket, blazer, raincoat, windcoat, sweater, hoodie, or cardigan). "
+            "ALL outerwear (including coats, sweaters, hoodies, raincoats, windcoats, jackets, formal/tailored jackets, leather/motorcycle jackets) MUST have a base shirt ('top') underneath. "
+            "Full-body garments (abaya, galabiya, kurta dress, etc.) also require a shirt or warm thermal layer ('top') underneath unless made from wool or an insulating thermal material. "
             "Even if the user prefers short-sleeve shirts (worn indoors in heated/AC workspaces), ALWAYS pair the short-sleeve base top with removable outerwear for the morning commute and stepping outside. "
             "NEVER treat a sleeveless suit vest/waistcoat (ווסט/waistcoat) as warm outerwear or rain protection."
         )
@@ -485,6 +492,12 @@ def format_thermal_guidance(
 
 
 def _garment_blob(item: dict[str, Any]) -> str:
+    fabrics = item.get("fabric_materials") or []
+    fab_str = " ".join(
+        str(m.get("name") if isinstance(m, dict) else m)
+        for m in fabrics
+        if m
+    )
     return " ".join([
         str(item.get("title") or ""),
         str(item.get("name") or ""),
@@ -493,6 +506,7 @@ def _garment_blob(item: dict[str, Any]) -> str:
         str(item.get("sub_category") or ""),
         str(item.get("item_type") or ""),
         str(item.get("material") or ""),
+        fab_str,
         " ".join(str(t) for t in (item.get("tags") or [])),
     ]).lower()
 
@@ -722,8 +736,17 @@ def is_headwear(item: dict[str, Any]) -> bool:
 
 
 def is_warm_headwear(item: dict[str, Any]) -> bool:
-    """Return True for cold-weather insulating hats (beanie, wool/knit hat, trapper, etc.)."""
-    return is_headwear(item) and any(k in _garment_blob(item) for k in _WARM_HEADWEAR_KEYWORDS)
+    """Return True for cold-weather insulating hats (beanie, wool/knit hat, trapper, wool newsboy/flat cap)."""
+    if not is_headwear(item):
+        return False
+    blob = _garment_blob(item)
+    if any(k in blob for k in _WARM_HEADWEAR_KEYWORDS):
+        return True
+    if _is_winter_season_item(item) and any(
+        m in blob for m in ("wool", "cashmere", "fleece", "merino", "alpaca", "צמר", "פליז", "קשמיר", "صوف", "lana", "laine", "wolle", "шерсть", "羊毛", "ウール", "ऊन")
+    ) and not any(s in blob for s in ("mesh", "sun hat", "sun-protection", "straw", "trucker", "visor", "legionnaire")):
+        return True
+    return False
 
 
 def is_summer_headwear(item: dict[str, Any]) -> bool:
@@ -737,10 +760,15 @@ def is_non_warm_headwear(item: dict[str, Any]) -> bool:
 
 
 def needs_warm_headwear(assessment: ThermalAssessment | None, *, is_rain: bool = False) -> bool:
-    """Return True when cold or cool-rain weather calls for a warm hat instead of a baseball cap."""
+    """Return True when cold/winter or cool-rain weather calls for a warm hat instead of a baseball/sun cap."""
     if assessment is None:
         return False
-    return assessment.band == "cold_full" or (is_rain and assessment.effective_temp_c <= 15.0)
+    return (
+        assessment.band == "cold_full"
+        or (assessment.target_season == "winter" and assessment.effective_temp_c < 17.5)
+        or (assessment.commute_temp_c is not None and assessment.commute_temp_c < 14.0)
+        or (is_rain and assessment.effective_temp_c <= 16.0)
+    )
 
 
 def is_midlayer_outerwear(item: dict[str, Any]) -> bool:
@@ -769,11 +797,250 @@ def _is_slim_outer_fit(item: dict[str, Any]) -> bool:
     return "slim fit" in _garment_blob(item)
 
 
-def _is_winter_season_item(item: dict[str, Any]) -> bool:
+_SEASON_TOKEN_MAP: dict[str, str] = {
+    "spring": "spring", "אביב": "spring", "ربيع": "spring", "primavera": "spring", "printemps": "spring",
+    "frühling": "spring", "lente": "spring", "весна": "spring", "春": "spring", "春季": "spring", "वसंत": "spring",
+    "summer": "summer", "קיץ": "summer", "صيف": "summer", "verano": "summer", "été": "summer",
+    "sommer": "summer", "estate": "summer", "verão": "summer", "zomer": "summer", "лето": "summer",
+    "夏": "summer", "夏季": "summer", "गर्मी": "summer",
+    "fall": "fall", "autumn": "fall", "סתיו": "fall", "خريف": "fall", "otoño": "fall", "automne": "fall",
+    "herbst": "fall", "autunno": "fall", "outono": "fall", "herfst": "fall", "осень": "fall",
+    "秋": "fall", "秋季": "fall", "शरद": "fall",
+    "winter": "winter", "חורף": "winter", "شتاء": "winter", "invierno": "winter", "hiver": "winter",
+    "inverno": "winter", "зима": "winter", "冬": "winter", "冬季": "winter", "सर्दी": "winter", "सर्दियों": "winter",
+    "all": "all", "all-season": "all", "all_season": "all", "כל העונות": "all", "كل الفصول": "all",
+}
+
+_OUTERWEAR_GARMENT_KEYWORDS = (
+    "coat", "raincoat", "windcoat", "windbreaker", "jacket", "blazer", "parka", "trench", "overcoat",
+    "anorak", "puffer", "biker jacket", "moto jacket", "motorcycle jacket", "leather jacket", "denim jacket",
+    "bomber", "poncho", "cape", "sherwani", "achkan", "bandhgala", "nehru jacket", "bisht",
+    "מעיל", "ז'קט", "ג'קט", "בלייזר", "מקטורן", "עליונית", "שכמייה", "פונצ'ו",
+    "معطف", "جاكيت", "سترة", "بليزر",
+    "abrigo", "chaqueta", "cazadora", "chamarra", "impermeable", "cortavientos",
+    "manteau", "veste", "blouson", "imperméable", "coupe-vent",
+    "mantel", "jacke", "regenmantel", "windjacke", "lederjacke",
+    "cappotto", "giacca", "impermeabile", "giubbotto",
+    "casaco", "jaqueta", "corta-vento",
+    "jas", "regenjas", "windjack",
+    "пальто", "куртка", "плащ", "ветровка", "пиджак",
+    "大衣", "外套", "夹克", "风衣", "雨衣", "西装外套",
+    "コート", "ジャケット", "ウインドブレーカー", "レインコート", "ブレザー",
+    "कोट", "जैकेट", "ब्लेज़र", "रेनकोट",
+)
+
+_OPEN_SUMMER_FOOTWEAR_KEYWORDS = (
+    "sandal", "sandals", "flip-flop", "flip flop", "slides", "slide sandal", "thong sandal", "espadrille",
+    "סנדל", "סנדלים", "כפכף", "כפכפים",
+    "صندل", "شبشب",
+    "sandalia", "chancla",
+    "sandale", "tong",
+    "sandalen", "badelatschen",
+    "sandalo", "sandali", "ciabatte",
+    "sandália", "chinelo",
+    "sandaal",
+    "сандалии", "шлепанцы", "сланцы",
+    "凉鞋", "拖鞋",
+    "サンダル", "ビーチサンダル",
+    "सैंडल", "चप्पल",
+)
+
+_THERMAL_INSULATING_MATERIALS = (
+    "wool", "merino", "cashmere", "alpaca", "mohair", "angora", "fleece", "sherpa", "boiled wool", "thermal", "heavy knit",
+    "צמר", "מרינו", "קשמיר", "אלפקה", "פליז", "תרמי",
+    "صوف", "كشمير", "ميرينو",
+    "lana", "cachemira", "polar",
+    "laine", "cachemire", "polaire",
+    "wolle", "kaschmir", "schurwolle",
+    "шерсть", "кашемир", "флис",
+    "羊毛", "羊绒", "美利奴", "抓绒",
+    "ウール", "カシミヤ", "フリース",
+    "ऊन", "कश्मीरी",
+)
+
+_TRADITIONAL_FULLBODY_KEYWORDS = (
+    "abaya", "galabiya", "jalabiya", "galabeya", "djellaba", "kaftan", "caftan",
+    "thobe", "thawb", "kandura", "dishdasha", "kurta dress", "kurta", "kimono", "hanbok", "agbada",
+    "עבאיה", "גלבייה", "ג'לביה", "ג'לאביה", "כפתן", "קפטן", "ת'וב", "דשדאשה", "קורטה", "קימונו",
+    "عباية", "عبايه", "جلابية", "جلابيه", "جلابة", "قفطان", "ثوب", "كندورة", "دشداشة",
+    "अबाया", "काफ्तान", "कुर्ता",
+)
+
+
+def normalize_item_seasons(item: dict[str, Any]) -> set[str]:
+    """Normalize an item's season list across all 13 DressApp languages to {'spring','summer','fall','winter','all'}."""
     seasons = item.get("season") if item.get("season") is not None else item.get("seasons")
     if isinstance(seasons, str):
         seasons = [seasons]
-    return "winter" in [str(s).lower().strip() for s in (seasons or [])]
+    out: set[str] = set()
+    for raw_s in (seasons or []):
+        tok = str(raw_s or "").lower().strip()
+        if not tok:
+            continue
+        mapped = _SEASON_TOKEN_MAP.get(tok)
+        if mapped:
+            out.add(mapped)
+    return out
+
+
+def _is_winter_season_item(item: dict[str, Any]) -> bool:
+    return "winter" in normalize_item_seasons(item)
+
+
+def is_outer_or_midlayer_garment(item: dict[str, Any]) -> bool:
+    """Return True for ANY outerwear or sweater/hoodie layer (coats, sweaters, hoodies, raincoats, windcoats, jackets, blazers, vests).
+
+    All such garments belong in role='outerwear' and strictly require a base shirt ('top') underneath,
+    even if a legacy DB record stored category='Top'.
+    """
+    cat_raw = str(item.get("category") or "").lower().strip()
+    if cat_raw in ("bottom", "bottoms", "pants", "shorts", "skirt", "footwear", "shoes", "accessories", "accessory", "headwear", "full body", "full_body", "dress", "dresses"):
+        return False
+    sub_raw = str(item.get("sub_category") or "").lower().strip()
+    itype_raw = str(item.get("item_type") or "").lower().strip()
+    if any(b in f"{sub_raw} {itype_raw}" for b in ("sweatpant", "jogger", "track pant", "טרנינג", "מכנס")):
+        return False
+    if cat_raw == "outerwear":
+        return True
+    if is_sweat_or_knit_layer(item) or is_vest_or_waistcoat(item):
+        return True
+    text = " ".join([
+        str(item.get("title") or ""),
+        str(item.get("name") or ""),
+        sub_raw,
+        itype_raw,
+    ]).lower()
+    if any(t in text for t in ("t-shirt", "tshirt", "חולצת טי", "טי-שירט", "polo", "פולו", "kurta", "קורטה", "tunic", "טוניקה")):
+        return False
+    return any(kw in text for kw in _OUTERWEAR_GARMENT_KEYWORDS)
+
+
+_TRUE_BASE_TOP_CATEGORIES = frozenset({
+    "top", "tops", "shirt", "shirts", "blouse", "blouses",
+    "t-shirt", "t-shirts", "polo", "underwear", "kurta", "tunic",
+    "חולצה", "חולצות", "חלק עליון", "قميص", "بلوزة",
+})
+
+_TRUE_BASE_TOP_HINT_KEYWORDS = (
+    "shirt", "t-shirt", "tshirt", "tee", "blouse", "polo", "camisole", "tank",
+    "button-down", "button down", "oxford", "henley", "undershirt", "thermal top", "base layer",
+    "kurta", "kurti", "tunic", "guayabera",
+    "חולצה", "חולצת", "טי-שירט", "פולו", "גופייה", "גופיה", "מכופתרת", "טוניקה", "קורטה",
+    "قميص", "بلوزة", "تي شيرت", "بولو", "تونيك",
+    "camisa", "camiseta", "blusa", "chemise", "t-shirt", "hemd",
+    "camicia", "maglietta", "overhemd", "рубашка", "футболка", "блузка",
+    "衬衫", "T恤", "恤", "シャツ", "ブラウス", "शर्ट", "टी-शर्ट", "कुर्ता",
+)
+
+
+def is_true_base_top(item: dict[str, Any]) -> bool:
+    """Return True ONLY for next-to-skin base tops (shirts, T-shirts, polos, blouses, thermal undershirts, kurtas/tunics) — never outerwear, sweaters, hoodies, bottoms, shoes, dresses, or accessories."""
+    cat_raw = str(item.get("category") or "").lower().strip()
+    if cat_raw:
+        if cat_raw not in _TRUE_BASE_TOP_CATEGORIES:
+            return False
+    else:
+        text = " ".join([
+            str(item.get("title") or ""),
+            str(item.get("name") or ""),
+            str(item.get("sub_category") or ""),
+            str(item.get("item_type") or ""),
+        ]).lower()
+        if not any(kw in text for kw in _TRUE_BASE_TOP_HINT_KEYWORDS):
+            return False
+    return not is_outer_or_midlayer_garment(item)
+
+
+def is_thermally_self_insulating_fullbody(item: dict[str, Any]) -> bool:
+    """Return True when a full-body garment is made of wool, cashmere, fleece, or similar thermal fabric."""
+    blob = _garment_blob(item)
+    return any(mat in blob for mat in _THERMAL_INSULATING_MATERIALS)
+
+
+def is_traditional_fullbody_garment(item: dict[str, Any]) -> bool:
+    """Return True for abaya, galabiya, kurta dress, kaftan, thobe, djellaba, kimono, etc."""
+    blob = _garment_blob(item)
+    return any(kw in blob for kw in _TRADITIONAL_FULLBODY_KEYWORDS)
+
+
+def fullbody_requires_base_layer(
+    item: dict[str, Any],
+    assessment: ThermalAssessment | None = None,
+    *,
+    is_rain: bool = False,
+) -> bool:
+    """Return True when a full-body garment requires a base shirt / warm thermal layer underneath.
+
+    Abayas, galabiyas, kurta dresses, kaftans, and thobes require a shirt/thermal base layer unless
+    made from wool or an insulating thermal material; other non-wool dresses also require a thermal
+    base layer in cool/cold/winter/rainy conditions.
+    """
+    if is_thermally_self_insulating_fullbody(item):
+        return False
+    if is_traditional_fullbody_garment(item):
+        return True
+    if assessment is not None and (
+        assessment.band in ("cold_full", "cool_layered")
+        or assessment.target_season == "winter"
+        or is_rain
+    ):
+        return True
+    return False
+
+
+def is_open_summer_footwear(item: dict[str, Any]) -> bool:
+    """Return True for sandals, slides, flip-flops, and open summer shoes unsuitable for cold/rain/winter."""
+    text = _garment_blob(item)
+    return any(kw in text for kw in _OPEN_SUMMER_FOOTWEAR_KEYWORDS)
+
+
+def is_item_seasonally_allowed(
+    item: dict[str, Any],
+    target_season: str | None,
+    assessment: ThermalAssessment | None,
+    *,
+    is_rain: bool = False,
+    is_shorts: bool = False,
+) -> bool:
+    """Strict zero-exception seasonal & thermal gate for candidate selection and post-LLM guardrails."""
+    t_season = _SEASON_TOKEN_MAP.get(str(target_season or "").lower().strip(), str(target_season or "").lower().strip())
+    is_winter_ctx = t_season == "winter" or (assessment is not None and assessment.band == "cold_full")
+    is_hot_ctx = (assessment is not None and assessment.band == "warm_shorts") or (
+        t_season == "summer" and (assessment is None or assessment.effective_temp_c > 20.0)
+    )
+
+    # 1. Shorts & Capris / 3/4 pants: strictly banned when shorts_allowed is False or in winter
+    if is_shorts and (is_winter_ctx or (assessment is not None and not assessment.shorts_allowed)):
+        return False
+
+    # 2. Open sandals / flip-flops / slides: strictly banned in winter, rain, or < 18°C
+    if is_open_summer_footwear(item) and (
+        is_winter_ctx or is_rain or (assessment is not None and assessment.effective_temp_c < 18.0)
+    ):
+        return False
+
+    # 3. Summer / non-warm hats (baseball caps, trucker caps, sun hats, visors, bandanas): strictly banned in cold/winter/cool-rain
+    if is_headwear(item):
+        if (is_winter_ctx or needs_warm_headwear(assessment, is_rain=is_rain)) and is_non_warm_headwear(item):
+            return False
+        if is_hot_ctx and is_warm_headwear(item):
+            return False
+
+    # 4. Heavy winter coats & sweaters/hoodies: strictly banned in hot summer weather (>22°C)
+    if is_hot_ctx and (is_heavy_coat_garment(item) or is_sweat_or_knit_layer(item)):
+        return False
+
+    # 5. Sleeveless / tank tops: banned in cold/winter (unless high-exertion sport)
+    if is_sleeveless_garment(item) and is_winter_ctx and (assessment is None or assessment.activity_level != "high"):
+        return False
+
+    # 6. Explicit Item Details season metadata: if item explicitly lists seasons (without 'all'), target_season MUST match!
+    norm_seasons = normalize_item_seasons(item)
+    if norm_seasons and "all" not in norm_seasons and t_season in ("spring", "summer", "fall", "winter"):
+        if t_season not in norm_seasons:
+            return False
+
+    return True
 
 
 def pick_complementary_layer(
@@ -905,15 +1172,20 @@ def augment_tagged_tops_for_layering(
     has_outerwear: bool,
     needs_layering: bool,
 ) -> list[dict[str, Any]]:
-    """Preserve warm/long-sleeve closet tops under strict tag filters when cool/rainy weather lacks outerwear."""
+    """Preserve base shirts (or warm long-sleeve tops when outerwear is absent) under strict tag filters."""
+    base_tagged = [it for it in tagged_tops if is_true_base_top(it)]
+    if not base_tagged:
+        untagged_base = [it for it in all_tops if is_true_base_top(it)]
+        if untagged_base:
+            return untagged_base
     if not (needs_layering and not has_outerwear and tagged_tops):
         return tagged_tops
-    if any(is_warm_or_long_sleeve_top(it) for it in tagged_tops):
+    if any(is_warm_or_long_sleeve_top(it) and is_true_base_top(it) for it in tagged_tops):
         return tagged_tops
     tagged_ids = {it.get("id") for it in tagged_tops}
     untagged_warm = [
         it for it in all_tops
-        if it.get("id") not in tagged_ids and is_warm_or_long_sleeve_top(it)
+        if it.get("id") not in tagged_ids and is_true_base_top(it) and is_warm_or_long_sleeve_top(it)
     ]
     return [*tagged_tops, *untagged_warm] if untagged_warm else tagged_tops
 

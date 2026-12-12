@@ -86,11 +86,11 @@ def test_sweater_knitwear_cotton_sanitization():
 
 
 def test_sweater_category_coercion_not_outerwear():
-    """Verify sweaters/knits are category Top, never Outerwear (coat)."""
+    """Verify sweaters/knits are categorized as Outerwear (requiring a base shirt underneath)."""
     raw_item = {
         "name": "סוודר סריג אפור",
         "title": "סוודר סריג אפור",
-        "category": "Outerwear",
+        "category": "Top",
         "sub_category": "Sweater",
         "item_type": "Knit Sweater",
         "colors": [{"name": "Grey", "pct": 100}],
@@ -99,7 +99,7 @@ def test_sweater_category_coercion_not_outerwear():
         "tags": ["סריג", "סוודר"],
     }
     coerced = _coerce_single_garment(raw_item, language="he")
-    assert coerced["category"] == "Top", f"Expected Top, got {coerced['category']}"
+    assert coerced["category"] == "Outerwear", f"Expected Outerwear, got {coerced['category']}"
     # Materials should also be knitwear blend, not 100% Cotton
     mat_names = [m["name"] for m in coerced["fabric_materials"]]
     assert "Wool" in mat_names or "Acrylic" in mat_names

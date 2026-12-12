@@ -873,7 +873,8 @@ def test_chilly_morning_commute_and_17c_clear_require_layering():
     needs, assessment = requires_thermal_layering(w_commute, occasion="smart-casual", month=12)
     assert needs is True
     assert assessment is not None
-    assert assessment.band == "cool_layered"
+    assert assessment.band == "cold_full"
+    assert assessment.target_season == "winter"
     assert assessment.shorts_allowed is False
     assert assessment.commute_temp_c == 11.0
     assert "morning commute" in assessment.prompt_directive.lower()
@@ -1033,4 +1034,408 @@ async def test_scheduled_prompt_includes_morning_commute_and_indoor_short_sleeve
     assert "morning commute ~11°C" in prompt_text
     assert "daily range 8°C–18°C" in prompt_text
     assert "INDOOR SHORT-SLEEVE BASE + COMMUTE OUTERWEAR" in prompt_text
+
+
+def test_no_loungewear_dress_code_and_legacy_normalization():
+    """Requirement 1: 'loungewear' is eliminated from schemas/ingestion/validation and legacy DB records map to 'casual'."""
+    from typing import get_args
+
+    from app.api.v1.closet.ingestion import _OPT_DRESS_CODE_ALLOWED
+    from app.models.schemas import DressCode
+    from app.services.stylist_scheduler_brain import _canonical_dress_code
+    from app.services.vision.validation import _VALID_DRESS_CODE, _coerce_single_garment
+
+    assert "loungewear" not in get_args(DressCode)
+    assert "loungewear" not in _OPT_DRESS_CODE_ALLOWED
+    assert "loungewear" not in _VALID_DRESS_CODE
+
+    assert _canonical_dress_code({"dress_code": "loungewear"}) == "casual"
+    assert _canonical_dress_code({"dress_code": "בגדי בית"}) == "casual"
+
+    coerced = _coerce_single_garment({
+        "title": "Fleece Sweatpants",
+        "category": "Bottom",
+        "sub_category": "Sweatpants",
+        "dress_code": "loungewear",
+    })
+    assert coerced["dress_code"] == "casual"
+
+
+@pytest.mark.anyio
+async def test_beersheba_cold_morning_blocks_capris_baseball_cap_and_hydrates_base_shirt_under_hoodie():
+    """Requirements 2, 3, 5, 7: Dec 12 Be'er-Sheva (11°C morning / 9°C min / 18°C max) is cold_full winter:
+    blocks capris & baseball cap, swaps in beanie + long pants, promotes legacy-Top hoodie to outerwear, and hydrates base shirt."""
+    from app.services.stylist_qa_engine import evaluate_and_authorize_outfit
+    from app.services.stylist_scheduler_brain import (
+        _enforce_description_pairing_guardrail,
+        _ensure_complete_outfit,
+    )
+    from app.services.thermal_comfort import assess_thermal_comfort, needs_warm_headwear
+
+    weather = {
+        "temp_c": 18,
+        "morning_temp_c": 11,
+        "temp_min_c": 9,
+        "temp_max_c": 18,
+        "condition": "Clouds",
+        "description": "scattered clouds",
+    }
+    assessment = assess_thermal_comfort(weather, month=12)
+    assert assessment is not None
+    assert assessment.band == "cold_full"
+    assert assessment.target_season == "winter"
+    assert assessment.shorts_allowed is False
+    assert needs_warm_headwear(assessment, is_rain=False) is True
+
+    closet = [
+        {
+            "id": "tee-base",
+            "title": "חולצת טי קצרה שחורה",
+            "category": "Top",
+            "sub_category": "T-Shirts",
+            "sleeve_length": "short",
+            "dress_code": "casual",
+            "season": ["all"],
+            "tags": ["עבודה"],
+        },
+        {
+            "id": "zip-hoodie",
+            "title": "מעיל קפוצ'ון שחור עם רוכסן",
+            "category": "Top",  # Legacy SegFormer mis-tag in DB
+            "sub_category": "Hoodie",
+            "dress_code": "casual",
+            "season": ["fall", "winter"],
+            "tags": ["עבודה"],
+        },
+        {
+            "id": "winter-coat",
+            "title": "מעיל חורף שחור עמיד לרוח",
+            "category": "Outerwear",
+            "sub_category": "Coats",
+            "dress_code": "casual",
+            "season": ["winter"],
+            "tags": ["עבודה"],
+        },
+        {
+            "id": "capris-bad",
+            "title": "Olive Striped Cargo Capris",
+            "category": "Bottom",
+            "sub_category": "Cargo Pants",
+            "dress_code": "casual",
+            "season": ["spring", "summer", "fall"],
+            "tags": ["עבודה"],
+        },
+        {
+            "id": "sweatpants-legacy",
+            "title": "Dark Charcoal Fleece Pants",
+            "category": "Bottom",
+            "sub_category": "Sweatpants",
+            "dress_code": "loungewear",  # Legacy DB value -> must normalize to casual
+            "season": ["all"],
+            "tags": ["עבודה"],
+        },
+        {
+            "id": "work-boots",
+            "title": "מגפי עור אפורים",
+            "category": "Footwear",
+            "sub_category": "Boots",
+            "dress_code": "casual",
+            "season": ["fall", "winter"],
+            "tags": ["עבודה"],
+        },
+        {
+            "id": "baseball-cap",
+            "title": "Black Embroidered Baseball Cap",
+            "category": "Accessories",
+            "sub_category": "Hats",
+            "dress_code": "casual",
+            "season": ["all"],
+            "tags": ["עבודה"],
+        },
+        {
+            "id": "winter-beanie",
+            "title": "כובע גרב צמר שחור",
+            "category": "Accessories",
+            "sub_category": "Hats",
+            "dress_code": "casual",
+            "season": ["winter"],
+            "tags": [],
+        },
+    ]
+
+    desc = "תמיד חולצה קצרה, לעולם לא לערבב קודי לבוש באותה תלבושת"
+    bad_prop = {
+        "name": "מראה שטח קז'ואל",
+        "why": "מראה לעבודה.",
+        "items": [
+            {"closet_item_id": "zip-hoodie", "role": "top", "title": "מעיל קפוצ'ון שחור עם רוכסן"},
+            {"closet_item_id": "capris-bad", "role": "bottom", "title": "Olive Striped Cargo Capris"},
+            {"closet_item_id": "work-boots", "role": "shoes", "title": "מגפי עור אפורים"},
+            {"closet_item_id": "baseball-cap", "role": "accessory", "title": "Black Embroidered Baseball Cap"},
+        ],
+    }
+
+    _enforce_description_pairing_guardrail(
+        bad_prop,
+        closet,
+        desc,
+        style_dress_for="casual",
+        is_tags_mode=True,
+        weather=weather,
+        month=12,
+    )
+    _ensure_complete_outfit(
+        bad_prop,
+        closet,
+        weather=weather,
+        style_dress_for="casual",
+        user_description=desc,
+        lang="he",
+        month=12,
+    )
+
+    by_role: dict[str, list[str]] = {}
+    for it in bad_prop["items"]:
+        by_role.setdefault(it["role"], []).append(it["closet_item_id"])
+
+    assert by_role.get("top") == ["tee-base"], f"Expected base shirt under hoodie, got {by_role}"
+    assert "zip-hoodie" in (by_role.get("outerwear") or [])
+    assert by_role.get("bottom") == ["sweatpants-legacy"]
+    assert "capris-bad" not in {it["closet_item_id"] for it in bad_prop["items"]}
+    assert "baseball-cap" not in {it["closet_item_id"] for it in bad_prop["items"]}
+    assert by_role.get("accessory") == ["winter-beanie"]
+
+    # Interactive QA engine must enforce the exact same rules on raw LLM output
+    qa_payload = {
+        "outfit_recommendations": [{
+            "name": "Winter Casual",
+            "items": [
+                {"closet_item_id": "zip-hoodie", "role": "top", "name": "מעיל קפוצ'ון שחור עם רוכסן"},
+                {"closet_item_id": "capris-bad", "role": "bottom", "name": "Olive Striped Cargo Capris"},
+                {"closet_item_id": "work-boots", "role": "shoes", "name": "מגפי עור אפורים"},
+                {"closet_item_id": "baseball-cap", "role": "accessory", "name": "Black Embroidered Baseball Cap"},
+            ],
+        }]
+    }
+    reviewed = await evaluate_and_authorize_outfit(
+        user_text="לוק יומיומי לעבודה בחורף",
+        advice_payload=qa_payload,
+        all_closet_items=closet,
+        user_profile={"sex": "male", "preferred_language": "he"},
+        weather=weather,
+    )
+    qa_items = reviewed["outfit_recommendations"][0]["items"]
+    qa_ids = {it["closet_item_id"] for it in qa_items}
+    qa_roles = {it["role"] for it in qa_items}
+    assert "tee-base" in qa_ids and "top" in qa_roles
+    assert "zip-hoodie" in qa_ids and "outerwear" in qa_roles
+    assert "capris-bad" not in qa_ids
+    assert "baseball-cap" not in qa_ids
+    assert "winter-beanie" in qa_ids
+
+
+@pytest.mark.parametrize(
+    "ow_title,ow_sub",
+    [
+        ("Classic Wool Overcoat", "Coats"),
+        ("Chunky Crewneck Knit Sweater", "Sweaters"),
+        ("Waterproof Hooded Raincoat", "Raincoat"),
+        ("Lightweight Nylon Windcoat", "Windbreaker"),
+        ("Casual Canvas Field Jacket", "Jackets"),
+        ("Formal Charcoal Suit Jacket", "Blazer"),
+        ("Navy Tailored Jacket", "Blazer"),
+        ("Black Biker Leather Jacket", "Leather Jacket"),
+        ("Vintage Asymmetric Motorcycle Jacket", "Moto Jacket"),
+        ("Fleece Pullover Hoodie", "Hoodie"),
+    ],
+)
+def test_all_outerwear_types_categorize_as_outerwear_and_require_base_shirt_underneath(ow_title: str, ow_sub: str):
+    """Requirement 3: Every outerwear family coerces to Outerwear and always requires a base shirt ('top') underneath."""
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+    from app.services.thermal_comfort import is_outer_or_midlayer_garment, is_true_base_top
+    from app.services.vision.validation import _coerce_single_garment
+
+    coerced = _coerce_single_garment({"title": ow_title, "category": "Top", "sub_category": ow_sub})
+    assert coerced["category"] == "Outerwear", f"{ow_title} should coerce to Outerwear, got {coerced['category']}"
+    assert is_outer_or_midlayer_garment(coerced) is True
+    assert is_true_base_top(coerced) is False
+
+    closet = [
+        {"id": "base-shirt", "title": "White Cotton Crewneck T-Shirt", "category": "Top", "sub_category": "T-Shirts"},
+        {"id": "ow-1", "title": ow_title, "category": "Top", "sub_category": ow_sub},
+        {"id": "pants-1", "title": "Dark Blue Straight Jeans", "category": "Bottom", "sub_category": "Jeans"},
+        {"id": "shoes-1", "title": "Black Leather Boots", "category": "Footwear", "sub_category": "Boots"},
+    ]
+    prop = {
+        "name": "Layered Look",
+        "why": "Warm.",
+        "items": [
+            {"closet_item_id": "ow-1", "role": "top", "title": ow_title},
+            {"closet_item_id": "pants-1", "role": "bottom", "title": "Dark Blue Straight Jeans"},
+            {"closet_item_id": "shoes-1", "role": "shoes", "title": "Black Leather Boots"},
+        ],
+    }
+    _ensure_complete_outfit(
+        prop,
+        closet,
+        weather={"temp_c": 13, "condition": "Clouds"},
+        style_dress_for="casual",
+        month=12,
+    )
+    roles_map = {it["closet_item_id"]: it["role"] for it in prop["items"]}
+    assert roles_map.get("ow-1") == "outerwear"
+    assert roles_map.get("base-shirt") == "top"
+
+
+@pytest.mark.anyio
+async def test_fullbody_abaya_galabiya_kurta_requires_base_layer_unless_wool():
+    """Requirement 4: Abaya, galabiya, and kurta dresses get a base shirt/thermal layer underneath unless made of wool."""
+    from app.services.stylist_qa_engine import evaluate_and_authorize_outfit
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+    from app.services.thermal_comfort import fullbody_requires_base_layer
+
+    cotton_abaya = {"id": "abaya-c", "title": "Black Crepe Abaya", "category": "Dress", "material": "Polyester"}
+    linen_galabiya = {"id": "gal-l", "title": "Embroidered Cotton Galabiya", "category": "Dress", "material": "Cotton"}
+    silk_kurta_dress = {"id": "kurta-d", "title": "Long Silk Kurta Dress", "category": "Dress", "material": "Silk"}
+    wool_abaya = {
+        "id": "abaya-w",
+        "title": "Heavy Merino Wool Winter Abaya",
+        "category": "Dress",
+        "fabric_materials": [{"name": "Merino Wool", "pct": 100}],
+    }
+
+    assert fullbody_requires_base_layer(cotton_abaya) is True
+    assert fullbody_requires_base_layer(linen_galabiya) is True
+    assert fullbody_requires_base_layer(silk_kurta_dress) is True
+    assert fullbody_requires_base_layer(wool_abaya) is False
+
+    base_closet = [
+        {"id": "thermal-tee", "title": "Long-Sleeve Cotton Thermal Undershirt", "category": "Top", "gender": "female"},
+        {"id": "flats", "title": "Black Leather Flats", "category": "Footwear", "gender": "female"},
+    ]
+
+    # Non-wool abaya -> base shirt hydrated in both scheduler brain & QA engine
+    prop_non_wool = {
+        "name": "Modest Traditional Look",
+        "why": "Graceful.",
+        "items": [
+            {"closet_item_id": "abaya-c", "role": "dress", "title": "Black Crepe Abaya"},
+            {"closet_item_id": "flats", "role": "shoes", "title": "Black Leather Flats"},
+        ],
+    }
+    _ensure_complete_outfit(prop_non_wool, [cotton_abaya, *base_closet], weather={"temp_c": 16, "condition": "Clear"}, month=12)
+    assert {it["role"] for it in prop_non_wool["items"]} >= {"top", "dress", "shoes"}
+
+    qa_reviewed = await evaluate_and_authorize_outfit(
+        user_text="Traditional modest outfit",
+        advice_payload={"outfit_recommendations": [{"name": "Abaya Look", "items": [
+            {"closet_item_id": "abaya-c", "role": "dress", "name": "Black Crepe Abaya"},
+            {"closet_item_id": "flats", "role": "shoes", "name": "Black Leather Flats"},
+        ]}]},
+        all_closet_items=[cotton_abaya, *base_closet],
+        user_profile={"sex": "female"},
+    )
+    assert "top" in {it["role"] for it in qa_reviewed["outfit_recommendations"][0]["items"]}
+
+    # Wool abaya -> thermally self-insulating, does NOT force an extra shirt underneath
+    prop_wool = {
+        "name": "Wool Abaya Look",
+        "why": "Warm wool.",
+        "items": [
+            {"closet_item_id": "abaya-w", "role": "dress", "title": "Heavy Merino Wool Winter Abaya"},
+            {"closet_item_id": "flats", "role": "shoes", "title": "Black Leather Flats"},
+        ],
+    }
+    _ensure_complete_outfit(prop_wool, [wool_abaya, *base_closet], weather={"temp_c": 20, "condition": "Clear"}, month=4)
+    assert "top" not in {it["role"] for it in prop_wool["items"]}
+
+
+def test_capris_and_summer_hats_never_classified_as_all_seasons_or_winter():
+    """Requirement 5: Capris and summer sun/baseball caps never retain 'all' or 'winter' seasons."""
+    from app.services.stylist_qa_engine import is_shorts_garment
+    from app.services.vision.validation import _coerce_single_garment
+
+    for capri_title in (
+        "Olive Striped Cargo Capris",
+        "Cotton 3/4 Length Pants",
+        "מכנסי קפרי דגמ\"ח",
+        "Pantacourt en coton",
+        "Damen Caprihose",
+        "Капри из хлопка",
+        "七分裤",
+        "カプリパンツ",
+    ):
+        doc = _coerce_single_garment({
+            "title": capri_title,
+            "category": "Bottom",
+            "sub_category": "Pants",
+            "season": ["all", "winter"],
+        })
+        assert "all" not in doc["season"], f"{capri_title} kept 'all': {doc['season']}"
+        assert "winter" not in doc["season"], f"{capri_title} kept 'winter': {doc['season']}"
+        assert is_shorts_garment(doc) is True, f"{capri_title} must be detected by is_shorts_garment"
+
+    for hat_title in ("Black Embroidered Baseball Cap", "כובע מצחייה שחור", "Wide Brim Straw Sun Hat"):
+        hat_doc = _coerce_single_garment({
+            "title": hat_title,
+            "category": "Accessories",
+            "sub_category": "Hats",
+            "season": ["all", "winter"],
+        })
+        assert "all" not in hat_doc["season"]
+        assert "winter" not in hat_doc["season"]
+
+
+def test_13_language_mourning_and_ritual_accuracy_without_false_positives():
+    """Requirement 6: Mourning/funeral detection works in all 13 DressApp languages with zero false positives."""
+    from app.services.fashion_rules_rag import is_mourning_or_funeral_context, retrieve_fashion_axioms
+
+    mourning_queries_13l = {
+        "en": "What should I wear to a funeral and condolence visit?",
+        "he": "מה ללבוש ללוויה וביקור ניחום אבלים בשבעה?",
+        "ar": "ماذا أرتدي لحضور جنازة وبيت عزاء؟",
+        "es": "Ropa adecuada para un funeral y dar el pésame",
+        "fr": "Tenue appropriée pour un enterrement et des funérailles",
+        "de": "Passende Kleidung für eine Beerdigung und Trauerfeier",
+        "it": "Cosa indossare per un funerale e condoglianze",
+        "pt": "Roupa adequada para um velório e funeral",
+        "nl": "Wat draag ik naar een begrafenis en uitvaart?",
+        "ru": "Что надеть на похороны и траурную церемонию",
+        "zh": "参加葬礼和追悼会应该穿什么衣服",
+        "ja": "お葬式とお通夜に着ていく服装",
+        "hi": "अंतिम संस्कार और शोक सभा के लिए कपड़े",
+    }
+    for lang_code, query in mourning_queries_13l.items():
+        assert is_mourning_or_funeral_context(query) is True, f"Failed mourning detection for {lang_code}: {query}"
+        axioms = retrieve_fashion_axioms(user_text=query, top_k=6)
+        axiom_ids = {ax.id for ax in axioms}
+        assert axiom_ids & {
+            "rule_cultural_mourning_shiva",
+            "rule_cultural_east_asian_funeral",
+            "rule_cultural_hindu_antyeshti_mourning",
+        }, f"No mourning axiom retrieved for {lang_code}: {axiom_ids}"
+
+    false_positive_phrases = [
+        "אבל אני עובד בבאר שבע בחולצה קצרה",
+        "נסיעה למשמר השבעה לעבודה",
+        "עבדתי קשה היום בעבודה",
+        "חולצה עם חגורה שחורה לעבודה",
+        "Schwarzes Kleid für das Büro",
+        "Casual outfit for a massage appointment",
+    ]
+    ritual_rule_ids = {
+        "rule_cultural_mourning_shiva",
+        "rule_cultural_east_asian_funeral",
+        "rule_cultural_hindu_antyeshti_mourning",
+        "rule_cultural_jewish_shabbat_yomtov",
+        "rule_cultural_eid_festive_etiquette",
+        "rule_cultural_christian_church_mass",
+        "rule_modesty_religious",
+    }
+    for phrase in false_positive_phrases:
+        assert is_mourning_or_funeral_context(phrase) is False, f"False mourning trigger on: {phrase}"
+        axioms = retrieve_fashion_axioms(user_text=phrase, top_k=6)
+        fired_rituals = {ax.id for ax in axioms} & ritual_rule_ids
+        assert not fired_rituals, f"False ritual trigger {fired_rituals} on everyday phrase: {phrase}"
+
 

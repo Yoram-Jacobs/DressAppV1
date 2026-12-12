@@ -364,7 +364,7 @@ class AnalyzeIn(BaseModel):
 
 _OPT_GENDER_ALLOWED = {"men", "women", "unisex", "kids"}
 _OPT_DRESS_CODE_ALLOWED = {
-    "casual", "smart-casual", "business", "formal", "athletic", "loungewear", "traditional",
+    "casual", "smart-casual", "business", "formal", "athletic", "traditional",
 }
 _OPT_FIT_ALLOWED = {"slim", "regular", "loose", "oversized", "flared"}
 _OPT_STATE_ALLOWED = {"new", "used"}

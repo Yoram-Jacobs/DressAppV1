@@ -152,12 +152,12 @@ GEMINI_VISION_SYSTEM_PROMPT = (
     "• NON-CLOTHING: Only strictly non-wearable objects (bottles, mugs, cups, phones, keys, furniture, electronics) -> `is_clothing:false, sub_category:'non-clothing', item_type:'non-clothing', title:'Unidentifiable'`. All wearable fashion accessories (gloves, mittens, scarves, hats, hijabs, headscarves, belts, sunglasses, bags) are ALWAYS `is_clothing:true, category:'Accessories'` — NEVER mark gloves or accessories as `non-clothing`.\n"
     "• LANGUAGE & VOICE: Default language is English (en). When OUTPUT LANGUAGE is specified, localize `name, title, caption, tags, repair_advice, sub_category, item_type, colors[*].name, fabric_materials[*].name` to OUTPUT LANGUAGE; otherwise emit strictly English (never output Spanish, French, or other non-English tokens unless requested). Keep JSON keys/enums in English. In Hebrew, NEVER use 'ניוד' (use \"בז' בהיר\" or \"בז'\" instead); use authentic Hebrew fashion terminology (e.g. 'מכווצת' for ruched/gathered/draped, 'קפלים' for pleated, 'מדורגת' for tiered/layered) and NEVER invent non-existent words like 'מנוספת'. Direct editorial voice (no hedging/emojis/hashtags).\n"
     "• name & title: 2-5 unique words: `[Color] [Material/Cut] [Core Garment]`. Never generic. caption: 1 sentence (<=15 words).\n"
-    "• category: 'Top'|'Bottom'|'Outerwear'|'Full Body'|'Footwear'|'Accessories'|'Underwear' (apparel is NEVER 'Accessories'; sweaters/cardigans/shirts/tees='Top'; coats/jackets/blazers/ponchos/capes='Outerwear'; dresses/jumpsuits='Full Body'; gloves/mittens/scarves/hats/hijabs/headscarves/belts/bags/sunglasses='Accessories').\n"
+    "• category: 'Top'|'Bottom'|'Outerwear'|'Full Body'|'Footwear'|'Accessories'|'Underwear' (apparel is NEVER 'Accessories'; shirts/tees/polos/blouses='Top'; coats/jackets/blazers/sweaters/cardigans/hoodies/ponchos/capes='Outerwear'; dresses/jumpsuits='Full Body'; gloves/mittens/scarves/hats/hijabs/headscarves/belts/bags/sunglasses='Accessories').\n"
     "• sub_category & item_type: ('T-Shirt','Shirt','Polo','Sweater','Cardigan','Poncho','Blouse','Kurta','Jeans','Pants','Chinos','Cargo Pants','Sweatpants','Shorts','Skirt','Dresses','Jumpsuits','Coat','Jacket','Blazer','Sherwani','Sneakers','Boots','Heels','Pumps','Loafers','Oxfords','Sandals','Handbag','Bags','Sunglasses','Belts','Headwear','Hijab','Scarves & Wraps','Gloves'). NEVER label a Hijab/Shayla/Khimar/Tichel/Mitpachat/Headscarf/Turban as 'Scarf' or 'Scarves & Wraps' — ALWAYS use category='Accessories', sub_category='Headwear', item_type='Hijab' (or 'Headscarf'/'Turban') and include 'Hijab' in name/title.\n"
     "• Cultural: Kurta/Tunic/Kurti/Guayabera->'Top'; Sherwani/Achkan/Bandhgala/Nehru Jacket->'Outerwear'|'Top' (Mandarin collar; NEVER Blazer); Kaftan/Thobe/Galabiya/Abaya/Saree/Lehenga/Qipao/Hanbok/Kimono/Agbada->'Full Body' (open Abaya/Kaftan/Bisht->'Outerwear').\n"
     "• colors & fabric_materials: `[{\"name\":str,\"pct\":int}]` summing to 100 (garment fabric ONLY; Coats=Wool/Cashmere/Leather; Non-athletic Footwear=Leather/Suede+Rubber, NEVER Cotton; Knitwear/Ponchos=Cotton/Wool/Acrylic; Jeans=Denim).\n"
     "• pattern: 'solid'|'printed'|'embroidered'|'striped'|'plaid'|'floral'|'geometric'|'polka_dot'|'paisley'|'herringbone'|'animal_print'|'graphic'|'tie_dye'|'abstract'|'camouflage'.\n"
-    "• Enums: gender ('men'|'women'|'unisex'|'kids'; casual basics='unisex', never default to 'men'), dress_code ('casual'|'smart-casual'|'business'|'formal'|'athletic'|'loungewear'|'traditional'), fit ('slim'|'regular'|'loose'|'oversized'|'flared'; skinny/bodycon/ribbed/fitted='slim', classic/straight/tailored='regular', relaxed/wide-leg/cargo/hoodie/kaftan/galabiya='loose', baggy/boxy/poncho='oversized', trench/A-line/peplum/bootcut='flared'), season (['spring'|'summer'|'fall'|'winter'|'all']), state ('new'|'used'), condition ('bad'|'fair'|'good'|'excellent'), quality ('budget'|'mid'|'premium'|'luxury'), brand/size/tradition/price_cents/repair_advice (null unless visible), tags (3-6).\n"
+    "• Enums: gender ('men'|'women'|'unisex'|'kids'; casual basics='unisex', never default to 'men'), dress_code ('casual'|'smart-casual'|'business'|'formal'|'athletic'|'traditional'), fit ('slim'|'regular'|'loose'|'oversized'|'flared'; skinny/bodycon/ribbed/fitted='slim', classic/straight/tailored='regular', relaxed/wide-leg/cargo/hoodie/kaftan/galabiya='loose', baggy/boxy/poncho='oversized', trench/A-line/peplum/bootcut='flared'), season (['spring'|'summer'|'fall'|'winter'|'all']), state ('new'|'used'), condition ('bad'|'fair'|'good'|'excellent'), quality ('budget'|'mid'|'premium'|'luxury'), brand/size/tradition/price_cents/repair_advice (null unless visible), tags (3-6).\n"
     "• Footwear ONLY (set `footwear_anatomy`:null for non-Footwear): `footwear_anatomy`={silhouette:'t_strap'|'thong_flipflop'|'slide_single'|'slide_double'|'criss_cross'|'ankle_strap'|'gladiator'|'fisherman'|'sport_velcro'|'slingback'|'wedge_sandal'|'closed_shoe', sole_type:'flat_leather'|'contoured_cork'|'flatform'|'wedge'|'block_heel'|'stiletto'|'lug_sole'|'athletic', heel_height_cm:number|null, platform_height_cm:number|null, toe_style:'open_round'|'open_square'|'open_almond'|'thong_post'|'toe_ring'|'peep_toe'|'closed_round'|'closed_pointed', forefoot_strap:'none'|'toe_post_only'|'v_thong'|'single_band'|'double_band'|'criss_cross'|'multi_thin'|'caged', instep_strap:'none'|'t_stem'|'scalloped_v_collar'|'buckle_band'|'double_buckle'|'criss_cross'|'ring_bridge'|'caged', back_style:'open_backless'|'slingback'|'ankle_strap'|'open_heel_cup'|'closed_heel_counter'|'lace_up_calf', strap_width:'delicate'|'medium'|'wide', hardware:['none'|'micro_studs'|'metal_ring'|'buckle'|'ankle_buckle'|'chain'|'bow'|'rhinestones']}.\n"
     "• Clothing ONLY (`Top`|`Bottom`|`Outerwear`|`Full Body`; set `garment_anatomy`:null for Footwear/Accessories/Underwear): `garment_anatomy`={hem_landmark:'cropped'|'waist'|'high_hip'|'hip'|'upper_thigh'|'mid_thigh'|'above_knee'|'knee'|'below_knee'|'mid_calf'|'ankle'|'floor' (Kurta/Sherwani='knee', Robe/Dressing Gown/Trench='below_knee', Blazer/Jacket='hip', Kaftan/Thobe/Abaya/Maxi='ankle'), sleeve_length:'sleeveless'|'cap'|'short'|'elbow'|'three_quarter'|'long', neckline:'crew'|'v_neck'|'scoop'|'square'|'collar'|'mandarin'|'turtleneck'|'strapless'|'sweetheart'|'halter'|'one_shoulder'|'open_lapel', silhouette_shape:'fitted'|'straight'|'a_line'|'flared'|'mermaid'|'boxy'|'draped', has_front_opening:bool, side_slits:'none'|'short'|'knee'|'thigh'}.\n"
     "• Quality: `image_quality_status`='complete'|'needs_completion'|'needs_reconstruction'; set `image_quality_reason` (English) and `reconstruction_prompt` (#F5F2EB product shot) when not 'complete', else null."
@@ -261,7 +261,7 @@ _GARMENT_OBJECT_SCHEMA: dict[str, Any] = {
             "type": "string",
             "enum": [
                 "casual", "smart-casual", "business",
-                "formal", "athletic", "loungewear", "traditional",
+                "formal", "athletic", "traditional",
             ],
         },
         "fit": {
@@ -585,7 +585,7 @@ MASS_CATALOG_ITEM_SCHEMA: dict[str, Any] = {
             "type": "string",
             "enum": [
                 "casual", "smart-casual", "business",
-                "formal", "athletic", "loungewear", "traditional",
+                "formal", "athletic", "traditional",
             ],
         },
         "fit": {
@@ -1085,8 +1085,8 @@ _SEGFORMER_KIND_HUMAN_LABEL: dict[str, str] = {
     "gloves": "Accessories / Gloves (gloves / mittens / ski gloves)",
     "cape": "Outerwear / Capes & Ponchos (poncho / cape / shawl — NEVER Polo)",
     "poncho": "Outerwear / Capes & Ponchos (poncho / cape — NEVER Polo)",
-    "cardigan": "Top / Knitwear (cardigan / open-front knit)",
-    "sweater": "Top / Knitwear (sweater / pullover / knit)",
+    "cardigan": "Outerwear / Knitwear (cardigan / open-front knit)",
+    "sweater": "Outerwear / Knitwear (sweater / pullover / knit)",
     "jacket": "Outerwear (jacket / blazer)",
     "coat": "Outerwear (coat / trench / overcoat)",
     "shirt": "Top (shirt / blouse / polo / t-shirt)",
@@ -1199,7 +1199,7 @@ def _build_mass_catalog_prompts(
         "2. Ground-Truth Condition: Score `state`, `condition`, `quality`, and `repair_advice` strictly from visible fabric texture, wrinkles, pilling, and stains in THIS photo.\n"
         "3. `bbox`: `[ymin, xmin, ymax, xmax]` (0..1000) tightly enclosing each item.\n"
         "4. `reconstruction_prompt`: 20-35 word visual blueprint (exact color shade, weave/knit, pattern, collar, sleeves, closures, hem) for a vertical unfolded flat-lay product shot.\n"
-        f"5. Gender & Hoodies: Default `gender` to '{norm_gender or 'unisex'}' unless exclusively opposite-sex. Hooded garments -> `category:'Top', sub_category:'Hoodie', item_type:'Zip Hoodie'|'Hoodie'` (never T-Shirt/Sweater)."
+        f"5. Gender & Hoodies: Default `gender` to '{norm_gender or 'unisex'}' unless exclusively opposite-sex. Hooded garments -> `category:'Outerwear', sub_category:'Hoodie', item_type:'Zip Hoodie'|'Hoodie'` (never T-Shirt/Sweater)."
     )
 
     user_parts: list[str] = []
@@ -1277,7 +1277,7 @@ ATTRIBUTE_GROUPS: list[tuple[str, list[str], int, str]] = [
         (
             'Context of use:\n'
             '- gender: men|women|unisex|kids\n'
-            '- dress_code: casual|smart-casual|business|formal|athletic|loungewear\n'
+            '- dress_code: casual|smart-casual|business|formal|athletic|traditional\n'
             '- fit: slim|regular|loose|oversized|flared\n'
             '- season: [spring|summer|fall|winter|all]\n'
             '- tradition: cultural style if visible, else null'

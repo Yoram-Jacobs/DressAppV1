@@ -1177,7 +1177,7 @@ export default function Stylist() {
           const cid = g?.closet_item_id || g?.id;
           const item = (closetItems || []).find(it => it && (it.id === cid || it._id === cid));
           const dc = (item?.dress_code || '').toLowerCase();
-          return dc === 'sporty' || dc === 'beachwear' || dc === 'loungewear';
+          return dc === 'sporty' || dc === 'beachwear';
         });
         if (isCasualOrSporty) {
           locationScore = 45;

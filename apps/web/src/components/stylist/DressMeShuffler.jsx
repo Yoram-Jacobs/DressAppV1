@@ -46,7 +46,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
-const DRESS_CODE_OPTIONS = ['all', 'casual', 'smart-casual', 'business', 'formal', 'athletic', 'loungewear'];
+const DRESS_CODE_OPTIONS = ['all', 'casual', 'smart-casual', 'business', 'formal', 'athletic', 'traditional'];
 
 export function detectAccessoryRole(item) {
   if (!item) return 'accessory';

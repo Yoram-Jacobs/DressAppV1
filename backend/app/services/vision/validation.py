@@ -1304,8 +1304,8 @@ def _sanitize_hoodie_and_sweatshirts(res: dict[str, Any], language: str | None =
     is_hoodie = any(w in full_text for w in (
         "hoodie", "hooded", "sweatshirt", "קפוצ'ון", "קפוצון", "קפוצ", "סווטשירט", "סווטשרט", "толстовк", "худи"
     ))
-    if is_hoodie and cat_l not in ("bottom", "bottoms", "footwear", "accessories"):
-        res["category"] = "Top"
+    if is_hoodie and cat_l not in ("bottom", "bottoms", "footwear", "accessories", "full body", "dress"):
+        res["category"] = "Outerwear"
         res["sub_category"] = "סווטשירטים וקפוצ'ונים" if is_he else "Hoodie"
         is_zip = any(w in full_text for w in ("zip", "zipper", "רוכסן", "רוכסנים"))
         if is_he:
@@ -1780,10 +1780,36 @@ def _coerce_seasons(parsed: dict[str, Any]) -> None:
     is_hot_summer = any(w in txt for w in (
         "shorts", "sandal", "sandals", "slide", "slides", "flip flop", "flip-flop",
         "swim", "bikini", "tank", "sleeveless", "crop top", "linen shorts", "cargo shorts",
-        "סנדל", "סנדלים", "כפכף", "כפכפים", "בגד ים", "מכנסיים קצרים", "גופיה", "גופייה", "שורט"
+        "sun hat", "straw hat", "visor", "legionnaire",
+        "סנדל", "סנדלים", "כפכף", "כפכפים", "בגד ים", "מכנסיים קצרים", "גופיה", "גופייה", "שורט", "כובע שמש", "כובע קש",
+        "صندل", "شبشب", "شورت", "قبعة شمس",
+        "sandalia", "chancla", "pantalón corto", "pantalon corto", "sombrero de sol",
+        "sandale", "tong", "maillot de bain", "chapeau de soleil", "chapeau de paille",
+        "sandalen", "badehose", "kurze hose", "sonnenhut", "strohhut",
+        "sandalo", "sandali", "costume da bagno", "pantaloncini", "cappello di paglia",
+        "sandália", "chinelo", "calção", "chapéu de sol",
+        "sandaal", "slippers", "korte broek", "zonnehoed",
+        "сандалии", "шлепанцы", "шорты", "панама",
+        "凉鞋", "拖鞋", "短裤", "泳装", "草帽", "遮阳帽",
+        "サンダル", "ショートパンツ", "水着", "麦わら帽子",
+        "सैंडल", "शॉर्ट्स"
+    ))
+    is_non_winter_warm = any(w in txt for w in (
+        "capri", "capris", "3/4 length", "3/4 pant", "3/4 pants", "cropped pant", "cropped pants", "cropped cargo", "pedal pusher",
+        "baseball cap", "trucker cap", "snapback", "mesh cap", "hiking hat", "boonie",
+        "קפרי", "מכנסי שלושת רבעי", "שלושת רבעי", "כובע מצחייה", "מצחייה", "כובע טיולים",
+        "كابري", "قبعة بيسبول",
+        "pantacourt", "casquette",
+        "caprihose", "3/4-hose", "baseballkappe", "basecap",
+        "pinocchietto", "cappellino",
+        "boné", "baseballpet",
+        "капри", "бриджи", "бейсболка", "кепка",
+        "七分裤", "棒球帽", "鸭舌帽",
+        "カプリ", "ベースボールキャップ",
+        "कैपरी", "बेसबॉल कैप"
     ))
 
-    # Strip 'all' if heavy cold or hot summer
+    # Strip 'all' if heavy cold, hot summer, or non-winter warm (capris, summer caps)
     if "all" in seasons:
         seasons.remove("all")
         if not seasons:
@@ -1804,20 +1830,20 @@ def _coerce_seasons(parsed: dict[str, Any]) -> None:
             seasons = ["spring", "summer", "fall"]
 
     # Rule 1: Heavy outerwear & knitwear & boots MUST NEVER include summer
-    if is_heavy_cold:
+    if is_heavy_cold and not (is_hot_summer or is_non_winter_warm):
         seasons = [s for s in seasons if s != "summer"]
         if not seasons:
             seasons = ["fall", "winter"]
 
-    # Rule 2: Shorts, sandals, swimwear, sleeveless MUST NEVER include winter
-    if is_hot_summer:
-        seasons = [s for s in seasons if s != "winter"]
+    # Rule 2: Shorts, capris, baseball/sun caps, sandals, swimwear, sleeveless MUST NEVER include winter or 'all'
+    if is_hot_summer or is_non_winter_warm:
+        seasons = [s for s in seasons if s not in ("winter", "all")]
         if not seasons:
-            seasons = ["spring", "summer"]
+            seasons = ["spring", "summer"] if is_hot_summer else ["spring", "summer", "fall"]
 
     # Rule 3: Eliminate indiscriminate 4-season check (spring, summer, fall, winter)
     if set(seasons) >= {"spring", "summer", "fall", "winter"}:
-        if is_heavy_cold:
+        if is_heavy_cold and not (is_hot_summer or is_non_winter_warm):
             seasons = ["fall", "winter", "spring"]
         elif is_hot_summer:
             seasons = ["spring", "summer"]
@@ -2260,7 +2286,7 @@ def _normalize_hijab_headwear_fields(
         analysis["item_type"] = canon_item
 
     curr_dc = str(analysis.get("dress_code") or "").strip().lower()
-    if not curr_dc or curr_dc in ("casual", "loungewear"):
+    if not curr_dc or curr_dc == "casual":
         analysis["dress_code"] = "traditional"
 
     for fld in ("name", "title"):
@@ -2368,7 +2394,11 @@ def _coerce_single_garment(
         if any(w in full_text for w in ("jean", "pant", "short", "skirt", "trouser", "legging")):
             res["category"] = "Bottom"
             cat_lower = "bottom"
-        elif any(w in full_text for w in ("coat", "jacket", "parka", "blazer", "cardigan")):
+        elif any(w in full_text for w in (
+            "coat", "jacket", "parka", "blazer", "cardigan", "sweater", "pullover", "knitwear",
+            "hoodie", "sweatshirt", "raincoat", "windbreaker", "windcoat",
+            "מעיל", "ז'קט", "ג'קט", "בלייזר", "סוודר", "סריג", "קרדיגן", "קפוצ'ון", "סווטשירט",
+        )):
             res["category"] = "Outerwear"
             cat_lower = "outerwear"
         elif any(w in full_text for w in ("dress", "gown")):
@@ -2413,7 +2443,18 @@ def _coerce_single_garment(
             else:
                 res["sub_category"] = "Pants"
         elif cat_lower == "outerwear":
-            res["sub_category"] = "Coats" if any(w in full_text for w in ("coat", "מעיל", "parka")) else "Jackets"
+            if any(w in full_text for w in ("hoodie", "sweatshirt", "hooded", "קפוצ'ון", "קפוצון", "קפוצ", "סווטשירט", "סווטשרט", "худи", "толстовк")):
+                res["sub_category"] = "Hoodie"
+            elif any(w in full_text for w in ("cardigan", "קרדיגן")):
+                res["sub_category"] = "Cardigan"
+            elif any(w in full_text for w in ("sweater", "pullover", "knitwear", "jumper", "סוודר", "סריג", "סריגים")):
+                res["sub_category"] = "Sweater"
+            elif any(w in full_text for w in ("blazer", "בלייזר")):
+                res["sub_category"] = "Blazer"
+            elif any(w in full_text for w in ("coat", "מעיל", "parka", "trench", "overcoat", "raincoat")):
+                res["sub_category"] = "Coats"
+            else:
+                res["sub_category"] = "Jackets"
         elif cat_lower in ("full body", "dress"):
             res["sub_category"] = "Dresses"
         elif cat_lower == "footwear":
@@ -3226,11 +3267,29 @@ def _coerce_single_garment(
         full_text=f"{res.get('name', '')} {res.get('title', '')} {res.get('caption', '')}",
     )
 
-    # Sweaters / Knitwear / Pullovers belong to category 'Top', NOT 'Outerwear'
-    if cat_lower == "outerwear" and any(w in f"{sub_lower} {itype_lower} {res.get('name', '')} {res.get('title', '')}".lower() for w in ("sweater", "knitwear", "pullover", "סוודר", "סריג", "סריגים", "jumper", "cardigan")):
-        if not any(w in f"{sub_lower} {itype_lower} {res.get('name', '')}".lower() for w in ("coat", "overcoat", "parka", "trench", "blazer", "מעיל", "ז'קט")):
-            res["category"] = "Top"
-            cat_lower = "top"
+    # Sweaters, Knitwear, Pullovers, Cardigans, Hoodies, Sweatshirts, Jackets, and Coats belong to category 'Outerwear'
+    _outer_layer_txt = f"{sub_lower} {itype_lower} {res.get('name', '')} {res.get('title', '')}".lower()
+    if cat_lower == "top" and any(
+        w in _outer_layer_txt
+        for w in (
+            "sweater", "knitwear", "pullover", "jumper", "cardigan", "hoodie", "sweatshirt",
+            "jacket", "coat", "overcoat", "parka", "trench", "blazer", "raincoat", "windbreaker", "windcoat",
+            "סוודר", "סריג", "סריגים", "קרדיגן", "קפוצ'ון", "קפוצון", "סווטשירט", "מעיל", "ז'קט", "ג'קט", "בלייזר",
+            "كنزة", "سترة", "معطف", "جاكيت", "هودي",
+            "suéter", "chaqueta", "abrigo", "sudadera",
+            "pull", "gilet", "veste", "manteau", "sweat à capuche",
+            "pullover", "strickjacke", "jacke", "mantel", "kapuzenpullover",
+            "maglione", "giacca", "cappotto", "felpa",
+            "casaco", "jaqueta", "moletom",
+            "trui", "vest", "jas",
+            "свитер", "кардиган", "худи", "толстовка", "куртка", "пальто",
+            "毛衣", "针织衫", "开衫", "连帽衫", "卫衣", "夹克", "大衣", "外套",
+            "セーター", "カーディガン", "パーカー", "スウェット", "ジャケット", "コート",
+            "स्वेटर", "कार्डिगन", "हुडी", "जैकेट", "कोट",
+        )
+    ) and not any(w in _outer_layer_txt for w in ("kurta", "kurti", "tunic", "קורטה", "טוניקה", "t-shirt", "חולצת טי", "polo", "פולו")):
+        res["category"] = "Outerwear"
+        cat_lower = "outerwear"
 
     # Coat vs Dress auto-correction: Only convert Full Body to Outerwear if item_type/title is explicitly a heavy coat (and NOT a dress, skirt, gown, peplum, or suit)
     outerwear_coat_types = ("trench coat", "overcoat", "winter coat", "parka", "duster coat", "raincoat", "puffer coat", "מעיל טרנץ'", "מעיל חורף", "מעיל פוך")
@@ -3650,7 +3709,7 @@ _VALID_CONDITION = {"bad", "fair", "good", "excellent"}
 _VALID_QUALITY = {"budget", "mid", "premium", "luxury"}
 _VALID_GENDER = {"men", "women", "unisex", "kids"}
 _VALID_DRESS_CODE = {
-    "casual", "smart-casual", "business", "formal", "athletic", "loungewear", "traditional",
+    "casual", "smart-casual", "business", "formal", "athletic", "traditional",
 }
 _VALID_PATTERN = {
     "solid", "striped", "plaid", "floral", "herringbone",
@@ -3904,11 +3963,12 @@ _DRESS_CODE_ALIASES = {
     "activewear": "athletic",
     "gym": "athletic",
     "workout": "athletic",
-    "lounge": "loungewear",
-    "sleepwear": "loungewear",
-    "pajamas": "loungewear",
-    "pyjamas": "loungewear",
-    "homewear": "loungewear",
+    "lounge": "casual",
+    "loungewear": "casual",
+    "sleepwear": "casual",
+    "pajamas": "casual",
+    "pyjamas": "casual",
+    "homewear": "casual",
     "business-casual": "smart-casual",
     "business_casual": "smart-casual",
     "smart_casual": "smart-casual",
@@ -3927,7 +3987,7 @@ _DRESS_CODE_ALIASES = {
     "עסקי": "business",
     "רשמי": "formal",
     "ספורטיבי": "athletic",
-    "בגדי בית": "loungewear",
+    "בגדי בית": "casual",
 
     # Arabic (ar)
     "كاجوال": "casual", "يومي": "casual",
@@ -3935,7 +3995,7 @@ _DRESS_CODE_ALIASES = {
     "أعمال": "business", "مكتبي": "business",
     "رسمي": "formal", "سهرة": "formal",
     "رياضي": "athletic",
-    "ملابس منزلية": "loungewear", "منزلي": "loungewear",
+    "ملابس منزلية": "casual", "منزلي": "casual",
 
     # Spanish (es)
     "casual": "casual", "informal": "casual",
@@ -3943,14 +4003,14 @@ _DRESS_CODE_ALIASES = {
     "negocios": "business", "oficina": "business",
     "formal": "formal",
     "deportivo": "athletic",
-    "ropa de casa": "loungewear", "ropa de descanso": "loungewear",
+    "ropa de casa": "casual", "ropa de descanso": "casual",
 
     # French (fr)
     "décontracté": "casual",
     "élégant décontracté": "smart-casual",
     "affaires": "business", "bureau": "business",
     "sportif": "athletic",
-    "vêtements d'intérieur": "loungewear", "tenue d'intérieur": "loungewear",
+    "vêtements d'intérieur": "casual", "tenue d'intérieur": "casual",
 
     # German (de)
     "freizeit": "casual", "alltäglich": "casual",
@@ -3958,20 +4018,20 @@ _DRESS_CODE_ALIASES = {
     "geschäftlich": "business", "büro": "business",
     "formell": "formal",
     "sportlich": "athletic",
-    "hausanzug": "loungewear", "schlafbekleidung": "loungewear",
+    "hausanzug": "casual", "schlafbekleidung": "casual",
 
     # Italian (it)
     "quotidiano": "casual",
     "elegante casual": "smart-casual",
     "lavoro": "business",
     "sportivo": "athletic",
-    "abbigliamento da casa": "loungewear",
+    "abbigliamento da casa": "casual",
 
     # Portuguese (pt)
     "elegante casual": "smart-casual",
     "trabalho": "business",
     "esportivo": "athletic",
-    "roupa de descanso": "loungewear",
+    "roupa de descanso": "casual",
 
     # Dutch (nl)
     "dagelijks": "casual",
@@ -3979,7 +4039,7 @@ _DRESS_CODE_ALIASES = {
     "zakelijk": "business",
     "formele kleding": "formal",
     "sportief": "athletic",
-    "huiskleding": "loungewear",
+    "huiskleding": "casual",
 
     # Russian (ru)
     "повседневный": "casual", "кэжуал": "casual",
@@ -3987,7 +4047,7 @@ _DRESS_CODE_ALIASES = {
     "деловой": "business", "офисный": "business",
     "формальный": "formal", "вечерний": "formal",
     "спортивный": "athletic",
-    "домашняя одежда": "loungewear",
+    "домашняя одежда": "casual",
 
     # Chinese (zh)
     "休闲": "casual", "日常": "casual",
@@ -3995,7 +4055,7 @@ _DRESS_CODE_ALIASES = {
     "商务": "business",
     "正装": "formal",
     "运动": "athletic",
-    "家居服": "loungewear",
+    "家居服": "casual",
 
     # Japanese (ja)
     "カジュアル": "casual", "普段着": "casual",
@@ -4003,7 +4063,7 @@ _DRESS_CODE_ALIASES = {
     "ビジネス": "business",
     "フォーマル": "formal", "礼服": "formal",
     "スポーツ": "athletic",
-    "ルームウェア": "loungewear", "部屋着": "loungewear",
+    "ルームウェア": "casual", "部屋着": "casual",
 
     # Hindi (hi)
     "आकस्मिक": "casual", "अनौपचारिक": "casual",
@@ -4011,7 +4071,7 @@ _DRESS_CODE_ALIASES = {
     "व्यावसायिक": "business",
     "औपचारिक": "formal",
     "स्पोर्ट्स": "athletic",
-    "लाउंजवियर": "loungewear",
+    "लाउंजवियर": "casual",
 
     # Traditional dress codes across languages
     "traditional": "traditional", "ceremonial": "traditional", "cultural": "traditional",
@@ -4169,7 +4229,7 @@ def _normalise_dress_code(raw: str | None) -> str | None:
 def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
     """Infer the dress code of a garment from its taxonomy, cut, and description.
 
-    Valid dress codes: 'casual', 'smart-casual', 'business', 'formal', 'athletic', 'loungewear', 'traditional'.
+    Valid dress codes: 'casual', 'smart-casual', 'business', 'formal', 'athletic', 'traditional'.
     """
     raw_dc = _normalise_dress_code(parsed.get("dress_code"))
     sub = (parsed.get("sub_category") or "").lower().strip()
@@ -4202,7 +4262,7 @@ def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
         "jogginghose", "trainingshose", "pantaloni della tuta", "trainingsbroek",
         "спортивные штаны", "джоггеры", "运动裤", "慢跑裤", "スウェットパンツ", "ジョガーパンツ", "जॉगर्स"
     )) or itype in ("sweatpants", "joggers", "track pants") or sub in ("sweatpants", "joggers"):
-        return "casual" if raw_dc not in ("athletic", "loungewear") else raw_dc
+        return "casual" if raw_dc != "athletic" else raw_dc
 
     # Casual garments (tees, sneakers, sandals, sunglasses) should NEVER be business
     if any(w in full_text for w in ("t-shirt", "tee", "sneaker", "sandal", "sunglass", "shorts")):
@@ -4244,8 +4304,7 @@ def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
         ))
     )
 
-    # 3. Loungewear / Sleepwear (Check before smart-casual so silk pajamas/robes are loungewear)
-    # Hoodies and jackets are NOT loungewear (they are casual/athletic).
+    # 3. Sleepwear / Homewear maps to casual (there is no 'loungewear' dress code)
     if not is_outerwear and any(w in full_text for w in (
         "pajama", "pajamas", "pyjama", "sleepwear", "nightgown", "bathrobe", "robe",
         "lounge", "loungewear", "slippers",
@@ -4254,7 +4313,7 @@ def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
         "пижама", "халат", "домашний костюм", "睡衣", "家居服", "浴袍",
         "パジャマ", "バスローブ", "पजामा", "नाइटवियर"
     )):
-        return "loungewear"
+        return "casual"
 
     # 4. Athletic / Activewear
     if any(w in full_text for w in (
