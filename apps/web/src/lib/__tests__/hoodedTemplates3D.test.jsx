@@ -115,7 +115,7 @@ jest.mock('@react-three/drei', () => ({
 }));
 
 import DressingRoom3D from '@/components/DressingRoom3D';
-import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba } from '@/components/GarmentMesh3D';
+import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba, buildHoodTexture } from '@/components/GarmentMesh3D';
 import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
 import * as catalog from '@/lib/garmentTemplatesCatalog';
 import * as templates from '@/lib/garmentTemplates';
@@ -800,5 +800,144 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
         }
       }
     }
+  });
+
+  test('buildHoodTexture produces CPU-backed DataTexture preserving olive hood color while keeping genuinely black/two-tone hoods intact', () => {
+    const makeSyntheticHoodieRgba = ({ outerRgb, innerStripeRgb = null, torsoRgb, addTransparentCrownGap = false }) => {
+      const W = 140;
+      const H = 180;
+      const data = new Uint8ClampedArray(W * H * 4);
+      const setPx = (x, y, r, g, b, a = 255) => {
+        if (x < 0 || x >= W || y < 0 || y >= H) return;
+        const o = (y * W + x) * 4;
+        data[o] = r;
+        data[o + 1] = g;
+        data[o + 2] = b;
+        data[o + 3] = a;
+      };
+      for (let y = 8; y < 172; y++) {
+        const v = y / H;
+        if (v < 0.30) {
+          const x0 = Math.round(W * 0.34);
+          const x1 = Math.round(W * 0.66);
+          for (let x = x0; x <= x1; x++) {
+            if (addTransparentCrownGap && v >= 0.09 && v <= 0.12 && x >= x0 + 6 && x <= x0 + 10) {
+              setPx(x, y, 0, 0, 0, 0);
+              continue;
+            }
+            const isOuterWall =
+              v < 0.14 ||
+              x < x0 + Math.round((x1 - x0) * 0.22) ||
+              x > x1 - Math.round((x1 - x0) * 0.22);
+            if (isOuterWall || !innerStripeRgb) {
+              setPx(x, y, outerRgb[0], outerRgb[1], outerRgb[2], 255);
+            } else {
+              const isStripe = (y % 6) < 3;
+              const c = isStripe ? innerStripeRgb[0] : innerStripeRgb[1];
+              setPx(x, y, c[0], c[1], c[2], 255);
+            }
+          }
+        } else {
+          const x0 = Math.round(W * 0.20);
+          const x1 = Math.round(W * 0.80);
+          for (let x = x0; x <= x1; x++) {
+            setPx(x, y, torsoRgb[0], torsoRgb[1], torsoRgb[2], 255);
+          }
+        }
+      }
+      return { width: W, height: H, data };
+    };
+
+    const sampleBandStats = (tex, rowStart, rowEnd) => {
+      const { data, width } = tex.image;
+      let rSum = 0;
+      let gSum = 0;
+      let bSum = 0;
+      let minA = 255;
+      let minL = 255;
+      let maxL = 0;
+      let n = 0;
+      for (let row = rowStart; row < rowEnd; row++) {
+        for (let col = 0; col < width; col++) {
+          const o = (row * width + col) * 4;
+          const r = data[o];
+          const g = data[o + 1];
+          const b = data[o + 2];
+          const a = data[o + 3];
+          if (a < minA) minA = a;
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (lum < minL) minL = lum;
+          if (lum > maxL) maxL = lum;
+          rSum += r;
+          gSum += g;
+          bSum += b;
+          n++;
+        }
+      }
+      return {
+        mean: [rSum / n, gSum / n, bSum / n],
+        minA,
+        minL,
+        maxL,
+      };
+    };
+
+    // 1. Olive hoodie with olive hood (e.g. dark olive Nonstop hoodie 8707c88e)
+    const oliveImg = makeSyntheticHoodieRgba({
+      outerRgb: [47, 41, 25],
+      torsoRgb: [55, 49, 30],
+      addTransparentCrownGap: true,
+    });
+    const oliveTex = buildHoodTexture(null, null, { vHoodCollarTop: 0.70, torsoRgb: [55, 49, 30] }, '#37311e', oliveImg);
+    expect(oliveTex).not.toBeNull();
+    expect(oliveTex.isDataTexture).toBe(true);
+    expect(oliveTex.flipY).toBe(false);
+    expect(oliveTex.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(oliveTex.image.width).toBe(256);
+    expect(oliveTex.image.height).toBe(256);
+
+    // Outer hood band lives in GL rows 128..255 (WebGL v in [0.50..1.00])
+    const oliveOuter = sampleBandStats(oliveTex, 128, 256);
+    expect(oliveOuter.minA).toBe(255);
+    expect(oliveOuter.mean[0]).toBeGreaterThanOrEqual(42);
+    expect(oliveOuter.mean[1]).toBeGreaterThanOrEqual(36);
+    expect(oliveOuter.mean[2]).toBeLessThan(oliveOuter.mean[1] - 10); // Warm olive hue preserved
+    expect(oliveOuter.minL).toBeGreaterThan(25); // Transparent crown gap never bleeds black
+
+    // 2. Two-tone hoodie with genuinely black/navy hood + striped inner lining on grey torso
+    const twoToneImg = makeSyntheticHoodieRgba({
+      outerRgb: [18, 20, 26],
+      innerStripeRgb: [[32, 36, 48], [210, 212, 218]],
+      torsoRgb: [208, 210, 214],
+    });
+    const twoToneTex = buildHoodTexture(null, null, { vHoodCollarTop: 0.70, torsoRgb: [208, 210, 214] }, '#d0d2d6', twoToneImg);
+    expect(twoToneTex).not.toBeNull();
+    expect(twoToneTex.isDataTexture).toBe(true);
+    const twoToneOuter = sampleBandStats(twoToneTex, 128, 256);
+    const twoToneInner = sampleBandStats(twoToneTex, 0, 128);
+    expect(twoToneOuter.minA).toBe(255);
+    // Genuine black/dark navy outer hood stays dark (never overwritten by light grey torso)
+    expect(twoToneOuter.mean[0]).toBeLessThan(35);
+    expect(twoToneOuter.mean[1]).toBeLessThan(35);
+    expect(twoToneOuter.mean[2]).toBeLessThan(40);
+    // Striped inner lining retains high light/dark contrast in bottom band (v in [0..0.5])
+    expect(twoToneInner.maxL - twoToneInner.minL).toBeGreaterThanOrEqual(80);
+
+    // 3. All-black hoodie with black hood stays genuinely black
+    const blackImg = makeSyntheticHoodieRgba({
+      outerRgb: [16, 16, 18],
+      torsoRgb: [18, 18, 20],
+    });
+    const blackTex = buildHoodTexture(null, null, { vHoodCollarTop: 0.70, torsoRgb: [18, 18, 20] }, '#121214', blackImg);
+    expect(blackTex).not.toBeNull();
+    const blackOuter = sampleBandStats(blackTex, 128, 256);
+    expect(blackOuter.minA).toBe(255);
+    expect(blackOuter.mean[0]).toBeLessThan(25);
+    expect(blackOuter.mean[1]).toBeLessThan(25);
+    expect(blackOuter.mean[2]).toBeLessThan(25);
+
+    oliveTex.dispose();
+    twoToneTex.dispose();
+    blackTex.dispose();
   });
 });

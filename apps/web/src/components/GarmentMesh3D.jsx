@@ -2438,7 +2438,7 @@ export function buildFabricTileTexture(cropCanvas, topUvLayout = null, dominantC
     const tileCanvas = document.createElement('canvas');
     tileCanvas.width = tile.width;
     tileCanvas.height = tile.height;
-    const tCtx = tileCanvas.getContext('2d');
+    const tCtx = tileCanvas.getContext('2d', { willReadFrequently: true });
     const outImg = tCtx.createImageData(tile.width, tile.height);
     outImg.data.set(tile.data);
     tCtx.putImageData(outImg, 0, 0);
@@ -2484,7 +2484,7 @@ export function buildCollarTexture(cropCanvas, fabricTileResult = null, topUvLay
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', { willReadFrequently: true });
     if (!ctx) return null;
 
     const tileCanvas = fabricTileResult?.canvas || null;
@@ -2753,29 +2753,51 @@ export function extractHoodBandColorsFromRgba(rgba, w, h, topUvLayout = null) {
 }
 
 /**
- * Builds a dedicated 256 x 256 dual-band hood texture atlas for hooded tops & outerwear:
+ * Builds a dedicated 256 x 256 dual-band hood DataTexture atlas for hooded tops & outerwear:
  *   - Top half (WebGL v in [0.50 .. 1.00]): Outer hood crown & wall fabric
  *   - Bottom half (WebGL v in [0.00 .. 0.50]): Inner hood lining (e.g. striped grey/navy interior)
+ *
+ * Uses an immutable CPU-heap `Uint8Array` (`THREE.DataTexture`) rather than an offscreen GPU-backed
+ * 2D `<canvas>` so Android/Brave WebGL context loss, tab backgrounding, or Skia GPU canvas eviction
+ * can never blank the hood texture to black `(0, 0, 0)` while CPU-backed torso textures remain intact.
  */
-export function buildHoodTexture(cropCanvas, fabricTileResult = null, topUvLayout = null, dominantColor = '#CBD5E1') {
-  if (!cropCanvas || typeof document === 'undefined') return null;
+export function buildHoodTexture(
+  cropCanvas,
+  fabricTileResult = null,
+  topUvLayout = null,
+  dominantColor = '#CBD5E1',
+  cleanCropImgData = null
+) {
+  if (!cropCanvas && !cleanCropImgData) return null;
   try {
-    const srcW = cropCanvas.width;
-    const srcH = cropCanvas.height;
-    if (srcW < 16 || srcH < 16) return null;
-    const sctx = cropCanvas.getContext('2d', { willReadFrequently: true });
-    if (!sctx) return null;
-    const rgba = sctx.getImageData(0, 0, srcW, srcH).data;
+    let srcW = 0;
+    let srcH = 0;
+    let rgba = null;
+    if (cleanCropImgData?.data && cleanCropImgData.width >= 16 && cleanCropImgData.height >= 16) {
+      srcW = cleanCropImgData.width;
+      srcH = cleanCropImgData.height;
+      rgba = cleanCropImgData.data;
+    } else if (cropCanvas && cropCanvas.width >= 16 && cropCanvas.height >= 16) {
+      srcW = cropCanvas.width;
+      srcH = cropCanvas.height;
+      const sctx = cropCanvas.getContext?.('2d', { willReadFrequently: true });
+      if (!sctx) return null;
+      rgba = sctx.getImageData(0, 0, srcW, srcH).data;
+    }
+    if (!rgba || srcW < 16 || srcH < 16) return null;
     const info = extractHoodBandColorsFromRgba(rgba, srcW, srcH, topUvLayout);
     if (!info) return null;
 
     const hexToRgb = (hex) => {
       const clean = String(hex || '#CBD5E1').replace('#', '').trim();
       if (clean.length !== 6) return [180, 185, 195];
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
       return [
-        parseInt(clean.slice(0, 2), 16) || 180,
-        parseInt(clean.slice(2, 4), 16) || 185,
-        parseInt(clean.slice(4, 6), 16) || 195,
+        Number.isFinite(r) ? r : 180,
+        Number.isFinite(g) ? g : 185,
+        Number.isFinite(b) ? b : 195,
       ];
     };
     const baseRgb =
@@ -2786,17 +2808,49 @@ export function buildHoodTexture(cropCanvas, fabricTileResult = null, topUvLayou
 
     const S = 256;
     const HALF = 128;
-    const c = document.createElement('canvas');
-    c.width = S;
-    c.height = S;
-    const ctx = c.getContext('2d');
-    if (!ctx) return null;
+    const pixels = new Uint8Array(S * S * 4);
 
-    // 1. Top Half (y = 0..127 -> v in [0.50..1.00]): Outer Hood Shell
-    ctx.fillStyle = `rgb(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]})`;
-    ctx.fillRect(0, 0, S, HALF);
+    // Bilinear sample from `rgba` inside a clamped source rect, falling back cleanly to `fallbackRgb`
+    // for transparent pixels so cutout margins never inject black into the hood shell.
+    const sampleBilinear = (fx, fy, fallbackRgb) => {
+      const cx = Math.max(0, Math.min(srcW - 1, fx));
+      const cy = Math.max(0, Math.min(srcH - 1, fy));
+      const x0 = Math.floor(cx);
+      const y0 = Math.floor(cy);
+      const x1 = Math.min(srcW - 1, x0 + 1);
+      const y1 = Math.min(srcH - 1, y0 + 1);
+      const tx = cx - x0;
+      const ty = cy - y0;
+      const w00 = (1 - tx) * (1 - ty);
+      const w10 = tx * (1 - ty);
+      const w01 = (1 - tx) * ty;
+      const w11 = tx * ty;
+      const idx = [
+        [(y0 * srcW + x0) * 4, w00],
+        [(y0 * srcW + x1) * 4, w10],
+        [(y1 * srcW + x0) * 4, w01],
+        [(y1 * srcW + x1) * 4, w11],
+      ];
+      let sr = 0;
+      let sg = 0;
+      let sb = 0;
+      let sw = 0;
+      for (let k = 0; k < 4; k++) {
+        const o = idx[k][0];
+        const a = rgba[o + 3];
+        if (a >= 175) {
+          const wt = idx[k][1] * (a / 255);
+          sr += rgba[o] * wt;
+          sg += rgba[o + 1] * wt;
+          sb += rgba[o + 2] * wt;
+          sw += wt;
+        }
+      }
+      if (sw < 0.05) return [fallbackRgb[0], fallbackRgb[1], fallbackRgb[2], 0];
+      return [sr / sw, sg / sw, sb / sw, Math.min(1, sw)];
+    };
 
-    // Preserve real crown knit/pattern weave when a uniform opaque outer crown patch exists
+    // 1. Top Half (canvas y = 0..127 -> GL row = 255..128 -> v in [0.50..1.00]): Outer Hood Shell
     const hoodH = Math.max(12, info.yHoodBot - info.yHoodTop);
     const crY0 = Math.min(info.yHoodBot, info.yHoodTop + Math.floor(hoodH * 0.08));
     const crY1 = Math.min(info.yHoodBot, info.yHoodTop + Math.floor(hoodH * 0.34));
@@ -2831,37 +2885,71 @@ export function buildHoodTexture(cropCanvas, fabricTileResult = null, topUvLayou
         validCrRows++;
       }
     }
-    if (validCrRows >= 6 && crR - crL >= 10) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, S, HALF);
-      ctx.clip();
-      ctx.globalAlpha = 0.85;
-      ctx.drawImage(cropCanvas, crL, crY0, crR - crL + 1, crY1 - crY0 + 1, 0, 0, S, HALF);
-      ctx.restore();
+    const useCrownPatch = validCrRows >= 6 && crR - crL >= 10;
+    const crSpanX = Math.max(1, crR - crL);
+    const crSpanY = Math.max(1, crY1 - crY0);
+
+    for (let cy = 0; cy < HALF; cy++) {
+      const glRow = S - 1 - cy;
+      const fy = useCrownPatch ? crY0 + (cy / (HALF - 1)) * crSpanY : 0;
+      for (let cx = 0; cx < S; cx++) {
+        let r = baseRgb[0];
+        let g = baseRgb[1];
+        let b = baseRgb[2];
+        if (useCrownPatch) {
+          const fx = crL + (cx / (S - 1)) * crSpanX;
+          const s = sampleBilinear(fx, fy, baseRgb);
+          const blend = 0.85 * s[3];
+          r = r * (1 - blend) + s[0] * blend;
+          g = g * (1 - blend) + s[1] * blend;
+          b = b * (1 - blend) + s[2] * blend;
+        }
+        const dst = (glRow * S + cx) * 4;
+        pixels[dst] = Math.max(0, Math.min(255, Math.round(r)));
+        pixels[dst + 1] = Math.max(0, Math.min(255, Math.round(g)));
+        pixels[dst + 2] = Math.max(0, Math.min(255, Math.round(b)));
+        pixels[dst + 3] = 255;
+      }
     }
 
-    // 2. Bottom Half (y = 128..255 -> v in [0.00..0.50]): Inner Hood Lining
+    // 2. Bottom Half (canvas y = 128..255 -> GL row = 127..0 -> v in [0.00..0.50]): Inner Hood Lining
     const shadeRgb = [
       Math.max(0, Math.round(baseRgb[0] * 0.86)),
       Math.max(0, Math.round(baseRgb[1] * 0.86)),
       Math.max(0, Math.round(baseRgb[2] * 0.86)),
     ];
-    ctx.fillStyle = `rgb(${shadeRgb[0]}, ${shadeRgb[1]}, ${shadeRgb[2]})`;
-    ctx.fillRect(0, HALF, S, HALF);
+    const hasInnerPatch = Boolean(info.innerBox && info.innerBox.w >= 8 && info.innerBox.h >= 6);
+    const inBox = info.innerBox;
+    const inSpanX = hasInnerPatch ? Math.max(1, inBox.w - 1) : 1;
+    const inSpanY = hasInnerPatch ? Math.max(1, inBox.h - 1) : 1;
 
-    if (info.innerBox && info.innerBox.w >= 8 && info.innerBox.h >= 6) {
-      const b = info.innerBox;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, HALF, S, HALF);
-      ctx.clip();
-      ctx.drawImage(cropCanvas, b.x0, b.y0, b.w, b.h, 0, HALF, S, HALF);
-      ctx.restore();
+    for (let cy = HALF; cy < S; cy++) {
+      const glRow = S - 1 - cy;
+      const ly = cy - HALF;
+      const fy = hasInnerPatch ? inBox.y0 + (ly / (HALF - 1)) * inSpanY : 0;
+      for (let cx = 0; cx < S; cx++) {
+        let r = shadeRgb[0];
+        let g = shadeRgb[1];
+        let b = shadeRgb[2];
+        if (hasInnerPatch) {
+          const fx = inBox.x0 + (cx / (S - 1)) * inSpanX;
+          const s = sampleBilinear(fx, fy, shadeRgb);
+          const blend = s[3];
+          r = r * (1 - blend) + s[0] * blend;
+          g = g * (1 - blend) + s[1] * blend;
+          b = b * (1 - blend) + s[2] * blend;
+        }
+        const dst = (glRow * S + cx) * 4;
+        pixels[dst] = Math.max(0, Math.min(255, Math.round(r)));
+        pixels[dst + 1] = Math.max(0, Math.min(255, Math.round(g)));
+        pixels[dst + 2] = Math.max(0, Math.min(255, Math.round(b)));
+        pixels[dst + 3] = 255;
+      }
     }
 
-    const tex = new THREE.CanvasTexture(c);
+    const tex = new THREE.DataTexture(pixels, S, S, THREE.RGBAFormat);
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.generateMipmaps = true;
@@ -6066,7 +6154,7 @@ export function buildShoeSurfaceTextures({
         const c = document.createElement('canvas');
         c.width = w;
         c.height = h;
-        const ctx = c.getContext('2d');
+        const ctx = c.getContext('2d', { willReadFrequently: true });
         if (ctx && typeof ImageData !== 'undefined') {
           ctx.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
           const tex = new THREE.CanvasTexture(c);
@@ -6989,7 +7077,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       const tmp = document.createElement('canvas');
       tmp.width = tw;
       tmp.height = th;
-      tmp.getContext('2d').drawImage(cropCanvas, tightMinX, tightMinY, tw, th, 0, 0, tw, th);
+      tmp.getContext('2d', { willReadFrequently: true }).drawImage(cropCanvas, tightMinX, tightMinY, tw, th, 0, 0, tw, th);
       cropCanvas.width = tw;
       cropCanvas.height = th;
       cropCtx.drawImage(tmp, 0, 0);
@@ -7177,7 +7265,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   try {
     const slotLower = String(backSynthOptions?.rawSlot || '').toLowerCase();
     if (slotLower === 'top' || slotLower === 'outerwear' || topUvLayout?.hasProtrudingHood) {
-      hoodTexture = buildHoodTexture(cropCanvas, fabricTileResult, topUvLayout, dominantColor);
+      hoodTexture = buildHoodTexture(cropCanvas, fabricTileResult, topUvLayout, dominantColor, cleanCropImgData);
     }
   } catch {
     hoodTexture = null;
