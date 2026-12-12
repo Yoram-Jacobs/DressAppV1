@@ -4365,63 +4365,7 @@ export function createRealisticTopGeometry({
     if (effectiveHoodOn) {
       const ns = 24;
       const nt = 14;
-      const yCenter = isMale ? 1.655 : 1.565;
-      const rxOpen = isMale ? 0.104 : 0.096;
-      const ryOpen = isMale ? 0.158 : 0.146;
-      const czHead = isMale ? 0.019 : 0.045;
-      const zBrow = isMale ? 0.118 : 0.134;
-      const zCheek = isMale ? 0.088 : 0.106;
-      const zCollarF = isMale ? 0.094 : 0.082;
-      const yBackTop = isMale ? 1.775 : 1.678;
-      const yBackNape = isMale ? 1.500 : 1.430;
-      const zBackOcc = isMale ? -0.120 : -0.098;
-      const collarRx = (isMale ? 0.094 : 0.082) + effLayerOffset * 0.5;
-      const headCoreY = yCenter - 0.02;
-
-      const evalOuterHood = (s, t) => {
-        const absS = Math.abs(s);
-        const signS = s < 0 ? -1 : (s > 0 ? 1 : 0);
-        const ang = s * Math.PI * 0.88;
-        const xF = Math.sin(ang) * rxOpen * (1 - 0.10 * absS * absS);
-        const yF = yCenter + Math.cos(ang) * ryOpen;
-        const browW = Math.pow(Math.max(0, Math.cos(s * Math.PI * 0.5)), 1.4);
-        const zF = zBrow * browW + (zCheek * (1 - absS * absS) + zCollarF * absS * absS) * (1 - browW);
-
-        const yB = yBackTop * (1 - absS) + yBackNape * absS;
-        const zB = zBackOcc - 0.022 * Math.sin(absS * Math.PI);
-
-        const collarW = Math.pow(smoothstep(0.72, 1.0, absS), 1.4);
-        const xDome = xF * Math.pow(Math.max(0, Math.cos(t * Math.PI * 0.5)), 0.58) * (1 + 0.16 * Math.sin(t * Math.PI));
-        const xCollarArc = signS * (Math.abs(xF) * Math.pow(1 - t, 1.2) + collarRx * Math.sin(t * Math.PI));
-        const x = xDome * (1 - collarW) + xCollarArc * collarW;
-
-        const crownLift =
-          (isMale ? 0.016 : 0.014) *
-          Math.sin(t * Math.PI) *
-          Math.pow(Math.max(0, 1 - absS * 1.15), 1.4);
-        const napeSag =
-          -0.008 *
-          Math.sin(t * Math.PI) *
-          smoothstep(0.45, 0.95, absS) *
-          smoothstep(0.45, 1.0, t);
-        const y = yF * (1 - t) + yB * t + crownLift + napeSag;
-        const z = zF * Math.cos(t * Math.PI * 0.5) + zB * Math.sin(t * Math.PI * 0.5);
-        return { x, y, z };
-      };
-
-      const evalInnerHood = (s, t) => {
-        const p = evalOuterHood(s, t);
-        const vx = -p.x;
-        const vy = headCoreY - p.y;
-        const vz = czHead - p.z;
-        const vLen = Math.max(1e-4, Math.hypot(vx, vy, vz));
-        const tWall = 0.0055 * (1 - 0.65 * t * t);
-        return {
-          x: p.x + (vx / vLen) * tWall,
-          y: p.y + (vy / vLen) * tWall,
-          z: p.z + (vz / vLen) * tWall,
-        };
-      };
+      const { evalOuterHood, evalInnerHood } = createRaisedHoodEvaluator(isMale, effLayerOffset);
 
       // Part 1: Outer hood shell (`v` in top outer band [0.54..0.96])
       const outerGridStart = verts.length / 3;
@@ -4872,6 +4816,334 @@ export function createRealisticTopGeometry({
     seamWeldPairs,
   };
   return geo;
+}
+
+// ─── Shared Raised-Hood Envelope & Universal Headwear Containment ───
+
+/**
+ * Single source of truth for the raised-hood parametric outer and inner lining shells.
+ * Shared between `createRealisticTopGeometry` (Hood-On) and `clampHeadwearVerticesToRaisedHood`
+ * so headwear containment always matches the exact rendered hood geometry.
+ */
+function createRaisedHoodEvaluator(isMale, effLayerOffset = 0) {
+  const yCenter = isMale ? 1.655 : 1.565;
+  const rxOpen = isMale ? 0.104 : 0.096;
+  const ryOpen = isMale ? 0.158 : 0.146;
+  const czHead = isMale ? 0.019 : 0.045;
+  const zBrow = isMale ? 0.118 : 0.134;
+  const zCheek = isMale ? 0.088 : 0.106;
+  const zCollarF = isMale ? 0.094 : 0.082;
+  const yBackTop = isMale ? 1.775 : 1.678;
+  const yBackNape = isMale ? 1.500 : 1.430;
+  const zBackOcc = isMale ? -0.120 : -0.098;
+  const collarRx = (isMale ? 0.094 : 0.082) + effLayerOffset * 0.5;
+  const headCoreY = yCenter - 0.02;
+
+  const evalOuterHood = (s, t) => {
+    const absS = Math.abs(s);
+    const signS = s < 0 ? -1 : (s > 0 ? 1 : 0);
+    const ang = s * Math.PI * 0.88;
+    const xF = Math.sin(ang) * rxOpen * (1 - 0.10 * absS * absS);
+    const yF = yCenter + Math.cos(ang) * ryOpen;
+    const browW = Math.pow(Math.max(0, Math.cos(s * Math.PI * 0.5)), 1.4);
+    const zF = zBrow * browW + (zCheek * (1 - absS * absS) + zCollarF * absS * absS) * (1 - browW);
+
+    const yB = yBackTop * (1 - absS) + yBackNape * absS;
+    const zB = zBackOcc - 0.022 * Math.sin(absS * Math.PI);
+
+    const collarW = Math.pow(smoothstep(0.72, 1.0, absS), 1.4);
+    const xDome = xF * Math.pow(Math.max(0, Math.cos(t * Math.PI * 0.5)), 0.58) * (1 + 0.16 * Math.sin(t * Math.PI));
+    const xCollarArc = signS * (Math.abs(xF) * Math.pow(1 - t, 1.2) + collarRx * Math.sin(t * Math.PI));
+    const x = xDome * (1 - collarW) + xCollarArc * collarW;
+
+    const crownLift =
+      (isMale ? 0.016 : 0.014) *
+      Math.sin(t * Math.PI) *
+      Math.pow(Math.max(0, 1 - absS * 1.15), 1.4);
+    const napeSag =
+      -0.008 *
+      Math.sin(t * Math.PI) *
+      smoothstep(0.45, 0.95, absS) *
+      smoothstep(0.45, 1.0, t);
+    const y = yF * (1 - t) + yB * t + crownLift + napeSag;
+    const z = zF * Math.cos(t * Math.PI * 0.5) + zB * Math.sin(t * Math.PI * 0.5);
+    return { x, y, z };
+  };
+
+  const evalInnerHood = (s, t) => {
+    const p = evalOuterHood(s, t);
+    const vx = -p.x;
+    const vy = headCoreY - p.y;
+    const vz = czHead - p.z;
+    const vLen = Math.max(1e-4, Math.hypot(vx, vy, vz));
+    const tWall = 0.0055 * (1 - 0.65 * t * t);
+    return {
+      x: p.x + (vx / vLen) * tWall,
+      y: p.y + (vy / vLen) * tWall,
+      z: p.z + (vz / vLen) * tWall,
+    };
+  };
+
+  return {
+    yCenter,
+    headCoreY,
+    czHead,
+    rxOpen,
+    ryOpen,
+    zBrow,
+    zCheek,
+    zCollarF,
+    yBackTop,
+    yBackNape,
+    zBackOcc,
+    collarRx,
+    evalOuterHood,
+    evalInnerHood,
+  };
+}
+
+const RAISED_HOOD_CAVITY_CACHE = new Map();
+
+/**
+ * Builds and caches an exact ray-triangle containment structure against the tightest
+ * (`effLayerOffset = 0`) raised-hood inner lining mesh (`ns = 24`, `nt = 14`), mirrored on `|x|`.
+ */
+function getRaisedHoodCavity(isMale) {
+  const key = isMale ? 'M' : 'F';
+  if (RAISED_HOOD_CAVITY_CACHE.has(key)) {
+    return RAISED_HOOD_CAVITY_CACHE.get(key);
+  }
+
+  const hood = createRaisedHoodEvaluator(isMale, 0);
+  const { headCoreY, czHead, evalInnerHood } = hood;
+
+  // Front opening rim curve (`t = 0`, `s` in [0..1]) indexed monotonically by clock angle `beta = atan2(|x|, y - headCoreY)`
+  const rimSteps = 32;
+  const rimSamples = [];
+  for (let k = 0; k <= rimSteps; k++) {
+    const s = k / rimSteps;
+    const p = evalInnerHood(s, 0);
+    const dx = Math.max(0, p.x);
+    const dy = p.y - headCoreY;
+    const dz = p.z - czHead;
+    const r = Math.max(1e-4, Math.hypot(dx, dy, dz));
+    const alpha = Math.acos(clamp(dz / r, -1, 1));
+    const beta = Math.atan2(dx, dy);
+    rimSamples.push({ beta, alpha, r });
+  }
+  rimSamples.sort((a, b) => a.beta - b.beta);
+
+  // Exact right-half inner hood mesh triangles (`s` in [0..1], matching rendered `ns = 24`, `nt = 14`)
+  const nsHalf = 12;
+  const nt = 14;
+  const grid = [];
+  for (let i = 0; i <= nt; i++) {
+    const t = i / nt;
+    const row = [];
+    for (let j = 0; j <= nsHalf; j++) {
+      const s = j / nsHalf;
+      const p = evalInnerHood(s, t);
+      row.push([p.x, p.y - headCoreY, p.z - czHead]);
+    }
+    grid.push(row);
+  }
+
+  const numBuckets = 16;
+  const buckets = Array.from({ length: numBuckets }, () => []);
+  const addTri = (a, b, c) => {
+    const e1x = b[0] - a[0];
+    const e1y = b[1] - a[1];
+    const e1z = b[2] - a[2];
+    const e2x = c[0] - a[0];
+    const e2y = c[1] - a[1];
+    const e2z = c[2] - a[2];
+    const tri = { ax: a[0], ay: a[1], az: a[2], e1x, e1y, e1z, e2x, e2y, e2z };
+    const bA = Math.atan2(Math.max(0, a[0]), a[1]);
+    const bB = Math.atan2(Math.max(0, b[0]), b[1]);
+    const bC = Math.atan2(Math.max(0, c[0]), c[1]);
+    const bMin = Math.max(0, Math.min(bA, bB, bC) - 0.14);
+    const bMax = Math.min(Math.PI, Math.max(bA, bB, bC) + 0.14);
+    const i0 = Math.max(0, Math.floor((bMin / Math.PI) * numBuckets));
+    const i1 = Math.min(numBuckets - 1, Math.floor((bMax / Math.PI) * numBuckets));
+    for (let bi = i0; bi <= i1; bi++) {
+      buckets[bi].push(tri);
+    }
+  };
+
+  for (let i = 0; i < nt; i++) {
+    for (let j = 0; j < nsHalf; j++) {
+      const a = grid[i][j];
+      const b = grid[i][j + 1];
+      const c = grid[i + 1][j];
+      const d = grid[i + 1][j + 1];
+      addTri(a, c, b);
+      addTri(b, c, d);
+    }
+  }
+
+  // Fallback lower collar arc (`s = 1`, `t` in [0..1]) indexed by `alpha`
+  const collarSamples = [];
+  for (let i = 0; i <= nt; i++) {
+    const pt = grid[i][nsHalf];
+    const r = Math.max(1e-4, Math.hypot(pt[0], pt[1], pt[2]));
+    const alpha = Math.acos(clamp(pt[2] / r, -1, 1));
+    collarSamples.push({ alpha, r });
+  }
+  collarSamples.sort((a, b) => a.alpha - b.alpha);
+
+  const sampleRimAtBeta = (beta) => {
+    if (beta <= rimSamples[0].beta) {
+      return { alphaRim: rimSamples[0].alpha, rRim: rimSamples[0].r };
+    }
+    const last = rimSamples[rimSamples.length - 1];
+    if (beta >= last.beta) {
+      return { alphaRim: last.alpha, rRim: last.r };
+    }
+    for (let k = 0; k < rimSamples.length - 1; k++) {
+      const s0 = rimSamples[k];
+      const s1 = rimSamples[k + 1];
+      if (beta <= s1.beta) {
+        const span = Math.max(1e-6, s1.beta - s0.beta);
+        const w = (beta - s0.beta) / span;
+        return {
+          alphaRim: s0.alpha + (s1.alpha - s0.alpha) * w,
+          rRim: s0.r + (s1.r - s0.r) * w,
+        };
+      }
+    }
+    return { alphaRim: last.alpha, rRim: last.r };
+  };
+
+  const sampleCollarRadiusAtAlpha = (alpha) => {
+    if (alpha <= collarSamples[0].alpha) return collarSamples[0].r;
+    const last = collarSamples[collarSamples.length - 1];
+    if (alpha >= last.alpha) return last.r;
+    for (let k = 0; k < collarSamples.length - 1; k++) {
+      const c0 = collarSamples[k];
+      const c1 = collarSamples[k + 1];
+      if (alpha <= c1.alpha) {
+        const w = (alpha - c0.alpha) / Math.max(1e-6, c1.alpha - c0.alpha);
+        return c0.r + (c1.r - c0.r) * w;
+      }
+    }
+    return last.r;
+  };
+
+  // Möller–Trumbore ray-triangle hit from headCore origin `(0, 0, 0)` along unit ray `(ux, uy, uz)` (`ux > 0`)
+  const sampleInnerRadius = (ux, uy, uz, beta) => {
+    const bi = clamp(Math.floor((beta / Math.PI) * numBuckets), 0, numBuckets - 1);
+    const tris = buckets[bi];
+    let bestT = Infinity;
+    const BARY_EPS = 1e-4;
+    for (let k = 0; k < tris.length; k++) {
+      const tr = tris[k];
+      const px = uy * tr.e2z - uz * tr.e2y;
+      const py = uz * tr.e2x - ux * tr.e2z;
+      const pz = ux * tr.e2y - uy * tr.e2x;
+      const det = tr.e1x * px + tr.e1y * py + tr.e1z * pz;
+      if (Math.abs(det) < 1e-9) continue;
+      const invDet = 1 / det;
+      const tx = -tr.ax;
+      const ty = -tr.ay;
+      const tz = -tr.az;
+      const u = (tx * px + ty * py + tz * pz) * invDet;
+      if (u < -BARY_EPS || u > 1 + BARY_EPS) continue;
+      const qx = ty * tr.e1z - tz * tr.e1y;
+      const qy = tz * tr.e1x - tx * tr.e1z;
+      const qz = tx * tr.e1y - ty * tr.e1x;
+      const v = (ux * qx + uy * qy + uz * qz) * invDet;
+      if (v < -BARY_EPS || u + v > 1 + BARY_EPS) continue;
+      const hitT = (tr.e2x * qx + tr.e2y * qy + tr.e2z * qz) * invDet;
+      if (hitT > 0.02 && hitT < bestT) {
+        bestT = hitT;
+      }
+    }
+    return Number.isFinite(bestT) ? bestT : null;
+  };
+
+  const cavity = {
+    ...hood,
+    maxRimBeta: rimSamples[rimSamples.length - 1].beta,
+    sampleRimAtBeta,
+    sampleCollarRadiusAtAlpha,
+    sampleInnerRadius,
+  };
+  RAISED_HOOD_CAVITY_CACHE.set(key, cavity);
+  return cavity;
+}
+
+/**
+ * Universally clamps ALL headwear vertices strictly inside the raised hood's inner cavity
+ * wherever covered by the hood shell (top crown, sides, temples, occiput, rear nape),
+ * while leaving the front face opening (front brow band / cap visor) cleanly visible.
+ */
+function clampHeadwearVerticesToRaisedHood(verts, { isMale = false, kind = 'beanie' } = {}) {
+  const cavity = getRaisedHoodCavity(isMale);
+  const { headCoreY, czHead, yCenter, rxOpen, zBrow, yBackNape } = cavity;
+  const isVisorKind =
+    kind === 'baseball_cap' ||
+    kind === 'flat_cap' ||
+    kind === 'newsboy' ||
+    kind === 'legionnaire';
+  const clearance = 0.0055; // 5.5 mm inside inner lining (>= 7.4..11 mm inside outer hood shell)
+  const rimBlendArc = 0.14; // ~8 deg smooth transition across front hem lip
+
+  for (let i = 0; i < verts.length; i += 3) {
+    const x = verts[i];
+    const y = verts[i + 1];
+    const z = verts[i + 2];
+
+    const absX = Math.abs(x);
+    const dy = y - headCoreY;
+    const dz = z - czHead;
+    const r = Math.hypot(absX, dy, dz);
+    if (r < 1e-4) continue;
+
+    // Tiny +1um bias away from x=0 prevents grazing-edge misses along the symmetry seam
+    const dxRay = Math.max(1e-6, absX);
+    const rRay = Math.hypot(dxRay, dy, dz);
+    const ux = dxRay / rRay;
+    const uy = dy / rRay;
+    const uz = dz / rRay;
+    const alpha = Math.acos(clamp(uz, -1, 1));
+    const beta = Math.atan2(dxRay, dy);
+
+    const { alphaRim, rRim } = cavity.sampleRimAtBeta(beta);
+    let rInner = cavity.sampleInnerRadius(ux, uy, uz, beta);
+
+    // Guard vertices in the hood-covered angular dome that fall near the lower throat/collar seam
+    if (rInner === null && alpha >= alphaRim && y >= yBackNape - 0.04) {
+      rInner = cavity.sampleCollarRadiusAtAlpha(alpha);
+    }
+
+    if (rInner !== null) {
+      const rAllowed = Math.max(0.055, rInner - clearance);
+      if (r > rAllowed) {
+        const sc = rAllowed / r;
+        verts[i] = x * sc;
+        verts[i + 1] = headCoreY + dy * sc;
+        verts[i + 2] = czHead + dz * sc;
+      }
+    } else if (alpha > alphaRim - rimBlendArc) {
+      // Allow forward-projecting cap visors to pass cleanly out of the front face aperture
+      const isForwardVisor =
+        isVisorKind &&
+        z > zBrow - 0.012 &&
+        y < yCenter + 0.095 &&
+        absX < rxOpen * 0.90;
+      if (!isForwardVisor) {
+        const rLipAllowed = Math.max(0.055, rRim - clearance);
+        if (r > rLipAllowed) {
+          const blend = smoothstep(alphaRim - rimBlendArc, alphaRim, alpha);
+          const rNew = r - (r - rLipAllowed) * blend;
+          const sc = rNew / r;
+          verts[i] = x * sc;
+          verts[i + 1] = headCoreY + dy * sc;
+          verts[i + 2] = czHead + dz * sc;
+        }
+      }
+    }
+  }
 }
 
 // ─── Photo-Silhouette 3D Hat / Headwear Builder ───
@@ -5440,45 +5712,47 @@ export function createRealisticHeadwearGeometry({
       frontIndices.push(t0, b0, t1, t1, b0, b1);
     }
 
-    // 3. Classic Fabric-Covered Top Button at the 8-Panel Crown Apex
-    const rBtn = 0.0115;
-    const hBtn = 0.0068;
-    const nyBtn = 5;
-    const nxBtn = 16;
-    const yApex = yBand + crownRise;
-    const btnStartIdx = verts.length / 3;
-    const vBtn = clamp(vClothMax - 0.04 * clothSpan, vClothMin, vClothMax);
-    for (let i = 0; i <= nyBtn; i++) {
-      const tBtn = i / nyBtn; // 0 = tucked base rim, 0.25 = outer equator, 1 = domed center top
-      let rRing;
-      let yRel;
-      if (tBtn <= 0.25) {
-        const s = tBtn / 0.25;
-        rRing = rBtn * (0.72 + 0.28 * s);
-        yRel = -0.0015 + s * 0.0028;
-      } else {
-        const s = (tBtn - 0.25) / 0.75; // 0 .. 1 dome
-        rRing = s === 1 ? 0 : rBtn * Math.cos(s * Math.PI * 0.5);
-        yRel = 0.0013 + Math.sin(s * Math.PI * 0.5) * (hBtn - 0.0028);
+    // 3. Classic Fabric-Covered Top Button at the 8-Panel Crown Apex (suppressed under raised hood)
+    if (!hasHoodOn) {
+      const rBtn = 0.0115;
+      const hBtn = 0.0068;
+      const nyBtn = 5;
+      const nxBtn = 16;
+      const yApex = yBand + crownRise;
+      const btnStartIdx = verts.length / 3;
+      const vBtn = clamp(vClothMax - 0.04 * clothSpan, vClothMin, vClothMax);
+      for (let i = 0; i <= nyBtn; i++) {
+        const tBtn = i / nyBtn; // 0 = tucked base rim, 0.25 = outer equator, 1 = domed center top
+        let rRing;
+        let yRel;
+        if (tBtn <= 0.25) {
+          const s = tBtn / 0.25;
+          rRing = rBtn * (0.72 + 0.28 * s);
+          yRel = -0.0015 + s * 0.0028;
+        } else {
+          const s = (tBtn - 0.25) / 0.75; // 0 .. 1 dome
+          rRing = s === 1 ? 0 : rBtn * Math.cos(s * Math.PI * 0.5);
+          yRel = 0.0013 + Math.sin(s * Math.PI * 0.5) * (hBtn - 0.0028);
+        }
+        for (let j = 0; j <= nxBtn; j++) {
+          const th = -Math.PI + (j / nxBtn) * 2 * Math.PI;
+          const x = rRing * Math.sin(th);
+          const z = nbCz + rRing * Math.cos(th);
+          const y = yApex + yRel;
+          verts.push(x, y, z);
+          deformWeights.push(0.0);
+          const uBtn = clampUVToOpaqueRow(uCapCenter + 0.05 * Math.sin(th), vBtn, 0.04);
+          uvs.push(uBtn, clamp(vBtn - tBtn * 0.04, vClothMin, vClothMax));
+        }
       }
-      for (let j = 0; j <= nxBtn; j++) {
-        const th = -Math.PI + (j / nxBtn) * 2 * Math.PI;
-        const x = rRing * Math.sin(th);
-        const z = nbCz + rRing * Math.cos(th);
-        const y = yApex + yRel;
-        verts.push(x, y, z);
-        deformWeights.push(0.0);
-        const uBtn = clampUVToOpaqueRow(uCapCenter + 0.05 * Math.sin(th), vBtn, 0.04);
-        uvs.push(uBtn, clamp(vBtn - tBtn * 0.04, vClothMin, vClothMax));
-      }
-    }
-    for (let i = 0; i < nyBtn; i++) {
-      for (let j = 0; j < nxBtn; j++) {
-        const a = btnStartIdx + i * (nxBtn + 1) + j;
-        const b = a + 1;
-        const c = a + (nxBtn + 1);
-        const d = c + 1;
-        frontIndices.push(a, c, b, b, c, d);
+      for (let i = 0; i < nyBtn; i++) {
+        for (let j = 0; j < nxBtn; j++) {
+          const a = btnStartIdx + i * (nxBtn + 1) + j;
+          const b = a + 1;
+          const c = a + (nxBtn + 1);
+          const d = c + 1;
+          frontIndices.push(a, c, b, b, c, d);
+        }
       }
     }
   } else if (kind === 'trapper') {
@@ -5828,11 +6102,12 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // Part B: Stiff curved sun visor (compact cap peak or wide-brimmed hiking sun brim)
+    // Part B: Stiff curved sun visor (compact cap peak or wide-brimmed hiking sun brim; folds to compact visor under raised hood)
+    const effectiveWideBrim = isWideBrimLegionnaire && !hasHoodOn;
     const visorStart = verts.length / 3;
-    const nxV = isWideBrimLegionnaire ? 36 : 26;
-    const visorLen = isWideBrimLegionnaire ? (isMale ? 0.078 : 0.072) : (isMale ? 0.068 : 0.062);
-    const vThetaMax = isWideBrimLegionnaire ? (0.72 * Math.PI) : (0.35 * Math.PI);
+    const nxV = effectiveWideBrim ? 36 : 26;
+    const visorLen = effectiveWideBrim ? (isMale ? 0.078 : 0.072) : (isMale ? 0.068 : 0.062);
+    const vThetaMax = effectiveWideBrim ? (0.72 * Math.PI) : (0.35 * Math.PI);
     const lgVisorStations = [
       [-0.08,  1.0, 0.02],
       [ 0.00,  0.4, 0.08],
@@ -5855,14 +6130,14 @@ export function createRealisticHeadwearGeometry({
         const sinT = Math.sin(theta);
         const cosT = Math.cos(theta);
         const edgeFade = Math.sin(u * Math.PI);
-        const sideBrimTaper = isWideBrimLegionnaire ? Math.pow(edgeFade, 0.42) : Math.pow(edgeFade, 1.25);
+        const sideBrimTaper = effectiveWideBrim ? Math.pow(edgeFade, 0.42) : Math.pow(edgeFade, 1.25);
         const yRoot = yBand - 0.002 * cosT - 0.008 * cosT * cosT;
         const rootClear = cosT > 0.15 ? 0.0032 * smoothstep(0.15, 0.85, cosT) : 0;
         const extendR = vExt * visorLen * sideBrimTaper;
-        const archDrop = vExt * edgeFade * (isWideBrimLegionnaire ? (0.015 + 0.005 * (1 - edgeFade)) : (0.012 + 0.004 * (1 - edgeFade)));
+        const archDrop = vExt * edgeFade * (effectiveWideBrim ? (0.015 + 0.005 * (1 - edgeFade)) : (0.012 + 0.004 * (1 - edgeFade)));
         const halfThick = 0.0014 * edgeFade * (1 - 0.20 * vExt);
         const tuckLift = radFrac < 0 ? 0.0042 * edgeFade : (radFrac === 0 && sideY > 0 ? 0.0012 * edgeFade : 0);
-        const radialScaleX = isWideBrimLegionnaire ? ((lgRx + rootClear) * tuckScale + extendR * 0.92) : ((lgRx + rootClear) * tuckScale + extendR * 0.09);
+        const radialScaleX = effectiveWideBrim ? ((lgRx + rootClear) * tuckScale + extendR * 0.92) : ((lgRx + rootClear) * tuckScale + extendR * 0.09);
         const x = radialScaleX * sinT;
         const z = lgCz + ((lgRz + rootClear) * tuckScale + extendR) * cosT;
         const y = yRoot - archDrop + sideY * halfThick + tuckLift;
@@ -5888,105 +6163,108 @@ export function createRealisticHeadwearGeometry({
     }
 
     // Part C: Long flowing pleated Legionnaire / Hiking sun cape covering ears, nape & upper back neck
-    const capeHalfThick = 0.0014;
-    const capeLen = isWideBrimLegionnaire ? (isMale ? 0.154 : 0.144) : (isMale ? 0.148 : 0.138);
-    const nyK = 14;
-    const nxK = 30;
-    const capeStartA = isWideBrimLegionnaire ? 0.48 * Math.PI : 0.42 * Math.PI; // begins seamlessly beneath rear brim edges
-    const capeSpanA = 2 * Math.PI - 2 * capeStartA; // wrapping sides & rear neck
-    const buildSunCapeSurface = (isInner) => {
-      const startIdx = verts.length / 3;
-      for (let i = 0; i <= nyK; i++) {
-        const vk = i / nyK; // 0 = tucked neatly into crown band, 1 = flowing hem above trapezius
-        const outerFade = smoothstep(0.0, 0.18, vk);
-        const rBias = isInner ? -capeHalfThick : (0.0004 + (capeHalfThick - 0.0004) * outerFade);
-        // Clear avatar ear helix (|x| <= 0.0873 at vk ~ 0.15..0.55) and flare loosely down behind neck
-        const earClear = Math.sin(clamp(vk / 0.70, 0, 1) * Math.PI) * 0.0085 + 0.006 * vk;
-        const backDrapeFlare = 0.018 * Math.pow(vk, 1.1);
+    // (suppressed under raised hood so rear cape tucks cleanly inside the hoodie collar without bleeding)
+    if (!hasHoodOn) {
+      const capeHalfThick = 0.0014;
+      const capeLen = isWideBrimLegionnaire ? (isMale ? 0.154 : 0.144) : (isMale ? 0.148 : 0.138);
+      const nyK = 14;
+      const nxK = 30;
+      const capeStartA = isWideBrimLegionnaire ? 0.48 * Math.PI : 0.42 * Math.PI; // begins seamlessly beneath rear brim edges
+      const capeSpanA = 2 * Math.PI - 2 * capeStartA; // wrapping sides & rear neck
+      const buildSunCapeSurface = (isInner) => {
+        const startIdx = verts.length / 3;
+        for (let i = 0; i <= nyK; i++) {
+          const vk = i / nyK; // 0 = tucked neatly into crown band, 1 = flowing hem above trapezius
+          const outerFade = smoothstep(0.0, 0.18, vk);
+          const rBias = isInner ? -capeHalfThick : (0.0004 + (capeHalfThick - 0.0004) * outerFade);
+          // Clear avatar ear helix (|x| <= 0.0873 at vk ~ 0.15..0.55) and flare loosely down behind neck
+          const earClear = Math.sin(clamp(vk / 0.70, 0, 1) * Math.PI) * 0.0085 + 0.006 * vk;
+          const backDrapeFlare = 0.018 * Math.pow(vk, 1.1);
 
-        for (let j = 0; j <= nxK; j++) {
-          const uj = j / nxK;
-          const baseTheta = capeStartA + uj * capeSpanA;
-          // Front cheek edges taper slightly backward as they drop so jaw/face stay open
-          const frontCurveBack = uj < 0.16
-            ? 0.08 * Math.PI * (1 - uj / 0.16) * vk
-            : (uj > 0.84 ? -0.08 * Math.PI * ((uj - 0.84) / 0.16) * vk : 0);
-          const theta = baseTheta + frontCurveBack;
-          const sinT = Math.sin(theta);
-          const cosT = Math.cos(theta);
-          const absSin = Math.abs(sinT);
-          const backW = Math.max(0, -cosT);
+          for (let j = 0; j <= nxK; j++) {
+            const uj = j / nxK;
+            const baseTheta = capeStartA + uj * capeSpanA;
+            // Front cheek edges taper slightly backward as they drop so jaw/face stay open
+            const frontCurveBack = uj < 0.16
+              ? 0.08 * Math.PI * (1 - uj / 0.16) * vk
+              : (uj > 0.84 ? -0.08 * Math.PI * ((uj - 0.84) / 0.16) * vk : 0);
+            const theta = baseTheta + frontCurveBack;
+            const sinT = Math.sin(theta);
+            const cosT = Math.cos(theta);
+            const absSin = Math.abs(sinT);
+            const backW = Math.max(0, -cosT);
 
-          // Full length across ears & rear neck, softly rounded up only at very front corners
-          const sideBevel = 1.0 - 0.24 * Math.pow(Math.max(0, 1 - uj / 0.14), 1.4) - 0.24 * Math.pow(Math.max(0, (uj - 0.86) / 0.14), 1.4);
-          const pleatRipple = Math.sin((uj - 0.5) * Math.PI * 5.0) * 0.0038 * Math.pow(vk, 1.25) * (0.4 + 0.6 * backW);
-          const yRoot = yBand + 0.002 - 0.006 * backW;
-          const y = yRoot - vk * capeLen * sideBevel;
+            // Full length across ears & rear neck, softly rounded up only at very front corners
+            const sideBevel = 1.0 - 0.24 * Math.pow(Math.max(0, 1 - uj / 0.14), 1.4) - 0.24 * Math.pow(Math.max(0, (uj - 0.86) / 0.14), 1.4);
+            const pleatRipple = Math.sin((uj - 0.5) * Math.PI * 5.0) * 0.0038 * Math.pow(vk, 1.25) * (0.4 + 0.6 * backW);
+            const yRoot = yBand + 0.002 - 0.006 * backW;
+            const y = yRoot - vk * capeLen * sideBevel;
 
-          const rxLocal = lgRx * 0.99 + earClear * absSin + 0.005 * vk + rBias + pleatRipple * 0.6;
-          const rzLocal = lgRz * 0.99 + earClear * 0.30 + backDrapeFlare * backW + rBias;
-          const x = rxLocal * sinT;
-          const z = lgCz + rzLocal * cosT - backDrapeFlare * backW * 0.45 - pleatRipple * backW;
+            const rxLocal = lgRx * 0.99 + earClear * absSin + 0.005 * vk + rBias + pleatRipple * 0.6;
+            const rzLocal = lgRz * 0.99 + earClear * 0.30 + backDrapeFlare * backW + rBias;
+            const x = rxLocal * sinT;
+            const z = lgCz + rzLocal * cosT - backDrapeFlare * backW * 0.45 - pleatRipple * backW;
 
-          verts.push(x, y, z);
-          deformWeights.push(0.0);
+            verts.push(x, y, z);
+            deformWeights.push(0.0);
 
-          let vTex;
-          let uTex;
-          if (atlasMeta) {
-            if (!isInner) {
-              // Exterior cape wraps 360 around sides (+X / -X) and rear (-Z) drawing directly from real side/back views
-              vTex = mapAtlasPanV(clamp(0.46 - vk * 0.41, 0.04, 0.48));
-              uTex = mapAtlasU(theta);
+            let vTex;
+            let uTex;
+            if (atlasMeta) {
+              if (!isInner) {
+                // Exterior cape wraps 360 around sides (+X / -X) and rear (-Z) drawing directly from real side/back views
+                vTex = mapAtlasPanV(clamp(0.46 - vk * 0.41, 0.04, 0.48));
+                uTex = mapAtlasU(theta);
+              } else {
+                // Inner facing surface under brim samples shaded interior or dark front-bottom region
+                vTex = mapAtlasPanV(clamp(0.42 - vk * 0.28, 0.12, 0.45));
+                uTex = clamp(uCapeMin + (uCapeMax - uCapeMin) * uj, 0.40, 0.60);
+              }
+            } else if (!isInner && useBrightOuterCapeFromBrim) {
+              vTex = clamp(vBrimHi - vk * (vBrimHi - vBrimLo), vBrimLo, vBrimHi);
+              uTex = clampUVToOpaqueRow(clamp(uVisorC + (uj - 0.5) * 1.6 * uVisorHalf, uVisorMin, uVisorMax), vTex, 0.03);
             } else {
-              // Inner facing surface under brim samples shaded interior or dark front-bottom region
-              vTex = mapAtlasPanV(clamp(0.42 - vk * 0.28, 0.12, 0.45));
-              uTex = clamp(uCapeMin + (uCapeMax - uCapeMin) * uj, 0.40, 0.60);
+              vTex = clamp(0.42 - vk * 0.28, 0.12, 0.45);
+              uTex = clampUVToOpaqueRow(clamp(uCapeMin + (uCapeMax - uCapeMin) * uj, uCapeMin, uCapeMax), vTex, 0.03);
             }
-          } else if (!isInner && useBrightOuterCapeFromBrim) {
-            vTex = clamp(vBrimHi - vk * (vBrimHi - vBrimLo), vBrimLo, vBrimHi);
-            uTex = clampUVToOpaqueRow(clamp(uVisorC + (uj - 0.5) * 1.6 * uVisorHalf, uVisorMin, uVisorMax), vTex, 0.03);
-          } else {
-            vTex = clamp(0.42 - vk * 0.28, 0.12, 0.45);
-            uTex = clampUVToOpaqueRow(clamp(uCapeMin + (uCapeMax - uCapeMin) * uj, uCapeMin, uCapeMax), vTex, 0.03);
+            uvs.push(uTex, vTex);
           }
-          uvs.push(uTex, vTex);
         }
+        for (let i = 0; i < nyK; i++) {
+          for (let j = 0; j < nxK; j++) {
+            const a = startIdx + i * (nxK + 1) + j;
+            const b = a + 1;
+            const c = a + (nxK + 1);
+            const d = c + 1;
+            if (isInner) frontIndices.push(a, b, c, b, d, c);
+            else frontIndices.push(a, c, b, b, c, d);
+          }
+        }
+        return startIdx;
+      };
+      const outerCapeIdx = buildSunCapeSurface(false);
+      const innerCapeIdx = buildSunCapeSurface(true);
+      const capeBotOff = nyK * (nxK + 1);
+      for (let j = 0; j < nxK; j++) {
+        const o0 = outerCapeIdx + capeBotOff + j;
+        const o1 = o0 + 1;
+        const n0 = innerCapeIdx + capeBotOff + j;
+        const n1 = n0 + 1;
+        frontIndices.push(o0, n0, o1, o1, n0, n1);
       }
       for (let i = 0; i < nyK; i++) {
-        for (let j = 0; j < nxK; j++) {
-          const a = startIdx + i * (nxK + 1) + j;
-          const b = a + 1;
-          const c = a + (nxK + 1);
-          const d = c + 1;
-          if (isInner) frontIndices.push(a, b, c, b, d, c);
-          else frontIndices.push(a, c, b, b, c, d);
-        }
-      }
-      return startIdx;
-    };
-    const outerCapeIdx = buildSunCapeSurface(false);
-    const innerCapeIdx = buildSunCapeSurface(true);
-    const capeBotOff = nyK * (nxK + 1);
-    for (let j = 0; j < nxK; j++) {
-      const o0 = outerCapeIdx + capeBotOff + j;
-      const o1 = o0 + 1;
-      const n0 = innerCapeIdx + capeBotOff + j;
-      const n1 = n0 + 1;
-      frontIndices.push(o0, n0, o1, o1, n0, n1);
-    }
-    for (let i = 0; i < nyK; i++) {
-      const rO0 = outerCapeIdx + i * (nxK + 1);
-      const rO1 = rO0 + (nxK + 1);
-      const rI0 = innerCapeIdx + i * (nxK + 1);
-      const rI1 = rI0 + (nxK + 1);
-      frontIndices.push(rO0, rO1, rI0, rI0, rO1, rI1);
+        const rO0 = outerCapeIdx + i * (nxK + 1);
+        const rO1 = rO0 + (nxK + 1);
+        const rI0 = innerCapeIdx + i * (nxK + 1);
+        const rI1 = rI0 + (nxK + 1);
+        frontIndices.push(rO0, rO1, rI0, rI0, rO1, rI1);
 
-      const lO0 = outerCapeIdx + i * (nxK + 1) + nxK;
-      const lO1 = lO0 + (nxK + 1);
-      const lI0 = innerCapeIdx + i * (nxK + 1) + nxK;
-      const lI1 = lI0 + (nxK + 1);
-      frontIndices.push(lO0, lI0, lO1, lO1, lI0, lI1);
+        const lO0 = outerCapeIdx + i * (nxK + 1) + nxK;
+        const lO1 = lO0 + (nxK + 1);
+        const lI0 = innerCapeIdx + i * (nxK + 1) + nxK;
+        const lI1 = lI0 + (nxK + 1);
+        frontIndices.push(lO0, lI0, lO1, lO1, lI0, lI1);
+      }
     }
   } else if (kind === 'beret') {
     const nyC = 12;
@@ -5995,16 +6273,18 @@ export function createRealisticHeadwearGeometry({
     const yCrownTop = yBrim + 0.088;
     for (let i = 0; i <= nyC; i++) {
       const v = i / nyC;
-      // Soft mushroom disk bulging out at v=0.45 and closing cleanly to 0 at apex
+      // Soft mushroom disk bulging out at v=0.45 and closing cleanly to 0 at apex (compressed snugly under raised hood)
+      const bulgeGain = hasHoodOn ? 0.04 : 0.42;
+      const lowerFlare = hasHoodOn ? 0.05 : 0.40;
       const rScale = v === 1
         ? 0
         : v < 0.22
-          ? 0.98 + v * 0.4
-          : (0.98 + Math.sin(clamp((v - 0.15) / 0.85, 0, 1) * Math.PI * 0.82) * 0.42) *
+          ? 0.98 + v * lowerFlare
+          : (0.98 + Math.sin(clamp((v - 0.15) / 0.85, 0, 1) * Math.PI * 0.82) * bulgeGain) *
             Math.pow(Math.cos(clamp((v - 0.55) / 0.45, 0, 1) * Math.PI * 0.5), 0.72);
       const y = yBandBot + Math.sin(clamp(v, 0, 1) * Math.PI * 0.5) * (yCrownTop - yBandBot);
-      const driftX = v * 0.014;
-      const driftZ = -v * 0.012;
+      const driftX = hasHoodOn ? 0 : v * 0.014;
+      const driftZ = hasHoodOn ? 0 : -v * 0.012;
       for (let j = 0; j <= nxC; j++) {
         const theta = -Math.PI + (j / nxC) * 2 * Math.PI;
         const x = driftX + rxBase * rScale * Math.sin(theta);
@@ -6486,7 +6766,7 @@ export function createRealisticHeadwearGeometry({
     // 1b. Optional 3D Fluffy Pom-Pom & Hanging Peruvian Earflap Braids for Beanies
     if (kind === 'beanie' && !isKippah) {
       const hasPomTerm = /pom[\s-]?pom|pompom|bobble|פונפון|ポンポン|방울/i.test(fullText);
-      if (hasPomTerm || maskInfo.hasTopKnob) {
+      if ((hasPomTerm || maskInfo.hasTopKnob) && !hasHoodOn) {
         const nyP = 8;
         const nxP = 14;
         const rPom = 0.025;
@@ -6671,14 +6951,20 @@ export function createRealisticHeadwearGeometry({
       const brimW = kind === 'cowboy' ? 0.084 : (isSunHat ? 0.110 : (isBucket ? 0.056 : 0.064));
       for (let i = 0; i <= nyB; i++) {
         const v = i / nyB; // 0 = crown seam, 1 = outer brim rim
-        const curRx = rxBase + v * brimW;
-        const curRz = rzBase + v * brimW * 0.95;
         for (let j = 0; j <= nxB; j++) {
           const theta = -Math.PI + (j / nxB) * 2 * Math.PI;
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
+          // Under a raised hood, side/rear brims fold flush with the crown while keeping a modest front peak
+          const effBrimW = hasHoodOn
+            ? Math.min(brimW, 0.028) * smoothstep(0.22, 0.82, cosT)
+            : brimW;
+          const curRx = rxBase + v * effBrimW;
+          const curRz = rzBase + v * effBrimW * 0.95;
           let brimSlope = -0.008 * v;
-          if (kind === 'cowboy') {
+          if (hasHoodOn) {
+            brimSlope = -v * 0.012 * Math.max(0, cosT);
+          } else if (kind === 'cowboy') {
             // Cowboy sides roll upward while front/back snap slightly down
             brimSlope = v * (0.026 * Math.pow(Math.abs(sinT), 1.5) - 0.010 * cosT);
           } else if (isBucket || isSunHat) {
@@ -6707,6 +6993,10 @@ export function createRealisticHeadwearGeometry({
         }
       }
     }
+  }
+
+  if (hasHoodOn) {
+    clampHeadwearVerticesToRaisedHood(verts, { isMale, kind });
   }
 
   const allIndices = [...frontIndices, ...backIndices];

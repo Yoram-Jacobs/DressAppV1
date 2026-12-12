@@ -618,4 +618,187 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
 
     expect(hoodRearMinAbsXAtWall).toBeGreaterThan(bdRearMaxAbsX);
   });
+
+  test('ALL headwear archetypes stay strictly inside the raised hood outer shell on both male and female avatars without bleeding through', () => {
+    // Independent Möller–Trumbore ray-triangle hit test against the REAL rendered Group-3 outer hood triangles
+    const collectOuterHoodTriangles = (hoodGeo, origin) => {
+      const hoodGroup = hoodGeo.groups.find((g) => g.materialIndex === 3);
+      expect(hoodGroup).toBeDefined();
+      const pos = hoodGeo.attributes.position;
+      const uv = hoodGeo.attributes.uv;
+      const idx = hoodGeo.index.array;
+      const tris = [];
+      for (let i = hoodGroup.start; i < hoodGroup.start + hoodGroup.count; i += 3) {
+        const i0 = idx[i];
+        const i1 = idx[i + 1];
+        const i2 = idx[i + 2];
+        // Outer hood shell lives in top UV band [0.52..0.98]
+        if (uv.getY(i0) < 0.52 || uv.getY(i1) < 0.52 || uv.getY(i2) < 0.52) continue;
+        const ax = pos.getX(i0) - origin[0];
+        const ay = pos.getY(i0) - origin[1];
+        const az = pos.getZ(i0) - origin[2];
+        const bx = pos.getX(i1) - origin[0];
+        const by = pos.getY(i1) - origin[1];
+        const bz = pos.getZ(i1) - origin[2];
+        const cx = pos.getX(i2) - origin[0];
+        const cy = pos.getY(i2) - origin[1];
+        const cz = pos.getZ(i2) - origin[2];
+        tris.push({
+          ax, ay, az,
+          e1x: bx - ax, e1y: by - ay, e1z: bz - az,
+          e2x: cx - ax, e2y: cy - ay, e2z: cz - az,
+        });
+      }
+      expect(tris.length).toBeGreaterThan(100);
+      return tris;
+    };
+
+    const rayHitOuterHood = (tris, ux, uy, uz) => {
+      let bestT = Infinity;
+      const EPS = 1e-5;
+      for (let k = 0; k < tris.length; k++) {
+        const tr = tris[k];
+        const px = uy * tr.e2z - uz * tr.e2y;
+        const py = uz * tr.e2x - ux * tr.e2z;
+        const pz = ux * tr.e2y - uy * tr.e2x;
+        const det = tr.e1x * px + tr.e1y * py + tr.e1z * pz;
+        if (Math.abs(det) < 1e-9) continue;
+        const invDet = 1 / det;
+        const tx = -tr.ax;
+        const ty = -tr.ay;
+        const tz = -tr.az;
+        const u = (tx * px + ty * py + tz * pz) * invDet;
+        if (u < -EPS || u > 1 + EPS) continue;
+        const qx = ty * tr.e1z - tz * tr.e1y;
+        const qy = tz * tr.e1x - tx * tr.e1z;
+        const qz = tx * tr.e1y - ty * tr.e1x;
+        const v = (ux * qx + uy * qy + uz * qz) * invDet;
+        if (v < -EPS || u + v > 1 + EPS) continue;
+        const hitT = (tr.e2x * qx + tr.e2y * qy + tr.e2z * qz) * invDet;
+        if (hitT > 0.02 && hitT < bestT) bestT = hitT;
+      }
+      return Number.isFinite(bestT) ? bestT : null;
+    };
+
+    const headwearCases = [
+      { label: 'cuffed beanie', garmentText: 'Black Flecked Cuffed Beanie', expectFrontVisible: true },
+      { label: 'pom-pom beanie', garmentText: 'Grey Knit Pom-Pom Beanie', expectFrontVisible: true },
+      { label: 'kippah', garmentText: 'Knitted Wool Kippah Yarmulke' },
+      { label: 'baseball cap', garmentText: 'Black Embroidered Baseball Cap', expectVisorVisible: true },
+      { label: 'flat cap', garmentText: 'Charcoal Wool Flat Cap', expectVisorVisible: true },
+      { label: 'newsboy cap', garmentText: 'Tweed Newsboy Baker Boy Cap', expectVisorVisible: true },
+      { label: 'trapper hat', garmentText: 'Winter Quilted Trapper Ushanka Hat', expectFrontVisible: true },
+      { label: 'legionnaire cap', garmentText: 'Khaki Legionnaire Neck-Flap Cap', expectVisorVisible: true },
+      { label: 'wide-brim legionnaire', garmentText: 'Wide Brim Hiking Safari Neck-Flap Hat', expectVisorVisible: true },
+      { label: 'beret', garmentText: 'French Wool Beret', expectFrontVisible: true },
+      { label: 'fedora', garmentText: 'Classic Felt Fedora Hat', expectFrontVisible: true },
+      { label: 'cowboy hat', garmentText: 'Brown Leather Cowboy Hat', expectFrontVisible: true },
+      { label: 'bucket hat', garmentText: 'Beige Cotton Bucket Hat', expectFrontVisible: true },
+      { label: 'sun hat', garmentText: 'Wide Brim Straw Sun Hat', expectFrontVisible: true },
+      { label: 'headscarf hijab', garmentText: 'Black Jersey Hijab Headscarf', expectFrontVisible: true },
+      { label: 'full bandana', garmentText: 'Black Paisley Bandana', bandanaStyle: 'full', expectFrontVisible: true },
+      { label: 'headband bandana', garmentText: 'Black Paisley Bandana', bandanaStyle: 'headband', expectFrontVisible: true },
+    ];
+
+    for (const isMale of [true, false]) {
+      const origin = [0, isMale ? 1.635 : 1.545, isMale ? 0.019 : 0.045];
+      // Test against the tightest possible hood (`isOuterwear: false`, effLayerOffset = 0)
+      const hoodGeo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: false,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: true,
+        hoodMode: 'on',
+        garmentText: 'Olive Graphic Hoodie',
+      });
+      const outerHoodTris = collectOuterHoodTriangles(hoodGeo, origin);
+
+      // Non-vacuous control: without hasHoodOn containment, a standard cuffed beanie genuinely bleeds outside the raised hood
+      const beanieUncontained = createRealisticHeadwearGeometry({
+        isMale,
+        garmentText: 'Black Flecked Cuffed Beanie',
+        hasHoodOn: false,
+      });
+      const uPos = beanieUncontained.attributes.position;
+      let uncontainedWorstPen = -Infinity;
+      for (let i = 0; i < uPos.count; i++) {
+        const dx = uPos.getX(i) - origin[0];
+        const dy = uPos.getY(i) - origin[1];
+        const dz = uPos.getZ(i) - origin[2];
+        const r = Math.hypot(dx, dy, dz);
+        if (r < 1e-4) continue;
+        const rOuter = rayHitOuterHood(outerHoodTris, dx / r, dy / r, dz / r);
+        if (rOuter !== null && r - rOuter > uncontainedWorstPen) {
+          uncontainedWorstPen = r - rOuter;
+        }
+      }
+      expect(uncontainedWorstPen).toBeGreaterThan(0.005);
+
+      for (const tc of headwearCases) {
+        const hatGeo = createRealisticHeadwearGeometry({
+          isMale,
+          garmentText: tc.garmentText,
+          bandanaStyle: tc.bandanaStyle || null,
+          hasHoodOn: true,
+        });
+        hatGeo.computeBoundingBox();
+
+        const pos = hatGeo.attributes.position;
+        const idx = hatGeo.index.array;
+        expect(pos.count).toBeGreaterThan(20);
+
+        let worstPenetration = -Infinity;
+        const checkPoint = (x, y, z) => {
+          expect(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)).toBe(true);
+          const dx = x - origin[0];
+          const dy = y - origin[1];
+          const dz = z - origin[2];
+          const r = Math.hypot(dx, dy, dz);
+          if (r < 1e-4) return;
+          const rOuter = rayHitOuterHood(outerHoodTris, dx / r, dy / r, dz / r);
+          if (rOuter !== null) {
+            const pen = r - rOuter; // positive means bleeding OUTSIDE the outer hood wall
+            if (pen > worstPenetration) worstPenetration = pen;
+          }
+        };
+
+        for (let i = 0; i < pos.count; i++) {
+          checkPoint(pos.getX(i), pos.getY(i), pos.getZ(i));
+        }
+        // Also verify triangle centroids to rule out chord bleed across curved panels
+        for (let i = 0; i < idx.length; i += 3) {
+          const i0 = idx[i];
+          const i1 = idx[i + 1];
+          const i2 = idx[i + 2];
+          checkPoint(
+            (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3,
+            (pos.getY(i0) + pos.getY(i1) + pos.getY(i2)) / 3,
+            (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3
+          );
+        }
+
+        // Every point behind/covered by the raised hood must stay at least 4 mm strictly INSIDE the outer hood shell
+        expect({
+          gender: isMale ? 'M' : 'F',
+          hat: tc.label,
+          worstPenetrationMm: Number((worstPenetration * 1000).toFixed(2)),
+        }).toEqual(
+          expect.objectContaining({
+            worstPenetrationMm: expect.any(Number),
+          })
+        );
+        if (Number.isFinite(worstPenetration)) {
+          expect(worstPenetration).toBeLessThan(-0.004);
+        }
+
+        // Front visibility checks: front brow bands & visors remain naturally visible through the hood opening
+        if (tc.expectVisorVisible) {
+          expect(hatGeo.boundingBox.max.z).toBeGreaterThanOrEqual(isMale ? 0.160 : 0.170);
+        } else if (tc.expectFrontVisible) {
+          expect(hatGeo.boundingBox.max.z).toBeGreaterThanOrEqual(isMale ? 0.110 : 0.120);
+        }
+      }
+    }
+  });
 });
