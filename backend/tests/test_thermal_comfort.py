@@ -371,17 +371,18 @@ def test_score_item_thermal_preference_and_augment_tagged_tops():
     assert rain_ow_pen == 0 and rain_ow_bonus == 35
 
     tee = {"id": "t1", "title": "Short-Sleeve Tee"}
+    ls_shirt = {"id": "ls1", "title": "Long-Sleeve Oxford Shirt", "sleeve_length": "long"}
     sweater = {"id": "sw1", "title": "Wool Sweater", "sub_category": "sweater"}
     augmented = augment_tagged_tops_for_layering(
         [tee],
-        [tee, sweater],
+        [tee, ls_shirt, sweater],
         has_outerwear=False,
         needs_layering=True,
     )
-    assert [it["id"] for it in augmented] == ["t1", "sw1"]
+    assert [it["id"] for it in augmented] == ["t1", "ls1"]
     assert augment_tagged_tops_for_layering(
         [tee],
-        [tee, sweater],
+        [tee, ls_shirt, sweater],
         has_outerwear=True,
         needs_layering=True,
     ) == [tee]
@@ -1355,35 +1356,42 @@ def test_capris_and_summer_hats_never_classified_as_all_seasons_or_winter():
     from app.services.stylist_qa_engine import is_shorts_garment
     from app.services.vision.validation import _coerce_single_garment
 
-    for capri_title in (
-        "Olive Striped Cargo Capris",
-        "Cotton 3/4 Length Pants",
-        "מכנסי קפרי דגמ\"ח",
-        "Pantacourt en coton",
-        "Damen Caprihose",
-        "Капри из хлопка",
-        "七分裤",
-        "カプリパンツ",
+    for capri_title, capri_lang in (
+        ("Olive Striped Cargo Capris", "en"),
+        ("Cotton 3/4 Length Pants", "en"),
+        ("מכנסי קפרי דגמ\"ח", "he"),
+        ("Pantacourt en coton", "fr"),
+        ("Damen Caprihose", "de"),
+        ("Капри из хлопка", "ru"),
+        ("七分裤", "zh"),
+        ("カプリパンツ", "ja"),
     ):
         doc = _coerce_single_garment({
             "title": capri_title,
             "category": "Bottom",
             "sub_category": "Pants",
             "season": ["all", "winter"],
-        })
+        }, language=capri_lang)
         assert "all" not in doc["season"], f"{capri_title} kept 'all': {doc['season']}"
         assert "winter" not in doc["season"], f"{capri_title} kept 'winter': {doc['season']}"
         assert is_shorts_garment(doc) is True, f"{capri_title} must be detected by is_shorts_garment"
 
-    for hat_title in ("Black Embroidered Baseball Cap", "כובע מצחייה שחור", "Wide Brim Straw Sun Hat"):
+    for hat_title, hat_lang in (
+        ("Black Embroidered Baseball Cap", "en"),
+        ("כובע מצחייה שחור", "he"),
+        ("Wide Brim Straw Sun Hat", "en"),
+        ("Black Paisley Bandana", "en"),
+        ("בנדנה שחורה", "he"),
+        ("バンダナ", "ja"),
+    ):
         hat_doc = _coerce_single_garment({
             "title": hat_title,
             "category": "Accessories",
-            "sub_category": "Hats",
+            "sub_category": "Headwear",
             "season": ["all", "winter"],
-        })
-        assert "all" not in hat_doc["season"]
-        assert "winter" not in hat_doc["season"]
+        }, language=hat_lang)
+        assert "all" not in hat_doc["season"], f"{hat_title} kept 'all': {hat_doc['season']}"
+        assert "winter" not in hat_doc["season"], f"{hat_title} kept 'winter': {hat_doc['season']}"
 
 
 def test_13_language_mourning_and_ritual_accuracy_without_false_positives():
@@ -1412,7 +1420,7 @@ def test_13_language_mourning_and_ritual_accuracy_without_false_positives():
         assert axiom_ids & {
             "rule_cultural_mourning_shiva",
             "rule_cultural_east_asian_funeral",
-            "rule_cultural_hindu_antyeshti_mourning",
+            "rule_cultural_hindu_antyeshti",
         }, f"No mourning axiom retrieved for {lang_code}: {axiom_ids}"
 
     false_positive_phrases = [
@@ -1437,5 +1445,70 @@ def test_13_language_mourning_and_ritual_accuracy_without_false_positives():
         axioms = retrieve_fashion_axioms(user_text=phrase, top_k=6)
         fired_rituals = {ax.id for ax in axioms} & ritual_rule_ids
         assert not fired_rituals, f"False ritual trigger {fired_rituals} on everyday phrase: {phrase}"
+
+
+@pytest.mark.anyio
+async def test_winter_acclimatization_and_bandana_excluded_from_prioritized_closet():
+    """Winter month acclimatization triggers 'winter' even without morning_temp_c, excludes bandanas/baseball caps,
+    and quota slicing never truncates warm beanies out of get_rotation_prioritized_closet."""
+    from unittest.mock import MagicMock
+
+    from app.services.stylist_scheduler_brain import get_rotation_prioritized_closet
+    from app.services.thermal_comfort import assess_thermal_comfort, is_non_warm_headwear
+
+    w_clear_16 = assess_thermal_comfort({"temp_c": 16, "condition": "Clear"}, month=12)
+    assert w_clear_16 is not None
+    assert w_clear_16.acclimatization == "winter"
+    assert w_clear_16.target_season == "winter"
+
+    # Build a realistic large closet (20 tops, 20 bottoms, 10 shoes, 6 outerwear, tagged bandana + cap, untagged beanies)
+    closet: list[dict[str, Any]] = []
+    for i in range(20):
+        closet.append({"id": f"top-{i}", "title": f"Long-Sleeve Work Shirt {i}", "category": "Top", "dress_code": "casual", "season": ["all"], "tags": ["עבודה"]})
+        closet.append({"id": f"bot-{i}", "title": f"Straight Work Jeans {i}", "category": "Bottom", "dress_code": "casual", "season": ["all"], "tags": ["עבודה"]})
+    for i in range(10):
+        closet.append({"id": f"shoe-{i}", "title": f"Leather Work Boots {i}", "category": "Footwear", "dress_code": "casual", "season": ["fall", "winter"], "tags": ["עבודה"]})
+    for i in range(6):
+        closet.append({"id": f"ow-{i}", "title": f"Warm Rain Jacket {i}", "category": "Outerwear", "dress_code": "casual", "season": ["fall", "winter"], "tags": ["עבודה"]})
+    closet.append({"id": "bandana-1", "title": "Black Paisley Bandana", "category": "Accessories", "sub_category": "Headwear", "item_type": "Bandana", "dress_code": "casual", "season": ["all"], "tags": ["עבודה"]})
+    closet.append({"id": "cap-1", "title": "Black Embroidered Baseball Cap", "category": "Accessories", "sub_category": "Headwear", "item_type": "Baseball Cap", "dress_code": "casual", "season": ["all"], "tags": ["עבודה"]})
+    closet.append({"id": "beanie-1", "title": "Black Knit Cuffed Beanie", "category": "Accessories", "sub_category": "Headwear", "item_type": "Beanie", "dress_code": "casual", "season": ["fall", "winter"], "tags": []})
+    closet.append({"id": "beanie-2", "title": "Grey Knit Rebel Beanie", "category": "Accessories", "sub_category": "Headwear", "item_type": "Beanie", "dress_code": "casual", "season": ["fall", "winter"], "tags": []})
+
+    assert is_non_warm_headwear(closet[-4]) is True
+
+    class _FakeCursor:
+        def __init__(self, docs):
+            self._docs = list(docs)
+        def __aiter__(self):
+            async def _gen():
+                for d in self._docs:
+                    yield d
+            return _gen()
+
+    fake_db = MagicMock()
+    fake_db.closet_items.find.side_effect = lambda q, *a, **kw: _FakeCursor(
+        [] if q.get("group_role") == "member" else closet
+    )
+    fake_db.daily_proposals.find.return_value = _FakeCursor([])
+    fake_db.outfits.find.return_value = _FakeCursor([])
+
+    with patch("app.services.stylist_scheduler_brain.get_db", return_value=fake_db):
+        picked = await get_rotation_prioritized_closet(
+            user_id="u_test",
+            limit=50,
+            style_dress_for="עבודה",
+            weather={"temp_c": 16, "morning_temp_c": 11, "temp_min_c": 9, "temp_max_c": 16, "condition": "Clear"},
+            filter_tags=["עבודה"],
+            is_tags_filter=True,
+            user_gender="male",
+            target_date="2026-12-13",
+        )
+
+    picked_ids = {p["id"] for p in picked}
+    assert "bandana-1" not in picked_ids
+    assert "cap-1" not in picked_ids
+    assert "beanie-1" in picked_ids or "beanie-2" in picked_ids
+
 
 

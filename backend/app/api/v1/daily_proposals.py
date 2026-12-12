@@ -290,6 +290,10 @@ async def _generate_and_save_daily_proposal(
         "title": 1,
         "category": 1,
         "sub_category": 1,
+        "item_type": 1,
+        "fabric_materials": 1,
+        "group_id": 1,
+        "toe_style": 1,
         "color": 1,
         "colors": 1,
         "material": 1,
@@ -492,22 +496,65 @@ async def _generate_and_save_daily_proposal(
             requires_thermal_layering,
             score_item_thermal_preference,
         )
-        from app.services.stylist_scheduler_brain import _description_mandates_short_sleeve
+        from app.services.stylist_scheduler_brain import (
+            _description_mandates_short_sleeve,
+            _effective_garment_role,
+        )
         from app.services.stylist_qa_engine import is_shorts_garment
+        from app.services.thermal_comfort import is_item_seasonally_allowed, is_open_summer_footwear
+
+        try:
+            target_month = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").month
+        except Exception:
+            target_month = None
 
         needs_layering, thermal_assessment = requires_thermal_layering(
-            target_weather, occasion=effective_occasion
+            target_weather, occasion=effective_occasion, month=target_month
         )
         is_rain = is_rainy_weather(target_weather)
+        target_season = thermal_assessment.target_season if thermal_assessment else None
+        is_winter_or_cold = (
+            str(target_season or "").lower() == "winter"
+            or (thermal_assessment is not None and not thermal_assessment.shorts_allowed)
+        )
 
         selected_items = []
-        # Categorize items into buckets
-        tops = [i for i in items if _cat(i) == "top"]
-        bottoms = [i for i in items if _cat(i) == "bottom"]
-        shoes = [i for i in items if _cat(i) == "shoes"]
-        dresses = [i for i in items if _cat(i) == "dress"]
-        outerwear = [i for i in items if _cat(i) == "outerwear"]
-        accessories = [i for i in items if _cat(i) == "accessory"]
+        # Categorize items into effective anatomical buckets (hoodies/sweaters/coats -> outerwear)
+        tops = [i for i in items if _effective_garment_role(i) == "top"]
+        bottoms = [i for i in items if _effective_garment_role(i) == "bottom"]
+        shoes = [i for i in items if _effective_garment_role(i) == "shoes"]
+        dresses = [i for i in items if _effective_garment_role(i) == "dress"]
+        outerwear = [i for i in items if _effective_garment_role(i) == "outerwear"]
+        accessories = [i for i in items if _effective_garment_role(i) == "accessory"]
+
+        def _filter_season(pool: list[dict[str, Any]], role_name: str, *, essential: bool) -> list[dict[str, Any]]:
+            if thermal_assessment is None:
+                return pool
+            clean = [
+                it for it in pool
+                if is_item_seasonally_allowed(
+                    it,
+                    target_season,
+                    thermal_assessment,
+                    is_rain=is_rain,
+                    is_shorts=is_shorts_garment(it, role=role_name),
+                )
+            ]
+            if not essential or clean:
+                return clean
+            return [
+                it for it in pool
+                if not (is_winter_or_cold and is_shorts_garment(it, role=role_name))
+                and not ((is_winter_or_cold or is_rain) and is_open_summer_footwear(it))
+            ]
+
+        tops = _filter_season(tops, "top", essential=True)
+        bottoms = _filter_season(bottoms, "bottom", essential=True)
+        shoes = _filter_season(shoes, "shoes", essential=True)
+        dresses = _filter_season(dresses, "dress", essential=False)
+        outerwear = _filter_season(outerwear, "outerwear", essential=False)
+        accessories = _filter_season(accessories, "accessory", essential=False)
+
         all_outerwear = list(outerwear)
         all_accessories = list(accessories)
 

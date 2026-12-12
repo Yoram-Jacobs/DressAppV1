@@ -191,7 +191,7 @@ class ThermalAssessment:
     layering_need: str  # "none" | "carryable_light_layer" | "light_outerwear" | "medium_heavy_coat"
     target_season: str  # "summer" | "spring" | "autumn" | "winter"
     activity_level: str  # "high" | "casual"
-    acclimatization: str  # "spring" | "autumn" | "neutral"
+    acclimatization: str  # "spring" | "autumn" | "winter" | "neutral"
     sun_wind_factor: str  # "sunny_warm" | "wind_shade_cool" | "neutral"
     guidance_summary: str
     prompt_directive: str
@@ -247,6 +247,8 @@ def _detect_acclimatization(month: int | None = None) -> str:
         return "spring"
     if m in (9, 10, 11):
         return "autumn"
+    if m in (12, 1, 2):
+        return "winter"
     return "neutral"
 
 
@@ -339,7 +341,7 @@ def assess_thermal_comfort(
         band = "crossover"
         clo_target = "~0.45-0.55 clo"
         layering_need = "carryable_light_layer"
-        if acclimatization == "winter" and morning_effective_c is not None and morning_effective_c < 15.0:
+        if acclimatization == "winter" and (morning_effective_c is None or morning_effective_c < 15.0 or raw_temp_c <= 20.0):
             target_season = "winter"
         else:
             target_season = "autumn" if acclimatization == "autumn" else "spring"

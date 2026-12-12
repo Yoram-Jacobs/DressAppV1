@@ -1468,16 +1468,21 @@ async def get_rotation_prioritized_closet(
     for cat_key in buckets:
         buckets[cat_key].sort(key=sort_key)
 
-    # Target distribution ratios for a balanced candidate pool
+    # Target distribution ratios (summing <= 1.0) & guaranteed minimum quotas
     need_outer_quota = bool(needs_layering and buckets["outerwear"])
+    need_acc_quota = bool(buckets["accessory"])
     if is_tags_filter:
+        acc_r = 0.08 if need_acc_quota else 0.0
+        ow_r = 0.18 if need_outer_quota else (0.0 if not buckets["outerwear"] else 0.08)
+        top_r = round(max(0.25, (1.0 - acc_r - ow_r - 0.18) * 0.5), 2)
+        bot_r = round(max(0.25, 1.0 - acc_r - ow_r - 0.18 - top_r), 2)
         target_ratios = {
-            "top": 0.35 if need_outer_quota else 0.40,
-            "bottom": 0.35 if need_outer_quota else 0.40,
-            "shoes": 0.20,
+            "top": top_r,
+            "bottom": bot_r,
+            "shoes": 0.18,
             "dress": 0.0,
-            "outerwear": 0.20 if need_outer_quota else (0.0 if not buckets["outerwear"] else 0.1),
-            "accessory": 0.0 if not buckets["accessory"] else 0.05,
+            "outerwear": ow_r,
+            "accessory": acc_r,
         }
         min_quotas = {
             "top": 6 if buckets["top"] else 0,
@@ -1486,18 +1491,18 @@ async def get_rotation_prioritized_closet(
             "dress": 0 if is_male else (1 if buckets["dress"] else 0),
             "outerwear": (min(len(buckets["outerwear"]), 5) if need_outer_quota else (1 if buckets["outerwear"] else 0)),
             "accessory": (
-                (2 if needs_warm_headwear(thermal_assessment, is_rain=is_rain) else 1)
+                (min(len(buckets["accessory"]), 4) if needs_warm_headwear(thermal_assessment, is_rain=is_rain) else 1)
                 if buckets["accessory"] else 0
             ),
         }
     else:
         target_ratios = {
-            "top": (0.32 if need_outer_quota else 0.40) if is_male else (0.30 if need_outer_quota else 0.35),
-            "bottom": (0.32 if need_outer_quota else 0.40) if is_male else (0.30 if need_outer_quota else 0.35),
-            "shoes": 0.20,
+            "top": (0.28 if need_outer_quota else 0.36) if is_male else (0.26 if need_outer_quota else 0.32),
+            "bottom": (0.28 if need_outer_quota else 0.36) if is_male else (0.26 if need_outer_quota else 0.32),
+            "shoes": 0.18,
             "dress": 0.0 if is_male else 0.04,
-            "outerwear": 0.20 if need_outer_quota else 0.04,
-            "accessory": 0.02,
+            "outerwear": 0.18 if need_outer_quota else 0.04,
+            "accessory": 0.08,
         }
         min_quotas = {
             "top": 4,
@@ -1505,7 +1510,7 @@ async def get_rotation_prioritized_closet(
             "shoes": 4,
             "dress": 0 if is_male else 1,
             "outerwear": min(len(buckets["outerwear"]), 5) if need_outer_quota else 1,
-            "accessory": 2 if needs_warm_headwear(thermal_assessment, is_rain=is_rain) else 1,
+            "accessory": (min(len(buckets["accessory"]), 4) if needs_warm_headwear(thermal_assessment, is_rain=is_rain) else 1) if buckets["accessory"] else 0,
         }
 
     # Selected items list
@@ -1522,32 +1527,36 @@ async def get_rotation_prioritized_closet(
 
     quotas = {cat: max(min_quotas.get(cat, 0), int(limit * ratio)) for cat, ratio in target_ratios.items()}
 
-
-    # First pass: take up to quota from each category bucket
-    leftover_budget = 0
-    for cat_key, bucket in buckets.items():
-        q = quotas[cat_key]
-        taken = bucket[:q]
-        for item in taken:
+    # First pass: guarantee essential minimum quotas across EVERY category (including outerwear & warm accessories)
+    # before expanding flexible top/bottom counts so [:limit] never truncates accessories or outerwear!
+    for cat_key in ["accessory", "outerwear", "shoes", "dress", "top", "bottom"]:
+        mq = min(min_quotas.get(cat_key, 0), len(buckets[cat_key]))
+        for item in buckets[cat_key][:mq]:
+            if len(result_items) >= limit:
+                break
             if item["id"] not in selected_ids:
                 selected_ids.add(item["id"])
                 result_items.append(item)
-        if len(taken) < q:
-            leftover_budget += (q - len(taken))
 
-    # Second pass: redistribute leftover budget to categories with remaining items
-    if leftover_budget > 0:
+    # Second pass: fill up to full category quotas
+    for cat_key, bucket in buckets.items():
+        q = quotas[cat_key]
+        for item in bucket[:q]:
+            if len(result_items) >= limit:
+                break
+            if item["id"] not in selected_ids:
+                selected_ids.add(item["id"])
+                result_items.append(item)
+
+    # Third pass: redistribute any remaining budget up to limit
+    if len(result_items) < limit:
         for cat_key in ["top", "bottom", "shoes", "dress", "outerwear", "accessory"]:
-            bucket = buckets[cat_key]
-            q = quotas[cat_key]
-            remaining_in_bucket = bucket[q:]
-            for item in remaining_in_bucket:
-                if leftover_budget <= 0:
+            for item in buckets[cat_key]:
+                if len(result_items) >= limit:
                     break
                 if item["id"] not in selected_ids:
                     selected_ids.add(item["id"])
                     result_items.append(item)
-                    leftover_budget -= 1
 
     return result_items[:limit]
 
@@ -2596,6 +2605,8 @@ async def generate_scheduled_proposals(
             "title": item.get("title") or item.get("name") or "Garment",
             "category": item.get("category"),
             "sub_category": item.get("sub_category"),
+            "item_type": item.get("item_type"),
+            "fabric_materials": item.get("fabric_materials"),
             "color": item.get("color"),
             "colors": item.get("colors"),
             "brand": item.get("brand"),

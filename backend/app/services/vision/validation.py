@@ -1797,16 +1797,18 @@ def _coerce_seasons(parsed: dict[str, Any]) -> None:
     is_non_winter_warm = any(w in txt for w in (
         "capri", "capris", "3/4 length", "3/4 pant", "3/4 pants", "cropped pant", "cropped pants", "cropped cargo", "pedal pusher",
         "baseball cap", "trucker cap", "snapback", "mesh cap", "hiking hat", "boonie",
-        "קפרי", "מכנסי שלושת רבעי", "שלושת רבעי", "כובע מצחייה", "מצחייה", "כובע טיולים",
-        "كابري", "قبعة بيسبول",
-        "pantacourt", "casquette",
-        "caprihose", "3/4-hose", "baseballkappe", "basecap",
-        "pinocchietto", "cappellino",
-        "boné", "baseballpet",
-        "капри", "бриджи", "бейсболка", "кепка",
-        "七分裤", "棒球帽", "鸭舌帽",
-        "カプリ", "ベースボールキャップ",
-        "कैपरी", "बेसबॉल कैप"
+        "bandana", "bandanas", "headscarf", "kerchief", "durag", "do-rag",
+        "קפרי", "מכנסי שלושת רבעי", "שלושת רבעי", "כובע מצחייה", "מצחייה", "כובע טיולים", "בנדנה",
+        "كابري", "قبعة بيسبول", "باندانا", "منديل رأس",
+        "pantacourt", "casquette", "bandana",
+        "caprihose", "3/4-hose", "baseballkappe", "basecap", "kopftuch",
+        "pinocchietto", "cappellino", "foulard",
+        "boné", "lenço",
+        "baseballpet",
+        "капри", "бриджи", "бейсболка", "кепка", "бандана",
+        "七分裤", "棒球帽", "鸭舌帽", "头巾", "方巾",
+        "カプリ", "ベースボールキャップ", "バンダナ",
+        "कैपरी", "बेसबॉल कैप", "बंदाना"
     ))
 
     # Strip 'all' if heavy cold, hot summer, or non-winter warm (capris, summer caps)
@@ -2561,6 +2563,11 @@ def _coerce_single_garment(
                         cleaned_val = re.sub(r"(?i)\bwool\s+trousers?\b", "מכנסי טרנינג" if is_he else "Fleece Joggers", cleaned_val)
                         cleaned_val = re.sub(r"(?i)\bchinos?\b", "מכנסי טרנינג" if is_he else "Sweatpants", cleaned_val)
                         res[fld] = cleaned_val.strip()
+            elif any(w in full_text_itype for w in (
+                "capri", "capris", "3/4 length", "3/4 pant", "3/4 pants", "pedal pusher", "pantacourt",
+                "caprihose", "pinocchietto", "капри", "бриджи", "七分裤", "カプリ", "कैपरी", "קפרי", "שלושת רבעי", "كابري"
+            )):
+                res["item_type"] = "מכנסי קפרי" if is_he else ("Cargo Capris" if any(w in full_text_itype for w in ("cargo", "קארגו", "דגמח")) else "Capris")
             elif any(w in full_text_itype for w in ("chino", "chinos", "צ'ינו")):
                 res["item_type"] = "מכנסי צ'ינו" if is_he else "Chinos"
             elif any(w in full_text_itype for w in ("cargo", "קארגו", "דגמח")):
@@ -2826,7 +2833,9 @@ def _coerce_single_garment(
         res["color"] = _clean_color_name(str(res["color"]), language=language)
 
     # Unique name guarantee: ensure name is not generic ("בגד", "בגד ירוק", "Garment") and respects grammar & localization
-    name_str = (res.get("name") or "").strip()
+    if not res.get("name") and res.get("title"):
+        res["name"] = res["title"]
+    name_str = (res.get("name") or res.get("title") or "").strip()
     sub_str = (res.get("sub_category") or "").strip()
     caption_str = (res.get("caption") or "").strip()
     has_hebrew_chars = any("\u0590" <= ch <= "\u05ea" for ch in name_str)
@@ -2864,7 +2873,7 @@ def _coerce_single_garment(
         or name_str.startswith("בגד ")
         or name_str.lower().startswith("garment ")
         or name_str.lower() == sub_str.lower()
-        or len(name_words) < 2
+        or (len(name_words) < 2 and not any("\u4e00" <= ch <= "\u9fff" or "\u3040" <= ch <= "\u30ff" or "\u0900" <= ch <= "\u097f" for ch in name_str))
         or is_bare_cat_color
         or (is_he and (not has_hebrew_chars or (has_latin_chars and has_hebrew_chars)))
         or (any(w in f"{itype_str} {sub_str}".lower() for w in ("boot", "מגפ")) and any(w in name_str for w in ("נעלי עקב", "נעליים")))
@@ -3211,7 +3220,7 @@ def _coerce_single_garment(
         else:
             # English naming: Color + Pattern + Attribute/Cut + Item Noun (e.g. "Green Round-Toe Loafers", "Brown Camouflage Cargo Pants", "Brown Leather Oxford Shoes")
             attr_cut = ""
-            comb_lower = f"{itype} {caption_str}".lower()
+            comb_lower = f"{itype} {name_str} {res.get('title') or ''} {caption_str}".lower()
             if "round-toe" in comb_lower or "round toe" in comb_lower:
                 attr_cut = "Round-Toe"
             elif "pointed-toe" in comb_lower or "pointed toe" in comb_lower:
@@ -3227,7 +3236,12 @@ def _coerce_single_garment(
                 attr_cut = f"{attr_cut} Ankle Strap".strip() if attr_cut else "Ankle Strap"
             
             noun_en = itype
-            if "cargo" in comb_lower or "דגמח" in comb_lower:
+            if any(w in comb_lower for w in (
+                "capri", "capris", "3/4 length", "3/4 pant", "pedal pusher", "pantacourt",
+                "caprihose", "pinocchietto", "капри", "бриджи", "七分裤", "カプリ", "कैपरी", "קפרי", "שלושת רבעי", "كابري"
+            )):
+                noun_en = "Cargo Capris" if ("cargo" in comb_lower or "דגמח" in comb_lower) else "Capris"
+            elif "cargo" in comb_lower or "דגמח" in comb_lower:
                 noun_en = "Cargo Pants"
             elif "oxford" in comb_lower:
                 noun_en = "Oxford Shoes"
