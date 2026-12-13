@@ -1945,13 +1945,53 @@ export default function ItemDetail() {
                   className="border-t border-border/70 bg-stone-50/70 px-3 py-2.5 flex flex-col gap-2"
                   data-testid="item-detail-photo-toolbar"
                 >
-                  {(preferredImage || hasReconstruction) && (
+                  {hasReconstruction && (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <div className="inline-flex flex-wrap items-center gap-1.5">
+                        <div
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-semibold"
+                          data-testid="item-detail-repaired-badge"
+                        >
+                          <Wand2 className="h-3 w-3 text-primary-brand shrink-0" />
+                          <span>
+                            {showingOriginal
+                              ? t('itemDetail.repair.showingOriginal')
+                              : t('itemDetail.repair.showingRepaired')}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !showingOriginal;
+                            setShowingOriginal(next);
+                            const pref = next ? 'clean' : 'reconstructed';
+                            if (item?.id) {
+                              api.patchItem(item.id, { preferred_image_view: pref }).catch(() => { });
+                              closetStore.upsert({ id: item.id, preferred_image_view: pref, thumbnail_data_url: null });
+                              setItem((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
+                              setForm((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors"
+                          data-testid="item-detail-toggle-reconstruction"
+                        >
+                          <RefreshCw className="h-3 w-3 shrink-0" />
+                          <span>
+                            {showingOriginal
+                              ? t('itemDetail.repair.showRepaired', { defaultValue: 'Show repaired' })
+                              : t('itemDetail.repair.showOriginal', { defaultValue: 'Original crop' })}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {preferredImage && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      {preferredImage && (
+                      <div className="inline-flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setIs3DOpen(true)}
-                          className="group inline-flex items-center gap-1.5 rounded-full bg-[#111315] hover:bg-[var(--primary-color)] px-3.5 py-1.5 text-[11px] font-bold text-white shadow-xs transition-all border border-[#111315] dark:border-white/20 hover:border-[var(--primary-color)] cursor-pointer"
+                          className="group inline-flex items-center gap-1.5 rounded-full bg-[#111315] hover:bg-[var(--primary-color)] px-3 py-1 text-[11px] font-bold text-white shadow-xs transition-all border border-[#111315] dark:border-white/20 hover:border-[var(--primary-color)] cursor-pointer"
                           data-testid="item-detail-3d-tryon-btn"
                           title={t("dressingRoom.view3D", { defaultValue: "3D View" })}
                           aria-label={t("dressingRoom.view3D", { defaultValue: "3D View" })}
@@ -1959,50 +1999,6 @@ export default function ItemDetail() {
                           <Box className="h-3.5 w-3.5 text-sky-400 group-hover:text-sky-300 shrink-0 transition-colors" />
                           <span>{t("dressingRoom.view3D", { defaultValue: "3D View" })}</span>
                         </button>
-                      )}
-                      {hasReconstruction && (
-                        <div className="inline-flex flex-wrap items-center gap-1.5">
-                          <div
-                            className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-semibold"
-                            data-testid="item-detail-repaired-badge"
-                          >
-                            <Wand2 className="h-3 w-3 text-primary-brand shrink-0" />
-                            <span>
-                              {showingOriginal
-                                ? t('itemDetail.repair.showingOriginal')
-                                : t('itemDetail.repair.showingRepaired')}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = !showingOriginal;
-                              setShowingOriginal(next);
-                              const pref = next ? 'clean' : 'reconstructed';
-                              if (item?.id) {
-                                api.patchItem(item.id, { preferred_image_view: pref }).catch(() => { });
-                                closetStore.upsert({ id: item.id, preferred_image_view: pref, thumbnail_data_url: null });
-                                setItem((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
-                                setForm((prev) => (prev ? { ...prev, preferred_image_view: pref } : prev));
-                              }
-                            }}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-white border border-border px-2.5 py-1 text-[11px] font-medium hover:bg-secondary transition-colors"
-                            data-testid="item-detail-toggle-reconstruction"
-                          >
-                            <RefreshCw className="h-3 w-3 shrink-0" />
-                            <span>
-                              {showingOriginal
-                                ? t('itemDetail.repair.showRepaired', { defaultValue: 'Show repaired' })
-                                : t('itemDetail.repair.showOriginal', { defaultValue: 'Original crop' })}
-                            </span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {preferredImage && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex flex-wrap items-center gap-1.5">
                         {showRepairPhotoCta && (
                           <button
                             type="button"
