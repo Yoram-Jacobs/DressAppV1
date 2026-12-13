@@ -1013,6 +1013,19 @@ def retrieve_fashion_axioms(
     for r_id in deferred_occasion_rules:
         add_rule(r_id)
 
+    # Explicit 3-Layer Formula & Layering Discipline Topic Cues
+    if _has_keyword(text_corpus, ("overshirt", "shacket", "flannel", "corduroy overshirt", "denim shirt", "field jacket", "utility coat", "everyday casual")):
+        add_rule("rule_layering_formula_everyday_casual")
+        add_rule("rule_layering_universal_quick_rules")
+    if _has_keyword(text_corpus, ("ocbd", "oxford button-down", "fine-gauge", "fine gauge", "unstructured blazer", "chore coat", "suede jacket", "button-down + knit")):
+        add_rule("rule_layering_formula_smart_casual")
+        add_rule("rule_layering_universal_quick_rules")
+    if _has_keyword(text_corpus, ("turtleneck", "mock neck", "mock-neck", "overcoat", "quilted vest", "גולף")):
+        add_rule("rule_layering_formula_cold_weather")
+        add_rule("rule_layering_universal_quick_rules")
+    if _has_keyword(text_corpus, ("thin to thick", "thin-to-thick", "hemline", "hemline discipline", "color anchor", "color anchoring", "two neutrals", "layered formula", "layering formula")):
+        add_rule("rule_layering_universal_quick_rules")
+
     # Pattern, brand motif, and season cues
     closet_brand_corpus = ""
     if isinstance(closet_summary, list):
@@ -1070,8 +1083,22 @@ def retrieve_fashion_axioms(
         add_rule("rule_capsule_versatility_density")
 
     # -------------------------------------------------------------
-    # 4. Color Wheel & Texture Harmonies (Foundational Design Axioms)
+    # 4. Color Wheel, Layering Formulas & Texture Harmonies (Foundational Design Axioms)
     # -------------------------------------------------------------
+    layering_active = (
+        is_rain
+        or (eff_temp is not None and eff_temp <= 20.5)
+        or _has_keyword(text_corpus, ("layer", "layered", "layering", "שכבות"))
+    )
+    if layering_active:
+        if eff_temp is not None and eff_temp < 14.0:
+            add_rule("rule_layering_formula_cold_weather")
+        elif any(w in text_corpus for w in ("smart-casual", "smart casual", "business casual", "office", "dinner", "brunch", "work")):
+            add_rule("rule_layering_formula_smart_casual")
+        else:
+            add_rule("rule_layering_formula_everyday_casual")
+        add_rule("rule_layering_universal_quick_rules")
+
     # Default to 60-30-10 composition anchor if we have space
     add_rule("rule_color_60_30_10")
 

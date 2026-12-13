@@ -6410,7 +6410,7 @@
       "tightOverLooseAction": "Sostituisci il capo interno ampio con uno sfiancato che non segni sotto lo strato superiore.",
       "colorClashTitle": "Contrasto di colori saturi",
       "colorClashMessage": "L’outfit combina troppi colori accesi senza una base neutra sufficiente.",
-      "colorClashAction": "Usa almeno due capi neutri e mantieni un solo colore d’accento.",
+      "colorClashAction": "Scegli due tonalità neutre e un solo colore d'accento (o sfumature tonali dello stesso colore).",
       "colorUndertoneTitle": "Contrasto tra neutri caldi e freddi",
       "colorUndertoneMessage": "I toni caldi della terra e i grigi freddi stonano senza un colore ponte.",
       "colorUndertoneAction": "Aggiungi un capo bianco o blu navy oppure uniforma i toni caldi o freddi.",
@@ -6449,7 +6449,13 @@
       "eventDresscodeAction": "Sostituisci i capi casual con alternative adatte all’evento.",
       "modestyTitle": "Non conforme alla preferenza di sobrietà",
       "modestyMessage": "L’outfit include tagli scoperti in conflitto con la tua preferenza di copertura.",
-      "modestyAction": "Scegli tagli più coprenti o aggiungi uno strato esterno coprente."
+      "modestyAction": "Scegli tagli più coprenti o aggiungi uno strato esterno coprente.",
+      "fabricWeightTitle": "Ordine dei tessuti invertito (dal sottile allo spesso)",
+      "fabricWeightMessage": "Tessuti più pesanti o rigidi sono indossati sotto capi più leggeri e lisci.",
+      "fabricWeightAction": "Tieni i tessuti più leggeri e lisci a contatto con la pelle e quelli più pesanti e strutturati all'esterno.",
+      "hemlineDisciplineTitle": "L'orlo interno sporge sotto lo strato esterno più corto",
+      "hemlineDisciplineMessage": "Lo strato base non infilato nei pantaloni sporge sotto uno strato esterno più corto.",
+      "hemlineDisciplineAction": "Infila lo strato base nei pantaloni o scegli uno strato esterno leggermente più lungo."
     }
   }
 }

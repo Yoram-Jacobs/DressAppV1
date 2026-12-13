@@ -33,6 +33,7 @@ from app.services.thermal_comfort import (
     is_heavy_coat_garment,
     is_item_seasonally_allowed,
     is_non_warm_headwear,
+    is_open_overshirt_midlayer_candidate,
     is_outer_or_midlayer_garment,
     is_rainy_weather,
     is_sleeveless_garment,
@@ -139,6 +140,97 @@ _OPEN_FRONT_OUTERWEAR_TERMS = (
     "gilet", "bolero", "shrug", "overshirt", "shacket", "open", "kimono",
     "בלייזר", "קרדיגן", "ווסט", "וסט", "עליונית פתוחה", "פתוח",
 )
+
+# Fabric weights 1 (lightest/smoothest next to skin) -> 4 (heaviest/stiffest outer)
+_ULTRA_LIGHT_FABRIC_KEYWORDS = (
+    "silk", "satin", "chiffon", "sheer", "poplin", "linen", "modal", "viscose", "rayon",
+    "lightweight tee", "lightweight t-shirt", "lightweight long-sleeve", "lightweight shirt",
+    "fine-gauge", "fine gauge",
+    "משי", "סאטן", "שיפון", "פופלין", "פשתן",
+)
+_SMOOTH_BASE_FABRIC_KEYWORDS = (
+    "t-shirt", "tshirt", "tee", "oxford", "ocbd", "chambray", "turtleneck", "turtle neck",
+    "mock neck", "mock-neck", "roll neck", "merino", "cotton shirt", "dress shirt", "jersey",
+    "חולצת טי", "טי-שירט", "אוקספורד", "גולף", "מרינו", "כותנה",
+)
+_MID_INSULATING_FABRIC_KEYWORDS = (
+    "flannel", "corduroy", "denim shirt", "overshirt", "shacket", "shirt jacket",
+    "cardigan", "sweater", "knitwear", "knit", "fleece", "hoodie", "sweatshirt",
+    "quilted vest", "puffer vest", "chunky", "cable knit", "cable-knit", "heavy knit",
+    "פלנל", "קורדרוי", "חולצת ג'ינס", "שאקט", "קרדיגן", "סוודר", "סריג", "פליז", "קפוצ'ון", "סווטשירט",
+)
+_HEAVY_OUTER_FABRIC_KEYWORDS = (
+    "overcoat", "trench", "parka", "leather jacket", "moto jacket", "biker jacket",
+    "suede jacket", "leather", "suede", "tweed", "canvas", "duck", "bomber",
+    "field jacket", "utility coat", "utility jacket", "chore coat", "blazer", "sport coat",
+    "suit jacket", "hardshell", "hard shell", "gore-tex", "heavy wool", "wool coat",
+    "peacoat", "shearling", "puffer coat", "puffer jacket", "down jacket", "raincoat", "rain jacket",
+    "מעיל צמר", "מעיל עור", "מעיל גשם", "זמש", "טוויד", "קנבס", "פארקה", "בלייזר", "טרנץ'",
+)
+_CROPPED_OUTER_TERMS = (
+    "cropped", "crop jacket", "cropped jacket", "cropped blazer", "cropped bomber",
+    "short bomber", "bolero", "shrug", "waist-length", "waist length",
+    "קרופ", "ז'קט קצר", "ג'קט קצר", "בלייזר קצר",
+)
+_LONGLINE_UNTUCKED_INNER_TERMS = (
+    "longline", "long-line", "tunic", "elongated", "extra-long", "extra long",
+    "oversized long", "untucked long", "hip-length tunic", "kurta",
+    "טוניקה", "ארוכה מאוד", "קורטה",
+)
+_TUCKED_TERMS = ("tucked", "french tuck", "bodysuit", "מוכנס", "בגד גוף", "בגדי גוף")
+
+_ACCENT_HUE_FAMILIES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("red_burgundy", ("red", "crimson", "burgundy", "maroon", "wine", "oxblood", "אדום", "בורדו", "أحمر")),
+    ("orange_rust", ("coral", "orange", "rust", "terracotta", "כתום", "برتقالي")),
+    ("yellow_gold", ("yellow", "mustard", "gold", "צהוב", "أصفر")),
+    ("green_emerald", ("green", "emerald", "sage", "mint", "forest", "lime", "ירוק", "أخضر")),
+    ("teal_cyan", ("teal", "turquoise", "cyan", "aqua", "טורקיז")),
+    ("blue_cobalt", ("blue", "cobalt", "royal blue", "sky blue", "azure", "תכלת", "כחול", "أزرق")),
+    ("purple_violet", ("purple", "violet", "lavender", "plum", "lilac", "סגול", "بنفسجي")),
+    ("pink_rose", ("pink", "fuchsia", "magenta", "rose", "ורוד", "وردي")),
+)
+
+
+def classify_fabric_weight(item: dict[str, Any]) -> int | None:
+    """Classify garment fabric stiffness/weight from 1 (ultra-light smooth) to 4 (heavy/structured outer), or None if unknown."""
+    if not isinstance(item, dict):
+        return None
+    text = _item_text(item)
+    if not text:
+        return None
+    role = _norm_role(item)
+    # Unstructured/structured outer shells & heavy stiff fabrics sit on the outside (4)
+    if _has_any(text, _HEAVY_OUTER_FABRIC_KEYWORDS):
+        return 4
+    if role == "outerwear" and any(w in text for w in ("jacket", "coat", "blazer", "parka", "trench", "overcoat")) and not any(
+        w in text for w in ("poplin", "shirt jacket", "overshirt", "shacket", "linen", "silk")
+    ):
+        return 4
+    # Fine-gauge knits worn as mid-layer sit smoothly over silk/poplin/OCBD and beneath blazers
+    if ("fine-gauge" in text or "fine gauge" in text) and role == "outerwear":
+        return 2
+    if _has_any(text, _ULTRA_LIGHT_FABRIC_KEYWORDS):
+        return 1
+    if _has_any(text, _MID_INSULATING_FABRIC_KEYWORDS):
+        return 3
+    if _has_any(text, _SMOOTH_BASE_FABRIC_KEYWORDS):
+        return 2
+    return None
+
+
+def _accent_hue_family(color_str: str) -> str:
+    col = str(color_str or "").strip().lower()
+    for fam, kws in _ACCENT_HUE_FAMILIES:
+        if any(k in col for k in kws):
+            return fam
+    return col
+
+
+def _is_neutral_color_val(color_str: str) -> bool:
+    col = str(color_str or "").strip().lower()
+    if not col:
+        return False
+    return col in _NEUTRAL_COLORS or any(n in col for n in _NEUTRAL_COLORS)
 
 _HIGH_FORMALITY_SLOTS = ("oxford", "balmoral", "wholecut", "pump", "heels", "stiletto", "tuxedo", "tailcoat", "gown", "suit", "blazer", "pantsuit", "skirt suit", "חליפה", "עקבים", "שמלת ערב")
 _CASUAL_ATHLETIC_ITEMS = ("sneaker", "sneakers", "trainer", "gym", "sweatpant", "sweatpants", "joggers", "tracksuit", "hoodie", "flip-flop", "flip-flops", "flip flop", "flip flops", "slides", "graphic tee", "backpack", "סניקרס", "קפוצ'ון", "טרנינג", "כפכפים", "תרמיל")
@@ -457,7 +549,7 @@ def suggest_closet_replacements(
             continue
         if target_role == "top" and not is_true_base_top(cand):
             continue
-        if target_role == "outerwear" and not is_outer_or_midlayer_garment(cand):
+        if target_role == "outerwear" and not is_outer_or_midlayer_garment(cand) and not is_open_overshirt_midlayer_candidate(cand):
             continue
         if rep_thermal is not None and not is_item_seasonally_allowed(
             cand,
@@ -627,8 +719,62 @@ def evaluate_outfit_aesthetics(
             )
             score -= 22
 
+    # 1b. Thin-to-Thick Fabric Progression & Hemline Discipline (Universal Quick Rules)
+    if inner_upper and outer_candidates:
+        upper_stack = [inner_upper] + [ow for ow in outer_candidates if ow is not inner_upper]
+        for idx_layer in range(len(upper_stack) - 1):
+            in_layer = upper_stack[idx_layer]
+            out_layer = upper_stack[idx_layer + 1]
+            w_in = classify_fabric_weight(in_layer)
+            w_out = classify_fabric_weight(out_layer)
+            if w_in is not None and w_out is not None and w_in >= 3 and w_in > w_out:
+                in_id = str(in_layer.get("id") or in_layer.get("closet_item_id") or "")
+                out_id = str(out_layer.get("id") or out_layer.get("closet_item_id") or "")
+                in_name = in_layer.get("title") or in_layer.get("name") or _norm_role(in_layer)
+                out_name = out_layer.get("title") or out_layer.get("name") or _norm_role(out_layer)
+                issues.append(
+                    _build_issue(
+                        code="fabric_weight_clash",
+                        severity="high",
+                        rule_id="rule_layering_universal_quick_rules",
+                        title="Thin-to-Thick Fabric Order Reversed",
+                        message=f"Heavier/stiffer '{in_name}' is layered underneath lighter/smoother '{out_name}'.",
+                        action="Keep the lightest, smoothest fabrics closest to your skin and heavier, stiffer fabrics on the outside.",
+                        affected_roles=[_norm_role(in_layer), _norm_role(out_layer)],
+                        affected_item_ids=[x for x in (in_id, out_id) if x],
+                        replacement_role=_norm_role(in_layer),
+                    )
+                )
+                score -= 16
+                break
+
+    if tops and outer_candidates and inner_role == "top":
+        base_txt = _item_text(tops[0])
+        is_tucked_base = _has_any(base_txt, _TUCKED_TERMS)
+        if _has_any(base_txt, _LONGLINE_UNTUCKED_INNER_TERMS) and not is_tucked_base:
+            cropped_outer = next((ow for ow in outer_candidates if _has_any(_item_text(ow), _CROPPED_OUTER_TERMS)), None)
+            if cropped_outer:
+                b_id = str(tops[0].get("id") or tops[0].get("closet_item_id") or "")
+                o_id = str(cropped_outer.get("id") or cropped_outer.get("closet_item_id") or "")
+                b_name = tops[0].get("title") or tops[0].get("name") or "base layer"
+                o_name = cropped_outer.get("title") or cropped_outer.get("name") or "outer layer"
+                issues.append(
+                    _build_issue(
+                        code="hemline_discipline_clash",
+                        severity="medium",
+                        rule_id="rule_layering_universal_quick_rules",
+                        title="Inner Hem Pokes Below Shorter Outer Layer",
+                        message=f"Long untucked '{b_name}' extends awkwardly below shorter/cropped '{o_name}'.",
+                        action="Either tuck in your base layer or choose a slightly longer outer layer so the inner hem doesn't poke out awkwardly.",
+                        affected_roles=["top", "outerwear"],
+                        affected_item_ids=[x for x in (b_id, o_id) if x],
+                        replacement_role="top",
+                    )
+                )
+                score -= 14
+
     # ------------------------------------------------------------------
-    # 2. Color Harmony, Rule of Three & Suit-to-Shoe Matrix
+    # 2. Color Harmony, Color Anchoring (2 Neutrals + 1 Accent / Tonal) & Suit-to-Shoe Matrix
     # ------------------------------------------------------------------
     colors_by_item: list[tuple[dict[str, Any], str]] = []
     for it in items:
@@ -636,21 +782,28 @@ def evaluate_outfit_aesthetics(
         if col:
             colors_by_item.append((it, col))
 
-    saturated_set = {
-        col for _, col in colors_by_item
-        if col not in _NEUTRAL_COLORS and not any(n in col for n in _NEUTRAL_COLORS)
-    }
-    if len(saturated_set) >= 3:
+    neutral_items = [(it, col) for it, col in colors_by_item if _is_neutral_color_val(col)]
+    accent_items = [(it, col) for it, col in colors_by_item if not _is_neutral_color_val(col)]
+    accent_families = {_accent_hue_family(col) for _, col in accent_items}
+    is_multilayer_look = len(outer_candidates) >= 1 and (len(tops) >= 1 or len(dresses) >= 1)
+    is_festive_cultural = any(
+        w in f"{occasion or ''} {event_str}".lower()
+        for w in ("vivaha", "hindu wedding", "diwali", "sangeet", "baraat", "holi", "mimouna", "aso ebi", "quinceanera")
+    )
+
+    if not is_festive_cultural and len(accent_families) >= 2 and (
+        len(accent_families) >= 3 or (is_multilayer_look and len(neutral_items) < 2)
+    ):
         issues.append(
             _build_issue(
                 code="color_clash",
                 severity="high",
-                rule_id="rule_women_color_rule_of_three" if is_female else "rule_color_60_30_10",
+                rule_id="rule_layering_universal_quick_rules" if is_multilayer_look else ("rule_women_color_rule_of_three" if is_female else "rule_color_60_30_10"),
                 title="Competing Saturated Colors",
-                message=f"Outfit mixes {len(saturated_set)} competing non-neutral colors ({', '.join(sorted(saturated_set))}).",
-                action="Anchor at least 2 garments in neutrals and keep only 1 intentional accent hue.",
-                affected_roles=[_norm_role(it) for it, c in colors_by_item if c in saturated_set],
-                affected_item_ids=[str(it.get("id") or it.get("closet_item_id") or "") for it, c in colors_by_item if c in saturated_set],
+                message=f"Outfit mixes {len(accent_families)} competing non-neutral color families ({', '.join(sorted({c for _, c in accent_items}))}).",
+                action="Stick to two neutral tones and one accent color (or tonal shades of the same color) so multiple layers look cohesive rather than busy.",
+                affected_roles=[_norm_role(it) for it, _ in accent_items],
+                affected_item_ids=[str(it.get("id") or it.get("closet_item_id") or "") for it, _ in accent_items],
                 replacement_role="top" if "top" in by_role else "bottom",
             )
         )
@@ -1513,7 +1666,7 @@ def repair_outfit_aesthetics(
                         continue
                     if role == "top" and not is_true_base_top(cand):
                         continue
-                    if role == "outerwear" and not is_outer_or_midlayer_garment(cand):
+                    if role == "outerwear" and not is_outer_or_midlayer_garment(cand) and not is_open_overshirt_midlayer_candidate(cand):
                         continue
                     if repair_thermal is not None and not is_item_seasonally_allowed(
                         cand,

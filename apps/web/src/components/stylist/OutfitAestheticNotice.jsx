@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 
 const ISSUE_TITLE_KEYS = {
   tight_over_loose_layering: 'aesthetics.issues.tightOverLooseTitle',
+  fabric_weight_clash: 'aesthetics.issues.fabricWeightTitle',
+  hemline_discipline_clash: 'aesthetics.issues.hemlineDisciplineTitle',
   color_clash: 'aesthetics.issues.colorClashTitle',
   color_undertone_clash: 'aesthetics.issues.colorUndertoneTitle',
   suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashTitle',
@@ -23,6 +25,8 @@ const ISSUE_TITLE_KEYS = {
 
 const ISSUE_MESSAGE_KEYS = {
   tight_over_loose_layering: 'aesthetics.tightOverLooseSummary',
+  fabric_weight_clash: 'aesthetics.issues.fabricWeightMessage',
+  hemline_discipline_clash: 'aesthetics.issues.hemlineDisciplineMessage',
   color_clash: 'aesthetics.issues.colorClashMessage',
   color_undertone_clash: 'aesthetics.issues.colorUndertoneMessage',
   suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashMessage',
@@ -41,6 +45,8 @@ const ISSUE_MESSAGE_KEYS = {
 
 const ISSUE_ACTION_KEYS = {
   tight_over_loose_layering: 'aesthetics.issues.tightOverLooseAction',
+  fabric_weight_clash: 'aesthetics.issues.fabricWeightAction',
+  hemline_discipline_clash: 'aesthetics.issues.hemlineDisciplineAction',
   color_clash: 'aesthetics.issues.colorClashAction',
   color_undertone_clash: 'aesthetics.issues.colorUndertoneAction',
   suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashAction',

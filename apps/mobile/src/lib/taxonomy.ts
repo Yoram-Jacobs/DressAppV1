@@ -136,8 +136,10 @@ const _MOBILE_CATEGORY_ALIASES: Record<string, string> = {
   'full_body': 'full_body',
 };
 
-const _RE_MOBILE_MID = /(?:sweaters?|knitwear|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece|vests?|waistcoats?|gilets?|סוודר|סריג|קרדיגן|קפוצ|סווטשירט|פליז|ווסט|וסט|אפודה|كنزة|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|свитер|худи|толстовка|кардиган|жилет|毛衣|卫衣|开衫|马甲|セーター|パーカー|カーディガン|ベスト|니트|스웨터|후드|가디건)/i;
-const _RE_MOBILE_SHELL = /(?:coats?|overcoats?|trench|raincoats?|rain\s*jackets?|windbreakers?|windcoats?|anoraks?|parkas?|peacoats?|jackets?|blazers?|ponchos?|capes?|sherwanis?|achkans?|מעיל|ז'?קט|ג'?קט|בלייזר|שכמיי?ה|פונצ|שרוואני|معطف|جاكيت|سترة|بليزر|mantel|jacke|abrigo|chaqueta|manteau|veste|cappotto|giacca|casaco|jaqueta|пальто|куртка|плащ|ветровка|пиджак|大衣|外套|夹克|风衣|雨衣|コート|ジャケット|코트|재킷|블레이저)/i;
+const _RE_MOBILE_MID = /(?:overshirts?|shackets?|shirt\s*jackets?|surchemise|sobrecamisa|hemdjacke|שאקט|חולצה\s*עליונית|sweaters?|knitwear|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece|vests?|waistcoats?|gilets?|סוודר|סריג|קרדיגן|קפוצ|סווטשירט|פליז|ווסט|וסט|אפודה|كنزة|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|свитер|худи|толстовка|кардиган|жилет|毛衣|卫衣|开衫|马甲|セーター|パーカー|カーディガン|ベスト|स्वेटर|हुडी|स्वेटशर्ट|कार्डिगन|니트|스웨터|후드|가디건)/i;
+const _RE_MOBILE_TURTLENECK_BASE = /(?:turtlenecks?|turtle\s*necks?|mock\s*necks?|roll\s*necks?|גולף|חולצת\s*גולף|водолазка|高领|タートルネック)/i;
+const _RE_MOBILE_KNIT_EXCL = /chunky|cable|oversized|cardigan|hoodie|sweatshirt|sweater|pullover|סוודר|אוברסייז|קפוצ|קרדיגן/i;
+const _RE_MOBILE_SHELL = /(?:coats?|overcoats?|trench|raincoats?|rain\s*jackets?|windbreakers?|windcoats?|anoraks?|parkas?|peacoats?|jackets?|blazers?|bombers?|field\s*jackets?|utility\s*coats?|chore\s*coats?|suede\s*jackets?|ponchos?|capes?|sherwanis?|achkans?|מעיל|ז'?קט|ג'?קט|בלייזר|שכמיי?ה|פונצ|שרוואני|معطف|جاكيت|سترة|بليزر|mantel|jacke|abrigo|chaqueta|manteau|veste|cappotto|giacca|casaco|jaqueta|пальто|куртка|плащ|ветровка|пиджак|大衣|外套|夹克|风衣|雨衣|コート|ジャケット|코트|재킷|블레이저)/i;
 
 export const canonicalMobileCategoryKey = (code?: string): string => {
   if (!code) return '';
@@ -155,7 +157,10 @@ export const isMobileMidLayerGarment = (item?: any): boolean => {
   }
   const blob = [item.sub_category, item.subcategory, item.item_type, item.title, item.name].filter(Boolean).join(' ');
   if (!blob || /sweatpants?|joggers?|טרנינג|מכנס/i.test(blob)) return false;
-  if (_RE_MOBILE_SHELL.test(blob) && !/fleece|vest|waistcoat|gilet|cardigan|hoodie|sweatshirt|sweater|סוודר|קפוצ|סווטשירט|קרדיגן|ווסט|וסט|אפודה/i.test(blob)) {
+  if (_RE_MOBILE_TURTLENECK_BASE.test(blob) && !_RE_MOBILE_KNIT_EXCL.test(blob) && (cat === 'base_layer' || cat === 'top' || !cat)) {
+    return false;
+  }
+  if (_RE_MOBILE_SHELL.test(blob) && !/fleece|vest|waistcoat|gilet|cardigan|hoodie|sweatshirt|sweater|overshirt|shacket|סוודר|קפוצ|סווטשירט|קרדיגן|ווסט|וסט|אפודה|שאקט/i.test(blob)) {
     return false;
   }
   return _RE_MOBILE_MID.test(blob);

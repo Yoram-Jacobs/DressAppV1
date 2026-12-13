@@ -224,9 +224,12 @@ const _NON_UPPER_LAYER_KEYS = new Set([
   'glasses', 'watch', 'necktie', 'scarf', 'jewelry', 'swimwear',
 ]);
 
-const _RE_MID_LAYER = /(?:^|[^\p{L}\p{N}])(?:sweaters?|knitwear|knit\s*top|knitted\s*top|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece(?:\s*(?:jacket|pullover|top|zip))?|vests?|waistcoats?|gilets?|sweater\s*vests?|puffer\s*vests?|quilted\s*vests?|סוודר(?:ים)?|סריג(?:ים)?|קרדיגן(?:ים)?|קפוצ['’׳]?ון(?:ים)?|סווטשירט(?:ים)?|סווטשרט(?:ים)?|פליז|ווסט(?:ים)?|וסט(?:ים)?|אפוד(?:ה|ות)|كنز(?:ة|ات)|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|strickjacke|kapuzenpullover|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|свитер|худи|толстовка|кардиган|жилет)(?=$|[^\p{L}\p{N}])|毛衣|卫衣|开衫|马甲|セーター|パーカー|カーディガン|ベスト|स्वेटर|हुडी|स्वेटशर्ट|कार्डिगन|니트|스웨터|후드|맨투맨|가디건|조끼/iu;
+const _RE_MID_LAYER = /(?:^|[^\p{L}\p{N}])(?:overshirts?|shackets?|shirt\s*jackets?|chore\s*shirts?|surchemises?|sobrecamisas?|hemdjacke|sweaters?|knitwear|knit\s*top|knitted\s*top|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece(?:\s*(?:jacket|pullover|top|zip))?|vests?|waistcoats?|gilets?|sweater\s*vests?|puffer\s*vests?|quilted\s*vests?|חולצה\s*עליונית|שאקט|סוודר(?:ים)?|סריג(?:ים)?|קרדיגן(?:ים)?|קפוצ['’׳]?ון(?:ים)?|סווטשירט(?:ים)?|סווטשרט(?:ים)?|פליז|ווסט(?:ים)?|וסט(?:ים)?|אפוד(?:ה|ות)|كنز(?:ة|ات)|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|strickjacke|kapuzenpullover|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|свитер|худи|толстовка|кардиган|жилет)(?=$|[^\p{L}\p{N}])|毛衣|卫衣|开衫|马甲|セーター|パーカー|カーディガン|ベスト|स्वेटर|हुडी|स्वेटशर्ट|कार्डिगन|니트|스웨터|후드|맨투맨|가디건|조끼/iu;
 
-const _RE_OUTER_SHELL = /(?:^|[^\p{L}\p{N}])(?:coats?|overcoats?|trench(?:\s*coats?)?|raincoats?|rain\s*jackets?|windcoats?|windbreakers?|hardshells?|hard\s*shells?|softshells?|soft\s*shells?|shell\s*jackets?|anoraks?|parkas?|peacoats?|jackets?|blazers?|sport\s*coats?|suit\s*jackets?|leather\s*jackets?|moto\s*jackets?|biker\s*jackets?|denim\s*jackets?|trucker\s*jackets?|bombers?|puffer\s*jackets?|down\s*jackets?|capes?|ponchos?|sherwanis?|achkans?|bandhgalas?|nehru\s*jackets?|bisht|מעיל(?:ים|\s+גשם|\s+רוח)?|ז['’׳]?קט(?:ים)?|ג['’׳]?קט(?:ים)?|בלייזר(?:ים)?|מקטורן|שכמיי?ה|פונצ['’׳]?ו|שרוואני|מעיל\s*טרנץ['’׳]?|معطف|جاكيت|سترة|بليزر|mantel|jacke|regenmantel|windjacke|abrigo|chaqueta|cazadora|impermeable|cortavientos|manteau|veste|blouson|imperméable|coupe-vent|cappotto|giacca|casaco|jaqueta|corta-vento|jas|regenjas|пальто|куртка|плащ|ветровка|пиджак|блейзер)(?=$|[^\p{L}\p{N}])|大衣|外套|夹克|风衣|雨衣|冲锋衣|コート|ジャケット|ウィンドブレーカー|レインコート|ブレザー|कोट|जैकेट|ब्लेज़र|रेनकोट|코트|재킷|자켓|블레이저|점퍼|바람막이/iu;
+const _RE_FITTED_TURTLENECK_BASE = /(?:^|[^\p{L}\p{N}])(?:turtlenecks?|turtle\s*necks?|mock\s*necks?|roll\s*necks?|גולף|חולצת\s*גולף|водолазка|高领|タートルネック)(?=$|[^\p{L}\p{N}])/iu;
+const _RE_CHUNKY_KNIT_EXCL = /chunky|cable|oversized|heavy\s*knit|cardigan|hoodie|sweatshirt|sweater|pullover|סוודר|אוברסייז|קפוצ['’׳]?ון|קרדיגן/iu;
+
+const _RE_OUTER_SHELL = /(?:^|[^\p{L}\p{N}])(?:coats?|overcoats?|trench(?:\s*coats?)?|raincoats?|rain\s*jackets?|windcoats?|windbreakers?|hardshells?|hard\s*shells?|softshells?|soft\s*shells?|shell\s*jackets?|anoraks?|parkas?|peacoats?|jackets?|blazers?|sport\s*coats?|suit\s*jackets?|leather\s*jackets?|moto\s*jackets?|biker\s*jackets?|denim\s*jackets?|trucker\s*jackets?|bombers?|field\s*jackets?|utility\s*coats?|chore\s*coats?|suede\s*jackets?|puffer\s*jackets?|down\s*jackets?|capes?|ponchos?|sherwanis?|achkans?|bandhgalas?|nehru\s*jackets?|bisht|מעיל(?:ים|\s+גשם|\s+רוח)?|ז['’׳]?קט(?:ים)?|ג['’׳]?קט(?:ים)?|בלייזר(?:ים)?|מקטורן|שכמיי?ה|פונצ['’׳]?ו|שרוואני|מעיל\s*טרנץ['’׳]?|معطف|جاكيت|سترة|بليزر|mantel|jacke|regenmantel|windjacke|abrigo|chaqueta|cazadora|impermeable|cortavientos|manteau|veste|blouson|imperméable|coupe-vent|cappotto|giacca|casaco|jaqueta|corta-vento|jas|regenjas|пальто|куртка|плащ|ветровка|пиджак|блейзер)(?=$|[^\p{L}\p{N}])|大衣|外套|夹克|风衣|雨衣|冲锋衣|コート|ジャケット|ウィンドブレーカー|レインコート|ブレザー|कोट|जैकेट|ब्लेज़र|रेनकोट|코트|재킷|자켓|블레이저|점퍼|바람막이/iu;
 
 const _RE_BOTTOM_EXCL = /sweatpants?|joggers?|track\s*pants?|טרנינג|מכנס|שורט/iu;
 
@@ -249,8 +252,11 @@ export const isMidLayerGarment = (item) => {
   if (catKey && _NON_UPPER_LAYER_KEYS.has(catKey)) return false;
   const blob = _garmentMetaBlob(item);
   if (!blob || _RE_BOTTOM_EXCL.test(blob)) return false;
+  if (_RE_FITTED_TURTLENECK_BASE.test(blob) && !_RE_CHUNKY_KNIT_EXCL.test(blob) && (catKey === 'base_layer' || catKey === 'top' || !catKey)) {
+    return false;
+  }
   // Windbreakers, raincoats, overcoats, trenches, blazers, and parkas belong in Outer Layer / Shell even if wool/fleece-lined
-  if (_RE_OUTER_SHELL.test(blob) && !/fleece|vest|waistcoat|gilet|cardigan|hoodie|sweatshirt|sweater|סוודר|קפוצ|סווטשירט|קרדיגן|ווסט|וסט|אפודה/i.test(blob)) {
+  if (_RE_OUTER_SHELL.test(blob) && !/fleece|vest|waistcoat|gilet|cardigan|hoodie|sweatshirt|sweater|overshirt|shacket|סוודר|קפוצ|סווטשירט|קרדיגן|ווסט|וסט|אפודה|שאקט/i.test(blob)) {
     return false;
   }
   return _RE_MID_LAYER.test(blob);

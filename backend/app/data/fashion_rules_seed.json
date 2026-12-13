@@ -4589,5 +4589,66 @@
     },
     "priority": 8,
     "example": "Top/Shirt: Crisp light-blue business shirt framing a clean-edged tapered haircut and freshly edged neckline; Bottom: Tailored navy worsted trousers; Layer/Outerwear: Matched navy business suit jacket; Footwear: Polished dark brown or black cap-toe Oxfords; Accessories: Clean hydrated skin (SPF >=15), neat 3–4 mm edged stubble or clean shave, and 1–2 sprays of subtle woody/citrus signature cologne."
+  },
+  {
+    "id": "rule_layering_formula_everyday_casual",
+    "category": "texture_material",
+    "title": "Everyday Casual 3-Layer Formula (Tee + Open Overshirt + Light Jacket)",
+    "rule_statement": "Pair a fitted tee or light long-sleeve base with an unbuttoned flannel, denim, or corduroy overshirt mid layer and a bomber, field, or utility jacket (skip outer in mild weather) for rich texture contrast.",
+    "negative_constraint": "Avoid heavy or stiff base fabrics under thin overshirts or untucked inner hems poking below cropped jackets.",
+    "criteria": {
+      "dress_codes": ["casual"],
+      "primary_roles": ["top", "outerwear"],
+      "tags": ["overshirt", "flannel", "corduroy", "bomber", "field_jacket", "utility_coat", "everyday_casual", "layering"],
+      "requires_layering": true
+    },
+    "priority": 9,
+    "example": "Base Layer: White crewneck tee; Mid Layer: Olive unbuttoned corduroy overshirt; Outer Layer / Shell: Navy bomber jacket; Bottom: Dark indigo straight jeans; Footwear: Clean white leather sneakers."
+  },
+  {
+    "id": "rule_layering_formula_smart_casual",
+    "category": "occasion_dress_code",
+    "title": "Smart Casual 3-Layer Formula (Button-Down + Fine Knit + Unstructured Blazer)",
+    "rule_statement": "Layer an Oxford button-down (OCBD) or crisp poplin shirt under a fine-gauge crewneck, V-neck knit, or cardigan mid layer, topped with an unstructured blazer, chore coat, or suede jacket over chinos or dark denim.",
+    "negative_constraint": "Avoid chunky bulky sweaters bunched under jacket sleeves or untucked dress-shirt tails hanging below the blazer.",
+    "criteria": {
+      "dress_codes": ["smart-casual", "business"],
+      "primary_roles": ["top", "outerwear", "bottom"],
+      "tags": ["ocbd", "poplin", "fine_knit", "cardigan", "unstructured_blazer", "chore_coat", "suede_jacket", "smart_casual", "layering"],
+      "requires_layering": true
+    },
+    "priority": 9,
+    "example": "Base Layer: Crisp white OCBD shirt (tucked); Mid Layer: Fine-gauge oatmeal V-neck merino knit; Outer Layer / Shell: Unstructured navy blazer; Bottom: Charcoal chinos; Footwear: Chestnut leather loafers."
+  },
+  {
+    "id": "rule_layering_formula_cold_weather",
+    "category": "weather_thermodynamics",
+    "title": "Cold Weather 3-Layer Formula (Fitted Turtleneck + Mid-Weight Knit + Overcoat)",
+    "rule_statement": "Anchor cold looks with a fitted merino or cotton-blend turtleneck or mock-neck base, an optional chunky cardigan, quilted vest, or wool sweater mid layer, and a tailored overcoat, trench, or parka.",
+    "negative_constraint": "Avoid loose baggy base layers bunching under knitwear or 3+ competing bright accent colors across winter coats and layers.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business"],
+      "primary_roles": ["top", "outerwear"],
+      "max_temp_c": 14.0,
+      "tags": ["turtleneck", "mock_neck", "cardigan", "quilted_vest", "wool_sweater", "overcoat", "trench", "parka", "cold_weather", "layering"],
+      "requires_layering": true
+    },
+    "priority": 9,
+    "example": "Base Layer: Fitted charcoal merino turtleneck; Mid Layer: Camel chunky knit cardigan or quilted vest; Outer Layer / Shell: Tailored navy wool overcoat; Bottom: Grey flannel trousers; Footwear: Espresso Chelsea boots."
+  },
+  {
+    "id": "rule_layering_universal_quick_rules",
+    "category": "silhouette_proportion",
+    "title": "Universal Layering Discipline: Thin-to-Thick, Hemlines & Color Anchoring",
+    "rule_statement": "Combine fitted base + textured/insulating mid + structured outer: thin-to-thick (light/smooth inside, heavier outside), tuck base or keep outer longer (hemline discipline), and 2 neutrals + 1 accent or tonal shades.",
+    "negative_constraint": "Never layer heavy/stiff fabrics under thin pieces, let untucked base hems poke awkwardly below cropped outerwear, or mix busy competing accents.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business"],
+      "primary_roles": ["top", "outerwear"],
+      "tags": ["thin_to_thick", "hemline_discipline", "color_anchoring", "layering"],
+      "requires_layering": true
+    },
+    "priority": 9,
+    "example": "Smooth cotton base tucked cleanly at the waistband -> textured flannel or fine knit -> structured field jacket or overcoat anchored in navy + grey neutrals with one olive accent."
   }
 ]

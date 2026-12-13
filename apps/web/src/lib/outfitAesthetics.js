@@ -113,6 +113,94 @@ const OPEN_FRONT_OUTERWEAR_TERMS = [
   'בלייזר', 'קרדיגן', 'ווסט', 'וסט', 'עליונית פתוחה', 'פתוח',
 ];
 
+const ULTRA_LIGHT_FABRIC_KEYWORDS = [
+  'silk', 'satin', 'chiffon', 'sheer', 'poplin', 'linen', 'modal', 'viscose', 'rayon',
+  'lightweight tee', 'lightweight t-shirt', 'lightweight long-sleeve', 'lightweight shirt',
+  'fine-gauge', 'fine gauge',
+  'משי', 'סאטן', 'שיפון', 'פופלין', 'פשתן',
+];
+
+const SMOOTH_BASE_FABRIC_KEYWORDS = [
+  't-shirt', 'tshirt', 'tee', 'oxford', 'ocbd', 'chambray', 'turtleneck', 'turtle neck',
+  'mock neck', 'mock-neck', 'roll neck', 'merino', 'cotton shirt', 'dress shirt', 'jersey',
+  'חולצת טי', 'טי-שירט', 'אוקספורד', 'גולף', 'מרינו', 'כותנה',
+];
+
+const MID_INSULATING_FABRIC_KEYWORDS = [
+  'flannel', 'corduroy', 'denim shirt', 'overshirt', 'shacket', 'shirt jacket',
+  'cardigan', 'sweater', 'knitwear', 'knit', 'fleece', 'hoodie', 'sweatshirt',
+  'quilted vest', 'puffer vest', 'chunky', 'cable knit', 'cable-knit', 'heavy knit',
+  'פלנל', 'קורדרוי', 'חולצת ג\'ינס', 'שאקט', 'קרדיגן', 'סוודר', 'סריג', 'פליז', 'קפוצ\'ון', 'סווטשירט',
+];
+
+const HEAVY_OUTER_FABRIC_KEYWORDS = [
+  'overcoat', 'trench', 'parka', 'leather jacket', 'moto jacket', 'biker jacket',
+  'suede jacket', 'leather', 'suede', 'tweed', 'canvas', 'duck', 'bomber',
+  'field jacket', 'utility coat', 'utility jacket', 'chore coat', 'blazer', 'sport coat',
+  'suit jacket', 'hardshell', 'hard shell', 'gore-tex', 'heavy wool', 'wool coat',
+  'peacoat', 'shearling', 'puffer coat', 'puffer jacket', 'down jacket', 'raincoat', 'rain jacket',
+  'מעיל צמר', 'מעיל עור', 'מעיל גשם', 'זמש', 'טוויד', 'קנבס', 'פארקה', 'בלייזר', 'טרנץ\'',
+];
+
+const CROPPED_OUTER_TERMS = [
+  'cropped', 'crop jacket', 'cropped jacket', 'cropped blazer', 'cropped bomber',
+  'short bomber', 'bolero', 'shrug', 'waist-length', 'waist length',
+  'קרופ', 'ז\'קט קצר', 'ג\'קט קצר', 'בלייזר קצר',
+];
+
+const LONGLINE_UNTUCKED_INNER_TERMS = [
+  'longline', 'long-line', 'tunic', 'elongated', 'extra-long', 'extra long',
+  'oversized long', 'untucked long', 'hip-length tunic', 'kurta',
+  'טוניקה', 'ארוכה מאוד', 'קורטה',
+];
+
+const TUCKED_TERMS = ['tucked', 'french tuck', 'bodysuit', 'מוכנס', 'בגד גוף', 'בגדי גוף'];
+
+const ACCENT_HUE_FAMILIES = [
+  ['red_burgundy', ['red', 'crimson', 'burgundy', 'maroon', 'wine', 'oxblood', 'אדום', 'בורדו', 'أحمر']],
+  ['orange_rust', ['coral', 'orange', 'rust', 'terracotta', 'כתום', 'برتقالي']],
+  ['yellow_gold', ['yellow', 'mustard', 'gold', 'צהוב', 'أصفر']],
+  ['green_emerald', ['green', 'emerald', 'sage', 'mint', 'forest', 'lime', 'ירוק', 'أخضر']],
+  ['teal_cyan', ['teal', 'turquoise', 'cyan', 'aqua', 'טורקיז']],
+  ['blue_cobalt', ['blue', 'cobalt', 'royal blue', 'sky blue', 'azure', 'תכלת', 'כחול', 'أزرق']],
+  ['purple_violet', ['purple', 'violet', 'lavender', 'plum', 'lilac', 'סגול', 'بنفسجي']],
+  ['pink_rose', ['pink', 'fuchsia', 'magenta', 'rose', 'ורוד', 'وردي']],
+];
+
+export function classifyFabricWeightClient(item) {
+  if (!item || typeof item !== 'object') return null;
+  const text = getItemText(item);
+  if (!text) return null;
+  const role = normalizeOutfitRole(item);
+  if (hasAny(text, HEAVY_OUTER_FABRIC_KEYWORDS)) return 4;
+  if (
+    role === 'outerwear' &&
+    ['jacket', 'coat', 'blazer', 'parka', 'trench', 'overcoat'].some((w) => text.includes(w)) &&
+    !['poplin', 'shirt jacket', 'overshirt', 'shacket', 'linen', 'silk'].some((w) => text.includes(w))
+  ) {
+    return 4;
+  }
+  if ((text.includes('fine-gauge') || text.includes('fine gauge')) && role === 'outerwear') return 2;
+  if (hasAny(text, ULTRA_LIGHT_FABRIC_KEYWORDS)) return 1;
+  if (hasAny(text, MID_INSULATING_FABRIC_KEYWORDS)) return 3;
+  if (hasAny(text, SMOOTH_BASE_FABRIC_KEYWORDS)) return 2;
+  return null;
+}
+
+function accentHueFamilyClient(colorStr) {
+  const col = String(colorStr || '').trim().toLowerCase();
+  for (const [fam, kws] of ACCENT_HUE_FAMILIES) {
+    if (kws.some((k) => col.includes(k))) return fam;
+  }
+  return col;
+}
+
+function isNeutralColorClient(colorStr) {
+  const col = String(colorStr || '').trim().toLowerCase();
+  if (!col) return false;
+  return NEUTRAL_COLORS.has(col) || [...NEUTRAL_COLORS].some((n) => col.includes(n));
+}
+
 const CARIBBEAN_CAMO_BAN = ['barbados', 'jamaica', 'trinidad', 'tobago', 'antigua', 'barbuda', 'st lucia', 'saint lucia', 'grenada', 'dominica', 'bahamas'];
 const STRICT_STATE_MODESTY = ['saudi', 'riyadh', 'jeddah', 'iran', 'tehran', 'afghanistan', 'kabul'];
 
@@ -508,23 +596,77 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
     }
   }
 
-  // 2. Color & Suit-to-Shoe Matrix
+  // 1b. Thin-to-Thick Fabric Progression & Hemline Discipline (Universal Quick Rules)
+  if (innerUpper && outerCandidates.length > 0) {
+    const upperStack = [innerUpper, ...outerCandidates.filter((ow) => ow !== innerUpper)];
+    for (let i = 0; i < upperStack.length - 1; i++) {
+      const inLayer = upperStack[i];
+      const outLayer = upperStack[i + 1];
+      const wIn = classifyFabricWeightClient(inLayer);
+      const wOut = classifyFabricWeightClient(outLayer);
+      if (wIn !== null && wOut !== null && wIn >= 3 && wIn > wOut) {
+        const inRole = inLayer._role || normalizeOutfitRole(inLayer);
+        const outRole = outLayer._role || normalizeOutfitRole(outLayer);
+        issues.push({
+          code: 'fabric_weight_clash',
+          severity: 'high',
+          rule_id: 'rule_layering_universal_quick_rules',
+          title: 'Thin-to-Thick Fabric Order Reversed',
+          message: `Heavier/stiffer '${getItemName(inLayer, inRole)}' is layered underneath lighter/smoother '${getItemName(outLayer, outRole)}'.`,
+          action: 'Keep the lightest, smoothest fabrics closest to your skin and heavier, stiffer fabrics on the outside.',
+          affected_roles: [inRole, outRole],
+          affected_item_ids: [getItemId(inLayer), getItemId(outLayer)].filter(Boolean),
+          suggested_replacement_criteria: { role: inRole },
+        });
+        score -= 16;
+        break;
+      }
+    }
+  }
+
+  if (tops.length > 0 && outerCandidates.length > 0 && innerRole === 'top') {
+    const baseTxt = getItemText(tops[0]);
+    const isTuckedBase = hasAny(baseTxt, TUCKED_TERMS);
+    if (hasAny(baseTxt, LONGLINE_UNTUCKED_INNER_TERMS) && !isTuckedBase) {
+      const croppedOuter = outerCandidates.find((ow) => hasAny(getItemText(ow), CROPPED_OUTER_TERMS));
+      if (croppedOuter) {
+        issues.push({
+          code: 'hemline_discipline_clash',
+          severity: 'medium',
+          rule_id: 'rule_layering_universal_quick_rules',
+          title: 'Inner Hem Pokes Below Shorter Outer Layer',
+          message: `Long untucked '${getItemName(tops[0], 'base layer')}' extends awkwardly below shorter/cropped '${getItemName(croppedOuter, 'outer layer')}'.`,
+          action: "Either tuck in your base layer or choose a slightly longer outer layer so the inner hem doesn't poke out awkwardly.",
+          affected_roles: ['top', 'outerwear'],
+          affected_item_ids: [getItemId(tops[0]), getItemId(croppedOuter)].filter(Boolean),
+          suggested_replacement_criteria: { role: 'top' },
+        });
+        score -= 14;
+      }
+    }
+  }
+
+  // 2. Color Anchoring (2 Neutrals + 1 Accent / Tonal Shades) & Suit-to-Shoe Matrix
   const colors = items.map((it) => ({ item: it, color: extractPrimaryColor(it) })).filter((x) => x.color);
-  const saturated = new Set(
-    colors
-      .map((x) => x.color)
-      .filter((col) => !NEUTRAL_COLORS.has(col) && ![...NEUTRAL_COLORS].some((n) => col.includes(n)))
+  const neutralItems = colors.filter((x) => isNeutralColorClient(x.color));
+  const accentItems = colors.filter((x) => !isNeutralColorClient(x.color));
+  const accentFamilies = new Set(accentItems.map((x) => accentHueFamilyClient(x.color)));
+  const isMultilayerLook = outerCandidates.length >= 1 && (tops.length >= 1 || dresses.length >= 1);
+  const occLower = String(occasion || '').toLowerCase();
+  const isFestiveCultural = ['vivaha', 'hindu wedding', 'diwali', 'sangeet', 'baraat', 'holi', 'mimouna', 'aso ebi', 'quinceanera'].some((w) =>
+    occLower.includes(w)
   );
-  if (saturated.size >= 3) {
+
+  if (!isFestiveCultural && accentFamilies.size >= 2 && (accentFamilies.size >= 3 || (isMultilayerLook && neutralItems.length < 2))) {
     issues.push({
       code: 'color_clash',
       severity: 'high',
-      rule_id: 'rule_color_60_30_10',
+      rule_id: isMultilayerLook ? 'rule_layering_universal_quick_rules' : 'rule_color_60_30_10',
       title: 'Competing Saturated Colors',
-      message: `Outfit mixes ${saturated.size} competing non-neutral colors (${[...saturated].sort().join(', ')}).`,
-      action: 'Anchor at least 2 garments in neutrals and keep only 1 intentional accent hue.',
-      affected_roles: [byRole.top ? 'top' : 'bottom'],
-      affected_item_ids: [],
+      message: `Outfit mixes ${accentFamilies.size} competing non-neutral color families (${[...new Set(accentItems.map((x) => x.color))].sort().join(', ')}).`,
+      action: 'Stick to two neutral tones and one accent color (or tonal shades of the same color) so multiple layers look cohesive rather than busy.',
+      affected_roles: accentItems.map((x) => x.item._role || 'top'),
+      affected_item_ids: accentItems.map((x) => getItemId(x.item)).filter(Boolean),
       suggested_replacement_criteria: { role: byRole.top ? 'top' : 'bottom' },
     });
     score -= 18;

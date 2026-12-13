@@ -6411,7 +6411,7 @@
       "tightOverLooseAction": "アウターに響かないスリムまたはジャストフィットのインナーに変更してください。",
       "colorClashTitle": "鮮やかな色の競合",
       "colorClashMessage": "ニュートラルカラーの土台が少なく、強い色がぶつかっています。",
-      "colorClashAction": "2点以上をニュートラルカラーにし、差し色は1色に絞ってください。",
+      "colorClashAction": "ニュートラルカラー2色＋アクセント1色（または同系色のトーン違い）に絞るとまとまりが出ます。",
       "colorUndertoneTitle": "暖色系と寒色系ニュートラルの不一致",
       "colorUndertoneMessage": "暖かみのあるアースカラーとクールなグレーが橋渡し色なしでぶつかっています。",
       "colorUndertoneAction": "白やネイビーを挟むか、暖色系・寒色系のどちらかに統一してください。",
@@ -6450,7 +6450,13 @@
       "eventDresscodeAction": "イベントの格にふさわしいフォーマルなアイテムに変更してください。",
       "modestyTitle": "露出控えめ設定との不一致",
       "modestyMessage": "設定されたモデスティ（露出控えめ）基準に合わないカットが含まれています。",
-      "modestyAction": "肌の露出を抑えたデザインを選ぶか、透けない羽織りを重ねてください。"
+      "modestyAction": "肌の露出を抑えたデザインを選ぶか、透けない羽織りを重ねてください。",
+      "fabricWeightTitle": "素材の厚み順（薄手から厚手）が逆転しています",
+      "fabricWeightMessage": "薄手で滑らかなアイテムの下に、厚手または硬めの素材が重ねられています。",
+      "fabricWeightAction": "最も軽く滑らかな素材を肌に近く、厚くしっかりした素材を外側に重ねてください。",
+      "hemlineDisciplineTitle": "短いアウターの下からインナーの裾がはみ出しています",
+      "hemlineDisciplineMessage": "タックインしていないベースレイヤーの裾が、丈の短い外側のレイヤーの下から不自然に出ています。",
+      "hemlineDisciplineAction": "ベースレイヤーをタックインするか、少し丈の長いアウターを選んでください。"
     }
   }
 }

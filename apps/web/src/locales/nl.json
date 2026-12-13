@@ -6387,7 +6387,7 @@
       "tightOverLooseAction": "Vervang de wijde binnenlaag door een aansluitend item dat niet ophoopt onder de bovenlaag.",
       "colorClashTitle": "Botsende felle kleuren",
       "colorClashMessage": "De outfit combineert te veel verzadigde kleuren zonder rustige neutrale basis.",
-      "colorClashAction": "Kies minstens twee neutrale stukken en houd het bij één bewuste accentkleur.",
+      "colorClashAction": "Houd het bij twee neutrale tinten en één accentkleur (of tonale tinten van dezelfde kleur).",
       "colorUndertoneTitle": "Botsing van warme en koele neutralen",
       "colorUndertoneMessage": "Warme aardetinten en koele grijstinten botsen zonder heldere brugkleur.",
       "colorUndertoneAction": "Voeg wit of marineblauw toe als brug of kies één warme of koele tintgroep.",
@@ -6426,7 +6426,13 @@
       "eventDresscodeAction": "Vervang casual stukken door kleding die past bij de dresscode.",
       "modestyTitle": "Wijkt af van je bedekkingsvoorkeur",
       "modestyMessage": "De outfit bevat onbedekte snitten die botsen met je voorkeur.",
-      "modestyAction": "Kies meer bedekkende snitten of voeg een ondoorzichtige buitenlaag toe."
+      "modestyAction": "Kies meer bedekkende snitten of voeg een ondoorzichtige buitenlaag toe.",
+      "fabricWeightTitle": "Stofvolgorde van dun naar dik omgekeerd",
+      "fabricWeightMessage": "Zwaardere of stijvere stoffen worden onder lichtere, gladdere lagen gedragen.",
+      "fabricWeightAction": "Draag de lichtste, gladste stoffen dicht op de huid en zwaardere, stevigere stoffen aan de buitenkant.",
+      "hemlineDisciplineTitle": "Binnenste zoom steekt uit onder kortere buitenlaag",
+      "hemlineDisciplineMessage": "Een losgedragen basislaag steekt slordig onder een kortere buitenlaag uit.",
+      "hemlineDisciplineAction": "Stop je basislaag in je broek of kies een iets langere buitenlaag voor een strakke lijn."
     }
   }
 }

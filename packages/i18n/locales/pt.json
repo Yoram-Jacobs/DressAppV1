@@ -6410,7 +6410,7 @@
       "tightOverLooseAction": "Troque a peça interna larga por uma ajustada que não marque sob a camada superior.",
       "colorClashTitle": "Conflito de cores vibrantes",
       "colorClashMessage": "O look mistura muitas cores saturadas sem equilíbrio neutro suficiente.",
-      "colorClashAction": "Use pelo menos duas peças neutras e mantenha apenas uma cor de destaque.",
+      "colorClashAction": "Mantenha dois tons neutros e uma cor de destaque (ou tons monocromáticos da mesma cor) para coesão.",
       "colorUndertoneTitle": "Conflito entre neutros quentes e frios",
       "colorUndertoneMessage": "Tons terrosos quentes e cinzas frios entram em conflito sem uma cor de ligação.",
       "colorUndertoneAction": "Adicione branco ou azul-marinho como ponte ou unifique os tons quentes ou frios.",
@@ -6449,7 +6449,13 @@
       "eventDresscodeAction": "Troque peças casuais por opções alinhadas ao traje do evento.",
       "modestyTitle": "Desalinhado com sua preferência de modéstia",
       "modestyMessage": "O look inclui recortes expostos que conflitam com sua preferência de cobertura.",
-      "modestyAction": "Escolha modelagens mais cobertas ou adicione uma terceira peça opaca."
+      "modestyAction": "Escolha modelagens mais cobertas ou adicione uma terceira peça opaca.",
+      "fabricWeightTitle": "Ordem de tecidos invertida (do fino ao espesso)",
+      "fabricWeightMessage": "Tecidos mais pesados ou rígidos estão por baixo de peças mais leves e macias.",
+      "fabricWeightAction": "Mantenha os tecidos mais leves e macios junto à pele e os mais pesados e estruturados por fora.",
+      "hemlineDisciplineTitle": "A bainha interna aparece abaixo da camada externa mais curta",
+      "hemlineDisciplineMessage": "A camada base solta sobressai de forma desalinhada abaixo de uma peça externa mais curta.",
+      "hemlineDisciplineAction": "Coloque a camada base por dentro da calça ou escolha uma camada externa um pouco mais comprida."
     }
   }
 }

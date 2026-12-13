@@ -6407,7 +6407,7 @@
       "tightOverLooseAction": "Sustituye la prenda interior holgada por una entallada que no abulte bajo la capa superior.",
       "colorClashTitle": "Choque de colores intensos",
       "colorClashMessage": "El conjunto mezcla demasiados colores saturados sin suficiente base neutra.",
-      "colorClashAction": "Combina al menos dos prendas neutras y deja un solo color de acento.",
+      "colorClashAction": "Limítate a dos tonos neutros y un color de acento (o tonos de un mismo color) para lograr cohesión en capas.",
       "colorUndertoneTitle": "Choque de neutros cálidos y fríos",
       "colorUndertoneMessage": "Los tonos tierra cálidos y los grises fríos chocan sin un color puente nítido.",
       "colorUndertoneAction": "Añade blanco o azul marino como puente o unifica la gama cálida o fría.",
@@ -6446,7 +6446,13 @@
       "eventDresscodeAction": "Cambia las prendas informales por opciones acordes al código del evento.",
       "modestyTitle": "Desajuste con tu preferencia de recato",
       "modestyMessage": "El conjunto incluye cortes descubiertos que chocan con tu preferencia de cobertura.",
-      "modestyAction": "Elige cortes más cubiertos o añade una capa exterior opaca."
+      "modestyAction": "Elige cortes más cubiertos o añade una capa exterior opaca.",
+      "fabricWeightTitle": "Orden de tejidos invertido (de fino a grueso)",
+      "fabricWeightMessage": "Se colocaron tejidos más pesados o rígidos debajo de prendas más ligeras y suaves.",
+      "fabricWeightAction": "Mantén los tejidos más ligeros y suaves pegados a la piel y los más pesados o estructurados por fuera.",
+      "hemlineDisciplineTitle": "El bajo interior sobresale bajo una capa exterior corta",
+      "hemlineDisciplineMessage": "La capa base por fuera sobresale de forma poco favorecedora bajo una prenda exterior más corta.",
+      "hemlineDisciplineAction": "Mete la capa base por dentro del pantalón o usa una capa exterior ligeramente más larga."
     }
   }
 }

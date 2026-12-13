@@ -6410,7 +6410,7 @@
       "tightOverLooseAction": "将宽松内搭替换为修身合体款式，避免顶起外层衣物。",
       "colorClashTitle": "高饱和色彩冲突",
       "colorClashMessage": "整套造型混合了过多鲜艳色彩，缺少足够的中性色平衡。",
-      "colorClashAction": "至少使用两件中性色单品打底，仅保留一处重点亮色。",
+      "colorClashAction": "保持两种中性色配一种点缀色（或同一色系的深浅渐变），让多层穿搭更协调。",
       "colorUndertoneTitle": "冷暖中性色冲突",
       "colorUndertoneMessage": "暖大地色与冷灰色缺少干净的过渡色，显得不够协调。",
       "colorUndertoneAction": "加入白色或藏青色单品衔接，或统一为暖色系/冷色系中性色。",
@@ -6449,7 +6449,13 @@
       "eventDresscodeAction": "将休闲单品更换为符合活动着装等级的正装款式。",
       "modestyTitle": "不符合端庄度偏好",
       "modestyMessage": "穿搭中包含较为露肤的剪裁，与您的端庄度设置不符。",
-      "modestyAction": "请选择覆盖度更高的剪裁或添加不透光外搭。"
+      "modestyAction": "请选择覆盖度更高的剪裁或添加不透光外搭。",
+      "fabricWeightTitle": "面料由薄到厚的叠穿顺序颠倒",
+      "fabricWeightMessage": "较厚重或挺括的面料穿在了更轻薄顺滑的外层下面。",
+      "fabricWeightAction": "将最轻薄顺滑的面料贴身穿，较厚重、挺括的面料穿在最外层。",
+      "hemlineDisciplineTitle": "内搭下摆从较短的外层下露出",
+      "hemlineDisciplineMessage": "未塞入下装的内搭下摆从较短的外层下方突兀地露了出来。",
+      "hemlineDisciplineAction": "将基础层下摆塞入下装，或选择略长一点的外层以保持利落线条。"
     }
   }
 }

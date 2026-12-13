@@ -353,4 +353,51 @@ describe('outfitAesthetics client evaluator and UI conflict rendering', () => {
     ]);
     expect(realOpenClash.issues.some((i) => i.code === 'pattern_clash')).toBe(true);
   });
+
+  test('validates Everyday Casual, Smart Casual, Cold Weather formulas & thin-to-thick/hemline/tonal quick rules', () => {
+    const everydayRes = evaluateOutfitAestheticsClient([
+      { id: 'b1', role: 'top', category: 'Base Layer', title: 'White Cotton Crewneck Tee', color: 'white', fit: 'fitted' },
+      { id: 'm1', role: 'outerwear', category: 'Mid Layer', title: 'Olive Corduroy Overshirt', color: 'olive', fit: 'regular' },
+      { id: 'o1', role: 'outerwear', category: 'Outer Layer / Shell', title: 'Navy Bomber Jacket', color: 'navy', fit: 'regular' },
+      { id: 'bt1', role: 'bottom', category: 'Bottom', title: 'Dark Indigo Jeans', color: 'indigo', fit: 'regular' },
+      { id: 'sh1', role: 'shoes', category: 'Footwear', title: 'White Leather Sneakers', color: 'white' },
+    ]);
+    expect(everydayRes.is_aesthetic_pass).toBe(true);
+
+    const smartCasualRes = evaluateOutfitAestheticsClient([
+      { id: 'b2', role: 'top', category: 'Base Layer', title: 'Crisp White Poplin Button-Down', color: 'white', fit: 'fitted' },
+      { id: 'm2', role: 'outerwear', category: 'Mid Layer', title: 'Fine-Gauge Navy Knit Sweater', color: 'navy', fit: 'regular' },
+      { id: 'o2', role: 'outerwear', category: 'Outer Layer / Shell', title: 'Unstructured Charcoal Blazer', color: 'charcoal', fit: 'fitted' },
+      { id: 'bt2', role: 'bottom', category: 'Bottom', title: 'Beige Chinos', color: 'beige', fit: 'fitted' },
+      { id: 'sh2', role: 'shoes', category: 'Footwear', title: 'Brown Loafers', color: 'brown' },
+    ]);
+    expect(smartCasualRes.is_aesthetic_pass).toBe(true);
+
+    const reversedWeightRes = evaluateOutfitAestheticsClient([
+      { id: 't-cord', role: 'top', category: 'Base Layer', title: 'Heavy Corduroy Overshirt', color: 'tan', fit: 'fitted' },
+      { id: 'o-pop', role: 'outerwear', category: 'Outer Layer / Shell', title: 'Crisp Poplin Shirt Jacket', color: 'white', fit: 'regular' },
+      { id: 'b-blk', role: 'bottom', category: 'Bottom', title: 'Black Jeans', color: 'black' },
+      { id: 's-blk', role: 'shoes', category: 'Footwear', title: 'Black Boots', color: 'black' },
+    ]);
+    expect(reversedWeightRes.issues.some((i) => i.code === 'fabric_weight_clash')).toBe(true);
+
+    const hemlineRes = evaluateOutfitAestheticsClient([
+      { id: 't-long', role: 'top', category: 'Base Layer', title: 'Longline Untucked Knit Tunic', color: 'white', fit: 'fitted' },
+      { id: 'o-crop', role: 'outerwear', category: 'Outer Layer / Shell', title: 'Cropped Navy Bomber Jacket', color: 'navy', fit: 'regular' },
+      { id: 'b-blk2', role: 'bottom', category: 'Bottom', title: 'Black Jeans', color: 'black' },
+      { id: 's-blk2', role: 'shoes', category: 'Footwear', title: 'Black Boots', color: 'black' },
+    ]);
+    expect(hemlineRes.issues.some((i) => i.code === 'hemline_discipline_clash')).toBe(true);
+
+    const tonalRes = evaluateOutfitAestheticsClient([
+      { id: 't-sky', role: 'top', category: 'Base Layer', title: 'Sky Blue Tee', color: 'sky blue', fit: 'fitted' },
+      { id: 'm-cob', role: 'outerwear', category: 'Mid Layer', title: 'Cobalt Cardigan', color: 'cobalt', fit: 'regular' },
+      { id: 'b-roy', role: 'bottom', category: 'Bottom', title: 'Royal Blue Trousers', color: 'royal blue', fit: 'fitted' },
+      { id: 's-wht', role: 'shoes', category: 'Footwear', title: 'White Sneakers', color: 'white' },
+    ]);
+    expect(tonalRes.issues.some((i) => i.code === 'color_clash')).toBe(false);
+
+    render(<OutfitAestheticNotice evaluation={reversedWeightRes} defaultExpanded={true} />);
+    expect(screen.getByText(/Thin-to-Thick Fabric Order Reversed/i)).toBeInTheDocument();
+  });
 });

@@ -558,8 +558,77 @@ def is_heavy_coat_garment(item: dict[str, Any]) -> bool:
     return False
 
 
+_TURTLENECK_BASE_KEYWORDS = (
+    "turtleneck", "turtle neck", "turtle-neck", "mock neck", "mock-neck", "mockneck",
+    "roll neck", "roll-neck", "גולף", "חולצת גולף", "צווארון גולף",
+    "هاي كول", "ياقة عالية", "cuello alto", "col roulé", "rollkragen", "dolcevita",
+    "водолазка", "高领", "タートルネック",
+)
+
+_CHUNKY_OUTER_KNIT_MARKERS = (
+    "chunky", "cable", "cable-knit", "oversized", "heavyweight", "heavy knit",
+    "thick sweater", "cardigan", "hoodie", "sweatshirt", "coat", "jacket", "vest",
+    "אוברסייז", "סוודר עבה", "קרדיגן", "קפוצ'ון",
+)
+
+_EXPLICIT_OVERSHIRT_KEYWORDS = (
+    "overshirt", "over-shirt", "shacket", "shirt jacket", "shirt-jacket", "chore shirt",
+    "חולצה עליונית", "שאקט", "قميص خارجي", "surchemise", "sobrecamisa", "hemdjacke",
+)
+
+_OPEN_MIDLAYER_SHIRT_KEYWORDS = _EXPLICIT_OVERSHIRT_KEYWORDS + (
+    "flannel", "denim shirt", "chambray", "corduroy shirt", "corduroy",
+    "canvas shirt", "utility shirt", "work shirt",
+    "פלנל", "חולצת ג'ינס", "קורדרוי", "חולצת קורדרוי",
+)
+
+
+def is_fitted_turtleneck_base(item: dict[str, Any]) -> bool:
+    """Return True when garment is a fitted turtleneck/mock-neck suitable as a cold-weather base layer."""
+    cat_norm = str(item.get("category") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if cat_norm in (
+        "mid_layer", "midlayer", "middle_layer", "outer_layer", "outer_layer_/_shell",
+        "outer_layer_shell", "outerwear", "שכבת_ביניים", "שכבה_חיצונית_/_מעטפת",
+        "שכבה_חיצונית", "מעטפת", "עליונית", "طبقة_متوسطة", "طبقة_خارجية_/_واقية",
+    ):
+        return False
+    blob = _garment_blob(item)
+    if not any(kw in blob for kw in _TURTLENECK_BASE_KEYWORDS):
+        return False
+    if any(m in blob for m in _CHUNKY_OUTER_KNIT_MARKERS):
+        return False
+    fit_norm = str(item.get("fit") or item.get("cut") or "").strip().lower()
+    if any(k in blob for k in ("sweater", "סוודר", "pullover")) and fit_norm not in (
+        "fitted", "slim", "tight", "slim-fit", "slim fit"
+    ) and cat_norm not in ("base_layer", "שכבת_בסיס", "طبقة_أساسية"):
+        return False
+    return True
+
+
+def is_explicit_overshirt(item: dict[str, Any]) -> bool:
+    """Return True for overshirts, shackets, shirt-jackets, and chore shirts."""
+    return any(kw in _garment_blob(item) for kw in _EXPLICIT_OVERSHIRT_KEYWORDS)
+
+
+def is_open_overshirt_midlayer_candidate(item: dict[str, Any]) -> bool:
+    """Return True for unbuttoned flannel, denim, chambray, corduroy shirts, or overshirts eligible as open Mid Layers."""
+    cat_raw = str(item.get("category") or "").strip().lower()
+    if cat_raw in (
+        "bottom", "bottoms", "pants", "shorts", "skirt", "footwear", "shoes",
+        "accessories", "accessory", "headwear", "full body", "full_body", "dress", "dresses",
+    ):
+        return False
+    if is_explicit_overshirt(item):
+        return True
+    if not any(kw in _garment_blob(item) for kw in _OPEN_MIDLAYER_SHIRT_KEYWORDS):
+        return False
+    return not is_sleeveless_or_short_tee(item)
+
+
 def is_sweat_or_knit_layer(item: dict[str, Any]) -> bool:
     """Return True for insulating mid-layer tops: sweaters, sweatshirts, hoodies, fleeces, cardigans, knits."""
+    if is_fitted_turtleneck_base(item):
+        return False
     text = _garment_blob(item)
     return any(kw in text for kw in _SWEAT_OR_KNIT_KEYWORDS)
 
@@ -774,11 +843,11 @@ def needs_warm_headwear(assessment: ThermalAssessment | None, *, is_rain: bool =
 
 
 def is_midlayer_outerwear(item: dict[str, Any]) -> bool:
-    """Return True for insulating mid-layers (hoodie, sweatshirt, sweater, cardigan, insulated vest)."""
+    """Return True for insulating mid-layers (hoodie, sweatshirt, sweater, cardigan, insulated vest, overshirt)."""
     cat_norm = str(item.get("category") or "").strip().lower().replace("-", "_").replace(" ", "_")
     if cat_norm in ("mid_layer", "midlayer", "middle_layer", "שכבת_ביניים", "طبقة_متوسطة"):
         return True
-    return is_sweat_or_knit_layer(item) or is_insulated_puffer_vest(item)
+    return is_sweat_or_knit_layer(item) or is_insulated_puffer_vest(item) or is_explicit_overshirt(item)
 
 
 def is_weather_shell_outerwear(item: dict[str, Any]) -> bool:
@@ -914,7 +983,7 @@ def is_outer_or_midlayer_garment(item: dict[str, Any]) -> bool:
         "طبقة متوسطة", "طبقة خارجية / واقية",
     ):
         return True
-    if is_sweat_or_knit_layer(item) or is_vest_or_waistcoat(item):
+    if is_sweat_or_knit_layer(item) or is_vest_or_waistcoat(item) or is_explicit_overshirt(item):
         return True
     text = " ".join([
         str(item.get("title") or ""),
@@ -936,11 +1005,12 @@ _TRUE_BASE_TOP_CATEGORIES = frozenset({
 _TRUE_BASE_TOP_HINT_KEYWORDS = (
     "shirt", "t-shirt", "tshirt", "tee", "blouse", "polo", "camisole", "tank",
     "button-down", "button down", "oxford", "henley", "undershirt", "thermal top", "base layer",
+    "turtleneck", "mock neck", "mock-neck", "roll neck",
     "kurta", "kurti", "tunic", "guayabera",
-    "חולצה", "חולצת", "טי-שירט", "פולו", "גופייה", "גופיה", "מכופתרת", "טוניקה", "קורטה",
+    "חולצה", "חולצת", "טי-שירט", "פולו", "גופייה", "גופיה", "מכופתרת", "טוניקה", "קורטה", "גולף", "חולצת גולף",
     "قميص", "بلوزة", "تي شيرت", "بولو", "تونيك",
     "camisa", "camiseta", "blusa", "chemise", "t-shirt", "hemd",
-    "camicia", "maglietta", "overhemd", "рубашка", "футболка", "блузка",
+    "camicia", "maglietta", "overhemd", "рубашка", "футболка", "блузка", "водолазка",
     "衬衫", "T恤", "恤", "シャツ", "ブラウス", "शर्ट", "टी-शर्ट", "कुर्ता",
 )
 

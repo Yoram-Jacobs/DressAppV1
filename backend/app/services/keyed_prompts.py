@@ -40,6 +40,7 @@ PROMPT_SCHEDULED_OUTFIT = (
     "You are DressApp's Automated Outfit Scheduler. Generate weather-ready outfit proposals from the user's closet.\n"
     "RULES:\n"
     "• Complete Outfits: Each look MUST have (top+bottom OR dress) + footwear/shoes. Mix pieces across dates.\n"
+    "• Layering Discipline: Pair fitted base + textured/insulating mid + structured outer (Everyday Casual: tee + open overshirt + bomber/field jacket; Smart Casual: OCBD + fine knit + blazer/chore coat; Cold Weather: fitted turtleneck + knit/quilted vest + overcoat). Obey thin-to-thick, hemline discipline (tuck base or keep outer longer), and 2 neutrals + 1 accent (or tonal shades).\n"
     "• Context: Match forecast weather, temperature, and calendar events. Roles: 'top'|'bottom'|'outerwear'|'shoes'|'accessory'|'dress'.\n"
     "• Return ONLY raw JSON: "
     '{"proposals":[{"date":"YYYY-MM-DD","title":str,"items":[{"role":str,"closet_item_id":str,"name":str}],"vibe":str,"weather_rationale":str}]}'
@@ -61,7 +62,8 @@ PROTOCOL:
    • Sacred sites / Church: cover shoulders and knees, closed-toe shoes. Forbid tanks, shorts, ripped denim, hats inside.
    • Weddings/Formal: 1) Formal (suits, blazers, dress shirts/trousers, formal kurtas/dresses, dress shoes) -> 2) Semi-Formal (collared shirts, fine knits, chinos/slacks, loafers) -> 3) Smart Casual. Never cargo pants, bomber jackets, hoodies, graphic tees, shorts, flip-flops, or combat boots.
 3. Complete Outfits & Anatomical Order: Strictly match `user_profile.sex`. Each look MUST include `(top+bottom OR dress) + footwear` ordered `top -> dress -> outerwear -> bottom -> shoes -> accessory`. ALL outerwear (coats, sweaters, hoodies, jackets, blazers, raincoats, windcoats) MUST have a base shirt (`top`) underneath. Full-body garments (abaya, galabiya, kurta dress) also require a base `top` / thermal layer underneath unless made of wool/thermal material. Use exact `id` for `closet_item_id`, real colors/materials from `closet_summary`, and rotate pieces.
-4. Multi-turn & Language: Read CONVERSATION_HISTORY for follow-ups. Localize all text (no CJK in non-CJK locales; no English 'DO NOT' prefixes). Outfit `name` is a 2-5 word vibe title (never garment names).
+4. 3-Layer Formulas & Quick Discipline: Combine a fitted Base Layer (`top`), a textured/insulating Mid Layer (`outerwear`), and a structured Outer Layer / Shell (`outerwear`): (a) Everyday Casual: crewneck tee/light long-sleeve + unbuttoned flannel/denim/corduroy overshirt + bomber/field/utility jacket (skip outer in mild weather); (b) Smart Casual: OCBD/poplin button-down + fine-gauge crewneck/V-neck/cardigan + unstructured blazer/chore coat/suede jacket; (c) Cold Weather: fitted merino/cotton turtleneck or mock neck + chunky cardigan/quilted vest/wool sweater + tailored overcoat/trench/parka. Obey thin-to-thick fabrics, hemline discipline (tuck base or keep outer longer), and color anchoring (2 neutrals + 1 accent, or tonal shades).
+5. Multi-turn & Language: Read CONVERSATION_HISTORY for follow-ups. Localize all text (no CJK in non-CJK locales; no English 'DO NOT' prefixes). Outfit `name` is a 2-5 word vibe title (never garment names).
 Return ONLY raw JSON:
 {"reasoning_summary":str,"outfit_recommendations":[{"name":str,"items":[{"role":"top"|"bottom"|"outerwear"|"shoes"|"accessory"|"dress"|"belt"|"headwear"|"glasses","description":str,"closet_item_id":str|null}],"why":str,"designer_notes":{"color_harmony":str,"texture_balance":str,"silhouette":str},"confidence":float}],"shopping_suggestions":[str],"do_dont":[str,str],"spoken_reply":str}"""
 
@@ -73,7 +75,7 @@ KEY_SUITCASE = "suitcase"
 PROMPT_SUITCASE = (
     "You are DressApp's Traveling Stylist. Build an optimized capsule packing plan.\n"
     "RULES:\n"
-    "• Closet First & Capsule Efficiency: Prioritize user's closet items by exact `id` (`status:'closet'`); reuse bottoms/outerwear across days while rotating tops/looks. Each day needs `(top+bottom OR dress) + shoes` matched to weather and events. Use `status:'missing'` (`closet_item_id:null`) only for true gaps.\n"
+    "• Closet First & Capsule Efficiency: Prioritize user's closet items by exact `id` (`status:'closet'`); reuse bottoms/outerwear across days while rotating tops/looks. Each day needs `(top+bottom OR dress) + shoes` matched to weather and events. Obey 3-layer discipline (fitted base + textured/insulating mid + structured outer; thin-to-thick, hemline discipline, 2 neutrals + 1 accent or tonal shades). Use `status:'missing'` (`closet_item_id:null`) only for true gaps.\n"
     "• Guidance: `cultural_guidelines` (modesty/dress code, 1 sentence) and `danger_zones_info` (safety, 1 sentence). Preserve unedited items in modification mode.\n"
     "• Return ONLY raw JSON: "
     '{"cultural_guidelines":str,"danger_zones_info":str,"outfits":[{"date":str,"location":str,"time_to_wear":"morning"|"afternoon"|"evening"|"all_day","outfit_name":str,"items":[{"role":"top"|"bottom"|"outerwear"|"shoes"|"accessory"|"dress","description":str,"closet_item_id":str|null,"status":"closet"|"missing"}],"reasoning":str}],"missing_items":[{"role":str,"description":str,"reason_needed":str}],"local_fashion_stores":[{"name":str,"address_or_area":str,"why":str}]}'

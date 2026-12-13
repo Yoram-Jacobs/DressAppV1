@@ -6403,7 +6403,7 @@
       "tightOverLooseAction": "Remplacez la pièce intérieure ample par une coupe ajustée qui ne marquera pas sous le dessus.",
       "colorClashTitle": "Conflit de couleurs vives",
       "colorClashMessage": "La tenue associe trop de couleurs saturées sans base neutre suffisante.",
-      "colorClashAction": "Ancrez au moins deux pièces dans des tons neutres avec une seule couleur d’accent.",
+      "colorClashAction": "Tenez-vous à deux tons neutres et une couleur d'accent (ou des camaïeux d'une même teinte) pour un rendu harmonieux.",
       "colorUndertoneTitle": "Conflit de neutres chauds et froids",
       "colorUndertoneMessage": "Les tons chauds terreux et les gris froids s’opposent sans teinte de liaison nette.",
       "colorUndertoneAction": "Ajoutez une pièce blanche ou marine, ou harmonisez autour de neutres chauds ou froids.",
@@ -6442,7 +6442,13 @@
       "eventDresscodeAction": "Remplacez les pièces décontractées par une tenue conforme à l’événement.",
       "modestyTitle": "Écart avec votre préférence de pudeur",
       "modestyMessage": "La tenue comporte des coupes découvertes contraires à votre niveau de couvrance.",
-      "modestyAction": "Choisissez des coupes plus couvrantes ou ajoutez une pièce extérieure opaque."
+      "modestyAction": "Choisissez des coupes plus couvrantes ou ajoutez une pièce extérieure opaque.",
+      "fabricWeightTitle": "Ordre des matières inversé (du fin au plus épais)",
+      "fabricWeightMessage": "Des matières épaisses ou rigides sont portées sous des pièces plus légères et fluides.",
+      "fabricWeightAction": "Gardez les matières les plus légères et lisses près du corps et les tissus plus lourds ou structurés à l'extérieur.",
+      "hemlineDisciplineTitle": "L'ourlet intérieur dépasse sous une couche externe courte",
+      "hemlineDisciplineMessage": "Une couche de base non rentrée dépasse maladroitement sous une veste ou couche externe plus courte.",
+      "hemlineDisciplineAction": "Rentrez votre couche de base ou choisissez une couche externe légèrement plus longue."
     }
   }
 }

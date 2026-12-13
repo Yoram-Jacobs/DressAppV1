@@ -89,8 +89,10 @@ RE_SHOES_WORDS = re.compile(
 RE_OUTERWEAR_WORDS = re.compile(
     r"\bjackets?\b|\bcoats?\b|\bblazers?\b|\bparkas?\b|\btrench(?:coats?)?\b|"
     r"\bovercoats?\b|\bwindbreakers?\b|\bvests?\b|\banoraks?\b|\bpuffers?\b|"
+    r"\bovershirts?\b|\bshackets?\b|\bchore\s+coats?\b|\bfield\s+jackets?\b|"
+    r"\butility\s+(?:coats?|jackets?)\b|\bbomber(?:\s+jackets?)?\b|"
     r"\bbisht\b|\bachkan\b|"
-    r"\bז'קט\b|\bג'קט\b|\bמעיל\b|\bמעילים\b|\bבלייזר\b|\bוסט\b|\bמקטורן\b|"
+    r"\bז'קט\b|\bג'קט\b|\bמעיל\b|\bמעילים\b|\bבלייזר\b|\bוסט\b|\bמקטורן\b|\bשאקט\b|\bחולצה עליונית\b|"
     r"\bעליונית\b|\bבישט\b|\bسترة\b|\bجاكيت\b|\bمعطف\b|\bبليزر\b|\bبشت\b",
     re.IGNORECASE,
 )
@@ -210,7 +212,10 @@ def check_garment_role_mismatch(item: dict[str, Any], role: str) -> str | None:
 
     # 4. Role: OUTERWEAR — strictly reject bottoms, footwear, dresses, accessories, and standalone base shirts
     elif role_norm in ("outerwear", "jacket"):
-        from app.services.thermal_comfort import is_outer_or_midlayer_garment
+        from app.services.thermal_comfort import (
+            is_open_overshirt_midlayer_candidate,
+            is_outer_or_midlayer_garment,
+        )
         if is_bottom and not is_outerwear:
             return f"Item '{item_label}' is a bottom garment but was placed in 'outerwear' role."
         if is_shoes and not is_outerwear:
@@ -219,7 +224,7 @@ def check_garment_role_mismatch(item: dict[str, Any], role: str) -> str | None:
             return f"Item '{item_label}' is a full-body dress but was placed in 'outerwear' role."
         if is_accessory and not is_outerwear:
             return f"Item '{item_label}' is an accessory but was placed in 'outerwear' role."
-        if is_top and not is_outerwear and not is_outer_or_midlayer_garment(item):
+        if is_top and not is_outerwear and not is_outer_or_midlayer_garment(item) and not is_open_overshirt_midlayer_candidate(item):
             return f"Item '{item_label}' is a base top/shirt and cannot be placed in 'outerwear' role."
 
     # 5. Role: FULL BODY / DRESS — strictly reject separates, shoes, accessories
@@ -3879,17 +3884,38 @@ async def evaluate_and_authorize_outfit(
 
         outerwear_in_outfit = [it for it in valid_items if str(it.get("role") or "").lower() in ("outerwear", "jacket")]
         if len(outerwear_in_outfit) > 1:
+            from app.services.thermal_comfort import (
+                is_explicit_overshirt,
+                is_open_overshirt_midlayer_candidate,
+            )
+
             outerwear_in_outfit.sort(key=get_item_score, reverse=True)
-            allow_dual_layers = effective_weather is None or needs_outer_shell(qa_thermal_assessment, is_rain=qa_is_rain)
-            mids = [
-                it for it in outerwear_in_outfit
-                if is_midlayer_outerwear(closet_map.get(str(it.get("closet_item_id") or ""), it))
-            ]
-            shells = [
-                it for it in outerwear_in_outfit
-                if not is_midlayer_outerwear(closet_map.get(str(it.get("closet_item_id") or ""), it))
-                and is_weather_shell_outerwear(closet_map.get(str(it.get("closet_item_id") or ""), it))
-            ]
+            has_base_top_in_outfit = "top" in roles_present
+
+            def _is_mid_slot(ow_it: dict[str, Any]) -> bool:
+                doc = closet_map.get(str(ow_it.get("closet_item_id") or ""), ow_it)
+                if is_midlayer_outerwear(doc):
+                    return True
+                return has_base_top_in_outfit and is_open_overshirt_midlayer_candidate(doc)
+
+            def _is_outer_slot(ow_it: dict[str, Any]) -> bool:
+                doc = closet_map.get(str(ow_it.get("closet_item_id") or ""), ow_it)
+                if _is_mid_slot(ow_it) or is_explicit_overshirt(doc):
+                    return False
+                return is_weather_shell_outerwear(doc) or is_outer_or_midlayer_garment(doc)
+
+            mids = [it for it in outerwear_in_outfit if _is_mid_slot(it)]
+            shells = [it for it in outerwear_in_outfit if _is_outer_slot(it)]
+            allow_dual_layers = (
+                effective_weather is None
+                or needs_outer_shell(qa_thermal_assessment, is_rain=qa_is_rain)
+                or (
+                    has_base_top_in_outfit
+                    and bool(mids)
+                    and bool(shells)
+                    and (qa_thermal_assessment is None or qa_thermal_assessment.band != "warm_shorts")
+                )
+            )
             if allow_dual_layers and mids and shells:
                 kept_ow = [mids[0], shells[0]]
                 valid_items = [it for it in valid_items if str(it.get("role") or "").lower() not in ("outerwear", "jacket")] + kept_ow
@@ -4193,7 +4219,18 @@ async def evaluate_and_authorize_outfit(
                     replacements_made.append(f"Added complementary outer shell: '{ex_name}'")
 
         _QA_ROLE_ORDER = {"top": 1, "dress": 2, "full_body": 2, "outerwear": 3, "jacket": 3, "bottom": 4, "shoes": 5, "footwear": 5, "belt": 6, "headwear": 7, "glasses": 8, "bag": 9, "accessory": 10}
-        valid_items.sort(key=lambda it: _QA_ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
+        from app.services.thermal_comfort import is_open_overshirt_midlayer_candidate
+
+        def _qa_sort_key(it: dict[str, Any]) -> tuple[int, int]:
+            r_low = str(it.get("role") or "").lower()
+            base_ord = _QA_ROLE_ORDER.get(r_low, 99)
+            if r_low in ("outerwear", "jacket"):
+                doc = closet_map.get(str(it.get("closet_item_id") or ""), it)
+                is_mid = is_midlayer_outerwear(doc) or is_open_overshirt_midlayer_candidate(doc)
+                return (base_ord, 0 if is_mid else 1)
+            return (base_ord, 0)
+
+        valid_items.sort(key=_qa_sort_key)
 
         # Sanitize item names and descriptions for target language
         for it in valid_items:

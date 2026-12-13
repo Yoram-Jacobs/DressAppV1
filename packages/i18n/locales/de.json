@@ -6403,7 +6403,7 @@
       "tightOverLooseAction": "Ersetzen Sie das weite Innenteil durch ein schmal geschnittenes Kleidungsstück.",
       "colorClashTitle": "Konkurrierende kräftige Farben",
       "colorClashMessage": "Das Outfit kombiniert zu viele kräftige Farben ohne ruhige neutrale Basis.",
-      "colorClashAction": "Wählen Sie mindestens zwei neutrale Teile und nur eine gezielte Akzentfarbe.",
+      "colorClashAction": "Bleiben Sie bei zwei neutralen Tönen und einer Akzentfarbe (oder Ton-in-Ton-Abstufungen) für ein ruhiges Gesamtbild.",
       "colorUndertoneTitle": "Konflikt warmer und kühler Neutraltöne",
       "colorUndertoneMessage": "Warme Erdtöne und kühle Grautöne beißen sich ohne klaren Brückenton.",
       "colorUndertoneAction": "Ergänzen Sie Weiß oder Marineblau oder bleiben Sie in einer Temperaturfamilie.",
@@ -6442,7 +6442,13 @@
       "eventDresscodeAction": "Wählen Sie elegantere Kleidung passend zum Anlass.",
       "modestyTitle": "Abweichung von Ihrer Bedeckungspräferenz",
       "modestyMessage": "Das Outfit enthält freizügige Schnitte entgegen Ihrer Einstellung.",
-      "modestyAction": "Wählen Sie bedecktere Schnitte oder ergänzen Sie eine blickdichte Außenschicht."
+      "modestyAction": "Wählen Sie bedecktere Schnitte oder ergänzen Sie eine blickdichte Außenschicht.",
+      "fabricWeightTitle": "Dünn-nach-Dick-Schichtfolge umgekehrt",
+      "fabricWeightMessage": "Schwerere oder steifere Stoffe liegen unter leichteren, glatteren Lagen.",
+      "fabricWeightAction": "Tragen Sie die leichtesten, glattesten Stoffe direkt auf der Haut und schwerere, festere Stoffe außen.",
+      "hemlineDisciplineTitle": "Innerer Saum schaut unter kürzerer Außenschicht hervor",
+      "hemlineDisciplineMessage": "Eine nicht eingesteckte Basisschicht ragt ungünstig unter einer kürzeren Außenschicht hervor.",
+      "hemlineDisciplineAction": "Stecken Sie die Basisschicht in die Hose oder wählen Sie eine etwas längere Außenschicht."
     }
   }
 }

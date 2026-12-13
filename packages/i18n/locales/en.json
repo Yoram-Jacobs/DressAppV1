@@ -6392,7 +6392,7 @@
       "tightOverLooseAction": "Replace the loose inner garment with a tighter/fitted one that will not interfere with the garment above it.",
       "colorClashTitle": "Competing Saturated Colors",
       "colorClashMessage": "This outfit mixes too many competing bold colors without enough neutral balance.",
-      "colorClashAction": "Anchor at least two garments in neutral tones and keep one intentional accent color.",
+      "colorClashAction": "Stick to two neutral tones and one accent color (or tonal shades of the same color) so multiple layers look cohesive rather than busy.",
       "colorUndertoneTitle": "Warm & Cool Neutral Clash",
       "colorUndertoneMessage": "Warm earth neutrals and cool grey tones clash without a crisp bridging color.",
       "colorUndertoneAction": "Bridge with a crisp white or navy piece, or unify around warm or cool neutrals.",
@@ -6431,7 +6431,13 @@
       "eventDresscodeAction": "Swap casual or off-etiquette pieces to match the event dress code.",
       "modestyTitle": "Modesty Preference Mismatch",
       "modestyMessage": "The outfit includes uncovered cuts that conflict with your modesty preference.",
-      "modestyAction": "Choose more covered cuts or add an opaque outer layer."
+      "modestyAction": "Choose more covered cuts or add an opaque outer layer.",
+      "fabricWeightTitle": "Thin-to-Thick Fabric Order Reversed",
+      "fabricWeightMessage": "Heavier or stiffer fabrics are layered underneath lighter, smoother pieces.",
+      "fabricWeightAction": "Keep the lightest, smoothest fabrics closest to your skin and heavier, stiffer fabrics on the outside.",
+      "hemlineDisciplineTitle": "Inner Hem Pokes Below Shorter Outer Layer",
+      "hemlineDisciplineMessage": "An untucked base layer extends awkwardly below a shorter outer layer.",
+      "hemlineDisciplineAction": "Either tuck in your base layer or ensure your outer layer is slightly longer so the inner hem stays neat."
     }
   }
 }
