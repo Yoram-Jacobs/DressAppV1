@@ -519,6 +519,10 @@ export default function DressingRoom3D({
     contextCleanupRef.current?.();
     contextCleanupRef.current = null;
     glRef.current = gl;
+    if (gl) {
+      gl.toneMapping = THREE.NeutralToneMapping;
+      gl.toneMappingExposure = 1.08;
+    }
     setIsContextLost(false);
     const canvas = gl?.domElement;
     if (!canvas) return;
@@ -1135,6 +1139,8 @@ export default function DressingRoom3D({
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true,
     failIfMajorPerformanceCaveat: false,
+    toneMapping: THREE.NeutralToneMapping,
+    toneMappingExposure: 1.08,
   }), []);
 
   const handlePointerDown = useCallback(() => {
@@ -1233,17 +1239,18 @@ export default function DressingRoom3D({
             {/* Creamy boutique background */}
             <color attach="background" args={['#FAF7F2']} />
 
-            {/* Atmospheric Studio Lighting: warm ivory ambient + gentle fills */}
-            <ambientLight intensity={1.2} color="#FFFDF9" />
-            <hemisphereLight args={['#FFFBF5', '#EFE8DC', 0.9]} />
+            {/* 360° Neutral Boutique Studio Lighting calibrated for Three.js r187 physical 1/π BRDF & Khronos NeutralToneMapping */}
+            <ambientLight intensity={2.15} color="#FFFFFF" />
+            <hemisphereLight args={['#FFFFFF', '#F3F1EC', 1.1]} />
 
-            {/* Warm Key Spotlight with shadow map */}
+            {/* Key Spotlight (decay={0} prevents r155+ 1/d^2 98% attenuation at 4.4m studio camera distance) */}
             <spotLight
               position={[2.5, 3.5, 3.0]}
-              angle={0.55}
-              penumbra={0.8}
-              intensity={2.2}
-              color="#FFFDF8"
+              angle={0.62}
+              penumbra={0.85}
+              decay={0}
+              intensity={1.35}
+              color="#FFFFFF"
               castShadow
               shadow-mapSize-width={1024}
               shadow-mapSize-height={1024}
@@ -1251,11 +1258,12 @@ export default function DressingRoom3D({
               shadow-normalBias={0.02}
             />
 
-            {/* Soft Fill Light from opposite flank */}
-            <directionalLight position={[-2.6, 2.2, 2.2]} intensity={0.75} color="#F5F8FF" />
+            {/* Left-Front & Lateral Studio Fill Lights (eliminates dark side-wall blind spots without hue shift) */}
+            <directionalLight position={[-2.6, 2.2, 2.2]} intensity={0.95} color="#F8FAFF" />
+            <directionalLight position={[2.8, 1.8, -0.6]} intensity={0.80} color="#FFFFFF" />
 
-            {/* Silhouette Rim Backlight */}
-            <directionalLight position={[0, 2.5, -2.4]} intensity={1.05} color="#FFF9E6" />
+            {/* Neutral Rear Fill & Rim Light (true 1:1 back/hood color fidelity without yellow-brown cast) */}
+            <directionalLight position={[0, 2.5, -2.6]} intensity={1.35} color="#FFFFFF" />
 
             <OrbitControls
               ref={controlsRef}

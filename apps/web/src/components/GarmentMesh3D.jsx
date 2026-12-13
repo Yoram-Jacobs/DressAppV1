@@ -1185,30 +1185,53 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                   else if (cx > tR) blend = 1 - (cx - tR) / (feather + 1);
                 }
 
-                // Keep outer shoulder/sleeve/arm pixels pristine outside front-detail core
+                // Keep outer shoulder/sleeve/arm pixels pristine outside front-detail core,
+                // except high-chroma chest graphic tips falling inside the feather zone (force blend = 1).
                 const baseO = origData[o + 3] >= 120 ? origData : px;
+                const refCh = Math.max(refR, refG, refB) - Math.min(refR, refG, refB);
+                const boCh = Math.max(baseO[o], baseO[o + 1], baseO[o + 2]) - Math.min(baseO[o], baseO[o + 1], baseO[o + 2]);
+                const boDiff = Math.abs(baseO[o] - refR) + Math.abs(baseO[o + 1] - refG) + Math.abs(baseO[o + 2] - refB);
+                if (blend < 1 && vRel >= 0.16 && vRel <= 0.56 && boCh > refCh + 42 && boDiff > 90) {
+                  blend = 1;
+                }
                 px[o] = Math.max(0, Math.min(255, Math.round(baseO[o] * (1 - blend) + synR * blend)));
                 px[o + 1] = Math.max(0, Math.min(255, Math.round(baseO[o + 1] * (1 - blend) + synG * blend)));
                 px[o + 2] = Math.max(0, Math.min(255, Math.round(baseO[o + 2] * (1 - blend) + synB * blend)));
               }
 
-              // Restore clean outer arms/flanks from origData when outer pixels were dimmed by Pass 1
+              // Restore clean outer arms/flanks from origData when outer pixels were dimmed by Pass 1,
+              // while inpainting any high-chroma front chest graphic tips extending past tR (e.g. wide chest lettering).
               if (!isColorBlocked) {
+                const refChroma = Math.max(refR, refG, refB) - Math.min(refR, refG, refB);
                 for (let cx = rx0; cx < Math.max(rx0, tL - feather); cx++) {
                   const o = rowOff + cx * 4;
                   if (origData[o + 3] >= 120) {
-                    const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
-                    if (dRef <= 120) {
-                      px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                    const or = origData[o], og = origData[o + 1], ob = origData[o + 2];
+                    const dRef = Math.abs(or - refR) + Math.abs(og - refG) + Math.abs(ob - refB);
+                    const pxChroma = Math.max(or, og, ob) - Math.min(or, og, ob);
+                    if (dRef <= 120 && pxChroma <= refChroma + 38) {
+                      px[o] = or; px[o + 1] = og; px[o + 2] = ob;
+                    } else if (vRel >= 0.16 && vRel <= 0.56 && pxChroma > refChroma + 42 && dRef > 90) {
+                      const wv = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
+                      px[o] = Math.max(0, Math.min(255, Math.round(fL.col[0] + wv)));
+                      px[o + 1] = Math.max(0, Math.min(255, Math.round(fL.col[1] + wv)));
+                      px[o + 2] = Math.max(0, Math.min(255, Math.round(fL.col[2] + wv)));
                     }
                   }
                 }
                 for (let cx = Math.min(rx1, tR + feather) + 1; cx <= rx1; cx++) {
                   const o = rowOff + cx * 4;
                   if (origData[o + 3] >= 120) {
-                    const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
-                    if (dRef <= 120) {
-                      px[o] = origData[o]; px[o + 1] = origData[o + 1]; px[o + 2] = origData[o + 2];
+                    const or = origData[o], og = origData[o + 1], ob = origData[o + 2];
+                    const dRef = Math.abs(or - refR) + Math.abs(og - refG) + Math.abs(ob - refB);
+                    const pxChroma = Math.max(or, og, ob) - Math.min(or, og, ob);
+                    if (dRef <= 120 && pxChroma <= refChroma + 38) {
+                      px[o] = or; px[o + 1] = og; px[o + 2] = ob;
+                    } else if (vRel >= 0.16 && vRel <= 0.56 && pxChroma > refChroma + 42 && dRef > 90) {
+                      const wv = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
+                      px[o] = Math.max(0, Math.min(255, Math.round(fR.col[0] + wv)));
+                      px[o + 1] = Math.max(0, Math.min(255, Math.round(fR.col[1] + wv)));
+                      px[o + 2] = Math.max(0, Math.min(255, Math.round(fR.col[2] + wv)));
                     }
                   }
                 }
@@ -2861,11 +2884,11 @@ export function buildHoodTexture(
         }
       }
       if (rs.length < 16) return null;
-      const p68 = (arr) => {
+      const p82 = (arr) => {
         const s = arr.slice().sort((a, b) => a - b);
-        return s[Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * 0.68)))];
+        return s[Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * 0.82)))];
       };
-      return [p68(rs), p68(gs), p68(bs)];
+      return [p82(rs), p82(gs), p82(bs)];
     };
 
     const torsoClothRgb =
@@ -10753,7 +10776,10 @@ export function GarmentMeshCore({
   }, [baseGeometry, geometry, shell, shellGeos, heelGeometry, hardwareGeometry]);
 
   const isTuckableTop = checkTuckableTop(rawSlot, garmentText);
-  const effectiveBypassSilhouette = bypassSilhouette || (itemIsHooded && hoodMode === 'on');
+  const effectiveBypassSilhouette =
+    bypassSilhouette ||
+    (itemIsHooded && hoodMode === 'on') ||
+    (rawSlot === 'top' && hasOuterwear && hasHoodOn);
   const shouldTuck = isTuckableTop && hasBottom;
   const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot);
 
