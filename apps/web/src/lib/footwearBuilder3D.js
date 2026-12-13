@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildModularSandalForSide } from './sandalBuilder3D.js';
+import { resolveBootAtlasSpec, bootAtlasUV } from './bootSurfaceAtlas.js';
 
 export const FOOT_PROFILE_FEMALE = [
   { z: -0.013, x0: 0.144, x1: 0.181, top: 0.124 },
@@ -2909,6 +2910,16 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     tongueStartZ: throatZ,
   };
 
+  const bootAtlas = isBootKind && layout?.hasBootAtlas ? resolveBootAtlasSpec(layout) : null;
+  const zLace = lerp(throatZ, toeApexZ, 0.42);
+  const photoPFromZ = (z) => {
+    if (!bootAtlas) return 0;
+    if (z >= zLace) {
+      return lerp(bootAtlas.pToe, bootAtlas.pLace, clamp((toeApexZ - z) / Math.max(1e-4, toeApexZ - zLace), 0, 1));
+    }
+    return lerp(bootAtlas.pLace, bootAtlas.pThroat, clamp((zLace - z) / Math.max(1e-4, zLace - throatZ), 0, 1));
+  };
+
   const evalUpperUV = (x, y, z, archU = null, wallElev = 1, extraOpts = null) =>
     shoeUVAnatomical(side, x, y, z, frame, layout, {
       archU,
@@ -3020,7 +3031,9 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     const x = st.cx + xFrac * hw;
     const y = soleTopY + yFrac * Math.max(0.012, archHeight);
     const z = st.z;
-    const [u, v] = evalUpperUV(x, y, z, uParam, yFrac, { atlasU: uParam });
+    const [u, v] = bootAtlas
+      ? bootAtlasUV((uParam - 0.5) * Math.PI, photoPFromZ(z), bootAtlas)
+      : evalUpperUV(x, y, z, uParam, yFrac, { atlasU: uParam });
     return { x, y, z, u, v };
   });
   parts.push({ geometry: foreGrid, materialIndex: 0 });
@@ -3063,7 +3076,9 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       const z = lerp(stToe.z, toeApexZ, zBlend);
       const archU = lerp(uParam, 0.5, zBlend * 0.50);
       const wallElev = yFrac * yScale;
-      const [u, v] = evalUpperUV(x, y, z, archU, wallElev, { atlasU: archU });
+      const [u, v] = bootAtlas
+        ? bootAtlasUV((archU - 0.5) * Math.PI, photoPFromZ(z), bootAtlas)
+        : evalUpperUV(x, y, z, archU, wallElev, { atlasU: archU });
       return { x, y, z, u, v };
     },
     false
@@ -3233,15 +3248,17 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
           }
         }
 
-        const [u, v] = shoeUVAnatomical(side, x, y, z, frame, layout, {
-          wallElev: lerp(bot.wallElev, 1, smoothstep(0, 0.45, vT)),
-          isStandingBoot: isBootKind,
-          bootShaftBlend: smoothstep(ankleY - 0.02, ankleY + 0.025, y),
-          shaftY0: ankleY - 0.02,
-          shaftY1: yEnd,
-          shaftSin: Math.sin(th),
-          shaftCos: Math.cos(th),
-        });
+        const [u, v] = bootAtlas
+          ? bootAtlasUV(th, lerp(bootAtlas.pThroat, bootAtlas.pTop, vT), bootAtlas)
+          : shoeUVAnatomical(side, x, y, z, frame, layout, {
+              wallElev: lerp(bot.wallElev, 1, smoothstep(0, 0.45, vT)),
+              isStandingBoot: isBootKind,
+              bootShaftBlend: smoothstep(ankleY - 0.02, ankleY + 0.025, y),
+              shaftY0: ankleY - 0.02,
+              shaftY1: yEnd,
+              shaftSin: Math.sin(th),
+              shaftCos: Math.cos(th),
+            });
         return { x, y, z, u, v };
       },
       true

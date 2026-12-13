@@ -16,6 +16,7 @@ import {
   normalizeFlatFootwearSpec,
   normalizeFootwearSpecWithLayout,
 } from '@/lib/footwearBuilder3D';
+import { synthesizeBootSurfaceAtlas } from '@/lib/bootSurfaceAtlas';
 import {
   resolveBagSpec,
   extractBagPhotoLayout,
@@ -6362,21 +6363,7 @@ export function synthesizeShoeSurfaceBuffers({
   };
 }
 
-/**
- * Wraps synthesizeShoeSurfaceBuffers into Three.js CanvasTextures (or DataTextures in headless mode)
- * for direct consumption by GarmentMesh3D shoe materials.
- */
-export function buildShoeSurfaceTextures({
-  imgData = null,
-  canvas = null,
-  shoeLayout = null,
-  dominantColor = '#e2e4e8',
-  sideViewImgData = null,
-  sideViewLayout = null,
-  backViewImgData = null,
-  backViewLayout = null,
-} = {}) {
-  if (!shoeLayout || shoeLayout.mode === 'side') return null;
+function extractShoeRgbaFromSource(imgData, canvas) {
   let rgbaData = imgData?.data || null;
   let width = imgData?.width || 0;
   let height = imgData?.height || 0;
@@ -6394,11 +6381,67 @@ export function buildShoeSurfaceTextures({
     }
   }
   if (!rgbaData || width < 8 || height < 8) return null;
+  return { rgbaData, width, height };
+}
+
+function makeShoeTextureFromRGBA(data, w, h) {
+  if (typeof document !== 'undefined') {
+    try {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      if (ctx && typeof ImageData !== 'undefined') {
+        ctx.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = 4;
+        tex.needsUpdate = true;
+        return { tex, canvas: c };
+      }
+    } catch {
+      // fall through to DataTexture
+    }
+  }
+  const dt = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  dt.flipY = true;
+  dt.colorSpace = THREE.SRGBColorSpace;
+  dt.wrapS = THREE.ClampToEdgeWrapping;
+  dt.wrapT = THREE.ClampToEdgeWrapping;
+  dt.magFilter = THREE.LinearFilter;
+  dt.minFilter = THREE.LinearMipmapLinearFilter;
+  dt.generateMipmaps = true;
+  dt.needsUpdate = true;
+  return { tex: dt, canvas: null };
+}
+
+/**
+ * Wraps synthesizeShoeSurfaceBuffers into Three.js CanvasTextures (or DataTextures in headless mode)
+ * for direct consumption by GarmentMesh3D shoe materials.
+ */
+export function buildShoeSurfaceTextures({
+  imgData = null,
+  canvas = null,
+  shoeLayout = null,
+  dominantColor = '#e2e4e8',
+  sideViewImgData = null,
+  sideViewLayout = null,
+  backViewImgData = null,
+  backViewLayout = null,
+} = {}) {
+  if (!shoeLayout || shoeLayout.mode === 'side') return null;
+  const src = extractShoeRgbaFromSource(imgData, canvas);
+  if (!src) return null;
 
   const synthesized = synthesizeShoeSurfaceBuffers({
-    rgbaData,
-    width,
-    height,
+    rgbaData: src.rgbaData,
+    width: src.width,
+    height: src.height,
     shoeLayout,
     dominantColor,
     sideViewRgba: sideViewImgData?.data || null,
@@ -6412,44 +6455,8 @@ export function buildShoeSurfaceTextures({
   });
   if (!synthesized) return null;
 
-  const makeTexFromRGBA = (data, w, h) => {
-    if (typeof document !== 'undefined') {
-      try {
-        const c = document.createElement('canvas');
-        c.width = w;
-        c.height = h;
-        const ctx = c.getContext('2d', { willReadFrequently: true });
-        if (ctx && typeof ImageData !== 'undefined') {
-          ctx.putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
-          const tex = new THREE.CanvasTexture(c);
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.wrapS = THREE.ClampToEdgeWrapping;
-          tex.wrapT = THREE.ClampToEdgeWrapping;
-          tex.generateMipmaps = true;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          tex.magFilter = THREE.LinearFilter;
-          tex.anisotropy = 4;
-          tex.needsUpdate = true;
-          return { tex, canvas: c };
-        }
-      } catch {
-        // fall through to DataTexture
-      }
-    }
-    const dt = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
-    dt.flipY = true;
-    dt.colorSpace = THREE.SRGBColorSpace;
-    dt.wrapS = THREE.ClampToEdgeWrapping;
-    dt.wrapT = THREE.ClampToEdgeWrapping;
-    dt.magFilter = THREE.LinearFilter;
-    dt.minFilter = THREE.LinearMipmapLinearFilter;
-    dt.generateMipmaps = true;
-    dt.needsUpdate = true;
-    return { tex: dt, canvas: null };
-  };
-
-  const upper = makeTexFromRGBA(synthesized.upperData, synthesized.upperWidth, synthesized.upperHeight);
-  const tongue = makeTexFromRGBA(synthesized.tongueData, synthesized.tongueWidth, synthesized.tongueHeight);
+  const upper = makeShoeTextureFromRGBA(synthesized.upperData, synthesized.upperWidth, synthesized.upperHeight);
+  const tongue = makeShoeTextureFromRGBA(synthesized.tongueData, synthesized.tongueWidth, synthesized.tongueHeight);
   return {
     upperTexture: upper.tex,
     tongueTexture: tongue.tex,
@@ -6464,6 +6471,41 @@ export function buildShoeSurfaceTextures({
     hasUnwrappedUpperAtlas: true,
     hasDedicatedTongueTexture: true,
     usedRealSidePhoto: synthesized.usedRealSidePhoto,
+  };
+}
+
+/**
+ * Wraps synthesizeBootSurfaceAtlas into a Three.js texture for boots.
+ */
+export function buildBootSurfaceTextures({
+  imgData = null,
+  canvas = null,
+  shoeLayout = null,
+  dominantColor = '#6b6b6e',
+} = {}) {
+  if (!shoeLayout || shoeLayout.mode === 'side') return null;
+  const src = extractShoeRgbaFromSource(imgData, canvas);
+  if (!src) return null;
+
+  const synthesized = synthesizeBootSurfaceAtlas({
+    rgbaData: src.rgbaData,
+    width: src.width,
+    height: src.height,
+    shoeLayout,
+    dominantColor,
+  });
+  if (!synthesized) return null;
+
+  const upper = makeShoeTextureFromRGBA(synthesized.data, synthesized.width, synthesized.height);
+  return {
+    upperTexture: upper.tex,
+    tongueTexture: null,
+    upperCanvas: upper.canvas,
+    upperData: synthesized.data,
+    upperWidth: synthesized.width,
+    upperHeight: synthesized.height,
+    hasBootAtlas: true,
+    bootAtlasSpec: synthesized.spec,
   };
 }
 
@@ -10318,8 +10360,20 @@ export function GarmentMeshCore({
   const shoeTextures = useMemo(() => {
     if (rawSlot !== 'shoes' || !shoeLayout || shoeLayout.mode === 'side') return null;
     const kind = footwearSpec?.kind || 'sneaker';
-    if (kind !== 'sneaker' && kind !== 'loafer') return null;
     if (!cleanCropImgData && !cropCanvas) return null;
+    if (kind === 'boot' || kind === 'ankle_boot') {
+      try {
+        return buildBootSurfaceTextures({
+          imgData: cleanCropImgData,
+          canvas: cropCanvas,
+          shoeLayout,
+          dominantColor,
+        });
+      } catch {
+        return null;
+      }
+    }
+    if (kind !== 'sneaker' && kind !== 'loafer') return null;
     try {
       return buildShoeSurfaceTextures({
         imgData: cleanCropImgData,
@@ -10350,6 +10404,7 @@ export function GarmentMeshCore({
       ...shoeLayout,
       hasUnwrappedUpperAtlas: Boolean(shoeTextures.hasUnwrappedUpperAtlas),
       hasDedicatedTongueTexture: Boolean(shoeTextures.hasDedicatedTongueTexture),
+      hasBootAtlas: Boolean(shoeTextures.hasBootAtlas),
     };
   }, [shoeLayout, shoeTextures]);
 
