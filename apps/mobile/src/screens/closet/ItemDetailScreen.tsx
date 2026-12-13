@@ -7,7 +7,7 @@
  *   - Wardrobe Insights: Times Worn & Cost per Wear
  *   - Garment Views / Photos Gallery with Member Views
  *   - 6 Categorized Form Cards with colored border accents:
- *       1. Identity (Title *, Friendly Name, Brand, Caption)
+ *       1. Identity (Title *, Brand, Caption)
  *       2. Taxonomy (Category, Sub-Category + hint, Item Type + hint, Gender, Dress Code, Season pills, Tradition)
  *       3. Composition (Size, Color + hint, Pattern, Weighted Colors, Weighted Fabric Materials)
  *       4. Quality (State, Condition, Quality Tier, Repair Advice)
@@ -85,7 +85,6 @@ const ALL_CURRENCY_OPTIONS = ['ILS', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', '
 
 interface ItemFormState {
   title: string;
-  name: string;
   brand: string;
   caption: string;
   category: string;
@@ -157,7 +156,6 @@ function toFormState(data: any, user?: any): ItemFormState {
 
   return {
     title: data?.title || data?.name || '',
-    name: data?.name || data?.title || '',
     brand: data?.brand || '',
     caption: data?.caption || '',
     category: cat,
@@ -730,8 +728,8 @@ export function ItemDetailScreen() {
         }));
 
       const updates: any = {
-        title: form.title.trim() || form.name.trim() || undefined,
-        name: form.name.trim() || form.title.trim() || undefined,
+        title: form.title.trim() || undefined,
+        name: form.title.trim() || undefined,
         brand: form.brand.trim() || undefined,
         caption: form.caption.trim() || undefined,
         category: form.category || 'Top',
@@ -1040,7 +1038,7 @@ export function ItemDetailScreen() {
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
               <Text style={styles.bannerTitle} numberOfLines={1}>
-                {form.title || form.name || t('itemDetail.banner.title', { defaultValue: 'Review & refine' })}
+                {form.title || t('itemDetail.banner.title', { defaultValue: 'Review & refine' })}
               </Text>
             </View>
             <TouchableOpacity
@@ -1426,7 +1424,7 @@ export function ItemDetailScreen() {
                     {t('itemDetail.edit.sectionIdentity', { defaultValue: 'IDENTITY' })}
                   </Text>
                   <Text style={[styles.sectionSubtitleText, { color: colors.mutedFg }]}>
-                    {t('itemDetail.edit.sectionIdentityDesc', { defaultValue: 'Item title, name, brand, and description details' })}
+                    {t('itemDetail.edit.sectionIdentityDesc', { defaultValue: 'Item title, brand, and description details' })}
                   </Text>
                 </View>
               </View>
@@ -1441,20 +1439,6 @@ export function ItemDetailScreen() {
                   value={form.title}
                   onChangeText={(v) => setField('title', v)}
                   placeholder={t('itemDetail.edit.title', { defaultValue: 'Garment title' })}
-                  placeholderTextColor={colors.mutedFg}
-                />
-              </View>
-
-              {/* Friendly Name */}
-              <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: colors.mutedFg }]}>
-                  {t('itemDetail.edit.name', { defaultValue: 'FRIENDLY NAME' })}
-                </Text>
-                <TextInput
-                  style={[styles.textInput, { backgroundColor: colors.background, borderColor: colors.border, color: colors.foreground }]}
-                  value={form.name}
-                  onChangeText={(v) => setField('name', v)}
-                  placeholder={t('itemDetail.edit.name', { defaultValue: 'Friendly name' })}
                   placeholderTextColor={colors.mutedFg}
                 />
               </View>

@@ -191,7 +191,6 @@ const getDefaultCurrency = () => {
 };
 const EDITABLE_FIELDS = [
   'title',
-  'name',
   'caption',
   'category',
   'sub_category',
@@ -260,8 +259,7 @@ function toFormState(rawItem, user = null, t = null) {
   const size =
     rawSize || (user ? deriveSizeFromPreferences(user, item) : '');
   return {
-    title: item.title || '',
-    name: item.name || '',
+    title: item.title || item.name || '',
     caption: item.caption || '',
     category: resolveCanonicalCategoryValue(item) || 'Base Layer',
     sub_category: item.sub_category || '',
@@ -351,6 +349,9 @@ function diffPatch(loaded, form, user = null, t = null) {
     if ((a || '') !== (b || '')) {
       out[key] = b === '' ? null : b;
     }
+  }
+  if (Object.prototype.hasOwnProperty.call(out, 'title')) {
+    out.name = out.title;
   }
   return out;
 }
@@ -2465,7 +2466,7 @@ export default function ItemDetail() {
                     {t('itemDetail.edit.sectionIdentity')}
                   </span>
                   <span className="text-[12px] text-text-brand font-semibold block mt-0.5 normal-case">
-                    {t('itemDetail.edit.sectionIdentityDesc', { defaultValue: 'Item title, name, brand, and description details' })}
+                    {t('itemDetail.edit.sectionIdentityDesc', { defaultValue: 'Item title, brand, and description details' })}
                   </span>
                 </div>
               </div>
@@ -2477,15 +2478,6 @@ export default function ItemDetail() {
                     onChange={(e) => setField('title', e.target.value)}
                     className=""
                     data-testid="item-edit-field-title"
-                  />
-                </Field>
-                <Field label={t('itemDetail.edit.name')} htmlFor="f-name">
-                  <Input
-                    id="f-name"
-                    value={form.name}
-                    onChange={(e) => setField('name', e.target.value)}
-                    className=""
-                    data-testid="item-edit-field-name"
                   />
                 </Field>
                 <Field label={t('itemDetail.edit.brand')} htmlFor="f-brand">
