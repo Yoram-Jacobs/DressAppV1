@@ -2537,12 +2537,12 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
               e.stopPropagation();
               onOpen3D(item);
             }}
-            className="absolute bottom-2.5 end-2.5 z-30 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-gray-800 shadow-md backdrop-blur-sm transition-all hover:bg-white hover:scale-105 active:scale-95 border border-black/10"
+            className="group absolute bottom-2.5 end-2.5 z-30 inline-flex items-center gap-1 rounded-full bg-[#111315]/90 hover:bg-[var(--primary-color)] px-2.5 py-1 text-[11px] font-bold text-white shadow-md backdrop-blur-md transition-all hover:scale-105 active:scale-95 border border-white/15 hover:border-[var(--primary-color)] cursor-pointer"
             title={t("dressingRoom.tryOn3D", { defaultValue: "Try on in 3D" })}
             aria-label={t("dressingRoom.tryOn3D", { defaultValue: "Try on in 3D" })}
             data-testid="item-card-3d-btn"
           >
-            <Box className="h-3.5 w-3.5 text-primary-brand" />
+            <Box className="h-3.5 w-3.5 text-sky-400 group-hover:text-sky-300 transition-colors" />
             <span>3D</span>
           </button>
         )}

@@ -6578,14 +6578,14 @@ export default function AddItem() {
                     <div className="flex items-center gap-2" data-testid="add-item-action-bar">
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="default"
                         onClick={() => handleOpen3DPreview()}
                         disabled={!cards.some((c) => c.previewUrl || c.reconstructedUrl)}
-                        className="h-auto rounded-full border border-gray-300 bg-white px-3.5 py-2 text-sm font-semibold text-gray-800 shadow-sm transition-all hover:bg-gray-50 hover:border-gray-400 flex items-center gap-1.5"
+                        className="group h-auto rounded-full border border-[#111315] dark:border-white/20 !bg-[#111315] px-3.5 py-2 text-sm font-semibold !text-white shadow-sm transition-all hover:!bg-[var(--primary-color)] hover:!border-[var(--primary-color)] disabled:opacity-50 flex items-center gap-1.5"
                         data-testid="add-item-3d-tryon-btn"
                         title={t("dressingRoom.tryOn3D", { defaultValue: "Try on in 3D" })}
                       >
-                        <Box className="h-4 w-4 text-primary-brand" />
+                        <Box className="h-4 w-4 text-sky-400 group-hover:text-sky-300 transition-colors" />
                         <span>{t("dressingRoom.title", { defaultValue: "3D Dressing Room" })}</span>
                       </Button>
                       <Button
@@ -6802,12 +6802,12 @@ function ItemCard({
               <button
                 type="button"
                 onClick={() => onOpen3D?.(card)}
-                className="absolute bottom-2 end-2 z-20 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-gray-800 shadow-md backdrop-blur-sm transition-all hover:bg-white hover:scale-105 active:scale-95 border border-black/10"
+                className="group absolute bottom-2 end-2 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[var(--primary-color)] px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md transition-all hover:scale-105 active:scale-95 border border-white/15 hover:border-[var(--primary-color)] cursor-pointer"
                 title={t("dressingRoom.tryOn3D", { defaultValue: "Try on in 3D" })}
                 aria-label={t("dressingRoom.tryOn3D", { defaultValue: "Try on in 3D" })}
                 data-testid="draft-card-3d-btn"
               >
-                <Box className="h-3.5 w-3.5 text-primary-brand" />
+                <Box className="h-3.5 w-3.5 text-sky-400 group-hover:text-sky-300 transition-colors" />
                 <span>{t("dressingRoom.title", { defaultValue: "3D Dressing Room" })}</span>
               </button>
             )}

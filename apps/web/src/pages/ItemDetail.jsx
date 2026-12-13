@@ -1951,12 +1951,12 @@ export default function ItemDetail() {
                         <button
                           type="button"
                           onClick={() => setIs3DOpen(true)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-gray-800 shadow-xs transition-all hover:bg-secondary border border-border"
+                          className="group inline-flex items-center gap-1.5 rounded-full bg-[#111315] hover:bg-[var(--primary-color)] px-3.5 py-1.5 text-[11px] font-bold text-white shadow-xs transition-all border border-[#111315] dark:border-white/20 hover:border-[var(--primary-color)] cursor-pointer"
                           data-testid="item-detail-3d-tryon-btn"
                           title={t("dressingRoom.view3D", { defaultValue: "3D View" })}
                           aria-label={t("dressingRoom.view3D", { defaultValue: "3D View" })}
                         >
-                          <Box className="h-3.5 w-3.5 text-primary-brand shrink-0" />
+                          <Box className="h-3.5 w-3.5 text-sky-400 group-hover:text-sky-300 shrink-0 transition-colors" />
                           <span>{t("dressingRoom.view3D", { defaultValue: "3D View" })}</span>
                         </button>
                       )}

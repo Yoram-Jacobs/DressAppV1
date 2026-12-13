@@ -2332,12 +2332,12 @@ export default function AvatarViewer2D({
             e.stopPropagation();
             setIsDressingRoomOpen(true);
           }}
-          className="absolute bottom-2.5 end-2.5 z-40 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-slate-900/85 hover:bg-slate-900 text-white backdrop-blur-md border border-slate-700/60 shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
+          className="group absolute bottom-2.5 end-2.5 z-40 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-[#111315]/90 hover:bg-[var(--primary-color)] text-white backdrop-blur-md border border-white/15 hover:border-[var(--primary-color)] shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
           title={t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
           aria-label={t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
           data-testid="open-dressing-room-3d-btn"
         >
-          <Sparkles className="w-3.5 h-3.5 text-primary-brand animate-pulse" />
+          <Sparkles className="w-3.5 h-3.5 text-sky-400 group-hover:text-sky-300 animate-pulse transition-colors" />
           <span>{t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}</span>
         </button>
       )}

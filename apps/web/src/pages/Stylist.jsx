@@ -2792,13 +2792,13 @@ export default function Stylist() {
                   <Share2 className="!h-3.5 !w-3.5" /> {t('common.share', { defaultValue: 'Share' })}
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="default"
                   size="sm"
                   onClick={() => setDetailDressingRoomOpen(true)}
-                  className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-4 py-[5px] leading-[22px] !shadow-none border border-[var(--primary-color)] text-[var(--primary-color)] bg-[var(--primary-color)]/5 hover:bg-[var(--primary-color)] hover:text-white transition-colors"
+                  className="group rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-4 py-[5px] leading-[22px] shadow-xs !bg-[#111315] !text-white border border-[#111315] dark:border-white/20 hover:!bg-[var(--primary-color)] hover:!border-[var(--primary-color)] hover:!text-white transition-all"
                   data-testid="detail-open-dressing-room-3d-btn"
                 >
-                  <Sparkles className="!h-3.5 !w-3.5 text-primary-brand" /> {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+                  <Sparkles className="!h-3.5 !w-3.5 text-sky-400 group-hover:text-sky-300 transition-colors" /> {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
                 </Button>
               </>
             ) : (
@@ -2837,13 +2837,13 @@ export default function Stylist() {
                   <Share2 className="!h-3.5 !w-3.5" /> {t('common.share', { defaultValue: 'Share' })}
                 </Button>
                 <Button
-                  variant="outline"
+                  variant="default"
                   size="sm"
                   onClick={() => setDetailDressingRoomOpen(true)}
-                  className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-5 py-[5px] leading-[22px] !shadow-none border border-[var(--primary-color)] text-[var(--primary-color)] bg-[var(--primary-color)]/5 hover:bg-[var(--primary-color)] hover:text-white transition-colors"
+                  className="group rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-5 py-[5px] leading-[22px] shadow-xs !bg-[#111315] !text-white border border-[#111315] dark:border-white/20 hover:!bg-[var(--primary-color)] hover:!border-[var(--primary-color)] hover:!text-white transition-all"
                   data-testid="saved-open-dressing-room-3d-btn"
                 >
-                  <Sparkles className="!h-3.5 !w-3.5 text-primary-brand" /> {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+                  <Sparkles className="!h-3.5 !w-3.5 text-sky-400 group-hover:text-sky-300 transition-colors" /> {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
                 </Button>
               </>
             )}
