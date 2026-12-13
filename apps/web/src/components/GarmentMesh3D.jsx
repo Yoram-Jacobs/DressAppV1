@@ -1123,17 +1123,20 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
               }
               if (tR <= tL + 6) continue;
 
+              const refChroma = Math.max(refR, refG, refB) - Math.min(refR, refG, refB);
               const sampleSideFlank = (a, b) => {
                 let sR = 0, sG = 0, sB = 0, sN = 0;
                 const samples = [];
                 for (let sx = Math.max(rx0, a); sx <= Math.min(rx1, b); sx++) {
                   const o = rowOff + sx * 4;
                   if (origData[o + 3] >= 180) {
-                    if (isContrastingSleeve(origData[o], origData[o + 1], origData[o + 2])) continue;
-                    const dRef = Math.abs(origData[o] - refR) + Math.abs(origData[o + 1] - refG) + Math.abs(origData[o + 2] - refB);
-                    if (dRef <= (isColorBlocked ? 75 : 120)) {
-                      sR += origData[o]; sG += origData[o + 1]; sB += origData[o + 2]; sN++;
-                      samples.push([origData[o], origData[o + 1], origData[o + 2]]);
+                    const or = origData[o], og = origData[o + 1], ob = origData[o + 2];
+                    if (isContrastingSleeve(or, og, ob)) continue;
+                    const dRef = Math.abs(or - refR) + Math.abs(og - refG) + Math.abs(ob - refB);
+                    const pxChroma = Math.max(or, og, ob) - Math.min(or, og, ob);
+                    if (dRef <= (isColorBlocked ? 72 : 68) && pxChroma <= refChroma + (isColorBlocked ? 28 : 22)) {
+                      sR += or; sG += og; sB += ob; sN++;
+                      samples.push([or, og, ob]);
                     }
                   }
                 }
@@ -1175,6 +1178,7 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                   const gRef = gIdx < fL.samples.length ? fL.rawMean : fR.rawMean;
                   weave = (gS[0] - gRef[0] + (gS[1] - gRef[1]) + (gS[2] - gRef[2])) / 3 * 0.55 + weave * 0.4;
                 }
+                weave = Math.max(-6.5, Math.min(6.5, weave));
                 const synR = bR + weave;
                 const synG = bG + weave;
                 const synB = bB + weave;
@@ -1188,10 +1192,9 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                 // Keep outer shoulder/sleeve/arm pixels pristine outside front-detail core,
                 // except high-chroma chest graphic tips falling inside the feather zone (force blend = 1).
                 const baseO = origData[o + 3] >= 120 ? origData : px;
-                const refCh = Math.max(refR, refG, refB) - Math.min(refR, refG, refB);
                 const boCh = Math.max(baseO[o], baseO[o + 1], baseO[o + 2]) - Math.min(baseO[o], baseO[o + 1], baseO[o + 2]);
                 const boDiff = Math.abs(baseO[o] - refR) + Math.abs(baseO[o + 1] - refG) + Math.abs(baseO[o + 2] - refB);
-                if (blend < 1 && vRel >= 0.16 && vRel <= 0.56 && boCh > refCh + 42 && boDiff > 90) {
+                if (blend < 1 && vRel >= 0.14 && vRel <= 0.60 && boCh > refChroma + 24 && boDiff > 64) {
                   blend = 1;
                 }
                 px[o] = Math.max(0, Math.min(255, Math.round(baseO[o] * (1 - blend) + synR * blend)));
@@ -1202,16 +1205,15 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
               // Restore clean outer arms/flanks from origData when outer pixels were dimmed by Pass 1,
               // while inpainting any high-chroma front chest graphic tips extending past tR (e.g. wide chest lettering).
               if (!isColorBlocked) {
-                const refChroma = Math.max(refR, refG, refB) - Math.min(refR, refG, refB);
                 for (let cx = rx0; cx < Math.max(rx0, tL - feather); cx++) {
                   const o = rowOff + cx * 4;
                   if (origData[o + 3] >= 120) {
                     const or = origData[o], og = origData[o + 1], ob = origData[o + 2];
                     const dRef = Math.abs(or - refR) + Math.abs(og - refG) + Math.abs(ob - refB);
                     const pxChroma = Math.max(or, og, ob) - Math.min(or, og, ob);
-                    if (dRef <= 120 && pxChroma <= refChroma + 38) {
+                    if (dRef <= 68 && pxChroma <= refChroma + 22) {
                       px[o] = or; px[o + 1] = og; px[o + 2] = ob;
-                    } else if (vRel >= 0.16 && vRel <= 0.56 && pxChroma > refChroma + 42 && dRef > 90) {
+                    } else if (vRel >= 0.14 && vRel <= 0.60 && (pxChroma > refChroma + 22 || dRef > 68)) {
                       const wv = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
                       px[o] = Math.max(0, Math.min(255, Math.round(fL.col[0] + wv)));
                       px[o + 1] = Math.max(0, Math.min(255, Math.round(fL.col[1] + wv)));
@@ -1225,9 +1227,9 @@ export function synthesizeBackFabricCanvas(frontCanvas, dominantColor = '#CBD5E1
                     const or = origData[o], og = origData[o + 1], ob = origData[o + 2];
                     const dRef = Math.abs(or - refR) + Math.abs(og - refG) + Math.abs(ob - refB);
                     const pxChroma = Math.max(or, og, ob) - Math.min(or, og, ob);
-                    if (dRef <= 120 && pxChroma <= refChroma + 38) {
+                    if (dRef <= 68 && pxChroma <= refChroma + 22) {
                       px[o] = or; px[o + 1] = og; px[o + 2] = ob;
-                    } else if (vRel >= 0.16 && vRel <= 0.56 && pxChroma > refChroma + 42 && dRef > 90) {
+                    } else if (vRel >= 0.14 && vRel <= 0.60 && (pxChroma > refChroma + 22 || dRef > 68)) {
                       const wv = (((cx * 17 + cy * 31) % 7) - 3) * 0.75;
                       px[o] = Math.max(0, Math.min(255, Math.round(fR.col[0] + wv)));
                       px[o + 1] = Math.max(0, Math.min(255, Math.round(fR.col[1] + wv)));
@@ -3136,6 +3138,17 @@ export function buildHoodTexture(
           } else if (Math.abs(duPx - 4.5) < 0.75) {
             const stitchOn = (cy % 6) < 4;
             detailMul *= stitchOn ? 1.035 : 0.94;
+          }
+        }
+
+        // Subtle 360-deg sewn collar-seam ridge & coverstitch near outer neckline edges (`|s| -> 1` maps to `uGl = 0.06 / 0.94`)
+        if (vGl >= 0.56 && vGl <= 0.93) {
+          const dEdge = Math.abs(uGl - 0.5);
+          if (Math.abs(dEdge - 0.434) < 0.004) {
+            detailMul *= 0.91;
+          } else if (dEdge >= 0.422 && dEdge < 0.430) {
+            const stitchOn = (cy % 6) < 4;
+            detailMul *= stitchOn ? 1.03 : 0.95;
           }
         }
 

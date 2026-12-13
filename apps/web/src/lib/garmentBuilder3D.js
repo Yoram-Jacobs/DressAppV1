@@ -3673,30 +3673,36 @@ export function createRealisticTopGeometry({
       ? Math.min(rawTopVTop, topUvLayout?.vCleanYokeTop ?? 0.815)
       : (isTailoredBlazer ? Math.min(rawTopVTop, 0.915) : rawTopVTop);
   const isRoundNeckTop = Boolean(
-    !isOuterwear &&
+    (!isOuterwear || effectiveHoodOn) &&
     !isCollaredShirt &&
     !isStraplessTop &&
     !isOneShoulderTop &&
-    !isLapelOuterwear &&
-    !effectiveHoodOn
+    !isLapelOuterwear
   );
-  const isOpenCutRoundNeck =
-    resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square';
-  const crewNeckBackY = resolvedNeckFinal === 'high_neck'
-    ? (isMale ? 1.540 : 1.454)
-    : isOpenCutRoundNeck
-      ? (isMale ? 1.523 : 1.440)
-      : (isMale ? (hasOuterwear ? 1.525 : 1.533) : (hasOuterwear ? 1.438 : 1.446));
-  const crewNeckSideY = resolvedNeckFinal === 'high_neck'
-    ? (isMale ? 1.536 : 1.450)
-    : isOpenCutRoundNeck
-      ? (isMale ? 1.520 : 1.437)
-      : (isMale ? (hasOuterwear ? 1.521 : 1.530) : (hasOuterwear ? 1.435 : 1.443));
-  const crewNeckFrontY = resolvedNeckFinal === 'high_neck'
-    ? (isMale ? 1.518 : 1.434)
-    : resolvedNeckFinal === 'boat_neck'
-      ? (isMale ? 1.498 : 1.426)
-      : (isMale ? 1.480 : 1.415);
+  const isOpenCutRoundNeck = !effectiveHoodOn && (
+    resolvedNeckFinal === 'v_neck' || resolvedNeckFinal === 'scoop' || resolvedNeckFinal === 'square'
+  );
+  const crewNeckBackY = effectiveHoodOn
+    ? (isMale ? 1.534 : 1.447)
+    : resolvedNeckFinal === 'high_neck'
+      ? (isMale ? 1.540 : 1.454)
+      : isOpenCutRoundNeck
+        ? (isMale ? 1.523 : 1.440)
+        : (isMale ? (hasOuterwear ? 1.525 : 1.533) : (hasOuterwear ? 1.438 : 1.446));
+  const crewNeckSideY = effectiveHoodOn
+    ? (isMale ? 1.531 : 1.444)
+    : resolvedNeckFinal === 'high_neck'
+      ? (isMale ? 1.536 : 1.450)
+      : isOpenCutRoundNeck
+        ? (isMale ? 1.520 : 1.437)
+        : (isMale ? (hasOuterwear ? 1.521 : 1.530) : (hasOuterwear ? 1.435 : 1.443));
+  const crewNeckFrontY = effectiveHoodOn
+    ? (isMale ? 1.488 : 1.421)
+    : resolvedNeckFinal === 'high_neck'
+      ? (isMale ? 1.518 : 1.434)
+      : resolvedNeckFinal === 'boat_neck'
+        ? (isMale ? 1.498 : 1.426)
+        : (isMale ? 1.480 : 1.415);
   const crewNeckRimY = (cosT) => {
     if (cosT <= 0) {
       const tBack = smoothstep(-1.0, 0.0, cosT);
@@ -3825,23 +3831,27 @@ export function createRealisticTopGeometry({
           ) + trapPad;
         } else if (isRoundNeckTop) {
           const yRimHere =
-            resolvedNeckFinal === 'crew_neck' || resolvedNeckFinal === 'high_neck' || resolvedNeckFinal === 'boat_neck'
+            effectiveHoodOn || resolvedNeckFinal === 'crew_neck' || resolvedNeckFinal === 'high_neck' || resolvedNeckFinal === 'boat_neck'
               ? crewNeckRimY(cosT)
               : (cosT <= 0 ? crewNeckRimY(cosT) : Math.max(yShoulder + 0.006, crewNeckFrontY));
           neckBlend = smoothstep(yShoulder, Math.max(yShoulder + 0.006, yRimHere), y);
           const neckClear = hasOuterwear ? 0.0026 : (isOuterwear ? Math.max(0.006, localOff) : 0.0038);
           const anatAtY = sampleAnatomicalNeckRing(Math.max(yShoulder, y), theta, isMale, neckClear);
-          const outerCollarBoost = isOuterwear ? localOff * 0.85 : 0;
-          const rxCollar = (resolvedNeckFinal === 'halter'
-            ? (isMale ? 0.074 : 0.060)
-            : resolvedNeckFinal === 'boat_neck'
-              ? (isMale ? 0.112 : 0.094)
-              : ((isMale ? 0.076 : 0.058) + (hasOuterwear ? -0.002 : 0))) + outerCollarBoost;
+          const outerCollarBoost = effectiveHoodOn
+            ? Math.max(0.014, localOff * 1.05)
+            : (isOuterwear ? localOff * 0.85 : 0);
+          const rxCollar = (effectiveHoodOn
+            ? (isMale ? 0.076 : 0.058)
+            : resolvedNeckFinal === 'halter'
+              ? (isMale ? 0.074 : 0.060)
+              : resolvedNeckFinal === 'boat_neck'
+                ? (isMale ? 0.112 : 0.094)
+                : ((isMale ? 0.076 : 0.058) + (hasOuterwear ? -0.002 : 0))) + outerCollarBoost;
           const shoulderSlope = Math.pow(neckBlend, 1.28);
           const trapPad = hasOuterwear
             ? 0
             : Math.sin(neckBlend * Math.PI) * (isMale ? 0.010 : 0.010) * (1 - smoothstep(-0.05, 0.55, cosT));
-          const outerFloorRx = isOuterwear ? (torso.rx + localOff) : 0;
+          const outerFloorRx = (isOuterwear && !effectiveHoodOn) ? (torso.rx + localOff) : 0;
           targetRx = Math.max(
             outerFloorRx,
             anatAtY.rx,
@@ -4008,10 +4018,10 @@ export function createRealisticTopGeometry({
         yLocalTop = collarSeamBaseY(cosT, absSin);
       } else if (
         isRoundNeckTop &&
-        (resolvedNeckFinal === 'crew_neck' || resolvedNeckFinal === 'high_neck' || resolvedNeckFinal === 'boat_neck')
+        (effectiveHoodOn || resolvedNeckFinal === 'crew_neck' || resolvedNeckFinal === 'high_neck' || resolvedNeckFinal === 'boat_neck')
       ) {
-        // Snug round crew-neck / mock-neck / boat-neck rim hugging the cylindrical neck base at
-        // the back & sides (covering 100% of trapezius) and dipping smoothly over the collarbone in front.
+        // Snug round crew-neck / mock-neck / boat-neck / sewn-hoodie neckline hugging the anatomical
+        // neck base 360° so no underlayer shows when a raised hood is sewn directly onto row `i = 0`.
         yLocalTop = crewNeckRimY(cosT);
       } else if (isFront && cosT > 0.05) {
         const yFrontBase = isRoundNeckTop ? crewNeckSideY : yTop;
@@ -4289,8 +4299,9 @@ export function createRealisticTopGeometry({
     });
   }
 
-  // Turned-under ribbed crew/V-neck collar rim thickness (`3d-cloth-material` Rule #9)
-  const hasRoundNeckEdgeThickness = Boolean(isRoundNeckTop);
+  // Turned-under ribbed crew/V-neck collar rim thickness (`3d-cloth-material` Rule #9).
+  // Omit when `effectiveHoodOn` because the raised hood shell itself is sewn directly onto row `i = 0`.
+  const hasRoundNeckEdgeThickness = Boolean(isRoundNeckTop && !effectiveHoodOn);
   if (hasRoundNeckEdgeThickness) {
     while (lapelProfiles.length < (verts.length / 3) * 4) {
       lapelProfiles.push(0.0, 0.0, 0.0, 0.0);
@@ -4361,16 +4372,44 @@ export function createRealisticTopGeometry({
   let hoodStartIdx = Infinity;
   let hoodEndIdx = -1;
   let hoodRearSpineWeld = null;
+  let hoodCollarWeldGroups = null;
   if (effectiveIsHooded) {
     hoodStartIdx = verts.length / 3;
     if (effectiveHoodOn) {
       const ns = 36;
-      const nt = 20;
-      const ntInner = Math.round(nt * 0.85);
-      const { evalOuterHood, evalInnerHood } = createRaisedHoodEvaluator(isMale, effLayerOffset);
+      const nxHalf = nx / 2;
+      const nt = nxHalf;
+      const ntInner = Math.round(nt * 0.82);
+      const sampleTorsoCollarAt = (signS, tVal) => {
+        const tc = clamp(tVal, 0, 1);
+        const fIdx = clamp(nxHalf + (signS < 0 ? -tc : tc) * nxHalf, 0, nx);
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(nx, i0 + 1);
+        const frac = fIdx - i0;
+        const x0 = verts[i0 * 3];
+        const y0 = verts[i0 * 3 + 1];
+        const z0 = verts[i0 * 3 + 2];
+        const x1 = verts[i1 * 3];
+        const y1 = verts[i1 * 3 + 1];
+        const z1 = verts[i1 * 3 + 2];
+        const xInterp = x0 * (1 - frac) + x1 * frac;
+        return {
+          x: tc <= 1e-6 || tc >= 1 - 1e-6 ? 0 : xInterp,
+          y: y0 * (1 - frac) + y1 * frac,
+          z: z0 * (1 - frac) + z1 * frac,
+        };
+      };
+      const hoodDeformW = (s) => Math.pow(smoothstep(0.52, 1.0, Math.abs(s)), 1.5);
+      const { evalOuterHood, evalInnerHood } = createRaisedHoodEvaluator(
+        isMale,
+        effLayerOffset,
+        sampleTorsoCollarAt
+      );
 
       // Part 1: Outer hood shell (`v` in top outer band [0.58..0.96], buffered above `v=0.50` mipmap boundary)
+      // Col-0 (`s=-1`) and col-`ns` (`s=+1`) weld 1:1 onto the 360-deg hoodie torso neckline row (`i=0`).
       const outerGridStart = verts.length / 3;
+      hoodCollarWeldGroups = [];
       for (let i = 0; i <= nt; i++) {
         const t = i / nt;
         const vTex = 0.58 + (1 - t) * 0.38;
@@ -4379,8 +4418,18 @@ export function createRealisticTopGeometry({
           const s = -1 + uFrac * 2;
           const p = evalOuterHood(s, t);
           verts.push(p.x, p.y, p.z);
-          deformWeights.push(0.0);
+          deformWeights.push(hoodDeformW(s));
           uvs.push(clamp(0.06 + uFrac * 0.88, 0.02, 0.98), clamp(vTex, 0.56, 0.98));
+        }
+        const hL = outerGridStart + i * (ns + 1);
+        const hR = hL + ns;
+        if (i === 0) {
+          hoodCollarWeldGroups.push([nxHalf, hL, hR]);
+        } else if (i === nt) {
+          hoodCollarWeldGroups.push([0, nx, hL, hR]);
+        } else {
+          hoodCollarWeldGroups.push([nxHalf - i, hL]);
+          hoodCollarWeldGroups.push([nxHalf + i, hR]);
         }
       }
       hoodRearSpineWeld = {
@@ -4406,13 +4455,18 @@ export function createRealisticTopGeometry({
           const s = -1 + uFrac * 2;
           const pOut = evalOuterHood(s, 0);
           const pIn = evalInnerHood(s, 0);
+          const lipNudge = r === 0 && Math.abs(s) > 0.88 ? smoothstep(0.88, 1.0, Math.abs(s)) * 0.14 : 0;
           const p = r === 0
-            ? pOut
+            ? {
+                x: pOut.x * (1 - lipNudge) + pIn.x * lipNudge,
+                y: pOut.y * (1 - lipNudge) + pIn.y * lipNudge,
+                z: pOut.z * (1 - lipNudge) + pIn.z * lipNudge,
+              }
             : r === 1
               ? { x: 0.5 * (pOut.x + pIn.x), y: 0.5 * (pOut.y + pIn.y), z: 0.5 * (pOut.z + pIn.z) + 0.003 }
               : pIn;
           verts.push(p.x, p.y, p.z);
-          deformWeights.push(0.0);
+          deformWeights.push(r === 0 ? hoodDeformW(s) * 0.92 : hoodDeformW(s) * 0.45);
           uvs.push(clamp(0.06 + uFrac * 0.88, 0.02, 0.98), vTex);
         }
       }
@@ -4427,8 +4481,8 @@ export function createRealisticTopGeometry({
       }
 
       // Part 3: Inner hood lining shell (`v` in bottom lining band [0.06..0.44], inward normals).
-      // Terminates cleanly at `t = 0.85` behind the skull/neck so inner lining triangles can never
-      // bleed or z-fight along the rear spine (`t = 1`) or flared outer collar skirt.
+      // Terminates cleanly at `t = 0.82` behind the skull/neck so inner lining triangles can never
+      // bleed or z-fight along the rear spine (`t = 1`) or sewn outer collar skirt.
       const innerGridStart = verts.length / 3;
       for (let i = 0; i <= ntInner; i++) {
         const t = i / nt;
@@ -4439,7 +4493,7 @@ export function createRealisticTopGeometry({
           // Preserve horizontal stripe orientation across the inner hood walls (`v` in [0.05..0.41], below guard band)
           const vLining = 0.05 + (1 - Math.abs(s)) * 0.36;
           verts.push(p.x, p.y, p.z);
-          deformWeights.push(0.0);
+          deformWeights.push(hoodDeformW(s) * 0.45);
           uvs.push(clamp(0.06 + t * 0.88, 0.02, 0.98), clamp(vLining, 0.02, 0.42));
         }
       }
@@ -4805,6 +4859,29 @@ export function createRealisticTopGeometry({
   } else {
     weldGarmentSeamNormals(geo);
   }
+  if (hoodCollarWeldGroups && geo.attributes.normal) {
+    const nAttr = geo.attributes.normal;
+    for (let g = 0; g < hoodCollarWeldGroups.length; g++) {
+      const grp = hoodCollarWeldGroups[g];
+      let sx = 0;
+      let sy = 0;
+      let sz = 0;
+      for (let k = 0; k < grp.length; k++) {
+        const idx = grp[k];
+        sx += nAttr.getX(idx);
+        sy += nAttr.getY(idx);
+        sz += nAttr.getZ(idx);
+      }
+      const len = Math.hypot(sx, sy, sz) || 1;
+      const nxW = sx / len;
+      const nyW = sy / len;
+      const nzW = sz / len;
+      for (let k = 0; k < grp.length; k++) {
+        nAttr.setXYZ(grp[k], nxW, nyW, nzW);
+      }
+    }
+    nAttr.needsUpdate = true;
+  }
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   geo.userData = {
@@ -4848,65 +4925,106 @@ export function createRealisticTopGeometry({
  * Shared between `createRealisticTopGeometry` (Hood-On) and `clampHeadwearVerticesToRaisedHood`
  * so headwear containment always matches the exact rendered hood geometry.
  */
-function createRaisedHoodEvaluator(isMale, effLayerOffset = 0) {
+function createRaisedHoodEvaluator(isMale, effLayerOffset = 0, sampleTorsoCollarAt = null) {
   const yCenter = isMale ? 1.655 : 1.565;
   const rxOpen = isMale ? 0.104 : 0.096;
   const ryOpen = isMale ? 0.158 : 0.146;
   const czHead = isMale ? 0.019 : 0.045;
   const zBrow = isMale ? 0.118 : 0.134;
   const zCheek = isMale ? 0.088 : 0.106;
-  const zCollarF = isMale ? 0.094 : 0.082;
   const yBackTop = isMale ? 1.778 : 1.681;
-  const yBackNape = isMale ? 1.488 : 1.418;
+  const yBackNape = isMale ? 1.534 : 1.447;
+  const ySideNape = isMale ? 1.531 : 1.444;
+  const yFrontThroat = isMale ? 1.488 : 1.421;
   const zBackOcc = isMale ? -0.120 : -0.098;
-  const collarRx = (isMale ? 0.096 : 0.084) + effLayerOffset * 0.5;
+  const collarRx = (isMale ? 0.076 : 0.058) + Math.max(0.014, effLayerOffset * 1.05);
   const headCoreY = yCenter - 0.02;
+
+  const evalAnalyticCollarSeam = (signS, tVal) => {
+    const tc = clamp(tVal, 0, 1);
+    const theta = (signS < 0 ? -1 : 1) * tc * Math.PI;
+    const cosT = Math.cos(theta);
+    const sinT = tc <= 1e-6 || tc >= 1 - 1e-6 ? 0 : Math.sin(theta);
+    let ySeam;
+    if (cosT <= 0) {
+      const tBack = smoothstep(-1.0, 0.0, cosT);
+      ySeam = yBackNape * (1 - tBack) + ySideNape * tBack;
+    } else {
+      ySeam = ySideNape - (ySideNape - yFrontThroat) * Math.pow(Math.max(0, cosT), 1.35);
+    }
+    const yShoulder = isMale ? 1.472 : 1.412;
+    const neckClear = Math.max(0.006, effLayerOffset);
+    const anatAtY = sampleAnatomicalNeckRing(Math.max(yShoulder, ySeam), theta, isMale, neckClear);
+    const outerCollarBoost = Math.max(0.014, effLayerOffset * 1.05);
+    const rx = Math.max(anatAtY.rx, collarRx);
+    const czRound = isMale ? 0.000 : 0.019;
+    const rzB = (isMale ? 0.073 : 0.052) + outerCollarBoost;
+    const rzF = (isMale ? 0.093 : 0.075) + outerCollarBoost;
+    const zPure = cosT >= 0 ? czRound + rzF * cosT : czRound - rzB * (-cosT);
+    const z = cosT >= 0 ? Math.max(zPure, anatAtY.z) : Math.min(zPure, anatAtY.z);
+    return { x: rx * sinT, y: ySeam, z };
+  };
+
+  const sampleCollar = sampleTorsoCollarAt || evalAnalyticCollarSeam;
+  const pSeamFront = sampleCollar(1, 0);
+  const pSeamBack = sampleCollar(1, 1);
 
   const evalOuterHood = (s, t) => {
     const absS = Math.abs(s);
-    const signS = s < 0 ? -1 : (s > 0 ? 1 : 0);
-    const ang = s * Math.PI * 0.88;
-    const xF = Math.sin(ang) * rxOpen * (1 - 0.10 * absS * absS);
-    const yF = yCenter + Math.cos(ang) * ryOpen;
-    const browW = Math.pow(Math.max(0, Math.cos(s * Math.PI * 0.5)), 1.4);
-    const zF = zBrow * browW + (zCheek * (1 - absS * absS) + zCollarF * absS * absS) * (1 - browW);
+    const signS = s < 0 ? -1 : 1;
+    const pSeam = sampleCollar(signS, t);
+    if (absS >= 1 - 1e-7) {
+      return { x: pSeam.x, y: pSeam.y, z: pSeam.z };
+    }
 
-    // Smooth C1-continuous rounded occiput dome (eliminates top-back V-kink / pointy shark-fin corner)
-    const occDome = Math.pow(Math.max(0, Math.cos(absS * Math.PI * 0.5)), 1.24);
-    const yB = yBackNape + (yBackTop - yBackNape) * occDome;
-    const zB =
+    // Front face-opening arch (`t = 0`), closing smoothly onto `pSeamFront` at `|s| = 1`
+    const ang = s * Math.PI;
+    const yCrownF = yCenter + ryOpen;
+    const yMidF = 0.5 * (yCrownF + pSeamFront.y);
+    const ryArchF = 0.5 * (yCrownF - pSeamFront.y);
+    const xF = Math.sin(ang) * rxOpen * (1 + 0.08 * absS);
+    const yF = yMidF + Math.cos(ang) * ryArchF;
+    const browW = Math.pow(Math.max(0, Math.cos(absS * Math.PI * 0.5)), 1.35);
+    const chinW = Math.pow(absS, 2.2);
+    const zF =
+      zBrow * browW +
+      (zCheek * (1 - chinW) + pSeamFront.z * chinW) * (1 - browW);
+
+    // Smooth C1-continuous rear occiput spine (`t = 1`, `xB = 0`), meeting `pSeamBack` at `|s| = 1`
+    const occDome = Math.pow(Math.max(0, Math.cos(absS * Math.PI * 0.5)), 1.18);
+    const yB = pSeamBack.y + (yBackTop - pSeamBack.y) * occDome;
+    const zOccCurve =
       (zBackOcc + 0.014 * Math.pow(Math.max(0, Math.cos(absS * Math.PI * 0.5)), 2.4)) -
-      0.024 * Math.sin(Math.pow(absS, 0.85) * Math.PI);
+      0.026 * Math.sin(Math.pow(absS, 0.80) * Math.PI);
+    const backNeckW = Math.pow(smoothstep(0.68, 1.0, absS), 1.6);
+    const zB = zOccCurve * (1 - backNeckW) + pSeamBack.z * backNeckW;
 
-    // Smooth finite-slope lateral closure at `t = 1` (eliminates sharp rear spine keel)
-    const collarW = Math.pow(smoothstep(0.72, 1.0, absS), 1.4);
-    const xDome = xF * (1 - Math.pow(t, 2.3)) * (1 + 0.18 * Math.sin(t * Math.PI));
-    const xCollarArc = signS * (Math.abs(xF) * Math.pow(1 - t, 1.2) + collarRx * Math.sin(t * Math.PI));
-    let x = xDome * (1 - collarW) + xCollarArc * collarW;
-
+    // Transfinite Coons blend onto the 360-deg sewn hoodie neckline seam at `|s| = 1`
+    const xUpper = xF * Math.cos(t * Math.PI * 0.5) * (1 + 0.14 * Math.sin(t * Math.PI));
     const crownLift =
       (isMale ? 0.016 : 0.014) *
       Math.sin(t * Math.PI) *
-      Math.pow(Math.max(0, 1 - absS * 1.15), 1.4);
-    const napeSag =
-      -0.008 *
-      Math.sin(t * Math.PI) *
-      smoothstep(0.45, 0.95, absS) *
-      smoothstep(0.45, 1.0, t);
-    let y = yF * (1 - t) + yB * t + crownLift + napeSag;
-    let z = zF * Math.cos(t * Math.PI * 0.5) + zB * Math.sin(t * Math.PI * 0.5);
+      Math.pow(Math.max(0, 1 - absS * 1.10), 1.4);
+    const yUpper = yF * (1 - t) + yB * t + crownLift;
+    const zUpper = zF * Math.cos(t * Math.PI * 0.5) + zB * Math.sin(t * Math.PI * 0.5);
 
-    // Sculpted hoodie tailoring details:
-    //  1) Rolled front drawstring-casing hem channel (`t` in [0..0.11])
-    //  2) Subtle 2-panel center crown seam tuck (`s ~ 0`, `t > 0.10`)
-    //  3) Soft organic fleece drape fold across lower lateral cheeks (`|s|` in [0.40..0.92])
+    const seamW = Math.pow(smoothstep(0.56, 1.0, absS), 1.45);
+    const dySeam = pSeam.y - (pSeamFront.y * (1 - t) + pSeamBack.y * t);
+    const dzSeam = pSeam.z - (pSeamFront.z * Math.cos(t * Math.PI * 0.5) + pSeamBack.z * Math.sin(t * Math.PI * 0.5));
+
+    let x = xUpper * (1 - seamW * Math.sin(t * Math.PI * 0.5)) + pSeam.x * seamW;
+    let y = yUpper + seamW * dySeam;
+    let z = zUpper + seamW * dzSeam;
+
+    // Sculpted hoodie tailoring details, fading strictly to 0 along the sewn collar seam (`|s| -> 1`)
+    const detailFade = 1 - smoothstep(0.72, 0.98, absS);
     const hemCasingLoft = 0.0016 * Math.sin(clamp(t / 0.11, 0, 1) * Math.PI);
     const centerSeamGroove = -0.0007 * Math.exp(-(s * s) / 0.0014) * smoothstep(0.09, 0.22, t);
     const softDrapeWave =
       0.0018 *
       Math.pow(Math.sin(clamp((absS - 0.38) / 0.54, 0, 1) * Math.PI), 1.5) *
       Math.sin(t * Math.PI);
-    const radialDetail = hemCasingLoft + centerSeamGroove + softDrapeWave;
+    const radialDetail = (hemCasingLoft + centerSeamGroove + softDrapeWave) * detailFade;
     const rxDir = x;
     const ryDir = Math.max(0, y - headCoreY);
     const rzDir = z - czHead;
@@ -4928,7 +5046,7 @@ function createRaisedHoodEvaluator(isMale, effLayerOffset = 0) {
     const vy = targetY - p.y;
     const vz = czHead - p.z;
     const vLen = Math.max(1e-4, Math.hypot(vx, vy, vz));
-    const tWall = 0.0068 + 0.0024 * smoothstep(0.62, 1.0, absS);
+    const tWall = 0.0068 + 0.0022 * smoothstep(0.62, 1.0, absS);
     return {
       x: p.x + (vx / vLen) * tWall,
       y: p.y + (vy / vLen) * tWall,
@@ -4944,9 +5062,9 @@ function createRaisedHoodEvaluator(isMale, effLayerOffset = 0) {
     ryOpen,
     zBrow,
     zCheek,
-    zCollarF,
+    zCollarF: pSeamFront.z,
     yBackTop,
-    yBackNape,
+    yBackNape: pSeamBack.y,
     zBackOcc,
     collarRx,
     evalOuterHood,
@@ -4985,9 +5103,9 @@ function getRaisedHoodCavity(isMale) {
   }
   rimSamples.sort((a, b) => a.beta - b.beta);
 
-  // Exact right-half inner hood mesh triangles (`s` in [0..1], matching rendered `ns = 36`, `nt = 20`)
+  // Exact right-half inner hood mesh triangles (`s` in [0..1], matching rendered `ns = 36`, `nt = 22`)
   const nsHalf = 18;
-  const nt = 20;
+  const nt = 22;
   const grid = [];
   for (let i = 0; i <= nt; i++) {
     const t = i / nt;
@@ -5164,7 +5282,7 @@ function clampHeadwearVerticesToRaisedHood(verts, { isMale = false, kind = 'bean
     let rInner = cavity.sampleInnerRadius(ux, uy, uz, beta);
 
     // Guard vertices in the hood-covered angular dome that fall near the lower throat/collar seam
-    if (rInner === null && alpha >= alphaRim && y >= yBackNape - 0.04) {
+    if (rInner === null && alpha >= alphaRim && y >= yBackNape - 0.085) {
       rInner = cavity.sampleCollarRadiusAtAlpha(alpha);
     }
 

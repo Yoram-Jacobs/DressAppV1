@@ -1021,4 +1021,119 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       }
     }
   });
+
+  test('welds raised-hood outer collar ring 1:1 onto the 360-deg hoodie torso neckline with zero gap (male & female)', () => {
+    const nx = 44;
+    const nxHalf = nx / 2;
+    const ns = 36;
+    const nt = nxHalf;
+
+    for (const isMale of [false, true]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: true,
+        hoodMode: 'on',
+        layerOffset: 0.015,
+        garmentText: 'Dark Olive Hoodie',
+      });
+      const pos = geo.attributes.position;
+      const nrm = geo.attributes.normal;
+      const dWt = geo.attributes.deformWeight;
+      const outerGridStart = geo.userData.hoodVertStart;
+      expect(Number.isFinite(outerGridStart)).toBe(true);
+
+      let maxCollarGap = 0;
+      let maxAbsX = 0;
+      let minCollarNormalDot = 1;
+      for (let i = 0; i <= nt; i++) {
+        const torsoL = nxHalf - i;
+        const torsoR = nxHalf + i;
+        const hoodL = outerGridStart + i * (ns + 1);
+        const hoodR = hoodL + ns;
+
+        for (const [ti, hi] of [[torsoL, hoodL], [torsoR, hoodR]]) {
+          const dx = pos.getX(ti) - pos.getX(hi);
+          const dy = pos.getY(ti) - pos.getY(hi);
+          const dz = pos.getZ(ti) - pos.getZ(hi);
+          const gap = Math.hypot(dx, dy, dz);
+          if (gap > maxCollarGap) maxCollarGap = gap;
+          if (Math.abs(pos.getX(hi)) > maxAbsX) maxAbsX = Math.abs(pos.getX(hi));
+
+          const dot =
+            nrm.getX(ti) * nrm.getX(hi) +
+            nrm.getY(ti) * nrm.getY(hi) +
+            nrm.getZ(ti) * nrm.getZ(hi);
+          if (dot < minCollarNormalDot) minCollarNormalDot = dot;
+          expect(dWt.getX(hi)).toBeCloseTo(1.0, 4);
+        }
+
+        // Upper cranial center ridge stays rigidly anchored to head morph rather than neck stretch
+        const hoodCrown = outerGridStart + i * (ns + 1) + ns / 2;
+        expect(dWt.getX(hoodCrown)).toBeCloseTo(0.0, 4);
+      }
+
+      expect(maxCollarGap).toBeLessThan(1e-5);
+      expect(minCollarNormalDot).toBeGreaterThan(0.98);
+      expect(maxAbsX).toBeGreaterThan(isMale ? 0.080 : 0.064);
+    }
+  });
+
+  test('completely encloses inner crew-neck T-shirt collar underneath a raised-hood outerwear hoodie with zero exposed holes', () => {
+    const nx = 44;
+    for (const isMale of [false, true]) {
+      const innerGeo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: false,
+        hasOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 0.44,
+        layerOffset: 0.004,
+        garmentText: 'Optical Illusion Long-Sleeve T-Shirt',
+      });
+      const outerGeo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: true,
+        hoodMode: 'on',
+        layerOffset: 0.015,
+        garmentText: 'Dark Olive Hoodie',
+      });
+
+      const inPos = innerGeo.attributes.position;
+      const outPos = outerGeo.attributes.position;
+      const neckCz = isMale ? 0.0 : 0.019;
+
+      for (let j = 0; j <= nx; j++) {
+        const yIn = inPos.getY(j);
+        const yOut = outPos.getY(j);
+        const rIn = Math.hypot(inPos.getX(j), inPos.getZ(j) - neckCz);
+
+        // Find outer hoodie radius at the exact same height `yIn` along torso column `j`
+        let rOutAtSameY = Math.hypot(outPos.getX(j), outPos.getZ(j) - neckCz);
+        for (let row = 0; row < 6; row++) {
+          const idxHi = row * (nx + 1) + j;
+          const idxLo = (row + 1) * (nx + 1) + j;
+          const yHi = outPos.getY(idxHi);
+          const yLo = outPos.getY(idxLo);
+          if (yIn <= yHi + 1e-5 && yIn >= yLo - 1e-5 && yHi > yLo + 1e-5) {
+            const w = Math.max(0, Math.min(1, (yHi - yIn) / (yHi - yLo)));
+            const rx = outPos.getX(idxHi) * (1 - w) + outPos.getX(idxLo) * w;
+            const rz = outPos.getZ(idxHi) * (1 - w) + outPos.getZ(idxLo) * w;
+            rOutAtSameY = Math.hypot(rx, rz - neckCz);
+            break;
+          }
+        }
+
+        // Outer hoodie sewn neckline sits strictly higher around every angle AND completely encloses
+        // the inner tee collar at `yIn` by >= 8 mm radially so zero underlayer is visible from any angle.
+        expect(yOut).toBeGreaterThanOrEqual(yIn + 0.005);
+        expect(rOutAtSameY).toBeGreaterThanOrEqual(rIn + 0.008);
+      }
+    }
+  });
 });
