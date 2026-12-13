@@ -207,7 +207,7 @@ export function formatMissingItemDescription(description, t, role = "") {
     }
     return t("suitcase.missingGarment", { defaultValue: "Missing garment" });
   }
-  if (/^(?:top|bottom|shoes?|outerwear|dress|accessory|accessories)$/i.test(clean)) {
+  if (/^(?:top|bottom|shoes?|outerwear|dress|accessory|accessories|base[\s_-]*layer|mid[\s_-]*layer|outer[\s_-]*layer(?:\s*\/\s*shell)?|shell)$/i.test(clean)) {
     return labelForRole(clean, t) || clean;
   }
   return clean;
@@ -1902,6 +1902,7 @@ function Suitcase() {
                                                         {labelForRole(
                                                           item.role,
                                                           t,
+                                                          item,
                                                         )}
                                                       </h6>
                                                       <p className="text-[12px] text-text-brand font-medium">
@@ -2568,7 +2569,7 @@ function Suitcase() {
                                                     )}
                                                     <div className="">
                                                       <h6 className="text-[12px] text-dark-brand font-bold">
-                                                        {labelForRole(item.role, t)}
+                                                        {labelForRole(item.role, t, item)}
                                                       </h6>
                                                       <p className="text-[12px] text-text-brand font-medium">
                                                         {item.description}
@@ -3244,7 +3245,7 @@ function Suitcase() {
                               .filter(Boolean)
                               .map((it, itIdx) => (
                                 <li key={itIdx}>
-                                  {labelForRole(it.role, t)}: {it.description}
+                                  {labelForRole(it.role, t, it)}: {it.description}
                                 </li>
                               ))}
                           </ul>
@@ -3355,10 +3356,10 @@ function Suitcase() {
                       : [];
 
                     const outerwearItem = items.find(
-                      (i) => i?.role === "outerwear",
+                      (i) => i?.role === "outerwear" || i?.role === "outer_layer" || i?.role === "mid_layer",
                     );
                     const hasTopOrDress = items.some(
-                      (i) => i?.role === "top" || i?.role === "dress",
+                      (i) => i?.role === "top" || i?.role === "base_layer" || i?.role === "dress",
                     );
 
                     let hasValidOuterwearImage = false;
@@ -3441,7 +3442,7 @@ function Suitcase() {
 
                             <div className="">
                               <h6 className="text-[12px] text-dark-brand font-bold">
-                                {labelForRole(item.role, t)}
+                                {labelForRole(item.role, t, item)}
                               </h6>
                               <p className="text-[12px] text-text-brand font-medium">
                                 {item.description}

@@ -428,7 +428,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                       disabled={isListingTop}
                       className="text-[10px] font-semibold"
                     >
-                      {t('taxonomy.role.top', { defaultValue: 'Tops' })}
+                      {t('taxonomy.role.top', { defaultValue: 'Base Layer' })}
                     </TabsTrigger>
                     <TabsTrigger
                       value="bottoms"

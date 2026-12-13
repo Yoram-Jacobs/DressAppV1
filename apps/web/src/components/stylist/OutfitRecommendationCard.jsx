@@ -194,7 +194,7 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
                       it.url ||
                       null
                   );
-                const roleLabel = labelForRole(it.role, t);
+                const roleLabel = labelForRole(it.role, t, itObj || it);
                 const itTitle =
                   itObj?.title ||
                   itObj?.name ||

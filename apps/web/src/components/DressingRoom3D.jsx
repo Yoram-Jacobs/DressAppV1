@@ -57,6 +57,7 @@ import { RE_HAT_BANDANA, RE_HAT_HEADBAND, RE_SKIRT_TERMS, resolveGarmentLength }
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
 import { hasUnicodeTerm } from '@/lib/unicodeMatch';
 import { isNonCollaredTopText, isCollaredShirtText } from '@/lib/necklineClassifier';
+import { labelForRole } from '@/lib/taxonomy';
 import { useModalBack } from '@/lib/useModalBack';
 
 function isGarmentItemHooded(garment) {
@@ -1889,7 +1890,7 @@ export default function DressingRoom3D({
                               </p>
                               <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className="text-[9px] uppercase tracking-wider text-primary-brand font-medium">
-                                  {t(`taxonomy.categories.${g.slot}`, { defaultValue: g.slot })}
+                                  {labelForRole(g.slot, t, g)}
                                 </span>
                                 {hasConflict && (
                                   <span

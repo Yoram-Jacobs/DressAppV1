@@ -7,15 +7,19 @@
 import type { TFunction } from 'i18next';
 
 export const CATEGORY_OPTIONS = [
-  'Top',
+  'Base Layer',
+  'Mid Layer',
+  'Outer Layer / Shell',
   'Bottom',
   'Full Body',
-  'Outerwear',
   'Footwear',
   'Accessories',
 ] as const;
 
 export const SUBCATEGORY_OPTIONS: Record<string, string[]> = {
+  'Base Layer': ['T-Shirt', 'Shirt', 'Blouse', 'Polo', 'Tank Top', 'Crop Top', 'Kurta', 'Guayabera'],
+  'Mid Layer': ['Sweater', 'Hoodie', 'Cardigan', 'Vest', 'Knitwear'],
+  'Outer Layer / Shell': ['Jacket', 'Coat', 'Blazer', 'Trench', 'Parka', 'Windbreaker', 'Puffer', 'Bomber'],
   Top: ['T-Shirt', 'Shirt', 'Blouse', 'Sweater', 'Hoodie', 'Polo', 'Tank Top', 'Crop Top', 'Vest', 'Knitwear', 'Kurta', 'Guayabera'],
   Bottom: ['Jeans', 'Trousers', 'Pants', 'Shorts', 'Skirt', 'Leggings', 'Sweatpants', 'Cargo Pants', 'Dhoti', 'Salwar'],
   'Full Body': ['Dress', 'Jumpsuit', 'Romper', 'Suit', 'Overall', 'Abaya', 'Kaftan', 'Galabiya', 'Thobe', 'Sherwani', 'Sari', 'Lehenga', 'Hanbok', 'Kimono', 'Dirndl'],
@@ -101,11 +105,108 @@ const fallback = (t: TFunction, key: string, raw?: string) => {
   }
 };
 
+const _MOBILE_CATEGORY_ALIASES: Record<string, string> = {
+  'base layer': 'base_layer',
+  'base_layer': 'base_layer',
+  'base-layer': 'base_layer',
+  'שכבת בסיס': 'base_layer',
+  'שכבת_בסיס': 'base_layer',
+  'طبقة أساسية': 'base_layer',
+  'mid layer': 'mid_layer',
+  'mid_layer': 'mid_layer',
+  'mid-layer': 'mid_layer',
+  'midlayer': 'mid_layer',
+  'שכבת ביניים': 'mid_layer',
+  'שכבת_ביניים': 'mid_layer',
+  'طبقة متوسطة': 'mid_layer',
+  'outer layer / shell': 'outer_layer',
+  'outer_layer_/_shell': 'outer_layer',
+  'outer_layer_shell': 'outer_layer',
+  'outer layer': 'outer_layer',
+  'outer_layer': 'outer_layer',
+  'shell': 'outer_layer',
+  'shell_layer': 'outer_layer',
+  'outer_shell': 'outer_layer',
+  'שכבה חיצונית / מעטפת': 'outer_layer',
+  'שכבה_חיצונית_/_מעטפת': 'outer_layer',
+  'שכבה חיצונית': 'outer_layer',
+  'מעטפת': 'outer_layer',
+  'طبقة خارجية / واقية': 'outer_layer',
+  'full body': 'full_body',
+  'full_body': 'full_body',
+};
+
+const _RE_MOBILE_MID = /(?:sweaters?|knitwear|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece|vests?|waistcoats?|gilets?|סוודר|סריג|קרדיגן|קפוצ|סווטשירט|פליז|ווסט|וסט|אפודה|كنزة|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|свитер|худи|толстовка|кардиган|жилет|毛衣|卫衣|开衫|马甲|セーター|パーカー|カーディガン|ベスト|니트|스웨터|후드|가디건)/i;
+const _RE_MOBILE_SHELL = /(?:coats?|overcoats?|trench|raincoats?|rain\s*jackets?|windbreakers?|windcoats?|anoraks?|parkas?|peacoats?|jackets?|blazers?|ponchos?|capes?|sherwanis?|achkans?|מעיל|ז'?קט|ג'?קט|בלייזר|שכמיי?ה|פונצ|שרוואני|معطف|جاكيت|سترة|بليزر|mantel|jacke|abrigo|chaqueta|manteau|veste|cappotto|giacca|casaco|jaqueta|пальто|куртка|плащ|ветровка|пиджак|大衣|外套|夹克|风衣|雨衣|コート|ジャケット|코트|재킷|블레이저)/i;
+
+export const canonicalMobileCategoryKey = (code?: string): string => {
+  if (!code) return '';
+  const raw = String(code).trim().toLowerCase();
+  const s = raw.replace(/\s+/g, '_');
+  return _MOBILE_CATEGORY_ALIASES[raw] || _MOBILE_CATEGORY_ALIASES[s] || s;
+};
+
+export const isMobileMidLayerGarment = (item?: any): boolean => {
+  if (!item || typeof item !== 'object') return false;
+  const cat = canonicalMobileCategoryKey(item.category);
+  if (cat === 'mid_layer') return true;
+  if (['bottom', 'footwear', 'shoes', 'accessories', 'accessory', 'full_body', 'dress', 'underwear', 'headwear'].includes(cat)) {
+    return false;
+  }
+  const blob = [item.sub_category, item.subcategory, item.item_type, item.title, item.name].filter(Boolean).join(' ');
+  if (!blob || /sweatpants?|joggers?|טרנינג|מכנס/i.test(blob)) return false;
+  if (_RE_MOBILE_SHELL.test(blob) && !/fleece|vest|waistcoat|gilet|cardigan|hoodie|sweatshirt|sweater|סוודר|קפוצ|סווטשירט|קרדיגן|ווסט|וסט|אפודה/i.test(blob)) {
+    return false;
+  }
+  return _RE_MOBILE_MID.test(blob);
+};
+
+export const resolveEffectiveCategoryKey = (item?: any): string => {
+  if (!item) return '';
+  if (typeof item === 'string') return canonicalMobileCategoryKey(item);
+  const cat = canonicalMobileCategoryKey(item.category);
+  if (cat === 'base_layer' || cat === 'mid_layer' || cat === 'outer_layer') return cat;
+  if (cat === 'top' || cat === 'tops' || cat === 'outerwear' || !cat) {
+    if (isMobileMidLayerGarment(item)) return 'mid_layer';
+    const blob = [item.sub_category, item.subcategory, item.item_type, item.title, item.name].filter(Boolean).join(' ');
+    if (cat === 'outerwear' || _RE_MOBILE_SHELL.test(blob)) return 'outer_layer';
+    if (cat === 'top' || cat === 'tops') return 'base_layer';
+  }
+  return cat;
+};
+
+export const resolveCanonicalCategoryValue = (item?: any): string => {
+  const k = resolveEffectiveCategoryKey(item);
+  const map: Record<string, string> = {
+    base_layer: 'Base Layer',
+    mid_layer: 'Mid Layer',
+    outer_layer: 'Outer Layer / Shell',
+    top: 'Base Layer',
+    outerwear: 'Outer Layer / Shell',
+    bottom: 'Bottom',
+    full_body: 'Full Body',
+    dress: 'Full Body',
+    footwear: 'Footwear',
+    shoes: 'Footwear',
+    accessories: 'Accessories',
+    accessory: 'Accessories',
+    underwear: 'Underwear',
+  };
+  return map[k] || (typeof item === 'object' ? item?.category : item) || 'Base Layer';
+};
+
 export const labelForCategory = (code?: string, t?: TFunction): string => {
   if (!code) return '';
   if (!t) return code;
   if (code === 'all' || code === '__all__') return fallback(t, 'taxonomy.categories.all', 'All');
-  return fallback(t, `taxonomy.categories.${slug(code)}`, code);
+  const k = canonicalMobileCategoryKey(code);
+  return fallback(t, `taxonomy.categories.${k}`, code);
+};
+
+export const labelForItemCategory = (item?: any, t?: TFunction): string => {
+  if (!item) return '';
+  const eff = resolveEffectiveCategoryKey(item);
+  return labelForCategory(eff || item.category, t);
 };
 
 export const labelForSubCategory = (code?: string, t?: TFunction): string => {
@@ -212,10 +313,28 @@ export const labelForSource = (code?: string, t?: TFunction): string => {
   return fallback(t, `taxonomy.source.${code}`, code);
 };
 
-export const labelForRole = (code?: string, t?: TFunction): string => {
+export const labelForRole = (code?: string, t?: TFunction, item?: any): string => {
   if (!code) return '';
   if (!t) return code;
-  return fallback(t, `taxonomy.role.${code}`, code);
+  const k = canonicalMobileCategoryKey(code);
+  const aliasMap: Record<string, string> = {
+    top: 'base_layer',
+    tops: 'base_layer',
+    shirt: 'base_layer',
+    outerwear: 'outer_layer',
+    coat: 'outer_layer',
+    jacket: 'outer_layer',
+    footwear: 'shoes',
+    shoe: 'shoes',
+    accessories: 'accessory',
+    full_body: 'dress',
+    one_piece: 'dress',
+  };
+  let finalRole = aliasMap[k] || k;
+  if (item && typeof item === 'object' && (finalRole === 'base_layer' || finalRole === 'outer_layer')) {
+    if (isMobileMidLayerGarment(item)) finalRole = 'mid_layer';
+  }
+  return fallback(t, `taxonomy.role.${finalRole}`, fallback(t, `taxonomy.categories.${finalRole}`, code));
 };
 
 export const labelForItemType = (code?: string, t?: TFunction): string => {

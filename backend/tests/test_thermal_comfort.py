@@ -1511,4 +1511,54 @@ async def test_winter_acclimatization_and_bandana_excluded_from_prioritized_clos
     assert "beanie-1" in picked_ids or "beanie-2" in picked_ids
 
 
+def test_three_layer_terminology_canonicalization_and_classification():
+    """Verify Base Layer, Mid Layer, and Outer Layer / Shell normalize cleanly across services while preserving legacy compatibility."""
+    from app.services.canonical import canonicalize_category
+    from app.services.stylist_scheduler_brain import norm_category
+    from app.services.stylist_qa_engine import ROLE_ALLOWED_CATEGORIES
+    from app.services.thermal_comfort import (
+        is_midlayer_outerwear,
+        is_outer_or_midlayer_garment,
+        is_true_base_top,
+    )
+
+    assert canonicalize_category("Base Layer") == "Base Layer"
+    assert canonicalize_category("base_layer") == "Base Layer"
+    assert canonicalize_category("שכבת בסיס") == "Base Layer"
+    assert canonicalize_category("Mid Layer") == "Mid Layer"
+    assert canonicalize_category("mid_layer") == "Mid Layer"
+    assert canonicalize_category("שכבת ביניים") == "Mid Layer"
+    assert canonicalize_category("Outer Layer / Shell") == "Outer Layer / Shell"
+    assert canonicalize_category("outer_layer") == "Outer Layer / Shell"
+    assert canonicalize_category("שכבה חיצונית / מעטפת") == "Outer Layer / Shell"
+
+    # Legacy DB/test canonical outputs remain intact
+    assert canonicalize_category("outerwear") == "Outerwear"
+    assert canonicalize_category("חלק עליון") == "Top"
+
+    # Planner slot normalization routes 3 layers to canonical internal slots
+    assert norm_category("Base Layer") == "top"
+    assert norm_category("שכבת בסיס") == "top"
+    assert norm_category("Mid Layer") == "outerwear"
+    assert norm_category("שכבת ביניים") == "outerwear"
+    assert norm_category("Outer Layer / Shell") == "outerwear"
+    assert norm_category("שכבה חיצונית / מעטפת") == "outerwear"
+
+    base_tee = {"category": "Base Layer", "title": "White Cotton Crew T-Shirt"}
+    mid_hoodie = {"category": "Mid Layer", "title": "Heather Fleece Hoodie"}
+    shell_jacket = {"category": "Outer Layer / Shell", "title": "Waterproof Shell Coat"}
+
+    assert is_true_base_top(base_tee) is True
+    assert is_outer_or_midlayer_garment(base_tee) is False
+    assert is_midlayer_outerwear(mid_hoodie) is True
+    assert is_outer_or_midlayer_garment(mid_hoodie) is True
+    assert is_outer_or_midlayer_garment(shell_jacket) is True
+    assert is_midlayer_outerwear(shell_jacket) is False
+
+    assert "base layer" in ROLE_ALLOWED_CATEGORIES["top"]
+    assert "mid layer" in ROLE_ALLOWED_CATEGORIES["outerwear"]
+    assert "outer layer / shell" in ROLE_ALLOWED_CATEGORIES["outerwear"]
+
+
+
 

@@ -101,6 +101,98 @@ export const CANONICAL_CATEGORY_KEYS = {
   'משקפי': 'glasses',
   'חגורה': 'belt',
   'חגורות': 'belt',
+  // 3-Layer System canonical & localized aliases
+  'base layer': 'base_layer',
+  'base_layer': 'base_layer',
+  'base-layer': 'base_layer',
+  'baselayer': 'base_layer',
+  'first layer': 'base_layer',
+  'first_layer': 'base_layer',
+  'inner layer': 'base_layer',
+  'inner_layer': 'base_layer',
+  'שכבת בסיס': 'base_layer',
+  'שכבת_בסיס': 'base_layer',
+  'طبقة أساسية': 'base_layer',
+  'طبقة_أساسية': 'base_layer',
+  'basisschicht': 'base_layer',
+  'capa base': 'base_layer',
+  'capa_base': 'base_layer',
+  'couche de base': 'base_layer',
+  'couche_de_base': 'base_layer',
+  'strato base': 'base_layer',
+  'strato_base': 'base_layer',
+  'basislaag': 'base_layer',
+  'camada base': 'base_layer',
+  'camada_base': 'base_layer',
+  'базовый слой': 'base_layer',
+  'базовый_слой': 'base_layer',
+  '基础层': 'base_layer',
+  'ベースレイヤー': 'base_layer',
+  'आधार परत': 'base_layer',
+  'आधार_परत': 'base_layer',
+  'mid layer': 'mid_layer',
+  'mid_layer': 'mid_layer',
+  'mid-layer': 'mid_layer',
+  'midlayer': 'mid_layer',
+  'insulating layer': 'mid_layer',
+  'insulating_layer': 'mid_layer',
+  'שכבת ביניים': 'mid_layer',
+  'שכבת_ביניים': 'mid_layer',
+  'طبقة متوسطة': 'mid_layer',
+  'طبقة_متوسطة': 'mid_layer',
+  'zwischenschicht': 'mid_layer',
+  'capa intermedia': 'mid_layer',
+  'capa_intermedia': 'mid_layer',
+  'couche intermédiaire': 'mid_layer',
+  'couche_intermédiaire': 'mid_layer',
+  'strato intermedio': 'mid_layer',
+  'strato_intermedio': 'mid_layer',
+  'tussenlaag': 'mid_layer',
+  'camada intermediária': 'mid_layer',
+  'camada_intermediária': 'mid_layer',
+  'средний слой': 'mid_layer',
+  'средний_слой': 'mid_layer',
+  '中间层': 'mid_layer',
+  'ミッドレイヤー': 'mid_layer',
+  'मध्य परत': 'mid_layer',
+  'मध्य_परत': 'mid_layer',
+  'outer layer / shell': 'outer_layer',
+  'outer_layer_/_shell': 'outer_layer',
+  'outer_layer_shell': 'outer_layer',
+  'outer layer': 'outer_layer',
+  'outer_layer': 'outer_layer',
+  'outer-layer': 'outer_layer',
+  'shell': 'outer_layer',
+  'shell layer': 'outer_layer',
+  'shell_layer': 'outer_layer',
+  'outer shell': 'outer_layer',
+  'outer_shell': 'outer_layer',
+  'שכבה חיצונית / מעטפת': 'outer_layer',
+  'שכבה_חיצונית_/_מעטפת': 'outer_layer',
+  'שכבה חיצונית': 'outer_layer',
+  'שכבה_חיצונית': 'outer_layer',
+  'מעטפת': 'outer_layer',
+  'طبقة خارجية / واقية': 'outer_layer',
+  'طبقة_خارجية_/_واقية': 'outer_layer',
+  'außenschicht / shell': 'outer_layer',
+  'außenschicht_/_shell': 'outer_layer',
+  'außenschicht': 'outer_layer',
+  'capa exterior / shell': 'outer_layer',
+  'capa_exterior_/_shell': 'outer_layer',
+  'couche externe / shell': 'outer_layer',
+  'couche_externe_/_shell': 'outer_layer',
+  'strato esterno / shell': 'outer_layer',
+  'strato_esterno_/_shell': 'outer_layer',
+  'buitenlaag / shell': 'outer_layer',
+  'buitenlaag_/_shell': 'outer_layer',
+  'camada externa / shell': 'outer_layer',
+  'camada_externa_/_shell': 'outer_layer',
+  'внешний слой / шелл': 'outer_layer',
+  'внешний_слой_/_шелл': 'outer_layer',
+  '外层／防护壳层': 'outer_layer',
+  'アウターレイヤー／シェル': 'outer_layer',
+  'बाहरी परत / शेल': 'outer_layer',
+  'बाहरी_परत_/_शेल': 'outer_layer',
   // English / standard
   'top': 'top',
   'tops': 'top',
@@ -124,6 +216,99 @@ export const CANONICAL_CATEGORY_KEYS = {
   'hat': 'headwear',
   'glasses': 'glasses',
   'belt': 'belt',
+};
+
+const _NON_UPPER_LAYER_KEYS = new Set([
+  'bottom', 'footwear', 'shoes', 'accessories', 'accessory',
+  'full_body', 'dress', 'underwear', 'headwear', 'bag', 'belt',
+  'glasses', 'watch', 'necktie', 'scarf', 'jewelry', 'swimwear',
+]);
+
+const _RE_MID_LAYER = /(?:^|[^\p{L}\p{N}])(?:sweaters?|knitwear|knit\s*top|knitted\s*top|pullovers?|jumpers?|cardigans?|hoodies?|sweatshirts?|fleece(?:\s*(?:jacket|pullover|top|zip))?|vests?|waistcoats?|gilets?|sweater\s*vests?|puffer\s*vests?|quilted\s*vests?|סוודר(?:ים)?|סריג(?:ים)?|קרדיגן(?:ים)?|קפוצ['’׳]?ון(?:ים)?|סווטשירט(?:ים)?|סווטשרט(?:ים)?|פליז|ווסט(?:ים)?|וסט(?:ים)?|אפוד(?:ה|ות)|كنز(?:ة|ات)|سويتر|هودي|سويت\s*شيرت|كارديجان|صديري|strickjacke|kapuzenpullover|su[eé]ter|sudadera|chaleco|felpa|maglione|moletom|свитер|худи|толстовка|кардиган|жилет)(?=$|[^\p{L}\p{N}])|毛衣|卫衣|开衫|马甲|セーター|パーカー|カーディガン|ベスト|स्वेटर|हुडी|स्वेटशर्ट|कार्डिगन|니트|스웨터|후드|맨투맨|가디건|조끼/iu;
+
+const _RE_OUTER_SHELL = /(?:^|[^\p{L}\p{N}])(?:coats?|overcoats?|trench(?:\s*coats?)?|raincoats?|rain\s*jackets?|windcoats?|windbreakers?|hardshells?|hard\s*shells?|softshells?|soft\s*shells?|shell\s*jackets?|anoraks?|parkas?|peacoats?|jackets?|blazers?|sport\s*coats?|suit\s*jackets?|leather\s*jackets?|moto\s*jackets?|biker\s*jackets?|denim\s*jackets?|trucker\s*jackets?|bombers?|puffer\s*jackets?|down\s*jackets?|capes?|ponchos?|sherwanis?|achkans?|bandhgalas?|nehru\s*jackets?|bisht|מעיל(?:ים|\s+גשם|\s+רוח)?|ז['’׳]?קט(?:ים)?|ג['’׳]?קט(?:ים)?|בלייזר(?:ים)?|מקטורן|שכמיי?ה|פונצ['’׳]?ו|שרוואני|מעיל\s*טרנץ['’׳]?|معطف|جاكيت|سترة|بليزر|mantel|jacke|regenmantel|windjacke|abrigo|chaqueta|cazadora|impermeable|cortavientos|manteau|veste|blouson|imperméable|coupe-vent|cappotto|giacca|casaco|jaqueta|corta-vento|jas|regenjas|пальто|куртка|плащ|ветровка|пиджак|блейзер)(?=$|[^\p{L}\p{N}])|大衣|外套|夹克|风衣|雨衣|冲锋衣|コート|ジャケット|ウィンドブレーカー|レインコート|ブレザー|कोट|जैकेट|ब्लेज़र|रेनकोट|코트|재킷|자켓|블레이저|점퍼|바람막이/iu;
+
+const _RE_BOTTOM_EXCL = /sweatpants?|joggers?|track\s*pants?|טרנינג|מכנס|שורט/iu;
+
+const _garmentMetaBlob = (item) =>
+  [
+    item?.sub_category,
+    item?.subcategory,
+    item?.item_type,
+    item?.title,
+    item?.name,
+    item?.caption,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+export const isMidLayerGarment = (item) => {
+  if (!item || typeof item !== 'object') return false;
+  const catKey = canonicalCategoryKey(item.category);
+  if (catKey === 'mid_layer') return true;
+  if (catKey && _NON_UPPER_LAYER_KEYS.has(catKey)) return false;
+  const blob = _garmentMetaBlob(item);
+  if (!blob || _RE_BOTTOM_EXCL.test(blob)) return false;
+  // Windbreakers, raincoats, overcoats, trenches, blazers, and parkas belong in Outer Layer / Shell even if wool/fleece-lined
+  if (_RE_OUTER_SHELL.test(blob) && !/fleece|vest|waistcoat|gilet|cardigan|hoodie|sweatshirt|sweater|סוודר|קפוצ|סווטשירט|קרדיגן|ווסט|וסט|אפודה/i.test(blob)) {
+    return false;
+  }
+  return _RE_MID_LAYER.test(blob);
+};
+
+export const isOuterShellGarment = (item) => {
+  if (!item || typeof item !== 'object') return false;
+  const catKey = canonicalCategoryKey(item.category);
+  if (catKey === 'outer_layer') return true;
+  if (catKey && _NON_UPPER_LAYER_KEYS.has(catKey)) return false;
+  const blob = _garmentMetaBlob(item);
+  if (!blob) return false;
+  return _RE_OUTER_SHELL.test(blob) && !isMidLayerGarment(item);
+};
+
+export const resolveEffectiveCategoryKey = (item) => {
+  if (!item) return '';
+  if (typeof item === 'string') return canonicalCategoryKey(item);
+  const catKey = canonicalCategoryKey(item.category);
+  if (catKey === 'base_layer' || catKey === 'mid_layer' || catKey === 'outer_layer') {
+    return catKey;
+  }
+  if (catKey === 'top' || catKey === 'outerwear' || !catKey) {
+    if (isMidLayerGarment(item)) return 'mid_layer';
+    if (isOuterShellGarment(item) || catKey === 'outerwear') return 'outer_layer';
+    if (catKey === 'top') return 'base_layer';
+  }
+  return catKey;
+};
+
+const _CANONICAL_CATEGORY_VALUE_MAP = {
+  base_layer: 'Base Layer',
+  mid_layer: 'Mid Layer',
+  outer_layer: 'Outer Layer / Shell',
+  top: 'Base Layer',
+  outerwear: 'Outer Layer / Shell',
+  bottom: 'Bottom',
+  full_body: 'Full Body',
+  dress: 'Full Body',
+  footwear: 'Footwear',
+  shoes: 'Footwear',
+  accessories: 'Accessories',
+  accessory: 'Accessories',
+  underwear: 'Underwear',
+};
+
+export const resolveCanonicalCategoryValue = (item) => {
+  const key = resolveEffectiveCategoryKey(item);
+  return _CANONICAL_CATEGORY_VALUE_MAP[key] || (typeof item === 'object' ? item?.category : item) || 'Base Layer';
+};
+
+export const labelForItemCategory = (item, t) => {
+  if (!item) return '';
+  const effKey = resolveEffectiveCategoryKey(item);
+  if (effKey) {
+    return labelForCategory(effKey, t);
+  }
+  return labelForCategory(item.category, t);
 };
 
 export const canonicalCategoryKey = (code) => {
@@ -228,17 +413,33 @@ export const labelForSource = (code, t) => {
   return fallback(t, key, code);
 };
 
-export const labelForRole = (code, t) => {
+export const labelForRole = (code, t, item = null) => {
   if (!code) return '';
-  const normalized = slug(code);
+  const normalized = canonicalCategoryKey(code);
   const aliasMap = {
     footwear: 'shoes',
     shoe: 'shoes',
     accessories: 'accessory',
     full_body: 'dress',
     one_piece: 'dress',
+    shirt: 'base_layer',
+    top: 'base_layer',
+    tops: 'base_layer',
+    coat: 'outer_layer',
+    jacket: 'outer_layer',
+    outerwear: 'outer_layer',
+    shell: 'outer_layer',
+    shell_layer: 'outer_layer',
+    outer_shell: 'outer_layer',
   };
-  const finalRole = aliasMap[normalized] || normalized;
+  let finalRole = aliasMap[normalized] || normalized;
+  if (item && typeof item === 'object' && (finalRole === 'base_layer' || finalRole === 'outer_layer')) {
+    if (isMidLayerGarment(item)) {
+      finalRole = 'mid_layer';
+    } else if (finalRole === 'base_layer' && isOuterShellGarment(item)) {
+      finalRole = 'outer_layer';
+    }
+  }
   const key = `taxonomy.role.${finalRole}`;
   return fallback(t, key, fallback(t, `taxonomy.categories.${finalRole}`, code));
 };
@@ -895,16 +1096,18 @@ export const canonicalSubCategoryKey = (raw) => {
 export const canonicalCategoryForSubCategory = (raw) => {
   const canonical = canonicalSubCategoryKey(raw);
   if (!canonical) return null;
-  const topKeys = new Set(['t_shirts', 'tailored_shirts', 'polo_shirt', 'sweatshirts', 'knitwear', 'blouses', 'tank_tops', 'tunics']);
+  const baseKeys = new Set(['t_shirts', 'tailored_shirts', 'polo_shirt', 'blouses', 'tank_tops', 'tunics']);
+  const midKeys = new Set(['sweatshirts', 'knitwear', 'vests']);
   const bottomKeys = new Set(['jeans', 'trousers', 'cargo_pants', 'shorts', 'sweatpants', 'leggings', 'skirts', 'pleated_skirt', 'a_line_skirt', 'pencil_skirt', 'mini_skirt', 'midi_skirt', 'maxi_skirt']);
-  const outerwearKeys = new Set(['coats', 'jackets', 'blazers', 'vests', 'capes_and_ponchos', 'shrugs', 'performance_gear']);
+  const outerShellKeys = new Set(['coats', 'jackets', 'blazers', 'capes_and_ponchos', 'shrugs', 'performance_gear']);
   const fullBodyKeys = new Set(['dress', 'dresses', 'midi_dresses', 'mini_dresses', 'maxi_dresses', 'evening_dresses', 'sundresses', 'wrap_dresses', 'suit', 'jumpsuits_and_rompers', 'overalls', 'cultural_traditional']);
   const footwearKeys = new Set(['shoes', 'sneakers', 'boots', 'sandals', 'heels', 'flats', 'slippers', 'loafers', 'oxfords', 'oxford_shoes']);
   const accessoryKeys = new Set(['bags', 'belts', 'headwear', 'scarves_and_wraps', 'gloves', 'jewelry', 'sunglasses', 'wallets', 'ties', 'socks', 'handbag', 'clutch', 'basket_bag']);
 
-  if (topKeys.has(canonical)) return 'Top';
+  if (baseKeys.has(canonical)) return 'Base Layer';
+  if (midKeys.has(canonical)) return 'Mid Layer';
   if (bottomKeys.has(canonical)) return 'Bottom';
-  if (outerwearKeys.has(canonical)) return 'Outerwear';
+  if (outerShellKeys.has(canonical)) return 'Outer Layer / Shell';
   if (fullBodyKeys.has(canonical)) return 'Full Body';
   if (footwearKeys.has(canonical)) return 'Footwear';
   if (accessoryKeys.has(canonical)) return 'Accessories';

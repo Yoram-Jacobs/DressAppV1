@@ -82,11 +82,20 @@ export function deriveSizeFromPreferences(user, item) {
     return pick('pants_size');
   }
 
-  // Default: top / outerwear — shirt size is the best general proxy.
+  // Default: base layer / mid layer / outer layer — shirt size is the best general proxy.
   if (
+    cat === 'base layer' ||
+    cat === 'base_layer' ||
+    cat === 'mid layer' ||
+    cat === 'mid_layer' ||
+    cat === 'outer layer / shell' ||
+    cat === 'outer_layer' ||
     cat === 'top' ||
     cat === 'tops' ||
     cat === 'outerwear' ||
+    cat === 'שכבת בסיס' ||
+    cat === 'שכבת ביניים' ||
+    cat === 'שכבה חיצונית / מעטפת' ||
     cat === 'חלק עליון' ||
     cat === 'עליונית' ||
     /shirt|tee|t-shirt|blouse|sweater|hoodie|jacket|coat|cardigan|blazer|חולצ|סוודר|ז'?קט|מעיל/.test(

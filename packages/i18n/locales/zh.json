@@ -243,19 +243,19 @@
       "garments": {
         "blazer": {
           "alt": "海军蓝西装外套",
-          "category": "外套大衣",
+          "category": "外层 / 防护壳",
           "name": "海军蓝 Tech 西装外套",
           "meta": "014号——防水"
         },
         "sweater": {
           "alt": "灰色针织毛衣",
-          "category": "针织单品",
+          "category": "中间层",
           "name": "美利奴羊毛圆领衫",
           "meta": "027号 — 灰灰色"
         },
         "shirt": {
           "alt": "白色礼服衬衫",
-          "category": "顶层",
+          "category": "基础层",
           "name": "棉质正装衬衫",
           "meta": "041号 — 粉笔白"
         }
@@ -287,12 +287,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "外套大衣",
+          "category": "外层 / 防护壳",
           "title": "海军蓝 Tech 西装外套（防水）",
           "description": "契合正式商务会议，轻松应对细雨天气。"
         },
         "shirt": {
-          "category": "顶层",
+          "category": "基础层",
           "title": "有机棉白色正装衬衫",
           "description": "清爽、干净、专业的基础造型。"
         },
@@ -715,7 +715,7 @@
     "tradition": "传统风格",
     "traditionPlaceholder": "例如 阿拉伯、犹太",
     "genderPlaceholder": "中性",
-    "categoryPlaceholder": "上装",
+    "categoryPlaceholder": "基础层",
     "dressCode": "着装规范",
     "dressCodePlaceholder": "休闲",
     "patternPlaceholder": "纯色",
@@ -2571,9 +2571,9 @@
   "taxonomy": {
     "categories": {
       "all": "全部",
-      "top": "上装",
+      "top": "基础层",
       "bottom": "下装",
-      "outerwear": "外套",
+      "outerwear": "外层 / 防护壳",
       "full_body": "连体/套装",
       "footwear": "鞋履",
       "shoes": "鞋子",
@@ -2588,7 +2588,10 @@
       "necktie": "领带",
       "scarf": "围巾",
       "bag": "包袋",
-      "jewelry": "珠宝"
+      "jewelry": "珠宝",
+      "base_layer": "基础层",
+      "mid_layer": "中间层",
+      "outer_layer": "外层 / 防护壳"
     },
     "dress_code": {
       "casual": "休闲",
@@ -2688,15 +2691,18 @@
       "retail": "零售 / 品牌"
     },
     "role": {
-      "top": "上装",
+      "top": "基础层",
       "bottom": "下装",
-      "outerwear": "外套",
+      "outerwear": "外层 / 防护壳",
       "shoes": "鞋履",
       "accessory": "配饰",
       "dress": "连衣裙",
       "other": "其他",
       "bag": "包袋",
-      "headwear": "帽饰"
+      "headwear": "帽饰",
+      "base_layer": "基础层",
+      "mid_layer": "中间层",
+      "outer_layer": "外层 / 防护壳"
     },
     "sub_category": {
       "boots": "靴子",
@@ -4212,9 +4218,9 @@
     "planner_title": "服装规划师",
     "planner_p1": "服装规划器可帮助您分层、排列和评估您的造型选择：",
     "planner_item1_title": "服装画布",
-    "planner_item1_desc": "从衣橱中选择上装、下装、连衣裙、鞋履和配饰在虚拟形象上试穿。上装贴合肩宽与领口并保留原始剪裁；裤装贴合腰部与骨盆并保留裤腿版型；成双鞋履会自动拆分为每只脚穿一只鞋。",
-    "planner_item2_title": "双画布（分层）",
-    "planner_item2_desc": "如果您在衬衫外穿夹克或外套，界面会呈现并排视图（一个头像显示外套，一个头像不显示），以便您可以同时查看两层。",
+    "planner_item1_desc": "从衣橱中选择基础层、中间层、外层 / 防护壳、下装、连衣裙、鞋履和配饰，在 3D 虚拟形象或个人照片上试穿叠搭。",
+    "planner_item2_title": "并排叠穿视图",
+    "planner_item2_desc": "当您在基础层外搭配中间层或外层 / 防护壳时，DressApp 会同时展示穿着外层与不穿外层的效果。",
     "planner_item3_title": "交互式身体测绘",
     "planner_item3_desc": "直接点击头像身上的任何服装即可打开其专用详细信息窗格。",
     "planner_item4_title": "评分和指标",
@@ -4232,7 +4238,7 @@
     "closet_page_title": "您的衣橱",
     "closet_page_p1": "在清爽直观的界面中浏览、整理并管理您的所有衣物：",
     "closet_view_title": "浏览与筛选",
-    "closet_view_desc": "以网格视图查看所有上衣、下装、连衣裙、鞋履和外套。可按类别、颜色、季节或场合筛选，或按语义搜索。",
+    "closet_view_desc": "在网格中浏览您的所有基础层、中间层、外层 / 防护壳、下装、连衣裙和鞋履，并按层级、颜色或季节筛选。",
     "closet_select_title": "多选管理",
     "closet_select_desc": "开启多选模式可同时勾选多件衣物——方便批量归组或删除不再穿的衣物。",
     "closet_group_title": "配套套装与相似单品",
@@ -4403,9 +4409,9 @@
       "planner_title": "穿搭规划",
       "planner_p1": "服装规划器可帮助您分层、安排和评估您的造型选择：",
       "planner_item1_title": "服装画布",
-      "planner_item1_desc": "从衣橱中选择上装、下装、连衣裙、鞋履和配饰在虚拟形象上试穿。上装贴合肩宽与领口并保留原始剪裁；裤装贴合腰部与骨盆并保留裤腿版型；成双鞋履会自动拆分为每只脚穿一只鞋。",
-      "planner_item2_title": "双画布（分层）",
-      "planner_item2_desc": "如果您在衬衫外穿夹克或外套，界面会呈现并排视图（一个头像显示外套，一个头像不显示），以便您可以同时查看两层。",
+      "planner_item1_desc": "从衣橱中选择基础层、中间层、外层 / 防护壳、下装、连衣裙、鞋履和配饰，在 3D 虚拟形象或个人照片上试穿叠搭。",
+      "planner_item2_title": "并排叠穿视图",
+      "planner_item2_desc": "当您在基础层外搭配中间层或外层 / 防护壳时，DressApp 会同时展示穿着外层与不穿外层的效果。",
       "planner_item3_title": "交互式身体测绘",
       "planner_item3_desc": "直接单击头像身上的任何服装即可打开其专用的详细信息窗格。",
       "planner_item4_title": "评分与指标",
@@ -4423,7 +4429,7 @@
       "closet_page_title": "您的衣橱",
       "closet_page_p1": "在清爽直观的界面中浏览、整理并管理您的所有衣物：",
       "closet_view_title": "浏览与筛选",
-      "closet_view_desc": "以网格视图查看所有上衣、下装、连衣裙、鞋履和外套。可按类别、颜色、季节或场合筛选，或按语义搜索。",
+      "closet_view_desc": "在网格中浏览您的所有基础层、中间层、外层 / 防护壳、下装、连衣裙和鞋履，并按层级、颜色或季节筛选。",
       "closet_select_title": "多选管理",
       "closet_select_desc": "开启多选模式可同时勾选多件衣物——方便批量归组或删除不再穿的衣物。",
       "closet_group_title": "配套套装与相似单品",
@@ -6429,9 +6435,9 @@
       "accessoryClashTitle": "配饰风格不协调",
       "accessoryClashMessage": "配饰在皮革颜色或正式度上与整体造型不一致。",
       "accessoryClashAction": "保持腰带与皮鞋颜色一致，并使配饰风格贴合整体穿搭。",
-      "missingBaseLayerTitle": "缺少内搭打底衫",
-      "missingBaseLayerMessage": "外套、毛衣、卫衣或雨衣内需要搭配基础T恤、衬衫或保暖打底衫。",
-      "missingBaseLayerAction": "在外层衣物内添加T恤、衬衫或保暖打底上衣。",
+      "missingBaseLayerTitle": "中间层 / 外层下方需要搭配基础层",
+      "missingBaseLayerMessage": "所有中间层（毛衣、连帽衫、开衫、马甲）和外层 / 防护壳都需要搭配基础层作为内搭。",
+      "missingBaseLayerAction": "请在下方添加一件T恤、衬衫、Polo衫或保暖基础层。",
       "weatherMismatchTitle": "与天气预报不匹配",
       "weatherMismatchMessage": "部分单品不适合预报的气温或降雨天气。",
       "weatherMismatchAction": "请根据天气调整保暖叠穿、保暖帽或防雨鞋履。",

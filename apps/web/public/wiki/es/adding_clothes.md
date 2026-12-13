@@ -14,7 +14,7 @@ Puedes añadir ropa tomando fotos en vivo con tu cámara, subiendo fotos guardad
    - Elige **Tomar foto** o **Subir fotos** para seleccionar una o más imágenes de tu dispositivo.
    - DressApp admite tres modos inteligentes de fotografía:
      - **Una sola prenda** en una percha, mesa o cama.
-     - **Un conjunto completo llevado por una persona**, que DressApp divide automáticamente en fichas separadas para parte superior, parte inferior, abrigo, calzado y accesorios.
+     - **Un conjunto completo llevado por una persona**, que DressApp divide automáticamente en fichas separadas para Capa base, Capa intermedia, Capa exterior / Shell, parte inferior, calzado y accesorios.
      - **Carga de grupos de prendas (Planes Manager y Professional, o Plan Gratis con 15+ créditos de reconstrucción con IA)**: Una función revolucionaria que te permite fotografiar tu armario físico directamente, usando menos fotos para digitalizar tu ropa en tiempo récord. Puede identificar y reconstruir:
        - Prendas colgadas en el armario o en perchas
        - Un zapatero o estante de zapatos

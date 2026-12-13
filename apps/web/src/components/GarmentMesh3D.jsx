@@ -190,10 +190,15 @@ function normalizeDeclaredGarmentRole(role, category, title) {
 
   // 1. Direct slot match
   const r = String(role || '').toLowerCase().trim();
-  if (r === 'outerwear' || r === 'coat' || r === 'jacket') return 'outerwear';
+  if (
+    r === 'outerwear' || r === 'coat' || r === 'jacket' ||
+    r === 'mid_layer' || r === 'mid layer' || r === 'mid-layer' ||
+    r === 'outer_layer' || r === 'outer layer' || r === 'outer layer / shell' ||
+    r === 'shell' || r === 'shell_layer'
+  ) return 'outerwear';
   if (r === 'dress' || r === 'full_body' || r === 'one_piece') return 'dress';
   if (r === 'bottom' || r === 'pants' || r === 'skirt' || r === 'shorts') return 'bottom';
-  if (r === 'top' || r === 'shirt') return 'top';
+  if (r === 'top' || r === 'shirt' || r === 'base_layer' || r === 'base layer' || r === 'base-layer') return 'top';
   if (r === 'shoes' || r === 'footwear') return 'shoes';
   if (r === 'gloves' || r === 'glove' || r === 'mittens' || r === 'mitten') return 'gloves';
   if (r === 'watch' || r === 'wristwatch') return 'watch';
@@ -222,7 +227,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   }
 
   // 2. Multi-lingual Outerwear (checked BEFORE general tops/bottoms)
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:outerwear|jackets?|coats?|blazers?|cardigans?|parkas?|overcoats?|trench|windbreakers?|bombers?|shrugs?|boleros?|ropa de abrigo|cazadora|chaleco|vêtements?\s*d['’]extérieur|veste|manteau|gilet|outdoor-bekleidung|oberbekleidung|jacke|mantel|weste|capispalla|giacca|cappotto|casacos e jaquetas|agasalho|jaqueta|casaco|cardigã|buitenmode|[הו]?(?:מעיל|ז['’]קט|ג['’]קט|בלייזר|עליונית|קרדיגן)|וסט|ملابس\s*خارجية|معطف|سترة|جاكيت|بليزر|كارديجان|верхняя\s*одежда|куртка|пальто|пиджак|блейзер|кардиган)(?=$|[^\p{L}\p{N}])|外套|大衣|夹克|西装|开衫|アウター|コート|ブレザー|カーディガン|आउटरवियर|जैकेट|कोट|ब्लेज़र|아우터|재킷|코트|블레이저|가디건)/iu.test(text)) {
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:outerwear|mid\s*layer|outer\s*layer|shell\s*layer|jackets?|coats?|blazers?|cardigans?|parkas?|overcoats?|trench|windbreakers?|bombers?|shrugs?|boleros?|ropa de abrigo|cazadora|chaleco|capa\s*intermedia|capa\s*exterior|vêtements?\s*d['’]extérieur|couche\s*intermédiaire|couche\s*externe|veste|manteau|gilet|outdoor-bekleidung|oberbekleidung|zwischenschicht|außenschicht|jacke|mantel|weste|capispalla|strato\s*intermedio|strato\s*esterno|giacca|cappotto|casacos e jaquetas|camada\s*intermediária|camada\s*externa|agasalho|jaqueta|casaco|cardigã|buitenmode|tussenlaag|buitenlaag|[הו]?(?:מעיל|ז['’]קט|ג['’]קט|בלייזר|עליונית|קרדיגן|שכבת\s*ביניים|שכבה\s*חיצונית|מעטפת)|וסט|ملابس\s*خارجية|طبقة\s*متوسطة|طبقة\s*خارجية|معطف|سترة|جاكيت|بليزر|كارديجان|верхняя\s*одежда|средний\s*слой|внешний\s*слой|куртка|пальто|пиджак|блейзер|кардиган)(?=$|[^\p{L}\p{N}])|外套|大衣|夹克|西装|开衫|中间层|外层|アウター|コート|ブレザー|カーディガン|ミッドレイヤー|アウターレイヤー|आउटरवियर|जैकेट|कोट|ब्लेज़र|मध्य\s*परत|बाहरी\s*परत|아우터|재킷|코트|블레이저|가디건)/iu.test(text)) {
     return 'outerwear';
   }
 
@@ -236,8 +241,8 @@ function normalizeDeclaredGarmentRole(role, category, title) {
     return 'bottom';
   }
 
-  // 5. Multi-lingual Tops (shirts, blouses, sweaters, hoodies, tees, polos, tanks, camisoles, knitwear)
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:tops?|shirts?|blouses?|sweaters?|hoodies?|tees?|t-shirts?|polos?|tanks?|crop|sweatshirts?|pullovers?|camisoles?|jersey|tunic|kurta|superior|parte superior|camisa|blusa|suéter|sueter|camiseta|haut|chemise|chemisier|oberteil|oberschicht|hemd|bluse|maglia|camicia|camicetta|maglione|partes de cima|bovenkleding|pull(?!\s*-?\s*on(?=$|[^\p{L}\p{N}]))|[הו]?(?:חלק\s*עליון|חולצה|חולצת|חולצות|בלוזה|סוודר|סוודרים|סווטשירט|קפוצ['’]ון|גופייה|גופיה|גופיות|עליון|טוניקה|קורטה|כורטה|קורטי)|قطعة\s*علوية|الطبقة\s*العلوية|قميص|بلوزة|كنزة|سويتر|توب|верх|рубашка|блузка|свитер|футболка|топ|джемпер|толстовка|худи)(?=$|[^\p{L}\p{N}])|上装|顶层|上衣|衬衫|卫衣|毛衣|t恤|トップス|シャツ|ブラウス|セーター|टॉप्स|टॉप|कुर्ता|शर्ट|ब्लाउज|टी-शर्ट|स्वेटर|상의|셔츠|블라우스|티셔츠|스웨터|니트|후드)/iu.test(text)) {
+  // 5. Multi-lingual Tops (base layers, shirts, blouses, sweaters, hoodies, tees, polos, tanks, camisoles, knitwear)
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:tops?|base\s*layer|shirts?|blouses?|sweaters?|hoodies?|tees?|t-shirts?|polos?|tanks?|crop|sweatshirts?|pullovers?|camisoles?|jersey|tunic|kurta|superior|parte superior|capa\s*base|camisa|blusa|suéter|sueter|camiseta|haut|couche\s*de\s*base|chemise|chemisier|oberteil|oberschicht|basisschicht|hemd|bluse|maglia|strato\s*base|camicia|camicetta|maglione|partes de cima|camada\s*base|bovenkleding|basislaag|pull(?!\s*-?\s*on(?=$|[^\p{L}\p{N}]))|[הו]?(?:חלק\s*עליון|שכבת\s*בסיס|חולצה|חולצת|חולצות|בלוזה|סוודר|סוודרים|סווטשירט|קפוצ['’]ון|גופייה|גופיה|גופיות|עליון|טוניקה|קורטה|כורטה|קורטי)|قطعة\s*علوية|الطبقة\s*العلوية|طبقة\s*أساسية|قميص|بلوزة|كنزة|سويتر|توب|верх|базовый\s*слой|рубашка|блузка|свитер|футболка|топ|джемпер|толстовка|худи)(?=$|[^\p{L}\p{N}])|上装|顶层|基础层|上衣|衬衫|卫衣|毛衣|t恤|トップス|ベースレイヤー|シャツ|ブラウス|セーター|टॉप्स|टॉप|आधार\s*परत|कुर्ता|शर्ट|ब्लाउज|टी-शर्ट|स्वेटर|상의|셔츠|블라우스|티셔츠|스웨터|니트|후드)/iu.test(text)) {
     return 'top';
   }
 

@@ -28,3 +28,6 @@ Houd bij het snel digitaliseren van je kast rekening met deze 5 beperkingen:
 2. Maak of selecteer je foto's (enkel kledingstuk, gedragen outfit of een clusterfoto van je kast/schoenenrek — tot 10 foto's).
 3. Tik op **Start Analyse**.
 4. Controleer de gedetecteerde en gereconstrueerde items, pas indien nodig tags aan en tik op **Opslaan in Kast**.
+
+## 3-Lagen Classificatie
+De AI deelt bovenkleding automatisch in bij **Basislaag** (overhemden, T-shirts), **Tussenlaag** (truien, hoodies, vesten) en **Buitenlaag / Shell** (jassen, mantels, blazers, regenjassen).

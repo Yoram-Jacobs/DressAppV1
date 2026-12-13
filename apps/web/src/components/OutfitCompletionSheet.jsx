@@ -43,6 +43,7 @@ import { isTTSSupported, speak, cancelSpeak } from "@/lib/speech";
 import { ItemFloater } from "@/components/stylist/ItemFloater";
 import { bestImageUrl } from "@/lib/itemImage";
 import { closetStore } from "@/lib/closetStore";
+import { labelForRole } from "@/lib/taxonomy";
 import AvatarViewer from "@/components/AvatarViewer";
 import { prewarmOutfits } from "@/lib/useOutfitStore";
 
@@ -749,9 +750,7 @@ export function OutfitCompletionSheet({
                         <ul className="text-xs text-muted-foreground list-disc ps-5 mt-2 space-y-1">
                           {(rec.items || []).map((it, j) => {
                             const canonicalSlot = normCat(it.role || it.category);
-                            const roleLabel = t(`taxonomy.categories.${canonicalSlot}`, {
-                              defaultValue: it.role || "item",
-                            });
+                            const roleLabel = labelForRole(canonicalSlot, t, it);
                             return (
                               <li
                                 key={`${rec.id || i}-item-${j}-${it.role || ""}`}
@@ -924,7 +923,7 @@ export function OutfitCompletionSheet({
               {avatarTryOnOutfit?.resolvedGarments?.map((g, idx) => (
                 <Badge key={idx} variant="secondary" className="text-xs py-1 px-2.5 rounded-full font-medium">
                   <span className="capitalize text-muted-foreground me-1">
-                    [{t(`taxonomy.categories.${(g.role || '').toLowerCase()}`, { defaultValue: g.role })}]:
+                    [{labelForRole(g.role, t, g)}]:
                   </span>{" "}
                   {g.title || g.name}
                 </Badge>

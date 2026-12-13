@@ -14,7 +14,7 @@ You can add clothes by taking live photos with your camera, uploading saved phot
    - Tap **Take Photo** to use your camera, or **Upload Photos** to select one or more pictures from your device.
    - DressApp supports three smart photo modes:
      - **A single piece of clothing** on a hanger, table, or bed.
-     - **A full outfit worn by a person**, which DressApp automatically splits into separate cards for the top, bottom, outerwear, shoes, and accessories.
+     - **A full outfit worn by a person**, which DressApp automatically splits into separate cards for each layer (**Base Layer**, **Mid Layer**, **Outer Layer / Shell**), bottom, shoes, and accessories.
      - **Cluster Garment Uploading (Manager & Professional Plans, or Free Users with 15+ AI Reconstruction Credits)**: A revolutionary feature that lets you photograph your physical closet directly—using fewer photos to digitize your wardrobe in no time. It can identify and reconstruct:
        - Garments hanging in the closet or on hangers
        - A rack of shoes

@@ -243,19 +243,19 @@
       "garments": {
         "blazer": {
           "alt": "Blazer bleu marine",
-          "category": "Vêtements d'extérieur",
+          "category": "Couche externe / Shell",
           "name": "Blazer technique bleu marine",
           "meta": "N° 014 — Étanche"
         },
         "sweater": {
           "alt": "Pull en maille gris",
-          "category": "Tricots",
+          "category": "Couche intermédiaire",
           "name": "Col rond mérinos",
           "meta": "N° 027 — Gris cendré"
         },
         "shirt": {
           "alt": "Chemise habillée blanche",
-          "category": "Couche supérieure",
+          "category": "Couche de base",
           "name": "Chemise habillée en coton",
           "meta": "N° 041 — Craie blanche"
         }
@@ -287,12 +287,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "Vêtements d'extérieur",
+          "category": "Couche externe / Shell",
           "title": "Blazer technique bleu marine (imperméable)",
           "description": "Correspond aux réunions formelles, repousse la légère bruine."
         },
         "shirt": {
-          "category": "Couche supérieure",
+          "category": "Couche de base",
           "title": "Chemise habillée blanche en coton biologique",
           "description": "Coiffage de base net, propre et professionnel."
         },
@@ -715,7 +715,7 @@
     "tradition": "Tradition",
     "traditionPlaceholder": "par ex. arabe, juif",
     "genderPlaceholder": "unisexe",
-    "categoryPlaceholder": "Haut",
+    "categoryPlaceholder": "Couche de base",
     "dressCode": "Code vestimentaire",
     "dressCodePlaceholder": "occasionnel",
     "patternPlaceholder": "solide",
@@ -2552,9 +2552,9 @@
   "taxonomy": {
     "categories": {
       "all": "Tout",
-      "top": "Haut",
+      "top": "Couche de base",
       "bottom": "Bas",
-      "outerwear": "Vêtements d'extérieur",
+      "outerwear": "Couche externe / Shell",
       "full_body": "Corps entier",
       "footwear": "Chaussure",
       "shoes": "Chaussures",
@@ -2569,7 +2569,10 @@
       "necktie": "Cravate",
       "scarf": "Écharpe",
       "bag": "Sac",
-      "jewelry": "Bijoux"
+      "jewelry": "Bijoux",
+      "base_layer": "Couche de base",
+      "mid_layer": "Couche intermédiaire",
+      "outer_layer": "Couche externe / Shell"
     },
     "dress_code": {
       "casual": "Occasionnel",
@@ -2662,15 +2665,18 @@
       "retail": "Commerce / Retail"
     },
     "role": {
-      "top": "Haut",
+      "top": "Couche de base",
       "bottom": "Bas",
-      "outerwear": "Vêtements d'extérieur",
+      "outerwear": "Couche externe / Shell",
       "shoes": "Chaussures",
       "accessory": "Accessoires",
       "dress": "Robe",
       "other": "Autre",
       "bag": "Sac",
-      "headwear": "Couvre-chef"
+      "headwear": "Couvre-chef",
+      "base_layer": "Couche de base",
+      "mid_layer": "Couche intermédiaire",
+      "outer_layer": "Couche externe / Shell"
     },
     "sub_category": {
       "boots": "Bottes et bottines",
@@ -4186,9 +4192,9 @@
     "planner_title": "Planificateur de tenues",
     "planner_p1": "Le planificateur de tenues vous aide à superposer, organiser et évaluer vos sélections de style :",
     "planner_item1_title": "Toile de tenue",
-    "planner_item1_desc": "Sélectionnez des hauts, bas, robes, chaussures et accessoires de votre garde-robe pour les essayer sur votre avatar. Les hauts s'ajustent aux épaules et à l'encolure en gardant leur coupe d'origine ; les pantalons épousent la taille et le bassin en préservant la coupe des jambes ; et chaque pied reçoit une chaussure.",
-    "planner_item2_title": "Double toile (superposition)",
-    "planner_item2_desc": "Si vous portez une veste ou des vêtements d'extérieur par-dessus une chemise, l'interface affiche une vue côte à côte (un avatar montrant les vêtements d'extérieur, un sans) afin que vous puissiez examiner les deux calques simultanément.",
+    "planner_item1_desc": "Sélectionnez couches de base, couches intermédiaires, couches externes / shell, bas, robes, chaussures et accessoires sur votre avatar 3D ou photo.",
+    "planner_item2_title": "Vue des couches côte à côte",
+    "planner_item2_desc": "Lorsque vous portez une couche intermédiaire ou une couche externe / shell sur une couche de base, DressApp affiche votre tenue avec et sans couches externes.",
     "planner_item3_title": "Mapping corporel interactif",
     "planner_item3_desc": "Cliquez directement sur n'importe quel vêtement sur le corps de votre avatar pour ouvrir son volet de détails dédié.",
     "planner_item4_title": "Notes et statistiques",
@@ -4206,7 +4212,7 @@
     "closet_page_title": "Votre garde-robe",
     "closet_page_p1": "Parcourez, organisez et gérez tous vos vêtements dans une vue claire :",
     "closet_view_title": "Parcourir et filtrer",
-    "closet_view_desc": "Affichez tous vos hauts, bas, robes, chaussures et manteaux sous forme de grille. Filtrez par catégorie, couleur, saison ou occasion, ou recherchez par sens.",
+    "closet_view_desc": "Parcourez toutes vos couches de base, couches intermédiaires, couches externes / shell, bas, robes et chaussures en grille et filtrez par catégorie, couleur ou saison.",
     "closet_select_title": "Sélection multiple",
     "closet_select_desc": "Activez le mode sélection pour choisir plusieurs articles à la fois — idéal pour les regrouper ou les supprimer.",
     "closet_group_title": "Ensembles coordonnés et articles similaires",
@@ -4377,9 +4383,9 @@
       "planner_title": "Planificateur de tenues",
       "planner_p1": "Le planificateur de tenues vous aide à superposer, organiser et évaluer vos sélections de style :",
       "planner_item1_title": "Toile de tenue",
-      "planner_item1_desc": "Sélectionnez des hauts, bas, robes, chaussures et accessoires de votre garde-robe pour les essayer sur votre avatar. Les hauts s'ajustent aux épaules et à l'encolure en gardant leur coupe d'origine ; les pantalons épousent la taille et le bassin en préservant la coupe des jambes ; et chaque pied reçoit une chaussure.",
-      "planner_item2_title": "Double toile (superposition)",
-      "planner_item2_desc": "Si vous portez une veste ou des vêtements d'extérieur par-dessus une chemise, l'interface affiche une vue côte à côte (un avatar montrant les vêtements d'extérieur, un sans) afin que vous puissiez examiner les deux calques simultanément.",
+      "planner_item1_desc": "Sélectionnez couches de base, couches intermédiaires, couches externes / shell, bas, robes, chaussures et accessoires sur votre avatar 3D ou photo.",
+      "planner_item2_title": "Vue des couches côte à côte",
+      "planner_item2_desc": "Lorsque vous portez une couche intermédiaire ou une couche externe / shell sur une couche de base, DressApp affiche votre tenue avec et sans couches externes.",
       "planner_item3_title": "Cartographie corporelle interactive",
       "planner_item3_desc": "Cliquez directement sur n'importe quel vêtement sur le corps de votre avatar pour ouvrir son volet de détails dédié.",
       "planner_item4_title": "Notation et mesures",
@@ -4397,7 +4403,7 @@
       "closet_page_title": "Votre garde-robe",
       "closet_page_p1": "Parcourez, organisez et gérez tous vos vêtements dans une vue claire :",
       "closet_view_title": "Parcourir et filtrer",
-      "closet_view_desc": "Affichez tous vos hauts, bas, robes, chaussures et manteaux sous forme de grille. Filtrez par catégorie, couleur, saison ou occasion, ou recherchez par sens.",
+      "closet_view_desc": "Parcourez toutes vos couches de base, couches intermédiaires, couches externes / shell, bas, robes et chaussures en grille et filtrez par catégorie, couleur ou saison.",
       "closet_select_title": "Sélection multiple",
       "closet_select_desc": "Activez le mode sélection pour choisir plusieurs articles à la fois — idéal pour les regrouper ou les supprimer.",
       "closet_group_title": "Ensembles coordonnés et articles similaires",
@@ -6395,9 +6401,9 @@
       "accessoryClashTitle": "Décalage d’accessoire",
       "accessoryClashMessage": "Un accessoire jure par sa couleur de cuir ou son degré de formalité.",
       "accessoryClashAction": "Accordez le cuir de la ceinture aux chaussures et le registre des accessoires à la tenue.",
-      "missingBaseLayerTitle": "Haut de base requis en dessous",
-      "missingBaseLayerMessage": "Les manteaux, pulls et sweats nécessitent un t-shirt, une chemise ou un sous-vêtement thermique.",
-      "missingBaseLayerAction": "Ajoutez un t-shirt, une chemise ou une couche thermique sous la pièce extérieure.",
+      "missingBaseLayerTitle": "La couche intermédiaire / externe nécessite une couche de base",
+      "missingBaseLayerMessage": "Toutes les couches intermédiaires (pulls, sweats à capuche, cardigans, gilets) et couches externes / shell nécessitent une couche de base dessous.",
+      "missingBaseLayerAction": "Ajoutez un t-shirt, une chemise, un polo ou une couche de base thermique dessous.",
       "weatherMismatchTitle": "Inadaptation à la météo",
       "weatherMismatchMessage": "Une ou plusieurs pièces ne conviennent pas à la température prévue ou à la pluie.",
       "weatherMismatchAction": "Adaptez les couches, le bonnet chaud ou les chaussures imperméables à la météo.",

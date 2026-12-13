@@ -243,19 +243,19 @@
       "garments": {
         "blazer": {
           "alt": "Blazer marinho",
-          "category": "Casacos",
+          "category": "Camada externa / Shell",
           "name": "Blazer tecnológico da Marinha",
           "meta": "Nº 014 – Impermeável"
         },
         "sweater": {
           "alt": "Suéter de malha cinza",
-          "category": "Malhas",
+          "category": "Camada intermediária",
           "name": "Merino Gola Redonda",
           "meta": "Nº 027 – Cinza Cinza"
         },
         "shirt": {
           "alt": "Camisa social branca",
-          "category": "Camada superior",
+          "category": "Camada base",
           "name": "Camisa social de algodão",
           "meta": "Nº 041 — Giz Branco"
         }
@@ -287,12 +287,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "Casacos",
+          "category": "Camada externa / Shell",
           "title": "Blazer Tech Navy (à prova d'água)",
           "description": "Combina com reuniões formais, repele garoas leves."
         },
         "shirt": {
-          "category": "Camada superior",
+          "category": "Camada base",
           "title": "Camisa social branca de algodão orgânico",
           "description": "Estilo de base nítido, limpo e profissional."
         },
@@ -715,7 +715,7 @@
     "tradition": "Tradição",
     "traditionPlaceholder": "ex.: árabe, judaica",
     "genderPlaceholder": "unissex",
-    "categoryPlaceholder": "Parte de cima",
+    "categoryPlaceholder": "Camada base",
     "dressCode": "Código de vestimenta",
     "dressCodePlaceholder": "casual",
     "patternPlaceholder": "liso",
@@ -2571,9 +2571,9 @@
   "taxonomy": {
     "categories": {
       "all": "Todos",
-      "top": "Partes de cima",
+      "top": "Camada base",
       "bottom": "Partes de baixo",
-      "outerwear": "Casacos e jaquetas",
+      "outerwear": "Camada externa / Shell",
       "full_body": "Corpo inteiro",
       "footwear": "Calçados",
       "shoes": "Sapatos",
@@ -2588,7 +2588,10 @@
       "necktie": "Gravata",
       "scarf": "Cachecol",
       "bag": "Bolsa",
-      "jewelry": "Joias"
+      "jewelry": "Joias",
+      "base_layer": "Camada base",
+      "mid_layer": "Camada intermediária",
+      "outer_layer": "Camada externa / Shell"
     },
     "dress_code": {
       "casual": "Casual",
@@ -2688,15 +2691,18 @@
       "retail": "Varejo"
     },
     "role": {
-      "top": "Parte superior",
+      "top": "Camada base",
       "bottom": "Parte inferior",
-      "outerwear": "Casacos e sobretudos",
+      "outerwear": "Camada externa / Shell",
       "shoes": "Calçado",
       "accessory": "Acessórios",
       "dress": "Vestido",
       "other": "Outro",
       "bag": "Bolsa",
-      "headwear": "Chapéus"
+      "headwear": "Chapéus",
+      "base_layer": "Camada base",
+      "mid_layer": "Camada intermediária",
+      "outer_layer": "Camada externa / Shell"
     },
     "sub_category": {
       "boots": "Botas",
@@ -4212,9 +4218,9 @@
     "planner_title": "Planejador de roupas",
     "planner_p1": "O Outfit Planner ajuda você a criar camadas, organizar e avaliar suas seleções de estilo:",
     "planner_item1_title": "Tela de roupa",
-    "planner_item1_desc": "Selecione blusas, calças, vestidos, calçados e acessórios do seu guarda-roupa para experimentá-los no seu avatar. As blusas ajustam-se aos ombros e decote mantendo o corte original; as calças vestem a cintura e a pelve preservando o corte das pernas; e os calçados posicionam um pé em cada lado.",
-    "planner_item2_title": "Tela dupla (camadas)",
-    "planner_item2_desc": "Se você estiver vestindo uma jaqueta ou agasalho sobre uma camisa, a interface renderizará uma visualização lado a lado (um avatar mostrando o agasalho e outro sem) para que você possa revisar as duas camadas simultaneamente.",
+    "planner_item1_desc": "Selecione camadas base, camadas intermediárias, camadas externas / shell, partes de baixo, vestidos, calçados e acessórios no avatar 3D ou na sua foto.",
+    "planner_item2_title": "Visualização de camadas lado a lado",
+    "planner_item2_desc": "Ao usar uma camada intermediária ou camada externa / shell sobre uma camada base, o DressApp exibe o visual com e sem as camadas externas.",
     "planner_item3_title": "Mapeamento corporal interativo",
     "planner_item3_desc": "Clique diretamente em qualquer peça de roupa do corpo do seu avatar para abrir o painel de detalhes dedicado.",
     "planner_item4_title": "Classificações e métricas",
@@ -4232,7 +4238,7 @@
     "closet_page_title": "O seu armário",
     "closet_page_p1": "Explore, organize e gira toda a sua roupa numa vista limpa:",
     "closet_view_title": "Explorar e filtrar",
-    "closet_view_desc": "Veja todas as suas camisolas, calças, vestidos, sapatos e casacos numa grelha. Filtre por categoria, cor, estação ou ocasião, ou pesquise por significado.",
+    "closet_view_desc": "Veja todas as suas camadas base, intermediárias e externas / shell, calças, vestidos e calçados em grade e filtre por camada, cor ou estação.",
     "closet_select_title": "Seleção múltipla",
     "closet_select_desc": "Ative o modo de seleção para escolher várias peças de uma vez — ideal para agrupar ou eliminar peças.",
     "closet_group_title": "Conjuntos coordenados e peças semelhantes",
@@ -4403,9 +4409,9 @@
       "planner_title": "Planejador de roupas",
       "planner_p1": "O Outfit Planner ajuda você a criar camadas, organizar e avaliar suas seleções de estilo:",
       "planner_item1_title": "Tela de roupa",
-      "planner_item1_desc": "Selecione blusas, calças, vestidos, calçados e acessórios do seu guarda-roupa para experimentá-los no seu avatar. As blusas ajustam-se aos ombros e decote mantendo o corte original; as calças vestem a cintura e a pelve preservando o corte das pernas; e os calçados posicionam um pé em cada lado.",
-      "planner_item2_title": "Tela dupla (camadas)",
-      "planner_item2_desc": "Se você estiver vestindo uma jaqueta ou agasalho sobre uma camisa, a interface renderizará uma visualização lado a lado (um avatar mostrando o agasalho e outro sem) para que você possa revisar as duas camadas simultaneamente.",
+      "planner_item1_desc": "Selecione camadas base, camadas intermediárias, camadas externas / shell, partes de baixo, vestidos, calçados e acessórios no avatar 3D ou na sua foto.",
+      "planner_item2_title": "Visualização de camadas lado a lado",
+      "planner_item2_desc": "Ao usar uma camada intermediária ou camada externa / shell sobre uma camada base, o DressApp exibe o visual com e sem as camadas externas.",
       "planner_item3_title": "Mapeamento corporal interativo",
       "planner_item3_desc": "Clique diretamente em qualquer item de roupa do corpo do seu avatar para abrir o painel de detalhes dedicado.",
       "planner_item4_title": "Classificação e métricas",
@@ -4423,7 +4429,7 @@
       "closet_page_title": "O seu armário",
       "closet_page_p1": "Explore, organize e gira toda a sua roupa numa vista limpa:",
       "closet_view_title": "Explorar e filtrar",
-      "closet_view_desc": "Veja todas as suas camisolas, calças, vestidos, sapatos e casacos numa grelha. Filtre por categoria, cor, estação ou ocasião, ou pesquise por significado.",
+      "closet_view_desc": "Veja todas as suas camadas base, intermediárias e externas / shell, calças, vestidos e calçados em grade e filtre por camada, cor ou estação.",
       "closet_select_title": "Seleção múltipla",
       "closet_select_desc": "Ative o modo de seleção para escolher várias peças de uma vez — ideal para agrupar ou eliminar peças.",
       "closet_group_title": "Conjuntos coordenados e peças semelhantes",
@@ -6429,9 +6435,9 @@
       "accessoryClashTitle": "Acessório desalinhado",
       "accessoryClashMessage": "Um acessório destoa na cor do couro ou na formalidade do visual.",
       "accessoryClashAction": "Combine o couro do cinto com o sapato e ajuste a formalidade dos acessórios.",
-      "missingBaseLayerTitle": "Falta camiseta ou camisa base por baixo",
-      "missingBaseLayerMessage": "Casacos, suéteres e moletons exigem uma camisa base ou camada térmica por baixo.",
-      "missingBaseLayerAction": "Adicione uma camiseta, camisa ou segunda pele térmica por baixo.",
+      "missingBaseLayerTitle": "Camada intermediária / externa exige uma camada base por baixo",
+      "missingBaseLayerMessage": "Todas as camadas intermediárias (suéteres, moletons, cardigãs, coletes) e camadas externas / shell exigem uma camada base por baixo.",
+      "missingBaseLayerAction": "Adicione uma camiseta, camisa, polo ou camada base térmica por baixo.",
       "weatherMismatchTitle": "Incompatível com o clima",
       "weatherMismatchMessage": "Uma ou mais peças não condizem com a temperatura prevista ou chuva.",
       "weatherMismatchAction": "Ajuste camadas, gorro quente ou calçado resistente à água conforme a previsão.",

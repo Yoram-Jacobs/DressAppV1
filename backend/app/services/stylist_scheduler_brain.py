@@ -77,11 +77,14 @@ def norm_category(cat: Any) -> str:
     """Normalize raw clothing categories into standard taxonomy tokens."""
     s = str(cat or "").strip().lower().replace(" ", "_").replace("-", "_")
     if s in (
-        "top", "tops", "shirt", "shirts", "t_shirt", "tshirt", "tshirts",
+        "top", "tops", "base_layer", "baselayer", "first_layer", "inner_layer",
+        "shirt", "shirts", "t_shirt", "tshirt", "tshirts",
         "polo", "sweater", "sweaters", "blouse", "blouses", "hoodie",
         "hoodies", "tank", "tank_top", "tanktop", "crop_top", "sweatshirt",
-        "cardigan", "knitwear", "topwear", "חלק_עליון", "חולצה", "חולצות",
-        "גופייה", "גופיה", "סוודר", "קפוצ'ון", "עליון", "قميص", "بلوزة"
+        "cardigan", "knitwear", "topwear", "חלק_עליון", "שכבת_בסיס", "חולצה", "חולצות",
+        "גופייה", "גופיה", "סוודר", "קפוצ'ון", "עליון", "قميص", "بلوزة", "طبقة_أساسية",
+        "basisschicht", "capa_base", "couche_de_base", "आधार_परत", "strato_base",
+        "ベースレイヤー", "basislaag", "camada_base", "базовый_слой", "基础层"
     ):
         return "top"
     if s in (
@@ -106,10 +109,21 @@ def norm_category(cat: Any) -> str:
     ):
         return "dress"
     if s in (
-        "outerwear", "jacket", "jackets", "coat", "coats", "blazer",
+        "outerwear", "mid_layer", "midlayer", "middle_layer", "insulating_layer",
+        "outer_layer", "outer_layer_/_shell", "outer_layer_shell", "outer_shell", "shell", "shell_layer",
+        "jacket", "jackets", "coat", "coats", "blazer",
         "blazers", "parka", "trench", "vest", "overcoat",
-        "עליונית", "ז'קט", "ג'קט", "מעיל", "בלייזר", "וסט", "מקטורן",
-        "جاكيت", "معطف"
+        "עליונית", "שכבת_ביניים", "שכבה_חיצונית_/_מעטפת", "שכבה_חיצונית", "מעטפת",
+        "ז'קט", "ג'קט", "מעיל", "בלייזר", "וסט", "מקטורן",
+        "جاكيت", "معطف", "طبقة_متوسطة", "طبقة_خارجية_/_واقية", "طبقة_خارجية",
+        "zwischenschicht", "capa_intermedia", "couche_intermédiaire", "couche_intermediaire",
+        "strato_intermedio", "tussenlaag", "camada_intermediária", "camada_intermediaria",
+        "средний_слой", "中间层", "ミドルレイヤー", "मध्य_परत",
+        "außenschicht_/_shell", "außenschicht", "capa_exterior_/_shell", "capa_exterior",
+        "couche_externe_/_shell", "couche_externe", "strato_esterno_/_guscio", "strato_esterno",
+        "buitenlaag_/_shell", "buitenlaag", "camada_externa_/_shell", "camada_externa",
+        "внешний_слой_/_защитная_оболочка", "внешний_слой", "外层_/_防护壳", "外层",
+        "アウターレイヤー／シェル", "アウターレイヤー", "बाहरी_परत_/_शेल", "बाहरी_परत"
     ):
         return "outerwear"
     return "accessory"
@@ -2871,31 +2885,31 @@ async def generate_scheduled_proposals(
         f"   - Rotate items within categories: make every item in the closet count and get used. Strongly favor unworn garments (rotation_priority: 'high (unworn)') and items with wear_count: 0.\n"
         f"   - NEVER repeatedly select the same tops, bottoms, or shoes day after day.\n"
         f"   - Select a fresh, cohesive combination suited for {day_label}.\n"
-        f"5. NEVER MIX CATEGORIES (STRICT ANATOMICAL ROLES):\n"
-        f"   - A garment's 'role' MUST strictly match its anatomical category:\n"
-        f"     • Base Shirts / T-Shirts / Polos / Blouses / Thermal Undershirts MUST have role: 'top'.\n"
-        f"     • Category 'Bottom' / 'Bottoms' / 'Pants' / 'Jeans' / 'Shorts' / 'Skirts' MUST have role: 'bottom'.\n"
-        f"     • Category 'Footwear' / 'Shoes' / 'Sneakers' / 'Boots' / 'Sandals' MUST have role: 'shoes'. NEVER label shoes or footwear as a 'top' or 'bottom'!\n"
-        f"     • ALL Outerwear & Mid-Layers — coats, sweaters, hoodies, sweatshirts, cardigans, raincoats, windcoats/windbreakers, jackets, blazers, formal/tailored jackets, leather jackets, motorcycle jackets — MUST have role: 'outerwear', and MUST ALWAYS be paired with a true base shirt (role: 'top') underneath!\n"
-        f"     • Category 'Dress' / 'Full Body' (including abaya, galabiya, kurta dress, kaftan, thobe) MUST have role: 'dress'. Non-wool full-body garments (abaya, galabiya, kurta dress, or winter/cool dresses) MUST also include a base shirt or warm thermal layer (role: 'top') underneath.\n"
-        f"     • Category 'Accessories' / 'Bags' / 'Belts' / 'Hats' MUST have role: 'accessory'.\n"
-        f"   - Never duplicate top, bottom, shoes, or dress. EXCEPTION — MULTI-LAYER OUTERWEAR: in rain or below 14°C effective/morning-commute temperature, include TWO 'outerwear' items when the closet allows: an insulating mid-layer (hoodie, fleece, sweater, cardigan, insulated vest) worn OVER a base shirt ('top') and UNDER a protective outer shell (rain jacket, waterproof or insulated jacket, coat). A hoodie or sweatshirt is NOT rain protection!\n"
+        f"5. NEVER MIX CATEGORIES (STRICT ANATOMICAL & 3-LAYER ROLES):\n"
+        f"   - A garment's JSON 'role' MUST strictly match its layer and anatomical role (3-Layer System: Base Layer -> Mid Layer -> Outer Layer / Shell):\n"
+        f"     • Base Layer (shirts, T-shirts, polos, blouses, tank tops, thermal undershirts) MUST use role: 'top'.\n"
+        f"     • Category 'Bottom' / 'Bottoms' / 'Pants' / 'Jeans' / 'Shorts' / 'Skirts' MUST use role: 'bottom'.\n"
+        f"     • Category 'Footwear' / 'Shoes' / 'Sneakers' / 'Boots' / 'Sandals' MUST use role: 'shoes'. NEVER label shoes or footwear as a 'top' or 'bottom'!\n"
+        f"     • Mid Layers (sweaters, knitwear, hoodies, sweatshirts, cardigans, fleeces, insulated vests) AND Outer Layers / Shells (coats, raincoats, windcoats/windbreakers, hard/soft shells, parkas, jackets, blazers, formal/tailored jackets, leather/motorcycle jackets) MUST BOTH use JSON role: 'outerwear', and MUST ALWAYS be paired with a true Base Layer shirt (role: 'top') underneath!\n"
+        f"     • Category 'Dress' / 'Full Body' (including abaya, galabiya, kurta dress, kaftan, thobe) MUST use role: 'dress'. Non-wool full-body garments (abaya, galabiya, kurta dress, or winter/cool dresses) MUST also include a Base Layer shirt or warm thermal layer (role: 'top') underneath.\n"
+        f"     • Category 'Accessories' / 'Bags' / 'Belts' / 'Hats' MUST use role: 'accessory'.\n"
+        f"   - Never duplicate top, bottom, shoes, or dress. EXCEPTION — MULTI-LAYER OUTERWEAR: in rain or below 14°C effective/morning-commute temperature, include TWO 'outerwear' items when the closet allows: an insulating Mid Layer (hoodie, fleece, sweater, cardigan, insulated vest) worn OVER a Base Layer ('top') and UNDER a protective Outer Layer / Shell (rain jacket, waterproof or insulated jacket, coat). A Mid Layer hoodie or sweatshirt is NOT rain protection!\n"
         f"6. WEATHER AWARE & THERMAL LAYERING:\n"
-        f"   - Above 22°C: Shorts & short sleeves (~0.36 clo minimal insulation).\n"
-        f"   - 18°C–20°C (Crossover Zone): Light trousers or jeans replace shorts/capris for casual wear, paired with a T-shirt and a carryable light layer. Direct sun can keep shorts viable, while wind/shade (-3°C to -4°C) or autumn/winter acclimatization triggers an immediate switch to full-length long pants.\n"
-        f"   - 14°C–17°C: Full-length long pants (NEVER shorts or capris/3/4 pants) + base shirt ('top') + light outerwear (hoodies, sweaters, cardigans, light jackets; ~0.61 clo).\n"
-        f"   - Below 14°C effective or morning-commute temperature: Full winter outfits — base shirt ('top'), full-length long trousers (NEVER capris or shorts), warm outerwear/coat, closed shoes/boots, and warm winter headwear (beanie/wool hat — NEVER a baseball cap or summer sun hat).\n"
+        f"   - Above 22°C: Shorts & short-sleeve Base Layer (~0.36 clo minimal insulation).\n"
+        f"   - 18°C–20°C (Crossover Zone): Light trousers or jeans replace shorts/capris for casual wear, paired with a Base Layer T-shirt and a carryable light Mid Layer. Direct sun can keep shorts viable, while wind/shade (-3°C to -4°C) or autumn/winter acclimatization triggers an immediate switch to full-length long pants.\n"
+        f"   - 14°C–17°C: Full-length long pants (NEVER shorts or capris/3/4 pants) + Base Layer ('top') + light Mid Layer or light Outer Layer (hoodies, sweaters, cardigans, light jackets; ~0.61 clo).\n"
+        f"   - Below 14°C effective or morning-commute temperature: Full winter outfits — Base Layer ('top'), full-length long trousers (NEVER capris or shorts), warm Mid Layer / Outer Layer / Shell, closed shoes/boots, and warm winter headwear (beanie/wool hat — NEVER a baseball cap or summer sun hat).\n"
         f"{thermal_line}"
         f"7. CALENDAR AWARE:\n"
         f"   - When calendar events are scheduled for the day, tailor the outfits to appropriately suit those event descriptions (e.g., formal/business for meetings, smart-casual for lunches, functional for active/outdoor events).\n"
-        f"8. COMPLETE FULL-BODY OUTFIT (MANDATORY BASE TOP + BOTTOM + SHOES + WEATHER OUTERWEAR):\n"
-        f"   - Every outfit recommendation MUST be a COMPLETE full-body outfit consisting of: 1) Either (a base shirt 'top' AND a 'bottom') OR a 'dress' (with a base shirt/thermal 'top' underneath unless the dress is wool/thermal), and 2) 'shoes' (footwear). Whenever ANY 'outerwear' (including sweaters, hoodies, jackets, coats) is worn, a true base shirt ('top') MUST be worn underneath!\n"
-        f"   - MANDATORY THERMAL & RAIN RULE: When temperature is <= 17.5°C, morning commute temperature is chilly (< 14°C), effective temp <= 17.5°C, or conditions are rainy, you MUST include a base shirt ('top') PLUS sleeved 'outerwear' (jacket, blazer, coat, raincoat, sweater, cardigan, hoodie). NEVER recommend a bare short-sleeve T-shirt alone, NEVER wear outerwear/hoodies without a base shirt underneath, and NEVER count a sleeveless suit vest / waistcoat (ווסט) as warm outerwear or rain protection!\n"
+        f"8. COMPLETE FULL-BODY OUTFIT (MANDATORY BASE LAYER + BOTTOM + SHOES + WEATHER LAYERS):\n"
+        f"   - Every outfit recommendation MUST be a COMPLETE full-body outfit consisting of: 1) Either (a Base Layer 'top' AND a 'bottom') OR a 'dress' (with a Base Layer/thermal 'top' underneath unless the dress is wool/thermal), and 2) 'shoes' (footwear). Whenever ANY Mid Layer or Outer Layer / Shell (role: 'outerwear', including sweaters, hoodies, jackets, coats) is worn, a true Base Layer ('top') MUST be worn underneath!\n"
+        f"   - MANDATORY THERMAL & RAIN RULE: When temperature is <= 17.5°C, morning commute temperature is chilly (< 14°C), effective temp <= 17.5°C, or conditions are rainy, you MUST include a Base Layer ('top') PLUS sleeved Mid Layer / Outer Layer / Shell ('outerwear': jacket, blazer, coat, raincoat, sweater, cardigan, hoodie). NEVER recommend a bare short-sleeve T-shirt alone, NEVER wear Mid Layer hoodies or Outer Layers without a Base Layer underneath, and NEVER count a sleeveless suit vest / waistcoat (ווסט) as warm Mid/Outer protection or rain protection!\n"
         f"   - Shoes/footwear are MANDATORY for every single outfit recommendation.\n"
-        f"   - List items inside the 'items' array strictly in top-to-bottom anatomical order:\n"
-        f"     1st: 'top' (base shirt / thermal layer)\n"
+        f"   - List items inside the 'items' array strictly in inside-out, top-to-bottom anatomical order:\n"
+        f"     1st: 'top' (Base Layer shirt / thermal undershirt)\n"
         f"     2nd: 'dress' (if wearing a full-body garment)\n"
-        f"     3rd: 'outerwear' (mid-layer first, then outer shell)\n"
+        f"     3rd: 'outerwear' (Mid Layer first, then Outer Layer / Shell)\n"
         f"     4th: 'bottom' (if not wearing a dress)\n"
         f"     5th: 'shoes' (footwear)\n"
         f"     6th: 'accessory' (if any)\n"

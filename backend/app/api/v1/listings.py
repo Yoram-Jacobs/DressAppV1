@@ -32,9 +32,17 @@ import math
 import re
 
 _CATEGORY_SYNONYMS: dict[str, list[str]] = {
-    "top": ["top", "tops"],
+    "top": ["top", "tops", "base layer", "base_layer"],
+    "base_layer": ["base layer", "base_layer", "top", "tops"],
+    "base layer": ["base layer", "base_layer", "top", "tops"],
+    "mid_layer": ["mid layer", "mid_layer", "outerwear", "top", "tops"],
+    "mid layer": ["mid layer", "mid_layer", "outerwear", "top", "tops"],
+    "outer_layer": ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
+    "outer layer": ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
+    "outer layer / shell": ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
+    "shell": ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
     "bottom": ["bottom", "bottoms"],
-    "outerwear": ["outerwear"],
+    "outerwear": ["outerwear", "mid layer", "mid_layer", "outer layer / shell", "outer layer", "outer_layer", "shell"],
     "shoes": ["shoes", "footwear"],
     "footwear": ["shoes", "footwear"],
     "accessory": ["accessory", "accessories", "headwear"],

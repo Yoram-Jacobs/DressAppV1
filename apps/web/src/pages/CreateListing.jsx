@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft } from 'lucide-react';
-import { api } from '@/lib/api';
+import { resolveCanonicalCategoryValue, labelForItemCategory } from '@/lib/taxonomy';
 import { bestImageUrl } from '@/lib/itemImage';
 import PricingBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
@@ -100,7 +100,7 @@ export default function CreateListing() {
     mode: 'sell',
     title: '',
     description: '',
-    category: 'top',
+    category: 'base_layer',
     size: '',
     condition: 'like_new',
     list_price_cents: 2500,
@@ -138,7 +138,7 @@ export default function CreateListing() {
       const patch = {
         ...f,
         title: it.title || it.name || f.title,
-        category: it.category || f.category,
+        category: resolveCanonicalCategoryValue(it) || f.category,
         size: it.size || f.size,
         description: deriveDescription(it) || f.description,
         condition: deriveCondition(it) || f.condition,
@@ -297,7 +297,7 @@ export default function CreateListing() {
                           </div>
                           {linkedItem.category && (
                             <div className="truncate text-[12px] text-text-brand font-semibold">
-                              {linkedItem.category}
+                              {labelForItemCategory(linkedItem, t)}
                               {linkedItem.size ? ` · ${linkedItem.size}` : ''}
                             </div>
                           )}

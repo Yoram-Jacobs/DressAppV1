@@ -243,19 +243,19 @@
       "garments": {
         "blazer": {
           "alt": "Marineblauwe blazer",
-          "category": "Bovenkleding",
+          "category": "Buitenlaag / Shell",
           "name": "Marineblauwe technische blazer",
           "meta": "Nr. 014 — Waterdicht"
         },
         "sweater": {
           "alt": "Grijze gebreide trui",
-          "category": "Gebreide kleding",
+          "category": "Tussenlaag",
           "name": "Ronde hals van merinowol",
           "meta": "Nr. 027 — Asgrijs"
         },
         "shirt": {
           "alt": "Wit overhemd",
-          "category": "Bovenste laag",
+          "category": "Basislaag",
           "name": "Katoenen overhemd",
           "meta": "Nr. 041 — Krijtwit"
         }
@@ -287,12 +287,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "Bovenkleding",
+          "category": "Buitenlaag / Shell",
           "title": "Marineblauwe technische blazer (waterdicht)",
           "description": "Past bij formele vergaderingen, weert lichte motregen."
         },
         "shirt": {
-          "category": "Bovenste laag",
+          "category": "Basislaag",
           "title": "Biologisch katoenen wit overhemd",
           "description": "Heldere, zuivere, professionele basisstyling."
         },
@@ -764,7 +764,7 @@
     "tradition": "Traditie",
     "traditionPlaceholder": "bijv. arabisch, joods",
     "genderPlaceholder": "unisex",
-    "categoryPlaceholder": "Bovenkant",
+    "categoryPlaceholder": "Basislaag",
     "dressCode": "Dresscode",
     "dressCodePlaceholder": "casual",
     "patternPlaceholder": "stevig",
@@ -2552,9 +2552,9 @@
   "taxonomy": {
     "categories": {
       "all": "Alles",
-      "top": "Bovenkleding",
+      "top": "Basislaag",
       "bottom": "Onderkleding",
-      "outerwear": "Buitenmode",
+      "outerwear": "Buitenlaag / Shell",
       "full_body": "Volledig lichaam",
       "footwear": "Schoenen",
       "shoes": "Schoenen",
@@ -2569,7 +2569,10 @@
       "necktie": "Stropdas",
       "scarf": "Sjaal",
       "bag": "Tas",
-      "jewelry": "Sieraden"
+      "jewelry": "Sieraden",
+      "base_layer": "Basislaag",
+      "mid_layer": "Tussenlaag",
+      "outer_layer": "Buitenlaag / Shell"
     },
     "dress_code": {
       "casual": "Casual",
@@ -2669,15 +2672,18 @@
       "retail": "Winkel / Retail"
     },
     "role": {
-      "top": "Bovenstuk",
+      "top": "Basislaag",
       "bottom": "Onderstuk",
-      "outerwear": "Bovenkleding",
+      "outerwear": "Buitenlaag / Shell",
       "shoes": "Schoenen",
       "accessory": "Accessoires",
       "dress": "Jurk",
       "other": "Overig",
       "bag": "Tas",
-      "headwear": "Hoofddeksel"
+      "headwear": "Hoofddeksel",
+      "base_layer": "Basislaag",
+      "mid_layer": "Tussenlaag",
+      "outer_layer": "Buitenlaag / Shell"
     },
     "sub_category": {
       "boots": "Laarzen",
@@ -4193,9 +4199,9 @@
     "planner_title": "Outfitplanner",
     "planner_p1": "De Outfit Planner helpt je bij het rangschikken, rangschikken en evalueren van je stylingselecties:",
     "planner_item1_title": "Outfitdoek",
-    "planner_item1_desc": "Selecteer tops, broeken, jurken, schoenen en accessoires uit je kast om ze op je avatar te passen. Tops sluiten aan op schouders en halslijn met behoud van hun originele pasvorm; broeken passen op taille en bekken met behoud van de pijpsnit; en schoenen plaatsen één schoen per voet.",
-    "planner_item2_title": "Dubbel canvas (gelaagdheid)",
-    "planner_item2_desc": "Als u een jas of bovenkleding over een overhemd draagt, geeft de interface een zij-aan-zij-weergave weer (één avatar toont de bovenkleding, één zonder), zodat u beide lagen tegelijkertijd kunt bekijken.",
+    "planner_item1_desc": "Kies basislagen, tussenlagen, buitenlagen / shells, broeken, jurken, schoenen en accessoires uit je kast om ze op je 3D-avatar of foto te passen.",
+    "planner_item2_title": "Lagen naast elkaar bekijken",
+    "planner_item2_desc": "Wanneer je een tussenlaag of buitenlaag / shell over een basislaag draagt, toont DressApp je outfit zowel met als zonder de buitenste lagen.",
     "planner_item3_title": "Interactieve bodymapping",
     "planner_item3_desc": "Klik rechtstreeks op een kledingstuk op het lichaam van je avatar om het speciale detailvenster te openen.",
     "planner_item4_title": "Beoordeling en statistieken",
@@ -4213,7 +4219,7 @@
     "closet_page_title": "Jouw kledingkast",
     "closet_page_p1": "Bekijk, organiseer en beheer al je kleding in één overzichtelijk scherm:",
     "closet_view_title": "Bladeren & filteren",
-    "closet_view_desc": "Bekijk al je shirts, broeken, jurken, schoenen en jassen in een overzichtelijk raster. Filter op categorie, kleur, seizoen of gelegenheid, of zoek op betekenis.",
+    "closet_view_desc": "Bekijk al je basislagen, tussenlagen, buitenlagen / shells, broeken, jurken en schoenen in een overzichtelijk raster en filter op laag, kleur of seizoen.",
     "closet_select_title": "Meerdere items selecteren",
     "closet_select_desc": "Schakel de selectiemodus in om meerdere items tegelijk aan te vinken — handig om te groeperen of te verwijderen.",
     "closet_group_title": "Bijpassende sets & vergelijkbare items",
@@ -4393,9 +4399,9 @@
       "planner_title": "Outfitplanner",
       "planner_p1": "Combineer en beoordeel kledingcombinaties:",
       "planner_item1_title": "Outfitdoek",
-      "planner_item1_desc": "Selecteer tops, broeken, jurken, schoenen en accessoires uit je kast om ze op je avatar te passen. Tops sluiten aan op schouders en halslijn met behoud van hun originele pasvorm; broeken passen op taille en bekken met behoud van de pijpsnit; en schoenen plaatsen één schoen per voet.",
-      "planner_item2_title": "Duaal Canvas (Lagen)",
-      "planner_item2_desc": "Bekijk outfits met en zonder jas/bovenkleding naast elkaar om beide lagen te beoordelen.",
+      "planner_item1_desc": "Kies basislagen, tussenlagen, buitenlagen / shells, broeken, jurken, schoenen en accessoires uit je kast om ze op je 3D-avatar of foto te passen.",
+      "planner_item2_title": "Lagen naast elkaar bekijken",
+      "planner_item2_desc": "Wanneer je een tussenlaag of buitenlaag / shell over een basislaag draagt, toont DressApp je outfit zowel met als zonder de buitenste lagen.",
       "planner_item3_title": "Interactieve Kledingselectie",
       "planner_item3_desc": "Klik op een kledingstuk op het lichaam van je avatar om de details te openen.",
       "planner_item4_title": "Harmonie & Scores",
@@ -4413,7 +4419,7 @@
       "closet_page_title": "Jouw kledingkast",
       "closet_page_p1": "Bekijk, organiseer en beheer al je kleding in één overzichtelijk scherm:",
       "closet_view_title": "Bladeren & filteren",
-      "closet_view_desc": "Bekijk al je shirts, broeken, jurken, schoenen en jassen in een overzichtelijk raster. Filter op categorie, kleur, seizoen of gelegenheid, of zoek op betekenis.",
+      "closet_view_desc": "Bekijk al je basislagen, tussenlagen, buitenlagen / shells, broeken, jurken en schoenen in een overzichtelijk raster en filter op laag, kleur of seizoen.",
       "closet_select_title": "Meerdere items selecteren",
       "closet_select_desc": "Schakel de selectiemodus in om meerdere items tegelijk aan te vinken — handig om te groeperen of te verwijderen.",
       "closet_group_title": "Bijpassende sets & vergelijkbare items",
@@ -6406,9 +6412,9 @@
       "accessoryClashTitle": "Accessoire past niet bij de look",
       "accessoryClashMessage": "Een accessoire wijkt af in leerkleur of formaliteit.",
       "accessoryClashAction": "Stem riemleer af op je schoenen en pas accessoires aan op de stijl.",
-      "missingBaseLayerTitle": "Basisshirt eronder nodig",
-      "missingBaseLayerMessage": "Jassen, truien en hoodies vragen om een basisshirt of thermolaag eronder.",
-      "missingBaseLayerAction": "Voeg een T-shirt, overhemd of thermoshirt toe onder de bovenlaag.",
+      "missingBaseLayerTitle": "Tussen- / buitenlaag vereist een basislaag eronder",
+      "missingBaseLayerMessage": "Alle tussenlagen (truien, hoodies, vesten) en buitenlagen / shells vereisen een basislaag eronder.",
+      "missingBaseLayerAction": "Voeg een T-shirt, overhemd, polo of thermische basislaag eronder toe.",
       "weatherMismatchTitle": "Niet afgestemd op het weer",
       "weatherMismatchMessage": "Een of meer items passen niet bij de voorspelde temperatuur of regen.",
       "weatherMismatchAction": "Pas lagen, warme muts of waterbestendige schoenen aan op het weerbericht.",

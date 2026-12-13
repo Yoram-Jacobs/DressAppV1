@@ -65,6 +65,7 @@ import { deriveSizeFromPreferences } from '@mobile/lib/size_preferences';
 import {
   CATEGORY_OPTIONS,
   SUBCATEGORY_OPTIONS,
+  resolveCanonicalCategoryValue,
   SEASON_OPTIONS,
   FORMALITY_OPTIONS,
   DRESS_CODE_OPTIONS,
@@ -308,7 +309,7 @@ export function ClosetAddScreen() {
       fields: {
         name: '',
         title: '',
-        category: 'Top',
+        category: 'Base Layer',
         sub_category: '',
         item_type: '',
         brand: '',
@@ -390,7 +391,7 @@ export function ClosetAddScreen() {
           bbox: meta.bbox,
           analysis: {
             sub_category: meta.label || meta.kind,
-            category: meta.kind || 'Top',
+            category: meta.kind || 'Base Layer',
           },
         }));
       } else if (res?.crop_base64) {
@@ -411,8 +412,9 @@ export function ClosetAddScreen() {
           ? `data:${cropMime};base64,${item.crop_base64 || analysis.crop_base64 || meta.crop_base64}`
           : targetPreview;
 
-        const catName = analysis.category || item.category || 'Top';
+        const rawCatName = analysis.category || item.category || 'Base Layer';
         const subCatName = analysis.sub_category || analysis.item_type || item.sub_category || item.item_type || '';
+        const catName = resolveCanonicalCategoryValue({ category: rawCatName, sub_category: subCatName, item_type: analysis.item_type || item.item_type, title: analysis.title || item.title, name: analysis.name || item.name });
         const itemName = (analysis.title || analysis.name || item.title || item.name || (subCatName ? `${subCatName}` : catName)).trim();
 
         // 1. Caption & Editorial Notes
@@ -962,7 +964,7 @@ export function ClosetAddScreen() {
       const newCards: GarmentCard[] = items.map((it: any, idx: number) => {
         const tempId = `receipt_${Date.now()}_${idx}`;
         const nameVal = it.title || it.name || it.description || t('addItem.unnamedGarment', { defaultValue: 'Unnamed Garment' });
-        const catName = it.category || 'Top';
+        const catName = resolveCanonicalCategoryValue(it) || 'Base Layer';
         const subCatName = it.sub_category || it.item_type || '';
         const cardLabel = subCatName || it.item_type || it.label || catName || 'Imported';
         const fallbackSize = deriveSizeFromPreferences(currentUser, { category: catName, sub_category: subCatName, item_type: subCatName });
@@ -1093,7 +1095,7 @@ export function ClosetAddScreen() {
           source: 'Private',
           name: itemName,
           title: itemName,
-          category: fields.category || 'Top',
+          category: fields.category || 'Base Layer',
           sub_category: fields.sub_category?.trim() || undefined,
           item_type: fields.item_type?.trim() || undefined,
           color: fields.color?.trim() || undefined,

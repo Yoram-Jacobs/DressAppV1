@@ -55,6 +55,7 @@ import {
   INTENT_OPTIONS,
   PATTERN_OPTIONS,
   labelForCategory,
+  resolveCanonicalCategoryValue,
   labelForSubCategory,
   labelForItemType,
   labelForColor,
@@ -145,7 +146,7 @@ function toFormState(data: any, user?: any): ItemFormState {
     ? data.formality
     : (['casual', 'smart-casual', 'business', 'formal'].includes(data?.dress_code) ? data.dress_code : 'casual');
 
-  const cat = data?.category || 'Top';
+  const cat = resolveCanonicalCategoryValue(data) || 'Base Layer';
   const subCat = data?.sub_category || data?.subcategory || '';
   const itemType = data?.item_type || '';
 

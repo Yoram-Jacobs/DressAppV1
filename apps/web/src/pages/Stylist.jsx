@@ -2999,7 +2999,7 @@ export default function Stylist() {
                               />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--primary-color)] mb-0.5">{labelForRole(g.role, t)}</div>
+                              <div className="text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--primary-color)] mb-0.5">{labelForRole(g.role, t, closetItem || g)}</div>
                               <div className="text-[13px] font-semibold text-[var(--text-color)] overflow-hidden text-ellipsis whitespace-nowrap">
                                 {g.title || g.description || closetItem?.title || closetItem?.name || t('addItem.preflight.untitled', { defaultValue: 'Garment' })}
                               </div>
@@ -3670,7 +3670,7 @@ export default function Stylist() {
                                               )}
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                              <h6 className="text-[12px] font-bold text-dark-brand truncate">{labelForRole(g.role, t)}</h6>
+                                              <h6 className="text-[12px] font-bold text-dark-brand truncate">{labelForRole(g.role, t, cItem || g)}</h6>
                                               <p className="text-[10px] text-text-brand font-semibold truncate">
                                                 {g.name || g.title || cItem?.title || cItem?.name || 'Garment'}
                                               </p>

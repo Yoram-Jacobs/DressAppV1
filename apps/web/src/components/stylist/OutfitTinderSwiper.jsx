@@ -194,7 +194,7 @@ export default function OutfitTinderSwiper() {
           </div>
 
           <div className="flex flex-col gap-3 flex-1 justify-center py-2">
-            {renderItemThumb(currentOutfit.top, labelForRole('top', t))}
+            {renderItemThumb(currentOutfit.top, labelForRole('top', t, currentOutfit.top))}
             {renderItemThumb(currentOutfit.bottom, labelForRole('bottom', t))}
             {renderItemThumb(currentOutfit.shoe, labelForRole('shoes', t))}
           </div>

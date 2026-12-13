@@ -64,7 +64,7 @@ function CandidateImage({ src, alt, className }) {
 function SlotCard({ slot, candidate, onOpen }) {
   const { t } = useTranslation();
 
-  const label = labelForRole(slot.role, t) || slot.role;
+  const label = labelForRole(slot.role, t, candidate) || slot.role;
   const empty = slot.is_gap || !candidate;
   const clickable = typeof onOpen === 'function';
   return (

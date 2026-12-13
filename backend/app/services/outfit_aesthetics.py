@@ -160,11 +160,11 @@ def _norm_role(item: dict[str, Any]) -> str:
     raw = explicit_role or str(item.get("category") or "").strip().lower().replace(" ", "_").replace("-", "_")
     title = str(item.get("title") or item.get("name") or item.get("sub_category") or "").lower()
 
-    if raw in ("outerwear", "jacket", "jackets", "coat", "coats", "blazer", "blazers", "trench", "parka", "overcoat"):
+    if raw in ("outerwear", "outer_layer", "outer_layer_/_shell", "outer_layer_shell", "outer_shell", "shell", "shell_layer", "mid_layer", "midlayer", "jacket", "jackets", "coat", "coats", "blazer", "blazers", "trench", "parka", "overcoat"):
         return "outerwear"
     if raw in ("dress", "dresses", "gown", "jumpsuit", "romper", "one_piece", "full_body"):
         return "dress"
-    if raw in ("top", "tops", "shirt", "shirts", "t_shirt", "tshirt", "blouse", "sweater", "hoodie", "polo", "knitwear", "tank", "camisole"):
+    if raw in ("top", "tops", "base_layer", "baselayer", "first_layer", "shirt", "shirts", "t_shirt", "tshirt", "blouse", "sweater", "hoodie", "polo", "knitwear", "tank", "camisole"):
         return "top"
     if raw in ("bottom", "bottoms", "pants", "trousers", "jeans", "shorts", "skirt", "skirts", "chinos", "leggings", "joggers"):
         return "bottom"
@@ -1115,9 +1115,9 @@ def evaluate_outfit_aesthetics(
                 code="missing_base_layer",
                 severity="high",
                 rule_id="rule_layering_mandatory_base_shirt",
-                title="Outerwear Requires Base Shirt Underneath",
-                message="All outerwear (including coats, sweaters, hoodies, raincoats, windcoats, and jackets) requires a base shirt underneath.",
-                action="Add a fitted T-shirt, shirt, polo, or thermal base top underneath the outerwear.",
+                title="Mid / Outer Layer Requires Base Layer Underneath",
+                message="All mid layers (sweaters, hoodies, cardigans, vests) and outer layers / shells (coats, raincoats, windbreakers, jackets) require a base layer underneath.",
+                action="Add a fitted T-shirt, shirt, polo, or thermal base layer underneath.",
                 affected_roles=["top", "outerwear"],
                 affected_item_ids=[str(outer_candidates[0].get("id") or "")],
                 replacement_role="top",

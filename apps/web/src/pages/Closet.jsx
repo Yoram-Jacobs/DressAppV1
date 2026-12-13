@@ -68,6 +68,8 @@ import { bestImageUrl, isCleanImagePending } from "@/lib/itemImage";
 import ProgressiveImage from "@/components/ui/ProgressiveImage";
 import {
   labelForCategory,
+  labelForItemCategory,
+  resolveEffectiveCategoryKey,
   labelForSource,
   labelForIntent,
   labelForColor,
@@ -85,9 +87,10 @@ import ClosetBanner from "../assets/img/inner6.webp";
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 const CATEGORIES = [
   "all",
-  "top",
+  "base_layer",
+  "mid_layer",
+  "outer_layer",
   "bottom",
-  "outerwear",
   "shoes",
   "accessory",
   "dress",
@@ -108,9 +111,12 @@ const _INTENT_VALUES = new Set(["for_sale", "swap", "donate"]);
 // items as a server-side ``?category=`` would. This matters because
 // we now filter the in-memory store rather than re-fetching.
 const _CATEGORY_SYNONYMS = {
-  top: new Set(["top", "tops"]),
+  base_layer: new Set(["base layer", "base_layer", "top", "tops"]),
+  mid_layer: new Set(["mid layer", "mid_layer", "mid-layer"]),
+  outer_layer: new Set(["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"]),
+  top: new Set(["top", "tops", "base layer", "base_layer"]),
   bottom: new Set(["bottom", "bottoms"]),
-  outerwear: new Set(["outerwear"]),
+  outerwear: new Set(["outerwear", "outer layer / shell", "outer_layer", "mid layer", "mid_layer"]),
   shoes: new Set(["shoes", "footwear"]),
   accessory: new Set(["accessory", "accessories"]),
   dress: new Set(["dress", "dresses", "full body"]),
@@ -118,6 +124,9 @@ const _CATEGORY_SYNONYMS = {
 
 function _matchesCategory(item, requested) {
   if (!requested || requested === "all") return true;
+  if (requested === "base_layer" || requested === "mid_layer" || requested === "outer_layer") {
+    return resolveEffectiveCategoryKey(item) === requested;
+  }
   const synonyms = _CATEGORY_SYNONYMS[requested] || new Set([requested]);
   const cat = (item?.category || "").toLowerCase();
   return synonyms.has(cat);
@@ -1980,23 +1989,11 @@ export default function Closet() {
                     )
                     .filter(Boolean);
 
-                  const normCategory = (cat) => {
-                    const s = String(cat || "")
-                      .trim()
-                      .toLowerCase()
-                      .replace(/\s+/g, "_");
-                    if (s === "top" || s === "tops") return "top";
-                    if (s === "bottom" || s === "bottoms") return "bottom";
-                    if (s === "footwear" || s === "shoes") return "footwear";
-                    if (s === "accessory" || s === "accessories")
-                      return "accessories";
-                    return s;
-                  };
                   const allItemsInGroup = [hostItem, ...memberItems].filter(
                     Boolean,
                   );
                   const categories = new Set(
-                    allItemsInGroup.map((it) => normCategory(it.category)),
+                    allItemsInGroup.map((it) => resolveEffectiveCategoryKey(it)),
                   );
                   const isBulkSet = categories.size > 1;
 
@@ -2364,19 +2361,8 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
 
   const isSet = useMemo(() => {
     if (groupItems.length <= 1) return false;
-    const normCategory = (cat) => {
-      const s = String(cat || "")
-        .trim()
-        .toLowerCase()
-        .replace(/\s+/g, "_");
-      if (s === "top" || s === "tops") return "top";
-      if (s === "bottom" || s === "bottoms") return "bottom";
-      if (s === "footwear" || s === "shoes") return "footwear";
-      if (s === "accessory" || s === "accessories") return "accessories";
-      return s;
-    };
     const categories = new Set(
-      groupItems.filter(Boolean).map((it) => normCategory(it.category)),
+      groupItems.filter(Boolean).map((it) => resolveEffectiveCategoryKey(it)),
     );
     return categories.size > 1;
   }, [groupItems]);
@@ -2597,13 +2583,13 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
                 );
 
                 const categoryNames = sorted.map((it) =>
-                  labelForCategory(it.category, t),
+                  labelForItemCategory(it, t),
                 );
 
                 return categoryNames.join(" · ");
               })()
               : [
-                labelForCategory(item.category, t),
+                labelForItemCategory(item, t),
                 labelForColor(item.color, t),
                 item.pattern && item.pattern !== "solid"
                   ? labelForPattern(item.pattern, t)

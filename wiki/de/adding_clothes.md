@@ -14,7 +14,7 @@ Sie können Kleidung hinzufügen, indem Sie Live-Fotos mit Ihrer Kamera aufnehme
    - Tippen Sie auf **Foto aufnehmen** oder **Fotos hochladen**, um ein oder mehrere Bilder auszuwählen.
    - DressApp unterstützt drei intelligente Fotomodi:
      - **Ein einzelnes Kleidungsstück** auf einem Bügel, Tisch oder Bett.
-     - **Ein komplettes Outfit an einer Person**, das DressApp automatisch in separate Karten für Oberteil, Unterteil, Jacke/Mantel, Schuhe und Accessoires aufteilt.
+     - **Ein komplettes Outfit an einer Person**, das DressApp automatisch in separate Karten für Basisschicht, Zwischenschicht, Außenschicht / Shell, Unterteil, Schuhe und Accessoires aufteilt.
      - **Sammel-Upload von Kleidungsstücken (Manager- & Professional-Tarif oder Free-Tarif mit 15+ KI-Rekonstruktions-Credits)**: Eine revolutionäre Funktion, mit der Sie Ihren physischen Kleiderschrank direkt fotografieren können – mit weniger Fotos digitalisieren Sie Ihren gesamten Schrank im Handumdrehen. Erkannt und rekonstruiert werden:
        - Kleidung, die im Schrank oder auf Kleiderbügeln hängt
        - Ein Schuhregal
@@ -27,7 +27,7 @@ Sie können Kleidung hinzufügen, indem Sie Live-Fotos mit Ihrer Kamera aufnehme
    - Free-Nutzer können auf der **Preisseite** KI-Credit-Pakete (10, 50 oder 100 Credits) erwerben, um 15+ Credits zu erreichen. Hat ein Free-Nutzer weniger als 15 Rekonstruktions-Credits, empfiehlt DressApp, **das Bild zu überspringen, ein KI-Credit-Paket zu kaufen oder den Tarif auf Manager bzw. Professional upzugraden**.
 
 4. **Automatische Hintergrundentfernung & Smart-Tagging**:
-   - Die KI entfernt den Hintergrund und erkennt **Kategorie**, **Unterkategorie** (mit präziser Unterscheidung zwischen Hoodies, Sweatshirts und T-Shirts), **Farben**, **Muster**, **Material**, **Saison** und **Anlass**.
+   - Die KI entfernt den Hintergrund und erkennt **Kategorie**, **Unterkategorie** (mit Einteilung in **Basisschicht** (Hemden, T-Shirts), **Zwischenschicht** (Pullover, Hoodies, Sweatshirts, Strickjacken, Westen) und **Außenschicht / Shell** (Jacken, Mäntel, Blazer, Regen- & Windjacken)), **Farben**, **Muster**, **Material**, **Saison** und **Anlass**.
    - Zudem werden über 60 **traditionelle & kulturelle** Kleidungsstücke erkannt.
    - Kostenlose Konten nutzen das **lokale KI-Modell von DressApp**, während **Manager**- und **Professional**-Abonnenten von unserem schnelleren **Hochleistungs-KI-Modell** profitieren.
 

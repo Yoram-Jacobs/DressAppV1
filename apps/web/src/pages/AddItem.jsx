@@ -85,6 +85,7 @@ import { useAuth } from "@/lib/auth";
 import { deriveSizeFromPreferences } from "@/lib/size_preferences";
 import {
   labelForCategory,
+  resolveCanonicalCategoryValue,
   FIT_OPTIONS,
   labelForFit,
   labelForDressCode,
@@ -111,9 +112,10 @@ import ClosetBanner from "../assets/img/inner6.webp";
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 /* -------------------- constants -------------------- */
 const CATEGORY_OPTIONS = [
-  "Top",
+  "Base Layer",
+  "Mid Layer",
+  "Outer Layer / Shell",
   "Bottom",
-  "Outerwear",
   "Full Body",
   "Footwear",
   "Accessories",
@@ -547,27 +549,27 @@ const hydrate = (a, user, t, i18n) => {
     (/polo|פולו|shirt|חולצ|tee|t-shirt|sweater|סוודר|סריג|cardigan|hoodie|קפוצ|jacket|זקט|מעיל|coat|poncho|פונצ|cape|שכמי|pant|מכנס|skirt|חצאית|dress|שמל/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`));
   if (isApparelInAccessories) {
     if (/coat|jacket|מעיל|זקט|poncho|פונצ|cape|שכמי/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`)) {
-      out.category = 'Outerwear';
+      out.category = 'Outer Layer / Shell';
     } else if (/pant|trousers|מכנס|jean|ג׳ינס|גינס|skirt|חצאית/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`)) {
       out.category = 'Bottom';
     } else if (/dress|שמל|abaya|עבאיה|jumpsuit/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`)) {
       out.category = 'Full Body';
     } else {
-      out.category = 'Top';
+      out.category = 'Base Layer';
     }
   }
 
   if (/polo|פולו/i.test(`${subRaw} ${itemRaw}`)) {
     subRaw = 'polo_shirts';
     if (!out.category || out.category.toLowerCase() === 'accessories') {
-      out.category = 'Top';
+      out.category = 'Base Layer';
     }
   }
 
   if (/poncho|cape|פונצ|שכמי/i.test(`${subRaw} ${itemRaw}`)) {
     subRaw = 'capes_and_ponchos';
     if (!out.category || out.category.toLowerCase() === 'accessories') {
-      out.category = 'Outerwear';
+      out.category = 'Outer Layer / Shell';
     }
   }
 
@@ -575,7 +577,7 @@ const hydrate = (a, user, t, i18n) => {
   const fullHoodieBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''}`.toLowerCase();
   if (/hoodie|hooded|sweatshirt|קפוצ|סווטשירט|толстовк|худи/i.test(fullHoodieBlob) && !/bottom|pant|skirt|shoe|footwear/i.test(String(out.category || ''))) {
     subRaw = 'sweatshirts';
-    out.category = 'Top';
+    out.category = 'Mid Layer';
     itemRaw = /zip|רוכסן/i.test(fullHoodieBlob) ? 'zip_hoodie' : 'hoodie';
   } else if (/t[-_ ]?shirt|tee|חולצת טי/i.test(itemRaw) && !/button[-_ ]?down|מכופתר|hoodie|sweatshirt|קפוצ/i.test(itemRaw)) {
     if (subRaw.toLowerCase().includes('tailored') || /מכופתר/.test(subRaw) || subRaw.toLowerCase() === 'shirt') {
@@ -676,6 +678,9 @@ const hydrate = (a, user, t, i18n) => {
   // 3. Fallback price: ensure realistic estimate if 0 or missing
   if (!out.price_cents || Number(out.price_cents) === 0) {
     const basePrices = {
+      'Base Layer': 2500,
+      'Mid Layer': 5500,
+      'Outer Layer / Shell': 9500,
       Top: 2500,
       Bottom: 4500,
       Outerwear: 9500,
@@ -773,7 +778,7 @@ const hydrate = (a, user, t, i18n) => {
       const isHoodieOrSweatshirt = /hoodie|hooded|sweatshirt|קפוצ|סווטשירט|толстовק|худи/.test(fullGarmentBlob);
       if (isHoodieOrSweatshirt) {
         const isZip = /zip|רוכסן/.test(fullGarmentBlob);
-        out.category = 'Top';
+        out.category = 'Mid Layer';
         out.sub_category = (lang === 'he' || lang === 'iw') ? "סווטשירטים וקפוצ'ונים" : t('taxonomy.sub_category.sweatshirts', { defaultValue: 'Sweatshirts & Hoodies' });
         out.item_type = isZip
           ? ((lang === 'he' || lang === 'iw') ? "קפוצ'ון עם רוכסן" : t('taxonomy.item_type.zip_hoodie', { defaultValue: 'Zip hoodie' }))
@@ -786,12 +791,10 @@ const hydrate = (a, user, t, i18n) => {
           const currentCatSlug = typeof slug === 'function'
             ? slug(out.category)
             : String(out.category || '').trim().toLowerCase().replace(/\s+/g, '_');
-          if (catCanonical === 'Top' && (currentCatSlug === 'accessories' || currentCatSlug === 'accessory' || currentCatSlug === 'אקססוריז')) {
-            out.category = 'Top';
-          } else if (catCanonical === 'Outerwear' && (currentCatSlug === 'accessories' || currentCatSlug === 'accessory' || currentCatSlug === 'אקססוריז')) {
-            out.category = 'Outerwear';
-          } else if (catCanonical === 'Bottom' && (currentCatSlug === 'accessories' || currentCatSlug === 'accessory' || currentCatSlug === 'אקססוריז')) {
-            out.category = 'Bottom';
+          if (currentCatSlug === 'accessories' || currentCatSlug === 'accessory' || currentCatSlug === 'אקססוריז') {
+            if (['Base Layer', 'Mid Layer', 'Outer Layer / Shell', 'Bottom'].includes(catCanonical)) {
+              out.category = catCanonical;
+            }
           }
         }
         if (subKey && subKey !== 'other') {
@@ -1180,7 +1183,7 @@ const hydrate = (a, user, t, i18n) => {
       const isHoodieOrSweatshirt = /hoodie|hooded|sweatshirt|קפוצ|סווטשירט|толстовк|худи/.test(fullGarmentBlob);
       if (isHoodieOrSweatshirt && !/bottom|pant|skirt|shoe|footwear/i.test(String(out.category || ''))) {
         const isZip = /zip|רוכסן/.test(fullGarmentBlob);
-        out.category = 'Top';
+        out.category = 'Mid Layer';
         out.sub_category = t('taxonomy.sub_category.sweatshirts', { defaultValue: 'Sweatshirts & Hoodies' });
         out.item_type = isZip
           ? t('taxonomy.item_type.zip_hoodie', { defaultValue: 'Zip hoodie' })
@@ -1315,6 +1318,7 @@ const hydrate = (a, user, t, i18n) => {
     }
   }
 
+  out.category = resolveCanonicalCategoryValue({ ...out, sub_category: out.sub_category || subRaw, item_type: out.item_type || itemRaw }) || out.category || 'Base Layer';
   return out;
 };
 

@@ -51,7 +51,7 @@ import { HelpFloater } from '@mobile/components/help';
 import { LoadingVideo } from '@mobile/components/common/LoadingVideo';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { PageHeroBanner } from '@mobile/components/common';
-import { labelForCategory, labelForIntent, labelForColor, getTaxonomyMismatches } from '@mobile/lib/taxonomy';
+import { labelForCategory, labelForItemCategory, resolveEffectiveCategoryKey, labelForIntent, labelForColor, getTaxonomyMismatches } from '@mobile/lib/taxonomy';
 import { getItemImageUrl } from '@mobile/lib/imageUtils';
 import { getSearchNeedles } from '@mobile/lib/fashionSynonyms';
 import { useScreenScrollRestoration, resetScreenScroll } from '@mobile/hooks/useScreenScrollRestoration';
@@ -63,14 +63,17 @@ type SortOption = 'newest' | 'brand' | 'worn_desc' | 'worn_asc';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const CATEGORIES = ['all', 'top', 'bottom', 'outerwear', 'shoes', 'accessory', 'dress'];
+const CATEGORIES = ['all', 'base_layer', 'mid_layer', 'outer_layer', 'bottom', 'shoes', 'accessory', 'dress'];
 const SOURCES = ['all', 'Private', 'for_sale', 'swap', 'donate', 'Retail'];
 const SEASONS = ['all', 'spring', 'summer', 'fall', 'winter'];
 
 const _CATEGORY_SYNONYMS: Record<string, Set<string>> = {
-  top:         new Set(['top', 'tops']),
+  base_layer:  new Set(['base layer', 'base_layer', 'top', 'tops']),
+  mid_layer:   new Set(['mid layer', 'mid_layer', 'mid-layer']),
+  outer_layer: new Set(['outer layer / shell', 'outer layer', 'outer_layer', 'shell', 'outerwear']),
+  top:         new Set(['top', 'tops', 'base layer', 'base_layer']),
   bottom:      new Set(['bottom', 'bottoms']),
-  outerwear:   new Set(['outerwear']),
+  outerwear:   new Set(['outerwear', 'outer layer / shell', 'outer_layer', 'mid layer', 'mid_layer']),
   shoes:       new Set(['shoes', 'footwear']),
   footwear:    new Set(['shoes', 'footwear']),
   accessory:   new Set(['accessory', 'accessories', 'headwear']),
@@ -80,8 +83,11 @@ const _CATEGORY_SYNONYMS: Record<string, Set<string>> = {
   dresses:     new Set(['dress', 'dresses', 'full body', 'full_body', 'fullbody', 'full-body', 'one-piece']),
 };
 
-function matchesCategory(itemCategory?: string, filterCat?: string): boolean {
+function matchesCategory(itemCategory?: string, filterCat?: string, item?: any): boolean {
   if (!filterCat || filterCat === 'all') return true;
+  if (item && (filterCat === 'base_layer' || filterCat === 'mid_layer' || filterCat === 'outer_layer')) {
+    return resolveEffectiveCategoryKey(item) === filterCat;
+  }
   if (!itemCategory) return false;
   const requested = filterCat.toLowerCase().trim();
   const synonyms = _CATEGORY_SYNONYMS[requested] || new Set([requested]);
@@ -479,7 +485,7 @@ export function ClosetScreen() {
 
         // Category filter
         if (activeCategory !== 'all') {
-          if (!matchesCategory(it.category, activeCategory)) return false;
+          if (!matchesCategory(it.category, activeCategory, it)) return false;
         }
 
         // Source / Intent filter
@@ -770,7 +776,7 @@ export function ClosetScreen() {
               {item.title || item.name || 'Garment'}
             </Text>
             <Text style={[styles.listSub, { color: colors.mutedFg }]}>
-              {[item.brand, labelForCategory(item.category, t)].filter(Boolean).join(' · ')}
+              {[item.brand, labelForItemCategory(item, t)].filter(Boolean).join(' · ')}
             </Text>
             {Array.isArray(item.tags) && item.tags.length > 0 ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
@@ -883,7 +889,7 @@ export function ClosetScreen() {
             {item.title || item.name || 'Garment'}
           </Text>
           <Text style={[styles.gridSub, { color: colors.mutedFg }]} numberOfLines={1}>
-            {item.brand || labelForCategory(item.category, t) || t('closet.unnamedItem', { defaultValue: 'Piece' })}
+            {item.brand || labelForItemCategory(item, t) || t('closet.unnamedItem', { defaultValue: 'Piece' })}
           </Text>
           {Array.isArray(item.tags) && item.tags.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 3 }}>

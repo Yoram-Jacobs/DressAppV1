@@ -28,3 +28,6 @@ Ao usar o upload de conjunto para digitalizar seu armário rapidamente, tenha em
 2. Tire ou selecione suas fotos (peça única, look no corpo ou foto de conjunto do seu armário/sapateira — até 10 fotos).
 3. Toque em **Iniciar Análise**.
 4. Revise as peças extraídas e reconstruídas, edite as tags se necessário e toque em **Salvar no Guarda-Roupa**.
+
+## Classificação em 3 Camadas
+A IA categoriza automaticamente cada peça em **Camada base** (camisas, camisetas), **Camada intermediária** (suéteres, moletons, cardigãs, coletes) e **Camada externa / Shell** (jaquetas, casacos, blazers, capas de chuva).

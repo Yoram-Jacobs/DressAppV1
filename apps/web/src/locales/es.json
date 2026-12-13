@@ -243,19 +243,19 @@
       "garments": {
         "blazer": {
           "alt": "Americana azul marino",
-          "category": "Ropa de calle",
+          "category": "Capa exterior / Shell",
           "name": "Blazer técnico azul marino",
           "meta": "No. 014 — Impermeable"
         },
         "sweater": {
           "alt": "Jersey de punto gris",
-          "category": "Prendas de punto",
+          "category": "Capa intermedia",
           "name": "Cuello redondo de merino",
           "meta": "No. 027 — Gris Ceniza"
         },
         "shirt": {
           "alt": "Camisa de vestir blanca",
-          "category": "Capa superior",
+          "category": "Capa base",
           "name": "Camisa de vestir de algodón",
           "meta": "No. 041 — Blanco Tiza"
         }
@@ -287,12 +287,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "Ropa de calle",
+          "category": "Capa exterior / Shell",
           "title": "Blazer técnico azul marino (impermeable)",
           "description": "Coincide con reuniones formales, repele la llovizna ligera."
         },
         "shirt": {
-          "category": "Capa superior",
+          "category": "Capa base",
           "title": "Camisa de vestir blanca de algodón orgánico",
           "description": "Estilo base nítido, limpio y profesional."
         },
@@ -715,7 +715,7 @@
     "tradition": "Tradición",
     "traditionPlaceholder": "ej. árabe, judía",
     "genderPlaceholder": "Unisex",
-    "categoryPlaceholder": "Superior",
+    "categoryPlaceholder": "Capa base",
     "dressCode": "Código de vestimenta",
     "dressCodePlaceholder": "informal",
     "patternPlaceholder": "liso",
@@ -2552,9 +2552,9 @@
   "taxonomy": {
     "categories": {
       "all": "Todo",
-      "top": "Superior",
+      "top": "Capa base",
       "bottom": "Inferior",
-      "outerwear": "Ropa de abrigo",
+      "outerwear": "Capa exterior / Shell",
       "full_body": "Cuerpo entero",
       "footwear": "Calzado",
       "shoes": "Zapatos",
@@ -2569,7 +2569,10 @@
       "necktie": "Corbata",
       "scarf": "Bufanda",
       "bag": "Bolso",
-      "jewelry": "Joyería"
+      "jewelry": "Joyería",
+      "base_layer": "Capa base",
+      "mid_layer": "Capa intermedia",
+      "outer_layer": "Capa exterior / Shell"
     },
     "dress_code": {
       "casual": "Informal",
@@ -2662,15 +2665,18 @@
       "retail": "Tienda / Retail"
     },
     "role": {
-      "top": "Parte superior",
+      "top": "Capa base",
       "bottom": "Parte inferior",
-      "outerwear": "Prenda de abrigo",
+      "outerwear": "Capa exterior / Shell",
       "shoes": "Zapatos",
       "accessory": "Accesorios",
       "dress": "Vestido",
       "other": "Otro",
       "bag": "Bolso",
-      "headwear": "Sombrerería"
+      "headwear": "Sombrerería",
+      "base_layer": "Capa base",
+      "mid_layer": "Capa intermedia",
+      "outer_layer": "Capa exterior / Shell"
     },
     "sub_category": {
       "boots": "Botas",
@@ -4186,9 +4192,9 @@
     "planner_title": "Planificador de vestimenta",
     "planner_p1": "El Planificador de vestimenta te ayuda a superponer, organizar y evaluar tus selecciones de estilo:",
     "planner_item1_title": "Lona del traje",
-    "planner_item1_desc": "Selecciona partes superiores, pantalones, vestidos, zapatos y accesorios de tu armario para probártelos en tu avatar. Las partes superiores se ajustan a hombros y escote conservando su corte original; los pantalones se adaptan a cintura y pelvis manteniendo el corte de pierna; y los pares de zapatos colocan un zapato en cada pie.",
-    "planner_item2_title": "Doble lienzo (capas)",
-    "planner_item2_desc": "Si llevas una chaqueta o ropa de abrigo sobre una camisa, la interfaz muestra una vista de lado a lado (un avatar muestra la ropa de abrigo y el otro no) para que puedas revisar ambas capas simultáneamente.",
+    "planner_item1_desc": "Elige capas base, capas intermedias, capas exteriores / shell, prendas inferiores, vestidos, calzado y accesorios para probarlos en tu avatar 3D o foto.",
+    "planner_item2_title": "Vista de capas en paralelo",
+    "planner_item2_desc": "Al añadir una capa intermedia o capa exterior / shell sobre una capa base, DressApp muestra tu conjunto con y sin las capas externas.",
     "planner_item3_title": "Mapeo corporal interactivo",
     "planner_item3_desc": "Haz clic directamente en cualquier prenda de vestir del cuerpo de tu avatar para abrir su panel de detalles dedicado.",
     "planner_item4_title": "Calificaciones y métricas",
@@ -4206,7 +4212,7 @@
     "closet_page_title": "Tu armario",
     "closet_page_p1": "Explora, organiza y gestiona toda tu ropa en una vista clara:",
     "closet_view_title": "Explorar y filtrar",
-    "closet_view_desc": "Visualiza tus camisas, pantalones, vestidos, zapatos y abrigos en una cuadrícula. Filtra por categoría, color, temporada u ocasión, o busca por significado.",
+    "closet_view_desc": "Explora tus capas base, capas intermedias, capas exteriores / shell, pantalones, vestidos y calzado en una cuadrícula visual con filtros por categoría o temporada.",
     "closet_select_title": "Selección múltiple",
     "closet_select_desc": "Activa el modo de selección para marcar varias prendas a la vez, ideal para agruparlas o eliminar las que ya no usas.",
     "closet_group_title": "Conjuntos combinados y prendas similares",
@@ -4386,9 +4392,9 @@
       "planner_title": "Planificador de Conjuntos",
       "planner_p1": "El Planificador de Conjuntos te ayuda a superponer, ordenar y evaluar tus combinaciones:",
       "planner_item1_title": "Lienzo de Conjuntos (Outfit Canvas)",
-      "planner_item1_desc": "Selecciona partes superiores, pantalones, vestidos, zapatos y accesorios de tu armario para probártelos en tu avatar. Las partes superiores se ajustan a hombros y escote conservando su corte original; los pantalones se adaptan a cintura y pelvis manteniendo el corte de pierna; y los pares de zapatos colocan un zapato en cada pie.",
-      "planner_item2_title": "Lienzo Dual (Capas y Prendas Exteriores)",
-      "planner_item2_desc": "Si llevas una chaqueta sobre una camisa, la interfaz muestra una vista lado a lado (un avatar con la chaqueta y otro sin ella) para revisar ambas capas.",
+      "planner_item1_desc": "Elige capas base, capas intermedias, capas exteriores / shell, prendas inferiores, vestidos, calzado y accesorios para probarlos en tu avatar 3D o foto.",
+      "planner_item2_title": "Vista de capas en paralelo",
+      "planner_item2_desc": "Al añadir una capa intermedia o capa exterior / shell sobre una capa base, DressApp muestra tu conjunto con y sin las capas externas.",
       "planner_item3_title": "Mapeo Corporal Interactivo",
       "planner_item3_desc": "Haz clic directamente en cualquier prenda sobre el cuerpo de tu avatar para abrir su panel de detalles.",
       "planner_item4_title": "Puntuación y Armonía",
@@ -4406,7 +4412,7 @@
       "closet_page_title": "Tu armario",
       "closet_page_p1": "Explora, organiza y gestiona toda tu ropa en una vista clara:",
       "closet_view_title": "Explorar y filtrar",
-      "closet_view_desc": "Visualiza tus camisas, pantalones, vestidos, zapatos y abrigos en una cuadrícula. Filtra por categoría, color, temporada u ocasión, o busca por significado.",
+      "closet_view_desc": "Explora tus capas base, capas intermedias, capas exteriores / shell, pantalones, vestidos y calzado en una cuadrícula visual con filtros por categoría o temporada.",
       "closet_select_title": "Selección múltiple",
       "closet_select_desc": "Activa el modo de selección para marcar varias prendas a la vez, ideal para agruparlas o eliminar las que ya no usas.",
       "closet_group_title": "Conjuntos combinados y prendas similares",
@@ -6399,9 +6405,9 @@
       "accessoryClashTitle": "Desajuste de accesorios",
       "accessoryClashMessage": "Un accesorio desentona en color de piel o nivel de formalidad.",
       "accessoryClashAction": "Coordina el cuero del cinturón con los zapatos y la formalidad del conjunto.",
-      "missingBaseLayerTitle": "Falta camiseta o camisa base debajo",
-      "missingBaseLayerMessage": "Los abrigos, jerséis y sudaderas requieren una prenda base o térmica debajo.",
-      "missingBaseLayerAction": "Añade una camiseta, camisa o capa base térmica debajo.",
+      "missingBaseLayerTitle": "La capa intermedia / exterior requiere una capa base debajo",
+      "missingBaseLayerMessage": "Todas las capas intermedias (suéteres, sudaderas, cárdigans, chalecos) y capas exteriores / shell requieren una capa base debajo.",
+      "missingBaseLayerAction": "Añade una camiseta, camisa, polo o capa base térmica debajo.",
       "weatherMismatchTitle": "Desajuste con el clima",
       "weatherMismatchMessage": "Una o más prendas no se adaptan a la temperatura prevista o a la lluvia.",
       "weatherMismatchAction": "Ajusta el abrigo, gorro cálido o calzado resistente al agua según el pronóstico.",

@@ -243,19 +243,19 @@
       "garments": {
         "blazer": {
           "alt": "Marineblauer Blazer",
-          "category": "Oberbekleidung",
+          "category": "Außenschicht / Shell",
           "name": "Marineblauer Tech-Blazer",
           "meta": "Nr. 014 – Wasserdicht"
         },
         "sweater": {
           "alt": "Grauer Strickpullover",
-          "category": "Strickwaren",
+          "category": "Zwischenschicht",
           "name": "Merino-Rundhalsausschnitt",
           "meta": "Nr. 027 – Aschgrau"
         },
         "shirt": {
           "alt": "Weißes Hemd",
-          "category": "Oberschicht",
+          "category": "Basisschicht",
           "name": "Hemd aus Baumwolle",
           "meta": "Nr. 041 – Kreideweiß"
         }
@@ -287,12 +287,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "Oberbekleidung",
+          "category": "Außenschicht / Shell",
           "title": "Marineblauer Tech-Blazer (wasserdicht)",
           "description": "Passt zu formellen Meetings und weist leichten Nieselregen ab."
         },
         "shirt": {
-          "category": "Oberschicht",
+          "category": "Basisschicht",
           "title": "Weißes Hemd aus Bio-Baumwolle",
           "description": "Klares, sauberes, professionelles Basis-Styling."
         },
@@ -715,7 +715,7 @@
     "tradition": "Tradition",
     "traditionPlaceholder": "z. B. arabisch, jüdisch",
     "genderPlaceholder": "Unisex",
-    "categoryPlaceholder": "Oberteil",
+    "categoryPlaceholder": "Basisschicht",
     "dressCode": "Dresscode",
     "dressCodePlaceholder": "lässig",
     "patternPlaceholder": "einfarbig",
@@ -2552,9 +2552,9 @@
   "taxonomy": {
     "categories": {
       "all": "Alle",
-      "top": "Oberteil",
+      "top": "Basisschicht",
       "bottom": "Unterteil",
-      "outerwear": "Outdoor-Bekleidung",
+      "outerwear": "Außenschicht / Shell",
       "full_body": "Ganzkörper",
       "footwear": "Schuhwerk",
       "shoes": "Schuhe",
@@ -2569,7 +2569,10 @@
       "necktie": "Krawatte",
       "scarf": "Schal",
       "bag": "Tasche",
-      "jewelry": "Schmuck"
+      "jewelry": "Schmuck",
+      "base_layer": "Basisschicht",
+      "mid_layer": "Zwischenschicht",
+      "outer_layer": "Außenschicht / Shell"
     },
     "dress_code": {
       "casual": "Lässig",
@@ -2662,15 +2665,18 @@
       "retail": "Einzelhandel"
     },
     "role": {
-      "top": "Oberteil",
+      "top": "Basisschicht",
       "bottom": "Unterteil",
-      "outerwear": "Oberbekleidung",
+      "outerwear": "Außenschicht / Shell",
       "shoes": "Schuhe",
       "accessory": "Accessoires",
       "dress": "Kleid",
       "other": "Sonstiges",
       "bag": "Tasche",
-      "headwear": "Kopfbedeckung"
+      "headwear": "Kopfbedeckung",
+      "base_layer": "Basisschicht",
+      "mid_layer": "Zwischenschicht",
+      "outer_layer": "Außenschicht / Shell"
     },
     "sub_category": {
       "boots": "Stiefel",
@@ -4186,9 +4192,9 @@
     "planner_title": "Outfit-Planer",
     "planner_p1": "Der Outfit-Planer hilft Ihnen, Ihre Styling-Auswahl zu schichten, anzuordnen und zu bewerten:",
     "planner_item1_title": "Outfit-Leinwand",
-    "planner_item1_desc": "Wählen Sie Oberteile, Hosen, Kleider, Schuhe und Accessoires aus Ihrem Kleiderschrank, um sie an Ihrem Avatar anzuprobieren. Oberteile passen sich Schultern und Ausschnitt unter Erhalt des Originalschnitts an, Hosen sitzen an Taille und Becken bei unverändertem Beinschnitt, und Paarschuhe werden einzeln pro Fuß platziert.",
-    "planner_item2_title": "Duale Leinwand (Schichtung)",
-    "planner_item2_desc": "Wenn Sie eine Jacke oder Oberbekleidung über einem Hemd tragen, stellt die Benutzeroberfläche eine Ansicht nebeneinander dar (ein Avatar zeigt die Oberbekleidung, einer ohne), sodass Sie beide Schichten gleichzeitig überprüfen können.",
+    "planner_item1_desc": "Wählen Sie Basisschichten, Zwischenschichten, Außenschichten / Shells, Unterteile, Kleider, Schuhe und Accessoires zur Anprobe am 3D-Avatar oder Foto.",
+    "planner_item2_title": "Parallele Schichtenansicht",
+    "planner_item2_desc": "Wenn Sie eine Zwischenschicht oder Außenschicht / Shell über einer Basisschicht tragen, zeigt DressApp Ihr Outfit mit und ohne äußere Schichten.",
     "planner_item3_title": "Interaktives Bodymapping",
     "planner_item3_desc": "Klicken Sie direkt auf ein beliebiges Kleidungsstück am Körper Ihres Avatars, um dessen speziellen Detailbereich zu öffnen.",
     "planner_item4_title": "Bewertung und Kennzahlen",
@@ -4206,7 +4212,7 @@
     "closet_page_title": "Ihr Kleiderschrank",
     "closet_page_p1": "Durchsuchen, organisieren und verwalten Sie Ihre gesamte Kleidung in einer übersichtlichen Ansicht:",
     "closet_view_title": "Durchsuchen & Filtern",
-    "closet_view_desc": "Sehen Sie alle Oberteile, Hosen, Kleider, Schuhe und Jacken im Raster. Filtern Sie nach Kategorie, Farbe, Saison oder Anlass oder suchen Sie nach Bedeutung.",
+    "closet_view_desc": "Sehen Sie alle Basisschichten, Zwischenschichten, Außenschichten / Shells, Unterteile, Kleider und Schuhe im Raster und filtern Sie nach Kategorie, Farbe oder Saison.",
     "closet_select_title": "Mehrfachauswahl",
     "closet_select_desc": "Aktivieren Sie den Auswahlmodus, um mehrere Teile gleichzeitig zu markieren – ideal zum Gruppieren oder Löschen.",
     "closet_group_title": "Kombinationen & ähnliche Artikel",
@@ -4377,9 +4383,9 @@
       "planner_title": "Outfit-Planer",
       "planner_p1": "Der Outfit-Planer hilft Ihnen, Ihre Styling-Auswahl zu schichten, zu ordnen und zu bewerten:",
       "planner_item1_title": "Outfit-Leinwand",
-      "planner_item1_desc": "Wählen Sie Oberteile, Hosen, Kleider, Schuhe und Accessoires aus Ihrem Kleiderschrank, um sie an Ihrem Avatar anzuprobieren. Oberteile passen sich Schultern und Ausschnitt unter Erhalt des Originalschnitts an, Hosen sitzen an Taille und Becken bei unverändertem Beinschnitt, und Paarschuhe werden einzeln pro Fuß platziert.",
-      "planner_item2_title": "Duale Leinwand (Schichtung)",
-      "planner_item2_desc": "Wenn Sie eine Jacke oder Oberbekleidung über einem Hemd tragen, zeigt die Benutzeroberfläche eine Ansicht nebeneinander an (ein Avatar zeigt die Oberbekleidung, einer ohne), sodass Sie beide Schichten gleichzeitig betrachten können.",
+      "planner_item1_desc": "Wählen Sie Basisschichten, Zwischenschichten, Außenschichten / Shells, Unterteile, Kleider, Schuhe und Accessoires zur Anprobe am 3D-Avatar oder Foto.",
+      "planner_item2_title": "Parallele Schichtenansicht",
+      "planner_item2_desc": "Wenn Sie eine Zwischenschicht oder Außenschicht / Shell über einer Basisschicht tragen, zeigt DressApp Ihr Outfit mit und ohne äußere Schichten.",
       "planner_item3_title": "Interaktives Bodymapping",
       "planner_item3_desc": "Klicken Sie direkt auf ein beliebiges Kleidungsstück am Körper Ihres Avatars, um den entsprechenden Detailbereich zu öffnen.",
       "planner_item4_title": "Einstufung und Kennzahlen",
@@ -4397,7 +4403,7 @@
       "closet_page_title": "Ihr Kleiderschrank",
       "closet_page_p1": "Durchsuchen, organisieren und verwalten Sie Ihre gesamte Kleidung in einer übersichtlichen Ansicht:",
       "closet_view_title": "Durchsuchen & Filtern",
-      "closet_view_desc": "Sehen Sie alle Oberteile, Hosen, Kleider, Schuhe und Jacken im Raster. Filtern Sie nach Kategorie, Farbe, Saison oder Anlass oder suchen Sie nach Bedeutung.",
+      "closet_view_desc": "Sehen Sie alle Basisschichten, Zwischenschichten, Außenschichten / Shells, Unterteile, Kleider und Schuhe im Raster und filtern Sie nach Kategorie, Farbe oder Saison.",
       "closet_select_title": "Mehrfachauswahl",
       "closet_select_desc": "Aktivieren Sie den Auswahlmodus, um mehrere Teile gleichzeitig zu markieren – ideal zum Gruppieren oder Löschen.",
       "closet_group_title": "Kombinationen & ähnliche Artikel",
@@ -6395,9 +6401,9 @@
       "accessoryClashTitle": "Unstimmiges Accessoire",
       "accessoryClashMessage": "Ein Accessoire weicht bei Lederfarbe oder Formalität vom Look ab.",
       "accessoryClashAction": "Stimmen Sie Gürtelleder und Accessoires auf Schuhe und Stil ab.",
-      "missingBaseLayerTitle": "Basisshirt darunter erforderlich",
-      "missingBaseLayerMessage": "Jacken, Mäntel, Pullover und Hoodies benötigen ein Basisshirt darunter.",
-      "missingBaseLayerAction": "Ergänzen Sie ein T-Shirt, Hemd oder Thermoshirt als Basisschicht.",
+      "missingBaseLayerTitle": "Zwischen- / Außenschicht erfordert eine Basisschicht darunter",
+      "missingBaseLayerMessage": "Alle Zwischenschichten (Pullover, Hoodies, Strickjacken, Westen) und Außenschichten / Shells benötigen eine Basisschicht darunter.",
+      "missingBaseLayerAction": "Ziehen Sie ein T-Shirt, Hemd, Polo oder eine thermische Basisschicht darunter.",
       "weatherMismatchTitle": "Unpassend für das Wetter",
       "weatherMismatchMessage": "Ein oder mehrere Teile passen nicht zur gemeldeten Temperatur oder zu Regen.",
       "weatherMismatchAction": "Passen Sie Schichten, warme Kopfbedeckung oder wetterfeste Schuhe an die Vorhersage an.",

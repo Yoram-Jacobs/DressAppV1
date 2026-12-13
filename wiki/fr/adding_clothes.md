@@ -14,7 +14,7 @@ Vous pouvez ajouter des vêtements en prenant des photos avec votre appareil pho
    - Choisissez **Prendre une photo** ou **Importer des photos** pour sélectionner une ou plusieurs images.
    - DressApp prend en charge trois modes photo intelligents :
      - **Un seul vêtement** sur un cintre, une table ou un lit.
-     - **Une tenue complète portée par une personne**, que DressApp sépare automatiquement en fiches distinctes (haut, bas, veste/manteau, chaussures et accessoires).
+     - **Une tenue complète portée par une personne**, que DressApp sépare automatiquement en fiches distinctes (Couche de base, Couche intermédiaire, Couche externe / Shell, bas, chaussures et accessoires).
      - **Import groupé de vêtements (Forfaits Manager et Professionnel, ou Forfait Gratuit avec 15+ crédits de reconstruction IA)** : Une fonctionnalité révolutionnaire permettant de photographier directement l'intérieur de votre placard — utilisez moins de photos et numérisez votre garde-robe en un rien de temps. Elle identifie et reconstruit :
        - Les vêtements suspendus dans le placard ou sur un cintre
        - Une étagère à chaussures
@@ -27,7 +27,7 @@ Vous pouvez ajouter des vêtements en prenant des photos avec votre appareil pho
    - Les utilisateurs Gratuits peuvent acheter des packs de crédits IA (10, 50 ou 100 crédits) sur la page **Tarifs** pour atteindre 15+ crédits. Si un utilisateur Gratuit dispose de moins de 15 crédits de reconstruction, DressApp lui suggère **d'ignorer l'image, d'acheter un pack de crédits IA ou de mettre à niveau son forfait** vers Manager ou Professionnel.
 
 4. **Suppression automatique de l'arrière-plan et étiquetage intelligent** :
-   - L'IA supprime l'arrière-plan et détecte la **Catégorie**, la **Sous-catégorie** (distinguant précisément les sweats à capuche des t-shirts), les **Couleurs**, le **Motif**, la **Matière**, la **Saison** et **l'Occasion**.
+   - L'IA supprime l'arrière-plan et détecte la **Catégorie**, la **Sous-catégorie** (en classant chaque pièce en **Couche de base** (chemises, t-shirts), **Couche intermédiaire** (pulls, sweats à capuche, cardigans, gilets) et **Couche externe / Shell** (vestes, manteaux, blazers, imperméables, coupe-vent)), les **Couleurs**, le **Motif**, la **Matière**, la **Saison** et **l'Occasion**.
    - Elle reconnaît également plus de 60 vêtements **traditionnels et culturels**.
    - Les comptes gratuits utilisent le **modèle d'IA local de DressApp**, tandis que les abonnés **Manager** et **Professionnel** bénéficient de notre **modèle d'IA de pointe** plus rapide.
 

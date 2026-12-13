@@ -124,7 +124,7 @@ const SECTIONS: HelpSection[] = [
     fallbackTitle: 'Outfit Planner',
     icon: Lucide.Layers,
     p1Key: 'help.planner_p1',
-    fallbackP1: 'Layer and combine your clothes on the visual outfit canvas with outerwear toggles.',
+    fallbackP1: 'Layer and combine Base Layers, Mid Layers, and Outer Layers / Shells on the visual outfit canvas.',
   },
   {
     id: 'suitcase',

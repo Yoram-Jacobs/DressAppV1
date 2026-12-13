@@ -287,19 +287,19 @@
       "garments": {
         "blazer": {
           "alt": "Navy blazer",
-          "category": "Outerwear",
+          "category": "Outer Layer / Shell",
           "name": "Navy Tech Blazer",
           "meta": "No. 014 — Waterproof"
         },
         "sweater": {
           "alt": "Grey knit sweater",
-          "category": "Knitwear",
+          "category": "Mid Layer",
           "name": "Merino Crewneck",
           "meta": "No. 027 — Ash Grey"
         },
         "shirt": {
           "alt": "White dress shirt",
-          "category": "Top Layer",
+          "category": "Base Layer",
           "name": "Cotton Dress Shirt",
           "meta": "No. 041 — Chalk White"
         }
@@ -331,12 +331,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "Outerwear",
+          "category": "Outer Layer / Shell",
           "title": "Navy Tech Blazer (Waterproof)",
           "description": "Matches formal meetings, repels light drizzle."
         },
         "shirt": {
-          "category": "Top Layer",
+          "category": "Base Layer",
           "title": "Organic Cotton White Dress Shirt",
           "description": "Crisp, clean, professional base styling."
         },
@@ -765,7 +765,7 @@
     "tradition": "Tradition",
     "traditionPlaceholder": "e.g. arabic, jewish",
     "genderPlaceholder": "unisex",
-    "categoryPlaceholder": "Top",
+    "categoryPlaceholder": "Base Layer",
     "dressCode": "Dress code",
     "dressCodePlaceholder": "casual",
     "patternPlaceholder": "solid",
@@ -2548,9 +2548,9 @@
   "taxonomy": {
     "categories": {
       "all": "All",
-      "top": "Top",
+      "top": "Base Layer",
       "bottom": "Bottom",
-      "outerwear": "Outerwear",
+      "outerwear": "Outer Layer / Shell",
       "full_body": "Full Body",
       "footwear": "Footwear",
       "shoes": "Shoes",
@@ -2565,7 +2565,10 @@
       "necktie": "Necktie",
       "scarf": "Scarf",
       "bag": "Bag",
-      "jewelry": "Jewelry"
+      "jewelry": "Jewelry",
+      "base_layer": "Base Layer",
+      "mid_layer": "Mid Layer",
+      "outer_layer": "Outer Layer / Shell"
     },
     "dress_code": {
       "casual": "Casual",
@@ -2658,15 +2661,18 @@
       "retail": "Retail"
     },
     "role": {
-      "top": "Top",
+      "top": "Base Layer",
       "bottom": "Bottom",
-      "outerwear": "Outerwear",
+      "outerwear": "Outer Layer / Shell",
       "shoes": "Shoes",
       "accessory": "Accessory",
       "dress": "Dress",
       "other": "Other",
       "bag": "Bag",
-      "headwear": "Headwear"
+      "headwear": "Headwear",
+      "base_layer": "Base Layer",
+      "mid_layer": "Mid Layer",
+      "outer_layer": "Outer Layer / Shell"
     },
     "sub_category": {
       "shoes": "Shoes",
@@ -4182,9 +4188,9 @@
     "planner_title": "Outfit Planner",
     "planner_p1": "Mix, match, and layer your clothes visually on your personal avatar:",
     "planner_item1_title": "Visual Dressing Room",
-    "planner_item1_desc": "Select tops, bottoms, dresses, shoes, and accessories from your closet to try them on your 3D dynamic avatar or full-body photo. Tops fit your shoulders, neckline, and outstretched arms while keeping their original cut; pants fit your waist and pelvis while mapping along your A-stance legs; and paired shoes map one shoe per foot.",
+    "planner_item1_desc": "Select base layers, mid layers, outer layers / shells, bottoms, dresses, shoes, and accessories from your closet to try them on your 3D avatar or photo.",
     "planner_item2_title": "Side-by-Side Layer View",
-    "planner_item2_desc": "When you add a jacket or coat over a top, DressApp shows your outfit both with and without the outer layer.",
+    "planner_item2_desc": "When you wear a mid layer or outer layer / shell over a base layer, DressApp can show your outfit both with and without outer layers.",
     "planner_item3_title": "Tap to Inspect",
     "planner_item3_desc": "Tap any piece of clothing directly on your avatar to view its details or swap it out.",
     "planner_item4_title": "Outfit Score",
@@ -4202,7 +4208,7 @@
     "closet_page_title": "Your Closet",
     "closet_page_p1": "Browse, organize, and manage all your clothes in one clean view:",
     "closet_view_title": "Browse & Filter",
-    "closet_view_desc": "View all your tops, bottoms, dresses, shoes, and outerwear in a visual grid. Filter by category, color, season, or occasion, or search by meaning.",
+    "closet_view_desc": "View all your base layers, mid layers, outer layers / shells, bottoms, dresses, and shoes in a visual grid. Filter by layer, color, season, or search.",
     "closet_select_title": "Select Multiple Items",
     "closet_select_desc": "Turn on selection mode to pick several items at once—great for grouping items or removing clothes you no longer own.",
     "closet_group_title": "Matched Sets & Similar Items",
@@ -4375,9 +4381,9 @@
       "planner_title": "Outfit Planner",
       "planner_p1": "Mix, match, and layer your clothes visually on your personal avatar:",
       "planner_item1_title": "Visual Dressing Room",
-      "planner_item1_desc": "Select tops, bottoms, dresses, shoes, and accessories from your closet to try them on your 3D dynamic avatar or full-body photo. Tops fit your shoulders, neckline, and outstretched arms while keeping their original cut; pants fit your waist and pelvis while mapping along your A-stance legs; and paired shoes map one shoe per foot.",
+      "planner_item1_desc": "Select base layers, mid layers, outer layers / shells, bottoms, dresses, shoes, and accessories from your closet to try them on your 3D avatar or photo.",
       "planner_item2_title": "Side-by-Side Layer View",
-      "planner_item2_desc": "When you add a jacket or coat over a top, DressApp shows your outfit both with and without the outer layer.",
+      "planner_item2_desc": "When you wear a mid layer or outer layer / shell over a base layer, DressApp can show your outfit both with and without outer layers.",
       "planner_item3_title": "Tap to Inspect",
       "planner_item3_desc": "Tap any piece of clothing directly on your avatar to view its details or swap it out.",
       "planner_item4_title": "Outfit Score",
@@ -4395,7 +4401,7 @@
       "closet_page_title": "Your Closet",
       "closet_page_p1": "Browse, organize, and manage all your clothes in one clean view:",
       "closet_view_title": "Browse & Filter",
-      "closet_view_desc": "View all your tops, bottoms, dresses, shoes, and outerwear in a visual grid. Filter by category, color, season, or occasion, or search by meaning.",
+      "closet_view_desc": "View all your base layers, mid layers, outer layers / shells, bottoms, dresses, and shoes in a visual grid. Filter by layer, color, season, or search.",
       "closet_select_title": "Select Multiple Items",
       "closet_select_desc": "Turn on selection mode to pick several items at once—great for grouping items or removing clothes you no longer own.",
       "closet_group_title": "Matched Sets & Similar Items",
@@ -6384,9 +6390,9 @@
       "accessoryClashTitle": "Accessory Mismatch",
       "accessoryClashMessage": "An accessory conflicts in leather color or formality with the outfit.",
       "accessoryClashAction": "Align belt leather with your shoes and match accessory formality to the look.",
-      "missingBaseLayerTitle": "Base Shirt Needed Underneath",
-      "missingBaseLayerMessage": "Outerwear and mid-layers require a base shirt or thermal layer underneath.",
-      "missingBaseLayerAction": "Add a T-shirt, shirt, or thermal base layer underneath.",
+      "missingBaseLayerTitle": "Mid / Outer Layer Requires Base Layer Underneath",
+      "missingBaseLayerMessage": "All mid layers (sweaters, hoodies, cardigans, vests) and outer layers / shells require a base layer underneath.",
+      "missingBaseLayerAction": "Add a T-shirt, shirt, polo, or thermal base layer underneath.",
       "weatherMismatchTitle": "Weather & Layering Mismatch",
       "weatherMismatchMessage": "One or more garments do not match the forecasted temperature or rain conditions.",
       "weatherMismatchAction": "Adjust layers, warm headwear, or weather-resistant footwear to match the forecast.",

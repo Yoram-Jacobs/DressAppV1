@@ -4586,14 +4586,14 @@ def _coerce_enums(
 # treated as an error and overridden.
 _SEGFORMER_KIND_TO_ALLOWED_CATEGORIES: dict[str, set[str]] = {
     # SegFormer's "top" covers shirts, tees, blouses, sweaters.
-    "top": {"top", "outerwear"},
+    "top": {"top", "outerwear", "base layer", "mid layer", "outer layer / shell", "outer layer"},
     # SegFormer fashion's "outerwear" covers jackets, coats, cardigans, capes.
-    "outerwear": {"outerwear", "top"},
+    "outerwear": {"outerwear", "top", "mid layer", "outer layer / shell", "outer layer", "base layer"},
     # SegFormer's "bottom" covers pants / skirts / shorts / tights — unambiguous.
     "bottom": {"bottom"},
     # SegFormer's "dress" ATR dataset class has no outerwear/coat class, so long
     # coats/trench/dusters are also segmented as dress. We allow Outerwear and Full Body.
-    "dress": {"full body", "dress", "outerwear"},
+    "dress": {"full body", "dress", "outerwear", "outer layer / shell", "outer layer", "mid layer"},
     "footwear": {"footwear"},
     "accessory": {"accessories", "accessory"},
     "headwear": {"accessories", "accessory"},

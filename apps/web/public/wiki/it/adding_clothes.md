@@ -28,3 +28,6 @@ Quando usi il caricamento di gruppi per digitalizzare rapidamente il tuo guardar
 2. Scatta o seleziona le tue foto (capo singolo, outfit indossato o foto di gruppo dell'armadio/scarpiera — fino a 10 foto).
 3. Tocca **Avvia Analisi**.
 4. Rivedi i capi estratti e ricostruiti, modifica eventuali tag e tocca **Salva nell'Armadio**.
+
+## Classificazione a 3 Strati
+L'IA assegna automaticamente ogni capo superiore a **Strato base** (camicie, t-shirt), **Strato intermedio** (maglioni, felpe con cappuccio, cardigan, gilet) e **Strato esterno / Guscio** (giacche, cappotti, blazer, impermeabili).

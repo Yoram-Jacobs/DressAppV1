@@ -775,6 +775,9 @@ def needs_warm_headwear(assessment: ThermalAssessment | None, *, is_rain: bool =
 
 def is_midlayer_outerwear(item: dict[str, Any]) -> bool:
     """Return True for insulating mid-layers (hoodie, sweatshirt, sweater, cardigan, insulated vest)."""
+    cat_norm = str(item.get("category") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if cat_norm in ("mid_layer", "midlayer", "middle_layer", "שכבת_ביניים", "طبقة_متوسطة"):
+        return True
     return is_sweat_or_knit_layer(item) or is_insulated_puffer_vest(item)
 
 
@@ -902,7 +905,14 @@ def is_outer_or_midlayer_garment(item: dict[str, Any]) -> bool:
     itype_raw = str(item.get("item_type") or "").lower().strip()
     if any(b in f"{sub_raw} {itype_raw}" for b in ("sweatpant", "jogger", "track pant", "טרנינג", "מכנס")):
         return False
-    if cat_raw == "outerwear":
+    if cat_raw in (
+        "outerwear",
+        "mid layer", "mid_layer", "mid-layer",
+        "outer layer", "outer_layer", "outer-layer",
+        "outer layer / shell", "outer_layer_/_shell", "shell", "shell layer",
+        "שכבת ביניים", "שכבה חיצונית / מעטפת", "שכבה חיצונית", "מעטפת",
+        "طبقة متوسطة", "طبقة خارجية / واقية",
+    ):
         return True
     if is_sweat_or_knit_layer(item) or is_vest_or_waistcoat(item):
         return True
@@ -918,9 +928,9 @@ def is_outer_or_midlayer_garment(item: dict[str, Any]) -> bool:
 
 
 _TRUE_BASE_TOP_CATEGORIES = frozenset({
-    "top", "tops", "shirt", "shirts", "blouse", "blouses",
+    "top", "tops", "base layer", "base_layer", "base-layer", "shirt", "shirts", "blouse", "blouses",
     "t-shirt", "t-shirts", "polo", "underwear", "kurta", "tunic",
-    "חולצה", "חולצות", "חלק עליון", "قميص", "بلوزة",
+    "חולצה", "חולצות", "חלק עליון", "שכבת בסיס", "قميص", "بلوزة", "طبقة أساسية",
 })
 
 _TRUE_BASE_TOP_HINT_KEYWORDS = (

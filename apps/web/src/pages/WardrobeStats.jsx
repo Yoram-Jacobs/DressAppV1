@@ -182,6 +182,9 @@ const SUBCATEGORY_COLOR_MAP = {
 };
 
 const CATEGORY_HUES = {
+  base_layer: 140,
+  mid_layer: 165,
+  outer_layer: 35,
   tops: 140,
   bottoms: 210,
   outerwear: 35,

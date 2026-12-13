@@ -36,11 +36,12 @@ from app.services.stylist_scheduler_brain import (
 logger = logging.getLogger(__name__)
 
 ROLE_ALLOWED_CATEGORIES: dict[str, set[str]] = {
-    "top": {"top", "tops", "shirt", "blouse", "t-shirt", "polo", "underwear"},
+    "top": {"top", "tops", "base layer", "base_layer", "shirt", "blouse", "t-shirt", "polo", "underwear"},
     "bottom": {"bottom", "bottoms", "pants", "trousers", "jeans", "shorts", "skirt"},
     "shoes": {"shoes", "footwear", "sneakers", "boots", "loafers", "sandals", "heels", "slippers", "shoe"},
     "outerwear": {
-        "outerwear", "jacket", "coat", "blazer", "cardigan", "trench", "vest", "waistcoat",
+        "outerwear", "mid layer", "mid_layer", "outer layer", "outer_layer", "outer layer / shell",
+        "shell", "shell layer", "jacket", "coat", "blazer", "cardigan", "trench", "vest", "waistcoat",
         "sweater", "hoodie", "sweatshirt", "knitwear", "pullover", "raincoat", "windbreaker", "windcoat",
     },
     "accessory": {"accessory", "accessories", "bag", "belt", "hat", "glasses", "jewelry", "scarf", "tie", "necktie"},

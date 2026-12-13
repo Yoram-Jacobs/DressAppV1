@@ -84,9 +84,10 @@ const _INTENT_TO_MODE = {
 };
 const CATEGORIES = [
   "all",
-  "top",
+  "base_layer",
+  "mid_layer",
+  "outer_layer",
   "bottom",
-  "outerwear",
   "shoes",
   "accessory",
   "dress",

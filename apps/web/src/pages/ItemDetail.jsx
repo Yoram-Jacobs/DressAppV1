@@ -86,6 +86,9 @@ import { bestImageUrl, resolveMediaUrl, getStoredViewPreference, setStoredViewPr
 import { formatCurrency } from '@/lib/currency';
 import {
   labelForCategory,
+  labelForItemCategory,
+  resolveEffectiveCategoryKey,
+  resolveCanonicalCategoryValue,
   FIT_OPTIONS,
   labelForFit,
   labelForDressCode,
@@ -114,9 +117,10 @@ import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 
 /* -------------------- enum option lists (kept in-file to avoid a cross-page coupling) -------------------- */
 const CATEGORY_OPTIONS = [
-  'Top',
+  'Base Layer',
+  'Mid Layer',
+  'Outer Layer / Shell',
   'Bottom',
-  'Outerwear',
   'Full Body',
   'Footwear',
   'Accessories',
@@ -260,7 +264,7 @@ function toFormState(rawItem, user = null, t = null) {
     title: item.title || '',
     name: item.name || '',
     caption: item.caption || '',
-    category: item.category || 'Top',
+    category: resolveCanonicalCategoryValue(item) || 'Base Layer',
     sub_category: item.sub_category || '',
     item_type: item.item_type || '',
     brand: item.brand || '',
@@ -1158,17 +1162,9 @@ export default function ItemDetail() {
       tradition: form.tradition
     };
 
-    const normCategory = (cat) => {
-      const s = String(cat || '').trim().toLowerCase().replace(/\s+/g, '_');
-      if (s === 'top' || s === 'tops') return 'top';
-      if (s === 'bottom' || s === 'bottoms') return 'bottom';
-      if (s === 'footwear' || s === 'shoes') return 'footwear';
-      if (s === 'accessory' || s === 'accessories') return 'accessories';
-      return s;
-    };
     const members = currentGroupItems.filter(x => x.id !== (hostIdState || id));
     const allItemsInGroup = [hostObj, ...members].filter(Boolean);
-    const categories = new Set(allItemsInGroup.map(it => normCategory(it.category)));
+    const categories = new Set(allItemsInGroup.map(it => resolveEffectiveCategoryKey(it)));
     const isGroupSet = categories.size > 1;
 
     const mismatchesSet = new Set();
@@ -2307,7 +2303,7 @@ export default function ItemDetail() {
                                   {cItem.title || cItem.name}
                                 </p>
                                 <p className="text-[10px] font-semibold text-text-brand truncate mt-0.5">
-                                  {labelForCategory(cItem.category, t)}
+                                  {labelForItemCategory(cItem, t)}
                                 </p>
                               </div>
                             </div>
@@ -2549,7 +2545,7 @@ export default function ItemDetail() {
                 <Field label={t('itemDetail.edit.category')}>
                   <NullableSelect
                     value={form.category}
-                    onChange={(v) => setField('category', v || 'Top')}
+                    onChange={(v) => setField('category', v || 'Base Layer')}
                     options={CATEGORY_OPTIONS}
                     placeholder={t('itemDetail.edit.category')}
                     testid="item-edit-field-category"

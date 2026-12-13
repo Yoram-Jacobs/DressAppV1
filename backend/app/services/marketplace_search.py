@@ -119,10 +119,10 @@ async def _suggest_for_role(
 
 
 SLOT_CATEGORY_SYNONYMS: dict[str, list[str]] = {
-    "top": ["top", "tops", "shirt", "tshirt", "t-shirt", "blouse", "sweater", "knit", "tee"],
+    "top": ["top", "tops", "base layer", "base_layer", "shirt", "tshirt", "t-shirt", "blouse", "sweater", "knit", "tee"],
     "bottom": ["bottom", "bottoms", "pants", "jeans", "shorts", "skirt", "trousers"],
     "dress": ["dress", "dresses", "full body", "full_body", "fullbody", "full-body", "one-piece", "jumpsuit", "romper"],
-    "outerwear": ["outerwear", "jacket", "coat", "blazer"],
+    "outerwear": ["outerwear", "mid layer", "mid_layer", "outer layer", "outer_layer", "outer layer / shell", "shell", "jacket", "coat", "blazer"],
     "shoes": ["shoes", "shoe", "footwear", "sneakers", "boots", "heels", "sandals", "loafers"],
     "bag": ["bag", "bags", "handbag", "backpack", "purse"],
     "headwear": ["hat", "cap", "headwear", "scarf"],

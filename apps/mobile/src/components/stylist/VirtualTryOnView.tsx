@@ -33,6 +33,7 @@ import { api } from '@mobile/lib/api';
 import { useClosetStore, closetStore } from '@mobile/lib/stores/closetStore';
 import { useUserStore } from '@mobile/lib/stores';
 import { resolveImageUrl, getItemImageUrl } from '@mobile/lib/imageUtils';
+import { labelForRole } from '@mobile/lib/taxonomy';
 
 export interface TryOnItem {
   id: string;
@@ -734,7 +735,7 @@ export function VirtualTryOnView({
                       activeOpacity={0.7}
                     >
                       <Text style={[styles.layerRole, { color: colors.accent }]}>
-                        {t(`taxonomy.categories.${slot}`, { defaultValue: g.role || slot }).toUpperCase()}
+                        {labelForRole(slot, t, g).toUpperCase()}
                       </Text>
                       <Text style={[styles.layerName, { color: colors.foreground }]} numberOfLines={1}>
                         {g.name}

@@ -243,19 +243,19 @@
       "garments": {
         "blazer": {
           "alt": "Blazer blu scuro",
-          "category": "Capispalla",
+          "category": "Strato esterno / Guscio",
           "name": "Blazer tecnico blu scuro",
           "meta": "N. 014 — Impermeabile"
         },
         "sweater": {
           "alt": "Maglione lavorato a maglia grigio",
-          "category": "Maglieria",
+          "category": "Strato intermedio",
           "name": "Girocollo in lana merino",
           "meta": "N. 027 — Grigio cenere"
         },
         "shirt": {
           "alt": "Camicia bianca",
-          "category": "Strato superiore",
+          "category": "Strato base",
           "name": "Camicia elegante in cotone",
           "meta": "N. 041 — Bianco gesso"
         }
@@ -287,12 +287,12 @@
       },
       "recs": {
         "blazer": {
-          "category": "Capispalla",
+          "category": "Strato esterno / Guscio",
           "title": "Blazer tecnico blu scuro (impermeabile)",
           "description": "Ideale per riunioni formali, respinge la leggera pioggerellina."
         },
         "shirt": {
-          "category": "Strato superiore",
+          "category": "Strato base",
           "title": "Camicia bianca in cotone biologico",
           "description": "Styling di base fresco, pulito e professionale."
         },
@@ -715,7 +715,7 @@
     "tradition": "Tradizione",
     "traditionPlaceholder": "es. araba, ebraica",
     "genderPlaceholder": "Unisex",
-    "categoryPlaceholder": "Parte superiore",
+    "categoryPlaceholder": "Strato base",
     "dressCode": "Abbigliamento",
     "dressCodePlaceholder": "casuale",
     "patternPlaceholder": "tinta unita",
@@ -2552,9 +2552,9 @@
   "taxonomy": {
     "categories": {
       "all": "Tutti",
-      "top": "Superiore",
+      "top": "Strato base",
       "bottom": "Pantaloni e gonne",
-      "outerwear": "Capispalla",
+      "outerwear": "Strato esterno / Guscio",
       "full_body": "Completi e abiti",
       "footwear": "Scarpe",
       "shoes": "Scarpe",
@@ -2569,7 +2569,10 @@
       "necktie": "Cravatta",
       "scarf": "Sciarpa",
       "bag": "Borsa",
-      "jewelry": "Gioielli"
+      "jewelry": "Gioielli",
+      "base_layer": "Strato base",
+      "mid_layer": "Strato intermedio",
+      "outer_layer": "Strato esterno / Guscio"
     },
     "dress_code": {
       "casual": "Casuale",
@@ -2669,15 +2672,18 @@
       "retail": "Vedere al dettaglio"
     },
     "role": {
-      "top": "Parte superiore",
+      "top": "Strato base",
       "bottom": "Parte inferiore",
-      "outerwear": "Capispalla",
+      "outerwear": "Strato esterno / Guscio",
       "shoes": "Scarpe",
       "accessory": "Accessori",
       "dress": "Abito",
       "other": "Altro",
       "bag": "Borsa",
-      "headwear": "Copricapo"
+      "headwear": "Copricapo",
+      "base_layer": "Strato base",
+      "mid_layer": "Strato intermedio",
+      "outer_layer": "Strato esterno / Guscio"
     },
     "sub_category": {
       "boots": "Stivali",
@@ -4193,9 +4199,9 @@
     "planner_title": "Pianificatore di outfit",
     "planner_p1": "L'Outfit Planner ti aiuta a stratificare, organizzare e valutare le tue selezioni di stile:",
     "planner_item1_title": "Tela per abiti",
-    "planner_item1_desc": "Seleziona top, pantaloni, abiti, scarpe e accessori dal tuo guardaroba per provarli sul tuo avatar. I top si adattano a spalle e scollo mantenendo il taglio originale; i pantaloni vestono vita e bacino preservando il taglio della gamba; e le calzature posizionano una scarpa per piede.",
-    "planner_item2_title": "Dual Canvas (stratificazione)",
-    "planner_item2_desc": "Se indossi una giacca o un capospalla sopra una maglietta, l'interfaccia esegue una vista affiancata (un avatar mostra il capospalla, uno senza) in modo da poter rivedere entrambi gli strati contemporaneamente.",
+    "planner_item1_desc": "Seleziona strati base, strati intermedi, strati esterni / gusci, pantaloni, abiti, scarpe e accessori dall'armadio per provarli sul tuo avatar 3D o foto.",
+    "planner_item2_title": "Vista a strati affiancata",
+    "planner_item2_desc": "Quando indossi uno strato intermedio o uno strato esterno / guscio sopra uno strato base, DressApp mostra l'outfit con e senza gli strati esterni.",
     "planner_item3_title": "Mappatura corporea interattiva",
     "planner_item3_desc": "Fai clic direttamente su qualsiasi capo di abbigliamento sul corpo del tuo avatar per aprire il riquadro dei dettagli dedicato.",
     "planner_item4_title": "Valutazione e metriche",
@@ -4213,7 +4219,7 @@
     "closet_page_title": "Il tuo guardaroba",
     "closet_page_p1": "Sfoglia, organizza e gestisci tutti i tuoi vestiti in un'unica vista ordinata:",
     "closet_view_title": "Sfoglia e filtra",
-    "closet_view_desc": "Visualizza maglie, pantaloni, abiti, scarpe e capispalla in una griglia. Filtra per categoria, colore, stagione o occasione, oppure cerca per significato.",
+    "closet_view_desc": "Visualizza tutti i tuoi strati base, strati intermedi, strati esterni / gusci, pantaloni, abiti e scarpe in una griglia e filtra per categoria, colore o stagione.",
     "closet_select_title": "Selezione multipla",
     "closet_select_desc": "Attiva la modalità di selezione per scegliere più capi contemporaneamente, utile per raggrupparli o eliminarli.",
     "closet_group_title": "Completi coordinati e capi simili",
@@ -4384,9 +4390,9 @@
       "planner_title": "Pianificatore di abiti",
       "planner_p1": "L'Outfit Planner ti aiuta a stratificare, organizzare e valutare le tue selezioni di stile:",
       "planner_item1_title": "Tela per abiti",
-      "planner_item1_desc": "Seleziona top, pantaloni, abiti, scarpe e accessori dal tuo guardaroba per provarli sul tuo avatar. I top si adattano a spalle e scollo mantenendo il taglio originale; i pantaloni vestono vita e bacino preservando il taglio della gamba; e le calzature posizionano una scarpa per piede.",
-      "planner_item2_title": "Doppia tela (stratificazione)",
-      "planner_item2_desc": "Se indossi una giacca o un capospalla sopra una maglietta, l'interfaccia esegue una vista affiancata (un avatar mostra il capospalla, uno senza) in modo da poter rivedere entrambi gli strati contemporaneamente.",
+      "planner_item1_desc": "Seleziona strati base, strati intermedi, strati esterni / gusci, pantaloni, abiti, scarpe e accessori dall'armadio per provarli sul tuo avatar 3D o foto.",
+      "planner_item2_title": "Vista a strati affiancata",
+      "planner_item2_desc": "Quando indossi uno strato intermedio o uno strato esterno / guscio sopra uno strato base, DressApp mostra l'outfit con e senza gli strati esterni.",
       "planner_item3_title": "Mappatura corporea interattiva",
       "planner_item3_desc": "Fai clic direttamente su qualsiasi capo di abbigliamento sul corpo del tuo avatar per aprire il riquadro dei dettagli dedicato.",
       "planner_item4_title": "Classificazione e metriche",
@@ -4404,7 +4410,7 @@
       "closet_page_title": "Il tuo guardaroba",
       "closet_page_p1": "Sfoglia, organizza e gestisci tutti i tuoi vestiti in un'unica vista ordinata:",
       "closet_view_title": "Sfoglia e filtra",
-      "closet_view_desc": "Visualizza maglie, pantaloni, abiti, scarpe e capispalla in una griglia. Filtra per categoria, colore, stagione o occasione, oppure cerca per significato.",
+      "closet_view_desc": "Visualizza tutti i tuoi strati base, strati intermedi, strati esterni / gusci, pantaloni, abiti e scarpe in una griglia e filtra per categoria, colore o stagione.",
       "closet_select_title": "Selezione multipla",
       "closet_select_desc": "Attiva la modalità di selezione per scegliere più capi contemporaneamente, utile per raggrupparli o eliminarli.",
       "closet_group_title": "Completi coordinati e capi simili",
@@ -6402,9 +6408,9 @@
       "accessoryClashTitle": "Accessorio non coordinato",
       "accessoryClashMessage": "Un accessorio stona per colore della pelle o livello di formalità.",
       "accessoryClashAction": "Coordina la pelle della cintura con le scarpe e lo stile degli accessori con il look.",
-      "missingBaseLayerTitle": "Serve una maglia base sotto",
-      "missingBaseLayerMessage": "Cappotti, maglioni e felpe richiedono una t-shirt, camicia o maglia termica sotto.",
-      "missingBaseLayerAction": "Aggiungi una t-shirt, una camicia o uno strato termico sotto il capo esterno.",
+      "missingBaseLayerTitle": "Lo strato intermedio / esterno richiede uno strato base sotto",
+      "missingBaseLayerMessage": "Tutti gli strati intermedi (maglioni, felpe con cappuccio, cardigan, gilet) e gli strati esterni / gusci richiedono uno strato base sotto.",
+      "missingBaseLayerAction": "Aggiungi una t-shirt, camicia, polo o uno strato base termico sotto.",
       "weatherMismatchTitle": "Non adatto al meteo",
       "weatherMismatchMessage": "Uno o più capi non sono adatti alla temperatura prevista o alla pioggia.",
       "weatherMismatchAction": "Adegua gli strati, il cappello caldo o le scarpe resistenti all’acqua alle previsioni.",

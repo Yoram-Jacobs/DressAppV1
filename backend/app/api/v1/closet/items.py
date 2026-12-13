@@ -699,14 +699,28 @@ async def list_items(
         # user with 113 items can filter by "Shoes" and see zero,
         # because the DB rows are stored as "Footwear".
         _CATEGORY_SYNONYMS: dict[str, list[str]] = {
-            "top":        ["top", "tops"],
-            "bottom":     ["bottom", "bottoms"],
-            "outerwear":  ["outerwear"],
-            "shoes":      ["shoes", "footwear"],
-            "accessory":  ["accessory", "accessories"],
-            "dress":      ["dress", "dresses", "full body"],
+            "top":                ["top", "tops", "base layer", "base_layer"],
+            "base_layer":         ["base layer", "base_layer", "top", "tops"],
+            "base layer":         ["base layer", "base_layer", "top", "tops"],
+            "mid_layer":          ["mid layer", "mid_layer", "outerwear", "top", "tops"],
+            "mid layer":          ["mid layer", "mid_layer", "outerwear", "top", "tops"],
+            "outer_layer":        ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
+            "outer layer":        ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
+            "outer layer / shell":["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
+            "outerwear":          ["outerwear", "mid layer", "mid_layer", "outer layer / shell", "outer layer", "outer_layer", "shell"],
+            "bottom":             ["bottom", "bottoms"],
+            "shoes":              ["shoes", "footwear"],
+            "accessory":          ["accessory", "accessories"],
+            "dress":              ["dress", "dresses", "full body"],
         }
         requested = (category or "").strip().lower()
+        layer_filter_key: str | None = None
+        if requested in ("base_layer", "base layer"):
+            layer_filter_key = "base_layer"
+        elif requested in ("mid_layer", "mid layer"):
+            layer_filter_key = "mid_layer"
+        elif requested in ("outer_layer", "outer layer", "outer layer / shell"):
+            layer_filter_key = "outer_layer"
         synonyms = _CATEGORY_SYNONYMS.get(requested, [requested])
         # Build a case-insensitive regex that matches any of the
         # accepted variants. Anchored + escaped so partial matches
@@ -714,6 +728,8 @@ async def list_items(
         import re as _re
         pattern = "^(" + "|".join(_re.escape(s) for s in synonyms) + ")$"
         query["category"] = {"$regex": pattern, "$options": "i"}
+    else:
+        layer_filter_key = None
     if search:
         query["$text"] = {"$search": search}
 
@@ -746,14 +762,48 @@ async def list_items(
         "raw": 0,
         "dpp_data": 0,
     }
-    items = await repos.find_many(
-        db.closet_items,
-        query,
-        sort=[("created_at", -1)],
-        limit=limit,
-        skip=skip,
-        projection=_EXCLUDE_LIST_FIELDS,
-    )
+    if layer_filter_key:
+        from app.services.thermal_comfort import (
+            is_midlayer_outerwear,
+            is_outer_or_midlayer_garment,
+        )
+
+        raw_candidates = await repos.find_many(
+            db.closet_items,
+            query,
+            sort=[("created_at", -1)],
+            limit=max(limit + skip, 2000),
+            skip=0,
+            projection=_EXCLUDE_LIST_FIELDS,
+        )
+
+        def _matches_upper_layer(it: dict[str, Any]) -> bool:
+            raw_cat = str(it.get("category") or "").strip().lower()
+            is_mid = is_midlayer_outerwear(it)
+            is_out_or_mid = is_outer_or_midlayer_garment(it)
+            if layer_filter_key == "mid_layer":
+                return raw_cat in ("mid layer", "mid_layer", "mid-layer") or is_mid
+            if layer_filter_key == "outer_layer":
+                return (
+                    raw_cat in ("outer layer / shell", "outer layer", "outer_layer", "shell")
+                    or (is_out_or_mid and not is_mid)
+                )
+            # base_layer
+            return raw_cat in ("base layer", "base_layer", "base-layer") or (not is_mid and not is_out_or_mid)
+
+        filtered_items = [it for it in raw_candidates if _matches_upper_layer(it)]
+        layer_filtered_total = len(filtered_items)
+        items = filtered_items[skip : skip + limit]
+    else:
+        layer_filtered_total = None
+        items = await repos.find_many(
+            db.closet_items,
+            query,
+            sort=[("created_at", -1)],
+            limit=limit,
+            skip=skip,
+            projection=_EXCLUDE_LIST_FIELDS,
+        )
 
     # --- thumbnail backfill + heavy-field strip ---
     # The raw docs carry *_image_url fields that are full-resolution
@@ -846,7 +896,12 @@ async def list_items(
                     it.pop(img_key, None)
             if isinstance(it.get("image_url"), str) and it["image_url"].startswith("data:"):
                 it["image_url"] = it["thumbnail_data_url"]
-    total = await repos.count(db.closet_items, {"user_id": user["id"]}) if not (source or category or search or marketplace_intent or updated_after) else await repos.count(db.closet_items, query)
+    if layer_filtered_total is not None:
+        total = layer_filtered_total
+    elif not (source or category or search or marketplace_intent or updated_after):
+        total = await repos.count(db.closet_items, {"user_id": user["id"]})
+    else:
+        total = await repos.count(db.closet_items, query)
     total_all = await repos.count(db.closet_items, {"user_id": user["id"]})
     # Surface the response shape in logs so deployment/cache issues are
     # immediately diagnosable. If a user reports "I have 311 items but

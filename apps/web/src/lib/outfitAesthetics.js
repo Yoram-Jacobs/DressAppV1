@@ -4,6 +4,22 @@
  * and manual outfit builder UIs (complementing `POST /api/v1/outfits/evaluate`).
  */
 
+import { resolveEffectiveCategoryKey } from './taxonomy';
+
+const LAYER_DISPLAY_NAME = {
+  base_layer: 'base layer',
+  mid_layer: 'mid layer',
+  outer_layer: 'outer layer / shell',
+};
+
+function layerDisplayForPiece(piece, roleFallback) {
+  const eff = resolveEffectiveCategoryKey(piece);
+  if (eff && LAYER_DISPLAY_NAME[eff]) return LAYER_DISPLAY_NAME[eff];
+  if (roleFallback === 'top') return 'base layer';
+  if (roleFallback === 'outerwear') return 'outer layer';
+  return roleFallback || 'garment';
+}
+
 const TIGHT_KEYWORDS = [
   'tight', 'skinny', 'bodycon', 'compression', 'fitted', 'slim fit', 'slim-fit',
   'slim', 'tailored', 'cropped', 'corset', 'bustier', 'pencil', 'sheath',
@@ -124,13 +140,13 @@ export function normalizeOutfitRole(item, roleHint = '') {
     .replace(/[\s-]+/g, '_');
   const title = String(item.title || item.name || item.sub_category || '').toLowerCase();
 
-  if (['outerwear', 'jacket', 'jackets', 'coat', 'coats', 'blazer', 'blazers', 'trench', 'parka', 'overcoat'].includes(raw)) {
+  if (['outerwear', 'outer_layer', 'outer_layer_/_shell', 'outer_layer_shell', 'outer_shell', 'shell', 'shell_layer', 'mid_layer', 'midlayer', 'mid_layer_insulation', 'jacket', 'jackets', 'coat', 'coats', 'blazer', 'blazers', 'trench', 'parka', 'overcoat'].includes(raw)) {
     return 'outerwear';
   }
   if (['dress', 'dresses', 'gown', 'jumpsuit', 'romper', 'one_piece', 'full_body'].includes(raw)) {
     return 'dress';
   }
-  if (['top', 'tops', 'shirt', 'shirts', 't_shirt', 'tshirt', 'blouse', 'sweater', 'hoodie', 'polo', 'knitwear', 'tank', 'camisole'].includes(raw)) {
+  if (['top', 'tops', 'base_layer', 'baselayer', 'first_layer', 'shirt', 'shirts', 't_shirt', 'tshirt', 'blouse', 'sweater', 'hoodie', 'polo', 'knitwear', 'tank', 'camisole'].includes(raw)) {
     return 'top';
   }
   if (['bottom', 'bottoms', 'pants', 'trousers', 'jeans', 'shorts', 'skirt', 'skirts', 'chinos', 'leggings', 'joggers'].includes(raw)) {
@@ -583,12 +599,14 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
       if (scaleA && scaleB && ((scaleA === 'bold' && scaleB === 'bold') || (scaleA === 'medium' && scaleB === 'medium'))) {
         const roleA = pieceA._role || 'top';
         const roleB = pieceB._role || 'bottom';
+        const labelA = layerDisplayForPiece(pieceA, roleA);
+        const labelB = layerDisplayForPiece(pieceB, roleB);
         issues.push({
           code: 'pattern_clash',
           severity: 'high',
           rule_id: 'rule_texture_pattern_scale_variation',
           title: 'Same-Scale Pattern Clash',
-          message: `Adjacent ${roleB} and ${roleA} share competing ${scaleA}-scale patterns.`,
+          message: `Adjacent ${labelB} and ${labelA} share competing ${scaleA}-scale patterns.`,
           action: 'Swap one patterned garment for a solid neutral or a distinctly smaller/larger pattern scale.',
           affected_roles: [roleA, roleB],
           affected_item_ids: [getItemId(pieceA), getItemId(pieceB)].filter(Boolean),
@@ -610,8 +628,8 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
         severity: 'medium',
         rule_id: 'rule_silhouette_thirds_volume',
         title: 'Double-Volume Silhouette Imbalance',
-        message: 'Pairing an un-tucked loose/oversized top with wide/baggy bottoms loses proportion balance.',
-        action: 'Apply Volume Opposition (fitted top + wide bottom OR loose top + slim bottom) or define the waist.',
+        message: 'Pairing an un-tucked loose/oversized base layer with wide/baggy bottoms loses proportion balance.',
+        action: 'Apply Volume Opposition (fitted base layer + wide bottom OR loose base layer + slim bottom) or define the waist.',
         affected_roles: ['top', 'bottom'],
         affected_item_ids: [getItemId(tops[0]), getItemId(bottomsList[0])].filter(Boolean),
         suggested_replacement_criteria: { role: 'top', max_fit_rank: 1 },
@@ -672,8 +690,8 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
         severity: 'high',
         rule_id: 'rule_thermal_cold_layering',
         title: 'Insufficient Thermal Layering for Cold Weather',
-        message: `Current weather (${Math.round(temp)}°C) calls for warm outerwear layering.`,
-        action: 'Add a structured coat, jacket, blazer, or sweater layer.',
+        message: `Current weather (${Math.round(temp)}°C) calls for warm mid or outer layering.`,
+        action: 'Add a structured coat, jacket, blazer, or knit mid layer.',
         affected_roles: ['outerwear'],
         affected_item_ids: [],
         suggested_replacement_criteria: { role: 'outerwear' },
@@ -686,8 +704,8 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
         severity: 'high',
         rule_id: 'rule_thermal_hot_breathability',
         title: 'Heavy Coat in Hot Weather',
-        message: `Heavy coat is unsuitable for ${Math.round(temp)}°C heat.`,
-        action: 'Remove heavy outerwear and keep breathable fabrics.',
+        message: `Heavy outer layer is unsuitable for ${Math.round(temp)}°C heat.`,
+        action: 'Remove heavy outer layers and keep breathable fabrics.',
         affected_roles: ['outerwear'],
         affected_item_ids: [getItemId(outerCandidates[0])].filter(Boolean),
         suggested_replacement_criteria: { role: 'outerwear' },

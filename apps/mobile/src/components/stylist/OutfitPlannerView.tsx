@@ -33,6 +33,7 @@ import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { useClosetStore } from '@mobile/lib/stores';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
+import { labelForRole } from '@mobile/lib/taxonomy';
 
 export interface PlannerSlotItem {
   id: string;
@@ -444,7 +445,7 @@ export function OutfitPlannerView({ onTryOn }: { onTryOn?: (slots: PlannerSlotIt
 
                 <View style={[styles.slotInfoCol, { alignItems: isRtl ? 'flex-end' : 'flex-start' }]}>
                   <Text style={[styles.slotRoleText, { color: isNone ? colors.mutedFg : colors.accent }]}>
-                    {t(`taxonomy.categories.${slot.key.toLowerCase()}`, { defaultValue: slot.role }).toUpperCase()}
+                    {labelForRole(slot.key, t, slot.item).toUpperCase()}
                   </Text>
                   <Text
                     style={[
@@ -461,9 +462,9 @@ export function OutfitPlannerView({ onTryOn }: { onTryOn?: (slots: PlannerSlotIt
                     {isNone
                       ? t('stylist.tapToChooseSlot', {
                           defaultValue: 'Tap to choose {{role}}',
-                          role: t(`taxonomy.categories.${slot.key.toLowerCase()}`, { defaultValue: slot.role }),
+                          role: labelForRole(slot.key, t),
                         })
-                      : slot.item?.brand || t(`taxonomy.categories.${slot.key.toLowerCase()}`, { defaultValue: slot.role })}
+                      : slot.item?.brand || labelForRole(slot.key, t, slot.item)}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -592,7 +593,7 @@ export function OutfitPlannerView({ onTryOn }: { onTryOn?: (slots: PlannerSlotIt
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {t('stylist.selectGarmentSlot', {
                   defaultValue: 'Select {{role}}',
-                  role: activeSlotConfig ? t(`taxonomy.categories.${activeSlotConfig.key.toLowerCase()}`, { defaultValue: activeSlotConfig.role }) : t('closet.unnamedItem', { defaultValue: 'Garment' }),
+                  role: activeSlotConfig ? labelForRole(activeSlotConfig.key, t, activeSlotConfig.item) : t('closet.unnamedItem', { defaultValue: 'Garment' }),
                 })}
               </Text>
               <TouchableOpacity onPress={() => setPickerSlotKey(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
