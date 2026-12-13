@@ -882,29 +882,49 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
       };
     };
 
-    // 1. Olive hoodie with olive hood (e.g. dark olive Nonstop hoodie 8707c88e)
+    // 1. Olive hoodie with fold-shadowed olive hood (matching dark olive Nonstop hoodie 8707c88e)
     const oliveImg = makeSyntheticHoodieRgba({
       outerRgb: [47, 41, 25],
-      torsoRgb: [55, 49, 30],
+      torsoRgb: [56, 50, 34],
       addTransparentCrownGap: true,
     });
-    const oliveTex = buildHoodTexture(null, null, { vHoodCollarTop: 0.70, torsoRgb: [55, 49, 30] }, '#37311e', oliveImg);
+    const oliveTex = buildHoodTexture(null, null, { vHoodCollarTop: 0.70, torsoRgb: [56, 50, 34] }, '#383222', oliveImg);
     expect(oliveTex).not.toBeNull();
     expect(oliveTex.isDataTexture).toBe(true);
     expect(oliveTex.flipY).toBe(false);
     expect(oliveTex.colorSpace).toBe(THREE.SRGBColorSpace);
-    expect(oliveTex.image.width).toBe(256);
-    expect(oliveTex.image.height).toBe(256);
+    expect(oliveTex.image.width).toBe(512);
+    expect(oliveTex.image.height).toBe(512);
 
-    // Outer hood band lives in GL rows 128..255 (WebGL v in [0.50..1.00])
-    const oliveOuter = sampleBandStats(oliveTex, 128, 256);
+    // Outer hood band lives in GL rows 256..512 (WebGL v in [0.50..1.00])
+    const oliveOuter = sampleBandStats(oliveTex, 256, 512);
     expect(oliveOuter.minA).toBe(255);
-    expect(oliveOuter.mean[0]).toBeGreaterThanOrEqual(42);
-    expect(oliveOuter.mean[1]).toBeGreaterThanOrEqual(36);
+    // Calibrated to unshadowed olive cloth tone (never muddied by flat-lay fold shadow)
+    expect(oliveOuter.mean[0]).toBeGreaterThanOrEqual(52);
+    expect(oliveOuter.mean[1]).toBeGreaterThanOrEqual(46);
     expect(oliveOuter.mean[2]).toBeLessThan(oliveOuter.mean[1] - 10); // Warm olive hue preserved
-    expect(oliveOuter.minL).toBeGreaterThan(25); // Transparent crown gap never bleeds black
+    expect(oliveOuter.minL).toBeGreaterThan(34); // Transparent crown gap never bleeds black
+    expect(oliveOuter.maxL - oliveOuter.minL).toBeGreaterThanOrEqual(6); // Center seam & front hem casing stitch detail present
 
-    // 2. Two-tone hoodie with genuinely black/navy hood + striped inner lining on grey torso
+    // 2. Olive torso with a GENUINELY BLACK contrast hood stays genuinely black (never forced olive!)
+    const oliveWithBlackHoodImg = makeSyntheticHoodieRgba({
+      outerRgb: [18, 18, 20],
+      torsoRgb: [56, 50, 34],
+    });
+    const oliveWithBlackHoodTex = buildHoodTexture(
+      null,
+      null,
+      { vHoodCollarTop: 0.70, torsoRgb: [56, 50, 34] },
+      '#383222',
+      oliveWithBlackHoodImg
+    );
+    expect(oliveWithBlackHoodTex).not.toBeNull();
+    const contrastBlackOuter = sampleBandStats(oliveWithBlackHoodTex, 256, 512);
+    expect(contrastBlackOuter.mean[0]).toBeLessThan(26);
+    expect(contrastBlackOuter.mean[1]).toBeLessThan(26);
+    expect(contrastBlackOuter.mean[2]).toBeLessThan(28);
+
+    // 3. Two-tone hoodie with genuinely black/navy hood + striped inner lining on grey torso
     const twoToneImg = makeSyntheticHoodieRgba({
       outerRgb: [18, 20, 26],
       innerStripeRgb: [[32, 36, 48], [210, 212, 218]],
@@ -913,8 +933,8 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     const twoToneTex = buildHoodTexture(null, null, { vHoodCollarTop: 0.70, torsoRgb: [208, 210, 214] }, '#d0d2d6', twoToneImg);
     expect(twoToneTex).not.toBeNull();
     expect(twoToneTex.isDataTexture).toBe(true);
-    const twoToneOuter = sampleBandStats(twoToneTex, 128, 256);
-    const twoToneInner = sampleBandStats(twoToneTex, 0, 128);
+    const twoToneOuter = sampleBandStats(twoToneTex, 256, 512);
+    const twoToneInner = sampleBandStats(twoToneTex, 0, 220);
     expect(twoToneOuter.minA).toBe(255);
     // Genuine black/dark navy outer hood stays dark (never overwritten by light grey torso)
     expect(twoToneOuter.mean[0]).toBeLessThan(35);
@@ -923,21 +943,82 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     // Striped inner lining retains high light/dark contrast in bottom band (v in [0..0.5])
     expect(twoToneInner.maxL - twoToneInner.minL).toBeGreaterThanOrEqual(80);
 
-    // 3. All-black hoodie with black hood stays genuinely black
+    // 4. All-black hoodie with black hood stays genuinely black
     const blackImg = makeSyntheticHoodieRgba({
       outerRgb: [16, 16, 18],
       torsoRgb: [18, 18, 20],
     });
     const blackTex = buildHoodTexture(null, null, { vHoodCollarTop: 0.70, torsoRgb: [18, 18, 20] }, '#121214', blackImg);
     expect(blackTex).not.toBeNull();
-    const blackOuter = sampleBandStats(blackTex, 128, 256);
+    const blackOuter = sampleBandStats(blackTex, 256, 512);
     expect(blackOuter.minA).toBe(255);
     expect(blackOuter.mean[0]).toBeLessThan(25);
     expect(blackOuter.mean[1]).toBeLessThan(25);
     expect(blackOuter.mean[2]).toBeLessThan(25);
 
     oliveTex.dispose();
+    oliveWithBlackHoodTex.dispose();
     twoToneTex.dispose();
     blackTex.dispose();
+  });
+
+  test('Raised hood welds rear spine normals seamlessly and keeps inner lining strictly inside outer collar & ridge', () => {
+    for (const isMale of [false, true]) {
+      const geo = createRealisticTopGeometry({
+        isMale,
+        isOuterwear: true,
+        hasSleeves: true,
+        sleeveFactor: 1.0,
+        isHooded: true,
+        hoodMode: 'on',
+        garmentText: 'Dark Olive Hoodie',
+      });
+      const hoodGroup = geo.groups.find((g) => g.materialIndex === 3);
+      expect(hoodGroup).toBeDefined();
+      const pos = geo.attributes.position;
+      const nrm = geo.attributes.normal;
+      const uv = geo.attributes.uv;
+      const idx = geo.index.array;
+
+      const rearSpineVerts = [];
+      let innerMinZ = Infinity;
+      let outerMinZ = Infinity;
+      for (let k = hoodGroup.start; k < hoodGroup.start + hoodGroup.count; k++) {
+        const vi = idx[k];
+        const x = pos.getX(vi);
+        const y = pos.getY(vi);
+        const z = pos.getZ(vi);
+        const vTex = uv.getY(vi);
+        if (vTex >= 0.52) {
+          if (z < outerMinZ) outerMinZ = z;
+          if (Math.abs(vTex - 0.58) < 0.002 && Math.abs(x) < 1e-4) {
+            rearSpineVerts.push({
+              vi,
+              y,
+              nx: nrm.getX(vi),
+              ny: nrm.getY(vi),
+              nz: nrm.getZ(vi),
+            });
+          }
+        } else if (vTex <= 0.44) {
+          if (z < innerMinZ) innerMinZ = z;
+        }
+      }
+
+      // Inner lining terminates cleanly ahead of the rear outer spine (no z-fighting slits along back ridge)
+      expect(innerMinZ).toBeGreaterThan(outerMinZ + 0.010);
+
+      // Co-located left/right rear-spine vertices share welded normals (zero seam crack)
+      expect(rearSpineVerts.length).toBeGreaterThan(10);
+      for (let a = 0; a < rearSpineVerts.length; a++) {
+        for (let b = a + 1; b < rearSpineVerts.length; b++) {
+          if (Math.abs(rearSpineVerts[a].y - rearSpineVerts[b].y) < 1e-5) {
+            expect(Math.abs(rearSpineVerts[a].nx - rearSpineVerts[b].nx)).toBeLessThan(1e-4);
+            expect(Math.abs(rearSpineVerts[a].ny - rearSpineVerts[b].ny)).toBeLessThan(1e-4);
+            expect(Math.abs(rearSpineVerts[a].nz - rearSpineVerts[b].nz)).toBeLessThan(1e-4);
+          }
+        }
+      }
+    }
   });
 });

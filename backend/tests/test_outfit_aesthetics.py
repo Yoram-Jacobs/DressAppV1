@@ -261,3 +261,21 @@ def test_evaluate_endpoint_and_daily_proposals_with_light_stubs(monkeypatch):
     # Test daily_proposals fallback scorer directly if exposed, else skip cleanly
     assert hasattr(outfits_mod, "evaluate_outfit_endpoint")
     assert hasattr(dp_mod, "_score_outfit_items") or hasattr(dp_mod, "generate_daily_proposal")
+
+
+def test_reflective_raincoat_closed_hoodie_and_ribbed_beanie_do_not_trigger_false_pattern_clash():
+    tee = _item("t-graph", "top", "Black Graphic Long-Sleeve T-Shirt", color="black", pattern="printed", sleeve_length="long")
+    hoodie = _item("ow-hoodie", "outerwear", "Black Google This Hoodie", color="black", pattern="printed")
+    raincoat = _item("ow-rain", "outerwear", "מעיל גשם שחור עם פסים זוהרים", color="שחור", pattern="striped")
+    cargo = _item("bot-cargo", "bottom", "מכנסי קרגו כחולים כהים מכותנה", color="כחול כהה", pattern="solid")
+    boots = _item("sh-boots", "shoes", "מגפי עור אפורים", color="אפור", pattern="solid")
+    beanie = _item("acc-beanie", "headwear", "Black Ribbed Cuffed Beanie", color="black", pattern="geometric")
+
+    res = evaluate_outfit_aesthetics(
+        [tee, hoodie, raincoat, cargo, boots, beanie],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 11, "condition": "Rain"},
+        occasion="work",
+    )
+    assert "pattern_clash" not in {i["code"] for i in res["issues"]}
+    assert res["is_aesthetic_pass"] is True

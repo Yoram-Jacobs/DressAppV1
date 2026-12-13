@@ -2603,16 +2603,36 @@ export function extractHoodBandColorsFromRgba(rgba, w, h, topUvLayout = null) {
   const yHoodBot = Math.min(h - 1, Math.max(yHoodTop + 16, Math.round((1.0 - vHoodTop) * h)));
   const hoodH = Math.max(12, yHoodBot - yHoodTop);
 
-  const medNum = (arr) => {
+  const pctNum = (arr, q = 0.5) => {
     if (!arr.length) return 128;
     const s = arr.slice().sort((a, b) => a - b);
-    return s[Math.floor(s.length / 2)];
+    const idx = Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * q)));
+    return s[idx];
+  };
+  const medNum = (arr) => pctNum(arr, 0.5);
+  const stdLumOf = (rArr, gArr, bArr) => {
+    const n = rArr.length;
+    if (n < 4) return 0;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += 0.299 * rArr[i] + 0.587 * gArr[i] + 0.114 * bArr[i];
+    const mean = sum / n;
+    let vSum = 0;
+    for (let i = 0; i < n; i++) {
+      const d = 0.299 * rArr[i] + 0.587 * gArr[i] + 0.114 * bArr[i] - mean;
+      vSum += d * d;
+    }
+    return Math.sqrt(vSum / n);
   };
 
-  // Sample outer hood crown + outer lateral hood wall flanks (excluding central opening cavity)
-  const oR = [];
-  const oG = [];
-  const oB = [];
+  // Sample outer hood crown + outer lateral hood wall flanks separately so open-folded striped
+  // crown linings on two-tone hoodies never wash out solid dark outer hood walls, while also
+  // capturing the unshadowed 68th-percentile tone to defeat flat-lay fold shadows on same-fabric hoodies.
+  const crR = [];
+  const crG = [];
+  const crB = [];
+  const flR = [];
+  const flG = [];
+  const flB = [];
   const yCrown0 = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.06));
   const yCrown1 = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.36));
   const yFlank1 = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.85));
@@ -2627,33 +2647,40 @@ export function extractHoodBandColorsFromRgba(rgba, w, h, topUvLayout = null) {
       for (let x = mn + Math.floor(span * 0.14); x <= mx - Math.floor(span * 0.14); x += 2) {
         const o = (row + x) * 4;
         if (rgba[o + 3] >= 175) {
-          oR.push(rgba[o]);
-          oG.push(rgba[o + 1]);
-          oB.push(rgba[o + 2]);
+          crR.push(rgba[o]);
+          crG.push(rgba[o + 1]);
+          crB.push(rgba[o + 2]);
         }
       }
     } else {
-      const leftEnd = mn + Math.floor(span * 0.22);
-      const rightStart = mx - Math.floor(span * 0.22);
+      const leftEnd = mn + Math.floor(span * 0.20);
+      const rightStart = mx - Math.floor(span * 0.20);
       for (let x = mn + 2; x <= leftEnd; x += 2) {
         const o = (row + x) * 4;
         if (rgba[o + 3] >= 175) {
-          oR.push(rgba[o]);
-          oG.push(rgba[o + 1]);
-          oB.push(rgba[o + 2]);
+          flR.push(rgba[o]);
+          flG.push(rgba[o + 1]);
+          flB.push(rgba[o + 2]);
         }
       }
       for (let x = rightStart; x <= mx - 2; x += 2) {
         const o = (row + x) * 4;
         if (rgba[o + 3] >= 175) {
-          oR.push(rgba[o]);
-          oG.push(rgba[o + 1]);
-          oB.push(rgba[o + 2]);
+          flR.push(rgba[o]);
+          flG.push(rgba[o + 1]);
+          flB.push(rgba[o + 2]);
         }
       }
     }
   }
+  const crownStd = stdLumOf(crR, crG, crB);
+  const flankStd = stdLumOf(flR, flG, flB);
+  const preferCleanFlanks = flR.length >= 12 && crownStd >= 24 && crownStd > flankStd + 10;
+  const oR = preferCleanFlanks ? flR : [...crR, ...flR];
+  const oG = preferCleanFlanks ? flG : [...crG, ...flG];
+  const oB = preferCleanFlanks ? flB : [...crB, ...flB];
   const outerRgb = oR.length >= 6 ? [medNum(oR), medNum(oG), medNum(oB)] : null;
+  const outerLitRgb = oR.length >= 6 ? [pctNum(oR, 0.70), pctNum(oG, 0.70), pctNum(oB, 0.70)] : null;
 
   // Locate clean central hood-lining interior box (excluding lower 16% brand tags/drawstrings)
   const yInStart = Math.min(yHoodBot, yHoodTop + Math.floor(hoodH * 0.36));
@@ -2743,6 +2770,7 @@ export function extractHoodBandColorsFromRgba(rgba, w, h, topUvLayout = null) {
     yHoodTop,
     yHoodBot,
     outerRgb,
+    outerLitRgb,
     innerRgb,
     innerBox,
     innerLumaRange,
@@ -2753,13 +2781,14 @@ export function extractHoodBandColorsFromRgba(rgba, w, h, topUvLayout = null) {
 }
 
 /**
- * Builds a dedicated 256 x 256 dual-band hood DataTexture atlas for hooded tops & outerwear:
- *   - Top half (WebGL v in [0.50 .. 1.00]): Outer hood crown & wall fabric
+ * Builds a dedicated 512 x 512 dual-band hood DataTexture atlas for hooded tops & outerwear:
+ *   - Top half (WebGL v in [0.50 .. 1.00]): Outer hood crown & wall fabric with isotropic weave
+ *     continuity, front drawstring-casing hem topstitching, and 2-panel center crown seam detail.
  *   - Bottom half (WebGL v in [0.00 .. 0.50]): Inner hood lining (e.g. striped grey/navy interior)
  *
- * Uses an immutable CPU-heap `Uint8Array` (`THREE.DataTexture`) rather than an offscreen GPU-backed
- * 2D `<canvas>` so Android/Brave WebGL context loss, tab backgrounding, or Skia GPU canvas eviction
- * can never blank the hood texture to black `(0, 0, 0)` while CPU-backed torso textures remain intact.
+ * Calibrates flat-lay fold-shadowed same-fabric hoods (e.g. dark olive hoodies whose bunched flat-lay
+ * hood sits in shadow) to the garment's unshadowed torso cloth color + seamless fabric weave tile,
+ * while strictly preserving genuinely black or two-tone contrast hoods untouched.
  */
 export function buildHoodTexture(
   cropCanvas,
@@ -2800,14 +2829,96 @@ export function buildHoodTexture(
         Number.isFinite(b) ? b : 195,
       ];
     };
-    const baseRgb =
+
+    // Sample unshadowed 68th-percentile torso flank cloth color (matching `synthesizeBackFabricCanvas`)
+    // so same-fabric hoods match the 3D back/torso olive weave 1:1 instead of baking flat-lay fold shadows.
+    const sampleUnshadowedTorsoClothRgb = () => {
+      const tL = Number.isFinite(topUvLayout?.uTorsoL) ? Math.round(topUvLayout.uTorsoL * srcW) : Math.floor(srcW * 0.24);
+      const tR = Number.isFinite(topUvLayout?.uTorsoR) ? Math.round(topUvLayout.uTorsoR * srcW) : Math.ceil(srcW * 0.76);
+      const span = Math.max(16, tR - tL);
+      const x0 = Math.max(0, tL + Math.floor(span * 0.08));
+      const x1 = Math.min(srcW - 1, tR - Math.floor(span * 0.08));
+      const y0 = Math.max(info.yHoodBot + 4, Math.floor(srcH * 0.34));
+      const y1 = Math.min(srcH - 4, Math.floor(srcH * 0.84));
+      if (y1 <= y0 + 8 || x1 <= x0 + 8) return null;
+      const refT = topUvLayout?.torsoRgb || fabricTileResult?.meta?.meanRgb || null;
+      const rs = [];
+      const gs = [];
+      const bs = [];
+      const step = Math.max(2, Math.floor(Math.min(srcW, srcH) / 64));
+      for (let y = y0; y <= y1; y += step) {
+        const row = y * srcW;
+        for (let x = x0; x <= x1; x += step) {
+          const o = (row + x) * 4;
+          if (rgba[o + 3] < 200) continue;
+          const r = rgba[o];
+          const g = rgba[o + 1];
+          const b = rgba[o + 2];
+          if (refT && Math.hypot(r - refT[0], g - refT[1], b - refT[2]) > 42) continue;
+          rs.push(r);
+          gs.push(g);
+          bs.push(b);
+        }
+      }
+      if (rs.length < 16) return null;
+      const p68 = (arr) => {
+        const s = arr.slice().sort((a, b) => a - b);
+        return s[Math.max(0, Math.min(s.length - 1, Math.floor((s.length - 1) * 0.68)))];
+      };
+      return [p68(rs), p68(gs), p68(bs)];
+    };
+
+    const torsoClothRgb =
+      sampleUnshadowedTorsoClothRgb() ||
+      fabricTileResult?.meta?.meanRgb ||
+      topUvLayout?.torsoRgb ||
+      null;
+
+    // Detect whether the hood is cut from the SAME fabric/colorway as the torso (merely bunched in
+    // flat-lay shadow, e.g. dark olive hoodie `[47,41,25]` vs `[58,53,36]`) vs a genuinely contrasting
+    // or black hood (e.g. black `[18,18,20]` hood on grey `[210,212,216]` or olive `[55,50,34]` body).
+    let isSameFabricAsTorso = false;
+    if (info.outerRgb && torsoClothRgb && !info.hasDistinctLining) {
+      const oMed = info.outerRgb;
+      const oLit = info.outerLitRgb || oMed;
+      const tRef = torsoClothRgb;
+      const dLit = Math.hypot(oLit[0] - tRef[0], oLit[1] - tRef[1], oLit[2] - tRef[2]);
+      const dMed = Math.hypot(oMed[0] - tRef[0], oMed[1] - tRef[1], oMed[2] - tRef[2]);
+      const sumO = Math.max(1, oLit[0] + oLit[1] + oLit[2]);
+      const sumT = Math.max(1, tRef[0] + tRef[1] + tRef[2]);
+      const hueDist = Math.hypot(
+        oLit[0] / sumO - tRef[0] / sumT,
+        oLit[1] / sumO - tRef[1] / sumT,
+        oLit[2] / sumO - tRef[2] / sumT
+      );
+      const chromaO = Math.max(oMed[0], oMed[1], oMed[2]) - Math.min(oMed[0], oMed[1], oMed[2]);
+      const chromaLitO = Math.max(oLit[0], oLit[1], oLit[2]) - Math.min(oLit[0], oLit[1], oLit[2]);
+      const chromaT = Math.max(tRef[0], tRef[1], tRef[2]) - Math.min(tRef[0], tRef[1], tRef[2]);
+      const lumO = 0.299 * oMed[0] + 0.587 * oMed[1] + 0.114 * oMed[2];
+      const isAchromaticBlackOnColoredBody =
+        chromaT >= 13 && Math.max(chromaO, chromaLitO) <= 7 && lumO < 30;
+      if (!isAchromaticBlackOnColoredBody && dLit <= 22 && dMed <= 30 && hueDist <= 0.055) {
+        isSameFabricAsTorso = true;
+      }
+    }
+
+    const rawBaseRgb =
       info.outerRgb ||
+      torsoClothRgb ||
       topUvLayout?.torsoRgb ||
       fabricTileResult?.meta?.meanRgb ||
       hexToRgb(dominantColor);
 
-    const S = 256;
-    const HALF = 128;
+    const baseRgb = isSameFabricAsTorso && torsoClothRgb
+      ? [
+          Math.max(info.outerLitRgb?.[0] ?? 0, torsoClothRgb[0]),
+          Math.max(info.outerLitRgb?.[1] ?? 0, torsoClothRgb[1]),
+          Math.max(info.outerLitRgb?.[2] ?? 0, torsoClothRgb[2]),
+        ]
+      : rawBaseRgb;
+
+    const S = 512;
+    const HALF = 256;
     const pixels = new Uint8Array(S * S * 4);
 
     // Bilinear sample from `rgba` inside a clamped source rect, falling back cleanly to `fallbackRgb`
@@ -2850,94 +2961,206 @@ export function buildHoodTexture(
       return [sr / sw, sg / sw, sb / sw, Math.min(1, sw)];
     };
 
-    // 1. Top Half (canvas y = 0..127 -> GL row = 255..128 -> v in [0.50..1.00]): Outer Hood Shell
+    // Seamless fabric-tile weave sampler (re-centered to `baseRgb` so same-fabric hoods inherit true
+    // isotropic cotton/fleece knit grain, and contrast hoods inherit zero-mean micro-weave texture).
+    const tile = fabricTileResult?.tile;
+    const hasTile = Boolean(tile?.data && tile.width >= 8 && tile.height >= 8);
+    const tileMean = fabricTileResult?.meta?.meanRgb || tile?.meanRgb || torsoClothRgb || baseRgb;
+    const sampleTileGrain = (cx, cy, fullChromaWeave) => {
+      if (!hasTile) return [0, 0, 0];
+      const tw = tile.width;
+      const th = tile.height;
+      // Tile ~5x across circumference and ~2.5x front-to-back at physical hoodie cloth scale
+      const fx = ((cx / S) * tw * 5.0) % tw;
+      const fy = ((cy / HALF) * th * 2.5) % th;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const x1 = (x0 + 1) % tw;
+      const y1 = (y0 + 1) % th;
+      const tx = fx - x0;
+      const ty = fy - y0;
+      const o00 = (y0 * tw + x0) * 4;
+      const o10 = (y0 * tw + x1) * 4;
+      const o01 = (y1 * tw + x0) * 4;
+      const o11 = (y1 * tw + x1) * 4;
+      const tr =
+        tile.data[o00] * (1 - tx) * (1 - ty) +
+        tile.data[o10] * tx * (1 - ty) +
+        tile.data[o01] * (1 - tx) * ty +
+        tile.data[o11] * tx * ty;
+      const tg =
+        tile.data[o00 + 1] * (1 - tx) * (1 - ty) +
+        tile.data[o10 + 1] * tx * (1 - ty) +
+        tile.data[o01 + 1] * (1 - tx) * ty +
+        tile.data[o11 + 1] * tx * ty;
+      const tb =
+        tile.data[o00 + 2] * (1 - tx) * (1 - ty) +
+        tile.data[o10 + 2] * tx * (1 - ty) +
+        tile.data[o01 + 2] * (1 - tx) * ty +
+        tile.data[o11 + 2] * tx * ty;
+      if (fullChromaWeave) {
+        return [
+          Math.max(-18, Math.min(18, tr - tileMean[0])),
+          Math.max(-18, Math.min(18, tg - tileMean[1])),
+          Math.max(-18, Math.min(18, tb - tileMean[2])),
+        ];
+      }
+      const dLum =
+        0.299 * (tr - tileMean[0]) + 0.587 * (tg - tileMean[1]) + 0.114 * (tb - tileMean[2]);
+      const clamped = Math.max(-7, Math.min(7, dLum * 0.55));
+      return [clamped, clamped, clamped];
+    };
+
+    // 1. Top Half (canvas y = 0..255 -> GL row = 511..256 -> v in [0.50..1.00]): Outer Hood Shell
     const hoodH = Math.max(12, info.yHoodBot - info.yHoodTop);
     const crY0 = Math.min(info.yHoodBot, info.yHoodTop + Math.floor(hoodH * 0.08));
     const crY1 = Math.min(info.yHoodBot, info.yHoodTop + Math.floor(hoodH * 0.34));
     let crL = 0;
     let crR = srcW - 1;
     let validCrRows = 0;
-    for (let y = crY0; y <= crY1; y++) {
-      const mn = info.hMinX[y];
-      const mx = info.hMaxX[y];
-      if (mn < 0 || mx <= mn + 8) continue;
-      const span = mx - mn;
-      const rowL = mn + Math.floor(span * 0.24);
-      const rowR = mx - Math.floor(span * 0.24);
-      let nearOuter = 0;
-      let total = 0;
-      for (let x = rowL; x <= rowR; x++) {
-        const o = (y * srcW + x) * 4;
-        if (rgba[o + 3] >= 175) {
-          total++;
-          const d = Math.hypot(rgba[o] - baseRgb[0], rgba[o + 1] - baseRgb[1], rgba[o + 2] - baseRgb[2]);
-          if (d < 48) nearOuter++;
+    if (!isSameFabricAsTorso) {
+      for (let y = crY0; y <= crY1; y++) {
+        const mn = info.hMinX[y];
+        const mx = info.hMaxX[y];
+        if (mn < 0 || mx <= mn + 8) continue;
+        const span = mx - mn;
+        const rowL = mn + Math.floor(span * 0.24);
+        const rowR = mx - Math.floor(span * 0.24);
+        let nearOuter = 0;
+        let total = 0;
+        for (let x = rowL; x <= rowR; x++) {
+          const o = (y * srcW + x) * 4;
+          if (rgba[o + 3] >= 175) {
+            total++;
+            const d = Math.hypot(rgba[o] - baseRgb[0], rgba[o + 1] - baseRgb[1], rgba[o + 2] - baseRgb[2]);
+            if (d < 42) nearOuter++;
+          }
         }
-      }
-      if (total >= 6 && nearOuter / total >= 0.82) {
-        if (validCrRows === 0) {
-          crL = rowL;
-          crR = rowR;
-        } else {
-          crL = Math.max(crL, rowL);
-          crR = Math.min(crR, rowR);
+        if (total >= 6 && nearOuter / total >= 0.84) {
+          if (validCrRows === 0) {
+            crL = rowL;
+            crR = rowR;
+          } else {
+            crL = Math.max(crL, rowL);
+            crR = Math.min(crR, rowR);
+          }
+          validCrRows++;
         }
-        validCrRows++;
       }
     }
-    const useCrownPatch = validCrRows >= 6 && crR - crL >= 10;
+    const useCrownPatch = !isSameFabricAsTorso && !hasTile && validCrRows >= 6 && crR - crL >= 10;
     const crSpanX = Math.max(1, crR - crL);
     const crSpanY = Math.max(1, crY1 - crY0);
 
     for (let cy = 0; cy < HALF; cy++) {
       const glRow = S - 1 - cy;
+      const vGl = (glRow + 0.5) / S; // [0.50 .. 1.00]; outerGrid maps t=0 (front rim) -> 0.96, t=1 (back) -> 0.54
       const fy = useCrownPatch ? crY0 + (cy / (HALF - 1)) * crSpanY : 0;
+
+      // Front drawstring-casing hem channel (`vGl` around 0.916..0.960)
+      let hemFactor = 1.0;
+      if (vGl >= 0.922 && vGl <= 0.958) {
+        hemFactor += 0.032 * Math.sin(((vGl - 0.922) / 0.036) * Math.PI);
+      }
+      const dHemSeam = Math.abs(vGl - 0.918);
+      if (dHemSeam < 0.0045) {
+        hemFactor -= 0.11 * (1 - dHemSeam / 0.0045);
+      }
+
       for (let cx = 0; cx < S; cx++) {
+        const uGl = (cx + 0.5) / S; // u=0.50 is center crown seam (s=0)
         let r = baseRgb[0];
         let g = baseRgb[1];
         let b = baseRgb[2];
-        if (useCrownPatch) {
+
+        if (hasTile) {
+          const gr = sampleTileGrain(cx, cy, isSameFabricAsTorso);
+          r += gr[0];
+          g += gr[1];
+          b += gr[2];
+        } else if (useCrownPatch) {
           const fx = crL + (cx / (S - 1)) * crSpanX;
           const s = sampleBilinear(fx, fy, baseRgb);
-          const blend = 0.85 * s[3];
+          const blend = 0.65 * s[3];
           r = r * (1 - blend) + s[0] * blend;
           g = g * (1 - blend) + s[1] * blend;
           b = b * (1 - blend) + s[2] * blend;
+        } else {
+          // Subtle deterministic fleece micro-knit grain when no tile/patch is present
+          const h1 = Math.sin(cx * 12.9898 + cy * 78.233) * 43758.5453;
+          const knit = ((h1 - Math.floor(h1)) - 0.5) * 3.2;
+          r += knit;
+          g += knit;
+          b += knit;
         }
+
+        // Authentic hoodie tailoring relief (proportional multiplier preserves hue on all colors)
+        let detailMul = hemFactor;
+
+        // Double-needle stitch dashes along front drawstring casing (`vGl` ~ 0.914 & 0.923)
+        if (Math.abs(vGl - 0.914) < 0.0022 || Math.abs(vGl - 0.923) < 0.0020) {
+          const stitchOn = (cx % 7) < 4;
+          detailMul *= stitchOn ? 1.045 : 0.935;
+        }
+
+        // 2-panel center crown seam & twin coverstitch (`uGl` ~ 0.50, behind front hem channel)
+        if (vGl < 0.916) {
+          const duPx = Math.abs(cx - S * 0.5);
+          if (duPx < 1.35) {
+            detailMul *= 0.87 + 0.05 * (duPx / 1.35);
+          } else if (duPx >= 1.35 && duPx < 2.8) {
+            detailMul *= 1.045;
+          } else if (Math.abs(duPx - 4.5) < 0.75) {
+            const stitchOn = (cy % 6) < 4;
+            detailMul *= stitchOn ? 1.035 : 0.94;
+          }
+        }
+
         const dst = (glRow * S + cx) * 4;
-        pixels[dst] = Math.max(0, Math.min(255, Math.round(r)));
-        pixels[dst + 1] = Math.max(0, Math.min(255, Math.round(g)));
-        pixels[dst + 2] = Math.max(0, Math.min(255, Math.round(b)));
+        pixels[dst] = Math.max(0, Math.min(255, Math.round(r * detailMul)));
+        pixels[dst + 1] = Math.max(0, Math.min(255, Math.round(g * detailMul)));
+        pixels[dst + 2] = Math.max(0, Math.min(255, Math.round(b * detailMul)));
         pixels[dst + 3] = 255;
       }
     }
 
-    // 2. Bottom Half (canvas y = 128..255 -> GL row = 127..0 -> v in [0.00..0.50]): Inner Hood Lining
+    // 2. Bottom Half (canvas y = 256..511 -> GL row = 255..0 -> v in [0.00..0.50]): Inner Hood Lining.
+    // Keep a 36-row solid `baseRgb` mipmap guard band at the seam (`cy = 256..291`, GL rows `255..220`,
+    // `v` in `[0.43..0.50]`) so trilinear mipmaps at grazing angles never bleed bright striped linings
+    // across `v = 0.50` onto dark contrast outer hoods.
+    const GUARD_ROWS = 36;
     const shadeRgb = [
       Math.max(0, Math.round(baseRgb[0] * 0.86)),
       Math.max(0, Math.round(baseRgb[1] * 0.86)),
       Math.max(0, Math.round(baseRgb[2] * 0.86)),
     ];
-    const hasInnerPatch = Boolean(info.innerBox && info.innerBox.w >= 8 && info.innerBox.h >= 6);
+    const hasInnerPatch = Boolean(info.hasDistinctLining && info.innerBox && info.innerBox.w >= 8 && info.innerBox.h >= 6);
     const inBox = info.innerBox;
     const inSpanX = hasInnerPatch ? Math.max(1, inBox.w - 1) : 1;
     const inSpanY = hasInnerPatch ? Math.max(1, inBox.h - 1) : 1;
+    const liningRows = Math.max(1, HALF - GUARD_ROWS);
 
     for (let cy = HALF; cy < S; cy++) {
       const glRow = S - 1 - cy;
       const ly = cy - HALF;
-      const fy = hasInnerPatch ? inBox.y0 + (ly / (HALF - 1)) * inSpanY : 0;
+      const inGuard = ly < GUARD_ROWS;
+      const fy = hasInnerPatch && !inGuard ? inBox.y0 + ((ly - GUARD_ROWS) / Math.max(1, liningRows - 1)) * inSpanY : 0;
       for (let cx = 0; cx < S; cx++) {
-        let r = shadeRgb[0];
-        let g = shadeRgb[1];
-        let b = shadeRgb[2];
-        if (hasInnerPatch) {
+        let r = inGuard ? baseRgb[0] : shadeRgb[0];
+        let g = inGuard ? baseRgb[1] : shadeRgb[1];
+        let b = inGuard ? baseRgb[2] : shadeRgb[2];
+        if (!inGuard && hasInnerPatch) {
           const fx = inBox.x0 + (cx / (S - 1)) * inSpanX;
           const s = sampleBilinear(fx, fy, shadeRgb);
           const blend = s[3];
           r = r * (1 - blend) + s[0] * blend;
           g = g * (1 - blend) + s[1] * blend;
           b = b * (1 - blend) + s[2] * blend;
+        } else if (hasTile) {
+          const gr = sampleTileGrain(cx, ly, isSameFabricAsTorso);
+          r += gr[0] * 0.85;
+          g += gr[1] * 0.85;
+          b += gr[2] * 0.85;
         }
         const dst = (glRow * S + cx) * 4;
         pixels[dst] = Math.max(0, Math.min(255, Math.round(r)));
@@ -10755,6 +10978,7 @@ export function GarmentMeshCore({
       : (collarTexture || resolvedFabricTileMap);
     const collarMat = new THREE.MeshStandardMaterial({
       ...baseProps,
+      ...(itemIsHooded ? { shadowSide: THREE.BackSide } : {}),
       color: resolvedCollarMap ? '#FFFFFF' : fallbackCol,
       map: resolvedCollarMap,
     });

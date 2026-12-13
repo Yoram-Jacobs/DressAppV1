@@ -6,19 +6,55 @@ import { cn } from '@/lib/utils';
 const ISSUE_TITLE_KEYS = {
   tight_over_loose_layering: 'aesthetics.issues.tightOverLooseTitle',
   color_clash: 'aesthetics.issues.colorClashTitle',
+  color_undertone_clash: 'aesthetics.issues.colorUndertoneTitle',
   suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashTitle',
+  near_miss_separates: 'aesthetics.issues.nearMissSeparatesTitle',
   pattern_clash: 'aesthetics.issues.patternClashTitle',
   double_volume_clash: 'aesthetics.issues.doubleVolumeTitle',
   body_cut_mismatch: 'aesthetics.issues.bodyCutTitle',
   footwear_formality_clash: 'aesthetics.issues.footwearClashTitle',
+  accessory_formality_clash: 'aesthetics.issues.accessoryClashTitle',
+  missing_base_layer: 'aesthetics.issues.missingBaseLayerTitle',
   weather_thermal_mismatch: 'aesthetics.issues.weatherMismatchTitle',
   location_safety_violation: 'aesthetics.issues.locationSafetyTitle',
   event_dresscode_mismatch: 'aesthetics.issues.eventDresscodeTitle',
   modesty_violation: 'aesthetics.issues.modestyTitle',
 };
 
+const ISSUE_MESSAGE_KEYS = {
+  tight_over_loose_layering: 'aesthetics.tightOverLooseSummary',
+  color_clash: 'aesthetics.issues.colorClashMessage',
+  color_undertone_clash: 'aesthetics.issues.colorUndertoneMessage',
+  suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashMessage',
+  near_miss_separates: 'aesthetics.issues.nearMissSeparatesMessage',
+  pattern_clash: 'aesthetics.issues.patternClashMessage',
+  double_volume_clash: 'aesthetics.issues.doubleVolumeMessage',
+  body_cut_mismatch: 'aesthetics.issues.bodyCutMessage',
+  footwear_formality_clash: 'aesthetics.issues.footwearClashMessage',
+  accessory_formality_clash: 'aesthetics.issues.accessoryClashMessage',
+  missing_base_layer: 'aesthetics.issues.missingBaseLayerMessage',
+  weather_thermal_mismatch: 'aesthetics.issues.weatherMismatchMessage',
+  location_safety_violation: 'aesthetics.issues.locationSafetyMessage',
+  event_dresscode_mismatch: 'aesthetics.issues.eventDresscodeMessage',
+  modesty_violation: 'aesthetics.issues.modestyMessage',
+};
+
 const ISSUE_ACTION_KEYS = {
   tight_over_loose_layering: 'aesthetics.issues.tightOverLooseAction',
+  color_clash: 'aesthetics.issues.colorClashAction',
+  color_undertone_clash: 'aesthetics.issues.colorUndertoneAction',
+  suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashAction',
+  near_miss_separates: 'aesthetics.issues.nearMissSeparatesAction',
+  pattern_clash: 'aesthetics.issues.patternClashAction',
+  double_volume_clash: 'aesthetics.issues.doubleVolumeAction',
+  body_cut_mismatch: 'aesthetics.issues.bodyCutAction',
+  footwear_formality_clash: 'aesthetics.issues.footwearClashAction',
+  accessory_formality_clash: 'aesthetics.issues.accessoryClashAction',
+  missing_base_layer: 'aesthetics.issues.missingBaseLayerAction',
+  weather_thermal_mismatch: 'aesthetics.issues.weatherMismatchAction',
+  location_safety_violation: 'aesthetics.issues.locationSafetyAction',
+  event_dresscode_mismatch: 'aesthetics.issues.eventDresscodeAction',
+  modesty_violation: 'aesthetics.issues.modestyAction',
 };
 
 /**
@@ -45,14 +81,50 @@ export default function OutfitAestheticNotice({
   const hasCritical = issues.some((i) => i.severity === 'critical');
   const replacementsMap = evaluation.suggested_replacements || {};
 
+  const translateIssueTitle = (iss) => {
+    if (!iss) return '';
+    const titleKey = ISSUE_TITLE_KEYS[iss.code];
+    return titleKey ? t(titleKey, { defaultValue: iss.title }) : iss.title;
+  };
+
+  const translateIssueMessage = (iss) => {
+    if (!iss) return '';
+    if (iss.code === 'tight_over_loose_layering') {
+      return t('aesthetics.tightOverLooseSummary', {
+        defaultValue:
+          'This outfit does not look balanced: wearing a tight outer layer over a loose inner garment causes bunching. Replace the loose garment with a tighter one that will not interfere with the garment above it.',
+      });
+    }
+    const msgKey = ISSUE_MESSAGE_KEYS[iss.code];
+    return msgKey ? t(msgKey, { defaultValue: iss.message }) : iss.message;
+  };
+
+  const translateIssueAction = (iss) => {
+    if (!iss) return '';
+    const actionKey = ISSUE_ACTION_KEYS[iss.code];
+    return actionKey ? t(actionKey, { defaultValue: iss.action }) : iss.action;
+  };
+
+  const localizedGapNote = (() => {
+    if (!gapNote) return null;
+    if (issues[0] && gapNote === `Limited closet match (${issues[0].title}): ${issues[0].action}`) {
+      return t('aesthetics.wardrobeGapAuto', {
+        title: translateIssueTitle(issues[0]),
+        action: translateIssueAction(issues[0]),
+        defaultValue: 'Limited closet match ({{title}}): {{action}}',
+      });
+    }
+    return gapNote;
+  })();
+
   if (compact && !expanded) {
     return (
       <div
         className={cn(
-          'inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-sm border backdrop-blur-sm',
+          'inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-md border',
           hasCritical
-            ? 'bg-rose-500/90 text-white border-rose-600/80'
-            : 'bg-amber-50/95 dark:bg-amber-950/90 text-amber-900 dark:text-amber-100 border-amber-300/80 dark:border-amber-700/70',
+            ? 'bg-rose-600 text-white border-rose-700'
+            : 'bg-amber-50 dark:bg-amber-950 text-amber-950 dark:text-amber-100 border-amber-300 dark:border-amber-700',
           className
         )}
         data-testid="outfit-aesthetic-badge"
@@ -84,10 +156,10 @@ export default function OutfitAestheticNotice({
   return (
     <div
       className={cn(
-        'w-full rounded-xl border p-3 text-start shadow-sm transition-all',
+        'w-full rounded-xl border p-3 text-start shadow-lg transition-all',
         hasCritical
-          ? 'bg-rose-50/95 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800/70 text-rose-950 dark:text-rose-100'
-          : 'bg-amber-50/95 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/70 text-amber-950 dark:text-amber-100',
+          ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-100'
+          : 'bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100',
         className
       )}
       data-testid="outfit-aesthetic-notice"
@@ -104,7 +176,7 @@ export default function OutfitAestheticNotice({
             <div className="text-xs font-bold tracking-tight flex flex-wrap items-center gap-1.5">
               <span>{t('aesthetics.needsAttentionHeading', { defaultValue: 'Outfit Needs Attention' })}</span>
               {issues.length > 0 && (
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-200/70 dark:bg-amber-800/60">
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-800/70">
                   {t('aesthetics.harmonyScoreBadge', {
                     score: evaluation.harmony_score ?? 0,
                     defaultValue: 'Score {{score}}/100',
@@ -113,19 +185,14 @@ export default function OutfitAestheticNotice({
               )}
             </div>
             {issues[0] && (
-              <p className="text-[11px] opacity-90 mt-0.5 leading-snug">
-                {issues[0].code === 'tight_over_loose_layering'
-                  ? t('aesthetics.tightOverLooseSummary', {
-                      defaultValue:
-                        'This outfit does not look balanced: wearing a tight outer layer over a loose inner garment causes bunching. Replace the loose garment with a tighter one that will not interfere with the garment above it.',
-                    })
-                  : issues[0].message}
+              <p className="text-[11px] opacity-90 mt-0.5 leading-snug [unicode-bidi:plaintext]">
+                {translateIssueMessage(issues[0])}
               </p>
             )}
           </div>
         </div>
 
-        {(compact || issues.length > 1) && (
+        {(compact || issues.length >= 1) && (
           <button
             type="button"
             onClick={(e) => {
@@ -135,9 +202,7 @@ export default function OutfitAestheticNotice({
             className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 shrink-0 cursor-pointer"
             aria-label={t('common.toggleDetails', { defaultValue: 'Toggle details' })}
           >
-            {compact && expanded ? (
-              <ChevronUp className="w-3.5 h-3.5" />
-            ) : expanded ? (
+            {expanded ? (
               <ChevronUp className="w-3.5 h-3.5" />
             ) : (
               <ChevronDown className="w-3.5 h-3.5" />
@@ -146,18 +211,13 @@ export default function OutfitAestheticNotice({
         )}
       </div>
 
-      {/* Issue list (always show primary actionable suggestion + expandable extras) */}
-      {(expanded || issues.length === 1 || Boolean(replacementsMap[issues[0]?.code]?.length)) && (
+      {/* Issue list (expandable details + quick replacement chips) */}
+      {(expanded || (!compact && issues.length === 1 && defaultExpanded) || Boolean(replacementsMap[issues[0]?.code]?.length)) && (
         <div className="mt-2.5 space-y-2 border-t border-amber-200/70 dark:border-amber-800/50 pt-2">
           {(expanded ? issues : issues.slice(0, 1)).map((iss, idx) => {
-            const titleKey = ISSUE_TITLE_KEYS[iss.code];
-            const actionKey = ISSUE_ACTION_KEYS[iss.code];
-            const translatedTitle = titleKey
-              ? t(titleKey, { defaultValue: iss.title })
-              : iss.title;
-            const translatedAction = actionKey
-              ? t(actionKey, { defaultValue: iss.action })
-              : iss.action;
+            const translatedTitle = translateIssueTitle(iss);
+            const translatedMessage = translateIssueMessage(iss);
+            const translatedAction = translateIssueAction(iss);
             const reps = replacementsMap[iss.code] || [];
             const targetRole = iss.suggested_replacement_criteria?.role || iss.affected_roles?.[0];
 
@@ -165,13 +225,13 @@ export default function OutfitAestheticNotice({
               <div key={`${iss.code}-${idx}`} className="text-[11px] space-y-1">
                 <div className="font-semibold flex items-center gap-1.5">
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0" />
-                  <span>{translatedTitle}</span>
+                  <span className="[unicode-bidi:plaintext]">{translatedTitle}</span>
                 </div>
-                {iss.code !== 'tight_over_loose_layering' && iss.message && idx > 0 && (
-                  <p className="opacity-80 ps-3 leading-snug">{iss.message}</p>
+                {iss.code !== 'tight_over_loose_layering' && translatedMessage && idx > 0 && (
+                  <p className="opacity-80 ps-3 leading-snug [unicode-bidi:plaintext]">{translatedMessage}</p>
                 )}
                 {translatedAction && (
-                  <p className="ps-3 font-medium text-amber-900 dark:text-amber-200 leading-snug">
+                  <p className="ps-3 font-medium text-amber-900 dark:text-amber-200 leading-snug [unicode-bidi:plaintext]">
                     {translatedAction}
                   </p>
                 )}
@@ -189,14 +249,14 @@ export default function OutfitAestheticNotice({
                           e.stopPropagation();
                           onReplaceItem(targetRole, rep.rawItem || rep, iss);
                         }}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/90 dark:bg-slate-800/90 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shadow-xs"
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shadow-xs"
                         data-testid={`swap-suggestion-${rep.id || rep.closet_item_id}`}
                       >
                         <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span className="truncate max-w-[140px]">{rep.name}</span>
                         {rep.fit && (
                           <span className="text-[9px] px-1 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 uppercase">
-                            {rep.fit}
+                            {t(`aesthetics.fitLevels.${String(rep.fit).toLowerCase()}`, { defaultValue: rep.fit })}
                           </span>
                         )}
                       </button>
@@ -209,13 +269,13 @@ export default function OutfitAestheticNotice({
         </div>
       )}
 
-      {gapNote && (
+      {localizedGapNote && (
         <div
           className="mt-2 pt-2 border-t border-amber-200/70 dark:border-amber-800/50 flex items-start gap-1.5 text-[11px] opacity-90"
           data-testid="wardrobe-gap-note"
         >
           <Sparkles className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>{gapNote}</span>
+          <span className="[unicode-bidi:plaintext]">{localizedGapNote}</span>
         </div>
       )}
     </div>

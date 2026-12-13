@@ -2217,12 +2217,12 @@ export default function AvatarViewer2D({
         )}
       </div>
 
-      {/* Aesthetic / Layering Warning Overlay */}
+      {/* Aesthetic / Layering Warning Overlay — pinned at bottom above all z-[50] garment/headwear layers */}
       {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
-        <div className="absolute top-2.5 start-2.5 z-40 max-w-[calc(100%-3.75rem)]">
+        <div className="absolute bottom-2.5 start-2.5 end-2.5 z-[60] pointer-events-auto">
           <OutfitAestheticNotice
             evaluation={aestheticEval}
-            compact={!interactive}
+            compact={true}
             onReplaceItem={onReplaceItem}
           />
         </div>
@@ -2230,7 +2230,7 @@ export default function AvatarViewer2D({
 
       {/* Floating Layer Quick-Select Bar on the Mannequin (allows inspecting covered underlayers) */}
       {onItemClick && Object.keys(garments).length > 0 && (
-        <div className="absolute top-2.5 end-2.5 flex flex-col gap-1 z-40 bg-background/85 backdrop-blur-md p-1 rounded-xl border border-border shadow-md opacity-85 hover:opacity-100 transition-opacity">
+        <div className="absolute top-2.5 end-2.5 flex flex-col gap-1 z-[55] bg-background/85 backdrop-blur-md p-1 rounded-xl border border-border shadow-md opacity-85 hover:opacity-100 transition-opacity">
           {['headwear', 'glasses', 'earrings', 'scarf', 'outerwear', 'top', 'dress', 'belt', 'watch', 'gloves', 'bottom', 'shoes', 'bag', 'accessory'].map((slotKey) => {
             const g = garments[slotKey];
             if (!g || !g.id) return null;

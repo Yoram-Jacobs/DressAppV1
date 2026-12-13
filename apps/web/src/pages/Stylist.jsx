@@ -2864,6 +2864,7 @@ export default function Stylist() {
                 closetItems={closetItems}
                 interactive={true}
                 enable3DTryOn={false}
+                showAestheticNotice={!selectedOutfitForDetail?.aesthetic_evaluation?.wardrobe_gap_note}
               />
             </div>
           </div>

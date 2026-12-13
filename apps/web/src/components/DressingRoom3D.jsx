@@ -1791,7 +1791,7 @@ export default function DressingRoom3D({
 
           {/* ─── Aesthetic & Layering Conflict HUD Overlay ─── */}
           {aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
-            <div className="absolute bottom-20 start-4 z-20 max-w-xs sm:max-w-sm pointer-events-auto">
+            <div className="absolute bottom-20 start-4 z-30 max-w-xs sm:max-w-sm pointer-events-auto">
               <OutfitAestheticNotice
                 evaluation={aestheticEval}
                 compact={true}

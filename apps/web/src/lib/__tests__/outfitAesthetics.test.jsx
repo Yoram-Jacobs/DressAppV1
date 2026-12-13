@@ -332,4 +332,25 @@ describe('outfitAesthetics client evaluator and UI conflict rendering', () => {
     fireEvent.click(screen.getByTestId('toggle-conflict-highlight-btn'));
     expect(screen.getByTestId('mock-garment-mesh-outerwear')).toHaveAttribute('data-highlight', 'false');
   });
+
+  test('does not false-positive pattern_clash on reflective raincoat trim, closed pullover hoodies, or ribbed beanies, while catching true open-front clashes', () => {
+    const cleanWorkRainOutfit = evaluateOutfitAestheticsClient([
+      { id: 't-graph', category: 'Top', title: 'Black Graphic Long-Sleeve T-Shirt', color: 'black', pattern: 'printed' },
+      { id: 'ow-hoodie', category: 'Outerwear', title: 'Black Google This Hoodie', item_type: 'Hoodie', color: 'black', pattern: 'printed' },
+      { id: 'ow-rain', category: 'Outerwear', title: 'מעיל גשם שחור עם פסים זוהרים', item_type: 'מעיל גשם', color: 'שחור', pattern: 'striped' },
+      { id: 'bot-cargo', category: 'Bottom', title: 'מכנסי קרגו כחולים כהים מכותנה', color: 'כחול נייבי', pattern: 'solid' },
+      { id: 'sh-boots', category: 'Footwear', title: 'מגפי עור אפורים', color: 'אפור', pattern: 'solid' },
+      { id: 'acc-beanie', category: 'Headwear', title: 'Black Ribbed Cuffed Beanie', color: 'black', pattern: 'geometric' },
+    ]);
+    expect(cleanWorkRainOutfit.issues.some((i) => i.code === 'pattern_clash')).toBe(false);
+    expect(cleanWorkRainOutfit.is_aesthetic_pass).toBe(true);
+
+    const realOpenClash = evaluateOutfitAestheticsClient([
+      { id: 't-plaid', category: 'Top', title: 'Bold Tartan Shirt', color: 'red', pattern: 'plaid' },
+      { id: 'ow-blazer', category: 'Outerwear', title: 'Floral Open Blazer', color: 'navy', pattern: 'floral' },
+      { id: 'bot-solid', category: 'Bottom', title: 'Black Chinos', color: 'black', pattern: 'solid' },
+      { id: 'sh-solid', category: 'Shoes', title: 'Black Derbies', color: 'black', pattern: 'solid' },
+    ]);
+    expect(realOpenClash.issues.some((i) => i.code === 'pattern_clash')).toBe(true);
+  });
 });

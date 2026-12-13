@@ -57,12 +57,44 @@ const SATURATED_COLORS = [
   'אדום', 'כתום', 'צהוב', 'ירוק', 'תכלת', 'כחול', 'סגול', 'ורוד', 'בורדו', 'טורקיז',
 ];
 
-const SOLID_PATTERNS = new Set(['', 'solid', 'plain', 'none', 'monochrome', 'solid color', 'חלק', 'אחיד', 'سادة']);
+const SOLID_PATTERNS = new Set([
+  '', 'solid', 'plain', 'none', 'monochrome', 'solid color',
+  'textured', 'ribbed', 'rib knit', 'rib-knit', 'knit', 'cable', 'cable knit', 'cable-knit',
+  'waffle', 'quilted', 'corduroy', 'heathered', 'marled', 'melange', 'fleece',
+  'חלק', 'אחיד', 'ריב', 'סריג', 'קורדרוי', 'פליז', 'מתופר', 'سادة',
+]);
 
 const PATTERN_SCALES = [
   { terms: ['pinstripe', 'micro', 'thin stripe', 'pin dot', 'herringbone', 'houndstooth', 'subtle'], scale: 'small' },
-  { terms: ['stripe', 'striped', 'check', 'checked', 'gingham', 'polka', 'dot', 'פסים', 'משבצות', 'נקודות'], scale: 'medium' },
-  { terms: ['plaid', 'tartan', 'floral', 'leopard', 'animal', 'camo', 'camouflage', 'graphic', 'tie-dye', 'paisley', 'פרחוני', 'מנומר', 'הסוואה', 'גרפי'], scale: 'bold' },
+  { terms: ['stripe', 'striped', 'check', 'checked', 'gingham', 'polka', 'dot', 'geometric', 'argyle', 'chevron', 'פסים', 'משבצות', 'נקודות', 'גיאומטרי'], scale: 'medium' },
+  { terms: ['plaid', 'tartan', 'floral', 'leopard', 'animal', 'camo', 'camouflage', 'graphic', 'printed', 'tie-dye', 'paisley', 'abstract', 'optical', 'פרחוני', 'מנומר', 'הסוואה', 'גרפי', 'הדפס'], scale: 'bold' },
+];
+
+const REFLECTIVE_OR_TRIM_TERMS = [
+  'reflective', 'hi-vis', 'high-vis', 'high visibility', 'piping', 'side stripe', 'side-stripe',
+  'פסים זוהרים', 'פס זוהר', 'מחזיר אור', 'מחזירי אור', 'פס צד', 'פסי צד',
+];
+
+const LOGO_OR_WORDMARK_TERMS = [
+  'logo', 'wordmark', 'embroidered', 'embroidery', 'כיתוב', 'רקמה', 'לוגו',
+];
+
+const NEGATED_PATTERN_TERMS = [
+  'no stripes', 'without stripes', 'unstriped', 'non-striped', 'ללא פסים', 'בלי פסים', 'ללא הדפס', 'בלי הדפס',
+];
+
+const KNIT_SURFACE_TERMS = [
+  'ribbed', 'rib knit', 'rib-knit', 'cable', 'waffle', 'quilted', 'corduroy', 'ריב', 'סריג',
+];
+
+const GEOMETRIC_PRINT_TERMS = [
+  'geometric', 'argyle', 'chevron', 'aztec', 'optical', 'houndstooth', 'herringbone', 'גיאומטרי', 'אופטי', 'מעוינים',
+];
+
+const OPEN_FRONT_OUTERWEAR_TERMS = [
+  'blazer', 'sport coat', 'sportcoat', 'suit jacket', 'cardigan', 'vest', 'waistcoat',
+  'gilet', 'bolero', 'shrug', 'overshirt', 'shacket', 'open', 'kimono',
+  'בלייזר', 'קרדיגן', 'ווסט', 'וסט', 'עליונית פתוחה', 'פתוח',
 ];
 
 const CARIBBEAN_CAMO_BAN = ['barbados', 'jamaica', 'trinidad', 'tobago', 'antigua', 'barbuda', 'st lucia', 'saint lucia', 'grenada', 'dominica', 'bahamas'];
@@ -226,14 +258,55 @@ function extractPrimaryColor(item) {
   return '';
 }
 
+function isClosedUpperOuterwear(item) {
+  if (!item || typeof item !== 'object') return false;
+  const text = getItemText(item);
+  if (hasAny(text, OPEN_FRONT_OUTERWEAR_TERMS)) return false;
+  return [
+    'hoodie', 'sweatshirt', 'sweater', 'pullover', 'jumper', 'raincoat', 'rain jacket',
+    'parka', 'anorak', 'windbreaker', 'windcoat', 'puffer', 'coat', 'jacket',
+    'קפוצ\'ון', 'סווטשירט', 'סוודר', 'מעיל גשם', 'מעיל רוח', 'פארקה', 'מעיל',
+  ].some((w) => text.includes(w));
+}
+
 function extractPatternScale(item) {
   const src = item?.rawItem && typeof item.rawItem === 'object' ? { ...item.rawItem, ...item } : item;
+  const role = src?._role || normalizeOutfitRole(src);
+  if (!['top', 'outerwear', 'bottom', 'dress'].includes(role)) return null;
+
   const pat = String(src?.pattern || '').trim().toLowerCase();
-  const text = getItemText(src);
-  let probe = pat && !SOLID_PATTERNS.has(pat) ? pat : '';
+  const fullText = getItemText(src);
+  const titleText = [src?.title, src?.name, src?.sub_category, src?.item_type]
+    .filter(Boolean)
+    .map((v) => String(v).toLowerCase().trim())
+    .join(' ');
+
+  // Explicit solid or knit-surface pattern tags never trigger print-scale clashes
+  if (pat && SOLID_PATTERNS.has(pat)) return null;
+
+  // Functional reflective safety strips / side piping on rainwear or workwear are not fashion stripes
+  if (REFLECTIVE_OR_TRIM_TERMS.some((w) => fullText.includes(w)) && (!pat || pat.includes('strip') || pat.includes('פסים'))) {
+    return null;
+  }
+
+  // Ribbed knit items mis-tagged as 'geometric' by vision without any geometric print keyword
+  if (pat === 'geometric' && KNIT_SURFACE_TERMS.some((w) => titleText.includes(w)) && !GEOMETRIC_PRINT_TERMS.some((w) => titleText.includes(w))) {
+    return null;
+  }
+
+  let probe = pat;
   if (!probe) {
+    if (NEGATED_PATTERN_TERMS.some((w) => titleText.includes(w) || fullText.includes(w))) {
+      return null;
+    }
+    if (LOGO_OR_WORDMARK_TERMS.some((w) => titleText.includes(w))) {
+      const hasTrueAllOver = PATTERN_SCALES.some((grp) =>
+        grp.terms.some((kw) => !['graphic', 'printed', 'גרפי', 'הדפס'].includes(kw) && hasTerm(titleText, kw))
+      );
+      if (!hasTrueAllOver) return null;
+    }
     for (const grp of PATTERN_SCALES) {
-      const hit = grp.terms.find((kw) => hasTerm(text, kw));
+      const hit = grp.terms.find((kw) => hasTerm(titleText, kw));
       if (hit) {
         probe = hit;
         break;
@@ -241,10 +314,16 @@ function extractPatternScale(item) {
     }
   }
   if (!probe || SOLID_PATTERNS.has(probe)) return null;
+  if (
+    ['printed', 'print', 'הדפס'].includes(probe) &&
+    LOGO_OR_WORDMARK_TERMS.some((w) => titleText.includes(w))
+  ) {
+    return null;
+  }
   for (const grp of PATTERN_SCALES) {
     if (grp.terms.some((kw) => probe.includes(kw))) return grp.scale;
   }
-  return 'medium';
+  return null;
 }
 
 function normalizeInputItems(itemsOrSlots) {
@@ -479,24 +558,45 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
     }
   }
 
-  // 3. Pattern Scale Clashes
-  if (tops.length > 0 && (outerCandidates.length > 0 || bottomsList.length > 0)) {
-    const topScale = extractPatternScale(tops[0]);
-    const neighbor = outerCandidates[0] || bottomsList[0];
-    const neighborScale = extractPatternScale(neighbor);
-    if (topScale && neighborScale && ((topScale === 'bold' && neighborScale === 'bold') || (topScale === 'medium' && neighborScale === 'medium'))) {
-      issues.push({
-        code: 'pattern_clash',
-        severity: 'high',
-        rule_id: 'rule_texture_pattern_scale_variation',
-        title: 'Same-Scale Pattern Clash',
-        message: `Adjacent ${neighbor._role || 'garment'} and top share competing ${topScale}-scale patterns.`,
-        action: 'Swap one patterned garment for a solid neutral or a distinctly smaller/larger pattern scale.',
-        affected_roles: ['top', neighbor._role || 'bottom'],
-        affected_item_ids: [getItemId(tops[0]), getItemId(neighbor)].filter(Boolean),
-        suggested_replacement_criteria: { role: outerCandidates[0] ? 'outerwear' : 'top' },
-      });
-      score -= 18;
+  // 3. Pattern Scale Clashes (only simultaneously visible adjacent core garments)
+  if (tops.length > 0 || outerCandidates.length > 0) {
+    const outermostUpper = outerCandidates.length > 0 ? outerCandidates[outerCandidates.length - 1] : null;
+    const anyClosedOuter = outerCandidates.some((ow) => isClosedUpperOuterwear(ow));
+    const adjacentPairs = [];
+
+    if (outermostUpper && tops.length > 0 && !anyClosedOuter) {
+      adjacentPairs.push([tops[0], outermostUpper]);
+    }
+    if (bottomsList.length > 0) {
+      const visibleTorso = anyClosedOuter && outermostUpper ? outermostUpper : (tops[0] || outermostUpper);
+      if (visibleTorso) {
+        adjacentPairs.push([visibleTorso, bottomsList[0]]);
+      }
+      if (!anyClosedOuter && outermostUpper && tops.length > 0) {
+        adjacentPairs.push([outermostUpper, bottomsList[0]]);
+      }
+    }
+
+    for (const [pieceA, pieceB] of adjacentPairs) {
+      const scaleA = extractPatternScale(pieceA);
+      const scaleB = extractPatternScale(pieceB);
+      if (scaleA && scaleB && ((scaleA === 'bold' && scaleB === 'bold') || (scaleA === 'medium' && scaleB === 'medium'))) {
+        const roleA = pieceA._role || 'top';
+        const roleB = pieceB._role || 'bottom';
+        issues.push({
+          code: 'pattern_clash',
+          severity: 'high',
+          rule_id: 'rule_texture_pattern_scale_variation',
+          title: 'Same-Scale Pattern Clash',
+          message: `Adjacent ${roleB} and ${roleA} share competing ${scaleA}-scale patterns.`,
+          action: 'Swap one patterned garment for a solid neutral or a distinctly smaller/larger pattern scale.',
+          affected_roles: [roleA, roleB],
+          affected_item_ids: [getItemId(pieceA), getItemId(pieceB)].filter(Boolean),
+          suggested_replacement_criteria: { role: roleB === 'outerwear' ? 'outerwear' : roleA },
+        });
+        score -= 18;
+        break;
+      }
     }
   }
 

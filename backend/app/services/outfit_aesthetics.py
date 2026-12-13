@@ -108,12 +108,36 @@ _SATURATED_COLORS = (
     "أحمر", "أخضر", "أزرق", "أصفر", "برتقالي", "بنفسجي", "وردي",
 )
 _SOLID_PATTERNS = frozenset({
-    "", "solid", "plain", "none", "monochrome", "solid color", "חלק", "אחיד", "سادة",
+    "", "solid", "plain", "none", "monochrome", "solid color",
+    "textured", "ribbed", "rib knit", "rib-knit", "knit", "cable", "cable knit", "cable-knit",
+    "waffle", "quilted", "corduroy", "heathered", "marled", "melange", "fleece",
+    "חלק", "אחיד", "ריב", "סריג", "קורדרוי", "פליז", "מתופר", "سادة",
 })
 _PATTERN_SCALE_MAP: tuple[tuple[tuple[str, ...], str], ...] = (
     (("pinstripe", "micro", "thin stripe", "pin dot", "herringbone", "houndstooth", "subtle"), "small"),
-    (("stripe", "striped", "check", "checked", "gingham", "polka", "dot", "פסים", "משבצות", "נקודות"), "medium"),
-    (("plaid", "tartan", "floral", "leopard", "animal", "camo", "camouflage", "graphic", "tie-dye", "paisley", "פרחוני", "מנומר", "הסוואה", "גרפי"), "bold"),
+    (("stripe", "striped", "check", "checked", "gingham", "polka", "dot", "geometric", "argyle", "chevron", "פסים", "משבצות", "נקודות", "גיאומטרי"), "medium"),
+    (("plaid", "tartan", "floral", "leopard", "animal", "camo", "camouflage", "graphic", "printed", "tie-dye", "paisley", "abstract", "optical", "פרחוני", "מנומר", "הסוואה", "גרפי", "הדפס"), "bold"),
+)
+_REFLECTIVE_OR_TRIM_TERMS = (
+    "reflective", "hi-vis", "high-vis", "high visibility", "piping", "side stripe", "side-stripe",
+    "פסים זוהרים", "פס זוהר", "מחזיר אור", "מחזירי אור", "פס צד", "פסי צד",
+)
+_LOGO_OR_WORDMARK_TERMS = (
+    "logo", "wordmark", "embroidered", "embroidery", "כיתוב", "רקמה", "לוגו",
+)
+_NEGATED_PATTERN_TERMS = (
+    "no stripes", "without stripes", "unstriped", "non-striped", "ללא פסים", "בלי פסים", "ללא הדפס", "בלי הדפס",
+)
+_KNIT_SURFACE_TERMS = (
+    "ribbed", "rib knit", "rib-knit", "cable", "waffle", "quilted", "corduroy", "ריב", "סריג",
+)
+_GEOMETRIC_PRINT_TERMS = (
+    "geometric", "argyle", "chevron", "aztec", "optical", "houndstooth", "herringbone", "גיאומטרי", "אופטי", "מעוינים",
+)
+_OPEN_FRONT_OUTERWEAR_TERMS = (
+    "blazer", "sport coat", "sportcoat", "suit jacket", "cardigan", "vest", "waistcoat",
+    "gilet", "bolero", "shrug", "overshirt", "shacket", "open", "kimono",
+    "בלייזר", "קרדיגן", "ווסט", "וסט", "עליונית פתוחה", "פתוח",
 )
 
 _HIGH_FORMALITY_SLOTS = ("oxford", "balmoral", "wholecut", "pump", "heels", "stiletto", "tuxedo", "tailcoat", "gown", "suit", "blazer", "pantsuit", "skirt suit", "חליפה", "עקבים", "שמלת ערב")
@@ -269,24 +293,72 @@ def _extract_primary_color(item: dict[str, Any]) -> str:
     return ""
 
 
-def _extract_pattern_info(item: dict[str, Any]) -> tuple[str, str | None]:
-    pat = str(item.get("pattern") or "").strip().lower()
+def _is_closed_upper_outerwear(item: dict[str, Any]) -> bool:
+    if not isinstance(item, dict):
+        return False
     text = _item_text(item)
-    probe = pat if pat and pat not in _SOLID_PATTERNS else ""
+    if _has_any(text, _OPEN_FRONT_OUTERWEAR_TERMS):
+        return False
+    return any(
+        w in text
+        for w in (
+            "hoodie", "sweatshirt", "sweater", "pullover", "jumper", "raincoat", "rain jacket",
+            "parka", "anorak", "windbreaker", "windcoat", "puffer", "coat", "jacket",
+            "קפוצ'ון", "סווטשירט", "סוודר", "מעיל גשם", "מעיל רוח", "פארקה", "מעיל",
+        )
+    )
+
+
+def _extract_pattern_info(item: dict[str, Any]) -> tuple[str, str | None]:
+    role = _norm_role(item)
+    if role not in ("top", "outerwear", "bottom", "dress"):
+        return "solid", None
+
+    pat = str(item.get("pattern") or "").strip().lower()
+    full_text = _item_text(item)
+    title_text = " ".join(
+        str(item.get(k) or "").lower().strip()
+        for k in ("title", "name", "sub_category", "item_type")
+        if item.get(k)
+    )
+
+    if pat and pat in _SOLID_PATTERNS:
+        return "solid", None
+
+    if any(w in full_text for w in _REFLECTIVE_OR_TRIM_TERMS) and (not pat or "strip" in pat or "פסים" in pat):
+        return "solid", None
+
+    if pat == "geometric" and any(w in title_text for w in _KNIT_SURFACE_TERMS) and not any(w in title_text for w in _GEOMETRIC_PRINT_TERMS):
+        return "solid", None
+
+    probe = pat
     if not probe:
+        if any(w in title_text or w in full_text for w in _NEGATED_PATTERN_TERMS):
+            return "solid", None
+        if any(w in title_text for w in _LOGO_OR_WORDMARK_TERMS):
+            has_true_all_over = any(
+                _has_any(title_text, (kw,))
+                for kws, _sc in _PATTERN_SCALE_MAP
+                for kw in kws
+                if kw not in ("graphic", "printed", "גרפי", "הדפס")
+            )
+            if not has_true_all_over:
+                return "solid", None
         for kws, _scale in _PATTERN_SCALE_MAP:
             for kw in kws:
-                if _has_any(text, (kw,)):
+                if _has_any(title_text, (kw,)):
                     probe = kw
                     break
             if probe:
                 break
     if not probe or probe in _SOLID_PATTERNS:
         return "solid", None
+    if probe in ("printed", "print", "הדפס") and any(w in title_text for w in _LOGO_OR_WORDMARK_TERMS):
+        return "solid", None
     for kws, scale in _PATTERN_SCALE_MAP:
         if any(kw in probe for kw in kws):
             return probe, scale
-    return probe, "medium"
+    return "solid", None
 
 
 def _resolve_location_text(user_profile: dict[str, Any], location: str | None) -> str:
@@ -727,10 +799,22 @@ def evaluate_outfit_aesthetics(
                 score -= 10
 
     # ------------------------------------------------------------------
-    # 3. Pattern-Scale Clash
+    # 3. Pattern-Scale Clash (only simultaneously visible core garments)
     # ------------------------------------------------------------------
+    any_closed_outer = any(_is_closed_upper_outerwear(ow) for ow in outer_candidates)
+    outermost_upper = outer_candidates[-1] if outer_candidates else None
+    visible_core_items: list[dict[str, Any]] = []
+    if any_closed_outer and outermost_upper is not None:
+        visible_core_items.append(outermost_upper)
+    else:
+        visible_core_items.extend(tops[:1])
+        visible_core_items.extend(dresses[:1])
+        if outermost_upper is not None:
+            visible_core_items.append(outermost_upper)
+    visible_core_items.extend(bottoms_list[:1])
+
     patterned_items: list[tuple[dict[str, Any], str, str]] = []
-    for it in items:
+    for it in visible_core_items:
         pat, scale = _extract_pattern_info(it)
         if pat != "solid" and scale:
             patterned_items.append((it, pat, scale))
@@ -754,7 +838,7 @@ def evaluate_outfit_aesthetics(
                     replacement_role=p_roles[-1],
                 )
             )
-            score -= 18
+            score -= 18 + 4 * max(0, len(patterned_items) - 2)
 
     # ------------------------------------------------------------------
     # 4. Silhouette Double-Volume & Body-Shape Cut Suitability
