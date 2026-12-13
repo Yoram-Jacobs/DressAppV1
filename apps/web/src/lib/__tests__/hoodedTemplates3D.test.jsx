@@ -199,34 +199,80 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     }
   });
 
-  test('retractCoveredAvatarSkin retracts hair crown, sides, and occiput under hasHoodOn without deforming non-hair skin', () => {
-    const hairGeo = new THREE.BufferGeometry();
-    hairGeo.setAttribute(
+  test('retractCoveredAvatarSkin preserves base hair above skull skin under hasHoodOn while soft-compressing excess hair without deforming non-hair skin', () => {
+    // 1. Male base hair stays strictly above/outside skull skin (yMax=1.7816, minZ=-0.0546)
+    const maleBaseGeo = new THREE.BufferGeometry();
+    maleBaseGeo.setAttribute(
       'position',
       new THREE.BufferAttribute(
         new Float32Array([
-          0.0, 1.80, 0.042,
-          0.09, 1.66, 0.05,
-          0.0, 1.66, -0.05,
-          0.0, 1.74, 0.095,
-          0.055, 1.72, 0.085,
+          0.0, 1.796, 0.042,   // base crown
+          0.080, 1.70, 0.05,   // base side
+          0.0, 1.70, -0.059,   // base rear occiput
+          0.0, 1.74, 0.095,    // front forehead hairline
+          0.055, 1.72, 0.085,  // front temple hairline
         ]),
         3
       )
     );
-    retractCoveredAvatarSkin(hairGeo, { hasHoodOn: true }, true, 'MBLab_hair', 'hair_brown');
-    const hp = hairGeo.attributes.position.array;
-    expect(hp[1]).toBeLessThan(1.80);
-    expect(hp[3]).toBeCloseTo(0.09 * 0.76, 4);
-    expect(hp[8]).toBeGreaterThan(-0.05);
-    // Front forehead & temple hairline stay untouched so avatar never looks bald
-    expect(hp[9]).toBeCloseTo(0.0, 5);
-    expect(hp[10]).toBeCloseTo(1.74, 5);
-    expect(hp[11]).toBeCloseTo(0.095, 5);
-    expect(hp[12]).toBeCloseTo(0.055, 5);
-    expect(hp[13]).toBeCloseTo(1.72, 5);
-    expect(hp[14]).toBeCloseTo(0.085, 5);
+    retractCoveredAvatarSkin(maleBaseGeo, { hasHoodOn: true }, true, 'MBLab_hair', 'hair_brown');
+    const mb = maleBaseGeo.attributes.position.array;
+    expect(mb[1]).toBeCloseTo(1.796, 5);
+    expect(mb[3]).toBeCloseTo(0.080, 5);
+    expect(mb[8]).toBeCloseTo(-0.059, 5);
+    expect(mb[9]).toBeCloseTo(0.0, 5);
+    expect(mb[10]).toBeCloseTo(1.74, 5);
+    expect(mb[11]).toBeCloseTo(0.095, 5);
+    expect(mb[12]).toBeCloseTo(0.055, 5);
+    expect(mb[13]).toBeCloseTo(1.72, 5);
+    expect(mb[14]).toBeCloseTo(0.085, 5);
 
+    // 2. Male excess morphed hair soft-compresses cleanly inside hood without entering skull
+    const maleExcessGeo = new THREE.BufferGeometry();
+    maleExcessGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Float32Array([
+          0.0, 1.82, 0.042,   // excess crown
+          0.10, 1.66, 0.05,   // wide side
+          0.0, 1.66, -0.09,   // deep occiput
+        ]),
+        3
+      )
+    );
+    retractCoveredAvatarSkin(maleExcessGeo, { hasHoodOn: true }, true, 'MBLab_hair', 'hair_brown');
+    const me = maleExcessGeo.attributes.position.array;
+    expect(me[1]).toBeLessThan(1.82);
+    expect(me[1]).toBeGreaterThanOrEqual(1.797);
+    expect(me[3]).toBeLessThan(0.10);
+    expect(me[3]).toBeGreaterThanOrEqual(0.085);
+    expect(me[8]).toBeGreaterThan(-0.09);
+    expect(me[8]).toBeLessThanOrEqual(-0.064);
+
+    // 3. Female base hair stays above skull (yMax=1.6811, minZ=-0.0524) while excess crown/lower nape compress
+    const femaleGeo = new THREE.BufferGeometry();
+    femaleGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(
+        new Float32Array([
+          0.0, 1.690, 0.042,  // female base crown
+          0.0, 1.60, -0.067,  // female base rear occiput
+          0.0, 1.71, 0.042,   // female excess crown
+          0.0, 1.45, -0.070,  // female lower-nape long hair
+        ]),
+        3
+      )
+    );
+    retractCoveredAvatarSkin(femaleGeo, { hasHoodOn: true }, false, 'MBLab_hair', 'hair_brown');
+    const fe = femaleGeo.attributes.position.array;
+    expect(fe[1]).toBeCloseTo(1.690, 5);
+    expect(fe[5]).toBeCloseTo(-0.067, 5);
+    expect(fe[7]).toBeLessThan(1.71);
+    expect(fe[7]).toBeGreaterThanOrEqual(1.691);
+    expect(fe[11]).toBeGreaterThan(-0.070);
+    expect(fe[11]).toBeLessThan(-0.040);
+
+    // 4. Non-hair skin stays 100% untouched
     const skinGeo = new THREE.BufferGeometry();
     skinGeo.setAttribute(
       'position',

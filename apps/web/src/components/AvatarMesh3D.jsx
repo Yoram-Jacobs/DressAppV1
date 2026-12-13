@@ -91,25 +91,24 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
       continue;
     }
 
-    // 0b. Hood-On hair retraction: preserve visible front forehead/temple hairline inside the
-    // hood opening while gently tucking only high crown, wide outer sides, and rear occiput
-    // hair so hair never pokes through the hood fabric without making the avatar bald.
+    // 0b. Hood-On hair retraction: never push hair inside the skull skin (which causes a
+    // crown/occiput bald spot). Base short/medium hair sits safely inside the raised hood,
+    // so only soft-compress excess height/width/depth strictly beyond the skull+hair envelope.
     if (hasHoodOn && isHairMesh) {
-      const crownTopY = isMale ? 1.772 : 1.672;
-      const occiputMaxZ = isMale ? 0.018 : 0.038;
-      const sideMaxX = 0.082;
-      const skullCy = isMale ? 1.69 : 1.59;
-      const isFrontHairline = z >= occiputMaxZ && y <= crownTopY && absX <= sideMaxX;
-      if (!isFrontHairline) {
-        if (absX > sideMaxX) {
-          arr[idx] = x * 0.76;
-        }
-        if (y > crownTopY) {
-          arr[idx + 1] = skullCy + (y - skullCy) * 0.74;
-        }
-        if (z < occiputMaxZ) {
-          arr[idx + 2] = 0.042 + (z - 0.042) * 0.76;
-        }
+      const crownCeilY = isMale ? 1.797 : 1.691;
+      const sideMaxX = 0.085;
+      const napeY = isMale ? 1.56 : 1.50;
+      const napeT = Math.max(0, Math.min(1, (napeY - y) / 0.06));
+      const occiputMinZ = isMale ? -0.064 : (-0.068 + napeT * 0.014);
+      if (absX > sideMaxX) {
+        const signX = x < 0 ? -1 : 1;
+        arr[idx] = signX * (sideMaxX + (absX - sideMaxX) * 0.30);
+      }
+      if (y > crownCeilY) {
+        arr[idx + 1] = crownCeilY + (y - crownCeilY) * 0.30;
+      }
+      if (z < occiputMinZ) {
+        arr[idx + 2] = occiputMinZ + (z - occiputMinZ) * 0.30;
       }
       continue;
     }
