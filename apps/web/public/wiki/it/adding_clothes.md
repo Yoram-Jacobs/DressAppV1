@@ -1,33 +1,49 @@
-# Aggiungere Vestiti (Adding Clothes)
+# Aggiungere vestiti al tuo armadio
+
+Aggiungi i tuoi vestiti a DressApp in pochi secondi, che tu fotografi un singolo capo, un outfit completo che indossi o più pezzi insieme nel tuo armadio.
 
 ## Panoramica
-Il motore **Aggiungi Vestiti** di DressApp utilizza tre pipeline intelligenti che si adattano automaticamente alla tua foto:
-1. **Ritaglio Capo Singolo (`single`)**: Rimozione rapida dello sfondo per un singolo capo non indossato (non consuma crediti di ricostruzione).
-2. **Scomposizione Outfit Indossato (`worn`)**: Separa ogni capo da una foto a figura intera e ricostruisce ciascuno in uno scatto da studio Nano Banana.
-3. **Caricamento di Gruppi di Capi (`mass`) — Digitalizzazione Massiva Rivoluzionaria *(Piani Manager e Professional, o Piano Free con 15+ Crediti di Ricostruzione IA)***: Identifica e ricostruisce decine di capi da una singola foto — capi appesi nell'armadio o su grucce, una scarpiera, una pila di camicie o vestiti stesi sul letto.
+Puoi aggiungere capi scattando foto con la fotocamera, caricando immagini salvate dalla galleria, scansionando tag QR dei prodotti UE oppure importando link e ricevute di negozi online. DressApp pulisce lo sfondo e compila i dettagli per te.
 
-## Cosa Può Identificare il Caricamento di Gruppi (Cluster)
-Non serve stendere ogni capo sul letto! Questa funzione rivoluzionaria ti permette di fotografare i vestiti direttamente nel tuo armadio fisico, usare meno foto e digitalizzare il guardaroba in pochissimo tempo:
-- **Capi appesi nell'armadio o su grucce** (camicie, giacche, cappotti, abiti, pantaloni).
-- **Una scarpiera o scaffale di scarpe** (ogni paio viene catalogato come calzatura separata).
-- **Una pila di camicie, maglioni o pantaloni piegati**.
-- **Più capi disposti su un letto, un tavolo o sul pavimento**.
+## Istruzioni passo dopo passo
 
-> **Requisito per il Piano Free (15+ Crediti di Ricostruzione IA):** Il caricamento di gruppi di capi (`mass`) utilizza la ricostruzione AI Nano Banana. Poiché una sola foto di gruppo può contenere molti capi, gli utenti Free necessitano di **15 o più crediti di ricostruzione IA** (acquistabili tramite pacchetti crediti nella pagina Prezzi) per utilizzare il caricamento di gruppi. Se un utente Free ha meno di 15 crediti, DressApp mostra un avviso suggerendo di **Saltare l'Immagine**, **Acquistare un Pacchetto Crediti IA** o **Effettuare l'Upgrade del Piano**.
+1. **Apri la schermata Aggiungi capo**:
+   - Tocca il pulsante **Aggiungi capo** nella barra di navigazione principale.
 
-## Limitazioni del Caricamento di Gruppi di Capi
-Quando usi il caricamento di gruppi per digitalizzare rapidamente il tuo guardaroba, tieni presenti queste 5 limitazioni:
-1. **Ottimo per tinte unite e motivi semplici:** Funziona benissimo per tinte unite o motivi scozzesi (plaid) e a righe molto semplici, ma non può analizzare stampe nascoste e dettagli fini.
-2. **Condizione attuale del capo:** L'immagine da studio ricostruita raramente riflette le condizioni fisiche attuali del capo (pieghe, usura o piccole macchie).
-3. **Potrebbe saltare alcuni capi:** I capi fortemente sovrapposti o nascosti nella pila/armadio potrebbero essere ignorati.
-4. **Possibili allucinazioni di motivi e colori:** Quando ricostruisce parti nascoste, l'AI può talvolta inventare motivi o tonalità di colore.
-5. **Consuma crediti di ricostruzione:** Ogni capo ricostruito consuma 1 credito di ricostruzione AI dalla tua quota mensile o dal tuo portafoglio.
+2. **Scatta o carica foto**:
+   - Tocca **Scatta foto** per usare la fotocamera, oppure **Carica foto** per scegliere una o più immagini dal dispositivo.
+   - DressApp gestisce automaticamente tre tipi di foto:
+     - **Un singolo capo** steso in piano su un letto, un tavolo o una gruccia.
+     - **Un outfit completo indossato da una persona**, che DressApp separa in schede per ogni strato (**Strato base**, **Strato intermedio**, **Strato esterno / Guscio**), parte inferiore, calzature e accessori.
+     - **Foto armadio multi-capo (piani Manager e Professional, o account Free con 15+ crediti foto)**: fotografa i vestiti direttamente nell'armadio per aggiungere più capi con meno scatti, tra cui:
+       - Capi appesi nell'armadio o su grucce
+       - Una scarpiera
+       - Una pila di maglie o vestiti piegati
+       - Più articoli raggruppati insieme
 
-## Istruzioni Passo-Passo
-1. Tocca il pulsante **+ (Aggiungi Capo)** nella barra di navigazione inferiore.
-2. Scatta o seleziona le tue foto (capo singolo, outfit indossato o foto di gruppo dell'armadio/scarpiera — fino a 10 foto).
-3. Tocca **Avvia Analisi**.
-4. Rivedi i capi estratti e ricostruiti, modifica eventuali tag e tocca **Salva nell'Armadio**.
+3. **Come sbloccano gli account Free le foto armadio multi-capo (15+ crediti foto)**:
+   - Le foto armadio multi-capo possono elaborare fino a 15 capi da un solo scatto e consumano crediti foto per ciascun articolo.
+   - Gli account Free iniziano con **5 crediti foto bonus una tantum** per provare i ritocchi foto e i nuovi scatti su singolo capo. Poiché una sola foto dell'armadio può contenere fino a 15 capi, 5 crediti si esaurirebbero a metà elaborazione.
+   - Gli utenti Free con qualsiasi saldo di crediti foto (> 0) possono usare **Modifica foto** sui singoli capi in qualsiasi momento.
+   - Acquista un **pacchetto crediti** (10, 50 o 100 crediti) nella pagina Prezzi per sbloccare le foto armadio multi-capo non appena raggiungi **15 o più crediti foto**, oppure passa a **Manager** o **Professional** (che includono 100 crediti foto mensili).
+   - Se un account Free con meno di 15 crediti foto carica una foto armadio multi-capo, DressApp ti invita a **saltare l'immagine, acquistare un pacchetto crediti o aggiornare il piano**.
 
-## Classificazione a 3 Strati
-L'IA assegna automaticamente ogni capo superiore a **Strato base** (camicie, t-shirt), **Strato intermedio** (maglioni, felpe con cappuccio, cardigan, gilet) e **Strato esterno / Guscio** (giacche, cappotti, blazer, impermeabili).
+4. **Rimozione automatica dello sfondo ed etichettatura automatica**:
+   - DressApp rimuove lo sfondo da ogni capo e compila **Categoria**, **Sottocategoria** (distinguendo felpe e felpe con cappuccio dalle T-shirt), **Colori**, **Fantasia**, **Materiale**, **Stagione** e **Occasione**.
+   - Riconosce inoltre oltre 60 abiti **tradizionali e culturali** di tutto il mondo.
+   - I capi superiori e i capospalla vengono organizzati in **Strato base** (camicie, t-shirt), **Strato intermedio** (maglioni, felpe con cappuccio, cardigan, gilet) e **Strato esterno / Guscio** (giacche, cappotti, blazer, impermeabili).
+
+5. **Controlla e salva**:
+   - Verifica i dettagli rilevati, modifica ciò che preferisci e tocca **Salva** per aggiungere i capi al tuo armadio.
+
+## Foto armadio multi-capo: limiti da tenere a mente
+Fotografare grucce, scarpiere o pile è rapido, ma presenta cinque limiti:
+1. **Ideale per tinte unite e fantasie semplici**: funziona bene con tinte unite o quadri e righe semplici e non legge stampe minuscole o dettagli fini nascosti.
+2. **Condizioni del capo**: le immagini da studio ripristinate mostrano raramente i segni di usura reali o l'invecchiamento del tessuto.
+3. **Capi saltati**: i vestiti molto ravvicinati o sovrapposti possono essere trascurati.
+4. **Dettagli stimati**: i capi parzialmente nascosti possono ricevere colori o fantasie stimati.
+5. **Consuma crediti foto**: ogni capo ripristinato da una foto armadio multi-capo utilizza 1 credito foto.
+
+## Consigli utili
+- Scatta le foto in una stanza luminosa su uno sfondo uniforme e contrastante per ottenere i ritagli più puliti.
+- Usa foto singole in piano per capi con fantasie elaborate, ricami delicati o pezzi di cui vuoi mostrare le esatte condizioni.

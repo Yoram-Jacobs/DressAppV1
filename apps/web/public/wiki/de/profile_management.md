@@ -1,38 +1,38 @@
 # Ihr Profil verwalten
 
-Auf Ihrer **Profil**-Seite können Sie individuell anpassen, wie DressApp Ihre Körperform berücksichtigt, Ihren Stil trifft und mit Ihnen kommuniziert.
+Auf Ihrer **Profil**-Seite legen Sie Ihre Maße, Stilvorlieben, Ihren Avatar und Ihre Benachrichtigungen fest, damit DressApp optimal zu Ihnen passt.
 
 ## Profilbereiche
 
-1. **Fotos & Persönlicher 3D-Avatar**:
-   - Passen Sie Ihren realistischen, **dynamischen 3D-Avatar** an, der in Echtzeit auf Ihre Körpermaße und 8 natürliche Hauttöne reagiert, oder laden Sie ein Ganzkörperfoto für persönliche Foto-Anproben hoch. DressApp richtet jedes Kleidungsstück und Accessoire automatisch an Ihren Schulter-, Brust-, Taillen-, Hüft-, Arm-, Bein- und Fußpunkten aus.
-   - Schalten Sie das **Punktwolken-Passformnetz (Point-Cloud Fit Mesh)** auf der Avatar-Bühne ein, um Ihre anatomischen Referenzpunkte in Echtzeit zu prüfen.
+1. **Fotos & 3D-Avatar**:
+   - Passen Sie Ihren **3D-Avatar** an, der anhand Ihrer Körpermaße und 8 natürlicher Hautton-Optionen aktualisiert wird, oder laden Sie ein Ganzkörperfoto für persönliche Foto-Anproben hoch. DressApp richtet Kleidung und Accessoires an Schultern, Brust, Taille, Hüfte, Armen, Beinen und Füßen aus.
+   - Aktivieren Sie das **Punktwolken-Passformnetz** auf Ihrer Avatar-Bühne, um zu prüfen, wie Kleidungsstücke an Ihren Maßen sitzen.
 
-2. **Stilpräferenzen**:
-   - Wählen Sie Ihre bevorzugten Stilrichtungen, Lieblingsfarben, Kleidungsstücke, die Sie vermeiden möchten, sowie Ihren Bedeckungsgrad (Lässig, Moderat oder Konservativ). Ihr KI-Stylist berücksichtigt diese Angaben bei jedem Outfit-Vorschlag.
+2. **Stilvorlieben**:
+   - Wählen Sie Ihre bevorzugten Stile, Lieblingsfarben, Kleidungsstücke, die Sie meiden, sowie Ihr Bedeckungsniveau (Lässig, Moderat oder Konservativ). Ihr Stylist beachtet diese Vorgaben bei jedem Outfit-Vorschlag.
 
-3. **Persönliche Daten & Kontakt**:
-   - Speichern Sie Ihren Namen, Ihre E-Mail-Adresse, Ihr Geburtsdatum, Ihre Telefonnummer für Benachrichtigungen sowie Ihre Wohnadresse mit automatischer Straßen- und Stadtsuche.
-   - Wenn Sie sich mit Google anmelden, können Sie Ihre Basis-Kontaktdaten mit einem Klick ausfüllen.
+3. **Persönliche Daten & Kontaktdaten**:
+   - Speichern Sie Ihren Namen, Ihre E-Mail-Adresse, Ihr Geburtsdatum, Ihre Telefonnummer für Benachrichtigungen und Ihre Wohnadresse mit automatischer Straßen- und Stadtsuche.
+   - Wenn Sie sich mit Google anmelden, können Sie Ihre grundlegenden Kontaktdaten mit einem Klick übernehmen.
 
 4. **Körpermaße & Größen**:
-   - Geben Sie nur vier Grundmaße ein — **Größe**, **Gewicht**, **Taille** und **Fußlänge** — und DressApp berechnet automatisch Ihre übrigen Körpermaße (**Schultern**, **Brust**, **Hüfte**, **Ärmellänge**, **Innenbeinlänge** und **Außenbeinlänge**), um Ihren 3D-Avatar dynamisch zu skalieren und passende Größen zu empfehlen.
-   - Sie können jedes Maß jederzeit auch manuell feinjustieren.
+   - Geben Sie vier Maße ein (**Körpergröße**, **Gewicht**, **Taillenumfang** und **Fußlänge**), und DressApp schätzt Ihre übrigen Proportionen (**Schultern**, **Brust**, **Hüfte**, **Ärmellänge**, **Innenbeinlänge** und **Außenbeinlänge**), um Konfektionsgrößen zu empfehlen und Ihren 3D-Avatar zu skalieren.
+   - Sie können jedes Maß jederzeit manuell anpassen.
 
 5. **Lebensstil & Beruf**:
-   - Teilen Sie Ihren Tagesablauf und Beruf mit, damit Outfit-Empfehlungen und **Trend Scout**-Artikel zu Ihrem Alltag passen.
+   - Teilen Sie Ihren Alltag und Ihren Beruf mit, damit Outfit-Ideen und **Trend-Scout**-Artikel zu Ihrem täglichen Leben passen.
 
 6. **Maßeinheiten**:
-   - Wechseln Sie jederzeit zwischen metrischen (**cm / kg**) und imperialen (**in / lb**) Einheiten.
+   - Wechseln Sie jederzeit zwischen metrisch (**cm / kg**) und imperial (**in / lb**).
 
-7. **Stylisten-Verzeichnis & Auszahlungen**:
-   - Professionelle Stylisten, Schneider und Designer können sich für das **Expertenverzeichnis** registrieren und eine PayPal-E-Mail-Adresse hinterlegen, um Einnahmen aus Marketplace-Verkäufen zu erhalten.
+7. **Experten-Verzeichnis & Auszahlungen**:
+   - Mode-Stylisten, Schneider und Designer können sich für das **Experten-Verzeichnis** registrieren und eine PayPal-E-Mail-Adresse für Marketplace-Auszahlungen hinterlegen.
 
-8. **Integriertes KI-Erlebnis**:
-   - Keine technische Einrichtung erforderlich. Kostenlose Konten nutzen das **lokale KI-Modell von DressApp**, während die Tarife **Manager** (10 $/Monat) und **Professional** (15 $/Monat) unser schnelleres **Spitzen-KI-Modell** mit automatischem lokalem Fallback freischalten.
+8. **Integrierter Dienst**:
+   - Es sind keine technischen Einstellungen oder persönlichen Schlüssel nötig. Jedes DressApp-Konto funktioniert sofort.
 
-9. **Abonnement & Kleiderschrank-Kapazität**:
-   - Sehen Sie Ihren aktuellen Tarif und Ihre Schrankbelegung ein oder kopieren Sie Ihren persönlichen Einladungslink, um **+10 kostenlose Kleiderplätze** für jeden eingeladenen Freund zu erhalten (bis zu 150 Teile im kostenlosen Tarif).
+9. **Abonnement & Kleiderschrank-Speicher**:
+   - Prüfen Sie Ihren aktuellen Tarif und Ihre Kleiderschrank-Nutzung oder kopieren Sie Ihren persönlichen Einladungslink, um **+10 kostenlose Artikelplätze** für jeden Freund zu erhalten, der sich anmeldet (bis zu 150 Artikel im Free-Tarif).
 
 10. **Sprache, Stimme & Standort**:
-    - Wählen Sie aus **13 unterstützten Sprachen**, bestimmen Sie die bevorzugte Stimme Ihres KI-Stylisten und aktivieren Sie den Standortzugriff für lokales Wetter und Angebote in Ihrer Nähe.
+    - Wählen Sie aus **13 unterstützten Sprachen**, legen Sie Ihre bevorzugte Stylist-Stimme fest und erlauben Sie den Standortzugriff für lokales Wetter und Angebote in Ihrer Nähe.

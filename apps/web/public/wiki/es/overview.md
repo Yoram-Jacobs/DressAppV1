@@ -1,15 +1,15 @@
 # ¿Qué es DressApp?
 
-Bienvenido a **DressApp**, tu armario digital inteligente y asistente de estilo personal. DressApp combina reconocimiento inteligente de fotos, un estilista de IA por voz y herramientas prácticas de planificación de armario para que vestirse cada día sea sencillo.
+Bienvenido a **DressApp**, tu armario digital y estilista personal. DressApp organiza tu ropa a partir de tus fotos, la combina con el clima local y tu calendario, y te ayuda a planificar atuendos cada día.
 
 ## Funciones principales
 
-- **Estilismo con IA y reconocimiento de fotos listos para usar**: Las cuentas gratuitas funcionan al instante con el **modelo de IA local de DressApp**, mientras que los planes **Manager** ($10/mes) y **Professional** ($15/mes) desbloquean nuestro **modelo de IA de vanguardia** más rápido (con respaldo automático al modelo local para que tus sesiones nunca se interrumpan).
-- **Digitalización sin esfuerzo y carga en grupo**: Fotografía una sola prenda o un conjunto completo que lleves puesto. Los usuarios del plan Gratis con **15 o más créditos de reconstrucción con IA** (disponibles mediante paquetes de créditos en Precios), así como los planes **Manager** y **Professional**, también pueden usar la **Carga en grupo de prendas** para fotografiar ropa colgada en tu armario o en perchas, un zapatero o una pila de camisas, digitalizando tu armario físico en muy poco tiempo y con menos fotos.
-- **Estilista de IA por voz**: Habla con naturalidad con tu estilista personal para recibir sugerencias de conjuntos adaptadas a tu armario, al clima local, a tus eventos del calendario y a tu gusto personal.
-- **Probador virtual y planificador de conjuntos**: Combina y superpón tu ropa sobre tu realista avatar dinámico en 3D (o tu propia foto de cuerpo entero) antes de vestirte.
-- **Asistente de maleta de viaje**: Genera listas de equipaje completas día por día adaptadas al clima de tu destino y al itinerario del viaje.
-- **Estadísticas del armario**: Controla el valor total de tu armario, el coste por uso, las prendas más usadas y la distribución de colores.
-- **Marketplace comunitario**: Compra, vende, alquila, intercambia o dona ropa de segunda mano y prueba cómo quedan los artículos del marketplace con tu propio armario antes de comprar.
-- **Trend Scout y estilistas profesionales**: Explora inspiración de moda diaria adaptada a tu armario o conecta con estilistas humanos certificados para consultas individuales.
-- **Onboarding personalizado en 60 segundos y cápsula inicial**: Calibra tu ADN de estilo y las medidas de tu avatar 3D/2D, y elige entre 48 básicos preclasificados de moda femenina y masculina (pantalones, faldas, vestidos, abayas, caftanes, jalabiyas, saris, thobes, kurtas y trajes sastre) para crear tu primer conjunto con IA adaptado al clima antes de iniciar sesión.
+- **Listo para usar desde el inicio**: Las cuentas Gratuitas, Manager ($10/mes) y Professional ($15/mes) funcionan de inmediato tras iniciar sesión, sin configuración técnica.
+- **Captura rápida de armario y fotos de varias prendas**: Fotografía una prenda individual o un atuendo completo que llevas puesto. En los planes **Manager** y **Professional**, o en cuentas **Gratuitas** con **15 o más créditos de foto**, también puedes fotografiar ropa colgada en tu armario, en una zapatera o en una pila doblada para agregar varias piezas en una sola toma.
+- **Estilista con voz**: Habla o escribe a tu estilista personal para recibir ideas de atuendos adaptadas a tu armario, el clima local, los eventos de tu calendario y tus preferencias de estilo.
+- **Prueba virtual y Planificador de Atuendos**: Combina y superpone tu ropa en capas sobre tu avatar 3D (o una foto de cuerpo completo) antes de vestirte.
+- **Planificador de Maleta para viajes**: Arma listas de equipaje día por día con tu armario según el clima y la agenda de tu destino.
+- **Estadísticas del Armario**: Lleva el control del valor de tu armario, costo por uso, prendas más usadas y balance de colores.
+- **Mercado Comunitario**: Compra, vende, renta, intercambia o dona ropa de segunda mano, y previsualiza cómo combinan los artículos del mercado con prendas que ya tienes.
+- **Trend Scout y Estilistas Certificados**: Explora feeds diarios de moda adaptados a tu armario o reserva sesiones individuales con estilistas verificados.
+- **Inicio rápido y Tour guiado**: Configura tus preferencias de estilo, medidas del avatar y prendas iniciales para ver tu primer atuendo antes de registrarte, y luego realiza el **Tour de inicio** de 4 pasos sobre captura de armario, atuendos por calendario, búsqueda y configuración de perfil.

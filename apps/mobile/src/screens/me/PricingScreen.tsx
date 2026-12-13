@@ -183,14 +183,13 @@ export function PricingScreen() {
           </Text>
           <Text style={[styles.planPrice, { color: colors.foreground }]}>$0</Text>
           <Text style={[styles.planDesc, { color: colors.mutedFg }]}>
-            {t('pricing.freeDesc', { defaultValue: 'Up to 100 garments, basic AI styling & closet management.' })}
+            {t('pricing.freeDesc', { defaultValue: 'Up to 100 garments, daily styling & closet management.' })}
           </Text>
           <View style={styles.featureList}>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>⏱️ 40–60s / photo (Standard AI)</Text>
-            <Text style={[styles.featureItem, { color: colors.mutedFg }]}>✕ No AI Photo Reshoots & Inpainting</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ 100 Closet items (expandable to 150 with invites)</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ 10 free daily AI styling operations</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Standard background cutout & tagger</Text>
+            <Text style={[styles.featureItem, { color: colors.mutedFg }]}>✕ No photo reshoots or touch-ups</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ 100 closet items (up to 150 with invites)</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ 10 free daily styling requests</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Background cleanup and auto-tagging</Text>
           </View>
         </View>
 
@@ -230,14 +229,13 @@ export function PricingScreen() {
               : t('pricing.managerMonthlyDesc', { defaultValue: '$10.00 billed monthly' })}
           </Text>
           <View style={styles.featureList}>
-            <Text style={[styles.featureItem, { color: colors.accent, fontFamily: fonts.bodyBold }]}>⚡ 2s / photo (Cloud Gemini, 20× faster)</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>🎨 AI Photo Reshoots & Studio Inpainting</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Unlimited closet items & suitcases</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Unlimited daily AI operations</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Full Trend Scout & Local Fashion News</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>✓ Photo touch-ups and reshoots</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Unlimited closet items and suitcases</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Unlimited daily styling requests</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Full Trend Scout and local fashion news</Text>
             <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Automatic morning outfit scheduler</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Wardrobe Migration from other apps</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Marketplace buying & selling privileges</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Import wardrobe from other apps</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Buy and sell on the marketplace</Text>
           </View>
           <TouchableOpacity
             style={[
@@ -296,12 +294,11 @@ export function PricingScreen() {
               : t('pricing.proMonthlyDesc', { defaultValue: '$15.00 billed monthly' })}
           </Text>
           <View style={styles.featureList}>
-            <Text style={[styles.featureItem, { color: colors.accent, fontFamily: fonts.bodyBold }]}>⚡ 2s / photo (Cloud Gemini, 20× faster)</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>🎨 AI Photo Reshoots & Studio Inpainting</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>✓ Photo touch-ups and reshoots</Text>
             <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Everything in Manager tier</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Verified Stylist Directory Registry badge</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Create & manage ad campaigns ($1/day fee)</Text>
-            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Priority AI processing & bespoke lookbooks</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Verified Stylist Directory badge</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Create and manage ad campaigns ($1/day fee)</Text>
+            <Text style={[styles.featureItem, { color: colors.foreground }]}>✓ Priority support and custom lookbooks</Text>
           </View>
           <TouchableOpacity
             style={[
@@ -330,9 +327,9 @@ export function PricingScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ── One-Time AI Credit Packs ─────────────────────────────────── */}
+        {/* ── One-Time Credit Packs ─────────────────────────────────── */}
         <Text style={[styles.sectionTitle, { color: colors.mutedFg }]}>
-          {t('pricing.creditPacks', { defaultValue: 'ONE-TIME AI CREDIT PACKS' })}
+          {t('pricing.creditPacks', { defaultValue: 'ONE-TIME CREDIT PACKS' })}
         </Text>
 
         <View style={styles.packsRow}>
@@ -386,20 +383,10 @@ export function PricingScreen() {
             <Text style={[styles.compareColHeader, { flex: 1, textAlign: 'center', color: colors.foreground }]}>Pro</Text>
           </View>
 
-          {/* Row 1: Speed */}
+          {/* Row 1: Photo Touch-Ups */}
           <View style={[styles.compareRow, { borderBottomColor: colors.border }]}>
             <Text style={[styles.compareFeatureLabel, { flex: 2, color: colors.foreground }]}>
-              {t('pricing.features.analysisSpeed', { defaultValue: 'Analysis Speed' })}
-            </Text>
-            <Text style={[styles.compareValText, { flex: 1, textAlign: 'center', color: colors.mutedFg }]}>40-60s</Text>
-            <Text style={[styles.compareValText, { flex: 1.2, textAlign: 'center', color: colors.accent, fontFamily: fonts.bodyBold }]}>⚡ 2s</Text>
-            <Text style={[styles.compareValText, { flex: 1, textAlign: 'center', color: colors.foreground, fontFamily: fonts.bodyBold }]}>⚡ 2s</Text>
-          </View>
-
-          {/* Row 2: Generative Inpainting */}
-          <View style={[styles.compareRow, { borderBottomColor: colors.border }]}>
-            <Text style={[styles.compareFeatureLabel, { flex: 2, color: colors.foreground }]}>
-              {t('pricing.features.generativeInpainting', { defaultValue: 'AI Reshoots & Inpainting' })}
+              {t('pricing.features.generativeInpainting', { defaultValue: 'Photo touch-ups and reshoots' })}
             </Text>
             <View style={{ flex: 1, alignItems: 'center' }}><Lucide.X size={14} color="#EF4444" /></View>
             <View style={{ flex: 1.2, alignItems: 'center' }}><Lucide.Check size={14} color="#10B981" /></View>

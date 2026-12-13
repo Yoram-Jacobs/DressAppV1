@@ -1373,7 +1373,7 @@ export default function ItemDetail() {
       setReanalyzeChatHistory((prev) => [...prev, assistantTurn]);
 
       if (res.action_taken === 'image_edit' && res.image_url) {
-        toast.success(`${t('itemDetail.reanalyze.nanoBananaBadge', { defaultValue: 'Nano Banana' })}: ${t('itemDetail.reanalyze.previewReady', { defaultValue: 'Preview ready in chat.' })}`);
+        toast.success(t('itemDetail.reanalyze.previewReady', { defaultValue: 'Preview ready in chat.' }));
       }
     } catch (err) {
       const detail = err?.response?.data?.detail;
@@ -1723,7 +1723,7 @@ export default function ItemDetail() {
               >
                 {t("itemDetail.banner.subtitle", {
                   defaultValue:
-                    "Fine-tune every detail The Eyes picked up — fix the photo, adjust attributes, and get this piece ready for your closet or the marketplace.",
+                    "Review what DressApp picked up. Fix the photo, adjust details, and get this piece ready for your closet or the marketplace.",
                 })}
               </p>
             </div>
@@ -2945,37 +2945,30 @@ export default function ItemDetail() {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-[14px] font-bold block text-dark-brand uppercase">
-                          {t('itemDetail.generativeLockedTitle', { defaultValue: 'AI Studio Reshoots & Re-analysing' })}
+                          {t('itemDetail.generativeLockedTitle', { defaultValue: 'Photo touch-ups and reshoots' })}
                         </span>
                         <Badge variant="outline" className="text-[10px] bg-amber-100 text-amber-800 border-amber-300">
                           {t('pricing.manager', { defaultValue: 'Manager' })}
                         </Badge>
                       </div>
                       <span className="text-[12px] text-text-brand font-medium block mt-0.5 normal-case">
-                        {t('itemDetail.generativeLocked', { defaultValue: 'Exclusive to Manager & Professional. Cloud Gemini performs instant 2s re-analysis, generative studio inpainting, hole filling, and fine-grained fabric inspection.' })}
+                        {t('itemDetail.generativeLocked', { defaultValue: 'Included with Manager and Professional. Fix photo flaws, remove hangers or stray objects, fill in cut-off edges, and refresh item details.' })}
                       </span>
                     </div>
                   </div>
                   <CardContent className="p-5 space-y-4">
                     <div className="space-y-2.5 rounded-xl bg-accent-beige/40 dark:bg-muted/30 p-4 border border-border/60">
                       <div className="flex items-center gap-2.5 text-xs font-semibold text-text-brand">
-                        <Zap className="h-4 w-4 text-amber-500 shrink-0" />
-                        <span>{t('itemDetail.generativeFeature1', { defaultValue: '⚡ Instant 2s Cloud Gemini analysis' })}</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 text-xs font-semibold text-text-brand">
                         <Sparkles className="h-4 w-4 text-primary-brand shrink-0" />
-                        <span>{t('itemDetail.generativeFeature2', { defaultValue: '🎨 Generative studio photo reshoots & inpainting' })}</span>
+                        <span>{t('itemDetail.generativeFeature2', { defaultValue: 'Studio photo touch-ups and reshoots' })}</span>
                       </div>
                       <div className="flex items-center gap-2.5 text-xs font-semibold text-text-brand">
                         <BadgeCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                        <span>{t('itemDetail.generativeFeature3', { defaultValue: '🔬 Deep fabric, texture & attribute detection' })}</span>
+                        <span>{t('itemDetail.generativeFeature3', { defaultValue: 'Detailed fabric, fit, and color detection' })}</span>
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                      <span className="text-xs text-text-brand font-medium">
-                        {t('addItem.eyesSlowNotice', { defaultValue: 'Standard AI takes 40–60s. Upgrade to Manager for instant 2s Cloud Gemini analysis!' })}
-                      </span>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-2">
                       <Button
                         type="button"
                         onClick={() => nav('/pricing')}
@@ -2997,7 +2990,7 @@ export default function ItemDetail() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[14px] font-bold block text-dark-brand uppercase">
-                      {t('itemDetail.reanalyze.label', { defaultValue: 'Re-analyse photo' })}
+                      {t('itemDetail.reanalyze.label', { defaultValue: 'Edit photo' })}
                     </span>
                     {isFree && (
                       <Badge
@@ -3007,12 +3000,12 @@ export default function ItemDetail() {
                         data-testid="item-reanalyze-credit-badge"
                         title={t('pricing.creditsRemaining', { defaultValue: 'Credits remaining' })}
                       >
-                        ⚡ {aiReconstructionCredits} {t('pricing.credits', { defaultValue: 'credits' })}
+                        {aiReconstructionCredits} {t('pricing.credits', { defaultValue: 'credits' })}
                       </Badge>
                     )}
                   </div>
                   <span className="text-[12px] text-text-brand font-semibold block mt-0.5 normal-case">
-                    {t('itemDetail.reanalyze.subtitle', { defaultValue: 'Chat with The Eyes to remove unwanted objects, complete cutoffs, or refine garment details using AI Reconstructor.' })}
+                    {t('itemDetail.reanalyze.subtitle', { defaultValue: 'Tell DressApp what to fix, like removing a hanger, filling in a cut-off edge, or updating details.' })}
                   </span>
                 </div>
               </div>
@@ -3035,11 +3028,11 @@ export default function ItemDetail() {
                           <div className="flex flex-col items-start space-y-1.5 max-w-[92%]">
                             <div className="flex items-center gap-1.5">
                               <Badge variant="outline" className="text-[10px] px-1.5 gap-1 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300">
-                                {t('itemDetail.reanalyze.eyesBadge', { defaultValue: 'The Eyes' })}
+                                {t('itemDetail.reanalyze.eyesBadge', { defaultValue: 'DressApp' })}
                               </Badge>
                               {msg.action_taken === 'image_edit' && (
                                 <Badge variant="secondary" className="text-[10px] px-1.5 bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                                  {msg.model_used || t('itemDetail.reanalyze.aiGeneratedBadge', { defaultValue: 'AI Reconstructed' })}
+                                  {t('itemDetail.reanalyze.aiGeneratedBadge', { defaultValue: 'Edited' })}
                                 </Badge>
                               )}
                               {msg.action_taken === 'metadata_update' && (
@@ -3158,7 +3151,7 @@ export default function ItemDetail() {
                         onSendReanalyzePrompt();
                       }
                     }}
-                    placeholder={t('itemDetail.reanalyze.promptPlaceholder', { defaultValue: "Ask The Eyes: 'Fill holes and gaps', 'Reconstruct the garment', 'Align vertically'…" })}
+                    placeholder={t('itemDetail.reanalyze.promptPlaceholder', { defaultValue: "Describe a fix: 'Remove the hanger', 'Fill in the cut-off sleeve', 'Straighten the collar'..." })}
                     disabled={reanalyzeChatBusy || analyzing}
                     className="border-0 !shadow-none focus:!shadow-none mb-0"
                     data-testid="item-reanalyze-prompt-input"
@@ -3202,7 +3195,7 @@ export default function ItemDetail() {
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1 text-[12px] text-text-brand font-semibold">
                         <Loader2 className="h-3 w-3 animate-spin text-primary" />
-                        {t('itemDetail.reanalyze.eyesThinking', { defaultValue: 'The Eyes is analyzing…' })}
+                        {t('itemDetail.reanalyze.eyesThinking', { defaultValue: 'Working on your photo...' })}
                       </span>
                       <span className="text-[12px] tabular-nums text-text-brand font-bold">{Math.round(reanalyzeChatProgress)}%</span>
                     </div>

@@ -240,13 +240,13 @@ export default function ClosetGuidedTour({
       {
         id: 'add_clothes',
         selectors: ['[data-testid="closet-add-button"]', '[data-testid="bottom-tab-capture"]'],
-        badge: t('closetTour.step1.badge', { defaultValue: 'Step 1 of 4 • Digitize Your Closet' }),
+        badge: t('closetTour.step1.badge', { defaultValue: 'Step 1 of 4 • Build your closet' }),
         title: t('closetTour.step1.title', {
-          defaultValue: 'Add Your Real Clothes with AI Cutout',
+          defaultValue: 'Add your clothes with automatic cutout',
         }),
         description: t('closetTour.step1.desc', {
           defaultValue:
-            'Snap a photo or upload from your gallery. DressApp automatically removes the background, detects 12 style attributes, and places each piece in your closet. Free users with 15+ AI reconstruction credits (via AI credit packs) and Manager & Pro members can also use Cluster Upload to photograph a whole shelf, rack, or pile at once!',
+            'Snap a photo or upload from your gallery. DressApp removes the background, fills in 12 style details, and saves each piece to your closet. Free accounts with 15+ photo credits, plus Manager and Pro members, can also photograph a whole shelf, rack, or pile at once.',
         }),
         primaryActionLabel: t('closetTour.step1.actionBtn', {
           defaultValue: 'Add Your First Garment',
@@ -259,13 +259,13 @@ export default function ClosetGuidedTour({
       {
         id: 'stylist_calendar',
         selectors: ['[data-testid="topnav-link-stylist"]', '[data-testid="bottom-tab-stylist"]'],
-        badge: t('closetTour.step2.badge', { defaultValue: 'Step 2 of 4 • Daily AI Stylist' }),
+        badge: t('closetTour.step2.badge', { defaultValue: 'Step 2 of 4 • Daily Stylist' }),
         title: t('closetTour.step2.title', {
-          defaultValue: 'Weather & Calendar-Aware Outfit Styling',
+          defaultValue: 'Outfits for your weather and calendar',
         }),
         description: t('closetTour.step2.desc', {
           defaultValue:
-            'Your AI Stylist dresses your calibrated avatar head-to-toe using your real clothes and Starter Capsule. Connect your Google Calendar so it automatically styles you for upcoming meetings, dinners, workouts, and trips!',
+            'Your Stylist dresses your avatar head to toe using your real clothes and Starter Capsule. Connect Google Calendar so it plans looks for upcoming meetings, dinners, workouts, and trips.',
         }),
         primaryActionLabel: calendarConnected
           ? t('closetTour.step2.calendarConnectedBtn', { defaultValue: 'Calendar Connected ✓' })
@@ -286,16 +286,16 @@ export default function ClosetGuidedTour({
           defaultValue: 'Step 3 of 4 • Smart Search & Pro Migration',
         }),
         title: t('closetTour.step3.title', {
-          defaultValue: 'Semantic AI Search, Suitcase & Bulk Import',
+          defaultValue: 'Closet Search, Suitcase & Bulk Import',
         }),
         description: canAccessMigration
           ? t('closetTour.step3.descPro', {
               defaultValue:
-                'Search your closet in natural language ("navy blazer for a rainy meeting"), pack smart suitcases for trips, or use the Wardrobe Migration Agent to bulk-import 50+ items from Whering, Acloset, Stylebook, or Indyx.',
+                'Search your closet in plain words ("navy blazer for a rainy meeting"), plan packing lists for trips, or import 50+ items from Whering, Acloset, Stylebook, or Indyx.',
             })
           : t('closetTour.step3.descFree', {
               defaultValue:
-                'Search your closet in natural language ("linen shirt for warm weather") and build smart packing lists. Note: Free accounts use our on-premises Eyes AI (up to 50 closet items). Bulk Wardrobe Migration from other apps is unlocked on Manager & Professional plans.',
+                'Search your closet in plain words ("linen shirt for warm weather") and build packing lists. Free accounts hold up to 100 items (150 with invites). Bulk wardrobe import is included on Manager and Professional plans.',
             }),
         primaryActionLabel: canAccessMigration
           ? t('closetTour.step3.openMigrationBtn', { defaultValue: 'Open Migration Agent' })
@@ -542,7 +542,7 @@ export default function ClosetGuidedTour({
       await refresh?.().catch(() => {});
       toast.success(
         t('closetTour.profileSavedToast', {
-          defaultValue: 'Profile updated! Your AI Stylist now has your full context.',
+          defaultValue: 'Profile saved. Your Stylist now has your details.',
         })
       );
       setProfileModalOpen(false);
@@ -642,7 +642,7 @@ export default function ClosetGuidedTour({
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-sm font-bold text-dark-brand">
                     {t('closetTour.setupBar.title', {
-                      defaultValue: 'Finish Your AI Stylist & Profile Setup',
+                      defaultValue: 'Finish your Stylist and profile setup',
                     })}
                   </h3>
                   <Badge className="bg-primary-brand/10 text-primary-brand border-none text-[11px] font-bold px-2 py-0.5">

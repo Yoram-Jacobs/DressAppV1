@@ -1,32 +1,30 @@
 # Lokale Modekampagnen
 
-Entdecken Sie regionale Modeaktionen und Expertenempfehlungen und interagieren Sie mit ihnen.
+Entdecken Sie lokale Modeangebote, Rabatte und Stylist-Aktionen in Ihrer Nähe.
 
 ## Überblick
-Das Kampagnensystem verbindet Sie mit geprüften Modeprofis in Ihrer Nähe. Boutiquen, Schneider, Personal Shopper und Stylisten veröffentlichen gezielte Kampagnen mit Rabatten, Styling-Paketen und Neuzugängen in Geschäften. Als normaler Benutzer können Sie diese lokalen Angebote durchsuchen, speichern und zu ihnen navigieren.
+Lokale Boutiquen, Schneider, Personal Shopper und Stylisten teilen über Kampagnen regionale Aktionen, Rabatte und Neuheiten. Sie können lokale Angebote durchsuchen, speichern und sich den Weg dorthin anzeigen lassen.
 
 ## Voraussetzungen
 - Ein verifiziertes DressApp-Konto.
-- **Ortungsdienste**aktiviert, um Angebote in Ihrer Nähe zu finden.
+- Aktivierte **Standortdienste**, um Angebote in Ihrer Nähe zu sehen.
 
 ## Schritt für Schritt
-1. **Durchsuchen Sie Kampagnen**: Öffnen Sie die Seite **Experten** und klicken Sie auf die Registerkarte **Kampagnen**, um aktive Werbeaktionen in der Nähe Ihres Standorts anzuzeigen.
-2. **Details anzeigen**: Klicken Sie auf eine Kampagne, um deren vollständige Beschreibung, Gutscheincodes und Ausführungsdaten anzuzeigen.
-3. **Suchen Sie auf Google Maps**: Verwenden Sie die eingebettete Karte oder klicken Sie auf den Adresslink, um den Unternehmensstandort auf Google Maps anzuzeigen und eine Wegbeschreibung zu erhalten.
-4. **Speichern und teilen**: Aktivieren Sie die Lesezeichen-Schaltfläche einer Kampagne, um sie in Ihrem Dashboard zu speichern, oder klicken Sie auf „Teilen“, um sie an Freunde zu senden.
-5. **Gutschein einlösen**: Kopieren Sie den auf der Aktionsseite aufgeführten Gutscheincode und legen Sie ihn im örtlichen Geschäft vor.
+1. **Kampagnen durchsuchen**: Öffnen Sie die Seite **Experten** und wählen Sie den Tab **Kampagnen**, um aktive Aktionen in Ihrer Nähe anzuzeigen.
+2. **Details ansehen**: Tippen Sie auf eine Kampagne, um Beschreibung, Gutscheincodes und Gültigkeitsdaten zu lesen.
+3. **Auf Google Maps finden**: Nutzen Sie die eingebettete Karte oder tippen Sie auf den Adresslink, um eine Wegbeschreibung in Google Maps zu öffnen.
+4. **Speichern & teilen**: Setzen Sie ein Lesezeichen bei einer Kampagne, um sie zu speichern, oder tippen Sie auf **Teilen**, um sie an Freunde zu senden.
+5. **Gutschein einlösen**: Kopieren Sie den Gutscheincode von der Kampagnenseite und zeigen Sie ihn im lokalen Geschäft vor.
 
 ## Erwartete Ergebnisse
-- Live lokale Werbeaktionen in Ihrem Umkreis.
-- Interaktive Kartierung mit genauen Unternehmensstandorten.
-- Nahtlose Weiterleitung zu Karten und Kontaktdaten.
+- Aktive lokale Aktionen innerhalb Ihres gewählten Umkreises.
+- Kartenmarkierungen und Direktlinks zu Wegbeschreibungen und Kontaktdaten.
 
 ## Fehlerbehebung
-- **Keine Kampagnen sichtbar**None
-- Überprüfen Sie, ob Ihre maximale Entfernung unter **Profil → Kampagnenbenachrichtigungen** zu eng eingestellt ist (versuchen Sie, sie auf 25 km oder 50 km zu erweitern).
-- Stellen Sie sicher, dass die Standortberechtigungen für Ihr Gerät aktiv sind.
-- **Gutscheincode ungültig**: Überprüfen Sie die Ausführungsdaten der Kampagne. Einige Angebote sind nur zu begrenzten Zeiten gültig.
+- **Keine Kampagnen sichtbar**:
+  - Prüfen Sie Ihren Entfernungsradius unter **Profil → Kampagnen-Benachrichtigungen** und erweitern Sie ihn auf 25 km oder 50 km.
+  - Stellen Sie sicher, dass der Standortzugriff für DressApp aktiviert ist.
+- **Gutscheincode ungültig**: Prüfen Sie die Gültigkeitsdaten der Kampagne.
 
 ## Einschränkungen
-- Kampagnen werden nur angezeigt, wenn ihre Ziele mit der Altersgruppe und den Stilvorlieben Ihres Profils übereinstimmen.
-- Die Angebote sind ausschließlich lokal; Wenn es in Ihrer Region keine verifizierten Experten gibt, die aktive Werbeaktionen durchführen, wird im Feed eine Ersatzaufforderung angezeigt.
+- Angebote sind lokal begrenzt; wenn in Ihrer Region keine geprüften Experten aktive Kampagnen durchführen, ist der Feed leer.

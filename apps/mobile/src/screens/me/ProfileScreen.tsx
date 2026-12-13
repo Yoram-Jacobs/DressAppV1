@@ -1429,14 +1429,14 @@ export function ProfileScreen() {
                                 <Text style={{ fontSize: 11, fontWeight: '700', color: colors.accent }}>
                                   {t('profile.onPremAiCreditsCounter', {
                                     count: onPremCredits,
-                                    defaultValue: `On-Premises AI Credits: ${onPremCredits}`,
+                                    defaultValue: `Daily credits: ${onPremCredits}`,
                                   })}
                                 </Text>
                               </View>
                             )}
                             <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.secondary, borderWidth: 1, borderColor: colors.border }}>
                               <Text style={{ fontSize: 11, fontWeight: '700', color: colors.accent }}>
-                                {t('profile.aiCreditsCounter', { count: credits, defaultValue: `Reconstruction Credits: ${credits}` })}
+                                {t('profile.aiCreditsCounter', { count: credits, defaultValue: `Photo credits: ${credits}` })}
                               </Text>
                             </View>
                           </View>
@@ -1457,8 +1457,8 @@ export function ProfileScreen() {
                                   capacity: Math.min(150, 50 + closetBonus),
                                 })} • ${t('profile.onPremAiCreditsCounter', {
                                   count: onPremCredits,
-                                  defaultValue: `On-Premises AI Credits: ${onPremCredits}`,
-                                })} • ${t('profile.aiCreditsCounter', { count: credits, defaultValue: `Reconstruction Credits: ${credits}` })}`}
+                                  defaultValue: `Daily credits: ${onPremCredits}`,
+                                })} • ${t('profile.aiCreditsCounter', { count: credits, defaultValue: `Photo credits: ${credits}` })}`}
                           </Text>
                         </View>
                       </View>

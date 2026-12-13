@@ -797,9 +797,9 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
         );
       } else if (typeof dataDetail === 'string' && (dataDetail.includes('API key') || dataDetail.includes('API_KEY'))) {
         Alert.alert(
-          t('profile.apiKeyRequiredTitle', { defaultValue: 'API Key Required' }),
+          t('profile.apiKeyRequiredTitle', { defaultValue: 'Stylist Unavailable' }),
           t('profile.apiKeyRequiredMessage', {
-            defaultValue: 'Please enter a valid Google Gemini API key in your Profile -> AI Configuration to use the AI Stylist.',
+            defaultValue: 'Your Stylist could not connect right now. Please try again in a moment.',
           })
         );
       }
@@ -1027,7 +1027,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                     <Lucide.Info size={13} color="#D97706" style={{ marginTop: 1 }} />
                     <Text style={styles.fallbackNoticeText}>
                       {t('stylist.fallbackQuotaBanner', {
-                        defaultValue: 'Custom API key quota was exceeded. Request fulfilled seamlessly using DressApp on-prem Eyes AI (Gemma-4-E4B).',
+                        defaultValue: 'Using backup styling mode while your quota resets.',
                       })}
                     </Text>
                   </View>

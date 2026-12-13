@@ -2028,7 +2028,7 @@ export default function AddItem() {
       setIsExtracting(true);
       const loadingId = toast.loading(
         t("addItem.import.extractingText", {
-          defaultValue: "Extracting text using Gemini OCR...",
+          defaultValue: "Reading receipt text...",
         }),
       );
       try {
@@ -2039,7 +2039,7 @@ export default function AddItem() {
           setReceiptText(res.text);
           toast.success(
             t("addItem.import.textExtracted", {
-              defaultValue: "Text extracted successfully via Gemini OCR!",
+              defaultValue: "Details read from your file.",
             }),
             { id: loadingId },
           );
@@ -3779,7 +3779,7 @@ export default function AddItem() {
             message: t("addItem.pipeline.massClusterFreeBlocked", {
               minCredits: minClusterCredits || 15,
               defaultValue:
-                "Cluster garment uploading uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least 15 AI reconstruction credits on the Free plan.",
+                "Multi-item closet photos (hangers, racks, or piles) use 15 photo credits on the Free plan, or come included with Manager and Professional.",
             }),
           });
           return;
@@ -3996,7 +3996,7 @@ export default function AddItem() {
               message: t("addItem.pipeline.massClusterFreeBlocked", {
                 minCredits: minClusterCredits || 15,
                 defaultValue:
-                  "Cluster garment uploading uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least 15 AI reconstruction credits on the Free plan.",
+                  "Multi-item closet photos (hangers, racks, or piles) use 15 photo credits on the Free plan, or come included with Manager and Professional.",
               }),
             });
           }
@@ -4977,7 +4977,7 @@ export default function AddItem() {
               >
                 {t("addItem.subtitle", {
                   defaultValue:
-                    "Pick one or many photos. The Eyes will scan each piece and pre-fill every field — you review, tweak, and tag for the marketplace.",
+                    "Pick one or more photos. DressApp fills in the details for each piece so you can review, edit, and save them to your closet.",
                 })}
               </p>
             </div>
@@ -5068,7 +5068,7 @@ export default function AddItem() {
                     required: minClusterCredits || 15,
                     available: aiReconstructionCredits ?? 0,
                     defaultValue:
-                      "Cluster garment uploading (closets, hangers, shoe racks, or piles of clothes) uses Nano Banana AI studio reconstruction. Free users unlock Cluster Upload when holding 15 or more AI reconstruction credits (via AI credit packs), or by upgrading to a Manager or Professional plan.",
+                      "Multi-item closet photos (hangers, racks, or piles) use 15 photo credits on the Free plan, or come included with Manager and Professional.",
                   })}
                 </DialogDescription>
               </DialogHeader>
@@ -5573,13 +5573,13 @@ export default function AddItem() {
                   </div>
                   <h6 className="text-[20px] text-dark-brand font-bold max-[480px]:text-[16px]">
                     {t("addItem.dropzoneTitle", {
-                      defaultValue: "Let the eyes see your pieces",
+                      defaultValue: "Add photos of your clothes",
                     })}
                   </h6>
                   <p className="text-[14px] text-text-brand font-bold mt-1 max-w-md">
                     {t("addItem.dropzoneBody", {
                       defaultValue:
-                        "Snap a quick shot, upload existing photos, or paste from clipboard (Ctrl+V). JPG, PNG, HEIC supported — each piece is analysed in parallel.",
+                        "Take a photo, upload from your device, or paste from clipboard (Ctrl+V). JPG, PNG, and HEIC are supported.",
                     })}
                   </p>
                   <div

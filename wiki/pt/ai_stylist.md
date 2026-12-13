@@ -1,16 +1,21 @@
-# Stylist Pessoal Inteligente
+# Conversando com seu Estilista
 
-O stylist pessoal do DressApp cria looks completos utilizando as roupas que já tem no seu guarda-roupa.
+Seu **Estilista** está disponível a qualquer momento para ajudar você a decidir o que vestir. Ele olha as roupas do seu guarda-roupa, confere o clima local e sua agenda, e sugere looks completos combinados com o seu gosto.
 
----
+## Como funciona
+- Todos os planos (**Gratuito**, **Manager** e **Professional**) usam o mesmo serviço de estilo, sem necessidade de configuração.
+- Se a capacidade na nuvem ficar temporariamente indisponível, o DressApp recorre ao rodízio do seu guarda-roupa para que você continue recebendo ideias de looks.
 
-## 1. Conversa por Texto ou Voz
-- **Contexto automático**: O stylist considera o clima atual na sua localização, os compromissos da sua agenda e as suas preferências de estilo e cor.
-- **Chat ou voz em direto**: Escreva o seu pedido (ex.: *"O que devo vestir num casamento de dia?"*) ou toque no ícone do microfone para falar diretamente com o stylist.
+## Passo a passo
 
----
+1. **Abra o Estilista**:
+   - Toque em **Estilista** no menu principal de navegação.
 
-## 2. Sugestões de Looks e Prova Virtual
-- O stylist sugere uma combinação completa do seu guarda-roupa e explica porque é que as peças funcionam bem juntas.
-- Toque em **Prova Virtual** para ver uma imagem realista do look sugerido em si ou num modelo adaptado às suas medidas.
-- Gostou do resultado? Guarde nos favoritos ou agende diretamente no **Planeador de Looks**.
+2. **Fale ou digite seu pedido**:
+   - Toque no botão do **Microfone** e pergunte em voz alta (por exemplo, *"O que devo vestir com a minha calça bege para um jantar hoje à noite?"*), ou digite sua mensagem na caixa de chat.
+
+3. **Receba sugestões de looks**:
+   - Seu Estilista verifica a previsão do tempo local, os próximos compromissos do calendário e suas preferências de estilo, e escolhe peças que combinam direto do seu guarda-roupa.
+
+4. **Ouça, salve ou personalize**:
+   - Ouça a resposta falada, toque em **Ouvir resposta** para escutar de novo, salve o look na sua coleção ou abra no **Planejador de Looks** para trocar peças.

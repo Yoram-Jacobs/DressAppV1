@@ -1,38 +1,38 @@
-# Je Profiel Beheren
+# Je profiel beheren
 
-Op je **Profiel**-pagina kun je personaliseren hoe DressApp bij je lichaam past, aansluit op jouw stijl en met je communiceert.
+Op je **Profiel**-pagina stel je je maten, stijlvoorkeuren, avatar en meldingen in zodat DressApp goed bij je past.
 
 ## Profielsecties
 
-1. **Foto's & Persoonlijke 3D-Avatar**:
-   - Pas je realistische **dynamische 3D-avatar** aan, die in realtime reageert op je lichaamsmaten en 8 natuurlijke huidtinten, of upload een volledige lichaamsfoto voor persoonlijke pasbeurten. DressApp lijnt elk kledingstuk en accessoire automatisch uit op je exacte schouder-, borst-, taille-, heup-, arm-, been- en voetpunten.
-   - Schakel het **Point-Cloud Fit Mesh** in op het avatarpodium om je anatomische ankerpunten in realtime te bekijken.
+1. **Foto's & 3D-avatar**:
+   - Pas je **3D-avatar** aan, die wordt bijgewerkt op basis van je lichaamsmaten en 8 natuurlijke huidskleuropties, of upload een foto van je hele lichaam voor persoonlijke fotopasvormen. DressApp lijnt kleding en accessoires uit op je schouders, borst, taille, heupen, armen, benen en voeten.
+   - Schakel het **Puntenwolk-pasvormraster** op je avatar-podium in om te zien hoe kledingstukken vallen op jouw maten.
 
 2. **Stijlvoorkeuren**:
-   - Kies je favoriete stijlen, voorkeurskleuren, items die je liever vermijdt en je gewenste bedekkingsgraad (Casual, Gemiddeld of Conservatief). Je AI-stylist volgt deze voorkeuren bij elke outfitsuggestie.
+   - Kies je favoriete stijlen, voorkeurskleuren, items die je vermijdt en je voorkeur voor bedekking (Casual, Gemiddeld of Bescheiden). Je Stylist volgt deze instellingen bij elke outfitsuggestie.
 
-3. **Persoonlijke & Contactgegevens**:
-   - Bewaar je naam, e-mailadres, geboortedatum, telefoonnummer voor meldingen en woonadres met automatische straat- en plaatsnaamzoekfunctie.
-   - Als je inlogt met Google, kun je je basisgegevens met één klik invullen.
+3. **Persoonlijke & contactgegevens**:
+   - Bewaar je naam, e-mailadres, geboortedatum, telefoonnummer voor meldingen en woonadres met automatische straat- en plaatszoekfunctie.
+   - Als je inlogt met Google, kun je je basiscontactgegevens met één klik invullen.
 
-4. **Lichaamsmaten & Kledingmaten**:
-   - Voer slechts vier basismaten in — **Lengte**, **Gewicht**, **Taille** en **Voetlengte** — en DressApp schat automatisch je overige lichaamsmaten (**Schouders**, **Borst**, **Heupen**, **Mouwlengte**, **Binnenbeenlengte** en **Buitenbeenlengte**) om je 3D-avatar dynamisch te schalen en goed passende kleding te vinden.
-   - Je kunt elke afzonderlijke maat ook op elk moment handmatig aanpassen.
+4. **Lichaamsmaten & kledingmaten**:
+   - Vul vier metingen in (**Lengte**, **Gewicht**, **Taille** en **Voetlengte**) en DressApp schat je overige verhoudingen (**Schouders**, **Borst**, **Heupen**, **Mouwlengte**, **Binnenbeenlengte** en **Buitenbeenlengte**) om winkelmaten aan te bevelen en je 3D-avatar op schaal te zetten.
+   - Je kunt elke maat op elk moment handmatig aanpassen.
 
-5. **Levensstijl & Beroep**:
-   - Deel je dagelijkse routine en beroep zodat outfitaanbevelingen en **Trend Scout**-artikelen aansluiten bij je dagelijks leven.
+5. **Leefstijl & beroep**:
+   - Deel je dagelijkse routine en beroep zodat outfit-ideeën en **Trend Scout**-artikelen aansluiten op je dagelijks leven.
 
 6. **Meeteenheden**:
-   - Wissel op elk moment tussen metrische (**cm / kg**) en imperiale (**in / lb**) eenheden.
+   - Wissel op elk moment tussen metrisch (**cm / kg**) en imperiaal (**in / lb**).
 
-7. **Professionele Stylistengids & Uitbetalingen**:
-   - Professionele stylisten, kleermakers en ontwerpers kunnen zich registreren voor de **Stylistengids** en een PayPal-e-mailadres toevoegen om inkomsten uit Marketplace-verkopen te ontvangen.
+7. **Expertgids & uitbetalingen**:
+   - Modestylisten, kleermakers en ontwerpers kunnen zich registreren voor de **Expertgids** en een PayPal-e-mailadres toevoegen om Marketplace-inkomsten te ontvangen.
 
-8. **Ingebouwde AI-ervaring**:
-   - Geen technische installatie nodig. Gratis accounts draaien op **het eigen on-premises AI-model van DressApp**, terwijl **Manager**- ($10/mnd) en **Professional**-abonnementen ($15/mnd) ons snellere **geavanceerde AI-model** met automatische lokale back-up ontgrendelen.
+8. **Ingebouwde service**:
+   - Er is geen technische installatie of persoonlijke sleutel nodig. Elk DressApp-account werkt meteen.
 
-9. **Abonnement & Kastruimte**:
-   - Bekijk je huidige abonnement en kastgebruik, of kopieer je persoonlijke uitnodigingslink om **+10 gratis kledingplaatsen** te verdienen voor elke vriend die zich aanmeldt (tot 150 items in het Gratis abonnement).
+9. **Abonnement & kastruimte**:
+   - Bekijk je huidige abonnement en kastgebruik, of kopieer je persoonlijke uitnodigingslink om **+10 gratis itemplekken** te verdienen voor elke vriend die zich aanmeldt (tot 150 items in het Free-abonnement).
 
-10. **Taal, Stem & Locatie**:
-    - Kies uit **13 ondersteunde talen**, selecteer je favoriete stem voor de AI-stylist en schakel locatietoegang in voor lokaal weer en aanbiedingen in de buurt.
+10. **Taal, stem & locatie**:
+    - Kies uit **13 ondersteunde talen**, kies je favoriete Styliststem en geef locatietoegang voor lokaal weer en aanbiedingen in de buurt.

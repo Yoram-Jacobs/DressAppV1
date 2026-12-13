@@ -1,15 +1,15 @@
 # O que é o DressApp?
 
-Bem-vindo ao **DressApp** — o seu guarda-roupa digital inteligente e assistente de estilo pessoal. O DressApp combina reconhecimento inteligente de fotos, um estilista de IA por voz e ferramentas práticas de planeamento de guarda-roupa para tornar o ato de se vestir simples todos os dias.
+Bem-vindo ao **DressApp**, seu guarda-roupa digital e estilista pessoal. O DressApp organiza suas roupas a partir de fotos, combina tudo com o clima local e seu calendário, e ajuda você a planejar looks todos os dias.
 
-## Funcionalidades principais
+## Principais recursos
 
-- **Estilo por IA e reconhecimento de fotos prontos a usar**: As contas gratuitas funcionam de imediato utilizando o **modelo de IA local do DressApp**, enquanto os planos **Manager** ($10/mês) e **Professional** ($15/mês) desbloqueiam o nosso **modelo de IA de ponta** mais rápido (com retorno automático para o modelo local para que as suas sessões nunca sejam interrompidas).
-- **Digitalização sem esforço e carregamento em grupo**: Fotografe uma única peça de roupa ou um conjunto completo que esteja a usar. Os utilizadores do plano Grátis com **15 ou mais créditos de reconstrução de IA** (disponíveis através de pacotes de créditos na página Preços), bem como os planos **Manager** e **Professional**, também podem usar o **Carregamento em Grupo de Peças** para fotografar roupas penduradas no armário ou em cabides, uma sapateira ou uma pilha de camisas — usando menos fotos para digitalizar o seu armário físico rapidamente.
-- **Estilista de IA por voz**: Fale naturalmente com o seu estilista pessoal para obter sugestões de conjuntos adaptadas ao seu armário, ao clima local, aos eventos do calendário e ao seu gosto pessoal.
-- **Provador virtual e planeador de conjuntos**: Misture, combine e sobreponha as suas roupas no seu avatar dinâmico 3D realista (ou na sua fotografia de corpo inteiro) antes de se vestir.
-- **Assistente de mala de viagem**: Gere listas de bagagem completas dia a dia, adaptadas ao clima do seu destino e ao itinerário da viagem.
-- **Estatísticas do guarda-roupa**: Acompanhe o valor total do seu armário, o custo por utilização, os artigos mais usados e a distribuição de cores.
-- **Marketplace comunitário**: Compre, venda, alugue, troque ou doe roupas em segunda mão e teste como os artigos do marketplace ficam com o seu próprio guarda-roupa antes de comprar.
-- **Trend Scout e estilistas profissionais**: Explore inspiração de moda diária combinada com o seu armário ou conecte-se com estilistas humanos certificados para consultas individuais.
-- **Onboarding personalizado em 60 segundos e cápsula inicial**: Calibre o seu ADN de estilo e as medidas do seu avatar 3D/2D, e selecione entre 48 peças essenciais femininas e masculinas pré-catalogadas (incluindo calças, saias, vestidos, abayas, caftans, jalabiyas, saris, thobes, kurtas e fatos à medida) para montar o seu primeiro conjunto de IA adaptado ao clima antes de iniciar sessão.
+- **Pronto para uso desde o início**: As contas Gratuitas, Manager (US$ 10/mês) e Professional (US$ 15/mês) funcionam logo após entrar, sem nenhuma configuração técnica.
+- **Captura rápida do guarda-roupa e fotos com várias peças**: Fotografe uma peça individual ou um look completo que você está vestindo. Nos planos **Manager** e **Professional**, ou em contas **Gratuitas** com **15 ou mais créditos de foto**, você também pode fotografar roupas penduradas no armário, em uma sapateira ou em uma pilha dobrada para adicionar várias peças em uma única foto.
+- **Estilista por voz**: Fale ou digite para o seu estilista pessoal e receba ideias de looks combinadas com o seu guarda-roupa, o clima local, os eventos do calendário e suas preferências de estilo.
+- **Prova virtual e Planejador de Looks**: Misture, combine e sobreponha suas roupas em camadas no seu avatar 3D (ou em uma foto de corpo inteiro) antes de se vestir.
+- **Planejador de Mala para viagens**: Monte listas de bagagem dia a dia a partir do seu guarda-roupa, de acordo com o clima e a programação do seu destino.
+- **Estatísticas do Guarda-Roupa**: Acompanhe o valor do seu guarda-roupa, o custo por uso, as peças mais usadas e o equilíbrio de cores.
+- **Mercado da Comunidade**: Compre, venda, alugue, troque ou doe roupas seminovas, e veja como itens do mercado combinam com peças que você já tem.
+- **Trend Scout e Estilistas Certificados**: Navegue por feeds diários de moda alinhados ao seu guarda-roupa ou agende sessões individuais com estilistas verificados.
+- **Introdução rápida e Tour guiado**: Defina suas preferências de estilo, medidas do avatar e peças iniciais para ver seu primeiro look antes de entrar, e depois faça o **Tour de introdução** em 4 etapas sobre captura do guarda-roupa, looks pelo calendário, busca e configuração de perfil.

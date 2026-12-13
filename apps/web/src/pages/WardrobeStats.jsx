@@ -277,7 +277,7 @@ export default function WardrobeStats() {
     setInviteBusy(true);
     const inviteUrl = user?.id ? `${window.location.origin}/?ref=${user.id}` : `${window.location.origin}/?ref=invite`;
     const playStoreUrl = getGooglePlayAffiliateUrl(user?.id);
-    const bodyText = t('profile.inviteBody', { defaultValue: 'Share your personal referral link to invite friends. You both receive bonus AI credits!' });
+    const bodyText = t('profile.inviteBody', { defaultValue: 'Share your invite link with friends. You both get bonus credits!' });
     const playStoreLabel = t('profile.getOnGooglePlay', { defaultValue: 'Get DressApp on Google Play' });
     const shareMessage = `${bodyText} ${inviteUrl}\n\n${playStoreLabel}: ${playStoreUrl}`;
     const payload = {
@@ -989,11 +989,11 @@ export default function WardrobeStats() {
                                 {items.length === 0
                                   ? t('wardrobeStats.onboarding.emptyDesc', {
                                       defaultValue:
-                                        'Your closet has 0 items right now. Add your first garments or migrate your wardrobe from another app to unlock AI outfit styling and sustainability insights.',
+                                        'Your closet is empty right now. Add your first clothes or import from another app to get outfit ideas and wear insights.',
                                     })
                                   : t('wardrobeStats.onboarding.growingDesc', {
                                       defaultValue:
-                                        'Reach 20+ items so your AI Stylist can assemble complete, weather-ready outfits and track accurate Cost-per-Wear trends.',
+                                        'Add 20 or more items so your Stylist can build complete outfits for the weather and track cost per wear.',
                                     })}
                               </p>
                             </div>
@@ -1006,7 +1006,7 @@ export default function WardrobeStats() {
                                 <li>
                                   {t('wardrobeStats.onboarding.tip1', {
                                     defaultValue:
-                                      'Full-Outfit Snap: Upload one mirror or outfit photo—DressApp automatically splits and tags each garment in a single pass.',
+                                      'Full-outfit snap: Upload one mirror or outfit photo, and DressApp splits and tags each garment in one pass.',
                                   })}
                                 </li>
                                 <li>
@@ -1058,7 +1058,7 @@ export default function WardrobeStats() {
                               <p className="text-text-brand text-[13px] font-semibold leading-relaxed">
                                 {t('wardrobeStats.onboarding.inviteDesc', {
                                   defaultValue:
-                                    'Invite friends with your personal link! Every friend who joins gives you +10 free closet slots (up to 150 items) plus bonus AI credits for both of you.',
+                                    'Invite friends with your personal link. Each friend who joins adds 10 free closet slots (up to 150 items) plus bonus credits for both of you.',
                                 })}
                               </p>
                             </div>
@@ -1117,13 +1117,13 @@ export default function WardrobeStats() {
                               <Crown className="h-10 w-10 text-primary-brand mx-auto mb-2 opacity-85" />
                               <h3 className="font-bold text-[18px] mb-1.5 text-dark-brand">
                                 {t('wardrobeStats.onboarding.upgradeTitle', {
-                                  defaultValue: "Unlock DressApp's Full Power with Manager",
+                                  defaultValue: 'Get more out of DressApp with Manager',
                                 })}
                               </h3>
                               <p className="text-text-brand text-[13px] font-semibold leading-relaxed">
                                 {t('wardrobeStats.onboarding.upgradeDesc', {
                                   defaultValue:
-                                    'Upgrade to the Manager plan for unlimited closet capacity, 1-click Wardrobe Migration, unlimited daily AI Stylist requests, and automated Daily Trend-Scout.',
+                                    'Upgrade to Manager for unlimited closet space, 1-click wardrobe import, unlimited daily styling, and daily Trend Scout.',
                                 })}
                               </p>
                             </div>
@@ -1133,7 +1133,7 @@ export default function WardrobeStats() {
                                 <CheckCircle2 className="h-4 w-4 text-primary-brand shrink-0 mt-0.5" />
                                 <span>
                                   {t('wardrobeStats.onboarding.upgradeBenefit1', {
-                                    defaultValue: 'Unlimited garment slots & 1-click Wardrobe Migration',
+                                    defaultValue: 'Unlimited closet items and 1-click wardrobe import',
                                   })}
                                 </span>
                               </div>
@@ -1141,7 +1141,7 @@ export default function WardrobeStats() {
                                 <CheckCircle2 className="h-4 w-4 text-primary-brand shrink-0 mt-0.5" />
                                 <span>
                                   {t('wardrobeStats.onboarding.upgradeBenefit2', {
-                                    defaultValue: 'Priority Gemini 3.5 Flash AI Stylist & Suitcase Planner',
+                                    defaultValue: 'Unlimited Stylist chats and Suitcase Planner trips',
                                   })}
                                 </span>
                               </div>
@@ -1170,7 +1170,7 @@ export default function WardrobeStats() {
                                 <div className="text-center py-2 px-3 rounded-xl bg-primary-shadow text-primary-brand text-xs font-bold">
                                   {t('wardrobeStats.onboarding.activeManagerBadge', {
                                     tier: userTier.toUpperCase(),
-                                    defaultValue: `You're on the ${userTier.toUpperCase()} plan — full power unlocked!`,
+                                    defaultValue: `You are on the ${userTier.toUpperCase()} plan.`,
                                   })}
                                 </div>
                               )}
@@ -1228,7 +1228,7 @@ export default function WardrobeStats() {
                                   <p className="text-text-brand text-[13px] font-semibold leading-relaxed">
                                     {t('wardrobeStats.onboarding.allWornDesc', {
                                       defaultValue:
-                                        'Every item in your closet has been worn! Keep logging wears with your AI Stylist to lower your average Cost-per-Wear.',
+                                        'You have worn every item in your closet. Keep logging outfits with your Stylist to lower your cost per wear.',
                                     })}
                                   </p>
                                 </div>

@@ -1,22 +1,22 @@
-# Importar seu guarda-roupa existente
+# Importando seu guarda-roupa existente
 
-Já utiliza outro app de guarda-roupa digital ou possui recibos de compras online? Você pode trazer todas as suas roupas para o DressApp em poucos minutos.
+Já usa outro app de guarda-roupa digital ou tem recibos de compras online? Você pode trazer seu guarda-roupa para o DressApp em poucos minutos.
 
 ## Formas de importar suas roupas
 
-### 1. Agente de Migração e Central de Migração (Planos Manager e Professional)
-- Abra a **Central de Migração de Guarda-Roupa** (`/migration`) ou selecione **Importar guarda-roupa** nas configurações do seu **Perfil**.
-- **Escolha e conecte**: Selecione sua plataforma anterior (como Whering, Acloset, Stylebook, Smartli, Indyx, BeautyAI) ou digite a URL da sua conta.
-- **Navegador monitorado integrado**: O DressApp carrega a plataforma em uma sessão de navegação integrada e assistida.
-- **Feche pop-ups e navegue**: Entre na sua conta, feche avisos de cookies ou propagandas e navegue até a grade de roupas.
-- **Ícone flutuante arrastável do Agente DressApp**: Um ícone compacto do Agente DressApp flutua sobre a tela. Arraste-o para qualquer ponto livre para não cobrir campos ou botões de fechar.
-- **Toque para migrar**: Com a grade de roupas visível na tela, toque no ícone do Agente DressApp e clique em **Iniciar migração de guarda-roupa**.
-- **Processamento inteligente por IA**: O agente escaneia a grade, recorta cada peça, remove o fundo com GarmentVision, atribui etiquetas e salva tudo no seu closet DressApp.
-- **Opção alternativa com capturas / vídeo**: Você também pode enviar capturas de tela ou gravação de tela do seu guarda-roupa diretamente da sua galeria.
+### 1. Central de Importação de Guarda-Roupa (planos Manager e Professional)
+- Abra **Importação de Guarda-Roupa** (`/migration`) ou selecione **Importar guarda-roupa** nas configurações do seu **Perfil**.
+- **Escolha e conecte**: Selecione seu app de guarda-roupa atual (como Whering, Acloset, Stylebook, Smartli, Indyx ou BeautyAI) ou informe qualquer link web de guarda-roupa.
+- **Navegador integrado no app**: O DressApp abre a plataforma em uma janela de navegador incorporada dentro do aplicativo.
+- **Feche pop-ups e navegue**: Faça login, dispense avisos de cookies ou janelas pop-up e abra a grade do seu guarda-roupa.
+- **Botão flutuante móvel de importação**: Um ícone compacto e arrastável do DressApp flutua na tela para que você possa movê-lo e evitar cobrir formulários de login ou botões.
+- **Toque para importar**: Assim que a grade do guarda-roupa estiver visível, toque no ícone do DressApp e selecione **Iniciar importação de guarda-roupa**.
+- **Importação automática**: O DressApp escaneia a grade, recorta cada peça, limpa o fundo, preenche os detalhes e salva suas roupas no guarda-roupa do DressApp.
+- **Capturas de tela e gravações de tela**: Você também pode enviar capturas ou gravações de tela do guarda-roupa direto da sua galeria de fotos.
 
-### 2. Importar a partir de links de lojas ou recibos digitais
-- Cole o link de um produto de uma loja online ou envie uma captura ou recibo em PDF de confirmação do pedido.
+### 2. Importar de links de lojas online ou recibos digitais
+- Cole o link de um produto de uma loja online ou envie uma captura de confirmação do pedido ou recibo em PDF.
 - O DressApp extrai automaticamente foto, marca, tamanho e preço de cada peça.
 
-### 3. Remoção automática de fundo e proteção contra duplicados
-- A IA do DressApp remove o fundo de cada peça importada, preenche categoria, cores e estação, e ignora duplicados automaticamente.
+### 3. Limpeza automática e proteção contra duplicatas
+- O DressApp limpa o fundo de cada peça importada, preenche categoria, cores e estação, e pula itens duplicados para manter seu guarda-roupa organizado.

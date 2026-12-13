@@ -1,13 +1,21 @@
-# Parlare con il tuo Stilista IA
+# Parlare con il tuo Stilista
 
-Il tuo **Stilista IA** è un consulente di moda personale disponibile 24 ore su 24. Esamina i capi del tuo guardaroba, controlla il meteo locale e il tuo calendario e suggerisce outfit completi su misura per te.
+Il tuo **Stilista** è sempre disponibile per aiutarti a decidere cosa indossare. Esamina i capi nel tuo armadio, controlla il meteo locale e il tuo calendario e suggerisce outfit completi adatti ai tuoi gusti.
 
-## Come funziona l'IA
-- **Piani Manager e Professional**: Alimentati dal **modello IA all'avanguardia** di DressApp per consigli di stile rapidi e dettagliati.
-- **Piano Gratuito e continuità automatica**: Alimentato dal **modello IA locale di DressApp** senza configurazione. In caso di traffico intenso sul cloud, anche i piani a pagamento passano automaticamente al modello locale per non interrompere mai la conversazione.
+## Come funziona
+- Tutti i piani (**Free**, **Manager** e **Professional**) utilizzano lo stesso servizio di styling senza alcuna configurazione richiesta.
+- Se la capacità cloud risultasse temporaneamente non disponibile, DressApp passa alla rotazione del tuo armadio così riceverai comunque idee di outfit.
 
-## Passaggi per l'utilizzo
-1. Apri la scheda **Stilista IA** dal menu principale.
-2. Tocca il **Microfono** per fare una domanda a voce o scrivi nella chat.
-3. Lo Stilista controlla meteo, impegni e guardaroba per comporre un outfit completo.
-4. Ascolta la spiegazione vocale, tocca **Riproduci risposta** per riascoltarla o salva l'outfit nella tua collezione!
+## Istruzioni passo dopo passo
+
+1. **Apri Stilista**:
+   - Tocca **Stilista** nel menu di navigazione principale.
+
+2. **Parla o scrivi la tua richiesta**:
+   - Tocca il pulsante **Microfono** e chiedi a voce (ad esempio: *"Cosa dovrei indossare con i miei pantaloni beige per una cena stasera?"*), oppure scrivi il messaggio nella casella di chat.
+
+3. **Ottieni suggerimenti di outfit**:
+   - Il tuo Stilista controlla le previsioni meteo locali, i prossimi eventi in calendario e le tue preferenze di stile, poi sceglie capi abbinati direttamente dal tuo armadio.
+
+4. **Ascolta, salva o personalizza**:
+   - Ascolta la risposta vocale, tocca **Riproduci risposta** per riascoltarla, salva l'outfit nella tua raccolta oppure aprilo nel **Pianificatore outfit** per sostituire qualche capo.

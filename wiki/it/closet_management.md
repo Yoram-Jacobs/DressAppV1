@@ -1,9 +1,19 @@
-# Gestire il tuo guardaroba
+# Gestire il tuo armadio
 
-La pagina **Guardaroba** è il centro da cui puoi sfogliare, filtrare, organizzare e modificare tutti i tuoi capi digitalizzati.
+La pagina **Armadio** è il punto in cui sfogli, filtri, organizzi e modifichi tutti i tuoi capi salvati.
 
 ## Funzionalità principali
-1. **Sfoglia, cerca e filtra**: Visualizza tutti i tuoi capi in una griglia ordinata. Filtra per categoria, colore, stagione o occasione, oppure cerca per significato (ad esempio, *«maglione caldo invernale»*).
-2. **Selezione multipla**: Attiva la modalità di selezione per raggruppare o eliminare più capi contemporaneamente.
-3. **Completi coordinati e capi simili**: Collega i pezzi che compongono un completo (come un abito o una tuta sportiva) affinché lo Stilista IA li proponga insieme, oppure raggruppa capi simili per mantenere l'armadio ordinato.
-4. **Modifica dettagli**: Tocca qualsiasi capo per aggiornare categoria, colori, tessuto, stagione, marca, taglia o prezzo, o usa l'IA per migliorare la foto.
+
+1. **Sfoglia, cerca e filtra**:
+   - Visualizza tutte le tue parti superiori, parti inferiori, abiti, capispalla, calzature e accessori in un'unica griglia.
+   - Filtra per categoria, colore, stagione o occasione, oppure cerca con parole semplici (ad esempio, *"maglione caldo invernale"* o *"abito da invitata a un matrimonio estivo"*).
+
+2. **Seleziona più capi**:
+   - Attiva la modalità di selezione per scegliere più articoli insieme da raggruppare o per rimuovere i vestiti che non indossi più.
+
+3. **Completi abbinati e capi simili**:
+   - **Completi abbinati**: Collega i pezzi che vanno insieme (come un completo a due pezzi o una tuta coordinata) affinché il tuo Stilista li proponga insieme.
+   - **Gruppi di capi simili**: Raggruppa articoli simili (come T-shirt basiche di diversi colori) sotto un'unica scheda per mantenere l'armadio ordinato.
+
+4. **Modifica dettagli capo**:
+   - Tocca qualsiasi articolo per aprirne i dettagli e aggiornare categoria, colori, tessuto, stagione, marca, taglia o prezzo d'acquisto, oppure per ritoccare la foto.

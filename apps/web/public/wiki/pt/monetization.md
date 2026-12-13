@@ -1,24 +1,30 @@
-# Planos de Assinatura, Créditos e Rebaixamento de Plano
+# Planos de assinatura e créditos
 
-## Visão Geral
-O DressApp oferece um modelo transparente de assinatura em três níveis (**Grátis / Free**, **Manager** e **Professional**), além de pacotes de recarga avulsa (Pay-As-You-Go).
+O DressApp oferece um plano Gratuito ao lado de assinaturas mensais e anuais e pacotes opcionais de créditos.
 
-## Níveis de Assinatura
-| Recurso | Grátis ($0) | Manager ($10/mês ou $100/ano) | Professional ($15/mês ou $150/ano) |
-| :--- | :--- | :--- | :--- |
-| **Capacidade Máxima do Armário** | 50 peças | 200 peças | 300 peças |
-   - Inclui **sugestões diárias de looks** alimentadas pelo Gemini (**1 crédito de IA** por sugestão diária do seu saldo diário ou pacote de créditos).
-| **Reconstruções de Peças com IA** | 5 / mês | 50 / mês | 100 / mês |
-| **Upload de Conjunto de Peças (`mass`)** | Desbloqueado com 15+ créditos de reconstrução de IA | Incluído | Incluído |
-| **Sugestões de Looks com IA** | 5 / mês | 30 / mês | 100 / mês |
-| **Provador Virtual com IA** | 1 / mês | 15 / mês | 50 / mês |
+## Visão geral dos planos
 
-## Como Desbloquear o Upload de Conjunto no Plano Grátis (15+ Créditos de Reconstrução de IA)
-O upload de conjunto de peças (pipeline `mass`) usa o Nano Banana para reconstruir várias peças de uma só foto. Usuários do plano Grátis que possuam **15 ou mais créditos de reconstrução de IA** (adquirindo pacotes de 10, 50 ou 100 créditos na página de Preços) desbloqueiam imediatamente o upload de conjuntos. Se tiverem menos de 15 créditos, o DressApp sugere pular a imagem, comprar um pacote de créditos de IA ou fazer upgrade para **Manager** ou **Professional**. O **Agente de Migração de Guarda-Roupa** (importação em massa de 50+ itens de outros apps) é exclusivo dos planos **Manager** e **Professional**.
+1. **Plano Gratuito**:
+   - Guarde até **100 peças no guarda-roupa** de graça e expanda até **150 peças** compartilhando seu link de convite com amigos (**+10 vagas grátis** para cada amigo que se cadastrar).
+   - Inclui **10 créditos diários** (acumulando até **300 créditos em 30 dias**) para escaneamentos de peça única, escaneamentos de look, chats com o Estilista e listas de Mala.
+   - Inclui **sugestões diárias de looks** (**1 crédito** por sugestão do seu saldo diário ou comprado).
+   - Inclui **5 créditos de foto bônus únicos** no cadastro para testar retoques e novas fotos.
+   - Compre créditos de foto extras a qualquer momento em pacotes que não expiram (10, 50 ou 100 créditos) na página Preços. Qualquer saldo positivo de créditos de foto (> 0) permite editar e retocar peças individuais.
+   - Fotos de peça única e de look completo funcionam desde o primeiro acesso. **Fotos de guarda-roupa com várias peças** (cabides, sapateiras ou pilhas) são desbloqueadas no plano Gratuito sempre que você tiver **15 ou mais créditos de foto**, para que um lote grande nunca fique sem créditos no meio.
 
-## Aviso de Rebaixamento de Plano (Demotion para o Plano Grátis)
-Se um usuário **Manager** (200 espaços) ou **Professional** (300 espaços) rebaixar para o **Plano Grátis (Free)**:
-- **Perda dos espaços extras no armário:** A capacidade máxima do seu guarda-roupa volta para **50 itens**.
-- **Apenas os últimos 50 itens adicionados são mantidos:** O sistema preserva apenas as **últimas 100 peças adicionadas mais recentemente** no seu guarda-roupa.
-- **Peças mais antigas são excluídas permanentemente:** Todos os itens mais antigos além dos últimos 50 adicionados são removidos de forma permanente.
-- **Confirmação obrigatória:** Antes de concluir o rebaixamento, o DressApp exibe um aviso claro sobre a perda das peças mais antigas e solicita sua confirmação.
+2. **Plano Manager (US$ 10/mês ou US$ 100/ano)**:
+   - Oferece **espaço ilimitado no guarda-roupa**, **estilo diário ilimitado**, **100 créditos de foto mensais**, **fotos de guarda-roupa com várias peças**, alertas matinais de looks, sincronização com o Calendário, vendas no Mercado, Importação de Guarda-Roupa e acesso completo ao **Trend Scout**.
+
+3. **Plano Professional (US$ 15/mês ou US$ 150/ano)**:
+   - Feito para estilistas, alfaiates e criadores.
+   - Inclui tudo do Manager, além de perfil verificado no **Diretório de Especialistas**, campanhas promocionais, suporte prioritário e **100 créditos de foto mensais**.
+
+## Aviso sobre downgrade de plano e limite do guarda-roupa
+- **Usuários dos planos Manager e Professional que voltarem para o plano Gratuito perdem as vagas extras do guarda-roupa, ficando apenas com as últimas 100 peças adicionadas.**
+- Peças mais antigas além do limite do plano Gratuito são excluídas quando você volta para o Gratuito.
+- Antes de confirmar qualquer downgrade ou cancelamento, o DressApp mostra quantas peças serão afetadas e pede sua confirmação.
+
+## Como fazer upgrade ou gerenciar seu plano
+1. Abra sua página de **Perfil** e role até **Assinatura e Créditos**.
+2. Clique em **Ver planos** ou **Preços**.
+3. Escolha um plano para fazer upgrade, ou revise o aviso antes de voltar para o Gratuito.

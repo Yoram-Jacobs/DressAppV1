@@ -1,25 +1,25 @@
 # Morning Outfit Alerts & Calendar Sync
 
-Start every morning with a ready-to-wear outfit suggestion tailored to your day's weather forecast and calendar schedule.
+Start each morning with an outfit suggestion matched to your day's weather forecast and calendar schedule.
 
 ## Prerequisites
-- Available styling credits (Free accounts consume 1 AI credit per daily suggestion; Manager and Professional plans include daily suggestions with priority access).
-- Browser notifications enabled on your device.
-- Location services enabled for accurate local weather.
+- Available credits (Free accounts use 1 daily credit per morning suggestion; Manager and Professional plans include unlimited daily suggestions).
+- Browser or device notifications enabled.
+- Location access enabled for local weather.
 
 ## Step-by-Step Setup
 
 1. **Open Morning Outfit Alerts**:
-   - Go to your **Profile** page and scroll to the **Morning Outfit Alerts** section.
+   - Go to your **Profile** page and scroll to **Morning Outfit Alerts**.
 
 2. **Choose Your Schedule**:
-   - Turn on daily reminders, select which days of the week you want alerts, and pick your preferred morning delivery time.
+   - Turn on daily reminders, choose which days of the week to receive them, and pick your morning delivery time.
 
 3. **Pick Your Daily Style Focus**:
-   - Choose the overall vibe for your daily suggestions—such as **Casual**, **Work / Formal**, **Athletic**, or **Custom**.
+   - Choose the overall style for your daily suggestions, such as **Casual**, **Work / Formal**, **Athletic**, or **Custom**.
 
 4. **Connect Your Calendar**:
-   - Link your Google Calendar so your AI Stylist knows if you have an important meeting, workout, or dinner party scheduled that day.
+   - Link your Google Calendar so your Stylist sees upcoming meetings, workouts, or dinner plans.
 
 5. **View Your Morning Look**:
-   - When your morning alert arrives, tap it to see the complete outfit selected from your closet along with the weather forecast and styling notes!
+   - Tap your morning alert to see the outfit picked from your closet along with the weather forecast and styling notes.

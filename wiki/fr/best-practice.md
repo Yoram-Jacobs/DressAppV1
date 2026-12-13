@@ -1,156 +1,153 @@
-# Guide de Démarrage et Bonnes Pratiques DressApp
+# Démarrer avec DressApp : Guide des bonnes pratiques
 
-Bienvenue sur **DressApp** ! Ce guide rassemble les bonnes pratiques essentielles pour photographier vos vêtements, numériser efficacement votre garde-robe grâce au système de crédits cumulables, vérifier les détails de vos articles et formuler des demandes précises à votre Styliste IA personnel.
+Ce guide rassemble des habitudes simples pour photographier vos vêtements, bien utiliser vos crédits quotidiens, vérifier les détails des articles et obtenir des idées de tenues pertinentes de votre Styliste.
 
 ---
 
-## 1. Comprendre Votre Budget de Crédits IA Gratuits
+## 1. Comprendre votre budget de crédits gratuits
 
-Dans le cadre de l'offre Gratuite, DressApp met à votre disposition deux réserves de crédits distinctes pour numériser, sublimer et composer vos tenues en toute simplicité :
+Sur le forfait Gratuit, DressApp vous offre deux soldes de crédits :
 
-| Réserve de Crédits | Attribution et Cumul | Utilisations | Coût par Action |
+| Solde de crédits | Montant et renouvellement | Ce qu'il couvre | Coût par action |
 | :--- | :--- | :--- | :--- |
-| **Crédits d'IA Interne** *(Modèle d'IA interne de DressApp)* | **10 crédits gratuits / jour**, cumulables sur **30 jours (jusqu'à 300 crédits)** avant réinitialisation | Analyse des vêtements, détection multi-articles, discussion avec le Styliste IA et préparation de valise | • **Scan d'un vêtement** : 1 crédit — • **Scan multi-vêtements (ex. 5 pièces)** : 5 crédits (1 par pièce) — • **Demande au Styliste IA** : 1 crédit — • **Préparation de valise** : 1 crédit par vêtement sélectionné |
-| **Crédits de Reconstruction Studio** *(Modèle d'IA de pointe)* | **5 crédits gratuits de bienvenue** (rechargeables à tout moment sur la page Tarifs) | Reconstruction photo de qualité studio, réparation des bords coupés et retouche d'image | • **1 crédit de Reconstruction** par amélioration photo studio |
+| **Crédits quotidiens** | **10 crédits gratuits / jour**, cumulables jusqu'à **30 jours (jusqu'à 300 crédits)** | Analyses d'un article seul, analyses d'une tenue complète, discussions Styliste et préparation de Valise | Analyse d'un article : 1 crédit · Analyse d'une tenue complète (ex. 5 articles) : 5 crédits · Message Styliste : 1 crédit · Article Valise : 1 crédit |
+| **Crédits photo** | **5 crédits bonus uniques** (achetez-en d'autres à tout moment avec les packs sur Tarifs) | Retouches photo, restauration de l'arrière-plan/des bords et photos de dressing multi-articles | 1 crédit photo par article retouché ou restauré |
 
-> **Astuce:** **Pourquoi le cumul des crédits facilite votre démarrage :** Comme vos **10 crédits quotidiens d'IA interne** s'accumulent jusqu'à **300 crédits sur 30 jours**, vous ne perdez jamais une journée si vous préférez photographier vos vêtements par lots le week-end. Après seulement **5 jours**, vous disposez de **50 crédits** — exactement ce qu'il faut pour numériser gratuitement une garde-robe complète de 50 pièces !
+> **Astuce :** Comme vos **10 crédits quotidiens** se cumulent jusqu'à **300 crédits sur 30 jours**, vous ne perdez rien si vous préférez photographier vos vêtements par lots. Après **5 jours**, vous disposez de **50 crédits** prêts pour numériser 50 articles du quotidien.
 
 ---
 
-## 2. Bonnes Pratiques pour Photographier Vos Vêtements
+## 2. Bonnes pratiques de photographie des vêtements
 
-Lorsque vous importez une photo, l'IA de DressApp détecte automatiquement s'il s'agit d'un **vêtement seul**, d'une **tenue complète portée** ou de **plusieurs pièces disposées ensemble**. Elle supprime l'arrière-plan, identifie les couleurs et reconnaît la coupe ainsi que le style. Des photos nettes et bien éclairées garantissent un détourage précis dès le premier essai, préservant vos **5 crédits de Reconstruction Studio** pour les pièces plus complexes.
+Lorsque vous importez une photo, DressApp détecte si elle montre un **vêtement seul**, une **tenue complète sur une personne** ou **plusieurs articles dans un dressing ou une pile** (inclus dans les forfaits **Manager** et **Professional**, et sur les comptes **Gratuits** avec **15 crédits photo ou plus**). Des photos nettes et lumineuses offrent des détourages propres et des étiquettes exactes dès le premier essai.
 
-### Import de Lots de Vêtements (Forfaits Manager et Professional, ou Forfait Gratuit avec 15+ Crédits de Reconstruction IA)
+### Photos de dressing multi-articles (Forfaits Manager et Professional, ou comptes Gratuits avec 15+ crédits photo)
 
-L'import de lots de vêtements (pipeline de masse) est une fonctionnalité révolutionnaire qui vous permet de photographier vos vêtements directement dans votre placard physique, d'utiliser beaucoup moins de photos et de numériser votre garde-robe en un rien de temps. Il peut identifier et reconstruire :
-- **Des vêtements suspendus dans le placard ou sur un cintre**
+Les photos de dressing multi-articles vous permettent d'ajouter des vêtements directement depuis votre placard en moins de prises, notamment :
+- **Des vêtements suspendus sur cintres ou dans une penderie**
 - **Une étagère à chaussures**
-- **Une pile de chemises ou de t-shirts pliés**
-- **Plusieurs vêtements regroupés** (et pas seulement des vêtements étalés sur un lit !)
+- **Une pile de hauts ou de vêtements pliés**
+- **Plusieurs articles regroupés ensemble**
 
-> **Comment débloquer l'import de lots sur le forfait Gratuit (15+ crédits de reconstruction IA) :** L'import de lots utilise la reconstruction IA **Nano Banana**. Comme une seule photo peut contenir de nombreuses pièces, les utilisateurs du forfait Gratuit ont besoin d'**au moins 15 crédits de reconstruction IA** (disponibles via les packs de crédits sur la page Tarifs) pour débloquer l'import de lots. Si un utilisateur Gratuit a moins de 15 crédits, DressApp suggère de **passer l'image, d'acheter un pack de crédits IA ou de mettre à niveau son forfait**.
+> **Comment les comptes Gratuits débloquent les photos de dressing multi-articles (15+ crédits photo) :** Les photos de dressing multi-articles peuvent traiter jusqu'à 15 vêtements en une seule prise, en utilisant 1 crédit photo par pièce. Comme les comptes Gratuits démarrent avec **5 crédits photo bonus uniques**, une photo de portant s'épuiserait en plein lot. L'achat d'un **pack de crédits** sur la page Tarifs débloque les photos de dressing multi-articles dès que votre solde atteint **15 crédits photo ou plus**, ou vous pouvez passer à **Manager** ou **Professional** (qui incluent 100 crédits photo mensuels). Tout solde positif de crédits photo (> 0) vous permet d'utiliser **Retoucher la photo** sur des articles individuels.
 
-**Les 5 limites de l'import de lots :**
-1. **Idéal pour les couleurs unies et motifs simples** : Parfait pour les tissus unis ou les motifs à carreaux et rayures très simples ; il ne peut pas analyser les imprimés cachés ni les détails fins.
-2. **État du vêtement** : L'image reconstruite reflète rarement l'état d'usure réel du vêtement.
-3. **Peut ignorer certains vêtements** : Certains articles très superposés peuvent être ignorés.
-4. **Peut halluciner des motifs et des couleurs** : L'IA peut parfois inventer des motifs ou des teintes sur les parties cachées — vérifiez toujours la fiche avant d'enregistrer.
-5. **Consomme des crédits de reconstruction** : Chaque pièce reconstruite consomme des crédits de reconstruction.
+**Limites à garder à l'esprit :**
+1. **Idéal pour les couleurs unies et motifs simples** : fonctionne bien pour les teintes unies ou les carreaux et rayures simples ; photographiez les imprimés complexes individuellement.
+2. **État du vêtement** : les images studio restaurées montrent rarement les traces d'usure réelles ou le vieillissement.
+3. **Articles ignorés** : les pièces très serrées ou superposées peuvent être manquées.
+4. **Détails estimés** : les pièces partiellement cachées peuvent recevoir des couleurs ou motifs estimés ; vérifiez donc toujours la fiche article avant d'enregistrer.
+5. **Consomme des crédits photo** : chaque pièce restaurée utilise 1 crédit photo.
 
-> **Note sur la rétrogradation de forfait :** Les utilisateurs Manager ou Professional qui repassent au forfait Gratuit perdent leurs emplacements supplémentaires, **ne conservant que les 100 derniers articles ajoutés dans leur garde-robe**. DressApp vous avertit de la suppression des articles plus anciens et demande confirmation avant d'appliquer la rétrogradation.
+> **Remarque sur la rétrogradation de forfait :** Si vous passez de Manager ou Professional au forfait Gratuit, les emplacements de dressing supplémentaires sont retirés, **ne conservant que les 100 derniers articles ajoutés**. DressApp vous avertit d'abord et vous demande confirmation avant de supprimer les articles plus anciens.
 
-### Les 4 Règles d'Or de la Photo à Plat
+### Les 4 règles d'or de la photo à plat
 
-1. **Choisissez un Endroit Lumineux et une Surface Contrastée**
-   - Posez le vêtement bien à plat dans une pièce lumineuse, idéalement éclairée à la lumière naturelle.
-   - Placez-le sur une **surface de couleur contrastée** (par exemple, un sol foncé pour des vêtements blancs, crème ou pastel, et un drap clair pour des vêtements noirs, bleu marine ou sombres).
-   - Un contraste net sur les bords aide l'IA à détourer proprement les cols, les manches et les ourlets.
+1. **Utilisez une pièce lumineuse et une surface contrastée**
+   - Posez le vêtement à plat dans une pièce lumineuse, éclairée naturellement.
+   - Placez-le sur une **surface contrastée** (par exemple un tapis foncé pour les vêtements blancs ou pastel, et un drap clair pour les vêtements noirs ou bleu marine).
+   - Un contraste net aide DressApp à tracer proprement les cols, manches et ourlets.
 
-2. **Centrez le Vêtement Droit avec de Petites Marges**
-   - Lissez les plis et déployez naturellement les manches ou les jambes de pantalon afin que la coupe complète soit bien visible (pour distinguer clairement un sweat à manches longues d'un t-shirt à manches courtes, par exemple).
-   - Si vous photographiez plusieurs vêtements ensemble, laissez un léger espace entre chaque pièce pour faciliter leur séparation automatique.
-   - Alignez le vêtement **bien droit au centre du cadre**, en laissant de **petites marges régulières** sur les quatre côtés sans couper les bords.
+2. **Centrez le vêtement bien droit avec de petites marges**
+   - Lissez les plis et disposez naturellement les manches ou jambes de pantalon pour que toute la coupe soit visible.
+   - Si vous photographiez plusieurs articles côte à côte, laissez un petit espace entre chaque pièce.
+   - Gardez le vêtement droit dans le cadre avec de **petites marges régulières** sur chaque bord.
 
-3. **Évitez Toute Ombre sur le Tissu**
-   - Vérifiez votre position avant de prendre la photo afin que ni votre corps ni votre téléphone ne projettent d'ombre sur le vêtement.
-   - Les ombres marquées faussent la perception des couleurs (le blanc paraît gris et le bleu marine paraît noir). La lumière du jour indirecte près d'une fenêtre donne les meilleurs résultats.
+3. **Évitez les ombres sur le vêtement**
+   - Assurez-vous que ni votre corps ni votre téléphone ne projettent d'ombre sur le tissu.
+   - Les ombres marquées peuvent faire paraître le blanc gris ou le bleu marine noir. La lumière du jour indirecte près d'une fenêtre donne les meilleurs résultats.
 
-4. **Maintenez le Téléphone Stable**
-   - Tenez votre téléphone bien parallèle au vêtement et **restez immobile** au moment de déclencher.
-   - Une image parfaitement nette permet au modèle d'IA interne de DressApp de distinguer la finesse des matières (comme le lin face au coton, ou la laine face à la maille synthétique) et les motifs subtils.
+4. **Tenez l'appareil photo bien stable**
+   - Tenez votre téléphone parallèle au vêtement et restez stable au moment de déclencher.
+   - Des photos nettes facilitent la reconnaissance des matières, comme le lin par rapport au coton ou la laine par rapport à la maille.
 
 ---
 
-## 3. Numériser Votre Garde-Robe : Plans de Démarrage en 5 Jours
+## 3. Constitution du dressing : Plans de démarrage en 5 jours
 
-Numériser toute une garde-robe d'un seul coup peut sembler long. En divisant votre dressing en **5 catégories quotidiennes simples (10 pièces par jour)** — ou en photographiant une étagère par jour pour tout importer le 5e jour —, vous numérisez vos **50 pièces essentielles en 5 jours** grâce à vos crédits gratuits.
+Ajouter toute votre garde-robe d'un coup peut sembler fastidieux. La répartir sur **5 jours à raison de 10 articles** vous permet de constituer un **dressing essentiel de 50 pièces en 5 jours** avec vos crédits quotidiens gratuits.
 
-### Option A : Le Plan Régulier « 10 Pièces par Jour » (10 Crédits / Jour)
+### Option A : Le plan régulier « 10 articles par jour » (10 crédits / jour)
 
-Importez et vérifiez 10 vêtements chaque jour en quelques minutes :
+Ajoutez et vérifiez 10 articles chaque jour en quelques minutes :
 
-| Jour | Catégorie Cible | Articles à Photographier (10 Pièces) | Crédits Utilisés |
+| Jour | Catégorie ciblée | Articles ciblés (10 vêtements) | Crédits utilisés |
 | :--- | :--- | :--- | :--- |
-| **Jour 1** | **Bas du Quotidien** | Vos 10 jeans, chinos, pantalons habillés, jupes et shorts les plus portés | 10 crédits |
-| **Jour 2** | **Hauts et T-Shirts** | 10 t-shirts essentiels, polos, débardeurs et blouses décontractées | 10 crédits |
-| **Jour 3** | **Chemises, Mailles et Robes** | 10 chemises boutonnées, sweats à capuche, pulls, cardigans ou robes | 10 crédits |
-| **Jour 4** | **Vestes, Manteaux et Superpositions** | 10 blazers, vestes, manteaux, surchemises et gilets | 10 crédits |
-| **Jour 5** | **Chaussures et Accessoires Clés** | 6–7 paires de chaussures incontournables (baskets, mocassins, bottes, escarpins) + 3–4 ceintures, sacs ou chapeaux | 10 crédits |
+| **Jour 1** | **Bas du quotidien** | Vos 10 jeans, chinos, pantalons habillés, jupes et shorts les plus portés | 10 crédits |
+| **Jour 2** | **Hauts et t-shirts du quotidien** | 10 t-shirts, polos, débardeurs et chemisiers décontractés du quotidien | 10 crédits |
+| **Jour 3** | **Chemises, mailles et robes** | 10 chemises boutonnées, sweats à capuche, pulls, gilets ou robes | 10 crédits |
+| **Jour 4** | **Manteaux et superpositions** | 10 blazers, vestes, manteaux, surchemises et gilets sans manches | 10 crédits |
+| **Jour 5** | **Chaussures et accessoires** | 6-7 paires de chaussures favorites (baskets, mocassins, bottes, escarpins) + 3-4 ceintures, sacs ou chapeaux | 10 crédits |
 
-### Option B : Le Plan Cumulatif « Étagère par Étagère » (50 Crédits le 5e Jour)
+### Option B : Le plan par lots « Étagère par étagère » (50 crédits le Jour 5)
 
-Si vous préférez prendre toutes vos photos d'abord et les importer ensuite, profitez du **cumul des crédits sur 30 jours** :
+Si vous préférez prendre toutes vos photos d'abord et les importer ensemble, profitez du **report des crédits sur 30 jours** :
 
-- **Jours 1 à 4 (Photographier et Cumuler) :** Prenez 5 minutes par jour pour photographier une étagère ou une catégorie dans un album dédié sur votre téléphone. Pendant ce temps, vos crédits d'IA interne s'accumulent automatiquement (**10 → 20 → 30 → 40 crédits**).
-- **Jour 5 (Importation Groupée de 50 Pièces) :** Le 5e jour, votre solde atteint **50 crédits**. Ouvrez **Ajouter un article**, sélectionnez vos photos et numérisez l'ensemble de vos 50 pièces essentielles en une seule session !
-
----
-
-## 4. Modification d'un Article : Vérifiez Toujours les Vêtements Ajoutés
-
-> **Important:** **La pertinence des conseils de votre Styliste IA dépend directement de l'exactitude des fiches vêtements.** Prenez l'habitude de vérifier la fiche de chaque nouvel article et d'ajuster ses étiquettes si nécessaire avant d'enregistrer.
-
-Lorsque le Styliste IA compose une tenue ou prépare votre valise, il s'appuie sur les informations enregistrées dans chaque fiche et vérifie que l'ensemble proposé est complet et adapté à l'occasion comme à la météo.
-
-### Les 5 Informations à Vérifier sur Chaque Nouvel Article
-
-1. **Catégorie et Sous-Catégorie** (Haut, Bas, Vêtement d'extérieur, Robe/Ensemble, Chaussures, Accessoires, Tenue traditionnelle)
-   - *Pourquoi c'est important :* Chaque tenue complète doit associer harmonieusement vêtements et chaussures. Si un blazer est enregistré par erreur comme un simple haut au lieu d'un vêtement d'extérieur, le Styliste ne pourra pas le superposer correctement.
-2. **Couleurs** (Couleur principale et secondaire)
-   - *Pourquoi c'est important :* Un éclairage intérieur chaud peut parfois faire paraître le bleu marine noir ou l'écru blanc. Corriger la couleur garantit une harmonie chromatique parfaite.
-3. **Matière / Tissu** (Coton, Lin, Laine, Jean/Denim, Cuir, Soie, etc.)
-   - *Pourquoi c'est important :* Permet de privilégier les matières respirantes en été, les couches isolantes en hiver et les matières respectueuses des codes culturels ou religieux.
-4. **Code Vestimentaire / Style** (Décontracté, Chic décontracté, Affaires, Formel, Sport, Festif/Traditionnel)
-   - *Pourquoi c'est important :* Garantit que le Styliste ne propose jamais une tenue de sport pour un mariage ou une réunion professionnelle.
-5. **Saison et Motif** (Printemps, Été, Automne, Hiver • Uni, Rayé, Carreaux, Fleuri)
-   - *Pourquoi c'est important :* Évite les associations de motifs dissonantes et exclut les manteaux d'hiver lors des journées chaudes.
+- **Jours 1 à 4 (Photographier et économiser des crédits) :** Passez 5 minutes par jour à photographier une étagère dans un album de votre téléphone pendant que vos crédits quotidiens s'accumulent (**10 → 20 → 30 → 40 crédits**).
+- **Jour 5 (Importer les 50 vêtements) :** Le Jour 5, vous disposez de **50 crédits quotidiens**. Ouvrez **Ajouter un article**, sélectionnez vos photos et importez votre garde-robe essentielle en une seule session.
 
 ---
 
-## 5. Conseils Styliste : Comment Formuler Vos Demandes pour un Résultat Optimal
+## 4. Vérifiez toujours les articles nouvellement ajoutés
 
-Chaque demande au Styliste IA dans l'offre Gratuite utilise **1 crédit d'IA interne**. Comprendre comment le Styliste de DressApp analyse votre message vous permet d'obtenir la tenue idéale dès la première demande.
+> **Important :** Votre Styliste s'appuie sur des détails exacts. Jetez un œil à chaque nouvelle fiche et corrigez toute étiquette avant d'enregistrer.
 
-### Comment le Styliste IA Comprend Votre Demande
+Lorsque votre Styliste compose une tenue ou une liste de valise, il lit les étiquettes enregistrées sur chaque pièce pour l'adapter à l'occasion et à la météo.
 
-1. **Fonctionne dans Votre Langue :** Vous pouvez écrire ou parler en français ou dans l'une des 13 langues prises en charge.
-2. **Deux Modes Intelligents (Création de Tenue vs Bilan de Garde-Robe) :**
-   - **Mode 1 — Création de Tenue (« Habille-moi ») :** Lorsque vous demandez *quoi porter* pour un événement, le Styliste compose **1 à 2 tenues complètes** exclusivement à partir des vêtements présents dans votre garde-robe numérique, en expliquant ses choix.
-   - **Mode 2 — Bilan de Garde-Robe (« Que me manque-t-il ? ») :** Lorsque vous demandez *quels basiques me manquent* ou *analyse ma garde-robe*, le Styliste évalue l'équilibre de votre dressing et vous suggère **5 à 7 pièces ciblées** pour multiplier vos possibilités de tenues.
-3. **Prise en Compte du Contexte et de l'Étiquette :**
-   - Le Styliste repère automatiquement quatre éléments clés dans votre demande :
-     1. **Occasion ou Activité** (ex. : *entretien d'embauche, invité à un mariage, dîner au restaurant, journée au bureau, promenade*)
-     2. **Protocole Culturel, Religieux ou Local** (ex. : *visite d'église, synagogue, mosquée, cérémonie traditionnelle, cérémonie de recueillement*)
-     3. **Météo et Température** (ex. : *soirée fraîche et pluvieuse à 12 °C, après-midi ensoleillé*)
-     4. **Pièce Phare ou Préférence de Couleur** (ex. : *autour de mon blazer bleu marine, tons naturels, chaussures plates*)
+### Les 5 détails à vérifier sur chaque nouvel article
 
-### La Formule Simple en 4 Parties pour une Demande Parfaite
+1. **Catégorie et sous-catégorie** (Hauts, Bas, Vêtements d'extérieur, Tenues complètes/Robes, Chaussures, Accessoires, Tenues traditionnelles)
+   - *Pourquoi c'est important :* Si un blazer est enregistré comme simple chemise au lieu de Vêtement d'extérieur, ou si un sweat à capuche est enregistré comme t-shirt à manches courtes, votre Styliste risque de mal le superposer.
+2. **Couleurs** (Couleurs principale et secondaire)
+   - *Pourquoi c'est important :* Une lumière intérieure chaude peut faire paraître le bleu marine noir ou l'écru blanc.
+3. **Matière / Tissu** (Coton, Lin, Laine, Denim, Cuir, Soie, etc.)
+   - *Pourquoi c'est important :* Aide à choisir des tissus respirants quand il fait chaud et des couches chaudes par temps froid.
+4. **Code vestimentaire / Style** (Décontracté, Chic-décontracté, Travail, Formel, Sport, Festif/Traditionnel)
+   - *Pourquoi c'est important :* Évite d'inclure des vêtements de sport ou des shorts de plage dans des propositions formelles ou de bureau.
+5. **Saison et motif** (Printemps, Été, Automne, Hiver · Uni, Rayé, À carreaux, Fleuri)
+   - *Pourquoi c'est important :* Évite les motifs qui jurent et exclut les gros manteaux d'hiver des tenues d'été.
 
-Pour obtenir la recommandation la plus précise en **1 crédit**, structurez votre message ainsi :
+---
 
-> **`[1. Votre Besoin]` + `[2. Occasion et Lieu]` + `[3. Météo / Moment de la Journée]` + `[4. Pièce Favorite ou Couleur Souhaitée]`**
+## 5. Conseils Styliste : Comment demander de meilleures tenues
 
-### Exemples de Demandes Réussies
+Chaque message au Styliste sur le forfait Gratuit utilise **1 crédit quotidien**. Donner un peu de contexte dès le départ permet d'obtenir une meilleure réponse en un seul tour.
 
-#### A. Demander une Tenue Complète
-* **Exemple :** *« Compose-moi une tenue pour un entretien d'embauche formel demain matin. Il fera frais et pluvieux (12 °C). Je préfère une palette bleu marine et blanc. »*
-* **Pourquoi cela fonctionne :** Indique clairement le niveau de formalité, le besoin de protection contre la pluie et les couleurs souhaitées.
+### Comment votre Styliste lit votre message
 
-#### B. Composer une Tenue Autour d'un Vêtement Précis
-* **Exemple :** *« Que dois-je porter ce soir pour un dîner chic décontracté avec mon chino vert olive ? Soirée douce. »*
-* **Pourquoi cela fonctionne :** Fixe votre pantalon vert olive comme pièce centrale et sélectionne la chemise, les chaussures et les accessoires assortis.
+1. **Fonctionne dans votre langue :** Écrivez ou parlez dans l'une des 13 langues prises en charge par DressApp.
+2. **Deux modes (Idées de tenues ou Analyse du dressing) :**
+   - **Idées de tenues (« Habille-moi ») :** Lorsque vous demandez *quoi porter* pour un événement, votre Styliste crée **1 à 2 tenues complètes** en utilisant uniquement les vêtements de votre dressing et explique pourquoi les pièces s'accordent.
+   - **Analyse du dressing (« Que me manque-t-il ? ») :** Lorsque vous demandez *quels basiques me manquent ?* ou *analyse mon dressing*, votre Styliste examine la composition de votre garde-robe et suggère **5 à 7 pièces pratiques** qui s'accorderont bien avec ce que vous possédez déjà.
+3. **Contexte et étiquette :**
+   - Ajoutez ces quatre précisions lorsque c'est pertinent :
+     1. **Occasion / Activité** (entretien d'embauche, invité de mariage, soirée en amoureux, journée au bureau, balade du week-end)
+     2. **Usages culturels ou locaux** (synagogue, visite d'église, mosquée, mariage hindou, visite de temple, visite de condoléances)
+     3. **Météo et température** (pluvieux, soirée fraîche à 10°C, après-midi chaud et ensoleillé)
+     4. **Article ou couleur spécifique** (construire autour de mon blazer bleu marine, tons terre, chaussures plates)
 
-#### C. Étiquette Culturelle, Religieuse ou de Voyage
-* **Exemple :** *« Recommande-moi une tenue respectueuse issue de ma garde-robe pour visiter une église à Rome par un après-midi ensoleillé. »*
-* **Pourquoi cela fonctionne :** Applique automatiquement les règles de sobriété et de bienséance adaptées au lieu tout en tenant compte de la météo.
+### La formule en 4 parties
 
-#### D. Faire le Bilan des Basiques Manquants
-* **Exemple :** *« Analyse ma garde-robe et dis-moi quels basiques essentiels il me manque pour créer davantage de tenues chic décontractées et formelles. »*
-* **Pourquoi cela fonctionne :** Active le mode Bilan de Garde-Robe et dresse une liste précise des pièces les plus utiles pour compléter votre dressing.
+> **`[1. Ce dont vous avez besoin]` + `[2. Occasion et lieu]` + `[3. Météo / moment de la journée]` + `[4. Article ou couleur préférée]`**
 
-### Conseils Pratiques à Retenir
+### Exemples de demandes
 
-* **Évitez les messages d'un seul mot** comme *« Tenue »* ou *« Aide »* : préciser l'occasion et la météo change tout.
-* **Séparez une demande de tenue et une demande de bilan** dans deux messages distincts afin d'obtenir une réponse complète pour chacune.
-* **Gardez Votre Profil à Jour :** Renseignez votre **Genre**, votre **Niveau de sobriété** et votre **Ville** dans votre Profil — le Styliste les utilise automatiquement à chaque demande !
+#### A. Demander une tenue complète
+* **Exemple :** *« Compose une tenue pour un entretien d'embauche formel demain matin. Il fera frais et pluvieux (12°C). Je préfère le bleu marine et le blanc. »*
+* **Pourquoi ça fonctionne :** Donne le code vestimentaire, les besoins météo et la préférence de couleur en une seule phrase.
+
+#### B. Construire autour d'une pièce précise
+* **Exemple :** *« Que dois-je porter pour un dîner chic-décontracté ce soir avec mon chino olive ? Temps doux en soirée. »*
+* **Pourquoi ça fonctionne :** Garde votre chino olive comme pièce maîtresse et accorde chemise, chaussures et accessoires autour.
+
+#### C. Usages culturels, religieux ou de voyage
+* **Exemple :** *« Recommande-moi une tenue respectueuse tirée de mon dressing pour visiter une église à Rome par un après-midi ensoleillé. »*
+* **Pourquoi ça fonctionne :** Aligne pudeur et météo en même temps.
+
+#### D. Analyser votre dressing pour trouver les basiques manquants
+* **Exemple :** *« Analyse mon dressing et dis-moi quels basiques du quotidien il me manque pour composer plus de tenues chic-décontractées. »*
+* **Pourquoi ça fonctionne :** Passe en mode Analyse du dressing et met en avant des ajouts utiles.
+
+### Conseils rapides
+* **Évitez les demandes d'un seul mot** comme *« Tenue »* ou *« Aide »*. Préciser où vous allez et la météo aide immédiatement.
+* **Demandez une tenue et une analyse de dressing dans des messages séparés** afin d'obtenir une réponse complète pour chacun.
+* **Gardez votre profil à jour :** Enregistrez votre **Genre**, votre **Préférence de pudeur** et votre **Adresse** dans Profil pour que votre Styliste en tienne compte automatiquement.

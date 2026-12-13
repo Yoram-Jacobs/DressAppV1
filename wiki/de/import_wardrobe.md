@@ -1,22 +1,22 @@
-# Importieren Ihrer bestehenden Garderobe
+# Ihre bestehende Garderobe importieren
 
-Nutzen Sie bereits eine andere digitale Kleiderschrank-App oder besitzen Sie digitale Kaufbelege? Sie können Ihre vorhandene Garderobe in wenigen Minuten zu DressApp übertragen.
+Nutzen Sie bereits eine andere digitale Kleiderschrank-App oder haben Sie digitale Online-Kaufbelege? Sie können Ihre Garderobe in wenigen Minuten zu DressApp übertragen.
 
 ## Möglichkeiten zum Import Ihrer Kleidung
 
-### 1. Garderoben-Migrationsagent & Migrationszentrale (Manager- & Professional-Pläne)
-- Öffnen Sie die **Garderoben-Migrationszentrale** (`/migration`) oder wählen Sie **Garderobe importieren** in Ihren **Profil-Einstellungen**.
-- **Auswählen & Verbinden**: Wählen Sie Ihre bisherige Kleiderschrank-Plattform (z. B. Whering, Acloset, Stylebook, Smartli, Indyx, BeautyAI) oder geben Sie eine Web-URL ein.
-- **Überwachter In-App-Browser**: DressApp öffnet die Plattform in einer integrierten, geschützten Browsersitzung.
-- **Pop-ups schließen & navigieren**: Melden Sie sich bei Ihrem Konto an, schließen Sie Cookie-Hinweise sowie Werbe-Pop-ups und navigieren Sie zu Ihrer Kleiderschrank-Übersicht.
-- **Verschiebbares DressApp Agent-Symbol**: Ein kompaktes, ziehbares DressApp Agent-Symbol schwebt auf dem Bildschirm. Ziehen Sie es an eine beliebige Stelle, damit keine Anmeldefelder oder Schließen-Buttons verdeckt werden.
-- **Tippen zum Migrieren**: Sobald Ihre Garderoben-Übersicht sichtbar ist, tippen Sie auf das DressApp Agent-Symbol und klicken Sie auf **Garderoben-Migration starten**.
-- **Automatisierte KI-Erfassung**: Der Agent scannt das Raster, schneidet Kleidungsstücke zu, entfernt Hintergründe mit GarmentVision, weist KI-Tags zu und speichert alles direkt in Ihrer DressApp-Garderobe.
-- **Alternative mit Screenshots / Video**: Sie können auch Screenshots oder eine Bildschirmaufnahme Ihres Kleiderschranks direkt aus Ihrer Fotogalerie hochladen.
+### 1. Garderoben-Import-Hub (Tarife Manager & Professional)
+- Öffnen Sie den **Garderoben-Import** (`/migration`) oder wählen Sie **Garderobe importieren** in Ihren **Profil**-Einstellungen.
+- **Auswählen & Verbinden**: Wählen Sie Ihre bisherige Garderoben-App (z. B. Whering, Acloset, Stylebook, Smartli, Indyx oder BeautyAI) oder geben Sie eine beliebige Garderoben-Webadresse ein.
+- **In-App-Browser**: DressApp öffnet die Plattform in einem eingebetteten Browserfenster direkt in der App.
+- **Pop-ups schließen & navigieren**: Melden Sie sich an, schließen Sie Cookie-Hinweise oder Werbe-Pop-ups und öffnen Sie Ihre Kleiderschrank-Übersicht.
+- **Verschiebbares Import-Symbol**: Ein kompaktes, ziehbares DressApp-Symbol schwebt auf dem Bildschirm, sodass Sie es bei Bedarf aus dem Weg von Anmeldefeldern oder Schaltflächen schieben können.
+- **Tippen zum Importieren**: Sobald Ihre Garderoben-Übersicht sichtbar ist, tippen Sie auf das DressApp-Symbol und wählen Sie **Garderoben-Import starten**.
+- **Automatischer Import**: DressApp scannt die Übersicht, schneidet jedes Teil zu, bereinigt den Hintergrund, ergänzt Details und speichert Ihre Kleidung in Ihrem DressApp-Kleiderschrank.
+- **Screenshots & Bildschirmaufnahmen**: Sie können auch Screenshots oder Bildschirmaufnahmen Ihres Kleiderschranks direkt aus Ihrer Fotomediathek hochladen.
 
 ### 2. Import aus Online-Shop-Links oder digitalen Belegen
 - Fügen Sie einen Produktlink aus einem Online-Shop ein oder laden Sie einen Bestellbestätigungs-Screenshot oder einen PDF-Beleg hoch.
-- DressApp extrahiert automatisch Foto, Marke, Größe und Preis jedes Kleidungsstücks.
+- DressApp liest Foto, Marke, Größe und Preis jedes Artikels automatisch aus.
 
-### 3. Automatische Freistellung & Duplikatschutz
-- Die DressApp-KI entfernt den Hintergrund jedes importierten Artikels, ergänzt Kategorie, Farben sowie Saison und überspringt Duplikate automatisch.
+### 3. Automatische Bereinigung & Duplikatschutz
+- DressApp bereinigt den Hintergrund jedes importierten Teils, ergänzt Kategorie, Farben sowie Saison und überspringt Duplikate, damit Ihr Kleiderschrank übersichtlich bleibt.

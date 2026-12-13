@@ -1,119 +1,101 @@
 # Assistant d'achat
 
-Achetez intelligemment en ligne et trouvez la taille exacte correspondant à vos mensurations physiques.
+Achetez en ligne malin et trouvez la taille exacte adaptée à vos mensurations corporelles.
 
 ## Aperçu
-L'Assistant d'achat de DressApp vous aide à trouver la taille parfaite lorsque vous achetez en ligne. Il fonctionne de deux manières :
-- **Extension Chrome** : Une extension complète pour les navigateurs Chrome de bureau
-- **Bookmarklet mobile** : Un bookmarklet léger pour les téléphones et tablettes
+L'Assistant d'achat DressApp vous aide à trouver la taille parfaite lorsque vous achetez en ligne. Il fonctionne de deux manières :
+- **Extension Chrome** : Une extension complète pour les navigateurs Chrome sur ordinateur
+- **Hub d'achat mobile et feuille de partage native** : Vérification instantanée des tailles directement sur votre téléphone ou tablette
 
-Les deux options scannent les tableaux de tailles sur les sites web de détail, les comparent à vos mensurations enregistrées et vous recommandent votre meilleur ajustement instantanément. Fini les devinettes — juste des achats en toute confiance !
+Les deux options lisent les guides des tailles sur les sites marchands, les comparent à vos mensurations enregistrées et vous recommandent immédiatement la meilleure taille. Fini les hésitations.
 
-## Conditions préalables
-- Un compte DressApp actif
-- Des mensurations corporelles enregistrées (taille, poids, tour de taille, longueur du pied) dans les paramètres de votre profil
-- Pour l'extension Chrome : Navigateur Google Chrome sur bureau
-- Pour le bookmarklet mobile : Tout navigateur mobile moderne (Safari, Chrome, etc.)
+## Prérequis
+- Un compte utilisateur DressApp actif
+- Des mensurations corporelles enregistrées (taille, poids, tour de taille, longueur du pied) dans les paramètres de votre Profil
+- Sur ordinateur : Navigateur Google Chrome
+- Sur mobile : Tout navigateur mobile moderne (Chrome, Safari, Edge, etc.)
 
-## Option A : Extension Chrome (Recommandée)
+## Option A : Extension Chrome sur ordinateur (Recommandée pour PC/Mac)
 
 ### Installation
-1. Visitez [dressapp.co/extension/connect](https://dressapp.co/extension/connect)
-2. Cliquez sur **"Connecter à DressApp"** pour lier votre compte
-3. L'extension s'installe automatiquement dans Chrome
-4. Recherchez l'icône DressApp dans la barre d'outils de votre navigateur
+1. Installez l'extension officielle directement depuis le [Chrome Web Store](https://chromewebstore.google.com/detail/dressapp-shopping-assista/jdhaijhhipacplnjlhmnjaljhfmeoidp)
+2. Cliquez sur **« Ajouter à Chrome »**
+3. Ouvrez la fenêtre de l'extension depuis la barre d'outils de votre navigateur et cliquez sur **« Connecter à DressApp »** pour lier votre compte
+4. C'est prêt ! Les recommandations de taille s'affichent désormais automatiquement sur les sites marchands compatibles.
 
 ### Comment l'utiliser
 1. **Visitez n'importe quelle boutique compatible** (SHEIN, AliExpress, Zara, Asos, H&M, etc.)
-2. **Recherchez le bouton DressApp** — vous verrez :
-   - Un bouton flottant dans le coin inférieur gauche (`* DressApp`)
-   - OU un bouton en ligne à côté du sélecteur de tailles (`* DressApp size`)
-3. **Cliquez sur le bouton** — l'extension automatiquement :
-   - Scanne la page à la recherche de tableaux de tailles
-   - Analyse le tableau en utilisant l'IA
-   - Affiche votre recommandation de taille personnalisée
-4. **Voyez votre résultat** — une carte apparaît montrant :
-   - Votre taille recommandée (ex. "Taille 38")
-   - Niveau de confiance (ex. "90% de confiance")
-   - Quelles mensurations correspondent (buste, taille, etc.)
-   - Tailles alternatives si vous préférez un ajustement plus ample ou plus serré
+2. **Repérez le bouton DressApp**, qui apparaît soit comme :
+   - Un bouton flottant en bas à gauche (`* DressApp`)
+   - OU un bouton intégré à côté du sélecteur de taille (`* DressApp size`)
+3. **Cliquez sur le bouton**, et l'extension va automatiquement :
+   - Analyser la page pour trouver les guides des tailles
+   - Lire et comparer les mesures
+   - Afficher votre recommandation de taille
+4. **Consultez votre résultat** sur une carte indiquant :
+   - Votre taille recommandée (ex. « Taille 38 »)
+   - Le niveau de confiance (ex. « 90 % de confiance »)
+   - Les mesures correspondantes (poitrine, taille, etc.)
+   - Des tailles alternatives si vous préférez une coupe plus ample ou plus ajustée
 
-## Option B : Bookmarklet mobile
+## Option B : Hub d'achat mobile et feuille de partage native (Pour téléphones mobiles)
 
-### Installation
-1. Sur votre téléphone, allez à votre page Profil DressApp
-2. Trouvez la section **Assistant d'achat**
-3. Copiez le code du bookmarklet fourni
-4. Ajoutez-le aux signets de votre navigateur mobile :
-   - **Safari (iOS)** : Appuyez sur le bouton Partager → "Ajouter aux signets"
-   - **Chrome (Android)** : Appuyez sur les trois points → "Signet" ou "Ajouter à l'écran d'accueil"
+Sur mobile, vous n'avez pas besoin d'installer d'extensions de navigateur, de copier des scripts ni de modifier des favoris. Deux solutions simples s'offrent à vous :
 
-### Comment l'utiliser
-1. **Visitez n'importe quelle boutique compatible** dans votre navigateur mobile
-2. **Naviguez vers une page produit** avec des informations de tailles
-3. **Ouvrez vos signets** et appuyez sur le bookmarklet DressApp
-4. **Accordez la permission** si demandée (le bookmarklet doit lire la page)
-5. **Voyez votre recommandation** — une carte apparaît avec votre meilleure correspondance de taille
+### Solution 1 : Dans le Hub d'achat de DressApp
+1. Ouvrez le **Hub d'achat** dans DressApp (`/shopping`).
+2. Sélectionnez n'importe quelle plateforme mode (Zara, ASOS, Mango, AliExpress, etc.) ou collez l'URL de n'importe quelle boutique.
+3. Vos tailles personnalisées par marque (**Haut / Chemise**, **Bas / Pantalon**, **Chaussures**) sont précalculées et affichées immédiatement.
+4. Appuyez à tout moment sur l'**assistant mètre-ruban flottant** à l'écran pour analyser des vêtements précis ou scanner des tableaux de tailles sur place !
 
-## Recadrage manuel (si la détection automatique ne fonctionne pas)
-
-Parfois, les tableaux de tailles sont cachés ou dans des formats inhabituels. Pas de problème !
-
-1. Cliquez sur le bouton DressApp ou le bookmarklet
-2. Si aucun tableau n'est trouvé automatiquement, vous verrez **"Dessinez un rectangle autour du tableau de tailles"**
-3. **Appuyez et maintenez** pour dessiner un rectangle autour de la zone du tableau de tailles
-4. Ajustez le rectangle si nécessaire
-5. Appuyez sur **Apply** pour confirmer
-6. L'assistant analyse la zone recadrée et affiche votre recommandation
+### Solution 2 : Dans Chrome mobile, Safari ou les applications de boutiques
+1. Lorsque vous parcourez Zara, ASOS ou toute boutique dans votre navigateur mobile ou l'application du magasin, trouvez un vêtement qui vous plaît.
+2. Appuyez sur le bouton natif **Partager** du navigateur (l'icône de flèche dans Safari ou les 3 points `⋮` → **Partager** dans Chrome).
+3. Appuyez sur **DressApp** dans le menu de partage.
+4. DressApp s'ouvre instantanément, compare le vêtement à vos mensurations corporelles et vous recommande la coupe la plus adaptée !
+5. **Astuce** : Si une boutique masque les mesures derrière des fenêtres contextuelles, faites une capture d'écran puis appuyez sur **Partager → DressApp** depuis l'aperçu de la capture. DressApp lit automatiquement le tableau sur votre capture d'écran.
 
 ## Ce que vous verrez
 
 ### Carte de recommandation de taille
 - Taille recommandée avec pourcentage de confiance
 - Pourquoi cette taille correspond à vos mensurations
-- Tailles alternatives (ex. "M pour un ajustement ajusté" ou "L pour un ajustement ample")
+- Tailles alternatives (ex. « M pour une coupe ajustée » ou « L pour une coupe ample »)
 
 ### Cartes d'avertissement
-- Si vos mensurations corporelles semblent inhabituelles, vous recevrez un avertissement amical
-- Si vous n'êtes pas connecté, on vous demandera de lier votre compte
+- Si vos mensurations de profil semblent inhabituelles, vous recevrez un avis amical
+- Si vous n'êtes pas connecté, vous serez invité à relier votre compte
 
 ## Résultats attendus
-Recommandations de tailles précises et en temps réel affichées directement sur les descriptions de produits des magasins de détail, éliminant les retours dus à des problèmes de taille.
+Des recommandations de taille précises et en temps réel affichées directement sur les fiches produits des boutiques en ligne, réduisant les retours liés aux erreurs de taille.
 
-## Magasins compatibles
-L'Assistant d'achat fonctionne sur la plupart des sites de e-commerce, notamment :
+## Boutiques compatibles
+L'Assistant d'achat fonctionne sur la plupart des sites e-commerce, notamment :
 - SHEIN
 - AliExpress
 - Zara
 - Asos
 - H&M
-- Et beaucoup d'autres !
+- Mango
+- Nike
+- Uniqlo
+- Et bien d'autres !
 
 ## Dépannage
 
-### Extension Chrome
-- **Aucun bouton DressApp visible ?** Actualisez la page et attendez quelques secondes pour le chargement de l'extension.
-- **Message "No clear match" ?** Essayez de dessiner un rectangle plus serré autour de la zone du tableau de tailles uniquement (utilisez le recadrage manuel).
-- **"DressApp was just updated" ?** Actualisez la page pour charger la dernière version.
-- **Demandes de permission ?** L'extension peut demander la permission de lire la page — c'est normal et nécessaire pour analyser les tableaux de tailles.
+### Extension Chrome sur ordinateur
+- **Aucun bouton DressApp visible ?** Actualisez la page et attendez quelques secondes que l'extension se charge.
+- **Message « No clear match » ?** Essayez de tracer un cadre plus serré autour de la zone du tableau des tailles uniquement (utilisez le recadrage manuel).
+- **« DressApp was just updated » ?** Actualisez la page pour charger la dernière version.
+- **Demandes d'autorisation ?** L'extension peut demander l'autorisation de lire la page. C'est normal et nécessaire pour lire les tableaux des tailles.
 
-### Bookmarklet mobile
-- **Le bookmarklet ne fonctionne pas ?** Assurez-vous d'être sur une page produit avec des informations de tailles.
-- **Aucune recommandation n'apparaît ?** Essayez d'actualiser la page et d'appuyer à nouveau sur le bookmarklet.
-- **Le dessin du rectangle ne fonctionne pas ?** Assurez-vous d'appuyer et de maintenir, puis de dessiner le rectangle.
-
-### Problèmes généraux
-- **Aucun badge de recommandation** : Assurez-vous d'être connecté à votre compte dans la popup de l'extension ou le bookmarklet.
-- **Mensurations vides** : Retournez aux paramètres de votre profil et remplissez tous les champs de mensuration (taille, poids, tour de taille, longueur du pied).
-- **Mauvaise taille recommandée ?** Vérifiez que vos mensurations corporelles sont à jour dans votre profil.
+### Achats sur mobile
+- **DressApp n'apparaît pas dans la feuille de partage de votre téléphone ?** Ouvrez DressApp une fois depuis l'écran d'accueil de votre mobile pour permettre à Android/iOS d'enregistrer la cible de partage.
+- **Lien de boutique protégé par une vérification anti-bot ?** Faites simplement une capture d'écran du tableau des tailles et appuyez sur **Partager → DressApp** ou importez-la dans l'Assistant d'achat.
+- **Mauvaise taille recommandée ?** Vérifiez que vos mensurations corporelles (poitrine, taille, hanches, entrejambe, longueur du pied) sont à jour dans votre Profil.
 
 ## Confidentialité et sécurité
-- Vos mensurations corporelles sont stockées de manière sécurisée dans votre compte DressApp
-- L'assistant ne lit que les données de tableaux de tailles sur les pages de produits
+- Vos mensurations corporelles sont stockées en toute sécurité dans votre compte DressApp
+- L'assistant lit uniquement les données des tableaux de tailles sur les pages produits
 - Aucune donnée personnelle d'achat n'est partagée avec des tiers
 - Vous pouvez déconnecter l'extension à tout moment depuis votre profil DressApp
-
-## Limitations
-- L'analyse des tableaux de tailles est limitée aux magasins compatibles
-- Le bookmarklet mobile a moins de fonctionnalités que l'extension Chrome
-- Certains magasins avec des formats de tableaux de tailles personnalisés peuvent nécessiter un recadrage manuel

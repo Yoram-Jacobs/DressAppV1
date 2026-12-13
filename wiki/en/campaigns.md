@@ -1,32 +1,30 @@
 # Local Fashion Campaigns
 
-Discover and interact with regional fashion promotions and expert recommendations.
+Browse local fashion offers, discounts, and stylist promotions near you.
 
 ## Overview
-The Campaigns system links you to verified fashion professionals in your neighborhood. Boutiques, tailors, personal shoppers, and stylists publish targeted campaigns showcasing discounts, styling packages, and new store arrivals. As a regular user, you can browse, save, and navigate to these local offers.
+Local boutiques, tailors, personal shoppers, and stylists share regional promotions, discounts, and new arrivals through Campaigns. You can browse, save, and get directions to local offers.
 
 ## Prerequisites
 - A verified DressApp account.
-- **Location Services** enabled to find offers near you.
+- **Location Services** enabled to see nearby offers.
 
 ## Step-by-Step
-1. **Browse Campaigns**: Open the **Experts** page and click the **Campaigns** tab to see active promotions near your location.
-2. **View Details**: Click on any campaign to see its complete description, coupon codes, and run dates.
-3. **Locate on Google Maps**: Use the embedded map or click the address link to see the business location on Google Maps and get directions.
-4. **Save & Share**: Toggle the bookmark button on any campaign to save it to your dashboard, or click share to send it to friends.
-5. **Redeem coupon**: Copy the coupon code listed on the campaign page and present it at the local business.
+1. **Browse Campaigns**: Open the **Experts** page and select the **Campaigns** tab to view active promotions near you.
+2. **View Details**: Tap any campaign to read the description, coupon codes, and valid dates.
+3. **Locate on Google Maps**: Use the embedded map or tap the address link to open directions in Google Maps.
+4. **Save & Share**: Bookmark a campaign to save it, or tap Share to send it to friends.
+5. **Redeem Coupon**: Copy the coupon code from the campaign page and show it at the local shop.
 
 ## Expected Results
-- Live local promotions populated in your radius.
-- Interactive mapping showing precise business locations.
-- Seamless redirection to maps and contact details.
+- Active local promotions shown within your distance radius.
+- Map pins and quick links to directions and contact info.
 
 ## Troubleshooting
 - **No campaigns visible**:
-  - Check if your max distance in **Profile → Campaign Notifications** is set too narrow (try widening it to 25km or 50km).
-  - Ensure your device location permissions are active.
-- **Coupon code invalid**: Verify the campaign's run dates; some offers are only valid during limited times.
+  - Check your distance radius in **Profile → Campaign Notifications** and widen it to 25 km or 50 km.
+  - Make sure location access is enabled for DressApp.
+- **Coupon code invalid**: Check the campaign's active dates.
 
 ## Limitations
-- Campaigns are only shown if their targets match your profile age range and styling preferences.
-- Offers are strictly local; if there are no verified experts running active promotions in your region, the feed will show a fallback prompt.
+- Offers are local; if no verified experts are running active campaigns in your area, the feed will be empty.

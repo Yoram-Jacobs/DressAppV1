@@ -28,9 +28,9 @@ export default function AboutUs() {
     {
       id: 'eyes',
       icon: Camera,
-      title: t('about.feature1_title', { defaultValue: 'Zero-Friction Digitization ("The Eyes")' }),
-      desc: t('about.feature1_desc', { defaultValue: 'Snapshot clothes on your bed or rack. Our neural vision engine segments items, creates clean transparent cutouts, and extracts 20+ fine-grained attributes automatically.' }),
-      tag: t('about.feature1_tag', { defaultValue: 'Computer Vision' })
+      title: t('about.feature1_title', { defaultValue: 'Fast closet capture' }),
+      desc: t('about.feature1_desc', { defaultValue: 'Photograph clothes on your bed or on a rack. DressApp separates each piece, cleans the background, and fills in color, fabric, and fit.' }),
+      tag: t('about.feature1_tag', { defaultValue: 'Photo Capture' })
     },
     {
       id: 'migration',
@@ -49,8 +49,8 @@ export default function AboutUs() {
     {
       id: 'stylist',
       icon: Sparkles,
-      title: t('about.feature4_title', { defaultValue: 'Context-Aware AI Stylist' }),
-      desc: t('about.feature4_desc', { defaultValue: 'Conversational styling via voice or text grounded in your actual physical wardrobe, real-time local weather forecasts, and Google Calendar appointments.' }),
+      title: t('about.feature4_title', { defaultValue: 'Personal Stylist' }),
+      desc: t('about.feature4_desc', { defaultValue: 'Talk or type to plan outfits based on the clothes you own, local weather, and your Google Calendar.' }),
       tag: t('about.feature4_tag', { defaultValue: 'Daily Confidant' })
     },
     {
@@ -77,8 +77,8 @@ export default function AboutUs() {
     {
       id: 'suitcase',
       icon: Briefcase,
-      title: t('about.feature8_title', { defaultValue: 'Intelligent Suitcase Packing' }),
-      desc: t('about.feature8_desc', { defaultValue: 'AI-curated travel capsules mapped to your destination weather and itinerary. Never overpack or forget critical pieces on your trips again.' }),
+      title: t('about.feature8_title', { defaultValue: 'Suitcase Planner' }),
+      desc: t('about.feature8_desc', { defaultValue: 'Travel packing lists built from your closet for your destination weather and schedule.' }),
       tag: t('about.feature8_tag', { defaultValue: 'Travel Companion' })
     },
     {
@@ -111,8 +111,8 @@ export default function AboutUs() {
       desc: t('about.val3_desc', { defaultValue: 'Clean typography, generous whitespace, tactile surfaces, and zero digital clutter. An experience that feels like an art-directed luxury magazine.' })
     },
     {
-      title: t('about.val4_title', { defaultValue: 'Sovereign Privacy by Design' }),
-      desc: t('about.val4_desc', { defaultValue: 'Your wardrobe is deeply personal. We never sell your photos or styling history to advertisers. Built with private sovereign AI architecture.' })
+      title: t('about.val4_title', { defaultValue: 'Privacy by Design' }),
+      desc: t('about.val4_desc', { defaultValue: 'Your closet is private. We never sell your photos or outfit history to advertisers.' })
     },
     {
       title: t('about.val5_title', { defaultValue: 'Circular by Design' }),
@@ -292,7 +292,7 @@ export default function AboutUs() {
                 {t('about.wait_p2', { defaultValue: 'For six years, he experimented, tested emerging vision models, and refined the mathematics of wardrobe organization. Finally, in 2026, the breakthrough arrived: ultra-responsive multimodal artificial intelligence, real-time semantic garment segmentation, and sovereign private AI pipelines.' })}
               </p>
               <p>
-                {t('about.wait_p3', { defaultValue: 'In April 2026, Yoram sat down at his desk inside the studio and began building. Every line of code—from the neural vision pipelines to the fluid responsive web experience and mobile app—was crafted directly by his own hands as a one-man enterprise.' })}
+                {t('about.wait_p3', { defaultValue: 'In April 2026, Yoram started building. He wrote every part of the app himself, from garment photo detection to the web and mobile apps.' })}
               </p>
               <div className="pt-2 flex items-center gap-3">
                 <Badge className="bg-primary text-primary-foreground font-medium px-3 py-1">

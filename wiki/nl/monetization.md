@@ -1,24 +1,30 @@
-# Abonnementen, Credits & Abonnementsdegradatie
+# Abonnementen & credits
 
-## Overzicht
-DressApp biedt een transparant abonnementsmodel met drie niveaus (**Free**, **Manager** en **Professional**), aangevuld met losse opwaardeerpakketten (Pay-As-You-Go).
+DressApp biedt een Free-abonnement naast maandelijkse en jaarlijkse abonnementen en optionele creditpakketten.
 
-## Abonnementsniveaus
-| Functie | Free ($0) | Manager ($10/mnd of $100/jr) | Professional ($15/mnd of $150/jr) |
-| :--- | :--- | :--- | :--- |
-| **Maximale Kastcapaciteit** | 100 items | 200 items | 300 items |
-   - Inclusief **dagelijkse outfitsuggesties** aangedreven door Gemini (**1 AI-credit** per dagelijks voorstel uit uw dagelijkse tegoed of creditbundel).
-| **AI Kledingreconstructies** | 5 / maand | 50 / maand | 100 / maand |
-| **Cluster Kleding Uploaden (`mass`)** | Ontgrendeld met 15+ AI-reconstructiecredits | Inbegrepen | Inbegrepen |
-| **AI Outfitsuggesties** | 5 / maand | 30 / maand | 100 / maand |
-| **AI Virtuele Try-Ons** | 1 / maand | 15 / maand | 50 / maand |
+## Overzicht van abonnementen
 
-## Hoe Cluster Uploaden Wordt Ontgrendeld voor Free-gebruikers (15+ AI-reconstructiecredits)
-Cluster kleding uploaden (`mass`-pipeline) gebruikt Nano Banana om meerdere kledingstukken uit één foto te reconstrueren. Free-gebruikers die **15 of meer AI-reconstructiecredits** bezitten (door een pakket van 10, 50 of 100 credits te kopen op de Prijzen-pagina) ontgrendelen direct de cluster-pipeline. Heb je minder dan 15 credits, dan stelt DressApp voor om de afbeelding over te slaan, een creditpakket te kopen of te upgraden naar **Manager** of **Professional**. De **Garderobe Migratie-agent** (bulkimport van 50+ items uit andere apps) blijft exclusief voor **Manager** en **Professional**.
+1. **Free-abonnement**:
+   - Bewaar gratis tot **100 kastitems** en breid uit tot **150 items** door je uitnodigingslink met vrienden te delen (**+10 gratis plekken** voor elke vriend die zich aanmeldt).
+   - Bevat **10 dagelijkse credits** (oplopend tot **300 credits in 30 dagen**) voor scans van losse items, outfitscans, Stylistchats en Kofferpaklijsten.
+   - Bevat **dagelijkse outfitsuggesties** (**1 credit** per suggestie uit je dagelijkse of gekochte creditsaldo).
+   - Bevat **5 eenmalige bonus-fotocredits** bij aanmelding om fotoretouches en nieuwe opnames te proberen.
+   - Koop op elk moment extra fotocredits via niet-verlopende creditpakketten (10, 50 of 100 credits) op de Prijzen-pagina. Met elk positief fotocreditsaldo (> 0) kun je losse items bewerken en retoucheren.
+   - Foto's van losse items en volledige outfits werken direct. **Kledingkastfoto's met meerdere items** (hangers, schoenenrekken of stapels) worden in het Free-abonnement ontgrendeld zodra je **15 of meer fotocredits** hebt, zodat een grote batch nooit halverwege zonder credits komt te zitten.
 
-## Waarschuwing bij Abonnementsdegradatie (Downgrade naar Free)
-Als een **Manager**- (200 plekken) of **Professional**-gebruiker (300 plekken) teruggaat naar het **Free-abonnement**:
-- **Verlies van extra kastplekken:** Je maximale kastcapaciteit wordt teruggezet naar **100 items**.
-- **Alleen de laatste 100 toegevoegde items blijven behouden:** Het systeem bewaart uitsluitend de **50 meest recent toegevoegde kledingstukken** in je kast.
-- **Oudere kastitems worden definitief verwijderd:** Alle oudere kledingstukken buiten de laatste 100 toegevoegde items worden permanent gewist.
-- **Bevestiging vereist:** Voordat de degradatie wordt uitgevoerd, toont DressApp een duidelijke waarschuwing en vraagt om je expliciete bevestiging.
+2. **Manager-abonnement ($10/maand of $100/jaar)**:
+   - Geeft je **onbeperkte kastruimte**, **onbeperkte dagelijkse styling**, **100 maandelijkse fotocredits**, **kledingkastfoto's met meerdere items**, ochtendmeldingen voor outfits, Agendasynchronisatie, verkopen op de Marketplace, Garderobe-import en volledige toegang tot **Trend Scout**.
+
+3. **Professional-abonnement ($15/maand of $150/jaar)**:
+   - Gemaakt voor stylisten, kleermakers en creators.
+   - Bevat alles uit Manager, plus een geverifieerde vermelding in de **Expertgids**, promotiecampagnes, prioriteitsondersteuning en **100 maandelijkse fotocredits**.
+
+## Melding bij downgraden & kastlimiet
+- **Manager- en Professional-gebruikers die downgraden naar het Free-abonnement verliezen extra kastplekken, waardoor alleen de laatste 100 toegevoegde items in hun kast bewaard blijven.**
+- Oudere items boven de limiet van het Free-abonnement worden verwijderd zodra je terugschakelt naar Free.
+- Voordat je een downgrade of opzegging bevestigt, laat DressApp zien hoeveel items worden beïnvloed en vraagt om je bevestiging.
+
+## Zo upgrade of beheer je je abonnement
+1. Open je **Profiel**-pagina en scrol naar **Abonnement & credits**.
+2. Klik op **Abonnementen bekijken** of **Prijzen**.
+3. Kies een abonnement om te upgraden, of bekijk de waarschuwing voordat je terugschakelt naar Free.

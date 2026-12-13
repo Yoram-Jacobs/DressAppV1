@@ -1,13 +1,21 @@
-# Mit Ihrem KI-Stylisten sprechen
+# Mit Ihrem Stylisten sprechen
 
-Ihr **KI-Stylist** ist Ihr persönlicher Modeberater rund um die Uhr. Er kennt Ihren Kleiderschrank, prüft das lokale Wetter und Ihren Kalender und schlägt komplette Outfits nach Ihrem Geschmack vor.
+Ihr **Stylist** steht Ihnen jederzeit zur Verfügung, um Ihnen bei der Outfit-Wahl zu helfen. Er prüft die Kleidung in Ihrem Kleiderschrank, berücksichtigt Ihr lokales Wetter sowie Ihren Kalender und schlägt komplette Outfits passend zu Ihrem Geschmack vor.
 
-## So arbeitet die KI
-- **Manager- & Professional-Tarife**: Nutzen das **hochmoderne KI-Modell** von DressApp für besonders schnelle, detaillierte Styling-Beratung.
-- **Kostenloser Tarif & automatische Ausfallsicherung**: Nutzen das **lokale KI-Modell von DressApp** ohne Einrichtung. Bei hoher Auslastung greifen auch kostenpflichtige Tarife automatisch und nahtlos auf das lokale KI-Modell zurück.
+## So funktioniert es
+- Alle Tarife (**Free**, **Manager** und **Professional**) nutzen denselben Styling-Dienst ohne jegliche Einrichtung.
+- Sollte die Cloud-Kapazität vorübergehend einmal ausgelastet sein, greift DressApp automatisch auf Ihre Kleiderschrank-Rotation zurück, damit Sie weiterhin Outfit-Ideen erhalten.
 
 ## Schritt-für-Schritt-Anleitung
-1. Öffnen Sie im Hauptmenü den Bereich **KI-Stylist**.
-2. Tippen Sie auf das **Mikrofon**, um Ihre Frage laut auszusprechen, oder schreiben Sie in das Chatfeld.
-3. Der Stylist prüft Wetter, Kalender und Kleiderschrank und stellt ein passendes Outfit zusammen.
-4. Hören Sie sich die gesprochene Erklärung an, tippen Sie auf **Antwort abspielen** zum Wiederholen oder speichern Sie das Outfit in Ihrer Sammlung!
+
+1. **Stylist öffnen**:
+   - Tippen Sie im Hauptnavigationsmenü auf **Stylist**.
+
+2. **Anfrage sprechen oder schreiben**:
+   - Tippen Sie auf die **Mikrofon**-Schaltfläche und fragen Sie laut (z. B. *„Was passt heute Abend zu meiner beigen Hose für ein Abendessen?“*), oder geben Sie Ihre Nachricht in das Chatfeld ein.
+
+3. **Outfit-Vorschläge erhalten**:
+   - Ihr Stylist prüft die lokale Wettervorhersage, anstehende Kalendereinträge und Ihre Stilvorlieben und wählt dann passende Stücke direkt aus Ihrem Kleiderschrank aus.
+
+4. **Anhören, Speichern oder Anpassen**:
+   - Hören Sie sich die gesprochene Antwort an, tippen Sie auf **Antwort abspielen**, um sie erneut zu hören, speichern Sie das Outfit in Ihrer Sammlung oder öffnen Sie es im **Outfit-Planer**, um Teile auszutauschen.

@@ -1,34 +1,34 @@
 # Troubleshooting & Quick Fixes
 
-Here are simple solutions to the most common questions when using DressApp:
+Here are simple fixes for the most common questions in DressApp:
 
 ## 1. My closet is full and I can't add more clothes!
-- **Why it happens**: Free accounts start with 100 item slots (and can expand up to 150 item slots through friend referrals).
-- **Easy fix**: Share your personal invite link from your **Profile** page to earn **+10 free slots** for every friend who registers, or upgrade to the **Manager** or **Professional** plan for unlimited closet space.
+- **Why it happens**: Free accounts start with 100 item slots (and expand up to 150 slots through friend invites).
+- **Easy fix**: Share your personal invite link from your **Profile** page to earn **+10 free slots** for every friend who registers, or upgrade to **Manager** or **Professional** for unlimited closet space.
 
-## 2. Why was my cluster photo (closet, hangers, shoe rack, or pile of clothes) blocked on the Free plan?
-- **Why it happens**: Cluster garment uploading (mass pipeline) uses **Nano Banana** AI studio reconstruction for every detected piece in the photo. Free accounts receive **5 one-time onboarding bonus reconstruction credits** upon signup. Because a single cluster photo can contain up to 15 garments, it would immediately deplete those 5 starter bonus credits and leave garments half-processed.
+## 2. Why was my multi-item closet photo (hangers, shoe rack, or pile) blocked on the Free plan?
+- **Why it happens**: Multi-item closet photos can separate and restore up to 15 pieces from one shot, using 1 photo credit per piece. Free accounts start with **5 one-time bonus photo credits**, which would run out partway through a full rack or pile.
 - **Easy fix**:
-  - If you hold fewer than 15 AI reconstruction credits, tap **Skip Image** to photograph items individually or as a worn outfit.
-  - To unlock cluster uploading on the Free plan, purchase an **AI credit pack** on the **Pricing** page—having **15 or more AI reconstruction credits** immediately unlocks the Cluster pipeline.
-  - Alternatively, upgrade to the **Manager** or **Professional** plan for 100 monthly Studio Reconstruction credits and full cluster uploading capabilities.
+  - Tap **Skip Image** and photograph items one at a time or as a worn outfit.
+  - Or buy a **credit pack** on the **Pricing** page so you hold **15 or more photo credits**, which unlocks multi-item closet photos right away.
+  - Or upgrade to **Manager** or **Professional** for 100 monthly photo credits and full multi-item scanning.
 
-## 3. Why did Cluster Upload skip an item or change a pattern or color?
-- **Why it happens**: Cluster garment uploading can identify and reconstruct garments hanging in the closet or on a hanger, a rack of shoes, or a pile of shirts using fewer photos, but it has five known fallbacks:
-  1. It is best for solid colors or very simple plaid or striped patterns, and cannot analyze hidden prints and fine details.
-  2. The reconstructed image rarely reflects the current physical condition of the garment.
-  3. It may skip some garments in crowded or overlapping piles.
-  4. It can hallucinate patterns and colors when parts of a garment are hidden.
-  5. It consumes reconstruction credits for each reconstructed piece.
-- **Easy fix**: For garments with intricate prints, delicate details, or specific wear conditions, upload a clear single-item photo instead.
+## 3. Why did a multi-item closet photo skip an item or change a pattern or color?
+- **Why it happens**: Multi-item closet photos are designed for speed and have five known limits:
+  1. Works best on solid colors or simple stripes and plaids; cannot read tiny prints or fine details.
+  2. Restored images rarely show real wear marks or fabric aging.
+  3. Overlapping or tightly packed items may be skipped.
+  4. Partially hidden pieces may get guessed colors or patterns.
+  5. Uses 1 photo credit for each restored piece.
+- **Easy fix**: For detailed prints or items where exact condition matters, take a single flat-lay photo instead.
 
-## 4. What happens to my clothes if I demote from Manager or Professional to the Free plan?
-- **Why it happens**: The Free plan has a baseline limit of 100 closet slots. When Manager or Professional users demote to the Free plan, they lose their extra closet slots, **leaving only the last 100 added items in their closet**.
-- **What to expect**: DressApp always warns you before demoting and asks for your confirmation, because older closet assets beyond your 50 most recently added items are permanently removed upon demotion.
+## 4. What happens to my clothes if I downgrade from Manager or Professional to Free?
+- **Why it happens**: The Free plan has a 100-item baseline limit. When Manager or Professional users switch back to Free, extra closet slots are removed, **leaving only the last 100 added items**.
+- **What to expect**: DressApp warns you first and asks for confirmation before deleting older items.
 
 ## 5. My camera or microphone isn't working!
-- **Why it happens**: Your web browser needs permission to access your device's camera or microphone.
-- **Easy fix**: Click the permissions icon in your browser's address bar (or open your browser settings), allow Camera and Microphone access for DressApp, and refresh the page.
+- **Why it happens**: Your browser or phone needs permission to use your camera or microphone.
+- **Easy fix**: Open your browser or device site settings, allow Camera and Microphone access for DressApp, and refresh the page.
 
-## 6. What happens if the cloud AI is very busy?
-- DressApp automatically switches to **DressApp's on-premises AI model** behind the scenes whenever cloud traffic is high, ensuring your styling chats and photo uploads always complete smoothly without errors.
+## 6. What happens if styling is temporarily busy or unavailable?
+- DressApp automatically falls back to your saved closet rotation so you can keep browsing and planning outfits without losing progress.

@@ -7,7 +7,7 @@ The DressApp Shopping Assistant helps you find the perfect size when shopping on
 - **Chrome Extension**: A full-featured extension for desktop Chrome browsers
 - **Mobile Shopping Hub & Native Share Sheet**: Instant size checks directly on your phone or tablet
 
-Both options scan size charts on retail websites, compare them with your saved body measurements, and recommend your best fit instantly. No more guessing — just confident shopping!
+Both options read size charts on retail sites, compare them with your saved body measurements, and suggest your best size right away. No more guessing.
 
 ## Prerequisites
 - An active DressApp user account
@@ -25,14 +25,14 @@ Both options scan size charts on retail websites, compare them with your saved b
 
 ### How to Use
 1. **Visit any supported store** (SHEIN, AliExpress, Zara, Asos, H&M, etc.)
-2. **Look for the DressApp button** — you'll see either:
+2. **Look for the DressApp button**, which appears as either:
    - A floating button in the bottom-left corner (`* DressApp`)
    - OR an inline button next to the size selector (`* DressApp size`)
-3. **Click the button** — the extension automatically:
+3. **Click the button**, and the extension automatically:
    - Scans the page for size charts
-   - Analyzes the chart using AI
-   - Shows your personalized size recommendation
-4. **See your result** — a card appears showing:
+   - Reads and compares the measurements
+   - Shows your size recommendation
+4. **See your result** on a card showing:
    - Your recommended size (e.g., "Size 38")
    - Confidence level (e.g., "90% confident")
    - Which measurements matched (bust, waist, etc.)
@@ -40,7 +40,7 @@ Both options scan size charts on retail websites, compare them with your saved b
 
 ## Option B: Mobile Shopping Hub & Native Share Sheet (For Mobile Phones)
 
-On mobile, you do not need to install extensions, copy scripts, or edit bookmarks. You have two frictionless paths:
+On mobile, you do not need to install browser extensions, copy scripts, or edit bookmarks. You have two easy paths:
 
 ### Path 1: Inside DressApp's Shopping Hub
 1. Open the **Shopping Hub** inside DressApp (`/shopping`).
@@ -53,7 +53,7 @@ On mobile, you do not need to install extensions, copy scripts, or edit bookmark
 2. Tap the browser's native **Share** button (the arrow icon in Safari or 3-dots `⋮` → **Share** in Chrome).
 3. Tap **DressApp** from the share menu.
 4. DressApp opens instantly, matches the garment against your body measurements, and recommends your best fit!
-5. **Tip**: If a store hides measurements behind pop-ups, snap a screenshot and tap **Share → DressApp** on the screenshot preview—DressApp's Gemini Vision OCR reads the table automatically.
+5. **Tip**: If a store hides measurements behind pop-ups, take a screenshot and tap **Share → DressApp** on the screenshot preview. DressApp reads the table from your screenshot automatically.
 
 ## What You'll See
 
@@ -87,7 +87,7 @@ The Shopping Assistant works on most e-commerce sites, including:
 - **No DressApp button visible?** Refresh the page and wait a few seconds for the extension to load.
 - **"No clear match" message?** Try drawing a tighter box around just the size chart area (use Manual Crop).
 - **"DressApp was just updated"?** Refresh the page to load the latest version.
-- **Permission requests?** The extension may ask for permission to read the page — this is normal and required to analyze size charts.
+- **Permission requests?** The extension may ask for permission to read the page. This is normal and needed to read size charts.
 
 ### Mobile Shopping
 - **DressApp not showing in your phone's Share sheet?** Open DressApp once on your mobile home screen to let Android/iOS register the share target.

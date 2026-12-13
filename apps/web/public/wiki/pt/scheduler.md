@@ -1,25 +1,25 @@
 # Alertas matinais de looks e sincronização de calendário
 
-Comece cada manhã com uma sugestão de look pronta para vestir, personalizada de acordo com a previsão do tempo e a sua agenda do dia.
+Comece cada manhã com uma sugestão de look combinada com a previsão do tempo do dia e a sua agenda do calendário.
 
 ## Pré-requisitos
-- Créditos de estilo disponíveis (contas gratuitas consomem 1 crédito de IA por sugestão diária; os planos Manager e Professional incluem sugestões diárias com acesso prioritário).
-- Notificações do navegador ativadas no seu dispositivo.
-- Serviços de localização ativados para obter a previsão do tempo local com precisão.
+- Créditos disponíveis (contas Gratuitas usam 1 crédito diário por sugestão matinal; os planos Manager e Professional incluem sugestões diárias ilimitadas).
+- Notificações do navegador ou do aparelho ativadas.
+- Acesso à localização ativado para o clima local.
 
-## Passo a passo de configuração
+## Configuração passo a passo
 
-1. **Abrir Alertas matinais de looks**:
-   - Acesse sua página de **Perfil** e role até a seção **Alertas matinais de looks**.
+1. **Abra Alertas matinais de looks**:
+   - Acesse sua página de **Perfil** e role até **Alertas matinais de looks**.
 
-2. **Escolher sua programação**:
-   - Ative os lembretes diários, selecione em quais dias da semana deseja receber alertas e defina seu horário matinal preferido.
+2. **Escolha seu horário**:
+   - Ative os lembretes diários, escolha em quais dias da semana deseja recebê-los e defina seu horário matinal de envio.
 
-3. **Escolher seu estilo do dia**:
-   - Escolha o estilo geral para suas sugestões diárias — como **Casual**, **Trabalho / Formal**, **Esportivo** ou **Personalizado**.
+3. **Escolha seu foco de estilo diário**:
+   - Escolha o estilo geral das suas sugestões diárias, como **Casual**, **Trabalho / Formal**, **Esportivo** ou **Personalizado**.
 
-4. **Conectar seu calendário**:
-   - Vincule o seu Google Agenda para que o seu Stylist de IA saiba se você tem uma reunião importante, treino ou jantar programado para aquele dia.
+4. **Conecte seu calendário**:
+   - Vincule seu Google Agenda para que seu Estilista veja próximas reuniões, treinos ou jantares.
 
-5. **Visualizar seu look da manhã**:
-   - Quando o alerta matinal chegar, toque nele para ver o look completo selecionado do seu guarda-roupa, acompanhado da previsão do tempo e dicas de estilo!
+5. **Veja seu look da manhã**:
+   - Toque no seu alerta matinal para ver o look escolhido do seu guarda-roupa junto com a previsão do tempo e notas de estilo.

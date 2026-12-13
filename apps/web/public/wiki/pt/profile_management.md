@@ -1,38 +1,38 @@
-# Gerenciando Seu Perfil
+# Gerenciando seu perfil
 
-Sua página de **Perfil** permite personalizar como o DressApp se ajusta ao seu corpo, combina com seu estilo e se comunica com você.
+Sua página de **Perfil** permite configurar suas medidas, preferências de estilo, avatar e notificações para que o DressApp se ajuste perfeitamente a você.
 
-## Seções do Perfil
+## Seções do perfil
 
-1. **Fotos e Avatar Pessoal 3D**:
-   - Personalize seu **Avatar Dinâmico 3D** realista, que responde em tempo real às suas medidas corporais e a 8 tons de pele naturais, ou envie uma foto de corpo inteiro para provas pessoais. O DressApp mapeia automaticamente cada peça e acessório com precisão nos pontos dos ombros, tórax, cintura, quadril, braços, pernas e pés.
-   - Ative a **Malha de Ajuste Point-Cloud** no palco do avatar para visualizar seus pontos anatômicos e âncoras de caimento em tempo real.
+1. **Fotos e Avatar 3D**:
+   - Personalize seu **Avatar 3D**, atualizado com suas medidas corporais e 8 opções de tons de pele naturais, ou envie uma foto de corpo inteiro para provas virtuais na própria foto. O DressApp alinha roupas e acessórios aos seus ombros, tórax, cintura, quadril, braços, pernas e pés.
+   - Ative a **Malha de Ajuste por Nuvem de Pontos** no palco do seu avatar para conferir como as peças vestem nas suas medidas.
 
-2. **Preferências de Estilo**:
-   - Escolha suas estéticas favoritas, cores preferidas, peças que prefere evitar e seu nível de modéstia (Casual, Moderado ou Conservador). Seu Stylist IA segue essas preferências em todas as sugestões de looks.
+2. **Preferências de estilo**:
+   - Escolha seus estilos favoritos, cores preferidas, peças que você evita e nível de discrição/modéstia (Casual, Moderado ou Conservador). Seu Estilista segue essas escolhas em cada sugestão de look.
 
-3. **Dados Pessoais e de Contato**:
-   - Salve seu nome, e-mail, data de nascimento, telefone para notificações e endereço residencial com busca automática de rua e cidade.
-   - Se você entrar com o Google, poderá preencher seus dados básicos de contato com apenas um clique.
+3. **Dados pessoais e de contato**:
+   - Salve seu nome, e-mail, data de nascimento, telefone para notificações e endereço com busca automática de rua e cidade.
+   - Se entrar com o Google, você pode preencher seus dados básicos de contato com um clique.
 
-4. **Medidas Corporais e Tamanhos**:
-   - Insira apenas quatro medidas básicas — **Altura**, **Peso**, **Cintura** e **Comprimento do Pé** — e o DressApp estima automaticamente o restante das suas medidas (**Ombros**, **Tórax/Busto**, **Quadril**, **Comprimento da Manga**, **Entrepernas** e **Comprimento Externo**) para escalar dinamicamente as proporções do seu Avatar 3D e ajudar você a encontrar o caimento ideal.
-   - Você também pode ajustar qualquer medida individual manualmente a qualquer momento.
+4. **Medidas corporais e tamanhos**:
+   - Informe quatro medidas (**Altura**, **Peso**, **Cintura** e **Comprimento do pé**) e o DressApp estima suas proporções restantes (**Ombros**, **Tórax**, **Quadril**, **Comprimento da manga**, **Entrepernas** e **Comprimento externo**) para recomendar tamanhos de lojas e ajustar a escala do seu Avatar 3D.
+   - Você pode ajustar qualquer medida manualmente a qualquer hora.
 
-5. **Estilo de Vida e Profissão**:
-   - Compartilhe sua rotina diária e ocupação para que as recomendações de looks e os artigos do **Trend Scout** combinem com o seu dia a dia.
+5. **Estilo de vida e ocupação**:
+   - Compartilhe sua rotina diária e profissão para que as ideias de looks e os artigos do **Trend Scout** combinem com o seu dia a dia.
 
-6. **Unidades de Medida**:
-   - Alterne a qualquer momento entre unidades métricas (**cm / kg**) e imperiais (**in / lb**).
+6. **Unidades de medida**:
+   - Alterne a qualquer momento entre sistema métrico (**cm / kg**) e imperial (**in / lb**).
 
-7. **Diretório de Stylists Profissionais e Recebimentos**:
-   - Stylists, alfaiates e designers profissionais podem se cadastrar para aparecer no **Diretório de Especialistas** e adicionar um e-mail do PayPal para receber ganhos de vendas no Marketplace.
+7. **Diretório de Especialistas e pagamentos**:
+   - Estilistas de moda, alfaiates e designers podem se cadastrar no **Diretório de Especialistas** e adicionar um e-mail do PayPal para receber ganhos do Mercado.
 
-8. **Experiência de IA Integrada**:
-   - Nenhuma configuração técnica é necessária. Contas gratuitas rodam no **modelo de IA local do DressApp**, enquanto os planos **Manager** ($10/mês) e **Professional** ($15/mês) desbloqueiam nosso **modelo de IA de ponta** mais rápido com backup local automático.
+8. **Serviço integrado**:
+   - Nenhuma configuração técnica nem chaves pessoais são necessárias. Toda conta do DressApp funciona pronta para uso desde o primeiro acesso.
 
-9. **Assinatura e Espaço no Guarda-Roupa**:
-   - Veja seu plano atual e o uso do armário, ou copie seu link de convite pessoal para ganhar **+10 espaços gratuitos** para cada amigo que se cadastrar (até 150 itens no plano Gratuito).
+9. **Assinatura e espaço no guarda-roupa**:
+   - Confira seu plano atual e o uso do guarda-roupa, ou copie seu link pessoal de convite para ganhar **+10 vagas grátis para peças** por cada amigo que se cadastrar (até 150 peças no plano Gratuito).
 
-10. **Idioma, Voz e Localização**:
-    - Escolha entre **13 idiomas suportados**, selecione sua voz preferida para o Stylist IA e ative o acesso à localização para previsão do tempo local e ofertas próximas.
+10. **Idioma, voz e localização**:
+    - Escolha entre **13 idiomas compatíveis**, selecione a voz preferida do seu Estilista e permita o acesso à localização para clima local e ofertas próximas.

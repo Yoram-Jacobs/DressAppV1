@@ -191,28 +191,28 @@ export function SubscriptionSettings() {
                 <span
                   data-testid="subscription-onprem-ai-credits-counter"
                   title={t('profile.onPremCreditsTooltip', {
-                    defaultValue: '+10 daily On-Premises AI credits, cumulative up to 300 over 30 days',
+                    defaultValue: '+10 daily credits, up to 300 over 30 days',
                   })}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-shadow text-primary-brand border border-primary-brand/20 normal-case"
                 >
                   <Cpu className="h-3 w-3 shrink-0" />
                   {t('profile.onPremAiCreditsCounter', {
                     count: onPremCredits,
-                    defaultValue: 'On-Premises AI Credits: {{count}}',
+                    defaultValue: 'Daily credits: {{count}}',
                   })}
                 </span>
               )}
               <span
                 data-testid="subscription-ai-credits-counter"
                 title={t('profile.reconstructionCreditsTooltip', {
-                  defaultValue: 'Nano Banana Reconstruction AI credits',
+                  defaultValue: 'Photo credits for touch-ups and multi-item scans',
                 })}
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[hsl(47_95%_92%)] text-[hsl(47_95%_32%)] border border-[hsl(47_95%_70%)] normal-case"
               >
                 <Sparkles className="h-3 w-3 shrink-0" />
                 {t('profile.aiCreditsCounter', {
                   count: aiCredits,
-                  defaultValue: 'Reconstruction Credits: {{count}}',
+                  defaultValue: 'Photo credits: {{count}}',
                 })}
               </span>
             </div>
@@ -222,7 +222,7 @@ export function SubscriptionSettings() {
                     ? t('profile.subTesterSummary', { defaultValue: 'Active: Professional Plan (Tester Group - Free)' })
                     : t('profile.subActiveSummary', { defaultValue: 'Active: {{plan}} plan (Expires: {{date}})', plan: userTier.toUpperCase(), date: expiresAt })
                   )
-                : `${t('profile.subFreeSummary', { defaultValue: 'Free Plan: {{count}} / {{capacity}} items used', count: closetCount, capacity: capacity })} • ${t('profile.onPremAiCreditsCounter', { count: onPremCredits, defaultValue: 'On-Premises AI Credits: {{count}}' })} • ${t('profile.aiCreditsCounter', { count: aiCredits, defaultValue: 'Reconstruction Credits: {{count}}' })}`
+                : `${t('profile.subFreeSummary', { defaultValue: 'Free Plan: {{count}} / {{capacity}} items used', count: closetCount, capacity: capacity })} • ${t('profile.onPremAiCreditsCounter', { count: onPremCredits, defaultValue: 'Daily credits: {{count}}' })} • ${t('profile.aiCreditsCounter', { count: aiCredits, defaultValue: 'Photo credits: {{count}}' })}`
               }
             </span>
           </div>
@@ -296,7 +296,7 @@ export function SubscriptionSettings() {
               <div className="flex items-center justify-between text-xs text-dark-brand font-medium">
                 <span className="inline-flex items-center gap-1.5">
                   <Cpu className="h-3.5 w-3.5 text-primary-brand" />
-                  {t('profile.onPremAiCreditsLabel', { defaultValue: 'On-Premises AI Credits' })}
+                  {t('profile.onPremAiCreditsLabel', { defaultValue: 'Daily credits' })}
                 </span>
                 <span className="font-bold text-dark-brand" data-testid="subscription-onprem-ai-credits-balance">
                   {t('profile.onPremCreditsProgress', {
@@ -314,14 +314,14 @@ export function SubscriptionSettings() {
               </div>
               <p className="text-[11px] text-text-brand font-medium">
                 {t('profile.onPremCreditsNote', {
-                  defaultValue: '+10 daily credits • Cumulative up to 300 over 30 days (1 credit per garment, stylist prompt, or suitcase item)',
+                  defaultValue: '+10 daily credits, up to 300 over 30 days (1 credit per garment, stylist prompt, or suitcase item)',
                 })}
               </p>
             </div>
             <div className="flex items-center justify-between text-xs text-dark-brand font-medium pt-1">
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-[hsl(47_95%_40%)]" />
-                {t('profile.aiCreditsBalanceLabel', { defaultValue: 'Reconstruction Credits (Nano Banana)' })}
+                {t('profile.aiCreditsBalanceLabel', { defaultValue: 'Photo credits' })}
               </span>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-dark-brand" data-testid="subscription-ai-credits-balance">

@@ -1,13 +1,21 @@
-# Praten met je AI-stylist
+# Praten met je Stylist
 
-Je **AI-stylist** is een persoonlijke modeadviseur die 24/7 klaarstaat. Hij bekijkt de kleding in je kast, controleert het lokale weer en je agenda, en stelt complete outfits voor die passen bij jouw smaak.
+Je **Stylist** staat altijd klaar om je te helpen kiezen wat je aantrekt. Hij bekijkt de kleding in je kast, controleert het lokale weer en je agenda en stelt complete outfits voor die passen bij jouw smaak.
 
-## Hoe de AI werkt
-- **Manager- & Professional-abonnementen**: Aangedreven door het **geavanceerde AI-model** van DressApp voor snel en uitgebreid stijladvies.
-- **Gratis abonnement & automatische back-up**: Aangedreven door het **lokale AI-model van DressApp** zonder configuratie. Als de cloud erg druk is, schakelen betaalde abonnementen ook automatisch over op het lokale model zodat je gesprek zonder onderbreking doorgaat.
+## Zo werkt het
+- Alle abonnementen (**Free**, **Manager** en **Professional**) gebruiken dezelfde stylingservice zonder enige installatie.
+- Als cloudcapaciteit ooit tijdelijk niet beschikbaar is, schakelt DressApp terug naar je kastrotatie zodat je altijd outfit-ideeën blijft ontvangen.
 
-## Stappen om te gebruiken
-1. Open het tabblad **AI-stylist** in het hoofdmenu.
-2. Tik op de **Microfoon** om je vraag hardop te stellen of typ in de chat.
-3. De Stylist controleert het weer, je agenda en je kast om een complete outfit samen te stellen.
-4. Luister naar de gesproken toelichting, tik op **Antwoord afspelen** om het opnieuw te horen of sla de outfit op in je collectie!
+## Stapsgewijze instructies
+
+1. **Open Stylist**:
+   - Tik op **Stylist** in het hoofdnavigatiemenu.
+
+2. **Spreek of typ je vraag**:
+   - Tik op de **Microfoon**-knop en vraag het hardop (bijvoorbeeld: *"Wat kan ik vanavond bij mijn beige pantalon dragen voor een etentje?"*), of typ je bericht in het chatvak.
+
+3. **Ontvang outfitsuggesties**:
+   - Je Stylist controleert de lokale weersverwachting, komende agenda-afspraken en je stijlvoorkeuren, en kiest vervolgens bijpassende stukken rechtstreeks uit je kast.
+
+4. **Luister, bewaar of pas aan**:
+   - Luister naar het gesproken antwoord, tik op **Antwoord afspelen** om het opnieuw te horen, sla de outfit op in je collectie of open hem in de **Outfitplanner** om items te wisselen.

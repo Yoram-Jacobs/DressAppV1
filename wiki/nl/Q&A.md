@@ -1,158 +1,161 @@
-# DressApp: Samenvatting & Veelgestelde Vragen
+# DressApp: Snel overzicht & Vraag en antwoord
 
-Welkom bij **DressApp** — uw slimme garderobe-assistent, persoonlijke stylist en duurzame modepartner. Of u nu uw allereerste kledingstuk toevoegt of een paklijst maakt voor een reis, deze gids combineert een **Korte Samenvatting** van hoe DressApp werkt met **Veelgestelde Vragen** zodat u binnen enkele minuten aan de slag kunt.
+Welkom bij **DressApp**, jouw digitale kledingkast en persoonlijke stylist. Of je nu je eerste item toevoegt of inpakt voor een reis, deze gids geeft je een snel overzicht en beantwoordt veelgestelde vragen.
 
 ---
 
-## Korte Samenvatting (In Één Oogopslag)
+## Snel overzicht
 
-### De Dagelijkse Uitdaging voor de Kledingkast
-De meeste mensen dragen **80% van de tijd slechts 20% van hun kleding** omdat hun kast onoverzichtelijk is, het kiezen van een outfit elke ochtend tijd kost en het handmatig invoeren van kleding in traditionele apps traag en tijdrovend is.
+### Waarom DressApp bestaat
+De meeste mensen dragen **80% van de tijd slechts 20% van hun garderobe**. Kasten raken overvol, elke ochtend kiezen wat je aantrekt kost te veel tijd en kleding toevoegen in oudere garderobe-apps vraagt te veel handmatig typwerk.
 
-### De Oplossing van DressApp
-DressApp neemt handmatig invoerwerk en keuzestress in de ochtend weg met slimme beeldherkenning en persoonlijk stijladvies:
-- **Moeiteloos Digitaliseren**: Maak een foto van een los kledingstuk, een volledige outfit in de spiegel of meerdere kledingstukken naast elkaar — of importeer via een webshoplink, digitale kassabon, product-QR-code of vanuit een andere kledingkast-app. DressApp herkent automatisch het type foto, verwijdert de achtergrond, splitst meerdere items en vult alle details in (Categorie, Kleur, Stof, Pasvorm, Seizoen, Kledingstijl en Warmte).
-- **Cumulatief Gratis Creditsysteem**: Gebruikers van het Gratis-abonnement ontvangen **dagelijks 10 interne AI-credits** die tot **300 credits over 30 dagen** worden opgespaard, plus **5 gratis Studio-reconstructiecredits** bij aanmelding. Door gedurende 5 dagen elke dag een paar items te fotograferen, spaart u automatisch **50 credits** — genoeg om gratis een basisgarderobe van 50 stuks te digitaliseren.
-- **Persoonlijk Stijladvies op Maat**: Uw AI-stylist combineert de kleding in uw kast, het lokale weerbericht, uw agenda-afspraken, uw bedekkingsvoorkeur en uw lichaamsmaten om complete outfits samen te stellen of ontbrekende basics aan te wijzen.
+### Hoe DressApp helpt
+- **Snel kast vastleggen**: Maak een foto van één item, een spiegelfoto van een volledige outfit of meerdere kledingstukken samen, of importeer vanuit een webwinkellink, aankoopbewijs, product-QR-code of een andere kledingkast-app. DressApp schoont de achtergrond op, scheidt meerdere items en vult Categorie, Kleur, Stof, Pasvorm, Seizoen, Dresscode en Warmte in.
+- **Cumulatief Free-creditsysteem**: Free-accounts krijgen **10 dagelijkse credits** (oplopend tot **300 credits in 30 dagen**) plus **5 eenmalige bonus-fotocredits** bij aanmelding. Als je 5 dagen lang 10 items per dag toevoegt, gebruik je **50 credits** om gratis een basisgarderobe van 50 items op te bouwen.
+- **Persoonlijke styling voor het echte leven**: Je Stylist bekijkt je kast, het lokale weer, agenda-afspraken, voorkeuren voor bedekking en je maten om complete outfits voor te stellen of ontbrekende basics aan te wijzen.
+- **Dagelijkse outfitsuggestie**: **1 credit** per gegenereerde look in het Free-abonnement.
 
-### Abonnementen & Functies in Één Oogopslag
+### Abonnementen & functies in één oogopslag
 
-| Functie | Gratis Plan ($0) | Garderobebeheerder ($10/mnd of $100/jr) | Pro-Stylist ($15/mnd of $150/jr) |
-- **Dagelijkse outfitsuggestie**: **1 credit** per gegenereerde look
+| Functie | Free-abonnement ($0) | Wardrobe Manager ($10/mnd of $100/jr) | Pro Stylist ($15/mnd of $150/jr) |
 | :--- | :--- | :--- | :--- |
-| **Kastcapaciteit** | **100 items** (tot **150** via vrienden uitnodigen) | **Onbeperkt** | **Onbeperkt** |
-| **AI-model** | **Het eigen AI-model van DressApp** | **Geavanceerd AI-model** + automatische interne terugvaloptie | **Geavanceerd AI-model** + automatische interne terugvaloptie |
-| **Dagelijkse Credits** | **10/dag** (spaart op tot **300 / 30 dagen**) | **Onbeperkt** dagelijks stylen & kleding scannen | **Onbeperkt** dagelijks stylen & kleding scannen |
-| **Studio-reconstructie** | **5 eenmalige onboarding-bonuscredits** | **100 maandelijkse** Studio-reconstructiecredits | **100 maandelijkse** Studio-reconstructiecredits |
-| **Inbegrepen Functies** | Digitale Kast, Stylist, Outfitplanner, Koffer | + Snelle Kastimport, Trendverkenner, Marktplaats | + Gecertificeerd Stylistenregister & Campagnes |
+| **Kastcapaciteit** | **100 items** (tot **150** via uitnodigingen van vrienden) | **Onbeperkt** | **Onbeperkt** |
+| **Dagelijkse credits** | **10/dag** (loopt op tot **300 / 30 dagen**) | **Onbeperkte** dagelijkse styling & kledingscans | **Onbeperkte** dagelijkse styling & kledingscans |
+| **Fotocredits** | **5 eenmalige bonuscredits** | **100 maandelijkse** fotocredits | **100 maandelijkse** fotocredits |
+| **Inbegrepen functies** | Digitale kledingkast, Stylist, Outfitplanner, Koffer (+ foto's met meerdere items vanaf 15 fotocredits) | + Kledingkastfoto's met meerdere items, Garderobe-import, Trend Scout, Marketplace | + Gecertificeerde Expertgids & Advertentiecampagnes |
 
 ---
 
-## 1. Aan de Slag & Profiel Instellen
+## 1. Aan de slag & profiel instellen
 
-### V: Wat kan ik het beste als allereerste doen na mijn aanmelding?
-**A:** Vul eerst uw **Profiel** in voordat u kleding toevoegt! Open het tabblad **Profiel** en stel vier belangrijke voorkeuren in:
-1. **Geslachtsvoorkeur**: Zorgt ervoor dat nieuwe kledingstukken direct de juiste standaardcategorie en pasvorm krijgen.
-2. **Bedekkingsvoorkeur**: Laat de AI-stylist weten hoeveel bedekking u prettig vindt, zodat elk outfitvoorstel comfortabel aanvoelt.
-3. **Woonplaats**: Koppelt de lokale weersverwachting zodat DressApp nooit een dikke winterjas voorstelt op een zonnige ochtend.
-4. **Lichaamsmaten**: Vul slechts **4 eenvoudige maten** in (Lengte, Gewicht, Taille en Borstomvang). DressApp berekent automatisch **6 aanvullende lichaamsmaten** voor nauwkeurig maatadvies en flatterende verhoudingen.
+### V: Wat moet ik als eerste doen na het aanmelden?
+**A:** Vul je **Profiel** in voordat je kleding toevoegt. Open het tabblad **Profiel** en vul vier instellingen in:
+1. **Geslachtsvoorkeur**: Stelt de juiste standaardcategorieën en pasvormsuggesties in.
+2. **Voorkeur voor bedekking**: Vertelt je Stylist hoeveel bedekking je prettig vindt zodat elke outfit comfortabel voelt.
+3. **Thuislocatie**: Koppelt lokale weersverwachtingen zodat DressApp op een warme ochtend nooit een zware winterjas voorstelt.
+4. **Lichaamsmaten**: Vul **4 snelle metingen** in (Lengte, Gewicht, Taille en Voetlengte). DressApp schat **6 extra maten** als leidraad voor winkelmaten en outfitpasvorm.
 
-### V: Hoe lang duurt het om mijn kledingkast te digitaliseren?
-**A:** U hoeft niet uw hele kast op één middag te fotograferen! Wij adviseren het **5-Daagse Startplan** (10 stuks per dag, in slechts een paar minuten per dag):
-- **Dag 1**: Dagelijkse broeken & rokken (10 jeans, pantalons, rokken of shorts)
-- **Dag 2**: Dagelijkse bovenkleding (10 T-shirts, blouses, overhemden of polo's)
-- **Dag 3**: Truien, hoodies & jassen (10 truien, vesten, blazers, jacks of mantels)
+### V: Hoe lang duurt het om mijn kast toe te voegen?
+**A:** Je hoeft niet alles op één dag te fotograferen. Volg het **5-daagse startplan** (10 items per dag, een paar minuten per dag):
+- **Dag 1**: Alledaagse onderstukken (10 spijkerbroeken, pantalons, rokken of shorts)
+- **Dag 2**: Alledaagse bovenstukken (10 T-shirts, blouses, overhemden of polo's)
+- **Dag 3**: Gebreide kleding, hoodies & bovenkleding (10 truien, hoodies, blazers, jassen of mantels)
 - **Dag 4**: Schoenen (10 paar sneakers, laarzen, loafers of hakken)
-- **Dag 5**: Jurken, sets & accessoires (10 jurken, traditionele kleding, tassen, riemen of sjaals)
+- **Dag 5**: Jurken, sets & accessoires (10 outfits uit één stuk, traditionele kleding, tassen, riemen of sjaals)
 
-Op dag 5 heeft u **50 basisitems** gedigitaliseerd — goed voor duizenden outfitcombinaties!
+Op Dag 5 heb je **50 basisitems** in je digitale kast en volop outfitcombinaties.
 
 ### V: Kan ik mijn kleding importeren vanuit een andere kledingkast-app?
-**A:** Ja! **Manager- en Professional-abonnees** kunnen de **Garderobe Migratie-agent** gebruiken via **Profiel → Garderobe Importeren** (of **Item toevoegen**) om 50+ items uit andere apps automatisch te importeren. Free-gebruikers (beperkt tot 100 items op het lokale model) kunnen de Migratie-agent niet gebruiken, maar kunnen wel losse winkellinks importeren of **Cluster Kleding Uploaden** ontgrendelen met **15 of meer AI-reconstructiecredits**.
+**A:** Ja. Bij de abonnementen **Manager** en **Professional** kun je via **Garderobe importeren** in **Profiel** 50+ items en outfits in bulk importeren vanuit Whering, Acloset, Stylebook of Indyx met automatische achtergrondopruiming en tagging.
 
 ---
 
-## 2. AI-credits, Abonnementen & Vrienden Uitnodigen
+## 2. Credits, abonnementen & vrienden uitnodigen
 
-### V: Hoe werken de gratis AI-credits?
-**A:** Gebruikers van het Gratis-abonnement zien twee aparte tegoeden in hun **Profiel**:
-1. **Interne AI-credits (10 gratis credits per dag)**: Gebruikt voor dagelijkse scans en stijladvies via **het eigen AI-model van DressApp**. U ontvangt **elke dag 10 gratis credits**, en ongebruikte credits **worden tot 30 dagen lang opgespaard (tot maximaal 300 credits)**.
-2. **Studio-reconstructiecredits (5 gratis startcredits)**: Uitsluitend gebruikt wanneer u op **Reconstrueren** tikt om een gekreukte of lastig belichte kledingfoto om te zetten in een strakke catalogusfoto met behulp van ons **geavanceerde AI-model**.
+### V: Hoe werken gratis credits?
+**A:** Free-accounts tonen twee creditsaldo's in **Profiel**:
+1. **Dagelijkse credits (10 gratis dagelijkse credits)**: Gebruikt voor dagelijkse kledingscans, Stylistchats en Kofferpaklijsten. Je ontvangt **elke dag 10 gratis credits**, en ongebruikte credits stapelen zich op tot **30 dagen (maximaal 300 credits)**.
+2. **Fotocredits (5 eenmalige bonuscredits)**: Een welkomstbonus bij aanmelding zodat je **Foto bewerken** en studioretouches kunt proberen. Deze bonuscredits worden niet maandelijks vernieuwd. Je kunt altijd niet-verlopende creditpakketten kopen op de Prijzen-pagina, of upgraden naar Manager of Professional voor 100 maandelijkse fotocredits.
 
-### V: Hoeveel credits kost elke actie in het Gratis-abonnement?
-**A:** Elke actie met het eigen AI-model van DressApp kost **1 credit per kledingstuk of vraag**:
-- **Scan van één los kledingstuk**: **1 credit**
-- **Scan van een foto met meerdere kledingstukken** (bijv. 5 items herkend op één spiegelfoto): **5 credits** (1 per kledingstuk)
-- **Chatvraag aan de AI-stylist**: **1 credit** per bericht
-- **Koffer inpakken**: **1 credit per kledingstuk** dat aan uw paklijst wordt toegevoegd
-- **Bladeren door uw kast, filteren, tags handmatig aanpassen en outfits bouwen in de Outfitplanner**: **0 credits (Altijd gratis!)**
+### V: Hoeveel dagelijkse credits gebruikt elke actie in het Free-abonnement?
+**A:** Elke actie gebruikt **1 credit per kledingstuk of bericht**:
+- **Fotoscan van één kledingstuk**: **1 credit**
+- **Fotoscan van een volledige outfit** (bijvoorbeeld 5 herkende kledingstukken op één foto): **5 credits** (1 per stuk)
+- **Stylistchatbericht**: **1 credit**
+- **Koffer inpakken**: **1 credit per kledingstuk** dat aan je reislijst wordt toegevoegd
+- **Je kast bekijken, filteren, gegevens bewerken en de Outfitplanner gebruiken**: **0 credits (altijd gratis)**
 
 ### V: Hoe krijg ik gratis meer kastruimte en extra credits?
-**A:** Deel uw persoonlijke uitnodigingslink via **Profiel → Vrienden Uitnodigen**! Elke vriend die zich via uw link aanmeldt, levert u **+10 blijvende gratis kastplaatsen** op (waarmee u uw gratis kast uitbreidt van 50 naar **150 items**) plus bonuscredits.
+**A:** Deel je persoonlijke uitnodigingslink via **Profiel → Vrienden uitnodigen**. Elke vriend die zich via jouw link aanmeldt levert je **+10 blijvende gratis kastplekken** op (waardoor je Free-kast uitbreidt tot **150 items**) plus bonuscredits.
 
-### V: Wat gebeurt er als mijn Reconstructiecredits op zijn of als ik onbeperkt dagelijks AI-gebruik wil?
-**A:** U heeft twee flexibele opties op de **Prijzenpagina**:
-- **Losse Creditpakketten Kopen (Verlopen Nooit)**: Koop **10 credits ($3)**, **50 credits ($12)** of **100 credits ($20)**. Gekochte credits verlopen nooit en worden pas aangesproken nadat uw gratis of maandelijkse credits zijn gebruikt.
-- **Upgraden naar Garderobebeheerder ($10/mnd of $100/jr)**: Ontgrendelt **onbeperkte kastruimte**, **onbeperkt dagelijks stylen en scannen** met ons **geavanceerde AI-model**, **100 maandelijkse Studio-reconstructiecredits**, dagelijkse outfitmeldingen in de ochtend, **Trendverkenner** en de **Marktplaats**.
+### V: Wat gebeurt er als mijn fotocredits op zijn of als ik onbeperkte dagelijkse styling wil?
+**A:** Je hebt twee keuzes op de **Prijzen**-pagina:
+- **Creditpakketten (verlopen nooit)**: Koop **10 credits ($3)**, **50 credits ($12)** of **100 credits ($20)**. Gekochte credits verlopen nooit, en **met 15 of meer fotocredits ontgrendel je kledingkastfoto's met meerdere items op het Free-abonnement**. Met elk positief fotocreditsaldo (> 0) kun je bovendien **Foto bewerken** gebruiken bij losse items.
+- **Upgrade naar Wardrobe Manager ($10/mnd of $100/jr)**: Geeft je **onbeperkte kastruimte**, **onbeperkte dagelijkse styling en scans**, **100 maandelijkse fotocredits**, **kledingkastfoto's met meerdere items**, **Garderobe-import**, ochtendmeldingen voor outfits, **Trend Scout** en verkopen op de **Marketplace**.
 
-### V: Wat gebeurt er als ik van Manager of Professional terugga naar het Free-abonnement?
-**A:** Manager- en Professional-gebruikers die degraderen naar het Free-abonnement verliezen hun extra kastplekken, waardoor **alleen de laatste 100 toegevoegde items in hun kast behouden blijven**. Oudere items worden definitief verwijderd. Voordat de degradatie wordt uitgevoerd, toont DressApp een waarschuwing en vraagt om uw bevestiging.
+### V: Wat gebeurt er als ik downgrade van Manager of Professional terug naar Free?
+**A:** Bij downgraden naar Free worden extra kastplekken verwijderd, **waardoor alleen de laatste 100 toegevoegde items** in je kast blijven en oudere items worden verwijderd. Voordat je een downgrade bevestigt, waarschuwt DressApp je duidelijk en vraagt om je bevestiging.
 
 ---
 
-## 3. Kleding Fotograferen, Toevoegen & Bewerken
+## 3. Kleding fotograferen, toevoegen & bewerken
 
 ### V: Wat is de beste manier om een kledingstuk te fotograferen voor een strakke uitsnede?
-**A:** Volg deze vier eenvoudige stappen:
+**A:** Volg vier stappen:
 1. Leg het kledingstuk **plat** neer in een lichte kamer op een **contrasterende ondergrond** (donkere kleding op een lichte ondergrond, lichte kleding op een donkere ondergrond).
-2. Centreer het kledingstuk recht in beeld met een **kleine, gelijke marge** rondom zodat mouwen en zomen volledig zichtbaar zijn.
-3. Strijk kreukels glad en **spreid de mouwen** iets uit zodat de AI de mouwlengte en halslijn goed ziet.
-4. Zorg dat er geen schaduw op de stof valt, houd uw telefoon stil en maak de foto.
+2. Centreer het kledingstuk in beeld met een **kleine, gelijke marge** langs alle randen zodat mouwen en zomen zichtbaar zijn.
+3. Strijk kreukels glad en **spreid de mouwen** een beetje zodat de halslijn en mouwlengte duidelijk zijn.
+4. Zorg dat noch je lichaam noch je telefoon schaduw op de stof werpt, houd stil en maak de foto.
 
-### V: Wat is het verschil tussen standaard achtergrondverwijdering en "Reconstrueren"?
+### V: Wat is het verschil tussen automatische achtergrondverwijdering, fotoretouches en kledingkastfoto's met meerdere items?
 **A:**
-- **Standaard Uitsnede (Automatisch)**: Draait automatisch bij het uploaden (1 interne AI-credit in het Gratis-abonnement). Verwijdert de achtergrond en herkent alle details met behoud van uw echte foto.
-- **Studio-reconstructie (Optioneel)**: Wordt uitgevoerd wanneer u op **Reconstrueren** tikt (1 Studio-reconstructiecredit). Ons geavanceerde AI-model verwijdert diepe kreukels, corrigeert harde schaduwen en maakt er een strakke studio-productfoto van.
-- **Cluster Kleding Uploaden (Manager- & Professional-abonnementen, of Free met 15+ AI-reconstructiecredits)**: Een revolutionaire functie die **kleding hangend in de kast of aan hangers, een schoenenrek, een stapel shirts en meer** herkent en reconstrueert — niet alleen kleding uitgespreid op een bed!
-  - **Ontgrendelen voor Free-gebruikers (15+ reconstructiecredits)**: Omdat het Nano Banana gebruikt, hebben Free-gebruikers **15 of meer AI-reconstructiecredits** nodig (via creditpakketten op de Prijzen-pagina). Onder de 15 credits krijgen Free-gebruikers het voorstel om **de afbeelding over te slaan, een AI-creditpakket te kopen of hun abonnement te upgraden**.
-  - **De 5 beperkingen**: (a) Goed voor effen kleuren of eenvoudige ruit-/streeppatronen, analyseert geen verborgen prints en fijne details; (b) weerspiegelt zelden de huidige staat van het kledingstuk; (c) kan kledingstukken overslaan; (d) kan patronen en kleuren hallucineren; (e) verbruikt reconstructiecredits.
+- **Automatische achtergrondverwijdering**: Wordt automatisch uitgevoerd wanneer je een foto van één kledingstuk of een gedragen outfit toevoegt (1 dagelijkse credit per kledingstuk in het Free-abonnement). De achtergrond wordt opgeschoond en gegevens worden aangevuld terwijl je originele foto behouden blijft.
+- **Fotoretouches (optioneel)**: Worden uitgevoerd wanneer je **Foto bewerken** of **Herstellen** gebruikt (1 fotocredit). Dit strijkt kreukels glad, verwijdert losse objecten zoals hangers of vult afgesneden randen aan.
+- **Kledingkastfoto's met meerdere items (Manager- & Professional-abonnementen, of Free-accounts met 15+ fotocredits)**: Fotografeer **kleding hangend in je kast, een schoenenrek of een stapel shirts** om tot 15 items vanuit één foto op te splitsen en toe te voegen.
+  - **Zo ontgrendelen Free-accounts dit**: Omdat één kastfoto tot 15 kledingstukken kan herstellen, ontgrendelen Free-accounts deze optie zodra ze **15 of meer fotocredits** hebben (via creditpakketten op de Prijzen-pagina), of door te upgraden naar Manager of Professional.
+  - **5 beperkingen om te onthouden**:
+    1. Het best voor effen kleuren of eenvoudige strepen en ruiten; kan geen miniprints of fijne details lezen.
+    2. Herstelde afbeeldingen tonen zelden echte slijtage of veroudering.
+    3. Overlappende stukken in strakke stapels kunnen worden overgeslagen.
+    4. Gedeeltelijk verborgen items kunnen geschatte kleuren of patronen krijgen.
+    5. Verbruikt 1 fotocredit voor elk hersteld stuk.
 
-### V: Waarom is het slim om een kledingstuk direct na het toevoegen even te controleren?
-**A:** Hoewel de AI van DressApp zeer nauwkeurig is, kan warm kamerlicht donkerblauw soms op zwart laten lijken. Door **10 seconden** de **Categorie, Kleur, het Seizoen, de Warmte (1–5) en de Kledingstijl** te controleren, weet u zeker dat de AI-stylist en Koffer-assistent het kledingstuk altijd foutloos combineren.
+### V: Waarom moet ik de gegevens van een item direct na het toevoegen controleren?
+**A:** Warm binnenlicht kan marineblauw zwart doen lijken, of een hoek kan het gewicht van de stof verbergen. Als je **10 seconden** neemt om **Categorie, Kleur, Seizoen, Warmte (1–5) en Dresscode** te controleren, geven je Stylist en Kofferplanner betere suggesties.
 
-### V: Kan ik bijpassende stukken koppelen als set of meerdere items tegelijk bewerken?
-**A:** Ja!
-- **Meerdere Items Bewerken**: Tik in uw **Kledingkast** op **Meerdere selecteren**, vink de items aan die u wilt bijwerken (bijvoorbeeld 8 werkoverhemden) en pas labels of seizoenen in één keer toe.
-- **Bijpassende Sets & Pakken**: Koppel een bijpassende blazer en broek (of een tweedelig pak) als **Set**, zodat u ze samen of los van elkaar kunt stylen.
+### V: Kan ik meerdere items tegelijk bewerken of bijpassende stukken koppelen tot een set?
+**A:** Ja.
+- **Meerdere tegelijk bewerken**: Tik in je **Kast** op **Meerdere selecteren**, kies de gewenste items en werk tags of seizoenen samen bij.
+- **Bijpassende sets & pakken**: Koppel een bijpassend colbert en pantalon (of een willekeurige tweedelige outfit) als **Set** zodat ze samen of los voorgesteld kunnen worden.
 
 ---
 
-## 4. De AI-stylist & Koffer-assistent Gebruiken
+## 4. Je Stylist & Kofferplanner gebruiken
 
-### V: Hoe stel ik de beste vraag aan de AI-stylist?
-**A:** De stylist werkt het best wanneer u **vier korte gegevens** meegeeft:
-> **[Gelegenheid / Activiteit] + [Weer / Locatie] + [Kledingstijl / Sfeer] + [Favoriet Item of Kleur]**
+### V: Hoe krijg ik de beste outfit-ideeën van mijn Stylist?
+**A:** Zet **vier gegevens** in je bericht:
+> **[Gelegenheid / Evenement] + [Weer / Locatie] + [Dresscode / Stijl] + [Favoriet item of kleur]**
 
-**Goede voorbeelden:**
+**Voorbeelden:**
 - *"Stel een smart-casual outfit samen voor een regenachtig herfstdiner met mijn beige trenchcoat."*
-- *"Geef een comfortabele kantoorlook voor een hele dag vergaderen in de airconditioning, met platte schoenen."*
-- *"Welke 3 veelzijdige tops mis ik nog om meer combinaties te maken met mijn huidige rokken en jeans?"*
+- *"Stel een comfortabele kantoorlook voor voor een volle dag vergaderen in een gekoelde ruimte, met platte schoenen."*
+- *"Welke 3 veelzijdige bovenstukken mis ik om meer outfits te maken met mijn huidige rokken en jeans?"*
 
-### V: Wat is het verschil tussen "Outfit-ideeën" en een "Garderobe-analyse"?
-**A:** De stylist herkent uw bedoeling automatisch:
-- **Modus 1 — Outfit-ideeën**: Wanneer u vraagt *"Wat zal ik aantrekken naar...?"*, kiest de stylist **uitsluitend echte kledingstukken uit uw digitale kast** en toont hij visuele outfitkaarten die u direct kunt dragen of opslaan.
-- **Modus 2 — Garderobe-analyse**: Wanneer u vraagt *"Wat mist er in mijn kast?"*, analyseert de stylist uw volledige collectie en adviseert hij specifieke basisstukken die gaten in uw huidige garderobe opvullen.
+### V: Wat is het verschil tussen vragen om een outfit en vragen om een kastcontrole?
+**A:** Je Stylist past zich aan je vraag aan:
+- **Outfit-ideeën**: Wanneer je vraagt *"Wat moet ik aan naar..."*, kiest je Stylist **alleen kleding die al in je kast hangt** en stelt complete outfits samen voor vandaag of om in te plannen.
+- **Garderobe-beoordeling**: Wanneer je vraagt *"Wat ontbreekt er in mijn kast?"*, controleert je Stylist de balans van je kast en stelt praktische aanvullingen voor die goed passen bij wat je al hebt.
 
-### V: Hoe werkt de Koffer-assistent?
-**A:** Open **Koffer**, vul uw **bestemming, reisdata en geplande activiteiten** in (bijv. stedentrip, zakelijke conferentie, strandvakantie). DressApp bekijkt de weersverwachting op uw bestemming en stelt een **slimme, onderling combineerbare reiscapsule** samen uit uw eigen kast, zodat u minder hoeft in te pakken en toch voor elke dag een complete outfit heeft.
-
----
-
-## 5. Outfitplanner, Garderobe-inzichten, Winkelassistent & Marktplaats
-
-### V: Kan ik zelf handmatig outfits samenstellen en inplannen op de kalender?
-**A:** Ja! In de **Outfitplanner** kunt u kledingstukken op een interactief canvas plaatsen, de volgorde van laagjes aanpassen, de look opslaan en deze direct inplannen op uw **Outfitkalender**.
-
-### V: Wat kan ik zien bij Garderobe-inzichten?
-**A:** Het dashboard **Garderobe-inzichten (Statistieken)** toont de totale waarde van uw kast, de **Kosten per Draagbeurt**, kleurverdeling, seizoensbalans en duurzaamheidsstatistieken — zo ziet u direct welke kledingstukken ongedragen blijven.
-
-### V: Hoe helpt de Winkelassistent tijdens het online winkelen?
-**A:** Wanneer u ondersteunde online kledingwinkels bezoekt, vergelijkt de **DressApp Winkelassistent** de maattabel van de winkel met uw opgeslagen **Lichaamsmaten** om uw beste maat aan te bevelen en te laten zien hoe het nieuwe stuk past bij kleding die u al heeft.
-
-### V: Kan ik kleding die ik niet meer draag verkopen, ruilen of doneren?
-**A:** Ja! Via de **Circulaire Marktplaats** kunt u ongedragen kleding uit uw kast aanbieden voor **Verkoop**, **Ruil** of **Verhuur**, of markeren voor **Donatie**. U kunt in de virtuele **Paskamer** zelfs vooraf bekijken hoe een Marktplaats-item staat bij uw eigen garderobe.
+### V: Hoe werkt de Kofferplanner?
+**A:** Open **Koffer**, vul je **bestemming, reisdata en reistype** in (vakantie, zakenreis, weekendje weg). DressApp bekijkt de weersverwachting en stelt een **mix-and-match paklijst** samen uit je kast voor elke dag van je reis.
 
 ---
 
-## 6. Privacy, Veiligheid & Hulp
+## 5. Outfitplanner, Garderobe-inzichten, Shopping Assistant & Marketplace
+
+### V: Kan ik zelf outfits samenstellen en ze inplannen op een kalender?
+**A:** Ja. Schik items op het canvas in **Outfitplanner**, pas laagjes aan, bekijk de look en plan hem in op je **Outfitkalender** voor elke gewenste dag.
+
+### V: Wat kan ik zien in Garderobe-inzichten?
+**A:** **Garderobe-inzichten** toont de totale waarde van je kast, **Kosten-per-dragen**-ranglijsten, meest gedragen en ongedragen stukken, kleurenverdeling en seizoensbalans.
+
+### V: Hoe helpt de Shopping Assistant wanneer ik online winkel?
+**A:** Tijdens het winkelen in webshops vergelijkt de **Shopping Assistant** de maattabel van de winkel met je opgeslagen **Lichaamsmaten** om je beste maat aan te bevelen en te laten zien hoe het item past bij kleding die je al bezit.
+
+### V: Kan ik kleding verkopen, ruilen of doneren die ik niet meer draag?
+**A:** Ja. Zet ongedragen items uit je kast op de **Marketplace** te **Koop**, te **Ruil** of te **Huur**, of markeer ze voor **Donatie**. Je kunt voor aankoop ook alvast bekijken hoe een Marketplace-item staat bij je eigen kleding.
+
+---
+
+## 6. Privacy, beveiliging & hulp krijgen
 
 ### V: Zijn mijn foto's en lichaamsmaten privé?
-**A:** Absoluut. Uw lichaamsmaten en persoonlijke kledingkastfoto's zijn strikt privé voor uw account. Wanneer u **het eigen AI-model van DressApp** gebruikt, worden uw foto's rechtstreeks verwerkt op de eigen besloten infrastructuur van DressApp. Items worden alleen openbaar gedeeld als u er zelf voor kiest om een advertentie op de Marktplaats te plaatsen.
+**A:** Ja. Je lichaamsmaten en kastfoto's blijven privé in je account en we verkopen ze nooit en delen ze niet met adverteerders. Items zijn alleen zichtbaar voor anderen als je ervoor kiest ze op de openbare Marketplace aan te bieden.
 
-### V: Waarom leken mijn statistiekenpagina of stylist leeg toen ik net lid werd?
-**A:** Inzichten en outfitvoorstellen hebben eerst kleding in uw kast nodig! Zodra u uw eerste kledingstukken toevoegt (of een bestaande kast importeert), worden uw **Garderobe-inzichten** en de aanbevelingen van de **AI-stylist** direct zichtbaar.
+### V: Waarom leken mijn schermen Inzichten of Stylist leeg toen ik net begon?
+**A:** Statistieken en outfitsuggesties hebben eerst kleding in je kast nodig. Zodra je een paar kledingstukken toevoegt, komen **Garderobe-inzichten** en **Stylist**-suggesties tot leven.
 
-### V: Waar vind ik meer hulp of hoe neem ik contact op met een menselijke stylist?
+### V: Waar kan ik meer hulp krijgen of een menselijke stylist boeken?
 **A:**
-- Tik op de knop **Help (?)** boven aan elk scherm in DressApp voor snelle stapsgewijze gidsen en uitgebreide **"Meer informatie"**-artikelen in alle 13 talen.
-- Bezoek het **Gecertificeerd Stylistenregister** in DressApp om een-op-een sessies of kastanalyses te boeken bij professionele modestylisten.
+- Tik boven aan elk scherm op de knop **Help (?)** voor snelle stappen en **"Meer lezen"**-gidsen in alle 13 talen.
+- Bezoek de **Expertgids** in DressApp om contact op te nemen met gecertificeerde modestylisten voor persoonlijke sessies.

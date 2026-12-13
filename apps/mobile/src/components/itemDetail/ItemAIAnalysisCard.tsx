@@ -97,7 +97,7 @@ export function ItemAIAnalysisCard({
             <View style={styles.titleCol}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={[styles.title, { color: colors.foreground }]}>
-                  {t('itemDetail.generativeLockedTitle', { defaultValue: 'AI Studio Reshoots & Re-analysing' })}
+                  {t('itemDetail.generativeLockedTitle', { defaultValue: 'Photo touch-ups and reshoots' })}
                 </Text>
                 <View style={[styles.proBadge, { backgroundColor: '#FDE68A' }]}>
                   <Text style={styles.proBadgeText}>MANAGER</Text>
@@ -105,7 +105,7 @@ export function ItemAIAnalysisCard({
               </View>
               <Text style={[styles.subtitle, { color: colors.mutedFg }]}>
                 {t('itemDetail.generativeLocked', {
-                  defaultValue: 'Exclusive to Manager & Professional. Cloud Gemini performs instant 2s re-analysis, generative studio inpainting, hole filling, and fine-grained fabric inspection.',
+                  defaultValue: 'Included with Manager and Professional. Fix photo flaws, remove hangers or stray objects, fill in cut-off edges, and refresh item details.',
                 })}
               </Text>
             </View>
@@ -115,30 +115,17 @@ export function ItemAIAnalysisCard({
         <View style={styles.body}>
           <View style={[styles.featuresBox, { backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : '#F9FAFB', borderColor: colors.border }]}>
             <View style={styles.featureLine}>
-              <Lucide.Zap size={14} color="#D97706" />
-              <Text style={[styles.featureLineText, { color: colors.foreground }]}>
-                {t('itemDetail.generativeFeature1', { defaultValue: '⚡ Instant 2s Cloud Gemini analysis' })}
-              </Text>
-            </View>
-            <View style={styles.featureLine}>
               <Lucide.Sparkles size={14} color={colors.accent} />
               <Text style={[styles.featureLineText, { color: colors.foreground }]}>
-                {t('itemDetail.generativeFeature2', { defaultValue: '🎨 Generative studio photo reshoots & inpainting' })}
+                {t('itemDetail.generativeFeature2', { defaultValue: 'Studio photo touch-ups and reshoots' })}
               </Text>
             </View>
             <View style={styles.featureLine}>
               <Lucide.CheckCircle2 size={14} color="#10B981" />
               <Text style={[styles.featureLineText, { color: colors.foreground }]}>
-                {t('itemDetail.generativeFeature3', { defaultValue: '🔬 Deep fabric, texture & attribute detection' })}
+                {t('itemDetail.generativeFeature3', { defaultValue: 'Detailed fabric, fit, and color detection' })}
               </Text>
             </View>
-          </View>
-
-          <View style={[styles.eyesNoticeBox, { backgroundColor: isDark ? 'rgba(234, 179, 8, 0.12)' : '#FFFBEB', borderColor: isDark ? 'rgba(234, 179, 8, 0.3)' : '#FDE68A' }]}>
-            <Lucide.Clock size={13} color="#D97706" style={{ marginTop: 1 }} />
-            <Text style={[styles.eyesNoticeText, { color: isDark ? '#FDE68A' : '#92400E' }]}>
-              {t('addItem.eyesSlowNotice', { defaultValue: 'Standard AI takes 40–60s. Upgrade to Manager for instant 2s Cloud Gemini analysis!' })}
-            </Text>
           </View>
 
           <TouchableOpacity
@@ -167,7 +154,7 @@ export function ItemAIAnalysisCard({
           <View style={styles.titleCol}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={[styles.title, { color: colors.foreground }]}>
-                {t('itemDetail.reanalyze.label', { defaultValue: 'AI Vision & Inpainting' })}
+                {t('itemDetail.reanalyze.label', { defaultValue: 'Edit photo' })}
               </Text>
               {isFree && typeof aiCredits === 'number' && (
                 <TouchableOpacity
@@ -182,13 +169,13 @@ export function ItemAIAnalysisCard({
                   }}
                 >
                   <Text style={{ fontSize: 10, fontWeight: '700', color: '#D97706' }}>
-                    ⚡ {aiCredits}
+                    {aiCredits}
                   </Text>
                 </TouchableOpacity>
               )}
             </View>
             <Text style={[styles.subtitle, { color: colors.mutedFg }]}>
-              {t('itemDetail.reanalyze.eyesBadge', { defaultValue: 'The Eyes / Gemini Vision' })}
+              {t('itemDetail.reanalyze.eyesBadge', { defaultValue: 'DressApp' })}
             </Text>
           </View>
         </View>
@@ -221,7 +208,7 @@ export function ItemAIAnalysisCard({
 
       <Text style={[styles.desc, { color: colors.mutedFg, textAlign: isRtl ? 'right' : 'left' }]}>
         {t('itemDetail.reanalyze.subtitle', {
-          defaultValue: 'Chat with The Eyes to remove unwanted objects, complete cutoffs, or refine garment details using AI Reconstructor.',
+          defaultValue: 'Tell DressApp what to fix, like removing a hanger, filling in a cut-off edge, or updating details.',
         })}
       </Text>
 
@@ -271,14 +258,14 @@ export function ItemAIAnalysisCard({
                     <View style={[styles.badgePill, { backgroundColor: isDark ? '#082f49' : '#e0f2fe' }]}>
                       <Lucide.Sparkles size={10} color="#0284c7" />
                       <Text style={[styles.badgeText, { color: '#0284c7' }]}>
-                        {t('itemDetail.reanalyze.eyesBadge', { defaultValue: 'The Eyes' })}
+                        {t('itemDetail.reanalyze.eyesBadge', { defaultValue: 'DressApp' })}
                       </Text>
                     </View>
 
                     {turn.action_taken === 'image_edit' && (
                       <View style={[styles.badgePill, { backgroundColor: isDark ? '#451a03' : '#fef3c7' }]}>
                         <Text style={[styles.badgeText, { color: '#d97706' }]}>
-                          {turn.model_used || t('itemDetail.reanalyze.aiGeneratedBadge', { defaultValue: 'AI Reconstructed' })}
+                          {t('itemDetail.reanalyze.aiGeneratedBadge', { defaultValue: 'Edited' })}
                         </Text>
                       </View>
                     )}
@@ -388,7 +375,7 @@ export function ItemAIAnalysisCard({
             <View style={[styles.thinkingRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
               <ActivityIndicator size="small" color={colors.accent} />
               <Text style={[styles.progressHintText, { color: colors.foreground }]}>
-                {t('itemDetail.reanalyze.eyesThinking', { defaultValue: 'The Eyes is analyzing…' })}
+                {t('itemDetail.reanalyze.eyesThinking', { defaultValue: 'Working on your photo...' })}
               </Text>
             </View>
             <Text style={[styles.progressPctText, { color: colors.accent }]}>
@@ -411,7 +398,7 @@ export function ItemAIAnalysisCard({
             activeOpacity={0.7}
           >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
-              🧵 {t('itemDetail.reanalyze.promptFillHoles', { defaultValue: 'Fill holes and gaps' })}
+              {t('itemDetail.reanalyze.promptFillHoles', { defaultValue: 'Fill holes and gaps' })}
             </Text>
           </TouchableOpacity>
 
@@ -422,7 +409,7 @@ export function ItemAIAnalysisCard({
             activeOpacity={0.7}
           >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
-              🪄 {t('itemDetail.reanalyze.promptReconstruct', { defaultValue: 'Reconstruct the garment' })}
+              {t('itemDetail.reanalyze.promptReconstruct', { defaultValue: 'Restore full garment' })}
             </Text>
           </TouchableOpacity>
 
@@ -433,7 +420,7 @@ export function ItemAIAnalysisCard({
             activeOpacity={0.7}
           >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
-              📐 {t('itemDetail.reanalyze.promptAlignVertically', { defaultValue: 'Align vertically' })}
+              {t('itemDetail.reanalyze.promptAlignVertically', { defaultValue: 'Align vertically' })}
             </Text>
           </TouchableOpacity>
 
@@ -444,7 +431,7 @@ export function ItemAIAnalysisCard({
             activeOpacity={0.7}
           >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
-              ✂️ {t('itemDetail.reanalyze.promptIsolate', { defaultValue: 'Isolate the garment' })}
+              {t('itemDetail.reanalyze.promptIsolate', { defaultValue: 'Isolate the garment' })}
             </Text>
           </TouchableOpacity>
         </View>
@@ -470,7 +457,7 @@ export function ItemAIAnalysisCard({
             },
           ]}
           placeholder={t('itemDetail.reanalyze.promptPlaceholder', {
-            defaultValue: 'Ask The Eyes: Fill holes and gaps, Reconstruct garment, Align vertically…',
+            defaultValue: "Describe a fix: 'Remove the hanger', 'Fill in the cut-off sleeve', 'Straighten the collar'...",
           })}
           placeholderTextColor={colors.mutedFg}
           value={promptInput}

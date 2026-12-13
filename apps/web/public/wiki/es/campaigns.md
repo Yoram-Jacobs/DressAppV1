@@ -1,32 +1,30 @@
 # Campañas de moda locales
 
-Descubra e interactúe con promociones de moda regionales y recomendaciones de expertos.
+Explora ofertas locales de moda, descuentos y promociones de estilistas cerca de ti.
 
 ## Descripción general
-El sistema de Campañas te vincula con profesionales de la moda verificados en tu vecindario. Boutiques, sastres, compradores personales y estilistas publican campañas específicas que muestran descuentos, paquetes de estilo y novedades en tiendas. Como usuario habitual, puede explorar, guardar y navegar hasta estas ofertas locales.
+Las boutiques locales, sastres, asesores de compras y estilistas comparten promociones regionales, descuentos y novedades a través de Campañas. Puedes explorar, guardar y obtener indicaciones hacia ofertas locales.
 
 ## Requisitos previos
-- Una cuenta DressApp verificada.
-- **Servicios de localización**habilitado para encontrar ofertas cerca de usted.
+- Una cuenta verificada de DressApp.
+- **Servicios de ubicación** activados para ver ofertas cercanas.
 
 ## Paso a paso
-1. **Explorar campañas**: Abra la página **Expertos** y haga clic en la pestaña **Campañas** para ver promociones activas cerca de su ubicación.
-2. **Ver detalles**: Haga clic en cualquier campaña para ver su descripción completa, códigos de cupón y fechas de ejecución.
-3. **Ubicar en Google Maps**: utilice el mapa integrado o haga clic en el enlace de dirección para ver la ubicación de la empresa en Google Maps y obtener direcciones.
-4. **Guardar y compartir**: active el botón de marcador en cualquier campaña para guardarla en su panel o haga clic en compartir para enviársela a sus amigos.
-5. **Canjear cupón**: Copie el código de cupón que aparece en la página de la campaña y preséntelo en el negocio local.
+1. **Explora campañas**: Abre la página **Expertos** y selecciona la pestaña **Campañas** para ver las promociones activas cerca de ti.
+2. **Consulta los detalles**: Toca cualquier campaña para leer la descripción, los códigos de cupón y las fechas vigentes.
+3. **Ubica en Google Maps**: Usa el mapa integrado o toca el enlace de dirección para abrir las indicaciones en Google Maps.
+4. **Guarda y comparte**: Marca una campaña como favorita para guardarla o toca Compartir para enviársela a tus amigos.
+5. **Canjea el cupón**: Copia el código del cupón desde la página de la campaña y muéstralo en la tienda local.
 
 ## Resultados esperados
-- Promociones locales en vivo pobladas en tu radio.
-- Mapeo interactivo que muestra ubicaciones comerciales precisas.
-- Redirección perfecta a mapas y detalles de contacto.
+- Promociones locales activas mostradas dentro de tu radio de distancia.
+- Pines en el mapa y enlaces rápidos a indicaciones e información de contacto.
 
 ## Solución de problemas
-- **No hay campañas visibles**None
-- Compruebe si su distancia máxima en **Perfil → Notificaciones de campaña** es demasiado estrecha (intente ampliarla a 25 km o 50 km).
-- Asegúrese de que los permisos de ubicación de su dispositivo estén activos.
-- **Código de cupón no válido**: Verificar las fechas de ejecución de la campaña; Algunas ofertas solo son válidas durante tiempos limitados.
+- **No aparecen campañas**:
+  - Revisa tu radio de distancia en **Perfil → Notificaciones de campañas** y amplíalo a 25 km o 50 km.
+  - Asegúrate de que el acceso a la ubicación esté activado para DressApp.
+- **Código de cupón no válido**: Verifica las fechas vigentes de la campaña.
 
 ## Limitaciones
-- Las campañas solo se muestran si sus objetivos coinciden con el rango de edad y las preferencias de estilo de su perfil.
-- Las ofertas son estrictamente locales; Si no hay expertos verificados que ejecuten promociones activas en su región, el feed mostrará un mensaje de respaldo.
+- Las ofertas son locales; si no hay expertos verificados con campañas activas en tu zona, el feed aparecerá vacío.

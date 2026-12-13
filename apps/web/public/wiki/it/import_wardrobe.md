@@ -1,22 +1,22 @@
 # Importare il tuo guardaroba esistente
 
-Usi già un'altra app per il guardaroba digitale o possiedi ricevute di acquisto online? Puoi trasferire l'intero guardaroba in DressApp in pochi minuti.
+Usi già un'altra app per l'armadio digitale o hai ricevute di acquisti online? Puoi portare il tuo guardaroba in DressApp in pochi minuti.
 
 ## Modi per importare i tuoi vestiti
 
-### 1. Agente di Migrazione Guardaroba e Hub di Migrazione (Piani Manager e Professional)
-- Apri l'**Hub di Migrazione Guardaroba** (`/migration`) o seleziona **Importa guardaroba** nelle impostazioni del tuo **Profilo**.
-- **Scegli e collega**: Seleziona la tua piattaforma precedente (Whering, Acloset, Stylebook, Smartli, Indyx, BeautyAI) o inserisci un URL web.
-- **Browser integrato monitorato**: DressApp carica la piattaforma in una sessione di navigazione assistita.
-- **Chiudi i popup e naviga**: Accedi al tuo account, chiudi cookie e avvisi promozionali e vai alla griglia dei vestiti.
-- **Icona mobile dell'Agente DressApp**: Una comoda icona fluttuante dell'Agente DressApp è visibile sullo schermo. Trascinala dove vuoi per non coprire moduli di accesso o pulsanti di chiusura.
-- **Tocca per migrare**: Quando la griglia del guardaroba è visibile, tocca l'icona dell'Agente DressApp e premi **Avvia migrazione guardaroba**.
-- **Acquisizione AI automatizzata**: L'agente esegue la scansione, ritaglia ciascun capo, rimuove lo sfondo tramite GarmentVision, assegna i tag e salva tutto nel database del tuo armadio DressApp.
-- **Opzione con screenshot o video**: Puoi anche caricare screenshot o una registrazione dello schermo del tuo armadio direttamente dalla galleria fotografica.
+### 1. Hub di importazione guardaroba (Piani Manager e Professional)
+- Apri **Importa guardaroba** (`/migration`) o seleziona **Importa guardaroba** nelle impostazioni del tuo **Profilo**.
+- **Scegli e collega**: Seleziona la tua app guardaroba esistente (come Whering, Acloset, Stylebook, Smartli, Indyx o BeautyAI) oppure inserisci qualsiasi link web di guardaroba.
+- **Browser integrato nell'app**: DressApp apre la piattaforma in una finestra browser integrata all'interno dell'app.
+- **Chiudi i popup e naviga**: Accedi, chiudi eventuali avvisi sui cookie o popup e apri la griglia del tuo armadio.
+- **Pulsante di importazione spostabile**: Un'icona DressApp compatta e trascinabile fluttua sullo schermo così puoi spostarla per non coprire moduli di accesso o pulsanti.
+- **Tocca per importare**: Quando la griglia del guardaroba è visibile, tocca l'icona DressApp e seleziona **Avvia importazione guardaroba**.
+- **Importazione automatica**: DressApp scansiona la griglia, ritaglia ogni capo, pulisce lo sfondo, compila i dettagli e salva i tuoi vestiti nel tuo armadio DressApp.
+- **Screenshot e registrazioni schermo**: Puoi anche caricare screenshot o registrazioni schermo del tuo armadio direttamente dalla libreria foto.
 
 ### 2. Importa da link di negozi online o ricevute digitali
-- Incolla il link di un prodotto da un negozio di moda o carica lo screenshot della ricevuta d'ordine o un file PDF.
-- DressApp estrae in automatico foto, marchio, taglia e prezzo.
+- Incolla il link di un prodotto da un negozio online, oppure carica lo screenshot della conferma d'ordine o una ricevuta PDF.
+- DressApp estrae automaticamente foto, marca, taglia e prezzo di ciascun capo.
 
-### 3. Rimozione automatica dello sfondo e anti-duplicati
-- L'intelligenza artificiale di DressApp rimuove lo sfondo da ciascun capo, compila categoria, colori e stagione ed esclude automaticamente i doppioni.
+### 3. Pulizia automatica e protezione dai duplicati
+- DressApp pulisce lo sfondo di ogni capo importato, compila categoria, colori e stagione e salta i doppioni così il tuo armadio resta ordinato.

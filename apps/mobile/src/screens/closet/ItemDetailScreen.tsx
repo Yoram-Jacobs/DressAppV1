@@ -615,7 +615,7 @@ export function ItemDetailScreen() {
 
       if (res?.action_taken === 'image_edit' && res?.image_url) {
         Alert.alert(
-          t('itemDetail.reanalyze.nanoBananaBadge', { defaultValue: 'Nano Banana Generated' }),
+          t('itemDetail.reanalyze.nanoBananaBadge', { defaultValue: 'Photo updated' }),
           t('itemDetail.reanalyze.previewReady', { defaultValue: 'Preview ready in chat.' })
         );
       }
@@ -1063,7 +1063,7 @@ export function ItemDetailScreen() {
 
           <Text style={styles.bannerSubtitle} numberOfLines={2}>
             {t('itemDetail.banner.subtitle', {
-              defaultValue: 'Fine-tune every detail The Eyes picked up — fix the photo, adjust attributes, and get this piece ready.',
+              defaultValue: 'Review what DressApp picked up. Fix the photo, adjust details, and get this piece ready.',
             })}
           </Text>
         </View>

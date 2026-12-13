@@ -100,7 +100,7 @@ export default function DuplicatePreflightDialog({ matches, open, onResolve }) {
           <DialogDescription>
             {t("addItem.preflight.body", {
               defaultValue:
-                "These photos look very similar to items already in your closet. Skip them — or click the red ⭐ to add anyway. The Stylist Brain will leave starred duplicates out of outfit suggestions so it can't recommend the same garment twice.",
+                "These photos look similar to items already in your closet. Skip them, or click the red star to add them anyway. Starred duplicates stay out of outfit suggestions.",
             })}
           </DialogDescription>
         </DialogHeader>

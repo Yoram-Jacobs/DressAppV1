@@ -1,15 +1,15 @@
-# Wat je nodig hebt om te beginnen
+# Wat je nodig hebt om te starten
 
-DressApp werkt direct na het inloggen, zonder technische installatie.
+DressApp werkt meteen nadat je bent ingelogd, zonder dat er technische installatie nodig is.
 
 ## 1. Apparaat & browser
-- **Ondersteunde apparaten**: Elke smartphone, tablet of computer met een moderne webbrowser (Chrome, Safari, Edge of Firefox) en een internetverbinding.
+- **Ondersteunde apparaten**: Elke smartphone, tablet of computer met een moderne webbrowser (Chrome, Safari, Edge of Firefox) of de mobiele DressApp-app, plus een internetverbinding.
 
-## 2. Optionele toestemmingen
-- **Camera & fotobibliotheek**: Om foto's van je kleding te maken of opgeslagen foto's te uploaden.
-- **Microfoon**: Als je hardop met je AI-stylist wilt praten (typen in de chat kan natuurlijk ook altijd).
-- **Locatie**: Aanbevolen om het lokale weer op te halen en aanbiedingen en Marktplaats-items in de buurt te tonen.
+## 2. Optionele apparaatrechten
+- **Camera & fotobibliotheek**: Nodig om je kleding te fotograferen of opgeslagen foto's vanaf je apparaat te uploaden.
+- **Microfoon**: Nodig als je hardop met je Stylist wilt praten (je kunt altijd ook typen).
+- **Locatie**: Aanbevolen zodat je Stylist lokale weersverwachtingen kan controleren en Marketplace-advertenties en lokale aanbiedingen in de buurt kan tonen.
 
-## 3. Ingebouwde AI-modellen
-- **Gratis abonnement**: Bevat direct het **lokale AI-model van DressApp** zonder extra kosten.
-- **Manager- & Professional-abonnementen**: Ontgrendelen voorrang op ons snellere, **geavanceerde AI-model**, onbeperkte kastruimte en dagelijkse modetrends.
+## 3. Abonnementen & credits
+- **Free-abonnement**: Werkt direct gratis, met 100 kastplekken (tot 150 met uitnodigingen van vrienden), 10 dagelijkse credits en 5 bonus-fotocredits.
+- **Manager- & Professional-abonnementen**: Geven je onbeperkte kastruimte, onbeperkte dagelijkse styling, 100 maandelijkse fotocredits en dagelijkse Trend Scout-feeds.

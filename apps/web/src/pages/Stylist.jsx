@@ -2285,7 +2285,7 @@ export default function Stylist() {
                         <Info className="h-4 w-4 shrink-0 text-amber-600" />
                         <span>
                           {t('stylist.fallbackQuotaBanner', {
-                            defaultValue: 'Custom API key quota was exceeded. Request fulfilled seamlessly using DressApp on-prem AI (Gemma-4-E4B).'
+                            defaultValue: 'Using backup styling mode while your quota resets.'
                           })}
                         </span>
                       </div>
@@ -2323,7 +2323,7 @@ export default function Stylist() {
                           <div className="bg-yellow-shadow border border-yellow-border rounded-[12px] p-3 text-xs text-[#7a5b12]">
                             <div className="font-bold flex items-center gap-1.5 mb-1.5">
                               <Sparkles className="h-3.5 w-3.5 text-primary-brand" />
-                              {t('stylist.shoppingSuggestions', { defaultValue: 'AI Stylist Shopping Suggestions' })}
+                              {t('stylist.shoppingSuggestions', { defaultValue: 'Stylist Shopping Ideas' })}
                             </div>
                             <ul className="list-disc pl-4 m-0 flex flex-col gap-1">
                               {m.payload.shopping_suggestions.filter(Boolean).map((s, k) => (
@@ -3122,7 +3122,7 @@ export default function Stylist() {
                 max-[480px]:mb-3
                 "
               >
-                {t('stylist.heroTitle', { defaultValue: 'Your Personal AI Stylist' })}
+                {t('stylist.heroTitle', { defaultValue: 'Your Personal Stylist' })}
               </h1>
               {/* Description */}
               <p
@@ -3137,7 +3137,7 @@ export default function Stylist() {
                   max-[767px]:mt-[15px]
                 "
               >
-                {t('stylist.heroDescription', { defaultValue: 'Get personalized outfit recommendations, style advice, and fashion inspiration tailored to your wardrobe, occasion, and local weather.' })}
+                {t('stylist.heroDescription', { defaultValue: 'Get outfit recommendations, style advice, and ideas matched to your closet, occasion, and local weather.' })}
               </p>
             </div>
           </div>
@@ -3296,7 +3296,7 @@ export default function Stylist() {
                                   </h2>
                                   <p className="text-sm text-[var(--muted-foreground)] max-w-sm mx-auto">
                                     {t('outfits.noSavedOutfitsDesc', {
-                                      defaultValue: 'Get outfit proposals in the AI Stylist tab, pick your favorite, and save it to start logging your outfits.',
+                                      defaultValue: 'Get outfit ideas in the Stylist tab, pick your favorite, and save it to start logging what you wear.',
                                     })}
                                   </p>
                                 </CardContent>
@@ -4136,8 +4136,8 @@ export default function Stylist() {
               <div className="mx-auto w-12 h-12 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center mb-2">
                 <Key className="h-6 w-6" />
               </div>
-              <DialogTitle>{t('stylist.keyRequiredTitle', { defaultValue: 'AI API Key Required' })}</DialogTitle>
-              <DialogDescription>{t('stylist.keyRequiredDesc', { defaultValue: 'To use the AI Stylist, please configure your Gemini API Key in the settings page. Google AI Studio offers a free-tier quota for personal use.' })}</DialogDescription>
+              <DialogTitle>{t('stylist.keyRequiredTitle', { defaultValue: 'Stylist Unavailable' })}</DialogTitle>
+              <DialogDescription>{t('stylist.keyRequiredDesc', { defaultValue: 'Please check your plan or credit balance in Profile settings to continue using Stylist.' })}</DialogDescription>
               <div className="flex flex-col gap-2 pt-2">
                 <Button
                   className="rounded-xl text-xs h-9 font-semibold w-full"

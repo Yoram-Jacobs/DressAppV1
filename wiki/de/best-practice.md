@@ -1,156 +1,153 @@
-# DressApp Erste Schritte: Leitfaden für optimale Ergebnisse
+# Erste Schritte mit DressApp: Best-Practice-Leitfaden
 
-Willkommen bei **DressApp**! Dieser Leitfaden zeigt Ihnen die wichtigsten Empfehlungen zum Fotografieren Ihrer Kleidung, zum effizienten Digitalisieren Ihres Kleiderschranks mit dem kumulativen Credits-System, zum Überprüfen der Artikeldetails und zum Formulieren präziser Anfragen an Ihren persönlichen KI-Stylisten.
+Dieser Leitfaden fasst einfache Gewohnheiten zusammen, mit denen Sie Ihre Kleidung optimal fotografieren, Ihre Tages-Credits sinnvoll nutzen, Artikeldetails prüfen und präzise Outfit-Ideen von Ihrem Stylisten erhalten.
 
 ---
 
-## 1. Ihr kostenloses KI-Credits-Kontingent verstehen
+## 1. Ihr kostenloses Credit-Budget verstehen
 
-Im kostenlosen Tarif stellt Ihnen DressApp zwei spezielle Credits-Kontingente zur Verfügung, damit Sie Ihre Garderobe mühelos digitalisieren, optimieren und stylen können:
+Im Free-Tarif stellt Ihnen DressApp zwei Credit-Guthaben zur Verfügung:
 
-| Credits-Pool | Zuteilung & Ansammlung | Wofür er genutzt wird | Kosten pro Aktion |
+| Credit-Guthaben | Menge & Erneuerung | Wofür es gilt | Kosten pro Aktion |
 | :--- | :--- | :--- | :--- |
-| **Interne KI-Credits** *(DressApps eigenes KI-Modell)* | **10 kostenlose Credits / Tag**, kumulativ über bis zu **30 Tage (bis zu 300 Credits)**, danach Zurücksetzung | Kleidungsscan, Mehrteil-Erkennung, KI-Stylist-Chat und Kofferpack-Assistent | • **Einzelteil-Scan**: 1 Credit — • **Mehrteil-Scan (z. B. 5 Kleidungsstücke)**: 5 Credits (1 pro Teil) — • **KI-Stylist-Anfrage**: 1 Credit — • **Kofferpacken**: 1 Credit pro ausgewähltem Teil |
-| **Studio-Rekonstruktions-Credits** *(Hochmodernes KI-Modell)* | **5 kostenlose Start-Credits** (jederzeit auf der Preisseite aufladbar) | Studio-Aufbereitung von Kleidungsfotos, Korrektur abgeschnittener Ränder und Bildoptimierung | • **1 Rekonstruktions-Credit** pro Studio-Bildaufbereitung |
+| **Tages-Credits** | **10 kostenlose Credits / Tag**, sammelbar bis zu **30 Tage (bis zu 300 Credits)** | Einzelteil-Scans, Mehrfach-Outfit-Scans, Stylist-Chats und Koffer-Packlisten | Einzelteil-Scan: 1 Credit · Mehrfach-Outfit-Scan (z. B. 5 Teile): 5 Credits · Stylist-Nachricht: 1 Credit · Koffer-Artikel: 1 Credit |
+| **Foto-Credits** | **5 einmalige Bonus-Credits** (jederzeit nachkaufbar über Credit-Pakete unter Preise) | Foto-Retuschen, Hintergrund-/Randwiederherstellung und Mehrfach-Kleiderschrankfotos | 1 Foto-Credit pro retuschiertem oder wiederhergestelltem Artikel |
 
-> **Tipp:** **Warum kumulative Credits beim Start helfen:** Da sich Ihre **10 täglichen internen KI-Credits** über **30 Tage auf bis zu 300 Credits** ansammeln, geht kein Tag verloren, wenn Sie Ihre Kleidung lieber gesammelt am Wochenende fotografieren. Nach nur **5 Tagen** stehen Ihnen **50 Credits** zur Verfügung – genau die Menge, um einen kompletten Kleiderschrank mit 50 Teilen im kostenlosen Tarif zu digitalisieren!
+> **Tipp:** Da Ihre **10 Tages-Credits** bis zu **300 Credits in 30 Tagen** angesammelt werden, geht kein Guthaben verloren, wenn Sie Kleidung lieber gesammelt fotografieren. Nach **5 Tagen** stehen Ihnen **50 Credits** für 50 Alltagsstücke bereit.
 
 ---
 
-## 2. Empfehlungen zum Fotografieren von Kleidung
+## 2. Best Practices für Kleidungsfotos
 
-Wenn Sie ein Foto hochladen, erkennt die KI von DressApp automatisch, ob es sich um ein **einzelnes Kleidungsstück**, ein **komplettes Outfit am Körper** oder **mehrere nebeneinander gelegte Teile** handelt. Sie entfernt den Hintergrund, bestimmt die Farben und erkennt Schnitt sowie Stil. Klare, gut beleuchtete Fotos sorgen auf Anhieb für saubere Freisteller und präzise Farberkennung – so sparen Sie Ihre **5 Studio-Rekonstruktions-Credits** für besonders schwierige Aufnahmen.
+Wenn Sie ein Foto hochladen, prüft DressApp automatisch, ob es ein **einzelnes Kleidungsstück**, ein **komplettes Outfit an einer Person** oder **mehrere Artikel im Schrank oder auf einem Stapel** zeigt (enthalten in **Manager** und **Professional** sowie in **Free**-Konten mit **15 oder mehr Foto-Credits**). Klare, helle Fotos liefern auf Anhieb scharfe Ausschnitte und genaue Tags.
 
-### Kleider-Cluster hochladen (Manager- & Professional-Tarife oder Free-Tarif mit 15+ KI-Rekonstruktions-Credits)
+### Mehrfach-Kleiderschrankfotos (Tarife Manager & Professional oder Free-Konten mit 15+ Foto-Credits)
 
-Das Hochladen von Kleider-Clustern (Mass-Pipeline) ist eine revolutionäre Funktion: Sie können Ihre Kleidung direkt im physischen Kleiderschrank fotografieren, benötigen deutlich weniger Fotos und digitalisieren Ihre Garderobe im Handumdrehen. Erkannt und rekonstruiert werden:
-- **Kleidung, die im Schrank oder auf Kleiderbügeln hängt**
+Mit Mehrfach-Kleiderschrankfotos fügen Sie Kleidung direkt aus Ihrem Schrank mit weniger Aufnahmen hinzu, darunter:
+- **Kleidung auf Bügeln oder im Schrank**
 - **Ein Schuhregal**
-- **Ein Stapel Hemden oder gefalteter Shirts**
-- **Mehrere zusammenliegende Kleidungsstücke** (nicht nur auf dem Bett ausgebreitete Kleidung!)
+- **Ein Stapel Hemden oder gefalteter Kleidung**
+- **Mehrere zusammengruppierte Artikel**
 
-> **So schalten Sie den Cluster-Upload im Free-Tarif frei (15+ KI-Rekonstruktions-Credits):** Das Hochladen von Kleider-Clustern nutzt **Nano Banana** KI-Studiorekonstruktion. Da ein einziges Cluster-Foto viele Teile enthalten kann, benötigen Free-Nutzer **mindestens 15 KI-Rekonstruktions-Credits** (erhältlich über Credit-Pakete auf der Preisseite), um den Cluster-Upload zu nutzen. Hat ein Free-Nutzer weniger als 15 Credits, schlägt DressApp vor, **das Bild zu überspringen, ein KI-Credit-Paket zu kaufen oder den Tarif hochzustufen**.
+> **So schalten Free-Konten Mehrfach-Kleiderschrankfotos frei (15+ Foto-Credits):** Mehrfach-Kleiderschrankfotos können bis zu 15 Kleidungsstücke aus einer einzigen Aufnahme verarbeiten und verbrauchen 1 Foto-Credit pro Stück. Da Free-Konten mit **5 einmaligen Bonus-Foto-Credits** starten, wäre ein ganzes Regal mitten im Vorgang aufgebraucht. Der Kauf eines **Credit-Pakets** auf der Preisseite schaltet Mehrfach-Kleiderschrankfotos sofort frei, sobald Ihr Guthaben **15 oder mehr Foto-Credits** erreicht – alternativ können Sie auf **Manager** oder **Professional** upgraden (inkl. 100 monatlicher Foto-Credits). Jedes positive Foto-Credit-Guthaben (> 0) ermöglicht zudem **Foto bearbeiten** für einzelne Artikel.
 
-**Die 5 Einschränkungen beim Cluster-Upload:**
-1. **Optimal für Unifarben & einfache Muster**: Ideal für einfarbige Stoffe sowie sehr einfache Karo- oder Streifenmuster. Verdeckte Prints und feine Details können nicht analysiert werden.
-2. **Aktueller Zustand**: Das rekonstruierte Studiobild spiegelt selten den aktuellen Zustand oder Gebrauchsspuren des Kleidungsstücks wider.
-3. **Übersprungene Kleidungsstücke**: Bei stark überlappenden Stapeln können einzelne Teile übersprungen werden.
-4. **Halluzinierte Muster und Farben**: Die KI kann bei verdeckten Bereichen gelegentlich Muster oder Farben hinzuerfinden — prüfen Sie die Artikelkarte vor dem Speichern.
-5. **Verbraucht Rekonstruktions-Credits**: Jedes rekonstruierte Teil verbraucht Rekonstruktions-Credits.
+**Wichtige Grenzen im Überblick:**
+1. **Am besten für Unifarben & einfache Muster**: Funktioniert gut bei einfarbigen Stücken sowie schlichten Karos und Streifen; fotografieren Sie komplexe Drucke einzeln.
+2. **Zustand des Kleidungsstücks**: Wiederhergestellte Studio-Bilder zeigen selten echte Gebrauchsspuren oder Alterung.
+3. **Übersprungene Artikel**: Dicht gepackte oder überlappende Stücke können übersehen werden.
+4. **Geschätzte Details**: Teilweise verdeckte Stücke erhalten möglicherweise geschätzte Farben oder Muster – prüfen Sie daher vor dem Speichern immer die Artikelkarte.
+5. **Verbraucht Foto-Credits**: Jedes wiederhergestellte Stück verbraucht 1 Foto-Credit.
 
-> **Hinweis zur Tarif-Herabstufung (Downgrade):** Wenn Manager- oder Professional-Nutzer in den Free-Tarif wechseln, verlieren sie ihre zusätzlichen Schrankplätze, sodass **nur die letzten 100 hinzugefügten Artikel im Kleiderschrank verbleiben**. DressApp warnt Sie vor dem Verlust älterer Kleidungsstücke und bittet vorab um Ihre Bestätigung.
+> **Hinweis zur Tarif-Herabstufung:** Wenn Sie von Manager oder Professional zurück auf den Free-Tarif wechseln, werden zusätzliche Kleiderschrank-Plätze entfernt, **sodass nur die letzten 100 hinzugefügten Artikel erhalten bleiben**. DressApp warnt Sie zuerst und bittet um Bestätigung, bevor ältere Artikel entfernt werden.
 
-### Die 4 goldenen Regeln für flach ausgelegte Fotos
+### Die 4 goldenen Regeln für Flat-Lay-Fotos
 
-1. **Heller Raum & kontrastreicher Untergrund**
-   - Legen Sie das Kleidungsstück flach in einem hellen Raum mit natürlichem Tageslicht aus.
-   - Wählen Sie einen **kontrastreichen Untergrund** (z. B. einen dunklen Boden für weiße, cremefarbene oder pastellfarbene Kleidung und ein helles Laken für schwarze, dunkelblaue oder dunkle Kleidung).
-   - Ein deutlicher Kontrast an den Rändern hilft der KI, Säume, Kragen und Träger sauber vom Hintergrund zu trennen.
+1. **Heller Raum & kontrastierender Untergrund**
+   - Legen Sie das Kleidungsstück flach in einem hellen Raum mit natürlichem Licht aus.
+   - Platzieren Sie es auf einem **kontrastierenden Untergrund** (z. B. eine dunkle Unterlage für weiße oder pastellfarbene Kleidung und ein helles Tuch für schwarze oder marineblaue Kleidung).
+   - Klarer Kontrast hilft DressApp, Kragen, Ärmel und Säume sauber nachzuzeichnen.
 
-2. **Kleidungsstück gerade zentrieren mit schmalem Rand**
-   - Streichen Sie Falten glatt und breiten Sie Ärmel oder Hosenbeine natürlich aus, damit die gesamte Silhouette sichtbar ist (so wird z. B. ein langärmliger Kapuzenpullover eindeutig von einem kurzärmligen T-Shirt unterschieden).
-   - Wenn Sie mehrere Teile zusammen fotografieren, lassen Sie etwas Abstand zwischen den einzelnen Stücken, damit jedes sauber getrennt wird.
-   - Richten Sie das Kleidungsstück **gerade in der Bildmitte** aus und lassen Sie an allen vier Seiten einen **schmalen, gleichmäßigen Rand**, ohne Kragen oder Bündchen abzuschneiden.
+2. **Gerade zentrieren mit kleinen Rändern**
+   - Streichen Sie Falten glatt und breiten Sie Ärmel oder Hosenbeine natürlich aus, damit die vollständige Form sichtbar ist.
+   - Wenn Sie mehrere Stücke nebeneinander fotografieren, lassen Sie zwischen den Teilen einen kleinen Abstand.
+   - Richten Sie das Kleidungsstück gerade im Bild aus, mit **kleinen, gleichmäßigen Rändern** an allen Seiten.
 
-3. **Keine Schatten auf der Kleidung**
-   - Achten Sie vor dem Auslösen darauf, dass weder Ihr Körper noch Ihr Smartphone einen Schatten auf den Stoff wirft.
-   - Starke Schatten verfälschen die Farbwahrnehmung (Weiß wirkt grau, Dunkelblau wirkt schwarz). Indirektes Tageslicht am Fenster oder gleichmäßiges Raumlicht eignet sich am besten.
+3. **Schatten auf dem Kleidungsstück vermeiden**
+   - Achten Sie darauf, dass weder Ihr Körper noch Ihr Smartphone einen Schatten auf den Stoff wirft.
+   - Starke Schatten können Weiß grau und Marineblau schwarz erscheinen lassen. Indirektes Tageslicht in Fensternähe eignet sich am besten.
 
 4. **Kamera ruhig halten**
-   - Halten Sie Ihr Smartphone parallel über das Kleidungsstück und **bleiben Sie beim Auslösen ganz ruhig**.
-   - Ein gestochen scharfes Foto ermöglicht es DressApps eigenem KI-Modell, feine Stoffstrukturen (wie Leinen vs. Baumwolle oder Wolle vs. Feinstrick) und dezente Muster zuverlässig zu erkennen.
+   - Halten Sie Ihr Smartphone parallel zum Kleidungsstück und halten Sie es beim Auslösen ruhig.
+   - Scharfe Fotos erleichtern die Erkennung von Stoffen wie Leinen vs. Baumwolle oder Wolle vs. Strick.
 
 ---
 
-## 3. Kleiderschrank digitalisieren: 5-Tage-Startpläne
+## 3. Schrank-Einrichtung: 5-Tage-Starterpläne
 
-Einen gesamten Kleiderschrank auf einmal zu fotografieren, kann aufwendig wirken. Wenn Sie Ihre Garderobe in **5 übersichtliche Tageskategorien (10 Teile pro Tag)** aufteilen – oder jeden Tag ein Fach fotografieren und am 5. Tag gesammelt hochladen –, digitalisieren Sie Ihre **50 wichtigsten Kleidungsstücke in 5 Tagen** mit Ihren kostenlosen täglichen Credits.
+Den gesamten Kleiderschrank auf einmal einzutragen, kann nach viel Arbeit aussehen. Die Aufteilung in **5 Tage à 10 Artikel** ermöglicht Ihnen in 5 Tagen eine **Basisgarderobe aus 50 Teilen** allein mit Ihren kostenlosen Tages-Credits.
 
-### Option A: Der gleichmäßige „10 Teile pro Tag"-Plan (10 Credits / Tag)
+### Option A: Der stetige „10 Artikel pro Tag“-Plan (10 Credits / Tag)
 
-Laden Sie jeden Tag in wenigen Minuten 10 Kleidungsstücke hoch und prüfen Sie deren Angaben:
+Fügen Sie jeden Tag in wenigen Minuten 10 Artikel hinzu und prüfen Sie sie kurz:
 
-| Tag | Fokus-Kategorie | Ziel-Artikel (10 Kleidungsstücke) | Genutzte Credits |
+| Tag | Schwerpunkt-Kategorie | Ziel-Artikel (10 Kleidungsstücke) | Verbrauchte Credits |
 | :--- | :--- | :--- | :--- |
 | **Tag 1** | **Alltags-Unterteile** | Ihre 10 meistgetragenen Jeans, Chinos, Stoffhosen, Röcke und Shorts | 10 Credits |
-| **Tag 2** | **Alltags-Oberteile & T-Shirts** | 10 wichtige T-Shirts, Poloshirts, Tops und Freizeitblusen | 10 Credits |
-| **Tag 3** | **Hemden, Strick & Kleider** | 10 Hemden, Hoodies, Pullover, Strickjacken oder Kleider | 10 Credits |
-| **Tag 4** | **Jacken, Mäntel & Blazer** | 10 Blazer, Jacken, Mäntel, Overshirts und Westen | 10 Credits |
-| **Tag 5** | **Schuhe & Accessoires** | 6–7 wichtige Paar Schuhe (Sneaker, Loafer, Stiefel, elegante Schuhe) + 3–4 Gürtel, Taschen oder Hüte | 10 Credits |
+| **Tag 2** | **Alltags-Oberteile & T-Shirts** | 10 Alltags-T-Shirts, Polos, Tanktops und lässige Blusen | 10 Credits |
+| **Tag 3** | **Hemden, Strick & Kleider** | 10 Hemden, Hoodies, Pullover, Cardigans oder Kleider | 10 Credits |
+| **Tag 4** | **Jacken, Mäntel & Lagen** | 10 Blazer, Jacken, Mäntel, Overshirts und Westen | 10 Credits |
+| **Tag 5** | **Schuhe & Accessoires** | 6–7 Lieblingsschuhe (Sneaker, Loafer, Stiefel, Absatzschuhe) + 3–4 Gürtel, Taschen oder Hüte | 10 Credits |
 
-### Option B: Der Sammelplan „Fach für Fach" (50 Credits an Tag 5)
+### Option B: Der „Regal-für-Regal“-Stapelplan (50 Credits an Tag 5)
 
-Wenn Sie das Fotografieren und das Hochladen lieber trennen möchten, nutzen Sie die **30-tägige Credits-Ansammlung**:
+Wenn Sie lieber zuerst alle Fotos machen und sie gesammelt hochladen möchten, nutzen Sie das **30-Tage-Credit-Ansammeln**:
 
-- **Tag 1–4 (Fotografieren & Ansammeln):** Fotografieren Sie täglich 5 Minuten lang ein Schrankfach in ein eigenes Smartphone-Album. Währenddessen sammeln sich Ihre internen KI-Credits automatisch an (**10 → 20 → 30 → 40 Credits**).
-- **Tag 5 (Alle 50 Teile gesammelt hochladen):** Am 5. Tag erreicht Ihr Guthaben **50 interne KI-Credits**. Öffnen Sie **Artikel hinzufügen**, wählen Sie Ihre Fotos aus und digitalisieren Sie Ihre gesamte Grundgarderobe in einer einzigen Sitzung!
-
----
-
-## 4. Artikel bearbeiten: Prüfen Sie neu hinzugefügte Kleidungsstücke
-
-> **Wichtig:** **Die Empfehlungen Ihres KI-Stylisten hängen direkt von genauen Artikeldaten ab.** Nehmen Sie sich nach dem Hochladen kurz Zeit, die erkannten Eigenschaften jedes neuen Kleidungsstücks zu prüfen und bei Bedarf anzupassen.
-
-Wenn der KI-Stylist ein Outfit zusammenstellt oder Ihren Koffer plant, greift er auf die gespeicherten Angaben der Artikelkarte zurück und stellt sicher, dass jedes Outfit vollständig sowie dem Anlass und Wetter angemessen ist.
-
-### Die 5 wichtigsten Angaben bei jedem neuen Kleidungsstück
-
-1. **Kategorie & Unterkategorie** (Oberteile, Unterteile, Jacken/Mäntel, Kleider/Einteiler, Schuhe, Accessoires, Traditionelle Kleidung)
-   - *Warum das wichtig ist:* Jedes vollständige Outfit benötigt eine passende Kombination aus Kleidung und Schuhen. Wird ein Blazer versehentlich als normales Shirt statt als Jacke gespeichert, kann der Stylist ihn nicht richtig als Außenschicht kombinieren.
-2. **Farben** (Haupt- und Nebenfarben)
-   - *Warum das wichtig ist:* Warmes Kunstlicht kann Dunkelblau manchmal wie Schwarz oder Creme wie Weiß wirken lassen. Die richtige Farbe sorgt für harmonische Kombinationen und passende Etikette.
-3. **Material / Stoff** (Baumwolle, Leinen, Wolle, Jeans, Leder, Seide usw.)
-   - *Warum das wichtig ist:* Hilft dem Stylisten, im Sommer luftige Stoffe, im Winter wärmende Schichten und bei kulturellen oder religiösen Anlässen passende Materialien zu wählen.
-4. **Dresscode / Stil** (Freizeit, Smart-Casual, Business, Formell, Sportlich, Festlich/Traditionell)
-   - *Warum das wichtig ist:* Stellt sicher, dass der Stylist niemals Sportkleidung für eine Hochzeit oder ein Geschäftstreffen vorschlägt.
-5. **Saison & Muster** (Frühling, Sommer, Herbst, Winter • Einfarbig, Gestreift, Kariert, Geblümt)
-   - *Warum das wichtig ist:* Verhindert unruhige Musterkombinationen und schließt dicke Wintermäntel an warmen Tagen aus.
+- **Tage 1–4 (Fotografieren & Credits sparen):** Investieren Sie 5 Minuten pro Tag, um jeweils ein Regal in ein Fotoalbum aufzunehmen, während sich Ihre Tages-Credits ansammeln (**10 → 20 → 30 → 40 Credits**).
+- **Tag 5 (Alle 50 Teile hochladen):** An Tag 5 verfügen Sie über **50 Tages-Credits**. Öffnen Sie **Artikel hinzufügen**, wählen Sie Ihre Fotos aus und laden Sie Ihre Basisgarderobe in einer Sitzung hoch.
 
 ---
 
-## 5. Stylist-Tipps: So formulieren Sie Anfragen für optimale Outfit-Vorschläge
+## 4. Neu hinzugefügte Artikel immer kurz prüfen
 
-Jede Anfrage an den KI-Stylisten im kostenlosen Tarif nutzt **1 internen KI-Credit**. Wenn Sie wissen, worauf DressApps KI-Stylist achtet, erhalten Sie schon mit einer einzigen Nachricht das perfekte Outfit oder eine fundierte Garderobenanalyse.
+> **Wichtig:** Ihr Stylist verlässt sich auf präzise Artikelangaben. Werfen Sie einen kurzen Blick auf jede neu erstellte Karte und korrigieren Sie bei Bedarf ein Tag vor dem Speichern.
 
-### Wie der KI-Stylist Ihre Anfrage versteht
+Wenn Ihr Stylist ein Outfit oder eine Packliste zusammenstellt, liest er die gespeicherten Tags jedes Teils aus, um Anlass und Wetter optimal zu treffen.
 
-1. **Versteht Ihre Sprache:** Sie können auf Deutsch oder in jeder anderen der 13 unterstützten Sprachen schreiben oder sprechen.
-2. **Zwei intelligente Modi (Outfit-Vorschläge vs. Garderoben-Check):**
-   - **Modus 1 — Outfit-Vorschläge („Was soll ich anziehen?"):** Wenn Sie nach einem Look für einen Anlass fragen, erstellt der Stylist **1–2 komplette Outfits** ausschließlich aus den Kleidungsstücken in Ihrem digitalen Kleiderschrank – inklusive einer kurzen Begründung.
-   - **Modus 2 — Garderoben-Check („Was fehlt in meinem Schrank?"):** Wenn Sie fragen, *welche Basics mir fehlen* oder *prüfe meinen Kleiderschrank*, analysiert der Stylist die Ausgewogenheit Ihrer Garderobe und empfiehlt **5–7 gezielte Ergänzungen**, mit denen Sie besonders viele neue Kombinationen bilden können.
-3. **Berücksichtigung von Anlass, Wetter und Etikette:**
-   - Der Stylist achtet automatisch auf vier Hinweise in Ihrer Nachricht:
-     1. **Anlass / Aktivität** (z. B. *Vorstellungsgespräch, Hochzeitsgast, Abendessen, Bürotag, Wochenendausflug*)
-     2. **Kulturelle, religiöse oder lokale Etikette** (z. B. *Kirchenbesuch, Synagoge, Moschee, traditionelles Fest, Trauerfeier*)
-     3. **Wetter & Temperatur** (z. B. *regnerisch, kühler Abend bei 12 °C, sonniger Nachmittag*)
-     4. **Wunschteil oder Farbvorliebe** (z. B. *kombiniere meinen dunkelblauen Blazer, Erdtöne, flache Schuhe*)
+### Die 5 Angaben, die Sie bei jedem neuen Artikel prüfen sollten
 
-### Die einfache 4-Teile-Formel für perfekte Anfragen
+1. **Kategorie & Unterkategorie** (Oberteile, Unterteile, Jacken/Mäntel, Ganzkörper/Kleider, Schuhe, Accessoires, Traditionelle Kleidung)
+   - *Warum das wichtig ist:* Wenn ein Blazer als normales Hemd statt als Jacke/Mantel gespeichert wird oder ein Hoodie als Kurzarm-T-Shirt, plant Ihr Stylist eventuell falsche Lagen.
+2. **Farben** (Haupt- & Nebenfarbe)
+   - *Warum das wichtig ist:* Warmes Raumlicht kann Marineblau schwarz oder Cremeweiß reinweiß wirken lassen.
+3. **Material / Stoff** (Baumwolle, Leinen, Wolle, Denim, Leder, Seide usw.)
+   - *Warum das wichtig ist:* Hilft dabei, bei Hitze atmungsaktive Stoffe und bei Kälte wärmende Lagen zu wählen.
+4. **Dresscode / Stil** (Casual, Smart-Casual, Business, Formell, Sportlich, Festlich/Traditionell)
+   - *Warum das wichtig ist:* Hält Sportkleidung oder Badeshorts aus formellen oder Büro-Vorschlägen heraus.
+5. **Saison & Muster** (Frühling, Sommer, Herbst, Winter · Uni, Gestreift, Kariert, Geblümt)
+   - *Warum das wichtig ist:* Verhindert unpassende Musterkombinationen und hält schwere Wintermäntel aus Sommer-Outfits heraus.
 
-Für eine maßgeschneiderte Empfehlung mit nur **1 Credit** kombinieren Sie diese vier Angaben:
+---
 
-> **`[1. Ihr Wunsch]` + `[2. Anlass & Ort]` + `[3. Wetter / Tageszeit]` + `[4. Lieblingsteil oder Farbwunsch]`**
+## 5. Stylist-Tipps: So fragen Sie nach besseren Outfits
 
-### Beispiel-Anfragen
+Jede Stylist-Nachricht im Free-Tarif verbraucht **1 Tages-Credit**. Mit etwas Kontext zu Beginn erhalten Sie direkt in einer Antwort das beste Ergebnis.
 
-#### A. Komplettes Outfit anfordern
-* **Beispiel:** *„Stelle mir ein Outfit für ein formelles Vorstellungsgespräch morgen früh zusammen. Es wird kühl und regnerisch (12 °C). Ich bevorzuge Dunkelblau und Weiß."*
-* **Warum das funktioniert:** Nennt dem Stylisten den genauen Dresscode, das Wetter und die gewünschten Farben.
+### Wie Ihr Stylist Ihre Nachricht liest
 
-#### B. Outfit rund um ein bestimmtes Kleidungsstück planen
-* **Beispiel:** *„Was soll ich heute Abend zu einem Smart-Casual-Abendessen zu meiner olivgrünen Chino anziehen? Es ist ein milder Abend."*
-* **Warum das funktioniert:** Legt Ihre olivgrüne Hose als Basis fest und ergänzt das passende Oberteil, Schuhe und Accessoires.
+1. **Funktioniert in Ihrer Sprache:** Schreiben oder sprechen Sie in jeder der 13 von DressApp unterstützten Sprachen.
+2. **Zwei Modi (Outfit-Ideen vs. Garderoben-Check):**
+   - **Outfit-Ideen („Kleide mich ein“):** Wenn Sie fragen, *was Sie zu einem Anlass anziehen sollen*, erstellt Ihr Stylist **1–2 komplette Outfits** ausschließlich aus Ihrer eigenen Kleidung und erklärt, warum die Teile zusammenpassen.
+   - **Garderoben-Check („Was fehlt mir?“):** Wenn Sie fragen, *welche Basics Ihnen fehlen* oder *Ihren Kleiderschrank prüfen lassen*, analysiert Ihr Stylist Ihre Schrank-Mischung und schlägt **5–7 sinnvolle Teile** vor, die gut zu Ihrem Bestand passen.
+3. **Kontext & Etikette:**
+   - Geben Sie diese vier Angaben an, wenn sie relevant sind:
+     1. **Anlass / Aktivität** (Vorstellungsgespräch, Hochzeitsgast, Date Night, Bürotag, Wochenendspaziergang)
+     2. **Kulturelle oder lokale Etikette** (Synagoge, Kirchenbesuch, Moschee, hinduistische Hochzeit, Tempelbesuch, Trauerfeier)
+     3. **Wetter & Temperatur** (regnerisch, kühler Abend bei 10 °C, heißer sonniger Nachmittag)
+     4. **Bestimmtes Teil oder Farbe** (rund um meinen marineblauen Blazer, Erdtöne, flache Schuhe)
+
+### Die 4-teilige Anfrage-Formel
+
+> **`[1. Was Sie brauchen]` + `[2. Anlass & Ort]` + `[3. Wetter / Tageszeit]` + `[4. Lieblingsteil oder Farbe]`**
+
+### Beispielanfragen
+
+#### A. Nach einem kompletten Outfit fragen
+* **Beispiel:** *„Stelle mir ein Outfit für ein formelles Vorstellungsgespräch morgen früh zusammen. Es wird kühl und regnerisch (12 °C). Ich bevorzuge Marineblau und Weiß.“*
+* **Warum das funktioniert:** Nennt Dresscode, Wetteranforderungen und Farbwunsch in einem einzigen Satz.
+
+#### B. Um ein bestimmtes Kleidungsstück herum stylen
+* **Beispiel:** *„Was soll ich heute Abend zu einem Smart-Casual-Dinner mit meiner olivfarbenen Chino tragen? Warmes Abendwetter.“*
+* **Warum das funktioniert:** Nimmt Ihre olivfarbene Chino als Basis und stimmt Hemd, Schuhe und Accessoires darauf ab.
 
 #### C. Kulturelle, religiöse oder Reise-Etikette
-* **Beispiel:** *„Empfiehl mir ein respektvolles Outfit aus meinem Kleiderschrank für den Besuch einer Kirche in Rom an einem sonnigen Nachmittag."*
-* **Warum das funktioniert:** Berücksichtigt automatisch angemessene Bedeckung und Etikette passend zum Wetter.
+* **Beispiel:** *„Empfiehl mir ein respektvolles Outfit aus meinem Kleiderschrank für einen Kirchenbesuch in Rom an einem sonnigen Nachmittag.“*
+* **Warum das funktioniert:** Verbindet Bedeckungsvorgaben und Wetter direkt miteinander.
 
 #### D. Kleiderschrank auf fehlende Basics prüfen
-* **Beispiel:** *„Überprüfe meinen Kleiderschrank und sage mir, welche wichtigen Basics mir fehlen, um mehr vielseitige Business- und Smart-Casual-Outfits zu kombinieren."*
-* **Warum das funktioniert:** Aktiviert den Garderoben-Check und zeigt Ihnen gezielt die sinnvollsten Ergänzungen für Ihren Schrank.
+* **Beispiel:** *„Prüfe meinen Kleiderschrank und sag mir, welche Alltags-Basics mir fehlen, um mehr Smart-Casual-Outfits zu kombinieren.“*
+* **Warum das funktioniert:** Wechselt in den Garderoben-Check-Modus und zeigt praxisnahe Ergänzungen auf.
 
-### Kurze Tipps zur Vermeidung häufiger Fehler
-
-* **Vermeiden Sie Ein-Wort-Nachrichten** wie *„Outfit"* oder *„Hilfe"* – je klarer Sie Anlass und Wetter nennen, desto besser passt der Vorschlag.
-* **Trennen Sie Outfit-Wunsch und Garderoben-Check** in zwei separate Nachrichten, damit Sie für beides eine vollständige Antwort erhalten.
-* **Halten Sie Ihr Profil aktuell:** Speichern Sie **Geschlecht**, **Bedeckungspräferenz** und **Wohnort** im Profil – der Stylist berücksichtigt diese Angaben automatisch bei jeder Anfrage!
+### Schnelle Tipps
+* **Vermeiden Sie Ein-Wort-Anfragen** wie *„Outfit“* oder *„Hilfe“*. Wenn Sie kurz nennen, wohin Sie gehen und wie das Wetter wird, sind die Vorschläge sofort treffsicher.
+* **Fragen Sie nach Outfit und Garderoben-Check in getrennten Nachrichten**, damit Sie für beides eine ausführliche Antwort erhalten.
+* **Halten Sie Ihr Profil aktuell:** Speichern Sie **Geschlecht**, **Bedeckungspräferenz** und **Heimatstandort** im Profil, damit Ihr Stylist sie automatisch berücksichtigt.

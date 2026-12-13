@@ -105,29 +105,22 @@ export function PricingDisplay({
   // feature row without touching markup.
   const COMPARE_ROWS = [
     {
-      label: t('pricing.features.analysisSpeed', { defaultValue: 'Analysis Speed' }),
-      free: t('pricing.speedFree', { defaultValue: '40–60s (Standard AI)' }),
-      manager: t('pricing.speedPaid', { defaultValue: '⚡ 2s (Cloud Gemini)' }),
-      professional: t('pricing.speedPaid', { defaultValue: '⚡ 2s (Cloud Gemini)' }),
-      type: 'text',
-    },
-    {
-      label: t('pricing.features.clusterUpload', { defaultValue: 'Cluster Garment Upload (Closet / Racks)' }),
+      label: t('pricing.features.clusterUpload', { defaultValue: 'Multi-item closet photos' }),
       free: t('pricing.clusterFree', { defaultValue: 'Requires 15+ credits' }),
       manager: true,
       professional: true,
       type: 'cluster',
     },
     {
-      label: t('pricing.features.generativeInpainting', { defaultValue: 'AI Photo Reshoots & Inpainting' }),
+      label: t('pricing.features.generativeInpainting', { defaultValue: 'Photo touch-ups and reshoots' }),
       free: false,
       manager: true,
       professional: true,
       type: 'flag',
     },
     {
-      label: t('pricing.features.credits', { defaultValue: 'AI Credits / Month' }),
-      free: t('pricing.freeCreditsOnboarding', { defaultValue: '5 free AI reconstructions' }),
+      label: t('pricing.features.credits', { defaultValue: 'Photo credits / month' }),
+      free: t('pricing.freeCreditsOnboarding', { defaultValue: '5 free photo credits' }),
       manager: '100',
       professional: '100',
       type: 'text',
@@ -140,7 +133,7 @@ export function PricingDisplay({
       type: 'text',
     },
     {
-      label: t('pricing.features.dailyLimit', { defaultValue: 'Daily AI operation limit' }),
+      label: t('pricing.features.dailyLimit', { defaultValue: 'Daily styling limit' }),
       free: t('pricing.tenRequests', { defaultValue: '10 requests' }),
       manager: t('pricing.unlimited', { defaultValue: 'Unlimited' }),
       professional: t('pricing.unlimited', { defaultValue: 'Unlimited' }),
@@ -314,7 +307,7 @@ export function PricingDisplay({
               {t('pricing.creditPacksTitle', { defaultValue: 'Credit Packs' })}
             </h2>
             <p className="text-[13px] text-text-brand font-semibold mt-1">
-              {t('pricing.creditPacksSubtitle', { defaultValue: 'Purchase credit packs for on-demand AI reconstructions and unlock Cluster Upload. Paid credits never expire.' })}
+              {t('pricing.creditPacksSubtitle', { defaultValue: 'Buy credit packs for photo touch-ups and multi-item closet photos. Paid credits never expire.' })}
             </p>
           </div>
           <TooltipProvider>
@@ -329,11 +322,10 @@ export function PricingDisplay({
                 <p className="font-bold text-primary-shadow">
                   {t('pricing.whatCreditBuysTitle', { defaultValue: 'Exact Operation Costs:' })}
                 </p>
-                <p>• <strong>1 Credit</strong> = 1 Instant 2s Cloud Gemini Analysis</p>
-                <p>• <strong>1 Credit</strong> = 1 AI Photo Reshoot & Inpainting</p>
-                <p>• <strong>15+ Credits</strong> = Unlocks full-closet / rack cluster scan</p>
+                <p>• {t('pricing.creditCostLine1', { defaultValue: '1 credit = 1 photo scan or touch-up' })}</p>
+                <p>• {t('pricing.creditCostLine2', { defaultValue: '15+ credits = unlocks multi-item closet photos' })}</p>
                 <p className="text-[10px] text-emerald-300 font-semibold pt-1 border-t border-white/10">
-                  ✓ Core daily styling & closet access are free forever.
+                  {t('pricing.creditCostFreeNote', { defaultValue: 'Core styling and closet access are free.' })}
                 </p>
               </TooltipContent>
             </Tooltip>
@@ -345,9 +337,9 @@ export function PricingDisplay({
           <div className="flex items-center gap-2 text-text-brand">
             <span className="font-bold text-dark-brand flex items-center gap-1">
               <Zap className="h-3.5 w-3.5 text-primary-brand" />
-              {t('pricing.fairValueTitle', { defaultValue: 'Transparent AI Economics:' })}
+              {t('pricing.fairValueTitle', { defaultValue: 'Simple credit pricing:' })}
             </span>
-            <span>{t('pricing.fairValueSubtitle', { defaultValue: 'No surprise bills, no recurring micro-fees. Top up only when you need power workflows.' })}</span>
+            <span>{t('pricing.fairValueSubtitle', { defaultValue: 'No surprise bills or extra monthly fees. Top up only when you need more credits.' })}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300">
@@ -372,21 +364,21 @@ export function PricingDisplay({
             // Detailed breakdowns per pack
             const packDetails = {
               '10': [
-                t('pricing.pack10Item1', { defaultValue: '10 Instant Cloud Gemini analyses' }),
-                t('pricing.pack10Item2', { defaultValue: '10 AI photo reshoots & inpainting' }),
+                t('pricing.pack10Item1', { defaultValue: '10 photo credits' }),
+                t('pricing.pack10Item2', { defaultValue: '10 photo touch-ups and reshoots' }),
                 t('pricing.packPerCreditCost', { cost: unitPrice, defaultValue: `$${unitPrice} per credit` })
               ],
               '50': [
-                t('pricing.pack50Item1', { defaultValue: '50 Instant Cloud Gemini analyses' }),
-                t('pricing.pack50Item2', { defaultValue: 'Unlocks Cluster Garment Upload (15+ cr)' }),
-                t('pricing.pack50Item3', { defaultValue: '~3 full closet/rack cluster scans' }),
+                t('pricing.pack50Item1', { defaultValue: '50 photo credits' }),
+                t('pricing.pack50Item2', { defaultValue: 'Unlocks multi-item closet photos (15+ credits)' }),
+                t('pricing.pack50Item3', { defaultValue: 'About 3 full closet or rack scans' }),
                 t('pricing.packPerCreditCostSave', { cost: unitPrice, save: '20%', defaultValue: `$${unitPrice} per credit (save 20%)` })
               ],
               '100': [
-                t('pricing.pack100Item1', { defaultValue: '100 Instant Cloud Gemini analyses' }),
-                t('pricing.pack100Item2', { defaultValue: 'Unlocks Cluster Garment Upload' }),
-                t('pricing.pack100Item3', { defaultValue: '~6+ full closet/rack cluster scans' }),
-                t('pricing.pack100Item4', { defaultValue: 'Priority queue & high-res 3D try-on' }),
+                t('pricing.pack100Item1', { defaultValue: '100 photo credits' }),
+                t('pricing.pack100Item2', { defaultValue: 'Unlocks multi-item closet photos' }),
+                t('pricing.pack100Item3', { defaultValue: '6 or more full closet or rack scans' }),
+                t('pricing.pack100Item4', { defaultValue: 'Full 3D try-on and lookbooks' }),
                 t('pricing.packPerCreditCostSave', { cost: unitPrice, save: '33%', defaultValue: `$${unitPrice} per credit (save 33%)` })
               ]
             }[cp.pack] || [];

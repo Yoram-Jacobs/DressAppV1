@@ -1,119 +1,101 @@
 # Shopping Assistant
 
-Koop slim online en vind de exacte maat die past bij je lichaamsafmetingen.
+Winkel slim online en vind de exacte maat die past bij jouw lichaamsmaten.
 
 ## Overzicht
-De DressApp Shopping Assistant helpt je de perfecte maat te vinden bij online winkelen. Het werkt op twee manieren:
-- **Chrome-extensie**: Een volledige extensie voor desktop Chrome-browsers
-- **Mobiel bookmarklet**: Een lichtgewicht bookmarklet voor telefoons en tablets
+De DressApp Shopping Assistant helpt je bij het vinden van de perfecte maat wanneer je online winkelt. Het werkt op twee manieren:
+- **Chrome-extensie**: Een volledige extensie voor desktopbrowsers in Chrome
+- **Mobiele Shopping Hub & ingebouwd deelmenu**: Directe maatcontroles op je telefoon of tablet
 
-Beide opties scannen maattabellen op retailwebsites, vergelijken ze met je opgeslagen lichaamsafmetingen en raden direct je beste pasvorm aan. Geen gissen meer — gewoon zelfverzekerd winkelen!
+Beide opties lezen maattabellen op winkelsites, vergelijken ze met je opgeslagen lichaamsmaten en bevelen meteen je beste maat aan. Nooit meer gokken.
 
-## Voorwaarden
+## Vereisten
 - Een actief DressApp-account
-- Opgeslagen lichaamsafmetingen (lengte, gewicht, taille, voetlengte) in je profielinstellingen
-- Voor Chrome-extensie: Google Chrome browser op desktop
-- Voor mobiel bookmarklet: Elke moderne mobiele browser (Safari, Chrome, etc.)
+- Opgeslagen lichaamsmaten (lengte, gewicht, taille, voetlengte) in je Profielinstellingen
+- Voor desktop: Google Chrome-browser
+- Voor mobiel: Elke moderne mobiele browser (Safari, Chrome, Edge, enz.)
 
-## Optie A: Chrome-extensie (Aanbevolen)
+## Optie A: Desktop Chrome-extensie (Aanbevolen voor pc/Mac)
 
 ### Installatie
-1. Ga naar [dressapp.co/extension/connect](https://dressapp.co/extension/connect)
-2. Klik op **"Verbinden met DressApp"** om je account te koppelen
-3. De extensie wordt automatisch geïnstalleerd in Chrome
-4. Zoek het DressApp-pictogram in de werkbalk van je browser
+1. Installeer de officiële extensie rechtstreeks uit de [Chrome Web Store](https://chromewebstore.google.com/detail/dressapp-shopping-assista/jdhaijhhipacplnjlhmnjaljhfmeoidp)
+2. Klik op **"Toevoegen aan Chrome"**
+3. Open de extensie-pop-up in je browserwerkbalk en klik op **"Verbinden met DressApp"** om je account te koppelen
+4. Je bent klaar! Maataanbevelingen verschijnen nu automatisch op ondersteunde winkelsites.
 
 ### Gebruik
-1. **Bezoek een ondersteunde winkel** (SHEIN, AliExpress, Zara, Asos, H&M, etc.)
-2. **Zoek de DressApp-knop** — je ziet:
-   - Een zwevende knop-linksonder (`* DressApp`)
-   - OF een inline-knop naast de maatselectie (`* DressApp size`)
-3. **Klik op de knop** — de extensie automatisch:
+1. **Bezoek een ondersteunde winkel** (SHEIN, AliExpress, Zara, ASOS, H&M, enz.)
+2. **Zoek de DressApp-knop**, die verschijnt als:
+   - Een zwevende knop linksonder (`* DressApp`)
+   - OF een inline-knop naast de maatkiezer (`* DressApp size`)
+3. **Klik op de knop**, en de extensie doet automatisch het volgende:
    - Scant de pagina op maattabellen
-   - Analyseert de tabel met AI
-   - Toont je gepersonaliseerde maataanbeveling
-4. **Bekijk je resultaat** — een kaart verschijnt met:
+   - Leest en vergelijkt de afmetingen
+   - Toont je maataanbeveling
+4. **Bekijk je resultaat** op een kaart met:
    - Je aanbevolen maat (bijv. "Maat 38")
-   - Vertrouwensniveau (bijv. "90% vertrouwen")
-   - Welke metingen overeenkomen (borst, taille, etc.)
-   - Alternatieve maten als je een lossere of strakkere pasvorm preferneert
+   - Zekerheidsniveau (bijv. "90% zeker")
+   - Welke maten overeenkomen (borst, taille, enz.)
+   - Alternatieve maten als je een ruimere of strakkere pasvorm verkiest
 
-## Optie B: Mobiel bookmarklet
+## Optie B: Mobiele Shopping Hub & ingebouwd deelmenu (Voor mobiele telefoons)
 
-### Installatie
-1. Ga op je telefoon naar je DressApp-profielpagina
-2. Zoek de sectie **Shopping Assistant**
-3. Kopieerde verstrekte bookmarklet-code
-4. Voeg deze toe aan je mobiele browser-bladwijzers:
-   - **Safari (iOS)**: Tik op de Deel-knop → "Voeg toe aan bladwijzers"
-   - **Chrome (Android)**: Tik op de drie punten → "Bladwijzer" of "Toevoegen aan startscherm"
+Op mobiel hoef je geen browserextensies te installeren, scripts te kopiëren of bladwijzers aan te passen. Je hebt twee eenvoudige routes:
 
-### Gebruik
-1. **Bezoek een ondersteunde winkel** in je mobiele browser
-2. **Navigeer naar een productpagina** met maatinformatie
-3. **Open je bladwijzers** en tik op het DressApp-bookmarklet
-4. **Verleen toestemming** indien gevraagd (het bookmarklet moet de pagina lezen)
-5. **Bekijk je aanbeveling** — een kaart verschijnt met je beste maatovereenkomst
+### Route 1: Binnen de Shopping Hub van DressApp
+1. Open de **Shopping Hub** in DressApp (`/shopping`).
+2. Kies een modeplatform (Zara, ASOS, Mango, AliExpress, enz.) of plak een winkel-URL.
+3. Je persoonlijke merkmaten (**Bovenstuk / Overhemd**, **Broeken**, **Schoenen**) zijn vooraf berekend en direct zichtbaar.
+4. Tik op elk gewenst moment op de **zwevende meetlint-assistent** op het scherm om specifieke kledingstukken te analyseren of maattabellen ter plekke te scannen.
 
-## Handmatig bijsnijden (als automatische detectie niet werkt)
+### Route 2: In Mobile Chrome, Safari of winkel-apps
+1. Wanneer je Zara, ASOS of een andere winkel bekijkt in je mobiele browser of winkel-app, zoek je een kledingstuk dat je leuk vindt.
+2. Tik op de ingebouwde **Delen**-knop van de browser (het pijlpictogram in Safari of de 3 stippen `⋮` → **Delen** in Chrome).
+3. Tik op **DressApp** in het deelmenu.
+4. DressApp opent direct, vergelijkt het kledingstuk met je lichaamsmaten en raadt je beste pasvorm aan.
+5. **Tip**: Als een winkel maten achter pop-ups verbergt, maak je een screenshot en tik je op **Delen → DressApp** vanuit de screenshot-weergave. DressApp leest de tabel automatisch uit je screenshot.
 
-Soms zijn maattabellen verborgen of in ongebruikelijke formaten. Geen probleem!
-
-1. Klik op de DressApp-knop of het bookmarklet
-2. Als er automatisch geen tabel wordt gevonden, zie je **"Trek een kader rond de maattabel"**
-3. **Tik en houd vast** om een kader te tekenen rond het maattabelgebied
-4. Pas het kader indien nodig aan
-5. Tik op **Apply** om te bevestigen
-6. De assistant analyseert het bijgesneden gebied en toont je aanbeveling
-
-## Wat je zult zien
+## Wat je ziet
 
 ### Maataanbevelingskaart
-- Aanbevolen maat met vertrouwenspercentage
-- Waarom deze maat bij je metingen past
-- Alternatieve maten (bijv. "M voor een strakke pasvorm" of "L voor een lossere pasvorm")
+- Aanbevolen maat met zekerheidspercentage
+- Waarom deze maat bij jouw afmetingen past
+- Alternatieve maten (bijv. "M voor een aansluitende pasvorm" of "L voor een ruimere pasvorm")
 
 ### Waarschuwingskaarten
-- Als je lichaamsafmetingen ongebruikelijk lijken, krijg je een vriendelijke waarschuwing
-- Als je niet bent ingelogd, wordt je gevraagd je account te koppelen
+- Als je profielmaten ongebruikelijk lijken, krijg je een vriendelijke melding
+- Als je niet bent ingelogd, word je gevraagd om je account te koppelen
 
 ## Verwachte resultaten
-Accurate, realtime maataanbevelingen die direct worden weergegeven op productbeschrijving van retailwinkels, waardoor retouren door maatproblemen worden geëlimineerd.
+Nauwkeurige, directe maataanbevelingen op productpagina's van webshops, waardoor je retouren door verkeerde maten voorkomt.
 
 ## Ondersteunde winkels
-Deze Shopping Assistant werkt op de meeste e-commerce-websites, waaronder:
+De Shopping Assistant werkt op de meeste webshops, waaronder:
 - SHEIN
 - AliExpress
 - Zara
-- Asos
+- ASOS
 - H&M
+- Mango
+- Nike
+- Uniqlo
 - En nog veel meer!
 
-## Probleemoplossing
+## Problemen oplossen
 
-### Chrome-extensie
-- **DressApp-knop niet zichtbaar?** Vernieuw de pagina en wacht een paar seconden tot de extensie is geladen.
-- **"No clear match"-bericht?** Probeer een smaller kader te tekenen alleen rond het maattabelgebied (gebruik handmatig bijsnijden).
-- **"DressApp was just updated"?** Vernieuw de pagina om de nieuwste versie te laden.
-- **Toestemmingsverzoeken?** De extensie kan toestemming vragen om de pagina te lezen — dit is normaal en vereist om maattabellen te analyseren.
+### Desktop Chrome-extensie
+- **Geen DressApp-knop zichtbaar?** Vernieuw de pagina en wacht een paar seconden tot de extensie is geladen.
+- **Melding "Geen duidelijke match"?** Teken met handmatig bijsnijden een strakker kader rond alleen het gebied met de maattabel.
+- **"DressApp is zojuist bijgewerkt"?** Vernieuw de pagina om de nieuwste versie te laden.
+- **Toestemmingsverzoeken?** De extensie kan toestemming vragen om de pagina te lezen. Dit is normaal en nodig om maattabellen te kunnen uitlezen.
 
-### Mobiel bookmarklet
-- **Bookmarklet werkt niet?** Zorg ervoor dat je op een productpagina bent met maatinformatie.
-- **Geen aanbeveling verschijnt?** Probeer de pagina te vernieuwen en opnieuw op het bookmarklet te tikken.
-- **Kader tekenen werkt niet?** Zorg ervoor dat je tikt en vasthoudt, dan sleept om het kader te tekenen.
+### Mobiel winkelen
+- **Staat DressApp niet in het deelmenu van je telefoon?** Open DressApp eenmaal op je startscherm zodat Android/iOS het deeldoel kan registreren.
+- **Winkellink beschermd door anti-botcontrole?** Maak eenvoudig een screenshot van de maattabel en tik op **Delen → DressApp**, of upload het beeld in de Shopping Assistant.
+- **Verkeerde maat aanbevolen?** Controleer of je lichaamsmaten (borst, taille, heup, binnenbeenlengte, voetlengte) up-to-date zijn in je Profiel.
 
-### Algemene problemen
-- **Geen aanbevelingsbadge verschijnt**: Zorg ervoor dat je bent ingelogd op je account in de extensie-popup of het bookmarklet.
-- **Metingen leeg**: Ga terug naar je profielinstellingen en vul alle metingsvelden in (lengte, gewicht, taille, voetlengte).
-- **Verkeerde maat aanbevolen?** Controleer of je lichaamsafmetingen up-to-date zijn in je profilo.
-
-## Privacy en beveiliging
-- Je lichaamsafmetingen worden veilig opgeslagen in je DressApp-account
-- De assistant leest alleen maattabelgegevens van productpagina's
-- Geen persoonlijke winkelgegevens worden gedeeld met derden
+## Privacy & beveiliging
+- Je lichaamsmaten worden veilig opgeslagen in je DressApp-account
+- De assistent leest alleen maattabelgegevens van productpagina's
+- Er worden geen persoonlijke winkelgegevens gedeeld met derden
 - Je kunt de extensie op elk moment loskoppelen vanuit je DressApp-profiel
-
-## Beperkingen
-- Maattabelanalyse is beperkt tot ondersteunde winkels
-- Het mobiel bookmarklet heeft minder functies dan de Chrome-extensie
-- Sommige winkels met aangepaste maattabelformaten vereisen mogelijk handmatig bijsnijden

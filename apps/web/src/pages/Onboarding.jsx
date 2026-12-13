@@ -577,7 +577,7 @@ export default function Onboarding() {
                 </Badge>
                 <h1 className="text-2xl md:text-3xl font-bold text-dark-brand">
                   {t('onboarding.step1.title', {
-                    defaultValue: 'Tell Your AI Stylist About Your Style & Silhouette DNA',
+                    defaultValue: 'Tell us about your style',
                   })}
                 </h1>
                 <p className="text-sm text-text-brand">
@@ -1164,7 +1164,7 @@ export default function Onboarding() {
                   <p className="text-sm text-text-brand">
                     {t('onboarding.step3.subtitle', {
                       defaultValue:
-                        'Pick at least 4 pieces that match items you already own (either 1 Full-Body piece + Footwear, OR 1 Top + 1 Trousers/Skirt + Footwear) so your AI Stylist can build your first complete look immediately.',
+                        'Pick at least 4 pieces that match items you already own (either 1 Full-Body piece + Footwear, OR 1 Top + 1 Trousers/Skirt + Footwear) so your Stylist can build your first complete look.',
                     })}
                   </p>
                 </div>
@@ -1365,25 +1365,25 @@ export default function Onboarding() {
                   <Badge className="bg-emerald-100 text-emerald-900 border-none px-3 py-1 text-xs font-bold">
                     <Sparkles className="w-3.5 h-3.5 me-1.5 inline" />
                     {t('onboarding.step4.badge', {
-                      defaultValue: 'Your First AI Outfit & Calibrated Avatar Are Ready!',
+                      defaultValue: 'Your first outfit and avatar are ready',
                     })}
                   </Badge>
                   <Badge className="bg-amber-100 text-amber-900 border-none px-3 py-1 text-xs font-bold">
                     <Zap className="w-3.5 h-3.5 me-1.5 inline text-amber-700" />
                     {t('onboarding.step4.instantBadge', {
-                      defaultValue: 'Generated in <2s · Real-Time AI',
+                      defaultValue: 'Ready right away',
                     })}
                   </Badge>
                 </div>
                 <h1 className="text-2xl md:text-3xl font-bold text-dark-brand">
                   {t('onboarding.step4.title', {
-                    defaultValue: 'Meet Your Personal AI Stylist Look',
+                    defaultValue: 'Your first outfit',
                   })}
                 </h1>
                 <p className="text-sm text-text-brand">
                   {t('onboarding.step4.subtitle', {
                     defaultValue:
-                      'We dressed your calibrated avatar in a complete head-to-toe outfit from your Starter Capsule, matched to today’s weather.',
+                      'We dressed your avatar in a complete outfit from your Starter Capsule, matched to today’s weather.',
                   })}
                 </p>
                 <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5 pt-0.5">
@@ -1391,7 +1391,7 @@ export default function Onboarding() {
                   <span>
                     {t('onboarding.step4.speedNote', {
                       defaultValue:
-                        'Generated in real-time in under 2 seconds — no multi-minute queue waits, zero cloud lag.',
+                        'Ready right away, matched to your starter pieces and today’s weather.',
                     })}
                   </span>
                 </p>
@@ -1486,7 +1486,7 @@ export default function Onboarding() {
                       </h3>
                       <Badge className="bg-primary-brand/10 text-primary-brand border-none text-xs font-bold">
                         {t('onboarding.step4.freeCreditsBadge', {
-                          defaultValue: '+5 Free AI Stylist Credits Included',
+                          defaultValue: '+5 free Stylist credits included',
                         })}
                       </Badge>
                     </div>
@@ -1532,7 +1532,7 @@ export default function Onboarding() {
                       <span>
                         {t('onboarding.step4.starterBadgeNote', {
                           defaultValue:
-                            'Your Starter Capsule items work immediately in the AI Stylist and Outfit Canvas. You can snap a real photo of any item later in 1 tap to unlock Marketplace swapping/selling.',
+                            'Your Starter Capsule items work right away in Stylist and Outfit Canvas. Snap a real photo of any piece later in 1 tap to list it on the Marketplace.',
                         })}
                       </span>
                     </p>
@@ -1590,7 +1590,7 @@ export default function Onboarding() {
                     <h3 className="font-bold text-base text-dark-brand">
                       {user
                         ? t('onboarding.step4.authReadyTitle', {
-                            defaultValue: 'Save Your Setup & Launch Your AI Stylist',
+                            defaultValue: 'Save your setup and open Stylist',
                           })
                         : t('onboarding.step4.guestReadyTitle', {
                             defaultValue: 'Save Your Avatar, Fit Passport & First Outfit',
@@ -1600,7 +1600,7 @@ export default function Onboarding() {
                       {user
                         ? t('onboarding.step4.authReadyDesc', {
                             defaultValue:
-                              'Click below to seed your Starter Capsule and open your first outfit directly on the AI Stylist Canvas.',
+                              'Click below to save your Starter Capsule and open your first outfit on the Stylist Canvas.',
                           })
                         : t('onboarding.step4.guestReadyDesc', {
                             defaultValue:
@@ -1666,7 +1666,7 @@ export default function Onboarding() {
               >
                 {step === 3
                   ? t('onboarding.nav.revealOutfit', {
-                      defaultValue: 'Reveal My First AI Outfit (<2s)',
+                      defaultValue: 'See my first outfit',
                     })
                   : t('onboarding.nav.continue', { defaultValue: 'Continue' })}
                 <ChevronRight className="w-4 h-4 ms-1 rtl:rotate-180" />

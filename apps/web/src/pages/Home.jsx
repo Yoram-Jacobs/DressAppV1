@@ -2381,19 +2381,19 @@ export default function Home() {
                     <div className="text-[13px] font-bold text-emerald-950 flex items-center gap-1.5 flex-wrap">
                       <span>
                         {t("home.stylist.speedHighlightTitle", {
-                          defaultValue: "Real-Time AI Generation (<2s)",
+                          defaultValue: "Instant outfit ideas",
                         })}
                       </span>
                       <span className="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-emerald-900">
                         {t("home.stylist.speedHighlightBadge", {
-                          defaultValue: "Instant Look",
+                          defaultValue: "Ready fast",
                         })}
                       </span>
                     </div>
                     <p className="text-[12px] leading-[18px] text-emerald-800 font-medium">
                       {t("home.stylist.speedHighlightDesc", {
                         defaultValue:
-                          "Unlike apps with multi-minute cloud queues, DressApp's edge-optimized engine generates complete, styled looks in real time — under 2 seconds.",
+                          "Put together a complete outfit from your closet in seconds, matched to today's weather and schedule.",
                       })}
                     </p>
                   </div>

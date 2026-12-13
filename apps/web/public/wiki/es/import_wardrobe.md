@@ -1,22 +1,22 @@
-# Importar su armario existente
+# Importar tu guardarropa existente
 
-¿Ya utiliza otra aplicación de armario digital o tiene recibos de compras en línea? Puede transferir su armario completo a DressApp en cuestión de minutos.
+¿Ya usas otra app de armario digital o tienes recibos de compras en línea? Puedes traer tu guardarropa a DressApp en cuestión de minutos.
 
-## Formas de importar sus prendas
+## Formas de importar tu ropa
 
-### 1. Agente de Migración y Centro de Migración (Planes Manager y Professional)
-- Abra el **Centro de Migración de Armario** (`/migration`) o seleccione **Importar armario** en la configuración de su **Perfil**.
-- **Elegir y conectar**: Seleccione su plataforma de armario anterior (como Whering, Acloset, Stylebook, Smartli, Indyx, BeautyAI) o introduzca la URL de su armario web.
-- **Navegador monitorizado integrado**: DressApp abre la plataforma en una sesión de navegación asistida y protegida.
-- **Cerrar ventanas emergentes y navegar**: Inicie sesión en su cuenta, cierre avisos de cookies y ventanas publicitarias, y vaya a la cuadrícula de su armario.
-- **Icono flotante desplazable del Agente DressApp**: Un icono circular compacto flota sobre la pantalla. Arrástrelo a cualquier lugar para que no obstaculice campos de inicio de sesión ni botones de cierre.
-- **Tocar para migrar**: Cuando la cuadrícula del armario esté visible en pantalla, toque el icono del Agente DressApp y pulse **Iniciar migración del armario**.
-- **Ingesta automatizada con IA**: El agente escanea la cuadrícula, recorta cada prenda, elimina el fondo mediante GarmentVision, asigna etiquetas inteligentes y guarda todo en su armario DressApp.
-- **Alternativa mediante capturas / vídeo**: También puede subir capturas de pantalla o una grabación de pantalla de su armario desde la galería de su dispositivo.
+### 1. Centro de Importación de Armario (planes Manager y Professional)
+- Abre **Importación de Armario** (`/migration`) o selecciona **Importar armario** en los ajustes de tu **Perfil**.
+- **Elige y conecta**: Selecciona tu app de armario anterior (como Whering, Acloset, Stylebook, Smartli, Indyx o BeautyAI) o ingresa cualquier enlace web de armario.
+- **Navegador integrado en la app**: DressApp abre la plataforma en una ventana de navegador integrada dentro de la aplicación.
+- **Cierra ventanas emergentes y navega**: Inicia sesión, cierra avisos de cookies o ventanas emergentes y abre la cuadrícula de tu armario.
+- **Botón flotante móvil de importación**: Un ícono compacto y arrastrable de DressApp flota en pantalla para que puedas moverlo y no tape formularios ni botones.
+- **Toca para importar**: Cuando tu cuadrícula de guardarropa esté visible, toca el ícono de DressApp y selecciona **Iniciar importación de armario**.
+- **Importación automática**: DressApp escanea la cuadrícula, recorta cada prenda, limpia el fondo, completa los detalles y guarda tu ropa en tu armario de DressApp.
+- **Capturas de pantalla y grabaciones**: También puedes subir capturas o grabaciones de pantalla del armario directamente desde tu galería de fotos.
 
-### 2. Importar desde enlaces de tiendas o recibos digitales
-- Pegue un enlace de producto de cualquier tienda de moda o suba una captura de confirmación de pedido o recibo en PDF.
-- DressApp extrae automáticamente la foto de la prenda, la marca, la talla y el precio.
+### 2. Importar desde enlaces de tiendas en línea o recibos digitales
+- Pega el enlace de un producto de una tienda en línea o sube una captura de confirmación de pedido o un recibo en PDF.
+- DressApp extrae automáticamente la foto, marca, talla y precio de cada prenda.
 
-### 3. Recorte automático y protección contra duplicados
-- La IA de DressApp elimina el fondo de cada prenda importada, clasifica categoría, colores y temporada, y descarta duplicados para mantener su armario impecable.
+### 3. Limpieza automática y protección contra duplicados
+- DressApp limpia el fondo de cada pieza importada, completa categoría, colores y temporada, y omite prendas duplicadas para que tu armario se mantenga ordenado.

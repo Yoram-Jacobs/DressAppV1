@@ -894,23 +894,23 @@ export default function HelpMenu({ initialTab, onClose }) {
                         }),
                         t("help.best_practice_step2", {
                           defaultValue:
-                            "**Capture Clear Photos**: Upload a single item laid flat, a full-outfit mirror photo, or — on Manager and Professional plans, or Free accounts with 15+ AI reconstruction credits — photograph garments hanging in your closet, on a hanger, on a shoe rack, or in a folded pile.",
+                            "**Capture Clear Photos**: Upload a single item laid flat, a full-outfit mirror photo, or (on Manager and Professional plans, or Free accounts with 15+ photo credits) photograph clothes hanging in your closet, on a shoe rack, or in a folded pile.",
                         }),
                         t("help.best_practice_step3", {
                           defaultValue:
-                            "**Know When to Use Cluster Upload**: Cluster garment upload is ideal for solid colors and simple plaid or striped items, but it consumes reconstruction credits, may skip some items, rarely reflects garment wear condition, and can hallucinate fine prints or colors.",
+                            "**Know When to Use Multi-Item Photos**: Multi-item closet photos work best for solid colors and simple plaid or striped pieces, use photo credits, may skip hidden items, and can guess fine prints or colors.",
                         }),
                         t("help.best_practice_step4", {
                           defaultValue:
-                            "**Build Your Closet in 5 Days**: Free users can use their 10 daily credits (accumulating up to 300 over 30 days) to add 10 items a day and digitize a 50-item core wardrobe in 5 days.",
+                            "**Build Your Closet in 5 Days**: Free accounts get 10 daily credits (up to 300 over 30 days), enough to add 10 items a day and save 50 everyday pieces in 5 days.",
                         }),
                         t("help.best_practice_step5", {
                           defaultValue:
-                            "**Review Your Item Card (10 Seconds)**: Quickly verify the detected category, color, warmth, and dress code — especially after cluster reconstruction — so your stylist always has accurate details.",
+                            "**Check Each Item Card (10 Seconds)**: Quickly verify the detected category, color, warmth, and dress code so your Stylist has accurate details.",
                         }),
                         t("help.best_practice_step6", {
                           defaultValue:
-                            "**Give the Stylist 4 Clues**: Mention your **occasion**, **setting**, **weather**, and **desired look** when asking the AI Stylist for an outfit.",
+                            "**Give Your Stylist 4 Clues**: Mention your **occasion**, **setting**, **weather**, and **desired look** when asking for an outfit.",
                         }),
                       ]
                         .filter(Boolean)
@@ -951,23 +951,23 @@ export default function HelpMenu({ initialTab, onClose }) {
                         }),
                         t("help.qa_step2", {
                           defaultValue:
-                            "**How do free credits work?** Free accounts receive **10 daily credits** (accumulating up to 300 over 30 days) for single-item and outfit scans plus stylist chats, along with **5 one-time AI reconstruction onboarding bonus credits** to try studio repairs (these do not renew monthly; additional credits never expire and can be purchased in credit packs).",
+                            "**How do free credits work?** Free accounts receive **10 daily credits** (up to 300 over 30 days) for single-item and outfit scans plus stylist chats, along with **5 one-time bonus photo credits** to try studio touch-ups. Bought credit packs never expire.",
                         }),
                         t("help.qa_step3", {
                           defaultValue:
-                            "**How do Free users unlock Cluster Upload?** Cluster uploading (closets, hangers, shoe racks, or shirt piles) uses Nano Banana AI studio reconstruction and can process up to 15 garments per photo. Free users unlock the Cluster pipeline whenever they hold **15 or more AI reconstruction credits** (by purchasing an AI credit pack on the Pricing page), or by upgrading to a Manager or Professional plan.",
+                            "**How do Free accounts unlock multi-item closet photos?** Closet, hanger, rack, and pile photos can split up to 15 pieces from one shot. Free accounts unlock this with **15 or more photo credits** (from credit packs on the Pricing page), or by upgrading to Manager or Professional.",
                         }),
                         t("help.qa_step4", {
                           defaultValue:
-                            "**What can Cluster Upload digitize, and what are its limitations?** With 15+ AI reconstruction credits or a Manager/Professional plan, you can photograph clothes hanging in your closet, a rack of shoes, or a pile of shirts to digitize your closet in no time. Note that it works best on solid or simple plaid/striped items, cannot read hidden prints or fine details, rarely reflects wear condition, may skip some items, can hallucinate patterns or colors, and consumes 1 reconstruction credit per reconstructed item.",
+                            "**What can multi-item photos capture, and what are the limits?** With 15+ photo credits or a Manager/Professional plan, you can photograph clothes on hangers, racks, or in piles. It works best on solid or simple plaid/striped items, may miss hidden prints or wear marks, and uses 1 credit per restored piece.",
                         }),
                         t("help.qa_step5", {
                           defaultValue:
-                            "**What happens to my closet if I demote from Manager or Professional to the Free plan?** Demoting to the Free plan removes extra closet slots, **leaving only the last 50 added items** in your closet and permanently deleting older closet assets after you confirm the demotion warning.",
+                            "**What happens to my closet if I downgrade from Manager or Professional to Free?** Downgrading to Free removes extra closet slots, **keeping only the last 50 added items** and deleting older items once you confirm.",
                         }),
                         t("help.qa_step6", {
                           defaultValue:
-                            "**Is my wardrobe private?** Yes. Your photos and measurements are private to your account, and **DressApp's on-premises AI model** processes your wardrobe directly within our private environment.",
+                            "**Is my wardrobe private?** Yes. Your photos and measurements stay private to your account, and we never sell them or use them for ads.",
                         }),
                       ]
                         .filter(Boolean)
@@ -1717,7 +1717,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                           {renderFormattedText(
                             t("help.tiers_free_desc", {
                               defaultValue:
-                                "Baseline limit of 100 items (expandable up to 150 items via friend referrals), 10 daily On-Premises AI credits (up to 300 over 30 days), and 5 one-time AI reconstruction onboarding bonus credits. Includes daily outfit suggestions powered by Gemini (1 AI credit per suggestion). Purchase AI credit packs (15+ credits) to unlock Cluster Upload.",
+                                "Up to 100 items (150 with friend invites), 10 daily credits (up to 300 over 30 days), and 5 bonus photo credits. Includes daily outfit suggestions (1 credit each). Buy credit packs (15+ credits) to unlock multi-item closet photos.",
                             }),
                           )}
                         </p>

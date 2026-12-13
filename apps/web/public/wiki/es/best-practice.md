@@ -1,156 +1,153 @@
-# Guía de Primeros Pasos y Mejores Prácticas de DressApp
+# Primeros pasos con DressApp: Guía de buenas prácticas
 
-¡Bienvenido a **DressApp**! Esta guía reúne las mejores prácticas esenciales para fotografiar tu ropa, digitalizar tu armario de forma eficiente mediante el sistema de créditos acumulativos, verificar los detalles de cada prenda y formular peticiones claras para tu Estilista Personal de IA.
+Esta guía reúne hábitos sencillos para fotografiar tu ropa, aprovechar bien tus créditos diarios, revisar los detalles de tus prendas y recibir ideas claras de atuendos de tu Estilista.
 
 ---
 
-## 1. Cómo Funciona tu Presupuesto de Créditos Gratuitos
+## 1. Entender tu presupuesto gratuito de créditos
 
-En el plan Gratuito, DressApp pone a tu disposición dos tipos de créditos para que puedas digitalizar, mejorar y combinar tu vestuario sin complicaciones:
+En el plan Gratuito, DressApp te ofrece dos saldos de créditos:
 
-| Tipo de Crédito | Asignación y Acumulación | Qué Permite Hacer | Costo por Acción |
+| Saldo de créditos | Cantidad y renovación | Qué cubre | Costo por acción |
 | :--- | :--- | :--- | :--- |
-| **Créditos de IA Propia** *(Modelo de IA propio de DressApp)* | **10 créditos gratis al día**, acumulables durante **30 días (hasta 300 créditos)** antes de reiniciarse | Escaneo de prendas, detección de varias prendas por foto, chat con el Estilista de IA y armado de maletas | • **Escaneo de 1 prenda**: 1 crédito — • **Foto con varias prendas (ej. 5 prendas)**: 5 créditos (1 por prenda) — • **Consulta al Estilista de IA**: 1 crédito — • **Maleta de viaje**: 1 crédito por prenda seleccionada |
-| **Créditos de Reconstrucción de Estudio** *(Modelo de IA de vanguardia)* | **5 créditos gratis de bienvenida** (recargables en cualquier momento en la página de Planes) | Reconstrucción fotográfica con calidad de estudio, reparación de bordes recortados y mejora visual | • **1 crédito de Reconstrucción** por cada mejora de estudio |
+| **Créditos diarios** | **10 créditos gratis / día**, acumulables hasta **30 días (hasta 300 créditos)** | Escaneos de prenda única, escaneos de atuendo múltiple, chats con el Estilista y listas de Maleta | Escaneo de 1 prenda: 1 crédito · Escaneo de atuendo múltiple (ej. 5 prendas): 5 créditos · Mensaje al Estilista: 1 crédito · Prenda de Maleta: 1 crédito |
+| **Créditos de foto** | **5 créditos de regalo por única vez** (compra más en cualquier momento con paquetes en Precios) | Retoques de foto, restauración de fondo/bordes y fotos de armario con varias prendas | 1 crédito de foto por prenda retocada o restaurada |
 
-> **Consejo:** **Por qué te conviene la acumulación de créditos al empezar:** Como tus **10 créditos diarios de IA propia** se acumulan hasta **300 créditos durante 30 días**, nunca pierdes el progreso de un día si prefieres fotografiar tu ropa el fin de semana. ¡En solo **5 días** tendrás **50 créditos**, la cantidad exacta para digitalizar un armario completo de 50 prendas en el plan Gratuito!
-
----
-
-## 2. Mejores Prácticas para Fotografiar tu Ropa
-
-Cuando subes una foto, la IA de DressApp detecta automáticamente si se trata de **una sola prenda**, un **conjunto completo puesto** o **varias prendas extendidas juntas**. Elimina el fondo, identifica los colores y reconoce el corte y el estilo. Tomar fotos claras y bien iluminadas asegura recortes limpios y colores exactos al primer intento, reservando tus **5 créditos de Reconstrucción de Estudio** para prendas realmente difíciles.
-
-### Subida de Conjuntos de Prendas (Planes Manager y Professional, o Plan Gratis con 15+ Créditos de Reconstrucción con IA)
-
-La subida de conjuntos de prendas (pipeline masivo) es una función revolucionaria que te permite fotografiar tu ropa directamente en tu armario físico, usar muchas menos fotos y digitalizar tu vestuario en muy poco tiempo. Puede identificar y reconstruir:
-- **Prendas colgadas en el armario o en una percha**
-- **Un zapatero o estante de zapatos**
-- **Una pila de camisas o camisetas dobladas**
-- **Varias prendas agrupadas** (¡no solo ropa extendida sobre la cama!)
-
-> **Cómo desbloquearla en el plan Gratis (15+ créditos de reconstrucción con IA):** La subida de conjuntos utiliza la reconstrucción de estudio con IA **Nano Banana**. Como una sola imagen puede contener muchas prendas y consumir un saldo pequeño de una vez, los usuarios del plan Gratis necesitan **15 o más créditos de reconstrucción con IA** (disponibles comprando paquetes de créditos en Precios) para usar la subida de conjuntos. Si un usuario Gratis tiene menos de 15 créditos, DressApp sugiere **omitir la imagen, comprar un paquete de créditos de IA o mejorar su plan**.
-
-**Las 5 limitaciones de la subida de conjuntos:**
-1. **Ideal para colores sólidos y patrones simples**: Funciona muy bien con colores lisos o cuadros y rayas muy sencillos; no puede analizar estampados ocultos ni detalles finos.
-2. **Estado de la prenda**: La imagen reconstruida rara vez refleja el estado físico actual de la prenda.
-3. **Puede omitir algunas prendas**: En grupos muy densos o superpuestos, algunas prendas pueden omitirse.
-4. **Puede alucinar patrones y colores**: Ocasionalmente puede inventar patrones o colores en zonas ocultas; revisa siempre la ficha antes de guardar.
-5. **Consume créditos de reconstrucción**: Cada prenda reconstruida consume créditos de reconstrucción.
-
-> **Nota sobre bajada de plan (Demotion):** Los usuarios Manager o Professional que bajen al plan Gratis perderán sus espacios extra de armario, **conservando únicamente los últimos 50 artículos añadidos**. DressApp te advertirá sobre la pérdida de tus prendas más antiguas y pedirá confirmación antes de aceptar el cambio.
-
-### Las 4 Reglas de Oro para Fotografiar Ropa Extendida
-
-1. **Usa un Lugar Iluminado y una Superficie que Contraste**
-   - Extiende la prenda sobre una superficie plana en una habitación bien iluminada, preferiblemente con luz natural.
-   - Colócala sobre un **fondo de color contrastante** (por ejemplo, un suelo oscuro para ropa blanca, crema o pastel, y una sábana clara para ropa negra, azul marino u oscura).
-   - Un buen contraste en los bordes permite que la IA recorte cuellos, mangas y dobladillos con total limpieza.
-
-2. **Centra la Prenda Recta y Deja Pequeños Márgenes**
-   - Alisa las arrugas y extiende las mangas o perneras de forma natural para que se aprecie toda la silueta (así, por ejemplo, una sudadera de manga larga se distingue claramente de una camiseta de manga corta).
-   - Si fotografías varias prendas juntas en una sola imagen, deja una pequeña separación entre ellas para que cada una se recorte por separado.
-   - Alinea la prenda **recta en el centro del encuadre**, dejando **márgenes pequeños y uniformes** en los cuatro lados sin cortar puños ni cuellos.
-
-3. **Evita Proyectar Sombras sobre la Prenda**
-   - Comprueba tu posición antes de disparar para asegurarte de que ni tu cuerpo ni tu teléfono proyecten sombra sobre la tela.
-   - Las sombras intensas alteran los colores (haciendo que el blanco parezca gris o el azul marino parezca negro). La luz diurna indirecta cerca de una ventana ofrece los mejores resultados.
-
-4. **Mantén el Teléfono Firme al Tomar la Foto**
-   - Sujeta el teléfono paralelo a la prenda y **mantente firme** al pulsar el botón de captura.
-   - Una imagen nítida permite al modelo de IA propio de DressApp distinguir tejidos finos (como lino frente a algodón, o lana frente a punto) y estampados sutiles.
+> **Consejo:** Como tus **10 créditos diarios** se acumulan hasta **300 créditos en 30 días**, nunca pierdes avance si prefieres fotografiar tu ropa por tandas. Después de **5 días**, tienes **50 créditos** listos para escanear 50 prendas diarias.
 
 ---
 
-## 3. Digitalización del Armario: Planes de 5 Días
+## 2. Buenas prácticas al fotografiar ropa
 
-Fotografiar todo el armario de golpe puede resultar agotador. Al dividir tu ropa en **5 categorías diarias sencillas (10 prendas al día)** —o fotografiar un estante al día y subir todo junto el quinto día—, puedes digitalizar tus **50 prendas esenciales en 5 días** usando tus créditos gratuitos.
+Cuando subes una foto, DressApp detecta si muestra una **prenda individual**, un **atuendo completo en una persona** o **varias prendas en un armario o pila** (incluido en los planes **Manager** y **Professional**, y en cuentas **Gratuitas** con **15 o más créditos de foto**). Las fotos limpias y bien iluminadas te dan recortes nítidos y etiquetas precisas al primer intento.
 
-### Opción A: Plan Constante de "10 Prendas al Día" (10 Créditos / Día)
+### Fotos de armario con varias prendas (planes Manager y Professional, o cuentas Gratuitas con 15+ créditos de foto)
 
-Sube y verifica 10 prendas cada día en pocos minutos:
+Las fotos de armario con varias prendas te permiten agregar ropa directo desde tu armario en menos tomas, incluyendo:
+- **Prendas colgadas en ganchos o dentro del armario**
+- **Una zapatera**
+- **Una pila de playeras o ropa doblada**
+- **Varias piezas agrupadas juntas**
 
-| Día | Categoría del Día | Prendas Objetivo (10 Prendas) | Créditos Usados |
+> **Cómo desbloquean las cuentas Gratuitas las fotos de armario con varias prendas (15+ créditos de foto):** Las fotos de armario con varias prendas pueden procesar hasta 15 piezas de una sola toma, usando 1 crédito de foto por prenda. Como las cuentas Gratuitas comienzan con **5 créditos de foto de regalo por única vez**, una sola foto de perchero se quedaría sin saldo a mitad del proceso. Comprar un **paquete de créditos** en la página Precios desbloquea las fotos múltiples en cuanto tu saldo llega a **15 o más créditos de foto**, o puedes mejorar a **Manager** o **Professional** (que incluyen 100 créditos de foto al mes). Cualquier saldo positivo de créditos de foto (> 0) te permite usar **Editar foto** en prendas individuales.
+
+**Límites a tener en cuenta:**
+1. **Mejor para colores lisos y estampados simples**: Funciona bien con colores lisos o cuadros y rayas simples; fotografía los estampados complejos de forma individual.
+2. **Estado de la prenda**: Las imágenes restauradas de estudio rara vez muestran marcas reales de uso o desgaste.
+3. **Prendas omitidas**: Las piezas muy juntas o superpuestas pueden pasar desapercibidas.
+4. **Detalles estimados**: Las prendas parcialmente ocultas pueden recibir colores o estampados aproximados, así que revisa siempre la tarjeta antes de guardar.
+5. **Usa créditos de foto**: Cada pieza restaurada consume 1 crédito de foto.
+
+> **Nota sobre reducción de plan:** Si bajas de Manager o Professional de vuelta al plan Gratuito, se eliminan los espacios adicionales del armario, **conservando solo las últimas 100 prendas agregadas**. DressApp te avisa primero y te pide confirmación antes de quitar las prendas más antiguas.
+
+### Las 4 reglas de oro de la fotografía en plano horizontal
+
+1. **Usa una habitación luminosa y una superficie contrastante**
+   - Extiende la prenda plana en un cuarto luminoso con luz natural.
+   - Colócala sobre una **superficie contrastante** (por ejemplo, un tapete oscuro para ropa blanca o pastel, y una sábana clara para ropa negra o azul marino).
+   - Un buen contraste ayuda a que DressApp trace cuellos, mangas y dobladillos con limpieza.
+
+2. **Centra la prenda recta con márgenes pequeños**
+   - Alisa las arrugas y extiende las mangas o piernas del pantalón de forma natural para que se vea toda la silueta.
+   - Si fotografías varias prendas lado a lado, deja un pequeño espacio entre cada pieza.
+   - Mantén la prenda centrada y derecha en el encuadre, con **márgenes pequeños y parejos** alrededor de cada borde.
+
+3. **Evita sombras sobre la prenda**
+   - Asegúrate de que ni tu cuerpo ni tu teléfono proyecten sombra sobre la tela.
+   - Las sombras fuertes pueden hacer que el blanco parezca gris o el azul marino parezca negro. La luz natural indirecta cerca de una ventana funciona mejor.
+
+4. **Mantén firme la cámara**
+   - Sostén el teléfono paralelo a la prenda y quédate quieto al tomar la foto.
+   - Las fotos nítidas facilitan distinguir telas como lino frente a algodón o lana frente a tejido de punto.
+
+---
+
+## 3. Configuración del armario: Planes iniciales de 5 días
+
+Agregar todo tu armario de una vez puede resultar pesado. Dividirlo en **5 días de 10 prendas** te permite construir un **guardarropa base de 50 prendas en 5 días** usando tus créditos diarios gratuitos.
+
+### Opción A: Plan constante «10 prendas al día» (10 créditos / día)
+
+Agrega y revisa 10 prendas al día en pocos minutos:
+
+| Día | Categoría de enfoque | Prendas objetivo (10 piezas) | Créditos usados |
 | :--- | :--- | :--- | :--- |
-| **Día 1** | **Partes Inferiores Básicas** | Tus 10 vaqueros, pantalones chinos, pantalones de vestir, faldas y bermudas más usados | 10 créditos |
-| **Día 2** | **Camisetas y Partes Superiores** | 10 camisetas básicas, polos, tops y blusas de diario | 10 créditos |
-| **Día 3** | **Camisas, Punto y Vestidos** | 10 camisas de botones, sudaderas, jerséis, cárdigans o vestidos | 10 créditos |
-| **Día 4** | **Abrigos, Chaquetas y Capas** | 10 blazers, chaquetas, abrigos, sobrecamisas y chalecos | 10 créditos |
-| **Día 5** | **Calzado y Accesorios Clave** | 6–7 pares de zapatos esenciales (zapatillas, mocasines, botas, zapatos formales) + 3–4 cinturones, bolsos o gorros | 10 créditos |
+| **Día 1** | **Partes inferiores diarias** | Tus 10 jeans, chinos, pantalones de vestir, faldas y shorts más usados | 10 créditos |
+| **Día 2** | **Tops y playeras diarias** | 10 playeras, polos, camisetas sin mangas y blusas casuales | 10 créditos |
+| **Día 3** | **Camisas, tejidos y vestidos** | 10 camisas de botones, hoodies, suéteres, cárdigans o vestidos | 10 créditos |
+| **Día 4** | **Ropa de abrigo y capas** | 10 blazers, chamarras, abrigos, sobrecamisas y chalecos | 10 créditos |
+| **Día 5** | **Calzado y accesorios** | 6-7 pares de zapatos frecuentes (tenis, mocasines, botas, tacones) + 3-4 cinturones, bolsos o sombreros | 10 créditos |
 
-### Opción B: Plan Acumulador "Estante por Estante" (50 Créditos el Día 5)
+### Opción B: Plan por tandas «Estante por estante» (50 créditos al Día 5)
 
-Si prefieres separar la toma de fotos de la subida a la aplicación, aprovecha la **acumulación de créditos de 30 días**:
+Si prefieres tomar todas tus fotos primero y subirlas juntas, aprovecha la **acumulación de créditos por 30 días**:
 
-- **Días 1–4 (Fotografiar y Acumular):** Dedica 5 minutos al día a fotografiar un estante o categoría en un álbum de tu móvil. Mientras tanto, tus créditos de IA propia se acumulan automáticamente (**10 → 20 → 30 → 40 créditos**).
-- **Día 5 (Subida en Lote de 50 Prendas):** El quinto día tu saldo alcanza **50 créditos**. Abre **Añadir Prenda**, selecciona tus fotos y digitaliza tus 50 prendas básicas de una sola vez.
+- **Días 1-4 (Fotografía y guarda créditos):** Dedica 5 minutos al día a fotografiar un estante en un álbum de tu teléfono mientras se acumulan tus créditos diarios (**10 → 20 → 30 → 40 créditos**).
+- **Día 5 (Sube las 50 prendas):** Al Día 5 tienes **50 créditos diarios**. Abre **Agregar prenda**, selecciona tus fotos y sube tu guardarropa base en una sola sesión.
 
 ---
 
-## 4. Edición de Prendas: Revisa Siempre las Prendas Recién Añadidas
+## 4. Revisa siempre las prendas recién agregadas
 
-> **Importante:** **Las recomendaciones de tu Estilista de IA dependen directamente de que los datos de cada prenda sean correctos.** Acostúmbrate a revisar la ficha de cada prenda nueva y corregir cualquier detalle antes de guardar.
+> **Importante:** Tu Estilista depende de datos precisos en cada prenda. Echa un vistazo rápido a cada tarjeta recién agregada y corrige cualquier etiqueta antes de guardar.
 
-Cuando el Estilista de IA crea un conjunto o prepara una maleta, lee las etiquetas guardadas en la ficha de cada prenda y comprueba que cada propuesta forme un conjunto completo y adecuado para la ocasión y el clima.
+Cuando tu Estilista arma un atuendo o una lista de equipaje, lee las etiquetas guardadas de cada pieza para hacerlas coincidir con la ocasión y el clima.
 
-### Los 5 Datos que Debes Revisar en Cada Prenda Nueva
+### Los 5 detalles que conviene revisar en cada prenda nueva
 
-1. **Categoría y Subcategoría** (Parte superior, Parte inferior, Prenda exterior, Cuerpo entero/Vestido, Calzado, Accesorios, Ropa tradicional)
-   - *Por qué importa:* Todo conjunto completo necesita una combinación coherente de ropa y calzado. Si un blazer se guarda por error como camisa en lugar de Prenda exterior, el Estilista no podrá superponerlo correctamente.
+1. **Categoría y subcategoría** (Partes superiores, Partes inferiores, Abrigo, Cuerpo completo/Vestidos, Calzado, Accesorios, Vestimenta tradicional)
+   - *Por qué importa:* Si un blazer se guarda como camisa normal en lugar de Abrigo, o un hoodie se guarda como playera de manga corta, tu Estilista podría combinar las capas de forma incorrecta.
 2. **Colores** (Color principal y secundario)
-   - *Por qué importa:* La iluminación interior cálida puede hacer que el azul marino parezca negro o el crema parezca blanco. Confirmar el color garantiza combinaciones armoniosas.
-3. **Material / Tejido** (Algodón, Lino, Lana, Mezclilla/Denim, Cuero, Seda, etc.)
-   - *Por qué importa:* Permite elegir telas frescas en verano, capas cálidas en invierno y materiales adecuados para eventos culturales o religiosos.
-4. **Código de Vestimenta / Estilo** (Casual, Smart-Casual, Trabajo/Business, Formal, Deportivo, Festivo/Tradicional)
-   - *Por qué importa:* Garantiza que el Estilista nunca recomiende ropa deportiva para una boda o una reunión ejecutiva.
-5. **Temporada y Estampado** (Primavera, Verano, Otoño, Invierno • Liso, Rayas, Cuadros, Floral)
-   - *Por qué importa:* Evita mezclar estampados que choquen entre sí y mantiene los abrigos pesados fuera de los días cálidos.
+   - *Por qué importa:* La luz cálida de interior puede hacer que el azul marino parezca negro o el crema parezca blanco.
+3. **Material / Tela** (Algodón, Lino, Lana, Mezclilla, Piel, Seda, etc.)
+   - *Por qué importa:* Ayuda a elegir telas frescas cuando hace calor y capas abrigadas cuando hace frío.
+4. **Código de vestimenta / Estilo** (Casual, Casual elegante, Ejecutivo, Formal, Deportivo, Festivo/Tradicional)
+   - *Por qué importa:* Evita que aparezca ropa de gimnasio o shorts de playa en sugerencias formales o de oficina.
+5. **Temporada y estampado** (Primavera, Verano, Otoño, Invierno · Liso, Rayas, Cuadros, Floral)
+   - *Por qué importa:* Evita estampados que choquen entre sí y mantiene los abrigos pesados de invierno fuera de los looks de verano.
 
 ---
 
-## 5. Consejos para el Estilista: Cómo Pedir los Mejores Conjuntos
+## 5. Consejos para el Estilista: Cómo pedir mejores atuendos
 
-Cada consulta al Estilista de IA en el plan Gratuito utiliza **1 crédito de IA propia**. Conocer cómo interpreta tus mensajes te ayudará a obtener el conjunto o análisis exacto en una sola consulta.
+Cada mensaje al Estilista en el plan Gratuito consume **1 crédito diario**. Dar un poco de contexto desde el inicio te da una mejor respuesta en un solo turno.
 
-### Cómo Entiende tu Petición el Estilista de IA
+### Cómo lee tu mensaje tu Estilista
 
-1. **Habla tu Idioma:** Puedes escribir o hablar en español o en cualquiera de los 13 idiomas disponibles.
-2. **Dos Modos Inteligentes (Crear Conjuntos vs. Revisión de Armario):**
-   - **Modo 1 — Crear Conjuntos ("Vísteme"):** Cuando preguntas *qué ponerte* para un plan, el Estilista crea **1–2 conjuntos completos** usando únicamente prendas reales de tu armario digital, explicando por qué combinan bien.
-   - **Modo 2 — Revisión de Armario ("¿Qué me falta?"):** Cuando preguntas *qué básicos me faltan* o pides *analizar mi armario*, el Estilista evalúa el equilibrio de tu vestuario y te sugiere **5–7 prendas clave** para multiplicar tus combinaciones.
-3. **Atención al Clima, la Ocasión y el Protocolo:**
-   - El Estilista tiene en cuenta cuatro señales clave de tu mensaje:
-     1. **Ocasión o Actividad** (ej.: *entrevista de trabajo, invitado de boda, cena romántica, oficina, paseo*)
-     2. **Protocolo Cultural, Religioso o Local** (ej.: *visita a una iglesia, sinagoga, mezquita, ceremonia tradicional, visita de condolencias*)
-     3. **Clima y Temperatura** (ej.: *noche lluviosa y fresca de 12 °C, tarde calurosa*)
-     4. **Prenda Favorita o Preferencia de Color** (ej.: *usa mi blazer azul marino, tonos tierra, zapatos planos*)
+1. **Funciona en tu idioma:** Escribe o habla en cualquiera de los 13 idiomas compatibles con DressApp.
+2. **Dos modos (Ideas de atuendos vs. Revisión de armario):**
+   - **Ideas de atuendos («Vísteme»):** Cuando preguntas *qué ponerte* para un evento, tu Estilista crea **1-2 atuendos completos** usando únicamente ropa de tu armario y te explica por qué combinan.
+   - **Revisión de armario («¿Qué me falta?»):** Cuando preguntas *qué básicos me faltan* o *revisa mi armario*, tu Estilista evalúa tu guardarropa y sugiere **5-7 prendas prácticas** que combinarían bien con lo que ya tienes.
+3. **Contexto y etiqueta:**
+   - Incluye estos cuatro detalles cuando apliquen:
+     1. **Ocasión / Actividad** (entrevista de trabajo, invitado a boda, cita nocturna, día de oficina, caminata de fin de semana)
+     2. **Etiqueta cultural o local** (sinagoga, visita a iglesia, mezquita, boda hindú, visita a templo, visita de pésame)
+     3. **Clima y temperatura** (lluvioso, noche fresca de 10 °C, tarde soleada y calurosa)
+     4. **Prenda o color específico** (armar alrededor de mi blazer azul marino, tonos tierra, zapatos planos)
 
-### La Fórmula de 4 Partes para una Consulta Perfecta
+### La fórmula de pedido en 4 partes
 
-Para obtener la mejor recomendación con **1 solo crédito**, incluye estos cuatro elementos:
+> **`[1. Qué necesitas]` + `[2. Ocasión y lugar]` + `[3. Clima / Momento del día]` + `[4. Prenda o color favorito]`**
 
-> **`[1. Qué Necesitas]` + `[2. Ocasión y Lugar]` + `[3. Clima / Momento del Día]` + `[4. Prenda o Color Preferido]`**
+### Ejemplos de solicitudes
 
-### Ejemplos Prácticos
+#### A. Pedir un atuendo completo
+* **Ejemplo:** *«Arma un atuendo para una entrevista formal de trabajo mañana por la mañana. Estará fresco y lluvioso (12 °C). Prefiero azul marino y blanco.»*
+* **Por qué funciona:** Entrega código de vestimenta, clima y preferencia de color en una sola frase.
 
-#### A. Pedir un Conjunto Completo
-* **Ejemplo:** *"Crea un conjunto para una entrevista de trabajo formal mañana por la mañana. Estará fresco y lluvioso (12 °C). Prefiero tonos azul marino y blanco."*
-* **Por qué funciona:** Define el nivel de formalidad, la protección necesaria para la lluvia y la paleta de colores.
+#### B. Armar alrededor de una prenda específica
+* **Ejemplo:** *«¿Qué debería usar para una cena casual elegante esta noche con mis chinos verde oliva? Clima cálido por la noche.»*
+* **Por qué funciona:** Mantiene tus chinos verde oliva como pieza base y combina camisa, zapatos y accesorios a su alrededor.
 
-#### B. Combinar a Partir de una Prenda Específica
-* **Ejemplo:** *"¿Qué puedo ponerme esta noche para una cena smart-casual usando mis pantalones chinos verde oliva? Clima templado."*
-* **Por qué funciona:** Fija tus pantalones verde oliva como prenda base y selecciona camisa, calzado y accesorios a juego.
+#### C. Etiqueta cultural, religiosa o de viaje
+* **Ejemplo:** *«Recomiéndame un atuendo respetuoso de mi armario para visitar una iglesia en Roma en una tarde soleada.»*
+* **Por qué funciona:** Combina modestia y clima al mismo tiempo.
 
-#### C. Protocolo Cultural, Religioso o de Viaje
-* **Ejemplo:** *"Recomiéndame un conjunto respetuoso de mi armario para visitar una iglesia en Roma en una tarde soleada."*
-* **Por qué funciona:** Aplica automáticamente pautas de modestia y protocolo adecuadas al lugar y al clima.
+#### D. Revisar tu armario en busca de básicos faltantes
+* **Ejemplo:** *«Revisa mi armario y dime qué básicos diarios me faltan para armar más atuendos casuales elegantes.»*
+* **Por qué funciona:** Activa el modo de Revisión de Armario y destaca adiciones prácticas.
 
-#### D. Revisar tu Armario para Detectar Básicos Faltantes
-* **Ejemplo:** *"Revisa mi armario y dime qué prendas básicas me faltan para lograr más combinaciones smart-casual y formales."*
-* **Por qué funciona:** Activa el modo de revisión de armario y te ofrece una lista concreta de prendas útiles para completar tu vestuario.
-
-### Consejos Rápidos
-
-* **Evita mensajes de una sola palabra** como *"Conjunto"* o *"Ayuda"*: indicar a dónde vas y qué tiempo hace marca toda la diferencia.
-* **No mezcles una petición de conjunto con una revisión de armario en el mismo mensaje**: haz cada consulta por separado para recibir una respuesta completa.
-* **Mantén tu Perfil al Día:** Guarda tu **Género**, **Nivel de Modestia** y **Ubicación** en tu Perfil; ¡el Estilista los tendrá en cuenta automáticamente en cada consulta!
+### Consejos rápidos
+* **Evita mensajes de una sola palabra** como *«Atuendo»* o *«Ayuda»*. Decir adónde vas y cómo está el clima ayuda de inmediato.
+* **Pide un atuendo y una revisión de armario en mensajes separados** para obtener una respuesta completa para cada uno.
+* **Mantén tu perfil actualizado:** Guarda tu **Género**, **Preferencia de modestia** y **Ubicación habitual** en Perfil para que tu Estilista los tenga en cuenta automáticamente.

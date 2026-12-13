@@ -518,7 +518,7 @@ function FunnelHighlights({ funnel }) {
           <div className="mt-2">
             <div className="text-2xl font-bold text-dark-brand">{inter.turbo_cta_clicks || 0}</div>
             <div className="text-[11px] text-text-brand mt-0.5">
-              {t('common.unlockInstantTurbo', { defaultValue: '⚡ Unlock Instant Turbo' })}
+              {t('admin.unlockInstantTurbo', { defaultValue: 'Legacy Turbo CTA clicks' })}
             </div>
           </div>
         </div>

@@ -1,13 +1,21 @@
-# Discuter avec votre Styliste IA
+# Parler à votre Styliste
 
-Votre **Styliste IA** est un conseiller mode personnel disponible 24h/24. Il examine les vêtements de votre dressing, vérifie la météo locale et votre agenda, et vous propose des tenues complètes adaptées à vos goûts.
+Votre **Styliste** est disponible à tout moment pour vous aider à décider quoi porter. Il observe les vêtements de votre dressing, consulte la météo locale et votre agenda, et propose des tenues complètes adaptées à vos goûts.
 
-## Fonctionnement de l'IA
-- **Forfaits Manager et Professional** : Propulsés par le **modèle d'IA de pointe** de DressApp pour des conseils rapides et approfondis.
-- **Forfait Gratuit et relais automatique** : Propulsé par le **modèle d'IA local de DressApp** sans aucune configuration. En cas de forte affluence sur le cloud, les forfaits payants basculent aussi automatiquement sur le modèle local afin que votre conversation continue sans interruption.
+## Comment ça fonctionne
+- Tous les forfaits (**Gratuit**, **Manager** et **Professional**) utilisent le même service de stylisme sans aucune configuration requise.
+- Si la capacité cloud est momentanément indisponible, DressApp bascule sur la rotation de votre dressing afin que vous receviez toujours des idées de tenues.
 
-## Étapes d'utilisation
-1. Ouvrez l'onglet **Styliste IA** depuis le menu principal.
-2. Appuyez sur le **Microphone** pour poser votre question à voix haute ou écrivez dans le chat.
-3. Le Styliste consulte la météo, votre agenda et votre dressing pour composer une tenue complète.
-4. Écoutez les explications vocales, appuyez sur **Écouter la réponse** pour les réentendre ou enregistrez la tenue dans votre collection !
+## Instructions étape par étape
+
+1. **Ouvrir le Styliste** :
+   - Appuyez sur **Styliste** dans le menu de navigation principal.
+
+2. **Parler ou écrire votre demande** :
+   - Appuyez sur le bouton **Microphone** et posez votre question à voix haute (par exemple : *« Que dois-je porter avec mon pantalon beige pour un dîner ce soir ? »*), ou saisissez votre message dans la zone de discussion.
+
+3. **Recevoir des suggestions de tenues** :
+   - Votre Styliste vérifie les prévisions météo locales, vos prochains événements d'agenda et vos préférences de style, puis sélectionne des pièces assorties directement dans votre dressing.
+
+4. **Écouter, enregistrer ou personnaliser** :
+   - Écoutez la réponse vocale, appuyez sur **Lire la réponse** pour la réentendre, enregistrez la tenue dans votre collection ou ouvrez-la dans le **Planificateur de tenues** pour échanger des pièces.

@@ -9,10 +9,10 @@ export function showAiKeyWarningToast(navigate) {
     <div className="flex flex-col gap-2 text-start p-1">
       <div className="flex items-center gap-2 font-semibold text-sm">
         <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
-        <span>{t('aiNotice.geminiKeyRequired', { defaultValue: 'Gemini AI Key or Plan Required' })}</span>
+        <span>{t('aiNotice.geminiKeyRequired', { defaultValue: 'Plan or credits required' })}</span>
       </div>
       <p className="text-xs text-muted-foreground leading-relaxed">
-        {t('aiNotice.geminiKeyDescription', { defaultValue: "To use DressApp's Gemini AI features (AI Stylist, GarmentVision, Image Editing, Reconstruction), please configure your Gemini API Key in your Profile settings." })}
+        {t('aiNotice.geminiKeyDescription', { defaultValue: 'You need available credits or an active Manager or Professional plan to use this feature.' })}
       </p>
       <button
         onClick={() => {

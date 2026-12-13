@@ -1,9 +1,9 @@
-# Ajouter des vêtements à votre garde-robe
+# Ajouter des vêtements à votre dressing
 
-Importez votre garde-robe physique dans DressApp en quelques secondes — que vous photographiiez un seul vêtement, une tenue complète portée ou tout un groupe de vêtements directement dans votre placard.
+Ajoutez vos vêtements dans DressApp en quelques secondes, que vous photographiiez un article seul, une tenue complète que vous portez ou plusieurs pièces ensemble dans votre dressing.
 
 ## Aperçu
-Vous pouvez ajouter des vêtements en prenant des photos avec votre appareil photo, en important des images de votre galerie, en scannant des étiquettes numériques ou en important des liens de boutiques en ligne et des reçus. L'IA de DressApp identifie chaque pièce, supprime l'arrière-plan et renseigne automatiquement les détails.
+Vous pouvez ajouter des vêtements en prenant des photos avec votre appareil photo, en important des images enregistrées depuis votre galerie, en scannant des codes QR de Passeport Produit UE ou en important des liens de boutiques en ligne et des reçus. DressApp nettoie l'arrière-plan et renseigne les détails pour vous.
 
 ## Instructions étape par étape
 
@@ -11,37 +11,39 @@ Vous pouvez ajouter des vêtements en prenant des photos avec votre appareil pho
    - Appuyez sur le bouton **Ajouter un article** dans la barre de navigation principale.
 
 2. **Prendre ou importer des photos** :
-   - Choisissez **Prendre une photo** ou **Importer des photos** pour sélectionner une ou plusieurs images.
-   - DressApp prend en charge trois modes photo intelligents :
-     - **Un seul vêtement** sur un cintre, une table ou un lit.
-     - **Une tenue complète portée par une personne**, que DressApp sépare automatiquement en fiches distinctes (Couche de base, Couche intermédiaire, Couche externe / Shell, bas, chaussures et accessoires).
-     - **Import groupé de vêtements (Forfaits Manager et Professionnel, ou Forfait Gratuit avec 15+ crédits de reconstruction IA)** : Une fonctionnalité révolutionnaire permettant de photographier directement l'intérieur de votre placard — utilisez moins de photos et numérisez votre garde-robe en un rien de temps. Elle identifie et reconstruit :
-       - Les vêtements suspendus dans le placard ou sur un cintre
+   - Appuyez sur **Prendre une photo** pour utiliser votre appareil photo, ou sur **Importer des photos** pour choisir une ou plusieurs images depuis votre appareil.
+   - DressApp gère automatiquement trois types de photos :
+     - **Un vêtement seul** posé à plat sur un lit, une table ou un cintre.
+     - **Une tenue complète portée par une personne**, que DressApp sépare en fiches pour chaque couche (**Couche de base**, **Couche intermédiaire**, **Couche externe / Shell**), le bas, les chaussures et les accessoires.
+     - **Des photos de dressing multi-articles (forfaits Manager et Professional, ou comptes Gratuits avec 15+ crédits photo)** : photographiez des vêtements directement dans votre dressing pour ajouter plusieurs pièces en moins de prises, notamment :
+       - Des vêtements suspendus dans une penderie ou sur des cintres
        - Une étagère à chaussures
-       - Une pile de chemises ou de vêtements pliés
-       - Plusieurs vêtements disposés ensemble (et pas seulement étalés sur un lit)
+       - Une pile de hauts ou de vêtements pliés
+       - Plusieurs articles regroupés ensemble
 
-3. **Comment débloquer l'import groupé sur le forfait Gratuit (15+ crédits de reconstruction IA)** :
-   - L'import groupé (pipeline de masse) utilise la reconstruction IA studio **Nano Banana** pour chaque pièce détectée.
-   - Comme une seule photo groupée peut contenir de nombreuses pièces et épuiser un petit solde d'un seul coup, les utilisateurs du forfait Gratuit doivent posséder **15 crédits de reconstruction IA ou plus** pour utiliser le pipeline groupé.
-   - Les utilisateurs Gratuits peuvent acheter des packs de crédits IA (10, 50 ou 100 crédits) sur la page **Tarifs** pour atteindre 15+ crédits. Si un utilisateur Gratuit dispose de moins de 15 crédits de reconstruction, DressApp lui suggère **d'ignorer l'image, d'acheter un pack de crédits IA ou de mettre à niveau son forfait** vers Manager ou Professionnel.
+3. **Comment les comptes Gratuits débloquent les photos de dressing multi-articles (15+ crédits photo)** :
+   - Les photos de dressing multi-articles peuvent traiter jusqu'à 15 pièces en une seule prise et utilisent des crédits photo pour chaque article.
+   - Les comptes Gratuits démarrent avec **5 crédits photo bonus uniques** pour essayer les retouches photo et les reprises sur un article seul. Comme une seule photo de penderie peut contenir jusqu'à 15 vêtements, 5 crédits s'épuiseraient en cours de traitement.
+   - Les utilisateurs Gratuits disposant d'un solde de crédits photo (> 0) peuvent utiliser **Retoucher la photo** sur des articles individuels à tout moment.
+   - Achetez un **pack de crédits** (10, 50 ou 100 crédits) sur la page Tarifs pour débloquer les photos de dressing multi-articles dès que vous détenez **15 crédits photo ou plus**, ou passez à **Manager** ou **Professional** (qui incluent 100 crédits photo mensuels).
+   - Si un compte Gratuit disposant de moins de 15 crédits photo importe une photo de dressing multi-articles, DressApp vous invite à **ignorer l'image, acheter un pack de crédits ou changer de forfait**.
 
-4. **Suppression automatique de l'arrière-plan et étiquetage intelligent** :
-   - L'IA supprime l'arrière-plan et détecte la **Catégorie**, la **Sous-catégorie** (en classant chaque pièce en **Couche de base** (chemises, t-shirts), **Couche intermédiaire** (pulls, sweats à capuche, cardigans, gilets) et **Couche externe / Shell** (vestes, manteaux, blazers, imperméables, coupe-vent)), les **Couleurs**, le **Motif**, la **Matière**, la **Saison** et **l'Occasion**.
-   - Elle reconnaît également plus de 60 vêtements **traditionnels et culturels**.
-   - Les comptes gratuits utilisent le **modèle d'IA local de DressApp**, tandis que les abonnés **Manager** et **Professionnel** bénéficient de notre **modèle d'IA de pointe** plus rapide.
+4. **Suppression automatique de l'arrière-plan et étiquetage automatique** :
+   - DressApp supprime l'arrière-plan de chaque pièce et renseigne la **Catégorie**, la **Sous-catégorie** (en distinguant les sweats et sweats à capuche des t-shirts), les **Couleurs**, le **Motif**, la **Matière**, la **Saison** et l'**Occasion**.
+   - Il reconnaît également plus de 60 vêtements **traditionnels et culturels** du monde entier.
+   - Les hauts et manteaux sont classés en **Couche de base** (chemises, t-shirts), **Couche intermédiaire** (pulls, sweats à capuche, cardigans, gilets) et **Couche externe / Shell** (vestes, manteaux, blazers, imperméables).
 
 5. **Vérifier et enregistrer** :
-   - Vérifiez les détails détectés, modifiez ce que vous souhaitez et appuyez sur **Enregistrer** !
+   - Vérifiez les détails détectés, ajustez ce que vous souhaitez et appuyez sur **Enregistrer** pour ajouter les articles à votre dressing.
 
-## Import groupé de vêtements : 5 limites à connaître
-Photographier vos vêtements directement dans le placard, sur une étagère à chaussures ou en pile est le moyen le plus rapide de numériser une grande garde-robe, mais gardez à l'esprit ces cinq limites :
-1. **Idéal pour les couleurs unies et motifs simples** : Fonctionne très bien pour les couleurs unies ou les carreaux et rayures très simples ; ne peut pas analyser les imprimés cachés ni les détails fins.
-2. **État du vêtement** : L'image reconstruite reflète rarement l'état d'usure réel du vêtement.
-3. **Vêtements ignorés** : Peut ignorer certains vêtements lorsque les pièces sont très serrées ou superposées.
-4. **Hallucinations de motifs et de couleurs** : Peut parfois inventer des motifs ou des couleurs lorsqu'un vêtement est partiellement masqué.
-5. **Consommation de crédits de reconstruction** : Chaque vêtement reconstruit consomme des crédits de reconstruction.
+## Photos de dressing multi-articles : limites à garder à l'esprit
+Photographier des cintres, des étagères à chaussures ou des piles est rapide, mais comporte cinq limites :
+1. **Idéal pour les couleurs unies et motifs simples** : fonctionne bien sur les couleurs unies ou les carreaux et rayures simples, et ne peut pas lire les motifs minuscules ni les détails fins cachés.
+2. **État du vêtement** : les images studio restaurées montrent rarement les traces d'usure réelles ou le vieillissement du tissu.
+3. **Articles ignorés** : les vêtements très serrés ou superposés peuvent être manqués.
+4. **Détails estimés** : les pièces partiellement cachées peuvent recevoir des couleurs ou motifs estimés.
+5. **Consomme des crédits photo** : chaque article restauré à partir d'une photo de dressing multi-articles utilise 1 crédit photo.
 
 ## Conseils utiles
-- Prenez vos photos dans une pièce bien éclairée devant un fond simple.
-- Privilégiez une photo individuelle pour les vêtements aux imprimés complexes ou aux détails délicats.
+- Prenez vos photos dans une pièce lumineuse sur un fond uni et contrasté pour obtenir les détourages les plus nets.
+- Utilisez des photos à plat individuelles pour les articles à motifs, les broderies délicates ou les pièces dont vous souhaitez montrer l'état exact.

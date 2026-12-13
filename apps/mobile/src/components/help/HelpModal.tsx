@@ -86,7 +86,7 @@ export function HelpModal() {
                 { num: 1, text: t('help.prereq_item1', { defaultValue: 'Clear, well-lit clothing photos' }) },
                 { num: 2, text: t('help.prereq_item2', { defaultValue: 'Stable internet connection' }) },
                 { num: 3, text: t('help.prereq_item3', { defaultValue: 'Valid user profile setup' }) },
-                { num: 4, text: t('help.geminiKeyStep', { defaultValue: 'A free Gemini API Key configured in your profile settings.' }) },
+                { num: 4, text: t('help.geminiKeyStep', { defaultValue: 'No setup needed. Your account works right out of the box.' }) },
               ].map((step) => (
                 <View key={step.num} style={[styles.stepCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                   <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
@@ -121,7 +121,7 @@ export function HelpModal() {
                 },
                 {
                   title: t('help.closet_edit_title', { defaultValue: 'Edit & Tags' }),
-                  desc: t('help.closet_edit_desc', { defaultValue: 'Tap any garment card to open the item details, edit metadata, apply AI Vision photo repairs, and attach custom tags.' })
+                  desc: t('help.closet_edit_desc', { defaultValue: 'Tap any garment card to open its details, touch up the photo, and attach custom tags.' })
                 },
               ].map((item, idx) => (
                 <View key={idx} style={[styles.featureCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
@@ -142,11 +142,11 @@ export function HelpModal() {
             <View style={styles.stepsContainer}>
               {[
                 t('help.add_clothes_step1', { defaultValue: 'Tap the Camera button in the bottom navigation.' }),
-                t('help.add_clothes_step2', { defaultValue: 'Snap a clear photo or upload from your camera roll.' }),
-                t('help.add_clothes_step3', { defaultValue: 'AI automatically isolates and removes the background cutout.' }),
-                t('help.add_clothes_step4', { defaultValue: 'Verify identified category, colors, and materials.' }),
-                t('help.add_clothes_step5', { defaultValue: 'Optionally add custom tags or formality dress code.' }),
-                t('help.add_clothes_step6', { defaultValue: 'Save to instantly include the item in styling rotation.' }),
+                t('help.add_clothes_step2', { defaultValue: 'Take a clear photo or pick one from your camera roll.' }),
+                t('help.add_clothes_step3', { defaultValue: 'DressApp cleans the background and cuts out each piece.' }),
+                t('help.add_clothes_step4', { defaultValue: 'Check the detected category, colors, and fabric.' }),
+                t('help.add_clothes_step5', { defaultValue: 'Add custom tags or a dress code if you like.' }),
+                t('help.add_clothes_step6', { defaultValue: 'Save to include the item in your outfit suggestions.' }),
               ].map((step, idx) => (
                 <View key={idx} style={[styles.stepCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                   <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
@@ -163,15 +163,15 @@ export function HelpModal() {
         return (
           <View style={styles.layer1Content}>
             <Text style={[styles.introText, { color: colors.foreground }]}>
-              {t('help.stylist_p1', { defaultValue: 'Your AI Stylist recommends tailored looks grounded in your real wardrobe:' })}
+              {t('help.stylist_p1', { defaultValue: 'Your Stylist puts together outfits from clothes you already own:' })}
             </Text>
             <View style={styles.stepsContainer}>
               {[
-                t('help.stylist_step1', { defaultValue: 'Ask via voice or text (e.g. "What should I wear to dinner tonight?").' }),
-                t('help.stylist_step2', { defaultValue: 'The AI checks your real closet pieces, local weather, and occasion.' }),
-                t('help.stylist_step3', { defaultValue: 'Curates complete coordinated looks styled around your preferences.' }),
-                t('help.stylist_step4', { defaultValue: 'Tap any recommendation to try it on your 2D mannequin avatar.' }),
-                t('help.stylist_step5', { defaultValue: 'Save looks to your Outfit Planner or Diary.' }),
+                t('help.stylist_step1', { defaultValue: 'Ask by voice or text (for example, "What should I wear to dinner tonight?").' }),
+                t('help.stylist_step2', { defaultValue: 'Your Stylist checks your closet, local weather, and occasion.' }),
+                t('help.stylist_step3', { defaultValue: 'Pick from complete outfit ideas matched to your preferences.' }),
+                t('help.stylist_step4', { defaultValue: 'Tap any suggestion to try it on your avatar.' }),
+                t('help.stylist_step5', { defaultValue: 'Save looks to your Outfit Planner.' }),
               ].map((step, idx) => (
                 <View key={idx} style={[styles.stepCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
                   <View style={[styles.stepBadge, { backgroundColor: colors.primary }]}>
@@ -416,7 +416,7 @@ export function HelpModal() {
                 },
                 {
                   title: t('help.trend_closet_title', { defaultValue: '1-Tap "Style with My Closet"' }),
-                  desc: t('help.trend_closet_desc', { defaultValue: 'Tap the button on any trend card to let our AI Stylist match the trend\'s colors and silhouette directly to clothes already hanging in your digitized wardrobe.' }),
+                  desc: t('help.trend_closet_desc', { defaultValue: 'Tap the button on any trend card to match its colors and silhouette to clothes already in your closet.' }),
                 },
                 {
                   title: t('help.trend_personalization_title', { defaultValue: 'Personalization & Social Feeds (⚙️)' }),

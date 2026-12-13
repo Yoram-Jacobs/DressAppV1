@@ -1,25 +1,15 @@
-# Pré-requisitos e Configuração Inicial
+# O que você precisa para começar
 
-Para tirar o máximo partido do **DressApp**, recomendamos configurar alguns detalhes básicos.
+O DressApp funciona logo depois que você entra, sem necessidade de configuração técnica.
 
----
+## 1. Aparelho e navegador
+- **Aparelhos compatíveis**: Qualquer celular, tablet ou computador com um navegador web moderno (Chrome, Safari, Edge ou Firefox) ou o aplicativo móvel do DressApp, além de conexão com a internet.
 
-## 1. Permissões do Dispositivo e Navegador
-- **Câmara**: Necessária para fotografar roupas e adicioná-las ao guarda-roupa.
-- **Microfone**: Necessário para conversas de voz em tempo real com o seu stylist pessoal.
-- **Localização**: Utilizada para adaptar as sugestões de looks ao clima local.
+## 2. Permissões opcionais do aparelho
+- **Câmera e galeria de fotos**: Necessárias para fotografar suas roupas ou enviar imagens salvas no seu aparelho.
+- **Microfone**: Necessário se você quiser falar em voz alta com seu Estilista (você também pode digitar a qualquer momento).
+- **Localização**: Recomendada para que seu Estilista consulte a previsão do tempo local e mostre anúncios próximos no Mercado e ofertas locais.
 
----
-
-## 2. Modelos de IA no DressApp
-O DressApp funciona de imediato sem configurações técnicas complicadas:
-- **Modelo de IA local do DressApp**: Todos os utilizadores beneficiam de digitalização de roupas, remoção de fundo e sugestões de estilo através do modelo de IA local do DressApp, sem necessidade de chaves externas.
-- **Modelo de IA de ponta**: Os subscritores pagos (ou utilizadores que adicionem a sua chave pessoal no Perfil) desfrutam de análises ultrarrápidas e visualizações fotorrealistas através de um modelo de IA de ponta.
-
----
-
-## 3. Preenchimento do Perfil
-Recomendamos preencher no ecrã **Perfil**:
-- **Medidas e tipo de corpo** (altura, peso e corte preferido)
-- **Cores pessoais** (tom de pele, cor do cabelo e dos olhos)
-- **Foto de rosto nítida** (para visualizar os looks sugeridos em si)
+## 3. Planos e créditos
+- **Plano Gratuito**: Funciona pronto para uso sem custo, com 100 vagas no guarda-roupa (até 150 com convites para amigos), 10 créditos diários e 5 créditos de foto bônus.
+- **Planos Manager e Professional**: Oferecem armazenamento ilimitado no guarda-roupa, estilo diário ilimitado, 100 créditos de foto mensais e feeds diários do Trend Scout.

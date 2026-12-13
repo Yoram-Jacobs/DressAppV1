@@ -1,25 +1,25 @@
 # Avvisi outfit mattutini e sincronizzazione calendario
 
-Inizia ogni mattina con una proposta di outfit pronta da indossare, su misura per le previsioni del tempo e i tuoi impegni della giornata.
+Inizia ogni mattina con un suggerimento di outfit adatto alle previsioni meteo della giornata e ai tuoi impegni in calendario.
 
 ## Prerequisiti
-- Crediti di styling disponibili (gli account gratuiti consumano 1 credito IA per ogni suggerimento giornaliero; i piani Manager e Professional includono suggerimenti giornalieri con accesso prioritario).
-- Notifiche del browser abilitate sul tuo dispositivo.
-- Servizi di localizzazione abilitati per un meteo locale accurato.
+- Crediti disponibili (gli account Free utilizzano 1 credito giornaliero per ogni suggerimento mattutino; i piani Manager e Professional includono suggerimenti giornalieri illimitati).
+- Notifiche del browser o del dispositivo abilitate.
+- Accesso alla posizione abilitato per il meteo locale.
 
 ## Configurazione passo dopo passo
 
 1. **Apri Avvisi outfit mattutini**:
-   - Vai alla pagina del tuo **Profilo** e scorri fino alla sezione **Avvisi outfit mattutini**.
+   - Vai alla pagina del tuo **Profilo** e scorri fino ad **Avvisi outfit mattutini**.
 
-2. **Scegli la tua pianificazione**:
-   - Attiva i promemoria giornalieri, seleziona i giorni della settimana in cui desideri ricevere gli avvisi e imposta l'orario mattutino preferito.
+2. **Scegli il tuo programma**:
+   - Attiva i promemoria giornalieri, seleziona i giorni della settimana in cui riceverli e imposta l'orario di consegna mattutino.
 
-3. **Scegli lo stile quotidiano**:
-   - Scegli lo stile generale per i tuoi suggerimenti giornalieri: **Casual**, **Lavoro / Formale**, **Sportivo** o **Personalizzato**.
+3. **Scegli il tuo stile quotidiano**:
+   - Scegli lo stile generale per i tuoi suggerimenti giornalieri, come **Casual**, **Lavoro / Formale**, **Sportivo** o **Personalizzato**.
 
 4. **Collega il tuo calendario**:
-   - Collega il tuo Google Calendar in modo che il tuo Stylist IA sappia se hai una riunione importante, un allenamento o una cena in programma quel giorno.
+   - Collega il tuo Google Calendar in modo che il tuo Stilista veda riunioni, allenamenti o cene in programma.
 
 5. **Visualizza il tuo look mattutino**:
-   - Quando arriva l'avviso mattutino, toccalo per visualizzare l'outfit completo selezionato dal tuo guardaroba insieme alle previsioni meteo e alle note di stile!
+   - Tocca l'avviso mattutino per vedere l'outfit scelto dal tuo armadio insieme alle previsioni meteo e alle note di stile.

@@ -1,28 +1,30 @@
-# Forfaits d'abonnement et crédits
+# Formules d'abonnement et crédits
 
-DressApp propose un forfait Gratuit généreux ainsi que des abonnements mensuels et annuels flexibles et des packs de crédits optionnels.
+DressApp propose un forfait Gratuit ainsi que des abonnements mensuels et annuels et des packs de crédits optionnels.
 
-## Présentation des forfaits
+## Aperçu des formules
 
 1. **Forfait Gratuit** :
-   - Stockez jusqu'à **100 articles** gratuitement — et étendez votre garde-robe jusqu'à **150 articles** en partageant votre lien d'invitation avec vos amis (**+10 emplacements gratuits** par ami inscrit).
-   - Fonctionne immédiatement grâce au **modèle d'IA local de DressApp** (**10 crédits quotidiens**, cumulables jusqu'à **300 crédits sur 30 jours**) ainsi que **5 crédits de départ de Reconstruction Studio**.
-   - Comprend des **suggestions de tenues quotidiennes** propulsées par Gemini (**1 crédit IA** par suggestion quotidienne déduit de votre quota quotidien ou pack de crédits).
-   - Prend en charge les photos d'un seul vêtement et les tenues portées. **L'import groupé de vêtements** (placards, cintres, étagères à chaussures ou piles de chemises) est débloqué sur le forfait Gratuit dès que vous possédez **15 crédits de reconstruction IA ou plus** (vous pouvez acheter des packs de 10, 50 ou 100 crédits sur la page Tarifs). Si vous avez moins de 15 crédits, DressApp vous proposera d'ignorer l'image, d'acheter un pack de crédits ou de mettre à niveau votre forfait. **L'Agent de Migration de Garde-Robe** (import massif de 50+ articles depuis d'autres applications) est réservé aux forfaits **Manager** et **Professionnel**.
+   - Stockez jusqu'à **100 articles dans votre dressing** gratuitement, et augmentez votre capacité jusqu'à **150 articles** en partageant votre lien d'invitation avec vos amis (**+10 emplacements gratuits** pour chaque ami qui s'inscrit).
+   - Inclut **10 crédits quotidiens** (cumulables jusqu'à **300 crédits sur 30 jours**) pour les analyses d'articles uniques, les analyses de tenues, les discussions avec le Styliste et la préparation de Valise.
+   - Inclut les **suggestions de tenues quotidiennes** (**1 crédit** par suggestion depuis votre solde quotidien ou acheté).
+   - Inclut **5 crédits photo bonus uniques** à l'inscription pour essayer les retouches photo et les reprises.
+   - Achetez des crédits photo supplémentaires à tout moment via des packs sans expiration (10, 50 ou 100 crédits) sur la page Tarifs. Tout solde de crédits photo (> 0) vous permet de retoucher et d'améliorer des articles individuels.
+   - Les photos d'un article seul et de tenue complète fonctionnent immédiatement. Les **photos de dressing multi-articles** (cintres, étagères à chaussures ou piles) se débloquent sur le forfait Gratuit dès que vous détenez **15 crédits photo ou plus**, afin qu'un grand lot ne manque jamais de crédits en cours de route.
 
 2. **Forfait Manager (10 $/mois ou 100 $/an)** :
-   - Débloque une **capacité de garde-robe illimitée**, l'accès prioritaire au **modèle d'IA de pointe**, **100 crédits mensuels de Reconstruction Studio**, **l'import groupé de vêtements** (placards, étagères à chaussures, piles de chemises), les alertes tenues du matin, la synchronisation du calendrier, la vente sur le Marketplace et l'accès complet à **Trend Scout**.
+   - Vous offre un **espace de dressing illimité**, un **stylisme quotidien illimité**, **100 crédits photo mensuels**, les **photos de dressing multi-articles**, les alertes tenues du matin, la synchronisation de l'agenda, la vente sur la Marketplace, l'importation de garde-robe et l'accès complet à **Trend Scout**.
 
-3. **Forfait Professionnel (15 $/mois ou 150 $/an)** :
-   - Conçu pour les stylistes professionnels, tailleurs et créateurs de mode.
-   - Inclut tous les avantages du forfait Manager, plus une fiche vérifiée dans **l'Annuaire des Stylistes**, la création de campagnes promotionnelles, un support prioritaire et **100 crédits mensuels de stylisme et de reconstruction**.
+3. **Forfait Professional (15 $/mois ou 150 $/an)** :
+   - Conçu pour les stylistes, tailleurs et créateurs.
+   - Inclut tout ce qui figure dans Manager, plus une fiche vérifiée dans l'**Annuaire des experts**, des campagnes promotionnelles, une assistance prioritaire et **100 crédits photo mensuels**.
 
-## Rétrogradation au forfait Gratuit et conservation des 100 derniers articles
-- **Les utilisateurs Manager et Professionnel qui passent au forfait Gratuit perdent leurs emplacements supplémentaires, ne laissant que les 100 derniers articles ajoutés dans leur garde-robe.**
-- Les articles plus anciens au-delà des **50 articles ajoutés le plus récemment** sont définitivement supprimés lors du passage au forfait Gratuit.
-- Avant d'accepter une rétrogradation ou une annulation, DressApp affiche un avertissement clair sur la perte des anciens articles et demande votre confirmation explicite.
+## Rétrogradation de forfait et avis de limite du dressing
+- **Les utilisateurs Manager et Professional qui rétrogradent vers le forfait Gratuit perdent les emplacements supplémentaires, ne conservant que les 100 derniers articles ajoutés dans leur dressing.**
+- Les articles plus anciens au-delà de la limite du forfait Gratuit sont supprimés dès que vous revenez au forfait Gratuit.
+- Avant de confirmer toute rétrogradation ou résiliation, DressApp vous indique combien d'articles seront concernés et vous demande confirmation.
 
-## Comment mettre à niveau ou gérer votre forfait
-1. Ouvrez votre page **Profil** et faites défiler jusqu'à **Abonnement et limites**.
+## Comment passer à une formule supérieure ou gérer votre forfait
+1. Ouvrez votre page **Profil** et faites défiler jusqu'à **Abonnement et crédits**.
 2. Cliquez sur **Voir les forfaits** ou **Tarifs**.
-3. Choisissez votre forfait pour mettre à niveau en toute sécurité, ou confirmez l'avertissement si vous revenez au forfait Gratuit.
+3. Choisissez un forfait pour passer au niveau supérieur, ou lisez l'avertissement avant de revenir au forfait Gratuit.

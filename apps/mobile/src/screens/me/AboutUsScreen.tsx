@@ -51,12 +51,12 @@ export function AboutUsScreen() {
     {
       id: 'eyes',
       icon: Lucide.Camera,
-      title: t('about.feature1_title', { defaultValue: 'Zero-Friction Digitization ("The Eyes")' }),
+      title: t('about.feature1_title', { defaultValue: 'Fast closet capture' }),
       desc: t('about.feature1_desc', {
         defaultValue:
-          'Snapshot clothes on your bed or rack. Our neural vision engine segments items, creates clean transparent cutouts, and extracts 20+ fine-grained attributes automatically.',
+          'Photograph clothes on your bed or on a rack. DressApp separates each piece, cleans the background, and fills in color, fabric, and fit.',
       }),
-      tag: t('about.feature1_tag', { defaultValue: 'Computer Vision' }),
+      tag: t('about.feature1_tag', { defaultValue: 'Photo Capture' }),
     },
     {
       id: 'migration',
@@ -81,10 +81,10 @@ export function AboutUsScreen() {
     {
       id: 'stylist',
       icon: Lucide.Sparkles,
-      title: t('about.feature4_title', { defaultValue: 'Context-Aware AI Stylist' }),
+      title: t('about.feature4_title', { defaultValue: 'Personal Stylist' }),
       desc: t('about.feature4_desc', {
         defaultValue:
-          'Conversational styling via voice or text grounded in your actual physical wardrobe, real-time local weather forecasts, and calendar appointments.',
+          'Talk or type to plan outfits based on the clothes you own, local weather, and your calendar.',
       }),
       tag: t('about.feature4_tag', { defaultValue: 'Daily Confidant' }),
     },
@@ -417,7 +417,7 @@ export function AboutUsScreen() {
             <Text style={[styles.narrativeParagraph, { color: colors.mutedFg }, alignStyle]}>
               {t('about.wait_p3', {
                 defaultValue:
-                  'In April 2026, Yoram sat down at his desk inside the studio and began building. Every line of code—from the neural vision pipelines to the fluid responsive web experience and mobile app—was crafted directly by his own hands as a one-man enterprise.',
+                  'In April 2026, Yoram started building. He wrote every part of the app himself, from garment photo detection to the web and mobile apps.',
               })}
             </Text>
 

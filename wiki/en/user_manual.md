@@ -34,8 +34,8 @@ DressApp is an AI-driven personal wardrobe manager, styling advisor, and circula
 ### User App Requirements
 - **Web Browser**: Google Chrome or Apple Safari (required for full voice feature compatibility).
 - **Permissions**: Grant Camera permission (for clothing snapshots and QR scans) and Microphone permission (for voice conversation).
-- **Zero-BYOK Tiered AI**: Free users use DressApp's on-premises Eyes (`Qwen 2.5 VL 3B`) model; Manager and Professional plan users enjoy the fast Cloud model (`Gemini 3.5 Flash`). No user-supplied API keys are needed.
-- **Network**: Active connection for LLM processing, with IndexedDB caching providing offline catalog browsing.
+- **Zero-BYOK Platform Setup**: All plans (**Free**, **Manager**, and **Professional**) run on the same styling and vision service with no user-supplied API keys required.
+- **Network**: Active internet connection for closet scanning and styling, with IndexedDB caching for offline catalog browsing.
 
 ---
 
@@ -55,7 +55,7 @@ INGESTION PARADIGMS: Photography, EU Product Passports, and Digital Commerce Rec
    - **`mass` Pipeline**: Unworn garment clusters, flat-lay arrangements, or multiple items hanging on hooks (`parse_unworn_cluster`), separating disconnected components and running semantic-color watershed splitting while protecting printed graphics.
 6. The server streams progressive NDJSON frames (`detect`, `field`, `item`, `done`) within seconds, allowing you to edit item details immediately while the backend completes tagging—including accurate **Sweatshirts & Hoodies** vs. **T-Shirt** classification and 60+ **Traditional & Cultural** attire terms across all 13 locales.
 7. Verify auto-detected tags (color, fabric, fit, pattern, dress code, occasion). If the cutout shape is incorrect, change the **Category** dropdown; this triggers SegFormer to automatically re-crop the garment.
-8. Click **Save** to optimistically paint the item in the closet grid immediately (~16ms) while background WebP thumbnail generation and optional Nano Banana generative completions conclude.
+8. Click **Save** to paint the item in the closet grid immediately (~16ms) while background WebP thumbnail generation and optional studio photo completions conclude.
 
 #### B. Scanning EU Digital Product Passports (DPP)
 1. Tap the **Scan QR (DPP)** button on the Add Item page.
@@ -79,8 +79,8 @@ Describe styling dilemmas and receive hands-free spoken outfit advice.
 2. Click the microphone icon `[Microphone]` in the chat input bar.
 3. Speak your request (e.g., "What top matches my beige trousers for a rainy outdoor lunch?").
 4. If Web Speech is supported, your voice transcribes live in the input box. If not, the app records a WebM file and uploads it.
-5. The backend routes queries for Free users to the on-premises Eyes container (fine-tuned `Qwen 2.5 VL 3B`) and routes Manager and Professional plan users to the fast Cloud model (`Google Gemini 3.5 Flash`), with automatic fallback to on-premises Eyes on cloud rate limits.
-6. The stylist processes your wardrobe history, local weather forecasts, and calendar events to formulate a styling proposal.
+5. The backend processes your request through the styling service (with closet-rotation fallback if rate-limited).
+6. The stylist checks your wardrobe history, local weather forecasts, and calendar events to build a styling proposal.
 7. The stylist speaks the response using preselected voice profiles (`puck`, `aoede`, or `charon`).
 8. Tap **Play reply** (or **Replay** in Hebrew mode) on the card to replay the voice audio.
 
@@ -114,9 +114,9 @@ The Profile page serves as the core control panel for DressApp. Configuration fi
    - **Why does it matter?**: It tailors default recommendations and scores content algorithms.
    - **Subsystem Dependencies**: The sex selection directly affects the ranking logic of daily Trend Scout cards. If a news card category mismatches the user's sex, the algorithm applies a -2.0 score penalty, demoting it in the feed.
 
-6. **AI Model Routing & Subscription Plans (Zero-BYOK Tiered Routing & Credits)**
-   - **Why does it matter?**: It determines tiered model routing and credit consumption with zero user API keys required.
-   - **Subsystem Dependencies**: Free-tier users route to the on-premises Eyes container (fine-tuned `Qwen 2.5 VL 3B`). Manager and Professional plan subscribers route to the fast Cloud model (`Google Gemini 3.5 Flash`), with automatic quota fallback to on-premises Eyes.
+6. **Subscription Plans & Credits (Zero-BYOK & Credits)**
+   - **Why does it matter?**: Governs closet item caps, daily credits, and monthly photo credits with no user API keys required.
+   - **Subsystem Dependencies**: Free accounts include 10 daily credits and 5 one-time bonus photo credits; Manager and Professional plans unlock unlimited closet space, unlimited daily styling, and 100 monthly photo credits.
 
 7. **Scheduler & Push (Frequency, daily alarm, style focus)**
    - **Why does it matter?**: It manages automatic daily style pushes.

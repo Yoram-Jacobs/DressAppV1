@@ -368,11 +368,11 @@ export function AIConfiguration({
             <Lucide.Sparkles size={18} color={colors.accent} />
             <View style={styles.keyTextWrap}>
               <Text style={[styles.keyTitle, { color: colors.foreground }]}>
-                {t('profile.dressappEyesTitle', { defaultValue: 'DressApp Eyes Engine' })}
+                {t('profile.dressappEyesTitle', { defaultValue: 'DressApp Built-in Service' })}
               </Text>
               <Text style={[styles.keySub, { color: colors.mutedFg }]}>
                 {t('profile.dressappEyesMobileDesc', {
-                  defaultValue: 'Self-hosted Gemma 4-E4B Eyes model on DressApp infrastructure. Built-in & free — no API key needed.',
+                  defaultValue: 'Included with your account. No API key needed.',
                 })}
               </Text>
             </View>

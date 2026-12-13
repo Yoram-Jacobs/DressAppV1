@@ -1,47 +1,49 @@
-# Añadir ropa a tu armario
+# Agregar ropa a tu armario
 
-Lleva tu armario físico a DressApp en segundos, ya sea fotografiando una sola prenda, un conjunto completo que lleves puesto o un grupo entero de ropa directamente en tu armario físico.
+Agrega tu ropa a DressApp en segundos, ya sea fotografiando una sola prenda, un atuendo completo que llevas puesto o varias piezas juntas en tu armario.
 
 ## Descripción general
-Puedes añadir ropa tomando fotos en vivo con tu cámara, subiendo fotos guardadas, escaneando etiquetas digitales o importando enlaces de tiendas y recibos. La IA de DressApp identifica cada prenda automáticamente, elimina el fondo y completa todos los detalles por ti.
+Puedes agregar ropa tomando fotos con tu cámara, subiendo imágenes guardadas desde tu galería, escaneando etiquetas QR de productos de la UE o importando enlaces y recibos de compras en línea. DressApp limpia el fondo y completa los detalles por ti.
 
 ## Instrucciones paso a paso
 
-1. **Abre la pantalla Añadir prenda**:
-   - Pulsa el botón **Añadir prenda** en la barra de navegación principal.
+1. **Abre la pantalla Agregar prenda**:
+   - Toca el botón **Agregar prenda** en la barra de navegación principal.
 
 2. **Toma o sube fotos**:
-   - Elige **Tomar foto** o **Subir fotos** para seleccionar una o más imágenes de tu dispositivo.
-   - DressApp admite tres modos inteligentes de fotografía:
-     - **Una sola prenda** en una percha, mesa o cama.
-     - **Un conjunto completo llevado por una persona**, que DressApp divide automáticamente en fichas separadas para Capa base, Capa intermedia, Capa exterior / Shell, parte inferior, calzado y accesorios.
-     - **Carga de grupos de prendas (Planes Manager y Professional, o Plan Gratis con 15+ créditos de reconstrucción con IA)**: Una función revolucionaria que te permite fotografiar tu armario físico directamente, usando menos fotos para digitalizar tu ropa en tiempo récord. Puede identificar y reconstruir:
-       - Prendas colgadas en el armario o en perchas
-       - Un zapatero o estante de zapatos
-       - Una pila de camisas o ropa doblada
-       - Varias prendas dispuestas juntas (no solo ropa extendida sobre una cama)
+   - Toca **Tomar foto** para usar tu cámara o **Subir fotos** para elegir una o más imágenes de tu dispositivo.
+   - DressApp procesa automáticamente tres tipos de foto:
+     - **Una prenda individual** extendida sobre una cama, mesa o gancho.
+     - **Un atuendo completo puesto en una persona**, que DressApp separa en tarjetas para cada capa (**Capa base**, **Capa intermedia**, **Capa exterior / Shell**), parte inferior, calzado y accesorios.
+     - **Fotos de armario con varias prendas (planes Manager y Professional, o cuentas Gratuitas con 15+ créditos de foto)**: Fotografía ropa directamente en tu armario para agregar varias piezas con menos tomas, incluyendo:
+       - Prendas colgadas en el armario o en ganchos
+       - Una zapatera
+       - Una pila de playeras o ropa doblada
+       - Varias prendas agrupadas juntas
 
-3. **Cómo desbloquear la carga en grupo en el Plan Gratis (15+ créditos de reconstrucción con IA)**:
-   - La carga de grupos de prendas utiliza la reconstrucción por IA de estudio **Nano Banana** para cada pieza detectada.
-   - Dado que una sola foto en grupo puede contener muchas prendas y agotar un saldo pequeño de una sola vez, los usuarios del Plan Gratis necesitan **15 o más créditos de reconstrucción con IA** para activar el pipeline en grupo.
-   - Los usuarios gratuitos pueden comprar paquetes de créditos (10, 50 o 100 créditos) en la página de **Precios** para alcanzar 15+ créditos. Si un usuario del Plan Gratis tiene menos de 15 créditos de reconstrucción, DressApp sugiere **omitir la imagen, comprar un paquete de créditos de IA o mejorar su plan** a Manager o Professional.
+3. **Cómo desbloquean las cuentas Gratuitas las fotos de armario con varias prendas (15+ créditos de foto)**:
+   - Las fotos de armario con varias prendas pueden procesar hasta 15 piezas en una sola toma y consumen créditos de foto por cada prenda.
+   - Las cuentas Gratuitas comienzan con **5 créditos de foto de regalo por única vez** para probar retoques de fotos y renovaciones individuales. Como una foto de armario puede tener hasta 15 prendas, 5 créditos se agotarían a mitad de la foto.
+   - Los usuarios gratuitos con cualquier saldo positivo de créditos de foto (> 0) pueden usar **Editar foto** en prendas individuales en cualquier momento.
+   - Compra un **paquete de créditos** (10, 50 o 100 créditos) en la página Precios para desbloquear fotos de armario con varias prendas en cuanto tengas **15 o más créditos de foto**, o mejora a **Manager** o **Professional** (que incluyen 100 créditos de foto mensuales).
+   - Si una cuenta Gratuita con menos de 15 créditos de foto sube una foto de armario con varias prendas, DressApp te ofrece **omitir la imagen, comprar un paquete de créditos o mejorar tu plan**.
 
-4. **Eliminación automática de fondo y etiquetado inteligente**:
-   - La IA elimina el fondo de cada prenda y detecta su **Categoría**, **Subcategoría** (distinguiendo con precisión sudaderas con capucha y suéteres de camisetas), **Colores**, **Patrón**, **Material**, **Temporada** y **Ocasión**.
-   - También reconoce más de 60 prendas **tradicionales y culturales** de todo el mundo.
-   - Las cuentas gratuitas utilizan el **modelo de IA local de DressApp**, mientras que los suscriptores **Manager** y **Professional** disfrutan de mayor velocidad y reconstrucción en grupo con nuestro **modelo de IA de vanguardia**.
+4. **Eliminación automática de fondo y etiquetado automático**:
+   - DressApp quita el fondo de cada pieza y completa **Categoría**, **Subcategoría** (distinguiendo sudaderas y hoodies de playeras), **Colores**, **Estampado**, **Material**, **Temporada** y **Ocasión**.
+   - También reconoce más de 60 prendas **Tradicionales y Culturales** de todo el mundo.
+   - Las prendas superiores y de abrigo se organizan en **Capa base** (camisas, camisetas), **Capa intermedia** (jerséis, sudaderas, cárdigans, chalecos) y **Capa exterior / Shell** (chaquetas, abrigos, blazers, impermeables).
 
-5. **Revisar y guardar**:
-   - Comprueba los detalles detectados, edita lo que desees y pulsa **Guardar** para añadir las prendas a tu armario.
+5. **Revisa y guarda**:
+   - Verifica los detalles detectados, ajusta lo que prefieras y toca **Guardar** para agregar las prendas a tu armario.
 
-## Carga de grupos de prendas: 5 limitaciones a tener en cuenta
-Fotografiar prendas directamente en el armario, en un zapatero o en una pila es la forma más rápida de digitalizar un armario grande, pero ten en cuenta estas cinco limitaciones:
-1. **Ideal para colores lisos y patrones sencillos**: Funciona muy bien con colores sólidos o cuadros y rayas muy simples; no puede analizar estampados ocultos ni detalles finos.
-2. **Estado de la prenda**: La imagen reconstruida rara vez refleja el estado físico o desgaste actual de la prenda.
-3. **Prendas omitidas**: Puede omitir algunas prendas cuando están muy juntas o superpuestas.
-4. **Alucinación de patrones y colores**: Puede alucinar patrones o colores cuando una prenda está parcialmente oculta.
-5. **Consumo de créditos de reconstrucción**: Cada prenda reconstruida consume créditos de reconstrucción.
+## Fotos de armario con varias prendas: límites a tener en cuenta
+Fotografiar ganchos, zapateras o pilas es rápido, aunque tiene cinco límites:
+1. **Mejor para colores lisos y estampados simples**: Funciona bien con colores lisos o cuadros y rayas simples, y no puede leer estampados ocultos ni detalles muy finos.
+2. **Estado de la prenda**: Las imágenes restauradas de estudio rara vez muestran marcas reales de uso o desgaste de la tela.
+3. **Prendas omitidas**: Las piezas muy juntas o superpuestas pueden pasar desapercibidas.
+4. **Detalles estimados**: Las prendas parcialmente ocultas pueden recibir colores o estampados aproximados.
+5. **Usa créditos de foto**: Cada prenda restaurada desde una foto de armario con varias prendas usa 1 crédito de foto.
 
 ## Consejos útiles
-- Toma fotos en una habitación bien iluminada frente a un fondo sencillo.
-- Utiliza fotos individuales para prendas con estampados complejos o detalles de estado que quieras conservar exactamente.
+- Toma las fotos en una habitación luminosa sobre una superficie lisa y contrastante para lograr recortes más limpios.
+- Usa fotos individuales en plano horizontal para prendas muy estampadas, bordados delicados o piezas en las que quieras mostrar su estado exacto.

@@ -1,47 +1,49 @@
 # Kleidung zum Kleiderschrank hinzufügen
 
-Bringen Sie Ihre physische Garderobe in Sekunden in DressApp – egal ob Sie ein einzelnes Kleidungsstück, ein getragenes Outfit oder eine ganze Gruppe von Kleidungsstücken direkt im Kleiderschrank fotografieren.
+Fügen Sie Ihre Kleidung in Sekunden zu DressApp hinzu – egal ob Sie ein einzelnes Teil, ein komplettes Outfit, das Sie tragen, oder mehrere Teile zusammen in Ihrem Kleiderschrank fotografieren.
 
 ## Überblick
-Sie können Kleidung hinzufügen, indem Sie Live-Fotos mit Ihrer Kamera aufnehmen, gespeicherte Fotos hochladen, digitale Produktetiketten scannen oder Online-Shopping-Links und Belege importieren. Die KI von DressApp erkennt jedes Teil automatisch, entfernt den Hintergrund und füllt alle Details für Sie aus.
+Sie können Kleidung hinzufügen, indem Sie Fotos mit Ihrer Kamera aufnehmen, gespeicherte Bilder aus Ihrer Galerie hochladen, EU-Produkt-QR-Codes scannen oder Online-Shopping-Links und Kaufbelege importieren. DressApp bereinigt den Hintergrund und ergänzt die Details für Sie.
 
 ## Schritt-für-Schritt-Anleitung
 
-1. **Artikel-hinzufügen-Ansicht öffnen**:
-   - Tippen Sie in der Hauptnavigation auf **Artikel hinzufügen**.
+1. **Bildschirm „Artikel hinzufügen“ öffnen**:
+   - Tippen Sie in der Hauptnavigationsleiste auf **Artikel hinzufügen**.
 
 2. **Fotos aufnehmen oder hochladen**:
-   - Tippen Sie auf **Foto aufnehmen** oder **Fotos hochladen**, um ein oder mehrere Bilder auszuwählen.
-   - DressApp unterstützt drei intelligente Fotomodi:
-     - **Ein einzelnes Kleidungsstück** auf einem Bügel, Tisch oder Bett.
-     - **Ein komplettes Outfit an einer Person**, das DressApp automatisch in separate Karten für Basisschicht, Zwischenschicht, Außenschicht / Shell, Unterteil, Schuhe und Accessoires aufteilt.
-     - **Sammel-Upload von Kleidungsstücken (Manager- & Professional-Tarif oder Free-Tarif mit 15+ KI-Rekonstruktions-Credits)**: Eine revolutionäre Funktion, mit der Sie Ihren physischen Kleiderschrank direkt fotografieren können – mit weniger Fotos digitalisieren Sie Ihren gesamten Schrank im Handumdrehen. Erkannt und rekonstruiert werden:
-       - Kleidung, die im Schrank oder auf Kleiderbügeln hängt
+   - Tippen Sie auf **Foto aufnehmen**, um Ihre Kamera zu verwenden, oder auf **Fotos hochladen**, um ein oder mehrere Bilder von Ihrem Gerät auszuwählen.
+   - DressApp verarbeitet automatisch drei Fotoarten:
+     - **Ein einzelnes Kleidungsstück**, flach auf einem Bett, Tisch oder Kleiderbügel.
+     - **Ein komplettes Outfit an einer Person**, das DressApp in einzelne Karten für jede Schicht (**Basisschicht**, **Zwischenschicht**, **Außenschicht / Shell**), Unterteil, Schuhe und Accessoires aufteilt.
+     - **Mehrfach-Kleiderschrankfotos (Tarife Manager & Professional oder Free-Konten mit 15+ Foto-Credits)**: Fotografieren Sie Kleidung direkt im Schrank, um mit weniger Aufnahmen mehrere Teile auf einmal hinzuzufügen, darunter:
+       - Hängende Kleidung im Schrank oder auf Bügeln
        - Ein Schuhregal
-       - Ein Stapel Hemden oder gefalteter Kleidung
-       - Mehrere zusammenliegende Kleidungsstücke (nicht nur auf dem Bett ausgebreitete Kleidung)
+       - Ein Stapel Hemden oder gefaltete Kleidung
+       - Mehrere zusammengruppierte Artikel
 
-3. **So schalten Sie den Sammel-Upload im Free-Tarif frei (15+ KI-Rekonstruktions-Credits)**:
-   - Der Sammel-Upload (Mass-Pipeline) nutzt für jedes erkannte Teil die Studio-KI-Rekonstruktion **Nano Banana**.
-   - Da ein einziges Sammelfoto viele Kleidungsstücke enthalten und ein kleines Guthaben sofort aufbrauchen kann, benötigen Free-Nutzer **mindestens 15 KI-Rekonstruktions-Credits**, um die Sammel-Pipeline zu nutzen.
-   - Free-Nutzer können auf der **Preisseite** KI-Credit-Pakete (10, 50 oder 100 Credits) erwerben, um 15+ Credits zu erreichen. Hat ein Free-Nutzer weniger als 15 Rekonstruktions-Credits, empfiehlt DressApp, **das Bild zu überspringen, ein KI-Credit-Paket zu kaufen oder den Tarif auf Manager bzw. Professional upzugraden**.
+3. **So schalten Free-Konten Mehrfach-Kleiderschrankfotos frei (15+ Foto-Credits)**:
+   - Mehrfach-Kleiderschrankfotos können bis zu 15 Teile aus einer einzigen Aufnahme verarbeiten und verbrauchen Foto-Credits für jedes Teil.
+   - Free-Konten starten mit **5 einmaligen Bonus-Foto-Credits**, um Foto-Retuschen und Einzelteil-Neuaufnahmen auszuprobieren. Da ein Schrankfoto bis zu 15 Kleidungsstücke enthalten kann, würden 5 Credits mitten im Foto aufgebraucht sein.
+   - Free-Nutzer mit einem positiven Foto-Credit-Guthaben (> 0) können **Foto bearbeiten** jederzeit bei einzelnen Artikeln nutzen.
+   - Kaufen Sie auf der Preisseite ein **Credit-Paket** (10, 50 oder 100 Credits), um Mehrfach-Kleiderschrankfotos freizuschalten, sobald Sie **15 oder mehr Foto-Credits** besitzen, oder upgraden Sie auf **Manager** oder **Professional** (die jeweils 100 monatliche Foto-Credits enthalten).
+   - Wenn ein Free-Konto mit weniger als 15 Foto-Credits ein Mehrfach-Kleiderschrankfoto hochlädt, fordert DressApp Sie auf, **das Bild zu überspringen, ein Credit-Paket zu kaufen oder Ihren Tarif upzugraden**.
 
-4. **Automatische Hintergrundentfernung & Smart-Tagging**:
-   - Die KI entfernt den Hintergrund und erkennt **Kategorie**, **Unterkategorie** (mit Einteilung in **Basisschicht** (Hemden, T-Shirts), **Zwischenschicht** (Pullover, Hoodies, Sweatshirts, Strickjacken, Westen) und **Außenschicht / Shell** (Jacken, Mäntel, Blazer, Regen- & Windjacken)), **Farben**, **Muster**, **Material**, **Saison** und **Anlass**.
-   - Zudem werden über 60 **traditionelle & kulturelle** Kleidungsstücke erkannt.
-   - Kostenlose Konten nutzen das **lokale KI-Modell von DressApp**, während **Manager**- und **Professional**-Abonnenten von unserem schnelleren **Hochleistungs-KI-Modell** profitieren.
+4. **Automatische Hintergrundentfernung & Auto-Tagging**:
+   - DressApp entfernt den Hintergrund jedes Stücks und ergänzt **Kategorie**, **Unterkategorie** (unterscheidet Sweatshirts und Hoodies von T-Shirts), **Farben**, **Muster**, **Material**, **Saison** und **Anlass**.
+   - Außerdem erkennt die App über 60 **traditionelle & kulturelle** Kleidungsstücke aus aller Welt.
+   - Oberteile und Jacken werden in **Basisschicht** (Hemden, T-Shirts), **Zwischenschicht** (Pullover, Hoodies, Sweatshirts, Strickjacken, Westen) und **Außenschicht / Shell** (Jacken, Mäntel, Blazer, Regenjacken) eingeteilt.
 
 5. **Prüfen & Speichern**:
-   - Überprüfen Sie die erkannten Angaben, passen Sie Details nach Wunsch an und tippen Sie auf **Speichern**!
+   - Prüfen Sie die erkannten Details, passen Sie alles nach Wunsch an und tippen Sie auf **Speichern**, um die Artikel in Ihren Kleiderschrank aufzunehmen.
 
-## Sammel-Upload: 5 Einschränkungen & Hinweise
-Das direkte Fotografieren von Kleiderschränken, Schuhregalen oder Kleiderstapeln spart enorm viel Zeit, hat jedoch fünf bekannte Einschränkungen:
-1. **Optimal für Uni-Farben & einfache Muster**: Ideal für einfarbige Teile oder sehr einfache Karo- und Streifenmuster; verdeckte Prints und feine Details können nicht analysiert werden.
-2. **Zustand der Kleidung**: Das rekonstruierte Studiobild spiegelt selten den aktuellen Erhaltungs- oder Abnutzungszustand des Kleidungsstücks wider.
-3. **Übersprungene Teile**: Bei dicht hängenden oder stark überlappenden Kleidungsstücken können einzelne Teile übersprungen werden.
-4. **Halluzinierte Muster & Farben**: Bei teilweise verdeckten Stücken kann die KI gelegentlich Muster oder Farben halluzinieren.
-5. **Verbrauch von Rekonstruktions-Credits**: Jedes rekonstruierte Teil verbraucht Rekonstruktions-Credits.
+## Mehrfach-Kleiderschrankfotos: Wichtige Grenzen
+Das Fotografieren von Bügeln, Schuhregalen oder Stapeln geht schnell, unterliegt jedoch fünf Einschränkungen:
+1. **Am besten für Unifarben & einfache Muster**: Funktioniert gut bei einfarbigen Stücken oder schlichten Karos und Streifen und kann keine verdeckten Drucke oder feinen Details erkennen.
+2. **Zustand des Kleidungsstücks**: Wiederhergestellte Studio-Bilder zeigen selten echte Gebrauchsspuren oder Stoffalterung.
+3. **Übersprungene Artikel**: Dicht gepackte oder überlappende Kleidung kann übersehen werden.
+4. **Geschätzte Details**: Teilweise verdeckte Stücke erhalten möglicherweise geschätzte Farben oder Muster.
+5. **Verbraucht Foto-Credits**: Jedes aus einem Mehrfach-Kleiderschrankfoto wiederhergestellte Teil verbraucht 1 Foto-Credit.
 
 ## Hilfreiche Tipps
-- Fotografieren Sie in einem gut beleuchteten Raum vor einem ruhigen Hintergrund.
-- Nutzen Sie Einzelaufnahmen für Kleidungsstücke mit feinen Mustern oder besonderen Zustandsdetails.
+- Fotografieren Sie in einem hellen Raum auf einem schlichten, kontrastierenden Hintergrund für besonders saubere Ausschnitte.
+- Nutzen Sie einzelne Flat-Lay-Fotos für gemusterte Stücke, feine Stickereien oder Artikel, deren genauen Zustand Sie zeigen möchten.

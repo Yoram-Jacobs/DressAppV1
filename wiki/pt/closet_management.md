@@ -1,17 +1,19 @@
-# Gestão do Guarda-Roupa Digital
+# Gerenciando seu guarda-roupa
 
-O guarda-roupa digital reúne todas as suas roupas, calçado e acessórios num único local fácil de pesquisar e organizar.
+Sua página **Guarda-roupa** é onde você navega, filtra, organiza e edita todas as suas roupas salvas.
 
----
+## Principais recursos
 
-## 1. Navegação e Filtros
-- **Filtros por categoria**: Alterne facilmente entre camisolas, calças, vestidos, casacos, calçado e acessórios.
-- **Filtros por cor e estação**: Encontre rapidamente as peças ideais para a estação atual ou da cor que procura.
-- **Pesquisa inteligente em linguagem natural**: Escreva o que procura na barra de pesquisa (ex.: *"blazer elegante para noite"* ou *"ténis brancos confortáveis"*) e o sistema encontrará as peças mais adequadas.
+1. **Navegar, buscar e filtrar**:
+   - Veja todas as suas partes de cima, calças, vestidos, casacos, calçados e acessórios em uma única grade.
+   - Filtre por categoria, cor, estação ou ocasião, ou busque com palavras comuns (por exemplo, *"suéter quentinho de inverno"* ou *"vestido para convidada de casamento no verão"*).
 
----
+2. **Selecionar várias peças**:
+   - Ative o modo de seleção para escolher várias peças de uma vez para agrupar ou remover roupas que você não usa mais.
 
-## 2. Edição de Peças e Conjuntos
-- Toque em qualquer peça para abrir os **Detalhes da Peça**.
-- Pode editar o nome, marca, preço, local de arrumação ou marcar se a peça está para lavar.
-- Agrupe várias peças como um **conjunto ou fato** para que o stylist as combine em conjunto.
+3. **Conjuntos combinados e peças similares**:
+   - **Conjuntos combinados**: Vincule peças que pertencem ao mesmo conjunto (como um terno de duas peças ou um conjunto esportivo combinado) para que seu Estilista as sugira juntas.
+   - **Grupos de peças similares**: Empilhe peças semelhantes (como camisetas básicas em cores diferentes) sob um único cartão para manter seu guarda-roupa organizado.
+
+4. **Editar detalhes da peça**:
+   - Toque em qualquer peça para abrir os detalhes e atualizar categoria, cores, tecido, estação, marca, tamanho ou preço de compra, ou para retocar a foto.

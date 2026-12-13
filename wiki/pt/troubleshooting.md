@@ -1,14 +1,34 @@
-# Solução de Problemas e Limitações
+# Solução de problemas e correções rápidas
 
-## 1. Upload de Conjunto de Peças Bloqueado no Plano Grátis
-- **Causa:** O upload de conjunto de peças (pipeline `mass` — roupas penduradas no armário ou em cabides, sapateiras, pilhas de camisas) utiliza o Nano Banana. Uma única foto pode consumir toda a franquia de reconstrução de um usuário Grátis; por isso, é proibido para usuários do plano Grátis.
-- **Solução:** Clique em **Pular Imagem** e envie as peças individualmente (o recorte de peça única não consome créditos de reconstrução) ou **Faça Upgrade do Plano** para Manager ou Professional.
+Aqui estão soluções simples para as dúvidas mais comuns no DressApp:
 
-## 2. Limitações do Upload de Conjunto de Peças
-- **Estampas ocultas e detalhes finos:** Funciona muito bem para cores sólidas e padrões xadrez ou listrados simples, mas não analisa estampas ocultas e detalhes finos.
-- **Estado atual da peça:** A imagem reconstruída raramente reflete o estado físico atual da roupa.
-- **Peças ignoradas e alucinações:** Algumas peças sobrepostas podem ser puladas e a IA pode alucinar padrões ou cores. Para peças detalhadas, tire fotos individuais.
+## 1. Meu guarda-roupa está cheio e não consigo adicionar mais roupas!
+- **Por que acontece**: Contas Gratuitas começam com 100 vagas para peças (e se expandem até 150 vagas por meio de convites para amigos).
+- **Solução simples**: Compartilhe seu link pessoal de convite na página de **Perfil** para ganhar **+10 vagas grátis** por cada amigo que se cadastrar, ou faça upgrade para **Manager** ou **Professional** para ter espaço ilimitado no guarda-roupa.
 
-## 3. Rebaixamento de Plano e Limite dos Últimos 50 Itens
-- **Causa:** Ao rebaixar de Manager (200 espaços) ou Professional (300 espaços) para o plano Grátis (100 espaços), você perde os espaços extras do armário.
-- **Resultado:** Apenas os **últimos 50 itens adicionados** permanecerão no seu guarda-roupa, e as peças mais antigas serão excluídas permanentemente. Leia atentamente o aviso antes de confirmar.
+## 2. Por que minha foto de guarda-roupa com várias peças (cabides, sapateira ou pilha) foi bloqueada no plano Gratuito?
+- **Por que acontece**: Fotos de guarda-roupa com várias peças podem separar e restaurar até 15 peças em uma só imagem, usando 1 crédito de foto por peça. Contas Gratuitas começam com **5 créditos de foto bônus únicos**, que acabariam no meio de uma arara ou pilha inteira.
+- **Solução simples**:
+  - Toque em **Pular imagem** e fotografe as peças uma por vez ou como um look vestido.
+  - Ou compre um **pacote de créditos** na página **Preços** para ter **15 ou mais créditos de foto**, o que desbloqueia na hora as fotos de guarda-roupa com várias peças.
+  - Ou faça upgrade para **Manager** ou **Professional** para ter 100 créditos de foto mensais e escaneamento múltiplo completo.
+
+## 3. Por que uma foto de guarda-roupa com várias peças pulou um item ou mudou uma estampa ou cor?
+- **Por que acontece**: Fotos de guarda-roupa com várias peças foram feitas para agilidade e têm cinco limites conhecidos:
+  1. Funcionam melhor em cores lisas ou listras e xadrez simples; não conseguem ler estampas minúsculas nem detalhes muito finos.
+  2. Imagens restauradas raramente mostram marcas reais de uso ou desgaste do tecido.
+  3. Peças sobrepostas ou muito apertadas podem ser puladas.
+  4. Peças parcialmente escondidas podem receber cores ou estampas estimadas.
+  5. Consomem 1 crédito de foto por peça restaurada.
+- **Solução simples**: Para estampas detalhadas ou peças em que o estado exato importa, tire uma foto individual em superfície plana.
+
+## 4. O que acontece com minhas roupas se eu voltar do Manager ou Professional para o Gratuito?
+- **Por que acontece**: O plano Gratuito tem limite base de 100 peças. Quando usuários do Manager ou Professional voltam para o Gratuito, as vagas extras são removidas, **mantendo apenas as últimas 100 peças adicionadas**.
+- **O que esperar**: O DressApp avisa primeiro e pede sua confirmação antes de excluir as peças mais antigas.
+
+## 5. Minha câmera ou microfone não está funcionando!
+- **Por que acontece**: Seu navegador ou celular precisa de permissão para usar a câmera ou o microfone.
+- **Solução simples**: Abra as configurações do site no navegador ou no aparelho, permita o acesso à Câmera e ao Microfone para o DressApp e atualize a página.
+
+## 6. O que acontece se o serviço de estilo estiver temporariamente ocupado ou indisponível?
+- O DressApp recorre automaticamente ao rodízio salvo do seu guarda-roupa para que você continue navegando e planejando looks sem perder seu progresso.
