@@ -60,7 +60,7 @@ export function resolveBootAtlasSpec(layout) {
   const box = pickBootHeroBox(layout);
   const toeUp = Boolean(box.toeUp !== undefined ? box.toeUp : layout?.toeUp);
   const overhead = Boolean((box.isOverheadTopDown || layout?.hasOverheadCavity) && Number.isFinite(box.laceFrontFrac));
-  const pToe = 0.02;
+  const pToe = 0.09;
   const pLace = overhead ? clamp(1 - box.laceFrontFrac, 0.18, 0.40) : 0.30;
   const pTop = overhead
     ? clamp(
@@ -288,8 +288,46 @@ export function synthesizeBootSurfaceAtlas({
   const atlasW = 1024;
   const atlasH = 1024;
   const data = new Uint8ClampedArray(atlasW * atlasH * 4);
-  const { pToe, pTop, thetaPanel } = spec;
+  const { pToe, pLace, pThroat, pTop, thetaPanel } = spec;
   const xSign = toeUp ? -1 : 1;
+  const leatherLum = 0.2126 * leatherRGB[0] + 0.7152 * leatherRGB[1] + 0.0722 * leatherRGB[2];
+
+  const sampleCenterRowLum = (p) => {
+    const { vUV, center, half } = rowGeometry(p);
+    let sum = 0;
+    let cnt = 0;
+    for (let k = -2; k <= 2; k++) {
+      const s = samplePhotoBilinear(rgbaData, width, height, center + (k / 2) * 0.18 * half, vUV);
+      if (s.valid) {
+        sum += 0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b;
+        cnt++;
+      }
+    }
+    return cnt > 0 ? sum / cnt : null;
+  };
+
+  // Trim any remaining outsole rim at the toe tip and stop before the dark collar cavity at the top.
+  let effectivePToe = pToe;
+  const toeScanMax = Math.min(0.16, pLace - 0.04);
+  for (let p = pToe; p <= toeScanMax; p += 0.015) {
+    const rLum = sampleCenterRowLum(p);
+    if (rLum !== null && Math.abs(rLum - leatherLum) > 34) {
+      effectivePToe = Math.min(toeScanMax, p + 0.02);
+    } else if (rLum !== null) {
+      break;
+    }
+  }
+
+  let effectivePTop = pTop;
+  if (leatherLum > 60) {
+    for (let p = pLace + 0.04; p <= pTop; p += 0.02) {
+      const rLum = sampleCenterRowLum(p);
+      if (rLum !== null && rLum < Math.min(48, leatherLum * 0.48)) {
+        effectivePTop = Math.max(pLace + 0.12, p - 0.02);
+        break;
+      }
+    }
+  }
 
   for (let ty = 0; ty < atlasH; ty++) {
     const v = 1 - (ty + 0.5) / atlasH;
@@ -312,14 +350,19 @@ export function synthesizeBootSurfaceAtlas({
       let outG = lg;
       let outB = lb;
 
-      if (absTheta < thetaPanel) {
+      if (absTheta < thetaPanel && p >= effectivePToe && p <= effectivePTop) {
         const uPhoto = center + half * 0.96 * Math.sin(theta) * xSign;
         const sample = samplePhotoBilinear(rgbaData, width, height, uPhoto, vUV);
         if (sample.valid) {
-          const w = 1 - smoothstep(0.72 * thetaPanel, thetaPanel, absTheta);
-          outR = lerp(lr, sample.r, w);
-          outG = lerp(lg, sample.g, w);
-          outB = lerp(lb, sample.b, w);
+          const sampleLum = 0.2126 * sample.r + 0.7152 * sample.g + 0.0722 * sample.b;
+          const isOutsoleBleed = p < Math.min(0.14, pLace - 0.02) && Math.abs(sampleLum - leatherLum) > 38;
+          const isCavityBleed = leatherLum > 60 && p > pThroat && sampleLum < Math.min(44, leatherLum * 0.44);
+          if (!isOutsoleBleed && !isCavityBleed) {
+            const w = 1 - smoothstep(0.72 * thetaPanel, thetaPanel, absTheta);
+            outR = lerp(lr, sample.r, w);
+            outG = lerp(lg, sample.g, w);
+            outB = lerp(lb, sample.b, w);
+          }
         }
       }
 

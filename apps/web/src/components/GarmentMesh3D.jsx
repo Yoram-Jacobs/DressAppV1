@@ -5670,12 +5670,12 @@ export function synthesizeShoeSurfaceBuffers({
             break;
           }
         }
-      } else if (mudLum > 140 && tipLum < mudLum - 35) {
-        // Dark rubber outsole bumper/shadow outside light/medium-grey toe (e.g. Lotto & 4cdc)
+      } else if (mudLum > 65 && tipLum < mudLum - 26) {
+        // Dark rubber outsole bumper/shadow outside light/medium/gray/tan toe
         for (let step = 1; step <= 16; step++) {
           const sf = 1 - step * 0.0045;
-          if (sampleBandLum(sf - 0.004, sf) >= mudLum - 22) {
-            toeTrimFrac = clampVal(1 - sf + 0.018, 0.032, 0.082);
+          if (sampleBandLum(sf - 0.004, sf) >= mudLum - 18) {
+            toeTrimFrac = clampVal(1 - sf + 0.018, 0.032, 0.088);
             break;
           }
         }
@@ -5684,7 +5684,7 @@ export function synthesizeShoeSurfaceBuffers({
       const heelCounterLum = sampleBandLum(0.045, 0.088);
       if (heelCounterLum < 118 && heelTipLum > heelCounterLum + 48 && heelTipLum > 160) {
         heelTrimFrac = 0.032;
-      } else if (heelCounterLum > 170 && heelTipLum < heelCounterLum - 40) {
+      } else if (heelCounterLum > 65 && heelTipLum < heelCounterLum - 26) {
         heelTrimFrac = 0.030;
       }
     }
@@ -10361,7 +10361,7 @@ export function GarmentMeshCore({
     if (rawSlot !== 'shoes' || !shoeLayout || shoeLayout.mode === 'side') return null;
     const kind = footwearSpec?.kind || 'sneaker';
     if (!cleanCropImgData && !cropCanvas) return null;
-    if (kind === 'boot' || kind === 'ankle_boot') {
+    if (kind === 'boot' || kind === 'ankle_boot' || kind === 'flat' || kind === 'heel') {
       try {
         return buildBootSurfaceTextures({
           imgData: cleanCropImgData,

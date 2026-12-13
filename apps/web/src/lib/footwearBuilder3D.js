@@ -2287,6 +2287,7 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
     tongueStartZ: ankleZ,
   };
 
+  const bootAtlas = layout?.hasBootAtlas ? resolveBootAtlasSpec(layout) : null;
   const evalUpperUV = (x, y, z, archU = null, wallElev = 1) =>
     shoeUVAnatomical(side, x, y, z, frame, layout, {
       archU,
@@ -2398,6 +2399,15 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
   const vampCutCenterZ = ballZ - 0.004;
   const vampWingBackZ = ballZ - 0.044;
   const vampEndZ = isPeepToe ? zEnd - 0.014 : zEnd;
+  const vampApexZ = vampEndZ + capExtToe;
+  const courtPFromZ = (z) =>
+    bootAtlas
+      ? lerp(
+          bootAtlas.pToe,
+          bootAtlas.pLace,
+          clamp((vampApexZ - z) / Math.max(1e-4, vampApexZ - vampWingBackZ), 0, 1)
+        )
+      : 0;
   const vampDorsalMaxY = Math.max(0.036, stations[Math.round(nSlices * 0.68)]?.rawTop || 0.038) + 0.004;
   const toeTipTopY = Math.max(yWelt + 0.024, (stations[nSlices]?.rawTop || 0.025) + 0.004);
   const nVampZ = 14;
@@ -2419,7 +2429,9 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
     const yFrac = Math.pow(sinT, 0.74);
     const x = st.cx + xFrac * hw;
     const y = soleTopY + yFrac * Math.max(0.012, dorsalCrownY - soleTopY);
-    const [u, v] = evalUpperUV(x, y, z, uParam, yFrac);
+    const [u, v] = bootAtlas
+      ? bootAtlasUV((uParam - 0.5) * Math.PI, courtPFromZ(z), bootAtlas)
+      : evalUpperUV(x, y, z, uParam, yFrac);
     return { x, y, z, hw, soleTopY, cx: st.cx, xFrac, yFrac, u, v };
   };
 
@@ -2463,7 +2475,10 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const yApex = toeShape === 'pointed' ? vFrontSoleTop + 0.005 : vFrontSoleTop + 0.002;
         const y = lerp(yApex, yRing, rScale);
         const z = lerp(vampEndZ, vFrontApexZ, zBlend);
-        const [u, v] = evalUpperUV(x, y, z, lerp(uParam, 0.5, tCap * 0.6), yFrac * rScale);
+        const archU = lerp(uParam, 0.5, tCap * 0.6);
+        const [u, v] = bootAtlas
+          ? bootAtlasUV((archU - 0.5) * Math.PI, courtPFromZ(z), bootAtlas)
+          : evalUpperUV(x, y, z, archU, yFrac * rScale);
         return { x, y, z, u, v };
       },
       false
@@ -2541,7 +2556,9 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const x = lerp(arc.cx, arc.xWelt, collarScaleX) + (arc.sideDir * bulgeOut * (1 - arc.rearBlend * 0.65));
         const y = lerp(arc.yWeltTop, arc.rimY, vT);
         const z = arc.zWelt + achillesPullZ - Math.max(0, arc.rearBlend) * Math.sin(vT * Math.PI) * 0.0030;
-        const [u, v] = evalUpperUV(x, y, z, clamp(0.5 + sSigned * 0.5, 0, 1), vT);
+        const [u, v] = bootAtlas
+          ? bootAtlasUV(lerp(Math.PI * 0.5, Math.PI, 1 - Math.abs(sSigned)), lerp(bootAtlas.pToe, bootAtlas.pLace, vT * 0.4), bootAtlas)
+          : evalUpperUV(x, y, z, clamp(0.5 + sSigned * 0.5, 0, 1), vT);
         return { x, y, z, u, v };
       },
       false
@@ -2586,7 +2603,9 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const zPull = -lerp(0.002, 0.004, vT) * Math.max(0, arc.rearBlend);
         const x = lerp(arc.cx, arc.xWelt, collarScaleX);
         const z = arc.zWelt + zPull - Math.max(0, arc.rearBlend) * 0.002;
-        const [u, v] = evalUpperUV(x, strapCenterY, z, (sSigned + 1) * 0.5, 0.6);
+        const [u, v] = bootAtlas
+          ? bootAtlasUV(lerp(Math.PI * 0.5, Math.PI, 1 - Math.abs(sSigned)), lerp(bootAtlas.pToe, bootAtlas.pLace, 0.35), bootAtlas)
+          : evalUpperUV(x, strapCenterY, z, (sSigned + 1) * 0.5, 0.6);
         return { x, y: strapCenterY, z, u, v };
       },
       false
@@ -2631,7 +2650,9 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const yFrac = Math.pow(sinT, 0.78);
         const x = st.cx + xFrac * hw;
         const y = sTop + yFrac * Math.max(0.014, archPeak - sTop);
-        const [u, v] = evalUpperUV(x, y, zCenter + zOff, c / 16, yFrac);
+        const [u, v] = bootAtlas
+          ? bootAtlasUV(Math.PI * 0.75, lerp(bootAtlas.pToe, bootAtlas.pLace, 0.35), bootAtlas)
+          : evalUpperUV(x, y, zCenter + zOff, c / 16, yFrac);
         return { x, y, z: zCenter + zOff, u, v };
       },
       false
@@ -2671,7 +2692,9 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const y = yLoop + lerp(-halfW, halfW, ry / 2);
         const x = spCx + side * rxLoop * Math.sin(th);
         const z = (sp.cz || ankleZ) + rzLoop * Math.cos(th);
-        const [u, v] = evalUpperUV(x, y, z, c / nLoop, 0.85);
+        const [u, v] = bootAtlas
+          ? bootAtlasUV(Math.PI * 0.75, lerp(bootAtlas.pToe, bootAtlas.pLace, 0.35), bootAtlas)
+          : evalUpperUV(x, y, z, c / nLoop, 0.85);
         return { x, y, z, u, v };
       },
       side > 0

@@ -214,4 +214,117 @@ describe('bootSurfaceAtlas', () => {
     const uv = geo.getAttribute('uv');
     expect(uv.count).toBeGreaterThan(0);
   });
+
+  it('suppresses black outsole toe rim (dog-nose) and dark collar cavity on the front panel', () => {
+    const spec = resolveBootAtlasSpec(baseLayout);
+    const width = 200;
+    const height = 300;
+    const { u0, u1, v0, v1 } = spec.box;
+    const centerU = (u0 + u1) * 0.5;
+    const stripeHalfW = (u1 - u0) * 0.5 * 0.30;
+    const buf = new Uint8ClampedArray(width * height * 4);
+
+    for (let y = 0; y < height; y++) {
+      const v = 1 - (y + 0.5) / height;
+      const p = (v - v0) / Math.max(1e-4, v1 - v0);
+      const stripeVal = Math.floor(y / 4) % 2 === 0 ? 30 : 220;
+      for (let x = 0; x < width; x++) {
+        const u = (x + 0.5) / width;
+        const o = (y * width + x) * 4;
+        if (u >= u0 && u <= u1 && v >= v0 && v <= v1) {
+          const inCenter = Math.abs(u - centerU) <= stripeHalfW;
+          let lum = 128;
+          if (p <= 0.08) {
+            lum = 18; // black outsole rim at toe tip
+          } else if (p >= 0.56 && inCenter) {
+            lum = 20; // dark collar cavity at top
+          } else if (p >= spec.pLace && p <= 0.52 && inCenter) {
+            lum = stripeVal; // real laces
+          }
+          buf[o] = lum;
+          buf[o + 1] = lum;
+          buf[o + 2] = lum;
+          buf[o + 3] = 255;
+        }
+      }
+    }
+
+    const result = synthesizeBootSurfaceAtlas({
+      rgbaData: buf,
+      width,
+      height,
+      shoeLayout: { ...baseLayout, soleColor: '#121212' },
+    });
+    expect(result).not.toBeNull();
+
+    const { data, width: aw, height: ah } = result;
+    const toePanelLums = [];
+    const topPanelLums = [];
+    const laceColLums = [];
+    const txMid = Math.floor(aw * 0.5);
+
+    for (let ty = 0; ty < ah; ty++) {
+      const v = 1 - (ty + 0.5) / ah;
+      const p = spec.pToe + ((v - 0.03) / 0.94) * (spec.pTop - spec.pToe);
+      for (let tx = 0; tx < aw; tx++) {
+        const u = (tx + 0.5) / aw;
+        if (u >= 0.40 && u <= 0.60) {
+          const o = (ty * aw + tx) * 4;
+          const lum = 0.2126 * data[o] + 0.7152 * data[o + 1] + 0.0722 * data[o + 2];
+          if (v >= 0.03 && v <= 0.10) toePanelLums.push(lum);
+          if (v >= 0.85 && v <= 0.97) topPanelLums.push(lum);
+        }
+      }
+      if (p >= spec.pLace + 0.02 && p <= 0.50) {
+        const o = (ty * aw + txMid) * 4;
+        laceColLums.push(0.2126 * data[o] + 0.7152 * data[o + 1] + 0.0722 * data[o + 2]);
+      }
+    }
+
+    const toeStats = computeStats(toePanelLums);
+    expect(toeStats.mean).toBeGreaterThanOrEqual(116);
+    expect(toeStats.mean).toBeLessThanOrEqual(140);
+    expect(toeStats.std).toBeLessThan(6);
+
+    const topStats = computeStats(topPanelLums);
+    expect(topStats.mean).toBeGreaterThanOrEqual(116);
+    expect(topStats.mean).toBeLessThanOrEqual(140);
+
+    const laceStats = computeStats(laceColLums);
+    expect(laceStats.std).toBeGreaterThan(30);
+  });
+
+  it('routes flat and heel court shoes through bootAtlasUV without wrapping front panel to back', () => {
+    for (const kind of ['flat', 'heel']) {
+      const geo = createRealisticFootwearGeometry({
+        spec: { kind, heelHeight: kind === 'heel' ? 0.06 : 0 },
+        layout: { ...baseLayout, hasBootAtlas: true },
+      });
+      expect(geo).toBeTruthy();
+      const pos = geo.getAttribute('position');
+      const uv = geo.getAttribute('uv');
+      const idx = geo.getIndex();
+      for (let i = 0; i < uv.count; i++) {
+        expect(Number.isFinite(uv.getX(i))).toBe(true);
+        expect(Number.isFinite(uv.getY(i))).toBe(true);
+        expect(uv.getX(i)).toBeGreaterThanOrEqual(0);
+        expect(uv.getX(i)).toBeLessThanOrEqual(1);
+        expect(uv.getY(i)).toBeGreaterThanOrEqual(0);
+        expect(uv.getY(i)).toBeLessThanOrEqual(1);
+      }
+      const group0List = geo.groups.filter((g) => g.materialIndex === 0);
+      const group0Verts = new Set();
+      for (const g of group0List) {
+        for (let k = g.start; k < g.start + g.count; k++) {
+          group0Verts.add(idx.getX(k));
+        }
+      }
+      const ankleZ = getFootAnatomy(false).ankleZ;
+      for (const vi of group0Verts) {
+        if (pos.getZ(vi) < ankleZ) {
+          expect(Math.abs(uv.getX(vi) - 0.5)).toBeGreaterThan(0.0987);
+        }
+      }
+    }
+  });
 });
