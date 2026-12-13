@@ -6110,10 +6110,6 @@
     "loading": "3Dスタジオを準備しています…",
     "side_view": "側面",
     "back_view": "背面",
-    "mesh_tailored": "3Dテーラード",
-    "mesh_photo": "フォトフィット",
-    "mesh_mode_tailored_active": "3Dテーラード有効 — クリックでフォトフィットに切替",
-    "mesh_mode_photo_active": "フォトフィット有効 — クリックで3Dテーラードに切替",
     "hood_on": "フード着用",
     "hood_off": "フード外す",
     "restoring_context": "3Dスタジオを復元中…"

@@ -1216,7 +1216,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(getTemplateGlbUrl('skirt_pencil', false)).toBeNull();
   });
 
-  test('Suit blazers and untucked T-shirts resolve proper anatomical hem lengths, and Photo Fit mode toggles cleanly without crashing', () => {
+  test('Suit blazers and untucked T-shirts resolve proper anatomical hem lengths, and multi-item per-ID layer toggling works cleanly', () => {
     const { resolveShellFit } = require('@/components/GarmentMesh3D');
 
     // Charcoal suit blazer with portrait cutout aspect (0.83) stays at tailored hip length (~0.89m), NOT knee-length coat (0.52m)
@@ -1237,7 +1237,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     });
     expect(untuckedTeeMale.yBottom).toBeCloseTo(0.96, 2);
 
-    // Toggle between 3D Tailored and Photo Fit without throwing ReferenceError, and test multi-item per-ID layer toggling
+    // Verify Photo Fit / 3D Tailored switcher is removed and test multi-item per-ID layer toggling
     const multiTopItems = {
       inner_top: {
         id: 'top-base-1',
@@ -1269,12 +1269,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
       />
     );
 
-    const meshModeBtn = screen.getByTestId('toggle-mesh-mode-btn');
-    expect(screen.getByText('3D Tailored')).toBeInTheDocument();
-    fireEvent.click(meshModeBtn);
-    expect(screen.getByText('Photo Fit')).toBeInTheDocument();
-    fireEvent.click(meshModeBtn);
-    expect(screen.getByText('3D Tailored')).toBeInTheDocument();
+    expect(screen.queryByTestId('toggle-mesh-mode-btn')).not.toBeInTheDocument();
 
     // Onboarding shoe uses full _cutout.png in 3D rack/mesh
     const bootImg = screen.getByAltText('Brown Chelsea Boots');
@@ -1288,7 +1283,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(screen.getAllByTitle('Show item').length).toBe(1);
   });
 
-  test('Parametric top & blazer geometries are bilateral and wrist-trimmed, template GLBs are deleted, and locales include mesh mode & watch keys', () => {
+  test('Parametric top & blazer geometries are bilateral and wrist-trimmed, template GLBs are deleted, and locales include hood & watch keys', () => {
     const fs = require('fs');
     const path = require('path');
     const { createRealisticTopGeometry } = require('@/lib/garmentBuilder3D');
@@ -1312,11 +1307,11 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(maleBlazer.boundingBox.max.x).toBeLessThanOrEqual(0.47);
     expect(maleBlazer.boundingBox.min.x).toBeGreaterThanOrEqual(-0.47);
 
-    // Locale files all contain mesh_tailored, mesh_photo, and taxonomy.categories.watch
+    // Locale files include hood & watch keys and no longer include removed mesh_tailored/mesh_photo keys
     const heLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../locales/he.json'), 'utf8'));
     const enLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../locales/en.json'), 'utf8'));
-    expect(heLocale.dressing_room_3d.mesh_tailored).toBeTruthy();
-    expect(heLocale.dressing_room_3d.mesh_photo).toBeTruthy();
+    expect(heLocale.dressing_room_3d.mesh_tailored).toBeUndefined();
+    expect(heLocale.dressing_room_3d.mesh_photo).toBeUndefined();
     expect(heLocale.dressing_room_3d.hood_on).toBe('כובע חבוש');
     expect(heLocale.dressing_room_3d.hood_off).toBe('כובע מקופל');
     expect(enLocale.dressing_room_3d.hood_on).toBe('Hood On');

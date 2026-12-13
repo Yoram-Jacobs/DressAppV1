@@ -70,7 +70,7 @@ function mapClosetCategoryToSlot(item) {
  *  - Floating top-left 360° interaction & drag hint pill
  *  - Floating top-right collapsible Outfit Layers drawer (thumbnails, slot names, eye toggles)
  *  - Floating bottom pill toolbar: Full Body, Upper Body, Lower Body, Side view, Back view,
- *    3D Tailored / Photo Fit, Garment Only / Show Avatar, 360° Rotate turnaround, and Reset View
+ *    Garment Only / Show Avatar, 360° Rotate turnaround, and Reset View
  *  - Floating collapsible Wardrobe Rack & Body Morphs panel (preserving all data-testid attributes)
  */
 export function DressingRoomView({
@@ -104,7 +104,6 @@ export function DressingRoomView({
 
   const [slotFilter, setSlotFilter] = useState('all');
   const [autoRotate, setAutoRotate] = useState(false);
-  const [meshMode, setMeshMode] = useState('photo');
   const [showAvatar, setShowAvatar] = useState(true);
   const [showLayersDrawer, setShowLayersDrawer] = useState(true);
   const [showControlDrawer, setShowControlDrawer] = useState(true);
@@ -799,34 +798,6 @@ export function DressingRoomView({
           >
             <RotateCw className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden sm:inline">{t('dressing_room_3d.back_view', { defaultValue: 'Back view' })}</span>
-          </Button>
-
-          <div className="h-4 w-px bg-[#E5DFD5] mx-1 shrink-0" />
-
-          {/* Toggle Photo Cutout vs 3D Tailored Mesh */}
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={() => setMeshMode((prev) => (prev === 'photo' ? 'tailored' : 'photo'))}
-            data-testid="toggle-mesh-mode-btn"
-            className={`text-xs font-semibold rounded-xl px-2.5 sm:px-3 py-1.5 h-8 flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-all ${
-              meshMode === 'tailored'
-                ? 'bg-amber-700 hover:bg-amber-800 text-white shadow-md'
-                : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md'
-            }`}
-            title={
-              meshMode === 'tailored'
-                ? '3D Tailored Active. Click for Photo Cutout.'
-                : 'Photo Cutout Active. Click for 3D Tailored.'
-            }
-          >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden sm:inline">
-              {meshMode === 'tailored'
-                ? t('dressing_room_3d.mesh_tailored', { defaultValue: '3D Tailored' })
-                : t('dressing_room_3d.mesh_photo', { defaultValue: 'Photo Fit' })}
-            </span>
           </Button>
 
           <div className="h-4 w-px bg-[#E5DFD5] mx-1 shrink-0" />

@@ -84,13 +84,11 @@ function checkTuckableTop(rawSlot, garmentText) {
 }
 import {
   analyzeGarmentFit,
-  buildSilhouetteShell,
   chooseGridResolution,
   resampleAlphaMask,
   extractRowRuns,
   classifyGroupView,
   resolveGroupViews,
-  extractSideProfile,
   synthesizeBackFabricData,
   resolveBottomLength,
 } from '@/lib/garmentSilhouette';
@@ -7730,7 +7728,6 @@ const DEFAULT_GARMENT_TEXTURE_STATE = {
   collarTexture: null,
   hoodTexture: null,
   backSource: null,
-  sideProfile: null,
   sideShoeImgData: null,
   sideShoeLayout: null,
   backShoeImgData: null,
@@ -7763,7 +7760,6 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         headwearAtlasTexture: null,
         multiViewBeltStrapTexture: null,
         backSource: 'front-aligned',
-        sideProfile: null,
         ready: true,
       };
     }
@@ -7795,7 +7791,6 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
         multiViewBeltStrapTexture: null,
         backTexture: null,
         backSource: null,
-        sideProfile: null,
         sideShoeImgData: null,
         sideShoeLayout: null,
         backShoeImgData: null,
@@ -7817,14 +7812,12 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
           multiViewBeltStrapTexture: null,
           backTexture: res.backTexture || null,
           backSource: 'front-aligned',
-          sideProfile: null,
           ready: true,
         });
 
         // ── Item group: inspect all additional POV images (back, leftSide, rightSide, top) ──
         if (!res.canvas || !res.shellMask) return;
         let backCanvas = null;
-        let sideProfile = null;
         let sideShoeImgData = null;
         let sideShoeLayout = null;
         let backShoeImgData = null;
@@ -7883,16 +7876,12 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
           if (resolvedViews.back?.other) {
             backCanvas = resolvedViews.back.other.fillCanvas || resolvedViews.back.other.canvas;
           }
-          const sideForDepth = resolvedViews.leftSide?.other || resolvedViews.rightSide?.other;
-          if (sideForDepth?.shellMask) {
-            sideProfile = extractSideProfile(sideForDepth.shellMask, sideForDepth.aspect, res.aspect);
-          }
         }
 
         const hasMultiNonShoeViews = Boolean(
           resolvedViews.back || resolvedViews.leftSide || resolvedViews.rightSide || resolvedViews.top
         );
-        if (!hasMultiNonShoeViews && !backCanvas && !sideProfile && !sideShoeImgData && !backShoeImgData) return;
+        if (!hasMultiNonShoeViews && !backCanvas && !sideShoeImgData && !backShoeImgData) return;
 
         const multiViewTex = (synthSlot !== 'shoes' && hasMultiNonShoeViews)
           ? buildMultiViewGarmentTextures({
@@ -7927,7 +7916,6 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
               fabricTileTexture: multiViewTex?.sideTileTexture || prev.fabricTileTexture,
               backTexture: nextBackTexture || prev.backTexture,
               backSource: (backCanvas || multiViewTex?.usedRealBackPhoto) ? 'photo' : prev.backSource,
-              sideProfile: sideProfile || prev.sideProfile,
               sideShoeImgData: sideShoeImgData || prev.sideShoeImgData,
               sideShoeLayout: sideShoeLayout || prev.sideShoeLayout,
               backShoeImgData: backShoeImgData || prev.backShoeImgData,
@@ -7956,7 +7944,6 @@ function useGarmentTexture(url, extraUrls = [], patterned = false, backSynthOpti
               topUvLayout: null,
               backTexture: null,
               backSource: null,
-              sideProfile: null,
               ready: true,
               bounds: { uMin: 0, uMax: 1, vMin: 0, vMax: 1, hasSleeves: true },
             });
@@ -10246,7 +10233,6 @@ export function GarmentMeshCore({
   footPose = null,
   showAvatar = true,
   standaloneMode = false,
-  bypassSilhouette = false,
   morphField = null,
   extraLayerOffset = 0,
   renderOrderOffset = 0,
@@ -10300,7 +10286,6 @@ export function GarmentMeshCore({
     collarTexture = null,
     hoodTexture = null,
     backSource = null,
-    sideProfile = null,
     ready: textureReady = false,
   } = useGarmentTexture(garment?.url, garment?.extraViews, isPatterned, backSynthProfile, garment?.extraViewMeta);
 
@@ -10747,67 +10732,6 @@ export function GarmentMeshCore({
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
   }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect, garment, isOverCoat, hasOverCoat]);
 
-  // ── Silhouette shell: the garment keeps its own photographed outline ──
-  const shell = useMemo(() => {
-    if (!visible || !shellFit || !shellMask || bypassSilhouette) return null;
-    try {
-      const rxShift = Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0;
-      const coatDelta = LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear;
-      const shellExtraOffset = isOverCoat ? Math.max(0, rxShift - coatDelta) : rxShift;
-      const built = buildSilhouetteShell({
-        fitProfile,
-        runsByRow: shellMask.runsByRow,
-        mask: shellMask.mask,
-        nx: shellMask.nx,
-        ny: shellMask.ny,
-        aspect,
-        slot: rawSlot,
-        isMale,
-        isSkirt: shellFit.isSkirt,
-        isStrapless: Boolean(shellFit.isStrapless),
-        isWideOrLoose: Boolean(shellFit.isWideOrLoose),
-        isStandalone,
-        yTop: shellFit.yTop,
-        yBottom: shellFit.yBottom,
-        layerOffset: (shellFit.layerOffset || 0) + shellExtraOffset,
-        fabricThickness: shellFit.fabricThickness,
-        poseSleeves: false,
-        hasOuterwear: rawSlot === 'outerwear' ? Boolean(hasSleevedOverCoat) : hasOuterwear,
-        sideProfile,
-        getTorsoSlice,
-        getLegSlice,
-      });
-      return built.ok ? built : null;
-    } catch (err) {
-      console.warn('Silhouette shell unavailable, using procedural fallback:', err);
-      return null;
-    }
-  }, [visible, shellFit, fitProfile, shellMask, aspect, rawSlot, isMale, isStandalone, hasOuterwear, sideProfile, bypassSilhouette, extraLayerOffset, isOverCoat, hasSleevedOverCoat]);
-  const shellGeos = useMemo(() => {
-    if (!shell) return null;
-    if (isStandalone) {
-      return { front: shell.front, back: shell.back };
-    }
-    const minClearance = Number.isFinite(shellFit?.fabricThickness)
-      ? shellFit.fabricThickness
-      : (rawSlot === 'bottom' ? 0.0018 : 0.0020);
-    const isTopOrOuter = ['top', 'outerwear'].includes(rawSlot);
-    const isDressWithSleeves = rawSlot === 'dress' && (Boolean(baseGeometry?.userData?.hasSleeves) || autoHasSleeves);
-    const includeArmsInShell = (isTopOrOuter && autoHasSleeves) || isDressWithSleeves;
-    return {
-      front: applyAvatarMorphsToGeometry(shell.front, morphField, morphInfluences, {
-        sheetSide: 'front',
-        minClearance,
-        includeArms: includeArmsInShell,
-      }),
-      back: applyAvatarMorphsToGeometry(shell.back, morphField, morphInfluences, {
-        sheetSide: 'back',
-        minClearance,
-        includeArms: includeArmsInShell,
-      }),
-    };
-  }, [shell, shellFit, morphField, morphInfluences, isStandalone, rawSlot, autoHasSleeves]);
-
   const heelGeometry = useMemo(
     () => (rawSlot === 'shoes' && visible && footwearSpec && footwearSpec.heelHeight >= 0.02
       ? createHeelGeometry({ isMale, spec: footwearSpec, pose: footPose })
@@ -10835,24 +10759,12 @@ export function GarmentMeshCore({
     return () => {
       if (baseGeometry) baseGeometry.dispose?.();
       if (geometry && geometry !== baseGeometry) geometry.dispose?.();
-      if (shell) {
-        shell.front?.dispose?.();
-        shell.back?.dispose?.();
-      }
-      if (shellGeos) {
-        if (shellGeos.front && shellGeos.front !== shell?.front) shellGeos.front.dispose?.();
-        if (shellGeos.back && shellGeos.back !== shell?.back) shellGeos.back.dispose?.();
-      }
       if (heelGeometry) heelGeometry.dispose?.();
       if (hardwareGeometry) hardwareGeometry.dispose?.();
     };
-  }, [baseGeometry, geometry, shell, shellGeos, heelGeometry, hardwareGeometry]);
+  }, [baseGeometry, geometry, heelGeometry, hardwareGeometry]);
 
   const isTuckableTop = checkTuckableTop(rawSlot, garmentText);
-  const effectiveBypassSilhouette =
-    bypassSilhouette ||
-    (itemIsHooded && hoodMode === 'on') ||
-    (rawSlot === 'top' && hasOuterwear && hasHoodOn);
   const shouldTuck = isTuckableTop && hasBottom;
   const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot);
 
@@ -11108,13 +11020,12 @@ export function GarmentMeshCore({
 
   const isAccessory = ['belt', 'glasses', 'watch', 'headwear', 'gloves', 'bag', 'jewelry', 'necktie', 'scarf', 'accessory'].includes(rawSlot);
   const isClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
-  const isCoreClothing = isClothing;
   if (!textureReady && !isAccessory) return null;
   if (!isAccessory && !isClothing && !texture && !filledTexture && !opaqueTexture) return null;
 
   const renderOrder = resolveGarmentRenderOrder(rawSlot, garmentText, shouldTuck) + (Number.isFinite(renderOrderOffset) ? renderOrderOffset * 0.1 : 0);
 
-  const fallbackProceduralMesh = geometry ? (
+  return (
     <>
       {heelGeometry && (
         <mesh geometry={heelGeometry} castShadow receiveShadow renderOrder={renderOrder}>
@@ -11143,65 +11054,7 @@ export function GarmentMeshCore({
         renderOrder={renderOrder}
       />
     </>
-  ) : null;
-
-  // 1. Photo Cutout Silhouette Shell (when user explicitly selects photo cutout mode)
-  if (isCoreClothing && shellGeos && texture && !effectiveBypassSilhouette) {
-    const shellMaterialProps = {
-      color: '#FFFFFF',
-      alphaTest: 0.02,
-      transparent: false,
-      depthWrite: true,
-      side: THREE.DoubleSide,
-      roughness: pbrProps.roughness,
-      metalness: pbrProps.metalness,
-      envMapIntensity: pbrProps.envMapIntensity,
-      alphaToCoverage: false,
-      polygonOffset: true,
-      polygonOffsetFactor: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
-      polygonOffsetUnits: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
-    };
-    return (
-      <>
-        <mesh name="garment-front-sheet" geometry={shellGeos.front} castShadow receiveShadow renderOrder={renderOrder}>
-          <meshStandardMaterial map={texture} {...shellMaterialProps} />
-        </mesh>
-        <mesh name="garment-back-sheet" geometry={shellGeos.back} castShadow receiveShadow renderOrder={renderOrder}>
-          <meshStandardMaterial map={backTexture || null} color={backTexture ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#CBD5E1')} {...shellMaterialProps} />
-        </mesh>
-      </>
-    );
-  }
-
-  // 2. Fallback to silhouette shell if available
-  if (shellGeos && texture) {
-    const shellMaterialProps = {
-      color: '#FFFFFF',
-      alphaTest: 0.02,
-      transparent: false,
-      depthWrite: true,
-      side: THREE.DoubleSide,
-      roughness: pbrProps.roughness,
-      metalness: pbrProps.metalness,
-      envMapIntensity: pbrProps.envMapIntensity,
-      alphaToCoverage: false,
-      polygonOffset: true,
-      polygonOffsetFactor: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
-      polygonOffsetUnits: (rawSlot === 'outerwear' ? (isOverCoat ? -9 : (hasOverCoat ? -6 : -7)) : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (rawSlot === 'top' && hasBottom ? 1 : -1)))) - (renderOrderOffset || 0) * 2,
-    };
-    return (
-      <>
-        <mesh name="garment-front-sheet" geometry={shellGeos.front} castShadow receiveShadow renderOrder={renderOrder}>
-          <meshStandardMaterial map={texture} {...shellMaterialProps} />
-        </mesh>
-        <mesh name="garment-back-sheet" geometry={shellGeos.back} castShadow receiveShadow renderOrder={renderOrder}>
-          <meshStandardMaterial map={backTexture || null} color={backTexture ? '#FFFFFF' : (dominantColor && dominantColor !== '#ffffff' ? dominantColor : '#CBD5E1')} {...shellMaterialProps} />
-        </mesh>
-      </>
-    );
-  }
-
-  return fallbackProceduralMesh;
+  );
 }
 
 

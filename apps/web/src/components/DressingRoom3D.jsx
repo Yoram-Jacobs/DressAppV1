@@ -591,7 +591,6 @@ export default function DressingRoom3D({
 
   const [autoRotate, setAutoRotate] = useState(false);
   const [cameraPreset, setCameraPreset] = useState(null);
-  const [meshMode, setMeshMode] = useState('tailored'); // 'tailored' (canonical basemesh) | 'photo' (cutout shell)
   const [hoodMode, setHoodMode] = useState('off'); // 'off' (draped back) | 'on' (up over head)
   const [internalBandanaStyle, setInternalBandanaStyle] = useState(null); // null = auto | 'folded' | 'full'
   const [collarModeOverride, setCollarModeOverride] = useState(null); // null = auto ('buttoned' with tie, else 'open') | 'open' | 'buttoned'
@@ -1363,7 +1362,7 @@ export default function DressingRoom3D({
                           key={`${garment.slot}-${garment.id}`}
                           slot={garment.slot}
                           garmentId={garment.id}
-                          resetKey={`${garment.id}-${meshMode}-${hoodMode}-${showAvatar}`}
+                          resetKey={`${garment.id}-${hoodMode}-${showAvatar}`}
                         >
                           <Suspense fallback={null}>
                             <GarmentMesh3D
@@ -1383,7 +1382,6 @@ export default function DressingRoom3D({
                               footPose={footPose}
                               showAvatar={showAvatar}
                               standaloneMode={!showAvatar}
-                              bypassSilhouette={meshMode === 'tailored' || (itemIsHooded && hoodMode === 'on')}
                               hoodMode={itemIsHooded ? hoodMode : 'off'}
                               hasHoodOn={coveredZones.hasHoodOn}
                               bandanaStyle={garment.slot === 'headwear' ? effectiveBandanaStyle : null}
@@ -1528,39 +1526,6 @@ export default function DressingRoom3D({
               >
                 <RotateCw className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">{t('dressing_room_3d.back_view', { defaultValue: 'Back view' })}</span>
-              </Button>
-
-              <div className="h-4 w-px bg-[#E5DFD5] mx-1 shrink-0" />
-
-              {/* Toggle Photo Cutout vs 3D Tailored Mesh (Bypass photo cutout slicing/defects) */}
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={() => setMeshMode((prev) => (prev === 'photo' ? 'tailored' : 'photo'))}
-                className={`text-xs font-semibold rounded-xl px-2.5 sm:px-3 py-1.5 h-8 flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-all ${
-                  meshMode === 'tailored'
-                    ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-md'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md'
-                }`}
-                data-testid="toggle-mesh-mode-btn"
-                title={
-                  meshMode === 'tailored'
-                    ? t('dressing_room_3d.mesh_mode_tailored_active', { defaultValue: '3D Tailored Active (Bypassing photo cutout). Click for Photo Cutout.' })
-                    : t('dressing_room_3d.mesh_mode_photo_active', { defaultValue: 'Photo Cutout Active. Click to switch to 3D Tailored Fit (Bypass cutout slicing).' })
-                }
-                aria-label={
-                  meshMode === 'tailored'
-                    ? t('dressing_room_3d.mesh_mode_tailored_active', { defaultValue: '3D Tailored Fit Active' })
-                    : t('dressing_room_3d.mesh_mode_photo_active', { defaultValue: 'Photo Fit Active' })
-                }
-              >
-                <Sparkles className={`w-3.5 h-3.5 shrink-0 ${meshMode === 'tailored' ? 'text-amber-200' : 'text-indigo-200'}`} />
-                <span className="hidden sm:inline">
-                  {meshMode === 'tailored'
-                    ? t('dressing_room_3d.mesh_tailored', { defaultValue: '3D Tailored' })
-                    : t('dressing_room_3d.mesh_photo', { defaultValue: 'Photo Fit' })}
-                </span>
               </Button>
 
               {hasHoodedGarment && (

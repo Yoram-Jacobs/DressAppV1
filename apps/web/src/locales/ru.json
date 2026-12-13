@@ -6111,10 +6111,6 @@
     "loading": "Подготовка вашей 3D-студии…",
     "side_view": "Вид сбоку",
     "back_view": "Вид сзади",
-    "mesh_tailored": "3D-крой",
-    "mesh_photo": "По фото",
-    "mesh_mode_tailored_active": "3D-крой активен — нажмите для режима По фото",
-    "mesh_mode_photo_active": "Режим По фото активен — нажмите для 3D-кроя",
     "hood_on": "Капюшон надет",
     "hood_off": "Капюшон снят",
     "restoring_context": "Восстановление 3D-студии…"

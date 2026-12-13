@@ -6109,10 +6109,6 @@
     "loading": "Preparazione del tuo studio 3D…",
     "side_view": "Vista laterale",
     "back_view": "Vista posteriore",
-    "mesh_tailored": "Taglio 3D",
-    "mesh_photo": "Vestibilità Foto",
-    "mesh_mode_tailored_active": "Taglio 3D attivo — clicca per Vestibilità Foto",
-    "mesh_mode_photo_active": "Vestibilità Foto attiva — clicca per Taglio 3D",
     "hood_on": "Cappuccio su",
     "hood_off": "Cappuccio giù",
     "restoring_context": "Ripristino dello studio 3D…"

@@ -6102,10 +6102,6 @@
     "loading": "Préparation de votre studio 3D…",
     "side_view": "Vue de côté",
     "back_view": "Vue de dos",
-    "mesh_tailored": "Coupe 3D",
-    "mesh_photo": "Ajustement Photo",
-    "mesh_mode_tailored_active": "Coupe 3D active — cliquez pour Ajustement Photo",
-    "mesh_mode_photo_active": "Ajustement Photo actif — cliquez pour Coupe 3D",
     "hood_on": "Capuche mise",
     "hood_off": "Capuche baissée",
     "restoring_context": "Restauration du studio 3D…"
