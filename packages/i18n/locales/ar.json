@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "تفاصيل",
-      "aiAnalysis": "التفاصيل",
-      "pairings": "تنسيقات",
-      "passport": "DPP"
+      "aiAnalysis": "إصلاح",
+      "pairings": "تنسيقات"
     },
     "back": "العودة إلى الخزانة",
     "editImage": "تعديل الصورة",

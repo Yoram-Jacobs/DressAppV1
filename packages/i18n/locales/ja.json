@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "詳細",
-      "aiAnalysis": "詳細",
-      "pairings": "コーデ",
-      "passport": "DPP"
+      "aiAnalysis": "修復",
+      "pairings": "コーデ"
     },
     "back": "クローゼットに戻る",
     "editImage": "画像を編集",

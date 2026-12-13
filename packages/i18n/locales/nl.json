@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "Details",
-      "aiAnalysis": "Details",
-      "pairings": "Combinaties",
-      "passport": "DPP"
+      "aiAnalysis": "Repareren",
+      "pairings": "Combinaties"
     },
     "back": "Rug",
     "editImage": "Afbeelding bewerken",

@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "Детали",
-      "aiAnalysis": "Детали",
-      "pairings": "Образы",
-      "passport": "DPP"
+      "aiAnalysis": "Восстановить",
+      "pairings": "Образы"
     },
     "back": "Назад в гардероб",
     "editImage": "Изменить изображение",

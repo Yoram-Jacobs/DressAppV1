@@ -76,7 +76,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { SourceTagBadge } from '@/components/SourceTagBadge';
-import { DppPanel } from '@/components/DppPanel';
 import { api } from '@/lib/api';
 import { useClosetStore } from '@/lib/useClosetStore';
 import { useOutfitStore } from '@/lib/useOutfitStore';
@@ -598,7 +597,7 @@ export default function ItemDetail() {
   const [cleanBackgroundProgress, setCleanBackgroundProgress] = useState(0);
   const [activeTab, setActiveTab] = useState(() => {
     const tParam = searchParams.get('tab');
-    if (tParam && ['details', 'ai', 'pairings', 'dpp'].includes(tParam)) return tParam;
+    if (tParam && ['details', 'ai', 'pairings'].includes(tParam)) return tParam;
     return 'details';
   });
 
@@ -2401,7 +2400,7 @@ export default function ItemDetail() {
           </div>
           {/* ---------- Right Tabbed Content Column ---------- */}
           <div className="lg:col-span-3 space-y-4">
-            {/* 4-Tab Switcher Pill */}
+            {/* 3-Tab Switcher Pill */}
             <div className="inline-flex items-center gap-1.5 p-1 bg-secondary rounded-full border border-border w-full sm:w-auto overflow-x-auto shadow-2xs" role="tablist" data-testid="item-detail-tabs">
               <button
                 type="button"
@@ -2432,7 +2431,7 @@ export default function ItemDetail() {
                 data-testid="item-tab-ai"
               >
                 <Wand2 className="h-3.5 w-3.5" />
-                <span>{t('itemDetail.tabs.aiAnalysis', { defaultValue: 'AI Analysis' })}</span>
+                <span>{t('itemDetail.tabs.aiAnalysis', { defaultValue: 'Repair' })}</span>
               </button>
 
               <button
@@ -2449,22 +2448,6 @@ export default function ItemDetail() {
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>{t('itemDetail.tabs.pairings', { defaultValue: 'Pairings' })}</span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'dpp'}
-                onClick={() => setActiveTab('dpp')}
-                className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-all duration-200 whitespace-nowrap ${
-                  activeTab === 'dpp'
-                    ? 'bg-primary-brand text-white shadow-xs'
-                    : 'text-text-brand hover:text-primary-brand hover:bg-primary-shadow'
-                }`}
-                data-testid="item-tab-dpp"
-              >
-                <QrCode className="h-3.5 w-3.5" />
-                <span>{t('itemDetail.tabs.passport', { defaultValue: 'DPP' })}</span>
               </button>
             </div>
 
@@ -3336,13 +3319,6 @@ export default function ItemDetail() {
                     )}
                   </CardContent>
                 </Card>
-              </div>
-            )}
-
-            {/* TAB 4: DPP (Digital Product Passport) */}
-            {activeTab === 'dpp' && (
-              <div className="space-y-4">
-                <DppPanel dppData={item?.dpp_data} />
               </div>
             )}
           </div>

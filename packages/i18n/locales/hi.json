@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "विवरण",
-      "aiAnalysis": "विवरण",
-      "pairings": "जोड़ी",
-      "passport": "DPP"
+      "aiAnalysis": "रिपेयर",
+      "pairings": "जोड़ी"
     },
     "back": "अलमारी पर वापस",
     "editImage": "चित्र संपादित करें",

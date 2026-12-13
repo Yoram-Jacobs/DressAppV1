@@ -993,9 +993,8 @@
     },
     "tabs": {
       "details": "פרטים",
-      "aiAnalysis": "פרטים",
-      "pairings": "שילובים",
-      "passport": "DPP"
+      "aiAnalysis": "תיקון",
+      "pairings": "שילובים"
     },
     "back": "חזור",
     "editImage": "ערוך תמונה",

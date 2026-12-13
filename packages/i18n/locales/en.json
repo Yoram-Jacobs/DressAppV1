@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "Details",
-      "aiAnalysis": "Details",
-      "pairings": "Pairings",
-      "passport": "DPP"
+      "aiAnalysis": "Repair",
+      "pairings": "Pairings"
     },
     "back": "Back",
     "editImage": "Edit image",

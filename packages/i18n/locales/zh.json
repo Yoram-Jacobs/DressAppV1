@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "详情",
-      "aiAnalysis": "详情",
-      "pairings": "搭配",
-      "passport": "DPP"
+      "aiAnalysis": "修复",
+      "pairings": "搭配"
     },
     "back": "返回衣橱",
     "editImage": "编辑图片",

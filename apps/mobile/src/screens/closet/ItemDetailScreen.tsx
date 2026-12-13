@@ -75,7 +75,6 @@ import { useUserStore } from '@mobile/lib/stores';
 import { deriveSizeFromPreferences } from '@mobile/lib/size_preferences';
 import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
 import { WeightedList, WeightedItem } from '@mobile/components/WeightedList';
-import { DppPanel } from '@mobile/components/DppPanel';
 import { ItemAIAnalysisCard, ReanalyzeChatTurn } from '@mobile/components/itemDetail/ItemAIAnalysisCard';
 import { ItemOutfitPairings, PairedOutfit } from '@mobile/components/itemDetail/ItemOutfitPairings';
 import { PageHeroBanner } from '@mobile/components/common';
@@ -223,7 +222,7 @@ export function ItemDetailScreen() {
 
   // View & Tab state
   const [viewingCutout, setViewingCutout] = useState(true);
-  const [activeTab, setActiveTab] = useState<'details' | 'ai' | 'pairings' | 'dpp'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'ai' | 'pairings'>('details');
 
   // Group views state
   const [groupMembers, setGroupMembers] = useState<any[]>([]);
@@ -1363,7 +1362,7 @@ export function ItemDetailScreen() {
           >
             <Lucide.Sparkles size={13} color={activeTab === 'ai' ? colors.accent : colors.mutedFg} />
             <Text style={[styles.tabText, { color: activeTab === 'ai' ? colors.foreground : colors.mutedFg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-              {t('itemDetail.tabs.aiAnalysis', { defaultValue: 'AI' })}
+              {t('itemDetail.tabs.aiAnalysis', { defaultValue: 'Repair' })}
             </Text>
           </TouchableOpacity>
 
@@ -1374,16 +1373,6 @@ export function ItemDetailScreen() {
             <Lucide.Layers size={13} color={activeTab === 'pairings' ? colors.accent : colors.mutedFg} />
             <Text style={[styles.tabText, { color: activeTab === 'pairings' ? colors.foreground : colors.mutedFg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {t('itemDetail.tabs.pairings', { defaultValue: 'Pairings' })}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'dpp' && [styles.tabBtnActive, { backgroundColor: colors.card }]]}
-            onPress={() => setActiveTab('dpp')}
-          >
-            <Lucide.QrCode size={13} color={activeTab === 'dpp' ? colors.accent : colors.mutedFg} />
-            <Text style={[styles.tabText, { color: activeTab === 'dpp' ? colors.foreground : colors.mutedFg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-              {t('itemDetail.tabs.passport', { defaultValue: 'DPP' })}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1420,11 +1409,6 @@ export function ItemDetailScreen() {
             onGeneratePress={handleGeneratePairings}
             outfits={pairedOutfits}
           />
-        )}
-
-        {/* ── SUBTAB: DPP ─────────────────────────────────────────────── */}
-        {activeTab === 'dpp' && (
-          <DppPanel dppData={item?.dpp_data} />
         )}
 
         {/* ── SUBTAB: DETAILS FORM (6 Cards) ──────────────────────────── */}

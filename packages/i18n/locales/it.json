@@ -981,9 +981,8 @@
     },
     "tabs": {
       "details": "Dettagli",
-      "aiAnalysis": "Dettagli",
-      "pairings": "Outfit",
-      "passport": "DPP"
+      "aiAnalysis": "Ripara",
+      "pairings": "Outfit"
     },
     "back": "Torna all’armadio",
     "editImage": "Modifica immagine",
