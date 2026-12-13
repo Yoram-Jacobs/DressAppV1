@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildModularSandalForSide } from './sandalBuilder3D.js';
-import { resolveBootAtlasSpec, bootAtlasUV } from './bootSurfaceAtlas.js';
+import { bootAtlasUV, BOOT_ATLAS_Q_LACE } from './bootSurfaceAtlas.js';
 
 export const FOOT_PROFILE_FEMALE = [
   { z: -0.013, x0: 0.144, x1: 0.181, top: 0.124 },
@@ -2287,7 +2287,7 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
     tongueStartZ: ankleZ,
   };
 
-  const bootAtlas = layout?.hasBootAtlas ? resolveBootAtlasSpec(layout) : null;
+  const useBootAtlas = Boolean(layout?.hasBootAtlas);
   const evalUpperUV = (x, y, z, archU = null, wallElev = 1) =>
     shoeUVAnatomical(side, x, y, z, frame, layout, {
       archU,
@@ -2400,13 +2400,9 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
   const vampWingBackZ = ballZ - 0.044;
   const vampEndZ = isPeepToe ? zEnd - 0.014 : zEnd;
   const vampApexZ = vampEndZ + capExtToe;
-  const courtPFromZ = (z) =>
-    bootAtlas
-      ? lerp(
-          bootAtlas.pToe,
-          bootAtlas.pLace,
-          clamp((vampApexZ - z) / Math.max(1e-4, vampApexZ - vampWingBackZ), 0, 1)
-        )
+  const courtQFromZ = (z) =>
+    useBootAtlas
+      ? BOOT_ATLAS_Q_LACE * clamp((vampApexZ - z) / Math.max(1e-4, vampApexZ - vampWingBackZ), 0, 1)
       : 0;
   const vampDorsalMaxY = Math.max(0.036, stations[Math.round(nSlices * 0.68)]?.rawTop || 0.038) + 0.004;
   const toeTipTopY = Math.max(yWelt + 0.024, (stations[nSlices]?.rawTop || 0.025) + 0.004);
@@ -2429,8 +2425,8 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
     const yFrac = Math.pow(sinT, 0.74);
     const x = st.cx + xFrac * hw;
     const y = soleTopY + yFrac * Math.max(0.012, dorsalCrownY - soleTopY);
-    const [u, v] = bootAtlas
-      ? bootAtlasUV((uParam - 0.5) * Math.PI, courtPFromZ(z), bootAtlas)
+    const [u, v] = useBootAtlas
+      ? bootAtlasUV((uParam - 0.5) * Math.PI, courtQFromZ(z))
       : evalUpperUV(x, y, z, uParam, yFrac);
     return { x, y, z, hw, soleTopY, cx: st.cx, xFrac, yFrac, u, v };
   };
@@ -2476,8 +2472,8 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const y = lerp(yApex, yRing, rScale);
         const z = lerp(vampEndZ, vFrontApexZ, zBlend);
         const archU = lerp(uParam, 0.5, tCap * 0.6);
-        const [u, v] = bootAtlas
-          ? bootAtlasUV((archU - 0.5) * Math.PI, courtPFromZ(z), bootAtlas)
+        const [u, v] = useBootAtlas
+          ? bootAtlasUV((archU - 0.5) * Math.PI, courtQFromZ(z))
           : evalUpperUV(x, y, z, archU, yFrac * rScale);
         return { x, y, z, u, v };
       },
@@ -2556,8 +2552,8 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const x = lerp(arc.cx, arc.xWelt, collarScaleX) + (arc.sideDir * bulgeOut * (1 - arc.rearBlend * 0.65));
         const y = lerp(arc.yWeltTop, arc.rimY, vT);
         const z = arc.zWelt + achillesPullZ - Math.max(0, arc.rearBlend) * Math.sin(vT * Math.PI) * 0.0030;
-        const [u, v] = bootAtlas
-          ? bootAtlasUV(lerp(Math.PI * 0.5, Math.PI, 1 - Math.abs(sSigned)), lerp(bootAtlas.pToe, bootAtlas.pLace, vT * 0.4), bootAtlas)
+        const [u, v] = useBootAtlas
+          ? bootAtlasUV(lerp(Math.PI * 0.5, Math.PI, 1 - Math.abs(sSigned)), 0.15 * vT)
           : evalUpperUV(x, y, z, clamp(0.5 + sSigned * 0.5, 0, 1), vT);
         return { x, y, z, u, v };
       },
@@ -2603,8 +2599,8 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const zPull = -lerp(0.002, 0.004, vT) * Math.max(0, arc.rearBlend);
         const x = lerp(arc.cx, arc.xWelt, collarScaleX);
         const z = arc.zWelt + zPull - Math.max(0, arc.rearBlend) * 0.002;
-        const [u, v] = bootAtlas
-          ? bootAtlasUV(lerp(Math.PI * 0.5, Math.PI, 1 - Math.abs(sSigned)), lerp(bootAtlas.pToe, bootAtlas.pLace, 0.35), bootAtlas)
+        const [u, v] = useBootAtlas
+          ? bootAtlasUV(lerp(Math.PI * 0.5, Math.PI, 1 - Math.abs(sSigned)), 0.15)
           : evalUpperUV(x, strapCenterY, z, (sSigned + 1) * 0.5, 0.6);
         return { x, y: strapCenterY, z, u, v };
       },
@@ -2650,8 +2646,8 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const yFrac = Math.pow(sinT, 0.78);
         const x = st.cx + xFrac * hw;
         const y = sTop + yFrac * Math.max(0.014, archPeak - sTop);
-        const [u, v] = bootAtlas
-          ? bootAtlasUV(Math.PI * 0.75, lerp(bootAtlas.pToe, bootAtlas.pLace, 0.35), bootAtlas)
+        const [u, v] = useBootAtlas
+          ? bootAtlasUV(Math.PI * 0.75, 0.15)
           : evalUpperUV(x, y, zCenter + zOff, c / 16, yFrac);
         return { x, y, z: zCenter + zOff, u, v };
       },
@@ -2692,8 +2688,8 @@ function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
         const y = yLoop + lerp(-halfW, halfW, ry / 2);
         const x = spCx + side * rxLoop * Math.sin(th);
         const z = (sp.cz || ankleZ) + rzLoop * Math.cos(th);
-        const [u, v] = bootAtlas
-          ? bootAtlasUV(Math.PI * 0.75, lerp(bootAtlas.pToe, bootAtlas.pLace, 0.35), bootAtlas)
+        const [u, v] = useBootAtlas
+          ? bootAtlasUV(Math.PI * 0.75, 0.15)
           : evalUpperUV(x, y, z, c / nLoop, 0.85);
         return { x, y, z, u, v };
       },
@@ -2933,14 +2929,36 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     tongueStartZ: throatZ,
   };
 
-  const bootAtlas = isBootKind && layout?.hasBootAtlas ? resolveBootAtlasSpec(layout) : null;
+  const useBootAtlas = isBootKind && Boolean(layout?.hasBootAtlas);
+  const photoBootHeight = isBootKind
+    ? (
+        layout?.mode !== 'top' && !layout?.hasOverheadCavity && Number.isFinite(layout?.inferredBootCollarM)
+          ? layout.inferredBootCollarM
+          : layout?.mode !== 'top' && !layout?.hasOverheadCavity && Number.isFinite(layout?.bootCollarRatio)
+            ? (layout.bootCollarRatio >= 4.05 ? 0.62 : layout.bootCollarRatio >= 2.85 ? 0.48 : layout.bootCollarRatio >= 2.25 ? 0.36 : 0.16)
+            : null
+      )
+    : null;
+  const yEnd = isBootKind
+    ? (
+        kind === 'ankle_boot'
+          ? Math.max(0.148, ankleY + 0.068)
+          : Math.max(0.36, spec?.collar || 0.40, photoBootHeight && (spec?.collar || 0) < 0.56 ? photoBootHeight : 0)
+      )
+    : 0;
+  const shaftOff = isBootKind ? (kind === 'ankle_boot' ? 0.0055 : 0.007) : 0;
+
   const zLace = lerp(throatZ, toeApexZ, 0.42);
-  const photoPFromZ = (z) => {
-    if (!bootAtlas) return 0;
+  const yTopC = (z) => computeCollarAndDorsalY(z, 0);
+  const L_instep = Math.hypot(zLace - throatZ, yTopC(throatZ) - yTopC(zLace));
+  const L_shaft = isBootKind ? Math.max(0.012, yEnd - yTopC(throatZ)) : 0.012;
+  const qThroat = BOOT_ATLAS_Q_LACE + (1 - BOOT_ATLAS_Q_LACE) * (L_instep / Math.max(1e-4, L_instep + L_shaft));
+  const qFromZ = (z) => {
+    if (!useBootAtlas) return 0;
     if (z >= zLace) {
-      return lerp(bootAtlas.pToe, bootAtlas.pLace, clamp((toeApexZ - z) / Math.max(1e-4, toeApexZ - zLace), 0, 1));
+      return BOOT_ATLAS_Q_LACE * clamp((toeApexZ - z) / Math.max(1e-4, toeApexZ - zLace), 0, 1);
     }
-    return lerp(bootAtlas.pLace, bootAtlas.pThroat, clamp((zLace - z) / Math.max(1e-4, zLace - throatZ), 0, 1));
+    return BOOT_ATLAS_Q_LACE + (qThroat - BOOT_ATLAS_Q_LACE) * clamp((zLace - z) / Math.max(1e-4, zLace - throatZ), 0, 1);
   };
 
   const evalUpperUV = (x, y, z, archU = null, wallElev = 1, extraOpts = null) =>
@@ -3054,8 +3072,8 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
     const x = st.cx + xFrac * hw;
     const y = soleTopY + yFrac * Math.max(0.012, archHeight);
     const z = st.z;
-    const [u, v] = bootAtlas
-      ? bootAtlasUV((uParam - 0.5) * Math.PI, photoPFromZ(z), bootAtlas)
+    const [u, v] = useBootAtlas
+      ? bootAtlasUV((uParam - 0.5) * Math.PI, qFromZ(z))
       : evalUpperUV(x, y, z, uParam, yFrac, { atlasU: uParam });
     return { x, y, z, u, v };
   });
@@ -3099,8 +3117,8 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       const z = lerp(stToe.z, toeApexZ, zBlend);
       const archU = lerp(uParam, 0.5, zBlend * 0.50);
       const wallElev = yFrac * yScale;
-      const [u, v] = bootAtlas
-        ? bootAtlasUV((archU - 0.5) * Math.PI, photoPFromZ(z), bootAtlas)
+      const [u, v] = useBootAtlas
+        ? bootAtlasUV((archU - 0.5) * Math.PI, qFromZ(z))
         : evalUpperUV(x, y, z, archU, wallElev, { atlasU: archU });
       return { x, y, z, u, v };
     },
@@ -3139,16 +3157,6 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
       };
     };
 
-    const photoBootHeight =
-      layout?.mode !== 'top' && !layout?.hasOverheadCavity && Number.isFinite(layout?.inferredBootCollarM)
-        ? layout.inferredBootCollarM
-        : layout?.mode !== 'top' && !layout?.hasOverheadCavity && Number.isFinite(layout?.bootCollarRatio)
-          ? (layout.bootCollarRatio >= 4.05 ? 0.62 : layout.bootCollarRatio >= 2.85 ? 0.48 : layout.bootCollarRatio >= 2.25 ? 0.36 : 0.16)
-          : null;
-    const yEnd = kind === 'ankle_boot'
-      ? Math.max(0.148, ankleY + 0.068)
-      : Math.max(0.36, spec?.collar || 0.40, photoBootHeight && (spec?.collar || 0) < 0.56 ? photoBootHeight : 0);
-    const shaftOff = kind === 'ankle_boot' ? 0.0055 : 0.007;
     // Align ankle collar center with the foot's own centerline and prevent forward collar overhang.
     const alignShaftCenter = (yVal, sp) => {
       const tallBlend = kind === 'ankle_boot' ? 0.15 : smoothstep(0.14, 0.34, yVal);
@@ -3271,8 +3279,8 @@ function buildClosedShoeForSide(side, anatomy, spec, layout, standalone) {
           }
         }
 
-        const [u, v] = bootAtlas
-          ? bootAtlasUV(th, lerp(bootAtlas.pThroat, bootAtlas.pTop, vT), bootAtlas)
+        const [u, v] = useBootAtlas
+          ? bootAtlasUV(th, lerp(qThroat, 1, vT))
           : shoeUVAnatomical(side, x, y, z, frame, layout, {
               wallElev: lerp(bot.wallElev, 1, smoothstep(0, 0.45, vT)),
               isStandingBoot: isBootKind,

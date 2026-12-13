@@ -1,8 +1,10 @@
 /**
  * Boot Surface Atlas synthesis & UV projection.
- * Keeps front lace panels sharp and unstretched while synthesizing uniform
- * grained leather from a lace-free toe-box patch for quarters, shaft, and back.
+ * Keeps front lace/vamp panels sharp and faithful (including natural shadows)
+ * while synthesizing seamless, stripe-free grained leather for quarters, shaft, and back.
  */
+
+export const BOOT_ATLAS_Q_LACE = 0.40;
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -37,6 +39,12 @@ function mirrorIndex(i, n) {
   return k < n ? k : period - 1 - k;
 }
 
+function medianOf(arr) {
+  if (!arr.length) return 0;
+  const sorted = [...arr].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length * 0.5)];
+}
+
 /**
  * Selects the hero bounding box from a shoe photo layout.
  */
@@ -54,13 +62,13 @@ export function pickBootHeroBox(layout) {
 }
 
 /**
- * Resolves anatomical progression milestones and front panel angle for a boot atlas.
+ * Resolves fallback progression milestones and front panel angle for a boot atlas.
  */
 export function resolveBootAtlasSpec(layout) {
   const box = pickBootHeroBox(layout);
   const toeUp = Boolean(box.toeUp !== undefined ? box.toeUp : layout?.toeUp);
   const overhead = Boolean((box.isOverheadTopDown || layout?.hasOverheadCavity) && Number.isFinite(box.laceFrontFrac));
-  const pToe = 0.09;
+  const pToe = 0.06;
   const pLace = overhead ? clamp(1 - box.laceFrontFrac, 0.18, 0.40) : 0.30;
   const pTop = overhead
     ? clamp(
@@ -79,12 +87,12 @@ export function resolveBootAtlasSpec(layout) {
 
 /**
  * Maps cylindrical boot angle theta (0 = front center, +-PI = back) and
- * photo progression p (0 = toe, 1 = heel/collar) into boot atlas UV space.
+ * front progression q in [0, 1] (0 = toe tip, BOOT_ATLAS_Q_LACE = laces start, 1 = top)
+ * into boot atlas UV space.
  */
-export function bootAtlasUV(theta, p, spec) {
+export function bootAtlasUV(theta, q) {
   const u = clamp(0.5 + theta / (2 * Math.PI), 0.002, 0.998);
-  const pNorm = clamp((p - spec.pToe) / Math.max(1e-4, spec.pTop - spec.pToe), 0, 1);
-  const v = lerp(0.03, 0.97, pNorm);
+  const v = lerp(0.03, 0.97, clamp(q, 0, 1));
   return [u, v];
 }
 
@@ -102,7 +110,19 @@ function getRowExtents(box, vUV, u0, u1, v0, v1) {
   return [u0, u1];
 }
 
-function samplePhotoBilinear(rgbaData, width, height, u, vUV) {
+function detectAlphaCutout(rgbaData, width, height) {
+  let sampleCount = 0;
+  let transparentCount = 0;
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      sampleCount++;
+      if (rgbaData[(y * width + x) * 4 + 3] < 128) transparentCount++;
+    }
+  }
+  return sampleCount > 0 && transparentCount / sampleCount >= 0.02;
+}
+
+function samplePhotoBilinear(rgbaData, width, height, u, vUV, hasAlphaCutout = true) {
   const px = clamp(u * width - 0.5, 0, width - 1);
   const py = clamp((1 - vUV) * height - 0.5, 0, height - 1);
   const x0 = Math.floor(px);
@@ -152,17 +172,173 @@ function samplePhotoBilinear(rgbaData, width, height, u, vUV) {
   if (wSum <= 1e-6) {
     return { valid: false, r: 0, g: 0, b: 0 };
   }
-  return {
-    valid: true,
-    r: rSum / wSum,
-    g: gSum / wSum,
-    b: bSum / wSum,
-  };
+
+  const r = rSum / wSum;
+  const g = gSum / wSum;
+  const b = bSum / wSum;
+
+  if (!hasAlphaCutout) {
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+    if (lum > 232 && chroma < 20) {
+      return { valid: false, r: 0, g: 0, b: 0 };
+    }
+  }
+
+  return { valid: true, r, g, b };
 }
 
 /**
- * Synthesizes a 1024x1024 boot surface atlas RGBA buffer with an unstretched
- * front lace/vamp panel and seamless grained leather everywhere else.
+ * Detects real toe-upper start (pToeEdge), lace/vamp start (pLace), and top of front panel (pTop)
+ * directly from photo row luminance & gradient profiles.
+ */
+export function detectFrontZones({
+  rgbaData,
+  width,
+  height,
+  hasAlphaCutout,
+  spec,
+  rowGeometry,
+}) {
+  const pixelLum = (ix, iy) => {
+    const cx = clamp(ix, 0, width - 1);
+    const cy = clamp(iy, 0, height - 1);
+    const o = (cy * width + cx) * 4;
+    return 0.2126 * rgbaData[o] + 0.7152 * rgbaData[o + 1] + 0.0722 * rgbaData[o + 2];
+  };
+
+  const rowStats = (p) => {
+    const { vUV, center, half } = rowGeometry(p);
+    const py = clamp(Math.round((1 - vUV) * height - 0.5), 0, height - 1);
+    let lumSum = 0;
+    let gradSum = 0;
+    let validCnt = 0;
+    const total = 17;
+    for (let k = 0; k < total; k++) {
+      const t = (k / (total - 1)) * 2 - 1;
+      const u = center + t * 0.40 * half;
+      const s = samplePhotoBilinear(rgbaData, width, height, u, vUV, hasAlphaCutout);
+      if (s.valid) {
+        validCnt++;
+        lumSum += 0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b;
+        const px = clamp(Math.round(u * width - 0.5), 0, width - 1);
+        const gx = Math.abs(pixelLum(px + 1, py) - pixelLum(px - 1, py));
+        const gy = Math.abs(pixelLum(px, py + 1) - pixelLum(px, py - 1));
+        gradSum += gx + gy;
+      }
+    }
+    return {
+      p,
+      validFrac: validCnt / total,
+      mean: validCnt > 0 ? lumSum / validCnt : 0,
+      grad: validCnt > 0 ? gradSum / validCnt : 0,
+    };
+  };
+
+  const rows = [];
+  for (let i = 0; i <= 100; i++) {
+    rows.push(rowStats(i / 100));
+  }
+
+  const toePlateauMeans = rows
+    .slice(16, 31)
+    .filter((r) => r.validFrac >= 0.5)
+    .map((r) => r.mean);
+  const toePlateauLum = toePlateauMeans.length ? medianOf(toePlateauMeans) : null;
+
+  let pToeEdge = spec.pToe;
+  for (let i = 0; i <= 50; i++) {
+    let ok = true;
+    const baseMean = rows[i].mean;
+    for (let d = 0; d < 4; d++) {
+      const r = rows[i + d];
+      const prev = i + d > 0 ? rows[i + d - 1] : r;
+      if (
+        !r ||
+        r.validFrac < 0.8 ||
+        r.grad >= 18 ||
+        Math.abs(r.mean - prev.mean) >= 12 ||
+        Math.abs(r.mean - baseMean) >= 12 ||
+        (toePlateauLum !== null && Math.abs(r.mean - toePlateauLum) > 25)
+      ) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
+      pToeEdge = rows[i].p + 0.01;
+      break;
+    }
+  }
+
+  const toeMeans = [];
+  const toeGrads = [];
+  for (const r of rows) {
+    if (r.p >= pToeEdge && r.p <= pToeEdge + 0.12 && r.validFrac >= 0.5) {
+      toeMeans.push(r.mean);
+      toeGrads.push(r.grad);
+    }
+  }
+  const leatherLum = toeMeans.length ? medianOf(toeMeans) : 100;
+  const toeGrad = toeGrads.length ? medianOf(toeGrads) : 8;
+
+  const isLaceRow = (r) =>
+    r.validFrac >= 0.3 &&
+    (r.grad > Math.max(18, 2.2 * toeGrad) || r.mean < 0.55 * leatherLum);
+
+  let pLace = Math.max(pToeEdge + 0.10, spec.pLace);
+  const startLaceIdx = Math.ceil((pToeEdge + 0.08) * 100);
+  for (let i = startLaceIdx; i <= 85; i++) {
+    if (isLaceRow(rows[i])) {
+      let followHits = 0;
+      for (let d = 1; d <= 3 && i + d <= 100; d++) {
+        if (isLaceRow(rows[i + d])) followHits++;
+      }
+      if (followHits >= 2) {
+        pLace = Math.max(pToeEdge + 0.10, rows[i].p - 0.01);
+        break;
+      }
+    }
+  }
+
+  let pTop = spec.pTop;
+  const startTopIdx = Math.ceil((pLace + 0.15) * 100);
+  let i = startTopIdx;
+  while (i <= 99) {
+    const r = rows[i];
+    const isDarkCavity = r.validFrac >= 0.5 && r.mean < 0.40 * leatherLum && r.grad < 14;
+    const isBgInvalid = r.validFrac < 0.5;
+    if (isDarkCavity || isBgInvalid) {
+      const runType = isDarkCavity ? 'cavity' : 'bg';
+      const runStartP = r.p;
+      let j = i;
+      while (j <= 99) {
+        const rj = rows[j];
+        const matches = runType === 'cavity'
+          ? (rj.validFrac >= 0.5 && rj.mean < 0.40 * leatherLum && rj.grad < 14)
+          : (rj.validFrac < 0.5);
+        if (!matches) break;
+        j++;
+      }
+      const runEndP = rows[Math.min(99, j - 1)].p;
+      const span = runEndP - runStartP + 0.01;
+      if ((runType === 'cavity' && span >= 0.06) || (runType === 'bg' && span >= 0.03)) {
+        pTop = runStartP - 0.01;
+        break;
+      }
+      i = j;
+    } else {
+      i++;
+    }
+  }
+
+  pTop = clamp(pTop, pLace + 0.15, 0.97);
+  return { pToeEdge, pLace, pTop, toeGrad, leatherLum };
+}
+
+/**
+ * Synthesizes a 1024x1024 boot surface atlas RGBA buffer with a faithful
+ * front lace/vamp panel and seamless, stripe-free grained leather everywhere else.
  */
 export function synthesizeBootSurfaceAtlas({
   rgbaData,
@@ -181,6 +357,7 @@ export function synthesizeBootSurfaceAtlas({
   const u1 = box.u1 ?? 0.96;
   const v0 = box.v0 ?? 0.04;
   const v1 = box.v1 ?? 0.96;
+  const hasAlphaCutout = detectAlphaCutout(rgbaData, width, height);
 
   const rowGeometry = (p) => {
     const vUV = toeUp ? lerp(v1, v0, p) : lerp(v0, v1, p);
@@ -190,15 +367,28 @@ export function synthesizeBootSurfaceAtlas({
     return { vUV, center, half };
   };
 
-  // Extract lace-free toe-box leather patch
-  const pLo = 0.07;
-  const pHi = Math.max(0.12, spec.pLace - 0.05);
+  const zones = detectFrontZones({
+    rgbaData,
+    width,
+    height,
+    box,
+    toeUp,
+    hasAlphaCutout,
+    spec,
+    rowGeometry,
+  });
+  const { pToeEdge, pLace, pTop } = zones;
+
+  // Extract clean lace-free toe-box leather patch strictly inside [pToeEdge+0.02 .. pLace-0.04]
+  const pLo = pToeEdge + 0.02;
+  const pHi = Math.max(pToeEdge + 0.06, pLace - 0.04);
   const midRow = rowGeometry((pLo + pHi) * 0.5);
   const PW = Math.max(8, Math.round(0.80 * midRow.half * width));
   const PH = Math.max(8, Math.round((pHi - pLo) * Math.abs(v1 - v0) * height));
 
   const patchRGB = new Float32Array(PW * PH * 3);
   const patchValid = new Uint8Array(PW * PH);
+  const patchLum = new Float32Array(PW * PH);
   const validSamples = [];
 
   for (let py = 0; py < PH; py++) {
@@ -208,7 +398,7 @@ export function synthesizeBootSurfaceAtlas({
     for (let px = 0; px < PW; px++) {
       const tX = PW > 1 ? (px / (PW - 1)) * 2 - 1 : 0;
       const u = center + tX * 0.40 * half;
-      const sample = samplePhotoBilinear(rgbaData, width, height, u, vUV);
+      const sample = samplePhotoBilinear(rgbaData, width, height, u, vUV, hasAlphaCutout);
       const pIdx = py * PW + px;
       if (sample.valid) {
         patchValid[pIdx] = 1;
@@ -216,22 +406,26 @@ export function synthesizeBootSurfaceAtlas({
         patchRGB[pIdx * 3 + 1] = sample.g;
         patchRGB[pIdx * 3 + 2] = sample.b;
         const lum = 0.2126 * sample.r + 0.7152 * sample.g + 0.0722 * sample.b;
+        patchLum[pIdx] = lum;
         validSamples.push({ r: sample.r, g: sample.g, b: sample.b, lum });
       }
     }
   }
 
   let leatherRGB;
+  let medianLum;
   if (validSamples.length >= 16) {
     validSamples.sort((a, b) => a.lum - b.lum);
     const med = validSamples[Math.floor(validSamples.length * 0.5)];
     leatherRGB = [med.r, med.g, med.b];
+    medianLum = med.lum;
   } else {
     leatherRGB = parseHexColor(dominantColor, [120, 120, 124]);
+    medianLum = 0.2126 * leatherRGB[0] + 0.7152 * leatherRGB[1] + 0.0722 * leatherRGB[2];
   }
 
   for (let i = 0; i < PW * PH; i++) {
-    if (!patchValid[i]) {
+    if (!patchValid[i] || Math.abs(patchLum[i] - medianLum) > 25) {
       patchRGB[i * 3] = leatherRGB[0];
       patchRGB[i * 3 + 1] = leatherRGB[1];
       patchRGB[i * 3 + 2] = leatherRGB[2];
@@ -288,59 +482,25 @@ export function synthesizeBootSurfaceAtlas({
   const atlasW = 1024;
   const atlasH = 1024;
   const data = new Uint8ClampedArray(atlasW * atlasH * 4);
-  const { pToe, pLace, pThroat, pTop, thetaPanel } = spec;
+  const { thetaPanel } = spec;
   const xSign = toeUp ? -1 : 1;
-  const leatherLum = 0.2126 * leatherRGB[0] + 0.7152 * leatherRGB[1] + 0.0722 * leatherRGB[2];
-
-  const sampleCenterRowLum = (p) => {
-    const { vUV, center, half } = rowGeometry(p);
-    let sum = 0;
-    let cnt = 0;
-    for (let k = -2; k <= 2; k++) {
-      const s = samplePhotoBilinear(rgbaData, width, height, center + (k / 2) * 0.18 * half, vUV);
-      if (s.valid) {
-        sum += 0.2126 * s.r + 0.7152 * s.g + 0.0722 * s.b;
-        cnt++;
-      }
-    }
-    return cnt > 0 ? sum / cnt : null;
-  };
-
-  // Trim any remaining outsole rim at the toe tip and stop before the dark collar cavity at the top.
-  let effectivePToe = pToe;
-  const toeScanMax = Math.min(0.16, pLace - 0.04);
-  for (let p = pToe; p <= toeScanMax; p += 0.015) {
-    const rLum = sampleCenterRowLum(p);
-    if (rLum !== null && Math.abs(rLum - leatherLum) > 34) {
-      effectivePToe = Math.min(toeScanMax, p + 0.02);
-    } else if (rLum !== null) {
-      break;
-    }
-  }
-
-  let effectivePTop = pTop;
-  if (leatherLum > 60) {
-    for (let p = pLace + 0.04; p <= pTop; p += 0.02) {
-      const rLum = sampleCenterRowLum(p);
-      if (rLum !== null && rLum < Math.min(48, leatherLum * 0.48)) {
-        effectivePTop = Math.max(pLace + 0.12, p - 0.02);
-        break;
-      }
-    }
-  }
 
   for (let ty = 0; ty < atlasH; ty++) {
     const v = 1 - (ty + 0.5) / atlasH;
-    const p = clamp(pToe + ((v - 0.03) / 0.94) * (pTop - pToe), pToe, pTop);
+    const q = clamp((v - 0.03) / 0.94, 0, 1);
+    const p = q < BOOT_ATLAS_Q_LACE
+      ? lerp(pToeEdge, pLace, q / BOOT_ATLAS_Q_LACE)
+      : lerp(pLace, pTop, (q - BOOT_ATLAS_Q_LACE) / (1 - BOOT_ATLAS_Q_LACE));
     const { vUV, center, half } = rowGeometry(p);
     const my = mirrorIndex(ty, PH);
+    const qFade = 1 - smoothstep(0.97, 1.0, q);
 
     for (let tx = 0; tx < atlasW; tx++) {
       const mx = mirrorIndex(tx, PW);
       const dIdx = (my * PW + mx) * 3;
-      const lr = clamp(leatherRGB[0] + 0.75 * detail[dIdx], 0, 255);
-      const lg = clamp(leatherRGB[1] + 0.75 * detail[dIdx + 1], 0, 255);
-      const lb = clamp(leatherRGB[2] + 0.75 * detail[dIdx + 2], 0, 255);
+      const lr = clamp(leatherRGB[0] + clamp(0.6 * detail[dIdx], -14, 14), 0, 255);
+      const lg = clamp(leatherRGB[1] + clamp(0.6 * detail[dIdx + 1], -14, 14), 0, 255);
+      const lb = clamp(leatherRGB[2] + clamp(0.6 * detail[dIdx + 2], -14, 14), 0, 255);
 
       const u = (tx + 0.5) / atlasW;
       const theta = (u - 0.5) * 2 * Math.PI;
@@ -350,19 +510,14 @@ export function synthesizeBootSurfaceAtlas({
       let outG = lg;
       let outB = lb;
 
-      if (absTheta < thetaPanel && p >= effectivePToe && p <= effectivePTop) {
+      if (absTheta < thetaPanel) {
         const uPhoto = center + half * 0.96 * Math.sin(theta) * xSign;
-        const sample = samplePhotoBilinear(rgbaData, width, height, uPhoto, vUV);
+        const sample = samplePhotoBilinear(rgbaData, width, height, uPhoto, vUV, hasAlphaCutout);
         if (sample.valid) {
-          const sampleLum = 0.2126 * sample.r + 0.7152 * sample.g + 0.0722 * sample.b;
-          const isOutsoleBleed = p < Math.min(0.14, pLace - 0.02) && Math.abs(sampleLum - leatherLum) > 38;
-          const isCavityBleed = leatherLum > 60 && p > pThroat && sampleLum < Math.min(44, leatherLum * 0.44);
-          if (!isOutsoleBleed && !isCavityBleed) {
-            const w = 1 - smoothstep(0.72 * thetaPanel, thetaPanel, absTheta);
-            outR = lerp(lr, sample.r, w);
-            outG = lerp(lg, sample.g, w);
-            outB = lerp(lb, sample.b, w);
-          }
+          const w = (1 - smoothstep(0.72 * thetaPanel, thetaPanel, absTheta)) * qFade;
+          outR = lerp(lr, sample.r, w);
+          outG = lerp(lg, sample.g, w);
+          outB = lerp(lb, sample.b, w);
         }
       }
 
@@ -379,6 +534,7 @@ export function synthesizeBootSurfaceAtlas({
     width: atlasW,
     height: atlasH,
     spec,
+    zones: { pToeEdge, pLace, pTop },
     leatherHex: rgbToHex(leatherRGB[0], leatherRGB[1], leatherRGB[2]),
   };
 }
