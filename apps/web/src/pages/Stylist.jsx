@@ -3465,6 +3465,12 @@ export default function Stylist() {
                             }
                           }).flatMap(n => (n.payload?.proposals || n.payload?.outfit_recommendations || []));
 
+                          const notifRec = todayNotifRecs[0];
+                          const notifProposal = notifRec && Array.isArray(notifRec.items) && notifRec.items.length > 0
+                            ? { ...notifRec, date: notifRec.date || targetDateStr }
+                            : null;
+                          const effectiveProposal = currentProposal || notifProposal;
+
                           const hasContent = currentOutfit || currentProposal || todayOutfit || tomorrowOutfit || todayProposal || tomorrowProposal || todayNotifRecs.length > 0;
                           if (!hasContent) return null;
 
@@ -3551,11 +3557,11 @@ export default function Stylist() {
                                           </Badge>
                                         )}
                                       </div>
-                                      <p className="text-xs text-text-brand mt-0.5">
+                                        <p className="text-xs text-text-brand mt-0.5">
                                         {currentOutfit
                                           ? (currentOutfit.description || getOutfitName(currentOutfit.name))
-                                          : (currentProposal?.outfit_name || currentProposal?.title
-                                              ? `${currentProposal.outfit_name || currentProposal.title}${currentProposal.description && !currentProposal.description.includes('Curated based on your style profile') ? ` — ${currentProposal.description}` : ''}`
+                                          : (effectiveProposal?.outfit_name || effectiveProposal?.title
+                                              ? `${effectiveProposal.outfit_name || effectiveProposal.title}${effectiveProposal.description && !effectiveProposal.description.includes('Curated based on your style profile') ? ` — ${effectiveProposal.description}` : ''}`
                                               : (isTomorrow
                                                   ? t('stylist.tomorrowSuggestionSubtitle', { defaultValue: 'Curated for tomorrow based on your style profile, forecasted weather, and calendar events.' })
                                                   : t('stylist.todaySuggestionSubtitle', { defaultValue: 'Curated based on your style profile, weather conditions, and closet harmony.' })))}
@@ -3577,13 +3583,13 @@ export default function Stylist() {
                                       </Button>
                                     ) : (
                                       <>
-                                        {currentProposal && (
+                                        {effectiveProposal && (
                                           <Button
                                             size="sm"
                                             variant="outline"
                                             onClick={() => {
                                               setUserDismissedDetail(false);
-                                              setSelectedOutfitForDetail(proposalToOutfit(currentProposal, targetDateStr));
+                                              setSelectedOutfitForDetail(proposalToOutfit(effectiveProposal, targetDateStr));
                                             }}
                                             className="rounded-xl flex items-center gap-1.5 shadow-sm text-xs border-primary-brand text-primary-brand hover:bg-primary-shadow"
                                           >
@@ -3601,12 +3607,12 @@ export default function Stylist() {
                                               const newProp = await generateDailyProposalAction(true, 'daily', targetDateStr);
                                               if (newProp) {
                                                 setSelectedOutfitForDetail(proposalToOutfit(newProp, targetDateStr));
+                                                toast.success(
+                                                  isTomorrow
+                                                    ? t('stylist.tomorrowSuggestionRefreshed', { defaultValue: 'Refreshed tomorrow’s suggestion!' })
+                                                    : t('stylist.suggestionRefreshed', { defaultValue: 'Refreshed today’s suggestion!' })
+                                                );
                                               }
-                                              toast.success(
-                                                isTomorrow
-                                                  ? t('stylist.tomorrowSuggestionRefreshed', { defaultValue: 'Refreshed tomorrow’s suggestion!' })
-                                                  : t('stylist.suggestionRefreshed', { defaultValue: 'Refreshed today’s suggestion!' })
-                                              );
                                             } catch (err) {
                                               const errMsg = err?.response?.data?.detail || err?.message || t('common.error', { defaultValue: 'Failed to refresh' });
                                               toast.error(errMsg);
@@ -3619,11 +3625,11 @@ export default function Stylist() {
                                           <RefreshCw className={cn("!h-3.5 !w-3.5", generatingDaily && "animate-spin")} />
                                           <span>{t('stylist.refreshSuggestion', { defaultValue: 'New Look' })}</span>
                                         </Button>
-                                        {currentProposal && (
+                                        {effectiveProposal && (
                                           <Button
                                             size="sm"
                                             onClick={async () => {
-                                              await handleWearDailyProposal(currentProposal);
+                                              await handleWearDailyProposal(effectiveProposal);
                                             }}
                                             className="rounded-xl flex items-center gap-1.5 shadow-sm text-xs !bg-primary-brand text-white"
                                           >
@@ -3641,7 +3647,7 @@ export default function Stylist() {
                                 </div>
                                 {/* Garments Preview row */}
                                 {(() => {
-                                  const itemsToRender = currentOutfit?.garments || currentProposal?.items || (todayNotifRecs[0]?.items) || [];
+                                  const itemsToRender = currentOutfit?.garments || effectiveProposal?.items || [];
                                   if (itemsToRender.length === 0) return null;
                                   return (
                                     <div className="flex gap-2 overflow-x-auto flex-nowrap pb-3">
@@ -3656,8 +3662,8 @@ export default function Stylist() {
                                               setUserDismissedDetail(false);
                                               if (currentOutfit) {
                                                 setSelectedOutfitForDetail(currentOutfit);
-                                              } else if (currentProposal) {
-                                                setSelectedOutfitForDetail(proposalToOutfit(currentProposal, targetDateStr));
+                                              } else if (effectiveProposal) {
+                                                setSelectedOutfitForDetail(proposalToOutfit(effectiveProposal, targetDateStr));
                                               }
                                             }}
                                             className="flex items-center gap-2 p-2 rounded-[12px] border border-border hover:border-primary-brand hover:bg-primary-shadow cursor-pointer transition-colors"

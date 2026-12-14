@@ -9,42 +9,13 @@ import { api, userStore } from '@/lib/api';
 const FRESH_MS = 15 * 60 * 1000; // 15 minutes cache window
 
 /**
- * Check if the user has access to daily proposals/scheduler based on subscription tier,
- * active trial, or tester/admin roles. Matches backend check_scheduler_access logic.
+ * Check if the user has access to daily proposals/scheduler.
+ * Matches backend check_scheduler_access logic: all authenticated users
+ * (including free tier, consuming 1 AI credit per newly generated suggestion)
+ * are permitted to use daily outfit suggestions.
  */
 export function hasDailyProposalAccess(user) {
-  if (!user) return false;
-  const sub = user.subscription || {};
-  const isActive = Boolean(sub.is_active);
-  const planType = (sub.plan_type || 'free').toLowerCase();
-  const tier = (sub.tier || 'free').toLowerCase();
-  const isTester = Boolean(sub.is_tester || planType === 'tester' || user.roles?.includes('tester'));
-  const isAdmin = Boolean(user.roles?.includes('admin'));
-  if (isTester || isAdmin) return true;
-
-  // 1. Check active trial in trial_info
-  const trial = user.trial_info || {};
-  if (trial.is_active && trial.expires_at) {
-    try {
-      const exp = new Date(trial.expires_at).getTime();
-      if (!Number.isNaN(exp) && exp > Date.now()) return true;
-    } catch { /* ignore */ }
-  }
-
-  // 2. Check active paid subscription
-  if (isActive && planType !== 'free') {
-    if (sub.expires_at) {
-      try {
-        const exp = new Date(sub.expires_at).getTime();
-        if (!Number.isNaN(exp) && exp <= Date.now()) return false;
-      } catch { /* ignore */ }
-    }
-    if (['pro', 'manager', 'business', 'professional'].includes(tier) ||
-        ['pro', 'manager', 'business', 'professional'].includes(planType)) {
-      return true;
-    }
-  }
-  return false;
+  return Boolean(user && typeof user === 'object' && Object.keys(user).length > 0);
 }
 
 let _state = {

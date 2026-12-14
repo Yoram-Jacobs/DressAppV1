@@ -191,7 +191,7 @@ export default function Home() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { canAccessMigration } = useTierLimits();
+  const { canAccessMigration, canAccessScheduler } = useTierLimits();
   const closet = useClosetStore({ prewarm: true });
   const loc = useAppLocation();
   const isAdmin = (user?.roles || []).includes("admin");
@@ -360,11 +360,6 @@ export default function Home() {
   const totalGarments = closet.total || (closet.items?.length ?? 0);
   const isClosetEmpty = totalGarments === 0;
 
-  const sub = user?.subscription || {};
-  const isActiveSub = sub.is_active || false;
-  const planType = sub.plan_type || sub.tier || "free";
-  const isFreeTier = !user || !isActiveSub || planType === "free";
-
   const dailyProposal = dailyStore?.dailyProposal || (dailyStore?.proposals && dailyStore.proposals[0]) || null;
   const garmentsSummary = dailyProposal?.items?.length
     ? dailyProposal.items.map((i) => i.name || i.title || labelForCategory(i.category, t)).filter(Boolean).slice(0, 2).join(" + ")
@@ -388,7 +383,7 @@ export default function Home() {
     suggestionSub = t("home.addItemsToClosetSub", { defaultValue: "Upload clothes to get daily AI outfits" });
     suggestionLink = "/closet/add";
     suggestionImg = Closet;
-  } else if (isFreeTier) {
+  } else if (!canAccessScheduler) {
     suggestionBadge = t("home.upgrade", { defaultValue: "Upgrade" });
     suggestionTitle = t("home.upgradePlanTitle", { defaultValue: "Upgrade your Plan" });
     suggestionSub = t("home.upgradePlanSub", { defaultValue: "Unlock daily personalized AI outfits" });
@@ -399,7 +394,7 @@ export default function Home() {
     suggestionBadge = `${score}% ${t("home.match", { defaultValue: "Match" })}`;
     suggestionTitle = dailyProposal?.title || t("home.nordicAutumnLayer", { defaultValue: "Nordic Autumn Layer" });
     suggestionSub = garmentsSummary || dailyProposal?.description || t("home.navyBlazerKnit", { defaultValue: "Navy Blazer + Knit Sweater" });
-    suggestionLink = "/stylist";
+    suggestionLink = "/stylist?tab=match";
     const firstItem = dailyProposal?.items?.[0];
     const firstItemImg = firstItem ? (bestImageUrl(firstItem) || resolveMediaUrl(firstItem)) : null;
     suggestionImg = firstItemImg || Calender;
