@@ -5708,9 +5708,9 @@ export function createRealisticHeadwearGeometry({
       const yTopSide = isMale ? 1.575 : 1.478;
       const yTopBack = isMale ? 1.585 : 1.488;
 
-      const yBotFront = isMale ? 1.335 : 1.252;
-      const yBotSide = isMale ? 1.405 : 1.320;
-      const yBotBack = isMale ? 1.390 : 1.305;
+      const yBotFront = isMale ? 1.315 : 1.235;
+      const yBotSide = isMale ? 1.365 : 1.285;
+      const yBotBack = isMale ? 1.355 : 1.275;
 
       const evalHijabDrapeTop = (theta) => {
         const cosT = Math.cos(theta);
@@ -5730,8 +5730,8 @@ export function createRealisticHeadwearGeometry({
       for (let i = 0; i <= nyDrape; i++) {
         const isHemRing = i === nyDrape;
         const vDrape = isHemRing ? 1.0 : (i / (nyDrape - 1)) * 0.90;
-        const fSpread = Math.pow(smoothstep(0.04, 0.78, vDrape), 0.72);
-        const fChest = Math.pow(smoothstep(0.06, 0.85, vDrape), 0.75);
+        const fSpread = Math.pow(smoothstep(0.04, 0.65, vDrape), 0.65);
+        const fChest = Math.pow(smoothstep(0.06, 0.80, vDrape), 0.72);
         const vTex = isHemRing ? 0.06 : clamp(0.54 - (i / (nyDrape - 1)) * (0.54 - 0.185), 0.185, 0.54);
 
         for (let j = 0; j <= nxDrape; j++) {
@@ -5755,12 +5755,12 @@ export function createRealisticHeadwearGeometry({
 
             const torsoSl = defaultGetTorsoSlice(y, isMale);
             const anatNeck = sampleAnatomicalNeckRing(Math.max(y, isMale ? 1.485 : 1.400), theta, isMale, neckClear);
-            const clothClr = 0.015 + 0.005 * vDrape;
+            const clothClr = 0.016 + 0.008 * vDrape;
 
-            // Natural deltoid/shoulder drape width (never flares past outer arms like a lampshade)
-            const rxMaxShoulder = (isMale ? 0.215 : 0.175) + hOff * 0.6;
-            const rxTorsoFit = Math.min(torsoSl.rx + clothClr, rxMaxShoulder);
-            const rxTarget = Math.max(anatNeck.rx, rxTorsoFit);
+            // Cover shoulders/deltoids completely (F deltoid max|x|=0.227 at y=1.28..1.38)
+            const rxMaxShoulder = (isMale ? 0.285 : 0.242) + hOff * 0.6;
+            const rxShoulderTarget = Math.max(torsoSl.rx + clothClr + 0.008, rxMaxShoulder * fSpread);
+            const rxTarget = Math.max(anatNeck.rx, rxShoulderTarget);
 
             const zFrontTarget = Math.max(anatNeck.z, torsoSl.cz + torsoSl.rzFront + clothClr + 0.006);
             const zBackTarget = Math.min(anatNeck.z, torsoSl.cz - torsoSl.rzBack - clothClr);

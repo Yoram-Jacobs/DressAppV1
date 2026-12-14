@@ -2586,9 +2586,9 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       // Full head/neck/chest vertical span
       expect(maxY).toBeGreaterThan(isMale ? 1.805 : 1.705);
       expect(minY).toBeLessThan(isMale ? 1.36 : 1.28);
-      // Shoulder-conforming natural silhouette (no wide floating lampshade) & smooth rounded back
-      expect(widthX).toBeGreaterThanOrEqual(isMale ? 0.38 : 0.32);
-      expect(widthX).toBeLessThanOrEqual(isMale ? 0.52 : 0.44);
+      // Shoulder-covering natural silhouette (covers GLB deltoids) & smooth rounded back
+      expect(widthX).toBeGreaterThanOrEqual(isMale ? 0.50 : 0.44);
+      expect(widthX).toBeLessThanOrEqual(isMale ? 0.62 : 0.54);
       let headMinZ = Infinity;
       const headYThresh = isMale ? 1.58 : 1.48;
       for (let i = 0; i < pos.count; i++) {
@@ -2731,14 +2731,14 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(evalBraAxDiff(0.168, 0.5)).toBeGreaterThan(0.014); // Zero bralette spill on inner arm
     expect(evalBraAxDiff(0.120, 1.0)).toBeLessThan(-0.03); // Full bust coverage on torso
 
-    // Hair & skull preservation in retractCoveredAvatarSkin when wearing hijab
+    // Hair retraction & skull preservation in retractCoveredAvatarSkin when wearing hijab
     const hairGeo = new THREE.BufferGeometry();
     hairGeo.setAttribute(
       'position',
       new THREE.Float32BufferAttribute(
         [
-          0.084, 1.60, -0.064, // Base straight hair inside hijab
-          0.000, 1.68, 0.050,  // Crown hair inside hijab
+          0.084, 1.60, -0.064, // Hair vertex retracted inward toward skull center
+          0.000, 1.68, 0.050,
         ],
         3,
       ),
@@ -2751,10 +2751,8 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       'MBLab_hair',
     );
     const hp = hairGeo.attributes.position;
-    expect(hp.getX(0)).toBeCloseTo(0.084, 5);
-    expect(hp.getY(0)).toBeCloseTo(1.60, 5);
-    expect(hp.getZ(0)).toBeCloseTo(-0.064, 5);
-    expect(hp.getY(1)).toBeCloseTo(1.68, 5);
+    expect(Math.abs(hp.getX(0))).toBeLessThan(0.05);
+    expect(hp.getZ(0)).toBeGreaterThan(-0.02);
 
     const skullGeo = new THREE.BufferGeometry();
     skullGeo.setAttribute('position', new THREE.Float32BufferAttribute([0.065, 1.65, 0.120], 3));

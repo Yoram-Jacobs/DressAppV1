@@ -269,6 +269,7 @@ export const GARMENT_CAMERA_TARGETS = {
   belt: { target: [0, 1.05, 0], pos: [0, 1.08, 1.15] },
   watch: { target: [0.39, 1.00, 0.02], pos: [0.48, 1.06, 0.62] },
   headwear: { target: [0, 1.66, 0], pos: [0, 1.70, 0.95] },
+  hijab: { target: [0, 1.48, 0], pos: [0, 1.54, 1.15] },
   glasses: { target: [0, 1.58, 0], pos: [0, 1.60, 0.85] },
   gloves: { target: [0, 0.89, 0.02], pos: [0, 0.93, 0.68] },
   bag: { target: [-0.24, 0.82, 0.04], pos: [-0.30, 0.88, 1.20] },
@@ -1116,14 +1117,17 @@ export default function DressingRoom3D({
   const primarySlot = useMemo(() => {
     const normFocused = focusedSlot ? (normalizeGarmentRole(focusedSlot, focusedSlot, focusedSlot) || focusedSlot) : null;
     if (normFocused && GARMENT_CAMERA_TARGETS[normFocused]) {
+      if (normFocused === 'headwear' && coveredZones.hasHijab) return 'hijab';
       return normFocused;
     }
     const visibleGarments = activeGarments.filter(isGarmentVisible);
     if (visibleGarments.length > 1) {
       return 'full';
     }
-    return visibleGarments[0]?.slot || activeGarments[0]?.slot || 'full';
-  }, [focusedSlot, activeGarments, isGarmentVisible]);
+    const slot = visibleGarments[0]?.slot || activeGarments[0]?.slot || 'full';
+    if (slot === 'headwear' && coveredZones.hasHijab) return 'hijab';
+    return slot;
+  }, [focusedSlot, activeGarments, isGarmentVisible, coveredZones.hasHijab]);
 
   const initialCamConfig = useMemo(() => {
     return (!showAvatar && GARMENT_CAMERA_TARGETS[primarySlot])
@@ -1273,6 +1277,7 @@ export default function DressingRoom3D({
             <OrbitControls
               ref={controlsRef}
               makeDefault
+              target={initialCamConfig.target}
               minPolarAngle={Math.PI / 6}
               maxPolarAngle={(100 * Math.PI) / 180}
               minDistance={0.5}
