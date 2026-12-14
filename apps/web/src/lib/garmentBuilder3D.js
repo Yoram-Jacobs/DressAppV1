@@ -5631,17 +5631,17 @@ export function createRealisticHeadwearGeometry({
     const hOff = clamp(off, 0.005, 0.012);
     const yC = isMale ? 1.676 : 1.576;
     const zC = isMale ? 0.046 : 0.040;
-    const rxHead = (isMale ? 0.097 : 0.096) + hOff * 0.5;
-    const ryTop = (isMale ? 0.136 : 0.134) + hOff * 0.5;
-    const ryBot = isMale ? 0.124 : 0.122;
-    const rzFront = (isMale ? 0.120 : 0.118) + hOff * 0.5;
-    const rzBack = (isMale ? 0.114 : 0.118) + hOff * 0.5;
+    const rxHead = (isMale ? 0.099 : 0.098) + hOff * 0.5;
+    const ryTop = (isMale ? 0.140 : 0.138) + hOff * 0.5;
+    const ryBot = isMale ? 0.125 : 0.123;
+    const rzFront = (isMale ? 0.124 : 0.122) + hOff * 0.5;
+    const rzBack = (isMale ? 0.118 : 0.120) + hOff * 0.5;
 
-    // Part 1: Smooth Rounded Cranial Wrap (front-polar ellipsoid -> zero back corner, zero forehead poke)
+    // Part 1: Smooth Rounded Cranial Wrap (front-polar ellipsoid -> zero back corner, zero crown/forehead poke)
     const nAlpha = 24;
     const nPhi = 48;
-    const alphaForehead = isMale ? 0.34 : 0.35;
-    const alphaChin = isMale ? 1.24 : 1.26;
+    const alphaForehead = isMale ? 0.325 : 0.335;
+    const alphaChin = isMale ? 1.23 : 1.25;
     const hoodStartIdx = verts.length / 3;
     hijabWeldPairs = [];
 
@@ -5652,10 +5652,10 @@ export function createRealisticHeadwearGeometry({
         const phi = -Math.PI + (j / nPhi) * 2 * Math.PI;
         const uPhi = 0.5 * (1 - Math.cos(phi));
         const alphaOpen = alphaForehead + (alphaChin - alphaForehead) * Math.pow(uPhi, 0.90);
-        const alpha = alphaOpen + (Math.PI - 0.002 - alphaOpen) * uRing;
+        const alpha = alphaOpen + (Math.PI - alphaOpen) * uRing;
 
-        const sinA = Math.sin(alpha);
-        const cosA = Math.cos(alpha);
+        const sinA = isBackPole ? 0 : Math.sin(alpha);
+        const cosA = isBackPole ? -1 : Math.cos(alpha);
         const sinP = Math.sin(phi);
         const cosP = Math.cos(phi);
         const ry = cosP >= 0 ? ryTop : ryBot;
@@ -5668,12 +5668,13 @@ export function createRealisticHeadwearGeometry({
           Math.sin(uRing * Math.PI) *
           smoothstep(0.15, 0.55, uPhi);
 
-        const x = (rxHead + wrapRipple * 0.6) * sinA * sinP;
-        const y = yC + (ry + wrapRipple * 0.5) * sinA * cosP;
+        const x = isBackPole ? 0 : (rxHead + wrapRipple * 0.6) * sinA * sinP;
+        const y = isBackPole ? yC : yC + (ry + wrapRipple * 0.5) * sinA * cosP;
         const z = zC + (rz + (cosA < 0 ? wrapRipple : 0)) * cosA;
 
         verts.push(x, y, z);
-        deformWeights.push(0.0);
+        // Track cranial morph scale (tall/short head expansion) so scalp/forehead never pokes from top-down view
+        deformWeights.push(1.0);
 
         const uRaw = clamp(0.5 + 0.42 * sinA * sinP, 0.06, 0.94);
         const vRaw = clamp(0.92 - 0.44 * uRing - 0.14 * uPhi * (1 - uRing), 0.22, 0.94);
@@ -5696,7 +5697,7 @@ export function createRealisticHeadwearGeometry({
       }
     }
 
-    // Part 2: Conforming Neck Wrap & Curved U-Hem Shoulder / Chest Drape
+    // Part 2: Conforming Neck Wrap & Shoulder-to-Shoulder Curved Arch Drape (no vertical skirting)
     // (suppressed under raised hood so exterior cape tucks cleanly inside the hoodie collar without bleeding)
     if (!hasHoodOn) {
       const nyDrape = 18;
@@ -5708,9 +5709,9 @@ export function createRealisticHeadwearGeometry({
       const yTopSide = isMale ? 1.575 : 1.478;
       const yTopBack = isMale ? 1.585 : 1.488;
 
-      const yBotFront = isMale ? 1.315 : 1.235;
-      const yBotSide = isMale ? 1.365 : 1.285;
-      const yBotBack = isMale ? 1.355 : 1.275;
+      const yBotFront = isMale ? 1.295 : 1.215;
+      const yBotSide = isMale ? 1.440 : 1.352;
+      const yBotBack = isMale ? 1.325 : 1.245;
 
       const evalHijabDrapeTop = (theta) => {
         const cosT = Math.cos(theta);
@@ -5724,14 +5725,16 @@ export function createRealisticHeadwearGeometry({
         let zCol = anat.z;
         if (cosT > 0) zCol = zCol * (1 - fW * 0.45) + Math.max(zCol, zChinAnchor) * (fW * 0.45);
         if (cosT < 0) zCol = zCol * (1 - bW * 0.55) + Math.min(zCol, zNapeAnchor) * (bW * 0.55);
-        return { x: anat.x, y: yCol, z: zCol };
+        return { x: anat.x, y: yCol, z: zCol, rx: Math.abs(anat.x) };
       };
+
+      const shoulderSpanX = (isMale ? 0.250 : 0.218) + hOff * 0.5;
 
       for (let i = 0; i <= nyDrape; i++) {
         const isHemRing = i === nyDrape;
         const vDrape = isHemRing ? 1.0 : (i / (nyDrape - 1)) * 0.90;
-        const fSpread = Math.pow(smoothstep(0.04, 0.65, vDrape), 0.65);
-        const fChest = Math.pow(smoothstep(0.06, 0.80, vDrape), 0.72);
+        const fSpread = Math.pow(smoothstep(0.02, 1.0, vDrape), 0.55);
+        const fChest = Math.pow(smoothstep(0.04, 0.85, vDrape), 0.68);
         const vTex = isHemRing ? 0.06 : clamp(0.54 - (i / (nyDrape - 1)) * (0.54 - 0.185), 0.185, 0.54);
 
         for (let j = 0; j <= nxDrape; j++) {
@@ -5748,22 +5751,26 @@ export function createRealisticHeadwearGeometry({
             y = pTop.y;
             z = pTop.z;
           } else {
-            const frontW = Math.pow(Math.max(0, cosT), 1.6);
-            const backW = Math.pow(Math.max(0, -cosT), 1.6);
+            const frontW = Math.pow(Math.max(0, cosT), 1.35);
+            const backW = Math.pow(Math.max(0, -cosT), 1.35);
+            const sideW = Math.max(0, 1 - frontW - backW * 0.85);
             const yBot = yBotSide + (yBotFront - yBotSide) * frontW + (yBotBack - yBotSide) * backW;
-            y = pTop.y + (yBot - pTop.y) * vDrape;
+            // Arch smoothly upward over the trapezius/deltoid ridge before meeting the shoulder edge
+            const yBlend = vDrape + (Math.pow(vDrape, 1.38) - vDrape) * sideW;
+            y = pTop.y + (yBot - pTop.y) * yBlend;
 
             const torsoSl = defaultGetTorsoSlice(y, isMale);
             const anatNeck = sampleAnatomicalNeckRing(Math.max(y, isMale ? 1.485 : 1.400), theta, isMale, neckClear);
-            const clothClr = 0.016 + 0.008 * vDrape;
+            const clothClr = 0.015 + 0.006 * vDrape;
 
-            // Cover shoulders/deltoids completely (F deltoid max|x|=0.227 at y=1.28..1.38)
-            const rxMaxShoulder = (isMale ? 0.285 : 0.242) + hOff * 0.6;
-            const rxShoulderTarget = Math.max(torsoSl.rx + clothClr + 0.008, rxMaxShoulder * fSpread);
-            const rxTarget = Math.max(anatNeck.rx, rxShoulderTarget);
+            // Smooth diagonal slope along shoulders terminating at outer shoulder crest (zero vertical cylinder skirt)
+            const archWidth = shoulderSpanX * (1 - 0.12 * (frontW + backW));
+            const rxTarget = Math.max(anatNeck.rx, torsoSl.rx + clothClr + 0.005, pTop.rx + (archWidth - pTop.rx) * fSpread);
 
-            const zFrontTarget = Math.max(anatNeck.z, torsoSl.cz + torsoSl.rzFront + clothClr + 0.006);
-            const zBackTarget = Math.min(anatNeck.z, torsoSl.cz - torsoSl.rzBack - clothClr);
+            const zShoulderFront = (isMale ? 0.068 : 0.064) + 0.012 * vDrape;
+            const zShoulderBack = (isMale ? -0.072 : -0.070) - 0.008 * vDrape;
+            const zFrontTarget = Math.max(anatNeck.z, torsoSl.cz + torsoSl.rzFront + clothClr + 0.004, zShoulderFront);
+            const zBackTarget = Math.min(anatNeck.z, torsoSl.cz - torsoSl.rzBack - clothClr - 0.006, zShoulderBack);
 
             const pleat =
               0.0024 *
@@ -5776,20 +5783,21 @@ export function createRealisticHeadwearGeometry({
               (1 - 0.3 * vDrape);
             const foldOut = pleat + wrapWave;
 
-            const xTarget = (rxTarget + foldOut * 0.4) * sinT;
+            const xTarget = (rxTarget + foldOut * 0.35) * sinT;
+            const cosFull = Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.72);
             const zBase =
               cosT >= 0
-                ? torsoSl.cz + (zFrontTarget - torsoSl.cz + foldOut) * cosT
-                : torsoSl.cz + (zBackTarget - torsoSl.cz - foldOut * 0.6) * (-cosT);
+                ? torsoSl.cz + (zFrontTarget - torsoSl.cz + foldOut) * cosFull
+                : torsoSl.cz + (zBackTarget - torsoSl.cz - foldOut * 0.6) * (-cosFull);
 
             x = pTop.x * (1 - fSpread) + xTarget * fSpread;
             z = pTop.z * (1 - fChest) + zBase * fChest;
-            if (cosT >= 0.15) z = Math.max(z, torsoSl.cz + torsoSl.rzFront * cosT + 0.012 * fChest);
-            if (cosT <= -0.15) z = Math.min(z, torsoSl.cz - torsoSl.rzBack * (-cosT) - 0.010 * fChest);
+            if (cosT >= 0.15) z = Math.max(z, torsoSl.cz + torsoSl.rzFront * cosFull + 0.012 * fChest);
+            if (cosT <= -0.15) z = Math.min(z, torsoSl.cz - torsoSl.rzBack * (-cosFull) - 0.012 * fChest);
           }
 
           verts.push(x, y, z);
-          deformWeights.push(i === 0 ? 0.0 : smoothstep(0.18, 0.85, vDrape) * 0.80);
+          deformWeights.push(1.0);
 
           const uDrape = clamp(0.5 + 0.42 * sinT, 0.06, 0.94);
           uvs.push(uDrape, vTex);

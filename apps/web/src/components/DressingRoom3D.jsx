@@ -269,7 +269,7 @@ export const GARMENT_CAMERA_TARGETS = {
   belt: { target: [0, 1.05, 0], pos: [0, 1.08, 1.15] },
   watch: { target: [0.39, 1.00, 0.02], pos: [0.48, 1.06, 0.62] },
   headwear: { target: [0, 1.66, 0], pos: [0, 1.70, 0.95] },
-  hijab: { target: [0, 1.48, 0], pos: [0, 1.54, 1.15] },
+  hijab: { target: [0, 1.435, 0], pos: [0, 1.485, 1.24] },
   glasses: { target: [0, 1.58, 0], pos: [0, 1.60, 0.85] },
   gloves: { target: [0, 0.89, 0.02], pos: [0, 0.93, 0.68] },
   bag: { target: [-0.24, 0.82, 0.04], pos: [-0.30, 0.88, 1.20] },
@@ -288,7 +288,7 @@ function CameraController({
 }) {
   const { camera } = useThree();
   const targetCamPos = useRef(new THREE.Vector3(0, 1.05, 2.5));
-  const targetLookAt = useRef(new THREE.Vector3(0, 0.95, 0));
+  const targetLookAt = useRef(new THREE.Vector3(...(initialTarget || [0, 0.95, 0])));
   const frameCount = useRef(0);
 
   // Initialize controls target once on mount
@@ -1054,13 +1054,18 @@ export default function DressingRoom3D({
   }, [activeMeasurements, isMale, activeShapeParams, activeHair]);
 
   // Synchronized metric transform group: locks avatar and garments in 1:1 scale & floor alignment
+  // In standalone Garment Studio mode (!showAvatar), keep canonical 1:1 framing so hidden
+  // avatar height/tall morphs never shift standalone garments out of the camera center.
   const avatarMetricTransform = useMemo(() => {
+    if (!showAvatar) {
+      return { scale: [1, 1, 1], position: [0, 0, 0] };
+    }
     return getAvatarMetricTransform({
       isMale,
       height: activeMeasurements?.height,
       morphInfluences,
     });
-  }, [isMale, activeMeasurements?.height, morphInfluences]);
+  }, [showAvatar, isMale, activeMeasurements?.height, morphInfluences]);
 
   const toggleLayer = useCallback((garmentOrId) => {
     const targetId = typeof garmentOrId === 'object' ? garmentOrId.id : garmentOrId;

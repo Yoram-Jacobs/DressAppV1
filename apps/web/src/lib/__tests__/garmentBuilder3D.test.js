@@ -2713,6 +2713,35 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         }
       }
       expect(hijabUpperFrontZ).toBeGreaterThan(glbCrownMaxZ + 0.005);
+
+      // Shoulder-to-shoulder arch drape (no vertical skirting) & watertight cranial morph tracking
+      const jBack = 0;
+      const jFront = 24;
+      const jRight = 36;
+      const yHemFront = pos.getY(hemStart + jFront);
+      const yHemBack = pos.getY(hemStart + jBack);
+      const yHemSide = pos.getY(hemStart + jRight);
+      expect(yHemSide).toBeGreaterThan(yHemFront + 0.075);
+      expect(yHemSide).toBeGreaterThan(yHemBack + 0.055);
+
+      const p1Verts = 25 * 49;
+      const xRing12 = pos.getX(p1Verts + 12 * 49 + jRight);
+      const xRing15 = pos.getX(p1Verts + 15 * 49 + jRight);
+      const xRing18 = pos.getX(p1Verts + 18 * 49 + jRight);
+      expect(xRing18).toBeGreaterThan(xRing15 + 0.012);
+      expect(xRing15).toBeGreaterThan(xRing12 + 0.020);
+
+      // Watertight back pole + cranial morph weight=1 so skull tall/short morphs never open crown hole
+      const backPoleStart = 24 * 49;
+      const dWt = geo.attributes.deformWeight;
+      for (let j = 0; j <= 48; j++) {
+        const idxPole = backPoleStart + j;
+        expect(Math.hypot(pos.getX(idxPole), pos.getY(idxPole) - (isMale ? 1.676 : 1.576))).toBeLessThan(1e-4);
+        expect(dWt.getX(idxPole)).toBe(1.0);
+      }
+      for (let k = 0; k < pos.count; k++) {
+        expect(dWt.getX(k)).toBe(1.0);
+      }
     }
   });
 

@@ -114,7 +114,7 @@ jest.mock('@react-three/drei', () => ({
   ContactShadows: () => <div data-testid="mock-contact-shadows" />,
 }));
 
-import DressingRoom3D from '@/components/DressingRoom3D';
+import DressingRoom3D, { GARMENT_CAMERA_TARGETS } from '@/components/DressingRoom3D';
 import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba, buildHoodTexture } from '@/components/GarmentMesh3D';
 import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
 import * as catalog from '@/lib/garmentTemplatesCatalog';
@@ -1181,5 +1181,38 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
         expect(rOutAtSameY).toBeGreaterThanOrEqual(rIn + 0.008);
       }
     }
+  });
+
+  test('centers standalone hijab camera target in the studio display and ignores avatar height scaling when avatar is hidden', () => {
+    expect(GARMENT_CAMERA_TARGETS.hijab).toBeDefined();
+    // Mid-chest/head arch midpoint (~1.466m) shifted slightly down to 1.435m so rendered hijab clears bottom toolbar cleanly
+    expect(GARMENT_CAMERA_TARGETS.hijab.target[1]).toBeGreaterThanOrEqual(1.40);
+    expect(GARMENT_CAMERA_TARGETS.hijab.target[1]).toBeLessThanOrEqual(1.46);
+    expect(GARMENT_CAMERA_TARGETS.hijab.pos[2]).toBeGreaterThanOrEqual(1.18);
+
+    const { container } = render(
+      <DressingRoom3D
+        open={true}
+        initialShowAvatar={false}
+        standaloneMode={true}
+        focusedSlot="headwear"
+        outfit={{
+          id: 'hijab-studio-test',
+          name: 'Black Jersey Hijab',
+          items: [
+            {
+              id: 'hijab-1',
+              slot: 'headwear',
+              name: 'Black Jersey Hijab',
+              sub_category: 'Hijab',
+              category: 'Accessories',
+              image_url: '/placeholder.png',
+            },
+          ],
+        }}
+        userMeasurements={{ height: 155, body_type: 'tall', tall: 1.0 }}
+      />
+    );
+    expect(container.querySelector('[data-testid="mock-three-canvas"]')).toBeInTheDocument();
   });
 });
