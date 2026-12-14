@@ -262,12 +262,14 @@ describe('hijabTextureSynthesizer', () => {
     expect(resolveGarmentSlot({ category: 'accessory', item_type: 'hijab', name: 'Chiffon Wrap' })).toBe('headwear');
   });
 
-  test('retractCoveredAvatarSkin hides/retracts all hair vertices under a hijab while keeping face skin untouched', () => {
+  test('retractCoveredAvatarSkin gently tucks only excessive hair protruding outside the hijab wrap while keeping base hair and face skin untouched', () => {
     const hairGeo = new THREE.BufferGeometry();
-    // 2 vertices: crown hair (y=1.70) and long nape/shoulder hair below capCrownBaseY (y=1.45)
+    // Excessive crown hair (x=0.11, y=1.74, z=0.04) and stray back hair (x=-0.08, y=1.42, z=-0.09)
+    // plus base straight hair well inside the hijab wrap (x=0.075, y=1.58, z=-0.055)
     hairGeo.setAttribute('position', new THREE.Float32BufferAttribute([
-      0.09, 1.70, 0.04,
-      -0.08, 1.45, -0.09,
+      0.11, 1.74, 0.04,
+      -0.08, 1.42, -0.09,
+      0.075, 1.58, -0.055,
     ], 3));
 
     const faceGeo = new THREE.BufferGeometry();
@@ -281,13 +283,18 @@ describe('hijabTextureSynthesizer', () => {
     retractCoveredAvatarSkin(faceGeo, coveredZones, false, 'BodyMesh', 'skin_mat');
 
     const hPos = hairGeo.attributes.position.array;
-    // Both crown and long nape hair vertices are strongly retracted inward
-    expect(Math.abs(hPos[0])).toBeLessThan(0.05);
-    expect(Math.abs(hPos[3])).toBeLessThan(0.04);
-    expect(hPos[4]).toBeGreaterThan(1.45); // pulled up toward skull
+    // Excessive crown/back hair is pulled gently inward toward the hijab envelope
+    expect(Math.abs(hPos[0])).toBeLessThan(0.10);
+    expect(hPos[1]).toBeLessThan(1.71);
+    expect(hPos[4]).toBeGreaterThan(1.435);
+    expect(hPos[5]).toBeGreaterThan(-0.08);
+    // Base straight hair inside the hijab stays intact (not crushed to zero)
+    expect(hPos[6]).toBeCloseTo(0.075, 5);
+    expect(hPos[7]).toBeCloseTo(1.58, 5);
+    expect(hPos[8]).toBeCloseTo(-0.055, 5);
 
     const fPos = faceGeo.attributes.position.array;
-    // Face skin below capCrownBaseY remains completely untouched
+    // Face skin remains completely untouched
     expect(fPos[0]).toBeCloseTo(0.02, 5);
     expect(fPos[1]).toBeCloseTo(1.55, 5);
     expect(fPos[2]).toBeCloseTo(0.11, 5);

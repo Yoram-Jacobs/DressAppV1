@@ -76,21 +76,32 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
     const z = arr[idx + 2];
     const absX = Math.abs(x);
 
-    // 0a. Full-coverage hijab hair retraction: compress all hair vertices (crown, temples,
-    // nape, and long strands) deep inside the skull envelope so hair never pokes through.
+    // 0a. Conforming hijab hair envelope: preserve base straight hair intact underneath the
+    // rounded hijab wrap and gently tuck only stray hair vertices that exceed the wrap bounds.
     if (hasHijab && isHairMesh) {
-      const czSkull = isMale ? 0.020 : 0.045;
-      const skullTargetY = isMale ? 1.66 : 1.58;
-      arr[idx] = x * 0.45;
-      arr[idx + 1] = skullTargetY + (y - skullTargetY) * 0.45;
-      arr[idx + 2] = czSkull + (z - czSkull) * 0.45;
+      const sideMaxX = 0.089;
+      const crownCeilY = isMale ? 1.802 : 1.692;
+      const occiputMinZ = isMale ? -0.065 : -0.070;
+      const hairBotMinY = isMale ? 1.545 : 1.445;
+      if (absX > sideMaxX) {
+        const signX = x < 0 ? -1 : 1;
+        arr[idx] = signX * (sideMaxX + (absX - sideMaxX) * 0.25);
+      }
+      if (y > crownCeilY) {
+        arr[idx + 1] = crownCeilY + (y - crownCeilY) * 0.25;
+      } else if (y < hairBotMinY) {
+        arr[idx + 1] = hairBotMinY + (y - hairBotMinY) * 0.25;
+      }
+      if (z < occiputMinZ) {
+        arr[idx + 2] = occiputMinZ + (z - occiputMinZ) * 0.25;
+      }
       continue;
     }
 
     // 0. Headwear hair/crown collision mask: NEVER shrink or push exposed temple/nape hair
     // below the cap rim inside the skull skin. Only compress dome hair strictly inside the crown.
     const capCrownBaseY = isMale ? 1.699 : 1.612;
-    if ((hasHeadwear || hasHijab) && y > capCrownBaseY) {
+    if (hasHeadwear && !hasHijab && y > capCrownBaseY) {
       const tCrown = Math.min(1.0, (y - capCrownBaseY) / 0.065);
       const radXRetract = isHairMesh ? 0.16 : 0.05;
       const radZRetract = isHairMesh ? 0.18 : 0.05;
@@ -344,18 +355,6 @@ export default function AvatarMesh3D({
       const matName = Array.isArray(node.material)
         ? node.material.map((m) => m?.name).join(' ')
         : (node.material?.name || '');
-      const isHairNode = Boolean(
-        (matName && matName.toLowerCase().includes('hair')) ||
-        (node.name && node.name.toLowerCase().includes('hair'))
-      );
-      const isSkinNode = Boolean(
-        (matName && matName.toLowerCase().includes('skin')) ||
-        (node.name && node.name.toLowerCase().includes('skin'))
-      );
-      if (isHairNode && !isSkinNode && coveredZones?.hasHijab) {
-        node.visible = false;
-        return;
-      }
       const isNailsNode = Boolean(
         (matName && matName.includes('nails')) ||
         (node.name && node.name.includes('nails'))
@@ -441,7 +440,7 @@ export default function AvatarMesh3D({
       ? Object.fromEntries(
           Object.entries(morphInfluences).map(([k, v]) => [
             k,
-            k.startsWith('hair_') ? (coveredZones?.hasHijab ? 0 : Math.min(Number(v) || 0, 0.35)) : v,
+            k.startsWith('hair_') ? Math.min(Number(v) || 0, 0.35) : v,
           ])
         )
       : morphInfluences;

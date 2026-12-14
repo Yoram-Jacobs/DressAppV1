@@ -5619,234 +5619,185 @@ export function createRealisticHeadwearGeometry({
   };
 
   let hijabWeldPairs = null;
+  let hijabBackPoleRange = null;
+  let hijabHemVertStart = null;
   if (kind === 'hijab') {
-    // Dedicated Anatomical 3D Hijab Shell (full cranial wrap, open anterior face frame,
-    // flowing neck wrap, and flared shoulder / upper-chest drape with strict shared UV contract):
-    //   - Primary cloth vertices (crown, back, sides, face-frame rim, neck, shoulders, chest):
+    // Dedicated Anatomical 3D Hijab Shell (smooth rounded front-polar spherical wrap +
+    // conforming neck wrap & curved U-hem shoulder/chest drape with strict shared UV contract):
+    //   - Primary cloth vertices (crown, rounded back, sides, face-frame rim, neck, shoulders, chest):
     //     u in [0.05, 0.95], v in [0.18, 0.95]
     //   - Bottom-most hem / lace-trim ring ONLY (y-lowest drape skirt ring):
     //     u in [0.05, 0.95], v in [0.02, 0.16]
-    const hOff = clamp(off, 0.005, 0.015);
-    const hjCzHead = isMale ? 0.019 : 0.045;
-    const hjYCenter = isMale ? 1.655 : 1.565;
-    const hjHeadCoreY = hjYCenter - 0.015;
+    const hOff = clamp(off, 0.005, 0.012);
+    const yC = isMale ? 1.676 : 1.576;
+    const zC = isMale ? 0.046 : 0.040;
+    const rxHead = (isMale ? 0.097 : 0.096) + hOff * 0.5;
+    const ryTop = (isMale ? 0.136 : 0.134) + hOff * 0.5;
+    const ryBot = isMale ? 0.124 : 0.122;
+    const rzFront = (isMale ? 0.120 : 0.118) + hOff * 0.5;
+    const rzBack = (isMale ? 0.114 : 0.118) + hOff * 0.5;
 
-    const yBrow = (isMale ? 1.714 : 1.622) + hOff * 0.4;
-    const yChinWrap = isMale ? 1.542 : 1.450;
-    const zBrow = (isMale ? 0.129 : 0.118) + hOff * 0.5;
-    const zCheek = (isMale ? 0.102 : 0.095) + hOff * 0.5;
-    const zChinWrap = (isMale ? 0.080 : 0.086) + hOff;
-    const rxFace = (isMale ? 0.072 : 0.067) + hOff * 0.25;
-
-    const yBackTop = (isMale ? 1.766 : 1.670) + hOff * 0.6;
-    const ySideNeck = isMale ? 1.535 : 1.445;
-    const yBackNape = isMale ? 1.528 : 1.442;
-    const zBackOcc = (isMale ? -0.104 : -0.096) - hOff;
-    const rxSkull = (isMale ? 0.093 : 0.090) + hOff;
-    const neckClear = Math.max(0.012, hOff * 1.35);
-
-    const evalHijabCollar = (signS, tVal) => {
-      const tc = clamp(tVal, 0, 1);
-      const theta = (signS < 0 ? -1 : 1) * tc * Math.PI;
-      const cosT = Math.cos(theta);
-      const sinT = (tc <= 1e-6 || tc >= 1 - 1e-6) ? 0 : Math.sin(theta);
-      const ySeam = cosT >= 0
-        ? ySideNeck + (yChinWrap - ySideNeck) * Math.pow(cosT, 1.35)
-        : yBackNape + (ySideNeck - yBackNape) * smoothstep(-1.0, 0.0, cosT);
-      const anat = sampleAnatomicalNeckRing(ySeam, theta, isMale, neckClear);
-      const frontPinch = Math.pow(Math.max(0, cosT), 2.5);
-      const zCollar = anat.z * (1 - frontPinch) + Math.max(anat.z, zChinWrap) * frontPinch;
-      return { x: anat.x, y: ySeam, z: zCollar };
-    };
-
-    const pCollarFront = evalHijabCollar(1, 0);
-    const pCollarBack = evalHijabCollar(1, 1);
-
-    const evalHijabHood = (s, t) => {
-      const absS = Math.abs(s);
-      const signS = s < 0 ? -1 : 1;
-      const pCollar = evalHijabCollar(signS, t);
-      if (absS >= 1 - 1e-7) {
-        return { x: pCollar.x, y: pCollar.y, z: pCollar.z };
-      }
-
-      // Anterior face-frame arch (t = 0)
-      const ang = s * Math.PI;
-      const yMidF = 0.5 * (yBrow + yChinWrap);
-      const ryArchF = 0.5 * (yBrow - yChinWrap);
-      const xF = Math.sin(ang) * rxFace * (1.0 - 0.14 * Math.pow(Math.max(0, -Math.cos(ang)), 1.2));
-      const yF = yMidF + Math.cos(ang) * ryArchF;
-      const browW = Math.pow(Math.max(0, Math.cos(absS * Math.PI * 0.5)), 1.35);
-      const chinW = Math.pow(absS, 2.0);
-      const zF = zBrow * browW + (zCheek * (1 - chinW) + zChinWrap * chinW) * (1 - browW);
-
-      // Posterior occiput & draped back crown spine (t = 1)
-      const occDome = Math.pow(Math.max(0, Math.cos(absS * Math.PI * 0.5)), 1.15);
-      const yB = pCollarBack.y + (yBackTop - pCollarBack.y) * occDome;
-      const bunBack = 0.012 * Math.exp(-Math.pow((absS - 0.40) / 0.28, 2));
-      const zOccCurve = zBackOcc * Math.pow(Math.max(0, Math.cos(absS * Math.PI * 0.5)), 0.72) - bunBack;
-      const backNeckW = Math.pow(smoothstep(0.68, 1.0, absS), 1.6);
-      const zB = zOccCurve * (1 - backNeckW) + pCollarBack.z * backNeckW;
-
-      // C1-smooth lateral ear/temple clearance Coons blend
-      const bEar = Math.sin(t * Math.PI);
-      const xMidEar = signS * rxSkull * Math.sin(Math.min(1, absS * 1.08) * Math.PI * 0.82);
-      const xUpper = t < 0.5 ? (xF * (1 - bEar) + xMidEar * bEar) : (xMidEar * bEar);
-      const crownLift = (isMale ? 0.056 : 0.054) * Math.sin(t * Math.PI) * Math.pow(Math.max(0, 1 - absS * 1.05), 1.3);
-      const yUpper = yF * (1 - t) + yB * t + crownLift;
-      const zUpper = zF * Math.cos(t * Math.PI * 0.5) + zB * Math.sin(t * Math.PI * 0.5);
-
-      const seamW = Math.pow(smoothstep(0.55, 1.0, absS), 1.45);
-      const dySeam = pCollar.y - (pCollarFront.y * (1 - t) + pCollarBack.y * t);
-      const dzSeam = pCollar.z - (pCollarFront.z * Math.cos(t * Math.PI * 0.5) + pCollarBack.z * Math.sin(t * Math.PI * 0.5));
-
-      let x = xUpper * (1 - seamW * Math.sin(t * Math.PI * 0.5)) + pCollar.x * seamW;
-      let y = yUpper + seamW * dySeam;
-      let z = zUpper + seamW * dzSeam;
-
-      // Gentle face-frame hem curve + radial skull clearance above face-opening rim
-      const foldWave = 0.0018 * Math.sin(absS * 9.0 + t * 5.0) * Math.sin(t * Math.PI) * (1 - seamW) * smoothstep(0.20, 0.55, absS);
-      if (foldWave !== 0) {
-        const rxDir = x;
-        const ryDir = Math.max(0, y - hjHeadCoreY);
-        const rzDir = z - hjCzHead;
-        const rLen = Math.max(1e-4, Math.hypot(rxDir, ryDir, rzDir));
-        x += (rxDir / rLen) * foldWave;
-        y += (ryDir / rLen) * foldWave;
-        z += (rzDir / rLen) * foldWave;
-      }
-
-      const skullClampW = smoothstep(0.10, 0.30, t) * smoothstep(hjYCenter - 0.02, hjYCenter + 0.05, y) * (1 - seamW * 0.85);
-      if (skullClampW > 0) {
-        const rxSkMin = (isMale ? 0.090 : 0.087) + hOff * 0.7;
-        const rySkMin = (isMale ? 0.146 : 0.136) + hOff * 0.7;
-        const rzSkMin = (isMale ? 0.108 : 0.114) + hOff * 0.7;
-        const dy = y - hjHeadCoreY;
-        const dz = z - hjCzHead;
-        const ell = Math.hypot(x / rxSkMin, dy / rySkMin, dz / rzSkMin);
-        if (ell < 1.0 && ell > 1e-4) {
-          const sc = 1.0 + (1.0 / ell - 1.0) * skullClampW;
-          x *= sc;
-          y = hjHeadCoreY + dy * sc;
-          z = hjCzHead + dz * sc;
-        }
-      }
-
-      return { x, y, z };
-    };
-
-    // Part 1: Cranial Hood & Anterior Face Frame
-    const ns = 36; // even so j = ns/2 = 18 sits on s = 0 forehead/crown centerline
-    const nt = 22;
+    // Part 1: Smooth Rounded Cranial Wrap (front-polar ellipsoid -> zero back corner, zero forehead poke)
+    const nAlpha = 24;
+    const nPhi = 48;
+    const alphaForehead = isMale ? 0.34 : 0.35;
+    const alphaChin = isMale ? 1.24 : 1.26;
     const hoodStartIdx = verts.length / 3;
-    for (let i = 0; i <= nt; i++) {
-      const t = i / nt;
-      for (let j = 0; j <= ns; j++) {
-        const s = -1 + (j / ns) * 2;
-        const absS = Math.abs(s);
-        const p = evalHijabHood(s, t);
-        verts.push(p.x, p.y, p.z);
+    hijabWeldPairs = [];
+
+    for (let i = 0; i <= nAlpha; i++) {
+      const uRing = i / nAlpha;
+      const isBackPole = i === nAlpha;
+      for (let j = 0; j <= nPhi; j++) {
+        const phi = -Math.PI + (j / nPhi) * 2 * Math.PI;
+        const uPhi = 0.5 * (1 - Math.cos(phi));
+        const alphaOpen = alphaForehead + (alphaChin - alphaForehead) * Math.pow(uPhi, 0.90);
+        const alpha = alphaOpen + (Math.PI - 0.002 - alphaOpen) * uRing;
+
+        const sinA = Math.sin(alpha);
+        const cosA = Math.cos(alpha);
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+        const ry = cosP >= 0 ? ryTop : ryBot;
+        const rz = cosA >= 0 ? rzFront : rzBack;
+
+        // Ultra-subtle organic wrap ripple (<= 1.2 mm), fading smoothly to zero at rim and rear pole
+        const wrapRipple =
+          0.0012 *
+          Math.sin(phi * 3.0 + uRing * 4.5) *
+          Math.sin(uRing * Math.PI) *
+          smoothstep(0.15, 0.55, uPhi);
+
+        const x = (rxHead + wrapRipple * 0.6) * sinA * sinP;
+        const y = yC + (ry + wrapRipple * 0.5) * sinA * cosP;
+        const z = zC + (rz + (cosA < 0 ? wrapRipple : 0)) * cosA;
+
+        verts.push(x, y, z);
         deformWeights.push(0.0);
 
-        const uRaw = 0.5 + 0.42 * (Math.sin(s * Math.PI * 0.5) * (1 - absS) + Math.sin(s * t * Math.PI) * absS);
-        const vRaw = 0.93 - 0.38 * Math.pow(absS, 1.35) - 0.08 * t * (1 - absS);
-        uvs.push(clamp(uRaw, 0.06, 0.94), clamp(vRaw, 0.18, 0.94));
+        const uRaw = clamp(0.5 + 0.42 * sinA * sinP, 0.06, 0.94);
+        const vRaw = clamp(0.92 - 0.44 * uRing - 0.14 * uPhi * (1 - uRing), 0.22, 0.94);
+        uvs.push(uRaw, vRaw);
+      }
+      const rowStart = hoodStartIdx + i * (nPhi + 1);
+      hijabWeldPairs.push([rowStart, rowStart + nPhi]);
+      if (isBackPole) {
+        hijabBackPoleRange = [rowStart, rowStart + nPhi];
       }
     }
-    for (let i = 0; i < nt; i++) {
-      for (let j = 0; j < ns; j++) {
-        const a = hoodStartIdx + i * (ns + 1) + j;
+
+    for (let i = 0; i < nAlpha; i++) {
+      for (let j = 0; j < nPhi; j++) {
+        const a = hoodStartIdx + i * (nPhi + 1) + j;
         const b = a + 1;
-        const c = a + (ns + 1);
+        const c = a + (nPhi + 1);
         const d = c + 1;
         frontIndices.push(a, b, c, b, d, c);
       }
     }
 
-    // Part 2: Flowing Neck Wrap & Flared Shoulder / Upper-Chest Drape
+    // Part 2: Conforming Neck Wrap & Curved U-Hem Shoulder / Chest Drape
     // (suppressed under raised hood so exterior cape tucks cleanly inside the hoodie collar without bleeding)
-    hijabWeldPairs = [];
-    const rearRowBase = hoodStartIdx + nt * (ns + 1);
-    for (let j = 0; j < Math.floor(ns / 2); j++) {
-      hijabWeldPairs.push([rearRowBase + j, rearRowBase + (ns - j)]);
-    }
-
     if (!hasHoodOn) {
-      // Top ring (iDrape = 0) matches Part 1's neck-collar seam (|s| = 1) 1-to-1.
       const nyDrape = 18;
-      const nxDrape = 2 * nt; // 44 segments: j=0..nt -> theta=-pi..0, j=nt..2*nt -> theta=0..+pi
+      const nxDrape = 48;
       const drapeStartIdx = verts.length / 3;
+      const neckClear = Math.max(0.014, hOff * 1.45);
 
-      const yBotFront = isMale ? 1.350 : 1.270;
-      const yBotSideBack = isMale ? 1.364 : 1.284;
-      const rxCapeMax = (isMale ? 0.310 : 0.240) + hOff;
-      const rzFrontCapeMax = (isMale ? 0.188 : 0.155) + hOff;
-      const rzBackCapeMax = (isMale ? 0.118 : 0.116) + hOff;
-      const czCape = isMale ? 0.005 : 0.025;
+      const yTopFront = isMale ? 1.565 : 1.468;
+      const yTopSide = isMale ? 1.575 : 1.478;
+      const yTopBack = isMale ? 1.585 : 1.488;
+
+      const yBotFront = isMale ? 1.335 : 1.252;
+      const yBotSide = isMale ? 1.405 : 1.320;
+      const yBotBack = isMale ? 1.390 : 1.305;
+
+      const evalHijabDrapeTop = (theta) => {
+        const cosT = Math.cos(theta);
+        const fW = Math.pow(Math.max(0, cosT), 1.4);
+        const bW = Math.pow(Math.max(0, -cosT), 1.4);
+        const yCol = yTopSide + (yTopFront - yTopSide) * fW + (yTopBack - yTopSide) * bW;
+        const anat = sampleAnatomicalNeckRing(yCol, theta, isMale, neckClear);
+        // Tuck seamlessly into the lower boundary of Part 1 under chin & at rear nape
+        const zChinAnchor = isMale ? 0.098 : 0.088;
+        const zNapeAnchor = isMale ? -0.070 : -0.076;
+        let zCol = anat.z;
+        if (cosT > 0) zCol = zCol * (1 - fW * 0.45) + Math.max(zCol, zChinAnchor) * (fW * 0.45);
+        if (cosT < 0) zCol = zCol * (1 - bW * 0.55) + Math.min(zCol, zNapeAnchor) * (bW * 0.55);
+        return { x: anat.x, y: yCol, z: zCol };
+      };
 
       for (let i = 0; i <= nyDrape; i++) {
         const isHemRing = i === nyDrape;
-        const vDrape = isHemRing ? 1.0 : (i / (nyDrape - 1)) * 0.88;
-        const fLatFlare = Math.pow(smoothstep(0.04, 0.62, vDrape), 0.58);
-        const fSagFlare = Math.pow(smoothstep(0.06, 0.86, vDrape), 0.72);
-        const vTex = isHemRing ? 0.06 : clamp(0.55 - (i / (nyDrape - 1)) * (0.55 - 0.185), 0.185, 0.55);
+        const vDrape = isHemRing ? 1.0 : (i / (nyDrape - 1)) * 0.90;
+        const fSpread = Math.pow(smoothstep(0.04, 0.78, vDrape), 0.72);
+        const fChest = Math.pow(smoothstep(0.06, 0.85, vDrape), 0.75);
+        const vTex = isHemRing ? 0.06 : clamp(0.54 - (i / (nyDrape - 1)) * (0.54 - 0.185), 0.185, 0.54);
 
         for (let j = 0; j <= nxDrape; j++) {
           const theta = -Math.PI + (j / nxDrape) * 2 * Math.PI;
           const sinT = Math.sin(theta);
           const cosT = Math.cos(theta);
-          const signS = theta < 0 ? -1 : 1;
-          const tCollar = Math.abs(theta) / Math.PI;
-          const pC = evalHijabCollar(signS, tCollar);
+          const pTop = evalHijabDrapeTop(theta);
 
           let x;
           let y;
           let z;
           if (i === 0) {
-            x = pC.x;
-            y = pC.y;
-            z = pC.z;
+            x = pTop.x;
+            y = pTop.y;
+            z = pTop.z;
           } else {
-            const yBot = yBotSideBack - (yBotSideBack - yBotFront) * Math.pow(Math.max(0, cosT), 1.4);
-            y = pC.y + (yBot - pC.y) * vDrape;
+            const frontW = Math.pow(Math.max(0, cosT), 1.6);
+            const backW = Math.pow(Math.max(0, -cosT), 1.6);
+            const yBot = yBotSide + (yBotFront - yBotSide) * frontW + (yBotBack - yBotSide) * backW;
+            y = pTop.y + (yBot - pTop.y) * vDrape;
 
             const torsoSl = defaultGetTorsoSlice(y, isMale);
             const anatNeck = sampleAnatomicalNeckRing(Math.max(y, isMale ? 1.485 : 1.400), theta, isMale, neckClear);
-            const rxTarget = Math.max(anatNeck.rx, rxCapeMax * fLatFlare + anatNeck.rx * (1 - fLatFlare));
-            const zFrontTarget = Math.max(
-              pC.z,
-              czCape + rzFrontCapeMax * fSagFlare + (anatNeck.z - czCape) * (1 - fSagFlare),
-              torsoSl.cz + torsoSl.rzFront + 0.024
-            );
-            const zBackTarget = Math.min(
-              pC.z,
-              czCape - rzBackCapeMax * fSagFlare + (anatNeck.z - czCape) * (1 - fSagFlare),
-              torsoSl.cz - torsoSl.rzBack - 0.018
-            );
+            const clothClr = 0.015 + 0.005 * vDrape;
 
-            // Outward-biased cloth fold ripples (pleated chest & shoulder drape)
-            const pleat = 0.0032 * (0.5 + 0.5 * Math.sin(theta * 5.0 + 0.4 * Math.sin(vDrape * Math.PI))) * smoothstep(0.08, 0.45, vDrape);
-            const wrapWave = 0.0026 * (0.5 + 0.5 * Math.sin((theta * 0.8 + vDrape * 3.0) * Math.PI)) * smoothstep(0.05, 0.35, vDrape) * (1 - 0.3 * vDrape);
+            // Natural deltoid/shoulder drape width (never flares past outer arms like a lampshade)
+            const rxMaxShoulder = (isMale ? 0.215 : 0.175) + hOff * 0.6;
+            const rxTorsoFit = Math.min(torsoSl.rx + clothClr, rxMaxShoulder);
+            const rxTarget = Math.max(anatNeck.rx, rxTorsoFit);
+
+            const zFrontTarget = Math.max(anatNeck.z, torsoSl.cz + torsoSl.rzFront + clothClr + 0.006);
+            const zBackTarget = Math.min(anatNeck.z, torsoSl.cz - torsoSl.rzBack - clothClr);
+
+            const pleat =
+              0.0024 *
+              (0.5 + 0.5 * Math.sin(theta * 5.0 + 0.4 * Math.sin(vDrape * Math.PI))) *
+              smoothstep(0.10, 0.50, vDrape);
+            const wrapWave =
+              0.0018 *
+              (0.5 + 0.5 * Math.sin((theta * 0.8 + vDrape * 3.0) * Math.PI)) *
+              smoothstep(0.08, 0.40, vDrape) *
+              (1 - 0.3 * vDrape);
             const foldOut = pleat + wrapWave;
 
-            const xTarget = (rxTarget + foldOut * 0.6) * sinT;
-            const zBase = cosT >= 0
-              ? czCape + (zFrontTarget - czCape + foldOut) * cosT
-              : czCape + (zBackTarget - czCape - foldOut * 0.8) * (-cosT);
-            x = pC.x * (1 - fLatFlare) + xTarget * fLatFlare;
-            z = pC.z * (1 - fSagFlare) + zBase * fSagFlare;
-            // Enforce minimum sagittal clearance even at small vDrape
-            if (cosT >= 0.15) z = Math.max(z, torsoSl.cz + torsoSl.rzFront * cosT + 0.014 * fSagFlare);
-            if (cosT <= -0.15) z = Math.min(z, torsoSl.cz + torsoSl.rzBack * cosT - 0.012 * fSagFlare);
+            const xTarget = (rxTarget + foldOut * 0.4) * sinT;
+            const zBase =
+              cosT >= 0
+                ? torsoSl.cz + (zFrontTarget - torsoSl.cz + foldOut) * cosT
+                : torsoSl.cz + (zBackTarget - torsoSl.cz - foldOut * 0.6) * (-cosT);
+
+            x = pTop.x * (1 - fSpread) + xTarget * fSpread;
+            z = pTop.z * (1 - fChest) + zBase * fChest;
+            if (cosT >= 0.15) z = Math.max(z, torsoSl.cz + torsoSl.rzFront * cosT + 0.012 * fChest);
+            if (cosT <= -0.15) z = Math.min(z, torsoSl.cz - torsoSl.rzBack * (-cosT) - 0.010 * fChest);
           }
 
           verts.push(x, y, z);
           deformWeights.push(i === 0 ? 0.0 : smoothstep(0.18, 0.85, vDrape) * 0.80);
 
-          const uDrape = clamp(0.5 + 0.42 * Math.sin(theta), 0.06, 0.94);
+          const uDrape = clamp(0.5 + 0.42 * sinT, 0.06, 0.94);
           uvs.push(uDrape, vTex);
         }
       }
+
+      hijabHemVertStart = drapeStartIdx + nyDrape * (nxDrape + 1);
+
       for (let i = 0; i < nyDrape; i++) {
         for (let j = 0; j < nxDrape; j++) {
           const a = drapeStartIdx + i * (nxDrape + 1) + j;
@@ -5857,16 +5808,6 @@ export function createRealisticHeadwearGeometry({
         }
       }
 
-      for (let j = 0; j <= nxDrape; j++) {
-        const drapeCollarIdx = drapeStartIdx + j;
-        if (j <= nt) {
-          const iHood = nt - j;
-          hijabWeldPairs.push([drapeCollarIdx, hoodStartIdx + iHood * (ns + 1)]);
-        } else {
-          const iHood = j - nt;
-          hijabWeldPairs.push([drapeCollarIdx, hoodStartIdx + iHood * (ns + 1) + ns]);
-        }
-      }
       for (let i = 0; i <= nyDrape; i++) {
         const rowBase = drapeStartIdx + i * (nxDrape + 1);
         hijabWeldPairs.push([rowBase, rowBase + nxDrape]);
@@ -7469,6 +7410,13 @@ export function createRealisticHeadwearGeometry({
   geo.addGroup(0, frontIndices.length, 0);
   geo.addGroup(frontIndices.length, backIndices.length, 1);
   geo.computeVertexNormals();
+  if (hijabBackPoleRange && geo.attributes.normal) {
+    const nAttr = geo.attributes.normal;
+    for (let idx = hijabBackPoleRange[0]; idx <= hijabBackPoleRange[1]; idx++) {
+      nAttr.setXYZ(idx, 0, 0, -1);
+    }
+    nAttr.needsUpdate = true;
+  }
   if (hijabWeldPairs && geo.attributes.normal) {
     const nAttr = geo.attributes.normal;
     for (let k = 0; k < hijabWeldPairs.length; k++) {
@@ -7489,6 +7437,7 @@ export function createRealisticHeadwearGeometry({
     hatKind: kind,
     yBrim,
     yTop: geo.boundingBox?.max?.y || yBrim + 0.1,
+    ...(hijabHemVertStart != null ? { hijabHemVertStart } : {}),
   };
   return geo;
 }

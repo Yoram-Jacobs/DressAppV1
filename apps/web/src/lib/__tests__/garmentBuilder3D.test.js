@@ -40,6 +40,11 @@ import {
 } from '../avatarMorphField';
 import { resolveBottomLength } from '../garmentSilhouette';
 import { resolveGarmentTemplate } from '../garmentTemplatesCatalog';
+import {
+  MODERN_UNDERWEAR_CACHE_KEY,
+  patchModernUnderwearShaderSource,
+} from '../avatarUnderwearShader';
+import { retractCoveredAvatarSkin } from '../../components/AvatarMesh3D';
 
 function makeSyntheticMask({ nx = 40, ny = 80, runsAtFrac }) {
   const runsByRow = [];
@@ -2577,22 +2582,36 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       const box = geo.boundingBox;
       const minY = box.min.y;
       const maxY = box.max.y;
+      const widthX = box.max.x - box.min.x;
       // Full head/neck/chest vertical span
-      expect(maxY).toBeGreaterThan(isMale ? 1.795 : 1.695);
-      expect(minY).toBeLessThan(isMale ? 1.37 : 1.29);
-      // Full shoulder drape width & rear occiput coverage
-      expect(box.max.x - box.min.x).toBeGreaterThan(isMale ? 0.58 : 0.44);
-      expect(box.min.z).toBeLessThan(isMale ? -0.10 : -0.095);
-      expect(box.max.z).toBeGreaterThan(isMale ? 0.175 : 0.145);
+      expect(maxY).toBeGreaterThan(isMale ? 1.805 : 1.705);
+      expect(minY).toBeLessThan(isMale ? 1.36 : 1.28);
+      // Shoulder-conforming natural silhouette (no wide floating lampshade) & smooth rounded back
+      expect(widthX).toBeGreaterThanOrEqual(isMale ? 0.38 : 0.32);
+      expect(widthX).toBeLessThanOrEqual(isMale ? 0.52 : 0.44);
+      let headMinZ = Infinity;
+      const headYThresh = isMale ? 1.58 : 1.48;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) >= headYThresh) {
+          headMinZ = Math.min(headMinZ, pos.getZ(i));
+        }
+      }
+      expect(headMinZ).toBeLessThan(isMale ? -0.068 : -0.072);
+      expect(headMinZ).toBeGreaterThan(-0.095);
+      expect(box.max.z).toBeGreaterThan(isMale ? 0.160 : 0.145);
 
       const eyeMidY = isMale ? 1.665 : 1.568;
       const noseMouthLoY = isMale ? 1.585 : 1.495;
+      const hemStart = geo.userData.hijabHemVertStart;
+      expect(Number.isFinite(hemStart)).toBe(true);
       let faceApertureMinX = Infinity;
       let hemVertCount = 0;
       let bodyVertCount = 0;
       let crownUpNormalSum = 0;
       let chestFrontNormalSum = 0;
       let backNormalSum = 0;
+      let rearBandMinX = Infinity;
+      let rearBandMaxX = -Infinity;
 
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
@@ -2623,7 +2642,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         // Strict shared UV contract
         expect(u).toBeGreaterThanOrEqual(0.05);
         expect(u).toBeLessThanOrEqual(0.95);
-        if (y <= minY + 0.016) {
+        if (i >= hemStart) {
           // Bottom-most hem / lace-trim edge band ONLY
           expect(v).toBeGreaterThanOrEqual(0.02);
           expect(v).toBeLessThanOrEqual(0.16);
@@ -2637,7 +2656,11 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
 
         if (y > maxY - 0.012) crownUpNormalSum += ny;
         if (z > 0.12 && y < minY + 0.12) chestFrontNormalSum += nz;
-        if (z < box.min.z + 0.015) backNormalSum += nz;
+        if (z < headMinZ + 0.015 && y >= headYThresh) backNormalSum += nz;
+        if (z <= headMinZ + 0.025 && y >= headYThresh) {
+          rearBandMinX = Math.min(rearBandMinX, x);
+          rearBandMaxX = Math.max(rearBandMaxX, x);
+        }
       }
 
       expect(faceApertureMinX).toBeLessThan(0.085);
@@ -2646,7 +2669,106 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(crownUpNormalSum).toBeGreaterThan(0);
       expect(chestFrontNormalSum).toBeGreaterThan(0);
       expect(backNormalSum).toBeLessThan(0);
+      // Rounded occiput (smooth lateral width near the back dome, never pinched to a corner fin)
+      expect(rearBandMaxX - rearBandMinX).toBeGreaterThan(0.09);
+
+      // GLB-backed anatomical verification: clear avatar skull + hair cleanly above brow hairline and behind occiput
+      const glbFile = isMale ? 'avatar_male_1.glb' : 'avatar_female_1.glb';
+      const glbPath = path.resolve(__dirname, '../../../public/models', glbFile);
+      const glbBuf = fs.readFileSync(glbPath);
+      const jl = glbBuf.readUInt32LE(12);
+      const gltf = JSON.parse(glbBuf.toString('utf8', 20, 20 + jl));
+      const bin = glbBuf.subarray(20 + jl + 8);
+      let glbHairMaxY = -Infinity;
+      let glbHairMinZ = Infinity;
+      let glbCrownMaxZ = -Infinity;
+      const yHairline = isMale ? 1.715 : 1.615;
+      for (const m of gltf.meshes || []) {
+        for (const pr of m.primitives || []) {
+          const mat = pr.material != null ? gltf.materials[pr.material]?.name || '' : '';
+          if (!/skin3|hair/i.test(mat)) continue;
+          const acc = gltf.accessors[pr.attributes.POSITION];
+          const bv = gltf.bufferViews[acc.bufferView];
+          const offB = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+          const arr = new Float32Array(bin.buffer, bin.byteOffset + offB, acc.count * 3);
+          const isHair = /hair/i.test(mat);
+          for (let i = 0; i < arr.length; i += 3) {
+            const x = arr[i], y = arr[i + 1], z = arr[i + 2];
+            if (isHair) {
+              if (y > glbHairMaxY) glbHairMaxY = y;
+              if (z < glbHairMinZ) glbHairMinZ = z;
+            }
+            if (y >= yHairline && Math.abs(x) < 0.09) {
+              if (z > glbCrownMaxZ) glbCrownMaxZ = z;
+            }
+          }
+        }
+      }
+      expect(maxY).toBeGreaterThan(glbHairMaxY + 0.008);
+      expect(headMinZ).toBeLessThan(glbHairMinZ - 0.008);
+      let hijabUpperFrontZ = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) >= yHairline && Math.abs(pos.getX(i)) < 0.06) {
+          hijabUpperFrontZ = Math.max(hijabUpperFrontZ, pos.getZ(i));
+        }
+      }
+      expect(hijabUpperFrontZ).toBeGreaterThan(glbCrownMaxZ + 0.005);
     }
+  });
+
+  test('armpit bralette SDF stays inside torso bounds and retractCoveredAvatarSkin preserves straight hair under hijab', () => {
+    expect(MODERN_UNDERWEAR_CACHE_KEY).toBe('dressapp-modern-bikini-v4');
+    const mockShader = {
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>',
+    };
+    expect(patchModernUnderwearShaderSource(mockShader)).toBe(true);
+    expect(mockShader.fragmentShader).toContain('float braMaxX = mix(0.148, 0.156, frontW);');
+    expect(mockShader.fragmentShader).not.toContain('ax - 0.180');
+
+    // Mathematical verification of SDF at female armpit (inner arm ax=0.168) vs bust (ax=0.12)
+    const evalBraAxDiff = (ax, frontW) => ax - (0.148 * (1 - frontW) + 0.156 * frontW);
+    expect(evalBraAxDiff(0.168, 0.5)).toBeGreaterThan(0.014); // Zero bralette spill on inner arm
+    expect(evalBraAxDiff(0.120, 1.0)).toBeLessThan(-0.03); // Full bust coverage on torso
+
+    // Hair & skull preservation in retractCoveredAvatarSkin when wearing hijab
+    const hairGeo = new THREE.BufferGeometry();
+    hairGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [
+          0.084, 1.60, -0.064, // Base straight hair inside hijab
+          0.000, 1.68, 0.050,  // Crown hair inside hijab
+        ],
+        3,
+      ),
+    );
+    retractCoveredAvatarSkin(
+      hairGeo,
+      { hasHijab: true, hasHeadwear: true },
+      false,
+      'MBLab_human_female',
+      'MBLab_hair',
+    );
+    const hp = hairGeo.attributes.position;
+    expect(hp.getX(0)).toBeCloseTo(0.084, 5);
+    expect(hp.getY(0)).toBeCloseTo(1.60, 5);
+    expect(hp.getZ(0)).toBeCloseTo(-0.064, 5);
+    expect(hp.getY(1)).toBeCloseTo(1.68, 5);
+
+    const skullGeo = new THREE.BufferGeometry();
+    skullGeo.setAttribute('position', new THREE.Float32BufferAttribute([0.065, 1.65, 0.120], 3));
+    retractCoveredAvatarSkin(
+      skullGeo,
+      { hasHijab: true, hasHeadwear: true },
+      false,
+      'MBLab_human_female',
+      'MBLab_skin3',
+    );
+    const sp = skullGeo.attributes.position;
+    expect(sp.getX(0)).toBeCloseTo(0.065, 5);
+    expect(sp.getY(0)).toBeCloseTo(1.65, 5);
+    expect(sp.getZ(0)).toBeCloseTo(0.120, 5);
   });
 
   test('trousers crotch saddle UVs resolve to unified pelvis rows on high-split photo masks and maintain front-to-back perineal bridge', () => {
