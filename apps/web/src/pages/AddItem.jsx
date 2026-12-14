@@ -725,12 +725,29 @@ const hydrate = (a, user, t, i18n) => {
 
   // Cultural attire dress code and tradition inference
   const culturalSubKey = canonicalSubCategoryKey(subRaw || itemRaw);
-  const isTraditionalGarment = [
-    'kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga',
-    'galabiya', 'kaftan', 'thobe', 'abaya', 'hanbok', 'kimono',
-    'dirndl', 'guayabera', 'dhoti', 'salwar', 'kippah', 'keffiyeh',
-    'turban', 'hijab', 'mitpachat', 'shtreimel', 'tarboush', 'rumal'
-  ].includes(culturalSubKey) || /קורטה|שרוואני|אצ'קאן|בנדגאלה|כפתן|עבאיה|גלבייה|תוב|סארי|להנגה|הנבוק|קימונו|דירנדל|גוואיאברה/.test(`${subRaw} ${itemRaw}`);
+  const culturalItemKey = canonicalSubCategoryKey(itemRaw || '');
+  const culturalBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`;
+  const isIslamicHijab =
+    culturalSubKey === 'hijab' ||
+    culturalItemKey === 'hijab' ||
+    /\b(hijabs?|sheilas?|shaylas?|khimars?|niqabs?|al-?amiras?|jilbabs?|burqas?|burkas?|chadors?)\b/i.test(culturalBlob) ||
+    /חיג['’׳]?אב|חיגאב|חג['’׳]?אב|ניקאב|ג'ילבאב|חגאב|حجاب|شيلة|خمار|طرحة|نقاب|جلباب/.test(culturalBlob);
+
+  const isTraditionalGarment =
+    isIslamicHijab ||
+    [
+      'kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga',
+      'galabiya', 'kaftan', 'thobe', 'abaya', 'hanbok', 'kimono',
+      'dirndl', 'guayabera', 'dhoti', 'salwar', 'kippah', 'keffiyeh',
+      'turban', 'hijab', 'mitpachat', 'shtreimel', 'tarboush', 'rumal'
+    ].includes(culturalSubKey) ||
+    [
+      'kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga',
+      'galabiya', 'kaftan', 'thobe', 'abaya', 'hanbok', 'kimono',
+      'dirndl', 'guayabera', 'dhoti', 'salwar', 'kippah', 'keffiyeh',
+      'turban', 'hijab', 'mitpachat', 'shtreimel', 'tarboush', 'rumal'
+    ].includes(culturalItemKey) ||
+    /קורטה|שרוואני|אצ'קאן|בנדגאלה|כפתן|עבאיה|גלבייה|תוב|סארי|להנגה|הנבוק|קימונו|דירנדל|גוואיאברה/.test(`${subRaw} ${itemRaw}`);
 
   if (isTraditionalGarment) {
     if (!out.dress_code || out.dress_code === 'casual') {
@@ -739,9 +756,11 @@ const hydrate = (a, user, t, i18n) => {
     if (!out.tradition) {
       const langPrefix = (i18n?.language || 'en').split('-')[0].toLowerCase();
       const isHeLang = langPrefix === 'he' || langPrefix === 'iw';
-      if (['kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga', 'dhoti', 'salwar', 'turban', 'rumal'].includes(culturalSubKey) || /קורטה|שרוואני|סארי|להנגה/.test(`${subRaw} ${itemRaw}`)) {
+      if (isIslamicHijab) {
+        out.tradition = isHeLang ? 'איסלאמית' : 'Islamic';
+      } else if (['kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga', 'dhoti', 'salwar', 'turban', 'rumal'].includes(culturalSubKey) || /קורטה|שרוואני|סארי|להנגה/.test(`${subRaw} ${itemRaw}`)) {
         out.tradition = isHeLang ? 'הודית' : 'South Asian / Indian';
-      } else if (['galabiya', 'kaftan', 'thobe', 'abaya', 'keffiyeh', 'hijab', 'tarboush'].includes(culturalSubKey) || /כפתן|עבאיה|גלבייה|תוב|כאפייה/.test(`${subRaw} ${itemRaw}`)) {
+      } else if (['galabiya', 'kaftan', 'thobe', 'abaya', 'keffiyeh', 'tarboush'].includes(culturalSubKey) || /כפתן|עבאיה|גלבייה|תוב|כאפייה/.test(`${subRaw} ${itemRaw}`)) {
         out.tradition = isHeLang ? 'ערבית / מזרח תיכונית' : 'Middle Eastern / Arab';
       } else if (['kippah', 'mitpachat', 'shtreimel'].includes(culturalSubKey) || /כיפה|מטפחת|שטריימל/.test(`${subRaw} ${itemRaw}`)) {
         out.tradition = isHeLang ? 'יהודית' : 'Jewish';

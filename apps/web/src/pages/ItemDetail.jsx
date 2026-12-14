@@ -4,6 +4,7 @@ import { useParams, useNavigate, Link, useLocation, useSearchParams } from 'reac
 import { useTranslation } from 'react-i18next';
 const DressingRoom3D = lazy(() => import("@/components/DressingRoom3D"));
 import { resolveGarmentSlot } from '@/components/GarmentMesh3D';
+import { isHijabGarment } from '@/lib/hijabTextureSynthesizer';
 import {
   ArrowLeft,
   Sparkles,
@@ -258,6 +259,11 @@ function toFormState(rawItem, user = null, t = null) {
   // report itself as dirty.
   const size =
     rawSize || (user ? deriveSizeFromPreferences(user, item) : '');
+  const rawTradition = String(item.tradition || '').trim();
+  const isHeTradition =
+    (typeof t === 'function' && /[\u0590-\u05ea]/.test(t('itemDetail.edit.tradition', { defaultValue: 'Tradition' }))) ||
+    /[\u0590-\u05ea]/.test(`${item.title || ''} ${item.sub_category || ''} ${item.item_type || ''}`);
+  const tradition = rawTradition || (isHijabGarment(item) ? (isHeTradition ? 'איסלאמית' : 'Islamic') : '');
   return {
     title: item.title || item.name || '',
     caption: item.caption || '',
@@ -269,7 +275,7 @@ function toFormState(rawItem, user = null, t = null) {
     dress_code: item.dress_code || '',
     fit: item.fit || '',
     season: Array.isArray(item.season) ? item.season : [],
-    tradition: item.tradition || '',
+    tradition,
     size,
     color: item.color || '',
     colors: normalisedColors,

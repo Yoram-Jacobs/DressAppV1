@@ -5631,11 +5631,11 @@ export function createRealisticHeadwearGeometry({
     const hOff = clamp(off, 0.005, 0.012);
     const yC = isMale ? 1.676 : 1.576;
     const zC = isMale ? 0.046 : 0.040;
-    const rxHead = (isMale ? 0.099 : 0.098) + hOff * 0.5;
-    const ryTop = (isMale ? 0.140 : 0.138) + hOff * 0.5;
-    const ryBot = isMale ? 0.125 : 0.123;
-    const rzFront = (isMale ? 0.124 : 0.122) + hOff * 0.5;
-    const rzBack = (isMale ? 0.118 : 0.120) + hOff * 0.5;
+    const rxHead = (isMale ? 0.102 : 0.098) + hOff * 0.5;
+    const ryTop = (isMale ? 0.141 : 0.138) + hOff * 0.5;
+    const ryBot = isMale ? 0.126 : 0.123;
+    const rzFront = (isMale ? 0.125 : 0.122) + hOff * 0.5;
+    const rzBack = (isMale ? 0.128 : 0.120) + hOff * 0.5;
 
     // Part 1: Smooth Rounded Cranial Wrap (front-polar ellipsoid -> zero back corner, zero crown/forehead poke)
     const nAlpha = 24;
@@ -5705,9 +5705,9 @@ export function createRealisticHeadwearGeometry({
       const drapeStartIdx = verts.length / 3;
       const neckClear = Math.max(0.014, hOff * 1.45);
 
-      const yTopFront = isMale ? 1.565 : 1.468;
-      const yTopSide = isMale ? 1.575 : 1.478;
-      const yTopBack = isMale ? 1.585 : 1.488;
+      const yTopFront = isMale ? 1.574 : 1.476;
+      const yTopSide = isMale ? 1.610 : 1.514;
+      const yTopBack = isMale ? 1.640 : 1.544;
 
       const yBotFront = isMale ? 1.295 : 1.215;
       const yBotSide = isMale ? 1.440 : 1.352;
@@ -5716,15 +5716,21 @@ export function createRealisticHeadwearGeometry({
       const evalHijabDrapeTop = (theta) => {
         const cosT = Math.cos(theta);
         const fW = Math.pow(Math.max(0, cosT), 1.4);
-        const bW = Math.pow(Math.max(0, -cosT), 1.4);
-        const yCol = yTopSide + (yTopFront - yTopSide) * fW + (yTopBack - yTopSide) * bW;
-        const anat = sampleAnatomicalNeckRing(yCol, theta, isMale, neckClear);
-        // Tuck seamlessly into the lower boundary of Part 1 under chin & at rear nape
-        const zChinAnchor = isMale ? 0.098 : 0.088;
-        const zNapeAnchor = isMale ? -0.070 : -0.076;
+        const bW = Math.pow(Math.max(0, -cosT), 1.3);
+        const yDesired = yTopSide + (yTopFront - yTopSide) * fW + (yTopBack - yTopSide) * bW;
+        const anat = sampleAnatomicalNeckRing(Math.min(yDesired, isMale ? 1.585 : 1.490), theta, isMale, neckClear);
+        // Tuck seamlessly INSIDE the lower boundary of Part 1 (under chin, below jaw, and inside rear occiput)
+        // so zero neck/nape skin gap or inward pinch exists from side, oblique, or back angles.
+        const zChinAnchor = isMale ? 0.095 : 0.086;
+        const zNapeAnchor = isMale ? -0.070 : -0.075;
         let zCol = anat.z;
         if (cosT > 0) zCol = zCol * (1 - fW * 0.45) + Math.max(zCol, zChinAnchor) * (fW * 0.45);
-        if (cosT < 0) zCol = zCol * (1 - bW * 0.55) + Math.min(zCol, zNapeAnchor) * (bW * 0.55);
+        if (cosT < 0) zCol = zCol * (1 - bW * 0.65) + Math.min(zCol, zNapeAnchor) * (bW * 0.65);
+
+        // Enforce exact geometric overlap above Part 1's lower ellipsoid wall at (anat.x, zCol)
+        const radSq = (anat.x / rxHead) ** 2 + ((zCol - zC) / (zCol >= zC ? rzFront : rzBack)) ** 2;
+        const yEllipWall = yC - ryBot * Math.sqrt(Math.max(0, 1 - Math.min(1, radSq)));
+        const yCol = Math.max(yDesired, yEllipWall + 0.020);
         return { x: anat.x, y: yCol, z: zCol, rx: Math.abs(anat.x) };
       };
 
@@ -5734,7 +5740,7 @@ export function createRealisticHeadwearGeometry({
         const isHemRing = i === nyDrape;
         const vDrape = isHemRing ? 1.0 : (i / (nyDrape - 1)) * 0.90;
         const fSpread = Math.pow(smoothstep(0.02, 1.0, vDrape), 0.55);
-        const fChest = Math.pow(smoothstep(0.04, 0.85, vDrape), 0.68);
+        const fChest = Math.pow(smoothstep(0.00, 0.85, vDrape), 0.62);
         const vTex = isHemRing ? 0.06 : clamp(0.54 - (i / (nyDrape - 1)) * (0.54 - 0.185), 0.185, 0.54);
 
         for (let j = 0; j <= nxDrape; j++) {
@@ -5772,13 +5778,14 @@ export function createRealisticHeadwearGeometry({
             const zFrontTarget = Math.max(anatNeck.z, torsoSl.cz + torsoSl.rzFront + clothClr + 0.004, zShoulderFront);
             const zBackTarget = Math.min(anatNeck.z, torsoSl.cz - torsoSl.rzBack - clothClr - 0.006, zShoulderBack);
 
+        // Strictly 2*pi-periodic folds (integer harmonics in theta) so j=0 and j=nxDrape weld seamlessly along the back midline
             const pleat =
               0.0024 *
-              (0.5 + 0.5 * Math.sin(theta * 5.0 + 0.4 * Math.sin(vDrape * Math.PI))) *
+              (0.5 + 0.5 * Math.cos(theta * 6.0 + 0.35 * Math.sin(vDrape * Math.PI))) *
               smoothstep(0.10, 0.50, vDrape);
             const wrapWave =
               0.0018 *
-              (0.5 + 0.5 * Math.sin((theta * 0.8 + vDrape * 3.0) * Math.PI)) *
+              (0.5 + 0.5 * Math.cos(theta * 2.0 - vDrape * 3.0 * Math.PI)) *
               smoothstep(0.08, 0.40, vDrape) *
               (1 - 0.3 * vDrape);
             const foldOut = pleat + wrapWave;
@@ -5794,6 +5801,13 @@ export function createRealisticHeadwearGeometry({
             z = pTop.z * (1 - fChest) + zBase * fChest;
             if (cosT >= 0.15) z = Math.max(z, torsoSl.cz + torsoSl.rzFront * cosFull + 0.012 * fChest);
             if (cosT <= -0.15) z = Math.min(z, torsoSl.cz - torsoSl.rzBack * (-cosFull) - 0.012 * fChest);
+          }
+
+          if (j === nxDrape) {
+            const firstIdx = drapeStartIdx + i * (nxDrape + 1);
+            x = verts[firstIdx * 3];
+            y = verts[firstIdx * 3 + 1];
+            z = verts[firstIdx * 3 + 2];
           }
 
           verts.push(x, y, z);

@@ -2742,6 +2742,27 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       for (let k = 0; k < pos.count; k++) {
         expect(dWt.getX(k)).toBe(1.0);
       }
+
+      // Hood-to-drape weld: back seam closed identically across Part 2 & collar overlaps Part 1 around 360° neck/nape
+      for (let row = 0; row <= 18; row++) {
+        const ia = p1Verts + row * 49;
+        const ib = ia + 48;
+        expect(Math.hypot(pos.getX(ia) - pos.getX(ib), pos.getY(ia) - pos.getY(ib), pos.getZ(ia) - pos.getZ(ib))).toBeLessThan(1e-5);
+      }
+      for (let j = 0; j <= 48; j++) {
+        const idx = p1Verts + j;
+        const cx = pos.getX(idx);
+        const cy = pos.getY(idx);
+        const cz = pos.getZ(idx);
+        const yCenter = isMale ? 1.676 : 1.576;
+        const zCenter = isMale ? 0.046 : 0.040;
+        const rxH = (isMale ? 0.102 : 0.098) + 0.004;
+        const ryB = isMale ? 0.126 : 0.123;
+        const rzH = cz >= zCenter ? ((isMale ? 0.125 : 0.122) + 0.004) : ((isMale ? 0.128 : 0.120) + 0.004);
+        const r2 = (cx / rxH) ** 2 + ((cz - zCenter) / rzH) ** 2;
+        const yEllip = yCenter - ryB * Math.sqrt(Math.max(0, 1 - r2));
+        expect(cy).toBeGreaterThanOrEqual(yEllip + 0.015);
+      }
     }
   });
 

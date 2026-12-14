@@ -2290,6 +2290,8 @@ def _normalize_hijab_headwear_fields(
     curr_dc = str(analysis.get("dress_code") or "").strip().lower()
     if not curr_dc or curr_dc == "casual":
         analysis["dress_code"] = "traditional"
+    if is_specific_hijab and not str(analysis.get("tradition") or "").strip():
+        analysis["tradition"] = "איסלאמית" if is_he else "Islamic"
 
     for fld in ("name", "title"):
         val_h = str(analysis.get(fld) or "").strip()
@@ -4257,13 +4259,13 @@ def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
             "kurta", "kurti", "sherwani", "achkan", "bandhgala", "nehru jacket", "saree", "sari", "lehenga", "chaniya choli",
             "galabiya", "jalabiya", "kaftan", "caftan", "thobe", "thoub", "kandura", "dishdasha", "abaya", "djellaba",
             "hanbok", "kimono", "yukata", "dirndl", "trachten", "guayabera", "dhoti", "salwar", "shalwar",
-            "kippah", "yarmulke", "keffiyeh", "shemagh", "ghutra", "turban", "dastar", "pagri", "hijab", "mitpachat", "tichel", "shtreimel", "tarboush", "rumal",
+            "kippah", "yarmulke", "keffiyeh", "shemagh", "ghutra", "turban", "dastar", "pagri", "hijab", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador", "mitpachat", "tichel", "shtreimel", "tarboush", "rumal",
             "קורטה", "שרוואני", "אצ'קאן", "בנדגאלה", "כפתן", "עבאיה", "גלבייה", "ת'וב", "תוב", "סארי", "להנגה", "הנבוק", "קימונו", "דירנדל", "גוואיאברה", "שרוואל", "כיפה", "כאפייה", "טורבן", "חיג'אב", "מטפחת", "שטריימל", "תרבוש",
             "कुर्ता", "शेरवानी", "अचकन", "साड़ी", "लेहंगा", "धोती", "दुपट्टा"
         ))
         or sub in (
             "kurta", "sherwani", "achkan", "bandhgala", "sari", "lehenga", "galabiya", "kaftan", "thobe", "abaya", "hanbok", "kimono", "dirndl", "guayabera", "dhoti", "salwar",
-            "kippah", "keffiyeh", "turban", "hijab", "mitpachat", "shtreimel", "tarboush", "rumal"
+            "kippah", "keffiyeh", "turban", "hijab", "sheila", "shayla", "khimar", "mitpachat", "shtreimel", "tarboush", "rumal"
         )
     )
     if is_traditional:
@@ -4359,11 +4361,19 @@ def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
 
 
 def _infer_cultural_tradition(parsed: dict[str, Any], language: str | None = None) -> str | None:
-    """Infer cultural tradition (Indian, Arab, Jewish, East Asian, Latin American) from garment metadata."""
+    """Infer cultural tradition (Islamic, Indian, Arab, Jewish, East Asian, Latin American) from garment metadata."""
+    from .wearable_taxonomy import has_specific_hijab_keyword
+
     sub = (parsed.get("sub_category") or "").lower().strip()
     itype = (parsed.get("item_type") or "").lower().strip()
     comb_txt = f"{parsed.get('name', '')} {parsed.get('title', '')} {parsed.get('caption', '')} {sub} {itype}".lower()
     is_he_local = ((language or "").lower() in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in comb_txt)
+    if (
+        has_specific_hijab_keyword(comb_txt)
+        or sub in ("hijab", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador")
+        or itype in ("hijab", "hijab / sheila", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador")
+    ):
+        return "איסלאמית" if is_he_local else "Islamic"
     if any(w in comb_txt for w in (
         "kurta", "kurti", "sherwani", "achkan", "bandhgala", "saree", "sari", "lehenga",
         "chaniya choli", "dhoti", "salwar", "shalwar", "dupatta", "nehru jacket",
@@ -4518,7 +4528,7 @@ def _coerce_enums(
     parsed["dress_code"] = inferred_dc if inferred_dc in _VALID_DRESS_CODE else "casual"
     parsed["fit"] = _infer_garment_fit(parsed)
     if not parsed.get("tradition") and parsed.get("dress_code") == "traditional":
-        inferred_trad = _infer_cultural_tradition(parsed)
+        inferred_trad = _infer_cultural_tradition(parsed, language=language)
         if inferred_trad:
             parsed["tradition"] = inferred_trad
 

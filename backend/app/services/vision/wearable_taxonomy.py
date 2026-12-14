@@ -84,13 +84,24 @@ def has_headscarf_hijab_keyword(text: str | None) -> bool:
 
 
 def has_specific_hijab_keyword(text: str | None) -> bool:
-    """Return True when ``text`` specifically names a hijab / shayla / khimar."""
+    """Return True when ``text`` specifically names a hijab / shayla / sheila / khimar."""
     if not text:
         return False
     low = str(text).lower()
-    if re.search(r"\b(hijabs?|shaylas?|khimars?|niqabs?|hiyabs?)\b", low, re.IGNORECASE):
+    if re.search(
+        r"\b(hijabs?|shaylas?|sheilas?|khimars?|niqabs?|hiyabs?|al-?amiras?|jilbabs?|chadors?|burqas?|burkas?)\b",
+        low,
+        re.IGNORECASE,
+    ):
         return True
-    return any(kw in low for kw in ("חיג'אב", "חיגאב", "חג'אב", "חגאב", "حجاب", "شيلة", "خمار", "хиджаб", "ヒジャブ", "हिजाब"))
+    return any(
+        kw in low
+        for kw in (
+            "חיג'אב", "חיגאב", "חג'אב", "חגאב", "ניקאב", "ג'ילבאב", "שילה",
+            "حجاب", "شيلة", "خمار", "طرحة", "نقاب", "جلباب",
+            "хиджаб", "ヒジャブ", "हिजाब",
+        )
+    )
 
 
 def has_glove_keyword(text: str | None) -> bool:

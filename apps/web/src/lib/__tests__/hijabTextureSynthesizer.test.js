@@ -250,6 +250,8 @@ describe('hijabTextureSynthesizer', () => {
     expect(isHijabGarment('Emerald Chiffon Hijab')).toBe(true);
     expect(isHijabGarment('', { sub_category: 'hijab', category: 'accessory' })).toBe(true);
     expect(isHijabGarment('', { item_type: 'khimar', name: 'Navy Wrap' })).toBe(true);
+    expect(isHijabGarment('', { sub_category: 'Headwear', item_type: 'Hijab / Sheila', name: 'Black Jersey Hijab' })).toBe(true);
+    expect(isHijabGarment('Black Chiffon Sheila')).toBe(true);
     expect(isHijabGarment('חיג׳אב משי')).toBe(true);
     expect(isHijabGarment('حجاب قطن')).toBe(true);
 

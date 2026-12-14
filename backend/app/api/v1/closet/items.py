@@ -175,6 +175,19 @@ async def save_closet_item_document(
                 auto_tags.add(s.strip().lower())
         tags_list = [t for t in auto_tags if t]
 
+    eff_tradition = payload.tradition
+    if not (eff_tradition and str(eff_tradition).strip()):
+        from app.services.vision.validation import _infer_cultural_tradition
+        inferred_trad = _infer_cultural_tradition({
+            "name": payload.name,
+            "title": payload.title,
+            "caption": payload.caption,
+            "sub_category": payload.sub_category,
+            "item_type": payload.item_type,
+        })
+        if inferred_trad:
+            eff_tradition = inferred_trad
+
     item = ClosetItem(
         user_id=user["id"],
         source=payload.source,
@@ -189,7 +202,7 @@ async def save_closet_item_document(
         dress_code=payload.dress_code,
         fit=payload.fit,
         season=payload.season,
-        tradition=payload.tradition,
+        tradition=eff_tradition,
         size=payload.size,
         color=payload.color,
         colors=payload.colors,

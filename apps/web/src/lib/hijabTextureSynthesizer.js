@@ -10,7 +10,7 @@ const MIN_ERODED_MAIN_PIXELS = 16;
 const MIN_ERODED_HEM_PIXELS = 12;
 
 export const RE_HIJAB_GARMENT = buildUnicodeTermRegex([
-  'hijab', 'hijabs', 'khimar', 'shayla', 'al-amira', 'alamira', 'chador', 'niqab', 'jilbab',
+  'hijab', 'hijabs', 'khimar', 'shayla', 'sheila', 'sheilas', 'al-amira', 'alamira', 'chador', 'niqab', 'jilbab',
   'headscarf', 'headscarves', 'head scarf', 'head wrap', 'headwrap', 'tichel', 'mitpachat',
   'מטפחת', 'כיסוי ראש', 'כיסויי ראש', 'טיכל',
   "חיג'אב", 'חיג׳אב', "חג'אב", 'חג׳אב',
