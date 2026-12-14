@@ -7607,7 +7607,10 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       dominantColor,
       isMultiTonePattern || Boolean(fabricTile?.isPatterned),
       fabricTile,
-      { isColorBlockedSleeves: Boolean(topUvLayout?.isColorBlockedSleeves) }
+      {
+        isColorBlockedSleeves: Boolean(topUvLayout?.isColorBlockedSleeves),
+        preserveNeckKeyhole: backSynthOptions?.rawSlot !== 'bottom',
+      }
     );
 
     filledTexture = new THREE.CanvasTexture(fillCanvas);
@@ -7634,7 +7637,10 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     dominantColor,
     isMultiTonePattern || Boolean(fabricTile?.isPatterned),
     fabricTile,
-    { isColorBlockedSleeves: Boolean(topUvLayout?.isColorBlockedSleeves) }
+    {
+      isColorBlockedSleeves: Boolean(topUvLayout?.isColorBlockedSleeves),
+      preserveNeckKeyhole: backSynthOptions?.rawSlot !== 'bottom',
+    }
   );
   const opaqueTexture = new THREE.CanvasTexture(opaqueCanvas);
   opaqueTexture.colorSpace = THREE.SRGBColorSpace;

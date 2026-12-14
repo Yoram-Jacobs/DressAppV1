@@ -32,7 +32,12 @@ import {
   sampleOpaqueUSpan,
   sampleAnatomicalNeckRing,
   resolveCollarPreset,
+  DEFAULT_TORSO_FEMALE,
 } from '../garmentBuilder3D';
+import {
+  buildAvatarMorphField,
+  applyAvatarMorphsToGeometry,
+} from '../avatarMorphField';
 import { resolveBottomLength } from '../garmentSilhouette';
 import { resolveGarmentTemplate } from '../garmentTemplatesCatalog';
 
@@ -2509,5 +2514,167 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     });
     expect(fullOverride.userData.hatKind).toBe('bandana');
     expect(fullOverride.boundingBox.max.y).toBeGreaterThan(1.782);
+  });
+
+  test('trousers crotch saddle UVs resolve to unified pelvis rows on high-split photo masks and maintain front-to-back perineal bridge', () => {
+    const highSplitMask = makeSyntheticMask({
+      nx: 40,
+      ny: 80,
+      runsAtFrac: (f, nx) => {
+        if (f < 0.05 || f > 0.96) return [];
+        // High split at f = 0.24 (v = 0.76): lower rows have central transparent leg gap
+        if (f <= 0.24) return [[Math.round(nx * 0.20), Math.round(nx * 0.80)]];
+        return [
+          [Math.round(nx * 0.16), Math.round(nx * 0.41)],
+          [Math.round(nx * 0.59), Math.round(nx * 0.84)],
+        ];
+      },
+    });
+
+    for (const isMale of [true, false]) {
+      const yCrotch = isMale ? 0.86 : 0.82;
+      const geo = createRealisticBottomGeometry({
+        isMale,
+        isSkirt: false,
+        isShorts: false,
+        shellMask: highSplitMask,
+        garmentText: 'straight regular denim trousers',
+      });
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      // Saddle vertices sit immediately after pelvis (17*49=833) and both leg tubes (2*26*29=1508)
+      const saddleStart = 17 * 49 + 2 * 26 * 29;
+      expect(pos.count).toBeGreaterThan(saddleStart + 80);
+
+      let minSaddleY = Infinity;
+      let minSaddleZ = Infinity;
+      let maxSaddleZ = -Infinity;
+      for (let i = saddleStart; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+        minSaddleY = Math.min(minSaddleY, y);
+        minSaddleZ = Math.min(minSaddleZ, z);
+        maxSaddleZ = Math.max(maxSaddleZ, z);
+        // Must resolve v into unified pre-split pelvis rows (f <= 0.24 => v >= 0.76) so u is valid fabric
+        expect(v).toBeGreaterThanOrEqual(0.755);
+        expect(u).toBeGreaterThanOrEqual(0.20);
+        expect(u).toBeLessThanOrEqual(0.80);
+      }
+      expect(minSaddleY).toBeLessThan(yCrotch - 0.025);
+      expect(maxSaddleZ).toBeGreaterThan(0.10);
+      expect(minSaddleZ).toBeLessThan(-0.085);
+    }
+  });
+
+  test('female hips_wide (0.8) and regular/wide trousers avoid lateral hip spikes and excessive side bulges', () => {
+    const regularFemale = createRealisticBottomGeometry({
+      isMale: false,
+      isSkirt: false,
+      isShorts: false,
+      fitProfile: { fit: 'regular' },
+      garmentText: 'regular straight pants',
+    });
+    // Base female pelvis side half-width at y = 0.88..0.92 stays compact vs ~0.180 skin radius
+    const regularHipWidth = measureWidthAtYBand(regularFemale, 0.90);
+    expect(regularHipWidth).toBeLessThan(0.402);
+
+    const glbPath = path.resolve(__dirname, '../../../public/models/avatar_female_1.glb');
+    const buf = fs.readFileSync(glbPath);
+    const jl = buf.readUInt32LE(12);
+    const gltf = JSON.parse(buf.toString('utf8', 20, 20 + jl));
+    const bin = buf.subarray(20 + jl + 8);
+    const readVec3 = (accIdx) => {
+      const acc = gltf.accessors[accIdx];
+      const out = new Float32Array(acc.count * 3);
+      if (acc.bufferView != null) {
+        const bv = gltf.bufferViews[acc.bufferView];
+        const off = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+        const st = bv.byteStride || 12;
+        for (let i = 0; i < acc.count; i++) {
+          out[i * 3] = bin.readFloatLE(off + i * st);
+          out[i * 3 + 1] = bin.readFloatLE(off + i * st + 4);
+          out[i * 3 + 2] = bin.readFloatLE(off + i * st + 8);
+        }
+      }
+      if (acc.sparse) {
+        const sp = acc.sparse;
+        const ibv = gltf.bufferViews[sp.indices.bufferView];
+        const ioff = (ibv.byteOffset || 0) + (sp.indices.byteOffset || 0);
+        const csz = sp.indices.componentType === 5125 ? 4 : sp.indices.componentType === 5123 ? 2 : 1;
+        const vbv = gltf.bufferViews[sp.values.bufferView];
+        const voff = (vbv.byteOffset || 0) + (sp.values.byteOffset || 0);
+        for (let i = 0; i < sp.count; i++) {
+          const idx = csz === 4 ? bin.readUInt32LE(ioff + i * 4) : csz === 2 ? bin.readUInt16LE(ioff + i * 2) : bin.readUInt8(ioff + i);
+          out[idx * 3] = bin.readFloatLE(voff + i * 12);
+          out[idx * 3 + 1] = bin.readFloatLE(voff + i * 12 + 4);
+          out[idx * 3 + 2] = bin.readFloatLE(voff + i * 12 + 8);
+        }
+      }
+      return out;
+    };
+
+    const scene = new THREE.Group();
+    const inf = { hips_wide: 0.8 };
+    const morphedSkinPts = [];
+    for (const m of gltf.meshes || []) {
+      for (const pr of m.primitives || []) {
+        const baseArr = readVec3(pr.attributes.POSITION);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(baseArr, 3));
+        geo.morphTargetsRelative = true;
+        const dict = {};
+        const mPos = [];
+        const names = m.extras?.targetNames || pr.extras?.targetNames || [];
+        (pr.targets || []).forEach((tgt, ti) => {
+          if (tgt.POSITION == null) return;
+          const tName = names[ti] || `t_${ti}`;
+          dict[tName] = ti;
+          mPos.push(new THREE.BufferAttribute(readVec3(tgt.POSITION), 3));
+        });
+        geo.morphAttributes = { position: mPos };
+        const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial());
+        mesh.morphTargetDictionary = dict;
+        scene.add(mesh);
+
+        const tiHips = dict.hips_wide;
+        const dHips = tiHips != null ? mPos[tiHips].array : null;
+        for (let i = 0; i < baseArr.length; i += 3) {
+          const mx = baseArr[i] + (dHips ? inf.hips_wide * dHips[i] : 0);
+          const my = baseArr[i + 1] + (dHips ? inf.hips_wide * dHips[i + 1] : 0);
+          if (my >= 0.78 && my <= 0.96 && Math.abs(mx) < 0.28) {
+            morphedSkinPts.push([Math.abs(mx), my]);
+          }
+        }
+      }
+    }
+
+    const femaleField = buildAvatarMorphField(scene, { isMale: false });
+    const morphedPants = applyAvatarMorphsToGeometry(regularFemale, femaleField, inf, {
+      exactLowerBody: true,
+    });
+    const mPosAttr = morphedPants.attributes.position;
+    let prevPantOx = null;
+    for (const y of [0.82, 0.84, 0.86, 0.88, 0.90, 0.92, 0.94]) {
+      let pantOx = 0;
+      for (let i = 0; i < mPosAttr.count; i++) {
+        if (Math.abs(mPosAttr.getY(i) - y) <= 0.015) {
+          pantOx = Math.max(pantOx, Math.abs(mPosAttr.getX(i)));
+        }
+      }
+      let skinOx = 0;
+      for (const [ax, ay] of morphedSkinPts) {
+        if (Math.abs(ay - y) <= 0.012) skinOx = Math.max(skinOx, ax);
+      }
+      const sideClear = pantOx - skinOx;
+      expect(sideClear).toBeGreaterThanOrEqual(0.005);
+      expect(sideClear).toBeLessThanOrEqual(0.024);
+      if (prevPantOx != null) {
+        expect(Math.abs(pantOx - prevPantOx)).toBeLessThanOrEqual(0.016);
+      }
+      prevPantOx = pantOx;
+    }
+    expect(DEFAULT_TORSO_FEMALE.length).toBeGreaterThan(0);
   });
 });

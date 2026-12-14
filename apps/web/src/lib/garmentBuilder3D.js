@@ -49,9 +49,9 @@ export const DEFAULT_TORSO_MALE = [
 ];
 
 export const DEFAULT_LEG_FEMALE = [
-  { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.102, rzBack: 0.112 },
-  { y: 0.75, cx: 0.101, r: 0.087, cz: 0.024, rzFront: 0.086, rzBack: 0.086 },
-  { y: 0.65, cx: 0.115, r: 0.068, cz: 0.032, rzFront: 0.074, rzBack: 0.074 },
+  { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.104, rzBack: 0.114 },
+  { y: 0.75, cx: 0.101, r: 0.087, cz: 0.024, rzFront: 0.095, rzBack: 0.090 },
+  { y: 0.65, cx: 0.115, r: 0.071, cz: 0.032, rzFront: 0.084, rzBack: 0.078 },
   { y: 0.50, cx: 0.129, r: 0.058, cz: 0.028, rzFront: 0.062, rzBack: 0.062 },
   { y: 0.40, cx: 0.148, r: 0.060, cz: 0.003, rzFront: 0.059, rzBack: 0.059 },
   { y: 0.30, cx: 0.155, r: 0.053, cz: 0.010, rzFront: 0.054, rzBack: 0.054 },
@@ -60,9 +60,9 @@ export const DEFAULT_LEG_FEMALE = [
 ];
 
 export const DEFAULT_LEG_MALE = [
-  { y: 0.86, cx: 0.094, r: 0.092, cz: 0.018, rzFront: 0.116, rzBack: 0.114 },
-  { y: 0.78, cx: 0.098, r: 0.094, cz: 0.024, rzFront: 0.104, rzBack: 0.102 },
-  { y: 0.70, cx: 0.105, r: 0.084, cz: 0.028, rzFront: 0.090, rzBack: 0.090 },
+  { y: 0.86, cx: 0.094, r: 0.092, cz: 0.018, rzFront: 0.116, rzBack: 0.116 },
+  { y: 0.78, cx: 0.098, r: 0.094, cz: 0.024, rzFront: 0.105, rzBack: 0.104 },
+  { y: 0.70, cx: 0.105, r: 0.084, cz: 0.028, rzFront: 0.098, rzBack: 0.095 },
   { y: 0.58, cx: 0.115, r: 0.061, cz: 0.024, rzFront: 0.073, rzBack: 0.073 },
   { y: 0.50, cx: 0.133, r: 0.058, cz: 0.000, rzFront: 0.072, rzBack: 0.072 },
   { y: 0.40, cx: 0.142, r: 0.066, cz: -0.022, rzFront: 0.062, rzBack: 0.062 },
@@ -3176,15 +3176,33 @@ export function createRealisticBottomGeometry({
   const pelvisStartIdx = 0;
   const pelvisTexSpan = Math.min(0.42, Math.max(0.22, (yWaist - yCrotch) / Math.max(0.18, yWaist - yAnkle)));
 
+  const resolveUnifiedPelvisV = (targetV) => {
+    if (!shellMask || !Array.isArray(shellMask.runsByRow) || !shellMask.runsByRow.length) return targetV;
+    const nyM = Math.max(1, shellMask.ny || shellMask.runsByRow.length - 1);
+    const nxM = Math.max(1, shellMask.nx || 40);
+    const targetRow = clamp(Math.round((1 - clamp(targetV, 0.04, 0.96)) * nyM), 0, nyM);
+    const isUnifiedRow = (r) => {
+      const uR = (shellMask.runsByRow[r] || [])
+        .map(([a, b]) => [a / nxM, b / nxM])
+        .filter(([a, b]) => b - a >= 0.04);
+      return uR.length === 1 && (uR[0][1] - uR[0][0]) >= 0.18;
+    };
+    if (isUnifiedRow(targetRow)) return targetV;
+    for (let r = targetRow - 1; r >= 0; r--) {
+      if (isUnifiedRow(r)) return clamp(1 - r / nyM, 0.14, 0.92);
+    }
+    return targetV;
+  };
+
   // Shared seam parameters at yCrotch (exact match with leg tube row at y = yCrotch)
-  const hipBaseOff = Math.max(0.010, Math.min(layerOffset * 1.35, 0.014));
-  const hipEase = isWidePants ? 0.012 : (!isSlimPants ? 0.004 : 0);
+  const hipBaseOff = isSlimPants ? 0.0095 : Math.max(0.0095, Math.min(layerOffset, 0.012));
+  const hipEase = isWidePants ? 0.005 : (!isSlimPants ? 0.0015 : 0);
   const hipSeamOff = hipBaseOff + hipEase;
   const legTopSlice = getLegSlice(yCrotch, isMale);
   const legTopCx = legTopSlice.cx;
   const legTopCz = legTopSlice.cz;
   const legTopRxOut = Math.max(0.024, legTopSlice.r + hipSeamOff);
-  const legTopRxIn = Math.max(0.022, Math.min(legTopCx - 0.004, legTopSlice.r + hipSeamOff));
+  const legTopRxIn = Math.max(0.022, Math.min(legTopCx - 0.0005, legTopSlice.r + hipSeamOff));
   const legTopRzF = Math.max(0.026, (legTopSlice.rzFront || legTopSlice.r) + hipSeamOff);
   const legTopRzB = Math.max(0.026, (legTopSlice.rzBack || legTopSlice.r) + hipSeamOff);
   const legOuterEdge = legTopCx + legTopRxOut;
@@ -3193,15 +3211,15 @@ export function createRealisticBottomGeometry({
     const tPelvis = i / nyPelvis;
     const y = yWaist - tPelvis * (yWaist - yCrotch);
     const sliceTorso = getTorsoSlice(y, isMale);
-    const fitOff = hipBaseOff + hipEase * smoothstep(0.12, 0.90, tPelvis);
+    const fitOff = hipBaseOff + hipEase * smoothstep(0.25, 0.92, tPelvis);
 
-    const sBlend = smoothstep(0.35, 1.0, tPelvis);
+    const sBlend = smoothstep(0.55, 1.0, tPelvis);
     const rxOval = sliceTorso.rx + fitOff;
     const czOval = sliceTorso.cz;
     const rzFrontOval = (sliceTorso.rzFront || sliceTorso.rz) + fitOff;
-    const rzBackOval = (sliceTorso.rzBack || sliceTorso.rz) + fitOff + 0.003 * Math.sin(tPelvis * Math.PI);
+    const rzBackOval = (sliceTorso.rzBack || sliceTorso.rz) + fitOff + 0.005 * Math.sin(tPelvis * Math.PI);
     const rx = (1 - sBlend) * rxOval + sBlend * legOuterEdge;
-    const vTex = 0.92 - tPelvis * pelvisTexSpan * 0.88;
+    const vTex = resolveUnifiedPelvisV(0.92 - tPelvis * pelvisTexSpan * 0.88);
 
     const [uPelvisMin, uPelvisMax] = sampleOpaqueUSpan(shellMask, vTex, 'full');
     const uPelvisCenter = (uPelvisMin + uPelvisMax) * 0.5;
@@ -3263,8 +3281,8 @@ export function createRealisticBottomGeometry({
   const nyLeg = nyOverlap + nyLegBelow;
   const nxLeg = 28;
   const legSides = [-1, 1];
-  const yLegStart = yCrotch + 0.042;
-  const legTopRadius = legTopSlice.r + Math.max(0.006, Math.min(layerOffset, 0.012));
+  const yLegStart = yCrotch + 0.045;
+  const legTopRadius = legTopSlice.r + Math.max(0.006, Math.min(layerOffset, 0.010));
 
   for (const side of legSides) {
     const startIdx = verts.length / 3;
@@ -3284,13 +3302,14 @@ export function createRealisticBottomGeometry({
       const seamRamp = 1 - smoothstep(yCrotch - 0.14, yCrotch, y);
       let outerAdd = 0;
       if (isWidePants) {
-        const straightFloor = Math.max(minR, legTopRadius * (0.94 + (photoLegRatio ? clamp((photoLegRatio - 0.85) * 0.35, 0, 0.16) : 0.08)));
-        outerAdd = Math.max(0.014, straightFloor - minR) * seamRamp;
+        const lowerWideRamp = 0.45 + 0.55 * (1 - smoothstep(0.32, 0.68, y));
+        const straightFloor = Math.max(minR + 0.005, legTopRadius * (0.90 + (photoLegRatio ? clamp((photoLegRatio - 0.85) * 0.30, 0, 0.12) : 0.06)));
+        outerAdd = Math.max(0.006, straightFloor - minR) * lowerWideRamp * seamRamp;
       } else if (isFlaredPants && y < 0.50) {
         outerAdd = Math.max(0, (0.50 - y) * 0.24);
       } else if (!isSlimPants) {
-        const straightTargetR = Math.max(minR + 0.010, legTopRadius * 0.84);
-        outerAdd = Math.max(0.006, (straightTargetR - minR) * (1 - smoothstep(0.56, 0.82, y))) * seamRamp;
+        const straightTargetR = Math.max(minR + 0.006, legTopRadius * 0.80);
+        outerAdd = Math.max(0.004, (straightTargetR - minR) * (1 - smoothstep(0.50, 0.78, y))) * seamRamp;
       }
 
       // Boot interaction: slim/straight trousers taper smoothly INSIDE boot shaft; wide/flared clear OVER boot
@@ -3310,7 +3329,7 @@ export function createRealisticBottomGeometry({
       const innerFactor = isWidePants ? 0.55 : (!isSlimPants ? 0.68 : 0.30);
       const depthFactor = isSlimPants ? 0.72 : 0.85;
       const rxOuter = Math.max(0.024, minR + outerAdd + bootOutAdd + bootInShift + overInset);
-      const rxInner = Math.max(0.022, Math.min(slice.cx - 0.004, minR + outerAdd * innerFactor + bootOutAdd + bootInShift + overInset));
+      const rxInner = Math.max(0.022, Math.min(slice.cx - 0.0005, minR + outerAdd * innerFactor + bootOutAdd + bootInShift + overInset));
       const rzFront = Math.max(0.026, (slice.rzFront || slice.r) + baseOff + outerAdd * depthFactor + bootOutAdd + bootInShift + overInset);
       const rzBack = Math.max(0.026, (slice.rzBack || slice.r) + baseOff + outerAdd * depthFactor + bootOutAdd + bootInShift + overInset);
       const vTex = 0.92 - (pelvisTexSpan + vLeg * (1.0 - pelvisTexSpan)) * 0.88;
@@ -3325,7 +3344,9 @@ export function createRealisticBottomGeometry({
         const isInnerSide = side * sinT < 0;
         const rxEff = isInnerSide ? rxInner : rxOuter;
         const x = cx + rxEff * sinT;
-        const z = cosT >= 0 ? cz + rzFront * cosT : cz - rzBack * Math.abs(cosT);
+        const z = cosT >= 0
+          ? cz + rzFront * Math.pow(cosT, 0.90)
+          : cz - rzBack * Math.pow(Math.abs(cosT), 0.90);
         verts.push(x, y, z);
 
         const uLeg = uLegCenter + sinT * uLegHalf;
@@ -3350,21 +3371,21 @@ export function createRealisticBottomGeometry({
     const nxCr = 8;
     const nzCr = 10;
     const crStart = verts.length / 3;
-    const xSpan = 0.074;
-    const zFrontCr = legTopCz + legTopRzF * 0.96;
-    const zBackCr = legTopCz - legTopRzB * 0.96;
-    // Sample solid pelvic fabric slightly above the inter-leg cutout split so the saddle never hits gap shadow
-    const vCrotchTex = clamp(0.92 - pelvisTexSpan * 0.72, 0.14, 0.88);
+    const xSpan = Math.min(0.088, legTopCx * 0.94);
+    const zFrontCr = legTopCz + legTopRzF * 1.02;
+    const zBackCr = legTopCz - legTopRzB * 1.04;
+    // Sample solid pelvic fabric strictly above any inter-leg split so the saddle never hits transparent gap
+    const vCrotchTex = resolveUnifiedPelvisV(clamp(0.92 - pelvisTexSpan * 0.72, 0.14, 0.88));
     const [uCrMin, uCrMax] = sampleOpaqueUSpan(shellMask, vCrotchTex, 'full');
     const uCrMid = (uCrMin + uCrMax) * 0.5;
     for (let iz = 0; iz <= nzCr; iz++) {
       const tz = iz / nzCr; // 0 = front, 1 = back
       const z = zFrontCr * (1 - tz) + zBackCr * tz;
-      const saddleArch = Math.sin(tz * Math.PI); // lowest right underneath at midline
+      const saddleArch = Math.pow(Math.sin(tz * Math.PI), 0.72); // lowest right underneath at midline
       for (let ix = 0; ix <= nxCr; ix++) {
         const tx = ix / nxCr; // 0 = -xSpan .. 1 = +xSpan
         const x = (-0.5 + tx) * 2 * xSpan;
-        const y = (yCrotch + 0.020) - saddleArch * 0.066 + Math.abs(x) * 0.12;
+        const y = (yCrotch + 0.012) - saddleArch * 0.054 + Math.abs(x) * 0.05;
         verts.push(x, y, z);
         uvs.push(clamp(uCrMid + (tx - 0.5) * 0.06, uCrMin, uCrMax), vCrotchTex);
       }

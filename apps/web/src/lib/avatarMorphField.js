@@ -414,7 +414,8 @@ function getMorphedBodyEnvelope(field, active) {
   const yCrotchMorphed = baseCrotchY + sample1DTable(legDyTable, baseCrotchY, ENV_Y_STEP, ENV_NY);
   const yHipCrestMorphed = baseHipCrestY + sample1DTable(legDyTable, baseHipCrestY, ENV_Y_STEP, ENV_NY);
 
-  // 2. Build 1D morphed leg centerline tables below crotch so pants/shorts can track left/right legs cleanly
+  // 2. Build 1D morphed leg centerline tables strictly below the crotch bifurcation so
+  // unified pelvis vertices never drag legCx toward x=0 and inflate outer hip clearance.
   const legCxSum = new Float32Array(ENV_NY);
   const legCzSum = new Float32Array(ENV_NY);
   const legCnt = new Uint32Array(ENV_NY);
@@ -422,7 +423,7 @@ function getMorphedBodyEnvelope(field, active) {
     const mx = morphedPts[k * 3];
     const my = morphedPts[k * 3 + 1];
     const mz = morphedPts[k * 3 + 2];
-    if (my > yCrotchMorphed + 0.04 || Math.abs(mx) < 0.015) continue;
+    if (my > yCrotchMorphed - 0.02 || Math.abs(mx) < 0.020) continue;
     const yBin = Math.max(0, Math.min(ENV_NY - 1, Math.floor(my / ENV_Y_STEP)));
     legCxSum[yBin] += Math.abs(mx);
     legCzSum[yBin] += mz;
@@ -459,7 +460,7 @@ function getMorphedBodyEnvelope(field, active) {
     const cell = yBin * ENV_NA + aBin;
     if (r > rawMaxR[cell]) rawMaxR[cell] = r;
 
-    if (my <= yCrotchMorphed + 0.05) {
+    if (my <= yCrotchMorphed + 0.005) {
       const lCx = sample1DTable(legCxTable, my, ENV_Y_STEP, ENV_NY);
       const lCz = sample1DTable(legCzTable, my, ENV_Y_STEP, ENV_NY);
       if (mx <= 0.01) {
@@ -882,9 +883,10 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
   );
   if (applyLowerEnvelope) {
     const optClear = Number.isFinite(options?.minClearance) ? options.minClearance : 0;
-    const lowerClear = Math.max(0.0055, optClear);
+    const lowerClear = Math.max(0.0085, optClear);
     const cz = bodyEnv.envCzRef;
     const yCrotch = bodyEnv.yCrotchMorphed;
+    const basePosAttr = geometry.attributes.position;
     for (let vi = 0; vi < pos.count; vi++) {
       if (isArmFlag[vi]) continue;
       if (deformWeightAttr && deformWeightAttr.getX(vi) < 0.5) continue;
@@ -892,9 +894,10 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
       const my = pos.getY(vi);
       const mz = pos.getZ(vi);
 
-      if (my >= yCrotch + 0.025) {
-        // Keep interior leg-overlap tuck rings & crotch saddle near midline untouched
-        if (my <= yCrotch + 0.050 && Math.abs(mx) < 0.075) continue;
+      if (my >= yCrotch - 0.010) {
+        // Keep interior leg-overlap tuck rings untouched, while protecting anterior fly & posterior glute seam
+        const inOverlapCore = my <= yCrotch + 0.050 && Math.abs(mx) < 0.055 && Math.abs(mz - cz) < 0.055;
+        if (inOverlapCore) continue;
         const dz = mz - cz;
         const r = Math.hypot(mx, dz);
         if (r < 0.02) continue;
@@ -907,14 +910,29 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
           pos.setXYZ(vi, mx * scale, my, cz + dz * scale);
         }
       } else {
-        // Bifurcated left/right leg tubes below crotch (skip inner crotch saddle bridge center)
-        if (my >= yCrotch - 0.045 && Math.abs(mx) < 0.058) continue;
+        // Bifurcated left/right leg tubes below crotch: protect posterior glute/crotch seam against envMaxR
+        if (my >= yCrotch - 0.055 && Math.abs(mx) < 0.060) {
+          const dz = mz - cz;
+          const r = Math.hypot(mx, dz);
+          if (r >= 0.025 && (mz < cz - 0.025 || mz > cz + 0.035)) {
+            const theta = Math.atan2(mx, dz);
+            const skinR = samplePolarGrid(bodyEnv.envMaxR, my, theta, ENV_Y_STEP, ENV_NY, ENV_NA, true);
+            const reqR = skinR + lowerClear;
+            if (skinR > 0.03 && r < reqR) {
+              const scale = reqR / r;
+              pos.setXYZ(vi, mx * scale, my, cz + dz * scale);
+            }
+          }
+        }
+        const curX = pos.getX(vi);
+        const curZ = pos.getZ(vi);
+        const origX = basePosAttr.getX(vi);
         const lCxAbs = sample1DTable(bodyEnv.legCxTable, my, ENV_Y_STEP, ENV_NY);
         const lCz = sample1DTable(bodyEnv.legCzTable, my, ENV_Y_STEP, ENV_NY);
-        const isLeft = mx < 0;
+        const isLeft = Math.abs(origX) > 1e-4 ? origX < 0 : curX < 0;
         const lCx = isLeft ? -lCxAbs : lCxAbs;
-        const dx = mx - lCx;
-        const dz = mz - lCz;
+        const dx = curX - lCx;
+        const dz = curZ - lCz;
         const rLeg = Math.hypot(dx, dz);
         if (rLeg < 0.012) continue;
         const theta = Math.atan2(dx, dz);
@@ -1105,6 +1123,7 @@ export function applyAvatarMorphsToGeometry(geometry, field, influences, options
     });
     syncPostSleeveSideNormals(out, armscyeMeta.torsoVertCount, armscyeMeta.sleeveEndVertCount);
   }
+  out.computeBoundingBox();
   out.computeBoundingSphere();
   return out;
 }
