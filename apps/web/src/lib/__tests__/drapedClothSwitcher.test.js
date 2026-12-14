@@ -5,7 +5,11 @@ import {
   buildDrapedClothPatch,
 } from '../drapedClothSwitcher';
 import { isHijabGarment } from '../hijabTextureSynthesizer';
-import { resolveGarmentSlot } from '../../components/GarmentMesh3D';
+import {
+  inferRoleFromName,
+  normalizeGarmentRole,
+  resolveGarmentSlot,
+} from '../../components/GarmentMesh3D';
 
 describe('drapedClothSwitcher', () => {
   test('exports canonical types', () => {
@@ -221,5 +225,33 @@ describe('drapedClothSwitcher', () => {
     };
     expect(resolveGarmentSlot(switchedBackToHijab, switchedBackToHijab.category)).toBe('headwear');
     expect(isHijabGarment(switchedBackToHijab)).toBe(true);
+  });
+
+  test('jersey fabric modifier does not override headwear, scarf, or glove 3D slot inference', () => {
+    expect(
+      resolveGarmentSlot(
+        {
+          category: 'Accessories',
+          sub_category: 'Headwear',
+          item_type: 'Hijab',
+          name: 'Black Jersey Hijab',
+          title: 'Black Jersey Hijab',
+        },
+        'Accessories',
+      ),
+    ).toBe('headwear');
+
+    expect(
+      normalizeGarmentRole('Accessories', 'Accessories', 'Headwear Hijab Black Jersey Hijab'),
+    ).toBe('headwear');
+
+    expect(inferRoleFromName('Black Jersey Hijab')).toBe('headwear');
+    expect(inferRoleFromName('Black Jersey Beanie')).toBe('headwear');
+    expect(inferRoleFromName('Soft Jersey Scarf')).toBe('necktie');
+    expect(inferRoleFromName('Black Jersey Gloves')).toBe('gloves');
+    expect(inferRoleFromName('Red Basketball Jersey')).toBe('top');
+
+    expect(normalizeGarmentRole('Accessories', 'Accessories', 'Cotton Jersey Beanie')).toBe('headwear');
+    expect(normalizeGarmentRole('', '', 'Red Basketball Jersey')).toBe('top');
   });
 });

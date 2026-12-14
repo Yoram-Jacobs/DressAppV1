@@ -151,7 +151,7 @@ export function inferRoleFromName(title) {
   if (/(?:^|[^\p{L}\p{N}])(?:overcoat|trench|coat|coats|jacket|jackets|blazer|blazers|cardigan|cardigans|parka|parkas|windbreaker|bomber|overshirt|[הו]?(?:מעיל|ז['’׳]קט|ג['’׳]קט|טרנץ['’׳]?|בלייזר|קרדיגן))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'outerwear';
   if (/(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuit|jumpsuits|romper|rompers|kaftan|caftan|abaya|anarkali|saree|sari|lehenga|thobe|galabiya|jalabiya|achkan|sherwani|kurta\s+set|[הו]?(?:שמלה|שמלת|אוברול|סרבל|גלבייה|גלביה|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה))(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|watch)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
   if (/(?:^|[^\p{L}\p{N}])(?:pants|jeans|trousers|chinos?|cargo|shorts|skirt|skirts|leggings|joggers|slacks|sweatpants|[הו]?(?:מכנס(?:יים|י)?|ג['’]ינס|חצאית|חצאיות|שורטס|טייץ))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
-  if (/(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tees?|shirt|shirts|blouse|blouses|sweater|sweaters|hoodie|hoodies|sweatshirt|sweatshirts|pullover|pullovers|polo|tank|camisole|jersey|kurta|kurti|tunic|[הו]?(?:חולצ(?:ה|ת|ות)?|סוודר(?:ים)?|גופי(?:ה|יה|ית|יות)|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
+  if (/(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tees?|shirt|shirts|blouse|blouses|sweater|sweaters|hoodie|hoodies|sweatshirt|sweatshirts|pullover|pullovers|polo|tank|camisole|kurta|kurti|tunic|[הו]?(?:חולצ(?:ה|ת|ות)?|סוודר(?:ים)?|גופי(?:ה|יה|ית|יות)|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
   if (/(?:^|[^\p{L}\p{N}])(?:shoes?|footwear|sneakers?|boots?|sandals?|loafers?|heels?|flats?(?!\s*(?:cap|hat|brim|crown|front|lay|knit))|[הו]?(?:הנעלה|נעליים|נעלי|מגפיים|מגפי|מגפונים|סנדלים))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'shoes';
   if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|headscarves|head\s*wrap|headwrap|turban|hijabs?|khimar|shayla|al-?amira|chador|niqab|jilbab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|חיג['’׳]?אב|חג['’׳]?אב)|حجاب|خمار|شيلة|طرحة|히잡)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
   if (/(?:^|[^\p{L}\p{N}])(?:glasses|sunglasses|eyewear|[הו]?משקפ(?:יים|י))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'glasses';
@@ -163,6 +163,7 @@ export function inferRoleFromName(title) {
     if (/(?:^|[^\p{L}\p{N}])(?:trench|coat|jacket|blazer|dress|pants|trousers|shirt|[הו]?(?:מעיל|טרנץ|שמלה|מכנס|חולצה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return null;
     return 'belt';
   }
+  if (/(?:^|[^\p{L}\p{N}])jersey(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
   return null;
 }
 
@@ -245,7 +246,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   }
 
   // 5. Multi-lingual Tops (base layers, shirts, blouses, sweaters, hoodies, tees, polos, tanks, camisoles, knitwear)
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:tops?|base\s*layer|shirts?|blouses?|sweaters?|hoodies?|tees?|t-shirts?|polos?|tanks?|crop|sweatshirts?|pullovers?|camisoles?|jersey|tunic|kurta|superior|parte superior|capa\s*base|camisa|blusa|suéter|sueter|camiseta|haut|couche\s*de\s*base|chemise|chemisier|oberteil|oberschicht|basisschicht|hemd|bluse|maglia|strato\s*base|camicia|camicetta|maglione|partes de cima|camada\s*base|bovenkleding|basislaag|pull(?!\s*-?\s*on(?=$|[^\p{L}\p{N}]))|[הו]?(?:חלק\s*עליון|שכבת\s*בסיס|חולצה|חולצת|חולצות|בלוזה|סוודר|סוודרים|סווטשירט|קפוצ['’]ון|גופייה|גופיה|גופיות|עליון|טוניקה|קורטה|כורטה|קורטי)|قطعة\s*علوية|الطبقة\s*العلوية|طبقة\s*أساسية|قميص|بلوزة|كنزة|سويتر|توب|верх|базовый\s*слой|рубашка|блузка|свитер|футболка|топ|джемпер|толстовка|худи)(?=$|[^\p{L}\p{N}])|上装|顶层|基础层|上衣|衬衫|卫衣|毛衣|t恤|トップス|ベースレイヤー|シャツ|ブラウス|セーター|टॉप्स|टॉप|आधार\s*परत|कुर्ता|शर्ट|ब्लाउज|टी-शर्ट|स्वेटर|상의|셔츠|블라우스|티셔츠|스웨터|니트|후드)/iu.test(text)) {
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:tops?|base\s*layer|shirts?|blouses?|sweaters?|hoodies?|tees?|t-shirts?|polos?|tanks?|crop|sweatshirts?|pullovers?|camisoles?|tunic|kurta|superior|parte superior|capa\s*base|camisa|blusa|suéter|sueter|camiseta|haut|couche\s*de\s*base|chemise|chemisier|oberteil|oberschicht|basisschicht|hemd|bluse|maglia|strato\s*base|camicia|camicetta|maglione|partes de cima|camada\s*base|bovenkleding|basislaag|pull(?!\s*-?\s*on(?=$|[^\p{L}\p{N}]))|[הו]?(?:חלק\s*עליון|שכבת\s*בסיס|חולצה|חולצת|חולצות|בלוזה|סוודר|סוודרים|סווטשירט|קפוצ['’]ון|גופייה|גופיה|גופיות|עליון|טוניקה|קורטה|כורטה|קורטי)|قطعة\s*علوية|الطبقة\s*العلوية|طبقة\s*أساسية|قميص|بلوزة|كنزة|سويتر|توب|верх|базовый\s*слой|рубашка|блузка|свитер|футболка|топ|джемпер|толстовка|худи)(?=$|[^\p{L}\p{N}])|上装|顶层|基础层|上衣|衬衫|卫衣|毛衣|t恤|トップス|ベースレイヤー|シャツ|ブラウス|セーター|टॉप्स|टॉप|आधार\s*परत|कुर्ता|शर्ट|ब्लाउज|टी-शर्ट|स्वेटर|상의|셔츠|블라우스|티셔츠|스웨터|니트|후드)/iu.test(text)) {
     return 'top';
   }
 
@@ -272,6 +273,10 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   // 10. Multi-lingual Bag / Purse
   if (/(?:(?:^|[^\p{L}\p{N}])(?:bags?|purses?|totes?|backpacks?|handbags?|clutches?|satchels?|crossbody|bolso|mochila|sac|tasche|borsa|bolsa|tas|[הו]?(?:תיק|ארנק|תיק\s*יד|תרמיל)|حقيبة|شنطة|сумка|рюкзак)(?=$|[^\p{L}\p{N}])|包|手袋|背包|バッグ|鞄|बैग|पर्स|가방|핸드백|백팩)/iu.test(text)) {
     return 'bag';
+  }
+
+  if (/(?:^|[^\p{L}\p{N}])jersey(?=$|[^\p{L}\p{N}])/iu.test(text)) {
+    return 'top';
   }
 
   return 'accessory';
