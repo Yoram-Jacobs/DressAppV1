@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "L'autorisation de l'appareil photo est requise pour photographier vos vêtements.",
     "heroSubtitle": "Prenez une photo ou importez un document — notre IA détecte, recadre et catalogue chaque détail.",
     "limitReachedMsg": "Vous avez atteint la limite gratuite de votre garde-robe. Passez à Manager ou Professional pour des articles illimités.",
-    "limitReachedTitle": "Limite de garde-robe atteinte"
+    "limitReachedTitle": "Limite de garde-robe atteinte",
+    "drapedCloth": {
+      "label": "Porter comme",
+      "hijab": "Hijab",
+      "scarf": "Écharpe",
+      "shawl": "Châle"
+    }
   },
   "itemDetail": {
     "reanalyze": {

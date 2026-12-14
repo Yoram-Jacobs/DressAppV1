@@ -54,8 +54,8 @@ export function getAvatarMetricTransform({ isMale = false, height = 170, morphIn
  */
 export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale = false, meshName = '', materialName = '') {
   if (!geometry || !coveredZones) return geometry;
-  const { hasShoes, hasHeadwear, hasHoodOn, hasGloves } = coveredZones;
-  if (!hasShoes && !hasHeadwear && !hasHoodOn && !hasGloves) return geometry;
+  const { hasShoes, hasHeadwear, hasHijab, hasHoodOn, hasGloves } = coveredZones;
+  if (!hasShoes && !hasHeadwear && !hasHijab && !hasHoodOn && !hasGloves) return geometry;
 
   const pos = geometry.attributes?.position;
   if (!pos) return geometry;
@@ -76,10 +76,21 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
     const z = arr[idx + 2];
     const absX = Math.abs(x);
 
+    // 0a. Full-coverage hijab hair retraction: compress all hair vertices (crown, temples,
+    // nape, and long strands) deep inside the skull envelope so hair never pokes through.
+    if (hasHijab && isHairMesh) {
+      const czSkull = isMale ? 0.020 : 0.045;
+      const skullTargetY = isMale ? 1.66 : 1.58;
+      arr[idx] = x * 0.45;
+      arr[idx + 1] = skullTargetY + (y - skullTargetY) * 0.45;
+      arr[idx + 2] = czSkull + (z - czSkull) * 0.45;
+      continue;
+    }
+
     // 0. Headwear hair/crown collision mask: NEVER shrink or push exposed temple/nape hair
     // below the cap rim inside the skull skin. Only compress dome hair strictly inside the crown.
     const capCrownBaseY = isMale ? 1.699 : 1.612;
-    if (hasHeadwear && y > capCrownBaseY) {
+    if ((hasHeadwear || hasHijab) && y > capCrownBaseY) {
       const tCrown = Math.min(1.0, (y - capCrownBaseY) / 0.065);
       const radXRetract = isHairMesh ? 0.16 : 0.05;
       const radZRetract = isHairMesh ? 0.18 : 0.05;
@@ -320,7 +331,7 @@ export default function AvatarMesh3D({
     if (!clonedScene) return;
     const hasCoverage = Boolean(
       coveredZones &&
-      (coveredZones.hasShoes || coveredZones.hasGloves || coveredZones.hasHeadwear || coveredZones.hasHoodOn)
+      (coveredZones.hasShoes || coveredZones.hasGloves || coveredZones.hasHeadwear || coveredZones.hasHijab || coveredZones.hasHoodOn)
     );
     clonedScene.traverse((node) => {
       const original = originalGeomMap.current.get(node);
@@ -333,6 +344,18 @@ export default function AvatarMesh3D({
       const matName = Array.isArray(node.material)
         ? node.material.map((m) => m?.name).join(' ')
         : (node.material?.name || '');
+      const isHairNode = Boolean(
+        (matName && matName.toLowerCase().includes('hair')) ||
+        (node.name && node.name.toLowerCase().includes('hair'))
+      );
+      const isSkinNode = Boolean(
+        (matName && matName.toLowerCase().includes('skin')) ||
+        (node.name && node.name.toLowerCase().includes('skin'))
+      );
+      if (isHairNode && !isSkinNode && coveredZones?.hasHijab) {
+        node.visible = false;
+        return;
+      }
       const isNailsNode = Boolean(
         (matName && matName.includes('nails')) ||
         (node.name && node.name.includes('nails'))
@@ -353,8 +376,8 @@ export default function AvatarMesh3D({
       }
       if (!footPose?.active && !hasCoverage) return;
       if (!original.boundingBox) original.computeBoundingBox?.();
-      // Skip hair/head-only meshes located high above the shoulders unless a hat or hood-on is worn
-      if (original.boundingBox && original.boundingBox.min.y > 1.42 && !(coveredZones?.hasHeadwear || coveredZones?.hasHoodOn)) return;
+      // Skip hair/head-only meshes located high above the shoulders unless a hat, hijab, or hood-on is worn
+      if (original.boundingBox && original.boundingBox.min.y > 1.42 && !(coveredZones?.hasHeadwear || coveredZones?.hasHijab || coveredZones?.hasHoodOn)) return;
       let nextGeo = original.clone();
       if (hasCoverage) {
         nextGeo = retractCoveredAvatarSkin(nextGeo, coveredZones, isMale, node.name, matName);
@@ -414,11 +437,11 @@ export default function AvatarMesh3D({
   // Reactive updates for prop changes (ensures re-rendering when colors or morphs update)
   useEffect(() => {
     if (!clonedScene) return;
-    const effectiveMorphs = coveredZones?.hasHoodOn && morphInfluences
+    const effectiveMorphs = (coveredZones?.hasHoodOn || coveredZones?.hasHijab) && morphInfluences
       ? Object.fromEntries(
           Object.entries(morphInfluences).map(([k, v]) => [
             k,
-            k.startsWith('hair_') ? Math.min(Number(v) || 0, 0.35) : v,
+            k.startsWith('hair_') ? (coveredZones?.hasHijab ? 0 : Math.min(Number(v) || 0, 0.35)) : v,
           ])
         )
       : morphInfluences;
@@ -430,7 +453,7 @@ export default function AvatarMesh3D({
       castShadow,
       receiveShadow,
     });
-  }, [clonedScene, skinColor, hairProps, isMale, morphInfluences, coveredZones?.hasHoodOn, castShadow, receiveShadow]);
+  }, [clonedScene, skinColor, hairProps, isMale, morphInfluences, coveredZones?.hasHoodOn, coveredZones?.hasHijab, castShadow, receiveShadow]);
 
   if (!clonedScene) return null;
 

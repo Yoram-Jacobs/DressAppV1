@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "مطلوب إذن الكاميرا لتصوير ملابسك.",
     "heroSubtitle": "التقط صورة أو استورد مستندًا — يكتشف الذكاء الاصطناعي كل تفصيل ويقصه ويفهرسه في خزانتك.",
     "limitReachedMsg": "لقد وصلت إلى حد السعة المجانية للخزانة. قم بالترقية إلى Manager أو Professional للحصول على قطع غير محدودة.",
-    "limitReachedTitle": "تم الوصول إلى حد الخزانة"
+    "limitReachedTitle": "تم الوصول إلى حد الخزانة",
+    "drapedCloth": {
+      "label": "نوع الارتداء",
+      "hijab": "حجاب",
+      "scarf": "وشاح",
+      "shawl": "شال"
+    }
   },
   "itemDetail": {
     "reanalyze": {

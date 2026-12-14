@@ -63,6 +63,10 @@ import {
   attachCollarLapelShader,
   updateCollarLapelUniforms,
 } from '@/lib/collarLapelShader';
+import {
+  isHijabGarment,
+  createSynthesizedHijabTexture,
+} from '@/lib/hijabTextureSynthesizer';
 
 const RE_SHORTS_TERMS = buildUnicodeTermRegex([
   'shorts', 'short pants', 'bermuda', 'hotpants', 'booty short', 'trunks', 'boxers',
@@ -149,7 +153,7 @@ export function inferRoleFromName(title) {
   if (/(?:^|[^\p{L}\p{N}])(?:pants|jeans|trousers|chinos?|cargo|shorts|skirt|skirts|leggings|joggers|slacks|sweatpants|[הו]?(?:מכנס(?:יים|י)?|ג['’]ינס|חצאית|חצאיות|שורטס|טייץ))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
   if (/(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tees?|shirt|shirts|blouse|blouses|sweater|sweaters|hoodie|hoodies|sweatshirt|sweatshirts|pullover|pullovers|polo|tank|camisole|jersey|kurta|kurti|tunic|[הו]?(?:חולצ(?:ה|ת|ות)?|סוודר(?:ים)?|גופי(?:ה|יה|ית|יות)|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
   if (/(?:^|[^\p{L}\p{N}])(?:shoes?|footwear|sneakers?|boots?|sandals?|loafers?|heels?|flats?(?!\s*(?:cap|hat|brim|crown|front|lay|knit))|[הו]?(?:הנעלה|נעליים|נעלי|מגפיים|מגפי|מגפונים|סנדלים))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'shoes';
-  if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|head\s*wrap|headwrap|turban|hijab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
+  if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|headscarves|head\s*wrap|headwrap|turban|hijabs?|khimar|shayla|al-?amira|chador|niqab|jilbab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|חיג['’׳]?אב|חג['’׳]?אב)|حجاب|خمار|شيلة|طرحة|히잡)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
   if (/(?:^|[^\p{L}\p{N}])(?:glasses|sunglasses|eyewear|[הו]?משקפ(?:יים|י))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'glasses';
   if (/(?:^|[^\p{L}\p{N}])(?:bags?|purse|tote|backpack|handbag|satchel|crossbody|[הו]?(?:תיק|ארנק))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bag';
   if (isGloveText(text)) return 'gloves';
@@ -202,7 +206,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   if (r === 'gloves' || r === 'glove' || r === 'mittens' || r === 'mitten') return 'gloves';
   if (r === 'watch' || r === 'wristwatch') return 'watch';
   if (r === 'necktie' || r === 'tie' || r === 'necklace' || r === 'scarf') return 'necktie';
-  if (r === 'headwear' || r === 'hat') return 'headwear';
+  if (r === 'headwear' || r === 'hat' || r === 'hijab') return 'headwear';
   if (r === 'glasses') return 'glasses';
   if (r === 'belt') return 'belt';
   if (r === 'bag') return 'bag';
@@ -211,7 +215,7 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   if (isGloveText(text)) {
     return 'gloves';
   }
-  if (/(?:^|[^\p{L}\p{N}])(?:hair\s*scarf|head\s*scarf|headscarf|head\s*wrap|headwrap|tichel|mitpachat|turban|hijab|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|מטפחת|כיסוי\s*ראש|טורבן|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|טיכל)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
+  if (/(?:^|[^\p{L}\p{N}])(?:hair\s*scarf|head\s*scarf|headscarf|headscarves|head\s*wrap|headwrap|tichel|mitpachat|turban|hijabs?|khimar|shayla|al-?amira|chador|niqab|jilbab|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|מטפחת|כיסוי\s*ראש|טורבן|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|טיכל|חיג['’׳]?אב|חג['’׳]?אב|حجاب|خمار|شيلة|طرحة|히잡)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
     return 'headwear';
   }
   if (/(?:(?:^|[^\p{L}\p{N}])(?:wristwatch|smartwatch|watch|watches|timepiece|bracelet|bracelets|bangle|montre|uhr|reloj|orologio|שעון\s*יד|שעון|צמיד|ساعة|часы)(?=$|[^\p{L}\p{N}])|手表|腕表|腕時計|시계|손목시계)/iu.test(text)) {
@@ -9888,6 +9892,7 @@ export function resolveGarmentMetadataText(garment) {
     garment.sub_category,
     garment.subcategory,
     garment.item_type,
+    garment.itemType,
     garment.name,
     garment.title,
     garment.category,
@@ -9908,6 +9913,7 @@ export function resolveGarmentMetadataText(garment) {
     raw.sub_category,
     raw.subcategory,
     raw.item_type,
+    raw.itemType,
     raw.name,
     raw.title,
     raw.category,
@@ -10770,6 +10776,39 @@ export function GarmentMeshCore({
     };
   }, [baseGeometry, geometry, heelGeometry, hardwareGeometry]);
 
+  const isHijab = useMemo(() => {
+    if (rawSlot !== 'headwear') return false;
+    const hatKind = baseGeometry?.userData?.hatKind;
+    if (hatKind === 'hijab') return true;
+    if (
+      hatKind &&
+      ['baseball_cap', 'beanie', 'fedora', 'cowboy', 'beret', 'flat_cap', 'legionnaire', 'trapper', 'newsboy', 'bandana', 'headband'].includes(hatKind)
+    ) {
+      return false;
+    }
+    return isHijabGarment(garmentText, garment);
+  }, [rawSlot, baseGeometry, garmentText, garment]);
+
+  const hijabTexture = useMemo(() => {
+    if (!visible || !isHijab || typeof document === 'undefined') return null;
+    if (!cleanCropImgData && !cropCanvas) return null;
+    try {
+      return createSynthesizedHijabTexture({
+        imgData: cleanCropImgData,
+        canvas: cropCanvas,
+        dominantColor,
+      });
+    } catch {
+      return null;
+    }
+  }, [visible, isHijab, cleanCropImgData, cropCanvas, dominantColor]);
+
+  useEffect(() => {
+    return () => {
+      hijabTexture?.dispose?.();
+    };
+  }, [hijabTexture]);
+
   const isTuckableTop = checkTuckableTop(rawSlot, garmentText);
   const shouldTuck = isTuckableTop && hasBottom;
   const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot);
@@ -10816,6 +10855,7 @@ export function GarmentMeshCore({
       transparent: !isCoreClothing && !isOpaqueSlot,
       alphaTest: isOpaqueSlot ? 0 : 0.02,
       depthWrite: true,
+      ...(isHijab ? { flatShading: false } : {}),
       polygonOffset: true,
       polygonOffsetFactor: totalBias,
       polygonOffsetUnits: totalBias,
@@ -10824,7 +10864,7 @@ export function GarmentMeshCore({
     const frontMap = (rawSlot === 'shoes'
       ? (shoeTextures?.upperTexture || filledTexture || opaqueTexture || texture)
       : rawSlot === 'headwear'
-        ? (headwearAtlasTexture || filledTexture || opaqueTexture || texture)
+        ? ((isHijab && hijabTexture) || headwearAtlasTexture || filledTexture || opaqueTexture || texture)
         : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'gloves'].includes(rawSlot)
           ? (filledTexture || opaqueTexture || texture)
           : texture) || null;
@@ -10976,15 +11016,17 @@ export function GarmentMeshCore({
       });
       return [strapMat, buckleHardwareMat];
     }
-    const resolvedBackMap = rawSlot === 'headwear' && headwearAtlasTexture
-      ? headwearAtlasTexture
+    const resolvedBackMap = rawSlot === 'headwear' && ((isHijab && hijabTexture) || headwearAtlasTexture)
+      ? ((isHijab && hijabTexture) || headwearAtlasTexture)
       : (backTexture || null);
     const backMat = new THREE.MeshStandardMaterial({
       ...baseProps,
       color: resolvedBackMap ? '#FFFFFF' : fallbackCol,
       map: resolvedBackMap,
     });
-    const resolvedFabricTileMap = fabricTileTexture || resolvedBackMap || frontMap;
+    const resolvedFabricTileMap = (rawSlot === 'headwear' && isHijab && hijabTexture)
+      ? hijabTexture
+      : (fabricTileTexture || resolvedBackMap || frontMap);
     const fabricTileMat = new THREE.MeshStandardMaterial({
       ...baseProps,
       color: resolvedFabricTileMap ? '#FFFFFF' : fallbackCol,
@@ -11006,7 +11048,7 @@ export function GarmentMeshCore({
       }
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
+  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;

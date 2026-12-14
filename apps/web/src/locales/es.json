@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "Se requiere permiso de cámara para fotografiar tu ropa.",
     "heroSubtitle": "Toma una foto o importa un documento: nuestra IA detecta, recorta y cataloga cada detalle en tu armario.",
     "limitReachedMsg": "Has alcanzado el límite gratuito de tu armario. Mejora a Manager o Professional para artículos ilimitados.",
-    "limitReachedTitle": "Límite del armario alcanzado"
+    "limitReachedTitle": "Límite del armario alcanzado",
+    "drapedCloth": {
+      "label": "Llevar como",
+      "hijab": "Hijab",
+      "scarf": "Bufanda",
+      "shawl": "Chal"
+    }
   },
   "itemDetail": {
     "reanalyze": {

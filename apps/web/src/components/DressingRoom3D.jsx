@@ -57,6 +57,7 @@ import { RE_HAT_BANDANA, RE_HAT_HEADBAND, RE_SKIRT_TERMS, resolveGarmentLength }
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
 import { hasUnicodeTerm } from '@/lib/unicodeMatch';
 import { isNonCollaredTopText, isCollaredShirtText } from '@/lib/necklineClassifier';
+import { isHijabGarment } from '@/lib/hijabTextureSynthesizer';
 import { labelForRole } from '@/lib/taxonomy';
 import { useModalBack } from '@/lib/useModalBack';
 
@@ -73,6 +74,7 @@ function isGarmentItemHooded(garment) {
 
 function classifyBandanaHeadwearStyle(garment) {
   if (!garment || garment.slot !== 'headwear') return null;
+  if (isHijabGarment(garment)) return null;
   const idTxt = [
     garment.title,
     garment.name,
@@ -764,9 +766,10 @@ export default function DressingRoom3D({
         name: g.name || g.title || g.caption || slotKey,
         url: frontUrl,
         category: g.category || slotKey,
-        sub_category: g.sub_category || g.subcategory || '',
-        subcategory: g.subcategory || g.sub_category || '',
-        item_type: g.item_type || '',
+        sub_category: g.sub_category || g.subcategory || closetMatch?.sub_category || '',
+        subcategory: g.subcategory || g.sub_category || closetMatch?.subcategory || '',
+        item_type: g.item_type || g.itemType || closetMatch?.item_type || '',
+        itemType: g.itemType || g.item_type || closetMatch?.itemType || '',
         caption: g.caption || g.description || '',
         description: g.description || g.caption || '',
         material: g.material || g.fabric || '',
@@ -916,9 +919,10 @@ export default function DressingRoom3D({
 
     const bandanaOverride = controlledBandanaStyle !== null ? controlledBandanaStyle : internalBandanaStyle;
 
-    // Open-crown headbands leave the avatar's top hair intact; full-crown hats & bandanas retract hair under the dome.
+    // Open-crown headbands leave the avatar's top hair intact; full-crown hats, bandanas, & hijabs retract/hide hair.
     const visibleHeadwear = visibleGarments.filter((g) => g.slot === 'headwear');
-    const hasClosedCrownHeadwear = visibleHeadwear.some((g) => {
+    const hasHijab = visibleHeadwear.some((g) => isHijabGarment(resolveGarmentMetadataText(g), g));
+    const hasClosedCrownHeadwear = hasHijab || visibleHeadwear.some((g) => {
       const bandanaKind = classifyBandanaHeadwearStyle(g);
       if (bandanaKind) {
         return (bandanaOverride || bandanaKind) === 'full';
@@ -939,6 +943,7 @@ export default function DressingRoom3D({
       shoePeepToe: Boolean(activeShoeSpec?.isPeepToe),
       shoeSlingback: Boolean(activeShoeSpec?.isSlingback),
       hasHeadwear: hasClosedCrownHeadwear,
+      hasHijab,
       hasHoodOn: Boolean(hasHoodedGarment && hoodMode === 'on'),
       isSleeveless,
       isStrapless,

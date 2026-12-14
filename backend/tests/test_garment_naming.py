@@ -1002,6 +1002,326 @@ def test_framed_face_detection_includes_enclosed_eyes_and_undercap():
     assert not face_mask[15, 2], "Warm camel wall border must never be marked as face"
 
 
+@pytest.mark.anyio
+async def test_parse_garments_reclaims_torn_black_hijab_drape_and_prunes_white_shoulder_scraps(monkeypatch):
+    """Regression for black jersey hijab over white T-shirt: lower black chest drape split into
+    top/t-shirt is recovered into hijab, and tiny leftover white shoulder slivers are pruned."""
+    import io
+    import numpy as np
+    from PIL import Image
+    import app.services.clothing_parser as cp
+
+    H, W = 256, 256
+    img_arr = np.full((H, W, 3), 248, dtype=np.uint8)  # Studio white backdrop
+    # White crew-neck T-shirt at left & right shoulders (underlying garment)
+    img_arr[182:248, 34:86] = [240, 240, 242]
+    img_arr[186:248, 170:222] = [240, 240, 242]
+    # Continuous black jersey hijab: crown + face framing + chest drape down to y=236
+    img_arr[22:150, 74:182] = [26, 26, 28]
+    img_arr[140:236, 48:208] = [30, 30, 33]  # Chest drape with natural fold lighting
+    # Face skin opening framed inside the hijab
+    img_arr[48:124, 96:160] = [215, 165, 130]
+
+    buf = io.BytesIO()
+    Image.fromarray(img_arr, mode="RGB").save(buf, format="PNG")
+    img_bytes = buf.getvalue()
+
+    fake_id2label = {
+        0: "unlabelled",
+        2: "top, t-shirt, sweatshirt",
+        16: "headband, head covering, hair accessory",
+    }
+    class_mask = np.zeros((H, W), dtype=np.uint8)
+    # SegFormer puts upper hijab into headwear (16)
+    class_mask[22:152, 74:182] = 16
+    class_mask[48:124, 96:160] = 0
+    # SegFormer splits lower black hijab chest drape + white shoulder corners into t-shirt (2)
+    class_mask[152:236, 48:208] = 2
+    class_mask[182:248, 34:86] = 2
+    class_mask[186:248, 170:222] = 2
+
+    monkeypatch.setattr(cp.settings, "CLOTHING_PARSER_ENDPOINT_URL", "")
+    monkeypatch.setattr(cp.settings, "USE_LOCAL_CLOTHING_PARSER", True)
+    monkeypatch.setattr(cp, "_id2label", fake_id2label)
+    monkeypatch.setattr(cp, "_run_inference", lambda _im: class_mask)
+
+    res = await cp.parse_garments(img_bytes)
+    labels = [r["label"] for r in res]
+    assert labels == ["hijab"], f"Expected only unified 'hijab' without spurious t-shirt scrap card, got {labels}"
+
+    hijab_mask = res[0]["mask"]
+    assert res[0]["category"] == "headwear"
+    # Upper crown AND recovered lower black chest drape must both belong to hijab
+    assert hijab_mask[28:42, 110:145].mean() > 0.9, "Upper hijab crown must be preserved"
+    assert hijab_mask[175:220, 95:160].mean() > 0.9, "Lower black chest drape must be recovered into hijab"
+    # White shoulder corners and face opening must NOT be absorbed into hijab
+    assert hijab_mask[200:235, 36:45].mean() < 0.1, "Contrasting white shoulder sliver must not enter hijab"
+    assert hijab_mask[70:110, 110:145].mean() < 0.1, "Framed face opening must remain excluded"
+
+
+@pytest.mark.anyio
+async def test_parse_garments_preserves_substantial_contrasting_top_under_hijab(monkeypatch):
+    """When a hijab overlaps a substantial contrasting top underneath, only matching hijab drape
+    pixels are reclaimed and the contrasting top remains a separate garment."""
+    import io
+    import numpy as np
+    from PIL import Image
+    import app.services.clothing_parser as cp
+
+    H, W = 384, 256
+    img_arr = np.full((H, W, 3), 245, dtype=np.uint8)
+    # Substantial contrasting light-blue shirt across chest, torso, and sleeves
+    img_arr[135:335, 42:214] = [185, 212, 238]
+    # Black jersey hijab over crown, face sides, and upper chest drape (y=20..172)
+    img_arr[20:135, 76:180] = [24, 24, 26]
+    img_arr[135:172, 68:188] = [28, 28, 31]
+    # Framed face opening
+    img_arr[42:108, 98:158] = [215, 165, 130]
+
+    buf = io.BytesIO()
+    Image.fromarray(img_arr, mode="RGB").save(buf, format="PNG")
+    img_bytes = buf.getvalue()
+
+    fake_id2label = {
+        0: "unlabelled",
+        2: "top, t-shirt, sweatshirt",
+        16: "headband, head covering, hair accessory",
+    }
+    class_mask = np.zeros((H, W), dtype=np.uint8)
+    # Upper hijab segmented as headwear (16)
+    class_mask[20:135, 76:180] = 16
+    class_mask[42:108, 98:158] = 0
+    # Lower black hijab drape (135..172) + full contrasting shirt (135..335) segmented as t-shirt (2)
+    class_mask[135:335, 42:214] = 2
+
+    monkeypatch.setattr(cp.settings, "CLOTHING_PARSER_ENDPOINT_URL", "")
+    monkeypatch.setattr(cp.settings, "USE_LOCAL_CLOTHING_PARSER", True)
+    monkeypatch.setattr(cp, "_id2label", fake_id2label)
+    monkeypatch.setattr(cp, "_run_inference", lambda _im: class_mask)
+
+    res = await cp.parse_garments(img_bytes)
+    by_lbl = {r["label"]: r for r in res}
+    assert "hijab" in by_lbl, f"Expected hijab in parsed garments, got {list(by_lbl)}"
+    assert "t-shirt" in by_lbl, f"Substantial contrasting top underneath must be preserved, got {list(by_lbl)}"
+
+    hijab_m = by_lbl["hijab"]["mask"]
+    top_m = by_lbl["t-shirt"]["mask"]
+    assert hijab_m[142:165, 95:160].mean() > 0.85, "Matching black drape tip must be recovered into hijab"
+    assert top_m[142:165, 95:160].mean() < 0.15, "Recovered black drape must be subtracted from contrasting top"
+    assert top_m[195:310, 65:190].mean() > 0.9, "Contrasting shirt torso underneath must stay intact"
+    assert hijab_m[195:310, 65:190].mean() < 0.1, "Hijab must never absorb contrasting shirt torso"
+
+
+def test_recover_hijab_drape_continuity_preserves_matching_full_abaya():
+    """Matching-color full-length abaya/dress underneath a black hijab must not be swallowed."""
+    import numpy as np
+    from app.services.clothing_parser import _recover_hijab_drape_continuity
+
+    H, W = 320, 200
+    img_arr = np.full((H, W, 3), 240, dtype=np.uint8)
+    # Black hijab (y=15..110) and matching black full-length abaya (y=105..300)
+    img_arr[15:110, 60:140] = [24, 24, 26]
+    img_arr[105:300, 40:160] = [24, 24, 26]
+    img_arr[30:72, 80:120] = [215, 165, 130]
+
+    face_mask = np.zeros((H, W), dtype=bool)
+    face_mask[30:72, 80:120] = True
+
+    hijab_mask = np.zeros((H, W), dtype=np.uint8)
+    hijab_mask[15:110, 60:140] = 1
+    hijab_mask[30:72, 80:120] = 0
+
+    abaya_mask = np.zeros((H, W), dtype=np.uint8)
+    abaya_mask[105:300, 40:160] = 1
+
+    by_label = {
+        "hijab": {"label": "hijab", "category": "headwear", "score": 0.95, "mask": hijab_mask},
+        "dress": {"label": "dress", "category": "dress", "score": 0.95, "mask": abaya_mask},
+    }
+
+    out = _recover_hijab_drape_continuity(by_label, img_arr, face_mask, has_human=True)
+    assert "hijab" in out and "dress" in out
+    assert out["dress"]["mask"][120:280, 50:150].mean() > 0.95, "Full-length matching abaya must remain intact"
+    assert out["hijab"]["mask"][120:280, 50:150].sum() == 0, "Hijab must not steal into full-length matching abaya"
+
+
+def test_detect_framed_face_rejects_flat_lay_beige_backdrop_hole_but_keeps_real_face():
+    """Unworn flat-lay hijab loops showing uniform warm-beige bedsheets must not punch a face hole."""
+    import numpy as np
+    from app.services.clothing_parser import _compute_skin_rgb_mask, _detect_framed_face_skin_mask
+
+    H, W = 240, 200
+    # 1. Flat-lay dark hijab loop lying on uniform warm-beige bedsheet (matches skin RGB heuristic)
+    flat_img = np.full((H, W, 3), [212, 168, 134], dtype=np.uint8)
+    class_mask = np.zeros((H, W), dtype=np.uint8)
+    # Closed ring of cloth (id=2) enclosing an interior beige patch [60:115, 70:130]
+    class_mask[35:150, 45:155] = 2
+    class_mask[60:115, 70:130] = 0
+    flat_img[35:150, 45:155] = [25, 25, 28]
+    flat_img[60:115, 70:130] = [213, 169, 135]
+
+    skin_flat = _compute_skin_rgb_mask(flat_img) & (class_mask == 0)
+    flat_face = _detect_framed_face_skin_mask(skin_flat, class_mask, (H, W), img_arr=flat_img)
+    assert not flat_face.any(), "Flat-lay cloth loop showing matching uniform backdrop must not punch a face hole"
+
+    # 2. Real portrait against beige backdrop: textured skin differs from backdrop
+    portrait_img = np.full((H, W, 3), [214, 195, 172], dtype=np.uint8)
+    portrait_img[35:150, 45:155] = [25, 25, 28]
+    # Textured darker warm face inside the hijab opening (clear Delta-E & lightness shading)
+    face_y, face_x = np.ogrid[:H, :W]
+    grad = ((face_y - 88) / 25.0) ** 2 + ((face_x - 100) / 25.0) ** 2
+    portrait_img[60:115, 70:130, 0] = np.clip(182 - 38 * grad[60:115, 70:130], 95, 210).astype(np.uint8)
+    portrait_img[60:115, 70:130, 1] = np.clip(122 - 28 * grad[60:115, 70:130], 60, 155).astype(np.uint8)
+    portrait_img[60:115, 70:130, 2] = np.clip(88 - 22 * grad[60:115, 70:130], 45, 120).astype(np.uint8)
+
+    skin_portrait = _compute_skin_rgb_mask(portrait_img) & (class_mask == 0)
+    real_face = _detect_framed_face_skin_mask(skin_portrait, class_mask, (H, W), img_arr=portrait_img)
+    assert real_face[70:105, 80:120].mean() > 0.80, "Real portrait face must still be detected"
+
+
+@pytest.mark.anyio
+async def test_refine_monochrome_hijab_with_gemini_separates_black_hijab_on_black_abaya():
+    """When hijab and underlying abaya match in color, Gemini polygon transfers drape without swallowing abaya."""
+    import numpy as np
+    from PIL import Image
+    from app.services.clothing_parser import _refine_monochrome_hijab_with_gemini
+
+    H, W = 320, 200
+    img_arr = np.full((H, W, 3), 240, dtype=np.uint8)
+    img_arr[15:110, 60:140] = [22, 22, 25]
+    img_arr[105:305, 38:162] = [22, 22, 25]
+    img_arr[30:72, 80:120] = [212, 162, 128]
+    img = Image.fromarray(img_arr)
+
+    face_mask = np.zeros((H, W), dtype=bool)
+    face_mask[30:72, 80:120] = True
+
+    hijab_mask = np.zeros((H, W), dtype=np.uint8)
+    hijab_mask[15:110, 60:140] = 1
+    hijab_mask[30:72, 80:120] = 0
+
+    abaya_mask = np.zeros((H, W), dtype=np.uint8)
+    abaya_mask[105:305, 38:162] = 1
+
+    by_label = {
+        "hijab": {"label": "hijab", "category": "headwear", "score": 0.95, "mask": hijab_mask},
+        "dress": {"label": "dress", "category": "dress", "score": 0.95, "mask": abaya_mask},
+    }
+
+    calls = 0
+
+    async def fake_boundary(_im):
+        nonlocal calls
+        calls += 1
+        # Polygon covers hijab head wrap [45..520] down to chest hem at y=520 (px ~166)
+        return {
+            "hijab_polygon": [
+                [45, 290], [45, 710], [520, 730], [520, 270],
+            ],
+            "drape_bottom_y": 520,
+            "separate_under_garment": True,
+        }
+
+    out = await _refine_monochrome_hijab_with_gemini(
+        by_label,
+        img,
+        face_mask,
+        has_human=True,
+        call_boundary_fn=fake_boundary,
+    )
+    assert calls == 1
+    assert "hijab" in out and "dress" in out
+    assert out["hijab"]["mask"][115:155, 65:135].mean() > 0.9, "Chest drape inside Gemini polygon must move to hijab"
+    assert out["dress"]["mask"][180:290, 45:155].mean() > 0.95, "Lower black abaya must remain intact"
+    assert out["hijab"]["mask"][180:290, 45:155].sum() == 0, "Hijab must not swallow lower black abaya"
+
+
+@pytest.mark.anyio
+async def test_refine_monochrome_hijab_safety_guards():
+    """Verify monochrome fallback skips contrasting pairs, rejects >75% abaya takeover, and ignores errors."""
+    import numpy as np
+    from PIL import Image
+    from app.services.clothing_parser import _refine_monochrome_hijab_with_gemini
+
+    H, W = 320, 200
+    face_mask = np.zeros((H, W), dtype=bool)
+    face_mask[30:72, 80:120] = True
+
+    hijab_mask = np.zeros((H, W), dtype=np.uint8)
+    hijab_mask[15:110, 60:140] = 1
+    hijab_mask[30:72, 80:120] = 0
+
+    abaya_mask = np.zeros((H, W), dtype=np.uint8)
+    abaya_mask[105:305, 38:162] = 1
+
+    # Guard (a): Contrasting black hijab over white shirt never invokes Gemini
+    contrast_arr = np.full((H, W, 3), 240, dtype=np.uint8)
+    contrast_arr[15:110, 60:140] = [20, 20, 22]
+    contrast_arr[105:305, 38:162] = [245, 245, 245]
+    contrast_arr[30:72, 80:120] = [212, 162, 128]
+    contrast_calls = 0
+
+    async def count_calls(_im):
+        nonlocal contrast_calls
+        contrast_calls += 1
+        return None
+
+    await _refine_monochrome_hijab_with_gemini(
+        {
+            "hijab": {"label": "hijab", "category": "headwear", "score": 0.95, "mask": hijab_mask.copy()},
+            "shirt": {"label": "shirt", "category": "top", "score": 0.95, "mask": abaya_mask.copy()},
+        },
+        Image.fromarray(contrast_arr),
+        face_mask,
+        has_human=True,
+        call_boundary_fn=count_calls,
+    )
+    assert contrast_calls == 0, "Contrasting hijab/top pair must never invoke monochrome fallback"
+
+    # Guard (b): Over-broad polygon covering >75% of monochrome abaya is rejected
+    mono_arr = np.full((H, W, 3), 240, dtype=np.uint8)
+    mono_arr[15:110, 60:140] = [22, 22, 24]
+    mono_arr[105:305, 38:162] = [22, 22, 24]
+    mono_arr[30:72, 80:120] = [212, 162, 128]
+
+    async def overbroad_fn(_im):
+        return {
+            "hijab_polygon": [[40, 150], [40, 850], [960, 850], [960, 150]],
+            "drape_bottom_y": 960,
+            "separate_under_garment": True,
+        }
+
+    out_broad = await _refine_monochrome_hijab_with_gemini(
+        {
+            "hijab": {"label": "hijab", "category": "headwear", "score": 0.95, "mask": hijab_mask.copy()},
+            "dress": {"label": "dress", "category": "dress", "score": 0.95, "mask": abaya_mask.copy()},
+        },
+        Image.fromarray(mono_arr),
+        face_mask,
+        has_human=True,
+        call_boundary_fn=overbroad_fn,
+    )
+    assert out_broad["dress"]["mask"].sum() == abaya_mask.sum(), "Over-broad >75% abaya takeover must be rejected"
+
+    # Guard (c): Exception / None leaves masks intact
+    async def boom_fn(_im):
+        raise RuntimeError("transient vision timeout")
+
+    out_err = await _refine_monochrome_hijab_with_gemini(
+        {
+            "hijab": {"label": "hijab", "category": "headwear", "score": 0.95, "mask": hijab_mask.copy()},
+            "dress": {"label": "dress", "category": "dress", "score": 0.95, "mask": abaya_mask.copy()},
+        },
+        Image.fromarray(mono_arr),
+        face_mask,
+        has_human=True,
+        call_boundary_fn=boom_fn,
+    )
+    assert out_err["hijab"]["mask"].sum() == hijab_mask.sum()
+    assert out_err["dress"]["mask"].sum() == abaya_mask.sum()
+
+
+
 
 
 

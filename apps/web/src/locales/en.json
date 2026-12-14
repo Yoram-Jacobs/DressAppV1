@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "Camera permission is required to photograph your clothes.",
     "heroSubtitle": "Snap a photo or import a document — our AI detects, crops, and catalogs every detail into your closet.",
     "limitReachedMsg": "You have reached your free closet capacity limit. Upgrade to Manager or Professional for unlimited items.",
-    "limitReachedTitle": "Closet Limit Reached"
+    "limitReachedTitle": "Closet Limit Reached",
+    "drapedCloth": {
+      "label": "Wear as",
+      "hijab": "Hijab",
+      "scarf": "Scarf",
+      "shawl": "Shawl"
+    }
   },
   "itemDetail": {
     "reanalyze": {

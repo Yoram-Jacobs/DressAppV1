@@ -2516,6 +2516,139 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(fullOverride.boundingBox.max.y).toBeGreaterThan(1.782);
   });
 
+  test('hijab classifies distinctly from headscarf/bandana/cap, builds anatomical cranial+neck+shoulder+chest shell with open face frame, and satisfies strict shared UV contract', () => {
+    // 1. Multilingual hijab classification
+    const hijabTitles = [
+      'Black Chiffon Hijab',
+      'Silk Hijab Headscarf',
+      'Navy Khimar',
+      'Emerald Shayla',
+      'Modest Niqab',
+      'Black Chador',
+      "חיג'אב משי שחור",
+      'حجاب شيفون',
+      'хиджаб шелковый',
+      '히잡 스카프',
+      'ヒジャブ',
+    ];
+    for (const title of hijabTitles) {
+      const geo = createRealisticHeadwearGeometry({
+        isMale: false,
+        garment: { title, category: 'Headwear' },
+        garmentText: title,
+      });
+      expect(geo.userData.hatKind).toBe('hijab');
+    }
+
+    // Sub-category classification & caption neck-cover immunity against legionnaire override
+    expect(
+      createRealisticHeadwearGeometry({
+        isMale: false,
+        garment: { title: 'Headwear', sub_category: 'Hijab', caption: 'modest wrap with full neck cover' },
+      }).userData.hatKind
+    ).toBe('hijab');
+
+    // Non-regression of non-hijab headwear kinds
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'Silk Headscarf' }).userData.hatKind).toBe('headscarf');
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'מטפחת ראש' }).userData.hatKind).toBe('headscarf');
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'Velvet Turban' }).userData.hatKind).toBe('headscarf');
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'Black Paisley Bandana' }).userData.hatKind).toBe('bandana');
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'Knit Beanie' }).userData.hatKind).toBe('beanie');
+    expect(createRealisticHeadwearGeometry({ isMale: false, garmentText: 'Navy Baseball Cap' }).userData.hatKind).toBe('baseball_cap');
+
+    // 2. Anatomical geometry, open face frame, finite attributes, outward normals & strict UV contract
+    for (const isMale of [false, true]) {
+      const geo = createRealisticHeadwearGeometry({
+        isMale,
+        garment: { title: 'Floral Chiffon Hijab', sub_category: 'Hijab' },
+        garmentText: 'Floral Chiffon Hijab',
+      });
+      expect(geo.userData.hatKind).toBe('hijab');
+      expect(geo.groups[0].count).toBeGreaterThan(0);
+      expect(geo.groups[1].count).toBe(0);
+
+      const pos = geo.getAttribute('position');
+      const norm = geo.getAttribute('normal');
+      const uv = geo.getAttribute('uv');
+      expect(pos.count).toBeGreaterThan(600);
+      expect(norm.count).toBe(pos.count);
+      expect(uv.count).toBe(pos.count);
+
+      const box = geo.boundingBox;
+      const minY = box.min.y;
+      const maxY = box.max.y;
+      // Full head/neck/chest vertical span
+      expect(maxY).toBeGreaterThan(isMale ? 1.795 : 1.695);
+      expect(minY).toBeLessThan(isMale ? 1.37 : 1.29);
+      // Full shoulder drape width & rear occiput coverage
+      expect(box.max.x - box.min.x).toBeGreaterThan(isMale ? 0.58 : 0.44);
+      expect(box.min.z).toBeLessThan(isMale ? -0.10 : -0.095);
+      expect(box.max.z).toBeGreaterThan(isMale ? 0.175 : 0.145);
+
+      const eyeMidY = isMale ? 1.665 : 1.568;
+      const noseMouthLoY = isMale ? 1.585 : 1.495;
+      let faceApertureMinX = Infinity;
+      let hemVertCount = 0;
+      let bodyVertCount = 0;
+      let crownUpNormalSum = 0;
+      let chestFrontNormalSum = 0;
+      let backNormalSum = 0;
+
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        const nx = norm.getX(i);
+        const ny = norm.getY(i);
+        const nz = norm.getZ(i);
+        const u = uv.getX(i);
+        const v = uv.getY(i);
+
+        expect(Number.isFinite(x)).toBe(true);
+        expect(Number.isFinite(y)).toBe(true);
+        expect(Number.isFinite(z)).toBe(true);
+        expect(Number.isFinite(nx)).toBe(true);
+        expect(Number.isFinite(ny)).toBe(true);
+        expect(Number.isFinite(nz)).toBe(true);
+        expect(Number.isFinite(u)).toBe(true);
+        expect(Number.isFinite(v)).toBe(true);
+        expect(Math.hypot(nx, ny, nz)).toBeGreaterThan(0.9);
+
+        // Open anterior face aperture: zero vertices occluding eyes/nose/mouth center
+        if (y >= noseMouthLoY && y <= eyeMidY + 0.025 && z > 0.09) {
+          expect(Math.abs(x)).toBeGreaterThan(0.042);
+          faceApertureMinX = Math.min(faceApertureMinX, Math.abs(x));
+        }
+
+        // Strict shared UV contract
+        expect(u).toBeGreaterThanOrEqual(0.05);
+        expect(u).toBeLessThanOrEqual(0.95);
+        if (y <= minY + 0.016) {
+          // Bottom-most hem / lace-trim edge band ONLY
+          expect(v).toBeGreaterThanOrEqual(0.02);
+          expect(v).toBeLessThanOrEqual(0.16);
+          hemVertCount++;
+        } else {
+          // ALL primary cloth vertices (crown, back, sides, face-frame rim, neck, shoulders, chest)
+          expect(v).toBeGreaterThanOrEqual(0.18);
+          expect(v).toBeLessThanOrEqual(0.95);
+          bodyVertCount++;
+        }
+
+        if (y > maxY - 0.012) crownUpNormalSum += ny;
+        if (z > 0.12 && y < minY + 0.12) chestFrontNormalSum += nz;
+        if (z < box.min.z + 0.015) backNormalSum += nz;
+      }
+
+      expect(faceApertureMinX).toBeLessThan(0.085);
+      expect(hemVertCount).toBeGreaterThan(20);
+      expect(bodyVertCount).toBeGreaterThan(500);
+      expect(crownUpNormalSum).toBeGreaterThan(0);
+      expect(chestFrontNormalSum).toBeGreaterThan(0);
+      expect(backNormalSum).toBeLessThan(0);
+    }
+  });
+
   test('trousers crotch saddle UVs resolve to unified pelvis rows on high-split photo masks and maintain front-to-back perineal bridge', () => {
     const highSplitMask = makeSyntheticMask({
       nx: 40,

@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "衣類を撮影するにはカメラの権限が必要です。",
     "heroSubtitle": "写真を撮影するか書類をインポートすると、AIが細部まで検出・切り抜き・カタログ化します。",
     "limitReachedMsg": "無料クローゼットの容量上限に達しました。無制限に利用するにはManagerまたはProfessionalへアップグレードしてください。",
-    "limitReachedTitle": "クローゼット上限に到達"
+    "limitReachedTitle": "クローゼット上限に到達",
+    "drapedCloth": {
+      "label": "着用タイプ",
+      "hijab": "ヒジャブ",
+      "scarf": "スカーフ",
+      "shawl": "ショール"
+    }
   },
   "itemDetail": {
     "reanalyze": {

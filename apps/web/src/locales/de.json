@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "Zum Fotografieren deiner Kleidung ist die Kameraberechtigung erforderlich.",
     "heroSubtitle": "Mach ein Foto oder importiere ein Dokument — unsere KI erkennt, schneidet zu und katalogisiert jedes Detail.",
     "limitReachedMsg": "Du hast das kostenlose Schranklimit erreicht. Upgrade auf Manager oder Professional für unbegrenzte Artikel.",
-    "limitReachedTitle": "Schranklimit erreicht"
+    "limitReachedTitle": "Schranklimit erreicht",
+    "drapedCloth": {
+      "label": "Tragen als",
+      "hijab": "Hijab",
+      "scarf": "Schal",
+      "shawl": "Umschlagtuch"
+    }
   },
   "itemDetail": {
     "reanalyze": {

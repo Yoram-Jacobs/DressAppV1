@@ -959,7 +959,13 @@
     "cameraPermissionPrompt": "נדרשת הרשאת מצלמה כדי לצלם את הבגדים שלך.",
     "heroSubtitle": "צלם תמונה או ייבא מסמך — הבינה המלאכותית שלנו תזהה, תחתוך ותקטלג כל פרט בארון שלך.",
     "limitReachedMsg": "הגעת למגבלת הקיבולת של הארון החינמי. שדרג לתוכנית Manager או Professional לפריטים ללא הגבלה.",
-    "limitReachedTitle": "הגעת למגבלת הארון"
+    "limitReachedTitle": "הגעת למגבלת הארון",
+    "drapedCloth": {
+      "label": "סגנון לבישה",
+      "hijab": "חיג'אב",
+      "scarf": "צעיף",
+      "shawl": "שאל"
+    }
   },
   "itemDetail": {
     "reanalyze": {

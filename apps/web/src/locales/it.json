@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "È necessaria l'autorizzazione della fotocamera per fotografare i tuoi vestiti.",
     "heroSubtitle": "Scatta una foto o importa un documento: la nostra IA rileva, ritaglia e cataloga ogni dettaglio.",
     "limitReachedMsg": "Hai raggiunto il limite gratuito del guardaroba. Passa a Manager o Professional per capi illimitati.",
-    "limitReachedTitle": "Limite guardaroba raggiunto"
+    "limitReachedTitle": "Limite guardaroba raggiunto",
+    "drapedCloth": {
+      "label": "Indossa come",
+      "hijab": "Hijab",
+      "scarf": "Sciarpa",
+      "shawl": "Scialle"
+    }
   },
   "itemDetail": {
     "reanalyze": {

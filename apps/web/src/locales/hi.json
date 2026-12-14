@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "अपने कपड़ों की फ़ोटो लेने के लिए कैमरा अनुमति आवश्यक है।",
     "heroSubtitle": "फ़ोटो लें या दस्तावेज़ आयात करें — हमारा AI हर विवरण को पहचानता, क्रॉप करता और सूचीबद्ध करता है।",
     "limitReachedMsg": "आप अपनी मुफ़्त अलमारी क्षमता सीमा तक पहुँच गए हैं। असीमित आइटम के लिए Manager या Professional में अपग्रेड करें।",
-    "limitReachedTitle": "अलमारी सीमा पूरी हुई"
+    "limitReachedTitle": "अलमारी सीमा पूरी हुई",
+    "drapedCloth": {
+      "label": "इस रूप में पहनें",
+      "hijab": "हिजाब",
+      "scarf": "स्कार्फ",
+      "shawl": "शॉल"
+    }
   },
   "itemDetail": {
     "reanalyze": {

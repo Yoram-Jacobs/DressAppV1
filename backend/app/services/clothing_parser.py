@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import json
 import logging
 import threading
 import time
@@ -34,7 +35,7 @@ from typing import Any
 
 import httpx
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 from app.config import settings
 from app.services import provider_activity
@@ -869,12 +870,16 @@ def _detect_framed_face_skin_mask(
     skin_outside_garments: np.ndarray,
     class_mask: np.ndarray,
     frame_shape: tuple[int, int],
+    img_arr: np.ndarray | None = None,
 ) -> np.ndarray:
     """Detect an interior human face skin blob framed by upper headwear/garments.
 
     Used on 47-class fashion SegFormer models (which lack explicit Face/Hair
     classes) so portraits with headwear/hijabs or warm-tinted studio edges
     still recognize the wearer's face and preserve the face cutout hole.
+    Uniform background show-through inside flat-lay cloth loops (matching the
+    outer border backdrop in CIE Lab with low lightness variance) is rejected
+    so unworn flat-lays never get a face hole punched into them.
     """
     from scipy import ndimage
 
@@ -891,6 +896,20 @@ def _detect_framed_face_skin_mask(
     labeled, n = ndimage.label(skin_outside_garments)
     if n == 0:
         return face_mask
+
+    lab_arr: np.ndarray | None = None
+    bg_lab_med: np.ndarray | None = None
+    if img_arr is not None and img_arr.ndim >= 3 and img_arr.shape[:2] == (H, W):
+        lab_arr = _rgb_to_lab(img_arr)
+        border_w = max(1, int(0.06 * W))
+        border_h = max(1, int(0.06 * H))
+        border_bg = np.zeros((H, W), dtype=bool)
+        border_bg[:, :border_w] = True
+        border_bg[:, W - border_w:] = True
+        border_bg[:border_h, :] = True
+        border_bg &= (~garment_occ)
+        if int(border_bg.sum()) >= 30:
+            bg_lab_med = np.median(lab_arr[border_bg], axis=0)
 
     min_area = max(150, int(0.004 * total))
     sizes = ndimage.sum(skin_outside_garments, labeled, range(1, n + 1))
@@ -923,6 +942,13 @@ def _detect_framed_face_skin_mask(
         has_left = int(garment_occ[cy1:cy2 + 1, lx1:cx1 + 1].sum()) >= 30
         has_right = int(garment_occ[cy1:cy2 + 1, cx2:rx2].sum()) >= 30
         if has_above and has_left and has_right:
+            if lab_arr is not None and bg_lab_med is not None:
+                comp_lab = lab_arr[comp]
+                comp_lab_med = np.median(comp_lab, axis=0)
+                bg_delta_e = float(np.linalg.norm(comp_lab_med - bg_lab_med))
+                comp_l_std = float(np.std(comp_lab[:, 0]))
+                if bg_delta_e < 14.0 and comp_l_std < 11.0:
+                    continue
             closed_comp = ndimage.binary_closing(comp, structure=np.ones((5, 5), dtype=bool))
             filled_comp = ndimage.binary_fill_holes(closed_comp)
             face_mask |= (filled_comp if filled_comp is not None else closed_comp)
@@ -1018,6 +1044,689 @@ def _recover_hijab_crown_mask(
         return hijab_mask
     recovered = np.isin(labeled, seed_labels) & (~face_bin)
     return recovered.astype(np.uint8)
+
+
+def _rgb_to_lab(rgb_arr: np.ndarray) -> np.ndarray:
+    """Convert an HxWx3+ uint8 sRGB array to float32 CIE L*a*b* (D65)."""
+    srgb = rgb_arr[..., :3].astype(np.float32) / 255.0
+    linear = np.where(
+        srgb <= 0.04045,
+        srgb / 12.92,
+        ((srgb + 0.055) / 1.055) ** 2.4,
+    )
+    r, g, b = linear[..., 0], linear[..., 1], linear[..., 2]
+    x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047
+    y = (0.2126729 * r + 0.7151522 * g + 0.0721750 * b) / 1.00000
+    z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883
+    eps = 0.008856
+    kappa = 903.3
+    fx = np.where(x > eps, np.cbrt(x), (kappa * x + 16.0) / 116.0)
+    fy = np.where(y > eps, np.cbrt(y), (kappa * y + 16.0) / 116.0)
+    fz = np.where(z > eps, np.cbrt(z), (kappa * z + 16.0) / 116.0)
+    L = 116.0 * fy - 16.0
+    a = 500.0 * (fx - fy)
+    b_ch = 200.0 * (fy - fz)
+    return np.stack([L, a, b_ch], axis=-1)
+
+
+def _is_spurious_hijab_upper_remnant(
+    rem_mask: np.ndarray,
+    hijab_mask: np.ndarray,
+    face_bbox: tuple[int, int, int, int],
+    category: str,
+    label: str | None,
+    subtracted_px: int,
+) -> bool:
+    """Return True when remaining upper-garment pixels beside/under a hijab are
+    only fragmented shoulder slivers or tiny corner scraps, not a real garment.
+    """
+    from scipy import ndimage
+
+    H, W = rem_mask.shape[:2]
+    total = max(1, H * W)
+    rem_bin = rem_mask > 0
+    rem_area = int(rem_bin.sum())
+    if rem_area == 0:
+        return True
+
+    rem_frac = rem_area / float(total)
+    if rem_frac < _min_area_frac_for(category, label=label):
+        return True
+
+    labeled_r, n_r = ndimage.label(rem_bin, structure=np.ones((3, 3), dtype=bool))
+    comp_areas: list[int] = []
+    comp_edt_max: list[float] = []
+    for cid in range(1, n_r + 1):
+        comp = labeled_r == cid
+        c_area = int(comp.sum())
+        if c_area < 16:
+            continue
+        comp_areas.append(c_area)
+        comp_edt_max.append(float(ndimage.distance_transform_edt(comp).max()))
+
+    if not comp_areas:
+        return True
+
+    max_comp_area = max(comp_areas)
+    max_comp_frac = max_comp_area / float(total)
+    max_edt_ratio = max(comp_edt_max) / float(max(1, min(H, W)))
+    hijab_area = max(1, int((hijab_mask > 0).sum()))
+
+    fy1, fx1, fy2, fx2 = face_bbox
+    face_w = max(1, fx2 - fx1)
+    cx = 0.5 * (fx1 + fx2)
+    half_corridor = max(int(0.10 * W), int(0.45 * face_w))
+    c_x1 = max(0, int(cx - half_corridor))
+    c_x2 = min(W, int(cx + half_corridor) + 1)
+    chin_y = min(H - 1, max(0, fy2 - int(0.10 * max(1, fy2 - fy1))))
+    center_px = int(rem_bin[chin_y:, c_x1:c_x2].sum())
+    center_frac = center_px / float(max(1, rem_area))
+
+    if subtracted_px <= 0:
+        # Without any color-matched hijack subtraction, only drop extreme micro-scraps
+        # sitting strictly on the outer shoulder corners with no central torso body.
+        return (
+            rem_frac < 0.030
+            and max_comp_frac < 0.020
+            and center_frac < 0.10
+        )
+
+    if max_comp_frac < 0.025:
+        return True
+    if rem_area < int(0.12 * hijab_area) and max_comp_frac < 0.045:
+        return True
+    if center_frac < 0.15 and max_comp_frac < 0.060 and rem_frac < 0.090:
+        return True
+    if max_edt_ratio < 0.055 and rem_frac < 0.060:
+        return True
+    return False
+
+
+def _recover_hijab_drape_continuity(
+    by_label: dict[str, dict[str, Any]],
+    img_arr: np.ndarray,
+    face_mask: np.ndarray | None,
+    *,
+    has_human: bool = False,
+) -> dict[str, dict[str, Any]]:
+    """Recover hijab chest-drape pixels mislabelled into upper-body garments
+    (e.g. ``top, t-shirt, sweatshirt``, ``shirt, blouse``, ``Upper-clothes``)
+    and prune any leftover fragmented shoulder/corner scraps.
+
+    Matching uses CIE L*a*b* + RGB + luminance similarity against the hijab mask
+    within the anatomical chest-drape corridor below the head/chin, with
+    spatial contiguity from the hijab mask so contrasting garments underneath
+    and matching-color full coats/abayas are never absorbed.
+    """
+    from scipy import ndimage
+
+    if not has_human or "hijab" not in by_label:
+        return by_label
+    hijab_item = by_label["hijab"]
+    hijab_mask = hijab_item.get("mask")
+    if hijab_mask is None or not (hijab_mask > 0).any():
+        return by_label
+    if img_arr is None or img_arr.ndim < 3:
+        return by_label
+
+    H, W = hijab_mask.shape[:2]
+    if img_arr.shape[:2] != (H, W):
+        return by_label
+
+    hijab_bin = hijab_mask > 0
+    face_bin = (
+        (face_mask > 0)
+        if (face_mask is not None and face_mask.shape == (H, W) and (face_mask > 0).any())
+        else None
+    )
+    face_bb = _mask_bbox(face_bin) if face_bin is not None else None
+    if face_bb is None:
+        filled_h = ndimage.binary_fill_holes(hijab_bin)
+        enclosed = (filled_h & (~hijab_bin)) if filled_h is not None else np.zeros((H, W), dtype=bool)
+        if int(enclosed.sum()) >= 40:
+            face_bb = _mask_bbox(enclosed)
+        if face_bb is None:
+            h_bb = _mask_bbox(hijab_bin)
+            if h_bb is None:
+                return by_label
+            hy1, hx1, hy2, hx2 = h_bb
+            hh = max(1, hy2 - hy1)
+            hw = max(1, hx2 - hx1)
+            face_bb = (
+                hy1 + int(0.12 * hh),
+                hx1 + int(0.20 * hw),
+                hy1 + int(0.55 * hh),
+                hx2 - int(0.20 * hw),
+            )
+        face_bin = np.zeros((H, W), dtype=bool)
+
+    fy1, fx1, fy2, fx2 = face_bb
+    face_h = max(1, fy2 - fy1)
+    drape_y_min = max(0, fy1 + int(0.45 * face_h))
+    drape_y_max = min(H, fy2 + int(2.0 * face_h))
+    if drape_y_min >= drape_y_max:
+        return by_label
+
+    skin_rgb = _compute_skin_rgb_mask(img_arr)
+    sample_mask = hijab_bin & (~face_bin) & (~skin_rgb)
+    if int(sample_mask.sum()) < 20:
+        sample_mask = hijab_bin & (~face_bin)
+    if not sample_mask.any():
+        return by_label
+    eroded_sample = ndimage.binary_erosion(sample_mask)
+    if int(eroded_sample.sum()) >= 40:
+        sample_mask = eroded_sample
+
+    lab_arr = _rgb_to_lab(img_arr)
+    rgb_f = img_arr[..., :3].astype(np.float32)
+    h_lab = lab_arr[sample_mask]
+    h_rgb = rgb_f[sample_mask]
+
+    lab_p15, lab_p50, lab_p85 = np.percentile(h_lab, [15, 50, 85], axis=0)
+    rgb_p15, rgb_p50, rgb_p85 = np.percentile(h_rgb, [15, 50, 85], axis=0)
+    l_spread = max(6.0, float(lab_p85[0] - lab_p15[0]))
+
+    dist_lab = np.minimum(
+        np.minimum(
+            np.linalg.norm(lab_arr - lab_p15, axis=2),
+            np.linalg.norm(lab_arr - lab_p50, axis=2),
+        ),
+        np.linalg.norm(lab_arr - lab_p85, axis=2),
+    )
+    L_arr = lab_arr[..., 0]
+    dist_l = np.minimum(
+        np.minimum(
+            np.abs(L_arr - lab_p15[0]),
+            np.abs(L_arr - lab_p50[0]),
+        ),
+        np.abs(L_arr - lab_p85[0]),
+    )
+    dist_rgb = np.minimum(
+        np.minimum(
+            np.linalg.norm(rgb_f - rgb_p15, axis=2),
+            np.linalg.norm(rgb_f - rgb_p50, axis=2),
+        ),
+        np.linalg.norm(rgb_f - rgb_p85, axis=2),
+    )
+
+    max_lab_dist = max(20.0, min(30.0, 14.0 + 0.8 * l_spread))
+    max_l_dist = max(16.0, min(26.0, 12.0 + 0.6 * l_spread))
+    max_rgb_dist = 62.0
+    color_match = (
+        (dist_lab <= max_lab_dist)
+        & (dist_l <= max_l_dist)
+        & (dist_rgb <= max_rgb_dist)
+        & (~face_bin)
+        & (~skin_rgb)
+    )
+    if float(lab_p50[0]) <= 32.0:
+        color_match &= L_arr <= max(42.0, float(lab_p85[0]) + 18.0)
+    elif float(lab_p50[0]) >= 75.0:
+        color_match &= L_arr >= min(60.0, float(lab_p15[0]) - 18.0)
+
+    in_drape_band = np.zeros((H, W), dtype=bool)
+    in_drape_band[drape_y_min:drape_y_max, :] = True
+
+    bridge_px = max(4, min(14, int(round(0.025 * min(H, W)))))
+    hijab_reach = ndimage.binary_dilation(hijab_bin, iterations=bridge_px)
+    hijab_area = max(1, int(hijab_bin.sum()))
+    hijab_bb = _mask_bbox(hijab_bin)
+    if hijab_bb is None:
+        return by_label
+    _, hx1, _, hx2 = hijab_bb
+    hw = max(1, hx2 - hx1)
+
+    for key in list(by_label.keys()):
+        if key == "hijab":
+            continue
+        item = by_label.get(key)
+        if not item:
+            continue
+        cat = (item.get("category") or "").lower()
+        lbl_l = str(item.get("label") or key).lower()
+        if cat == "headwear" or "hijab" in lbl_l:
+            continue
+        is_upper = cat in ("top", "outerwear", "dress", "suit", "fullbody") or any(
+            w in lbl_l
+            for w in (
+                "top", "t-shirt", "shirt", "blouse", "upper",
+                "sweater", "cardigan", "vest", "jacket", "coat", "cape", "dress", "abaya",
+            )
+        )
+        if not is_upper:
+            continue
+
+        u_mask_raw = item.get("mask")
+        if u_mask_raw is None:
+            continue
+        u_mask = u_mask_raw > 0
+        if not u_mask.any():
+            continue
+
+        subtracted_px = 0
+        cand_pixels = u_mask & in_drape_band & color_match
+        if cand_pixels.any():
+            cand_closed = ndimage.binary_closing(cand_pixels, structure=np.ones((5, 5), dtype=bool))
+            labeled_c, _ = ndimage.label(cand_closed, structure=np.ones((3, 3), dtype=bool))
+            touching_ids = np.unique(labeled_c[hijab_reach & cand_closed])
+            touching_ids = touching_ids[touching_ids > 0]
+            contiguous_match = np.isin(labeled_c, touching_ids) & cand_pixels
+            match_area = int(contiguous_match.sum())
+
+            if match_area >= 30:
+                rem_mask = u_mask & (~contiguous_match)
+                rem_area = int(rem_mask.sum())
+                contrasting_rem_px = int((rem_mask & (~color_match)).sum())
+                contrasting_frac = contrasting_rem_px / float(max(1, rem_area))
+                u_bb = _mask_bbox(u_mask)
+                u_area = int(u_mask.sum())
+                within_drape_corridor = (
+                    u_bb is not None
+                    and u_bb[2] <= drape_y_max
+                    and u_bb[1] >= max(0, hx1 - int(0.35 * hw))
+                    and u_bb[3] <= min(W - 1, hx2 + int(0.35 * hw))
+                    and u_area <= int(1.5 * hijab_area)
+                )
+                is_protected_layer = cat in ("outerwear", "dress", "suit", "fullbody")
+                if is_protected_layer:
+                    allow_merge = (
+                        (contrasting_rem_px >= 80 and contrasting_frac >= 0.45)
+                        or (cat != "dress" and within_drape_corridor and rem_area <= int(0.35 * u_area))
+                    )
+                else:
+                    allow_merge = (
+                        (contrasting_rem_px >= 40 and contrasting_frac >= 0.35)
+                        or within_drape_corridor
+                        or rem_area <= int(0.30 * u_area)
+                    )
+
+                if allow_merge:
+                    hijab_bin = hijab_bin | contiguous_match
+                    # Bridge any small gap between hijab crown/neck and recovered drape
+                    # so _postprocess_mask(keep_top_k=1) keeps the full continuous hijab.
+                    if ndimage.label(hijab_bin, structure=np.ones((3, 3), dtype=bool))[1] > 1:
+                        k_b = max(3, min(11, bridge_px | 1))
+                        bridged = ndimage.binary_closing(hijab_bin, structure=np.ones((k_b, k_b), dtype=bool))
+                        safe_bridge = (~face_bin) & (~skin_rgb) & ((~u_mask) | color_match)
+                        hijab_bin = hijab_bin | (bridged & safe_bridge)
+                    by_label["hijab"]["mask"] = hijab_bin.astype(np.uint8)
+                    hijab_reach = ndimage.binary_dilation(hijab_bin, iterations=bridge_px)
+                    hijab_area = max(1, int(hijab_bin.sum()))
+                    h_bb_new = _mask_bbox(hijab_bin)
+                    if h_bb_new is not None:
+                        _, hx1, _, hx2 = h_bb_new
+                        hw = max(1, hx2 - hx1)
+
+                    u_mask = rem_mask
+                    item["mask"] = u_mask.astype(np.uint8)
+                    subtracted_px = match_area
+                    logger.info(
+                        "clothing_parser: merged %d color-matched hijab drape px from '%s' into 'hijab'",
+                        match_area,
+                        key,
+                    )
+
+        if cat == "top" or subtracted_px > 0:
+            if _is_spurious_hijab_upper_remnant(
+                u_mask,
+                hijab_bin,
+                face_bb,
+                cat,
+                item.get("label"),
+                subtracted_px,
+            ):
+                logger.info(
+                    "clothing_parser: pruned spurious remnant '%s' after hijab continuity recovery (remaining_px=%d, subtracted_px=%d)",
+                    key,
+                    int(u_mask.sum()),
+                    subtracted_px,
+                )
+                del by_label[key]
+
+    return by_label
+
+
+def _resolve_hijab_face_context(
+    hijab_bin: np.ndarray,
+    img_arr: np.ndarray,
+    face_mask: np.ndarray | None,
+) -> tuple[np.ndarray, tuple[int, int, int, int] | None, np.ndarray, int, int]:
+    """Build normalized face mask/bbox, skin mask, and drape corridor bounds."""
+    from scipy import ndimage
+
+    H, W = hijab_bin.shape[:2]
+    face_bin = (
+        (face_mask > 0)
+        if (face_mask is not None and face_mask.shape == (H, W) and (face_mask > 0).any())
+        else None
+    )
+    face_bb = _mask_bbox(face_bin) if face_bin is not None else None
+    if face_bb is None:
+        filled_h = ndimage.binary_fill_holes(hijab_bin)
+        enclosed = (filled_h & (~hijab_bin)) if filled_h is not None else np.zeros((H, W), dtype=bool)
+        if int(enclosed.sum()) >= 40:
+            face_bb = _mask_bbox(enclosed)
+        if face_bb is None:
+            h_bb = _mask_bbox(hijab_bin)
+            if h_bb is not None:
+                hy1, hx1, hy2, hx2 = h_bb
+                hh = max(1, hy2 - hy1)
+                hw = max(1, hx2 - hx1)
+                face_bb = (
+                    hy1 + int(0.12 * hh),
+                    hx1 + int(0.20 * hw),
+                    hy1 + int(0.55 * hh),
+                    hx2 - int(0.20 * hw),
+                )
+        face_bin = np.zeros((H, W), dtype=bool)
+    assert face_bin is not None
+
+    skin_rgb = _compute_skin_rgb_mask(img_arr)
+    if face_bb is None:
+        return face_bin, None, skin_rgb, 0, H
+    fy1, _fx1, fy2, _fx2 = face_bb
+    face_h = max(1, fy2 - fy1)
+    drape_y_min = max(0, fy1 + int(0.45 * face_h))
+    drape_y_max = min(H, fy2 + int(2.0 * face_h))
+    return face_bin, face_bb, skin_rgb, drape_y_min, drape_y_max
+
+
+def _find_monochrome_hijab_targets(
+    by_label: dict[str, dict[str, Any]],
+    img_arr: np.ndarray,
+    face_mask: np.ndarray | None,
+    *,
+    has_human: bool = False,
+) -> list[str]:
+    """Identify upper/full garments whose touching chest region matches the hijab color."""
+    from scipy import ndimage
+
+    if not has_human or "hijab" not in by_label:
+        return []
+    hijab_mask = by_label["hijab"].get("mask")
+    if hijab_mask is None or not (hijab_mask > 0).any():
+        return []
+    if img_arr is None or img_arr.ndim < 3:
+        return []
+
+    H, W = hijab_mask.shape[:2]
+    if img_arr.shape[:2] != (H, W):
+        return []
+
+    hijab_bin = hijab_mask > 0
+    hijab_area = max(1, int(hijab_bin.sum()))
+    face_bin, face_bb, skin_rgb, drape_y_min, drape_y_max = _resolve_hijab_face_context(
+        hijab_bin, img_arr, face_mask,
+    )
+    if face_bb is None or drape_y_min >= drape_y_max:
+        return []
+
+    sample_mask = hijab_bin & (~face_bin) & (~skin_rgb)
+    if int(sample_mask.sum()) < 20:
+        sample_mask = hijab_bin & (~face_bin)
+    if not sample_mask.any():
+        return []
+
+    lab_arr = _rgb_to_lab(img_arr)
+    hijab_lab_med = np.median(lab_arr[sample_mask], axis=0)
+
+    bridge_px = max(4, min(14, int(round(0.025 * min(H, W)))))
+    hijab_reach = ndimage.binary_dilation(hijab_bin, iterations=bridge_px)
+    in_drape_band = np.zeros((H, W), dtype=bool)
+    in_drape_band[drape_y_min:drape_y_max, :] = True
+
+    targets: list[str] = []
+    for key, item in by_label.items():
+        if key == "hijab" or not item:
+            continue
+        cat = (item.get("category") or "").lower()
+        lbl_l = str(item.get("label") or key).lower()
+        if cat == "headwear" or "hijab" in lbl_l:
+            continue
+        is_upper = cat in ("top", "outerwear", "dress", "suit", "fullbody") or any(
+            w in lbl_l
+            for w in (
+                "top", "t-shirt", "shirt", "blouse", "upper",
+                "sweater", "cardigan", "vest", "jacket", "coat", "cape", "dress", "abaya",
+            )
+        )
+        if not is_upper:
+            continue
+
+        u_raw = item.get("mask")
+        if u_raw is None:
+            continue
+        u_mask = u_raw > 0
+        u_area = int(u_mask.sum())
+        if u_area < max(200, int(0.6 * hijab_area)):
+            continue
+        u_bb = _mask_bbox(u_mask)
+        if u_bb is None or u_bb[2] <= drape_y_min:
+            continue
+        if not (u_mask & hijab_reach).any():
+            continue
+
+        corridor_u = u_mask & in_drape_band & (~face_bin) & (~skin_rgb)
+        if int(corridor_u.sum()) < 25:
+            corridor_u = u_mask & (~face_bin) & (~skin_rgb)
+        if int(corridor_u.sum()) < 20:
+            continue
+
+        upper_lab_med = np.median(lab_arr[corridor_u], axis=0)
+        lab_dist = float(np.linalg.norm(hijab_lab_med - upper_lab_med))
+        l_dist = abs(float(hijab_lab_med[0]) - float(upper_lab_med[0]))
+        if lab_dist <= 20.0 and l_dist <= 18.0:
+            targets.append(key)
+
+    return targets
+
+
+def _rasterize_normalized_polygon(
+    polygon_pts: Any,
+    width: int,
+    height: int,
+) -> np.ndarray | None:
+    """Rasterize a ``[[y, x], ...]`` polygon on a 0..1000 grid into a ``(H, W)`` bool mask."""
+    if not isinstance(polygon_pts, list) or len(polygon_pts) < 4 or width <= 0 or height <= 0:
+        return None
+    xy_pts: list[tuple[int, int]] = []
+    for pt in polygon_pts:
+        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+            continue
+        try:
+            yn = float(pt[0])
+            xn = float(pt[1])
+        except (TypeError, ValueError):
+            continue
+        if not (np.isfinite(yn) and np.isfinite(xn)):
+            continue
+        px = int(round(max(0.0, min(1000.0, xn)) / 1000.0 * max(0, width - 1)))
+        py = int(round(max(0.0, min(1000.0, yn)) / 1000.0 * max(0, height - 1)))
+        xy_pts.append((px, py))
+
+    if len(xy_pts) < 4:
+        return None
+    canvas = Image.new("L", (width, height), 0)
+    draw = ImageDraw.Draw(canvas)
+    draw.polygon(xy_pts, fill=1, outline=1)
+    mask = np.array(canvas, dtype=np.uint8) > 0
+    return mask if mask.any() else None
+
+
+async def _call_gemini_hijab_boundary(img: Image.Image) -> dict[str, Any] | None:
+    """Prompt Gemini Vision for a polygon boundary around the worn hijab drape."""
+    api_key = (getattr(settings, "GEMINI_API_KEY", None) or "").strip()
+    if not api_key or api_key.lower() in ("dummy", "test", "none", "placeholder"):
+        return None
+
+    try:
+        from app.services.gemini_client import GeminiClient
+
+        im_rgb = img.convert("RGB")
+        im_rgb.thumbnail((768, 768), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        im_rgb.save(buf, format="JPEG", quality=85)
+        img_bytes = buf.getvalue()
+
+        prompt = (
+            "Locate ONLY the worn hijab/headscarf in this image (covering the head crown, sides, neck, "
+            "and chest/shoulder drape hem) and exclude any underlying shirt, sweater, coat, or abaya below "
+            "the hijab hem.\n"
+            "Return ONLY raw JSON matching:\n"
+            '{"hijab_polygon": [[y, x], ...], "drape_bottom_y": int, "separate_under_garment": bool}\n'
+            "Coordinates use a 0..1000 normalized grid (y=top..bottom, x=left..right) with at least 8 vertices "
+            "tracing the outer hijab silhouette."
+        )
+        raw = await GeminiClient().vision(
+            user_parts=[prompt, (img_bytes, "image/jpeg")],
+            response_mime_type="application/json",
+            thinking_budget=0,
+            max_tokens=512,
+        )
+        if not raw:
+            return None
+        cleaned = str(raw).strip()
+        if cleaned.startswith("```"):
+            lines = [ln for ln in cleaned.splitlines() if not ln.strip().startswith("```")]
+            cleaned = "\n".join(lines).strip()
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("clothing_parser: Gemini hijab boundary call skipped: %s", repr(exc)[:160])
+        return None
+
+
+async def _refine_monochrome_hijab_with_gemini(
+    by_label: dict[str, dict[str, Any]],
+    img: Image.Image,
+    face_mask: np.ndarray | None,
+    *,
+    has_human: bool = False,
+    call_boundary_fn: Any = None,
+) -> dict[str, dict[str, Any]]:
+    """Fallback boundary separation when a worn hijab matches an underlying garment's color."""
+    from scipy import ndimage
+
+    if not has_human or "hijab" not in by_label or img is None:
+        return by_label
+    hijab_item = by_label.get("hijab") or {}
+    hijab_mask = hijab_item.get("mask")
+    if hijab_mask is None or not (hijab_mask > 0).any():
+        return by_label
+
+    img_arr = np.array(img)
+    if img_arr.ndim < 3:
+        return by_label
+    H, W = hijab_mask.shape[:2]
+    if img_arr.shape[:2] != (H, W):
+        return by_label
+
+    monochrome_targets = _find_monochrome_hijab_targets(
+        by_label, img_arr, face_mask, has_human=has_human,
+    )
+    if not monochrome_targets:
+        return by_label
+
+    fn = call_boundary_fn or _call_gemini_hijab_boundary
+    try:
+        boundary = await asyncio.wait_for(fn(img), timeout=8.0)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("clothing_parser: monochrome hijab boundary timeout/error: %s", repr(exc)[:140])
+        return by_label
+    if not isinstance(boundary, dict):
+        return by_label
+
+    hijab_bin = hijab_mask > 0
+    hijab_area = max(1, int(hijab_bin.sum()))
+    face_bin, face_bb, skin_rgb, _dy1, _dy2 = _resolve_hijab_face_context(
+        hijab_bin, img_arr, face_mask,
+    )
+    if face_bb is not None:
+        fy1, fx1, fy2, fx2 = face_bb
+        face_box_skin = np.zeros((H, W), dtype=bool)
+        face_box_skin[max(0, fy1):min(H, fy2 + 1), max(0, fx1):min(W, fx2 + 1)] = True
+        face_excl = face_bin | (skin_rgb & face_box_skin)
+    else:
+        face_excl = face_bin
+
+    union_targets = np.zeros((H, W), dtype=bool)
+    for k in monochrome_targets:
+        t_mask = by_label.get(k, {}).get("mask")
+        if t_mask is not None:
+            union_targets |= (t_mask > 0)
+
+    cand_mask = _rasterize_normalized_polygon(boundary.get("hijab_polygon"), W, H)
+    if cand_mask is None:
+        drape_bottom_y = boundary.get("drape_bottom_y")
+        if isinstance(drape_bottom_y, (int, float)) and np.isfinite(drape_bottom_y):
+            y_lim = int(round(max(0.0, min(1000.0, float(drape_bottom_y))) / 1000.0 * H))
+            env_bb = _mask_bbox(hijab_bin | union_targets)
+            if env_bb is not None and y_lim > env_bb[0]:
+                cand_mask = np.zeros((H, W), dtype=bool)
+                cand_mask[env_bb[0]:min(H, y_lim + 1), env_bb[1]:env_bb[3] + 1] = True
+
+    if cand_mask is None:
+        return by_label
+
+    overlap_existing = int((hijab_bin & cand_mask).sum())
+    if (overlap_existing / float(hijab_area)) < 0.50:
+        return by_label
+
+    cand_clean = cand_mask & (~face_excl) & (hijab_bin | union_targets)
+    separate_under = bool(boundary.get("separate_under_garment", True))
+    bridge_px = max(4, min(14, int(round(0.025 * min(H, W)))))
+
+    for key in monochrome_targets:
+        item = by_label.get(key)
+        if not item or item.get("mask") is None:
+            continue
+        u_mask = item["mask"] > 0
+        u_area = max(1, int(u_mask.sum()))
+        cat = (item.get("category") or "").lower()
+        claimed = u_mask & cand_clean
+        claimed_px = int(claimed.sum())
+        if claimed_px < 30:
+            continue
+        if separate_under and cat in ("dress", "outerwear", "fullbody", "suit") and claimed_px > int(0.75 * u_area):
+            logger.info(
+                "clothing_parser: rejected over-broad monochrome transfer (%d/%d px) from '%s' into 'hijab'",
+                claimed_px,
+                u_area,
+                key,
+            )
+            continue
+
+        hijab_bin = hijab_bin | claimed
+        if ndimage.label(hijab_bin, structure=np.ones((3, 3), dtype=bool))[1] > 1:
+            k_b = max(3, min(11, bridge_px | 1))
+            bridged = ndimage.binary_closing(hijab_bin, structure=np.ones((k_b, k_b), dtype=bool))
+            hijab_bin = hijab_bin | (bridged & (~face_excl) & (hijab_bin | claimed))
+
+        by_label["hijab"]["mask"] = hijab_bin.astype(np.uint8)
+        rem_mask = u_mask & (~claimed)
+        item["mask"] = rem_mask.astype(np.uint8)
+        logger.info(
+            "clothing_parser: monochrome fallback moved %d px from '%s' into 'hijab'",
+            claimed_px,
+            key,
+        )
+
+        if _is_spurious_hijab_upper_remnant(
+            rem_mask,
+            hijab_bin,
+            face_bb,
+            cat,
+            item.get("label"),
+            claimed_px,
+        ):
+            logger.info(
+                "clothing_parser: pruned remnant '%s' after monochrome hijab fallback (remaining_px=%d)",
+                key,
+                int(rem_mask.sum()),
+            )
+            del by_label[key]
+
+    return by_label
 
 
 def _postprocess_mask(
@@ -1917,6 +2626,7 @@ async def parse_garments(
                 skin_outside_garments,
                 class_mask,
                 (H, W),
+                img_arr=arr,
             )
             if framed_face.any():
                 raw_face_skin_mask = framed_face
@@ -2428,6 +3138,33 @@ async def parse_garments(
         except Exception as _crown_exc:  # noqa: BLE001
             logger.debug("clothing_parser: hijab crown recovery skipped: %s", _crown_exc)
 
+    if "hijab" in by_label and by_label["hijab"].get("mask") is not None and has_human:
+        face_ref_drape = (
+            raw_face_skin_mask
+            if (raw_face_skin_mask is not None and raw_face_skin_mask.any())
+            else human_mask_full
+        )
+        try:
+            by_label = _recover_hijab_drape_continuity(
+                by_label,
+                np.array(img),
+                face_ref_drape,
+                has_human=has_human,
+            )
+        except Exception as _drape_exc:  # noqa: BLE001
+            logger.debug("clothing_parser: hijab drape continuity skipped: %s", _drape_exc)
+
+        if "hijab" in by_label and by_label["hijab"].get("mask") is not None:
+            try:
+                by_label = await _refine_monochrome_hijab_with_gemini(
+                    by_label,
+                    img,
+                    face_ref_drape,
+                    has_human=has_human,
+                )
+            except Exception as _mono_exc:  # noqa: BLE001
+                logger.debug("clothing_parser: monochrome hijab fallback skipped: %s", _mono_exc)
+
     # 2b) Patch 12e (May 2026) — Option B2 pair recovery for footwear.
     #     When the unified Shoes mask is anatomically lopsided (one
     #     half of the frame carries < 30% the mass of the other), the
@@ -2457,7 +3194,7 @@ async def parse_garments(
         lbl_cur = (item.get("label") or "").lower()
         face_excl = (
             raw_face_skin_mask
-            if (raw_face_skin_mask is not None and raw_face_skin_mask.any() and (cat_cur in ("headwear", "accessory") or lbl_cur in ("hijab", "cape", "scarf")))
+            if (has_human and raw_face_skin_mask is not None and raw_face_skin_mask.any() and (cat_cur in ("headwear", "accessory") or lbl_cur in ("hijab", "cape", "scarf")))
             else None
         )
         item["mask"] = _postprocess_mask(

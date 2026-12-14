@@ -105,6 +105,12 @@ import {
   labelForMaterial,
   slug,
 } from "@/lib/taxonomy";
+import {
+  isDrapedClothCandidate,
+  detectDrapedClothType,
+  buildDrapedClothPatch,
+  DRAPED_CLOTH_TYPES,
+} from "@/lib/drapedClothSwitcher";
 import { toast } from "sonner";
 import { useRememberedDirectory } from "@/hooks/useRememberedDirectory";
 import { useTierLimits } from "@/hooks/useTierLimits";
@@ -6686,6 +6692,49 @@ export default function AddItem() {
 }
 
 /* -------------------- item card -------------------- */
+function DrapedClothSwitcher({ fields, onChange, disabled }) {
+  const { t } = useTranslation();
+  const active = detectDrapedClothType(fields);
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/40 px-3 py-2"
+      data-testid="draped-cloth-switcher"
+    >
+      <span className="text-[11px] font-semibold text-text-brand me-1">
+        {t("addItem.drapedCloth.label", { defaultValue: "Wear as" })}
+      </span>
+      <div className="flex flex-wrap items-center gap-1.5" role="group">
+        {DRAPED_CLOTH_TYPES.map((type) => {
+          const isActive = active === type;
+          const fallback =
+            type === "hijab" ? "Hijab" : type === "shawl" ? "Shawl" : "Scarf";
+          const label = t(`addItem.drapedCloth.${type}`, {
+            defaultValue: fallback,
+          });
+          return (
+            <button
+              key={type}
+              type="button"
+              disabled={disabled}
+              aria-pressed={isActive}
+              data-testid={`draped-cloth-pill-${type}`}
+              onClick={() => onChange(buildDrapedClothPatch(fields, type, t))}
+              className={cn(
+                "rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+                isActive
+                  ? "bg-primary-brand text-white shadow-sm"
+                  : "bg-white text-dark-brand border border-border hover:bg-secondary",
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function ItemCard({
   card,
   onRetry,
@@ -6965,6 +7014,13 @@ function ItemCard({
                     className="font-display text-lg bg-transparent border-0 border-b rounded-none px-0 focus-visible:ring-0 focus-visible:border-[hsl(var(--accent))]"
                   />
                 </div>
+                {!isBusy && isDrapedClothCandidate(fields) && (
+                  <DrapedClothSwitcher
+                    fields={fields}
+                    onChange={onChange}
+                    disabled={saved}
+                  />
+                )}
                 {/* Category, Brand, Size Grid */}
                 <div className="grid grid-cols-3 gap-3">
                   {/* Category */}
@@ -7106,6 +7162,13 @@ function ItemCard({
                           onChange={onChange}
                           disabled={saved}
                         />
+                        {!isBusy && isDrapedClothCandidate(fields) && (
+                          <DrapedClothSwitcher
+                            fields={fields}
+                            onChange={onChange}
+                            disabled={saved}
+                          />
+                        )}
                         <BasicTaxonomyGrid
                           idPrefix={card.id}
                           fields={fields}

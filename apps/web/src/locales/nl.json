@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "Cameratoestemming is vereist om je kleding te fotograferen.",
     "heroSubtitle": "Maak een foto of importeer een document — onze AI detecteert, snijdt bij en catalogiseert elk detail.",
     "limitReachedMsg": "Je hebt de gratis limiet van je kledingkast bereikt. Upgrade naar Manager of Professional voor onbeperkte items.",
-    "limitReachedTitle": "Kastlimiet bereikt"
+    "limitReachedTitle": "Kastlimiet bereikt",
+    "drapedCloth": {
+      "label": "Dragen als",
+      "hijab": "Hijab",
+      "scarf": "Sjaal",
+      "shawl": "Omslagdoek"
+    }
   },
   "itemDetail": {
     "reanalyze": {

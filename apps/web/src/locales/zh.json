@@ -947,7 +947,13 @@
     "cameraPermissionPrompt": "拍摄衣物需要相机权限。",
     "heroSubtitle": "拍照或导入单据——我们的 AI 会自动识别、裁剪并将每项细节整理到您的衣橱。",
     "limitReachedMsg": "您已达到免费衣橱容量上限。升级到 Manager 或 Professional 即可无限添加。",
-    "limitReachedTitle": "已达衣橱上限"
+    "limitReachedTitle": "已达衣橱上限",
+    "drapedCloth": {
+      "label": "佩戴方式",
+      "hijab": "希贾布",
+      "scarf": "围巾",
+      "shawl": "披肩"
+    }
   },
   "itemDetail": {
     "reanalyze": {
