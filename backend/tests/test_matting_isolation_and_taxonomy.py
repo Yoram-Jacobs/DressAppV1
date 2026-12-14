@@ -273,18 +273,26 @@ def test_hijab_reclassified_from_scarf_to_headwear_and_abaya_preserved():
     assert enforced.get("dress_code") == "traditional"
     assert enforced.get("tradition") == "Islamic"
 
-    sheila_hijab = _coerce_single_garment({
-        "is_clothing": True,
-        "name": "Black Jersey Hijab",
-        "title": "Black Jersey Hijab",
-        "caption": "A sleek black jersey instant hijab for everyday wear.",
-        "category": "Accessories",
-        "sub_category": "Headwear",
-        "item_type": "Hijab / Sheila",
-        "colors": [{"name": "Black", "pct": 100}],
-    })
+    sheila_hijab = _coerce_single_garment(
+        {
+            "is_clothing": True,
+            "name": "Black Jersey Hijab",
+            "title": "Black Jersey Hijab",
+            "caption": "A sleek black jersey instant hijab for everyday wear.",
+            "category": "Accessories",
+            "sub_category": "Headwear",
+            "item_type": "Hijab / Sheila",
+            "gender": "unisex",
+            "season": ["spring", "summer", "fall"],
+            "colors": [{"name": "Black", "pct": 100}],
+        },
+        user_gender="men",
+        model_gender="men",
+    )
     assert sheila_hijab.get("dress_code") == "traditional"
     assert sheila_hijab.get("tradition") == "Islamic"
+    assert sheila_hijab.get("gender") == "women"
+    assert sheila_hijab.get("season") == ["all"]
 
     # Plain neck scarf without hijab/headscarf keywords stays Scarves & Wraps
     plain_scarf = _coerce_single_garment({

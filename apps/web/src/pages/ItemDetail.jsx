@@ -259,11 +259,23 @@ function toFormState(rawItem, user = null, t = null) {
   // report itself as dirty.
   const size =
     rawSize || (user ? deriveSizeFromPreferences(user, item) : '');
+  const isHijabItem = isHijabGarment(item);
   const rawTradition = String(item.tradition || '').trim();
   const isHeTradition =
     (typeof t === 'function' && /[\u0590-\u05ea]/.test(t('itemDetail.edit.tradition', { defaultValue: 'Tradition' }))) ||
     /[\u0590-\u05ea]/.test(`${item.title || ''} ${item.sub_category || ''} ${item.item_type || ''}`);
-  const tradition = rawTradition || (isHijabGarment(item) ? (isHeTradition ? 'איסלאמית' : 'Islamic') : '');
+  const tradition = rawTradition || (isHijabItem ? (isHeTradition ? 'איסלאמית' : 'Islamic') : '');
+  const gender = isHijabItem ? 'women' : (item.gender || '');
+  const rawSeasons = Array.isArray(item.season) ? item.season : [];
+  const isLegacyThreeSeasonHijab =
+    isHijabItem &&
+    rawSeasons.length === 3 &&
+    ['spring', 'summer', 'fall'].every((s) => rawSeasons.includes(s)) &&
+    !rawSeasons.includes('winter') &&
+    !rawSeasons.includes('all');
+  const season = isHijabItem && (rawSeasons.length === 0 || isLegacyThreeSeasonHijab)
+    ? ['all']
+    : rawSeasons;
   return {
     title: item.title || item.name || '',
     caption: item.caption || '',
@@ -271,10 +283,10 @@ function toFormState(rawItem, user = null, t = null) {
     sub_category: item.sub_category || '',
     item_type: item.item_type || '',
     brand: item.brand || '',
-    gender: item.gender || '',
+    gender,
     dress_code: item.dress_code || '',
     fit: item.fit || '',
-    season: Array.isArray(item.season) ? item.season : [],
+    season,
     tradition,
     size,
     color: item.color || '',

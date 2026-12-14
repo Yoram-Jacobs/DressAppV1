@@ -706,11 +706,18 @@ const hydrate = (a, user, t, i18n) => {
       : null);
 
   const femBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''} ${(Array.isArray(out.tags) ? out.tags : []).join(' ')}`.toLowerCase();
-  const isDistinctlyFem = /dress|gown|skirt|blouse|bra|bralette|corset|lingerie|heels|pumps|stiletto|peplum|sweetheart|בלוזה|שמלה|חצאית|חזייה|מחוך|עקבים/.test(femBlob);
-  const isDistinctlyMasc = /tuxedo|boxer|sherwani|thobe|dishdasha|kurta|טוקסידו|בוקסר|שרוואני|קורטה/.test(femBlob);
+  const isHijabFeminine =
+    /\b(hijabs?|sheilas?|shaylas?|khimars?|niqabs?|al-?amiras?|jilbabs?|burqas?|burkas?|chadors?)\b/i.test(femBlob) ||
+    /חיג['’׳]?אב|חיגאב|חג['’׳]?אב|ניקאב|ג'ילבאב|חגאב|حجاب|شيلة|خمار|طرحة|نقاب|جلباب/.test(femBlob);
+  const isDistinctlyFem =
+    isHijabFeminine ||
+    /dress|gown|skirt|blouse|bra|bralette|corset|lingerie|heels|pumps|stiletto|peplum|sweetheart|בלוזה|שמלה|חצאית|חזייה|מחוך|עקבים/.test(femBlob);
+  const isDistinctlyMasc = !isHijabFeminine && /tuxedo|boxer|sherwani|thobe|dishdasha|kurta|טוקסידו|בוקסר|שרוואני|קורטה/.test(femBlob);
 
-  // Model gender from visual detection takes highest precedence
-  if (out.model_gender === 'women' || out.model_gender === 'men') {
+  // Specific hijabs are worn strictly by women; otherwise visual model gender leads
+  if (isHijabFeminine) {
+    out.gender = 'women';
+  } else if (out.model_gender === 'women' || out.model_gender === 'men') {
     out.gender = out.model_gender;
   } else if (isDistinctlyFem) {
     out.gender = 'women';
@@ -776,9 +783,11 @@ const hydrate = (a, user, t, i18n) => {
     }
   }
 
-  // 5. Fallback season: short sleeves / light fabrics are summer, not all
+  // 5. Fallback season: hijabs apply to all seasons; short sleeves / light fabrics are summer
   const seasons = Array.isArray(out.season) ? out.season : (out.season ? [out.season] : []);
-  if (seasons.length === 0 || (seasons.length === 1 && seasons[0] === 'all')) {
+  if (isIslamicHijab) {
+    out.season = ['all'];
+  } else if (seasons.length === 0 || (seasons.length === 1 && seasons[0] === 'all')) {
     const seaBlob = `${subRaw} ${itemRaw} ${out.name} ${out.title} ${out.caption}`.toLowerCase();
     if (/short[- ]sleeve|cap[- ]sleeve|sleeveless|linen|cotton|summer|קיץ|קצר/.test(seaBlob)) {
       out.season = ['summer'];

@@ -176,6 +176,19 @@ async def save_closet_item_document(
         tags_list = [t for t in auto_tags if t]
 
     eff_tradition = payload.tradition
+    eff_gender = payload.gender
+    eff_season = payload.season
+    from app.services.vision.wearable_taxonomy import has_specific_hijab_keyword
+    hijab_blob = f"{payload.sub_category or ''} {payload.item_type or ''} {payload.name or ''} {payload.title or ''} {payload.caption or ''}"
+    is_specific_hijab = has_specific_hijab_keyword(hijab_blob)
+    if is_specific_hijab:
+        eff_gender = "women"
+        if not eff_season or (
+            isinstance(eff_season, list)
+            and "all" not in eff_season
+            and "winter" not in eff_season
+        ):
+            eff_season = ["all"]
     if not (eff_tradition and str(eff_tradition).strip()):
         from app.services.vision.validation import _infer_cultural_tradition
         inferred_trad = _infer_cultural_tradition({
@@ -198,10 +211,10 @@ async def save_closet_item_document(
         sub_category=payload.sub_category,
         item_type=payload.item_type,
         brand=payload.brand,
-        gender=payload.gender,
+        gender=eff_gender,
         dress_code=payload.dress_code,
         fit=payload.fit,
-        season=payload.season,
+        season=eff_season,
         tradition=eff_tradition,
         size=payload.size,
         color=payload.color,

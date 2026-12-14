@@ -198,6 +198,10 @@ def is_distinctly_feminine_garment(
     if any(c in joined for c in _FEMININE_CUT_KEYWORDS):
         return True
 
+    from .wearable_taxonomy import has_specific_hijab_keyword
+    if has_specific_hijab_keyword(joined):
+        return True
+
     # Tops, shirts, tees, or blouses with floral patterns or lace styling are distinctly feminine
     if any(w in joined for w in ("floral", "פרחוני", "lace", "תחרה", "ruffle", "ruffles", "frill", "peplum", "sweetheart", "off-shoulder", "puff sleeve", "flutter", "wrap top", "wrap blouse")):
         if any(w in joined for w in ("top", "shirt", "blouse", "crop", "skirt", "cami", "tee", "t-shirt", "chiffon")):
@@ -1772,6 +1776,16 @@ def _coerce_seasons(parsed: dict[str, Any]) -> None:
     itype = (parsed.get("item_type") or "").strip().lower()
     txt = f"{cat_lower} {sub_lower} {itype} {parsed.get('name', '')} {parsed.get('title', '')} {parsed.get('caption', '')}".lower()
 
+    from .wearable_taxonomy import has_specific_hijab_keyword
+    if (
+        has_specific_hijab_keyword(txt)
+        or sub_lower in ("hijab", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador")
+        or itype in ("hijab", "hijab / sheila", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador")
+    ):
+        # Hijabs are worn year-round across every season.
+        parsed["season"] = ["all"]
+        return
+
     is_heavy_cold = any(w in txt for w in (
         "coat", "jacket", "outerwear", "parka", "overcoat", "puffer", "down jacket", "fleece",
         "wool", "sweater", "cardigan", "knit", "knitwear", "hoodie", "hooded", "heavy",
@@ -2290,8 +2304,11 @@ def _normalize_hijab_headwear_fields(
     curr_dc = str(analysis.get("dress_code") or "").strip().lower()
     if not curr_dc or curr_dc == "casual":
         analysis["dress_code"] = "traditional"
-    if is_specific_hijab and not str(analysis.get("tradition") or "").strip():
-        analysis["tradition"] = "איסלאמית" if is_he else "Islamic"
+    if is_specific_hijab:
+        if not str(analysis.get("tradition") or "").strip():
+            analysis["tradition"] = "איסלאמית" if is_he else "Islamic"
+        analysis["gender"] = "women"
+        analysis["season"] = ["all"]
 
     for fld in ("name", "title"):
         val_h = str(analysis.get(fld) or "").strip()
@@ -2751,6 +2768,10 @@ def _coerce_single_garment(
     else:
         # No model, no garment cues, and no user profile gender — safe neutral is unisex
         res["gender"] = "unisex"
+
+    from .wearable_taxonomy import has_specific_hijab_keyword
+    if has_specific_hijab_keyword(f"{sub_lower} {itype_lower} {full_text}"):
+        res["gender"] = "women"
 
     # Color refinement: upgrade generic "blue" / "כחול" to specific fine-grained shade if hinted
     full_color_text = f"{res.get('name', '')} {res.get('title', '')} {res.get('caption', '')} {' '.join(res.get('tags') or [])}".lower()
@@ -4523,6 +4544,10 @@ def _coerce_enums(
         parsed["gender"] = g_val
     else:
         parsed["gender"] = "unisex"
+
+    from .wearable_taxonomy import has_specific_hijab_keyword
+    if has_specific_hijab_keyword(f"{sub_lower} {itype_lower} {full_text_enum}"):
+        parsed["gender"] = "women"
 
     inferred_dc = _infer_garment_dress_code(parsed)
     parsed["dress_code"] = inferred_dc if inferred_dc in _VALID_DRESS_CODE else "casual"
