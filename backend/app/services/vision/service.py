@@ -39,6 +39,8 @@ from .validation import (
     _coerce_single_garment,
     _coerce_enums,
     _enforce_segformer_category,
+    harmonize_traditional_islamic_outfit,
+    _is_islamic_attire_item,
     resolve_garment_gender,
     is_distinctly_feminine_garment,
     is_distinctly_masculine_garment,
@@ -653,6 +655,80 @@ def _match_batch_entry_to_slot(
     return best_slot
 
 
+def _consolidate_hijab_detections(detections: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Collapse a split scarf/wrap/cape detection into an adjoining headwear/hijab detection."""
+    if len(detections) < 2:
+        return detections
+    headwear_items = [
+        d for d in detections
+        if (str(d.get("kind") or d.get("category") or "").strip().lower() == "headwear")
+        and isinstance(d.get("bbox"), list) and len(d["bbox"]) == 4
+    ]
+    if not headwear_items:
+        return detections
+    drop_ids: set[int] = set()
+    for d in detections:
+        lbl = str(d.get("label") or "").lower()
+        cat = str(d.get("kind") or d.get("category") or "").lower()
+        if cat == "headwear" or not any(w in lbl for w in ("scarf", "shawl", "wrap", "hijab", "cape")):
+            continue
+        bb = d.get("bbox")
+        if not isinstance(bb, list) or len(bb) != 4:
+            continue
+        sy1, sx1, sy2, sx2 = bb
+        if sy2 > 680:
+            continue
+        for hw in headwear_items:
+            hy1, hx1, hy2, hx2 = hw["bbox"]
+            v_gap = max(0, max(sy1 - hy2, hy1 - sy2))
+            h_gap = max(0, max(sx1 - hx2, hx1 - sx2))
+            if v_gap <= 60 and h_gap <= 60 and (hy2 - hy1 >= 140 or sy1 <= hy2 + 40):
+                hw["bbox"] = [min(hy1, sy1), min(hx1, sx1), max(hy2, sy2), max(hx2, sx2)]
+                if hw.get("mask") is not None and d.get("mask") is not None:
+                    import numpy as np
+                    hw["mask"] = np.maximum(hw["mask"], d["mask"])
+                drop_ids.add(id(d))
+                break
+    return [d for d in detections if id(d) not in drop_ids]
+
+
+def _has_draped_headwear_dress_outfit(detections: list[dict[str, Any]] | None) -> bool:
+    """Return True when detections show a draped head covering extending onto the chest alongside a full-length dress."""
+    if not detections or len(detections) < 2:
+        return False
+    has_draped_hw = False
+    has_full_dress = False
+    dress_ymins: list[int] = []
+    for d in detections:
+        if not isinstance(d, dict):
+            continue
+        bb = d.get("bbox")
+        if not isinstance(bb, list) or len(bb) != 4:
+            continue
+        k = str(d.get("kind") or d.get("category") or "").strip().lower()
+        lbl = str(d.get("label") or "").strip().lower()
+        if k == "dress" or lbl == "dress":
+            if (bb[2] - bb[0]) >= 450:
+                has_full_dress = True
+                dress_ymins.append(int(bb[0]))
+    if not has_full_dress:
+        return False
+    min_dress_y = min(dress_ymins) if dress_ymins else 200
+    for d in detections:
+        if not isinstance(d, dict):
+            continue
+        bb = d.get("bbox")
+        if not isinstance(bb, list) or len(bb) != 4:
+            continue
+        k = str(d.get("kind") or d.get("category") or "").strip().lower()
+        lbl = str(d.get("label") or "").strip().lower()
+        if k == "headwear" or any(w in lbl for w in ("hat", "headwear", "head covering", "hijab")):
+            if (bb[2] - bb[0]) >= 160 and bb[2] >= min_dress_y - 30:
+                has_draped_hw = True
+                break
+    return has_draped_hw
+
+
 class GarmentVisionService:
     def __init__(
         self,
@@ -944,7 +1020,7 @@ class GarmentVisionService:
                         "source": "gemini",
                     })
             before = len(merged)
-            clean = _nms_detections(merged)
+            clean = _consolidate_hijab_detections(_nms_detections(merged))
             logger.info(
                 "detect_items OK model=segformer+gemini count=%d (nms removed %d) labels=%s",
                 len(clean),
@@ -955,7 +1031,7 @@ class GarmentVisionService:
 
         if parser_hits:
             before = len(parser_hits)
-            clean = _nms_detections(parser_hits)
+            clean = _consolidate_hijab_detections(_nms_detections(parser_hits))
             logger.info(
                 "detect_items OK model=segformer count=%d (nms removed %d) labels=%s",
                 len(clean),
@@ -967,7 +1043,7 @@ class GarmentVisionService:
         if not gemini_hits:
             gemini_hits = await self._detect_via_gemini(image_bytes)
         before = len(gemini_hits)
-        clean = _nms_detections(gemini_hits)
+        clean = _consolidate_hijab_detections(_nms_detections(gemini_hits))
         logger.info(
             "detect_items OK model=%s count=%d (nms removed %d) labels=%s",
             self.detect_model,
@@ -2132,6 +2208,7 @@ class GarmentVisionService:
 
         eff_gender = resolve_garment_gender(user_gender) or self.user_gender
         norm_mg = resolve_garment_gender(model_gender)
+        islamic_outfit_hint = _has_draped_headwear_dress_outfit([d for d, _b, _m in crops if isinstance(d, dict)])
 
         # M18 — try batched single-call first. ``think`` is intentionally
         # not threaded into the batched path: the closet AddItem flow
@@ -2157,6 +2234,7 @@ class GarmentVisionService:
                 ]
                 batched_analyses = await self.analyze_batch(
                     crop_bytes_list, language=language, kind_hints=kind_hints, user_gender=eff_gender, model_gender=norm_mg,
+                    islamic_outfit_hint=islamic_outfit_hint,
                 )
                 if batched_analyses and len(batched_analyses) == len(crops):
                     for (d, b, _), ana in zip(crops, batched_analyses):
@@ -2192,6 +2270,11 @@ class GarmentVisionService:
                 "analyze_outfit: dropped %d unidentifiable item(s)",
                 before_drop - len(items),
             )
+        harmonize_traditional_islamic_outfit(
+            [it["analysis"] for it in items if isinstance(it.get("analysis"), dict)],
+            language=language,
+            islamic_outfit_hint=islamic_outfit_hint,
+        )
         return items
 
     async def _build_batched_results(
@@ -2268,6 +2351,7 @@ class GarmentVisionService:
         kind_hints: list[str | None] | None = None,
         user_gender: str | None = None,
         model_gender: str | None = None,
+        islamic_outfit_hint: bool = False,
     ) -> list[dict[str, Any]]:
         """Patch M18 — Single Gemini call analysing N crops at once.
 
@@ -2307,6 +2391,7 @@ class GarmentVisionService:
         # streaming paths emit equivalent prompts.
         system_prompt, user_text = _build_batch_prompts(
             n=n, language=language, kind_hints=kind_hints, user_gender=eff_gender, model_gender=norm_mg,
+            islamic_outfit_hint=islamic_outfit_hint,
         )
 
         # Build native google-genai user parts: text first, then each
@@ -2401,6 +2486,11 @@ class GarmentVisionService:
                     repr(exc)[:160],
                 )
                 results.append({})
+        harmonize_traditional_islamic_outfit(
+            results,
+            language=language,
+            islamic_outfit_hint=islamic_outfit_hint,
+        )
         return results
 
     async def analyze_batch_stream(
@@ -2411,6 +2501,7 @@ class GarmentVisionService:
         kind_hints: list[str | None] | None = None,
         user_gender: str | None = None,
         model_gender: str | None = None,
+        islamic_outfit_hint: bool = False,
     ) -> "AsyncIterator[tuple[int, dict[str, Any]]]":
         """Patch M19 — Streaming variant of :meth:`analyze_batch`.
 
@@ -2437,6 +2528,7 @@ class GarmentVisionService:
         # incremental JSON deltas.
         system_prompt, user_text = _build_batch_prompts(
             n=n, language=language, kind_hints=kind_hints, user_gender=eff_gender, model_gender=norm_mg,
+            islamic_outfit_hint=islamic_outfit_hint,
         )
 
         user_parts: list[Any] = [user_text]
@@ -2451,6 +2543,7 @@ class GarmentVisionService:
         emitted = 0
         ok = False
         last_err: str | None = None
+        stream_has_islamic = bool(islamic_outfit_hint)
         try:
             text_buf = ""
             scan_pos = 0
@@ -2481,7 +2574,7 @@ class GarmentVisionService:
                             norm["title"] = norm["name"]
                         if not norm.get("title"):
                             norm["title"] = "Unnamed garment"
-                        norm = _coerce_enums(norm, user_gender=eff_gender, model_gender=norm_mg)
+                        norm = _coerce_enums(norm, user_gender=eff_gender, model_gender=norm_mg, language=language)
                         if norm_mg in ("men", "women"):
                             norm["gender"] = norm_mg
                         elif not eff_gender and norm.get("gender") in ("men", "women"):
@@ -2493,6 +2586,14 @@ class GarmentVisionService:
                                 segformer_kind=kind_hints[slot],
                                 label=norm.get("name") or norm.get("title"),
                                 language=language,
+                            )
+                        if _is_islamic_attire_item(norm):
+                            stream_has_islamic = True
+                        if stream_has_islamic:
+                            harmonize_traditional_islamic_outfit(
+                                [norm],
+                                language=language,
+                                islamic_outfit_hint=True,
                             )
                         norm["provider_used"] = "gemini"
                         norm["model_used"] = self.crop_model
@@ -2620,6 +2721,7 @@ class GarmentVisionService:
         # matte as a BackgroundTask per item, identical to the
         # Phase-O.6 single-pass path. This is the dominant win for
         # the analyze latency budget (saves ~10-30s per crop, serial).
+        defer_matte = False
         if settings.AUTO_MATTE_CROPS and raw_crops:
             fast_crops = await asyncio.to_thread(_apply_fast_matte, raw_crops)
             crops = []
@@ -3902,6 +4004,9 @@ class GarmentVisionService:
                                     "language": language,
                                     "kind_hints": chunk_hints,
                                     "user_gender": eff_gender,
+                                    "islamic_outfit_hint": _has_draped_headwear_dress_outfit(
+                                        [c[2] for c in chunk_crops if isinstance(c[2], dict)]
+                                    ),
                                 }
                                 if chunk_mg is not None:
                                     batch_kwargs["model_gender"] = chunk_mg

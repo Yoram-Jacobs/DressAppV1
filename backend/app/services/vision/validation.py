@@ -3720,10 +3720,17 @@ def _coerce_single_garment(
         res["price_cents"] = int(base_prices.get(cat_lower, 3000) * mult)
 
     _coerce_seasons(res)
+    if _is_modest_abaya_candidate(res, require_islamic_context=False):
+        _upgrade_maxi_dress_to_abaya(res, language=language)
     inferred_dc = _infer_garment_dress_code(res)
     res["dress_code"] = inferred_dc if inferred_dc in _VALID_DRESS_CODE else "casual"
     res["fit"] = _infer_garment_fit(res)
-    if not res.get("tradition") and res.get("dress_code") == "traditional":
+    if _is_islamic_attire_item(res):
+        res["dress_code"] = "traditional"
+        inferred_trad = _infer_cultural_tradition(res, language=language)
+        if inferred_trad:
+            res["tradition"] = inferred_trad
+    elif not res.get("tradition") and res.get("dress_code") == "traditional":
         inferred_trad = _infer_cultural_tradition(res, language=language)
         if inferred_trad:
             res["tradition"] = inferred_trad
@@ -4280,13 +4287,14 @@ def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
             "kurta", "kurti", "sherwani", "achkan", "bandhgala", "nehru jacket", "saree", "sari", "lehenga", "chaniya choli",
             "galabiya", "jalabiya", "kaftan", "caftan", "thobe", "thoub", "kandura", "dishdasha", "abaya", "djellaba",
             "hanbok", "kimono", "yukata", "dirndl", "trachten", "guayabera", "dhoti", "salwar", "shalwar",
-            "kippah", "yarmulke", "keffiyeh", "shemagh", "ghutra", "turban", "dastar", "pagri", "hijab", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador", "mitpachat", "tichel", "shtreimel", "tarboush", "rumal",
-            "קורטה", "שרוואני", "אצ'קאן", "בנדגאלה", "כפתן", "עבאיה", "גלבייה", "ת'וב", "תוב", "סארי", "להנגה", "הנבוק", "קימונו", "דירנדל", "גוואיאברה", "שרוואל", "כיפה", "כאפייה", "טורבן", "חיג'אב", "מטפחת", "שטריימל", "תרבוש",
+            "kippah", "yarmulke", "keffiyeh", "shemagh", "ghutra", "turban", "dastar", "pagri", "hijab", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador", "bisht", "mitpachat", "tichel", "shtreimel", "tarboush", "rumal",
+            "קורטה", "שרוואני", "אצ'קאן", "בנדגאלה", "כפתן", "עבאיה", "גלבייה", "ת'וב", "תוב", "סארי", "להנגה", "הנבוק", "קימונו", "דירנדל", "גוואיאברה", "שרוואל", "כיפה", "כאפייה", "טורבן", "חיג'אב", "חיגאב", "שילה", "חג'אב", "מטפחת", "שטריימל", "תרבוש",
+            "عباية", "حجاب", "شيلة", "ثوب", "كندورة", "دشداشة", "جلابية", "جلابة", "بشت",
             "कुर्ता", "शेरवानी", "अचकन", "साड़ी", "लेहंगा", "धोती", "दुपट्टा"
         ))
         or sub in (
             "kurta", "sherwani", "achkan", "bandhgala", "sari", "lehenga", "galabiya", "kaftan", "thobe", "abaya", "hanbok", "kimono", "dirndl", "guayabera", "dhoti", "salwar",
-            "kippah", "keffiyeh", "turban", "hijab", "sheila", "shayla", "khimar", "mitpachat", "shtreimel", "tarboush", "rumal"
+            "kippah", "keffiyeh", "turban", "hijab", "sheila", "shayla", "khimar", "jilbab", "mitpachat", "shtreimel", "tarboush", "rumal"
         )
     )
     if is_traditional:
@@ -4381,6 +4389,35 @@ def _infer_garment_dress_code(parsed: dict[str, Any]) -> str:
     return "casual"
 
 
+_ISLAMIC_ATTIRE_KEYWORDS = (
+    "abaya", "hijab", "sheila", "shayla", "khimar", "jilbab", "niqab", "chador", "al-amira",
+    "thobe", "thoub", "dishdasha", "kandura", "galabiya", "jalabiya", "djellaba", "bisht",
+    "עבאיה", "חיג'אב", "חיגאב", "שילה", "חג'אב", "גלבייה", "ג'לביה", "ת'וב", "תוב",
+    "אסלאמ", "איסלאמ",
+    "عباية", "عبايه", "حجاب", "شيلة", "ثوب", "كندورة", "دشداشة", "جلابية", "جلابة", "بشت", "إسلام",
+)
+
+
+def _is_islamic_attire_item(parsed: dict[str, Any] | None) -> bool:
+    """Return True when a parsed garment dict represents traditional Islamic attire."""
+    if not isinstance(parsed, dict):
+        return False
+    from .wearable_taxonomy import has_specific_hijab_keyword
+
+    sub = str(parsed.get("sub_category") or "").lower().strip()
+    itype = str(parsed.get("item_type") or "").lower().strip()
+    trad = str(parsed.get("tradition") or "").lower().strip()
+    tags_str = " ".join(str(t) for t in (parsed.get("tags") or [])) if isinstance(parsed.get("tags"), list) else ""
+    comb_txt = f"{parsed.get('name', '')} {parsed.get('title', '')} {parsed.get('caption', '')} {sub} {itype} {trad} {tags_str}".lower()
+    if has_specific_hijab_keyword(comb_txt) or any(w in comb_txt for w in _ISLAMIC_ATTIRE_KEYWORDS):
+        return True
+    if sub in ("abaya", "hijab", "sheila", "shayla", "khimar", "jilbab", "niqab", "al-amira", "chador", "thobe", "galabiya", "djellaba", "bisht"):
+        return True
+    if itype in ("abaya", "hijab", "hijab / sheila", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador", "thobe", "galabiya", "djellaba", "bisht"):
+        return True
+    return False
+
+
 def _infer_cultural_tradition(parsed: dict[str, Any], language: str | None = None) -> str | None:
     """Infer cultural tradition (Islamic, Indian, Arab, Jewish, East Asian, Latin American) from garment metadata."""
     from .wearable_taxonomy import has_specific_hijab_keyword
@@ -4391,8 +4428,7 @@ def _infer_cultural_tradition(parsed: dict[str, Any], language: str | None = Non
     is_he_local = ((language or "").lower() in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in comb_txt)
     if (
         has_specific_hijab_keyword(comb_txt)
-        or sub in ("hijab", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador")
-        or itype in ("hijab", "hijab / sheila", "sheila", "shayla", "khimar", "niqab", "al-amira", "jilbab", "chador")
+        or _is_islamic_attire_item(parsed)
     ):
         return "איסלאמית" if is_he_local else "Islamic"
     if any(w in comb_txt for w in (
@@ -4403,10 +4439,9 @@ def _infer_cultural_tradition(parsed: dict[str, Any], language: str | None = Non
     )) or sub in ("kurta", "sherwani", "achkan", "bandhgala", "sari", "lehenga", "dhoti", "salwar"):
         return "הודית" if is_he_local else "South Asian / Indian"
     if any(w in comb_txt for w in (
-        "thobe", "thoub", "dishdasha", "kandura", "abaya", "galabiya", "jalabiya", "kaftan", "caftan",
-        "keffiyeh", "shemagh", "ghutra", "tarboush",
-        "עבאיה", "גלבייה", "ג'לביה", "כפתן", "ת'וב", "תוב", "כאפייה", "תרבוש", "ערבי", "ערבית"
-    )) or sub in ("thobe", "abaya", "galabiya", "kaftan", "keffiyeh"):
+        "kaftan", "caftan", "keffiyeh", "shemagh", "ghutra", "tarboush",
+        "כפתן", "כאפייה", "תרבוש", "ערבי", "ערבית"
+    )) or sub in ("kaftan", "keffiyeh"):
         return "ערבית / מזרח תיכונית" if is_he_local else "Middle Eastern / Arab"
     if any(w in comb_txt for w in (
         "kippah", "yarmulke", "tzitzit", "tallit", "shtreimel", "bekishe", "mitpachat", "tichel",
@@ -4423,6 +4458,177 @@ def _infer_cultural_tradition(parsed: dict[str, Any], language: str | None = Non
     )) or sub in ("guayabera",):
         return "לטינו-אמריקאית / קריבית" if is_he_local else "Latin American / Caribbean"
     return None
+
+
+def _is_modest_abaya_candidate(
+    parsed: dict[str, Any] | None,
+    *,
+    require_islamic_context: bool = True,
+) -> bool:
+    """Return True when a garment mislabeled as Dresses/Maxi Dress matches an Abaya:
+    a modest, solid-colored full-length garment covering from the neck down to
+    the toes/ankles and arms down to the wrists, obscuring body contours (unlike a
+    form-fitting or open-neckline Maxi Dress).
+    """
+    if not isinstance(parsed, dict):
+        return False
+    cat = str(parsed.get("category") or "").strip().lower()
+    sub = str(parsed.get("sub_category") or "").strip().lower()
+    itype = str(parsed.get("item_type") or "").strip().lower()
+    tags_list = [str(t).lower() for t in (parsed.get("tags") or [])] if isinstance(parsed.get("tags"), list) else []
+    comb_txt = (
+        f"{parsed.get('name', '')} {parsed.get('title', '')} {parsed.get('caption', '')} "
+        f"{sub} {itype} {' '.join(tags_list)}"
+    ).lower()
+
+    if "abaya" in comb_txt or "עבאיה" in comb_txt or "عباية" in comb_txt:
+        return True
+
+    is_full_dress = cat in ("full body", "dress", "dresses") or sub in ("dresses", "dress", "maxi dress", "שמלות", "שמלת מקסי")
+    if not is_full_dress:
+        return False
+
+    # Western evening/casual/revealing/printed dresses are NOT abayas
+    non_abaya_terms = (
+        "mini ", "midi ", "cocktail", "evening gown", "ballgown", "wrap dress", "slip dress",
+        "bodycon", "form-fitting", "form fitting", "tight", "fitted", "plunging", "plunge",
+        "v-neck", "v neck", "scoop", "sweetheart", "halter", "strapless", "off-shoulder",
+        "off the shoulder", "sleeveless", "spaghetti strap", "camisole", "slit", "backless",
+        "cutout", "cut-out", "sundress", "sun dress", "floral", "polka", "striped", "plaid",
+        "animal", "camouflage", "tie_dye", "sheer",
+        "מחשוף", "צמודה", "חושפנית", "מיני", "קוקטייל", "שסע", "ללא שרוולים", "פרחונית",
+    )
+    if any(t in comb_txt for t in non_abaya_terms):
+        return False
+
+    pattern = str(parsed.get("pattern") or "").strip().lower()
+    if pattern and pattern not in ("solid", "embroidered"):
+        return False
+
+    fit = str(parsed.get("fit") or "").strip().lower()
+    if fit == "slim":
+        return False
+
+    ga = parsed.get("garment_anatomy")
+    if isinstance(ga, dict):
+        neck = str(ga.get("neckline") or "").lower().strip()
+        sleeve = str(ga.get("sleeve_length") or "").lower().strip()
+        hem = str(ga.get("hem_landmark") or "").lower().strip()
+        shape = str(ga.get("silhouette_shape") or "").lower().strip()
+        if neck in ("v_neck", "scoop", "square", "sweetheart", "halter", "strapless", "one_shoulder", "open_lapel"):
+            return False
+        if sleeve in ("sleeveless", "cap", "short"):
+            return False
+        if shape in ("fitted", "mermaid"):
+            return False
+        if hem in ("cropped", "waist", "high_hip", "hip", "upper_thigh", "mid_thigh", "above_knee", "knee"):
+            return False
+
+    if not require_islamic_context:
+        # Standalone fallback without co-occurring hijab: require explicit full-coverage Abaya anatomy + loose/non-fitted cut
+        if not isinstance(ga, dict):
+            return False
+        return (
+            fit in ("loose", "oversized")
+            and str(ga.get("hem_landmark") or "").lower() in ("ankle", "floor")
+            and str(ga.get("sleeve_length") or "").lower() == "long"
+            and str(ga.get("neckline") or "").lower() in ("crew", "turtleneck", "mandarin")
+            and str(ga.get("silhouette_shape") or "").lower() in ("straight", "draped", "boxy", "a_line")
+        )
+
+    # With Islamic attire context (e.g. worn with a Hijab): any solid non-revealing full-length covered dress is an Abaya
+    return True
+
+
+def _upgrade_maxi_dress_to_abaya(parsed: dict[str, Any], *, language: str | None = None) -> dict[str, Any]:
+    """Promote a mislabeled modest full-coverage dress / maxi dress to canonical Abaya (Tradition: Islamic)."""
+    if not isinstance(parsed, dict):
+        return parsed
+    comb_txt = f"{parsed.get('name', '')} {parsed.get('title', '')} {parsed.get('caption', '')}".lower()
+    is_he_local = ((language or "").lower() in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in comb_txt)
+
+    if str(parsed.get("category") or "").strip().lower() != "outerwear":
+        parsed["category"] = "Full Body"
+    parsed["sub_category"] = "עבאיה" if is_he_local else "Abaya"
+    parsed["item_type"] = "עבאיה" if is_he_local else "Abaya"
+    parsed["dress_code"] = "traditional"
+    parsed["tradition"] = "איסלאמית" if is_he_local else "Islamic"
+
+    import re as _re
+    if is_he_local:
+        for field in ("name", "title", "caption"):
+            val = parsed.get(field)
+            if isinstance(val, str) and val:
+                updated = _re.sub(r"שמלת\s+מקסי|שמלה\s+מקסי|שמלה", "עבאיה", val).strip()
+                if "עבאיה" not in updated and field in ("name", "title"):
+                    updated = f"{updated} עבאיה".strip()
+                parsed[field] = updated
+    else:
+        for field in ("name", "title", "caption"):
+            val = parsed.get(field)
+            if isinstance(val, str) and val:
+                if field == "caption":
+                    updated = _re.sub(r"(?i)\bmaxi[\s-]+dress(?:es)?\b|\bdress(?:es)?\b", "abaya", val).strip()
+                else:
+                    updated = _re.sub(r"(?i)\bmaxi[\s-]+dress(?:es)?\b|\bdress(?:es)?\b", "Abaya", val).strip()
+                    if "abaya" not in updated.lower():
+                        updated = f"{updated} Abaya".strip()
+                parsed[field] = updated
+
+    if isinstance(parsed.get("tags"), list):
+        new_tags: list[str] = []
+        seen_t: set[str] = set()
+        drop_tags = {"maxi", "maxi dress", "dress", "dresses", "casual", "שמלה", "מקסי", "שמלת מקסי"}
+        for t in parsed["tags"]:
+            t_str = str(t).strip()
+            if not t_str or t_str.lower() in drop_tags:
+                continue
+            if t_str.lower() not in seen_t:
+                seen_t.add(t_str.lower())
+                new_tags.append(t_str)
+        extra_tags = ["עבאיה", "מסורתי", "צנוע", "איסלאמית"] if is_he_local else ["abaya", "traditional", "modest", "islamic"]
+        for et in extra_tags:
+            if et.lower() not in seen_t:
+                seen_t.add(et.lower())
+                new_tags.insert(0, et)
+        parsed["tags"] = new_tags[:6]
+    return parsed
+
+
+def harmonize_traditional_islamic_outfit(
+    analyses: list[dict[str, Any]],
+    *,
+    language: str | None = None,
+    islamic_outfit_hint: bool = False,
+) -> list[dict[str, Any]]:
+    """Treat an outfit image containing traditional Islamic attire (e.g. Hijab + Abaya)
+    as a traditional image: assign `dress_code='traditional'` and `tradition='Islamic'`
+    to clothing items in the outfit, and promote mislabeled modest full-coverage
+    Maxi Dresses in that outfit to Abaya.
+    """
+    valid_items = [it for it in analyses if isinstance(it, dict) and it.get("is_clothing") is not False]
+    if not valid_items:
+        return analyses
+
+    has_islamic_item = any(
+        _is_islamic_attire_item(it) or str(it.get("tradition") or "").strip().lower() in ("islamic", "אסלאמית", "איסלאמית", "إسلامية")
+        for it in valid_items
+    )
+    if not has_islamic_item and not islamic_outfit_hint:
+        return analyses
+
+    for it in valid_items:
+        comb_txt = f"{it.get('name', '')} {it.get('title', '')} {it.get('caption', '')}".lower()
+        is_he_local = ((language or "").lower() in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in comb_txt)
+        if has_islamic_item and _is_modest_abaya_candidate(it, require_islamic_context=True):
+            _upgrade_maxi_dress_to_abaya(it, language=language)
+        elif not has_islamic_item and islamic_outfit_hint and _is_modest_abaya_candidate(it, require_islamic_context=True):
+            _upgrade_maxi_dress_to_abaya(it, language=language)
+        if has_islamic_item:
+            it["dress_code"] = "traditional"
+            it["tradition"] = "איסלאמית" if is_he_local else "Islamic"
+
+    return analyses
 
 
 def _coerce_enums(
@@ -4549,10 +4755,17 @@ def _coerce_enums(
     if has_specific_hijab_keyword(f"{sub_lower} {itype_lower} {full_text_enum}"):
         parsed["gender"] = "women"
 
+    if _is_modest_abaya_candidate(parsed, require_islamic_context=False):
+        _upgrade_maxi_dress_to_abaya(parsed, language=language)
     inferred_dc = _infer_garment_dress_code(parsed)
     parsed["dress_code"] = inferred_dc if inferred_dc in _VALID_DRESS_CODE else "casual"
     parsed["fit"] = _infer_garment_fit(parsed)
-    if not parsed.get("tradition") and parsed.get("dress_code") == "traditional":
+    if _is_islamic_attire_item(parsed):
+        parsed["dress_code"] = "traditional"
+        inferred_trad = _infer_cultural_tradition(parsed, language=language)
+        if inferred_trad:
+            parsed["tradition"] = inferred_trad
+    elif not parsed.get("tradition") and parsed.get("dress_code") == "traditional":
         inferred_trad = _infer_cultural_tradition(parsed, language=language)
         if inferred_trad:
             parsed["tradition"] = inferred_trad
@@ -5091,17 +5304,22 @@ def _enforce_segformer_category(
         and not is_single_item
         and any(w in comb_txt for w in ("kaftan", "caftan", "kurta", "kurti", "tunic", "קורטה", "קפטן", "טוניקה"))
     )
+    is_jumpsuit_full = any(w in comb_txt for w in ("jumpsuit", "romper"))
+    if is_jumpsuit_full:
+        analysis["category"] = "Full Body"
+        return analysis
+
     is_cultural_full = (
         not is_paired_upper_tunic
         and kind != "headwear"
         and "hijab" not in lbl_low
-        and any(w in comb_txt for w in ("abaya", "kaftan", "caftan", "jalabiya", "galabiya", "djellaba", "jumpsuit", "romper", "thobe", "kandura", "עבאיה", "גלבייה", "ג'לביה"))
+        and any(w in comb_txt for w in ("abaya", "kaftan", "caftan", "jalabiya", "galabiya", "djellaba", "thobe", "kandura", "עבאיה", "גלבייה", "ג'לביה", "عباية", "جلابية"))
     )
     if is_cultural_full:
         analysis["category"] = "Full Body"
         analysis["dress_code"] = "traditional"
         is_he_local = (language in ("he", "iw")) or any("\u0590" <= ch <= "\u05ea" for ch in comb_txt)
-        analysis["tradition"] = "ערבית / מזרח תיכונית" if is_he_local else "Middle Eastern / Arab"
+        analysis["tradition"] = _infer_cultural_tradition(analysis, language=language) or ("איסלאמית" if is_he_local else "Islamic")
         return analysis
 
     lbl_low = (label or "").lower()

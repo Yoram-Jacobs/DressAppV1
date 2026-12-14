@@ -1440,8 +1440,8 @@
     "id": "rule_cultural_abaya_modest_layering",
     "category": "cultural_modesty",
     "title": "Contemporary & Traditional Abaya Layering Protocol (العباية والشيلة)",
-    "rule_statement": "The Abaya is an elegant modest garment worn across the Arabian Peninsula, Levant, and global Islamic communities. Closed Abayas function as the core Full Body garment. Front-open kimono-style Abayas function as an Outerwear duster coat layered over an opaque modest inner maxi dress, slip, or tailored wide-leg trousers. Always coordinate with a matching or harmonic Sheila / Hijab and elegant pointed flats, minimalist block heels, or refined mules.",
-    "negative_constraint": "STRICTLY FORBID translucent or sheer inner garments beneath an open Abaya. Forbid pairing open Abayas with shorts, mini skirts, distressed denim, or plunge necklines. Avoid neon clashing colors for traditional conservative formal events.",
+    "rule_statement": "An Abaya (Tradition: Islamic, dress_code: traditional) is a modest, solid-colored full-length garment that covers the entire body from the neck down to the toes and the arms down to the wrists, obscuring the contours of the body. Closed Abayas function as the core Full Body garment (sub_category='Abaya'). Front-open kimono-style Abayas function as an Outerwear duster coat layered over an opaque modest inner garment or wide-leg trousers. Always coordinate with a matching or harmonic Hijab / Sheila (Tradition: Islamic) and refined flats, block heels, or pointed mules.",
+    "negative_constraint": "STRICTLY FORBID classifying a solid, modest, full-coverage traditional Islamic Abaya as a Western Maxi Dress. Strictly forbid translucent inner garments beneath an open Abaya, or pairing with shorts, mini skirts, distressed denim, or plunge necklines.",
     "criteria": {
       "tags": [
         "abaya",
@@ -1451,11 +1451,37 @@
         "sheila",
         "hijab",
         "modest layering",
-        "kimono abaya"
+        "kimono abaya",
+        "islamic"
       ]
     },
     "priority": 10,
-    "example": "Textured charcoal linen front-open Abaya layered over a cream satin-crepe inner column dress, styled with a matching charcoal chiffon Sheila and pointed leather mules."
+    "example": "Solid dark brown jersey Abaya covering from the closed high neck down to the toes and wrists cleanly, paired with a matching dark brown jersey Hijab (Tradition: Islamic)."
+  },
+  {
+    "id": "rule_cultural_abaya_vs_maxi_dress_distinction",
+    "category": "cultural_modesty",
+    "title": "Abaya vs. Maxi Dress: Modest Islamic Coverage & Contour Distinction (العباية مقابل الفستان الطويل / עבאיה מול שמלת מקסי)",
+    "rule_statement": "Distinguish an Abaya from a Maxi Dress and classify traditional Islamic attire cleanly: (1) ABAYA (Tradition: Islamic, dress_code: traditional, sub_category: 'Abaya'): By definition, a modest, solid-colored full-length dress/robe that covers the entire body from the neck (high closed neckline) down to the toes/ankles and the arms down to the wrists, obscuring the contours of the body with a loose, flowing, non-fitted silhouette. Often worn with a Hijab / Sheila. (2) MAXI DRESS (sub_category: 'Dresses', item_type: 'Maxi Dress'): A floor- or ankle-length dress that has an open or sculpted neckline (V-neck, scoop, square, sweetheart, halter) and is form-fitting or waist/hip-contoured, accentuating the contours of the body. (3) TRADITIONAL IMAGE PROPAGATION: An image depicting a woman wearing traditional Islamic attire (such as a Hijab and/or Abaya) is a traditional Islamic image; categorize the clothing items in that ensemble with dress_code='traditional' and tradition='Islamic'.",
+    "negative_constraint": "Never label a solid-colored modest full-coverage Abaya (covering neck to toes and arms to wrists and obscuring body contours, especially alongside a Hijab) as a Maxi Dress, and never split one draped Hijab into separate headwear and scarf items.",
+    "criteria": {
+      "tags": [
+        "abaya",
+        "maxi dress",
+        "abaya vs maxi dress",
+        "hijab",
+        "sheila",
+        "islamic attire",
+        "traditional islamic",
+        "عباية",
+        "حجاب",
+        "עבאיה",
+        "חיג'אב",
+        "שמלת מקסי"
+      ]
+    },
+    "priority": 10,
+    "example": "Full-length solid dark brown jersey Abaya with closed crewneck and wrist-length sleeves obscuring body contours, worn with a unified matching dark brown Hijab — both tagged dress_code='traditional' and tradition='Islamic'."
   },
   {
     "id": "rule_cultural_thobe_kandura_etiquette",

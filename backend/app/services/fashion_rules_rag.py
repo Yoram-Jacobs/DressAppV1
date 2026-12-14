@@ -570,11 +570,13 @@ def retrieve_fashion_axioms(
     )):
         add_rule("rule_cultural_thobe_kandura_etiquette")
 
-    # Abaya & Sheila Layering Protocol
+    # Abaya, Sheila Layering & Abaya vs. Maxi Dress Distinction
     if any(w in text_corpus for w in (
-        "abaya", "sheila", "hijab", "عباية", "عبايه", "עבאיה", "שילה", "חיג'אב"
+        "abaya", "sheila", "hijab", "maxi dress", "abaya vs maxi", "islamic",
+        "عباية", "عبايه", "حجاب", "עבאיה", "שילה", "חיג'אב", "חג'אב", "שמלת מקסי"
     )):
         add_rule("rule_cultural_abaya_modest_layering")
+        add_rule("rule_cultural_abaya_vs_maxi_dress_distinction")
 
     # Egyptian & Levantine Galabiya Protocol
     if any(w in text_corpus for w in (
@@ -1345,6 +1347,7 @@ def retrieve_garment_vision_axioms() -> str:
     return (
         "CULTURAL & BRAND TAXONOMY AXIOMS:\n"
         "• Full Body: Galabiya, Kaftan (wide kimono/batwing sleeves, no shoulder seam), Thobe, Abaya, Sari, Lehenga, Hanbok, Kimono, Dirndl (open Abaya/Kaftan/Bisht -> 'Outerwear').\n"
+        "• Abaya vs. Maxi Dress (Tradition: Islamic): An Abaya is a modest, solid-colored full-length garment/dress covering the entire body from neck (high closed neckline) down to toes and arms down to wrists, obscuring body contours (loose/straight/draped silhouette; category='Full Body' closed or 'Outerwear' open, sub_category='Abaya', dress_code='traditional', tradition='Islamic'). A Maxi Dress has a visible neckline (V-neck, scoop, square, sweetheart, halter) and is form-fitting or contoured, accentuating body contours. When a photo shows traditional Islamic attire (Hijab/Sheila + Abaya), treat it as a traditional Islamic image and tag items dress_code='traditional', tradition='Islamic'.\n"
         "• Top: Kurta/Kurti (defined shoulder seams, set-in sleeves, Mandarin collar, side slits), Kaftan Kurta, Guayabera.\n"
         "• Outerwear/Top: Sherwani, Achkan, Bandhgala, Nehru Jacket (standing Mandarin collar, center button placket; NEVER western Blazer/Suit).\n"
         "• Accessories/Headwear: Kippah, Keffiyeh, Turban/Pagri, Hijab, Mitpachat, Shtreimel, Fez.\n"

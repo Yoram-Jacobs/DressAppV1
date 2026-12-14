@@ -407,3 +407,93 @@ def test_hijab_prunes_contrasting_black_top_and_preserves_patterned_and_lace_hij
     lace_img[172:175, 45:155] = [236, 228, 212]
     under_lace = _extract_contrasting_hijab_underlay(lace_fg, lace_img, human_mask)
     assert int(under_lace[172:175, 45:155].sum()) == 0
+
+
+def test_harmonize_islamic_outfit_abaya_vs_maxi_dress_and_tradition():
+    """Modest full-coverage dress paired with a Hijab promotes from Maxi Dress -> Abaya with Tradition: Islamic."""
+    from app.services.vision.validation import _coerce_single_garment, harmonize_traditional_islamic_outfit
+
+    hijab = _coerce_single_garment({
+        "is_clothing": True,
+        "name": "Dark Brown Jersey Hijab",
+        "title": "Dark Brown Jersey Hijab",
+        "category": "Accessories",
+        "sub_category": "Headwear",
+        "item_type": "Hijab",
+        "colors": [{"name": "Dark Brown", "pct": 100}],
+        "pattern": "solid",
+        "tags": ["hijab", "jersey"],
+        "model_gender": "women",
+    })
+    mislabeled_abaya = _coerce_single_garment({
+        "is_clothing": True,
+        "name": "Dark Brown Jersey Maxi Dress",
+        "title": "Dark Brown Jersey Maxi Dress",
+        "caption": "Loose full-length dark brown jersey dress with high crewneck and long sleeves.",
+        "category": "Full Body",
+        "sub_category": "Dresses",
+        "item_type": "Maxi Dress",
+        "colors": [{"name": "Dark Brown", "pct": 100}],
+        "pattern": "solid",
+        "fit": "loose",
+        "tags": ["maxi", "long sleeve", "jersey"],
+        "model_gender": "women",
+        "garment_anatomy": {
+            "hem_landmark": "floor",
+            "sleeve_length": "long",
+            "neckline": "crew",
+            "silhouette_shape": "straight",
+        },
+    })
+
+    harmonize_traditional_islamic_outfit([hijab, mislabeled_abaya], language="en")
+
+    assert hijab["dress_code"] == "traditional"
+    assert hijab["tradition"] == "Islamic"
+    assert mislabeled_abaya["category"] == "Full Body"
+    assert mislabeled_abaya["sub_category"] == "Abaya"
+    assert mislabeled_abaya["item_type"] == "Abaya"
+    assert "Abaya" in mislabeled_abaya["name"]
+    assert "Maxi Dress" not in mislabeled_abaya["name"]
+    assert mislabeled_abaya["dress_code"] == "traditional"
+    assert mislabeled_abaya["tradition"] == "Islamic"
+
+    # Contrast: form-fitting V-neck Maxi Dress must remain a Maxi Dress
+    fitted_maxi = _coerce_single_garment({
+        "is_clothing": True,
+        "name": "Dark Brown Form-Fitting Maxi Dress",
+        "title": "Dark Brown Form-Fitting Maxi Dress",
+        "caption": "Form-fitting V-neck maxi dress that accentuates waist and hip contours.",
+        "category": "Full Body",
+        "sub_category": "Dresses",
+        "item_type": "Maxi Dress",
+        "colors": [{"name": "Dark Brown", "pct": 100}],
+        "pattern": "solid",
+        "fit": "slim",
+        "tags": ["maxi", "fitted", "v-neck"],
+        "garment_anatomy": {
+            "hem_landmark": "ankle",
+            "sleeve_length": "long",
+            "neckline": "v_neck",
+            "silhouette_shape": "fitted",
+        },
+    })
+    assert fitted_maxi["sub_category"] in ("Dresses", "Dress")
+    assert fitted_maxi["item_type"] == "Maxi Dress"
+    assert fitted_maxi.get("tradition") != "Islamic"
+
+
+def test_consolidate_hijab_detections_service_merges_scarf_into_headwear():
+    """Service-level _consolidate_hijab_detections prevents split Hijab scarf+headwear cards."""
+    from app.services.vision.service import _consolidate_hijab_detections
+
+    dets = [
+        {"label": "dress", "kind": "dress", "category": "dress", "bbox": [167, 268, 990, 789]},
+        {"label": "hat", "kind": "headwear", "category": "headwear", "bbox": [33, 427, 408, 700]},
+        {"label": "scarf", "kind": "accessory", "category": "accessory", "bbox": [160, 620, 415, 785]},
+    ]
+    merged = _consolidate_hijab_detections(dets)
+    assert len(merged) == 2
+    assert [m["category"] for m in merged] == ["dress", "headwear"]
+    assert merged[1]["bbox"] == [33, 427, 415, 785]
+

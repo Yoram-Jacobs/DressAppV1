@@ -190,3 +190,15 @@ def test_prompt_formatting_stays_compact():
     assert len(formatted.splitlines()) >= 2
     # Ensure compact length suitable for fast CPU inference
     assert len(formatted) < 900
+
+
+def test_abaya_vs_maxi_dress_rag_definition_and_islamic_tradition():
+    """RAG retrieves the Abaya vs. Maxi Dress definition & Tradition: Islamic rule for Islamic attire."""
+    rules = retrieve_fashion_axioms(user_text="woman wearing hijab and abaya traditional islamic attire", top_k=3)
+    abaya_rule = next(r for r in rules if r.id == "rule_cultural_abaya_vs_maxi_dress_distinction")
+    assert "obscuring the contours of the body" in abaya_rule.rule_statement.lower()
+    assert "arms down to the wrists" in abaya_rule.rule_statement.lower()
+    assert "tradition: islamic" in abaya_rule.rule_statement.lower()
+    assert "maxi dress" in (abaya_rule.negative_constraint or "").lower()
+    assert "neck to toes" in (abaya_rule.negative_constraint or "").lower()
+

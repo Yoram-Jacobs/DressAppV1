@@ -763,11 +763,11 @@ const hydrate = (a, user, t, i18n) => {
     if (!out.tradition) {
       const langPrefix = (i18n?.language || 'en').split('-')[0].toLowerCase();
       const isHeLang = langPrefix === 'he' || langPrefix === 'iw';
-      if (isIslamicHijab) {
+      if (isIslamicHijab || ['galabiya', 'thobe', 'abaya'].includes(culturalSubKey) || /עבאיה|גלבייה|תוב/.test(`${subRaw} ${itemRaw}`)) {
         out.tradition = isHeLang ? 'איסלאמית' : 'Islamic';
       } else if (['kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga', 'dhoti', 'salwar', 'turban', 'rumal'].includes(culturalSubKey) || /קורטה|שרוואני|סארי|להנגה/.test(`${subRaw} ${itemRaw}`)) {
         out.tradition = isHeLang ? 'הודית' : 'South Asian / Indian';
-      } else if (['galabiya', 'kaftan', 'thobe', 'abaya', 'keffiyeh', 'tarboush'].includes(culturalSubKey) || /כפתן|עבאיה|גלבייה|תוב|כאפייה/.test(`${subRaw} ${itemRaw}`)) {
+      } else if (['kaftan', 'keffiyeh', 'tarboush'].includes(culturalSubKey) || /כפתן|כאפייה/.test(`${subRaw} ${itemRaw}`)) {
         out.tradition = isHeLang ? 'ערבית / מזרח תיכונית' : 'Middle Eastern / Arab';
       } else if (['kippah', 'mitpachat', 'shtreimel'].includes(culturalSubKey) || /כיפה|מטפחת|שטריימל/.test(`${subRaw} ${itemRaw}`)) {
         out.tradition = isHeLang ? 'יהודית' : 'Jewish';
