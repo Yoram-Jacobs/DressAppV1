@@ -320,3 +320,82 @@ def test_hijab_reclassified_from_scarf_to_headwear_and_abaya_preserved():
     assert abaya is not None
     assert abaya["category"] == "Full Body"
     assert abaya["item_type"] == "Abaya"
+
+
+def test_hijab_prunes_contrasting_black_top_and_preserves_patterned_and_lace_hijabs():
+    """White hijab cutouts strip leaked black underlying top without harming striped prints or delicate hem lace."""
+    import io
+    import numpy as np
+    from PIL import Image
+    from app.services.clothing_parser import (
+        _extract_contrasting_hijab_underlay,
+        apply_alpha_intersection,
+    )
+
+    H, W = 240, 200
+    # 1. White jersey hijab (y=15..165) over black underlying top (y=165..235), open face on right
+    img = np.full((H, W, 3), 255, dtype=np.uint8)
+    hijab_region = np.zeros((H, W), dtype=bool)
+    hijab_region[15:165, 35:155] = True
+    # Curved chest/back bottom arch on hijab
+    for x in range(35, 155):
+        y_arch = 165 - int(18 * ((x - 95) / 60.0) ** 2)
+        hijab_region[y_arch:165, x] = False
+    face_hole = np.zeros((H, W), dtype=bool)
+    face_hole[35:105, 110:155] = True
+    hijab_region &= ~face_hole
+
+    black_top = np.zeros((H, W), dtype=bool)
+    black_top[145:232, 30:170] = True
+    black_top &= ~hijab_region
+    img[hijab_region] = [235, 235, 235]
+    img[black_top] = [18, 18, 20]
+    img[face_hole] = [228, 178, 144]
+
+    # Include lower bare forearm in human_mask to confirm head/face clamp works
+    human_mask = np.zeros((H, W), dtype=np.uint8)
+    human_mask[face_hole] = 255
+    human_mask[210:235, 20:30] = 255
+
+    # Simulate rembg + leaked SegFormer mask covering both white hijab and black shirt
+    leaked_seg = ((hijab_region | black_top).astype(np.uint8)) * 255
+    rgba = np.zeros((H, W, 4), dtype=np.uint8)
+    rgba[..., :3] = img
+    rgba[..., 3] = np.where(hijab_region | black_top, 255, 0)
+    buf = io.BytesIO()
+    Image.fromarray(rgba, mode="RGBA").save(buf, format="PNG")
+
+    refined_bytes = apply_alpha_intersection(
+        buf.getvalue(),
+        leaked_seg,
+        category="Accessories",
+        label="hijab",
+        human_mask=human_mask,
+        other_mask=None,
+        is_single_item=True,
+    )
+    assert refined_bytes is not None
+    refined_alpha = np.array(Image.open(io.BytesIO(refined_bytes)).convert("RGBA"))[..., 3]
+    kept_white = float((refined_alpha[hijab_region] >= 200).sum()) / float(hijab_region.sum())
+    leaked_black = float((refined_alpha[black_top] >= 32).sum()) / float(black_top.sum())
+    assert kept_white >= 0.94
+    assert leaked_black <= 0.02
+
+    # 2. Multi-tone / dark-striped patterned hijab must NOT be falsely pruned
+    striped_img = img.copy()
+    fg_strip = hijab_region | black_top
+    striped_img[fg_strip] = [232, 232, 232]
+    striped_img[25:55, 35:115] = [25, 25, 28]  # Dark band on crown
+    striped_img[170:210, 35:155] = [25, 25, 28]  # Matching dark band on drape
+    under_striped = _extract_contrasting_hijab_underlay(fg_strip, striped_img, human_mask)
+    assert int(under_striped.sum()) == 0
+
+    # 3. Burgundy hijab with delicate 3px ivory bottom lace hem must keep all trim pixels
+    lace_img = np.full((H, W, 3), 255, dtype=np.uint8)
+    lace_fg = np.zeros((H, W), dtype=bool)
+    lace_fg[20:175, 45:155] = True
+    lace_fg &= ~face_hole
+    lace_img[lace_fg] = [110, 28, 42]
+    lace_img[172:175, 45:155] = [236, 228, 212]
+    under_lace = _extract_contrasting_hijab_underlay(lace_fg, lace_img, human_mask)
+    assert int(under_lace[172:175, 45:155].sum()) == 0

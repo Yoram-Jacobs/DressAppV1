@@ -1553,6 +1553,177 @@ def _rasterize_normalized_polygon(
     return mask if mask.any() else None
 
 
+def _extract_contrasting_hijab_underlay(
+    fg_mask: np.ndarray,
+    img_arr: np.ndarray,
+    face_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """Identify thick contrasting underlying garments (e.g. a black top under a
+    white jersey hijab) that leaked into the lower hijab foreground mask.
+
+    Samples fabric color strictly from the upper head/crown wrap above the chin,
+    aborts if the crown itself spans high contrast (multi-color / striped prints),
+    and only selects compact, thick components below the chin/jawline so thin
+    decorative lace trims and fold shadows are never removed.
+    """
+    from scipy import ndimage
+
+    if fg_mask is None or img_arr is None or img_arr.ndim < 3:
+        return np.zeros((0, 0), dtype=bool)
+    H, W = fg_mask.shape[:2]
+    if img_arr.shape[:2] != (H, W):
+        return np.zeros((H, W), dtype=bool)
+
+    fg_bin = fg_mask > 0
+    fg_area = int(fg_bin.sum())
+    if fg_area < 100:
+        return np.zeros((H, W), dtype=bool)
+
+    fg_bb = _mask_bbox(fg_bin)
+    if fg_bb is None:
+        return np.zeros((H, W), dtype=bool)
+    hy1, _hx1, hy2, _hx2 = fg_bb
+    hh = max(1, hy2 - hy1)
+
+    head_only_mask = None
+    if face_mask is not None and face_mask.shape == (H, W) and (face_mask > 0).any():
+        # Clamp human_mask to the upper head/face zone so lower bare arms/hands
+        # never pull face_bb down over the chest or black underlying shirt.
+        head_cap = np.zeros((H, W), dtype=bool)
+        head_cap[: min(H, hy1 + int(0.65 * hh) + 1), :] = True
+        head_cand = (face_mask > 0) & head_cap
+        if head_cand.any():
+            head_only_mask = head_cand.astype(np.uint8)
+
+    face_bin, face_bb, skin_rgb, _dy1, _dy2 = _resolve_hijab_face_context(
+        fg_bin, img_arr, head_only_mask,
+    )
+    if face_mask is not None and face_mask.shape == (H, W):
+        face_bin = face_bin | (face_mask > 0)
+
+    if face_bb is not None:
+        fy1, _fx1, fy2, _fx2 = face_bb
+        face_h = max(1, fy2 - fy1)
+        crown_y_max = min(H - 1, fy2, hy1 + int(0.45 * hh))
+        prune_y_min = min(H - 1, max(0, fy2 - int(0.08 * face_h)), hy1 + int(0.58 * hh))
+    else:
+        crown_y_max = min(H - 1, hy1 + int(0.42 * hh))
+        prune_y_min = min(H - 1, hy1 + int(0.45 * hh))
+
+    crown_band = np.zeros((H, W), dtype=bool)
+    crown_band[: crown_y_max + 1, :] = True
+    sample_mask = fg_bin & crown_band & (~face_bin) & (~skin_rgb)
+    if int(sample_mask.sum()) < 30 and face_bb is not None:
+        crown_band[: min(H, fy2 + int(0.15 * max(1, fy2 - fy1)) + 1), :] = True
+        sample_mask = fg_bin & crown_band & (~face_bin) & (~skin_rgb)
+    if int(sample_mask.sum()) < 30:
+        sample_mask = fg_bin & crown_band & (~face_bin)
+    if int(sample_mask.sum()) < 25:
+        return np.zeros((H, W), dtype=bool)
+
+    eroded_sample = ndimage.binary_erosion(sample_mask, iterations=2)
+    if int(eroded_sample.sum()) >= 35:
+        sample_mask = eroded_sample
+
+    lab_arr = _rgb_to_lab(img_arr)
+    rgb_f = img_arr[..., :3].astype(np.float32)
+    h_lab = lab_arr[sample_mask]
+    h_rgb = rgb_f[sample_mask]
+
+    l_p05, l_p15, l_p50, l_p85, l_p95 = np.percentile(h_lab[:, 0], [5, 15, 50, 85, 95])
+    # Printed / multi-tone hijabs carry broad lightness variation right across the crown;
+    # leave them untouched so contrasting stripes or patterns on the chest are never pruned.
+    if float(l_p85 - l_p15) > 32.0:
+        return np.zeros((H, W), dtype=bool)
+
+    lab_p15, lab_p50, lab_p85 = np.percentile(h_lab, [15, 50, 85], axis=0)
+    rgb_p15, rgb_p50, rgb_p85 = np.percentile(h_rgb, [15, 50, 85], axis=0)
+
+    dist_lab = np.minimum(
+        np.minimum(
+            np.linalg.norm(lab_arr - lab_p15, axis=2),
+            np.linalg.norm(lab_arr - lab_p50, axis=2),
+        ),
+        np.linalg.norm(lab_arr - lab_p85, axis=2),
+    )
+    dist_rgb = np.minimum(
+        np.minimum(
+            np.linalg.norm(rgb_f - rgb_p15, axis=2),
+            np.linalg.norm(rgb_f - rgb_p50, axis=2),
+        ),
+        np.linalg.norm(rgb_f - rgb_p85, axis=2),
+    )
+    ab_dist = np.linalg.norm(lab_arr[..., 1:] - lab_p50[1:], axis=2)
+    L_arr = lab_arr[..., 0]
+    l_outside = np.maximum(0.0, np.maximum(float(l_p05) - L_arr, L_arr - float(l_p95)))
+
+    l_spread = max(6.0, float(l_p85 - l_p15))
+    min_lab_jump = max(36.0, 22.0 + 1.0 * l_spread)
+    contrasting = (
+        (dist_lab >= min_lab_jump)
+        & (dist_rgb >= 85.0)
+        & ((l_outside >= 20.0) | (ab_dist >= 32.0))
+    )
+    if float(l_p50) >= 72.0:
+        # Light/white hijab over a darker garment (black/navy/charcoal top)
+        contrasting |= (L_arr <= min(42.0, float(l_p05) - 24.0)) & (dist_rgb >= 85.0)
+    elif float(l_p50) <= 32.0:
+        # Black/dark hijab over a white/cream tee
+        contrasting |= (L_arr >= max(64.0, float(l_p95) + 24.0)) & (dist_rgb >= 85.0)
+
+    below_jaw = np.zeros((H, W), dtype=bool)
+    below_jaw[prune_y_min:, :] = True
+    raw_cand = fg_bin & below_jaw & contrasting & (~face_bin) & (~skin_rgb)
+    if int(raw_cand.sum()) < 40:
+        return np.zeros((H, W), dtype=bool)
+
+    cand_closed = ndimage.binary_closing(raw_cand, structure=np.ones((3, 3), dtype=bool)) & fg_bin & below_jaw
+    labeled_u, n_u = ndimage.label(cand_closed, structure=np.ones((3, 3), dtype=bool))
+    underlay = np.zeros((H, W), dtype=bool)
+    min_comp_area = max(60, int(0.032 * fg_area))
+    min_edt = max(3.5, 0.030 * min(H, W))
+    y_idx = np.arange(H)[:, None]
+
+    for cid in range(1, n_u + 1):
+        comp = labeled_u == cid
+        c_area = int(comp.sum())
+        if c_area < min_comp_area:
+            continue
+        c_edt = float(ndimage.distance_transform_edt(comp).max())
+        c_ys = np.where(comp)[0]
+        touches_low = len(c_ys) > 0 and int(c_ys.max()) >= (hy2 - max(4, int(0.08 * hh)))
+        # Reject slender borders/lace trims unless they form a thick torso block at the very bottom
+        if c_edt < min_edt and not (touches_low and c_area >= int(0.06 * fg_area)):
+            continue
+        # Must sit below the main white/primary cloth centroid
+        primary_fg = fg_bin & (~comp) & (~face_bin)
+        p_ys = np.where(primary_fg)[0]
+        if len(p_ys) and int(c_ys.mean()) < int(np.percentile(p_ys, 45)):
+            continue
+        underlay |= (comp & raw_cand) | comp
+
+    if not underlay.any():
+        return np.zeros((H, W), dtype=bool)
+
+    # Expand 2 px only into soft contrasting boundary anti-aliasing so no dark fringe remains
+    border_halo = ndimage.binary_dilation(underlay, iterations=2) & fg_bin & below_jaw & (dist_lab >= 24.0)
+    underlay = (underlay | border_halo) & (~face_bin) & (~skin_rgb)
+
+    # Absorb any orphaned anti-aliased outer rim slivers isolated below the removed underlay
+    kept_after = fg_bin & (~underlay)
+    if kept_after.any():
+        k_lbl, k_num = ndimage.label(kept_after, structure=np.ones((3, 3), dtype=bool))
+        if k_num > 1:
+            crown_ids = set(np.unique(k_lbl[kept_after & crown_band])) - {0}
+            if crown_ids:
+                underlay |= kept_after & (~np.isin(k_lbl, list(crown_ids)))
+
+    # Never wipe out almost the entire mask
+    if int((fg_bin & (~underlay)).sum()) < max(80, int(0.25 * fg_area)):
+        return np.zeros((H, W), dtype=bool)
+    return underlay
+
+
 async def _call_gemini_hijab_boundary(img: Image.Image) -> dict[str, Any] | None:
     """Prompt Gemini Vision for a polygon boundary around the worn hijab drape."""
     api_key = (getattr(settings, "GEMINI_API_KEY", None) or "").strip()
@@ -3165,6 +3336,43 @@ async def parse_garments(
             except Exception as _mono_exc:  # noqa: BLE001
                 logger.debug("clothing_parser: monochrome hijab fallback skipped: %s", _mono_exc)
 
+        if "hijab" in by_label and by_label["hijab"].get("mask") is not None:
+            try:
+                hijab_cur = by_label["hijab"]["mask"] > 0
+                underlay = _extract_contrasting_hijab_underlay(
+                    hijab_cur,
+                    np.array(img),
+                    face_ref_drape,
+                )
+                if underlay.any():
+                    hijab_pruned = hijab_cur & (~underlay)
+                    if int(hijab_pruned.sum()) >= max(80, int(0.25 * int(hijab_cur.sum()))):
+                        by_label["hijab"]["mask"] = hijab_pruned.astype(np.uint8)
+                        logger.info(
+                            "clothing_parser: pruned %d contrasting underlay px from 'hijab'",
+                            int(underlay.sum()),
+                        )
+                        if int(underlay.sum()) >= 120:
+                            merged_into_existing = False
+                            for uk, uit in by_label.items():
+                                if (
+                                    uk != "hijab"
+                                    and (uit.get("category") or "").lower() in ("top", "outerwear", "dress", "suit")
+                                    and uit.get("mask") is not None
+                                ):
+                                    uit["mask"] = np.maximum(uit["mask"] > 0, underlay).astype(np.uint8)
+                                    merged_into_existing = True
+                                    break
+                            if not merged_into_existing:
+                                by_label["top_underlay"] = {
+                                    "label": "top, t-shirt, sweatshirt",
+                                    "category": "top",
+                                    "score": 0.85,
+                                    "mask": underlay.astype(np.uint8),
+                                }
+            except Exception as _under_exc:  # noqa: BLE001
+                logger.debug("clothing_parser: contrasting hijab underlay prune skipped: %s", _under_exc)
+
     # 2b) Patch 12e (May 2026) — Option B2 pair recovery for footwear.
     #     When the unified Shoes mask is anatomically lopsided (one
     #     half of the frame carries < 30% the mass of the other), the
@@ -4018,10 +4226,11 @@ def apply_alpha_intersection(
                     footwear_cols_dil = ndimage.binary_dilation(footwear_cols, structure=np.ones(9, dtype=bool))
                     filled[:int(footwear_ys.max()), footwear_cols_dil] = True
 
-            if is_single_item:
+            is_hijab_target = norm_lbl == "hijab" or "hijab" in norm_lbl
+            if is_single_item and not (is_hijab_target and has_human):
                 env_dilate = max(14, int(0.06 * min(Hc, Wc)))
             else:
-                env_dilate = 2 if (is_eyewear or is_acc) else dilate_px
+                env_dilate = 2 if (is_eyewear or is_acc or is_hijab_target) else dilate_px
 
             if env_dilate > 0:
                 max_dim = max(Hc, Wc)
@@ -4063,6 +4272,26 @@ def apply_alpha_intersection(
                 "apply_alpha_intersection: soft-mask intersection failed: %s",
                 repr(exc)[:120],
             )
+
+    if (norm_lbl == "hijab" or "hijab" in norm_lbl) and (new_alpha >= 32).any():
+        try:
+            underlay_cut = _extract_contrasting_hijab_underlay(
+                new_alpha >= 32,
+                arr,
+                human_resized,
+            )
+            if underlay_cut.any():
+                from scipy import ndimage as _ndi_u
+                u_blur = Image.fromarray((underlay_cut * 255).astype(np.uint8), mode="L").filter(
+                    ImageFilter.GaussianBlur(radius=1.0)
+                )
+                u_sub = 1.0 - np.clip(np.array(u_blur, dtype=float) / 255.0, 0.0, 1.0)
+                new_alpha = (new_alpha.astype(float) * u_sub).round().astype(np.uint8)
+                new_alpha = np.where(underlay_cut, np.uint8(0), new_alpha)
+                if garment_core is not None and garment_core.shape == underlay_cut.shape:
+                    garment_core = garment_core & (~_ndi_u.binary_dilation(underlay_cut, iterations=1))
+        except Exception as _hijab_cut_exc:  # noqa: BLE001
+            logger.debug("apply_alpha_intersection: hijab underlay strip skipped: %s", _hijab_cut_exc)
 
     # Enforce solid fabric interior: garments are opaque. White/light garments must never become
     # semi-transparent (X-ray-like) against the card background, and light fabric folds or sleeves
