@@ -10,12 +10,13 @@ import { prewarmMarketplace, resetMarketplace } from '@/lib/marketplaceStore';
 import { prewarmExperts, resetExperts } from '@/lib/expertsStore';
 import { prewarmSuitcase, resetSuitcase } from '@/lib/suitcaseStore';
 import { outfitStore } from '@/lib/outfitStore';
-import { Loader2, ArrowUp } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import OnboardingMigrationModal from '@/components/OnboardingMigrationModal';
 import LoginClosetReminderModal from '@/components/LoginClosetReminderModal';
 import { useClosetStore } from '@/lib/useClosetStore';
 import { Footer } from '@/components/Footer';
+import { ScrollToTop } from '@/components/ScrollToTop';
 import { hasCompletedOnboarding } from '@/lib/onboardingStore';
 import { useTierLimits } from '@/hooks/useTierLimits';
 
@@ -36,7 +37,6 @@ export const AppLayout = () => {
   const location = useLocation();
   const { user, loading, refresh } = useAuth();
   const { canAccessMigration } = useTierLimits();
-  const [show, setShow] = useState(false);
   const lastPushSyncKeyRef = useRef(null);
   const { items, total, isLoaded, error: closetError } = useClosetStore();
   const [dismissedLoginReminder, setDismissedLoginReminder] = useState(() => {
@@ -73,27 +73,6 @@ export const AppLayout = () => {
       outfitStore.reset();
     }
   }, [user, loading]);
-
-  // back-to-top
-  useEffect(() => {
-    const handleScroll = () => {
-      setShow(window.scrollY > 400);
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    handleScroll();
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, []);
-
-  const scrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  };
 
   // Tab visibility revalidation to keep devices in sync (Closet, Suitcase, and User Listings)
   useEffect(() => {
@@ -268,17 +247,7 @@ export const AppLayout = () => {
         />
       )}
       {/* <!-- back-to-top-button --> */}
-      <button
-        id="backToTopBtn"
-        onClick={scrollToTop}
-        aria-label="Back to top"
-        className={`fixed bottom-[50px] end-[30px] z-[999] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-none bg-[var(--primary-color)] text-white shadow-[var(--shadow-medium)] transition-smooth max-[480px]:hidden hover:bg-[var(--primary-hover)] hover:-translate-y-1 ${show
-          ? "visible translate-y-0 opacity-100"
-          : "invisible translate-y-[15px] opacity-0"
-          }`}
-      >
-        <ArrowUp size={20} strokeWidth={2.5} />
-      </button>
+      <ScrollToTop hasBottomTabs={true} resetKey={location.pathname + location.search} />
     </div>
   );
 };

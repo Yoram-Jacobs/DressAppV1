@@ -34,7 +34,6 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { ScrollToTop } from '@/components/ScrollToTop';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -2226,7 +2225,13 @@ export default function Stylist() {
         </div>
       </div>
       <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-        <div ref={threadRef} className="flex-1 min-h-0 w-full p-5 overflow-y-auto flex flex-col gap-5" data-testid="stylist-chat-thread">
+        <div
+          ref={threadRef}
+          data-scroll-to-top-target="true"
+          data-scroll-to-top-lift="chat"
+          className="flex-1 min-h-0 w-full p-5 overflow-y-auto flex flex-col gap-5"
+          data-testid="stylist-chat-thread"
+        >
           {messages.length === 0 && !busy && !messagesLoading && (
             <div className="flex-1 min-h-0 flex items-center justify-center flex-col text-center">
               <div className="">

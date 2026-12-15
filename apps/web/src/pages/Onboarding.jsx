@@ -47,6 +47,7 @@ import {
 } from '@/lib/onboardingStore';
 import { toast } from 'sonner';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ScrollToTop } from '@/components/ScrollToTop';
 
 const PROGRESS_BY_STEP = {
   1: 20,
@@ -1675,6 +1676,7 @@ export default function Onboarding() {
           </div>
         </div>
       </main>
+      <ScrollToTop hasBottomTabs={false} resetKey={`onboarding-${step}`} />
     </div>
   );
 }

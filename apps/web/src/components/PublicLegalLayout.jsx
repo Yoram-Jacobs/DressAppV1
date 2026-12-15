@@ -1,15 +1,17 @@
-import { Outlet, Link } from 'react-router-dom';
+import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { BrandLogo } from '@/components/BrandLogo';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { LanguageSync } from '@/components/LanguageSync';
 import { Footer } from '@/components/Footer';
+import { ScrollToTop } from '@/components/ScrollToTop';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 
 export const PublicLegalLayout = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const location = useLocation();
 
   return (
     <div className="page-shell flex min-h-screen flex-col bg-background text-foreground">
@@ -37,6 +39,7 @@ export const PublicLegalLayout = () => {
         <Outlet />
       </main>
       <Footer />
+      <ScrollToTop hasBottomTabs={false} resetKey={location.pathname + location.search} />
     </div>
   );
 };
