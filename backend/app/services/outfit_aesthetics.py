@@ -315,7 +315,34 @@ def _item_text(item: dict[str, Any]) -> str:
         vals = item.get(k)
         if isinstance(vals, list):
             parts.extend(str(v) for v in vals if v)
+    fabrics = item.get("fabric_materials")
+    if isinstance(fabrics, list):
+        for fm in fabrics:
+            parts.append(fm.get("name") if isinstance(fm, dict) else fm)
     return " ".join(str(p).lower().strip() for p in parts if p)
+
+
+_SWEATER_GARMENT_TERMS = (
+    "sweater", "pullover", "jumper", "cardigan", "knitwear", "knit sweater",
+    "fair isle", "cable knit", "cable-knit", "aran", "fisherman knit",
+    "סוודר", "סריג", "קרדיגן", "كنزة", "سترة صوف", "pull", "maglione", "trui", "свитер", "毛衣", "セーター",
+)
+
+_WOOL_MATERIAL_TERMS = (
+    "wool", "lambswool", "merino", "cashmere", "mohair", "alpaca", "angora",
+    "shetland", "tweed", "fair isle", "aran", "worsted",
+    "צמר", "קשמיר", "מרינו", "صوف", "كشمير", "wolle", "lana", "laine", "шерсть", "羊毛", "ウール",
+)
+
+
+def is_wool_sweater_garment(item: dict[str, Any]) -> bool:
+    """Return True when the garment is a wool/knit sweater that may irritate bare skin without a base layer."""
+    if not isinstance(item, dict):
+        return False
+    text = _item_text(item)
+    if not text:
+        return False
+    return _has_any(text, _SWEATER_GARMENT_TERMS) and _has_any(text, _WOOL_MATERIAL_TERMS)
 
 
 def _has_any(text: str, terms: tuple[str, ...] | frozenset[str]) -> bool:
@@ -1262,17 +1289,37 @@ def evaluate_outfit_aesthetics(
     eval_is_rain = is_rainy_weather(weather) if isinstance(weather, dict) else False
     _, eval_thermal = requires_thermal_layering(weather, occasion=occasion, user_text=event_str) if isinstance(weather, dict) else (False, None)
     has_true_base_shirt = any(is_true_base_top(t) for t in tops)
-    if outer_candidates and not has_true_base_shirt and not dresses:
+    wool_sweaters = [g for g in (*tops, *outer_candidates) if is_wool_sweater_garment(g)]
+    if wool_sweaters and not has_true_base_shirt and not dresses:
+        ws = wool_sweaters[0]
+        ws_id = str(ws.get("id") or ws.get("closet_item_id") or "")
+        issues.append(
+            _build_issue(
+                code="wool_without_base_layer",
+                severity="high",
+                rule_id="rule_layering_wool_base_comfort",
+                title="No Base Layer Under Wool Sweater",
+                message="This outfit does not include a base layer. Wearing a wool sweater directly against the body might cause discomfort.",
+                action="Add a light cotton T-shirt, undershirt, or fitted shirt underneath the wool sweater for comfort.",
+                affected_roles=["top", "outerwear"] if outer_candidates else ["top"],
+                affected_item_ids=[ws_id] if ws_id else [],
+                replacement_role="top",
+            )
+        )
+        score -= 20
+    elif (outer_candidates or tops) and not has_true_base_shirt and not dresses:
+        ref_item = outer_candidates[0] if outer_candidates else tops[0]
+        ref_id = str(ref_item.get("id") or ref_item.get("closet_item_id") or "")
         issues.append(
             _build_issue(
                 code="missing_base_layer",
                 severity="high",
                 rule_id="rule_layering_mandatory_base_shirt",
                 title="Mid / Outer Layer Requires Base Layer Underneath",
-                message="All mid layers (sweaters, hoodies, cardigans, vests) and outer layers / shells (coats, raincoats, windbreakers, jackets) require a base layer underneath.",
+                message="This outfit does not include a base layer. All mid layers (sweaters, hoodies, cardigans, vests) and outer layers / shells (coats, raincoats, windbreakers, jackets) require a base layer underneath.",
                 action="Add a fitted T-shirt, shirt, polo, or thermal base layer underneath.",
-                affected_roles=["top", "outerwear"],
-                affected_item_ids=[str(outer_candidates[0].get("id") or "")],
+                affected_roles=["top", "outerwear"] if outer_candidates else ["top"],
+                affected_item_ids=[ref_id] if ref_id else [],
                 replacement_role="top",
             )
         )

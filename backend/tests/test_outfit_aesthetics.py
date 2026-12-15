@@ -279,3 +279,80 @@ def test_reflective_raincoat_closed_hoodie_and_ribbed_beanie_do_not_trigger_fals
     )
     assert "pattern_clash" not in {i["code"] for i in res["issues"]}
     assert res["is_aesthetic_pass"] is True
+
+
+def test_wool_sweater_without_base_layer_emits_discomfort_note():
+    sweater = {
+        **_item("top-fairisle", "top", "Cozy Fair Isle Wool Sweater", color="navy"),
+        "material": "wool",
+    }
+    overcoat = {
+        **_item("ow-coat", "outerwear", "Dusty Blue Overcoat", color="blue"),
+        "material": "wool",
+    }
+    trousers = _item("bot-beige", "bottom", "Beige Trousers", color="beige")
+    boots = _item("sh-chelsea", "shoes", "Black Chelsea Boots", color="black")
+
+    # With overcoat, no base layer
+    res_with_coat = evaluate_outfit_aesthetics(
+        [sweater, overcoat, trousers, boots],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 11.75, "condition": "Clear"},
+        occasion="smart-casual",
+    )
+    codes = {i["code"] for i in res_with_coat["issues"]}
+    assert "wool_without_base_layer" in codes
+    wool_issue = next(i for i in res_with_coat["issues"] if i["code"] == "wool_without_base_layer")
+    assert "base layer" in wool_issue["message"].lower()
+    assert "discomfort" in wool_issue["message"].lower()
+
+    # Without overcoat, still no base layer under wool sweater
+    res_no_coat = evaluate_outfit_aesthetics(
+        [sweater, trousers, boots],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 15, "condition": "Clear"},
+        occasion="smart-casual",
+    )
+    assert "wool_without_base_layer" in {i["code"] for i in res_no_coat["issues"]}
+
+
+def test_wool_sweater_with_base_layer_does_not_emit_wool_without_base_layer():
+    base_tee = {
+        **_item("top-tee", "top", "White Cotton T-Shirt", color="white"),
+        "material": "cotton",
+    }
+    sweater = {
+        **_item("ow-wool", "outerwear", "Cozy Fair Isle Wool Sweater", color="navy"),
+        "material": "wool",
+    }
+    trousers = _item("bot-beige", "bottom", "Beige Trousers", color="beige")
+    boots = _item("sh-chelsea", "shoes", "Black Chelsea Boots", color="black")
+
+    res = evaluate_outfit_aesthetics(
+        [base_tee, sweater, trousers, boots],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 12, "condition": "Clear"},
+        occasion="smart-casual",
+    )
+    codes = {i["code"] for i in res["issues"]}
+    assert "wool_without_base_layer" not in codes
+    assert "missing_base_layer" not in codes
+
+
+def test_non_wool_hoodie_without_base_layer_emits_missing_base_layer():
+    hoodie = {
+        **_item("top-hoodie", "top", "Grey Cotton Hoodie", color="grey"),
+        "material": "cotton",
+    }
+    jeans = _item("bot-jeans", "bottom", "Dark Jeans", color="navy")
+    sneakers = _item("sh-sneak", "shoes", "White Sneakers", color="white")
+
+    res = evaluate_outfit_aesthetics(
+        [hoodie, jeans, sneakers],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 16, "condition": "Clear"},
+        occasion="casual",
+    )
+    codes = {i["code"] for i in res["issues"]}
+    assert "missing_base_layer" in codes
+    assert "wool_without_base_layer" not in codes

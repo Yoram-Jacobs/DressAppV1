@@ -6440,7 +6440,10 @@
       "fabricWeightAction": "Tragen Sie die leichtesten, glattesten Stoffe direkt auf der Haut und schwerere, festere Stoffe außen.",
       "hemlineDisciplineTitle": "Innerer Saum schaut unter kürzerer Außenschicht hervor",
       "hemlineDisciplineMessage": "Eine nicht eingesteckte Basisschicht ragt ungünstig unter einer kürzeren Außenschicht hervor.",
-      "hemlineDisciplineAction": "Stecken Sie die Basisschicht in die Hose oder wählen Sie eine etwas längere Außenschicht."
+      "hemlineDisciplineAction": "Stecken Sie die Basisschicht in die Hose oder wählen Sie eine etwas längere Außenschicht.",
+      "woolWithoutBaseLayerTitle": "Keine Basisschicht unter dem Wollpullover",
+      "woolWithoutBaseLayerMessage": "Dieses Outfit enthält keine Basisschicht. Einen Wollpullover direkt auf der Haut zu tragen, kann unangenehm sein.",
+      "woolWithoutBaseLayerAction": "Trage ein leichtes Baumwoll-T-Shirt, Unterhemd oder schmales Hemd unter dem Wollpullover."
     }
   }
 }

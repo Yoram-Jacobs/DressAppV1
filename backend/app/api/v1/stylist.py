@@ -890,6 +890,10 @@ async def planner_scout_endpoint(
             {
                 "id": g["id"],
                 "title": g.get("title") or g.get("name") or "Garment",
+                "category": g.get("category"),
+                "sub_category": g.get("sub_category"),
+                "material": g.get("material"),
+                "fabric_materials": g.get("fabric_materials"),
                 "color": g.get("color"),
                 "colors": g.get("colors"),
                 "pattern": g.get("pattern"),
@@ -914,7 +918,8 @@ async def planner_scout_endpoint(
         f"   - When choosing Top + Bottom separates, set 'top_id' and 'bottom_id' and leave 'full_body_id' as null.\n"
         f"2. Always pick one pair of Footwear (shoes_id).\n"
         f"3. Optionally pick an Outerwear piece (outerwear_id) if suitable for weather or style (to overlay over top/dress).\n"
-        f"4. Optionally pick an Accessory (accessory_id) such as a watch, hat, bag, or belt.\n\n"
+        f"4. Optionally pick an Accessory (accessory_id) such as a watch, hat, bag, or belt.\n"
+        f"5. Base-Layer Comfort Note: If the chosen outfit does NOT include a next-to-skin base layer (such as a T-shirt, shirt, polo, or undershirt) — especially when a wool sweater or heavy knit is selected as the top — explicitly note in 'why' that the outfit does not contain a base layer and that wearing a wool sweater directly against the body might cause discomfort.\n\n"
         f"Current Weather: {weather_summary}\n"
         f"Today's Calendar Events: {calendar_events}\n"
         f"Constraints:\n"
@@ -974,6 +979,42 @@ async def planner_scout_endpoint(
             res_json["bottom_id"] = bottoms[0]["id"]
         elif has_full_body:
             res_json["full_body_id"] = full_bodies[0]["id"]
+
+    # Deterministic base-layer & wool-comfort rationale check
+    by_id = {g["id"]: g for g in garments if g.get("id")}
+    selected_top = by_id.get(res_json.get("top_id"))
+    selected_outer = by_id.get(res_json.get("outerwear_id"))
+    selected_full = by_id.get(res_json.get("full_body_id"))
+    why_text = str(res_json.get("why") or "").strip()
+    if not selected_full and (selected_top or selected_outer):
+        from app.services.thermal_comfort import is_true_base_top
+        from app.services.outfit_aesthetics import is_wool_sweater_garment
+
+        has_base = bool(selected_top and is_true_base_top(selected_top))
+        if not has_base:
+            why_lower = why_text.lower()
+            already_noted = any(
+                k in why_lower
+                for k in ("base layer", "undershirt", "next to skin", "against the body", "שכבת בסיס", "طبقة أساسية")
+            )
+            if not already_noted:
+                is_wool_sweater = bool(
+                    (selected_top and is_wool_sweater_garment(selected_top))
+                    or (selected_outer and is_wool_sweater_garment(selected_outer))
+                )
+                if is_wool_sweater:
+                    note = (
+                        "Note: This outfit does not include a base layer — wearing a wool sweater "
+                        "directly against the body might cause discomfort; consider wearing a light "
+                        "T-shirt or undershirt underneath."
+                    )
+                else:
+                    note = (
+                        "Note: This outfit does not include a base layer — consider adding a light "
+                        "T-shirt, shirt, or undershirt underneath."
+                    )
+                why_text = f"{why_text} {note}".strip() if why_text else note
+                res_json["why"] = why_text
 
     updated_user = await db.users.find_one({"id": user["id"]})
     current_credits = (updated_user.get("ai_configuration") or {}).get("current_credits", 0)

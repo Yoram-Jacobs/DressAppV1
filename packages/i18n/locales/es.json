@@ -6444,7 +6444,10 @@
       "fabricWeightAction": "Mantén los tejidos más ligeros y suaves pegados a la piel y los más pesados o estructurados por fuera.",
       "hemlineDisciplineTitle": "El bajo interior sobresale bajo una capa exterior corta",
       "hemlineDisciplineMessage": "La capa base por fuera sobresale de forma poco favorecedora bajo una prenda exterior más corta.",
-      "hemlineDisciplineAction": "Mete la capa base por dentro del pantalón o usa una capa exterior ligeramente más larga."
+      "hemlineDisciplineAction": "Mete la capa base por dentro del pantalón o usa una capa exterior ligeramente más larga.",
+      "woolWithoutBaseLayerTitle": "Sin capa base debajo del suéter de lana",
+      "woolWithoutBaseLayerMessage": "Este atuendo no incluye una capa base. Usar un suéter de lana directamente sobre el cuerpo puede causar incomodidad.",
+      "woolWithoutBaseLayerAction": "Añade una camiseta ligera de algodón o una camisa ajustada debajo del suéter de lana para mayor comodidad."
     }
   }
 }

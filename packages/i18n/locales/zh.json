@@ -6447,7 +6447,10 @@
       "fabricWeightAction": "将最轻薄顺滑的面料贴身穿，较厚重、挺括的面料穿在最外层。",
       "hemlineDisciplineTitle": "内搭下摆从较短的外层下露出",
       "hemlineDisciplineMessage": "未塞入下装的内搭下摆从较短的外层下方突兀地露了出来。",
-      "hemlineDisciplineAction": "将基础层下摆塞入下装，或选择略长一点的外层以保持利落线条。"
+      "hemlineDisciplineAction": "将基础层下摆塞入下装，或选择略长一点的外层以保持利落线条。",
+      "woolWithoutBaseLayerTitle": "羊毛毛衣内缺少打底衫",
+      "woolWithoutBaseLayerMessage": "这套穿搭没有包含打底衫。将羊毛毛衣直接贴身穿着可能会引起不适。",
+      "woolWithoutBaseLayerAction": "建议在羊毛毛衣里面搭配一件轻薄的纯棉T恤、打底衫或修身衬衫以提高舒适度。"
     }
   }
 }

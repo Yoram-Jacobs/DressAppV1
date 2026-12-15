@@ -6429,7 +6429,10 @@
       "fabricWeightAction": "Keep the lightest, smoothest fabrics closest to your skin and heavier, stiffer fabrics on the outside.",
       "hemlineDisciplineTitle": "Inner Hem Pokes Below Shorter Outer Layer",
       "hemlineDisciplineMessage": "An untucked base layer extends awkwardly below a shorter outer layer.",
-      "hemlineDisciplineAction": "Either tuck in your base layer or ensure your outer layer is slightly longer so the inner hem stays neat."
+      "hemlineDisciplineAction": "Either tuck in your base layer or ensure your outer layer is slightly longer so the inner hem stays neat.",
+      "woolWithoutBaseLayerTitle": "No Base Layer Under Wool Sweater",
+      "woolWithoutBaseLayerMessage": "This outfit does not include a base layer. Wearing a wool sweater directly against the body might cause discomfort.",
+      "woolWithoutBaseLayerAction": "Add a light cotton T-shirt, undershirt, or fitted shirt underneath the wool sweater for comfort."
     }
   }
 }

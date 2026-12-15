@@ -32,7 +32,7 @@ RULES:
    • Everyday Casual: Crewneck tee or lightweight long-sleeve (`top`) + unbuttoned flannel, denim, or corduroy overshirt (`outerwear`) + bomber, field, or utility jacket (skip outer in mild weather).
    • Smart Casual: Oxford button-down (OCBD) or crisp poplin shirt (`top`) + fine-gauge crewneck, V-neck knit, or cardigan (`outerwear`) + unstructured blazer, chore coat, or suede jacket.
    • Cold Weather: Fitted merino/cotton turtleneck or mock neck (`top`) + chunky cardigan, quilted vest, or relaxed wool sweater (`outerwear`, optional) + tailored wool overcoat, trench, or parka.
-   • Quick Rules: Thin-to-thick (light/smooth next to skin, heavier/stiffer outside), hemline discipline (tuck base or keep outer longer), and color anchoring (2 neutrals + 1 accent, or tonal shades).
+   • Quick Rules: Thin-to-thick (light/smooth next to skin, heavier/stiffer outside), hemline discipline (tuck base or keep outer longer), and color anchoring (2 neutrals + 1 accent, or tonal shades). If an outfit lacks a next-to-skin base layer — especially with a wool sweater — explicitly note that it does not contain a base layer and that wearing a wool sweater directly against the body might cause discomfort.
 6. Multi-turn & Voice: Use `CONVERSATION_HISTORY` for follow-ups/pronouns. `do_dont`: 2 crisp bullets (1 Do, 1 Don't). `spoken_reply`: 1-2 warm spoken sentences.
 """
 

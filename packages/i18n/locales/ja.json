@@ -6448,7 +6448,10 @@
       "fabricWeightAction": "最も軽く滑らかな素材を肌に近く、厚くしっかりした素材を外側に重ねてください。",
       "hemlineDisciplineTitle": "短いアウターの下からインナーの裾がはみ出しています",
       "hemlineDisciplineMessage": "タックインしていないベースレイヤーの裾が、丈の短い外側のレイヤーの下から不自然に出ています。",
-      "hemlineDisciplineAction": "ベースレイヤーをタックインするか、少し丈の長いアウターを選んでください。"
+      "hemlineDisciplineAction": "ベースレイヤーをタックインするか、少し丈の長いアウターを選んでください。",
+      "woolWithoutBaseLayerTitle": "ウールセーターの下にベースレイヤーがありません",
+      "woolWithoutBaseLayerMessage": "このコーデにはベースレイヤーが含まれていません。ウールセーターを素肌に直接着ると不快感が生じることがあります。",
+      "woolWithoutBaseLayerAction": "快適に着るために、ウールセーターの下に薄手のコットンTシャツやインナーを重ねてください。"
     }
   }
 }

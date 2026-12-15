@@ -277,7 +277,7 @@ describe('outfitAesthetics client evaluator and UI conflict rendering', () => {
     expect(screen.getByText(/Replace the loose garment with a tighter one/i)).toBeInTheDocument();
     expect(screen.getByTestId('wardrobe-gap-note')).toHaveTextContent('Limited closet match');
 
-    const swapBtn = screen.getByTestId('swap-suggestion-top-fitted');
+    const swapBtn = screen.getAllByTestId('swap-suggestion-top-fitted')[0];
     fireEvent.click(swapBtn);
     expect(onReplaceItem).toHaveBeenCalledTimes(1);
     expect(onReplaceItem.mock.calls[0][0]).toBe('top');
@@ -399,5 +399,62 @@ describe('outfitAesthetics client evaluator and UI conflict rendering', () => {
 
     render(<OutfitAestheticNotice evaluation={reversedWeightRes} defaultExpanded={true} />);
     expect(screen.getByText(/Thin-to-Thick Fabric Order Reversed/i)).toBeInTheDocument();
+  });
+
+  test('flags wool sweater without a base layer and notes direct-on-skin discomfort', () => {
+    const fairIsleSweater = {
+      id: 'top-fairisle',
+      role: 'top',
+      category: 'Top',
+      title: 'Cozy Fair Isle Sweater',
+      material: 'wool',
+      color: 'navy',
+    };
+    const overcoat = {
+      id: 'ow-coat',
+      role: 'outerwear',
+      category: 'Outerwear',
+      title: 'Dusty Blue Overcoat',
+      color: 'blue',
+    };
+    const beigeTrousers = {
+      id: 'bot-beige',
+      role: 'bottom',
+      category: 'Bottom',
+      title: 'Beige Trousers',
+      color: 'beige',
+    };
+    const chelseaBoots = {
+      id: 'sh-chelsea',
+      role: 'shoes',
+      category: 'Footwear',
+      title: 'Black Chelsea Boots',
+      color: 'black',
+    };
+
+    const res = evaluateOutfitAestheticsClient([fairIsleSweater, overcoat, beigeTrousers, chelseaBoots], {
+      weather: { temp_c: 11.75, condition: 'Clear' },
+      occasion: 'smart-casual',
+    });
+
+    const woolIssue = res.issues.find((i) => i.code === 'wool_without_base_layer');
+    expect(woolIssue).toBeTruthy();
+    expect(woolIssue.message).toMatch(/does not include a base layer/i);
+    expect(woolIssue.message).toMatch(/wearing a wool sweater directly against the body might cause discomfort/i);
+
+    const resWithBase = evaluateOutfitAestheticsClient(
+      [
+        { id: 'top-base', role: 'top', category: 'Base Layer', title: 'White Cotton T-Shirt', color: 'white', material: 'cotton' },
+        { ...fairIsleSweater, role: 'outerwear', category: 'Mid Layer' },
+        beigeTrousers,
+        chelseaBoots,
+      ],
+      { weather: { temp_c: 12, condition: 'Clear' }, occasion: 'smart-casual' }
+    );
+    expect(resWithBase.issues.some((i) => i.code === 'wool_without_base_layer')).toBe(false);
+    expect(resWithBase.issues.some((i) => i.code === 'missing_base_layer')).toBe(false);
+
+    render(<OutfitAestheticNotice evaluation={res} defaultExpanded={true} />);
+    expect(screen.getByText(/wearing a wool sweater directly against the body might cause discomfort/i)).toBeInTheDocument();
   });
 });

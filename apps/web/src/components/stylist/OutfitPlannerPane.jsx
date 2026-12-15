@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import AvatarViewer from '@/components/AvatarViewer';
 import DressingRoom3D from '@/components/DressingRoom3D';
 import HarmonyBadge from '@/components/stylist/HarmonyBadge';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import ShareOutfitModal from '@/components/stylist/ShareOutfitModal';
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
 import { labelForRole, labelForDressCode } from '@/lib/taxonomy';
@@ -265,6 +266,17 @@ export default function OutfitPlannerPane({
                     {displayDescription}
                   </p>
                 )}
+
+                {plannerOutfit?.aesthetic_evaluation &&
+                  ((Array.isArray(plannerOutfit.aesthetic_evaluation.issues) &&
+                    plannerOutfit.aesthetic_evaluation.issues.length > 0) ||
+                    plannerOutfit.aesthetic_evaluation.wardrobe_gap_note) && (
+                    <OutfitAestheticNotice
+                      evaluation={plannerOutfit.aesthetic_evaluation}
+                      defaultExpanded={true}
+                      onReplaceItem={onReplaceItem}
+                    />
+                  )}
 
                 <Separator />
 

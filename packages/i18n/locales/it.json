@@ -6447,7 +6447,10 @@
       "fabricWeightAction": "Tieni i tessuti più leggeri e lisci a contatto con la pelle e quelli più pesanti e strutturati all'esterno.",
       "hemlineDisciplineTitle": "L'orlo interno sporge sotto lo strato esterno più corto",
       "hemlineDisciplineMessage": "Lo strato base non infilato nei pantaloni sporge sotto uno strato esterno più corto.",
-      "hemlineDisciplineAction": "Infila lo strato base nei pantaloni o scegli uno strato esterno leggermente più lungo."
+      "hemlineDisciplineAction": "Infila lo strato base nei pantaloni o scegli uno strato esterno leggermente più lungo.",
+      "woolWithoutBaseLayerTitle": "Nessuno strato base sotto il maglione di lana",
+      "woolWithoutBaseLayerMessage": "Questo outfit non include uno strato base. Indossare un maglione di lana direttamente a contatto con la pelle può causare fastidio.",
+      "woolWithoutBaseLayerAction": "Aggiungi una t-shirt leggera in cotone o una camicia aderente sotto il maglione di lana per maggiore comfort."
     }
   }
 }

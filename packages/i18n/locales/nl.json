@@ -6451,7 +6451,10 @@
       "fabricWeightAction": "Draag de lichtste, gladste stoffen dicht op de huid en zwaardere, stevigere stoffen aan de buitenkant.",
       "hemlineDisciplineTitle": "Binnenste zoom steekt uit onder kortere buitenlaag",
       "hemlineDisciplineMessage": "Een losgedragen basislaag steekt slordig onder een kortere buitenlaag uit.",
-      "hemlineDisciplineAction": "Stop je basislaag in je broek of kies een iets langere buitenlaag voor een strakke lijn."
+      "hemlineDisciplineAction": "Stop je basislaag in je broek of kies een iets langere buitenlaag voor een strakke lijn.",
+      "woolWithoutBaseLayerTitle": "Geen basislaag onder wollen trui",
+      "woolWithoutBaseLayerMessage": "Deze outfit bevat geen basislaag. Een wollen trui direct op het lichaam dragen kan oncomfortabel aanvoelen.",
+      "woolWithoutBaseLayerAction": "Draag een licht katoenen T-shirt, ondershirt of aansluitend overhemd onder de wollen trui."
     }
   }
 }

@@ -6447,7 +6447,10 @@
       "fabricWeightAction": "Mantenha os tecidos mais leves e macios junto à pele e os mais pesados e estruturados por fora.",
       "hemlineDisciplineTitle": "A bainha interna aparece abaixo da camada externa mais curta",
       "hemlineDisciplineMessage": "A camada base solta sobressai de forma desalinhada abaixo de uma peça externa mais curta.",
-      "hemlineDisciplineAction": "Coloque a camada base por dentro da calça ou escolha uma camada externa um pouco mais comprida."
+      "hemlineDisciplineAction": "Coloque a camada base por dentro da calça ou escolha uma camada externa um pouco mais comprida.",
+      "woolWithoutBaseLayerTitle": "Sem camada base sob o suéter de lã",
+      "woolWithoutBaseLayerMessage": "Este look não inclui uma camada base. Usar um suéter de lã diretamente sobre a pele pode causar desconforto.",
+      "woolWithoutBaseLayerAction": "Adicione uma camiseta leve de algodão ou camisa ajustada sob o suéter de lã para mais conforto."
     }
   }
 }

@@ -290,10 +290,66 @@ function getItemText(item) {
   }
   if (Array.isArray(src.tags)) parts.push(...src.tags);
   if (Array.isArray(src.custom_tags)) parts.push(...src.custom_tags);
+  if (Array.isArray(src.fabric_materials)) {
+    src.fabric_materials.forEach((fm) => parts.push(typeof fm === 'object' && fm ? fm.name : fm));
+  }
   return parts
     .filter(Boolean)
     .map((v) => String(v).toLowerCase().trim())
     .join(' ');
+}
+
+const SWEATER_GARMENT_TERMS = [
+  'sweater', 'pullover', 'jumper', 'cardigan', 'knitwear', 'knit sweater',
+  'fair isle', 'cable knit', 'cable-knit', 'aran', 'fisherman knit',
+  'סוודר', 'סריג', 'קרדיגן', 'كنزة', 'سترة صوف', 'pull', 'maglione', 'trui', 'свитер', '毛衣', 'セーター',
+];
+
+const WOOL_MATERIAL_TERMS = [
+  'wool', 'lambswool', 'merino', 'cashmere', 'mohair', 'alpaca', 'angora',
+  'shetland', 'tweed', 'fair isle', 'aran', 'worsted',
+  'צמר', 'קשמיר', 'מרינו', 'صوف', 'كشمير', 'wolle', 'lana', 'laine', 'шерсть', '羊毛', 'ウール',
+];
+
+const NON_BASE_MID_OUTER_TERMS = [
+  'sweater', 'pullover', 'jumper', 'cardigan', 'hoodie', 'sweatshirt', 'fleece',
+  'jacket', 'coat', 'overcoat', 'trench', 'parka', 'blazer', 'vest', 'waistcoat',
+  'gilet', 'windbreaker', 'raincoat', 'anorak', 'puffer', 'shacket', 'overshirt',
+  'fair isle', 'cable knit', 'cable-knit', 'knitwear',
+  'סוודר', 'סריג', 'קרדיגן', 'קפוצ\'ון', 'סווטשירט', 'פליז', 'מעיל', 'ז\'קט', 'ג\'קט', 'בלייזר', 'ווסט', 'וסט',
+  'كنزة', 'معطف', 'سترة', 'جاكيت',
+];
+
+const TRUE_BASE_TOP_HINT_TERMS = [
+  'shirt', 't-shirt', 'tshirt', 'tee', 'blouse', 'polo', 'camisole', 'tank',
+  'button-down', 'button down', 'oxford', 'henley', 'undershirt', 'thermal top', 'base layer',
+  'turtleneck', 'mock neck', 'mock-neck', 'roll neck', 'bodysuit', 'kurta', 'kurti', 'tunic',
+  'חולצה', 'חולצת', 'טי-שירט', 'פולו', 'גופייה', 'גופיה', 'מכופתרת', 'טוניקה', 'קורטה', 'גולף',
+  'قميص', 'بلوزة', 'تي شيرت', 'بولو',
+];
+
+export function isWoolSweaterClient(item) {
+  if (!item || typeof item !== 'object') return false;
+  const text = getItemText(item);
+  if (!text) return false;
+  return hasAny(text, SWEATER_GARMENT_TERMS) && hasAny(text, WOOL_MATERIAL_TERMS);
+}
+
+export function isTrueBaseTopClient(item) {
+  if (!item || typeof item !== 'object') return false;
+  const eff = resolveEffectiveCategoryKey(item);
+  if (eff === 'mid_layer' || eff === 'outer_layer') return false;
+  const text = getItemText(item);
+  if (!text) return false;
+  if (hasAny(text, ['t-shirt', 'tshirt', 'polo', 'undershirt', 'camisole', 'tank', 'חולצת טי', 'טי-שירט', 'פולו', 'גופייה'])) {
+    return true;
+  }
+  if (hasAny(text, NON_BASE_MID_OUTER_TERMS)) {
+    return false;
+  }
+  if (eff === 'base_layer') return true;
+  const role = normalizeOutfitRole(item);
+  return role === 'top' && (hasAny(text, TRUE_BASE_TOP_HINT_TERMS) || !hasAny(text, NON_BASE_MID_OUTER_TERMS));
 }
 
 export function classifyGarmentFitClient(item) {
@@ -818,7 +874,40 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
     }
   }
 
-  // 6. Weather Thermodynamics
+  // 6. Base-Layer Comfort & Weather Thermodynamics
+  const hasTrueBaseShirt = tops.some((t) => isTrueBaseTopClient(t));
+  const woolSweaters = [...tops, ...outerCandidates].filter((g) => isWoolSweaterClient(g));
+  if (woolSweaters.length > 0 && !hasTrueBaseShirt && dresses.length === 0) {
+    const wsId = getItemId(woolSweaters[0]);
+    issues.push({
+      code: 'wool_without_base_layer',
+      severity: 'high',
+      rule_id: 'rule_layering_wool_base_comfort',
+      title: 'No Base Layer Under Wool Sweater',
+      message: 'This outfit does not include a base layer. Wearing a wool sweater directly against the body might cause discomfort.',
+      action: 'Add a light cotton T-shirt, undershirt, or fitted shirt underneath the wool sweater for comfort.',
+      affected_roles: outerCandidates.length > 0 ? ['top', 'outerwear'] : ['top'],
+      affected_item_ids: wsId ? [wsId] : [],
+      suggested_replacement_criteria: { role: 'top' },
+    });
+    score -= 20;
+  } else if ((outerCandidates.length > 0 || tops.length > 0) && !hasTrueBaseShirt && dresses.length === 0) {
+    const refItem = outerCandidates[0] || tops[0];
+    const refId = getItemId(refItem);
+    issues.push({
+      code: 'missing_base_layer',
+      severity: 'high',
+      rule_id: 'rule_layering_mandatory_base_shirt',
+      title: 'Mid / Outer Layer Requires Base Layer Underneath',
+      message: 'This outfit does not include a base layer. All mid layers (sweaters, hoodies, cardigans, vests) and outer layers / shells require a base layer underneath.',
+      action: 'Add a fitted T-shirt, shirt, polo, or thermal base layer underneath.',
+      affected_roles: outerCandidates.length > 0 ? ['top', 'outerwear'] : ['top'],
+      affected_item_ids: refId ? [refId] : [],
+      suggested_replacement_criteria: { role: 'top' },
+    });
+    score -= 20;
+  }
+
   if (weather && typeof weather === 'object') {
     const temp = Number(weather.temp_c ?? weather.temperature_c ?? weather.temp ?? 20);
     const cond = String(weather.condition || weather.summary || '').toLowerCase();
