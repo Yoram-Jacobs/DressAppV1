@@ -79,7 +79,14 @@ import HarmonyBadge from '@/components/stylist/HarmonyBadge';
 import ShareOutfitModal from '@/components/stylist/ShareOutfitModal';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import DressMeShuffler from '@/components/stylist/DressMeShuffler';
+import OutfitPlannerPane from '@/components/stylist/OutfitPlannerPane';
 import StylistGuidedTour from '@/components/stylist/StylistGuidedTour';
+import {
+  calculateOutfitValue,
+  determineOutfitStyle,
+  calculateOutfitMetrics,
+  calculateOverallMatchingGrade,
+} from '@/lib/outfitMetrics';
 import { AttachmentPicker } from '@/components/stylist/AttachmentPicker';
 import { api, client } from '@/lib/api';
 import { toast } from 'sonner';
@@ -390,6 +397,9 @@ export default function Stylist() {
   const [calendarStartDate, setCalendarStartDate] = useStoreState(stylistUIStore, 'calendarStartDate');
   const [dragOverDay, setDragOverDay] = useStoreState(stylistUIStore, 'dragOverDay');
   const [selectedOutfitForDetail, setSelectedOutfitForDetail] = useStoreState(stylistUIStore, 'selectedOutfitForDetail');
+  const [plannerOutfit, setPlannerOutfit] = useState(null);
+  const plannerReplaceRef = useRef(null);
+  const [selectedSavedOutfit, setSelectedSavedOutfit] = useState(null);
   const [shareDetailModalOpen, setShareDetailModalOpen] = useStoreState(stylistUIStore, 'shareDetailModalOpen');
   const [detailDressingRoomOpen, setDetailDressingRoomOpen] = useState(false);
   const [calendarModalOpen, setCalendarModalOpen] = useStoreState(stylistUIStore, 'calendarModalOpen');
@@ -872,10 +882,14 @@ export default function Stylist() {
     if (location.state?.selectedOutfitId && outfits.length > 0) {
       const found = outfits.find(o => o.id === location.state.selectedOutfitId);
       if (found) {
-        setSelectedOutfitForDetail(found);
+        if (activeTab === 'shuffle' || location.state?.tab === 'shuffle') {
+          setSelectedSavedOutfit(found);
+        } else {
+          setSelectedOutfitForDetail(found);
+        }
       }
     }
-  }, [location.state, outfits]);
+  }, [location.state, outfits, activeTab, setSelectedOutfitForDetail]);
 
   // Hydrate the user's first starter outfit assembled during /onboarding
   useEffect(() => {
@@ -906,7 +920,6 @@ export default function Stylist() {
           const finalOutfit = saved?.outfit || saved;
           if (finalOutfit) {
             upsert(finalOutfit);
-            setSelectedOutfitForDetail(finalOutfit);
             setActiveTab('shuffle');
           }
         })
@@ -917,13 +930,12 @@ export default function Stylist() {
             created_at: new Date().toISOString(),
           };
           upsert(localFallback);
-          setSelectedOutfitForDetail(localFallback);
           setActiveTab('shuffle');
         });
     } catch {
       /* ignore */
     }
-  }, [upsert, setSelectedOutfitForDetail, setActiveTab, t]);
+  }, [upsert, setActiveTab, t]);
 
   const deleteOutfit = async (id) => {
     try {
@@ -1023,179 +1035,30 @@ export default function Stylist() {
   };
 
   const handleSaveOutfitEdits = async () => {
+    const target = activeTab === 'shuffle'
+      ? (selectedSavedOutfit || selectedOutfitForDetail)
+      : (selectedOutfitForDetail || selectedSavedOutfit);
+    if (!target) return;
     try {
-      if (selectedOutfitForDetail) upsert({ ...selectedOutfitForDetail, name: editOutfitName, description: editOutfitDescription });
-      const updated = await api.updateSavedOutfit(selectedOutfitForDetail.id, {
+      upsert({ ...target, name: editOutfitName, description: editOutfitDescription });
+      const updated = await api.updateSavedOutfit(target.id, {
         name: editOutfitName,
         description: editOutfitDescription
       });
       const finalOutfit = updated?.outfit || updated;
       upsert(finalOutfit);
-      setSelectedOutfitForDetail(finalOutfit);
+      if (selectedSavedOutfit && selectedSavedOutfit.id === target.id) {
+        setSelectedSavedOutfit(finalOutfit);
+      }
+      if (selectedOutfitForDetail && selectedOutfitForDetail.id === target.id) {
+        setSelectedOutfitForDetail(finalOutfit);
+      }
       setIsEditingOutfit(false);
       toast.success(t('outfits.editSuccess', { defaultValue: 'Outfit updated successfully!' }));
     } catch (err) {
       incrementalSync();
       toast.error(t('outfits.editFailed', { defaultValue: 'Failed to update outfit.' }));
     }
-  };
-
-  const calculateOutfitValue = (outfit) => {
-    if (!outfit || !Array.isArray(outfit.garments)) return 0;
-    let totalCents = 0;
-    outfit.garments.forEach((g) => {
-      if (g.closet_item_id) {
-        const item = closetItems.find(it => it.id === g.closet_item_id);
-        if (item) {
-          totalCents += (item.purchase_price_cents || item.price_cents || 0);
-        }
-      }
-    });
-    return totalCents / 100;
-  };
-
-  const determineOutfitStyle = (outfit) => {
-    if (!outfit || !Array.isArray(outfit.garments)) return 'Casual';
-    const styles = [];
-    outfit.garments.forEach((g) => {
-      if (g.closet_item_id) {
-        const item = closetItems.find(it => it.id === g.closet_item_id);
-        if (item && item.dress_code) {
-          styles.push(item.dress_code);
-        }
-      }
-    });
-
-    if (styles.length === 0) return 'Casual';
-
-    const counts = {};
-    styles.forEach(s => { counts[s] = (counts[s] || 0) + 1; });
-    const sorted = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-
-    const style = sorted[0];
-    return style.charAt(0).toUpperCase() + style.slice(1);
-  };
-
-  const calculateOutfitMetrics = (outfit) => {
-    if (!outfit) return null;
-
-    const rawGarments = Array.isArray(outfit.garments) && outfit.garments.length > 0
-      ? outfit.garments
-      : (Array.isArray(outfit.items) ? outfit.items : []);
-
-    const colors = rawGarments
-      .map(g => {
-        const cid = g?.closet_item_id || g?.id;
-        const item = (closetItems || []).find(it => it && (it.id === cid || it._id === cid));
-        return g?.color || item?.color || item?.colors?.[0]?.name;
-      })
-      .filter(Boolean)
-      .map(c => String(c).toLowerCase());
-
-    let colorScore = 80;
-    if (colors.length <= 1) {
-      colorScore = 95;
-    } else {
-      const neutrals = ['black', 'white', 'grey', 'gray', 'beige', 'navy', 'cream', 'charcoal'];
-      const neutralCount = colors.filter(c => neutrals.some(n => c.includes(n))).length;
-      if (neutralCount === colors.length) {
-        colorScore = 98;
-      } else if (neutralCount > 0) {
-        colorScore = 90;
-      } else {
-        colorScore = 75;
-      }
-    }
-
-    const patterns = rawGarments
-      .map(g => {
-        const cid = g?.closet_item_id || g?.id;
-        const item = (closetItems || []).find(it => it && (it.id === cid || it._id === cid));
-        return g?.pattern || item?.pattern;
-      })
-      .filter(Boolean)
-      .map(p => String(p).toLowerCase());
-
-    let patternScore = 95;
-    const patternedCount = patterns.filter(p => p !== 'solid' && p !== 'plain').length;
-    if (patternedCount > 1) {
-      patternScore = 65;
-    } else if (patternedCount === 1) {
-      patternScore = 88;
-    }
-
-    const sizes = rawGarments
-      .map(g => {
-        const cid = g?.closet_item_id || g?.id;
-        const item = (closetItems || []).find(it => it && (it.id === cid || it._id === cid));
-        return g?.size || item?.size;
-      })
-      .filter(Boolean)
-      .map(s => String(s).toUpperCase());
-
-    let fitScore = 90;
-    if (sizes.length > 0) {
-      const distinctSizes = new Set(sizes);
-      if (distinctSizes.size === 1) {
-        fitScore = 98;
-      } else if (distinctSizes.size > 1) {
-        fitScore = 85;
-      }
-    }
-
-    let weatherScore = 85;
-    const seasonTags = rawGarments
-      .flatMap(g => {
-        const cid = g?.closet_item_id || g?.id;
-        const item = (closetItems || []).find(it => it && (it.id === cid || it._id === cid));
-        const s = item?.season;
-        return Array.isArray(s) ? s : (typeof s === 'string' && s ? [s] : []);
-      });
-
-    if (seasonTags.length > 0) {
-      const hasWinter = seasonTags.some(s => String(s).toLowerCase().includes('winter'));
-      const hasSummer = seasonTags.some(s => String(s).toLowerCase().includes('summer'));
-      if (hasWinter && hasSummer) {
-        weatherScore = 60;
-      } else {
-        weatherScore = 92;
-      }
-    }
-
-    let eventScore = 75;
-    const hasEvent = outfit.usage?.event_name || outfit.source_workflow === 'event';
-    if (hasEvent) {
-      eventScore = 95;
-    }
-
-    let locationScore = 80;
-    const location = (outfit.usage?.location || '').toLowerCase();
-    if (location) {
-      if (location.includes('museum') || location.includes('church') || location.includes('temple') || location.includes('mosque') || location.includes('synagogue') || location.includes('warship') || location.includes('naval') || location.includes('base')) {
-        const isCasualOrSporty = rawGarments.some(g => {
-          const cid = g?.closet_item_id || g?.id;
-          const item = (closetItems || []).find(it => it && (it.id === cid || it._id === cid));
-          const dc = (item?.dress_code || '').toLowerCase();
-          return dc === 'sporty' || dc === 'beachwear';
-        });
-        if (isCasualOrSporty) {
-          locationScore = 45;
-        } else {
-          locationScore = 90;
-        }
-      } else {
-        locationScore = 88;
-      }
-    }
-
-    return {
-      color: colorScore,
-      pattern: patternScore,
-      fit: fitScore,
-      weather: weatherScore,
-      event: eventScore,
-      location: locationScore
-    };
   };
 
   const getMetricBarColor = (pct) => {
@@ -1254,11 +1117,6 @@ export default function Stylist() {
 
     return recs;
   }, [schedulingDate, notifications, dailyProposal]);
-
-  const detailMetrics = selectedOutfitForDetail ? calculateOutfitMetrics(selectedOutfitForDetail) : null;
-  const overallMatchingGrade = detailMetrics ? Math.round(
-    (detailMetrics.color + detailMetrics.pattern + detailMetrics.fit + detailMetrics.weather + detailMetrics.event + detailMetrics.location) / 6
-  ) : 0;
 
   const handleSaveOutfitToDate = async (notifId, recIndex, targetDate, directRec = null) => {
     const rec = directRec || (() => {
@@ -2700,16 +2558,14 @@ export default function Stylist() {
       </div>
     </div>
   );
-  const renderOutfitDetailPane = () => {
-    if (!selectedOutfitForDetail) return null;
-    const detailMetrics = calculateOutfitMetrics(selectedOutfitForDetail);
-    const overallMatchingGrade = detailMetrics ? Math.round(
-      (detailMetrics.color + detailMetrics.pattern + detailMetrics.fit + detailMetrics.weather + detailMetrics.event + detailMetrics.location) / 6
-    ) : 0;
+  const renderOutfitDetailPane = (targetOutfit = selectedOutfitForDetail, onCloseDetail = null) => {
+    if (!targetOutfit) return null;
+    const detailMetrics = calculateOutfitMetrics(targetOutfit, closetItems);
+    const overallMatchingGrade = calculateOverallMatchingGrade(detailMetrics);
 
-    const rawGarments = Array.isArray(selectedOutfitForDetail?.garments) && selectedOutfitForDetail.garments.length > 0
-      ? selectedOutfitForDetail.garments
-      : (Array.isArray(selectedOutfitForDetail?.items) ? selectedOutfitForDetail.items : []);
+    const rawGarments = Array.isArray(targetOutfit?.garments) && targetOutfit.garments.length > 0
+      ? targetOutfit.garments
+      : (Array.isArray(targetOutfit?.items) ? targetOutfit.items : []);
 
     const detailColors = rawGarments
       .map((g) => {
@@ -2720,11 +2576,11 @@ export default function Stylist() {
       })
       .filter(Boolean);
 
-    const isDaily = Boolean(selectedOutfitForDetail.isDailyProposal);
+    const isDaily = Boolean(targetOutfit.isDailyProposal);
     const todayDateStr = formatLocalDate(new Date());
-    const outfitDateStr = selectedOutfitForDetail?.usage?.date || selectedOutfitForDetail?.date || selectedOutfitForDetail?.proposal_raw?.date || todayDateStr;
-    const isTomorrow = outfitDateStr > todayDateStr || Boolean(selectedOutfitForDetail?.proposal_raw?.is_tomorrow || selectedOutfitForDetail?.is_tomorrow);
-    const currentLookIndex = (proposals || []).findIndex(p => p.id === (selectedOutfitForDetail.proposal_raw?.id || selectedOutfitForDetail.id));
+    const outfitDateStr = targetOutfit?.usage?.date || targetOutfit?.date || targetOutfit?.proposal_raw?.date || todayDateStr;
+    const isTomorrow = outfitDateStr > todayDateStr || Boolean(targetOutfit?.proposal_raw?.is_tomorrow || targetOutfit?.is_tomorrow);
+    const currentLookIndex = (proposals || []).findIndex(p => p.id === (targetOutfit.proposal_raw?.id || targetOutfit.id));
     const idx = currentLookIndex >= 0 ? currentLookIndex : Math.max(0, (proposals?.length || 1) - 1);
     const totalLooks = Math.max(1, proposals?.length || 1);
 
@@ -2735,8 +2591,12 @@ export default function Stylist() {
             variant="ghost"
             size="sm"
             onClick={() => {
-              setUserDismissedDetail(true);
-              setSelectedOutfitForDetail(null);
+              if (typeof onCloseDetail === 'function') {
+                onCloseDetail();
+              } else {
+                setUserDismissedDetail(true);
+                setSelectedOutfitForDetail(null);
+              }
               setIsEditingOutfit(false);
             }}
             className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-1 px-5 py-[5px] leading-[22px] !shadow-none p-0 !text-[var(--dark-color)] hover:!text-[var(--primary-color)]"
@@ -2777,7 +2637,7 @@ export default function Stylist() {
                 <Button
                   size="sm"
                   onClick={async () => {
-                    await handleWearDailyProposal(selectedOutfitForDetail.proposal_raw || selectedOutfitForDetail);
+                    await handleWearDailyProposal(targetOutfit.proposal_raw || targetOutfit);
                   }}
                   className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-1.5 px-5 py-[5px] leading-[22px] text-white !bg-[var(--primary-color)] hover:!bg-[var(--dark-color)] !shadow-none"
                 >
@@ -2812,8 +2672,8 @@ export default function Stylist() {
                   variant="ghost"
                   size="icon"
                   onClick={() => {
-                    setEditOutfitName(selectedOutfitForDetail.name);
-                    setEditOutfitDescription(selectedOutfitForDetail.description || selectedOutfitForDetail.prompt || '');
+                    setEditOutfitName(targetOutfit.name);
+                    setEditOutfitDescription(targetOutfit.description || targetOutfit.prompt || '');
                     setIsEditingOutfit(true);
                   }}
                   className="!bg-[var(--primary-color)] px-5 py-[5px] rounded-full text-xs leading-[22px] !text-white h-auto w-auto inline-flex !gap-2 hover:!bg-[var(--dark-color)]"
@@ -2825,8 +2685,12 @@ export default function Stylist() {
                   variant="destructive"
                   size="sm"
                   onClick={async () => {
-                    await deleteOutfit(selectedOutfitForDetail.id);
-                    setSelectedOutfitForDetail(null);
+                    await deleteOutfit(targetOutfit.id);
+                    if (typeof onCloseDetail === 'function') {
+                      onCloseDetail();
+                    } else {
+                      setSelectedOutfitForDetail(null);
+                    }
                     setIsEditingOutfit(false);
                   }}
                   className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-5 py-[5px] leading-[22px] !shadow-none"
@@ -2863,13 +2727,13 @@ export default function Stylist() {
                 measurements={user?.body_measurements || user?.measurements}
                 skinColor={user?.skin_tone}
                 sex={user?.gender || user?.sex || 'female'}
-                outfitItems={getOutfitPiecesMap(selectedOutfitForDetail, closetItems)}
-                weather={selectedOutfitForDetail?.weather || null}
-                occasion={selectedOutfitForDetail?.prompt || 'daily'}
+                outfitItems={getOutfitPiecesMap(targetOutfit, closetItems)}
+                weather={targetOutfit?.weather || null}
+                occasion={targetOutfit?.prompt || 'daily'}
                 closetItems={closetItems}
                 interactive={true}
                 enable3DTryOn={false}
-                showAestheticNotice={!selectedOutfitForDetail?.aesthetic_evaluation?.wardrobe_gap_note}
+                showAestheticNotice={!targetOutfit?.aesthetic_evaluation?.wardrobe_gap_note}
               />
             </div>
           </div>
@@ -2925,20 +2789,20 @@ export default function Stylist() {
                   <>
                     <div className="">
                       <h3 className="text-xl font-extrabold text-[var(--dark-color)] leading-[30px]">
-                        {getOutfitName(selectedOutfitForDetail.name)}
+                        {getOutfitName(targetOutfit.name)}
                       </h3>
                       <div className="mt-1">
                         <HarmonyBadge colors={detailColors.length > 0 ? detailColors : [{ name: 'Neutral' }, { name: 'Earthy' }]} />
                       </div>
                     </div>
-                    {(selectedOutfitForDetail.description || selectedOutfitForDetail.prompt) && (
+                    {(targetOutfit.description || targetOutfit.prompt) && (
                       <p className="text-sm text-[var(--text-color)] leading-6 font-semibold">
-                        {getOutfitDescription(selectedOutfitForDetail.description) || labelForDressCode((selectedOutfitForDetail.prompt || '').toLowerCase(), t)}
+                        {getOutfitDescription(targetOutfit.description) || labelForDressCode((targetOutfit.prompt || '').toLowerCase(), t)}
                       </p>
                     )}
-                    {selectedOutfitForDetail.aesthetic_evaluation?.wardrobe_gap_note && (
+                    {targetOutfit.aesthetic_evaluation?.wardrobe_gap_note && (
                       <OutfitAestheticNotice
-                        evaluation={selectedOutfitForDetail.aesthetic_evaluation}
+                        evaluation={targetOutfit.aesthetic_evaluation}
                         defaultExpanded={true}
                       />
                     )}
@@ -2949,13 +2813,13 @@ export default function Stylist() {
                   <div className="flex items-center gap-2">
                     <CalIcon className="h-4 w-4 text-[var(--primary-color)]" />
                     <span className="font-bold text-[var(--text-color)]">
-                      {selectedOutfitForDetail?.usage?.date || t('calendar.unscheduled', { defaultValue: 'Not scheduled' })} {selectedOutfitForDetail?.usage?.date && selectedOutfitForDetail?.usage?.time ? `· ${selectedOutfitForDetail.usage.time}` : ''}
+                      {targetOutfit?.usage?.date || t('calendar.unscheduled', { defaultValue: 'Not scheduled' })} {targetOutfit?.usage?.date && targetOutfit?.usage?.time ? `· ${targetOutfit.usage.time}` : ''}
                     </span>
                   </div>
-                  {selectedOutfitForDetail?.usage?.location && (
+                  {targetOutfit?.usage?.location && (
                     <div className="flex items-center gap-2">
                       <MapPin className="h-4 w-4 text-[var(--primary-color)]" />
-                      <span className="overflow-hidden text-ellipsis whitespace-nowrap font-bold text-[var(--text-color)]">{selectedOutfitForDetail.usage.location}</span>
+                      <span className="overflow-hidden text-ellipsis whitespace-nowrap font-bold text-[var(--text-color)]">{targetOutfit.usage.location}</span>
                     </div>
                   )}
                 </div>
@@ -2988,10 +2852,10 @@ export default function Stylist() {
                         return (
                           <div
                             key={idx}
-                            onClick={() => navigate(`/closet/${g.closet_item_id}`, {
+                            onClick={() => navigate(`/closet/${cid}`, {
                               state: {
                                 fromOutfits: true,
-                                returnToOutfitId: selectedOutfitForDetail.id
+                                returnToOutfitId: targetOutfit.id
                               }
                             })}
                             className="bg-white border border-[#ccc] rounded-[12px] p-3.5 flex items-center gap-3 cursor-pointer transition-all duration-180 hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.1)] hover:-translate-y-0.5 group"
@@ -3023,7 +2887,7 @@ export default function Stylist() {
                           {t('outfits.styleLabel', { defaultValue: 'Style' })}
                         </div>
                         <div className="text-base font-bold text-[#1c1f1d]">
-                          {labelForDressCode(determineOutfitStyle(selectedOutfitForDetail).toLowerCase(), t)}
+                          {labelForDressCode(determineOutfitStyle(targetOutfit, closetItems).toLowerCase(), t)}
                         </div>
                       </div>
                       <div className="bg-white rounded-[12px] p-[15px] border border-[#ccc] transition-all duration-180 hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.08)]">
@@ -3031,7 +2895,7 @@ export default function Stylist() {
                           {t('outfits.wornLabel', { defaultValue: 'Times Worn' })}
                         </div>
                         <div className="text-base font-bold text-[#1c1f1d]">
-                          {selectedOutfitForDetail.use_count || 0}
+                          {targetOutfit.use_count || 0}
                         </div>
                       </div>
                       <div className="bg-white rounded-[12px] p-[15px] border border-[#ccc] transition-all duration-180 hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.08)]">
@@ -3039,7 +2903,7 @@ export default function Stylist() {
                           {t('outfits.valueLabel', { defaultValue: 'Total Value' })}
                         </div>
                         <div className="text-base font-bold text-[#1c1f1d]">
-                          {t('common.currencyFormat', { defaultValue: '${{val}}', val: calculateOutfitValue(selectedOutfitForDetail).toFixed(2) })}
+                          {t('common.currencyFormat', { defaultValue: '${{val}}', val: calculateOutfitValue(targetOutfit, closetItems).toFixed(2) })}
                         </div>
                       </div>
                     </div>
@@ -3078,20 +2942,20 @@ export default function Stylist() {
             </div>
           </div>
         </div>
-        <ShareOutfitModal open={shareDetailModalOpen} onOpenChange={setShareDetailModalOpen} outfit={selectedOutfitForDetail} />
-        {detailDressingRoomOpen && selectedOutfitForDetail && (
+        <ShareOutfitModal open={shareDetailModalOpen} onOpenChange={setShareDetailModalOpen} outfit={targetOutfit} />
+        {detailDressingRoomOpen && targetOutfit && (
           <DressingRoom3D
             open={detailDressingRoomOpen}
             onOpenChange={setDetailDressingRoomOpen}
-            outfit={selectedOutfitForDetail}
-            outfitItems={getOutfitPiecesMap(selectedOutfitForDetail, closetItems)}
+            outfit={targetOutfit}
+            outfitItems={getOutfitPiecesMap(targetOutfit, closetItems)}
             measurements={user?.body_measurements || user?.measurements}
             sex={user?.gender || user?.sex || 'female'}
             skinColor={user?.skin_tone}
             hair={user?.hair}
             shapeParams={user?.avatar_shape_params || {}}
-            weather={selectedOutfitForDetail?.weather || null}
-            occasion={selectedOutfitForDetail?.prompt || 'daily'}
+            weather={targetOutfit?.weather || null}
+            occasion={targetOutfit?.prompt || 'daily'}
             closetItems={closetItems}
           />
         )}
@@ -3189,11 +3053,22 @@ export default function Stylist() {
                   </div>
                   <TabsContent value="chat">{chatColumn}</TabsContent>
                   <TabsContent ref={shuffleScrollRef} value="shuffle">
-                    <DressMeShuffler onSaveSuccess={handleSaveOutfitSuccess} onOpenCalendar={() => setCalendarModalOpen(true)} />
+                    <DressMeShuffler
+                      onSaveSuccess={handleSaveOutfitSuccess}
+                      onOpenCalendar={() => setCalendarModalOpen(true)}
+                      onOutfitChange={setPlannerOutfit}
+                      replaceSlotRef={plannerReplaceRef}
+                    />
+                    <OutfitPlannerPane
+                      plannerOutfit={plannerOutfit}
+                      closetItems={closetItems}
+                      user={user}
+                      onReplaceItem={(role, item) => plannerReplaceRef.current?.(role, item)}
+                    />
                     <section className='bg-white p-5 mt-5 shadow-sm border border-border rounded-[12px]'>
                       <div className="w-full">
-                        {selectedOutfitForDetail ? (
-                          renderOutfitDetailPane()
+                        {selectedSavedOutfit ? (
+                          renderOutfitDetailPane(selectedSavedOutfit, () => setSelectedSavedOutfit(null))
                         ) : (
                           /* Outfit Thumbnail Grid View */
                           <>
@@ -3343,7 +3218,7 @@ export default function Stylist() {
                                       e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'saved', id: o.id }));
                                     }}
                                     onClick={() => {
-                                      setSelectedOutfitForDetail(o);
+                                      setSelectedSavedOutfit(o);
                                       setIsEditingOutfit(false);
                                     }}
                                     className="relative overflow-hidden rounded-[12px] bg-white border border-border shadow-sm hover:shadow-md transition-smooth cursor-pointer"

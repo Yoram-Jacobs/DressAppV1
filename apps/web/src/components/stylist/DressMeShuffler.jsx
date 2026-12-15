@@ -15,7 +15,6 @@ import {
   ShoppingBag,
   Watch,
   Lock,
-  Eye,
   Check,
   Ban,
   Sparkle
@@ -41,8 +40,6 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useDailySuggestionsStore } from '@/lib/dailySuggestionsStore';
 import { useAuth } from '@/lib/auth';
-import AvatarViewer from '@/components/AvatarViewer';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
@@ -79,7 +76,7 @@ export function detectAccessoryRole(item) {
   return 'accessory';
 }
 
-export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
+export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfitChange, replaceSlotRef }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const rawItems = useClosetItems({ prewarm: true });
@@ -119,9 +116,8 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
   const [includeOuterwear, setIncludeOuterwear] = useStoreState(shufflerUIStore, 'includeOuterwear');
   const [includeAccessory, setIncludeAccessory] = useStoreState(shufflerUIStore, 'includeAccessory');
 
-  // Active item detail floater & Avatar Modal
+  // Active item detail floater
   const [activeFloaterItemId, setActiveFloaterItemId] = useStoreState(shufflerUIStore, 'activeFloaterItemId');
-  const [avatarPreviewOpen, setAvatarPreviewOpen] = useState(false);
 
   // Carousel APIs
   const [outerwearApi, setOuterwearApi] = useState(null);
@@ -563,6 +559,55 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
     }
   };
 
+  useEffect(() => {
+    if (replaceSlotRef) {
+      replaceSlotRef.current = handleReplaceSlotItem;
+    }
+  });
+
+  const plannerSnapshot = useMemo(() => {
+    const rawItemsList = currentOutfitPieces.map((g) => g.item);
+    const name = currentOutfitPieces.length > 0
+      ? generateDescriptiveOutfitTitle(rawItemsList, t)
+      : '';
+    const description = aiRationale || (currentOutfitPieces.length > 0
+      ? generateDescriptiveOutfitDescription(rawItemsList, t)
+      : '');
+    const garments = currentOutfitPieces.map(({ item, role, roleKey }) => ({
+      closet_item_id: item.id,
+      id: item.id,
+      role: role || roleKey,
+      title: item.name || item.title || '',
+      image_url: bestImageUrl(item),
+      clean_image_url: item.clean_image_url || bestImageUrl(item),
+      color: item.color || (Array.isArray(item.colors) && item.colors[0]?.name) || null,
+      pattern: item.pattern || null,
+      size: item.size || null,
+      dress_code: item.dress_code || null,
+    }));
+
+    return {
+      name,
+      description,
+      garments,
+      items: garments,
+      outfitItems: avatarPiecesMap,
+      weather: weather || null,
+      occasion: selectedStyle === 'all' ? 'daily' : selectedStyle,
+      prompt: selectedStyle === 'all' ? 'daily' : selectedStyle,
+      aesthetic_evaluation: aestheticEval || null,
+      usage: {
+        date: new Date().toISOString().split('T')[0],
+      },
+    };
+  }, [currentOutfitPieces, avatarPiecesMap, aiRationale, weather, selectedStyle, aestheticEval, t]);
+
+  useEffect(() => {
+    if (typeof onOutfitChange === 'function') {
+      onOutfitChange(plannerSnapshot);
+    }
+  }, [onOutfitChange, plannerSnapshot]);
+
   // Save Outfit
   const handleSave = async () => {
     if (currentOutfitPieces.length === 0) {
@@ -987,15 +1032,6 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
             </div>
 
             <div className="flex items-center gap-2.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setAvatarPreviewOpen(true)}
-                className="rounded-full px-3.5 py-1.5 text-xs font-bold border-primary-brand text-primary-brand hover:bg-primary-brand hover:text-white transition-colors"
-              >
-                <Eye className="h-3.5 w-3.5 me-1" />
-                {t('stylist.tryOnAvatar', { defaultValue: 'Try on Avatar' })}
-              </Button>
               <div className="flex items-center gap-1.5 border border-[#ece7de] rounded-full px-3.5 py-1.5 text-[12px] font-bold text-[#1a1a1a] bg-white whitespace-nowrap">
                 <ShoppingBag className="!h-3.5 !w-3.5" />
                 <span>{t('stylist.itemsCount', { defaultValue: `${items.length} items`, count: items.length })}</span>
@@ -1161,7 +1197,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
               className="h-auto w-full rounded-full border-0 bg-[var(--primary-color)] px-7 py-3 font-sans text-sm font-medium text-white shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:bg-[var(--primary-hover)] hover:text-white hover:shadow-[0_10px_30px_rgba(31,92,69,0.22)]"
             >
               <Sparkles className={`!h-3.5 !w-3.5 ${isSpinning ? 'animate-spin' : ''}`} />
-              {t('stylist.refreshScout', { defaultValue: 'Generate New Outfit' })}
+              {t('stylist.autoOutfit', { defaultValue: 'Auto' })}
             </Button>
 
             <Button
@@ -1186,59 +1222,6 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar }) {
 
       {/* Item Detail Floater */}
       <ItemFloater itemId={activeFloaterItemId} onClose={handleCloseFloater} fromOutfits={true} />
-
-      {/* Live Avatar Try-On Modal */}
-      <Dialog open={avatarPreviewOpen} onOpenChange={setAvatarPreviewOpen}>
-        <DialogContent className="sm:max-w-md p-6 rounded-2xl bg-white">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-dark-brand flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary-brand" />
-              {t('stylist.tryOnAvatar', { defaultValue: 'Try on Avatar' })}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="relative w-full aspect-[4/5] bg-[#ece7de]/30 rounded-xl overflow-hidden border border-border my-2 flex items-center justify-center">
-            <AvatarViewer
-              interactive={true}
-              shapeParams={user?.avatar_shape_params || {}}
-              measurements={user?.body_measurements || user?.measurements}
-              skinColor={user?.skin_tone}
-              sex={user?.gender || user?.sex || 'female'}
-              outfitItems={avatarPiecesMap}
-              weather={weather || null}
-              occasion={selectedStyle === 'all' ? 'daily' : selectedStyle}
-              closetItems={items}
-              onReplaceItem={handleReplaceSlotItem}
-            />
-          </div>
-          <div className="flex flex-wrap gap-1.5 justify-center py-1">
-            {currentOutfitPieces.map(({ item, roleKey }, idx) => (
-              <span key={idx} className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-muted border border-border text-foreground flex items-center gap-1">
-                <span className="capitalize text-muted-foreground">{roleKey}:</span>
-                <span className="truncate max-w-[120px]">{item.title || item.name}</span>
-              </span>
-            ))}
-          </div>
-          <div className="flex gap-2 mt-2">
-            <Button
-              onClick={() => {
-                setAvatarPreviewOpen(false);
-                handleSave();
-              }}
-              className="w-full rounded-full"
-            >
-              <Save className="h-4 w-4 me-1.5" />
-              {t('common.save', { defaultValue: 'Save Outfit' })}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setAvatarPreviewOpen(false)}
-              className="rounded-full px-5"
-            >
-              {t('common.close', { defaultValue: 'Close' })}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

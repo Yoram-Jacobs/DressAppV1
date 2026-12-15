@@ -128,6 +128,25 @@ export function StylistScreen() {
     setActiveTab('tryon');
   };
 
+  const handleSelectSavedOutfitFromPlanner = (outfit: any) => {
+    setTryOnOutfitData(outfit);
+    const raw = outfit?.garments ?? outfit?.items ?? [];
+    const items: TryOnItem[] = (raw as any[]).map((g: any, idx: number) => ({
+      id: g.id || g.closet_item_id || `try_${idx}`,
+      closet_item_id: g.closet_item_id || g.id,
+      name: g.name || g.title,
+      role: g.role || g.category,
+      category: g.category || g.role,
+      sub_category: g.sub_category || g.subcategory,
+      color: g.color || (Array.isArray(g.colors) && g.colors[0]?.name) || undefined,
+      image_url: resolveImageUrl(g.clean_image_url || g.image_url || g.thumbnail_data_url),
+    }));
+    setTryOnOutfit(items);
+    setPreviousScreen(null);
+    setPreviousTab('planner');
+    setActiveTab('tryon');
+  };
+
   const handleBack = () => {
     if (activeTab === 'tryon') {
       if (previousScreen) {
@@ -278,7 +297,10 @@ export function StylistScreen() {
           />
         )}
         {activeTab === 'planner' && (
-          <OutfitPlannerView onTryOn={handleSelectPlannerForTryOn} />
+          <OutfitPlannerView
+            onTryOn={handleSelectPlannerForTryOn}
+            onSelectSavedOutfit={handleSelectSavedOutfitFromPlanner}
+          />
         )}
         {activeTab === 'tryon' && (
           <VirtualTryOnView

@@ -43,6 +43,7 @@ const Admin = lazy(() => import('@/pages/Admin'));
 const ExpertsDirectory = lazy(() => import('@/pages/ExpertsDirectory'));
 const AdsManager = lazy(() => import('@/pages/AdsManager'));
 const ExtensionConnect = lazy(() => import('@/pages/ExtensionConnect'));
+const DressingRoom3DEmbed = lazy(() => import('@/pages/DressingRoom3DEmbed'));
 const AvatarPage = lazy(() => import('@/pages/AvatarPage'));
 const TrendScout = lazy(() => import('@/pages/TrendScout'));
 const CampaignDetail = lazy(() => import('@/pages/CampaignDetail'));
@@ -164,6 +165,7 @@ function App() {
                     
                     {/* Extension bridge route */}
                     <Route path="/extension/connect" element={<ExtensionConnect />} />
+                    <Route path="/embed/3d-tryon" element={<DressingRoom3DEmbed />} />
                     
                     {/* Main application routes wrapped in AppLayout */}
                     <Route element={<AppLayout />}>
