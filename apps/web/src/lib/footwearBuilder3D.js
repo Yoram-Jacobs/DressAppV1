@@ -1252,7 +1252,7 @@ function analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, box, opts = 
   let detectedHeelStyle = null;
   if (checkedHeelRows >= 4 && splitRows / checkedHeelRows >= 0.30) {
     detectedHeelStyle = narrowPostRows >= blockPostRows ? 'stiletto' : 'block';
-  } else if (isSideMode && bh >= bw * 0.52 && checkedHeelRows >= 4 && solidArchRows / checkedHeelRows >= 0.65) {
+  } else if (isSideMode && bh >= bw * 0.62 && checkedHeelRows >= 4 && solidArchRows / checkedHeelRows >= 0.65) {
     detectedHeelStyle = 'wedge';
   }
 
@@ -3650,13 +3650,23 @@ export function normalizeFlatFootwearSpec(spec, garmentText = '') {
   if (!spec) return spec;
   const text = String(garmentText || '');
   const hasExplicitRaisedHeel = /(?:^|[^\p{L}\p{N}])(?:heels?|heeled|high.?heel(?:ed|s)?|stilettos?|kittens?|wedges?|pumps?|courts?|talons?|tac[oó]n(?:es)?|tacc[oi]|abs[aä]tz|каблук\p{L}*|[הו]?עקב(?:ים)?|טריז|סטילטו|كعب)(?=$|[^\p{L}\p{N}])|高跟|ヒール|하이힐/iu.test(text);
-  const faSole = String(spec.footwearAnatomy?.sole_type || spec.footwear_anatomy?.sole_type || '').trim().toLowerCase();
+  const fa = spec.footwearAnatomy || spec.footwear_anatomy || null;
+  const faSil = String(fa?.silhouette || '').trim().toLowerCase();
+  const faSole = String(fa?.sole_type || '').trim().toLowerCase();
   const isFlatSole =
     faSole === 'flat_leather' ||
     faSole === 'flatform' ||
     faSole === 'contoured_cork' ||
     faSole === 'athletic' ||
     faSole === 'lug_sole';
+  const isFlatSandalArchetype =
+    Boolean(spec.isFlipFlop) ||
+    faSil === 'thong_flipflop' ||
+    faSil === 'slide_single' ||
+    faSil === 'slide_double' ||
+    faSil === 'sport_velcro' ||
+    faSil === 'fisherman';
+  const hasExplicitFlatWord = /(?:^|[^\p{L}\p{N}])(?:flats?|flat\s*sole|no\s*heel|zero\s*drop|barefoot|birkenstock|flip[-_\s]*flops?|slides?|slip[-\s]*ons?|espadrilles?|ballerina|ballet|running|sport\s*shoes?|sports\s*shoes?|safety\s*shoes?|work\s*shoes?|walking\s*shoes?|שטוח(?:ה|ים|ות)?|ללא\s*עקב|בלי\s*עקב|כפכפ(?:ים|י)?|סליפ[-\s]*און|בלרינה|נעלי\s*ריצה|נעלי\s*ספורט|נעלי\s*בטיחות|נעלי\s*עבודה|נעלי\s*הליכה)(?=$|[^\p{L}\p{N}])/iu.test(text);
   const isPlatformFlat =
     spec.heelStyle === 'platform' ||
     (Boolean(spec.isPlatform) && spec.heelStyle !== 'wedge' && spec.heelStyle !== 'stiletto');
@@ -3665,14 +3675,15 @@ export function normalizeFlatFootwearSpec(spec, garmentText = '') {
   if (!hasExplicitRaisedHeel && heelHeight > 0) {
     if (isPlatformFlat) {
       heelHeight = 0;
-    } else if ((spec.kind === 'sneaker' || isFlatSole) && heelHeight <= 0.055) {
+    } else if ((spec.kind === 'sneaker' || isFlatSole || isFlatSandalArchetype || hasExplicitFlatWord) && heelHeight <= 0.055) {
       heelHeight = 0;
     } else if (
-      (spec.kind === 'boot' || spec.kind === 'ankle_boot' || spec.kind === 'loafer' || spec.kind === 'flat') &&
+      (spec.kind === 'boot' || spec.kind === 'ankle_boot' || spec.kind === 'loafer' || spec.kind === 'flat' || spec.kind === 'sandal') &&
+      faSole !== 'stiletto' &&
+      faSole !== 'wedge' &&
+      faSole !== 'block_heel' &&
       heelHeight <= 0.035
     ) {
-      heelHeight = 0;
-    } else if (spec.kind === 'sandal' && heelHeight < 0.02) {
       heelHeight = 0;
     }
   }
@@ -3705,7 +3716,7 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
   if (!spec || !layout) return spec;
   const text = String(garmentText || '').toLowerCase();
   const hasExplicitHeelType = /(?:^|[^\p{L}\p{N}])(?:stiletto|kitten|wedge|block\s*heel|chunky\s*heel|platform|flatform|flat|עקב|טריז|פלטפורמ)(?=$|[^\p{L}\p{N}])/iu.test(text);
-  const hasExplicitFlatWord = /(?:^|[^\p{L}\p{N}])(?:flats?|flat\s*sole|no\s*heel|zero\s*drop|barefoot|safety\s*shoes?|work\s*shoes?|walking\s*shoes?|שטוח(?:ה|ים|ות)?|ללא\s*עקב|בלי\s*עקב|נעלי\s*בטיחות|נעלי\s*עבודה|נעלי\s*הליכה)(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const hasExplicitFlatWord = /(?:^|[^\p{L}\p{N}])(?:flats?|flat\s*sole|no\s*heel|zero\s*drop|barefoot|birkenstock|flip[-_\s]*flops?|slides?|slip[-\s]*ons?|espadrilles?|ballerina|ballet|loafers?|oxfords?|derb(?:y|ies)|moccasins?|sneakers?|trainers?|running(?:\s*shoes?)?|joggers?|athletic|sports?(?:\s*shoes?)?|safety\s*shoes?|work\s*shoes?|walking\s*shoes?|hiking\s*shoes?|trail\s*shoes?|שטוח(?:ה|ים|ות)?|ללא\s*עקב|בלי\s*עקב|כפכפ(?:ים|י)?|סליפ[-\s]*און|בלרינה|מוקסין|אוקספורד|סניקרס|נעלי\s*ספורט|נעלי\s*ריצה|נעלי\s*בטיחות|נעלי\s*עבודה|נעלי\s*הליכה|נעלי\s*טיולים)(?=$|[^\p{L}\p{N}])/iu.test(text);
   const hasExplicitClosedToe = /(?:^|[^\p{L}\p{N}])(?:pumps?|boots?|booties?|loafers?|oxfords?|sneakers?|trainers?|ballet|ballerina|mary\s*jane|מגפ|מוקסין|אוקספורד|סניקרס)(?=$|[^\p{L}\p{N}])/iu.test(text);
 
   let next = spec;

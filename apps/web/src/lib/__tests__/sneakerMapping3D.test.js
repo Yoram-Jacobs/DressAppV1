@@ -484,6 +484,42 @@ describe('createRealisticFootwearGeometry', () => {
         name: 'Chunky Platform Creeper Sneakers',
         footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'flatform', heel_height_cm: 3.5 },
       },
+      {
+        name: 'נעלי ריצה אפורות',
+        footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'athletic', heel_height_cm: 3.5 },
+      },
+      {
+        name: 'Running Shoes',
+        heel_height_cm: 3.2,
+      },
+      {
+        name: 'Sport Shoes',
+        footwear_anatomy: { silhouette: 'closed_shoe', heel_height_cm: 3.0 },
+      },
+      {
+        name: 'נעלי טיולים',
+        footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'lug_sole', heel_height_cm: 3.0 },
+      },
+      {
+        name: 'Ballet Flats',
+        footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'flat_leather', heel_height_cm: 2.0 },
+      },
+      {
+        name: 'סנדלים שטוחים',
+        footwear_anatomy: { silhouette: 'slide_double', sole_type: 'contoured_cork', heel_height_cm: 2.5 },
+      },
+      {
+        name: 'Sport Velcro Sandals',
+        footwear_anatomy: { silhouette: 'sport_velcro', heel_height_cm: 3.0 },
+      },
+      {
+        name: 'Brown Leather Flip Flops',
+        footwear_anatomy: { silhouette: 'thong_flipflop', sole_type: 'flat_leather', heel_height_cm: 2.0 },
+      },
+      {
+        name: 'Leather Slides',
+        heel_height_cm: 2.5,
+      },
     ];
 
     for (const item of flatCases) {
@@ -494,7 +530,47 @@ describe('createRealisticFootwearGeometry', () => {
       expect(pose.active).toBe(false);
       expect(pose.theta).toBe(0);
       expect(createHeelGeometry({ isMale: false, spec, pose })).toBeNull();
+
+      if (spec.kind === 'sandal') {
+        const recipe = resolveSandalRecipe(spec, {});
+        expect(recipe.heelHeight).toBe(0);
+        expect(['flat_leather', 'contoured_cork', 'flatform']).toContain(recipe.soleType);
+        const sGeo = poseGeometry(
+          createRealisticFootwearGeometry({ isMale: false, spec, standalone: true }),
+          pose
+        );
+        const sPos = sGeo.getAttribute('position');
+        const sIdx = sGeo.getIndex();
+        const anat = getFootAnatomy(false);
+        let sHeelY = Infinity;
+        let sBallY = Infinity;
+        for (const grp of sGeo.groups) {
+          if (grp.materialIndex !== 1) continue;
+          for (let k = grp.start; k < grp.start + grp.count; k++) {
+            const vi = sIdx.getX(k);
+            const z = sPos.getZ(vi);
+            const y = sPos.getY(vi);
+            if (Math.abs(z - anat.heelContactZ) < 0.02) sHeelY = Math.min(sHeelY, y);
+            if (Math.abs(z - anat.ballZ) < 0.02) sBallY = Math.min(sBallY, y);
+          }
+        }
+        expect(Math.abs(sHeelY - sBallY)).toBeLessThan(0.001);
+        sGeo.dispose?.();
+      }
     }
+
+    // Side-view flat running shoe (bh/bw ≈ 0.56, solid sole) must not false-trigger a 7.5cm wedge heel
+    const sw = 240;
+    const sh = 140;
+    const flatSideBuf = makeImageBuffer(sw, sh, (x, y) => {
+      if (x >= 20 && x <= 220 && y >= 14 && y <= 126) {
+        return [120, 122, 125, 255];
+      }
+      return [0, 0, 0, 0];
+    });
+    const flatSideLayout = extractShoePhotoLayout(flatSideBuf, sw, sh);
+    expect(flatSideLayout.mode).toBe('side');
+    expect(flatSideLayout.detectedHeelStyle).toBeNull();
 
     // Verify posed safety-shoe outsole sits flat horizontally from heel to ball
     const safetyItem = flatCases[0];

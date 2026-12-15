@@ -179,16 +179,24 @@ export function resolveFootwearSpec(garment) {
   const isSandal = isSandalFromFa || has(/(?:^|[^\p{L}\p{N}])(?:sandals?|flip[-_\s]*flops?|slides?|mules?|sandales?|sandalias?|сандал(?:ии|ей|и)?|босоножк\p{L}*|[הו]?סנדל(?:ים|י)?|[הו]?כפכפ(?:ים|י)?|صنادل|صندل)(?=$|[^\p{L}\p{N}])|凉鞋|サンダル|샌들/iu);
   const isLoaferOrOxford = !isSandal && has(/(?:^|[^\p{L}\p{N}])(?:loafers?|oxfords?|derb(?:y|ies)|brogues?|moccasins?|dress\s*shoes?|[הו]?מוקסינ(?:ים)?|[הו]?אוקספורד|נעלי\s*אלגנט)(?=$|[^\p{L}\p{N}])/iu);
   const isSneaker = !isSandal && !isBoot && !isAnkleBoot && (
-    has(/(?:^|[^\p{L}\p{N}])(?:sneakers?|trainers?|running(?:\s*shoes?)?|tennis\s*shoes?|athletic(?:\s*shoes?)?|safety\s*shoes?|work\s*shoes?|walking\s*shoes?|skate\s*shoes?|baskets?|zapatillas?|кроссовк[иа]?|[הו]?סניקרס|נעלי\s*ספורט|נעלי\s*בטיחות|נעלי\s*עבודה|נעלי\s*הליכה)(?=$|[^\p{L}\p{N}])|运动鞋|スニーカー|스니커즈/iu) ||
+    has(/(?:^|[^\p{L}\p{N}])(?:sneakers?|trainers?|running(?:\s*shoes?)?|joggers?|jogging(?:\s*shoes?)?|tennis(?:\s*shoes?)?|athletic(?:\s*shoes?)?|sports?(?:\s*shoes?)?|cross[-\s]*trainers?|gym\s*shoes?|hiking\s*shoes?|trail\s*shoes?|trekking\s*shoes?|basketball\s*shoes?|safety\s*shoes?|work\s*shoes?|walking\s*shoes?|skate\s*shoes?|canvas\s*shoes?|plimsolls?|baskets?|zapatillas?|deportivas?|chaussures?\s*de\s*sport|laufschuhe?|sportschuhe?|turnschuhe?|кроссовк[иа]?|бегов\p{L}*|[הו]?סניקרס|נעלי\s*ספורט|נעלי\s*ריצה|נעלי\s*בטיחות|נעלי\s*עבודה|נעלי\s*הליכה|נעלי\s*טיולים|נעלי\s*שטח|נעלי\s*התעמלות|נעלי\s*אימון|נעלי\s*טניס)(?=$|[^\p{L}\p{N}])|运动鞋|スニーカー|스니커즈/iu) ||
     (!isLoaferOrOxford && (faSole === 'athletic' || faSole === 'lug_sole'))
   );
   const isPlatform = faSole === 'flatform' || (Number.isFinite(faPlatCm) && faPlatCm >= 2.2) || has(/(?:^|[^\p{L}\p{N}])(?:platforms?|flatforms?|creepers?|chunky|lug\s*soles?|[הו]?פלטפורמ(?:ה|ות)?|סוליה\s*עבה)(?=$|[^\p{L}\p{N}])|厚底|プラットフォーム|통굽/iu);
   const isFlatSoleAnatomy = faSole === 'flat_leather' || faSole === 'flatform' || faSole === 'contoured_cork' || faSole === 'athletic' || faSole === 'lug_sole';
+  const isFlatSandalArchetype = faSil === 'thong_flipflop' || faSil === 'slide_single' || faSil === 'slide_double' || faSil === 'sport_velcro' || faSil === 'fisherman';
+  const hasExplicitFlatWord = has(/(?:^|[^\p{L}\p{N}])(?:flats?|flat\s*sole|no\s*heel|zero\s*drop|barefoot|birkenstock|flip[-_\s]*flops?|slides?|espadrilles?|ballerina|ballet|שטוח(?:ה|ים|ות)?|ללא\s*עקב|בלי\s*עקב|כפכפ(?:ים|י)?|בלרינה)(?=$|[^\p{L}\p{N}])/iu);
   const hasExplicitRaisedHeelWord = has(/(?:^|[^\p{L}\p{N}])(?:heels?|heeled|high.?heel(?:ed|s)?|stilettos?|kittens?|wedges?|pumps?|courts?|talons?|tac[oó]n(?:es)?|tacc(?:o|hi)|abs[aä]tz(?:e)?|каблук\p{L}*|[הו]?עקב(?:ים)?|טריז|סטילטו|كعب)(?=$|[^\p{L}\p{N}])|高跟|ヒール|하이힐/iu);
+
+  const shouldFlattenHeelCm = (cm) =>
+    !hasExplicitRaisedHeelWord && (
+      ((isFlatSoleAnatomy || isSneaker || isPlatform || isFlatSandalArchetype || hasExplicitFlatWord) && cm <= 5.5) ||
+      (faSole !== 'stiletto' && faSole !== 'wedge' && faSole !== 'block_heel' && cm <= 3.5)
+    );
 
   let heelHeight = 0;
   if (fa?.heel_height_cm != null && Number.isFinite(faHeelCm) && faHeelCm >= 0) {
-    if (!((isFlatSoleAnatomy || isSneaker || isPlatform) && !hasExplicitRaisedHeelWord && faHeelCm <= 5.5)) {
+    if (!shouldFlattenHeelCm(faHeelCm)) {
       heelHeight = Math.min(0.15, faHeelCm / 100);
     }
   } else if (faSole === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:stilettos?|[הו]?סטילטו)(?=$|[^\p{L}\p{N}])/iu)) heelHeight = 0.10;
@@ -199,12 +207,14 @@ export function resolveFootwearSpec(garment) {
   // Flat platform sandals/shoes elevate the entire sole (soleThickness) without tilting the heel above the forefoot.
 
   if (Number.isFinite(explicitHeel) && explicitHeel > 0) {
-    if (!((isFlatSoleAnatomy || isSneaker || isPlatform) && !hasExplicitRaisedHeelWord && explicitHeel <= 5.5)) {
+    if (!shouldFlattenHeelCm(explicitHeel)) {
       heelHeight = Math.min(0.14, explicitHeel / 100);
     }
   }
-  // Only boots (normalized later for flat Chelsea/pull-on boots) carry a default modest heel; flat sneakers/oxfords stay flat.
-  if ((isEffectiveBoot || isAnkleBoot) && heelHeight === 0) heelHeight = 0.028;
+  // Only boots (normalized later for flat Chelsea/pull-on boots) carry a default modest heel; flat sneakers/oxfords/sandals stay flat.
+  if ((isEffectiveBoot || isAnkleBoot) && heelHeight === 0 && !hasExplicitFlatWord && !isFlatSoleAnatomy && !isPlatform) {
+    heelHeight = 0.028;
+  }
 
   const heelStyle = (faSole === 'stiletto' || has(/(?:^|[^\p{L}\p{N}])(?:stilettos?|[הו]?סטילטו|kitten)(?=$|[^\p{L}\p{N}])/iu)) ? 'stiletto'
     : (faSole === 'wedge' || has(/(?:^|[^\p{L}\p{N}])(?:wedges?|[הו]?טריז)(?=$|[^\p{L}\p{N}])/iu)) ? 'wedge'
@@ -248,8 +258,9 @@ export function resolveFootwearSpec(garment) {
     soleThickness = Math.min(0.08, Math.max(0.012, faPlatCm / 100));
   } else if (Number.isFinite(explicitPlatform) && explicitPlatform > 0) {
     soleThickness = Math.min(0.08, Math.max(0.012, explicitPlatform / 100));
-  } else if ((isFlatSoleAnatomy || isSneaker || isPlatform) && !hasExplicitRaisedHeelWord && Number.isFinite(faHeelCm) && faHeelCm > 0 && faHeelCm <= 5.5) {
-    soleThickness = Math.max(soleThickness, Math.min(0.055, faHeelCm / 100));
+  } else if (heelHeight === 0 && Number.isFinite(faHeelCm) && faHeelCm > 0 && faHeelCm <= 5.5 && (isFlatSoleAnatomy || isSneaker || isPlatform)) {
+    const cap = kind === 'sandal' ? 0.032 : 0.055;
+    soleThickness = Math.max(soleThickness, Math.min(cap, faHeelCm / 100));
   }
 
   const hasTongue = kind === 'sneaker' || kind === 'loafer' || kind === 'ankle_boot' || kind === 'boot';

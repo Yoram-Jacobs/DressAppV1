@@ -252,17 +252,20 @@ function sandalStrapUV(side, metrics, xNorm, z, layout, opts = {}) {
  */
 export function resolveSandalRecipe(spec = {}, layout = {}) {
   const fa = spec?.footwearAnatomy || spec?.footwear_anatomy || null;
-  const hasHeelHeight = Number(fa?.heel_height_cm) > 0
-    ? Number(fa.heel_height_cm) / 100
-    : clamp(spec?.heelHeight || 0, 0, 0.15);
+  const hasHeelHeight = Number.isFinite(spec?.heelHeight)
+    ? clamp(spec.heelHeight, 0, 0.15)
+    : (Number(fa?.heel_height_cm) > 0 ? Number(fa.heel_height_cm) / 100 : 0);
   const platformH = Number(fa?.platform_height_cm) > 0
     ? Number(fa.platform_height_cm) / 100
     : 0;
 
   let soleType = fa?.sole_type || null;
+  if (hasHeelHeight === 0 && (soleType === 'block_heel' || soleType === 'stiletto' || soleType === 'wedge')) {
+    soleType = spec?.isPlatform ? 'flatform' : 'flat_leather';
+  }
   if (!soleType) {
-    if (spec?.heelStyle === 'stiletto') soleType = 'stiletto';
-    else if (spec?.heelStyle === 'wedge') soleType = 'wedge';
+    if (hasHeelHeight > 0 && spec?.heelStyle === 'stiletto') soleType = 'stiletto';
+    else if (hasHeelHeight > 0 && spec?.heelStyle === 'wedge') soleType = 'wedge';
     else if (spec?.isPlatform) soleType = 'flatform';
     else if (hasHeelHeight >= 0.035) soleType = 'block_heel';
     else soleType = 'flat_leather';
