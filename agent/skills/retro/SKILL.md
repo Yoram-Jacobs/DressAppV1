@@ -1,4 +1,5 @@
 ---
+name: retro
 description: "Conduct a retrospective on a coding session."
 ---
 The user has asked for a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.

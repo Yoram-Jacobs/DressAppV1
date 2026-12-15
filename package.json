@@ -1,10 +1,18 @@
 {
   "name": "dressapp",
   "private": true,
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "nohoist": [
+      "**/nativewind",
+      "**/nativewind/**",
+      "**/react-native-css",
+      "**/react-native-css/**"
+    ]
+  },
   "devDependencies": {
     "babel-plugin-module-resolver": "^5.0.3",
     "media-typer": "0.3.0"
