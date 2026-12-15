@@ -9019,6 +9019,7 @@ export function createAnatomicalAccessoryGeometry(
   const uvs = [];
   const indices = [];
   const deformWeights = [];
+  let glassesFrontIdxCount = 0;
 
   const baseHeadY = isMale ? 1.70 : 1.62;
 
@@ -9350,6 +9351,83 @@ export function createAnatomicalAccessoryGeometry(
         indices.push(a, a + nxG + 1, a + 1, a + 1, a + nxG + 1, a + nxG + 2);
       }
     }
+    glassesFrontIdxCount = indices.length;
+
+    // 2. Sculpted 3D Temple Arms / Handles (Group 1): connect seamlessly into the outer frame
+    // hinges, clear the lateral temples, rest directly atop the superior ear crease, and curve
+    // cleanly behind the ears on both male and female GLBs.
+    const yHinge = yEye + frameH * 0.18;
+    const zOuter = zFront - zCurveDrop;
+    const templeStations = isMale
+      ? [
+          [frameW * 0.455, yHinge, zOuter + 0.004, 0.0030, 0.0014],
+          [frameW * 0.495, yHinge, zOuter - 0.003, 0.0033, 0.0015],
+          [0.0725, yHinge - 0.002, 0.080, 0.0029, 0.0014],
+          [0.0755, yHinge - 0.005, 0.045, 0.0025, 0.0013],
+          [0.0772, 1.671, 0.018, 0.0023, 0.0013], // superior ear crease (front)
+          [0.0778, 1.669, 0.002, 0.0022, 0.0013], // resting atop ear crest
+          [0.0762, 1.660, -0.010, 0.0024, 0.0014], // curving down behind ear helix
+          [0.0740, 1.646, -0.018, 0.0022, 0.0013], // behind-ear tip
+        ]
+      : [
+          [frameW * 0.455, yHinge, zOuter + 0.004, 0.0028, 0.0013],
+          [frameW * 0.495, yHinge, zOuter - 0.003, 0.0031, 0.0014],
+          [0.0695, yHinge - 0.001, 0.095, 0.0027, 0.0013],
+          [0.0725, yHinge - 0.001, 0.062, 0.0024, 0.0012],
+          [0.0742, 1.575, 0.038, 0.0022, 0.0012], // superior ear crease (front)
+          [0.0748, 1.574, 0.022, 0.0021, 0.0012], // resting atop ear crest
+          [0.0728, 1.564, 0.010, 0.0023, 0.0013], // curving down behind ear helix
+          [0.0698, 1.550, 0.000, 0.0021, 0.0012], // behind-ear tip
+        ];
+    const segN = 8;
+    for (const side of [-1, 1]) {
+      const armStart = verts.length / 3;
+      const nSt = templeStations.length;
+      for (let s = 0; s < nSt; s++) {
+        const [xAbs, py, pz, halfH, halfW] = templeStations[s];
+        const px = side * xAbs;
+        // Tangent along the temple spine in YZ plane to orient the cross-section cleanly around the ear bend
+        const sPrev = Math.max(0, s - 1);
+        const sNext = Math.min(nSt - 1, s + 1);
+        const dy = templeStations[sNext][1] - templeStations[sPrev][1];
+        const dz = templeStations[sNext][2] - templeStations[sPrev][2];
+        const tLen = Math.hypot(dy, dz) || 1;
+        // Up normal perpendicular to spine tangent in YZ plane (pointing generally +Y)
+        const nyUp = -dz / tLen;
+        const nzUp = dy / tLen;
+        for (let k = 0; k <= segN; k++) {
+          const ang = (k / segN) * Math.PI * 2;
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          // Slightly squared superellipse cross-section for realistic acetate/metal temples
+          const rx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.72) * halfW;
+          const ry = Math.sign(sa) * Math.pow(Math.abs(sa), 0.72) * halfH;
+          verts.push(px + rx, py + ry * nyUp, pz + ry * nzUp);
+          uvs.push(s / (nSt - 1), k / segN);
+          deformWeights.push(0.0);
+        }
+      }
+      const stride = segN + 1;
+      for (let s = 0; s < nSt - 1; s++) {
+        for (let k = 0; k < segN; k++) {
+          const a = armStart + s * stride + k;
+          const b = a + 1;
+          const c = a + stride;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+      // Close rear temple tip cap cleanly
+      const tipCenterIdx = verts.length / 3;
+      const tipSt = templeStations[nSt - 1];
+      verts.push(side * tipSt[0], tipSt[1], tipSt[2]);
+      uvs.push(1, 0.5);
+      deformWeights.push(0.0);
+      const lastRing = armStart + (nSt - 1) * stride;
+      for (let k = 0; k < segN; k++) {
+        indices.push(lastRing + k, tipCenterIdx, lastRing + k + 1);
+      }
+    }
   } else if (type === 'bag') {
     // 1. Rigid Bag_Body (`deformWeight = 0.0`) slim rounded tote/handbag near right hip (-X side)
     const cx = isMale ? -0.235 : -0.21;
@@ -9436,6 +9514,11 @@ export function createAnatomicalAccessoryGeometry(
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('deformWeight', new THREE.Float32BufferAttribute(deformWeights, 1));
   geo.setIndex(indices);
+  if (type === 'glasses' && glassesFrontIdxCount > 0 && indices.length > glassesFrontIdxCount) {
+    geo.clearGroups();
+    geo.addGroup(0, glassesFrontIdxCount, 0);
+    geo.addGroup(glassesFrontIdxCount, indices.length - glassesFrontIdxCount, 1);
+  }
   geo.computeVertexNormals();
   return geo;
 }
@@ -11029,6 +11112,23 @@ export function GarmentMeshCore({
         map: null,
       });
       return [strapMat, buckleHardwareMat];
+    }
+    if (rawSlot === 'glasses') {
+      const templeHex = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#CBD5E1'
+        ? dominantColor
+        : '#1f2329';
+      const templeMat = new THREE.MeshStandardMaterial({
+        ...baseProps,
+        side: THREE.DoubleSide,
+        transparent: false,
+        alphaTest: 0,
+        roughness: Math.min(0.42, pbrProps.roughness),
+        metalness: Math.max(0.14, pbrProps.metalness),
+        envMapIntensity: 1.25,
+        color: templeHex,
+        map: null,
+      });
+      return [frontMat, templeMat];
     }
     const resolvedBackMap = rawSlot === 'headwear' && ((isHijab && hijabTexture) || headwearAtlasTexture)
       ? ((isHijab && hijabTexture) || headwearAtlasTexture)

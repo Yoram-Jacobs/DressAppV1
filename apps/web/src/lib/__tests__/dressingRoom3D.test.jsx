@@ -634,18 +634,23 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect((beltGeo.boundingBox.min.y + beltGeo.boundingBox.max.y) / 2).toBeCloseTo(1.05, 2);
     expect(beltGeo.boundingBox.max.z - beltGeo.boundingBox.min.z).toBeGreaterThan(0.20);
 
-    // 4b. Glasses geometry aligns center Y strictly to measured GLB pupils (1.6705 M / 1.569 F) and clears nasal bridge Z
+    // 4b. Glasses geometry aligns front frame Y strictly to measured GLB pupils (1.6705 M / 1.569 F),
+    // clears nasal bridge Z, and includes sculpted Group 1 temple handles extending back onto the ears
     const maleGlassesGeo = createAnatomicalAccessoryGeometry('glasses', { isMale: true, aspect: 3.0 });
     maleGlassesGeo.computeBoundingBox();
-    expect((maleGlassesGeo.boundingBox.min.y + maleGlassesGeo.boundingBox.max.y) / 2).toBeCloseTo(1.6705, 3);
+    expect(maleGlassesGeo.groups.length).toBe(2);
+    expect(maleGlassesGeo.boundingBox.max.y).toBeCloseTo(1.6935, 3);
     expect(maleGlassesGeo.boundingBox.max.z).toBeGreaterThan(0.143);
-    expect(maleGlassesGeo.boundingBox.max.x - maleGlassesGeo.boundingBox.min.x).toBeCloseTo(0.138, 3);
+    expect(maleGlassesGeo.boundingBox.min.z).toBeLessThan(-0.012); // temples hook behind male ears
+    expect(maleGlassesGeo.boundingBox.max.x - maleGlassesGeo.boundingBox.min.x).toBeGreaterThan(0.145);
 
     const femaleGlassesGeo = createAnatomicalAccessoryGeometry('glasses', { isMale: false, aspect: 3.0 });
     femaleGlassesGeo.computeBoundingBox();
-    expect((femaleGlassesGeo.boundingBox.min.y + femaleGlassesGeo.boundingBox.max.y) / 2).toBeCloseTo(1.569, 3);
+    expect(femaleGlassesGeo.groups.length).toBe(2);
+    expect(femaleGlassesGeo.boundingBox.max.y).toBeCloseTo(1.591, 3);
     expect(femaleGlassesGeo.boundingBox.max.z).toBeGreaterThan(0.158);
-    expect(femaleGlassesGeo.boundingBox.max.x - femaleGlassesGeo.boundingBox.min.x).toBeCloseTo(0.132, 3);
+    expect(femaleGlassesGeo.boundingBox.min.z).toBeLessThan(0.005); // temples hook behind female ears
+    expect(femaleGlassesGeo.boundingBox.max.x - femaleGlassesGeo.boundingBox.min.x).toBeGreaterThan(0.140);
 
     // 5. 9-Layer Collision Protocol physical overlay order:
     // base_top (0.003) < bottom (0.007) < mid_layer (0.010) < belt (0.011) < outerwear (0.016) < outer_accessory (0.019)
