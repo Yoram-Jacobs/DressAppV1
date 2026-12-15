@@ -457,4 +457,23 @@ describe('outfitAesthetics client evaluator and UI conflict rendering', () => {
     render(<OutfitAestheticNotice evaluation={res} defaultExpanded={true} />);
     expect(screen.getByText(/wearing a wool sweater directly against the body might cause discomfort/i)).toBeInTheDocument();
   });
+
+  test('flags shorts and unlayered T-shirt in cool weather (including weather summary string)', () => {
+    const tee = { id: 't-cat', role: 'top', category: 'Base Layer', title: 'Yin-Yang Cat Graphic T-shirt', color: 'black' };
+    const shorts = { id: 'b-shorts', role: 'bottom', category: 'Bottom', title: "Men's Black Chino Shorts", color: 'black' };
+    const sneakers = { id: 's-run', role: 'shoes', category: 'Footwear', title: 'Grey Sneakers', color: 'grey' };
+
+    const resFromObj = evaluateOutfitAestheticsClient([tee, shorts, sneakers], {
+      weather: { temp_c: 13, condition: 'Clear' },
+    });
+    const weatherIssuesObj = resFromObj.issues.filter((i) => i.code === 'weather_thermal_mismatch');
+    expect(weatherIssuesObj.length).toBeGreaterThanOrEqual(2);
+    expect(weatherIssuesObj.some((i) => /shorts are unsuitable/i.test(i.message))).toBe(true);
+    expect(weatherIssuesObj.some((i) => /without outerwear/i.test(i.message))).toBe(true);
+
+    const resFromStr = evaluateOutfitAestheticsClient([tee, shorts, sneakers], {
+      weather: '11.75°C · Clear · Tel Aviv',
+    });
+    expect(resFromStr.issues.some((i) => i.code === 'weather_thermal_mismatch' && /shorts/i.test(i.message))).toBe(true);
+  });
 });

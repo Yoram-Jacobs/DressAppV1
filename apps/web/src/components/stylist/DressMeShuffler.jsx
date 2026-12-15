@@ -40,6 +40,7 @@ import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { useDailySuggestionsStore } from '@/lib/dailySuggestionsStore';
 import { useAuth } from '@/lib/auth';
+import { useLocation as useAppLocation } from '@/lib/location';
 import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
@@ -79,6 +80,7 @@ export function detectAccessoryRole(item) {
 export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfitChange, replaceSlotRef }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const appLocation = useAppLocation();
   const rawItems = useClosetItems({ prewarm: true });
   const items = (rawItems || []).filter(Boolean);
   const { calendarEvents: cachedCalendarEvents, prewarm: prewarmDaily } = useDailySuggestionsStore();
@@ -91,10 +93,12 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
   // Weather, Location, Calendar, Rationale
   const [coords] = useStoreState(shufflerUIStore, 'coords');
   const [weather, setWeather] = useStoreState(shufflerUIStore, 'weather');
+  const [weatherData, setWeatherData] = useStoreState(shufflerUIStore, 'weatherData');
   const [includeCalendar, setIncludeCalendar] = useStoreState(shufflerUIStore, 'includeCalendar');
   const [calendarEvents, setCalendarEvents] = useStoreState(shufflerUIStore, 'calendarEvents');
   const [calendarLoading, setCalendarLoading] = useStoreState(shufflerUIStore, 'calendarLoading');
   const [aiRationale, setAiRationale] = useStoreState(shufflerUIStore, 'aiRationale');
+  const [aiRationaleOutfitKey, setAiRationaleOutfitKey] = useStoreState(shufflerUIStore, 'aiRationaleOutfitKey');
 
   // Multi-Carousel Focus & Selection States
   const [outerwearFocusIdx, setOuterwearFocusIdx] = useStoreState(shufflerUIStore, 'outerwearFocusIdx');
@@ -129,6 +133,31 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
 
   const [isSpinning, setIsSpinning] = useStoreState(shufflerUIStore, 'isSpinning');
   const [saving, setSaving] = useStoreState(shufflerUIStore, 'saving');
+
+  // Hydrate live weather on mount so manual outfits are always evaluated against real local weather
+  useEffect(() => {
+    if (weatherData && typeof weatherData === 'object' && weatherData.temp_c != null) return;
+    const lat = appLocation?.coords?.lat ?? coords?.lat ?? user?.home_location?.lat ?? null;
+    const lng = appLocation?.coords?.lng ?? coords?.lng ?? user?.home_location?.lng ?? null;
+    if (lat == null || lng == null) return;
+    let cancelled = false;
+    api.getWeather({ lat, lng, lang: i18n.language || 'en' })
+      .then((res) => {
+        if (cancelled || !res || typeof res !== 'object') return;
+        const summaryParts = [
+          res.temp_c != null ? `${Math.round(Number(res.temp_c))}°C` : null,
+          res.description || res.condition || null,
+          res.city || null,
+        ].filter(Boolean);
+        const summary = summaryParts.join(' · ');
+        setWeatherData({ ...res, summary });
+        if (summary) setWeather(summary);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [appLocation?.coords?.lat, appLocation?.coords?.lng, coords?.lat, coords?.lng, user?.home_location?.lat, user?.home_location?.lng, weatherData, i18n.language, setWeatherData, setWeather]);
 
   // Switchable Calendar Events Sync
   useEffect(() => {
@@ -348,6 +377,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     handleStartScroll();
     setIsSpinning(true);
     setAiRationale('');
+    setAiRationaleOutfitKey('');
 
     let spinCount = 0;
     const spinTimer = setInterval(() => {
@@ -362,8 +392,8 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
 
     try {
       const payload = {
-        lat: coords?.lat ?? null,
-        lng: coords?.lng ?? null,
+        lat: appLocation?.coords?.lat ?? coords?.lat ?? user?.home_location?.lat ?? null,
+        lng: appLocation?.coords?.lng ?? coords?.lng ?? user?.home_location?.lng ?? null,
         dress_code: selectedStyle,
         tag: selectedTag || null,
         include_calendar: includeCalendar,
@@ -373,7 +403,23 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
       clearInterval(spinTimer);
 
       if (res.weather_summary) setWeather(res.weather_summary);
-      if (res.why) setAiRationale(res.why);
+      if (res.weather && typeof res.weather === 'object') {
+        setWeatherData({ ...res.weather, summary: res.weather_summary || res.weather.summary || '' });
+      }
+      if (res.why) {
+        const keyParts = [];
+        if (res.outerwear_id) keyParts.push(`outerwear:${res.outerwear_id}`);
+        if (res.full_body_id) {
+          keyParts.push(`dress:${res.full_body_id}`);
+        } else {
+          if (res.top_id) keyParts.push(`top:${res.top_id}`);
+          if (res.bottom_id) keyParts.push(`bottom:${res.bottom_id}`);
+        }
+        if (res.shoes_id) keyParts.push(`shoes:${res.shoes_id}`);
+        if (res.accessory_id) keyParts.push(`accessory:${res.accessory_id}`);
+        setAiRationale(res.why);
+        setAiRationaleOutfitKey(keyParts.join('|'));
+      }
 
       // Handle Full Body vs Separates
       if (res.full_body_id) {
@@ -518,16 +564,60 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     return map;
   }, [currentOutfitPieces]);
 
+  const effectiveWeather = useMemo(() => {
+    if (weatherData && typeof weatherData === 'object') return weatherData;
+    if (weather && typeof weather === 'object') return weather;
+    if (typeof weather === 'string' && weather.trim()) return { summary: weather.trim() };
+    return null;
+  }, [weatherData, weather]);
+
+  const currentOutfitKey = useMemo(() => {
+    return currentOutfitPieces
+      .map(({ item, roleKey }) => {
+        const normSlot = ['outerwear', 'dress', 'top', 'bottom', 'shoes'].includes(roleKey) ? roleKey : 'accessory';
+        return `${normSlot}:${item?.id || ''}`;
+      })
+      .join('|');
+  }, [currentOutfitPieces]);
+
   // Real-time Aesthetic, Fit-Layering & Context Evaluation
   const aestheticEval = useMemo(() => {
     const pieceList = currentOutfitPieces.map(({ item, role }) => ({ ...item, role }));
     return evaluateOutfitAestheticsClient(pieceList, {
       userProfile: user || {},
-      weather: weather || null,
+      weather: effectiveWeather,
       occasion: selectedStyle === 'all' ? 'daily' : selectedStyle,
       closetItems: items,
     });
-  }, [currentOutfitPieces, user, weather, selectedStyle, items]);
+  }, [currentOutfitPieces, user, effectiveWeather, selectedStyle, items]);
+
+  const isAiRationaleFresh = Boolean(aiRationale && aiRationaleOutfitKey && aiRationaleOutfitKey === currentOutfitKey);
+
+  // Live Stylist's Advice: advises against weather/layering/comfort conflicts for the CURRENT outfit;
+  // only shows Auto's aiRationale when it matches the currently selected pieces.
+  const stylistAdvice = useMemo(() => {
+    const evalIssues = Array.isArray(aestheticEval?.issues) ? aestheticEval.issues : [];
+    const weatherIssues = evalIssues.filter((i) => i.code === 'weather_thermal_mismatch');
+    if (weatherIssues.length > 0) {
+      const summary = weatherIssues.map((i) => i.message).filter(Boolean).join(' ');
+      const actions = [...new Set(weatherIssues.map((i) => i.action).filter(Boolean))].join(' ');
+      return {
+        isWarning: true,
+        text: [summary, actions].filter(Boolean).join(' '),
+      };
+    }
+    if (evalIssues.length > 0) {
+      const top = evalIssues[0];
+      return {
+        isWarning: true,
+        text: [top.message, top.action].filter(Boolean).join(' '),
+      };
+    }
+    if (isAiRationaleFresh) {
+      return { isWarning: false, text: aiRationale };
+    }
+    return null;
+  }, [aestheticEval, isAiRationaleFresh, aiRationale]);
 
   const handleReplaceSlotItem = (targetRole, replacementItem) => {
     const targetId = replacementItem?.id || replacementItem?.closet_item_id;
@@ -570,9 +660,9 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     const name = currentOutfitPieces.length > 0
       ? generateDescriptiveOutfitTitle(rawItemsList, t)
       : '';
-    const description = aiRationale || (currentOutfitPieces.length > 0
+    const description = currentOutfitPieces.length > 0
       ? generateDescriptiveOutfitDescription(rawItemsList, t)
-      : '');
+      : '';
     const garments = currentOutfitPieces.map(({ item, role, roleKey }) => ({
       closet_item_id: item.id,
       id: item.id,
@@ -592,7 +682,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
       garments,
       items: garments,
       outfitItems: avatarPiecesMap,
-      weather: weather || null,
+      weather: effectiveWeather || null,
       occasion: selectedStyle === 'all' ? 'daily' : selectedStyle,
       prompt: selectedStyle === 'all' ? 'daily' : selectedStyle,
       aesthetic_evaluation: aestheticEval || null,
@@ -600,7 +690,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
         date: new Date().toISOString().split('T')[0],
       },
     };
-  }, [currentOutfitPieces, avatarPiecesMap, aiRationale, weather, selectedStyle, aestheticEval, t]);
+  }, [currentOutfitPieces, avatarPiecesMap, effectiveWeather, selectedStyle, aestheticEval, t]);
 
   useEffect(() => {
     if (typeof onOutfitChange === 'function') {
@@ -1167,14 +1257,25 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
             )}
           </div>
 
-          {aiRationale && (
-            <div className="p-[16px_18px] rounded-2xl border border-accent/20 bg-accent/5 text-start mt-4">
-              <span className="text-[13px] font-bold text-accent flex items-center gap-1.5 mb-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-accent shrink-0" />
+          {stylistAdvice?.text && (
+            <div
+              className={`p-[16px_18px] rounded-2xl border text-start mt-4 ${
+                stylistAdvice.isWarning
+                  ? 'border-amber-300 bg-amber-50/80 dark:border-amber-700 dark:bg-amber-950/50'
+                  : 'border-accent/20 bg-accent/5'
+              }`}
+              data-testid="shuffler-stylist-advice"
+            >
+              <span
+                className={`text-[13px] font-bold flex items-center gap-1.5 mb-1.5 ${
+                  stylistAdvice.isWarning ? 'text-amber-800 dark:text-amber-200' : 'text-accent'
+                }`}
+              >
+                <Sparkles className={`h-3.5 w-3.5 shrink-0 ${stylistAdvice.isWarning ? 'text-amber-600 dark:text-amber-300' : 'text-accent'}`} />
                 {t('stylist.aiRationale', { defaultValue: "Stylist's Advice" })}
               </span>
               <p className="text-[13.5px] text-foreground font-medium leading-[1.65]">
-                {aiRationale}
+                {stylistAdvice.text}
               </p>
             </div>
           )}

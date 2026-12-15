@@ -908,21 +908,60 @@ export function evaluateOutfitAestheticsClient(itemsOrSlots, options = {}) {
     score -= 20;
   }
 
-  if (weather && typeof weather === 'object') {
-    const temp = Number(weather.temp_c ?? weather.temperature_c ?? weather.temp ?? 20);
-    const cond = String(weather.condition || weather.summary || '').toLowerCase();
+  const parsedWeather = (() => {
+    if (!weather) return null;
+    if (typeof weather === 'object') {
+      const rawTemp = weather.temp_c ?? weather.temperature_c ?? weather.temp;
+      const cond = String(weather.condition || weather.description || weather.summary || '').toLowerCase();
+      let temp = rawTemp !== undefined && rawTemp !== null && rawTemp !== '' ? Number(rawTemp) : NaN;
+      if (!Number.isFinite(temp) && cond) {
+        const m = cond.match(/(-?\d+(?:\.\d+)?)\s*°?\s*c\b/i);
+        if (m) temp = Number(m[1]);
+      }
+      return { temp, cond };
+    }
+    if (typeof weather === 'string') {
+      const cond = weather.toLowerCase();
+      const m = cond.match(/(-?\d+(?:\.\d+)?)\s*°?\s*c\b/i);
+      const temp = m ? Number(m[1]) : NaN;
+      return Number.isFinite(temp) || cond ? { temp, cond } : null;
+    }
+    return null;
+  })();
+
+  if (parsedWeather) {
+    const { temp, cond } = parsedWeather;
     const isCold = Number.isFinite(temp) && temp <= 12;
+    const isCool = Number.isFinite(temp) && temp <= 17.5;
     const isHot = Number.isFinite(temp) && temp >= 28;
     const isRainy = ['rain', 'drizzle', 'shower', 'storm', 'wet', 'גשם'].some((w) => cond.includes(w));
 
-    if (isCold && outerCandidates.length === 0) {
+    const SHORTS_TERMS = ['shorts', 'short', 'bermuda', 'capri', 'capris', 'שורטס', 'מכנסיים קצרים', 'מכנס קצר', 'ברמודה', 'شورت'];
+    const shortsBottom = bottomsList.find((b) => hasAny(getItemText(b), SHORTS_TERMS));
+    if (isCool && shortsBottom) {
+      issues.push({
+        code: 'weather_thermal_mismatch',
+        severity: 'high',
+        rule_id: 'rule_weather_transitional_layering',
+        title: 'Shorts Too Cold for Weather',
+        message: `Shorts are unsuitable for ${Math.round(temp)}°C weather and leave your legs exposed to the cold.`,
+        action: 'Replace shorts with full-length trousers or jeans.',
+        affected_roles: ['bottom'],
+        affected_item_ids: [getItemId(shortsBottom)].filter(Boolean),
+        suggested_replacement_criteria: { role: 'bottom' },
+      });
+      score -= 22;
+    }
+
+    const hasWarmTop = tops.some((t) => hasAny(getItemText(t), ['sweater', 'pullover', 'jumper', 'hoodie', 'sweatshirt', 'fleece', 'thermal', 'knit', 'wool', 'סוודר', 'קפוצ\'ון', 'סווטשירט', 'פליז']));
+    if ((isCold || (isCool && !hasWarmTop)) && outerCandidates.length === 0) {
       issues.push({
         code: 'weather_thermal_mismatch',
         severity: 'high',
         rule_id: 'rule_thermal_cold_layering',
-        title: 'Insufficient Thermal Layering for Cold Weather',
-        message: `Current weather (${Math.round(temp)}°C) calls for warm mid or outer layering.`,
-        action: 'Add a structured coat, jacket, blazer, or knit mid layer.',
+        title: isCold ? 'Insufficient Thermal Layering for Cold Weather' : 'Insufficient Thermal Layering for Cool Weather',
+        message: `Current weather (${Math.round(temp)}°C) is too cool for an unlayered outfit without outerwear.`,
+        action: 'Add a structured coat, jacket, blazer, or warm knit mid layer.',
         affected_roles: ['outerwear'],
         affected_item_ids: [],
         suggested_replacement_criteria: { role: 'outerwear' },
