@@ -9009,6 +9009,7 @@ export function createAnatomicalAccessoryGeometry(
     hasCollaredTop = false,
     collarOpen = false,
     garmentText = '',
+    aspect = 1.0,
     beltSpec = null,
     beltLayout = null,
   } = {}
@@ -9319,18 +9320,25 @@ export function createAnatomicalAccessoryGeometry(
       }
     }
   } else if (type === 'glasses') {
-    // Rigid Anchor Transformation: positioned forward of nose bridge and eyes so temples don't clip into cheeks
-    const yEye = isMale ? 1.628 : 1.568;
-    const headShiftZ = isMale ? MALE_HEAD_POSTURE_SHIFT_Z : 0;
-    const nxG = 12;
-    const nyG = 2;
+    // Align center of glasses directly to measured pupil/eyelash height (`1.6705 m` M / `1.569 m` F)
+    // matching the 2D outfit view, with proportional frame bounds and nose-bridge clearance.
+    const yEye = isMale ? 1.6705 : 1.569;
+    const frameW = isMale ? 0.138 : 0.132;
+    const clampedAspect = Number.isFinite(aspect) && aspect > 0.4
+      ? Math.max(2.1, Math.min(3.6, aspect))
+      : 3.0;
+    const frameH = Math.max(0.038, Math.min(0.056, frameW / clampedAspect));
+    const zFront = isMale ? 0.145 : 0.160;
+    const zCurveDrop = 0.029;
+    const nxG = 16;
+    const nyG = 4;
     for (let i = 0; i <= nyG; i++) {
       const v = i / nyG;
-      const y = yEye + 0.022 - v * 0.044;
+      const y = yEye + frameH * 0.50 - v * frameH;
       for (let j = 0; j <= nxG; j++) {
         const u = j / nxG;
-        const x = (u - 0.5) * 0.142;
-        const curveZ = 0.154 + headShiftZ - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * 0.024;
+        const x = (u - 0.5) * frameW;
+        const curveZ = zFront - Math.pow(Math.abs(u - 0.5) * 2, 1.8) * zCurveDrop;
         verts.push(x, y, curveZ);
         uvs.push(u, 1 - v);
         deformWeights.push(0.0);
@@ -10715,6 +10723,7 @@ export function GarmentMeshCore({
       hasCollaredTop,
       collarOpen: collarMode === 'open',
       garmentText,
+      aspect,
       beltSpec,
       beltLayout,
     });

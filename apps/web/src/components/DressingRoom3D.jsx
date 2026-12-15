@@ -270,7 +270,7 @@ export const GARMENT_CAMERA_TARGETS = {
   watch: { target: [0.39, 1.00, 0.02], pos: [0.48, 1.06, 0.62] },
   headwear: { target: [0, 1.66, 0], pos: [0, 1.70, 0.95] },
   hijab: { target: [0, 1.435, 0], pos: [0, 1.485, 1.24] },
-  glasses: { target: [0, 1.58, 0], pos: [0, 1.60, 0.85] },
+  glasses: { target: [0, 1.62, 0], pos: [0, 1.64, 0.85] },
   gloves: { target: [0, 0.89, 0.02], pos: [0, 0.93, 0.68] },
   bag: { target: [-0.24, 0.82, 0.04], pos: [-0.30, 0.88, 1.20] },
   accessory: { target: [0, 1.15, 0], pos: [0, 1.20, 1.25] },
