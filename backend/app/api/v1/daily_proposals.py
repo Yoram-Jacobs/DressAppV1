@@ -347,7 +347,10 @@ async def _generate_and_save_daily_proposal(
         )
 
     # Gather items already used in recent proposals (up to 14 days back) to enforce genuine multi-day rotation
-    from app.services.stylist_scheduler_brain import get_recent_wardrobe_history
+    from app.services.stylist_scheduler_brain import (
+        compute_item_rotation_penalties,
+        get_recent_wardrobe_history,
+    )
     recent_item_weights, recent_items_summary = await get_recent_wardrobe_history(
         user["id"], target_date_str=date_str, lookback_days=14
     )
@@ -585,67 +588,12 @@ async def _generate_and_save_daily_proposal(
         # Sort each bucket: heavily penalize recent items, prioritize unworn/fewer wears, matching custom style tag, with date-salted jitter
         def _fallback_sort_key(item: dict) -> tuple:
             iid = str(item.get("id") or "")
-            days_ago = recent_item_weights.get(iid)
-            recent_penalty = 0
-            if days_ago is not None:
-                if days_ago <= 0:
-                    recent_penalty = 1000
-                elif days_ago == 1:
-                    recent_penalty = 600
-                elif days_ago == 2:
-                    recent_penalty = 400
-                elif days_ago == 3:
-                    recent_penalty = 250
-                elif days_ago <= 7:
-                    recent_penalty = max(80, 180 - days_ago * 15)
-                elif days_ago <= 14:
-                    recent_penalty = 50
-                else:
-                    recent_penalty = 20
-            elif iid in past_item_ids:
-                recent_penalty = 600
-
-            last_worn = str(item.get("last_worn_at") or "")
-            if last_worn:
-                try:
-                    lw_date = datetime.strptime(last_worn[:10], "%Y-%m-%d").date()
-                    tgt_date = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").date()
-                    diff_days = (tgt_date - lw_date).days
-                    if diff_days <= 0:
-                        recent_penalty = max(recent_penalty, 1000)
-                    elif diff_days == 1:
-                        recent_penalty = max(recent_penalty, 600)
-                    elif diff_days == 2:
-                        recent_penalty = max(recent_penalty, 400)
-                    elif diff_days == 3:
-                        recent_penalty = max(recent_penalty, 250)
-                    elif diff_days <= 7:
-                        recent_penalty = max(recent_penalty, 100)
-                    elif diff_days <= 14:
-                        recent_penalty = max(recent_penalty, 40)
-                except Exception:
-                    pass
-
-            last_suggested = str(item.get("last_suggested_at") or "")
-            if last_suggested:
-                try:
-                    ls_date = datetime.strptime(last_suggested[:10], "%Y-%m-%d").date()
-                    tgt_date = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").date()
-                    diff_days = (tgt_date - ls_date).days
-                    if diff_days <= 0:
-                        recent_penalty = max(recent_penalty, 800)
-                    elif diff_days == 1:
-                        recent_penalty = max(recent_penalty, 450)
-                    elif diff_days == 2:
-                        recent_penalty = max(recent_penalty, 250)
-                    elif diff_days <= 7:
-                        recent_penalty = max(recent_penalty, 80)
-                except Exception:
-                    pass
-
-            wear_count = item.get("wear_count") or 0
-            wear_penalty = min(wear_count * 20, 200)
-            unworn_bonus = -50 if (wear_count == 0 and not last_worn) else 0
+            recent_penalty, net_wear_penalty = compute_item_rotation_penalties(
+                item,
+                recent_item_weights,
+                date_str,
+                past_item_ids=past_item_ids,
+            )
 
             sched_ctx = user.get("scheduler_settings") or {}
             style_score = calculate_garment_style_score(
@@ -675,7 +623,7 @@ async def _generate_and_save_daily_proposal(
 
             date_seed = f"{date_str}_{iid}"
             jitter = (abs(hash(date_seed)) % 1000) / 1000.0
-            return (thermal_penalty, recent_penalty, wear_penalty + unworn_bonus, -thermal_fit_bonus, -normalized_style, jitter)
+            return (thermal_penalty, recent_penalty, net_wear_penalty, -thermal_fit_bonus, -normalized_style, jitter)
 
         tops.sort(key=_fallback_sort_key)
         bottoms.sort(key=_fallback_sort_key)
@@ -728,7 +676,7 @@ async def _generate_and_save_daily_proposal(
 
         best_combo: list[dict] | None = None
         best_eval: dict[str, Any] | None = None
-        best_rank: tuple[int, int, float, int] = (-1, -9999, -9999.0, 0)
+        best_rank: tuple = (-1,)
 
         for combo in candidate_combos:
             if user_description and violates_description_pairing(combo, user_description):
@@ -740,17 +688,33 @@ async def _generate_and_save_daily_proposal(
                 location=location_str,
                 occasion=effective_occasion,
             )
-            # Soft penalty for recently worn items so clean fresh combinations win ties
-            rec_pen = sum(
-                10 if str(it.get("id") or "") in past_item_ids else 0
-                for it in combo
+            rec_hits = sum(1 for it in combo if str(it.get("id") or "") in past_item_ids)
+            total_wears = sum(max(0, int(it.get("wear_count") or 0)) for it in combo)
+            unworn_count = sum(
+                1 for it in combo
+                if max(0, int(it.get("wear_count") or 0)) == 0 and not it.get("last_worn_at")
             )
-            combo_rank = (
-                1 if c_eval["is_aesthetic_pass"] else 0,
-                c_eval["harmony_score"] - rec_pen,
-                -len(c_eval["issues"]) * 1.0,
-                1 if len(combo) >= 3 else 0,
-            )
+            is_pass = 1 if c_eval["is_aesthetic_pass"] else 0
+            if is_pass:
+                combo_rank = (
+                    1,
+                    -rec_hits,
+                    unworn_count,
+                    -total_wears,
+                    c_eval["harmony_score"],
+                    -len(c_eval["issues"]),
+                    1 if len(combo) >= 3 else 0,
+                )
+            else:
+                combo_rank = (
+                    0,
+                    c_eval["harmony_score"] - rec_hits * 15 - min(total_wears * 4, 80),
+                    unworn_count,
+                    -total_wears,
+                    -len(c_eval["issues"]),
+                    1 if len(combo) >= 3 else 0,
+                    0,
+                )
             if combo_rank > best_rank:
                 best_rank = combo_rank
                 best_combo = combo

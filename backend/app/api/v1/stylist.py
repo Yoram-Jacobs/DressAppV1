@@ -225,7 +225,10 @@ async def stylist_endpoint(
                 if cid:
                     recent_item_ids.add(str(cid))
 
-    from app.services.stylist_scheduler_brain import get_rotation_prioritized_closet
+    from app.services.stylist_scheduler_brain import (
+        get_recent_wardrobe_history,
+        get_rotation_prioritized_closet,
+    )
     from app.services.stylist_qa_engine import is_text_only_stylist_query
     user_gender = user.get("sex") or user.get("gender")
     all_user_closet = await closet_summary_for(user["id"], limit=500)
@@ -241,12 +244,19 @@ async def stylist_endpoint(
         # Provide the complete wardrobe inventory when the user asks to explore/audit/compare their closet
         closet = all_user_closet
     else:
+        try:
+            recent_item_weights, _ = await get_recent_wardrobe_history(user["id"], lookback_days=14)
+        except Exception:
+            recent_item_weights = {}
+        for rid in recent_item_ids:
+            recent_item_weights.setdefault(rid, 0)
         prioritized_closet = await get_rotation_prioritized_closet(
             user["id"],
-            limit=30,
+            limit=40,
             style_dress_for=text,
             user_gender=user_gender,
             recent_item_ids=recent_item_ids,
+            recent_item_weights=recent_item_weights,
         )
         closet = prioritized_closet if prioritized_closet else all_user_closet
 

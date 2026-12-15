@@ -186,6 +186,7 @@ def _generate_fallback_advice(
         matches_season_func,
         item_has_any_tag,
         calculate_garment_style_score,
+        compute_item_rotation_penalties,
         violates_description_pairing,
         _description_mandates_short_sleeve,
         _build_hydrated_item,
@@ -304,66 +305,13 @@ def _generate_fallback_advice(
             )
             score += t_bonus - t_pen
 
-        cid = str(it.get("id") or "")
-        days_ago = (recent_item_weights or {}).get(cid)
-        if days_ago is not None:
-            if days_ago <= 0:
-                score -= 1000
-            elif days_ago == 1:
-                score -= 600
-            elif days_ago == 2:
-                score -= 400
-            elif days_ago == 3:
-                score -= 250
-            elif days_ago <= 7:
-                score -= max(80, 180 - days_ago * 15)
-            elif days_ago <= 14:
-                score -= 50
-            else:
-                score -= 20
-        elif exclude_item_ids and cid in exclude_item_ids:
-            score -= 600
-
-        last_worn = str(it.get("last_worn_at") or "")
-        if last_worn and target_date_str:
-            try:
-                lw_date = datetime.strptime(last_worn[:10], "%Y-%m-%d").date()
-                tgt_date = datetime.strptime(str(target_date_str)[:10], "%Y-%m-%d").date()
-                diff_days = (tgt_date - lw_date).days
-                if diff_days <= 0:
-                    score -= 1000
-                elif diff_days == 1:
-                    score -= 600
-                elif diff_days == 2:
-                    score -= 400
-                elif diff_days <= 7:
-                    score -= 100
-                elif diff_days <= 14:
-                    score -= 40
-            except Exception:
-                pass
-
-        last_suggested = str(it.get("last_suggested_at") or "")
-        if last_suggested and target_date_str:
-            try:
-                ls_date = datetime.strptime(last_suggested[:10], "%Y-%m-%d").date()
-                tgt_date = datetime.strptime(str(target_date_str)[:10], "%Y-%m-%d").date()
-                diff_days = (tgt_date - ls_date).days
-                if diff_days <= 0:
-                    score -= 800
-                elif diff_days == 1:
-                    score -= 450
-                elif diff_days == 2:
-                    score -= 250
-                elif diff_days <= 7:
-                    score -= 80
-            except Exception:
-                pass
-
-        wear_count = it.get("wear_count") or 0
-        score -= min(wear_count * 20, 200)
-        if wear_count == 0 and not it.get("last_worn_at"):
-            score += 50  # Unworn bonus: pulls fresh items to the front
+        recent_penalty, net_wear_penalty = compute_item_rotation_penalties(
+            it,
+            recent_item_weights,
+            target_date_str,
+            past_item_ids={str(eid) for eid in (exclude_item_ids or [])} if exclude_item_ids else None,
+        )
+        score -= recent_penalty + net_wear_penalty
         return score
 
     # Sort each bucket: primary by score descending, tie-broken by date-salted rotation hash

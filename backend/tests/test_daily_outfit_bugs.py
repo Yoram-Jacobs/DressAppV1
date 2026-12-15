@@ -231,3 +231,102 @@ async def test_generate_scheduled_proposals_passes_rotation_metadata_to_llm():
         prompt_text = call_kwargs.get("user_text", "")
         assert "STRICT WARDROBE ROTATION & DIVERSITY" in prompt_text
         assert "high (unworn)" in prompt_text
+
+
+@pytest.mark.anyio
+async def test_compact_closet_summary_and_prompt_preserve_rotation_signals():
+    """Gemini prompt context must preserve wear_count, last_worn, and rotation_priority (never strip them)."""
+    import json as _json
+    from app.services.gemini_stylist import _compact_closet_summary, prepare_stylist_prompt
+
+    items = [
+        {"id": "unworn_1", "title": "Green Olive Shirt", "category": "Top", "wear_count": 0, "last_worn_at": None},
+        {"id": "overworn_1", "title": "Black Staple Tee", "category": "Top", "wear_count": 14, "last_worn_at": "2026-10-01"},
+    ]
+    compact = _compact_closet_summary(items)
+    by_id = {c["id"]: c for c in compact}
+    assert by_id["unworn_1"]["wear_count"] == 0
+    assert by_id["unworn_1"]["last_worn"] == "never"
+    assert by_id["unworn_1"]["rotation_priority"] == "high (unworn)"
+    assert by_id["overworn_1"]["wear_count"] == 14
+    assert by_id["overworn_1"]["last_worn"] == "2026-10-01"
+    assert by_id["overworn_1"]["rotation_priority"] == "low (frequently worn)"
+
+    _, prompt_text = await prepare_stylist_prompt(
+        user_text="Suggest a casual work look",
+        closet_summary=items,
+        user_profile={"preferred_language": "en", "sex": "male"},
+    )
+    ctx_json = prompt_text.split("CONTEXT:\n", 1)[1].split("\n\nReturn the JSON", 1)[0]
+    payload = _json.loads(ctx_json)
+    summary_by_id = {it["id"]: it for it in payload["closet_summary"]}
+    assert summary_by_id["unworn_1"]["wear_count"] == 0
+    assert summary_by_id["unworn_1"]["rotation_priority"] == "high (unworn)"
+    assert summary_by_id["overworn_1"]["wear_count"] == 14
+    assert summary_by_id["overworn_1"]["rotation_priority"] == "low (frequently worn)"
+
+
+@pytest.mark.anyio
+async def test_rotation_penalties_scale_past_ten_wears_and_stylist_summary_keeps_wear_fields():
+    """Items worn 12 times must beat items worn 25 times (uncapped penalty), and closet_summary_for preserves wear_count."""
+    from app.services.stylist_memory import closet_summary_for
+    from app.services.stylist_scheduler_brain import compute_item_rotation_penalties
+
+    item_0 = {"id": "t0", "wear_count": 0, "last_worn_at": None}
+    item_12 = {"id": "t12", "wear_count": 12, "last_worn_at": "2026-09-01"}
+    item_25 = {"id": "t25", "wear_count": 25, "last_worn_at": "2026-09-01"}
+    p0 = compute_item_rotation_penalties(item_0, {}, "2026-12-15")
+    p12 = compute_item_rotation_penalties(item_12, {}, "2026-12-15")
+    p25 = compute_item_rotation_penalties(item_25, {}, "2026-12-15")
+    assert p0 < p12 < p25
+
+    mock_db = MagicMock()
+    mock_rows = [{
+        "id": "c_1",
+        "title": "Work Polo",
+        "category": "Top",
+        "dress_code": "casual",
+        "wear_count": 7,
+        "last_worn_at": "2026-12-01",
+        "last_suggested_at": "2026-12-10",
+    }]
+    empty_cur = MagicMock()
+    empty_cur.__aiter__ = lambda self: iter([])
+    with patch("app.services.stylist_memory.get_db", return_value=mock_db), \
+         patch("app.services.stylist_memory.repos.find_many", new_callable=AsyncMock, return_value=mock_rows):
+        summary = await closet_summary_for("u1", limit=50)
+        assert summary[0]["wear_count"] == 7
+        assert summary[0]["last_worn_at"] == "2026-12-01"
+        assert summary[0]["last_suggested_at"] == "2026-12-10"
+        assert summary[0]["dress_code"] == "casual"
+
+
+def test_repair_aesthetics_and_layer_picker_prefer_unworn_over_ten_wear_staples():
+    """Aesthetic repair & complementary layer picker must choose unworn passing pieces ahead of 12-wear staples."""
+    from app.services.outfit_aesthetics import repair_outfit_aesthetics
+    from app.services.thermal_comfort import pick_complementary_layer, requires_thermal_layering
+
+    hoodie_bad = {"id": "ow-tight", "role": "outerwear", "title": "Fitted Navy Blazer", "category": "Outerwear", "fit": "fitted", "color": "navy", "wear_count": 3}
+    top_loose = {"id": "top-loose", "role": "top", "title": "Oversized Fleece Hoodie", "category": "Top", "fit": "oversized", "color": "grey", "wear_count": 0}
+    shirt_worn12 = {"id": "top-12", "title": "Fitted White Oxford Shirt", "category": "Top", "fit": "fitted", "color": "white", "wear_count": 12, "last_worn_at": "2026-10-10"}
+    shirt_unworn = {"id": "top-0", "title": "Fitted Cream Oxford Shirt", "category": "Top", "fit": "fitted", "color": "cream", "wear_count": 0, "last_worn_at": None}
+    chinos = {"id": "bot-1", "role": "bottom", "title": "Khaki Chinos", "category": "Bottom", "fit": "fitted", "color": "khaki", "wear_count": 1}
+    boots = {"id": "sh-1", "role": "shoes", "title": "Brown Loafers", "category": "Shoes", "color": "brown", "wear_count": 1}
+
+    repaired, rep_eval = repair_outfit_aesthetics(
+        [top_loose, hoodie_bad, chinos, boots],
+        [top_loose, shirt_worn12, shirt_unworn, hoodie_bad, chinos, boots],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 16, "condition": "Clear"},
+        occasion="work",
+    )
+    assert rep_eval["is_aesthetic_pass"] is True
+    assert any(it.get("id") == "top-0" for it in repaired)
+    assert not any(it.get("id") == "top-12" for it in repaired)
+
+    _, assess = requires_thermal_layering({"temp_c": 11.0, "condition": "Rain"}, month=1)
+    worn_shell = {"id": "coat-12", "title": "Waterproof Shell Jacket", "category": "Outerwear", "fit": "regular", "wear_count": 12}
+    unworn_shell = {"id": "coat-0", "title": "Raincoat Parka", "category": "Outerwear", "fit": "regular", "wear_count": 0}
+    mid = {"id": "mid-1", "title": "Fleece Hoodie", "category": "Outerwear", "wear_count": 0}
+    picked = pick_complementary_layer([mid], shirt_unworn, [worn_shell, unworn_shell], assess, is_rain=True)
+    assert picked is not None and picked["id"] == "coat-0"

@@ -934,6 +934,102 @@ def _item_has_any_tag(item: dict, target_tags: list[str]) -> bool:
 item_has_any_tag = _item_has_any_tag
 
 
+def rotation_priority_label(item: dict[str, Any]) -> str:
+    """Return human/LLM-readable wardrobe rotation tier from wear count and history."""
+    wear_count = max(0, int(item.get("wear_count") or 0))
+    last_worn = item.get("last_worn") or item.get("last_worn_at")
+    if wear_count == 0 and not last_worn:
+        return "high (unworn)"
+    if wear_count <= 2:
+        return "medium"
+    return "low (frequently worn)"
+
+
+def compute_item_rotation_penalties(
+    item: dict[str, Any],
+    recent_item_weights: dict[str, int] | None = None,
+    ref_date: Any = None,
+    *,
+    past_item_ids: set[str] | None = None,
+) -> tuple[int, int]:
+    """Return `(recent_penalty, net_wear_penalty)` so unworn/least-worn items stay prioritized."""
+    cid = str(item.get("id") or item.get("closet_item_id") or item.get("_id") or "")
+    if ref_date is None:
+        ref_date_obj = datetime.now(timezone.utc).date()
+    elif isinstance(ref_date, datetime):
+        ref_date_obj = ref_date.date()
+    elif isinstance(ref_date, str):
+        try:
+            ref_date_obj = datetime.strptime(ref_date[:10], "%Y-%m-%d").date()
+        except Exception:
+            ref_date_obj = datetime.now(timezone.utc).date()
+    else:
+        ref_date_obj = ref_date
+
+    days_ago = (recent_item_weights or {}).get(cid)
+    recent_penalty = 0
+    if days_ago is not None:
+        if days_ago <= 0:
+            recent_penalty = 1000
+        elif days_ago == 1:
+            recent_penalty = 600
+        elif days_ago == 2:
+            recent_penalty = 400
+        elif days_ago == 3:
+            recent_penalty = 250
+        elif days_ago <= 7:
+            recent_penalty = max(80, 180 - days_ago * 15)
+        elif days_ago <= 14:
+            recent_penalty = 50
+        else:
+            recent_penalty = 20
+    elif past_item_ids and cid in past_item_ids:
+        recent_penalty = 600
+
+    last_worn = str(item.get("last_worn_at") or "")
+    if last_worn:
+        try:
+            lw_date = datetime.strptime(last_worn[:10], "%Y-%m-%d").date()
+            diff_days = (ref_date_obj - lw_date).days
+            if diff_days <= 0:
+                recent_penalty = max(recent_penalty, 1000)
+            elif diff_days == 1:
+                recent_penalty = max(recent_penalty, 600)
+            elif diff_days == 2:
+                recent_penalty = max(recent_penalty, 400)
+            elif diff_days <= 3:
+                recent_penalty = max(recent_penalty, 250)
+            elif diff_days <= 7:
+                recent_penalty = max(recent_penalty, 100)
+            elif diff_days <= 14:
+                recent_penalty = max(recent_penalty, 40)
+        except Exception:
+            pass
+
+    last_suggested = str(item.get("last_suggested_at") or "")
+    if last_suggested:
+        try:
+            ls_date = datetime.strptime(last_suggested[:10], "%Y-%m-%d").date()
+            diff_days = (ref_date_obj - ls_date).days
+            if diff_days <= 0:
+                recent_penalty = max(recent_penalty, 800)
+            elif diff_days == 1:
+                recent_penalty = max(recent_penalty, 450)
+            elif diff_days == 2:
+                recent_penalty = max(recent_penalty, 250)
+            elif diff_days <= 7:
+                recent_penalty = max(recent_penalty, 80)
+            elif diff_days <= 14:
+                recent_penalty = max(recent_penalty, 35)
+        except Exception:
+            pass
+
+    wear_count = max(0, int(item.get("wear_count") or 0))
+    wear_penalty = min(wear_count * 40, 2000)
+    unworn_bonus = -100 if (wear_count == 0 and not last_worn) else 0
+    return recent_penalty, wear_penalty + unworn_bonus
+
+
 async def get_recent_wardrobe_history(
     user_id: str,
     target_date_str: str | None = None,
@@ -1226,76 +1322,11 @@ async def get_rotation_prioritized_closet(
     def sort_key(item: dict[str, Any]) -> tuple:
         cid = str(item.get("id") or item.get("_id") or "")
 
-        # Recency penalty: heavily penalize items worn or scheduled in recent days
-        # 0 days ago (today/target date): 1000
-        # 1 day ago (yesterday): 600
-        # 2 days ago: 400
-        # 3 days ago: 250
-        # 4-7 days ago: 180 - days_ago * 15
-        # 8-14 days ago: 50
-        days_ago = item_recency_map.get(cid)
-        recent_penalty = 0
-        if days_ago is not None:
-            if days_ago <= 0:
-                recent_penalty = 1000
-            elif days_ago == 1:
-                recent_penalty = 600
-            elif days_ago == 2:
-                recent_penalty = 400
-            elif days_ago == 3:
-                recent_penalty = 250
-            elif days_ago <= 7:
-                recent_penalty = max(80, 180 - days_ago * 15)
-            elif days_ago <= 14:
-                recent_penalty = 50
-            else:
-                recent_penalty = 20
-
-        # Also check item's last_worn_at field
-        last_worn = str(item.get("last_worn_at") or "")
-        if last_worn:
-            try:
-                lw_date = datetime.strptime(last_worn[:10], "%Y-%m-%d").date()
-                diff_days = (ref_date - lw_date).days
-                if diff_days <= 0:
-                    recent_penalty = max(recent_penalty, 1000)
-                elif diff_days == 1:
-                    recent_penalty = max(recent_penalty, 600)
-                elif diff_days == 2:
-                    recent_penalty = max(recent_penalty, 400)
-                elif diff_days == 3:
-                    recent_penalty = max(recent_penalty, 250)
-                elif diff_days <= 7:
-                    recent_penalty = max(recent_penalty, 100)
-                elif diff_days <= 14:
-                    recent_penalty = max(recent_penalty, 40)
-            except Exception:
-                pass
-
-        # Check item's last_suggested_at field
-        last_suggested = str(item.get("last_suggested_at") or "")
-        if last_suggested:
-            try:
-                ls_date = datetime.strptime(last_suggested[:10], "%Y-%m-%d").date()
-                diff_days = (ref_date - ls_date).days
-                if diff_days <= 0:
-                    recent_penalty = max(recent_penalty, 800)
-                elif diff_days == 1:
-                    recent_penalty = max(recent_penalty, 450)
-                elif diff_days == 2:
-                    recent_penalty = max(recent_penalty, 250)
-                elif diff_days <= 7:
-                    recent_penalty = max(recent_penalty, 80)
-            except Exception:
-                pass
-
-        wear_count = item.get("wear_count") or 0
-        wear_penalty = min(wear_count * 20, 200)
-
-        # Unworn bonus: Prioritize garments that have NEVER been worn to achieve full closet asset utilization!
-        unworn_bonus = 0
-        if wear_count == 0 and not last_worn:
-            unworn_bonus = -50  # Actively pulls fresh, unused closet items to the front
+        recent_penalty, net_wear_penalty = compute_item_rotation_penalties(
+            item,
+            item_recency_map,
+            ref_date,
+        )
 
         style_score = calculate_garment_style_score(
             item, 
@@ -1334,12 +1365,12 @@ async def get_rotation_prioritized_closet(
 
         # Sort order:
         # 1. thermal_penalty: push thermally inappropriate garments (shorts in cool/cold, heavy coats in warm, sleeveless in cold) last
-        # 2. recent_penalty: 0 for fresh items (FIRST!), 40-1000 for recent items (LAST!)
-        # 3. wear_penalty + unworn_bonus: items with fewer/zero wears come first
+        # 2. recent_penalty: 0 for fresh items (FIRST!), 35-1000 for recent items (LAST!)
+        # 3. net_wear_penalty: items with fewer/zero wears come first (scales past 10 wears)
         # 4. -(season_score + thermal_fit_bonus): season & thermal layering suitability bonus
         # 5. -normalized_style: style suitability
         # 6. rot_hash: deterministic daily pseudo-random rotation to rotate different items each day
-        return (thermal_penalty, recent_penalty, wear_penalty + unworn_bonus, -season_score - thermal_fit_bonus, -normalized_style, rot_hash)
+        return (thermal_penalty, recent_penalty, net_wear_penalty, -season_score - thermal_fit_bonus, -normalized_style, rot_hash)
 
     # Partition items into anatomical role buckets using _effective_garment_role
     # so all coats, sweaters, hoodies, jackets, blazers, raincoats, windcoats go into 'outerwear'
@@ -2123,6 +2154,7 @@ def _ensure_complete_outfit(
                     key=lambda c: (
                         0 if (not is_rain or is_rain_appropriate_outerwear(c)) else 1,
                         0 if is_protective_sleeved_outerwear(c) else 1,
+                        *compute_item_rotation_penalties(c),
                         -calculate_garment_style_score(
                             c,
                             style_dress_for,
@@ -2168,7 +2200,7 @@ def _ensure_complete_outfit(
                             compat_warm.append(wt)
                     if compat_warm:
                         warm_tops = compat_warm
-                warm_tops.sort(key=lambda c: 0 if is_sweat_or_knit_layer(c) else 1)
+                warm_tops.sort(key=lambda c: (0 if is_sweat_or_knit_layer(c) else 1, *compute_item_rotation_penalties(c)))
                 if warm_tops:
                     warm_item = warm_tops[0]
                     seen_ids.add(warm_item["id"])
@@ -2249,9 +2281,12 @@ def _ensure_complete_outfit(
                 not in ("", "solid", "none")
                 for it in base_for_hat
             )
-            if has_patterned_piece and warm_cands:
+            if warm_cands:
                 warm_cands.sort(
-                    key=lambda c: 0 if str(c.get("pattern") or "").lower().strip() in ("", "solid", "none") else 1
+                    key=lambda c: (
+                        0 if (not has_patterned_piece or str(c.get("pattern") or "").lower().strip() in ("", "solid", "none")) else 1,
+                        *compute_item_rotation_penalties(c),
+                    )
                 )
             replaced_cap = False
             rebuilt_items: list[dict[str, Any]] = []
@@ -2435,16 +2470,18 @@ def _enforce_description_pairing_guardrail(
             ) > -50
         ]
         candidates.sort(
-            key=lambda cand: calculate_garment_style_score(
-                cand,
-                style_dress_for,
-                is_tags_mode=is_tags_mode,
-                occupation=occupation,
-                respect_occupation=respect_occupation,
-                description=description,
-                suit_group_ids=suit_group_ids,
+            key=lambda cand: (
+                *compute_item_rotation_penalties(cand),
+                -calculate_garment_style_score(
+                    cand,
+                    style_dress_for,
+                    is_tags_mode=is_tags_mode,
+                    occupation=occupation,
+                    respect_occupation=respect_occupation,
+                    description=description,
+                    suit_group_ids=suit_group_ids,
+                ),
             ),
-            reverse=True,
         )
         for cand in candidates:
             trial = list(items)
@@ -2633,12 +2670,9 @@ async def generate_scheduled_proposals(
             "dress_code": item.get("dress_code"),
             "season": item.get("season"),
             "tags": item.get("tags") or [],
-            "wear_count": item.get("wear_count") or 0,
+            "wear_count": max(0, int(item.get("wear_count") or 0)),
             "last_worn": item.get("last_worn_at") or "never",
-            "rotation_priority": (
-                "high (unworn)" if (item.get("wear_count") or 0) == 0 and not item.get("last_worn_at")
-                else ("medium" if (item.get("wear_count") or 0) <= 2 else "low (frequently worn)")
-            ),
+            "rotation_priority": rotation_priority_label(item),
         }
         for item in raw_closet
     ]
@@ -3265,6 +3299,9 @@ async def generate_event_proposals(
             "material": item.get("material"),
             "dress_code": item.get("dress_code"),
             "tags": item.get("tags") or [],
+            "wear_count": max(0, int(item.get("wear_count") or 0)),
+            "last_worn": item.get("last_worn_at") or "never",
+            "rotation_priority": rotation_priority_label(item),
         }
         for item in prioritized_closet
     ]

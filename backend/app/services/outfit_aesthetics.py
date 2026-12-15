@@ -1640,7 +1640,7 @@ def repair_outfit_aesthetics(
 
             best_trial: list[dict[str, Any]] | None = None
             best_eval: dict[str, Any] | None = None
-            best_rank_key: tuple[int, int, int, int] = (-1, -1, -9999, -9999)
+            best_rank_key: tuple = (-1,)
 
             affected_ids = {str(aid) for aid in (iss.get("affected_item_ids") or []) if aid}
             for role in target_roles:
@@ -1697,24 +1697,36 @@ def repair_outfit_aesthetics(
                         calendar_events=calendar_events,
                     )
                     days_ago = recent_item_weights.get(cid)
-                    freshness = 0 if (days_ago is not None and days_ago <= 1) else 1
-                    rank_key = (
-                        1 if trial_eval["is_aesthetic_pass"] else 0,
-                        trial_eval["harmony_score"],
-                        freshness,
-                        -(len(trial_eval["issues"])),
+                    rec_tier = (
+                        -2 if (days_ago is not None and days_ago <= 1)
+                        else (-1 if days_ago is not None else 0)
                     )
-                    base_key = (
-                        1 if evaluation["is_aesthetic_pass"] else 0,
-                        evaluation["harmony_score"],
-                        0,
-                        -(len(evaluation["issues"])),
-                    )
-                    if rank_key > best_rank_key and (
+                    cand_wears = max(0, int(cand.get("wear_count") or 0))
+                    unworn_pref = 1 if (cand_wears == 0 and not cand.get("last_worn_at")) else 0
+                    if trial_eval["is_aesthetic_pass"]:
+                        rank_key = (
+                            1,
+                            rec_tier,
+                            unworn_pref,
+                            -cand_wears,
+                            trial_eval["harmony_score"],
+                            -(len(trial_eval["issues"])),
+                        )
+                    else:
+                        rank_key = (
+                            0,
+                            trial_eval["harmony_score"],
+                            rec_tier,
+                            unworn_pref,
+                            -cand_wears,
+                            -(len(trial_eval["issues"])),
+                        )
+                    improves = (
                         trial_eval["is_aesthetic_pass"]
                         or trial_eval["harmony_score"] > evaluation["harmony_score"]
                         or len(trial_eval["issues"]) < len(evaluation["issues"])
-                    ) and rank_key >= base_key:
+                    )
+                    if improves and rank_key > best_rank_key:
                         best_rank_key = rank_key
                         best_trial = replaced
                         best_eval = trial_eval

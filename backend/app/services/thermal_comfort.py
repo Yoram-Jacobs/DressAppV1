@@ -1154,11 +1154,13 @@ def pick_complementary_layer(
                 1 if _is_slim_outer_fit(c) else 0,
                 0 if (is_rain and is_rain_appropriate_outerwear(c)) else 1,
                 0 if (assessment.band == "cold_full" and (is_heavy_coat_garment(c) or _is_winter_season_item(c))) else 1,
+                max(0, int(c.get("wear_count") or 0)),
             )
         )
         return shells[0] if shells else None
     if assessment.band == "cold_full" and is_weather_shell_outerwear(cur) and not (top_doc and is_sweat_or_knit_layer(top_doc)):
         mids = [c for c in pool if is_midlayer_outerwear(c)]
+        mids.sort(key=lambda c: max(0, int(c.get("wear_count") or 0)))
         return mids[0] if mids else None
     return None
 

@@ -27,7 +27,7 @@ RULES:
    • Outfit request: each look MUST have `(top+bottom OR dress) + shoes` ordered `top/dress -> outerwear -> bottom -> shoes -> accessory`. `name` is a 2-5 word vibe title (never garment names or unowned cultural pieces). `shopping_suggestions`: max 2 missing pieces or `[]`.
 2. Formality Hierarchy: 1) Formal (suits, blazers, dress shirts/trousers, formal kurtas/dresses, dress shoes) -> 2) Semi-Formal (collared shirts, fine knits, chinos/slacks, loafers) -> 3) Smart Casual (neat button/polo, clean dark pants, neat shoes). State achieved tier in title and `reasoning_summary`.
 3. Events & Restrictions: Festive rich tones for Hindu weddings (avoid stark mourning white/all-black). Weddings/formal: NEVER recommend cargo pants, bomber jackets, athletic hoodies, graphic tees, shorts, flip-flops, or combat/work boots.
-4. Grounding & Profile: Respect weather, cultural rules, and `sex`/`gender` (never cross-gender items). Cite ONLY real items/colors from `closet_summary`. Rotate pieces across looks and include accessories.
+4. Grounding & Profile: Respect weather, cultural rules, and `sex`/`gender` (never cross-gender items). Cite ONLY real items/colors from `closet_summary`. Rotate pieces across looks: strongly prefer unworn items (`wear_count: 0` / `rotation_priority: 'high (unworn)'`) over frequently worn staples, and include accessories.
 5. 3-Layer Outfit Formulas & Quick Discipline: Combine a fitted Base Layer (`top`), a textured/insulating Mid Layer (`outerwear`), and a structured Outer Layer / Shell (`outerwear`):
    • Everyday Casual: Crewneck tee or lightweight long-sleeve (`top`) + unbuttoned flannel, denim, or corduroy overshirt (`outerwear`) + bomber, field, or utility jacket (skip outer in mild weather).
    • Smart Casual: Oxford button-down (OCBD) or crisp poplin shirt (`top`) + fine-gauge crewneck, V-neck knit, or cardigan (`outerwear`) + unstructured blazer, chore coat, or suede jacket.
@@ -103,6 +103,16 @@ def _compact_closet_summary(items: list[dict[str, Any]] | None) -> list[dict[str
             compact_item["tags"] = it.get("tags")[:4]
         if it.get("brand"):
             compact_item["brand"] = it.get("brand")
+        wear_count = max(0, int(it.get("wear_count") or 0))
+        last_worn = it.get("last_worn") or it.get("last_worn_at")
+        rot_prio = it.get("rotation_priority") or (
+            "high (unworn)"
+            if wear_count == 0 and not last_worn
+            else ("medium" if wear_count <= 2 else "low (frequently worn)")
+        )
+        compact_item["wear_count"] = wear_count
+        compact_item["last_worn"] = str(last_worn)[:10] if last_worn else "never"
+        compact_item["rotation_priority"] = rot_prio
         compact.append(compact_item)
     return compact
 
