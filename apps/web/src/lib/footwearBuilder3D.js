@@ -1212,7 +1212,7 @@ function analyzePhotoSilhouetteCues(rgbaData, effW, effH, isOpaque, box, opts = 
   // 1. Inspect lower zone [0.58 .. 0.93] of box height for heel stem + open arch vs solid wedge/flat sole.
   const yArchStart = box.py0 + Math.floor(bh * 0.58);
   const yArchEnd = box.py0 + Math.floor(bh * 0.93);
-  if (isSideMode || boxAspect >= 0.42) {
+  if (isSideMode || (!opts.hasOverheadCavity && boxAspect >= 0.42)) {
     for (let y = yArchStart; y <= yArchEnd; y += 2) {
       let runs = [];
       let inR = false;
@@ -3648,15 +3648,33 @@ function buildSandalForSide(side, anatomy, spec, layout, standalone = false) {
  */
 export function normalizeFlatFootwearSpec(spec, garmentText = '') {
   if (!spec) return spec;
-  const isBoot = spec.kind === 'boot' || spec.kind === 'ankle_boot';
+  const text = String(garmentText || '');
+  const hasExplicitRaisedHeel = /(?:^|[^\p{L}\p{N}])(?:heels?|heeled|high.?heel(?:ed|s)?|stilettos?|kittens?|wedges?|pumps?|courts?|talons?|tac[oó]n(?:es)?|tacc[oi]|abs[aä]tz|каблук\p{L}*|[הו]?עקב(?:ים)?|טריז|סטילטו|كعب)(?=$|[^\p{L}\p{N}])|高跟|ヒール|하이힐/iu.test(text);
+  const faSole = String(spec.footwearAnatomy?.sole_type || spec.footwear_anatomy?.sole_type || '').trim().toLowerCase();
+  const isFlatSole =
+    faSole === 'flat_leather' ||
+    faSole === 'flatform' ||
+    faSole === 'contoured_cork' ||
+    faSole === 'athletic' ||
+    faSole === 'lug_sole';
+  const isPlatformFlat =
+    spec.heelStyle === 'platform' ||
+    (Boolean(spec.isPlatform) && spec.heelStyle !== 'wedge' && spec.heelStyle !== 'stiletto');
+
   let heelHeight = spec.heelHeight;
-  if (
-    isBoot &&
-    spec.heelHeight > 0 &&
-    spec.heelHeight <= 0.035 &&
-    !/(?:^|[^\p{L}\p{N}])(?:heels?|heeled|stilettos?|wedges?|platforms?|pumps?|talons?|tac[oó]n(?:es)?|tacc[oi]|abs[aä]tz|каблук|[הו]?עקב|كعب)(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '')
-  ) {
-    heelHeight = 0;
+  if (!hasExplicitRaisedHeel && heelHeight > 0) {
+    if (isPlatformFlat) {
+      heelHeight = 0;
+    } else if ((spec.kind === 'sneaker' || isFlatSole) && heelHeight <= 0.055) {
+      heelHeight = 0;
+    } else if (
+      (spec.kind === 'boot' || spec.kind === 'ankle_boot' || spec.kind === 'loafer' || spec.kind === 'flat') &&
+      heelHeight <= 0.035
+    ) {
+      heelHeight = 0;
+    } else if (spec.kind === 'sandal' && heelHeight < 0.02) {
+      heelHeight = 0;
+    }
   }
   const hasRingHardware = Boolean(spec.hasRingHardware) ||
     /(?:^|[^\p{L}\p{N}])(?:rings?|o-rings?|metal(?:lic)?\s*rings?|double\s*rings?|ring[-_\s]*details?|ring[-_\s]*ornaments?|ring[-_\s]*sandals?|[הו]?(?:טבעת|טבעות|חישוק|חישוקים)|кольц\p{L}*|boucle\s*anneau|anneau|anillo)(?=$|[^\p{L}\p{N}])/iu.test(garmentText || '');
@@ -3687,6 +3705,7 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
   if (!spec || !layout) return spec;
   const text = String(garmentText || '').toLowerCase();
   const hasExplicitHeelType = /(?:^|[^\p{L}\p{N}])(?:stiletto|kitten|wedge|block\s*heel|chunky\s*heel|platform|flatform|flat|עקב|טריז|פלטפורמ)(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const hasExplicitFlatWord = /(?:^|[^\p{L}\p{N}])(?:flats?|flat\s*sole|no\s*heel|zero\s*drop|barefoot|safety\s*shoes?|work\s*shoes?|walking\s*shoes?|שטוח(?:ה|ים|ות)?|ללא\s*עקב|בלי\s*עקב|נעלי\s*בטיחות|נעלי\s*עבודה|נעלי\s*הליכה)(?=$|[^\p{L}\p{N}])/iu.test(text);
   const hasExplicitClosedToe = /(?:^|[^\p{L}\p{N}])(?:pumps?|boots?|booties?|loafers?|oxfords?|sneakers?|trainers?|ballet|ballerina|mary\s*jane|מגפ|מוקסין|אוקספורד|סניקרס)(?=$|[^\p{L}\p{N}])/iu.test(text);
 
   let next = spec;
@@ -3698,7 +3717,15 @@ export function normalizeFootwearSpecWithLayout(spec, layout, garmentText = '') 
     patch.collar = 0.065;
   }
 
-  if (layout.detectedHeelStyle && !spec.footwearAnatomy?.sole_type && !hasExplicitHeelType) {
+  if (
+    layout.detectedHeelStyle &&
+    !spec.footwearAnatomy?.sole_type &&
+    !hasExplicitHeelType &&
+    !hasExplicitFlatWord &&
+    spec.kind !== 'sneaker' &&
+    !spec.isPlatform &&
+    !layout.hasOverheadCavity
+  ) {
     patch.heelStyle = layout.detectedHeelStyle;
     if ((spec.heelHeight || 0) < 0.02 && layout.detectedHeelStyle !== 'platform') {
       patch.heelHeight = layout.detectedHeelStyle === 'stiletto' ? 0.085 : layout.detectedHeelStyle === 'wedge' ? 0.075 : 0.065;

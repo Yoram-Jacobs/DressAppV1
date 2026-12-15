@@ -10,6 +10,7 @@ import {
   computeFootPose,
   createFootwearHardwareGeometry,
   createHeelGeometry,
+  poseGeometry,
   resolveFootwearSpec,
 } from '@/lib/footwearFitting';
 import {
@@ -459,6 +460,95 @@ describe('createRealisticFootwearGeometry', () => {
       'High Heel Leather Ankle Boot'
     );
     expect(heeledBoot.heelHeight).toBe(0.06);
+  });
+
+  test('renders flat safety shoes, sneakers, loafers, and platforms level on the ground without raised-heel tilt', () => {
+    const flatCases = [
+      {
+        name: 'נעלי בטיחות אפורות עם סוליה עבה',
+        footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'lug_sole', heel_height_cm: 3 },
+      },
+      {
+        name: 'Gray Lace-Up Safety Shoes',
+        heel_height_cm: 2.5,
+        footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'athletic', heel_height_cm: 2.5 },
+      },
+      {
+        name: 'נעליים אפורות',
+        footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'lug_sole', heel_height_cm: 2.5 },
+      },
+      {
+        name: 'Classic Brown Leather Oxfords',
+      },
+      {
+        name: 'Chunky Platform Creeper Sneakers',
+        footwear_anatomy: { silhouette: 'closed_shoe', sole_type: 'flatform', heel_height_cm: 3.5 },
+      },
+    ];
+
+    for (const item of flatCases) {
+      const spec = normalizeFlatFootwearSpec(resolveFootwearSpec(item), item.name);
+      expect(spec.heelHeight).toBe(0);
+
+      const pose = computeFootPose(false, spec.heelHeight, spec.soleThickness);
+      expect(pose.active).toBe(false);
+      expect(pose.theta).toBe(0);
+      expect(createHeelGeometry({ isMale: false, spec, pose })).toBeNull();
+    }
+
+    // Verify posed safety-shoe outsole sits flat horizontally from heel to ball
+    const safetyItem = flatCases[0];
+    const safetySpec = normalizeFootwearSpecWithLayout(
+      normalizeFlatFootwearSpec(resolveFootwearSpec(safetyItem), safetyItem.name),
+      { mode: 'pair', hasOverheadCavity: true, detectedHeelStyle: 'block' },
+      safetyItem.name
+    );
+    expect(safetySpec.kind).toBe('sneaker');
+    expect(safetySpec.heelHeight).toBe(0);
+
+    const safetyPose = computeFootPose(false, safetySpec.heelHeight, safetySpec.soleThickness);
+    const geo = poseGeometry(
+      createRealisticFootwearGeometry({ isMale: false, spec: safetySpec, standalone: true }),
+      safetyPose
+    );
+    const pos = geo.getAttribute('position');
+    const idx = geo.getIndex();
+    const anatomy = getFootAnatomy(false);
+    let heelSoleMinY = Infinity;
+    let ballSoleMinY = Infinity;
+    for (const grp of geo.groups) {
+      if (grp.materialIndex !== 1) continue;
+      for (let k = grp.start; k < grp.start + grp.count; k++) {
+        const vi = idx.getX(k);
+        const z = pos.getZ(vi);
+        const y = pos.getY(vi);
+        if (Math.abs(z - anatomy.heelContactZ) < 0.02) heelSoleMinY = Math.min(heelSoleMinY, y);
+        if (Math.abs(z - anatomy.ballZ) < 0.02) ballSoleMinY = Math.min(ballSoleMinY, y);
+      }
+    }
+    expect(Math.abs(heelSoleMinY - ballSoleMinY)).toBeLessThan(0.001);
+    geo.dispose?.();
+
+    // Overhead wide sneaker pair cutout with tongue/cavity split must never false-trigger detectedHeelStyle
+    const w = 220;
+    const h = 220;
+    const wideOverheadBuf = makeImageBuffer(w, h, (x, y) => {
+      if (y < 20 || y > 200) return [0, 0, 0, 0];
+      const ny = (y - 20) / 180;
+      for (const cx of [58, 162]) {
+        const hw = 42; // boxAspect = 85/181 ≈ 0.47 >= 0.42
+        const dx = Math.abs(x - cx);
+        if (dx <= hw) {
+          if (ny >= 0.08 && ny <= 0.30 && dx < 22) return [18, 18, 20, 255];
+          if (ny >= 0.62 && ny <= 0.85 && dx < 12) return [0, 0, 0, 0]; // hollow cutout / lace gap
+          return [110, 112, 115, 255];
+        }
+      }
+      return [0, 0, 0, 0];
+    });
+    const wideLayout = extractShoePhotoLayout(wideOverheadBuf, w, h);
+    expect(wideLayout.hasOverheadCavity).toBe(true);
+    expect(wideLayout.detectedHeelStyle).toBeNull();
   });
 
   test('restricts ring hardware ornament strictly to ring sandals and keeps plain sandals free of rings', () => {
