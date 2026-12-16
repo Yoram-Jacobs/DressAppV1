@@ -1,22 +1,43 @@
 # Je bestaande garderobe importeren
 
-Gebruik je al een andere digitale kledingkast-app of heb je digitale aankoopbewijzen van webshops? Je kunt je garderobe binnen enkele minuten overzetten naar DressApp.
+Zet kleding over naar DressApp vanuit een andere garderobe-app, screenshots van je kastraster, scrollende schermopnames, webshoplinks, digitale aankoopbewijzen of EU-product-QR-tags.
 
-## Manieren om je kleding te importeren
+## Overzicht
 
-### 1. Garderobe-importhub (Manager- & Professional-abonnementen)
-- Open **Garderobe-import** (`/migration`) of selecteer **Garderobe importeren** in je **Profiel**-instellingen.
-- **Kiezen & verbinden**: Kies je huidige kledingkast-app (zoals Whering, Acloset, Stylebook, Smartli, Indyx of BeautyAI) of voer een willekeurige weblink naar je kast in.
-- **In-app browser**: DressApp opent het platform in een ingebouwd browservenster in de app.
-- **Pop-ups sluiten & navigeren**: Log in, sluit eventuele cookiemeldingen of pop-ups en open het overzicht van je kast.
-- **Verplaatsbare importknop**: Er zweeft een compact, versleepbaar DressApp-icoon op het scherm zodat je het uit de weg van inlogformulieren of knoppen kunt schuiven.
-- **Tikken om te importeren**: Zodra je kledingoverzicht zichtbaar is, tik je op het DressApp-icoon en kies je **Garderobe-import starten**.
-- **Automatisch importeren**: DressApp scant het overzicht, snijdt elk item uit, schoont de achtergrond op, vult gegevens in en slaat je kleding op in je DressApp-kast.
-- **Screenshots & schermopnames**: Je kunt ook screenshots of schermopnames van je kast rechtstreeks vanuit je fotobibliotheek uploaden.
+DressApp ondersteunt twee importworkflows:
 
-### 2. Importeren vanuit webwinkellinks of digitale aankoopbewijzen
-- Plak een productlink van een webshop of upload een screenshot van een orderbevestiging of een PDF-aankoopbewijs.
-- DressApp haalt automatisch de foto, het merk, de maat en de prijs van elk item op.
+1. **Wardrobe Migration Hub** (beschikbaar bij **Manager** voor $10/maand of $100/jaar en **Professional** voor $15/maand of $150/jaar): opent ondersteunde garderobe-apps (`Whering`, `Acloset`, `Stylebook`, `Smartli`, `Indyx`, `BeautyAI`) of aangepaste weblinks naar je garderobe in een in-app browser met een verplaatsbare vastlegknop, of importeert screenshots (`PNG`, `JPG`) en schermopnames (`MP4`, `MOV`) vanaf je apparaat.
+2. **Online aankoopbewijzen, winkellinks & QR-tags** (binnen **Item toevoegen** bij alle abonnementen): haalt kledingfoto's, merken, maten en prijzen uit geplakte orderbevestigingen, bonbestanden, product-URL's of QR-tags van het EU Digital Product Passport.
 
-### 3. Automatische opschoning & duplicatenbescherming
-- DressApp schoont de achtergrond op van elk geïmporteerd stuk, vult categorie, kleuren en seizoen in en slaat dubbele items over zodat je kast netjes blijft.
+Beide routes verwijderen achtergronden, vullen kledingkenmerken in en slaan duplicaten over.
+
+## Vereisten
+
+- Een ingelogd DressApp-account.
+- Voor **Wardrobe Migration Hub** (app-browser en groepsmigratie via screenshots/video): een actief **Manager**- of **Professional**-abonnement.
+- Voor import via aankoopbewijzen, URL's of QR-tags in **Item toevoegen**: beschikbare credits (Free bevat 10 dagelijkse credits tot 300 in 30 dagen; Manager en Professional bieden onbeperkt dagelijks gebruik) en vrije kastplekken (Free heeft een limiet van 100 items, of 150 met vrienduitnodigingen).
+
+## Stapsgewijze instructies
+
+1. **Importeren vanuit een andere garderobe-app (Manager & Professional)**: Open **Profiel** > **Meer** > **Garderobe uit andere apps importeren** (of open **Wardrobe Migration Hub**), selecteer een ondersteunde app (`Whering`, `Acloset`, `Stylebook`, `Smartli`, `Indyx`, `BeautyAI`) of voer een garderobe-web-URL in, en klik op **Verbinden**.
+2. Log in op je andere account binnen het ingebouwde venster, sluit eventuele cookiebanners of pop-ups en ga naar je kastraster. Sleep het zwevende DressApp-pictogram opzij als het een knop bedekt.
+3. Tik op het zwevende DressApp-pictogram en selecteer **Garderobemigratie starten** zodat DressApp zichtbare items scant, achtergronden verwijdert, categorieën en kleuren tagt en duplicaten overslaat.
+4. **Importeren uit screenshots of schermopnames (Manager & Professional)**: Schakel naar het tabblad **Screenshots / Video** in de Migration Hub, upload screenshots van je kastraster (`PNG`, `JPG`) of een rustig scrollende schermopname (`MP4`, `MOV`), en laat DressApp elk item uitsnijden en ophalen.
+5. **Importeren via aankoopbewijzen, winkellinks of QR-tags (alle abonnementen)**: Open **Item toevoegen**, kies tekst van een aankoopbewijs, een bonbestand, winkel-URL of het scannen van een QR-tag en verstuur je bestel- of productgegevens.
+6. Controleer de herkende items, pas eventueel de categorie, maat of prijs aan en sla ze op in je kast.
+
+## Verwachte resultaten
+
+Geïmporteerde kleding verschijnt in **Kast** met strakke uitsneden, automatisch herkende categorieën, kleuren en seizoenen, en met behoud van merk-, maat- en prijsvelden waar aankoopbewijzen of productpagina's deze bevatten.
+
+## Problemen oplossen
+
+- **Klikken op Verbinden opent de Prijzen-pagina**: **Wardrobe Migration Hub** vereist **Manager** of **Professional**. Upgrade via **Prijzen**, of voeg items toe via **Item toevoegen** met foto's, winkellinks of aankoopbewijzen.
+- **Externe site blokkeert inloggen in het ingebouwde venster**: Sommige platforms staan geen ingebouwde browservensters toe. Log in via een gewoon browsertabblad of de eigen app, maak screenshots of een korte schermopname van je kastraster en upload deze onder **Screenshots / Video**.
+- **Verwerking van aankoopbewijs krijgt een time-out of mist regels**: Snijd screenshots van aankoopbewijzen bij tot het gedeelte met gekochte items, of plak platte tekst uit de orderbevestiging in plaats van een lange afbeelding van de hele pagina te uploaden.
+
+## Beperkingen
+
+- De app-overschrijdende **Wardrobe Migration Hub** en groepsmigratie via screenshots of video zijn voorbehouden aan de abonnementen **Manager** en **Professional**.
+- Extractie uit schermopnames bemonstert frames tot een maximaal aantal frames; scroll dus rustig en pauzeer kort bij volle itemrasters.
+- Webshops met strikte anti-botbeveiliging kunnen het direct ophalen van URL's blokkeren; als een winkellink niet laadt, upload dan in plaats daarvan een screenshot of aankoopbewijs.

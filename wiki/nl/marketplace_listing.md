@@ -1,26 +1,34 @@
-# Marktplaats en circulaire wederverkoop
+# Marketplace & circulair doorverkopen
 
-Verkoop, ruil of doneer kleding om circulaire mode te promoten.
+Koop, verkoop, verhuur, ruil of doneer tweedehands kleding binnen de DressApp-community.
 
 ## Overzicht
-Maak een lijst van ongebruikte kastartikelen die te koop, om te ruilen of te doneren zijn, compleet met geautomatiseerde prijsgegevens en veilige betaalintegraties.
+
+Bied ongebruikte items uit je kast aan voor **Verkoop**, **Verhuur**, **Ruil** of **Donatie** met automatische kostenvoorbeelden en PayPal-betaling. Shoppers kunnen voor het kopen of ruilen ook op hun eigen avatar bekijken hoe elk Marketplace-item staat naast hun bestaande kleding.
 
 ## Vereisten
-- Verifieerbaar e-mailadres.
-- Een PayPal-rekening (voor het ontvangen van uitbetalingen aan verkopers).
 
-## Stap voor stap
-1. **Lijstitem**: Selecteer een kastitem en klik op 'Lijst op markt'.
-2. **Definieer prijzen**: stel de prijs in en kies de transactiemodus (Verkoop, Ruil of Donatie).
-3. **Beoordelingskosten**: Beoordeel de platformvergoedingsstructuren (7% platformcommissie na standaardverwerking).
-4. **Aanbiedingen accepteren**: bekijk berichten van kopers, wissel voorstellen uit of coördineer de overdracht van donaties.
+- Een geregistreerd DressApp-account met een geverifieerd e-mailadres.
+- Het abonnement **Manager** of **Professional** voor advertenties voor **Verkoop** of **Verhuur** (Free-accounts kunnen items aanbieden voor **Ruil** of **Donatie**).
+- Een PayPal-e-mailadres opgeslagen onder **Profiel** > **Betalingsinstellingen** om uitbetalingen als verkoper te ontvangen.
+
+## Stapsgewijze instructies
+
+1. **Plaats een item**: Open een item in je kast, tik op **Advertentie bewerken** en kies **Te koop**, **Te huur**, **Ruilen** of **Doneren**.
+2. **Stel prijs & verzending in**: Vul je prijs in (en eventuele verzendkosten, of stel 0 in voor ophalen in de buurt) en bevestig de staat en foto's.
+3. **Bekijk kosten**: Controleer het kostenvoorbeeld voordat je publiceert (DressApp rekent een platformcommissie van 7% na standaard PayPal-verwerkingskosten).
+4. **Pas virtueel & accepteer biedingen**: Kopers kunnen je kledingstuk op hun avatar testen met hun eigen kleding, berichten sturen of de PayPal-betaling afronden; bekijk biedingen en stem overdracht of verzending af.
 
 ## Verwachte resultaten
-Direct openbare vermeldingen geplaatst met veilige PayPal-transactie-afrekenintegraties.
+
+Gepubliceerde advertenties verschijnen in de openbare Marketplace-feed met ondersteuning voor virtueel passen en PayPal-betaling voor verkoop en verhuur.
 
 ## Problemen oplossen
-- **Kan item niet weergeven**: controleer of u uw vermeldingsruimten niet heeft bereikt (gratis gebruikers krijgen standaardlimieten; Pro krijgt onbeperkte ruimten).
-- **Betaling vastgelopen**: Zorg ervoor dat uw PayPal-e-mailadres correct is ingevoerd in de verkopersinstellingen.
+
+- **Kan geen item te koop of te huur aanbieden**: Free-accounts ondersteunen alleen advertenties voor **Ruil** en **Donatie**; upgrade naar **Manager** of **Professional** om items te verkopen of te verhuren.
+- **Waarschuwing voor uitbetalingsinstellingen**: Controleer of je PayPal-e-mailadres voor ontvangst nauwkeurig is opgeslagen onder **Profiel** > **Betalingsinstellingen**.
 
 ## Beperkingen
-- Fysieke verzending en tracking door de vervoerder moeten onafhankelijk door de verkoper en koper worden geregeld.
+
+- Fysieke verzending, track & trace en persoonlijke overdracht worden rechtstreeks tussen koper en verkoper geregeld.
+- Verkopen en verhuren vereisen een actief **Manager**- of **Professional**-abonnement.

@@ -1,25 +1,41 @@
-# Alertas matutinas de atuendos y sincronización de calendario
+# Alertas Matutinas de Atuendo y Sincronización de Calendario
 
-Comienza cada mañana con una sugerencia de atuendo adaptada al pronóstico del clima del día y a los eventos de tu calendario.
+Configura sugerencias diarias programadas de atuendos adaptadas a tu pronóstico del clima matutino, tu profesión, tu enfoque de estilo y tus eventos de Google Calendar.
+
+## Descripción general
+
+**Alertas matutinas de atuendo** (ubicado en **Perfil** > **Más** > **Programador y Push**) genera un atuendo de tu armario en los días y la hora que elijas y envía una notificación push a tu dispositivo. Cuando **Google Calendar** está conectado, las sugerencias toman en cuenta reuniones, entrenamientos o planes nocturnos de tu agenda.
 
 ## Requisitos previos
-- Créditos disponibles (las cuentas Gratuitas usan 1 crédito diario por sugerencia matutina; los planes Manager y Professional incluyen sugerencias diarias ilimitadas).
-- Notificaciones del navegador o del dispositivo activadas.
-- Acceso a la ubicación activado para consultar el clima local.
 
-## Configuración paso a paso
+- Prendas guardadas en tu armario de DressApp.
+- Créditos disponibles: cada sugerencia diaria generada consume 1 crédito en el plan **Gratuito** (de tus 10 créditos diarios, acumulables hasta 300 en 30 días). Los planes **Manager** y **Professional** incluyen sugerencias diarias ilimitadas.
+- Notificaciones push del navegador o del dispositivo móvil activadas para DressApp.
+- Acceso a la ubicación activado o una dirección guardada en **Perfil** para que DressApp pueda consultar tu pronóstico del clima local.
+- Opcional: **Google Calendar** conectado en **Perfil** > **Suscripción** para combinar atuendos según tu calendario.
 
-1. **Abre Alertas matutinas de atuendos**:
-   - Ve a tu página de **Perfil** y desplázate hasta **Alertas matutinas de atuendos**.
+## Instrucciones paso a paso
 
-2. **Elige tu horario**:
-   - Activa los recordatorios diarios, selecciona qué días de la semana quieres recibirlos y elige la hora de entrega por la mañana.
+1. Abre **Perfil**, despliega **Más** y abre **Programador y Push** (`Alertas matutinas de atuendo`).
+2. Activa **Activar propuestas del planificador**.
+3. Elige tu **Frecuencia** (`Todos los días`, `Día por medio`, `Dos veces por semana` o `En día de semana` seleccionando el día) y define tu **Hora de notificación**.
+4. Activa **Adaptar a la profesión** si deseas recomendaciones acordes a la ocupación guardada en tu perfil, luego elige **Estilo / Vestir para** (`Casual`, `Elegante-casual`, `Formal`, `Deportivo`, `Etiquetas` o `Personalizado`).
+5. Opcional: escribe preferencias específicas en **Descripción** (por ejemplo, `"Usar siempre camisetas de manga corta"`), o elige **Etiquetas** de tu armario para que los looks diarios se armen solo con piezas etiquetadas.
+6. Activa las **Alertas push**, aprueba el aviso de notificaciones del navegador o dispositivo y toca **Enviar alerta de prueba** para confirmar que las alertas llegan a tu bandeja de notificaciones.
+7. Opcional: abre **Perfil** > **Suscripción** y conecta **Google Calendar** para que tu look diario refleje los eventos programados. Los cambios se guardan automáticamente.
 
-3. **Elige tu enfoque de estilo diario**:
-   - Elige el estilo general para tus sugerencias diarias, como **Casual**, **Trabajo / Formal**, **Deportivo** o **Personalizado**.
+## Resultados esperados
 
-4. **Conecta tu calendario**:
-   - Vincula tu Google Calendar para que tu Estilista vea próximas reuniones, entrenamientos o cenas programadas.
+A la hora elegida, DressApp envía una alerta push con un atuendo completo de tu armario, el pronóstico del clima local y notas que explican por qué el look encaja con tu día. Al tocar la notificación se abre el atuendo para que puedas usarlo o ajustarlo.
 
-5. **Mira tu look de la mañana**:
-   - Toca tu alerta matutina para ver el atuendo elegido de tu armario junto con el pronóstico del clima y las notas de estilo.
+## Solución de problemas
+
+- **La alerta de prueba o la alerta matutina nunca llega**: Asegúrate de que **Alertas push** esté activado, de que las notificaciones del navegador o del sistema operativo estén permitidas para DressApp y de tener un número de teléfono guardado en **Contacto** si se solicita. Toca **Enviar alerta de prueba** después de cambiar los ajustes.
+- **Las alertas matutinas se detienen en el plan Gratuito**: Cada propuesta generada consume 1 crédito diario. Revisa tu saldo en **Perfil** > **Suscripción** > **Créditos diarios**.
+- **Se ignoran las reuniones del calendario**: Vuelve a conectar **Google Calendar** en **Perfil** > **Suscripción** y confirma que los eventos aparezcan en tu calendario principal.
+
+## Limitaciones
+
+- En el plan **Gratuito**, la alerta matutina se omite si tu saldo de créditos diarios es cero.
+- Las notificaciones push web dependen de la compatibilidad del navegador y del sistema operativo; algunos dispositivos pausan la entrega push del navegador cuando el ahorro de batería o el bloqueo de notificaciones está activo.
+- Los filtros de **Etiquetas** muy estrechos o las reglas estrictas en **Descripción** reducen el conjunto de prendas elegibles y pueden provocar atuendos repetidos si coinciden pocas piezas.

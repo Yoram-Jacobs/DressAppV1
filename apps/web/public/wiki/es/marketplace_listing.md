@@ -1,26 +1,34 @@
-# Mercado y reventa circular
+# Mercado y Reventa Circular
 
-Vende, intercambia o dona prendas para promover la moda circular.
+Compra, vende, alquila, intercambia o dona ropa de segunda mano dentro de la comunidad de DressApp.
 
 ## Descripción general
-Enumere los artículos de armario no utilizados para la venta, el intercambio o la donación, completos con detalles de precios automatizados e integraciones de pago seguras.
+
+Publica prendas sin usar de tu armario para **Venta**, **Alquiler**, **Intercambio** o **Donación** con vista previa automática de comisiones y pago mediante PayPal. Los compradores también pueden previsualizar cómo luce cualquier prenda del Mercado en su propio avatar junto con su ropa actual antes de comprar o intercambiar.
 
 ## Requisitos previos
-- Dirección de correo electrónico verificable.
-- Una cuenta PayPal (para recibir pagos del vendedor).
 
-## Paso a paso
-1. **Listar artículo**: seleccione un artículo de armario y haga clic en "Listar en el mercado".
-2. **Definir precio**: Establezca el precio y elija el modo de transacción (Venta, Intercambio o Donación).
-3. **Revisar tarifas**: revisar las estructuras de tarifas de la plataforma (7 % de comisión de la plataforma después del procesamiento estándar).
-4. **Acepte ofertas**: revise los mensajes de los compradores, intercambie propuestas o coordine las transferencias de donaciones.
+- Una cuenta registrada de DressApp con correo electrónico verificado.
+- Plan **Manager** o **Professional** para publicaciones de **Venta** o **Alquiler** (las cuentas gratuitas pueden publicar prendas para **Intercambio** o **Donación**).
+- Una dirección de correo de PayPal guardada en **Perfil** > **Configuración de cobros** para recibir los pagos de tus ventas.
+
+## Instrucciones paso a paso
+
+1. **Publica una prenda**: Abre cualquier prenda de tu armario, toca **Editar anuncio** y elige **En venta**, **Alquiler**, **Intercambio** o **Donación**.
+2. **Define precio y envío**: Ingresa tu precio (y costo de envío opcional, o pon 0 para entrega local) y confirma el estado de la prenda y las fotos.
+3. **Revisa las comisiones**: Consulta la vista previa de comisiones antes de publicar (DressApp aplica una comisión de plataforma del 7% después de las comisiones estándar de procesamiento de PayPal).
+4. **Pruébalo y acepta ofertas**: Los compradores pueden probar tu prenda en su avatar con su propia ropa, enviar mensajes o completar el pago por PayPal; revisa las ofertas y coordina la entrega o el envío.
 
 ## Resultados esperados
-Listados públicos publicados al instante con integraciones seguras de pago y transacción de PayPal.
+
+Las publicaciones aprobadas aparecen en el feed público del Mercado con soporte de prueba virtual y pago por PayPal para ventas y alquileres.
 
 ## Solución de problemas
-- **No se puede incluir el elemento**: Verifique que no haya alcanzado los espacios disponibles para su listado (los usuarios gratuitos obtienen límites estándar; los profesionales obtienen espacios ilimitados).
-- **Pago bloqueado**: asegúrese de que su correo electrónico de PayPal esté ingresado correctamente en la configuración del vendedor.
+
+- **No puedo publicar una prenda para venta o alquiler**: Las cuentas gratuitas admiten únicamente anuncios de **Intercambio** y **Donación**; mejora a **Manager** o **Professional** para vender o alquilar prendas.
+- **Advertencia en la configuración de cobros**: Verifica que tu correo receptor de PayPal esté guardado correctamente en **Perfil** > **Configuración de cobros**.
 
 ## Limitaciones
-- El vendedor y el comprador deben organizar el envío físico y el seguimiento del transportista de forma independiente.
+
+- El envío físico, el seguimiento de paquetería y las entregas en persona se coordinan directamente entre comprador y vendedor.
+- Vender y alquilar requiere una suscripción activa al plan **Manager** o **Professional**.

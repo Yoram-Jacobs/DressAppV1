@@ -10,15 +10,17 @@ DressApp es un gestor de armario personal, asesor de estilismo y mercado circula
 
 ### Propuesta de Valor Principal
 - **Digitalización del Armario**: Procesamiento de fotos capturadas o subidas con eliminación automatizada del fondo, categorización de ropa y generación de etiquetas de atributos.
+- **Planificador de Atuendos (Outfit Planner)**: Constructor interactivo basado en carruseles y ranuras dentro de AI Stylist con filtros por clima, calendario, código de vestimenta, estilismo automático con IA en un toque y métricas de armonía en vivo.
+- **Probador Virtual 3D y Vista 3D (3D Try-On Dressing Room & 3D View)**: Estudio WebGL 3D interactivo para girar, acercar, inspeccionar prendas individuales, alternar capas y previsualizar atuendos completos sobre tu avatar 3D en Web y Móvil.
 - **Estilista Virtual con IA (AI Virtual Stylist)**: Un agente conversacional que revisa contextualmente tu armario, eventos de Google Calendar y pronósticos meteorológicos locales para sugerir atuendos diarios.
 - **Mercado Circular (Circular Marketplace)**: Compra, venta, intercambio y alquiler seguro de ropa entre pares (peer-to-peer) para reducir los residuos de la moda rápida.
 - **Analítica de Costo por Uso (CPW)**: Información detallada sobre el valor de capitalización del armario, tasas de utilización y optimización del uso.
 
 ### Arquitectura Tecnológica
 - **Backend Edge**: Python 3.11 con FastAPI, utilizando controladores asíncronos Motor conectados a una base de datos dedicada MongoDB 7.0 en servidores propios (on-premises) sobre almacenamiento NVMe.
-- **Frontend SPA**: Aplicación de página única (SPA) en React 19 que utiliza almacenes personalizados basados en `useSyncExternalStore` (`stylistStore`, `dailySuggestionsStore`, `useOutfitStore`, `useClosetStore`, `useSuitcaseStore`), Tailwind CSS, primitivas de Shadcn/UI y `react-i18next` con soporte para 13 idiomas locales.
+- **Frontend SPA y Estudio 3D**: Aplicación de página única (SPA) en React 19 que utiliza almacenes personalizados basados en `useSyncExternalStore` (`stylistStore`, `dailySuggestionsStore`, `useOutfitStore`, `useClosetStore`, `useSuitcaseStore`), Tailwind CSS, primitivas de Shadcn/UI, estudio de probador 3D en Three.js / React Three Fiber y `react-i18next` con soporte para 13 idiomas locales.
 - **Optimización de Estado y Red**: Deduplicación de solicitudes en curso, almacenamiento en caché de 15 minutos en los stores y revalidación de pestañas mediante `visibilitychange`, logrando cero solicitudes GET en segundo plano cuando la aplicación está inactiva.
-- **Aprendizaje Automático Local y Cálculo de Tallas**: Recorte de fondo local en CPU con U2-Net (`rembg`), segmentación de prendas con SegFormer-b2, incrustaciones (embeddings) con Fashion-CLIP y modelo de regresión de medidas corporales físicas ANSUR II (`body_predictor.py`). Incluye el contenedor dedicado en servidores propios `dressapp-eyes` que ejecuta un modelo ajustado `Qwen 2.5 VL 3B` (`Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf` + `mmproj`) en el puerto 7860 para los usuarios del nivel gratuito (Free Tier) y como respaldo automático de cuotas.
+- **Aprendizaje Automático Local y Cálculo de Tallas**: Recorte de fondo local en CPU con U2-Net (`rembg`), segmentación de prendas con SegFormer-b2, incrustaciones (embeddings) con Fashion-CLIP y modelo de regresión de medidas corporales físicas ANSUR II (`body_predictor.py`). Los modelos de visión de Gemini impulsan el etiquetado automático de prendas en todos los planes (con respaldo local cuando está configurado).
 - **STT/TTS Conversacional**: Reconocimiento de voz Web Speech en tiempo real del lado del cliente como respaldo, modulaciones multimodales de Gemini del lado del servidor y motores sin conexión Piper/Sherpa-ONNX en el dispositivo.
 - **Servicios de Integración Externa**: API de OpenWeatherMap para consultas meteorológicas, Google Calendar OAuth para exportación de agendas diarias, autocompletado de direcciones con OpenStreetMap (Nominatim) y APIs REST de PayPal Subscriptions/Checkout.
 
@@ -32,10 +34,11 @@ DressApp es un gestor de armario personal, asesor de estilismo y mercado circula
 - **Variables de Entorno**: Configuración de claves de API (`GEMINI_API_KEY`, `EYES_API_TOKEN`, `DEEPGRAM_API_KEY`, `OPENWEATHER_API_KEY`, `PAYPAL_LIVE_CLIENT_ID/SECRET` y tokens OAuth de Google Calendar).
 
 ### Requisitos de la Aplicación para el Usuario
-- **Navegador Web**: Google Chrome o Apple Safari (necesarios para la compatibilidad completa con las funciones de voz).
+- **Navegador Web**: Google Chrome o Apple Safari con WebGL habilitado (necesario para una visualización fluida del Estudio de Prueba 3D y compatibilidad completa con funciones de voz).
+- **Aplicación Móvil**: Aplicación DressApp para iOS o Android con soporte gráfico WebView para vistas previas 3D integradas desde el Planificador de Atuendos.
 - **Permisos**: Conceder permiso de Cámara (para fotografías de prendas y escaneo de códigos QR) y permiso de Micrófono (para conversaciones de voz).
-- **IA por Niveles sin Claves Propias (Zero-BYOK)**: Los usuarios gratuitos utilizan el modelo Eyes en servidores propios (`Qwen 2.5 VL 3B`) de DressApp; los usuarios de los planes Manager y Professional disfrutan del modelo rápido en la nube (`Gemini 3.5 Flash`). No se necesitan claves de API proporcionadas por el usuario.
-- **Red**: Conexión activa para el procesamiento de LLM, con almacenamiento en caché IndexedDB que permite explorar el catálogo sin conexión.
+- **Configuración de Plataforma Zero-BYOK**: Todos los planes (**Free**, **Manager** y **Professional**) funcionan sobre el mismo servicio de estilismo y visión sin necesidad de claves de API proporcionadas por el usuario.
+- **Red**: Conexión activa para el escaneo del armario y el estilismo, con almacenamiento en caché IndexedDB que permite explorar el catálogo sin conexión.
 
 ---
 
@@ -156,24 +159,51 @@ Analiza el valor de capitalización del armario, el seguimiento de uso de las pr
 
 ---
 
-### 3.5 Lienzo y Planificador de Atuendos (Outfit Canvas)
-Crea, superpón en capas y revisa propuestas de atuendos en un lienzo de avatar 2D interactivo.
+### 3.5 Planificador de Atuendos (Outfit Planner)
+Combina, superpón en capas y revisa atuendos completos usando carruseles interactivos, filtros inteligentes, estilismo automático con IA en un toque y puntuación de compatibilidad.
 
-1. Abre el planificador **Lienzo de atuendos** (*Outfit Canvas*).
-2. **Capas de ropa de abrigo (Lienzo dual)**: Si tu atuendo incluye una prenda de abrigo (por ejemplo, una chaqueta) sobre una prenda superior, la página renderiza dos módulos de lienzo verticales: "Con abrigo" (*With Outerwear*, que muestra la chaqueta superpuesta) y "Sin abrigo" (*Without Outerwear*, que deja ver la prenda superior debajo).
-3. **Elementos 2D interactivos**: Toca directamente cualquier prenda de vestir sobre el cuerpo del avatar. La aplicación te lleva directamente a la pantalla de detalles de esa prenda.
-4. **Pestaña de métricas**: Haz clic en el botón de detalles y elige la pestaña **Métricas** (*Metrics*) para ver las barras de progreso de los criterios de compatibilidad:
-   - *Armonía de color* (armonía neutra)
-   - *Compatibilidad de estampados* (prevención de choque de patrones)
-   - *Ajuste corporal* (concordancia de tallas)
-   - *Adecuación al clima* (idoneidad para la estación)
-   - *Adecuación al evento* (idoneidad para la actividad)
-   - *Adecuación a la ubicación* (comprobación de reglas de modestia)
-5. **Renombrar/Describir**: Haz clic en el icono del lápiz para editar los nombres y descripciones de los atuendos.
+1. Abre **AI Stylist** y cambia a la pestaña **Outfit Planner** (en móvil, abre directamente la vista del Planificador de Atuendos).
+2. **Configura Contexto y Filtros**:
+   - Haz clic en **View 7-Day Planner** para revisar tu calendario semanal o activa el interruptor **Google Calendar** en **Today's Agenda** para alinear tus atuendos con los eventos de hoy.
+   - Filtra prendas disponibles por **Tag** o elige un código de vestimenta en **Style** (`All Styles`, `Casual`, `Smart-Casual`, `Business`, `Formal`, `Athletic`, `Traditional`). El clima local se carga automáticamente para guiar las capas.
+3. **Arma tu Look Manualmente**:
+   - Elige entre **Separates (Top & Bottom)** o **Full Body (Dress / Jumpsuit / Sari)**. Al cambiar de modo se bloquean las ranuras incompatibles para evitar combinaciones erróneas (haz clic en **Switch to this** cuando quieras cambiar de modo).
+   - Desliza o desplaza los carruseles horizontales por categoría (**Outerwear**, **Full Body**, **Top**, **Bottom**, **Footwear** y **Accessories**), activando o desactivando **Outerwear** o **Accessories** según necesites.
+   - Toca cualquier prenda centrada en Web para abrir su ficha rápida, o en Móvil usa el icono **Lock** en una ranura para fijar prendas favoritas mientras cambias las demás.
+4. **Estilismo Automático con IA en un Toque (`Auto`)**: Toca **Auto** (usa 1 crédito de IA) para girar los carruseles y generar un conjunto adaptado al clima y calendario de tu armario, junto con **Stylist's Advice** explicando por qué funciona la combinación.
+5. **Revisa Capas y Previsualiza en el Avatar**:
+   - Revisa cualquier aviso en vivo **Needs Attention** por conflicto térmico o de capas y toca una sugerencia de reemplazo para cambiarla al instante, o toca **Save Anyway**.
+   - En la vista previa inferior, inspecciona el lienzo del avatar 2D: cuando un atuendo incluye abrigo sobre una prenda superior, aparecen automáticamente lado a lado los lienzos **With Outerwear** y **Without Outerwear**. Toca cualquier prenda en el avatar para ir directo a sus detalles.
+6. **Revisa Armonía y Métricas**: Abre **Pieces** para ver cada prenda del conjunto, o cambia a **Metrics** para ver barras de progreso y porcentajes en 6 criterios:
+   - *Color Harmony* (armonía cromática)
+   - *Pattern Compatibility* (equilibrio de estampados)
+   - *Body Fitting* (ajuste de talla y silueta)
+   - *Weather Match* (adecuación a temperatura y estación)
+   - *Event Match* (adecuación a la ocasión)
+   - *Location Match* (código de vestimenta y reglas de modestia)
+7. **Guarda, Renombra, Comparte o Prueba en 3D**: Toca **Save Outfit** para guardar el look en tu colección, pulsa el icono del lápiz para editar nombre o descripción, usa **Share** para compartirlo o toca **3D Try-On** para verlo en 3D.
 
 ---
 
-### 3.6 Asistente de Maleta (Suitcase Assistant)
+### 3.6 Probador Virtual 3D y Vista 3D (3D Try-On Dressing Room & 3D View)
+Inspecciona prendas individuales en 3D independiente o prueba atuendos completos en capas sobre un avatar 3D interactivo y personalizable.
+
+1. **Abre `3D Try-On` o `3D View`**:
+   - **Prueba de Atuendo Completo (`3D Try-On`)**: Toca **3D Try-On** en el Planificador de Atuendos, Atuendos Guardados, tarjetas de AI Stylist o el botón **3D Dressing Room** en tu **Armario (Closet)** o pantalla de vista previa de **Añadir Artículo** (y en Móvil dentro del Planificador de Atuendos).
+   - **Vista 3D Independiente (`3D View`)**: Abre la página de detalles de cualquier prenda y toca **3D View** para inspeccionarla sola en 3D al instante, sin descargar el modelo del avatar. Toca **Show Avatar** dentro del estudio cuando quieras ver cómo queda sobre tu avatar 3D, o **Garment Only** para ocultarlo de nuevo.
+2. **Navega por el Estudio 3D**:
+   - Arrastra en cualquier punto del lienzo para girar 360°, pellizca o haz scroll para hacer zoom y utiliza los botones predefinidos de cámara (**Full Body**, **Upper Body**, **Lower Body**, **Side view**, **Back view**, **360° Rotate** y **Reset**) para encuadrar cada ángulo.
+3. **Personaliza Ajuste, Capas y Estados de Prenda**:
+   - Abre el cajón plegable **Outfit Layers** para ver las prendas apiladas en orden físico de vestimenta (desde capas base hasta abrigos y accesorios). Haz clic en el icono **Eye** de cualquier capa para ocultarla o mostrarla temporalmente, o toca la fila para abrir los detalles de la prenda.
+   - Cambia controles contextuales que aparecen automáticamente cuando aplican: **Hood On / Hood Off** (sudaderas y abrigos con capucha), **Collar Open / Collar Buttoned** (camisas con cuello) y **Full Bandana / Folded Band** (bandanas y diademas).
+   - Si el atuendo presenta un conflicto de capas, activa **Needs Attention** para resaltar en 3D la prenda afectada.
+4. **Fotos Multiángulo y Realismo de Capas**:
+   - Las prendas agrupadas con fotos frontales, traseras y laterales mediante **Item Groups** muestran texturas reales desde todos los ángulos en 3D; las prendas con una sola foto sintetizan automáticamente una textura trasera limpia a juego.
+   - El calzado de tacón ajusta naturalmente la postura y altura del avatar, mientras que sombreros, hijabs, capuchas, guantes y calzado cerrado retraen suavemente el cabello o extremidades superpuestas para evitar intersecciones visuales.
+
+---
+
+### 3.7 Asistente de Maleta (Suitcase Assistant)
 Organiza tus necesidades de equipaje para viajes sin llevar ropa de más.
 
 1. Ve a la página **Maleta** (*Suitcase*) y completa el formulario de contexto del viaje (destino, fechas de inicio y fin, categoría del viaje, eventos del calendario).
@@ -184,7 +214,7 @@ Organiza tus necesidades de equipaje para viajes sin llevar ropa de más.
 
 ---
 
-### 3.7 Programador y Recordatorios Push
+### 3.8 Programador y Recordatorios Push
 Configura alertas diarias de estilismo para recibir recomendaciones de atuendos automáticamente.
 
 1. Abre **Perfil** y ve a **Programador y Push** (*Scheduler & Push*).
@@ -195,7 +225,7 @@ Configura alertas diarias de estilismo para recibir recomendaciones de atuendos 
 
 ---
 
-### 3.8 Mercado (Reventa, Alquiler, Intercambio y Donación)
+### 3.9 Mercado (Reventa, Alquiler, Intercambio y Donación)
 Participa en el mercado circular de moda entre pares (peer-to-peer).
 
 - **Crear un anuncio**: Abre la página de detalles de un artículo, selecciona **Editar intención** (*Edit Intent*) y elige una opción no privada:
@@ -211,7 +241,7 @@ Participa en el mercado circular de moda entre pares (peer-to-peer).
 
 ---
 
-### 3.9 Panel de Administración (Admin Panel)
+### 3.10 Panel de Administración (Admin Panel)
 Validación de disponibilidad del sistema, contabilidad financiera y gestión de cuentas de usuario.
 
 1. Navega hasta `/admin` (disponible para roles de administrador).
@@ -226,7 +256,8 @@ Validación de disponibilidad del sistema, contabilidad financiera y gestión de
 
 - **Registro de prendas**: Los artículos aparecen inmediatamente en la cuadrícula del armario (~16 ms). Los recortes de fondo generan resultados PNG limpios y transparentes.
 - **Insignia de verificación DPP**: Al escanear pasaportes válidos se muestra la tarjeta informativa verde con detalles de sostenibilidad.
-- **Ropa de abrigo en el avatar**: Las prendas de abrigo se muestran correctamente superpuestas sobre las partes superiores en el lienzo del avatar 2D sin recortar sombreros ni calzado.
+- **Planificador de Atuendos**: Cambiar entre Separates y Full Body bloquea limpiamente las ranuras incompatibles, **Auto** gira los carruseles con consejos de estilismo de IA y aparecen lienzos duales **With / Without Outerwear** junto con 6 métricas en porcentaje.
+- **3D Try-On y 3D View**: La **3D View** independiente se abre directamente en la prenda sin esperar al modelo del avatar, mientras que **3D Try-On** renderiza prendas en capas en orden físico con rotación fluida de 360°, controles funcionales de Capucha/Cuello/Capas y texturas multiángulo.
 - **Respuesta por voz**: Las respuestas de texto del estilista virtual reproducen audio hablado automáticamente con un indicador visual de onda sonora.
 - **Suscripciones**: Actualizar a un plan Manager o Professional elimina de inmediato el aviso de límite de capacidad del armario.
 
@@ -250,6 +281,10 @@ Validación de disponibilidad del sistema, contabilidad financiera y gestión de
 - **Problema**: El chat muestra errores o se congela.
 - **Solución**: El servidor intercepta los límites de velocidad `429` de Gemini y recurre a un algoritmo de selección de armario basado en reglas o al motor local Eyes. Verifica tu conexión a Internet.
 
+### Pantalla en Blanco o Pérdida de Contexto en el Estudio 3D
+- **Problema**: El probador 3D queda en blanco después de cambiar de pestaña del navegador, bloquear el teléfono o alcanzar límites de memoria gráfica.
+- **Solución**: Espera brevemente a que el aviso automático **Restoring 3D Studio…** recargue la escena WebGL. En Móvil, toca **Retry** dentro del modal 3D o toca **Switch to 2D** para volver de inmediato a la vista previa del avatar 2D. Verifica que la aceleración por hardware / WebGL esté habilitada en tu navegador.
+
 ### Picos de Falta de Memoria (OOM) en el VPS
 - **Problema**: Picos de uso de CPU/RAM durante los procesos de subida.
 - **Solución**: El registro de prendas utiliza bloqueos de cola secuenciales para lotes de más de 5 artículos. Asegúrate de que el servidor disponga de al menos 4 GB de RAM.
@@ -259,6 +294,9 @@ Validación de disponibilidad del sistema, contabilidad financiera y gestión de
 ## 6. Limitaciones
 
 - **APIs Web Speech del Navegador**: La transcripción nativa de voz a texto está restringida a Chrome y Safari; los demás navegadores recurren a la entrada de texto estándar.
+- **Requisito WebGL para el Estudio 3D**: Tanto las vistas 3D en Web como en Móvil requieren hardware y navegadores compatibles con WebGL; los dispositivos antiguos sin soporte WebGL deben usar la vista previa 2D del Planificador de Atuendos.
+- **Texturas Traseras 3D en Prendas de Una Sola Foto**: Si una prenda solo tiene una foto frontal (y no tiene fotos traseras o laterales vinculadas mediante **Item Group**), el motor 3D sintetiza automáticamente una textura trasera limpia a partir del tejido frontal en lugar de mostrar estampados traseros fotografiados.
+- **Punto de Entrada 3D en Móvil**: En la aplicación móvil, **3D Try-On** se abre desde la vista previa del Planificador de Atuendos; la vista independiente **3D View** en detalles de prendas individuales está disponible actualmente en Web.
 - **Modulaciones sin Conexión en el Cliente**: La síntesis de voz sin conexión Piper ONNX en dispositivos móviles utiliza menos perfiles de voz que el módulo de audio de Gemini en el servidor.
 - **Restricciones de Tamaño de Imagen**: Las subidas de avatar y perfil se comprimen localmente en el navegador al 82 % de calidad para mantenerse dentro del límite de documento de 16 MB de MongoDB.
 - **Alcance del Análisis de Recibos**: Los recibos muy borrosos, distorsionados o escritos a mano pueden fallar en la extracción de datos.

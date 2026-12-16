@@ -1,26 +1,32 @@
-# Einblicke und Statistiken in die Garderobe
+# Garderoben-Einblicke & Statistiken
 
-Analysieren Sie Ihr Bekleidungsvermögen, Ihre Ausgabeneffizienz und Ihre Nutzungsstatistiken.
+Analysieren Sie den Wert Ihrer Kleidungsstücke, Ihre Ausgabeneffizienz und Ihre Nutzungsstatistiken.
 
-## Übersicht
-Der Arbeitsbereich „Insights“ zeigt den gesamten finanziellen Wert Ihres Kleiderschranks, die Farbzusammensetzung und die Kosten-pro-Trage-Metriken mithilfe umfangreicher Diagramme an.
+## Überblick
+
+Der Arbeitsbereich **Garderoben-Einblicke** zeigt den finanziellen Gesamtwert Ihres Kleiderschranks, Ihre Nutzungsrate in Prozent, Ihre Farbverteilung und Cost-per-Wear-Ranglisten in übersichtlichen Diagrammen und Grafiken.
 
 ## Voraussetzungen
-- Schrankartikel mit Eingabepreisen.
-- Geplanter Outfit-Verlauf in Ihrem Kalender.
 
-## Schritt für Schritt
-1. **Open Insights**: Wählen Sie Ihr Profil aus und navigieren Sie zu Garderobenstatistiken.
-2. **Wert bewerten**: Sehen Sie sich den aggregierten finanziellen Wert Ihres Kleiderschranks an.
-3. **Überprüfen Sie den Cost-per-Wear (CPW)**: Überwachen Sie die Effizienz-Rangliste, die zeigt, welche Artikel den niedrigsten CPW (Preis/Verschleiß) haben.
-4. **Farben analysieren**: Überprüfen Sie die Farbkreisverteilung.
+- Gespeicherte Kleidungsstücke in Ihrer **Garderobe** (mit eingetragenen Kaufpreisen für Finanz- und Cost-per-Wear-Auswertungen).
+- Protokollierte oder im Kalender geplante Outfits, um die Tragehäufigkeit exakt zu erfassen.
+
+## Schritt-für-Schritt-Anleitung
+
+1. **Einblicke öffnen**: Öffnen Sie Ihr **Profil** oder das Navigationsmenü und gehen Sie zu **Garderoben-Einblicke** (bzw. **Kleiderschrank-Statistiken**).
+2. **Kleiderschrankwert auswerten**: Prüfen Sie den finanziellen Gesamtwert Ihrer Garderobe sowie Ihre Nutzungsrate (wie viel Prozent Ihres Kleiderschranks Sie mindestens einmal getragen haben).
+3. **Cost-per-Wear (CPW) prüfen**: Sehen Sie sich die Bestenliste an, um zu erkennen, welche Kleidungsstücke gemessen am Kaufpreis geteilt durch die Tragehäufigkeit das beste Preis-Leistungs-Verhältnis bieten.
+4. **Farben & Kategorien analysieren**: Betrachten Sie die visuellen Diagramme zu Ihrem Farbmix, Ihren Stoffen und Ihren Kleidungskategorien.
 
 ## Erwartete Ergebnisse
-Klare visuelle Diagramme, die nicht ausreichend genutzte Artikel veranschaulichen und als Orientierung für zukünftige Kaufentscheidungen dienen.
+
+Anschauliche Diagramme zeigen Ihre am häufigsten getragenen und ungetragenen Stücke, Ihre Farbbalance sowie Cost-per-Wear-Ranglisten als Orientierung für künftige Kaufentscheidungen.
 
 ## Fehlerbehebung
-- **Nullwertstatistiken**: Stellen Sie sicher, dass Sie das Feld „Kaufpreis“ ausfüllen, wenn Sie Artikel bearbeiten.
-- **Falsche Trageanzahl**: Protokollieren Sie tägliche Outfits im Planer, um die Tragehäufigkeit zu aktualisieren.
+
+- **Statistiken zeigen den Wert Null**: Achten Sie darauf, beim Hinzufügen oder Bearbeiten von Artikeln das Feld **Kaufpreis** auszufüllen.
+- **Niedrige oder unveränderte Tragezahl**: Protokollieren Sie tägliche Outfits im **Outfit-Planer** oder in Ihrem **Outfit-Kalender**, damit sich die Tragezähler aktualisieren.
 
 ## Einschränkungen
-- Für die korrekte Darstellung von Diagrammen sind aktive Datenpunkte erforderlich. In leeren Schränken werden Platzhalterstatus angezeigt.
+
+- Diagramme erfordern gespeicherte Artikel und Trageprotokolle zur Anzeige von Kennzahlen; eine leere Garderobe zeigt Platzhalter an, bis Sie Kleidung hinzufügen.

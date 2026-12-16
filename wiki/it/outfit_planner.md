@@ -1,33 +1,43 @@
-# Pianificatore di outfit e canvas avatar dinamico 3D
+# Pianificatore di Outfit
 
-Componi, sovrapponi e visualizza in anteprima outfit coordinati sul tuo avatar virtuale 3D o sulla tua foto a figura intera prima di vestirti.
+Abbina, sovrapponi a strati e salva outfit completi adatti ai tuoi impegni, al meteo e al tuo stile personale.
 
 ## Panoramica
-Il Pianificatore di Outfit offre una tela interattiva basata sul **sistema a 3 strati** (**Strato base**, **Strato intermedio** e **Strato esterno / Guscio**) sul tuo avatar 3D o sulla tua foto, permettendoti di attivare o nascondere gli strati esterni e controllare l'armonia in tempo reale.
+
+Il **Pianificatore di Outfit** (situato nella scheda **Pianificatore di Outfit** dentro **Stilista IA** sul Web, e direttamente in Pianificatore di Outfit su Mobile) ti permette di creare outfit capo per capo o di generare un look completo con un tocco. Scegli tra capi separati o abiti interi, filtra per tag o codice di abbigliamento, controlla eventuali conflitti termici o di stratificazione prima di salvare, confronta le viste affiancate con e senza capospalla e visualizza il tuo look in anteprima in **3D Try-On**.
 
 ## Prerequisiti
-- Capi digitalizzati nel tuo guardaroba (o articoli della capsule iniziale da 48 pezzi).
-- *(Opzionale)* Misure corporee e tonalità della pelle configurate nel tuo Profilo, oppure una foto a figura intera se preferisci provare i vestiti sulla tua fotografia.
+
+- Capi digitalizzati salvati nel tuo **Armadio**.
+- *(Facoltativo)* Posizione di casa attivata nel **Profilo** per il meteo automatico e **Google Calendar** collegato per allineare gli outfit agli eventi di oggi.
+- Almeno 1 credito IA quando usi lo styling automatico **Auto** con un tocco (abbinare e salvare manualmente è sempre gratuito).
 
 ## Istruzioni passo dopo passo
-1. **Apri il canvas**: Tocca la scheda **Canvas outfit** nell'app.
-2. **Vesti il tuo avatar**: Trascina e rilascia o tocca i capi per posizionarli sul tuo avatar dinamico 3D o sulla foto a figura intera:
-   - **Strati base, strati intermedi, strati esterni / gusci e abiti** si allineano automaticamente dall'interno verso l'esterno su collo, spalle, busto e braccia.
-   - **Pantaloni e gonne** posizionano il girovita tra la vita naturale e i fianchi in base al taglio (vita alta, media, comoda o bassa), si adattano a vita e bacino e seguono con precisione le gambe in posa a A dell'avatar preservando il taglio della gamba.
-   - **Scarpe e accessori** separano automaticamente le calzature in paio in modo che ogni scarpa si posizioni sul rispettivo piede e ancorano cappelli, occhiali, sciarpe, cinture, orologi e guanti direttamente ai punti anatomici dell'avatar.
-3. **Stratificazione a 3 strati (Strato base -> Strato intermedio -> Strato esterno / Guscio)**:
-   - Abbina uno **Strato base** (t-shirt, camicia) a uno **Strato intermedio** termico (maglione, felpa con cappuccio, cardigan, gilet) e/o a uno **Strato esterno / Guscio** protettivo (impermeabile, giacca a vento, cappotto, blazer).
-   - Usa l'interruttore per vedere l'outfit **Con strati esterni** oppure **Senza strati esterni**.
-4. **Tocca per i dettagli**: Tocca qualsiasi capo direttamente sul corpo dell'avatar per aprirne la scheda dettagli o sostituirlo con un'alternativa.
-5. **Controlla i punteggi di compatibilità**: Esamina le barre di armonia che mostrano quanto bene si abbinano colori, tessuti, idoneità al meteo e formalità.
-6. **Salva nel calendario**: Tocca **Salva look** per pianificare l'outfit per oggi o per una data futura.
+
+1. **Apri il Pianificatore di Outfit**: Apri **Stilista IA** e passa alla scheda **Pianificatore di Outfit** (oppure apri direttamente Pianificatore di Outfit su Mobile).
+2. **Imposta contesto e filtri**:
+   - Fai clic su **Vedi calendario 7 giorni** per consultare gli outfit settimanali, oppure attiva **Google Calendar** sotto **Agenda di oggi** per abbinare gli outfit ai tuoi impegni odierni.
+   - Restringi il guardaroba usando **Tag** o **Stile** (`Tutti gli stili`, `Casual`, `Elegante-casual`, `Business`, `Formale`, `Sportivo` o `Tradizionale`). Il meteo locale si carica automaticamente.
+3. **Crea il tuo look manualmente**:
+   - **Sul Web**: Passa tra **Separati (Parte superiore e inferiore)** e **Intero (Abito / Tuta / Sari)**. Il cambio modalità blocca automaticamente le righe in conflitto così gli articoli incompatibili non si sovrappongono mai (fai clic su **Passa a questo** in qualsiasi momento per cambiare modalità). Scorri **Capospalla** (attivabile/disattivabile), **Intero**, **Parte superiore**, **Parte inferiore**, **Calzature** e **Accessori** (attivabile/disattivabile) e tocca qualsiasi capo centrato per i dettagli rapidi.
+   - **Su Mobile**: Scegli i capi nei 5 slot fisici (**Capospalla**, **Parte superiore**, **Parte inferiore**, **Calzature**, **Accessori**) e tocca **Blocca** su qualsiasi slot per tenere fermi i capi preferiti mentre cambi gli altri.
+4. **Usa lo styling IA `Auto` con un tocco**: Tocca **Auto** (consuma 1 credito IA) per far ruotare le categorie e comporre dal tuo armadio un outfit adatto a meteo e calendario, completo del **Consiglio dello Stilista** che spiega perché l'abbinamento funziona.
+5. **Controlla gli avvisi di stratificazione e la doppia anteprima capospalla**:
+   - Controlla eventuali avvisi **Needs Attention** su temperatura o strati e tocca un chip di sostituzione suggerito per un cambio istantaneo, oppure tocca **Salva comunque**.
+   - Scorri verso il basso per vedere l'anteprima del look sul tuo avatar 2D. Quando un outfit include un capospalla sopra una parte superiore, compaiono automaticamente le anteprime affiancate **Con capospalla** e **Senza capospalla**. Tocca qualsiasi capo sull'avatar per passare ai suoi dettagli.
+6. **Verifica i punteggi di compatibilità, salva, condividi e apri in 3D**: Controlla **Capi** o apri **Metriche** per vedere le barre percentuali di compatibilità su *Armonia colori*, *Compatibilità fantasie*, *Vestibilità corpo*, *Idoneità meteo*, *Adattamento evento* e *Adattamento luogo*. Tocca **Salva outfit**, modificane il nome o le note con l'icona matita, tocca **Condividi** oppure tocca **3D Try-On** per vedere l'outfit in 3D.
 
 ## Risultati attesi
-Un'anteprima realistica e ben stratificata del tuo outfit che elimina ogni incertezza ed evita cambi d'abito mattutini.
+
+I capi selezionati si sincronizzano subito con l'anteprima dell'outfit, compaiono le viste doppie **Con / Senza capospalla** ogni volta che abbini un capospalla sopra un top, le percentuali di compatibilità guidano le tue scelte e i look salvati sono pronti per il calendario o per **3D Try-On**.
 
 ## Risoluzione dei problemi
-- **Il cappotto o maglione appare dietro la camicia**: Verifica che maglioni e felpe siano classificati come **Strato intermedio** e giacche o cappotti come **Strato esterno / Guscio** per sovrapporli allo **Strato base**.
-- **L'avatar appare disallineato**: Apri il tuo Profilo per verificare le impostazioni di altezza e peso, oppure tocca "Reimposta avatar" per ripristinare le proporzioni predefinite.
+
+- **Una riga di categoria appare attenuata o bloccata**: Ti trovi attualmente nella modalità opposta (**Separati** vs. **Intero**). Fai clic su **Passa a questo** sulla riga bloccata per cambiare modalità e attivarla.
+- **`Auto` non ha composto un outfit**: Assicurati che il tuo armadio contenga parti superiori, parti inferiori (o capi interi) e scarpe compatibili con i filtri **Tag** e **Stile** attivi, e verifica di avere almeno 1 credito IA disponibile.
+- **Gli eventi di oggi non compaiono**: Attiva l'interruttore **Google Calendar** sotto **Agenda di oggi** oppure ricollega Google Calendar nel tuo **Profilo**.
 
 ## Limitazioni
-- La sovrapposizione segue automaticamente l'ordine interno-esterno (**Strato base -> Strato intermedio -> Strato esterno / Guscio**).
+
+- Creare e salvare outfit manualmente è sempre gratuito; toccare **Auto** utilizza 1 credito IA per ogni suggerimento.
+- I filtri **Tag** e **Stile** attivi nascondono i capi non corrispondenti; azzera i filtri per sfogliare l'intero armadio.

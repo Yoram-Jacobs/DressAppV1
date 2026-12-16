@@ -1,26 +1,34 @@
 # Marketplace & Circular Reselling
 
-Sell, swap, or donate garments to promote circular fashion.
+Buy, sell, rent, swap, or donate pre-loved clothes within the DressApp community.
 
 ## Overview
-List unused closet items for sale, exchange, or donation, complete with automated pricing details and secure checkout integrations.
+
+List unused items from your closet for **Sale**, **Rent**, **Swap**, or **Donation** with automatic fee previews and PayPal checkout. Shoppers can also preview how any Marketplace item looks on their own avatar alongside their existing clothes before buying or swapping.
 
 ## Prerequisites
-- Verifiable email address.
-- A PayPal account (for receiving seller payouts).
 
-## Step-by-Step
-1. **List Item**: Select a closet item and click "List on Market".
-2. **Define Pricing**: Set the price and choose the transaction mode (Sale, Swap, or Donation).
-3. **Review Fees**: Review platform fee structures (7% platform commission after standard processing).
-4. **Accept Offers**: Review buyer messages, swap proposals, or coordinate donation handoffs.
+- A registered DressApp account with a verified email address.
+- **Manager** or **Professional** plan for **Sale** or **Rent** listings (Free accounts can list items for **Swap** or **Donate**).
+- A PayPal email address saved in **Profile** > **Payment Settings** to receive seller payouts.
+
+## Step-by-Step Instructions
+
+1. **List an Item**: Open any item in your closet, tap **Edit Listing**, and choose **For Sale**, **Rent**, **Swap**, or **Donate**.
+2. **Set Pricing & Shipping**: Enter your price (and optional shipping fee, or set 0 for local pickup) and confirm the condition and photos.
+3. **Review Fees**: Check the fee preview before publishing (DressApp applies a 7% platform commission after standard PayPal processing fees).
+4. **Try On & Accept Offers**: Buyers can test your piece on their avatar with their own clothes, send messages, or complete PayPal checkout; review offers and coordinate handoff or shipping.
 
 ## Expected Results
-Instantly posted public listings with secure PayPal transaction checkout integrations.
+
+Published listings appear in the public Marketplace feed with virtual try-on support and PayPal checkout for sales and rentals.
 
 ## Troubleshooting
-- **Cannot list item**: Verify you haven't reached your listing slots (Free users get standard limits; Pro gets unlimited slots).
-- **Payment stuck**: Ensure your PayPal email is entered correctly in seller settings.
+
+- **Cannot list an item for sale or rent**: Free accounts support **Swap** and **Donate** listings only; upgrade to **Manager** or **Professional** to sell or rent items.
+- **Payout setup warning**: Make sure your PayPal receiver email is saved accurately in **Profile** > **Payment Settings**.
 
 ## Limitations
-- Physical shipping and carrier tracking must be arranged independently by the seller and buyer.
+
+- Physical shipping, carrier tracking, and in-person handoffs are arranged directly between the buyer and seller.
+- Selling and renting require an active **Manager** or **Professional** subscription.

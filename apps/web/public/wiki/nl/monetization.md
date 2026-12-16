@@ -1,30 +1,61 @@
 # Abonnementen & credits
 
-DressApp biedt een Free-abonnement naast maandelijkse en jaarlijkse abonnementen en optionele creditpakketten.
+DressApp biedt een gratis abonnement naast maandelijkse en jaarlijkse abonnementen en optionele creditpakketten die nooit verlopen.
 
-## Overzicht van abonnementen
+## Overzicht
 
-1. **Free-abonnement**:
-   - Bewaar gratis tot **100 kastitems** en breid uit tot **150 items** door je uitnodigingslink met vrienden te delen (**+10 gratis plekken** voor elke vriend die zich aanmeldt).
-   - Bevat **10 dagelijkse credits** (oplopend tot **300 credits in 30 dagen**) voor scans van losse items, outfitscans, Stylistchats en Kofferpaklijsten.
-   - Bevat **dagelijkse outfitsuggesties** (**1 credit** per suggestie uit je dagelijkse of gekochte creditsaldo).
-   - Bevat **5 eenmalige bonus-fotocredits** bij aanmelding om fotoretouches en nieuwe opnames te proberen.
-   - Koop op elk moment extra fotocredits via niet-verlopende creditpakketten (10, 50 of 100 credits) op de Prijzen-pagina. Met elk positief fotocreditsaldo (> 0) kun je losse items bewerken en retoucheren.
-   - Foto's van losse items en volledige outfits werken direct. **Kledingkastfoto's met meerdere items** (hangers, schoenenrekken of stapels) worden in het Free-abonnement ontgrendeld zodra je **15 of meer fotocredits** hebt, zodat een grote batch nooit halverwege zonder credits komt te zitten.
+Elk DressApp-account werkt direct zonder externe API-sleutels. Je kunt starten op het Free-abonnement met dagelijks oplopende credits en bonus-fotocredits, niet-verlopende creditpakketten kopen wanneer je extra studioretouches nodig hebt, of upgraden naar **Manager** of **Professional** voor onbeperkte kastruimte en dagelijkse styling.
 
-2. **Manager-abonnement ($10/maand of $100/jaar)**:
-   - Geeft je **onbeperkte kastruimte**, **onbeperkte dagelijkse styling**, **100 maandelijkse fotocredits**, **kledingkastfoto's met meerdere items**, ochtendmeldingen voor outfits, Agendasynchronisatie, verkopen op de Marketplace, Garderobe-import en volledige toegang tot **Trend Scout**.
+### Abonnementen & creditpakketten in één oogopslag
 
-3. **Professional-abonnement ($15/maand of $150/jaar)**:
-   - Gemaakt voor stylisten, kleermakers en creators.
-   - Bevat alles uit Manager, plus een geverifieerde vermelding in de **Expertgids**, promotiecampagnes, prioriteitsondersteuning en **100 maandelijkse fotocredits**.
+1. **Free-abonnement ($0)**:
+   - Bewaar gratis tot **100 kastitems** en breid uit tot **150 items** door je uitnodigingslink met vrienden te delen (+10 gratis plekken voor elke vriend die zich aanmeldt).
+   - Inclusief **10 dagelijkse credits** (op te sparen tot **300 credits in 30 dagen**) voor scans van losse items, scans van gedragen outfits, Stylist-chats en Kofferpaklijsten.
+   - Inclusief dagelijkse outfitsuggesties (1 credit per suggestie uit je dagelijkse of gekochte creditsaldo).
+   - Inclusief **5 eenmalige bonus-fotocredits** bij aanmelding om retouches en nieuwe opnames met **Foto bewerken** uit te proberen.
+   - Foto's van losse items en volledige outfits werken meteen. **Kledingkastfoto's met meerdere items** (hangers, schoenenrekken of stapels) worden beschikbaar in het Free-abonnement zodra je **15 of meer fotocredits** hebt, zodat een reeks van maximaal 15 items niet halverwege zonder credits komt te zitten.
 
-## Melding bij downgraden & kastlimiet
-- **Manager- en Professional-gebruikers die downgraden naar het Free-abonnement verliezen extra kastplekken, waardoor alleen de laatste 100 toegevoegde items in hun kast bewaard blijven.**
-- Oudere items boven de limiet van het Free-abonnement worden verwijderd zodra je terugschakelt naar Free.
-- Voordat je een downgrade of opzegging bevestigt, laat DressApp zien hoeveel items worden beïnvloed en vraagt om je bevestiging.
+2. **Creditpakketten (verlopen nooit)**:
+   - Koop op elk gewenst moment **10 credits ($3)**, **50 credits ($12)** of **100 credits ($20)** op de pagina **Prijzen**.
+   - Met elk positief fotocreditsaldo (> 0) kun je **Foto bewerken** gebruiken op losse items, en met **15 of meer fotocredits** worden kledingkastfoto's met meerdere items ingeschakeld op het Free-abonnement.
 
-## Zo upgrade of beheer je je abonnement
-1. Open je **Profiel**-pagina en scrol naar **Abonnement & credits**.
-2. Klik op **Abonnementen bekijken** of **Prijzen**.
-3. Kies een abonnement om te upgraden, of bekijk de waarschuwing voordat je terugschakelt naar Free.
+3. **Manager-abonnement ($10/maand of $100/jaar)**:
+   - Inclusief onbeperkte kastruimte, onbeperkt dagelijks stylen en scannen van kledingstukken, **100 maandelijkse fotocredits**, kledingkastfoto's met meerdere items, ochtendoutfitmeldingen, agendasynchronisatie, verkopen en verhuren op Marketplace, Garderobe importeren en volledige toegang tot **Trend Scout**.
+
+4. **Professional-abonnement ($15/maand of $150/jaar)**:
+   - Ontwikkeld voor stylisten, kleermakers en creators.
+   - Inclusief alles uit Manager, plus een geverifieerde vermelding in het **Experts-overzicht**, lokale promotiecampagnes, prioriteitsondersteuning en **100 maandelijkse fotocredits**.
+
+## Vereisten
+
+- Een geregistreerd DressApp-account.
+- Een ondersteunde betaalmethode (zoals PayPal) bij het kopen van een creditpakket of upgraden naar **Manager** of **Professional**.
+
+## Stapsgewijze instructies
+
+1. **Open Abonnement & credits**:
+   - Open je pagina **Profiel** en scrol naar **Abonnement & credits**.
+2. **Vergelijk abonnementen of creditpakketten**:
+   - Tik op **Abonnementen bekijken** of **Prijzen** om de huidige abonnementsniveaus en opties voor creditpakketten te bekijken.
+3. **Upgrade of koop credits**:
+   - Kies **Manager** of **Professional** (maandelijks of jaarlijks), of selecteer een creditpakket (10, 50 of 100 credits) en rond de betaling af.
+4. **Beheer of downgrade je abonnement**:
+   - Ga op elk moment terug naar **Abonnement & credits** in **Profiel** om je saldo te bekijken, vrienden uit te nodigen voor extra Free-plekken of de bevestigingsmelding te lezen voordat je terugschakelt naar Free.
+
+## Verwachte resultaten
+
+- Upgraden of een creditpakket kopen werkt je accountlimieten en creditsaldo direct na betalingsbevestiging bij.
+- Gekochte creditpakketten blijven in je saldo staan zonder te verlopen.
+- Vrienden uitnodigen via je persoonlijke uitnodigingslink voegt +10 blijvende kastplekken per aanmelding toe (tot maximaal 150 plekken op het Free-abonnement).
+
+## Problemen oplossen
+
+- **Kledingkastfoto met meerdere items geblokkeerd op het Free-abonnement**: Free-accounts starten met 5 bonus-fotocredits, terwijl kledingkastfoto's met meerdere items ten minste **15 fotocredits** vereisen (of een **Manager**- / **Professional**-abonnement). Koop een creditpakket op **Prijzen** of upgrade je abonnement.
+- **Kastplekken lijken vol op Free**: Deel je uitnodigingslink vanuit **Profiel** om uit te breiden van 100 naar maximaal 150 plekken, of upgrade voor onbeperkte ruimte.
+- **Downgradewaarschuwing verschenen**: Terugschakelen van **Manager** of **Professional** naar **Free** verwijdert extra kastplekken en behoudt alleen de laatst toegevoegde 100 items. Bekijk het betreffende aantal items zorgvuldig voordat je bevestigt.
+
+## Beperkingen
+
+- **Behoud van 100 items bij downgraden**: Gebruikers van Manager en Professional die downgraden naar het Free-abonnement behouden alleen de **laatst toegevoegde 100 items** in hun kast; oudere items buiten die 100 worden definitief verwijderd nadat je de waarschuwing bevestigt.
+- **Maandelijks maximum voor studiofoto's**: Zelfs op betaalde abonnementen zijn studioretouches en kastfotoherstel gemaximeerd op **100 maandelijkse fotocredits** per cyclus van 30 dagen.
+- **Meenemen van dagelijkse Free-credits**: Ongebruikte dagelijkse credits op het Free-abonnement stapelen zich op tot maximaal 30 dagen (maximaal 300 credits) voordat ze worden gereset voor een nieuwe cyclus van 30 dagen.

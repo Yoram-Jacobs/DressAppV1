@@ -1,21 +1,38 @@
 # Conversando com seu Estilista
 
-Seu **Estilista** está disponível a qualquer momento para ajudar você a decidir o que vestir. Ele olha as roupas do seu guarda-roupa, confere o clima local e sua agenda, e sugere looks completos combinados com o seu gosto.
+Seu **Estilista** responde a dúvidas sobre looks por voz ou texto usando as roupas que já estão no seu guarda-roupa, o clima local, seu calendário e suas preferências de estilo.
 
-## Como funciona
-- Todos os planos (**Gratuito**, **Manager** e **Professional**) usam o mesmo serviço de estilo, sem necessidade de configuração.
-- Se a capacidade na nuvem ficar temporariamente indisponível, o DressApp recorre ao rodízio do seu guarda-roupa para que você continue recebendo ideias de looks.
+## Visão Geral
 
-## Passo a passo
+O espaço do **Estilista** funciona nos planos **Gratuito**, **Manager** (US$ 10/mês ou US$ 100/ano) e **Professional** (US$ 15/mês ou US$ 150/ano) em todos os 13 idiomas compatíveis, sem nenhuma configuração. Além da conversa em chat, a página do **Estilista** oferece acesso rápido a sessões anteriores, anexos de peças, reprodução de áudio falado, à aba **Planejador de Looks** (na Web) e às prévias do **Provador Virtual 3D** (`3D Try-On`).
 
-1. **Abra o Estilista**:
-   - Toque em **Estilista** no menu principal de navegação.
+## Pré-requisitos
 
-2. **Fale ou digite seu pedido**:
-   - Toque no botão do **Microfone** e pergunte em voz alta (por exemplo, *"O que devo vestir com a minha calça bege para um jantar hoje à noite?"*), ou digite sua mensagem na caixa de chat.
+- Uma conta do DressApp conectada com roupas salvas no guarda-roupa (pelo menos uma parte de cima e uma de baixo, ou um vestido, além de calçados).
+- Créditos disponíveis: contas gratuitas recebem 10 créditos diários (acumulando até 300 em 30 dias) e usam 1 crédito por solicitação ao Estilista; contas Manager e Professional têm uso diário ilimitado.
+- Opcional: acesso ao Microfone para entrada por voz, acesso à Localização para clima local e **Google Agenda** conectado no **Perfil** para looks alinhados aos seus compromissos.
 
-3. **Receba sugestões de looks**:
-   - Seu Estilista verifica a previsão do tempo local, os próximos compromissos do calendário e suas preferências de estilo, e escolhe peças que combinam direto do seu guarda-roupa.
+## Instruções Passo a Passo
 
-4. **Ouça, salve ou personalize**:
-   - Ouça a resposta falada, toque em **Ouvir resposta** para escutar de novo, salve o look na sua coleção ou abra no **Planejador de Looks** para trocar peças.
+1. Abra **Estilista** na barra principal de navegação.
+2. Toque no botão **Microfone** para falar sua pergunta ou digite diretamente na caixa de chat. Dar quatro pistas (ocasião, ambiente, clima e visual desejado — por exemplo, `"O que devo vestir com a minha calça bege para um dia chuvoso de trabalho?"`) gera sugestões mais precisas.
+3. Se quiser montar o visual em torno de uma peça específica ou imagem de inspiração, anexe-a usando o botão de anexo antes de enviar.
+4. Leia a resposta do Estilista e confira o cartão de look sugerido, que combina peças do seu guarda-roupa com o **Conselho do Estilista** e o contexto climático.
+5. Toque em **Ouvir Resposta** para escutar a versão falada na voz do Estilista de sua preferência, salve o look na sua coleção de looks, compartilhe-o ou abra-o no **Planejador de Looks** ou no **Provador Virtual 3D** para trocar peças.
+6. Use a barra lateral de sessões para alternar entre conversas de estilo anteriores ou iniciar uma nova conversa.
+
+## Resultados Esperados
+
+A entrada por voz é transcrita na tela enquanto você fala, o Estilista escolhe peças compatíveis do seu guarda-roupa (ou aponta itens que estejam faltando) e qualquer look salvo fica armazenado nos seus looks salvos, pronto para o calendário ou para a prévia em 3D.
+
+## Solução de Problemas
+
+- **O microfone não capta sua voz**: Permita o acesso ao Microfone para o DressApp nas configurações do navegador ou do aparelho, atualize a página e use Chrome, Safari ou Edge para reconhecimento de voz.
+- **Sem créditos restantes no plano Gratuito**: Cada pedido ao Estilista no Gratuito consome 1 crédito diário. Aguarde a próxima concessão diária de +10 créditos (acumulando até 300 em 30 dias) ou faça upgrade para **Manager** ou **Professional** para ter estilo ilimitado.
+- **Os looks ignoram clima, discrição ou eventos**: Abra **Perfil** para verificar se o nível de discrição, as peças evitadas, a localização principal e o vínculo com o **Google Agenda** estão salvos.
+
+## Limitações
+
+- Durante picos temporários de capacidade na nuvem, o DressApp recorre ao rodízio salvo do seu guarda-roupa para que você continue navegando e planejando looks sem perder seu trabalho.
+- A qualidade dos looks reflete o que já está digitalizado no seu guarda-roupa; um guarda-roupa pequeno gera menos combinações distintas.
+- O ditado por voz depende do suporte a reconhecimento de fala do navegador e do sistema operacional; a digitação funciona em todos os navegadores e aparelhos compatíveis.

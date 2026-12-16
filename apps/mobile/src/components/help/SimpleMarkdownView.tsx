@@ -19,9 +19,13 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
   let inCode = false;
   let codeLines: string[] = [];
 
-  const parseInline = (text: string) => {
+  const parseInline = (rawText: string) => {
+    const text = String(rawText ?? '')
+      .replace(/&rarr;/g, '→')
+      .replace(/&larr;/g, '←')
+      .replace(/&amp;/g, '&');
     const parts: React.ReactNode[] = [];
-    const regex = /(\*\*.*?\*\*|`.*?`|\[.*?\]\(.*?\))/g;
+    const regex = /(\*\*.*?\*\*|\*[^\s*](?:[^*\n]*?[^\s*])?\*|`.*?`|\[.*?\]\(.*?\))/g;
     let match: RegExpExecArray | null;
     let lastIndex = 0;
     let keyIdx = 0;
@@ -42,6 +46,12 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
         parts.push(
           <Text key={`b-${keyIdx++}`} style={[styles.bold, { color: colors.foreground }]}>
             {matchText.slice(2, -2)}
+          </Text>
+        );
+      } else if (matchText.startsWith('*') && matchText.endsWith('*') && matchText.length > 2) {
+        parts.push(
+          <Text key={`i-${keyIdx++}`} style={[styles.italic, { color: colors.foreground }]}>
+            {matchText.slice(1, -1)}
           </Text>
         );
       } else if (matchText.startsWith('`') && matchText.endsWith('`')) {
@@ -246,6 +256,9 @@ const styles = StyleSheet.create({
   },
   bold: {
     fontFamily: fonts.bodyBold,
+  },
+  italic: {
+    fontStyle: 'italic',
   },
   inlineCode: {
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',

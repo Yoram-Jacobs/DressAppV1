@@ -10,15 +10,17 @@ DressApp is een door AI aangedreven persoonlijke garderobebeheerder, stylingadvi
 
 ### Kernwaardepropositie
 - **Invoer van Digitale Garderobe**: Verwerking van camerafoto's of geüploade afbeeldingen met geautomatiseerde achtergrondverwijdering, kledingcategorisatie en het genereren van kenmerktags.
+- **Outfit Planner**: Interactieve carrousel- en slotgebaseerde outfitbouwer binnen AI Stylist met weer-, agenda-, dresscode-filters, 1-klik AI Auto-styling en live harmonie-statistieken.
+- **3D Try-On Paskamer & 3D View**: Interactieve WebGL 3D-studio voor draaien, zoomen, inspecteren van losse kledingstukken, schakelen tussen lagen en bekijken van gelaagde outfits op uw 3D-avatar op Web en Mobiel.
 - **Virtuele AI-Stylist**: Een conversationele assistent die uw garderobe, Google Agenda-afspraken en lokale weersvoorspellingen in samenhang beoordeelt om dagelijkse outfits voor te stellen.
 - **Circulaire Marktplaats**: Veilig peer-to-peer kopen, verkopen, ruilen en huren van kleding om afval door fast fashion te verminderen.
 - **Cost-Per-Wear (CPW)-analyses**: Inzicht in de totale waarde van uw garderobe, benuttingsgraden en gebruiksoptimalisatie.
 
 ### Technologiearchitectuur
 - **Backend Edge**: Python 3.11 met FastAPI, gebruikmakend van asynchrone Motor-drivers verbonden met een speciale on-premises MongoDB 7.0-database op NVMe-opslag.
-- **Frontend SPA**: React 19 single-page applicatie met aangepaste `useSyncExternalStore`-stores (`stylistStore`, `dailySuggestionsStore`, `useOutfitStore`, `useClosetStore`, `useSuitcaseStore`), Tailwind CSS, Shadcn/UI-componenten en `react-i18next` met ondersteuning voor 13 talen.
+- **Frontend SPA & 3D-Studio**: React 19 single-page applicatie met aangepaste `useSyncExternalStore`-stores (`stylistStore`, `dailySuggestionsStore`, `useOutfitStore`, `useClosetStore`, `useSuitcaseStore`), Tailwind CSS, Shadcn/UI-componenten, Three.js / React Three Fiber 3D-paskamerstudio en `react-i18next` met ondersteuning voor 13 talen.
 - **Status- & Netwerkoptimalisatie**: Deduplicatie van lopende verzoeken, 15-minuten store-caching en `visibilitychange`-tabbladvalidatie, wat resulteert in nul achtergrond-GET-verzoeken tijdens inactiviteit.
-- **Lokale Machine Learning & Maatvoering**: CPU-lokale U2-Net (`rembg`) achtergrond-matting, SegFormer-b2 kledinganalyse, Fashion-CLIP-embeddings en het ANSUR II regressiemodel voor fysieke lichaamsmaten (`body_predictor.py`). Bevat de speciale on-premises `dressapp-eyes`-container met een gefinetuned `Qwen 2.5 VL 3B`-model (`Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf` + `mmproj`) op poort 7860 voor gratis gebruikers (Free Tier) en automatische quotum-fallback.
+- **Lokale Machine Learning & Maatvoering**: CPU-lokale U2-Net (`rembg`) achtergrond-matting, SegFormer-b2 kledinganalyse, Fashion-CLIP-embeddings en het ANSUR II regressiemodel voor fysieke lichaamsmaten (`body_predictor.py`). Gemini-visiemodellen verzorgen geautomatiseerde kledingtagging over alle abonnementen heen (met lokale fallback indien geconfigureerd).
 - **Conversationele STT/TTS**: Realtime client-side Web Speech-herkenning als fallback, multimodale server-side Gemini-modulaties en on-device offline Piper/Sherpa-ONNX-engines.
 - **Externe Integratiediensten**: OpenWeatherMap API voor het ophalen van weergegevens, Google Calendar OAuth voor het exporteren van dagschema's, OpenStreetMap (Nominatim) voor automatisch aanvullen van adressen, en PayPal Subscriptions/Checkout REST API's.
 
@@ -32,10 +34,11 @@ DressApp is een door AI aangedreven persoonlijke garderobebeheerder, stylingadvi
 - **Omgevingsvariabelen**: Configuratie van API-sleutels (`GEMINI_API_KEY`, `EYES_API_TOKEN`, `DEEPGRAM_API_KEY`, `OPENWEATHER_API_KEY`, `PAYPAL_LIVE_CLIENT_ID/SECRET` en Google Calendar OAuth-tokens).
 
 ### Vereisten voor de Gebruikersapp
-- **Webbrowser**: Google Chrome of Apple Safari (vereist voor volledige compatibiliteit met spraakfuncties).
+- **Webbrowser**: Google Chrome of Apple Safari met WebGL ingeschakeld (vereist voor vloeiende weergave van de 3D Try-On Studio en volledige spraakcompatibiliteit).
+- **Mobiele App**: DressApp voor iOS of Android met WebView-grafische ondersteuning voor ingesloten 3D Try-On-voorbeelden vanuit de Outfit Planner.
 - **Machtigingen**: Verleen cameramachtiging (voor kledingfoto's en QR-scans) en microfoonmachtiging (voor spraakgesprekken).
-- **Gelaagde Zero-BYOK AI**: Gratis gebruikers maken gebruik van het on-premises Eyes-model (`Qwen 2.5 VL 3B`) van DressApp; abonnees met een Manager- of Professional-abonnement profiteren van het snelle Cloudmodel (`Gemini 3.5 Flash`). Er zijn geen door de gebruiker verstrekte API-sleutels nodig.
-- **Netwerk**: Actieve internetverbinding voor LLM-verwerking, waarbij IndexedDB-caching zorgt voor het offline doorbladeren van de catalogus.
+- **Zero-BYOK Platformconfiguratie**: Alle abonnementen (**Free**, **Manager** en **Professional**) draaien op dezelfde styling- en visieservice zonder dat door de gebruiker verstrekte API-sleutels nodig zijn.
+- **Netwerk**: Actieve internetverbinding voor kastscans en styling, waarbij IndexedDB-caching zorgt voor het offline doorbladeren van de catalogus.
 
 ---
 
@@ -156,24 +159,51 @@ Analyseer de kapitaalwaarde van uw garderobe, volg het gebruik van kledingstukke
 
 ---
 
-### 3.5 Outfit Canvas & Planner
-Bouw, combineer lagen en beoordeel outfitvoorstellen op een interactief 2D-avatarcanvas.
+### 3.5 Outfit Planner
+Combineer, leg in lagen en beoordeel complete outfits met interactieve carrousels, slimme filters, 1-klik AI Auto-styling en compatibiliteitsscores.
 
-1. Open de **Outfit Canvas**-planner.
-2. **Bovenkleding in Lagen (Dubbel Canvas)**: Als uw outfit bovenkleding (bijv. een jas) over een bovenstuk bevat, toont de pagina twee verticale canvasmodules: "Met Bovenkleding" (toont de jas als bovenste laag) en "Zonder Bovenkleding" (toont het bovenstuk eronder).
-3. **Interactieve 2D-elementen**: Tik direct op een kledingstuk op het lichaam van de avatar. De app stuurt u rechtstreeks naar het detailscherm van dat kledingstuk.
-4. **Tabblad Statistieken (Metrics) Bekijken**: Klik op de detailknop en kies het tabblad **Metrics** om voortgangsbalken te bekijken voor compatibiliteitscriteria:
-   - *Kleurharmonie (Color Harmony)* (neutrale harmonie)
-   - *Patrooncompatibiliteit (Pattern Compatibility)* (voorkomen van vloekende patronen)
-   - *Lichaamspasvorm (Body Fitting)* (maatovereenkomst)
-   - *Weermatch (Weather Match)* (geschiktheid voor het seizoen)
-   - *Evenementmatch (Event Match)* (geschiktheid voor de activiteit)
-   - *Locatiematch (Location Match)* (controle op bescheidenheidsregels)
-5. **Hernoemen/Beschrijven**: Klik op het potloodpictogram om outfitnamen en -beschrijvingen te bewerken.
+1. Open **AI Stylist** en ga naar het tabblad **Outfit Planner** (open op mobiel direct de weergave Outfit Planner).
+2. **Context & Filters Instellen**:
+   - Klik op **View 7-Day Planner** om uw wekelijkse lookkalender te bekijken of zet de schakelaar **Google Calendar** aan onder **Today's Agenda** om outfits af te stemmen op de afspraken van vandaag.
+   - Filter beschikbare kledingstukken op **Tag** of kies een dresscode onder **Style** (`All Styles`, `Casual`, `Smart-Casual`, `Business`, `Formal`, `Athletic`, `Traditional`). Het lokale weer wordt automatisch geladen om lagen te begeleiden.
+3. **Uw Look Handmatig Samenstellen**:
+   - Kies tussen **Separates (Top & Bottom)** of **Full Body (Dress / Jumpsuit / Sari)**. Wisselen van modus vergrendelt botsende slots zodat u nooit per ongeluk incompatibele stukken mengt (klik altijd op **Switch to this** om te wisselen).
+   - Veeg of blader door de horizontale categoriecarrousels (**Outerwear**, **Full Body**, **Top**, **Bottom**, **Footwear** en **Accessories**) en zet optionele **Outerwear** of **Accessories** aan of uit naar wens.
+   - Tik op Web op een gecentreerd kledingstuk om een snelle detailkaart te openen, of gebruik op Mobiel het **Lock**-pictogram op een slot om favorieten vast te zetten terwijl u andere slots wijzigt.
+4. **1-Klik AI Auto-Styling Gebruiken**: Tik op **Auto** (gebruikt 1 AI-credit) om de carrousels te laten draaien en een weer- en agendabewuste look uit uw kast samen te stellen, inclusief **Stylist's Advice** waarin wordt uitgelegd waarom de combinatie werkt.
+5. **Lagen Controleren & Avatarvoorbeeld Bekijken**:
+   - Bekijk een live melding **Needs Attention** bij thermische of laagconflicten en tik op een voorgestelde vervangchip om direct te wisselen, of tik op **Save Anyway**.
+   - Bekijk in het plannervoorbeeld hieronder het 2D-avatarcanvas: als een outfit bovenkleding over een bovenstuk bevat, verschijnen automatisch naast elkaar **With Outerwear** en **Without Outerwear**. Tik direct op een kledingstuk op de avatar om naar de details te gaan.
+6. **Harmonie & Statistieken Bekijken**: Open **Pieces** om elk kledingstuk van de look te zien of schakel naar **Metrics** voor voortgangsbalken en percentages voor 6 criteria:
+   - *Kleurharmonie (Color Harmony)* (kleurcoördinatie)
+   - *Patrooncompatibiliteit (Pattern Compatibility)* (patroonbalans)
+   - *Lichaamspasvorm (Body Fitting)* (maat & silhouet)
+   - *Weermatch (Weather Match)* (temperatuur- & seizoengeschiktheid)
+   - *Evenementmatch (Event Match)* (geschiktheid voor de gelegenheid)
+   - *Locatiematch (Location Match)* (dresscode- & bescheidenheidsregels)
+7. **Opslaan, Hernoemen, Delen of in 3D Bekijken**: Tik op **Save Outfit** om de look op te slaan, klik op het potloodpictogram om naam of beschrijving te wijzigen, gebruik **Share** om te delen of tik op **3D Try-On** om de outfit in 3D te passen.
 
 ---
 
-### 3.6 Kofferassistent (Suitcase Assistant)
+### 3.6 3D Try-On Paskamer & 3D View
+Inspecteer afzonderlijke kledingstukken zelfstandig in 3D of pas complete gelaagde outfits op een interactieve, aanpasbare 3D-avatar.
+
+1. **Open `3D Try-On` of `3D View`**:
+   - **Volledige Outfit 3D Try-On**: Tik op **3D Try-On** in de Outfit Planner, Opgeslagen Outfits, AI Stylist-outfitkaarten of de knop **3D Dressing Room** in uw **Kast (Closet)** of het voorbeeldscherm van **Item Toevoegen** (en op Mobiel in het Outfit Planner-voorbeeld).
+   - **Losse Item-weergave (`3D View`)**: Open de detailpagina van een willekeurig item en tik op **3D View** om het kledingstuk meteen los in 3D te bekijken — zonder eerst het avatarmodel te downloaden. Tik in de studio op elk gewenst moment op **Show Avatar** om de pasvorm op uw 3D-model te zien, of op **Garment Only** om de avatar weer te verbergen.
+2. **Navigeren in de 3D-Studio**:
+   - Sleep overal over het canvas om 360° te draaien, knijp of scroll om te zoomen en gebruik de camera-presets (**Full Body**, **Upper Body**, **Lower Body**, **Side view**, **Back view**, **360° Rotate** en **Reset**) voor elke hoek.
+3. **Pasvorm, Lagen & Kledingstatussen Aanpassen**:
+   - Open het inklapbare paneel **Outfit Layers** om gestapelde kledingstukken in fysieke kleedvolgorde te zien (van onderlaag tot bovenkleding en accessoires). Klik op het **Eye**-pictogram van een laag om deze tijdelijk te verbergen of tonen, of klik op de rij om de itemdetails te openen.
+   - Schakel contextuele bedieningsknoppen die automatisch verschijnen wanneer relevant: **Hood On / Hood Off** (hoodies en jassen met capuchon), **Collar Open / Collar Buttoned** (overhemden met kraag) en **Full Bandana / Folded Band** (bandana's en hoofdbanden).
+   - Als de outfit een laagconflict heeft, schakel dan **Needs Attention** in om het betreffende stuk direct in 3D te markeren.
+4. **Meerhoekfoto's & Laagrealisme**:
+   - Kledingstukken die via **Item Groups** gegroepeerd zijn met voor-, achter- en zijfoto's tonen echte meerhoek-stoftexturen in 3D; items met één foto genereren automatisch een nette, bijpassende achterkanttextuur.
+   - Schoenen met hakken passen automatisch de houding en lengte van de avatar aan, terwijl hoeden, hijabs, capuchons, handschoenen en dichte schoenen overlappend haar of ledematen subtiel intrekken om visueel doorsteken te voorkomen.
+
+---
+
+### 3.7 Kofferassistent (Suitcase Assistant)
 Organiseer uw paklijst voor reizen zonder te veel in te pakken.
 
 1. Ga naar de pagina **Suitcase** en vul het reiscontextformulier in (bestemming, begin-/einddatum, reiscategorie, agenda-afspraken).
@@ -184,7 +214,7 @@ Organiseer uw paklijst voor reizen zonder te veel in te pakken.
 
 ---
 
-### 3.7 Planner & Pushherinneringen
+### 3.8 Planner & Pushherinneringen
 Stel dagelijkse stylingmeldingen in om automatisch outfitaanbevelingen te ontvangen.
 
 1. Open **Profiel** en ga naar **Planner & Push (Scheduler & Push)**.
@@ -195,7 +225,7 @@ Stel dagelijkse stylingmeldingen in om automatisch outfitaanbevelingen te ontvan
 
 ---
 
-### 3.8 Marktplaats (Doorverkoop, Verhuur, Ruilen, Weggeven)
+### 3.9 Marktplaats (Doorverkoop, Verhuur, Ruilen, Weggeven)
 Neem deel aan de peer-to-peer circulaire modemarktplaats.
 
 - **Een Advertentie Aanmaken**: Open de detailpagina van een item, selecteer **Intentie bewerken (Edit Intent)** en kies een openbare optie:
@@ -211,7 +241,7 @@ Neem deel aan de peer-to-peer circulaire modemarktplaats.
 
 ---
 
-### 3.9 Beheerdersdashboard (Admin Panel)
+### 3.10 Beheerdersdashboard (Admin Panel)
 Validatie van systeembeschikbaarheid, financiële boekhouding en beheer van gebruikersaccounts.
 
 1. Ga naar `/admin` (beschikbaar voor beheerdersrollen).
@@ -226,7 +256,8 @@ Validatie van systeembeschikbaarheid, financiële boekhouding en beheer van gebr
 
 - **Invoer**: Items verschijnen onmiddellijk in het kledingkastraster (~16 ms). Achtergronduitsneden leveren strakke, transparante PNG-resultaten op.
 - **DPP Geverifieerd-badge**: Het scannen van geldige productpaspoorten toont de groene informatiekaart met duurzaamheidsdetails.
-- **Avatar-bovenkleding**: Bovenkleding wordt op het 2D-avatarcanvas correct in lagen over bovenstukken weergegeven zonder hoofddeksels of schoenen af te snijden.
+- **Outfit Planner**: Wisselen tussen Separates en Full Body vergrendelt botsende slots netjes, **Auto** draait carrousels met AI-stylingadvies en dubbele **With / Without Outerwear**-avatarcanvassen verschijnen samen met 6 percentuele statistieken.
+- **3D Try-On & 3D View**: Zelfstandige **3D View** opent direct op het kledingstuk zonder op de avatar-mesh te wachten, terwijl **3D Try-On** gelaagde kleding in fysieke volgorde rendert met vloeiende 360°-rotatie, werkende Capuchon/Kraag/Lagen-schakelaars en meerhoek-groepstexturen.
 - **Spraakantwoord**: Tekstantwoorden van de Virtuele Stylist spelen automatisch gesproken audio af met een zichtbare geluidsgolfindicator.
 - **Abonnementen**: Upgraden naar een Manager- of Professional-abonnement verwijdert onmiddellijk de waarschuwing voor de capaciteitslimiet van de kledingkast.
 
@@ -250,6 +281,10 @@ Validatie van systeembeschikbaarheid, financiële boekhouding en beheer van gebr
 - **Probleem**: De chat toont fouten of loopt vast.
 - **Oplossing**: De server vangt Gemini `429`-snelheidslimieten op en valt automatisch terug op de on-premises Eyes-engine of het op regels gebaseerde kledingselectie-algoritme. Controleer uw internetverbinding.
 
+### Leeg Scherm of Contextverlies in de 3D-Studio
+- **Probleem**: De 3D-paskamer wordt wit/leeg na het wisselen van browsertabbladen, vergrendelen van de telefoon of bereiken van grafische geheugenlimieten.
+- **Oplossing**: Wacht even totdat de automatische herstelbanner **Restoring 3D Studio…** de WebGL-scène opnieuw laadt. Tik op Mobiel in het 3D-venster op **Retry** of op **Switch to 2D** om direct terug te keren naar het 2D-avatarvoorbeeld. Controleer of hardwareversnelling / WebGL is ingeschakeld in uw browserinstellingen.
+
 ### Geheugenpieken (OOM) op de VPS
 - **Probleem**: CPU-/RAM-pieken tijdens uploadprocessen.
 - **Oplossing**: Het invoerproces maakt gebruik van sequentiële wachtrijvergrendelingen voor batches van >5 items. Zorg ervoor dat de server beschikt over ten minste 4 GB (aanbevolen 8 GB) RAM.
@@ -259,6 +294,9 @@ Validatie van systeembeschikbaarheid, financiële boekhouding en beheer van gebr
 ## 6. Beperkingen
 
 - **Browser Web Speech API's**: Ingebouwde spraak-naar-tekst-transcriptie is beperkt tot Chrome en Safari; andere browsers vallen terug op standaard tekstinvoer.
+- **WebGL-vereiste voor 3D-Studio**: Zowel Web- als Mobiel-3D-voorbeelden vereisen hardware en browsers met WebGL-ondersteuning; oudere apparaten zonder WebGL-ondersteuning dienen het 2D Outfit Planner-voorbeeld te gebruiken.
+- **3D-Achterkanttexturen bij Enkele Foto**: Als een item slechts één voorzijde-foto heeft (en geen gekoppelde achter-/zijfoto's via **Item Group**), synthetiseert de 3D-engine automatisch een nette achterkanttextuur uit de voorstof in plaats van gefotografeerde rugprints te tonen.
+- **Mobiel 3D-Startpunt**: In de mobiele app opent **3D Try-On** vanuit het Outfit Planner-voorbeeld; de zelfstandige **3D View** op individuele itemdetailpagina's is momenteel beschikbaar op Web.
 - **Offline Client-modulaties**: Mobiele offline Piper ONNX-spraaksynthese gebruikt minder stemprofielen dan de server-side Gemini-audiomodule.
 - **Beperkingen op Afbeeldingsgrootte**: Avatar- en profieluploads worden lokaal in de browser gecomprimeerd tot 82% kwaliteit om binnen de MongoDB-documentlimiet van 16 MB te passen.
 - **Bereik van Bonanalyse**: Bij sterk vervaagde, vervormde of handgeschreven kassabonnen kan de gegevensextractie mislukken.

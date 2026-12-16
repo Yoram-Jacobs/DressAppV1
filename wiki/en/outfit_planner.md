@@ -1,33 +1,43 @@
-# Outfit Planner & 3D Dynamic Avatar Canvas
+# Outfit Planner
 
-Compose, layer, and preview coordinated outfits on your virtual 3D avatar or real-body photo before getting dressed.
+Mix, match, layer, and save complete outfits tailored to your schedule, weather, and personal style.
 
 ## Overview
-The Outfit Planner provides an interactive try-on canvas where you can layer clothes in 3D/2D using the **3-Layer System** (**Base Layer**, **Mid Layer**, and **Outer Layer / Shell**) on your realistic dynamic avatar or personal full-body photo. Preview how Base Layers, Mid Layers, Outer Layers / Shells, bottoms, dresses, shoes, and accessories map accurately to your body proportions, toggle outer layers on or off, and check fit harmony scores in real time.
+
+The **Outfit Planner** (located in the **Outfit Planner** tab inside **AI Stylist** on Web, and directly in Outfit Planner on Mobile) lets you build outfits piece by piece or generate a complete look with one tap. Choose between separates or full-body outfits, filter by tags or dress code, check for warmth and layering conflicts before saving, compare side-by-side views with and without outerwear, and preview your look in **3D Try-On**.
 
 ## Prerequisites
-- Digitized clothes in your closet (or items from the 48-piece Starter Capsule).
-- (Optional) Body measurements and skin tone configured in your Profile, or a full-body photo if you prefer trying clothes on your own photograph.
+
+- Digitized clothes saved in your **Closet**.
+- *(Optional)* Home location enabled in your **Profile** for automatic weather matching, and **Google Calendar** connected to align outfits with today's events.
+- At least 1 AI credit when using 1-tap **Auto** styling (manual mixing and saving is always free).
 
 ## Step-by-Step Instructions
-1. **Open the Canvas**: Tap the **Outfit Canvas** tab in the app.
-2. **Dress Your Avatar**: Drag and drop or tap garments to position them on your 3D dynamic avatar or full-body photo:
-   - **Base Layers, Mid Layers, Outer Layers / Shells & Dresses** automatically conform to your avatar's neckline, shoulders, torso, and outstretched arms inside-out by layer depth while preserving their original silhouette.
-   - **Pants & Skirts** position their waistband between your natural waist and hips based on their rise style (high-rise, mid-rise, relaxed, or low-rise), fit your waist and pelvis, and map cleanly along your avatar's A-stance legs while preserving their leg cut.
-   - **Shoes & Accessories** automatically split paired footwear so one shoe maps onto each foot, and anchor hats, glasses, scarves, belts, watches, and gloves directly to your avatar's anatomical landmarks.
-3. **3-Layer Stacking (Base Layer -> Mid Layer -> Outer Layer / Shell)**:
-   - Combine a **Base Layer** (T-shirt, shirt, thermal top) with an insulating **Mid Layer** (sweater, hoodie, cardigan, fleece, vest) and/or a weather-blocking **Outer Layer / Shell** (rain jacket, windbreaker, coat, blazer).
-   - Use the **Outfit Layers** toggle to view your outfit **With Outer Layers** (Mid/Outer layers stacked cleanly over your Base Layer) or **Base Only** so you can inspect every layer underneath.
-4. **Tap for Details**: Tap any garment directly on your avatar's body to open its detail card or swap it for an alternative.
-5. **Check Compatibility Scores**: Review the harmony bars showing how well the colors, fabrics, weather suitability, and formality match.
-6. **Save to Calendar**: Tap **Save Look** to schedule the outfit for today or any upcoming date.
+
+1. **Open the Outfit Planner**: Open **AI Stylist** and switch to the **Outfit Planner** tab (or open Outfit Planner directly on Mobile).
+2. **Set Your Context & Filters**:
+   - Click **View 7-Day Planner** to view your weekly outfits, or turn on **Google Calendar** under **Today's Agenda** to match outfits to today's schedule.
+   - Narrow your wardrobe using **Tag** or **Style** (`All Styles`, `Casual`, `Smart-Casual`, `Business`, `Formal`, `Athletic`, or `Traditional`). Local weather loads automatically.
+3. **Build Your Look Manually**:
+   - **On Web**: Switch between **Separates (Top & Bottom)** and **Full Body (Dress / Jumpsuit / Sari)**. Switching modes locks conflicting rows automatically so incompatible items never overlap (click **Switch to this** anytime to change modes). Scroll through **Outerwear** (toggle on/off), **Full Body**, **Top**, **Bottom**, **Footwear**, and **Accessories** (toggle on/off), and tap any centered item to view quick details.
+   - **On Mobile**: Pick pieces across 5 physical slots (**Outerwear**, **Top**, **Bottom**, **Footwear**, **Accessories**) and tap **Lock** on any slot to keep favorite items pinned while swapping others.
+4. **Use 1-Tap AI `Auto` Styling**: Tap **Auto** (uses 1 AI credit) to spin the categories and assemble a weather- and calendar-ready outfit from your closet, complete with **Stylist's Advice** explaining why the combination works.
+5. **Check Layering Warnings & Dual Outerwear Preview**:
+   - Review any **Needs Attention** warmth or layering notice and tap a suggested replacement chip for an instant swap, or tap **Save Anyway**.
+   - Scroll down to preview the look on your 2D avatar. When an outfit includes outerwear over a top, side-by-side **With Outerwear** and **Without Outerwear** previews appear automatically. Tap any garment on the avatar to jump to its details.
+6. **Review Match Scores, Save, Share & Open in 3D**: Check **Pieces** or open **Metrics** to see percentage match bars across *Color Harmony*, *Pattern Compatibility*, *Body Fitting*, *Weather Match*, *Event Match*, and *Location Match*. Tap **Save Outfit**, edit its name or notes using the pencil icon, tap **Share**, or tap **3D Try-On** to preview the outfit in 3D.
 
 ## Expected Results
-A realistic, beautifully layered preview of your outfit that eliminates guesswork and prevents morning wardrobe changes.
+
+Selected garments sync immediately with the outfit preview, dual **With / Without Outerwear** views appear whenever outerwear is paired over a top, compatibility percentages guide your choices, and saved looks are ready for your calendar or **3D Try-On**.
 
 ## Troubleshooting
-- **Coat or hoodie appears behind shirt**: Ensure knitwear/hoodies/vests are categorized as **Mid Layer** and jackets/coats/raincoats as **Outer Layer / Shell** so the system automatically layers them outside your **Base Layer**.
-- **Avatar looks misaligned**: Open your Profile to check your height and weight settings, or tap "Reset Avatar" to restore default mannequin proportions.
+
+- **A category row appears faded or locked**: You are currently in the opposite mode (**Separates** vs. **Full Body**). Click **Switch to this** on the locked row to switch modes and activate it.
+- **Auto didn't build an outfit**: Make sure your closet has tops, bottoms (or full-body items), and shoes matching your active **Tag** and **Style** filters, and check that you have at least 1 AI credit available.
+- **Today's events are missing**: Turn on the **Google Calendar** switch under **Today's Agenda** or reconnect Google Calendar in your **Profile**.
 
 ## Limitations
-- Clothing stacks strictly inside-out (**Base Layer -> Mid Layer -> Outer Layer / Shell**); specialized custom reversals (e.g. wearing a T-shirt over a hoodie) are not manually draggable.
+
+- Building and saving outfits manually is always free; tapping **Auto** uses 1 AI credit per suggestion.
+- Active **Tag** and **Style** filters hide non-matching garments; clear your filters to browse your entire closet.

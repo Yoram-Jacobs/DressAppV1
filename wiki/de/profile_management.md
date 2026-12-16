@@ -1,38 +1,36 @@
 # Ihr Profil verwalten
 
-Auf Ihrer **Profil**-Seite legen Sie Ihre Maße, Stilvorlieben, Ihren Avatar und Ihre Benachrichtigungen fest, damit DressApp optimal zu Ihnen passt.
+Auf Ihrer Seite **Profil** sind Ihre Körpermaße, 3D-Avatar-Einstellungen, Stilvorlieben, Sprache, Abonnementlimits und Benachrichtigungseinstellungen gespeichert.
 
-## Profilbereiche
+## Überblick
 
-1. **Fotos & 3D-Avatar**:
-   - Passen Sie Ihren **3D-Avatar** an, der anhand Ihrer Körpermaße und 8 natürlicher Hautton-Optionen aktualisiert wird, oder laden Sie ein Ganzkörperfoto für persönliche Foto-Anproben hoch. DressApp richtet Kleidung und Accessoires an Schultern, Brust, Taille, Hüfte, Armen, Beinen und Füßen aus.
-   - Aktivieren Sie das **Punktwolken-Passformnetz** auf Ihrer Avatar-Bühne, um zu prüfen, wie Kleidungsstücke an Ihren Maßen sitzen.
+Die Einstellungen auf der Seite **Profil** sind in drei aufklappbare Bereiche unterteilt (**Identität**, **Abonnement** und **Mehr**), ergänzt durch Schnellzugriffe auf **Garderoben-Einblicke**, **Sprache & Stimme** sowie **Kleiderschrank importieren**. Jedes Konto funktioniert sofort einsatzbereit – ohne persönliche API-Schlüssel oder manuelle KI-Konfiguration.
 
-2. **Stilvorlieben**:
-   - Wählen Sie Ihre bevorzugten Stile, Lieblingsfarben, Kleidungsstücke, die Sie meiden, sowie Ihr Bedeckungsniveau (Lässig, Moderat oder Konservativ). Ihr Stylist beachtet diese Vorgaben bei jedem Outfit-Vorschlag.
+## Voraussetzungen
 
-3. **Persönliche Daten & Kontaktdaten**:
-   - Speichern Sie Ihren Namen, Ihre E-Mail-Adresse, Ihr Geburtsdatum, Ihre Telefonnummer für Benachrichtigungen und Ihre Wohnadresse mit automatischer Straßen- und Stadtsuche.
-   - Wenn Sie sich mit Google anmelden, können Sie Ihre grundlegenden Kontaktdaten mit einem Klick übernehmen.
+- Ein angemeldetes DressApp-Konto.
+- Optional: ein Maßband für Körpergröße, Taillenumfang und Fußlänge, ein Ganzkörperfoto, falls Sie auch 2D-Foto-Anproben nutzen möchten, sowie ein Google-Konto oder eine PayPal-E-Mail-Adresse, falls Sie Ihren Kalender verknüpfen oder auf dem Marktplatz verkaufen möchten.
 
-4. **Körpermaße & Größen**:
-   - Geben Sie vier Maße ein (**Körpergröße**, **Gewicht**, **Taillenumfang** und **Fußlänge**), und DressApp schätzt Ihre übrigen Proportionen (**Schultern**, **Brust**, **Hüfte**, **Ärmellänge**, **Innenbeinlänge** und **Außenbeinlänge**), um Konfektionsgrößen zu empfehlen und Ihren 3D-Avatar zu skalieren.
-   - Sie können jedes Maß jederzeit manuell anpassen.
+## Schritt-für-Schritt-Anleitung
 
-5. **Lebensstil & Beruf**:
-   - Teilen Sie Ihren Alltag und Ihren Beruf mit, damit Outfit-Ideen und **Trend-Scout**-Artikel zu Ihrem täglichen Leben passen.
+1. Öffnen Sie **Profil** in der Hauptnavigationsleiste.
+2. Klappen Sie **Identität** auf, um folgende Bereiche einzurichten: **Fotos & 3D-Avatar** (Körpermaße anpassen, aus 8 natürlichen Hauttönen wählen, Haareinstellungen festlegen, das **Punktwolken-Passformnetz** ein-/ausschalten oder ein Ganzkörperfoto hochladen), **Persönliche Daten & Kontakt** (Name, E-Mail, Geburtsdatum, Telefonnummer und Adresssuche), **Körpermaße** (Größe, Gewicht, Taillenumfang und Fußlänge eingeben, um Schultern, Brustumfang, Hüfte, Ärmellänge, Innen- und Außenbeinlänge schätzen zu lassen oder Werte manuell anzupassen sowie zwischen `cm / kg` und `in / lb` zu wechseln), **Lebensstil & Beruf** und **Stilvorlieben** (bevorzugte Stile, Wunschfarben, zu vermeidende Teile und Kleidungsstil-Grad).
+3. Klappen Sie **Abonnement** auf, um Ihren Tarif (**Free**, **Manager** für 10 $/Monat oder 100 $/Jahr bzw. **Professional** für 15 $/Monat oder 150 $/Jahr), Ihre Kleiderschrank-Auslastung, das Guthaben an **Täglichen Credits** (10 tägliche Credits im Free-Tarif, über 30 Tage auf bis zu 300 ansparbar), Ihr Guthaben an **Foto-Credits**, Tarif-Upgrade- oder Kündigungsoptionen sowie die Synchronisierung mit **Google Kalender** zu prüfen.
+4. Klappen Sie **Mehr** auf, um **Zeitplan & Push-Benachrichtigungen** (`Morgendliche Outfit-Erinnerungen`), **Shopping-Assistent** (Chrome-Erweiterung und mobiler Shopping-Hub), **Garderobe aus anderen Apps importieren** (Manager und Professional), **Auszahlungseinstellungen** (PayPal-E-Mail für Marktplatz-Auszahlungen), die Registrierung im **Expertenverzeichnis** (für Stylistinnen/Stylisten, Schneiderinnen/Schneider und Designerinnen/Designer) sowie Ihren persönlichen Einladungslink (+10 kostenlose Kleiderschrank-Plätze pro registrierter Person, bis zu 150 Teile im Free-Tarif) einzurichten.
+5. Nutzen Sie die Steuerelemente unter **Sprache & Stimme** oben im Bereich **Profil**, um eine der 13 unterstützten Sprachen auszuwählen, Ihre Stylist-Stimme festzulegen und den Standortzugriff für lokales Wetter und Angebote in Ihrer Nähe zu erlauben.
 
-6. **Maßeinheiten**:
-   - Wechseln Sie jederzeit zwischen metrisch (**cm / kg**) und imperial (**in / lb**).
+## Erwartete Ergebnisse
 
-7. **Experten-Verzeichnis & Auszahlungen**:
-   - Mode-Stylisten, Schneider und Designer können sich für das **Experten-Verzeichnis** registrieren und eine PayPal-E-Mail-Adresse für Marketplace-Auszahlungen hinterlegen.
+Änderungen der Körpermaße passen Ihren 3D-Avatar sofort an und steuern die Größenempfehlungen des **Shopping-Assistenten**; Stil- und Kleidungsstil-Vorgaben prägen die Ergebnisse in **Stylist**, **Outfit-Planer** und **Koffer**; und Sprachänderungen stellen die Benutzeroberfläche umgehend um (einschließlich Rechts-nach-links-Layouts für Arabisch und Hebräisch).
 
-8. **Integrierter Dienst**:
-   - Es sind keine technischen Einstellungen oder persönlichen Schlüssel nötig. Jedes DressApp-Konto funktioniert sofort.
+## Fehlerbehebung
 
-9. **Abonnement & Kleiderschrank-Speicher**:
-   - Prüfen Sie Ihren aktuellen Tarif und Ihre Kleiderschrank-Nutzung oder kopieren Sie Ihren persönlichen Einladungslink, um **+10 kostenlose Artikelplätze** für jeden Freund zu erhalten, der sich anmeldet (bis zu 150 Artikel im Free-Tarif).
+- **Maße wirken nach einem Regionswechsel falsch**: Prüfen Sie vor dem Speichern neuer Zahlen, ob unter **Maßeinheiten** metrisch (`cm / kg`) oder imperial (`in / lb`) eingestellt ist.
+- **Plätze durch Einladungen haben sich nicht erhöht**: Eingeladene Personen müssen sich über Ihren persönlichen Einladungslink registrieren; der Free-Tarif ist auf insgesamt 150 Plätze begrenzt (100 Basisplätze plus bis zu 50 Bonusplätze durch 5 registrierte Personen).
+- **Downgrade-Bestätigung warnt vor gelöschter Kleidung**: Beim Wechsel von **Manager** oder **Professional** zu **Free** werden zusätzliche Plätze entfernt und nach Ihrer Bestätigung nur die zuletzt hinzugefügten 100 Teile behalten.
 
-10. **Sprache, Stimme & Standort**:
-    - Wählen Sie aus **13 unterstützten Sprachen**, legen Sie Ihre bevorzugte Stylist-Stimme fest und erlauben Sie den Standortzugriff für lokales Wetter und Angebote in Ihrer Nähe.
+## Einschränkungen
+
+- Automatisch geschätzte Maße (Schultern, Brustumfang, Hüfte, Ärmellänge, Innen- und Außenbeinlänge) werden aus Körpergröße, Gewicht, Taillenumfang und Fußlänge berechnet; messen und korrigieren Sie einzelne Werte manuell, wenn es auf exakte Maße ankommt.
+- **Garderobe aus anderen Apps importieren** und **Trend-Scout** erfordern die Tarife **Manager** oder **Professional**.
+- Ein Eintrag im **Expertenverzeichnis** sowie das Erstellen von Werbekampagnen erfordern ein **Professional**-Abonnement.

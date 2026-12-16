@@ -1,30 +1,33 @@
-# Campagnes de mode locales
+# Campagnes mode locales
 
-Parcourez les offres de mode locales, les remises et les promotions de stylistes près de chez vous.
+Découvrez les offres mode locales, remises et promotions de stylistes près de chez vous.
 
-## Aperçu
-Les boutiques locales, tailleurs, personal shoppers et stylistes partagent des promotions régionales, des remises et des nouveautés via les Campagnes. Vous pouvez parcourir, enregistrer et obtenir l'itinéraire vers les offres locales.
+## Vue d'ensemble
+
+Les boutiques locales, tailleurs, personal shoppers et stylistes partagent des promotions régionales, des remises et des nouveautés via **Campagnes**. Vous pouvez parcourir les offres actives, ouvrir l'itinéraire de la boutique sur une carte, enregistrer des offres pour plus tard et copier les codes promo.
 
 ## Prérequis
-- Un compte DressApp vérifié.
-- **Services de localisation** activés pour voir les offres à proximité.
 
-## Étape par étape
+- Un compte DressApp vérifié.
+- Les **Services de localisation** activés afin que DressApp puisse afficher les offres à proximité de chez vous.
+
+## Instructions étape par étape
+
 1. **Parcourir les campagnes** : Ouvrez la page **Experts** et sélectionnez l'onglet **Campagnes** pour voir les promotions actives près de chez vous.
-2. **Voir les détails** : Appuyez sur n'importe quelle campagne pour lire la description, les codes promo et les dates de validité.
-3. **Localiser sur Google Maps** : Utilisez la carte intégrée ou appuyez sur le lien d'adresse pour ouvrir l'itinéraire dans Google Maps.
-4. **Enregistrer et partager** : Ajoutez une campagne aux favoris pour l'enregistrer, ou appuyez sur Partager pour l'envoyer à vos amis.
-5. **Utiliser le coupon** : Copiez le code promo indiqué sur la page de la campagne et présentez-le dans la boutique locale.
+2. **Consulter les détails** : Appuyez sur n'importe quelle campagne pour lire la description, les détails de la remise, le code promo et les dates de validité.
+3. **Localiser sur Google Maps** : Utilisez la carte intégrée ou appuyez sur le lien de l'adresse pour ouvrir l'itinéraire dans Google Maps.
+4. **Enregistrer et partager** : Ajoutez une campagne à vos favoris pour la retrouver plus tard, ou appuyez sur **Partager** pour l'envoyer à vos amis.
+5. **Utiliser un code promo** : Copiez le code promo depuis la page de la campagne et présentez-le dans la boutique locale ou le studio du styliste.
 
 ## Résultats attendus
-- Promotions locales actives affichées dans votre rayon de distance.
-- Repères sur la carte et liens rapides vers l'itinéraire et les coordonnées.
+
+Les promotions locales actives s'affichent dans le rayon de distance choisi, accompagnées de repères sur la carte, de liens de contact et de codes promo utilisables.
 
 ## Dépannage
-- **Aucune campagne visible** :
-  - Vérifiez votre rayon de distance dans **Profil → Notifications de campagne** et élargissez-le à 25 km ou 50 km.
-  - Assurez-vous que l'accès à la localisation est activé pour DressApp.
-- **Code promo invalide** : Vérifiez les dates d'activité de la campagne.
+
+- **Aucune campagne visible** : Ouvrez **Profil** > **Notifications de campagne** et élargissez votre rayon de distance (par exemple à 25 km ou 50 km), et vérifiez que l'accès à la localisation est activé pour DressApp.
+- **Le code promo ne fonctionne pas** : Vérifiez les dates de début et de fin de validité sur la page de l'offre.
 
 ## Limites
-- Les offres sont locales ; si aucun expert vérifié ne mène de campagne active dans votre secteur, le fil sera vide.
+
+- Les offres dépendent de la participation locale ; si aucun expert vérifié n'a de campagne active près de votre position, le fil apparaît vide.

@@ -1,25 +1,33 @@
-# Directorio de estilistas certificados
+# Directorio de Estilistas Certificados
 
-Colabore con profesionales de la moda, sastres y diseñadores personales examinados.
+Conéctate con estilistas de moda verificados, sastres, compradores personales y asesores de imagen.
 
 ## Descripción general
-Explore el Directorio de expertos para contratar asesores de estilo que puedan acceder a su armario digital o registre sus propios servicios para obtener clientes potenciales.
+
+Explora el **Directorio de Expertos** para encontrar y contactar especialistas en moda para estilismo personal, sastrería o asesoría de armario, o registra el perfil de tu propio negocio si eres un profesional certificado.
 
 ## Requisitos previos
-- Una biografía profesional y datos de contacto si se registra como experto.
 
-## Paso a paso
-1. **Buscar Registro**: Abra la pestaña Expertos y busque por especialidad, ciudad o país.
-2. **Comuníquese con estilistas**: vea portafolios y haga clic en enlaces directos para contactar por correo electrónico, teléfono o sitio web.
-3. **Registrar servicios**: Vaya a Detalles del perfil, active "Fashion Pro", complete el nombre de su empresa y su biografía, y haga clic en Guardar.
-4. **Clasificar localmente**: la geolocalización del navegador ayuda a los usuarios locales a encontrarle primero en su región.
+- Una cuenta de DressApp para explorar y contactar expertos.
+- Para registrar tu propio negocio en el directorio: una suscripción activa al plan **Professional**, además del nombre de tu negocio, especialidad, biografía y datos de contacto.
+
+## Instrucciones paso a paso
+
+1. **Explora el directorio**: Abre la pestaña **Expertos** y busca o filtra por especialidad, idioma, ciudad o país.
+2. **Contacta a un estilista**: Revisa los portafolios de los expertos y usa los enlaces directos de correo, teléfono, sitio web o reserva para coordinar una consulta.
+3. **Registra tus servicios (Expertos)**: Abre **Perfil**, activa **Fashion Pro**, completa el nombre de tu negocio, especialidad, biografía y enlaces de contacto, y toca **Guardar**.
+4. **Mejora la visibilidad local**: Mantén actualizados tu ciudad, país y ubicación del navegador para que los compradores cercanos vean tu perfil primero.
 
 ## Resultados esperados
-Un directorio detallado y regional de especialistas en moda con rutas de contacto seguras.
+
+Los compradores obtienen un directorio sensible a la región con especialistas en moda y vías de contacto directas, y los profesionales aprobados aparecen en los resultados de búsqueda locales.
 
 ## Solución de problemas
-- **No visible en el directorio**: asegúrese de que el estado de aprobación de su perfil sea "aprobado" (pendiente de revisión del administrador al momento del registro).
-- **Búsqueda local incorrecta**: Verifique que los parámetros de su ciudad y país estén escritos correctamente.
+
+- **El perfil no aparece en el directorio**: Verifica que tu registro de experto haya sido aprobado (los registros nuevos esperan en una cola de revisión administrativa) y que tu suscripción **Professional** esté activa.
+- **La búsqueda local muestra la región equivocada**: Comprueba que los campos de ciudad y país estén escritos correctamente en **Perfil**.
 
 ## Limitaciones
-- Los contratos, tarifas y sesiones de estilismo se organizan directamente entre usted y el experto fuera de la plataforma DressApp.
+
+- Los acuerdos de estilismo, tarifas de consulta y programación de citas se coordinan directamente entre tú y el experto fuera de DressApp.
+- Publicar un perfil profesional requiere un plan **Professional** activo y aprobación del administrador.

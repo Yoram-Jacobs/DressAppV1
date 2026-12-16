@@ -1,25 +1,33 @@
-# Diretório de estilistas certificados
+# Diretório de Estilistas Certificados
 
-Colabore com profissionais de moda, alfaiates e designers pessoais avaliados.
+Conecte-se com estilistas de moda, alfaiates, personal shoppers e consultores de imagem verificados.
 
-## Visão geral
-Navegue no Diretório de Especialistas para contratar consultores de estilo que possam acessar seu armário digital ou registre seus próprios serviços para obter leads de clientes.
+## Visão Geral
+
+Navegue pelo **Diretório de Especialistas** para encontrar e contatar especialistas em moda para consultoria de estilo pessoal, alfaiataria ou revisão de guarda-roupa, ou cadastre o seu próprio perfil profissional se você for um profissional certificado.
 
 ## Pré-requisitos
-- Uma biografia profissional e detalhes de contato se estiver se registrando como especialista.
 
-## Passo a passo
-1. **Navegar pelo Cadastro**: Abra a aba Especialistas e pesquise por especialidade, cidade ou país.
-2. **Entre em contato com estilistas**: visualize portfólios e clique em links diretos para contato por e-mail, telefone ou site.
-3. **Registrar serviços**: Vá para Detalhes do perfil, alterne para "Fashion Pro", preencha o nome e a biografia da sua empresa e clique em Salvar.
-4. **Classificar localmente**: a geolocalização do navegador ajuda os usuários locais a encontrar você primeiro em sua região.
+- Uma conta do DressApp para navegar e entrar em contato com especialistas.
+- Para cadastrar seu próprio negócio no diretório: uma assinatura ativa do plano **Professional**, além do nome do negócio, especialidade, biografia e dados de contato.
 
-## Resultados esperados
-Um diretório detalhado e regional de especialistas em moda com caminhos de contato seguros.
+## Instruções Passo a Passo
 
-## Solução de problemas
-- **Não visível no diretório**: certifique-se de que o status de aprovação do seu perfil seja "aprovado" (revisão administrativa pendente no registro).
-- **Pesquisa local incorreta**: verifique se os parâmetros de cidade e país estão digitados corretamente.
+1. **Navegue pelo Diretório**: Abra a aba **Especialistas** e pesquise ou filtre por especialidade, idioma, cidade ou país.
+2. **Contate um Estilista**: Veja os portfólios dos especialistas e use os links diretos de e-mail, telefone, site ou agendamento para marcar uma consultoria.
+3. **Cadastre seus Serviços (Especialistas)**: Abra o **Perfil**, ative **Fashion Pro**, preencha o nome do negócio, especialidade, biografia e links de contato e toque em **Salvar**.
+4. **Melhore a Descoberta Local**: Mantenha sua cidade, país e localização do navegador atualizados para que compradores próximos vejam seu perfil primeiro.
+
+## Resultados Esperados
+
+Os usuários contam com um diretório regionalizado de especialistas em moda com canais de contato direto, e os profissionais aprovados aparecem nos resultados de busca locais.
+
+## Solução de Problemas
+
+- **O perfil não aparece no diretório**: Verifique se o seu cadastro de especialista já foi aprovado (novos cadastros aguardam na fila de análise da administração) e se a sua assinatura **Professional** está ativa.
+- **A busca local mostra a região errada**: Confirme se os campos de cidade e país estão escritos corretamente no **Perfil**.
 
 ## Limitações
-- Contratos, taxas e sessões de estilo são acertados diretamente entre você e o especialista fora da plataforma DressApp.
+
+- Contratos de consultoria de estilo, honorários e agendamentos de sessões são combinados diretamente entre você e o especialista fora do DressApp.
+- Listar um perfil profissional exige um plano **Professional** ativo e aprovação da administração.

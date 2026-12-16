@@ -1,49 +1,65 @@
 # Kleding toevoegen aan je kast
 
-Voeg je kleding binnen enkele seconden toe aan DressApp, of je nu één stuk, een volledige outfit die je draagt of meerdere stukken samen in je kast fotografeert.
+Voeg binnen enkele seconden kleding toe aan DressApp, of je nu één item fotografeert, een volledige outfit die je draagt, of meerdere stukken tegelijk in je kast.
 
 ## Overzicht
-Je kunt kleding toevoegen door foto's te maken met je camera, opgeslagen foto's uit je galerij te uploaden, EU-product-QR-codes te scannen of online winkellinks en aankoopbewijzen te importeren. DressApp schoont de achtergrond op en vult de gegevens voor je in.
+
+Je kunt kleding toevoegen door foto's te maken met je camera, opgeslagen foto's uit je galerij te uploaden, EU-product-QR-tags te scannen of links en digitale aankoopbewijzen uit webshops te importeren. DressApp verwijdert automatisch de achtergrond en vult de kledinggegevens in, zonder dat je API-sleutels of technische instellingen nodig hebt.
+
+## Vereisten
+
+- Een DressApp-account (werkt meteen na inloggen zonder externe API-sleutels).
+- Een apparaatcamera of opgeslagen foto's van je kleding.
+- Beschikbare kastruimte (Free-accounts bevatten 100 itemplekken, uit te breiden tot 150 via vrienduitnodigingen; Manager- en Professional-abonnementen bieden onbeperkte ruimte).
+- Beschikbare credits: Free-accounts ontvangen 10 dagelijkse credits (op te sparen tot 300 in 30 dagen) voor scans van losse items en gedragen outfits. Kledingkastfoto's met meerdere items vereisen het abonnement **Manager** of **Professional**, of **15 of meer fotocredits** op een Free-account.
 
 ## Stapsgewijze instructies
 
 1. **Open het scherm Item toevoegen**:
-   - Tik op de knop **Item toevoegen** in de hoofdnavigatiebalk.
+   - Tik op **Item toevoegen** in de hoofdnavigatiebalk.
 
 2. **Foto's maken of uploaden**:
    - Tik op **Foto maken** om je camera te gebruiken, of op **Foto's uploaden** om een of meer afbeeldingen van je apparaat te kiezen.
    - DressApp verwerkt automatisch drie soorten foto's:
      - **Eén kledingstuk** plat neergelegd op een bed, tafel of hanger.
-     - **Een volledige outfit gedragen door een persoon**, die DressApp opsplitst in kaarten voor elke laag (**Basislaag**, **Tussenlaag**, **Buitenlaag / Shell**), onderstuk, schoenen en accessoires.
-     - **Kledingkastfoto's met meerdere items (Manager- & Professional-abonnementen, of Free-accounts met 15+ fotocredits)**: Fotografeer kleding rechtstreeks in je kast om meerdere stukken toe te voegen met minder opnames, waaronder:
-       - Kleding hangend in een kast of aan hangers
-       - Een schoenenrek
-       - Een stapel shirts of opgevouwen kleding
-       - Meerdere items samen gegroepeerd
+     - **Een volledige outfit gedragen door een persoon**, die DressApp opsplitst in afzonderlijke kaarten voor elke laag (**Basislaag**, **Tussenlaag**, **Buitenlaag / Shell**), onderstuk, schoenen en accessoires.
+     - **Kledingkastfoto's met meerdere items** (beschikbaar in de abonnementen Manager en Professional, of op Free-accounts met **15 of meer fotocredits**): fotografeer kleding rechtstreeks in je kast om meerdere stukken toe te voegen met minder opnames, zoals kleding aan hangers, een schoenenrek, een stapel opgevouwen shirts of items bij elkaar.
 
-3. **Zo ontgrendelen Free-accounts kledingkastfoto's met meerdere items (15+ fotocredits)**:
-   - Kledingkastfoto's met meerdere items kunnen tot 15 stukken uit één opname verwerken en gebruiken fotocredits voor elk item.
-   - Free-accounts starten met **5 eenmalige bonus-fotocredits** om fotoretouches en nieuwe opnames van losse items uit te proberen. Omdat één kastfoto tot 15 kledingstukken kan bevatten, zouden 5 credits halverwege de foto opraken.
-   - Free-gebruikers met elk positief saldo aan fotocredits (> 0) kunnen altijd **Foto bewerken** gebruiken op losse items.
-   - Koop een **creditpakket** (10, 50 of 100 credits) op de Prijzen-pagina om kledingkastfoto's met meerdere items te ontgrendelen zodra je **15 of meer fotocredits** hebt, of upgrade naar **Manager** of **Professional** (die 100 maandelijkse fotocredits bevatten).
-   - Als een Free-account met minder dan 15 fotocredits een kledingkastfoto met meerdere items uploadt, vraagt DressApp je om **de afbeelding over te slaan, een creditpakket te kopen of je abonnement te upgraden**.
+3. **Kledingkastfoto's met meerdere items gebruiken op het Free-abonnement**:
+   - Kledingkastfoto's met meerdere items kunnen tot 15 stukken uit één opname verwerken en verbruiken 1 fotocredit per hersteld item.
+   - Free-accounts starten met 5 eenmalige bonus-fotocredits om fotoretouches en nieuwe opnames van losse items uit te proberen. Omdat één kastfoto tot 15 kledingstukken kan bevatten, zouden 5 credits halverwege opraken.
+   - Free-gebruikers met elk positief fotocreditsaldo (> 0) kunnen altijd **Foto bewerken** gebruiken op losse items.
+   - Koop een creditpakket (10, 50 of 100 niet-verlopende credits) op de pagina **Prijzen** om kledingkastfoto's met meerdere items in te schakelen zodra je **15 of meer fotocredits** hebt, of upgrade naar **Manager** of **Professional** (die 100 maandelijkse fotocredits bevatten).
+   - Als een Free-account met minder dan 15 fotocredits een kledingkastfoto met meerdere items uploadt, vraagt DressApp je om de afbeelding over te slaan, een creditpakket te kopen of je abonnement te upgraden.
 
-4. **Automatische achtergrondverwijdering & automatisch taggen**:
-   - DressApp verwijdert de achtergrond van elk item en vult **Categorie**, **Subcategorie** (waarbij sweaters en hoodies worden onderscheiden van T-shirts), **Kleuren**, **Patroon**, **Materiaal**, **Seizoen** en **Gelegenheid** in.
-   - De app herkent ook meer dan 60 **traditionele & culturele** kledingstukken van over de hele wereld.
-   - Bovenstukken en jassen worden ingedeeld bij **Basislaag** (overhemden, T-shirts), **Tussenlaag** (truien, hoodies, vesten) en **Buitenlaag / Shell** (jassen, mantels, blazers, regenjassen).
+4. **Automatische achtergrondverwijdering & taggen**:
+   - DressApp schoont de achtergrond rond elk stuk op en vult **Categorie**, **Subcategorie** (waarbij sweaters en hoodies worden onderscheiden van T-shirts), **Kleuren**, **Patroon**, **Materiaal**, **Seizoen** en **Gelegenheid** in.
+   - De app herkent meer dan 60 **traditionele & culturele** kledingstukken van over de hele wereld.
+   - Bovenstukken en buitenkleding worden ingedeeld bij **Basislaag** (overhemden, T-shirts), **Tussenlaag** (truien, hoodies, sweaters, vesten, gilets) en **Buitenlaag / Shell** (jassen, mantels, blazers, regenjassen).
 
 5. **Controleren & opslaan**:
-   - Controleer de herkende gegevens, pas aan wat je wilt en tik op **Opslaan** om de items aan je kast toe te voegen.
+   - Controleer de herkende tags, pas aan wat niet helemaal klopt en tik op **Opslaan** om de items aan je kast toe te voegen.
 
-## Kledingkastfoto's met meerdere items: Beperkingen om rekening mee te houden
-Het fotograferen van hangers, schoenenrekken of stapels gaat snel, maar heeft vijf beperkingen:
-1. **Het best voor effen kleuren & eenvoudige patronen**: Werkt goed bij effen kleuren of eenvoudige ruiten en strepen, en kan geen verborgen prints of fijne details lezen.
-2. **Staat van het kledingstuk**: Herstelde studio-afbeeldingen tonen zelden echte slijtage of veroudering van de stof.
-3. **Overgeslagen items**: Dicht op elkaar hangende of overlappende kleding kan worden gemist.
-4. **Gegokte gegevens**: Gedeeltelijk verborgen stukken kunnen geschatte kleuren of patronen krijgen.
-5. **Gebruikt fotocredits**: Elk item dat vanuit een kledingkastfoto met meerdere items wordt hersteld, verbruikt 1 fotocredit.
+## Verwachte resultaten
 
-## Handige tips
-- Maak foto's in een lichte kamer op een effen, contrasterende achtergrond voor de strakste uitsneden.
-- Gebruik losse platte foto's voor items met prints, verfijnd borduurwerk of stukken waarvan je de exacte staat wilt laten zien.
+- Elk kledingstuk verschijnt in je digitale kast als een strakke uitsnede met ingevulde tags voor categorie, kleur, materiaal, seizoen en laag.
+- Als een deel van een kledingstuk op de foto net was afgesneden, kun je de ontbrekende rand herstellen vanaf de detailpagina van het item via **Foto bewerken** (1 fotocredit).
+- Gescande EU-product-QR-tags vullen geverifieerde stof- en wasgegevens in.
+
+## Problemen oplossen
+
+- **Melding dat de kast vol is**: Free-accounts starten met 100 itemplekken (tot 150 met vrienduitnodigingen). Deel je uitnodigingslink vanuit **Profiel** voor +10 gratis plekken per vriend, of upgrade naar **Manager** of **Professional**.
+- **Kledingkastfoto met meerdere items geblokkeerd op Free**: Zorg dat je saldo aan fotocredits ten minste 15 bedraagt (via een creditpakket op **Prijzen**), sla de groepsfoto over en fotografeer items apart, of upgrade naar **Manager** of **Professional**.
+- **Groepsupload voelt traag aan**: Uploads van meerdere items of foto's worden op de achtergrond verwerkt, zodat je rustig verder kunt bladeren in je kast terwijl DressApp ze scant.
+
+## Beperkingen
+
+Het fotograferen van hangers, schoenenrekken of stapels bespaart tijd, maar heeft vijf praktische beperkingen:
+
+1. **Effen kleuren en eenvoudige patronen werken het best**: Groepsfoto's gaan goed om met effen kleuren, ruiten en strepen, maar kunnen geen miniprints of fijn borduurwerk lezen.
+2. **Staat van dragen**: Herstelde studio-afbeeldingen tonen zelden subtiele veroudering van de stof of draagsporen.
+3. **Overlappende items**: Dicht op elkaar gepakte of verborgen kledingstukken in een stapel kunnen worden overgeslagen.
+4. **Geschatte details**: Gedeeltelijk bedekte kledingstukken kunnen geschatte kleuren of patronen krijgen, controleer dus elke kaart voordat je opslaat.
+5. **Verbruik van fotocredits**: Elk item dat vanuit een kledingkastfoto met meerdere items wordt hersteld, verbruikt 1 fotocredit.
+
+Maak voor items met patronen, fijn borduurwerk of kledingstukken waarvan de exacte staat belangrijk is een losse platte foto (flat-lay) in een lichte kamer op een contrasterende ondergrond.

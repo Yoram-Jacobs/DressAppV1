@@ -126,7 +126,7 @@ let webpackConfig = {
         ],
       };
       jestConfig.transformIgnorePatterns = [
-        '[/\\\\]node_modules[/\\\\](?!(three|three-stdlib)[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$',
+        '[/\\\\]node_modules[/\\\\](?!(three|three-stdlib|@dressapp[/\\\\]i18n)[/\\\\]).+\\.(js|jsx|mjs|cjs|ts|tsx)$',
         '^.+\\.module\\.(css|sass|scss)$',
       ];
       return jestConfig;

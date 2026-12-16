@@ -1,33 +1,43 @@
-# Outfit-Planer & dynamischer 3D-Avatar-Canvas
+# Outfit-Planer
 
-Kombinieren, schichten und prüfen Sie koordinierte Outfits auf Ihrem virtuellen 3D-Avatar oder Ihrem eigenen Ganzkörperfoto, bevor Sie sich anziehen.
+Kombinieren, schichten und speichern Sie komplette Outfits – abgestimmt auf Ihren Terminplan, das Wetter und Ihren persönlichen Stil.
 
 ## Überblick
-Der Outfit-Planer bietet eine interaktive Anprobe-Leinwand auf Basis des **3-Schichten-Systems** (**Basisschicht**, **Zwischenschicht** und **Außenschicht / Shell**) an Ihrem realistischen 3D-Avatar oder Foto. Sehen Sie alle Kleidungsstücke passgenau am Körper, blenden Sie äußere Schichten ein oder aus und prüfen Sie den Harmonie-Score in Echtzeit.
+
+Der **Outfit-Planer** (im Web im Tab **Outfit-Planer** innerhalb von **KI-Stylist**, auf Mobilgeräten direkt unter **Outfit-Planer**) ermöglicht es Ihnen, Outfits Teil für Teil zusammenzustellen oder mit einem Tippen einen kompletten Look zu generieren. Wählen Sie zwischen Einzelteilen oder Ganzkörper-Outfits, filtern Sie nach Tags oder Dresscode, prüfen Sie vor dem Speichern Wärme- und Layering-Konflikte, vergleichen Sie Nebeneinander-Ansichten mit und ohne Oberbekleidung und betrachten Sie Ihren Look in der **3D-Anprobe**.
 
 ## Voraussetzungen
-- Digitalisierte Kleidungsstücke in Ihrem Kleiderschrank (oder Artikel aus der 48-teiligen Starter-Kapsel).
-- *(Optional)* Körpermaße und Hautton in Ihrem Profil oder ein Ganzkörperfoto, wenn Sie Kleidung lieber an Ihrem eigenen Foto anprobieren möchten.
+
+- Digitalisierte Kleidungsstücke in Ihrer **Garderobe**.
+- *(Optional)* Heimatstandort in Ihrem **Profil** aktiviert für automatische Wetteranpassung sowie **Google Kalender** verknüpft, um Outfits auf Ihre heutigen Termine abzustimmen.
+- Mindestens 1 KI-Credit für die 1-Tipp-Funktion **Auto** (manuelles Kombinieren und Speichern ist immer kostenlos).
 
 ## Schritt-für-Schritt-Anleitung
-1. **Canvas öffnen**: Tippen Sie in der App auf den Reiter **Outfit-Canvas**.
-2. **Avatar ankleiden**: Ziehen Sie Kleidungsstücke per Drag-and-Drop oder tippen Sie darauf, um sie auf Ihrem dynamischen 3D-Avatar oder Ganzkörperfoto zu platzieren:
-   - **Basisschichten, Zwischenschichten, Außenschichten / Shells & Kleider** richten sich von innen nach außen automatisch an Hals, Schultern, Torso und Armen aus.
-   - **Hosen & Röcke** positionieren ihren Bund je nach Bundhöhe (High-Rise, Mid-Rise, Relaxed oder Low-Rise) zwischen natürlicher Taille und Hüfte, passen sich Taille und Becken an und folgen sauber den A-Stance-Beinen Ihres Avatars bei vollem Erhalt des Beinschnitts.
-   - **Schuhe & Accessoires** trennen paarweise aufgenommene Schuhe automatisch auf, sodass jeweils ein Schuh auf jedem Fuß sitzt, und verankern Hüte, Brillen, Schals, Gürtel, Uhren und Handschuhe direkt an den anatomischen Landmarks Ihres Avatars.
-3. **3-Schichten-Lagenlook (Basisschicht -> Zwischenschicht -> Außenschicht / Shell)**:
-   - Kombinieren Sie eine **Basisschicht** (T-Shirt, Hemd) mit einer wärmenden **Zwischenschicht** (Pullover, Hoodie, Strickjacke, Weste) und/oder einer schützenden **Außenschicht / Shell** (Regenjacke, Windbreaker, Mantel, Blazer).
-   - Schalten Sie zwischen **Mit Außenschichten** und **Ohne Außenschichten** um, um sowohl den Komplettlook als auch die darunterliegenden Schichten zu prüfen.
-4. **Für Details antippen**: Tippen Sie direkt auf ein Kleidungsstück am Körper Ihres Avatars, um die Detailkarte zu öffnen oder es gegen eine Alternative auszutauschen.
-5. **Kompatibilitätswerte prüfen**: Prüfen Sie die Harmonieleisten für Farben, Stoffe, Wettereignung und Formalität.
-6. **Im Kalender speichern**: Tippen Sie auf **Look speichern**, um das Outfit für heute oder ein zukünftiges Datum einzuplanen.
+
+1. **Outfit-Planer öffnen**: Öffnen Sie **KI-Stylist** und wechseln Sie zum Tab **Outfit-Planer** (oder öffnen Sie auf Mobilgeräten direkt den **Outfit-Planer**).
+2. **Kontext & Filter festlegen**:
+   - Klicken Sie auf **7-Tage-Planer ansehen**, um Ihre Wochen-Outfits anzuzeigen, oder aktivieren Sie **Google Kalender** unter **Heutige Agenda**, um Outfits auf Ihren heutigen Zeitplan abzustimmen.
+   - Grenzen Sie Ihre Garderobe über **Tag** oder **Stil** (`Alle Stile`, `Lässig`, `Smart-Casual`, `Business`, `Formell`, `Sportlich` oder `Traditionell`) ein. Das lokale Wetter wird automatisch geladen.
+3. **Look manuell zusammenstellen**:
+   - **Im Web**: Wechseln Sie zwischen **Einzelteile (Oberteil & Unterteil)** und **Ganzkörper (Kleid / Jumpsuit / Sari)**. Beim Moduswechsel werden widersprüchliche Zeilen automatisch gesperrt, sodass sich unpassende Teile nie überlappen (klicken Sie jederzeit auf **Hierher wechseln**, um den Modus zu ändern). Scrollen Sie durch **Oberbekleidung** (ein-/ausschaltbar), **Ganzkörper**, **Oberteil**, **Unterteil**, **Schuhe** und **Accessoires** (ein-/ausschaltbar) und tippen Sie auf ein beliebiges zentriertes Teil, um Kurzdetails anzusehen.
+   - **Auf Mobilgeräten**: Wählen Sie Stücke über 5 physische Slots (**Oberbekleidung**, **Oberteil**, **Unterteil**, **Schuhe**, **Accessoires**) und tippen Sie bei einem Slot auf **Sperren**, um Lieblingsteile fixiert zu halten, während Sie andere austauschen.
+4. **1-Tipp-KI-Styling `Auto` nutzen**: Tippen Sie auf **Auto** (verbraucht 1 KI-Credit), um die Kategorien durchzuwürfeln und ein wetter- sowie kalenderpassendes Outfit aus Ihrer Garderobe zusammenzustellen – inklusive **Rat des Stylisten**, der erklärt, warum die Kombination funktioniert.
+5. **Layering-Warnungen & doppelte Oberbekleidungs-Vorschau prüfen**:
+   - Prüfen Sie etwaige Wärme- oder Layering-Hinweise unter **Erfordert Aufmerksamkeit** und tippen Sie auf einen vorgeschlagenen Ersatz-Chip für einen sofortigen Tausch oder auf **Trotzdem speichern**.
+   - Scrollen Sie nach unten, um den Look an Ihrem 2D-Avatar anzusehen. Wenn ein Outfit Oberbekleidung über einem Oberteil enthält, erscheinen automatisch Nebeneinander-Vorschauen für **Mit Oberbekleidung** und **Ohne Oberbekleidung**. Tippen Sie auf ein beliebiges Kleidungsstück am Avatar, um direkt zu seinen Details zu springen.
+6. **Match-Werte prüfen, speichern, teilen & in 3D öffnen**: Prüfen Sie **Teile** oder öffnen Sie **Metriken**, um prozentuale Übereinstimmungsbalken für *Farbharmonie*, *Musterkompatibilität*, *Körperform-Passform*, *Wettertauglichkeit*, *Anlassabstimmung* und *Standortabstimmung* zu sehen. Tippen Sie auf **Outfit speichern**, bearbeiten Sie Name oder Notizen über das Stiftsymbol, tippen Sie auf **Teilen** oder tippen Sie auf **3D-Anprobe**, um das Outfit in 3D anzusehen.
 
 ## Erwartete Ergebnisse
-Eine realistische, sauber geschichtete Vorschau Ihres Outfits, die Rätselraten beendet und morgendliches Umziehen erspart.
+
+Ausgewählte Kleidungsstücke werden sofort mit der Outfit-Vorschau synchronisiert, doppelte Ansichten **Mit / Ohne Oberbekleidung** erscheinen immer dann, wenn Oberbekleidung über einem Oberteil getragen wird, Kompatibilitätsprozente unterstützen Ihre Auswahl und gespeicherte Looks stehen für Ihren Kalender oder die **3D-Anprobe** bereit.
 
 ## Fehlerbehebung
-- **Mantel oder Pullover liegt hinter dem Hemd**: Ordnen Sie Pullover/Hoodies der **Zwischenschicht** und Jacken/Mäntel der **Außenschicht / Shell** zu, damit sie automatisch über der **Basisschicht** gerendert werden.
-- **Avatar wirkt unproportional**: Öffnen Sie Ihr Profil, um Größe und Gewicht zu prüfen, oder tippen Sie auf „Avatar zurücksetzen", um die Standardproportionen wiederherzustellen.
+
+- **Eine Kategoriezeile erscheint ausgegraut oder gesperrt**: Sie befinden sich derzeit im entgegengesetzten Modus (**Einzelteile** vs. **Ganzkörper**). Klicken Sie auf **Hierher wechseln** in der gesperrten Zeile, um den Modus zu wechseln und sie zu aktivieren.
+- **Auto hat kein Outfit zusammengestellt**: Vergewissern Sie sich, dass Ihre Garderobe Oberteile, Unterteile (oder Ganzkörper-Teile) und Schuhe enthält, die zu Ihren aktiven **Tag**- und **Stil**-Filtern passen, und prüfen Sie, ob mindestens 1 KI-Credit verfügbar ist.
+- **Heutige Termine fehlen**: Schalten Sie unter **Heutige Agenda** den Schalter **Google Kalender** ein oder verbinden Sie Google Kalender in Ihrem **Profil** erneut.
 
 ## Einschränkungen
-- Kleidungsstücke werden automatisch von innen nach außen (**Basisschicht -> Zwischenschicht -> Außenschicht / Shell**) geschichtet; umgekehrte Reihenfolgen (T-Shirt über Hoodie) sind manuell nicht verschiebbar.
+
+- Das manuelle Zusammenstellen und Speichern von Outfits ist immer kostenlos; das Tippen auf **Auto** verbraucht 1 KI-Credit pro Vorschlag.
+- Aktive **Tag**- und **Stil**-Filter blenden nicht passende Kleidungsstücke aus; setzen Sie Ihre Filter zurück, um Ihre gesamte Garderobe zu durchsuchen.

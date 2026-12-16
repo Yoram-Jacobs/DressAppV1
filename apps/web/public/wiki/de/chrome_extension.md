@@ -1,28 +1,35 @@
-# Einkaufsassistent-Erweiterung
+# Shopping-Assistent-Erweiterung
 
-Shoppen Sie clever online und finden Sie die exakte Größe, die Ihren Körpermaßen entspricht.
+Kaufen Sie online ein und finden Sie die Größe, die zu Ihren gespeicherten Körpermaßen passt.
 
-## Übersicht
-Der DressApp Shopping Assistant ist eine Browsererweiterung, die sich in Partner-Einzelhandelswebsites (wie Zara und ASOS) integrieren lässt. Es liest dynamisch Größentabellen auf den Kleidungsstückseiten, vergleicht sie mit Ihren Profilmaßen und empfiehlt sofort die beste Passform.
+## Überblick
+
+Die Chrome-Erweiterung **DressApp Shopping-Assistent** arbeitet auf Partner-Einzelhandelsseiten (wie Zara und ASOS), liest Größentabellen von Shops aus, vergleicht sie mit Ihren im Profil gespeicherten Maßen und zeigt beim Stöbern Ihre empfohlene Größe an. Auf Mobilgeräten können Sie zudem den **Shopping-Hub** direkt in DressApp nutzen.
 
 ## Voraussetzungen
-- Ein Desktop-Browser von Google Chrome.
-- Gespeicherte Körpermaße (Schulter, Brust, Hüften, Taille) in Ihren Profileinstellungen.
-- Anmeldeinformationen für das aktive DressApp-Benutzerkonto.
 
-## Schritt für Schritt
-1. **Installation**: Laden Sie die DressApp-Erweiterung aus dem Chrome Web Store herunter und installieren Sie sie.
-2. **Verbinden**: Klicken Sie auf das Erweiterungssymbol und melden Sie sich mit Ihren DressApp-Anmeldeinformationen an.
-3. **Durchsuchen**: Gehen Sie zu einem Partnershop (z. B. Zara) und öffnen Sie eine Produktseite.
-4. **Vergleichen**: Die Erweiterung liest die Kleidungsstückgrößen und hebt Ihre Übereinstimmung hervor (z. B. „Größe Large empfohlen für eine entspannte Brustpassform“).
-5. **Importieren**: Tippen Sie im Erweiterungs-Popup auf **Im Schrank importieren**, um eine Entwurfskarte des Artikels zu speichern.
+- Google Chrome auf einem Desktop-Computer (oder **Shopping-Hub** in der mobilen DressApp-App).
+- Im **Profil** gespeicherte Körpermaße (Körpergröße, Gewicht, Taillenumfang und Fußlänge sowie geschätzte Schulter-, Brust- und Hüftmaße).
+- Ein aktives DressApp-Konto.
+
+## Schritt-für-Schritt-Anleitung
+
+1. **Erweiterung installieren**: Laden Sie den **DressApp Shopping-Assistent** aus dem Chrome Web Store herunter und installieren Sie ihn.
+2. **Anmelden**: Klicken Sie in Chrome auf das Erweiterungssymbol und melden Sie sich mit Ihrem DressApp-Konto an.
+3. **In einem Shop stöbern**: Besuchen Sie einen unterstützten Online-Bekleidungsshop und öffnen Sie eine Produktseite, die eine Größentabelle enthält.
+4. **Größen vergleichen**: Die Erweiterung liest die Größentabelle des Kleidungsstücks aus und markiert Ihre empfohlene Passform (z. B. „Größe L empfohlen für eine lockere Brustpassform“). Falls ein Shop ein benutzerdefiniertes Tabellenlayout verwendet, ziehen Sie auf dem Bildschirm einen Rahmen um die Größentabelle.
+5. **In die Garderobe importieren**: Klicken Sie im Erweiterungs-Popup auf **In die Garderobe importieren**, um eine Entwurfskarte des Kleidungsstücks in Ihrem Kleiderschrank zu speichern.
 
 ## Erwartete Ergebnisse
-Präzise Größenempfehlungen in Echtzeit direkt in den Produktbeschreibungen des Einzelhandelsgeschäfts, wodurch Retouren aufgrund von Größenproblemen vermieden werden.
+
+Größenempfehlungen und Passformhinweise erscheinen direkt neben Produktseiten im Shop, und importierte Artikel tauchen als Entwurfskarten in Ihrer DressApp-Garderobe auf.
 
 ## Fehlerbehebung
-- **Kein Empfehlungsabzeichen**: Stellen Sie im Erweiterungs-Popup sicher, dass Sie in Ihrem Konto angemeldet sind.
-- **Messungen leer**: Gehen Sie zurück zu den Profildetails Ihrer mobilen App und füllen Sie alle Messfelder aus.
+
+- **Keine Größenempfehlung erscheint**: Prüfen Sie, ob Sie im Erweiterungs-Popup angemeldet sind und ob die Produktseite eine Größentabelle enthält.
+- **Maße wirken leer**: Öffnen Sie **Profil** in DressApp, tragen Sie Ihre Körpermaße ein und laden Sie die Shop-Seite neu.
 
 ## Einschränkungen
-- Die Analyse der Größentabelle ist auf unterstützte Partnergeschäfte beschränkt.
+
+- Die automatische Größentabellenerkennung unterstützt Partner-Einzelhandelsseiten; benutzerdefinierte Layouts erfordern ein manuelles Markieren der Tabelle mit einem Rahmen auf dem Bildschirm.
+- Die Automatisierung im Desktop-Browser erfordert Google Chrome; mobile Käuferinnen und Käufer sollten den **Shopping-Hub** in der DressApp-App verwenden.

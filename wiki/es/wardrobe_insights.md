@@ -1,26 +1,32 @@
-# Estadísticas y estadísticas de vestuario
+# Estadísticas e Información del Armario
 
-Analice sus activos de ropa, eficiencia de gastos y estadísticas de uso.
+Analiza tus activos de ropa, la eficiencia de tu gasto y tus estadísticas de uso.
 
 ## Descripción general
-El espacio de trabajo Insights muestra el valor financiero total de su armario, las composiciones de color y las métricas de costo por uso mediante gráficos enriquecidos.
+
+El espacio de trabajo de **Estadísticas del armario** muestra el valor financiero total de tu clóset, el porcentaje de uso del guardarropa, la distribución de colores y las clasificaciones de costo por uso con gráficos y tablas claras.
 
 ## Requisitos previos
-- Artículos de armario con precios de entrada.
-- Historial de vestimenta programada en tu calendario.
 
-## Paso a paso
-1. **Abrir Insights**: selecciona tu perfil y navega hasta Estadísticas de guardarropa.
-2. **Evaluar valor**: vea el valor financiero agregado de su armario.
-3. **Verifique el costo por uso (CPW)**: supervise la tabla de clasificación de eficiencia que muestra qué artículos tienen el CPW (precio/desgaste) más bajo.
-4. **Analizar colores**: revise la distribución de la rueda de colores.
+- Ropa guardada en tu **Armario** (con precios de compra ingresados para el seguimiento financiero y de costo por uso).
+- Atuendos registrados o programados en tu calendario para llevar con precisión el conteo de usos.
+
+## Instrucciones paso a paso
+
+1. **Abre Estadísticas**: Abre tu **Perfil** o el menú de navegación y ve a **Estadísticas del armario**.
+2. **Evalúa el valor del armario**: Revisa el valor financiero total de tu guardarropa y tu porcentaje de uso del armario (qué proporción de tu ropa has usado al menos una vez).
+3. **Consulta el Costo por Uso (CPW)**: Revisa la tabla clasificatoria para ver qué prendas te dan mejor rendimiento según el precio de compra dividido entre la cantidad de usos.
+4. **Analiza colores y categorías**: Revisa los gráficos visuales que muestran tu mezcla de colores, telas y categorías de ropa.
 
 ## Resultados esperados
-Gráficos visuales claros que ilustran los artículos infrautilizados y guían las decisiones de compra futuras.
+
+Los gráficos visuales muestran tus prendas más usadas y sin usar, el equilibrio de colores y las clasificaciones de costo por uso para guiar tus futuras decisiones de compra.
 
 ## Solución de problemas
-- **Estadísticas de valor cero**: asegúrese de completar el campo "Precio de compra" al editar artículos.
-- **Recuento de uso incorrecto**: registra los conjuntos diarios dentro del programador para actualizar las frecuencias de uso.
+
+- **Estadísticas de valor en cero**: Asegúrate de completar el campo **Precio de compra** al agregar o editar prendas.
+- **Conteo de usos bajo o sin cambios**: Registra tus atuendos diarios en el **Planificador de Atuendos** o en tu **Calendario de Atuendos** para que se actualicen los conteos de uso.
 
 ## Limitaciones
-- Los gráficos requieren puntos de datos activos para representarse correctamente; los armarios vacíos mostrarán estados de marcador de posición.
+
+- Los gráficos requieren prendas guardadas y registros de uso para mostrar métricas; un armario vacío muestra estados de referencia hasta que agregues ropa.

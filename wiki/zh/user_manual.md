@@ -10,15 +10,17 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 
 ### 核心价值主张
 - **数字衣橱录入**：拍摄快照或上传照片处理，具备自动背景移除、服装分类和属性标签生成功能。
+- **穿搭规划器 (Outfit Planner)**：AI 造型师内基于轮播和槽位的交互式穿搭构建器，支持天气、日历、着装规范筛选、一键 AI 自动造型以及实时和谐度指标。
+- **3D 试衣间与 3D 视图 (3D Try-On Dressing Room & 3D View)**：交互式 WebGL 3D 工作室，支持在网页端和移动端旋转、缩放、单独查看单品、切换服装图层，并在您的 3D 虚拟形象上试穿多层穿搭。
 - **AI 虚拟造型师**：一个对话式智能体，可结合上下文审阅您的衣橱、Google 日历事件和当地天气预报，从而推荐每日穿搭。
 - **循环市场 (Circular Marketplace)**：安全的点对点（P2P）服装买卖、交换和租赁，以减少快时尚浪费。
 - **单次穿着成本 (CPW) 分析**：深入洞察衣橱资产价值、利用率和使用优化情况。
 
 ### 技术架构
 - **后端边缘层 (Backend Edge)**：Python 3.11 与 FastAPI，使用异步 Motor 驱动程序连接到 NVMe 存储上的专用本地部署 MongoDB 7.0 数据库。
-- **前端 SPA**：React 19 单页应用程序，利用 `useSyncExternalStore` 自定义存储（`stylistStore`、`dailySuggestionsStore`、`useOutfitStore`、`useClosetStore`、`useSuitcaseStore`）、Tailwind CSS、Shadcn/UI 基础组件，以及支持 13 种语言环境的 `react-i18next`。
+- **前端 SPA 与 3D 工作室**：React 19 单页应用程序，利用 `useSyncExternalStore` 自定义存储（`stylistStore`、`dailySuggestionsStore`、`useOutfitStore`、`useClosetStore`、`useSuitcaseStore`）、Tailwind CSS、Shadcn/UI 基础组件、Three.js / React Three Fiber 3D 试衣间工作室，以及支持 13 种语言环境的 `react-i18next`。
 - **状态与网络优化**：进行中请求去重、15 分钟存储缓存以及 `visibilitychange` 标签页重新验证，在空闲时实现零后台 GET 请求。
-- **本地机器学习与尺码预测**：基于 CPU 的本地 U2-Net（`rembg`）背景抠图、SegFormer-b2 服装解析、Fashion-CLIP 嵌入以及 ANSUR II 身体测量回归模型（`body_predictor.py`）。包含在 7860 端口上运行经过微调的 `Qwen 2.5 VL 3B` 模型（`Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf` + `mmproj`）的专用本地部署 `dressapp-eyes` 容器，服务于免费层级（Free Tier）用户和自动配额回退。
+- **本地机器学习与尺码预测**：基于 CPU 的本地 U2-Net（`rembg`）背景抠图、SegFormer-b2 服装解析、Fashion-CLIP 嵌入以及 ANSUR II 身体测量回归模型（`body_predictor.py`）。由 Gemini 视觉模型在所有方案层级中提供自动服装标签识别（并在配置时支持本地回退）。
 - **对话式 STT/TTS**：实时客户端 Web Speech 语音识别回退、服务端多模态 Gemini 语音调制，以及设备端离线 Piper/Sherpa-ONNX 引擎。
 - **外部集成服务**：用于获取天气的 OpenWeatherMap API、用于每日日程导出的 Google Calendar OAuth、OpenStreetMap（Nominatim）地址自动补全以及 PayPal Subscriptions/Checkout REST API。
 
@@ -32,10 +34,11 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 - **环境变量**：API 密钥配置（`GEMINI_API_KEY`、`EYES_API_TOKEN`、`DEEPGRAM_API_KEY`、`OPENWEATHER_API_KEY`、`PAYPAL_LIVE_CLIENT_ID/SECRET` 和 Google Calendar OAuth 令牌）。
 
 ### 用户应用要求
-- **网页浏览器**：Google Chrome 或 Apple Safari（完整语音功能兼容性所需）。
+- **网页浏览器**：启用了 WebGL 的 Google Chrome 或 Apple Safari（流畅渲染 3D 试衣工作室和完整语音功能兼容性所需）。
+- **移动应用**：支持 WebView 图形渲染的 iOS 或 Android 版 DressApp 应用，用于从穿搭规划器中打开嵌入式 3D 试衣预览。
 - **权限**：授予相机权限（用于服装拍摄和二维码扫描）和麦克风权限（用于语音对话）。
-- **零 BYOK 分层 AI**：免费用户使用 DressApp 的本地部署 Eyes（`Qwen 2.5 VL 3B`）模型；Manager 和 Professional 计划用户享有快速云端模型（`Gemini 3.5 Flash`）。无需用户提供任何 API 密钥。
-- **网络**：用于 LLM 处理的有效网络连接，同时 IndexedDB 缓存可提供离线目录浏览。
+- **零 BYOK 平台设置**：所有方案（**Free**、**Manager** 和 **Professional**）均使用同一套造型与视觉服务，无需用户提供任何 API 密钥。
+- **网络**：用于衣橱扫描和造型的有效网络连接，同时 IndexedDB 缓存可提供离线目录浏览。
 
 ---
 
@@ -156,24 +159,51 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 
 ---
 
-### 3.5 穿搭画布与规划器 (Outfit Canvas)
-在交互式 2D 虚拟形象画布上构建、叠穿和审阅穿搭提议。
+### 3.5 穿搭规划器 (Outfit Planner)
+使用交互式轮播、智能筛选器、一键 AI 自动造型以及兼容性评分来混搭、叠穿并审阅完整穿搭。
 
-1. 打开 **穿搭画布 (Outfit Canvas)** 规划器。
-2. **外套叠穿（双画布）**：如果您的穿搭在上衣外包含外套（例如夹克），页面将渲染两个垂直画布模块：“含外套 (With Outerwear)”（显示叠穿的夹克）和“不含外套 (Without Outerwear)”（显示里面的上衣）。
-3. **交互式 2D 元素**：直接点击虚拟形象身上的任何服装单品，应用会带您直接跳转到该服装的详情界面。
-4. **审阅指标选项卡**：点击详情按钮并选择 **指标 (Metrics)** 选项卡，查看兼容性标准的进度条：
-   - *色彩和谐度 (Color Harmony)*（中性色协调）
-   - *图案兼容性 (Pattern Compatibility)*（防止图案冲突）
-   - *合身度 (Body Fitting)*（尺码匹配）
-   - *天气匹配度 (Weather Match)*（季节适宜性）
+1. 打开 **AI 造型师 (AI Stylist)** 并切换到 **穿搭规划器 (Outfit Planner)** 选项卡（在移动端请直接打开穿搭规划视图）。
+2. **设置背景与筛选条件**：
+   - 点击 **View 7-Day Planner** 查看每周穿搭日历，或在 **Today's Agenda** 中开启 **Google Calendar** 开关，使穿搭契合今日日程。
+   - 按 **Tag** 筛选可用单品，或在 **Style** 下选择着装规范（`All Styles`、`Casual`、`Smart-Casual`、`Business`、`Formal`、`Athletic`、`Traditional`）。系统会自动加载当地天气以指导叠穿。
+3. **手动搭配造型**：
+   - 在 **Separates (Top & Bottom)**（分体上下装）或 **Full Body (Dress / Jumpsuit / Sari)**（连体/连衣裙）模式之间切换。切换模式会自动锁定冲突槽位，避免误搭不兼容单品（随时可点击 **Switch to this** 解锁切换）。
+   - 左右滑动或滚动分类轮播（**Outerwear**、**Full Body**、**Top**、**Bottom**、**Footwear** 和 **Accessories**），并根据需要开启或关闭可选的 **Outerwear** 或 **Accessories**。
+   - 在网页端点击居中的单品可打开快速详情卡；在移动端使用槽位上的 **Lock** 图标即可在切换其他槽位时固定心仪单品。
+4. **一键 AI 自动造型 (`Auto`)**：点击 **Auto**（消耗 1 个 AI 积分）转动轮播，结合您的衣橱、天气与日程生成整套穿搭，并展示解释搭配理由的 **Stylist's Advice**。
+5. **检查叠穿与虚拟形象预览**：
+   - 查看实时显示的 **Needs Attention** 温度或叠穿冲突提示，点击建议的替换标签即可一键更换单品，或点击 **Save Anyway** 保留。
+   - 在下方的规划器预览中查看 2D 虚拟形象画布——当穿搭在上衣外包含外套时，系统会自动并排展示 **With Outerwear** 和 **Without Outerwear** 两个画布。直接点击虚拟形象上的任意衣物即可跳转至该单品详情。
+6. **查看和谐度与指标**：打开 **Pieces** 查看造型中的每件单品，或切换至 **Metrics** 查看 6 项标准的进度条与百分比评分：
+   - *色彩和谐度 (Color Harmony)*（色彩协调）
+   - *图案兼容性 (Pattern Compatibility)*（图案平衡）
+   - *合身度 (Body Fitting)*（尺码与廓形匹配）
+   - *天气匹配度 (Weather Match)*（温度与季节适宜性）
    - *场合匹配度 (Event Match)*（活动得体度）
-   - *地点匹配度 (Location Match)*（保守着装规则检查）
-5. **重命名/描述**：点击铅笔图标编辑穿搭名称和描述。
+   - *地点匹配度 (Location Match)*（着装规范与保守度）
+7. **保存、重命名、分享或 3D 预览**：点击 **Save Outfit** 将造型存入您的收藏，点击铅笔图标编辑名称或描述，使用 **Share** 分享，或点击 **3D Try-On** 在 3D 中试穿。
 
 ---
 
-### 3.6 行李箱助手 (Suitcase Assistant)
+### 3.6 3D 试衣间与 3D 视图 (3D Try-On Dressing Room & 3D View)
+在独立 3D 视图中单独检视单品，或在可交互、可定制的 3D 虚拟形象上试穿完整的多层穿搭。
+
+1. **打开 `3D Try-On` 或 `3D View`**：
+   - **完整穿搭 3D 试衣 (`3D Try-On`)**：在穿搭规划器、已保存穿搭、AI 造型师穿搭卡片中点击 **3D Try-On**，或在 **衣橱 (Closet)**、**添加单品 (Add Item)** 预览界面点击 **3D Dressing Room** 按钮（在移动端可从穿搭规划器预览进入）。
+   - **单品独立 3D 视图 (`3D View`)**：打开任意单品的详情页面并点击 **3D View**，即可无需下载虚拟形象模型直接单独查看该服装的 3D 效果。随时点击工作室内的 **Show Avatar** 查看上身效果，或点击 **Garment Only** 重新隐藏虚拟形象。
+2. **在 3D 工作室中浏览**：
+   - 在画布任意位置拖动即可 360° 旋转，双指捏合或滚动即可缩放，并使用预设相机按钮（**Full Body**、**Upper Body**、**Lower Body**、**Side view**、**Back view**、**360° Rotate** 和 **Reset**）快速切换各个视角。
+3. **自定义合身度、图层与服装状态**：
+   - 打开可折叠的 **Outfit Layers** 抽屉，查看按物理穿着顺序排列的堆叠衣物（从内搭到外套和配饰）。点击任意图层的 **Eye** 图标可临时隐藏或显示，点击单品行可打开详情。
+   - 当适用时会自动显示上下文切换按钮：**Hood On / Hood Off**（连帽卫衣与带帽外套）、**Collar Open / Collar Buttoned**（有领衬衫）以及 **Full Bandana / Folded Band**（头巾与发带）。
+   - 若穿搭存在叠穿冲突，开启 **Needs Attention** 可直接在 3D 中高亮受影响的单品。
+4. **多角度照片与叠穿真实感**：
+   - 通过 **Item Groups** 关联正面、背面和侧面照片的服装会在 3D 中呈现真实的多角度面料纹理；仅有单张正面照片的服装则会自动平滑合成匹配的背面纹理。
+   - 高跟鞋会自然调整虚拟形象的姿态与身高，而帽子、头巾、兜帽、手套和闭合鞋履会自动平滑收拢重叠的头发或肢体几何体，防止穿模。
+
+---
+
+### 3.7 行李箱助手 (Suitcase Assistant)
 整理您的旅行打包需求，避免过度打包。
 
 1. 前往 **行李箱 (Suitcase)** 页面并填写旅行背景表单（目的地、开始/结束日期、旅行类别、日历事件）。
@@ -184,7 +214,7 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 
 ---
 
-### 3.7 日程排程与推送提醒
+### 3.8 日程排程与推送提醒
 设置每日造型提醒，以自动接收穿搭推荐。
 
 1. 打开 **个人资料 (Profile)** 并前往 **日程排程与推送 (Scheduler & Push)**。
@@ -195,7 +225,7 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 
 ---
 
-### 3.8 交易市场（转售、租赁、交换、捐赠）
+### 3.9 交易市场（转售、租赁、交换、捐赠）
 参与点对点（P2P）循环时尚交易市场。
 
 - **创建商品列表**：打开单品的详情页面，选择 **编辑意图 (Edit Intent)**，并选择一个非私有意图：
@@ -211,7 +241,7 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 
 ---
 
-### 3.9 管理后台仪表盘 (Admin Panel)
+### 3.10 管理后台仪表盘 (Admin Panel)
 系统存活状态验证、财务记账和用户账户管理。
 
 1. 导航至 `/admin`（仅对管理员角色开放）。
@@ -226,7 +256,8 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 
 - **录入**：单品立即填充到衣橱网格中（约 16 毫秒）。背景抠图渲染出干净、透明的 PNG 结果。
 - **DPP 已验证徽章**：扫描有效产品护照会显示带有可持续性详情的绿色信息卡。
-- **虚拟形象外套叠穿**：在 2D 虚拟形象画布上，外套正确地叠穿在上衣外部，且不会裁切头饰或鞋履。
+- **穿搭规划器**：在 Separates 与 Full Body 之间切换可清晰锁定冲突槽位，**Auto** 会转动轮播并给出 AI 造型建议，双画布 **With / Without Outerwear** 与 6 项百分比指标同步展示。
+- **3D 试衣与 3D 视图**：独立的 **3D View** 无需等待虚拟形象网格即可直接打开单品，而 **3D Try-On** 按物理穿着顺序渲染多层服装，支持流畅 360° 旋转、可用的兜帽/衣领/图层开关及多角度分组纹理。
 - **语音响应**：虚拟造型师的文本输出会自动播放语音音频，并带有可见的波形指示器。
 - **订阅**：升级到 Manager 或 Professional 计划会立即移除衣橱容量上限警告。
 
@@ -235,8 +266,8 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 ## 5. 常见问题排查
 
 ### HTTP 402 Payment Required（需要付款）
-- **问题**：录入被阻止。您已达到 100 件衣橱单品的基础上限（或算上推荐奖励最高 1100 件单品）。
-- **解决方案**：前往 **定价页面**（`/pricing`）并订阅 Manager 或 Professional 计划，或分享您的邀请链接，每有一人注册即可获得 +10 个槽位（最高 1100 件单品）。
+- **问题**：录入被阻止。您已达到 100 件衣橱单品的基础上限（或算上推荐奖励最高 150 件单品）。
+- **解决方案**：前往 **定价页面**（`/pricing`）并订阅 Manager 或 Professional 计划，或分享您的邀请链接，每有一人注册即可获得 +10 个槽位（最高 150 件单品）。
 
 ### DPP 上的 SSRF 阻止 / DNS 错误
 - **问题**：扫描的二维码护照 URL 解析失败。
@@ -250,6 +281,10 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 - **问题**：聊天显示错误或卡死。
 - **解决方案**：服务器会捕获 Gemini `429` 速率限制并回退至基于规则的衣橱选择算法。请验证您的互联网连接。
 
+### 3D 工作室白屏或上下文丢失
+- **问题**：切换浏览器标签页、锁定手机屏幕或达到显存限制后，3D 试衣间变为空白。
+- **解决方案**：请稍等片刻，让自动恢复横幅 **Restoring 3D Studio…** 重新加载 WebGL 场景。在移动端，点击 3D 弹窗内的 **Retry** 或点击 **Switch to 2D** 即可立即返回 2D 虚拟形象预览。确认浏览器设置中已启用硬件加速 / WebGL。
+
 ### VPS 内存不足 (OOM) 峰值
 - **问题**：上传过程中 CPU/RAM 达到峰值。
 - **解决方案**：录入对超过 5 件单品的批次使用顺序队列锁。请确保服务器至少具有 4 GB RAM。
@@ -259,6 +294,9 @@ DressApp 是一款由 AI 驱动的个人衣橱管理器、造型顾问和循环�
 ## 6. 使用限制
 
 - **浏览器 Web Speech API**：原生语音转文本翻译仅限于 Chrome 和 Safari；其他浏览器会回退至标准文本输入。
+- **3D 工作室的 WebGL 要求**：网页端和移动端 3D 预览均需要支持 WebGL 的硬件和浏览器；不支持 WebGL 的旧设备应使用 2D 穿搭规划器预览。
+- **单张照片的 3D 背面纹理**：如果某件单品仅有一张正面照片（且未通过 **Item Group** 关联背面/侧面照片），3D 引擎会自动从正面面料合成干净的背面纹理，而非显示实拍背面印花。
+- **移动端 3D 入口**：在移动应用中，**3D Try-On** 从穿搭规划器预览打开；单个单品详情页上的独立 **3D View** 目前仅在网页端提供。
 - **离线客户端调制**：移动端离线 Piper ONNX 语音合成使用的语音配置文件少于服务端 Gemini 音频模态。
 - **图像大小约束**：虚拟形象和个人资料上传内容会在浏览器本地压缩至 82% 质量，以适应 16MB 的 MongoDB 文档边界。
 - **收据解析范围**：高度模糊、扭曲或手写的收据可能会提取数据失败。

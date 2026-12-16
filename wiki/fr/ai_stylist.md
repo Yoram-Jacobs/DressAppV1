@@ -1,21 +1,38 @@
 # Parler à votre Styliste
 
-Votre **Styliste** est disponible à tout moment pour vous aider à décider quoi porter. Il observe les vêtements de votre dressing, consulte la météo locale et votre agenda, et propose des tenues complètes adaptées à vos goûts.
+Votre **Styliste** répond à vos questions vestimentaires à la voix ou par écrit en utilisant les vêtements déjà présents dans votre dressing, la météo locale, votre agenda et vos préférences de style.
 
-## Comment ça fonctionne
-- Tous les forfaits (**Gratuit**, **Manager** et **Professional**) utilisent le même service de stylisme sans aucune configuration requise.
-- Si la capacité cloud est momentanément indisponible, DressApp bascule sur la rotation de votre dressing afin que vous receviez toujours des idées de tenues.
+## Vue d'ensemble
+
+L'espace **Styliste** fonctionne avec les forfaits **Gratuit**, **Manager** (10 $/mois ou 100 $/an) et **Professional** (15 $/mois ou 150 $/an) dans les 13 langues prises en charge, sans aucune configuration. En plus du fil de discussion, la page **Styliste** vous donne un accès rapide à vos sessions précédentes, aux pièces jointes de vêtements, à la lecture audio des réponses, à l'onglet **Planificateur de tenues** (sur le Web) et aux aperçus **Essayage 3D**.
+
+## Prérequis
+
+- Un compte DressApp connecté avec des vêtements enregistrés dans votre dressing (au moins un haut et un bas, ou une robe, ainsi que des chaussures).
+- Des crédits disponibles : les comptes Gratuits reçoivent 10 crédits quotidiens (cumulables jusqu'à 300 sur 30 jours) et utilisent 1 crédit par demande au Styliste ; les comptes Manager et Professional bénéficient d'un stylisme quotidien illimité.
+- Facultatif : accès au Microphone pour la saisie vocale, accès à la Localisation pour la météo locale et **Google Agenda** connecté dans **Profil** pour des tenues adaptées à votre emploi du temps.
 
 ## Instructions étape par étape
 
-1. **Ouvrir le Styliste** :
-   - Appuyez sur **Styliste** dans le menu de navigation principal.
+1. Ouvrez **Styliste** depuis la barre de navigation principale.
+2. Appuyez sur le bouton **Microphone** pour poser votre question à voix haute, ou saisissez directement votre message dans la zone de discussion. Donner quatre précisions (occasion, contexte, météo et style souhaité, par exemple `"Que dois-je porter avec mon pantalon beige pour une journée de travail pluvieuse ?"`) permet d'obtenir des suggestions plus justes.
+3. Si vous souhaitez composer une tenue autour d'un vêtement précis ou d'une image d'inspiration, joignez-le à l'aide du bouton de pièce jointe avant d'envoyer votre message.
+4. Lisez la réponse du Styliste et examinez la carte de tenue proposée, qui associe des articles de votre dressing avec les **Conseils du Styliste** et le contexte météo.
+5. Appuyez sur **Lire la réponse** pour écouter la version audio dans la voix de Styliste de votre choix, enregistrez la tenue dans votre collection de tenues, partagez-la ou ouvrez-la dans le **Planificateur de tenues** ou dans **Essayage 3D** pour échanger des pièces.
+6. Utilisez le panneau latéral des sessions pour passer d'une conversation passée à une autre ou démarrer un nouveau fil de discussion.
 
-2. **Parler ou écrire votre demande** :
-   - Appuyez sur le bouton **Microphone** et posez votre question à voix haute (par exemple : *« Que dois-je porter avec mon pantalon beige pour un dîner ce soir ? »*), ou saisissez votre message dans la zone de discussion.
+## Résultats attendus
 
-3. **Recevoir des suggestions de tenues** :
-   - Votre Styliste vérifie les prévisions météo locales, vos prochains événements d'agenda et vos préférences de style, puis sélectionne des pièces assorties directement dans votre dressing.
+La saisie vocale est transcrite à l'écran pendant que vous parlez, le Styliste sélectionne des pièces compatibles dans votre dressing (ou signale les articles manquants) et toute tenue que vous enregistrez est conservée dans vos tenues enregistrées, prête pour votre agenda ou l'aperçu 3D.
 
-4. **Écouter, enregistrer ou personnaliser** :
-   - Écoutez la réponse vocale, appuyez sur **Lire la réponse** pour la réentendre, enregistrez la tenue dans votre collection ou ouvrez-la dans le **Planificateur de tenues** pour échanger des pièces.
+## Dépannage
+
+- **Le microphone ne capte pas votre voix** : Autorisez l'accès au Microphone pour DressApp dans les paramètres de votre navigateur ou appareil, actualisez la page et utilisez Chrome, Safari ou Edge pour la reconnaissance vocale.
+- **Plus de crédits disponibles sur le forfait Gratuit** : Chaque requête au Styliste sur le forfait Gratuit consomme 1 crédit quotidien. Attendez votre prochaine dotation quotidienne de +10 crédits (cumulables jusqu'à 300 sur 30 jours) ou passez à **Manager** ou **Professional** pour un stylisme illimité.
+- **Les tenues ignorent la météo, la pudeur ou les événements** : Ouvrez **Profil** pour vérifier que votre niveau de pudeur, les articles évités, votre adresse et votre connexion à **Google Agenda** sont bien enregistrés.
+
+## Limites
+
+- Lors des pics temporaires de charge cloud, DressApp bascule automatiquement sur la rotation de votre dressing enregistré afin que vous puissiez continuer à parcourir et planifier des tenues sans perdre votre travail.
+- La qualité des tenues dépend de ce qui est déjà numérisé dans votre dressing ; un petit dressing offre moins de combinaisons distinctes.
+- La dictée vocale dépend de la prise en charge de la reconnaissance vocale par votre navigateur et votre système d'exploitation ; la saisie au clavier fonctionne sur tous les navigateurs et appareils pris en charge.

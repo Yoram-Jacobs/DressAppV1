@@ -1,28 +1,35 @@
-# Estensione Assistente agli acquisti
+# Estensione Assistente Acquisti
 
-Acquista online in modo intelligente e trova la taglia esatta che corrisponde alle misure del tuo corpo fisico.
+Fai acquisti online e trova la taglia corrispondente alle tue misure corporee salvate.
 
 ## Panoramica
-DressApp Shopping Assistant è un'estensione del browser che si integra con i siti web di vendita al dettaglio dei partner (come Zara e ASOS). Legge le tabelle delle taglie in modo dinamico sulle pagine dei capi, le confronta con le misure del tuo profilo e consiglia immediatamente la vestibilità migliore.
+
+L'estensione Chrome **Assistente Acquisti di DressApp** funziona sui siti dei negozi partner (come Zara e ASOS) per leggere le tabelle delle taglie del negozio, confrontarle con le tue misure salvate nel profilo e mostrarti la taglia consigliata mentre navighi. Su mobile puoi inoltre usare **Shopping Hub** direttamente dentro DressApp.
 
 ## Prerequisiti
-- Un browser desktop Google Chrome.
-- Metriche corporee memorizzate (spalle, petto, fianchi, vita) nelle impostazioni del tuo profilo.
-- Credenziali dell'account utente DressApp attive.
 
-## Passo dopo passo
-1. **Installazione**: scarica e installa l'estensione DressApp dal Chrome Web Store.
-2. **Connetti**: fai clic sull'icona dell'estensione e accedi con le tue credenziali DressApp.
-3. **Sfoglia**: vai in un negozio partner (ad esempio Zara) e apri la pagina di un prodotto.
-4. **Confronta**: l'estensione legge le taglie dell'indumento ed evidenzia il tuo abbinamento (ad esempio "Taglia Large consigliata per una vestibilità rilassata sul petto").
-5. **Importa**: tocca **Importa nell'armadio** all'interno del popup dell'estensione per salvare una bozza della scheda dell'articolo.
+- Google Chrome su computer desktop (oppure **Shopping Hub** dentro l'app mobile DressApp).
+- Misure corporee salvate nel **Profilo** (altezza, peso, vita e lunghezza piede, oltre alle misure stimate di spalle, torace e fianchi).
+- Un account DressApp attivo.
+
+## Istruzioni passo dopo passo
+
+1. **Installa l'estensione**: Scarica e installa **Assistente Acquisti di DressApp** dal Chrome Web Store.
+2. **Accedi**: Fai clic sull'icona dell'estensione in Chrome e accedi con il tuo account DressApp.
+3. **Naviga in un negozio**: Visita un negozio di abbigliamento online supportato e apri la pagina di un prodotto che include una tabella delle taglie.
+4. **Confronta le taglie**: L'estensione legge la tabella taglie del capo e indica la vestibilità consigliata (ad esempio `"Taglia L consigliata per una vestibilità comoda sul torace"`). Se un negozio usa un layout personalizzato della tabella, trascina un riquadro attorno alla tabella taglie sullo schermo.
+5. **Importa nell'armadio**: Fai clic su **Importa nell'armadio** nel popup dell'estensione per salvare una scheda bozza del capo nel tuo guardaroba.
 
 ## Risultati attesi
-Consigli sulle taglie accurati e in tempo reale visualizzati direttamente sulle descrizioni dei prodotti del negozio al dettaglio, eliminando i resi dovuti a problemi di taglia.
+
+I consigli sulla taglia e le note sulla vestibilità compaiono direttamente accanto alle pagine prodotto del negozio, e i capi importati vengono mostrati come schede bozza nel tuo armadio DressApp.
 
 ## Risoluzione dei problemi
-- **Nessun badge di raccomandazione**: assicurati di aver effettuato l'accesso al tuo account nel popup dell'estensione.
-- **Misure vuote**: torna ai dettagli del profilo dell'app mobile e compila tutti i campi di misurazione.
+
+- **Non compare alcun consiglio sulla taglia**: Verifica di aver effettuato l'accesso nel popup dell'estensione e che la pagina del prodotto includa una tabella delle taglie.
+- **Le misure risultano vuote**: Apri **Profilo** in DressApp, compila le tue misure corporee e ricarica la pagina del negozio.
 
 ## Limitazioni
-- L'analisi della tabella delle taglie è limitata ai negozi partner supportati.
+
+- Il rilevamento automatico della tabella taglie supporta i siti dei negozi partner; i layout personalizzati richiedono la selezione manuale tramite riquadro attorno alla tabella sullo schermo.
+- L'automazione del browser desktop richiede Google Chrome; chi acquista da mobile dovrebbe usare **Shopping Hub** nell'app DressApp.

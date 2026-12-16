@@ -28,6 +28,7 @@ import {
   Megaphone,
   CheckCircle2,
   Compass,
+  Shirt,
 } from 'lucide-react';
 import { Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -59,7 +60,10 @@ export function resolveHelpTabForLocation(location, viewerIsPro = false) {
     return "closet-page";
   }
 
-  // 2. Outfit Planner (Dress Up / Match) vs. AI Stylist Chat
+  // 2. Outfit Planner & 3D Try-On Dressing Room vs. AI Stylist Chat
+  if (path === "/dressing-room" || path === "/embed/3d-tryon") {
+    return "3d-dressing-room";
+  }
   if (path === "/outfits") {
     return "dress-up";
   }
@@ -251,6 +255,25 @@ export default function HelpMenu({ initialTab, onClose }) {
     );
   };
 
+  const renderColonOrFormattedText = (rawStr, strongClassName = "text-primary-brand") => {
+    const str = String(rawStr ?? "");
+    if (str.includes("**")) {
+      return renderFormattedText(str, strongClassName);
+    }
+    const colonIdx = str.indexOf(":");
+    if (colonIdx !== -1) {
+      return (
+        <>
+          <strong className={strongClassName}>
+            {isolateBidiSegment(str.slice(0, colonIdx + 1), "colon-prefix")}
+          </strong>
+          {renderFormattedText(str.slice(colonIdx + 1), strongClassName)}
+        </>
+      );
+    }
+    return renderFormattedText(str, strongClassName);
+  };
+
   const SECTIONS = [
     {
       id: "overview",
@@ -314,9 +337,15 @@ export default function HelpMenu({ initialTab, onClose }) {
     },
     {
       id: "dress-up",
-      label: t("help.planner_title"),
+      label: t("help.planner_title", { defaultValue: "Outfit Planner" }),
       icon: Layers,
       wiki: "outfit_planner",
+    },
+    {
+      id: "3d-dressing-room",
+      label: t("help.dressing3d_title", { defaultValue: "3D Try-On Dressing Room" }),
+      icon: Shirt,
+      wiki: "dressing_room_3d",
     },
     {
       id: "suitcase",
@@ -383,7 +412,7 @@ export default function HelpMenu({ initialTab, onClose }) {
         ]),
     {
       id: "tiers",
-      label: t("help.tiers_title", { defaultValue: "Subscription Tiers" }),
+      label: t("help.tiers_title", { defaultValue: "Subscription Plans" }),
       icon: Wallet,
       wiki: "monetization",
     },
@@ -505,7 +534,7 @@ export default function HelpMenu({ initialTab, onClose }) {
         .replace(/&larr;/g, "←")
         .replace(/&amp;/g, "&");
       const parts = [];
-      const regex = /(\*\*.*?\*\*|`.*?`|\[.*?\]\(.*?\))/g;
+      const regex = /(\*\*.*?\*\*|\*[^*\s](?:[^*\n]*?[^*\s])?\*|`.*?`|\[.*?\]\(.*?\))/g;
       let match;
       let lastIndex = 0;
       let keyIdx = 0;
@@ -523,6 +552,12 @@ export default function HelpMenu({ initialTab, onClose }) {
             <strong key={keyIdx++} className="font-semibold text-foreground">
               {isolateBidiSegment(matchText.slice(2, -2), `pib-${keyIdx}`)}
             </strong>,
+          );
+        } else if (matchText.startsWith("*") && matchText.endsWith("*") && matchText.length > 2) {
+          parts.push(
+            <em key={keyIdx++} className="italic">
+              {isolateBidiSegment(matchText.slice(1, -1), `pii-${keyIdx}`)}
+            </em>,
           );
         } else if (matchText.startsWith("`") && matchText.endsWith("`")) {
           parts.push(
@@ -833,7 +868,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                     <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
                       {t("help.overview_onboarding", {
                         defaultValue:
-                          "Getting started takes under 60 seconds: calibrate your style DNA, 3D avatar measurements, and 24-piece Starter Capsule to see your first weather-aware AI outfit before you even sign in.",
+                          "Setup takes under a minute: choose your style preferences, set your avatar measurements, and pick 4+ starter pieces to see your first outfit.",
                       })}
                     </p>
                     {user && (
@@ -850,7 +885,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                           <p className="text-[12px] text-text-brand font-semibold">
                             {t("help.launchGrandTourDesc", {
                               defaultValue:
-                                "Take a 4-step guided spotlight tour of AI Cutout & Cluster Upload, Calendar Stylist, Smart Search, and Profile Power-Up.",
+                                "Take a 4-step guided tour of Closet Capture, Calendar Styling, Smart Search, and Profile Setup.",
                             })}
                           </p>
                         </div>
@@ -882,7 +917,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                       {renderFormattedText(
                         t("help.best_practice_p1", {
                           defaultValue:
-                            "Follow these simple habits to build an accurate digital closet, make the most of your daily credits, and get tailored outfit recommendations every day.",
+                            "Follow these habits to keep your closet accurate, make the most of your credits, and get daily outfit ideas.",
                         }),
                       )}
                     </p>
@@ -894,19 +929,19 @@ export default function HelpMenu({ initialTab, onClose }) {
                         }),
                         t("help.best_practice_step2", {
                           defaultValue:
-                            "**Capture Clear Photos**: Upload a single item laid flat, a full-outfit mirror photo, or (on Manager and Professional plans, or Free accounts with 15+ photo credits) photograph clothes hanging in your closet, on a shoe rack, or in a folded pile.",
+                            "**Capture Clear Photos**: Upload a single item laid flat, a full-outfit mirror photo, or (on **Manager** and **Professional** plans, or **Free** accounts with **15 or more photo credits**) photograph clothes hanging in your closet, on a shoe rack, or in a folded pile.",
                         }),
                         t("help.best_practice_step3", {
                           defaultValue:
-                            "**Know When to Use Multi-Item Photos**: Multi-item closet photos work best for solid colors and simple plaid or striped pieces, use photo credits, may skip hidden items, and can guess fine prints or colors.",
+                            "**Know Multi-Item Photo Limits**: Multi-item closet photos are included on **Manager** and **Professional** plans, or on **Free** accounts with **15+ photo credits**. They work best for solid colors and simple stripes or plaids, may skip hidden items, rarely show wear marks, and use 1 photo credit per restored piece.",
                         }),
                         t("help.best_practice_step4", {
                           defaultValue:
-                            "**Build Your Closet in 5 Days**: Free accounts get 10 daily credits (up to 300 over 30 days), enough to add 10 items a day and save 50 everyday pieces in 5 days.",
+                            "**Build Your Closet in 5 Days**: Free accounts get 10 daily credits (rolling over up to 300 over 30 days), enough to add 10 items a day for a 50-item core wardrobe in 5 days (Free cap: 100 items, or 150 with friend invites).",
                         }),
                         t("help.best_practice_step5", {
                           defaultValue:
-                            "**Check Each Item Card (10 Seconds)**: Quickly verify the detected category, color, warmth, and dress code so your Stylist has accurate details.",
+                            "**Check Each Item Card (10 Seconds)**: Quickly confirm the category, color, warmth, and dress code so your Stylist always has accurate details.",
                         }),
                         t("help.best_practice_step6", {
                           defaultValue:
@@ -955,15 +990,15 @@ export default function HelpMenu({ initialTab, onClose }) {
                         }),
                         t("help.qa_step3", {
                           defaultValue:
-                            "**How do Free accounts unlock multi-item closet photos?** Closet, hanger, rack, and pile photos can split up to 15 pieces from one shot. Free accounts unlock this with **15 or more photo credits** (from credit packs on the Pricing page), or by upgrading to Manager or Professional.",
+                            "**How do Free accounts use multi-item closet photos?** Closet, hanger, rack, and pile photos can split up to 15 garments from one shot. On the Free plan, this is available whenever you hold **15 or more photo credits** (by buying a credit pack on the Pricing page), or by upgrading to **Manager** or **Professional**.",
                         }),
                         t("help.qa_step4", {
                           defaultValue:
-                            "**What can multi-item photos capture, and what are the limits?** With 15+ photo credits or a Manager/Professional plan, you can photograph clothes on hangers, racks, or in piles. It works best on solid or simple plaid/striped items, may miss hidden prints or wear marks, and uses 1 credit per restored piece.",
+                            "**What can multi-item photos capture, and what are the limits?** With **15+ photo credits** or a **Manager** / **Professional** plan, you can photograph clothes on hangers, racks, or in piles. It works best on solid or simple plaid/striped items, may miss hidden prints or wear marks, and uses 1 credit per restored piece.",
                         }),
                         t("help.qa_step5", {
                           defaultValue:
-                            "**What happens to my closet if I downgrade from Manager or Professional to Free?** Downgrading to Free removes extra closet slots, **keeping only the last 50 added items** and deleting older items once you confirm.",
+                            "**What happens if I demote from Manager or Professional to the Free plan?** You will lose your extra closet slots, **leaving only the last 100 added items** in your closet. DressApp warns you that older closet assets will be permanently lost and asks for your confirmation before accepting the demotion.",
                         }),
                         t("help.qa_step6", {
                           defaultValue:
@@ -1101,7 +1136,6 @@ export default function HelpMenu({ initialTab, onClose }) {
                         t("help.stylist_step4"),
                         t("help.stylist_step5"),
                         t("help.stylist_step6"),
-                        t("help.stylist_step7", { defaultValue: "" }),
                       ]
                         .filter((step) => typeof step === "string" && step.trim() && !step.trim().startsWith("help."))
                         .map((text, idx) => (
@@ -1250,43 +1284,109 @@ export default function HelpMenu({ initialTab, onClose }) {
                 {activeTab === "dress-up" && (
                   <div className="space-y-4">
                     <h2 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
-                      <Layers className="h-5 w-5" /> {t("help.planner_title")}
+                      <Layers className="h-5 w-5" />{" "}
+                      {t("help.planner_title", { defaultValue: "Outfit Planner" })}
                     </h2>
                     <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
-                      {t("help.planner_p1")}
+                      {renderFormattedText(
+                        t("help.planner_p1", {
+                          defaultValue:
+                            "Mix, match, layer, and preview complete outfits tailored to your schedule, weather, and personal style:",
+                        }),
+                      )}
                     </p>
-                    <div className="space-y-3">
+                    <ul className="space-y-3 pl-1 pr-1">
                       {[
-                        {
-                          title: t("help.planner_item1_title"),
-                          desc: t("help.planner_item1_desc"),
-                        },
-                        {
-                          title: t("help.planner_item2_title"),
-                          desc: t("help.planner_item2_desc"),
-                        },
-                        {
-                          title: t("help.planner_item3_title"),
-                          desc: t("help.planner_item3_desc"),
-                        },
-                        {
-                          title: t("help.planner_item4_title"),
-                          desc: t("help.planner_item4_desc"),
-                        },
-                      ].map((item, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
-                        >
-                          <h4 className="font-bold text-[14px] text-text-brand">
-                            {item.title}
-                          </h4>
-                          <p className="text-[12px] text-text-brand font-semibold leading-relaxed">
-                            {item.desc}
-                          </p>
-                        </div>
+                        t("help.planner_step1", {
+                          defaultValue:
+                            "Open **AI Stylist** and switch to **Outfit Planner** (or tap **Outfit Planner** directly on mobile).",
+                        }),
+                        t("help.planner_step2", {
+                          defaultValue:
+                            "Filter garments by **Tag** or **Style**, turn on **Google Calendar** under **Today's Agenda**, or check the **7-Day Planner**; local weather loads automatically.",
+                        }),
+                        t("help.planner_step3", {
+                          defaultValue:
+                            "Choose **Separates** or **Full Body** (conflicting rows lock automatically), then swipe through category carousels on web or tap and **Lock** the 5 slots on mobile.",
+                        }),
+                        t("help.planner_step4", {
+                          defaultValue:
+                            "Tap **Auto** (1 AI credit) to let your Stylist build a weather- and calendar-ready outfit with **Stylist's Advice**.",
+                        }),
+                        t("help.planner_step5", {
+                          defaultValue:
+                            "Check any **Needs Attention** warmth or layering tip, compare **With Outerwear** and **Without Outerwear** views on your avatar, and inspect the 6 match score bars.",
+                        }),
+                        t("help.planner_step6", {
+                          defaultValue:
+                            "Tap **Save Outfit** to keep your look, edit its name or notes, **Share** it, or tap **3D Try-On** to preview it in 3D!",
+                        }),
+                      ].map((text, idx) => (
+                        <li key={idx} className="flex items-start gap-3">
+                          <span className="h-6 w-6 shrink-0 rounded-full bg-primary-shadow flex items-center justify-center text-[12px] font-semibold text-primary-brand">
+                            {idx + 1}
+                          </span>
+                          <span className="text-[14px] text-text-brand font-semibold">
+                            {renderFormattedText(text)}
+                          </span>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
+                  </div>
+                )}
+                {activeTab === "3d-dressing-room" && (
+                  <div className="space-y-4">
+                    <h2 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
+                      <Shirt className="h-5 w-5" />{" "}
+                      {t("help.dressing3d_title", {
+                        defaultValue: "3D Try-On Dressing Room",
+                      })}
+                    </h2>
+                    <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
+                      {renderFormattedText(
+                        t("help.dressing3d_p1", {
+                          defaultValue:
+                            "Inspect single garments up close in 3D or try on complete layered outfits on your personal 3D avatar from every angle:",
+                        }),
+                      )}
+                    </p>
+                    <ul className="space-y-3 pl-1 pr-1">
+                      {[
+                        t("help.dressing3d_step1", {
+                          defaultValue:
+                            "Tap **3D Try-On** in the **Outfit Planner**, Saved Outfits, AI Stylist, or **Closet** / **Add Item**, or tap **3D View** on any item detail page to inspect one piece by itself.",
+                        }),
+                        t("help.dressing3d_step2", {
+                          defaultValue:
+                            "Drag anywhere to spin 360°, pinch or scroll to zoom, and tap camera buttons (**Full Body**, **Upper Body**, **Lower Body**, **Side view**, **Back view**) for instant angles.",
+                        }),
+                        t("help.dressing3d_step3", {
+                          defaultValue:
+                            "In **3D View**, the garment opens right away on its own; tap **Show Avatar** anytime to see how it fits on your 3D model, or **Garment Only** to view just the piece.",
+                        }),
+                        t("help.dressing3d_step4", {
+                          defaultValue:
+                            "Open **Outfit Layers** to hide or show any layer with the **Eye** icon, or tap a garment row to jump straight to its details.",
+                        }),
+                        t("help.dressing3d_step5", {
+                          defaultValue:
+                            "Use smart switches when shown (**Hood On / Hood Off**, **Collar Open / Buttoned**, **Full Bandana / Folded Band**), and turn on **Needs Attention** to mark the affected item in 3D.",
+                        }),
+                        t("help.dressing3d_step6", {
+                          defaultValue:
+                            "Link front, back, and side photos using **Item Groups** for true multi-angle 3D detail, or let DressApp generate a clean matching back automatically.",
+                        }),
+                      ].map((text, idx) => (
+                        <li key={idx} className="flex items-start gap-3">
+                          <span className="h-6 w-6 shrink-0 rounded-full bg-primary-shadow flex items-center justify-center text-[12px] font-semibold text-primary-brand">
+                            {idx + 1}
+                          </span>
+                          <span className="text-[14px] text-text-brand font-semibold">
+                            {renderFormattedText(text)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
                 {activeTab === "suitcase" && (
@@ -1331,18 +1431,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                               {idx + 1}
                             </span>
                             <span className="text-[14px] text-text-brand font-semibold">
-                              {text.split(":").map((part, i) =>
-                                i === 0 ? (
-                                  <strong
-                                    key={i}
-                                    className="text-primary-brand"
-                                  >
-                                    {part}:
-                                  </strong>
-                                ) : (
-                                  part
-                                ),
-                              )}
+                              {renderColonOrFormattedText(text, "text-primary-brand")}
                             </span>
                           </li>
                         ),
@@ -1373,15 +1462,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                             {idx + 1}
                           </span>
                           <span className="text-[14px] text-text-brand font-semibold">
-                            {text.split("**").map((part, i) =>
-                              i % 2 === 1 ? (
-                                <strong key={i} className="text-primary-brand">
-                                  {part}
-                                </strong>
-                              ) : (
-                                part
-                              ),
-                            )}
+                            {renderFormattedText(text, "text-primary-brand")}
                           </span>
                         </li>
                       ))}
@@ -1411,15 +1492,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                             {idx + 1}
                           </span>
                           <span className="text-[14px] text-text-brand font-semibold">
-                            {text.split("**").map((part, i) =>
-                              i % 2 === 1 ? (
-                                <strong key={i} className="text-primary-brand">
-                                  {part}
-                                </strong>
-                              ) : (
-                                part
-                              ),
-                            )}
+                            {renderFormattedText(text, "text-primary-brand")}
                           </span>
                         </li>
                       ))}
@@ -1695,14 +1768,14 @@ export default function HelpMenu({ initialTab, onClose }) {
                     <h2 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
                       <Wallet className="h-5 w-5" />{" "}
                       {t("help.tiers_title", {
-                        defaultValue: "Subscription Tiers",
+                        defaultValue: "Subscription Plans",
                       })}
                     </h2>
                     <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
                       {renderFormattedText(
                         t("help.tiers_p1", {
                           defaultValue:
-                            "DressApp offers flexible subscription tiers tailored to your closet size and styling needs. Upgrade on the Pricing page to unlock unlimited features.",
+                            "DressApp offers plans for every closet size and styling routine:",
                         }),
                       )}
                     </p>
@@ -1717,7 +1790,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                           {renderFormattedText(
                             t("help.tiers_free_desc", {
                               defaultValue:
-                                "Up to 100 items (150 with friend invites), 10 daily credits (up to 300 over 30 days), and 5 bonus photo credits. Includes daily outfit suggestions (1 credit each). Buy credit packs (15+ credits) to unlock multi-item closet photos.",
+                                "Up to 100 items (150 with friend invites), 10 daily credits (up to 300 over 30 days), and 5 bonus photo credits. Includes daily outfit suggestions (1 credit each). Buy credit packs (15+ credits) to use multi-item closet photos.",
                             }),
                           )}
                         </p>
@@ -1732,7 +1805,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                           {renderFormattedText(
                             t("help.tiers_manager_desc", {
                               defaultValue:
-                                "Costs $10/mo (or $100/yr). Removes closet size limits entirely, includes priority morning outfit push scheduler, calendar synchronization, circular marketplace selling, and Trend Scout ranking filters.",
+                                "Costs $10/month (or $100/year). Gives you unlimited closet space, multi-item closet photos, 100 monthly photo credits, morning outfit alerts, calendar sync, marketplace selling, and full Trend Scout access.",
                             }),
                           )}
                         </p>
@@ -1747,7 +1820,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                           {renderFormattedText(
                             t("help.tiers_pro_desc", {
                               defaultValue:
-                                "Costs $15/mo (or $150/yr). Built for style experts and fashion creators. Allows registration in the stylist directory, creation of fashion campaigns, priority support, and 100 monthly styling credits.",
+                                "Costs $15/month (or $150/year). Built for stylists and creators. Includes everything in Manager plus listing in the Stylist Directory, ad campaigns, priority support, and 100 monthly photo credits.",
                             }),
                           )}
                         </p>
@@ -1755,7 +1828,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                       <div className="p-3 rounded-[12px] border border-rose-200 bg-rose-50/70 space-y-1">
                         <h3 className="font-bold text-[14px] text-rose-800">
                           {t("help.tiers_demotion_title", {
-                            defaultValue: "Plan Demotion & Closet Retention Warning",
+                            defaultValue: "Demotion Warning & 100-Item Retention",
                           })}
                         </h3>
                         <p className="text-[12px] text-rose-900 font-semibold leading-relaxed">
@@ -1776,25 +1849,25 @@ export default function HelpMenu({ initialTab, onClose }) {
                         <ol className={cn("list-decimal text-[12px] text-text-brand font-semibold space-y-1", isRtl ? "pr-5" : "pl-4")}>
                           <li>
                             {t("help.tiers_step1", {
-                              defaultValue: "Go to your Profile settings page.",
+                              defaultValue: "Open your Profile settings page.",
                             })}
                           </li>
                           <li>
                             {t("help.tiers_step2", {
                               defaultValue:
-                                "Scroll down to the System Preferences section.",
+                                "Scroll to the Subscription & Closet Limits section.",
                             })}
                           </li>
                           <li>
                             {t("help.tiers_step3", {
                               defaultValue:
-                                "Locate Closet & Subscription Limits and click on the Pricing Page link.",
+                                "Click the Upgrade or Pricing link.",
                             })}
                           </li>
                           <li>
                             {t("help.tiers_step4", {
                               defaultValue:
-                                "Select your preferred plan and complete checkout securely.",
+                                "Choose your preferred plan and complete checkout securely.",
                             })}
                           </li>
                         </ol>

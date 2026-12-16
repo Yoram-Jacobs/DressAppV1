@@ -1,28 +1,35 @@
 # Extensão do Assistente de Compras
 
-Compre online de forma inteligente e encontre o tamanho exato que corresponde às medidas do seu corpo físico.
+Compre online e descubra o tamanho que combina com as medidas corporais salvas no seu perfil.
 
-## Visão geral
-O DressApp Shopping Assistant é uma extensão de navegador que se integra a sites de varejo parceiros (como Zara e ASOS). Ele lê tabelas de tamanhos dinamicamente nas páginas de roupas, compara-as com as medidas do seu perfil e recomenda instantaneamente o melhor ajuste.
+## Visão Geral
+
+A extensão do Chrome **DressApp Shopping Assistant** funciona em sites de varejo parceiros (como Zara e ASOS) para ler as tabelas de tamanhos da loja, compará-las com as medidas salvas no seu perfil e mostrar o tamanho recomendado enquanto você navega. No celular, você também pode usar o **Shopping Hub** diretamente dentro do DressApp.
 
 ## Pré-requisitos
-- Um navegador Google Chrome para desktop.
-- Métricas corporais armazenadas (ombros, peito, quadris, cintura) nas configurações do seu perfil.
-- Credenciais de conta de usuário DressApp ativas.
 
-## Passo a passo
-1. **Instalação**: Baixe e instale a extensão DressApp da Chrome Web Store.
-2. **Conectar**: Clique no ícone da extensão e faça login com suas credenciais do DressApp.
-3. **Navegar**: Vá até uma loja parceira (por exemplo, Zara) e abra a página de um produto.
-4. **Comparar**: A extensão lê os tamanhos da peça e destaca sua combinação (por exemplo, "Tamanho Grande recomendado para um ajuste relaxado no peito").
-5. **Importar**: Toque em **Importar para armário** dentro do pop-up de extensão para salvar um cartão de rascunho do item.
+- Google Chrome em um computador desktop (ou **Shopping Hub** dentro do aplicativo móvel do DressApp).
+- Medidas corporais salvas no **Perfil** (altura, peso, cintura e comprimento do pé, além de medidas estimadas de ombros, tórax e quadril).
+- Uma conta ativa do DressApp.
 
-## Resultados esperados
-Recomendações de tamanho precisas e em tempo real renderizadas diretamente nas descrições dos produtos das lojas de varejo, eliminando devoluções devido a problemas de tamanho.
+## Instruções Passo a Passo
 
-## Solução de problemas
-- **Sem selo de recomendação**: certifique-se de estar conectado à sua conta no pop-up da extensão.
-- **Medidas em branco**: volte aos detalhes do perfil do seu aplicativo móvel e preencha todos os campos de medição.
+1. **Instale a Extensão**: Baixe e instale o **DressApp Shopping Assistant** na Chrome Web Store.
+2. **Entre na Conta**: Clique no ícone da extensão no Chrome e faça login com sua conta do DressApp.
+3. **Navegue em uma Loja**: Visite uma loja de roupas online compatível e abra a página de um produto que inclua uma tabela de medidas.
+4. **Compare Tamanhos**: A extensão lê a tabela de tamanhos da peça e marca seu caimento recomendado (por exemplo, `"Tamanho G recomendado para um caimento mais solto no tórax"`). Se uma loja usar um layout de tabela personalizado, arraste uma caixa ao redor da tabela de tamanhos na tela.
+5. **Importe para o Guarda-Roupa**: Clique em **Importar para o Guarda-Roupa** dentro do pop-up da extensão para salvar um cartão de rascunho da peça no seu armário.
+
+## Resultados Esperados
+
+Recomendações de tamanho e observações de caimento aparecem diretamente ao lado das páginas de produtos das lojas, e os itens importados aparecem como cartões de rascunho no seu guarda-roupa do DressApp.
+
+## Solução de Problemas
+
+- **Nenhuma recomendação de tamanho aparece**: Confirme se você está conectado dentro do pop-up da extensão e se a página do produto inclui uma tabela de medidas.
+- **As medidas parecem vazias**: Abra o **Perfil** no DressApp, preencha suas medidas corporais e atualize a página da loja.
 
 ## Limitações
-- A análise da tabela de tamanhos é limitada às lojas parceiras suportadas.
+
+- A detecção automática da tabela de tamanhos é compatível com sites de varejo parceiros; layouts personalizados exigem seleção manual desenhando uma caixa ao redor da tabela na tela.
+- A automação no navegador de desktop exige o Google Chrome; quem compra pelo celular deve usar o **Shopping Hub** no aplicativo do DressApp.

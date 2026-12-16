@@ -1,25 +1,33 @@
-# Gecertificeerde Stylist Directory
+# Overzicht van gecertificeerde stylisten
 
-Werk samen met doorgelichte modeprofessionals, kleermakers en persoonlijke ontwerpers.
+Kom in contact met gescreende modestylisten, kleermakers, personal shoppers en imago-adviseurs.
 
 ## Overzicht
-Blader door de Experts Directory om stylingadviseurs in te huren die toegang hebben tot uw digitale kast, of registreer uw eigen diensten om leads voor klanten te krijgen.
+
+Blader door het **Experts-overzicht** om modespecialisten te vinden en te benaderen voor persoonlijke styling, kleding verstellen of garderobeadvies, of registreer je eigen bedrijfsprofiel als je een gecertificeerde professional bent.
 
 ## Vereisten
-- Een professionele biografie en contactgegevens als u zich registreert als expert.
 
-## Stap voor stap
-1. **Bladeren door het register**: Open het tabblad Experts en zoek op specialiteit, stad of land.
-2. **Neem contact op met stylisten**: bekijk portfolio's en klik op directe links voor contact via e-mail, telefoon of website.
-3. **Services registreren**: Ga naar Profielgegevens, schakel "Fashion Pro" in, vul uw bedrijfsnaam en biografie in en klik op Opslaan.
-4. **Lokaal scoren**: Dankzij browsergeolocatie kunnen lokale gebruikers u als eerste in hun regio vinden.
+- Een DressApp-account om experts te bekijken en te benaderen.
+- Om je eigen bedrijf in het overzicht te registreren: een actief **Professional**-abonnement, plus je bedrijfsnaam, specialisme, bio en contactgegevens.
+
+## Stapsgewijze instructies
+
+1. **Blader door het overzicht**: Open het tabblad **Experts** en zoek of filter op specialisme, taal, stad of land.
+2. **Neem contact op met een stylist**: Bekijk portfolio's van experts en gebruik de directe links voor e-mail, telefoon, website of boeken om een adviesgesprek te plannen.
+3. **Registreer je diensten (Experts)**: Open **Profiel**, schakel **Fashion Pro** in, vul je bedrijfsnaam, specialisme, bio en contactlinks in en tik op **Opslaan**.
+4. **Verbeter lokale vindbaarheid**: Houd je stad, land en browserlocatie bijgewerkt zodat shoppers in de buurt je profiel als eerste zien.
 
 ## Verwachte resultaten
-Een gedetailleerd, regiobewust overzicht van modespecialisten met beveiligde contactpaden.
+
+Shoppers krijgen een regiogericht overzicht van modespecialisten met directe contactmogelijkheden, en goedgekeurde professionals verschijnen in lokale zoekresultaten.
 
 ## Problemen oplossen
-- **Niet zichtbaar in directory**: Zorg ervoor dat de goedkeuringsstatus van uw profiel "goedgekeurd" is (in afwachting van beheerdersbeoordeling bij registratie).
-- **Lokale zoekopdracht onjuist**: controleer of de parameters voor uw stad en land correct zijn gespeld.
+
+- **Profiel niet zichtbaar in het overzicht**: Controleer of je registratie als expert is goedgekeurd (nieuwe registraties komen in een wachtrij voor beheerdersbeoordeling) en of je **Professional**-abonnement actief is.
+- **Lokale zoekopdracht toont de verkeerde regio**: Controleer of de velden voor stad en land juist zijn gespeld in **Profiel**.
 
 ## Beperkingen
-- Stylingcontracten, vergoedingen en sessies worden rechtstreeks tussen u en de expert geregeld buiten het DressApp-platform.
+
+- Stylingafspraken, adviestarieven en het inplannen van sessies worden rechtstreeks tussen jou en de expert buiten DressApp geregeld.
+- Het plaatsen van een professioneel profiel vereist een actief **Professional**-abonnement en goedkeuring door een beheerder.

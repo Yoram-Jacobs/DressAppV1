@@ -1,6 +1,6 @@
 # Troubleshooting & Quick Fixes
 
-Here are simple fixes for the most common questions in DressApp:
+Simple fixes for the most common questions and issues in DressApp.
 
 ## 1. My closet is full and I can't add more clothes!
 - **Why it happens**: Free accounts start with 100 item slots (and expand up to 150 slots through friend invites).
@@ -10,7 +10,7 @@ Here are simple fixes for the most common questions in DressApp:
 - **Why it happens**: Multi-item closet photos can separate and restore up to 15 pieces from one shot, using 1 photo credit per piece. Free accounts start with **5 one-time bonus photo credits**, which would run out partway through a full rack or pile.
 - **Easy fix**:
   - Tap **Skip Image** and photograph items one at a time or as a worn outfit.
-  - Or buy a **credit pack** on the **Pricing** page so you hold **15 or more photo credits**, which unlocks multi-item closet photos right away.
+  - Or buy a **credit pack** on the **Pricing** page so you hold **15 or more photo credits**, which enables multi-item closet photos right away.
   - Or upgrade to **Manager** or **Professional** for 100 monthly photo credits and full multi-item scanning.
 
 ## 3. Why did a multi-item closet photo skip an item or change a pattern or color?
@@ -23,7 +23,7 @@ Here are simple fixes for the most common questions in DressApp:
 - **Easy fix**: For detailed prints or items where exact condition matters, take a single flat-lay photo instead.
 
 ## 4. What happens to my clothes if I downgrade from Manager or Professional to Free?
-- **Why it happens**: The Free plan has a 100-item baseline limit. When Manager or Professional users switch back to Free, extra closet slots are removed, **leaving only the last 100 added items**.
+- **Why it happens**: The Free plan has a 100-item baseline limit. When Manager or Professional users switch back to Free, extra closet slots are removed, **keeping only the last 100 added items**.
 - **What to expect**: DressApp warns you first and asks for confirmation before deleting older items.
 
 ## 5. My camera or microphone isn't working!
@@ -31,4 +31,4 @@ Here are simple fixes for the most common questions in DressApp:
 - **Easy fix**: Open your browser or device site settings, allow Camera and Microphone access for DressApp, and refresh the page.
 
 ## 6. What happens if styling is temporarily busy or unavailable?
-- DressApp automatically falls back to your saved closet rotation so you can keep browsing and planning outfits without losing progress.
+- DressApp falls back to your saved closet rotation automatically so you can keep browsing and planning outfits without losing progress. Every account works out of the box with no API key setup needed.

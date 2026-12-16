@@ -1,15 +1,41 @@
 # Wat is DressApp?
 
-Welkom bij **DressApp**, jouw digitale kledingkast en persoonlijke stylist. DressApp ordent je kleding op basis van foto's, stemt ze af op het lokale weer en je agenda en helpt je elke dag outfits te plannen.
+DressApp is een digitale kledingkast en persoonlijke styling-app die je kleding ordent op basis van foto's, het lokale weer en je agenda controleert en je helpt bij het plannen van dagelijkse outfits.
 
-## Belangrijkste functies
+## Overzicht
 
-- **Direct klaar voor gebruik**: Free-, Manager- ($10/mnd) en Professional-abonnementen ($15/mnd) werken allemaal meteen na het inloggen zonder enige technische installatie.
-- **Snel kast vastleggen & foto's met meerdere items**: Fotografeer een los kledingstuk of een volledige outfit die je draagt. Met **Manager** en **Professional**, of op **Free**-accounts met **15 of meer fotocredits**, kun je ook hangende kleding in je kast, een schoenenrek of een opgevouwen stapel fotograferen om meerdere items vanuit één opname toe te voegen.
-- **Spraakgestuurde Stylist**: Spreek of typ met je persoonlijke stylist voor outfit-ideeën afgestemd op je kledingkast, het lokale weer, je agenda-afspraken en je stijlvoorkeuren.
-- **Virtueel passen & Outfitplanner**: Mix, match en combineer je kleding in laagjes op je 3D-avatar (of op een foto van je hele lichaam) voordat je je aankleedt.
-- **Reiskofferplanner**: Stel dag-tot-dag paklijsten samen uit je kast, afgestemd op het weer en het programma op je bestemming.
-- **Garderobe-inzichten**: Volg de waarde van je kast, kosten per dragen, meest gedragen items en kleurbalans.
-- **Community Marketplace**: Koop, verkoop, huur, ruil of doneer tweedehands kleding en bekijk vooraf hoe Marketplace-items staan bij stukken die je al bezit.
-- **Trend Scout & gecertificeerde stylisten**: Blader door dagelijkse modefeeds die passen bij je kast, of boek 1-op-1 sessies bij gecertificeerde stylisten.
-- **Snelle onboarding & rondleiding**: Stel je stijlvoorkeuren, avatarmaten en startitems in om je eerste outfit al vóór het inloggen te bekijken, en volg daarna de **Rondleiding starten** in 4 stappen voor kast vastleggen, agenda-outfits, zoeken en profiel instellen.
+Elk DressApp-account (Free, Manager voor $10/maand of $100/jaar, en Professional voor $15/maand of $150/jaar) werkt direct na het inloggen zonder BYOK-installatie of persoonlijke API-sleutels. Je kunt losse items, volledig gedragen outfits, QR-tags van het EU Digital Product Passport, links naar webshops en digitale aankoopbewijzen vastleggen. Met een Manager- of Professional-abonnement, of op Free-accounts met 15 of meer fotocredits, kun je ook kleding fotograferen die in een kast hangt, op een schoenenrek staat of in een opgevouwen stapel ligt om meerdere items uit één opname toe te voegen.
+
+Naast kastbeheer biedt DressApp spraak- en tekstchat in **Stylist**, handmatig en met één tik automatisch (`Auto`) laagjes combineren in de **Outfitplanner**, 360-graden previews in **3D Try-On**, paklijsten in **Koffer**, kosten-per-dragen-overzichten in **Garderobe-inzichten**, kopen, verkopen, huren, ruilen en doneren binnen de community op de **Marketplace**, dagelijkse modeverhalen in **Trend Scout**, een **Shopping Assistant** voor online maattabellen, **Ochtendoutfitmeldingen** en een overzicht van geverifieerde stylisten in **Experts**. De interface ondersteunt 13 talen, inclusief rechts-naar-links-indelingen voor Arabisch en Hebreeuws.
+
+## Vereisten
+
+- Een smartphone, tablet of computer met internetverbinding en een moderne webbrowser (Chrome, Safari, Edge of Firefox) of de mobiele DressApp-app.
+- Een e-mailadres of Google-account om in te loggen en je garderobe op te slaan (je kunt eerst de onboarding-preview uitproberen voordat je je registreert).
+- Optionele machtigingen: Camera of Fotobibliotheek voor het toevoegen van kleding, Microfoon voor spraakchat, Locatie voor lokaal weer en aanbiedingen in de buurt, en Google Agenda voor outfits afgestemd op je afspraken.
+
+## Stapsgewijze instructies
+
+1. Doorloop de korte onboarding (minder dan een minuut) om je stijlvoorkeuren te kiezen, basislichaamsmaten voor je 3D-avatar in te stellen en 4 of meer startitems te selecteren om je eerste outfit te bekijken.
+2. Log in om je garderobe op te slaan. Free-accounts starten met 100 itemplekken in de kast (uit te breiden tot 150 door vrienden uit te nodigen voor +10 plekken per vriend), 10 dagelijkse credits (op te sparen tot maximaal 300 in 30 dagen) en 5 eenmalige bonus-fotocredits.
+3. Volg eventueel de 4-staps **Rondleiding starten** voor een introductie tot Kast vastleggen, Agendastyling, Slim zoeken en Profiel instellen.
+4. Open **Item toevoegen** om losse kledingstukken, complete outfits die je draagt, EU-QR-tags of online aankoopbewijzen te fotograferen of te importeren.
+5. Open **Kast** om je items per laag te bekijken, te filteren op kleur of status, bijpassende sets te koppelen of itemgegevens te bewerken.
+6. Open **Stylist** om via spraak of tekst outfit-ideeën te vragen, schakel over naar het tabblad **Outfitplanner** om laagjes op je avatar te combineren en open **3D Try-On** om de pasvorm vanuit elke hoek te bekijken.
+7. Open **Profiel** om een van de 13 talen te kiezen, de stem van je Stylist in te stellen en **Ochtendoutfitmeldingen** en je **Google Agenda**-koppeling te beheren.
+
+## Verwachte resultaten
+
+Je kleding verschijnt in een doorzoekbare digitale kast met strakke uitsneden en kledinggegevens zoals categorie, laag, kleuren, stof, seizoen en gelegenheid. Outfits sluiten aan op je maten, opgeslagen stijlvoorkeuren, het lokale weer en je agenda-afspraken, en worden getoond op je 3D-avatar of op een geüploade foto van je hele lichaam.
+
+## Problemen oplossen
+
+- **Een functie vraagt om een upgrade vanaf Free**: **Trend Scout** en de app-overschrijdende **Wardrobe Migration Hub** vereisen een **Manager**- of **Professional**-abonnement. Kledingkastfoto's met meerdere items vereisen **Manager**, **Professional** of ten minste 15 fotocredits op een Free-account.
+- **Kastlimiet bereikt op Free**: Free-accounts bieden ruimte aan 100 items, of tot 150 items via vrienduitnodigingen (+10 plekken per geregistreerde vriend). Verwijder items die je niet meer draagt of upgrade naar **Manager** of **Professional** voor onbeperkte opslag.
+- **Camera of microfoon start niet**: Open de instellingen van je browser of apparaat, sta Camera- en Microfoontoegang toe voor DressApp en laad de pagina opnieuw.
+
+## Beperkingen
+
+- Free-accounts hebben een limiet van 100 items (150 met vrienduitnodigingen), 10 dagelijkse credits (op te sparen tot maximaal 300 in 30 dagen) en 5 eenmalige bonus-fotocredits.
+- Downgraden van **Manager** of **Professional** naar **Free** verwijdert extra kastplekken en behoudt alleen de laatst toegevoegde 100 items nadat je de waarschuwing bevestigt.
+- Een internetverbinding is vereist voor fotoverwerking, suggesties van de Stylist, weersinformatie en Marketplace-updates.

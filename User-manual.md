@@ -10,6 +10,8 @@ DressApp is an AI-driven personal wardrobe manager, styling advisor, and circula
 
 ### Core Value Proposition
 - **Digital Wardrobe Ingestion**: Snapshot or upload photo processing with automated background removal, clothing categorization, and attribute tag generation.
+- **Outfit Planner**: Interactive 6-carousel Web builder and 5-slot lockable Mobile builder inside AI Stylist with weather, calendar, tag, and dress-code filters, 1-tap AI `Auto` styling, live layering conflict checks, dual-canvas avatar preview, and harmony metrics.
+- **3D Try-On Dressing Room & Standalone 3D View**: Interactive Three.js / React Three Fiber WebGL 3D studio rendering client-side parametric garment meshes, canonical morphing 3D avatars, multi-angle Item Group textures, 9-layer physical stacking, contextual garment states (Hood/Collar/Bandana), and instant avatarless garment inspection (`3D View`) across Web and Mobile.
 - **AI Virtual Stylist**: A conversational agent that contextually reviews your wardrobe, Google Calendar events, and local weather forecasts to suggest daily outfits.
 - **Circular Marketplace**: Secure peer-to-peer buying, selling, swapping, and renting of clothes to reduce fast fashion waste.
 - **Cost-Per-Wear (CPW) Analytics**: Insights into wardrobe capitalization value, utilization rates, and usage optimization.
@@ -17,9 +19,9 @@ DressApp is an AI-driven personal wardrobe manager, styling advisor, and circula
 ### Technology Architecture
 - **Monorepo Structure**: Turborepo workspace linking applications (`apps/web`, `apps/mobile`, `apps/android-twa`) and shared libraries (`packages/api-client`, `packages/i18n`, `packages/types`).
 - **Backend Edge**: Python 3.11 with FastAPI, using asynchronous Motor drivers connected to a dedicated on-premises MongoDB 7.0 database on NVMe storage.
-- **Frontend SPA & Mobile**:
-  - **Web**: React 19 single-page application utilizing `useSyncExternalStore` custom stores (`stylistStore`, `dailySuggestionsStore`, `useOutfitStore`, `useClosetStore`, `useSuitcaseStore`), Tailwind CSS, Shadcn/UI primitives, and `react-i18next` supporting 13 localized languages.
-  - **Mobile**: Expo SDK 53 / React Native 0.79 with React Navigation Native Stack, NativeWind styling, and offline SWR caching via `MobileClosetRepository`.
+- **Frontend SPA, Mobile & 3D Studio**:
+  - **Web**: React 19 single-page application utilizing `useSyncExternalStore` custom stores (`stylistStore`, `dailySuggestionsStore`, `useOutfitStore`, `useClosetStore`, `useSuitcaseStore`), Tailwind CSS, Shadcn/UI primitives, a client-side Three.js / React Three Fiber 3D Dressing Room (`DressingRoom3D`, `AvatarMesh3D`, `GarmentMesh3D`) with GPU `onBeforeCompile` collar/lapel fold & weave shaders, and `react-i18next` supporting 13 localized languages.
+  - **Mobile**: Expo SDK 53 / React Native 0.79 with React Navigation Native Stack, NativeWind styling, offline SWR caching via `MobileClosetRepository`, and embedded WebView 3D Try-On previews (`DressingRoom3DModal` → `/embed/3d-tryon`).
 - **State & Network Optimization**: In-flight request deduplication, 15-minute store caching, and `visibilitychange` tab revalidation yielding zero background GET requests when idle.
 - **Local Machine Learning & Sizing**: CPU-local U2-Net (`rembg`) background matting, SegFormer-b2 clothing parsing, Fashion-CLIP embeddings, and ANSUR II physical body measurement regression model (`body_predictor.py`). Includes the dedicated on-premises `dressapp-eyes` container running a fine-tuned `Qwen2.5-VL-3B-Instruct` model (`Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf` + `mmproj`) via `llama-server` on port 7860 (~2.8 GB RAM) for Free Tier users and automated quota fallback.
 - **Conversational STT/TTS**: Real-time client-side Web Speech recognition fallback, multimodal server-side Gemini modulations, and on-device offline Piper/Sherpa-ONNX engines.
@@ -36,7 +38,8 @@ DressApp is an AI-driven personal wardrobe manager, styling advisor, and circula
 - **Environment Variables**: API keys configuration (`GEMINI_API_KEY`, `EYES_API_TOKEN`, `DEEPGRAM_API_KEY`, `OPENWEATHER_API_KEY`, `PAYPAL_LIVE_CLIENT_ID/SECRET`, and Google Calendar OAuth tokens).
 
 ### User App Requirements
-- **Web Browser**: Google Chrome or Apple Safari (required for full voice feature compatibility).
+- **Web Browser**: Google Chrome or Apple Safari with WebGL enabled (required for 3D Try-On Studio rendering and full voice feature compatibility).
+- **Mobile App**: DressApp iOS or Android app with WebView graphics support for embedded 3D Try-On previews from the Outfit Planner.
 - **Permissions**: Grant Camera permission (for clothing snapshots and QR scans), Microphone permission (for voice styling), and Location permission (for local weather styling).
 - **Zero-BYOK Tiered AI Architecture**: BYOK (user-supplied API keys) is retired; no external API key is ever required from users:
   - **Free Tier**: Uses DressApp's built-in on-premises **Eyes** engine (currently a fine-tuned `Qwen 2.5 VL 3B` model) out of the box.
@@ -518,24 +521,51 @@ Analyze wardrobe capitalization value, tracking garment utilization, and cost-pe
 
 ---
 
-### 3.6 Outfit Canvas & Planner
-Build, layer, and review outfit proposals on an interactive 2D avatar canvas.
+### 3.6 Outfit Planner
+Build, layer, filter, auto-generate, and review complete outfits using interactive category carousels on Web (`DressMeShuffler`), 5 lockable category slots on Mobile (`OutfitPlannerView`), and the interactive 2D/3D planner preview (`OutfitPlannerPane`).
 
-1. Open the **Outfit Canvas** planner.
-2. **Outerwear Layering (Dual Canvas)**: If your outfit includes outerwear (e.g., a jacket) over a top, the page renders two vertical canvas modules: "With Outerwear" (showing the jacket layered) and "Without Outerwear" (revealing the top underneath).
-3. **Interactive 2D Elements**: Tap directly on any clothing piece on the avatar's body. The app routes you straight to that garment's detail screen.
-4. **Review Metrics Tab**: Click the details button and choose the **Metrics** tab to view progress bars for compatibility criteria:
-   - *Color Harmony* (neutral harmony)
-   - *Pattern Compatibility* (pattern clashing prevention)
-   - *Body Fitting* (size matching)
-   - *Weather Match* (season suitability)
-   - *Event Match* (activity appropriateness)
-   - *Location Match* (modest rules checks)
-5. **Rename/Describe**: Click the Pencil icon to edit outfit names and descriptions.
+1. **Open the Outfit Planner**: Navigate to **AI Stylist** and select the **Outfit Planner** tab (or open the Outfit Planner view directly on Mobile).
+2. **Set Context & Filters**:
+   - **Calendar & Agenda**: Click **View 7-Day Planner** to review or schedule your weekly looks, or toggle **Google Calendar** under **Today's Agenda** to match outfits to your upcoming events.
+   - **Weather, Tags & Dress Code**: Local weather hydrates automatically for thermal guidance. Narrow available garments by **Tag** autocomplete or **Style** dress code (`All Styles`, `Casual`, `Smart-Casual`, `Business`, `Formal`, `Athletic`, `Traditional`).
+3. **Compose Outfits Manually**:
+   - **Separates vs. Full Body Mode**: Switch cleanly between **Separates (Top & Bottom)** and **Full Body (Dress / Jumpsuit / Sari)**. Activating one mode locks the conflicting category carousels so incompatible silhouettes cannot be mixed; click **Switch to this** anytime to change modes.
+   - **Web 6-Carousel Builder (`DressMeShuffler`)**: Swipe or scroll horizontally across **Outerwear** (toggleable on/off), **Full Body**, **Top**, **Bottom**, **Footwear**, and **Accessories** (toggleable on/off). Tap any centered item to inspect quick specs in `ItemFloater`.
+   - **Mobile 5-Slot Builder (`OutfitPlannerView`)**: Manage 5 physical slots (**Outerwear**, **Top**, **Bottom**, **Footwear**, **Accessories**). Tap any slot to swap garments from your closet picker modal, and tap **Lock** on a slot to pin chosen items while changing other pieces.
+4. **1-Tap AI `Auto` Styling**: Tap **Auto** (consumes 1 AI credit) to spin the carousels and assemble a weather- and calendar-aware outfit from your own closet, displaying **Stylist's Advice** explaining why the look works.
+5. **Live Aesthetic & Layering Validation (`evaluateOutfitAestheticsClient`)**:
+   - Inspect live **Needs Attention** thermal or layering conflict banners (`OutfitAestheticNotice`), tap a suggested replacement chip to swap the conflicting slot in 1 tap, or tap **Save Anyway**.
+6. **Review 2D Avatar & Compatibility Metrics (`OutfitPlannerPane`)**:
+   - **Outerwear Layering (Dual Canvas)**: When an outfit includes outerwear over a top, **With Outerwear** and **Without Outerwear** canvases render side by side automatically. Tap any garment directly on the avatar to jump to its details page.
+   - **Pieces & Metrics Tabs**: Inspect `HarmonyBadge` and toggle between **Pieces** and **Metrics** to view progress bars across 6 compatibility criteria: *Color Harmony*, *Pattern Compatibility*, *Body Fitting*, *Weather Match*, *Event Match*, and *Location Match*.
+7. **Save, Rename, Share & Launch 3D**: Tap **Save Outfit** to store the look, click the Pencil icon to edit its name or description, tap **Share** to send it, or tap **3D Try-On** to preview it in 3D.
 
 ---
 
-### 3.7 Suitcase Assistant
+### 3.7 3D Try-On Dressing Room & Standalone 3D View
+Inspect individual pieces in standalone 3D (`3D View`) or try on complete multi-layered outfits on a morphable, canonical 3D human avatar (`DressingRoom3D`).
+
+1. **Launch `3D Try-On` or Standalone `3D View`**:
+   - **Full Outfit 3D Try-On**: Tap **3D Try-On** from the 2D avatar stage (`AvatarViewer2D`), `OutfitPlannerPane`, Saved Outfits, AI Stylist outfit cards, or the **3D Dressing Room** button inside **Closet** and **Add Item** preview cards. On Mobile, tap **3D Try-On** in the Outfit Planner preview to launch `DressingRoom3DModal` (rendering `/embed/3d-tryon` in a WebView).
+   - **Standalone Item `3D View`**: Tap **3D View** on any item's **ItemDetail** page to launch `standaloneMode` (`initialShowAvatar={false}`) immediately without waiting to download the avatar GLB. Toggle **Show Avatar / Garment Only** inside the studio anytime to dress your 3D model or hide it again.
+2. **Navigate the 3D Studio Camera**:
+   - Drag anywhere on the canvas to orbit 360°, pinch or scroll to zoom, and use the bottom preset buttons (**Full Body**, **Upper Body**, **Lower Body**, **Side view**, **Back view**, **360° Rotate**, and **Reset**).
+3. **Physical Layering Stack & Outfit Layers Drawer**:
+   - Garments render in a deterministic **9-layer physical hierarchy** (innerwear → bottoms → tops → dresses → ties → belts → mid/outerwear → footwear → external headwear/eyewear/bags/gloves/watches).
+   - Expand **Outfit Layers** to inspect active layers, click the **Eye** icon on any layer to temporarily hide or restore it (recomputing peripheral skin retraction and heel lift live), or click a row to open that item's details.
+4. **Contextual Garment Controls & Shader Realism**:
+   - **Hood On / Hood Off**: Appears for hoodies and hooded outerwear to raise or rest the hood.
+   - **Collar Open / Collar Buttoned**: Appears for collared shirts (`onBeforeCompile` collar/lapel fold shader; auto-buttons when paired with a necktie).
+   - **Full Bandana / Folded Band**: Appears for bandanas and headbands.
+   - **Needs Attention**: Appears when layering conflicts exist, highlighting affected garments directly on the 3D model.
+5. **Multi-Angle Texture Compositing, Morph Transfer & Fit Realism**:
+   - Client-side parametric builders construct 3D geometry across apparel, footwear, bags, headwear, gloves, belts, and accessories directly from transparent PNG cutouts wrapped over `avatar_female_1.glb` or `avatar_male_1.glb` via anatomical `avatarMorphField` transfer.
+   - Garments grouped via **Item Groups** composite photographed front, back, and side images onto true multi-POV UVs; single-photo items smoothly synthesize clean back fabric textures automatically.
+   - Heeled footwear lifts the avatar vertically and pitches the ankles naturally, while hats, hijabs, hoods, gloves, and closed shoes smoothly retract overlapping hair or peripheral limb geometry to prevent clipping.
+
+---
+
+### 3.8 Suitcase Assistant
 Organize your packing requirements for trips without overpacking.
 
 1. Go to the **Suitcase** page and fill out the Trip Context form (destination, start/end dates, trip category, calendar events).
@@ -546,7 +576,7 @@ Organize your packing requirements for trips without overpacking.
 
 ---
 
-### 3.8 Scheduler & Push Reminders
+### 3.9 Scheduler & Push Reminders
 Set daily styling alerts to receive outfit recommendations automatically.
 
 1. Open **Profile** and go to **Scheduler & Push**.
@@ -557,7 +587,7 @@ Set daily styling alerts to receive outfit recommendations automatically.
 
 ---
 
-### 3.9 Trend Scout (Autonomous Fashion Radar & Intelligence)
+### 3.10 Trend Scout (Autonomous Fashion Radar & Intelligence)
 Discover curated global and domestic fashion trends synchronized with your personal wardrobe.
 
 1. **Seven Curated Channels**:
@@ -586,7 +616,7 @@ Discover curated global and domestic fashion trends synchronized with your perso
 
 ---
 
-### 3.10 Marketplace (Resale, Renting, Swapping, Gifting)
+### 3.11 Marketplace (Resale, Renting, Swapping, Gifting)
 Engage in the peer-to-peer circular fashion marketplace.
 
 - **Create a Listing**: Open an item's detail page, select **Edit Intent**, and choose a non-private intent:
@@ -602,7 +632,7 @@ Engage in the peer-to-peer circular fashion marketplace.
 
 ---
 
-### 3.11 Shopping Assistant Chrome Extension & Mobile Bookmarklet
+### 3.12 Shopping Assistant Chrome Extension & Mobile Bookmarklet
 
 A cross-platform client-side utility that resolves sizing uncertainty on third-party e-commerce storefronts by overlaying personalized size recommendations directly on product pages.
 
@@ -749,7 +779,7 @@ interface AnalyzeChartIn {
 
 ---
 
-### 3.12 Admin Panel Dashboard
+### 3.13 Admin Panel Dashboard
 System liveness validation, financial bookkeeping, and user account management.
 
 1. Navigate to `/admin` (available to administrator roles).
@@ -760,7 +790,7 @@ System liveness validation, financial bookkeeping, and user account management.
 
 ---
 
-### 3.13 Subscriptions, Billing, and Localized Payments
+### 3.14 Subscriptions, Billing, and Localized Payments
 Integration with PayPal Subscriptions and Atzmai APIs for subscription management, credit purchases, and automated bookkeeping.
 
 1. **Manager ($10/mo) & Professional ($15/mo) Subscriptions**:
@@ -786,7 +816,8 @@ Integration with PayPal Subscriptions and Atzmai APIs for subscription managemen
 
 - **Ingestion**: Items immediately populate the closet grid (~16ms) across single, multi-garment, and mass-cluster photos. Background cutouts render clean, transparent PNG results.
 - **DPP Verified Badge**: Scanning valid passports displays the green information card with sustainability details.
-- **Avatar Outerwear**: Outerwear displays correctly layered over tops on the 2D avatar canvas without clipping headwear/shoes.
+- **Outfit Planner**: Separates vs. Full-Body toggles lock conflicting slots cleanly, **Auto** spins carousels with AI rationale, and dual **With / Without Outerwear** avatar canvases render alongside `HarmonyBadge` and 6 percentage metrics.
+- **3D Try-On & 3D View**: Standalone **3D View** opens directly on the garment without waiting for the avatar GLB, while **3D Try-On** renders 9-layer garments on morphed 3D avatars with smooth 360° orbit, working **Hood/Collar/Bandana/Layer** controls, and multi-POV Item Group textures.
 - **Voice Response**: Virtual Stylist text outputs play spoken audio automatically with a visible waveform indicator.
 - **Subscriptions**: Activating a Manager or Professional plan immediately removes the closet limit warning and enables fast Cloud AI routing.
 
@@ -810,6 +841,10 @@ Integration with PayPal Subscriptions and Atzmai APIs for subscription managemen
 - **Problem**: A banner appears above the Stylist's answer: *"Using Platform Stylist (Quota Fallback)"*.
 - **Explanation & Solution**: When upstream Google Gemini cloud rate limits (`429 Too Many Requests`) or transient quota spikes occur, DressApp's `FallbackBrain` seamlessly reroutes your request to the on-premises `dressapp-eyes` (`Qwen 2.5 VL 3B`) engine so your session never fails with a 500 error.
 
+### 3D Studio Blank Screen or WebGL Context Loss
+- **Problem**: The 3D dressing room turns blank after switching browser tabs, locking a mobile device, or exceeding GPU memory limits.
+- **Solution**: Wait briefly for the automatic **Restoring 3D Studio…** recovery banner to reload the WebGL `<Canvas>`. On Mobile (`DressingRoom3DModal`), tap **Retry** or tap **Switch to 2D** to fall back immediately to the 2D avatar preview without losing your outfit selection. Confirm WebGL / hardware acceleration is enabled in browser settings.
+
 ### Out of Memory (OOM) VPS Spikes
 - **Problem**: CPU/RAM peaks during upload processes.
 - **Solution**: Ingestion utilizes sequential queue locks for batches >5 items. Ensure the server has at least 8 GB RAM (CPX32 configuration) to host `llama-server` (`Qwen 2.5 VL 3B`, ~2.8 GB RAM) alongside the FastAPI backend and SegFormer workers.
@@ -819,6 +854,9 @@ Integration with PayPal Subscriptions and Atzmai APIs for subscription managemen
 ## 6. Limitations
 
 - **Browser Web Speech APIs**: Native Speech-to-Text translation is restricted to Chrome and Safari; other browsers fall back to standard text input.
+- **WebGL Requirement for 3D Studio**: Both Web (`DressingRoom3D`) and Mobile (`/embed/3d-tryon` WebView) 3D previews require WebGL-capable hardware/browsers; older devices without WebGL support should use the 2D Outfit Planner preview.
+- **Single-Photo 3D Back Textures**: Unless paired with front/back/side photos via **Item Groups**, single-photo garments automatically synthesize clean back fabric textures from the front photo rather than showing photographed back prints.
+- **Mobile 3D Entry Point & Standalone Route**: On Mobile, **3D Try-On** opens from `OutfitPlannerView` (standalone **3D View** on `ItemDetail` is currently Web-only); the legacy `/dressing-room` route remains separate from the primary `DressingRoom3D` studio.
 - **Offline Client Modulations**: Mobile offline Piper ONNX speech synthesis uses fewer voice profiles than the server-side Gemini audio modal.
 - **Image Size Constraints**: Avatar and profile uploads are compressed locally in the browser to 82% quality to fit within the 16MB MongoDB document boundary.
 - **Receipt Parsing Scope**: Highly blurred, distorted, or handwritten receipts may fail data extraction.

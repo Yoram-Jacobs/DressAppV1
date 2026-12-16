@@ -1,26 +1,32 @@
-# Informações e estatísticas sobre guarda-roupas
+# Análises e Estatísticas do Guarda-Roupa
 
-Analise seus ativos de roupas, eficiência de gastos e estatísticas de uso.
+Analise seu patrimônio em roupas, a eficiência dos seus gastos e as estatísticas de uso.
 
-## Visão geral
-O espaço de trabalho Insights exibe o valor financeiro total do seu armário, composições de cores e métricas de custo por uso usando gráficos avançados.
+## Visão Geral
+
+O painel de **Estatísticas do Guarda-Roupa** (`Wardrobe Insights`) exibe o valor financeiro total do seu armário, o percentual de uso do guarda-roupa, a distribuição de cores e os rankings de custo por uso com gráficos e tabelas claros.
 
 ## Pré-requisitos
-- Itens do armário com preços de insumos.
-- Histórico de roupas agendadas em seu calendário.
 
-## Passo a passo
-1. **Insights abertos**: selecione seu perfil e navegue até Estatísticas do guarda-roupa.
-2. **Avalie o valor**: visualize o valor financeiro agregado do seu armário.
-3. **Verificar Custo por Desgaste (CPW)**: Monitore o placar de eficiência mostrando quais itens possuem menor CPW (Preço/Desgaste).
-4. **Analisar cores**: revise a distribuição da roda de cores.
+- Roupas salvas no seu **Guarda-Roupa** (com os preços de compra preenchidos para o acompanhamento financeiro e de custo por uso).
+- Looks registrados ou agendados no seu calendário para acompanhar as contagens de uso com precisão.
 
-## Resultados esperados
-Gráficos visuais claros que ilustram itens subutilizados, orientando futuras decisões de compra.
+## Instruções Passo a Passo
 
-## Solução de problemas
-- **Estatísticas de valor zero**: certifique-se de preencher o campo "Preço de compra" ao editar itens.
-- **Contagem de desgaste incorreta**: registre roupas diárias no agendador para atualizar as frequências de uso.
+1. **Abra as Estatísticas**: Abra seu **Perfil** ou o menu de navegação e acesse **Estatísticas do Guarda-Roupa**.
+2. **Avalie o Valor do Guarda-Roupa**: Confira o valor financeiro total do seu armário e o percentual de uso do guarda-roupa (quanto do seu guarda-roupa você já vestiu pelo menos uma vez).
+3. **Confira o Custo por Uso (CPU)**: Veja o ranking para descobrir quais peças entregam o melhor retorno com base no preço de compra dividido pelo número de usos.
+4. **Analise Cores e Categorias**: Explore os gráficos visuais que mostram sua mistura de cores, tecidos e categorias de vestuário.
+
+## Resultados Esperados
+
+Gráficos visuais mostram suas peças mais usadas e não usadas, o equilíbrio de cores e os rankings de custo por uso para orientar suas próximas decisões de compra.
+
+## Solução de Problemas
+
+- **Estatísticas de valor zeradas**: Certifique-se de preencher o campo **Preço de Compra** ao adicionar ou editar peças.
+- **Contagem de uso baixa ou inalterada**: Registre os looks diários no **Planejador de Looks** ou no seu **Calendário de Looks** para que as contagens de uso sejam atualizadas.
 
 ## Limitações
-- Os gráficos requerem pontos de dados ativos para serem renderizados corretamente; armários vazios exibirão estados de espaço reservado.
+
+- Os gráficos exigem itens salvos e registros de uso para exibir métricas; um guarda-roupa vazio mostra estados de espaço reservado até que você adicione roupas.

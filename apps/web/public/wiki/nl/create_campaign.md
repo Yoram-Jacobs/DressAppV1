@@ -1,29 +1,54 @@
-# Een Nieuwe Campagne Aanmaken (Expert Gids)
+# Een nieuwe campagne maken (Expertgids)
 
-Formuleer en verzend lokale promoties naar winkelend publiek in de buurt.
+Maak lokale promoties en dien ze in voor shoppers in de buurt van jouw modebedrijf.
 
 ## Overzicht
-Promoot uw modediensten, seizoensuitverkoop of stylingpakketten direct bij gebruikers in de buurt van uw bedrijf. Het aanmaken van een campagne duurt slechts enkele minuten met behulp van een eenvoudige installatiewizard in 6 stappen.
+
+Promoot je stylingdiensten, aanbiedingen voor kleding verstellen of boetiekacties rechtstreeks bij DressApp-shoppers in jouw regio. Met de wizard in 6 stappen stel je in enkele minuten je aanbiedingsgegevens, bereikradius, doelgroep en meldingsvoorkeuren in.
 
 ## Vereisten
+
 - Een geverifieerd Fashion Expert-profiel.
-- Een gekoppeld **PayPal-account** (Ga naar **Profiel → Betalingsinstellingen**).
-- Een vaste campagnebijdrage van **$1.00 USD per dag** wordt in rekening gebracht bij indiening.
+- Een actief abonnement op het **Professional**-abonnement.
+- Een gekoppeld PayPal-account (open **Profiel** > **Betalingsinstellingen** en sla je PayPal-e-mailadres op).
+- Budget voor het vaste campagnetarief van **$1,00 USD per dag**, dat bij indiening in rekening wordt gebracht.
 
-## Stapsgewijze Instructies
+## Stapsgewijze instructies
 
-### Stap 1: Start de Wizard
-Ga naar de **Experts**-pagina, wissel naar het tabblad **Campagnes** en klik op de knop **Nieuwe Campagne**.
+### Stap 1: Start de wizard
 
-### Stap 2: Vul de 6 Stappen in
-1. **Basisinformatie**: Voer de titel van de campagne, bedrijfsnaam, categorie, korte samenvatting en een URL voor de omslagfoto in.
-2. **Promotiedetails**: Stel kortingspercentage, couponcode, startdatum en einddatum in.
-3. **Locatie**: Voer uw land en stad in en stel uw **Bereikradius** in (5 km tot 100 km).
-4. **Doelgroep**: Kies wie de campagne moet zien en de leeftijdsgroep.
-5. **Meldingen**: Kies of u meldingen (push of e-mail) wilt verzenden.
-6. **Beoordelen & Prijs**: De app berekent uw vergoeding: **$1.00 USD per dag**.
+Open de pagina **Experts**, schakel naar het tabblad **Campagnes** en klik op **Nieuwe campagne** (of open **Profiel** > **Mijn campagnes** > **Maken**).
 
-### Stap 3: Voltooi Betaling & Indienen
-1. Klik op **Indienen voor Goedkeuring**.
-2. Log in op PayPal en bevestig de betaling.
-3. Zodra betaald, verandert de status naar **In afwachting van goedkeuring**.
+### Stap 2: Doorloop de 6 instelstappen
+
+1. **Basisinformatie**: Vul je campagnetitel (bijvoorbeeld `"25% korting op bruidskleding verstellen"`), bedrijfsnaam, categorie (Kleermaker, Boetiek of Stylist), een korte samenvatting en de URL van een omslagfoto in.
+2. **Promotiegegevens**: Stel een optioneel kortingspercentage, een kortingscode (zoals `"SPRING25"`), een startdatum en een einddatum in, en schakel **Tijdelijke aanbieding** in voor flash-acties.
+3. **Locatie**: Vul je land en stad in en stel vervolgens je **Bereikradius** (5 km tot 100 km) in om te bepalen hoe ver rondom je bedrijf shoppers de aanbieding zien.
+4. **Doelgroep**: Selecteer doelgroeptags (Dames, Heren, Kinderen, Casual, Luxe of Duurzame mode) en een leeftijdsgroep.
+5. **Meldingen**: Kies of je geschikte gebruikers in de buurt wilt waarschuwen met pushmeldingen, e-mailmeldingen of beide, direct na goedkeuring of op de startdatum.
+6. **Controleren & prijs**: Controleer je gegevens en bekijk de berekende kosten ($1,00 USD per dag tussen je start- en einddatum).
+
+### Stap 3: Betalen & indienen
+
+1. Klik op **Indienen ter goedkeuring**.
+2. Als je PayPal-e-mailadres nog niet is gekoppeld, volg je de waarschuwingslink naar **Profiel** > **Betalingsinstellingen** en sla je dit eerst op.
+3. Log in zodra PayPal laadt en bevestig de betaling.
+4. Na betaling verandert de status van je campagne in **In afwachting van goedkeuring** en ontvangt het beheerteam van DressApp een melding ter beoordeling.
+
+## Verwachte resultaten
+
+- Zodra een beheerder je campagne goedkeurt (doorgaans binnen 24 uur), wordt de campagnestatus **Actief**.
+- Je promotie verschijnt in de **Advertentieticker** op het startscherm en in de feed **Campagnes** voor gebruikers in de buurt.
+- Eventueel gekozen push- of e-mailmeldingen worden verzonden naar shoppers binnen jouw ingestelde straal.
+
+## Problemen oplossen
+
+- **Kan niet indienen omdat PayPal niet is gekoppeld**: Open **Profiel** > **Betalingsinstellingen** (tandwielpictogram) en sla je PayPal-e-mailadres op voordat je indient.
+- **Campagne afgewezen**: Niet-modegerelateerde inhoud of ongepaste tekst kan tijdens de beoordeling worden afgekeurd. Lees de afwijzingsreden in je dashboard, klik op het tandwielpictogram om de campagne bij te werken en dien opnieuw in (opnieuw autoriseren van de betaling is vereist).
+- **Laag bereik van pushmeldingen**: Pushmeldingen bereiken alleen shoppers die meldingstoestemming hebben ingeschakeld in hun browser of op hun apparaat. Door zowel e-mail- als pushmeldingen in te schakelen bereik je meer lokale gebruikers.
+
+## Beperkingen
+
+- Het maken van campagnes is alleen beschikbaar voor goedgekeurde Fashion Experts op het **Professional**-abonnement, met een maximum van **3 actieve campagnes** tegelijk.
+- Alle campagnes vereisen goedkeuring door een beheerder voordat ze live gaan, en afgewezen of onbetaalde concepten verschijnen niet in de openbare feed.
+- Elke campagne kost **$1,00 USD per dag** met een minimum van 1 dag.

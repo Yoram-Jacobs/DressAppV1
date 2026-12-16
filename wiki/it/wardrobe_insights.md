@@ -1,26 +1,32 @@
-# Approfondimenti e statistiche sul guardaroba
+# Statistiche e analisi del guardaroba
 
-Analizza le tue risorse di abbigliamento, l'efficienza della spesa e le statistiche di utilizzo.
+Analizza il valore dei tuoi capi, l'efficienza di spesa e le statistiche di utilizzo.
 
 ## Panoramica
-L'area di lavoro Insights mostra il valore finanziario totale del tuo armadio, le composizioni dei colori e le metriche sul costo per abbigliamento utilizzando grafici dettagliati.
+
+L'area di lavoro **Statistiche guardaroba** mostra il valore finanziario totale del tuo armadio, la percentuale di utilizzo del guardaroba, la distribuzione dei colori e le classifiche del costo per utilizzo con tabelle e grafici chiari.
 
 ## Prerequisiti
-- Articoli dell'armadio con prezzi di input.
-- Cronologia degli outfit programmati nel tuo calendario.
 
-## Passo dopo passo
-1. **Apri Insights**: seleziona il tuo profilo e vai a Statistiche guardaroba.
-2. **Valuta il valore**: visualizza il valore finanziario aggregato del tuo armadio.
-3. **Controlla il costo per usura (CPW)**: monitora la classifica dell'efficienza che mostra quali articoli hanno il CPW (prezzo/usura) più basso.
-4. **Analizza colori**: esamina la distribuzione della ruota dei colori.
+- Vestiti salvati nel tuo **Armadio** (con i prezzi di acquisto inseriti per il monitoraggio finanziario e del costo per utilizzo).
+- Outfit registrati o programmati nel calendario per monitorare con precisione il numero di utilizzi.
+
+## Istruzioni passo dopo passo
+
+1. **Apri Statistiche**: Apri il tuo **Profilo** o il menu di navigazione e vai su **Statistiche guardaroba**.
+2. **Valuta il valore dell'armadio**: Controlla il valore finanziario totale del tuo guardaroba e la percentuale di utilizzo (quanta parte del tuo armadio hai indossato almeno una volta).
+3. **Controlla il Costo per utilizzo (CPW)**: Esamina la classifica per scoprire quali capi offrono il miglior rapporto qualità-prezzo in base al prezzo d'acquisto diviso per gli utilizzi.
+4. **Analizza colori e categorie**: Esamina i grafici visivi che mostrano il mix di colori, i tessuti e le categorie di abbigliamento.
 
 ## Risultati attesi
-Grafici visivi chiari che illustrano gli articoli sottoutilizzati, guidando le future decisioni di acquisto.
+
+Grafici visivi mostrano i capi più indossati e mai indossati, l'equilibrio dei colori e le classifiche del costo per utilizzo per orientare i tuoi acquisti futuri.
 
 ## Risoluzione dei problemi
-- **Statistiche con valore zero**: assicurati di compilare il campo "Prezzo di acquisto" quando modifichi gli articoli.
-- **Conteggio di usura errato**: registra gli outfit giornalieri all'interno del programmatore per aggiornare le frequenze di usura.
+
+- **Statistiche del valore pari a zero**: Assicurati di compilare il campo **Prezzo d'acquisto** quando aggiungi o modifichi i capi.
+- **Conteggio utilizzi basso o invariato**: Registra gli outfit quotidiani nel **Pianificatore di Outfit** o nel tuo **Calendario Outfit** affinché i conteggi di utilizzo si aggiornino.
 
 ## Limitazioni
-- I grafici richiedono punti dati attivi per essere visualizzati correttamente; gli armadi vuoti mostreranno gli stati segnaposto.
+
+- I grafici richiedono capi salvati e registrazioni di utilizzo per mostrare le metriche; un armadio vuoto mostra schermate segnaposto finché non aggiungi vestiti.

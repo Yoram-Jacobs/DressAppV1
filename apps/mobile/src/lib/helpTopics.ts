@@ -15,6 +15,8 @@ export interface HelpTopic {
 
 export const HELP_TOPICS: HelpTopic[] = [
   { id: 'overview', labelKey: 'help.overview_title', defaultLabel: 'Overview', iconName: 'BookOpen', wiki: 'overview', routeNames: ['Home', 'Welcome'] },
+  { id: 'best-practice', labelKey: 'help.best_practice_title', defaultLabel: 'Best Practices', iconName: 'CheckCircle2', wiki: 'best-practice' },
+  { id: 'qa', labelKey: 'help.qa_title', defaultLabel: 'Q&A & FAQ', iconName: 'HelpCircle', wiki: 'Q&A' },
   { id: 'prerequisites', labelKey: 'help.prereq_title', defaultLabel: 'Prerequisites', iconName: 'ClipboardList', wiki: 'prerequisites' },
   { id: 'adding-clothes', labelKey: 'help.add_clothes_title', defaultLabel: 'Adding Clothes', iconName: 'Camera', wiki: 'adding_clothes', routeNames: ['ClosetAdd', 'Scanner', 'DppScanner'] },
   { id: 'closet-page', labelKey: 'help.closet_page_title', defaultLabel: 'Your Closet', iconName: 'Grid', wiki: 'closet_management', routeNames: ['Closet', 'ClosetStudio', 'ItemDetail', 'ClosetTab'] },
@@ -22,7 +24,8 @@ export const HELP_TOPICS: HelpTopic[] = [
   { id: 'scheduler-push', labelKey: 'help.scheduler_push_title', defaultLabel: 'Daily Suggestions', iconName: 'Bell', wiki: 'scheduler', routeNames: ['DailyLook', 'Scheduler'] },
   { id: 'profile-matters', labelKey: 'help.profile_title', defaultLabel: 'Your Profile', iconName: 'User', wiki: 'profile_management', routeNames: ['Profile', 'Me', 'MeTab', 'AvatarSettings'] },
   { id: 'wardrobe-stats', labelKey: 'help.stats_title', defaultLabel: 'Wardrobe Insights', iconName: 'BarChart4', wiki: 'wardrobe_insights', routeNames: ['WardrobeInsights', 'Stats'] },
-  { id: 'dress-up', labelKey: 'help.planner_title', defaultLabel: 'Outfit Canvas & Planner', iconName: 'Layers', wiki: 'outfit_planner', routeNames: ['OutfitCanvas', 'Planner', 'TryOn'] },
+  { id: 'dress-up', labelKey: 'help.planner_title', defaultLabel: 'Outfit Planner', iconName: 'Layers', wiki: 'outfit_planner', routeNames: ['OutfitCanvas', 'Planner', 'OutfitPlanner'] },
+  { id: '3d-dressing-room', labelKey: 'help.dressing3d_title', defaultLabel: '3D Try-On Dressing Room', iconName: 'Shirt', wiki: 'dressing_room_3d', routeNames: ['TryOn', 'TryOn3D', 'DressingRoom3D'] },
   { id: 'suitcase', labelKey: 'help.suitcase_title', defaultLabel: 'Suitcase Packing', iconName: 'MapPin', wiki: 'suitcase_packing', routeNames: ['Suitcase', 'TripPlanner'] },
   { id: 'marketplace', labelKey: 'help.market_title', defaultLabel: 'Marketplace', iconName: 'ShoppingBag', wiki: 'marketplace_listing', routeNames: ['Market', 'MarketTab', 'CreateListing', 'SandboxRoom'] },
   { id: 'shopping-assistant', labelKey: 'help.shopping_assistant_title', defaultLabel: 'Shopping Assistant', iconName: 'Globe', wiki: 'chrome_extension' },
@@ -52,7 +55,8 @@ export function mapRouteToTopic(routeName?: string): string {
   if (lower.includes('closet') || lower.includes('item')) return 'closet-page';
   if (lower.includes('stylist') || lower.includes('daily')) return 'ai-stylist';
   if (lower.includes('scan') || lower.includes('add') || lower.includes('photo')) return 'adding-clothes';
-  if (lower.includes('outfit') || lower.includes('canvas') || lower.includes('tryon')) return 'dress-up';
+  if (lower.includes('3d') || lower.includes('dressing') || lower.includes('tryon')) return '3d-dressing-room';
+  if (lower.includes('outfit') || lower.includes('planner') || lower.includes('canvas')) return 'dress-up';
   if (lower.includes('suitcase') || lower.includes('trip') || lower.includes('pack')) return 'suitcase';
   if (lower.includes('market') || lower.includes('listing')) return 'marketplace';
   if (lower.includes('profile') || lower.includes('avatar') || lower.includes('me') || lower.includes('setting')) return 'profile-matters';

@@ -1,26 +1,34 @@
-# Marché et revente circulaire
+# Marketplace et revente circulaire
 
-Vendez, échangez ou donnez des vêtements pour promouvoir la mode circulaire.
+Achetez, vendez, louez, échangez ou donnez des vêtements de seconde main au sein de la communauté DressApp.
 
-## Aperçu
-Répertoriez les articles de garde-robe inutilisés à vendre, à échanger ou à donner, avec des détails de prix automatisés et des intégrations de paiement sécurisées.
+## Vue d'ensemble
 
-## Conditions préalables
-- Adresse e-mail vérifiable.
-- Un compte PayPal (pour recevoir les paiements du vendeur).
+Publiez des articles inutilisés de votre dressing en **Vente**, **Location**, **Échange** ou **Don** avec un aperçu automatique des frais et le paiement via PayPal. Les acheteurs peuvent également prévisualiser sur leur propre avatar le rendu de n'importe quel article de la Marketplace aux côtés de leurs vêtements existants avant d'acheter ou d'échanger.
 
-## Étape par étape
-1. **Liste d'articles** : sélectionnez un article de garde-robe et cliquez sur « Liste sur le marché ».
-2. **Définir le prix** : définissez le prix et choisissez le mode de transaction (Vente, Échange ou Don).
-3. **Frais de révision** : examinez les structures de frais de la plateforme (commission de la plateforme de 7 % après traitement standard).
-4. **Accepter les offres** : consultez les messages des acheteurs, échangez des propositions ou coordonnez les transferts de dons.
+## Prérequis
+
+- Un compte DressApp enregistré avec une adresse e-mail vérifiée.
+- Un forfait **Manager** ou **Professional** pour les annonces de **Vente** ou de **Location** (les comptes Gratuits peuvent publier des articles en **Échange** ou **Don**).
+- Une adresse e-mail PayPal enregistrée dans **Profil** > **Paramètres de paiement** pour recevoir les versements vendeur.
+
+## Instructions étape par étape
+
+1. **Publier un article** : Ouvrez n'importe quel article dans votre dressing, appuyez sur **Modifier l'annonce** et choisissez **À vendre**, **Location**, **Échange** ou **Don**.
+2. **Définir le prix et la livraison** : Saisissez votre prix (et des frais de livraison facultatifs, ou indiquez 0 pour une remise en main propre) et confirmez l'état ainsi que les photos.
+3. **Vérifier les frais** : Consultez l'aperçu des frais avant publication (DressApp applique une commission plateforme de 7 % après les frais de traitement standard PayPal).
+4. **Essayer et accepter les offres** : Les acheteurs peuvent essayer votre pièce sur leur avatar avec leurs propres vêtements, envoyer des messages ou finaliser le paiement via PayPal ; examinez les offres et organisez la remise ou l'expédition.
 
 ## Résultats attendus
-Annonces publiques publiées instantanément avec des intégrations sécurisées de paiement des transactions PayPal.
+
+Les annonces publiées apparaissent dans le fil public de la Marketplace avec prise en charge de l'essayage virtuel et du paiement PayPal pour les ventes et les locations.
 
 ## Dépannage
-- **Impossible de répertorier l'élément** : vérifiez que vous n'avez pas atteint vos emplacements de liste (les utilisateurs gratuits bénéficient de limites standard ; Pro obtient des emplacements illimités).
-- **Paiement bloqué** : assurez-vous que votre adresse e-mail PayPal est correctement saisie dans les paramètres du vendeur.
+
+- **Impossible de mettre un article en vente ou en location** : Les comptes Gratuits prennent uniquement en charge les annonces d'**Échange** et de **Don** ; passez à **Manager** ou **Professional** pour vendre ou louer des articles.
+- **Avertissement de configuration de paiement** : Vérifiez que votre adresse e-mail de réception PayPal est saisie avec exactitude dans **Profil** > **Paramètres de paiement**.
 
 ## Limites
-- L'expédition physique et le suivi du transporteur doivent être organisés indépendamment par le vendeur et l'acheteur.
+
+- L'expédition physique, le suivi du transporteur et les remises en main propre sont organisés directement entre l'acheteur et le vendeur.
+- La vente et la location nécessitent un abonnement actif **Manager** ou **Professional**.
