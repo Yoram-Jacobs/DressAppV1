@@ -1,283 +1,174 @@
-# DressApp — Easy User Guide & Manual
+# DressApp easy user guide and manual
 
-Welcome to **DressApp**, your personal AI fashion assistant and smart digital wardrobe! This easy-to-follow guide walks you through every feature step by step so you can organize your clothes, get smart daily outfit ideas, shop smarter, and make the most of your closet.
+DressApp turns your physical wardrobe into a digital closet where you can organize clothes, get outfit ideas matched to local weather and calendar events, and preview looks on your 3D avatar. Open [https://dressapp.co](https://dressapp.co) in a modern browser or in the iOS and Android app, sign in, and start right away with no technical setup.
 
-Whether you are using DressApp on the web at [dressapp.co](https://dressapp.co) or on your mobile device, this manual will help you look your best every day with zero stress.
-
----
-
-## 1. Getting Started
+## 1. Getting started
 
 ### What is DressApp?
-DressApp turns your physical closet into an intelligent digital wardrobe right on your phone or computer. With DressApp, you can:
-- **Snap photos** of your clothes to automatically crop out backgrounds, complete cut-off pieces, and tag items.
-- **Group tag** multiple clothes at once to organize seasons and styles in seconds.
-- **Get personalized daily outfit suggestions** tailored to your local weather, calendar schedule, and personal style.
-- **Try on outfits virtually** on a customizable 2D mannequin or a photo of your own body.
-- **Discover daily fashion trends** with Trend Scout and instantly style them using clothes you already own.
-- **Track your wardrobe value & Cost-Per-Wear** to see which clothes give you the best value.
-- **Pack for trips** with the AI Suitcase Assistant so you never overpack or forget an outfit.
-- **Scan Digital Product Passports (DPP)** on retail tags to verify eco-friendly materials and garment care.
-- **Buy, sell, swap, or rent clothes** directly with other fashion lovers in the circular marketplace.
-- **Shop online with confidence** using our Shopping Assistant browser extension to get recommended sizes automatically.
 
-### Basic Setup & Permissions
-1. **Open the App**: Visit [https://dressapp.co](https://dressapp.co) in Google Chrome or Apple Safari, or open the DressApp mobile app on iOS/Android.
-2. **Grant Helpful Permissions**:
-   - **Camera**: Allows you to take photos of your clothes and scan DPP QR codes on tags.
-   - **Microphone**: Allows you to talk to your AI Stylist hands-free.
-   - **Location**: Allows DressApp to check your local temperature and weather for accurate outfit styling.
-3. **Zero Technical Setup Required**: You do NOT need to configure any API keys or technical accounts to start styling! Every account comes ready-to-use with DressApp's built-in AI Stylist and 10 free daily styling credits.
+DressApp turns the clothes in your physical closet into a searchable digital wardrobe on your phone or computer. You can add garments by photo or receipt, ask your Stylist by voice or text for outfit ideas, build layered looks in the Outfit Planner, and spin complete outfits in 3D on your personal avatar. It also tracks cost-per-wear, builds suitcase packing lists, checks online store sizing, and connects your closet to Trend Scout and the Circular Fashion Marketplace.
 
----
+### Quick onboarding and permissions
 
-## 2. Step-by-Step Instructions
+1. Visit [https://dressapp.co](https://dressapp.co) in a modern browser (Chrome, Safari, Edge, or Firefox) or open the DressApp mobile app.
+2. Pick from 13 supported languages (English, Arabic, German, Spanish, French, Hebrew, Hindi, Italian, Japanese, Dutch, Portuguese, Russian, and Chinese), including right-to-left layout support for Hebrew and Arabic.
+3. Complete the 60-second onboarding by choosing your style preferences, entering starter measurements for your 3D avatar, and picking 4 or more starter pieces to preview your first outfit right away. You can also run the 4-step Getting Started Tour inside **Help** for Closet Capture, Calendar Styling, Smart Search, and Profile Setup.
+4. Allow camera and photo library access to photograph clothes, upload gallery pictures, or scan retail QR labels; microphone access to speak out loud to your Stylist (you can type anytime); and location and notifications for local weather outfits, nearby offers, and **Morning Outfit Alerts**.
+5. Follow the 5-day starter plan so you do not have to photograph your whole closet in one sitting. Free accounts get 10 daily credits, so adding 10 everyday pieces a day builds a 50-item core wardrobe in 5 days.
 
-### Step 1: Adding Clothes to Your Closet
-Adding garments to your digital closet takes just a few seconds. Choose whichever method is easiest for you:
+## 2. Step-by-step guide
 
-#### Option A: Take or Upload Photos (Single Items, Full Outfits, or Piles of Clothes!)
-1. Tap **Add Item** from the navigation bar.
-2. Choose **Take Photo** to snap a picture, or choose **Upload Photos** from your gallery. **Mix & Match Freely**: You can upload multiple photos of completely different types in the same batch—a photo of one sweater, a full-body mirror selfie, and a flat-lay pile of several clothes on your bed—without picking any mode tabs!
-3. **Instant Duplicate Check**: The app quickly checks if you already added the same garment so you never duplicate items by accident.
-4. **Automatic 3-Pipeline Photo Routing**:
-   - **Single Garment**: Cleanly removes the background from an individual item.
-   - **Full Outfit on a Person or Mannequin**: Automatically detects and splits the top, pants/skirt, jacket, shoes, and accessories into separate cards.
-   - **Group / Pile of Clothes (Mass Cluster)**: Automatically separates multiple unworn garments laid out side-by-side or hanging on wall hooks into individual closet items.
-5. **Smart Tagging (Sweatshirts, Hoodies & Cultural Attire)**:
-   - DressApp automatically tags colors, fabrics, seasons, and categories—accurately distinguishing **Sweatshirts & Hoodies** from T-shirts and recognizing 60+ **Traditional & Cultural** garments (Sari, Kimono, Thobe, Kaftan, Hanbok, Cheongsam, Ao Dai, Dirndl, Kilt, and more) in your language.
-6. **AI Quality Checker & Automatic Image Completion**:
-   - **Pristine Items**: Clean photos have their background removed instantly into a crisp, transparent image.
-   - **Image Completion**: If parts of a garment are covered by your hands, a bag, or hair (or cut off by the camera frame), **Nano Banana** automatically completes the missing fabric symmetrically.
-   - **Studio Reconstruction**: If an item is severely cut off (like a photo where only the toe of a shoe is visible), the AI reconstructs the full item into a clean studio catalog photo.
-7. Tap **Save** to add the items to your closet!
+### Step 1: Adding clothes to your closet
 
-#### Option B: Scan Product Passport QR Codes (DPP)
-1. Tap **Scan QR (DPP)** on the Add Item screen.
-2. Point your camera at the QR code printed on your garment's retail tag.
-3. The app instantly imports the brand name, exact fabric composition, washing instructions, and sustainability score.
+1. Tap **Add Item** in the main navigation bar.
+2. Choose how to capture what is in front of you:
+   - Single garment laid flat: photograph one item on a contrasting bedsheet, mat, or table so collars, sleeves, and hems stand out clearly.
+   - Full outfit you are wearing: DressApp separates a worn look into individual cards for Base Layer, Mid Layer, Outer Layer / Shell, bottom, footwear, and accessories.
+   - Multi-item closet photos: photograph clothes hanging in a closet, a shoe rack, or folded shirts in one shot to split up to 15 pieces at once (included on **Manager** and **Professional** plans, or on **Free** accounts with 15 or more photo credits).
+3. Keep the 5 multi-item limits in mind: multi-item closet photos work best on solid colors or simple stripes and plaids, rarely show real wear marks, may skip closely packed pieces, may guess partially hidden patterns or colors, and use 1 photo credit per restored item. For detailed prints or exact condition, photograph items one by one.
+4. To scan Digital Product Passports (DPP), tap **Scan QR (DPP)** on the **Add Item** screen and point your camera at the retail QR label to import verified brand, fabric, care, and sustainability details.
+5. To import online store links or digital receipts, switch to the digital import option and paste text from an order email, paste a product web link, or upload a store receipt image or PDF. Order details like price, brand, and size stay locked even if you swap the photo later.
+6. To clean up cut-off sleeves, stray hangers, or wrinkles later, open any item detail card and tap **Edit photo** or **Restore** (1 photo credit). Any account with 1 or more photo credits can edit single items.
+7. Glance at the card for 10 seconds to confirm the auto-filled category, subcategory (distinguishing hoodies and sweatshirts from T-shirts and recognizing 60+ Traditional and Cultural garments), colors, fabric, season, dress code, and warmth, then tap **Save**.
 
-#### Option C: Import Shopping Receipts
-1. Tap **Add Item** and switch to the **Digital Import** tab.
-2. Choose how you want to provide your receipt:
-   - **Paste Text**: Paste the order confirmation text from your email.
-   - **Upload File**: Upload an invoice image, screenshot, or store PDF (e.g. from Zara, ASOS, or H&M).
-   - **Web Link**: Paste the web link to your order confirmation page.
-3. **Interactive Box Selection**: If your receipt image shows multiple items, simply draw boxes over each item to crop them out one by one.
-4. Tap **Extract Selected Items**. The AI reads the brand, price, purchase date, and size.
-5. **Receipt-Locked Protection**: Purchase details imported from receipts are safely locked (`from_receipt: true`). Even if you re-take a photo later, the verified price and brand will never be accidentally overwritten.
+### Step 2: Managing your closet and group tagging
 
-#### Option D: Refine & Inpaint Photos with The Eyes & Nano Banana
-1. Open any garment from your closet to view the **Item Details** editor.
-2. Scroll to the **Re-analyse Photo & AI Eyes Assistant** section.
-3. **Chat or Dictate Your Wishes**: Type or speak instructions using natural words:
-   - *"Remove the shoes from the crop"*
-   - *"Complete the sleeve where the hand was"*
-   - *"Remove the metal studs from the jacket"*
-   - *"Change the fabric texture to smooth silk"*
-4. **1-Tap Quick Starter Chips**: Tap handy chips like 🪄 *Remove shoes*, ✂️ *Complete hole*, 💎 *Remove studs*, or 🔍 *Refine fabric*.
-5. **Instant Preview**: **Nano Banana** creates a clean, photorealistic image right inside the chat.
-6. Tap **Apply as garment photo** and hit **Save** to keep your fresh look!
+1. Browse tops, bottoms, full-body pieces, outerwear, shoes, and accessories in one grid. Filter by category, color, season, or occasion, or type everyday searches like "warm winter sweater" or "summer wedding guest dress".
+2. Turn on selection mode to choose multiple items at once, tap a quick selector chip if needed, and update seasons, dress codes, or custom labels together, or remove pieces you no longer wear.
+3. Group related pieces so they stay coordinated:
+   - Matched sets pair pieces that belong together, such as a suit jacket and trousers, so your Stylist keeps them together.
+   - Similar item groups stack basic items in different colors under one tidy card.
+   - Multi-angle item groups link front, back, and side photos of a garment so it wraps with true photographed textures around every side in 3D.
+4. Tap any garment card to update its category, colors, fabric, season, brand, size, or purchase price.
 
----
+### Step 3: Talking to your Stylist
 
-### Step 2: Organizing Your Wardrobe & Group Tagging
-Have dozens of clothes you want to organize at once? Group Tagging makes bulk wardrobe management effortless:
+1. Tap **Stylist** in the main navigation menu.
+2. Tap **Microphone** to ask out loud, or type in any of the 13 supported languages.
+3. Give four helpful clues: your occasion, venue or etiquette, weather, and a favorite item or color (for example: "Build a smart-casual outfit for dinner tonight in cool rainy weather using my beige trench coat").
+4. Ask what to wear for an event to get complete looks built from clothes you already own, or ask which basics you are missing to see practical additions that pair with your current wardrobe.
+5. Tap **Play Reply** to hear the spoken suggestion again, save the outfit, or send it straight to the **Outfit Planner** to adjust pieces.
+6. If cloud styling capacity is briefly busy, DressApp automatically switches to your saved closet rotation so you can still put outfits together without interruption.
 
-1. Open your **Closet** tab.
-2. Tap the **Select / Batch Edit** button in the top toolbar to turn on multi-select mode.
-3. Tap the items you want to update (or tap a category chip like *"Select all Tops"*).
-4. Tap the floating **Group Tag** button at the bottom.
-5. Select the attributes you want to apply to all selected items at once:
-   - **Seasons**: Spring, Summer, Fall, Winter.
-   - **Formality & Occasions**: Casual, Smart Casual, Business, Formal, Athletic, Loungewear, Traditional.
-   - **Custom Tags**: Type custom labels (such as *"Vacation"*, *"Office Wear"*, or *"Weekend"*).
-6. Tap **Apply to Selected Items**. Your closet grid updates immediately!
+### Step 4: Setting up your profile and 3D avatar
 
----
+1. Open **Profile** and enter four basic measurements (Height, Weight, Waist, and Foot Length). DressApp estimates your remaining proportions (shoulders, chest, hips, sleeve length, inseam, and outseam), scales your 3D avatar, and pre-fills suggested retail sizes.
+2. Toggle anytime between **cm / kg** and **in / lb**.
+3. Choose from 8 natural skin tone options, upload an optional full-body photo for personal photo try-ons, and toggle the fit mesh overlay to check how clothes sit on your body.
+4. Choose favorite styles, preferred colors, items you avoid, your occupation or daily routine, and your modesty comfort level (Casual, Moderate, or Conservative).
+5. Connect **Google Calendar**, choose your app language and Stylist voice, allow location access for local weather, or copy your personal invite link to earn +10 free closet slots per friend signup (up to 150 items on the **Free** plan).
 
-### Step 3: Talking to Your AI Stylist
-Need advice on what to wear for a meeting, a date, or unpredictable weather? Your AI Stylist is always ready to talk:
+### Step 5: Outfit Planner
 
-1. Tap **AI Stylist** in the bottom menu.
-2. Tap the **Microphone icon** and speak out loud, or type your question:
-   - *"What should I wear for a rainy outdoor lunch today?"*
-   - *"Put together a chic casual outfit featuring my white sneakers."*
-   - *"I have an important business presentation at 2 PM. What looks best?"*
-3. The AI Stylist checks your local weather, your Google Calendar schedule, your saved style preferences, and your closet inventory.
-4. The stylist responds with personalized outfit proposals and speaks the answer back to you in a warm, natural voice.
-5. **Built-in Multi-Tier AI & Safe Quota Fallback**: Every account works out of the box with zero API keys required! Free Tier accounts use DressApp's built-in **Eyes** engine (`Qwen 2.5 VL 3B`), while **Manager** ($10/mo) and **Professional** ($15/mo) plans use the ultra-fast **Google Gemini 3.5 Flash** cloud model with automatic fallback to our built-in assistant (*"Using Platform Stylist"*) if cloud traffic is high—so your conversation never fails!
-6. Tap **Play reply** anytime to hear the advice spoken again.
+Open the **Outfit Planner** tab inside **AI Stylist** on Web, or open **Outfit Planner** directly on Mobile.
 
----
+1. Open **View 7-Day Planner** for your weekly schedule, turn on **Google Calendar** under **Today's Agenda**, and filter by **Tag** or **Style** (`All Styles`, `Casual`, `Smart-Casual`, `Business`, `Formal`, `Athletic`, or `Traditional`). Local weather loads automatically.
+2. Pick items by layout mode:
+   - On Web: choose **Separates (Top & Bottom)** or **Full Body (Dress / Jumpsuit / Sari)**. Switching modes locks conflicting category rows automatically so incompatible garments never overlap (click **Switch to this** anytime to change modes). Toggle **Outerwear** and **Accessories** on or off, scroll through each row, and tap any centered piece for quick details.
+   - On Mobile: pick items across 5 physical slots (**Outerwear**, **Top**, **Bottom**, **Footwear**, **Accessories**) and tap **Lock** on any slot to keep favorite pieces pinned while rotating others.
+3. Tap **Auto** (1 AI credit) to assemble a weather- and calendar-ready outfit from your closet along with **Stylist's Advice** explaining why the pieces pair well. Building and saving outfits manually is always free.
+4. Review any **Needs Attention** warmth or layering note and tap a suggested replacement chip for an immediate swap, or tap **Save Anyway**.
+5. Scroll to the 2D avatar preview; whenever outerwear sits over a top, side-by-side **With Outerwear** and **Without Outerwear** views appear automatically. Tap any garment on the avatar to open its details.
+6. Open **Metrics** to view percentage match bars across Color Harmony, Pattern Compatibility, Body Fitting, Weather Match, Event Match, and Location Match. Tap **Save Outfit**, rename it or add notes with the pencil icon, tap **Share**, or tap **3D Try-On** to inspect it in 3D.
 
-### Step 4: Setting Up Your Profile & Body Avatar
-Tailor your experience to your unique body shape and style preferences:
+### Step 6: 3D Try-On dressing room and 3D View
 
-1. Go to your **Profile** page (`/me`).
-2. **Language & Voice**: Select your preferred language (DressApp supports **13 languages** including English, Spanish, French, German, Italian, Portuguese, Japanese, Hebrew, and Arabic with automatic right-to-left layout) and pick your favorite stylist voice.
-3. **Photos & Body Avatar**:
-   - Upload a full-body photo for realistic try-ons, or use the dynamic 2D vector mannequin.
-   - Select your exact skin tone from the interactive color palette.
-   - Tap **Remove Photo** anytime to switch back to the mannequin.
-4. **Automatic Body Sizing Predictor (ANSUR II)**:
-   - Enter just 4 simple measurements: **Height**, **Weight**, **Waist**, and **Foot Length**.
-   - DressApp automatically calculates your shoulder width, chest, hips, sleeve length, and inseam.
-   - It also auto-fills standard retail clothing sizes: **Shirt Size** (XS–3XL), **Pants Size** (waist inches), **Shoe Size** (US & EU), and **Dress/Bra Size** for women.
-5. **Style & Modesty Preferences**: Set your favorite colors, preferred aesthetics, and modesty comfort level (*Casual/Relaxed*, *Moderate*, *Conservative*).
-6. **Google Calendar Connection**: Connect your Google account so the AI Stylist knows when you have weddings, flights, or gym sessions planned.
+1. Open a full outfit or single garment in 3D:
+   - Full outfit 3D try-on: tap **3D Try-On** from **Outfit Planner**, **Saved Outfits**, or **AI Stylist** outfit cards, or tap **3D Dressing Room** in your **Closet** or **Add Item** preview (on Mobile, open **3D Try-On** from the **Outfit Planner** preview).
+   - Single-item 3D view: on Web, open any garment detail card and tap **3D View** to examine that item by itself right away without waiting for the avatar. Tap **Show Avatar** inside the studio anytime to check the fit on your 3D model, or **Garment Only** to hide the avatar again.
+2. Drag to rotate 360 degrees, pinch or scroll to zoom, and switch angles with **Full Body**, **Upper Body**, **Lower Body**, **Side view**, **Back view**, **360 Rotate**, and **Reset**.
+3. Expand **Outfit Layers** to see garments stacked from base tops and bottoms up to outerwear, footwear, and accessories. Tap the **Eye** icon next to any layer to hide or restore it, or tap an item row to inspect its details.
+4. Use smart garment switches and 3D attention markers when wearing supported pieces: **Hood On / Hood Off** (hoodies and hooded coats), **Collar Open / Collar Buttoned** (collared shirts, automatically buttoned under neckties), and **Full Bandana / Folded Band** (bandanas and headbands). Turn on **Needs Attention** if your outfit has a layering conflict to mark the affected piece directly in 3D.
+5. Link front, back, and side photos through **Item Groups** so garments display photographed textures all the way around, while single-photo items generate a clean matching back. Heeled shoes naturally adjust avatar posture and height, and hats, hijabs, hoods, gloves, and closed footwear neatly tuck overlapping hair, hands, or feet.
+6. If the 3D view goes blank on your phone after locking the screen or switching apps, wait briefly for the **Restoring 3D Studio** banner, tap **Retry**, or tap **Switch to 2D** to return to your 2D outfit preview without losing selections.
 
----
-
-### Step 5: Planning Outfits & Virtual Try-On
-See how clothes look together before taking them off the hanger:
-
-1. Open the **Outfit Canvas** tab.
-2. **Layer Clothes Seamlessly**: Mix and match tops, bottoms, outerwear, shoes, and accessories on your 2D avatar.
-3. **Outerwear Layering ("With / Without Outerwear")**: Toggle between seeing your outfit with a coat or jacket on top, and seeing the underlying top and bottoms when you take the jacket off.
-4. **Interactive Garments**: Tap any garment directly on your avatar to open its details or swap it for another piece.
-5. **Compatibility Scores**: View real-time scores for color harmony, pattern balance, weather comfort, and event appropriateness.
-6. Tap **Save to Diary** to save your favorite combinations for future wear.
-
----
-
-### Step 6: Wardrobe Insights & Cost-Per-Wear
-Learn what you actually wear and make smarter shopping decisions:
+### Step 7: Wardrobe Insights and cost-per-wear
 
 1. Tap **Wardrobe Insights** in the navigation menu.
-2. **Total Wardrobe Value**: See the total estimated value of all clothes in your digital closet.
-3. **Cost-Per-Wear (CPW)**: Every time you wear an outfit, log it in your diary. DressApp calculates:
-   $$\text{Cost Per Wear} = \frac{\text{Purchase Price}}{\text{Number of Times Worn}}$$
-   Watch your investment garments become more cost-effective each time you wear them!
-4. **Efficiency Leaderboard**: Discover your most-worn wardrobe champions and identify neglected pieces that you can sell, swap, or donate.
-5. **Color & Category Breakdown**: Explore interactive visual charts showing your wardrobe's dominant colors and category distributions.
+2. Check your total estimated closet value (based on purchase prices you entered) and the percentage of items worn at least once.
+3. Log worn outfits in your calendar or planner. DressApp calculates cost-per-wear automatically by dividing an item's purchase price by the number of times you have worn it.
+4. Compare Most Worn favorites against Unworn Items (candidates for swapping, donating, or selling), and review your dominant colors, fabrics, and seasonal balance.
 
----
+### Step 8: Suitcase packing assistant
 
-### Step 7: Suitcase Packing Assistant
-Take the stress out of packing for vacations and business trips:
+1. Tap **Suitcase** in the menu and enter your destination city, travel dates, and planned activities (such as office meetings, sightseeing, beach days, or formal dinners).
+2. Let the assistant check destination weather forecasts and select versatile closet items that work across multiple days, reminding you about essentials like coats or umbrellas if cold or rain is expected (uses 1 daily credit per packed item on the **Free** plan).
+3. Type simple changes such as "Pack a warm sweater for day 2" or "Use comfortable walking shoes only" to update the list.
+4. Tap **Approve Suitcase** to save your packing list, then check off each item as it goes into your bag.
 
-1. Tap **Suitcase** in the menu and tap **New Trip**.
-2. Enter your destination city, departure date, return date, and primary activities (e.g. *"Beach, dining out, and walking"*).
-3. The AI assistant fetches the destination forecast and builds a complete packing checklist and daily outfit schedule from your closet.
-4. **Refine via Chat**: Ask for tweaks in plain language (e.g., *"Add a formal dress for Saturday night"* or *"I prefer flat shoes only"*).
-5. Tap **Approve Suitcase** to save your checklist. Check off items on your phone as you place them into your luggage!
+### Step 9: Morning Outfit Alerts and calendar sync
 
----
+1. Go to **Profile** and scroll to **Morning Outfit Alerts**.
+2. Turn on daily reminders, choose the days of the week you want them, and set your preferred morning time.
+3. Select **Casual**, **Work / Formal**, **Athletic**, or **Custom**.
+4. Turn on **Google Calendar** sync, allow **Location** access for weather, and allow browser or phone push notifications (1 credit per morning suggestion on **Free**; unlimited on **Manager** and **Professional**).
+5. Open the morning notification to view the outfit, weather note, and styling explanation.
 
-### Step 8: Daily Scheduler & Morning Push Notifications
-Wake up every morning to a ready-to-wear outfit suggestion:
+### Step 10: Trend Scout and Style with My Closet
 
-1. Open **Profile** -> **Scheduler & Push**.
-2. Turn on daily morning proposals.
-3. Pick your preferred delivery time (e.g., 07:00 AM) and your desired style focus (*Casual*, *Smart Casual*, *Business*, *Athletic*).
-4. Every morning, you will receive a push notification on your device with 3 personalized outfit ideas matched to today's weather!
+1. Tap **Trend Scout** from the home menu (**Free** accounts get a preview; **Manager** and **Professional** plans get full feed access).
+2. Switch between Women's and Men's fashion and browse Runway Highlights, Style News, Sustainable Fashion, and Creator Inspiration.
+3. On any trend card you like, tap **Style with My Closet** so your Stylist builds a matching outfit using pieces you already own.
 
----
+### Step 11: Circular fashion marketplace
 
-### Step 9: Trend Scout & "Style with My Closet"
-Stay ahead of global fashion trends without spending a fortune on new clothes:
+1. Open any garment in your closet, tap **Edit Intent**, and choose **Swap** or **Donate** (available on all plans) or **For Sale** or **Rent** (included on **Manager** and **Professional** plans).
+2. Preview community listings paired with clothes already in your closet inside the Sandbox.
+3. Use PayPal checkout buttons for sales and rentals (a 7% platform fee applies to completed sales) or confirm trade proposals directly with the owner.
 
-1. Open the **Trend Scout** section from your home feed or navigation bar.
-2. **Switch Between Women's and Men's Fashion**: Use the top toggle to instantly view trends tailored to women's or men's style aesthetics.
-3. Browse 7 curated daily and monthly channels:
-   - 📍 **Local News**: Emerging designers, local fashion weeks, and boutique events happening in your home region.
-   - 👑 **Runway**: Haute couture, seasonal fashion week highlights, and directional designer looks.
-   - 👟 **Street Style**: Urban fashion, sneaker drops, and modern casual street wear.
-   - 🌿 **Sustainability**: Eco-friendly textiles, zero-waste clothing care, and conscious brands.
-   - ✨ **Influencers & Icons**: Viral fashion movements (quiet luxury, old money, Y2K) and celebrity red-carpet breakdowns.
-   - ♻️ **Vintage / Archival**: Timeless archival pieces, thrift style, and vintage denim curation (strictly non-commercial).
-   - 🔧 **Care & Repairs**: Step-by-step easy guides for mending, removing sweater fuzz, sneaker care, and making your clothes last longer.
-4. **1-Tap "Style with My Closet"**:
-   - See a trend you love? Tap **Style with My Closet** on any trend card!
-   - The AI Stylist immediately searches your existing closet for matching colors, silhouettes, and fabrics to recreate that trend using clothes you already own.
-5. **Clean & Safe Reading**: Every trend is rigorously filtered to eliminate shopping carts, ads, and paid sponsor walls, keeping your inspiration pure and creative.
+### Step 12: Importing your existing wardrobe
 
----
+Included on **Manager** and **Professional** plans.
 
-### Step 10: Circular Fashion Marketplace
-Declutter your closet or discover pre-loved fashion from other members:
+1. Go to **Profile** and select **Import Wardrobe**.
+2. Pick an app such as Whering, Acloset, Stylebook, Smartli, Indyx, or BeautyAI, or enter any closet web link. Sign in inside the in-app browser, drag the compact DressApp button out of the way if needed, open your closet grid, and tap **Start Wardrobe Import**.
+3. You can also upload closet screenshots or screen recordings from your gallery, paste product store links, or upload order confirmation receipts.
+4. DressApp removes backgrounds, fills in details, and skips duplicates automatically.
 
-1. **List an Item**: Open any garment in your closet, tap **Edit Intent**, and choose *For Sale*, *Rent*, *Swap*, or *Donate*. Set your desired price or rental tariff.
-2. **Virtual Try-On Sandbox**: Before buying an item from another user, tap **Try in Sandbox** to test-fit their garment directly onto your avatar alongside your existing clothes!
-3. **Safe Checkout**: Buy items securely using PayPal checkout buttons. DressApp charges a simple 7% platform fee on completed sales to ensure buyer and seller protection.
+### Step 13: Online shopping size assistant
 
----
+1. Install the **DressApp Chrome Extension** on desktop, or open **Shopping Hub** (or tap Share, then choose DressApp from your mobile browser) on your phone.
+2. Make sure your Height, Weight, Waist, and Foot Length are saved in **Profile**.
+3. Open an online store product page and tap the DressApp assistant to compare the store's chart with your measurements. If a store uses an unusual image or layout, drag a box around the size chart manually.
+4. Review the recommended size, confidence score, and guidance on sizing up or down for a looser or tighter fit.
 
-### Step 11: Import Your Wardrobe from Other Apps (Desktop)
-Already have your wardrobe saved in another app? Don't re-photograph everything!
+### Step 14: Certified stylists and local fashion campaigns
 
-1. Open your **Profile** page on your desktop computer and click **Import Wardrobe**.
-2. Select the app you're coming from (e.g. **Whering**, **Acloset**, **Stylebook**, **Smartli**, **BeautyAI**, or any other).
-3. Drag the **"Share & Start Agent"** bookmarklet to your browser's bookmarks bar.
-4. Log into your competitor account, open your wardrobe view, and click the bookmarklet.
-5. The agent scrolls through your clothes, captures the images, and transfers them into DressApp automatically!
-6. Each item is automatically categorized, tagged, and matted by our AI.
+1. Filter vetted stylists, tailors, and image consultants in the **Experts Directory** by specialty or location and reach out directly for personal sessions.
+2. Browse approved fashion offers tailored to your region in the feed.
+3. Stylists and boutiques on the **Professional** plan can register in the **Experts Directory**, launch local campaigns (starting at $1.00 USD per day with PayPal checkout), and pause, resume (which extends your end date by paused days), extend, or delete promotions.
 
----
+### Step 15: Plans, credits, and downgrades
 
-### Step 12: Shopping Assistant Browser Extension
-Never buy the wrong size online again!
+| Plan or pack | Price | What is included |
+| :--- | :--- | :--- |
+| **Free Plan** | $0 / month | Up to 100 items (150 with referrals), 10 daily credits, 5 bonus photo credits, Stylist, Outfit Planner, 3D Try-On, Swap/Donate. |
+| **Manager Plan** | $10 / month or $100 / year | Unlimited closet and daily styling, 100 monthly photo credits, multi-item photos, Wardrobe Import, Alerts, full Trend Scout, Sale/Rent. |
+| **Professional Plan** | $15 / month or $150 / year | Everything in Manager, plus verified Experts Directory listing, local ad campaigns, priority support, and 100 monthly photo credits. |
+| **Prepaid Credit Packs** | 10 ($3), 50 ($12), 100 ($20) | Purchased photo credits never expire and work for single-item photo edits or multi-item closet photos. |
 
-1. Install the **DressApp Chrome Extension** from [dressapp.co/extension/connect](https://dressapp.co/extension/connect) or open the **Shopping Hub** on your mobile device.
-2. When shopping on stores like **SHEIN**, **AliExpress**, **Zara**, **ASOS**, or **H&M**, click the floating **DressApp Size** button on any product page.
-3. The extension reads the store's size chart, compares it to your saved body measurements, and recommends your best-fitting size with confidence scores.
-4. If a size chart is hidden, use the **Drag Box** tool to outline the chart manually.
+Free accounts receive 10 daily credits that roll over for up to 30 days (up to 300 credits), and holding 15 or more photo credits lets Free accounts use multi-item closet photos. DressApp always uses your expiring daily credits before your purchased credits. When a **Manager** or **Professional** subscriber switches back to the **Free** plan, DressApp removes the extra closet slots and keeps only the 100 most recently added items, showing an impact warning and asking for confirmation before deleting older garments.
 
----
+## 3. What to expect
 
-### Step 13: Subscriptions, Credit Packs & Local Payments
-Understand your plan and manage your AI styling credits:
+- Single garments, worn outfits, and multi-item closet shots separate into organized closet cards with clean studio cutouts and editable details.
+- Built from your own closet, outfit suggestions match local weather, calendar schedules, and modesty rules.
+- Selections in **Outfit Planner** update live, show side-by-side **With Outerwear** and **Without Outerwear** views when layered, and spin smoothly in **3D Try-On** and single-item **3D View**.
+- Imported purchase prices, brands, and sizes stay locked even if you swap or refresh garment photos later.
 
-1. **Monetization Tiers**:
-   - **Free Tier ($0/month)**: Stores up to **100 closet garments** baseline (expandable up to 150 via referral bonuses), powered by DressApp's built-in **Eyes** AI (`Qwen 2.5 VL 3B`) with full access to styling and marketplace features. Includes **10 free daily AI credits** (which refresh every 24 hours and have a 30-day lifespan).
-   - **Manager Plan ($10/month)**: Upgrades you to **unlimited closet storage**, priority cloud AI processing (**Google Gemini 3.5 Flash**), and monthly bonus credits.
-   - **Professional / Expert Plan ($15/month)**: Designed for power users, professional stylists, and local tailors—including unlimited closet storage, priority cloud AI (**Google Gemini 3.5 Flash**), directory listings, and promotional campaign tools.
-2. **Viral Referral Bonus**:
-   - On the free plan, invite friends using your unique referral link found under **Profile -> Invite Friends**.
-   - Every friend who signs up gives you **+10 bonus closet slots** for free (up to 150 items max)!
-3. **Prepaid Credit Packs (Paid Credits Never Expire)**:
-   - Need extra AI credits for heavy styling or photo inpainting? Purchase packs anytime:
-     - **10 credits**: $3.00 (or 10.00 ILS) — $0.30/cr, 10 instant Cloud Gemini scans or photo reshoots
-     - **50 credits**: $12.00 (or 45.00 ILS) — $0.24/cr (save 20%), unlocks Cluster Upload, ~3 full closet scans
-     - **100 credits**: $20.00 (or 75.00 ILS) — $0.20/cr (save 33%, Best Value), 100 cloud operations & 3D try-on
-   - **Smart Credit Spending**: The system always spends your oldest soonest-expiring free daily credits first, protecting your permanent paid credits!
-4. **Localized Israeli Payments (Atzmai Gateway)**:
-   - For users in Israel, pay conveniently in ILS using **Bit** or Israeli credit cards with automated tax invoice delivery to your email.
+## 4. Quick troubleshooting and tips
 
----
+- My closet is full on the Free plan: invite friends from **Profile** (+10 slots per friend up to 150 items) or upgrade to **Manager** or **Professional** for unlimited closet storage.
+- Multi-item closet photo was blocked on Free: one rack or pile shot can restore up to 15 items, so Free accounts below 15 photo credits cannot run multi-item capture. Tap **Skip Image** to add pieces one at a time, buy a credit pack to reach 15+ photo credits, or upgrade to **Manager** or **Professional**.
+- If the 3D view goes blank on your phone after switching tabs or locking the screen: wait briefly for **Restoring 3D Studio** to restore the 3D view, or tap **Retry** or **Switch to 2D** without losing your outfit choices.
+- **Auto** did not build an outfit in **Outfit Planner**: clear strict **Tag** or **Style** filters, make sure your closet has matching tops, bottoms (or full-body pieces), and shoes, and check that you have at least 1 daily credit available.
+- Camera or microphone is not working: allow camera and microphone permissions for DressApp in your browser site settings or phone settings, then refresh the page.
+- Styling feels slow or briefly busy: photos scan in the background while you keep browsing, and DressApp uses your saved closet rotation if cloud styling is briefly busy.
 
-### Step 14: Administrator Panel (For Store & Platform Managers)
-If your account has administrative permissions:
-- Open `/admin` to view platform health metrics, active user registrations, total items matted, and marketplace transactions.
-- Easily review and moderate community listings to keep the marketplace safe and stylish.
+## 5. Helpful limitations
 
----
-
-## 3. What to Expect (Expected Results)
-
-- **Effortless Mixed-Batch Uploads**: Upload single items, full outfits, and piles of clothes together—each photo automatically routes to the right pipeline and produces clean, transparent studio cutouts.
-- **Natural Voice Conversations**: The AI Stylist answers your voice questions promptly in clear, friendly speech.
-- **Accurate Recommendations**: Suggestions reflect real local weather and your real closet contents—no hallucinated clothes you don't own!
-- **Accurate Sizing**: The 4-measurement predictor saves you time and accurately identifies your retail sizes across international brands.
-- **Zero Loss of Receipt Details**: Important purchase receipts stay locked and safe while letting you edit images freely.
-
----
-
-## 4. Quick Troubleshooting & Tips
-
-- **"Using Platform Stylist (Quota Fallback)" Notice**: If the cloud AI hits a temporary rate limit, DressApp automatically answers using our built-in on-premises **Eyes** engine so your chat never crashes!
-- **"Closet Limit Reached"**: Free accounts hold 100 items baseline (up to 150 with referrals). You can invite friends to gain +10 free slots per signup, or upgrade to the **Manager** ($10/mo) or **Professional** ($15/mo) plan for unlimited storage.
-- **Microphone or Voice Typing Not Responding**: Ensure microphone permissions are enabled in your browser or device settings. In Chrome, click the lock icon in the address bar to check permissions.
-- **Background Removal Quality**: For the crispest cutout, photograph clothes against a contrasting surface (like a plain bedsheet, wood floor, or light wall) with good lighting.
-- **Wardrobe Import Stalling?** Competitor wardrobe import works best on desktop computers in Google Chrome. Ensure the competitor closet page is scrolled so items are visible.
-- **Size Recommendation Not Showing?** Click the DressApp extension icon and make sure your DressApp account is connected with your body measurements filled out.
-
----
-
-## 5. Helpful Limitations to Keep in Mind
-
-- **Free Tier Capacity**: Baseline storage is 100 garments (up to 150 items with referrals). To store more, invite friends or activate a Manager or Professional subscription.
-- **Daily Free Credits**: The 10 daily free AI credits expire after 30 days if unused. Purchased credit packs never expire.
-- **Desktop Requirement for Bookmarklet**: The competitor wardrobe migration bookmarklet requires desktop browser bookmark capabilities and cannot run inside mobile phone browsers.
-- **Receipt OCR Quality**: When taking photos of physical paper receipts, ensure the text is well-lit, flat, and legible for optimal brand and price extraction.
+- Downgrading from **Manager** or **Professional** to **Free** trims extra closet slots down to the 100 most recently added items after you confirm.
+- Multi-item closet photos work best on solid colors and simple stripes or plaids; DressApp may miss overlapping items or guess hidden patterns.
+- Building and saving outfits manually in **Outfit Planner** is always free; tapping **Auto** uses 1 AI credit per outfit suggestion.
+- **3D Try-On** and standalone **3D View** require a modern browser or phone with 3D graphics (WebGL) enabled. Single-item **3D View** from garment cards works on Web, while Mobile opens **3D Try-On** from the **Outfit Planner** preview.
+- Paid-plan features: bulk **Import Wardrobe**, full **Trend Scout**, and **For Sale** or **Rent** Marketplace listings require **Manager** or **Professional**; **Experts Directory** listings and local campaigns require **Professional**.
