@@ -2015,6 +2015,7 @@ def _ensure_complete_outfit(
         is_vest_or_waistcoat,
         is_warm_headwear,
         is_warm_or_long_sleeve_top,
+        is_winter_eligible_headwear,
         needs_outer_shell,
         needs_warm_headwear,
         pick_complementary_layer,
@@ -2266,7 +2267,7 @@ def _ensure_complete_outfit(
             warm_cands = [
                 c for c in closet_by_role.get("accessory", [])
                 if c.get("id") and c["id"] not in seen_ids
-                and is_warm_headwear(c)
+                and is_winter_eligible_headwear(c)
                 and calculate_garment_style_score(
                     c,
                     style_dress_for,
@@ -2319,7 +2320,7 @@ def _ensure_complete_outfit(
             has_warm_hw = any(
                 it.get("role") in ("accessory", "headwear")
                 and raw_by_id.get(it.get("closet_item_id"))
-                and is_warm_headwear(raw_by_id[it["closet_item_id"]])
+                and is_winter_eligible_headwear(raw_by_id[it["closet_item_id"]])
                 for it in sanitized_items
             )
             if not has_warm_hw and warm_cands:
@@ -2941,7 +2942,7 @@ async def generate_scheduled_proposals(
         f"   - Above 22°C: Shorts & short-sleeve Base Layer (~0.36 clo minimal insulation).\n"
         f"   - 18°C–20°C (Crossover Zone): Light trousers or jeans replace shorts/capris for casual wear, paired with a Base Layer T-shirt and a carryable light Mid Layer. Direct sun can keep shorts viable, while wind/shade (-3°C to -4°C) or autumn/winter acclimatization triggers an immediate switch to full-length long pants.\n"
         f"   - 14°C–17°C: Full-length long pants (NEVER shorts or capris/3/4 pants) + Base Layer ('top') + light Mid Layer or light Outer Layer (hoodies, sweaters, cardigans, light jackets; ~0.61 clo).\n"
-        f"   - Below 14°C effective or morning-commute temperature: Full winter outfits — Base Layer ('top'), full-length long trousers (NEVER capris or shorts), warm Mid Layer / Outer Layer / Shell, closed shoes/boots, and warm winter headwear (beanie/wool hat — NEVER a baseball cap or summer sun hat).\n"
+        f"   - Below 14°C effective or morning-commute temperature: Full winter outfits — Base Layer ('top'), full-length long trousers (NEVER capris or shorts), warm Mid Layer / Outer Layer / Shell, closed shoes/boots, and winter-appropriate headwear (beanie/wool hat, or baseball/flat/newsboy cap ONLY if 'winter' is in its seasons list — NEVER non-winter caps or summer sun hats).\n"
         f"{thermal_line}"
         f"7. CALENDAR AWARE:\n"
         f"   - When calendar events are scheduled for the day, tailor the outfits to appropriately suit those event descriptions (e.g., formal/business for meetings, smart-casual for lunches, functional for active/outdoor events).\n"
@@ -2958,7 +2959,7 @@ async def generate_scheduled_proposals(
         f"     6th: 'accessory' (if any)\n"
         f"9. APPROPRIATE ACCESSORIES (NO FASHION CLASH):\n"
         f"   - ONLY add an accessory if it harmonizes with the dress code, season, and clothing items.\n"
-        f"   - SEASONAL HEADWEAR: In winter, below 14°C effective/morning-commute temperature, or in rain <= 16°C, choose ONLY a warm hat (beanie, knit/wool hat, trapper hat) — NEVER suggest a baseball cap, trucker cap, bandana, visor, or sun hat! Above 22°C, NEVER choose a beanie or wool hat.\n"
+        f"   - SEASONAL HEADWEAR: In winter, below 14°C effective/morning-commute temperature, or in rain <= 16°C, choose a warm hat (beanie, knit/wool hat, trapper hat) or a baseball cap / flat cap / newsboy cap ONLY when 'winter' appears in its `season` metadata — NEVER suggest a non-winter cap, trucker cap, bandana, visor, or sun hat! Above 22°C, NEVER choose a beanie or wool hat.\n"
         f"   - NEVER pair a formal necktie or bowtie with a casual graphic T-shirt, tank top, sportswear, shorts, or swim trunks! Formal ties belong ONLY with formal collared dress shirts, blazers, and suits.\n"
         f"10. STRICT CLOSET INVENTORY CONSTRAINT:\n"
         f"   - You MUST select items ONLY from the user's closet_summary provided in the context. Under no circumstances should you recommend items that the user does not own or that have a null closet_item_id. Every recommended item must map to a valid closet item ID from the context.\n\n"
@@ -3046,6 +3047,7 @@ async def generate_scheduled_proposals(
                 is_warm_headwear,
                 is_warm_or_long_sleeve_top,
                 is_weather_shell_outerwear,
+                is_winter_eligible_headwear,
                 needs_outer_shell,
                 needs_warm_headwear,
                 requires_thermal_layering,
@@ -3094,9 +3096,9 @@ async def generate_scheduled_proposals(
                                 continue
                         if (
                             c_role == "accessory"
-                            and is_warm_headwear(c_item)
+                            and is_winter_eligible_headwear(c_item)
                             and needs_warm_headwear(guard_assess, is_rain=guard_rain)
-                            and not any(is_warm_headwear(x) for x in cat_tagged)
+                            and not any(is_winter_eligible_headwear(x) for x in cat_tagged)
                         ):
                             continue
                         if c_role == "top" and needs_layering_guard and not has_any_outerwear and is_warm_or_long_sleeve_top(c_item):

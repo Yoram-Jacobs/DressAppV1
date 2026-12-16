@@ -1451,7 +1451,7 @@ def test_13_language_mourning_and_ritual_accuracy_without_false_positives():
 async def test_winter_acclimatization_and_bandana_excluded_from_prioritized_closet():
     """Winter month acclimatization triggers 'winter' even without morning_temp_c, excludes bandanas/baseball caps,
     and quota slicing never truncates warm beanies out of get_rotation_prioritized_closet."""
-    from unittest.mock import MagicMock
+    from unittest.mock import MagicMock, patch
 
     from app.services.stylist_scheduler_brain import get_rotation_prioritized_closet
     from app.services.thermal_comfort import assess_thermal_comfort, is_non_warm_headwear
@@ -1558,6 +1558,152 @@ def test_three_layer_terminology_canonicalization_and_classification():
     assert "base layer" in ROLE_ALLOWED_CATEGORIES["top"]
     assert "mid layer" in ROLE_ALLOWED_CATEGORIES["outerwear"]
     assert "outer layer / shell" in ROLE_ALLOWED_CATEGORIES["outerwear"]
+
+
+@pytest.mark.anyio
+async def test_winter_tagged_baseball_flat_and_newsboy_caps_allowed_and_suggested_in_winter():
+    """Baseball caps, flat caps, and newsboy caps with 'winter' in ItemDetails seasons must be allowed and suggested in winter."""
+    from unittest.mock import MagicMock, patch
+    from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
+    from app.services.stylist_qa_engine import evaluate_and_authorize_outfit
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit, get_rotation_prioritized_closet
+    from app.services.thermal_comfort import (
+        assess_thermal_comfort,
+        is_item_seasonally_allowed,
+        is_non_warm_headwear,
+        is_warm_headwear,
+        is_winter_eligible_headwear,
+        is_winter_style_cap,
+        score_item_thermal_preference,
+    )
+
+    winter_weather = {"temp_c": 11, "morning_temp_c": 8, "temp_min_c": 7, "temp_max_c": 12, "condition": "Clear"}
+    hot_weather = {"temp_c": 29, "condition": "Clear"}
+    w_assess = assess_thermal_comfort(winter_weather, month=12)
+    h_assess = assess_thermal_comfort(hot_weather, month=7)
+
+    baseball_winter = {
+        "id": "cap-bb-win",
+        "title": "Black Embroidered Baseball Cap",
+        "category": "Accessories",
+        "sub_category": "Baseball Cap",
+        "season": ["spring", "summer", "fall", "winter"],
+        "dress_code": "casual",
+    }
+    flatcap_winter = {
+        "id": "cap-flat-win",
+        "title": "Charcoal Tweed Flat Cap",
+        "category": "Accessories",
+        "sub_category": "Hats",
+        "season": ["fall", "winter"],
+        "dress_code": "casual",
+    }
+    newsboy_winter = {
+        "id": "cap-nb-win",
+        "title": "כובע קסקט אפור",
+        "category": "Accessories",
+        "sub_category": "Newsboy Cap",
+        "season": ["winter"],
+        "dress_code": "casual",
+    }
+    baseball_summer_only = {
+        "id": "cap-bb-sum",
+        "title": "Blue Cotton Baseball Cap",
+        "category": "Accessories",
+        "sub_category": "Baseball Cap",
+        "season": ["spring", "summer", "fall"],
+        "dress_code": "casual",
+    }
+    straw_with_winter = {
+        "id": "hat-straw",
+        "title": "Wide Brim Straw Sun Hat",
+        "category": "Accessories",
+        "sub_category": "Hats",
+        "season": ["winter", "summer"],
+    }
+
+    for item in (baseball_winter, flatcap_winter, newsboy_winter):
+        assert is_winter_style_cap(item) is True, item["id"]
+        assert is_winter_eligible_headwear(item) is True, item["id"]
+        assert is_non_warm_headwear(item) is False, item["id"]
+        assert is_item_seasonally_allowed(item, "winter", w_assess, is_rain=False) is True, item["id"]
+        pen, bonus = score_item_thermal_preference(item, "accessory", w_assess, needs_layering=True, is_rain=False)
+        assert pen == 0 and bonus == 40, item["id"]
+
+    # Year-round baseball cap (spring+summer+fall+winter) remains non-heavy so summer is still allowed
+    assert is_warm_headwear(baseball_winter) is False
+    assert is_item_seasonally_allowed(baseball_winter, "summer", h_assess, is_rain=False) is True
+
+    # Baseball cap without 'winter', plus straw sun hats even with 'winter', remain disallowed in cold weather
+    assert is_non_warm_headwear(baseball_summer_only) is True
+    assert is_item_seasonally_allowed(baseball_summer_only, "winter", w_assess, is_rain=False) is False
+    assert is_non_warm_headwear(straw_with_winter) is True
+    assert is_item_seasonally_allowed(straw_with_winter, "winter", w_assess, is_rain=False) is False
+
+    # End-to-end aesthetic evaluation, _ensure_complete_outfit, prioritized closet, and QA preserve winter-season caps
+    shirt = {"id": "top-1", "title": "Long-Sleeve Cotton Shirt", "category": "Top", "dress_code": "casual", "season": ["fall", "winter"]}
+    jacket = {"id": "ow-1", "title": "Canvas Field Jacket", "category": "Outerwear", "dress_code": "casual", "season": ["fall", "winter"]}
+    pants = {"id": "bot-1", "title": "Dark Straight Jeans", "category": "Bottom", "dress_code": "casual", "season": ["all"]}
+    boots = {"id": "shoe-1", "title": "Brown Leather Boots", "category": "Footwear", "dress_code": "casual", "season": ["fall", "winter"]}
+    closet = [shirt, jacket, pants, boots, baseball_winter, flatcap_winter, newsboy_winter]
+
+    eval_res = evaluate_outfit_aesthetics(
+        [shirt, jacket, pants, boots, flatcap_winter],
+        user_profile={"sex": "male"},
+        weather=winter_weather,
+        occasion="casual",
+    )
+    assert not any(iss["title"] == "Summer Hat Unsuitable for Cold Weather" for iss in eval_res["issues"])
+
+    prop = {
+        "name": "Winter Style Cap Look",
+        "items": [
+            {"closet_item_id": "top-1", "role": "top", "title": shirt["title"]},
+            {"closet_item_id": "ow-1", "role": "outerwear", "title": jacket["title"]},
+            {"closet_item_id": "bot-1", "role": "bottom", "title": pants["title"]},
+            {"closet_item_id": "shoe-1", "role": "shoes", "title": boots["title"]},
+            {"closet_item_id": "cap-bb-win", "role": "accessory", "title": baseball_winter["title"]},
+        ],
+    }
+    _ensure_complete_outfit(prop, closet, weather=winter_weather, style_dress_for="casual", month=12)
+    assert "cap-bb-win" in {it["closet_item_id"] for it in prop["items"]}
+
+    class _FakeCursor:
+        def __init__(self, docs):
+            self._docs = list(docs)
+        def __aiter__(self):
+            async def _gen():
+                for d in self._docs:
+                    yield d
+            return _gen()
+
+    fake_db = MagicMock()
+    fake_db.closet_items.find.side_effect = lambda q, *a, **kw: _FakeCursor(
+        [] if q.get("group_role") == "member" else closet
+    )
+    fake_db.daily_proposals.find.return_value = _FakeCursor([])
+    fake_db.outfits.find.return_value = _FakeCursor([])
+    with patch("app.services.stylist_scheduler_brain.get_db", return_value=fake_db):
+        picked = await get_rotation_prioritized_closet(
+            user_id="u_cap_win",
+            limit=40,
+            style_dress_for="casual",
+            weather=winter_weather,
+            user_gender="male",
+            target_date="2026-12-16",
+        )
+    picked_ids = {p["id"] for p in picked}
+    assert {"cap-bb-win", "cap-flat-win", "cap-nb-win"} & picked_ids
+
+    qa_res = await evaluate_and_authorize_outfit(
+        user_text="casual winter look",
+        advice_payload={"outfit_recommendations": [prop]},
+        all_closet_items=closet,
+        user_profile={"sex": "male", "preferred_language": "en"},
+        weather=winter_weather,
+    )
+    assert "cap-bb-win" in {it["closet_item_id"] for it in qa_res["outfit_recommendations"][0]["items"]}
+
 
 
 

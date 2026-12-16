@@ -3418,6 +3418,7 @@ async def evaluate_and_authorize_outfit(
         is_true_base_top,
         is_warm_headwear,
         is_weather_shell_outerwear,
+        is_winter_eligible_headwear,
         needs_outer_shell,
         needs_warm_headwear,
         pick_complementary_layer,
@@ -3706,7 +3707,7 @@ async def evaluate_and_authorize_outfit(
                         qa_target_season,
                     )
                     if role in ("accessory", "accessories", "headwear", "hat") and is_headwear(item_data) and qa_needs_warm_hat:
-                        warm_hat_pool = [c for c in all_closet_items if is_warm_headwear(c)]
+                        warm_hat_pool = [c for c in all_closet_items if is_winter_eligible_headwear(c)]
                         warm_hat = find_best_garment_replacement(
                             role="headwear" if role in ("headwear", "hat") else "accessory",
                             all_closet_items=warm_hat_pool,

@@ -494,6 +494,7 @@ async def _generate_and_save_daily_proposal(
             is_summer_headwear,
             is_warm_headwear,
             is_warm_or_long_sleeve_top,
+            is_winter_eligible_headwear,
             needs_warm_headwear,
             pick_complementary_layer,
             requires_thermal_layering,
@@ -773,11 +774,11 @@ async def _generate_and_save_daily_proposal(
             warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
             acc_candidates = [a for a in accessories if not (warm_hat and is_non_warm_headwear(a))]
             if warm_hat:
-                acc_candidates.sort(key=lambda a: 0 if is_warm_headwear(a) else 1)
+                acc_candidates.sort(key=lambda a: 0 if is_winter_eligible_headwear(a) else 1)
             for cand in acc_candidates:
                 if user_description and violates_description_pairing((best_combo or []) + [cand], user_description):
                     continue
-                force_hat = warm_hat and is_warm_headwear(cand)
+                force_hat = warm_hat and is_winter_eligible_headwear(cand)
                 if not best_combo or force_hat or random.random() < 0.35:
                     acc_trial = (best_combo or []) + [cand]
                     acc_eval = evaluate_outfit_aesthetics(

@@ -779,13 +779,16 @@ _WARM_HEADWEAR_KEYWORDS = (
 )
 
 _HEADWEAR_RE = re.compile(
-    r"\b(?:hat|hats|cap|caps|beanie|beanies|headwear|toque|tuque|balaclava|visor|snapback|fedora|beret"
+    r"\b(?:hat|hats|cap|caps|flat ?cap|newsboy(?: ?cap)?|ivy ?cap|baker ?boy|gatsby|driver ?cap|peaked ?cap"
+    r"|beanie|beanies|headwear|toque|tuque|balaclava|visor|snapback|fedora|beret"
     r"|bandana|bandanas|headscarf|kerchief|durag|do-rag|boonie|legionnaire"
     r"|gorro|gorros|gorra|gorras|sombrero|sombreros|bonnet|bonnets|casquette|casquettes|chapeau|chapeaux"
-    r"|[\wäöüß]*mützen?|[\wäöüß]*kappen?|hut|hüte|sonnenhut|strohhut|cappello|cappelli|berretto|berretti|cappellino|cappellini"
+    r"|[\wäöüß]*mützen?|[\wäöüß]*kappen?|schiebermütze|schlägermütze|ballonmütze|hut|hüte|sonnenhut|strohhut"
+    r"|cappello|cappelli|berretto|berretti|cappellino|cappellini|coppola|boina"
     r"|boné|bonés|touca|toucas|chapéu|chapéus|[\w]*muts(?:en)?|petje|baseballpet|(?<!recycled )pet|hoed|hoeden"
-    r"|шапка|шапки|кепка|кепки|бейсболка|бейсболки|шляпа|шляпы|панама|бини|ушанка)\b"
-    r"|כובע|כובע טיולים|כובע לגיונר|כובע טמבל|ביני|בנדנה|מצחיי?ה|قبعة|كاب|بيني|帽|帽子|キャップ|ハット|ニット帽|ビーニー|टोपी|कैप",
+    r"|шапка|шапки|кепка|кепки|бейсболка|бейсболки|восьмиклинка|шляпа|шляпы|панама|бини|ушанка)\b"
+    r"|כובע|כובע קסקט|קסקט|כובע בייסבול|כובע טיולים|כובע לגיונר|כובע טמבל|ביני|בנדנה|מצחיי?ה|قبعة|كاب|بيني"
+    r"|帽|帽子|平顶帽|报童帽|キャップ|ハット|ハンチング|キャスケット|ニット帽|ビーニー|टोपी|कैप",
     re.IGNORECASE,
 )
 
@@ -793,11 +796,28 @@ _SUMMER_HEADWEAR_RE = re.compile(
     r"\b(?:baseball|snapback|trucker|visor|sun ?hat|straw hat|panama|bucket hat|cap|caps"
     r"|bandana|bandanas|headscarf|kerchief|durag|do-rag|boonie|safari hat|hiking hat|legionnaire|sun-protection|sun protection"
     r"|gorra(?: de béisbol| de beisbol)?|sombrero de sol|casquette|chapeau de soleil|chapeau de paille"
-    r"|baseballkappe|basecap|sonnenhut|schildmütze|cappellino|cappello di paglia"
+    r"|baseballkappe|basecap|sonnenhut|schildmütze|cappellino|cappello de?i? paglia"
     r"|boné|chapéu de sol|baseballpet|zonnehoed|бейсболка|кепка|панама)\b"
     r"|מצחיי?ה|כובע שמש|כובע קש|כובע טיולים|הגנה משמש|כובע לגיונר|כובע טמבל|בנדנה|كاب|قبعة بيسبول|قبعة شمس"
     r"|棒球帽|鸭舌帽|遮阳帽|草帽|ベースボールキャップ|キャップ|サンバイザー|麦わら帽子|बेसबॉल कैप|धूप की टोपी",
     re.IGNORECASE,
+)
+
+_STYLE_WINTER_CAP_RE = re.compile(
+    r"\b(?:baseball(?: ?cap)?|dad ?cap|snapback|flat ?cap|newsboy(?: ?cap)?|ivy ?cap|baker ?boy|gatsby|driver ?cap|peaked ?cap"
+    r"|cap|caps|gorra(?: de b[eé]isbol)?|casquette(?: plate)?|boina"
+    r"|baseballkappe|basecap|schildmütze|schiebermütze|schlägermütze|ballonmütze"
+    r"|cappellino|coppola|boné|baseballpet|petje|бейсболка|кепка|восьмиклинка)\b"
+    r"|כובע מצחייה|מצחיי?ה|כובע בייסבול|כובע קסקט|קסקט|كاب|قبعة بيسبول"
+    r"|棒球帽|鸭舌帽|报童帽|平顶帽|ベースボールキャップ|ハンチング|キャスケット|बेसबॉल कैप",
+    re.IGNORECASE,
+)
+
+_SUMMER_ONLY_CAP_MARKERS = (
+    "mesh", "sun hat", "sun-protection", "sun protection", "straw", "trucker",
+    "visor", "legionnaire", "boonie", "safari hat", "hiking hat", "bucket hat",
+    "panama", "bandana", "headscarf", "kerchief", "durag", "do-rag",
+    "שמש", "קש", "טיולים", "הגנה משמש", "לגיונר", "טמבל", "בנדנה",
 )
 
 
@@ -820,14 +840,29 @@ def is_warm_headwear(item: dict[str, Any]) -> bool:
     return False
 
 
+def is_winter_style_cap(item: dict[str, Any]) -> bool:
+    """Return True for baseball caps, flat caps, or newsboy caps with 'winter' listed in ItemDetails seasons."""
+    if not is_headwear(item) or not _is_winter_season_item(item):
+        return False
+    blob = _garment_blob(item)
+    if any(s in blob for s in _SUMMER_ONLY_CAP_MARKERS):
+        return False
+    return bool(_STYLE_WINTER_CAP_RE.search(blob))
+
+
+def is_winter_eligible_headwear(item: dict[str, Any]) -> bool:
+    """Return True for cold-weather insulating hats OR style caps (baseball/flat/newsboy) tagged with 'winter'."""
+    return is_warm_headwear(item) or is_winter_style_cap(item)
+
+
 def is_summer_headwear(item: dict[str, Any]) -> bool:
     """Return True for warm-weather caps/hats (baseball cap, snapback, sun hat, visor)."""
     return is_headwear(item) and not is_warm_headwear(item) and bool(_SUMMER_HEADWEAR_RE.search(_garment_blob(item)))
 
 
 def is_non_warm_headwear(item: dict[str, Any]) -> bool:
-    """Return True for any headwear that does not insulate in cold weather (caps, bandanas, sun/hiking hats, mesh hats)."""
-    return is_headwear(item) and not is_warm_headwear(item)
+    """Return True for headwear disallowed in cold weather (excludes insulating hats and winter-season baseball/flat/newsboy caps)."""
+    return is_headwear(item) and not is_winter_eligible_headwear(item)
 
 
 def needs_warm_headwear(assessment: ThermalAssessment | None, *, is_rain: bool = False) -> bool:
@@ -1200,11 +1235,11 @@ def augment_accessories_for_weather(
     *,
     is_rain: bool,
 ) -> list[dict[str, Any]]:
-    """Include untagged warm headwear when cold/rain needs warm headwear and none is tagged."""
-    if not needs_warm_headwear(assessment, is_rain=is_rain) or any(is_warm_headwear(i) for i in tagged):
+    """Include untagged winter-eligible headwear when cold/rain needs headwear and none is tagged."""
+    if not needs_warm_headwear(assessment, is_rain=is_rain) or any(is_winter_eligible_headwear(i) for i in tagged):
         return list(tagged)
     ids = {i.get("id") for i in tagged}
-    return [*tagged, *[i for i in all_accessories if i.get("id") not in ids and is_warm_headwear(i)]]
+    return [*tagged, *[i for i in all_accessories if i.get("id") not in ids and is_winter_eligible_headwear(i)]]
 
 
 def score_item_thermal_preference(
@@ -1223,7 +1258,7 @@ def score_item_thermal_preference(
         if needs_warm_headwear(thermal_assessment, is_rain=is_rain):
             if is_non_warm_headwear(item):
                 return 500, 0
-            if is_warm_headwear(item):
+            if is_winter_eligible_headwear(item):
                 return 0, 40
         elif thermal_assessment.band == "warm_shorts" and is_warm_headwear(item):
             return 500, 0
