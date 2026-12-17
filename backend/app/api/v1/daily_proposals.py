@@ -12,9 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.database import get_db
 from app.services.auth import get_current_user
+from app.services.styling_context import StylingContext, resolve_user_location
 from app.services.sync_service import broadcast_sync_event
 from app.services.stylist_scheduler_brain import (
     calculate_garment_style_score,
+    compute_item_rotation_penalties,
     compute_outfit_harmony_score,
     generate_scheduled_proposals,
     item_has_any_tag,
@@ -438,13 +440,7 @@ async def update_daily_proposal(
             "temp_c": existing.get("temperature"),
         }
 
-    loc_parts = []
-    for loc_obj in (user.get("address"), user.get("home_location"), user.get("location")):
-        if isinstance(loc_obj, dict):
-            for lk in ("city", "region", "country", "name"):
-                if loc_obj.get(lk) and str(loc_obj[lk]) not in loc_parts:
-                    loc_parts.append(str(loc_obj[lk]))
-    location_str = ", ".join(loc_parts) or None
+    location_str = resolve_user_location(user)
 
     prefs = resolve_scheduler_preferences(user, occasion="daily")
     user_lang = str(existing.get("language") or user.get("preferred_language") or "en").lower().split("-")[0]
@@ -542,49 +538,38 @@ async def _generate_and_save_daily_proposal(
         if existing and len(existing.get("items") or []) > 0:
             return existing
 
-    # Check eligible closet items BEFORE charging any AI credit
-    _CLOSET_ITEM_PROJECTION = {
-        "_id": 0,
-        "id": 1,
-        "name": 1,
-        "title": 1,
-        "category": 1,
-        "sub_category": 1,
-        "item_type": 1,
-        "fabric_materials": 1,
-        "group_id": 1,
-        "toe_style": 1,
-        "color": 1,
-        "colors": 1,
-        "material": 1,
-        "pattern": 1,
-        "fit": 1,
-        "cut": 1,
-        "silhouette": 1,
-        "sleeve_length": 1,
-        "season": 1,
-        "dress_code": 1,
-        "gender": 1,
-        "target_gender": 1,
-        "wear_count": 1,
-        "last_worn_at": 1,
-        "last_suggested_at": 1,
-        "preferred_image_view": 1,
-        "clean_image_url": 1,
-        "reconstructed_image_url": 1,
-        "image_url": 1,
-        "thumbnail_url": 1,
-        "thumbnail_data_url": 1,
-        "tags": 1,
-        "is_duplicate": 1,
-        "group_role": 1,
-    }
-    cursor = db.closet_items.find(
-        {"user_id": user["id"], "is_duplicate": {"$ne": True}},
-        _CLOSET_ITEM_PROJECTION,
+    prefs = resolve_scheduler_preferences(user, occasion=occasion)
+    is_tags_mode = prefs["is_tags_filter"]
+    filter_tags = prefs["filter_tags"]
+    user_description = prefs["description"]
+
+    # Gather items already used in today's proposals to enforce multi-day / Same-day rotation
+    past_item_ids: set[str] = set()
+    past_proposals_cursor = db.daily_proposals.find({"user_id": user["id"], "date": date_str})
+    past_proposals = [doc async for doc in past_proposals_cursor]
+    for pdp in past_proposals:
+        for it in (pdp.get("items") or []):
+            if it.get("id"):
+                past_item_ids.add(str(it["id"]))
+            if it.get("closet_item_id"):
+                past_item_ids.add(str(it["closet_item_id"]))
+
+    # Build unified context ONCE (single projected closet read, set-hydration, weather, calendar, rotation)
+    ctx = await StylingContext.build(
+        user,
+        intent="daily_proposal",
+        occasion=effective_occasion,
+        target_date=date_str,
+        include_weather=True,
+        include_calendar=True,
+        include_rotation=True,
+        lookback_days=14,
+        exclude_item_ids=past_item_ids,
+        filter_tags=filter_tags,
+        is_tags_filter=is_tags_mode,
+        description=user_description,
     )
-    items = [doc async for doc in cursor]
-    if len(items) < 2:
+    if len(ctx.all_garments) < 2:
         raise HTTPException(
             status_code=400,
             detail="closet_empty: At least 2 closet items are required to generate a daily proposal.",
@@ -597,7 +582,7 @@ async def _generate_and_save_daily_proposal(
     if not await deduct_user_credits(db, user, cost=1, operation="daily_proposal"):
         raise make_insufficient_credits_exception(user, cost=1)
 
-    target_weather = await resolve_user_target_weather(user, date_str)
+    target_weather = ctx.weather
 
     if force:
         # On 'New Look', mark previous proposals for today as replaced and unwear them
@@ -606,76 +591,25 @@ async def _generate_and_save_daily_proposal(
             {"$set": {"worn": False, "replaced": True, "dismissed": True}},
         )
 
-    # Gather items already used in recent proposals (up to 14 days back) to enforce genuine multi-day rotation
-    from app.services.stylist_scheduler_brain import (
-        compute_item_rotation_penalties,
-        get_recent_wardrobe_history,
-    )
-    recent_item_weights, recent_items_summary = await get_recent_wardrobe_history(
-        user["id"], target_date_str=date_str, lookback_days=14
-    )
-    past_item_ids: set[str] = set(recent_item_weights.keys())
-
-    # Also include any items from proposals for today's date
-    past_proposals_cursor = db.daily_proposals.find({"user_id": user["id"], "date": date_str})
-    past_proposals = [doc async for doc in past_proposals_cursor]
-    for pdp in past_proposals:
-        for it in (pdp.get("items") or []):
-            if it.get("id"):
-                past_item_ids.add(str(it["id"]))
-                recent_item_weights[str(it["id"])] = 0
-            if it.get("closet_item_id"):
-                past_item_ids.add(str(it["closet_item_id"]))
-                recent_item_weights[str(it["closet_item_id"])] = 0
+    recent_item_weights = dict(ctx.recent_item_weights)
+    past_item_ids.update(recent_item_weights.keys())
+    items = list(ctx.eligible_garments)
 
     def _cat(i: dict) -> str:
         return norm_category(i.get("category"))
 
     def _best_img(i: dict) -> str | None:
-        pref = i.get("preferred_image_view")
-        if pref in ("clean", "original"):
-            return (
-                i.get("clean_image_url")
-                or i.get("reconstructed_image_url")
-                or i.get("image_url")
-                or i.get("thumbnail_url")
-                or i.get("thumbnail_data_url")
-            )
-        return (
-            i.get("reconstructed_image_url")
-            or i.get("clean_image_url")
-            or i.get("image_url")
-            or i.get("thumbnail_url")
-            or i.get("thumbnail_data_url")
-        )
+        from app.services.styling_context import resolve_best_item_image
+        return resolve_best_item_image(i)
 
-    from app.services.fashion_rules_rag import filter_gender_closet_items, filter_modesty_closet_items
     from app.services.outfit_aesthetics import evaluate_outfit_aesthetics, repair_outfit_aesthetics
 
-    user_gender = user.get("sex") or user.get("gender")
-    items = filter_modesty_closet_items(
-        filter_gender_closet_items(items, user_gender),
-        user.get("modesty_level"),
-    )
+    user_lang = ctx.language
+    user_gender = ctx.user_gender
+    location_str = ctx.location
+    sched_ctx = user.get("scheduler_settings") or {}
 
-    prefs = resolve_scheduler_preferences(user, occasion=occasion)
-    is_tags_mode = prefs["is_tags_filter"]
-    filter_tags = prefs["filter_tags"]
-    user_description = prefs["description"]
-    user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
-
-    loc_parts = []
-    for loc_obj in (user.get("address"), user.get("home_location"), user.get("location")):
-        if isinstance(loc_obj, dict):
-            for lk in ("city", "region", "country", "name"):
-                if loc_obj.get(lk) and str(loc_obj[lk]) not in loc_parts:
-                    loc_parts.append(str(loc_obj[lk]))
-    cc = user.get("cultural_context")
-    if isinstance(cc, dict) and cc.get("region") and str(cc["region"]) not in loc_parts:
-        loc_parts.append(str(cc["region"]))
-    location_str = ", ".join(loc_parts) or None
-
-    # 1. Try AI-powered recommendation first (curates 1 daily outfit)
+    # 1. Try AI-powered recommendation first (curates 1 daily outfit; reuses preloaded StylingContext)
     selected_items: list[dict[str, Any]] = []
     proposal_title = "Look of the Day"
     proposal_desc = "Curated based on your style profile, weather conditions, and closet harmony."
@@ -688,11 +622,13 @@ async def _generate_and_save_daily_proposal(
             user,
             style_dress_for=effective_occasion,
             weather=target_weather,
+            calendar_events=ctx.calendar_events,
             exclude_item_ids=past_item_ids,
             target_date=date_str,
             filter_tags=filter_tags,
             is_tags_filter=is_tags_mode,
             description=user_description,
+            styling_context=ctx,
         )
         recs = scheduler_res.get("outfit_recommendations") or []
         if recs:

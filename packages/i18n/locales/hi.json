@@ -3420,14 +3420,10 @@
       "active": "सक्रिय:",
       "clear_override": "ओवरराइड साफ़ करें",
       "developer_internal": "डेवलपर / आंतरिक",
-      "eyes_vision_provider": "Eyes विजन प्रदाता",
       "gemini": "मिथुन",
-      "gemma": "पत्र कली",
       "last_analyze_call": "अंतिम विश्लेषण कॉल",
       "override_set_by": "ओवरराइड इनके द्वारा सेट किया गया",
-      "refresh_status": "स्थिति रिफ्रेश करें",
-      "routes_the_closet_analyzer_between": "क्लोसेट एनालाइज़र को Google के Gemini 2.5 Flash और सेल्फ-होस्टेड Gemma-4 E2B एंडपॉइंट के बीच रूट करता है। ओवरराइड इस पॉड के मोंगो में बना रहता है और कंटेनर रीस्टार्ट होने पर भी बचा रहता है। यदि Gemma उपलब्ध नहीं है, तो अनुरोध स्वचालित रूप से Gemini पर वापस आ जाता है।",
-      "toggle_eyes_provider": "Eyes प्रदाता टॉगल करें"
+      "refresh_status": "स्थिति रिफ्रेश करें"
     },
     "outfitCanvas": {
       "brief": "ब्रीफ:",

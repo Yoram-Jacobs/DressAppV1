@@ -3420,14 +3420,10 @@
       "active": "活跃：",
       "clear_override": "清除覆盖",
       "developer_internal": "开发者 / 内部",
-      "eyes_vision_provider": "Eyes 视觉供应商",
       "gemini": "双子座",
-      "gemma": "芽",
       "last_analyze_call": "最后一次分析调用",
       "override_set_by": "覆盖设置者：",
-      "refresh_status": "刷新状态",
-      "routes_the_closet_analyzer_between": "在 Google 的 Gemini 2.5 Flash 和自托管的 Gemma-4 E2B 端点之间路由衣橱分析器。覆盖设置保存在此 pod 的 Mongo 中，且在容器重启后仍然有效。如果 Gemma 无法访问，请求将自动退回到 Gemini。",
-      "toggle_eyes_provider": "切换 Eyes 供应商"
+      "refresh_status": "刷新状态"
     },
     "outfitCanvas": {
       "brief": "简报：",

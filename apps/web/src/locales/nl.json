@@ -3420,14 +3420,10 @@
       "active": "Actief:",
       "clear_override": "Overschrijving wissen",
       "developer_internal": "Ontwikkelaar / Intern",
-      "eyes_vision_provider": "Ogen visie leverancier",
       "gemini": "Tweeling",
-      "gemma": "Gemma",
       "last_analyze_call": "Laatste analysegesprek",
       "override_set_by": "Overschrijven ingesteld door",
-      "refresh_status": "Status vernieuwen",
-      "routes_the_closet_analyzer_between": "Leidt de closetanalyzer tussen Google's Gemini 2.5 Flash en het zelf-gehoste Gemma-4 E2B-eindpunt. Overschrijven blijft bestaan ​​in de Mongo van deze pod en overleeft het opnieuw opstarten van de container. Als Gemma onbereikbaar is, valt het verzoek automatisch terug naar Gemini.",
-      "toggle_eyes_provider": "Schakel Eyes-provider in"
+      "refresh_status": "Status vernieuwen"
     },
     "outfitCanvas": {
       "brief": "Kort:",

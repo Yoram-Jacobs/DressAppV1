@@ -554,37 +554,33 @@ def test_qa07_stylist_reserves_credit_before_llm_and_refunds_on_error() -> None:
     app.include_router(stylist_api.router, prefix="/api/v1")
     app.dependency_overrides[get_current_user] = lambda: user
 
-    get_advice_mock = AsyncMock()
+    session_turn_mock = AsyncMock()
     append_mock = AsyncMock()
 
     with (
         patch.object(stylist_api, "get_or_create_active_session", AsyncMock(return_value={"id": "sess-1", "turns": 0})),
         patch.object(stylist_api, "recent_messages", AsyncMock(return_value=[])),
-        patch.object(stylist_api, "closet_summary_for", AsyncMock(return_value=[])),
-        patch("app.services.stylist_scheduler_brain.get_rotation_prioritized_closet", AsyncMock(return_value=[])),
         patch("app.db.database.get_db", return_value=fake_db),
         patch("app.services.billing_service.deduct_user_credits", AsyncMock(return_value=False)),
         patch.object(stylist_api, "append_message", append_mock),
-        patch.object(stylist_api, "get_styling_advice", get_advice_mock),
+        patch.object(stylist_api, "run_stylist_session_turn", session_turn_mock),
     ):
         client = TestClient(app)
         resp = client.post("/api/v1/stylist", data={"text": "What should I wear?"})
         assert resp.status_code == 402
         append_mock.assert_not_awaited()
-        get_advice_mock.assert_not_awaited()
+        session_turn_mock.assert_not_awaited()
 
     refund_mock = AsyncMock()
     with (
         patch.object(stylist_api, "get_or_create_active_session", AsyncMock(return_value={"id": "sess-1", "turns": 0})),
         patch.object(stylist_api, "recent_messages", AsyncMock(return_value=[])),
-        patch.object(stylist_api, "closet_summary_for", AsyncMock(return_value=[])),
-        patch("app.services.stylist_scheduler_brain.get_rotation_prioritized_closet", AsyncMock(return_value=[])),
         patch("app.db.database.get_db", return_value=fake_db),
         patch("app.services.billing_service.deduct_user_credits", AsyncMock(return_value=True)),
         patch("app.services.billing_service.get_user_tier", return_value="free"),
         patch("app.services.billing_service.refund_user_credits", refund_mock),
         patch.object(stylist_api, "append_message", AsyncMock(return_value={"id": "m1"})),
-        patch.object(stylist_api, "get_styling_advice", AsyncMock(side_effect=RuntimeError("LLM down"))),
+        patch.object(stylist_api, "run_stylist_session_turn", AsyncMock(side_effect=RuntimeError("LLM down"))),
     ):
         client = TestClient(app)
         resp503 = client.post("/api/v1/stylist", data={"text": "What should I wear?"})
@@ -660,10 +656,9 @@ async def test_qa08_calendar_scope_truthfulness_and_preservation() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_qa10_qa11_eyes_eval_fail_closed_and_brain_timeout(tmp_path: Path) -> None:
+def test_qa10_qa11_eyes_eval_fail_closed_and_gemini_brain(tmp_path: Path) -> None:
     import evaluate_eyes
-    from app.config import settings
-    from app.services.stylist_brain import GemmaStylistBrain
+    from app.services.stylist_brain import GeminiStylistBrain
 
     assert evaluate_eyes.MIN_REQUIRED_LIVE_SAMPLES == 50
 
@@ -721,9 +716,7 @@ def test_qa10_qa11_eyes_eval_fail_closed_and_brain_timeout(tmp_path: Path) -> No
                 mock_eval=False,
             )
 
-    # GemmaStylistBrain model alignment
-    brain = GemmaStylistBrain()
-    assert brain.model == "Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf"
-    assert settings.EYES_GEMMA_TIMEOUT_S >= 300.0
+    # Verify archived Eyes source avoids retired Gemini 2.5 Flash
+    assert GeminiStylistBrain.provider_name == "gemini"
     eyes_main_src = (ROOT / "inference-server" / "eyes" / "main.py").read_text(encoding="utf-8")
     assert "gemini-2.5-flash" not in eyes_main_src

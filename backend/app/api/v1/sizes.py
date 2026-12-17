@@ -23,17 +23,10 @@ structured size recommendation::
 Pipeline (Phase 2 — screenshot-only)
 ------------------------------------
 The extension sends a cropped JPEG of the size-chart region. We
-forward that image to **Gemini 2.5 Flash** (the same multimodal
-model the closet's ``GarmentVisionService`` uses when
-``GARMENT_VISION_PROVIDER=gemini``) with a tight system prompt that
-asks it to OCR the chart, match the user's body measurements
-against the relevant columns, and return a structured JSON answer.
-
-We deliberately **do not** call the self-hosted Gemma Space here —
-Phase-1 Gemma runs in ``vision_disabled=true`` mode (no mmproj
-file uploaded yet), so passing it an image-only payload always
-yields an empty completion and a 30-60 s wall-clock penalty.
-Routing straight to Gemini sidesteps that penalty entirely.
+forward that image to **Google Gemini** (`gemini-3.5-flash-lite`)
+with a tight system prompt that asks it to OCR the chart, match the
+user's body measurements against the relevant columns, and return a
+structured JSON answer.
 
 Optional ``chart_html`` / ``chart_text`` are still accepted for
 back-compat and run a deterministic regex heuristic *before* the
@@ -1468,13 +1461,7 @@ async def _via_gemini_vision(
     api_key: str | None = None,
     model: str = "gemini-3.5-flash",
 ) -> str:
-    """Direct Gemini multimodal call.
-
-    Mirrors the closet pipeline's ``GarmentVisionService.analyze``
-    Gemini branch — the only multimodal route we know works on this
-    deployment. The self-hosted Gemma Space runs in
-    ``vision_disabled`` Phase-1 mode and would always return an
-    empty completion if we tried it for OCR.
+    """Direct Gemini multimodal call for size-chart OCR.
 
     Raises ``RuntimeError`` if Gemini is unreachable or ``google-genai``
     is not installed.

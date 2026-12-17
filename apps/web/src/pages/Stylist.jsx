@@ -349,8 +349,7 @@ export default function Stylist() {
   const shuffleScrollRef = useRef(null);
   const todayRef = useRef(null);
   const isAiConfigValid = () => {
-    // DressApp Free Tier and non-BYOK users rely on the built-in fine-tuned Gemma-4-E4B model.
-    // The server handles provider resolution and graceful fallback automatically.
+    // DressApp Stylist runs on managed Google Gemini across all tiers.
     return true;
   };
   useEffect(() => {

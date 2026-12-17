@@ -243,25 +243,17 @@ async def test_qa13_sustainability_stats_real_cpw_and_material_co2() -> None:
 # ---------------------------------------------------------------------------
 
 def test_qa18_eyes_schema_matches_llm_garment_schema() -> None:
-    from app.services.vision.llm import _GARMENT_OBJECT_SCHEMA
+    from app.services.vision.llm import MASS_CATALOG_ITEM_SCHEMA
 
-    eyes_path = ROOT / "inference-server" / "eyes" / "main.py"
-    spec = importlib.util.spec_from_file_location("dressapp_eyes_main_test", eyes_path)
-    assert spec is not None and spec.loader is not None
-    eyes_mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(eyes_mod)
+    llm_subs = set(MASS_CATALOG_ITEM_SCHEMA["properties"]["sub_category"]["enum"])
+    for expected in ("T-Shirt", "Shirt", "Sweater", "Jeans", "Pants", "Coat", "Jacket", "Sneakers", "Headwear"):
+        assert expected in llm_subs
 
-    eyes_subs = set(eyes_mod.DEFAULT_GARMENT_SCHEMA["properties"]["sub_category"]["enum"])
-    llm_subs = set(_GARMENT_OBJECT_SCHEMA["properties"]["sub_category"]["enum"])
-    assert llm_subs.issubset(eyes_subs), f"Missing sub_categories in Eyes schema: {llm_subs - eyes_subs}"
+    for expected_prop in ("fit", "pattern", "fabric_materials", "dress_code", "reconstruction_prompt"):
+        assert expected_prop in MASS_CATALOG_ITEM_SCHEMA["properties"]
 
-    for expected_prop in ("fit", "pattern", "fabric_materials", "dress_code"):
-        assert expected_prop in eyes_mod.DEFAULT_GARMENT_SCHEMA["properties"]
-
-    eyes_dress_codes = set(eyes_mod.DEFAULT_GARMENT_SCHEMA["properties"]["dress_code"]["enum"])
-    assert "traditional" in eyes_dress_codes
-    assert "enum" in eyes_mod.DEFAULT_GARMENT_SCHEMA["properties"]["pattern"]
-    assert "enum" in eyes_mod.DEFAULT_GARMENT_SCHEMA["properties"]["fabric_materials"]["items"]["properties"]["name"]
+    dress_codes = set(MASS_CATALOG_ITEM_SCHEMA["properties"]["dress_code"]["enum"])
+    assert "traditional" in dress_codes
 
 
 # ---------------------------------------------------------------------------

@@ -973,9 +973,7 @@ async def _generate_one(
     social_platforms: list[str] | None = None,
     user: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    from app.services.auth import resolve_effective_provider
-    eff_prov = resolve_effective_provider(user=user)
-    if not settings.GEMINI_API_KEY and eff_prov != "gemma":
+    if not settings.GEMINI_API_KEY:
         return None
 
     country_name = COUNTRY_NAME_MAP.get((country_code or "").upper(), country_code or "Israel")
@@ -2099,9 +2097,7 @@ async def _translate_card(
     country: str | None,
     user: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    from app.services.auth import resolve_effective_provider
-    eff_prov = resolve_effective_provider(user=user)
-    if not settings.GEMINI_API_KEY and eff_prov != "gemma":
+    if not settings.GEMINI_API_KEY:
         return None
     lang_name = {
         "en": "English", "he": "Hebrew", "ar": "Arabic", "es": "Spanish",

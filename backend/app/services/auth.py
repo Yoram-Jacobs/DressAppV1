@@ -535,7 +535,7 @@ def resolve_user_gemini_model(user: dict[str, Any] | None = None) -> str:
                     "gemini-2.5-flash", "models/gemini-2.5-flash", "gemini-2.5-flash-lite", "models/gemini-2.5-flash-lite",
                 ):
                     return "gemini-3.5-flash-lite"
-                if selected in ("Eyes v1", "gemma", "dressapp", "gemma-4-E4B-it-Q3_K_M.gguf"):
+                if not selected.lower().startswith("gemini") and not selected.lower().startswith("models/"):
                     return default_model
                 return selected
             return default_model
@@ -676,47 +676,8 @@ def resolve_effective_provider(
     user: Any = None,
     force_provider: str | None = None,
 ) -> str:
-    """Resolve the effective AI provider for a workflow.
-
-    Priority:
-    1. Explicit `force_provider` parameter (e.g. 'gemma' or 'gemini').
-    2. Tester group user setting: if a tester member selects DressApp / Eyes v1 ('dressapp',
-       'eyes', 'gemma'), force switching to 'gemma' so they test the on-prem Gemma-4-E4B model.
-       If they select 'google_ai' / 'gemini', route to 'gemini'.
-    3. Manager / Professional user: defaults to DressApp's cloud Eyes ('gemini').
-    4. Free user: defaults to DressApp's on-premises Eyes model ('gemma').
-    5. Unauthenticated background task (user=None): returns empty string so caller
-       falls back to the global platform provider.
-    """
-    if force_provider:
-        return force_provider.lower().strip()
-
-    if user:
-        if is_tester_user(user):
-            u = user.model_dump() if hasattr(user, "model_dump") else user
-            if isinstance(u, dict):
-                ai_config = u.get("ai_configuration") or {}
-                sel_provider = (ai_config.get("selected_provider") or "").strip().lower()
-                sel_model = (ai_config.get("selected_model") or "").strip()
-
-                if sel_provider in ("dressapp", "eyes", "gemma") or sel_model in (
-                    "Eyes v1",
-                    "gemma",
-                    "gemma-4-E4B-it-Q3_K_M.gguf",
-                ):
-                    return "gemma"
-                if sel_provider in ("google_ai", "gemini"):
-                    return "gemini"
-                if sel_provider:
-                    return sel_provider
-            return ""
-
-        if is_paid_tier_user(user):
-            return "gemini"
-
-        return "gemini"
-
-    return ""
+    """Resolve the effective AI provider for a workflow (standardized on Gemini)."""
+    return "gemini"
 
 
 

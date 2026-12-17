@@ -1,12 +1,9 @@
 from __future__ import annotations
 from .llm import (
-    EYES_JSON_SCHEMA,
     MASS_CATALOG_JSON_SCHEMA,
-    _GARMENT_OBJECT_SCHEMA,
-    _call_gemma_space,
     _build_system_prompt,
     _language_directive,
-    _user_prompt,
+    _gemini_user_prompt,
     _extract_json,
     DETECT_SYSTEM_PROMPT,
     _scan_complete_json_objects,
@@ -14,7 +11,6 @@ from .llm import (
     _build_mass_catalog_prompts,
     GROUP_ANALYZE_SYSTEM_PROMPT,
     _LANG_NAMES,
-    call_gemma_space_stream_attributes,
 )
 from .image import (
     _shrink_for_vision,
@@ -56,35 +52,12 @@ from app.config import settings
 from app.services import provider_activity
 from app.services.gemini_client import GeminiClient
 
-"""The Eyes — multimodal garment analyzer.
+"""The Eyes — multimodal garment analyzer powered by Google Gemini.
 
-Production architecture (Phase O.3+)
-------------------------------------
-* Primary analyser: self-hosted **Gemma 4 E2B** GGUF served by the
-  ``dressapp-eyes`` container (llama.cpp/llama-server). The backend
-  reaches it via ``EYES_GEMMA_SPACE_URL`` — on Hetzner production
-  this is ``http://eyes:7860`` (internal Docker network).
+* Primary analyser: **Google Gemini** (`gemini-3.5-flash-lite`) via direct `GeminiClient`.
 * Bounding-box detector for the multi-item pipeline:
-  **SegFormer-b3** (sayeed99/segformer_b3_clothes) running LOCALLY
-  in-process via ``app.services.clothing_parser``. No external call.
-* Safety fallback when the Gemma container is unreachable:
-  **Gemini 2.5 Flash** via Emergent / direct Google chat key. Tagged
-  in the response with ``provider_fallback`` so the UI can surface
-  the degraded state.
-* Enum sanitiser, NMS, "already cropped" short-circuit, multi-item
-  orchestration are all provider-agnostic and wrap either path.
-
-Deprecated paths (removed in May 2026)
---------------------------------------
-* Qwen-VL-Plus Eyes via HuggingFace Inference Providers
-  (``_hf_chat_json`` + ``_hf_client`` + ``QWEN_EYES_MODEL`` setting).
-  Never enabled in production; deleted along with the rest of the
-  DashScope / Qwen integration. The DB-backed override layer
-  (``eyes_override``) already rejects ``"qwen"`` at ``_VALID_PROVIDERS``
-  so any stale persisted override falls through to env-default.
-* DashScope Qwen-VL stylist brain (``QwenStylistBrain`` +
-  ``qwen_client``). Removed alongside the Eyes path — see
-  ``docs/WASTED_WORK_REPORT.md §2.2``.
+  **SegFormer-b3** (sayeed99/segformer_b3_clothes) running locally
+  in-process via `app.services.clothing_parser`.
 """
 
 def _map_detection_category(raw_cat: str | None) -> str:
@@ -740,68 +713,37 @@ class GarmentVisionService:
         detect_model: str | None = None,
     ) -> None:
         self.user_gender = resolve_garment_gender(user_gender)
-        # We tolerate a missing EMERGENT_LLM_KEY if HF is configured for
-        # both analysis AND detection. In practice we keep Gemini Flash
-        # for detection, so both keys are typically required.
-        # If provider is not explicitly passed, provider=None enables dynamic
-        # DB-backed runtime resolution via eyes_override.get_active_provider().
-        self.provider = provider
-        if self.provider == "gemini":
-            self.model = model if (model and model.lower().startswith("gemini")) else (settings.GARMENT_VISION_MODEL or "gemini-3.5-flash-lite")
-        elif self.provider:
-            self.model = model or settings.GARMENT_VISION_MODEL or "Eyes v1"
-        else:
-            self.model = model or settings.GARMENT_VISION_MODEL or "gemini-3.5-flash-lite"
-        # Detection stays on Gemini Flash until we upgrade to a fine-tuned vision model.
-        self.detect_provider = settings.GARMENT_VISION_DETECT_PROVIDER
+        self.provider = "gemini"
+        self.model = (
+            model
+            if (model and model.lower().startswith("gemini"))
+            else (settings.GARMENT_VISION_MODEL or "gemini-3.5-flash-lite")
+        )
+        self.detect_provider = "gemini"
         self.detect_model = (
             detect_model
             or (settings.GARMENT_VISION_DETECT_MODEL or "gemini-3.5-flash-lite")
         )
-        # Per-crop analyser (multi-item pipeline).
         self.crop_model = (
             crop_model
             or (model if (model and model.lower().startswith("gemini")) else None)
             or (settings.GARMENT_VISION_CROP_MODEL or "gemini-3.5-flash-lite")
         )
         self.max_items = settings.GARMENT_VISION_MAX_ITEMS
-        # Gemini chat key — explicit parameter, else direct GEMINI_API_KEY from .env.
         self.api_key = api_key or settings.gemini_chat_key
-        # Native google-genai client (single SDK touchpoint). Lazily
-        # created on first use so a missing key only blows up on the
-        # gemini-needing branch — Gemma-only deployments stay green.
         self._gemini: GeminiClient | None = None
-        # Fail fast when the service cannot actually run anything.
-        if self.provider == "gemini" and not self.api_key:
-            raise RuntimeError(
-                "GARMENT_VISION_PROVIDER=gemini but GEMINI_API_KEY is not set."
-            )
-        if self.provider == "hf" and not settings.GARMENT_VISION_ENDPOINT_KEY:
-            raise RuntimeError(
-                "GARMENT_VISION_PROVIDER=hf but "
-                "GARMENT_VISION_ENDPOINT_KEY is unset. "
-                "(Note: ``HF_TOKEN`` is intentionally not used as an "
-                "auth surface — see "
-                "quarantine/2026-05-sabotage/READ_THIS_FIRST.md.)"
-            )
-        if self.detect_provider == "gemini" and not self.api_key:
+        if not self.api_key:
             logger.warning(
-                "Detection requires a Gemini chat key; multi-item pipeline will "
-                "degrade to single-item analysis."
+                "Detection requires a Gemini chat key; Gemini vision calls will fail until GEMINI_API_KEY is set."
             )
 
     # -------------------- public API --------------------
     def _get_gemini(self) -> GeminiClient:
-        """Lazy accessor for the native google-genai client.
-
-        Created on first use so a missing GEMINI_API_KEY only raises
-        when the gemini path is actually exercised — Gemma-only
-        deployments stay green even with an empty Gemini key.
-        """
+        """Lazy accessor for the native google-genai client."""
         if self._gemini is None:
             if not self.api_key:
                 raise RuntimeError(
-                    "Gemini path requires GEMINI_API_KEY in /app/backend/.env."
+                    "Gemini vision path requires GEMINI_API_KEY to be set."
                 )
             self._gemini = GeminiClient(api_key=self.api_key)
         return self._gemini
@@ -1065,52 +1007,14 @@ class GarmentVisionService:
         one_pass: bool = False,
         user_gender: str | None = None,
     ) -> dict[str, Any]:
-        """Run the 17-field analyser on a single image or a list of images.
-
-        Phase O.4 routing — the **DB-backed Eyes toggle**
-        (``eyes_override.get_active_provider()``) is the authoritative
-        source for which model serves the request:
-
-        * ``gemma`` -> POST to the self-hosted Gemma-4 E2B HF Space
-          (``EYES_GEMMA_SPACE_URL``). Any failure (5xx, timeout,
-          network error) automatically falls back to Gemini so the
-          UX stays alive while the Space is sleeping/crashed; we
-          tag the response with ``provider_fallback`` so the
-          frontend can surface "served from Gemini fallback".
-        * ``gemini`` -> direct Gemini 2.5 Flash via Emergent / Google
-          chat key.
-
-        Explicit ``provider=`` argument still wins (used by the new
-        diagnostics endpoint and tests). The ``GARMENT_VISION_PROVIDER``
-        env var is now only a *seed* used by ``eyes_override`` when no
-        DB override has been written yet.
-
-        ``think`` — pass through to ``_call_gemma_space``. Defaults to
-        False so the closet AddItem flow stays fast & non-reasoning.
-        Brain experiments / stylist callers can flip it on.
-
-        ``one_pass`` — Phase O.6 single-pass mode. When True we append
-        ``SYSTEM_PROMPT_ONE_PASS_SUFFIX`` so Eyes additionally returns
-        a ``region.bbox`` per garment. The schema includes ``region``
-        as optional either way; this flag is what makes the model
-        actually populate it. Defaults to False so every legacy caller
-        (per-crop analysis, reconstruction re-validate, direct callers
-        in the closet endpoint) keeps the original prompt bit-for-bit.
-        """
-        from app.services import eyes_override
-
+        """Run the 17-field Gemini garment analyzer on a single image or list of images."""
         eff_gender = resolve_garment_gender(user_gender) or self.user_gender
 
-        # Support multiple images by shrinking all of them
         if isinstance(image_bytes, list):
             shrunk_list = [_shrink_for_vision(img) for img in image_bytes]
-            # Since Gemma/Space expects one image, use the first one as fallback
-            first_shrunk = shrunk_list[0] if shrunk_list else b""
-            b64 = base64.b64encode(first_shrunk).decode("ascii")
         else:
             shrunk = _shrink_for_vision(image_bytes)
             shrunk_list = [shrunk]
-            b64 = base64.b64encode(shrunk).decode("ascii")
 
         multi_view_suffix = ""
         if isinstance(image_bytes, list) and len(image_bytes) > 1:
@@ -1121,176 +1025,39 @@ class GarmentVisionService:
                 "that into the tags, dress code, and caption, even if the front view looks modest)."
             )
 
-        # 1) Resolve the routing target.
-        if provider:
-            resolved = provider.strip().lower()
-            routing_source = "explicit"
-        elif self.provider:
-            resolved = self.provider.strip().lower()
-            routing_source = "instance"
-        else:
-            resolved = (await eyes_override.get_active_provider()).lower()
-            routing_source = "toggle"
+        gemini_sys = _build_system_prompt(provider="gemini", one_pass=one_pass, user_gender=eff_gender)
+        gemini_u = _gemini_user_prompt(language, user_gender=eff_gender) + multi_view_suffix
 
+        gemini_model = model if (model and model.lower().startswith("gemini")) else self.model
+        gem = self._get_gemini()
+        t0 = time.perf_counter()
+        ok = False
+        last_err: str | None = None
         raw: str | None = None
-        used_provider: str = resolved
-        gemma_model = model if (model and "gemini" not in model.lower()) else "garment_vision"
-        used_model: str = gemma_model if resolved in ("gemma", "dressapp") else (model or self.model)
-        used_fallback: bool = False
-        fallback_reason: str | None = None
+        try:
+            raw = await gem.vision(
+                system=gemini_sys,
+                user_parts=[gemini_u] + shrunk_list,
+                model=gemini_model,
+                temperature=0.1,
+                response_mime_type="application/json",
+            )
+            ok = True
+        except Exception as exc:  # noqa: BLE001
+            last_err = repr(exc)
+            raise
+        finally:
+            provider_activity.record(
+                "garment-vision",
+                ok=ok,
+                latency_ms=int((time.perf_counter() - t0) * 1000),
+                error=last_err if not ok else None,
+                extra={
+                    "provider": "gemini",
+                    "model": gemini_model,
+                },
+            )
 
-        # 2) Gemma path (toggle says gemma AND a Space URL is configured).
-        if resolved in ("gemma", "dressapp") and settings.EYES_GEMMA_SPACE_URL:
-            gemma_sys = _build_system_prompt(provider="gemma", one_pass=one_pass, user_gender=eff_gender)
-            gemma_u = _user_prompt(language, user_gender=eff_gender) + multi_view_suffix
-            t0 = time.perf_counter()
-            try:
-                raw = await _call_gemma_space(
-                    system_prompt=gemma_sys,
-                    user_text=gemma_u,
-                    image_b64_jpeg=b64,
-                    # Thinking is explicitly disabled in the prompt and proxy,
-                    # so garment JSON is cleanly produced in ~350 tokens.
-                    # 500 tokens guarantees fast CPU execution (<25s).
-                    max_tokens=500,
-                    timeout=settings.EYES_GEMMA_TIMEOUT_S,
-                    json_schema=EYES_JSON_SCHEMA,
-                    think=think,
-                    model=gemma_model,
-                )
-                provider_activity.record(
-                    "garment-vision",
-                    ok=True,
-                    latency_ms=int((time.perf_counter() - t0) * 1000),
-                    extra={
-                        "provider": "gemma",
-                        "model": gemma_model,
-                        "routing_source": routing_source,
-                    },
-                )
-                used_provider = "gemma"
-                used_model = gemma_model
-            except Exception as exc:  # noqa: BLE001
-                provider_activity.record(
-                    "garment-vision",
-                    ok=False,
-                    latency_ms=int((time.perf_counter() - t0) * 1000),
-                    error=repr(exc),
-                    extra={
-                        "provider": "gemma",
-                        "fallback": "gemini",
-                        "routing_source": routing_source,
-                    },
-                )
-                logger.warning(
-                    "Gemma Space unavailable (%s) — falling back to Gemini.",
-                    repr(exc)[:200],
-                )
-                used_fallback = True
-                fallback_reason = repr(exc)[:200]
-                resolved = "gemini"
-                raw = None  # cascade into the Gemini branch below
-
-        # 3) Gemini path (toggle says gemini, OR Gemma path failed and
-        #    cascaded down here, OR gemma was selected but no Space URL
-        #    is configured on this pod).
-        if raw is None:
-            from app.services.vision.llm import _gemini_user_prompt
-            gemini_sys = _build_system_prompt(provider="gemini", one_pass=one_pass, user_gender=eff_gender)
-            gemini_u = _gemini_user_prompt(language, user_gender=eff_gender) + multi_view_suffix
-
-            if not self.api_key:
-                if settings.EYES_GEMMA_SPACE_URL and used_provider != "gemma":
-                    logger.info("No Gemini API key provided; falling back to platform Gemma Eyes")
-                    gemma_sys = _build_system_prompt(provider="gemma", one_pass=one_pass, user_gender=eff_gender)
-                    gemma_u = _user_prompt(language, user_gender=eff_gender) + multi_view_suffix
-                    raw = await _call_gemma_space(
-                        system_prompt=gemma_sys,
-                        user_text=gemma_u,
-                        image_b64_jpeg=b64,
-                        max_tokens=500,
-                        timeout=settings.EYES_GEMMA_TIMEOUT_S,
-                        json_schema=EYES_JSON_SCHEMA,
-                        think=think,
-                        model=model or self.model or "garment_vision",
-                    )
-                    used_provider = "gemma"
-                    used_model = model or self.model or "garment_vision"
-                else:
-                    raise RuntimeError(
-                        "Gemini Eyes path requires GEMINI_API_KEY to be set "
-                        "(see /app/backend/.env)."
-                    )
-            else:
-                gemini_model = model or self.model
-                gem = self._get_gemini() if self.api_key else GeminiClient(api_key=settings.GEMINI_API_KEY)
-                t0 = time.perf_counter()
-                ok = False
-                last_err: str | None = None
-                try:
-                    raw = await gem.vision(
-                        system=gemini_sys,
-                        user_parts=[gemini_u] + shrunk_list,
-                        model=gemini_model,
-                        temperature=0.1,
-                        response_mime_type="application/json",
-                    )
-                    ok = True
-                except Exception as exc:  # noqa: BLE001
-                    last_err = repr(exc)
-                    exc_str = str(exc).lower()
-                    is_quota = (
-                        "resource_exhausted" in exc_str
-                        or "429" in exc_str
-                        or "quota" in exc_str
-                        or "spending cap" in exc_str
-                    )
-                    if is_quota and settings.EYES_GEMMA_SPACE_URL:
-                        logger.warning(
-                            "Custom provider hit quota / 429 (%s); falling back to platform Gemma Eyes",
-                            repr(exc)[:200],
-                        )
-                        gemma_sys = _build_system_prompt(provider="gemma", one_pass=one_pass, user_gender=eff_gender)
-                        gemma_u = _user_prompt(language, user_gender=eff_gender) + multi_view_suffix
-                        raw = await _call_gemma_space(
-                            system_prompt=gemma_sys,
-                            user_text=gemma_u,
-                            image_b64_jpeg=b64,
-                            max_tokens=500,
-                            timeout=settings.EYES_GEMMA_TIMEOUT_S,
-                            json_schema=EYES_JSON_SCHEMA,
-                            think=think,
-                            model=model or self.model or "garment_vision",
-                        )
-                        used_provider = "gemma"
-                        used_model = model or self.model or "garment_vision"
-                        used_fallback = True
-                        fallback_reason = repr(exc)[:200]
-                        ok = True
-                    else:
-                        raise
-                finally:
-                    extra: dict[str, Any] = {
-                        "provider": used_provider,
-                        "model": used_model,
-                        "routing_source": routing_source,
-                    }
-                    if used_fallback:
-                        extra["fallback_from"] = "gemini" if used_provider == "gemma" else "gemma"
-                        extra["fallback_reason"] = fallback_reason
-                    provider_activity.record(
-                        "garment-vision",
-                        ok=ok,
-                        latency_ms=int((time.perf_counter() - t0) * 1000),
-                        error=last_err if not ok else None,
-                        extra=extra,
-                    )
-                if not used_fallback:
-                    used_provider = "gemini"
-                    used_model = gemini_model
-
-        # 4) Parse + sanitise. Eyes v3 (Gemma 4) may return a JSON array
-        #    when the crop contains multiple garments; collapse to first.
         parsed = _coerce_single_garment(_extract_json(raw or ""), user_gender=eff_gender, language=language)
         if not parsed.get("title") and parsed.get("name"):
             parsed["title"] = parsed["name"]
@@ -1302,35 +1069,12 @@ class GarmentVisionService:
         elif shrunk_list:
             _enforce_pixel_grounded_colors(parsed, crop_bytes=shrunk_list[0])
 
-        # Google Translate integration: Translate Eyes canonical English attributes to target user language
-        if used_provider in ("gemma", "eyes", "dressapp") and language and language.lower().strip() != "en":
-            try:
-                from app.services.translation_service import translate_garment_attributes
-                parsed = await translate_garment_attributes(parsed, target_lang=language)
-            except Exception as trans_err:
-                logger.warning("Failed to translate Eyes garment attributes to %s: %s", language, trans_err)
-
-        parsed["provider_used"] = used_provider
-        parsed["model_used"] = used_model
-        if used_fallback:
-            is_quota_fb = bool(
-                fallback_reason and any(q in fallback_reason.lower() for q in ("429", "quota", "resource_exhausted", "spending cap"))
-            )
-            parsed["provider_fallback"] = {
-                "from": "gemini" if used_provider == "gemma" else "gemma",
-                "to": used_provider,
-                "reason": fallback_reason,
-                "quota_exhausted": is_quota_fb,
-            }
-            parsed["fallback_from_quota"] = is_quota_fb
+        parsed["provider_used"] = "gemini"
+        parsed["model_used"] = gemini_model
         parsed["raw"] = {"preview": (raw or "")[:500]}
         logger.info(
-            "The Eyes OK provider=%s model=%s routing=%s fallback=%s "
-            "category=%s sub=%s item_type=%s",
-            used_provider,
-            used_model,
-            routing_source,
-            used_fallback,
+            "The Eyes OK provider=gemini model=%s category=%s sub=%s item_type=%s",
+            gemini_model,
             parsed.get("category"),
             parsed.get("sub_category"),
             parsed.get("item_type"),
@@ -2370,9 +2114,6 @@ class GarmentVisionService:
 
         Notes
         -----
-        * Gemma is intentionally not supported here — the Gemma-4
-        * fine-tune is single-image only and the Eyes toggle never
-          routes batches to it. We always go straight to Gemini.
         * Per-image base64 ``_shrink_for_vision`` keeps the
           request payload bounded; with the default ``max_side=1280``
           a 4-crop request lands at <250 KB pre-base64.
@@ -3537,15 +3278,6 @@ class GarmentVisionService:
             try:
                 from app.config import settings as _settings
                 try:
-                    from app.services import eyes_override as _eyes_override
-                    active_provider = (
-                        self.provider if self.provider in ("gemma", "gemini")
-                        else await _eyes_override.get_active_provider()
-                    ).lower()
-                except Exception:
-                    active_provider = (self.provider or "gemini").lower()
-
-                try:
                     from app.services.reconstruction import should_reconstruct
                 except Exception:
                     should_reconstruct = None  # type: ignore[assignment]
@@ -3593,233 +3325,215 @@ class GarmentVisionService:
                         elif photo_fem_cues.get(img_i) and not photo_masc_cues.get(img_i):
                             photo_model_genders[img_i] = "women"
 
-                if active_provider in ("gemma", "dressapp") and settings.EYES_GEMMA_SPACE_URL:
-                    batch_system_prompt = _build_system_prompt(one_pass=False, provider="gemma", user_gender=eff_gender)
-
-                    for slot_idx, image_idx, det, c_bytes, c_mime in standard_slots:
-                        item_mg = photo_model_genders.get(image_idx) or det.get("_photo_model_gender")
-                        vlm_crop_bytes = _prepare_vlm_crop_and_color_stats(c_bytes, det)
-                        shrunk = _shrink_for_vision(vlm_crop_bytes)
-                        b64 = base64.b64encode(shrunk).decode("ascii")
-                        assembled: dict[str, Any] = {}
-                        import uuid
-                        request_id = str(uuid.uuid4())
-                        gemma_failed = False
-                        try:
-                            async for grp_name, grp_fields, partial in call_gemma_space_stream_attributes(
-                                image_b64_jpeg=b64,
-                                language=language,
-                                segformer_label=det.get("label"),
-                                segformer_category=det.get("category"),
-                                request_id=request_id,
-                                id_slot=slot_idx,
+                # ── Gemini batched path (single system prompt for whole batch) ──
+                if len(standard_slots) == 1:
+                    slot_idx, image_idx, det, c_bytes, c_mime = standard_slots[0]
+                    item_mg = det.get("_photo_model_gender")
+                    raw_for_vision = _prepare_vlm_crop_and_color_stats(c_bytes, det)
+                    try:
+                        analysis = await self.analyze(
+                            raw_for_vision, language=language, think=False, user_gender=item_mg or eff_gender
+                        )
+                        if isinstance(analysis, dict):
+                            _enforce_segformer_category(
+                                analysis,
+                                segformer_kind=det.get("kind") or det.get("category"),
+                                label=det.get("label"),
                                 is_single_item=det.get("is_single_item", False),
-                                user_gender=item_mg or eff_gender,
-                                model_gender=item_mg,
-                                system_prompt=batch_system_prompt,
-                                dominant_color_hint=det.get("_dominant_color_hint"),
-                            ):
-                                if "fabric_materials" in partial:
-                                    from .validation import sanitize_fabric_materials
-                                    partial["fabric_materials"] = sanitize_fabric_materials(
-                                        partial["fabric_materials"],
-                                        category=assembled.get("category") or det.get("category"),
-                                        sub_category=assembled.get("sub_category") or det.get("label"),
-                                        item_type=assembled.get("item_type"),
-                                        full_text=f"{assembled.get('name', '')} {assembled.get('title', '')} {det.get('label', '')}",
-                                    )
-                                _enforce_pixel_grounded_colors(partial, det, c_bytes)
-                                assembled.update(partial)
-                                if partial:
-                                    await frame_queue.put({
-                                        "type": "field",
-                                        "index": slot_idx,
-                                        "image_index": image_idx,
-                                        "group": grp_name,
-                                        "fields": partial,
-                                    })
-                        except Exception as gemma_exc:
-                            logger.warning(
-                                "Gemma stream attributes failed for slot %d: %s; falling back to Gemini",
-                                slot_idx, repr(gemma_exc)[:160],
+                                language=language,
                             )
-                            gemma_failed = True
+                            _enforce_pixel_grounded_colors(analysis, det, c_bytes)
+                            if not analysis.get("title") and analysis.get("name"):
+                                analysis["title"] = analysis["name"]
+                            if not analysis.get("title") and (det.get("label") or det.get("kind")):
+                                analysis["title"] = (det.get("label") or det.get("kind")).capitalize()
+                            if not analysis.get("item_type") and not analysis.get("sub_category"):
+                                fallback_type = (det.get("label") or det.get("kind") or "garment").lower()
+                                analysis["item_type"] = fallback_type
+                                analysis["sub_category"] = fallback_type.capitalize()
+                            llm_mg = resolve_garment_gender(analysis.get("model_gender"))
+                            llm_g = resolve_garment_gender(analysis.get("gender"))
+                            item_display_name = analysis.get("title") or analysis.get("name")
+                            full_txt = f"{item_display_name or ''} {analysis.get('caption', '')}"
+                            is_masc = is_distinctly_masculine_garment(
+                                analysis.get("category"), analysis.get("sub_category"), analysis.get("item_type"),
+                                name=item_display_name, full_text=full_txt,
+                            )
+                            is_fem = is_distinctly_feminine_garment(
+                                analysis.get("category"), analysis.get("sub_category"), analysis.get("item_type"),
+                                name=item_display_name, full_text=full_txt,
+                                pattern=analysis.get("pattern"),
+                            )
+                            if llm_mg in ("men", "women"):
+                                item_mg = llm_mg
+                                photo_model_genders[image_idx] = llm_mg
+                            elif is_masc or (llm_g == "men" and not is_fem):
+                                item_mg = "men"
+                                photo_model_genders[image_idx] = "men"
+                            elif is_fem or (llm_g == "women" and not is_masc):
+                                item_mg = "women"
+                                photo_model_genders[image_idx] = "women"
+                            elif photo_model_genders.get(image_idx):
+                                item_mg = photo_model_genders[image_idx]
 
-                        if gemma_failed or not assembled or len(assembled) < 2:
-                            try:
-                                gem_analysis = await self.analyze(
-                                    vlm_crop_bytes, language=language, think=False, provider="gemini", user_gender=item_mg or eff_gender,
-                                )
-                                if isinstance(gem_analysis, dict) and gem_analysis:
-                                    assembled = gem_analysis
-                            except Exception as gem_exc:
-                                logger.error("Gemini fallback also failed for slot %d: %s", slot_idx, gem_exc)
+                            if item_mg in ("men", "women"):
+                                analysis["gender"] = item_mg
+                                analysis["model_gender"] = item_mg
+                            analysis = _coerce_single_garment(analysis, user_gender=eff_gender, model_gender=item_mg, language=language)
+                            analysis = _coerce_enums(analysis, user_gender=eff_gender, model_gender=item_mg)
+                            _enforce_pixel_grounded_colors(analysis, det, c_bytes)
+                            if item_mg in ("men", "women"):
+                                analysis["gender"] = item_mg
+                    except Exception as exc:
+                        err_str = str(exc)
+                        if (
+                            "API_KEY_SERVICE_BLOCKED" in err_str
+                            or "PERMISSION_DENIED" in err_str
+                            or "API_KEY_INVALID" in err_str
+                        ):
+                            raise
+                        analysis = {
+                            "category": _map_detection_category(det.get("category") or det.get("kind")),
+                            "sub_category": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
+                            "item_type": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
+                            "title": (det.get("label") or det.get("kind") or "Garment").capitalize(),
+                            "caption": "Garment detected from photo upload.",
+                            "gender": item_mg or eff_gender or "unisex",
+                        }
 
-                        if not assembled.get("category"):
-                            assembled["category"] = _map_detection_category(det.get("category") or det.get("kind"))
-                        if not assembled.get("sub_category") and not assembled.get("item_type"):
-                            fallback_type = (det.get("label") or det.get("kind") or "garment").lower()
-                            assembled["item_type"] = fallback_type
-                            assembled["sub_category"] = fallback_type.capitalize()
-                        if not assembled.get("title") and (det.get("label") or det.get("kind")):
-                            assembled["title"] = (det.get("label") or det.get("kind")).capitalize()
+                    needs_reconstruction = False
+                    reasons: list[str] = []
+                    if should_reconstruct is not None:
+                        try:
+                            needs, raw_reasons = should_reconstruct(
+                                analysis, det.get("bbox")
+                            )
+                            if needs and _settings.DEFER_RECONSTRUCTION_ON_ANALYZE:
+                                needs_reconstruction = True
+                                reasons = list(raw_reasons)
+                        except Exception as exc:  # noqa: BLE001
+                            logger.warning(
+                                "reconstruction gate failed slot=%d: %s",
+                                slot_idx, repr(exc)[:160],
+                            )
 
-                        llm_mg = resolve_garment_gender(assembled.get("model_gender"))
-                        llm_g = resolve_garment_gender(assembled.get("gender"))
-                        item_display_name = assembled.get("title") or assembled.get("name")
-                        full_txt = f"{item_display_name or ''} {assembled.get('caption', '')}"
-                        is_masc = is_distinctly_masculine_garment(
-                            assembled.get("category"), assembled.get("sub_category"), assembled.get("item_type"),
-                            name=item_display_name, full_text=full_txt,
-                        )
-                        is_fem = is_distinctly_feminine_garment(
-                            assembled.get("category"), assembled.get("sub_category"), assembled.get("item_type"),
-                            name=item_display_name, full_text=full_txt,
-                            pattern=assembled.get("pattern"),
-                        )
-                        if llm_mg in ("men", "women"):
-                            model_g = llm_mg
-                            photo_model_genders[image_idx] = llm_mg
-                        elif is_masc or (llm_g == "men" and not is_fem):
-                            model_g = "men"
-                            photo_model_genders[image_idx] = "men"
-                        elif is_fem or (llm_g == "women" and not is_masc):
-                            model_g = "women"
-                            photo_model_genders[image_idx] = "women"
-                        elif photo_model_genders.get(image_idx):
-                            model_g = photo_model_genders[image_idx]
+                    if is_cluster_or_rack_analysis(analysis):
+                        if not can_use_cluster:
+                            logger.info("analyze_outfits_stream: blocking cluster/rack upload for free user at slot %d (%s)", slot_idx, analysis.get("title"))
+                            await frame_queue.put({
+                                "type": "mass_restricted",
+                                "image_index": image_idx,
+                                "code": "mass_pipeline_tier_restricted",
+                                "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
+                                "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
+                                "available_credits": avail_recon_credits,
+                                "message": (
+                                    f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
+                                    f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
+                                    f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
+                                ),
+                            })
+                            return
                         else:
-                            model_g = item_mg
-
-                        if model_g in ("men", "women"):
-                            assembled["model_gender"] = model_g
-                            assembled["gender"] = model_g
-                            photo_model_genders[image_idx] = model_g
-
-                        assembled.setdefault("condition", "used")
-                        assembled.setdefault("quality_tier", "good")
-                        assembled.setdefault("price_tier", "mid")
-                        assembled.setdefault("fit_style", "regular")
-                        from .validation import sanitize_fabric_materials
-                        assembled["fabric_materials"] = sanitize_fabric_materials(
-                            assembled.get("fabric_materials"),
-                            category=assembled.get("category") or det.get("category"),
-                            sub_category=assembled.get("sub_category") or det.get("label"),
-                            item_type=assembled.get("item_type"),
-                            full_text=f"{assembled.get('name', '')} {assembled.get('title', '')} {assembled.get('caption', '')} {det.get('label', '')}",
-                        )
-                        if not assembled.get("care_instructions"):
-                            assembled["care_instructions"] = ["Machine wash cold", "Line dry"]
-
-                        analysis = _coerce_single_garment(assembled, user_gender=eff_gender, model_gender=model_g, language=language)
-                        if not analysis.get("title") and analysis.get("name"):
-                            analysis["title"] = analysis["name"]
-                        if not analysis.get("title"):
-                            analysis["title"] = "Unnamed garment"
-                        analysis = _coerce_enums(analysis, user_gender=eff_gender, model_gender=model_g)
-                        if model_g in ("men", "women"):
-                            analysis["gender"] = model_g
-                        _enforce_segformer_category(
-                            analysis,
-                            segformer_kind=det.get("kind") or det.get("category"),
-                            label=det.get("label"),
-                            is_single_item=det.get("is_single_item", False),
-                            language=language,
-                        )
-                        _enforce_pixel_grounded_colors(analysis, det, c_bytes)
-                        analysis["provider_used"] = assembled.get("provider_used", "gemma")
-                        analysis["model_used"] = assembled.get("model_used", "gemma-4-e2b-q4_k_m")
-
-                        if is_cluster_or_rack_analysis(analysis):
-                            if not can_use_cluster:
-                                logger.info("analyze_outfits_stream: blocking cluster/rack upload for free user at slot %d (%s)", slot_idx, analysis.get("title"))
-                                await frame_queue.put({
-                                    "type": "mass_restricted",
-                                    "image_index": image_idx,
-                                    "code": "mass_pipeline_tier_restricted",
-                                    "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
-                                    "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
-                                    "available_credits": avail_recon_credits,
-                                    "message": (
-                                        f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
-                                        f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
-                                        f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
-                                    ),
-                                })
-                                continue
-                            else:
-                                logger.info("analyze_outfits_stream: skipping clothes rack fixture at slot %d (%s)", slot_idx, analysis.get("title"))
-                                await frame_queue.put({
-                                    "type": "item_skip",
-                                    "index": slot_idx,
-                                    "image_index": image_idx,
-                                    "reason": "non_clothing",
-                                })
-                                continue
-
-                        if _is_unidentifiable(analysis):
-                            logger.info("analyze_outfits_stream: skipping unidentifiable/non-clothing item at slot %d (%s)", slot_idx, analysis.get("title"))
+                            logger.info("analyze_outfits_stream: skipping clothes rack fixture at slot %d (%s)", slot_idx, analysis.get("title"))
                             await frame_queue.put({
                                 "type": "item_skip",
                                 "index": slot_idx,
                                 "image_index": image_idx,
                                 "reason": "non_clothing",
                             })
-                            continue
+                            return
 
-                        needs_reconstruction = False
-                        reasons: list[str] = []
-                        if should_reconstruct is not None:
-                            try:
-                                needs, raw_reasons = should_reconstruct(analysis, det.get("bbox"))
-                                if needs and _settings.DEFER_RECONSTRUCTION_ON_ANALYZE:
-                                    needs_reconstruction = True
-                                    reasons = list(raw_reasons)
-                            except Exception:
-                                pass
-
+                    if _is_unidentifiable(analysis):
+                        logger.info("analyze_outfits_stream: skipping unidentifiable/non-clothing item at slot %d (%s)", slot_idx, analysis.get("title"))
                         await frame_queue.put({
-                            "type": "field",
+                            "type": "item_skip",
                             "index": slot_idx,
                             "image_index": image_idx,
-                            "group": "category",
-                            "fields": {
-                                "category": analysis.get("category"),
-                                "sub_category": analysis.get("sub_category"),
-                                "item_type": analysis.get("item_type"),
-                                "title": analysis.get("title"),
-                            },
+                            "reason": "non_clothing",
                         })
+                        return
 
-                        crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
-                            slot_idx, c_bytes, c_mime,
-                        )
+                    crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
+                        slot_idx, c_bytes, c_mime,
+                    )
 
-                        await frame_queue.put({
-                            "type": "item",
-                            "index": slot_idx,
-                            "image_index": image_idx,
-                            "analysis": analysis,
-                            "crop_base64": crop_b64,
-                            "crop_mime": crop_mime,
-                            "matted": is_matted,
-                            "defer_matte": defer_matte,
-                            "label": analysis.get("sub_category") or analysis.get("item_type"),
-                            "needs_reconstruction": needs_reconstruction,
-                            "reconstruction_reasons": reasons,
-                        })
+                    await frame_queue.put({
+                        "type": "item",
+                        "index": slot_idx,
+                        "image_index": image_idx,
+                        "analysis": analysis,
+                        "crop_base64": crop_b64,
+                        "crop_mime": crop_mime,
+                        "matted": is_matted,
+                        "defer_matte": defer_matte,
+                        "label": analysis.get("sub_category") or analysis.get("item_type"),
+                        "needs_reconstruction": needs_reconstruction,
+                        "reconstruction_reasons": reasons,
+                    })
 
                 else:
-                    # ── Gemini batched path (single system prompt for whole batch) ──
-                    if len(standard_slots) == 1:
-                        slot_idx, image_idx, det, c_bytes, c_mime = standard_slots[0]
-                        item_mg = det.get("_photo_model_gender")
-                        raw_for_vision = _prepare_vlm_crop_and_color_stats(c_bytes, det)
+                    CHUNK_SIZE = max(30, len(standard_slots))
+                    for chunk_start in range(0, len(standard_slots), CHUNK_SIZE):
+                        chunk_crops = standard_slots[chunk_start : chunk_start + CHUNK_SIZE]
+                        chunk_bytes = [_prepare_vlm_crop_and_color_stats(c[3], c[2]) for c in chunk_crops]
+                        chunk_hints = [
+                            None if c[2].get("is_single_item") else (c[2].get("kind") or c[2].get("category") or c[2].get("label"))
+                            for c in chunk_crops
+                        ]
+                        photo_ids = {c[1] for c in chunk_crops}
+                        chunk_mgs = {photo_model_genders.get(c[1]) or c[2].get("_photo_model_gender") for c in chunk_crops if (photo_model_genders.get(c[1]) or c[2].get("_photo_model_gender"))}
+                        if len(photo_ids) == 1 and len(chunk_mgs) == 1:
+                            chunk_mg = next(iter(chunk_mgs))
+                        else:
+                            chunk_mg = None
+
+                        chunk_emitted: set[int] = set()
                         try:
-                            analysis = await self.analyze(
-                                raw_for_vision, language=language, think=False, user_gender=item_mg or eff_gender
+                            logger.info(
+                                "analyze_outfits_stream: running unified batch Gemini stream for %d crops (chunk [%d..%d]) with 1 system prompt, chunk_mg=%s",
+                                len(chunk_crops), chunk_start, chunk_start + len(chunk_crops), chunk_mg,
                             )
-                            if isinstance(analysis, dict):
+                            batch_kwargs: dict[str, Any] = {
+                                "language": language,
+                                "kind_hints": chunk_hints,
+                                "user_gender": eff_gender,
+                                "islamic_outfit_hint": _has_draped_headwear_dress_outfit(
+                                    [c[2] for c in chunk_crops if isinstance(c[2], dict)]
+                                ),
+                            }
+                            if chunk_mg is not None:
+                                batch_kwargs["model_gender"] = chunk_mg
+                            async for local_idx, analysis in self.analyze_batch_stream(
+                                chunk_bytes,
+                                **batch_kwargs,
+                            ):
+                                if local_idx < 0 or local_idx >= len(chunk_crops):
+                                    continue
+                                slot_idx, image_idx, det, c_bytes, c_mime = chunk_crops[local_idx]
+                                chunk_emitted.add(local_idx)
+                                item_mg = photo_model_genders.get(image_idx) or det.get("_photo_model_gender") or chunk_mg
+
+                                if not analysis or not isinstance(analysis, dict) or not (
+                                    analysis.get("category") or analysis.get("sub_category") or analysis.get("item_type")
+                                ):
+                                    try:
+                                        raw_fb = _prepare_vlm_crop_and_color_stats(c_bytes, det)
+                                        fb = await self.analyze(
+                                            raw_fb, language=language, think=False, user_gender=item_mg or eff_gender
+                                        )
+                                        if isinstance(fb, dict) and fb:
+                                            analysis = fb
+                                    except Exception:
+                                        analysis = {
+                                            "category": _map_detection_category(det.get("category") or det.get("kind")),
+                                            "sub_category": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
+                                            "item_type": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
+                                            "title": (det.get("label") or det.get("kind") or "Garment").capitalize(),
+                                            "caption": "Garment detected from photo upload.",
+                                            "gender": item_mg or eff_gender or "unisex",
+                                        }
+
                                 _enforce_segformer_category(
                                     analysis,
                                     segformer_kind=det.get("kind") or det.get("category"),
@@ -3836,6 +3550,7 @@ class GarmentVisionService:
                                     fallback_type = (det.get("label") or det.get("kind") or "garment").lower()
                                     analysis["item_type"] = fallback_type
                                     analysis["sub_category"] = fallback_type.capitalize()
+
                                 llm_mg = resolve_garment_gender(analysis.get("model_gender"))
                                 llm_g = resolve_garment_gender(analysis.get("gender"))
                                 item_display_name = analysis.get("title") or analysis.get("name")
@@ -3866,259 +3581,146 @@ class GarmentVisionService:
                                     analysis["model_gender"] = item_mg
                                 analysis = _coerce_single_garment(analysis, user_gender=eff_gender, model_gender=item_mg, language=language)
                                 analysis = _coerce_enums(analysis, user_gender=eff_gender, model_gender=item_mg)
-                                _enforce_pixel_grounded_colors(analysis, det, c_bytes)
                                 if item_mg in ("men", "women"):
                                     analysis["gender"] = item_mg
-                        except Exception as exc:
-                            err_str = str(exc)
-                            is_quota = (
-                                "RESOURCE_EXHAUSTED" in err_str
-                                or "429" in err_str
-                                or "quota" in err_str.lower()
-                                or "spending cap" in err_str.lower()
-                            )
-                            analysis = None
-                            if is_quota and settings.EYES_GEMMA_SPACE_URL:
-                                logger.warning(
-                                    "Stream crop analysis hit quota on slot %d (%s); falling back to Gemma Eyes",
-                                    slot_idx, repr(exc)[:160],
-                                )
-                                try:
-                                    analysis = await self.analyze(
-                                        raw_for_vision, language=language, think=False, provider="gemma", user_gender=item_mg or eff_gender
-                                    )
-                                    if isinstance(analysis, dict):
-                                        _enforce_pixel_grounded_colors(analysis, det, c_bytes)
-                                except Exception as fallback_exc:
-                                    logger.error("Gemma fallback also failed for slot %d: %s", slot_idx, fallback_exc)
-                            if not analysis:
-                                if (
-                                    "API_KEY_SERVICE_BLOCKED" in err_str
-                                    or "PERMISSION_DENIED" in err_str
-                                    or "API_KEY_INVALID" in err_str
-                                ):
-                                    raise
-                                analysis = {
-                                    "category": _map_detection_category(det.get("category") or det.get("kind")),
-                                    "sub_category": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
-                                    "item_type": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
-                                    "title": (det.get("label") or det.get("kind") or "Garment").capitalize(),
-                                    "caption": "Garment detected from photo upload.",
-                                    "gender": item_mg or eff_gender or "unisex",
-                                }
 
-                        needs_reconstruction = False
-                        reasons: list[str] = []
-                        if should_reconstruct is not None:
-                            try:
-                                needs, raw_reasons = should_reconstruct(
-                                    analysis, det.get("bbox")
-                                )
-                                if needs and _settings.DEFER_RECONSTRUCTION_ON_ANALYZE:
-                                    needs_reconstruction = True
-                                    reasons = list(raw_reasons)
-                            except Exception as exc:  # noqa: BLE001
-                                logger.warning(
-                                    "reconstruction gate failed slot=%d: %s",
-                                    slot_idx, repr(exc)[:160],
+                                if is_cluster_or_rack_analysis(analysis):
+                                    if not can_use_cluster:
+                                        logger.info("analyze_outfits_stream: blocking cluster/rack upload for free user at slot %d (%s)", slot_idx, analysis.get("title"))
+                                        await frame_queue.put({
+                                            "type": "mass_restricted",
+                                            "image_index": image_idx,
+                                            "code": "mass_pipeline_tier_restricted",
+                                            "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
+                                            "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
+                                            "available_credits": avail_recon_credits,
+                                            "message": (
+                                                f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
+                                                f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
+                                                f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
+                                            ),
+                                        })
+                                        continue
+                                    else:
+                                        logger.info("analyze_outfits_stream: skipping clothes rack fixture at slot %d (%s)", slot_idx, analysis.get("title"))
+                                        await frame_queue.put({
+                                            "type": "item_skip",
+                                            "index": slot_idx,
+                                            "image_index": image_idx,
+                                            "reason": "non_clothing",
+                                        })
+                                        continue
+
+                                if _is_unidentifiable(analysis):
+                                    logger.info("analyze_outfits_stream: skipping unidentifiable/non-clothing item at slot %d (%s)", slot_idx, analysis.get("title"))
+                                    await frame_queue.put({
+                                        "type": "item_skip",
+                                        "index": slot_idx,
+                                        "image_index": image_idx,
+                                        "reason": "non_clothing",
+                                    })
+                                    continue
+
+                                needs_reconstruction = False
+                                reasons: list[str] = []
+                                if should_reconstruct is not None:
+                                    try:
+                                        needs, raw_reasons = should_reconstruct(
+                                            analysis, det.get("bbox")
+                                        )
+                                        if needs and _settings.DEFER_RECONSTRUCTION_ON_ANALYZE:
+                                            needs_reconstruction = True
+                                            reasons = list(raw_reasons)
+                                    except Exception as exc:  # noqa: BLE001
+                                        logger.warning(
+                                            "reconstruction gate failed slot=%d: %s",
+                                            slot_idx, repr(exc)[:160],
+                                        )
+
+                                crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
+                                    slot_idx, c_bytes, c_mime,
                                 )
 
-                        if is_cluster_or_rack_analysis(analysis):
-                            if not can_use_cluster:
-                                logger.info("analyze_outfits_stream: blocking cluster/rack upload for free user at slot %d (%s)", slot_idx, analysis.get("title"))
                                 await frame_queue.put({
-                                    "type": "mass_restricted",
-                                    "image_index": image_idx,
-                                    "code": "mass_pipeline_tier_restricted",
-                                    "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
-                                    "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
-                                    "available_credits": avail_recon_credits,
-                                    "message": (
-                                        f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
-                                        f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
-                                        f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
-                                    ),
-                                })
-                                return
-                            else:
-                                logger.info("analyze_outfits_stream: skipping clothes rack fixture at slot %d (%s)", slot_idx, analysis.get("title"))
-                                await frame_queue.put({
-                                    "type": "item_skip",
+                                    "type": "item",
                                     "index": slot_idx,
                                     "image_index": image_idx,
-                                    "reason": "non_clothing",
+                                    "analysis": analysis,
+                                    "crop_base64": crop_b64,
+                                    "crop_mime": crop_mime,
+                                    "matted": is_matted,
+                                    "defer_matte": defer_matte,
+                                    "label": analysis.get("sub_category") or analysis.get("item_type"),
+                                    "needs_reconstruction": needs_reconstruction,
+                                    "reconstruction_reasons": reasons,
                                 })
-                                return
 
-                        if _is_unidentifiable(analysis):
-                            logger.info("analyze_outfits_stream: skipping unidentifiable/non-clothing item at slot %d (%s)", slot_idx, analysis.get("title"))
-                            await frame_queue.put({
-                                "type": "item_skip",
-                                "index": slot_idx,
-                                "image_index": image_idx,
-                                "reason": "non_clothing",
-                            })
-                            return
+                        except Exception as batch_exc:
+                            logger.warning(
+                                "analyze_outfits_stream: batch stream failed for chunk [%d..%d]: %s — falling back to per-crop",
+                                chunk_start, chunk_start + len(chunk_crops), repr(batch_exc)[:200],
+                            )
+                            for local_i, (slot_idx, image_idx, det, c_bytes, c_mime) in enumerate(chunk_crops):
+                                if local_i in chunk_emitted:
+                                    continue
+                                item_mg = photo_model_genders.get(image_idx) or det.get("_photo_model_gender")
+                                raw_fb = c_bytes
+                                try:
+                                    fallback_analysis = await self.analyze(
+                                        raw_fb, language=language, think=False, user_gender=item_mg or eff_gender
+                                    )
+                                except Exception:
+                                    fallback_analysis = {
+                                        "category": _map_detection_category(det.get("category") or det.get("kind")),
+                                        "sub_category": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
+                                        "item_type": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
+                                        "title": (det.get("label") or det.get("kind") or "Garment").capitalize(),
+                                        "caption": "Garment detected from photo upload.",
+                                        "gender": item_mg or eff_gender or "unisex",
+                                    }
 
-                        crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
-                            slot_idx, c_bytes, c_mime,
-                        )
-
-                        await frame_queue.put({
-                            "type": "item",
-                            "index": slot_idx,
-                            "image_index": image_idx,
-                            "analysis": analysis,
-                            "crop_base64": crop_b64,
-                            "crop_mime": crop_mime,
-                            "matted": is_matted,
-                            "defer_matte": defer_matte,
-                            "label": analysis.get("sub_category") or analysis.get("item_type"),
-                            "needs_reconstruction": needs_reconstruction,
-                            "reconstruction_reasons": reasons,
-                        })
-
-                    else:
-                        CHUNK_SIZE = max(30, len(standard_slots))
-                        for chunk_start in range(0, len(standard_slots), CHUNK_SIZE):
-                            chunk_crops = standard_slots[chunk_start : chunk_start + CHUNK_SIZE]
-                            chunk_bytes = [_prepare_vlm_crop_and_color_stats(c[3], c[2]) for c in chunk_crops]
-                            chunk_hints = [
-                                None if c[2].get("is_single_item") else (c[2].get("kind") or c[2].get("category") or c[2].get("label"))
-                                for c in chunk_crops
-                            ]
-                            photo_ids = {c[1] for c in chunk_crops}
-                            chunk_mgs = {photo_model_genders.get(c[1]) or c[2].get("_photo_model_gender") for c in chunk_crops if (photo_model_genders.get(c[1]) or c[2].get("_photo_model_gender"))}
-                            if len(photo_ids) == 1 and len(chunk_mgs) == 1:
-                                chunk_mg = next(iter(chunk_mgs))
-                            else:
-                                chunk_mg = None
-
-                            chunk_emitted: set[int] = set()
-                            try:
-                                logger.info(
-                                    "analyze_outfits_stream: running unified batch Gemini stream for %d crops (chunk [%d..%d]) with 1 system prompt, chunk_mg=%s",
-                                    len(chunk_crops), chunk_start, chunk_start + len(chunk_crops), chunk_mg,
+                                _enforce_segformer_category(
+                                    fallback_analysis,
+                                    segformer_kind=det.get("kind") or det.get("category"),
+                                    label=det.get("label"),
+                                    is_single_item=det.get("is_single_item", False),
+                                    language=language,
                                 )
-                                batch_kwargs: dict[str, Any] = {
-                                    "language": language,
-                                    "kind_hints": chunk_hints,
-                                    "user_gender": eff_gender,
-                                    "islamic_outfit_hint": _has_draped_headwear_dress_outfit(
-                                        [c[2] for c in chunk_crops if isinstance(c[2], dict)]
-                                    ),
-                                }
-                                if chunk_mg is not None:
-                                    batch_kwargs["model_gender"] = chunk_mg
-                                async for local_idx, analysis in self.analyze_batch_stream(
-                                    chunk_bytes,
-                                    **batch_kwargs,
-                                ):
-                                    if local_idx < 0 or local_idx >= len(chunk_crops):
+                                if not fallback_analysis.get("title") and fallback_analysis.get("name"):
+                                    fallback_analysis["title"] = fallback_analysis["name"]
+                                if not fallback_analysis.get("title") and (det.get("label") or det.get("kind")):
+                                    fallback_analysis["title"] = (det.get("label") or det.get("kind")).capitalize()
+                                if not fallback_analysis.get("item_type") and not fallback_analysis.get("sub_category"):
+                                    fallback_type = (det.get("label") or det.get("kind") or "garment").lower()
+                                    fallback_analysis["item_type"] = fallback_type
+                                    fallback_analysis["sub_category"] = fallback_type.capitalize()
+
+                                if item_mg in ("men", "women"):
+                                    fallback_analysis["gender"] = item_mg
+                                fallback_analysis = _coerce_single_garment(fallback_analysis, user_gender=eff_gender, model_gender=item_mg, language=language)
+                                fallback_analysis = _coerce_enums(fallback_analysis, user_gender=eff_gender, model_gender=item_mg)
+                                if item_mg in ("men", "women"):
+                                    fallback_analysis["gender"] = item_mg
+
+                                if is_cluster_or_rack_analysis(fallback_analysis):
+                                    if not can_use_cluster:
+                                        logger.info("analyze_outfits_stream: blocking cluster/rack upload for free user at slot %d (%s)", slot_idx, fallback_analysis.get("title"))
+                                        await frame_queue.put({
+                                            "type": "mass_restricted",
+                                            "image_index": image_idx,
+                                            "code": "mass_pipeline_tier_restricted",
+                                            "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
+                                            "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
+                                            "available_credits": avail_recon_credits,
+                                            "message": (
+                                                f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
+                                                f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
+                                                f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
+                                            ),
+                                        })
                                         continue
-                                    slot_idx, image_idx, det, c_bytes, c_mime = chunk_crops[local_idx]
-                                    chunk_emitted.add(local_idx)
-                                    item_mg = photo_model_genders.get(image_idx) or det.get("_photo_model_gender") or chunk_mg
-
-                                    if not analysis or not isinstance(analysis, dict) or not (
-                                        analysis.get("category") or analysis.get("sub_category") or analysis.get("item_type")
-                                    ):
-                                        try:
-                                            raw_fb = _prepare_vlm_crop_and_color_stats(c_bytes, det)
-                                            fb = await self.analyze(
-                                                raw_fb, language=language, think=False, user_gender=item_mg or eff_gender
-                                            )
-                                            if isinstance(fb, dict) and fb:
-                                                analysis = fb
-                                        except Exception:
-                                            analysis = {
-                                                "category": _map_detection_category(det.get("category") or det.get("kind")),
-                                                "sub_category": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
-                                                "item_type": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
-                                                "title": (det.get("label") or det.get("kind") or "Garment").capitalize(),
-                                                "caption": "Garment detected from photo upload.",
-                                                "gender": item_mg or eff_gender or "unisex",
-                                            }
-
-                                    _enforce_segformer_category(
-                                        analysis,
-                                        segformer_kind=det.get("kind") or det.get("category"),
-                                        label=det.get("label"),
-                                        is_single_item=det.get("is_single_item", False),
-                                        language=language,
-                                    )
-                                    _enforce_pixel_grounded_colors(analysis, det, c_bytes)
-                                    if not analysis.get("title") and analysis.get("name"):
-                                        analysis["title"] = analysis["name"]
-                                    if not analysis.get("title") and (det.get("label") or det.get("kind")):
-                                        analysis["title"] = (det.get("label") or det.get("kind")).capitalize()
-                                    if not analysis.get("item_type") and not analysis.get("sub_category"):
-                                        fallback_type = (det.get("label") or det.get("kind") or "garment").lower()
-                                        analysis["item_type"] = fallback_type
-                                        analysis["sub_category"] = fallback_type.capitalize()
-
-                                    llm_mg = resolve_garment_gender(analysis.get("model_gender"))
-                                    llm_g = resolve_garment_gender(analysis.get("gender"))
-                                    item_display_name = analysis.get("title") or analysis.get("name")
-                                    full_txt = f"{item_display_name or ''} {analysis.get('caption', '')}"
-                                    is_masc = is_distinctly_masculine_garment(
-                                        analysis.get("category"), analysis.get("sub_category"), analysis.get("item_type"),
-                                        name=item_display_name, full_text=full_txt,
-                                    )
-                                    is_fem = is_distinctly_feminine_garment(
-                                        analysis.get("category"), analysis.get("sub_category"), analysis.get("item_type"),
-                                        name=item_display_name, full_text=full_txt,
-                                        pattern=analysis.get("pattern"),
-                                    )
-                                    if llm_mg in ("men", "women"):
-                                        item_mg = llm_mg
-                                        photo_model_genders[image_idx] = llm_mg
-                                    elif is_masc or (llm_g == "men" and not is_fem):
-                                        item_mg = "men"
-                                        photo_model_genders[image_idx] = "men"
-                                    elif is_fem or (llm_g == "women" and not is_masc):
-                                        item_mg = "women"
-                                        photo_model_genders[image_idx] = "women"
-                                    elif photo_model_genders.get(image_idx):
-                                        item_mg = photo_model_genders[image_idx]
-
-                                    if item_mg in ("men", "women"):
-                                        analysis["gender"] = item_mg
-                                        analysis["model_gender"] = item_mg
-                                    analysis = _coerce_single_garment(analysis, user_gender=eff_gender, model_gender=item_mg, language=language)
-                                    analysis = _coerce_enums(analysis, user_gender=eff_gender, model_gender=item_mg)
-                                    if item_mg in ("men", "women"):
-                                        analysis["gender"] = item_mg
-
-                                    if is_cluster_or_rack_analysis(analysis):
-                                        if not can_use_cluster:
-                                            logger.info("analyze_outfits_stream: blocking cluster/rack upload for free user at slot %d (%s)", slot_idx, analysis.get("title"))
-                                            await frame_queue.put({
-                                                "type": "mass_restricted",
-                                                "image_index": image_idx,
-                                                "code": "mass_pipeline_tier_restricted",
-                                                "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
-                                                "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
-                                                "available_credits": avail_recon_credits,
-                                                "message": (
-                                                    f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
-                                                    f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
-                                                    f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
-                                                ),
-                                            })
-                                            continue
-                                        else:
-                                            logger.info("analyze_outfits_stream: skipping clothes rack fixture at slot %d (%s)", slot_idx, analysis.get("title"))
-                                            await frame_queue.put({
-                                                "type": "item_skip",
-                                                "index": slot_idx,
-                                                "image_index": image_idx,
-                                                "reason": "non_clothing",
-                                            })
-                                            continue
-
-                                    if _is_unidentifiable(analysis):
-                                        logger.info("analyze_outfits_stream: skipping unidentifiable/non-clothing item at slot %d (%s)", slot_idx, analysis.get("title"))
+                                    else:
+                                        logger.info("analyze_outfits_stream: skipping clothes rack fixture at slot %d (%s)", slot_idx, fallback_analysis.get("title"))
                                         await frame_queue.put({
                                             "type": "item_skip",
                                             "index": slot_idx,
@@ -4127,157 +3729,33 @@ class GarmentVisionService:
                                         })
                                         continue
 
-                                    needs_reconstruction = False
-                                    reasons: list[str] = []
-                                    if should_reconstruct is not None:
-                                        try:
-                                            needs, raw_reasons = should_reconstruct(
-                                                analysis, det.get("bbox")
-                                            )
-                                            if needs and _settings.DEFER_RECONSTRUCTION_ON_ANALYZE:
-                                                needs_reconstruction = True
-                                                reasons = list(raw_reasons)
-                                        except Exception as exc:  # noqa: BLE001
-                                            logger.warning(
-                                                "reconstruction gate failed slot=%d: %s",
-                                                slot_idx, repr(exc)[:160],
-                                            )
-
-                                    crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
-                                        slot_idx, c_bytes, c_mime,
-                                    )
-
+                                if _is_unidentifiable(fallback_analysis):
+                                    logger.info("analyze_outfits_stream: skipping unidentifiable/non-clothing item at slot %d (%s)", slot_idx, fallback_analysis.get("title"))
                                     await frame_queue.put({
-                                        "type": "item",
+                                        "type": "item_skip",
                                         "index": slot_idx,
                                         "image_index": image_idx,
-                                        "analysis": analysis,
-                                        "crop_base64": crop_b64,
-                                        "crop_mime": crop_mime,
-                                        "matted": is_matted,
-                                        "defer_matte": defer_matte,
-                                        "label": analysis.get("sub_category") or analysis.get("item_type"),
-                                        "needs_reconstruction": needs_reconstruction,
-                                        "reconstruction_reasons": reasons,
+                                        "reason": "non_clothing",
                                     })
+                                    continue
 
-                            except Exception as batch_exc:
-                                logger.warning(
-                                    "analyze_outfits_stream: batch stream failed for chunk [%d..%d]: %s — falling back to per-crop",
-                                    chunk_start, chunk_start + len(chunk_crops), repr(batch_exc)[:200],
+                                crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
+                                    slot_idx, c_bytes, c_mime,
                                 )
-                                err_str = str(batch_exc)
-                                is_quota = (
-                                    "RESOURCE_EXHAUSTED" in err_str
-                                    or "429" in err_str
-                                    or "quota" in err_str.lower()
-                                    or "spending cap" in err_str.lower()
-                                )
-                                for local_i, (slot_idx, image_idx, det, c_bytes, c_mime) in enumerate(chunk_crops):
-                                    if local_i in chunk_emitted:
-                                        continue
-                                    item_mg = photo_model_genders.get(image_idx) or det.get("_photo_model_gender")
-                                    fallback_analysis = None
-                                    raw_fb = c_bytes
-                                    if is_quota and settings.EYES_GEMMA_SPACE_URL:
-                                        try:
-                                            fallback_analysis = await self.analyze(
-                                                raw_fb, language=language, think=False, provider="gemma", user_gender=item_mg or eff_gender
-                                            )
-                                        except Exception:
-                                            fallback_analysis = None
-                                    if not fallback_analysis:
-                                        try:
-                                            fallback_analysis = await self.analyze(
-                                                raw_fb, language=language, think=False, user_gender=item_mg or eff_gender
-                                            )
-                                        except Exception:
-                                            fallback_analysis = {
-                                                "category": _map_detection_category(det.get("category") or det.get("kind")),
-                                                "sub_category": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
-                                                "item_type": (det.get("label") or det.get("kind") or "T-Shirt").capitalize(),
-                                                "title": (det.get("label") or det.get("kind") or "Garment").capitalize(),
-                                                "caption": "Garment detected from photo upload.",
-                                                "gender": item_mg or eff_gender or "unisex",
-                                            }
 
-                                    _enforce_segformer_category(
-                                        fallback_analysis,
-                                        segformer_kind=det.get("kind") or det.get("category"),
-                                        label=det.get("label"),
-                                        is_single_item=det.get("is_single_item", False),
-                                        language=language,
-                                    )
-                                    if not fallback_analysis.get("title") and fallback_analysis.get("name"):
-                                        fallback_analysis["title"] = fallback_analysis["name"]
-                                    if not fallback_analysis.get("title") and (det.get("label") or det.get("kind")):
-                                        fallback_analysis["title"] = (det.get("label") or det.get("kind")).capitalize()
-                                    if not fallback_analysis.get("item_type") and not fallback_analysis.get("sub_category"):
-                                        fallback_type = (det.get("label") or det.get("kind") or "garment").lower()
-                                        fallback_analysis["item_type"] = fallback_type
-                                        fallback_analysis["sub_category"] = fallback_type.capitalize()
-
-                                    if item_mg in ("men", "women"):
-                                        fallback_analysis["gender"] = item_mg
-                                    fallback_analysis = _coerce_single_garment(fallback_analysis, user_gender=eff_gender, model_gender=item_mg, language=language)
-                                    fallback_analysis = _coerce_enums(fallback_analysis, user_gender=eff_gender, model_gender=item_mg)
-                                    if item_mg in ("men", "women"):
-                                        fallback_analysis["gender"] = item_mg
-
-                                    if is_cluster_or_rack_analysis(fallback_analysis):
-                                        if not can_use_cluster:
-                                            logger.info("analyze_outfits_stream: blocking cluster/rack upload for free user at slot %d (%s)", slot_idx, fallback_analysis.get("title"))
-                                            await frame_queue.put({
-                                                "type": "mass_restricted",
-                                                "image_index": image_idx,
-                                                "code": "mass_pipeline_tier_restricted",
-                                                "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
-                                                "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
-                                                "available_credits": avail_recon_credits,
-                                                "message": (
-                                                    f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
-                                                    f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
-                                                    f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
-                                                ),
-                                            })
-                                            continue
-                                        else:
-                                            logger.info("analyze_outfits_stream: skipping clothes rack fixture at slot %d (%s)", slot_idx, fallback_analysis.get("title"))
-                                            await frame_queue.put({
-                                                "type": "item_skip",
-                                                "index": slot_idx,
-                                                "image_index": image_idx,
-                                                "reason": "non_clothing",
-                                            })
-                                            continue
-
-                                    if _is_unidentifiable(fallback_analysis):
-                                        logger.info("analyze_outfits_stream: skipping unidentifiable/non-clothing item at slot %d (%s)", slot_idx, fallback_analysis.get("title"))
-                                        await frame_queue.put({
-                                            "type": "item_skip",
-                                            "index": slot_idx,
-                                            "image_index": image_idx,
-                                            "reason": "non_clothing",
-                                        })
-                                        continue
-
-                                    crop_b64, crop_mime, is_matted, defer_matte = await _resolve_slot_crop(
-                                        slot_idx, c_bytes, c_mime,
-                                    )
-
-                                    await frame_queue.put({
-                                        "type": "item",
-                                        "index": slot_idx,
-                                        "image_index": image_idx,
-                                        "analysis": fallback_analysis,
-                                        "crop_base64": crop_b64,
-                                        "crop_mime": crop_mime,
-                                        "matted": is_matted,
-                                        "defer_matte": defer_matte,
-                                        "label": fallback_analysis.get("sub_category") or fallback_analysis.get("item_type"),
-                                        "needs_reconstruction": False,
-                                        "reconstruction_reasons": [],
-                                    })
+                                await frame_queue.put({
+                                    "type": "item",
+                                    "index": slot_idx,
+                                    "image_index": image_idx,
+                                    "analysis": fallback_analysis,
+                                    "crop_base64": crop_b64,
+                                    "crop_mime": crop_mime,
+                                    "matted": is_matted,
+                                    "defer_matte": defer_matte,
+                                    "label": fallback_analysis.get("sub_category") or fallback_analysis.get("item_type"),
+                                    "needs_reconstruction": False,
+                                    "reconstruction_reasons": [],
+                                })
 
             except Exception as exc:
                 err_text = repr(exc)
@@ -5082,37 +4560,14 @@ def _should_advise_reconstruction(
 
 
 def _build_vision_service() -> GarmentVisionService | None:
-    """Instantiate the default service (defaults to self-hosted Eyes Gemma 4 container if enabled, else Gemini)."""
-    want_gemma = (
-        settings.EYES_PROVIDER in ("gemma", "dressapp")
-        and settings.GARMENT_VISION_PROVIDER in ("gemma", "dressapp")
-    )
-    if want_gemma:
-        try:
-            return GarmentVisionService(provider="gemma", model="Eyes v1")
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Garment vision default gemma init note: %s", exc)
-
-    from app.services import eyes_override
-    active_server_provider = eyes_override.get_cached_active_provider()
-    want_hf = active_server_provider == "hf"
-    want_gemini_analyze = active_server_provider == "gemini"
-    has_hf_endpoint = bool(settings.GARMENT_VISION_ENDPOINT_KEY)
-    has_gemini_chat = bool(settings.gemini_chat_key)
-    if want_hf and not has_hf_endpoint:
+    """Instantiate the default Gemini garment vision service."""
+    if not settings.gemini_chat_key:
         logger.warning(
-            "Garment vision disabled: provider=hf but "
-            "GARMENT_VISION_ENDPOINT_KEY missing."
-        )
-        return None
-    if want_gemini_analyze and not has_gemini_chat:
-        logger.warning(
-            "Garment vision disabled: provider=gemini but no Gemini chat key set "
-            "(GEMINI_API_KEY)."
+            "Garment vision disabled: GEMINI_API_KEY is not configured."
         )
         return None
     try:
-        return GarmentVisionService(provider=active_server_provider)
+        return GarmentVisionService(provider="gemini")
     except Exception as exc:  # noqa: BLE001
         logger.exception("Garment vision init failed: %s", exc)
         return None
@@ -5125,116 +4580,74 @@ def get_garment_vision_service(
     user: dict[str, Any] | None = None,
     api_key: str | None = None,
 ) -> GarmentVisionService | None:
-    """Return a GarmentVisionService instance scoped to the user's provider / API key if available,
-    falling back to the server-configured Eyes provider (respecting DB runtime override)."""
+    """Return a Gemini-backed GarmentVisionService scoped to the user tier or custom key."""
     from app.services.auth import (
         is_paid_tier_user,
         is_tester_user,
-        resolve_effective_provider,
         resolve_user_custom_gemini_api_key,
-        resolve_user_custom_key,
-        resolve_user_ai_provider,
-        resolve_user_ai_model,
         resolve_user_gemini_model,
     )
-    from app.services import eyes_override
 
     user_gender = resolve_garment_gender(user) if user and isinstance(user, dict) else None
 
     if user and isinstance(user, dict):
         if is_tester_user(user):
-            provider = resolve_user_ai_provider(user)
-            model = resolve_user_ai_model(user)
-
-            # 1) Tester selected Google Gemini explicitly
-            if provider in ("google_ai", "gemini"):
-                user_gemini_key = api_key or resolve_user_custom_gemini_api_key(user)
-                gemini_model = resolve_user_gemini_model(user)
-                if user_gemini_key:
-                    try:
-                        return GarmentVisionService(api_key=user_gemini_key, model=gemini_model, crop_model=gemini_model, detect_model=gemini_model, provider="gemini", user_gender=user_gender)
-                    except Exception as exc:
-                        logger.warning("Failed to build tester custom-key Gemini GarmentVisionService: %s", exc)
-                try:
-                    return GarmentVisionService(model=gemini_model or "gemini-3.5-flash-lite", crop_model=gemini_model or "gemini-3.5-flash-lite", detect_model=gemini_model or "gemini-3.5-flash-lite", provider="gemini", user_gender=user_gender)
-                except Exception as exc:
-                    logger.warning("Failed to build tester Gemini GarmentVisionService: %s", exc)
-
-            # 2) Tester selected another supplier and entered a custom API key
-            elif provider not in ("dressapp", "gemma", "eyes"):
-                custom_key = api_key or resolve_user_custom_key(user, provider)
-                if custom_key:
-                    try:
-                        return GarmentVisionService(api_key=custom_key, model=model, provider=provider, user_gender=user_gender)
-                    except Exception as exc:
-                        logger.warning("Failed to build tester %s GarmentVisionService: %s", provider, exc)
-
-            # 3) Tester explicitly selected Gemma / DressApp Eyes
-            if provider in ("gemma", "eyes"):
-                try:
-                    return GarmentVisionService(provider="gemma", model=model or "Eyes v1", user_gender=user_gender)
-                except Exception as exc:
-                    logger.warning("Failed to build DressApp Eyes GarmentVisionService: %s", exc)
-
-        # 4) Effective provider resolution:
-        # - Tester with DressApp Eyes -> "gemma"
-        # - Free user -> "gemini" with gemini-2.5-flash-lite (and on-premises Eyes as emergency quota fallback)
-        # - Manager / Professional user -> "gemini" with Hybrid Setup (gemini-2.5-flash crop/single + gemini-3.5-flash-lite detect)
-        eff_provider = resolve_effective_provider(user)
-        if eff_provider == "gemma":
+            user_gemini_key = api_key or resolve_user_custom_gemini_api_key(user)
+            gemini_model = resolve_user_gemini_model(user)
             try:
-                return GarmentVisionService(provider="gemma", model="Eyes v1", user_gender=user_gender)
+                return GarmentVisionService(
+                    api_key=user_gemini_key,
+                    model=gemini_model or "gemini-3.5-flash-lite",
+                    crop_model=gemini_model or "gemini-3.5-flash-lite",
+                    detect_model=gemini_model or "gemini-3.5-flash-lite",
+                    provider="gemini",
+                    user_gender=user_gender,
+                )
             except Exception as exc:
-                logger.warning("Failed to build DressApp Eyes Gemma GarmentVisionService: %s", exc)
-        elif eff_provider == "gemini":
-            if is_paid_tier_user(user):
-                try:
-                    return GarmentVisionService(
-                        provider="gemini",
-                        model=settings.GARMENT_VISION_MODEL or "gemini-3.5-flash-lite",
-                        crop_model=settings.GARMENT_VISION_CROP_MODEL or "gemini-3.5-flash-lite",
-                        detect_model=settings.GARMENT_VISION_DETECT_MODEL or "gemini-3.5-flash-lite",
-                        user_gender=user_gender,
-                    )
-                except Exception as exc:
-                    logger.warning("Failed to build Paid Hybrid Gemini GarmentVisionService: %s", exc)
-            else:
-                free_vision_model = getattr(settings, "FREE_VISION_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
-                try:
-                    return GarmentVisionService(
-                        provider="gemini",
-                        model=free_vision_model,
-                        crop_model=free_vision_model,
-                        detect_model=free_vision_model,
-                        user_gender=user_gender,
-                    )
-                except Exception as exc:
-                    logger.warning("Failed to build Free Gemini GarmentVisionService; falling back to on-prem Eyes: %s", exc)
-                    try:
-                        return GarmentVisionService(provider="gemma", model="Eyes v1", user_gender=user_gender)
-                    except Exception:
-                        pass
+                logger.warning("Failed to build tester Gemini GarmentVisionService: %s", exc)
 
-        # 5) Platform default fallback (e.g., tester user with no explicit ai_configuration):
-        active_server_provider = eyes_override.get_cached_active_provider()
-        try:
-            default_m = "gemini-3.5-flash-lite" if active_server_provider == "gemini" else "Eyes v1"
-            return GarmentVisionService(provider=active_server_provider, model=default_m, user_gender=user_gender)
-        except Exception as exc:
-            logger.warning("Failed to build DressApp platform GarmentVisionService: %s", exc)
+        if is_paid_tier_user(user):
+            try:
+                return GarmentVisionService(
+                    provider="gemini",
+                    model=settings.GARMENT_VISION_MODEL or "gemini-3.5-flash-lite",
+                    crop_model=settings.GARMENT_VISION_CROP_MODEL or "gemini-3.5-flash-lite",
+                    detect_model=settings.GARMENT_VISION_DETECT_MODEL or "gemini-3.5-flash-lite",
+                    user_gender=user_gender,
+                )
+            except Exception as exc:
+                logger.warning("Failed to build Paid Hybrid Gemini GarmentVisionService: %s", exc)
+        else:
+            free_vision_model = (
+                getattr(settings, "FREE_VISION_MODEL", "gemini-3.5-flash-lite")
+                or "gemini-3.5-flash-lite"
+            )
+            try:
+                return GarmentVisionService(
+                    provider="gemini",
+                    model=free_vision_model,
+                    crop_model=free_vision_model,
+                    detect_model=free_vision_model,
+                    user_gender=user_gender,
+                )
+            except Exception as exc:
+                logger.warning("Failed to build Free Gemini GarmentVisionService: %s", exc)
 
     if api_key:
         try:
-            return GarmentVisionService(api_key=api_key, model="gemini-3.5-flash-lite", provider="gemini", user_gender=user_gender)
+            return GarmentVisionService(
+                api_key=api_key,
+                model="gemini-3.5-flash-lite",
+                provider="gemini",
+                user_gender=user_gender,
+            )
         except Exception as exc:
             logger.warning("Failed to build explicit key GarmentVisionService: %s", exc)
 
     if user_gender:
         try:
-            from app.services import eyes_override
-            active_server_provider = eyes_override.get_cached_active_provider()
             return GarmentVisionService(
-                provider=active_server_provider,
+                provider="gemini",
                 user_gender=user_gender,
             )
         except Exception as exc:

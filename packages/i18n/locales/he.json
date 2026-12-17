@@ -3451,14 +3451,10 @@
       "active": "פעיל:",
       "clear_override": "ניקוי דריסה",
       "developer_internal": "מפתח / פנימי",
-      "eyes_vision_provider": "ספק ראייה Eyes",
       "gemini": "מַזַל תְאוּמִים",
-      "gemma": "ג'מה",
       "last_analyze_call": "קריאת ניתוח אחרונה",
       "override_set_by": "דריסה הוגדרה על ידי",
-      "refresh_status": "רענון סטטוס",
-      "routes_the_closet_analyzer_between": "מנתב את מנתח הארון בין Google Gemini 2.5 Flash לבין נקודת הקצה Gemma-4 E2B באירוח עצמי. הדריסה נשמרת ב-Mongo של הפוד הזה. אם Gemma לא זמין, המערכת חוזרת אוטומטית ל-Gemini.",
-      "toggle_eyes_provider": "שינוי ספק Eyes"
+      "refresh_status": "רענון סטטוס"
     },
     "outfitCanvas": {
       "brief": "תקציר:",

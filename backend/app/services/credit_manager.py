@@ -688,8 +688,6 @@ class TokenMeter:
             return rates[p]
         if p.startswith("runpod") or "flux" in m:
             return rates["runpod_flux.2-klein-4b"]
-        if p.startswith("eyes") or "gemma" in m:
-            return rates["eyes_gemma"]
         if "pro" in m:
             return rates["gemini_pro"]
         if p == "gemini" or "gemini" in m:
@@ -727,7 +725,6 @@ class TokenMeter:
             "gemini_gemini-2.5-flash": {"input": 0.00015, "output": 0.0006},
             "runpod_flux.2-klein-4b": {"input": 0.0, "output": 0.0, "flat_usd": 0.004},
             "runpod": {"input": 0.0, "output": 0.0, "flat_usd": 0.004},
-            "eyes_gemma": {"input": 0.0, "output": 0.0, "flat_usd": 0.0},
             "claude_haiku": {"input": 0.00025, "output": 0.00125},
             "claude_sonnet": {"input": 0.0005, "output": 0.0025},
             "gpt4o": {"input": 0.0005, "output": 0.0015},

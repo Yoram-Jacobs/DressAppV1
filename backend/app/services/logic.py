@@ -1,8 +1,8 @@
-"""Stylist orchestrator — combines every provider into `get_styling_advice`.
+"""Stylist Session Turn orchestrator — deepened HTTP-free turn pipeline.
 
-This is the “logic.py” called out in the Phase 1 requirements. It is
-intentionally synchronous-looking from the outside so the `/api/v1/stylist`
-route and the POC script both exercise the same code path.
+Executes a single Stylist Session turn in one place:
+STT -> StylingContext -> StylistBrain -> single QA pass -> widen enrichment
+-> payload sanitization -> TTS synthesis -> suggested timestamp bookkeeping.
 """
 from __future__ import annotations
 
@@ -11,13 +11,12 @@ import logging
 import time
 from typing import Any
 
-import httpx
-
-from app.services.tts_service import tts_service
-from app.services.gemini_stylist import image_bytes_to_base64
-from app.services.stylist_brain import stylist_brain_service
+from app.config import settings
+from app.services.gemini_stylist import image_bytes_to_base64, sanitize_stylist_payload
 from app.services.stt_service import stt_service
-from app.services.weather_service import weather_service
+from app.services.stylist_brain import StylistBrain, stylist_brain_service
+from app.services.styling_context import GroundedStylingContext, StylingContext, StylingContextPorts
+from app.services.tts_service import tts_service
 
 logger = logging.getLogger(__name__)
 
@@ -32,185 +31,257 @@ async def fetch_image_bytes(url_or_bytes: str | bytes) -> bytes:
     return resp.content
 
 
-async def get_styling_advice(
+def _localized_soft_error_summary(exc: Exception, lang: str) -> str:
+    err_msg = str(exc)
+    req_lang = (lang or "en").lower().split("-")[0]
+    if "API_KEY_SERVICE_BLOCKED" in err_msg or "blocked" in err_msg.lower():
+        return (
+            "מפתח ה-API של Google חסום לגישה ל-Gemini (שגיאת API_KEY_SERVICE_BLOCKED). "
+            "נא לוודא ש-Generative Language API מופעל ב-Google Cloud Console, או לייצר מפתח מ-Google AI Studio (aistudio.google.com) ולהזינו בפרופיל."
+            if req_lang == "he"
+            else "Your Google API key is blocked for Generative Language API (API_KEY_SERVICE_BLOCKED). "
+            "Please enable 'Generative Language API' in Google Cloud Console or generate a key from Google AI Studio (aistudio.google.com)."
+        )
+    if "RESOURCE_EXHAUSTED" in err_msg or "429" in err_msg or "spending cap" in err_msg.lower():
+        return (
+            "מכסת השימוש ב-Gemini הסתיימה (429 Resource Exhausted / Spending Cap). "
+            "נא לבדוק את מגבלות התקציב ב-Google AI Studio או להזין מפתח פעיל בהגדרות הפרופיל."
+            if req_lang == "he"
+            else "Google Gemini quota exceeded (429 Resource Exhausted). Please check your spend cap in Google AI Studio or update your API key in profile settings."
+        )
+    if "API_KEY_INVALID" in err_msg:
+        return (
+            "מפתח ה-API של Google Gemini אינו תקין. נא לעדכן את המפתח בהגדרות הפרופיל."
+            if req_lang == "he"
+            else "Google Gemini API key is invalid. Please update your API key in profile settings."
+        )
+    fallbacks = {
+        "he": "מצטער — התקשיתי בהרכבת ההמלצה. נסה לנסח מחדש או לבחור פריטים אחרים מהארון.",
+        "ar": "عذرًا — واجهت مشكلة في إعداد التوصية. حاول إعادة الصياغة أو إرفاق صورة.",
+        "es": "Lo siento, tuve problemas para armar esa recomendación. Intenta reformular o adjuntar una foto.",
+        "fr": "Désolé, j'ai eu du mal à élaborer cette recommandation. Essayez de reformuler votre demande.",
+        "de": "Entschuldigung, ich hatte Schwierigkeiten, diese Empfehlung zusammenzustellen. Bitte versuche es erneut.",
+        "it": "Spiacente, ho avuto problemi a creare questa raccomandazione. Prova a riformulare la richiesta.",
+        "ru": "Извините, не удалось составить эту рекомендацию. Попробуйте переформулировать запрос.",
+    }
+    return fallbacks.get(
+        req_lang,
+        "Sorry — I had trouble putting that recommendation together. "
+        "Try rephrasing, or attach a photo so I can see what you're working with.",
+    )
+
+
+async def run_stylist_session_turn(
     *,
     session_id: str,
-    image_bytes: bytes | None,
+    user: dict[str, Any],
+    image_bytes: bytes | None = None,
     image_mime: str = "image/jpeg",
     user_text: str | None = None,
     voice_audio: bytes | None = None,
     voice_filename: str = "audio.webm",
     voice_mime: str = "audio/webm",
-    do_infill: bool = False,
-    infill_prompt: str | None = None,
     lat: float | None = None,
     lng: float | None = None,
-    language: str = "en",
-    voice_id: str = "en_US-ryan-medium",
-    calendar_events: list[dict[str, Any]] | None = None,
-    cultural_rules: list[dict[str, Any]] | None = None,
-    user_profile: dict[str, Any] | None = None,
-    closet_summary: list[dict[str, Any]] | None = None,
-    all_closet_items: list[dict[str, Any]] | None = None,
-    user_preferences_block: str | None = None,
+    language: str | None = None,
+    voice_id: str | None = None,
+    occasion: str | None = None,
+    include_calendar: bool = False,
+    conversation_history: list[dict[str, Any]] | None = None,
+    recent_item_ids: set[str] | None = None,
+    widen_search: bool = False,
     synthesize_tts: bool = True,
     api_key: str | None = None,
     model: str | None = None,
+    styling_context: GroundedStylingContext | None = None,
+    ports: StylingContextPorts | None = None,
+    brain: StylistBrain | None = None,
+    persist_suggested_timestamps: bool = True,
 ) -> dict[str, Any]:
-    """Run the full multimodal stylist pipeline and return a combined payload."""
+    """Run one complete Stylist Session turn behind a single HTTP-free seam."""
     if not (user_text or voice_audio):
         raise ValueError("user_text or voice_audio is required")
-    # Resolve the brain LAZILY — the factory honors STYLIST_PROVIDER /
-    # STYLIST_FALLBACK. Today both resolve to Gemini; the abstraction
-    # is preserved so a future Gemma4-E4B provider can land here
-    # without touching this call site. If neither resolves, the
-    # ``RuntimeError`` bubbles up and the endpoint turns it into a 503.
+
     try:
-        brain = stylist_brain_service(api_key=api_key, model=model)
+        active_brain = brain or stylist_brain_service(api_key=api_key, model=model, user=user)
     except RuntimeError as exc:
-        raise RuntimeError(
-            f"Stylist brain is not configured: {exc}"
-        ) from exc
+        raise RuntimeError(f"Stylist brain is not configured: {exc}") from exc
 
     latency: dict[str, int] = {}
-    result: dict[str, Any] = {
-        "transcript": user_text,
-        "segmented_image_url": None,
-        "infilled_image_url": None,
-        "weather_summary": None,
-        "calendar_summary": None,
-        "outfit_recommendations": [],
-        "reasoning_summary": "",
-        "shopping_suggestions": [],
-        "do_dont": [],
-        "spoken_reply": "",
-        "tts_audio_base64": None,
-        "latency_ms": latency,
-    }
+    req_lang = (language or user.get("preferred_language") or "en").lower().split("-")[0]
 
-    # --- 1. Transcribe if voice provided
+    # 1. Transcribe voice input when supplied
+    transcript = user_text
     if voice_audio:
         t0 = time.perf_counter()
         tx = await stt_service.transcribe(
             voice_audio,
             filename=voice_filename,
             content_type=voice_mime,
-            language=language if language != "auto" else None,
+            language=req_lang if req_lang != "auto" else None,
         )
         latency["whisper_ms"] = int((time.perf_counter() - t0) * 1000)
-        result["transcript"] = tx["text"]
+        transcript = tx["text"]
 
-    final_user_text = (result["transcript"] or user_text or "").strip()
+    final_user_text = (transcript or user_text or "").strip()
     if not final_user_text:
         raise ValueError("No user text available after transcription")
 
-    # NOTE: the legacy Hugging Face segmentation pre-pass (which used to
-    # populate ``result["segmented_image_url"]``) and the HF FLUX infill
-    # branch (which used to populate ``result["infilled_image_url"]``)
-    # were removed in May 2026 along with the rest of the HF runtime
-    # surface. Both keys are kept in the response shape (initialised to
-    # None above) so existing frontend consumers don't see a missing
-    # field — they just always get ``null``. If we ever re-introduce a
-    # Nano-Banana-based infill, wire it in here so the response shape
-    # stays stable.
+    # 2. Build unified StylingContext (single closet read + weather + calendar + rotation)
+    from app.services.stylist_qa_engine import (
+        evaluate_and_authorize_outfit,
+        is_text_only_stylist_query,
+    )
 
-    # --- 2. Weather
-    if lat is not None and lng is not None and weather_service is not None:
-        t0 = time.perf_counter()
-        try:
-            weather = await weather_service.fetch(lat, lng, lang=language)
-            # Prefer OpenWeather's localized `description` (it honors the
-            # `lang` query param) and use `·` as a language-neutral
-            # separator so we don't mix a localized string with an English
-            # connector like "in".
-            localized_cond = (
-                weather.get("description") or weather.get("condition") or ""
-            )
-            parts = [
-                f"{weather.get('temp_c')}°C",
-                localized_cond,
-                weather.get("city") or "",
-            ]
-            result["weather_summary"] = " · ".join(p for p in parts if p)
-            weather_ctx = weather
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Weather fetch failed: %s", exc)
-            weather_ctx = None
-        latency["weather_ms"] = int((time.perf_counter() - t0) * 1000)
+    is_audit_query = is_text_only_stylist_query(final_user_text, conversation_history)
+    if styling_context is not None:
+        ctx = styling_context
     else:
-        weather_ctx = None
-
-    # --- 3. Calendar context summary
-    if calendar_events:
-        result["calendar_summary"] = ", ".join(
-            f"{e.get('title')} [{e.get('formality_hint')}]" for e in calendar_events
+        t0 = time.perf_counter()
+        ctx = await StylingContext.build(
+            user,
+            intent="chat",
+            user_text=final_user_text,
+            occasion=occasion,
+            lat=lat,
+            lng=lng,
+            language=req_lang,
+            voice_id=voice_id or settings.DEFAULT_TTS_MODEL,
+            include_weather=True,
+            include_calendar=include_calendar,
+            include_rotation=not is_audit_query,
+            prioritize=not is_audit_query,
+            prioritize_limit=40,
+            exclude_item_ids=recent_item_ids,
+            conversation_history=conversation_history,
+            ports=ports,
         )
+        latency["context_ms"] = int((time.perf_counter() - t0) * 1000)
 
-    # --- 4. Stylist brain (Gemini 2.5 Pro; future: Gemma4-E4B fallback)
+    result: dict[str, Any] = {
+        "transcript": final_user_text if voice_audio else user_text,
+        "segmented_image_url": None,
+        "infilled_image_url": None,
+        "weather_summary": ctx.weather_summary,
+        "calendar_summary": ctx.calendar_summary,
+        "outfit_recommendations": [],
+        "reasoning_summary": "",
+        "shopping_suggestions": [],
+        "do_dont": [],
+        "spoken_reply": "",
+        "tts_audio_base64": None,
+        "applied_preferences": ctx.applied_preferences,
+        "latency_ms": latency,
+    }
+
+    closet_for_prompt = (
+        ctx.all_garments
+        if is_audit_query
+        else (ctx.prioritized_garments or ctx.all_garments)
+    )
+
+    # 3. Invoke Stylist Brain (soft-degrades on unexpected LLM transport/quota errors)
     image_b64 = image_bytes_to_base64(image_bytes) if image_bytes else None
     t0 = time.perf_counter()
-    advice = await brain.advise(
-        session_id=session_id,
-        user_text=final_user_text,
-        image_base64=image_b64,
-        image_mime=image_mime,
-        weather=weather_ctx,
-        calendar_events=calendar_events,
-        cultural_rules=cultural_rules,
-        user_profile=user_profile,
-        closet_summary=closet_summary,
-        user_preferences_block=user_preferences_block,
-    )
-    # Metric key is intentionally kept as ``gemini_ms`` for backwards
-    # compatibility with existing dashboards. Which provider actually
-    # handled the request is logged by ``provider_activity`` + the
-    # stylist_brain module; not stuffed into ``latency`` because the
-    # StylistMessage schema types every latency value as ``int``.
-    latency["gemini_ms"] = int((time.perf_counter() - t0) * 1000)
-    # Stash the provider name on a SEPARATE string map so admin UIs
-    # can surface it without breaking latency typing.
-    advice.setdefault("_meta", {})["stylist_brain"] = getattr(
-        brain, "provider_name", "unknown"
-    )
-
-    result["outfit_recommendations"] = advice.get("outfit_recommendations", [])
-    result["reasoning_summary"] = advice.get("reasoning_summary", "")
-    result["shopping_suggestions"] = advice.get("shopping_suggestions", [])
-    result["do_dont"] = advice.get("do_dont", [])
-    result["spoken_reply"] = advice.get("spoken_reply") or advice.get(
-        "reasoning_summary", ""
-    )
-    if "provider_fallback" in advice:
-        result["provider_fallback"] = advice["provider_fallback"]
-    if "fallback_from_quota" in advice:
-        result["fallback_from_quota"] = advice["fallback_from_quota"]
-
-    # --- 4.5 Stylist QA Engine (Autonomous Evaluation & Authorization)
-    from app.services.stylist_qa_engine import evaluate_and_authorize_outfit
     try:
-        t0 = time.perf_counter()
-        qa_inventory = all_closet_items if all_closet_items is not None else (closet_summary or [])
-        result = await evaluate_and_authorize_outfit(
+        advice = await active_brain.advise(
+            session_id=session_id,
             user_text=final_user_text,
-            advice_payload=result,
-            all_closet_items=qa_inventory,
-            user_profile=user_profile,
-            weather=weather_ctx,
+            image_base64=image_b64,
+            image_mime=image_mime,
+            weather=ctx.weather,
+            calendar_events=ctx.calendar_events or None,
+            cultural_rules=user.get("cultural_context"),
+            user_profile=ctx.user_profile,
+            closet_summary=closet_for_prompt,
+            user_preferences_block=ctx.preferences_block,
         )
-        latency["qa_ms"] = int((time.perf_counter() - t0) * 1000)
+        latency["gemini_ms"] = int((time.perf_counter() - t0) * 1000)
+        advice.setdefault("_meta", {})["stylist_brain"] = getattr(
+            active_brain, "provider_name", "gemini"
+        )
+        result["outfit_recommendations"] = advice.get("outfit_recommendations", [])
+        result["reasoning_summary"] = advice.get("reasoning_summary", "")
+        result["shopping_suggestions"] = advice.get("shopping_suggestions", [])
+        result["do_dont"] = advice.get("do_dont", [])
+        result["spoken_reply"] = advice.get("spoken_reply") or advice.get("reasoning_summary", "")
     except Exception as exc:  # noqa: BLE001
-        logger.exception("Stylist QA evaluation failed: %s", exc)
+        logger.exception("Stylist pipeline failed: %s", exc)
+        fallback_msg = _localized_soft_error_summary(exc, ctx.language)
+        result["reasoning_summary"] = fallback_msg
+        result["spoken_reply"] = fallback_msg
+        result["_soft_error"] = str(exc)[:200]
 
-    # --- 5. Gemini Native TTS
-    if synthesize_tts and result["spoken_reply"]:
+    # 4. Single authoritative QA pass (complete metadata: weather + recent_item_ids)
+    if not result.get("_soft_error"):
+        try:
+            t0 = time.perf_counter()
+            result = await evaluate_and_authorize_outfit(
+                user_text=final_user_text or occasion or "",
+                advice_payload=result,
+                all_closet_items=ctx.all_garments,
+                user_profile=ctx.user_profile,
+                weather=ctx.weather,
+                recent_item_ids=recent_item_ids,
+            )
+            latency["qa_ms"] = int((time.perf_counter() - t0) * 1000)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Stylist QA evaluation failed: %s", exc)
+
+    # 5. Marketplace / Trend Scout / Nano Banana widening (soft-fail)
+    try:
+        from app.services.stylist_widen import widen_stylist_response
+
+        enrichment = await widen_stylist_response(
+            user=ctx.user,
+            user_text=final_user_text,
+            advice=result,
+            closet_summary={"items": closet_for_prompt} if closet_for_prompt else None,
+            user_requested_widen=widen_search,
+        )
+        result["marketplace_suggestions"] = enrichment.get("marketplace_suggestions", [])
+        result["fashion_scout_picks"] = enrichment.get("fashion_scout_picks", [])
+        result["generated_examples"] = enrichment.get("generated_examples", [])
+        result["widened_for"] = enrichment.get("widened_for", [])
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("widen-stylist soft-failed: %s", repr(exc)[:200])
+        result.setdefault("marketplace_suggestions", [])
+        result.setdefault("fashion_scout_picks", [])
+        result.setdefault("generated_examples", [])
+        result.setdefault("widened_for", [])
+
+    result["applied_preferences"] = ctx.applied_preferences
+
+    # 6. Sanitize payload BEFORE synthesizing TTS
+    result = sanitize_stylist_payload(result, lang=ctx.language)
+
+    # 7. Gemini Native TTS from final post-QA / sanitized spoken reply
+    target_voice = ctx.user_profile.get("preferred_voice_id") or settings.DEFAULT_TTS_MODEL
+    if synthesize_tts and result.get("spoken_reply"):
         t0 = time.perf_counter()
         try:
             audio = await tts_service.speak_to_bytes(
-                result["spoken_reply"], voice=voice_id, encoding="mp3"
+                result["spoken_reply"], voice=target_voice, encoding="mp3"
             )
             result["tts_audio_base64"] = base64.b64encode(audio).decode("ascii")
         except Exception as exc:  # noqa: BLE001
             logger.warning("TTS synthesis failed: %s", exc)
         latency["tts_ms"] = int((time.perf_counter() - t0) * 1000)
+
+    # 8. Persist suggested timestamps for wardrobe rotation
+    if persist_suggested_timestamps and result.get("outfit_recommendations"):
+        try:
+            from app.services.stylist_scheduler_brain import update_suggested_timestamps
+
+            suggested_cids = [
+                str(itm.get("closet_item_id"))
+                for rec in (result.get("outfit_recommendations") or [])
+                for itm in (rec.get("items") or [])
+                if itm.get("closet_item_id")
+            ]
+            if suggested_cids:
+                await update_suggested_timestamps(suggested_cids)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Failed to update suggested timestamps: %s", exc)
 
     return result

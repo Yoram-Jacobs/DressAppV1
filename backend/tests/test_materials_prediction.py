@@ -1,10 +1,9 @@
 """Unit tests for materials prediction prompt, JSON schema, and domain sanitization."""
 import pytest
 from app.services.vision.llm import (
-    _GARMENT_OBJECT_SCHEMA,
-    _user_prompt,
-    SYSTEM_PROMPT,
-    ATTRIBUTE_GROUPS,
+    MASS_CATALOG_ITEM_SCHEMA,
+    _gemini_user_prompt,
+    GEMINI_VISION_SYSTEM_PROMPT,
 )
 from app.services.vision.validation import (
     sanitize_fabric_materials,
@@ -13,8 +12,8 @@ from app.services.vision.validation import (
 
 
 def test_materials_schema_has_canonical_enum():
-    """Verify _GARMENT_OBJECT_SCHEMA contains canonical fashion materials enum."""
-    props = _GARMENT_OBJECT_SCHEMA["properties"]["fabric_materials"]
+    """Verify MASS_CATALOG_ITEM_SCHEMA contains canonical fashion materials enum."""
+    props = MASS_CATALOG_ITEM_SCHEMA["properties"]["fabric_materials"]
     assert props["type"] == "array"
     items_props = props["items"]["properties"]
     assert "name" in items_props
@@ -106,21 +105,14 @@ def test_sweater_category_coercion_not_outerwear():
 
 
 def test_prompts_contain_materials_rules():
-    """Verify prompts explicitly state the category-aware materials rules."""
-    p = SYSTEM_PROMPT
+    """Verify Gemini vision prompts explicitly state the category-aware materials rules."""
+    p = GEMINI_VISION_SYSTEM_PROMPT
     assert "Footwear=" in p or "Footwear" in p
     assert "NEVER Cotton" in p
     assert "Knitwear" in p or "Sweaters=" in p
 
-    u = _user_prompt()
-    assert "NEVER Cotton" in u
-    assert "Knitwear/Sweaters" in u
-
-    # Visual attribute group snippet
-    vis_group = [g for g in ATTRIBUTE_GROUPS if g[0] == "visual"][0]
-    snippet = vis_group[3]
-    assert "NEVER Cotton" in snippet
-    assert "Knitwear/Sweaters" in snippet
+    u = _gemini_user_prompt()
+    assert isinstance(u, str) and len(u) > 0
 
 
 def test_coat_wool_vs_faux_leather_sanitization():

@@ -117,162 +117,6 @@ _slim_item = closet_service.slim_item
 _anchor_summary = closet_service.anchor_summary
 
 
-async def _complete_outfit_with_gemma(
-    *,
-    anchors: list[dict[str, Any]],
-    closet_candidates: list[dict[str, Any]],
-    market_candidates: list[dict[str, Any]],
-    occasion: str | None = None,
-    weather_summary: str | None = None,
-    language: str = "en",
-    user_profile: dict[str, Any] | None = None,
-    weather_ctx: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Complete the outfit using self-hosted Gemma-4 model on the Eyes inference server."""
-    from app.services.vision.llm import _call_gemma_space, _extract_json, _LANG_NAMES
-    from app.services.fashion_rules_rag import (
-        retrieve_fashion_axioms,
-        format_rules_for_prompt,
-        filter_modesty_closet_items,
-        filter_gender_closet_items,
-        filter_candidate_closet_by_axioms,
-    )
-
-    lang_name = _LANG_NAMES.get(language.lower(), "English")
-    user_gender = (user_profile or {}).get("sex") or (user_profile or {}).get("gender")
-    modesty_level = (user_profile or {}).get("modesty_level")
-
-    # Filter closet candidates by modesty & gender
-    filtered_closet = filter_modesty_closet_items(closet_candidates, modesty_level)
-    filtered_closet = filter_gender_closet_items(filtered_closet, user_gender)
-
-    # Retrieve RAG fashion axioms
-    combined_query = f"{occasion or ''} {weather_summary or ''}"
-    axioms = retrieve_fashion_axioms(
-        user_profile=user_profile,
-        weather=weather_ctx,
-        occasion=occasion,
-        user_text=combined_query,
-        closet_summary=filtered_closet,
-        top_k=3,
-    )
-    axioms_text = format_rules_for_prompt(axioms, max_chars_per_rule=160)
-    filtered_closet = filter_candidate_closet_by_axioms(filtered_closet, axioms)
-    rag_section = f"\nFashion & Etiquette Axioms (RAG):\n{axioms_text}\n" if axioms_text else ""
-
-    sys_prompt = (
-        "You are The Stylist — DressApp's expert fashion stylist and personal dresser.\n"
-        "Your goal is to complete a stylish, cohesive outfit starting from the user's ANCHOR pieces, "
-        "selecting complementary items from CLOSET_CANDIDATES (preferred) or MARKET_CANDIDATES.\n\n"
-        "MANDATORY COMPLETE LOOK RULES:\n"
-        "Every single outfit recommendation MUST be a COMPLETE, wearable head-to-toe ensemble. It MUST contain:\n"
-        "1. Primary complementary garment(s): if anchor is a top, include a complementary bottom (pants, jeans, skirt, shorts); if anchor is bottom, include a top; if anchor is dress, include layering.\n"
-        "2. SHOES / FOOTWEAR (role: 'shoes'): MANDATORY. Every outfit MUST include footwear (sneakers, boots, loafers, sandals, heels, flats). Pick the most complementary shoes from CLOSET_CANDIDATES whenever available, copying their exact closet_item_id. If none match, describe the ideal shoes with closet_item_id: null.\n"
-        "3. ACCESSORY (role: 'accessory' or 'belt'): MANDATORY. Every outfit MUST include at least one accessory (bag, belt, sunglasses, hat, watch, scarf, or jewelry) to elevate the look. Pick from CLOSET_CANDIDATES with its closet_item_id, or describe the ideal piece with closet_item_id: null.\n"
-        "4. Optional OUTERWEAR / LAYER (role: 'outerwear'): If appropriate for the occasion or weather (jacket, blazer, coat, cardigan).\n\n"
-        "CRITICAL: NEVER omit shoes or accessories! Every outfit recommendation MUST include both a 'shoes' item and an 'accessory' item!\n\n"
-        "Styling Principles:\n"
-        "- Cohesion: Combine colors, textures, and silhouettes gracefully.\n"
-        f"- Target Occasion: {occasion or 'casual / everyday chic'}\n"
-        + (f"- Weather Context: {weather_summary}\n" if weather_summary else "")
-        + rag_section
-        + f"- Language: Return all descriptive text in fluent {lang_name}.\n\n"
-        "Return ONLY a valid JSON object matching this schema:\n"
-        "{\n"
-        '  "reasoning_summary": "1-2 sentences explaining why the completed outfit works.",\n'
-        '  "outfit_recommendations": [\n'
-        "    {\n"
-        '      "name": "3-5 word creative outfit title",\n'
-        '      "items": [\n'
-        '        {"role": "top"|"bottom"|"outerwear"|"shoes"|"accessory"|"dress"|"belt", "description": "piece description", "closet_item_id": "id or null"}\n'
-        "      ],\n"
-        '      "why": "2-3 sentences explaining the styling choices.",\n'
-        '      "confidence": 0.95\n'
-        "    }\n"
-        "  ],\n"
-        '  "do_dont": ["Do ...", "Don\'t ..."],\n'
-        '  "spoken_reply": "Warm 1-2 sentence spoken summary for voice narration."\n'
-        "}"
-    )
-
-    anchors_brief = [
-        {"id": a.get("id"), "name": a.get("title") or a.get("name"), "category": a.get("category"), "color": a.get("color")}
-        for a in anchors
-    ]
-    closet_brief = [
-        {"id": c.get("id") or c.get("closet_item_id"), "name": c.get("title") or c.get("name"), "category": c.get("category"), "slot": c.get("norm_cat") or c.get("category"), "color": c.get("color")}
-        for c in filtered_closet
-    ]
-    market_brief = [
-        {"id": m.get("id") or m.get("listing_id"), "name": m.get("title") or m.get("name"), "category": m.get("category")}
-        for m in market_candidates
-    ]
-
-    user_text = (
-        f"Complete this outfit starting with these ANCHOR item(s):\n"
-        f"{json.dumps(anchors_brief, ensure_ascii=False)}\n\n"
-        f"Available CLOSET CANDIDATES to choose from:\n"
-        f"{json.dumps(closet_brief, ensure_ascii=False)}\n\n"
-        f"Available MARKETPLACE CANDIDATES:\n"
-        f"{json.dumps(market_brief, ensure_ascii=False)}\n\n"
-        f"Occasion: {occasion or 'casual / everyday'}"
-    )
-
-    gemma_schema = {
-        "type": "object",
-        "properties": {
-            "reasoning_summary": {"type": "string"},
-            "outfit_recommendations": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "name": {"type": "string"},
-                        "items": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "role": {"type": "string"},
-                                    "description": {"type": "string"},
-                                    "closet_item_id": {"type": ["string", "null"]},
-                                },
-                                "required": ["role", "description"],
-                            },
-                        },
-                        "why": {"type": "string"},
-                        "confidence": {"type": "number"},
-                    },
-                    "required": ["name", "items", "why"],
-                },
-            },
-            "do_dont": {
-                "type": "array",
-                "items": {"type": "string"},
-            },
-            "spoken_reply": {"type": "string"},
-        },
-        "required": ["reasoning_summary", "outfit_recommendations"],
-    }
-
-    raw = await _call_gemma_space(
-        system_prompt=sys_prompt,
-        user_text=user_text,
-        image_b64_jpeg=None,
-        max_tokens=450,
-        temperature=0.2,
-        timeout=45.0,
-        json_schema=gemma_schema,
-    )
-    parsed = _extract_json(raw)
-    if isinstance(parsed, dict) and parsed.get("outfit_recommendations"):
-        dd = parsed.get("do_dont")
-        if isinstance(dd, dict):
-            parsed["do_dont"] = [f"Do: {dd.get('do', '')}", f"Don't: {dd.get('dont', '')}"]
-        return parsed
-    return {}
-
-
 @router.post("/complete-outfit")
 async def complete_outfit(
     payload: CompleteOutfitIn,
@@ -583,7 +427,6 @@ async def complete_outfit(
         except Exception as exc:  # noqa: BLE001
             logger.warning("Complete-outfit weather fetch failed: %s", exc)
 
-    # ------- 6. Stylist rationale (Gemma / Gemini) -------
     from app.services.gemini_stylist import get_gemini_stylist_service
 
     rationale = ""
@@ -591,138 +434,104 @@ async def complete_outfit(
     do_dont: list[str] = []
     spoken_reply = ""
 
-    # Determine provider preference
-    from app.services.auth import resolve_effective_provider
-    eff_prov = resolve_effective_provider(user=user, force_provider=payload.provider)
-    if eff_prov:
-        preferred_provider = eff_prov
-    else:
-        preferred_provider = (payload.provider or "").lower()
-        if not preferred_provider:
-            preferred_provider = "gemma" if (getattr(settings, "EYES_PROVIDER", "") or "").lower() == "gemma" else "gemini"
-
     user_lang = user.get("preferred_language") or "en"
-
-    # Try Gemma first if preferred and configured
-    if preferred_provider == "gemma" and settings.EYES_GEMMA_SPACE_URL:
+    stylist_service = get_gemini_stylist_service(user=user)
+    if stylist_service is not None:
         try:
-            gemma_res = await _complete_outfit_with_gemma(
-                anchors=anchors,
-                closet_candidates=closet_suggestions,
-                market_candidates=market_suggestions,
-                occasion=payload.occasion,
-                weather_summary=weather_summary_text,
-                language=user_lang,
-                user_profile=user,
-                weather_ctx=weather_ctx,
-            )
-            if gemma_res and gemma_res.get("outfit_recommendations"):
-                rationale = gemma_res.get("reasoning_summary", "") or ""
-                outfit_recommendations = gemma_res.get("outfit_recommendations", []) or []
-                do_dont = gemma_res.get("do_dont", []) or []
-                spoken_reply = gemma_res.get("spoken_reply", "") or ""
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Complete-outfit Gemma call failed: %s", exc)
-
-    # Fallback to Gemini if Gemma wasn't preferred or produced no recommendations
-    if not outfit_recommendations:
-        stylist_service = get_gemini_stylist_service(user=user)
-        if stylist_service is not None:
-            try:
-                anchors_pretty = [_anchor_summary(a) for a in anchors]
-                closet_short = [
-                    {
-                        "closet_item_id": s["id"],
-                        "title": s.get("title") or s.get("name"),
-                        "category": s.get("category"),
-                        "color": s.get("color"),
-                        "material": s.get("material"),
-                        "score": s.get("_score", 0.0),
-                    }
-                    for s in closet_suggestions
-                ]
-                market_short = [
-                    {
-                        "listing_id": lg["id"],
-                        "title": lg.get("title"),
-                        "category": lg.get("category"),
-                        "price_cents": (lg.get("financial_metadata") or {}).get(
-                            "list_price_cents"
-                        ),
-                        "score": lg.get("_score", 0.0),
-                    }
-                    for lg in market_suggestions
-                ]
-                weather_line = (
-                    f"\nWEATHER: {weather_summary_text}"
-                    if weather_summary_text
-                    else ""
-                )
-                if listing_anchor:
-                    listing_role = norm_category(listing_anchor.get("category") or "top")
-                    if listing_role not in ["top", "bottom", "shoes", "outerwear", "dress", "accessory"]:
-                        listing_role = "top"
-                    request_text = (
-                        f"The user wants to STYLE this Marketplace Listing with items from their wardrobe: "
-                        f"'{listing_anchor['title']}' (Category: {listing_anchor['category']}, Role: {listing_role}).\n\n"
-                        f"Generate EXACTLY 3 distinct, complete, and coordinated head-to-toe outfit recommendations that integrate this listing with the user's closet pieces.\n"
-                        f"MANDATORY COMPLETE LOOK RULES:\n"
-                        f"1. Every outfit MUST include the listing item (role: '{listing_role}', closet_item_id: '{listing_anchor['id']}', is_listing: true).\n"
-                        f"2. Every outfit MUST be a complete head-to-toe look: include complementary bottom/top, footwear (shoes), and accessories or outerwear from CLOSET_CANDIDATES with exact closet_item_id.\n"
-                        f"3. Make Outfit 1, Outfit 2, and Outfit 3 DISTINCT styling vibes (e.g. Casual Chic, Elevated Evening, Weekend Streetwear).\n"
-                        f"4. For EACH recommendation provide:\n"
-                        f"   - `name`: Catchy outfit name\n"
-                        f"   - `why`: Concise, insightful styling reasoning (1-2 sentences) explaining why this listing pairs with the user's closet items (silhouette balance, color theory, vibe)\n"
-                        f"   - `color_palette`: Array of 2-4 dominant colors in the look (hex codes or color names)\n"
-                        f"   - `metrics`: {{\"harmony_score\": 92, \"versatility_score\": 88, \"style_match\": 95, \"aesthetic_vibe\": \"Casual Chic\"}}\n"
-                        f"   - `items`: The items in the outfit.\n\n"
-                        f"OCCASION: {payload.occasion or 'unspecified (stylish everyday)'}\n"
-                        f"{weather_line}\n\n"
-                        f"LISTING TO STYLE: {json.dumps(listing_anchor, ensure_ascii=False, default=str)}\n\n"
-                        f"CLOSET_CANDIDATES: {json.dumps(closet_short, ensure_ascii=False)}"
-                    )
-                else:
-                    request_text = (
-                        "Complete this outfit using the user's ANCHOR pieces as the starting point. "
-                        "The anchors are listed in priority order (first = most important).\n\n"
-                        "MANDATORY COMPLETE LOOK RULES:\n"
-                        "Every outfit recommendation MUST be a complete, wearable head-to-toe look and MUST contain:\n"
-                        "1. Primary complementary garments: if anchor is a top, include complementary bottom (pants, jeans, skirt); if anchor is bottom, include a top; if anchor is dress, include layering.\n"
-                        "2. SHOES / FOOTWEAR (role: 'shoes'): MANDATORY. Every outfit MUST include footwear (sneakers, boots, loafers, sandals, heels). Pick from CLOSET_CANDIDATES with its exact closet_item_id.\n"
-                        "3. ACCESSORY (role: 'accessory' or 'belt'): MANDATORY. Every outfit MUST include at least one accessory (bag, belt, sunglasses, hat, watch, scarf, or jewelry) to elevate the look. Pick from CLOSET_CANDIDATES with its exact closet_item_id.\n"
-                        "4. Optional layering/outerwear (role: 'outerwear') if appropriate for the occasion or weather.\n\n"
-                        "CRITICAL: Always select matching pieces from CLOSET_CANDIDATES first and copy their exact closet_item_id. "
-                        "Never omit shoes or accessories from any recommendation. Return ONE or TWO outfit recommendations. "
-                        "In `why`, explain the styling reasoning in 1-2 sentences. If weather context is provided AND the occasion sounds outdoor, "
-                        "prioritise weather-appropriate layers/footwear and call that out in the rationale.\n\n"
-                        f"OCCASION: {payload.occasion or 'unspecified (casual by default)'}"
-                        f"{weather_line}\n\n"
-                        f"ANCHORS (priority order): "
-                        f"{json.dumps(anchors_pretty, ensure_ascii=False)}\n\n"
-                        f"CLOSET_CANDIDATES: {json.dumps(closet_short, ensure_ascii=False)}\n\n"
-                        f"MARKET_CANDIDATES: {json.dumps(market_short, ensure_ascii=False)}"
-                    )
-                user_profile = {
-                    "preferred_language": user_lang,
-                    "style_profile": user.get("style_profile"),
-                    "sex": user.get("sex"),
-                    "body_measurements": user.get("body_measurements"),
+            anchors_pretty = [_anchor_summary(a) for a in anchors]
+            closet_short = [
+                {
+                    "closet_item_id": s["id"],
+                    "title": s.get("title") or s.get("name"),
+                    "category": s.get("category"),
+                    "color": s.get("color"),
+                    "material": s.get("material"),
+                    "score": s.get("_score", 0.0),
                 }
-                advice = await stylist_service.advise(
-                    session_id=f"complete-outfit:{user['id']}",
-                    user_text=request_text,
-                    image_base64=None,
-                    weather=weather_ctx,
-                    user_profile=user_profile,
-                    closet_summary=closet_short + [{"is_anchor": True, **a} for a in anchors_pretty],
+                for s in closet_suggestions
+            ]
+            market_short = [
+                {
+                    "listing_id": lg["id"],
+                    "title": lg.get("title"),
+                    "category": lg.get("category"),
+                    "price_cents": (lg.get("financial_metadata") or {}).get(
+                        "list_price_cents"
+                    ),
+                    "score": lg.get("_score", 0.0),
+                }
+                for lg in market_suggestions
+            ]
+            weather_line = (
+                f"\nWEATHER: {weather_summary_text}"
+                if weather_summary_text
+                else ""
+            )
+            if listing_anchor:
+                listing_role = norm_category(listing_anchor.get("category") or "top")
+                if listing_role not in ["top", "bottom", "shoes", "outerwear", "dress", "accessory"]:
+                    listing_role = "top"
+                request_text = (
+                    f"The user wants to STYLE this Marketplace Listing with items from their wardrobe: "
+                    f"'{listing_anchor['title']}' (Category: {listing_anchor['category']}, Role: {listing_role}).\n\n"
+                    f"Generate EXACTLY 3 distinct, complete, and coordinated head-to-toe outfit recommendations that integrate this listing with the user's closet pieces.\n"
+                    f"MANDATORY COMPLETE LOOK RULES:\n"
+                    f"1. Every outfit MUST include the listing item (role: '{listing_role}', closet_item_id: '{listing_anchor['id']}', is_listing: true).\n"
+                    f"2. Every outfit MUST be a complete head-to-toe look: include complementary bottom/top, footwear (shoes), and accessories or outerwear from CLOSET_CANDIDATES with exact closet_item_id.\n"
+                    f"3. Make Outfit 1, Outfit 2, and Outfit 3 DISTINCT styling vibes (e.g. Casual Chic, Elevated Evening, Weekend Streetwear).\n"
+                    f"4. For EACH recommendation provide:\n"
+                    f"   - `name`: Catchy outfit name\n"
+                    f"   - `why`: Concise, insightful styling reasoning (1-2 sentences) explaining why this listing pairs with the user's closet items (silhouette balance, color theory, vibe)\n"
+                    f"   - `color_palette`: Array of 2-4 dominant colors in the look (hex codes or color names)\n"
+                    f"   - `metrics`: {{\"harmony_score\": 92, \"versatility_score\": 88, \"style_match\": 95, \"aesthetic_vibe\": \"Casual Chic\"}}\n"
+                    f"   - `items`: The items in the outfit.\n\n"
+                    f"OCCASION: {payload.occasion or 'unspecified (stylish everyday)'}\n"
+                    f"{weather_line}\n\n"
+                    f"LISTING TO STYLE: {json.dumps(listing_anchor, ensure_ascii=False, default=str)}\n\n"
+                    f"CLOSET_CANDIDATES: {json.dumps(closet_short, ensure_ascii=False)}"
                 )
-                rationale = advice.get("reasoning_summary", "") or ""
-                outfit_recommendations = advice.get("outfit_recommendations", []) or []
-                do_dont = advice.get("do_dont", []) or []
-                spoken_reply = advice.get("spoken_reply", "") or ""
+            else:
+                request_text = (
+                    "Complete this outfit using the user's ANCHOR pieces as the starting point. "
+                    "The anchors are listed in priority order (first = most important).\n\n"
+                    "MANDATORY COMPLETE LOOK RULES:\n"
+                    "Every outfit recommendation MUST be a complete, wearable head-to-toe look and MUST contain:\n"
+                    "1. Primary complementary garments: if anchor is a top, include complementary bottom (pants, jeans, skirt); if anchor is bottom, include a top; if anchor is dress, include layering.\n"
+                    "2. SHOES / FOOTWEAR (role: 'shoes'): MANDATORY. Every outfit MUST include footwear (sneakers, boots, loafers, sandals, heels). Pick from CLOSET_CANDIDATES with its exact closet_item_id.\n"
+                    "3. ACCESSORY (role: 'accessory' or 'belt'): MANDATORY. Every outfit MUST include at least one accessory (bag, belt, sunglasses, hat, watch, scarf, or jewelry) to elevate the look. Pick from CLOSET_CANDIDATES with its exact closet_item_id.\n"
+                    "4. Optional layering/outerwear (role: 'outerwear') if appropriate for the occasion or weather.\n\n"
+                    "CRITICAL: Always select matching pieces from CLOSET_CANDIDATES first and copy their exact closet_item_id. "
+                    "Never omit shoes or accessories from any recommendation. Return ONE or TWO outfit recommendations. "
+                    "In `why`, explain the styling reasoning in 1-2 sentences. If weather context is provided AND the occasion sounds outdoor, "
+                    "prioritise weather-appropriate layers/footwear and call that out in the rationale.\n\n"
+                    f"OCCASION: {payload.occasion or 'unspecified (casual by default)'}"
+                    f"{weather_line}\n\n"
+                    f"ANCHORS (priority order): "
+                    f"{json.dumps(anchors_pretty, ensure_ascii=False)}\n\n"
+                    f"CLOSET_CANDIDATES: {json.dumps(closet_short, ensure_ascii=False)}\n\n"
+                    f"MARKET_CANDIDATES: {json.dumps(market_short, ensure_ascii=False)}"
+                )
+            user_profile = {
+                "preferred_language": user_lang,
+                "style_profile": user.get("style_profile"),
+                "sex": user.get("sex"),
+                "body_measurements": user.get("body_measurements"),
+            }
+            advice = await stylist_service.advise(
+                session_id=f"complete-outfit:{user['id']}",
+                user_text=request_text,
+                image_base64=None,
+                weather=weather_ctx,
+                user_profile=user_profile,
+                closet_summary=closet_short + [{"is_anchor": True, **a} for a in anchors_pretty],
+            )
+            rationale = advice.get("reasoning_summary", "") or ""
+            outfit_recommendations = advice.get("outfit_recommendations", []) or []
+            do_dont = advice.get("do_dont", []) or []
+            spoken_reply = advice.get("spoken_reply", "") or ""
 
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("Complete-outfit Gemini stylist call failed: %s", exc)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Complete-outfit Gemini stylist call failed: %s", exc)
 
     if listing_anchor:
         listing_role = norm_category(listing_anchor.get("category") or "top")

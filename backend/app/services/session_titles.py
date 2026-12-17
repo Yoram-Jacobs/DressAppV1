@@ -189,8 +189,6 @@ async def generate_session_title(
     )
     from app.services.llm_gateway import call_main_llm
     try:
-        # Route to on-prem Qwen2.5-VL-3B ('gemma') with skip_translation=True and _TITLE_JSON_SCHEMA
-        # so Free Tier users do not require cloud Gemini and llama-server's json_mode produces {"title": "..."}
         raw = await call_main_llm(
             system_prompt=system_msg,
             user_text=text[:300],
@@ -199,7 +197,6 @@ async def generate_session_title(
             json_schema=_TITLE_JSON_SCHEMA,
             model="gemini-3.5-flash-lite",
             api_key=active_key,
-            force_provider="gemma",
             user=user,
             skip_translation=True,
         )

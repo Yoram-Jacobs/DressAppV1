@@ -44,10 +44,9 @@ graph TD
         db_config[(db.config)]
     end
 
-    %% Downstream Microservices
-    subgraph AI_Engines [Downstream AI Services]
+    %% Downstream AI Service
+    subgraph AI_Engines [Downstream AI Service]
         Gemini[Google Gemini 3.5 Flash-Lite]
-        Eyes[DressApp Eyes :7860 Gemma-4-E4B]
     end
 
     Router --> db_users
@@ -57,15 +56,14 @@ graph TD
     Router --> db_trends
     Router --> db_config
     
-    %% Downstream Probes
+    %% Downstream Probe
     Router -- text('ping') --> Gemini
-    Router -- GET /health --> Eyes
 ```
 
 ### 核心管理能力
 - **实时 KPI 指标监控**：汇总统计活跃用户数、衣橱单品总数、市场在售单品、平台交易手续费、造型师调用量以及已发布的 Trend Scout 趋势报告。
 - **安全身份验证**：生产环境访问受到 Google OAuth 鉴权严格保护（校验 `ADMIN_EMAILS`）；遗留的未经身份验证的测试跳过按钮已彻底清除。
-- **多层级 AI 路由管控**：对主力 **Google Gemini 3.5 Flash-Lite** 网关及位于 7860 端口的本地 **Gemma-4-E4B** Eyes 容器提供直接连通性验证与实时 Ping 诊断。
+- **统一 AI 路由治理**：对支撑造型师、视觉解析、行李箱打包与 Trend Scout 趋势雷达工作流的 **Google Gemini 3.5 Flash-Lite** 网关提供实时诊断与 Ping 连通性验证。
 - **市场安全与内容审核**：具备即时查看、暂停或恢复商品刊登以及调整用户权限的完整能力。
 
 ---
@@ -89,7 +87,7 @@ graph TD
 |                                                                               |
 |  +-------------------------------------------------------------------------+  |
 |  | Downstream Provider Activity (Rolling 200 calls)                        |  |
-|  | gemini-flash: 142 calls (0% err, 280ms) | eyes-gemma: 12 calls (0% err) |  |
+|  | gemini-flash: 142 calls (0% err, 280ms) | openweather: 38 calls (0%)    |  |
 |  +-------------------------------------------------------------------------+  |
 +-------------------------------------------------------------------------------+
 ```
@@ -101,8 +99,7 @@ graph TD
 - **服务提供方活跃度监控**：针对已连接的 AI 及天气接口的近 200 次调用提供滚动遥测分析，精确追踪调用频次、错误率及延迟基准（中位数与 P95）。
 
 #### 2. 服务商标签页 (Providers Tab)
-- **Google Gemini 网关**：展示原生 `google-genai` SDK 的配置状态与连接健康度。点击 **Verify Key** 将发起一次轻量级文本生成 Ping 探测，以确认配额可用性。
-- **Eyes 视觉推理引擎**：检查 CPX32 VPS 本地容器（`http://eyes:7860`）的运行状态。支持在云端视觉与本地自托管 Gemma 推理之间动态切换运行时策略，无需重启后端容器。
+- **Google Gemini 网关**：展示支撑造型师、视觉解析、行李箱打包与 Trend Scout 管线的原生 `google-genai` SDK（`gemini-3.5-flash-lite`）的配置状态与连接健康度。
 
 #### 3. 用户标签页 (Users Tab)
 - **用户档案目录**：支持全文检索，详尽展示用户邮箱、分配角色（`user`、`tester`、`admin`）、当前激活订阅层级（`free`、`manager`、`pro`）、可用积分余额及历史交易记录。
@@ -121,9 +118,8 @@ graph TD
 - **依赖守卫机制**：API 端点在 `backend/app/api/v1/admin.py` 中强制执行 `require_admin` 依赖项，严格比对调用者 JWT 中的邮箱是否包含在生产环境环境变量 `ADMIN_EMAILS` 白名单中。
 - **Google OAuth 深度集成**：生产环境登录流全部接入 Google OAuth（`dressappdeveloper@gmail.com`），坚决杜绝本地硬编码的开发环境跳过逻辑，确保极致安全性。
 
-### 多层级 AI 路由架构
-- **核心生产引擎**：Google Gemini 3.5 Flash-Lite 依托 `backend/app/services/llm_gateway.py` 处理线上所有的造型咨询与图像特征分析。
-- **配额安全网 (Quota Safety Net)**：当 Gemini 遭遇频率或配额限制（`429` / `RESOURCE_EXHAUSTED`）时，系统平滑降级至位于 7860 端口的本地 Gemma-4-E4B 容器，返回 `provider_fallback="gemma"`，全程对用户无感，绝不中断业务。
+### 统一 AI 路由架构
+- **核心生产引擎**：Google Gemini（`gemini-3.5-flash-lite`）依托 `backend/app/services/llm_gateway.py` 与 `backend/app/services/vision/service.py` 处理线上所有的造型咨询、衣物视觉分析、行李箱规划与 Trend Scout 本地化服务。
 
 ### 数据库聚合操作
 - **MongoDB Atlas 数据聚合**：

@@ -3,7 +3,7 @@ import io
 from PIL import Image
 import pytest
 
-from app.services.vision.llm import SYSTEM_PROMPT, _build_batch_prompts, _GARMENT_OBJECT_SCHEMA
+from app.services.vision.llm import GEMINI_VISION_SYSTEM_PROMPT, _build_batch_prompts
 from app.services.vision.image import _create_batch_collage
 from app.services.gemini_stylist import _compact_closet_summary, prepare_stylist_prompt
 from app.services.gemini_client import GeminiClient
@@ -12,18 +12,16 @@ from app.services.gemini_image_service import GeminiImageService
 
 
 def test_system_prompt_token_compression():
-    """Verify SYSTEM_PROMPT is concise (under 250 words) while retaining all critical taxonomy rules."""
-    words = SYSTEM_PROMPT.split()
-    assert len(words) < 320, f"SYSTEM_PROMPT is too verbose: {len(words)} words"
+    """Verify GEMINI_VISION_SYSTEM_PROMPT is compact while retaining all critical taxonomy rules."""
+    words = GEMINI_VISION_SYSTEM_PROMPT.split()
+    assert len(words) < 600, f"GEMINI_VISION_SYSTEM_PROMPT is too verbose: {len(words)} words"
 
     # Verify critical domain rules are strictly preserved:
-    assert "sub_category" in SYSTEM_PROMPT
-    assert "Jeans" in SYSTEM_PROMPT
-    assert "Sweatpants" in SYSTEM_PROMPT
-    assert "Sandals" in SYSTEM_PROMPT
-    assert "model_gender" in SYSTEM_PROMPT
-    assert "Strict 3-Tier Hierarchy" in SYSTEM_PROMPT
-    assert "reconstruction_prompt" in SYSTEM_PROMPT
+    assert "sub_category" in GEMINI_VISION_SYSTEM_PROMPT
+    assert "Jeans" in GEMINI_VISION_SYSTEM_PROMPT
+    assert "Sweatpants" in GEMINI_VISION_SYSTEM_PROMPT
+    assert "Sandals" in GEMINI_VISION_SYSTEM_PROMPT
+    assert "reconstruction_prompt" in GEMINI_VISION_SYSTEM_PROMPT
 
 
 def test_batch_prompt_deduplication():

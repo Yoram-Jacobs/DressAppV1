@@ -221,8 +221,7 @@ export function AdminScreen() {
             </Text>
 
             {(adminState.providersSummary || [
-              { id: 'gemini', name: 'Google Gemini 2.5 Flash', latency: '340ms', status: 'healthy' },
-              { id: 'gemma', name: 'Self-Hosted Gemma-4 Eyes', latency: '120ms', status: 'healthy' },
+              { id: 'gemini', name: 'Google Gemini 3.5 Flash-Lite', latency: '340ms', status: 'healthy' },
               { id: 'segformer', name: 'SegFormer Garment Parser', latency: '210ms', status: 'healthy' },
             ]).map((p: any, idx: number) => (
               <View

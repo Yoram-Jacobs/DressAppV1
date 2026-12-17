@@ -8,7 +8,7 @@
 
 ### 高层概览
 DressApp 集成了双层、高韧性的音频系统，旨在提供与 AI 虚拟造型师的沉浸式、免手操作对话闭环。该系统支持完整的双向语音交互：
-* **语音转文本（STT）**：转录用户的语音指令，以引导衣橱查询、穿搭生成和造型建议。系统会自动在本地部署的 Gemma4 Sidecar 容器与 Google 原生 Gemini 3.5 Flash-Lite 多模态端点之间进行路由。
+* **语音转文本（STT）**：使用 Google 原生的 **Gemini 3.5 Flash-Lite** 多模态端点转录用户的语音指令，以引导衣橱查询、穿搭生成和造型建议。
 * **文本转语音（TTS）**：将虚拟造型师的穿搭建议合成为高质量语音音频。它在服务端利用 Gemini 的原生音频生成能力，同时为 Web 端提供自动客户端 Web Speech 合成，并为移动端提供端侧离线 Piper TTS 引擎。
 
 ### 架构流程
@@ -27,11 +27,8 @@ graph TD
     TextQuery -->|POST /api/v1/stylist| API
 
     subgraph BackendServices["后端服务"]
-        API --> STT[STT 服务: EyesSTTService]
-        STT -->|检查覆盖配置| Provider{提供商?}
-        Provider -->|Gemma| Gemma[Gemma4 Sidecar 容器]
-        Provider -->|Gemini| GeminiSTT[Gemini 3.5 Flash-Lite 多模态]
-        Gemma -->|回退| GeminiSTT
+        API --> STT[STT 服务: GeminiSTTService]
+        STT -->|音频字节 + 提示词| GeminiSTT[Gemini 3.5 Flash-Lite 多模态]
         
         API --> Brain[Stylist Brain 服务]
         Brain -->|文本响应| TTS[TTS 服务: GeminiTTSService]
@@ -49,7 +46,7 @@ graph TD
 ### 用户价值
 * **无摩擦交互**：用户无需手动输入，即可直接通过语音描述穿搭需求、查询衣橱单品并请求搭配方案。
 * **低延迟与高响应速度**：实时客户端语音识别在用户说话的同时提供即时的可视化转录反馈。
-* **故障安全与高鲁棒性**：若专用的 Gemma4 模型不可用，系统会自动回退至 Gemini 3.5 Flash-Lite；若服务端语音生成失败，浏览器会立即使用 Web Speech API 在本地合成语音。
+* **故障安全与高鲁棒性**：若服务端语音生成失败，浏览器会立即使用 Web Speech API 在本地合成语音。
 * **隐私与离线能力**：Piper/Sherpa-ONNX 集成模式可确保移动客户端应用完全在端侧运行语音生成，节省服务器带宽并保护用户隐私。
 
 ---
@@ -102,10 +99,8 @@ graph TD
 
 ### 核心编排与 AI/逻辑
 
-#### 双层语音转文本（`stt_service.py`）
-后端编排器使用 `EyesSTTService` 实现了一套高可靠、故障安全的双路径转录系统：
-1. **专用容器路径（Gemma4）**：当启用 `EYES_PROVIDER=gemma` 时，服务会向 Gemma4 容器空间（`EYES_GEMMA_SPACE_URL`）发起携带音频文件的 `POST` 请求。
-2. **原生多模态路径（Gemini 3.5 Flash-Lite）**：若 Gemma 容器失败或被旁路，则由 `GeminiSTTService` 接管。音频字节会被封装为内联多模态对象并直接交由 Gemini 处理：
+#### 语音转文本（`stt_service.py`）
+后端编排器使用 `GeminiSTTService`，通过直接传入内联音频字节，原生依托 **Gemini（`gemini-3.5-flash-lite`）** 转录用户语音音频：
    ```python
    # Gemini STT transcription request configuration
    text = await client.vision(

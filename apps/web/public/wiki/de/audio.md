@@ -8,7 +8,7 @@ Dieses Dokument bietet eine umfassende technische Aufschlüsselung, Architektura
 
 ### Überblick
 DressApp integriert ein zweistufiges, hochgradig ausfallsicheres Audiosystem, das eine immersive, freihändige Gesprächsschleife mit dem virtuellen KI-Stylisten ermöglicht. Das System unterstützt vollständige bidirektionale Sprachinteraktion:
-* **Speech-to-Text (STT)**: Transkribiert Sprachbefehle der Nutzerinnen und Nutzer für Kleiderschrank-Abfragen, Outfit-Erstellungen und Stilberatung. Das System routet automatisch zwischen einem lokalen Gemma4-Sidecar-Container und dem nativen multimodalen Endpoint Gemini 3.5 Flash-Lite von Google.
+* **Speech-to-Text (STT)**: Transkribiert Sprachbefehle der Nutzerinnen und Nutzer für Kleiderschrank-Abfragen, Outfit-Erstellungen und Stilberatung über den nativen multimodalen Endpoint **Gemini 3.5 Flash-Lite** von Google.
 * **Text-to-Speech (TTS)**: Wandelt die Outfit-Empfehlungen des virtuellen Stylisten in hochwertige gesprochene Audioausgaben um. Serverseitig kommt die native Audio-Generierung von Gemini zum Einsatz, ergänzt durch automatische clientseitige Web-Speech-Synthese sowie offline-fähige On-Device-Piper-TTS-Engines für mobile Pods.
 
 ### Architekturfluss
@@ -27,11 +27,8 @@ graph TD
     TextQuery -->|POST /api/v1/stylist| API
 
     subgraph BackendServices["Backend-Dienste"]
-        API --> STT["STT-Dienst: EyesSTTService"]
-        STT -->|Override prüfen| Provider{"Anbieter?"}
-        Provider -->|Gemma| Gemma["Gemma4-Sidecar-Container"]
-        Provider -->|Gemini| GeminiSTT["Gemini 3.5 Flash-Lite Multimodal"]
-        Gemma -->|Fallback| GeminiSTT
+        API --> STT["STT-Dienst: GeminiSTTService"]
+        STT -->|Audio-Bytes + Prompt| GeminiSTT["Gemini 3.5 Flash-Lite Multimodal"]
         
         API --> Brain["Stylist-Brain-Dienst"]
         Brain -->|Textantwort| TTS["TTS-Dienst: GeminiTTSService"]
@@ -49,7 +46,7 @@ graph TD
 ### Nutzenversprechen für Anwender
 * **Nahtlose Interaktion**: Sie können Styling-Fragen beschreiben, Kleidungsstücke abfragen und Outfit-Kombinationen vollständig freihändig anfordern.
 * **Geringe Latenz & hohe Reaktionsgeschwindigkeit**: Die clientseitige Echtzeit-Spracherkennung liefert während des Sprechens sofortiges visuelles Transkriptions-Feedback.
-* **Ausfallsicherheit (Fail-Safe)**: Fällt das dedizierte Gemma4-Modell aus, wechselt das System automatisch auf Gemini 3.5 Flash-Lite. Scheitert die serverseitige Sprachgenerierung, synthetisiert der Browser den Text unmittelbar lokal über die Web Speech API.
+* **Ausfallsicherheit (Fail-Safe)**: Scheitert die serverseitige Sprachgenerierung, synthetisiert der Browser den Text unmittelbar lokal über die Web Speech API.
 * **Datenschutz & Offline-Fähigkeit**: Das Piper-/Sherpa-ONNX-Integrationsmuster ermöglicht mobilen Client-Apps eine vollständige Sprachgenerierung direkt auf dem Gerät, spart Server-Bandbreite und schützt Ihre Privatsphäre.
 
 ---
@@ -102,10 +99,8 @@ graph TD
 
 ### Kernorchestrierung & KI-Logik
 
-#### Zweistufiges Speech-to-Text (`stt_service.py`)
-Der Backend-Orchestrator nutzt `EyesSTTService`, um ein robustes, ausfallsicheres Dual-Path-Transkriptionssystem bereitzustellen:
-1. **Dedizierter Container-Pfad (Gemma4)**: Ist `EYES_PROVIDER=gemma` aktiv, sendet der Dienst eine `POST`-Anfrage mit der Audiodatei an den Gemma4-Container-Space (`EYES_GEMMA_SPACE_URL`).
-2. **Nativer multimodaler Pfad (Gemini 3.5 Flash-Lite)**: Fällt der Gemma-Container aus oder wird umgangen, übernimmt `GeminiSTTService`. Die Audio-Bytes werden in ein Inline-Multimodal-Objekt umgewandelt und direkt von Gemini verarbeitet:
+#### Speech-to-Text (`stt_service.py`)
+Der Backend-Orchestrator nutzt `GeminiSTTService`, um gesprochene Nutzer-Audiodaten nativ mit Gemini (`gemini-3.5-flash-lite`) zu transkribieren und die Inline-Audio-Bytes direkt zu übergeben:
    ```python
    # Gemini STT transcription request configuration
    text = await client.vision(

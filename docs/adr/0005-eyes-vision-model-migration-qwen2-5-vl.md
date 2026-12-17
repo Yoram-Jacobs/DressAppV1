@@ -1,5 +1,7 @@
 # ADR-0005: Eyes Vision Model Migration to Qwen2.5-VL-3B-Instruct
 
+> **Status:** Superseded for live runtime by [ADR-0006](0006-standardize-runtime-ai-on-gemini.md).
+
 ## Context
 
 DressApp's on-premise vision service (`dressapp-eyes`) extracts structured garment metadata (category, sub_category, item_type, cut, fabric composition, color weights, pattern, formality, and localized captions) from uploaded photos and segmented crops. 

@@ -3413,14 +3413,10 @@
       "active": "Aktiv:",
       "clear_override": "Überschreibung löschen",
       "developer_internal": "Entwickler / Intern",
-      "eyes_vision_provider": "Eyes-Vision-Anbieter",
       "gemini": "Zwillinge",
-      "gemma": "Gemma",
       "last_analyze_call": "Letzter Analyse-Aufruf",
       "override_set_by": "Überschreibung gesetzt durch",
-      "refresh_status": "Status aktualisieren",
-      "routes_the_closet_analyzer_between": "Routet den Closet Analyzer zwischen Googles Gemini 2.5 Flash und dem selbst gehosteten Gemma-4 E2B-Endpunkt. Die Überschreibung wird in der Mongo dieses Pods gespeichert. Wenn Gemma nicht erreichbar ist, wird automatisch auf Gemini zurückgegriffen.",
-      "toggle_eyes_provider": "Eyes-Anbieter umschalten"
+      "refresh_status": "Status aktualisieren"
     },
     "outfitCanvas": {
       "brief": "Briefing:",

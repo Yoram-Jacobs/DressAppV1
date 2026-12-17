@@ -3413,14 +3413,10 @@
       "active": "Activo:",
       "clear_override": "Borrar anulación",
       "developer_internal": "Desarrollador / Interno",
-      "eyes_vision_provider": "Proveedor de visión Eyes",
       "gemini": "Géminis",
-      "gemma": "Gema",
       "last_analyze_call": "Última llamada de análisis",
       "override_set_by": "Anulación establecida por",
-      "refresh_status": "Actualizar estado",
-      "routes_the_closet_analyzer_between": "Dirige el analizador entre Google Gemini 2.5 Flash y el endpoint autohospedado de Gemma-4 E2B. La anulación se guarda en el Mongo de este pod. Si Gemma no está disponible, se usa Gemini.",
-      "toggle_eyes_provider": "Alternar proveedor Eyes"
+      "refresh_status": "Actualizar estado"
     },
     "outfitCanvas": {
       "brief": "Briefing:",

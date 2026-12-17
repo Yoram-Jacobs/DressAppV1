@@ -44,10 +44,9 @@ graph TD
         db_config[(db.config)]
     end
 
-    %% Downstream Microservices
-    subgraph AI_Engines [Downstream AI Services]
+    %% Downstream AI Service
+    subgraph AI_Engines [Downstream AI Service]
         Gemini[Google Gemini 3.5 Flash-Lite]
-        Eyes[DressApp Eyes :7860 Gemma-4-E4B]
     end
 
     Router --> db_users
@@ -57,15 +56,14 @@ graph TD
     Router --> db_trends
     Router --> db_config
     
-    %% Downstream Probes
+    %% Downstream Probe
     Router -- text('ping') --> Gemini
-    Router -- GET /health --> Eyes
 ```
 
 ### Principais Capacidades Administrativas
 - **Visibilidade de KPIs em Tempo Real**: Métricas consolidadas sobre usuários ativos, total de itens de vestuário, volume do marketplace, taxas da plataforma, chamadas ao estilista e relatórios publicados no Trend Scout.
 - **Autenticação Segura**: O acesso em produção é protegido exclusivamente via autenticação Google OAuth (`ADMIN_EMAILS`); atalhos não autenticados herdados foram descontinuados.
-- **Governança de Roteamento de IA Multinível**: Verificação direta e testes de ping em tempo real para o gateway principal do **Google Gemini 3.5 Flash-Lite** e para o contêiner Eyes **Gemma-4-E4B** on-premises na porta 7860.
+- **Governança Unificada de Roteamento de IA**: Diagnósticos em tempo real e verificação de ping para o gateway **Google Gemini 3.5 Flash-Lite** que alimenta os fluxos de Estilista, Visão, Mala e Trend Scout.
 - **Segurança e Moderação do Marketplace**: Capacidade imediata para inspecionar, suspender ou reativar anúncios e gerenciar privilégios de usuários.
 
 ---
@@ -89,7 +87,7 @@ O painel administrativo é organizado em abas com layout limpo e otimizado para 
 |                                                                               |
 |  +-------------------------------------------------------------------------+  |
 |  | Downstream Provider Activity (Rolling 200 calls)                        |  |
-|  | gemini-flash: 142 calls (0% err, 280ms) | eyes-gemma: 12 calls (0% err) |  |
+|  | gemini-flash: 142 calls (0% err, 280ms) | openweather: 38 calls (0%)    |  |
 |  +-------------------------------------------------------------------------+  |
 +-------------------------------------------------------------------------------+
 ```
@@ -101,8 +99,7 @@ O painel administrativo é organizado em abas com layout limpo e otimizado para 
 - **Monitor de Atividade de Provedores**: Telemetria contínua dos endpoints de IA e clima conectados, exibindo contagem de requisições, percentual de erros e métricas de latência (mediana e p95).
 
 #### 2. Aba Provedores (Providers)
-- **Gateway Google Gemini**: Exibe o status de configuração e a integridade da conexão para o SDK nativo `google-genai`. Ao tocar em **Verify Key**, um ping leve de geração de texto é disparado para checar a disponibilidade de cota.
-- **Motor de Visão Eyes**: Inspeciona o contêiner on-premises do VPS CPX32 (`http://eyes:7860`). Permite alternar o mecanismo ativo entre visão na nuvem e inferência local Gemma sem reiniciar os pods backend.
+- **Gateway Google Gemini**: Exibe o status de configuração e a integridade da conexão para o SDK nativo `google-genai` (`gemini-3.5-flash-lite`) que alimenta os pipelines de Estilista, Visão, Mala e Trend Scout.
 
 #### 3. Aba Usuários (Users)
 - **Diretório de Usuários**: Lista com busca detalhando e-mail, função (`user`, `tester`, `admin`), plano ativo (`free`, `manager`, `pro`), saldo de créditos e histórico de transações.
@@ -121,9 +118,8 @@ O painel administrativo é organizado em abas com layout limpo e otimizado para 
 - **Guarda de Dependência**: Os endpoints da API exigem a dependência `require_admin` em `backend/app/api/v1/admin.py`, checando se o e-mail no JWT está configurado na variável de ambiente `ADMIN_EMAILS` de produção.
 - **Integração com Google OAuth**: O login em produção utiliza o fluxo do Google OAuth (`dressappdeveloper@gmail.com`), eliminando credenciais de desenvolvimento locais para reforçar a segurança.
 
-### Infraestrutura de Roteamento de IA Multinível
-- **Motor Principal**: Google Gemini 3.5 Flash-Lite processa consultas de estilo e análises visuais em produção por meio do `backend/app/services/llm_gateway.py`.
-- **Rede de Segurança de Cotas**: Caso o Gemini atinja limites de requisições (`429` / `RESOURCE_EXHAUSTED`), o fluxo é redirecionado suavemente para o contêiner on-premises Gemma-4-E4B na porta 7860, retornando `provider_fallback="gemma"` sem afetar a experiência do usuário.
+### Infraestrutura Unificada de Roteamento de IA
+- **Motor Principal**: Google Gemini (`gemini-3.5-flash-lite`) processa consultas de estilo em produção, análise visual de peças, planejamento de malas e localização do Trend Scout por meio de `backend/app/services/llm_gateway.py` e `backend/app/services/vision/service.py`.
 
 ### Operações com Banco de Dados
 - **Agregações no MongoDB Atlas**:

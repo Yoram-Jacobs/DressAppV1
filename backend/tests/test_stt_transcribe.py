@@ -36,7 +36,7 @@ async def test_stylist_transcribe_success():
 
 
 @pytest.mark.anyio
-async def test_stylist_transcribe_eyes_v1_model_routes_to_gemma():
+async def test_stylist_transcribe_eyes_v1_model_routes_to_gemini():
     mock_user = {
         "id": "user123",
         "email": "user@dressapp.co",
@@ -62,7 +62,7 @@ async def test_stylist_transcribe_eyes_v1_model_routes_to_gemma():
         assert data["text"] == "חליפה אלגנטית לערב"
         assert data["language"] == "he"
         assert mock_transcribe.await_count == 1
-        # Verify provider="gemma" was routed for Eyes v1
+        # Verify provider="gemini" is always routed
         _, kwargs = mock_transcribe.call_args
-        assert kwargs.get("provider") == "gemma"
+        assert kwargs.get("provider") == "gemini"
 

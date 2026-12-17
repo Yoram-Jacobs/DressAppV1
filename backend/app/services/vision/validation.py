@@ -897,11 +897,7 @@ def _sanitize_sleeve_and_cut_for_non_tops(res: dict[str, Any]) -> None:
 
 
 def _sanitize_foreign_token_bleed(res: dict[str, Any], language: str | None = None) -> None:
-    """Strip CJK ideographs and Korean Hangul from non-Asian target languages.
-
-    Multilingual quantized models (like Gemma-4 Q3_K_M) occasionally leak
-    Korean/Chinese subwords into Hebrew, Arabic, or English text (e.g. '길 색').
-    """
+    """Strip CJK ideographs and Korean Hangul from non-Asian target languages."""
     lang = (language or "en").lower().strip()
     if lang in ("zh", "ja", "ko"):
         return
@@ -2332,11 +2328,10 @@ def _coerce_single_garment(
 ) -> dict[str, Any]:
     """Collapse a list-of-garments response into the single-item contract.
 
-    Eyes v3 (Gemma 4) sometimes returns ``[{...}, {...}]`` when a crop
-    accidentally bundles two garments, or in the already-cropped fast
-    path. ``analyze()`` is contractually single-garment, so we pick the
-    first entry (model orders by prominence) and log so we can monitor
-    how often this happens.
+    VLMs sometimes return ``[{...}, {...}]`` when a crop accidentally
+    bundles two garments, or in the already-cropped fast path.
+    ``analyze()`` is contractually single-garment, so we pick the
+    first entry (model orders by prominence).
     """
     if isinstance(parsed, list):
         items = [x for x in parsed if isinstance(x, dict)]

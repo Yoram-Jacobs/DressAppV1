@@ -3420,14 +3420,10 @@
       "active": "Ativo:",
       "clear_override": "Limpar substituição",
       "developer_internal": "Programador / Interno",
-      "eyes_vision_provider": "Fornecedor de visão Eyes",
       "gemini": "Gêmeos",
-      "gemma": "Gema",
       "last_analyze_call": "Última chamada de análise",
       "override_set_by": "Substituição definida por",
-      "refresh_status": "Atualizar estado",
-      "routes_the_closet_analyzer_between": "Encaminha o analisador entre o Google Gemini 2.5 Flash e o endpoint autohospedado Gemma-4 E2B. A substituição é guardada no Mongo deste pod. Se o Gemma estiver inacessível, o pedido reverte para o Gemini.",
-      "toggle_eyes_provider": "Alternar fornecedor Eyes"
+      "refresh_status": "Atualizar estado"
     },
     "outfitCanvas": {
       "brief": "Briefing:",

@@ -44,10 +44,9 @@ graph TD
         db_config[(db.config)]
     end
 
-    %% Downstream Microservices
-    subgraph AI_Engines [Downstream AI Services]
+    %% Downstream AI Service
+    subgraph AI_Engines [Downstream AI Service]
         Gemini[Google Gemini 3.5 Flash-Lite]
-        Eyes[DressApp Eyes :7860 Gemma-4-E4B]
     end
 
     Router --> db_users
@@ -57,15 +56,14 @@ graph TD
     Router --> db_trends
     Router --> db_config
     
-    %% Downstream Probes
+    %% Downstream Probe
     Router -- text('ping') --> Gemini
-    Router -- GET /health --> Eyes
 ```
 
 ### Key Administrative Capabilities
 - **Real-Time KPI Visibility**: Summary metrics covering active users, total closet items, marketplace volume, platform fees, stylist calls, and published Trend Scout reports.
 - **Secure Authentication**: Production access is strictly gated behind Google OAuth authentication (`ADMIN_EMAILS`); legacy unauthenticated bypass buttons have been eliminated.
-- **Multi-Tier AI Routing Governance**: Direct verification and live ping diagnostics for the primary **Google Gemini 3.5 Flash-Lite** gateway and the on-premises **Gemma-4-E4B** Eyes container on port 7860.
+- **Unified AI Routing Governance**: Live diagnostics and ping verification for the **Google Gemini 3.5 Flash-Lite** gateway powering Stylist, Vision, Suitcase, and Trend Scout workflows.
 - **Marketplace Safety & Moderation**: Instant capability to inspect, pause, or restore listings and manage user privileges.
 
 ---
@@ -89,7 +87,7 @@ The Admin panel is organized into a clean, multi-tab layout optimized for high-d
 |                                                                               |
 |  +-------------------------------------------------------------------------+  |
 |  | Downstream Provider Activity (Rolling 200 calls)                        |  |
-|  | gemini-flash: 142 calls (0% err, 280ms) | eyes-gemma: 12 calls (0% err) |  |
+|  | gemini-flash: 142 calls (0% err, 280ms) | openweather: 38 calls (0%)    |  |
 |  +-------------------------------------------------------------------------+  |
 +-------------------------------------------------------------------------------+
 ```
@@ -101,8 +99,7 @@ The Admin panel is organized into a clean, multi-tab layout optimized for high-d
 - **Provider Activity Monitor**: Rolling telemetry for connected AI and weather endpoints, tracking call counts, error percentages, and latency benchmarks (median and p95).
 
 #### 2. Providers Tab
-- **Google Gemini Gateway**: Displays configuration status and connection health for the native `google-genai` SDK. Tapping **Verify Key** executes a lightweight text-generation ping to confirm quota availability.
-- **Eyes Vision Engine**: Inspects the on-prem CPX32 VPS container (`http://eyes:7860`). Allows toggling the runtime override between cloud vision and self-hosted Gemma inference without restarting backend pods.
+- **Google Gemini Gateway**: Displays configuration status and connection health for the native `google-genai` SDK (`gemini-3.5-flash-lite`) powering Stylist, Vision, Suitcase, and Trend Scout pipelines.
 
 #### 3. Users Tab
 - **User Directory**: Searchable list detailing user email, assigned role (`user`, `admin`), active tier (`free`, `manager`, `pro`), credit balance, and transaction history.
@@ -120,9 +117,8 @@ The Admin panel is organized into a clean, multi-tab layout optimized for high-d
 - **Dependency Guard**: API endpoints enforce the `require_admin` dependency in `backend/app/api/v1/admin.py`, checking that the caller's JWT email is included in the production `ADMIN_EMAILS` environment variable.
 - **Google OAuth Integration**: Production sign-in flows through Google OAuth (`dressappdeveloper@gmail.com`), removing local hardcoded dev shortcuts for hardened security.
 
-### Multi-Tier AI Routing Infrastructure
-- **Primary Engine**: Google Gemini 3.5 Flash-Lite handles production stylist inquiries and vision analysis via `backend/app/services/llm_gateway.py`.
-- **Quota Safety Net**: If Gemini encounters rate limits (`429` / `RESOURCE_EXHAUSTED`), the request seamlessly falls back to the on-prem Gemma-4-E4B container on port 7860, returning `provider_fallback="gemma"` without interrupting user workflows.
+### Unified AI Routing Infrastructure
+- **Primary Engine**: Google Gemini (`gemini-3.5-flash-lite`) handles production stylist inquiries, garment vision analysis, suitcase planning, and trend scout localization via `backend/app/services/llm_gateway.py` and `backend/app/services/vision/service.py`.
 
 ### Database Operations
 - **MongoDB Atlas Aggregations**:

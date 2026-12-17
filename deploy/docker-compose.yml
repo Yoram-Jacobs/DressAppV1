@@ -119,7 +119,7 @@ services:
       GOOGLE_API_KEY: ${GEMINI_API_KEY:-}
     expose:
       - "7860"
-    # Memory ceiling: Q4_K_M of a ~5B Gemma model resides at ~4 GB.
+    # Memory ceiling: Q4_K_M of a quantized ~4B model resides at ~2.5-4 GB.
     # CX22 users (4 GB total) MUST add swap before bringing this up
     # (see inference-server/eyes/README.md). CX32 users have 2 GB
     # headroom and don't need swap. We don't set a hard limit here

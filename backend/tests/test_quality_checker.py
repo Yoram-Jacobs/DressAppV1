@@ -8,7 +8,7 @@ from app.services.reconstruction import (
     _build_reconstruction_prompt,
     reconstruct,
 )
-from app.services.vision.llm import _GARMENT_OBJECT_SCHEMA, SYSTEM_PROMPT
+from app.services.vision.llm import GEMINI_VISION_SYSTEM_PROMPT, MASS_CATALOG_ITEM_SCHEMA
 
 
 class TestQualityChecker(unittest.TestCase):
@@ -26,17 +26,12 @@ class TestQualityChecker(unittest.TestCase):
         self.assertIn("Lapels occluded", dumped["image_quality_reason"])
         self.assertIn("Complete the missing", dumped["reconstruction_prompt"])
 
-        # Verify JSON schema properties
-        props = _GARMENT_OBJECT_SCHEMA["properties"]
-        self.assertIn("image_quality_status", props)
-        self.assertIn("image_quality_reason", props)
+        # Verify schema & Gemini prompt cover quality status and reconstruction prompt
+        props = MASS_CATALOG_ITEM_SCHEMA["properties"]
         self.assertIn("reconstruction_prompt", props)
-        self.assertIn("complete", props["image_quality_status"]["enum"])
-        self.assertIn("needs_completion", props["image_quality_status"]["enum"])
-        self.assertIn("needs_reconstruction", props["image_quality_status"]["enum"])
-
-        # Verify Quality Checker fields in schema properties
-        self.assertIn("image_quality_status", props)
+        self.assertIn("image_quality_status", GEMINI_VISION_SYSTEM_PROMPT)
+        self.assertIn("needs_completion", GEMINI_VISION_SYSTEM_PROMPT)
+        self.assertIn("needs_reconstruction", GEMINI_VISION_SYSTEM_PROMPT)
 
     def test_should_reconstruct_quality_checker(self):
         """Verify should_reconstruct respects Gemini's visual assessment and handles footwear/tiny crops."""

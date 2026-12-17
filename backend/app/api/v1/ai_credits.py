@@ -95,15 +95,8 @@ async def get_pricing_info(user: dict | None = Depends(get_current_user_optional
     """Get comprehensive pricing and credit information (publicly accessible)."""
     try:
         user_tier = "free"
-        from app.services import eyes_override
-
-        active_provider = await eyes_override.get_active_provider()
-        if active_provider == "gemma":
-            ai_provider = "dressapp_eyes"
-            ai_model = "Qwen2.5-VL-3B-Instruct"
-        else:
-            ai_provider = settings.DEFAULT_STYLIST_PROVIDER or "gemini"
-            ai_model = settings.DEFAULT_STYLIST_MODEL or "gemini-3.5-flash-lite"
+        ai_provider = settings.DEFAULT_STYLIST_PROVIDER or "gemini"
+        ai_model = settings.DEFAULT_STYLIST_MODEL or "gemini-3.5-flash-lite"
         ai_daily_used = 0
         total_credits = 0
         free_credits = 0

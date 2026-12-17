@@ -3413,14 +3413,10 @@
       "active": "نشط:",
       "clear_override": "مسح التجاوز",
       "developer_internal": "مطور / داخلي",
-      "eyes_vision_provider": "مزود رؤية Eyes",
       "gemini": "تَوأَم",
-      "gemma": "جيما",
       "last_analyze_call": "آخر مكالمة تحليل",
       "override_set_by": "تم تعيين التجاوز بواسطة",
-      "refresh_status": "تحديث الحالة",
-      "routes_the_closet_analyzer_between": "يوجه محلل الخزانة بين Google Gemini 2.5 Flash ونقطة نهاية Gemma-4 E2B المستضافة ذاتيًا. يتم حفظ التجاوز في Mongo لهذا القسم ويستمر بعد إعادة تشغيل الحاوية. إذا تعذر الوصول إلى Gemma، يتم الرجوع تلقائيًا إلى Gemini.",
-      "toggle_eyes_provider": "تبديل مزود Eyes"
+      "refresh_status": "تحديث الحالة"
     },
     "outfitCanvas": {
       "brief": "ملخص:",

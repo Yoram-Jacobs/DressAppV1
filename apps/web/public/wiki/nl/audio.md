@@ -8,7 +8,7 @@ Dit document biedt een uitgebreid technisch overzicht, een architectuuranalyse e
 
 ### Overzicht op hoofdniveau
 DressApp integreert een tweetraps, uiterst veerkrachtig audiosysteem dat is ontworpen om een meeslepende, handsfree gesprekslus met de AI Virtuele Stylist te bieden. Het systeem ondersteunt volledige bidirectionele spraak:
-* **Speech-to-Text (STT)**: Zet gesproken opdrachten van de gebruiker om in tekst voor kastzoekopdrachten, outfitcreatie en stijladvies. Het schakelt automatisch tussen een on-premises Gemma4-sidecarcontainer en Google's native multimodale Gemini 3.5 Flash-Lite-eindpunt.
+* **Speech-to-Text (STT)**: Zet gesproken opdrachten van de gebruiker om in tekst voor kastzoekopdrachten, outfitcreatie en stijladvies met behulp van Google's native multimodale **Gemini 3.5 Flash-Lite**-eindpunt.
 * **Text-to-Speech (TTS)**: Synthetiseert het outfitadvies van de Virtuele Stylist tot gesproken audio van hoge kwaliteit. Dit maakt op serverniveau gebruik van Gemini's native audiogeneratie, met automatische client-side Web Speech-synthese en on-device offline Piper TTS-engines voor mobiele pods.
 
 ### Architectuurstroom
@@ -27,11 +27,8 @@ graph TD
     TextQuery -->|POST /api/v1/stylist| API
 
     subgraph Backendservices
-        API --> STT[STT-service: EyesSTTService]
-        STT -->|Overschrijving controleren| Provider{Provider?}
-        Provider -->|Gemma| Gemma[Gemma4-sidecarcontainer]
-        Provider -->|Gemini| GeminiSTT[Gemini 3.5 Flash-Lite Multimodal]
-        Gemma -->|Fallback| GeminiSTT
+        API --> STT[STT-service: GeminiSTTService]
+        STT -->|Audiobytes + Prompt| GeminiSTT[Gemini 3.5 Flash-Lite Multimodal]
         
         API --> Brain[Stylist Brain-service]
         Brain -->|Tekstantwoord| TTS[TTS-service: GeminiTTSService]
@@ -49,7 +46,7 @@ graph TD
 ### Waardepropositie voor de gebruiker
 * **Wrijvingsloze interactie**: Gebruikers kunnen stijldilemma's beschrijven, kledingstukken opzoeken en outfitcombinaties aanvragen volledig handsfree.
 * **Lage latentie & hoge responsiviteit**: Real-time spraakherkenning aan de clientzijde geeft directe visuele transcriptiefeedback terwijl de gebruiker spreekt.
-* **Foutbestendige robuustheid**: Als het speciale Gemma4-model uitvalt, schakelt het systeem automatisch terug naar Gemini 3.5 Flash-Lite. Als spraakgeneratie op de server mislukt, synthetiseert de browser de tekst onmiddellijk lokaal via de Web Speech API.
+* **Foutbestendige robuustheid**: Als spraakgeneratie op de server mislukt, synthetiseert de browser de tekst onmiddellijk lokaal via de Web Speech API.
 * **Privacy & offline mogelijkheden**: Het Piper/Sherpa-ONNX-integratiepatroon zorgt ervoor dat mobiele clientapps spraakgeneratie volledig op het apparaat kunnen uitvoeren, wat serverbandbreedte bespaart en de privacy van de gebruiker beschermt.
 
 ---
@@ -102,10 +99,8 @@ graph TD
 
 ### Kernorkestratie & AI/Logica
 
-#### Tweetraps Speech-to-Text (`stt_service.py`)
-De backend-orchestrator gebruikt `EyesSTTService` om een robuust, fouttolerant transcriptiesysteem met twee paden te implementeren:
-1. **Speciaal containerpad (Gemma4)**: Wanneer `EYES_PROVIDER=gemma` actief is, dient de service een `POST`-verzoek met het audiobestand in bij de Gemma4-containerruimte (`EYES_GEMMA_SPACE_URL`).
-2. **Native multimodaal pad (Gemini 3.5 Flash-Lite)**: Als de Gemma-container faalt of wordt overgeslagen, neemt `GeminiSTTService` het over. De audiobytes worden geconverteerd naar een inline multimodaal object en rechtstreeks door Gemini verwerkt:
+#### Speech-to-Text (`stt_service.py`)
+De backend-orchestrator gebruikt `GeminiSTTService` om gesproken gebruikersaudio native te transcriberen met Gemini (`gemini-3.5-flash-lite`), waarbij de inline audiobytes rechtstreeks worden doorgegeven:
    ```python
    # Gemini STT transcription request configuration
    text = await client.vision(

@@ -1,10 +1,4 @@
-"""translation_service.py - Production Google Translate Integration for DressApp Eyes.
-
-Integrates Google Translate into the on-premises Eyes (Qwen2.5-VL-3B / Gemma-4-E4B)
-pipeline. Because lightweight models running on CPU cannot reliably generate or translate
-non-English languages (often hallucinating gibberish or truncating tokens), the Eyes
-pipeline runs in canonical English, and this service provides high-fidelity, native
-Google Translation for all 13 supported languages.
+"""translation_service.py - Google Cloud Translation & Gemini localization integration.
 
 Supported translation engines:
 1. Google Cloud Translation REST API (v2) if a working GOOGLE_TRANSLATE_API_KEY is active.

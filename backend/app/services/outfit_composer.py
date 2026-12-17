@@ -19,9 +19,8 @@ Pipeline (per ``compose_outfit`` call):
     7. Build & return the structured ``OutfitCanvas``.
 
 The composer is **model-agnostic** — every LLM call goes through
-``app.services.gemini_stylist`` /​ ``garment_vision`` which already obey
-``settings.gemini_chat_key``. When the Gemma 4 fine-tune lands those two
-modules are the only files that need to change.
+``app.services.gemini_stylist`` / ``garment_vision`` which already obey
+``settings.gemini_chat_key``.
 """
 from __future__ import annotations
 

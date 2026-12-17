@@ -7,7 +7,7 @@
  *
  * When unsupported (e.g. Firefox desktop), `isSTTSupported()` / `isTTSSupported()`
  * return `false` and callers should fall back to the server-side
- * Gemini/Gemma STT & Gemini TTS / mobile Piper v1.8.0 (Sherpa-ONNX) pipeline.
+ * Gemini STT & Gemini TTS / mobile Piper v1.8.0 (Sherpa-ONNX) pipeline.
  */
 
 /* ---------- BCP-47 locale mapping ---------- */

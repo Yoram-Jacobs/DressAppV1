@@ -3413,14 +3413,10 @@
       "active": "Actif :",
       "clear_override": "Effacer l'exception",
       "developer_internal": "Développeur / Interne",
-      "eyes_vision_provider": "Fournisseur de vision Eyes",
       "gemini": "Gémeaux",
-      "gemma": "Gemme",
       "last_analyze_call": "Dernier appel d'analyse",
       "override_set_by": "Exception définie par",
-      "refresh_status": "Actualiser le statut",
-      "routes_the_closet_analyzer_between": "Dirige l'analyseur entre Google Gemini 2.5 Flash et le point de terminaison Gemma-4 E2B. L'exception est stockée dans le Mongo de ce pod. Si Gemma est injoignable, Gemini prend le relais.",
-      "toggle_eyes_provider": "Basculer le fournisseur Eyes"
+      "refresh_status": "Actualiser le statut"
     },
     "outfitCanvas": {
       "brief": "Brief :",

@@ -8,7 +8,7 @@ Este documento ofrece un desglose técnico completo, análisis arquitectónico y
 
 ### Descripción general de alto nivel
 DressApp integra un sistema de audio de doble nivel y alta resiliencia diseñado para ofrecer un ciclo de conversación inmersivo y manos libres con el Estilista Virtual IA. El sistema admite voz bidireccional completa:
-* **Voz a texto (STT)**: Transcribe los comandos de voz del usuario para guiar consultas del armario, creación de conjuntos y consejos de estilo. Enruta automáticamente entre un contenedor sidecar local de Gemma4 y el endpoint multimodal nativo Gemini 3.5 Flash-Lite de Google.
+* **Voz a texto (STT)**: Transcribe los comandos de voz del usuario para guiar consultas del armario, creación de conjuntos y consejos de estilo mediante el endpoint multimodal nativo **Gemini 3.5 Flash-Lite** de Google.
 * **Texto a voz (TTS)**: Sintetiza los consejos de vestimenta del Estilista Virtual en audio hablado de alta calidad. Aprovecha las capacidades nativas de generación de audio de Gemini en el servidor, con síntesis automática mediante Web Speech en el cliente y motores locales Piper TTS sin conexión para entornos móviles.
 
 ### Flujo arquitectónico
@@ -27,11 +27,8 @@ graph TD
     TextQuery -->|POST /api/v1/stylist| API
 
     subgraph Servicios de backend
-        API --> STT[Servicio STT: EyesSTTService]
-        STT -->|Verificar anulación| Provider{Proveedor}
-        Provider -->|Gemma| Gemma[Contenedor sidecar Gemma4]
-        Provider -->|Gemini| GeminiSTT[Gemini 3.5 Flash-Lite multimodal]
-        Gemma -->|Respaldo| GeminiSTT
+        API --> STT[Servicio STT: GeminiSTTService]
+        STT -->|Bytes de audio + Prompt| GeminiSTT[Gemini 3.5 Flash-Lite multimodal]
         
         API --> Brain[Servicio Stylist Brain]
         Brain -->|Respuesta de texto| TTS[Servicio TTS: GeminiTTSService]
@@ -49,7 +46,7 @@ graph TD
 ### Propuesta de valor para el usuario
 * **Interacción sin fricciones**: Los usuarios pueden describir dilemas de estilo, consultar prendas del armario y solicitar combinaciones de conjuntos completamente manos libres.
 * **Baja latencia y alta fluidez**: El reconocimiento de voz en tiempo real del lado del cliente proporciona retroalimentación visual instantánea de la transcripción mientras el usuario habla.
-* **Robustez a prueba de fallos**: Si el modelo dedicado Gemma4 falla, el sistema recurre automáticamente a Gemini 3.5 Flash-Lite. Si falla la generación de voz en el servidor, el navegador sintetiza el texto localmente de inmediato mediante la Web Speech API.
+* **Robustez a prueba de fallos**: Si falla la generación de voz en el servidor, el navegador sintetiza el texto localmente de inmediato mediante la Web Speech API.
 * **Privacidad y capacidades sin conexión**: El patrón de integración de Piper/Sherpa-ONNX garantiza que las aplicaciones cliente móviles puedan ejecutar la generación de voz íntegramente en el dispositivo, ahorrando ancho de banda del servidor y protegiendo la privacidad del usuario.
 
 ---
@@ -104,10 +101,8 @@ graph TD
 
 ### Orquestación central e IA/Lógica
 
-#### Voz a texto de doble nivel (`stt_service.py`)
-El orquestador de backend utiliza `EyesSTTService` para implementar un sistema robusto de transcripción de doble ruta tolerante a fallos:
-1. **Ruta de contenedor dedicado (Gemma4)**: Cuando `EYES_PROVIDER=gemma` está activo, el servicio envía una solicitud `POST` con el archivo de audio al espacio del contenedor Gemma4 (`EYES_GEMMA_SPACE_URL`).
-2. **Ruta multimodal nativa (Gemini 3.5 Flash-Lite)**: Si el contenedor Gemma falla o se omite, `GeminiSTTService` toma el control. Los bytes de audio se convierten en un objeto multimodal en línea y son procesados directamente por Gemini:
+#### Voz a texto (`stt_service.py`)
+El orquestador del backend utiliza `GeminiSTTService` para transcribir el audio de voz del usuario de forma nativa con Gemini (`gemini-3.5-flash-lite`), enviando directamente los bytes de audio en línea:
    ```python
    # Gemini STT transcription request configuration
    text = await client.vision(

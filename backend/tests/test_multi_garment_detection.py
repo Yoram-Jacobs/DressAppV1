@@ -81,7 +81,7 @@ def test_suppress_overlapping_garments_flatlay_merges_when_count_hint_1():
 
 
 def test_enforce_segformer_category_footwear_overrides_sweater():
-    """When Gemma/Gemini hallucinates 'White Knit Sweater' / 'Top' on shoes, category is corrected to Footwear."""
+    """When Gemini hallucinates 'White Knit Sweater' / 'Top' on shoes, category is corrected to Footwear."""
     hallucinated_analysis = {
         "name": "White Knit Sweater",
         "title": "White Knit Sweater",
@@ -153,9 +153,9 @@ def test_enforce_segformer_category_bottom_skirt():
 
 
 @pytest.mark.anyio
-async def test_gatekeep_image_returns_none_for_gemma_provider():
-    """Gemma provider operates without Gemini gatekeeper and must return (None, None) (unknown count and model gender)."""
-    service = GarmentVisionService(provider="gemma")
+async def test_gatekeep_image_returns_none_for_gemini_provider():
+    """Disabled LLM gatekeeper returns (None, None) (SegFormer handles item detection)."""
+    service = GarmentVisionService(provider="gemini")
     count, model_gender = await service._gatekeep_image(b"fake_image_bytes")
     assert count is None
     assert model_gender is None
@@ -284,76 +284,6 @@ def test_extract_json_truncated_array_recovers_items():
     assert extracted[0]["title"] == "White T-Shirt"
     assert extracted[1]["title"] == "Blue Jeans"
     assert extracted[2]["title"] == "Canvas Bag"
-
-
-@pytest.mark.anyio
-async def test_multi_garment_single_prompt_ingestion(monkeypatch):
-    """Verify that multi-garment detection runs the vision prompt ONLY ONCE for all items on an image."""
-    import io
-    from PIL import Image
-    from unittest.mock import AsyncMock
-    from app.services.vision.service import GarmentVisionService
-    import app.services.vision.service as vision_mod
-
-    # Create dummy 100x100 JPEG
-    img = Image.new("RGB", (100, 100), color="blue")
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG")
-    fake_img = buf.getvalue()
-
-    service = GarmentVisionService(provider="gemma")
-
-    # Mock detect_items to return 3 detected garments on image 0
-    fake_detections = [
-        {"label": "shirt", "kind": "top", "category": "top", "bbox": [100, 200, 500, 800], "score": 0.95, "has_human_head": True},
-        {"label": "pants", "kind": "bottom", "category": "bottom", "bbox": [500, 200, 950, 800], "score": 0.92, "has_human_head": True},
-        {"label": "bag", "kind": "accessory", "category": "bag", "bbox": [300, 750, 650, 950], "score": 0.88, "has_human_head": True},
-    ]
-    monkeypatch.setattr(service, "detect_items", AsyncMock(return_value=fake_detections))
-
-    # Mock _call_gemma_space to return item responses using the single static system prompt
-    item_responses = [
-        '{"title": "Linen Shirt", "name": "Linen Shirt", "category": "Top", "sub_category": "Shirt", '
-        '"item_type": "Linen Shirt", "gender": "unisex", "dress_code": "casual", "season": ["summer"], '
-        '"colors": [{"name": "white", "pct": 100}], "fabric_materials": [{"name": "linen", "pct": 100}], '
-        '"pattern": "solid", "tags": ["linen"], "caption": "A clean linen shirt."}',
-        '{"title": "Chino Pants", "name": "Chino Pants", "category": "Bottom", "sub_category": "Pants", '
-        '"item_type": "Chino Pants", "gender": "unisex", "dress_code": "casual", "season": ["summer"], '
-        '"colors": [{"name": "beige", "pct": 100}], "fabric_materials": [{"name": "cotton", "pct": 100}], '
-        '"pattern": "solid", "tags": ["cotton"], "caption": "Casual beige chino pants."}',
-        '{"title": "Canvas Tote Bag", "name": "Canvas Tote Bag", "category": "Accessories", "sub_category": "Bag", '
-        '"item_type": "Handbag", "gender": "unisex", "dress_code": "casual", "season": ["summer"], '
-        '"colors": [{"name": "natural", "pct": 100}], "fabric_materials": [{"name": "canvas", "pct": 100}], '
-        '"pattern": "solid", "tags": ["tote"], "caption": "A natural canvas tote bag."}',
-    ]
-    gemma_mock = AsyncMock(side_effect=item_responses)
-    import app.services.vision.llm as llm_mod
-    monkeypatch.setattr(llm_mod, "_call_gemma_space", gemma_mock)
-    monkeypatch.setattr(vision_mod, "_call_gemma_space", gemma_mock)
-    monkeypatch.setattr(vision_mod.settings, "EYES_GEMMA_SPACE_URL", "http://fake-eyes:7860")
-
-    frames = []
-    async for frame in service.analyze_outfits_stream([fake_img]):
-        frames.append(frame)
-
-    # 1. Assert system prompt is static and identical across all items in the batch (Rule 3)
-    sys_prompts = [c.kwargs.get("system_prompt") for c in gemma_mock.call_args_list if "system_prompt" in c.kwargs]
-    assert len(sys_prompts) == 3
-    assert len(set(sys_prompts)) == 1, "Rule 3: Static system prompt must be shared across all batch items to preserve KV-cache"
-
-    # 2. Assert frames structure: detect frame, field frames, 3 item frames, done frame
-    types = [f["type"] for f in frames]
-    assert "detect" in types
-    assert types.count("item") == 3
-    assert "done" in types
-
-    # 3. Assert items were classified correctly and bags did not leak cardigan
-    item_frames = [f for f in frames if f["type"] == "item"]
-    assert item_frames[0]["analysis"]["category"] == "Top"
-    assert item_frames[1]["analysis"]["category"] == "Bottom"
-    assert item_frames[2]["analysis"]["category"] == "Accessories"
-    assert item_frames[2]["analysis"]["sub_category"] == "Bag"
-    assert "cardigan" not in item_frames[2]["analysis"]["title"].lower()
 
 
 def test_looks_already_cropped_footwear_pair():
@@ -1430,83 +1360,6 @@ def test_fit_crop_to_card_preserves_antialiased_alpha_no_chewing():
     center_y, center_x = 600, 450
     assert arr[center_y, center_x, 3] == 255, f"Garment core must not have chewing holes! alpha={arr[center_y, center_x, 3]}"
     assert arr[center_y, center_x, 0] == 240
-
-
-@pytest.mark.anyio
-async def test_gemma_multi_item_and_batch_upload_single_prompt_ingestion(monkeypatch):
-    """Verify GarmentVision Rules 1, 2, and 3:
-    1. Multi-Item Single-Prompt Ingestion: Multi-garment images ingest once and extract all items in a single pass.
-    2. Batch-upload Single-Prompt Ingestion: Multi-photo uploads ingest once and extract all items in a single pass.
-    3. The analysis sequence fires the system prompt once in any AddItem workflow.
-    """
-    import json
-    from unittest.mock import AsyncMock
-    from PIL import Image
-    import io
-
-    # Create dummy JPEG image
-    img = Image.new("RGB", (200, 200), (200, 200, 200))
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG")
-    dummy_img_bytes = buf.getvalue()
-
-    service = GarmentVisionService(provider="gemma")
-
-    # Case 1: Multi-garment single photo (3 detected garments)
-    async def mock_detect_items_3(img_bytes):
-        return [
-            {"bbox": [100, 100, 400, 400], "kind": "top", "label": "Upper-clothes"},
-            {"bbox": [400, 100, 800, 400], "kind": "bottom", "label": "Pants"},
-            {"bbox": [800, 100, 950, 400], "kind": "footwear", "label": "Shoes"},
-        ]
-
-    monkeypatch.setattr(service, "detect_items", mock_detect_items_3)
-    monkeypatch.setattr("app.config.settings.EYES_GEMMA_SPACE_URL", "http://mock-eyes:7860")
-    monkeypatch.setattr("app.config.settings.AUTO_MATTE_CROPS", False)
-
-    mock_gemma_call = AsyncMock()
-    mock_items_single = [
-        json.dumps({"slot_index": 0, "is_clothing": True, "title": "White T-Shirt", "name": "White T-Shirt", "category": "Top", "sub_category": "T-Shirt", "item_type": "Crew-Neck T-Shirt", "gender": "unisex", "colors": [{"name": "white", "pct": 100}], "tags": ["cotton"], "caption": "White T-Shirt."}),
-        json.dumps({"slot_index": 1, "is_clothing": True, "title": "Gray Sweatpants", "name": "Gray Sweatpants", "category": "Bottom", "sub_category": "Pants", "item_type": "Sweatpants", "gender": "unisex", "colors": [{"name": "grey", "pct": 100}], "tags": ["fleece"], "caption": "Gray Sweatpants."}),
-        json.dumps({"slot_index": 2, "is_clothing": True, "title": "Open-Toe Sandals", "name": "Open-Toe Sandals", "category": "Footwear", "sub_category": "Sandals", "item_type": "Open-Toe Sandals", "gender": "women", "colors": [{"name": "black", "pct": 100}], "tags": ["summer"], "caption": "Open-Toe Sandals."}),
-    ]
-    mock_gemma_call.side_effect = mock_items_single
-    import app.services.vision.llm as llm_mod
-    monkeypatch.setattr(llm_mod, "_call_gemma_space", mock_gemma_call)
-    monkeypatch.setattr("app.services.vision.service._call_gemma_space", mock_gemma_call)
-
-    # 1. Test multi-garment single photo:
-    items_emitted = []
-    async for frame in service.analyze_outfits_stream([dummy_img_bytes], user_gender="men"):
-        if frame.get("type") == "item":
-            items_emitted.append(frame)
-
-    sys_prompts_1 = [c.kwargs.get("system_prompt") for c in mock_gemma_call.call_args_list if "system_prompt" in c.kwargs]
-    assert len(sys_prompts_1) == 3, f"Expected 3 progressive calls, got {len(sys_prompts_1)}"
-    assert len(set(sys_prompts_1)) == 1, "Rule 3: Static system prompt must be shared across all batch items to preserve KV-cache"
-    assert len(items_emitted) == 3, f"Expected 3 items emitted, got {len(items_emitted)}"
-
-    # Case 2: Batch upload with 3 photos:
-    mock_gemma_call.reset_mock()
-    mock_items_batch = [
-        json.dumps({"slot_index": 0, "is_clothing": True, "title": "White T-Shirt", "name": "White T-Shirt", "category": "Top", "sub_category": "T-Shirt", "item_type": "Crew-Neck T-Shirt", "gender": "unisex", "colors": [{"name": "white", "pct": 100}], "tags": ["cotton"], "caption": "White T-Shirt."}),
-        json.dumps({"slot_index": 1, "is_clothing": True, "title": "Blue Button Shirt", "name": "Blue Button Shirt", "category": "Top", "sub_category": "Shirt", "item_type": "Button-Up Shirt", "gender": "men", "colors": [{"name": "blue", "pct": 100}], "tags": ["denim"], "caption": "Blue Button Shirt."}),
-        json.dumps({"slot_index": 2, "is_clothing": True, "title": "Black Graphic Tee", "name": "Black Graphic Tee", "category": "Top", "sub_category": "T-Shirt", "item_type": "Graphic T-Shirt", "gender": "unisex", "colors": [{"name": "black", "pct": 100}], "tags": ["tee"], "caption": "Black Graphic Tee."}),
-    ]
-    mock_gemma_call.side_effect = mock_items_batch
-    async def mock_detect_items_1(img_bytes):
-        return [{"bbox": [50, 50, 950, 950], "kind": "top", "label": "Upper-clothes"}]
-    monkeypatch.setattr(service, "detect_items", mock_detect_items_1)
-
-    batch_emitted = []
-    async for frame in service.analyze_outfits_stream([dummy_img_bytes, dummy_img_bytes, dummy_img_bytes], user_gender="men"):
-        if frame.get("type") == "item":
-            batch_emitted.append(frame)
-
-    sys_prompts_2 = [c.kwargs.get("system_prompt") for c in mock_gemma_call.call_args_list if "system_prompt" in c.kwargs]
-    assert len(sys_prompts_2) == 3, f"Expected 3 progressive calls, got {len(sys_prompts_2)}"
-    assert len(set(sys_prompts_2)) == 1, "Rule 3: Static system prompt must be shared across all batch items to preserve KV-cache"
-    assert len(batch_emitted) == 3, f"Expected 3 items emitted for batch, got {len(batch_emitted)}"
 
 
 def test_apply_alpha_intersection_preserves_solid_alpha_for_warm_colored_tops():

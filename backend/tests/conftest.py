@@ -32,6 +32,9 @@ class _AsyncMockCursor:
             self._cursor = self._cursor.sort(key_or_list)
         return self
 
+    def allow_disk_use(self, allow: bool = True) -> "_AsyncMockCursor":
+        return self
+
     def skip(self, n: int) -> "_AsyncMockCursor":
         self._cursor = self._cursor.skip(n)
         return self

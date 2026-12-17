@@ -268,8 +268,15 @@ async def test_compact_closet_summary_and_prompt_preserve_rotation_signals():
 
 @pytest.mark.anyio
 async def test_rotation_penalties_scale_past_ten_wears_and_stylist_summary_keeps_wear_fields():
-    """Items worn 12 times must beat items worn 25 times (uncapped penalty), and closet_summary_for preserves wear_count."""
-    from app.services.stylist_memory import closet_summary_for
+    """Items worn 12 times must beat items worn 25 times (uncapped penalty), and StylingContext preserves wear fields."""
+    from app.services.styling_context import (
+        InMemoryCalendarAdapter,
+        InMemoryClosetAdapter,
+        InMemoryRotationAdapter,
+        InMemoryWeatherAdapter,
+        StylingContext,
+        StylingContextPorts,
+    )
     from app.services.stylist_scheduler_brain import compute_item_rotation_penalties
 
     item_0 = {"id": "t0", "wear_count": 0, "last_worn_at": None}
@@ -280,9 +287,9 @@ async def test_rotation_penalties_scale_past_ten_wears_and_stylist_summary_keeps
     p25 = compute_item_rotation_penalties(item_25, {}, "2026-12-15")
     assert p0 < p12 < p25
 
-    mock_db = MagicMock()
     mock_rows = [{
         "id": "c_1",
+        "user_id": "u1",
         "title": "Work Polo",
         "category": "Top",
         "dress_code": "casual",
@@ -290,15 +297,17 @@ async def test_rotation_penalties_scale_past_ten_wears_and_stylist_summary_keeps
         "last_worn_at": "2026-12-01",
         "last_suggested_at": "2026-12-10",
     }]
-    empty_cur = MagicMock()
-    empty_cur.__aiter__ = lambda self: iter([])
-    with patch("app.services.stylist_memory.get_db", return_value=mock_db), \
-         patch("app.services.stylist_memory.repos.find_many", new_callable=AsyncMock, return_value=mock_rows):
-        summary = await closet_summary_for("u1", limit=50)
-        assert summary[0]["wear_count"] == 7
-        assert summary[0]["last_worn_at"] == "2026-12-01"
-        assert summary[0]["last_suggested_at"] == "2026-12-10"
-        assert summary[0]["dress_code"] == "casual"
+    ports = StylingContextPorts(
+        closet=InMemoryClosetAdapter(mock_rows),
+        rotation=InMemoryRotationAdapter(),
+        weather=InMemoryWeatherAdapter(),
+        calendar=InMemoryCalendarAdapter(),
+    )
+    ctx = await StylingContext.build({"id": "u1"}, include_weather=False, ports=ports)
+    assert ctx.all_garments[0]["wear_count"] == 7
+    assert ctx.all_garments[0]["last_worn_at"] == "2026-12-01"
+    assert ctx.all_garments[0]["last_suggested_at"] == "2026-12-10"
+    assert ctx.all_garments[0]["dress_code"] == "casual"
 
 
 def test_repair_aesthetics_and_layer_picker_prefer_unworn_over_ten_wear_staples():

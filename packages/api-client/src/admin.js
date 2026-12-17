@@ -19,10 +19,5 @@ export const admin = {
     client.post(`/admin/users/${userId}/demote`).then((r) => r.data),
   adminSetListingStatus: (listingId, status) =>
     client.post(`/admin/listings/${listingId}/status`, null, { params: { status } }).then((r) => r.data),
-
-  // --- Phase O.3: Eyes provider runtime override ---
-  adminEyesStatus: () => client.get('/admin/eyes').then((r) => r.data),
-  adminEyesSet: (provider) =>
-    client.post('/admin/eyes', { provider: provider ?? null }).then((r) => r.data),
 };
 

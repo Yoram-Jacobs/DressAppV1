@@ -3409,14 +3409,10 @@
       "active": "Active:",
       "clear_override": "Clear override",
       "developer_internal": "Developer / Internal",
-      "eyes_vision_provider": "Eyes vision provider",
       "gemini": "Gemini",
-      "gemma": "Gemma",
       "last_analyze_call": "Last analyze call",
       "override_set_by": "Override set by",
-      "refresh_status": "Refresh status",
-      "routes_the_closet_analyzer_between": "Routes the closet analyzer between Google's Gemini 2.5 Flash and the self-hosted Gemma-4 E2B endpoint. Override is persisted in this pod's Mongo and survives container restarts. If Gemma is unreachable, the request automatically falls back to Gemini.",
-      "toggle_eyes_provider": "Toggle Eyes provider"
+      "refresh_status": "Refresh status"
     },
     "outfitCanvas": {
       "brief": "Brief:",

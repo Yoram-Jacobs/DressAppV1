@@ -19,7 +19,6 @@ from app.services.calendar_service import calendar_service
 from app.services.push_service import send_push_notification
 from app.services.marketplace_search import suggest_for_gaps
 from app.services.i18n import LANG_NAMES
-from app.services.keyed_prompts import PROMPT_SUITCASE
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/suitcase", tags=["suitcase"])
@@ -494,8 +493,8 @@ def _select_suitcase_closet_pool(
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     """Select a diverse, category-balanced subset of closet items with compact integer alias IDs ('1', '2', ...).
 
-    Prevents large closets (100+ items with 36-char UUIDs) from overflowing the 8192-token context window
-    of on-prem DressApp Eyes (llama-server) and speeds up Gemini generation.
+    Prevents large closets (100+ items with 36-char UUIDs) from bloating context
+    and speeds up Gemini generation.
     """
     from app.services.stylist_scheduler_brain import norm_category
 
@@ -554,7 +553,7 @@ def _select_suitcase_closet_pool(
 
 
 def _parse_suitcase_json(raw: str) -> dict[str, Any]:
-    """Resiliently parse and repair JSON emitted by Gemini or DressApp Eyes for Suitcase endpoints."""
+    """Resiliently parse and repair JSON emitted by Gemini for Suitcase endpoints."""
     if isinstance(raw, dict):
         return raw
     text = (raw or "").strip()
@@ -594,7 +593,7 @@ def _parse_suitcase_json(raw: str) -> dict[str, Any]:
             "local_fashion_stores": [],
         }
 
-    # Normalize schema variations between GEMINI_SUITCASE_SYSTEM_PROMPT and PROMPT_SUITCASE
+    # Normalize schema variations from GEMINI_SUITCASE_SYSTEM_PROMPT
     if not isinstance(parsed.get("outfits"), list):
         parsed["outfits"] = []
     if not isinstance(parsed.get("missing_items"), list):
@@ -1003,12 +1002,9 @@ async def pack_suitcase(
     except Exception as e:
         logger.warning("Failed to retrieve user calendar events: %s", e)
 
-    from app.services.auth import resolve_user_gemini_api_key, resolve_user_gemini_model, resolve_effective_provider
-    from app.services.eyes_override import get_active_provider
+    from app.services.auth import resolve_user_gemini_api_key, resolve_user_gemini_model
     user_api_key = resolve_user_gemini_api_key(user)
     user_model = resolve_user_gemini_model(user)
-    eff_provider = (resolve_effective_provider(user) or await get_active_provider() or "gemini").lower().strip()
-    is_gemma_provider = eff_provider in ("gemma", "eyes", "dressapp")
 
     # 3. Get destination coordinates & weather (fast lookup / Open-Meteo geocoding first)
     weather_ctx = None
@@ -1087,40 +1083,27 @@ async def pack_suitcase(
     prefs_block, _ = render_user_preferences(user)
 
     target_lang = (body.language or user.get("preferred_language") or "en").lower().split("-")[0]
-    max_closet_pool = 24 if is_gemma_provider else 48
+    max_closet_pool = 48
     compact_pool, alias_map = _select_suitcase_closet_pool(clean_closet, max_items=max_closet_pool)
 
-    # For on-prem DressApp Eyes (gemma / Qwen2.5-VL-3B on CPU), run generation in English
-    # with a concise capsule plan (3-4 core outfits that rotate across trip dates) so CPU
-    # completes in ~15-22s without overflowing context or timing out, then batch-translate to target_lang.
-    prompt_lang = "en" if is_gemma_provider else target_lang
-    lang_directive = get_suitcase_language_directive(prompt_lang)
-    base_suitcase_prompt = PROMPT_SUITCASE if is_gemma_provider else GEMINI_SUITCASE_SYSTEM_PROMPT
+    lang_directive = get_suitcase_language_directive(target_lang)
+    base_suitcase_prompt = GEMINI_SUITCASE_SYSTEM_PROMPT
 
     eff_destinations = body.destinations or ""
     eff_purpose = body.purpose or "vacation"
     eff_notes = body.notes or "None"
-    if is_gemma_provider and target_lang != "en":
-        try:
-            from app.services.translation_service import translate_batch
-            tr_inputs = [eff_destinations, eff_purpose, eff_notes]
-            tr_outputs = await translate_batch(tr_inputs, target_lang="en", source_lang=target_lang)
-            if len(tr_outputs) == 3:
-                eff_destinations, eff_purpose, eff_notes = tr_outputs[0], tr_outputs[1], tr_outputs[2]
-        except Exception as tr_in_exc:
-            logger.warning("Suitcase inbound translation for Eyes soft-failed: %s", tr_in_exc)
 
     system_prompt = f"{base_suitcase_prompt}\n{lang_directive}\n"
     if rag_axioms_text:
         system_prompt += f"\n{rag_axioms_text}\n"
-    if prefs_block and not is_gemma_provider:
+    if prefs_block:
         system_prompt += f"\nUser's Personal Style & Closet Preferences:\n{prefs_block}\n\n"
 
-    # Retrieve targeted destination & religious institution safety sections (compact on CPU, rich on Gemini)
+    # Retrieve targeted destination & religious institution safety sections
     safety_query = f"{body.destinations or ''} {eff_destinations} {body.purpose or ''} {eff_purpose} {body.notes or ''} {eff_notes} {trip_corpus}"
     eff_safety_context = get_safety_knowledge(
         query_text=safety_query,
-        max_chars=1800 if is_gemma_provider else 8000,
+        max_chars=8000,
     )
 
     user_brief_parts = [
@@ -1136,27 +1119,15 @@ async def pack_suitcase(
     ]
     if rag_axioms_text:
         user_brief_parts.append(f"Destination & Activity Fashion Axioms (RAG):\n{rag_axioms_text}")
-    if body.current_outfits and not is_gemma_provider:
+    if body.current_outfits:
         user_brief_parts.append(f"Current Outfits (to be refined/modified based on user feedback): {json.dumps(body.current_outfits, ensure_ascii=False)}")
-    if body.current_packing_list and not is_gemma_provider:
+    if body.current_packing_list:
         user_brief_parts.append(f"Current Packing List: {json.dumps(body.current_packing_list, ensure_ascii=False)}")
 
     user_brief_parts.append(
         f"User's Closet Items:\n"
         f"{json.dumps(compact_pool, ensure_ascii=False, separators=(',', ':'))}"
     )
-    if is_gemma_provider:
-        target_outfit_count = min(trip_days, 3)
-        user_brief_parts.append(
-            f"\nCONCISE CAPSULE REQUIREMENT: Return exactly {target_outfit_count} DISTINCT daily outfits "
-            f"(Day 1 to Day {target_outfit_count}) with different outfit names, times (morning, afternoon, evening), "
-            f"and rotated closet garments using exact 'id' from User's Closet Items for 'closet_item_id'. "
-            f"Every outfit MUST include at least one top and one bottom (or dress) from the closet items. "
-            f"Provide 2-3 specific 'missing_items' (e.g. 'Light scarf for holy sites', 'Comfortable walking shoes') "
-            f"and 2 'local_fashion_stores'. Keep descriptions under 8 words and reasoning to 1 sentence.\n"
-            f"• ALERTS REQUIREMENT: Populate BOTH 'cultural_guidelines' (modesty/dress code: shoulders, knees, chest, sacred sites) "
-            f"and 'danger_zones_info' (safety/security: pickpockets, night cautions) with 1 concise sentence each."
-        )
     user_brief_parts.append(lang_directive)
     user_brief = "\n".join(user_brief_parts)
 
@@ -1164,12 +1135,12 @@ async def pack_suitcase(
         user_text=user_brief,
         system=system_prompt,
         response_mime_type="application/json",
-        max_tokens=900 if is_gemma_provider else 8192,
+        max_tokens=8192,
         api_key=user_api_key,
         model=user_model,
         user=user,
         skip_translation=True,
-        timeout=90.0 if is_gemma_provider else None,
+        timeout=None,
     )
     analysis = _parse_suitcase_json(analysis_str)
 
@@ -1205,9 +1176,6 @@ async def pack_suitcase(
     missing_items = [m for m in (analysis.get("missing_items") or []) if isinstance(m, dict)]
     packing_list = []
     packed_closet_ids: set[str] = set()
-    used_role_ids: set[str] = set()
-    user_gender = user.get("sex") or user.get("gender")
-    trip_context_text = f"{body.destinations or ''} {body.purpose or ''} {body.notes or ''}"
 
     # 7a. Map closet items onto the base outfits and normalize roles
     for outfit in outfits:
@@ -1217,20 +1185,6 @@ async def pack_suitcase(
             role = _normalize_suitcase_item_role(item.get("role"))
             item["role"] = role
             match = find_closet_match(item, closet_items, alias_map=alias_map)
-            if not match and is_gemma_provider and role in ("top", "bottom", "shoes", "outerwear", "dress", "accessory"):
-                try:
-                    from app.services.stylist_qa_engine import find_best_garment_replacement
-                    match = find_best_garment_replacement(
-                        role=role,
-                        all_closet_items=closet_items,
-                        user_text=trip_context_text,
-                        user_gender=user_gender,
-                        exclude_item_ids=used_role_ids,
-                    )
-                    if match and match.get("id"):
-                        used_role_ids.add(str(match["id"]))
-                except Exception:
-                    pass
 
             if match:
                 item["closet_item_id"] = match["id"]
@@ -1483,53 +1437,6 @@ async def pack_suitcase(
                 "recommendation_source": rec_source,
                 "recommendation_url": rec_url
             })
-
-    # 7e. Outbound batch translation for Eyes into target_lang across ALL generated text
-    if is_gemma_provider and target_lang != "en":
-        try:
-            from app.services.translation_service import translate_batch
-            texts_to_tr: list[str] = []
-            tr_setters: list[Any] = []
-
-            def _queue_tr(obj: dict[str, Any], key: str) -> None:
-                val = obj.get(key)
-                if isinstance(val, str) and val.strip():
-                    if re.search(r"[a-zA-Z]", val):
-                        texts_to_tr.append(val.strip())
-                        tr_setters.append((obj, key))
-
-            _queue_tr(analysis, "cultural_guidelines")
-            _queue_tr(analysis, "danger_zones_info")
-            for o in outfits:
-                _queue_tr(o, "outfit_name")
-                _queue_tr(o, "location")
-                _queue_tr(o, "reasoning")
-                for itm in o.get("items") or []:
-                    if isinstance(itm, dict) and itm.get("status") == "missing":
-                        _queue_tr(itm, "description")
-            for m in missing_items:
-                if isinstance(m, dict):
-                    _queue_tr(m, "description")
-                    _queue_tr(m, "reason_needed")
-            for p in packing_list:
-                if isinstance(p, dict) and p.get("is_missing"):
-                    _queue_tr(p, "title")
-                    _queue_tr(p, "recommendation_source")
-            for s in analysis.get("local_fashion_stores") or []:
-                if isinstance(s, dict):
-                    _queue_tr(s, "why")
-
-            if texts_to_tr:
-                translated_list = await translate_batch(texts_to_tr, target_lang=target_lang, source_lang="en")
-                for (target_dict, key), tr_val in zip(tr_setters, translated_list):
-                    if tr_val:
-                        target_dict[key] = tr_val
-                        if key == "reason_needed":
-                            target_dict["reason"] = tr_val
-                        elif key == "why":
-                            target_dict["reason"] = tr_val
-        except Exception as tr_out_exc:
-            logger.warning("Suitcase outbound translation for Eyes soft-failed: %s", tr_out_exc)
 
     # Clean and separate modesty vs safety text before returning
     clean_cult, clean_dang = _separate_modesty_and_safety(

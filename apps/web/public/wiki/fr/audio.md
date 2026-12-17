@@ -8,7 +8,7 @@ Ce document présente une analyse technique détaillée, une étude architectura
 
 ### Vue d'ensemble
 DressApp intègre un système audio à deux niveaux et à haute résilience conçu pour offrir une boucle de conversation immersive et mains libres avec le Styliste Virtuel IA. Le système prend en charge la voix bidirectionnelle complète :
-* **Speech-to-Text (STT)** : Transcrit les commandes vocales de l'utilisateur pour guider les requêtes dans le dressing, la création de tenues et les conseils de style. Le système bascule automatiquement entre un conteneur sidecar Gemma4 sur site et le point de terminaison multimodal natif Gemini 3.5 Flash-Lite de Google.
+* **Speech-to-Text (STT)** : Transcrit les commandes vocales de l'utilisateur pour guider les requêtes dans le dressing, la création de tenues et les conseils de style via le point de terminaison multimodal natif **Gemini 3.5 Flash-Lite** de Google.
 * **Text-to-Speech (TTS)** : Synthétise les conseils vestimentaires du Styliste Virtuel en un audio parlé de haute qualité. Il s'appuie sur les capacités natives de génération audio de Gemini côté serveur, avec repli automatique vers la synthèse Web Speech côté client et des moteurs Piper TTS hors ligne sur appareil pour les environnements mobiles.
 
 ### Flux architectural
@@ -27,11 +27,8 @@ graph TD
     TextQuery -->|POST /api/v1/stylist| API
 
     subgraph Services backend
-        API --> STT[Service STT : EyesSTTService]
-        STT -->|Vérifier surcharge| Provider{Fournisseur}
-        Provider -->|Gemma| Gemma[Conteneur sidecar Gemma4]
-        Provider -->|Gemini| GeminiSTT[Gemini 3.5 Flash-Lite multimodal]
-        Gemma -->|Repli| GeminiSTT
+        API --> STT[Service STT : GeminiSTTService]
+        STT -->|Octets audio + Prompt| GeminiSTT[Gemini 3.5 Flash-Lite multimodal]
         
         API --> Brain[Service Stylist Brain]
         Brain -->|Réponse texte| TTS[Service TTS : GeminiTTSService]
@@ -49,7 +46,7 @@ graph TD
 ### Proposition de valeur pour l'utilisateur
 * **Interaction fluide** : Vous pouvez décrire vos hésitations stylistiques, interroger les articles de votre dressing et demander des associations de tenues entièrement les mains libres.
 * **Faible latence et réactivité** : La reconnaissance vocale en temps réel côté client fournit un retour visuel instantané de la transcription pendant que vous parlez.
-* **Robustesse tolérante aux pannes** : Si le modèle dédié Gemma4 échoue, le système bascule automatiquement sur Gemini 3.5 Flash-Lite. Si la génération vocale côté serveur échoue, le navigateur synthétise immédiatement le texte localement via la Web Speech API.
+* **Robustesse tolérante aux pannes** : Si la génération vocale côté serveur échoue, le navigateur synthétise immédiatement le texte localement via la Web Speech API.
 * **Confidentialité et fonctionnement hors ligne** : Le modèle d'intégration Piper/Sherpa-ONNX garantit que les applications mobiles clientes peuvent exécuter la génération vocale entièrement sur appareil, économisant la bande passante serveur et protégeant la confidentialité des utilisateurs.
 
 ---
@@ -104,10 +101,8 @@ graph TD
 
 ### Orchestration centrale et IA/Logique
 
-#### Speech-to-Text à deux niveaux (`stt_service.py`)
-L'orchestrateur backend utilise `EyesSTTService` pour mettre en œuvre un système de transcription à double voie résilient :
-1. **Voie conteneur dédié (Gemma4)** : Lorsque `EYES_PROVIDER=gemma` est actif, le service soumet une requête `POST` avec le fichier audio vers l'espace du conteneur Gemma4 (`EYES_GEMMA_SPACE_URL`).
-2. **Voie multimodale native (Gemini 3.5 Flash-Lite)** : Si le conteneur Gemma échoue ou est contourné, `GeminiSTTService` prend le relais. Les octets audio sont convertis en objet multimodal intégré et traités directement par Gemini :
+#### Speech-to-Text (`stt_service.py`)
+L'orchestrateur backend utilise `GeminiSTTService` pour transcrire nativement l'audio vocal de l'utilisateur avec Gemini (`gemini-3.5-flash-lite`), en transmettant directement les octets audio en ligne :
    ```python
    # Gemini STT transcription request configuration
    text = await client.vision(

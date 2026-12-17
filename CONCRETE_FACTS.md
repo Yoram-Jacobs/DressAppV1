@@ -67,7 +67,7 @@ quantization / memory / latency decisions assume this exact host.
 | --- | --- | --- | --- |
 | `dressapp-mongo` | `mongo:7` | `27017` | Production database — on-prem MongoDB 7.0 with persistent storage on fast local NVMe at `/mnt/dressapp-db-data`. WiredTiger cache capped at 0.75 GB. Migrated off MongoDB Atlas M10 on 2026-10-04. |
 | `dressapp-backend` | [`backend/`](backend/) via [`deploy/Dockerfile.backend`](deploy/Dockerfile.backend) | (behind ingress) | FastAPI app — closet, marketplace, stylist, payments |
-| `dressapp-eyes` *(disabled via Compose `profiles: ["eyes"]`)* | [`inference-server/eyes/`](inference-server/eyes/) via [`inference-server/eyes/Dockerfile`](inference-server/eyes/Dockerfile) | `7860` *(inactive)* | Retired from the CPX32 VPS to eliminate RAM/swap contention while production runs **Gemini across all users**. Container source stays intact for future private VLM/vLLM hosting when a suitable model/hardware fit is available. |
+| `dressapp-eyes` *(archived in Git via Compose `profiles: ["eyes"]`)* | [`inference-server/eyes/`](inference-server/eyes/) via [`inference-server/eyes/Dockerfile`](inference-server/eyes/Dockerfile) | `7860` *(inactive / unwired)* | Archived in Git only — removed from live backend runtime routing in favor of **100% Google Gemini (`gemini-3.5-flash-lite`)** across all tiers (see [ADR-0006](docs/adr/0006-standardize-runtime-ai-on-gemini.md)). |
 | `dressapp-frontend` | [`apps/web/`](apps/web/) via [`deploy/Dockerfile.frontend`](deploy/Dockerfile.frontend) | `3000` | React 19 SPA served by Nginx |
 | `caddy` | [`deploy/Caddyfile`](deploy/Caddyfile) | `80`, `443` | Reverse proxy terminating TLS via Let's Encrypt |
 
@@ -79,21 +79,22 @@ lives strictly in `deploy/.env` on the VPS — never in the repo.
 
 ---
 
-## Backend ↔ Eyes wiring (env contract)
+## Backend AI Wiring (env contract)
+
+Production and backend runtime standardize **100% on Google Gemini (`gemini-3.5-flash-lite`)** across all tiers. Runtime Gemma/`eyes_override`/`EYES_GEMMA_SPACE_URL` dispatch and `FallbackBrain` have been removed from the application (`ADR-0006`).
 
 | Env var | Value | Purpose |
 | --- | --- | --- |
-| `EYES_GEMMA_SPACE_URL` | *(unset in prod)* | Retired while `dressapp-eyes` is disabled on the VPS; reserved for future private VLM/vLLM endpoint URL |
-| `EYES_PROVIDER` | `gemini` | Active runtime provider (`gemini` across all tiers; `gemma` fallback disabled when `EYES_GEMMA_SPACE_URL` is unset) |
-| `STYLIST_PROVIDER` / `STYLIST_FALLBACK` | `gemini` / `none` | Production stylist routing uses Gemini with fallback disabled (`none`) while `dressapp-eyes` is retired |
+| `GARMENT_VISION_PROVIDER` | `gemini` | Active runtime garment-vision provider (Gemini-only). |
+| `STYLIST_PROVIDER` | `gemini` | Active runtime stylist provider (Gemini-only). |
 | `DEFAULT_STYLIST_MODEL` | `gemini-3.5-flash-lite` | Default primary LLM model for Manager & Professional tiers |
 | `FREE_STYLIST_MODEL` | `gemini-3.5-flash-lite` | Primary LLM model for Free tier users |
 | `FREE_VISION_MODEL` | `gemini-3.5-flash-lite` | Primary vision model for Free tier users |
 | `GARMENT_VISION_MODEL` | `gemini-3.5-flash-lite` | Single-item vision model for Manager & Professional tiers |
 | `GARMENT_VISION_CROP_MODEL` | `gemini-3.5-flash-lite` | Per-crop vision model for Manager & Professional tiers |
 | `GARMENT_VISION_DETECT_MODEL` | `gemini-3.5-flash-lite` | Multi-item bounding-box fallback detector for Manager & Professional tiers |
-| `EYES_API_TOKEN` | (secret) | Bearer token required by `dressapp-eyes` `/predict` and `/transcribe` |
-| `GEMINI_API_KEY` | (secret) | Google AI Studio key for the native `google-genai` SDK. Drives **every** Gemini call (primary stylist brain, wardrobe migration, suitcase, session titles, trend scout, vision verifier). Required whenever the production provider is `gemini`. |
+| `EYES_API_TOKEN` | (secret) | Bearer token authenticating `/api/v1/internal/*` routes (`backend/app/api/v1/internal.py`). |
+| `GEMINI_API_KEY` | (secret) | Google AI Studio key for the native `google-genai` SDK. Drives **every** Gemini call (stylist brain, wardrobe migration, suitcase, session titles, trend scout, vision, STT). |
 | `GOOGLE_API_KEY` | (secret, optional) | Canonical Google SDK name. `config.py` aliases it into `GEMINI_API_KEY` when the latter is unset, so only one of the two needs to be defined. |
 | `MONGO_URL` | (secret, on-prem) | Backend → Mongo connection string (`mongodb://dressapp:...@mongo:27017/dressapp?authSource=admin`) |
 
@@ -105,38 +106,27 @@ lives strictly in `deploy/.env` on the VPS — never in the repo.
 > legacy `EMERGENT_LLM_KEY` has been deprecated and fully replaced by the
 > direct `GEMINI_API_KEY` check on the admin dashboard.
 
-### Multi-Tier AI Routing & Quota Fallback (Locked Production Rules)
+### Multi-Tier AI Routing & Quota Rules (Locked Production Rules)
 
 1. **Manager & Professional Plans — Unified Cloud Setup (`gemini-3.5-flash-lite`)**:
    - Paid subscribers on the **Manager** and **Professional** plans route interactive reasoning, AI Stylist, Size Chart OCR, Wardrobe Migration, Suitcase Planner, Trend Scout localization, Session Titles, fallback bounding-box detection (`GARMENT_VISION_DETECT_MODEL`), and single-item/per-crop garment tagging (`GARMENT_VISION_MODEL` / `GARMENT_VISION_CROP_MODEL`) to **Google Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`), anticipating the Google deprecation of `gemini-2.5-flash`.
 2. **Free Tier — Fast Cloud Entry (`gemini-3.5-flash-lite`, 100-item cap)**:
    - **BYOK is retired.** Free-tier users (capped at **100 wardrobe items**, expandable to 150 with referrals, plus 10 daily requests) route to **Google Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) for both AI Stylist and garment vision, providing sub-second latency while keeping variable token costs negligible (~$0.01–$0.02/active user/month).
-3. **Local Private VLM/vLLM Readiness (Currently Disabled in Prod)**:
-   - The `dressapp-eyes` container definition remains in Git (`inference-server/eyes/` and `deploy/docker-compose.yml` under `profiles: ["eyes"]`), but is disabled on the Hetzner CPX32 VPS (`EYES_GEMMA_SPACE_URL` unset, `EYES_PROVIDER=gemini`, `STYLIST_PROVIDER=gemini`, `STYLIST_FALLBACK=none`) while DressApp runs Gemini across all users. DressApp plans to re-enable a local/edge private VLM/vLLM backend once a suitable model and hardware fit are available.
+3. **Archived Self-Hosted Container (Not Wired Into Live Runtime)**:
+   - The `dressapp-eyes` container definition remains archived in Git (`inference-server/eyes/` and `deploy/docker-compose.yml` under `profiles: ["eyes"]`), with all runtime Gemma/`eyes_override`/`FallbackBrain` routing removed from live backend and frontend code (`ADR-0006`).
 4. **Zero-BYOK Platform Architecture**:
    - User-supplied third-party API keys (BYOK) are retired across the platform. Model selection and compute quotas are governed strictly by the user's subscription tier (**Free** vs. **Manager** / **Professional**) and platform credit ledger.
-5. **On-Demand Model Fine-Tuning Rule (Weekly Cron Paused)**:
-   - Eyes fine-tuning (`.github/workflows/eyes-finetune.yml`, `workflow_dispatch` manual trigger only while `eyes` is retired) utilizes **RunPod serverless GPU pods** ([`inference-server/eyes/training/train_eyes_lora.py`](inference-server/eyes/training/train_eyes_lora.py)) with multi-tier candidate failover, fail-closed regression gating, and GGUF quantization.
+5. **Archived Offline Fine-Tuning Pipeline (Manual Trigger Only)**:
+   - Archived Eyes fine-tuning workflow (`.github/workflows/eyes-finetune.yml`, `workflow_dispatch` manual trigger only) utilizes **RunPod serverless GPU pods** ([`inference-server/eyes/training/train_eyes_lora.py`](inference-server/eyes/training/train_eyes_lora.py)) with multi-tier candidate failover, fail-closed regression gating, and GGUF quantization when explicitly invoked offline.
    - **Scheduling Rule (Locked):** When triggered, fine-tuning applies ONLY when there are **>= 500 newly added and approved items** in the on-prem DressApp database (`closet_items`) since the last watermark (`eyes_finetune_state`). If there are fewer than 500 new items, the routine is safely skipped (`should_train=false`) unless overridden via `force_training=true` in `workflow_dispatch`.
 
 > **ℹ️ Auth surface — `HF_TOKEN` / `EYES_HF_TOKEN`**:
-> `HF_TOKEN` (or alias `EYES_HF_TOKEN`) is utilized in headless CI/CD automation for model staging, model card generation, and publishing fine-tuned GGUF checkpoints to the official Hugging Face Hub repository (`Yoram-Jacobs/dressapp-eyes-gguf`). The on-prem Hetzner VPS runtime continues to bind-mount its model weights locally without runtime Hugging Face egress.
+> `HF_TOKEN` (or alias `EYES_HF_TOKEN`) is utilized in headless CI/CD automation for model staging, model card generation, and publishing fine-tuned GGUF checkpoints to the official Hugging Face Hub repository (`Yoram-Jacobs/dressapp-eyes-gguf`). Archived offline container weights are loaded from disk without runtime Hugging Face egress.
 
-### Runtime provider override & Fine-Tuning State
+### Offline Fine-Tuning State
 
-The `dressapp.config` Mongo collection holds operational state documents:
+The `dressapp.config` Mongo collection tracks offline training watermarks in `eyes_finetune_state`:
 
-1. **`eyes_provider`** (controls LLM/Eyes dispatch):
-```json
-{
-  "_id":        "eyes_provider",
-  "value":      "gemma" | "gemini",
-  "updated_at": "<iso8601>",
-  "updated_by": "<email>"
-}
-```
-
-2. **`eyes_finetune_state`** (tracks training dataset watermark):
 ```json
 {
   "_id":               "eyes_finetune_state",
@@ -145,23 +135,6 @@ The `dressapp.config` Mongo collection holds operational state documents:
   "last_run_id":       "<github_run_id>",
   "updated_at":        "<iso8601>"
 }
-```
-
-It is read by [`backend/app/services/eyes_override.py`](backend/app/services/eyes_override.py) with a 5-second
-cache TTL and overrides `EYES_PROVIDER` at runtime. **This is the
-production switch.** Flipping it requires no restart and propagates to
-all backend pods within ~5 s.
-
-```bash
-# On the VPS — flip to self-hosted Gemma:
-docker compose exec backend python -c \
-  "import asyncio; from app.services.eyes_override import set_override; \
-   print(asyncio.run(set_override('gemma', by_email='ops@dressapp.co')))"
-
-# On the VPS — instant rollback to Gemini fallback:
-docker compose exec backend python -c \
-  "import asyncio; from app.services.eyes_override import set_override; \
-   print(asyncio.run(set_override('gemini', by_email='ops@dressapp.co')))"
 ```
 
 ---
@@ -193,9 +166,8 @@ docker compose up -d --force-recreate eyes
 | Path | Role |
 | --- | --- |
 | [`backend/`](backend/) | FastAPI backend (source for the `dressapp-backend` container) |
-| [`backend/app/services/vision/service.py`](backend/app/services/vision/service.py) | HTTP client to the eyes container / Gemini |
+| [`backend/app/services/vision/service.py`](backend/app/services/vision/service.py) | Gemini-powered garment vision analyzer |
 | [`backend/app/services/gemini_client.py`](backend/app/services/gemini_client.py) | Native `google-genai` SDK wrapper for Gemini models |
-| [`backend/app/services/eyes_override.py`](backend/app/services/eyes_override.py) | DB-backed runtime provider switch |
 | [`backend/app/services/clothing_parser.py`](backend/app/services/clothing_parser.py) | Local SegFormer-b2 garment splitter |
 | [`backend/app/services/background_matting.py`](backend/app/services/background_matting.py) | Local U2-Net transparent alpha background matting |
 | [`apps/web/`](apps/web/) | React 19 SPA (source for the `dressapp-frontend` container) |
@@ -228,13 +200,5 @@ docker compose up -d --force-recreate eyes
 The following are session-scoped and **must be re-checked at the start
 of every session**, not assumed:
 
-- The currently-active Eyes provider (`gemma` vs `gemini`) — read from
-  the Mongo `config.eyes_provider` document.
-- The engine running inside `dressapp-eyes` (`llama-server` vs
-  `transformers + peft`) — depends on which image is built on the VPS.
-- The latest trained Eyes adapter version / file size — depends on the
-  most recent Colab run.
-- The current `transformers` / `peft` / quanto versions in production —
-  check `inference-server/eyes/requirements.txt` and the deployed image.
-- Whether v3 GGUFs are still on disk under the `dressapp_eyes-cache`
-  volume — they should have been cleaned up, but verify.
+- The latest trained archived Eyes adapter version / file size — depends on the
+  most recent offline fine-tune run.

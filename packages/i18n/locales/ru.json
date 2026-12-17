@@ -3420,14 +3420,10 @@
       "active": "Активно:",
       "clear_override": "Сбросить переопределение",
       "developer_internal": "Разработчик / Внутренний",
-      "eyes_vision_provider": "Провайдер зрения Eyes",
       "gemini": "Близнецы",
-      "gemma": "Джемма",
       "last_analyze_call": "Последний запрос анализа",
       "override_set_by": "Переопределение задано пользователем",
-      "refresh_status": "Обновить статус",
-      "routes_the_closet_analyzer_between": "Маршрутизирует анализатор гардероба между Google Gemini 2.5 Flash и локальным эндпоинтом Gemma-4 E2B. Переопределение сохраняется в Mongo этого пода. Если Gemma недоступна, запрос автоматически уходит в Gemini.",
-      "toggle_eyes_provider": "Переключить провайдер Eyes"
+      "refresh_status": "Обновить статус"
     },
     "outfitCanvas": {
       "brief": "Бриф:",

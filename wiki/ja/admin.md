@@ -44,10 +44,9 @@ graph TD
         db_config[(db.config)]
     end
 
-    %% Downstream Microservices
-    subgraph AI_Engines [Downstream AI Services]
+    %% Downstream AI Service
+    subgraph AI_Engines [Downstream AI Service]
         Gemini[Google Gemini 3.5 Flash-Lite]
-        Eyes[DressApp Eyes :7860 Gemma-4-E4B]
     end
 
     Router --> db_users
@@ -57,15 +56,14 @@ graph TD
     Router --> db_trends
     Router --> db_config
     
-    %% Downstream Probes
+    %% Downstream Probe
     Router -- text('ping') --> Gemini
-    Router -- GET /health --> Eyes
 ```
 
 ### 主な管理機能
 - **リアルタイム KPI 可視化**: アクティブユーザー数、登録クローゼット衣類総数、出品中アイテム数、プラットフォーム手数料、スタイリスト呼び出し回数、発行された Trend Scout レポートなどのサマリー指標を表示。
 - **セキュアな認証**: 本番環境へのアクセスは Google OAuth 認証（`ADMIN_EMAILS`）によって厳格に制御されており、従来の未認証バイパスボタンは完全に排除されています。
-- **マルチティア AI ルーティング管理**: プライマリの **Google Gemini 3.5 Flash-Lite** ゲートウェイと、ポート 7860 で稼働するオンプレミス **Gemma-4-E4B** Eyes コンテナに対する直接検証とライブ Ping 診断を実施。
+- **統合 AI ルーティング管理**: Stylist、Vision、Suitcase、Trend Scout の各ワークフローを支える **Google Gemini 3.5 Flash-Lite** ゲートウェイのライブ診断と Ping 検証を実施します。
 - **マーケットプレイスの安全性とモデレーション**: 出品内容の確認、一時停止、復元、およびユーザー権限の管理を即座に実行可能。
 
 ---
@@ -89,7 +87,7 @@ graph TD
 |                                                                               |
 |  +-------------------------------------------------------------------------+  |
 |  | Downstream Provider Activity (Rolling 200 calls)                        |  |
-|  | gemini-flash: 142 calls (0% err, 280ms) | eyes-gemma: 12 calls (0% err) |  |
+|  | gemini-flash: 142 calls (0% err, 280ms) | openweather: 38 calls (0%)    |  |
 |  +-------------------------------------------------------------------------+  |
 +-------------------------------------------------------------------------------+
 ```
@@ -101,8 +99,7 @@ graph TD
 - **プロバイダーアクティビティモニター**: 接続された AI および天気エンドポイントの直近 200 件のテレメトリ情報を表示し、呼び出し回数、エラー率、レイテンシベンチマーク（中央値および p95）を追跡します。
 
 #### 2. プロバイダータブ (Providers Tab)
-- **Google Gemini ゲートウェイ**: ネイティブ `google-genai` SDK の構成ステータスと接続状態を表示します。**Verify Key** をタップすると軽量なテキスト生成 Ping が実行され、利用可能枠の存在を確認できます。
-- **Eyes ビジョンエンジン**: CPX32 VPS オンプレミスコンテナ（`http://eyes:7860`）の状態を検査します。バックエンドの再起動を行うことなく、クラウドビジョンとセルフホスト Gemma 推論のランタイムオーバーライドを動的に切り替えることができます。
+- **Google Gemini ゲートウェイ**: Stylist、Vision、Suitcase、Trend Scout の各パイプラインを支えるネイティブ `google-genai` SDK（`gemini-3.5-flash-lite`）の構成ステータスと接続状態を表示します。
 
 #### 3. ユーザータブ (Users Tab)
 - **ユーザーディレクトリ**: ユーザーのメールアドレス、割り当てられたロール（`user`、`tester`、`admin`）、現在のアクティブプラン（`free`、`manager`、`pro`）、クレジット残高、取引履歴を検索・一覧表示します。
@@ -121,9 +118,8 @@ graph TD
 - **依存関係ガード**: API エンドポイントは `backend/app/api/v1/admin.py` 内の `require_admin` 依存関係を強制し、呼び出し元の JWT メールアドレスが本番環境の `ADMIN_EMAILS` 環境変数に含まれているかを検証します。
 - **Google OAuth 連携**: 本番環境のサインインは Google OAuth（`dressappdeveloper@gmail.com`）を経由し、安全性を高めるためローカル環境のハードコードされた開発用バイパスは排除されています。
 
-### マルチティア AI ルーティングインフラストラクチャ
-- **プライマリエンジン**: Google Gemini 3.5 Flash-Lite が `backend/app/services/llm_gateway.py` を通じて本番環境のスタイリストへの問い合わせおよび画像解析を処理します。
-- **クォータセーフティネット**: Gemini がレート制限（`429` / `RESOURCE_EXHAUSTED`）に達した場合、リクエストはポート 7860 のオンプレミス Gemma-4-E4B コンテナへとシームレスにフォールバックされ、ユーザーの操作を妨げることなく `provider_fallback="gemma"` を返します。
+### 統合 AI ルーティングインフラストラクチャ
+- **プライマリエンジン**: Google Gemini（`gemini-3.5-flash-lite`）が、`backend/app/services/llm_gateway.py` および `backend/app/services/vision/service.py` を通じて本番環境のスタイリストへの問い合わせ、衣類画像の解析、スーツケース計画、および Trend Scout のローカライズ処理を一括して担います。
 
 ### データベースオペレーション
 - **MongoDB Atlas 集計パイプライン**:

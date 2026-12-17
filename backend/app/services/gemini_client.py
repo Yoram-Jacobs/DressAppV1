@@ -514,7 +514,7 @@ def _is_model_not_found_error(exc: Exception) -> bool:
 
 def _normalise_model(model: str) -> str:
     """Strip provider prefixes the legacy ``litellm`` path required,
-    and map non-Gemini aliases (e.g. 'Eyes v1', 'gemma') or retired model IDs
+    and map non-Gemini aliases or retired model IDs
     to supported active Gemini models.
     """
     if not model:
@@ -524,7 +524,7 @@ def _normalise_model(model: str) -> str:
         clean = clean.split("/", 1)[1]
     elif clean.startswith("google/"):
         clean = clean.split("/", 1)[1]
-    # If the model name is not a valid Gemini model identifier (e.g. 'Eyes v1', 'gemma')
+    # Map legacy non-Gemini model names (e.g. 'Eyes v1') to the active default Gemini model.
     if not clean.lower().startswith("gemini") and not clean.lower().startswith("models/"):
         return DEFAULT_VISION_MODEL
     clean_lower = clean.lower()

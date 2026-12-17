@@ -209,14 +209,9 @@ class Settings:
     DEFAULT_STYLIST_PROVIDER: str = os.environ.get("DEFAULT_STYLIST_PROVIDER", "gemini")
 
     # --- Phase O: Stylist brain provider ---
-    # STYLIST_PROVIDER picks the primary LLM that backs /api/v1/stylist.
-    # In production, the default is Google Gemini 3.5 Flash-Lite (Phase 2).
-    # ``STYLIST_FALLBACK`` points at on-prem Eyes Gemma-4-E4B on the VPS as the Quota Safety Net (Phase 3).
+    # STYLIST_PROVIDER picks the LLM backing /api/v1/stylist (Google Gemini 3.5 Flash-Lite).
     STYLIST_PROVIDER: str = (
         os.environ.get("STYLIST_PROVIDER", "gemini").lower().strip()
-    )
-    STYLIST_FALLBACK: str = (
-        os.environ.get("STYLIST_FALLBACK", "gemma").lower().strip()
     )
 
     @property
@@ -272,82 +267,17 @@ class Settings:
     ).lower() in ("true", "1", "yes")
 
     # --- The Eyes (garment vision analyzer) ---
-    # Phase A wiring: a clean provider dispatch is built so the Eyes can
-    # route to either Gemini or a Gemma-family model on HuggingFace.
-    #
-    # DEFAULT today: `gemini` (gemini-2.5-pro). We tried Gemma 3 27B via
-    # HF Inference Providers (Featherless) for Phase A, but their
-    # multimodal route currently rejects image content-lists with a
-    # "roles must alternate" error. Rather than ship a flaky analyzer,
-    # we kept Gemma as an *opt-in* path ready for the moment the user
-    # deploys their fine-tuned Gemma 4 E2B/E4B on a stable endpoint.
-    #
-    # FLIP TO GEMMA:
-    #     GARMENT_VISION_PROVIDER=hf
-    #     GARMENT_VISION_MODEL=<hf-repo-or-endpoint-url>
+    # Runtime garment vision standardizes on Google Gemini (`gemini-3.5-flash-lite`).
     GARMENT_VISION_PROVIDER: str = os.environ.get(
-        "GARMENT_VISION_PROVIDER", os.environ.get("EYES_PROVIDER", "gemini")
+        "GARMENT_VISION_PROVIDER", "gemini"
     )
     GARMENT_VISION_MODEL: str = os.environ.get(
         "GARMENT_VISION_MODEL", "gemini-3.5-flash-lite"
     )
-    # When set, the HF path hits this OpenAI-compatible endpoint URL
-    # instead of going through HF Inference Providers routing. Use this
-    # to point at your own deployed Gemma 4 endpoint (llama.cpp
-    # ``--server``, Modal, Replicate, etc.). Example:
-    #   GARMENT_VISION_ENDPOINT_URL=http://eyes:7860/v1
-    #   GARMENT_VISION_ENDPOINT_KEY=<shared bearer>
-    GARMENT_VISION_ENDPOINT_URL: str | None = (
-        os.environ.get("GARMENT_VISION_ENDPOINT_URL") or None
-    )
-    GARMENT_VISION_ENDPOINT_KEY: str | None = (
-        os.environ.get("GARMENT_VISION_ENDPOINT_KEY") or None
-    )
 
-    # --- Phase O Wave O.3 — Self-hosted Gemma-4 E2B/E4B Eyes (Quota Safety Net) ---
-    # Toggle for the AddItem garment-vision pipeline. Values:
-    #   "gemini" — direct Google Gemini 3.5 Flash-Lite (Phase 2 production default).
-    #   "gemma"  — route through the self-hosted dressapp-eyes
-    #              container (production Hetzner deploy reaches it at
-    #              ``http://eyes:7860``) as Free Tier / Quota Safety Net.
-    # The legacy ``"qwen"`` value is **deprecated** — the Qwen Eyes
-    # path was never enabled in production and was physically removed
-    # in May 2026. Any persisted ``"qwen"`` override falls through to
-    # the env default via ``eyes_override._VALID_PROVIDERS``.
-    EYES_PROVIDER: str = (
-        os.environ.get("EYES_PROVIDER", "gemini") or "gemini"
-    ).strip().lower()
-    # Public URL where the ``dressapp-eyes`` container exposes
-    # FastAPI ``/predict``. Internal docker DNS in production
-    # (``http://eyes:7860``); a different scheme in dev / preview.
-    EYES_GEMMA_SPACE_URL: str | None = (
-        os.environ.get("EYES_GEMMA_SPACE_URL") or None
-    )
-    # Bearer secret shared between this backend and the self-hosted
-    # Eyes container (Hetzner deploy). Generated with ``openssl rand
-    # -hex 32`` and pasted into both this backend's env and the eyes
-    # container's env.
-    #
-    # **Why there is no ``EYES_HF_TOKEN`` here:** DressApp's Eyes
-    # container loads its GGUF artefacts from a bind-mounted disk
-    # directory, **not** from huggingface.co. The earlier
-    # ``EYES_HF_TOKEN`` setting was a sabotage artefact (May 2026)
-    # that drove a deprecated HF-download bootstrap. It has been
-    # deliberately removed. See
-    # ``quarantine/2026-05-sabotage/READ_THIS_FIRST.md``.
+    # Bearer secret used by `/api/v1/internal/*` service routes.
     EYES_API_TOKEN: str | None = (
         os.environ.get("EYES_API_TOKEN") or None
-    )
-    # Free CPU Basic inference is slow (5-15s text-only, 30-90s if/when
-    # vision is added). Match the timeout to the worst case and let the
-    # circuit breaker fall back to Gemini instead of stalling AddItem.
-    EYES_GEMMA_TIMEOUT_S: float = float(
-        os.environ.get("EYES_GEMMA_TIMEOUT_S", "300") or "300"
-    )
-    # When True, Gemma runs all attribute groups in a single unified inference pass (~25-30s)
-    # avoiding repeating 5 expensive multimodal image prefill steps (~102s).
-    EYES_GEMMA_SINGLE_PASS: bool = (
-        os.environ.get("EYES_GEMMA_SINGLE_PASS", "true").lower() in ("true", "1", "yes")
     )
     # --- Phase O.6 — Single-pass Eyes (RETIRED May 2026) ---
     # The experimental "one Eyes call per upload" path was retired

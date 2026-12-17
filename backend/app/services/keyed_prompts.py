@@ -113,8 +113,6 @@ WORKFLOW_ALIASES: dict[str, str] = {
     "vision": KEY_GARMENT_VISION,
     "garmentvision": KEY_GARMENT_VISION,
     "garment_vision": KEY_GARMENT_VISION,
-    "gemma": KEY_GARMENT_VISION,
-    "eyes": KEY_GARMENT_VISION,
     # 2. <Scheduled Outfit>
     "scheduler": KEY_SCHEDULED_OUTFIT,
     "scheduled": KEY_SCHEDULED_OUTFIT,

@@ -2191,16 +2191,13 @@ async def reanalyze_item(
     from app.services.auth import resolve_user_custom_gemini_api_key
     custom_gemini_key = resolve_user_custom_gemini_api_key(user)
 
-    # 1-Click Full Re-analyse is powered by DressApp Eyes (attribute analysis only; no image editing).
-    # For Free users and default platform mode, explicitly wire to on-prem Eyes (Qwen2.5-VL-3B-Instruct)
-    # with transparent Gemini quota fallback inside GarmentVisionService.analyze.
-    # Paid or BYOK users with custom keys can use their custom Gemini key.
+    # 1-Click Full Re-analyse is powered by Google Gemini (attribute analysis only; no image editing).
     vision_service = get_garment_vision_service(user=user)
     if vision_service is None:
         from app.services.vision import GarmentVisionService, resolve_garment_gender
         vision_service = GarmentVisionService(
-            provider="gemma",
-            model="garment_vision",
+            provider="gemini",
+            model="gemini-3.5-flash-lite",
             user_gender=resolve_garment_gender(user),
         )
 

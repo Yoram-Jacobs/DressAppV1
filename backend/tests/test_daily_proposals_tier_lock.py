@@ -97,6 +97,14 @@ async def test_generate_daily_proposal_consumes_one_credit():
     class AsyncIter:
         def __init__(self, items):
             self.items = items
+        def sort(self, *args, **kwargs):
+            return self
+        def allow_disk_use(self, *args, **kwargs):
+            return self
+        def skip(self, *args, **kwargs):
+            return self
+        def limit(self, *args, **kwargs):
+            return self
         def __aiter__(self):
             self._iter = iter(self.items)
             return self
@@ -115,6 +123,7 @@ async def test_generate_daily_proposal_consumes_one_credit():
     )
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
+         patch("app.services.styling_context.get_db", return_value=mock_db), \
          patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock) as mock_deduct, \
          patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])), \
          patch("app.api.v1.daily_proposals.generate_scheduled_proposals", new_callable=AsyncMock, return_value={"outfit_recommendations": []}):
@@ -137,6 +146,14 @@ async def test_generate_daily_proposal_skips_deduction_when_closet_empty():
     class AsyncIter:
         def __init__(self, items):
             self.items = items
+        def sort(self, *args, **kwargs):
+            return self
+        def allow_disk_use(self, *args, **kwargs):
+            return self
+        def skip(self, *args, **kwargs):
+            return self
+        def limit(self, *args, **kwargs):
+            return self
         def __aiter__(self):
             self._iter = iter(self.items)
             return self
@@ -152,6 +169,7 @@ async def test_generate_daily_proposal_skips_deduction_when_closet_empty():
     mock_db.closet_items.find = MagicMock(return_value=AsyncIter([]))
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
+         patch("app.services.styling_context.get_db", return_value=mock_db), \
          patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock) as mock_deduct:
 
         with pytest.raises(HTTPException) as exc_info:
@@ -171,6 +189,14 @@ async def test_generate_daily_proposal_fails_when_credits_exhausted():
     class AsyncIter:
         def __init__(self, items):
             self.items = items
+        def sort(self, *args, **kwargs):
+            return self
+        def allow_disk_use(self, *args, **kwargs):
+            return self
+        def skip(self, *args, **kwargs):
+            return self
+        def limit(self, *args, **kwargs):
+            return self
         def __aiter__(self):
             self._iter = iter(self.items)
             return self
@@ -190,6 +216,7 @@ async def test_generate_daily_proposal_fails_when_credits_exhausted():
     )
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
+         patch("app.services.styling_context.get_db", return_value=mock_db), \
          patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock) as mock_deduct, \
          patch("app.services.credit_manager.make_insufficient_credits_exception") as mock_make_exc:
 

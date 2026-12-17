@@ -65,11 +65,6 @@ async def lifespan(_app: FastAPI):
     except Exception as exc:  # noqa: BLE001
         logger.warning("Scheduler start skipped: %s", exc)
     try:
-        from app.services.eyes_override import get_active_provider
-        await get_active_provider()
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Eyes override warmup skipped: %s", exc)
-    try:
         from app.services.fashion_rules_rag import sync_rules_to_db
         await sync_rules_to_db(get_db())
     except Exception as exc:  # noqa: BLE001

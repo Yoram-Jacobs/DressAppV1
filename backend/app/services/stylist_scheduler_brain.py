@@ -1180,55 +1180,48 @@ async def get_rotation_prioritized_closet(
     recent_item_weights: dict[str, int] | None = None,
     target_date: str | None = None,
     description: str | None = None,
+    preloaded_items: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch closet items prioritized for rotation, matching tag restrictions and weather/season.
 
     Filters out duplicates (`is_duplicate=True`) and partitions items into category buckets.
-    When is_tags_filter=True, strictly filters items possessing filter_tags for categories where
-    tagged items exist, using untagged items only for missing essential categories (e.g. shoes).
+    When `preloaded_items` is supplied (e.g. from ``StylingContext``), skips redundant DB reads.
     """
-    db = get_db()
-    cursor = db.closet_items.find(
-        {
-            "user_id": user_id,
-            "is_duplicate": {"$ne": True},
-            "group_role": {"$ne": "member"},
-        }
-    )
-    items = [doc async for doc in cursor]
+    if preloaded_items is not None:
+        items = [
+            {k: v for k, v in item.items() if k != "_id"}
+            for item in preloaded_items
+            if item.get("is_duplicate") is not True
+        ]
+    else:
+        db = get_db()
+        cursor = db.closet_items.find(
+            {
+                "user_id": user_id,
+                "is_duplicate": {"$ne": True},
+                "group_role": {"$ne": "member"},
+            }
+        )
+        items = [doc async for doc in cursor]
 
-    # Clean Mongo ObjectId
-    for item in items:
-        if "_id" in item:
-            item.pop("_id")
-
-    # Hydrate group members if they are part of a set
-    group_ids = [r["group_id"] for r in items if r.get("group_id")]
-    if group_ids:
-        members_cursor = db.closet_items.find({
-            "group_id": {"$in": group_ids},
-            "group_role": "member",
-            "is_duplicate": {"$ne": True},
-        })
-        members = [doc async for doc in members_cursor]
-        
-        from collections import defaultdict
-        members_by_group = defaultdict(list)
-        for m in members:
-            if "_id" in m:
-                m.pop("_id")
-            members_by_group[m["group_id"]].append(m)
-            
-        final_items = []
+        # Clean Mongo ObjectId
         for item in items:
-            final_items.append(item)
-            g_id = item.get("group_id")
-            if g_id and g_id in members_by_group:
-                g_members = members_by_group[g_id]
-                all_cats = {norm_category(item.get("category")), *(norm_category(m.get("category")) for m in g_members)}
-                if len(all_cats) > 1:
-                    final_items.extend(g_members)
-        items = final_items
+            if "_id" in item:
+                item.pop("_id")
+
+        # Hydrate group members if they are part of a set
+        from app.services.styling_context import hydrate_wardrobe_sets
+
+        group_ids = [r["group_id"] for r in items if r.get("group_id")]
+        members: list[dict[str, Any]] = []
+        if group_ids:
+            members_cursor = db.closet_items.find({
+                "group_id": {"$in": group_ids},
+                "group_role": "member",
+                "is_duplicate": {"$ne": True},
+            })
+            members = [doc async for doc in members_cursor]
+        items = hydrate_wardrobe_sets(items, members)
 
     # Auto-fetch recent wardrobe history if not explicitly provided
     if recent_item_weights is None and recent_item_ids is None:
@@ -2620,6 +2613,7 @@ async def generate_scheduled_proposals(
     filter_tags: list[str] | None = None,
     is_tags_filter: bool = False,
     description: str | None = None,
+    styling_context: Any | None = None,
 ) -> dict[str, Any]:
     """Generate 1 scheduled outfit proposal using the rotation prioritized items."""
     user = dict(user)
@@ -2668,60 +2662,59 @@ async def generate_scheduled_proposals(
     target_date_str = target_date_obj.strftime("%Y-%m-%d")
     is_tomorrow = target_date_str > local_now.strftime("%Y-%m-%d")
 
-    # If weather was not passed in, attempt to fetch it directly for the target day
-    if not weather:
-        try:
-            from app.services.weather_service import weather_service, get_target_weather
-            loc = user.get("location") or user.get("home_location") or {}
-            lat = loc.get("latitude") or loc.get("lat")
-            lng = loc.get("longitude") or loc.get("lng") or loc.get("lon")
-            lang = user.get("preferred_language") or "en"
-            if lat is not None and lng is not None and weather_service is not None:
-                raw_weather = await weather_service.fetch(float(lat), float(lng), lang=lang)
-                weather = get_target_weather(raw_weather, is_next_day=is_tomorrow)
-        except Exception as w_exc:
-            logger.warning("Failed to fetch weather inside scheduler brain for user %s: %s", user_id, w_exc)
+    from app.services.styling_context import LiveCalendarAdapter, LiveWeatherAdapter
 
-    # If calendar events were not passed in, attempt to fetch for the target day
-    if calendar_events is None:
-        try:
-            from app.services.calendar_service import calendar_service
-            from zoneinfo import ZoneInfo
-            local_start = datetime(target_date_obj.year, target_date_obj.month, target_date_obj.day, 0, 0, 0, tzinfo=ZoneInfo(user_timezone))
-            local_end = datetime(target_date_obj.year, target_date_obj.month, target_date_obj.day, 23, 59, 59, tzinfo=ZoneInfo(user_timezone))
-            calendar_events = await calendar_service.get_events_for_user(
+    if styling_context is not None:
+        if not weather:
+            weather = styling_context.weather
+        if calendar_events is None:
+            calendar_events = list(styling_context.calendar_events)
+    else:
+        if not weather:
+            weather = await LiveWeatherAdapter().resolve_weather(
                 user,
-                time_min=local_start.astimezone(timezone.utc),
-                time_max=local_end.astimezone(timezone.utc)
+                target_date=target_date_str,
+                language=str(user.get("preferred_language") or "en"),
             )
-        except Exception as cal_exc:
-            logger.warning("Failed to fetch calendar events in scheduler brain: %s", cal_exc)
+        if calendar_events is None:
+            calendar_events = await LiveCalendarAdapter().fetch_events(
+                user,
+                target_date=target_date_str,
+            )
 
-    # Fetch recent wardrobe history for genuine rotation across days
-    recent_item_weights, recent_items_summary = await get_recent_wardrobe_history(
-        user_id,
-        target_date_str=target_date_str,
-        lookback_days=14,
-    )
+    if styling_context is not None and (styling_context.recent_item_weights or styling_context.recent_items_summary):
+        recent_item_weights = dict(styling_context.recent_item_weights)
+        recent_items_summary = list(styling_context.recent_items_summary)
+    else:
+        recent_item_weights, recent_items_summary = await get_recent_wardrobe_history(
+            user_id,
+            target_date_str=target_date_str,
+            lookback_days=14,
+        )
     if exclude_item_ids:
         for eid in exclude_item_ids:
             recent_item_weights[str(eid)] = 0
 
     user_gender = user.get("sex") or user.get("gender")
-    # Fetch closet items prioritized by tag restriction, description rules, rotation, and weather/season matching
+    # Fetch/rank closet items prioritized by tag restriction, description rules, rotation, and weather/season
+    prioritize_kwargs: dict[str, Any] = {
+        "limit": 50,
+        "style_dress_for": style_dress_for,
+        "weather": weather,
+        "filter_tags": filter_tags,
+        "is_tags_filter": is_tags_filter,
+        "occupation": user_occupation if respect_occupation else None,
+        "respect_occupation": respect_occupation,
+        "user_gender": user_gender,
+        "recent_item_weights": recent_item_weights,
+        "target_date": target_date_str,
+        "description": user_description,
+    }
+    if styling_context is not None:
+        prioritize_kwargs["preloaded_items"] = styling_context.eligible_garments
     raw_closet = await get_rotation_prioritized_closet(
         user_id,
-        limit=50,
-        style_dress_for=style_dress_for,
-        weather=weather,
-        filter_tags=filter_tags,
-        is_tags_filter=is_tags_filter,
-        occupation=user_occupation if respect_occupation else None,
-        respect_occupation=respect_occupation,
-        user_gender=user_gender,
-        recent_item_weights=recent_item_weights,
-        target_date=target_date_str,
-        description=user_description,
+        **prioritize_kwargs,
     )
     from app.services.fashion_rules_rag import (
         filter_gender_closet_items,
@@ -3407,7 +3400,8 @@ async def generate_event_proposals(
     user: dict[str, Any],
     event_prompt: str,
     location: str | None = None,
-    event_name: str | None = None
+    event_name: str | None = None,
+    styling_context: Any | None = None,
 ) -> dict[str, Any]:
     """Generate 3 outfit proposals for a special event, incorporating marketplace search if closet matches are poor."""
     user = dict(user)
@@ -3439,11 +3433,16 @@ async def generate_event_proposals(
     full_event_context = " - ".join(event_context_parts) if event_context_parts else (event_prompt or "Special Event")
 
     # Fetch full candidate closet (up to 100 items), prioritizing by style and gender
+    event_closet_kwargs: dict[str, Any] = {
+        "limit": 100,
+        "style_dress_for": full_event_context,
+        "user_gender": user_gender,
+    }
+    if styling_context is not None:
+        event_closet_kwargs["preloaded_items"] = styling_context.eligible_garments
     raw_closet = await get_rotation_prioritized_closet(
         user_id,
-        limit=100,
-        style_dress_for=full_event_context,
-        user_gender=user_gender,
+        **event_closet_kwargs,
     )
     all_user_closet = filter_gender_closet_items(raw_closet, user_gender)
 

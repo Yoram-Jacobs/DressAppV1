@@ -14,8 +14,7 @@
  *     route.
  *
  * Designed to be model-agnostic — the UI consumes a stable schema so
- * swapping the backend brain (Gemma 4 fine-tune, Phase O) requires zero
- * frontend changes.
+ * upgrading the backend model requires zero frontend changes.
  */
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';

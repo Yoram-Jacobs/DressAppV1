@@ -313,9 +313,15 @@ async def trigger_scheduled_proposal(
         logger.warning("Scheduled proposal generation failed, falling back: %s", exc)
         try:
             from app.services.scheduler import _generate_fallback_advice
-            from app.services.stylist_scheduler_brain import get_rotation_prioritized_closet
-            closet_items = await get_rotation_prioritized_closet(user["id"], limit=20)
-            advice = _generate_fallback_advice(closet_items, style_preference)
+            from app.services.styling_context import StylingContext
+            ctx = await StylingContext.build(
+                user,
+                intent="scheduled_proposal",
+                occasion=style_preference,
+                prioritize=True,
+                prioritize_limit=20,
+            )
+            advice = _generate_fallback_advice(ctx.prioritized_garments or ctx.eligible_garments, style_preference, weather_ctx=ctx.weather)
         except Exception as inner_exc:
             logger.error("Failed to generate fallback proposals: %s", inner_exc)
             raise HTTPException(status_code=500, detail=str(exc))
@@ -391,10 +397,16 @@ async def trigger_event_proposal(
     except Exception as exc:
         logger.exception("Event proposal generation failed, falling back to deterministic advice: %s", exc)
         try:
-            from app.services.stylist_scheduler_brain import get_rotation_prioritized_closet
             from app.services.scheduler import _generate_fallback_advice
-            raw_closet = await get_rotation_prioritized_closet(user["id"], limit=40)
-            advice = _generate_fallback_advice(raw_closet, style_dress_for=full_event_prompt)
+            from app.services.styling_context import StylingContext
+            ctx = await StylingContext.build(
+                user,
+                intent="event_proposal",
+                occasion=full_event_prompt,
+                prioritize=True,
+                prioritize_limit=40,
+            )
+            advice = _generate_fallback_advice(ctx.prioritized_garments or ctx.eligible_garments, style_dress_for=full_event_prompt, weather_ctx=ctx.weather)
         except Exception as inner_exc:
             logger.error("Failed to generate fallback event proposals: %s", inner_exc)
             raise HTTPException(status_code=500, detail=str(exc))
@@ -882,15 +894,19 @@ async def evaluate_outfit_endpoint(
 ) -> dict[str, Any]:
     """Evaluate a user-assembled or previewed outfit against all RAG aesthetic, layering, weather, location, and event rules."""
     from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
-    from app.services.stylist_scheduler_brain import resolve_user_target_weather
+    from app.services.styling_context import StylingContext
 
-    db = get_db()
-    uid = user["id"]
-
-    # Fetch user's closet items to hydrate minimal item stubs and suggest compliant swaps
-    closet_cursor = db.closet_items.find({"user_id": uid, "is_duplicate": {"$ne": True}}, {"_id": 0})
-    closet_items = [doc async for doc in closet_cursor]
-    closet_by_id = {str(it.get("id")): it for it in closet_items if it.get("id")}
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    ctx = await StylingContext.build(
+        user,
+        intent="evaluate",
+        occasion=payload.occasion or "daily",
+        target_date=today_str,
+        include_weather=payload.weather is None,
+        weather_override=payload.weather,
+        include_calendar=False,
+    )
+    closet_by_id = {str(it.get("id")): it for it in ctx.all_garments if it.get("id")}
 
     hydrated_items: list[dict[str, Any]] = []
     for raw_it in payload.items:
@@ -902,20 +918,15 @@ async def evaluate_outfit_endpoint(
         else:
             hydrated_items.append(it_dict)
 
-    weather = payload.weather
-    if weather is None:
-        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        weather = await resolve_user_target_weather(user, today_str)
-
     events = [{"title": payload.event_name}] if payload.event_name else None
     result = evaluate_outfit_aesthetics(
         hydrated_items,
         user_profile=user,
-        weather=weather,
-        location=payload.location,
+        weather=ctx.weather,
+        location=payload.location or ctx.location,
         occasion=payload.occasion or "daily",
         calendar_events=events,
-        closet_items=closet_items if payload.include_replacements else None,
+        closet_items=ctx.eligible_garments if payload.include_replacements else None,
     )
     return result
 

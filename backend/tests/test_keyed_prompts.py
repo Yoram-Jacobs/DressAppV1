@@ -92,7 +92,6 @@ def test_alias_resolution():
     assert get_keyed_prompt("vision") == PROMPT_GARMENT_VISION
     assert get_keyed_prompt("garmentvision") == PROMPT_GARMENT_VISION
     assert get_keyed_prompt("<garmentVision>") == PROMPT_GARMENT_VISION
-    assert get_keyed_prompt("gemma") == PROMPT_GARMENT_VISION
 
     # Scheduled outfit aliases
     assert get_keyed_prompt("scheduler") == PROMPT_SCHEDULED_OUTFIT

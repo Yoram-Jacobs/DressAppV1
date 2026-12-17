@@ -1158,42 +1158,9 @@ async def check_scheduler_triggers() -> None:
                 if inspect.isawaitable(claim_op):
                     await claim_op
 
-                # Fetch weather (soft-fail)
-                weather_ctx = None
-                try:
-                    from app.services.weather_service import weather_service
-                    home = user.get("home_location") or {}
-                    lat = home.get("lat")
-                    lng = home.get("lng")
-                    lang = user.get("preferred_language") or "en"
-                    if lat is not None and lng is not None and weather_service is not None:
-                        weather_ctx = await weather_service.fetch(float(lat), float(lng), lang=lang)
-                except Exception as w_exc:
-                    logger.warning("Failed to fetch weather for user %s: %s", user_id, w_exc)
-
-                # Get weather for the target date (tomorrow)
-                target_weather = _get_target_weather(weather_ctx, is_next_day=True)
-
-                # Fetch calendar events for the target date (tomorrow)
-                calendar_events = []
-                try:
-                    from app.services.calendar_service import calendar_service
-                    local_start = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=user_tz_obj)
-                    local_end = datetime(target_date.year, target_date.month, target_date.day, 23, 59, 59, tzinfo=user_tz_obj)
-                    time_min = local_start.astimezone(timezone.utc)
-                    time_max = local_end.astimezone(timezone.utc)
-                    
-                    calendar_events = await calendar_service.get_events_for_user(
-                        user,
-                        time_min=time_min,
-                        time_max=time_max
-                    )
-                except Exception as cal_exc:
-                    logger.warning("Failed to fetch calendar events for user %s on %s: %s", user_id, target_date_str, cal_exc)
-
+                from app.services.styling_context import StylingContext
                 from app.services.stylist_scheduler_brain import (
                     generate_scheduled_proposals,
-                    get_recent_wardrobe_history,
                     resolve_scheduler_preferences,
                 )
                 prefs = resolve_scheduler_preferences(user)
@@ -1202,44 +1169,58 @@ async def check_scheduler_triggers() -> None:
                 filter_tags = prefs["filter_tags"] or None
                 user_description = prefs["description"]
                 style_option = prefs["effective_style"]
-                
+
                 # Sanitize user dict to prevent ObjectId JSON serialization errors
                 user_clean = dict(user)
                 user_clean.pop("_id", None)
 
+                ctx = await StylingContext.build(
+                    user_clean,
+                    intent="scheduled_proposal",
+                    occasion=style_option,
+                    target_date=target_date_str,
+                    include_weather=True,
+                    include_calendar=True,
+                    include_rotation=True,
+                    lookback_days=14,
+                    filter_tags=filter_tags,
+                    is_tags_filter=is_tags_filter,
+                    description=user_description,
+                )
+                target_weather = ctx.weather
+                calendar_events = ctx.calendar_events
+                recent_weights = dict(ctx.recent_item_weights)
+
                 try:
                     try:
-                        recent_weights, _ = await get_recent_wardrobe_history(user_id, target_date_str=target_date_str, lookback_days=14)
                         proposals_result = await generate_scheduled_proposals(
-                            user_clean, 
-                            style_option, 
+                            user_clean,
+                            style_option,
                             weather=target_weather,
                             calendar_events=calendar_events,
                             target_date=target_date,
                             filter_tags=filter_tags,
                             is_tags_filter=is_tags_filter,
                             description=user_description,
+                            styling_context=ctx,
                         )
                         proposals = proposals_result.get("outfit_recommendations") or []
                         if not proposals:
                             raise ValueError("No proposals returned from LLM brain")
                     except Exception as prop_exc:
                         logger.warning("Failed to generate scheduled proposals from LLM brain, falling back to rule-based: %s", prop_exc)
-                        # Fallback to local rule-based scheduler
-                        cursor_items = db.closet_items.find({"user_id": user_id})
-                        closet_items = [d async for d in cursor_items]
                         respect_occ = sched.get("respect_occupation", True)
                         user_occ = (user.get("occupation") or "").strip()
                         fallback_result = _generate_fallback_advice(
-                            closet_items,
+                            ctx.eligible_garments,
                             style_option,
                             weather_ctx=target_weather,
                             filter_tags=filter_tags,
                             is_tags_filter=is_tags_filter,
                             occupation=user_occ if respect_occ else None,
                             respect_occupation=respect_occ,
-                            lang=(user.get("preferred_language") or "en").lower().split("-")[0],
-                            recent_item_weights=recent_weights if "recent_weights" in locals() else None,
+                            lang=ctx.language,
+                            recent_item_weights=recent_weights,
                             target_date_str=target_date_str,
                             description=user_description,
                         )

@@ -470,10 +470,10 @@ async def test_1click_reanalyze_unlocked_for_free_users(mock_free_user_exhausted
             data = response.json()
             assert data["item"]["title"] == "Fresh Eyes Analysis"
             assert mock_vision.analyze.called
-            # Verify provider was gemma (DressApp Eyes on VPS)
+            # Verify provider was gemini
             mock_vision_cls.assert_called_once()
             _, kwargs = mock_vision_cls.call_args
-            assert kwargs.get("provider") == "gemma"
+            assert kwargs.get("provider") == "gemini"
     finally:
         app.dependency_overrides.pop(get_current_user, None)
 

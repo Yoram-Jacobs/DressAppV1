@@ -15,12 +15,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.config import settings
 from app.services.auth import get_current_user
-from app.services.calendar_service import calendar_service
-from app.services.logic import get_styling_advice
+from app.services.logic import run_stylist_session_turn
 from app.services.session_titles import generate_session_title
+from app.services.styling_context import StylingContext
 from app.services.stylist_memory import (
     append_message,
-    closet_summary_for,
     create_session,
     delete_session,
     full_history,
@@ -113,7 +112,7 @@ async def stylist_transcribe(
     language: str = Form("auto"),
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Transcribe user voice audio via Gemini/Eyes multimodal STT."""
+    """Transcribe user voice audio via Gemini multimodal STT."""
     from app.services.upload_manager import read_upload_bounded
 
     audio_bytes = await read_upload_bounded(file, 20 * 1024 * 1024)
@@ -133,18 +132,13 @@ async def stylist_transcribe(
         else:
             content_type = "audio/webm"
 
-    ai_cfg = (user.get("ai_configuration") if isinstance(user, dict) else getattr(user, "ai_configuration", None)) or {}
-    selected_model = ai_cfg.get("selected_model") or ""
-    selected_provider = ai_cfg.get("selected_provider") or ""
-    provider = "gemma" if (selected_provider == "dressapp" or selected_model in ("Eyes v1", "gemma", "gemma-4-E4B-it-Q3_K_M.gguf")) else None
-
     try:
         res = await stt_service.transcribe(
             audio_bytes=audio_bytes,
             filename=file.filename or "audio.webm",
             content_type=content_type,
             language=language if language != "auto" else None,
-            provider=provider,
+            provider="gemini",
         )
         return {
             "text": res.get("text", "").strip(),
@@ -195,15 +189,6 @@ async def stylist_endpoint(
         audio_filename = voice_audio.filename or audio_filename
         audio_mime = voice_audio.content_type or audio_mime
 
-    calendar_events: list[dict[str, Any]] | None = None
-    if include_calendar:
-        calendar_events = await calendar_service.get_events_for_user(user)
-
-    if lat is None or lng is None:
-        home = user.get("home_location") or {}
-        lat = lat if lat is not None else home.get("lat")
-        lng = lng if lng is not None else home.get("lng")
-
     # Resolve target session: explicit id > last active > create fresh.
     session: dict | None = None
     if session_id:
@@ -211,10 +196,8 @@ async def stylist_endpoint(
     if not session:
         session = await get_or_create_active_session(user["id"])
 
-    is_first_turn = (session.get("turns") or 0) == 0
-
     history = await recent_messages(session["id"], limit=10)
-    
+
     # Extract closet item IDs suggested in recent turns of this session to enforce wardrobe rotation
     recent_item_ids: set[str] = set()
     for m in history:
@@ -225,13 +208,6 @@ async def stylist_endpoint(
                 if cid:
                     recent_item_ids.add(str(cid))
 
-    from app.services.stylist_scheduler_brain import (
-        get_recent_wardrobe_history,
-        get_rotation_prioritized_closet,
-    )
-    from app.services.stylist_qa_engine import is_text_only_stylist_query
-    user_gender = user.get("sex") or user.get("gender")
-    all_user_closet = await closet_summary_for(user["id"], limit=500)
     conv_history_list = [
         {
             "role": m.get("role"),
@@ -240,39 +216,6 @@ async def stylist_endpoint(
         }
         for m in history
     ]
-    if is_text_only_stylist_query(text, conv_history_list):
-        # Provide the complete wardrobe inventory when the user asks to explore/audit/compare their closet
-        closet = all_user_closet
-    else:
-        try:
-            recent_item_weights, _ = await get_recent_wardrobe_history(user["id"], lookback_days=14)
-        except Exception:
-            recent_item_weights = {}
-        for rid in recent_item_ids:
-            recent_item_weights.setdefault(rid, 0)
-        prioritized_closet = await get_rotation_prioritized_closet(
-            user["id"],
-            limit=40,
-            style_dress_for=text,
-            user_gender=user_gender,
-            recent_item_ids=recent_item_ids,
-            recent_item_weights=recent_item_weights,
-        )
-        closet = prioritized_closet if prioritized_closet else all_user_closet
-
-
-    user_profile = {
-        "sex": user_gender,
-        "gender": user_gender,
-        "display_name": user.get("display_name") or user.get("name") or user.get("first_name"),
-        "body_measurements": user.get("body_measurements"),
-        "modesty_level": user.get("modesty_level") or (user.get("cultural_context") or {}).get("dress_conservativeness"),
-        "preferred_language": (language or user.get("preferred_language") or "en").lower(),
-        "preferred_voice_id": user.get("preferred_voice_id") or voice_id or settings.DEFAULT_TTS_MODEL,
-        "style_profile": user.get("style_profile"),
-        "cultural_context": user.get("cultural_context"),
-        "conversation_history": conv_history_list,
-    }
 
     # Pre-check and reserve 1 AI credit BEFORE running LLM/Vision/TTS calls
     from app.db.database import get_db
@@ -307,9 +250,6 @@ async def stylist_endpoint(
 
     # Phase S — render user preferences once (cheap, ~1ms) so we can
     # both inject them into the LLM prompt AND echo the applied keys.
-    from app.services.user_preferences import render_user_preferences
-    prefs_block, applied_prefs = render_user_preferences(user)
-
     async def _refund_reserved_credit() -> None:
         if get_user_tier(user) == "free":
             try:
@@ -318,26 +258,24 @@ async def stylist_endpoint(
                 logger.warning("Failed to refund stylist credit for user %s: %s", user.get("id"), ref_exc)
 
     try:
-        advice = await get_styling_advice(
+        advice = await run_stylist_session_turn(
             session_id=session["id"],
+            user=user,
             image_bytes=image_bytes,
             image_mime=image_mime,
             user_text=text,
             voice_audio=audio_bytes,
             voice_filename=audio_filename,
             voice_mime=audio_mime,
-            do_infill=do_infill,
-            infill_prompt=infill_prompt,
             lat=lat,
             lng=lng,
-            language=user_profile["preferred_language"],
-            voice_id=user_profile["preferred_voice_id"],
-            calendar_events=calendar_events,
-            cultural_rules=user.get("cultural_context"),
-            user_profile=user_profile,
-            closet_summary=closet,
-            all_closet_items=all_user_closet,
-            user_preferences_block=prefs_block,
+            language=(language or user.get("preferred_language") or "en").lower(),
+            voice_id=user.get("preferred_voice_id") or voice_id or settings.DEFAULT_TTS_MODEL,
+            occasion=occasion,
+            include_calendar=include_calendar,
+            conversation_history=conv_history_list,
+            recent_item_ids=recent_item_ids,
+            widen_search=widen_search,
             synthesize_tts=not skip_tts,
             api_key=api_key_resolved,
             model=user_model,
@@ -351,113 +289,6 @@ async def stylist_endpoint(
         await _refund_reserved_credit()
         logger.exception("Stylist misconfiguration")
         raise HTTPException(503, str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
-        # Phase S: never 500 the chat — degrade gracefully so the user
-        # gets a soft apology instead of a hard error. Especially
-        # important when the user asks about something not in the closet.
-        err_msg = str(exc)
-        logger.exception("Stylist pipeline failed: %s", err_msg)
-        _req_lang = (user_profile.get("preferred_language") or "en").lower()
-        if "API_KEY_SERVICE_BLOCKED" in err_msg or "blocked" in err_msg.lower():
-            _fallback_summary = (
-                "מפתח ה-API של Google חסום לגישה ל-Gemini (שגיאת API_KEY_SERVICE_BLOCKED). "
-                "נא לוודא ש-Generative Language API מופעל ב-Google Cloud Console, או לייצר מפתח מ-Google AI Studio (aistudio.google.com) ולהזינו בפרופיל."
-                if _req_lang == "he" else
-                "Your Google API key is blocked for Generative Language API (API_KEY_SERVICE_BLOCKED). "
-                "Please enable 'Generative Language API' in Google Cloud Console or generate a key from Google AI Studio (aistudio.google.com)."
-            )
-        elif "RESOURCE_EXHAUSTED" in err_msg or "429" in err_msg or "spending cap" in err_msg.lower():
-            _fallback_summary = (
-                "מכסת השימוש ב-Gemini הסתיימה (429 Resource Exhausted / Spending Cap). "
-                "נא לבדוק את מגבלות התקציב ב-Google AI Studio או להזין מפתח פעיל בהגדרות הפרופיל."
-                if _req_lang == "he" else
-                "Google Gemini quota exceeded (429 Resource Exhausted). Please check your spend cap in Google AI Studio or update your API key in profile settings."
-            )
-        elif "API_KEY_INVALID" in err_msg:
-            _fallback_summary = (
-                "מפתח ה-API של Google Gemini אינו תקין. נא לעדכן את המפתח בהגדרות הפרופיל."
-                if _req_lang == "he" else
-                "Google Gemini API key is invalid. Please update your API key in profile settings."
-            )
-        elif _req_lang == "he":
-            _fallback_summary = "מצטער — התקשיתי בהרכבת ההמלצה. נסה לנסח מחדש או לבחור פריטים אחרים מהארון."
-        elif _req_lang == "ar":
-            _fallback_summary = "عذرًا — واجهت مشكلة في إعداد التوصية. حاول إعادة الصياغة أو إرفاق صورة."
-        elif _req_lang == "es":
-            _fallback_summary = "Lo siento, tuve problemas para armar esa recomendación. Intenta reformular o adjuntar una foto."
-        elif _req_lang == "fr":
-            _fallback_summary = "Désolé, j'ai eu du mal à élaborer cette recommandation. Essayez de reformuler votre demande."
-        elif _req_lang == "de":
-            _fallback_summary = "Entschuldigung, ich hatte Schwierigkeiten, diese Empfehlung zusammenzustellen. Bitte versuche es erneut."
-        elif _req_lang == "it":
-            _fallback_summary = "Spiacente, ho avuto problemi a creare questa raccomandazione. Prova a riformulare la richiesta."
-        elif _req_lang == "ru":
-            _fallback_summary = "Извините, не удалось составить эту рекомендацию. Попробуйте переформулировать запрос."
-        else:
-            _fallback_summary = (
-                "Sorry — I had trouble putting that recommendation together. "
-                "Try rephrasing, or attach a photo so I can see what you're working with."
-            )
-
-        advice = {
-            "reasoning_summary": _fallback_summary,
-            "spoken_reply": _fallback_summary,
-            "outfit_recommendations": [],
-            "shopping_suggestions": [],
-            "do_dont": [],
-            "latency_ms": {},
-            "_soft_error": str(exc)[:200],
-        }
-
-    # Phase S — horizon expansion: marketplace + fashion-scout + Nano Banana
-    # visualisation, all soft-failing so this branch can't 500.
-    try:
-        from app.services.stylist_widen import widen_stylist_response
-        enrichment = await widen_stylist_response(
-            user=user,
-            user_text=text or "",
-            advice=advice,
-            closet_summary={"items": closet} if closet else None,
-            user_requested_widen=widen_search,
-        )
-        advice["marketplace_suggestions"] = enrichment.get("marketplace_suggestions", [])
-        advice["fashion_scout_picks"] = enrichment.get("fashion_scout_picks", [])
-        advice["generated_examples"] = enrichment.get("generated_examples", [])
-        advice["widened_for"] = enrichment.get("widened_for", [])
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("widen-stylist soft-failed: %s", repr(exc)[:200])
-    advice["applied_preferences"] = applied_prefs
-
-    # Quality Assurance Test: Analyze overall look against user prompt, replace invalid/missing garments, and authorize
-    try:
-        from app.services.stylist_qa_engine import evaluate_and_authorize_outfit
-        advice = await evaluate_and_authorize_outfit(
-            user_text=text or occasion or "",
-            advice_payload=advice,
-            all_closet_items=all_user_closet,
-            user_profile=user_profile,
-            recent_item_ids=recent_item_ids,
-        )
-    except Exception as exc:  # noqa: BLE001
-        logger.exception("Stylist QA evaluation failed in stylist_endpoint: %s", exc)
-
-    # Final pass: sanitize all text fields (scrub CJK bleed, drop fake URLs, polish Do/Don't prefixes)
-    from app.services.gemini_stylist import sanitize_stylist_payload
-    advice = sanitize_stylist_payload(advice, lang=user_profile.get("preferred_language") or "en")
-
-    # Update last_suggested_at for recommended garments so wardrobe rotation stays fresh across turns
-    try:
-        from app.services.stylist_scheduler_brain import update_suggested_timestamps
-        suggested_cids = [
-            str(itm.get("closet_item_id"))
-            for rec in (advice.get("outfit_recommendations") or [])
-            for itm in (rec.get("items") or [])
-            if itm.get("closet_item_id")
-        ]
-        if suggested_cids:
-            await update_suggested_timestamps(suggested_cids)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Failed to update suggested timestamps: %s", exc)
 
     await append_message(
         session_id=session["id"],
@@ -490,7 +321,7 @@ async def stylist_endpoint(
         latency_ms=advice.get("latency_ms") or {},
     )
 
-    # If audio was transcribed inside get_styling_advice, persist transcript to user message
+    # If audio was transcribed inside run_stylist_session_turn, persist transcript to user message
     voice_transcript = advice.get("transcript")
     if not text and voice_transcript:
         try:
@@ -526,7 +357,7 @@ async def stylist_endpoint(
             title = await asyncio.wait_for(
                 generate_session_title(
                     final_text,
-                    language=user_profile.get("preferred_language") or "en",
+                    language=(language or user.get("preferred_language") or "en").lower(),
                     api_key=api_key_resolved,
                     user=user,
                 ),
@@ -753,94 +584,22 @@ async def planner_scout_endpoint(
         from app.services.credit_manager import make_insufficient_credits_exception
         raise make_insufficient_credits_exception(user, cost=1)
 
-    # 2. Weather fetching (soft-fail)
-    from app.services.weather_service import weather_service
-    weather_summary = "Weather information unavailable."
-    weather_ctx = None
-    lat = payload.lat
-    lng = payload.lng
-    if lat is None or lng is None:
-        home = user.get("home_location") or {}
-        lat = home.get("lat")
-        lng = home.get("lng")
-    
-    if lat is not None and lng is not None and weather_service is not None:
-        try:
-            weather_ctx = await weather_service.fetch(
-                float(lat),
-                float(lng),
-                lang=(user.get("preferred_language") or "en"),
-            )
-            if weather_ctx:
-                parts = [
-                    f"{weather_ctx.get('temp_c')}°C",
-                    weather_ctx.get("description") or weather_ctx.get("condition") or "",
-                    weather_ctx.get("city") or "",
-                ]
-                weather_summary = " · ".join(p for p in parts if p)
-        except Exception as exc:
-            logger.warning("Planner weather fetch failed: %s", exc)
+    # 2. Grounded styling context (weather, calendar, projected & set-hydrated wardrobe)
+    from app.services.stylist_scheduler_brain import norm_category as _brain_norm_category
 
-    # 3. Calendar events (soft-fail)
-    calendar_events = []
-    if payload.include_calendar:
-        try:
-            from app.services.calendar_service import calendar_service
-            calendar_events = await calendar_service.get_events_for_user(user, hours_ahead=24)
-        except Exception as exc:
-            logger.warning("Planner calendar fetch failed: %s", exc)
-
-    # 4. Retrieve closet items
-    cursor = db.closet_items.find({
-        "user_id": user["id"],
-        "group_role": {"$ne": "member"},  # only host garments
-    })
-    garments = []
-    async for doc in cursor:
-        garments.append(doc)
-
-    def norm_category(cat, item_text=""):
-        s = str(cat or "").strip().lower().replace(" ", "_")
-        txt = f"{s} {str(item_text or '').lower()}"
-        if any(k in txt for k in ("sari", "saree", "dress", "gown", "jumpsuit", "kaftan", "abaya", "galabiya", "thobe", "full_body", "one_piece", "romper")):
-            return "full_body"
-        if any(k in txt for k in ("outerwear", "jacket", "coat", "blazer", "cardigan", "parka", "trench", "overcoat", "puffer", "vest", "achkan")):
-            return "outerwear"
-        if any(k in txt for k in ("watch", "hat", "cap", "belt", "glasses", "sunglasses", "scarf", "earring", "glove", "bag", "accessory", "accessories")):
-            return "accessories"
-        if any(k in txt for k in ("top", "shirt", "t-shirt", "t_shirt", "polo", "sweater", "blouse", "hoodie", "tank", "tee", "crop", "poncho", "knit")):
-            return "top"
-        if any(k in txt for k in ("bottom", "pants", "shorts", "jeans", "skirt", "trousers", "joggers", "slacks")):
-            return "bottom"
-        if any(k in txt for k in ("footwear", "shoes", "sneakers", "boots", "sandals", "shoe", "heels", "loafers")):
-            return "footwear"
-        return s
-
-    # Hydrate group members if they are part of a set
-    group_ids = [r["group_id"] for r in garments if r.get("group_id")]
-    if group_ids:
-        members_cursor = db.closet_items.find({
-            "group_id": {"$in": group_ids},
-            "group_role": "member",
-            "is_duplicate": {"$ne": True},
-        })
-        members = [doc async for doc in members_cursor]
-        
-        from collections import defaultdict
-        members_by_group = defaultdict(list)
-        for m in members:
-            members_by_group[m["group_id"]].append(m)
-            
-        final_garments = []
-        for g in garments:
-            final_garments.append(g)
-            g_id = g.get("group_id")
-            if g_id and g_id in members_by_group:
-                g_members = members_by_group[g_id]
-                all_cats = {norm_category(g.get("category"), g.get("title")), *(norm_category(m.get("category"), m.get("title")) for m in g_members)}
-                if len(all_cats) > 1:
-                    final_garments.extend(g_members)
-        garments = final_garments
+    ctx = await StylingContext.build(
+        user,
+        intent="planner_scout",
+        lat=payload.lat,
+        lng=payload.lng,
+        include_weather=True,
+        include_calendar=payload.include_calendar,
+        respect_occupation=False,
+    )
+    weather_summary = ctx.weather_summary or "Weather information unavailable."
+    weather_ctx = ctx.weather
+    calendar_events = ctx.calendar_events
+    garments = ctx.eligible_garments
 
     filtered = []
     for g in garments:
@@ -856,8 +615,11 @@ async def planner_scout_endpoint(
     if not filtered:
         raise HTTPException(status_code=400, detail="No matching garments found in your closet for these filters.")
 
+    _PLANNER_CAT_MAP = {"dress": "full_body", "shoes": "footwear", "accessory": "accessories"}
+
     def get_cat(item):
-        return norm_category(item.get("category"), item.get("title") or item.get("name"))
+        c = _brain_norm_category(item.get("category"), item.get("title") or item.get("name"))
+        return _PLANNER_CAT_MAP.get(c, c)
 
     outerwears = [g for g in filtered if get_cat(g) == "outerwear"]
     full_bodies = [g for g in filtered if get_cat(g) == "full_body"]

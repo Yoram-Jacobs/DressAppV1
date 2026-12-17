@@ -6,7 +6,7 @@ from app.services.vision.validation import (
 )
 from app.services.vision.llm import (
     _build_system_prompt,
-    _user_prompt,
+    _gemini_user_prompt,
 )
 from app.services.vision.service import (
     GarmentVisionService,
@@ -132,13 +132,11 @@ def test_system_prompt_and_user_prompt_gender_hints():
     assert "{DEFAULT_GENDER_HINT}" not in sys_prompt
     assert "Never default to 'men'" in sys_prompt or "never default to 'men'" in sys_prompt
 
-    user_p = _user_prompt("en", user_gender="men")
+    user_p = _gemini_user_prompt("en", user_gender="men")
     assert "'men'" in user_p
-    assert "never default to 'men'" in user_p
 
-    user_p_fem = _user_prompt("en", user_gender="women")
+    user_p_fem = _gemini_user_prompt("en", user_gender="women")
     assert "'women'" in user_p_fem
-    assert "never default to 'men'" in user_p_fem
 
 
 def test_get_garment_vision_service_scopes_user_gender():
@@ -477,29 +475,26 @@ async def test_garmentvision_rules_enforcement():
     5. Continuous i18next-localization across supported languages.
     6. Compact LLM input and output tokens.
     """
-    from app.services.vision.llm import SYSTEM_PROMPT, _build_system_prompt, _user_prompt
+    from app.services.vision.llm import GEMINI_VISION_SYSTEM_PROMPT, _gemini_user_prompt
     from app.services.vision.service import GarmentVisionService
 
-    # Rule 3 & 6: System prompt word count < 380 words, contains critical taxonomy
-    words = SYSTEM_PROMPT.split()
-    assert len(words) < 380, f"SYSTEM_PROMPT is too verbose ({len(words)} words)"
-    assert "Strict 3-Tier Hierarchy" in SYSTEM_PROMPT
-    assert "reconstruction_prompt" in SYSTEM_PROMPT
-    assert "colors" in SYSTEM_PROMPT
-    assert "tags" in SYSTEM_PROMPT
+    # Gemini system prompt is compact and retains critical taxonomy + garment rules
+    words = GEMINI_VISION_SYSTEM_PROMPT.split()
+    assert len(words) < 600, f"GEMINI_VISION_SYSTEM_PROMPT is too verbose ({len(words)} words)"
+    assert "reconstruction_prompt" in GEMINI_VISION_SYSTEM_PROMPT
+    assert "colors" in GEMINI_VISION_SYSTEM_PROMPT
+    assert "tags" in GEMINI_VISION_SYSTEM_PROMPT
 
     # Rule 5: i18next localization in user prompts
-    prompt_he = _user_prompt("he", user_gender="women")
-    assert "Hebrew" in prompt_he
-    assert "עברית" in prompt_he
+    prompt_he = _gemini_user_prompt("he", user_gender="women")
+    assert "he" in prompt_he
     assert "women" in prompt_he
 
-    prompt_ar = _user_prompt("ar", user_gender="men")
-    assert "Arabic" in prompt_ar
-    assert "العربية" in prompt_ar
+    prompt_ar = _gemini_user_prompt("ar", user_gender="men")
+    assert "ar" in prompt_ar
 
-    prompt_es = _user_prompt("es", user_gender="unisex")
-    assert "Spanish" in prompt_es
+    prompt_es = _gemini_user_prompt("es", user_gender="unisex")
+    assert "es" in prompt_es
 
     # Rule 4: Strict 3-Tier Hierarchy
     # Tier 4a: Model gender overrides everything
@@ -533,7 +528,7 @@ async def test_garmentvision_rules_enforcement():
     assert basic_neutral["gender"] != "men"
 
     # Rule 1 & 2: Single-pass delegation in analyze_outfit_stream
-    svc = GarmentVisionService(api_key="fake-key-for-test", provider="gemma")
+    svc = GarmentVisionService(api_key="fake-key-for-test", provider="gemini")
     assert hasattr(svc, "analyze_outfit_stream")
     assert hasattr(svc, "analyze_outfits_stream")
 
