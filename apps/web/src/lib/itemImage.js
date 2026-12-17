@@ -19,7 +19,7 @@
 export function getStoredViewPreference() {
   try {
     return localStorage.getItem('dressapp_preferred_image_view') || 'repaired';
-  } catch (e) {
+  } catch {
     return 'repaired';
   }
 }
@@ -27,7 +27,7 @@ export function getStoredViewPreference() {
 export function setStoredViewPreference(view) {
   try {
     localStorage.setItem('dressapp_preferred_image_view', view);
-  } catch (e) {}
+  } catch {}
 }
 
 export function resolveMediaUrl(url) {

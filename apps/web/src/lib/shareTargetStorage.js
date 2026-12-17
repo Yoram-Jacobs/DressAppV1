@@ -28,7 +28,7 @@ export function getSharedMediaFromStorage() {
           const file = getReq.result;
           try {
             store.delete('latest_shared_image');
-          } catch (_) {}
+          } catch {}
           db.close();
           resolve(file || null);
         };

@@ -27,7 +27,7 @@ export async function sha256File(file) {
       out += bytes[i].toString(16).padStart(2, "0");
     }
     return out;
-  } catch (_) {
+  } catch {
     // Old browser or memory pressure on a huge file — degrade gracefully:
     // the upload still proceeds, the duplicate check just gets skipped
     // for this one file. The backend never sees a sha256 → no false hits.
@@ -61,7 +61,7 @@ export async function aHashFile(file) {
     if (typeof createImageBitmap === "function") {
       try {
         bmp = await createImageBitmap(file);
-      } catch (_) {
+      } catch {
         bmp = null;
       }
     }
@@ -117,7 +117,7 @@ export async function aHashFile(file) {
       out += bytes[i].toString(16).padStart(2, "0");
     }
     return out;
-  } catch (_) {
+  } catch {
     return null;
   }
 }
@@ -139,6 +139,6 @@ export async function aHashFile(file) {
  * @param {File|Blob} file
  * @returns {Promise<string|null>} 48-char lowercase hex digest
  */
-export async function colorSignatureFile(file) {
+export async function colorSignatureFile(_file) {
   return null;
 }

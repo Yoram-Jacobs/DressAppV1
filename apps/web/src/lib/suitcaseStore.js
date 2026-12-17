@@ -245,7 +245,7 @@ if (typeof window !== 'undefined') {
           };
         }
         _notify();
-      } catch (e) {
+      } catch {
         // ignore
       }
     }
