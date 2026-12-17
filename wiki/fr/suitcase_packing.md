@@ -17,7 +17,7 @@ La page **Valise** comporte deux onglets : **Voyage actif** (saisissez les infor
 1. Ouvrez **Valise** depuis la barre de navigation principale.
 2. Sous **Voyage actif**, renseignez **Destinations** (par exemple `"Rome, Cité du Vatican"`), **Date de départ**, **Date de retour**, **Motif** (`Voyage d'affaires`, `Vacances à l'hôtel / Loisirs`, `Safari`, `Camping en plein air` ou `Randonnée / Plein air`) et **Style préféré** (comme décontracté pudique ou chic décontracté).
 3. Validez le formulaire pour générer vos tenues jour par jour et votre liste de bagages regroupée par catégorie (`Haut`, `Bas`, `Robe`, `Vêtement d'extérieur`, `Chaussures`, `Accessoire`).
-4. Consultez les notes météo de la destination, les rappels culturels ou de sécurité ainsi que les éventuels **Articles manquants** suggérés depuis la Marketplace ou des boutiques locales.
+4. Consultez les notes météo de la destination, les rappels culturels ou de sécurité ainsi que les éventuels **Articles manquants** suggérés depuis le Marché ou des boutiques locales.
 5. Saisissez des demandes dans la zone de discussion pour ajuster la liste (par exemple `"Ajoute une tenue de dîner décontractée pour le jour 2"`), ou ajoutez et échangez manuellement des pièces de votre dressing.
 6. Appuyez sur **Approuver** pour enregistrer la liste, cochez chaque article lorsque vous le rangez dans votre valise, ou appuyez sur **Réinitialiser** lorsque vous souhaitez planifier un nouveau voyage (les voyages approuvés restent conservés dans **Archives de voyage**).
 

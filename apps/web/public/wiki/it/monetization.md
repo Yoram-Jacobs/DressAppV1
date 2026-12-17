@@ -20,7 +20,7 @@ Ogni account DressApp funziona subito senza richiedere chiavi API esterne. Puoi 
    - Qualsiasi saldo positivo di crediti foto (> 0) ti consente di usare **Modifica foto** sui singoli capi, mentre possedere **15 o più crediti foto** abilita le foto armadio multi-capo sul piano Free.
 
 3. **Piano Manager (10 $/mese o 100 $/anno)**:
-   - Include spazio armadio illimitato, styling giornaliero e scansioni dei capi illimitati, **100 crediti foto mensili**, foto armadio multi-capo, avvisi outfit mattutini, sincronizzazione del calendario, vendita e noleggio sul Marketplace, Importazione guardaroba e accesso completo a **Trend Scout**.
+   - Include spazio armadio illimitato, styling giornaliero e scansioni dei capi illimitati, **100 crediti foto mensili**, foto armadio multi-capo, avvisi outfit mattutini, sincronizzazione del calendario, vendita e noleggio sul Mercato, Importazione guardaroba e accesso completo a **Esploratore di tendenze**.
 
 4. **Piano Professional (15 $/mese o 150 $/anno)**:
    - Pensato per stilisti, sarti e creator.

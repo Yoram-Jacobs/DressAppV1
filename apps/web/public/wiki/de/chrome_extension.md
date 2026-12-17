@@ -4,11 +4,11 @@ Kaufen Sie online ein und finden Sie die Größe, die zu Ihren gespeicherten Kö
 
 ## Überblick
 
-Die Chrome-Erweiterung **DressApp Shopping-Assistent** arbeitet auf Partner-Einzelhandelsseiten (wie Zara und ASOS), liest Größentabellen von Shops aus, vergleicht sie mit Ihren im Profil gespeicherten Maßen und zeigt beim Stöbern Ihre empfohlene Größe an. Auf Mobilgeräten können Sie zudem den **Shopping-Hub** direkt in DressApp nutzen.
+Die Chrome-Erweiterung **DressApp Shopping-Assistent** arbeitet auf Partner-Einzelhandelsseiten (wie Zara und ASOS), liest Größentabellen von Shops aus, vergleicht sie mit Ihren im Profil gespeicherten Maßen und zeigt beim Stöbern Ihre empfohlene Größe an. Auf Mobilgeräten können Sie zudem den **Einkaufs-Hub** direkt in DressApp nutzen.
 
 ## Voraussetzungen
 
-- Google Chrome auf einem Desktop-Computer (oder **Shopping-Hub** in der mobilen DressApp-App).
+- Google Chrome auf einem Desktop-Computer (oder **Einkaufs-Hub** in der mobilen DressApp-App).
 - Im **Profil** gespeicherte Körpermaße (Körpergröße, Gewicht, Taillenumfang und Fußlänge sowie geschätzte Schulter-, Brust- und Hüftmaße).
 - Ein aktives DressApp-Konto.
 
@@ -32,4 +32,4 @@ Größenempfehlungen und Passformhinweise erscheinen direkt neben Produktseiten 
 ## Einschränkungen
 
 - Die automatische Größentabellenerkennung unterstützt Partner-Einzelhandelsseiten; benutzerdefinierte Layouts erfordern ein manuelles Markieren der Tabelle mit einem Rahmen auf dem Bildschirm.
-- Die Automatisierung im Desktop-Browser erfordert Google Chrome; mobile Käuferinnen und Käufer sollten den **Shopping-Hub** in der DressApp-App verwenden.
+- Die Automatisierung im Desktop-Browser erfordert Google Chrome; mobile Käuferinnen und Käufer sollten den **Einkaufs-Hub** in der DressApp-App verwenden.

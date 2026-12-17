@@ -25,7 +25,7 @@ Grafici visivi mostrano i capi più indossati e mai indossati, l'equilibrio dei 
 ## Risoluzione dei problemi
 
 - **Statistiche del valore pari a zero**: Assicurati di compilare il campo **Prezzo d'acquisto** quando aggiungi o modifichi i capi.
-- **Conteggio utilizzi basso o invariato**: Registra gli outfit quotidiani nel **Pianificatore di Outfit** o nel tuo **Calendario Outfit** affinché i conteggi di utilizzo si aggiornino.
+- **Conteggio utilizzi basso o invariato**: Registra gli outfit quotidiani nel **Pianificatore** o nel tuo **Calendario Outfit** affinché i conteggi di utilizzo si aggiornino.
 
 ## Limitazioni
 

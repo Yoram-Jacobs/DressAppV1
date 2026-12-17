@@ -1,6 +1,6 @@
 # Was Sie für den Einstieg benötigen
 
-DressApp funktioniert direkt nach der Anmeldung im Free-, Manager- oder Professional-Tarif – ohne persönliche API-Schlüssel oder technische Konfiguration.
+DressApp funktioniert direkt nach der Anmeldung im Kostenlos-, Manager- oder Professional-Tarif – ohne persönliche API-Schlüssel oder technische Konfiguration.
 
 ## Überblick
 
@@ -19,7 +19,7 @@ Alle Funktionen zum Scannen von Fotos, für das Styling, für die Reiseplanung u
 3. Erlauben Sie den **Mikrofon**-Zugriff, wenn Sie laut mit Ihrem Stylisten sprechen möchten. Das Tippen im Chatfeld funktioniert jederzeit auch ohne Mikrofon.
 4. Erlauben Sie den **Standort**-Zugriff oder geben Sie Ihre Heimatadresse unter **Profil** ein, damit DressApp das lokale Wetter abrufen und nahegelegene Marktplatz-Angebote sowie lokale Kampagnen anzeigen kann.
 5. Öffnen Sie **Profil**, um eine der 13 unterstützten Sprachen auszuwählen (mit automatischem Rechts-nach-links-Layout für Arabisch und Hebräisch) und zwischen metrischen (`cm / kg`) oder imperialen (`in / lb`) Maßeinheiten zu wählen.
-6. Prüfen Sie Ihr Startguthaben unter **Profil** > **Abonnement**: Free-Konten enthalten 100 Kleiderschrank-Plätze (bis zu 150 mit Einladungen), 10 tägliche Credits (über 30 Tage auf bis zu 300 ansparbar) und 5 einmalige Bonus-Foto-Credits.
+6. Prüfen Sie Ihr Startguthaben unter **Profil** > **Abonnement**: Kostenlos-Konten enthalten 100 Kleiderschrank-Plätze (bis zu 150 mit Einladungen), 10 tägliche Credits (über 30 Tage auf bis zu 300 ansparbar) und 5 einmalige Bonus-Foto-Credits.
 
 ## Erwartete Ergebnisse
 
@@ -34,5 +34,5 @@ Direkt nach der Anmeldung können Sie Kleidung digitalisieren, per Sprache oder 
 ## Einschränkungen
 
 - Die Offline-Nutzung wird für Kleidungsanalysen, Stylist-Chats, Wetterabfragen und Marktplatz-Aktionen nicht unterstützt.
-- Im Free-Tarif erfordern Kleiderschrank-Fotos mit mehreren Artikeln mindestens 15 Foto-Credits (oder ein Upgrade auf Manager oder Professional).
+- Im Kostenlos-Tarif erfordern Kleiderschrank-Fotos mit mehreren Artikeln mindestens 15 Foto-Credits (oder ein Upgrade auf Manager oder Professional).
 - **Trend-Scout** und der app-übergreifende **Garderoben-Migrations-Hub** erfordern ein **Manager**-Abonnement (10 $/Monat oder 100 $/Jahr) oder ein **Professional**-Abonnement (15 $/Monat oder 150 $/Jahr).

@@ -16,7 +16,7 @@ A página **Mala** tem duas abas: **Viagem Ativa** (informe os detalhes da viage
 
 1. Abra **Mala** na barra principal de navegação.
 2. Em **Viagem Ativa**, preencha **Destinos** (por exemplo, `"Roma, Cidade do Vaticano"`), **Data de Ida**, **Data de Volta**, **Objetivo** (`Viagem de negócios`, `Férias em hotel / Lazer`, `Safári`, `Acampamento ao ar livre` ou `Trilha / Ar livre`) e **Estilo Preferido** (como casual discreto ou esporte fino).
-3. Envie o formulário para gerar os looks dia a dia da viagem e a lista de bagagem agrupada por categoria (`Top`, `Bottom`, `Dress`, `Outerwear`, `Shoes`, `Accessory`).
+3. Envie o formulário para gerar os looks dia a dia da viagem e a lista de bagagem agrupada por categoria (`Parte de cima`, `Partes de baixo`, `Vestido`, `Agasalhos`, `Calçados`, `Acessório`).
 4. Confira as observações de clima do destino, lembretes culturais ou de segurança e quaisquer **Itens Faltantes** sugeridos a partir de anúncios do Mercado ou lojas locais.
 5. Digite pedidos na caixa de chat para ajustar a lista (por exemplo, `"Adicione um look casual para jantar no dia 2"`), ou adicione e troque peças manualmente direto do seu guarda-roupa.
 6. Toque em **Aprovar** para salvar a lista, marque cada item conforme coloca na mala ou toque em **Redefinir** quando quiser planejar uma nova viagem (viagens aprovadas continuam salvas em **Arquivo de Viagens**).

@@ -26,12 +26,12 @@ Filter und Suchanfragen grenzen Ihr Raster sofort ein, Stapelaktionen aktualisie
 
 ## Fehlerbehebung
 
-- **Keine neue Kleidung hinzufügbar**: Free-Konten fassen bis zu 100 Teile (bzw. bis zu 150 mit Einladungen von Freundinnen und Freunden zu je +10 kostenlosen Plätzen pro Registrierung). Entfernen Sie alte Stücke oder führen Sie ein Upgrade auf **Manager** (10 $/Monat oder 100 $/Jahr) oder **Professional** (15 $/Monat oder 150 $/Jahr) für unbegrenzten Speicherplatz durch.
+- **Keine neue Kleidung hinzufügbar**: Kostenlos-Konten fassen bis zu 100 Teile (bzw. bis zu 150 mit Einladungen von Freundinnen und Freunden zu je +10 kostenlosen Plätzen pro Registrierung). Entfernen Sie alte Stücke oder führen Sie ein Upgrade auf **Manager** (10 $/Monat oder 100 $/Jahr) oder **Professional** (15 $/Monat oder 150 $/Jahr) für unbegrenzten Speicherplatz durch.
 - **Kleidungsstück erscheint in der falschen Zeile des Outfit-Planers**: Öffnen Sie die Detailseite des Artikels und ändern Sie die Kategorie (z. B. von Basisschicht auf Zwischenschicht oder Außenschicht / Shell), damit die Schichtregeln ihn korrekt einordnen.
 - **Freigestelltes Bild zeigt einen ausstehenden Status**: Hintergrundentfernung und Vorschaubild-Erstellung laufen direkt nach dem Hochladen im Hintergrund weiter; warten Sie einige Sekunden oder aktualisieren Sie das Raster, um das fertige Bild zu sehen.
 
 ## Einschränkungen
 
 - Das Löschen von Artikeln aus Ihrer Garderobe entfernt sie dauerhaft und gibt ihre Plätze wieder frei.
-- Das Retuschieren oder Neugenerieren eines Artikelfotos auf der Detailseite erfordert mindestens 1 Foto-Credit (enthalten in den 5 einmaligen Bonus-Foto-Credits im Free-Tarif bzw. in den 100 monatlichen Foto-Credits bei Manager und Professional).
-- Ein Wechsel von **Manager** oder **Professional** zurück zu **Free** entfernt zusätzliche Kleiderschrank-Plätze und behält nach Bestätigung der Downgrade-Abfrage nur die zuletzt hinzugefügten 100 Teile.
+- Das Retuschieren oder Neugenerieren eines Artikelfotos auf der Detailseite erfordert mindestens 1 Foto-Credit (enthalten in den 5 einmaligen Bonus-Foto-Credits im Kostenlos-Tarif bzw. in den 100 monatlichen Foto-Credits bei Manager und Professional).
+- Ein Wechsel von **Manager** oder **Professional** zurück zu **Kostenlos** entfernt zusätzliche Kleiderschrank-Plätze und behält nach Bestätigung der Downgrade-Abfrage nur die zuletzt hinzugefügten 100 Teile.

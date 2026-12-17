@@ -4,7 +4,7 @@ Einfache Gewohnheiten für das Fotografieren Ihrer Kleidung, den klugen Einsatz 
 
 ## 1. Ihr kostenloses Credit-Budget verstehen
 
-Jedes DressApp-Konto funktioniert sofort einsatzbereit – ohne API-Schlüssel oder technische Einrichtung. Im Free-Tarif stellt Ihnen DressApp zwei Credit-Guthaben zur Verfügung:
+Jedes DressApp-Konto funktioniert sofort einsatzbereit – ohne API-Schlüssel oder technische Einrichtung. Im Kostenlos-Tarif stellt Ihnen DressApp zwei Credit-Guthaben zur Verfügung:
 
 | Credit-Guthaben | Umfang & Erneuerung | Abgedeckte Funktionen | Kosten pro Aktion |
 | :--- | :--- | :--- | :--- |
@@ -15,13 +15,13 @@ Jedes DressApp-Konto funktioniert sofort einsatzbereit – ohne API-Schlüssel o
 
 ## 2. Best Practices für Kleidungsfotos
 
-Wenn Sie ein Foto hochladen, erkennt DressApp, ob es ein einzelnes Kleidungsstück, ein komplettes Outfit an einer Person oder mehrere Stücke in einem Schrank bzw. Stapel zeigt (enthalten in den Tarifen **Manager** und **Professional** sowie auf **Free**-Konten mit **15 oder mehr Foto-Credits**). Klare, helle Fotos liefern auf Anhieb scharfe Freisteller und präzise Tags.
+Wenn Sie ein Foto hochladen, erkennt DressApp, ob es ein einzelnes Kleidungsstück, ein komplettes Outfit an einer Person oder mehrere Stücke in einem Schrank bzw. Stapel zeigt (enthalten in den Tarifen **Manager** und **Professional** sowie auf **Kostenlos**-Konten mit **15 oder mehr Foto-Credits**). Klare, helle Fotos liefern auf Anhieb scharfe Freisteller und präzise Tags.
 
-### Kleiderschrank-Fotos mit mehreren Artikeln (Manager & Professional, oder Free-Konten mit 15+ Foto-Credits)
+### Kleiderschrank-Fotos mit mehreren Artikeln (Manager & Professional, oder Kostenlos-Konten mit 15+ Foto-Credits)
 
 Mit Kleiderschrank-Fotos mit mehreren Artikeln fügen Sie Kleidung direkt aus Ihrem Schrank mit weniger Aufnahmen hinzu – darunter Kleidungsstücke auf Kleiderbügeln oder im Schrank, ein Schuhregal, ein Stapel Hemden bzw. gefalteter Kleidung oder mehrere zusammengelegte Teile.
 
-> **So nutzen Free-Konten Kleiderschrank-Fotos mit mehreren Artikeln (15+ Foto-Credits):** Kleiderschrank-Fotos mit mehreren Artikeln können bis zu 15 Kleidungsstücke aus einer einzigen Aufnahme verarbeiten und verbrauchen 1 Foto-Credit pro Teil. Da Free-Konten mit **5 einmaligen Bonus-Foto-Credits** starten, wäre das Guthaben bei einer Kleiderstange mitten im Vorgang aufgebraucht. Mit dem Kauf eines **Credit-Pakets** auf der Seite **Preise** werden Kleiderschrank-Fotos mit mehreren Artikeln freigeschaltet, sobald Ihr Guthaben **15 oder mehr Foto-Credits** erreicht – alternativ können Sie auf **Manager** oder **Professional** upgraden (mit jeweils 100 monatlichen Foto-Credits). Jedes positive Foto-Credit-Guthaben (> 0) ermöglicht zudem **Foto bearbeiten** für einzelne Artikel.
+> **So nutzen Kostenlos-Konten Kleiderschrank-Fotos mit mehreren Artikeln (15+ Foto-Credits):** Kleiderschrank-Fotos mit mehreren Artikeln können bis zu 15 Kleidungsstücke aus einer einzigen Aufnahme verarbeiten und verbrauchen 1 Foto-Credit pro Teil. Da Kostenlos-Konten mit **5 einmaligen Bonus-Foto-Credits** starten, wäre das Guthaben bei einer Kleiderstange mitten im Vorgang aufgebraucht. Mit dem Kauf eines **Credit-Pakets** auf der Seite **Preise** werden Kleiderschrank-Fotos mit mehreren Artikeln freigeschaltet, sobald Ihr Guthaben **15 oder mehr Foto-Credits** erreicht – alternativ können Sie auf **Manager** oder **Professional** upgraden (mit jeweils 100 monatlichen Foto-Credits). Jedes positive Foto-Credit-Guthaben (> 0) ermöglicht zudem **Foto bearbeiten** für einzelne Artikel.
 
 Fünf Grenzen, die Sie bei Kleiderschrank-Fotos mit mehreren Artikeln beachten sollten:
 1. **Am besten für einfarbige Teile und schlichte Muster**: Eignet sich gut für Uni-Farben oder einfache Karos und Streifen; detaillierte Drucke sollten einzeln fotografiert werden.
@@ -30,9 +30,9 @@ Fünf Grenzen, die Sie bei Kleiderschrank-Fotos mit mehreren Artikeln beachten s
 4. **Geschätzte Details**: Teilweise verdeckte Stücke erhalten unter Umständen geschätzte Farben oder Muster – prüfen Sie daher vor dem Speichern immer die Artikelkarte.
 5. **Verbraucht Foto-Credits**: Jedes wiederhergestellte Teil verbraucht 1 Foto-Credit.
 
-> **Hinweis zur Tarif-Herabstufung:** Wenn Sie von Manager oder Professional zurück auf den Free-Tarif wechseln, werden zusätzliche Kleiderschrank-Plätze entfernt, sodass **nur die zuletzt hinzugefügten 100 Artikel erhalten bleiben**. DressApp warnt Sie vorab und bittet um Bestätigung, bevor ältere Artikel gelöscht werden.
+> **Hinweis zur Tarif-Herabstufung:** Wenn Sie von Manager oder Professional zurück auf den Kostenlos-Tarif wechseln, werden zusätzliche Kleiderschrank-Plätze entfernt, sodass **nur die zuletzt hinzugefügten 100 Artikel erhalten bleiben**. DressApp warnt Sie vorab und bittet um Bestätigung, bevor ältere Artikel gelöscht werden.
 
-### Die 4 goldenen Regeln der Flat-Lay-Fotografie
+### Die 4 goldenen Regeln der Flachlage-Fotografie
 
 1. **Hellen Raum & kontrastreiche Unterlage nutzen**:
    Breiten Sie das Kleidungsstück flach in einem hellen, natürlich beleuchteten Raum auf einer kontrastreichen Oberfläche aus (z. B. einer dunklen Unterlage für weiße oder pastellfarbene Kleidung und einem hellen Tuch für schwarze oder marineblaue Teile). Ein klarer Kontrast hilft DressApp, Kragen, Ärmel und Säume exakt zu erfassen.
@@ -83,7 +83,7 @@ Wenn Ihr Stylist ein Outfit oder eine Packliste zusammenstellt, liest er die ges
 
 ## 5. Stylist-Tipps: So fragen Sie nach besseren Outfits
 
-Jede Nachricht an den Stylisten verbraucht im Free-Tarif **1 täglichen Credit**. Mit etwas Kontext zu Beginn erhalten Sie gleich in einer Antwort das bessere Ergebnis.
+Jede Nachricht an den Stylisten verbraucht im Kostenlos-Tarif **1 täglichen Credit**. Mit etwas Kontext zu Beginn erhalten Sie gleich in einer Antwort das bessere Ergebnis.
 
 ### So liest Ihr Stylist Ihre Nachricht
 

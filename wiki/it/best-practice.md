@@ -78,7 +78,7 @@ Quando il tuo Stilista crea un outfit o una lista bagagli, legge i tag salvati s
 1. **Categoria e sottocategoria** (Parti superiori, Parti inferiori, Capospalla, Interi/Abiti, Calzature, Accessori, Abiti tradizionali): Se un blazer viene salvato come normale camicia anziché Capospalla, o una felpa con cappuccio come T-shirt a maniche corte, lo Stilista potrebbe sovrapporli in modo errato.
 2. **Colori** (Colore principale e secondario): La luce calda interna può far sembrare nero il blu navy o bianco il color crema.
 3. **Materiale / Tessuto** (Cotone, Lino, Lana, Denim, Pelle, Seta, ecc.): Aiuta a scegliere tessuti traspiranti con il caldo e strati caldi quando fa freddo.
-4. **Codice di abbigliamento / Stile** (Casual, Elegante-casual, Business, Formale, Sportivo, Festivo/Tradizionale): Tiene lontani i capi da palestra o gli shorts da mare dai suggerimenti formali o da ufficio.
+4. **Codice di abbigliamento / Stile** (Casuale, Elegante-casual, Lavoro, Formale, Sportivo, Festivo/Tradizionale): Tiene lontani i capi da palestra o gli shorts da mare dai suggerimenti formali o da ufficio.
 5. **Stagione e fantasia** (Primavera, Estate, Autunno, Inverno; Tinta unita, Righe, Quadri, Floreale): Evita fantasie in conflitto e tiene fuori i cappotti invernali pesanti dagli outfit estivi.
 
 ## 5. Consigli sullo Stilista: come chiedere outfit migliori

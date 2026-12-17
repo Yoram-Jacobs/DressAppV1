@@ -24,7 +24,7 @@ Abre la página **Expertos**, cambia a la pestaña **Campañas** y haz clic en *
 1. **Información básica**: Ingresa el Título de la campaña (por ejemplo, "25% de descuento en arreglos de novia"), Nombre del negocio, categoría (Sastre, Boutique o Estilista), un resumen breve y la URL de una foto de portada.
 2. **Detalles de la promoción**: Configura un porcentaje de descuento opcional, código de cupón (como "PRIMAVERA25"), fecha de inicio y fecha de fin, y activa **Oferta por tiempo limitado** para ventas relámpago.
 3. **Ubicación**: Ingresa tu país y ciudad, luego define tu **Radio de alcance** (de 5 km a 100 km) para controlar hasta qué distancia alrededor de tu negocio ven la oferta los compradores.
-4. **Público objetivo**: Selecciona etiquetas de audiencia (Mujeres, Hombres, Niños, Casual, Lujo o Moda Sostenible) y un rango de edad.
+4. **Público objetivo**: Selecciona etiquetas de audiencia (Mujeres, Hombres, Niños, Informal, Lujo o Moda Sostenible) y un rango de edad.
 5. **Notificaciones**: Elige si deseas avisar a los usuarios cercanos compatibles mediante notificaciones push, alertas por correo electrónico o ambas, ya sea justo después de aprobarse o en la fecha de inicio.
 6. **Revisión y precio**: Verifica tus datos y revisa la tarifa calculada ($1.00 USD por día entre tus fechas de inicio y fin).
 

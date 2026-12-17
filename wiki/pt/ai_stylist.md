@@ -4,7 +4,7 @@ Seu **Estilista** responde a dúvidas sobre looks por voz ou texto usando as rou
 
 ## Visão Geral
 
-O espaço do **Estilista** funciona nos planos **Gratuito**, **Manager** (US$ 10/mês ou US$ 100/ano) e **Professional** (US$ 15/mês ou US$ 150/ano) em todos os 13 idiomas compatíveis, sem nenhuma configuração. Além da conversa em chat, a página do **Estilista** oferece acesso rápido a sessões anteriores, anexos de peças, reprodução de áudio falado, à aba **Planejador de Looks** (na Web) e às prévias do **Provador Virtual 3D** (`3D Try-On`).
+O espaço do **Estilista** funciona nos planos **Gratuito**, **Manager** (US$ 10/mês ou US$ 100/ano) e **Professional** (US$ 15/mês ou US$ 150/ano) em todos os 13 idiomas compatíveis, sem nenhuma configuração. Além da conversa em chat, a página do **Estilista** oferece acesso rápido a sessões anteriores, anexos de peças, reprodução de áudio falado, à aba **Planejador** (na Web) e às prévias de **Provar em 3D**.
 
 ## Pré-requisitos
 

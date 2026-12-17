@@ -24,7 +24,7 @@ Apri la pagina **Esperti**, passa alla scheda **Campagne** e fai clic su **Nuova
 1. **Informazioni di base**: Inserisci Titolo della campagna (ad esempio `"25% di sconto su modifiche sposa"`), Nome attività, categoria (`Sarto`, `Boutique` o `Stilista`), un breve riepilogo e l'URL di una foto di copertina.
 2. **Dettagli promozione**: Imposta una percentuale di sconto facoltativa, un codice coupon (come `"SPRING25"`), la data di inizio e la data di fine, e attiva **Offerta a tempo limitato** per le vendite lampo.
 3. **Posizione**: Inserisci Paese e città, quindi imposta il **Raggio di copertura** (da 5 km a 100 km) per stabilire fino a quale distanza intorno alla tua attività gli utenti vedranno l'offerta.
-4. **Pubblico target**: Seleziona i tag del pubblico (`Donna`, `Uomo`, `Bambini`, `Casual`, `Lusso` o `Moda sostenibile`) e una fascia d'età.
+4. **Pubblico target**: Seleziona i tag del pubblico (`Donna`, `Uomo`, `Bambini`, `Casuale`, `Lusso` o `Moda sostenibile`) e una fascia d'età.
 5. **Notifiche**: Scegli se avvisare gli utenti compatibili nelle vicinanze tramite notifiche push, avvisi email o entrambi, subito dopo l'approvazione oppure alla data di inizio.
 6. **Riepilogo e prezzo**: Verifica i dati inseriti e controlla l'importo calcolato (1,00 USD al giorno tra la data di inizio e quella di fine).
 

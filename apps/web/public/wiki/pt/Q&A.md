@@ -17,12 +17,12 @@ A maioria das pessoas usa apenas **20% do guarda-roupa em 80% do tempo**. Os arm
 
 ### Planos e Recursos em Resumo
 
-| Recurso | Plano Gratuito (US$ 0) | Wardrobe Manager (US$ 10/mês ou US$ 100/ano) | Pro Stylist (US$ 15/mês ou US$ 150/ano) |
+| Recurso | Plano Gratuito (US$ 0) | Manager (US$ 10/mês ou US$ 100/ano) | Profissional (US$ 15/mês ou US$ 150/ano) |
 | :--- | :--- | :--- | :--- |
 | **Capacidade do Guarda-Roupa** | **100 peças** (até **150** por convites a amigos) | **Ilimitado** | **Ilimitado** |
 | **Créditos Diários** | **10/dia** (acumula até **300 / 30 dias**) | Estilo e escaneamentos diários **ilimitados** | Estilo e escaneamentos diários **ilimitados** |
 | **Créditos de Foto** | **5 créditos bônus únicos** | **100 créditos de foto mensais** | **100 créditos de foto mensais** |
-| **Recursos Incluídos** | Guarda-Roupa Digital, Estilista, Planejador de Looks, Mala (+ Fotos de Várias Peças com 15+ créditos de foto) | + Fotos de Guarda-Roupa com Várias Peças, Importação de Guarda-Roupa, Trend Scout, Venda no Mercado | + Diretório de Especialistas Certificados e Campanhas de Anúncios |
+| **Recursos Incluídos** | Guarda-Roupa Digital, Estilista, Planejador, Mala (+ Fotos de Várias Peças com 15+ créditos de foto) | + Fotos de Guarda-Roupa com Várias Peças, Importação de Guarda-Roupa, Explorador de tendências, Venda no Mercado | + Diretório de Especialistas Certificados e Campanhas de Anúncios |
 
 ## 1. Primeiros Passos e Configuração do Perfil
 
@@ -67,7 +67,7 @@ No Dia 5, você terá **50 peças essenciais** no seu guarda-roupa digital e div
 ### P: O que acontece se meus créditos de foto acabarem ou se eu quiser estilo diário ilimitado?
 **R:** Você tem duas escolhas na página **Preços**:
 - **Pacotes de Créditos (Não Expiram)**: Compre **10 créditos (US$ 3)**, **50 créditos (US$ 12)** ou **100 créditos (US$ 20)**. Créditos comprados nunca expiram, e **ter 15 ou mais créditos de foto habilita fotos de guarda-roupa com várias peças no plano Gratuito**. Qualquer saldo positivo de créditos de foto (> 0) também permite usar **Editar foto** em peças individuais.
-- **Upgrade para Wardrobe Manager (US$ 10/mês ou US$ 100/ano)**: Oferece **espaço ilimitado no guarda-roupa**, **estilo e escaneamentos diários ilimitados**, **100 créditos de foto mensais**, **fotos de guarda-roupa com várias peças**, **Importação de Guarda-Roupa**, alertas matinais de looks, **Trend Scout** e vendas no **Mercado**.
+- **Upgrade para Manager (US$ 10/mês ou US$ 100/ano)**: Oferece **espaço ilimitado no guarda-roupa**, **estilo e escaneamentos diários ilimitados**, **100 créditos de foto mensais**, **fotos de guarda-roupa com várias peças**, **Importação de Guarda-Roupa**, alertas matinais de looks, **Explorador de tendências** e vendas no **Mercado**.
 
 ### P: O que acontece se eu voltar do Manager ou Professional para o Gratuito?
 **R:** Voltar para o Gratuito remove as vagas extras do guarda-roupa, **mantendo apenas as últimas 100 peças adicionadas** no seu guarda-roupa e excluindo itens mais antigos. Antes de confirmar qualquer downgrade, o DressApp avisa claramente e pede sua confirmação.

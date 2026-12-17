@@ -4,17 +4,17 @@ Faites vos achats en ligne et trouvez la taille adaptée à vos mensurations cor
 
 ## Vue d'ensemble
 
-L'extension Chrome **Assistant d'achat DressApp** fonctionne sur les sites marchands partenaires (tels que Zara et ASOS) pour lire les tableaux des tailles des boutiques, les comparer à vos mensurations enregistrées dans votre profil et afficher votre taille recommandée pendant votre navigation. Sur mobile, vous pouvez également utiliser le **Hub d'achat** directement dans DressApp.
+L'extension Chrome **Assistant d'achat DressApp** fonctionne sur les sites marchands partenaires (tels que Zara et ASOS) pour lire les tableaux des tailles des boutiques, les comparer à vos mensurations enregistrées dans votre profil et afficher votre taille recommandée pendant votre navigation. Sur mobile, vous pouvez également utiliser le **Centre de shopping** directement dans DressApp.
 
 ## Prérequis
 
-- Google Chrome sur ordinateur (ou **Hub d'achat** dans l'application mobile DressApp).
+- Google Chrome sur ordinateur (ou **Centre de shopping** dans l'application mobile DressApp).
 - Vos mensurations corporelles enregistrées dans **Profil** (taille, poids, tour de taille et longueur du pied, ainsi que les mesures estimées d'épaules, de poitrine et de hanches).
 - Un compte DressApp actif.
 
 ## Instructions étape par étape
 
-1. **Installer l'extension** : Téléchargez et installez **DressApp Shopping Assistant** depuis le Chrome Web Store.
+1. **Installer l'extension** : Téléchargez et installez **Assistant d'achat DressApp** depuis le Chrome Web Store.
 2. **Se connecter** : Cliquez sur l'icône de l'extension dans Chrome et connectez-vous avec votre compte DressApp.
 3. **Parcourir une boutique** : Visitez une boutique de vêtements en ligne compatible et ouvrez une page produit comportant un guide des tailles.
 4. **Comparer les tailles** : L'extension lit le tableau des tailles du vêtement et indique la coupe recommandée (par exemple : « Taille L recommandée pour une coupe ample au niveau de la poitrine »). Si une boutique utilise une présentation de tableau personnalisée, tracez un cadre autour du tableau des tailles à l'écran.
@@ -32,4 +32,4 @@ Les recommandations de taille et conseils de coupe s'affichent directement à c�
 ## Limites
 
 - La détection automatique des guides des tailles prend en charge les sites marchands partenaires ; les mises en page personnalisées nécessitent une sélection manuelle par cadre autour du tableau à l'écran.
-- L'automatisation sur navigateur de bureau nécessite Google Chrome ; sur mobile, utilisez le **Hub d'achat** dans l'application DressApp.
+- L'automatisation sur navigateur de bureau nécessite Google Chrome ; sur mobile, utilisez le **Centre de shopping** dans l'application DressApp.

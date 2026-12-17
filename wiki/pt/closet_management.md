@@ -4,7 +4,7 @@ A página do **Guarda-Roupa** é o lugar onde você navega, pesquisa, filtra, ag
 
 ## Visão Geral
 
-A grade do **Guarda-Roupa** organiza suas peças digitalizadas por camada e tipo de vestuário: **Camada Base** (`Base Layer`: camisas, camisetas), **Camada Intermediária** (`Mid Layer`: suéteres, moletons com capuz, moletons, cardigãs, coletes), **Camada Externa / Casaco** (`Outer Layer / Shell`: jaquetas, casacos, blazers, capas de chuva), **Parte de Baixo** (`Bottom`), **Calçados** (`Shoes`), **Acessório** (`Accessory`) e **Vestido** (`Dress`). Na mesma tela, você pode pesquisar com palavras comuns, filtrar por status no Mercado, selecionar várias peças para alterações em lote, agrupar conjuntos combinados ou abrir qualquer peça para editar os detalhes e visualizá-la em 3D.
+A grade do **Guarda-Roupa** organiza suas peças digitalizadas por camada e tipo de vestuário: **Camada base** (camisas, camisetas), **Camada intermediária** (suéteres, moletons com capuz, moletons, cardigãs, coletes), **Camada externa** (jaquetas, casacos, blazers, capas de chuva), **Partes de baixo**, **Calçados**, **Acessório** e **Vestido**. Na mesma tela, você pode pesquisar com palavras comuns, filtrar por status no Mercado, selecionar várias peças para alterações em lote, agrupar conjuntos combinados ou abrir qualquer peça para editar os detalhes e visualizá-la em 3D.
 
 ## Pré-requisitos
 
@@ -14,10 +14,10 @@ A grade do **Guarda-Roupa** organiza suas peças digitalizadas por camada e tipo
 ## Instruções Passo a Passo
 
 1. Abra **Guarda-Roupa** na barra principal de navegação para ver seus itens salvos em uma grade visual. Ajuste os controles de densidade da grade ou faça o gesto de pinça para exibir mais ou menos cartões por linha.
-2. Filtre a grade por camada ou categoria da peça (`Base Layer`, `Mid Layer`, `Outer Layer / Shell`, `Bottom`, `Shoes`, `Accessory`, `Dress`) ou por origem e intenção no Mercado (`Private`, `For Sale`, `Swap`, `Donate`, `Retail`).
+2. Filtre a grade por camada ou categoria da peça (`Camada base`, `Camada intermediária`, `Camada externa`, `Partes de baixo`, `Calçados`, `Acessório`, `Vestido`) ou por origem e intenção no Mercado (`Privado`, `À venda`, `Troca`, `Doação`, `Varejo`).
 3. Digite palavras descritivas simples na barra de busca (por exemplo, `"suéter quente de inverno"` ou `"vestido para casamento no verão"`) para localizar títulos, cores, tecidos, estações e tags das peças.
 4. Ative o modo **Selecionar** para marcar vários itens de uma vez e aplicar tags em grupo ou excluir roupas que você não usa mais.
-5. Vincule peças que pertencem ao mesmo conjunto como um **Conjunto Combinado** (`Matched Set`, como um terno de duas peças ou um conjunto de treino) para que o Estilista as sugira juntas, empilhe variações da mesma peça básica em um **Grupo de Itens Semelhantes** (`Similar Item Group`) ou vincule fotos de frente, costas e lado em um **Grupo de Itens** (`Item Group`) para o **Provador Virtual 3D** multiângulo.
+5. Vincule peças que pertencem ao mesmo conjunto como um **Conjunto combinado** (como um terno de duas peças ou um conjunto de treino) para que o Estilista as sugira juntas, empilhe variações da mesma peça básica em um **Grupo de peças semelhantes** ou vincule fotos de frente, costas e lado em **Grupos de peças** para **Provar em 3D** multiângulo.
 6. Toque em qualquer cartão de peça para abrir a página de detalhes e atualizar categoria, subcategoria, cores, tecido, estampa, estação, marca, tamanho, preço de compra ou tags, ou use créditos de foto para retocar a imagem da peça.
 
 ## Resultados Esperados

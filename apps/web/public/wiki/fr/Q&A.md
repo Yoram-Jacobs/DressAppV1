@@ -22,7 +22,7 @@ La plupart des gens ne portent que **20 % de leur garde-robe 80 % du temps**. Le
 | **Capacité du dressing** | **100 articles** (jusqu'à **150** via invitations d'amis) | **Illimitée** | **Illimitée** |
 | **Crédits quotidiens** | **10/jour** (cumul jusqu'à **300 / 30 jours**) | **Illimités** pour le stylisme quotidien et les analyses | **Illimités** pour le stylisme quotidien et les analyses |
 | **Crédits photo** | **5 crédits bonus uniques** | **100 crédits photo mensuels** | **100 crédits photo mensuels** |
-| **Fonctionnalités incluses** | Dressing numérique, Styliste, Planificateur de tenues, Valise (+ photos multi-articles avec 15+ crédits photo) | + Photos de dressing multi-articles, Importation de garde-robe, Trend Scout, Vente sur Marketplace | + Répertoire des Experts certifiés et Campagnes publicitaires |
+| **Fonctionnalités incluses** | Dressing numérique, Styliste, Planificateur, Valise (+ photos multi-articles avec 15+ crédits photo) | + Photos de dressing multi-articles, Importation de garde-robe, Éclaireur de tendances, Vente sur le Marché | + Répertoire des Experts certifiés et Campagnes publicitaires |
 
 ## 1. Démarrage et configuration du profil
 
@@ -59,7 +59,7 @@ Au Jour 5, vous avez **50 articles essentiels** dans votre dressing numérique e
 - Analyse photo d'une tenue complète (par exemple, 5 vêtements détectés sur une photo) : **5 crédits** (1 par vêtement)
 - Message dans la discussion Styliste : **1 crédit**
 - Préparation de Valise : **1 crédit par vêtement** ajouté à votre liste de voyage
-- Parcourir votre dressing, filtrer, modifier les détails et utiliser le Planificateur de tenues : **0 crédit (toujours gratuit)**
+- Parcourir votre dressing, filtrer, modifier les détails et utiliser le Planificateur : **0 crédit (toujours gratuit)**
 
 ### Q : Comment puis-je obtenir plus d'espace de dressing et des crédits supplémentaires gratuitement ?
 **R :** Partagez votre lien d'invitation personnel dans **Profil** > **Inviter des amis**. Chaque ami qui s'inscrit via votre lien vous rapporte **+10 emplacements de dressing gratuits permanents** (étendant votre dressing Gratuit jusqu'à **150 articles**) ainsi que des crédits bonus.
@@ -67,7 +67,7 @@ Au Jour 5, vous avez **50 articles essentiels** dans votre dressing numérique e
 ### Q : Que se passe-t-il si je n'ai plus de crédits photo ou si je veux un stylisme quotidien illimité ?
 **R :** Deux options s'offrent à vous sur la page **Tarifs** :
 - **Packs de crédits (sans expiration)** : Achetez **10 crédits (3 $)**, **50 crédits (12 $)** ou **100 crédits (20 $)**. Les crédits achetés n'expirent jamais, et **détenir 15 crédits photo ou plus active les photos de dressing multi-articles sur le forfait Gratuit**. Tout solde positif de crédits photo (> 0) vous permet aussi d'utiliser **Retoucher la photo** sur des articles individuels.
-- **Passer à Wardrobe Manager (10 $/mois ou 100 $/an)** : Vous offre un **espace de dressing illimité**, un **stylisme et des analyses quotidiens illimités**, **100 crédits photo mensuels**, les **photos de dressing multi-articles**, l'**Importation de garde-robe**, les alertes tenue du matin, **Trend Scout** et la vente sur la **Marketplace**.
+- **Passer à Wardrobe Manager (10 $/mois ou 100 $/an)** : Vous offre un **espace de dressing illimité**, un **stylisme et des analyses quotidiens illimités**, **100 crédits photo mensuels**, les **photos de dressing multi-articles**, l'**Importation de garde-robe**, les alertes tenue du matin, **Éclaireur de tendances** et la vente sur le **Marché**.
 
 ### Q : Que se passe-t-il si je repasse de Manager ou Professional au forfait Gratuit ?
 **R :** Revenir au forfait Gratuit supprime les emplacements supplémentaires du dressing, **en ne conservant que les 100 derniers articles ajoutés** dans votre dressing et en supprimant les articles plus anciens. Avant de valider toute rétrogradation, DressApp vous avertit clairement et vous demande confirmation.
@@ -98,7 +98,7 @@ Au Jour 5, vous avez **50 articles essentiels** dans votre dressing numérique e
 **R :** Un éclairage intérieur chaud peut faire paraître le bleu marine noir, ou un angle de prise de vue peut masquer l'épaisseur du tissu. Prendre **10 secondes** pour vérifier **Catégorie, Couleur, Saison, Chaleur (1 à 5) et Code vestimentaire** aide votre Styliste et le Planificateur de valise à faire de meilleures propositions.
 
 ### Q : Puis-je modifier plusieurs articles à la fois ou relier des pièces assorties en un ensemble ?
-**R :** Oui. Dans votre **Dressing**, appuyez sur **Sélectionner plusieurs** (`Select Multiple`), choisissez les articles souhaités et mettez à jour les étiquettes ou les saisons en une fois. Vous pouvez également associer une veste et un pantalon assortis (ou toute tenue deux pièces) en tant qu'**Ensemble** (`Set`) afin qu'ils puissent être suggérés ensemble ou séparément.
+**R :** Oui. Dans votre **Dressing**, appuyez sur **Sélectionner plusieurs**, choisissez les articles souhaités et mettez à jour les étiquettes ou les saisons en une fois. Vous pouvez également associer une veste et un pantalon assortis (ou toute tenue deux pièces) en tant qu'**Ensemble** afin qu'ils puissent être suggérés ensemble ou séparément.
 
 ## 4. Utiliser votre Styliste et le Planificateur de valise
 
@@ -114,24 +114,24 @@ Par exemple : *« Compose une tenue chic décontractée pour un dîner d'automne
 ### Q : Comment fonctionne le Planificateur de valise ?
 **R :** Ouvrez **Valise**, saisissez votre destination, vos dates de voyage et le type de séjour (vacances, voyage d'affaires, escapade de week-end). DressApp consulte les prévisions météo et compose à partir de votre dressing une liste de bagages combinable pour chaque jour de votre voyage.
 
-## 5. Planificateur de tenues, Aperçus du dressing, Assistant d'achat et Marketplace
+## 5. Planificateur, Aperçus du dressing, Assistant d'achat et Marché
 
 ### Q : Puis-je composer des tenues moi-même et les planifier sur un agenda ?
-**R :** Oui. Dans le **Planificateur de tenues**, disposez les articles sur la zone de composition, ajustez les couches, prévisualisez le look et programmez-le dans votre **Agenda des tenues** pour n'importe quel jour à venir.
+**R :** Oui. Dans le **Planificateur**, disposez les articles sur la zone de composition, ajustez les couches, prévisualisez le look et programmez-le dans votre **Agenda des tenues** pour n'importe quel jour à venir.
 
 ### Q : Que puis-je voir dans Aperçus du dressing ?
-**R :** **Aperçus du dressing** affiche la valeur totale de votre garde-robe, les classements **Coût par port** (`Cost-Per-Wear`), les pièces les plus portées et jamais portées, la répartition des couleurs et l'équilibre saisonnier.
+**R :** **Aperçus du dressing** affiche la valeur totale de votre garde-robe, les classements **Coût par port**, les pièces les plus portées et jamais portées, la répartition des couleurs et l'équilibre saisonnier.
 
 ### Q : Comment l'Assistant d'achat m'aide-t-il lorsque j'achète en ligne ?
 **R :** Lorsque vous parcourez des boutiques en ligne, l'**Assistant d'achat** compare le guide des tailles du marchand à vos **Mensurations corporelles** enregistrées pour vous suggérer votre meilleure taille et montrer comment l'article s'accorde avec les vêtements déjà présents dans votre dressing.
 
 ### Q : Puis-je vendre, échanger ou donner les vêtements que je ne porte plus ?
-**R :** Oui. Dans la **Marketplace**, les comptes Gratuits peuvent publier des annonces d'**Échange** ou de **Don**, tandis que les comptes **Manager** et **Professional** peuvent publier des annonces de **Vente**, **Location**, **Échange** ou **Don**. Les acheteurs peuvent également prévisualiser sur leur avatar le rendu d'un article de la Marketplace aux côtés de leurs propres vêtements avant d'acheter ou d'échanger.
+**R :** Oui. Sur le **Marché**, les comptes Gratuits peuvent publier des annonces d'**Échange** ou de **Don**, tandis que les comptes **Manager** et **Professional** peuvent publier des annonces de **Vente**, **Location**, **Échange** ou **Don**. Les acheteurs peuvent également prévisualiser sur leur avatar le rendu d'un article du Marché aux côtés de leurs propres vêtements avant d'acheter ou d'échanger.
 
 ## 6. Confidentialité, sécurité et assistance
 
 ### Q : Mes photos et mes mensurations corporelles sont-elles privées ?
-**R :** Oui. Vos mensurations corporelles et les photos de votre garde-robe restent privées sur votre compte, et nous ne les vendons ni ne les partageons jamais avec des annonceurs. Les articles ne sont visibles par d'autres personnes que si vous choisissez de les publier sur la Marketplace publique.
+**R :** Oui. Vos mensurations corporelles et les photos de votre garde-robe restent privées sur votre compte, et nous ne les vendons ni ne les partageons jamais avec des annonceurs. Les articles ne sont visibles par d'autres personnes que si vous choisissez de les publier sur le Marché publique.
 
 ### Q : Pourquoi mes écrans Aperçus ou Styliste semblaient-ils vides à mon arrivée ?
 **R :** Les statistiques et suggestions de tenues ont d'abord besoin de vêtements dans votre dressing. Dès que vous ajoutez quelques pièces, **Aperçus du dressing** et les suggestions du **Styliste** commencent à afficher des résultats.

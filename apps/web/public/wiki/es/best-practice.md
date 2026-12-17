@@ -58,7 +58,7 @@ Agrega y revisa 10 prendas cada día en pocos minutos:
 | :--- | :--- | :--- | :--- |
 | **Día 1** | **Partes inferiores diarias** | Tus 10 jeans, chinos, pantalones sastre, faldas y shorts más usados | 10 créditos |
 | **Día 2** | **Partes superiores y camisetas diarias** | 10 camisetas diarias, polos, tops sin mangas y blusas casuales | 10 créditos |
-| **Día 3** | **Camisas, tejido de punto y vestidos** | 10 camisas de botones, hoodies, suéteres, cárdigans o vestidos | 10 créditos |
+| **Día 3** | **Camisas, tejido de punto y vestidos** | 10 camisas de botones, sudaderas con capucha, suéteres, cárdigans o vestidos | 10 créditos |
 | **Día 4** | **Ropa exterior y capas** | 10 blazers, chaquetas, abrigos, sobrecamisas y chalecos | 10 créditos |
 | **Día 5** | **Calzado y accesorios** | 6-7 pares de zapatos favoritos (tenis, mocasines, botas, tacones) + 3-4 cinturones, bolsos o sombreros | 10 créditos |
 
@@ -75,10 +75,10 @@ Si prefieres tomar todas tus fotos primero y subirlas juntas, aprovecha la **acu
 
 Cuando tu Estilista arma un atuendo o una lista de equipaje, lee las etiquetas guardadas en cada pieza para adaptarla a la ocasión y al clima. Revisa cinco detalles en cada prenda nueva:
 
-1. **Categoría y Subcategoría** (Partes superiores, Partes inferiores, Ropa exterior, Cuerpo entero/Vestidos, Calzado, Accesorios, Vestimenta tradicional): Si un blazer se guarda como camisa normal en vez de Ropa exterior, o un hoodie se guarda como camiseta de manga corta, tu Estilista podría combinar las capas de forma incorrecta.
+1. **Categoría y Subcategoría** (Partes superiores, Partes inferiores, Ropa exterior, Cuerpo entero/Vestidos, Calzado, Accesorios, Vestimenta tradicional): Si un blazer se guarda como camisa normal en vez de Ropa exterior, o una sudadera con capucha se guarda como camiseta de manga corta, tu Estilista podría combinar las capas de forma incorrecta.
 2. **Colores** (Color principal y secundario): La luz cálida de interiores puede hacer que el azul marino parezca negro o el crema parezca blanco.
 3. **Material / Tela** (Algodón, Lino, Lana, Mezclilla, Cuero, Seda, etc.): Ayuda a elegir telas frescas cuando hace calor y capas abrigadas cuando hace frío.
-4. **Código de vestimenta / Estilo** (Casual, Elegante-casual, Negocios, Formal, Deportivo, Festivo/Tradicional): Evita que ropa de gimnasio o shorts de playa aparezcan en sugerencias formales o de oficina.
+4. **Código de vestimenta / Estilo** (Informal, Elegante-casual, Negocios, Formal, Deportivo, Festivo/Tradicional): Evita que ropa de gimnasio o shorts de playa aparezcan en sugerencias formales o de oficina.
 5. **Temporada y Estampado** (Primavera, Verano, Otoño, Invierno; Liso, Rayas, Cuadros, Floral): Evita estampados que choquen y mantiene los abrigos pesados de invierno fuera de atuendos de verano.
 
 ## 5. Consejos para el Estilista: Cómo Pedir Mejores Atuendos

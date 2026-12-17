@@ -17,7 +17,7 @@ Tous les outils d'analyse photo, de stylisme, de préparation de valise et de pr
 1. Ouvrez DressApp dans votre navigateur ou votre application mobile et terminez les étapes rapides d'accueil ou connectez-vous. Aucune clé tierce ni aucun paramètre manuel d'IA n'est nécessaire.
 2. Autorisez l'accès à la **Caméra** et à la **Photothèque** lorsque cela vous est demandé afin de pouvoir photographier vos vêtements ou importer des photos enregistrées depuis votre appareil.
 3. Autorisez l'accès au **Microphone** si vous souhaitez parler à voix haute à votre Styliste. La saisie au clavier dans la zone de discussion fonctionne toujours sans microphone.
-4. Autorisez l'accès à la **Localisation**, ou saisissez votre adresse dans **Profil**, afin que DressApp puisse vérifier la météo locale et afficher les annonces Marketplace et campagnes locales à proximité.
+4. Autorisez l'accès à la **Localisation**, ou saisissez votre adresse dans **Profil**, afin que DressApp puisse vérifier la météo locale et afficher les annonces du Marché et campagnes locales à proximité.
 5. Ouvrez **Profil** pour choisir l'une des 13 langues prises en charge (avec affichage automatique de droite à gauche pour l'arabe et l'hébreu) et sélectionner les unités de mesure métriques (`cm / kg`) ou impériales (`in / lb`).
 6. Vérifiez votre dotation de départ dans **Profil** > **Abonnement** : les comptes Gratuits incluent 100 emplacements de dressing (jusqu'à 150 avec les invitations d'amis), 10 crédits quotidiens (cumulables jusqu'à 300 sur 30 jours) et 5 crédits photo bonus uniques.
 
@@ -33,6 +33,6 @@ Dès votre connexion, vous pouvez numériser des vêtements, parler ou écrire �
 
 ## Limites
 
-- L'utilisation hors ligne n'est pas prise en charge pour l'analyse des vêtements, les discussions avec le Styliste, la consultation de la météo ou les actions sur la Marketplace.
+- L'utilisation hors ligne n'est pas prise en charge pour l'analyse des vêtements, les discussions avec le Styliste, la consultation de la météo ou les actions sur le Marché.
 - Sur le forfait Gratuit, les photos de dressing multi-articles nécessitent de détenir au moins 15 crédits photo (ou de passer à Manager ou Professional).
-- **Trend Scout** et le **Hub de migration de garde-robe** inter-applications nécessitent un abonnement **Manager** (10 $/mois ou 100 $/an) ou **Professional** (15 $/mois ou 150 $/an).
+- **Éclaireur de tendances** et le **Hub de migration de garde-robe** inter-applications nécessitent un abonnement **Manager** (10 $/mois ou 100 $/an) ou **Professional** (15 $/mois ou 150 $/an).

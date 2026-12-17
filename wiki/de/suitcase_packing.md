@@ -9,7 +9,7 @@ Die Seite **Koffer** umfasst zwei Tabs: **Aktive Reise** (Reisedetails eingeben,
 ## Voraussetzungen
 
 - Ein angemeldetes DressApp-Konto mit gespeicherten Kleidungsstücken in Ihrer Garderobe.
-- Verfügbare Credits: Free-Konten verbrauchen beim Erstellen oder Aktualisieren eines Kofferplans tägliche Credits (10 tägliche Credits, über 30 Tage auf bis zu 300 ansparbar); die Tarife **Manager** und **Professional** bieten unbegrenzte tägliche Nutzung.
+- Verfügbare Credits: Kostenlos-Konten verbrauchen beim Erstellen oder Aktualisieren eines Kofferplans tägliche Credits (10 tägliche Credits, über 30 Tage auf bis zu 300 ansparbar); die Tarife **Manager** und **Professional** bieten unbegrenzte tägliche Nutzung.
 - Zielstadt (oder Zielstädte), Abreise- und Rückreisedatum sowie Reisezweck.
 
 ## Schritt-für-Schritt-Anleitung
@@ -35,4 +35,4 @@ Sie erhalten eine kategorisierte Packliste, die mit täglichen Reise-Outfits und
 
 - Vorgeschlagene Outfits greifen auf bereits in Ihrer Garderobe vorhandene Stücke zurück; Lücken im Kleiderschrank erscheinen als Empfehlungen für fehlende Artikel und nicht als vorhandene Garderobenteile.
 - Die Wettergenauigkeit sinkt bei Reisen, die deutlich außerhalb üblicher kurzfristiger Vorhersagezeiträume liegen.
-- Free-Konten verbrauchen tägliche Credits für die Koffererstellung und Chat-Anpassungen.
+- Kostenlos-Konten verbrauchen tägliche Credits für die Koffererstellung und Chat-Anpassungen.

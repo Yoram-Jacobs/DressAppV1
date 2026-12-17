@@ -11,13 +11,13 @@ Die meisten Menschen tragen **80 % der Zeit nur 20 % ihrer Garderobe**. Kleiders
 ### Wie DressApp hilft
 
 - **Schnelle Garderoben-Erfassung**: Fotografieren Sie ein einzelnes Teil, ein Ganzkörper-Outfit vor dem Spiegel oder mehrere Kleidungsstücke zusammen – oder importieren Sie über einen Online-Shop-Link, einen Kaufbeleg, einen Produkt-QR-Tag oder eine andere Garderoben-App. DressApp bereinigt den Hintergrund, trennt mehrere Teile voneinander und ergänzt Kategorie, Farbe, Stoff, Schnitt, Saison, Dresscode und Wärmegrad. Jedes Konto funktioniert sofort ohne API-Schlüssel.
-- **Ansammelbares kostenloses Credit-System**: Free-Konten erhalten **10 tägliche Credits** (über **30 Tage auf bis zu 300 Credits** ansparbar) sowie **5 einmalige Bonus-Foto-Credits** bei der Registrierung. Wenn Sie 5 Tage lang je 10 Teile hinzufügen, nutzen Sie **50 Credits**, um kostenlos eine 50-teilige Basisgarderobe aufzubauen.
+- **Ansammelbares kostenloses Credit-System**: Kostenlos-Konten erhalten **10 tägliche Credits** (über **30 Tage auf bis zu 300 Credits** ansparbar) sowie **5 einmalige Bonus-Foto-Credits** bei der Registrierung. Wenn Sie 5 Tage lang je 10 Teile hinzufügen, nutzen Sie **50 Credits**, um kostenlos eine 50-teilige Basisgarderobe aufzubauen.
 - **Persönliches Styling für das echte Leben**: Ihr Stylist prüft Ihre Garderobe, das lokale Wetter, Kalendertermine, Kleidungsstil-Einstellungen und Maße, um komplette Outfits vorzuschlagen oder fehlende Basics aufzuzeigen.
-- **Täglicher Outfit-Vorschlag**: **1 Credit** pro generiertem Look im Free-Tarif.
+- **Täglicher Outfit-Vorschlag**: **1 Credit** pro generiertem Look im Kostenlos-Tarif.
 
 ### Tarife & Funktionen im Überblick
 
-| Funktion | Free-Tarif (0 $) | Wardrobe Manager (10 $/Monat oder 100 $/Jahr) | Pro Stylist (15 $/Monat oder 150 $/Jahr) |
+| Funktion | Kostenlos-Tarif (0 $) | Wardrobe Manager (10 $/Monat oder 100 $/Jahr) | Pro Stylist (15 $/Monat oder 150 $/Jahr) |
 | :--- | :--- | :--- | :--- |
 | **Kleiderschrank-Kapazität** | **100 Artikel** (bis zu **150** durch Einladungen) | **Unbegrenzt** | **Unbegrenzt** |
 | **Tägliche Credits** | **10/Tag** (ansparbar bis zu **300 / 30 Tage**) | **Unbegrenztes** tägliches Styling & Kleidungs-Scans | **Unbegrenztes** tägliches Styling & Kleidungs-Scans |
@@ -49,11 +49,11 @@ An Tag 5 haben Sie **50 Basisteile** in Ihrer digitalen Garderobe und zahlreiche
 ## 2. Credits, Abonnements & Freundinnen/Freunde einladen
 
 ### F: Wie funktionieren kostenlose Credits?
-**A:** Free-Konten zeigen im **Profil** zwei Credit-Guthaben an:
+**A:** Kostenlos-Konten zeigen im **Profil** zwei Credit-Guthaben an:
 1. **Tägliche Credits (10 kostenlose tägliche Credits)**: Werden für alltägliche Kleidungs-Scans, Stylist-Chats und das Koffer-Packen verwendet. Sie erhalten **jeden Tag 10 kostenlose Credits**, und ungenutzte Credits sammeln sich bis zu **30 Tage (bis zu 300 Credits)** lang an.
 2. **Foto-Credits (5 einmalige Bonus-Credits)**: Ein Willkommensbonus bei der Registrierung, damit Sie **Foto bearbeiten** und Studio-Retuschen testen können. Diese Bonus-Credits erneuern sich nicht monatlich. Sie können auf der Seite Preise jederzeit nicht verfallende Credit-Pakete kaufen oder für 100 monatliche Foto-Credits auf Manager oder Professional upgraden.
 
-### F: Wie viele tägliche Credits verbraucht jede Aktion im Free-Tarif?
+### F: Wie viele tägliche Credits verbraucht jede Aktion im Kostenlos-Tarif?
 **A:** Jede Aktion verbraucht **1 Credit pro Kleidungsstück oder Nachricht**:
 - Einzelteil-Foto-Scan: **1 Credit**
 - Komplettoutfit-Foto-Scan (z. B. 5 erkannte Teile in einem Foto): **5 Credits** (1 pro Teil)
@@ -66,11 +66,11 @@ An Tag 5 haben Sie **50 Basisteile** in Ihrer digitalen Garderobe und zahlreiche
 
 ### F: Was passiert, wenn mir die Foto-Credits ausgehen oder ich unbegrenztes tägliches Styling möchte?
 **A:** Auf der Seite **Preise** haben Sie zwei Möglichkeiten:
-- **Credit-Pakete (Verfallen nie)**: Kaufen Sie **10 Credits (3 $)**, **50 Credits (12 $)** oder **100 Credits (20 $)**. Gekaufte Credits verfallen nie, und **ab 15 oder mehr Foto-Credits werden Kleiderschrank-Fotos mit mehreren Artikeln im Free-Tarif freigeschaltet**. Jedes positive Foto-Credit-Guthaben (> 0) erlaubt Ihnen außerdem **Foto bearbeiten** für einzelne Artikel.
+- **Credit-Pakete (Verfallen nie)**: Kaufen Sie **10 Credits (3 $)**, **50 Credits (12 $)** oder **100 Credits (20 $)**. Gekaufte Credits verfallen nie, und **ab 15 oder mehr Foto-Credits werden Kleiderschrank-Fotos mit mehreren Artikeln im Kostenlos-Tarif freigeschaltet**. Jedes positive Foto-Credit-Guthaben (> 0) erlaubt Ihnen außerdem **Foto bearbeiten** für einzelne Artikel.
 - **Upgrade auf Wardrobe Manager (10 $/Monat oder 100 $/Jahr)**: Bietet Ihnen **unbegrenzten Kleiderschrank-Speicherplatz**, **unbegrenztes tägliches Styling und unbegrenzte Scans**, **100 monatliche Foto-Credits**, **Kleiderschrank-Fotos mit mehreren Artikeln**, **Garderoben-Import**, morgendliche Outfit-Erinnerungen, **Trend-Scout** und den Verkauf auf dem **Marktplatz**.
 
-### F: Was passiert, wenn ich von Manager oder Professional zurück auf Free wechsle?
-**A:** Beim Downgrade auf Free werden zusätzliche Kleiderschrank-Plätze entfernt, sodass **nur die zuletzt hinzugefügten 100 Artikel** in Ihrer Garderobe erhalten bleiben und ältere Artikel gelöscht werden. Vor der Bestätigung eines Downgrades warnt DressApp Sie deutlich und bittet um Ihre Zustimmung.
+### F: Was passiert, wenn ich von Manager oder Professional zurück auf Kostenlos wechsle?
+**A:** Beim Downgrade auf Kostenlos werden zusätzliche Kleiderschrank-Plätze entfernt, sodass **nur die zuletzt hinzugefügten 100 Artikel** in Ihrer Garderobe erhalten bleiben und ältere Artikel gelöscht werden. Vor der Bestätigung eines Downgrades warnt DressApp Sie deutlich und bittet um Ihre Zustimmung.
 
 ## 3. Kleidung fotografieren, hinzufügen & bearbeiten
 
@@ -83,10 +83,10 @@ An Tag 5 haben Sie **50 Basisteile** in Ihrer digitalen Garderobe und zahlreiche
 
 ### F: Worin liegt der Unterschied zwischen automatischer Hintergrundentfernung, Foto-Retuschen und Kleiderschrank-Fotos mit mehreren Artikeln?
 **A:**
-- **Automatische Hintergrundentfernung**: Läuft automatisch, sobald Sie das Foto eines einzelnen Kleidungsstücks oder eines getragenen Outfits hinzufügen (1 täglicher Credit pro Stück im Free-Tarif). Sie bereinigt den Hintergrund und füllt Details aus, während Ihr Originalfoto erhalten bleibt.
+- **Automatische Hintergrundentfernung**: Läuft automatisch, sobald Sie das Foto eines einzelnen Kleidungsstücks oder eines getragenen Outfits hinzufügen (1 täglicher Credit pro Stück im Kostenlos-Tarif). Sie bereinigt den Hintergrund und füllt Details aus, während Ihr Originalfoto erhalten bleibt.
 - **Foto-Retuschen (Optional)**: Wird ausgeführt, wenn Sie **Foto bearbeiten** oder **Wiederherstellen** nutzen (1 Foto-Credit). Dabei werden Falten geglättet, störende Objekte wie Kleiderbügel entfernt oder abgeschnittene Ränder ergänzt.
-- **Kleiderschrank-Fotos mit mehreren Artikeln (Manager & Professional, oder Free-Konten mit 15+ Foto-Credits)**: Fotografieren Sie Kleidung auf Bügeln im Schrank, ein Schuhregal oder einen Stapel Hemden, um bis zu 15 Teile aus einem einzigen Foto zu trennen und hinzuzufügen.
-  - **So erhalten Free-Konten Zugriff**: Da ein einzelnes Schrankfoto bis zu 15 Kleidungsstücke wiederherstellen kann, erhalten Free-Konten Zugriff, sobald sie über **15 oder mehr Foto-Credits** (über Credit-Pakete auf der Seite Preise) verfügen oder auf Manager bzw. Professional upgraden.
+- **Kleiderschrank-Fotos mit mehreren Artikeln (Manager & Professional, oder Kostenlos-Konten mit 15+ Foto-Credits)**: Fotografieren Sie Kleidung auf Bügeln im Schrank, ein Schuhregal oder einen Stapel Hemden, um bis zu 15 Teile aus einem einzigen Foto zu trennen und hinzuzufügen.
+  - **So erhalten Kostenlos-Konten Zugriff**: Da ein einzelnes Schrankfoto bis zu 15 Kleidungsstücke wiederherstellen kann, erhalten Kostenlos-Konten Zugriff, sobald sie über **15 oder mehr Foto-Credits** (über Credit-Pakete auf der Seite Preise) verfügen oder auf Manager bzw. Professional upgraden.
   - **5 Grenzen, die Sie beachten sollten**:
     1. Am besten für einfarbige Teile oder schlichte Streifen und Karos; winzige Drucke oder feine Details werden nicht erkannt.
     2. Wiederhergestellte Bilder zeigen selten echte Gebrauchsspuren oder Stoffalterung.
@@ -120,13 +120,13 @@ Zum Beispiel: *„Stelle ein Smart-Casual-Outfit für ein regnerisches Herbst-Ab
 **A:** Ja. Im **Outfit-Planer** ordnen Sie Artikel auf der Leinwand an, passen Schichten an, betrachten die Vorschau des Looks und planen ihn in Ihrem **Outfit-Kalender** für jeden kommenden Tag ein.
 
 ### F: Was sehe ich in den Garderoben-Einblicken?
-**A:** **Garderoben-Einblicke** zeigt Ihren gesamten Kleiderschrankwert, **Cost-per-Wear**-Ranglisten, am häufigsten getragene und ungetragene Teile, die Farbverteilung sowie die saisonale Ausgewogenheit.
+**A:** **Garderoben-Einblicke** zeigt Ihren gesamten Kleiderschrankwert, Ranglisten für **Kosten pro Tragen**, am häufigsten getragene und ungetragene Teile, die Farbverteilung sowie die saisonale Ausgewogenheit.
 
 ### F: Wie hilft der Shopping-Assistent beim Online-Shopping?
 **A:** Beim Stöbern in Online-Shops vergleicht der **Shopping-Assistent** die Größentabelle des Shops mit Ihren gespeicherten **Körpermaßen**, schlägt Ihre beste Größe vor und zeigt, wie sich das Teil mit Kleidung aus Ihrer Garderobe kombinieren lässt.
 
 ### F: Kann ich Kleidung verkaufen, tauschen oder spenden, die ich nicht mehr trage?
-**A:** Ja. Auf dem **Marktplatz** können Free-Konten Artikel zum **Tausch** oder zur **Spende** einstellen, während **Manager**- und **Professional**-Konten Artikel zum **Verkauf**, zur **Miete**, zum **Tausch** oder zur **Spende** anbieten können. Kaufinteressierte können zudem vor dem Kauf oder Tausch auf ihrem Avatar ansehen, wie ein Marktplatz-Teil zusammen mit ihrer eigenen Kleidung aussieht.
+**A:** Ja. Auf dem **Marktplatz** können Kostenlos-Konten Artikel zum **Tausch** oder zur **Spende** einstellen, während **Manager**- und **Professional**-Konten Artikel zum **Verkauf**, zur **Miete**, zum **Tausch** oder zur **Spende** anbieten können. Kaufinteressierte können zudem vor dem Kauf oder Tausch auf ihrem Avatar ansehen, wie ein Marktplatz-Teil zusammen mit ihrer eigenen Kleidung aussieht.
 
 ## 6. Datenschutz, Sicherheit & Hilfe erhalten
 

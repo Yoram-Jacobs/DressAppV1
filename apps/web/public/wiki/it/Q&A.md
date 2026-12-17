@@ -22,7 +22,7 @@ La maggior parte delle persone indossa solo il **20% del proprio guardaroba l'80
 | **Capienza armadio** | **100 capi** (fino a **150** tramite inviti agli amici) | **Illimitata** | **Illimitata** |
 | **Crediti giornalieri** | **10/giorno** (accumulabili fino a **300 / 30 giorni**) | Styling giornaliero e scansioni capi **illimitati** | Styling giornaliero e scansioni capi **illimitati** |
 | **Crediti foto** | **5 crediti bonus una tantum** | **100 mensili** crediti foto | **100 mensili** crediti foto |
-| **Funzionalità incluse** | Armadio digitale, Stilista, Pianificatore di Outfit, Valigia (+ Foto multi-capo con 15+ crediti foto) | + Foto armadio multi-capo, Importazione guardaroba, Trend Scout, Vendita su Marketplace | + Directory Esperti certificati e Campagne pubblicitarie |
+| **Funzionalità incluse** | Armadio digitale, Stilista, Pianificatore, Valigia (+ Foto multi-capo con 15+ crediti foto) | + Foto armadio multi-capo, Importazione guardaroba, Esploratore di tendenze, Vendita sul Mercato | + Directory Esperti certificati e Campagne pubblicitarie |
 
 ## 1. Primi passi e configurazione del profilo
 
@@ -59,7 +59,7 @@ Al Giorno 5 avrai **50 capi essenziali** nel tuo armadio digitale e tantissime c
 - Scansione foto di un outfit completo (ad esempio 5 capi rilevati in una foto): **5 crediti** (1 per capo)
 - Messaggio nella chat dello Stilista: **1 credito**
 - Preparazione Valigia: **1 credito per capo** aggiunto alla lista del viaggio
-- Sfoglia armadio, filtri, modifica dettagli e uso del Pianificatore di Outfit: **0 crediti (sempre gratuito)**
+- Sfoglia armadio, filtri, modifica dettagli e uso del Pianificatore: **0 crediti (sempre gratuito)**
 
 ### D: Come posso ottenere gratuitamente più spazio nell'armadio e crediti extra?
 **R:** Condividi il tuo link di invito personale in **Profilo** > **Invita amici**. Ogni amico che si registra tramite il tuo link ti regala **+10 slot permanenti e gratuiti nell'armadio** (espandendo il tuo armadio Free fino a **150 capi**) oltre a crediti bonus.
@@ -67,7 +67,7 @@ Al Giorno 5 avrai **50 capi essenziali** nel tuo armadio digitale e tantissime c
 ### D: Cosa succede se esaurisco i crediti foto o voglio styling giornaliero illimitato?
 **R:** Hai due opzioni nella pagina **Prezzi**:
 - **Pacchetti crediti (senza scadenza)**: Acquista **10 crediti (3 $)**, **50 crediti (12 $)** o **100 crediti (20 $)**. I crediti acquistati non scadono mai, e **possedere 15 o più crediti foto abilita le foto armadio multi-capo sul piano Free**. Qualsiasi saldo positivo di crediti foto (> 0) ti permette inoltre di usare **Modifica foto** sui singoli capi.
-- **Passa a Wardrobe Manager (10 $/mese o 100 $/anno)**: Ti offre **spazio armadio illimitato**, **styling e scansioni giornaliere illimitate**, **100 crediti foto mensili**, **foto armadio multi-capo**, **Importazione guardaroba**, avvisi outfit mattutini, **Trend Scout** e vendita su **Marketplace**.
+- **Passa a Wardrobe Manager (10 $/mese o 100 $/anno)**: Ti offre **spazio armadio illimitato**, **styling e scansioni giornaliere illimitate**, **100 crediti foto mensili**, **foto armadio multi-capo**, **Importazione guardaroba**, avvisi outfit mattutini, **Esploratore di tendenze** e vendita sul **Mercato**.
 
 ### D: Cosa succede se torno da Manager o Professional al piano Free?
 **R:** Il passaggio a Free rimuove gli slot armadio extra, **mantenendo nel tuo armadio solo gli ultimi 100 capi aggiunti** ed eliminando i capi più vecchi. Prima di confermare qualsiasi downgrade, DressApp ti avvisa chiaramente e chiede la tua conferma.
@@ -114,10 +114,10 @@ Ad esempio: *"Crea un outfit elegante-casual per una cena autunnale piovosa usan
 ### D: Come funziona l'Assistente Valigia?
 **R:** Apri **Valigia**, inserisci destinazione, date di viaggio e tipo di viaggio (vacanza, viaggio di lavoro, weekend fuori porta). DressApp controlla le previsioni meteo e crea dal tuo armadio una lista bagagli abbinabile per ogni giorno del viaggio.
 
-## 5. Pianificatore di Outfit, Statistiche guardaroba, Assistente Acquisti e Marketplace
+## 5. Pianificatore, Statistiche guardaroba, Assistente Acquisti e Mercato
 
 ### D: Posso comporre gli outfit da solo e programmarli su un calendario?
-**R:** Sì. Nel **Pianificatore di Outfit**, disponi i capi sull'area di lavoro, regola gli strati, visualizza l'anteprima del look e programmalo sul tuo **Calendario Outfit** per qualsiasi giorno futuro.
+**R:** Sì. Nel **Pianificatore**, disponi i capi sull'area di lavoro, regola gli strati, visualizza l'anteprima del look e programmalo sul tuo **Calendario Outfit** per qualsiasi giorno futuro.
 
 ### D: Cosa posso vedere in Statistiche guardaroba?
 **R:** **Statistiche guardaroba** mostra il valore totale dell'armadio, le classifiche del **Costo per utilizzo**, i capi più indossati e mai indossati, il mix di colori e l'equilibrio stagionale.
@@ -126,12 +126,12 @@ Ad esempio: *"Crea un outfit elegante-casual per una cena autunnale piovosa usan
 **R:** Quando navighi nei negozi online, l'**Assistente Acquisti** confronta la tabella taglie del negozio con le tue **Misure corporee** salvate per consigliarti la taglia migliore e mostrarti come il capo si abbina ai vestiti già presenti nel tuo armadio.
 
 ### D: Posso vendere, scambiare o donare vestiti che non indosso più?
-**R:** Sì. Nel **Marketplace**, gli account Free possono pubblicare annunci per **Scambio** o **Dona**, mentre gli account **Manager** e **Professional** possono pubblicare annunci per **Vendita**, **Noleggio**, **Scambio** o **Dona**. Gli acquirenti possono inoltre vedere in anteprima sul proprio avatar come sta un capo del Marketplace insieme ai propri vestiti prima di acquistare o scambiare.
+**R:** Sì. Nel **Mercato**, gli account Free possono pubblicare annunci per **Scambio** o **Dona**, mentre gli account **Manager** e **Professional** possono pubblicare annunci per **Vendita**, **Noleggio**, **Scambio** o **Dona**. Gli acquirenti possono inoltre vedere in anteprima sul proprio avatar come sta un capo del Mercato insieme ai propri vestiti prima di acquistare o scambiare.
 
 ## 6. Privacy, sicurezza e assistenza
 
 ### D: Le mie foto e le mie misure corporee sono private?
-**R:** Sì. Le tue misure corporee e le foto del guardaroba restano private nel tuo account e non le vendiamo né le condividiamo mai con inserzionisti. I capi sono visibili agli altri solo se scegli di pubblicarli sul Marketplace pubblico.
+**R:** Sì. Le tue misure corporee e le foto del guardaroba restano private nel tuo account e non le vendiamo né le condividiamo mai con inserzionisti. I capi sono visibili agli altri solo se scegli di pubblicarli sul Mercato pubblico.
 
 ### D: Perché la schermata Statistiche o Stilista appariva vuota appena mi sono iscritto?
 **R:** Le statistiche e i suggerimenti di outfit richiedono prima dei vestiti nel tuo armadio. Appena aggiungi qualche capo, **Statistiche guardaroba** e i suggerimenti dello **Stilista** iniziano a mostrare i risultati.

@@ -22,7 +22,7 @@ La mayoría de las personas usa solo el **20% de su guardarropa el 80% del tiemp
 | **Capacidad del armario** | **100 prendas** (hasta **150** invitando amigos) | **Ilimitado** | **Ilimitado** |
 | **Créditos diarios** | **10/día** (acumulables hasta **300 / 30 días**) | **Ilimitado** en estilismo diario y escaneo de prendas | **Ilimitado** en estilismo diario y escaneo de prendas |
 | **Créditos de foto** | **5 créditos de regalo por única vez** | **100 créditos de foto mensuales** | **100 créditos de foto mensuales** |
-| **Funciones incluidas** | Armario Digital, Estilista, Planificador de Atuendos, Maleta (+ Fotos múltiples con 15+ créditos de foto) | + Fotos múltiples de armario, Importar armario, Trend Scout, Venta en Mercado | + Directorio de Expertos Certificados y Campañas Publicitarias |
+| **Funciones incluidas** | Armario Digital, Estilista, Planificador, Maleta (+ Fotos múltiples con 15+ créditos de foto) | + Fotos múltiples de armario, Importar armario, Explorador de tendencias, Venta en Mercado | + Directorio de Expertos Certificados y Campañas Publicitarias |
 
 ## 1. Primeros Pasos y Configuración del Perfil
 
@@ -37,7 +37,7 @@ La mayoría de las personas usa solo el **20% de su guardarropa el 80% del tiemp
 **R:** No necesitas fotografiar todo en un solo día. Sigue el **Plan Inicial de 5 Días** (10 prendas al día, pocos minutos diarios):
 - **Día 1**: Partes inferiores diarias (10 pares de jeans, pantalones, faldas o shorts)
 - **Día 2**: Partes superiores diarias (10 camisetas, blusas, camisas de botones o polos)
-- **Día 3**: Tejido de punto, hoodies y ropa exterior (10 suéteres, hoodies, blazers, chaquetas o abrigos)
+- **Día 3**: Tejido de punto, sudaderas con capucha y ropa exterior (10 suéteres, sudaderas con capucha, blazers, chaquetas o abrigos)
 - **Día 4**: Calzado (10 pares de tenis, botas, mocasines o tacones)
 - **Día 5**: Vestidos, conjuntos y accesorios (10 prendas de una pieza, vestimenta tradicional, bolsos, cinturones o bufandas)
 
@@ -59,7 +59,7 @@ Para el Día 5, tendrás **50 prendas base** en tu armario digital y muchísimas
 - Escaneo de foto de atuendo completo (por ejemplo, 5 prendas detectadas en una foto): **5 créditos** (1 por prenda)
 - Mensaje de chat al Estilista: **1 crédito**
 - Armado de Maleta: **1 crédito por prenda** agregada a tu lista de viaje
-- Explorar tu armario, filtrar, editar detalles y usar el Planificador de Atuendos: **0 créditos (siempre gratis)**
+- Explorar tu armario, filtrar, editar detalles y usar el Planificador: **0 créditos (siempre gratis)**
 
 ### P: ¿Cómo puedo obtener más espacio en el armario y créditos extra gratis?
 **R:** Comparte tu enlace personal de invitación en **Perfil** > **Invitar amigos**. Cada amigo que se registre mediante tu enlace te otorga **+10 espacios permanentes gratuitos en el armario** (ampliando tu armario Gratuito hasta **150 prendas**) además de créditos adicionales.
@@ -67,7 +67,7 @@ Para el Día 5, tendrás **50 prendas base** en tu armario digital y muchísimas
 ### P: ¿Qué pasa si me quedo sin créditos de foto o quiero estilismo diario ilimitado?
 **R:** Tienes dos opciones en la página **Precios**:
 - **Paquetes de créditos (nunca caducan)**: Compra **10 créditos ($3)**, **50 créditos ($12)** o **100 créditos ($20)**. Los créditos comprados nunca caducan, y **tener 15 o más créditos de foto habilita las fotos de armario con varias prendas en el plan Gratuito**. Cualquier saldo positivo de créditos de foto (> 0) también te permite usar **Editar foto** en prendas individuales.
-- **Mejorar a Wardrobe Manager ($10/mes o $100/año)**: Te da **espacio ilimitado en el armario**, **estilismo y escaneos diarios ilimitados**, **100 créditos de foto mensuales**, **fotos de armario con varias prendas**, **Importar armario**, alertas matutinas de atuendos, **Trend Scout** y venta en el **Mercado**.
+- **Mejorar a Wardrobe Manager ($10/mes o $100/año)**: Te da **espacio ilimitado en el armario**, **estilismo y escaneos diarios ilimitados**, **100 créditos de foto mensuales**, **fotos de armario con varias prendas**, **Importar armario**, alertas matutinas de atuendos, **Explorador de tendencias** y venta en el **Mercado**.
 
 ### P: ¿Qué ocurre si cambio de Manager o Professional de vuelta al plan Gratuito?
 **R:** Bajar al plan Gratuito elimina los espacios adicionales del armario, **conservando únicamente las últimas 100 prendas agregadas** en tu clóset y eliminando las prendas más antiguas. Antes de confirmar cualquier cambio a un plan inferior, DressApp te advierte claramente y solicita tu confirmación.
@@ -114,10 +114,10 @@ Por ejemplo: *"Arma un atuendo elegante-casual para una cena otoñal lluviosa us
 ### P: ¿Cómo funciona el Planificador de Maleta?
 **R:** Abre **Maleta**, ingresa tu destino, fechas de viaje y tipo de viaje (vacaciones, viaje de negocios, escapada de fin de semana). DressApp consulta el pronóstico del clima y arma una lista de equipaje combinable con tu armario para cada día de tu viaje.
 
-## 5. Planificador de Atuendos, Estadísticas del Armario, Asistente de Compras y Mercado
+## 5. Planificador, Estadísticas del Armario, Asistente de Compras y Mercado
 
 ### P: ¿Puedo armar atuendos por mi cuenta y programarlos en un calendario?
-**R:** Sí. En el **Planificador de Atuendos**, acomoda prendas en el lienzo, ajusta capas, previsualiza el look y prográmalo en tu **Calendario de Atuendos** para cualquier día próximo.
+**R:** Sí. En el **Planificador**, acomoda prendas en el lienzo, ajusta capas, previsualiza el look y prográmalo en tu **Calendario de Atuendos** para cualquier día próximo.
 
 ### P: ¿Qué puedo ver en Estadísticas del armario?
 **R:** **Estadísticas del armario** muestra el valor total de tu guardarropa, clasificaciones de **Costo por uso**, prendas más usadas y sin usar, distribución de colores y balance por temporada.

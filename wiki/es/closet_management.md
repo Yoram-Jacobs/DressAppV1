@@ -4,7 +4,7 @@ Tu página de **Armario** es el lugar donde exploras, buscas, filtras, agrupas y
 
 ## Descripción general
 
-La cuadrícula de **Armario** organiza tus prendas digitalizadas por capa y tipo de ropa: **Capa base** (camisas, camisetas), **Capa intermedia** (suéteres, hoodies, sudaderas, cárdigans, chalecos), **Capa exterior / Shell** (chaquetas, abrigos, blazers, impermeables), **Parte inferior**, **Calzado**, **Accesorio** y **Vestido**. Desde la misma pantalla puedes buscar usando palabras cotidianas, filtrar por estado en el Mercado, seleccionar varias piezas para hacer cambios por lotes, agrupar conjuntos combinados o abrir cualquier prenda para editar sus detalles y verla en 3D.
+La cuadrícula de **Armario** organiza tus prendas digitalizadas por capa y tipo de ropa: **Capa base** (camisas, camisetas), **Capa intermedia** (suéteres, sudaderas con capucha, sudaderas, cárdigans, chalecos), **Capa exterior / Shell** (chaquetas, abrigos, blazers, impermeables), **Parte inferior**, **Calzado**, **Accesorio** y **Vestido**. Desde la misma pantalla puedes buscar usando palabras cotidianas, filtrar por estado en el Mercado, seleccionar varias piezas para hacer cambios por lotes, agrupar conjuntos combinados o abrir cualquier prenda para editar sus detalles y verla en 3D.
 
 ## Requisitos previos
 
@@ -22,12 +22,12 @@ La cuadrícula de **Armario** organiza tus prendas digitalizadas por capa y tipo
 
 ## Resultados esperados
 
-Los filtros y las búsquedas reducen tu cuadrícula de inmediato, las acciones por lotes actualizan todas las prendas seleccionadas a la vez y los precios, temporadas o categorías de capa editados se reflejan directamente en **Estadísticas del armario**, el **Planificador de Atuendos** y las recomendaciones del **Estilista**.
+Los filtros y las búsquedas reducen tu cuadrícula de inmediato, las acciones por lotes actualizan todas las prendas seleccionadas a la vez y los precios, temporadas o categorías de capa editados se reflejan directamente en **Estadísticas del armario**, el **Planificador** y las recomendaciones del **Estilista**.
 
 ## Solución de problemas
 
 - **No puedo agregar ropa nueva**: Las cuentas del plan **Gratuito** admiten hasta 100 prendas (o hasta 150 invitando amigos, con +10 espacios gratis por cada amigo registrado). Elimina prendas antiguas o mejora a **Manager** ($10/mes o $100/año) o **Professional** ($15/mes o $150/año) para tener espacio ilimitado en el armario.
-- **Una prenda aparece en la fila incorrecta del Planificador de Atuendos**: Abre la página de detalles de la prenda y cambia su categoría (por ejemplo, de Capa base a Capa intermedia o Capa exterior / Shell) para que las reglas de capas la ubiquen correctamente.
+- **Una prenda aparece en la fila incorrecta del Planificador**: Abre la página de detalles de la prenda y cambia su categoría (por ejemplo, de Capa base a Capa intermedia o Capa exterior / Shell) para que las reglas de capas la ubiquen correctamente.
 - **La imagen recortada muestra un estado pendiente**: La eliminación del fondo y la generación de miniaturas se ejecutan en segundo plano justo después de subir la foto; espera unos segundos o actualiza la cuadrícula para ver el recorte terminado.
 
 ## Limitaciones

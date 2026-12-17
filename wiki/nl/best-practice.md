@@ -4,7 +4,7 @@ Eenvoudige gewoonten om je kleding scherp te fotograferen, je dagelijkse credits
 
 ## 1. Je gratis creditbudget begrijpen
 
-Elk DressApp-account werkt meteen zonder API-sleutels of technische installatie. In het Free-abonnement geeft DressApp je twee creditsaldo's:
+Elk DressApp-account werkt meteen zonder API-sleutels of technische installatie. In het Gratis-abonnement geeft DressApp je twee creditsaldo's:
 
 | Creditsaldo | Hoeveelheid & vernieuwing | Wat het dekt | Kosten per actie |
 | :--- | :--- | :--- | :--- |
@@ -15,13 +15,13 @@ Elk DressApp-account werkt meteen zonder API-sleutels of technische installatie.
 
 ## 2. Best practices voor kledingfotografie
 
-Wanneer je een foto uploadt, controleert DressApp of deze één kledingstuk, een volledige outfit aan een persoon of meerdere items in een kast of stapel toont (inbegrepen in de abonnementen **Manager** en **Professional**, en op **Free**-accounts met **15 of meer fotocredits**). Heldere, lichte foto's leveren meteen de eerste keer strakke uitsneden en nauwkeurige tags op.
+Wanneer je een foto uploadt, controleert DressApp of deze één kledingstuk, een volledige outfit aan een persoon of meerdere items in een kast of stapel toont (inbegrepen in de abonnementen **Manager** en **Professioneel**, en op **Gratis**-accounts met **15 of meer fotocredits**). Heldere, lichte foto's leveren meteen de eerste keer strakke uitsneden en nauwkeurige tags op.
 
-### Kledingkastfoto's met meerdere items (Manager- & Professional-abonnementen, of Free-accounts met 15+ fotocredits)
+### Kledingkastfoto's met meerdere items (Manager- & Professioneel-abonnementen, of Gratis-accounts met 15+ fotocredits)
 
 Met kledingkastfoto's met meerdere items voeg je kleding rechtstreeks uit je kast toe met minder opnames, waaronder kleding aan hangers of in een kast, een schoenenrek, een stapel shirts of opgevouwen kleding, of meerdere items bij elkaar gegroepeerd.
 
-> **Zo krijgen Free-accounts toegang tot kledingkastfoto's met meerdere items (15+ fotocredits):** Kledingkastfoto's met meerdere items kunnen tot 15 kledingstukken uit één opname verwerken en verbruiken 1 fotocredit per stuk. Omdat Free-accounts starten met **5 eenmalige bonus-fotocredits**, zou één foto van een rek halverwege zonder credits komen te zitten. Het kopen van een **creditpakket** op de pagina **Prijzen** schakelt kledingkastfoto's met meerdere items in zodra je saldo **15 of meer fotocredits** bereikt, of je kunt upgraden naar **Manager** of **Professional** (die 100 maandelijkse fotocredits bevatten). Met elk positief fotocreditsaldo (> 0) kun je **Foto bewerken** gebruiken op losse items.
+> **Zo krijgen Gratis-accounts toegang tot kledingkastfoto's met meerdere items (15+ fotocredits):** Kledingkastfoto's met meerdere items kunnen tot 15 kledingstukken uit één opname verwerken en verbruiken 1 fotocredit per stuk. Omdat Gratis-accounts starten met **5 eenmalige bonus-fotocredits**, zou één foto van een rek halverwege zonder credits komen te zitten. Het kopen van een **creditpakket** op de pagina **Prijzen** schakelt kledingkastfoto's met meerdere items in zodra je saldo **15 of meer fotocredits** bereikt, of je kunt upgraden naar **Manager** of **Professioneel** (die 100 maandelijkse fotocredits bevatten). Met elk positief fotocreditsaldo (> 0) kun je **Foto bewerken** gebruiken op losse items.
 
 Vijf beperkingen om rekening mee te houden bij kledingkastfoto's met meerdere items:
 1. **Effen kleuren en eenvoudige patronen werken het best**: Werkt goed voor effen kleuren of eenvoudige ruiten en strepen; fotografeer gedetailleerde prints afzonderlijk.
@@ -30,7 +30,7 @@ Vijf beperkingen om rekening mee te houden bij kledingkastfoto's met meerdere it
 4. **Geschatte gegevens**: Gedeeltelijk verborgen stukken kunnen geschatte kleuren of patronen krijgen, controleer dus altijd de itemkaart voordat je opslaat.
 5. **Verbruikt fotocredits**: Elk hersteld stuk verbruikt 1 fotocredit.
 
-> **Opmerking over downgraden:** Als je downgradet van Manager of Professional terug naar het Free-abonnement, worden extra kastplekken verwijderd, **waardoor alleen de laatst toegevoegde 100 items behouden blijven**. DressApp waarschuwt je eerst en vraagt om bevestiging voordat oudere items worden verwijderd.
+> **Opmerking over terugschakelen:** Als je terugschakelt van Manager of Professioneel naar het Gratis-abonnement, worden extra kastplekken verwijderd, **waardoor alleen de laatst toegevoegde 100 items behouden blijven**. DressApp waarschuwt je eerst en vraagt om bevestiging voordat oudere items worden verwijderd.
 
 ### De 4 gouden regels voor platte kledingfoto's (flat-lay)
 
@@ -78,12 +78,12 @@ Wanneer je Stylist een outfit of paklijst samenstelt, leest hij de opgeslagen ta
 1. **Categorie & subcategorie** (Bovenstukken, Onderstukken, Buitenkleding, Volledig lichaam/Jurken, Schoenen, Accessoires, Traditionele kleding): Als een blazer is opgeslagen als een gewoon overhemd in plaats van Buitenkleding, of een hoodie als een T-shirt met korte mouwen, kan je Stylist deze verkeerd in laagjes combineren.
 2. **Kleuren** (Primaire & secundaire kleuren): Warm kunstlicht binnenshuis kan ervoor zorgen dat donkerblauw zwart lijkt of crème wit.
 3. **Materiaal / stof** (Katoen, Linnen, Wol, Denim, Leer, Zijde enz.): Helpt om ademende stoffen te kiezen bij hitte en warme lagen bij kou.
-4. **Dresscode / stijl** (Casual, Smart-Casual, Zakelijk, Formeel, Sportief, Feestelijk/Traditioneel): Houdt sportkleding of strandshorts buiten formele of kantoorsuggesties.
+4. **Dresscode / stijl** (Alledaags, Slim-casual, Zakelijk, Formeel, Sportief, Feestelijk/Traditioneel): Houdt sportkleding of strandshorts buiten formele of kantoorsuggesties.
 5. **Seizoen & patroon** (Lente, Zomer, Herfst, Winter; Effen, Gestreept, Geruit, Bloemen): Voorkomt botsende patronen en houdt dikke winterjassen buiten zomeroutfits.
 
 ## 5. Stylist-tips: Zo vraag je om betere outfits
 
-Elk bericht aan de Stylist op het Free-abonnement gebruikt **1 dagelijkse credit**. Door vooraf wat context te geven, krijg je in één keer een beter antwoord.
+Elk bericht aan de Stylist op het Gratis-abonnement gebruikt **1 dagelijkse credit**. Door vooraf wat context te geven, krijg je in één keer een beter antwoord.
 
 ### Hoe je Stylist je bericht leest
 

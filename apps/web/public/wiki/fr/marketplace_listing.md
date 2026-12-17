@@ -1,10 +1,10 @@
-# Marketplace et revente circulaire
+# Marché et revente circulaire
 
 Achetez, vendez, louez, échangez ou donnez des vêtements de seconde main au sein de la communauté DressApp.
 
 ## Vue d'ensemble
 
-Publiez des articles inutilisés de votre dressing en **Vente**, **Location**, **Échange** ou **Don** avec un aperçu automatique des frais et le paiement via PayPal. Les acheteurs peuvent également prévisualiser sur leur propre avatar le rendu de n'importe quel article de la Marketplace aux côtés de leurs vêtements existants avant d'acheter ou d'échanger.
+Publiez des articles inutilisés de votre dressing en **Vente**, **Location**, **Échange** ou **Don** avec un aperçu automatique des frais et le paiement via PayPal. Les acheteurs peuvent également prévisualiser sur leur propre avatar le rendu de n'importe quel article du Marché aux côtés de leurs vêtements existants avant d'acheter ou d'échanger.
 
 ## Prérequis
 
@@ -21,7 +21,7 @@ Publiez des articles inutilisés de votre dressing en **Vente**, **Location**, *
 
 ## Résultats attendus
 
-Les annonces publiées apparaissent dans le fil public de la Marketplace avec prise en charge de l'essayage virtuel et du paiement PayPal pour les ventes et les locations.
+Les annonces publiées apparaissent dans le fil public du Marché avec prise en charge de l'essayage virtuel et du paiement PayPal pour les ventes et les locations.
 
 ## Dépannage
 

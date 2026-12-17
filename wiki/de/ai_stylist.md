@@ -4,12 +4,12 @@ Ihr **Stylist** beantwortet Outfit-Fragen per Sprache oder Text anhand der Kleid
 
 ## Überblick
 
-Der Arbeitsbereich **Stylist** funktioniert in den Tarifen **Free**, **Manager** (10 $/Monat oder 100 $/Jahr) und **Professional** (15 $/Monat oder 150 $/Jahr) in allen 13 unterstützten Sprachen ohne weitere Einrichtung. Neben dem Chatverlauf bietet Ihnen die Seite **Stylist** schnellen Zugriff auf frühere Gesprächssitzungen, Kleidungsanhänge, Sprachausgabe, den Tab **Outfit-Planer** (im Web) sowie Vorschauen in der **3D-Anprobe**.
+Der Arbeitsbereich **Stylist** funktioniert in den Tarifen **Kostenlos**, **Manager** (10 $/Monat oder 100 $/Jahr) und **Professional** (15 $/Monat oder 150 $/Jahr) in allen 13 unterstützten Sprachen ohne weitere Einrichtung. Neben dem Chatverlauf bietet Ihnen die Seite **Stylist** schnellen Zugriff auf frühere Gesprächssitzungen, Kleidungsanhänge, Sprachausgabe, den Tab **Outfit-Planer** (im Web) sowie Vorschauen in der **3D-Anprobe**.
 
 ## Voraussetzungen
 
 - Ein angemeldetes DressApp-Konto mit gespeicherter Kleidung in Ihrer Garderobe (mindestens ein Ober- und ein Unterteil oder ein Kleid sowie Schuhe).
-- Verfügbare Credits: Free-Konten erhalten 10 tägliche Credits (über 30 Tage auf bis zu 300 ansparbar) und verbrauchen 1 Credit pro Stylist-Anfrage; Manager- und Professional-Konten bieten unbegrenztes tägliches Styling.
+- Verfügbare Credits: Kostenlos-Konten erhalten 10 tägliche Credits (über 30 Tage auf bis zu 300 ansparbar) und verbrauchen 1 Credit pro Stylist-Anfrage; Manager- und Professional-Konten bieten unbegrenztes tägliches Styling.
 - Optional: Mikrofonzugriff für Spracheingabe, Standortzugriff für lokales Wetter und ein unter **Profil** verknüpfter **Google Kalender** für terminbezogene Looks.
 
 ## Schritt-für-Schritt-Anleitung
@@ -28,7 +28,7 @@ Die Spracheingabe wird beim Sprechen direkt auf dem Bildschirm transkribiert, de
 ## Fehlerbehebung
 
 - **Das Mikrofon nimmt Ihre Stimme nicht auf**: Erlauben Sie den Mikrofonzugriff für DressApp in Ihren Browser- oder Geräteeinstellungen, laden Sie die Seite neu und verwenden Sie Chrome, Safari oder Edge für die Spracherkennung.
-- **Keine Credits mehr im Free-Tarif**: Jede Anfrage an den Stylisten im Free-Tarif verbraucht 1 täglichen Credit. Warten Sie auf Ihre nächste tägliche Gutschrift von +10 Credits (ansparbar bis zu 300 über 30 Tage) oder führen Sie ein Upgrade auf **Manager** oder **Professional** für unbegrenztes Styling durch.
+- **Keine Credits mehr im Kostenlos-Tarif**: Jede Anfrage an den Stylisten im Kostenlos-Tarif verbraucht 1 täglichen Credit. Warten Sie auf Ihre nächste tägliche Gutschrift von +10 Credits (ansparbar bis zu 300 über 30 Tage) oder führen Sie ein Upgrade auf **Manager** oder **Professional** für unbegrenztes Styling durch.
 - **Outfits ignorieren Wetter, Kleidungsstil-Vorgaben oder Termine**: Öffnen Sie **Profil** und prüfen Sie, ob Ihr Kleidungsstil-Grad (Modesty), zu vermeidende Artikel, Ihr Heimatstandort und die Verknüpfung mit **Google Kalender** gespeichert sind.
 
 ## Einschränkungen

@@ -4,7 +4,7 @@ Analise seu patrimônio em roupas, a eficiência dos seus gastos e as estatísti
 
 ## Visão Geral
 
-O painel de **Estatísticas do Guarda-Roupa** (`Wardrobe Insights`) exibe o valor financeiro total do seu armário, o percentual de uso do guarda-roupa, a distribuição de cores e os rankings de custo por uso com gráficos e tabelas claros.
+O painel de **Estatísticas do guarda-roupa** exibe o valor financeiro total do seu armário, o percentual de uso do guarda-roupa, a distribuição de cores e os rankings de custo por uso com gráficos e tabelas claros.
 
 ## Pré-requisitos
 

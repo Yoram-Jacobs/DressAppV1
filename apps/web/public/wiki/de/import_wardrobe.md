@@ -15,7 +15,7 @@ Beide Wege entfernen Hintergründe, füllen Artikelattribute aus und überspring
 
 - Ein angemeldetes DressApp-Konto.
 - Für den **Garderoben-Migrations-Hub** (App-Browser sowie Stapel-Migration per Screenshot/Video): ein aktives **Manager**- oder **Professional**-Abonnement.
-- Für den Import von Belegen, URLs oder QR-Codes unter **Teil hinzufügen**: verfügbare Credits (Free enthält 10 tägliche Credits, ansparbar bis zu 300 über 30 Tage; Manager und Professional bieten unbegrenzte tägliche Nutzung) sowie freie Kleiderschrank-Plätze (Free ist auf 100 Teile begrenzt bzw. 150 mit Einladungen).
+- Für den Import von Belegen, URLs oder QR-Codes unter **Teil hinzufügen**: verfügbare Credits (Tarif Kostenlos enthält 10 tägliche Credits, ansparbar bis zu 300 über 30 Tage; Manager und Professional bieten unbegrenzte tägliche Nutzung) sowie freie Kleiderschrank-Plätze (Tarif Kostenlos ist auf 100 Teile begrenzt bzw. 150 mit Einladungen).
 
 ## Schritt-für-Schritt-Anleitung
 

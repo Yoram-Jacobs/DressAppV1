@@ -23,16 +23,16 @@ Todo el escaneo de fotos, el estilismo, la planificación de maletas y las herra
 
 ## Resultados esperados
 
-Justo después de iniciar sesión, puedes digitalizar ropa, hablar o escribirle a tu Estilista, combinar capas en el **Planificador de Atuendos**, previsualizar looks en el **Probador 3D** y generar listas de viaje en **Maleta**.
+Justo después de iniciar sesión, puedes digitalizar ropa, hablar o escribirle a tu Estilista, combinar capas en el **Planificador**, previsualizar looks en el **Probador 3D** y generar listas de viaje en **Maleta**.
 
 ## Solución de problemas
 
 - **La entrada por micrófono no funciona**: Verifica que los permisos de Cámara y Micrófono estén permitidos para DressApp en la configuración de tu navegador o teléfono y luego actualiza la página. El dictado por voz funciona mejor en Chrome, Safari y Edge.
 - **No aparece el clima local**: Otorga permiso de Ubicación o guarda tu ciudad en **Perfil** > **Identidad** > **Datos personales y de contacto**.
-- **Las alertas push no aparecen**: Activa las notificaciones del navegador o del sistema operativo para DressApp y confirma tu configuración en **Perfil** > **Más** > **Programador y Push**.
+- **Las alertas push no aparecen**: Activa las notificaciones del navegador o del sistema operativo para DressApp y confirma tu configuración en **Perfil** > **Más** > **Planificador y recordatorios push**.
 
 ## Limitaciones
 
 - El uso sin conexión no es compatible con el análisis de prendas, los chats con el Estilista, las consultas del clima ni las acciones del Mercado.
 - En el plan **Gratuito**, las fotos de armario con varias prendas requieren tener 15 o más créditos de foto (o mejorar a Manager o Professional).
-- **Trend Scout** y el **Centro de Migración de Armario** entre apps requieren una suscripción **Manager** ($10/mes o $100/año) o **Professional** ($15/mes o $150/año).
+- **Explorador de tendencias** y el **Centro de Migración de Armario** entre apps requieren una suscripción **Manager** ($10/mes o $100/año) o **Professional** ($15/mes o $150/año).

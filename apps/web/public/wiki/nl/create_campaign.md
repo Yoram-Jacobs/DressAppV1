@@ -8,8 +8,8 @@ Promoot je stylingdiensten, aanbiedingen voor kleding verstellen of boetiekactie
 
 ## Vereisten
 
-- Een geverifieerd Fashion Expert-profiel.
-- Een actief abonnement op het **Professional**-abonnement.
+- Een geverifieerd mode-expertprofiel.
+- Een actief **Professioneel**-abonnement.
 - Een gekoppeld PayPal-account (open **Profiel** > **Betalingsinstellingen** en sla je PayPal-e-mailadres op).
 - Budget voor het vaste campagnetarief van **$1,00 USD per dag**, dat bij indiening in rekening wordt gebracht.
 
@@ -24,7 +24,7 @@ Open de pagina **Experts**, schakel naar het tabblad **Campagnes** en klik op **
 1. **Basisinformatie**: Vul je campagnetitel (bijvoorbeeld `"25% korting op bruidskleding verstellen"`), bedrijfsnaam, categorie (Kleermaker, Boetiek of Stylist), een korte samenvatting en de URL van een omslagfoto in.
 2. **Promotiegegevens**: Stel een optioneel kortingspercentage, een kortingscode (zoals `"SPRING25"`), een startdatum en een einddatum in, en schakel **Tijdelijke aanbieding** in voor flash-acties.
 3. **Locatie**: Vul je land en stad in en stel vervolgens je **Bereikradius** (5 km tot 100 km) in om te bepalen hoe ver rondom je bedrijf shoppers de aanbieding zien.
-4. **Doelgroep**: Selecteer doelgroeptags (Dames, Heren, Kinderen, Casual, Luxe of Duurzame mode) en een leeftijdsgroep.
+4. **Doelgroep**: Selecteer doelgroeptags (Dames, Heren, Kinderen, Alledaags, Luxe of Duurzame mode) en een leeftijdsgroep.
 5. **Meldingen**: Kies of je geschikte gebruikers in de buurt wilt waarschuwen met pushmeldingen, e-mailmeldingen of beide, direct na goedkeuring of op de startdatum.
 6. **Controleren & prijs**: Controleer je gegevens en bekijk de berekende kosten ($1,00 USD per dag tussen je start- en einddatum).
 
@@ -49,6 +49,6 @@ Open de pagina **Experts**, schakel naar het tabblad **Campagnes** en klik op **
 
 ## Beperkingen
 
-- Het maken van campagnes is alleen beschikbaar voor goedgekeurde Fashion Experts op het **Professional**-abonnement, met een maximum van **3 actieve campagnes** tegelijk.
+- Het maken van campagnes is alleen beschikbaar voor goedgekeurde mode-experts op het **Professioneel**-abonnement, met een maximum van **3 actieve campagnes** tegelijk.
 - Alle campagnes vereisen goedkeuring door een beheerder voordat ze live gaan, en afgewezen of onbetaalde concepten verschijnen niet in de openbare feed.
 - Elke campagne kost **$1,00 USD per dag** met een minimum van 1 dag.

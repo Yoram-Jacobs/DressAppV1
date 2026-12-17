@@ -20,7 +20,7 @@ Chaque compte DressApp fonctionne immédiatement sans aucune clé API externe re
    - Tout solde positif de crédits photo (> 0) vous permet d'utiliser **Retoucher la photo** sur des articles individuels, et détenir **15 crédits photo ou plus** active les photos de dressing multi-articles sur le forfait Gratuit.
 
 3. **Forfait Manager (10 $/mois ou 100 $/an)** :
-   - Inclut un espace de dressing illimité, un stylisme et des analyses de vêtements illimités chaque jour, **100 crédits photo mensuels**, les photos de dressing multi-articles, les alertes tenue du matin, la synchronisation avec l'agenda, la vente et la location sur la Marketplace, l'importation de garde-robe et l'accès complet à **Trend Scout**.
+   - Inclut un espace de dressing illimité, un stylisme et des analyses de vêtements illimités chaque jour, **100 crédits photo mensuels**, les photos de dressing multi-articles, les alertes tenue du matin, la synchronisation avec l'agenda, la vente et la location sur le Marché, l'importation de garde-robe et l'accès complet à **Éclaireur de tendances**.
 
 4. **Forfait Professional (15 $/mois ou 150 $/an)** :
    - Conçu pour les stylistes, tailleurs et créateurs.

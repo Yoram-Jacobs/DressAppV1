@@ -15,7 +15,7 @@ Navegue pelo **Diretório de Especialistas** para encontrar e contatar especiali
 
 1. **Navegue pelo Diretório**: Abra a aba **Especialistas** e pesquise ou filtre por especialidade, idioma, cidade ou país.
 2. **Contate um Estilista**: Veja os portfólios dos especialistas e use os links diretos de e-mail, telefone, site ou agendamento para marcar uma consultoria.
-3. **Cadastre seus Serviços (Especialistas)**: Abra o **Perfil**, ative **Fashion Pro**, preencha o nome do negócio, especialidade, biografia e links de contato e toque em **Salvar**.
+3. **Cadastre seus Serviços (Especialistas)**: Abra o **Perfil**, ative **Profissional de moda**, preencha o nome do negócio, especialidade, biografia e links de contato e toque em **Salvar**.
 4. **Melhore a Descoberta Local**: Mantenha sua cidade, país e localização do navegador atualizados para que compradores próximos vejam seu perfil primeiro.
 
 ## Resultados Esperados

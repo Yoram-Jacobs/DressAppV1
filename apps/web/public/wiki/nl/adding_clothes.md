@@ -10,8 +10,8 @@ Je kunt kleding toevoegen door foto's te maken met je camera, opgeslagen foto's 
 
 - Een DressApp-account (werkt meteen na inloggen zonder externe API-sleutels).
 - Een apparaatcamera of opgeslagen foto's van je kleding.
-- Beschikbare kastruimte (Free-accounts bevatten 100 itemplekken, uit te breiden tot 150 via vrienduitnodigingen; Manager- en Professional-abonnementen bieden onbeperkte ruimte).
-- Beschikbare credits: Free-accounts ontvangen 10 dagelijkse credits (op te sparen tot 300 in 30 dagen) voor scans van losse items en gedragen outfits. Kledingkastfoto's met meerdere items vereisen het abonnement **Manager** of **Professional**, of **15 of meer fotocredits** op een Free-account.
+- Beschikbare kastruimte (Gratis-accounts bevatten 100 itemplekken, uit te breiden tot 150 via vrienduitnodigingen; Manager- en Professioneel-abonnementen bieden onbeperkte ruimte).
+- Beschikbare credits: Gratis-accounts ontvangen 10 dagelijkse credits (op te sparen tot 300 in 30 dagen) voor scans van losse items en gedragen outfits. Kledingkastfoto's met meerdere items vereisen het abonnement **Manager** of **Professioneel**, of **15 of meer fotocredits** op een Gratis-account.
 
 ## Stapsgewijze instructies
 
@@ -22,20 +22,20 @@ Je kunt kleding toevoegen door foto's te maken met je camera, opgeslagen foto's 
    - Tik op **Foto maken** om je camera te gebruiken, of op **Foto's uploaden** om een of meer afbeeldingen van je apparaat te kiezen.
    - DressApp verwerkt automatisch drie soorten foto's:
      - **Eén kledingstuk** plat neergelegd op een bed, tafel of hanger.
-     - **Een volledige outfit gedragen door een persoon**, die DressApp opsplitst in afzonderlijke kaarten voor elke laag (**Basislaag**, **Tussenlaag**, **Buitenlaag / Shell**), onderstuk, schoenen en accessoires.
-     - **Kledingkastfoto's met meerdere items** (beschikbaar in de abonnementen Manager en Professional, of op Free-accounts met **15 of meer fotocredits**): fotografeer kleding rechtstreeks in je kast om meerdere stukken toe te voegen met minder opnames, zoals kleding aan hangers, een schoenenrek, een stapel opgevouwen shirts of items bij elkaar.
+     - **Een volledige outfit gedragen door een persoon**, die DressApp opsplitst in afzonderlijke kaarten voor elke laag (**Basislaag**, **Tussenlaag**, **Buitenlaag**), onderstuk, schoenen en accessoires.
+     - **Kledingkastfoto's met meerdere items** (beschikbaar in de abonnementen Manager en Professioneel, of op Gratis-accounts met **15 of meer fotocredits**): fotografeer kleding rechtstreeks in je kast om meerdere stukken toe te voegen met minder opnames, zoals kleding aan hangers, een schoenenrek, een stapel opgevouwen shirts of items bij elkaar.
 
-3. **Kledingkastfoto's met meerdere items gebruiken op het Free-abonnement**:
+3. **Kledingkastfoto's met meerdere items gebruiken op het Gratis-abonnement**:
    - Kledingkastfoto's met meerdere items kunnen tot 15 stukken uit één opname verwerken en verbruiken 1 fotocredit per hersteld item.
-   - Free-accounts starten met 5 eenmalige bonus-fotocredits om fotoretouches en nieuwe opnames van losse items uit te proberen. Omdat één kastfoto tot 15 kledingstukken kan bevatten, zouden 5 credits halverwege opraken.
-   - Free-gebruikers met elk positief fotocreditsaldo (> 0) kunnen altijd **Foto bewerken** gebruiken op losse items.
-   - Koop een creditpakket (10, 50 of 100 niet-verlopende credits) op de pagina **Prijzen** om kledingkastfoto's met meerdere items in te schakelen zodra je **15 of meer fotocredits** hebt, of upgrade naar **Manager** of **Professional** (die 100 maandelijkse fotocredits bevatten).
-   - Als een Free-account met minder dan 15 fotocredits een kledingkastfoto met meerdere items uploadt, vraagt DressApp je om de afbeelding over te slaan, een creditpakket te kopen of je abonnement te upgraden.
+   - Gratis-accounts starten met 5 eenmalige bonus-fotocredits om fotoretouches en nieuwe opnames van losse items uit te proberen. Omdat één kastfoto tot 15 kledingstukken kan bevatten, zouden 5 credits halverwege opraken.
+   - Gratis-gebruikers met elk positief fotocreditsaldo (> 0) kunnen altijd **Foto bewerken** gebruiken op losse items.
+   - Koop een creditpakket (10, 50 of 100 niet-verlopende credits) op de pagina **Prijzen** om kledingkastfoto's met meerdere items in te schakelen zodra je **15 of meer fotocredits** hebt, of upgrade naar **Manager** of **Professioneel** (die 100 maandelijkse fotocredits bevatten).
+   - Als een Gratis-account met minder dan 15 fotocredits een kledingkastfoto met meerdere items uploadt, vraagt DressApp je om de afbeelding over te slaan, een creditpakket te kopen of je abonnement te upgraden.
 
 4. **Automatische achtergrondverwijdering & taggen**:
    - DressApp schoont de achtergrond rond elk stuk op en vult **Categorie**, **Subcategorie** (waarbij sweaters en hoodies worden onderscheiden van T-shirts), **Kleuren**, **Patroon**, **Materiaal**, **Seizoen** en **Gelegenheid** in.
    - De app herkent meer dan 60 **traditionele & culturele** kledingstukken van over de hele wereld.
-   - Bovenstukken en buitenkleding worden ingedeeld bij **Basislaag** (overhemden, T-shirts), **Tussenlaag** (truien, hoodies, sweaters, vesten, gilets) en **Buitenlaag / Shell** (jassen, mantels, blazers, regenjassen).
+   - Bovenstukken en buitenkleding worden ingedeeld bij **Basislaag** (overhemden, T-shirts), **Tussenlaag** (truien, hoodies, sweaters, vesten, gilets) en **Buitenlaag** (jassen, mantels, blazers, regenjassen).
 
 5. **Controleren & opslaan**:
    - Controleer de herkende tags, pas aan wat niet helemaal klopt en tik op **Opslaan** om de items aan je kast toe te voegen.
@@ -48,8 +48,8 @@ Je kunt kleding toevoegen door foto's te maken met je camera, opgeslagen foto's 
 
 ## Problemen oplossen
 
-- **Melding dat de kast vol is**: Free-accounts starten met 100 itemplekken (tot 150 met vrienduitnodigingen). Deel je uitnodigingslink vanuit **Profiel** voor +10 gratis plekken per vriend, of upgrade naar **Manager** of **Professional**.
-- **Kledingkastfoto met meerdere items geblokkeerd op Free**: Zorg dat je saldo aan fotocredits ten minste 15 bedraagt (via een creditpakket op **Prijzen**), sla de groepsfoto over en fotografeer items apart, of upgrade naar **Manager** of **Professional**.
+- **Melding dat de kast vol is**: Gratis-accounts starten met 100 itemplekken (tot 150 met vrienduitnodigingen). Deel je uitnodigingslink vanuit **Profiel** voor +10 gratis plekken per vriend, of upgrade naar **Manager** of **Professioneel**.
+- **Kledingkastfoto met meerdere items geblokkeerd op Gratis**: Zorg dat je saldo aan fotocredits ten minste 15 bedraagt (via een creditpakket op **Prijzen**), sla de groepsfoto over en fotografeer items apart, of upgrade naar **Manager** of **Professioneel**.
 - **Groepsupload voelt traag aan**: Uploads van meerdere items of foto's worden op de achtergrond verwerkt, zodat je rustig verder kunt bladeren in je kast terwijl DressApp ze scant.
 
 ## Beperkingen

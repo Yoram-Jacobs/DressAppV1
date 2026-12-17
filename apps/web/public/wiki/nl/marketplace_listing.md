@@ -1,15 +1,15 @@
-# Marketplace & circulair doorverkopen
+# Marktplaats & circulair doorverkopen
 
 Koop, verkoop, verhuur, ruil of doneer tweedehands kleding binnen de DressApp-community.
 
 ## Overzicht
 
-Bied ongebruikte items uit je kast aan voor **Verkoop**, **Verhuur**, **Ruil** of **Donatie** met automatische kostenvoorbeelden en PayPal-betaling. Shoppers kunnen voor het kopen of ruilen ook op hun eigen avatar bekijken hoe elk Marketplace-item staat naast hun bestaande kleding.
+Bied ongebruikte items uit je kast aan voor **Verkoop**, **Verhuur**, **Ruil** of **Donatie** met automatische kostenvoorbeelden en PayPal-betaling. Shoppers kunnen voor het kopen of ruilen ook op hun eigen avatar bekijken hoe elk Marktplaats-item staat naast hun bestaande kleding.
 
 ## Vereisten
 
 - Een geregistreerd DressApp-account met een geverifieerd e-mailadres.
-- Het abonnement **Manager** of **Professional** voor advertenties voor **Verkoop** of **Verhuur** (Free-accounts kunnen items aanbieden voor **Ruil** of **Donatie**).
+- Het abonnement **Manager** of **Professioneel** voor advertenties voor **Verkoop** of **Verhuur** (Gratis-accounts kunnen items aanbieden voor **Ruil** of **Donatie**).
 - Een PayPal-e-mailadres opgeslagen onder **Profiel** > **Betalingsinstellingen** om uitbetalingen als verkoper te ontvangen.
 
 ## Stapsgewijze instructies
@@ -21,14 +21,14 @@ Bied ongebruikte items uit je kast aan voor **Verkoop**, **Verhuur**, **Ruil** o
 
 ## Verwachte resultaten
 
-Gepubliceerde advertenties verschijnen in de openbare Marketplace-feed met ondersteuning voor virtueel passen en PayPal-betaling voor verkoop en verhuur.
+Gepubliceerde advertenties verschijnen in de openbare Marktplaats-feed met ondersteuning voor virtueel passen en PayPal-betaling voor verkoop en verhuur.
 
 ## Problemen oplossen
 
-- **Kan geen item te koop of te huur aanbieden**: Free-accounts ondersteunen alleen advertenties voor **Ruil** en **Donatie**; upgrade naar **Manager** of **Professional** om items te verkopen of te verhuren.
+- **Kan geen item te koop of te huur aanbieden**: Gratis-accounts ondersteunen alleen advertenties voor **Ruil** en **Donatie**; upgrade naar **Manager** of **Professioneel** om items te verkopen of te verhuren.
 - **Waarschuwing voor uitbetalingsinstellingen**: Controleer of je PayPal-e-mailadres voor ontvangst nauwkeurig is opgeslagen onder **Profiel** > **Betalingsinstellingen**.
 
 ## Beperkingen
 
 - Fysieke verzending, track & trace en persoonlijke overdracht worden rechtstreeks tussen koper en verkoper geregeld.
-- Verkopen en verhuren vereisen een actief **Manager**- of **Professional**-abonnement.
+- Verkopen en verhuren vereisen een actief **Manager**- of **Professioneel**-abonnement.

@@ -9,7 +9,7 @@ Richten Sie geplante tägliche Outfit-Vorschläge ein – abgestimmt auf Ihre mo
 ## Voraussetzungen
 
 - Gespeicherte Kleidung in Ihrer DressApp-Garderobe.
-- Verfügbare Credits: Jeder generierte Tagesvorschlag verbraucht im Free-Tarif 1 Credit (aus Ihren 10 täglichen Credits, ansparbar bis zu 300 über 30 Tage). Die Tarife **Manager** und **Professional** enthalten unbegrenzte tägliche Vorschläge.
+- Verfügbare Credits: Jeder generierte Tagesvorschlag verbraucht im Kostenlos-Tarif 1 Credit (aus Ihren 10 täglichen Credits, ansparbar bis zu 300 über 30 Tage). Die Tarife **Manager** und **Professional** enthalten unbegrenzte tägliche Vorschläge.
 - Für DressApp aktivierte Browser- oder mobile Push-Benachrichtigungen.
 - Aktivierter Standortzugriff oder eine im **Profil** gespeicherte Heimatadresse, damit DressApp Ihre lokale Wettervorhersage abrufen kann.
 - Optional: unter **Profil** > **Abonnement** verknüpfter **Google Kalender** für kalenderbasierte Outfit-Abstimmung.
@@ -31,11 +31,11 @@ Zur gewählten Uhrzeit sendet DressApp eine Push-Benachrichtigung mit einem komp
 ## Fehlerbehebung
 
 - **Test-Benachrichtigung oder morgendliche Erinnerung kommt nicht an**: Stellen Sie sicher, dass **Push-Benachrichtigungen** aktiviert ist, Browser- oder Systembenachrichtigungen für DressApp erlaubt sind und bei Aufforderung unter **Kontakt** eine Telefonnummer gespeichert wurde. Tippen Sie nach Änderungen auf **Test-Benachrichtigung senden**.
-- **Morgendliche Erinnerungen bleiben im Free-Tarif aus**: Jeder generierte Vorschlag verbraucht 1 täglichen Credit. Prüfen Sie Ihren Kontostand unter **Profil** > **Abonnement** > **Tägliche Credits**.
+- **Morgendliche Erinnerungen bleiben im Kostenlos-Tarif aus**: Jeder generierte Vorschlag verbraucht 1 täglichen Credit. Prüfen Sie Ihren Kontostand unter **Profil** > **Abonnement** > **Tägliche Credits**.
 - **Kalendertermine werden ignoriert**: Verbinden Sie **Google Kalender** unter **Profil** > **Abonnement** erneut und vergewissern Sie sich, dass die Termine in Ihrem Hauptkalender stehen.
 
 ## Einschränkungen
 
-- Im Free-Tarif wird eine morgendliche Erinnerung übersprungen, wenn Ihr Guthaben an täglichen Credits bei null liegt.
+- Im Kostenlos-Tarif wird eine morgendliche Erinnerung übersprungen, wenn Ihr Guthaben an täglichen Credits bei null liegt.
 - Web-Push-Benachrichtigungen hängen von der Unterstützung durch Browser und Betriebssystem ab; manche Geräte pausieren die Browser-Push-Zustellung bei aktivem Energiesparmodus oder Benachrichtigungssperre.
 - Eng gefasste **Tags**-Filter oder strenge Regeln in der **Beschreibung** verkleinern den Pool geeigneter Kleidungsstücke und können zu wiederholten Outfits führen, wenn nur wenige Stücke passen.

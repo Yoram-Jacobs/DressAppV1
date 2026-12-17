@@ -20,7 +20,7 @@ Les **Alertes tenue du matin** (accessibles dans **Profil** > **Plus** > **Plani
 2. Activez **Activer les suggestions du planificateur**.
 3. Choisissez votre **Fréquence** (`Tous les jours`, `Un jour sur deux`, `Deux fois par semaine` ou `Un jour de la semaine` en sélectionnant le jour) et définissez votre **Heure de notification**.
 4. Activez **Adapter à la profession** si vous souhaitez que les recommandations tiennent compte de la profession enregistrée dans votre profil, puis choisissez **Style / S'habiller pour** (`Décontracté`, `Chic décontracté`, `Formel`, `Sport`, `Étiquettes` ou `Personnalisé`).
-5. Facultatif : saisissez des préférences précises dans **Description** (par exemple `"Toujours utiliser des t-shirts à manches courtes"`), ou choisissez des **Étiquettes** (`Tags`) de votre dressing pour que les looks du jour soient composés uniquement à partir des pièces étiquetées.
+5. Facultatif : saisissez des préférences précises dans **Description** (par exemple `"Toujours utiliser des t-shirts à manches courtes"`), ou choisissez des **Étiquettes** de votre dressing pour que les looks du jour soient composés uniquement à partir des pièces étiquetées.
 6. Activez **Alertes push**, acceptez la demande d'autorisation de notifications du navigateur ou de l'appareil, puis appuyez sur **Envoyer une alerte test** pour vérifier que les alertes arrivent bien dans votre centre de notifications.
 7. Facultatif : ouvrez **Profil** > **Abonnement** et connectez **Google Agenda** pour que votre tenue du jour reflète vos événements planifiés. Les modifications sont enregistrées automatiquement.
 

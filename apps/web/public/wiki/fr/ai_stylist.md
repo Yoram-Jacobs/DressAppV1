@@ -4,7 +4,7 @@ Votre **Styliste** répond à vos questions vestimentaires à la voix ou par éc
 
 ## Vue d'ensemble
 
-L'espace **Styliste** fonctionne avec les forfaits **Gratuit**, **Manager** (10 $/mois ou 100 $/an) et **Professional** (15 $/mois ou 150 $/an) dans les 13 langues prises en charge, sans aucune configuration. En plus du fil de discussion, la page **Styliste** vous donne un accès rapide à vos sessions précédentes, aux pièces jointes de vêtements, à la lecture audio des réponses, à l'onglet **Planificateur de tenues** (sur le Web) et aux aperçus **Essayage 3D**.
+L'espace **Styliste** fonctionne avec les forfaits **Gratuit**, **Manager** (10 $/mois ou 100 $/an) et **Professional** (15 $/mois ou 150 $/an) dans les 13 langues prises en charge, sans aucune configuration. En plus du fil de discussion, la page **Styliste** vous donne un accès rapide à vos sessions précédentes, aux pièces jointes de vêtements, à la lecture audio des réponses, à l'onglet **Planificateur** (sur le Web) et aux aperçus **Essayage 3D**.
 
 ## Prérequis
 
@@ -18,7 +18,7 @@ L'espace **Styliste** fonctionne avec les forfaits **Gratuit**, **Manager** (10 
 2. Appuyez sur le bouton **Microphone** pour poser votre question à voix haute, ou saisissez directement votre message dans la zone de discussion. Donner quatre précisions (occasion, contexte, météo et style souhaité, par exemple `"Que dois-je porter avec mon pantalon beige pour une journée de travail pluvieuse ?"`) permet d'obtenir des suggestions plus justes.
 3. Si vous souhaitez composer une tenue autour d'un vêtement précis ou d'une image d'inspiration, joignez-le à l'aide du bouton de pièce jointe avant d'envoyer votre message.
 4. Lisez la réponse du Styliste et examinez la carte de tenue proposée, qui associe des articles de votre dressing avec les **Conseils du Styliste** et le contexte météo.
-5. Appuyez sur **Lire la réponse** pour écouter la version audio dans la voix de Styliste de votre choix, enregistrez la tenue dans votre collection de tenues, partagez-la ou ouvrez-la dans le **Planificateur de tenues** ou dans **Essayage 3D** pour échanger des pièces.
+5. Appuyez sur **Lire la réponse** pour écouter la version audio dans la voix de Styliste de votre choix, enregistrez la tenue dans votre collection de tenues, partagez-la ou ouvrez-la dans le **Planificateur** ou dans **Essayage 3D** pour échanger des pièces.
 6. Utilisez le panneau latéral des sessions pour passer d'une conversation passée à une autre ou démarrer un nouveau fil de discussion.
 
 ## Résultats attendus

@@ -4,12 +4,12 @@ Je **Stylist** beantwoordt outfitvragen via spraak of tekst met behulp van de kl
 
 ## Overzicht
 
-De **Stylist**-werkruimte werkt op de abonnementen **Free**, **Manager** ($10/maand of $100/jaar) en **Professional** ($15/maand of $150/jaar) in alle 13 ondersteunde talen zonder enige installatie. Naast de chatstroom biedt de pagina **Stylist** directe toegang tot eerdere gesprekken, kledingbijlagen, voorgelezen audio-antwoorden, het tabblad **Outfitplanner** (op web) en **3D Try-On**-previews.
+De **Stylist**-werkruimte werkt op de abonnementen **Gratis**, **Manager** ($10/maand of $100/jaar) en **Professioneel** ($15/maand of $150/jaar) in alle 13 ondersteunde talen zonder enige installatie. Naast de chatstroom biedt de pagina **Stylist** directe toegang tot eerdere gesprekken, kledingbijlagen, voorgelezen audio-antwoorden, het tabblad **Planner** (op web) en **3D passen**-previews.
 
 ## Vereisten
 
 - Een ingelogd DressApp-account met opgeslagen kleding in je kast (ten minste een bovenstuk en een onderstuk, of een jurk, plus schoenen).
-- Beschikbare credits: Free-accounts ontvangen 10 dagelijkse credits (op te sparen tot 300 in 30 dagen) en verbruiken 1 credit per Stylist-verzoek; Manager- en Professional-accounts bieden onbeperkt dagelijks stylen.
+- Beschikbare credits: Gratis-accounts ontvangen 10 dagelijkse credits (op te sparen tot 300 in 30 dagen) en verbruiken 1 credit per Stylist-verzoek; Manager- en Professioneel-accounts bieden onbeperkt dagelijks stylen.
 - Optioneel: Microfoontoegang voor spraakinvoer, Locatietoegang voor lokaal weer en **Google Agenda** gekoppeld in **Profiel** voor looks afgestemd op je planning.
 
 ## Stapsgewijze instructies
@@ -18,7 +18,7 @@ De **Stylist**-werkruimte werkt op de abonnementen **Free**, **Manager** ($10/ma
 2. Tik op de knop **Microfoon** om je vraag hardop te stellen, of typ rechtstreeks in het chatvak. Door vier aanwijzingen te geven (gelegenheid, setting, weer en gewenste uitstraling, zoals `"Wat kan ik dragen bij mijn beige pantalon op een regenachtige werkdag?"`) krijg je nauwkeurigere suggesties.
 3. Als je om een specifiek kledingstuk of inspiratiebeeld heen wilt stylen, voeg dit dan voor het verzenden toe met de bijlageknop.
 4. Lees het antwoord van de Stylist en bekijk de voorgestelde outfitkaart, die items uit je kast combineert met **Stylistadvies** en weercontext.
-5. Tik op **Antwoord afspelen** om de gesproken audioversie te horen in jouw gekozen Stylist-stem, sla de look op in je outfitcollectie, deel hem of open hem in de **Outfitplanner** of **3D Try-On** om stukken te wisselen.
+5. Tik op **Antwoord afspelen** om de gesproken audioversie te horen in jouw gekozen Stylist-stem, sla de look op in je outfitcollectie, deel hem of open hem in de **Planner** of **3D passen** om stukken te wisselen.
 6. Gebruik de sessiezijbalk om tussen eerdere stylinggesprekken te schakelen of een nieuw gesprek te starten.
 
 ## Verwachte resultaten
@@ -28,7 +28,7 @@ Spraakinvoer wordt tijdens het spreken uitgeschreven op het scherm, de Stylist k
 ## Problemen oplossen
 
 - **Microfoon vangt je stem niet op**: Sta Microfoontoegang voor DressApp toe in je browser- of apparaatinstellingen, vernieuw de pagina en gebruik Chrome, Safari of Edge voor spraakherkenning.
-- **Geen credits meer op Free**: Elk verzoek aan de Stylist op Free gebruikt 1 dagelijkse credit. Wacht op de volgende dagelijkse toekenning van +10 credits (op te sparen tot 300 in 30 dagen) of upgrade naar **Manager** of **Professional** voor onbeperkt stylen.
+- **Geen credits meer op Gratis**: Elk verzoek aan de Stylist op Gratis gebruikt 1 dagelijkse credit. Wacht op de volgende dagelijkse toekenning van +10 credits (op te sparen tot 300 in 30 dagen) of upgrade naar **Manager** of **Professioneel** voor onbeperkt stylen.
 - **Outfits negeren weer, bedekkingsgraad of afspraken**: Open **Profiel** en controleer of je gewenste bedekkingsgraad, te vermijden items, thuislocatie en **Google Agenda**-koppeling zijn opgeslagen.
 
 ## Beperkingen

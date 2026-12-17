@@ -1,10 +1,10 @@
-# Marketplace e rivendita circolare
+# Mercato e rivendita circolare
 
 Compra, vendi, noleggia, scambia o dona vestiti pre-loved all'interno della community DressApp.
 
 ## Panoramica
 
-Metti in vendita o in offerta i capi inutilizzati del tuo armadio per **Vendita**, **Noleggio**, **Scambio** o **Donazione** con anteprime automatiche delle commissioni e pagamenti PayPal. Gli acquirenti possono inoltre vedere in anteprima sul proprio avatar come sta qualsiasi articolo del Marketplace insieme ai capi già presenti nel proprio armadio prima di acquistare o scambiare.
+Metti in vendita o in offerta i capi inutilizzati del tuo armadio per **Vendita**, **Noleggio**, **Scambio** o **Donazione** con anteprime automatiche delle commissioni e pagamenti PayPal. Gli acquirenti possono inoltre vedere in anteprima sul proprio avatar come sta qualsiasi articolo del Mercato insieme ai capi già presenti nel proprio armadio prima di acquistare o scambiare.
 
 ## Prerequisiti
 
@@ -21,7 +21,7 @@ Metti in vendita o in offerta i capi inutilizzati del tuo armadio per **Vendita*
 
 ## Risultati attesi
 
-Gli annunci pubblicati compaiono nel feed pubblico del Marketplace con il supporto per la prova virtuale e il pagamento PayPal per vendite e noleggi.
+Gli annunci pubblicati compaiono nel feed pubblico del Mercato con il supporto per la prova virtuale e il pagamento PayPal per vendite e noleggi.
 
 ## Risoluzione dei problemi
 

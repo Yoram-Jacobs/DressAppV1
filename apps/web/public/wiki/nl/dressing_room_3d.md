@@ -1,10 +1,10 @@
-# 3D Try-On Paskamer & 3D-weergave
+# 3D-paskamer & 3D-weergave
 
 Bekijk losse kledingstukken van dichtbij in 3D of pas complete outfits in laagjes op je persoonlijke 3D-avatar vanuit elke hoek.
 
 ## Overzicht
 
-Met de **3D Try-On Paskamer** kun je 360° draaien, inzoomen op stoffen, outfitlagen in- en uitschakelen en zien hoe een complete outfit op je 3D-avatar valt voordat je je aankleedt. Wanneer je één enkel stuk apart wilt bekijken, zoals een hoodie, overhemd met kraag, paar hakken, tas of hoed, opent **3D-weergave** dat kledingstuk direct zonder dat je hoeft te wachten tot de avatar is geladen.
+Met de **3D-paskamer** kun je 360° draaien, inzoomen op stoffen, outfitlagen in- en uitschakelen en zien hoe een complete outfit op je 3D-avatar valt voordat je je aankleedt. Wanneer je één enkel stuk apart wilt bekijken, zoals een hoodie, overhemd met kraag, paar hakken, tas of hoed, opent **3D-weergave** dat kledingstuk direct zonder dat je hoeft te wachten tot de avatar is geladen.
 
 ## Vereisten
 
@@ -14,8 +14,8 @@ Met de **3D Try-On Paskamer** kun je 360° draaien, inzoomen op stoffen, outfitl
 
 ## Stapsgewijze instructies
 
-1. **Open 3D Try-On of losse 3D-weergave**:
-   - **Volledige outfit in 3D Try-On**: Tik op **3D Try-On** vanuit de **Outfitplanner**, Opgeslagen outfits of outfitkaarten van AI Stylist, of tik op **3D-paskamer** in je **Kast** of op het voorbeeldscherm van **Item toevoegen** (op mobiel open je **3D Try-On** vanuit de preview van de Outfitplanner).
+1. **Open 3D passen of losse 3D-weergave**:
+   - **Volledige outfit in 3D passen**: Tik op **3D passen** vanuit de **Planner**, Opgeslagen outfits of outfitkaarten van **Stylist**, of tik op **3D-paskamer** in je **Kast** of op het voorbeeldscherm van **Artikel toevoegen** (op mobiel open je **3D passen** vanuit de preview van de Planner).
    - **3D-weergave voor één item**: Open de detailpagina van een kledingstuk op web en tik op **3D-weergave** om dat item direct op zichzelf te inspecteren. Tik in de studio op elk moment op **Avatar tonen** om te zien hoe het op je 3D-model zit, of op **Alleen kledingstuk** om de avatar weer te verbergen.
 2. **Draaien, zoomen & camerastandpunten wisselen**:
    - Sleep ergens op het canvas om 360° te draaien, knijp of scrol om in te zoomen en gebruik de vooraf ingestelde cameraknoppen (**Volledig lichaam**, **Bovenlichaam**, **Onderlichaam**, **Zijaanzicht**, **Achteraanzicht**, **360° draaien** en **Opnieuw instellen**) om elke hoek scherp in beeld te krijgen.
@@ -31,7 +31,7 @@ Met de **3D Try-On Paskamer** kun je 360° draaien, inzoomen op stoffen, outfitl
 
 ## Verwachte resultaten
 
-**3D-weergave** opent losse kledingstukken direct afzonderlijk, terwijl **3D Try-On** complete outfits in laagjes in 360° rendert met vloeiende rotatie, cameravoorkeuzen, schakelaars voor laagzichtbaarheid en werkende opties voor capuchon, kraag en bandana.
+**3D-weergave** opent losse kledingstukken direct afzonderlijk, terwijl **3D passen** complete outfits in laagjes in 360° rendert met vloeiende rotatie, cameravoorkeuzen, schakelaars voor laagzichtbaarheid en werkende opties voor capuchon, kraag en bandana.
 
 ## Problemen oplossen
 
@@ -41,6 +41,6 @@ Met de **3D Try-On Paskamer** kun je 360° draaien, inzoomen op stoffen, outfitl
 
 ## Beperkingen
 
-- Zowel 3D-previews op web als mobiel vereisen hardware en browsers met WebGL-ondersteuning; oudere apparaten zonder WebGL-ondersteuning kunnen de 2D-preview in de Outfitplanner gebruiken.
+- Zowel 3D-previews op web als mobiel vereisen hardware en browsers met WebGL-ondersteuning; oudere apparaten zonder WebGL-ondersteuning kunnen de 2D-preview in de Planner gebruiken.
 - Als een item slechts één foto van de voorkant heeft (en geen gekoppelde achter- of zijfoto's via **Itemgroepen**), genereert de 3D-engine automatisch een nette bijpassende achterkant in plaats van gefotografeerde rugprints te tonen.
-- In de mobiele app opent **3D Try-On** momenteel vanuit de preview in de **Outfitplanner**; de losse **3D-weergave** op afzonderlijke itemdetailpagina's is momenteel beschikbaar op web.
+- In de mobiele app opent **3D passen** momenteel vanuit de preview in de **Planner**; de losse **3D-weergave** op afzonderlijke itemdetailpagina's is momenteel beschikbaar op web.

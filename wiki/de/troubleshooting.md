@@ -3,11 +3,11 @@
 Einfache Lösungen für die häufigsten Fragen und Probleme in DressApp.
 
 ## 1. Meine Garderobe ist voll und ich kann keine weitere Kleidung hinzufügen!
-- **Warum das passiert**: Free-Konten starten mit 100 Artikelplätzen (und lassen sich durch Einladungen auf bis zu 150 Plätze erweitern).
+- **Warum das passiert**: Kostenlos-Konten starten mit 100 Artikelplätzen (und lassen sich durch Einladungen auf bis zu 150 Plätze erweitern).
 - **Einfache Lösung**: Teilen Sie Ihren persönlichen Einladungslink auf Ihrer **Profil**-Seite, um **+10 kostenlose Plätze** für jede registrierte Person zu erhalten, oder führen Sie ein Upgrade auf **Manager** oder **Professional** für unbegrenzten Kleiderschrank-Speicherplatz durch.
 
-## 2. Warum wurde mein Kleiderschrank-Foto mit mehreren Artikeln (Bügel, Schuhregal oder Stapel) im Free-Tarif blockiert?
-- **Warum das passiert**: Kleiderschrank-Fotos mit mehreren Artikeln können bis zu 15 Teile aus einer Aufnahme trennen und wiederherstellen und verbrauchen 1 Foto-Credit pro Teil. Free-Konten starten mit **5 einmaligen Bonus-Foto-Credits**, die bei einer vollen Kleiderstange oder einem Stapel vorzeitig aufgebraucht wären.
+## 2. Warum wurde mein Kleiderschrank-Foto mit mehreren Artikeln (Bügel, Schuhregal oder Stapel) im Kostenlos-Tarif blockiert?
+- **Warum das passiert**: Kleiderschrank-Fotos mit mehreren Artikeln können bis zu 15 Teile aus einer Aufnahme trennen und wiederherstellen und verbrauchen 1 Foto-Credit pro Teil. Kostenlos-Konten starten mit **5 einmaligen Bonus-Foto-Credits**, die bei einer vollen Kleiderstange oder einem Stapel vorzeitig aufgebraucht wären.
 - **Einfache Lösung**:
   - Tippen Sie auf **Bild überspringen** und fotografieren Sie die Teile einzeln oder als getragenes Outfit.
   - Oder kaufen Sie auf der Seite **Preise** ein **Credit-Paket**, sodass Sie über **15 oder mehr Foto-Credits** verfügen – damit werden Kleiderschrank-Fotos mit mehreren Artikeln sofort freigeschaltet.
@@ -20,10 +20,10 @@ Einfache Lösungen für die häufigsten Fragen und Probleme in DressApp.
   3. Überlappende oder eng gepackte Artikel können übersprungen werden.
   4. Teilweise verdeckte Stücke erhalten unter Umständen geschätzte Farben oder Muster.
   5. Verbraucht 1 Foto-Credit für jedes wiederhergestellte Teil.
-- **Einfache Lösung**: Nehmen Sie für detaillierte Drucke oder Stücke, bei denen der genaue Erhaltungszustand wichtig ist, stattdessen ein einzelnes Flat-Lay-Foto auf.
+- **Einfache Lösung**: Nehmen Sie für detaillierte Drucke oder Stücke, bei denen der genaue Erhaltungszustand wichtig ist, stattdessen ein einzelnes Flachlage-Foto auf.
 
-## 4. Was passiert mit meiner Kleidung, wenn ich von Manager oder Professional auf Free wechsle?
-- **Warum das passiert**: Der Free-Tarif hat ein Basislimit von 100 Artikeln. Wenn Nutzerinnen und Nutzer von Manager oder Professional zurück auf Free wechseln, werden zusätzliche Kleiderschrank-Plätze entfernt, sodass **nur die zuletzt hinzugefügten 100 Artikel erhalten bleiben**.
+## 4. Was passiert mit meiner Kleidung, wenn ich von Manager oder Professional auf Kostenlos wechsle?
+- **Warum das passiert**: Der Kostenlos-Tarif hat ein Basislimit von 100 Artikeln. Wenn Nutzerinnen und Nutzer von Manager oder Professional zurück auf Kostenlos wechseln, werden zusätzliche Kleiderschrank-Plätze entfernt, sodass **nur die zuletzt hinzugefügten 100 Artikel erhalten bleiben**.
 - **Was zu erwarten ist**: DressApp warnt Sie vorher und bittet um Ihre Bestätigung, bevor ältere Artikel gelöscht werden.
 
 ## 5. Meine Kamera oder mein Mikrofon funktioniert nicht!

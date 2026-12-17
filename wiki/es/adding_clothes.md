@@ -33,9 +33,9 @@ Puedes agregar ropa tomando fotos con tu cámara, subiendo imágenes guardadas d
    - Si una cuenta gratuita con menos de 15 créditos de foto sube una foto de armario con varias prendas, DressApp te ofrece omitir la imagen, comprar un paquete de créditos o mejorar tu plan.
 
 4. **Eliminación automática de fondo y etiquetado**:
-   - DressApp limpia el fondo alrededor de cada pieza y completa **Categoría**, **Subcategoría** (distinguiendo sudaderas y hoodies de camisetas), **Colores**, **Estampado**, **Material**, **Temporada** y **Ocasión**.
+   - DressApp limpia el fondo alrededor de cada pieza y completa **Categoría**, **Subcategoría** (distinguiendo sudaderas con y sin capucha de camisetas), **Colores**, **Estampado**, **Material**, **Temporada** y **Ocasión**.
    - Reconoce más de 60 prendas **Tradicionales y Culturales** de todo el mundo.
-   - Las prendas superiores y de abrigo se clasifican en **Capa base** (camisas, camisetas), **Capa intermedia** (suéteres, hoodies, sudaderas, cárdigans, chalecos) y **Capa exterior / Shell** (chaquetas, abrigos, blazers, impermeables).
+   - Las prendas superiores y de abrigo se clasifican en **Capa base** (camisas, camisetas), **Capa intermedia** (suéteres, sudaderas con capucha, sudaderas, cárdigans, chalecos) y **Capa exterior / Shell** (chaquetas, abrigos, blazers, impermeables).
 
 5. **Revisa y guarda**:
    - Revisa las etiquetas detectadas, ajusta lo que haga falta y toca **Guardar** para agregar las prendas a tu armario.

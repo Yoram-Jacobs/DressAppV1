@@ -17,7 +17,7 @@ La pagina **Valigia** ha due schede: **Viaggio Attivo** (inserisci i dettagli de
 1. Apri **Valigia** dalla barra di navigazione principale.
 2. Sotto **Viaggio Attivo**, compila **Destinazioni** (ad esempio `"Roma, Città del Vaticano"`), **Data di Partenza**, **Data di Rientro**, **Scopo** (`Viaggio d'affari`, `Vacanza in hotel / Svago`, `Viaggio safari`, `Campeggio all'aperto` o `Trekking / Esterni`) e **Stile Preferito** (come modestia casual o elegante-casual).
 3. Invia il modulo per generare gli outfit giorno per giorno del viaggio e la checklist bagagli raggruppata per categoria (`Parte superiore`, `Parte inferiore`, `Abito`, `Capospalla`, `Scarpe`, `Accessori`).
-4. Controlla le note meteo della destinazione, i promemoria culturali o di sicurezza e gli eventuali **Articoli mancanti** suggeriti dagli annunci del Marketplace o dai negozi locali.
+4. Controlla le note meteo della destinazione, i promemoria culturali o di sicurezza e gli eventuali **Articoli mancanti** suggeriti dagli annunci del Mercato o dai negozi locali.
 5. Scrivi le tue richieste nella casella di chat per modificare la lista (ad esempio `"Aggiungi un outfit casual per la cena del giorno 2"`), oppure aggiungi e sostituisci manualmente i capi dal tuo armadio.
 6. Tocca **Approva** per salvare la checklist, spunta ciascun capo man mano che lo metti in valigia oppure tocca **Reimposta** quando vuoi pianificare un nuovo viaggio (i viaggi approvati restano salvati in **Archivio Viaggi**).
 

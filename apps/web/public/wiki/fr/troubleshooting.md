@@ -9,7 +9,7 @@ Des solutions simples aux questions et problèmes les plus fréquents dans Dress
 ## 2. Pourquoi ma photo de dressing multi-articles (cintres, étagère à chaussures ou pile) a-t-elle été bloquée sur le forfait Gratuit ?
 - **Pourquoi cela arrive** : Les photos de dressing multi-articles peuvent séparer et restaurer jusqu'à 15 pièces en une seule prise, en utilisant 1 crédit photo par pièce. Les comptes Gratuits démarrent avec **5 crédits photo bonus uniques**, qui s'épuiseraient en cours de traitement sur une penderie ou une pile complète.
 - **Solution simple** :
-  - Appuyez sur **Ignorer l'image** (`Skip Image`) et photographiez vos vêtements un par un ou en tenue portée.
+  - Appuyez sur **Ignorer l'image** et photographiez vos vêtements un par un ou en tenue portée.
   - Ou achetez un **pack de crédits** sur la page **Tarifs** afin de détenir **15 crédits photo ou plus**, ce qui active immédiatement les photos de dressing multi-articles.
   - Ou passez à **Manager** ou **Professional** pour disposer de 100 crédits photo mensuels et de l'analyse multi-articles complète.
 

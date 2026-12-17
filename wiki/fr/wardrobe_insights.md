@@ -13,7 +13,7 @@ L'espace **Aperçus du dressing** affiche la valeur financière totale de votre 
 
 ## Instructions étape par étape
 
-1. **Ouvrir Aperçus** : Ouvrez votre **Profil** ou le menu de navigation et accédez à **Statistiques du dressing** (`Wardrobe Stats`).
+1. **Ouvrir Aperçus** : Ouvrez votre **Profil** ou le menu de navigation et accédez à **Aperçus du dressing**.
 2. **Évaluer la valeur du dressing** : Consultez la valeur financière totale de votre garde-robe et votre pourcentage d'utilisation (la part de votre dressing que vous avez portée au moins une fois).
 3. **Vérifier le coût par port (CPW)** : Consultez le classement pour voir quels vêtements offrent le meilleur rapport valeur/usage selon le prix d'achat divisé par le nombre de ports.
 4. **Analyser les couleurs et catégories** : Examinez les graphiques visuels illustrant votre palette de couleurs, vos matières et vos catégories de vêtements.

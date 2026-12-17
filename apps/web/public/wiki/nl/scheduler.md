@@ -9,7 +9,7 @@ Stel geplande dagelijkse outfitsuggesties in die zijn afgestemd op je ochtendwee
 ## Vereisten
 
 - Kledingstukken opgeslagen in je DressApp-kast.
-- Beschikbare credits: elke gegenereerde dagelijkse suggestie verbruikt 1 credit in het Free-abonnement (uit je 10 dagelijkse credits, op te sparen tot 300 in 30 dagen). De abonnementen **Manager** en **Professional** bevatten onbeperkte dagelijkse suggesties.
+- Beschikbare credits: elke gegenereerde dagelijkse suggestie verbruikt 1 credit in het Gratis-abonnement (uit je 10 dagelijkse credits, op te sparen tot 300 in 30 dagen). De abonnementen **Manager** en **Professioneel** bevatten onbeperkte dagelijkse suggesties.
 - Pushmeldingen in browser of mobiele app ingeschakeld voor DressApp.
 - Locatietoegang ingeschakeld of een thuisadres opgeslagen in **Profiel** zodat DressApp je lokale weersverwachting kan controleren.
 - Optioneel: **Google Agenda** gekoppeld onder **Profiel** > **Abonnement** voor outfits afgestemd op je agenda.
@@ -19,7 +19,7 @@ Stel geplande dagelijkse outfitsuggesties in die zijn afgestemd op je ochtendwee
 1. Open **Profiel**, klap **Meer** uit en open **Planner & push** (`Ochtendoutfitmeldingen`).
 2. Schakel **Geplande voorstellen inschakelen** in.
 3. Kies je **Frequentie** (`Elke dag`, `Om de dag`, `Twee keer per week` of `Op weekdag` met een gekozen dag) en kies je **Meldingstijd**.
-4. Schakel **Afstemmen op beroep** in als je wilt dat aanbevelingen worden gevormd door het beroep in je profiel, en kies vervolgens **Stijl / Kleden voor** (`Casual`, `Smart-Casual`, `Formeel`, `Sportief`, `Tags` of `Aangepast`).
+4. Schakel **Afstemmen op beroep** in als je wilt dat aanbevelingen worden gevormd door het beroep in je profiel, en kies vervolgens **Stijl / Kleden voor** (`Alledaags`, `Slim-casual`, `Formeel`, `Sportief`, `Tags` of `Aangepast`).
 5. Optioneel: vul specifieke voorkeuren in bij **Beschrijving** (bijvoorbeeld `"Gebruik altijd T-shirts met korte mouwen"`), of kies **Tags** uit je kast zodat dagelijkse looks alleen uit getagde stukken putten.
 6. Schakel **Pushmeldingen** in, sta de meldingsvraag van je browser of apparaat toe en tik op **Testmelding verzenden** om te controleren of meldingen aankomen in je meldingencentrum.
 7. Optioneel: open **Profiel** > **Abonnement** en koppel **Google Agenda** zodat je dagelijkse look rekening houdt met geplande afspraken. Wijzigingen worden automatisch opgeslagen.
@@ -31,11 +31,11 @@ Op het door jou gekozen tijdstip stuurt DressApp een pushmelding met een complet
 ## Problemen oplossen
 
 - **Testmelding of ochtendmelding komt nooit aan**: Controleer of **Pushmeldingen** aanstaat, of meldingen van je browser of besturingssysteem voor DressApp zijn toegestaan en of er een telefoonnummer onder **Contact** is opgeslagen als daarom wordt gevraagd. Tik na het wijzigen van instellingen op **Testmelding verzenden**.
-- **Ochtendmeldingen stoppen op het Free-abonnement**: Elk gegenereerd voorstel verbruikt 1 dagelijkse credit. Controleer je saldo onder **Profiel** > **Abonnement** > **Dagelijkse credits**.
+- **Ochtendmeldingen stoppen op het Gratis-abonnement**: Elk gegenereerd voorstel verbruikt 1 dagelijkse credit. Controleer je saldo onder **Profiel** > **Abonnement** > **Dagelijkse credits**.
 - **Agendavergaderingen worden genegeerd**: Koppel **Google Agenda** opnieuw onder **Profiel** > **Abonnement** en controleer of de afspraken in je primaire agenda staan.
 
 ## Beperkingen
 
-- In het Free-abonnement wordt een ochtendmelding overgeslagen als je saldo aan dagelijkse credits nul is.
+- In het Gratis-abonnement wordt een ochtendmelding overgeslagen als je saldo aan dagelijkse credits nul is.
 - Webpushmeldingen zijn afhankelijk van browser- en besturingssysteemondersteuning; sommige apparaten pauzeren browsermeldingen wanneer batterijbesparing of meldingsblokkering actief is.
 - Smalle **Tags**-filters of strikte regels in **Beschrijving** verkleinen de selectie beschikbare kleding en kunnen leiden tot herhaalde outfits als er weinig items overeenkomen.

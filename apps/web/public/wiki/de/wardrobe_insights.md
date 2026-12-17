@@ -4,23 +4,23 @@ Analysieren Sie den Wert Ihrer Kleidungsstücke, Ihre Ausgabeneffizienz und Ihre
 
 ## Überblick
 
-Der Arbeitsbereich **Garderoben-Einblicke** zeigt den finanziellen Gesamtwert Ihres Kleiderschranks, Ihre Nutzungsrate in Prozent, Ihre Farbverteilung und Cost-per-Wear-Ranglisten in übersichtlichen Diagrammen und Grafiken.
+Der Arbeitsbereich **Garderoben-Einblicke** zeigt den finanziellen Gesamtwert Ihres Kleiderschranks, Ihre Nutzungsrate in Prozent, Ihre Farbverteilung und Ranglisten für Kosten pro Tragen in übersichtlichen Diagrammen und Grafiken.
 
 ## Voraussetzungen
 
-- Gespeicherte Kleidungsstücke in Ihrer **Garderobe** (mit eingetragenen Kaufpreisen für Finanz- und Cost-per-Wear-Auswertungen).
+- Gespeicherte Kleidungsstücke in Ihrer **Garderobe** (mit eingetragenen Kaufpreisen für Finanz- und Auswertungen zu Kosten pro Tragen).
 - Protokollierte oder im Kalender geplante Outfits, um die Tragehäufigkeit exakt zu erfassen.
 
 ## Schritt-für-Schritt-Anleitung
 
 1. **Einblicke öffnen**: Öffnen Sie Ihr **Profil** oder das Navigationsmenü und gehen Sie zu **Garderoben-Einblicke** (bzw. **Kleiderschrank-Statistiken**).
 2. **Kleiderschrankwert auswerten**: Prüfen Sie den finanziellen Gesamtwert Ihrer Garderobe sowie Ihre Nutzungsrate (wie viel Prozent Ihres Kleiderschranks Sie mindestens einmal getragen haben).
-3. **Cost-per-Wear (CPW) prüfen**: Sehen Sie sich die Bestenliste an, um zu erkennen, welche Kleidungsstücke gemessen am Kaufpreis geteilt durch die Tragehäufigkeit das beste Preis-Leistungs-Verhältnis bieten.
+3. **Kosten pro Tragen prüfen**: Sehen Sie sich die Bestenliste an, um zu erkennen, welche Kleidungsstücke gemessen am Kaufpreis geteilt durch die Tragehäufigkeit das beste Preis-Leistungs-Verhältnis bieten.
 4. **Farben & Kategorien analysieren**: Betrachten Sie die visuellen Diagramme zu Ihrem Farbmix, Ihren Stoffen und Ihren Kleidungskategorien.
 
 ## Erwartete Ergebnisse
 
-Anschauliche Diagramme zeigen Ihre am häufigsten getragenen und ungetragenen Stücke, Ihre Farbbalance sowie Cost-per-Wear-Ranglisten als Orientierung für künftige Kaufentscheidungen.
+Anschauliche Diagramme zeigen Ihre am häufigsten getragenen und ungetragenen Stücke, Ihre Farbbalance sowie Ranglisten für Kosten pro Tragen als Orientierung für künftige Kaufentscheidungen.
 
 ## Fehlerbehebung
 

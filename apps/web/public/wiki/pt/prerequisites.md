@@ -23,7 +23,7 @@ Todas as ferramentas de escaneamento de fotos, estilo pessoal, preparação de m
 
 ## Resultados Esperados
 
-Logo após entrar, você pode digitalizar roupas, conversar por voz ou texto com seu Estilista, combinar camadas no **Planejador de Looks**, visualizar prévias no **Provador Virtual 3D** (`3D Try-On`) e gerar listas de bagagem na **Mala**.
+Logo após entrar, você pode digitalizar roupas, conversar por voz ou texto com seu Estilista, combinar camadas no **Planejador**, visualizar prévias no **Provador 3D** (**Provar em 3D**) e gerar listas de bagagem na **Mala**.
 
 ## Solução de Problemas
 
@@ -35,4 +35,4 @@ Logo após entrar, você pode digitalizar roupas, conversar por voz ou texto com
 
 - O uso offline não é compatível com análise de peças, chats com o Estilista, consultas de clima ou ações no Mercado.
 - No plano Gratuito, fotos de guarda-roupa com várias peças exigem ter **15 ou mais créditos de foto** (ou fazer upgrade para Manager ou Professional).
-- O **Trend Scout** e a **Central de Migração de Guarda-Roupa** entre aplicativos exigem uma assinatura **Manager** (US$ 10/mês ou US$ 100/ano) ou **Professional** (US$ 15/mês ou US$ 150/ano).
+- O **Explorador de tendências** e a **Central de Migração de Guarda-Roupa** entre aplicativos exigem uma assinatura **Manager** (US$ 10/mês ou US$ 100/ano) ou **Professional** (US$ 15/mês ou US$ 150/ano).

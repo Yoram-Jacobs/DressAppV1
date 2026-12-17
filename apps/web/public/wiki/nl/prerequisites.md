@@ -1,6 +1,6 @@
 # Wat je nodig hebt om te starten
 
-DressApp werkt direct na het inloggen op het Free-, Manager- of Professional-abonnement, zonder persoonlijke API-sleutels of technische configuratie.
+DressApp werkt direct na het inloggen op het Gratis-, Manager- of Professioneel-abonnement, zonder persoonlijke API-sleutels of technische configuratie.
 
 ## Overzicht
 
@@ -17,13 +17,13 @@ Alle functies voor het scannen van foto's, styling, reisplanning en profielbehee
 1. Open DressApp in je browser of mobiele app en doorloop de korte onboarding-stappen of log in. Er zijn geen externe sleutels of handmatige AI-instellingen nodig.
 2. Sta toegang tot **Camera** en **Fotobibliotheek** toe wanneer daarom wordt gevraagd, zodat je kleding kunt fotograferen of opgeslagen foto's van je apparaat kunt uploaden.
 3. Sta toegang tot de **Microfoon** toe als je hardop met je Stylist wilt praten. Typen in het chatvak werkt altijd zonder microfoon.
-4. Sta **Locatie**-toegang toe, of vul je thuisadres in bij **Profiel**, zodat DressApp het lokale weer kan controleren en Marketplace-aanbiedingen en lokale campagnes in de buurt kan tonen.
+4. Sta **Locatie**-toegang toe, of vul je thuisadres in bij **Profiel**, zodat DressApp het lokale weer kan controleren en Marktplaats-aanbiedingen en lokale campagnes in de buurt kan tonen.
 5. Open **Profiel** om een van de 13 ondersteunde talen te kiezen (met automatische rechts-naar-links-indeling voor Arabisch en Hebreeuws) en kies metrische (`cm / kg`) of imperiale (`in / lb`) meeteenheden.
-6. Controleer je starttegoed onder **Profiel** > **Abonnement**: Free-accounts bevatten 100 kastplekken (tot 150 met vrienduitnodigingen), 10 dagelijkse credits (op te sparen tot 300 in 30 dagen) en 5 eenmalige bonus-fotocredits.
+6. Controleer je starttegoed onder **Profiel** > **Abonnement**: Gratis-accounts bevatten 100 kastplekken (tot 150 met vrienduitnodigingen), 10 dagelijkse credits (op te sparen tot 300 in 30 dagen) en 5 eenmalige bonus-fotocredits.
 
 ## Verwachte resultaten
 
-Direct na het inloggen kun je kleding digitaliseren, praten of typen met je Stylist, outfits in laagjes samenstellen in de **Outfitplanner**, looks bekijken in **3D Try-On** en paklijsten maken in **Koffer**.
+Direct na het inloggen kun je kleding digitaliseren, praten of typen met je Stylist, outfits in laagjes samenstellen in de **Planner**, looks bekijken in **3D passen** en paklijsten maken in **Koffer**.
 
 ## Problemen oplossen
 
@@ -33,6 +33,6 @@ Direct na het inloggen kun je kleding digitaliseren, praten of typen met je Styl
 
 ## Beperkingen
 
-- Offline gebruik wordt niet ondersteund voor kledinganalyse, Stylist-chats, weersinformatie of Marketplace-acties.
-- In het Free-abonnement vereisen kledingkastfoto's met meerdere items een saldo van 15 of meer fotocredits (of een upgrade naar Manager of Professional).
-- **Trend Scout** en de app-overschrijdende **Wardrobe Migration Hub** vereisen een abonnement op **Manager** ($10/maand of $100/jaar) of **Professional** ($15/maand of $150/jaar).
+- Offline gebruik wordt niet ondersteund voor kledinganalyse, Stylist-chats, weersinformatie of Marktplaats-acties.
+- In het Gratis-abonnement vereisen kledingkastfoto's met meerdere items een saldo van 15 of meer fotocredits (of een upgrade naar Manager of Professioneel).
+- **Trendscout** en de app-overschrijdende **Kledingkast-migratiehub** vereisen een abonnement op **Manager** ($10/maand of $100/jaar) of **Professioneel** ($15/maand of $150/jaar).

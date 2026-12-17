@@ -20,7 +20,7 @@ Todas as contas do DressApp funcionam prontas para uso, sem necessidade de chave
    - Qualquer saldo positivo de créditos de foto (> 0) permite usar **Editar foto** em peças individuais, e ter **15 ou mais créditos de foto** habilita fotos de guarda-roupa com várias peças no plano Gratuito.
 
 3. **Plano Manager (US$ 10/mês ou US$ 100/ano)**:
-   - Inclui espaço ilimitado no guarda-roupa, estilo diário e escaneamentos de peças ilimitados, **100 créditos de foto mensais**, fotos de guarda-roupa com várias peças, alertas matinais de looks, sincronização com o Agenda, vendas e aluguel no Mercado, Importação de Guarda-Roupa e acesso completo ao **Trend Scout**.
+   - Inclui espaço ilimitado no guarda-roupa, estilo diário e escaneamentos de peças ilimitados, **100 créditos de foto mensais**, fotos de guarda-roupa com várias peças, alertas matinais de looks, sincronização com o Agenda, vendas e aluguel no Mercado, Importação de Guarda-Roupa e acesso completo ao **Explorador de tendências**.
 
 4. **Plano Professional (US$ 15/mês ou US$ 150/ano)**:
    - Feito para estilistas, alfaiates e criadores.

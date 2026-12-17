@@ -11,18 +11,18 @@ De meeste mensen dragen **80% van de tijd maar 20% van hun garderobe**. Kledingk
 ### Hoe DressApp helpt
 
 - **Snel kast vastleggen**: Maak een foto van één item, een spiegeloutfit van je hele lichaam of meerdere kledingstukken samen, of importeer via een webshoplink, aankoopbewijs, product-QR-tag of een andere garderobe-app. DressApp maakt de achtergrond schoon, scheidt meerdere items en vult Categorie, Kleur, Stof, Pasvorm, Seizoen, Dresscode en Warmte in. Elk account werkt direct zonder dat je API-sleutels nodig hebt.
-- **Spaarsysteem met gratis credits**: Free-accounts krijgen **10 dagelijkse credits** (op te sparen tot **300 credits in 30 dagen**) plus **5 eenmalige bonus-fotocredits** bij aanmelding. Door 5 dagen lang 10 items per dag toe te voegen gebruik je **50 credits** om gratis een basiskast van 50 items op te bouwen.
+- **Spaarsysteem met gratis credits**: Gratis-accounts krijgen **10 dagelijkse credits** (op te sparen tot **300 credits in 30 dagen**) plus **5 eenmalige bonus-fotocredits** bij aanmelding. Door 5 dagen lang 10 items per dag toe te voegen gebruik je **50 credits** om gratis een basiskast van 50 items op te bouwen.
 - **Persoonlijke styling voor het dagelijks leven**: Je Stylist kijkt naar je kast, het lokale weer, agenda-afspraken, voorkeur voor bedekkingsgraad en je lichaamsmaten om complete outfits voor te stellen of ontbrekende basisstukken aan te wijzen.
-- **Dagelijkse outfitsuggestie**: **1 credit** per gegenereerde look in het Free-abonnement.
+- **Dagelijkse outfitsuggestie**: **1 credit** per gegenereerde look in het Gratis-abonnement.
 
 ### Abonnementen & functies in één oogopslag
 
-| Functie | Free-abonnement ($0) | Wardrobe Manager ($10/mnd of $100/jr) | Pro Stylist ($15/mnd of $150/jr) |
+| Functie | Gratis ($0) | Manager ($10/mnd of $100/jr) | Professioneel ($15/mnd of $150/jr) |
 | :--- | :--- | :--- | :--- |
 | **Kastcapaciteit** | **100 items** (tot **150** via vrienduitnodigingen) | **Onbeperkt** | **Onbeperkt** |
 | **Dagelijkse credits** | **10/dag** (op te sparen tot **300 / 30 dagen**) | **Onbeperkt** dagelijks stylen & scannen | **Onbeperkt** dagelijks stylen & scannen |
 | **Fotocredits** | **5 eenmalige bonuscredits** | **100 maandelijkse** fotocredits | **100 maandelijkse** fotocredits |
-| **Inbegrepen functies** | Digitale kast, Stylist, Outfitplanner, Koffer (+ groepsfoto's met 15+ fotocredits) | + Kledingkastfoto's met meerdere items, Garderobe importeren, Trend Scout, Verkopen op Marketplace | + Gecertificeerd Experts-overzicht & Advertentiecampagnes |
+| **Inbegrepen functies** | Digitale kast, Stylist, Planner, Koffer (+ groepsfoto's met 15+ fotocredits) | + Kledingkastfoto's met meerdere items, Garderobe importeren, Trendscout, Verkopen op Marktplaats | + Gecertificeerd Deskundigen-overzicht & Advertentiecampagnes |
 
 ## 1. Aan de slag & profiel instellen
 
@@ -44,16 +44,16 @@ De meeste mensen dragen **80% van de tijd maar 20% van hun garderobe**. Kledingk
 Op dag 5 heb je **50 basisitems** in je digitale kast en volop outfitcombinaties.
 
 ### V: Kan ik mijn kleding uit een andere garderobe-app importeren?
-**A:** Ja. Op de abonnementen **Manager** en **Professional** kun je via **Garderobe importeren** in **Profiel** in één keer 50+ items en outfits overzetten vanuit Whering, Acloset, Stylebook of Indyx met automatische achtergrondverwijdering en tagging.
+**A:** Ja. Op de abonnementen **Manager** en **Professioneel** kun je via **Garderobe importeren** in **Profiel** in één keer 50+ items en outfits overzetten vanuit Whering, Acloset, Stylebook of Indyx met automatische achtergrondverwijdering en tagging.
 
 ## 2. Credits, abonnementen & vrienden uitnodigen
 
 ### V: Hoe werken gratis credits?
-**A:** Free-accounts tonen twee creditsaldo's in **Profiel**:
+**A:** Gratis-accounts tonen twee creditsaldo's in **Profiel**:
 1. **Dagelijkse credits (10 gratis dagelijkse credits)**: Gebruikt voor dagelijkse kledingscans, Stylist-chats en Kofferpaklijsten. Je ontvangt **elke dag 10 gratis credits** en ongebruikte credits worden tot **30 dagen (maximaal 300 credits)** opgespaard.
-2. **Fotocredits (5 eenmalige bonuscredits)**: Een welkomstbonus bij aanmelding zodat je **Foto bewerken** en studioretouches kunt proberen. Deze bonuscredits worden niet maandelijks aangevuld. Je kunt altijd niet-verlopende creditpakketten kopen op de pagina Prijzen, of upgraden naar Manager of Professional voor 100 maandelijkse fotocredits.
+2. **Fotocredits (5 eenmalige bonuscredits)**: Een welkomstbonus bij aanmelding zodat je **Foto bewerken** en studioretouches kunt proberen. Deze bonuscredits worden niet maandelijks aangevuld. Je kunt altijd niet-verlopende creditpakketten kopen op de pagina Prijzen, of upgraden naar Manager of Professioneel voor 100 maandelijkse fotocredits.
 
-### V: Hoeveel dagelijkse credits verbruikt elke actie op het Free-abonnement?
+### V: Hoeveel dagelijkse credits verbruikt elke actie op het Gratis-abonnement?
 **A:** Elke actie verbruikt **1 credit per kledingstuk of bericht**:
 - Fotoscans van één kledingstuk: **1 credit**
 - Fotoscans van een volledige outfit (bijvoorbeeld 5 gedetecteerde items op één foto): **5 credits** (1 per item)
@@ -62,15 +62,15 @@ Op dag 5 heb je **50 basisitems** in je digitale kast en volop outfitcombinaties
 - Bladeren door je kast, filteren, gegevens bewerken en de Outfitplanner gebruiken: **0 credits (altijd gratis)**
 
 ### V: Hoe krijg ik gratis meer kastruimte en extra credits?
-**A:** Deel je persoonlijke uitnodigingslink via **Profiel** > **Vrienden uitnodigen**. Elke vriend die zich via jouw link registreert levert je **+10 blijvende gratis kastplekken** op (waarmee je Free-kast groeit tot **150 items**) plus bonuscredits.
+**A:** Deel je persoonlijke uitnodigingslink via **Profiel** > **Vrienden uitnodigen**. Elke vriend die zich via jouw link registreert levert je **+10 blijvende gratis kastplekken** op (waarmee je Gratis-kast groeit tot **150 items**) plus bonuscredits.
 
 ### V: Wat gebeurt er als mijn fotocredits op zijn of als ik onbeperkt dagelijks wil stylen?
 **A:** Je hebt twee keuzes op de pagina **Prijzen**:
-- **Creditpakketten (verlopen nooit)**: Koop **10 credits ($3)**, **50 credits ($12)** of **100 credits ($20)**. Gekochte credits verlopen nooit en **met 15 of meer fotocredits worden kledingkastfoto's met meerdere items beschikbaar op het Free-abonnement**. Met elk positief fotocreditsaldo (> 0) kun je bovendien **Foto bewerken** gebruiken op losse items.
-- **Upgraden naar Wardrobe Manager ($10/mnd of $100/jr)**: Geeft je **onbeperkte kastruimte**, **onbeperkt dagelijks stylen en scannen**, **100 maandelijkse fotocredits**, **kledingkastfoto's met meerdere items**, **Garderobe importeren**, ochtendoutfitmeldingen, **Trend Scout** en verkopen op de **Marketplace**.
+- **Creditpakketten (verlopen nooit)**: Koop **10 credits ($3)**, **50 credits ($12)** of **100 credits ($20)**. Gekochte credits verlopen nooit en **met 15 of meer fotocredits worden kledingkastfoto's met meerdere items beschikbaar op het Gratis-abonnement**. Met elk positief fotocreditsaldo (> 0) kun je bovendien **Foto bewerken** gebruiken op losse items.
+- **Upgraden naar Manager ($10/mnd of $100/jr)**: Geeft je **onbeperkte kastruimte**, **onbeperkt dagelijks stylen en scannen**, **100 maandelijkse fotocredits**, **kledingkastfoto's met meerdere items**, **Garderobe importeren**, ochtendoutfitmeldingen, **Trendscout** en verkopen op de **Marktplaats**.
 
-### V: Wat gebeurt er als ik downgrade van Manager of Professional terug naar Free?
-**A:** Downgraden naar Free verwijdert extra kastplekken, **waarbij alleen de laatst toegevoegde 100 items** in je kast behouden blijven en oudere items worden verwijderd. Voordat je een downgrade bevestigt, waarschuwt DressApp je duidelijk en vraagt om bevestiging.
+### V: Wat gebeurt er als ik terugschakel van Manager of Professioneel naar Gratis?
+**A:** Terugschakelen naar Gratis verwijdert extra kastplekken, **waarbij alleen de laatst toegevoegde 100 items** in je kast behouden blijven en oudere items worden verwijderd. Voordat je een downgrade bevestigt, waarschuwt DressApp je duidelijk en vraagt om bevestiging.
 
 ## 3. Kleding fotograferen, toevoegen & bewerken
 
@@ -83,10 +83,10 @@ Op dag 5 heb je **50 basisitems** in je digitale kast en volop outfitcombinaties
 
 ### V: Wat is het verschil tussen automatische achtergrondverwijdering, fotoretouches en kledingkastfoto's met meerdere items?
 **A:**
-- **Automatische achtergrondverwijdering**: Draait automatisch wanneer je een foto van één kledingstuk of een gedragen outfit toevoegt (1 dagelijkse credit per kledingstuk in het Free-abonnement). Het schoont de achtergrond op en vult gegevens in terwijl je originele foto behouden blijft.
+- **Automatische achtergrondverwijdering**: Draait automatisch wanneer je een foto van één kledingstuk of een gedragen outfit toevoegt (1 dagelijkse credit per kledingstuk in het Gratis-abonnement). Het schoont de achtergrond op en vult gegevens in terwijl je originele foto behouden blijft.
 - **Fotoretouches (optioneel)**: Draait wanneer je **Foto bewerken** of **Herstellen** gebruikt (1 fotocredit). Het strijkt kreukels glad, verwijdert losse objecten zoals kledinghangers of vult afgesneden randen aan.
-- **Kledingkastfoto's met meerdere items (Manager- & Professional-abonnementen, of Free-accounts met 15+ fotocredits)**: Fotografeer kleding die in je kast hangt, een schoenenrek of een stapel shirts om tot 15 items vanuit één foto te splitsen en toe te voegen.
-  - **Zo krijgen Free-accounts toegang**: Omdat één kastfoto tot 15 kledingstukken kan herstellen, krijgen Free-accounts toegang zodra ze **15 of meer fotocredits** hebben (via creditpakketten op de Prijzen-pagina), of door te upgraden naar Manager of Professional.
+- **Kledingkastfoto's met meerdere items (Manager- & Professioneel-abonnementen, of Gratis-accounts met 15+ fotocredits)**: Fotografeer kleding die in je kast hangt, een schoenenrek of een stapel shirts om tot 15 items vanuit één foto te splitsen en toe te voegen.
+  - **Zo krijgen Gratis-accounts toegang**: Omdat één kastfoto tot 15 kledingstukken kan herstellen, krijgen Gratis-accounts toegang zodra ze **15 of meer fotocredits** hebben (via creditpakketten op de Prijzen-pagina), of door te upgraden naar Manager of Professioneel.
   - **5 beperkingen om rekening mee te houden**:
     1. Het best voor effen kleuren of eenvoudige strepen en ruiten; kan geen verborgen prints of fijne details lezen.
     2. Herstelde afbeeldingen tonen zelden echte draagsporen of veroudering.
@@ -114,7 +114,7 @@ Bijvoorbeeld: *"Stel een smart-casual outfit samen voor een regenachtig herfstdi
 ### V: Hoe werkt de Kofferplanner?
 **A:** Open **Koffer**, vul je bestemming, reisdata en reistype in (vakantie, zakenreis, weekendje weg). DressApp controleert de weersverwachting en stelt een mix-and-match-paklijst uit je kast samen voor elke dag van je reis.
 
-## 5. Outfitplanner, Garderobe-inzichten, Shopping Assistant & Marketplace
+## 5. Planner, Kastinzichten, Winkelassistent & Marktplaats
 
 ### V: Kan ik zelf outfits samenstellen en inplannen op een agenda?
 **A:** Ja. Zet in de **Outfitplanner** items op het canvas, pas laagjes aan, bekijk de preview en plan de outfit in op je **Outfitagenda** voor elke komende dag.
@@ -122,16 +122,16 @@ Bijvoorbeeld: *"Stel een smart-casual outfit samen voor een regenachtig herfstdi
 ### V: Wat kan ik zien in Garderobe-inzichten?
 **A:** **Garderobe-inzichten** toont de totale waarde van je kast, ranglijsten voor **Kosten per dragen**, meest gedragen en ongedragen stukken, kleurverdeling en seizoensbalans.
 
-### V: Hoe helpt de Shopping Assistant wanneer ik online winkel?
-**A:** Tijdens het winkelen in webshops vergelijkt de **Shopping Assistant** de maattabel van de winkel met je opgeslagen **Lichaamsmaten** om je beste maat voor te stellen en te laten zien hoe het item combineert met kleding die al in je kast hangt.
+### V: Hoe helpt de Winkelassistent wanneer ik online winkel?
+**A:** Tijdens het winkelen in webshops vergelijkt de **Winkelassistent** de maattabel van de winkel met je opgeslagen **Lichaamsmaten** om je beste maat voor te stellen en te laten zien hoe het item combineert met kleding die al in je kast hangt.
 
 ### V: Kan ik kleding die ik niet meer draag verkopen, ruilen of doneren?
-**A:** Ja. Op de **Marketplace** kunnen Free-accounts items aanbieden om te **Ruilen** of **Doneren**, terwijl **Manager**- en **Professional**-accounts items kunnen aanbieden voor **Verkoop**, **Verhuur**, **Ruil** of **Donatie**. Shoppers kunnen voor het kopen of ruilen ook op hun avatar bekijken hoe een Marketplace-item staat bij hun eigen kleding.
+**A:** Ja. Op de **Marktplaats** kunnen Gratis-accounts items aanbieden om te **Ruilen** of **Doneren**, terwijl **Manager**- en **Professioneel**-accounts items kunnen aanbieden voor **Verkoop**, **Verhuur**, **Ruil** of **Donatie**. Shoppers kunnen voor het kopen of ruilen ook op hun avatar bekijken hoe een Marktplaats-item staat bij hun eigen kleding.
 
 ## 6. Privacy, beveiliging & hulp krijgen
 
 ### V: Zijn mijn foto's en lichaamsmaten privé?
-**A:** Ja. Je lichaamsmaten en garderobefoto's blijven privé binnen je account, en we verkopen of delen ze nooit met adverteerders. Items zijn alleen zichtbaar voor anderen als je ervoor kiest ze op de openbare Marketplace te plaatsen.
+**A:** Ja. Je lichaamsmaten en garderobefoto's blijven privé binnen je account, en we verkopen of delen ze nooit met adverteerders. Items zijn alleen zichtbaar voor anderen als je ervoor kiest ze op de openbare Marktplaats te plaatsen.
 
 ### V: Waarom leken mijn schermen Inzichten of Stylist leeg toen ik net begon?
 **A:** Statistieken en outfitsuggesties hebben eerst kleding in je kast nodig. Zodra je een paar kledingstukken toevoegt, tonen **Garderobe-inzichten** en **Stylist** meteen resultaten.

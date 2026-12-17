@@ -4,11 +4,11 @@ Fai acquisti online e trova la taglia corrispondente alle tue misure corporee sa
 
 ## Panoramica
 
-L'estensione Chrome **Assistente Acquisti di DressApp** funziona sui siti dei negozi partner (come Zara e ASOS) per leggere le tabelle delle taglie del negozio, confrontarle con le tue misure salvate nel profilo e mostrarti la taglia consigliata mentre navighi. Su mobile puoi inoltre usare **Shopping Hub** direttamente dentro DressApp.
+L'estensione Chrome **Assistente Acquisti di DressApp** funziona sui siti dei negozi partner (come Zara e ASOS) per leggere le tabelle delle taglie del negozio, confrontarle con le tue misure salvate nel profilo e mostrarti la taglia consigliata mentre navighi. Su mobile puoi inoltre usare **Centro Acquisti** direttamente dentro DressApp.
 
 ## Prerequisiti
 
-- Google Chrome su computer desktop (oppure **Shopping Hub** dentro l'app mobile DressApp).
+- Google Chrome su computer desktop (oppure **Centro Acquisti** dentro l'app mobile DressApp).
 - Misure corporee salvate nel **Profilo** (altezza, peso, vita e lunghezza piede, oltre alle misure stimate di spalle, torace e fianchi).
 - Un account DressApp attivo.
 
@@ -32,4 +32,4 @@ I consigli sulla taglia e le note sulla vestibilità compaiono direttamente acca
 ## Limitazioni
 
 - Il rilevamento automatico della tabella taglie supporta i siti dei negozi partner; i layout personalizzati richiedono la selezione manuale tramite riquadro attorno alla tabella sullo schermo.
-- L'automazione del browser desktop richiede Google Chrome; chi acquista da mobile dovrebbe usare **Shopping Hub** nell'app DressApp.
+- L'automazione del browser desktop richiede Google Chrome; chi acquista da mobile dovrebbe usare **Centro Acquisti** nell'app DressApp.

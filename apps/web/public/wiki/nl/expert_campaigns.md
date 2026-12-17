@@ -4,7 +4,7 @@ Volg, bewerk, pauzeer, verleng of verwijder je lokale bedrijfspromoties vanuit j
 
 ## Overzicht
 
-Geverifieerde Fashion Experts met het Professional-abonnement kunnen al hun promotiecampagnes beheren vanuit **Mijn campagnes**. Elke campagne toont de actuele beoordelings- of livestatus samen met opties om de promotie te pauzeren, hervatten, verlengen of verwijderen.
+Geverifieerde mode-experts met het Professioneel-abonnement kunnen al hun promotiecampagnes beheren vanuit **Mijn campagnes**. Elke campagne toont de actuele beoordelings- of livestatus samen met opties om de promotie te pauzeren, hervatten, verlengen of verwijderen.
 
 ### Uitleg van campagnestatussen
 
@@ -18,7 +18,7 @@ Elke campagne toont een statusbadge met kleurcode:
 
 ## Vereisten
 
-- Een geverifieerd Fashion Expert-profiel met het **Professional**-abonnement.
+- Een geverifieerd mode-expertprofiel met het **Professioneel**-abonnement.
 - Ten minste één bestaande campagne met de status Concept, Actief, Gepauzeerd of Afgewezen.
 - Een gekoppeld PayPal-account wanneer je betaalt om een campagne te verlengen ($1,00 USD per extra dag).
 

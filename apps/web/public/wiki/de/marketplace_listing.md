@@ -9,7 +9,7 @@ Stellen Sie ungenutzte Teile aus Ihrer Garderobe zum **Verkauf**, zur **Miete**,
 ## Voraussetzungen
 
 - Ein registriertes DressApp-Konto mit bestätigter E-Mail-Adresse.
-- Tarif **Manager** oder **Professional** für **Verkaufs**- oder **Miet**-Inserate (Free-Konten können Artikel zum **Tausch** oder zur **Spende** einstellen).
+- Tarif **Manager** oder **Professional** für **Verkaufs**- oder **Miet**-Inserate (Kostenlos-Konten können Artikel zum **Tausch** oder zur **Spende** einstellen).
 - Eine unter **Profil** > **Zahlungseinstellungen** gespeicherte PayPal-E-Mail-Adresse für den Empfang von Verkäuferauszahlungen.
 
 ## Schritt-für-Schritt-Anleitung
@@ -25,7 +25,7 @@ Veröffentlichte Inserate erscheinen im öffentlichen Marktplatz-Feed – inklus
 
 ## Fehlerbehebung
 
-- **Artikel lässt sich nicht zum Verkauf oder zur Miete einstellen**: Free-Konten unterstützen nur **Tausch**- und **Spenden**-Inserate; führen Sie ein Upgrade auf **Manager** oder **Professional** durch, um Teile zu verkaufen oder zu vermieten.
+- **Artikel lässt sich nicht zum Verkauf oder zur Miete einstellen**: Kostenlos-Konten unterstützen nur **Tausch**- und **Spenden**-Inserate; führen Sie ein Upgrade auf **Manager** oder **Professional** durch, um Teile zu verkaufen oder zu vermieten.
 - **Warnung zur Auszahlungseinrichtung**: Stellen Sie sicher, dass Ihre PayPal-Empfänger-E-Mail unter **Profil** > **Zahlungseinstellungen** korrekt gespeichert ist.
 
 ## Einschränkungen

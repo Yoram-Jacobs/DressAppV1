@@ -20,7 +20,7 @@ Cada cuenta de DressApp funciona de inmediato sin requerir claves de API externa
    - Cualquier saldo positivo de créditos de foto (> 0) te permite usar **Editar foto** en prendas individuales, y tener **15 o más créditos de foto** habilita las fotos de armario con varias prendas en el plan Gratuito.
 
 3. **Plan Manager ($10/mes o $100/año)**:
-   - Incluye espacio ilimitado en el armario, estilismo diario y escaneo de prendas ilimitados, **100 créditos de foto mensuales**, fotos de armario con varias prendas, alertas matutinas de atuendos, sincronización con Calendario, venta y alquiler en el Mercado, Importación de armario y acceso completo a **Trend Scout**.
+   - Incluye espacio ilimitado en el armario, estilismo diario y escaneo de prendas ilimitados, **100 créditos de foto mensuales**, fotos de armario con varias prendas, alertas matutinas de atuendos, sincronización con Calendario, venta y alquiler en el Mercado, Importación de armario y acceso completo a **Explorador de tendencias**.
 
 4. **Plan Professional ($15/mes o $150/año)**:
    - Diseñado para estilistas, sastres y creadores.

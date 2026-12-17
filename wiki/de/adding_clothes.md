@@ -10,8 +10,8 @@ Sie können Kleidung hinzufügen, indem Sie Fotos mit Ihrer Kamera aufnehmen, ge
 
 - Ein DressApp-Konto (funktioniert sofort ohne Einrichtung externer API-Schlüssel).
 - Eine Gerätekamera oder gespeicherte Fotos Ihrer Kleidung.
-- Verfügbarer Kleiderschrank-Speicherplatz (Free-Konten enthalten 100 Artikelplätze, erweiterbar auf 150 durch Einladungen; die Tarife Manager und Professional bieten unbegrenzten Platz).
-- Verfügbare Credits: Free-Konten erhalten 10 tägliche Credits (über 30 Tage auf bis zu 300 ansparbar) für Einzelteil- und Outfit-Scans. Kleiderschrank-Fotos mit mehreren Artikeln erfordern den Tarif **Manager** oder **Professional** oder **15 oder mehr Foto-Credits** auf einem Free-Konto.
+- Verfügbarer Kleiderschrank-Speicherplatz (Kostenlos-Konten enthalten 100 Artikelplätze, erweiterbar auf 150 durch Einladungen; die Tarife Manager und Professional bieten unbegrenzten Platz).
+- Verfügbare Credits: Kostenlos-Konten erhalten 10 tägliche Credits (über 30 Tage auf bis zu 300 ansparbar) für Einzelteil- und Outfit-Scans. Kleiderschrank-Fotos mit mehreren Artikeln erfordern den Tarif **Manager** oder **Professional** oder **15 oder mehr Foto-Credits** auf einem Kostenlos-Konto.
 
 ## Schritt-für-Schritt-Anleitung
 
@@ -23,14 +23,14 @@ Sie können Kleidung hinzufügen, indem Sie Fotos mit Ihrer Kamera aufnehmen, ge
    - DressApp verarbeitet drei Fotoarten automatisch:
      - **Ein einzelnes Kleidungsstück**, flach auf einem Bett, einem Tisch oder einem Kleiderbügel ausgebreitet.
      - **Ein komplettes, von einer Person getragenes Outfit**, das DressApp in separate Karten für jede Schicht (**Basisschicht**, **Zwischenschicht**, **Außenschicht / Shell**), Unterteil, Schuhe und Accessoires aufteilt.
-     - **Kleiderschrank-Fotos mit mehreren Artikeln** (verfügbar in den Tarifen Manager und Professional oder auf Free-Konten mit **15 oder mehr Foto-Credits**): Fotografieren Sie Kleidung direkt in Ihrem Kleiderschrank, um mehrere Teile mit weniger Aufnahmen hinzuzufügen – etwa Kleidungsstücke auf Bügeln, ein Schuhregal, einen Stapel gefalteter Hemden oder zusammengruppierte Stücke.
+     - **Kleiderschrank-Fotos mit mehreren Artikeln** (verfügbar in den Tarifen Manager und Professional oder auf Kostenlos-Konten mit **15 oder mehr Foto-Credits**): Fotografieren Sie Kleidung direkt in Ihrem Kleiderschrank, um mehrere Teile mit weniger Aufnahmen hinzuzufügen – etwa Kleidungsstücke auf Bügeln, ein Schuhregal, einen Stapel gefalteter Hemden oder zusammengruppierte Stücke.
 
-3. **Kleiderschrank-Fotos mit mehreren Artikeln im Free-Tarif nutzen**:
+3. **Kleiderschrank-Fotos mit mehreren Artikeln im Kostenlos-Tarif nutzen**:
    - Kleiderschrank-Fotos mit mehreren Artikeln können bis zu 15 Teile aus einer einzigen Aufnahme verarbeiten und verbrauchen 1 Foto-Credit pro wiederhergestelltem Artikel.
-   - Free-Konten starten mit 5 einmaligen Bonus-Foto-Credits, um Foto-Retuschen und Einzelteil-Neuaufnahmen auszuprobieren. Da ein einziges Schrankfoto bis zu 15 Kleidungsstücke enthalten kann, würden 5 Credits mitten im Vorgang aufgebraucht sein.
-   - Nutzerinnen und Nutzer im Free-Tarif mit einem positiven Foto-Credit-Guthaben (> 0) können jederzeit **Foto bearbeiten** für einzelne Artikel nutzen.
+   - Kostenlos-Konten starten mit 5 einmaligen Bonus-Foto-Credits, um Foto-Retuschen und Einzelteil-Neuaufnahmen auszuprobieren. Da ein einziges Schrankfoto bis zu 15 Kleidungsstücke enthalten kann, würden 5 Credits mitten im Vorgang aufgebraucht sein.
+   - Nutzerinnen und Nutzer im Kostenlos-Tarif mit einem positiven Foto-Credit-Guthaben (> 0) können jederzeit **Foto bearbeiten** für einzelne Artikel nutzen.
    - Kaufen Sie auf der Seite **Preise** ein Credit-Paket (10, 50 oder 100 nicht verfallende Credits), um Kleiderschrank-Fotos mit mehreren Artikeln freizuschalten, sobald Sie über **15 oder mehr Foto-Credits** verfügen, oder führen Sie ein Upgrade auf **Manager** oder **Professional** durch (die jeweils 100 monatliche Foto-Credits enthalten).
-   - Lädt ein Free-Konto mit weniger als 15 Foto-Credits ein Schrankfoto mit mehreren Artikeln hoch, fordert DressApp Sie auf, das Bild zu überspringen, ein Credit-Paket zu kaufen oder Ihren Tarif upzugraden.
+   - Lädt ein Kostenlos-Konto mit weniger als 15 Foto-Credits ein Schrankfoto mit mehreren Artikeln hoch, fordert DressApp Sie auf, das Bild zu überspringen, ein Credit-Paket zu kaufen oder Ihren Tarif upzugraden.
 
 4. **Automatische Hintergrundentfernung & Tagging**:
    - DressApp bereinigt den Hintergrund rund um jedes Stück und ergänzt **Kategorie**, **Unterkategorie** (unterscheidet Sweatshirts und Hoodies von T-Shirts), **Farben**, **Muster**, **Material**, **Saison** und **Anlass**.
@@ -48,8 +48,8 @@ Sie können Kleidung hinzufügen, indem Sie Fotos mit Ihrer Kamera aufnehmen, ge
 
 ## Fehlerbehebung
 
-- **Fehlermeldung „Kleiderschrank voll“**: Free-Konten starten mit 100 Artikelplätzen (bis zu 150 mit Einladungen). Teilen Sie Ihren Einladungslink über **Profil**, um +10 kostenlose Plätze pro geworbener Person zu erhalten, oder upgraden Sie auf **Manager** oder **Professional**.
-- **Kleiderschrank-Foto mit mehreren Artikeln im Free-Tarif blockiert**: Stellen Sie sicher, dass Ihr Foto-Credit-Guthaben mindestens 15 beträgt (über ein Credit-Paket unter **Preise**), überspringen Sie das Mehrfachbild und fotografieren Sie die Teile einzeln oder upgraden Sie auf **Manager** oder **Professional**.
+- **Fehlermeldung „Kleiderschrank voll“**: Kostenlos-Konten starten mit 100 Artikelplätzen (bis zu 150 mit Einladungen). Teilen Sie Ihren Einladungslink über **Profil**, um +10 kostenlose Plätze pro geworbener Person zu erhalten, oder upgraden Sie auf **Manager** oder **Professional**.
+- **Kleiderschrank-Foto mit mehreren Artikeln im Kostenlos-Tarif blockiert**: Stellen Sie sicher, dass Ihr Foto-Credit-Guthaben mindestens 15 beträgt (über ein Credit-Paket unter **Preise**), überspringen Sie das Mehrfachbild und fotografieren Sie die Teile einzeln oder upgraden Sie auf **Manager** oder **Professional**.
 - **Stapel-Upload wirkt langsam**: Mehrfach-Uploads und Fotos mit mehreren Artikeln laufen im Hintergrund weiter, sodass Sie während des Scans einfach in Ihrer Garderobe weiterstöbern können.
 
 ## Einschränkungen
@@ -62,4 +62,4 @@ Das Fotografieren von Kleiderbügeln, Schuhregalen oder Stapeln spart Zeit, unte
 4. **Geschätzte Details**: Teilweise verdeckte Stücke erhalten unter Umständen geschätzte Farben oder Muster – prüfen Sie daher jede Karte vor dem Speichern.
 5. **Foto-Credit-Verbrauch**: Jedes aus einem Mehrfach-Schrankfoto wiederhergestellte Teil verbraucht 1 Foto-Credit.
 
-Für gemusterte Stücke, filigrane Stickereien oder Kleidungsstücke, bei denen der genaue Erhaltungszustand wichtig ist, nehmen Sie am besten ein einzelnes Flat-Lay-Foto in einem hellen Raum auf einem kontrastreichen Hintergrund auf.
+Für gemusterte Stücke, filigrane Stickereien oder Kleidungsstücke, bei denen der genaue Erhaltungszustand wichtig ist, nehmen Sie am besten ein einzelnes Flachlage-Foto in einem hellen Raum auf einem kontrastreichen Hintergrund auf.

@@ -4,7 +4,7 @@ Inspecciona prendas individuales de cerca en 3D o pruébate atuendos completos e
 
 ## Descripción general
 
-El **Probador 3D** te permite girar en 360°, hacer zoom sobre las telas, activar o desactivar capas del conjunto y ver cómo cae un atuendo completo sobre tu avatar 3D antes de vestirte. Cuando quieras examinar una sola pieza por separado, como un hoodie, una camisa con cuello, un par de tacones, un bolso o un sombrero, la **Vista 3D** abre esa prenda de inmediato sin esperar a que cargue el avatar.
+El **Probador 3D** te permite girar en 360°, hacer zoom sobre las telas, activar o desactivar capas del conjunto y ver cómo cae un atuendo completo sobre tu avatar 3D antes de vestirte. Cuando quieras examinar una sola pieza por separado, como una sudadera con capucha, una camisa con cuello, un par de tacones, un bolso o un sombrero, la **Vista 3D** abre esa prenda de inmediato sin esperar a que cargue el avatar.
 
 ## Requisitos previos
 
@@ -15,7 +15,7 @@ El **Probador 3D** te permite girar en 360°, hacer zoom sobre las telas, activa
 ## Instrucciones paso a paso
 
 1. **Abre el Probador 3D o la Vista 3D individual**:
-   - **Prueba de atuendo completo en 3D**: Toca **Probar en 3D** desde el **Planificador de Atuendos**, Atuendos Guardados o las tarjetas de atuendo de Estilista, o toca **Probador 3D** en tu **Armario** o en la pantalla de vista previa de **Añadir prenda** (en móvil, abre **Probar en 3D** desde la vista previa del Planificador de Atuendos).
+   - **Prueba de atuendo completo en 3D**: Toca **Probar en 3D** desde el **Planificador**, Atuendos Guardados o las tarjetas de atuendo de Estilista, o toca **Probador 3D** en tu **Armario** o en la pantalla de vista previa de **Añadir prenda** (en móvil, abre **Probar en 3D** desde la vista previa del Planificador).
    - **Vista 3D de una sola prenda**: Abre la página de detalles de cualquier prenda en web y toca **Vista 3D** para inspeccionar ese artículo por separado de inmediato. Toca **Mostrar avatar** dentro del estudio en cualquier momento para ver cómo queda en tu modelo 3D, o **Solo prenda** para ocultar el avatar nuevamente.
 2. **Orbita, haz zoom y cambia las vistas de cámara**:
    - Arrastra en cualquier parte del lienzo para girar 360°, pellizca o haz scroll para acercar y usa los botones de cámara predefinidos (**Cuerpo entero**, **Parte superior**, **Parte inferior**, **Vista lateral**, **Vista trasera**, **Giro 360°** y **Restablecer vista**) para encuadrar cada ángulo.
@@ -23,7 +23,7 @@ El **Probador 3D** te permite girar en 360°, hacer zoom sobre las telas, activa
    - Despliega **Capas del conjunto** para ver las prendas apiladas en orden natural de vestir (desde camisetas base y pantalones hasta abrigos, calzado y accesorios).
    - Toca el ícono del **Ojo** junto a cualquier capa para ocultarla o mostrarla temporalmente, o toca una fila de prenda para abrir sus detalles completos.
 4. **Usa los controles inteligentes de prenda y avisos de conflicto**:
-   - Aparecen interruptores contextuales automáticamente cuando llevas prendas compatibles: **Capucha puesta / Capucha bajada** (hoodies y abrigos con capucha), **Cuello abierto / Cuello abotonado** (camisas con cuello; se abotona automáticamente con corbata) y **Bandana completa / Banda doblada** (bandanas y cintas para el cabello).
+   - Aparecen interruptores contextuales automáticamente cuando llevas prendas compatibles: **Capucha puesta / Capucha bajada** (sudaderas con capucha y abrigos con capucha), **Cuello abierto / Cuello abotonado** (camisas con cuello; se abotona automáticamente con corbata) y **Bandana completa / Banda doblada** (bandanas y cintas para el cabello).
    - Si tu atuendo tiene un conflicto de capas, activa **Requiere atención** para marcar la prenda afectada directamente en 3D.
 5. **Visualiza fotos multiángulo y ajuste realista**:
    - Las prendas vinculadas con fotos frontales, traseras y laterales mediante **Grupos de prendas** muestran texturas reales fotografiadas por todos los lados; las prendas con una sola foto generan automáticamente una parte trasera limpia a juego.
@@ -41,6 +41,6 @@ La **Vista 3D** abre prendas individuales de inmediato por sí solas, mientras q
 
 ## Limitaciones
 
-- Tanto las vistas previas 3D en web como en móvil requieren hardware y navegadores compatibles con WebGL; los dispositivos antiguos sin soporte WebGL deben usar la vista previa 2D del Planificador de Atuendos.
+- Tanto las vistas previas 3D en web como en móvil requieren hardware y navegadores compatibles con WebGL; los dispositivos antiguos sin soporte WebGL deben usar la vista previa 2D del Planificador.
 - Si una prenda solo tiene una foto frontal (y no tiene fotos traseras o laterales vinculadas mediante **Grupos de prendas**), el motor 3D crea automáticamente una parte trasera limpia a juego en lugar de mostrar estampados traseros reales fotografiados.
-- En la aplicación móvil, el **Probador 3D** se abre actualmente desde la vista previa del **Planificador de Atuendos**; la **Vista 3D** independiente en las páginas de detalles de cada prenda está disponible actualmente en web.
+- En la aplicación móvil, el **Probador 3D** se abre actualmente desde la vista previa del **Planificador**; la **Vista 3D** independiente en las páginas de detalles de cada prenda está disponible actualmente en web.

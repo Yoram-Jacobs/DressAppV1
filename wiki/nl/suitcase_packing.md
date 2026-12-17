@@ -9,7 +9,7 @@ De pagina **Koffer** heeft twee tabbladen: **Actieve reis** (reisgegevens invull
 ## Vereisten
 
 - Een ingelogd DressApp-account met opgeslagen kledingstukken in je kast.
-- Beschikbare credits: Free-accounts gebruiken dagelijkse credits bij het genereren of bijwerken van een kofferplan (10 dagelijkse credits, op te sparen tot 300 in 30 dagen); de abonnementen **Manager** en **Professional** bevatten onbeperkt dagelijks gebruik.
+- Beschikbare credits: Gratis-accounts gebruiken dagelijkse credits bij het genereren of bijwerken van een kofferplan (10 dagelijkse credits, op te sparen tot 300 in 30 dagen); de abonnementen **Manager** en **Professioneel** bevatten onbeperkt dagelijks gebruik.
 - Stad (of steden) van bestemming, vertrek- en retourdatum en het reisdoel.
 
 ## Stapsgewijze instructies
@@ -17,7 +17,7 @@ De pagina **Koffer** heeft twee tabbladen: **Actieve reis** (reisgegevens invull
 1. Open **Koffer** via de hoofdnavigatiebalk.
 2. Vul onder **Actieve reis** de velden **Bestemmingen** (bijvoorbeeld `"Rome, Vaticaanstad"`), **Vertrekdatum**, **Retourdatum**, **Doel** (`Zakenreis`, `Hotelvakantie / Ontspanning`, `Safarireis`, `Kamperen in de natuur` of `Trekking / Outdoor`) en **Gewenste stijl** (zoals casual bedekkend of smart-casual) in.
 3. Verstuur het formulier om je dag-tot-dag reisoutfits en gegroepeerde paklijst (`Bovenstuk`, `Onderstuk`, `Jurk`, `Buitenkleding`, `Schoenen`, `Accessoire`) te genereren.
-4. Bekijk de weernotities voor je bestemming, culturele of veiligheidsadviezen en eventuele **Ontbrekende items** die worden voorgesteld vanuit Marketplace-aanbiedingen of lokale winkels.
+4. Bekijk de weernotities voor je bestemming, culturele of veiligheidsadviezen en eventuele **Ontbrekende items** die worden voorgesteld vanuit Marktplaats-aanbiedingen of lokale winkels.
 5. Typ verzoeken in het chatvak om de lijst aan te passen (bijvoorbeeld `"Voeg een casual dineroutfit toe voor dag 2"`), of voeg handmatig kledingstukken uit je kast toe en wissel items om.
 6. Tik op **Goedkeuren** om de checklist op te slaan, vink elk item af zodra je het in je tas stopt, of tik op **Opnieuw instellen** wanneer je een nieuwe reis wilt plannen (goedgekeurde reizen blijven bewaard in **Reisarchief**).
 
@@ -35,4 +35,4 @@ Je krijgt een gecategoriseerde paklijst die gekoppeld is aan dagelijkse reisoutf
 
 - Voorgestelde outfits zijn gebaseerd op items die al in je kast staan; hiaten in je garderobe verschijnen als aanbevelingen voor ontbrekende items en niet als bestaande kastkleding.
 - De weersnauwkeurigheid neemt af bij reizen die ruim buiten de reguliere termijn voor korte weersverwachtingen worden gepland.
-- Free-accounts verbruiken dagelijkse credits voor het genereren van de koffer en chatwijzigingen.
+- Gratis-accounts verbruiken dagelijkse credits voor het genereren van de koffer en chatwijzigingen.
