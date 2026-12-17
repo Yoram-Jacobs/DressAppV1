@@ -2,12 +2,10 @@ import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react
 import { useTranslation } from 'react-i18next';
 import {
   Camera,
-  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
-  ExternalLink,
   Footprints,
   Layers,
   Palette,

@@ -13,20 +13,19 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Optional, Literal, Dict
-from urllib.parse import urlparse
+from typing import Any, Literal, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict
 
 from app.db.database import get_db
-from app.models.schemas import AiCreditPurchase, User, CreditBucket, CreditType
+from app.models.schemas import User
 from app.models.credit import prune_expired_buckets
 
 from app.services import paypal_client
 from app.services.auth import get_current_user, get_current_user_optional
 from app.services.credit_manager import CREDIT_PACK_PRICES
-from app.services.pricing import get_user_ai_balance, apply_credit_rollover as apply_daily_allocation
+from app.services.pricing import apply_credit_rollover as apply_daily_allocation
 from app.services.token_meter import TokenMeter
 from app.config import settings
 
@@ -346,21 +345,6 @@ async def create_purchase(
         "credits": credits_amount,
         "amount_cents": amount_cents,
     }
-
-
-def _extract_paypal_capture_status(captured: dict[str, Any] | None) -> str:
-    if not isinstance(captured, dict):
-        return ""
-    captures = (
-        (captured.get("purchase_units") or [{}])[0]
-        .get("payments", {})
-        .get("captures", [])
-    )
-    if captures and isinstance(captures[0], dict) and captures[0].get("status"):
-        return str(captures[0]["status"]).upper()
-    if captured.get("status"):
-        return str(captured["status"]).upper()
-    return ""
 
 
 @ai_credits_router.post("/purchase/{purchase_id}/capture")

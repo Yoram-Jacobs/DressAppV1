@@ -461,7 +461,7 @@ export default function Closet() {
     }
   };
 
-  const handleDragEnd = (e) => {
+  const handleDragEnd = () => {
     setDraggedId(null);
     setDragOverId(null);
   };
@@ -2578,7 +2578,7 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
           <span className="min-w-0 truncate text-[12px] text-text-brand font-semibold">
             {isSet
               ? (() => {
-                const sorted = groupItems.toSorted((a, b) =>
+                const sorted = groupItems.toSorted((a) =>
                   a.group_role === "host" ? -1 : 1,
                 );
 

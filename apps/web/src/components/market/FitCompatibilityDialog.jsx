@@ -10,15 +10,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
-import { AlertTriangle, Sparkles, User, Tag, HelpCircle } from 'lucide-react';
+import { AlertTriangle, Sparkles, User, Tag } from 'lucide-react';
 
 export default function FitCompatibilityDialog({
   open,
   onOpenChange,
   onProceed,
   fitCheck,
-  listing,
 }) {
   const { t } = useTranslation();
 

@@ -1014,7 +1014,6 @@ export function createFittedFootwearGeometry({ isMale = false, spec, layout } = 
   const yOutsoleBottom = yWelt - sole;
   const z0 = a.heelZ - (isSneaker ? 0.010 : 0.014);
   const z1 = a.toeZ + (isSneaker ? 0.012 : 0.016);
-  const nz = 36;
   const nArch = 24;
   const nSole = 10;
   const ring = nArch + nSole;
@@ -1244,7 +1243,7 @@ export function createFittedFootwearGeometry({ isMale = false, spec, layout } = 
  * contoured arch-hugging wedges) for heeled footwear in the posed, lifted local frame.
  * Returns null for flat footwear without heel elevation.
  */
-export function createHeelGeometry({ isMale = false, spec, pose } = {}) {
+export function createHeelGeometry({ isMale: _isMale = false, spec, pose } = {}) {
   if (!pose?.active || !spec || spec.heelHeight < 0.02 || spec.heelStyle === 'platform') return null;
   const supportsStandaloneHeel =
     spec.kind === 'heel' ||

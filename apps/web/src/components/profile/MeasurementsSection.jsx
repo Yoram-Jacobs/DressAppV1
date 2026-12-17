@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Ruler, Sparkles, Loader2 } from 'lucide-react';
 import { AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
@@ -17,7 +16,6 @@ export function MeasurementsSection({
   lUnit,
   isFemale,
   isFreshStart,
-  hasFilledBasic,
   predicting,
   hasPredicted,
 }) {

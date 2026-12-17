@@ -23,7 +23,7 @@
  * receipt uploads each remember their own last directory independently.
  */
 
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 
 // ---------------------------------------------------------------------------
 // IndexedDB helpers — lightweight, no dependency on idb library

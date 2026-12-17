@@ -46,12 +46,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { useClosetStore } from "@/lib/useClosetStore";
 import { useSuitcaseStore } from "@/lib/useSuitcaseStore";
-import { KNOWN_WELCOME_MESSAGES, deduplicateSentences, separateModestyAndSafety } from "@/lib/suitcaseStore";
+import { KNOWN_WELCOME_MESSAGES, separateModestyAndSafety } from "@/lib/suitcaseStore";
 import { bestImageUrl } from "@/lib/itemImage";
 import { toast } from "sonner";
 import { labelForCategory, labelForRole } from "@/lib/taxonomy";
 import { useAuth } from "@/lib/auth";
-import { useTierLimits } from "@/hooks/useTierLimits";
 import { useModalBack } from "@/lib/useModalBack";
 import AvatarViewer from "@/components/AvatarViewer";
 import {
@@ -355,7 +354,6 @@ function OutfitCanvas({
 function Suitcase() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { isFree } = useTierLimits();
   const closet = useClosetStore({ prewarm: true });
 
   const suitcaseStoreState = useSuitcaseStore({ prewarm: true });
@@ -377,7 +375,7 @@ function Suitcase() {
 
   // Full screen view state
   const [fullscreenOutfit, setFullscreenOutfit] = useState(null);
-  const [refining, setRefining] = useState(false);
+  const [, setRefining] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(
     !suitcaseStoreState.lastFullSync,
   );
@@ -404,7 +402,7 @@ function Suitcase() {
           defaultValue: "Archives deleted successfully.",
         }),
       );
-    } catch (e) {
+    } catch {
       toast.error(
         t("suitcase.archiveDeleteError", {
           defaultValue: "Failed to delete archives.",
@@ -840,7 +838,7 @@ function Suitcase() {
                 }),
               );
             }
-          } catch (err) {
+          } catch {
             toast.error(
               t("suitcase.activeRefineError", {
                 defaultValue: "Failed to update outfits.",
@@ -851,7 +849,7 @@ function Suitcase() {
           }
         }
       }
-    } catch (err) {
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
@@ -943,7 +941,7 @@ function Suitcase() {
       });
       setPackingData(res);
       setViewState("reviewing");
-    } catch (e) {
+    } catch {
       toast.error(
         t("suitcase.packError", {
           defaultValue:
@@ -1033,7 +1031,7 @@ function Suitcase() {
         fetchArchives();
         closet.incrementalSync(); // sync changes in main closet
       }
-    } catch (e) {
+    } catch {
       ignoreAutoSaveRef.current = false;
       toast.error(
         t("suitcase.approveError", { defaultValue: "Approve failed" }),
@@ -1097,7 +1095,7 @@ function Suitcase() {
           defaultValue: "Packing list refined with your updates!",
         }),
       );
-    } catch (e) {
+    } catch {
       toast.error(
         t("suitcase.refineError", { defaultValue: "Refinement failed." }),
       );
@@ -1290,7 +1288,7 @@ function Suitcase() {
       );
       fetchActiveSuitcase();
       closet.incrementalSync();
-    } catch (e) {
+    } catch {
       toast.error(
         t("suitcase.deleteItemError", { defaultValue: "Delete item failed." }),
       );
@@ -1339,7 +1337,7 @@ function Suitcase() {
 
         closet.incrementalSync();
       }
-    } catch (e) {
+    } catch {
       toast.error(
         t("suitcase.unpackError", { defaultValue: "Unpack failed." }),
       );
@@ -1369,7 +1367,7 @@ function Suitcase() {
         setShowSimModal(false);
         setSimLocation("");
       }
-    } catch (e) {
+    } catch {
       toast.error(
         t("suitcase.simulationError", { defaultValue: "Simulation failed." }),
       );
@@ -1403,7 +1401,7 @@ function Suitcase() {
           defaultValue: "Trip completed. Unpacking ready.",
         });
       }
-    } catch (e) {
+    } catch {
       return "";
     }
   }, [activeSuitcase, t]);

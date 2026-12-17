@@ -15,8 +15,6 @@ import {
   ShoppingBag,
   Watch,
   Lock,
-  Check,
-  Ban,
   Sparkle
 } from 'lucide-react';
 import { useStoreState } from '@/lib/createSimpleStore';
@@ -653,7 +651,6 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     setAiRationale('');
     setAiRationaleOutfitKey('');
 
-    let spinCount = 0;
     const spinTimer = setInterval(() => {
       if (duplicatedOuterwears.length > 1) outerwearApi?.scrollTo(Math.floor(Math.random() * duplicatedOuterwears.length), true);
       if (duplicatedTops.length > 1) topApi?.scrollTo(Math.floor(Math.random() * duplicatedTops.length), true);
@@ -661,7 +658,6 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       if (duplicatedBottoms.length > 1) bottomApi?.scrollTo(Math.floor(Math.random() * duplicatedBottoms.length), true);
       if (duplicatedShoes.length > 1) shoeApi?.scrollTo(Math.floor(Math.random() * duplicatedShoes.length), true);
       if (duplicatedAccessories.length > 1) accessoryApi?.scrollTo(Math.floor(Math.random() * duplicatedAccessories.length), true);
-      spinCount++;
     }, 120);
 
     try {

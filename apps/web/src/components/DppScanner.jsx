@@ -70,7 +70,7 @@ export const DppScanner = ({ open, onOpenChange, onDecoded }) => {
             active = false;
             try {
               instance.stop().catch(() => {});
-            } catch (_) {
+            } catch {
               /* no-op */
             }
             onDecoded(decodedText);
@@ -103,11 +103,11 @@ export const DppScanner = ({ open, onOpenChange, onDecoded }) => {
             .finally(() => {
               try {
                 inst.clear();
-              } catch (_) {
+              } catch {
                 /* ignore */
               }
             });
-        } catch (_) {
+        } catch {
           /* ignore */
         }
       }
@@ -130,12 +130,12 @@ export const DppScanner = ({ open, onOpenChange, onDecoded }) => {
       try {
         const result = await scanner.scanFile(file, /* showImage = */ false);
         onDecoded(result);
-      } catch (err) {
+      } catch {
         toast.error(t("dpp.scanner.noCodeInImage"));
       } finally {
         try {
           await scanner.clear();
-        } catch (_) {
+        } catch {
           /* ignore */
         }
         if (holder.parentElement) holder.parentElement.removeChild(holder);

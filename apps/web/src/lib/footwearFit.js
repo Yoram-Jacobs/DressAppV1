@@ -637,7 +637,7 @@ export function createFittedFootwearGeometry({ isMale = false, spec, layout, has
  * Builds the heel posts (or wedge / platform blocks) for heeled footwear in the posed,
  * lifted local frame. Returns null for flat footwear without heel elevation.
  */
-export function createHeelGeometry({ isMale = false, spec, pose } = {}) {
+export function createHeelGeometry({ isMale: _isMale = false, spec, pose } = {}) {
   if (!pose?.active || !spec || spec.heelHeight < 0.02) return null;
   const a = pose.anatomy;
   const floorY = -pose.groupLift;

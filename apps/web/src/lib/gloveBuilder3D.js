@@ -200,7 +200,6 @@ export function extractGlovePhotoLayout(rgbaData, w, h) {
 
   const analyzeBox = (c0, c1, r0, r1) => {
     const bw = Math.max(1, c1 - c0);
-    const bh = Math.max(1, r1 - r0);
     const rowBoxes = [];
     for (let r = r0; r <= r1; r++) {
       let fc = -1, lc = -1, cnt = 0;
@@ -808,7 +807,6 @@ export function createRealisticGlovesGeometry({
     const box = isLeftHand
       ? (photoLayout.leftHandBox || photoLayout.leftBox)
       : (photoLayout.rightHandBox || photoLayout.rightBox);
-    const uSpan = Math.max(0.05, box.uMax - box.uMin);
     const vTip = box.vTip;
     const vKnuckle = box.vKnuckle;
     const vWrist = box.vWrist;

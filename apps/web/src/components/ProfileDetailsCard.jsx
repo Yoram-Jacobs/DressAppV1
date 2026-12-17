@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
 import { Check, Loader2, Sparkles, RefreshCw } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,16 +26,12 @@ import {
 export function ProfileDetailsCard() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const nav = useNavigate();
 
   const {
     form,
     setForm,
-    busy,
-    setBusy,
     isFreshStart,
     isDirty,
-    isFreshStartInitial,
     setField,
     setNested,
     setCampaignPref,
@@ -45,7 +40,7 @@ export function ProfileDetailsCard() {
 
   const { syncingGoogle, syncGoogleProfile } = useGoogleSync(form, setForm, t);
 
-  const { save, busy: saveBusy, saveStatus } = useSaveProfile(form, isDirty, baselineRef, t);
+  const { save, saveStatus } = useSaveProfile(form, isDirty, baselineRef, t);
 
   useEffect(() => {
     const handleSaveFull = (e) => {

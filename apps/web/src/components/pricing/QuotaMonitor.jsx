@@ -1,18 +1,13 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
-  CreditCard as Coins, 
   TrendingUp, 
   ShieldAlert, 
   ArrowRight,
-  Check
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { Badge } from '@/components/ui/badge';
 
 export function QuotaMonitor({ quotaStatus, pricingData }) {
   const { t } = useTranslation();
@@ -22,12 +17,10 @@ export function QuotaMonitor({ quotaStatus, pricingData }) {
   const isFree = currentPlan === 'free';
 
   // Determine display state based on quota status
-  let quotaVariant = 'success';
   let quotaTitle = t('pricing.alerts.all_set', { defaultValue: 'All Set' });
   let needsUpgradeLink = false;
 
   if (!quotaStatus.can_proceed) {
-    quotaVariant = 'danger';
     quotaTitle = t('pricing.alerts.exhausted', { defaultValue: 'Limit Reached' });
     needsUpgradeLink = true;
   }

@@ -934,7 +934,6 @@ describe('shoulder line detection and hoodie mapping', () => {
     expect(shell.ok).toBe(true);
 
     const fIdx = shell.front.index.array;
-    const fPos = shell.front.attributes.position;
     const vw = nx + 1;
 
     // Check that every row between fabric top and fabric bottom has vertices referenced by triangles

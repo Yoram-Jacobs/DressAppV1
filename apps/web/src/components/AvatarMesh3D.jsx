@@ -1,7 +1,6 @@
 import React, { useMemo, useEffect, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { poseAvatarGeometry } from '@/lib/footwearFitting';
-import * as THREE from 'three';
 import { resolveHairProperties, applyAvatarAppearance } from './DynamicAvatar';
 
 export { applyAvatarAppearance };
@@ -62,8 +61,6 @@ export function retractCoveredAvatarSkin(geometry, coveredZones = null, isMale =
   const arr = pos.array;
   const n = pos.count;
   const footCx = isMale ? 0.148 : 0.170;
-  const footCz = isMale ? 0.055 : 0.095;
-  const hatBrimY = isMale ? 1.66 : 1.58;
   const isHairMesh = Boolean(
     (materialName && materialName.toLowerCase().includes('hair')) ||
     (meshName && meshName.toLowerCase().includes('hair'))

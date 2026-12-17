@@ -566,7 +566,7 @@ export default function DressingRoom3D({
         } else if (controlsRef?.current) {
           try {
             controlsRef.current.update();
-          } catch (_) {}
+          } catch {}
         }
       }
     };
@@ -1229,7 +1229,7 @@ export default function DressingRoom3D({
               setIsContextLost(false);
               try {
                 useGLTF.clear();
-              } catch (_) {}
+              } catch {}
               setCanvasKey((k) => k + 1);
             }}
           >

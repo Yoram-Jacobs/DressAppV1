@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/accordion';
 import { Field } from './primitives.jsx';
 
-export function PreferencesSection({ form, setNested, t, wUnit, lUnit }) {
+export function PreferencesSection({ setNested, t, wUnit, lUnit }) {
   return (
     <AccordionItem value="preferences" className="p-3 border border-border rounded-[12px] bg-white overflow-hidden shadow-sm hover:shadow-[0_4px_20px_-4px_rgba(0,0,0,0.08)] hover:border-primary-brand hover:bg-primary-shadow transition-all duration-300">
       <AccordionTrigger className="hover:no-underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none py-0">

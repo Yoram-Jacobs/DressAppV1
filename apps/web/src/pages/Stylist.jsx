@@ -26,11 +26,10 @@ import {
   Bell,
   ChevronLeft,
   ChevronRight,
-  GripVertical,
   ArrowLeft,
   Share2,
   ShirtIcon, 
-  Key, Shirt, CalendarCheck2, CalendarPlus, Crown,
+  Key, Shirt, CalendarCheck2, CalendarPlus,
   Search, Info
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -39,7 +38,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
@@ -50,7 +48,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
@@ -59,7 +56,6 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { Pencil, Check } from 'lucide-react';
 import { useClosetStore } from '@/lib/useClosetStore';
-import { closetStore } from '@/lib/closetStore';
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
 import { useLocalStorageSync } from '@/lib/useLocalStorageSync';
 import { usePinchGridDensity, PinchDensityControl, PinchFeedbackBadge } from "@/hooks/usePinchGridDensity";
@@ -107,12 +103,9 @@ import {
 import {
   isSTTSupported,
   isTTSSupported,
-  getSpeechRecognitionCtor,
-  createRecognition,
   startDictationSession,
   speak,
   cancelSpeak,
-  ensureVoicesLoaded,
 } from '@/lib/speech';
 import { Layers, Footprints, Tag } from 'lucide-react';
 import ClosetBanner from "../assets/img/inner6.webp";
@@ -396,7 +389,6 @@ export default function Stylist() {
 
   const [notifications, setNotifications] = useStoreState(stylistUIStore, 'notifications');
   const [calendarStartDate, setCalendarStartDate] = useStoreState(stylistUIStore, 'calendarStartDate');
-  const [dragOverDay, setDragOverDay] = useStoreState(stylistUIStore, 'dragOverDay');
   const [selectedOutfitForDetail, setSelectedOutfitForDetail] = useStoreState(stylistUIStore, 'selectedOutfitForDetail');
   const [plannerOutfit, setPlannerOutfit] = useState(null);
   const plannerReplaceRef = useRef(null);
@@ -667,7 +659,7 @@ export default function Stylist() {
       return searchTokens.every((token) => allText.includes(token));
     });
   }, [outfits, canvasSearchQuery, closetItems]);
-  const { canAccessScheduler, isFree } = useTierLimits();
+  const { canAccessScheduler } = useTierLimits();
   const { notifications: cachedNotifications, dailyProposal, proposals, generate: generateDailyProposalAction, prewarm: prewarmDaily, act: actDailyProposal } = useDailySuggestionsStore();
   const [generatingDaily, setGeneratingDaily] = useState(false);
   const [matchSelectedDay, setMatchSelectedDay] = useState(() => {
@@ -969,7 +961,7 @@ export default function Stylist() {
       remove(id);
       await api.deleteSavedOutfit(id);
       toast.success(t('outfits.removedSuccess', { defaultValue: 'Outfit removed from your diary.' }));
-    } catch (err) {
+    } catch {
       incrementalSync();
       toast.error(t('outfits.failedDelete', { defaultValue: 'Failed to delete outfit.' }));
     }
@@ -992,7 +984,7 @@ export default function Stylist() {
         const [y, m, d] = targetDate.split('-');
         const dateObj = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
         displayName = dateObj.toLocaleDateString(i18n.language || 'en', { month: 'numeric', day: 'numeric', year: 'numeric' });
-      } catch (e) {
+      } catch {
         displayName = rec.name;
       }
     }
@@ -1032,34 +1024,6 @@ export default function Stylist() {
       toast.error(err?.response?.data?.detail || t('stylist.saveFailed', { defaultValue: 'Failed to save outfit.' }));
     }
   };
-  const handleDropOnDay = async (e, dateStr) => {
-    e.preventDefault();
-    setDragOverDay(null);
-    const dataStr = e.dataTransfer.getData('text/plain');
-    if (!dataStr) return;
-    try {
-      const data = JSON.parse(dataStr);
-      if (data.type === 'saved') {
-        await handleMoveOutfit(data.id, dateStr);
-      } else if (data.type === 'recommended') {
-        await handleSaveOutfitToDate(data.notifId, data.recIndex, dateStr);
-      }
-    } catch (err) {
-      console.error("Failed to process drop:", err);
-    }
-  };
-  const handleMoveOutfit = async (id, targetDate) => {
-    try {
-      const existing = outfits.find(o => o.id === id);
-      if (existing) upsert({ ...existing, usage: { ...existing.usage, date: targetDate } });
-      const updated = await api.updateSavedOutfit(id, { usage: { date: targetDate } });
-      upsert(updated?.outfit || updated);
-      toast.success(t('outfits.rescheduledSuccess', { defaultValue: 'Outfit rescheduled!' }));
-    } catch (err) {
-      incrementalSync();
-      toast.error(t('outfits.failedReschedule', { defaultValue: 'Failed to reschedule outfit.' }));
-    }
-  };
 
   const handleSaveOutfitEdits = async () => {
     const target = activeTab === 'shuffle'
@@ -1082,16 +1046,10 @@ export default function Stylist() {
       }
       setIsEditingOutfit(false);
       toast.success(t('outfits.editSuccess', { defaultValue: 'Outfit updated successfully!' }));
-    } catch (err) {
+    } catch {
       incrementalSync();
       toast.error(t('outfits.editFailed', { defaultValue: 'Failed to update outfit.' }));
     }
-  };
-
-  const getMetricBarColor = (pct) => {
-    if (pct >= 80) return 'bg-gradient-to-r from-emerald-500 to-green-400';
-    if (pct >= 50) return 'bg-gradient-to-r from-amber-500 to-orange-400';
-    return 'bg-gradient-to-r from-rose-500 to-red-400';
   };
 
   const dailyRecommendations = useMemo(() => {
@@ -1109,7 +1067,7 @@ export default function Stylist() {
         const d = String(notifDate.getDate()).padStart(2, '0');
         const localNotifDateStr = `${y}-${m}-${d}`;
         return localNotifDateStr === targetDateStr && n.payload;
-      } catch (e) {
+      } catch {
         return n.created_at?.slice(0, 10) === targetDateStr && n.payload;
       }
     });
@@ -1162,7 +1120,7 @@ export default function Stylist() {
         const [y, m, d] = targetDate.split('-');
         const dateObj = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
         displayName = dateObj.toLocaleDateString(i18n.language || 'en', { month: 'numeric', day: 'numeric', year: 'numeric' });
-      } catch (e) {
+      } catch {
         displayName = 'Daily Look';
       }
     }
@@ -1213,7 +1171,7 @@ export default function Stylist() {
       upsert(updated?.outfit || updated);
       toast.success(t('outfits.unscheduledSuccess', { defaultValue: 'Outfit removed from calendar.' }));
       setSchedulingDate(null);
-    } catch (err) {
+    } catch {
       incrementalSync();
       toast.error(t('outfits.failedUnschedule', { defaultValue: 'Failed to unschedule outfit.' }));
     }
@@ -1232,7 +1190,7 @@ export default function Stylist() {
       upsert(updated?.outfit || updated);
       toast.success(t('outfits.rescheduledSuccess', { defaultValue: 'Outfit scheduled!' }));
       setSchedulingDate(null);
-    } catch (err) {
+    } catch {
       incrementalSync();
       toast.error(t('outfits.failedReschedule', { defaultValue: 'Failed to reschedule outfit.' }));
     }
@@ -1278,9 +1236,9 @@ export default function Stylist() {
   // Phase R: extra attachments (>1 image triggers the multi-image
   // outfit composer instead of the single-image stylist endpoint).
   const [extraImages, setExtraImages] = useStoreState(stylistUIStore, 'extraImages');
-  const [includeCalendar, setIncludeCalendar] = useStoreState(stylistUIStore, 'includeCalendar');
-  const [occasion, setOccasion] = useStoreState(stylistUIStore, 'occasion');
-  const [calendarConnected, setCalendarConnected] = useStoreState(stylistUIStore, 'calendarConnected');
+  const [includeCalendar] = useStoreState(stylistUIStore, 'includeCalendar');
+  const [occasion] = useStoreState(stylistUIStore, 'occasion');
+  const [, setCalendarConnected] = useStoreState(stylistUIStore, 'calendarConnected');
   const [busy, setBusy] = useStoreState(stylistUIStore, 'busy');
   const [recording, setRecording] = useStoreState(stylistUIStore, 'recording');
   const [interim, setInterim] = useStoreState(stylistUIStore, 'interim');
@@ -1366,14 +1324,6 @@ export default function Stylist() {
       cancelled = true;
     };
   }, []);
-
-  const loadSessions = useCallback(async () => {
-    const snap = await prewarmStylist({ force: true });
-    const rows = snap?.sessions || [];
-    setSessions(rows);
-    setStylistSessions(rows);
-    return rows;
-  }, [setSessions]);
 
   const loadMessagesFor = useCallback(async (sessionId) => {
     if (!sessionId) return;
@@ -2607,9 +2557,6 @@ export default function Stylist() {
     const todayDateStr = formatLocalDate(new Date());
     const outfitDateStr = targetOutfit?.usage?.date || targetOutfit?.date || targetOutfit?.proposal_raw?.date || todayDateStr;
     const isTomorrow = outfitDateStr > todayDateStr || Boolean(targetOutfit?.proposal_raw?.is_tomorrow || targetOutfit?.is_tomorrow);
-    const currentLookIndex = (proposals || []).findIndex(p => p.id === (targetOutfit.proposal_raw?.id || targetOutfit.id));
-    const idx = currentLookIndex >= 0 ? currentLookIndex : Math.max(0, (proposals?.length || 1) - 1);
-    const totalLooks = Math.max(1, proposals?.length || 1);
 
     return (
       <div className='bg-white rounded-[12px] shadow-[0_12px_36px_rgba(20,30,25,0.06)] p-5'>
@@ -3305,7 +3252,7 @@ export default function Stylist() {
                                       <button
                                         key={vibe.id}
                                         type="button"
-                                        onClick={() => setCanvasSearchQuery((prev) => isSelected ? '' : localizedLabel)}
+                                        onClick={() => setCanvasSearchQuery((_prev) => isSelected ? '' : localizedLabel)}
                                         className={cn(
                                           "shrink-0 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors cursor-pointer",
                                           isSelected
@@ -3448,7 +3395,7 @@ export default function Stylist() {
                                             const ampm = hInt >= 12 ? 'PM' : 'AM';
                                             const h12 = hInt % 12 || 12;
                                             return `${h12.toString().padStart(2, '0')}:${mStr} ${ampm}`;
-                                          } catch (e) {
+                                          } catch {
                                             return '07:00 AM';
                                           }
                                         })()}

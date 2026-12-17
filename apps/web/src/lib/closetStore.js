@@ -41,10 +41,6 @@ const MIN_INCREMENTAL_SYNC_INTERVAL_MS = 30 * 1000;
 // passes. The repair is idempotent (a second pass right after a
 // successful one reports every row as ``unchanged``), but it still
 // streams the full closet through PIL on the server. 6 h is enough
-// that a daily-active user gets one repair per session window, and
-// a multi-tab refresh storm doesn't spam the endpoint.
-const MIN_REPAIR_INTERVAL_MS = 6 * 60 * 60 * 1000;
-
 // We hold the canonical snapshot in a single mutable variable but
 // **never** mutate the object's properties in place. Every state
 // transition replaces ``_state`` with a fresh object reference so
@@ -222,7 +218,7 @@ if (typeof window !== 'undefined') {
           };
         }
         _notify();
-      } catch (e) {
+      } catch {
         // ignore
       }
     }

@@ -9,7 +9,6 @@ import {
   Play,
   Save,
   X,
-  Megaphone,
   AlertTriangle,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,7 +20,6 @@ import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
@@ -602,7 +600,7 @@ function TopupDialog({ open, onOpenChange, currency, onCurrencyChange, onTopped 
   const { t } = useTranslation();
   const [pack, setPack] = useState('25');
   const [custom, setCustom] = useState('');
-  const [topup, setTopup] = useState(null); // { topup_id, amount_cents, currency }
+  const [, setTopup] = useState(null); // { topup_id, amount_cents, currency }
   const [phase, setPhase] = useState('idle'); // idle | success
   const presets = [
     { id: '10', label: '$10' },

@@ -15,17 +15,7 @@ import {
   Recycle,
   Newspaper,
   Plus,
-  ShieldCheck,
-  Wand2,
-  Eye,
-  CheckCircle2,
-  Copy,
-  Layers,
   Zap,
-  Lock,
-  RadioTower,
-  XCircle,
-  Check,
 } from "lucide-react";
 import {
   Ruler, Link2, MousePointerClick, Store, Download,
@@ -41,9 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth";
 import { useTierLimits } from "@/hooks/useTierLimits";
 import { useClosetStore } from "@/lib/useClosetStore";
@@ -53,7 +41,6 @@ import { useTrendScoutStore } from "@/lib/trendScoutStore";
 import { api } from "@/lib/api";
 import { bestImageUrl, resolveMediaUrl } from "@/lib/itemImage";
 import { AdTicker } from "@/components/AdTicker";
-import { LanguagePicker } from "@/components/LanguagePicker";
 import MigrationStepShowcase from "@/components//MigrationStepShowcase";
 import OnboardingMigrationModal from "@/components/OnboardingMigrationModal";
 import { toast } from "sonner";
@@ -79,7 +66,6 @@ import stylistNavyBlazer from "../assets/img/stylist-navy-blazer.jpg";
 import stylistWhiteShirt from "../assets/img/stylist-white-shirt.jpg";
 import stylistCharcoalTrousers from "../assets/img/stylist-charcoal-trousers.jpg";
 import stylistOxfordShoes from "../assets/img/stylist-oxford-shoes.jpg";
-import shoppingAssistantPreview from "../assets/img/shopping-assistant-preview.png"; // ab isko rehne do ya hata do, use nahi ho raha
 import stepOpenImg from "../assets/img/connect.png";
 import stepConnectImg from "../assets/img/guide.png";
 import stepMatchBaseImg from "../assets/img/given.png";
@@ -97,7 +83,6 @@ import market1 from "../assets/img/market1.jpg";
 import market2 from "../assets/img/market2.jpg";
 import market3 from "../assets/img/market3.jpg";
 import market4 from "../assets/img/market4.jpg";
-import editor from "../assets/img/editor.jpg";
 // Fallback cards used only if the Trend-Scout endpoint fails or returns empty.
 // Shape mirrors the real API (``label``, ``headline``, ``summary``) so the
 // renderer below can read ONE consistent set of fields. The actual strings
@@ -110,27 +95,6 @@ const FALLBACK_TREND_BUCKETS = {
   fb2: "street",
   fb3: "sustainability",
 };
-
-// Per-bucket visual treatment for Trend-Scout cards.
-//
-// The underlying ``image_url`` field returned by the API is generated
-// by the LLM and is NOT a reliable representation of the article
-// content (it's a plausible-looking but hallucinated stock photo).
-// Showing those mis-leads the user, so we drop the image entirely and
-// substitute a small bucket icon in a tinted header band. The icon
-// gives the card a recognisable identity without lying about what
-// the article is about. The source link below the body lets readers
-// jump to the actual article when one is provided.
-const BUCKET_VISUALS = {
-  "ss26-runway": { Icon: Crown, tone: "bg-secondary/60" },
-  street: { Icon: Footprints, tone: "bg-secondary/60" },
-  sustainability: { Icon: Leaf, tone: "bg-secondary/60" },
-  influencers: { Icon: Users, tone: "bg-secondary/60" },
-  second_hand: { Icon: Recycle, tone: "bg-secondary/60" },
-  recycling: { Icon: Recycle, tone: "bg-secondary/60" },
-  news_flash: { Icon: Newspaper, tone: "bg-secondary/60" },
-};
-const DEFAULT_BUCKET_VISUAL = { Icon: Sparkles, tone: "bg-secondary/60" };
 
 const normalizeClosetCategory = (value) =>
   String(value || "")
@@ -191,7 +155,7 @@ export default function Home() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { canAccessMigration, canAccessScheduler } = useTierLimits();
+  const { canAccessScheduler } = useTierLimits();
   const closet = useClosetStore({ prewarm: true });
   const loc = useAppLocation();
   const isAdmin = (user?.roles || []).includes("admin");
@@ -314,7 +278,7 @@ export default function Home() {
 
   const dailyStore = useDailySuggestionsStore();
   const [weatherData, setWeatherData] = useState(null);
-  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [, setWeatherLoading] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -410,8 +374,6 @@ export default function Home() {
   const marketNextRef = useRef(null);
   const trendPrevRef = useRef(null);
   const trendNextRef = useRef(null);
-  const trendSwiperRef = useRef(null);
-  const marketSwiperRef = useRef(null);
 
   const DEFAULT_MARKETPLACE_ITEMS = [
     {
@@ -545,82 +507,6 @@ export default function Home() {
       sessions: 87,
     },
   ];
-  const EDITOR_TABS = [
-    { id: "top", labelKey: "home.aiEditor.tabs.top", labelDefault: "Top" },
-    {
-      id: "bottom",
-      labelKey: "home.aiEditor.tabs.bottom",
-      labelDefault: "Bottom",
-    },
-    {
-      id: "shoes",
-      labelKey: "home.aiEditor.tabs.shoes",
-      labelDefault: "Shoes",
-    },
-    {
-      id: "accessory",
-      labelKey: "home.aiEditor.tabs.accessory",
-      labelDefault: "Accessory",
-    },
-  ];
-
-  const FABRIC_TONES = [
-    {
-      hex: "#1f5c45",
-      labelKey: "home.aiEditor.tones.forest",
-      labelDefault: "Forest green",
-      active: true,
-    },
-    {
-      hex: "#2c2c2c",
-      labelKey: "home.aiEditor.tones.charcoal",
-      labelDefault: "Charcoal",
-    },
-    {
-      hex: "#c9a876",
-      labelKey: "home.aiEditor.tones.camel",
-      labelDefault: "Camel",
-    },
-    {
-      hex: "#8a9aa8",
-      labelKey: "home.aiEditor.tones.slate",
-      labelDefault: "Slate blue",
-    },
-    {
-      hex: "#f5eee9",
-      labelKey: "home.aiEditor.tones.ivory",
-      labelDefault: "Ivory",
-    },
-  ];
-
-  const SILHOUETTE_OPTIONS = [
-    {
-      id: "slim",
-      labelKey: "home.aiEditor.silhouettes.slim",
-      labelDefault: "Slim",
-    },
-    {
-      id: "relaxed",
-      labelKey: "home.aiEditor.silhouettes.relaxed",
-      labelDefault: "Relaxed",
-    },
-    {
-      id: "oversized",
-      labelKey: "home.aiEditor.silhouettes.oversized",
-      labelDefault: "Oversized",
-    },
-  ];
-
-  // Component state (replaces hardcoded "always Top / always Relaxed"):
-  const [activeEditorTab, setActiveEditorTab] = useState(EDITOR_TABS[0].id);
-  const [activeSilhouette, setActiveSilhouette] = useState("relaxed");
-
-  // These two were plain hardcoded numbers (96, 72) baked into the JSX text.
-  // Wire them to real preview state if you have it; otherwise keep as a
-  // named constant so it's at least a single source of truth, not a magic
-  // number repeated in two places (badge text + slider width):
-  const AI_MATCH_PERCENT = 96;
-  const STYLE_INTENSITY_PERCENT = 72;
   const STYLIST_PREVIEW_TABS = [
     { id: "chat", labelKey: "home.stylistPreview.tabs.chat", labelDefault: "Chat" },
     { id: "planner", labelKey: "home.stylistPreview.tabs.outfitPlanner", labelDefault: "Outfit Planner" },
@@ -876,11 +762,6 @@ export default function Home() {
     );
   };
 
-  // The "+18" badge — wire this to a real remaining-count if you have one
-  // (e.g. totalRecentCount - RECENTLY_ADDED_THUMBS.length); kept as a named
-  // constant so it isn't a bare magic number in the JSX.
-  const RECENTLY_ADDED_MORE_COUNT = 18;
-
   const displayClosetGarments = useMemo(() => {
     if (!closet.items || closet.items.length === 0) return CLOSET_GARMENTS;
     return closet.items.slice(0, 3).map((item, idx) => {
@@ -997,8 +878,8 @@ export default function Home() {
   const MIGRATION_STEPS_COUNT = 3;
   const STEP_DURATION_MS = 4800;
   const [migrationStep, setMigrationStep] = useState(0);
-  const [migrationProgress, setMigrationProgress] = useState(0);
-  const [scanCount, setScanCount] = useState(5);
+  const [, setMigrationProgress] = useState(0);
+  const [, setScanCount] = useState(5);
 
   useEffect(() => {
     setMigrationProgress(0);

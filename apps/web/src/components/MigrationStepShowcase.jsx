@@ -9,9 +9,7 @@ import {
     Lock,
     ArrowRight,
     CheckCircle2,
-    Link2,
     RadioTower,
-    Layers,
     XCircle,
     Check,
 } from "lucide-react";

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, useMemo, lazy, Suspense } from "react";
 import {
-  Link,
   useNavigate,
   useSearchParams,
-  useLocation,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion, AnimatePresence } from "framer-motion";
@@ -15,11 +13,9 @@ import {
   Eye,
   Wand2,
   Shirt,
-  Store,
   HandCoins,
   Gift,
   Repeat,
-  Trash2,
   Save,
   Tag,
   AlertTriangle,
@@ -35,12 +31,8 @@ import {
   FileText,
   Folder,
   Check,
-  Image as ImageIcon,
   Calendar,
-  Clock,
   Zap,
-  Layers,
-  Lock,
   Box,
 } from "lucide-react";
 
@@ -75,7 +67,7 @@ import { cn, sha256File, aHashFile, colorSignatureFile } from "@/lib/utils";
 import { findDuplicatesInCloset } from "@/lib/duplicateDetection";
 import { closetStore } from "@/lib/closetStore";
 import { bestImageUrl, resolveMediaUrl } from "@/lib/itemImage";
-import { useClosetStore, useClosetItems } from "@/lib/useClosetStore";
+import { useClosetItems } from "@/lib/useClosetStore";
 import { workStore } from "@/lib/workStore";
 import DuplicatePreflightDialog from "@/components/DuplicatePreflightDialog";
 import { DppScanner } from "@/components/DppScanner";
@@ -245,7 +237,7 @@ const getDefaultCurrency = () => {
     };
 
     return langToCurrency[lang] || "USD";
-  } catch (e) {
+  } catch {
     return "USD";
   }
 };
@@ -293,7 +285,7 @@ const fileToBase64 = async (file, maxSide = 1280, quality = 0.8) => {
           canvas.height = 0;
           const comma = outDataUrl.indexOf(",");
           resolve(comma >= 0 ? outDataUrl.slice(comma + 1) : outDataUrl);
-        } catch (_) {
+        } catch {
           const comma = dataUrl.indexOf(",");
           resolve(comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl);
         }
@@ -1540,7 +1532,6 @@ export default function AddItem() {
   const rawLangCode = (i18n.language || "en").split("-")[0].toLowerCase();
   const activeLang = rawLangCode === "iw" ? "he" : rawLangCode;
   const nav = useNavigate();
-  const location = useLocation();
   const { user } = useAuth();
   const {
     maxClosetSlots,
@@ -1548,8 +1539,6 @@ export default function AddItem() {
     canAccessMassUpload,
     aiReconstructionCredits,
     minClusterCredits,
-    nanoBananaMonthlyLimit,
-    nanoBananaMonthlyRemaining,
     onpremCreditsBalance,
   } = useTierLimits();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1646,8 +1635,8 @@ export default function AddItem() {
   // Phase R — receipt ingest animation overlay state.
   // ``ingestPhase``: null | 'saving' | 'syncing'
   // ``ingestProgress``: { done: number, total: number }
-  const [ingestPhase, setIngestPhase] = useState(null);
-  const [ingestProgress, setIngestProgress] = useState({ done: 0, total: 0 });
+  const [, setIngestPhase] = useState(null);
+  const [, setIngestProgress] = useState({ done: 0, total: 0 });
   // Patch M20.2 (May 2026) — auto-save queue.
   //
   // Problem: user uploads N photos, presses Save the moment the FIRST
@@ -1668,7 +1657,7 @@ export default function AddItem() {
   const [importMode, setImportMode] = useState("text"); // 'text' | 'file' | 'url'
   const [importFile, setImportFile] = useState(null);
   const [importUrl, setImportUrl] = useState("");
-  const [selectors, setSelectors] = useState([]);
+  const [, setSelectors] = useState([]);
   const [dragState, setDragState] = useState(null);
   const [extractedItems, setExtractedItems] = useState([]);
   const [linkingItemId, setLinkingItemId] = useState(null);
@@ -1842,7 +1831,7 @@ export default function AddItem() {
           if (cleanPath && /\.(jpe?g|png|webp|avif)$/i.test(cleanPath)) {
             filename = cleanPath;
           }
-        } catch (_) {}
+        } catch {}
 
         const mime = res.mime_type || "image/jpeg";
         const byteCharacters = atob(res.image_b64);
@@ -1855,7 +1844,7 @@ export default function AddItem() {
         let file;
         try {
           file = new File([blob], filename, { type: mime });
-        } catch (_) {
+        } catch {
           file = blob;
           try {
             Object.defineProperty(file, "name", {
@@ -1863,7 +1852,7 @@ export default function AddItem() {
               writable: false,
               configurable: true,
             });
-          } catch (_) {
+          } catch {
             file.name = filename;
           }
         }
@@ -1970,7 +1959,7 @@ export default function AddItem() {
     try {
       raw = sessionStorage.getItem("dpp_draft");
       sessionStorage.removeItem("dpp_draft");
-    } catch (_) {
+    } catch {
       /* ignore */
     }
     // Always clear the query string so a browser refresh doesn't replay.
@@ -1981,7 +1970,7 @@ export default function AddItem() {
     let parsed = null;
     try {
       parsed = JSON.parse(raw);
-    } catch (_) {
+    } catch {
       return undefined;
     }
     const res = parsed?.payload;
@@ -2135,150 +2124,6 @@ export default function AddItem() {
     setExtractedItems([]);
   };
 
-  const cropImageFile = async (file, selector) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement("canvas");
-          const ctx = canvas.getContext("2d");
-
-          // Calculate bounds in pixels
-          const x = (selector.x / 100) * img.width;
-          const y = (selector.y / 100) * img.height;
-          const w = (selector.w / 100) * img.width;
-          const h = (selector.h / 100) * img.height;
-
-          canvas.width = w;
-          canvas.height = h;
-          ctx.drawImage(img, x, y, w, h, 0, 0, w, h);
-
-          canvas.toBlob(
-            (blob) => {
-              if (blob) {
-                const croppedFile = new File(
-                  [blob],
-                  `crop-${selector.id}-${file.name}`,
-                  { type: "image/jpeg" },
-                );
-                resolve(croppedFile);
-              } else {
-                reject(new Error("Canvas crop failed"));
-              }
-            },
-            "image/jpeg",
-            0.9,
-          );
-        };
-        img.onerror = () => reject(new Error("Image load failed"));
-        img.src = e.target.result;
-      };
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const cropText = (text, selector) => {
-    const lines = text.split("\n");
-    const startLine = Math.floor((selector.y / 100) * lines.length);
-    const endLine = Math.ceil(((selector.y + selector.h) / 100) * lines.length);
-    return lines.slice(startLine, endLine).join("\n");
-  };
-
-  const handleSelectorMouseDown = (e, id, mode) => {
-    e.preventDefault();
-    const selector = selectors.find((s) => s.id === id);
-    if (!selector) return;
-
-    const clientX = e.clientX;
-    const clientY = e.clientY;
-
-    const container = e.currentTarget.closest(".selector-container");
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    const host = container.parentElement;
-
-    setDragState({
-      id,
-      mode,
-      startX: clientX,
-      startY: clientY,
-      startLeft: selector.x,
-      startTop: selector.y,
-      startWidth: selector.w,
-      startHeight: selector.h,
-      containerWidth: rect.width,
-      containerHeight: rect.height,
-      startScrollTop: host ? host.scrollTop : 0,
-      startScrollLeft: host ? host.scrollLeft : 0,
-    });
-  };
-
-  const handleSelectorTouchStart = (e, id, mode) => {
-    const selector = selectors.find((s) => s.id === id);
-    if (!selector) return;
-
-    const container = e.currentTarget.closest(".selector-container");
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    const host = container.parentElement;
-
-    if (e.touches.length === 2) {
-      e.preventDefault();
-      const t1 = e.touches[0];
-      const t2 = e.touches[1];
-      const dx = t1.clientX - t2.clientX;
-      const dy = t1.clientY - t2.clientY;
-      const initialDist = Math.sqrt(dx * dx + dy * dy);
-      const angleRad = Math.abs(Math.atan2(dy, dx));
-      const angleDeg = (angleRad * 180) / Math.PI;
-
-      let pinchMode = "pinchDiag";
-      if (angleDeg < 25) {
-        pinchMode = "pinchX";
-      } else if (angleDeg > 65) {
-        pinchMode = "pinchY";
-      }
-
-      setDragState({
-        id,
-        mode: pinchMode,
-        startWidth: selector.w,
-        startHeight: selector.h,
-        startLeft: selector.x,
-        startTop: selector.y,
-        initialDx: Math.abs(t1.clientX - t2.clientX) || 1,
-        initialDy: Math.abs(t1.clientY - t2.clientY) || 1,
-        initialDist: initialDist || 1,
-        containerWidth: rect.width,
-        containerHeight: rect.height,
-        startScrollTop: host ? host.scrollTop : 0,
-        startScrollLeft: host ? host.scrollLeft : 0,
-      });
-      return;
-    }
-
-    // Fallback to 1-finger drag/resize
-    const touch = e.touches[0];
-    if (!touch) return;
-
-    setDragState({
-      id,
-      mode,
-      startX: touch.clientX,
-      startY: touch.clientY,
-      startLeft: selector.x,
-      startTop: selector.y,
-      startWidth: selector.w,
-      startHeight: selector.h,
-      containerWidth: rect.width,
-      containerHeight: rect.height,
-      startScrollTop: host ? host.scrollTop : 0,
-      startScrollLeft: host ? host.scrollLeft : 0,
-    });
-  };
-
   useEffect(() => {
     const handleMouseMove = (e) => {
       if (!dragState) return;
@@ -2426,26 +2271,6 @@ export default function AddItem() {
     };
   }, [dragState]);
 
-  const handleAddSelector = () => {
-    // Place the new selector directly below the last one (bottom edge + small gap)
-    const last = selectors[selectors.length - 1];
-    const nextY = last ? Math.min(last.y + last.h + 2, 90) : 10;
-    setSelectors((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        x: last ? last.x : 0,
-        y: nextY,
-        w: last ? last.w : 100,
-        h: last ? last.h : 2,
-      },
-    ]);
-  };
-
-  const handleRemoveSelector = (id) => {
-    setSelectors((prev) => prev.filter((s) => s.id !== id));
-  };
-
   const handleExtractReceipt = async (fileToUse = null, textToUse = null) => {
     setIsExtracting(true);
     const loadingId = toast.loading(
@@ -2553,7 +2378,7 @@ export default function AddItem() {
         try {
           const b64 = await fileToBase64(file);
           base64Preview = `data:image/jpeg;base64,${b64}`;
-        } catch (_) { }
+        } catch { }
       } else {
         const svgColor =
           (colors && colors[0] && colors[0].name) || "#9ca3af";
@@ -2902,7 +2727,7 @@ export default function AddItem() {
     console.info(`[AddItem] handleFiles: received ${files.length} valid images`);
     try {
       api.recordFunnelEvent?.("upload_started", { count: files.length, isFree });
-    } catch (_) {}
+    } catch {}
 
     // BG_THRESHOLD: above this we skip the per-card editor and run
     // the auto-save batch path. Anything above 5 (6+ photos) is a batch
@@ -2959,7 +2784,7 @@ export default function AddItem() {
             byteArrays.push(byteArray);
           }
           blob = new Blob(byteArrays, { type: "image/jpeg" });
-        } catch (_) {
+        } catch {
           blob = rawF;
         }
 
@@ -2969,7 +2794,7 @@ export default function AddItem() {
           f = new File([blob], rawF.name || "image.jpg", {
             type: "image/jpeg",
           });
-        } catch (_) {
+        } catch {
           f = blob;
           try {
             Object.defineProperty(f, "name", {
@@ -2977,7 +2802,7 @@ export default function AddItem() {
               writable: false,
               configurable: true,
             });
-          } catch (_) {
+          } catch {
             f.name = rawF.name || "image.jpg";
           }
         }
@@ -3012,7 +2837,7 @@ export default function AddItem() {
       if (isBatch) setBgBatch(null);
       try {
         api.recordFunnelEvent?.("upload_failed_validation", { count: files.length, isFree });
-      } catch (_) {}
+      } catch {}
       toast.error(
         t("addItem.uploadFailed", {
           defaultValue: "Failed to process image. Please try again.",
@@ -3037,7 +2862,7 @@ export default function AddItem() {
         const res = findDuplicatesInCloset(fpForLookup, closetItems);
         matches = Array.isArray(res?.matches) ? res.matches : [];
       }
-    } catch (err) {
+    } catch {
       matches = [];
     }
 
@@ -3074,7 +2899,7 @@ export default function AddItem() {
       if (skipped > 0) {
         try {
           api.recordFunnelEvent?.("upload_duplicate_skipped", { count: skipped, allSkipped: !survivors.length, isFree });
-        } catch (_) {}
+        } catch {}
       }
       if (!survivors.length) {
         setBgBatch(null);
@@ -3525,7 +3350,7 @@ export default function AddItem() {
           await Promise.all(savePromises);
           try {
             await closetStore.prewarm({ force: true });
-          } catch (_) {
+          } catch {
             /* ignore */
           }
           toast.message(
@@ -3554,7 +3379,7 @@ export default function AddItem() {
 
     try {
       await closetStore.prewarm({ force: true });
-    } catch (_) {
+    } catch {
       /* ignore */
     }
 
@@ -4211,374 +4036,6 @@ export default function AddItem() {
 
   const analyzeCard = (card) => analyzeCards([card]);
 
-  const _analyzeCard = async (card) => {
-    // Patch 12 (May 2026) — idempotency guard. If an analyze for this
-    // card is already mid-flight, refuse to start another one.
-    // Prevents the "8 items saved from one upload" duplication where
-    // the same card got analysed twice and both result sets persisted.
-    if (analyzeInFlight.current.has(card.id)) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        `[analyzeCard] skipped duplicate analyze for card ${card.id} — already in flight`,
-      );
-      return;
-    }
-    analyzeInFlight.current.add(card.id);
-    // Patch M20 (May 2026) — Register this analyze job with the
-    // global ``workStore`` so the cross-page progress floater
-    // (``WorkProgressFloater`` mounted at App root) can show "Analysing
-    // N photos…" even if the user navigates away from /add mid-batch.
-    // The label uses the source filename when available so a multi-
-    // upload batch shows recognisable progress.
-    workStore.registerAnalyze(
-      card.id,
-      card.sourceFilename || card.file?.name || null,
-    );
-    // Faux-progress timer so the scanning animation paces with the API call.
-    const startedAt = Date.now();
-    const tick = setInterval(() => {
-      setCards((prev) => {
-        const hasScanning = prev.some(
-          (c) =>
-            c.status === "scanning" &&
-            (c.id === card.id || c.id.startsWith(`${card.id}-`)),
-        );
-        if (!hasScanning) {
-          clearInterval(tick);
-          return prev;
-        }
-        const elapsed = (Date.now() - startedAt) / 1000;
-        const target = Math.min(92, 4 + elapsed * 5); // reaches ~92 by 18s
-        return prev.map((c) =>
-          c.status === "scanning" &&
-          (c.id === card.id || c.id.startsWith(`${card.id}-`))
-            ? { ...c, progress: target }
-            : c,
-        );
-      });
-    }, 1000);
-    // Hoisted above the try/catch so the catch handler can read
-    // ``perCardIds`` after ``handleDetect`` has expanded the original
-    // card into per-item slot cards. Originally declared inside the
-    // try block (May 2026 patch M19) — that was correct for the
-    // happy path, but left ``perCardIds`` out of scope for the catch
-    // and produced a ``ReferenceError: perCardIds is not defined``
-    // when the stream raised after ``detect`` (production 403 case).
-    let detectMeta = null;
-    let perCardIds = [];
-    try {
-      // Pass current UI locale so Gemini name/caption come back in the
-      // language the user is reading the app in — see ``AnalyzeIn.language``.
-      const requestLang = (i18n.language || "").split("-")[0] || "en";
-
-      // Patch M19 (May 2026) — streaming NDJSON path. The backend's
-      // /closet/analyze emits frames as Gemini's batched call streams
-      // back: a ``detect`` frame within ~5-7 s carrying placeholder
-      // crops for every garment, then one ``item`` frame per analysed
-      // crop (~1-2 s apart) until the final ``done`` marker. We split
-      // the single card into N placeholder cards on ``detect`` and
-      // hydrate them on ``item`` so the user sees progress instead of
-      // staring at a single spinner for 17+ s. Single-item uploads
-      // take the same path: ``detect`` count=1 → one placeholder →
-      // ``item`` hydrates it.
-
-      const buildBaseCard = (meta, cardId) => ({
-        id: cardId,
-        file: null,
-        mime: meta.crop_mime || "image/jpeg",
-        previewUrl: meta.crop_base64
-          ? `data:${meta.crop_mime || "image/jpeg"};base64,${meta.crop_base64}`
-          : card.previewUrl,
-        base64: meta.crop_base64 || card.base64,
-        cropBase64: meta.crop_base64 || undefined,
-        originalCropUrl: meta.crop_base64
-          ? `data:${meta.crop_mime || "image/jpeg"};base64,${meta.crop_base64}`
-          : null,
-        reconstructedUrl: null,
-        reconstructedB64: null,
-        reconstructionMeta: null,
-        useReconstructed: false,
-        // Still scanning until the matching ``item`` frame lands.
-        status: "scanning",
-        progress: 60,
-        fields: hydrate({}, user),
-        error: null,
-        label: meta.label || null,
-        potentialDuplicate: null,
-        fromOnePass: false,
-        reconstructionAdvised: false,
-        deferMatte: !!meta.defer_matte,
-        // Tracked so onItem can locate the right card in state.
-        _streamSlot: meta._slot,
-        pipelineMode: meta.pipeline_mode || card.pipelineMode || pipelineMode,
-      });
-
-      const handleDetect = (frame) => {
-        detectMeta = frame;
-        const metas = (frame.items_meta || []).map((m, i) => ({
-          ...m,
-          _slot: i,
-        }));
-        if (metas.length === 0) {
-          // No usable crops — backend will follow with an `error`
-          // frame; let the streaming wrapper throw, the catch
-          // handler below will set card status=error.
-          return;
-        }
-        // Patch M20 — surface the expected item count on the global
-        // floater so the user can see "Analysing 0/N items" tick
-        // up as the per-item frames arrive.
-        workStore.updateAnalyze(card.id, { items: 0, total: metas.length });
-        const newIds = metas.map((m, i) => `${card.id}-${i}`);
-        perCardIds = newIds;
-        const newCards = metas.map((m, i) => buildBaseCard(m, newIds[i]));
-        setCards((prev) => {
-          const idx = prev.findIndex((c) => c.id === card.id);
-          if (idx < 0) return prev;
-          return [...prev.slice(0, idx), ...newCards, ...prev.slice(idx + 1)];
-        });
-        if (card.previewUrl?.startsWith("blob:"))
-          URL.revokeObjectURL(card.previewUrl);
-      };
-
-      const handleItem = (frame) => {
-        const slotId = perCardIds[frame.index];
-        if (!slotId) return;
-        // Patch M20 — bump the global analyze progress one tick.
-        // We use a functional update on the local job snapshot so
-        // concurrent uploads don't clobber each other.
-        const job = workStore.getSnapshot().analyzeJobs[card.id];
-        if (job) {
-          workStore.updateAnalyze(card.id, {
-            items: Math.min((job.items || 0) + 1, job.total || job.items + 1),
-          });
-        }
-        const rec = frame.reconstruction;
-        const recValidated = !!(rec && rec.validated && rec.image_b64);
-        const reconstructedUrl = recValidated
-          ? `data:${rec.mime_type || "image/png"};base64,${rec.image_b64}`
-          : null;
-        if (frame.item_id && frame.item_doc) {
-          closetStore.upsert(frame.item_doc);
-        }
-        setCards((prev) =>
-          prev.map((c) =>
-            c.id === slotId
-              ? {
-                ...c,
-                status: "ready",
-                progress: 100,
-                serverItemId: frame.item_id || null,
-                saved: !!frame.saved,
-                fields: hydrate(frame.analysis || {}, user, t, i18n),
-                label:
-                  frame.analysis?.sub_category ||
-                  frame.analysis?.item_type ||
-                  frame.analysis?.category ||
-                  frame.label ||
-                  c.label,
-                potentialDuplicate: frame.potential_duplicate || null,
-                fromOnePass: !!frame.one_pass,
-                reconstructionAdvised: !!frame.reconstruction_advised,
-                deferMatte:
-                  frame.defer_matte !== undefined
-                    ? !!frame.defer_matte
-                    : c.deferMatte,
-                needsReconstruction: !!frame.needs_reconstruction,
-                reconstructionReasons: frame.reconstruction_reasons || [],
-                imageQualityStatus:
-                  frame.analysis?.image_quality_status || null,
-                imageQualityReason:
-                  frame.analysis?.image_quality_reason || null,
-                reconstructionPrompt:
-                  frame.analysis?.reconstruction_prompt || null,
-                footwearAnatomy:
-                  frame.analysis?.footwear_anatomy || null,
-                garmentAnatomy:
-                  frame.analysis?.garment_anatomy || null,
-                reconstructedUrl,
-                reconstructedB64: recValidated ? rec.image_b64 : null,
-                reconstructionMeta: recValidated
-                  ? {
-                    reasons: rec.reasons || [],
-                    prompt: rec.prompt,
-                    model: rec.model,
-                    mime_type: rec.mime_type,
-                  }
-                  : null,
-                useReconstructed: recValidated,
-                originalCropUrl: frame.original_crop_base64
-                  ? `data:image/jpeg;base64,${frame.original_crop_base64}`
-                  : c.originalCropUrl,
-                cropBase64: frame.crop_base64 || c.cropBase64,
-                cropMime: frame.crop_mime || c.cropMime,
-                previewUrl: recValidated
-                  ? reconstructedUrl
-                  : (frame.crop_base64
-                    ? `data:${frame.crop_mime || "image/png"};base64,${frame.crop_base64}`
-                    : c.previewUrl),
-              }
-              : c,
-          ),
-        );
-      };
-
-      const handleMatte = (frame) => {
-        const slotId = perCardIds[frame.index];
-        if (!slotId) return;
-        const cropB64 = frame.crop_base64;
-        const cropMime = frame.crop_mime || "image/png";
-        if (!cropB64) return;
-        const newPreview = `data:${cropMime};base64,${cropB64}`;
-        setCards((prev) =>
-          prev.map((c) =>
-            c.id === slotId
-              ? {
-                  ...c,
-                  cropBase64: cropB64,
-                  cropMime: cropMime,
-                  previewUrl: newPreview,
-                  originalCropUrl: newPreview,
-                }
-              : c,
-          ),
-        );
-      };
-
-      const handleItemSkip = (frame) => {
-        const slotId = perCardIds[frame.index];
-        if (!slotId) return;
-        setCards((prev) => prev.filter((c) => c.id !== slotId));
-      };
-
-      const handleField = (frame) => {
-        const slotId = perCardIds[frame.index];
-        if (!slotId) return;
-        setCards((prev) =>
-          prev.map((c) =>
-            c.id === slotId
-              ? {
-                ...c,
-                fields: hydrate({
-                  ...c.fields,
-                  ...frame.fields,
-                }, user, t, i18n),
-                label:
-                  frame.fields.sub_category ||
-                  frame.fields.item_type ||
-                  c.label ||
-                  frame.fields.title ||
-                  frame.fields.name,
-              }
-              : c,
-          ),
-        );
-      };
-
-      const handleProgress = (frame) => {
-        const elapsed = frame.elapsed_s || 0;
-        setCards((prev) =>
-          prev.map((c) =>
-            c.id === card.id || c.id.startsWith(`${card.id}-`)
-              ? {
-                  ...c,
-                  progress: Math.min(95, Math.round(55 + elapsed * 1.5)),
-                  scanElapsedS: elapsed,
-                  scanStage: frame.stage || c.scanStage,
-                  scanCompleted: frame.completed ?? c.scanCompleted,
-                  scanTotal: frame.total ?? c.scanTotal,
-                }
-              : c,
-          ),
-        );
-      };
-
-      const resp = await api.analyzeItemImage(
-        {
-          image_base64: card.base64,
-          language: requestLang,
-          mode: "auto",
-          multi: true,
-        },
-        {
-          onDetect: handleDetect,
-          onMatte: handleMatte,
-          onItem: handleItem,
-          onItemSkip: handleItemSkip,
-          onField: handleField,
-          onProgress: handleProgress,
-        },
-      );
-      clearInterval(tick);
-
-      const finalCount = resp?.count || (resp?.items || []).length;
-      if (finalCount === 0) {
-        // Backend produced a detect with all-skipped items — surface
-        // the same UX as the legacy 422 path.
-        setCards((prev) =>
-          prev.map((c) =>
-            c.id === card.id
-              ? {
-                ...c,
-                status: "error",
-                progress: 0,
-                error: t("addItem.analyzeFailed", {
-                  defaultValue: "Analysis failed",
-                }),
-              }
-              : c,
-          ),
-        );
-        toast.error(
-          t("addItem.analyzeFailed", { defaultValue: "Analysis failed" }),
-        );
-        return;
-      }
-
-      toast.success(
-        t("addItem.detected", {
-          count: finalCount,
-          defaultValue: "Detected {{count}} item(s)",
-        }),
-      );
-    } catch (err) {
-      clearInterval(tick);
-      const msg = resolveAnalyzeErrorMessage(err);
-      // Bug-fix May 2026 — when ``handleDetect`` has already replaced
-      // the original ``card.id`` with per-item slot cards
-      // (``perCardIds`` populated), the stream error that follows
-      // (e.g. production Gemini 403) must be written onto THOSE new
-      // cards. Otherwise ``prev.map((c) => c.id === card.id)`` would
-      // match nothing (the original id is gone) and the per-item
-      // cards would stay in ``status: 'scanning'`` forever, showing
-      // placeholder values like "Cream Linen Blazer" as if Gemini
-      // had populated them — the exact mis-state reported on
-      // production after the May 18 outage.
-      const erroredIds =
-        perCardIds && perCardIds.length > 0
-          ? new Set(perCardIds)
-          : new Set([card.id]);
-      setCards((prev) =>
-        prev.map((c) =>
-          erroredIds.has(c.id)
-            ? { ...c, status: "error", progress: 0, error: msg }
-            : c,
-        ),
-      );
-      toast.error(msg);
-    } finally {
-      clearInterval(tick);
-      // Patch 12 — release in-flight slot regardless of success/failure
-      // so the user can legitimately retry via the "Try again" button.
-      analyzeInFlight.current.delete(card.id);
-      // Patch M20 — clear the global floater entry for this job.
-      // Done in ``finally`` so a thrown stream error (network blip,
-      // 4xx, malformed frame) doesn't leave a phantom job ticking
-      // forever on the floater.
-      workStore.completeAnalyze(card.id);
-    }
-  };
-
   const retryCard = (card) => {
     setCards((prev) =>
       prev.map((c) =>
@@ -4915,7 +4372,7 @@ export default function AddItem() {
       if (successfulCount > 0) {
         try {
           api.recordFunnelEvent?.("upload_completed", { count: successfulCount, isFree });
-        } catch (_) {}
+        } catch {}
       }
       if (failures.length) {
         try {
@@ -4924,7 +4381,7 @@ export default function AddItem() {
             reasons: failures.map((f) => String(f.error || "")).slice(0, 5),
             isFree,
           });
-        } catch (_) {}
+        } catch {}
         closetStore.recordSaveFailures(failures);
       }
     };

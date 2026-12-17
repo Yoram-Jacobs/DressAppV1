@@ -99,9 +99,8 @@ const PROFESSION_OPTIONS = [
   { id: 'image_consultant', labelKey: 'onboarding.pro.consultant', defaultLabel: 'Image Consultant' },
 ];
 
-function computeFallbackPrediction({ height_cm, weight_kg, waist_cm, foot_length_cm, sex }) {
+function computeFallbackPrediction({ height_cm, waist_cm, foot_length_cm, sex }) {
   const h = Number(height_cm) || 168;
-  const w = Number(weight_kg) || 62;
   const wa = Number(waist_cm) || 72;
   const fl = Number(foot_length_cm) || 24.5;
   const isMale = sex === 'male';

@@ -42,7 +42,6 @@ import {
   sampleAnatomicalNeckRing,
   RE_SKIRT_TERMS,
   RE_BLAZER_JACKET_CUT,
-  RE_COAT_OUTER_CUT,
   RE_EXPLICIT_LONG_COAT,
   RE_KURTA_ARCHETYPE,
   RE_ROBE_ARCHETYPE,
@@ -7022,7 +7021,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     // from high-contrast multi-tone patterns (zebra print, black/white stripes, checks, florals).
     try {
       let coreR = 0, coreG = 0, coreB = 0, coreCount = 0;
-      let sumLum = 0, sumLumSq = 0, lightCount = 0, darkCount = 0;
+      let sumLum = 0, lightCount = 0, darkCount = 0;
       const step = Math.max(1, Math.floor(Math.sqrt((w * h) / 4000)));
       for (let y = Math.floor(h * 0.2); y < Math.floor(h * 0.8); y += step) {
         for (let x = Math.floor(w * 0.2); x < Math.floor(w * 0.8); x += step) {
@@ -7034,7 +7033,6 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
             coreG += g;
             coreB += b;
             sumLum += lum;
-            sumLumSq += lum * lum;
             if (lum >= 175) lightCount++;
             if (lum <= 95) darkCount++;
             coreCount++;
@@ -8281,15 +8279,14 @@ export function createAnatomicalTopGeometry({
   yTop = isMale ? 1.53 : 1.47,
   yBottom = isMale ? 0.88 : 0.84,
   layerOffset = 0.015,
-  uSwatch = 0.50,
-  vSwatch = 0.50,
-  standalone = false,
+  uSwatch: _uSwatch = 0.50,
+  vSwatch: _vSwatch = 0.50,
+  standalone: _standalone = false,
   isTucked = false,
 } = {}) {
   const geo = new THREE.BufferGeometry();
   const verts = [];
   const uvs = [];
-  const indices = [];
 
   // 1. Torso Shell (wrapping 360° continuously around collar, chest, waist, and hips)
   const ny = 20;
@@ -8308,7 +8305,6 @@ export function createAnatomicalTopGeometry({
     const effOffset = isTucked && y <= yWaistTop ? (layerOffset * (1 - uTuck) + 0.001 * uTuck) : layerOffset;
     const scaleRad = 1.0 - (isTucked ? 0.06 * uTuck : 0);
     const rx = (slice.rx + effOffset) * scaleRad;
-    const rz = (slice.rz + effOffset) * scaleRad;
     const cz = slice.cz;
 
     // vTex runs from 0.98 (collar) to 0.02 (bottom hem)
@@ -8492,13 +8488,12 @@ export function createAnatomicalDressGeometry({
   yTop = isMale ? 1.53 : 1.47,
   yBottom = 0.50,
   layerOffset = 0.018,
-  uSwatch = 0.50,
-  vSwatch = 0.50,
+  uSwatch: _uSwatch = 0.50,
+  vSwatch: _vSwatch = 0.50,
 } = {}) {
   const geo = new THREE.BufferGeometry();
   const verts = [];
   const uvs = [];
-  const indices = [];
 
   // 1. Bodice & Flared Skirt 360° Shell
   const ny = 22;
@@ -8664,13 +8659,12 @@ export function createAnatomicalBottomGeometry({
   yTop = 1.05,
   yHem = 0.10,
   layerOffset = 0.014,
-  uSwatch = 0.50,
-  vSwatch = 0.50,
+  uSwatch: _uSwatch = 0.50,
+  vSwatch: _vSwatch = 0.50,
 } = {}) {
   const geo = new THREE.BufferGeometry();
   const verts = [];
   const uvs = [];
-  const indices = [];
 
   // A. SKIRT MODE
   if (isSkirt) {

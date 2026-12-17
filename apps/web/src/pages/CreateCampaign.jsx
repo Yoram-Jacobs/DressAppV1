@@ -15,12 +15,10 @@ import {
   CreditCard,
   ExternalLink,
   Loader2,
-  AlertTriangle,
 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
   DialogDescription,
   DialogFooter,
@@ -145,7 +143,6 @@ export default function CreateCampaign() {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(INITIAL_FORM);
   const [saving, setSaving] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [submitPhase, setSubmitPhase] = useState("idle");
   const [paypalOrder, setPaypalOrder] = useState(null);
   const [paypalRequired, setPaypalRequired] = useState(false);
@@ -208,7 +205,7 @@ export default function CreateCampaign() {
             },
           });
         })
-        .catch((err) => {
+        .catch(() => {
           toast.error("Failed to load campaign details.");
         });
     }
@@ -410,8 +407,6 @@ export default function CreateCampaign() {
         form.audience.age_max !== "" ? Number(form.audience.age_max) : null,
     },
   });
-
-  const currentStep = STEPS[step];
 
   return (
     <>

@@ -1,5 +1,4 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import AvatarViewer from './AvatarViewer';
 import OutfitPiecePreview from './OutfitPiecePreview';
 import { Badge } from '@/components/ui/badge';
@@ -27,7 +26,6 @@ export default function OutfitAvatarViewer({
   onEvaluationChange = null,
   children,
 }) {
-  const { t } = useTranslation();
   const { user } = useAuth?.() || {};
   const effectiveSex = isMaleGender(sex || user?.gender || user?.sex) ? 'male' : 'female';
 

@@ -54,8 +54,6 @@ jest.mock('@/components/ui/dialog', () => ({
 }));
 
 import DressingRoom3D from '@/components/DressingRoom3D';
-import AvatarMesh3D from '@/components/AvatarMesh3D';
-import GarmentMesh3D from '@/components/GarmentMesh3D';
 import AvatarViewer2D from '@/components/AvatarViewer2D';
 
 // Mock Three.js Canvas and WebGL contexts for testing environment
@@ -66,7 +64,7 @@ jest.mock('@react-three/fiber', () => ({
       position: { set: jest.fn(), lerp: jest.fn(), distanceTo: () => 0.01 },
     },
   }),
-  useFrame: (cb) => {
+  useFrame: () => {
     // optional frame runner
   },
 }));
@@ -528,7 +526,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
       },
     };
 
-    const { rerender } = render(
+    render(
       <DressingRoom3D
         open={true}
         onOpenChange={jest.fn()}
@@ -802,7 +800,6 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(skirtShell.ok).toBe(true);
     const waistSlice = getTorsoSlice(1.05, false);
     const frontPos = skirtShell.front.getAttribute('position');
-    const vw = nx + 1;
     // Center of top-hem waist row (j=0, i=20) has front Z within 2mm of avatar waist front Z (cz + rzFront)
     const centerWaistZ = frontPos.getZ(20);
     const avatarWaistFrontZ = waistSlice.cz + waistSlice.rzFront;

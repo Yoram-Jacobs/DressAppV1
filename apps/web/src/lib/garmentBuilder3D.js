@@ -1075,7 +1075,6 @@ export function extractApparelSilhouetteProfile({
   }
 
   // Reference widths: waist & hip & chest
-  const topBandW = percentile(smoothW.slice(0, 4), 0.75);
   const waistBandSlice = isSkirt
     ? smoothW.slice(0, 4)
     : smoothW.slice(Math.floor(nSamples * 0.28), Math.floor(nSamples * 0.48));
@@ -1505,7 +1504,7 @@ function appendSideFlankTileStrip({
   tileIndices,
   ny,
   nx,
-  yBottomRef,
+  yBottomRef: _yBottomRef,
   tileWorldW,
   tileWorldH,
 }) {
@@ -1829,11 +1828,11 @@ function appendArmSleevesToGeometry({
   sleeveCuffScale = 1.0,
   isOneShoulder = false,
   oneShoulderSign = 1,
-  resolvedNeck = 'crew_neck',
-  yTop,
+  resolvedNeck: _resolvedNeck = 'crew_neck',
+  yTop: _yTop,
   yShoulder,
   shoulderAcromionRx,
-  effLayerOffset,
+  effLayerOffset: _effLayerOffset,
   torsoCzAtArmscye = null,
   shellMask = null,
 }) {
@@ -2173,7 +2172,7 @@ function appendArmSleevesToGeometry({
 export function blendSleeveArmscyeNormals(
   geo,
   torsoVertCount,
-  { isMale = false, shoulderAcromionRx = 0.21, yShoulder = 1.44, endVertCount = null } = {}
+  { isMale = false, shoulderAcromionRx = 0.21, yShoulder: _yShoulder = 1.44, endVertCount = null } = {}
 ) {
   weldGarmentSeamNormals(geo);
 
@@ -3213,7 +3212,6 @@ export function createRealisticBottomGeometry({
   const legTopCx = legTopSlice.cx;
   const legTopCz = legTopSlice.cz;
   const legTopRxOut = Math.max(0.024, legTopSlice.r + hipSeamOff);
-  const legTopRxIn = Math.max(0.022, Math.min(legTopCx - 0.0005, legTopSlice.r + hipSeamOff));
   const legTopRzF = Math.max(0.026, (legTopSlice.rzFront || legTopSlice.r) + hipSeamOff);
   const legTopRzB = Math.max(0.026, (legTopSlice.rzBack || legTopSlice.r) + hipSeamOff);
   const legOuterEdge = legTopCx + legTopRxOut;
@@ -5371,7 +5369,6 @@ export function createRealisticHeadwearGeometry({
   const geo = new THREE.BufferGeometry();
   const identityText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.sub_category || ''} ${garment?.item_type || ''}`.toLowerCase();
   const fullText = `${identityText} ${garment?.caption || ''}`.toLowerCase();
-  const cutText = identityText.trim() ? identityText : fullText;
 
   // Infer hat brim flare & overhead crown-to-visor UV seam from photo cutout
   let maskBrimRatio = 1.0;

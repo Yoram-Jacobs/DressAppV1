@@ -5,7 +5,7 @@ import logging
 import random
 import uuid
 from datetime import datetime, timezone
-from typing import Any, List
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -60,12 +60,6 @@ class ProposalUpdateIn(BaseModel):
 
 def _resolve_effective_style(user: dict, occasion: str | None = None) -> str:
     return resolve_scheduler_preferences(user, occasion=occasion)["effective_style"]
-
-
-def _is_tags_style(user: dict) -> tuple[bool, list[str]]:
-    prefs = resolve_scheduler_preferences(user)
-    return prefs["is_tags_filter"], prefs["filter_tags"]
-
 
 
 def check_scheduler_access(user: dict) -> None:

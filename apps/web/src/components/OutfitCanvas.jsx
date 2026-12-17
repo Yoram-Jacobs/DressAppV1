@@ -417,8 +417,6 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
 
 /** Convenience wrapper: button + modal, all in one. */
 export function OutfitCanvasMessage({ canvas, sessionId = null }) {
-  const { t } = useTranslation();
-
   const [open, setOpen] = useState(false);
   return (
     <>

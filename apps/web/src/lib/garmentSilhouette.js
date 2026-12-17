@@ -319,15 +319,12 @@ export function resolveBottomLength({
  * Operates in place on the vertex x / y arrays.
  */
 export function retargetSleeves({ xs, ys, inside, vw, vh, isMale, layerOffset, getTorsoSlice }) {
-  const yShoulder = isMale ? 1.48 : 1.42;
-  const sh = getTorsoSlice(yShoulder, isMale);
   const pivotX = isMale ? 0.205 : 0.177;
   const pivotY = isMale ? 1.435 : 1.368;
   const target = isMale ? { x: 0.440, y: 1.00 } : { x: 0.410, y: 0.95 };
   const thetaTarget = Math.atan2(target.y - pivotY, target.x - pivotX);
   const applied = [];
 
-  const yWrist = isMale ? 0.98 : 0.93;
   const yPelvisLimit = isMale ? 0.72 : 0.68;
 
   [-1, 1].forEach((side) => {
@@ -1032,7 +1029,6 @@ export function buildSilhouetteShell({
   // must never slice holes or detach the torso into disconnected tubes.
   if (isTopOrBody) {
     const isDress = slot === 'dress';
-    const isTop = slot === 'top';
     const torsoStartRow = jFabricTop + Math.max(2, Math.floor((isDress ? 0.22 : 0.30) * fabricHeight));
     for (let j = torsoStartRow; j <= jFabricBottom; j++) {
       const r = runsByRow[j];
@@ -1146,7 +1142,6 @@ export function buildSilhouetteShell({
   let waistCenterCol = colMid;
   let collarCenterCol = colMid;
   let spineCenterCol = colMid;
-  let sWaistSkirt = 1.0;
   let sCorr;
   if (isStandalone) {
     sCorr = 1.0;
@@ -1177,7 +1172,6 @@ export function buildSilhouetteShell({
     waistCenterCol = topCenters.length ? percentile(topCenters, 0.50) : colMid;
     const waistHalfWorld = Math.max(1e-3, 0.5 * waistCols * dxUniform);
     const sWaist = reqWaistHalf / waistHalfWorld;
-    sWaistSkirt = sWaist;
     sCorr = clamp(sWaist, 0.45, 2.20);
   } else if (isBottom) {
     // ── Bottom Slicing: Align & scale top-hem slice with avatar's waist slice circumference (<= 2mm thick) ──
@@ -3017,7 +3011,6 @@ export function synthesizeBackFabricData(data, w, h, fabricTile = null, topUvLay
         globalIsPatterned ||
         sigma >= 26 ||
         (minFlankSigma >= 5.5 && Math.min(oscL, oscR) >= 0.08);
-      const tol = Math.max(18, sigma * 1.9);
 
       const curR = new Float32Array(span);
       const curG = new Float32Array(span);

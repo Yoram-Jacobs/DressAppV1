@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { createRealisticTopGeometry } from '@/lib/garmentBuilder3D';
 
 jest.mock('@react-three/fiber', () => ({

@@ -4,13 +4,11 @@ import { useTranslation } from "react-i18next";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   BookOpen,
-  Info,
   ShieldAlert,
   Sparkles,
   User,
   BarChart4,
   MapPin,
-  Phone,
   CircleHelp as HelpCircle,
   AlertTriangle,
   Layers,

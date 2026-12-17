@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { useGLTF } from '@react-three/drei';
 import { isMaleGender } from '@/lib/gender';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
-import { resolveGarmentTemplate, getTemplateGlbUrl } from '@/lib/garmentTemplatesCatalog';
 
 export const DRACO_DECODER_PATH = '/draco/';
 

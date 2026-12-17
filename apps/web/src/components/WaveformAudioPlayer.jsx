@@ -35,7 +35,7 @@ export const WaveformAudioPlayer = ({ src, label = 'Stylist audio reply' }) => {
   const toggle = async () => {
     const a = audioRef.current; if (!a) return;
     if (playing) { a.pause(); setPlaying(false); }
-    else { try { await a.play(); setPlaying(true); } catch (_e) { /* ignore */ } }
+    else { try { await a.play(); setPlaying(true); } catch { /* ignore */ } }
   };
 
   return (

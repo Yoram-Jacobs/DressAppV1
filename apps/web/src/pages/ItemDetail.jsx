@@ -1,4 +1,4 @@
-/* global FileReader, setTimeout, setInterval, clearTimeout, clearInterval */
+/* global FileReader, setTimeout, setInterval, clearInterval */
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -14,36 +14,25 @@ import {
   Box,
   Wand2,
   Mic,
-  Square,
   RefreshCw,
   Save,
   Undo2,
   Plus,
   X,
-  CheckCircle2,
   Camera,
   Images,
   QrCode,
-  Leaf,
-  Globe2,
-  Wrench,
   BadgeCheck,
-  ExternalLink,
   Search,
   Tag,
   Sliders,
-  Calendar,
   Palette,
   CreditCard,
   Ruler,
-  Briefcase,
   Send,
-  User as UserIcon,
   Check,
-  Image as ImageIcon,
   Unlink,
   Crown,
-  Zap,
   Lock,
   Shirt,
 } from 'lucide-react';
@@ -63,7 +52,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
@@ -81,7 +70,7 @@ import { useClosetStore } from '@/lib/useClosetStore';
 import { useOutfitStore } from '@/lib/useOutfitStore';
 import { closetStore } from '@/lib/closetStore';
 import { workStore } from '@/lib/workStore';
-import { bestImageUrl, resolveMediaUrl, getStoredViewPreference, setStoredViewPreference } from '@/lib/itemImage';
+import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
 import { formatCurrency } from '@/lib/currency';
 import {
   labelForCategory,
@@ -98,7 +87,6 @@ import {
   labelForCondition,
   labelForQuality,
   labelForIntent,
-  labelForFormality,
   labelForSubCategory,
   labelForItemType,
   labelForColor,
@@ -108,7 +96,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 import { useTierLimits } from '@/hooks/useTierLimits';
-import { isSTTSupported, createRecognition, startDictationSession } from '@/lib/speech';
+import { isSTTSupported, startDictationSession } from '@/lib/speech';
 import { deriveSizeFromPreferences } from '@/lib/size_preferences';
 import { localizeStarterItem } from '@/lib/onboardingStore';
 import ItemDetailBanner from "../assets/img/inner6.webp";
@@ -152,7 +140,6 @@ const PATTERN_OPTIONS = [
   'abstract',
   'camouflage',
 ];
-const FORMALITY_OPTIONS = ['casual', 'smart-casual', 'business', 'formal'];
 const INTENT_OPTIONS = ['own', 'for_sale', 'donate', 'swap', 'rent'];
 const ALL_CURRENCY_OPTIONS = [
   'USD', 'EUR', 'GBP', 'ILS', 'CAD', 'AUD', 'JPY', 'INR', 'RUB', 'CNY',
@@ -185,7 +172,7 @@ const getDefaultCurrency = () => {
     };
 
     return langToCurrency[lang] || 'USD';
-  } catch (e) {
+  } catch {
     return 'USD';
   }
 };
@@ -519,7 +506,7 @@ function PillMultiSelect({ value, options, onChange, testidPrefix, format }) {
   );
 }
 /* -------------------- single-select shadcn wrapper that tolerates "" -------------------- */
-function NullableSelect({ value, onChange, options, placeholder, testid, format, className }) {
+function NullableSelect({ value, onChange, options, placeholder, testid, format, className: _className }) {
   // Shadcn Select rejects empty string as a value; we map "" -> __none__ for the control.
   const v = value || '__none__';
   return (
@@ -602,7 +589,7 @@ export default function ItemDetail() {
   // Rename completed in May 2026 to make the two flows unambiguous
   // when reading the file. Don't merge them \u2014 they're different
   // backend endpoints with different cost/latency profiles.
-  const [cleanBackgroundHint, setCleanBackgroundHint] = useState('');
+  const [, setCleanBackgroundHint] = useState('');
   const [cleaningBackground, setCleaningBackground] = useState(false);
   // Phase O.6 — "Repair photo" CTA state. SEPARATE from
   // ``cleaningBackground`` above which gates the rembg flow.
@@ -627,8 +614,6 @@ export default function ItemDetail() {
       return garments.some((g) => (g.id === id || g.closet_item_id === id));
     });
   }, [allOutfits, id]);
-  const [dictating, setDictating] = useState(false);
-  const [dictationInterim, setDictationInterim] = useState('');
   const [showingOriginal, setShowingOriginal] = useState(false);
 
   // Phase V6 — photo add/replace state
@@ -689,7 +674,7 @@ export default function ItemDetail() {
             canvas.height = 0;
             const comma = outDataUrl.indexOf(',');
             resolve(comma >= 0 ? outDataUrl.slice(comma + 1) : outDataUrl);
-          } catch (_) {
+          } catch {
             const comma = dataUrl.indexOf(',');
             resolve(comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl);
           }
@@ -1002,7 +987,6 @@ export default function ItemDetail() {
       })
     );
   };
-  const onDeleteMember = onUnbindMember;
 
   const setField = (key, val) => setForm((f) => ({ ...f, [key]: val }));
 
@@ -1532,49 +1516,6 @@ export default function ItemDetail() {
     }
   };
 
-  const startDictation = async () => {
-    if (!sttSupported.current) return;
-    try {
-      const session = await startDictationSession({
-        lang: (user?.preferred_language || i18n?.language || 'en').toLowerCase(),
-        transcribeFn: async (blob) => {
-          const fd = new FormData();
-          fd.append('file', blob, 'hint_dictation.webm');
-          fd.append('language', (user?.preferred_language || i18n?.language || 'auto').toLowerCase());
-          const res = await api.stylist.transcribeAudio(fd);
-          return res?.text || '';
-        },
-        onInterim: (txt) => setDictationInterim(txt || ''),
-        onFinal: (finalText) => {
-          if (finalText) {
-            setCleanBackgroundHint((prev) => {
-              const trimmed = finalText.trim();
-              if (!prev || prev.trim() === trimmed) return trimmed.slice(0, 240);
-              return `${prev} ${trimmed}`.slice(0, 240);
-            });
-          }
-        },
-        onRecordingChange: (isRec) => {
-          setDictating(isRec);
-          if (!isRec) setDictationInterim('');
-        },
-        onError: () => toast.error(t('stylist.micDenied', { defaultValue: 'Microphone access denied' })),
-      });
-      recognitionRef.current = session;
-    } catch (err) {
-      console.debug('[ItemDetail] startDictation failed:', err);
-      setDictating(false);
-      recognitionRef.current = null;
-    }
-  };
-  const stopDictation = () => {
-    try { recognitionRef.current?.stop?.(); } catch { /* ignore */ }
-    recognitionRef.current = null;
-  };
-
-
-
-
   const onDelete = async () => {
     // Optimistic-first delete: the closetStore is the user's "edge
     // database" — UI must reflect the change instantly, the
@@ -1686,8 +1627,6 @@ export default function ItemDetail() {
   // don't repeatedly nudge for a feature the user already used.
   const showRepairPhotoCta =
     (!!mergedItem.reconstruction_advised || !!mergedItem.from_receipt) && !mergedItem.reconstructed_image_url;
-  const reconstructionReasons =
-    (mergedItem.reconstruction_metadata && mergedItem.reconstruction_metadata.reasons) || [];
   const isStarterCapsuleItem = Boolean(
     item?.is_starter_capsule ||
       (Array.isArray(item?.tags) && item.tags.includes('starter_capsule'))

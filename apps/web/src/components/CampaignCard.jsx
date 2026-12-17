@@ -25,7 +25,6 @@ export function CampaignCard({ campaign, className }) {
     cover_image_url,
     short_description,
     discount_pct,
-    coupon_code,
     end_date,
     location = {},
     limited_time_offer,

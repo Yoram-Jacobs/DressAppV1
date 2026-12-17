@@ -1,9 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { MapPin, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import {
-  Accordion,
   AccordionItem,
   AccordionTrigger,
   AccordionContent,

@@ -189,7 +189,7 @@ describe('shoeUVAnatomical', () => {
       const [uRightTongue] = shoeUVAnatomical(side, xR, 0.105, -0.005, frame, layout4cdc);
       const [, vLaces] = shoeUVAnatomical(side, xMid, 0.075, 0.075, frame, layout4cdc);
       const [, vToe] = shoeUVAnatomical(side, xMid, 0.035, 0.204, frame, layout4cdc);
-      const [uHeel, vHeel] = shoeUVAnatomical(side, xMid, 0.09, -0.076, frame, layout4cdc);
+      const [, vHeel] = shoeUVAnatomical(side, xMid, 0.09, -0.076, frame, layout4cdc);
 
       // Both feet sample heroBoxIndex = 1 cleanly
       expect(uLeftTongue).toBeGreaterThanOrEqual(bx.u0);

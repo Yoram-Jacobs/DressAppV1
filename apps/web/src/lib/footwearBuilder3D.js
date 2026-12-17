@@ -2221,7 +2221,7 @@ function buildGridPart(nRows, nCols, evalPoint, flipWinding = false) {
  * slingbacks, peep-toe heels, and Mary Janes) with true open décolleté throat cutout,
  * pointed/square/round toe last, seamless curved quarters, and interior lining.
  */
-function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, standalone) {
+function buildLowCutCourtShoeForSide(side, anatomy, spec, layout, _standalone) {
   const heelExtra = clamp(spec?.heelHeight || 0, 0, 0.14);
   const soleThickness = Math.max(0.007, Math.min(0.036, spec?.soleThickness || (heelExtra >= 0.04 ? 0.009 : 0.011)));
   const toeShape = spec?.toeShape || layout?.detectedToeShape || 'round';

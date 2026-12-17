@@ -160,26 +160,6 @@ export const CANONICAL_TEMPLATE_MAP = Object.freeze({
   watch: 'watch',
 });
 
-const PARAMETRIC_ONLY_SLOTS = new Set([
-  'top',
-  'outerwear',
-  'dress',
-  'full_body',
-  'bottom',
-  'shoes',
-  'footwear',
-  'bag',
-  'headwear',
-  'hat',
-  'glasses',
-  'belt',
-  'necktie',
-  'scarf',
-  'watch',
-  'jewelry',
-  'accessory',
-]);
-
 const HOODED_KEYWORDS = [
   'hoodie', 'hooded', 'zip-up hood', 'zip hood', 'pullover hood',
   'קפוצ׳ון', "קפוצ'ון", 'קפוצון', 'עם כובע', 'כובע צמוד', 'סווטשירט קפוצ',

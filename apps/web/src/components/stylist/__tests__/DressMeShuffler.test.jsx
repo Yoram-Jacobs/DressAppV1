@@ -126,7 +126,7 @@ jest.mock('../../../lib/dailySuggestionsStore', () => ({
 }));
 
 jest.mock('../../ui/select', () => ({
-  Select: ({ value, onValueChange, children }) => (
+  Select: ({ value, children }) => (
     <div data-testid="mock-select" data-value={value}>
       {children}
     </div>

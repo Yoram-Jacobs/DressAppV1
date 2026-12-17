@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -7,7 +7,6 @@ import {
   Phone,
   Globe,
   Mail,
-  MessageSquare,
   Share2,
   Bookmark,
   BookmarkCheck,
@@ -111,7 +110,6 @@ export default function CampaignDetail() {
     gallery_images = [],
     discount_pct,
     coupon_code,
-    sale_type,
     limited_time_offer,
     start_date,
     end_date,

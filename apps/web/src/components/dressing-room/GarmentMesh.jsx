@@ -2,7 +2,6 @@ import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useGLTF, useTexture } from '@react-three/drei';
 import { SkeletonUtils } from 'three-stdlib';
 import {
-  BufferAttribute,
   CanvasTexture,
   LinearSRGBColorSpace,
   SRGBColorSpace,

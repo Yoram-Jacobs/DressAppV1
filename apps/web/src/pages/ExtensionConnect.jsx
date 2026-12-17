@@ -162,7 +162,7 @@ export default function ExtensionConnect() {
           }
         });
       }
-    } catch (_e) {
+    } catch {
       // Fall through to postMessage path.
     }
 
@@ -184,7 +184,7 @@ export default function ExtensionConnect() {
     // Auto-close after a short success display so the user lands back
     // on whatever they were doing in their main tab.
     setTimeout(() => {
-      try { window.close(); } catch (_) { /* ignore */ }
+      try { window.close(); } catch { /* ignore */ }
     }, 2200);
   }
 
@@ -246,7 +246,7 @@ export default function ExtensionConnect() {
           {t('pages.extensionConnect.you_can_close_this_tab')}
         </p>
         <Button
-          onClick={() => { try { window.close(); } catch (_) { /* */ } }}
+          onClick={() => { try { window.close(); } catch { /* */ } }}
           className="mt-4 rounded-xl"
           data-testid="extension-connect-close"
         >
@@ -271,8 +271,6 @@ export default function ExtensionConnect() {
 }
 
 function Shell({ title, tone, children }) {
-  const { t } = useTranslation();
-
   const Icon =
     tone === 'ok' ? ShieldCheck : tone === 'warn' ? AlertTriangle : Plug;
   const accent =

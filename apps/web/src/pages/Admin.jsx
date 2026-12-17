@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,13 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExploreBackButton } from '@/components/ExploreBackButton';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Switch } from '@/components/ui/switch';
 import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from '@/components/ui/table';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   RefreshCcw, Users as UsersIcon, ShoppingBag, Receipt, Activity, Sparkles,
   Settings, KeyRound, AlertTriangle, CheckCircle2, ShieldCheck, ShieldOff,
-  Play, Search, ArrowUp, TrendingUp, Zap, Clock, Filter, UserCheck, ArrowRight,
+  Play, Search, TrendingUp, Zap, Clock, Filter, UserCheck,
   ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -176,17 +174,6 @@ export default function Admin() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useLocalStorageSync('dressapp.admin.activeTab', 'overview');
-  const [showScrollTop, setShowScrollTop] = useState(false);
-  useEffect(() => {
-    const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 300);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
   const isAdmin = (user?.roles || []).includes('admin');
   if (user && !isAdmin) return <Navigate to="/home" replace />;
   return (
@@ -725,7 +712,7 @@ function ProvidersSection() {
   const refresh = async (force = false) => {
     try {
       await adminStore.loadProviders({ force });
-    } catch (err) {
+    } catch {
       toast.error(t('pages.admin.failed_to_load_provider_data'));
     }
   };

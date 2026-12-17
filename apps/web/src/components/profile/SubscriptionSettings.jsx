@@ -96,27 +96,6 @@ export function SubscriptionSettings() {
     };
   }, [user?.id]);
 
-  const handleUpgrade = async (type) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const res = await api.createSubscription({
-        plan_type: type,
-        return_url: `${window.location.origin}/me?sub_status=success`,
-        cancel_url: `${window.location.origin}/me?sub_status=cancel`,
-      });
-      if (res.approve_url) {
-        window.location.href = res.approve_url;
-      } else {
-        toast.error(t('profile.failedToInitiatePayment', { defaultValue: 'Failed to initiate subscription payment.' }));
-      }
-    } catch (err) {
-      toast.error(err?.response?.data?.detail?.message || t('profile.errorCreatingSubscription', { defaultValue: 'Error creating subscription' }));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleCancel = () => {
     if (busy) return;
     setDemoteConfirmOpen(true);
@@ -137,8 +116,8 @@ export function SubscriptionSettings() {
       await refresh();
       try {
         await closetStore.prewarm({ force: true });
-      } catch (_) {}
-    } catch (err) {
+      } catch {}
+    } catch {
       toast.error(t('profile.cancelFailed', { defaultValue: 'Failed to cancel subscription.' }));
     } finally {
       setBusy(false);
@@ -159,7 +138,7 @@ export function SubscriptionSettings() {
           searchParams.delete('sub_status');
           searchParams.delete('token');
           setSearchParams(searchParams);
-        } catch (err) {
+        } catch {
           toast.error(t('profile.captureFailed', { defaultValue: 'Error activating subscription.' }));
         } finally {
           setBusy(false);

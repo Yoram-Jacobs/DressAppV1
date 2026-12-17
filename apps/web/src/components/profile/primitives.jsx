@@ -5,7 +5,6 @@ import {
   Image as ImgIcon,
   Loader2,
   Trash2,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

@@ -1,7 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ImageOff } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { labelForRole } from '@/lib/taxonomy';
@@ -130,11 +128,6 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
       })
       .filter(Boolean);
   }, [items, itemData]);
-
-  const withImages = items.filter((it) => images[it.closet_item_id || it.id]);
-  const heroImage = withImages[0]
-    ? images[withImages[0].closet_item_id || withImages[0].id]
-    : null;
 
   if (!rec) return null;
 

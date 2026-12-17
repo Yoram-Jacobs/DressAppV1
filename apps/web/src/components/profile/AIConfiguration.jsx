@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
-import { Loader2, Key, CreditCard as Coins, Info, ExternalLink, Sparkles } from 'lucide-react';
+import { Loader2, Key, ExternalLink, Sparkles } from 'lucide-react';
 
 const PROVIDERS = [
   {
@@ -75,12 +75,6 @@ export function AIConfiguration() {
   if (!isTester) {
     return null;
   }
-  
-  const currentCredits = user?.ai_configuration?.current_credits ?? 1000;
-  const creditsUsed = user?.ai_configuration?.credits_used_this_month ?? 0;
-  const creditPrice = 0.005; 
-  
-  const calculatedFee = (creditsUsed * creditPrice * 0.07).toFixed(4);
   
   const activeProvider = PROVIDERS.find(p => p.id === activeProviderId) || PROVIDERS[0];
   const hasSelectedProviderKey = !!user?.ai_configuration?.custom_keys?.[activeProviderId];

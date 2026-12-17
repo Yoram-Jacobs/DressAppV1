@@ -1136,7 +1136,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       ny: 10,
       runsByRow: Array.from({ length: 11 }, () => [[5, 72], [80, 95]]),
     };
-    const [uLMin, uLMax] = sampleOpaqueUSpan(asymMask, 0.5, 'left_sleeve');
+    const [, uLMax] = sampleOpaqueUSpan(asymMask, 0.5, 'left_sleeve');
     // Left sleeve must be trimmed to the outer 24% sleeve edge of [0.05..0.72] -> stays <= 0.22, never bleeding into chest
     expect(uLMax).toBeLessThanOrEqual(0.22);
     const [uRMin, uRMax] = sampleOpaqueUSpan(asymMask, 0.5, 'right_sleeve');
@@ -1398,7 +1398,6 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(maxFrontUDist).toBeLessThanOrEqual(asymLayout.uTorsoHalf + 1e-4);
 
       // 3. Issue #3: Sleeve UVs wrap an exact integer count around circumference (zero underarm seam jump)
-      const perSide = Math.floor((sleeveEndVertCount - torsoVertCount) / 2);
       const nxRing = 21;
       const uStart = uv.getX(torsoVertCount);
       const uEnd = uv.getX(torsoVertCount + nxRing - 1);
@@ -1619,7 +1618,6 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
       expect(cuffMaxR).toBeLessThanOrEqual(isMale ? 0.068 : 0.058);
 
       // Check smooth shoulder-to-chest torso rx continuity across upper rings (no abrupt step at yShoulder)
-      const nyTop = 28;
       const nxTop = 44;
       const upperRingRx = [];
       for (let i = 1; i <= 10; i++) {
@@ -2327,7 +2325,6 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
 
       const pos = geo.attributes.position;
       const uv = geo.attributes.uv;
-      const nx = 44;
       // Top collar rim row i = 0 (j = 0..44)
       const yBack = pos.getY(0);
       const zBack = pos.getZ(0);

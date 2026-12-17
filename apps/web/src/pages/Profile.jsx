@@ -1,10 +1,10 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent } from '@/components/ui/card';
 import { Accordion } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { LogOut, Loader2, Languages, Newspaper, Calendar, Users, TrendingUp, Shirt, UserCheck, Crown, MoreHorizontal, ChevronDown, ChevronRight } from 'lucide-react';
+import { LogOut, Languages, Newspaper, Calendar, Users, TrendingUp, Shirt, UserCheck, Crown, MoreHorizontal, ChevronDown, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';

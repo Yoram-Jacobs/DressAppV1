@@ -179,10 +179,6 @@ class CampaignPatchIn(BaseModel):
     notifications: CampaignNotifIn | None = None
 
 
-class RejectIn(BaseModel):
-    reason: str = Field(min_length=5, max_length=500)
-
-
 class SubmitCaptureIn(BaseModel):
     order_id: str
 

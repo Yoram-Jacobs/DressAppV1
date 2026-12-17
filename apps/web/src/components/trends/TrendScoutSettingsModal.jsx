@@ -22,7 +22,6 @@ import {
   Link2,
   Unlink,
   Layers,
-  Zap,
 } from 'lucide-react';
 
 const SUGGESTED_STYLES = [

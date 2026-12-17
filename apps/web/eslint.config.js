@@ -29,7 +29,7 @@ export default [
       }
     },
     rules: {
-      "no-unused-vars": "warn",
+      "no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }],
       "no-undef": "error",
       "react-hooks/exhaustive-deps": "warn",
       "react/prop-types": "off",

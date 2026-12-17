@@ -575,7 +575,6 @@ function buildSandalFootbedParts(side, metrics, recipe) {
 
   const heelRef = evalFootSlice(metrics, side, zHeelAnchor);
   const toeRef = evalFootSlice(metrics, side, zToeAnchor);
-  const ballRef = evalFootSlice(metrics, side, metrics.ballZ);
   const solePad = isDelicateSole ? 0.0040 : 0.0068;
 
   const nz = 38;

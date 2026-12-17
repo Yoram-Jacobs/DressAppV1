@@ -14,13 +14,12 @@ from pydantic import BaseModel
 
 from app.db.database import get_db
 from app.services.auth import get_current_user
-from app.services.gemini_client import GeminiClient
 from app.services.weather_service import weather_service
 from app.services.calendar_service import calendar_service
 from app.services.push_service import send_push_notification
 from app.services.marketplace_search import suggest_for_gaps
 from app.services.i18n import LANG_NAMES
-from app.services.keyed_prompts import PROMPT_SUITCASE, KEY_SUITCASE
+from app.services.keyed_prompts import PROMPT_SUITCASE
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/suitcase", tags=["suitcase"])

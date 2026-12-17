@@ -289,13 +289,11 @@ export function checkListingFit(listing, user, t = (k, opts) => opts?.defaultVal
   let sizeMatch = true;
   let sizeReasonKey = null;
   let sizeDiff = 'exact';
-  let missingListingSize = false;
   let missingUserSize = false;
 
   if (!isAccessory) {
     const sizeComp = compareSizes(listingSize, userSize, rawCat);
     if (sizeComp.missingListing) {
-      missingListingSize = true;
       sizeMatch = null;
     } else if (sizeComp.missingUser) {
       missingUserSize = true;

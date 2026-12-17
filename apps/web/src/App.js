@@ -15,15 +15,12 @@ import { WorkProgressFloater } from '@/components/WorkProgressFloater';
 import { WorkBatchDoneToast } from '@/components/WorkBatchDoneToast';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { isRtl } from '@/lib/i18n';
-import { api } from '@/lib/api';
 import { closetStore } from '@/lib/closetStore';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ScrollRestoration } from '@/components/ScrollRestoration';
 
 // Synchronously loaded core routes for zero-latency initial load
 import Login from '@/pages/Login';
-import Register from '@/pages/Register';
 import AuthCallback from '@/pages/AuthCallback';
 import Home from '@/pages/Home';
 
@@ -50,7 +47,6 @@ const CampaignDetail = lazy(() => import('@/pages/CampaignDetail'));
 const CreateCampaign = lazy(() => import('@/pages/CreateCampaign'));
 const MyCampaigns = lazy(() => import('@/pages/MyCampaigns'));
 const Suitcase = lazy(() => import('@/pages/Suitcase'));
-const SharedOutfit = lazy(() => import('@/pages/SharedOutfit'));
 const DeleteAccount = lazy(() => import('@/pages/DeleteAccount'));
 const Privacy = lazy(() => import('@/pages/Privacy'));
 const TermsOfService = lazy(() => import('@/pages/TermsOfService'));
@@ -79,7 +75,7 @@ function MigrationMessageListener() {
           if (closetStore?.prewarm) {
             await closetStore.prewarm({ force: true });
           }
-        } catch (_) {}
+        } catch {}
 
         toast.success(
           t('migration.allImportedSuccess', {
@@ -110,7 +106,7 @@ function MigrationMessageListener() {
       bc.onmessage = (event) => {
         handlePayload(event.data);
       };
-    } catch (_) {}
+    } catch {}
 
     return () => {
       window.removeEventListener('message', handleWindowMessage);

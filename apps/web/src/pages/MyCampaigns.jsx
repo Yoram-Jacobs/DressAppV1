@@ -16,7 +16,6 @@ import {
   Trash2,
   Settings,
   Pause as PauseCircle,
-  Play as PlayCircle,
   CreditCard,
   Loader2,
   ExternalLink,

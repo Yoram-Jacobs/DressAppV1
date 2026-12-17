@@ -5,7 +5,6 @@ import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, Request, Response
-from pydantic import BaseModel
 
 from app.config import settings
 from app.services.auth import (
@@ -20,12 +19,6 @@ from app.services.auth import (
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-class TokenOut(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: dict[str, Any]
 
 
 def _public_user(user: dict[str, Any]) -> dict[str, Any]:

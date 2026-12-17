@@ -4,7 +4,6 @@ import html2canvas from 'html2canvas';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -22,7 +21,6 @@ import {
   Send,
   Sparkles,
   Check,
-  Camera,
 } from 'lucide-react';
 
 const Instagram = ({ className }) => (
@@ -196,7 +194,7 @@ export default function ShareOutfitModal({ open, onOpenChange, outfit, sessionId
       setCopied(true);
       toast.success(t('stylist.shareCopied'));
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
+    } catch {
       toast.error(t('common.error'));
     }
   };

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -193,7 +194,7 @@ export default function CreateListing() {
       if (chosenImg) {
         body.images = [chosenImg];
       }
-      const listing = await api.createListing(body);
+      await api.createListing(body);
       toast.success(t('createListing.created'));
       // Per UX spec: after publishing, take the user back to the
       // marketplace landing so they see their listing in the feed
@@ -389,7 +390,7 @@ export default function CreateListing() {
                 <div className="border border-border p-3 bg-primary-shadow rounded-[12px]" data-testid="listing-shipping-block">
                   <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
                     <Label className="mb-0" htmlFor="listing-shipping-input">
-                      Shipping fee (optional)
+                      {t('createListing.shippingFee', { defaultValue: 'Shipping fee (optional)' })}
                     </Label>
                     <span className="text-[12px] text-primary-brand font-semibold">
                       {t('pages.createListing.prefer_local_pickup')}

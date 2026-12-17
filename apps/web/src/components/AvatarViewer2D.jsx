@@ -1213,7 +1213,7 @@ function PointCloudMeshOverlay({ garments = {}, liveAnatomy }) {
       const vertices = [];
       const grid = [];
 
-      yLevels.forEach((lvl, rIdx) => {
+      yLevels.forEach((lvl) => {
         const rowIds = [];
         cols.forEach((cFrac, cIdx) => {
           const x0 = 100 + cFrac * lvl.w0;

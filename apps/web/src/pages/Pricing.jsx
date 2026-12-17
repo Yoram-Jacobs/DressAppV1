@@ -59,7 +59,7 @@ export default function Pricing() {
           try {
             const quotaRes = await api.getQuotaStatus();
             setQuotaStatus(quotaRes || {});
-          } catch (_) {
+          } catch {
             /* quota status is optional */
           }
         }
@@ -118,7 +118,7 @@ export default function Pricing() {
           setSearchParams(searchParams);
           const pricingRes = await api.getPricingInfo();
           setPricingData(pricingRes);
-        } catch (err) {
+        } catch {
           toast.error(t('pricing.subscriptionActivateError', { defaultValue: 'Error activating subscription.' }));
         } finally {
           setSubBusy(false);
@@ -140,7 +140,7 @@ export default function Pricing() {
           setSearchParams(searchParams);
           const pricingRes = await api.getPricingInfo();
           setPricingData(pricingRes);
-        } catch (err) {
+        } catch {
           toast.error(t('pricing.captureFailed', { defaultValue: 'Failed to confirm transaction.' }));
         } finally {
           setSubBusy(false);
@@ -169,10 +169,10 @@ export default function Pricing() {
       );
       try {
         await refresh?.();
-      } catch (_) {}
+      } catch {}
       try {
         await closetStore.prewarm({ force: true });
-      } catch (_) {}
+      } catch {}
       const pricingRes = await api.getPricingInfo();
       setPricingData(pricingRes);
     } catch (err) {
