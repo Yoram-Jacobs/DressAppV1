@@ -1513,7 +1513,17 @@
     "colorConnector": " ו",
     "outfitTitleWithColorsPattern": "{{suffix}} {{vibe}} {{season}} בצבעי {{colors}}",
     "outfitTitlePattern": "{{suffix}} {{vibe}} {{season}}",
-    "outfitDescriptionPattern": "שילוב מוקפד הכולל {{items}}. מושלם למראה מתואם ונוח."
+    "outfitDescriptionPattern": "שילוב מוקפד הכולל {{items}}. מושלם למראה מתואם ונוח.",
+    "editPiecesInPlanner": "עריכת פריטים",
+    "selectPiecesToSwapHint": "לחצו על פריט אחד או יותר להחלפה:",
+    "swapSelectedPieces": "החלפת נבחרים ({{count}})",
+    "showAllLayers": "הצגת כל השכבות",
+    "focusSelectedLayers": "מיקוד בנבחרים",
+    "editingDailyBanner": "עריכת ההצעה היומית ({{date}}) — החליפו פריטים בקרוסלה",
+    "updateDailyLook": "עדכון הלוק היומי",
+    "updateDailyAnyway": "עדכון הלוק בכל זאת",
+    "addOuterShell": "שכבה חיצונית",
+    "dailyProposalUpdated": "ההצעה היומית עודכנה!"
   },
   "outfitCompletion": {
     "cta": "השלם את הלוק",
@@ -6507,6 +6517,7 @@
       "woolWithoutBaseLayerTitle": "אין שכבת בסיס מתחת לסוודר הצמר",
       "woolWithoutBaseLayerMessage": "האאוטפיט הזה אינו כולל שכבת בסיס. לבישת סוודר צמר ישירות על הגוף עלולה לגרום לאי-נוחות.",
       "woolWithoutBaseLayerAction": "הוסיפו חולצת טי קלה מכותנה, גופייה או חולצה צמודה מתחת לסוודר הצמר לנוחות מרבית."
-    }
+    },
+    "saveAnyway": "שמירה בכל זאת"
   }
 }

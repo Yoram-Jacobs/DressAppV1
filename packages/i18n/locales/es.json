@@ -1500,7 +1500,17 @@
     "colorConnector": " y ",
     "outfitTitleWithColorsPattern": "Look {{vibe}} {{season}} en {{colors}}",
     "outfitTitlePattern": "Look {{vibe}} {{season}}",
-    "outfitDescriptionPattern": "Una combinación cuidadosamente diseñada que incluye {{items}}. Perfecta para un look coordinado y cómodo."
+    "outfitDescriptionPattern": "Una combinación cuidadosamente diseñada que incluye {{items}}. Perfecta para un look coordinado y cómodo.",
+    "editPiecesInPlanner": "Editar prendas",
+    "selectPiecesToSwapHint": "Toca una o más prendas para cambiarlas:",
+    "swapSelectedPieces": "Cambiar seleccionadas ({{count}})",
+    "showAllLayers": "Mostrar todas las capas",
+    "focusSelectedLayers": "Solo seleccionadas",
+    "editingDailyBanner": "Editando sugerencia diaria ({{date}}) — desliza para cambiar prendas",
+    "updateDailyLook": "Actualizar look diario",
+    "updateDailyAnyway": "Actualizar de todos modos",
+    "addOuterShell": "Capa exterior",
+    "dailyProposalUpdated": "¡Sugerencia diaria actualizada!"
   },
   "outfitCompletion": {
     "cta": "Completar el look",
@@ -6444,6 +6454,7 @@
       "woolWithoutBaseLayerTitle": "Sin capa base debajo del suéter de lana",
       "woolWithoutBaseLayerMessage": "Este atuendo no incluye una capa base. Usar un suéter de lana directamente sobre el cuerpo puede causar incomodidad.",
       "woolWithoutBaseLayerAction": "Añade una camiseta ligera de algodón o una camisa ajustada debajo del suéter de lana para mayor comodidad."
-    }
+    },
+    "saveAnyway": "Guardar de todos modos"
   }
 }

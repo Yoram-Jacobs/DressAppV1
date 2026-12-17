@@ -37,6 +37,7 @@ let webpackConfig = {
     alias: {
       '@': path.resolve(__dirname, 'src'),
       '@dressapp/api-client': path.resolve(__dirname, '../../packages/api-client/src/index.js'),
+      '@dressapp/i18n': path.resolve(__dirname, '../../packages/i18n/src/index.js'),
       'lucide-react': require.resolve('lucide-react'),
       'motion-utils': require.resolve('motion-utils'),
       '@radix-ui/react-compose-refs$': path.resolve(__dirname, 'src/lib/composeRefs.js'),

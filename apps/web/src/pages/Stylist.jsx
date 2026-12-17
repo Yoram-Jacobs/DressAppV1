@@ -775,7 +775,7 @@ export default function Stylist() {
   const handleEditProposalInPlanner = useCallback((prop, targetDateStr, swapTargets = null) => {
     if (!prop) return;
     const sourceProp = prop.proposal_raw || prop;
-    shufflerUIStore.setState({
+    shufflerUIStore.set({
       editingProposal: {
         ...sourceProp,
         date: targetDateStr || sourceProp.date || formatLocalDate(new Date()),

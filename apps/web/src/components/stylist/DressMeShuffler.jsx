@@ -370,17 +370,57 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
   // Keep newly mounted / sub-filtered carousels scrolled to focused indices
   useEffect(() => {
+    if (outerwearApi && duplicatedOuterwears.length > 0 && outerwearFocusIdx != null) {
+      if (outerwearApi.selectedScrollSnap() !== outerwearFocusIdx) {
+        outerwearApi.scrollTo(outerwearFocusIdx, true);
+      }
+    }
+  }, [outerwearApi, outerwearFocusIdx, duplicatedOuterwears.length]);
+
+  useEffect(() => {
     if (outerwearShellApi && duplicatedOuterwearShells.length > 0 && outerwearShellFocusIdx != null) {
       if (outerwearShellApi.selectedScrollSnap() !== outerwearShellFocusIdx) {
-        outerwearShellApi.scrollTo(outerwearShellFocusIdx, false);
+        outerwearShellApi.scrollTo(outerwearShellFocusIdx, true);
       }
     }
   }, [outerwearShellApi, outerwearShellFocusIdx, duplicatedOuterwearShells.length]);
 
   useEffect(() => {
+    if (topApi && duplicatedTops.length > 0 && topFocusIdx != null) {
+      if (topApi.selectedScrollSnap() !== topFocusIdx) {
+        topApi.scrollTo(topFocusIdx, true);
+      }
+    }
+  }, [topApi, topFocusIdx, duplicatedTops.length]);
+
+  useEffect(() => {
+    if (fullBodyApi && duplicatedFullBodies.length > 0 && fullBodyFocusIdx != null) {
+      if (fullBodyApi.selectedScrollSnap() !== fullBodyFocusIdx) {
+        fullBodyApi.scrollTo(fullBodyFocusIdx, true);
+      }
+    }
+  }, [fullBodyApi, fullBodyFocusIdx, duplicatedFullBodies.length]);
+
+  useEffect(() => {
+    if (bottomApi && duplicatedBottoms.length > 0 && bottomFocusIdx != null) {
+      if (bottomApi.selectedScrollSnap() !== bottomFocusIdx) {
+        bottomApi.scrollTo(bottomFocusIdx, true);
+      }
+    }
+  }, [bottomApi, bottomFocusIdx, duplicatedBottoms.length]);
+
+  useEffect(() => {
+    if (shoeApi && duplicatedShoes.length > 0 && shoeFocusIdx != null) {
+      if (shoeApi.selectedScrollSnap() !== shoeFocusIdx) {
+        shoeApi.scrollTo(shoeFocusIdx, true);
+      }
+    }
+  }, [shoeApi, shoeFocusIdx, duplicatedShoes.length]);
+
+  useEffect(() => {
     if (accessoryApi && duplicatedAccessories.length > 0 && accessoryFocusIdx != null) {
       if (accessoryApi.selectedScrollSnap() !== accessoryFocusIdx) {
-        accessoryApi.scrollTo(accessoryFocusIdx, false);
+        accessoryApi.scrollTo(accessoryFocusIdx, true);
       }
     }
   }, [accessoryApi, accessoryFocusIdx, duplicatedAccessories.length]);

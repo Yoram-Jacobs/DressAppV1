@@ -1500,7 +1500,17 @@
     "colorConnector": " & ",
     "outfitTitleWithColorsPattern": "{{vibe}} {{colors}} {{season}} {{suffix}}",
     "outfitTitlePattern": "{{vibe}} {{season}} {{suffix}}",
-    "outfitDescriptionPattern": "Een zorgvuldig gestylde combinatie met {{items}}. Perfect voor een gecoördineerde en comfortabele look."
+    "outfitDescriptionPattern": "Een zorgvuldig gestylde combinatie met {{items}}. Perfect voor een gecoördineerde en comfortabele look.",
+    "editPiecesInPlanner": "Items bewerken",
+    "selectPiecesToSwapHint": "Tik op een of meer items om te wisselen:",
+    "swapSelectedPieces": "Geselecteerde wisselen ({{count}})",
+    "showAllLayers": "Alle lagen tonen",
+    "focusSelectedLayers": "Alleen selectie",
+    "editingDailyBanner": "Dagelijkse suggestie bewerken ({{date}}) — veeg om items te wisselen",
+    "updateDailyLook": "Dagelijkse look bijwerken",
+    "updateDailyAnyway": "Toch bijwerken",
+    "addOuterShell": "Buitenlaag",
+    "dailyProposalUpdated": "Dagelijkse suggestie bijgewerkt!"
   },
   "outfitCompletion": {
     "cta": "Maak de outfit compleet",
@@ -6451,6 +6461,7 @@
       "woolWithoutBaseLayerTitle": "Geen basislaag onder wollen trui",
       "woolWithoutBaseLayerMessage": "Deze outfit bevat geen basislaag. Een wollen trui direct op het lichaam dragen kan oncomfortabel aanvoelen.",
       "woolWithoutBaseLayerAction": "Draag een licht katoenen T-shirt, ondershirt of aansluitend overhemd onder de wollen trui."
-    }
+    },
+    "saveAnyway": "Toch opslaan"
   }
 }
