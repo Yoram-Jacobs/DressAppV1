@@ -266,13 +266,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(onOpenChangeMock).toHaveBeenCalledWith(false);
   });
 
-  test('GarmentMesh3D anatomical geometry builders generate valid non-empty geometry', () => {
+  test('avatarAnatomyMath torso and leg slice helpers produce valid anatomical dimensions', () => {
     const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
-    const {
-      createAnatomicalTorsoGeometry,
-      createAnatomicalBottomGeometry,
-      createAnatomicalFootwearGeometry,
-    } = require('@/lib/anatomicalGarmentGeometry');
 
     // 1. Torso slice interpolation at bust and waist
     const femaleBust = getTorsoSlice(1.22, false);
@@ -286,24 +281,6 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     const legCrotch = getLegSlice(0.80, false);
     const legAnkle = getLegSlice(0.08, false);
     expect(legAnkle.cx).toBeGreaterThan(legCrotch.cx); // A-stance widening
-
-    // 3. Torso geometry (top / outerwear / dress)
-    const torsoGeo = createAnatomicalTorsoGeometry({ isMale: false, yTop: 1.38, yBottom: 0.96 });
-    expect(torsoGeo.getAttribute('position').count).toBeGreaterThan(100);
-    expect(torsoGeo.getAttribute('uv').count).toBeGreaterThan(100);
-    expect(torsoGeo.getIndex().count).toBeGreaterThan(200);
-
-    // 4. Pants bottom geometry
-    const pantsGeo = createAnatomicalBottomGeometry({ isMale: false, isSkirt: false });
-    expect(pantsGeo.getAttribute('position').count).toBeGreaterThan(150);
-
-    // 5. Skirt bottom geometry
-    const skirtGeo = createAnatomicalBottomGeometry({ isMale: false, isSkirt: true });
-    expect(skirtGeo.getAttribute('position').count).toBeGreaterThan(150);
-
-    // 6. Footwear geometry
-    const footGeo = createAnatomicalFootwearGeometry({ isMale: false });
-    expect(footGeo.getAttribute('position').count).toBeGreaterThan(80);
   });
 
   test('AvatarViewer2D renders 3D Try-On button when interactive is true and opens modal', async () => {
@@ -451,7 +428,6 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
 
   test('detectSleeveStyle accurately distinguishes T-shirts, long sleeves, and sleeveless items', () => {
     const { detectSleeveStyle } = require('@/lib/garmentClassifier');
-    const { createAnatomicalTopGeometry } = require('@/lib/anatomicalGarmentGeometry');
 
     // 1. T-shirts & short sleeves in Hebrew and English
     const hebrewTShirt = detectSleeveStyle({ garmentText: 'חולצת טריקו שחורה מחוייטת מכונת ריצה', rawSlot: 'top' });
@@ -482,38 +458,6 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     const hebrewSweater = detectSleeveStyle({ garmentText: 'סוודר קשמיר שחור', rawSlot: 'top' });
     expect(hebrewSweater.type).toBe('long');
     expect(hebrewSweater.factor).toBe(1.0);
-
-    // 4. Geometry creation test: short sleeve vs long sleeve arm boundary
-    const shortSleeveGeo = createAnatomicalTopGeometry({ isMale: false, hasSleeves: true, sleeveFactor: 0.36 });
-    const longSleeveGeo = createAnatomicalTopGeometry({ isMale: false, hasSleeves: true, sleeveFactor: 1.0 });
-    const sleevelessGeo = createAnatomicalTopGeometry({ isMale: false, hasSleeves: false, sleeveFactor: 0.0 });
-
-    expect(shortSleeveGeo.getAttribute('position').count).toBeGreaterThan(sleevelessGeo.getAttribute('position').count);
-
-    // Find the minimum y position in the sleeve geometry (vertices after torso shell)
-    const getMinArmY = (geo) => {
-      const pos = geo.getAttribute('position').array;
-      // Torso mesh has (20 + 1) * (28 + 1) = 609 vertices = 1827 floats
-      const sleeveStartIdx = 21 * 29 * 3;
-      let minY = 999;
-      for (let i = sleeveStartIdx; i < pos.length; i += 3) {
-        const y = pos[i + 1];
-        if (y < minY) {
-          minY = y;
-        }
-      }
-      return minY;
-    };
-
-    const minShortY = getMinArmY(shortSleeveGeo);
-    const minLongY = getMinArmY(longSleeveGeo);
-
-    // Short sleeve ends around mid-bicep (y ~ 1.23m) well above elbow (1.16m)
-    expect(minShortY).toBeGreaterThan(1.20);
-    expect(minShortY).toBeLessThan(1.26);
-
-    // Long sleeve extends all the way down to wrist (y ~ 0.956m)
-    expect(minLongY).toBeCloseTo(0.956, 2);
   });
 
   test('DressingRoom3D standalone garment mode (Zara 3D style) allows viewing garment without avatar and toggling', () => {
@@ -557,17 +501,17 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   test('Footwear encloses the sole and foot completely and elevates the avatar for platforms and high heels', () => {
     const {
       resolveFootwearSpec,
+      resolveNormalizedFootwearSpec,
       computeFootPose,
-      createFittedFootwearGeometry,
-      FOOT_PROFILE_FEMALE,
+      createRealisticFootwearGeometry,
     } = require('@/lib/footwearFitting');
 
     // 1. Platform shoes elevate the avatar even with a flat heel drop
-    const platformSpec = resolveFootwearSpec({
+    const platformSpec = resolveNormalizedFootwearSpec({
       name: 'Chunky Platform Creeper Sneakers',
       sub_category: 'platform sneakers',
       caption: 'Thick platform sole',
-    });
+    }, { garmentText: 'Chunky Platform Creeper Sneakers Thick platform sole' });
     expect(platformSpec.isPlatform).toBe(true);
     expect(platformSpec.soleThickness).toBeGreaterThanOrEqual(0.035);
     const platformPose = computeFootPose(false, platformSpec.heelHeight, platformSpec.soleThickness);
@@ -585,12 +529,12 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(stilettoPose.elevated).toBe(true);
     expect(stilettoPose.groupLift).toBeGreaterThan(0.07);
 
-    // 3. Shoe geometry encloses the avatar sole (yMin <= -0.008m < avatar sole -0.0061m)
-    //    and covers the entire dorsal instep (top y > p.top at every station)
-    const shoeGeo = createFittedFootwearGeometry({ isMale: false, spec: platformSpec });
+    // 3. Shoe geometry encloses the avatar sole and dorsal instep above platform bed
+    const shoeGeo = createRealisticFootwearGeometry({ isMale: false, spec: platformSpec });
     shoeGeo.computeBoundingBox();
+    expect(shoeGeo.getAttribute('position').count).toBeGreaterThan(100);
     expect(shoeGeo.boundingBox.min.y).toBeLessThanOrEqual(-0.0075);
-    expect(shoeGeo.boundingBox.max.y).toBeGreaterThan(FOOT_PROFILE_FEMALE[0].top);
+    expect(shoeGeo.boundingBox.max.y).toBeGreaterThan(0.08);
   });
 
   test('Accessories map to exact anatomical anchors: watch on left hand (+X), necktie from neckline down, belt on waistline', () => {
@@ -744,11 +688,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     });
   });
 
-  test('Garment slicing aligns bottom top-hem with waist circumference (<= 2mm thick) and top collar/shoulders with neck/shoulder circumference', () => {
-    const { resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
+  test('resolveFabricThickness models 0.2 mm to 3.0 mm garment layers accurately', () => {
     const { resolveFabricThickness } = require('@/lib/garmentClassifier');
-    const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
-    const { buildSilhouetteShell } = require('@/lib/garmentSilhouette');
 
     // 1. Fabric thickness ranges from 0.2 mm to 3.0 mm (0.0002m to 0.0030m),
     //    and overlaid tops (sweaters, sweatshirts, jackets, coats) are thicker than thin shirts/skirts
@@ -764,76 +705,10 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(sweaterThickness).toBeGreaterThan(tshirtThickness);
     expect(coatThickness).toBeGreaterThan(sweaterThickness);
     expect(coatThickness).toBeLessThanOrEqual(0.0030);
-
-    // 2. Skirt slicing: top-hem slice aligns & scales with avatar waist circumference with <= 2mm thickness
-    const nx = 40;
-    const ny = 60;
-    const skirtRuns = [];
-    for (let j = 0; j <= ny; j++) {
-      // A-line skirt cutout widening from waist (cols 12..28) to hem (cols 6..34)
-      const t = j / ny;
-      const halfCols = 8 + t * 6;
-      skirtRuns.push([[20 - halfCols, 20 + halfCols]]);
-    }
-    const skirtFit = resolveShellFit({ rawSlot: 'bottom', garmentText: 'grey a-line midi skirt', isMale: false });
-    const skirtShell = buildSilhouetteShell({
-      runsByRow: skirtRuns,
-      nx,
-      ny,
-      aspect: 0.65,
-      slot: 'bottom',
-      isMale: false,
-      isSkirt: true,
-      yTop: skirtFit.yTop,
-      yBottom: skirtFit.yBottom,
-      layerOffset: skirtFit.layerOffset,
-      fabricThickness: skirtFit.fabricThickness,
-      getTorsoSlice,
-      getLegSlice,
-    });
-    expect(skirtShell.ok).toBe(true);
-    const waistSlice = getTorsoSlice(1.05, false);
-    const frontPos = skirtShell.front.getAttribute('position');
-    // Center of top-hem waist row (j=0, i=20) has front Z within 2mm of avatar waist front Z (cz + rzFront)
-    const centerWaistZ = frontPos.getZ(20);
-    const avatarWaistFrontZ = waistSlice.cz + waistSlice.rzFront;
-    expect(centerWaistZ - avatarWaistFrontZ).toBeGreaterThanOrEqual(0.0002);
-    expect(centerWaistZ - avatarWaistFrontZ).toBeLessThanOrEqual(0.0025);
-
-    // 3. Top slicing: collar aligns to neck center (x = 0) and shoulder slice scales to avatar shoulder circumference
-    const topRuns = [];
-    for (let j = 0; j <= ny; j++) {
-      const t = j / ny;
-      // Sloped shoulders from collar (t=0, cols 14..26) to acromion (t=0.14, cols 8..32) and fitted torso (cols 10..30)
-      const halfCols = t < 0.14 ? 6 + (t / 0.14) * 6 : 10;
-      topRuns.push([[20 - halfCols, 20 + halfCols]]);
-    }
-    const topFit = resolveShellFit({ rawSlot: 'top', garmentText: 'black fitted t-shirt', isMale: false });
-    const topShell = buildSilhouetteShell({
-      runsByRow: topRuns,
-      nx,
-      ny,
-      aspect: 0.75,
-      slot: 'top',
-      isMale: false,
-      isSkirt: false,
-      yTop: topFit.yTop,
-      yBottom: topFit.yBottom,
-      layerOffset: topFit.layerOffset,
-      fabricThickness: topFit.fabricThickness,
-      getTorsoSlice,
-      getLegSlice,
-    });
-    expect(topShell.ok).toBe(true);
-    const topFrontPos = topShell.front.getAttribute('position');
-    // Collar center (j=0, i=20) is aligned with avatar neck center (x = 0)
-    expect(Math.abs(topFrontPos.getX(20))).toBeLessThan(0.005);
   });
 
-  test('Outerwear / Cardigan preserves authentic width and does not distort lower hem or vertical sleeves', () => {
+  test('Outerwear / Cardigan resolves authentic loose draping fit and mid-thigh length', () => {
     const { resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
-    const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
-    const { buildSilhouetteShell, retargetSleeves } = require('@/lib/garmentSilhouette');
 
     const fit = resolveShellFit({
       rawSlot: 'outerwear',
@@ -842,67 +717,13 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     });
     expect(fit.isWideOrLoose).toBe(true);
     expect(fit.yBottom).toBeLessThanOrEqual(0.50); // Mid-thigh length
-
-    // Long cardigan silhouette (40 cols x 60 rows) with hanging sleeves / drape
-    const nx = 40;
-    const ny = 60;
-    const cardiganRuns = [];
-    for (let j = 0; j <= ny; j++) {
-      cardiganRuns.push([[10, 30]]); // Wide torso & drape
-    }
-    const shell = buildSilhouetteShell({
-      runsByRow: cardiganRuns,
-      nx,
-      ny,
-      aspect: 0.70,
-      slot: 'outerwear',
-      isMale: false,
-      isSkirt: false,
-      isWideOrLoose: true,
-      isStandalone: false,
-      yTop: fit.yTop,
-      yBottom: fit.yBottom,
-      layerOffset: fit.layerOffset,
-      fabricThickness: fit.fabricThickness,
-      poseSleeves: false, // Outerwear bypasses sleeve rotation
-      getTorsoSlice,
-      getLegSlice,
-    });
-    expect(shell.ok).toBe(true);
-    expect(shell.info.sCorr).toBeGreaterThanOrEqual(0.95); // Width is never shrunk narrower than 1:1
-
-    // Verify retargetSleeves skips rotation when sleeve in photo is already hanging down
-    const vw = nx + 1;
-    const vh = ny + 1;
-    const xs = new Float32Array(vw * vh);
-    const ys = new Float32Array(vw * vh);
-    const inside = new Uint8Array(vw * vh).fill(1);
-    for (let j = 0; j < vh; j++) {
-      for (let i = 0; i < vw; i++) {
-        xs[j * vw + i] = (i - 20) * 0.012;
-        ys[j * vw + i] = 1.45 - (j / ny) * 0.95;
-      }
-    }
-    const applied = retargetSleeves({
-      xs,
-      ys,
-      inside,
-      vw,
-      vh,
-      isMale: false,
-      layerOffset: 0.035,
-      getTorsoSlice,
-    });
-    // Already-downward / vertical drape sleeves are not forcibly rotated
-    expect(applied.length).toBe(0);
   });
 
-  test('Outerwear drapes OVER skirts/pants (never tucked in), inner top sleeves never stick out of outerwear, and 9-Layer Accessory Protocol is enforced', () => {
+  test('9-Layer Accessory Protocol enforces radial offsets, rigid hardware weights, and hat crown hair retraction', () => {
     const THREE = require('three');
     const { LAYER_COLLISION_OFFSETS } = require('@/lib/garmentClassifier');
-    const { createAnatomicalAccessoryGeometry, resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
-    const { getTorsoSlice, getLegSlice, retractCoveredAvatarSkin } = require('@/lib/avatarAnatomyMath');
-    const { buildSilhouetteShell } = require('@/lib/garmentSilhouette');
+    const { createAnatomicalAccessoryGeometry } = require('@/lib/anatomicalGarmentGeometry');
+    const { retractCoveredAvatarSkin } = require('@/lib/avatarAnatomyMath');
 
     // 1. Verify exact 9-Layer Collision Protocol radial offsets
     expect(LAYER_COLLISION_OFFSETS).toMatchObject({
@@ -921,119 +742,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
       bag_strap_delta: 0.003,
     });
 
-    // 2. Outerwear (long black cardigan) vs pleated denim skirt below the waist:
-    //    Cardigan front Z must strictly exceed skirt front Z at hip/thigh so cardigan is NEVER tucked into skirt.
-    const nx = 40;
-    const ny = 60;
-    const runs = [];
-    for (let j = 0; j <= ny; j++) {
-      runs.push([[8, 32]]);
-    }
-    const skirtFit = resolveShellFit({
-      rawSlot: 'bottom',
-      garmentText: 'חצאית ג׳ינס פליסה באינדיגו כהה pleated denim skirt',
-      isMale: false,
-      hasOuterwear: true,
-    });
-    const cardiganFit = resolveShellFit({
-      rawSlot: 'outerwear',
-      garmentText: 'קרדיגן שחור ארוך וצנוע בגזרה פתוחה long black cardigan',
-      isMale: false,
-      hasOuterwear: true,
-    });
-
-    const skirtShell = buildSilhouetteShell({
-      runsByRow: runs,
-      nx,
-      ny,
-      aspect: 0.70,
-      slot: 'bottom',
-      isMale: false,
-      isSkirt: true,
-      hasOuterwear: true,
-      yTop: skirtFit.yTop,
-      yBottom: skirtFit.yBottom,
-      layerOffset: skirtFit.layerOffset,
-      fabricThickness: skirtFit.fabricThickness,
-      getTorsoSlice,
-      getLegSlice,
-    });
-    const cardiganShell = buildSilhouetteShell({
-      runsByRow: runs,
-      nx,
-      ny,
-      aspect: 0.70,
-      slot: 'outerwear',
-      isMale: false,
-      isSkirt: false,
-      isWideOrLoose: true,
-      hasOuterwear: true,
-      yTop: cardiganFit.yTop,
-      yBottom: cardiganFit.yBottom,
-      layerOffset: cardiganFit.layerOffset,
-      fabricThickness: cardiganFit.fabricThickness,
-      poseSleeves: false,
-      getTorsoSlice,
-      getLegSlice,
-    });
-
-    expect(skirtShell.ok).toBe(true);
-    expect(cardiganShell.ok).toBe(true);
-
-    // Compare front Z at hip height (y ~ 0.85m) near center column (i = 20)
-    const vw = nx + 1;
-    const skirtPos = skirtShell.front.getAttribute('position');
-    const cardiganPos = cardiganShell.front.getAttribute('position');
-    // Find row closest to y = 0.85 in each shell
-    let skirtRow = 0;
-    let cardiganRow = 0;
-    for (let j = 0; j <= ny; j++) {
-      if (Math.abs(skirtPos.getY(j * vw + 20) - 0.85) < Math.abs(skirtPos.getY(skirtRow * vw + 20) - 0.85)) {
-        skirtRow = j;
-      }
-      if (Math.abs(cardiganPos.getY(j * vw + 20) - 0.85) < Math.abs(cardiganPos.getY(cardiganRow * vw + 20) - 0.85)) {
-        cardiganRow = j;
-      }
-    }
-    const skirtHipZ = skirtPos.getZ(skirtRow * vw + 20);
-    const cardiganHipZ = cardiganPos.getZ(cardiganRow * vw + 20);
-    expect(cardiganHipZ).toBeGreaterThan(skirtHipZ + 0.008);
-
-    // 3. Inner top under outerwear (`hasOuterwear: true`):
-    //    Cap/short sleeves are clipped to the central torso corridor so they never stick out past the cardigan shoulders
-    const wideSleeveTopRuns = [];
-    for (let j = 0; j <= ny; j++) {
-      wideSleeveTopRuns.push([[2, 38]]); // Wide cap sleeves in photo
-    }
-    const innerTopFit = resolveShellFit({
-      rawSlot: 'top',
-      garmentText: 'חולצת טריקו שחורה מחוייטת במבנה צמודה fitted black t-shirt',
-      isMale: false,
-      hasOuterwear: true,
-    });
-    const innerTopShell = buildSilhouetteShell({
-      runsByRow: wideSleeveTopRuns,
-      nx,
-      ny,
-      aspect: 0.75,
-      slot: 'top',
-      isMale: false,
-      isSkirt: false,
-      hasOuterwear: true,
-      yTop: innerTopFit.yTop,
-      yBottom: innerTopFit.yBottom,
-      layerOffset: innerTopFit.layerOffset,
-      fabricThickness: innerTopFit.fabricThickness,
-      getTorsoSlice,
-      getLegSlice,
-    });
-    expect(innerTopShell.ok).toBe(true);
-    innerTopShell.front.computeBoundingBox();
-    // Max X extent of inner top is strictly inside the torso chest corridor (< 0.14m), never sticking out at shoulder (0.20m+)
-    expect(innerTopShell.front.boundingBox.max.x).toBeLessThan(0.145);
-    expect(innerTopShell.front.boundingBox.min.x).toBeGreaterThan(-0.145);
-
-    // 4. Belt buckle protection (`deformWeight = 0.0` at center front, `1.0` on strap) & dynamic parent target
+    // 2. Belt buckle protection (`deformWeight = 0.0` at center front, `1.0` on strap) & dynamic parent target
     const beltOverBottom = createAnatomicalAccessoryGeometry('belt', { isMale: false, hasBottom: true });
     const beltWeights = beltOverBottom.getAttribute('deformWeight');
     expect(beltWeights).toBeDefined();
@@ -1073,8 +782,6 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
 
   test('Trench coat and long outerwear maintain knee-length coverage and do not shrink into a mini dress', () => {
     const { resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
-    const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
-    const { buildSilhouetteShell } = require('@/lib/garmentSilhouette');
 
     // 1. Belted cream trench coat in Hebrew: "מעיל טרנץ' קלאסי בגוון שמנת עם חגורה"
     const trenchFit = resolveShellFit({
@@ -1120,102 +827,6 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
       aspect: 1.05,
     });
     expect(cropJacketFit.yBottom).toBeGreaterThanOrEqual(1.10);
-
-    // 5. Build trench coat shell geometry and verify knee-level bottom boundary and authentic width
-    const nx = 40;
-    const ny = 60;
-    const trenchRuns = [];
-    for (let j = 0; j <= ny; j++) {
-      // Silhouette flares gently below waist
-      const flare = j > 30 ? (j - 30) * 0.2 : 0;
-      trenchRuns.push([[12 - flare, 28 + flare]]);
-    }
-    const trenchShell = buildSilhouetteShell({
-      runsByRow: trenchRuns,
-      nx,
-      ny,
-      aspect: 0.72,
-      slot: 'outerwear',
-      isMale: false,
-      isSkirt: false,
-      isWideOrLoose: true,
-      yTop: trenchFit.yTop,
-      yBottom: trenchFit.yBottom,
-      layerOffset: trenchFit.layerOffset,
-      fabricThickness: trenchFit.fabricThickness,
-      poseSleeves: false,
-      getTorsoSlice,
-      getLegSlice,
-    });
-    expect(trenchShell.ok).toBe(true);
-    trenchShell.front.computeBoundingBox();
-    const box = trenchShell.front.boundingBox;
-    // Bottom edge reaches knee level (~0.48m)
-    expect(box.min.y).toBeCloseTo(0.48, 1);
-    // Vertical span is at least 0.95m
-    expect(box.max.y - box.min.y).toBeGreaterThanOrEqual(0.95);
-    // Authentic horizontal width is preserved (at least 0.58m wide at flared hem, not compressed to < 0.42m)
-    expect(box.max.x - box.min.x).toBeGreaterThan(0.58);
-
-    // 6. Monotonic A-Line Expansion: Coat gets strictly wider from the waist down
-    const vw = nx + 1;
-    const trenchPos = trenchShell.front.getAttribute('position');
-    const getRowWidth = (targetY) => {
-      let bestRow = 0;
-      for (let j = 0; j <= ny; j++) {
-        if (Math.abs(trenchPos.getY(j * vw + 20) - targetY) < Math.abs(trenchPos.getY(bestRow * vw + 20) - targetY)) {
-          bestRow = j;
-        }
-      }
-      let minX = Infinity;
-      let maxX = -Infinity;
-      for (let i = 0; i < vw; i++) {
-        const xVal = trenchPos.getX(bestRow * vw + i);
-        if (xVal < minX) minX = xVal;
-        if (xVal > maxX) maxX = xVal;
-      }
-      return maxX - minX;
-    };
-    const widthAtWaist = getRowWidth(1.05);
-    const widthAtHips = getRowWidth(0.90);
-    const widthAtHem = getRowWidth(0.48);
-
-    // Hem must be strictly wider than hips, which must be strictly wider than waist
-    expect(widthAtHem).toBeGreaterThan(widthAtHips);
-    expect(widthAtHips).toBeGreaterThan(widthAtWaist);
-
-    // 7. Depth profile does not balloon into an oversized sphere
-    expect(box.max.z - box.min.z).toBeLessThan(0.38);
-  });
-
-  test('Category-smart parametric router retires static GLBs across all slots and preserves distinct clothing archetypes', () => {
-    const { resolveGarmentTemplate, resolveGarmentArchetype, getTemplateGlbUrl } = require('@/lib/garmentTemplatesCatalog');
-
-    // All clothing, footwear, headwear, and accessories bypass static GLB templates (`null` -> parametric builders)
-    expect(resolveGarmentTemplate({ rawSlot: 'shoes', garmentText: 'White Block Heel Ankle Boots' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'shoes', garmentText: 'Brown Chelsea Boots' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'watch', garmentText: 'שעון יד עור חום' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'belt', garmentText: 'Classic Leather Belt' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'glasses', garmentText: 'Aviator Sunglasses' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bag', garmentText: 'Leather Crossbody Bag' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'necktie', garmentText: 'Silk Necktie' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'headwear', garmentText: 'Wool Fedora Hat' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Mini Skirt Straight Cut' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Pleated A-Line Midi Skirt' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Pencil Maxi Dress' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'חולצת קורסט קטיפה בורדו' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Charcoal Suit Blazer' })).toBeNull();
-
-    // Metadata archetype classifier still identifies fine subtypes accurately
-    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Light Grey Suit Vest Waistcoat' })).toBe('vest');
-    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Cotton Ribbed Tank Top' })).toBe('tank');
-    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Athletic Singlet' })).toBe('singlet');
-    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Silk Strapless Bustier Top' })).toBe('bustier');
-    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Charcoal Suit Blazer' })).toBe('jacket_blazer');
-    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Belted Cream Trench Coat' })).toBe('trench_coat');
-
-    expect(getTemplateGlbUrl('vest', true)).toBeNull();
-    expect(getTemplateGlbUrl('skirt_pencil', false)).toBeNull();
   });
 
   test('Suit blazers and untucked T-shirts resolve proper anatomical hem lengths, and multi-item per-ID layer toggling works cleanly', () => {
@@ -1322,24 +933,13 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('Hooded garments build distinct Hood-Off drape and Hood-On crown geometry with toggle button', () => {
-    const {
-      isHoodedGarment,
-      resolveGarmentTemplate,
-      resolveGarmentArchetype,
-    } = require('@/lib/garmentTemplatesCatalog');
+    const { isHoodedGarment } = require('@/lib/garmentClassifier');
     const { createRealisticTopGeometry } = require('@/lib/garmentBuilder3D');
 
     expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie' })).toBe(true);
     expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'קפוצ׳ון פליז שחור' })).toBe(true);
     expect(isHoodedGarment({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat' })).toBe(true);
     expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt' })).toBe(false);
-
-    expect(resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBeNull();
-    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBe('hoodie');
-    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'on' })).toBe('hoodie_hood_on');
-    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'off' })).toBe('hooded_coat');
-    expect(resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBe('hooded_coat_hood_on');
-    expect(resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt', hoodMode: 'on' })).toBe('top_longsleeve');
 
     for (const isMale of [true, false]) {
       for (const isOuterwear of [false, true]) {

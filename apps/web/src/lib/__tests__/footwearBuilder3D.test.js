@@ -5,7 +5,7 @@ import {
   getFootAnatomy,
   FOOT_PROFILE_MALE,
   FOOT_PROFILE_FEMALE,
-} from '@/lib/footwearBuilder3D';
+} from '@/lib/footwearFitting';
 
 function makeImageBuffer(w, h, paintPixel) {
   const buf = new Uint8ClampedArray(w * h * 4);

@@ -1,4 +1,4 @@
-import { synthesizeBackFabricData } from '../garmentSilhouette';
+import { synthesizeBackFabricData } from '../fabricPixelSynth';
 
 function makeRgbaCanvas(w, h, bg = [220, 212, 200, 0]) {
   const data = new Uint8ClampedArray(w * h * 4);

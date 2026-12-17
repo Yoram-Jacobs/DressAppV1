@@ -11,7 +11,7 @@ import {
   extractShoePhotoLayout,
   createRealisticFootwearGeometry,
   getFootAnatomy,
-} from '@/lib/footwearBuilder3D';
+} from '@/lib/footwearFitting';
 
 function makeSyntheticBootPhoto(layout, width = 200, height = 300) {
   const spec = resolveBootAtlasSpec(layout);

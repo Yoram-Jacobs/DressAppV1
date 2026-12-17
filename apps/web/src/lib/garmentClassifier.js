@@ -790,3 +790,47 @@ export function resolveFabricThickness(fullText = '', rawSlot = 'top', isSkirt =
   // Standard T-shirt, polo, button-up shirt, blouse: ~1.2 mm
   return 0.0012;
 }
+
+const HOODED_KEYWORDS = [
+  'hoodie', 'hooded', 'zip-up hood', 'zip hood', 'pullover hood',
+  'קפוצ׳ון', "קפוצ'ון", 'קפוצון', 'עם כובע', 'כובע צמוד', 'סווטשירט קפוצ',
+  'capuche', 'kapuze', 'capucha', 'cappuccio', 'капюшон', 'худи',
+  '连帽', 'フード', 'パーカー', '후드', 'هودي',
+];
+
+const INHERENT_HOODED_OUTERWEAR_KEYWORDS = [
+  'parka', 'anorak', 'duffle coat', 'duffel coat',
+  'פארקה', 'אנורק', 'מעיל קפוצ',
+];
+
+const COAT_OR_JACKET_KEYWORDS = [
+  'coat', 'overcoat', 'peacoat', 'parka', 'anorak', 'duster', 'trench',
+  'puffer', 'down jacket', 'raincoat', 'windbreaker', 'jacket', 'duffle', 'duffel',
+  'מעיל', "ג'קט", "ז'קט", 'ג׳קט', 'ז׳קט', 'פארקה', 'אנורק', 'טרנץ',
+  'manteau', 'mantel', 'abrigo',
+];
+
+/**
+ * Returns true when an upper-body garment carries a hood (hoodie, zip-hoodie,
+ * hooded coat, parka, anorak, etc.).
+ */
+export function isHoodedGarment({
+  rawSlot = '',
+  garmentText = '',
+  slot = '',
+  category = '',
+} = {}) {
+  const effectiveSlot = String(rawSlot || slot || '').toLowerCase().trim();
+  if (!effectiveSlot || (effectiveSlot !== 'top' && effectiveSlot !== 'outerwear')) {
+    return false;
+  }
+  const text = `${garmentText} ${category} ${slot} ${rawSlot}`.toLowerCase();
+  const has = (words) => words.some((w) => text.includes(w));
+  if (has(INHERENT_HOODED_OUTERWEAR_KEYWORDS)) {
+    return true;
+  }
+  if (has(HOODED_KEYWORDS)) {
+    return true;
+  }
+  return has(COAT_OR_JACKET_KEYWORDS) && (text.includes('hood') || text.includes('קפוצ'));
+}

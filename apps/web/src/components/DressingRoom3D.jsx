@@ -39,21 +39,16 @@ import {
   resolveGarmentRenderOrder,
   resolveGarmentMetadataText,
   resolveGarmentSlot,
+  isHoodedGarment,
 } from '@/lib/garmentClassifier';
-import { normalizeSlipOnFootwearSpec } from '@/lib/footwearSurfaceSynth';
 import { preloadGarmentTextures } from '@/lib/garmentTextureLoader';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
 import { closetStore } from '@/lib/closetStore';
-import { resolveFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
+import { resolveNormalizedFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
 import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
-import {
-  normalizeFlatFootwearSpec,
-  normalizeFootwearSpecWithLayout,
-} from '@/lib/footwearBuilder3D';
 import { resolveGloveSpec } from '@/lib/gloveBuilder3D';
-import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
 import { RE_HAT_BANDANA, RE_HAT_HEADBAND, RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
 import { resolveBottomLength } from '@/lib/garmentSilhouette';
 import { hasUnicodeTerm } from '@/lib/unicodeMatch';
@@ -862,14 +857,7 @@ export default function DressingRoom3D({
   const activeShoeSpec = useMemo(() => {
     if (!activeShoe) return null;
     const shoeText = resolveGarmentMetadataText(activeShoe);
-    return normalizeFootwearSpecWithLayout(
-      normalizeSlipOnFootwearSpec(
-        normalizeFlatFootwearSpec(resolveFootwearSpec(activeShoe), shoeText),
-        shoeText
-      ),
-      shoeLayout,
-      shoeText
-    );
+    return resolveNormalizedFootwearSpec(activeShoe, { garmentText: shoeText, photoLayout: shoeLayout });
   }, [activeShoe, shoeLayout]);
 
   // Worn footwear drives the foot pose (heels) and lifts the whole figure off the floor

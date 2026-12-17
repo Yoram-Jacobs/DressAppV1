@@ -39,7 +39,6 @@ import {
   applyAvatarMorphsToGeometry,
 } from '../avatarMorphField';
 import { resolveBottomLength } from '../garmentSilhouette';
-import { resolveGarmentTemplate } from '../garmentTemplatesCatalog';
 import {
   MODERN_UNDERWEAR_CACHE_KEY,
   patchModernUnderwearShaderSource,
@@ -102,12 +101,6 @@ describe('Unicode Word Boundaries Across All 13 Languages', () => {
     expect(hasUnicodeTerm('שמלת עיפרון שחורה', re)).toBe(true);
     expect(hasUnicodeTerm('黑色铅笔裙修身', re)).toBe(true);
     expect(unicodeBoundaryRegex('cinturón|décolleté').test('vestido décolleté negro')).toBe(true);
-  });
-
-  test('routes dress and bottom slots to parametric builders in resolveGarmentTemplate', () => {
-    expect(resolveGarmentTemplate({ rawSlot: 'dress', garmentText: 'Pencil Maxi Dress' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'חצאית מקסי קטיפה בורדו' })).toBeNull();
-    expect(resolveGarmentTemplate({ rawSlot: 'bottom', garmentText: 'Denim Jeans Pants' })).toBeNull();
   });
 });
 

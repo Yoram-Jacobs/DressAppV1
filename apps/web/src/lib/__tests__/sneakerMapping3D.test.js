@@ -5,20 +5,18 @@ import {
   getFootAnatomy,
   normalizeFlatFootwearSpec,
   normalizeFootwearSpecWithLayout,
-} from '@/lib/footwearBuilder3D';
-import {
   computeFootPose,
   createFootwearHardwareGeometry,
   createHeelGeometry,
   poseGeometry,
   resolveFootwearSpec,
+  synthesizeShoeSurfaceBuffers,
 } from '@/lib/footwearFitting';
 import {
   getSandalFootMetrics,
   resolveSandalRecipe,
   evalFootDorsumSurface,
 } from '@/lib/sandalBuilder3D';
-import { synthesizeShoeSurfaceBuffers } from '@/lib/footwearSurfaceSynth';
 
 function makeImageBuffer(w, h, paintPixel) {
   const buf = new Uint8ClampedArray(w * h * 4);

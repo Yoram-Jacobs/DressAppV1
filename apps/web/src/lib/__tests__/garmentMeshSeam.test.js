@@ -14,7 +14,9 @@ import {
   normalizeGarmentRole,
   resolveGarmentSlot,
   resolveBackSynthesisProfile,
+  isHoodedGarment,
 } from '@/lib/garmentClassifier';
+import { resolveNormalizedFootwearSpec } from '@/lib/footwearFitting';
 import { extractImageAlphaBounds } from '@/lib/fabricPixelSynth';
 
 const WEB_SRC = path.resolve(__dirname, '../..');
@@ -41,6 +43,12 @@ describe('GarmentMesh3D Candidate 2 architectural seam invariants', () => {
       for (const re of forbidden) {
         expect(src).not.toMatch(re);
       }
+    }
+
+    // garmentSilhouette.js is now 100% Three.js-free and React-free after pruning buildSilhouetteShell
+    const silhouetteSrc = fs.readFileSync(path.join(WEB_SRC, 'lib/garmentSilhouette.js'), 'utf8');
+    for (const re of forbidden.slice(0, 5)) {
+      expect(silhouetteSrc).not.toMatch(re);
     }
   });
 
@@ -97,5 +105,33 @@ describe('GarmentMesh3D Candidate 2 architectural seam invariants', () => {
       vMax: 1,
       hasSleeves: true,
     });
+
+    expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie' })).toBe(true);
+    expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Crewneck Tee' })).toBe(false);
+    expect(resolveNormalizedFootwearSpec(null)).toBeNull();
+    const shoeSpec = resolveNormalizedFootwearSpec(
+      { name: 'White Leather Sneakers', category: 'Shoes' },
+      { garmentText: 'White Leather Sneakers' }
+    );
+    expect(shoeSpec.kind).toBe('sneaker');
+  });
+
+  test('Candidate 3 collapses footwear imports and deletes orphaned 3D stacks', () => {
+    const deletedPaths = [
+      'lib/footwearFit.js',
+      'lib/garmentTemplatesCatalog.js',
+      'lib/garmentTemplates.js',
+      'components/dressing-room/DressingRoomView.jsx',
+    ];
+    for (const rel of deletedPaths) {
+      expect(fs.existsSync(path.join(WEB_SRC, rel))).toBe(false);
+    }
+
+    for (const compRel of ['components/DressingRoom3D.jsx', 'components/GarmentMesh3D.jsx']) {
+      const src = fs.readFileSync(path.join(WEB_SRC, compRel), 'utf8');
+      expect(src).not.toMatch(/from\s+['"][^'"]*footwear(?:Builder3D|SurfaceSynth|Fit)['"]/);
+      expect(src).not.toMatch(/from\s+['"][^'"]*garmentTemplatesCatalog['"]/);
+      expect(src).toMatch(/from\s+['"]@\/lib\/footwearFitting['"]/);
+    }
   });
 });

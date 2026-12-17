@@ -3,16 +3,15 @@ import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { buildAvatarMorphField, applyAvatarMorphsToGeometry } from '@/lib/avatarMorphField';
 import {
-  resolveFootwearSpec,
+  resolveNormalizedFootwearSpec,
+  createRealisticFootwearGeometry,
+  refineClosedShoeGeometry,
   createHeelGeometry,
   createFootwearHardwareGeometry,
   poseGeometry,
+  buildShoeSurfaceTextures,
+  buildBootSurfaceTextures,
 } from '@/lib/footwearFitting';
-import {
-  createRealisticFootwearGeometry,
-  normalizeFlatFootwearSpec,
-  normalizeFootwearSpecWithLayout,
-} from '@/lib/footwearBuilder3D';
 import {
   resolveBagSpec,
   createRealisticBagGeometry,
@@ -34,7 +33,6 @@ import {
   createRealisticHeadwearGeometry,
 } from '@/lib/garmentBuilder3D';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
-import { isHoodedGarment } from '@/lib/garmentTemplatesCatalog';
 import {
   resolveCollarLapelShaderConfig,
   attachCollarLapelShader,
@@ -68,14 +66,9 @@ import {
   resolveGarmentMetadataText,
   resolveMaterialPBRProps,
   resolveGarmentRenderOrder,
+  isHoodedGarment,
 } from '@/lib/garmentClassifier';
 import { resolveFabricTileInfo } from '@/lib/fabricPixelSynth';
-import {
-  normalizeSlipOnFootwearSpec,
-  buildShoeSurfaceTextures,
-  buildBootSurfaceTextures,
-  refineClosedShoeGeometry,
-} from '@/lib/footwearSurfaceSynth';
 import {
   textureCache,
   remapTopTshirtSleeveUvs,
@@ -475,14 +468,7 @@ export function GarmentMeshCore({
   const footwearSpec = useMemo(
     () =>
       rawSlot === 'shoes'
-        ? normalizeFootwearSpecWithLayout(
-            normalizeSlipOnFootwearSpec(
-              normalizeFlatFootwearSpec(resolveFootwearSpec(garment), garmentText),
-              garmentText
-            ),
-            shoeLayout,
-            garmentText
-          )
+        ? resolveNormalizedFootwearSpec(garment, { garmentText, photoLayout: shoeLayout })
         : null,
     [rawSlot, garment, garmentText, shoeLayout]
   );

@@ -47,6 +47,7 @@ jest.mock('@react-three/drei', () => ({
 
 jest.mock('@/lib/footwearFitting', () => ({
   resolveFootwearSpec: () => ({ kind: 'sneaker', heelHeight: 0.02, soleThickness: 0.02, collar: 0.08 }),
+  resolveNormalizedFootwearSpec: () => ({ kind: 'sneaker', heelHeight: 0.02, soleThickness: 0.02, collar: 0.08 }),
   computeFootPose: () => ({ heelHeight: 0, angle: 0 }),
   poseAvatarGeometry: (g) => g,
 }));

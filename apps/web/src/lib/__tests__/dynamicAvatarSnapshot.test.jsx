@@ -11,6 +11,7 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('@/lib/footwearFitting', () => ({
   poseAvatarGeometry: jest.fn(),
+  resolveNormalizedFootwearSpec: () => null,
 }));
 
 jest.mock('@react-three/fiber', () => ({

@@ -25,7 +25,7 @@ import {
   resampleAlphaMask,
   extractRowRuns,
 } from './garmentSilhouette';
-import { extractShoePhotoLayout } from './footwearBuilder3D';
+import { extractShoePhotoLayout } from './footwearFitting';
 import { extractBagPhotoLayout } from './bagBuilder3D';
 import { extractGlovePhotoLayout } from './gloveBuilder3D';
 import { extractBeltPhotoLayout } from './beltBuilder3D';

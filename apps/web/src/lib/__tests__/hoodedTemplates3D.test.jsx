@@ -52,8 +52,8 @@ jest.mock('@/components/ui/dialog', () => ({
 jest.mock('@/lib/footwearFitting', () => ({
   poseAvatarGeometry: (g) => g,
   resolveFootwearSpec: () => null,
+  resolveNormalizedFootwearSpec: () => null,
   computeFootPose: () => ({ active: false }),
-  createFittedFootwearGeometry: () => null,
   createHeelGeometry: () => null,
   createFootwearHardwareGeometry: () => null,
   poseGeometry: (g) => g,
@@ -66,14 +66,11 @@ jest.mock('@/lib/avatarMorphField', () => ({
 
 jest.mock('@/lib/garmentSilhouette', () => ({
   analyzeGarmentFit: () => ({ fit: 'regular' }),
-  buildSilhouetteShell: () => null,
   chooseGridResolution: () => 32,
   resampleAlphaMask: () => null,
   extractRowRuns: () => [],
   isConsistentView: () => true,
   classifyGroupView: () => 'front',
-  extractSideProfile: () => null,
-  synthesizeBackFabricData: () => null,
   resolveBottomLength: () => null,
 }));
 
@@ -118,8 +115,7 @@ import DressingRoom3D, { GARMENT_CAMERA_TARGETS } from '@/components/DressingRoo
 import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba } from '@/lib/fabricPixelSynth';
 import { buildHoodTexture } from '@/lib/garmentTextureLoader';
 import { retractCoveredAvatarSkin } from '@/lib/avatarAnatomyMath';
-import * as catalog from '@/lib/garmentTemplatesCatalog';
-import * as templates from '@/lib/garmentTemplates';
+import { isHoodedGarment } from '@/lib/garmentClassifier';
 import {
   createRealisticTopGeometry,
   createRealisticHeadwearGeometry,
@@ -135,26 +131,11 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     hips_cm: 96,
   };
 
-  test('Catalog and template routers detect hooded garments while retiring GLB template paths', () => {
-    for (const mod of [catalog, templates]) {
-      expect(mod.TEMPLATE_CACHE_VERSION).toBe('clean21');
-      expect(mod.isHoodedGarment({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie' })).toBe(true);
-      expect(mod.isHoodedGarment({ rawSlot: 'top', garmentText: 'קפוצ׳ון פליז שחור' })).toBe(true);
-      expect(mod.isHoodedGarment({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat' })).toBe(true);
-      expect(mod.isHoodedGarment({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt' })).toBe(false);
-
-      expect(mod.resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBe('hoodie');
-      expect(mod.resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'on' })).toBe('hoodie_hood_on');
-      expect(mod.resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'off' })).toBe('hooded_coat');
-      expect(mod.resolveGarmentArchetype({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBe('hooded_coat_hood_on');
-      expect(mod.resolveGarmentArchetype({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt', hoodMode: 'on' })).toBe('top_longsleeve');
-
-      // Static Blender GLBs are retired; resolveGarmentTemplate & getTemplateGlbUrl return null
-      expect(mod.resolveGarmentTemplate({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie', hoodMode: 'off' })).toBeNull();
-      expect(mod.resolveGarmentTemplate({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat', hoodMode: 'on' })).toBeNull();
-      expect(mod.getTemplateGlbUrl('hoodie_hood_on', true)).toBeNull();
-      expect(mod.getTemplateGlbUrl('hooded_coat_hood_on', false)).toBeNull();
-    }
+  test('isHoodedGarment detects hooded garments across tops and outerwear', () => {
+    expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Black Zip-Up Hoodie' })).toBe(true);
+    expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'קפוצ׳ון פליז שחור' })).toBe(true);
+    expect(isHoodedGarment({ rawSlot: 'outerwear', garmentText: 'Olive Winter Parka Hooded Coat' })).toBe(true);
+    expect(isHoodedGarment({ rawSlot: 'top', garmentText: 'Classic Crewneck Sweatshirt' })).toBe(false);
   });
 
   test('Parametric hooded garments produce bilateral X symmetry, Hood-On crown clearance, and Hood-Off posterior drape', () => {

@@ -4,7 +4,7 @@ import {
   normalizeSlipOnFootwearSpec,
   refineClosedShoeGeometry,
   synthesizeShoeSurfaceBuffers,
-} from '@/lib/footwearSurfaceSynth';
+} from '@/lib/footwearFitting';
 
 function makePointGeometry(points) {
   const geo = new THREE.BufferGeometry();
