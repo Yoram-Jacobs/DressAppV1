@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 const DressingRoom3D = lazy(() => import("@/components/DressingRoom3D"));
-import { resolveGarmentSlot } from '@/components/GarmentMesh3D';
+import { resolveGarmentSlot } from '@/lib/garmentClassifier';
 import { isHijabGarment } from '@/lib/hijabTextureSynthesizer';
 import {
   ArrowLeft,

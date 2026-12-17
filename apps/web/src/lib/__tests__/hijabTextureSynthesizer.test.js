@@ -6,8 +6,8 @@ import {
   synthesizeHijabTextureData,
   createSynthesizedHijabTexture,
 } from '@/lib/hijabTextureSynthesizer';
-import { normalizeGarmentRole, resolveGarmentSlot } from '@/components/GarmentMesh3D';
-import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
+import { normalizeGarmentRole, resolveGarmentSlot } from '@/lib/garmentClassifier';
+import { retractCoveredAvatarSkin } from '@/lib/avatarAnatomyMath';
 
 function buildSyntheticHijabCutout({
   width = 160,

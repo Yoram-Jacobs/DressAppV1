@@ -1,53 +1,6 @@
 import { createRealisticTopGeometry } from '@/lib/garmentBuilder3D';
-
-jest.mock('@react-three/fiber', () => ({
-  Canvas: () => null,
-  useThree: () => ({ camera: { position: { set: jest.fn() } } }),
-  useFrame: () => {},
-}));
-
-jest.mock('@react-three/drei', () => ({
-  useGLTF: Object.assign(() => ({ scene: null }), { preload: jest.fn() }),
-}));
-
-jest.mock('three-stdlib', () => ({
-  mergeBufferGeometries: (g) => g?.[0] || null,
-  mergeVertices: (g) => g,
-}));
-
-jest.mock('@/lib/avatarMorphField', () => ({
-  buildAvatarMorphField: () => null,
-  applyAvatarMorphsToGeometry: (g) => g,
-}));
-
-jest.mock('@/components/AvatarMesh3D', () => ({
-  MALE_GLB_URL: '/models/avatar_male.glb',
-  FEMALE_GLB_URL: '/models/avatar_female.glb',
-}));
-
-jest.mock('@/lib/footwearFitting', () => ({
-  resolveFootwearSpec: () => null,
-  createHeelGeometry: () => null,
-  createFootwearHardwareGeometry: () => null,
-  poseGeometry: (g) => g,
-}));
-
-jest.mock('@/lib/footwearBuilder3D', () => ({
-  extractShoePhotoLayout: () => ({ mode: 'side', toeLeft: true, boxes: null, box: null }),
-  createRealisticFootwearGeometry: () => null,
-  normalizeFlatFootwearSpec: (s) => s,
-}));
-
-jest.mock('@/lib/garmentTemplatesCatalog', () => ({
-  resolveGarmentTemplate: () => 'top_tshirt',
-  getTemplateGlbUrl: () => '/models/templates/male/top_tshirt.glb',
-  AVAILABLE_TEMPLATES: {},
-  isHoodedGarment: () => false,
-}));
-
-import { synthesizeBackFabricData } from '@/lib/garmentSilhouette';
-
 import {
+  synthesizeBackFabricData,
   fillTransparentCanvasMargins,
   stripOpaqueBrightStudioHalos,
   healCutoutDetailNotches,
@@ -55,10 +8,10 @@ import {
   detectFrontPlacketCenter,
   extractSeamlessFabricTile,
   resolveFabricTileInfo,
-  remapTopTshirtSleeveUvs,
-  detectSleeveStyle,
-  resolveShellFit,
-} from '@/components/GarmentMesh3D';
+} from '@/lib/fabricPixelSynth';
+import { remapTopTshirtSleeveUvs } from '@/lib/garmentTextureLoader';
+import { detectSleeveStyle } from '@/lib/garmentClassifier';
+import { resolveShellFit } from '@/lib/anatomicalGarmentGeometry';
 
 function buildParametricTshirtPosUv(isMale) {
   const geo = createRealisticTopGeometry({

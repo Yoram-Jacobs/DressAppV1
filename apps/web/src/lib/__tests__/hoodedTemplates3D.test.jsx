@@ -115,8 +115,9 @@ jest.mock('@react-three/drei', () => ({
 }));
 
 import DressingRoom3D, { GARMENT_CAMERA_TARGETS } from '@/components/DressingRoom3D';
-import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba, buildHoodTexture } from '@/components/GarmentMesh3D';
-import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
+import { extractTopPhotoUvLayout, extractHoodBandColorsFromRgba } from '@/lib/fabricPixelSynth';
+import { buildHoodTexture } from '@/lib/garmentTextureLoader';
+import { retractCoveredAvatarSkin } from '@/lib/avatarAnatomyMath';
 import * as catalog from '@/lib/garmentTemplatesCatalog';
 import * as templates from '@/lib/garmentTemplates';
 import {

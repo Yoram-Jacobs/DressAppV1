@@ -1,15 +1,3 @@
-// GarmentMesh3D pulls in three.js scene helpers; stub the WebGL-only pieces
-jest.mock('@react-three/fiber', () => ({
-  Canvas: () => null,
-  useThree: () => ({ camera: {} }),
-  useFrame: () => {},
-}));
-jest.mock('@react-three/drei', () => ({
-  useGLTF: Object.assign(() => ({ scene: { traverse: () => {} } }), { preload: jest.fn() }),
-  OrbitControls: () => null,
-  ContactShadows: () => null,
-}));
-
 import {
   rowRuns,
   resampleAlphaMask,
@@ -18,19 +6,15 @@ import {
   isConsistentView,
   classifyGroupView,
   extractSideProfile,
-  synthesizeBackFabricData,
   detectGarmentShoulderRow,
   getAvatarShoulderRidgeY,
   resolveBottomLength,
   analyzeGarmentFit,
 } from '@/lib/garmentSilhouette';
-import {
-  getTorsoSlice,
-  getLegSlice,
-  normalizeGarmentRole,
-  inferRoleFromName,
-  resolveShellFit,
-} from '@/components/GarmentMesh3D';
+import { synthesizeBackFabricData } from '@/lib/fabricPixelSynth';
+import { getTorsoSlice, getLegSlice } from '@/lib/avatarAnatomyMath';
+import { normalizeGarmentRole, inferRoleFromName } from '@/lib/garmentClassifier';
+import { resolveShellFit } from '@/lib/anatomicalGarmentGeometry';
 
 /** Paints a synthetic cut-out into a vertex mask of the given grid size. */
 function paintMask(nx, ny, painter) {

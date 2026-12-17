@@ -1,79 +1,10 @@
 import * as THREE from 'three';
-
-jest.mock('@react-three/fiber', () => ({
-  Canvas: () => null,
-  useThree: () => ({ camera: { position: { set: jest.fn() } } }),
-  useFrame: () => {},
-}));
-
-jest.mock('@react-three/drei', () => ({
-  useGLTF: Object.assign(() => ({ scene: null }), { preload: jest.fn() }),
-}));
-
-jest.mock('three-stdlib', () => ({
-  mergeBufferGeometries: (g) => g?.[0] || null,
-  mergeVertices: (g) => g,
-}));
-
-jest.mock('@/lib/avatarMorphField', () => ({
-  buildAvatarMorphField: () => null,
-  applyAvatarMorphsToGeometry: (g) => g,
-}));
-
-jest.mock('@/lib/footwearFitting', () => ({
-  poseAvatarGeometry: (g) => g,
-  resolveFootwearSpec: () => null,
-  createHeelGeometry: () => null,
-  createFootwearHardwareGeometry: () => null,
-  poseGeometry: (g) => g,
-}));
-
-jest.mock('@/lib/footwearBuilder3D', () => ({
-  extractShoePhotoLayout: () => ({ mode: 'side', toeLeft: true, boxes: null, box: null }),
-  createRealisticFootwearGeometry: () => null,
-  normalizeFlatFootwearSpec: (s) => s,
-}));
-
-jest.mock('@/lib/garmentTemplatesCatalog', () => ({
-  resolveGarmentTemplate: () => 'top_tshirt',
-  getTemplateGlbUrl: () => '/models/templates/male/top_tshirt.glb',
-  getCustomGlbUrl: () => '/models/templates/male/top_tshirt.glb',
-  isParametricOnlySlot: () => false,
-  applyGlbFittingPolicy: (g) => g,
-  CUSTOM_GLB_MODEL_SLOTS: new Set(),
-  CUSTOM_GLB_MODELS: {},
-  PARAMETRIC_ONLY_SLOTS: new Set(),
-  FOOTWEAR_MESH_SLOTS: new Set(['shoes']),
-  AVAILABLE_TEMPLATES: {},
-  isHoodedGarment: () => false,
-}));
-
-jest.mock('@/lib/garmentSilhouette', () => ({
-  analyzeGarmentFit: () => ({ fit: 'regular' }),
-  buildSilhouetteShell: () => null,
-  chooseGridResolution: () => ({ nx: 32, ny: 32 }),
-  resampleAlphaMask: () => null,
-  extractRowRuns: () => [],
-  isConsistentView: () => true,
-  classifyGroupView: () => 'front',
-  extractSideProfile: () => null,
-  synthesizeBackFabricData: () => null,
-  resolveBottomLength: () => null,
-}));
-
-jest.mock('@/components/DynamicAvatar', () => ({
-  resolveHairProperties: () => ({}),
-  applyAvatarAppearance: () => {},
-  MALE_GLB_URL: '/models/avatar_male_1.glb',
-  FEMALE_GLB_URL: '/models/avatar_female_1.glb',
-}));
-
-const { retractCoveredAvatarSkin } = require('@/components/AvatarMesh3D');
-const {
+import { retractCoveredAvatarSkin } from '@/lib/avatarAnatomyMath';
+import {
   normalizeSlipOnFootwearSpec,
   refineClosedShoeGeometry,
   synthesizeShoeSurfaceBuffers,
-} = require('@/components/GarmentMesh3D');
+} from '@/lib/footwearSurfaceSynth';
 
 function makePointGeometry(points) {
   const geo = new THREE.BufferGeometry();

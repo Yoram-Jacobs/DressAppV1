@@ -58,7 +58,7 @@ import DynamicAvatar, {
   getCachedSnapshot,
   applyAvatarAppearance,
 } from '@/components/DynamicAvatar';
-import { retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
+import { retractCoveredAvatarSkin } from '@/lib/avatarAnatomyMath';
 import {
   MODERN_UNDERWEAR_CACHE_KEY,
   patchModernUnderwearShaderSource,

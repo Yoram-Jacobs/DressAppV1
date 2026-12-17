@@ -44,7 +44,7 @@ import {
   MODERN_UNDERWEAR_CACHE_KEY,
   patchModernUnderwearShaderSource,
 } from '../avatarUnderwearShader';
-import { retractCoveredAvatarSkin } from '../../components/AvatarMesh3D';
+import { retractCoveredAvatarSkin } from '../avatarAnatomyMath';
 
 function makeSyntheticMask({ nx = 40, ny = 80, runsAtFrac }) {
   const runsByRow = [];

@@ -28,19 +28,20 @@ import {
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import AvatarMesh3D, { getAvatarMetricTransform } from './AvatarMesh3D';
+import AvatarMesh3D from './AvatarMesh3D';
+import { getAvatarMetricTransform } from '@/lib/avatarAnatomyMath';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useGLTF } from '@react-three/drei';
-import GarmentMesh3D, {
+import GarmentMesh3D, { useShoePhotoLayout } from './GarmentMesh3D';
+import {
   LAYER_COLLISION_OFFSETS,
   normalizeGarmentRole,
   resolveGarmentRenderOrder,
   resolveGarmentMetadataText,
   resolveGarmentSlot,
-  normalizeSlipOnFootwearSpec,
-  useShoePhotoLayout,
-  preloadGarmentTextures,
-} from './GarmentMesh3D';
+} from '@/lib/garmentClassifier';
+import { normalizeSlipOnFootwearSpec } from '@/lib/footwearSurfaceSynth';
+import { preloadGarmentTextures } from '@/lib/garmentTextureLoader';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
 import { closetStore } from '@/lib/closetStore';

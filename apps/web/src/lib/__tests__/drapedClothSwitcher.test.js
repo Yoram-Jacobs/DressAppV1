@@ -9,7 +9,7 @@ import {
   inferRoleFromName,
   normalizeGarmentRole,
   resolveGarmentSlot,
-} from '../../components/GarmentMesh3D';
+} from '../garmentClassifier';
 
 describe('drapedClothSwitcher', () => {
   test('exports canonical types', () => {

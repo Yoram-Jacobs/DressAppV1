@@ -1,11 +1,6 @@
 import * as THREE from 'three';
-
-/**
- * 13-language Unicode regex matching gloves & mittens across DressApp's supported locales:
- * English, Hebrew, Arabic, Spanish, French, German, Italian, Portuguese, Dutch, Russian, Chinese, Japanese, Korean, Hindi.
- */
-export const GLOVE_ROLE_REGEX =
-  /(?:(?:^|[^\p{L}\p{N}])(?:gloves?|glove|mittens?|mitts?|gauntlets?|guantes?|gants?|moufles?|manoplas?|guanti|manopole|luvas?|[הו]?(?:כפפ(?:ות|ת|ה)?|מיטנס)|قفازات?|قفاز|перчатк[иа]?|варежк[иа]?|рукавиц[ыа]?|दस्ताने|मिटन्स)(?=$|[^\p{L}\p{N}])|handschuhe?|fausthandschuhe?|handschoenen?|手套|连指手套|露指手套|手袋|ミトン|グローブ|장갑|벙어리장갑|반장갑)/iu;
+import { GLOVE_ROLE_REGEX, isGloveText } from './garmentClassifier';
+export { GLOVE_ROLE_REGEX, isGloveText };
 
 const MITTEN_STYLE_REGEX =
   /(?:(?:^|[^\p{L}\p{N}])(?:mittens?|mitts?|moufles?|manoplas?|fausthandschuhe?|manopole|варежк[иа]?|рукавиц[ыа]?|מיטנס|אגרוף)(?=$|[^\p{L}\p{N}])|连指手套|ミトン|벙어리장갑|मिटन्स)/iu;
@@ -24,13 +19,6 @@ const LEATHER_REGEX =
 
 const SATIN_REGEX =
   /(?:(?:^|[^\p{L}\p{N}])(?:satin|silk|lace|velvet|mesh|tulle|sheer|סאטן|משי|תחרה|קטיפה|טול|атлас|шелк|кружев|бархат|حرير|ساتان|دانتيل)(?=$|[^\p{L}\p{N}])|丝绸|缎|サテン|レース|새틴|레이스)/iu;
-
-/**
- * Returns true if the supplied garment text describes gloves or mittens.
- */
-export function isGloveText(text) {
-  return GLOVE_ROLE_REGEX.test(String(text || ''));
-}
 
 /**
  * Resolves anatomical and material properties for a glove/mitten garment.

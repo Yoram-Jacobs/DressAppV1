@@ -18,7 +18,7 @@ import {
   resolveSandalRecipe,
   evalFootDorsumSurface,
 } from '@/lib/sandalBuilder3D';
-import { synthesizeShoeSurfaceBuffers } from '@/components/GarmentMesh3D';
+import { synthesizeShoeSurfaceBuffers } from '@/lib/footwearSurfaceSynth';
 
 function makeImageBuffer(w, h, paintPixel) {
   const buf = new Uint8ClampedArray(w * h * 4);

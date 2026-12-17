@@ -90,8 +90,8 @@ import AvatarViewer2D from '@/components/AvatarViewer2D';
 import {
   LAYER_COLLISION_OFFSETS,
   resolveGarmentRenderOrder,
-  resolveShellFit,
-} from '@/components/GarmentMesh3D';
+} from '@/lib/garmentClassifier';
+import { resolveShellFit } from '@/lib/anatomicalGarmentGeometry';
 import { createRealisticTopGeometry } from '@/lib/garmentBuilder3D';
 
 describe('Dedicated Coat Layer Mesh in 3D Try-On', () => {

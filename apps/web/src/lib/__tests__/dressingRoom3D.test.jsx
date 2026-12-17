@@ -267,13 +267,12 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('GarmentMesh3D anatomical geometry builders generate valid non-empty geometry', () => {
+    const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
     const {
-      getTorsoSlice,
-      getLegSlice,
       createAnatomicalTorsoGeometry,
       createAnatomicalBottomGeometry,
       createAnatomicalFootwearGeometry,
-    } = require('@/components/GarmentMesh3D');
+    } = require('@/lib/anatomicalGarmentGeometry');
 
     // 1. Torso slice interpolation at bust and waist
     const femaleBust = getTorsoSlice(1.22, false);
@@ -367,7 +366,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('normalizeGarmentRole accurately maps localized categories and cultural garments across languages', () => {
-    const { normalizeGarmentRole, TORSO_PROFILE_FEMALE, TORSO_PROFILE_MALE } = require('@/components/GarmentMesh3D');
+    const { normalizeGarmentRole } = require('@/lib/garmentClassifier');
+    const { TORSO_PROFILE_FEMALE, TORSO_PROFILE_MALE } = require('@/lib/avatarAnatomyMath');
 
     // 1. Hebrew canonical taxonomy
     expect(normalizeGarmentRole('item_0', 'חלק עליון', '')).toBe('top');
@@ -450,7 +450,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('detectSleeveStyle accurately distinguishes T-shirts, long sleeves, and sleeveless items', () => {
-    const { detectSleeveStyle, createAnatomicalTopGeometry } = require('@/components/GarmentMesh3D');
+    const { detectSleeveStyle } = require('@/lib/garmentClassifier');
+    const { createAnatomicalTopGeometry } = require('@/lib/anatomicalGarmentGeometry');
 
     // 1. T-shirts & short sleeves in Hebrew and English
     const hebrewTShirt = detectSleeveStyle({ garmentText: 'חולצת טריקו שחורה מחוייטת מכונת ריצה', rawSlot: 'top' });
@@ -593,12 +594,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('Accessories map to exact anatomical anchors: watch on left hand (+X), necktie from neckline down, belt on waistline', () => {
-    const {
-      normalizeGarmentRole,
-      createAnatomicalAccessoryGeometry,
-      resolveGarmentRenderOrder,
-      resolveShellFit,
-    } = require('@/components/GarmentMesh3D');
+    const { normalizeGarmentRole, resolveGarmentRenderOrder } = require('@/lib/garmentClassifier');
+    const { createAnatomicalAccessoryGeometry, resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
 
     // 1. Role classification from metadata/caption
     expect(normalizeGarmentRole('accessory', 'Accessories', 'Leather Strap Chronograph Wristwatch')).toBe('watch');
@@ -697,7 +694,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
 
   test('retractCoveredAvatarSkin preserves chest and pelvis/hip skin under tops and bottoms while tucking foot skin inside shoes', () => {
     const THREE = require('three');
-    const { retractCoveredAvatarSkin } = require('@/components/AvatarMesh3D');
+    const { retractCoveredAvatarSkin } = require('@/lib/avatarAnatomyMath');
 
     const geo = new THREE.BufferGeometry();
     // Three test vertices: (1) chest skin at y=1.20, (2) hip skin at y=0.90, (3) foot skin at y=0.04
@@ -748,12 +745,9 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('Garment slicing aligns bottom top-hem with waist circumference (<= 2mm thick) and top collar/shoulders with neck/shoulder circumference', () => {
-    const {
-      resolveShellFit,
-      resolveFabricThickness,
-      getTorsoSlice,
-      getLegSlice,
-    } = require('@/components/GarmentMesh3D');
+    const { resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
+    const { resolveFabricThickness } = require('@/lib/garmentClassifier');
+    const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
     const { buildSilhouetteShell } = require('@/lib/garmentSilhouette');
 
     // 1. Fabric thickness ranges from 0.2 mm to 3.0 mm (0.0002m to 0.0030m),
@@ -837,11 +831,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('Outerwear / Cardigan preserves authentic width and does not distort lower hem or vertical sleeves', () => {
-    const {
-      resolveShellFit,
-      getTorsoSlice,
-      getLegSlice,
-    } = require('@/components/GarmentMesh3D');
+    const { resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
+    const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
     const { buildSilhouetteShell, retargetSleeves } = require('@/lib/garmentSilhouette');
 
     const fit = resolveShellFit({
@@ -908,15 +899,10 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
 
   test('Outerwear drapes OVER skirts/pants (never tucked in), inner top sleeves never stick out of outerwear, and 9-Layer Accessory Protocol is enforced', () => {
     const THREE = require('three');
-    const {
-      LAYER_COLLISION_OFFSETS,
-      createAnatomicalAccessoryGeometry,
-      resolveShellFit,
-      getTorsoSlice,
-      getLegSlice,
-    } = require('@/components/GarmentMesh3D');
+    const { LAYER_COLLISION_OFFSETS } = require('@/lib/garmentClassifier');
+    const { createAnatomicalAccessoryGeometry, resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
+    const { getTorsoSlice, getLegSlice, retractCoveredAvatarSkin } = require('@/lib/avatarAnatomyMath');
     const { buildSilhouetteShell } = require('@/lib/garmentSilhouette');
-    const { retractCoveredAvatarSkin } = require('@/components/AvatarMesh3D');
 
     // 1. Verify exact 9-Layer Collision Protocol radial offsets
     expect(LAYER_COLLISION_OFFSETS).toMatchObject({
@@ -1086,7 +1072,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('Trench coat and long outerwear maintain knee-length coverage and do not shrink into a mini dress', () => {
-    const { resolveShellFit, getTorsoSlice, getLegSlice } = require('@/components/GarmentMesh3D');
+    const { resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
+    const { getTorsoSlice, getLegSlice } = require('@/lib/avatarAnatomyMath');
     const { buildSilhouetteShell } = require('@/lib/garmentSilhouette');
 
     // 1. Belted cream trench coat in Hebrew: "מעיל טרנץ' קלאסי בגוון שמנת עם חגורה"
@@ -1232,7 +1219,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('Suit blazers and untucked T-shirts resolve proper anatomical hem lengths, and multi-item per-ID layer toggling works cleanly', () => {
-    const { resolveShellFit } = require('@/components/GarmentMesh3D');
+    const { resolveShellFit } = require('@/lib/anatomicalGarmentGeometry');
 
     // Charcoal suit blazer with portrait cutout aspect (0.83) stays at tailored hip length (~0.89m), NOT knee-length coat (0.52m)
     const blazerFit = resolveShellFit({
@@ -1417,7 +1404,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('Regression: baseball caps, bandanas, belts, pants, tees, and pull-on boots classify without substring or caption collisions', () => {
-    const { normalizeGarmentRole, resolveGarmentSlot } = require('@/components/GarmentMesh3D');
+    const { normalizeGarmentRole, resolveGarmentSlot } = require('@/lib/garmentClassifier');
 
     // Baseball cap must NOT match French "bas" -> bottom, and headwear override must succeed
     expect(normalizeGarmentRole('Accessories', 'Accessories', 'Black Embroidered Baseball Cap')).toBe('headwear');
@@ -1479,12 +1466,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   });
 
   test('washed navy jeans preserve washed thigh/knee pattern on back while removing center fly & rivets', () => {
-    const {
-      resolveGarmentMetadataText,
-      resolveBackSynthesisProfile,
-      detectSmoothWashPattern,
-      synthesizeWashedBackData,
-    } = require('@/components/GarmentMesh3D');
+    const { resolveGarmentMetadataText, resolveBackSynthesisProfile } = require('@/lib/garmentClassifier');
+    const { detectSmoothWashPattern, synthesizeWashedBackData } = require('@/lib/fabricPixelSynth');
 
     // Pattern, color, and material attributes flow into metadata text & back synth profile
     const jeansMeta = resolveGarmentMetadataText({
@@ -1543,7 +1526,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
         }
       }
     }
-    const { synthesizeBackFabricCanvas } = require('@/components/GarmentMesh3D');
+    const { synthesizeBackFabricCanvas } = require('@/lib/fabricPixelSynth');
     const makeCanvasMock = (buf, w, h) => {
       const store = new Uint8ClampedArray(buf);
       return {
@@ -1596,7 +1579,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(outBuf[cleanO]).toBeGreaterThanOrEqual(52);
 
     // 1px opaque bright white studio border rim along dark cuff is peeled while genuine 5px white stripe survives
-    const { healCutoutDetailNotches } = require('@/components/GarmentMesh3D');
+    const { healCutoutDetailNotches } = require('@/lib/fabricPixelSynth');
     const hw = 40;
     const hh = 40;
     const hRgba = new Uint8ClampedArray(hw * hh * 4);
@@ -1623,7 +1606,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(hRgba[(6 * hw + 20) * 4 + 3]).toBe(255); // genuine 5px white stripe preserved
 
     // Post-crop stripOpaqueBrightStudioHalos peels 2px opaque bright rims AND heals 2px horizontal cuff/slit hairlines
-    const { stripOpaqueBrightStudioHalos } = require('@/components/GarmentMesh3D');
+    const { stripOpaqueBrightStudioHalos } = require('@/lib/fabricPixelSynth');
     const sw = 60;
     const sh = 60;
     const sRgba = new Uint8ClampedArray(sw * sh * 4);

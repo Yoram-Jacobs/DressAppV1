@@ -7,7 +7,8 @@ import {
   SRGBColorSpace,
 } from 'three';
 import { DRACO_DECODER_PATH } from './useDressingRoomStore';
-import { applyAvatarAppearance, retractCoveredAvatarSkin } from '@/components/AvatarMesh3D';
+import { applyAvatarAppearance } from '@/components/DynamicAvatar';
+import { retractCoveredAvatarSkin } from '@/lib/avatarAnatomyMath';
 import { resolveHairProperties } from '@/components/DynamicAvatar';
 import { applyAvatarMorphsToGeometry } from '@/lib/avatarMorphField';
 import {

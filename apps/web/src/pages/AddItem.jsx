@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 
 const DressingRoom3D = lazy(() => import("@/components/DressingRoom3D"));
-import { resolveGarmentSlot } from "@/components/GarmentMesh3D";
+import { resolveGarmentSlot } from "@/lib/garmentClassifier";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

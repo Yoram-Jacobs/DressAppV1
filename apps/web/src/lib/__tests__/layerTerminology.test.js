@@ -1,17 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 
-jest.mock('@react-three/drei', () => ({
-  useGLTF: Object.assign(() => ({ scene: { clone: () => ({ traverse: () => {} }) } }), { preload: jest.fn() }),
-}));
-
-jest.mock('@/components/AvatarMesh3D', () => ({
-  __esModule: true,
-  default: () => null,
-  MALE_GLB_URL: '/models/male.glb',
-  FEMALE_GLB_URL: '/models/female.glb',
-}));
-
 import {
   resolveEffectiveCategoryKey,
   resolveCanonicalCategoryValue,
@@ -20,7 +9,7 @@ import {
   labelForRole,
   canonicalCategoryForSubCategory,
 } from '@/lib/taxonomy';
-import { normalizeGarmentRole } from '@/components/GarmentMesh3D';
+import { normalizeGarmentRole } from '@/lib/garmentClassifier';
 
 const SUPPORTED_LANGS = ['en', 'he', 'ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'nl', 'pt', 'ru', 'zh'];
 

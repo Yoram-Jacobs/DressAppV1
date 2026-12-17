@@ -7,8 +7,8 @@ import {
 import {
   normalizeGarmentRole,
   resolveGarmentRenderOrder,
-} from '../../components/GarmentMesh3D';
-import { retractCoveredAvatarSkin } from '../../components/AvatarMesh3D';
+} from '../garmentClassifier';
+import { retractCoveredAvatarSkin } from '../avatarAnatomyMath';
 
 describe('gloveBuilder3D & gloves role integration', () => {
   test('recognizes gloves and mittens across supported languages without hijacking core apparel', () => {

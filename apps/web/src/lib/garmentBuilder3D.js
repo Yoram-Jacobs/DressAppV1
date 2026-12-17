@@ -6,6 +6,34 @@ import {
   isPoloShirtText,
   detectNecklineStyleFromText,
 } from './necklineClassifier.js';
+import {
+  DEFAULT_TORSO_FEMALE,
+  DEFAULT_TORSO_MALE,
+  DEFAULT_LEG_FEMALE,
+  DEFAULT_LEG_MALE,
+} from './avatarAnatomyMath';
+import {
+  RE_KURTA_ARCHETYPE,
+  RE_SLEEVED_CULTURAL_ARCHETYPE,
+  RE_ROBE_ARCHETYPE,
+  RE_TUNIC_CUT,
+  RE_BLAZER_JACKET_CUT,
+  RE_EXPLICIT_LONG_COAT,
+  RE_SKIRT_TERMS,
+} from './garmentClassifier';
+export {
+  DEFAULT_TORSO_FEMALE,
+  DEFAULT_TORSO_MALE,
+  DEFAULT_LEG_FEMALE,
+  DEFAULT_LEG_MALE,
+  RE_KURTA_ARCHETYPE,
+  RE_SLEEVED_CULTURAL_ARCHETYPE,
+  RE_ROBE_ARCHETYPE,
+  RE_TUNIC_CUT,
+  RE_BLAZER_JACKET_CUT,
+  RE_EXPLICIT_LONG_COAT,
+  RE_SKIRT_TERMS,
+};
 
 /**
  * Photo-Silhouette-Driven 3D Dress & Bottom (Skirts, Trousers, Shorts) Builder.
@@ -18,58 +46,6 @@ import {
  */
 
 // ─── Anatomical Profiles (Synchronized with GarmentMesh3D & avatar_{female,male}_1.glb) ───
-
-export const DEFAULT_TORSO_FEMALE = [
-  { y: 1.46, rx: 0.058, cz: 0.020, rz: 0.056, rzFront: 0.056, rzBack: 0.056 },
-  { y: 1.42, rx: 0.168, cz: 0.012, rz: 0.072, rzFront: 0.074, rzBack: 0.070 },
-  { y: 1.36, rx: 0.175, cz: 0.018, rz: 0.090, rzFront: 0.094, rzBack: 0.086 },
-  { y: 1.32, rx: 0.172, cz: 0.026, rz: 0.096, rzFront: 0.098, rzBack: 0.094 },
-  { y: 1.25, rx: 0.168, cz: 0.050, rz: 0.124, rzFront: 0.130, rzBack: 0.110 },
-  { y: 1.15, rx: 0.136, cz: 0.054, rz: 0.110, rzFront: 0.118, rzBack: 0.090 },
-  { y: 1.05, rx: 0.139, cz: 0.050, rz: 0.108, rzFront: 0.112, rzBack: 0.098 },
-  { y: 0.95, rx: 0.168, cz: 0.024, rz: 0.126, rzFront: 0.134, rzBack: 0.120 },
-  { y: 0.82, rx: 0.186, cz: 0.016, rz: 0.118, rzFront: 0.124, rzBack: 0.118 },
-  { y: 0.65, rx: 0.186, cz: 0.032, rz: 0.108, rzFront: 0.112, rzBack: 0.100 },
-];
-
-export const DEFAULT_TORSO_MALE = [
-  { y: 1.52, rx: 0.068, cz: -0.011, rz: 0.065, rzFront: 0.065, rzBack: 0.065 },
-  { y: 1.48, rx: 0.208, cz: -0.003, rz: 0.089, rzFront: 0.089, rzBack: 0.089 },
-  { y: 1.44, rx: 0.214, cz: 0.012, rz: 0.105, rzFront: 0.105, rzBack: 0.105 },
-  { y: 1.38, rx: 0.184, cz: 0.034, rz: 0.120, rzFront: 0.120, rzBack: 0.120 },
-  { y: 1.32, rx: 0.172, cz: 0.042, rz: 0.127, rzFront: 0.127, rzBack: 0.127 },
-  { y: 1.26, rx: 0.163, cz: 0.037, rz: 0.121, rzFront: 0.121, rzBack: 0.121 },
-  { y: 1.20, rx: 0.156, cz: 0.030, rz: 0.114, rzFront: 0.114, rzBack: 0.114 },
-  { y: 1.14, rx: 0.144, cz: 0.030, rz: 0.106, rzFront: 0.106, rzBack: 0.106 },
-  { y: 1.08, rx: 0.148, cz: 0.037, rz: 0.108, rzFront: 0.108, rzBack: 0.108 },
-  { y: 1.00, rx: 0.168, cz: 0.029, rz: 0.129, rzFront: 0.129, rzBack: 0.129 },
-  { y: 0.94, rx: 0.178, cz: 0.018, rz: 0.132, rzFront: 0.132, rzBack: 0.132 },
-  { y: 0.86, rx: 0.184, cz: 0.012, rz: 0.116, rzFront: 0.116, rzBack: 0.116 },
-  { y: 0.70, rx: 0.188, cz: 0.030, rz: 0.108, rzFront: 0.108, rzBack: 0.108 },
-];
-
-export const DEFAULT_LEG_FEMALE = [
-  { y: 0.82, cx: 0.094, r: 0.092, cz: 0.016, rzFront: 0.104, rzBack: 0.114 },
-  { y: 0.75, cx: 0.101, r: 0.087, cz: 0.024, rzFront: 0.095, rzBack: 0.090 },
-  { y: 0.65, cx: 0.115, r: 0.071, cz: 0.032, rzFront: 0.084, rzBack: 0.078 },
-  { y: 0.50, cx: 0.129, r: 0.058, cz: 0.028, rzFront: 0.062, rzBack: 0.062 },
-  { y: 0.40, cx: 0.148, r: 0.060, cz: 0.003, rzFront: 0.059, rzBack: 0.059 },
-  { y: 0.30, cx: 0.155, r: 0.053, cz: 0.010, rzFront: 0.054, rzBack: 0.054 },
-  { y: 0.20, cx: 0.166, r: 0.033, cz: 0.021, rzFront: 0.038, rzBack: 0.038 },
-  { y: 0.10, cx: 0.167, r: 0.028, cz: 0.035, rzFront: 0.042, rzBack: 0.042 },
-];
-
-export const DEFAULT_LEG_MALE = [
-  { y: 0.86, cx: 0.094, r: 0.092, cz: 0.018, rzFront: 0.116, rzBack: 0.116 },
-  { y: 0.78, cx: 0.098, r: 0.094, cz: 0.024, rzFront: 0.105, rzBack: 0.104 },
-  { y: 0.70, cx: 0.105, r: 0.084, cz: 0.028, rzFront: 0.098, rzBack: 0.095 },
-  { y: 0.58, cx: 0.115, r: 0.061, cz: 0.024, rzFront: 0.073, rzBack: 0.073 },
-  { y: 0.50, cx: 0.133, r: 0.058, cz: 0.000, rzFront: 0.072, rzBack: 0.072 },
-  { y: 0.40, cx: 0.142, r: 0.066, cz: -0.022, rzFront: 0.062, rzBack: 0.062 },
-  { y: 0.30, cx: 0.144, r: 0.059, cz: -0.025, rzFront: 0.052, rzBack: 0.052 },
-  { y: 0.20, cx: 0.149, r: 0.036, cz: -0.023, rzFront: 0.039, rzBack: 0.039 },
-  { y: 0.10, cx: 0.144, r: 0.034, cz: -0.004, rzFront: 0.050, rzBack: 0.050 },
-];
 
 function interpProfile(profile, y) {
   if (y >= profile[0].y) return { ...profile[0] };
@@ -226,24 +202,6 @@ export const RE_BELOW_KNEE_LENGTH = buildUnicodeTermRegex([
   'sotto il ginocchio', 'abaixo do joelho', 'ниже колена', '过膝', '膝下', '무릎 아래',
 ]);
 
-export const RE_KURTA_ARCHETYPE = buildUnicodeTermRegex([
-  'kurta', 'sherwani', 'achkan', 'pathani', 'kameez',
-  'קורטה', 'כורטה', 'שרוואני', 'שרואני', 'שרבני', 'שרבאני', 'אצקן', 'אצ׳קן',
-  'كورتا', 'شيرواني', 'курта', 'шервани', 'クルタ', 'シェルワニ', '쿠르타',
-]);
-
-export const RE_SLEEVED_CULTURAL_ARCHETYPE = buildUnicodeTermRegex([
-  'kaftan', 'caftan', 'thobe', 'galabiya', 'jalabiya', 'abaya',
-  'כפתן', 'גלבייה', 'גלביה', 'עבאיה', 'תוב',
-  'قفطان', 'جلابية', 'عباية', 'кафтан', 'абайя',
-]);
-
-export const RE_ROBE_ARCHETYPE = buildUnicodeTermRegex([
-  'robe', 'bathrobe', 'bath robe', 'dressing gown', 'housecoat', 'kimono', 'duster', 'trench', 'trenchcoat', 'trench coat',
-  'חלוק', 'גלימה', 'קימונו', 'טרנץ', 'روب', 'كيمونو', 'peignoir', 'bademantel', 'bata', 'accappatoio', 'халат', 'гаун',
-  '浴袍', '和服', 'ローブ', 'バスローブ', '로브', '가운',
-]);
-
 export const RE_ANKLE_CULTURAL_ARCHETYPE = buildUnicodeTermRegex([
   'kaftan', 'caftan', 'thobe', 'galabiya', 'jalabiya', 'abaya', 'evening gown', 'wedding dress', 'ballgown', 'ball gown',
   'כפתן', 'גלבייה', 'גלביה', 'עבאיה', 'תוב', 'שמלת ערב', 'שמלת כלה',
@@ -392,23 +350,6 @@ export const RE_CROP_TOP_CUT = buildUnicodeTermRegex([
   '露脐', '短款', 'クロップ', 'ショート', '크롭',
 ]);
 
-export const RE_TUNIC_CUT = buildUnicodeTermRegex([
-  'tunic', 'kurta', 'kurti', 'longline', 'thobe', 'kaftan', 'abaya', 'galabiya', 'jalabiya',
-  'טוניקה', 'קורטה', 'כורטה', 'קורטי', 'קפטן', 'עבאיה',
-  'تونيك', 'قفطان', 'عباية',
-  'tunique', 'túnica', 'tunika', 'туника', 'длинная',
-  '长款', 'チュニック', '튜닉',
-]);
-
-export const RE_BLAZER_JACKET_CUT = buildUnicodeTermRegex([
-  'blazer', 'suit jacket', 'sport coat', 'tuxedo', 'jacket', 'bomber', 'biker',
-  'moto', 'denim jacket', 'windbreaker', 'vest', 'waistcoat', 'gilet', 'bolero', 'shrug',
-  'בלייזר', 'מקטורן', 'חליפה', "ז'קט", "ג'קט", 'ג׳קט', 'ז׳קט', 'בומבר', 'וסט', 'אפודה', 'בולרו',
-  'بليزر', 'جاكيت', 'سترة',
-  'veste', 'chaqueta', 'americana', 'sakko', 'giacca', 'jaqueta', 'jasje', 'пиджак', 'жакет', 'куртка',
-  '西装', '夹克', 'ジャケット', 'ブレザー', '재킷', '블레이저',
-]);
-
 export const RE_COAT_OUTER_CUT = buildUnicodeTermRegex([
   'overcoat', 'trench', 'trenchcoat', 'trench coat', 'duster', 'coat', 'parka',
   'anorak', 'raincoat', 'mac', 'peacoat', 'robe', 'kimono', 'cardigan', 'puffer',
@@ -416,15 +357,6 @@ export const RE_COAT_OUTER_CUT = buildUnicodeTermRegex([
   'מעיל', 'טרנץ', 'מנטו', 'קרדיגן',
   'معطف', 'باركا', 'كارديجان',
   'manteau', 'mantel', 'abrigo', 'cappotto', 'casaco', 'jas', 'пальто', 'плащ', 'пуховик',
-  '大衣', '风衣', '开衫', 'コート', 'トレンチ', '코트', '가디건',
-]);
-
-export const RE_EXPLICIT_LONG_COAT = buildUnicodeTermRegex([
-  'overcoat', 'trench', 'trenchcoat', 'trench coat', 'duster', 'parka',
-  'anorak', 'raincoat', 'mac', 'peacoat', 'robe', 'kimono', 'cardigan',
-  'long coat', 'long blazer', 'long jacket', 'longline coat', 'longline blazer',
-  'טרנץ', 'פארקה', 'אנורק', 'קרדיגן', 'קימונו', 'חלוק', 'מעיל גשם', 'מעיל צמר', 'מעיל פוך', 'מעיל ארוך', 'בלייזר ארוך', 'גלימה',
-  'מעיל טרנץ', 'מעיל רוח', 'manteau', 'mantel', 'abrigo', 'cappotto', 'casaco', 'пальто', 'плащ',
   '大衣', '风衣', '开衫', 'コート', 'トレンチ', '코트', '가디건',
 ]);
 
@@ -560,22 +492,6 @@ export const RE_HAT_BRIMMED = buildUnicodeTermRegex([
   'قبعة شمس', 'فيدورا',
   'chapeau', 'sombrero', 'panamá', 'strohhut', 'cappello', 'chapéu', 'hoed', 'шляпа', 'панама',
   '渔夫帽', '草帽', '礼帽', 'ハット', 'バケットハット', '麦わら帽子', '페도라', '버킷햇', '밀짚모자',
-]);
-
-export const RE_SKIRT_TERMS = buildUnicodeTermRegex([
-  'skirt', 'skirts', 'miniskirt', 'skirted',
-  'חצאית', 'חצאיות', 'חצאית מיני', 'חצאית מקסי',
-  'تنورة', 'جيب',
-  'falda', 'minifalda',
-  'jupe', 'minijupe',
-  'rock', 'minirock', 'faltenrock', 'tellerrock',
-  'gonna', 'minigonna',
-  'saia', 'minissaia',
-  'rok', 'minirok', 'kokerrok',
-  'юбка', 'мини-юбка',
-  '半身裙', '短裙', '长裙', '百褶裙', '伞裙', '铅笔裙', 'a字裙',
-  'スカート', 'ミニスカート', 'ロングスカート', 'プリーツスカート',
-  '스커트', '치마', '미니스커트', '롱스커트',
 ]);
 
 const RE_DRESS_STRAPLESS = buildUnicodeTermRegex([

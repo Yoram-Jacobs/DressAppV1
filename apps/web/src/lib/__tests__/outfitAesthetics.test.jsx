@@ -54,7 +54,6 @@ jest.mock('@/lib/footwearFitting', () => ({
 jest.mock('@/components/AvatarMesh3D', () => ({
   __esModule: true,
   default: () => <div data-testid="mock-avatar-mesh-3d" />,
-  getAvatarMetricTransform: () => ({ scale: [1, 1, 1], positionY: 0 }),
 }));
 
 const capturedGarmentMeshProps = [];
@@ -72,13 +71,7 @@ jest.mock('@/components/GarmentMesh3D', () => {
   return {
     __esModule: true,
     default: MockGarmentMesh,
-    normalizeGarmentRole: (r) => String(r || '').toLowerCase(),
-    resolveGarmentRenderOrder: (slot) => (slot === 'outerwear' ? 12 : 8),
-    resolveGarmentMetadataText: (g) => `${g?.title || g?.name || ''} ${g?.fit || ''}`.toLowerCase(),
-    resolveGarmentSlot: (g, fallback) => String(g?.category || g?.slot || fallback || 'top').toLowerCase(),
-    normalizeSlipOnFootwearSpec: (s) => s,
     useShoePhotoLayout: () => null,
-    preloadGarmentTextures: () => Promise.resolve(),
   };
 });
 
