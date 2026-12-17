@@ -1,0 +1,351 @@
+import React from 'react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import DressMeShuffler from '../DressMeShuffler';
+import { shufflerUIStore } from '../../../lib/shufflerUIStore';
+
+const mockUpdateDailyProposal = jest.fn();
+const mockSaveOutfit = jest.fn();
+const mockPrewarmDaily = jest.fn(() => Promise.resolve({ calendarEvents: [] }));
+const mockEmptyCalendarEvents = [];
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key, opts) => (typeof opts === 'object' && opts?.defaultValue ? opts.defaultValue : key),
+    i18n: { language: 'en', dir: () => 'ltr' },
+  }),
+}));
+
+jest.mock('sonner', () => ({
+  toast: {
+    success: jest.fn(),
+    error: jest.fn(),
+    info: jest.fn(),
+  },
+}));
+
+jest.mock('embla-carousel-react', () => {
+  const React = require('react');
+  return {
+    __esModule: true,
+    default: () => {
+      const ref = React.useRef(null);
+      if (!ref.current) {
+        let currentSnap = 0;
+        const listeners = {};
+        const api = {
+          selectedScrollSnap: () => currentSnap,
+          scrollTo: (idx) => {
+            currentSnap = idx;
+            (listeners.select || []).forEach((cb) => cb(api));
+          },
+          scrollPrev: jest.fn(),
+          scrollNext: jest.fn(),
+          canScrollPrev: jest.fn(() => false),
+          canScrollNext: jest.fn(() => false),
+          on: (evt, cb) => {
+            listeners[evt] = listeners[evt] || [];
+            listeners[evt].push(cb);
+          },
+          off: (evt, cb) => {
+            if (listeners[evt]) {
+              listeners[evt] = listeners[evt].filter((fn) => fn !== cb);
+            }
+          },
+          reInit: jest.fn(),
+        };
+        ref.current = [jest.fn(), api];
+      }
+      return ref.current;
+    },
+  };
+});
+
+jest.mock('react-router-dom', () => ({
+  useLocation: () => ({ pathname: '/stylist', search: '' }),
+  useNavigate: () => jest.fn(),
+}), { virtual: true });
+
+jest.mock('../../../lib/location', () => ({
+  useLocation: () => ({
+    available: true,
+    coords: { lat: 31.25, lon: 34.79 },
+    city: 'Beersheba',
+    country: 'Israel',
+    country_code: 'IL',
+    permissionState: 'granted',
+    request: jest.fn(() => Promise.resolve(null)),
+    forget: jest.fn(() => Promise.resolve()),
+    shouldPrompt: jest.fn(() => false),
+    dismissPrompt: jest.fn(),
+  }),
+}));
+
+jest.mock('../../../lib/auth', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', style_preferences: { work_dress_code: 'casual' } },
+  }),
+}));
+
+jest.mock('../../../lib/useClosetStore', () => ({
+  useClosetItems: () => mockSampleItems,
+  useClosetStore: () => ({
+    items: mockSampleItems,
+    total: mockSampleItems.length,
+    loading: false,
+    isLoaded: true,
+    error: null,
+    prewarm: jest.fn(() => Promise.resolve()),
+    incrementalSync: jest.fn(() => Promise.resolve()),
+  }),
+}));
+
+jest.mock('../../../lib/api', () => ({
+  api: {
+    saveOutfit: (...args) => mockSaveOutfit(...args),
+    getWeather: jest.fn(() => Promise.resolve({ temp: 8, condition: 'Rainy' })),
+    closet: { getItems: jest.fn(() => Promise.resolve({ items: [] })) },
+    stylist: { checkAesthetics: jest.fn(() => Promise.resolve(null)) },
+  },
+  syncManager: {
+    subscribe: jest.fn(() => () => {}),
+    fetchAndMerge: jest.fn(() => Promise.resolve([])),
+  },
+  userStore: {
+    get: jest.fn(() => ({ id: 'u1', style_preferences: { work_dress_code: 'casual' } })),
+  },
+  getStoredUser: jest.fn(() => ({ id: 'u1', style_preferences: { work_dress_code: 'casual' } })),
+}));
+
+jest.mock('../../../lib/dailySuggestionsStore', () => ({
+  useDailySuggestionsStore: () => ({
+    calendarEvents: mockEmptyCalendarEvents,
+    prewarm: mockPrewarmDaily,
+    update: mockUpdateDailyProposal,
+  }),
+}));
+
+jest.mock('../../ui/select', () => ({
+  Select: ({ value, onValueChange, children }) => (
+    <div data-testid="mock-select" data-value={value}>
+      {children}
+    </div>
+  ),
+  SelectTrigger: ({ children, ...props }) => <button {...props}>{children}</button>,
+  SelectValue: ({ placeholder }) => <span>{placeholder}</span>,
+  SelectContent: ({ children }) => <div>{children}</div>,
+  SelectItem: ({ value, children }) => <div data-value={value}>{children}</div>,
+}));
+
+jest.mock('../../ui/switch', () => ({
+  Switch: ({ checked, onCheckedChange, ...props }) => (
+    <input
+      type="checkbox"
+      checked={!!checked}
+      onChange={(e) => onCheckedChange?.(e.target.checked)}
+      {...props}
+    />
+  ),
+}));
+
+jest.mock('../../AvatarViewer', () => {
+  return function MockAvatarViewer() {
+    return <div data-testid="mock-avatar-viewer" />;
+  };
+});
+
+jest.mock('../../DressingRoom3D', () => {
+  return function MockDressingRoom3D() {
+    return <div data-testid="mock-dressing-room-3d" />;
+  };
+});
+
+const mockSampleItems = [
+  {
+    id: 'top-1',
+    item_id: 'top-1',
+    name: 'White Cotton Crewneck Tee',
+    category: 'top',
+    color: 'white',
+    pattern: 'solid',
+    seasons: ['winter', 'all'],
+    style_tags: ['casual'],
+  },
+  {
+    id: 'mid-1',
+    item_id: 'mid-1',
+    name: 'Navy Knit Hoodie',
+    category: 'top',
+    subcategory: 'hoodie',
+    color: 'navy',
+    pattern: 'solid',
+    seasons: ['winter', 'fall'],
+    style_tags: ['casual'],
+  },
+  {
+    id: 'shell-1',
+    item_id: 'shell-1',
+    name: 'Olive Waterproof Rain Coat',
+    category: 'outerwear',
+    subcategory: 'raincoat',
+    color: 'olive',
+    pattern: 'solid',
+    seasons: ['winter', 'rainy'],
+    style_tags: ['casual'],
+  },
+  {
+    id: 'bottom-1',
+    item_id: 'bottom-1',
+    name: 'Dark Indigo Jeans',
+    category: 'bottom',
+    color: 'blue',
+    pattern: 'solid',
+    seasons: ['winter', 'all'],
+    style_tags: ['casual'],
+  },
+  {
+    id: 'shoes-1',
+    item_id: 'shoes-1',
+    name: 'Black Leather Boots',
+    category: 'shoes',
+    color: 'black',
+    pattern: 'solid',
+    seasons: ['winter', 'all'],
+    style_tags: ['casual'],
+  },
+  {
+    id: 'hat-beanie',
+    item_id: 'hat-beanie',
+    name: 'Charcoal Wool Beanie',
+    category: 'accessory',
+    subcategory: 'beanie',
+    color: 'charcoal',
+    pattern: 'solid',
+    seasons: ['winter'],
+    style_tags: ['casual'],
+  },
+  {
+    id: 'hat-cap',
+    item_id: 'hat-cap',
+    name: 'Summer Canvas Baseball Cap',
+    category: 'accessory',
+    subcategory: 'baseball cap',
+    color: 'beige',
+    pattern: 'solid',
+    seasons: ['summer'],
+    style_tags: ['casual'],
+  },
+  {
+    id: 'watch-1',
+    item_id: 'watch-1',
+    name: 'Silver Field Watch',
+    category: 'accessory',
+    subcategory: 'watch',
+    color: 'silver',
+    pattern: 'solid',
+    seasons: ['all'],
+    style_tags: ['casual'],
+  },
+];
+
+describe('DressMeShuffler Daily Proposal Editing', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    shufflerUIStore.reset();
+    mockUpdateDailyProposal.mockResolvedValue({
+      id: 'prop-1',
+      status: 'pending',
+      outfit_data: {
+        items: [
+          mockSampleItems[0],
+          mockSampleItems[1],
+          mockSampleItems[2],
+          mockSampleItems[3],
+          mockSampleItems[4],
+          mockSampleItems[6],
+        ],
+      },
+    });
+  });
+
+  test('loads editingProposal with 2 outerwear layers, auto-selects headwear subfilter, warns on cold baseball cap, and saves in place', async () => {
+    const onDailyUpdateSuccess = jest.fn();
+
+    shufflerUIStore.set({
+      editingProposal: {
+        id: 'prop-1',
+        date: '2026-12-18',
+        title: 'Tomorrow Outfit',
+        temperature: 8,
+        weather_summary: 'Rainy',
+        why: 'Layered for rainy 8°C weather.',
+        items: [
+          { closet_item_id: 'top-1', role: 'top', name: 'White Cotton Crewneck Tee', category: 'top' },
+          { closet_item_id: 'mid-1', role: 'outerwear', name: 'Navy Knit Hoodie', category: 'top', sub_category: 'hoodie' },
+          { closet_item_id: 'shell-1', role: 'outerwear', name: 'Olive Waterproof Rain Coat', category: 'outerwear', sub_category: 'raincoat' },
+          { closet_item_id: 'bottom-1', role: 'bottom', name: 'Dark Indigo Jeans', category: 'bottom' },
+          { closet_item_id: 'shoes-1', role: 'shoes', name: 'Black Leather Boots', category: 'shoes' },
+          { closet_item_id: 'hat-beanie', role: 'accessory', name: 'Charcoal Wool Beanie', category: 'accessory', sub_category: 'beanie' },
+        ],
+        loadToken: Date.now(),
+      },
+    });
+
+    render(
+      <DressMeShuffler
+        closetItems={mockSampleItems}
+        initialWeather={{ temp: 8, condition: 'Rainy' }}
+        onDailyUpdateSuccess={onDailyUpdateSuccess}
+      />
+    );
+
+    // Banner visible
+    expect(await screen.findByTestId('planner-editing-proposal-banner')).toBeInTheDocument();
+
+    // Accessory subfilter pills present with headwear active -> watch is filtered out
+    const subfilterPills = await screen.findByTestId('accessory-subfilter-pills');
+    expect(subfilterPills).toBeInTheDocument();
+    expect(screen.queryByText('Silver Field Watch')).not.toBeInTheDocument();
+
+    // Outer Shell carousel row is already expanded when 2 outerwear layers load
+    expect(screen.getByText('Outer Layer / Shell')).toBeInTheDocument();
+    expect(screen.queryByTestId('planner-add-shell-layer-btn')).not.toBeInTheDocument();
+
+    // Save button initially offers Update Daily Look
+    const saveBtn = screen.getByTestId('shuffler-save-btn');
+    expect(saveBtn).toBeEnabled();
+    expect(saveBtn).toHaveTextContent(/Update Daily Look/i);
+
+    // Select Summer Canvas Baseball Cap in Accessory carousel by clicking its card
+    const capCards = await screen.findAllByText('Summer Canvas Baseball Cap');
+    await act(async () => {
+      fireEvent.click(capCards[0]);
+    });
+
+    // Save button stays enabled (warns without blocking manual override)
+    await waitFor(() => {
+      expect(screen.getByTestId('shuffler-save-btn')).toBeEnabled();
+    });
+
+    // Click Update Daily Look
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('shuffler-save-btn'));
+    });
+
+    await waitFor(() => {
+      expect(mockUpdateDailyProposal).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mockSaveOutfit).not.toHaveBeenCalled();
+
+    const [calledProposalId, calledPayload] = mockUpdateDailyProposal.mock.calls[0];
+    expect(calledProposalId).toBe('prop-1');
+    const sentItemIds = calledPayload.items.map((i) => i.closet_item_id);
+    expect(sentItemIds).toEqual(
+      expect.arrayContaining(['top-1', 'mid-1', 'shell-1', 'bottom-1', 'shoes-1', 'hat-cap'])
+    );
+    expect(sentItemIds).not.toContain('hat-beanie');
+
+    expect(onDailyUpdateSuccess).toHaveBeenCalledTimes(1);
+  });
+});

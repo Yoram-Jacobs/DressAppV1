@@ -31,6 +31,9 @@ export const sync = {
 
   actOnDailyProposal: (action, proposalId = null, date = null) =>
     client.post('/stylist/daily-proposal/action', { action, proposal_id: proposalId, date }).then((r) => r.data),
+
+  updateDailyProposal: (proposalId, body) =>
+    client.patch(`/stylist/daily-proposal/${encodeURIComponent(proposalId)}`, body).then((r) => r.data),
 };
 
 /**

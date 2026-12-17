@@ -77,13 +77,13 @@ export function detectAccessoryRole(item) {
   return 'accessory';
 }
 
-export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfitChange, replaceSlotRef }) {
+export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, onOpenCalendar, onOutfitChange, replaceSlotRef }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const appLocation = useAppLocation();
   const rawItems = useClosetItems({ prewarm: true });
   const items = (rawItems || []).filter(Boolean);
-  const { calendarEvents: cachedCalendarEvents, prewarm: prewarmDaily } = useDailySuggestionsStore();
+  const { calendarEvents: cachedCalendarEvents, prewarm: prewarmDaily, update: updateDailyProposalAction } = useDailySuggestionsStore();
 
   const [selectedStyle, setSelectedStyle] = useStoreState(shufflerUIStore, 'selectedStyle');
   const [tagInput, setTagInput] = useStoreState(shufflerUIStore, 'tagInput');
@@ -102,6 +102,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
 
   // Multi-Carousel Focus & Selection States
   const [outerwearFocusIdx, setOuterwearFocusIdx] = useStoreState(shufflerUIStore, 'outerwearFocusIdx');
+  const [outerwearShellFocusIdx, setOuterwearShellFocusIdx] = useStoreState(shufflerUIStore, 'outerwearShellFocusIdx');
   const [topFocusIdx, setTopFocusIdx] = useStoreState(shufflerUIStore, 'topFocusIdx');
   const [fullBodyFocusIdx, setFullBodyFocusIdx] = useStoreState(shufflerUIStore, 'fullBodyFocusIdx');
   const [bottomFocusIdx, setBottomFocusIdx] = useStoreState(shufflerUIStore, 'bottomFocusIdx');
@@ -109,6 +110,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
   const [accessoryFocusIdx, setAccessoryFocusIdx] = useStoreState(shufflerUIStore, 'accessoryFocusIdx');
 
   const [outerwearSelectedIdx, setOuterwearSelectedIdx] = useStoreState(shufflerUIStore, 'outerwearSelectedIdx');
+  const [outerwearShellSelectedIdx, setOuterwearShellSelectedIdx] = useStoreState(shufflerUIStore, 'outerwearShellSelectedIdx');
   const [topSelectedIdx, setTopSelectedIdx] = useStoreState(shufflerUIStore, 'topSelectedIdx');
   const [fullBodySelectedIdx, setFullBodySelectedIdx] = useStoreState(shufflerUIStore, 'fullBodySelectedIdx');
   const [bottomSelectedIdx, setBottomSelectedIdx] = useStoreState(shufflerUIStore, 'bottomSelectedIdx');
@@ -118,13 +120,17 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
   // Outfit Composition Modes
   const [isFullBodyMode, setIsFullBodyMode] = useStoreState(shufflerUIStore, 'isFullBodyMode');
   const [includeOuterwear, setIncludeOuterwear] = useStoreState(shufflerUIStore, 'includeOuterwear');
+  const [includeOuterwearShell, setIncludeOuterwearShell] = useStoreState(shufflerUIStore, 'includeOuterwearShell');
   const [includeAccessory, setIncludeAccessory] = useStoreState(shufflerUIStore, 'includeAccessory');
+  const [accessorySubFilter, setAccessorySubFilter] = useStoreState(shufflerUIStore, 'accessorySubFilter');
+  const [editingProposal, setEditingProposal] = useStoreState(shufflerUIStore, 'editingProposal');
 
   // Active item detail floater
   const [activeFloaterItemId, setActiveFloaterItemId] = useStoreState(shufflerUIStore, 'activeFloaterItemId');
 
   // Carousel APIs
   const [outerwearApi, setOuterwearApi] = useState(null);
+  const [outerwearShellApi, setOuterwearShellApi] = useState(null);
   const [topApi, setTopApi] = useState(null);
   const [fullBodyApi, setFullBodyApi] = useState(null);
   const [bottomApi, setBottomApi] = useState(null);
@@ -183,7 +189,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
         });
       }
     } else {
-      setCalendarEvents([]);
+      setCalendarEvents(prev => (Array.isArray(prev) && prev.length === 0 ? prev : []));
     }
   }, [includeCalendar, cachedCalendarEvents, prewarmDaily, setCalendarEvents, setCalendarLoading]);
 
@@ -203,9 +209,27 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     return catList.some(target => c === target.toLowerCase());
   };
 
-  const outerwears = items.filter(it => isMatchCategory(it, ['outerwear', 'jacket', 'coat', 'blazer', 'cardigan']));
+  const isMidLayerOrHoodie = (it) => {
+    if (!it) return false;
+    const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
+    return /\b(hoodie|sweatshirt|sweater|cardigan|fleece|pullover|overshirt|shacket|vest|waistcoat)\b/.test(blob)
+      || /(קפוצ'ון|סווטשירט|סוודר|קרדיגן|פליז|וסט|אפודה|שכבת ביניים)/.test(blob);
+  };
+
+  const isOuterShellGarment = (it) => {
+    if (!it) return false;
+    const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
+    return /\b(coat|raincoat|rain\s*jacket|jacket|blazer|parka|trench|windbreaker|anorak|overcoat|puffer|shell)\b/.test(blob)
+      || /(מעיל גשם|מעיל רוח|מעיל|ז'קט|ג'קט|בלייזר|פארקה|שכבה חיצונית)/.test(blob);
+  };
+
+  const outerwears = items.filter(it =>
+    isMatchCategory(it, ['outerwear', 'jacket', 'coat', 'blazer', 'cardigan', 'mid layer', 'outer layer', 'outer layer / shell'])
+    || isMidLayerOrHoodie(it)
+  );
+  const outerwearShells = outerwears.filter(it => isOuterShellGarment(it) || !isMidLayerOrHoodie(it));
   const fullBodies = items.filter(it => isMatchCategory(it, ['full body', 'dress', 'dresses', 'one piece', 'sari', 'saree', 'jumpsuit', 'kaftan', 'abaya']));
-  const tops = items.filter(it => isMatchCategory(it, ['top', 'tops']) && !isMatchCategory(it, ['outerwear', 'full body', 'dress']));
+  const tops = items.filter(it => isMatchCategory(it, ['top', 'tops', 'base layer']) && !isMatchCategory(it, ['outerwear', 'full body', 'dress']));
   const bottoms = items.filter(it => isMatchCategory(it, ['bottom', 'bottoms']));
   const shoes = items.filter(it => isMatchCategory(it, ['footwear', 'shoes', 'shoe']));
   const accessories = items.filter(it => isMatchCategory(it, ['accessories', 'accessory', 'headwear', 'jewelry', 'belt', 'watch', 'hat', 'glasses']));
@@ -217,11 +241,22 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
   });
 
   const filteredOuterwears = filterByPrefs(outerwears);
+  const filteredOuterwearShells = filterByPrefs(outerwearShells.length > 0 ? outerwearShells : outerwears);
   const filteredFullBodies = filterByPrefs(fullBodies);
   const filteredTops = filterByPrefs(tops);
   const filteredBottoms = filterByPrefs(bottoms);
   const filteredShoes = filterByPrefs(shoes);
-  const filteredAccessories = filterByPrefs(accessories);
+  const baseFilteredAccessories = filterByPrefs(accessories);
+  const availableAccessoryTypes = useMemo(() => {
+    const order = ['headwear', 'glasses', 'watch', 'scarf', 'belt', 'gloves', 'bag', 'earrings', 'accessory'];
+    const present = new Set(baseFilteredAccessories.map((it) => detectAccessoryRole(it)));
+    return ['all', ...order.filter((r) => present.has(r))];
+  }, [baseFilteredAccessories]);
+  const filteredAccessories = useMemo(() => {
+    if (!accessorySubFilter || accessorySubFilter === 'all') return baseFilteredAccessories;
+    const sub = baseFilteredAccessories.filter((it) => detectAccessoryRole(it) === accessorySubFilter);
+    return sub.length > 0 ? sub : baseFilteredAccessories;
+  }, [baseFilteredAccessories, accessorySubFilter]);
 
   // Duplication helper for Embla infinite loops
   const getDuplicatedList = (list) => {
@@ -236,6 +271,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
   };
 
   const duplicatedOuterwears = getDuplicatedList(filteredOuterwears);
+  const duplicatedOuterwearShells = getDuplicatedList(filteredOuterwearShells);
   const duplicatedFullBodies = getDuplicatedList(filteredFullBodies);
   const duplicatedTops = getDuplicatedList(filteredTops);
   const duplicatedBottoms = getDuplicatedList(filteredBottoms);
@@ -251,6 +287,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
 
     if (styleChanged || tagChanged) {
       setOuterwearFocusIdx(0);
+      setOuterwearShellFocusIdx(0);
       setTopFocusIdx(0);
       setFullBodyFocusIdx(0);
       setBottomFocusIdx(0);
@@ -258,6 +295,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
       setAccessoryFocusIdx(0);
 
       setOuterwearSelectedIdx(null);
+      setOuterwearShellSelectedIdx(null);
       setTopSelectedIdx(null);
       setFullBodySelectedIdx(null);
       setBottomSelectedIdx(null);
@@ -266,6 +304,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
       setActiveFloaterItemId(null);
 
       if (outerwearApi && filteredOuterwears.length > 0) outerwearApi.scrollTo(0, false);
+      if (outerwearShellApi && filteredOuterwearShells.length > 0) outerwearShellApi.scrollTo(0, false);
       if (topApi && filteredTops.length > 0) topApi.scrollTo(0, false);
       if (fullBodyApi && filteredFullBodies.length > 0) fullBodyApi.scrollTo(0, false);
       if (bottomApi && filteredBottoms.length > 0) bottomApi.scrollTo(0, false);
@@ -276,14 +315,15 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     }
   }, [
     selectedStyle, selectedTag,
-    outerwearApi, topApi, fullBodyApi, bottomApi, shoeApi, accessoryApi,
-    filteredOuterwears.length, filteredTops.length, filteredFullBodies.length,
+    outerwearApi, outerwearShellApi, topApi, fullBodyApi, bottomApi, shoeApi, accessoryApi,
+    filteredOuterwears.length, filteredOuterwearShells.length, filteredTops.length, filteredFullBodies.length,
     filteredBottoms.length, filteredShoes.length, filteredAccessories.length
   ]);
 
   // Global handler to clear selections and close floater when scrolling
   const handleStartScroll = () => {
     setOuterwearSelectedIdx(null);
+    setOuterwearShellSelectedIdx(null);
     setTopSelectedIdx(null);
     setFullBodySelectedIdx(null);
     setBottomSelectedIdx(null);
@@ -315,8 +355,192 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     };
   };
 
-  // Outerwear listeners
+  // Outerwear & Outer Shell listeners
   useEffect(() => setupCarouselListeners(outerwearApi, setOuterwearFocusIdx, () => setIncludeOuterwear(true)), [outerwearApi]);
+  useEffect(() => setupCarouselListeners(outerwearShellApi, setOuterwearShellFocusIdx, () => setIncludeOuterwearShell(true)), [outerwearShellApi]);
+
+  // Keep newly mounted / sub-filtered carousels scrolled to focused indices
+  useEffect(() => {
+    if (outerwearShellApi && duplicatedOuterwearShells.length > 0 && outerwearShellFocusIdx != null) {
+      if (outerwearShellApi.selectedScrollSnap() !== outerwearShellFocusIdx) {
+        outerwearShellApi.scrollTo(outerwearShellFocusIdx, false);
+      }
+    }
+  }, [outerwearShellApi, outerwearShellFocusIdx, duplicatedOuterwearShells.length]);
+
+  useEffect(() => {
+    if (accessoryApi && duplicatedAccessories.length > 0 && accessoryFocusIdx != null) {
+      if (accessoryApi.selectedScrollSnap() !== accessoryFocusIdx) {
+        accessoryApi.scrollTo(accessoryFocusIdx, false);
+      }
+    }
+  }, [accessoryApi, accessoryFocusIdx, duplicatedAccessories.length]);
+
+  // Hydrate Daily Suggestion into Planner carousels when user clicks "Edit Pieces"
+  const lastLoadedTokenRef = useRef(null);
+  useEffect(() => {
+    const token = editingProposal?.loadToken;
+    if (!editingProposal || !token || lastLoadedTokenRef.current === token || items.length === 0) return;
+    lastLoadedTokenRef.current = token;
+
+    // Clear stale style/tag filters without wiping upcoming index assignments
+    lastFilterRef.current = { style: 'all', tag: '' };
+    setSelectedStyle('all');
+    setSelectedTag('');
+    setTagInput('');
+    setActiveFloaterItemId(null);
+
+    // Sync target proposal weather for accurate live aesthetic/thermal evaluation
+    if (editingProposal.weather_summary || editingProposal.temperature != null) {
+      const sum = [
+        editingProposal.temperature != null ? `${Math.round(Number(editingProposal.temperature))}°C` : null,
+        editingProposal.weather_summary || null,
+      ].filter(Boolean).join(' · ');
+      setWeatherData({
+        temp_c: editingProposal.temperature ?? null,
+        condition: editingProposal.weather_summary || '',
+        description: editingProposal.weather_summary || '',
+        summary: sum,
+      });
+      if (sum) setWeather(sum);
+    }
+
+    const propItems = Array.isArray(editingProposal.items) ? editingProposal.items : [];
+    const resolveDoc = (pItem) => {
+      const cid = pItem?.closet_item_id || pItem?.id;
+      return items.find((c) => c && (c.id === cid || c._id === cid)) || null;
+    };
+
+    const rawOuterwears = items.filter(it =>
+      isMatchCategory(it, ['outerwear', 'jacket', 'coat', 'blazer', 'cardigan', 'mid layer', 'outer layer', 'outer layer / shell'])
+      || isMidLayerOrHoodie(it)
+    );
+    const rawShellPool = rawOuterwears.filter(it => isOuterShellGarment(it) || !isMidLayerOrHoodie(it));
+    const rawFullBodies = items.filter(it => isMatchCategory(it, ['full body', 'dress', 'dresses', 'one piece', 'sari', 'saree', 'jumpsuit', 'kaftan', 'abaya']));
+    const rawTops = items.filter(it => isMatchCategory(it, ['top', 'tops', 'base layer']) && !isMatchCategory(it, ['outerwear', 'full body', 'dress']));
+    const rawBottoms = items.filter(it => isMatchCategory(it, ['bottom', 'bottoms']));
+    const rawShoes = items.filter(it => isMatchCategory(it, ['footwear', 'shoes', 'shoe']));
+    const rawAccessories = items.filter(it => isMatchCategory(it, ['accessories', 'accessory', 'headwear', 'jewelry', 'belt', 'watch', 'hat', 'glasses']));
+
+    const propOw = propItems.filter((it) => String(it?.role || '').toLowerCase() === 'outerwear');
+    const propTop = propItems.find((it) => String(it?.role || '').toLowerCase() === 'top');
+    const propDress = propItems.find((it) => String(it?.role || '').toLowerCase() === 'dress');
+    const propBot = propItems.find((it) => String(it?.role || '').toLowerCase() === 'bottom');
+    const propShoes = propItems.find((it) => ['shoes', 'footwear'].includes(String(it?.role || '').toLowerCase()));
+    const propAcc = propItems.find((it) => ['accessory', 'headwear', 'hat', 'watch', 'glasses', 'bag', 'belt', 'scarf'].includes(String(it?.role || '').toLowerCase()));
+
+    if (propDress && !propTop) {
+      setIsFullBodyMode(true);
+      const dDoc = resolveDoc(propDress);
+      const idx = dDoc ? rawFullBodies.findIndex((c) => c.id === dDoc.id) : -1;
+      if (idx !== -1) {
+        setFullBodyFocusIdx(idx);
+        setFullBodySelectedIdx(idx);
+        fullBodyApi?.scrollTo(idx, false);
+      }
+    } else {
+      setIsFullBodyMode(false);
+      if (propTop) {
+        const tDoc = resolveDoc(propTop);
+        const idx = tDoc ? rawTops.findIndex((c) => c.id === tDoc.id) : -1;
+        if (idx !== -1) {
+          setTopFocusIdx(idx);
+          setTopSelectedIdx(idx);
+          topApi?.scrollTo(idx, false);
+        }
+      }
+      if (propBot) {
+        const bDoc = resolveDoc(propBot);
+        const idx = bDoc ? rawBottoms.findIndex((c) => c.id === bDoc.id) : -1;
+        if (idx !== -1) {
+          setBottomFocusIdx(idx);
+          setBottomSelectedIdx(idx);
+          bottomApi?.scrollTo(idx, false);
+        }
+      }
+    }
+
+    if (propShoes) {
+      const sDoc = resolveDoc(propShoes);
+      const idx = sDoc ? rawShoes.findIndex((c) => c.id === sDoc.id) : -1;
+      if (idx !== -1) {
+        setShoeFocusIdx(idx);
+        setShoeSelectedIdx(idx);
+        shoeApi?.scrollTo(idx, false);
+      }
+    }
+
+    // Load 1 or 2 outerwear layers (Mid Layer + Outer Shell) cleanly
+    if (propOw.length === 0) {
+      setIncludeOuterwear(false);
+      setIncludeOuterwearShell(false);
+    } else if (propOw.length === 1) {
+      const owDoc = resolveDoc(propOw[0]);
+      setIncludeOuterwear(true);
+      setIncludeOuterwearShell(false);
+      if (owDoc) {
+        const idx = rawOuterwears.findIndex((c) => c.id === owDoc.id);
+        if (idx !== -1) {
+          setOuterwearFocusIdx(idx);
+          setOuterwearSelectedIdx(idx);
+          outerwearApi?.scrollTo(idx, false);
+        }
+      }
+    } else {
+      const docA = resolveDoc(propOw[0]);
+      const docB = resolveDoc(propOw[1]);
+      // Put mid-layer hoodie in first slot and outer weather shell in shell slot
+      let midDoc = docA;
+      let shellDoc = docB;
+      if (docA && docB && isOuterShellGarment(docA) && !isOuterShellGarment(docB)) {
+        midDoc = docB;
+        shellDoc = docA;
+      }
+      setIncludeOuterwear(true);
+      setIncludeOuterwearShell(true);
+      if (midDoc) {
+        const midIdx = rawOuterwears.findIndex((c) => c.id === midDoc.id);
+        if (midIdx !== -1) {
+          setOuterwearFocusIdx(midIdx);
+          setOuterwearSelectedIdx(midIdx);
+          outerwearApi?.scrollTo(midIdx, false);
+        }
+      }
+      if (shellDoc) {
+        const shellList = rawShellPool.length > 0 ? rawShellPool : rawOuterwears;
+        const shIdx = shellList.findIndex((c) => c.id === shellDoc.id);
+        if (shIdx !== -1) {
+          setOuterwearShellFocusIdx(shIdx);
+          setOuterwearShellSelectedIdx(shIdx);
+          outerwearShellApi?.scrollTo(shIdx, false);
+        }
+      }
+    }
+
+    if (propAcc) {
+      const aDoc = resolveDoc(propAcc);
+      setIncludeAccessory(true);
+      if (aDoc) {
+        const subRole = detectAccessoryRole(aDoc);
+        setAccessorySubFilter(subRole || 'all');
+        const subList = subRole ? rawAccessories.filter((c) => detectAccessoryRole(c) === subRole) : rawAccessories;
+        const targetList = subList.length > 0 ? subList : rawAccessories;
+        const aIdx = targetList.findIndex((c) => c.id === aDoc.id);
+        if (aIdx !== -1) {
+          setAccessoryFocusIdx(aIdx);
+          setAccessorySelectedIdx(aIdx);
+          accessoryApi?.scrollTo(aIdx, false);
+        }
+      }
+    } else {
+      setIncludeAccessory(false);
+      setAccessorySubFilter('all');
+    }
+
+    if (editingProposal.why || editingProposal.description) {
+      setAiRationale(editingProposal.why || editingProposal.description);
+    }
+  }, [editingProposal, items]);
 
   // Full Body listeners (activates full body mode, restricts bottoms)
   useEffect(() => setupCarouselListeners(fullBodyApi, setFullBodyFocusIdx, () => setIsFullBodyMode(true)), [fullBodyApi]);
@@ -502,10 +726,19 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
   const currentOutfitPieces = useMemo(() => {
     const list = [];
 
-    // Outerwear (overlaid over tops/dresses)
+    // Outerwear (Mid Layer / primary outerwear)
     if (includeOuterwear && filteredOuterwears.length > 0) {
       const it = filteredOuterwears[outerwearFocusIdx % filteredOuterwears.length];
       if (it) list.push({ item: it, role: 'outerwear', roleKey: 'outerwear' });
+    }
+
+    // Outer Layer / Shell (optional 2nd outerwear layer, e.g. raincoat/coat over hoodie)
+    if (includeOuterwearShell && filteredOuterwearShells.length > 0) {
+      const shellIt = filteredOuterwearShells[outerwearShellFocusIdx % filteredOuterwearShells.length];
+      const alreadySame = list.some((p) => p.role === 'outerwear' && p.item?.id === shellIt?.id);
+      if (shellIt && !alreadySame) {
+        list.push({ item: shellIt, role: 'outerwear', roleKey: 'outerwear_shell' });
+      }
     }
 
     // 2. Full Body vs Separates
@@ -543,6 +776,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     return list;
   }, [
     includeOuterwear, filteredOuterwears, outerwearFocusIdx,
+    includeOuterwearShell, filteredOuterwearShells, outerwearShellFocusIdx,
     isFullBodyMode, filteredFullBodies, fullBodyFocusIdx,
     filteredTops, topFocusIdx,
     filteredBottoms, bottomFocusIdx,
@@ -635,7 +869,11 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     };
 
     if (targetRole === 'outerwear') {
-      selectFromList(filteredOuterwears, setOuterwearFocusIdx, setOuterwearSelectedIdx, outerwearApi);
+      if (!selectFromList(filteredOuterwears, setOuterwearFocusIdx, setOuterwearSelectedIdx, outerwearApi)) {
+        selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi);
+      }
+    } else if (targetRole === 'outerwear_shell') {
+      selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi);
     } else if (targetRole === 'top') {
       selectFromList(filteredTops, setTopFocusIdx, setTopSelectedIdx, topApi);
     } else if (targetRole === 'dress') {
@@ -645,7 +883,8 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     } else if (targetRole === 'shoes') {
       selectFromList(filteredShoes, setShoeFocusIdx, setShoeSelectedIdx, shoeApi);
     } else {
-      selectFromList(filteredAccessories, setAccessoryFocusIdx, setAccessorySelectedIdx, accessoryApi);
+      setAccessorySubFilter('all');
+      selectFromList(baseFilteredAccessories, setAccessoryFocusIdx, setAccessorySelectedIdx, accessoryApi);
     }
   };
 
@@ -698,38 +937,55 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
     }
   }, [onOutfitChange, plannerSnapshot]);
 
-  // Save Outfit
+  // Save Outfit (or update Daily Suggestion in place when editing one)
   const handleSave = async () => {
     if (currentOutfitPieces.length === 0) {
       toast.error(t('common.error'));
       return;
     }
 
-    const rawItemsList = currentOutfitPieces.map(g => g.item);
-
-    const descriptiveTitle = generateDescriptiveOutfitTitle(rawItemsList, t);
-    const descriptiveDesc = generateDescriptiveOutfitDescription(rawItemsList, t);
-
     setSaving(true);
-    const body = {
-      name: descriptiveTitle,
-      description: descriptiveDesc,
-      source_workflow: 'scheduled',
-      prompt: 'shuffled',
-      garments: currentOutfitPieces.map(({ item, role }) => ({
-        closet_item_id: item.id,
-        role: role,
-        title: item.name || item.title || ''
-      })),
-      usage: {
-        date: new Date().toISOString().split('T')[0],
-        time: '12:00',
-        location: null,
-        event_name: t('stylist.shuffledLook', { defaultValue: 'Shuffled Look' })
-      }
-    };
-
     try {
+      if (editingProposal?.id && updateDailyProposalAction) {
+        const proposalItems = currentOutfitPieces.map(({ item, role }) => ({
+          closet_item_id: item.id,
+          id: item.id,
+          role: ['outerwear', 'dress', 'top', 'bottom', 'shoes'].includes(role) ? role : 'accessory',
+        }));
+        const updatedProp = await updateDailyProposalAction(editingProposal.id, {
+          items: proposalItems,
+          title: editingProposal.title || undefined,
+        });
+        toast.success(t('stylist.dailyProposalUpdated', { defaultValue: 'Daily suggestion updated!' }));
+        const targetDate = updatedProp?.date || editingProposal.date;
+        setEditingProposal(null);
+        if (typeof onDailyUpdateSuccess === 'function' && updatedProp) {
+          onDailyUpdateSuccess(updatedProp, targetDate);
+        }
+        return;
+      }
+
+      const rawItemsList = currentOutfitPieces.map(g => g.item);
+      const descriptiveTitle = generateDescriptiveOutfitTitle(rawItemsList, t);
+      const descriptiveDesc = generateDescriptiveOutfitDescription(rawItemsList, t);
+      const body = {
+        name: descriptiveTitle,
+        description: descriptiveDesc,
+        source_workflow: 'scheduled',
+        prompt: 'shuffled',
+        garments: currentOutfitPieces.map(({ item, role }) => ({
+          closet_item_id: item.id,
+          role: role,
+          title: item.name || item.title || ''
+        })),
+        usage: {
+          date: new Date().toISOString().split('T')[0],
+          time: '12:00',
+          location: null,
+          event_name: t('stylist.shuffledLook', { defaultValue: 'Shuffled Look' })
+        }
+      };
+
       await api.saveOutfit(body);
       toast.success(t('stylist.outfitSaved', { defaultValue: 'Outfit saved to your diary!' }));
       if (typeof onSaveSuccess === 'function') {
@@ -745,6 +1001,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
   const handleCloseFloater = () => {
     setActiveFloaterItemId(null);
     setOuterwearSelectedIdx(null);
+    setOuterwearShellSelectedIdx(null);
     setTopSelectedIdx(null);
     setFullBodySelectedIdx(null);
     setBottomSelectedIdx(null);
@@ -771,6 +1028,7 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
       isOptional = false,
       isIncluded = true,
       onToggleInclude = null,
+      headerExtra = null,
     } = options;
 
     const handleItemClick = (itemIdx, item) => {
@@ -806,6 +1064,8 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
               </span>
             )}
           </div>
+
+          {headerExtra}
 
           {/* Restriction banner or Optional switch */}
           {isRestricted ? (
@@ -1129,6 +1389,34 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
             </div>
           </div>
 
+          {editingProposal?.id && (
+            <div
+              className="mb-4 flex items-center justify-between gap-3 flex-wrap rounded-[12px] border border-[var(--primary-color)]/30 bg-[#f0f7f3] px-4 py-2.5"
+              data-testid="planner-editing-proposal-banner"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <CalendarDays className="h-4 w-4 text-[var(--primary-color)] shrink-0" />
+                <div className="text-xs font-semibold text-[var(--dark-color)] truncate">
+                  {t('stylist.editingDailyBanner', {
+                    defaultValue: 'Editing Daily Suggestion ({{date}}) — swipe any carousel to swap pieces',
+                    date: editingProposal.date || '',
+                  })}
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setEditingProposal(null)}
+                className="h-7 px-2.5 text-xs rounded-full text-[var(--dark-color)] hover:bg-white/80"
+                data-testid="planner-cancel-edit-proposal-btn"
+              >
+                <X className="h-3.5 w-3.5 me-1" />
+                {t('common.cancel', { defaultValue: 'Cancel' })}
+              </Button>
+            </div>
+          )}
+
           {/* Mode Switch Pills */}
           <div className="flex items-center gap-2 mb-4 p-1 bg-muted/30 rounded-xl w-fit border border-border">
             <button
@@ -1157,12 +1445,31 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
             </button>
           </div>
 
-          {/* 6 Carousels */}
+          {/* 6+ Carousels */}
           <div className="flex flex-col gap-3.5 w-full" data-testid="shuffler-carousels-container">
-            {/* 1. Outerwear Carousel */}
+            {/* 1a. Outer Layer / Shell Carousel (shown when included or toggled) */}
+            {includeOuterwearShell && renderRow(
+              'outerwear',
+              t('taxonomy.categories.outer_layer', { defaultValue: 'Outer Layer / Shell' }),
+              filteredOuterwearShells,
+              outerwearShellFocusIdx,
+              outerwearShellSelectedIdx,
+              setOuterwearShellSelectedIdx,
+              setOuterwearShellApi,
+              outerwearShellApi,
+              {
+                isOptional: true,
+                isIncluded: includeOuterwearShell,
+                onToggleInclude: setIncludeOuterwearShell,
+              }
+            )}
+
+            {/* 1b. Outerwear / Mid Layer Carousel */}
             {renderRow(
               'outerwear',
-              labelForRole('outerwear', t),
+              includeOuterwearShell
+                ? t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer / Outerwear' })
+                : labelForRole('outerwear', t),
               filteredOuterwears,
               outerwearFocusIdx,
               outerwearSelectedIdx,
@@ -1173,6 +1480,16 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
                 isOptional: true,
                 isIncluded: includeOuterwear,
                 onToggleInclude: setIncludeOuterwear,
+                headerExtra: !includeOuterwearShell && filteredOuterwearShells.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setIncludeOuterwearShell(true)}
+                    className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-[var(--primary-color)]/40 text-[var(--primary-color)] bg-white hover:bg-[var(--primary-shadow)] transition-colors cursor-pointer"
+                    data-testid="planner-add-shell-layer-btn"
+                  >
+                    + {t('stylist.addOuterShell', { defaultValue: 'Outer Shell' })}
+                  </button>
+                ) : null,
               }
             )}
 
@@ -1253,6 +1570,31 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
                 isOptional: true,
                 isIncluded: includeAccessory,
                 onToggleInclude: setIncludeAccessory,
+                headerExtra: availableAccessoryTypes.length > 2 ? (
+                  <div className="flex items-center gap-1 flex-wrap" data-testid="accessory-subfilter-pills">
+                    {availableAccessoryTypes.map((subType) => (
+                      <button
+                        key={subType}
+                        type="button"
+                        onClick={() => {
+                          setAccessorySubFilter(subType);
+                          setAccessoryFocusIdx(0);
+                          setAccessorySelectedIdx(null);
+                          accessoryApi?.scrollTo(0, false);
+                        }}
+                        className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
+                          (accessorySubFilter || 'all') === subType
+                            ? 'bg-[var(--primary-color)] text-white border-[var(--primary-color)]'
+                            : 'bg-white text-[var(--text-color)] border-[#d8d4cb] hover:border-[var(--primary-color)]'
+                        }`}
+                      >
+                        {subType === 'all'
+                          ? t('common.all', { defaultValue: 'All' })
+                          : labelForRole(subType, t)}
+                      </button>
+                    ))}
+                  </div>
+                ) : null,
               }
             )}
           </div>
@@ -1309,13 +1651,19 @@ export default function DressMeShuffler({ onSaveSuccess, onOpenCalendar, onOutfi
               className={`w-full h-auto rounded-full px-7 py-3 font-sans text-sm font-semibold shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-medium)] ${
                 aestheticEval?.issues?.length > 0
                   ? 'border border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
-                  : 'border border-black/10 bg-white text-[var(--dark-color)] hover:bg-white hover:text-[var(--primary-color)]'
+                  : editingProposal?.id
+                    ? 'border border-[var(--primary-color)] bg-[var(--primary-color)]/10 text-[var(--dark-color)] hover:bg-[var(--primary-color)]/15'
+                    : 'border border-black/10 bg-white text-[var(--dark-color)] hover:bg-white hover:text-[var(--primary-color)]'
               }`}
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
-              {aestheticEval?.issues?.length > 0
-                ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
-                : t('common.save', { defaultValue: 'Save Outfit' })}
+              {editingProposal?.id
+                ? (aestheticEval?.issues?.length > 0
+                  ? t('stylist.updateDailyAnyway', { defaultValue: 'Update Daily Look Anyway' })
+                  : t('stylist.updateDailyLook', { defaultValue: 'Update Daily Look' }))
+                : (aestheticEval?.issues?.length > 0
+                  ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
+                  : t('common.save', { defaultValue: 'Save Outfit' }))}
             </Button>
           </div>
         </div>

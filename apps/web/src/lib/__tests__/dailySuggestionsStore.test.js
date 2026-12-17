@@ -6,6 +6,7 @@ jest.mock('@/lib/api', () => ({
     getDailyProposal: jest.fn(),
     generateDailyProposal: jest.fn(),
     actOnDailyProposal: jest.fn(),
+    updateDailyProposal: jest.fn(),
     calendarStatus: jest.fn().mockResolvedValue({ connected: false }),
     listSimulatedNotifications: jest.fn().mockResolvedValue({ notifications: [] }),
     calendarUpcoming: jest.fn().mockResolvedValue({ events: [] }),
@@ -74,5 +75,45 @@ describe('dailySuggestionsStore access for free users', () => {
     expect(api.actOnDailyProposal).toHaveBeenCalledWith('wear', 'prop_free_2', '2026-12-15');
     expect(actRes).toEqual(worn);
     expect(dailySuggestionsStore.getSnapshot().dailyProposal).toEqual(worn);
+  });
+
+  test('update replaces items on the active daily proposal in place', async () => {
+    const original = {
+      id: 'prop_edit_1',
+      date: '2026-12-18',
+      items: [
+        { id: 't1', closet_item_id: 't1', role: 'top', name: 'Long-Sleeve Tee' },
+        { id: 'h1', closet_item_id: 'h1', role: 'accessory', name: 'Pom Pom Beanie' },
+      ],
+    };
+    const updated = {
+      ...original,
+      items: [
+        { id: 't1', closet_item_id: 't1', role: 'top', name: 'Long-Sleeve Tee' },
+        { id: 'h2', closet_item_id: 'h2', role: 'accessory', name: 'Black Cuffed Beanie' },
+      ],
+      harmony_score: 96,
+    };
+
+    userStore.get.mockReturnValue(freeUser);
+    dailySuggestionsStore.setProposals([original]);
+    api.updateDailyProposal.mockResolvedValueOnce(updated);
+
+    const res = await dailySuggestionsStore.update('prop_edit_1', {
+      items: [
+        { closet_item_id: 't1', role: 'top' },
+        { closet_item_id: 'h2', role: 'accessory' },
+      ],
+    });
+
+    expect(api.updateDailyProposal).toHaveBeenCalledWith('prop_edit_1', {
+      items: [
+        { closet_item_id: 't1', role: 'top' },
+        { closet_item_id: 'h2', role: 'accessory' },
+      ],
+    });
+    expect(res).toEqual(updated);
+    expect(dailySuggestionsStore.getSnapshot().dailyProposal).toEqual(updated);
+    expect(dailySuggestionsStore.getSnapshot().proposals[0]).toEqual(updated);
   });
 });

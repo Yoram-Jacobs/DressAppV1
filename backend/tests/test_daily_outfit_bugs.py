@@ -564,3 +564,113 @@ def test_rainy_day_prioritizes_explicit_raincoat_over_hoodies_and_generic_jacket
     assert tom is not None
     assert tom["condition"] == "Rain"
     assert tom["has_rain"] is True
+
+
+def test_patch_daily_proposal_updates_items_in_place_preserving_rationale_and_evaluating_warnings():
+    """PATCH /stylist/daily-proposal/{id} swaps 1-2 items in place, allows manual choices with warnings, and preserves rich rationale."""
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    import mongomock
+    from app.api.v1.daily_proposals import ProposalUpdateIn, ProposalUpdateItemIn, update_daily_proposal
+
+    mongo_client = mongomock.MongoClient()
+    sync_db = mongo_client["dressapp_test"]
+
+    class _AsyncCursor:
+        def __init__(self, docs):
+            self._docs = docs
+        def __aiter__(self):
+            self._i = 0
+            return self
+        async def __anext__(self):
+            if self._i >= len(self._docs):
+                raise StopAsyncIteration
+            d = self._docs[self._i]
+            self._i += 1
+            return d
+
+    class _AsyncCol:
+        def __init__(self, col):
+            self._col = col
+        async def find_one(self, query, projection=None, **_kwargs):
+            return self._col.find_one(query, projection)
+        def find(self, query, projection=None, **_kwargs):
+            return _AsyncCursor(list(self._col.find(query, projection)))
+        async def find_one_and_update(self, query, update, return_document=True, projection=None):
+            from pymongo import ReturnDocument
+            return self._col.find_one_and_update(
+                query,
+                update,
+                return_document=ReturnDocument.AFTER if return_document else ReturnDocument.BEFORE,
+                projection=projection,
+            )
+        async def update_many(self, query, update):
+            return self._col.update_many(query, update)
+
+    class _AsyncDB:
+        def __init__(self, db):
+            self.daily_proposals = _AsyncCol(db.daily_proposals)
+            self.closet_items = _AsyncCol(db.closet_items)
+
+    user = {
+        "id": "u_patch_1",
+        "sex": "male",
+        "preferred_language": "en",
+        "scheduler_settings": {"style_dress_for": "casual", "respect_occupation": True},
+        "occupation": "electrician",
+    }
+    closet_docs = [
+        {"id": "top-1", "user_id": "u_patch_1", "title": "Dark Brown Long-Sleeve T-Shirt", "category": "Top", "dress_code": "casual", "season": ["winter"]},
+        {"id": "ow-1", "user_id": "u_patch_1", "title": "Navy Oversized Hoodie", "category": "Outerwear", "sub_category": "Hoodie", "dress_code": "casual", "season": ["winter"]},
+        {"id": "bot-1", "user_id": "u_patch_1", "title": "Blue Distressed Denim Jeans", "category": "Bottom", "dress_code": "casual", "season": ["winter"]},
+        {"id": "sh-1", "user_id": "u_patch_1", "title": "Sturdy Black Leather Boots", "category": "Footwear", "dress_code": "casual", "season": ["winter"]},
+        {"id": "hat-old", "user_id": "u_patch_1", "title": "Multicolor Patterned Pom Pom Beanie", "category": "Accessories", "dress_code": "casual", "season": ["winter"]},
+        {"id": "hat-new", "user_id": "u_patch_1", "title": "Black Ribbed Cuffed Beanie", "category": "Accessories", "dress_code": "casual", "season": ["winter"]},
+    ]
+    sync_db.closet_items.insert_many(closet_docs)
+    sync_db.daily_proposals.insert_one({
+        "id": "prop_patch_1",
+        "user_id": "u_patch_1",
+        "date": "2026-12-18",
+        "language": "en",
+        "title": "Casual Utility Workday Layer",
+        "description": (
+            "Designed for cold 10°C mornings and electrician fieldwork. "
+            "The Multicolor Patterned Pom Pom Beanie adds extra insulation while sturdy boots protect your feet."
+        ),
+        "weather_summary": "Scattered Clouds",
+        "temperature": 11,
+        "items": [
+            {"id": "top-1", "closet_item_id": "top-1", "role": "top", "name": "Dark Brown Long-Sleeve T-Shirt"},
+            {"id": "ow-1", "closet_item_id": "ow-1", "role": "outerwear", "name": "Navy Oversized Hoodie"},
+            {"id": "bot-1", "closet_item_id": "bot-1", "role": "bottom", "name": "Blue Distressed Denim Jeans"},
+            {"id": "sh-1", "closet_item_id": "sh-1", "role": "shoes", "name": "Sturdy Black Leather Boots"},
+            {"id": "hat-old", "closet_item_id": "hat-old", "role": "accessory", "name": "Multicolor Patterned Pom Pom Beanie"},
+        ],
+    })
+
+    async_db = _AsyncDB(sync_db)
+    body = ProposalUpdateIn(
+        items=[
+            ProposalUpdateItemIn(closet_item_id="top-1", role="top"),
+            ProposalUpdateItemIn(closet_item_id="ow-1", role="outerwear"),
+            ProposalUpdateItemIn(closet_item_id="bot-1", role="bottom"),
+            ProposalUpdateItemIn(closet_item_id="sh-1", role="shoes"),
+            ProposalUpdateItemIn(closet_item_id="hat-new", role="accessory"),
+        ]
+    )
+
+    with patch("app.api.v1.daily_proposals.get_db", return_value=async_db), \
+         patch("app.api.v1.daily_proposals.resolve_user_target_weather", new_callable=AsyncMock, return_value={"temp_c": 11, "condition": "Clouds", "description": "Scattered Clouds"}), \
+         patch("app.api.v1.daily_proposals.broadcast_sync_event", new_callable=AsyncMock):
+        updated = asyncio.run(update_daily_proposal("prop_patch_1", body, user=user))
+
+    assert updated["id"] == "prop_patch_1"
+    updated_ids = [it["closet_item_id"] for it in updated["items"]]
+    assert "hat-new" in updated_ids
+    assert "hat-old" not in updated_ids
+    assert "top-1" in updated_ids and "ow-1" in updated_ids and "bot-1" in updated_ids and "sh-1" in updated_ids
+    assert "Black Ribbed Cuffed Beanie" in updated["description"]
+    assert "Multicolor Patterned Pom Pom Beanie" not in updated["description"]
+    assert "electrician fieldwork" in updated["description"]
+    assert "aesthetic_evaluation" in updated and isinstance(updated["harmony_score"], int)

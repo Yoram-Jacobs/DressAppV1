@@ -157,6 +157,37 @@ export const dailySuggestionsStore = {
     }
   },
 
+  async update(proposalId, body) {
+    const currentUser = userStore?.get?.();
+    if (!hasDailyProposalAccess(currentUser) || !proposalId) return null;
+
+    if (api.updateDailyProposal) {
+      try {
+        const updated = await api.updateDailyProposal(proposalId, body);
+        if (updated) {
+          const existingList = Array.isArray(_state.proposals) ? _state.proposals : [];
+          const hasMatch = existingList.some(p => p.id === updated.id || (updated.date && p.date === updated.date));
+          const nextProps = hasMatch
+            ? existingList.map(p => (p.id === updated.id || (updated.date && p.date === updated.date) ? updated : p))
+            : [updated, ...existingList];
+          const nextDaily = (_state.dailyProposal?.id === updated.id || (updated.date && _state.dailyProposal?.date === updated.date))
+            ? updated
+            : (_state.dailyProposal || updated);
+          _set({
+            proposals: nextProps,
+            dailyProposal: nextDaily,
+          });
+        }
+        return updated;
+      } catch (err) {
+        if (err?.response?.status === 403) {
+          _set({ accessDenied: true });
+        }
+        throw err;
+      }
+    }
+  },
+
   setProposals(proposals) {
     _set({ proposals, dailyProposal: proposals?.[0] || null });
   },
@@ -194,6 +225,7 @@ export const setCalendarEventsDailySuggestions = dailySuggestionsStore.setCalend
 
 export const actDailyProposal = dailySuggestionsStore.act.bind(dailySuggestionsStore);
 export const generateDailyProposal = dailySuggestionsStore.generate.bind(dailySuggestionsStore);
+export const updateDailyProposal = dailySuggestionsStore.update.bind(dailySuggestionsStore);
 
 export function useDailySuggestionsStore() {
   const snap = useSyncExternalStore(_subscribe, _getSnapshot, _getSnapshot);
@@ -206,5 +238,6 @@ export function useDailySuggestionsStore() {
     setCalendarEvents: setCalendarEventsDailySuggestions,
     act: actDailyProposal,
     generate: generateDailyProposal,
+    update: updateDailyProposal,
   };
 }

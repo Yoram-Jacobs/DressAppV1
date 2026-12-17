@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useStoreState } from '@/lib/createSimpleStore';
 import { stylistUIStore } from '@/lib/stylistUIStore';
+import { shufflerUIStore } from '@/lib/shufflerUIStore';
 import { useTranslation } from 'react-i18next';
 import {
   Mic,
@@ -770,6 +771,22 @@ export default function Stylist() {
       console.error("Failed to refresh notifications:", err);
     }
   }, [setNotifications]);
+
+  const handleEditProposalInPlanner = useCallback((prop, targetDateStr) => {
+    if (!prop) return;
+    const sourceProp = prop.proposal_raw || prop;
+    shufflerUIStore.setState({
+      editingProposal: {
+        ...sourceProp,
+        date: targetDateStr || sourceProp.date || formatLocalDate(new Date()),
+        loadToken: Date.now(),
+      },
+    });
+    setActiveTab('shuffle');
+    setTimeout(() => {
+      shuffleScrollRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }, [setActiveTab]);
 
   useEffect(() => {
     if (cachedNotifications && cachedNotifications.length > 0) {
@@ -2636,6 +2653,16 @@ export default function Stylist() {
                 </Button>
                 <Button
                   size="sm"
+                  variant="outline"
+                  onClick={() => handleEditProposalInPlanner(targetOutfit.proposal_raw || targetOutfit, outfitDateStr)}
+                  className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-1.5 px-4 py-[5px] leading-[22px] !shadow-none border border-[#666] hover:!border-[var(--primary-color)] hover:!text-[var(--primary-color)]"
+                  data-testid="detail-edit-daily-pieces-btn"
+                >
+                  <Pencil className="!h-3.5 !w-3.5" />
+                  <span>{t('stylist.editPiecesInPlanner', { defaultValue: 'Edit Pieces' })}</span>
+                </Button>
+                <Button
+                  size="sm"
                   onClick={async () => {
                     await handleWearDailyProposal(targetOutfit.proposal_raw || targetOutfit);
                   }}
@@ -3055,6 +3082,13 @@ export default function Stylist() {
                   <TabsContent ref={shuffleScrollRef} value="shuffle">
                     <DressMeShuffler
                       onSaveSuccess={handleSaveOutfitSuccess}
+                      onDailyUpdateSuccess={(updatedProp, targetDateStr) => {
+                        if (updatedProp) {
+                          setUserDismissedDetail(false);
+                          setSelectedOutfitForDetail(proposalToOutfit(updatedProp, targetDateStr || updatedProp.date));
+                        }
+                        setActiveTab('match');
+                      }}
                       onOpenCalendar={() => setCalendarModalOpen(true)}
                       onOutfitChange={setPlannerOutfit}
                       replaceSlotRef={plannerReplaceRef}
@@ -3505,6 +3539,18 @@ export default function Stylist() {
                                           <RefreshCw className={cn("!h-3.5 !w-3.5", generatingDaily && "animate-spin")} />
                                           <span>{t('stylist.refreshSuggestion', { defaultValue: 'New Look' })}</span>
                                         </Button>
+                                        {effectiveProposal && (
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => handleEditProposalInPlanner(effectiveProposal, targetDateStr)}
+                                            className="rounded-xl flex items-center gap-1.5 shadow-sm text-xs"
+                                            data-testid="daily-edit-pieces-btn"
+                                          >
+                                            <Pencil className="!h-3.5 !w-3.5" />
+                                            <span>{t('stylist.editPiecesInPlanner', { defaultValue: 'Edit Pieces' })}</span>
+                                          </Button>
+                                        )}
                                         {effectiveProposal && (
                                           <Button
                                             size="sm"
