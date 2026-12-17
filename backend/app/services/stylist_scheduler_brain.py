@@ -1281,10 +1281,13 @@ async def get_rotation_prioritized_closet(
         augment_tagged_outerwear_for_weather,
         augment_tagged_tops_for_layering,
         collect_suit_group_ids,
+        is_explicit_rainwear,
         is_item_seasonally_allowed,
         is_open_summer_footwear,
         is_rainy_weather,
+        is_weather_shell_outerwear,
         needs_warm_headwear,
+        rainwear_priority_tier,
         requires_thermal_layering,
         score_item_thermal_preference,
     )
@@ -1510,8 +1513,33 @@ async def get_rotation_prioritized_closet(
             buckets[cat_key] = []
 
     # Sort each bucket by rotation key
+    rainwear_pool_count = sum(1 for it in buckets.get("outerwear", []) if is_explicit_rainwear(it))
+
+    def sort_key_bucket(item: dict[str, Any]) -> tuple:
+        k = sort_key(item)
+        if is_rain and rainwear_pool_count <= 2 and is_explicit_rainwear(item) and _effective_garment_role(item) == "outerwear":
+            # When the user only has 1-2 explicit raincoats and it is raining, do not bury
+            # them behind hoodies just because they were worn/suggested in the last couple days.
+            capped_recent = 0 if k[1] <= 600 else min(k[1], 400)
+            return (k[0], capped_recent, min(k[2], 160), k[3], k[4], k[5])
+        return k
+
     for cat_key in buckets:
-        buckets[cat_key].sort(key=sort_key)
+        buckets[cat_key].sort(key=sort_key_bucket)
+
+    # Ensure weather shells / explicit raincoats are NEVER crowded out of the outerwear bucket by 9+ hoodies
+    if buckets["outerwear"] and (needs_layering or is_rain):
+        shell_items = [it for it in buckets["outerwear"] if is_weather_shell_outerwear(it)]
+        if is_rain:
+            shell_items.sort(key=lambda it: (rainwear_priority_tier(it), sort_key_bucket(it)))
+        reserved_shells = shell_items[:3]
+        reserved_ids = {it["id"] for it in reserved_shells if it.get("id")}
+        other_ow = [it for it in buckets["outerwear"] if it.get("id") not in reserved_ids]
+        # Interleave reserved shells at front of outerwear bucket after top unworn mid-layers (or right at front in rain)
+        if is_rain:
+            buckets["outerwear"] = reserved_shells + other_ow
+        else:
+            buckets["outerwear"] = other_ow[:4] + reserved_shells + other_ow[4:]
 
     # Target distribution ratios (summing <= 1.0) & guaranteed minimum quotas
     need_outer_quota = bool(needs_layering and buckets["outerwear"])
@@ -1748,6 +1776,8 @@ def _ensure_complete_outfit(
     occupation: str | None = None,
     respect_occupation: bool = False,
     month: int | None = None,
+    location: str | None = None,
+    filter_tags: list[str] | None = None,
 ) -> None:
     """Ensure proposal contains valid, non-duplicated items with correct roles, thermal protection, and anatomical order."""
     raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
@@ -2005,6 +2035,7 @@ def _ensure_complete_outfit(
     #   or a warm sweater/sweatshirt layer.
     from app.services.thermal_comfort import (
         collect_suit_group_ids,
+        is_explicit_rainwear,
         is_headwear,
         is_heavy_coat_garment,
         is_midlayer_outerwear,
@@ -2020,10 +2051,12 @@ def _ensure_complete_outfit(
         is_vest_or_waistcoat,
         is_warm_headwear,
         is_warm_or_long_sleeve_top,
+        is_weather_shell_outerwear,
         is_winter_eligible_headwear,
         needs_outer_shell,
         needs_warm_headwear,
         pick_complementary_layer,
+        rainwear_priority_tier,
         requires_thermal_layering,
     )
 
@@ -2158,7 +2191,7 @@ def _ensure_complete_outfit(
             if ow_candidates:
                 ow_candidates.sort(
                     key=lambda c: (
-                        0 if (not is_rain or is_rain_appropriate_outerwear(c)) else 1,
+                        rainwear_priority_tier(c) if is_rain else 0,
                         0 if is_protective_sleeved_outerwear(c) else 1,
                         *compute_item_rotation_penalties(c),
                         -calculate_garment_style_score(
@@ -2249,6 +2282,35 @@ def _ensure_complete_outfit(
                 c for c in layer_cands
                 if not violates_description_pairing(sanitized_items + [c], user_description, raw_by_id)
             ]
+
+        # On a rainy day, if the sole selected outerwear is a generic non-rain outer shell (not a mid-layer
+        # and not an explicit raincoat), upgrade it to an explicit raincoat when one is eligible.
+        if is_rain and len(ow_docs) == 1 and not is_midlayer_outerwear(ow_docs[0]) and not is_explicit_rainwear(ow_docs[0]):
+            ow_item_idx = next((idx for idx, it in enumerate(sanitized_items) if it.get("role") == "outerwear"), None)
+            base_sans_ow = [it for idx, it in enumerate(sanitized_items) if idx != ow_item_idx]
+            explicit_rains = [
+                c for c in closet_by_role.get("outerwear", [])
+                if c.get("id") and c["id"] not in seen_ids
+                and is_explicit_rainwear(c)
+                and _early_seasonally_ok(c, _early_target_season, thermal_assessment, is_rain=True, is_shorts=False)
+                and calculate_garment_style_score(
+                    c, style_dress_for, occupation=occupation, respect_occupation=respect_occupation, suit_group_ids=suit_group_ids
+                ) > -50
+                and (not user_description or not violates_description_pairing(base_sans_ow + [c], user_description, raw_by_id))
+            ]
+            if explicit_rains and ow_item_idx is not None:
+                explicit_rains.sort(key=lambda c: compute_item_rotation_penalties(c))
+                chosen_rain = explicit_rains[0]
+                old_ow_id = sanitized_items[ow_item_idx].get("closet_item_id")
+                if old_ow_id:
+                    seen_ids.discard(old_ow_id)
+                seen_ids.add(chosen_rain["id"])
+                sanitized_items[ow_item_idx] = _build_hydrated_item(chosen_rain, "outerwear")
+                ow_docs = [chosen_rain]
+                layer_cands = [c for c in layer_cands if c.get("id") != chosen_rain["id"]]
+                items_mutated = True
+                logger.info("Upgraded non-rain shell %s to explicit raincoat %s (%s)", old_ow_id, chosen_rain["id"], chosen_rain.get("title"))
+
         extra = pick_complementary_layer(
             ow_docs, cur_top_doc, layer_cands, thermal_assessment, is_rain=is_rain
         )
@@ -2401,6 +2463,10 @@ def _ensure_complete_outfit(
                 lang=lang,
                 removed_items=removed_items,
                 added_items=added_items,
+                weather=weather,
+                location=location,
+                occupation=occupation if respect_occupation else None,
+                filter_tags=filter_tags,
             )
         except Exception as sync_exc:  # noqa: BLE001
             logger.debug("Why narrative sync skipped in _ensure_complete_outfit: %s", sync_exc)
@@ -2999,7 +3065,7 @@ async def generate_scheduled_proposals(
         f"      \"description\": string, // Use the item's title/description from the list.\n"
         f"      \"closet_item_id\": string // MUST be a valid ID from the closet list above. Cannot be null.\n"
         f"    }}>,\n"
-        f"    \"why\": string, // Detailed explanation of why this outfit was curated, specifically highlighting how the requested {('tag(s) ' + tag_list_str) if is_tags_filter else ('tags/style (' + style_prompt + ')')} and weather/calendar events are reflected in the selected pieces.\n"
+        f"    \"why\": string, // Rich 2-3 sentence explanation of WHY this outfit was curated: specifically explain how the weather/rain/morning temperature, requested {('tag(s) ' + tag_list_str) if is_tags_filter else ('tags/style (' + style_prompt + ')')}, dress code, occupation/calendar fit, layering function, and color harmony work together. Explain the reasoning — NEVER merely list garment names like 'Curated outfit, including ...'.\n"
         f"    \"confidence\": number\n"
         f"  }}> // Curate exactly 1 outfit recommendation\n"
         f"}}"
@@ -3068,6 +3134,7 @@ async def generate_scheduled_proposals(
         if is_tags_filter and filter_tags:
             from app.services.stylist_qa_engine import is_shorts_garment
             from app.services.thermal_comfort import (
+                is_explicit_rainwear,
                 is_item_seasonally_allowed,
                 is_rainy_weather,
                 is_warm_headwear,
@@ -3084,6 +3151,8 @@ async def generate_scheduled_proposals(
             has_any_outerwear = any(_effective_garment_role(x) == "outerwear" for x in raw_closet)
             raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
             used_ids = {item.get("closet_item_id") for item in prop.get("items", []) if item.get("closet_item_id")}
+            tag_removed_items: list[dict[str, Any]] = []
+            tag_added_items: list[dict[str, Any]] = []
             for item in prop.get("items", []):
                 cid = item.get("closet_item_id")
                 c_item = raw_by_id.get(cid)
@@ -3110,14 +3179,15 @@ async def generate_scheduled_proposals(
                             and needs_outer_shell(guard_assess, is_rain=guard_rain)
                             and is_weather_shell_outerwear(c_item)
                         ):
+                            shell_fn = is_explicit_rainwear if (guard_rain and is_explicit_rainwear(c_item)) else is_weather_shell_outerwear
                             if _description_forbids_dress_code_mixing(user_description):
                                 c_dc = _canonical_dress_code(c_item)
                                 has_matching_tagged_shell = any(
-                                    is_weather_shell_outerwear(x) and (not c_dc or _canonical_dress_code(x) == c_dc)
+                                    shell_fn(x) and (not c_dc or _canonical_dress_code(x) == c_dc)
                                     for x in cat_tagged
                                 )
                             else:
-                                has_matching_tagged_shell = any(is_weather_shell_outerwear(x) for x in cat_tagged)
+                                has_matching_tagged_shell = any(shell_fn(x) for x in cat_tagged)
                             if not has_matching_tagged_shell:
                                 continue
                         if (
@@ -3135,6 +3205,7 @@ async def generate_scheduled_proposals(
                         replacement = next((x for x in cat_tagged if x["id"] not in used_ids), None)
                         if not replacement:
                             continue
+                        tag_removed_items.append(dict(item))
                         used_ids.discard(cid)
                         used_ids.add(replacement["id"])
                         logger.info("Enforcing strict tag filter: replacing non-tagged %s (%s) with tagged item %s (%s)", cid, c_item.get("title"), replacement["id"], replacement.get("title"))
@@ -3143,6 +3214,26 @@ async def generate_scheduled_proposals(
                         item["description"] = replacement.get("title") or replacement.get("name")
                         item["title"] = replacement.get("title") or replacement.get("name")
                         item["name"] = replacement.get("name") or replacement.get("title")
+                        tag_added_items.append(dict(item))
+            if tag_removed_items:
+                try:
+                    from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
+
+                    synchronize_outfit_why_narrative(
+                        prop,
+                        prop.get("items") or [],
+                        ["Enforced strict tag filter"],
+                        style_dress_for or "",
+                        lang=user_lang,
+                        removed_items=tag_removed_items,
+                        added_items=tag_added_items,
+                        weather=weather,
+                        location=location_info or None,
+                        occupation=user_occupation if respect_occupation else None,
+                        filter_tags=filter_tags,
+                    )
+                except Exception as sync_exc:  # noqa: BLE001
+                    logger.debug("Tag guardrail narrative sync skipped: %s", sync_exc)
 
         # Enforce free-text Description pairing & uniform dress-code prohibitions
         desc_mutated = False
@@ -3170,6 +3261,8 @@ async def generate_scheduled_proposals(
             occupation=user_occupation,
             respect_occupation=respect_occupation,
             month=target_date_obj.month,
+            location=location_info or None,
+            filter_tags=filter_tags,
         )
 
         # Re-verify pairing / uniform dress code after hydration in case thermal outerwear introduced a clash
@@ -3218,6 +3311,10 @@ async def generate_scheduled_proposals(
                     lang=user_lang,
                     removed_items=desc_removed,
                     added_items=desc_added,
+                    weather=weather,
+                    location=location_info or None,
+                    occupation=user_occupation if respect_occupation else None,
+                    filter_tags=filter_tags,
                 )
             except Exception as sync_exc:  # noqa: BLE001
                 logger.debug("Description narrative sync skipped: %s", sync_exc)
@@ -3230,6 +3327,11 @@ async def generate_scheduled_proposals(
             {**raw_by_id.get(str(it.get("closet_item_id") or it.get("id") or ""), {}), **it}
             for it in (prop.get("items") or [])
         ]
+        before_rep_by_id = {
+            str(it.get("closet_item_id") or it.get("id") or "").strip(): dict(it)
+            for it in hydrated_prop_items
+            if str(it.get("closet_item_id") or it.get("id") or "").strip()
+        }
         repaired_items, eval_res = repair_outfit_aesthetics(
             hydrated_prop_items,
             raw_closet,
@@ -3253,6 +3355,36 @@ async def generate_scheduled_proposals(
             }
             for it in repaired_items
         ]
+        try:
+            from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
+
+            after_rep_ids = {
+                str(it.get("closet_item_id") or "").strip()
+                for it in prop["items"]
+                if str(it.get("closet_item_id") or "").strip()
+            }
+            rep_removed = [it for cid, it in before_rep_by_id.items() if cid not in after_rep_ids]
+            rep_added = [
+                it for it in prop["items"]
+                if str(it.get("closet_item_id") or "").strip()
+                and str(it.get("closet_item_id") or "").strip() not in before_rep_by_id
+            ]
+            # Always run narrative sync on final items so bare templates or aesthetic swaps become rich rationales
+            synchronize_outfit_why_narrative(
+                prop,
+                prop["items"],
+                ["Adjusted items during aesthetic repair"] if rep_removed else [],
+                style_dress_for or "",
+                lang=user_lang,
+                removed_items=rep_removed,
+                added_items=rep_added,
+                weather=weather,
+                location=location_info or None,
+                occupation=user_occupation if respect_occupation else None,
+                filter_tags=filter_tags,
+            )
+        except Exception as rep_sync_exc:  # noqa: BLE001
+            logger.debug("Post-repair narrative sync skipped: %s", rep_sync_exc)
         prop["aesthetic_evaluation"] = eval_res
         prop["confidence"] = round(max(0.55, min(0.99, eval_res["harmony_score"] / 100.0)), 2)
     

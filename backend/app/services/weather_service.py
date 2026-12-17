@@ -170,6 +170,37 @@ def _extract_tomorrow_forecast(entries: list[dict[str, Any]], tz_offset_sec: int
     description = weather_obj.get("description") or condition
     icon = weather_obj.get("icon") or "01d"
 
+    # Preserve wet/rainy forecast if ANY daytime tomorrow slot (06:00-21:00) forecasts Rain/Drizzle/Thunderstorm
+    # so a midday "Scattered Clouds" slot at 13:00 never hides morning/afternoon rain from the stylist.
+    _WET_MAINS = {"rain", "drizzle", "thunderstorm", "squall"}
+    daytime_entries = [e for e, h in valid_hours if 6 <= h <= 21] or tomorrow_entries
+    wet_entries = []
+    for e in daytime_entries:
+        w_obj = _safe_get(e, ["weather", 0]) or {}
+        w_main = str(w_obj.get("main") or "").lower().strip()
+        w_desc = str(w_obj.get("description") or "").lower().strip()
+        try:
+            rain_mm = float(_safe_get(e, ["rain", "3h"]) or 0.0)
+        except (TypeError, ValueError):
+            rain_mm = 0.0
+        try:
+            pop_val = float(e.get("pop") or 0.0)
+        except (TypeError, ValueError):
+            pop_val = 0.0
+        if (
+            w_main in _WET_MAINS
+            or any(k in w_desc for k in ("rain", "drizzle", "shower", "storm", "גשם", "ממטרים", "סופ"))
+            or (rain_mm > 0.1 and pop_val >= 0.30)
+        ):
+            wet_entries.append((pop_val, e, w_obj))
+
+    if wet_entries and str(condition).lower().strip() not in _WET_MAINS:
+        wet_entries.sort(key=lambda tup: tup[0], reverse=True)
+        _, top_wet_e, top_wet_obj = wet_entries[0]
+        condition = top_wet_obj.get("main") or "Rain"
+        description = top_wet_obj.get("description") or condition
+        icon = top_wet_obj.get("icon") or icon
+
     return {
         "temp_c": round(float(_safe_get(midday_entry, ["main", "temp"]) or avg_temp)),
         "temp_max_c": max_temp,
@@ -178,6 +209,7 @@ def _extract_tomorrow_forecast(entries: list[dict[str, Any]], tz_offset_sec: int
         "condition": condition,
         "description": description.title() if description else "Clear Sky",
         "icon": icon,
+        "has_rain": bool(wet_entries or str(condition).lower().strip() in _WET_MAINS),
         "date": tomorrow_date_str,
     }
 
@@ -200,6 +232,7 @@ def get_target_weather(weather_summary: dict[str, Any] | None, is_next_day: bool
             "temp_min_c": tom.get("temp_min_c"),
             "temp_max_c": tom.get("temp_max_c"),
             "morning_temp_c": tom.get("morning_temp_c"),
+            "has_rain": tom.get("has_rain"),
             "wind_speed": weather_summary.get("wind_speed"),
             "city": weather_summary.get("city"),
             "country": weather_summary.get("country"),

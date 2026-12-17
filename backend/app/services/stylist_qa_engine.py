@@ -1942,18 +1942,231 @@ _INCLUDING_RE = re.compile(
 )
 
 
-def _format_added_pieces_sentence(added_items: list[dict[str, Any]], lang: str) -> str:
-    added_str = _format_garment_list_natural(added_items, lang=lang)
-    if not added_str:
+_BARE_LIST_PREFIX_RE = re.compile(
+    r"^(?:Curated\s+(?:designer\s+)?outfit(?:,)?\s+including|מראה\s+מותאם\s+אישית(?:,)?\s+הכולל)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _extract_item_role(item: dict[str, Any]) -> str:
+    role = str(item.get("role") or "").strip().lower()
+    if role in ("footwear", "shoes"):
+        return "shoes"
+    if role in ("accessory", "headwear", "hat"):
+        return "accessory"
+    return role
+
+
+def _role_functional_note(item: dict[str, Any], base_lang: str, *, is_rain: bool, is_cold: bool) -> str:
+    from app.services.thermal_comfort import (
+        is_explicit_rainwear,
+        is_headwear,
+        is_midlayer_outerwear,
+        is_weather_shell_outerwear,
+    )
+
+    name = _clean_garment_title_for_lang(str(item.get("name") or item.get("title") or "").strip(), base_lang)
+    role = _extract_item_role(item)
+    if base_lang == "he":
+        if is_explicit_rainwear(item):
+            return f"שכבה חיצונית מגנה מפני גשם ורטיבות ({name})" if name else "שכבת מגן חיצונית מפני גשם ורטיבות"
+        if role == "outerwear" and is_weather_shell_outerwear(item):
+            return f"מעיל חיצוני המגן מפני רוח וקור ({name})" if name else "מעיל חיצוני המגן מפני רוח וקור"
+        if role == "outerwear" and is_midlayer_outerwear(item):
+            return f"שכבת ביניים מחממת ונוחה לתנועה ({name})" if name else "שכבת ביניים מחממת"
+        if role == "accessory" and is_headwear(item):
+            return f"כיסוי ראש חורפי לשמירה על חום הגוף ({name})" if name else "כיסוי ראש חורפי לשמירה על חום הגוף"
+        if role == "top":
+            return f"שכבת בסיס נוחה מתחת לשכבות העליונות ({name})" if name else "שכבת בסיס נוחה"
+        return f"פריט משלים המאזן את המראה ({name})" if name else "פריט משלים המאזן את המראה"
+
+    if is_explicit_rainwear(item):
+        return f"a protective rain shell ({name}) to shield against wet weather" if name else "a protective rain shell to shield against wet weather"
+    if role == "outerwear" and is_weather_shell_outerwear(item):
+        return f"a structured outer shell ({name}) to block wind and chill" if name else "a structured outer shell to block wind and chill"
+    if role == "outerwear" and is_midlayer_outerwear(item):
+        return f"an insulating mid-layer ({name}) for steady warmth" if name else "an insulating mid-layer for steady warmth"
+    if role == "accessory" and is_headwear(item):
+        return f"warm headwear ({name}) suited for cold conditions" if name else "warm headwear suited for cold conditions"
+    if role == "top":
+        return f"a comfortable base layer ({name}) underneath the outer pieces" if name else "a comfortable base layer underneath"
+    return f"a balanced finishing piece ({name})" if name else "a balanced finishing piece"
+
+
+def _format_added_pieces_sentence(
+    added_items: list[dict[str, Any]],
+    lang: str,
+    *,
+    weather: dict[str, Any] | None = None,
+) -> str:
+    from app.services.thermal_comfort import is_rainy_weather, requires_thermal_layering
+
+    if not added_items:
         return ""
     base_lang = (lang or "he").lower().strip().split("-")[0].split("_")[0]
+    is_rain = is_rainy_weather(weather)
+    needs_layering, assess = requires_thermal_layering(weather) if weather else (False, None)
+    is_cold = bool(needs_layering or (assess and assess.band in ("cold_full", "cool_layered")))
+
+    notes: list[str] = []
+    seen_notes: set[str] = set()
+    for it in added_items:
+        if not isinstance(it, dict):
+            continue
+        n = _role_functional_note(it, base_lang, is_rain=is_rain, is_cold=is_cold)
+        if n and n not in seen_notes:
+            seen_notes.add(n)
+            notes.append(n)
+    if not notes:
+        return ""
     if base_lang == "he":
-        return f"להשלמת המראה נוספו {added_str}."
-    if base_lang == "ar":
-        return f"يكتمل الإطلالة بإضافة {added_str}."
-    if base_lang == "zh":
-        return f"搭配{added_str}让整体造型更加完整。"
-    return f"Completed with {added_str}."
+        joined = notes[0] if len(notes) == 1 else (", ".join(notes[:-1]) + " ו" + notes[-1])
+        return f"להשלמת ההתאמה לתנאי מזג האוויר נוספה {joined}." if len(notes) == 1 else f"להשלמת ההתאמה לתנאי מזג האוויר נוספו {joined}."
+    joined = notes[0] if len(notes) == 1 else (", ".join(notes[:-1]) + ", and " + notes[-1])
+    return f"Layered with {joined}."
+
+
+def _build_curated_rationale(
+    valid_items: list[dict[str, Any]],
+    user_text: str,
+    lang: str = "he",
+    *,
+    weather: dict[str, Any] | None = None,
+    location: str | None = None,
+    occupation: str | None = None,
+    filter_tags: list[str] | None = None,
+    is_mourning: bool = False,
+    is_church: bool = False,
+    is_wedding: bool = False,
+) -> str:
+    """Build a rich, natural explanation of WHY this outfit was curated (weather, dress code, layering function)."""
+    from app.services.thermal_comfort import (
+        is_explicit_rainwear,
+        is_headwear,
+        is_midlayer_outerwear,
+        is_rainy_weather,
+        is_weather_shell_outerwear,
+        requires_thermal_layering,
+    )
+
+    base_lang = (lang or "he").lower().strip().split("-")[0].split("_")[0]
+    w_dict = weather if isinstance(weather, dict) else {}
+    is_rain = is_rainy_weather(w_dict) if w_dict else False
+    needs_l, assess = requires_thermal_layering(w_dict, occasion=user_text or "") if w_dict else (False, None)
+    temp_val = w_dict.get("temp_c")
+    morning_temp = w_dict.get("morning_temp_c")
+    cond_raw = str(w_dict.get("description") or w_dict.get("condition") or "").strip().lower()
+
+    has_shell = any(_extract_item_role(it) == "outerwear" and is_weather_shell_outerwear(it) for it in valid_items if isinstance(it, dict))
+    has_rain_shell = any(_extract_item_role(it) == "outerwear" and is_explicit_rainwear(it) for it in valid_items if isinstance(it, dict))
+    has_mid = any(_extract_item_role(it) == "outerwear" and is_midlayer_outerwear(it) for it in valid_items if isinstance(it, dict))
+    has_top = any(_extract_item_role(it) == "top" for it in valid_items if isinstance(it, dict))
+    has_boots = any(
+        _extract_item_role(it) == "shoes"
+        and any(b in str(it.get("name") or it.get("title") or "").lower() for b in ("boot", "מגף", "מגפ"))
+        for it in valid_items if isinstance(it, dict)
+    )
+    has_hat = any(_extract_item_role(it) == "accessory" and is_headwear(it) for it in valid_items if isinstance(it, dict))
+
+    style_bits = ", ".join(t.strip() for t in (filter_tags or []) if t and t.strip()) or str(user_text or "").strip()
+    loc_clean = str(location or "").split(",")[0].strip() if location else ""
+    occ_low = str(occupation or "").lower()
+    is_physical = any(k in occ_low for k in ("electric", "tech", "build", "construct", "plumb", "mech", "חשמלאי", "טכנאי", "בנאי", "עבודה פיזית"))
+
+    if base_lang == "he":
+        if is_mourning:
+            return "נבחר לבוש מאופק, צנוע ומכובד המותאם במיוחד לביקור ניחום אבלים תוך שמירה על מראה מסודר ואחיד."
+        if is_church:
+            return "המראה נבחר בקפידה כדי להעניק הופעה צנועה, מכובדת והרמונית המתאימה לביקור במקום תפילה."
+        if is_wedding:
+            return "השילוב נבחר כדי ליצור הופעה חגיגית, מוקפדת והרמונית המותאמת לאווירת האירוע ולמידות הנוחות."
+
+        parts: list[str] = []
+        weather_clause = ""
+        if is_rain and temp_val is not None:
+            weather_clause = f"לתנאי מזג האוויר הגשומים והקרירים ({round(float(temp_val))}°C"
+            if morning_temp is not None:
+                weather_clause += f", בוקר ~{round(float(morning_temp))}°C"
+            weather_clause += ")"
+        elif temp_val is not None:
+            temp_desc = "הקרירים" if float(temp_val) <= 17 else ("הנעימים" if float(temp_val) <= 23 else "החמים")
+            weather_clause = f"לתנאי מזג האוויר {temp_desc} ({round(float(temp_val))}°C"
+            if morning_temp is not None:
+                weather_clause += f", בוקר ~{round(float(morning_temp))}°C"
+            weather_clause += ")"
+        elif is_rain:
+            weather_clause = "לתנאי מזג האוויר הגשומים"
+
+        loc_clause = f" ב{loc_clean}" if loc_clean else ""
+        style_clause = f" תוך שמירה על קוד הלבוש והתגיות המבוקשות ({style_bits})" if style_bits else " תוך שמירה על קו אחיד ומוקפד"
+        if weather_clause:
+            parts.append(f"השילוב מותאם במדויק {weather_clause}{loc_clause}{style_clause}.")
+        else:
+            parts.append(f"השילוב נבחר{loc_clause}{style_clause}.")
+
+        func_bits: list[str] = []
+        if has_top and has_mid and (has_rain_shell or has_shell):
+            func_bits.append("בניית שלוש שכבות עם חולצת בסיס נוחה, שכבת ביניים מבודדת ומעטפת חיצונית מגנה מפני גשם וקור")
+        elif has_top and (has_rain_shell or has_shell):
+            func_bits.append("שכבת בסיס נוחה לצד מעטפת חיצונית המגנה מפני רטיבות ורוח")
+        elif has_top and has_mid:
+            func_bits.append("חולצת בסיס מתחת לשכבת ביניים מחממת להתאמה גמישה לאורך היום")
+        if is_physical:
+            func_bits.append("עמידות ונוחות תנועה המותאמות לעבודה מעשית בשטח")
+        if has_boots:
+            func_bits.append("מגפיים עמידים המגנים מפני רטיבות וקור")
+        if has_hat and (needs_l or is_rain):
+            func_bits.append("כיסוי ראש חורפי המשלים את ההגנה מהקור")
+        if func_bits:
+            parts.append("המראה משלב " + ", ".join(func_bits) + ".")
+        return " ".join(parts)
+
+    # English / default fluent stylist rationale
+    if is_mourning:
+        return "Selected for a respectful, modest, and understated appearance suited to a mourning visit."
+    if is_church:
+        return "Curated to provide a dignified, modest, and composed look appropriate for visiting a place of worship."
+    if is_wedding:
+        return "Curated for a celebratory, refined, and cohesive guest silhouette balancing comfort with formal elegance."
+
+    parts = []
+    weather_clause = ""
+    if is_rain and temp_val is not None:
+        m_str = f" with ~{round(float(morning_temp))}°C mornings" if morning_temp is not None else ""
+        weather_clause = f"for rainy, cool conditions ({round(float(temp_val))}°C{m_str})"
+    elif temp_val is not None:
+        t_adj = "chilly" if float(temp_val) <= 15 else ("cool" if float(temp_val) <= 19 else ("mild" if float(temp_val) <= 24 else "warm"))
+        m_str = f" and ~{round(float(morning_temp))}°C morning commute" if morning_temp is not None else ""
+        c_str = f" ({cond_raw})" if cond_raw and cond_raw not in ("clear", "clear sky") else ""
+        weather_clause = f"for {t_adj} {round(float(temp_val))}°C{c_str} weather{m_str}"
+    elif is_rain:
+        weather_clause = "for rainy weather"
+
+    loc_clause = f" in {loc_clean}" if loc_clean else ""
+    style_clause = f" while adhering cleanly to your '{style_bits}' dress code" if style_bits else " while maintaining a cohesive dress code"
+    occ_clause = " and hands-on workday mobility" if is_physical else ""
+
+    if weather_clause:
+        parts.append(f"Designed {weather_clause}{loc_clause}{style_clause}{occ_clause}.")
+    else:
+        parts.append(f"Tailored{loc_clause}{style_clause}{occ_clause}.")
+
+    synergy_bits: list[str] = []
+    if has_top and has_mid and has_rain_shell:
+        synergy_bits.append("a three-layer system pairing a breathable base shirt and insulating mid-layer under a protective rain shell")
+    elif has_top and has_mid and has_shell:
+        synergy_bits.append("a structured three-layer build balancing an insulating mid-layer with a weather-protective outer shell")
+    elif has_top and has_rain_shell:
+        synergy_bits.append("a comfortable base layer topped with a rain-protective outer shell")
+    elif has_top and has_mid:
+        synergy_bits.append("a comfortable base layer under a warm mid-layer for adaptable all-day comfort")
+    if has_boots and (is_rain or needs_l or is_physical):
+        synergy_bits.append("sturdy weather-resistant boots for secure footing")
+    if has_hat and (is_rain or needs_l):
+        synergy_bits.append("warm winter headwear to lock in heat")
+    if synergy_bits:
+        parts.append("The combination brings together " + " alongside ".join(synergy_bits) + ".")
+    return " ".join(parts)
 
 
 def synchronize_outfit_why_narrative(
@@ -1964,8 +2177,12 @@ def synchronize_outfit_why_narrative(
     lang: str = "he",
     removed_items: list[dict[str, Any]] | None = None,
     added_items: list[dict[str, Any]] | None = None,
+    weather: dict[str, Any] | None = None,
+    location: str | None = None,
+    occupation: str | None = None,
+    filter_tags: list[str] | None = None,
 ) -> None:
-    """Synchronize rec['why'] so it never hallucinates dropped items or false colors while preserving rich stylist narratives."""
+    """Synchronize rec['why'] so it never hallucinates dropped items or false colors while preserving rich stylist rationales."""
     is_mourning = _is_mourning_context(user_text)
     is_church = _is_church_context(user_text)
     is_wedding = any(w in user_text.lower() for w in (
@@ -1980,6 +2197,35 @@ def synchronize_outfit_why_narrative(
     if is_church and "וקז'ואל" in why:
         why = re.sub(r"וקז'ואל", "ומכובד", why)
 
+    # Attempt surgical in-place name substitution for matched-role swaps before dropping any sentences
+    removed_list = [r for r in (removed_items or []) if isinstance(r, dict)]
+    added_list = [a for a in (added_items or []) if isinstance(a, dict)]
+    if removed_list and added_list:
+        added_by_role: dict[str, list[dict[str, Any]]] = {}
+        for a in added_list:
+            added_by_role.setdefault(_extract_item_role(a), []).append(a)
+        remaining_added: list[dict[str, Any]] = []
+        swapped_added_ids: set[str] = set()
+        for rem in removed_list:
+            r_role = _extract_item_role(rem)
+            rem_name = str(rem.get("name") or rem.get("title") or "").strip()
+            candidates = added_by_role.get(r_role) or []
+            if rem_name and candidates and rem_name.lower() in why.lower():
+                rep = candidates.pop(0)
+                rep_name = _clean_garment_title_for_lang(
+                    str(rep.get("name") or rep.get("title") or "").strip(), base_lang
+                )
+                if rep_name:
+                    why = re.sub(re.escape(rem_name), rep_name, why, flags=re.IGNORECASE)
+                    rep_id = str(rep.get("closet_item_id") or rep.get("id") or "")
+                    if rep_id:
+                        swapped_added_ids.add(rep_id)
+        for a in added_list:
+            a_id = str(a.get("closet_item_id") or a.get("id") or "")
+            if a_id not in swapped_added_ids:
+                remaining_added.append(a)
+        added_list = remaining_added
+
     # Build rich corpus of authorized garments (names, titles, descriptions, categories, sub-categories)
     valid_names_corpus = " ".join(
         " ".join(
@@ -1990,8 +2236,6 @@ def synchronize_outfit_why_narrative(
         if isinstance(it, dict)
     )
 
-    # Detect genuine phantom garment mentions using whole-word regexes + synonym families
-    # (prevents false positives like "suit" in "suitable" or "tee" in "street" / "T-Shirt").
     why_lower = why.lower()
     matched_phantom_patterns: list[re.Pattern[str]] = []
     for pat_str, synonyms in _PHANTOM_GARMENT_SYNONYMS:
@@ -1999,116 +2243,102 @@ def synchronize_outfit_why_narrative(
         if pat.search(why_lower) and not any(syn in valid_names_corpus for syn in synonyms):
             matched_phantom_patterns.append(pat)
 
-    # Also detect explicit mentions of removed items (when caller supplies removed_items)
     removed_name_terms: list[str] = []
-    for rem in (removed_items or []):
-        if not isinstance(rem, dict):
-            continue
+    for rem in removed_list:
         rem_name = str(rem.get("name") or rem.get("title") or "").strip().lower()
-        if rem_name and len(rem_name) >= 3 and rem_name not in valid_names_corpus:
+        if rem_name and len(rem_name) >= 3 and rem_name not in valid_names_corpus and rem_name in why_lower:
             removed_name_terms.append(rem_name)
 
-    has_phantom_item = bool(matched_phantom_patterns) or any(t in why_lower for t in removed_name_terms)
+    has_phantom_item = bool(matched_phantom_patterns) or bool(removed_name_terms)
     has_including = bool(_INCLUDING_RE.search(why))
+    is_bare_template = bool(_BARE_LIST_PREFIX_RE.match(why))
     garments_str = _format_garment_list_natural(valid_items, lang=lang)
 
-    # Determine if caller reported pure additive hydration (items added, none removed)
-    is_pure_addition = bool(added_items) and not removed_items and not has_phantom_item
-
-    # Filter out added items already mentioned in `why`
+    # Filter out added items already mentioned by name or clear role purpose in `why`
     unmentioned_added = [
-        it for it in (added_items or [])
-        if isinstance(it, dict)
-        and str(it.get("name") or it.get("title") or "").strip()
+        it for it in added_list
+        if str(it.get("name") or it.get("title") or "").strip()
         and str(it.get("name") or it.get("title") or "").strip().lower() not in why_lower
     ]
 
-    # Case 1: Purely additive hydration (e.g., winter beanie or outer shell added) on an already valid narrative
-    if is_pure_addition and len(why) >= 30:
+    # Case 0: Empty or degenerate bare item-list template ("Curated outfit, including ...")
+    # Always synthesize a true multi-aspect explanation of WHY this outfit was curated.
+    if not why or is_bare_template:
+        built = _build_curated_rationale(
+            valid_items,
+            user_text,
+            lang=lang,
+            weather=weather,
+            location=location,
+            occupation=occupation,
+            filter_tags=filter_tags,
+            is_mourning=is_mourning,
+            is_church=is_church,
+            is_wedding=is_wedding,
+        )
+        rec["why"] = sanitize_stylist_text(built, lang=lang)
+        return
+
+    # Case 1: Purely additive hydration (or in-place role swap already synced) with zero remaining phantom mentions
+    if not has_phantom_item and (bool(added_items) or not replacements_made):
         if unmentioned_added:
-            add_sent = _format_added_pieces_sentence(unmentioned_added, lang=lang)
-            if add_sent:
+            add_sent = _format_added_pieces_sentence(unmentioned_added, lang=lang, weather=weather)
+            if add_sent and add_sent.lower() not in why_lower:
                 sep = " " if why.endswith((".", "!", "?", "。")) else ". "
                 why = f"{why}{sep}{add_sent}"
         rec["why"] = sanitize_stylist_text(why, lang=lang)
         return
 
-    # Case 2: Sentence contains an explicit "including / כולל" list clause AND needs sync
-    if has_including and (has_phantom_item or bool(removed_items) or bool(replacements_made)):
-        sentences = [s.strip() for s in re.split(r"(?<=[.!?。])\s+", why) if s.strip()]
-        rebuilt_sentences: list[str] = []
-        rewrote_list_sentence = False
-        for sent in sentences:
-            sent_lower = sent.lower()
-            if not rewrote_list_sentence and _INCLUDING_RE.search(sent):
-                prefix = _INCLUDING_RE.split(sent, maxsplit=1)[0].strip().rstrip(",.- ")
-                if not prefix or len(prefix) < 5:
-                    if is_mourning and base_lang == "he":
-                        prefix = "לבוש מכובד וצנוע לביקור שבעה"
-                    elif is_church and base_lang == "he":
-                        prefix = "לבוש מכובד והולם לכנסייה"
-                    elif is_wedding and base_lang == "he":
-                        prefix = "לבוש חגיגי ומכובד לחתונה"
-                    elif is_wedding:
-                        prefix = "Curated elegant wedding guest attire"
-                    elif base_lang == "he":
-                        prefix = "מראה מעוצב ומותאם אישית"
-                    else:
-                        prefix = "Curated designer outfit"
-                if base_lang == "he":
-                    rebuilt_sentences.append(f"{prefix}, הכולל {garments_str}.")
-                elif base_lang == "ar":
-                    rebuilt_sentences.append(f"{prefix}، بما في ذلك {garments_str}.")
-                elif base_lang == "zh":
-                    rebuilt_sentences.append(f"{prefix}，包括{garments_str}。")
-                else:
-                    rebuilt_sentences.append(f"{prefix}, including {garments_str}.")
-                rewrote_list_sentence = True
+    # Case 2: Chat/QA hallucinated item-list prompt (`<short occasion prefix> כולל <wrong item list>`) with phantom items
+    # Keep ONLY when `why` is explicitly an inventory list of wrong items so hallucinated garments are purged cleanly.
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?。])\s+", why) if s.strip()]
+    if has_including and has_phantom_item:
+        first_inc = next((s for s in sentences if _INCLUDING_RE.search(s)), "")
+        inc_prefix = _INCLUDING_RE.split(first_inc, maxsplit=1)[0].strip().rstrip(",.- ") if first_inc else ""
+        is_short_list_sentence = bool(first_inc) and len(sentences) == 1 and len(inc_prefix) < 95
+        if is_short_list_sentence and inc_prefix and not _BARE_LIST_PREFIX_RE.match(first_inc):
+            if base_lang == "he":
+                rebuilt = f"{inc_prefix}, הכולל {garments_str}."
+            elif base_lang == "ar":
+                rebuilt = f"{inc_prefix}، بما في ذلك {garments_str}."
+            elif base_lang == "zh":
+                rebuilt = f"{inc_prefix}，包括{garments_str}。"
             else:
-                # Keep other rich sentences unless they explicitly reference a phantom/removed garment
-                sent_has_stale = any(p.search(sent_lower) for p in matched_phantom_patterns) or any(
-                    t in sent_lower for t in removed_name_terms
-                )
-                if not sent_has_stale:
-                    rebuilt_sentences.append(sent)
-        rec["why"] = sanitize_stylist_text(" ".join(rebuilt_sentences), lang=lang)
-        return
-
-    # Case 3: Rich narrative without "including" — preserve valid styling/weather/harmony sentences
-    if has_phantom_item or replacements_made:
-        sentences = [s.strip() for s in re.split(r"(?<=[.!?。])\s+", why) if s.strip()]
-        kept_sentences = [
-            sent for sent in sentences
-            if not any(p.search(sent.lower()) for p in matched_phantom_patterns)
-            and not any(t in sent.lower() for t in removed_name_terms)
-        ]
-        # Avoid keeping a bare legacy template as if it were rich prose
-        kept_joined = " ".join(kept_sentences).strip()
-        is_bare_template = bool(re.match(r"^(?:Curated outfit including|מראה מותאם אישית הכולל)\b", kept_joined, flags=re.IGNORECASE))
-        if kept_joined and len(kept_joined) >= 35 and not is_bare_template:
-            if unmentioned_added:
-                add_sent = _format_added_pieces_sentence(unmentioned_added, lang=lang)
-                if add_sent:
-                    sep = " " if kept_joined.endswith((".", "!", "?", "。")) else ". "
-                    kept_joined = f"{kept_joined}{sep}{add_sent}"
-            rec["why"] = sanitize_stylist_text(kept_joined, lang=lang)
+                rebuilt = f"{inc_prefix}, including {garments_str}."
+            rec["why"] = sanitize_stylist_text(rebuilt, lang=lang)
             return
 
-        # Fallback when narrative is empty or every sentence referenced dropped/phantom garments
-        if is_mourning and base_lang == "he":
-            rec["why"] = sanitize_stylist_text(f"לבוש מכובד וצנוע לביקור שבעה, הכולל {garments_str}.", lang=lang)
-        elif is_church and base_lang == "he":
-            rec["why"] = sanitize_stylist_text(f"לבוש מכובד והולם לכנסייה, הכולל {garments_str}.", lang=lang)
-        elif is_wedding and base_lang == "he":
-            rec["why"] = sanitize_stylist_text(f"לבוש חגיגי ומכובד לחתונה, הכולל {garments_str}.", lang=lang)
-        elif is_wedding:
-            rec["why"] = sanitize_stylist_text(f"Curated elegant wedding attire including {garments_str}.", lang=lang)
-        elif base_lang == "he":
-            rec["why"] = sanitize_stylist_text(f"מראה מותאם אישית הכולל {garments_str}.", lang=lang)
-        else:
-            rec["why"] = sanitize_stylist_text(f"Curated outfit including {garments_str}.", lang=lang)
-    else:
-        rec["why"] = sanitize_stylist_text(why, lang=lang)
+    # Case 3: Rich narrative where a phantom/removed garment appeared in one sentence — preserve all clean reasoning sentences
+    kept_sentences = [
+        sent for sent in sentences
+        if not any(p.search(sent.lower()) for p in matched_phantom_patterns)
+        and not any(t in sent.lower() for t in removed_name_terms)
+        and not _BARE_LIST_PREFIX_RE.match(sent)
+    ]
+    kept_joined = " ".join(kept_sentences).strip()
+    if kept_joined and len(kept_joined) >= 35:
+        if unmentioned_added:
+            add_sent = _format_added_pieces_sentence(unmentioned_added, lang=lang, weather=weather)
+            if add_sent:
+                sep = " " if kept_joined.endswith((".", "!", "?", "。")) else ". "
+                kept_joined = f"{kept_joined}{sep}{add_sent}"
+        rec["why"] = sanitize_stylist_text(kept_joined, lang=lang)
+        return
+
+    # Final fallback: rebuild a genuine curated rationale explaining WHY this outfit works (never a bare item list)
+    built = _build_curated_rationale(
+        valid_items,
+        user_text,
+        lang=lang,
+        weather=weather,
+        location=location,
+        occupation=occupation,
+        filter_tags=filter_tags,
+        is_mourning=is_mourning,
+        is_church=is_church,
+        is_wedding=is_wedding,
+    )
+    rec["why"] = sanitize_stylist_text(built, lang=lang)
 
 
 TRADITIONAL_ETHNIC_KEYWORDS: dict[str, dict[str, Any]] = {
@@ -4370,6 +4600,8 @@ async def evaluate_and_authorize_outfit(
             replacements_made=replacements_made,
             user_text=user_text,
             lang=lang,
+            weather=effective_weather,
+            occupation=(user_profile or {}).get("occupation"),
         )
 
         reconcile_outfit_title_and_shopping(

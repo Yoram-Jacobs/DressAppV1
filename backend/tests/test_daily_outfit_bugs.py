@@ -366,10 +366,10 @@ def test_synchronize_why_narrative_preserves_rich_description_on_hydration_and_p
     assert "rugged earth tones" in rec["why"]
     assert "Multicolor Patterned Pom Pom Beanie" in rec["why"]
 
-    # 2. Partial swap (baseball cap replaced by beanie): only the stale cap sentence is dropped; rich rationale stays
+    # 2. Partial swap (baseball cap replaced by beanie): replaced in-place or stale sentence dropped; rich rationale stays
     rec_swap = {
         "why": (
-            "Built for brisk winter mornings, the dark brown long-sleeve tee layers cleanly under the navy hoodie. "
+            "Built for brisk winter mornings, including a dark brown long-sleeve tee layered cleanly under the navy hoodie. "
             "A Black Baseball Cap tops off the street vibe. "
             "Distressed jeans and sturdy leather boots keep the look practical all day."
         )
@@ -380,15 +380,37 @@ def test_synchronize_why_narrative_preserves_rich_description_on_hydration_and_p
         ["Replaced inappropriate/unwarm outerwear or top"],
         "casual work",
         lang="en",
-        removed_items=[{"closet_item_id": "cap1", "name": "Black Baseball Cap"}],
+        removed_items=[{"closet_item_id": "cap1", "role": "accessory", "name": "Black Baseball Cap"}],
         added_items=[valid_items[-1]],
+        weather={"temp_c": 12.0, "condition": "Rain", "description": "Light Rain"},
     )
     assert "Black Baseball Cap" not in rec_swap["why"]
-    assert "brisk winter mornings" in rec_swap["why"]
+    assert "Built for brisk winter mornings" in rec_swap["why"]
     assert "practical all day" in rec_swap["why"]
     assert "Multicolor Patterned Pom Pom Beanie" in rec_swap["why"]
 
-    # 3. End-to-end _ensure_complete_outfit hydrating a winter beanie preserves rich proposal `why`
+    # 3. Bare listing template ("Curated outfit, including ...") MUST be replaced by a genuine weather/style rationale
+    rec_bare = {
+        "why": "Curated outfit, including Dark Brown Long-Sleeve Graphic T-Shirt, Dark Navy Oversized Hoodie, and Multicolor Patterned Pom Pom Beanie."
+    }
+    synchronize_outfit_why_narrative(
+        rec_bare,
+        valid_items,
+        ["Replaced inappropriate/unwarm outerwear or top"],
+        "עבודה, Casual, קז׳ואל",
+        lang="en",
+        weather={"temp_c": 13.0, "morning_temp_c": 9.0, "condition": "Rain", "description": "Light Rain"},
+        location="Be'er-Sheva, Israel",
+        occupation="electrician",
+        filter_tags=["עבודה", "Casual"],
+    )
+    assert not rec_bare["why"].startswith("Curated outfit")
+    assert "including" not in rec_bare["why"].lower()
+    assert "13°C" in rec_bare["why"]
+    assert "rainy" in rec_bare["why"].lower() or "rain" in rec_bare["why"].lower()
+    assert "Be'er-Sheva" in rec_bare["why"]
+
+    # 4. End-to-end _ensure_complete_outfit hydrating a winter beanie preserves rich proposal `why`
     raw_closet = [
         {"id": "t1", "title": "Dark Brown Long-Sleeve Graphic T-Shirt", "category": "Top", "sub_category": "T-Shirt", "season": ["winter", "all"]},
         {"id": "o1", "title": "Dark Navy Oversized Hoodie", "category": "Outerwear", "sub_category": "Hoodie", "season": ["winter"]},
@@ -415,6 +437,130 @@ def test_synchronize_why_narrative_preserves_rich_description_on_hydration_and_p
         month=12,
     )
     assert any(it.get("closet_item_id") == "h1" for it in prop["items"])
-    assert not prop["why"].startswith("Curated outfit including")
+    assert not prop["why"].startswith("Curated outfit")
     assert "suitable for a chilly workday commute" in prop["why"]
     assert "Multicolor Patterned Pom Pom Beanie" in prop["why"]
+
+
+def test_rainy_day_prioritizes_explicit_raincoat_over_hoodies_and_generic_jackets():
+    """On a rainy day, explicit rainwear must survive closet quotas and beat unworn generic jackets."""
+    import asyncio
+    from unittest.mock import patch
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit, get_rotation_prioritized_closet
+    from app.services.thermal_comfort import is_explicit_rainwear, rainwear_priority_tier
+    from app.services.weather_service import _extract_tomorrow_forecast
+
+    raincoat = {
+        "id": "rain-1",
+        "title": "מעיל גשם שחור עם פסים זוהרים",
+        "category": "Outerwear",
+        "sub_category": "ז׳קטים",
+        "dress_code": "casual",
+        "tags": ["קז'ואל", "עבודה"],
+        "season": ["spring", "fall", "winter"],
+        "fit": "regular",
+        "wear_count": 8,
+        "last_worn_at": "2026-12-16",
+    }
+    tactical_jacket = {
+        "id": "tac-1",
+        "title": "ARCHON.TX Winter Thermal Tactical Jacket",
+        "category": "Outerwear",
+        "sub_category": "Jacket",
+        "dress_code": "casual",
+        "tags": ["gray", "outerwear"],
+        "season": ["fall", "winter"],
+        "fit": "regular",
+        "wear_count": 0,
+    }
+    hoodies = [
+        {
+            "id": f"hoodie-{i}",
+            "title": f"Casual Work Hoodie {i}",
+            "category": "Outerwear",
+            "sub_category": "Hoodie",
+            "dress_code": "casual",
+            "tags": ["קז'ואל", "עבודה"],
+            "season": ["winter"],
+            "wear_count": 0,
+        }
+        for i in range(14)
+    ]
+    base_items = [
+        {"id": "top-1", "title": "Charcoal Long-Sleeve Tee", "category": "Top", "sub_category": "T-Shirt", "dress_code": "casual", "tags": ["עבודה"], "season": ["winter"]},
+        {"id": "bot-1", "title": "Black Cargo Pants", "category": "Bottom", "sub_category": "Pants", "dress_code": "casual", "tags": ["עבודה"], "season": ["winter"]},
+        {"id": "sh-1", "title": "Leather Work Boots", "category": "Footwear", "sub_category": "Boots", "dress_code": "casual", "tags": ["עבודה"], "season": ["winter"]},
+    ]
+    all_closet = [*base_items, tactical_jacket, raincoat, *hoodies]
+
+    assert is_explicit_rainwear(raincoat) is True
+    assert is_explicit_rainwear(tactical_jacket) is False
+    assert rainwear_priority_tier(raincoat) < rainwear_priority_tier(tactical_jacket)
+
+    # 1. Explicit raincoat survives get_rotation_prioritized_closet(limit=50) despite 14 unworn hoodies and yesterday's wear
+    class _FakeCursor:
+        def __init__(self, docs):
+            self._docs = docs
+        def __aiter__(self):
+            self._idx = 0
+            return self
+        async def __anext__(self):
+            if self._idx >= len(self._docs):
+                raise StopAsyncIteration
+            d = self._docs[self._idx]
+            self._idx += 1
+            return dict(d)
+
+    class _FakeDB:
+        def __init__(self, docs):
+            self.closet_items = type("Col", (), {"find": lambda _self, *_a, **_kw: _FakeCursor(docs)})()
+
+    with patch("app.services.stylist_scheduler_brain.get_db", return_value=_FakeDB(all_closet)):
+        prioritized = asyncio.run(get_rotation_prioritized_closet(
+            "u1",
+            limit=50,
+            style_dress_for="עבודה, קז'ואל",
+            weather={"temp_c": 12.5, "condition": "Rain", "description": "Light Rain"},
+            filter_tags=["עבודה", "קז'ואל"],
+            is_tags_filter=True,
+            recent_item_weights={"rain-1": 1},
+            target_date="2026-12-17",
+        ))
+    prioritized_ids = {it["id"] for it in prioritized}
+    assert "rain-1" in prioritized_ids
+
+    # 2. _ensure_complete_outfit picks the explicit raincoat (rain-1) over unworn generic jacket (tac-1)
+    prop = {
+        "title": "Rainy Workday Layer",
+        "why": "Built for chilly rainy commutes and hands-on fieldwork while keeping uniform casual dress code.",
+        "items": [
+            {"closet_item_id": "top-1", "role": "top", "name": "Charcoal Long-Sleeve Tee"},
+            {"closet_item_id": "hoodie-0", "role": "outerwear", "name": "Casual Work Hoodie 0"},
+            {"closet_item_id": "bot-1", "role": "bottom", "name": "Black Cargo Pants"},
+            {"closet_item_id": "sh-1", "role": "shoes", "name": "Leather Work Boots"},
+        ],
+    }
+    _ensure_complete_outfit(
+        prop,
+        [*base_items, hoodies[0], tactical_jacket, raincoat],
+        weather={"temp_c": 12.5, "condition": "Rain", "description": "Light Rain"},
+        style_dress_for="עבודה, קז'ואל",
+        user_description="לא לשלב פריטים בעלי קוד לבוש שונה.",
+        lang="en",
+        month=12,
+    )
+    ow_ids = [it.get("closet_item_id") for it in prop["items"] if it.get("role") == "outerwear"]
+    assert "rain-1" in ow_ids
+    assert "tac-1" not in ow_ids
+
+    # 3. _extract_tomorrow_forecast surfaces rain even when midday 13:00 is Scattered Clouds
+    from datetime import datetime, timedelta, timezone as _tz
+    tom_date = (datetime.now(_tz.utc) + timedelta(days=1)).strftime("%Y-%m-%d")
+    fc_entries = [
+        {"dt_txt": f"{tom_date} 09:00:00", "main": {"temp": 10.5}, "weather": [{"main": "Rain", "description": "light rain", "icon": "10d"}], "pop": 0.65},
+        {"dt_txt": f"{tom_date} 12:00:00", "main": {"temp": 14.0}, "weather": [{"main": "Clouds", "description": "scattered clouds", "icon": "03d"}], "pop": 0.1},
+    ]
+    tom = _extract_tomorrow_forecast(fc_entries, tz_offset_sec=0)
+    assert tom is not None
+    assert tom["condition"] == "Rain"
+    assert tom["has_rain"] is True

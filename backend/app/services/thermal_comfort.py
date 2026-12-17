@@ -127,55 +127,65 @@ _SHORT_TEE_KEYWORDS = (
     "أكمام قصيرة", "كم قصير",
 )
 
-_RAIN_SHELL_KEYWORDS = (
+_EXPLICIT_RAINWEAR_KEYWORDS = (
     # en
-    "raincoat", "rain jacket", "rainproof", "rain shell",
-    "waterproof", "water-resistant", "water resistant",
-    "trench", "windbreaker", "anorak", "parka", "shell",
-    "softshell", "hardshell", "gore-tex", "goretex",
-    "coat", "jacket", "puffer",
+    "raincoat", "rain coat", "rain jacket", "rainproof", "rain shell",
+    "waterproof", "water-resistant", "water resistant", "storm shell",
+    "gore-tex", "goretex", "hardshell", "hard shell",
     # he
-    "מעיל גשם", "מעיל רוח", "עמיד למים", "עמיד בגשם", "דוחה מים",
-    "מעיל", "ז'קט", "ג'קט", "פארקה", "טרנץ'",
+    "מעיל גשם", "עמיד למים", "עמיד בגשם", "דוחה מים",
     # ar
     "معطف مطر", "معطف واق من المطر", "جاكيت مطر", "سترة مطر",
-    "مقاوم للماء", "ضد الماء", "واقي من المطر", "سترة واقية من الرياح",
-    "معطف", "جاكيت", "سترة", "باركا", "ترنش",
+    "مقاوم للماء", "ضد الماء", "واقي من المطر",
     # es
-    "impermeable", "chubasquero", "gabardina", "cortavientos", "rompevientos",
-    "chaqueta de lluvia", "chaqueta impermeable", "abrigo", "chaqueta",
-    "cazadora", "plumífero",
+    "impermeable", "chubasquero", "chaqueta de lluvia", "chaqueta impermeable",
     # fr
-    "imperméable", "k-way", "coupe-vent", "ciré", "manteau", "veste",
-    "blouson", "doudoune", "déperlant", "résistant à l'eau",
+    "imperméable", "k-way", "ciré", "déperlant", "résistant à l'eau",
     # de
-    "regenjacke", "regenmantel", "wasserdicht", "wasserabweisend", "windjacke",
-    "übergangsjacke", "mantel", "jacke", "daunenjacke", "steppjacke",
-    "funktionsjacke", "softshelljacke", "hardshelljacke",
+    "regenjacke", "regenmantel", "wasserdicht", "wasserabweisend", "hardshelljacke",
     # it
-    "impermeabile", "antipioggia", "antivento", "giacca a vento",
-    "giacca antipioggia", "idrorepellente", "cappotto", "giacca", "giubbotto",
-    "piumino",
+    "impermeabile", "antipioggia", "giacca antipioggia", "idrorepellente",
     # pt
-    "impermeável", "impermeavel", "capa de chuva", "jaqueta impermeável",
-    "corta-vento", "casaco", "jaqueta", "sobretudo", "anoraque",
-    "resistente à água",
+    "impermeável", "impermeavel", "capa de chuva", "jaqueta impermeável", "resistente à água",
     # nl
-    "regenjas", "regenjack", "winterjas", "tussenjas", "zomerjas", "overjas",
-    "windjack", "waterdicht", "waterafstotend", "trenchcoat", "softshelljas",
-    "hardshelljas", "donsjas", "spijkerjas",
+    "regenjas", "regenjack", "waterdicht", "waterafstotend", "hardshelljas",
     # ru
-    "дождевик", "ветровка", "плащ", "водонепроницаем", "влагозащит",
-    "непромокаем", "куртка", "пальто", "пуховик", "парка", "анорак", "софтшелл",
+    "дождевик", "водонепроницаем", "влагозащит", "непромокаем",
     # zh
-    "雨衣", "冲锋衣", "防水", "防风", "防雨", "风衣", "外套", "夹克", "大衣",
-    "羽绒服", "派克大衣", "软壳", "硬壳",
+    "雨衣", "冲锋衣", "防水", "防雨", "硬壳",
     # ja
-    "レインコート", "レインジャケット", "カッパ", "防水", "撥水", "防風",
-    "ウインドブレーカー", "ウィンドブレーカー", "シェルジャケット", "トレンチコート",
-    "コート", "ジャケット", "ダウンジャケット", "アノラック",
+    "レインコート", "レインジャケット", "カッパ", "防水", "撥水",
     # hi
-    "रेनकोट", "बरसाती", "वॉटरप्रूफ", "वाटरप्रूफ", "जलरोधक", "विंडब्रेकर",
+    "रेनकोट", "बरसाती", "वॉटरप्रूफ", "वाटरप्रूफ", "जलरोधक",
+)
+
+_TECHNICAL_WEATHER_SHELL_KEYWORDS = (
+    "trench", "windbreaker", "windcoat", "anorak", "parka", "softshell", "soft shell", "shell",
+    "מעיל רוח", "פארקה", "טרנץ'",
+    "سترة واقية من الرياح", "باركا", "ترنش",
+    "gabardina", "cortavientos", "rompevientos",
+    "coupe-vent", "windjacke", "funktionsjacke", "softshelljacke",
+    "antivento", "giacca a vento", "corta-vento", "anoraque",
+    "windjack", "trenchcoat", "softshelljas",
+    "ветровка", "плащ", "парка", "анорак", "софтшелл",
+    "风衣", "派克大衣", "软壳",
+    "ウインドブレーカー", "ウィンドブレーカー", "シェルジャケット", "トレンチコート", "アノラック",
+    "विंडब्रेकर",
+)
+
+_RAIN_SHELL_KEYWORDS = _EXPLICIT_RAINWEAR_KEYWORDS + _TECHNICAL_WEATHER_SHELL_KEYWORDS + (
+    "coat", "jacket", "puffer",
+    "מעיל", "ז'קט", "ג'קט",
+    "معطف", "جاكيت", "سترة",
+    "abrigo", "chaqueta", "cazadora",
+    "manteau", "veste", "blouson", "doudoune",
+    "übergangsjacke", "mantel", "jacke", "daunenjacke", "steppjacke",
+    "cappotto", "giacca", "giubbotto", "piumino",
+    "casaco", "jaqueta", "sobretudo",
+    "winterjas", "tussenjas", "zomerjas", "overjas", "donsjas", "spijkerjas",
+    "куртка", "пальто", "пуховик",
+    "外套", "夹克", "大衣", "羽绒服",
+    "コート", "ジャケット", "ダウンジャケット",
     "कोट", "जैकेट", "पफर", "ओवरकोट",
 )
 
@@ -517,6 +527,8 @@ def is_rainy_weather(weather: dict[str, Any] | None) -> bool:
     """Return True if weather summary/condition indicates rain, drizzle, storm, or wet conditions."""
     if not weather or not isinstance(weather, dict):
         return False
+    if weather.get("has_rain"):
+        return True
     blob = " ".join([
         str(weather.get("condition") or ""),
         str(weather.get("description") or ""),
@@ -749,6 +761,29 @@ def is_suit_waistcoat(
 def is_protective_sleeved_outerwear(item: dict[str, Any]) -> bool:
     """Return True if outerwear has full sleeves/shell coverage (excludes sleeveless vests/waistcoats)."""
     return not is_vest_or_waistcoat(item)
+
+
+def is_explicit_rainwear(item: dict[str, Any]) -> bool:
+    """Return True for dedicated raincoats, rain jackets, waterproof/water-resistant shells."""
+    if is_vest_or_waistcoat(item):
+        return False
+    # Do not mistake a mid-layer hoodie that happens to contain a word like jacket unless rain-specific terms appear
+    text = _garment_blob(item)
+    return any(kw in text for kw in _EXPLICIT_RAINWEAR_KEYWORDS)
+
+
+def rainwear_priority_tier(item: dict[str, Any]) -> int:
+    """Rank outerwear rain suitability: 0=explicit raincoat/waterproof, 1=wind/trench/parka/shell, 2=generic jacket/coat, 3=other."""
+    if is_vest_or_waistcoat(item) or is_sweat_or_knit_layer(item):
+        return 3
+    if is_explicit_rainwear(item):
+        return 0
+    text = _garment_blob(item)
+    if any(kw in text for kw in _TECHNICAL_WEATHER_SHELL_KEYWORDS):
+        return 1
+    if is_rain_appropriate_outerwear(item):
+        return 2
+    return 3
 
 
 def is_rain_appropriate_outerwear(item: dict[str, Any]) -> bool:
@@ -1186,8 +1221,8 @@ def pick_complementary_layer(
                 shells = light
         shells.sort(
             key=lambda c: (
+                rainwear_priority_tier(c) if is_rain else 0,
                 1 if _is_slim_outer_fit(c) else 0,
-                0 if (is_rain and is_rain_appropriate_outerwear(c)) else 1,
                 0 if (assessment.band == "cold_full" and (is_heavy_coat_garment(c) or _is_winter_season_item(c))) else 1,
                 max(0, int(c.get("wear_count") or 0)),
             )
@@ -1215,16 +1250,21 @@ def augment_tagged_outerwear_for_weather(
         for i in tagged
         if is_weather_shell_outerwear(i)
     }
+    tagged_rain_dcs = {
+        str(i.get("dress_code") or "").strip().lower().replace("-", "_")
+        for i in tagged
+        if is_explicit_rainwear(i)
+    }
     ids = {i.get("id") for i in tagged}
-    extra_shells = [
-        i for i in all_outerwear
-        if i.get("id") not in ids
-        and is_weather_shell_outerwear(i)
-        and (
-            not tagged_shell_dcs
-            or str(i.get("dress_code") or "").strip().lower().replace("-", "_") not in tagged_shell_dcs
-        )
-    ]
+    extra_shells = []
+    for i in all_outerwear:
+        if i.get("id") in ids:
+            continue
+        dc = str(i.get("dress_code") or "").strip().lower().replace("-", "_")
+        if is_rain and is_explicit_rainwear(i) and (not tagged_rain_dcs or dc not in tagged_rain_dcs):
+            extra_shells.append(i)
+        elif is_weather_shell_outerwear(i) and (not tagged_shell_dcs or dc not in tagged_shell_dcs):
+            extra_shells.append(i)
     return [*tagged, *extra_shells] if extra_shells else tagged
 
 

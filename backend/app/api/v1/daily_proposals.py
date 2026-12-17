@@ -484,6 +484,7 @@ async def _generate_and_save_daily_proposal(
             augment_accessories_for_weather,
             augment_tagged_outerwear_for_weather,
             augment_tagged_tops_for_layering,
+            is_explicit_rainwear,
             is_heavy_coat_garment,
             is_midlayer_outerwear,
             is_non_warm_headwear,
@@ -497,6 +498,7 @@ async def _generate_and_save_daily_proposal(
             is_winter_eligible_headwear,
             needs_warm_headwear,
             pick_complementary_layer,
+            rainwear_priority_tier,
             requires_thermal_layering,
             score_item_thermal_preference,
         )
@@ -633,6 +635,13 @@ async def _generate_and_save_daily_proposal(
         outerwear.sort(key=_fallback_sort_key)
         accessories.sort(key=_fallback_sort_key)
 
+        if is_rain and outerwear:
+            outerwear.sort(key=lambda c: (rainwear_priority_tier(c), _fallback_sort_key(c)))
+            # Reserve top explicit raincoats at front of ow_pool so fallback beam search always sees them
+            explicit_rains = [o for o in outerwear if is_explicit_rainwear(o)]
+        else:
+            explicit_rains = []
+
         # Combinatorial Aesthetic Beam Search over top rotation-sorted candidates
         # Guarantees zero critical/high aesthetic/weather/location/event violations whenever any clean combo exists.
         ow_pool = list(outerwear)
@@ -647,11 +656,14 @@ async def _generate_and_save_daily_proposal(
                 ow_pool = light_ow + heavy_ow
             elif light_ow or (not is_rain and not chilly_morning_coat_ok):
                 ow_pool = light_ow
+        if explicit_rains:
+            exp_ids = {o.get("id") for o in explicit_rains}
+            ow_pool = [*explicit_rains, *[o for o in ow_pool if o.get("id") not in exp_ids]]
 
         top_cands = tops[:8]
         bot_cands = bottoms[:8]
         shoe_cands = shoes[:6] if shoes else [None]
-        ow_cands: list[dict | None] = ow_pool[:5] if needs_layering and ow_pool else ([None] + ow_pool[:4])
+        ow_cands: list[dict | None] = ow_pool[:6] if needs_layering and ow_pool else ([None] + ow_pool[:4])
         dress_cands = dresses[:5]
 
         candidate_combos: list[list[dict]] = []
@@ -1007,6 +1019,24 @@ async def _generate_and_save_daily_proposal(
     _ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "accessory": 5}
     selected_items.sort(key=lambda it: _ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
     proposal_harmony = int(proposal_eval.get("harmony_score", 85))
+    if not ai_generated or not proposal_desc or proposal_desc.startswith(("Curated outfit", "מראה מותאם אישית הכולל")):
+        try:
+            from app.services.stylist_qa_engine import _build_curated_rationale
+
+            sched_ctx = user.get("scheduler_settings") or {}
+            built_desc = _build_curated_rationale(
+                selected_items,
+                effective_occasion or "",
+                lang=user_lang,
+                weather=target_weather,
+                location=location_str,
+                occupation=user.get("occupation") if sched_ctx.get("respect_occupation", True) else None,
+                filter_tags=filter_tags if is_tags_mode else None,
+            )
+            if built_desc:
+                proposal_desc = built_desc
+        except Exception as desc_exc:  # noqa: BLE001
+            logger.debug("Fallback curated rationale build skipped: %s", desc_exc)
     if proposal_eval.get("wardrobe_gap_note"):
         proposal_desc = f"{proposal_desc} {proposal_eval['wardrobe_gap_note']}".strip()
 
