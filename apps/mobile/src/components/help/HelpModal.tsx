@@ -16,7 +16,7 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { useHelpStore } from '@mobile/lib/stores/helpStore';
-import { HELP_TOPICS } from '@mobile/lib/helpTopics';
+import { HELP_TOPICS, HELP_TOPIC_GROUPS } from '@mobile/lib/helpTopics';
 import { SimpleMarkdownView } from './SimpleMarkdownView';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -777,29 +777,47 @@ export function HelpModal() {
           {topicDropdownOpen && (
             <View style={[styles.dropdownMenu, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <ScrollView style={styles.dropdownScroll} showsVerticalScrollIndicator={true}>
-                {HELP_TOPICS.map((item) => {
-                  const isSelected = item.id === currentTopic.id;
+                {HELP_TOPIC_GROUPS.map((group, groupIdx) => {
+                  const groupTopics = HELP_TOPICS.filter((item) => item.group === group.id);
+                  if (groupTopics.length === 0) return null;
                   return (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[
-                        styles.dropdownItem,
-                        isSelected && { backgroundColor: colors.secondary },
-                        { flexDirection: rowDir },
-                      ]}
-                      onPress={() => handleTopicSelect(item.id)}
-                    >
-                      {renderTopicIcon(item.iconName, 16, isSelected ? colors.primary : colors.mutedFg)}
-                      <Text
+                    <View key={group.id}>
+                      <View
                         style={[
-                          styles.dropdownItemText,
-                          { color: isSelected ? colors.primary : colors.foreground, textAlign },
-                          isSelected && { fontFamily: fonts.bodyBold },
+                          styles.dropdownGroupHeader,
+                          groupIdx > 0 && [styles.dropdownGroupHeaderDivider, { borderTopColor: colors.border }],
                         ]}
                       >
-                        {t(item.labelKey, { defaultValue: item.defaultLabel })}
-                      </Text>
-                    </TouchableOpacity>
+                        <Text style={[styles.dropdownGroupHeaderText, { color: colors.mutedFg, textAlign }]}>
+                          {t(group.labelKey, { defaultValue: group.defaultLabel })}
+                        </Text>
+                      </View>
+                      {groupTopics.map((item) => {
+                        const isSelected = item.id === currentTopic.id;
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            style={[
+                              styles.dropdownItem,
+                              isSelected && { backgroundColor: colors.secondary },
+                              { flexDirection: rowDir },
+                            ]}
+                            onPress={() => handleTopicSelect(item.id)}
+                          >
+                            {renderTopicIcon(item.iconName, 16, isSelected ? colors.primary : colors.mutedFg)}
+                            <Text
+                              style={[
+                                styles.dropdownItemText,
+                                { color: isSelected ? colors.primary : colors.foreground, textAlign },
+                                isSelected && { fontFamily: fonts.bodyBold },
+                              ]}
+                            >
+                              {t(item.labelKey, { defaultValue: item.defaultLabel })}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   );
                 })}
               </ScrollView>
@@ -873,8 +891,11 @@ const styles = StyleSheet.create({
   topicDropdownText: { fontFamily: fonts.bodyBold, fontSize: fontSizes.sm, flex: 1 },
   dropdownIcons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   closeBtn: { padding: spacing.xs },
-  dropdownMenu: { position: 'absolute', top: 56, left: spacing.md, right: spacing.md, maxHeight: 280, borderRadius: radii.xl, borderWidth: 1, zIndex: 999, ...shadows.md },
+  dropdownMenu: { position: 'absolute', top: 56, left: spacing.md, right: spacing.md, maxHeight: 340, borderRadius: radii.xl, borderWidth: 1, zIndex: 999, ...shadows.md },
   dropdownScroll: { padding: spacing.xs },
+  dropdownGroupHeader: { paddingHorizontal: spacing.md, paddingTop: spacing.xs + 2, paddingBottom: spacing.xs },
+  dropdownGroupHeaderDivider: { marginTop: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  dropdownGroupHeaderText: { fontFamily: fonts.bodyBold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6 },
   dropdownItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 1, borderRadius: radii.lg },
   dropdownItemText: { fontFamily: fonts.body, fontSize: fontSizes.sm },
   scrollBody: { flex: 1 },

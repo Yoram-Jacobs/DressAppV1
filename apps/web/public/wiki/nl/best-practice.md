@@ -46,6 +46,14 @@ Vijf beperkingen om rekening mee te houden bij kledingkastfoto's met meerdere it
 4. **Houd de camera stil**:
    Houd je telefoon evenwijdig aan het kledingstuk en beweeg niet bij het maken van de foto. Scherpe foto's maken het makkelijker om stoffen zoals linnen vs. katoen of wol vs. breisel te herkennen.
 
+### Foto's vanuit meerdere hoeken voor hogere 3D- & stylingnauwkeurigheid
+
+Wanneer de achterkant van een kledingstuk andere details heeft dan de voorkant — of wanneer je een nauwkeurigere 3D-weergave wilt — upload dan extra foto's van hetzelfde stuk vanaf de achterkant en zijkanten. Zodra de foto's in **Jouw kledingkast** verschijnen, sleep je de achter- en zijfoto's op de voorfoto om ze te groeperen. Je Stylist gebruikt elke hoek om een realistischer 3D-kledingstuk te maken en je outfits nauwkeuriger af te stemmen.
+
+### Bonafbeeldingen met lage resolutie vervangen
+
+DressApp ondersteunt het uploaden van aankoopbonnen met productafbeeldingen. Omdat miniatuurafbeeldingen op bonnen meestal een zeer lage resolutie hebben en stof-, patroon- of kleurdetails kunnen verliezen, raden we aan de bonafbeelding te vervangen door een echte foto van het kledingstuk zodra je het in handen hebt.
+
 ## 3. Kastinrichting: 5-daagse startplannen
 
 Je hele kast in één keer toevoegen kan als een karwei voelen. Door het op te splitsen in **5 dagen van 10 items** bouw je in **5 dagen een basisgarderobe van 50 items** op met je gratis dagelijkse credits.
@@ -81,7 +89,23 @@ Wanneer je Stylist een outfit of paklijst samenstelt, leest hij de opgeslagen ta
 4. **Dresscode / stijl** (Alledaags, Slim-casual, Zakelijk, Formeel, Sportief, Feestelijk/Traditioneel): Houdt sportkleding of strandshorts buiten formele of kantoorsuggesties.
 5. **Seizoen & patroon** (Lente, Zomer, Herfst, Winter; Effen, Gestreept, Geruit, Bloemen): Voorkomt botsende patronen en houdt dikke winterjassen buiten zomeroutfits.
 
-## 5. Stylist-tips: Zo vraag je om betere outfits
+## 5. Sets, seizoenen, labels & dagelijkse outfits organiseren
+
+Zodra je kleding in **Jouw kledingkast** staat, helpen een paar snelle gewoonten je Stylist om scherpere alledaagse looks samen te stellen:
+
+1. **Een bijpassende set maken**:
+   Om bij elkaar passende stukken samen te laten stylen — zoals een driedelig pak — upload je eerst foto's van alle drie de stukken. Zodra ze in **Jouw kledingkast** verschijnen, sleep je de bijbehorende stukken (bijvoorbeeld het gilet en de pantalon) op het hoofdstuk (de foto van het colbert) om ze als set te koppelen.
+
+2. **De juiste seizoenen selecteren**:
+   Je Stylist stelt outfits samen op basis van het lokale weer en je agenda-afspraken. Als je een kledingstuk het hele jaar door of alleen in bepaalde seizoenen wilt dragen, open je de itemgegevens en zorg je dat elk gewenst seizoen is geselecteerd.
+
+3. **Bulklabels gebruiken voor dagelijkse suggesties**:
+   Je kunt meerdere items tegelijk selecteren en ze allemaal hetzelfde label geven. Voor kleding die je meestal naar je werk draagt, selecteer je deze bijvoorbeeld in **Jouw kledingkast**, tik je op het **Label**-pictogram, typ je "Werk" en bevestig je. Daarna kun je die labels gebruiken in je instellingen voor **Dagelijkse outfitsuggesties**.
+
+4. **Je dagelijkse outfitsuggestie aanpassen**:
+   Vind je het grootste deel van je dagelijkse outfitsuggestie mooi, maar wil je één of meer items wijzigen? Tik op **Items vervangen**, selecteer de stukken die je wilt veranderen terwijl je de rest behoudt, en veeg door de carrousel om ze te wisselen voor andere opties uit je kast.
+
+## 6. Stylist-tips: Zo vraag je om betere outfits
 
 Elk bericht aan de Stylist op het Gratis-abonnement gebruikt **1 dagelijkse credit**. Door vooraf wat context te geven, krijg je in één keer een beter antwoord.
 

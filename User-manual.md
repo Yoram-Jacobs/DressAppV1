@@ -539,6 +539,7 @@ Build, layer, filter, auto-generate, and review complete outfits using interacti
    - **Outerwear Layering (Dual Canvas)**: When an outfit includes outerwear over a top, **With Outerwear** and **Without Outerwear** canvases render side by side automatically. Tap any garment directly on the avatar to jump to its details page.
    - **Pieces & Metrics Tabs**: Inspect `HarmonyBadge` and toggle between **Pieces** and **Metrics** to view progress bars across 6 compatibility criteria: *Color Harmony*, *Pattern Compatibility*, *Body Fitting*, *Weather Match*, *Event Match*, and *Location Match*.
 7. **Save, Rename, Share & Launch 3D**: Tap **Save Outfit** to store the look, click the Pencil icon to edit its name or description, tap **Share** to send it, or tap **3D Try-On** to preview it in 3D.
+8. **Focused Daily Look Piece Swapping (`editPiecesInPlanner` / `swapTargets`)**: On today's or tomorrow's **Daily Look** (`Daily Suggestion`) card or detail view in **AI Stylist**, tap **Edit Pieces**, tap checkboxes on one or more pieces (`Tap one or more pieces to swap:`), and tap **Swap Selected** (or **Cancel**). `DressMeShuffler` opens in focused daily-suggestion edit mode, showing only the carousels matching `swapTargets` while keeping every unselected garment from the suggestion intact. Swipe the focused carousel(s) to pick replacement pieces, or tap **Show all layers** to show every row (and **Focus selected** to return to the selected carousels). Tap **Update Daily Look** (or **Update Daily Look Anyway** if a warmth or layering notice appears) to save the updated daily suggestion in place (`Daily suggestion updated!`). Manual piece swapping uses 0 extra credits (only generating a brand-new daily suggestion uses 1 credit on Free).
 
 ---
 
@@ -583,7 +584,7 @@ Set daily styling alerts to receive outfit recommendations automatically.
 2. Toggle notifications, set a daily notification time, weekday frequency, and styling focus theme.
 3. Every morning, the background cron task (`APScheduler`) checks weather forecasts and sends a push notification.
 4. Tap the notification on your device (or view the web app's Notification Center) to open a proposal dialog displaying 3 styled suggestions.
-5. Save a suggestion directly to your **Wardrobe Diary**.
+5. Save a suggestion directly to your **Wardrobe Diary**, or tap **Edit Pieces** on a **Daily Look** to swap individual pieces in **Outfit Planner** for 0 extra credits.
 
 ---
 
@@ -816,7 +817,7 @@ Integration with PayPal Subscriptions and Atzmai APIs for subscription managemen
 
 - **Ingestion**: Items immediately populate the closet grid (~16ms) across single, multi-garment, and mass-cluster photos. Background cutouts render clean, transparent PNG results.
 - **DPP Verified Badge**: Scanning valid passports displays the green information card with sustainability details.
-- **Outfit Planner**: Separates vs. Full-Body toggles lock conflicting slots cleanly, **Auto** spins carousels with AI rationale, and dual **With / Without Outerwear** avatar canvases render alongside `HarmonyBadge` and 6 percentage metrics.
+- **Outfit Planner**: Separates vs. Full-Body toggles lock conflicting slots cleanly, **Auto** spins carousels with AI rationale, dual **With / Without Outerwear** avatar canvases render alongside `HarmonyBadge` and 6 percentage metrics, and **Daily Look** piece swaps save in place (`Daily suggestion updated!`).
 - **3D Try-On & 3D View**: Standalone **3D View** opens directly on the garment without waiting for the avatar GLB, while **3D Try-On** renders 9-layer garments on morphed 3D avatars with smooth 360° orbit, working **Hood/Collar/Bandana/Layer** controls, and multi-POV Item Group textures.
 - **Voice Response**: Virtual Stylist text outputs play spoken audio automatically with a visible waveform indicator.
 - **Subscriptions**: Activating a Manager or Professional plan immediately removes the closet limit warning and enables fast Cloud AI routing.
@@ -857,6 +858,7 @@ Integration with PayPal Subscriptions and Atzmai APIs for subscription managemen
 - **WebGL Requirement for 3D Studio**: Both Web (`DressingRoom3D`) and Mobile (`/embed/3d-tryon` WebView) 3D previews require WebGL-capable hardware/browsers; older devices without WebGL support should use the 2D Outfit Planner preview.
 - **Single-Photo 3D Back Textures**: Unless paired with front/back/side photos via **Item Groups**, single-photo garments automatically synthesize clean back fabric textures from the front photo rather than showing photographed back prints.
 - **Mobile 3D Entry Point & Standalone Route**: On Mobile, **3D Try-On** opens from `OutfitPlannerView` (standalone **3D View** on `ItemDetail` is currently Web-only); the legacy `/dressing-room` route remains separate from the primary `DressingRoom3D` studio.
+- **Daily Look Credits**: Generating a brand-new daily suggestion uses 1 credit on the Free plan, while swapping individual pieces manually with **Edit Pieces** uses 0 extra credits.
 - **Offline Client Modulations**: Mobile offline Piper ONNX speech synthesis uses fewer voice profiles than the server-side Gemini audio modal.
 - **Image Size Constraints**: Avatar and profile uploads are compressed locally in the browser to 82% quality to fit within the 16MB MongoDB document boundary.
 - **Receipt Parsing Scope**: Highly blurred, distorted, or handwritten receipts may fail data extraction.

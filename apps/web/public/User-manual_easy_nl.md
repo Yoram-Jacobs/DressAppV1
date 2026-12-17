@@ -70,6 +70,7 @@ Open het tabblad **Outfitplanner** binnen **AI Stylist** op het web, of open **O
 4. Bekijk eventuele waarschuwingen voor warmte of laagjes onder **Aandacht nodig** en tik op een voorgestelde vervangingschip om direct te wisselen, of tik op **Toch opslaan**.
 5. Scrol naar het 2D-avatarvoorbeeld; zodra bovenkleding over een bovenstuk zit, verschijnen automatisch naast elkaar de weergaven **Met bovenkleding** en **Zonder bovenkleding**. Tik op een kledingstuk op de avatar om de details te openen.
 6. Open **Statistieken** om matchpercentages te zien voor Kleurharmonie, Patrooncompatibiliteit, Lichaamspasvorm, Weermatch, Evenementmatch en Locatiematch. Tik op **Outfit opslaan**, geef de outfit een naam of voeg notities toe met het potloodpictogram, tik op **Delen** of tik op **3D passen** om het resultaat in 3D te bekijken.
+7. Om specifieke items te vervangen in de **Dagelijkse look** van vandaag of morgen, open je de kaart of detailweergave in **Stylist**, tik je op **Items bewerken**, vink je de items aan die je wilt wisselen en tik je op **Geselecteerde wisselen** (of **Annuleren**). **Outfitplanner** opent en toont alleen de categorierijen voor de items die je koos, terwijl elk ander item uit de **Dagelijkse look** intact blijft. Veeg om vervangingen uit je kast te kiezen, of tik op **Alle lagen tonen** om ook andere rijen aan te passen (en op **Alleen selectie** om ze weer te verbergen). Tik op **Dagelijkse look bijwerken** (of op **Toch bijwerken** als er een warmte- of laagjeswaarschuwing verschijnt) om de bijgewerkte look ter plekke op te slaan. Handmatig items wisselen kost 0 extra credits.
 
 ### Stap 6: 3D-paskamer en 3D-weergave
 
@@ -102,7 +103,7 @@ Open het tabblad **Outfitplanner** binnen **AI Stylist** op het web, of open **O
 2. Zet dagelijkse herinneringen aan, kies op welke dagen van de week je ze wilt ontvangen en stel je gewenste ochtendtijd in.
 3. Kies **Casual**, **Werk / Formeel**, **Sportief** of **Aangepast**.
 4. Zet **Google Agenda**-synchronisatie aan, geef toegang tot **Locatie** voor het weer en sta pushmeldingen in je browser of op je telefoon toe (1 credit per ochtendsuggestie op **Gratis**; onbeperkt bij **Manager** en **Professional**).
-5. Open de ochtendmelding om de outfit, het weerbericht en de stijluitleg te bekijken.
+5. Open de ochtendmelding om de outfit, het weerbericht en de stijluitleg te bekijken. Tik op **Items bewerken** als je gekozen items gratis wilt wisselen in **Outfitplanner** voordat je op **Vandaag dragen** tikt.
 
 ### Stap 10: Trend Scout en Stylen met mijn kledingkast
 
@@ -153,7 +154,7 @@ Gratis accounts ontvangen 10 dagelijkse credits die tot 30 dagen blijven staan (
 
 - Losse kledingstukken, gedragen outfits en kastfoto's met meerdere items worden gescheiden in overzichtelijke kaarten met strakke studiouitsneden en bewerkbare details.
 - Outfitsuggesties worden samengesteld uit je eigen kledingkast en sluiten aan op het lokale weer, je agenda en je voorkeuren voor bedekking.
-- Keuzes in de **Outfitplanner** worden direct bijgewerkt, tonen bij laagjes automatisch naast elkaar de weergaven **Met bovenkleding** en **Zonder bovenkleding**, en draaien vloeiend in **3D passen** en in **3D-weergave** voor losse items.
+- Keuzes in de **Outfitplanner** worden direct bijgewerkt, laten je gekozen items in een **Dagelijkse look** wisselen zonder de rest van de outfit te verliezen, tonen bij laagjes automatisch naast elkaar de weergaven **Met bovenkleding** en **Zonder bovenkleding**, en draaien vloeiend in **3D passen** en in **3D-weergave** voor losse items.
 - Geïmporteerde aankoopprijzen, merken en maten blijven vergrendeld, zelfs als je later foto's van kledingstukken vervangt of vernieuwt.
 
 ## 4. Snelle probleemoplossing en tips
@@ -161,6 +162,7 @@ Gratis accounts ontvangen 10 dagelijkse credits die tot 30 dagen blijven staan (
 - Mijn kledingkast zit vol op het Gratis-abonnement: nodig vrienden uit vanuit **Profiel** (+10 plekken per vriend tot 150 items) of upgrade naar **Manager** of **Professional** voor onbeperkte kastruimte.
 - Kastfoto met meerdere items werd geblokkeerd op Gratis: één foto van een rek of stapel kan tot 15 items herstellen, dus gratis accounts met minder dan 15 fotocredits kunnen geen multi-item-opname starten. Tik op **Afbeelding overslaan** om stukken één voor één toe te voegen, koop een creditpakket om 15+ fotocredits te bereiken of upgrade naar **Manager** of **Professional**.
 - Als de 3D-weergave op je telefoon leeg wordt na het wisselen van tabblad of vergrendelen van het scherm: wacht even totdat **3D-studio wordt hersteld** de 3D-weergave terugbrengt, of tik op **Opnieuw proberen** of **Overschakelen naar 2D** zonder je outfitkeuzes te verliezen.
+- Er verschijnen maar enkele categorierijen in **Outfitplanner**: wanneer je **Outfitplanner** opent vanuit **Items bewerken** op een **Dagelijkse look**, toont DressApp alleen de lagen die je koos om te wisselen. Tik op **Alle lagen tonen** in de bovenste banner om elke categorierij te zien, of op **Alleen selectie** om de rest weer te verbergen.
 - **Auto** heeft geen outfit samengesteld in de **Outfitplanner**: wis strenge filters voor **Label** of **Stijl**, controleer of je kast bijpassende bovenstukken, onderstukken (of volledige outfits) en schoenen heeft, en kijk of je minstens 1 dagelijkse credit beschikbaar hebt.
 - Camera of microfoon werkt niet: sta camera- en microfoontoegang voor DressApp toe in de site-instellingen van je browser of in de instellingen van je telefoon en vernieuw de pagina.
 - Styling voelt traag of even druk: foto's worden op de achtergrond gescand terwijl je doorgaat met bladeren, en DressApp gebruikt je opgeslagen kledingkastrotatie als cloudstyling even druk bezet is.
@@ -169,6 +171,6 @@ Gratis accounts ontvangen 10 dagelijkse credits die tot 30 dagen blijven staan (
 
 - Downgraden van **Manager** of **Professional** naar **Gratis** brengt extra kastruimtes na je bevestiging terug tot de 100 laatst toegevoegde items.
 - Kastfoto's met meerdere items werken het best bij effen kleuren en eenvoudige strepen of ruiten; DressApp kan overlappende items missen of verborgen patronen inschatten.
-- Handmatig outfits samenstellen en opslaan in de **Outfitplanner** is altijd gratis; tikken op **Auto** kost 1 AI-credit per outfitsuggestie.
+- Handmatig outfits samenstellen, opslaan en items wisselen in de **Outfitplanner** (inclusief items bewerken in een **Dagelijkse look**) is altijd gratis; tikken op **Auto** of een gloednieuwe **Dagelijkse look** genereren verbruikt 1 AI-credit in het **Gratis**-abonnement.
 - **3D passen** en de losse **3D-weergave** vereisen een moderne browser of telefoon waarop 3D-graphics (WebGL) zijn ingeschakeld. De **3D-weergave** van losse items vanaf kledingkaarten werkt op het web, terwijl mobiel **3D passen** opent vanuit het voorbeeld in de **Outfitplanner**.
 - Functies voor betaalde abonnementen: bulk **Garderobe importeren**, volledige **Trend Scout** en advertenties voor **Te koop** of **Huren** op de Marktplaats vereisen **Manager** of **Professional**; vermeldingen in de **Expertgids** en lokale campagnes vereisen **Professional**.

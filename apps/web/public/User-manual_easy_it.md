@@ -70,6 +70,7 @@ Apri la scheda **Pianificatore di abiti** dentro **Stilista IA** su Web, oppure 
 4. Controlla eventuali avvisi **Richiede attenzione** su calore o stratificazione e tocca un suggerimento di sostituzione per cambiare subito il capo, oppure tocca **Salva comunque**.
 5. Scorri fino all'anteprima dell'avatar 2D; ogni volta che un capospalla sta sopra una parte superiore, compaiono automaticamente le viste affiancate **Con capospalla** e **Senza capospalla**. Tocca qualsiasi capo sull'avatar per aprirne i dettagli.
 6. Apri **Metrica** per vedere le barre percentuali per Armonia cromatica, Compatibilità fantasie, Vestibilità corpo, Idoneità meteo, Idoneità evento e Idoneità luogo. Tocca **Salva outfit**, rinominalo o aggiungi note con l'icona della matita, tocca **Condividi** oppure tocca **Prova 3D** per ispezionarlo in 3D.
+7. Per sostituire capi specifici nel **Look del giorno** di oggi o domani, apri la scheda o la vista dettaglio in **Stilista**, tocca **Modifica capi**, seleziona i capi da cambiare e tocca **Sostituisci selezionati** (o **Annulla**). **Pianificatore di abiti** si apre mostrando solo le righe di categoria dei capi scelti, mantenendo intatto ogni altro capo del **Look del giorno**. Scorri per scegliere i sostituti dal tuo armadio, oppure tocca **Mostra tutti gli strati** per regolare anche altre righe (e **Solo selezionati** per nasconderle di nuovo). Tocca **Aggiorna look del giorno** (oppure **Aggiorna comunque** se compare un avviso di calore o stratificazione) per salvare sul posto il look aggiornato. Sostituire capi manualmente utilizza 0 crediti aggiuntivi.
 
 ### Passo 6: Camerino 3D e Vista 3D
 
@@ -102,7 +103,7 @@ Apri la scheda **Pianificatore di abiti** dentro **Stilista IA** su Web, oppure 
 2. Attiva i promemoria giornalieri, scegli i giorni della settimana desiderati e imposta l'orario mattutino preferito.
 3. Seleziona **Casual**, **Lavoro / Formale**, **Sportivo** o **Personalizzato**.
 4. Attiva la sincronizzazione con **Google Calendar**, consenti l'accesso a **Posizione** per il meteo e consenti le notifiche push del browser o del telefono (1 credito per suggerimento mattutino su **Free**; illimitati su **Manager** e **Professional**).
-5. Apri la notifica del mattino per vedere l'outfit, la nota meteo e la spiegazione di stile.
+5. Apri la notifica del mattino per vedere l'outfit, la nota meteo e la spiegazione di stile. Tocca **Modifica capi** se vuoi sostituire gratuitamente i capi selezionati in **Pianificatore di abiti** prima di toccare **Indossa oggi**.
 
 ### Passo 10: Esploratore tendenze e Abbina con il mio armadio
 
@@ -153,7 +154,7 @@ Gli account Free ricevono 10 crediti giornalieri che si accumulano fino a 30 gio
 
 - Singoli capi, outfit indossati e scatti armadio multi-capo vengono separati in schede ordinate nell'armadio con ritagli da studio puliti e dettagli modificabili.
 - Costruiti a partire dal tuo stesso armadio, i suggerimenti di outfit rispettano meteo locale, orari in calendario e regole di copertura.
-- Le selezioni in **Pianificatore di abiti** si aggiornano in tempo reale, mostrano viste affiancate **Con capospalla** e **Senza capospalla** quando ci sono strati e ruotano fluidamente in **Prova 3D** e nella **Vista 3D** del singolo capo.
+- Le selezioni in **Pianificatore di abiti** si aggiornano in tempo reale, ti permettono di sostituire i capi scelti su un **Look del giorno** senza perdere il resto dell'outfit, mostrano viste affiancate **Con capospalla** e **Senza capospalla** quando ci sono strati e ruotano fluidamente in **Prova 3D** e nella **Vista 3D** del singolo capo.
 - Prezzi d'acquisto, marche e taglie importati restano bloccati anche se in seguito sostituisci o aggiorni le foto dei capi.
 
 ## 4. Risoluzione rapida dei problemi e consigli
@@ -161,6 +162,7 @@ Gli account Free ricevono 10 crediti giornalieri che si accumulano fino a 30 gio
 - Il mio armadio è pieno sul piano Free: invita amici da **Profilo** (+10 spazi per amico fino a 150 capi) oppure passa a **Manager** o **Professional** per avere spazio illimitato nell'armadio.
 - La foto armadio multi-capo è stata bloccata su Free: uno scatto di un appendiabiti o di una pila può ripristinare fino a 15 capi, quindi gli account Free con meno di 15 crediti foto non possono avviare l'acquisizione multipla. Tocca **Salta immagine** per aggiungere i capi uno alla volta, acquista un pacchetto crediti per raggiungere almeno 15 crediti foto oppure passa a **Manager** o **Professional**.
 - Se la vista 3D diventa bianca sul telefono dopo aver cambiato scheda o bloccato lo schermo: attendi brevemente che **Ripristino dello studio 3D** ripristini la vista 3D, oppure tocca **Riprova** o **Passa al 2D** senza perdere le scelte dell'outfit.
+- Compaiono solo alcune righe di categoria in **Pianificatore di abiti**: quando apri **Pianificatore di abiti** da **Modifica capi** su un **Look del giorno**, DressApp mostra solo gli strati che hai scelto di sostituire. Tocca **Mostra tutti gli strati** nel banner superiore per vedere tutte le righe di categoria, oppure **Solo selezionati** per nascondere di nuovo le altre.
 - **Auto** non ha creato un outfit in **Pianificatore di abiti**: rimuovi eventuali filtri rigidi su **Etichetta** o **Stile**, verifica che nel tuo armadio ci siano parti superiori, parti inferiori (o capi a corpo intero) e scarpe abbinabili, e controlla di avere almeno 1 credito giornaliero disponibile.
 - Fotocamera o microfono non funzionano: consenti i permessi di fotocamera e microfono per DressApp nelle impostazioni del sito del browser o nelle impostazioni del telefono, poi ricarica la pagina.
 - Lo styling sembra lento o momentaneamente occupato: le foto vengono analizzate in background mentre continui a navigare, e DressApp utilizza la tua rotazione salvata dell'armadio se la capacità cloud è temporaneamente occupata.
@@ -169,6 +171,6 @@ Gli account Free ricevono 10 crediti giornalieri che si accumulano fino a 30 gio
 
 - Passare da **Manager** o **Professional** a **Free** riduce gli spazi extra dell'armadio ai 100 capi aggiunti più di recente dopo la tua conferma.
 - Le foto armadio multi-capo danno i risultati migliori su tinte unite e righe o quadri semplici; DressApp può saltare capi sovrapposti o stimare fantasie nascoste.
-- Comporre e salvare outfit manualmente nel **Pianificatore di abiti** è sempre gratuito; toccare **Auto** utilizza 1 credito IA per ogni suggerimento di outfit.
+- Comporre, salvare e sostituire capi manualmente nel **Pianificatore di abiti** (inclusa la modifica di capi su un **Look del giorno**) è sempre gratuito; toccare **Auto** o generare un **Look del giorno** nuovo consuma 1 credito IA sul piano **Free**.
 - **Prova 3D** e la **Vista 3D** autonoma richiedono un browser moderno o un telefono con grafica 3D (WebGL) abilitata. La **Vista 3D** di un singolo capo dalle schede funziona su Web, mentre Mobile apre **Prova 3D** dall'anteprima del **Pianificatore di abiti**.
 - Funzionalità dei piani a pagamento: lo strumento massivo **Importa armadio**, l'accesso completo a **Esploratore tendenze** e gli annunci **In vendita** o **Noleggio** del Mercato richiedono **Manager** o **Professional**; l'inserimento nella **Directory Esperti** e le campagne locali richiedono **Professional**.

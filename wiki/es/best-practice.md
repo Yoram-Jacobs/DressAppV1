@@ -46,6 +46,14 @@ Cinco límites a tener en cuenta para fotos de armario con varias prendas:
 4. **Mantén la cámara firme**:
    Sostén tu teléfono paralelo a la prenda y quédate quieto al tomar la foto. Las fotos nítidas facilitan reconocer telas como lino frente a algodón o lana frente a tejido de punto.
 
+### Fotos desde varios ángulos para mayor precisión 3D y de estilismo
+
+Cuando la parte trasera de una prenda tiene detalles distintos a los del frente —o siempre que quieras una vista previa 3D más precisa—, sube fotos adicionales de la misma pieza por detrás y de perfil. Cuando aparezcan en **Tu armario**, arrastra las fotos traseras y laterales sobre la foto frontal para agruparlas. Tu Estilista usa cada ángulo para generar una prenda 3D más realista y combinar tus atuendos con mayor precisión.
+
+### Reemplazar imágenes de recibos de baja resolución
+
+DressApp permite subir recibos de compra que incluyen imágenes de productos. Como las miniaturas de los recibos suelen tener muy baja resolución y pueden perder detalles de tela, estampado o color, te recomendamos reemplazar la imagen del recibo por una foto real de la prenda en cuanto la tengas en tus manos.
+
 ## 3. Configuración del Armario: Planes Iniciales de 5 Días
 
 Agregar todo tu armario de una sola vez puede parecer pesado. Dividirlo en **5 días de 10 prendas** te permite armar un **armario base de 50 prendas en 5 días** usando tus créditos diarios gratuitos.
@@ -81,7 +89,23 @@ Cuando tu Estilista arma un atuendo o una lista de equipaje, lee las etiquetas g
 4. **Código de vestimenta / Estilo** (Informal, Elegante-casual, Negocios, Formal, Deportivo, Festivo/Tradicional): Evita que ropa de gimnasio o shorts de playa aparezcan en sugerencias formales o de oficina.
 5. **Temporada y Estampado** (Primavera, Verano, Otoño, Invierno; Liso, Rayas, Cuadros, Floral): Evita estampados que choquen y mantiene los abrigos pesados de invierno fuera de atuendos de verano.
 
-## 5. Consejos para el Estilista: Cómo Pedir Mejores Atuendos
+## 5. Organizar Conjuntos, Temporadas, Etiquetas y Atuendos Diarios
+
+Una vez que tu ropa esté en **Tu armario**, unos pocos hábitos rápidos ayudan a tu Estilista a crear looks cotidianos más acertados:
+
+1. **Crear un conjunto combinado**:
+   Para mantener piezas a juego siempre combinadas entre sí —como un traje de tres piezas—, sube primero las fotos de las tres prendas. Cuando aparezcan en **Tu armario**, arrastra las piezas secundarias (por ejemplo, el chaleco y el pantalón) sobre la pieza principal (la foto de la chaqueta) para vincularlas como un conjunto.
+
+2. **Seleccionar las temporadas adecuadas**:
+   Tu Estilista crea atuendos según el clima local y los eventos de tu calendario. Si quieres usar una prenda todo el año o solo en temporadas específicas, abre los detalles de la prenda y asegúrate de marcar todas las temporadas que desees.
+
+3. **Usar etiquetas en bloque para sugerencias diarias**:
+   Puedes seleccionar varias prendas a la vez y asignarles la misma etiqueta a todas. Por ejemplo, para la ropa que sueles usar en el trabajo, selecciónala en **Tu armario**, toca el ícono **Etiqueta**, escribe `"Trabajo"` y confirma. Después podrás usar esas etiquetas en los ajustes de **Sugerencia diaria de atuendo**.
+
+4. **Modificar tu sugerencia diaria de atuendo**:
+   ¿Te gusta la mayor parte de tu sugerencia diaria de atuendo, pero quieres cambiar una o más prendas? Toca **Reemplazar prendas**, selecciona las piezas que quieres cambiar conservando el resto y desliza el carrusel para sustituirlas por otras opciones de tu armario.
+
+## 6. Consejos para el Estilista: Cómo Pedir Mejores Atuendos
 
 Cada mensaje al Estilista en el plan Gratuito consume **1 crédito diario**. Dar un poco de contexto desde el inicio te brinda una mejor respuesta en un solo turno.
 

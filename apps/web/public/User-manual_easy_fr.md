@@ -70,6 +70,7 @@ Ouvrez l'onglet **Planificateur de tenues** dans **Styliste IA** sur le Web, ou 
 4. Consultez tout avis **À ajuster** concernant la chaleur ou la superposition et appuyez sur une suggestion de remplacement pour échanger la pièce immédiatement, ou appuyez sur **Enregistrer quand même**.
 5. Faites défiler jusqu'à l'aperçu de l'avatar 2D ; lorsqu'un vêtement d'extérieur recouvre un haut, les vues côte à côte **Avec vêtement d'extérieur** et **Sans vêtement d'extérieur** apparaissent automatiquement. Touchez n'importe quel vêtement sur l'avatar pour ouvrir sa fiche.
 6. Ouvrez **Métrique** pour consulter les barres de pourcentage selon l'Harmonie des couleurs, la Compatibilité des motifs, l'Ajustement morphologique, l'Adaptation météo, l'Accord événement et l'Accord lieu. Appuyez sur **Enregistrer la tenue**, renommez-la ou ajoutez des notes avec l'icône crayon, appuyez sur **Partager** ou appuyez sur **Essayage 3D** pour l'inspecter en 3D.
+7. Pour remplacer certains articles du **Look du jour** d'aujourd'hui ou de demain, ouvrez la carte ou la vue détaillée dans **Styliste**, appuyez sur **Modifier les pièces**, cochez les pièces à échanger et appuyez sur **Remplacer la sélection** (ou **Annuler**). **Planificateur de tenues** s'ouvre en affichant uniquement les lignes de catégories des pièces choisies, tout en gardant intact chaque autre article du **Look du jour**. Faites glisser pour choisir des remplacements dans votre dressing, ou appuyez sur **Afficher toutes les couches** pour ajuster aussi d'autres lignes (et **Uniquement la sélection** pour masquer de nouveau les autres). Appuyez sur **Mettre à jour le look** (ou **Mettre à jour quand même** si un avertissement de chaleur ou de superposition apparaît) pour enregistrer le look mis à jour sur place. Remplacer des pièces manuellement consomme 0 crédit supplémentaire.
 
 ### Étape 6 : Cabine d'essayage 3D et Vue 3D
 
@@ -102,7 +103,7 @@ Ouvrez l'onglet **Planificateur de tenues** dans **Styliste IA** sur le Web, ou 
 2. Activez les rappels quotidiens, choisissez les jours de la semaine souhaités et définissez votre heure matinale préférée.
 3. Sélectionnez **Décontracté**, **Travail / Habillé**, **Athlétique** ou **Personnalisé**.
 4. Activez la synchronisation avec **Google Calendar**, autorisez l'accès à **Emplacement** pour la météo et autorisez les notifications push du navigateur ou du téléphone (1 crédit par suggestion matinale sur **Gratuit** ; illimité avec **Manager** et **Professional**).
-5. Ouvrez la notification du matin pour consulter la tenue, la note météo et l'explication de style.
+5. Ouvrez la notification du matin pour consulter la tenue, la note météo et l'explication de style. Appuyez sur **Modifier les pièces** si vous souhaitez remplacer gratuitement les articles sélectionnés dans **Planificateur de tenues** avant d'appuyer sur **Porter aujourd'hui**.
 
 ### Étape 10 : Éclaireur de tendances et Créer avec ma garde-robe
 
@@ -153,7 +154,7 @@ Les comptes gratuits reçoivent 10 crédits quotidiens reportables jusqu'à 30 j
 
 - Les pièces individuelles, les tenues portées et les prises de dressing multi-articles sont séparées en fiches ordonnées avec détourage studio propre et détails modifiables.
 - Construites à partir de votre propre dressing, les suggestions de tenues respectent la météo locale, votre agenda et vos préférences de pudeur.
-- Les sélections dans **Planificateur de tenues** se mettent à jour en direct, affichent les vues côte à côte **Avec vêtement d'extérieur** et **Sans vêtement d'extérieur** en cas de superposition et pivotent avec fluidité dans **Essayage 3D** et en **Vue 3D** individuelle.
+- Les sélections dans **Planificateur de tenues** se mettent à jour en direct, vous permettent de remplacer les pièces choisies d'un **Look du jour** sans perdre le reste de la tenue, affichent les vues côte à côte **Avec vêtement d'extérieur** et **Sans vêtement d'extérieur** en cas de superposition et pivotent avec fluidité dans **Essayage 3D** et en **Vue 3D** individuelle.
 - Les prix d'achat, marques et tailles importés restent verrouillés même si vous remplacez ou actualisez les photos d'un vêtement par la suite.
 
 ## 4. Dépannage rapide et conseils
@@ -161,6 +162,7 @@ Les comptes gratuits reçoivent 10 crédits quotidiens reportables jusqu'à 30 j
 - Mon dressing est plein sur le plan Gratuit : invitez des amis depuis **Profil** (+10 emplacements par ami jusqu'à 150 articles) ou passez à **Manager** ou **Professional** pour profiter d'un stockage illimité.
 - Une photo de dressing multi-articles a été bloquée sur Gratuit : une prise de portant ou de pile peut restaurer jusqu'à 15 articles, donc les comptes gratuits ayant moins de 15 crédits photo ne peuvent pas lancer la capture multi-articles. Appuyez sur **Ignorer l'image** pour ajouter vos pièces une par une, achetez un pack de crédits pour atteindre 15 crédits photo ou plus, ou passez à **Manager** ou **Professional**.
 - Si la vue 3D devient blanche sur votre téléphone après avoir changé d'onglet ou verrouillé l'écran : patientez brièvement le temps que **Restauration du studio 3D** rétablisse la vue 3D, ou appuyez sur **Réessayer** ou **Passer en 2D** sans perdre vos choix de tenue.
+- Seules certaines lignes de catégories s'affichent dans **Planificateur de tenues** : lorsque vous ouvrez **Planificateur de tenues** depuis **Modifier les pièces** sur un **Look du jour**, DressApp affiche uniquement les couches choisies pour le remplacement. Appuyez sur **Afficher toutes les couches** dans la bannière supérieure pour voir toutes les lignes de catégories, ou sur **Uniquement la sélection** pour masquer de nouveau le reste.
 - **Auto** n'a pas composé de tenue dans **Planificateur de tenues** : retirez les filtres stricts d'**Étiquette** ou de **Style**, vérifiez que votre dressing contient des hauts, des bas (ou pièces corps entier) et des chaussures compatibles, et assurez-vous de disposer d'au moins 1 crédit quotidien.
 - L'appareil photo ou le microphone ne fonctionne pas : autorisez l'accès à la caméra et au microphone pour DressApp dans les paramètres du site de votre navigateur ou dans les réglages du téléphone, puis actualisez la page.
 - Le stylisme semble lent ou momentanément occupé : les photos sont analysées en arrière-plan pendant que vous continuez à naviguer, et DressApp utilise votre rotation de dressing enregistrée si la capacité dans le cloud est brièvement saturée.
@@ -169,6 +171,6 @@ Les comptes gratuits reçoivent 10 crédits quotidiens reportables jusqu'à 30 j
 
 - Passer de **Manager** ou **Professional** à **Gratuit** ramène l'espace du dressing aux 100 articles ajoutés le plus récemment après votre confirmation.
 - Les photos de dressing multi-articles donnent les meilleurs résultats avec des couleurs unies et des rayures ou carreaux simples ; DressApp peut manquer des articles superposés ou estimer des motifs cachés.
-- Composer et enregistrer des tenues manuellement dans **Planificateur de tenues** est toujours gratuit ; appuyer sur **Auto** utilise 1 crédit IA par proposition de tenue.
+- Composer, enregistrer et remplacer des pièces manuellement dans **Planificateur de tenues** (y compris modifier les pièces d'un **Look du jour**) est toujours gratuit ; appuyer sur **Auto** ou générer un tout nouveau **Look du jour** utilise 1 crédit IA sur le plan **Gratuit**.
 - **Essayage 3D** et la **Vue 3D** autonome nécessitent un navigateur moderne ou un téléphone avec graphismes 3D (WebGL) activés. La **Vue 3D** d'un article seul depuis sa fiche fonctionne sur le Web, tandis que le mobile ouvre **Essayage 3D** depuis l'aperçu du **Planificateur de tenues**.
 - Fonctions réservées aux formules payantes : l'outil groupé **Importer la garde-robe**, l'accès complet à **Éclaireur de tendances** et les annonces **À vendre** ou **Louer** de la Place de marché nécessitent **Manager** ou **Professional** ; figurer dans l'**Annuaire des experts** et lancer des campagnes locales nécessitent **Professional**.

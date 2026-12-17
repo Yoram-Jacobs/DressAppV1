@@ -24,7 +24,7 @@ Les photos de dressing multi-articles vous permettent d'ajouter des vêtements d
 > **Comment les comptes Gratuits accèdent aux photos de dressing multi-articles (15+ crédits photo) :** Les photos de dressing multi-articles peuvent traiter jusqu'à 15 vêtements en une seule prise, en utilisant 1 crédit photo par pièce. Comme les comptes Gratuits démarrent avec **5 crédits photo bonus uniques**, une photo de penderie s'épuiserait en plein lot. L'achat d'un **pack de crédits** sur la page **Tarifs** active les photos de dressing multi-articles dès que votre solde atteint **15 crédits photo ou plus**, ou vous pouvez passer à **Manager** ou **Professional** (qui incluent 100 crédits photo mensuels). Tout solde positif de crédits photo (> 0) vous permet d'utiliser **Retoucher la photo** sur des articles individuels.
 
 Cinq limites à garder à l'esprit pour les photos de dressing multi-articles :
-1. **Idéal pour les couleurs unies et motifs simples** : Fonctionne bien pour les teintes unies ou les carreaux et rayures simples ; photographiez les imprimés minuscules individuellement.
+1. **Idéal pour les couleurs unies et motifs simples** : Fonctionne bien pour les teintes unies ou les carreaux et rayures simples ; photographiez les imprimés détaillés individuellement.
 2. **État du vêtement** : Les images studio restaurées montrent rarement les marques d'usure réelles ou le vieillissement.
 3. **Articles ignorés** : Les pièces très serrées ou superposées peuvent être manquées.
 4. **Détails estimés** : Les pièces partiellement cachées peuvent recevoir des couleurs ou motifs estimés ; vérifiez donc toujours la fiche article avant d'enregistrer.
@@ -45,6 +45,14 @@ Cinq limites à garder à l'esprit pour les photos de dressing multi-articles :
 
 4. **Tenez l'appareil photo bien stable** :
    Tenez votre téléphone parallèle au vêtement et restez stable lors de la prise de vue. Des photos nettes facilitent la reconnaissance de matières comme le lin face au coton ou la laine face à la maille.
+
+### Photos multi-angles pour une précision 3D et de stylisme accrue
+
+Lorsque le dos d'un vêtement présente des détails différents de l'avant — ou dès que vous souhaitez un aperçu 3D plus fidèle — importez des photos supplémentaires de la même pièce de dos et de profil. Une fois les photos apparues dans **Votre dressing**, faites glisser les photos de dos et de profil sur la photo de face pour les regrouper. Votre Styliste exploite chaque angle pour générer un vêtement 3D plus réaliste et assortir vos tenues avec plus de justesse.
+
+### Remplacer les images de reçus en basse résolution
+
+DressApp prend en charge l'importation de reçus d'achat incluant des images de produits. Comme les vignettes des reçus sont généralement en très basse résolution et peuvent faire perdre des détails de tissu, de motif ou de couleur, nous vous recommandons de remplacer l'image du reçu par une vraie photo du vêtement dès que vous l'avez entre les mains.
 
 ## 3. Configuration du dressing : Plans de démarrage en 5 jours
 
@@ -81,7 +89,23 @@ Lorsque votre Styliste compose une tenue ou une liste de bagages, il lit les ét
 4. **Code vestimentaire / Style** (Décontracté, Chic décontracté, Professionnel, Formel, Sport, Festif/Traditionnel) : Évite d'inclure des tenues de sport ou des shorts de plage dans des propositions habillées ou de bureau.
 5. **Saison et motif** (Printemps, Été, Automne, Hiver ; Uni, Rayé, À carreaux, Floral) : Évite les motifs incompatibles et écarte les gros manteaux d'hiver des tenues d'été.
 
-## 5. Conseils Styliste : Comment demander de meilleures tenues
+## 5. Organiser les ensembles, les saisons, les étiquettes et les tenues quotidiennes
+
+Une fois vos vêtements dans **Votre dressing**, quelques habitudes simples aident votre Styliste à composer des looks du quotidien plus précis :
+
+1. **Créer un ensemble assorti** :
+   Pour garder des pièces assorties associées ensemble — comme un costume trois pièces — importez d'abord les photos des trois pièces. Une fois qu'elles apparaissent dans **Votre dressing**, faites glisser les pièces secondaires (par exemple le gilet et le pantalon) sur la pièce principale (la photo de la veste) pour les lier en un ensemble.
+
+2. **Sélectionner les bonnes saisons** :
+   Votre Styliste compose vos tenues en fonction de la météo locale et des événements de votre calendrier. Si vous souhaitez porter un vêtement toute l'année ou uniquement à certaines saisons, ouvrez sa fiche article et vérifiez que chaque saison voulue est sélectionnée.
+
+3. **Utiliser l'étiquetage groupé pour les suggestions quotidiennes** :
+   Vous pouvez sélectionner plusieurs articles à la fois et leur attribuer la même étiquette. Par exemple, pour les vêtements que vous portez habituellement au travail, sélectionnez-les dans **Votre dressing**, touchez l'icône **Étiquette**, saisissez « Travail » et confirmez. Vous pourrez ensuite utiliser ces étiquettes dans les paramètres de **Suggestion de tenue quotidienne**.
+
+4. **Modifier votre suggestion de tenue quotidienne** :
+   La majeure partie de votre suggestion de tenue quotidienne vous plaît, mais vous souhaitez changer un ou plusieurs articles ? Touchez **Remplacer des articles**, sélectionnez les pièces à modifier tout en conservant le reste, puis faites défiler le carrousel pour les échanger contre d'autres options de votre dressing.
+
+## 6. Conseils Styliste : Comment demander de meilleures tenues
 
 Chaque message au Styliste sur le forfait Gratuit consomme **1 crédit quotidien**. Donner un peu de contexte dès le départ vous permet d'obtenir une meilleure réponse en un seul échange.
 

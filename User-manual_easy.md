@@ -70,6 +70,7 @@ Open the **Outfit Planner** tab inside **AI Stylist** on Web, or open **Outfit P
 4. Review any **Needs Attention** warmth or layering note and tap a suggested replacement chip for an immediate swap, or tap **Save Anyway**.
 5. Scroll to the 2D avatar preview; whenever outerwear sits over a top, side-by-side **With Outerwear** and **Without Outerwear** views appear automatically. Tap any garment on the avatar to open its details.
 6. Open **Metrics** to view percentage match bars across Color Harmony, Pattern Compatibility, Body Fitting, Weather Match, Event Match, and Location Match. Tap **Save Outfit**, rename it or add notes with the pencil icon, tap **Share**, or tap **3D Try-On** to inspect it in 3D.
+7. To replace specific items in today's or tomorrow's **Daily Look**, open the card or detail view in **Stylist**, tap **Edit Pieces**, check the pieces you want to swap, and tap **Swap Selected** (or **Cancel**). **Outfit Planner** opens showing only the category rows for the pieces you picked, keeping every other item from the **Daily Look** intact. Swipe to pick replacements from your closet, or tap **Show all layers** to adjust other rows too (and **Focus selected** to hide them again). Tap **Update Daily Look** (or **Update Daily Look Anyway** if a warmth or layering warning appears) to save the updated look in place. Swapping pieces manually uses 0 extra credits.
 
 ### Step 6: 3D Try-On dressing room and 3D View
 
@@ -102,7 +103,7 @@ Open the **Outfit Planner** tab inside **AI Stylist** on Web, or open **Outfit P
 2. Turn on daily reminders, choose the days of the week you want them, and set your preferred morning time.
 3. Select **Casual**, **Work / Formal**, **Athletic**, or **Custom**.
 4. Turn on **Google Calendar** sync, allow **Location** access for weather, and allow browser or phone push notifications (1 credit per morning suggestion on **Free**; unlimited on **Manager** and **Professional**).
-5. Open the morning notification to view the outfit, weather note, and styling explanation.
+5. Open the morning notification to view the outfit, weather note, and styling explanation. Tap **Edit Pieces** if you want to swap selected items in **Outfit Planner** for free before tapping **Wear Today**.
 
 ### Step 10: Trend Scout and Style with My Closet
 
@@ -153,7 +154,7 @@ Free accounts receive 10 daily credits that roll over for up to 30 days (up to 3
 
 - Single garments, worn outfits, and multi-item closet shots separate into organized closet cards with clean studio cutouts and editable details.
 - Built from your own closet, outfit suggestions match local weather, calendar schedules, and modesty rules.
-- Selections in **Outfit Planner** update live, show side-by-side **With Outerwear** and **Without Outerwear** views when layered, and spin smoothly in **3D Try-On** and single-item **3D View**.
+- Selections in **Outfit Planner** update live, let you swap chosen pieces on a **Daily Look** without losing the rest of the outfit, show side-by-side **With Outerwear** and **Without Outerwear** views when layered, and spin smoothly in **3D Try-On** and single-item **3D View**.
 - Imported purchase prices, brands, and sizes stay locked even if you swap or refresh garment photos later.
 
 ## 4. Quick troubleshooting and tips
@@ -161,6 +162,7 @@ Free accounts receive 10 daily credits that roll over for up to 30 days (up to 3
 - My closet is full on the Free plan: invite friends from **Profile** (+10 slots per friend up to 150 items) or upgrade to **Manager** or **Professional** for unlimited closet storage.
 - Multi-item closet photo was blocked on Free: one rack or pile shot can restore up to 15 items, so Free accounts below 15 photo credits cannot run multi-item capture. Tap **Skip Image** to add pieces one at a time, buy a credit pack to reach 15+ photo credits, or upgrade to **Manager** or **Professional**.
 - If the 3D view goes blank on your phone after switching tabs or locking the screen: wait briefly for **Restoring 3D Studio** to restore the 3D view, or tap **Retry** or **Switch to 2D** without losing your outfit choices.
+- Only some category rows show up in **Outfit Planner**: when you open **Outfit Planner** from **Edit Pieces** on a **Daily Look**, DressApp shows only the layers you picked to swap. Tap **Show all layers** in the top banner to see every category row, or **Focus selected** to hide the rest again.
 - **Auto** did not build an outfit in **Outfit Planner**: clear strict **Tag** or **Style** filters, make sure your closet has matching tops, bottoms (or full-body pieces), and shoes, and check that you have at least 1 daily credit available.
 - Camera or microphone is not working: allow camera and microphone permissions for DressApp in your browser site settings or phone settings, then refresh the page.
 - Styling feels slow or briefly busy: photos scan in the background while you keep browsing, and DressApp uses your saved closet rotation if cloud styling is briefly busy.
@@ -169,6 +171,6 @@ Free accounts receive 10 daily credits that roll over for up to 30 days (up to 3
 
 - Downgrading from **Manager** or **Professional** to **Free** trims extra closet slots down to the 100 most recently added items after you confirm.
 - Multi-item closet photos work best on solid colors and simple stripes or plaids; DressApp may miss overlapping items or guess hidden patterns.
-- Building and saving outfits manually in **Outfit Planner** is always free; tapping **Auto** uses 1 AI credit per outfit suggestion.
+- Building, saving, and swapping pieces manually in **Outfit Planner** (including editing pieces on a **Daily Look**) is always free; tapping **Auto** or generating a brand-new **Daily Look** uses 1 AI credit on the **Free** plan.
 - **3D Try-On** and standalone **3D View** require a modern browser or phone with 3D graphics (WebGL) enabled. Single-item **3D View** from garment cards works on Web, while Mobile opens **3D Try-On** from the **Outfit Planner** preview.
 - Paid-plan features: bulk **Import Wardrobe**, full **Trend Scout**, and **For Sale** or **Rent** Marketplace listings require **Manager** or **Professional**; **Experts Directory** listings and local campaigns require **Professional**.

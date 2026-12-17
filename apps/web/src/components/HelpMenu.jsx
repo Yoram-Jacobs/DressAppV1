@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -220,7 +220,8 @@ export default function HelpMenu({ initialTab, onClose }) {
 
   const isolateBidiSegment = (str, baseKey = "bdi") => {
     if (!isRtl || typeof str !== "string" || !str) return str;
-    const tokenRegex = /([A-Za-z0-9$€£₪¥+%/@._-]+(?:\s+[A-Za-z0-9$€£₪¥+%/@._-]+)*)/g;
+    const tokenRegex =
+      /(?:https?:\/\/[^\s)]+|(?:[A-Za-z]|\d+[A-Za-z])[A-Za-z0-9]*(?:[./_-][A-Za-z0-9]+)*(?:\s+[A-Za-z0-9][A-Za-z0-9./_-]*)*|(?:[$€£₪¥+]\d|\d)\d*(?:[,.]\d+)*(?:[%+°]|(?:\s*\/\s*[A-Za-z0-9]+)|(?:-\d+(?:[,.]\d+)*)*)?)/g;
     const out = [];
     let last = 0;
     let m;
@@ -274,111 +275,148 @@ export default function HelpMenu({ initialTab, onClose }) {
     return renderFormattedText(str, strongClassName);
   };
 
+  const HELP_GROUPS = [
+    {
+      id: "getting-started",
+      labelKey: "help.group_getting_started",
+      defaultLabel: "Getting Started",
+    },
+    {
+      id: "your-closet",
+      labelKey: "help.group_your_closet",
+      defaultLabel: "Building Your Closet",
+    },
+    {
+      id: "styling-planning",
+      labelKey: "help.group_styling_planning",
+      defaultLabel: "Styling & Planning",
+    },
+    {
+      id: "shopping-community",
+      labelKey: "help.group_shopping_community",
+      defaultLabel: "Shopping & Community",
+    },
+    {
+      id: "experts-plans",
+      labelKey: "help.group_experts_plans",
+      defaultLabel: "Experts & Plans",
+    },
+    {
+      id: "guides-support",
+      labelKey: "help.group_guides_support",
+      defaultLabel: "Guides & Support",
+    },
+  ];
+
   const SECTIONS = [
     {
       id: "overview",
+      group: "getting-started",
       label: t("help.overview_title"),
       icon: BookOpen,
       wiki: "overview",
     },
     {
-      id: "best-practice",
-      label: t("help.best_practice_title", { defaultValue: "Best Practices" }),
-      icon: CheckCircle2,
-      wiki: "best-practice",
-    },
-    {
-      id: "qa",
-      label: t("help.qa_title", { defaultValue: "Q&A & FAQ" }),
-      icon: HelpCircle,
-      wiki: "Q&A",
-    },
-    {
       id: "prerequisites",
+      group: "getting-started",
       label: t("help.prereq_title"),
       icon: ClipboardList,
       wiki: "prerequisites",
     },
     {
-      id: "adding-clothes",
-      label: t("help.add_clothes_title"),
-      icon: Camera,
-      wiki: "adding_clothes",
-    },
-    {
-      id: "closet-page",
-      label: t("help.closet_page_title"),
-      icon: Grid,
-      wiki: "closet_management",
-    },
-    {
-      id: "ai-stylist",
-      label: t("help.stylist_title"),
-      icon: Mic,
-      wiki: "ai_stylist",
-    },
-    {
-      id: "scheduler-push",
-      label: t("help.scheduler_push_title"),
-      icon: Bell,
-      wiki: "scheduler",
-    },
-    {
       id: "profile-matters",
+      group: "getting-started",
       label: t("help.profile_title"),
       icon: User,
       wiki: "profile_management",
     },
     {
+      id: "adding-clothes",
+      group: "your-closet",
+      label: t("help.add_clothes_title"),
+      icon: Camera,
+      wiki: "adding_clothes",
+    },
+    {
+      id: "import-wardrobe",
+      group: "your-closet",
+      label: t("help.import_wardrobe_title"),
+      icon: Search,
+      wiki: "import_wardrobe",
+    },
+    {
+      id: "closet-page",
+      group: "your-closet",
+      label: t("help.closet_page_title"),
+      icon: Grid,
+      wiki: "closet_management",
+    },
+    {
       id: "wardrobe-stats",
+      group: "your-closet",
       label: t("help.stats_title"),
       icon: BarChart4,
       wiki: "wardrobe_insights",
     },
     {
+      id: "ai-stylist",
+      group: "styling-planning",
+      label: t("help.stylist_title"),
+      icon: Mic,
+      wiki: "ai_stylist",
+    },
+    {
       id: "dress-up",
+      group: "styling-planning",
       label: t("help.planner_title", { defaultValue: "Outfit Planner" }),
       icon: Layers,
       wiki: "outfit_planner",
     },
     {
       id: "3d-dressing-room",
+      group: "styling-planning",
       label: t("help.dressing3d_title", { defaultValue: "3D Try-On Dressing Room" }),
       icon: Shirt,
       wiki: "dressing_room_3d",
     },
     {
+      id: "scheduler-push",
+      group: "styling-planning",
+      label: t("help.scheduler_push_title"),
+      icon: Bell,
+      wiki: "scheduler",
+    },
+    {
       id: "suitcase",
+      group: "styling-planning",
       label: t("help.suitcase_title"),
       icon: MapPin,
       wiki: "suitcase_packing",
     },
     {
-      id: "marketplace",
-      label: t("help.market_title"),
-      icon: ShoppingBag,
-      wiki: "marketplace_listing",
-    },
-    {
-      id: "shopping-assistant",
-      label: t("help.shopping_assistant_title"),
-      icon: Globe,
-      wiki: "chrome_extension",
-    },
-    {
-      id: "import-wardrobe",
-      label: t("help.import_wardrobe_title"),
-      icon: Search,
-      wiki: "import_wardrobe",
-    },
-    {
       id: "trend-scout",
+      group: "shopping-community",
       label: t("help.trend_scout_title"),
       icon: TrendingUp,
       wiki: "trend_scout",
     },
     {
+      id: "shopping-assistant",
+      group: "shopping-community",
+      label: t("help.shopping_assistant_title"),
+      icon: Globe,
+      wiki: "chrome_extension",
+    },
+    {
+      id: "marketplace",
+      group: "shopping-community",
+      label: t("help.market_title"),
+      icon: ShoppingBag,
+      wiki: "marketplace_listing",
+    },
+    {
       id: "experts",
+      group: "experts-plans",
       label: t("help.experts_title"),
       icon: UserRound,
       wiki: "experts_registry",
@@ -387,6 +425,7 @@ export default function HelpMenu({ initialTab, onClose }) {
       ? [
           {
             id: "expert-campaigns",
+            group: "experts-plans",
             label: t("help.expert_campaigns_title", {
               defaultValue: "My Campaigns (Expert)",
             }),
@@ -395,6 +434,7 @@ export default function HelpMenu({ initialTab, onClose }) {
           },
           {
             id: "create-campaign",
+            group: "experts-plans",
             label: t("help.create_campaign_title", {
               defaultValue: "New Campaign (Expert)",
             }),
@@ -405,6 +445,7 @@ export default function HelpMenu({ initialTab, onClose }) {
       : [
           {
             id: "campaigns",
+            group: "experts-plans",
             label: t("help.campaigns_help_title"),
             icon: Megaphone,
             wiki: "campaigns",
@@ -412,12 +453,28 @@ export default function HelpMenu({ initialTab, onClose }) {
         ]),
     {
       id: "tiers",
+      group: "experts-plans",
       label: t("help.tiers_title", { defaultValue: "Subscription Plans" }),
       icon: Wallet,
       wiki: "monetization",
     },
     {
+      id: "best-practice",
+      group: "guides-support",
+      label: t("help.best_practice_title", { defaultValue: "Best Practices" }),
+      icon: CheckCircle2,
+      wiki: "best-practice",
+    },
+    {
+      id: "qa",
+      group: "guides-support",
+      label: t("help.qa_title", { defaultValue: "Q&A & FAQ" }),
+      icon: HelpCircle,
+      wiki: "Q&A",
+    },
+    {
       id: "troubleshooting",
+      group: "guides-support",
       label: t("help.trouble_title"),
       icon: HelpCircle,
       wiki: "troubleshooting",
@@ -476,12 +533,29 @@ export default function HelpMenu({ initialTab, onClose }) {
           (row) => !row.every((cell) => /^[-:\s]+$/.test(cell))
         );
         elements.push(
-          <div key={`table-${key}`} className="my-4 overflow-x-auto rounded-lg border border-border">
-            <table className="w-full border-collapse text-xs sm:text-sm">
+          <div
+            key={`table-${key}`}
+            dir={isRtl ? "rtl" : "ltr"}
+            className="my-4 overflow-x-auto rounded-lg border border-border"
+          >
+            <table
+              dir={isRtl ? "rtl" : "ltr"}
+              className={cn(
+                "w-full border-collapse text-xs sm:text-sm",
+                isRtl ? "text-right" : "text-left",
+              )}
+            >
               <thead>
                 <tr className="bg-secondary/50 border-b border-border">
                   {headerCells.map((cell, cIdx) => (
-                    <th key={cIdx} className="px-3 py-2 font-bold text-foreground text-start">
+                    <th
+                      key={cIdx}
+                      dir={isRtl ? "rtl" : "ltr"}
+                      className={cn(
+                        "px-3 py-2 font-bold text-foreground",
+                        isRtl ? "text-right" : "text-left",
+                      )}
+                    >
                       {parseInline(cell)}
                     </th>
                   ))}
@@ -491,7 +565,14 @@ export default function HelpMenu({ initialTab, onClose }) {
                 {bodyRows.map((row, rIdx) => (
                   <tr key={rIdx} className="hover:bg-secondary/20">
                     {row.map((cell, cIdx) => (
-                      <td key={cIdx} className="px-3 py-2 text-muted-foreground align-top">
+                      <td
+                        key={cIdx}
+                        dir={isRtl ? "rtl" : "ltr"}
+                        className={cn(
+                          "px-3 py-2 text-muted-foreground align-top",
+                          isRtl ? "text-right" : "text-left",
+                        )}
+                      >
                         {parseInline(cell)}
                       </td>
                     ))}
@@ -663,7 +744,11 @@ export default function HelpMenu({ initialTab, onClose }) {
         elements.push(
           <h1
             key={`h1-${idx}`}
-            className="text-2xl font-bold text-primary mt-6 mb-3 pb-1 border-b border-border/50"
+            dir={isRtl ? "rtl" : "ltr"}
+            className={cn(
+              "text-2xl font-bold text-primary mt-6 mb-3 pb-1 border-b border-border/50",
+              isRtl ? "text-right" : "text-left",
+            )}
           >
             {parseInline(line.slice(2))}
           </h1>,
@@ -676,7 +761,11 @@ export default function HelpMenu({ initialTab, onClose }) {
         elements.push(
           <h2
             key={`h2-${idx}`}
-            className="text-xl font-bold text-foreground mt-5 mb-2.5"
+            dir={isRtl ? "rtl" : "ltr"}
+            className={cn(
+              "text-xl font-bold text-foreground mt-5 mb-2.5",
+              isRtl ? "text-right" : "text-left",
+            )}
           >
             {parseInline(line.slice(3))}
           </h2>,
@@ -689,7 +778,11 @@ export default function HelpMenu({ initialTab, onClose }) {
         elements.push(
           <h3
             key={`h3-${idx}`}
-            className="text-base font-semibold text-foreground mt-4 mb-2"
+            dir={isRtl ? "rtl" : "ltr"}
+            className={cn(
+              "text-base font-semibold text-foreground mt-4 mb-2",
+              isRtl ? "text-right" : "text-left",
+            )}
           >
             {parseInline(line.slice(4))}
           </h3>,
@@ -760,7 +853,10 @@ export default function HelpMenu({ initialTab, onClose }) {
         <p
           key={`p-${idx}`}
           dir={isRtl ? "rtl" : "ltr"}
-          className="text-sm text-muted-foreground leading-relaxed my-3"
+          className={cn(
+            "text-sm text-muted-foreground leading-relaxed my-3",
+            isRtl ? "text-right" : "text-left",
+          )}
         >
           {parseInline(line)}
         </p>,
@@ -787,34 +883,60 @@ export default function HelpMenu({ initialTab, onClose }) {
                 })}
               </h6>
             </div>
-            <ScrollArea>
+            <ScrollArea dir={isRtl ? "rtl" : "ltr"}>
               <nav className="flex flex-col">
-                {SECTIONS.map((sec) => {
-                  const Icon = sec.icon;
-                  const isActive = activeTab === sec.id;
+                {HELP_GROUPS.map((group, groupIdx) => {
+                  const groupSections = SECTIONS.filter(
+                    (sec) => sec.group === group.id,
+                  );
+                  if (groupSections.length === 0) return null;
                   return (
-                    <button
-                      key={sec.id}
-                      ref={isActive ? activeTabRef : null}
-                      onClick={() => setActiveTab(sec.id)}
-                      className={cn(
-                        "group flex w-full items-center gap-2 border-0 text-[13px] font-bold leading-[23px] my-[10px] transition-colors",
-                        isRtl ? "text-right" : "text-left",
-                        isActive
-                          ? "text-primary-brand font-extrabold"
-                          : "text-text-brand hover:text-primary-brand",
-                      )}
-                    >
-                      <Icon
+                    <Fragment key={group.id}>
+                      <div
+                        role="presentation"
+                        data-help-group={group.id}
+                        dir={isRtl ? "rtl" : "ltr"}
                         className={cn(
-                          "h-[18px] w-[18px] shrink-0",
-                          isActive
-                            ? "text-primary-brand"
-                            : "text-text-brand group-hover:text-primary-brand",
+                          "text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 select-none",
+                          groupIdx === 0
+                            ? "mt-1 mb-1"
+                            : "mt-4 pt-3 mb-1 border-t border-border/60",
+                          isRtl ? "text-right" : "text-left",
                         )}
-                      />
-                      {sec.label}
-                    </button>
+                      >
+                        {t(group.labelKey, { defaultValue: group.defaultLabel })}
+                      </div>
+                      {groupSections.map((sec) => {
+                        const Icon = sec.icon;
+                        const isActive = activeTab === sec.id;
+                        return (
+                          <button
+                            key={sec.id}
+                            ref={isActive ? activeTabRef : null}
+                            data-help-topic={sec.id}
+                            dir={isRtl ? "rtl" : "ltr"}
+                            onClick={() => setActiveTab(sec.id)}
+                            className={cn(
+                              "group flex w-full items-center gap-2 border-0 text-[13px] font-bold leading-[23px] my-[6px] transition-colors",
+                              isRtl ? "text-right" : "text-left",
+                              isActive
+                                ? "text-primary-brand font-extrabold"
+                                : "text-text-brand hover:text-primary-brand",
+                            )}
+                          >
+                            <Icon
+                              className={cn(
+                                "h-[18px] w-[18px] shrink-0",
+                                isActive
+                                  ? "text-primary-brand"
+                                  : "text-text-brand group-hover:text-primary-brand",
+                              )}
+                            />
+                            {sec.label}
+                          </button>
+                        );
+                      })}
+                    </Fragment>
                   );
                 })}
               </nav>
@@ -830,23 +952,50 @@ export default function HelpMenu({ initialTab, onClose }) {
               onChange={(e) => setActiveTab(e.target.value)}
               className="w-full border border-border rounded-[12px] h-11 px-5 py-2 text-[12px] font-semibold focus:outline-none focus:ring-0 focus:ring-offset-0"
             >
-              {SECTIONS.map((sec) => (
-                <option key={sec.id} value={sec.id}>
-                  {sec.label}
-                </option>
-              ))}
+              {HELP_GROUPS.map((group) => {
+                const groupSections = SECTIONS.filter(
+                  (sec) => sec.group === group.id,
+                );
+                if (groupSections.length === 0) return null;
+                return (
+                  <optgroup
+                    key={group.id}
+                    label={t(group.labelKey, {
+                      defaultValue: group.defaultLabel,
+                    })}
+                  >
+                    {groupSections.map((sec) => (
+                      <option key={sec.id} value={sec.id}>
+                        {sec.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
           </div>
-          <ScrollArea>
+          <ScrollArea dir={isRtl ? "rtl" : "ltr"}>
             {viewingGuide ? (
-              <div className="">
-                <button onClick={() => setViewingGuide(false)}>
+              <div
+                dir={isRtl ? "rtl" : "ltr"}
+                className={isRtl ? "text-right" : "text-left"}
+              >
+                <button
+                  dir={isRtl ? "rtl" : "ltr"}
+                  className={isRtl ? "text-right" : "text-left"}
+                  onClick={() => setViewingGuide(false)}
+                >
                   {isRtl ? "→" : "←"}{" "}
                   {t("help.backToSummary", {
                     defaultValue: "Back to Summary",
                   })}
                 </button>
-                <div className="">{parseMarkdown(guideContent)}</div>
+                <div
+                  dir={isRtl ? "rtl" : "ltr"}
+                  className={isRtl ? "text-right" : "text-left"}
+                >
+                  {parseMarkdown(guideContent)}
+                </div>
               </div>
             ) : (
               <>
@@ -1299,7 +1448,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                       {[
                         t("help.planner_step1", {
                           defaultValue:
-                            "Open **AI Stylist** and switch to **Outfit Planner** (or tap **Outfit Planner** directly on mobile).",
+                            "Open **AI Stylist** and switch to **Outfit Planner** (or tap **Edit Pieces** on a **Daily Look**, check items, and tap **Swap Selected** to edit just those layers; on mobile, open **Outfit Planner** directly).",
                         }),
                         t("help.planner_step2", {
                           defaultValue:
@@ -1319,7 +1468,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                         }),
                         t("help.planner_step6", {
                           defaultValue:
-                            "Tap **Save Outfit** to keep your look, edit its name or notes, **Share** it, or tap **3D Try-On** to preview it in 3D!",
+                            "Tap **Save Outfit** to keep your look (or **Update Daily Look** when editing a Daily Look), edit its name or notes, **Share** it, or tap **3D Try-On** to preview it in 3D.",
                         }),
                       ].map((text, idx) => (
                         <li key={idx} className="flex items-start gap-3">
@@ -1891,7 +2040,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                       ) : (
                         <>
                           {t("help.learnMore", { defaultValue: "Learn more" })}
-                          <i className="fa-solid fa-arrow-right"></i>
+                          <i className={isRtl ? "fa-solid fa-arrow-left" : "fa-solid fa-arrow-right"}></i>
                         </>
                       )}
                     </Button>

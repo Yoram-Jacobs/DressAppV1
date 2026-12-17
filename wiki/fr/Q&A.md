@@ -13,7 +13,7 @@ La plupart des gens ne portent que **20 % de leur garde-robe 80 % du temps**. Le
 - **Capture rapide du dressing** : Prenez en photo un article seul, une tenue en pied devant le miroir ou plusieurs vêtements ensemble, ou importez depuis un lien de boutique en ligne, un reçu, une étiquette QR produit ou une autre application de garde-robe. DressApp nettoie l'arrière-plan, sépare plusieurs articles et renseigne Catégorie, Couleur, Matière, Coupe, Saison, Code vestimentaire et Chaleur. Chaque compte fonctionne immédiatement sans aucune clé API requise.
 - **Système de crédits gratuits cumulables** : Les comptes Gratuits reçoivent **10 crédits quotidiens** (cumulables jusqu'à **300 crédits sur 30 jours**) plus **5 crédits photo bonus uniques** à l'inscription. Ajouter 10 articles par jour pendant 5 jours utilise **50 crédits** pour constituer un dressing essentiel de 50 pièces sans frais.
 - **Stylisme personnel adapté à la vraie vie** : Votre Styliste consulte votre dressing, la météo locale, les événements de votre agenda, vos préférences de pudeur et vos mensurations pour proposer des tenues complètes ou signaler les basiques manquants.
-- **Suggestion de tenue quotidienne** : **1 crédit** par look généré sur le forfait Gratuit.
+- **Suggestion de tenue quotidienne** : 1 crédit par look généré sur le forfait Gratuit ; remplacer des pièces individuelles sur un **Look du jour** existant avec **Modifier les pièces** utilise 0 crédit supplémentaire.
 
 ### Forfaits et fonctionnalités en un coup d'œil
 
@@ -59,7 +59,7 @@ Au Jour 5, vous avez **50 articles essentiels** dans votre dressing numérique e
 - Analyse photo d'une tenue complète (par exemple, 5 vêtements détectés sur une photo) : **5 crédits** (1 par vêtement)
 - Message dans la discussion Styliste : **1 crédit**
 - Préparation de Valise : **1 crédit par vêtement** ajouté à votre liste de voyage
-- Parcourir votre dressing, filtrer, modifier les détails et utiliser le Planificateur : **0 crédit (toujours gratuit)**
+- Parcourir votre dressing, filtrer, modifier les détails, utiliser le Planificateur et remplacer des pièces dans un **Look du jour** avec **Modifier les pièces** : **0 crédit (toujours gratuit)**
 
 ### Q : Comment puis-je obtenir plus d'espace de dressing et des crédits supplémentaires gratuitement ?
 **R :** Partagez votre lien d'invitation personnel dans **Profil** > **Inviter des amis**. Chaque ami qui s'inscrit via votre lien vous rapporte **+10 emplacements de dressing gratuits permanents** (étendant votre dressing Gratuit jusqu'à **150 articles**) ainsi que des crédits bonus.
@@ -111,6 +111,9 @@ Par exemple : *« Compose une tenue chic décontractée pour un dîner d'automne
 ### Q : Quelle est la différence entre demander une tenue et demander une analyse du dressing ?
 **R :** Votre Styliste s'adapte à votre question. Lorsque vous demandez *« Que dois-je porter pour... »*, votre Styliste sélectionne uniquement des vêtements déjà dans votre dressing et compose des tenues complètes à porter aujourd'hui ou à planifier. Lorsque vous demandez *« Que manque-t-il à mon dressing ? »*, votre Styliste évalue l'équilibre de votre dressing et suggère des compléments pratiques qui s'accordent avec ce que vous possédez déjà.
 
+### Q : Puis-je remplacer seulement une ou deux pièces de mon Look du jour sans générer toute une nouvelle tenue ?
+**R :** Oui. Sur la carte ou la vue détaillée du **Look du jour** d'aujourd'hui ou de demain dans **Styliste**, touchez **Modifier les pièces**, cochez les articles à remplacer et touchez **Remplacer la sélection** (ou **Annuler**). DressApp ouvre **Planificateur** en affichant uniquement les lignes de catégories de ces couches tout en conservant le reste de la tenue intact. Faites glisser pour choisir des remplacements, touchez **Afficher toutes les couches** si vous souhaitez ajuster d'autres lignes (ou **Uniquement la sélection** pour les masquer de nouveau), puis touchez **Mettre à jour le look** (ou **Mettre à jour quand même** si un avertissement de chaleur ou de superposition apparaît) pour enregistrer sur place. Remplacer des pièces manuellement consomme **0 crédit supplémentaire** (seule la génération d'une toute nouvelle suggestion quotidienne utilise 1 crédit sur le forfait Gratuit).
+
 ### Q : Comment fonctionne le Planificateur de valise ?
 **R :** Ouvrez **Valise**, saisissez votre destination, vos dates de voyage et le type de séjour (vacances, voyage d'affaires, escapade de week-end). DressApp consulte les prévisions météo et compose à partir de votre dressing une liste de bagages combinable pour chaque jour de votre voyage.
 
@@ -131,7 +134,7 @@ Par exemple : *« Compose une tenue chic décontractée pour un dîner d'automne
 ## 6. Confidentialité, sécurité et assistance
 
 ### Q : Mes photos et mes mensurations corporelles sont-elles privées ?
-**R :** Oui. Vos mensurations corporelles et les photos de votre garde-robe restent privées sur votre compte, et nous ne les vendons ni ne les partageons jamais avec des annonceurs. Les articles ne sont visibles par d'autres personnes que si vous choisissez de les publier sur le Marché publique.
+**R :** Oui. Vos mensurations corporelles et les photos de votre garde-robe restent privées sur votre compte, et nous ne les vendons ni ne les partageons jamais avec des annonceurs. Les articles ne sont visibles par d'autres personnes que si vous choisissez de les publier sur le Marché public.
 
 ### Q : Pourquoi mes écrans Aperçus ou Styliste semblaient-ils vides à mon arrivée ?
 **R :** Les statistiques et suggestions de tenues ont d'abord besoin de vêtements dans votre dressing. Dès que vous ajoutez quelques pièces, **Aperçus du dressing** et les suggestions du **Styliste** commencent à afficher des résultats.

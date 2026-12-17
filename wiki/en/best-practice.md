@@ -46,6 +46,14 @@ Five limits to keep in mind for multi-item closet photos:
 4. **Hold the Camera Steady**:
    Hold your phone parallel to the garment and keep it steady when taking the photo. Sharp photos make it easier to recognize fabrics like linen vs. cotton or wool vs. knitwear.
 
+### Multi-Angle Photos for Higher 3D & Styling Accuracy
+
+When the back of a garment has different details from the front—or whenever you want a more accurate 3D preview—upload extra photos of the same piece from the back and sides. Once the photos appear in **Your Closet**, drag the back and side photos onto the front photo to group them together. Your Stylist uses every angle to generate a more lifelike 3D garment and match your outfits more accurately.
+
+### Replacing Low-Resolution Receipt Images
+
+DressApp supports uploading purchase receipts that include product images. Because receipt thumbnails are usually very low resolution and can lose fabric, pattern, or color details, we recommend replacing the receipt image with a real photo of the garment once you have it in hand.
+
 ## 3. Closet Setup: 5-Day Starter Plans
 
 Adding your whole closet at once can feel like a chore. Breaking it into **5 days of 10 items** lets you build a **50-item core wardrobe in 5 days** using your free daily credits.
@@ -81,7 +89,23 @@ When your Stylist builds an outfit or packing list, it reads the saved tags on e
 4. **Dress Code / Style** (Casual, Smart-Casual, Business, Formal, Athletic, Festive/Traditional): Keeps gym wear or beach shorts out of formal or office suggestions.
 5. **Season & Pattern** (Spring, Summer, Fall, Winter; Solid, Striped, Plaid, Floral): Prevents clashing patterns and keeps heavy winter coats out of summer outfits.
 
-## 5. Stylist Tips: How to Ask for Better Outfits
+## 5. Organizing Sets, Seasons, Tags & Daily Outfits
+
+Once your clothes are in **Your Closet**, a few quick habits help your Stylist build sharper everyday looks:
+
+1. **Creating a Matched Set**:
+   To keep matching pieces styled together—such as a three-piece suit—upload photos of all three pieces first. Once they appear in **Your Closet**, drag the secondary pieces (for example, the vest and trousers) onto the main piece (the jacket photo) to link them as a set.
+
+2. **Selecting the Right Seasons**:
+   Your Stylist builds outfits around local weather and your calendar events. If you want to wear a garment year-round or only during specific seasons, open its item details and make sure every season you want is selected.
+
+3. **Using Bulk Tags for Daily Suggestions**:
+   You can select multiple items at once and assign the same tag to all of them. For example, for clothes you usually wear to work, select them in **Your Closet**, tap the **Tag** icon, type `"Work"`, and confirm. You can then use those tags in your **Daily Outfit Suggestion** settings.
+
+4. **Modifying Your Daily Outfit Suggestion**:
+   Like most of your daily outfit suggestion but want to change one or more items? Tap **Replace Items**, select the pieces you want to change while keeping the rest, and swipe through the carousel to swap them for other options from your closet.
+
+## 6. Stylist Tips: How to Ask for Better Outfits
 
 Every Stylist message on the Free plan uses **1 daily credit**. Giving a little context up front gets you a better answer in one turn.
 

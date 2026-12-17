@@ -13,7 +13,7 @@ La mayoría de las personas usa solo el **20% de su guardarropa el 80% del tiemp
 - **Captura rápida del armario**: Toma una foto de una prenda, un atuendo completo frente al espejo o varias prendas juntas, o importa desde un enlace de tienda en línea, recibo, etiqueta QR de producto u otra aplicación de armario. DressApp limpia el fondo, separa múltiples artículos y completa Categoría, Color, Tela, Corte, Temporada, Código de vestimenta y Nivel de abrigo. Todas las cuentas funcionan de inmediato sin necesidad de claves de API.
 - **Sistema acumulativo de créditos gratuitos**: Las cuentas del plan Gratuito reciben **10 créditos diarios** (acumulables hasta **300 créditos en 30 días**) más **5 créditos de foto de regalo por única vez** al registrarse. Agregar 10 prendas al día durante 5 días consume **50 créditos** para armar un armario básico de 50 piezas sin costo.
 - **Estilismo personal para la vida real**: Tu Estilista revisa tu armario, el clima local, los eventos de tu calendario, tus ajustes de modestia y tus medidas para sugerir atuendos completos o señalar básicos faltantes.
-- **Sugerencia diaria de atuendo**: **1 crédito** por look generado en el plan Gratuito.
+- **Sugerencia diaria de atuendo**: 1 crédito por look generado en el plan Gratuito; cambiar prendas individuales en un **Look diario** existente con **Editar prendas** usa 0 créditos adicionales.
 
 ### Planes y funciones de un vistazo
 
@@ -59,7 +59,7 @@ Para el Día 5, tendrás **50 prendas base** en tu armario digital y muchísimas
 - Escaneo de foto de atuendo completo (por ejemplo, 5 prendas detectadas en una foto): **5 créditos** (1 por prenda)
 - Mensaje de chat al Estilista: **1 crédito**
 - Armado de Maleta: **1 crédito por prenda** agregada a tu lista de viaje
-- Explorar tu armario, filtrar, editar detalles y usar el Planificador: **0 créditos (siempre gratis)**
+- Explorar tu armario, filtrar, editar detalles, usar el Planificador y cambiar prendas en un **Look diario** con **Editar prendas**: **0 créditos (siempre gratis)**
 
 ### P: ¿Cómo puedo obtener más espacio en el armario y créditos extra gratis?
 **R:** Comparte tu enlace personal de invitación en **Perfil** > **Invitar amigos**. Cada amigo que se registre mediante tu enlace te otorga **+10 espacios permanentes gratuitos en el armario** (ampliando tu armario Gratuito hasta **150 prendas**) además de créditos adicionales.
@@ -110,6 +110,9 @@ Por ejemplo: *"Arma un atuendo elegante-casual para una cena otoñal lluviosa us
 
 ### P: ¿Cuál es la diferencia entre pedir un atuendo y pedir una revisión de armario?
 **R:** Tu Estilista se adapta a tu pregunta. Cuando preguntas *"¿Qué debería ponerme para..."*, tu Estilista elige solo ropa que ya tienes en tu armario y arma atuendos completos que puedes usar hoy o programar. Cuando preguntas *"¿Qué le falta a mi armario?"*, tu Estilista revisa el equilibrio de tu clóset y sugiere incorporaciones prácticas que combinan bien con lo que ya posees.
+
+### P: ¿Puedo cambiar solo una o dos prendas de mi Look diario sin generar un atuendo completamente nuevo?
+**R:** Sí. En la tarjeta o vista de detalle del **Look diario** de hoy o mañana en **Estilista**, toca **Editar prendas**, marca las piezas que quieras reemplazar y pulsa **Cambiar seleccionadas** (o **Cancelar**). DressApp abre el **Planificador** mostrando solo las filas de categorías de esas capas mientras mantiene intacto el resto del conjunto. Desliza para elegir reemplazos, toca **Mostrar todas las capas** si deseas ajustar otras filas también (o **Solo seleccionadas** para ocultarlas de nuevo) y toca **Actualizar look diario** (o **Actualizar de todos modos** si aparece un aviso de abrigo o capas) para guardar en el lugar. Cambiar prendas manualmente usa **0 créditos adicionales** (solo generar una sugerencia diaria totalmente nueva consume 1 crédito en el plan Gratuito).
 
 ### P: ¿Cómo funciona el Planificador de Maleta?
 **R:** Abre **Maleta**, ingresa tu destino, fechas de viaje y tipo de viaje (vacaciones, viaje de negocios, escapada de fin de semana). DressApp consulta el pronóstico del clima y arma una lista de equipaje combinable con tu armario para cada día de tu viaje.

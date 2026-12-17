@@ -273,7 +273,7 @@
           },
           "detailhandel": {
             "label": "Detailhandel",
-            "classes": "bg-[rgba(232,96,60,0.10)] tekst-[rgb(232,96,60)] grens grens-[rgba(232,96,60,0.25)]"
+            "classes": "bg-[rgba(232,96,60,0.10)] text-[rgb(232,96,60)] border border-[rgba(232,96,60,0.25)]"
           }
         },
         "season_badges": "Gebruik gedempte chips met caps_label-typografie; vertrouw nooit alleen op kleur: voeg een pictogram of tekst toe."

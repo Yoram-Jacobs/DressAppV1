@@ -4,8 +4,32 @@
  * Topic definitions, icons, and route mapping for the DressApp 2-Layer Help System.
  */
 
+export type HelpTopicGroupId =
+  | 'getting-started'
+  | 'your-closet'
+  | 'styling-planning'
+  | 'shopping-community'
+  | 'experts-plans'
+  | 'guides-support';
+
+export interface HelpTopicGroup {
+  id: HelpTopicGroupId;
+  labelKey: string;
+  defaultLabel: string;
+}
+
+export const HELP_TOPIC_GROUPS: HelpTopicGroup[] = [
+  { id: 'getting-started', labelKey: 'help.group_getting_started', defaultLabel: 'Getting Started' },
+  { id: 'your-closet', labelKey: 'help.group_your_closet', defaultLabel: 'Building Your Closet' },
+  { id: 'styling-planning', labelKey: 'help.group_styling_planning', defaultLabel: 'Styling & Planning' },
+  { id: 'shopping-community', labelKey: 'help.group_shopping_community', defaultLabel: 'Shopping & Community' },
+  { id: 'experts-plans', labelKey: 'help.group_experts_plans', defaultLabel: 'Experts & Plans' },
+  { id: 'guides-support', labelKey: 'help.group_guides_support', defaultLabel: 'Guides & Support' },
+];
+
 export interface HelpTopic {
   id: string;
+  group: HelpTopicGroupId;
   labelKey: string;
   defaultLabel: string;
   iconName: string;
@@ -14,27 +38,27 @@ export interface HelpTopic {
 }
 
 export const HELP_TOPICS: HelpTopic[] = [
-  { id: 'overview', labelKey: 'help.overview_title', defaultLabel: 'Overview', iconName: 'BookOpen', wiki: 'overview', routeNames: ['Home', 'Welcome'] },
-  { id: 'best-practice', labelKey: 'help.best_practice_title', defaultLabel: 'Best Practices', iconName: 'CheckCircle2', wiki: 'best-practice' },
-  { id: 'qa', labelKey: 'help.qa_title', defaultLabel: 'Q&A & FAQ', iconName: 'HelpCircle', wiki: 'Q&A' },
-  { id: 'prerequisites', labelKey: 'help.prereq_title', defaultLabel: 'Prerequisites', iconName: 'ClipboardList', wiki: 'prerequisites' },
-  { id: 'adding-clothes', labelKey: 'help.add_clothes_title', defaultLabel: 'Adding Clothes', iconName: 'Camera', wiki: 'adding_clothes', routeNames: ['ClosetAdd', 'Scanner', 'DppScanner'] },
-  { id: 'closet-page', labelKey: 'help.closet_page_title', defaultLabel: 'Your Closet', iconName: 'Grid', wiki: 'closet_management', routeNames: ['Closet', 'ClosetStudio', 'ItemDetail', 'ClosetTab'] },
-  { id: 'ai-stylist', labelKey: 'help.stylist_title', defaultLabel: 'AI Stylist', iconName: 'Mic', wiki: 'ai_stylist', routeNames: ['Stylist', 'StylistTab', 'StylistChat'] },
-  { id: 'scheduler-push', labelKey: 'help.scheduler_push_title', defaultLabel: 'Daily Suggestions', iconName: 'Bell', wiki: 'scheduler', routeNames: ['DailyLook', 'Scheduler'] },
-  { id: 'profile-matters', labelKey: 'help.profile_title', defaultLabel: 'Your Profile', iconName: 'User', wiki: 'profile_management', routeNames: ['Profile', 'Me', 'MeTab', 'AvatarSettings'] },
-  { id: 'wardrobe-stats', labelKey: 'help.stats_title', defaultLabel: 'Wardrobe Insights', iconName: 'BarChart4', wiki: 'wardrobe_insights', routeNames: ['WardrobeInsights', 'Stats'] },
-  { id: 'dress-up', labelKey: 'help.planner_title', defaultLabel: 'Outfit Planner', iconName: 'Layers', wiki: 'outfit_planner', routeNames: ['OutfitCanvas', 'Planner', 'OutfitPlanner'] },
-  { id: '3d-dressing-room', labelKey: 'help.dressing3d_title', defaultLabel: '3D Try-On Dressing Room', iconName: 'Shirt', wiki: 'dressing_room_3d', routeNames: ['TryOn', 'TryOn3D', 'DressingRoom3D'] },
-  { id: 'suitcase', labelKey: 'help.suitcase_title', defaultLabel: 'Suitcase Packing', iconName: 'MapPin', wiki: 'suitcase_packing', routeNames: ['Suitcase', 'TripPlanner'] },
-  { id: 'marketplace', labelKey: 'help.market_title', defaultLabel: 'Marketplace', iconName: 'ShoppingBag', wiki: 'marketplace_listing', routeNames: ['Market', 'MarketTab', 'CreateListing', 'SandboxRoom'] },
-  { id: 'shopping-assistant', labelKey: 'help.shopping_assistant_title', defaultLabel: 'Shopping Assistant', iconName: 'Globe', wiki: 'chrome_extension' },
-  { id: 'import-wardrobe', labelKey: 'help.import_wardrobe_title', defaultLabel: 'Import Wardrobe', iconName: 'Search', wiki: 'import_wardrobe' },
-  { id: 'trend-scout', labelKey: 'help.trend_scout_title', defaultLabel: 'Trend Scout', iconName: 'TrendingUp', wiki: 'trend_scout', routeNames: ['TrendScout'] },
-  { id: 'experts', labelKey: 'help.experts_title', defaultLabel: 'Stylists & Experts', iconName: 'UserRound', wiki: 'experts_registry', routeNames: ['Experts', 'Professionals'] },
-  { id: 'campaigns', labelKey: 'help.campaigns_help_title', defaultLabel: 'Campaigns & Ads', iconName: 'Megaphone', wiki: 'campaigns' },
-  { id: 'tiers', labelKey: 'help.tiers_title', defaultLabel: 'Subscription Tiers & Credits', iconName: 'Wallet', wiki: 'monetization', routeNames: ['Subscription', 'Pricing'] },
-  { id: 'troubleshooting', labelKey: 'help.trouble_title', defaultLabel: 'Troubleshooting', iconName: 'HelpCircle', wiki: 'troubleshooting', routeNames: ['Troubleshooting', 'Admin'] },
+  { id: 'overview', group: 'getting-started', labelKey: 'help.overview_title', defaultLabel: 'Overview', iconName: 'BookOpen', wiki: 'overview', routeNames: ['Home', 'Welcome'] },
+  { id: 'prerequisites', group: 'getting-started', labelKey: 'help.prereq_title', defaultLabel: 'Prerequisites', iconName: 'ClipboardList', wiki: 'prerequisites' },
+  { id: 'profile-matters', group: 'getting-started', labelKey: 'help.profile_title', defaultLabel: 'Your Profile', iconName: 'User', wiki: 'profile_management', routeNames: ['Profile', 'Me', 'MeTab', 'AvatarSettings'] },
+  { id: 'adding-clothes', group: 'your-closet', labelKey: 'help.add_clothes_title', defaultLabel: 'Adding Clothes', iconName: 'Camera', wiki: 'adding_clothes', routeNames: ['ClosetAdd', 'Scanner', 'DppScanner'] },
+  { id: 'import-wardrobe', group: 'your-closet', labelKey: 'help.import_wardrobe_title', defaultLabel: 'Import Wardrobe', iconName: 'Search', wiki: 'import_wardrobe' },
+  { id: 'closet-page', group: 'your-closet', labelKey: 'help.closet_page_title', defaultLabel: 'Your Closet', iconName: 'Grid', wiki: 'closet_management', routeNames: ['Closet', 'ClosetStudio', 'ItemDetail', 'ClosetTab'] },
+  { id: 'wardrobe-stats', group: 'your-closet', labelKey: 'help.stats_title', defaultLabel: 'Wardrobe Insights', iconName: 'BarChart4', wiki: 'wardrobe_insights', routeNames: ['WardrobeInsights', 'Stats'] },
+  { id: 'ai-stylist', group: 'styling-planning', labelKey: 'help.stylist_title', defaultLabel: 'AI Stylist', iconName: 'Mic', wiki: 'ai_stylist', routeNames: ['Stylist', 'StylistTab', 'StylistChat'] },
+  { id: 'dress-up', group: 'styling-planning', labelKey: 'help.planner_title', defaultLabel: 'Outfit Planner', iconName: 'Layers', wiki: 'outfit_planner', routeNames: ['OutfitCanvas', 'Planner', 'OutfitPlanner'] },
+  { id: '3d-dressing-room', group: 'styling-planning', labelKey: 'help.dressing3d_title', defaultLabel: '3D Try-On Dressing Room', iconName: 'Shirt', wiki: 'dressing_room_3d', routeNames: ['TryOn', 'TryOn3D', 'DressingRoom3D'] },
+  { id: 'scheduler-push', group: 'styling-planning', labelKey: 'help.scheduler_push_title', defaultLabel: 'Daily Suggestions', iconName: 'Bell', wiki: 'scheduler', routeNames: ['DailyLook', 'Scheduler'] },
+  { id: 'suitcase', group: 'styling-planning', labelKey: 'help.suitcase_title', defaultLabel: 'Suitcase Packing', iconName: 'MapPin', wiki: 'suitcase_packing', routeNames: ['Suitcase', 'TripPlanner'] },
+  { id: 'trend-scout', group: 'shopping-community', labelKey: 'help.trend_scout_title', defaultLabel: 'Trend Scout', iconName: 'TrendingUp', wiki: 'trend_scout', routeNames: ['TrendScout'] },
+  { id: 'shopping-assistant', group: 'shopping-community', labelKey: 'help.shopping_assistant_title', defaultLabel: 'Shopping Assistant', iconName: 'Globe', wiki: 'chrome_extension' },
+  { id: 'marketplace', group: 'shopping-community', labelKey: 'help.market_title', defaultLabel: 'Marketplace', iconName: 'ShoppingBag', wiki: 'marketplace_listing', routeNames: ['Market', 'MarketTab', 'CreateListing', 'SandboxRoom'] },
+  { id: 'experts', group: 'experts-plans', labelKey: 'help.experts_title', defaultLabel: 'Stylists & Experts', iconName: 'UserRound', wiki: 'experts_registry', routeNames: ['Experts', 'Professionals'] },
+  { id: 'campaigns', group: 'experts-plans', labelKey: 'help.campaigns_help_title', defaultLabel: 'Campaigns & Ads', iconName: 'Megaphone', wiki: 'campaigns' },
+  { id: 'tiers', group: 'experts-plans', labelKey: 'help.tiers_title', defaultLabel: 'Subscription Tiers & Credits', iconName: 'Wallet', wiki: 'monetization', routeNames: ['Subscription', 'Pricing'] },
+  { id: 'best-practice', group: 'guides-support', labelKey: 'help.best_practice_title', defaultLabel: 'Best Practices', iconName: 'CheckCircle2', wiki: 'best-practice' },
+  { id: 'qa', group: 'guides-support', labelKey: 'help.qa_title', defaultLabel: 'Q&A & FAQ', iconName: 'HelpCircle', wiki: 'Q&A' },
+  { id: 'troubleshooting', group: 'guides-support', labelKey: 'help.trouble_title', defaultLabel: 'Troubleshooting', iconName: 'HelpCircle', wiki: 'troubleshooting', routeNames: ['Troubleshooting', 'Admin'] },
 ];
 
 /**

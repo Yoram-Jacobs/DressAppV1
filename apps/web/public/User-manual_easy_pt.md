@@ -70,6 +70,7 @@ Abra a aba **Planejador de Looks** dentro de **AI Stylist** na Web, ou abra o **
 4. Revise qualquer aviso térmico ou de camadas em **Requer atenção** e toque em um atalho de substituição sugerido para trocar na hora, ou toque em **Salvar mesmo assim**.
 5. Role até a prévia do avatar 2D; sempre que uma camada externa ficar sobre uma parte de cima, as visualizações lado a lado **Com Camada Externa** e **Sem Camada Externa** aparecem automaticamente. Toque em qualquer peça no avatar para abrir os detalhes dela.
 6. Abra **Métricas** para ver barras percentuais de combinação em Harmonia de Cores, Compatibilidade de Estampas, Caimento no Corpo, Adequação ao Clima, Adequação ao Evento e Adequação ao Local. Toque em **Salvar look**, renomeie ou adicione notas com o ícone de lápis, toque em **Compartilhar** ou toque em **Provar em 3D** para inspecionar em 3D.
+7. Para substituir itens específicos no **Look diário** de hoje ou de amanhã, abra o cartão ou a tela de detalhes no **Estilista**, toque em **Editar peças**, marque as peças que deseja trocar e toque em **Trocar selecionadas** (ou **Cancelar**). O **Planejador de Looks** abre mostrando apenas as fileiras de categoria das peças escolhidas, mantendo intactos todos os outros itens do **Look diário**. Deslize para escolher substituições do seu guarda-roupa, ou toque em **Mostrar todas as camadas** para ajustar outras fileiras também (e em **Apenas selecionadas** para ocultá-las novamente). Toque em **Atualizar look diário** (ou em **Atualizar mesmo assim** se aparecer um aviso de aquecimento ou camadas) para salvar o look atualizado no próprio lugar. Trocar peças manualmente usa 0 créditos extras.
 
 ### Passo 6: Provador 3D e Visualização 3D
 
@@ -102,7 +103,7 @@ Abra a aba **Planejador de Looks** dentro de **AI Stylist** na Web, ou abra o **
 2. Ative os lembretes diários, escolha os dias da semana desejados e defina o horário da manhã de sua preferência.
 3. Selecione **Casual**, **Trabalho / Formal**, **Esportivo** ou **Personalizado**.
 4. Ative a sincronização com o **Google Calendar**, permita acesso à **Localização** para o clima e permita notificações push no navegador ou no celular (1 crédito por sugestão matinal no **Gratuito**; ilimitado nos planos **Manager** e **Professional**).
-5. Abra a notificação matinal para ver o look, a nota de clima e a explicação de estilo.
+5. Abra a notificação matinal para ver o look, a nota de clima e a explicação de estilo. Toque em **Editar peças** se quiser trocar gratuitamente os itens selecionados no **Planejador de Looks** antes de tocar em **Vestir hoje**.
 
 ### Passo 10: Trend Scout e Estilizar com Meu Guarda-Roupa
 
@@ -153,7 +154,7 @@ Contas gratuitas recebem 10 créditos diários que acumulam por até 30 dias (at
 
 - Peças individuais, looks vestidos e fotos de várias peças no armário são separados em cards organizados com recortes limpos de estúdio e detalhes editáveis.
 - Montadas com suas próprias roupas, as sugestões de looks seguem o clima local, os compromissos do calendário e suas regras de recato.
-- As escolhas no **Planejador de Looks** atualizam em tempo real, exibem as visualizações lado a lado **Com Camada Externa** e **Sem Camada Externa** quando há sobreposição e giram suavemente em **Provar em 3D** e na **Visualização 3D** de peça única.
+- As escolhas no **Planejador de Looks** atualizam em tempo real, permitem trocar peças escolhidas em um **Look diário** sem perder o restante do visual, exibem as visualizações lado a lado **Com Camada Externa** e **Sem Camada Externa** quando há sobreposição e giram suavemente em **Provar em 3D** e na **Visualização 3D** de peça única.
 - Preços de compra, marcas e tamanhos importados permanecem bloqueados mesmo se você trocar ou atualizar as fotos das peças depois.
 
 ## 4. Solução rápida de problemas e dicas
@@ -161,6 +162,7 @@ Contas gratuitas recebem 10 créditos diários que acumulam por até 30 dias (at
 - Meu guarda-roupa está cheio no plano Gratuito: convide amigos pelo **Perfil** (+10 vagas por amigo até 150 peças) ou faça upgrade para **Manager** ou **Professional** para ter armazenamento ilimitado.
 - A foto de várias peças no armário foi bloqueada no Gratuito: uma foto de arara ou pilha pode restaurar até 15 itens, por isso contas gratuitas com menos de 15 créditos de foto não podem executar a captura múltipla. Toque em **Pular imagem** para adicionar peças uma por vez, compre um pacote de créditos para atingir 15+ créditos de foto ou faça upgrade para **Manager** ou **Professional**.
 - Se a visualização 3D ficar em branco no celular depois de trocar de aba ou bloquear a tela: aguarde um instante até que **Restaurando o estúdio 3D** restaure a cena 3D, ou toque em **Tentar novamente** ou **Mudar para 2D** sem perder suas escolhas de look.
+- Apenas algumas fileiras de categoria aparecem no **Planejador de Looks**: quando você abre o **Planejador de Looks** a partir de **Editar peças** em um **Look diário**, o DressApp mostra apenas as camadas escolhidas para trocar. Toque em **Mostrar todas as camadas** no banner superior para ver todas as fileiras de categoria, ou em **Apenas selecionadas** para ocultar o restante novamente.
 - **Auto** não montou um look no **Planejador de Looks**: remova filtros restritos de **Etiqueta** ou **Estilo**, confira se seu guarda-roupa tem partes de cima, partes de baixo (ou peças únicas) e calçados compatíveis e verifique se você tem ao menos 1 crédito diário disponível.
 - Câmera ou microfone não funcionam: permita acesso à câmera e ao microfone para o DressApp nas configurações do site no navegador ou nas configurações do celular e recarregue a página.
 - O estilo parece lento ou momentaneamente ocupado: as fotos são processadas em segundo plano enquanto você continua navegando, e o DressApp usa a rotação salva do seu guarda-roupa se o estilo na nuvem estiver momentaneamente ocupado.
@@ -169,6 +171,6 @@ Contas gratuitas recebem 10 créditos diários que acumulam por até 30 dias (at
 
 - Fazer downgrade de **Manager** ou **Professional** para **Gratuito** reduz as vagas extras do guarda-roupa para os 100 itens adicionados mais recentemente após sua confirmação.
 - Fotos de várias peças no armário funcionam melhor em cores sólidas e listras ou xadrezes simples; o DressApp pode não identificar peças sobrepostas ou estimar estampas escondidas.
-- Montar e salvar looks manualmente no **Planejador de Looks** é sempre gratuito; tocar em **Auto** consome 1 crédito de IA por sugestão de look.
+- Montar, salvar e trocar peças manualmente no **Planejador de Looks** (incluindo editar peças em um **Look diário**) é sempre gratuito; tocar em **Auto** ou gerar um **Look diário** totalmente novo usa 1 crédito de IA no plano **Gratuito**.
 - **Provar em 3D** e a **Visualização 3D** isolada exigem um navegador moderno ou celular com gráficos 3D (WebGL) ativados. A **Visualização 3D** de peça única nos cards funciona na Web, enquanto o Celular abre **Provar em 3D** a partir da prévia do **Planejador de Looks**.
 - Recursos de planos pagos: **Importar guarda-roupa** em massa, **Trend Scout** completo e anúncios **À venda** ou **Alugar** no Mercado exigem **Manager** ou **Professional**; listagens no **Diretório de Especialistas** e campanhas locais exigem **Professional**.

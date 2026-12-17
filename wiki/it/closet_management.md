@@ -17,7 +17,7 @@ La griglia **Armadio** organizza i tuoi capi digitalizzati per strato e tipo di 
 2. Filtra la griglia per strato o categoria del capo (`Strato base`, `Strato intermedio`, `Strato esterno / Guscio`, `Parte inferiore`, `Scarpe`, `Accessori`, `Abito`) oppure per origine e stato sul Mercato (`Privato`, `In vendita`, `Scambio`, `Dona`, `Negozio`).
 3. Digita parole descrittive semplici nella barra di ricerca (ad esempio, `"maglione caldo invernale"` o `"abito elegante matrimonio estivo"`) per trovare titoli, colori, materiali, stagioni e tag dei capi.
 4. Attiva la modalità **Seleziona** per scegliere più articoli contemporaneamente, taggarli in gruppo o eliminare vestiti che non indossi più.
-5. Collega i capi che stanno insieme come **Set coordinato** ( ad esempio un completo giacca e pantaloni o un set sportivo coordinato) affinché lo Stilista li suggerisca insieme, raggruppa varianti dello stesso capo di base in un **Gruppo di capi simili** oppure collega foto frontali, posteriori e laterali in un **Gruppi di articoli** per il **Prova 3D** multi-angolo.
+5. Collega i capi che stanno insieme come **Set coordinato** (ad esempio un completo giacca e pantaloni o un set sportivo coordinato) affinché lo Stilista li suggerisca insieme, raggruppa varianti dello stesso capo di base in un **Gruppo di capi simili** oppure collega foto frontali, posteriori e laterali in un **Gruppo di articoli** per la **Prova 3D** multi-angolo.
 6. Tocca qualsiasi scheda per aprire la pagina di dettaglio e aggiornare categoria, sottocategoria, colori, tessuto, fantasia, stagione, marca, taglia, prezzo di acquisto o tag, oppure usa i crediti foto per ritoccare la foto del capo.
 
 ## Risultati attesi

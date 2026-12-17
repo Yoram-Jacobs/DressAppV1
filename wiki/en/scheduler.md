@@ -9,7 +9,7 @@ Set up scheduled daily outfit suggestions matched to your morning weather foreca
 ## Prerequisites
 
 - Clothes saved in your DressApp closet.
-- Available credits: each generated daily suggestion uses 1 credit on the Free plan (from your 10 daily credits, rolling over up to 300 over 30 days). **Manager** and **Professional** plans include unlimited daily suggestions.
+- Available credits: each generated daily suggestion uses 1 credit on the Free plan (from your 10 daily credits, rolling over up to 300 over 30 days). **Manager** and **Professional** plans include unlimited daily suggestions. Swapping individual pieces on an existing **Daily Look** with **Edit Pieces** uses 0 extra credits.
 - Browser or mobile push notifications enabled for DressApp.
 - Location access enabled or a home address saved in **Profile** so DressApp can check your local weather forecast.
 - Optional: **Google Calendar** connected under **Profile** > **Subscription** for calendar-aware outfit matching.
@@ -23,19 +23,22 @@ Set up scheduled daily outfit suggestions matched to your morning weather foreca
 5. Optional: enter specific preferences in **Description** (for example, `"Always use short-sleeve T-shirts"`), or pick **Tags** from your closet so daily looks draw only from tagged pieces.
 6. Turn on **Push Alerts**, approve the browser or device notification prompt, and tap **Send Test Alert** to confirm alerts reach your notification tray.
 7. Optional: open **Profile** > **Subscription** and connect **Google Calendar** so your daily look reflects scheduled events. Changes save automatically.
+8. To replace individual items on today's or tomorrow's **Daily Look**, open it in **Stylist**, tap **Edit Pieces**, check the pieces you want to swap, and tap **Swap Selected** (or **Cancel**). **Outfit Planner** opens showing only the category rows for the layers you picked, keeping the rest of the outfit intact. Swipe to choose replacements, tap **Show all layers** if you want to adjust other rows too (or **Focus selected** to hide them again), and tap **Update Daily Look** (0 extra credits).
 
 ## Expected Results
 
-At your chosen time, DressApp sends a push alert with a complete outfit from your closet, the local weather forecast, and notes explaining why the look fits your day. Tapping the notification opens the outfit so you can wear or adjust it.
+At your chosen time, DressApp sends a push alert with a complete outfit from your closet, the local weather forecast, and notes explaining why the look fits your day. Tapping the notification opens the outfit so you can wear it or swap selected items in place and save (`Daily suggestion updated!`).
 
 ## Troubleshooting
 
 - **Test alert or morning alert never arrives**: Make sure **Push Alerts** is enabled, browser or OS notifications are allowed for DressApp, and a phone number is saved under **Contact** if prompted. Tap **Send Test Alert** after changing settings.
 - **Morning alerts stop on the Free plan**: Each generated proposal uses 1 daily credit. Check your balance under **Profile** > **Subscription** > **Daily credits**.
 - **Calendar meetings are ignored**: Reconnect **Google Calendar** under **Profile** > **Subscription** and confirm the events appear on your primary calendar.
+- **Warmth or layering warning appears when updating a Daily Look**: Tap a suggested replacement chip for an instant swap, or tap **Update Daily Look Anyway** to save your selection.
 
 ## Limitations
 
 - On the Free plan, a morning alert is skipped if your daily credit balance is zero.
+- Generating a fresh **Daily Look** with **New Look** uses 1 credit on the Free plan, while swapping pieces manually with **Edit Pieces** uses 0 extra credits.
 - Web push notifications depend on browser and operating system support; some devices pause browser push delivery when battery saver or notification blocking is active.
 - Narrow **Tags** filters or strict **Description** rules reduce the pool of eligible clothes and can lead to repeated outfits if few items match.

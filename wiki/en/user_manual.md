@@ -109,7 +109,7 @@ The Profile page serves as the core control panel for DressApp. Configuration fi
 4. **Body Measurements & Sizing (ANSUR II Regression Model & Sizing Predictor)**
    - **Why does it matter?**: It eliminates sizing guesswork, allowing automatic retail size calculation, external retail size comparison, and accurate virtual layering.
    - **Subsystem Dependencies**: Entering 4 basic parameters (**Height**, **Weight**, **Waist**, **Foot Length**) triggers the scikit-learn ANSUR II regression model (`body_predictor.py`) to auto-predict 6 structural dimensions (*Shoulders*, *Chest*, *Hip*, *Sleeve*, *Inseam*, *Outseam*). 
-     - **Deterministic Size Translation**: Once continuous measurements are predicted, the backend sizing engine dynamically converts them into retail clothing sizes: **Shirt Size** (XS-XXL based on chest), **Pants Size** (Waist in inches), **Shoe Size** (US US Men/Women and EU standards based on foot length and gender), **Dress Size** (US 0-14+ based on chest, waist, and hips), and **Bra Size** (Band + Cup based on chest and estimated underbust).
+     - **Deterministic Size Translation**: Once continuous measurements are predicted, the backend sizing engine dynamically converts them into retail clothing sizes: **Shirt Size** (XS-XXL based on chest), **Pants Size** (Waist in inches), **Shoe Size** (US Men/Women and EU standards based on foot length and gender), **Dress Size** (US 0-14+ based on chest, waist, and hips), and **Bra Size** (Band + Cup based on chest and estimated underbust).
      - **Auto-Population**: These recommended retail sizes are automatically populated in the *Detailed Edit Mode* fields inside the profile dashboard.
      - **Integrations**: Measurements are queried directly by the **Shopping Assistant** Chrome Extension content scripts to read size tables on partner websites (Zara, Asos) and recommend sizes.
 
@@ -182,6 +182,7 @@ Mix, match, layer, and review complete outfits using interactive carousels, smar
    - *Event Match* (occasion appropriateness)
    - *Location Match* (dress-code & modesty suitability)
 7. **Save, Rename, Share, or Preview in 3D**: Tap **Save Outfit** to store the look in your collection, click the Pencil icon to edit its name or description, use **Share** to send it, or tap **3D Try-On** to preview the outfit in 3D.
+8. **Swapping Pieces in a Daily Look**: On today's or tomorrow's **Daily Look** card or detail view in **AI Stylist**, tap **Edit Pieces**, check one or more pieces (`Tap one or more pieces to swap:`), and tap **Swap Selected** (or **Cancel**). **Outfit Planner** opens showing only the category rows for the layers you picked while keeping all other items intact. Swipe to choose replacements, or tap **Show all layers** to reveal every category row (and **Focus selected** to narrow back down). Tap **Update Daily Look** (or **Update Daily Look Anyway** if a warmth or layering notice appears) to save the updated look in place (`Daily suggestion updated!`, 0 extra credits).
 
 ---
 
@@ -221,7 +222,7 @@ Set daily styling alerts to receive outfit recommendations automatically.
 2. Toggle notifications, set a daily notification time, weekday frequency, and styling focus theme.
 3. Every morning, the background cron task (`APScheduler`) checks weather forecasts and sends a push notification.
 4. Tap the notification on your device (or view the web app's Notification Center) to open a proposal dialog displaying 3 styled suggestions.
-5. Save a suggestion directly to your **Wardrobe Diary**.
+5. Save a suggestion directly to your **Wardrobe Diary**, or tap **Edit Pieces** on a **Daily Look** to swap selected items in **Outfit Planner** at zero extra credit cost.
 
 ---
 
@@ -256,7 +257,7 @@ System liveness validation, financial bookkeeping, and user account management.
 
 - **Ingestion**: Items immediately populate the closet grid (~16ms). Background cutouts render clean, transparent PNG results.
 - **DPP Verified Badge**: Scanning valid passports displays the green information card with sustainability details.
-- **Outfit Planner**: Switching between Separates and Full Body locks conflicting slots cleanly, **Auto** spins carousels with AI styling advice, and dual **With / Without Outerwear** avatar canvases appear alongside 6 percentage metrics.
+- **Outfit Planner**: Switching between Separates and Full Body locks conflicting slots cleanly, **Auto** spins carousels with AI styling advice, dual **With / Without Outerwear** avatar canvases appear alongside 6 percentage metrics, and **Daily Look** piece swaps save in place (`Daily suggestion updated!`).
 - **3D Try-On & 3D View**: Standalone **3D View** opens directly on the garment without waiting for the avatar mesh, while **3D Try-On** renders layered garments in physical order with smooth 360° rotation, working Hood/Collar/Layer toggles, and multi-angle group textures.
 - **Voice Response**: Virtual Stylist text outputs play spoken audio automatically with a visible waveform indicator.
 - **Subscriptions**: Upgrading to a Manager or Professional plan immediately removes the closet capacity limit warning.
@@ -297,6 +298,7 @@ System liveness validation, financial bookkeeping, and user account management.
 - **WebGL Requirement for 3D Studio**: Both Web and Mobile 3D previews require WebGL-capable hardware/browsers; older devices without WebGL support should use the 2D Outfit Planner preview.
 - **Single-Photo 3D Back Textures**: If an item has only one front photo (and no linked **Item Group** back/side photos), the 3D engine automatically synthesizes a clean back texture from the front fabric rather than showing photographed back prints.
 - **Mobile 3D Entry Point**: On the mobile app, **3D Try-On** opens from the Outfit Planner preview; standalone **3D View** on individual item detail screens is currently available on Web.
+- **Daily Look Credits**: Generating a brand-new daily suggestion uses 1 credit on the Free plan, while swapping individual pieces manually with **Edit Pieces** uses 0 extra credits.
 - **Offline Client Modulations**: Mobile offline Piper ONNX speech synthesis uses fewer voice profiles than the server-side Gemini audio modal.
 - **Image Size Constraints**: Avatar and profile uploads are compressed locally in the browser to 82% quality to fit within the 16MB MongoDB document boundary.
 - **Receipt Parsing Scope**: Highly blurred, distorted, or handwritten receipts may fail data extraction.

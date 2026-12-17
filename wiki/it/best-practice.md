@@ -46,6 +46,14 @@ Cinque limiti da tenere presenti per le foto armadio multi-capo:
 4. **Tieni ferma la fotocamera**:
    Tieni il telefono parallelo al capo e fermo mentre scatti la foto. Foto nitide aiutano a distinguere tessuti come lino e cotone oppure lana e maglieria.
 
+### Foto multi-angolo per una maggiore precisione 3D e di stile
+
+Quando il retro di un capo presenta dettagli diversi dal davanti — oppure ogni volta che desideri un'anteprima 3D più fedele — carica altre foto dello stesso capo da dietro e di lato. Una volta che le foto compaiono in **Il tuo armadio**, trascina le foto del retro e dei lati sopra la foto frontale per raggrupparle. Il tuo Stilista utilizza ogni angolazione per generare un capo 3D più realistico e abbinare i tuoi outfit con maggiore precisione.
+
+### Sostituire le immagini a bassa risoluzione delle ricevute
+
+DressApp supporta il caricamento di ricevute d'acquisto che includono immagini dei prodotti. Poiché le miniature delle ricevute hanno di solito una risoluzione molto bassa e possono perdere dettagli di tessuto, fantasia o colore, consigliamo di sostituire l'immagine della ricevuta con una foto reale del capo non appena lo hai tra le mani.
+
 ## 3. Configurazione dell'armadio: piani iniziali in 5 giorni
 
 Aggiungere tutto l'armadio in una volta può sembrare impegnativo. Suddividerlo in **5 giorni da 10 capi** ti consente di costruire un **guardaroba essenziale di 50 capi in 5 giorni** usando i tuoi crediti giornalieri gratuiti.
@@ -78,10 +86,26 @@ Quando il tuo Stilista crea un outfit o una lista bagagli, legge i tag salvati s
 1. **Categoria e sottocategoria** (Parti superiori, Parti inferiori, Capospalla, Interi/Abiti, Calzature, Accessori, Abiti tradizionali): Se un blazer viene salvato come normale camicia anziché Capospalla, o una felpa con cappuccio come T-shirt a maniche corte, lo Stilista potrebbe sovrapporli in modo errato.
 2. **Colori** (Colore principale e secondario): La luce calda interna può far sembrare nero il blu navy o bianco il color crema.
 3. **Materiale / Tessuto** (Cotone, Lino, Lana, Denim, Pelle, Seta, ecc.): Aiuta a scegliere tessuti traspiranti con il caldo e strati caldi quando fa freddo.
-4. **Codice di abbigliamento / Stile** (Casuale, Elegante-casual, Lavoro, Formale, Sportivo, Festivo/Tradizionale): Tiene lontani i capi da palestra o gli shorts da mare dai suggerimenti formali o da ufficio.
+4. **Codice di abbigliamento / Stile** (Casual, Elegante-casual, Lavoro, Formale, Sportivo, Festivo/Tradizionale): Tiene lontani i capi da palestra o gli shorts da mare dai suggerimenti formali o da ufficio.
 5. **Stagione e fantasia** (Primavera, Estate, Autunno, Inverno; Tinta unita, Righe, Quadri, Floreale): Evita fantasie in conflitto e tiene fuori i cappotti invernali pesanti dagli outfit estivi.
 
-## 5. Consigli sullo Stilista: come chiedere outfit migliori
+## 5. Organizzare completi, stagioni, tag e outfit giornalieri
+
+Una volta che i tuoi vestiti sono in **Il tuo armadio**, poche semplici abitudini aiutano il tuo Stilista a creare look quotidiani più mirati:
+
+1. **Creare un completo coordinato**:
+   Per mantenere abbinati tra loro i capi coordinati — come un abito tre pezzi — carica prima le foto di tutti e tre i capi. Quando appaiono in **Il tuo armadio**, trascina i capi secondari (ad esempio il gilet e i pantaloni) sopra il capo principale (la foto della giacca) per collegarli come completo.
+
+2. **Selezionare le stagioni giuste**:
+   Il tuo Stilista crea gli outfit in base al meteo locale e agli eventi del tuo calendario. Se vuoi indossare un capo tutto l'anno o solo in stagioni specifiche, apri i dettagli del capo e assicurati che siano selezionate tutte le stagioni desiderate.
+
+3. **Usare i tag multipli per i suggerimenti giornalieri**:
+   Puoi selezionare più capi contemporaneamente e assegnare lo stesso tag a tutti. Ad esempio, per gli abiti che indossi di solito al lavoro, selezionali in **Il tuo armadio**, tocca l'icona **Etichetta**, digita `"Lavoro"` e conferma. Potrai poi usare quei tag nelle impostazioni del **Suggerimento outfit giornaliero**.
+
+4. **Modificare il suggerimento outfit giornaliero**:
+   Ti piace quasi tutto del suggerimento outfit giornaliero ma vuoi cambiare uno o più capi? Tocca **Sostituisci capi**, seleziona i capi che desideri cambiare mantenendo il resto e scorri il carosello per sostituirli con altre opzioni del tuo armadio.
+
+## 6. Consigli sullo Stilista: come chiedere outfit migliori
 
 Ogni messaggio allo Stilista sul piano Free utilizza **1 credito giornaliero**. Dare un po' di contesto all'inizio ti permette di ottenere una risposta migliore in un solo turno.
 

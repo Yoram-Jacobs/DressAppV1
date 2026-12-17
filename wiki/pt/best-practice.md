@@ -46,6 +46,14 @@ Cinco limites para ter em mente nas fotos de guarda-roupa com várias peças:
 4. **Segure a Câmera Firme**:
    Segure o celular paralelo à peça e mantenha-o firme ao tirar a foto. Fotos nítidas facilitam reconhecer tecidos como linho vs. algodão ou lã vs. malha.
 
+### Fotos de Múltiplos Ângulos para Maior Precisão em 3D e Looks
+
+Quando as costas de uma peça têm detalhes diferentes da frente — ou sempre que você quiser uma prévia 3D mais fiel —, envie fotos extras da mesma peça de costas e de lado. Assim que as fotos aparecerem em **Seu closet**, arraste as fotos das costas e das laterais sobre a foto da frente para agrupá-las. Seu Estilista usa cada ângulo para gerar uma peça 3D mais realista e combinar seus looks com mais precisão.
+
+### Substituindo Imagens de Recibos em Baixa Resolução
+
+O DressApp permite enviar recibos de compra que incluem imagens dos produtos. Como as miniaturas de recibos costumam ter resolução muito baixa e podem perder detalhes de tecido, estampa ou cor, recomendamos substituir a imagem do recibo por uma foto real da peça assim que ela estiver em mãos.
+
 ## 3. Montagem do Guarda-Roupa: Planos Iniciais de 5 Dias
 
 Adicionar todo o guarda-roupa de uma vez pode parecer trabalhoso. Dividir em **5 dias de 10 peças** permite montar um **guarda-roupa base de 50 peças em 5 dias** usando seus créditos diários gratuitos.
@@ -81,7 +89,23 @@ Quando seu Estilista monta um look ou uma lista de bagagem, ele lê as etiquetas
 4. **Código de Vestimenta / Estilo** (Casual, Esporte fino, Executivo, Formal, Esportivo, Festivo/Tradicional): Mantém roupas de academia ou shorts de praia fora de sugestões formais ou de trabalho.
 5. **Estação e Estampa** (Primavera, Verão, Outono, Inverno; Liso, Listrado, Xadrez, Floral): Evita estampas conflitantes e mantém casacos pesados de inverno fora dos looks de verão.
 
-## 5. Dicas do Estilista: Como Pedir Looks Melhores
+## 5. Organizando Conjuntos, Estações, Etiquetas e Looks Diários
+
+Assim que suas roupas estiverem em **Seu closet**, alguns hábitos rápidos ajudam seu Estilista a montar looks do dia a dia ainda mais certeiros:
+
+1. **Criando um Conjunto Combinado**:
+   Para manter peças que combinam sempre juntas nos looks — como um terno de três peças —, envie primeiro as fotos das três peças. Quando elas aparecerem em **Seu closet**, arraste as peças secundárias (por exemplo, o colete e a calça) sobre a peça principal (a foto do paletó) para vinculá-las como um conjunto.
+
+2. **Selecionando as Estações Certas**:
+   Seu Estilista monta looks com base no clima local e nos eventos do seu calendário. Se você quiser usar uma peça o ano todo ou apenas em estações específicas, abra os detalhes do item e verifique se todas as estações desejadas estão selecionadas.
+
+3. **Usando Etiquetas em Lote para Sugestões Diárias**:
+   Você pode selecionar várias peças de uma vez e atribuir a mesma etiqueta a todas elas. Por exemplo, para roupas que você costuma usar no trabalho, selecione-as em **Seu closet**, toque no ícone **Etiqueta**, digite `"Trabalho"` e confirme. Depois, você poderá usar essas etiquetas nas configurações de **Sugestão Diária de Look**.
+
+4. **Modificando sua Sugestão Diária de Look**:
+   Gostou da maior parte da sugestão diária de look, mas quer trocar uma ou mais peças? Toque em **Substituir Peças**, selecione os itens que deseja mudar mantendo o restante e deslize pelo carrossel para trocá-los por outras opções do seu guarda-roupa.
+
+## 6. Dicas do Estilista: Como Pedir Looks Melhores
 
 Cada mensagem ao Estilista no plano Gratuito usa **1 crédito diário**. Dar um pouco de contexto logo de início traz uma resposta melhor em um só turno.
 

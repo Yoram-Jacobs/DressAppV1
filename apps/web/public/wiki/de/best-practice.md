@@ -46,6 +46,14 @@ Fünf Grenzen, die Sie bei Kleiderschrank-Fotos mit mehreren Artikeln beachten s
 4. **Kamera ruhig halten**:
    Halten Sie Ihr Telefon parallel zum Kleidungsstück und halten Sie es beim Auslösen ruhig. Scharfe Fotos erleichtern die Unterscheidung von Stoffen wie Leinen vs. Baumwolle oder Wolle vs. Strick.
 
+### Fotos aus mehreren Blickwinkeln für höhere 3D- und Styling-Genauigkeit
+
+Wenn die Rückseite eines Kleidungsstücks andere Details aufweist als die Vorderseite – oder wenn Sie eine präzisere 3D-Vorschau wünschen –, laden Sie zusätzliche Fotos desselben Stücks von hinten und von der Seite hoch. Sobald die Fotos in **Ihr Kleiderschrank** erscheinen, ziehen Sie die Rück- und Seitenansichten auf das Foto der Vorderseite, um sie miteinander zu gruppieren. Ihr Stylist nutzt jeden Blickwinkel, um ein realistischeres 3D-Kleidungsstück zu erzeugen und Ihre Outfits noch treffsicherer abzustimmen.
+
+### Niedrig aufgelöste Kassenbon-Bilder ersetzen
+
+DressApp unterstützt das Hochladen von Kaufbelegen, die Produktbilder enthalten. Da Vorschaubilder auf Belegen meist sehr niedrig aufgelöst sind und Stoff-, Muster- oder Farbdetails verloren gehen können, empfehlen wir, das Belegbild durch ein echtes Foto des Kleidungsstücks zu ersetzen, sobald Sie es in den Händen halten.
+
 ## 3. Garderoben-Aufbau: 5-Tage-Starterpläne
 
 Die gesamte Garderobe auf einmal hinzuzufügen kann nach viel Arbeit klingen. Wenn Sie es auf **5 Tage mit je 10 Artikeln** aufteilen, bauen Sie mit Ihren kostenlosen täglichen Credits in **5 Tagen eine 50-teilige Basisgarderobe** auf.
@@ -81,7 +89,23 @@ Wenn Ihr Stylist ein Outfit oder eine Packliste zusammenstellt, liest er die ges
 4. **Dresscode / Stil** (Lässig, Smart-Casual, Business, Formell, Sportlich, Festlich/Traditionell): Hält Sportkleidung oder Strandshorts aus formellen oder Büro-Vorschlägen heraus.
 5. **Saison & Muster** (Frühling, Sommer, Herbst, Winter; Einfarbig, Gestreift, Kariert, Geblümt): Verhindert beißende Muster und hält schwere Wintermäntel aus Sommer-Outfits heraus.
 
-## 5. Stylist-Tipps: So fragen Sie nach besseren Outfits
+## 5. Sets, Saisons, Tags & tägliche Outfits organisieren
+
+Sobald Ihre Kleidung in **Ihr Kleiderschrank** liegt, helfen ein paar kurze Gewohnheiten Ihrem Stylisten dabei, stimmigere Alltagslooks zusammenzustellen:
+
+1. **Ein passendes Set erstellen**:
+   Damit zusammengehörige Teile – wie ein dreiteiliger Anzug – stets gemeinsam gestylt werden, laden Sie zunächst Fotos aller drei Teile hoch. Sobald sie in **Ihr Kleiderschrank** erscheinen, ziehen Sie die Nebenteile (zum Beispiel Weste und Hose) auf das Hauptteil (das Sakko-Foto), um sie als Set zu verknüpfen.
+
+2. **Die richtigen Saisons auswählen**:
+   Ihr Stylist stellt Outfits passend zum lokalen Wetter und Ihren Kalenderterminen zusammen. Wenn Sie ein Kleidungsstück das ganze Jahr über oder nur in bestimmten Jahreszeiten tragen möchten, öffnen Sie seine Artikeldetails und stellen Sie sicher, dass alle gewünschten Saisons ausgewählt sind.
+
+3. **Sammel-Tags für tägliche Vorschläge nutzen**:
+   Sie können mehrere Artikel gleichzeitig auswählen und ihnen allen denselben Tag zuweisen. Für Kleidung, die Sie üblicherweise bei der Arbeit tragen, wählen Sie diese beispielsweise in **Ihr Kleiderschrank** aus, tippen auf das **Etikett**-Symbol, geben „Arbeit“ ein und bestätigen. Diese Tags können Sie anschließend in den Einstellungen für **Tägliche Outfit-Vorschläge** verwenden.
+
+4. **Ihren täglichen Outfit-Vorschlag anpassen**:
+   Ihnen gefällt der Großteil Ihres täglichen Outfit-Vorschlags, aber Sie möchten ein oder mehrere Teile austauschen? Tippen Sie auf **Artikel ersetzen**, wählen Sie die Teile aus, die Sie ändern möchten, während der Rest erhalten bleibt, und wischen Sie durch das Karussell, um sie gegen andere Optionen aus Ihrem Kleiderschrank zu tauschen.
+
+## 6. Stylist-Tipps: So fragen Sie nach besseren Outfits
 
 Jede Nachricht an den Stylisten verbraucht im Kostenlos-Tarif **1 täglichen Credit**. Mit etwas Kontext zu Beginn erhalten Sie gleich in einer Antwort das bessere Ergebnis.
 
@@ -108,4 +132,4 @@ Jede Nachricht an den Stylisten verbraucht im Kostenlos-Tarif **1 täglichen Cre
 
 - Vermeiden Sie Ein-Wort-Anfragen wie *„Outfit“* oder *„Hilfe“*. Zu nennen, wohin Sie gehen und wie das Wetter ist, hilft sofort weiter.
 - Fragen Sie nach einem Outfit und nach einer Garderoben-Prüfung in getrennten Nachrichten, damit Sie für beides eine vollständige Antwort erhalten.
-- Halten Sie **Geschlecht**, **Kleidungsstil-Vorgabe (Modesty)** und **Heimatstandort** in Ihrem **Profil** aktuell, damit Ihr Stylist diese automatisch berücksichtigt.
+- Halten Sie **Geschlecht**, **Bedeckungsgrad** und **Heimatstandort** in Ihrem **Profil** aktuell, damit Ihr Stylist diese automatisch berücksichtigt.

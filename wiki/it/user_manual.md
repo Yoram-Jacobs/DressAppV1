@@ -182,6 +182,7 @@ Abbina, sovrapponi a strati ed esamina outfit completi usando caroselli interatt
    - *Event Match* (adeguatezza all'occasione)
    - *Location Match* (dress code e regole di sobrietà)
 7. **Salva, Rinomina, Condividi o Prova in 3D**: Tocca **Save Outfit** per salvare il look nella tua raccolta, fai clic sull'icona della matita per modificare nome o descrizione, usa **Share** per condividerlo o tocca **3D Try-On** per visualizzarlo in 3D.
+8. **Sostituire capi in un Look del giorno**: Sulla scheda o vista dettaglio del **Look del giorno** di oggi o domani in **Stilista IA**, tocca **Modifica capi**, seleziona uno o più capi (`Seleziona uno o più capi da sostituire:`) e tocca **Sostituisci selezionati** (o **Annulla**). **Pianificatore** si apre mostrando solo le righe di categoria degli strati scelti, mantenendo intatti tutti gli altri capi. Scorri per scegliere i sostituti, oppure tocca **Mostra tutti gli strati** per visualizzare ogni riga di categoria (e **Solo selezionati** per restringere di nuovo la vista). Tocca **Aggiorna look del giorno** (o **Aggiorna comunque** se compare un avviso di calore o stratificazione) per salvare sul posto il look aggiornato (`Suggerimento del giorno aggiornato!`, 0 crediti aggiuntivi).
 
 ---
 
@@ -221,7 +222,7 @@ Imposta avvisi di stile giornalieri per ricevere automaticamente raccomandazioni
 2. Attiva le notifiche, imposta un orario di notifica giornaliero, la frequenza settimanale e il tema di stile preferito.
 3. Ogni mattina, l'attività pianificata in background (`APScheduler`) controlla le previsioni meteo e invia una notifica push.
 4. Tocca la notifica sul tuo dispositivo (o visualizza il Centro Notifiche dell'app web) per aprire una finestra di proposta che mostra 3 suggerimenti di stile.
-5. Salva un suggerimento direttamente nel tuo **Diario del Guardaroba (Wardrobe Diary)**.
+5. Salva un suggerimento direttamente nel tuo **Diario del Guardaroba (Wardrobe Diary)**, oppure tocca **Modifica capi** su un **Look del giorno** per sostituire i capi selezionati in **Pianificatore** senza costi aggiuntivi in crediti.
 
 ---
 
@@ -256,7 +257,7 @@ Validazione dell'operatività del sistema, contabilità finanziaria e gestione d
 
 - **Acquisizione**: I capi popolano immediatamente la griglia del guardaroba (~16 ms). Gli scontorni dello sfondo producono risultati PNG trasparenti e nitidi.
 - **Badge DPP Verificato**: La scansione di passaporti validi mostra la scheda informativa verde con i dettagli sulla sostenibilità.
-- **Pianificatore di Outfit**: Il passaggio tra Separates e Full Body blocca correttamente gli slot in conflitto, **Auto** fa girare i caroselli con consigli IA e i doppi canvas **With / Without Outerwear** compaiono insieme a 6 metriche percentuali.
+- **Pianificatore di Outfit**: Il passaggio tra Separates e Full Body blocca correttamente gli slot in conflitto, **Auto** fa girare i caroselli con consigli IA, i doppi canvas **With / Without Outerwear** compaiono insieme a 6 metriche percentuali e le sostituzioni di capi su un **Look del giorno** si salvano sul posto (`Suggerimento del giorno aggiornato!`).
 - **3D Try-On e 3D View**: La **3D View** autonoma si apre direttamente sul capo senza attendere la mesh dell'avatar, mentre **3D Try-On** renderizza i capi a strati in ordine fisico con rotazione fluida a 360°, controlli funzionanti Cappuccio/Colletto/Strati e texture multi-angolo.
 - **Risposta Vocale**: Gli output testuali del Virtual Stylist riproducono automaticamente l'audio parlato con un indicatore visivo della forma d'onda.
 - **Abbonamenti**: L'upgrade a un piano Manager o Professional rimuove immediatamente l'avviso relativo al limite di capienza del guardaroba.
@@ -297,6 +298,7 @@ Validazione dell'operatività del sistema, contabilità finanziaria e gestione d
 - **Requisito WebGL per lo Studio 3D**: Sia le anteprime 3D Web che Mobile richiedono hardware e browser compatibili con WebGL; i dispositivi datati senza supporto WebGL devono usare l'anteprima 2D del Pianificatore di Outfit.
 - **Texture Posteriori 3D con Foto Singola**: Se un capo ha solo una foto frontale (e nessuna foto posteriore o laterale collegata tramite **Item Group**), il motore 3D sintetizza automaticamente una texture posteriore pulita dal tessuto frontale anziché mostrare stampe posteriori fotografate.
 - **Punto di Ingresso 3D su Mobile**: Nell'app mobile, **3D Try-On** si apre dall'anteprima del Pianificatore di Outfit; la vista autonoma **3D View** nelle schede dei singoli articoli è attualmente disponibile su Web.
+- **Crediti Look del giorno**: Generare un nuovo suggerimento giornaliero utilizza 1 credito sul piano Free, mentre sostituire singoli capi manualmente con **Modifica capi** utilizza 0 crediti aggiuntivi.
 - **Modulazioni Client Offline**: La sintesi vocale mobile offline Piper ONNX utilizza un numero inferiore di profili vocali rispetto al modello audio Gemini lato server.
 - **Vincoli sulle Dimensioni delle Immagini**: I caricamenti dell'avatar e del profilo vengono compressi localmente nel browser all'82% di qualità per rientrare nel limite di 16 MB dei documenti MongoDB.
 - **Ambito di Analisi delle Ricevute**: Ricevute molto sfocate, distorte o scritte a mano potrebbero non consentire l'estrazione dei dati.

@@ -182,6 +182,7 @@ Kombinieren, schichten und prüfen Sie komplette Outfits über interaktive Karus
    - *Event Match* (Anlass-Eignung)
    - *Location Match* (Dresscode- & Diskretionsprüfung)
 7. **Speichern, Umbenennen, Teilen oder in 3D ansehen**: Tippen Sie auf **Save Outfit**, um den Look zu sichern, klicken Sie auf das Stiftsymbol zum Bearbeiten von Namen oder Beschreibung, nutzen Sie **Share** zum Teilen oder tippen Sie auf **3D Try-On**, um das Outfit in 3D anzuprobieren.
+8. **Teile in einem Tageslook tauschen**: Tippen Sie auf der **Tageslook**-Karte oder in der Detailansicht für heute oder morgen unter **Stylistin** auf **Teile bearbeiten**, wählen Sie ein oder mehrere Teile aus (`Ein oder mehrere Teile zum Tauschen auswählen:`) und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). Der **Planer** öffnet sich und zeigt nur die Kategoriezeilen für die gewählten Schichten an, während alle übrigen Teile erhalten bleiben. Wischen Sie, um Ersatzteile zu wählen, oder tippen Sie auf **Alle Schichten anzeigen**, um alle Kategoriezeilen einzublenden (und **Nur Auswahl anzeigen**, um die Ansicht wieder einzugrenzen). Tippen Sie auf **Tages-Look aktualisieren** (oder **Trotzdem aktualisieren**, falls ein Wärme- oder Layering-Hinweis erscheint), um den aktualisierten Look direkt vor Ort zu speichern (`Tagesvorschlag aktualisiert!`, 0 zusätzliche Credits).
 
 ---
 
@@ -192,7 +193,7 @@ Prüfen Sie einzelne Kleidungsstücke in der eigenständigen 3D-Ansicht oder pro
    - **Komplettes Outfit im 3D Try-On**: Tippen Sie auf **3D Try-On** im Outfit-Planer, bei gespeicherten Outfits, auf Outfit-Karten des KI-Stylisten oder auf **3D Dressing Room** im **Kleiderschrank (Closet)** bzw. in der **Add Item**-Vorschau (sowie mobil in der Outfit-Planer-Vorschau).
    - **Eigenständige Artikelansicht (3D View)**: Öffnen Sie die Detailseite eines beliebigen Kleidungsstücks und tippen Sie auf **3D View**, um das Teil sofort isoliert in 3D zu prüfen – ganz ohne Download des Avatar-Modells. Tippen Sie im Studio jederzeit auf **Show Avatar**, um den Sitz an Ihrem 3D-Modell anzuzeigen, oder auf **Garment Only**, um den Avatar wieder auszublenden.
 2. **Im 3D-Studio navigieren**:
-   - Ziehen Sie beliebig über die Fläche, um um 360° zu drehen, zoomen Sie per Pinch-Geste oder Mausrad und nutzen Sie die Kamera-Voreinstellungen (**Full Body**, **Upper Body**, **Lower Body**, **Side view**, **Back view**, **360° Rotate** und **Reset**) für jeden Blickwinkel.
+   - Ziehen Sie beliebig über die Fläche, um die Ansicht um 360° zu drehen, zoomen Sie per Pinch-Geste oder Mausrad und nutzen Sie die Kamera-Voreinstellungen (**Full Body**, **Upper Body**, **Lower Body**, **Side view**, **Back view**, **360° Rotate** und **Reset**) für jeden Blickwinkel.
 3. **Passform, Schichten & Kleidungszustände anpassen**:
    - Öffnen Sie die einklappbare Schublade **Outfit Layers**, um übereinander getragene Teile in physischer Ankleidereihenfolge (von Unterkleidung bis Oberbekleidung und Accessoires) zu sehen. Klicken Sie auf das **Eye**-Symbol einer Schicht, um sie vorübergehend ein- oder auszublenden, oder klicken Sie auf die Zeile, um zur Artikelseite zu wechseln.
    - Schalten Sie kontextbezogene Steuerungen um, die automatisch bei passenden Artikeln erscheinen: **Hood On / Hood Off** (Hoodies und Kapuzenmäntel), **Collar Open / Collar Buttoned** (Kragenhemden) sowie **Full Bandana / Folded Band** (Bandanas und Stirnbänder).
@@ -221,7 +222,7 @@ Richten Sie tägliche Styling-Benachrichtigungen ein, um automatisch Outfit-Empf
 2. Aktivieren Sie Benachrichtigungen, legen Sie eine tägliche Benachrichtigungszeit, die Wochentags-Häufigkeit und das Styling-Fokusthema fest.
 3. Jeden Morgen prüft der Hintergrund-Cron-Task (`APScheduler`) die Wettervorhersage und sendet eine Push-Benachrichtigung.
 4. Tippen Sie auf die Benachrichtigung auf Ihrem Gerät (oder öffnen Sie das Benachrichtigungscenter der Web-App), um einen Vorschlagsdialog mit 3 gestylten Outfit-Vorschlägen anzuzeigen.
-5. Speichern Sie einen Vorschlag direkt in Ihrem **Garderobenkalender (Wardrobe Diary)**.
+5. Speichern Sie einen Vorschlag direkt in Ihrem **Garderobenkalender (Wardrobe Diary)** oder tippen Sie bei einem **Tageslook** auf **Teile bearbeiten**, um ausgewählte Stücke ohne zusätzliche Credit-Kosten im **Planer** zu tauschen.
 
 ---
 
@@ -256,7 +257,7 @@ Prüfung der Systemverfügbarkeit, Finanzbuchhaltung und Verwaltung von Nutzerko
 
 - **Erfassung**: Artikel erscheinen sofort im Kleiderschrank-Raster (~16 ms). Hintergrundfreistellungen liefern saubere, transparente PNG-Ergebnisse.
 - **Verifiziertes DPP-Abzeichen**: Das Scannen gültiger Produktpässe zeigt die grüne Informationskarte mit Nachhaltigkeitsdetails an.
-- **Outfit-Planer**: Der Wechsel zwischen Separates und Full Body sperrt widersprüchliche Slots sauber, **Auto** dreht Karussells mit KI-Styling-Empfehlung und doppelte **With / Without Outerwear**-Avatar-Flächen erscheinen zusammen mit 6 Prozent-Metriken.
+- **Outfit-Planer**: Der Wechsel zwischen Separates und Full Body sperrt widersprüchliche Slots sauber, **Auto** dreht Karussells mit KI-Styling-Empfehlung doppelte **With / Without Outerwear**-Avatar-Flächen erscheinen zusammen mit 6 Prozent-Metriken, und Teiletausche im **Tageslook** werden direkt vor Ort gespeichert (`Tagesvorschlag aktualisiert!`).
 - **3D Try-On & 3D View**: Die eigenständige **3D View** öffnet direkt das Kleidungsstück ohne auf das Avatar-Mesh zu warten, während **3D Try-On** geschichtete Kleidung in physischer Reihenfolge mit flüssiger 360°-Drehung, funktionierenden Hood-/Collar-/Layer-Schaltern und Mehrwinkel-Gruppentexturen rendert.
 - **Sprachantwort**: Textausgaben des virtuellen Stylisten spielen automatisch gesprochene Audioantworten mit einer sichtbaren Wellenformanzeige ab.
 - **Abonnements**: Ein Upgrade auf einen Manager- oder Professional-Tarif entfernt sofort die Warnung zum Kleiderschrank-Kapazitätslimit.
@@ -293,6 +294,7 @@ Prüfung der Systemverfügbarkeit, Finanzbuchhaltung und Verwaltung von Nutzerko
 
 ## 6. Einschränkungen
 
+- **Tageslook-Credits**: Das Generieren eines brandneuen täglichen Vorschlags verbraucht im Kostenlos-Tarif 1 Credit, während das manuelle Tauschen einzelner Teile über **Teile bearbeiten** 0 zusätzliche Credits verbraucht.
 - **Web-Speech-APIs im Browser**: Die native Sprache-zu-Text-Transkription ist auf Chrome und Safari beschränkt; andere Browser fallen auf die Standard-Texteingabe zurück.
 - **WebGL-Anforderung für das 3D-Studio**: Sowohl Web- als auch Mobil-3D-Vorschauen erfordern WebGL-fähige Hardware und Browser; ältere Geräte ohne WebGL-Unterstützung sollten die 2D-Outfit-Planer-Vorschau verwenden.
 - **3D-Rückseitentexturen bei Einzelfotos**: Hat ein Artikel nur ein Vorderseitenfoto (und keine über **Item Group** verknüpften Rück-/Seitenfotos), synthetisiert die 3D-Engine automatisch eine saubere Rückseitentextur aus dem Vorderseitenstoff statt fotografierter Rückendrucke anzuzeigen.

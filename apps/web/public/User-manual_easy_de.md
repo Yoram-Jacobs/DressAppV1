@@ -70,6 +70,7 @@ DressApp verwandelt die Kleidung in Ihrem physischen Kleiderschrank in eine durc
 4. Prüfen Sie jeden Hinweis unter **Prüfung empfohlen** zu Wärme oder Schichten und tippen Sie auf einen vorgeschlagenen Ersatz-Chip für einen sofortigen Tausch oder tippen Sie auf **Trotzdem speichern**.
 5. Scrollen Sie zur 2D-Avatar-Vorschau; immer wenn Oberbekleidung über einem Oberteil liegt, erscheinen automatisch die Ansichten **Mit Oberbekleidung** und **Ohne Oberbekleidung** nebeneinander. Tippen Sie auf ein beliebiges Kleidungsstück am Avatar, um dessen Details zu öffnen.
 6. Öffnen Sie **Metriken**, um prozentuale Bewertungsbalken für Farbharmonie, Musterkompatibilität, Passform, Wetterübereinstimmung, Anlassübereinstimmung und Standortübereinstimmung anzuzeigen. Tippen Sie auf **Outfit speichern**, benennen Sie es um oder fügen Sie über das Stiftsymbol Notizen hinzu, tippen Sie auf **Teilen** oder tippen Sie auf **3D-Anprobe**, um es in 3D zu prüfen.
+7. Um bestimmte Teile im heutigen oder morgigen **Tageslook** zu ersetzen, öffnen Sie die Karte oder Detailansicht unter **Stylistin**, tippen Sie auf **Teile bearbeiten**, markieren Sie die zu tauschenden Stücke und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). Der **Outfit-Planer** öffnet sich und zeigt nur die Kategoriezeilen für die gewählten Stücke an, während jedes andere Teil des **Tageslooks** erhalten bleibt. Wischen Sie, um Ersatzteile aus Ihrem Kleiderschrank auszuwählen, oder tippen Sie auf **Alle Schichten anzeigen**, um auch andere Zeilen anzupassen (und auf **Nur Auswahl anzeigen**, um sie wieder auszublenden). Tippen Sie auf **Tages-Look aktualisieren** (oder **Trotzdem aktualisieren**, falls ein Wärme- oder Layering-Hinweis erscheint), um den aktualisierten Look direkt vor Ort zu speichern. Das manuelle Tauschen von Teilen verbraucht 0 zusätzliche Credits.
 
 ### Schritt 6: 3D-Ankleidezimmer und 3D-Ansicht
 
@@ -102,7 +103,7 @@ DressApp verwandelt die Kleidung in Ihrem physischen Kleiderschrank in eine durc
 2. Aktivieren Sie tägliche Erinnerungen, wählen Sie die gewünschten Wochentage aus und legen Sie Ihre bevorzugte Morgenzeit fest.
 3. Wählen Sie **Lässig**, **Arbeit / Formell**, **Sportlich** oder **Benutzerdefiniert**.
 4. Aktivieren Sie die Synchronisierung mit **Google Calendar**, erlauben Sie den **Standort**-Zugriff für das Wetter und erlauben Sie Browser- oder Smartphone-Push-Benachrichtigungen (1 Credit pro Morgenvorschlag bei **Kostenlos**; unbegrenzt bei **Manager** und **Professional**).
-5. Öffnen Sie die morgendliche Benachrichtigung, um das Outfit, den Wetterhinweis und die Styling-Erklärung anzusehen.
+5. Öffnen Sie die morgendliche Benachrichtigung, um das Outfit, den Wetterhinweis und die Styling-Erklärung anzusehen. Tippen Sie auf **Teile bearbeiten**, wenn Sie ausgewählte Teile kostenlos im **Outfit-Planer** tauschen möchten, bevor Sie auf **Heute tragen** tippen.
 
 ### Schritt 10: Trend-Scout und Mit meinem Kleiderschrank stylen
 
@@ -153,7 +154,7 @@ Kostenlose Konten erhalten 10 tägliche Credits, die bis zu 30 Tage lang angesam
 
 - Einzelne Kleidungsstücke, getragene Outfits und Mehrfach-Kleiderschrankaufnahmen werden in geordnete Kleiderschrankkarten mit sauberen Studio-Freistellern und bearbeitbaren Details aufgeteilt.
 - Aus Ihrem eigenen Kleiderschrank zusammengestellte Outfit-Vorschläge passen zu lokalem Wetter, Kalenderterminen und Bedeckungsregeln.
-- Auswahlen im **Outfit-Planer** aktualisieren sich live, zeigen bei mehreren Schichten **Mit Oberbekleidung** und **Ohne Oberbekleidung** nebeneinander und drehen sich flüssig in **3D-Anprobe** und in der **3D-Ansicht** für einzelne Teile.
+- Auswahlen im **Outfit-Planer** aktualisieren sich live, ermöglichen das Tauschen ausgewählter Teile in einem **Tageslook**, ohne den Rest des Outfits zu verlieren, zeigen bei mehreren Schichten **Mit Oberbekleidung** und **Ohne Oberbekleidung** nebeneinander und drehen sich flüssig in **3D-Anprobe** und in der **3D-Ansicht** für einzelne Teile.
 - Importierte Kaufpreise, Marken und Größen bleiben gesperrt, auch wenn Sie später Kleidungsfotos austauschen oder aktualisieren.
 
 ## 4. Schnelle Fehlerbehebung und Tipps
@@ -161,6 +162,7 @@ Kostenlose Konten erhalten 10 tägliche Credits, die bis zu 30 Tage lang angesam
 - Mein Kleiderschrank ist im kostenlosen Tarif voll: Laden Sie Freunde über **Profil** ein (+10 Plätze pro Freund bis zu 150 Artikel) oder wechseln Sie zu **Manager** oder **Professional** für unbegrenzten Kleiderschrank-Speicherplatz.
 - Mehrfach-Kleiderschrankfoto wurde im kostenlosen Tarif blockiert: Eine Aufnahme eines Kleiderständers oder Stapels kann bis zu 15 Teile wiederherstellen, daher können kostenlose Konten mit weniger als 15 Foto-Credits keine Mehrfach-Erfassung ausführen. Tippen Sie auf **Bild überspringen**, um Teile einzeln hinzuzufügen, kaufen Sie ein Credit-Paket für 15+ Foto-Credits oder wechseln Sie zu **Manager** oder **Professional**.
 - Wenn die 3D-Ansicht auf dem Smartphone nach dem Tab-Wechsel oder Sperren des Bildschirms leer bleibt: Warten Sie kurz, bis **3D-Studio wird wiederhergestellt** die 3D-Ansicht wiederherstellt, oder tippen Sie auf **Erneut versuchen** bzw. **Zu 2D wechseln**, ohne Ihre Outfit-Auswahl zu verlieren.
+- Im **Outfit-Planer** erscheinen nur einige Kategoriezeilen: Wenn Sie den **Outfit-Planer** über **Teile bearbeiten** bei einem **Tageslook** öffnen, zeigt DressApp nur die zum Tausch gewählten Schichten an. Tippen Sie im oberen Banner auf **Alle Schichten anzeigen**, um alle Kategoriezeilen zu sehen, oder auf **Nur Auswahl anzeigen**, um die übrigen wieder auszublenden.
 - **Auto** hat im **Outfit-Planer** kein Outfit erstellt: Entfernen Sie strenge **Etikett**- oder **Stil**-Filter, stellen Sie sicher, dass Ihr Kleiderschrank passende Oberteile, Unterteile (oder Ganzkörperteile) und Schuhe enthält, und prüfen Sie, ob mindestens 1 täglicher Credit verfügbar ist.
 - Kamera oder Mikrofon funktionieren nicht: Erlauben Sie Kamera- und Mikrofonberechtigungen für DressApp in den Website-Einstellungen Ihres Browsers oder in den Telefoneinstellungen und laden Sie die Seite anschließend neu.
 - Das Styling wirkt langsam oder kurzzeitig ausgelastet: Fotos werden im Hintergrund gescannt, während Sie weiter stöbern, und DressApp nutzt Ihre gespeicherte Kleiderschrank-Rotation, falls das Cloud-Styling kurzzeitig ausgelastet ist.
@@ -169,6 +171,6 @@ Kostenlose Konten erhalten 10 tägliche Credits, die bis zu 30 Tage lang angesam
 
 - Ein Wechsel von **Manager** oder **Professional** zu **Kostenlos** reduziert die zusätzlichen Kleiderschrank-Plätze nach Ihrer Bestätigung auf die 100 zuletzt hinzugefügten Artikel.
 - Mehrfach-Kleiderschrankfotos funktionieren am besten bei einfarbiger Kleidung sowie einfachen Streifen oder Karos; überlappende Teile kann DressApp übersehen oder verdeckte Muster schätzen.
-- Das manuelle Zusammenstellen und Speichern von Outfits im **Outfit-Planer** ist immer kostenlos; das Tippen auf **Auto** verbraucht 1 KI-Credit pro Outfit-Vorschlag.
+- Das manuelle Zusammenstellen, Speichern und Tauschen von Teilen im **Outfit-Planer** (einschließlich der Bearbeitung von Teilen in einem **Tageslook**) ist immer kostenlos; das Tippen auf **Auto** oder das Generieren eines brandneuen **Tageslooks** verbraucht im **Kostenlos**-Tarif 1 KI-Credit.
 - **3D-Anprobe** und die eigenständige **3D-Ansicht** erfordern einen modernen Browser oder ein Smartphone mit aktivierter 3D-Grafik (WebGL). Die **3D-Ansicht** für einzelne Teile über Artikelkarten funktioniert im Web, während auf Mobilgeräten **3D-Anprobe** über die Vorschau im **Outfit-Planer** geöffnet wird.
 - Funktionen der kostenpflichtigen Tarife: Der Massenimport über **Garderobe importieren**, der vollständige **Trend-Scout** sowie Marktplatz-Anzeigen für **Zu verkaufen** oder **Mieten** erfordern **Manager** oder **Professional**; Einträge im **Experten-Verzeichnis** und lokale Kampagnen erfordern **Professional**.

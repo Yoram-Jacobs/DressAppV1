@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Linking, I18nManager, Platform } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 
@@ -9,7 +10,13 @@ interface SimpleMarkdownViewProps {
 
 export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
   const { colors, isDark } = useTheme();
-  const isRtl = I18nManager.isRTL;
+  const { i18n } = useTranslation();
+  const langCode = String(i18n.language || 'en').split('-')[0].toLowerCase();
+  const isRtl = I18nManager.isRTL || langCode === 'he' || langCode === 'ar';
+  const dirStyle = {
+    textAlign: (isRtl ? 'right' : 'left') as 'right' | 'left',
+    writingDirection: (isRtl ? 'rtl' : 'ltr') as 'rtl' | 'ltr',
+  };
 
   if (!markdown) return null;
 
@@ -98,7 +105,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
           {listItems.map((item, i) => (
             <View key={i} style={[styles.listItemRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.bullet, { color: colors.primary }]}>•</Text>
-              <Text style={[styles.listText, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+              <Text style={[styles.listText, { color: colors.foreground }, dirStyle]}>
                 {parseInline(item)}
               </Text>
             </View>
@@ -138,7 +145,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
     if (line.startsWith('# ')) {
       flushList(idx);
       elements.push(
-        <Text key={`h1-${idx}`} style={[styles.h1, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+        <Text key={`h1-${idx}`} style={[styles.h1, { color: colors.foreground }, dirStyle]}>
           {parseInline(line.slice(2))}
         </Text>
       );
@@ -148,7 +155,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
     if (line.startsWith('## ')) {
       flushList(idx);
       elements.push(
-        <Text key={`h2-${idx}`} style={[styles.h2, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+        <Text key={`h2-${idx}`} style={[styles.h2, { color: colors.foreground }, dirStyle]}>
           {parseInline(line.slice(3))}
         </Text>
       );
@@ -158,7 +165,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
     if (line.startsWith('### ')) {
       flushList(idx);
       elements.push(
-        <Text key={`h3-${idx}`} style={[styles.h3, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+        <Text key={`h3-${idx}`} style={[styles.h3, { color: colors.foreground }, dirStyle]}>
           {parseInline(line.slice(4))}
         </Text>
       );
@@ -177,7 +184,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
         elements.push(
           <View key={`num-${idx}`} style={[styles.numRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
             <Text style={[styles.numBadge, { color: colors.primary }]}>{match[1]}.</Text>
-            <Text style={[styles.numText, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+            <Text style={[styles.numText, { color: colors.foreground }, dirStyle]}>
               {parseInline(match[2])}
             </Text>
           </View>
@@ -201,7 +208,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
       flushList(idx);
       elements.push(
         <View key={`quote-${idx}`} style={[styles.quoteBox, { borderLeftColor: colors.primary, backgroundColor: colors.secondary }]}>
-          <Text style={[styles.quoteText, { color: colors.mutedFg, textAlign: isRtl ? 'right' : 'left' }]}>
+          <Text style={[styles.quoteText, { color: colors.mutedFg }, dirStyle]}>
             {parseInline(line.slice(2))}
           </Text>
         </View>
@@ -211,7 +218,7 @@ export function SimpleMarkdownView({ markdown }: SimpleMarkdownViewProps) {
 
     flushList(idx);
     elements.push(
-      <Text key={`p-${idx}`} style={[styles.paragraph, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+      <Text key={`p-${idx}`} style={[styles.paragraph, { color: colors.foreground }, dirStyle]}>
         {parseInline(line)}
       </Text>
     );

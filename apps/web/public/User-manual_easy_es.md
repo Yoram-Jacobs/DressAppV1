@@ -70,6 +70,7 @@ Abre la pestaña **Planificador de vestimenta** dentro de **Estilista IA** en la
 4. Revisa cualquier aviso de **Requiere atención** sobre abrigo o capas y toca una sugerencia de reemplazo para cambiar la prenda al instante, o toca **Guardar de todos modos**.
 5. Desplázate hasta la vista previa del avatar 2D; cuando una prenda exterior va sobre una prenda superior, aparecen automáticamente las vistas lado a lado **Con prenda exterior** y **Sin prenda exterior**. Toca cualquier prenda en el avatar para abrir sus detalles.
 6. Abre **Métricas** para ver las barras porcentuales de Armonía de color, Compatibilidad de estampados, Ajuste corporal, Adaptación al clima, Ajuste al evento y Ajuste al lugar. Toca **Guardar conjunto**, cambia el nombre o añade notas con el ícono del lápiz, toca **Compartir** o toca **Probar en 3D** para inspeccionarlo en 3D.
+7. Para reemplazar prendas específicas del **Look diario** de hoy o mañana, abre la tarjeta o vista de detalle en **Estilista**, toca **Editar prendas**, marca las piezas que quieras cambiar y pulsa **Cambiar seleccionadas** (o **Cancelar**). El **Planificador de vestimenta** se abre mostrando solo las filas de categorías de las piezas que elegiste, manteniendo intactas todas las demás prendas del **Look diario**. Desliza para elegir reemplazos de tu armario o toca **Mostrar todas las capas** para ajustar otras filas también (y **Solo seleccionadas** para ocultarlas de nuevo). Toca **Actualizar look diario** (o **Actualizar de todos modos** si aparece un aviso de abrigo o capas) para guardar el atuendo actualizado en el lugar. Cambiar prendas manualmente usa 0 créditos adicionales.
 
 ### Paso 6: Probador 3D y Vista 3D
 
@@ -102,7 +103,7 @@ Abre la pestaña **Planificador de vestimenta** dentro de **Estilista IA** en la
 2. Activa los recordatorios diarios, elige los días de la semana en que los quieres y define tu hora preferida de la mañana.
 3. Selecciona **Informal**, **Trabajo / Formal**, **Deportivo** o **Personalizado**.
 4. Activa la sincronización con **Google Calendar**, permite el acceso a **Ubicación** para el clima y permite las notificaciones push del navegador o del teléfono (1 crédito por sugerencia matutina en **Gratuito**; ilimitadas en **Manager** y **Professional**).
-5. Abre la notificación de la mañana para ver el atuendo, la nota del clima y la explicación de estilo.
+5. Abre la notificación de la mañana para ver el atuendo, la nota del clima y la explicación de estilo. Toca **Editar prendas** si quieres cambiar piezas seleccionadas en el **Planificador de vestimenta** gratis antes de tocar **Usar hoy**.
 
 ### Paso 10: Explorador de tendencias y Combinar con mi armario
 
@@ -153,7 +154,7 @@ Las cuentas gratuitas reciben 10 créditos diarios que se acumulan hasta por 30 
 
 - Las prendas individuales, los atuendos puestos y las tomas de armario con varias prendas se separan en tarjetas de armario ordenadas con recortes limpios de estudio y detalles editables.
 - Armadas a partir de tu propio armario, las sugerencias de atuendos coinciden con el clima local, los eventos de tu calendario y tus reglas de recato.
-- Las selecciones en el **Planificador de vestimenta** se actualizan en vivo, muestran vistas lado a lado **Con prenda exterior** y **Sin prenda exterior** cuando llevan capas y giran con fluidez en **Probar en 3D** y en la **Vista 3D** de una sola prenda.
+- Las selecciones en el **Planificador de vestimenta** se actualizan en vivo, te permiten cambiar prendas elegidas en un **Look diario** sin perder el resto del conjunto, muestran vistas lado a lado **Con prenda exterior** y **Sin prenda exterior** cuando llevan capas y giran con fluidez en **Probar en 3D** y en la **Vista 3D** de una sola prenda.
 - Los precios de compra, marcas y tallas importados permanecen bloqueados aunque cambies o actualices las fotos de la prenda más adelante.
 
 ## 4. Solución rápida de problemas y consejos
@@ -161,6 +162,7 @@ Las cuentas gratuitas reciben 10 créditos diarios que se acumulan hasta por 30 
 - Mi armario está lleno en el plan Gratuito: invita amigos desde **Perfil** (+10 espacios por amigo hasta llegar a 150 prendas) o mejora a **Manager** o **Professional** para tener almacenamiento ilimitado.
 - Se bloqueó una foto de armario con varias prendas en Gratuito: una sola foto de un perchero o pila puede restaurar hasta 15 prendas, por lo que las cuentas gratuitas con menos de 15 créditos de foto no pueden usar captura múltiple. Toca **Omitir imagen** para añadir prendas de una en una, compra un paquete de créditos para alcanzar 15 o más créditos de foto o mejora a **Manager** o **Professional**.
 - Si la vista 3D queda en blanco en tu teléfono tras cambiar de pestaña o bloquear la pantalla: espera un momento a que **Restaurando el estudio 3D** recupere la vista 3D, o toca **Reintentar** o **Cambiar a 2D** sin perder tus selecciones de atuendo.
+- Solo aparecen algunas filas de categorías en el **Planificador de vestimenta**: cuando abres el **Planificador de vestimenta** desde **Editar prendas** en un **Look diario**, DressApp muestra solo las capas que elegiste cambiar. Toca **Mostrar todas las capas** en el banner superior para ver todas las filas de categorías, o **Solo seleccionadas** para ocultar el resto de nuevo.
 - **Auto** no armó un atuendo en **Planificador de vestimenta**: quita filtros estrictos de **Etiqueta** o **Estilo**, asegúrate de tener en tu armario partes superiores, partes inferiores (o piezas de cuerpo entero) y calzado compatibles, y verifica que tengas al menos 1 crédito diario disponible.
 - La cámara o el micrófono no funcionan: permite el acceso a cámara y micrófono para DressApp en la configuración del sitio en tu navegador o en los ajustes del teléfono y luego recarga la página.
 - El análisis se siente lento o momentáneamente ocupado: las fotos se escanean en segundo plano mientras sigues navegando, y DressApp usa tu rotación de armario guardada si la capacidad de estilo en la nube está momentáneamente ocupada.
@@ -169,6 +171,6 @@ Las cuentas gratuitas reciben 10 créditos diarios que se acumulan hasta por 30 
 
 - Bajar de **Manager** o **Professional** a **Gratuito** reduce los espacios adicionales del armario hasta las 100 prendas añadidas más recientemente después de tu confirmación.
 - Las fotos de armario con varias prendas funcionan mejor con colores sólidos y rayas o cuadros simples; DressApp puede omitir prendas superpuestas o estimar estampados ocultos.
-- Armar y guardar atuendos manualmente en el **Planificador de vestimenta** siempre es gratis; tocar **Auto** consume 1 crédito IA por cada sugerencia de atuendo.
+- Armar, guardar y cambiar prendas manualmente en el **Planificador de vestimenta** (incluida la edición de piezas en un **Look diario**) siempre es gratis; tocar **Auto** o generar un **Look diario** totalmente nuevo usa 1 crédito IA en el plan **Gratuito**.
 - **Probar en 3D** y la **Vista 3D** individual requieren un navegador moderno o un teléfono con gráficos 3D (WebGL) habilitados. La **Vista 3D** de una sola prenda desde las tarjetas de ropa funciona en Web, mientras que Móvil abre **Probar en 3D** desde la vista previa del **Planificador de vestimenta**.
 - Funciones de planes de pago: la herramienta masiva **Importar armario**, el acceso completo a **Explorador de tendencias** y las publicaciones **En venta** o **Alquilar** del Mercado requieren **Manager** o **Professional**; aparecer en el **Directorio de expertos** y lanzar campañas locales requieren **Professional**.

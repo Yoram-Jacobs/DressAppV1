@@ -53,7 +53,7 @@ Zodra items zijn bevestigd en opgeslagen, nemen ze de **receipt-locked field**-b
    - De backend detecteert `"image" in mime_type` → stelt `is_image = True` in → voert `asyncio.gather(run_ocr(), run_visual())` uit.
 5. Als de backend `image_base64` retourneert, toont de kaart een door GarmentVision bijgesneden miniatuur; anders wordt de door de browser bijgesneden JPEG rechtstreeks gebruikt.
 
-> **Kredietefficiëntie:** De vorige architectuur OCR-de de volledige afbeelding op het moment dat de gebruiker deze selecteerde. De huidige architectuur stelt OCR uit tot extractietijd en draait alleen op de door de gebruiker geselecteerde subregio's. Een ontvangstbewijs met 4 items gaat van 1 OCR-oproep van een volledige pagina tot 4 oproepen in een kleine regio tegen een fractie van de symbolische kosten.
+> **Kredietefficiëntie:** De vorige architectuur voerde OCR uit op de volledige afbeelding op het moment dat de gebruiker deze selecteerde. De huidige architectuur stelt OCR uit tot extractietijd en draait alleen op de door de gebruiker geselecteerde subregio's. Een ontvangstbewijs met 4 items gaat van 1 OCR-oproep van een volledige pagina tot 4 oproepen in een kleine regio tegen een fractie van de symbolische kosten.
 
 ---
 
