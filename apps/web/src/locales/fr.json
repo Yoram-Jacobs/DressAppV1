@@ -1500,7 +1500,17 @@
     "colorConnector": " et ",
     "outfitTitleWithColorsPattern": "Tenue {{vibe}} {{season}} en {{colors}}",
     "outfitTitlePattern": "Tenue {{vibe}} {{season}}",
-    "outfitDescriptionPattern": "Une combinaison soigneusement assortie comprenant {{items}}. Parfaite pour un look harmonieux et confortable."
+    "outfitDescriptionPattern": "Une combinaison soigneusement assortie comprenant {{items}}. Parfaite pour un look harmonieux et confortable.",
+    "editPiecesInPlanner": "Modifier les pièces",
+    "selectPiecesToSwapHint": "Sélectionnez une ou plusieurs pièces à remplacer :",
+    "swapSelectedPieces": "Remplacer la sélection ({{count}})",
+    "showAllLayers": "Afficher toutes les couches",
+    "focusSelectedLayers": "Uniquement la sélection",
+    "editingDailyBanner": "Modification de la suggestion du jour ({{date}}) — faites défiler pour changer",
+    "updateDailyLook": "Mettre à jour le look",
+    "updateDailyAnyway": "Mettre à jour quand même",
+    "addOuterShell": "Couche extérieure",
+    "dailyProposalUpdated": "Suggestion du jour mise à jour !"
   },
   "outfitCompletion": {
     "cta": "Compléter la tenue",
@@ -6440,6 +6450,7 @@
       "woolWithoutBaseLayerTitle": "Pas de couche de base sous le pull en laine",
       "woolWithoutBaseLayerMessage": "Cette tenue ne comprend pas de couche de base. Porter un pull en laine directement sur la peau peut causer de l’inconfort.",
       "woolWithoutBaseLayerAction": "Ajoutez un t-shirt léger en coton, un maillot de corps ou une chemise ajustée sous le pull en laine."
-    }
+    },
+    "saveAnyway": "Enregistrer quand même"
   }
 }

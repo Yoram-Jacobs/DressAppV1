@@ -1500,7 +1500,17 @@
     "colorConnector": " e ",
     "outfitTitleWithColorsPattern": "Visual {{vibe}} {{season}} em {{colors}}",
     "outfitTitlePattern": "Visual {{vibe}} {{season}}",
-    "outfitDescriptionPattern": "Uma combinação cuidadosamente estilizada com {{items}}. Perfeita para um visual coordenado e confortável."
+    "outfitDescriptionPattern": "Uma combinação cuidadosamente estilizada com {{items}}. Perfeita para um visual coordenado e confortável.",
+    "editPiecesInPlanner": "Editar peças",
+    "selectPiecesToSwapHint": "Toque em uma ou mais peças para trocar:",
+    "swapSelectedPieces": "Trocar selecionadas ({{count}})",
+    "showAllLayers": "Mostrar todas as camadas",
+    "focusSelectedLayers": "Apenas selecionadas",
+    "editingDailyBanner": "Editando sugestão diária ({{date}}) — deslize para trocar peças",
+    "updateDailyLook": "Atualizar look diário",
+    "updateDailyAnyway": "Atualizar mesmo assim",
+    "addOuterShell": "Camada externa",
+    "dailyProposalUpdated": "Sugestão diária atualizada!"
   },
   "outfitCompletion": {
     "cta": "Completar o look",
@@ -6447,6 +6457,7 @@
       "woolWithoutBaseLayerTitle": "Sem camada base sob o suéter de lã",
       "woolWithoutBaseLayerMessage": "Este look não inclui uma camada base. Usar um suéter de lã diretamente sobre a pele pode causar desconforto.",
       "woolWithoutBaseLayerAction": "Adicione uma camiseta leve de algodão ou camisa ajustada sob o suéter de lã para mais conforto."
-    }
+    },
+    "saveAnyway": "Salvar mesmo assim"
   }
 }

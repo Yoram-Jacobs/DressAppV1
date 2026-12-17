@@ -1500,7 +1500,17 @@
     "colorConnector": "＆",
     "outfitTitleWithColorsPattern": "{{colors}}の{{season}}{{vibe}}{{suffix}}",
     "outfitTitlePattern": "{{season}}{{vibe}}{{suffix}}",
-    "outfitDescriptionPattern": "{{items}}を取り入れたこだわりのコーディネート。統一感があり、快適な着こなしに最適です。"
+    "outfitDescriptionPattern": "{{items}}を取り入れたこだわりのコーディネート。統一感があり、快適な着こなしに最適です。",
+    "editPiecesInPlanner": "アイテムを変更",
+    "selectPiecesToSwapHint": "入れ替えるアイテムを選択してください:",
+    "swapSelectedPieces": "選択を入れ替え ({{count}})",
+    "showAllLayers": "すべてのレイヤーを表示",
+    "focusSelectedLayers": "選択中のみ表示",
+    "editingDailyBanner": "デイリー提案を編集中 ({{date}}) — スワイプしてアイテムを変更",
+    "updateDailyLook": "デイリールックを更新",
+    "updateDailyAnyway": "このまま更新する",
+    "addOuterShell": "アウターシェル",
+    "dailyProposalUpdated": "デイリー提案を更新しました！"
   },
   "outfitCompletion": {
     "cta": "コーデを完成",
@@ -6448,6 +6458,7 @@
       "woolWithoutBaseLayerTitle": "ウールセーターの下にベースレイヤーがありません",
       "woolWithoutBaseLayerMessage": "このコーデにはベースレイヤーが含まれていません。ウールセーターを素肌に直接着ると不快感が生じることがあります。",
       "woolWithoutBaseLayerAction": "快適に着るために、ウールセーターの下に薄手のコットンTシャツやインナーを重ねてください。"
-    }
+    },
+    "saveAnyway": "このまま保存"
   }
 }

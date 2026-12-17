@@ -1500,7 +1500,17 @@
     "colorConnector": " и ",
     "outfitTitleWithColorsPattern": "{{vibe}} {{season}} образ: {{colors}}",
     "outfitTitlePattern": "{{vibe}} {{season}} образ",
-    "outfitDescriptionPattern": "Тщательно подобранное сочетание, включающее {{items}}. Идеально подходит для гармоничного и удобного образа."
+    "outfitDescriptionPattern": "Тщательно подобранное сочетание, включающее {{items}}. Идеально подходит для гармоничного и удобного образа.",
+    "editPiecesInPlanner": "Изменить вещи",
+    "selectPiecesToSwapHint": "Выберите одну или несколько вещей для замены:",
+    "swapSelectedPieces": "Заменить выбранное ({{count}})",
+    "showAllLayers": "Показать все слои",
+    "focusSelectedLayers": "Только выбранные",
+    "editingDailyBanner": "Редактирование образа дня ({{date}}) — прокрутите для замены",
+    "updateDailyLook": "Обновить образ дня",
+    "updateDailyAnyway": "Всё равно обновить",
+    "addOuterShell": "Верхний слой",
+    "dailyProposalUpdated": "Предложение дня обновлено!"
   },
   "outfitCompletion": {
     "cta": "Завершить образ",
@@ -6449,6 +6459,7 @@
       "woolWithoutBaseLayerTitle": "Нет базового слоя под шерстяным свитером",
       "woolWithoutBaseLayerMessage": "В этом образе нет базового слоя. Ношение шерстяного свитера прямо на теле может вызывать дискомфорт.",
       "woolWithoutBaseLayerAction": "Наденьте под шерстяной свитер лёгкую хлопковую футболку, майку или приталенную рубашку для комфорта."
-    }
+    },
+    "saveAnyway": "Всё равно сохранить"
   }
 }

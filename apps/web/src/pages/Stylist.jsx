@@ -57,7 +57,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { Pencil } from 'lucide-react';
+import { Pencil, Check } from 'lucide-react';
 import { useClosetStore } from '@/lib/useClosetStore';
 import { closetStore } from '@/lib/closetStore';
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
@@ -79,7 +79,7 @@ import { ItemFloater } from '@/components/stylist/ItemFloater';
 import HarmonyBadge from '@/components/stylist/HarmonyBadge';
 import ShareOutfitModal from '@/components/stylist/ShareOutfitModal';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import DressMeShuffler from '@/components/stylist/DressMeShuffler';
+import DressMeShuffler, { detectAccessoryRole, isOuterShellGarment } from '@/components/stylist/DressMeShuffler';
 import OutfitPlannerPane from '@/components/stylist/OutfitPlannerPane';
 import StylistGuidedTour from '@/components/stylist/StylistGuidedTour';
 import {
@@ -772,13 +772,14 @@ export default function Stylist() {
     }
   }, [setNotifications]);
 
-  const handleEditProposalInPlanner = useCallback((prop, targetDateStr) => {
+  const handleEditProposalInPlanner = useCallback((prop, targetDateStr, swapTargets = null) => {
     if (!prop) return;
     const sourceProp = prop.proposal_raw || prop;
     shufflerUIStore.setState({
       editingProposal: {
         ...sourceProp,
         date: targetDateStr || sourceProp.date || formatLocalDate(new Date()),
+        swapTargets: Array.isArray(swapTargets) && swapTargets.length > 0 ? swapTargets : null,
         loadToken: Date.now(),
       },
     });
@@ -787,6 +788,15 @@ export default function Stylist() {
       shuffleScrollRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }, 60);
   }, [setActiveTab]);
+
+  const [isSelectingSwapPieces, setIsSelectingSwapPieces] = useState(false);
+  const [selectedSwapKeys, setSelectedSwapKeys] = useState([]);
+  const [detailSubTab, setDetailSubTab] = useState('pieces');
+
+  useEffect(() => {
+    setIsSelectingSwapPieces(false);
+    setSelectedSwapKeys([]);
+  }, [selectedOutfitForDetail?.id]);
 
   useEffect(() => {
     if (cachedNotifications && cachedNotifications.length > 0) {
@@ -2654,8 +2664,17 @@ export default function Stylist() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => handleEditProposalInPlanner(targetOutfit.proposal_raw || targetOutfit, outfitDateStr)}
-                  className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-1.5 px-4 py-[5px] leading-[22px] !shadow-none border border-[#666] hover:!border-[var(--primary-color)] hover:!text-[var(--primary-color)]"
+                  onClick={() => {
+                    setDetailSubTab('pieces');
+                    setSelectedSwapKeys([]);
+                    setIsSelectingSwapPieces((prev) => !prev);
+                  }}
+                  className={cn(
+                    "rounded-full h-auto text-xs font-semibold inline-flex items-center gap-1.5 px-4 py-[5px] leading-[22px] !shadow-none border hover:!border-[var(--primary-color)] hover:!text-[var(--primary-color)]",
+                    isSelectingSwapPieces
+                      ? "border-[var(--primary-color)] bg-[var(--primary-color)]/10 text-[var(--primary-color)]"
+                      : "border-[#666]"
+                  )}
                   data-testid="detail-edit-daily-pieces-btn"
                 >
                   <Pencil className="!h-3.5 !w-3.5" />
@@ -2851,7 +2870,7 @@ export default function Stylist() {
                   )}
                 </div>
                 <Separator />
-                <Tabs defaultValue="pieces" className="w-full">
+                <Tabs value={detailSubTab} onValueChange={setDetailSubTab} className="w-full">
                   <TabsList className="inline-flex items-center gap-0 bg-[var(--accent-beige)] border border-[#ebebeb] rounded-full p-1 mb-5 w-fit">
                     <TabsTrigger
                       value="pieces"
@@ -2868,24 +2887,115 @@ export default function Stylist() {
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent value="pieces" className="w-full">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-color)] mb-3.5">
-                      {t('outfits.outfitPieces', { defaultValue: 'Outfit Pieces' })}
+                    <div className="flex items-center justify-between gap-2 flex-wrap mb-3.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-color)]">
+                        {t('outfits.outfitPieces', { defaultValue: 'Outfit Pieces' })}
+                      </div>
+                      {isDaily && isSelectingSwapPieces && (
+                        <div className="flex items-center gap-2 flex-wrap" data-testid="piece-selection-action-bar">
+                          <span className="text-xs font-medium text-[var(--primary-color)]">
+                            {t('stylist.selectPiecesToSwapHint', { defaultValue: 'Tap one or more pieces to swap:' })}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={selectedSwapKeys.length === 0}
+                            data-testid="confirm-swap-pieces-btn"
+                            onClick={() => {
+                              const owCount = rawGarments.filter((item) => String(item?.role || '').toLowerCase() === 'outerwear').length;
+                              const owDocs = rawGarments
+                                .filter((item) => String(item?.role || '').toLowerCase() === 'outerwear')
+                                .map((item) => {
+                                  const itemCid = item?.closet_item_id || item?.id;
+                                  return closetItems.find((c) => c && (c.id === itemCid || c._id === itemCid)) || item;
+                                });
+                              const hasMixedOwLayers = owCount >= 2 && owDocs.some((d) => !isOuterShellGarment(d)) && owDocs.some((d) => isOuterShellGarment(d));
+                              const swapTargets = rawGarments
+                                .map((item, idx) => {
+                                  const itemCid = item?.closet_item_id || item?.id;
+                                  const pKey = `${idx}:${itemCid || item?.role || idx}`;
+                                  if (!selectedSwapKeys.includes(pKey)) return null;
+                                  const cDoc = closetItems.find((c) => c && (c.id === itemCid || c._id === itemCid)) || item;
+                                  const rawRole = String(item?.role || '').toLowerCase();
+                                  let slotType = rawRole;
+                                  if (['footwear', 'shoes'].includes(rawRole)) slotType = 'shoes';
+                                  else if (['accessory', 'headwear', 'hat', 'watch', 'glasses', 'bag', 'belt', 'scarf'].includes(rawRole)) slotType = 'accessory';
+                                  else if (rawRole === 'outerwear') {
+                                    if (owCount >= 2) {
+                                      if (hasMixedOwLayers) {
+                                        slotType = isOuterShellGarment(cDoc) ? 'outerwear_shell' : 'outerwear';
+                                      } else {
+                                        const owIdx = rawGarments.filter((x, xi) => xi <= idx && String(x?.role || '').toLowerCase() === 'outerwear').length - 1;
+                                        slotType = owIdx >= 1 ? 'outerwear_shell' : 'outerwear';
+                                      }
+                                    } else {
+                                      slotType = 'outerwear';
+                                    }
+                                  }
+                                  return {
+                                    closet_item_id: itemCid,
+                                    role: slotType === 'outerwear_shell' ? 'outerwear' : slotType,
+                                    slotType,
+                                    subRole: slotType === 'accessory' ? detectAccessoryRole(cDoc) : null,
+                                  };
+                                })
+                                .filter(Boolean);
+                              setIsSelectingSwapPieces(false);
+                              setSelectedSwapKeys([]);
+                              handleEditProposalInPlanner(targetOutfit.proposal_raw || targetOutfit, outfitDateStr, swapTargets);
+                            }}
+                            className="h-7 px-3 rounded-full text-xs font-semibold text-white bg-[var(--primary-color)] hover:bg-[var(--dark-color)]"
+                          >
+                            {t('stylist.swapSelectedPieces', { count: selectedSwapKeys.length, defaultValue: `Swap Selected (${selectedSwapKeys.length})` })}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            data-testid="cancel-swap-pieces-btn"
+                            onClick={() => {
+                              setIsSelectingSwapPieces(false);
+                              setSelectedSwapKeys([]);
+                            }}
+                            className="h-7 px-2.5 rounded-full text-xs"
+                          >
+                            {t('common.cancel', { defaultValue: 'Cancel' })}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 max-[420px]:grid-cols-1 gap-3">
                       {rawGarments.map((g, idx) => {
                         const cid = g?.closet_item_id || g?.id;
                         const closetItem = closetItems.find(it => it && (it.id === cid || it._id === cid));
                         const imgUrl = resolveMediaUrl(bestImageUrl(closetItem) || g?.image_url || g?.clean_image_url || closetItem?.image_url);
+                        const pieceKey = `${idx}:${cid || g?.role || idx}`;
+                        const isSelectedForSwap = isDaily && isSelectingSwapPieces && selectedSwapKeys.includes(pieceKey);
                         return (
                           <div
                             key={idx}
-                            onClick={() => navigate(`/closet/${cid}`, {
-                              state: {
-                                fromOutfits: true,
-                                returnToOutfitId: targetOutfit.id
+                            onClick={() => {
+                              if (isDaily && isSelectingSwapPieces) {
+                                setSelectedSwapKeys((prev) => (
+                                  prev.includes(pieceKey) ? prev.filter((k) => k !== pieceKey) : [...prev, pieceKey]
+                                ));
+                                return;
                               }
-                            })}
-                            className="bg-white border border-[#ccc] rounded-[12px] p-3.5 flex items-center gap-3 cursor-pointer transition-all duration-180 hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.1)] hover:-translate-y-0.5 group"
+                              navigate(`/closet/${cid}`, {
+                                state: {
+                                  fromOutfits: true,
+                                  returnToOutfitId: targetOutfit.id
+                                }
+                              });
+                            }}
+                            className={cn(
+                              "bg-white rounded-[12px] p-3.5 flex items-center gap-3 cursor-pointer transition-all duration-180 group border",
+                              isDaily && isSelectingSwapPieces
+                                ? isSelectedForSwap
+                                  ? "border-[var(--primary-color)] bg-[var(--primary-shadow)] shadow-[0_4px_14px_rgba(31,107,92,0.12)]"
+                                  : "border-[#ccc] hover:border-[var(--primary-color)]"
+                                : "border-[#ccc] hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.1)] hover:-translate-y-0.5"
+                            )}
                           >
                             <div className="w-12 h-12 rounded-xl bg-[var(--primary-shadow)] text-[var(--primary-color)] flex items-center justify-center flex-shrink-0 overflow-hidden">
                               <PieceThumbnail
@@ -2900,7 +3010,23 @@ export default function Stylist() {
                                 {g.title || g.description || closetItem?.title || closetItem?.name || t('addItem.preflight.untitled', { defaultValue: 'Garment' })}
                               </div>
                             </div>
-                            <ChevronRight className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0 transition-all duration-180 group-hover:text-[var(--primary-color)] group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                            {isDaily && isSelectingSwapPieces ? (
+                              <span
+                                data-testid={`piece-select-circle-${idx}`}
+                                aria-checked={isSelectedForSwap}
+                                role="checkbox"
+                                className={cn(
+                                  "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
+                                  isSelectedForSwap
+                                    ? "bg-[var(--primary-color)] border-[var(--primary-color)] text-white"
+                                    : "bg-white border-[#b9b4aa]"
+                                )}
+                              >
+                                {isSelectedForSwap && <Check className="w-3 h-3 stroke-[3]" />}
+                              </span>
+                            ) : (
+                              <ChevronRight className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0 transition-all duration-180 group-hover:text-[var(--primary-color)] group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
+                            )}
                           </div>
                         );
                       })}
@@ -3543,7 +3669,13 @@ export default function Stylist() {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            onClick={() => handleEditProposalInPlanner(effectiveProposal, targetDateStr)}
+                                            onClick={() => {
+                                              setUserDismissedDetail(false);
+                                              setSelectedOutfitForDetail(proposalToOutfit(effectiveProposal, targetDateStr));
+                                              setDetailSubTab('pieces');
+                                              setSelectedSwapKeys([]);
+                                              setIsSelectingSwapPieces(true);
+                                            }}
                                             className="rounded-xl flex items-center gap-1.5 shadow-sm text-xs"
                                             data-testid="daily-edit-pieces-btn"
                                           >

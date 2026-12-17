@@ -1943,7 +1943,7 @@ _INCLUDING_RE = re.compile(
 
 
 _BARE_LIST_PREFIX_RE = re.compile(
-    r"^(?:Curated\s+(?:designer\s+)?outfit(?:,)?\s+including|מראה\s+מותאם\s+אישית(?:,)?\s+הכולל)\b",
+    r"^(?:Curated\s+(?:designer\s+)?(?:outfit|look)(?:,)?\s+including|(?:מראה|לוק)\s+מותאם\s+אישית(?:,)?\s+הכולל)\b",
     flags=re.IGNORECASE,
 )
 

@@ -1500,7 +1500,17 @@
     "colorConnector": " 与 ",
     "outfitTitleWithColorsPattern": "{{colors}}{{season}}{{vibe}}{{suffix}}",
     "outfitTitlePattern": "{{season}}{{vibe}}{{suffix}}",
-    "outfitDescriptionPattern": "精心搭配的造型组合，包含 {{items}}。兼具协调感与舒适感。"
+    "outfitDescriptionPattern": "精心搭配的造型组合，包含 {{items}}。兼具协调感与舒适感。",
+    "editPiecesInPlanner": "编辑单品",
+    "selectPiecesToSwapHint": "点击要替换的一件或多件单品：",
+    "swapSelectedPieces": "替换所选 ({{count}})",
+    "showAllLayers": "显示全部层次",
+    "focusSelectedLayers": "仅看所选",
+    "editingDailyBanner": "正在编辑每日穿搭建议 ({{date}}) — 滑动即可替换单品",
+    "updateDailyLook": "更新每日穿搭",
+    "updateDailyAnyway": "仍然更新",
+    "addOuterShell": "外层外套",
+    "dailyProposalUpdated": "每日建议已更新！"
   },
   "outfitCompletion": {
     "cta": "完成搭配",
@@ -6447,6 +6457,7 @@
       "woolWithoutBaseLayerTitle": "羊毛毛衣内缺少打底衫",
       "woolWithoutBaseLayerMessage": "这套穿搭没有包含打底衫。将羊毛毛衣直接贴身穿着可能会引起不适。",
       "woolWithoutBaseLayerAction": "建议在羊毛毛衣里面搭配一件轻薄的纯棉T恤、打底衫或修身衬衫以提高舒适度。"
-    }
+    },
+    "saveAnyway": "仍然保存"
   }
 }

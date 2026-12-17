@@ -1500,7 +1500,17 @@
     "colorConnector": " e ",
     "outfitTitleWithColorsPattern": "Look {{vibe}} {{season}} in {{colors}}",
     "outfitTitlePattern": "Look {{vibe}} {{season}}",
-    "outfitDescriptionPattern": "Una combinazione curata nei dettagli che include {{items}}. Perfetta per un look coordinato e confortevole."
+    "outfitDescriptionPattern": "Una combinazione curata nei dettagli che include {{items}}. Perfetta per un look coordinato e confortevole.",
+    "editPiecesInPlanner": "Modifica capi",
+    "selectPiecesToSwapHint": "Seleziona uno o più capi da sostituire:",
+    "swapSelectedPieces": "Sostituisci selezionati ({{count}})",
+    "showAllLayers": "Mostra tutti gli strati",
+    "focusSelectedLayers": "Solo selezionati",
+    "editingDailyBanner": "Modifica suggerimento del giorno ({{date}}) — scorri per sostituire",
+    "updateDailyLook": "Aggiorna look del giorno",
+    "updateDailyAnyway": "Aggiorna comunque",
+    "addOuterShell": "Strato esterno",
+    "dailyProposalUpdated": "Suggerimento del giorno aggiornato!"
   },
   "outfitCompletion": {
     "cta": "Completa l'outfit",
@@ -6447,6 +6457,7 @@
       "woolWithoutBaseLayerTitle": "Nessuno strato base sotto il maglione di lana",
       "woolWithoutBaseLayerMessage": "Questo outfit non include uno strato base. Indossare un maglione di lana direttamente a contatto con la pelle può causare fastidio.",
       "woolWithoutBaseLayerAction": "Aggiungi una t-shirt leggera in cotone o una camicia aderente sotto il maglione di lana per maggiore comfort."
-    }
+    },
+    "saveAnyway": "Salva comunque"
   }
 }

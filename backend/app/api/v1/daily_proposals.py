@@ -82,6 +82,52 @@ def check_scheduler_access(user: dict) -> None:
     return
 
 
+async def _maybe_upgrade_bare_proposal_description(
+    db: Any, doc: dict[str, Any] | None, user: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Replace legacy bare item-list descriptions (e.g. 'Curated outfit, including ...') with rich curated rationale."""
+    if not doc or not isinstance(doc, dict) or not doc.get("items"):
+        return doc
+    desc = str(doc.get("description") or "").strip()
+    try:
+        from app.services.stylist_qa_engine import _BARE_LIST_PREFIX_RE, _build_curated_rationale
+
+        if desc and not _BARE_LIST_PREFIX_RE.match(desc):
+            return doc
+        user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
+        sched_ctx = (user or {}).get("scheduler_settings") or {}
+        home_loc = (user or {}).get("home_location") or {}
+        loc_str = home_loc.get("city") or home_loc.get("address") if isinstance(home_loc, dict) else None
+        weather_ctx = (
+            {
+                "temp_c": doc.get("temperature"),
+                "condition": doc.get("weather_summary") or "",
+                "description": doc.get("weather_summary") or "",
+            }
+            if (doc.get("temperature") is not None or doc.get("weather_summary"))
+            else None
+        )
+        built = _build_curated_rationale(
+            doc.get("items") or [],
+            doc.get("occasion") or doc.get("title") or "",
+            lang=user_lang,
+            weather=weather_ctx,
+            location=loc_str,
+            occupation=user.get("occupation") if sched_ctx.get("respect_occupation", True) else None,
+            filter_tags=sched_ctx.get("filter_tags") if sched_ctx.get("tags_mode") else None,
+        )
+        if built and built != desc:
+            doc["description"] = built
+            if doc.get("id"):
+                await db.daily_proposals.update_one(
+                    {"id": doc["id"], "user_id": user["id"]},
+                    {"$set": {"description": built}},
+                )
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Upgrade bare proposal description skipped: %s", exc)
+    return doc
+
+
 @router.get("/daily-proposal")
 async def get_daily_proposal(
     date: str | None = None,
@@ -118,6 +164,7 @@ async def get_daily_proposal(
             sort=[("worn", -1), ("created_at", -1)],
         )
         if doc and len(doc.get("items") or []) > 0:
+            doc = await _maybe_upgrade_bare_proposal_description(db, doc, user)
             return doc
         return await _generate_and_save_daily_proposal(user, date, force=False)
 
@@ -127,6 +174,8 @@ async def get_daily_proposal(
         {"_id": 0},
         sort=[("worn", -1), ("created_at", -1)],
     )
+    if tom_doc and len(tom_doc.get("items") or []) > 0:
+        tom_doc = await _maybe_upgrade_bare_proposal_description(db, tom_doc, user)
 
     # 3. Check today's proposal (e.g. prepared yesterday for today)
     today_doc = await db.daily_proposals.find_one(
@@ -134,6 +183,8 @@ async def get_daily_proposal(
         {"_id": 0},
         sort=[("worn", -1), ("created_at", -1)],
     )
+    if today_doc and len(today_doc.get("items") or []) > 0:
+        today_doc = await _maybe_upgrade_bare_proposal_description(db, today_doc, user)
 
     all_proposals = [p for p in [today_doc, tom_doc] if p and len(p.get("items") or []) > 0]
 
@@ -1234,10 +1285,9 @@ async def _generate_and_save_daily_proposal(
     _ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "accessory": 5}
     selected_items.sort(key=lambda it: _ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
     proposal_harmony = int(proposal_eval.get("harmony_score", 85))
-    if not ai_generated or not proposal_desc or proposal_desc.startswith(("Curated outfit", "מראה מותאם אישית הכולל")):
+    from app.services.stylist_qa_engine import _BARE_LIST_PREFIX_RE, _build_curated_rationale
+    if not ai_generated or not proposal_desc or _BARE_LIST_PREFIX_RE.match(proposal_desc.strip()):
         try:
-            from app.services.stylist_qa_engine import _build_curated_rationale
-
             sched_ctx = user.get("scheduler_settings") or {}
             built_desc = _build_curated_rationale(
                 selected_items,

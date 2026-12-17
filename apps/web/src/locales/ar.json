@@ -1500,7 +1500,17 @@
     "colorConnector": " و",
     "outfitTitleWithColorsPattern": "إطلالة {{vibe}} {{season}} بألوان {{colors}}",
     "outfitTitlePattern": "إطلالة {{vibe}} {{season}}",
-    "outfitDescriptionPattern": "تنسيق أنيق ومتقن يضم {{items}}. مثالي لإطلالة متناسقة ومريحة."
+    "outfitDescriptionPattern": "تنسيق أنيق ومتقن يضم {{items}}. مثالي لإطلالة متناسقة ومريحة.",
+    "editPiecesInPlanner": "تعديل القطع",
+    "selectPiecesToSwapHint": "انقر على قطعة أو أكثر للاستبدال:",
+    "swapSelectedPieces": "تبديل المحدد ({{count}})",
+    "showAllLayers": "عرض جميع الطبقات",
+    "focusSelectedLayers": "التركيز على المحدد",
+    "editingDailyBanner": "تعديل الاقتراح اليومي ({{date}}) — مرّر لتبديل القطع",
+    "updateDailyLook": "تحديث الإطلالة اليومية",
+    "updateDailyAnyway": "تحديث الإطلالة على أي حال",
+    "addOuterShell": "طبقة خارجية",
+    "dailyProposalUpdated": "تم تحديث الاقتراح اليومي!"
   },
   "outfitCompletion": {
     "cta": "أكمل الإطلالة",
@@ -6447,6 +6457,7 @@
       "woolWithoutBaseLayerTitle": "لا توجد طبقة أساسية تحت سترة الصوف",
       "woolWithoutBaseLayerMessage": "لا يتضمن هذا الطقم طبقة أساسية. ارتداء سترة صوف مباشرة على الجسم قد يسبب عدم الراحة.",
       "woolWithoutBaseLayerAction": "أضف تي شيرت قطني خفيف أو قميص داخلي تحت سترة الصوف لراحة أكبر."
-    }
+    },
+    "saveAnyway": "حفظ على أي حال"
   }
 }

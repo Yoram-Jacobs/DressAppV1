@@ -1500,7 +1500,17 @@
     "colorConnector": " & ",
     "outfitTitleWithColorsPattern": "{{vibe}} {{colors}} {{season}} {{suffix}}",
     "outfitTitlePattern": "{{vibe}} {{season}} {{suffix}}",
-    "outfitDescriptionPattern": "Eine sorgfältig zusammengestellte Kombination mit {{items}}. Perfekt für einen stimmigen und bequemen Look."
+    "outfitDescriptionPattern": "Eine sorgfältig zusammengestellte Kombination mit {{items}}. Perfekt für einen stimmigen und bequemen Look.",
+    "editPiecesInPlanner": "Teile bearbeiten",
+    "selectPiecesToSwapHint": "Ein oder mehrere Teile zum Tauschen auswählen:",
+    "swapSelectedPieces": "Ausgewählte tauschen ({{count}})",
+    "showAllLayers": "Alle Schichten anzeigen",
+    "focusSelectedLayers": "Nur Auswahl anzeigen",
+    "editingDailyBanner": "Tagesvorschlag bearbeiten ({{date}}) — Teile im Karussell tauschen",
+    "updateDailyLook": "Tages-Look aktualisieren",
+    "updateDailyAnyway": "Trotzdem aktualisieren",
+    "addOuterShell": "Außenschicht",
+    "dailyProposalUpdated": "Tagesvorschlag aktualisiert!"
   },
   "outfitCompletion": {
     "cta": "Outfit vervollständigen",
@@ -6440,6 +6450,7 @@
       "woolWithoutBaseLayerTitle": "Keine Basisschicht unter dem Wollpullover",
       "woolWithoutBaseLayerMessage": "Dieses Outfit enthält keine Basisschicht. Einen Wollpullover direkt auf der Haut zu tragen, kann unangenehm sein.",
       "woolWithoutBaseLayerAction": "Trage ein leichtes Baumwoll-T-Shirt, Unterhemd oder schmales Hemd unter dem Wollpullover."
-    }
+    },
+    "saveAnyway": "Trotzdem speichern"
   }
 }

@@ -674,3 +674,40 @@ def test_patch_daily_proposal_updates_items_in_place_preserving_rationale_and_ev
     assert "Multicolor Patterned Pom Pom Beanie" not in updated["description"]
     assert "electrician fieldwork" in updated["description"]
     assert "aesthetic_evaluation" in updated and isinstance(updated["harmony_score"], int)
+
+
+def test_maybe_upgrade_bare_hebrew_proposal_description_with_comma():
+    """Legacy Hebrew bare-list descriptions like 'מראה מותאם אישית, הכולל ...' must be upgraded to rich multi-aspect rationale."""
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock
+    from app.api.v1.daily_proposals import _maybe_upgrade_bare_proposal_description
+
+    fake_col = MagicMock()
+    fake_col.update_one = AsyncMock()
+    fake_db = MagicMock()
+    fake_db.daily_proposals = fake_col
+
+    doc = {
+        "id": "prop_he_bare",
+        "title": "סמארט קז'ואל שחור לבן פעיל",
+        "occasion": "casual",
+        "description": "מראה מותאם אישית, הכולל חולצת טי קצרה לבנה בסיסית, Studded Moto Jacket, ג'ינס אינדיגו כהה.",
+        "weather_summary": "Scattered Clouds",
+        "temperature": 14,
+        "items": [
+            {"id": "t1", "closet_item_id": "t1", "role": "top", "name": "חולצת טי קצרה לבנה בסיסית"},
+            {"id": "o1", "closet_item_id": "o1", "role": "outerwear", "name": "Studded Moto Jacket"},
+            {"id": "b1", "closet_item_id": "b1", "role": "bottom", "name": "ג'ינס אינדיגו כהה"},
+        ],
+    }
+    user = {
+        "id": "u_he",
+        "preferred_language": "he",
+        "home_location": {"city": "Beersheba"},
+        "scheduler_settings": {"style_dress_for": "casual"},
+    }
+
+    upgraded = asyncio.run(_maybe_upgrade_bare_proposal_description(fake_db, doc, user))
+    assert not upgraded["description"].startswith("מראה מותאם אישית, הכולל")
+    assert "מראה מותאם אישית הכולל" not in upgraded["description"]
+    fake_col.update_one.assert_awaited_once()

@@ -1500,7 +1500,17 @@
     "colorConnector": " & ",
     "outfitTitleWithColorsPattern": "{{vibe}} {{colors}} {{season}} {{suffix}}",
     "outfitTitlePattern": "{{vibe}} {{season}} {{suffix}}",
-    "outfitDescriptionPattern": "A carefully styled combination featuring {{items}}. Perfect for a coordinated and comfortable look."
+    "outfitDescriptionPattern": "A carefully styled combination featuring {{items}}. Perfect for a coordinated and comfortable look.",
+    "editPiecesInPlanner": "Edit Pieces",
+    "selectPiecesToSwapHint": "Tap one or more pieces to swap:",
+    "swapSelectedPieces": "Swap Selected ({{count}})",
+    "showAllLayers": "Show all layers",
+    "focusSelectedLayers": "Focus selected",
+    "editingDailyBanner": "Editing Daily Suggestion ({{date}}) — swipe any carousel to swap pieces",
+    "updateDailyLook": "Update Daily Look",
+    "updateDailyAnyway": "Update Daily Look Anyway",
+    "addOuterShell": "Outer Shell",
+    "dailyProposalUpdated": "Daily suggestion updated!"
   },
   "outfitCompletion": {
     "cta": "Complete the outfit",
@@ -6429,6 +6439,7 @@
       "woolWithoutBaseLayerTitle": "No Base Layer Under Wool Sweater",
       "woolWithoutBaseLayerMessage": "This outfit does not include a base layer. Wearing a wool sweater directly against the body might cause discomfort.",
       "woolWithoutBaseLayerAction": "Add a light cotton T-shirt, undershirt, or fitted shirt underneath the wool sweater for comfort."
-    }
+    },
+    "saveAnyway": "Save Anyway"
   }
 }

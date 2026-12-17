@@ -348,4 +348,75 @@ describe('DressMeShuffler Daily Proposal Editing', () => {
 
     expect(onDailyUpdateSuccess).toHaveBeenCalledTimes(1);
   });
+
+  test('focuses only selected swapTargets carousels while preserving kept items and allows toggling all layers', async () => {
+    const onDailyUpdateSuccess = jest.fn();
+
+    shufflerUIStore.set({
+      editingProposal: {
+        id: 'prop-2',
+        date: '2026-12-18',
+        title: 'Tomorrow Outfit',
+        temperature: 10,
+        weather_summary: 'Rainy',
+        swapTargets: [
+          {
+            closet_item_id: 'hat-beanie',
+            role: 'accessory',
+            slotType: 'accessory',
+            subRole: 'headwear',
+          },
+        ],
+        items: [
+          { closet_item_id: 'top-1', role: 'top', name: 'White Cotton Crewneck Tee', category: 'top' },
+          { closet_item_id: 'mid-1', role: 'outerwear', name: 'Navy Knit Hoodie', category: 'top', sub_category: 'hoodie' },
+          { closet_item_id: 'shell-1', role: 'outerwear', name: 'Olive Waterproof Rain Coat', category: 'outerwear', sub_category: 'raincoat' },
+          { closet_item_id: 'bottom-1', role: 'bottom', name: 'Dark Indigo Jeans', category: 'bottom' },
+          { closet_item_id: 'shoes-1', role: 'shoes', name: 'Black Leather Boots', category: 'shoes' },
+          { closet_item_id: 'hat-beanie', role: 'accessory', name: 'Charcoal Wool Beanie', category: 'accessory', sub_category: 'beanie' },
+        ],
+        loadToken: Date.now() + 1,
+      },
+    });
+
+    render(
+      <DressMeShuffler
+        closetItems={mockSampleItems}
+        initialWeather={{ temp: 10, condition: 'Rainy' }}
+        onDailyUpdateSuccess={onDailyUpdateSuccess}
+      />
+    );
+
+    // Only the targeted Accessory carousel should render initially; Top/Bottom/Shoes carousels hidden
+    expect(await screen.findByTestId('accessory-subfilter-pills')).toBeInTheDocument();
+    expect(screen.queryByText('White Cotton Crewneck Tee')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dark Indigo Jeans')).not.toBeInTheDocument();
+
+    // Toggling "Show all layers" reveals hidden carousels
+    const toggleBtn = screen.getByTestId('planner-toggle-all-layers-btn');
+    await act(async () => {
+      fireEvent.click(toggleBtn);
+    });
+    expect((await screen.findAllByText('White Cotton Crewneck Tee')).length).toBeGreaterThan(0);
+
+    // Toggle back to focused view, swap hat, and save — kept items still included in payload
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('planner-toggle-all-layers-btn'));
+    });
+    const capCards = await screen.findAllByText('Summer Canvas Baseball Cap');
+    await act(async () => {
+      fireEvent.click(capCards[0]);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('shuffler-save-btn'));
+    });
+
+    await waitFor(() => {
+      expect(mockUpdateDailyProposal).toHaveBeenCalledTimes(1);
+    });
+    const sentIds = mockUpdateDailyProposal.mock.calls[0][1].items.map((i) => i.closet_item_id);
+    expect(sentIds).toEqual(
+      expect.arrayContaining(['top-1', 'mid-1', 'shell-1', 'bottom-1', 'shoes-1', 'hat-cap'])
+    );
+  });
 });

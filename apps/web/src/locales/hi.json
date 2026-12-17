@@ -1500,7 +1500,17 @@
     "colorConnector": " और ",
     "outfitTitleWithColorsPattern": "{{colors}} में {{vibe}} {{season}} {{suffix}}",
     "outfitTitlePattern": "{{vibe}} {{season}} {{suffix}}",
-    "outfitDescriptionPattern": "{{items}} से तैयार किया गया एक ख़ास संयोजन। एक समन्वित और आरामदायक लुक के लिए बिल्कुल उपयुक्त।"
+    "outfitDescriptionPattern": "{{items}} से तैयार किया गया एक ख़ास संयोजन। एक समन्वित और आरामदायक लुक के लिए बिल्कुल उपयुक्त।",
+    "editPiecesInPlanner": "कपड़े बदलें",
+    "selectPiecesToSwapHint": "बदलने के लिए एक या अधिक आइटम चुनें:",
+    "swapSelectedPieces": "चयनित बदलें ({{count}})",
+    "showAllLayers": "सभी लेयर दिखाएं",
+    "focusSelectedLayers": "केवल चयनित दिखाएं",
+    "editingDailyBanner": "दैनिक सुझाव संपादन ({{date}}) — बदलने के लिए स्वाइप करें",
+    "updateDailyLook": "दैनिक लुक अपडेट करें",
+    "updateDailyAnyway": "फिर भी अपडेट करें",
+    "addOuterShell": "बाहरी परत",
+    "dailyProposalUpdated": "दैनिक सुझाव अपडेट हो गया!"
   },
   "outfitCompletion": {
     "cta": "आउटफ़िट पूरा करें",
@@ -6447,6 +6457,7 @@
       "woolWithoutBaseLayerTitle": "ऊनी स्वेटर के नीचे बेस लेयर नहीं है",
       "woolWithoutBaseLayerMessage": "इस आउटफिट में बेस लेयर शामिल नहीं है। ऊनी स्वेटर को सीधे शरीर पर पहनने से असुविधा हो सकती है।",
       "woolWithoutBaseLayerAction": "आराम के लिए ऊनी स्वेटर के नीचे हल्की कॉटन टी-शर्ट या इनर शर्ट पहनें।"
-    }
+    },
+    "saveAnyway": "फिर भी सहेजें"
   }
 }

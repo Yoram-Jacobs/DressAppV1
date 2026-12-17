@@ -77,6 +77,20 @@ export function detectAccessoryRole(item) {
   return 'accessory';
 }
 
+export function isMidLayerOrHoodie(it) {
+  if (!it) return false;
+  const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
+  return /\b(hoodie|sweatshirt|sweater|cardigan|fleece|pullover|overshirt|shacket|vest|waistcoat)\b/.test(blob)
+    || /(קפוצ'ון|סווטשירט|סוודר|קרדיגן|פליז|וסט|אפודה|שכבת ביניים)/.test(blob);
+}
+
+export function isOuterShellGarment(it) {
+  if (!it) return false;
+  const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
+  return /\b(coat|raincoat|rain\s*jacket|jacket|blazer|parka|trench|windbreaker|anorak|overcoat|puffer|shell)\b/.test(blob)
+    || /(מעיל גשם|מעיל רוח|מעיל|ז'קט|ג'קט|בלייזר|פארקה|שכבה חיצונית)/.test(blob);
+}
+
 export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, onOpenCalendar, onOutfitChange, replaceSlotRef }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -124,6 +138,15 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
   const [includeAccessory, setIncludeAccessory] = useStoreState(shufflerUIStore, 'includeAccessory');
   const [accessorySubFilter, setAccessorySubFilter] = useStoreState(shufflerUIStore, 'accessorySubFilter');
   const [editingProposal, setEditingProposal] = useStoreState(shufflerUIStore, 'editingProposal');
+  const [showAllSwapLayers, setShowAllSwapLayers] = useState(false);
+
+  const swapTargetSlots = useMemo(() => {
+    const targets = editingProposal?.id ? editingProposal?.swapTargets : null;
+    if (!Array.isArray(targets) || targets.length === 0) return null;
+    return new Set(targets.map((t) => String(t?.slotType || t?.role || '').toLowerCase()).filter(Boolean));
+  }, [editingProposal]);
+
+  const showSwapSlot = (slotKey) => !swapTargetSlots || showAllSwapLayers || swapTargetSlots.has(slotKey);
 
   // Active item detail floater
   const [activeFloaterItemId, setActiveFloaterItemId] = useStoreState(shufflerUIStore, 'activeFloaterItemId');
@@ -207,20 +230,6 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     if (!it || !it.category) return false;
     const c = String(it.category).toLowerCase().trim().replace(/[-_]/g, ' ');
     return catList.some(target => c === target.toLowerCase());
-  };
-
-  const isMidLayerOrHoodie = (it) => {
-    if (!it) return false;
-    const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
-    return /\b(hoodie|sweatshirt|sweater|cardigan|fleece|pullover|overshirt|shacket|vest|waistcoat)\b/.test(blob)
-      || /(קפוצ'ון|סווטשירט|סוודר|קרדיגן|פליז|וסט|אפודה|שכבת ביניים)/.test(blob);
-  };
-
-  const isOuterShellGarment = (it) => {
-    if (!it) return false;
-    const blob = `${it.category || ''} ${it.sub_category || ''} ${it.item_type || ''} ${it.title || ''} ${it.name || ''}`.toLowerCase();
-    return /\b(coat|raincoat|rain\s*jacket|jacket|blazer|parka|trench|windbreaker|anorak|overcoat|puffer|shell)\b/.test(blob)
-      || /(מעיל גשם|מעיל רוח|מעיל|ז'קט|ג'קט|בלייזר|פארקה|שכבה חיצונית)/.test(blob);
   };
 
   const outerwears = items.filter(it =>
@@ -382,6 +391,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     const token = editingProposal?.loadToken;
     if (!editingProposal || !token || lastLoadedTokenRef.current === token || items.length === 0) return;
     lastLoadedTokenRef.current = token;
+    setShowAllSwapLayers(false);
 
     // Clear stale style/tag filters without wiping upcoming index assignments
     lastFilterRef.current = { style: 'all', tag: '' };
@@ -1403,21 +1413,38 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                   })}
                 </div>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setEditingProposal(null)}
-                className="h-7 px-2.5 text-xs rounded-full text-[var(--dark-color)] hover:bg-white/80"
-                data-testid="planner-cancel-edit-proposal-btn"
-              >
-                <X className="h-3.5 w-3.5 me-1" />
-                {t('common.cancel', { defaultValue: 'Cancel' })}
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                {swapTargetSlots && swapTargetSlots.size > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowAllSwapLayers((prev) => !prev)}
+                    className="h-7 px-2.5 text-xs rounded-full bg-white text-[var(--primary-color)] border-[var(--primary-color)]/40 hover:bg-white/90"
+                    data-testid="planner-toggle-all-layers-btn"
+                  >
+                    {showAllSwapLayers
+                      ? t('stylist.focusSelectedLayers', { defaultValue: 'Focus selected' })
+                      : t('stylist.showAllLayers', { defaultValue: 'Show all layers' })}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditingProposal(null)}
+                  className="h-7 px-2.5 text-xs rounded-full text-[var(--dark-color)] hover:bg-white/80"
+                  data-testid="planner-cancel-edit-proposal-btn"
+                >
+                  <X className="h-3.5 w-3.5 me-1" />
+                  {t('common.cancel', { defaultValue: 'Cancel' })}
+                </Button>
+              </div>
             </div>
           )}
 
           {/* Mode Switch Pills */}
+          {(!swapTargetSlots || showAllSwapLayers) && (
           <div className="flex items-center gap-2 mb-4 p-1 bg-muted/30 rounded-xl w-fit border border-border">
             <button
               type="button"
@@ -1444,11 +1471,12 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
               <span>{t('stylist.modeFullBody', { defaultValue: 'Full Body (Dress / Jumpsuit / Sari)' })}</span>
             </button>
           </div>
+          )}
 
           {/* 6+ Carousels */}
           <div className="flex flex-col gap-3.5 w-full" data-testid="shuffler-carousels-container">
             {/* 1a. Outer Layer / Shell Carousel (shown when included or toggled) */}
-            {includeOuterwearShell && renderRow(
+            {includeOuterwearShell && showSwapSlot('outerwear_shell') && renderRow(
               'outerwear',
               t('taxonomy.categories.outer_layer', { defaultValue: 'Outer Layer / Shell' }),
               filteredOuterwearShells,
@@ -1465,7 +1493,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             )}
 
             {/* 1b. Outerwear / Mid Layer Carousel */}
-            {renderRow(
+            {showSwapSlot('outerwear') && renderRow(
               'outerwear',
               includeOuterwearShell
                 ? t('taxonomy.categories.mid_layer', { defaultValue: 'Mid Layer / Outerwear' })
@@ -1480,7 +1508,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                 isOptional: true,
                 isIncluded: includeOuterwear,
                 onToggleInclude: setIncludeOuterwear,
-                headerExtra: !includeOuterwearShell && filteredOuterwearShells.length > 0 ? (
+                headerExtra: !includeOuterwearShell && filteredOuterwearShells.length > 0 && (!swapTargetSlots || showAllSwapLayers) ? (
                   <button
                     type="button"
                     onClick={() => setIncludeOuterwearShell(true)}
@@ -1494,7 +1522,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             )}
 
             {/* 2. Full Body Carousel */}
-            {renderRow(
+            {showSwapSlot('dress') && renderRow(
               'full_body',
               t('taxonomy.categories.full_body', { defaultValue: 'Full Body' }),
               filteredFullBodies,
@@ -1511,7 +1539,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             )}
 
             {/* 3. Top Carousel */}
-            {renderRow(
+            {showSwapSlot('top') && renderRow(
               'top',
               labelForRole('top', t),
               filteredTops,
@@ -1528,7 +1556,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             )}
 
             {/* 4. Bottom Carousel */}
-            {renderRow(
+            {showSwapSlot('bottom') && renderRow(
               'bottom',
               labelForRole('bottom', t),
               filteredBottoms,
@@ -1545,7 +1573,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             )}
 
             {/* 5. Shoes Carousel */}
-            {renderRow(
+            {showSwapSlot('shoes') && renderRow(
               'shoes',
               labelForRole('shoes', t),
               filteredShoes,
@@ -1557,7 +1585,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             )}
 
             {/* 6. Accessories Carousel */}
-            {renderRow(
+            {showSwapSlot('accessory') && renderRow(
               'accessories',
               labelForRole('accessory', t),
               filteredAccessories,
