@@ -3340,7 +3340,7 @@ const HEADWEAR_SPEC = {
   baseball_cap: { wFactor: 1.14, topFrac: -0.21, maxBotFrac: 0.365, targetCrownFrac: 0.42 },
   flat_cap:     { wFactor: 1.10, topFrac: -0.17, maxBotFrac: 0.35,  targetCrownFrac: 0.38 },
   newsboy:      { wFactor: 1.14, topFrac: -0.20, maxBotFrac: 0.36,  targetCrownFrac: 0.42 },
-  beanie:       { wFactor: 1.07, topFrac: -0.22, maxBotFrac: 0.28,  targetCrownFrac: 0.46 },
+  beanie:       { wFactor: 1.10, topFrac: -0.22, maxBotFrac: 0.28,  targetCrownFrac: 0.46 },
   kippah:       { wFactor: 0.66, topFrac: -0.12, maxBotFrac: 0.10,  targetCrownFrac: 0.22 },
   beret:        { wFactor: 1.24, topFrac: -0.20, maxBotFrac: 0.25,  targetCrownFrac: 0.42 },
   fedora:       { wFactor: 1.54, topFrac: -0.23, maxBotFrac: 0.31,  targetCrownFrac: 0.46 },
@@ -3391,19 +3391,25 @@ function scanAlphaSpans(alpha, w, h, threshold = 45) {
   const right = new Int32Array(h).fill(-1);
   const width = new Float32Array(h);
   const midX = new Float32Array(h);
+  const rowOpaque = new Int32Array(h);
   let opaqueCount = 0;
   let maxW = 0;
+  let maxRowOpaque = 0;
   for (let y = 0; y < h; y++) {
     const rowOff = y * w;
     let l = -1;
     let r = -1;
+    let rCount = 0;
     for (let x = 0; x < w; x++) {
       if (alpha[rowOff + x] > threshold) {
         opaqueCount++;
+        rCount++;
         if (l < 0) l = x;
         r = x;
       }
     }
+    rowOpaque[y] = rCount;
+    if (rCount > maxRowOpaque) maxRowOpaque = rCount;
     if (l >= 0) {
       left[y] = l;
       right[y] = r;
@@ -3413,7 +3419,7 @@ function scanAlphaSpans(alpha, w, h, threshold = 45) {
       if (rw > maxW) maxW = rw;
     }
   }
-  return { left, right, width, midX, opaqueCount, maxW };
+  return { left, right, width, midX, rowOpaque, opaqueCount, maxW, maxRowOpaque };
 }
 
 /**
@@ -3527,6 +3533,53 @@ export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
     }
   }
 
+  // Detect the solid knit crown band for beanies so tall top pom-poms or hanging
+  // earflap cords/tassels below the cuff do not shrink the crown tiny on the avatar's head.
+  let crownTopFrac = 0;
+  let crownBotFrac = 1;
+  let crownWidthFrac = 1;
+  if (isSegmented && kind === 'beanie' && spans.maxRowOpaque > 0) {
+    let peakY = 0;
+    for (let y = 0; y < h; y++) {
+      if (spans.rowOpaque[y] === spans.maxRowOpaque) {
+        peakY = y;
+        break;
+      }
+    }
+    const denseThresh = spans.maxRowOpaque * 0.50;
+    let cTop = peakY;
+    let gap = 0;
+    for (let y = peakY - 1; y >= 0; y--) {
+      if (spans.rowOpaque[y] >= denseThresh) {
+        cTop = y;
+        gap = 0;
+      } else {
+        gap++;
+        if (gap > Math.max(2, Math.round(h * 0.03))) break;
+      }
+    }
+    let cBot = peakY;
+    gap = 0;
+    for (let y = peakY + 1; y < h; y++) {
+      if (spans.rowOpaque[y] >= denseThresh) {
+        cBot = y;
+        gap = 0;
+      } else {
+        gap++;
+        if (gap > Math.max(2, Math.round(h * 0.03))) break;
+      }
+    }
+    let crownW = 0;
+    for (let y = cTop; y <= cBot; y++) {
+      if (spans.width[y] > crownW) crownW = spans.width[y];
+    }
+    if (crownW > 0 && cBot > cTop) {
+      crownTopFrac = cTop / Math.max(1, h);
+      crownBotFrac = (cBot + 1) / Math.max(1, h);
+      crownWidthFrac = Math.max(0.55, Math.min(1, crownW / Math.max(1, w)));
+    }
+  }
+
   return {
     isSegmented,
     rollDeg,
@@ -3536,6 +3589,9 @@ export function analyzeHeadwearContour(alpha, w, h, kind = 'baseball_cap') {
     isSideProfile,
     maxW,
     fillRatio,
+    crownTopFrac,
+    crownBotFrac,
+    crownWidthFrac,
   };
 }
 
@@ -3932,7 +3988,7 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   const imgW = loadedImg ? (loadedImg.naturalWidth || loadedImg.width || 0) : 0;
   const imgH = loadedImg ? (loadedImg.naturalHeight || loadedImg.height || 0) : 0;
   const srcUrl = garment?.clean_image_url || garment?.image_url || garment?.imageUrl || garment?.url || '';
-  const cacheKey = `v2::${srcUrl}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
+  const cacheKey = `v3::${srcUrl}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
   if (fittedHeadwear2DCache.has(cacheKey)) {
     return fittedHeadwear2DCache.get(cacheKey);
   }
@@ -3942,6 +3998,9 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   let foreshortenedVisor = false;
   let seamRatio = 1;
   let isSideProfile = false;
+  let isSegmentedCutout = false;
+  let crownBotFrac = 1;
+  let crownWidthFrac = 1;
   let naturalAspect = spec.targetCrownFrac / (spec.wFactor * 0.70);
 
   if (loadedImg && imgW >= 16 && imgH >= 16 && typeof document !== 'undefined') {
@@ -3969,6 +4028,11 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
           }
           isSideProfile = analysis.isSideProfile;
           seamRatio = analysis.seamRatio;
+          isSegmentedCutout = Boolean(analysis.isSegmented);
+          if (kind === 'beanie' && isSegmentedCutout) {
+            crownBotFrac = Number.isFinite(analysis.crownBotFrac) ? analysis.crownBotFrac : 1;
+            crownWidthFrac = Number.isFinite(analysis.crownWidthFrac) ? analysis.crownWidthFrac : 1;
+          }
           if (analysis.hasDownwardVisor) {
             canvas = renderFrontPitchedCapCanvas(cropped.canvas, cropped.alpha, cropped.w, cropped.h, analysis.ySeam);
             foreshortenedVisor = true;
@@ -3996,17 +4060,36 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   const maxBoxH = Math.max(headH * 0.22, maxBotY - topY);
 
   let targetH = Math.min(maxBoxH, targetW * naturalAspect);
-  // If an unsegmented photo is very tall relative to skull envelope, constrain width so aspect stays intact
-  if (canvas && canvas.width > 0 && canvas.height > 0 && targetW * naturalAspect > maxBoxH * 1.02) {
-    targetH = maxBoxH;
-    targetW = Math.max(templeW * 0.72, Math.min(targetW, targetH / naturalAspect));
-  }
-
-  // Anchor bottom cleanly onto upper brow line for crown hats (kippah sits high on apex)
-  const anchorBotY = kind === 'kippah'
+  let anchorBotY = kind === 'kippah'
     ? Math.min(maxBotY, topY + targetH)
     : maxBotY;
-  const finalTopY = Math.max(2, anchorBotY - targetH);
+  let finalTopY = Math.max(2, anchorBotY - targetH);
+
+  if (kind === 'beanie' && isSegmentedCutout && canvas && canvas.width > 0 && canvas.height > 0) {
+    // Size the beanie so the actual knit crown matches head templeW, letting top pom-poms
+    // extend above yHeadTop and hanging earflap cords/tassels drape below the brow cuff line.
+    targetW = (templeW * spec.wFactor) / Math.max(0.55, crownWidthFrac);
+    const maxBeanieH = headH * 1.65;
+    targetH = Math.min(maxBeanieH, targetW * naturalAspect);
+    if (targetW * naturalAspect > maxBeanieH * 1.02) {
+      targetW = Math.max(templeW * 0.92, targetH / naturalAspect);
+    }
+    const cuffYInBox = Math.max(0.35, Math.min(1.0, crownBotFrac)) * targetH;
+    finalTopY = Math.max(1, maxBotY - cuffYInBox);
+    anchorBotY = finalTopY + targetH;
+  } else if (kind === 'beanie' && !canvas && loadedImg && imgW >= 16 && imgH >= 16 && imgH / imgW > 1.05) {
+    // CORS-tainted fallback for tall pom-pom / tassel beanies: preserve full skull width
+    const imgAspect = Math.min(2.2, imgH / imgW);
+    targetH = Math.min(headH * 1.35, targetW * imgAspect);
+    finalTopY = Math.max(1, maxBotY - targetH * 0.72);
+    anchorBotY = finalTopY + targetH;
+  } else if (canvas && canvas.width > 0 && canvas.height > 0 && targetW * naturalAspect > maxBoxH * 1.02) {
+    // If an unsegmented photo is very tall relative to skull envelope, constrain width so aspect stays intact
+    targetH = maxBoxH;
+    targetW = Math.max(templeW * 0.72, Math.min(targetW, targetH / naturalAspect));
+    anchorBotY = kind === 'kippah' ? Math.min(maxBotY, topY + targetH) : maxBotY;
+    finalTopY = Math.max(2, anchorBotY - targetH);
+  }
 
   const box = {
     x: Number((cx - targetW * 0.5).toFixed(2)),

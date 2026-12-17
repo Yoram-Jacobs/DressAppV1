@@ -1752,6 +1752,11 @@ def _ensure_complete_outfit(
     """Ensure proposal contains valid, non-duplicated items with correct roles, thermal protection, and anatomical order."""
     raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
     items = prop.get("items") or []
+    original_items_by_id: dict[str, dict[str, Any]] = {
+        str(it.get("closet_item_id") or "").strip(): dict(it)
+        for it in items
+        if isinstance(it, dict) and str(it.get("closet_item_id") or "").strip()
+    }
 
     # 1. Sanitize and correct roles of LLM-returned items based on actual closet category.
     #    Enforce BOTH ID-level deduplication AND role-level deduplication (max one item per
@@ -2374,12 +2379,28 @@ def _ensure_complete_outfit(
         try:
             from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
 
+            final_ids = {
+                str(it.get("closet_item_id") or "").strip()
+                for it in sanitized_items
+                if isinstance(it, dict) and str(it.get("closet_item_id") or "").strip()
+            }
+            removed_items = [
+                it for cid, it in original_items_by_id.items() if cid not in final_ids
+            ]
+            added_items = [
+                it for it in sanitized_items
+                if isinstance(it, dict)
+                and str(it.get("closet_item_id") or "").strip()
+                and str(it.get("closet_item_id") or "").strip() not in original_items_by_id
+            ]
             synchronize_outfit_why_narrative(
                 prop,
                 sanitized_items,
-                ["Replaced inappropriate/unwarm outerwear or top"],
+                ["Replaced inappropriate/unwarm outerwear or top"] if removed_items else [],
                 style_dress_for or "",
                 lang=lang,
+                removed_items=removed_items,
+                added_items=added_items,
             )
         except Exception as sync_exc:  # noqa: BLE001
             logger.debug("Why narrative sync skipped in _ensure_complete_outfit: %s", sync_exc)
@@ -2409,6 +2430,11 @@ def _enforce_description_pairing_guardrail(
         return False
     raw_by_id = {c["id"]: c for c in raw_closet if c.get("id")}
     items = prop.get("items") or []
+    original_items_by_id: dict[str, dict[str, Any]] = {
+        str(it.get("closet_item_id") or "").strip(): dict(it)
+        for it in items
+        if isinstance(it, dict) and str(it.get("closet_item_id") or "").strip()
+    }
     if not violates_description_pairing(items, description, raw_by_id):
         return False
 
@@ -3147,6 +3173,11 @@ async def generate_scheduled_proposals(
         )
 
         # Re-verify pairing / uniform dress code after hydration in case thermal outerwear introduced a clash
+        before_desc_items_by_id: dict[str, dict[str, Any]] = {
+            str(it.get("closet_item_id") or "").strip(): dict(it)
+            for it in (prop.get("items") or [])
+            if isinstance(it, dict) and str(it.get("closet_item_id") or "").strip()
+        }
         if user_description:
             if _enforce_description_pairing_guardrail(
                 prop,
@@ -3164,12 +3195,29 @@ async def generate_scheduled_proposals(
             try:
                 from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
 
+                after_desc_items = prop.get("items") or []
+                after_desc_ids = {
+                    str(it.get("closet_item_id") or "").strip()
+                    for it in after_desc_items
+                    if isinstance(it, dict) and str(it.get("closet_item_id") or "").strip()
+                }
+                desc_removed = [
+                    it for cid, it in before_desc_items_by_id.items() if cid not in after_desc_ids
+                ]
+                desc_added = [
+                    it for it in after_desc_items
+                    if isinstance(it, dict)
+                    and str(it.get("closet_item_id") or "").strip()
+                    and str(it.get("closet_item_id") or "").strip() not in before_desc_items_by_id
+                ]
                 synchronize_outfit_why_narrative(
                     prop,
-                    prop.get("items") or [],
-                    ["Enforced description dress-code and pairing constraints"],
+                    after_desc_items,
+                    ["Enforced description dress-code and pairing constraints"] if desc_removed else [],
                     style_dress_for or "",
                     lang=user_lang,
+                    removed_items=desc_removed,
+                    added_items=desc_added,
                 )
             except Exception as sync_exc:  # noqa: BLE001
                 logger.debug("Description narrative sync skipped: %s", sync_exc)

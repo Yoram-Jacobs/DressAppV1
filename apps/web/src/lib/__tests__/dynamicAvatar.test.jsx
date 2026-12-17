@@ -427,4 +427,63 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(hwEl).toBeTruthy();
     expect(parseFloat(hwEl.style.width)).toBeLessThan(21);
   });
+
+  it('sizes tall pom-pom earflap beanies to the avatar head width instead of shrinking tiny', () => {
+    // Synthetic tall pom-pom beanie (100x210): narrow pom-pom at top, wide dense knit crown in middle,
+    // and two thin hanging earflap cords below the cuff.
+    const w = 100;
+    const h = 210;
+    const alpha = new Uint8ClampedArray(w * h);
+    // Top pom-pom (y: 4..44, narrow circle ~30px wide)
+    for (let y = 4; y < 44; y++) {
+      const dy = (y - 24) / 20;
+      const half = Math.round(15 * Math.sqrt(Math.max(0, 1 - dy * dy)));
+      for (let x = 50 - half; x <= 50 + half; x++) alpha[y * w + x] = 255;
+    }
+    // Dense knit crown (y: 46..122, wide dome 84..94px wide)
+    for (let y = 46; y <= 122; y++) {
+      const f = (y - 46) / (122 - 46);
+      const half = Math.round(32 + 15 * Math.sin(Math.min(1, f * 1.4) * Math.PI * 0.5));
+      for (let x = 50 - half; x <= 50 + half; x++) alpha[y * w + x] = 255;
+    }
+    // Two thin hanging earflap cords (y: 123..206, 6px wide each on left/right with empty gap between)
+    for (let y = 123; y <= 206; y++) {
+      for (let x = 14; x <= 20; x++) alpha[y * w + x] = 255;
+      for (let x = 79; x <= 85; x++) alpha[y * w + x] = 255;
+    }
+
+    const analysis = analyzeHeadwearContour(alpha, w, h, 'beanie');
+    expect(analysis.isSegmented).toBe(true);
+    expect(analysis.crownTopFrac).toBeGreaterThan(0.18);
+    expect(analysis.crownTopFrac).toBeLessThan(0.30);
+    expect(analysis.crownBotFrac).toBeGreaterThan(0.52);
+    expect(analysis.crownBotFrac).toBeLessThan(0.66);
+    expect(analysis.crownWidthFrac).toBeGreaterThan(0.85);
+
+    // Tall pom-pom beanie image (naturalWidth=120, naturalHeight=240) must remain full head width
+    // across both male and female anatomies (never shrunk tiny by maxBoxH).
+    const maleAnatomy = getFullAvatarAnatomy({ height: 178, gender: 'male' });
+    const femaleAnatomy = getFullAvatarAnatomy({ height: 162, gender: 'female' });
+    const fakeTallImg = { naturalWidth: 120, naturalHeight: 240, width: 120, height: 240 };
+
+    const maleFit = fitHeadwearForAvatar2D(
+      { title: 'Multicolor Patterned Pom Pom Beanie', url: 'https://example.com/pom-beanie.png' },
+      fakeTallImg,
+      maleAnatomy
+    );
+    const femaleFit = fitHeadwearForAvatar2D(
+      { title: 'Multicolor Patterned Pom Pom Beanie', url: 'https://example.com/pom-beanie.png' },
+      fakeTallImg,
+      femaleAnatomy
+    );
+
+    expect(maleFit.meta.kind).toBe('beanie');
+    // Head-proportioned width (~17-21% of 200px SVG width), never tiny (< 13%)
+    expect(parseFloat(maleFit.box.widthPct)).toBeGreaterThan(16);
+    expect(parseFloat(maleFit.box.widthPct)).toBeLessThan(22);
+    expect(parseFloat(femaleFit.box.widthPct)).toBeGreaterThan(15);
+    expect(parseFloat(femaleFit.box.widthPct)).toBeLessThan(21);
+    // Box height accommodates pom-pom + cords instead of crushing the hat flat
+    expect(parseFloat(maleFit.box.heightPct)).toBeGreaterThan(8.5);
+  });
 });

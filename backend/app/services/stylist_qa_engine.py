@@ -1906,14 +1906,66 @@ def _format_garment_list_natural(items: list[dict[str, Any]], lang: str = "he") 
         return ", ".join(garment_names[:-1]) + ", and " + garment_names[-1]
 
 
+_PHANTOM_GARMENT_SYNONYMS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (r"\bblazer\b", ("blazer", "suit jacket", "sport coat", "jacket", "בלייזר")),
+    (r"\bsuit\b", ("suit", "tuxedo", "חליפה")),
+    (r"\bsneakers?\b", ("sneaker", "sneakers", "trainer", "trainers", "running shoe", "athletic shoe", "סניקרס")),
+    (r"\bboots?\b", ("boot", "boots", "chelsea", "combat", "chukka", "מגף", "מגפיים")),
+    (r"\bchelsea\b", ("chelsea", "boot", "boots")),
+    (r"\bcargo\b", ("cargo", "utility", "דגמ\"ח", "דגמח")),
+    (r"\b(?:t-?shirt|tee)\b", ("t-shirt", "tshirt", "tee", "shirt", "top", "טישרט", "טי שירט", "חולצת טי", "חולצה")),
+    (r"\bv-?neck\b", ("v-neck", "vneck")),
+    (r"\bkhakis?\b", ("khaki", "chino", "chinos", "חאקי")),
+    (r"\bkurta\b", ("kurta", "kurti", "קורטה")),
+    (r"\bchuridar\b", ("churidar", "salwar", "שרוואל")),
+    (r"\bsherwani\b", ("sherwani", "achkan", "שרוואני")),
+    (r"\bsari\b", ("sari", "saree", "סארי")),
+    (r"\blehenga\b", ("lehenga", "להנגה")),
+    (r"\bvest\b", ("vest", "waistcoat", "gilet", "ווסט", "אפודה")),
+    (r"(?:^|[^\w\u0590-\u05FF])חולצת טי(?=$|[^\w\u0590-\u05FF])", ("חולצת טי", "טי שירט", "t-shirt", "tee", "טריקו")),
+    (r"(?:^|[^\w\u0590-\u05FF])טי שירט(?=$|[^\w\u0590-\u05FF])", ("חולצת טי", "טי שירט", "t-shirt", "tee", "טריקו")),
+    (r"(?:^|[^\w\u0590-\u05FF])חולצה לבנה(?=$|[^\w\u0590-\u05FF])", ("חולצה לבנה", "white shirt", "white t-shirt")),
+    (r"(?:^|[^\w\u0590-\u05FF])טי לבנה(?=$|[^\w\u0590-\u05FF])", ("טי לבנה", "חולצה לבנה", "white tee", "white t-shirt")),
+    (r"(?:^|[^\w\u0590-\u05FF])בלייזר(?=$|[^\w\u0590-\u05FF])", ("בלייזר", "blazer", "ז'קט", "jacket")),
+    (r"(?:^|[^\w\u0590-\u05FF])חליפה(?=$|[^\w\u0590-\u05FF])", ("חליפה", "suit")),
+    (r"(?:^|[^\w\u0590-\u05FF])סניקרס(?=$|[^\w\u0590-\u05FF])", ("סניקרס", "sneaker", "sneakers", "נעלי ספורט")),
+    (r"(?:^|[^\w\u0590-\u05FF])מגפיים(?=$|[^\w\u0590-\u05FF])", ("מגפיים", "מגף", "boot", "boots")),
+    (r"(?:^|[^\w\u0590-\u05FF])דגמ\"?ח(?=$|[^\w\u0590-\u05FF])", ("דגמ\"ח", "דגמח", "cargo")),
+    (r"(?:^|[^\w\u0590-\u05FF])חאקי(?=$|[^\w\u0590-\u05FF])", ("חאקי", "khaki", "chino")),
+    (r"(?:^|[^\w\u0590-\u05FF])קורטה(?=$|[^\w\u0590-\u05FF])", ("קורטה", "kurta")),
+    (r"(?:^|[^\w\u0590-\u05FF])שרוואל(?=$|[^\w\u0590-\u05FF])", ("שרוואל", "churidar", "salwar")),
+)
+
+_INCLUDING_RE = re.compile(
+    r"(?:כולל|הכולל|including|comprenant|incluyendo|bestehend aus|comprendente|inclusief|включая|包括|を含む|जिसमें शामिल)\s+",
+    flags=re.IGNORECASE,
+)
+
+
+def _format_added_pieces_sentence(added_items: list[dict[str, Any]], lang: str) -> str:
+    added_str = _format_garment_list_natural(added_items, lang=lang)
+    if not added_str:
+        return ""
+    base_lang = (lang or "he").lower().strip().split("-")[0].split("_")[0]
+    if base_lang == "he":
+        return f"להשלמת המראה נוספו {added_str}."
+    if base_lang == "ar":
+        return f"يكتمل الإطلالة بإضافة {added_str}."
+    if base_lang == "zh":
+        return f"搭配{added_str}让整体造型更加完整。"
+    return f"Completed with {added_str}."
+
+
 def synchronize_outfit_why_narrative(
     rec: dict[str, Any],
     valid_items: list[dict[str, Any]],
     replacements_made: list[str],
     user_text: str,
     lang: str = "he",
+    removed_items: list[dict[str, Any]] | None = None,
+    added_items: list[dict[str, Any]] | None = None,
 ) -> None:
-    """Synchronize rec['why'] so it never hallucinates dropped items or false colors and accurately reflects authorized pieces."""
+    """Synchronize rec['why'] so it never hallucinates dropped items or false colors while preserving rich stylist narratives."""
     is_mourning = _is_mourning_context(user_text)
     is_church = _is_church_context(user_text)
     is_wedding = any(w in user_text.lower() for w in (
@@ -1923,58 +1975,126 @@ def synchronize_outfit_why_narrative(
     why = str(rec.get("why") or "").strip()
     why = _clean_shiva_grammar(why)
 
-    # Check for listing phrase after כולל / including / بما في ذلك
-    has_including = bool(re.search(r"(?:כולל|הכולל|including|comprenant|incluyendo|bestehend aus|comprendente|inclusief|включая|包括|を含む|जिसमें शामिल)\s+", why, flags=re.IGNORECASE))
-
-    # Check for dropped items or phantom garments mentioned in why that are not in valid_items
-    valid_names_corpus = " ".join(
-        str(it.get("name") or it.get("title") or it.get("description") or "").lower()
-        for it in valid_items
-        if isinstance(it, dict)
-    )
-    has_phantom_item = False
-    why_lower = why.lower()
-    for kw in (
-        "blazer", "suit", "sneaker", "sneakers", "boots", "chelsea", "cargo",
-        "tee", "t-shirt", "v-neck", "khaki", "kurta", "churidar", "sherwani", "sari", "lehenga", "vest",
-        "חולצת טי", "חולצה לבנה", "טי לבנה", "טי שירט", "בלייזר", "חליפה", "סניקרס", "מגפיים", "דגמ\"ח", "דגמח", "חאקי", "קורטה", "שרוואל"
-    ):
-        if kw in why_lower and kw not in valid_names_corpus:
-            has_phantom_item = True
-            break
-
     if is_mourning and "וקז'ואל" in why:
         why = re.sub(r"וקז'ואל", "ומכובד", why)
     if is_church and "וקז'ואל" in why:
         why = re.sub(r"וקז'ואל", "ומכובד", why)
 
+    # Build rich corpus of authorized garments (names, titles, descriptions, categories, sub-categories)
+    valid_names_corpus = " ".join(
+        " ".join(
+            str(it.get(k) or "").lower()
+            for k in ("name", "title", "description", "category", "sub_category", "item_type", "color")
+        )
+        for it in valid_items
+        if isinstance(it, dict)
+    )
+
+    # Detect genuine phantom garment mentions using whole-word regexes + synonym families
+    # (prevents false positives like "suit" in "suitable" or "tee" in "street" / "T-Shirt").
+    why_lower = why.lower()
+    matched_phantom_patterns: list[re.Pattern[str]] = []
+    for pat_str, synonyms in _PHANTOM_GARMENT_SYNONYMS:
+        pat = re.compile(pat_str, flags=re.IGNORECASE)
+        if pat.search(why_lower) and not any(syn in valid_names_corpus for syn in synonyms):
+            matched_phantom_patterns.append(pat)
+
+    # Also detect explicit mentions of removed items (when caller supplies removed_items)
+    removed_name_terms: list[str] = []
+    for rem in (removed_items or []):
+        if not isinstance(rem, dict):
+            continue
+        rem_name = str(rem.get("name") or rem.get("title") or "").strip().lower()
+        if rem_name and len(rem_name) >= 3 and rem_name not in valid_names_corpus:
+            removed_name_terms.append(rem_name)
+
+    has_phantom_item = bool(matched_phantom_patterns) or any(t in why_lower for t in removed_name_terms)
+    has_including = bool(_INCLUDING_RE.search(why))
     garments_str = _format_garment_list_natural(valid_items, lang=lang)
 
-    if has_including:
-        prefix = re.split(r"(?:כולל|הכולל|including|comprenant|incluyendo|bestehend aus|comprendente|inclusief|включая|包括|を含む|जिसमें शामिल)\s+", why, flags=re.IGNORECASE)[0].strip().rstrip(",.- ")
-        if not prefix or len(prefix) < 5:
-            if is_mourning and base_lang == "he":
-                prefix = "לבוש מכובד וצנוע לביקור שבעה"
-            elif is_church and base_lang == "he":
-                prefix = "לבוש מכובד והולם לכנסייה"
-            elif is_wedding and base_lang == "he":
-                prefix = "לבוש חגיגי ומכובד לחתונה"
-            elif is_wedding:
-                prefix = "Curated elegant wedding guest attire"
-            elif base_lang == "he":
-                prefix = "מראה מעוצב ומותאם אישית"
-            else:
-                prefix = "Curated designer outfit"
+    # Determine if caller reported pure additive hydration (items added, none removed)
+    is_pure_addition = bool(added_items) and not removed_items and not has_phantom_item
 
-        if base_lang == "he":
-            rec["why"] = sanitize_stylist_text(f"{prefix}, הכולל {garments_str}.", lang=lang)
-        elif base_lang == "ar":
-            rec["why"] = sanitize_stylist_text(f"{prefix}، بما في ذلك {garments_str}.", lang=lang)
-        elif base_lang == "zh":
-            rec["why"] = sanitize_stylist_text(f"{prefix}，包括{garments_str}。", lang=lang)
-        else:
-            rec["why"] = sanitize_stylist_text(f"{prefix}, including {garments_str}.", lang=lang)
-    elif has_phantom_item or replacements_made:
+    # Filter out added items already mentioned in `why`
+    unmentioned_added = [
+        it for it in (added_items or [])
+        if isinstance(it, dict)
+        and str(it.get("name") or it.get("title") or "").strip()
+        and str(it.get("name") or it.get("title") or "").strip().lower() not in why_lower
+    ]
+
+    # Case 1: Purely additive hydration (e.g., winter beanie or outer shell added) on an already valid narrative
+    if is_pure_addition and len(why) >= 30:
+        if unmentioned_added:
+            add_sent = _format_added_pieces_sentence(unmentioned_added, lang=lang)
+            if add_sent:
+                sep = " " if why.endswith((".", "!", "?", "。")) else ". "
+                why = f"{why}{sep}{add_sent}"
+        rec["why"] = sanitize_stylist_text(why, lang=lang)
+        return
+
+    # Case 2: Sentence contains an explicit "including / כולל" list clause AND needs sync
+    if has_including and (has_phantom_item or bool(removed_items) or bool(replacements_made)):
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?。])\s+", why) if s.strip()]
+        rebuilt_sentences: list[str] = []
+        rewrote_list_sentence = False
+        for sent in sentences:
+            sent_lower = sent.lower()
+            if not rewrote_list_sentence and _INCLUDING_RE.search(sent):
+                prefix = _INCLUDING_RE.split(sent, maxsplit=1)[0].strip().rstrip(",.- ")
+                if not prefix or len(prefix) < 5:
+                    if is_mourning and base_lang == "he":
+                        prefix = "לבוש מכובד וצנוע לביקור שבעה"
+                    elif is_church and base_lang == "he":
+                        prefix = "לבוש מכובד והולם לכנסייה"
+                    elif is_wedding and base_lang == "he":
+                        prefix = "לבוש חגיגי ומכובד לחתונה"
+                    elif is_wedding:
+                        prefix = "Curated elegant wedding guest attire"
+                    elif base_lang == "he":
+                        prefix = "מראה מעוצב ומותאם אישית"
+                    else:
+                        prefix = "Curated designer outfit"
+                if base_lang == "he":
+                    rebuilt_sentences.append(f"{prefix}, הכולל {garments_str}.")
+                elif base_lang == "ar":
+                    rebuilt_sentences.append(f"{prefix}، بما في ذلك {garments_str}.")
+                elif base_lang == "zh":
+                    rebuilt_sentences.append(f"{prefix}，包括{garments_str}。")
+                else:
+                    rebuilt_sentences.append(f"{prefix}, including {garments_str}.")
+                rewrote_list_sentence = True
+            else:
+                # Keep other rich sentences unless they explicitly reference a phantom/removed garment
+                sent_has_stale = any(p.search(sent_lower) for p in matched_phantom_patterns) or any(
+                    t in sent_lower for t in removed_name_terms
+                )
+                if not sent_has_stale:
+                    rebuilt_sentences.append(sent)
+        rec["why"] = sanitize_stylist_text(" ".join(rebuilt_sentences), lang=lang)
+        return
+
+    # Case 3: Rich narrative without "including" — preserve valid styling/weather/harmony sentences
+    if has_phantom_item or replacements_made:
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?。])\s+", why) if s.strip()]
+        kept_sentences = [
+            sent for sent in sentences
+            if not any(p.search(sent.lower()) for p in matched_phantom_patterns)
+            and not any(t in sent.lower() for t in removed_name_terms)
+        ]
+        # Avoid keeping a bare legacy template as if it were rich prose
+        kept_joined = " ".join(kept_sentences).strip()
+        is_bare_template = bool(re.match(r"^(?:Curated outfit including|מראה מותאם אישית הכולל)\b", kept_joined, flags=re.IGNORECASE))
+        if kept_joined and len(kept_joined) >= 35 and not is_bare_template:
+            if unmentioned_added:
+                add_sent = _format_added_pieces_sentence(unmentioned_added, lang=lang)
+                if add_sent:
+                    sep = " " if kept_joined.endswith((".", "!", "?", "。")) else ". "
+                    kept_joined = f"{kept_joined}{sep}{add_sent}"
+            rec["why"] = sanitize_stylist_text(kept_joined, lang=lang)
+            return
+
+        # Fallback when narrative is empty or every sentence referenced dropped/phantom garments
         if is_mourning and base_lang == "he":
             rec["why"] = sanitize_stylist_text(f"לבוש מכובד וצנוע לביקור שבעה, הכולל {garments_str}.", lang=lang)
         elif is_church and base_lang == "he":

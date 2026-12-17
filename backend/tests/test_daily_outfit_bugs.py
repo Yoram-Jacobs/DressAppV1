@@ -330,3 +330,91 @@ def test_repair_aesthetics_and_layer_picker_prefer_unworn_over_ten_wear_staples(
     mid = {"id": "mid-1", "title": "Fleece Hoodie", "category": "Outerwear", "wear_count": 0}
     picked = pick_complementary_layer([mid], shirt_unworn, [worn_shell, unworn_shell], assess, is_rain=True)
     assert picked is not None and picked["id"] == "coat-0"
+
+
+def test_synchronize_why_narrative_preserves_rich_description_on_hydration_and_partial_swap():
+    """Rich multi-sentence outfit descriptions must NOT degrade to 'Curated outfit including ...'."""
+    from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
+    from app.services.stylist_scheduler_brain import _ensure_complete_outfit
+
+    rich_why = (
+        "This layered utility look is suitable for a chilly workday commute and physical tasks. "
+        "The dark brown long-sleeve tee sits smoothly under the roomy navy hoodie, while distressed "
+        "denim and sturdy pull-on boots anchor the silhouette with rugged earth tones."
+    )
+    valid_items = [
+        {"closet_item_id": "t1", "role": "top", "name": "Dark Brown Long-Sleeve Graphic T-Shirt"},
+        {"closet_item_id": "o1", "role": "outerwear", "name": "Dark Navy Oversized Hoodie"},
+        {"closet_item_id": "b1", "role": "bottom", "name": "Blue Distressed Denim Jeans"},
+        {"closet_item_id": "s1", "role": "shoes", "name": "Sturdy Black Leather Australian Pull-On Boots"},
+        {"closet_item_id": "h1", "role": "accessory", "name": "Multicolor Patterned Pom Pom Beanie"},
+    ]
+
+    # 1. Pure additive hydration (beanie added): rich narrative must stay intact (not false-positive on "suitable" or "tee")
+    rec = {"why": rich_why}
+    synchronize_outfit_why_narrative(
+        rec,
+        valid_items,
+        [],
+        "casual work",
+        lang="en",
+        removed_items=[],
+        added_items=[valid_items[-1]],
+    )
+    assert not rec["why"].startswith("Curated outfit including")
+    assert "suitable for a chilly workday commute" in rec["why"]
+    assert "rugged earth tones" in rec["why"]
+    assert "Multicolor Patterned Pom Pom Beanie" in rec["why"]
+
+    # 2. Partial swap (baseball cap replaced by beanie): only the stale cap sentence is dropped; rich rationale stays
+    rec_swap = {
+        "why": (
+            "Built for brisk winter mornings, the dark brown long-sleeve tee layers cleanly under the navy hoodie. "
+            "A Black Baseball Cap tops off the street vibe. "
+            "Distressed jeans and sturdy leather boots keep the look practical all day."
+        )
+    }
+    synchronize_outfit_why_narrative(
+        rec_swap,
+        valid_items,
+        ["Replaced inappropriate/unwarm outerwear or top"],
+        "casual work",
+        lang="en",
+        removed_items=[{"closet_item_id": "cap1", "name": "Black Baseball Cap"}],
+        added_items=[valid_items[-1]],
+    )
+    assert "Black Baseball Cap" not in rec_swap["why"]
+    assert "brisk winter mornings" in rec_swap["why"]
+    assert "practical all day" in rec_swap["why"]
+    assert "Multicolor Patterned Pom Pom Beanie" in rec_swap["why"]
+
+    # 3. End-to-end _ensure_complete_outfit hydrating a winter beanie preserves rich proposal `why`
+    raw_closet = [
+        {"id": "t1", "title": "Dark Brown Long-Sleeve Graphic T-Shirt", "category": "Top", "sub_category": "T-Shirt", "season": ["winter", "all"]},
+        {"id": "o1", "title": "Dark Navy Oversized Hoodie", "category": "Outerwear", "sub_category": "Hoodie", "season": ["winter"]},
+        {"id": "b1", "title": "Blue Distressed Denim Jeans", "category": "Bottom", "sub_category": "Jeans", "season": ["winter", "all"]},
+        {"id": "s1", "title": "Sturdy Black Leather Australian Pull-On Boots", "category": "Shoes", "sub_category": "Boots", "season": ["winter", "all"]},
+        {"id": "h1", "title": "Multicolor Patterned Pom Pom Beanie", "category": "Accessories", "sub_category": "Beanie", "season": ["winter"]},
+    ]
+    prop = {
+        "title": "Casual Utility Workday Layer",
+        "why": rich_why,
+        "items": [
+            {"closet_item_id": "t1", "role": "top", "name": "Dark Brown Long-Sleeve Graphic T-Shirt"},
+            {"closet_item_id": "o1", "role": "outerwear", "name": "Dark Navy Oversized Hoodie"},
+            {"closet_item_id": "b1", "role": "bottom", "name": "Blue Distressed Denim Jeans"},
+            {"closet_item_id": "s1", "role": "shoes", "name": "Sturdy Black Leather Australian Pull-On Boots"},
+        ],
+    }
+    _ensure_complete_outfit(
+        prop,
+        raw_closet,
+        weather={"temp_c": 10.0, "condition": "Cloudy"},
+        style_dress_for="casual",
+        lang="en",
+        month=12,
+    )
+    assert any(it.get("closet_item_id") == "h1" for it in prop["items"])
+    assert not prop["why"].startswith("Curated outfit including")
+    assert "suitable for a chilly workday commute" in prop["why"]
+    assert "Multicolor Patterned Pom Pom Beanie" in prop["why"]
