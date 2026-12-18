@@ -1,14 +1,20 @@
 """backend/app/services/garment_visuals.py
 
-Deep module: Garment Visuals & Cutout Pipeline.
+Deep module: Garment Visuals & Cutout Pipeline (ADR-0002).
 
-Consolidates all image decoding, background matting (with automatic fallback),
-transparent PNG cutout caching, compression, and alpha-preserving thumbnail
-generation behind a small, robust 2-method interface.
+Consolidates all image decoding, transparency verification, SegFormer + rembg
+background matting (with automatic fallback), card fitting, compression,
+object-storage upload (via ``UploadManager`` port), perceptual fingerprinting,
+and alpha-preserving thumbnail generation behind one narrow interface.
 
 Interface:
-  - process_raw_upload(image_input, *, generate_cutout=True, max_dim=1024) -> ProcessedVisuals
-  - ensure_transparent_cutout(image_input) -> str | None
+  - ``process_raw_upload(image_input, *, generate_cutout=True, max_dim=1024) -> ProcessedVisuals``
+  - ``ensure_transparent_cutout(image_input, *, skip_clip_check=False) -> str | None``
+  - ``generate_clean_cutout(raw_bytes, ...) -> CutoutResult``
+  - ``extract_segment_and_matte(raw_bytes, ...) -> SegmentedVisualResult``
+  - ``upload_visual_url(image_input, ...) -> str``
+  - ``is_transparent_png(image_input) -> bool``
+  - ``compute_visual_fingerprints(raw_bytes) -> VisualFingerprints``
 """
 from __future__ import annotations
 
@@ -17,24 +23,62 @@ import base64
 import io
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Awaitable, Callable
 
 from PIL import Image
 
+from app.config import settings
 from app.services.background_matting import matte_crop, remove_background
+from app.services.image_compression import compress_image_bytes
 from app.services.thumbnails import (
-    _downsize_bytes,
     _has_meaningful_alpha,
     make_placeholder_from_data_url,
     make_thumb_from_data_url,
 )
+from app.services.upload_manager import UploadManager
 
 logger = logging.getLogger(__name__)
+
+VisualUploader = Callable[[bytes, str, str], Awaitable[str]]
+
+
+@dataclass(frozen=True)
+class VisualFingerprints:
+    """Deterministic duplicate-detection hashes for a garment image."""
+
+    source_sha256: str | None = None
+    source_phash: str | None = None
+    source_color_sig: str | None = None
+
+
+@dataclass(frozen=True)
+class CutoutResult:
+    """Outcome of generating a clean transparent garment cutout."""
+
+    clean_image_url: str | None
+    clean_image_status: str  # "ready" | "failed"
+    provider: str | None = None
+    faithful: bool = True
+    byte_length: int = 0
+
+
+@dataclass(frozen=True)
+class SegmentedVisualResult:
+    """Outcome of extracting and matting a garment crop from a photo."""
+
+    original_image_url: str
+    clean_image_url: str | None
+    segmented_image_url: str | None
+    clean_image_status: str  # "ready" | "failed"
+    segmentation_model: str | None
+    embed_bytes: bytes
+    fingerprints: VisualFingerprints
 
 
 @dataclass(frozen=True)
 class ProcessedVisuals:
     """Standardized visual bundle for any garment."""
+
     original_image_url: str
     clean_image_url: str | None
     thumbnail_data_url: str | None
@@ -44,7 +88,7 @@ class ProcessedVisuals:
 
 
 class GarmentVisuals:
-    """Deep module for all garment image processing, matting, and thumbnailing."""
+    """Deep module enforcing ADR-0002 across all garment visual pipelines."""
 
     @staticmethod
     def _extract_bytes(image_input: bytes | str) -> tuple[bytes | None, str | None]:
@@ -53,29 +97,367 @@ class GarmentVisuals:
             return image_input, "image/png"
         if not isinstance(image_input, str):
             return None, None
-        if image_input.startswith("data:"):
+        stripped = image_input.strip()
+        if stripped.startswith("data:"):
             try:
-                header, b64 = image_input.split(",", 1)
-                mime = header.split(";")[0].replace("data:", "") or "image/png"
+                header, b64 = stripped.split(",", 1)
+                mime = header.split(";")[0].replace("data:", "").strip() or "image/png"
                 return base64.b64decode(b64), mime
             except Exception:
                 return None, None
-        try:
-            return base64.b64decode(image_input), "image/png"
-        except Exception:
+        if stripped.startswith(("http://", "https://", "/static/", "/api/")):
             return None, None
+        try:
+            decoded = base64.b64decode(stripped, validate=True)
+            return (decoded if decoded else None), "image/png"
+        except Exception:
+            try:
+                decoded = base64.b64decode(stripped)
+                return (decoded if decoded else None), "image/png"
+            except Exception:
+                return None, None
+
+    @classmethod
+    def is_transparent_png(cls, image_input: bytes | str | None) -> bool:
+        """Return True iff the payload decodes to an image with meaningful alpha transparency."""
+        if not image_input:
+            return False
+        raw_bytes, _ = cls._extract_bytes(image_input)
+        if not raw_bytes:
+            return False
+        try:
+            img = Image.open(io.BytesIO(raw_bytes))
+            return bool(_has_meaningful_alpha(img))
+        except Exception:
+            return False
+
+    @classmethod
+    def compute_visual_fingerprints(cls, raw_bytes: bytes | None) -> VisualFingerprints:
+        """Compute canonical SHA-256, 64-bit pHash, and 24-byte RGB color signature."""
+        if not raw_bytes:
+            return VisualFingerprints()
+        from app.services.image_hash import average_hash, color_signature, compute_sha256
+
+        sha: str | None = None
+        ph: str | None = None
+        cs: str | None = None
+        try:
+            sha = compute_sha256(raw_bytes)
+        except Exception:
+            pass
+        try:
+            ph = average_hash(raw_bytes)
+        except Exception:
+            pass
+        try:
+            cs = color_signature(raw_bytes)
+        except Exception:
+            pass
+        return VisualFingerprints(source_sha256=sha, source_phash=ph, source_color_sig=cs)
+
+    @classmethod
+    def _encode_data_url(cls, raw_bytes: bytes, *, mime: str | None = None) -> tuple[bytes, str, str, str]:
+        """Inspect decoded bytes, normalize mime/extension, and build data URL fallback."""
+        detected_mime = mime or "image/jpeg"
+        ext = "jpg"
+        try:
+            img = Image.open(io.BytesIO(raw_bytes))
+            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                detected_mime = "image/png"
+                ext = "png"
+            elif (detected_mime or "").lower() == "image/webp" or img.format == "WEBP":
+                detected_mime = "image/webp"
+                ext = "webp"
+            else:
+                detected_mime = "image/jpeg"
+                ext = "jpg"
+        except Exception:
+            if detected_mime == "image/png":
+                ext = "png"
+            elif detected_mime == "image/webp":
+                ext = "webp"
+        b64 = base64.b64encode(raw_bytes).decode("ascii")
+        return raw_bytes, detected_mime, ext, f"data:{detected_mime};base64,{b64}"
+
+    @classmethod
+    async def upload_visual_url(
+        cls,
+        image_input: bytes | str,
+        *,
+        fit_to_card: bool = False,
+        max_dim: int = 1024,
+        quality: int = 75,
+        prefer_webp_opaque: bool = False,
+        uploader: VisualUploader | None = None,
+    ) -> str:
+        """Fit (optional), compress, and upload image bytes/data-URL to storage with inline fallback.
+
+        Already-uploaded HTTP or relative URLs are returned unchanged.
+        """
+        if isinstance(image_input, str):
+            trimmed = image_input.strip()
+            if trimmed.startswith(("http://", "https://", "/")):
+                return trimmed
+
+        raw_bytes, mime = cls._extract_bytes(image_input)
+        if not raw_bytes:
+            raise ValueError("Invalid image input: could not decode bytes for upload")
+
+        working = raw_bytes
+        if fit_to_card:
+            try:
+                from app.services.vision.image import _fit_crop_to_card
+
+                working, mime = _fit_crop_to_card(working, crop_mime=mime or "image/png")
+            except Exception as fit_exc:
+                logger.debug("GarmentVisuals card fit skipped: %s", fit_exc)
+
+        compressed = compress_image_bytes(working, max_dim=max_dim, quality=quality)
+        _, final_mime, ext, fallback_data_url = cls._encode_data_url(compressed, mime=mime)
+
+        if prefer_webp_opaque and final_mime == "image/jpeg":
+            try:
+                img = Image.open(io.BytesIO(compressed))
+                buf = io.BytesIO()
+                img.save(buf, format="WEBP", quality=quality)
+                compressed = buf.getvalue()
+                final_mime = "image/webp"
+                ext = "webp"
+                fallback_data_url = f"data:image/webp;base64,{base64.b64encode(compressed).decode('ascii')}"
+            except Exception:
+                pass
+
+        try:
+            if uploader is not None:
+                return await uploader(compressed, final_mime, ext)
+            return await UploadManager.upload_bytes(compressed, final_mime, ext)
+        except Exception as upload_exc:  # noqa: BLE001
+            logger.warning("GarmentVisuals upload failed (%s); falling back to inline data URL", upload_exc)
+            return fallback_data_url
+
+    @classmethod
+    async def generate_clean_cutout(
+        cls,
+        raw_bytes: bytes,
+        *,
+        category: str | None = None,
+        use_segformer: bool = True,
+        skip_clip_check: bool = False,
+        fallback_to_matte_crop: bool = False,
+        fit_to_card: bool = True,
+        max_dim: int = 1024,
+        quality: int = 75,
+        upload: bool = True,
+        uploader: VisualUploader | None = None,
+    ) -> CutoutResult:
+        """Produce a transparent PNG cutout through the canonical matting pipeline.
+
+        Guarantees ``clean_image_status == 'ready'`` ONLY when a verified transparent
+        PNG cutout is produced; otherwise returns ``clean_image_url=None, clean_image_status='failed'``.
+        """
+        if not raw_bytes:
+            return CutoutResult(clean_image_url=None, clean_image_status="failed")
+
+        seg_mask = None
+        human_mask = None
+        other_mask = None
+        matched_label = None
+        if use_segformer and settings.USE_LOCAL_CLOTHING_PARSER:
+            try:
+                from app.services import clothing_parser as _cp
+                from app.services.closet_service import (
+                    build_other_garments_mask,
+                    pick_segformer_mask_for_category,
+                )
+
+                garments = await _cp.parse_garments(raw_bytes)
+                seg_mask, human_mask = pick_segformer_mask_for_category(garments, category)
+                if seg_mask is not None and garments:
+                    other_mask = build_other_garments_mask(garments, seg_mask)
+                    matched = next((g for g in garments if g.get("mask") is seg_mask), None)
+                    matched_label = matched.get("label") if matched else None
+            except Exception as exc:
+                logger.info("GarmentVisuals SegFormer skipped: %s", repr(exc)[:160])
+                seg_mask = None
+                human_mask = None
+
+        provider: str | None = None
+        faithful = True
+        matted_png: bytes | None = None
+        try:
+            if skip_clip_check:
+                matted_png = await matte_crop(raw_bytes)
+                provider = "matte_crop"
+            else:
+                clean_res = await remove_background(raw_bytes)
+                if isinstance(clean_res, dict):
+                    matted_png = clean_res.get("image_png")
+                    provider = clean_res.get("provider")
+                    faithful = clean_res.get("faithful", True)
+                if not matted_png and fallback_to_matte_crop:
+                    matted_png = await matte_crop(raw_bytes)
+                    provider = provider or "matte_crop"
+        except Exception as exc:
+            logger.warning("GarmentVisuals matting failed: %s", exc)
+            matted_png = None
+
+        if matted_png and seg_mask is not None and human_mask is not None and getattr(human_mask, "any", lambda: False)():
+            try:
+                from app.services import clothing_parser as _cp
+
+                refined = _cp.apply_alpha_intersection(
+                    matted_png,
+                    seg_mask,
+                    category=category,
+                    label=matched_label,
+                    human_mask=human_mask,
+                    other_mask=other_mask,
+                    is_padded_canvas=True,
+                    is_single_item=not (matched_label == "hijab" and other_mask is not None),
+                )
+                if refined:
+                    matted_png = refined
+            except Exception as exc:
+                logger.info("GarmentVisuals alpha intersection skipped: %s", repr(exc)[:160])
+
+        if not matted_png or not cls.is_transparent_png(matted_png):
+            if matted_png:
+                logger.warning("GarmentVisuals rejected non-transparent output as clean cutout")
+            return CutoutResult(
+                clean_image_url=None,
+                clean_image_status="failed",
+                provider=provider,
+                faithful=bool(faithful),
+                byte_length=0,
+            )
+
+        working = matted_png
+        if fit_to_card:
+            try:
+                from app.services.vision.image import _fit_crop_to_card
+
+                working, _ = _fit_crop_to_card(working, crop_mime="image/png")
+            except Exception as fit_exc:
+                logger.debug("GarmentVisuals cutout card fit skipped: %s", fit_exc)
+
+        compressed = compress_image_bytes(working, max_dim=max_dim, quality=quality)
+
+        if upload:
+            clean_url = await cls.upload_visual_url(
+                compressed,
+                fit_to_card=False,
+                max_dim=max_dim,
+                quality=quality,
+                uploader=uploader,
+            )
+        else:
+            clean_url = f"data:image/png;base64,{base64.b64encode(compressed).decode('ascii')}"
+
+        return CutoutResult(
+            clean_image_url=clean_url,
+            clean_image_status="ready",
+            provider=provider,
+            faithful=bool(faithful),
+            byte_length=len(matted_png),
+        )
+
+    @classmethod
+    async def extract_segment_and_matte(
+        cls,
+        raw_bytes: bytes,
+        *,
+        vision_service: Any = None,
+        upload: bool = True,
+        uploader: VisualUploader | None = None,
+    ) -> SegmentedVisualResult:
+        """Detect primary garment, matte transparently, upload assets, and hash source photo.
+
+        Strictly enforces ADR-0002: ``clean_image_url`` is NEVER populated with an opaque JPEG.
+        """
+        fingerprints = cls.compute_visual_fingerprints(raw_bytes)
+        if upload:
+            original_url = await cls.upload_visual_url(
+                raw_bytes,
+                fit_to_card=False,
+                max_dim=1024,
+                quality=82,
+                uploader=uploader,
+            )
+        else:
+            _, _, _, original_url = cls._encode_data_url(raw_bytes)
+
+        clean_url: str | None = None
+        segmented_url: str | None = None
+        clean_status = "failed"
+        seg_model: str | None = None
+        embed_bytes = raw_bytes
+
+        crop_bytes_candidate: bytes | None = None
+        if vision_service is not None:
+            try:
+                detections = await vision_service.detect_items(raw_bytes)
+                if detections:
+                    best_det = max(
+                        detections,
+                        key=lambda d: (
+                            max(0, d["bbox"][2] - d["bbox"][0])
+                            * max(0, d["bbox"][3] - d["bbox"][1])
+                        ),
+                    )
+                    raw_crops = await asyncio.to_thread(
+                        vision_service._bbox_crop_useful, raw_bytes, [best_det]
+                    )
+                    if raw_crops:
+                        crop_bytes_candidate = raw_crops[0][1]
+                    from app.services.vision.image import _apply_fast_matte
+
+                    matted_out = await asyncio.to_thread(_apply_fast_matte, raw_crops)
+                    if matted_out:
+                        _, m_bytes, _ = matted_out[0]
+                        if m_bytes and cls.is_transparent_png(m_bytes):
+                            embed_bytes = m_bytes
+                            segmented_url = (
+                                await cls.upload_visual_url(
+                                    m_bytes, fit_to_card=True, uploader=uploader
+                                )
+                                if upload
+                                else f"data:image/png;base64,{base64.b64encode(m_bytes).decode('ascii')}"
+                            )
+                            clean_url = segmented_url
+                            clean_status = "ready"
+                            seg_model = "the_eyes_single"
+            except Exception as exc:
+                logger.warning("GarmentVisuals detect+fast_matte failed: %r", exc)
+
+        if clean_status != "ready":
+            cut = await cls.generate_clean_cutout(
+                crop_bytes_candidate or raw_bytes,
+                use_segformer=False,
+                fallback_to_matte_crop=True,
+                upload=upload,
+                uploader=uploader,
+            )
+            if cut.clean_image_status == "ready" and cut.clean_image_url:
+                clean_url = cut.clean_image_url
+                segmented_url = segmented_url or cut.clean_image_url
+                clean_status = "ready"
+                seg_model = seg_model or (cut.provider or "matte_fallback")
+
+        return SegmentedVisualResult(
+            original_image_url=original_url,
+            clean_image_url=clean_url,
+            segmented_image_url=segmented_url,
+            clean_image_status=clean_status,
+            segmentation_model=seg_model,
+            embed_bytes=embed_bytes,
+            fingerprints=fingerprints,
+        )
 
     @classmethod
     async def ensure_transparent_cutout(
         cls, image_input: bytes | str, *, skip_clip_check: bool = False
     ) -> str | None:
-        """Extract an isolated, transparent PNG cutout with alpha channel.
-
-        Tries primary matting (remove_background) and automatically falls back
-        to lightweight rembg (matte_crop) if the primary check fails.
-        When ``skip_clip_check=True`` (e.g. Nano Banana studio output), runs
-        ``matte_crop`` directly to skip 2x CPU FashionCLIP embeddings.
-        """
+        """Extract an isolated, transparent PNG data URL cutout with alpha channel."""
         raw_bytes, _ = cls._extract_bytes(image_input)
         if not raw_bytes:
             return None
@@ -85,15 +467,14 @@ class GarmentVisuals:
             if skip_clip_check:
                 matted_png = await matte_crop(raw_bytes)
             else:
-                # 1. Primary matting
                 clean_res = await remove_background(raw_bytes)
                 matted_png = clean_res.get("image_png") if isinstance(clean_res, dict) else None
-                # 2. Secondary fallback
                 if not matted_png:
                     matted_png = await matte_crop(raw_bytes)
 
             if matted_png:
                 from app.services.vision.image import _fit_crop_to_card
+
                 fitted_png, _ = _fit_crop_to_card(matted_png, crop_mime="image/png")
                 b64 = base64.b64encode(fitted_png).decode("ascii")
                 return f"data:image/png;base64,{b64}"
@@ -110,17 +491,11 @@ class GarmentVisuals:
         generate_cutout: bool = True,
         max_dim: int = 1024,
     ) -> ProcessedVisuals:
-        """Process an uploaded photo or bounding-box crop.
-
-        - Decodes and compresses original image
-        - Generates clean transparent cutout (if requested)
-        - Produces alpha-preserving WebP thumbnail and progressive placeholder
-        """
-        raw_bytes, mime = cls._extract_bytes(image_input)
+        """Process an uploaded photo or bounding-box crop into a ProcessedVisuals bundle."""
+        raw_bytes, _ = cls._extract_bytes(image_input)
         if not raw_bytes:
             raise ValueError("Invalid image input: could not decode bytes")
 
-        # 1. Compress original image to max_dim JPEG/WebP
         compressed_original_b64: str
         try:
             pil_img = Image.open(io.BytesIO(raw_bytes))
@@ -144,14 +519,12 @@ class GarmentVisuals:
                 else f"data:image/jpeg;base64,{base64.b64encode(raw_bytes).decode('ascii')}"
             )
 
-        # 2. Transparent Cutout
         clean_url: str | None = None
         status = "skipped"
         if generate_cutout:
             clean_url = await cls.ensure_transparent_cutout(raw_bytes)
             status = "ready" if clean_url else "failed"
 
-        # 3. Alpha-preserving Thumbnail & Placeholder
         source_for_thumb = clean_url or compressed_original_b64
         thumb_url = make_thumb_from_data_url(source_for_thumb)
         place_url = make_placeholder_from_data_url(source_for_thumb)

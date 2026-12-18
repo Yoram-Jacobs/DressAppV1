@@ -96,6 +96,7 @@ async def preflight_duplicates(
          phash for any closet item that doesn't have one yet, so the
          backfill happens in the background as users use the app.
     """
+    import hashlib
     from app.services.image_hash import (
         average_hash,
         color_signature,
@@ -680,24 +681,41 @@ async def analyze_item_image(
         from app.services.credit_manager import make_insufficient_credits_exception
         raise make_insufficient_credits_exception(user, cost=cost)
 
-    async def try_refund(refund_amount: int | None = None):
-        amt = cost if refund_amount is None else min(cost, max(0, int(refund_amount)))
+    from app.services.closet_ingestion import CreditsLedger, stream_analyze_outfit
+    from app.api.v1.closet.items import save_closet_item_document
+
+    async def _refund_raw(amt: int) -> None:
         if amt <= 0:
             return
         try:
             latest_usage = await db.token_usage.find_one(
                 {"user_id": user["id"]},
-                sort=[("created_at", -1)]
+                sort=[("created_at", -1)],
             )
-            credit_type = "free"
-            if latest_usage and latest_usage.get("credit_type") == "paid":
-                credit_type = "paid"
-            
+            credit_type = (
+                "paid"
+                if (latest_usage and latest_usage.get("credit_type") == "paid")
+                else "free"
+            )
             from app.services.billing_service import refund_user_credits
+
             await refund_user_credits(db, user["id"], amount=amt, credit_type=credit_type)
-            logger.info("Refunded %d %s credits to user %s due to analysis failure/skip", amt, credit_type, user["id"])
+            logger.info(
+                "Refunded %d %s credits to user %s due to analysis failure/skip",
+                amt,
+                credit_type,
+                user["id"],
+            )
         except Exception as refund_err:
             logger.error("Failed to refund credits: %s", refund_err)
+
+    ledger = CreditsLedger(
+        db=db,
+        user=user,
+        initial_cost=cost,
+        refund_fn=_refund_raw,
+        deduct_fn=deduct_user_credits,
+    )
 
     from app.services.translation_service import normalize_lang
 
@@ -705,6 +723,7 @@ async def analyze_item_image(
         (payload.language or "").strip() or (user or {}).get("preferred_language") or "en"
     )
     from app.services.vision import resolve_garment_gender
+
     user_gender = resolve_garment_gender(user)
 
     accept = (request.headers.get("accept") or "").lower()
@@ -715,302 +734,28 @@ async def analyze_item_image(
         client_disconnected = False
 
         async def _run_analysis_pipeline() -> None:
-            analyzed_items_count = 0
-            auto_saved_count = 0
-            mass_restricted_count = 0
             try:
-                streamer = active_vision.analyze_outfits_stream(
-                    raw_list,
-                    language=user_lang,
-                    cutout_only=payload.cutout_only,
-                    user_gender=user_gender,
-                    mode=eff_mode,
-                    max_reconstructions=nb_remaining,
+                async for out_frame in stream_analyze_outfit(
+                    vision_service=active_vision,
+                    raw_list=raw_list,
                     user=user,
-                    wait_for_matte=bool(getattr(payload, "auto_save", False)),
-                )
-                items_meta: list[dict[str, Any]] = []
-
-                async for frame in streamer:
-                    ftype = frame.get("type")
-                    if ftype == "detect":
-                        items_meta = frame.get("items_meta") or []
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                    elif ftype == "progress":
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                    elif ftype == "field":
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                    elif ftype == "matte":
-                        idx = frame.get("index", -1)
-                        if 0 <= idx < len(items_meta):
-                            items_meta[idx]["crop_base64"] = frame.get("crop_base64")
-                            items_meta[idx]["crop_mime"] = frame.get("crop_mime", "image/png")
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                    elif ftype == "item":
-                        idx = frame.get("index", -1)
-                        meta = (
-                            items_meta[idx]
-                            if 0 <= idx < len(items_meta)
-                            else {}
-                        )
-                        analysis = _safe_analysis(frame.get("analysis") or {})
-                        from app.services.vision import (
-                            _is_unidentifiable,
-                            is_cluster_or_rack_analysis,
-                        )
-                        if is_cluster_or_rack_analysis(analysis) and not can_use_cluster_pipeline(user):
-                            logger.info("ingestion stream: blocking cluster upload for free user on item %d (%s)", idx, analysis.get("title"))
-                            mass_restricted_count += 1
-                            await queue.put({
-                                "type": "mass_restricted",
-                                "image_index": frame.get("image_index", 0),
-                                "code": "mass_pipeline_tier_restricted",
-                                "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
-                                "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
-                                "available_credits": get_available_reconstruction_credits(user),
-                                "message": (
-                                    f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
-                                    f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
-                                    f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
-                                ),
-                            })
-                            continue
-                        if _is_unidentifiable(analysis):
-                            await queue.put({
-                                "type": "item_skip",
-                                "index": idx,
-                                "image_index": frame.get("image_index"),
-                                "reason": "unidentifiable",
-                            })
-                        else:
-                            # Gatekeeper: check for duplicate before saving
-                            img_idx = frame.get("image_index", 0) or 0
-                            src_meta = _get_source_meta(payload, img_idx)
-                            parent_img_bytes = (
-                                raw_list[img_idx]
-                                if (
-                                    (eff_mode == "single" or meta.get("pipeline_mode") == "single")
-                                    and len(items_meta) <= 1
-                                    and 0 <= img_idx < len(raw_list)
-                                )
-                                else None
-                            )
-                            eff_crop_b64 = frame.get("crop_base64") or meta.get("crop_base64")
-                            eff_crop_mime = frame.get("crop_mime") or meta.get("crop_mime", "image/png" if str(eff_crop_b64).startswith("iVBORw") else "image/jpeg")
-                            dup_payload = _build_dup_payload(
-                                analysis=analysis,
-                                eff_crop_b64=eff_crop_b64,
-                                eff_crop_mime=eff_crop_mime,
-                                parent_img_bytes=parent_img_bytes,
-                                source_meta=src_meta,
-                            )
-                            dup = None
-                            try:
-                                dup = await find_potential_duplicate(user["id"], dup_payload)
-                            except Exception as dup_err:
-                                logger.warning("Duplicate check failed: %s", dup_err)
-
-                            dup_reason = str((dup or {}).get("match_reason") or "")
-                            is_exact_dup = dup_reason in ("visual_hash_exact", "parent_photo_exact_match")
-                            # When the user stays on the page, skip auto-save for any duplicate so
-                            # they can confirm in the modal. Once the client has disconnected in
-                            # auto_save mode, still save soft metadata lookalikes (flagged as
-                            # is_duplicate=True) rather than silently discarding distinct items.
-                            should_auto_save = bool(getattr(payload, "auto_save", False)) and (
-                                not dup or (client_disconnected and not is_exact_dup)
-                            )
-
-                            saved_doc = None
-                            if dup and not should_auto_save:
-                                logger.info(
-                                    "Duplicate gatekeeper flagged item '%s' as duplicate of '%s' (id=%s, reason=%s) for user %s",
-                                    analysis.get("name") or analysis.get("title"),
-                                    dup.get("title"),
-                                    dup.get("id"),
-                                    dup_reason,
-                                    user["id"],
-                                )
-                            elif should_auto_save:
-                                try:
-                                    from app.api.v1.closet.items import save_closet_item_document
-
-                                    item_in = _build_auto_save_item_in(
-                                        analysis=analysis,
-                                        eff_crop_b64=eff_crop_b64,
-                                        eff_crop_mime=eff_crop_mime,
-                                        meta=meta,
-                                        frame=frame,
-                                        payload=payload,
-                                        source_meta=src_meta,
-                                        user_lang=user_lang,
-                                        is_duplicate=bool(dup),
-                                    )
-                                    res = await save_closet_item_document(user, item_in)
-                                    saved_doc = res if (isinstance(res, dict) and "id" in res) else (res.get("item") if isinstance(res, dict) else res)
-                                    saved_doc = _lean_saved_item_doc(saved_doc)
-                                    if isinstance(saved_doc, dict):
-                                        auto_saved_count += 1
-                                        logger.info(
-                                            "Auto-saved analyzed item %s (%s - %s) to closet for user %s (disconnected=%s)",
-                                            saved_doc.get("id"), saved_doc.get("category"), saved_doc.get("sub_category"), user["id"], client_disconnected,
-                                        )
-                                except Exception as save_err:
-                                    logger.exception("Failed to auto-save item to closet for user %s: %s", user["id"], save_err)
-
-                            analyzed_items_count += 1
-
-                            crop_b64 = eff_crop_b64
-                            crop_mime = eff_crop_mime
-                            thumb_url = (
-                                saved_doc.get("thumbnail_data_url")
-                                if (saved_doc and saved_doc.get("thumbnail_data_url"))
-                                else (f"data:{crop_mime};base64,{crop_b64}" if crop_b64 else None)
-                            )
-                            out_frame = {
-                                "type": "item",
-                                "index": idx,
-                                "image_index": frame.get("image_index"),
-                                "item_id": saved_doc.get("id") if saved_doc else None,
-                                "saved": bool(saved_doc),
-                                "item_doc": saved_doc,
-                                "label": meta.get("label"),
-                                "kind": meta.get("kind"),
-                                "bbox": meta.get("bbox"),
-                                "pipeline_mode": meta.get("pipeline_mode"),
-                                "reconstructed": bool(frame.get("reconstructed", False)),
-                                "crop_base64": crop_b64,
-                                "crop_mime": crop_mime,
-                                "clean_image_url": saved_doc.get("clean_image_url") if saved_doc else None,
-                                "original_image_url": saved_doc.get("original_image_url") if saved_doc else None,
-                                "thumbnail_data_url": thumb_url,
-                                "analysis": analysis,
-                                "potential_duplicate": dup,
-                                "reconstruction_advised": False,
-                                "one_pass": False,
-                                "defer_matte": frame.get(
-                                    "defer_matte",
-                                    meta.get("defer_matte", False),
-                                ),
-                                "needs_reconstruction": frame.get(
-                                    "needs_reconstruction", False,
-                                ),
-                                "reconstruction_reasons": frame.get(
-                                    "reconstruction_reasons", [],
-                                ),
-                            }
-                            await queue.put(out_frame)
-                    elif ftype == "item_skip":
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                    elif ftype == "mass_restricted":
-                        mass_restricted_count += 1
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                    elif ftype == "done":
-                        if mass_restricted_count > 0 and cost > 0:
-                            await try_refund(mass_restricted_count)
-                        recon_count = int(
-                            frame.get("reconstructed_count")
-                            or (analyzed_items_count if eff_mode == "mass" else 0)
-                            or 0
-                        )
-                        if recon_count > 0 and not payload.cutout_only:
-                            try:
-                                await deduct_user_credits(
-                                    db, user, cost=recon_count, operation="mass_reconstruct"
-                                )
-                            except Exception as mass_err:
-                                logger.warning("Failed to record mass_reconstruct monthly usage: %s", mass_err)
-                            try:
-                                fresh_u = await db.users.find_one({"id": user["id"]}) or user
-                                frame["nano_banana_monthly"] = compute_nano_banana_monthly_state(fresh_u)
-                            except Exception:
-                                pass
-                        non_mass_items = max(0, analyzed_items_count - recon_count)
-                        effective_paid_cost = max(0, cost - mass_restricted_count)
-                        if not payload.cutout_only and eff_mode != "mass" and non_mass_items > effective_paid_cost:
-                            extra_garments = non_mass_items - effective_paid_cost
-                            try:
-                                await deduct_user_credits(
-                                    db, user, cost=extra_garments, operation="analyze_multi_garment"
-                                )
-                            except Exception as extra_err:
-                                logger.warning("Failed to deduct extra multi-garment credits: %s", extra_err)
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                    elif ftype == "error":
-                        if analyzed_items_count == 0:
-                            await try_refund()
-                        logger.info(
-                            "Background /analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
-                            user["id"],
-                            client_disconnected,
-                            analyzed_items_count,
-                            auto_saved_count,
-                        )
-                        await queue.put(frame)
-                        return
-
-            except Exception as exc:  # noqa: BLE001
-                logger.exception("Background analyze pipeline error: %s", exc)
-                if analyzed_items_count == 0:
-                    await try_refund()
-                await queue.put(
-                    {
-                        "type": "error",
-                        "status": 503,
-                        "message": (
-                            "Garment analyzer hit an unexpected "
-                            "error. Please try again."
-                        ),
-                    }
-                )
+                    db=db,
+                    payload=payload,
+                    eff_mode=eff_mode,
+                    nb_remaining=nb_remaining,
+                    user_lang=user_lang,
+                    user_gender=user_gender,
+                    ledger=ledger,
+                    find_duplicate_fn=find_potential_duplicate,
+                    save_item_fn=save_closet_item_document,
+                    get_source_meta_fn=_get_source_meta,
+                    build_dup_payload_fn=_build_dup_payload,
+                    build_auto_save_item_fn=_build_auto_save_item_in,
+                    lean_item_doc_fn=_lean_saved_item_doc,
+                    is_disconnected_fn=lambda: client_disconnected,
+                    safe_analysis_fn=_safe_analysis,
+                ):
+                    await queue.put(out_frame)
             finally:
                 await queue.put(None)
 
@@ -1022,16 +767,12 @@ async def analyze_item_image(
                     try:
                         frame = await asyncio.wait_for(queue.get(), timeout=4.0)
                     except asyncio.TimeoutError:
-                        # Keepalive ping: empty line in NDJSON is ignored by client parser,
-                        # but keeps HTTP / Caddy connection alive during slow GPU/CPU inference!
                         yield b"\n"
                         continue
 
                     if frame is None:
                         break
-                    yield (
-                        json.dumps(frame, ensure_ascii=False) + "\n"
-                    ).encode("utf-8")
+                    yield (json.dumps(frame, ensure_ascii=False) + "\n").encode("utf-8")
                     if frame.get("type") in ("done", "error"):
                         break
             except (asyncio.CancelledError, GeneratorExit):
@@ -1055,177 +796,49 @@ async def analyze_item_image(
         )
 
     async def _do_analyze() -> dict[str, Any]:
-        """Inner analyze body using analyze_outfits_stream."""
+        """Collect canonical stream frames into the synchronous JSON response shape."""
         try:
             items_out: list[dict[str, Any]] = []
-            items_meta: list[dict[str, Any]] = []
             mass_restricted_frames: list[dict[str, Any]] = []
-            streamer = active_vision.analyze_outfits_stream(
-                raw_list,
-                language=user_lang,
-                cutout_only=payload.cutout_only,
-                user_gender=user_gender,
-                mode=eff_mode,
-                max_reconstructions=nb_remaining,
+            done_frame: dict[str, Any] = {}
+
+            async for out_frame in stream_analyze_outfit(
+                vision_service=active_vision,
+                raw_list=raw_list,
                 user=user,
-                wait_for_matte=bool(getattr(payload, "auto_save", False)),
-            )
-            from app.services.vision import _is_unidentifiable
-
-            async for frame in streamer:
-                ftype = frame.get("type")
-                if ftype == "detect":
-                    items_meta = frame.get("items_meta") or []
-                    if payload.cutout_only:
-                        for meta in items_meta:
-                            items_out.append(
-                                {
-                                    "label": meta.get("label"),
-                                    "kind": meta.get("kind"),
-                                    "bbox": meta.get("bbox"),
-                                    "crop_base64": meta.get("crop_base64"),
-                                    "crop_mime": meta.get("crop_mime", "image/png"),
-                                    "analysis": {},
-                                    "potential_duplicate": None,
-                                    "reconstruction_advised": False,
-                                    "one_pass": False,
-                                    "defer_matte": frame.get("defer_matte", meta.get("defer_matte", False)),
-                                    "needs_reconstruction": False,
-                                    "reconstruction_reasons": [],
-                                }
-                            )
-                elif ftype == "matte":
-                    idx = frame.get("index", -1)
-                    if 0 <= idx < len(items_meta):
-                        items_meta[idx]["crop_base64"] = frame.get("crop_base64")
-                        items_meta[idx]["crop_mime"] = frame.get("crop_mime", "image/png")
-                    if payload.cutout_only and 0 <= idx < len(items_out):
-                        items_out[idx]["crop_base64"] = frame.get("crop_base64")
-                        items_out[idx]["crop_mime"] = frame.get("crop_mime", "image/png")
+                db=db,
+                payload=payload,
+                eff_mode=eff_mode,
+                nb_remaining=nb_remaining,
+                user_lang=user_lang,
+                user_gender=user_gender,
+                ledger=ledger,
+                find_duplicate_fn=find_potential_duplicate,
+                save_item_fn=save_closet_item_document,
+                get_source_meta_fn=_get_source_meta,
+                build_dup_payload_fn=_build_dup_payload,
+                build_auto_save_item_fn=_build_auto_save_item_in,
+                lean_item_doc_fn=_lean_saved_item_doc,
+                is_disconnected_fn=None,
+                safe_analysis_fn=_safe_analysis,
+            ):
+                ftype = out_frame.get("type")
+                if ftype == "detect" and payload.cutout_only and "_cutout_items" in out_frame:
+                    items_out = list(out_frame["_cutout_items"])
                 elif ftype == "item":
-                    idx = frame.get("index", -1)
-                    meta = (
-                        items_meta[idx]
-                        if 0 <= idx < len(items_meta)
-                        else {}
-                    )
-                    analysis = _safe_analysis(frame.get("analysis") or {})
-                    from app.services.vision import is_cluster_or_rack_analysis
-                    if is_cluster_or_rack_analysis(analysis) and not can_use_cluster_pipeline(user):
-                        mass_restricted_frames.append({
-                            "type": "mass_restricted",
-                            "image_index": frame.get("image_index", 0),
-                            "code": "mass_pipeline_tier_restricted",
-                            "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
-                            "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
-                            "available_credits": get_available_reconstruction_credits(user),
-                            "message": (
-                                f"Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
-                                f"uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
-                                f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
-                            ),
-                        })
-                        continue
-                    if not _is_unidentifiable(analysis):
-                        from app.services.duplicate_detection import find_potential_duplicate
-                        img_idx = frame.get("image_index", 0) or 0
-                        src_meta = _get_source_meta(payload, img_idx)
-                        parent_img_bytes = (
-                            raw_list[img_idx]
-                            if (eff_mode == "single" and len(items_meta) <= 1 and 0 <= img_idx < len(raw_list))
-                            else None
-                        )
-                        eff_crop_b64 = frame.get("crop_base64") or meta.get("crop_base64")
-                        eff_crop_mime = frame.get("crop_mime") or meta.get("crop_mime", "image/png" if str(eff_crop_b64).startswith("iVBORw") else "image/jpeg")
-                        dup_payload = _build_dup_payload(
-                            analysis=analysis,
-                            eff_crop_b64=eff_crop_b64,
-                            eff_crop_mime=eff_crop_mime,
-                            parent_img_bytes=parent_img_bytes,
-                            source_meta=src_meta,
-                        )
-                        dup = None
-                        try:
-                            dup = await find_potential_duplicate(user["id"], dup_payload)
-                        except Exception as dup_err:
-                            logger.warning("Duplicate check failed: %s", dup_err)
-
-                        saved_doc = None
-                        if dup:
-                            logger.info(
-                                "Duplicate gatekeeper flagged item '%s' as duplicate of '%s' (id=%s) for user %s",
-                                analysis.get("name") or analysis.get("title"),
-                                dup.get("title"),
-                                dup.get("id"),
-                                user["id"],
-                            )
-                        elif getattr(payload, "auto_save", False):
-                            try:
-                                from app.api.v1.closet.items import save_closet_item_document
-
-                                item_in = _build_auto_save_item_in(
-                                    analysis=analysis,
-                                    eff_crop_b64=eff_crop_b64,
-                                    eff_crop_mime=eff_crop_mime,
-                                    meta=meta,
-                                    frame=frame,
-                                    payload=payload,
-                                    source_meta=src_meta,
-                                    user_lang=user_lang,
-                                )
-                                res = await save_closet_item_document(user, item_in)
-                                saved_doc = res if (isinstance(res, dict) and "id" in res) else (res.get("item") if isinstance(res, dict) else res)
-                                saved_doc = _lean_saved_item_doc(saved_doc)
-                                if isinstance(saved_doc, dict):
-                                    logger.info(
-                                        "Explicitly auto-saved analyzed item %s (%s - %s) to closet for user %s",
-                                        saved_doc.get("id"), saved_doc.get("category"), saved_doc.get("sub_category"), user["id"],
-                                    )
-                            except Exception as save_err:
-                                logger.exception("Failed to auto-save item to closet for user %s: %s", user["id"], save_err)
-
-                        crop_b64 = eff_crop_b64
-                        crop_mime = eff_crop_mime
-                        thumb_url = (
-                            saved_doc.get("thumbnail_data_url")
-                            if (saved_doc and saved_doc.get("thumbnail_data_url"))
-                            else (f"data:{crop_mime};base64,{crop_b64}" if crop_b64 else None)
-                        )
-                        items_out.append(
-                            {
-                                "item_id": saved_doc.get("id") if saved_doc else None,
-                                "saved": bool(saved_doc),
-                                "label": meta.get("label"),
-                                "kind": meta.get("kind"),
-                                "bbox": meta.get("bbox"),
-                                "crop_base64": crop_b64,
-                                "crop_mime": crop_mime,
-                                "clean_image_url": saved_doc.get("clean_image_url") if saved_doc else None,
-                                "original_image_url": saved_doc.get("original_image_url") if saved_doc else None,
-                                "thumbnail_data_url": thumb_url,
-                                "analysis": analysis,
-                                "potential_duplicate": dup,
-                                "reconstruction_advised": False,
-                                "one_pass": False,
-                                "defer_matte": frame.get("defer_matte", meta.get("defer_matte", False)),
-                                "needs_reconstruction": frame.get(
-                                    "needs_reconstruction", False,
-                                ),
-                                "reconstruction_reasons": frame.get(
-                                    "reconstruction_reasons", [],
-                                ),
-                            }
-                        )
+                    items_out.append({k: v for k, v in out_frame.items() if k != "type"})
                 elif ftype == "mass_restricted":
-                    mass_restricted_frames.append(frame)
+                    mass_restricted_frames.append(out_frame)
+                elif ftype == "done":
+                    done_frame = out_frame
                 elif ftype == "error":
                     raise HTTPException(
-                        frame.get("status", 503),
-                        frame.get("message", "Garment analyzer is temporarily unavailable."),
+                        out_frame.get("status", 503),
+                        out_frame.get("message", "Garment analyzer is temporarily unavailable."),
                     )
 
             if not items_out and mass_restricted_frames:
-                await try_refund()
+                await ledger.refund_all()
                 first_mr = mass_restricted_frames[0]
                 raise HTTPException(
                     status_code=403,
@@ -1242,26 +855,19 @@ async def analyze_item_image(
             if not items_out:
                 raise HTTPException(
                     422,
-                    "We couldn't identify any garment in this photo. "
-                    "Please try a clearer, well-lit shot.",
+                    "We couldn't identify any garment in this photo. Please try a clearer, well-lit shot.",
                 )
-            if eff_mode == "mass" and not payload.cutout_only and items_out:
-                try:
-                    await deduct_user_credits(
-                        db, user, cost=len(items_out), operation="mass_reconstruct"
-                    )
-                except Exception as mass_err:
-                    logger.warning("Failed to record mass_reconstruct monthly usage in fallback: %s", mass_err)
-            elif not payload.cutout_only and len(items_out) > cost:
-                extra_garments = len(items_out) - cost
-                try:
-                    await deduct_user_credits(
-                        db, user, cost=extra_garments, operation="analyze_multi_garment"
-                    )
-                except Exception as extra_err:
-                    logger.warning("Failed to deduct extra multi-garment credits: %s", extra_err)
+
             first = items_out[0]["analysis"] if items_out else _safe_analysis({})
-            return {"items": items_out, "count": len(items_out), "mode": eff_mode, **first}
+            resp_body: dict[str, Any] = {
+                "items": items_out,
+                "count": len(items_out),
+                "mode": eff_mode,
+                **first,
+            }
+            if done_frame.get("nano_banana_monthly") is not None:
+                resp_body["nano_banana_monthly"] = done_frame["nano_banana_monthly"]
+            return resp_body
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -1272,26 +878,11 @@ async def analyze_item_image(
             ) from exc
 
     async def _stream_with_keepalive():
-        """Yield keepalive whitespace bytes while ``_do_analyze`` runs.
-
-        Why this works: ``application/json`` permits arbitrary leading
-        whitespace per RFC 8259, so ``JSON.parse`` on the client cleanly
-        ignores the bytes we use as keepalive. The browser / axios
-        receives the first byte within seconds (well before the 60 s
-        ingress idle timeout), the connection stays alive on every
-        subsequent keepalive tick, and the final JSON body lands when
-        the analyzer is done.
-        """
+        """Yield keepalive whitespace bytes while ``_do_analyze`` runs."""
         task = asyncio.create_task(_do_analyze())
-        # Yield a no-op space immediately so the ingress sees the
-        # response headers + first body byte right away. Some
-        # proxies start the idle timer from the first body byte, not
-        # the headers, so we want to be safe.
         yield b" "
         while not task.done():
             try:
-                # ``shield`` so cancelling the wait_for doesn't cancel
-                # the underlying analyze task.
                 await asyncio.wait_for(
                     asyncio.shield(task),
                     timeout=_ANALYZE_KEEPALIVE_INTERVAL_S,
@@ -1299,18 +890,11 @@ async def analyze_item_image(
             except asyncio.TimeoutError:
                 yield b" "
             except Exception:
-                # Underlying task completed with an exception; break out
-                # of the loop so task.result() handles it and yields the
-                # JSON error envelope instead of abruptly terminating the stream.
                 break
-        # Task complete — yield the final body (or an error envelope).
         try:
             body = task.result()
         except HTTPException as exc:
-            await try_refund()
-            # Stream is already open with status 200; we surface the
-            # intended HTTP status via ``_status`` so the frontend can
-            # detect it and behave like an axios rejection.
+            await ledger.refund_all()
             body = {
                 "items": [],
                 "count": 0,
@@ -1318,14 +902,13 @@ async def analyze_item_image(
                 "_error": str(exc.detail),
             }
         except Exception as exc:  # noqa: BLE001
-            await try_refund()
+            await ledger.refund_all()
             logger.exception("analyze streaming exception: %s", exc)
             body = {
                 "items": [],
                 "count": 0,
                 "_status": 503,
-                "_error": "Garment analyzer is temporarily unavailable. "
-                "Please try again.",
+                "_error": "Garment analyzer is temporarily unavailable. Please try again.",
             }
         yield json.dumps(body, ensure_ascii=False).encode("utf-8")
 
@@ -1333,12 +916,6 @@ async def analyze_item_image(
         _stream_with_keepalive(),
         media_type="application/json",
         headers={
-            # X-Accel-Buffering disables proxy buffering on nginx-style
-            # ingresses so the keepalive whitespace actually reaches
-            # the client between ticks rather than being buffered up
-            # at the ingress and flushed all at once when the stream
-            # closes (which would defeat the whole point of the
-            # keepalive — the ingress would still see a 60 s idle).
             "X-Accel-Buffering": "no",
             "Cache-Control": "no-cache",
         },
@@ -1856,9 +1433,6 @@ async def clean_item_background(
             400, "Failed to retrieve the item image for background matting."
         )
 
-
-    from app.services import clothing_parser as _cp
-
     cat_str = str(item.get("category") or "").strip().lower()
     sub_str = str(item.get("sub_category") or item.get("item_type") or item.get("title") or "").strip().lower()
     is_acc_item = (
@@ -1869,29 +1443,21 @@ async def clean_item_background(
     hijab_hint_blob = f"{cat_str} {sub_str} {str(item.get('item_type') or '').lower()} {str(item.get('title') or '').lower()}"
     is_hijab_item = any(w in hijab_hint_blob for w in ("hijab", "headscarf", "shayla", "khimar", "חיג'אב", "חיגאב"))
 
-    if settings.USE_LOCAL_CLOTHING_PARSER and (not is_acc_item or is_hijab_item):
-        # Patch: Run rembg and SegFormer concurrently to halve the latency
-        bg_task = asyncio.create_task(background_matting.remove_background(crop_bytes))
-        cp_task = asyncio.create_task(_cp.parse_garments(crop_bytes))
-        await asyncio.gather(bg_task, cp_task, return_exceptions=True)
-        
-        result = bg_task.result() if not bg_task.exception() else {}
-        if cp_task.exception():
-            logger.info(
-                "/clean-background SegFormer skipped for item %s: %s",
-                item_id, repr(cp_task.exception())[:160],
-            )
-            garments = []
-        else:
-            garments = cp_task.result()
-    else:
-        result = await background_matting.remove_background(crop_bytes)
-        garments = []
+    from app.services.garment_visuals import GarmentVisuals
 
-    if not result or not result.get("image_png"):
+    cutout = await GarmentVisuals.generate_clean_cutout(
+        crop_bytes,
+        category=item.get("category"),
+        use_segformer=bool(not is_acc_item or is_hijab_item),
+        fit_to_card=True,
+        max_dim=1024,
+        quality=75,
+        upload=True,
+    )
+    if cutout.clean_image_status != "ready" or not cutout.clean_image_url:
         reason = (
             "faithfulness_guard_rejected"
-            if result and result.get("provider") and not result.get("faithful")
+            if cutout.provider and not cutout.faithful
             else "matting_unavailable"
         )
         return {
@@ -1904,81 +1470,12 @@ async def clean_item_background(
             ),
         }
 
-    # Patch 12h (May 2026) — Parity with ``_run_background_matte`` so the
-    # Edit Item → "Clean background" CTA uses the same triad as the
-    # initial save flow: SegFormer (best-effort) → rembg → alpha
-    # intersection. Before this patch the CTA went straight to rembg
-    # and skipped SegFormer entirely, which is why users saw cleaner
-    # cutouts on first save vs. "Clean background" reruns on the same
-    # crop. All SegFormer / intersection failures are SOFT — they fall
-    # back to the rembg-only output that ``remove_background`` already
-    # returned, so this never regresses the legacy behaviour.
-    # Single closet items and accessories skip SegFormer truncation so
-    # isolated straps, buckles, belts, and collars are never eaten.
-    refined_png: bytes = result["image_png"]
-    intersection_applied = False
-    if settings.USE_LOCAL_CLOTHING_PARSER and (not is_acc_item or is_hijab_item):
-        seg_mask = None
-        human_mask = None
-        other_mask = None
-        try:
-            seg_mask, human_mask = _pick_segformer_mask_for_category(
-                garments, item.get("category")
-            )
-            if seg_mask is not None and garments:
-                other_mask = closet_service.build_other_garments_mask(garments, seg_mask)
-            if seg_mask is None and garments:
-                logger.info(
-                    "/clean-background SegFormer parsed %d instance(s) for "
-                    "item %s but none usable for category=%r",
-                    len(garments), item_id, item.get("category"),
-                )
-        except Exception as exc:  # noqa: BLE001
-            logger.info(
-                "/clean-background SegFormer mask pick skipped for item %s: %s",
-                item_id, repr(exc)[:160],
-            )
-            seg_mask = None
-
-        if seg_mask is not None and human_mask is not None and human_mask.any():
-            try:
-                maybe_refined = _cp.apply_alpha_intersection(
-                    result["image_png"],
-                    seg_mask,
-                    category=item.get("category"),
-                    label="hijab" if is_hijab_item else (item.get("sub_category") or item.get("item_type") or item.get("title")),
-                    human_mask=human_mask,
-                    other_mask=other_mask,
-                    is_single_item=not (is_hijab_item and other_mask is not None),
-                )
-                if maybe_refined:
-                    logger.info(
-                        "/clean-background SegFormer-refined item %s "
-                        "(%d → %d bytes)",
-                        item_id, len(result["image_png"]), len(maybe_refined),
-                    )
-                    refined_png = maybe_refined
-                    intersection_applied = True
-                else:
-                    logger.info(
-                        "/clean-background apply_alpha_intersection returned "
-                        "None for item %s — keeping rembg-only output",
-                        item_id,
-                    )
-            except Exception as exc:  # noqa: BLE001
-                logger.info(
-                    "/clean-background alpha intersection skipped for item "
-                    "%s: %s",
-                    item_id, repr(exc)[:160],
-                )
-
-    out_b64 = base64.b64encode(refined_png).decode("ascii")
-    data_url = f"data:image/png;base64,{out_b64}"
+    clean_url = cutout.clean_image_url
     meta = {
         "method": "matting",
         "model": settings.BACKGROUND_MATTING_MODEL,
-        "provider": result.get("provider"),
-        "segformer_refined": intersection_applied,
+        "provider": cutout.provider,
+        "segformer_refined": bool(not is_acc_item or is_hijab_item),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     if not preview:
@@ -1986,20 +1483,21 @@ async def clean_item_background(
             {"id": item_id},
             {
                 "$set": {
-                    "reconstructed_image_url": data_url,
+                    "reconstructed_image_url": clean_url,
+                    "clean_image_url": clean_url,
+                    "clean_image_status": "ready",
                     "reconstruction_metadata": meta,
                     "updated_at": datetime.now(timezone.utc).isoformat(),
                 },
-                # Invalidate the cached thumbnail so /closet list regenerates
-                # it from the fresh reconstructed image on the next read.
                 "$unset": {"thumbnail_data_url": ""},
             },
         )
         item = await repos.find_one(db.closet_items, {"id": item_id}) or item
     else:
-        item["reconstructed_image_url"] = data_url
+        item["reconstructed_image_url"] = clean_url
+        item["clean_image_url"] = clean_url
         item["reconstruction_metadata"] = meta
-        
+
     return {"item": item, "applied": True, "reconstruction": meta}
 
 
@@ -2049,72 +1547,36 @@ async def set_item_photo(
     if not raw:
         raise HTTPException(400, "Empty image payload")
 
-    original_data_url = f"data:{payload.image_mime};base64,{payload.image_base64}"
-    segmented_data_url: str | None = None
-    segmentation_model: str | None = None
+    from app.services.garment_visuals import GarmentVisuals
 
-    vision_service = get_garment_vision_service(user=user)
-    if payload.auto_segment and vision_service is not None:
-        # Fast single-item pipeline: just run the detector and crop/matte it.
-        # We don't run the full `analyze_outfit` because we don't need the 
-        # 11-second Gemini LLM analysis (we are only replacing the photo, not 
-        # rewriting the item's metadata).
-        try:
-            detections = await vision_service.detect_items(raw)
-            if detections:
-                best_det = max(
-                    detections,
-                    key=lambda d: (
-                        max(0, d["bbox"][2] - d["bbox"][0])
-                        * max(0, d["bbox"][3] - d["bbox"][1])
-                    ),
-                )
-                raw_crops = await asyncio.to_thread(
-                    vision_service._bbox_crop_useful, raw, [best_det]
-                )
-                from app.services.vision.image import _apply_fast_matte
-                out = await asyncio.to_thread(_apply_fast_matte, raw_crops)
-                
-                if out:
-                    _, b64_bytes, mime = out[0]
-                elif raw_crops:
-                    _, b64_bytes, mime = raw_crops[0]
-                else:
-                    b64_bytes = None
-                
-                if b64_bytes:
-                    segmented_data_url = f"data:{mime};base64,{base64.b64encode(b64_bytes).decode('ascii')}"
-                    segmentation_model = getattr(vision_service, "model", "gemini-3.5-flash")
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("auto_segment failed on photo replace: %s", exc)
+    vision_service = get_garment_vision_service(user=user) if payload.auto_segment else None
+    seg = await GarmentVisuals.extract_segment_and_matte(
+        raw,
+        vision_service=vision_service,
+        upload=True,
+    )
 
     update_doc: dict[str, Any] = {
-        "original_image_url": original_data_url,
+        "original_image_url": seg.original_image_url,
         "updated_at": datetime.now(timezone.utc).isoformat(),
         # Clear any previous reconstruction — it was derived from the
         # old photo and is now stale.
         "reconstructed_image_url": None,
         "reconstruction_metadata": None,
-        "clean_image_url": None,
-        "clean_image_status": None,
+        "clean_image_url": seg.clean_image_url,
+        "clean_image_status": seg.clean_image_status if payload.auto_segment else None,
         "image_variants": None,
+        "segmented_image_url": seg.segmented_image_url,
+        "segmentation_model": seg.segmentation_model,
+        "source_sha256": seg.fingerprints.source_sha256,
+        "source_phash": seg.fingerprints.source_phash,
+        "source_color_sig": seg.fingerprints.source_color_sig,
     }
-    if segmented_data_url:
-        update_doc["segmented_image_url"] = segmented_data_url
-        update_doc["segmentation_model"] = segmentation_model
-    else:
-        update_doc["segmented_image_url"] = None
-        update_doc["segmentation_model"] = None
 
     # Best-effort FashionCLIP re-embedding so semantic search stays fresh.
     if fashion_clip_service is not None:
         try:
-            embed_bytes = (
-                base64.b64decode(segmented_data_url.split(",", 1)[1])
-                if segmented_data_url
-                else raw
-            )
-            vec = await fashion_clip_service.embed_image(embed_bytes)
+            vec = await fashion_clip_service.embed_image(seg.embed_bytes)
             if vec:
                 update_doc["clip_embedding"] = vec
                 update_doc["clip_model"] = fashion_clip_service.model_id
@@ -2137,7 +1599,7 @@ async def set_item_photo(
     item = await repos.find_one(db.closet_items, {"id": item_id}) or item
     return {
         "item": item,
-        "segmented": segmented_data_url is not None,
+        "segmented": seg.clean_image_url is not None or seg.segmented_image_url is not None,
     }
 
 
@@ -2224,15 +1686,18 @@ async def reanalyze_item(
     if not raw:
         raise HTTPException(400, "Stored image is empty")
 
-    from app.services.translation_service import normalize_lang
+    from app.services.closet_ingestion import reanalyze_single_item
 
-    raw_lang = language.strip() if isinstance(language, str) else ""
-    user_lang = normalize_lang(
-        raw_lang or (user or {}).get("preferred_language") or "en"
-    )
     try:
-        async with _ANALYZE_LOCK:
-            parsed = await vision_service.analyze(raw, language=user_lang)
+        update_doc = await reanalyze_single_item(
+            raw,
+            vision_service=vision_service,
+            user=user,
+            language=language,
+            existing_doc=item,
+            fill_empty_only=fill_empty_only,
+            analyze_lock=_ANALYZE_LOCK,
+        )
     except Exception as exc:  # noqa: BLE001
         logger.warning("Re-analyse failed: %r", exc)
         raise HTTPException(
@@ -2240,85 +1705,13 @@ async def reanalyze_item(
             "Garment analyzer is temporarily unavailable. Please try again.",
         ) from exc
 
-    analysis = _safe_analysis(parsed)
-    from app.services.vision import _is_unidentifiable
-
-    if _is_unidentifiable(analysis):
+    if update_doc is None:
         raise HTTPException(
             422,
             "We couldn't identify a garment in the stored photo. "
             "Try replacing it with a clearer, well-lit shot.",
         )
 
-    # Only overwrite fields The Eyes actually owns. User-managed fields
-    # (size, price, currency, intent, notes, purchase history, …) are
-    # preserved verbatim so re-analysing doesn't quietly wipe data the
-    # user spent time entering.
-    OVERWRITE_KEYS = (
-        "title",
-        "name",
-        "caption",
-        "category",
-        "sub_category",
-        "item_type",
-        "brand",
-        "gender",
-        "dress_code",
-        "fit",
-        "season",
-        "tradition",
-        "colors",
-        "fabric_materials",
-        "pattern",
-        "state",
-        "condition",
-        "quality",
-        "repair_advice",
-        "tags",
-        "footwear_anatomy",
-        "garment_anatomy",
-    )
-    update_doc: dict[str, Any] = {
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-    # Phase R — fill-empty-only mode for receipt-sourced items.
-    # receipt_locked_fields is the permanent "protected set" stored on
-    # the document at creation time; fill_empty_only extends that by
-    # also protecting any field already populated (even if not locked).
-    locked: set[str] = set(item.get("receipt_locked_fields") or [])
-
-    for key in OVERWRITE_KEYS:
-        if key not in analysis:
-            continue
-        if fill_empty_only:
-            # Skip receipt-locked fields unconditionally.
-            if key in locked:
-                continue
-            # Skip fields that already have a value.
-            current = item.get(key)
-            if current or current == 0:
-                continue
-        update_doc[key] = analysis[key]
-
-    # Mirror the dominant colour / material into the legacy single-string
-    # fields too — older parts of the UI (and downstream Stylist
-    # prompts) still read `color` / `material` as scalars.
-    colors_list = analysis.get("colors") or []
-    if colors_list and isinstance(colors_list, list):
-        first_colour = colors_list[0]
-        if isinstance(first_colour, dict) and first_colour.get("name"):
-            if not fill_empty_only or ("color" not in locked and not item.get("color")):
-                update_doc["color"] = first_colour["name"]
-    materials_list = analysis.get("fabric_materials") or []
-    if materials_list and isinstance(materials_list, list):
-        first_material = materials_list[0]
-        if isinstance(first_material, dict) and first_material.get("name"):
-            if not fill_empty_only or ("material" not in locked and not item.get("material")):
-                update_doc["material"] = first_material["name"]
-
-    # Construct updated item in memory so the frontend can preview/save it, but do NOT write to database automatically.
-    # This ensures the user must explicitly click the Save icon on the frontend to persist re-analysis edits.
     updated_item = {**item, **update_doc}
 
     return {
@@ -2953,18 +2346,16 @@ async def repair_item_image(
             or "Reconstructor produced an off-category image; keep the existing one.",
         }
 
-    # Persist the reconstruction on the item.
-    recon_b64 = out["image_b64"]
-    try:
-        import io
-        from PIL import Image
-        temp_raw = base64.b64decode(recon_b64)
-        temp_img = Image.open(io.BytesIO(temp_raw))
-        mime = "image/png" if temp_img.mode in ("RGBA", "LA") else "image/jpeg"
-    except Exception:
-        mime = out.get("mime_type", "image/png")
-        
-    data_url = f"data:{mime};base64,{recon_b64}"
+    from app.services.garment_visuals import GarmentVisuals
+
+    recon_raw = base64.b64decode(out["image_b64"])
+    _, mime, _, _ = GarmentVisuals._encode_data_url(recon_raw, mime=out.get("mime_type", "image/png"))
+    data_url = await GarmentVisuals.upload_visual_url(
+        recon_raw,
+        fit_to_card=True,
+        max_dim=1024,
+        quality=75,
+    )
     meta: dict[str, Any] = {
         "reasons": out.get("reasons", []),
         "prompt": out.get("prompt"),
@@ -2978,8 +2369,6 @@ async def repair_item_image(
         "reconstruction_metadata": meta,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    from app.services.vision.image import fit_image_data_url_to_card
-    data_url = fit_image_data_url_to_card(data_url) or data_url
 
     if not preview:
         await db.closet_items.update_one(
@@ -3079,12 +2468,21 @@ async def edit_item_image(
             503,
             "Image generation is temporarily unavailable. Please try again shortly.",
         ) from exc
-    variant_url = (
-        f"data:{edit.get('mime_type', 'image/png')};base64,{edit['image_b64']}"
-    )
     # Unbind generated clean image from background (transparent clean cutout)
     from app.services.garment_visuals import GarmentVisuals
-    clean_variant_url = await GarmentVisuals.ensure_transparent_cutout(edit["image_b64"])
+
+    variant_url = await GarmentVisuals.upload_visual_url(
+        f"data:{edit.get('mime_type', 'image/png')};base64,{edit['image_b64']}",
+        fit_to_card=True,
+        max_dim=1024,
+        quality=75,
+    )
+    raw_cutout = await GarmentVisuals.ensure_transparent_cutout(edit["image_b64"])
+    clean_variant_url = (
+        await GarmentVisuals.upload_visual_url(raw_cutout, fit_to_card=False, max_dim=1024, quality=75)
+        if raw_cutout
+        else None
+    )
 
     variants = list(item.get("variants") or [])
     variants.append(

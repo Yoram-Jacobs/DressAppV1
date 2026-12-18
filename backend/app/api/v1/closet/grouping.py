@@ -159,6 +159,15 @@ async def upload_group_member(
     # Create the member closet item document
     from app.models.schemas import ClosetItem
     
+    from app.services.garment_visuals import GarmentVisuals
+
+    vision_service = get_garment_vision_service(user=user)
+    seg = await GarmentVisuals.extract_segment_and_matte(
+        raw,
+        vision_service=vision_service,
+        upload=True,
+    )
+
     member_item = ClosetItem(
         user_id=user["id"],
         title=f"{host.get('title', 'Garment')} (Back View)",
@@ -173,57 +182,26 @@ async def upload_group_member(
         group_id=group_id,
         group_role="member",
         group_analysis_status="pending",
-        original_image_url=original_data_url,
+        original_image_url=seg.original_image_url,
     ).model_dump()
-
-    # Fast single-item segmentation
-    segmented_data_url = None
-    segmentation_model = None
-    vision_service = get_garment_vision_service(user=user)
-    if vision_service is not None:
-        try:
-            detections = await vision_service.detect_items(raw)
-            if detections:
-                best_det = max(
-                    detections,
-                    key=lambda d: (
-                        max(0, d["bbox"][2] - d["bbox"][0])
-                        * max(0, d["bbox"][3] - d["bbox"][1])
-                    ),
-                )
-                raw_crops = await asyncio.to_thread(
-                    vision_service._bbox_crop_useful, raw, [best_det]
-                )
-                from app.services.vision.image import _apply_fast_matte
-                out = await asyncio.to_thread(_apply_fast_matte, raw_crops)
-                
-                if out:
-                    _, b64_bytes, mime = out[0]
-                elif raw_crops:
-                    _, b64_bytes, mime = raw_crops[0]
-                else:
-                    b64_bytes = None
-                
-                if b64_bytes:
-                    b64 = base64.b64encode(b64_bytes).decode("ascii")
-                    segmented_data_url = f"data:{mime or 'image/png'};base64,{b64}"
-                    segmentation_model = "the_eyes_single"
-        except Exception as exc:
-            logger.warning("upload_group_member segment failed: %r", exc)
-
-    if segmented_data_url:
-        member_item["segmented_image_url"] = segmented_data_url
-        member_item["clean_image_url"] = segmented_data_url
-        member_item["segmentation_model"] = segmentation_model
-    elif original_data_url:
-        member_item["clean_image_url"] = original_data_url
-
+    member_item["clean_image_status"] = seg.clean_image_status
+    if seg.segmented_image_url:
+        member_item["segmented_image_url"] = seg.segmented_image_url
+    if seg.clean_image_url:
+        member_item["clean_image_url"] = seg.clean_image_url
+    if seg.segmentation_model:
+        member_item["segmentation_model"] = seg.segmentation_model
+    if seg.fingerprints.source_sha256:
+        member_item["source_sha256"] = seg.fingerprints.source_sha256
+    if seg.fingerprints.source_phash:
+        member_item["source_phash"] = seg.fingerprints.source_phash
+    if seg.fingerprints.source_color_sig:
+        member_item["source_color_sig"] = seg.fingerprints.source_color_sig
 
     # Get FashionCLIP embedding for member item
     if fashion_clip_service is not None:
         try:
-            embed_bytes = base64.b64decode(segmented_data_url.split(",", 1)[1]) if segmented_data_url else raw
-            vec = await fashion_clip_service.embed_image(embed_bytes)
+            vec = await fashion_clip_service.embed_image(seg.embed_bytes)
             if vec:
                 member_item["clip_embedding"] = vec
                 member_item["clip_model"] = fashion_clip_service.model_id
@@ -391,6 +369,15 @@ async def group_edit(
         original_data_url = f"data:{upload.image_mime};base64,{upload.image_base64}"
         
         from app.models.schemas import ClosetItem
+        from app.services.garment_visuals import GarmentVisuals
+
+        vision_service = get_garment_vision_service(user=user)
+        seg = await GarmentVisuals.extract_segment_and_matte(
+            raw,
+            vision_service=vision_service,
+            upload=True,
+        )
+
         member_item = ClosetItem(
             user_id=user["id"],
             title=f"{host.get('title', 'Garment')} (View)",
@@ -405,57 +392,26 @@ async def group_edit(
             group_id=group_id,
             group_role="member",
             group_analysis_status="pending",
-            original_image_url=original_data_url,
+            original_image_url=seg.original_image_url,
         ).model_dump()
-
-        # Fast single-item segmentation
-        segmented_data_url = None
-        segmentation_model = None
-        vision_service = get_garment_vision_service(user=user)
-        if vision_service is not None:
-            try:
-                detections = await vision_service.detect_items(raw)
-                if detections:
-                    best_det = max(
-                        detections,
-                        key=lambda d: (
-                            max(0, d["bbox"][2] - d["bbox"][0])
-                            * max(0, d["bbox"][3] - d["bbox"][1])
-                        ),
-                    )
-                    raw_crops = await asyncio.to_thread(
-                        vision_service._bbox_crop_useful, raw, [best_det]
-                    )
-                    from app.services.vision.image import _apply_fast_matte
-                    out = await asyncio.to_thread(_apply_fast_matte, raw_crops)
-                    
-                    if out:
-                        _, b64_bytes, mime = out[0]
-                    elif raw_crops:
-                        _, b64_bytes, mime = raw_crops[0]
-                    else:
-                        b64_bytes = None
-                    
-                    if b64_bytes:
-                        b64 = base64.b64encode(b64_bytes).decode("ascii")
-                        segmented_data_url = f"data:{mime or 'image/png'};base64,{b64}"
-                        segmentation_model = "the_eyes_single"
-            except Exception as exc:
-                logger.warning("group_edit segment failed: %r", exc)
-
-        if segmented_data_url:
-            member_item["segmented_image_url"] = segmented_data_url
-            member_item["clean_image_url"] = segmented_data_url
-            member_item["segmentation_model"] = segmentation_model
-        elif original_data_url:
-            member_item["clean_image_url"] = original_data_url
-
+        member_item["clean_image_status"] = seg.clean_image_status
+        if seg.segmented_image_url:
+            member_item["segmented_image_url"] = seg.segmented_image_url
+        if seg.clean_image_url:
+            member_item["clean_image_url"] = seg.clean_image_url
+        if seg.segmentation_model:
+            member_item["segmentation_model"] = seg.segmentation_model
+        if seg.fingerprints.source_sha256:
+            member_item["source_sha256"] = seg.fingerprints.source_sha256
+        if seg.fingerprints.source_phash:
+            member_item["source_phash"] = seg.fingerprints.source_phash
+        if seg.fingerprints.source_color_sig:
+            member_item["source_color_sig"] = seg.fingerprints.source_color_sig
 
         # Get FashionCLIP embedding
         if fashion_clip_service is not None:
             try:
-                embed_bytes = base64.b64decode(segmented_data_url.split(",", 1)[1]) if segmented_data_url else raw
-                vec = await fashion_clip_service.embed_image(embed_bytes)
+                vec = await fashion_clip_service.embed_image(seg.embed_bytes)
                 if vec:
                     member_item["clip_embedding"] = vec
                     member_item["clip_model"] = fashion_clip_service.model_id

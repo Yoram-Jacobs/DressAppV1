@@ -14,6 +14,7 @@ except ImportError:
     pass  # AVIF plugin might not be installed, we'll fall back to just WebP
 
 from app.services.upload_manager import UploadManager
+from app.services.garment_visuals import GarmentVisuals
 from app.db.database import get_db
 
 logger = logging.getLogger(__name__)
@@ -107,9 +108,8 @@ async def process_image_pipeline(
                 logger.warning(f"Failed to generate AVIF for {size_name}: {e}")
                 
         # 4. Update MongoDB Document — store CDN variant URLs and remove inline base64 placeholders.
-        # CRITICAL: clean_image_url and reconstructed_image_url are primary garment display fields
-        # and MUST NEVER be $unset. If clean_image_url is missing or is an inline data URL,
-        # update it to the CDN webp/original URL.
+        # ADR-0002 Invariant: clean_image_url MUST ONLY ever receive a verified transparent PNG cutout.
+        # Never overwrite clean_image_url with an un-matted RGB JPEG/WebP variant.
         db = get_db()
         update_set = {"image_variants": variants}
 
@@ -120,7 +120,8 @@ async def process_image_pipeline(
             )
             current_clean = existing_doc.get("clean_image_url") if existing_doc else None
             current_status = existing_doc.get("clean_image_status") if existing_doc else None
-            if current_status != "pending" and (
+            target_is_transparent = GarmentVisuals.is_transparent_png(target_bytes)
+            if target_is_transparent and current_status != "pending" and (
                 not current_clean or (isinstance(current_clean, str) and current_clean.startswith("data:image/"))
             ):
                 if variants.get("webp", {}).get("large"):

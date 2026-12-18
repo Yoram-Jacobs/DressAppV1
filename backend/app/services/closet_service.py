@@ -328,36 +328,19 @@ async def run_background_matte(
     raw_bytes: bytes,
     category: Optional[str] = None,
 ) -> None:
+    from app.services.garment_visuals import GarmentVisuals
+
     db = get_db()
-
-    seg_mask = None
-    human_mask = None
-    other_mask = None
-    matched_label = None
-    if settings.USE_LOCAL_CLOTHING_PARSER:
-        try:
-            garments = await _cp.parse_garments(raw_bytes)
-            seg_mask, human_mask = pick_segformer_mask_for_category(garments, category)
-            if seg_mask is not None and garments:
-                other_mask = build_other_garments_mask(garments, seg_mask)
-                matched = next((g for g in garments if g.get("mask") is seg_mask), None)
-                matched_label = matched.get("label") if matched else None
-            if seg_mask is None and garments:
-                logger.info(
-                    "Background matte SegFormer: parsed %d instance(s) for item %s "
-                    "but none usable for category=%r",
-                    len(garments), item_id, category,
-                )
-        except Exception as exc:
-            logger.info(
-                "Background matte SegFormer skipped for item %s: %s",
-                item_id, repr(exc)[:160],
-            )
-            seg_mask = None
-            human_mask = None
-
     try:
-        out = await background_matting.remove_background(raw_bytes)
+        cutout = await GarmentVisuals.generate_clean_cutout(
+            raw_bytes,
+            category=category,
+            use_segformer=True,
+            fit_to_card=True,
+            max_dim=1024,
+            quality=75,
+            upload=True,
+        )
     except Exception as exc:
         logger.warning(
             "Background rembg matte FAILED for item %s: %s", item_id, exc,
@@ -371,49 +354,15 @@ async def run_background_matte(
         )
         return
 
-    result = out.get("image_png") if isinstance(out, dict) else None
-    provider = out.get("provider") if isinstance(out, dict) else None
-    faithful = out.get("faithful", True) if isinstance(out, dict) else True
-
-    if result and seg_mask is not None and human_mask is not None and human_mask.any():
-        try:
-            refined = _cp.apply_alpha_intersection(
-                result,
-                seg_mask,
-                category=category,
-                label=matched_label,
-                human_mask=human_mask,
-                other_mask=other_mask,
-                is_padded_canvas=True,
-                is_single_item=not (matched_label == "hijab" and other_mask is not None),
-            )
-            if refined:
-                logger.info(
-                    "Background matte SegFormer-refined for item %s "
-                    "(%d → %d bytes)",
-                    item_id, len(result), len(refined),
-                )
-                result = refined
-            else:
-                logger.info(
-                    "Background matte apply_alpha_intersection returned None "
-                    "for item %s — keeping rembg-only output", item_id,
-                )
-        except Exception as exc:
-            logger.info(
-                "Background matte alpha intersection skipped for item %s: %s",
-                item_id, repr(exc)[:160],
-            )
-
-    if not result:
+    if cutout.clean_image_status != "ready" or not cutout.clean_image_url:
         reason = (
             "CLIP faithfulness rejected"
-            if isinstance(out, dict) and out.get("rejected_reason")
+            if not cutout.faithful
             else "rembg returned no bytes"
         )
         logger.info(
             "Background matte SKIPPED for item %s (%s; provider=%s)",
-            item_id, reason, provider,
+            item_id, reason, cutout.provider,
         )
         await db.closet_items.update_one(
             {"id": item_id},
@@ -424,34 +373,7 @@ async def run_background_matte(
         )
         return
 
-    try:
-        from app.services.vision.image import _fit_crop_to_card
-        fitted_result, _ = _fit_crop_to_card(result, crop_mime="image/png")
-        compressed_result = compress_image_bytes(fitted_result, max_dim=1024, quality=75)
-        temp_img = Image.open(io.BytesIO(compressed_result))
-        mime = "image/png" if temp_img.mode in ("RGBA", "LA") else "image/webp"
-        ext = "png" if mime == "image/png" else "webp"
-    except Exception:
-        compressed_result = result
-        mime = "image/png"
-        ext = "png"
-
-    # Upload the matte PNG to object storage (R2 in production, local disk in dev).
-    # This stores only a URL in MongoDB instead of a 200-600 KB base64 blob.
-    try:
-        clean_url = await UploadManager.upload_bytes(compressed_result, mime, ext)
-    except Exception as upload_exc:  # noqa: BLE001
-        # Uploading failed — fall back to base64 data-URL so the item still works.
-        logger.warning(
-            "Background matte upload failed for item %s (%s); "
-            "falling back to inline base64",
-            item_id, upload_exc,
-        )
-        clean_url = (
-            f"data:{mime};base64,"
-            + base64.b64encode(compressed_result).decode("ascii")
-        )
-
+    clean_url = cutout.clean_image_url
     await db.closet_items.update_one(
         {"id": item_id},
         {
@@ -466,7 +388,7 @@ async def run_background_matte(
     logger.info(
         "Background matte READY for item %s "
         "(provider=%s faithful=%s %d bytes png)",
-        item_id, provider, faithful, len(result),
+        item_id, cutout.provider, cutout.faithful, cutout.byte_length,
     )
 
     try:
@@ -709,22 +631,15 @@ async def run_background_reconstruction(
             pass
         return
 
-    recon_raw = base64.b64decode(result['image_b64'])
-    from app.services.vision.image import _fit_crop_to_card
-    fitted_recon, fitted_mime = _fit_crop_to_card(recon_raw, crop_mime="image/png")
-    compressed_recon = compress_image_bytes(fitted_recon, max_dim=1024, quality=75)
-    temp_img = Image.open(io.BytesIO(compressed_recon))
-    mime = "image/png" if temp_img.mode in ("RGBA", "LA") else "image/webp"
-    ext = "png" if mime == "image/png" else "webp"
+    from app.services.garment_visuals import GarmentVisuals
 
-    try:
-        recon_url = await UploadManager.upload_bytes(compressed_recon, mime, ext)
-    except Exception as upload_exc:
-        logger.warning(
-            "Background reconstruction upload failed for item %s (%s); falling back to inline base64",
-            item_id, upload_exc,
-        )
-        recon_url = f"data:{mime};base64,{base64.b64encode(compressed_recon).decode('ascii')}"
+    recon_raw = base64.b64decode(result["image_b64"])
+    recon_url = await GarmentVisuals.upload_visual_url(
+        recon_raw,
+        fit_to_card=True,
+        max_dim=1024,
+        quality=75,
+    )
 
     meta = {
         "method": "reconstruction",
@@ -769,102 +684,54 @@ async def run_background_reconstruction(
         logger.debug("Reconstruction broadcast_sync_event skipped: %s", sync_exc)
 
 async def reanalyze_group_helper(group_id: str, user_id: str) -> None:
-    db = get_db()
-    try:
-        from app.services.vision import garment_vision_service
-        if garment_vision_service is None:
-            logger.warning("reanalyze_group_helper: skipped (garment_vision_service not configured)")
-            return
-
-        cursor = db.closet_items.find(
-            {"user_id": user_id, "group_id": group_id},
-            {"_id": 0, "id": 1, "original_image_url": 1, "category": 1}
-        )
-        items = [d async for d in cursor]
-        if not items:
-            logger.warning(f"reanalyze_group_helper: no items found for group={group_id}")
-            return
-
-        # Outfit Set check: if items have different categories, keep independent tags and complete immediately
-        categories = {str(r.get("category") or "").strip().lower().replace(" ", "_") for r in items if r.get("category")}
-        if len(categories) > 1:
-            logger.info(f"reanalyze_group_helper: group {group_id} is an outfit set with multiple categories; completing without unifying tags")
-            return
-
-        logger.info(f"reanalyze_group_helper: starting reanalysis for {len(items)} items in group={group_id}")
-        for it in items:
-            item_id = it["id"]
-            img_url = it.get("original_image_url")
-            if not img_url:
-                continue
-            try:
-                raw_bytes = await read_image_bytes_from_url(img_url)
-                if not raw_bytes:
-                    continue
-                parsed = await garment_vision_service.analyze(raw_bytes)
-                analysis = safe_analysis(parsed)
-                if not analysis:
-                    continue
-
-                update_doc = {
-                    "category": analysis.get("category"),
-                    "sub_category": analysis.get("sub_category"),
-                    "item_type": analysis.get("item_type"),
-                    "brand": analysis.get("brand"),
-                    "gender": analysis.get("gender"),
-                    "dress_code": analysis.get("dress_code"),
-                    "season": analysis.get("season") or [],
-                    "colors": analysis.get("colors") or [],
-                    "fabric_materials": analysis.get("fabric_materials") or [],
-                    "pattern": analysis.get("pattern"),
-                    "tags": list(set(analysis.get("tags") or [])),
-                    "group_analysis_status": "ready",
-                    "updated_at": datetime.now(timezone.utc).isoformat()
-                }
-                # Remove keys that are None
-                update_doc = {k: v for k, v in update_doc.items() if v is not None}
-                if len(update_doc) > 1:
-                    await db.closet_items.update_one({"id": item_id}, {"$set": update_doc})
-                    logger.info(f"reanalyze_group_helper: updated item={item_id}")
-            except Exception as e:
-                logger.error(f"reanalyze_group_helper: error on item={item_id}: {e}")
-    finally:
-        try:
-            await db.closet_items.update_many(
-                {"user_id": user_id, "group_id": group_id, "group_analysis_status": "pending"},
-                {"$set": {"group_analysis_status": "ready", "updated_at": datetime.now(timezone.utc).isoformat()}}
-            )
-        except Exception as exc:
-            logger.warning(f"reanalyze_group_helper: failed to finalize group_analysis_status: {exc}")
-
-async def run_reanalyze_items(
-    user_id: str,
-    item_ids: List[str],
-) -> None:
+    """Delegate homogeneous group re-analysis to ClosetIngestion while keeping outfit sets distinct."""
+    from app.services import closet_ingestion
     from app.services.vision import garment_vision_service
+
+    db = get_db()
     if garment_vision_service is None:
-        logger.warning("run_reanalyze_items: skipped (garment_vision_service not configured)")
+        logger.warning("reanalyze_group_helper: skipped (garment_vision_service not configured)")
         return
 
-    db = get_db()
-    for item_id in item_ids:
-        doc = await db.closet_items.find_one({"id": item_id, "user_id": user_id})
-        if not doc or not doc.get("original_image_url"):
-            continue
-        try:
-            raw_bytes = await read_image_bytes_from_url(doc["original_image_url"])
-            if not raw_bytes:
-                continue
-            parsed = await garment_vision_service.analyze(raw_bytes)
-            analysis = safe_analysis(parsed)
-            if not analysis:
-                continue
-            update_doc = {k: v for k, v in analysis.items() if v is not None}
-            update_doc["updated_at"] = datetime.now(timezone.utc).isoformat()
-            await db.closet_items.update_one({"id": item_id}, {"$set": update_doc})
-            logger.info(f"run_reanalyze_items: reanalyzed item={item_id}")
-        except Exception as e:
-            logger.error(f"run_reanalyze_items: error on item={item_id}: {e}")
+    cursor = db.closet_items.find(
+        {"user_id": user_id, "group_id": group_id},
+        {"_id": 0, "id": 1, "original_image_url": 1, "category": 1},
+    )
+    items = [d async for d in cursor]
+    if not items:
+        logger.warning(f"reanalyze_group_helper: no items found for group={group_id}")
+        await db.closet_items.update_many(
+            {"user_id": user_id, "group_id": group_id, "group_analysis_status": "pending"},
+            {"$set": {"group_analysis_status": "ready", "updated_at": datetime.now(timezone.utc).isoformat()}},
+        )
+        return
+
+    categories = {
+        str(r.get("category") or "").strip().lower().replace(" ", "_")
+        for r in items
+        if r.get("category")
+    }
+    if len(categories) > 1:
+        logger.info(
+            f"reanalyze_group_helper: group {group_id} is an outfit set with multiple categories; completing without unifying tags"
+        )
+        await db.closet_items.update_many(
+            {"user_id": user_id, "group_id": group_id, "group_analysis_status": "pending"},
+            {"$set": {"group_analysis_status": "ready", "updated_at": datetime.now(timezone.utc).isoformat()}},
+        )
+        return
+
+    owner = await repos.find_one(db.users, {"id": user_id}) or {"id": user_id}
+    logger.info(f"reanalyze_group_helper: starting reanalysis for {len(items)} items in group={group_id}")
+    await closet_ingestion.reanalyze_items_batch(
+        db,
+        items,
+        owner,
+        vision_service=garment_vision_service,
+        read_bytes_fn=read_image_bytes_from_url,
+        is_group=True,
+        group_id=group_id,
+    )
 
 def slim_item(it: Dict[str, Any]) -> Dict[str, Any]:
     """Strip the 512-float embedding + other heavy fields from an item."""

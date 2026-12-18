@@ -288,47 +288,38 @@ async def save_closet_item_document(
                 _mime = "image/jpeg"
             doc["original_image_url"] = f"data:{_mime};base64,{payload.image_base64}"
 
+    from app.services.garment_visuals import GarmentVisuals
+
     if payload.clean_image_url:
-        doc["clean_image_url"] = payload.clean_image_url
-        doc["clean_image_status"] = "ready"
+        is_valid_clean = (
+            payload.clean_image_url.startswith(("http://", "https://", "/"))
+            or GarmentVisuals.is_transparent_png(payload.clean_image_url)
+        )
+        if is_valid_clean:
+            doc["clean_image_url"] = payload.clean_image_url
+            doc["clean_image_status"] = "ready"
     elif not payload.defer_matte:
-        # If the crop or image is a genuinely matted PNG (and matting wasn't deferred),
-        # treat it as clean_image_url immediately.
+        # If the crop or image is a genuinely matted PNG with meaningful alpha
+        # (and matting wasn't deferred), promote it to clean_image_url immediately.
         primary_url = doc.get("segmented_image_url") or doc.get("original_image_url")
-        if primary_url and ("image/png" in primary_url[:30].lower()):
+        if primary_url and GarmentVisuals.is_transparent_png(primary_url):
             doc["clean_image_url"] = primary_url
             doc["clean_image_status"] = "ready"
 
-    # Phase Z2.1 — if the client didn't compute a phash (older client,
-    # camera capture, etc.) AND we have raw bytes here, compute one
-    # server-side so this item is immediately searchable by /preflight
-    # without waiting for the lazy backfill cycle. We compute the
-    # colour signature on the same condition for the same reason.
+    # Phase Z2.1 — compute canonical fingerprints server-side if omitted by client.
     if raw_bytes:
-        try:
-            from app.services.image_hash import average_hash, color_signature, compute_sha256
-
-            if not doc.get("source_phash"):
-                ph = average_hash(raw_bytes)
-                if ph:
-                    doc["source_phash"] = ph
-            if not doc.get("source_sha256"):
-                sha = compute_sha256(raw_bytes)
-                if sha:
-                    doc["source_sha256"] = sha
-            if not doc.get("source_color_sig"):
-                cs = color_signature(raw_bytes)
-                if cs:
-                    doc["source_color_sig"] = cs
-        except Exception:  # noqa: BLE001
-            pass
+        fp = GarmentVisuals.compute_visual_fingerprints(raw_bytes)
+        if not doc.get("source_phash") and fp.source_phash:
+            doc["source_phash"] = fp.source_phash
+        if not doc.get("source_sha256") and fp.source_sha256:
+            doc["source_sha256"] = fp.source_sha256
+        if not doc.get("source_color_sig") and fp.source_color_sig:
+            doc["source_color_sig"] = fp.source_color_sig
 
     if parent_raw_bytes and not doc.get("parent_image_sha256"):
-        try:
-            from app.services.image_hash import compute_sha256
-            doc["parent_image_sha256"] = compute_sha256(parent_raw_bytes)
-        except Exception:
-            pass
+        parent_fp = GarmentVisuals.compute_visual_fingerprints(parent_raw_bytes)
+        if parent_fp.source_sha256:
+            doc["parent_image_sha256"] = parent_fp.source_sha256
 
     # Phase Q — persist the reconstructed image (data URL or uploaded file) when supplied.
     if payload.reconstructed_image_b64:
@@ -529,62 +520,11 @@ async def save_closet_item_document(
 
     # If the user tagged this item for the marketplace, auto-create a listing.
     # Modes: for_sale -> sell, donate -> donate, swap -> swap. 'own' stays private.
-    listing_id: str | None = None
-    if payload.marketplace_intent in ("for_sale", "donate", "swap", "rent"):
-        mode_map = {"for_sale": "sell", "donate": "donate", "swap": "swap", "rent": "rent"}
-        mode = mode_map[payload.marketplace_intent]
-        list_price = (payload.price_cents or 0) if mode in ("sell", "rent") else 0
-        fees = compute_fees(list_price)
-        financial = FinancialMetadata(
-            list_price_cents=list_price,
-            currency=payload.currency,
-            platform_fee_percent=7.0,
-            estimated_seller_net_cents=fees.seller_net_cents,
-        )
-        # Map our fine-grained GarmentCondition to the simpler Listing condition.
-        cond_map = {"excellent": "like_new", "good": "good", "fair": "fair", "bad": "fair"}
-        listing_condition = cond_map.get(payload.condition or "", "good")
-        cover_image = (
-            doc.get("clean_image_url")
-            or doc.get("segmented_image_url")
-            or doc.get("original_image_url")
-        )
+    from app.services import marketplace_sync
 
-        listing = Listing(
-            closet_item_id=doc["id"],
-            seller_id=user["id"],
-            source="Shared",
-            mode=mode,
-            title=payload.name or payload.title,
-            description=payload.notes or payload.caption,
-            category=payload.category,
-            brand=payload.brand,
-            color=payload.color,
-            size=payload.size,
-            condition=listing_condition,
-            tags=tags_list,
-            cultural_tags=list(payload.cultural_tags or []),
-            images=[cover_image] if cover_image else [],
-            financial_metadata=financial,
-            status="active",
-            auto_created=True,
-        )
-        from app.services.fashion_clip import attach_listing_clip_embedding
-
-        listing_doc = listing.model_dump()
-        await attach_listing_clip_embedding(listing_doc, source_item=doc)
-        await repos.insert(db.listings, listing_doc)
-        listing_id = listing.id
-        # Use the canonical field names that the rest of the codebase
-        # (closet card "Complete listing" CTA, marketplace auto-retire
-        # on delete, /admin diag) all key on. Older builds wrote
-        # ``listing_id`` here, which the UI never read — those items
-        # appeared "stuck on Private" because the auto_listing_id
-        # field was missing.
-        doc["auto_listing_id"] = listing_id
-        doc["auto_listing_needs_completion"] = True
-        # Lift privacy so the stylist engine also sees it as Shared.
-        doc["source"] = "Shared"
+    listing_id: str | None = await marketplace_sync.sync_item_created(
+        db, doc, user, notes_override=payload.notes or payload.caption
+    )
 
     # Pre-generate thumbnail and placeholder to avoid client-side empty card/grey flashes.
     try:
@@ -983,21 +923,28 @@ async def get_item(
 async def update_item(
     item_id: str, payload: UpdateItemIn, user: dict = Depends(get_current_user)
 ) -> dict[str, Any]:
+    from app.services.garment_visuals import GarmentVisuals
+
     patch = payload.model_dump(exclude_none=True)
     if "reconstructed_image_url" in patch:
         if patch["reconstructed_image_url"] in ("None", "null", "undefined", ""):
             patch["reconstructed_image_url"] = None
         elif patch["reconstructed_image_url"]:
-            patch["reconstructed_image_url"] = compress_image_url_or_b64(patch["reconstructed_image_url"], max_dim=1024, quality=75)
-            from app.services.vision.image import fit_image_data_url_to_card
-            from app.services.upload_manager import UploadManager
-            fitted = fit_image_data_url_to_card(patch["reconstructed_image_url"]) or patch["reconstructed_image_url"]
-            patch["reconstructed_image_url"] = await UploadManager.upload_data_url(fitted)
+            patch["reconstructed_image_url"] = await GarmentVisuals.upload_visual_url(
+                patch["reconstructed_image_url"], fit_to_card=True, max_dim=1024, quality=75
+            )
     if "clean_image_url" in patch and patch["clean_image_url"]:
-        from app.services.vision.image import fit_image_data_url_to_card
-        from app.services.upload_manager import UploadManager
-        fitted = fit_image_data_url_to_card(patch["clean_image_url"]) or patch["clean_image_url"]
-        patch["clean_image_url"] = await UploadManager.upload_data_url(fitted)
+        raw_clean = patch["clean_image_url"]
+        if (
+            isinstance(raw_clean, str)
+            and not raw_clean.startswith(("http://", "https://", "/"))
+            and not GarmentVisuals.is_transparent_png(raw_clean)
+        ):
+            patch.pop("clean_image_url", None)
+        else:
+            patch["clean_image_url"] = await GarmentVisuals.upload_visual_url(
+                raw_clean, fit_to_card=True, max_dim=1024, quality=75
+            )
     # The `clear_reconstruction` flag is a command, not a value we persist.
     # Pop it + translate into explicit null-sets on the related columns.
     if patch.pop("clear_reconstruction", False):
@@ -1069,362 +1016,9 @@ async def update_item(
     # marketplace_intent → ``own``) we retire the auto-created listing
     # so the item disappears from the marketplace.
     # ---------------------------------------------------------------
-    new_source = patch.get("source")
-    prior_source = (prior or {}).get("source")
-    new_intent = patch.get("marketplace_intent")
-    prior_intent = (prior or {}).get("marketplace_intent") or "own"
+    from app.services import marketplace_sync
 
-    _MARKETPLACE_INTENTS = {"for_sale", "swap", "donate", "rent"}
-    _INTENT_TO_MODE = {"for_sale": "sell", "swap": "swap", "donate": "donate", "rent": "rent"}
-
-    target_intent = new_intent if new_intent is not None else updated.get("marketplace_intent")
-    target_source = new_source if new_source is not None else updated.get("source")
-
-    # Should we OPEN or ENSURE an active listing on this update?
-    open_listing = False
-    chosen_mode = "swap"  # safe default
-    chosen_price_cents = 0
-
-    chosen_currency = canonicalize_currency(
-        patch.get("currency")
-        or updated.get("currency")
-        or (prior or {}).get("currency"),
-        default="USD",
-    ) or "USD"
-
-    if target_intent in _MARKETPLACE_INTENTS or target_source == "Shared":
-        open_listing = True
-        if target_intent in _MARKETPLACE_INTENTS:
-            chosen_mode = _INTENT_TO_MODE[target_intent]
-        else:
-            chosen_mode = "swap"
-        if chosen_mode in ("sell", "rent"):
-            chosen_price_cents = int(
-                patch.get("price_cents") or updated.get("price_cents") or 0
-            )
-
-    # Should we CLOSE the auto-created listing on this update?
-    close_listing = False
-    if not open_listing:
-        if (new_source == "Private" and prior_source == "Shared") or (
-            new_intent is not None
-            and new_intent not in _MARKETPLACE_INTENTS
-            and prior_intent in _MARKETPLACE_INTENTS
-        ):
-            close_listing = True
-
-    if open_listing:
-        try:
-            existing = await db.listings.find_one(
-                {"closet_item_id": item_id, "seller_id": user["id"]},
-            )
-            if existing and existing.get("status") in ("draft", "active", "reserved"):
-                fees = compute_fees(chosen_price_cents)
-                set_fields: dict[str, Any] = {
-                    "mode": chosen_mode,
-                    "currency": chosen_currency,
-                    "financial_metadata.list_price_cents": chosen_price_cents,
-                    "financial_metadata.currency": chosen_currency,
-                    "financial_metadata.platform_fee_percent": 7.0,
-                    "financial_metadata.estimated_seller_net_cents": fees.seller_net_cents,
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }
-                recon = updated.get("reconstructed_image_url") or updated.get("reconstruct_image_url")
-                clean = updated.get("clean_image_url")
-                best = recon or clean
-                if best:
-                    set_fields["reconstructed_image_url"] = recon
-                    set_fields["clean_image_url"] = clean
-                    set_fields["thumbnail_data_url"] = best
-                    imgs = existing.get("images") or []
-                    if not imgs or (isinstance(imgs, list) and len(imgs) > 0 and imgs[0] != best):
-                        set_fields["images"] = [best] + [i for i in imgs if i != best]
-
-                if existing.get("status") != "active":
-                    set_fields["status"] = "active"
-                await db.listings.update_one(
-                    {"id": existing["id"]},
-                    {"$set": set_fields},
-                )
-                if updated.get("source") != "Shared" or not updated.get("auto_listing_id"):
-                    await db.closet_items.update_one(
-                        {"id": item_id, "user_id": user["id"]},
-                        {"$set": {
-                            "source": "Shared",
-                            "auto_listing_id": existing["id"],
-                            "auto_listing_needs_completion": False,
-                        }},
-                    )
-                    updated["source"] = "Shared"
-                updated["auto_listing_id"] = existing["id"]
-            else:
-                from app.models.schemas import (
-                    FinancialMetadata,
-                    Listing,
-                )
-                images: list[str] = []
-                group_id = updated.get("group_id")
-                if group_id:
-                    group_items = await repos.find_many(
-                        db.closet_items,
-                        {"group_id": group_id, "user_id": user["id"]}
-                    )
-                    group_items.sort(key=lambda x: 0 if x.get("group_role") == "host" else 1)
-                    for g_item in group_items:
-                        for fld in (
-                            "clean_image_url",
-                            "reconstructed_image_url",
-                            "cutout_url",
-                            "thumbnail_data_url",
-                            "image_url",
-                            "segmented_image_url",
-                            "original_image_url",
-                        ):
-                            url = g_item.get(fld)
-                            if isinstance(url, str) and url:
-                                images.append(url)
-                                break
-                else:
-                    for fld in (
-                        "clean_image_url",
-                        "reconstructed_image_url",
-                        "cutout_url",
-                        "thumbnail_data_url",
-                        "image_url",
-                        "segmented_image_url",
-                        "original_image_url",
-                    ):
-                        url = updated.get(fld)
-                        if isinstance(url, str) and url:
-                            images.append(url)
-                            break
-
-                _COND_MAP = {
-                    "excellent": "like_new",
-                    "like_new": "like_new",
-                    "new": "new",
-                    "good": "good",
-                    "fair": "fair",
-                    "bad": "fair",
-                }
-                raw_cond = (
-                    updated.get("condition") or updated.get("state") or "good"
-                )
-                listing_condition = _COND_MAP.get(raw_cond, "good")
-                fees = compute_fees(chosen_price_cents)
-
-                # Ensure location is a valid GeoJSON dict or None
-                loc = updated.get("location")
-                if not isinstance(loc, dict):
-                    loc = None
-                if not loc and user.get("home_location"):
-                    home = user["home_location"]
-                    lat_coord = home.get("lat")
-                    lng_coord = home.get("lng")
-                    if lat_coord is not None and lng_coord is not None:
-                        loc = {
-                            "type": "Point",
-                            "coordinates": [float(lng_coord), float(lat_coord)],
-                            "city": home.get("city"),
-                            "country": home.get("country"),
-                            "region": home.get("region"),
-                        }
-
-                clean_img = updated.get("clean_image_url")
-                recon_img = updated.get("reconstructed_image_url")
-                thumb_img = updated.get("thumbnail_data_url") or (images[0] if images else None)
-
-                listing = Listing(
-                    closet_item_id=item_id,
-                    seller_id=user["id"],
-                    source="Shared",
-                    mode=chosen_mode,
-                    title=updated.get("title") or "Untitled",
-                    description=updated.get("notes") or updated.get("caption"),
-                    category=updated.get("category") or "Top",
-                    brand=updated.get("brand"),
-                    color=updated.get("color"),
-                    size=updated.get("size"),
-                    condition=listing_condition,
-                    tags=list(updated.get("tags") or []),
-                    cultural_tags=list(updated.get("cultural_tags") or []),
-                    images=images,
-                    clean_image_url=clean_img,
-                    reconstructed_image_url=recon_img,
-                    thumbnail_data_url=thumb_img,
-                    location=loc,
-                    currency=chosen_currency,
-                    financial_metadata=FinancialMetadata(
-                        list_price_cents=chosen_price_cents,
-                        currency=chosen_currency,
-                        platform_fee_percent=7.0,
-                        estimated_seller_net_cents=fees.seller_net_cents,
-                    ),
-                    auto_created=True,
-                    status="active",
-                )
-                from app.services.fashion_clip import attach_listing_clip_embedding
-
-                listing_doc = listing.model_dump()
-                await attach_listing_clip_embedding(listing_doc, source_item=updated)
-                await repos.insert(db.listings, listing_doc)
-                source_patch: dict[str, Any] = {
-                    "auto_listing_id": listing.id,
-                    "auto_listing_needs_completion": True,
-                }
-                if updated.get("source") != "Shared":
-                    source_patch["source"] = "Shared"
-                await db.closet_items.update_one(
-                    {"id": item_id, "user_id": user["id"]},
-                    {"$set": source_patch},
-                )
-                updated["auto_listing_id"] = listing.id
-                updated["auto_listing_needs_completion"] = True
-                if "source" in source_patch:
-                    updated["source"] = "Shared"
-                logger.info(
-                    "auto-listed closet item %s as listing %s mode=%s trigger=%s",
-                    item_id, listing.id, chosen_mode, target_intent,
-                )
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("auto-list failed for %s: %s", item_id, exc)
-
-    elif close_listing:
-        # User reversed the marketplace decision — retire any
-        # auto-created listing(s) we previously spawned. We never
-        # touch listings the user curated by hand (auto_created
-        # missing or False). We also flip the closet item's surface
-        # flags (``source``, ``auto_listing_id``,
-        # ``auto_listing_needs_completion``) back to "Private" so the
-        # closet card reflects the revert immediately — without this
-        # secondary patch the badge would still show "Shared" because
-        # only the listing changed.
-        try:
-            retire_res = await db.listings.update_many(
-                {
-                    "closet_item_id": item_id,
-                    "seller_id": user["id"],
-                    "auto_created": True,
-                    "status": {"$in": ["draft", "active", "reserved"]},
-                },
-                {"$set": {
-                    "status": "removed",
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }},
-            )
-            if retire_res.modified_count:
-                logger.info(
-                    "auto-retired %d listing(s) for closet item %s "
-                    "(intent reverted to %s)",
-                    retire_res.modified_count, item_id, new_intent or "private",
-                )
-            # Always reset the closet item's surface flags on revert,
-            # even if no listing was active (defensive: covers items
-            # that were partially backfilled or where the listing was
-            # already retired through another path).
-            revert_patch: dict[str, Any] = {
-                "auto_listing_id": None,
-                "auto_listing_needs_completion": False,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-            # Only flip source if the user didn't explicitly pass a
-            # source in this same PATCH — respect their choice.
-            if new_source is None:
-                revert_patch["source"] = "Private"
-            await db.closet_items.update_one(
-                {"id": item_id, "user_id": user["id"]},
-                {"$set": revert_patch},
-            )
-            updated.update(revert_patch)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning(
-                "auto-retire failed for closet item %s: %s", item_id, exc,
-            )
-
-    else:
-        # No marketplace transition this update — but the user might
-        # still have edited price / currency on an item that's
-        # already published. Sync those changes onto the linked
-        # listing so the marketplace card reflects the new values
-        # immediately. Without this, an ILS-priced item created when
-        # the listing was first auto-spawned would show "$10" on the
-        # marketplace forever even after the user later corrected
-        # the currency on the item card.
-        price_or_currency_changed = (
-            "price_cents" in patch or "currency" in patch
-        )
-        was_listed = (
-            (prior or {}).get("source") == "Shared"
-            or ((prior or {}).get("marketplace_intent") or "own")
-            in _MARKETPLACE_INTENTS
-        )
-        if price_or_currency_changed and was_listed:
-            try:
-                existing = await db.listings.find_one(
-                    {
-                        "closet_item_id": item_id,
-                        "seller_id": user["id"],
-                        "auto_created": True,
-                        "status": {"$in": ["draft", "active"]},
-                    },
-                    {"_id": 0, "id": 1, "mode": 1},
-                )
-                if existing:
-                    # ``for_sale`` listings carry a real price; swap /
-                    # donate listings stay at 0 regardless of what's
-                    # on the closet item, so a user fiddling with
-                    # price on a swap listing doesn't accidentally
-                    # publish a price for a non-sale item.
-                    if existing.get("mode") in ("sell", "rent"):
-                        synced_price = int(
-                            patch.get("price_cents")
-                            or updated.get("price_cents")
-                            or 0
-                        )
-                    else:
-                        synced_price = 0
-                    fees = compute_fees(synced_price)
-                    await db.listings.update_one(
-                        {"id": existing["id"]},
-                        {"$set": {
-                            "currency": chosen_currency,
-                            "description": updated.get("notes") or updated.get("caption") or existing.get("description"),
-                            "financial_metadata.list_price_cents": synced_price,
-                            "financial_metadata.currency": chosen_currency,
-                            "financial_metadata.platform_fee_percent": 7.0,
-                            "financial_metadata.estimated_seller_net_cents": fees.seller_net_cents,
-                            "updated_at": datetime.now(timezone.utc).isoformat(),
-                        }},
-                    )
-                    logger.info(
-                        "synced listing %s for closet item %s "
-                        "(price_cents=%s currency=%s)",
-                        existing["id"], item_id, synced_price, chosen_currency,
-                    )
-            except Exception as exc:  # noqa: BLE001
-                logger.warning(
-                    "listing sync failed for closet item %s: %s",
-                    item_id, exc,
-                )
-
-    # Always sync reconstructed_image_url & clean_image_url to all linked listings
-    recon_img = updated.get("reconstructed_image_url") or updated.get("reconstruct_image_url")
-    clean_img = updated.get("clean_image_url")
-    best_img = recon_img or clean_img
-    if best_img:
-        try:
-            async for lst in db.listings.find({"closet_item_id": item_id}):
-                l_fields = {
-                    "reconstructed_image_url": recon_img,
-                    "clean_image_url": clean_img,
-                    "thumbnail_data_url": best_img,
-                }
-                imgs = lst.get("images") or []
-                if not imgs or (isinstance(imgs, list) and len(imgs) > 0 and imgs[0] != best_img):
-                    l_fields["images"] = [best_img] + [i for i in imgs if i != best_img]
-                await db.listings.update_one({"id": lst["id"]}, {"$set": l_fields})
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("listing image sync failed for closet item %s: %s", item_id, exc)
+    await marketplace_sync.sync_item_updated(db, item_id, prior, updated, user, patch)
 
     if updated and "_id" in updated:
         updated.pop("_id")
@@ -1518,125 +1112,66 @@ async def delete_item(
     #                    behaviour we want.
     #   * ``sold``     — already exchanged hands; leave as history.
     #   * ``removed``  — already gone; nothing to do.
-    try:
-        retire_res = await db.listings.update_many(
-            {
-                "closet_item_id": item_id,
-                "seller_id": user["id"],
-                "status": {"$in": ["draft", "active"]},
-            },
-            {
-                "$set": {
-                    "status": "removed",
-                    "updated_at": datetime.now(timezone.utc).isoformat(),
-                }
-            },
-        )
-        if retire_res.modified_count:
-            logger.info(
-                "closet delete: retired %d listing(s) linked to %s",
-                retire_res.modified_count,
-                item_id,
-            )
-    except Exception as exc:  # noqa: BLE001
-        # Listing cleanup is a best-effort companion to the delete;
-        # never let a listings write failure raise 500 on an already
-        # successful closet delete.
-        logger.warning(
-            "listing retire failed for closet item %s: %s", item_id, exc
-        )
+    from app.services import marketplace_sync
 
-    # Phase Z2 — star auto-demotion. Scenario: user uploaded A
-    # (is_duplicate=False), then approved B as a duplicate
-    # (is_duplicate=True, red ⭐). They now delete A. Without this
-    # block, B would be left as the *only* copy in the closet yet
-    # still carry its ⭐ and be excluded from Stylist Brain
-    # suggestions — a confusing dangling state.
-    #
-    # Fix: look up every remaining closet item that shares the
-    # deleted item's fingerprint (exact SHA-256 match OR phash
-    # within the DEFAULT_HAMMING_THRESHOLD bits). If the group is
-    # now empty there's nothing to do. Otherwise we promote exactly
-    # one survivor to "original" by clearing its is_duplicate flag,
-    # preferring the oldest (most likely to be the first upload the
-    # user thought of as the "real" one). Any additional survivors
-    # beyond that stay starred — they're still duplicates of each
-    # other and of the promoted one.
+    await marketplace_sync.retire_listings_for_deleted_item(db, item_id, user["id"])
+
+    # Phase Z2 — star auto-demotion when deleting the unstarred copy of a duplicate pair
     try:
         sha = item.get("source_sha256")
         ph = item.get("source_phash")
-        if not (sha or ph):
-            return Response(status_code=204)
-
-        from app.services.image_hash import (
-            DEFAULT_HAMMING_THRESHOLD,
-            hamming_distance,
-        )
-
-        # Pull candidates cheaply — we need id, hashes, is_duplicate,
-        # and created_at (for the oldest-first tie-break).
-        or_clauses: list[dict[str, Any]] = []
-        if sha:
-            or_clauses.append({"source_sha256": sha})
-        # phash candidates are filtered client-side by Hamming
-        # distance because Mongo can't do that in a single query.
-        # We over-pull by matching "any non-null phash" + same user,
-        # then walk the list. At typical closet sizes (≤ 500) this
-        # is a sub-100 ms operation.
-        if ph:
-            or_clauses.append({"source_phash": {"$type": "string"}})
-        cursor = db.closet_items.find(
-            {"user_id": user["id"], "$or": or_clauses},
-            {
-                "_id": 0,
-                "id": 1,
-                "source_sha256": 1,
-                "source_phash": 1,
-                "is_duplicate": 1,
-                "created_at": 1,
-            },
-        )
-        siblings: list[dict[str, Any]] = []
-        async for row in cursor:
-            same_sha = sha and row.get("source_sha256") == sha
-            close_ph = (
-                ph
-                and row.get("source_phash")
-                and hamming_distance(ph, row.get("source_phash"))
-                <= DEFAULT_HAMMING_THRESHOLD
+        if sha or ph:
+            from app.services.image_hash import (
+                DEFAULT_HAMMING_THRESHOLD,
+                hamming_distance,
             )
-            if same_sha or close_ph:
-                siblings.append(row)
 
-        if not siblings:
-            return Response(status_code=204)
+            or_clauses: list[dict[str, Any]] = []
+            if sha:
+                or_clauses.append({"source_sha256": sha})
+            if ph:
+                or_clauses.append({"source_phash": {"$type": "string"}})
+            cursor = db.closet_items.find(
+                {"user_id": user["id"], "$or": or_clauses},
+                {
+                    "_id": 0,
+                    "id": 1,
+                    "source_sha256": 1,
+                    "source_phash": 1,
+                    "is_duplicate": 1,
+                    "created_at": 1,
+                },
+            )
+            siblings: list[dict[str, Any]] = []
+            async for row in cursor:
+                same_sha = sha and row.get("source_sha256") == sha
+                close_ph = (
+                    ph
+                    and row.get("source_phash")
+                    and hamming_distance(ph, row.get("source_phash"))
+                    <= DEFAULT_HAMMING_THRESHOLD
+                )
+                if same_sha or close_ph:
+                    siblings.append(row)
 
-        # If ANY sibling already has is_duplicate=False, the group
-        # still has an "original" — nothing to promote.
-        if any(not s.get("is_duplicate") for s in siblings):
-            return Response(status_code=204)
-
-        # Otherwise every survivor is starred — promote the oldest
-        # one. Fall back to the first we saw if created_at is
-        # missing on every row.
-        promote = min(
-            siblings,
-            key=lambda s: s.get("created_at") or "",
-        )
-        await db.closet_items.update_one(
-            {"id": promote["id"], "user_id": user["id"]},
-            {"$set": {"is_duplicate": False,
-                      "updated_at": datetime.now(timezone.utc).isoformat()}},
-        )
-        logger.info(
-            "closet delete: promoted %s (group size=%d) after deleting %s",
-            promote["id"],
-            len(siblings),
-            item_id,
-        )
+            if siblings and not any(not s.get("is_duplicate") for s in siblings):
+                promote = min(siblings, key=lambda s: s.get("created_at") or "")
+                await db.closet_items.update_one(
+                    {"id": promote["id"], "user_id": user["id"]},
+                    {
+                        "$set": {
+                            "is_duplicate": False,
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        }
+                    },
+                )
+                logger.info(
+                    "closet delete: promoted %s (group size=%d) after deleting %s",
+                    promote["id"],
+                    len(siblings),
+                    item_id,
+                )
     except Exception as exc:  # noqa: BLE001
-        # Auto-demotion is a UX nicety — never let a failure here
-        # break the delete itself (the item is already gone).
         logger.warning("star auto-demotion failed for %s: %s", item_id, exc)
 
     from app.services.sync_service import broadcast_sync_event

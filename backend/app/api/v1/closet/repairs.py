@@ -621,490 +621,67 @@ async def repair_thumbnails_stream(
 async def backfill_marketplace_listings(
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """One-shot helper that auto-creates listings for closet items the
-    user already marked as ``for_sale`` / ``swap`` / ``donate`` BEFORE
-    the marketplace pipeline started honouring ``marketplace_intent``
-    transitions on update.
-
-    Idempotent — safe to call repeatedly. Items that already have an
-    active listing are skipped silently. Items whose intent is
-    ``own`` (or unset) are ignored.
-
-    Returns a summary so the caller can render a confirmation toast.
-    """
-    from app.models.schemas import FinancialMetadata, Listing
+    """Idempotently auto-create listings for closet items with shared marketplace intent."""
+    from app.services import marketplace_sync
 
     db = get_db()
-    INTENT_TO_MODE = {"for_sale": "sell", "swap": "swap", "donate": "donate", "rent": "rent"}
-    candidates_cursor = db.closet_items.find(
-        {
-            "user_id": user["id"],
-            "marketplace_intent": {"$in": list(INTENT_TO_MODE.keys())},
-        },
-        {
-            "_id": 0,
-            "id": 1, "title": 1, "description": 1, "category": 1,
-            "size": 1, "condition": 1, "state": 1, "location": 1,
-            "marketplace_intent": 1, "price_cents": 1,
-            "thumbnail_data_url": 1,
-            "clean_image_url": 1,
-            "reconstructed_image_url": 1,
-            "cutout_url": 1,
-            "segmented_image_url": 1,
-            "original_image_url": 1,
-            "image_url": 1,
-            "image_variants": 1,
-            "auto_listing_id": 1, "source": 1,
-        },
-    )
-    candidates = await candidates_cursor.to_list(length=None)
-
-    created = 0
-    updated_source = 0
-    skipped_existing = 0
-    failed = 0
-
-    for item in candidates:
-        existing = await db.listings.find_one(
-            {
-                "closet_item_id": item["id"],
-                "seller_id": user["id"],
-                "status": {"$in": ["draft", "active", "reserved"]},
-            },
-            {"_id": 0, "id": 1},
-        )
-        if existing:
-            skipped_existing += 1
-            # Make sure the source flag stays consistent so the closet
-            # filters and feeds keep showing the item under "Shared".
-            if item.get("source") != "Shared":
-                await db.closet_items.update_one(
-                    {"id": item["id"], "user_id": user["id"]},
-                    {"$set": {"source": "Shared",
-                              "auto_listing_id": existing["id"]}},
-                )
-                updated_source += 1
-            continue
-
-        try:
-            images: list[str] = []
-            for fld in (
-                "clean_image_url",
-                "reconstructed_image_url",
-                "cutout_url",
-                "thumbnail_data_url",
-                "image_url",
-                "segmented_image_url",
-                "original_image_url",
-            ):
-                url = item.get(fld)
-                if isinstance(url, str) and url:
-                    images.append(url)
-                    break
-
-
-            mode = INTENT_TO_MODE[item["marketplace_intent"]]
-            price_cents = (
-                int(item.get("price_cents") or 0)
-                if mode in ("sell", "rent")
-                else 0
-            )
-            # Map our fine-grained GarmentCondition values
-            # ({excellent, good, fair, bad}) to the smaller Listing
-            # condition vocab ({new, like_new, good, fair}). Without
-            # this mapping items stored as e.g. ``excellent`` blew up
-            # the Pydantic validation and the backfill silently
-            # skipped them with a `failed` count — which is exactly
-            # what was happening in production.
-            _COND_MAP = {
-                "excellent": "like_new",
-                "like_new": "like_new",
-                "new": "new",
-                "good": "good",
-                "fair": "fair",
-                "bad": "fair",
-            }
-            raw_cond = (
-                item.get("condition") or item.get("state") or "good"
-            )
-            listing_condition = _COND_MAP.get(raw_cond, "good")
-            location = item.get("location")
-            if not location and user.get("home_location"):
-                home = user["home_location"]
-                lat_coord = home.get("lat")
-                lng_coord = home.get("lng")
-                if lat_coord is not None and lng_coord is not None:
-                    location = {
-                        "type": "Point",
-                        "coordinates": [float(lng_coord), float(lat_coord)],
-                        "city": home.get("city"),
-                        "country": home.get("country"),
-                        "region": home.get("region"),
-                    }
-
-            listing = Listing(
-                closet_item_id=item["id"],
-                seller_id=user["id"],
-                source="Shared",
-                mode=mode,
-                title=item.get("title") or "Untitled",
-                description=item.get("description"),
-                category=item.get("category") or "Top",
-                brand=item.get("brand"),
-                color=item.get("color"),
-                size=item.get("size"),
-                condition=listing_condition,
-                tags=list(item.get("tags") or []),
-                cultural_tags=list(item.get("cultural_tags") or []),
-                images=images,
-                clean_image_url=item.get("clean_image_url"),
-                reconstructed_image_url=item.get("reconstructed_image_url"),
-                thumbnail_data_url=item.get("thumbnail_data_url") or (images[0] if images else None),
-                location=location,
-                financial_metadata=FinancialMetadata(
-                    list_price_cents=price_cents,
-                    currency="USD",
-                    platform_fee_percent=0.0,
-                    estimated_seller_net_cents=0,
-                ),
-                auto_created=True,
-                status="active",
-            )
-
-            await repos.insert(db.listings, listing.model_dump())
-            await db.closet_items.update_one(
-                {"id": item["id"], "user_id": user["id"]},
-                {"$set": {
-                    "source": "Shared",
-                    "auto_listing_id": listing.id,
-                    "auto_listing_needs_completion": True,
-                }},
-            )
-            created += 1
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            logger.warning(
-                "backfill: listing creation failed for closet %s: %s",
-                item["id"], exc,
-            )
-
+    summary = await marketplace_sync.backfill_user_listings(db, user)
     logger.info(
-        "marketplace backfill user=%s created=%d source_synced=%d "
-        "skipped=%d failed=%d candidates=%d",
-        user["id"], created, updated_source, skipped_existing, failed,
-        len(candidates),
+        "marketplace backfill user=%s created=%d source_synced=%d skipped=%d failed=%d candidates=%d",
+        user["id"],
+        summary["created"],
+        summary["source_synced"],
+        summary["skipped_existing"],
+        summary["failed"],
+        summary["candidates"],
     )
-    return {
-        "candidates": len(candidates),
-        "created": created,
-        "skipped_existing": skipped_existing,
-        "source_synced": updated_source,
-        "failed": failed,
-    }
-
+    return summary
 
 
 @router.post("/marketplace/backfill/stream")
 async def backfill_marketplace_listings_stream(
     user: dict = Depends(get_current_user),
 ):
-    """**NDJSON-streaming** counterpart to ``POST /marketplace/backfill``.
-
-    Same semantics — idempotent auto-listing of closet items whose
-    ``marketplace_intent`` is set but never made it onto the
-    marketplace — but emits one JSON line per candidate as it's
-    processed so the frontend can render live progress instead of
-    a "Syncing…" spinner with no feedback for 10+ seconds on a
-    50-item closet.
-
-    Why a sibling endpoint (and not a flag on the existing one)
-    ===========================================================
-    The existing JSON-returning endpoint is consumed by the current
-    Marketplace page button and may be hit by automation / tests. We
-    keep it as the back-compat path and add this sibling so:
-      * the streaming UI opts in by hitting ``/stream``;
-      * the legacy summary endpoint stays stable for anything that
-        depended on its exact response shape;
-      * rollback is trivial — just don't call /stream.
-
-    Wire format
-    ===========
-    ``application/x-ndjson``. One JSON object per line:
-
-      * ``{"type":"start", "total":N}`` — number of candidate closet
-        items the pipeline will visit. Use this to size the progress
-        UI before any item arrives.
-      * ``{"type":"item", "closet_item_id":"...",
-            "status":"created"|"skipped"|"source_synced"|"failed",
-            "listing_id":"..." | null,
-            "title":"...",
-            "error":"..." | null}``
-      * ``{"type":"done", "candidates":N, "created":N, "skipped":N,
-            "source_synced":N, "failed":N}``
-    """
-    from app.models.schemas import FinancialMetadata, Listing
+    """NDJSON-streaming counterpart to ``POST /marketplace/backfill``."""
+    from app.services import marketplace_sync
 
     db = get_db()
-    INTENT_TO_MODE = {"for_sale": "sell", "swap": "swap", "donate": "donate", "rent": "rent"}
-
-    candidates_cursor = db.closet_items.find(
-        {
-            "user_id": user["id"],
-            "marketplace_intent": {"$in": list(INTENT_TO_MODE.keys())},
-        },
-        {
-            "_id": 0,
-            "id": 1, "title": 1, "description": 1, "category": 1,
-            "size": 1, "condition": 1, "state": 1, "location": 1,
-            "marketplace_intent": 1, "price_cents": 1,
-            "thumbnail_data_url": 1,
-            "clean_image_url": 1,
-            "reconstructed_image_url": 1,
-            "cutout_url": 1,
-            "segmented_image_url": 1,
-            "original_image_url": 1,
-            "image_url": 1,
-            "image_variants": 1,
-            "auto_listing_id": 1, "source": 1,
-        },
-    )
-    candidates = await candidates_cursor.to_list(length=None)
-
-    # Condition vocabulary mapping — identical to the legacy endpoint.
-    # Kept inside the gen scope as a closure constant so a future
-    # tweak only needs one edit.
-    _COND_MAP = {
-        "excellent": "like_new",
-        "like_new": "like_new",
-        "new": "new",
-        "good": "good",
-        "fair": "fair",
-        "bad": "fair",
-    }
 
     async def gen():
-        yield (
-            json.dumps({"type": "start", "total": len(candidates)})
-            + "\n"
-        )
+        queue: asyncio.Queue[str | None] = asyncio.Queue()
 
-        created = 0
-        updated_source = 0
-        skipped_existing = 0
-        failed = 0
+        async def _emit(event: dict[str, Any]) -> None:
+            await queue.put(json.dumps(event) + "\n")
 
-        for item in candidates:
-            cid = item.get("id")
-            title = item.get("title") or "Untitled"
-
+        async def _run() -> None:
             try:
-                existing = await db.listings.find_one(
-                    {
-                        "closet_item_id": cid,
-                        "seller_id": user["id"],
-                        "status": {"$in": ["draft", "active", "reserved"]},
-                    },
-                    {"_id": 0, "id": 1},
+                summary = await marketplace_sync.backfill_user_listings(
+                    db, user, on_progress=_emit
+                )
+                logger.info(
+                    "marketplace backfill (stream) user=%s created=%d source_synced=%d skipped=%d failed=%d candidates=%d",
+                    user["id"],
+                    summary["created"],
+                    summary["source_synced"],
+                    summary["skipped_existing"],
+                    summary["failed"],
+                    summary["candidates"],
                 )
             except Exception as exc:  # noqa: BLE001
-                failed += 1
-                yield (
-                    json.dumps(
-                        {
-                            "type": "item",
-                            "closet_item_id": cid,
-                            "status": "failed",
-                            "listing_id": None,
-                            "title": title,
-                            "error": f"lookup:{exc.__class__.__name__}",
-                        }
-                    )
-                    + "\n"
-                )
-                await asyncio.sleep(0)
-                continue
+                logger.warning("marketplace backfill stream error: %s", exc)
+            finally:
+                await queue.put(None)
 
-            if existing:
-                existing_id = existing["id"]
-                status = "skipped"
-                # Mirror legacy behaviour: keep ``source`` consistent
-                # with the existence of an active listing so the
-                # closet filters keep showing the item under "Shared".
-                if item.get("source") != "Shared":
-                    try:
-                        await db.closet_items.update_one(
-                            {"id": cid, "user_id": user["id"]},
-                            {"$set": {
-                                "source": "Shared",
-                                "auto_listing_id": existing_id,
-                            }},
-                        )
-                        updated_source += 1
-                        status = "source_synced"
-                    except Exception as exc:  # noqa: BLE001
-                        failed += 1
-                        yield (
-                            json.dumps(
-                                {
-                                    "type": "item",
-                                    "closet_item_id": cid,
-                                    "status": "failed",
-                                    "listing_id": existing_id,
-                                    "title": title,
-                                    "error": (
-                                        f"source_sync:"
-                                        f"{exc.__class__.__name__}"
-                                    ),
-                                }
-                            )
-                            + "\n"
-                        )
-                        await asyncio.sleep(0)
-                        continue
-                skipped_existing += 1
-                yield (
-                    json.dumps(
-                        {
-                            "type": "item",
-                            "closet_item_id": cid,
-                            "status": status,
-                            "listing_id": existing_id,
-                            "title": title,
-                            "error": None,
-                        }
-                    )
-                    + "\n"
-                )
-                await asyncio.sleep(0)
-                continue
-
-            # No existing listing — create one. The image-source
-            # priority chain mirrors the legacy backfill so the
-            # listing card has the best available picture; the
-            # thumbnail-first ordering is fine HERE because Listings
-            # don't participate in duplicate-fingerprinting (unlike
-            # the closet hashes, which is why /repair-hashes inverted
-            # that chain).
-            try:
-                images: list[str] = []
-                for fld in (
-                    "clean_image_url",
-                    "reconstructed_image_url",
-                    "cutout_url",
-                    "thumbnail_data_url",
-                    "image_url",
-                    "segmented_image_url",
-                    "original_image_url",
-                ):
-                    url = item.get(fld)
-                    if isinstance(url, str) and url:
-                        images.append(url)
-                        break
-
-
-                mode = INTENT_TO_MODE[item["marketplace_intent"]]
-                price_cents = (
-                    int(item.get("price_cents") or 0)
-                    if mode in ("sell", "rent")
-                    else 0
-                )
-                raw_cond = (
-                    item.get("condition") or item.get("state") or "good"
-                )
-                listing_condition = _COND_MAP.get(raw_cond, "good")
-                listing = Listing(
-                    closet_item_id=cid,
-                    seller_id=user["id"],
-                    source="Shared",
-                    mode=mode,
-                    title=title,
-                    description=item.get("description"),
-                    category=item.get("category") or "Top",
-                    brand=item.get("brand"),
-                    color=item.get("color"),
-                    size=item.get("size"),
-                    condition=listing_condition,
-                    tags=list(item.get("tags") or []),
-                    cultural_tags=list(item.get("cultural_tags") or []),
-                    images=images,
-                    clean_image_url=item.get("clean_image_url"),
-                    reconstructed_image_url=item.get("reconstructed_image_url"),
-                    thumbnail_data_url=item.get("thumbnail_data_url") or (images[0] if images else None),
-                    location=item.get("location"),
-                    financial_metadata=FinancialMetadata(
-                        list_price_cents=price_cents,
-                        currency="USD",
-                        platform_fee_percent=0.0,
-                        estimated_seller_net_cents=0,
-                    ),
-                    auto_created=True,
-                    status="active",
-                )
-
-                await repos.insert(db.listings, listing.model_dump())
-                await db.closet_items.update_one(
-                    {"id": cid, "user_id": user["id"]},
-                    {"$set": {
-                        "source": "Shared",
-                        "auto_listing_id": listing.id,
-                        "auto_listing_needs_completion": True,
-                    }},
-                )
-                created += 1
-                yield (
-                    json.dumps(
-                        {
-                            "type": "item",
-                            "closet_item_id": cid,
-                            "status": "created",
-                            "listing_id": listing.id,
-                            "title": title,
-                            "error": None,
-                        }
-                    )
-                    + "\n"
-                )
-            except Exception as exc:  # noqa: BLE001
-                failed += 1
-                logger.warning(
-                    "backfill stream: listing creation failed for "
-                    "closet %s: %s",
-                    cid, exc,
-                )
-                yield (
-                    json.dumps(
-                        {
-                            "type": "item",
-                            "closet_item_id": cid,
-                            "status": "failed",
-                            "listing_id": None,
-                            "title": title,
-                            "error": exc.__class__.__name__,
-                        }
-                    )
-                    + "\n"
-                )
-            await asyncio.sleep(0)
-
-        logger.info(
-            "marketplace backfill (stream) user=%s created=%d "
-            "source_synced=%d skipped=%d failed=%d candidates=%d",
-            user["id"], created, updated_source, skipped_existing,
-            failed, len(candidates),
-        )
-        yield (
-            json.dumps(
-                {
-                    "type": "done",
-                    "candidates": len(candidates),
-                    "created": created,
-                    "skipped": skipped_existing,
-                    "source_synced": updated_source,
-                    "failed": failed,
-                }
-            )
-            + "\n"
-        )
+        task = asyncio.create_task(_run())
+        try:
+            while True:
+                line = await queue.get()
+                if line is None:
+                    break
+                yield line
+        finally:
+            if not task.done():
+                await task
 
     return StreamingResponse(
         gen(),
@@ -1114,6 +691,3 @@ async def backfill_marketplace_listings_stream(
             "Cache-Control": "no-cache, no-transform",
         },
     )
-
-
-

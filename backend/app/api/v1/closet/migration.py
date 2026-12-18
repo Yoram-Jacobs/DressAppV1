@@ -46,112 +46,25 @@ async def _run_reanalyze_items(
     job_id: str,
     db,
 ) -> None:
-    """Shared background worker: run Stylist (Gemini) analysis on a batch of closet items."""
+    """Delegate migration re-analysis and missing-cutout matting to ClosetIngestion."""
+    from app.services import closet_ingestion
+
     active_vision = get_garment_vision_service(user=user)
     if active_vision is None:
         logger.warning("[migration] No vision service available for user %s", (user or {}).get("id"))
         return
-    user_lang = (user or {}).get("preferred_language") or "en"
-    from app.services.vision import resolve_garment_gender
-    user_gender = resolve_garment_gender(user)
-    imported = 0
-    skipped = 0
-    all_items: list[dict[str, Any]] = []
 
-    for item_doc in items:
-        item_id = item_doc.get("id")
-        try:
-            variants = item_doc.get("image_variants") or {}
-            image_url = (
-                item_doc.get("clean_image_url")
-                or item_doc.get("cutout_url")
-                or (variants.get("webp") or {}).get("large")
-                or (variants.get("webp") or {}).get("medium")
-                or item_doc.get("reconstructed_image_url")
-                or variants.get("original")
-                or item_doc.get("image_url")
-            )
-            if not image_url:
-                skipped += 1
-                continue
-
-            raw = await _read_image_bytes_from_url(image_url)
-            if not raw:
-                skipped += 1
-                continue
-
-            try:
-                async with _ANALYZE_LOCK:
-                    parsed = await active_vision.analyze(raw, language=user_lang, user_gender=user_gender)
-            except Exception as exc:
-                logger.warning("[migration] Re-analyze failed for %s: %s", item_id, exc)
-                skipped += 1
-                continue
-
-            analysis = _safe_analysis(parsed)
-            from app.services.vision import _is_unidentifiable
-
-            if _is_unidentifiable(analysis):
-                skipped += 1
-                continue
-
-            update_doc: dict[str, Any] = {
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-            for key in (
-                "title", "name", "caption", "category", "sub_category",
-                "item_type", "brand", "gender", "dress_code", "season",
-                "tradition", "colors", "fabric_materials", "pattern",
-                "state", "condition", "quality", "repair_advice", "tags",
-            ):
-                val = analysis.get(key)
-                if val is not None:
-                    update_doc[key] = val
-
-            colours_list = analysis.get("colors") or []
-            if colours_list and isinstance(colours_list, list):
-                first_colour = colours_list[0]
-                if isinstance(first_colour, dict) and first_colour.get("name"):
-                    update_doc["color"] = first_colour["name"]
-            materials_list = analysis.get("fabric_materials") or []
-            if materials_list and isinstance(materials_list, list):
-                first_material = materials_list[0]
-                if isinstance(first_material, dict) and first_material.get("name"):
-                    update_doc["material"] = first_material["name"]
-
-            await repos.update(
-                db.closet_items,
-                {"id": item_id, "user_id": user["id"]},
-                update_doc,
-            )
-
-            imported += 1
-            all_items.append({"id": item_id, "title": update_doc.get("title")})
-
-        except Exception as exc:
-            logger.warning("[migration] Re-analyze error for %s: %s", item_id, exc)
-            skipped += 1
-
-        _migration_status[job_id] = {
-            "status": "processing",
-            "imported": imported,
-            "skipped": skipped,
-            "total": len(items),
-            "items": all_items,
-        }
-
-    _migration_status[job_id] = {
-        "status": "done",
-        "imported": imported,
-        "skipped": skipped,
-        "total": len(items),
-        "items": all_items,
-    }
-    if imported > 0 and user.get("id"):
-        try:
-            await broadcast_sync_event(user["id"], "closet_updated", {"reanalyzed": imported, "total": len(items)})
-        except Exception:
-            pass
+    await closet_ingestion.reanalyze_items_batch(
+        db,
+        items,
+        user,
+        vision_service=active_vision,
+        job_tracker=_migration_status,
+        job_id=job_id,
+        analyze_lock=_ANALYZE_LOCK,
+        read_bytes_fn=_read_image_bytes_from_url,
+        matte_missing_clean=True,
+    )
     await asyncio.sleep(60)
     _migration_status.pop(job_id, None)
 
@@ -281,10 +194,15 @@ async def save_migration_crops(
             skipped += 1
             continue
 
-        if not crop_b64 or crop_b64.startswith("data:"):
-            crop_b64 = base64.b64encode(crop_raw).decode("ascii")
+        from app.services.garment_visuals import GarmentVisuals
 
-        crop_data_url = f"data:image/jpeg;base64,{crop_b64}"
+        orig_url = await GarmentVisuals.upload_visual_url(
+            crop_raw,
+            fit_to_card=False,
+            max_dim=1024,
+            quality=82,
+        )
+        fp = GarmentVisuals.compute_visual_fingerprints(crop_raw)
 
         item = ClosetItem(
             user_id=user["id"],
@@ -292,32 +210,32 @@ async def save_migration_crops(
             title=card.get("title") or "Imported garment",
             category="Top",
             brand=payload.app_name,
-            clean_image_status="ready",
+            clean_image_status="pending",
         )
         doc = item.model_dump()
-        doc["clean_image_url"] = crop_data_url
-        doc["clean_image_status"] = "ready"
+        doc["original_image_url"] = orig_url
+        doc["clean_image_url"] = None
+        doc["clean_image_status"] = "pending"
 
-        ph: str | None = None
-        try:
-            ph = average_hash(crop_raw)
-            if ph:
-                doc["source_phash"] = ph
-            cs = color_signature(crop_raw)
-            if cs:
-                doc["source_color_sig"] = cs
-        except Exception:
-            pass
+        ph = fp.source_phash
+        if ph:
+            doc["source_phash"] = ph
+        if fp.source_color_sig:
+            doc["source_color_sig"] = fp.source_color_sig
+        if fp.source_sha256:
+            doc["source_sha256"] = fp.source_sha256
 
         if _is_near_duplicate_phash(ph, known_phashes, threshold=5):
             skipped += 1
             continue
 
-        query_conditions = [{"user_id": user["id"], "clean_image_url": crop_data_url}]
+        query_conditions = []
+        if fp.source_sha256:
+            query_conditions.append({"user_id": user["id"], "source_sha256": fp.source_sha256})
         if ph:
             query_conditions.append({"user_id": user["id"], "source_phash": ph})
 
-        existing = await repos.find_one(db.closet_items, {"$or": query_conditions})
+        existing = await repos.find_one(db.closet_items, {"$or": query_conditions}) if query_conditions else None
         if existing:
             skipped += 1
             continue
@@ -505,13 +423,20 @@ async def upload_migration_screenshots(
                 skipped += 1
                 continue
 
-            ph = average_hash(crop_raw)
+            from app.services.garment_visuals import GarmentVisuals
+
+            fp = GarmentVisuals.compute_visual_fingerprints(crop_raw)
+            ph = fp.source_phash
             if _is_near_duplicate_phash(ph, known_phashes, threshold=5):
                 skipped += 1
                 continue
 
-            crop_b64 = base64.b64encode(crop_raw).decode("ascii")
-            crop_data_url = f"data:image/jpeg;base64,{crop_b64}"
+            orig_url = await GarmentVisuals.upload_visual_url(
+                crop_raw,
+                fit_to_card=False,
+                max_dim=1024,
+                quality=82,
+            )
 
             item = ClosetItem(
                 user_id=user["id"],
@@ -519,13 +444,18 @@ async def upload_migration_screenshots(
                 title="Imported garment",
                 category="Top",
                 brand=payload.app_name,
-                clean_image_status="ready",
+                clean_image_status="pending",
             )
             doc = item.model_dump()
-            doc["clean_image_url"] = crop_data_url
-            doc["clean_image_status"] = "ready"
+            doc["original_image_url"] = orig_url
+            doc["clean_image_url"] = None
+            doc["clean_image_status"] = "pending"
             if ph:
                 doc["source_phash"] = ph
+            if fp.source_color_sig:
+                doc["source_color_sig"] = fp.source_color_sig
+            if fp.source_sha256:
+                doc["source_sha256"] = fp.source_sha256
 
             await repos.insert(db.closet_items, doc)
             if ph:

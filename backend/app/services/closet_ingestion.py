@@ -1,0 +1,678 @@
+"""backend/app/services/closet_ingestion.py
+
+Deep, HTTP-free orchestrator for Closet garment analysis streams, idempotent credit
+ledger settlement, single-item re-analysis, and batch re-analysis workflows.
+
+Contains zero FastAPI ``Request`` / ``StreamingResponse`` imports so ingestion and
+re-analysis business rules can be tested cleanly in isolation.
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+from typing import Any, AsyncIterator, Awaitable, Callable
+
+from app.services import closet_service, repos
+from app.services.credit_manager import (
+    MIN_CLUSTER_RECONSTRUCTION_CREDITS,
+    can_use_cluster_pipeline,
+    compute_nano_banana_monthly_state,
+    get_available_reconstruction_credits,
+)
+from app.services.translation_service import normalize_lang
+from app.services.vision import (
+    _is_unidentifiable,
+    is_cluster_or_rack_analysis,
+    resolve_garment_gender,
+)
+
+logger = logging.getLogger(__name__)
+
+ANALYSIS_OVERWRITE_KEYS = (
+    "title",
+    "name",
+    "caption",
+    "category",
+    "sub_category",
+    "item_type",
+    "brand",
+    "gender",
+    "dress_code",
+    "fit",
+    "season",
+    "tradition",
+    "colors",
+    "fabric_materials",
+    "pattern",
+    "state",
+    "condition",
+    "quality",
+    "repair_advice",
+    "tags",
+    "footwear_anatomy",
+    "garment_anatomy",
+)
+
+BATCH_ANALYSIS_KEYS = (
+    "title",
+    "name",
+    "caption",
+    "category",
+    "sub_category",
+    "item_type",
+    "brand",
+    "gender",
+    "dress_code",
+    "season",
+    "tradition",
+    "colors",
+    "fabric_materials",
+    "pattern",
+    "state",
+    "condition",
+    "quality",
+    "repair_advice",
+    "tags",
+)
+
+
+class CreditsLedger:
+    """Idempotent credit deduction/refund ledger preventing double refunds across HTTP adapters."""
+
+    def __init__(
+        self,
+        *,
+        db: Any,
+        user: dict[str, Any],
+        initial_cost: int,
+        refund_fn: Callable[[int], Awaitable[None]],
+        deduct_fn: Callable[..., Awaitable[Any]],
+    ) -> None:
+        self.db = db
+        self.user = user
+        self.initial_cost = max(0, int(initial_cost or 0))
+        self._refund_fn = refund_fn
+        self._deduct_fn = deduct_fn
+        self.refunded_amount = 0
+
+    @property
+    def remaining_refundable(self) -> int:
+        return max(0, self.initial_cost - self.refunded_amount)
+
+    async def refund_partial(self, amount: int) -> int:
+        to_refund = min(max(0, int(amount or 0)), self.remaining_refundable)
+        if to_refund <= 0:
+            return 0
+        self.refunded_amount += to_refund
+        await self._refund_fn(to_refund)
+        return to_refund
+
+    async def refund_all(self) -> int:
+        return await self.refund_partial(self.remaining_refundable)
+
+    async def settle_completion(
+        self,
+        *,
+        eff_mode: str,
+        cutout_only: bool,
+        analyzed_items_count: int,
+        reconstructed_count: int,
+        mass_restricted_count: int,
+    ) -> dict[str, Any] | None:
+        """Apply final partial refunds and post-analysis charges identically across NDJSON/JSON."""
+        if mass_restricted_count > 0:
+            await self.refund_partial(mass_restricted_count)
+
+        recon_count = int(
+            reconstructed_count or (analyzed_items_count if eff_mode == "mass" else 0) or 0
+        )
+        nano_banana_monthly: dict[str, Any] | None = None
+        if recon_count > 0 and not cutout_only:
+            try:
+                await self._deduct_fn(
+                    self.db, self.user, cost=recon_count, operation="mass_reconstruct"
+                )
+            except Exception as mass_err:
+                logger.warning("Failed to record mass_reconstruct monthly usage: %s", mass_err)
+            try:
+                fresh_u = await self.db.users.find_one({"id": self.user["id"]}) or self.user
+                nano_banana_monthly = compute_nano_banana_monthly_state(fresh_u)
+            except Exception:
+                pass
+
+        non_mass_items = max(0, analyzed_items_count - recon_count)
+        effective_paid_cost = max(0, self.initial_cost - mass_restricted_count)
+        if (
+            not cutout_only
+            and eff_mode != "mass"
+            and non_mass_items > effective_paid_cost
+        ):
+            extra_garments = non_mass_items - effective_paid_cost
+            try:
+                await self._deduct_fn(
+                    self.db,
+                    self.user,
+                    cost=extra_garments,
+                    operation="analyze_multi_garment",
+                )
+            except Exception as extra_err:
+                logger.warning("Failed to deduct extra multi-garment credits: %s", extra_err)
+
+        return nano_banana_monthly
+
+
+def _mass_restricted_payload(frame: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "type": "mass_restricted",
+        "image_index": frame.get("image_index", 0),
+        "code": "mass_pipeline_tier_restricted",
+        "i18n_key": "addItem.pipeline.massClusterFreeBlocked",
+        "required_credits": MIN_CLUSTER_RECONSTRUCTION_CREDITS,
+        "available_credits": get_available_reconstruction_credits(user),
+        "message": (
+            "Cluster garment uploading (garments hanging in a closet, on hangers, on a shoe rack, or in a pile) "
+            "uses Nano Banana AI studio reconstruction and requires a Manager or Professional plan, or at least "
+            f"{MIN_CLUSTER_RECONSTRUCTION_CREDITS} AI reconstruction credits on the Free plan."
+        ),
+    }
+
+
+async def stream_analyze_outfit(
+    *,
+    vision_service: Any,
+    raw_list: list[bytes],
+    user: dict[str, Any],
+    db: Any,
+    payload: Any,
+    eff_mode: str,
+    nb_remaining: int,
+    user_lang: str,
+    user_gender: str | None,
+    ledger: CreditsLedger,
+    find_duplicate_fn: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any] | None]],
+    save_item_fn: Callable[[dict[str, Any], Any], Awaitable[Any]],
+    get_source_meta_fn: Callable[[Any, int], dict[str, Any]],
+    build_dup_payload_fn: Callable[..., dict[str, Any]],
+    build_auto_save_item_fn: Callable[..., Any],
+    lean_item_doc_fn: Callable[[Any], Any],
+    is_disconnected_fn: Callable[[], bool] | None = None,
+    safe_analysis_fn: Callable[[dict[str, Any]], dict[str, Any]] = closet_service.safe_analysis,
+) -> AsyncIterator[dict[str, Any]]:
+    """Single canonical garment-ingestion stream yielding normalized protocol frames."""
+    analyzed_items_count = 0
+    auto_saved_count = 0
+    mass_restricted_count = 0
+    items_meta: list[dict[str, Any]] = []
+    cutout_items: list[dict[str, Any]] = []
+
+    auto_save_enabled = bool(getattr(payload, "auto_save", False))
+    cutout_only = bool(getattr(payload, "cutout_only", False))
+
+    try:
+        streamer = vision_service.analyze_outfits_stream(
+            raw_list,
+            language=user_lang,
+            cutout_only=cutout_only,
+            user_gender=user_gender,
+            mode=eff_mode,
+            max_reconstructions=nb_remaining,
+            user=user,
+            wait_for_matte=auto_save_enabled,
+        )
+
+        async for frame in streamer:
+            ftype = frame.get("type")
+            if ftype == "detect":
+                items_meta = frame.get("items_meta") or []
+                if cutout_only:
+                    cutout_items = [
+                        {
+                            "label": meta.get("label"),
+                            "kind": meta.get("kind"),
+                            "bbox": meta.get("bbox"),
+                            "crop_base64": meta.get("crop_base64"),
+                            "crop_mime": meta.get("crop_mime", "image/png"),
+                            "analysis": {},
+                            "potential_duplicate": None,
+                            "reconstruction_advised": False,
+                            "one_pass": False,
+                            "defer_matte": frame.get("defer_matte", meta.get("defer_matte", False)),
+                            "needs_reconstruction": False,
+                            "reconstruction_reasons": [],
+                        }
+                        for meta in items_meta
+                    ]
+                    yield {**frame, "_cutout_items": cutout_items}
+                else:
+                    yield frame
+
+            elif ftype in ("progress", "field", "item_skip"):
+                yield frame
+
+            elif ftype == "matte":
+                idx = frame.get("index", -1)
+                if 0 <= idx < len(items_meta):
+                    items_meta[idx]["crop_base64"] = frame.get("crop_base64")
+                    items_meta[idx]["crop_mime"] = frame.get("crop_mime", "image/png")
+                if cutout_only and 0 <= idx < len(cutout_items):
+                    cutout_items[idx]["crop_base64"] = frame.get("crop_base64")
+                    cutout_items[idx]["crop_mime"] = frame.get("crop_mime", "image/png")
+                yield frame
+
+            elif ftype == "mass_restricted":
+                mass_restricted_count += 1
+                yield frame
+
+            elif ftype == "item":
+                idx = frame.get("index", -1)
+                meta = items_meta[idx] if 0 <= idx < len(items_meta) else {}
+                analysis = safe_analysis_fn(frame.get("analysis") or {})
+
+                if is_cluster_or_rack_analysis(analysis) and not can_use_cluster_pipeline(user):
+                    logger.info(
+                        "ingestion stream: blocking cluster upload for free user on item %d (%s)",
+                        idx,
+                        analysis.get("title"),
+                    )
+                    mass_restricted_count += 1
+                    yield _mass_restricted_payload(frame, user)
+                    continue
+
+                if _is_unidentifiable(analysis):
+                    yield {
+                        "type": "item_skip",
+                        "index": idx,
+                        "image_index": frame.get("image_index"),
+                        "reason": "unidentifiable",
+                    }
+                    continue
+
+                img_idx = frame.get("image_index", 0) or 0
+                src_meta = get_source_meta_fn(payload, img_idx)
+                parent_img_bytes = (
+                    raw_list[img_idx]
+                    if (
+                        (eff_mode == "single" or meta.get("pipeline_mode") == "single")
+                        and len(items_meta) <= 1
+                        and 0 <= img_idx < len(raw_list)
+                    )
+                    else None
+                )
+                eff_crop_b64 = frame.get("crop_base64") or meta.get("crop_base64")
+                eff_crop_mime = frame.get("crop_mime") or meta.get(
+                    "crop_mime",
+                    "image/png" if str(eff_crop_b64).startswith("iVBORw") else "image/jpeg",
+                )
+                dup_payload = build_dup_payload_fn(
+                    analysis=analysis,
+                    eff_crop_b64=eff_crop_b64,
+                    eff_crop_mime=eff_crop_mime,
+                    parent_img_bytes=parent_img_bytes,
+                    source_meta=src_meta,
+                )
+                dup = None
+                try:
+                    dup = await find_duplicate_fn(user["id"], dup_payload)
+                except Exception as dup_err:
+                    logger.warning("Duplicate check failed: %s", dup_err)
+
+                disconnected = bool(is_disconnected_fn()) if is_disconnected_fn else False
+                dup_reason = str((dup or {}).get("match_reason") or "")
+                is_exact_dup = dup_reason in ("visual_hash_exact", "parent_photo_exact_match")
+                should_auto_save = auto_save_enabled and (
+                    not dup or (disconnected and not is_exact_dup)
+                )
+
+                saved_doc = None
+                if dup and not should_auto_save:
+                    logger.info(
+                        "Duplicate gatekeeper flagged item '%s' as duplicate of '%s' (id=%s, reason=%s) for user %s",
+                        analysis.get("name") or analysis.get("title"),
+                        dup.get("title"),
+                        dup.get("id"),
+                        dup_reason,
+                        user["id"],
+                    )
+                elif should_auto_save:
+                    try:
+                        item_in = build_auto_save_item_fn(
+                            analysis=analysis,
+                            eff_crop_b64=eff_crop_b64,
+                            eff_crop_mime=eff_crop_mime,
+                            meta=meta,
+                            frame=frame,
+                            payload=payload,
+                            source_meta=src_meta,
+                            user_lang=user_lang,
+                            is_duplicate=bool(dup),
+                        )
+                        res = await save_item_fn(user, item_in)
+                        raw_saved = (
+                            res
+                            if (isinstance(res, dict) and "id" in res)
+                            else (res.get("item") if isinstance(res, dict) else res)
+                        )
+                        saved_doc = lean_item_doc_fn(raw_saved)
+                        if isinstance(saved_doc, dict):
+                            auto_saved_count += 1
+                            logger.info(
+                                "Auto-saved analyzed item %s (%s - %s) to closet for user %s (disconnected=%s)",
+                                saved_doc.get("id"),
+                                saved_doc.get("category"),
+                                saved_doc.get("sub_category"),
+                                user["id"],
+                                disconnected,
+                            )
+                    except Exception as save_err:
+                        logger.exception(
+                            "Failed to auto-save item to closet for user %s: %s",
+                            user["id"],
+                            save_err,
+                        )
+
+                analyzed_items_count += 1
+                thumb_url = (
+                    saved_doc.get("thumbnail_data_url")
+                    if (saved_doc and saved_doc.get("thumbnail_data_url"))
+                    else (f"data:{eff_crop_mime};base64,{eff_crop_b64}" if eff_crop_b64 else None)
+                )
+                yield {
+                    "type": "item",
+                    "index": idx,
+                    "image_index": frame.get("image_index"),
+                    "item_id": saved_doc.get("id") if saved_doc else None,
+                    "saved": bool(saved_doc),
+                    "item_doc": saved_doc,
+                    "label": meta.get("label"),
+                    "kind": meta.get("kind"),
+                    "bbox": meta.get("bbox"),
+                    "pipeline_mode": meta.get("pipeline_mode"),
+                    "reconstructed": bool(frame.get("reconstructed", False)),
+                    "crop_base64": eff_crop_b64,
+                    "crop_mime": eff_crop_mime,
+                    "clean_image_url": saved_doc.get("clean_image_url") if saved_doc else None,
+                    "original_image_url": saved_doc.get("original_image_url") if saved_doc else None,
+                    "thumbnail_data_url": thumb_url,
+                    "analysis": analysis,
+                    "potential_duplicate": dup,
+                    "reconstruction_advised": False,
+                    "one_pass": False,
+                    "defer_matte": frame.get("defer_matte", meta.get("defer_matte", False)),
+                    "needs_reconstruction": frame.get("needs_reconstruction", False),
+                    "reconstruction_reasons": frame.get("reconstruction_reasons", []),
+                }
+
+            elif ftype == "done":
+                recon_count = int(
+                    frame.get("reconstructed_count")
+                    or (analyzed_items_count if eff_mode == "mass" else 0)
+                    or 0
+                )
+                nb_state = await ledger.settle_completion(
+                    eff_mode=eff_mode,
+                    cutout_only=cutout_only,
+                    analyzed_items_count=analyzed_items_count,
+                    reconstructed_count=recon_count,
+                    mass_restricted_count=mass_restricted_count,
+                )
+                done_frame = dict(frame)
+                if nb_state is not None:
+                    done_frame["nano_banana_monthly"] = nb_state
+                disconnected = bool(is_disconnected_fn()) if is_disconnected_fn else False
+                logger.info(
+                    "/analyze pipeline completed for user %s (disconnected=%s): analyzed=%d auto_saved=%d",
+                    user["id"],
+                    disconnected,
+                    analyzed_items_count,
+                    auto_saved_count,
+                )
+                yield done_frame
+
+            elif ftype == "error":
+                if analyzed_items_count == 0:
+                    await ledger.refund_all()
+                yield frame
+                return
+
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Analyze pipeline error: %s", exc)
+        if analyzed_items_count == 0:
+            await ledger.refund_all()
+        yield {
+            "type": "error",
+            "status": 503,
+            "message": "Garment analyzer hit an unexpected error. Please try again.",
+        }
+
+
+async def reanalyze_single_item(
+    raw_bytes: bytes,
+    *,
+    vision_service: Any,
+    user: dict[str, Any],
+    language: str | None = None,
+    locked_fields: list[str] | tuple[str, ...] | None = None,
+    existing_doc: dict[str, Any] | None = None,
+    fill_empty_only: bool = False,
+    analyze_lock: Any = None,
+) -> dict[str, Any] | None:
+    """Re-analyze a single garment image and compute the filtered field-update patch."""
+    raw_lang = language.strip() if isinstance(language, str) else ""
+    user_lang = normalize_lang(raw_lang or (user or {}).get("preferred_language") or "en")
+
+    if analyze_lock is not None:
+        async with analyze_lock:
+            parsed = await vision_service.analyze(raw_bytes, language=user_lang)
+    else:
+        parsed = await vision_service.analyze(raw_bytes, language=user_lang)
+
+    analysis = closet_service.safe_analysis(parsed, language=user_lang)
+    if _is_unidentifiable(analysis):
+        return None
+
+    locked = set(locked_fields or (existing_doc or {}).get("receipt_locked_fields") or [])
+    current_doc = existing_doc or {}
+    update_doc: dict[str, Any] = {
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    for key in ANALYSIS_OVERWRITE_KEYS:
+        if key not in analysis:
+            continue
+        if fill_empty_only:
+            if key in locked:
+                continue
+            current_val = current_doc.get(key)
+            if current_val or current_val == 0:
+                continue
+        update_doc[key] = analysis[key]
+
+    colors_list = analysis.get("colors") or []
+    if colors_list and isinstance(colors_list, list) and isinstance(colors_list[0], dict):
+        first_colour = colors_list[0].get("name")
+        if first_colour and (
+            not fill_empty_only or ("color" not in locked and not current_doc.get("color"))
+        ):
+            update_doc["color"] = first_colour
+
+    materials_list = analysis.get("fabric_materials") or []
+    if materials_list and isinstance(materials_list, list) and isinstance(materials_list[0], dict):
+        first_mat = materials_list[0].get("name")
+        if first_mat and (
+            not fill_empty_only or ("material" not in locked and not current_doc.get("material"))
+        ):
+            update_doc["material"] = first_mat
+
+    return update_doc
+
+
+async def reanalyze_items_batch(
+    db: Any,
+    items: list[dict[str, Any]],
+    user: dict[str, Any],
+    *,
+    vision_service: Any,
+    job_tracker: dict[str, dict[str, Any]] | None = None,
+    job_id: str | None = None,
+    analyze_lock: Any = None,
+    read_bytes_fn: Callable[[str], Awaitable[bytes | None]] | None = None,
+    is_group: bool = False,
+    group_id: str | None = None,
+    matte_missing_clean: bool = False,
+) -> dict[str, Any]:
+    """Unified background re-analysis loop shared across migration and group edits."""
+    reader = read_bytes_fn or closet_service.read_image_bytes_from_url
+    user_lang = (user or {}).get("preferred_language") or "en"
+    user_gender = resolve_garment_gender(user)
+
+    imported = 0
+    skipped = 0
+    processed_items: list[dict[str, Any]] = []
+
+    try:
+        for item_doc in items:
+            item_id = item_doc.get("id")
+            if not item_id:
+                skipped += 1
+                continue
+            try:
+                variants = item_doc.get("image_variants") or {}
+                image_url = (
+                    item_doc.get("clean_image_url")
+                    or item_doc.get("original_image_url")
+                    or item_doc.get("cutout_url")
+                    or (variants.get("webp") or {}).get("large")
+                    or (variants.get("webp") or {}).get("medium")
+                    or item_doc.get("reconstructed_image_url")
+                    or variants.get("original")
+                    or item_doc.get("image_url")
+                )
+                if not image_url:
+                    skipped += 1
+                    continue
+
+                raw = await reader(image_url)
+                if not raw:
+                    skipped += 1
+                    continue
+
+                cutout_patch: dict[str, Any] = {}
+                if matte_missing_clean and not item_doc.get("clean_image_url"):
+                    from app.services.garment_visuals import GarmentVisuals
+
+                    cutout = await GarmentVisuals.generate_clean_cutout(
+                        raw,
+                        category=item_doc.get("category"),
+                        use_segformer=True,
+                        fallback_to_matte_crop=True,
+                        upload=True,
+                    )
+                    cutout_patch["clean_image_status"] = cutout.clean_image_status
+                    if cutout.clean_image_url:
+                        cutout_patch["clean_image_url"] = cutout.clean_image_url
+
+                if analyze_lock is not None:
+                    async with analyze_lock:
+                        parsed = await vision_service.analyze(
+                            raw, language=user_lang, user_gender=user_gender
+                        )
+                else:
+                    parsed = await vision_service.analyze(
+                        raw, language=user_lang, user_gender=user_gender
+                    )
+
+                analysis = closet_service.safe_analysis(parsed, language=user_lang)
+                if _is_unidentifiable(analysis):
+                    if cutout_patch:
+                        await repos.update(
+                            db.closet_items,
+                            {"id": item_id, "user_id": user["id"]},
+                            cutout_patch,
+                        )
+                    skipped += 1
+                    continue
+
+                update_doc: dict[str, Any] = {
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    **cutout_patch,
+                }
+                for key in BATCH_ANALYSIS_KEYS:
+                    val = analysis.get(key)
+                    if val is not None:
+                        update_doc[key] = val
+
+                colours_list = analysis.get("colors") or []
+                if colours_list and isinstance(colours_list, list) and isinstance(colours_list[0], dict):
+                    if colours_list[0].get("name"):
+                        update_doc["color"] = colours_list[0]["name"]
+
+                materials_list = analysis.get("fabric_materials") or []
+                if materials_list and isinstance(materials_list, list) and isinstance(materials_list[0], dict):
+                    if materials_list[0].get("name"):
+                        update_doc["material"] = materials_list[0]["name"]
+
+                if is_group:
+                    update_doc["group_analysis_status"] = "ready"
+                    if isinstance(update_doc.get("tags"), list):
+                        update_doc["tags"] = list(set(update_doc["tags"]))
+
+                await repos.update(
+                    db.closet_items,
+                    {"id": item_id, "user_id": user["id"]},
+                    update_doc,
+                )
+                imported += 1
+                processed_items.append({"id": item_id, "title": update_doc.get("title")})
+            except Exception as exc:
+                logger.warning("Batch reanalyze error for %s: %s", item_id, exc)
+                skipped += 1
+
+            if job_tracker is not None and job_id:
+                job_tracker[job_id] = {
+                    "status": "processing",
+                    "imported": imported,
+                    "skipped": skipped,
+                    "total": len(items),
+                    "items": processed_items,
+                }
+    finally:
+        if is_group and group_id:
+            try:
+                await db.closet_items.update_many(
+                    {
+                        "user_id": user["id"],
+                        "group_id": group_id,
+                        "group_analysis_status": "pending",
+                    },
+                    {
+                        "$set": {
+                            "group_analysis_status": "ready",
+                            "updated_at": datetime.now(timezone.utc).isoformat(),
+                        }
+                    },
+                )
+            except Exception as exc:
+                logger.warning("Failed to finalize group_analysis_status: %s", exc)
+
+    if job_tracker is not None and job_id:
+        job_tracker[job_id] = {
+            "status": "done",
+            "imported": imported,
+            "skipped": skipped,
+            "total": len(items),
+            "items": processed_items,
+        }
+
+    if imported > 0 and user.get("id"):
+        try:
+            from app.services.sync_service import broadcast_sync_event
+
+            await broadcast_sync_event(
+                user["id"],
+                "closet_updated",
+                {"reanalyzed": imported, "total": len(items)},
+            )
+        except Exception:
+            pass
+
+    return {"imported": imported, "skipped": skipped, "total": len(items), "items": processed_items}
