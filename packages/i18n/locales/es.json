@@ -3932,7 +3932,13 @@
     "outfitSaved": "¡Look guardado!",
     "outfitSavedSuccess": "¡Look guardado en tu armario con éxito!",
     "adjustPieces": "Ajustar selección",
-    "noOutfitsFound": "No se pudieron generar looks completos. Intenta seleccionar otras prendas."
+    "noOutfitsFound": "No se pudieron generar looks completos. Intenta seleccionar otras prendas.",
+    "manualPreviewFree": "Lienzo 2D · 0 créditos IA",
+    "creditsBadge3": "3 créditos IA",
+    "completeTheLookCredits": "Completar el look (3 créditos IA)",
+    "insufficientCreditsComplete": "Necesitas 3 créditos IA (1 por sugerencia) para Completar el look. La vista previa manual en el lienzo 2D siempre es gratis.",
+    "saveManualLook": "Guardar look",
+    "outerwearTab": "Abrigo"
   },
   "suitcase": {
     "destPlaceholder": "ej. Roma, Tokio, Nueva York",
@@ -4220,7 +4226,7 @@
     "market_title": "La tienda de intercambio y venta (mercado)",
     "market_p1": "¡Comparte, dona, alquila o intercambia ropa con otros usuarios en tu área!",
     "market_step1": "Crear un anuncio: abre la página de detalles de una prenda, selecciona Editar intención y elige En venta, Alquiler, Intercambio o Donación.",
-    "market_step2": "Sala de pruebas virtual: los compradores pueden probar su anuncio con su propia ropa en su avatar antes de decidir intercambiarlo o comprarlo.",
+    "market_step2": "Combinar con mi armario (Gratis): Abre cualquier anuncio y combínalo manualmente con tu ropa en el lienzo de outfits 2D (0 créditos IA).",
     "closet_page_title": "Tu armario",
     "closet_page_p1": "Explora, organiza y gestiona toda tu ropa en una vista clara:",
     "closet_view_title": "Explorar y filtrar",
@@ -4584,7 +4590,8 @@
     "group_styling_planning": "Estilismo y planificación",
     "group_shopping_community": "Compras y mercado",
     "group_experts_plans": "Profesionales y planes",
-    "group_guides_support": "Guías y soporte"
+    "group_guides_support": "Guías y soporte",
+    "market_step3": "Completar el look (IA): Genera 3 conjuntos verificados según reglas de estilo con tu armario (3 créditos IA en el plan Gratis — 1 por sugerencia, nunca créditos de foto; ilimitado en Manager y Professional)."
   },
   "campaigns": {
     "status": {

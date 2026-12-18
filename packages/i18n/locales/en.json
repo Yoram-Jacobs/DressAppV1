@@ -3928,7 +3928,13 @@
     "outfitSaved": "Outfit Saved!",
     "outfitSavedSuccess": "Outfit saved to your closet!",
     "adjustPieces": "Adjust Selection",
-    "noOutfitsFound": "Could not generate complete looks. Try selecting other items."
+    "noOutfitsFound": "Could not generate complete looks. Try selecting other items.",
+    "manualPreviewFree": "2D Outfit Canvas · 0 AI credits",
+    "creditsBadge3": "3 AI credits",
+    "completeTheLookCredits": "Complete The Look (3 AI credits)",
+    "insufficientCreditsComplete": "You need 3 AI credits (1 per suggestion) to run Complete The Look. Manual 2D Outfit Canvas preview is always free.",
+    "saveManualLook": "Save Look",
+    "outerwearTab": "Outerwear"
   },
   "suitcase": {
     "destPlaceholder": "e.g. Rome, Tokyo, New York",
@@ -4216,7 +4222,7 @@
     "market_title": "Swap & Sell Marketplace",
     "market_p1": "Buy, sell, rent, swap, or donate pre-loved clothes within the DressApp community:",
     "market_step1": "List an Item: Open any item in your closet, tap Edit Listing, and choose For Sale, Rent, Swap, or Donate.",
-    "market_step2": "Virtual Try-On: Shoppers can test how your item looks on their own avatar alongside their existing clothes before buying or swapping.",
+    "market_step2": "Style with my Wardrobe (Free): Open any listing and mix and match it with your closet items in the 2D Outfit Canvas preview (uses 0 AI credits).",
     "closet_page_title": "Your Closet",
     "closet_page_p1": "Browse, organize, and manage all your clothes in one clean view:",
     "closet_view_title": "Browse & Filter",
@@ -4576,7 +4582,8 @@
     "group_styling_planning": "Styling & Planning",
     "group_shopping_community": "Shopping & Community",
     "group_experts_plans": "Experts & Plans",
-    "group_guides_support": "Guides & Support"
+    "group_guides_support": "Guides & Support",
+    "market_step3": "Complete The Look (AI): Generate 3 rule-checked outfit ideas from your closet around the listing (uses 3 AI credits on Free — 1 per suggestion, never photo credits; unlimited on Manager & Professional)."
   },
   "campaigns": {
     "status": {

@@ -32,3 +32,11 @@ Gepubliceerde advertenties verschijnen in de openbare Marktplaats-feed met onder
 
 - Fysieke verzending, track & trace en persoonlijke overdracht worden rechtstreeks tussen koper en verkoper geregeld.
 - Verkopen en verhuren vereisen een actief **Manager**- of **Professioneel**-abonnement.
+
+## Stijl met mijn garderobe (Style Sandbox)
+
+Open een aanbieding op de marktplaats en tik op **Stijl met mijn garderobe**:
+
+- **Maat- en pasvormcontrole**: Vergelijkt maat en geslacht automatisch met je profiel.
+- **Handmatig 2D-outfitcanvas (0 AI-credits)**: Combineer het item handmatig met je kleding (basislaag, bovenkleding, broeken, schoenen). Handmatig bekijken en opslaan kost **0 AI-credits**.
+- **Maak de look compleet (3 AI-credits bij Gratis)**: Genereert **3 complete outfits** volgens de stijlregels (weer, formaliteit, laagjes, kleurharmonie). Verbruikt **3 dagelijkse AI-credits** (1 per suggestie, nooit fotocredits); onbeperkt bij **Manager** en **Professional**.

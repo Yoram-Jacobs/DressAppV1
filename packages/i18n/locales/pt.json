@@ -3939,7 +3939,13 @@
     "outfitSaved": "Look salvo!",
     "outfitSavedSuccess": "Look salvo com sucesso no seu guarda-roupa!",
     "adjustPieces": "Ajustar seleção",
-    "noOutfitsFound": "Não foi possível gerar looks completos. Tente selecionar outros itens."
+    "noOutfitsFound": "Não foi possível gerar looks completos. Tente selecionar outros itens.",
+    "manualPreviewFree": "Canvas 2D · 0 créditos IA",
+    "creditsBadge3": "3 créditos IA",
+    "completeTheLookCredits": "Completar o look (3 créditos IA)",
+    "insufficientCreditsComplete": "Você precisa de 3 créditos IA (1 por sugestão) para Completar o look. A prévia manual no canvas 2D é sempre gratuita.",
+    "saveManualLook": "Salvar look",
+    "outerwearTab": "Casacos"
   },
   "suitcase": {
     "destPlaceholder": "ex.: Roma, Tóquio, Nova York",
@@ -4227,7 +4233,7 @@
     "market_title": "Mercado de troca e venda",
     "market_p1": "Compartilhe, doe, alugue ou troque roupas com outros usuários na sua região!",
     "market_step1": "Crie uma listagem: abra a página de detalhes de um item, selecione Editar intenção e escolha Para venda, aluguel, troca ou doação.",
-    "market_step2": "Sandbox de teste: os compradores podem comparar sua listagem com suas próprias roupas em seus avatares antes de decidirem trocar ou comprar.",
+    "market_step2": "Combinar com meu guarda-roupa (Grátis): Abra qualquer anúncio e combine manualmente com suas roupas no canvas de looks 2D (0 créditos IA).",
     "closet_page_title": "Seu armário",
     "closet_page_p1": "Explore, organize e gerencie todas as suas roupas em uma visualização limpa:",
     "closet_view_title": "Explorar e filtrar",
@@ -4587,7 +4593,8 @@
     "group_styling_planning": "Estilo e planejamento",
     "group_shopping_community": "Compras e mercado",
     "group_experts_plans": "Profissionais e planos",
-    "group_guides_support": "Guias e suporte"
+    "group_guides_support": "Guias e suporte",
+    "market_step3": "Completar o look (IA): Gere 3 looks validados pelas regras de estilo com seu armário (3 créditos IA no plano Grátis — 1 por sugestão, nunca créditos de foto; ilimitado no Manager e Professional)."
   },
   "campaigns": {
     "status": {

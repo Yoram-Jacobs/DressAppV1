@@ -297,3 +297,107 @@ async def test_free_user_can_toggle_scheduler_settings_on_and_off():
         assert res2["scheduler_settings"]["enabled"] is False
         assert res2["scheduler_settings"]["respect_occupation"] is False
         assert res2["scheduler_settings"]["push_enabled"] is False
+
+
+@pytest.mark.anyio
+async def test_daily_proposal_deducts_onprem_ai_credit_not_reconstruction_credit():
+    """For a Free user, operation='daily_proposal' deducts 1 On-Premises AI credit and never touches credit_buckets."""
+    from app.services.credit_manager import deduct_user_credits
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    future_iso = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    original_buckets = [
+        {"amount": 5, "type": "free", "created_at": now_iso, "expires_at": future_iso, "description": "Reconstruction credits"}
+    ]
+    user_doc = {
+        "id": "u_free_onprem_check",
+        "email": "freeonprem@example.com",
+        "created_at": now_iso,
+        "subscription": {"is_active": False, "plan_type": "free", "tier": "free"},
+        "credit_buckets": list(original_buckets),
+        "ai_configuration": {
+            "onprem_cycle_start": datetime.now(timezone.utc).date().isoformat(),
+            "onprem_credits_used": 0,
+            "onprem_credits_balance": 10,
+        },
+    }
+    updates = []
+
+    async def fake_update_one(query, update_doc):
+        updates.append(update_doc)
+        for k, v in (update_doc.get("$set") or {}).items():
+            if k.startswith("ai_configuration."):
+                user_doc["ai_configuration"][k.split(".", 1)[1]] = v
+            else:
+                user_doc[k] = v
+
+    mock_db = MagicMock()
+    mock_db.users.find_one = AsyncMock(side_effect=lambda q, proj=None: user_doc)
+    mock_db.users.update_one = AsyncMock(side_effect=fake_update_one)
+    mock_db.billing_token_usage.insert_one = AsyncMock()
+    mock_db.ai_usage_logs.insert_one = AsyncMock()
+
+    ok = await deduct_user_credits(mock_db, user_doc, cost=1, operation="daily_proposal")
+    assert ok is True
+    assert user_doc["ai_configuration"]["onprem_credits_used"] == 1
+    assert user_doc["ai_configuration"]["onprem_credits_balance"] == 9
+    # Reconstruction credit_buckets MUST NEVER be touched
+    assert user_doc["credit_buckets"] == original_buckets
+    for u in updates:
+        assert "credit_buckets" not in (u.get("$set") or {})
+
+
+@pytest.mark.anyio
+async def test_daily_proposal_empty_selection_refunds_free_daily_quota():
+    """When assembled outfit has <2 items for a Free user, refund goes to free_daily_quota (never credit_buckets)."""
+    user = {
+        "id": "u_free_refund",
+        "email": "freerefund@example.com",
+        "subscription": {"is_active": False, "plan_type": "free", "tier": "free"},
+    }
+    target_date = "2026-11-12"
+
+    class AsyncIter:
+        def __init__(self, items):
+            self.items = items
+        def sort(self, *args, **kwargs):
+            return self
+        def allow_disk_use(self, *args, **kwargs):
+            return self
+        def skip(self, *args, **kwargs):
+            return self
+        def limit(self, *args, **kwargs):
+            return self
+        def __aiter__(self):
+            self._iter = iter(self.items)
+            return self
+        async def __anext__(self):
+            try:
+                return next(self._iter)
+            except StopIteration:
+                raise StopAsyncIteration
+
+    mock_db = MagicMock()
+    mock_db.daily_proposals.find_one = AsyncMock(return_value=None)
+    mock_db.daily_proposals.update_many = AsyncMock()
+    mock_db.daily_proposals.insert_one = AsyncMock()
+    mock_db.daily_proposals.find = MagicMock(return_value=AsyncIter([]))
+    mock_db.closet_items.find = MagicMock(
+        return_value=AsyncIter([
+            {"id": "c_top_1", "category": "top", "title": "White Tee", "color": "white"},
+            {"id": "c_bot_1", "category": "bottom", "title": "Blue Jeans", "color": "navy"},
+        ])
+    )
+
+    with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
+         patch("app.services.styling_context.get_db", return_value=mock_db), \
+         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.billing_service.refund_user_credits", new_callable=AsyncMock) as mock_refund, \
+         patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])), \
+         patch("app.api.v1.daily_proposals.generate_scheduled_proposals", new_callable=AsyncMock, return_value={"outfit_recommendations": []}), \
+         patch("app.services.outfit_assembler.assemble_deterministic_outfit", return_value={"hydrated_items": [{"id": "c_top_1"}], "evaluation": {}}):
+
+        with pytest.raises(HTTPException) as exc_info:
+            await _generate_and_save_daily_proposal(user, target_date, force=True)
+        assert exc_info.value.status_code == 400
+        mock_refund.assert_awaited_once_with(mock_db, "u_free_refund", 1, credit_type="free_daily_quota")

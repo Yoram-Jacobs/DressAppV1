@@ -32,3 +32,11 @@ Las publicaciones aprobadas aparecen en el feed público del Mercado con soporte
 
 - El envío físico, el seguimiento de paquetería y las entregas en persona se coordinan directamente entre comprador y vendedor.
 - Vender y alquilar requiere una suscripción activa al plan **Manager** o **Professional**.
+
+## Combinar con mi armario (Style Sandbox)
+
+Abre cualquier anuncio del mercado y pulsa **Combinar con mi armario**:
+
+- **Comprobación de talla y ajuste**: Compara automáticamente talla y género con tu perfil.
+- **Vista previa manual en lienzo 2D (0 créditos IA)**: Combina el artículo con tu ropa (capa base, abrigo, parte inferior y calzado). Las vistas previas y el guardado manual cuestan **0 créditos IA**.
+- **Completar el look (3 créditos IA en Gratis)**: Genera **3 conjuntos completos** aplicando las reglas de estilo (clima, formalidad, capas y armonía de color). Consume **3 créditos IA diarios** (1 por sugerencia, nunca créditos de foto); ilimitado en **Manager** y **Professional**.

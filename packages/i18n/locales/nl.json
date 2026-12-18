@@ -3939,7 +3939,13 @@
     "outfitSaved": "Outfit opgeslagen!",
     "outfitSavedSuccess": "Outfit succesvol opgeslagen in je kledingkast!",
     "adjustPieces": "Selectie aanpassen",
-    "noOutfitsFound": "Kon geen complete looks genereren. Probeer andere items te selecteren."
+    "noOutfitsFound": "Kon geen complete looks genereren. Probeer andere items te selecteren.",
+    "manualPreviewFree": "2D-outfitcanvas · 0 AI-credits",
+    "creditsBadge3": "3 AI-credits",
+    "completeTheLookCredits": "Maak de look compleet (3 AI-credits)",
+    "insufficientCreditsComplete": "Je hebt 3 AI-credits (1 per suggestie) nodig voor Maak de look compleet. Handmatige 2D-canvasvoorvertoning is altijd gratis.",
+    "saveManualLook": "Look opslaan",
+    "outerwearTab": "Bovenkleding"
   },
   "suitcase": {
     "destPlaceholder": "bijv. Rome, Tokio, New York",
@@ -4227,7 +4233,7 @@
     "market_title": "Ruil- en verkoopwinkel (Marktplaats)",
     "market_p1": "Deel, doneer, huur of ruil kleding met andere gebruikers bij jou in de buurt!",
     "market_step1": "Een aanbieding maken: open de detailpagina van een item, selecteer Intentie bewerken en kies Te koop, Te huur, Ruilen of Doneren.",
-    "market_step2": "Virtuele paskamer: Kopers kunnen je aanbieding uitproberen met hun eigen kleding op hun avatar voordat ze besluiten te ruilen of te kopen.",
+    "market_step2": "Stijl met mijn garderobe (Gratis): Open een aanbod en combineer het handmatig met je eigen kleding op het 2D-outfitcanvas (0 AI-credits).",
     "closet_page_title": "Jouw kledingkast",
     "closet_page_p1": "Bekijk, organiseer en beheer al je kleding in één overzichtelijk scherm:",
     "closet_view_title": "Bladeren & filteren",
@@ -4591,7 +4597,8 @@
     "group_styling_planning": "Stijl en planning",
     "group_shopping_community": "Winkelen en marktplaats",
     "group_experts_plans": "Professionals en abonnementen",
-    "group_guides_support": "Gidsen en hulp"
+    "group_guides_support": "Gidsen en hulp",
+    "market_step3": "Maak de look compleet (AI): Genereer 3 op stijlregels getoetste outfits met je kast (3 AI-credits bij Gratis — 1 per suggestie, nooit fotocredits; onbeperkt bij Manager en Professional)."
   },
   "campaigns": {
     "status": {

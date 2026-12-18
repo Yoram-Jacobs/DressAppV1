@@ -3932,7 +3932,13 @@
     "outfitSaved": "Outfit gespeichert!",
     "outfitSavedSuccess": "Outfit erfolgreich in deiner Garderobe gespeichert!",
     "adjustPieces": "Auswahl anpassen",
-    "noOutfitsFound": "Es konnten keine kompletten Looks generiert werden. Versuche andere Artikel auszuwählen."
+    "noOutfitsFound": "Es konnten keine kompletten Looks generiert werden. Versuche andere Artikel auszuwählen.",
+    "manualPreviewFree": "2D-Outfit-Canvas · 0 KI-Credits",
+    "creditsBadge3": "3 KI-Credits",
+    "completeTheLookCredits": "Look vervollständigen (3 KI-Credits)",
+    "insufficientCreditsComplete": "Du benötigst 3 KI-Credits (1 pro Vorschlag) für Look vervollständigen. Die manuelle 2D-Outfit-Canvas-Vorschau ist immer kostenlos.",
+    "saveManualLook": "Look speichern",
+    "outerwearTab": "Jacken"
   },
   "suitcase": {
     "destPlaceholder": "z. B. Rom, Tokio, New York",
@@ -4220,7 +4226,7 @@
     "market_title": "Tausch- & Verkaufs-Marktplatz",
     "market_p1": "Teilen, spenden, mieten oder tauschen Sie Kleidung mit anderen Benutzern in Ihrer Nähe!",
     "market_step1": "Einen Eintrag erstellen: Öffnen Sie die Detailseite eines Artikels, wählen Sie „Absicht bearbeiten“ und dann „Zu verkaufen“, „Mieten“, „Tausch“ oder „Spenden“ aus.",
-    "market_step2": "Anprobe-Sandbox: Käufer können Ihr Angebot anhand ihrer eigenen Kleidung auf ihrem Avatar testen, bevor sie sich für einen Tausch oder einen Kauf entscheiden.",
+    "market_step2": "Mit meiner Garderobe stylen (Kostenlos): Öffne ein Angebot und kombiniere es manuell mit deiner Kleidung im 2D-Outfit-Canvas (0 KI-Credits).",
     "closet_page_title": "Ihr Kleiderschrank",
     "closet_page_p1": "Durchsuchen, organisieren und verwalten Sie Ihre gesamte Kleidung in einer übersichtlichen Ansicht:",
     "closet_view_title": "Durchsuchen & Filtern",
@@ -4580,7 +4586,8 @@
     "group_styling_planning": "Stilberatung & Planung",
     "group_shopping_community": "Einkaufen & Marktplatz",
     "group_experts_plans": "Fachleute & Abos",
-    "group_guides_support": "Ratgeber & Hilfe"
+    "group_guides_support": "Ratgeber & Hilfe",
+    "market_step3": "Look vervollständigen (KI): Erstelle 3 regelgeprüfte Outfit-Ideen aus deinem Schrank (3 KI-Credits im Free-Tarif — 1 pro Vorschlag, keine Foto-Credits; unbegrenzt mit Manager & Professional)."
   },
   "campaigns": {
     "status": {

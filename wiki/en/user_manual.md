@@ -235,7 +235,9 @@ Engage in the peer-to-peer circular fashion marketplace.
   - *Swap*: Mark item open for trade.
   - *Donate*: Publish item for free.
 - **State Synchronization**: Listings propagate to the feed automatically. The client uses `useSyncExternalStore` and IndexedDB caching to load search parameters with zero-latency.
-- **Try-On Sandbox**: Renters/buyers can test-fit a listing against items in their private closet before checking out.
+- **Try-On Sandbox (Style with my Wardrobe)**: Renters/buyers can inspect fit/size compatibility and open the **Style Sandbox** on any listing:
+  - *Manual 2D Outfit Canvas Preview*: Pair the listing with your own closet items across Base Layer, Outerwear, Bottoms, and Shoes directly on the live 2D avatar canvas (**0 AI credits** on Free, Manager, and Professional plans).
+  - *Complete The Look (AI)*: Generates 3 complete head-to-toe looks grounded in DressApp's fashion rules RAG knowledge base (weather, formality, modesty, gender, layering, and color harmony) with locked listing/manual anchors (**3 daily AI credits** on Free — 1 per suggestion, never photo/reconstruction credits; unlimited on Manager and Professional).
 - **Transactional Checkout**:
   - *Purchasing/Renting*: Complete transaction via integrated PayPal buttons. Captured webhooks notify the seller, flip listing state to sold/rented, and log transactions in the ledger minus the 7% platform fee.
   - *Bartering (Swapping)*: Prospective swappers propose trades. Lister receives confirmation emails to accept or decline.

@@ -2198,9 +2198,11 @@ def repair_outfit_aesthetics(
     filter_tags: list[str] | None = None,
     is_tags_filter: bool = False,
     user_description: str | None = None,
+    locked_item_ids: set[str] | list[str] | None = None,
     max_passes: int = 4,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Iteratively repair aesthetic/contextual violations using eligible closet garments."""
+    locked_set = {str(x) for x in (locked_item_ids or []) if x}
     _item_has_any_tag = None
     violates_description_pairing = None
     if (is_tags_filter and filter_tags) or user_description:
@@ -2218,7 +2220,8 @@ def repair_outfit_aesthetics(
     current: list[dict[str, Any]] = []
     for it in outfit_items:
         cid = str(it.get("closet_item_id") or it.get("id") or "")
-        if eligible_ids and cid and cid not in eligible_ids:
+        is_locked = bool(it.get("is_listing")) or (bool(cid) and cid in locked_set)
+        if not is_locked and eligible_ids and cid and cid not in eligible_ids:
             role = _norm_role(it)
             rep = next((c for c in eligible_closet if _norm_role(c) == role), None)
             if rep:
@@ -2261,6 +2264,47 @@ def repair_outfit_aesthetics(
 
             affected_ids = {str(aid) for aid in (iss.get("affected_item_ids") or []) if aid}
             for role in target_roles:
+                # Handle additive missing_base_layer even when no 'top' slot exists yet (e.g. locked outerwear blazer)
+                if iss.get("code") == "missing_base_layer" and role == "top":
+                    has_base = any(is_true_base_top(x) for x in current)
+                    if not has_base:
+                        base_cands = [
+                            c for c in eligible_closet
+                            if str(c.get("id") or "") and str(c.get("id") or "") not in current_ids and is_true_base_top(c)
+                        ]
+                        if base_cands:
+                            for bc in base_cands[:12]:
+                                bc_id = str(bc.get("id") or "")
+                                added = list(current) + [{**bc, "role": "top", "closet_item_id": bc_id}]
+                                if user_description and violates_description_pairing(added, user_description):
+                                    continue
+                                trial_eval = evaluate_outfit_aesthetics(
+                                    added,
+                                    user_profile=user_profile,
+                                    weather=weather,
+                                    location=location,
+                                    occasion=occasion,
+                                    calendar_events=calendar_events,
+                                    closet_items=eligible_closet,
+                                )
+                                cand_wears = max(0, int(bc.get("wear_count") or 0))
+                                rank_key = (
+                                    1 if trial_eval["is_aesthetic_pass"] else 0,
+                                    trial_eval["harmony_score"],
+                                    -cand_wears,
+                                    -(len(trial_eval["issues"])),
+                                )
+                                if (
+                                    trial_eval["is_aesthetic_pass"]
+                                    or trial_eval["harmony_score"] > evaluation["harmony_score"]
+                                    or len(trial_eval["issues"]) < len(evaluation["issues"])
+                                ) and rank_key > best_rank_key:
+                                    best_rank_key = rank_key
+                                    best_trial = added
+                                    best_eval = trial_eval
+                        if best_trial is not None:
+                            continue
+
                 target_idx = next(
                     (
                         idx for idx, x in enumerate(current)
@@ -2272,6 +2316,12 @@ def repair_outfit_aesthetics(
                 if target_idx is None:
                     target_idx = next((idx for idx, x in enumerate(current) if _norm_role(x) == role), None)
                 if target_idx is None:
+                    continue
+                target_item = current[target_idx]
+                target_cid = str(target_item.get("closet_item_id") or target_item.get("id") or "")
+                is_target_locked = bool(target_item.get("is_listing")) or (bool(target_cid) and target_cid in locked_set)
+                # Never replace a locked/listing garment in-place.
+                if is_target_locked:
                     continue
 
                 for cand in eligible_closet:
@@ -2355,8 +2405,13 @@ def repair_outfit_aesthetics(
                     and not needs_layering
                     and iss["code"] in ("tight_over_loose_layering", "weather_thermal_mismatch", "near_miss_separates")
                 ):
-                    dropped = [x for x in current if _norm_role(x) != "outerwear"]
-                    if len(dropped) >= 2:
+                    dropped = [
+                        x for x in current
+                        if _norm_role(x) != "outerwear"
+                        or bool(x.get("is_listing"))
+                        or (str(x.get("closet_item_id") or x.get("id") or "") in locked_set)
+                    ]
+                    if len(dropped) < len(current) and len(dropped) >= 2:
                         drop_eval = evaluate_outfit_aesthetics(
                             dropped,
                             user_profile=user_profile,
@@ -2378,6 +2433,15 @@ def repair_outfit_aesthetics(
         if not improved:
             break
 
+    evaluation = evaluate_outfit_aesthetics(
+        current,
+        user_profile=user_profile,
+        weather=weather,
+        location=location,
+        occasion=occasion,
+        calendar_events=calendar_events,
+        closet_items=eligible_closet,
+    )
     if not evaluation["is_aesthetic_pass"] and evaluation["issues"]:
         evaluation["wardrobe_gap_note"] = _build_wardrobe_gap_note(evaluation["issues"])
 

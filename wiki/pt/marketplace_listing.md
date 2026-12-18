@@ -32,3 +32,11 @@ Os anúncios publicados aparecem no feed público do Mercado com suporte a prova
 
 - O envio físico, o código de rastreamento e a entrega presencial são combinados diretamente entre comprador e vendedor.
 - Vender e alugar exigem uma assinatura ativa do plano **Manager** ou **Professional**.
+
+## Combinar com meu guarda-roupa (Style Sandbox)
+
+Abra qualquer anúncio e toque em **Combinar com meu guarda-roupa**:
+
+- **Verificação de tamanho e caimento**: Compara automaticamente tamanho e gênero com o seu perfil.
+- **Prévia manual no canvas 2D (0 créditos IA)**: Combine a peça com suas roupas (camada base, casacos, calças, calçados). Prévia e salvamento manual custam **0 créditos IA**.
+- **Completar o look (3 créditos IA no Grátis)**: Gera **3 looks completos** aplicando as regras de estilo (clima, formalidade, camadas, harmonia de cores). Consome **3 créditos IA diários** (1 por sugestão, nunca créditos de foto); ilimitado no **Manager** e **Professional**.

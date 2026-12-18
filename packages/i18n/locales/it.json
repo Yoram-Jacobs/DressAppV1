@@ -3939,7 +3939,13 @@
     "outfitSaved": "Outfit salvato!",
     "outfitSavedSuccess": "Outfit salvato con successo nel tuo guardaroba!",
     "adjustPieces": "Modifica selezione",
-    "noOutfitsFound": "Impossibile generare look completi. Prova a selezionare altri capi."
+    "noOutfitsFound": "Impossibile generare look completi. Prova a selezionare altri capi.",
+    "manualPreviewFree": "Canvas 2D · 0 crediti IA",
+    "creditsBadge3": "3 crediti IA",
+    "completeTheLookCredits": "Completa il look (3 crediti IA)",
+    "insufficientCreditsComplete": "Servono 3 crediti IA (1 per suggerimento) per Completa il look. L'anteprima manuale sul canvas 2D è sempre gratuita.",
+    "saveManualLook": "Salva look",
+    "outerwearTab": "Capospalla"
   },
   "suitcase": {
     "destPlaceholder": "es. Roma, Tokyo, New York",
@@ -4227,7 +4233,7 @@
     "market_title": "Il negozio di scambio e vendita (mercato)",
     "market_p1": "Condividi, dona, noleggia o scambia vestiti con altri utenti nella tua zona!",
     "market_step1": "Crea un'inserzione: apri la pagina dei dettagli di un articolo, seleziona Modifica intento e scegli In vendita, Affitta, Scambia o Dona.",
-    "market_step2": "Spazio di prova virtuale: gli acquirenti possono testare la tua inserzione con i propri vestiti sul proprio avatar prima di decidere di scambiarlo o acquistarlo.",
+    "market_step2": "Abbina al mio armadio (Gratis): Apri qualsiasi annuncio e abbinalo manualmente ai tuoi capi nel canvas outfit 2D (0 crediti IA).",
     "closet_page_title": "Il tuo guardaroba",
     "closet_page_p1": "Sfoglia, organizza e gestisci tutti i tuoi vestiti in un'unica vista ordinata:",
     "closet_view_title": "Sfoglia e filtra",
@@ -4587,7 +4593,8 @@
     "group_styling_planning": "Stile e pianificazione",
     "group_shopping_community": "Acquisti e mercato",
     "group_experts_plans": "Professionisti e piani",
-    "group_guides_support": "Guide e supporto"
+    "group_guides_support": "Guide e supporto",
+    "market_step3": "Completa il look (IA): Genera 3 outfit verificati secondo le regole di stile con il tuo armadio (3 crediti IA nel piano Gratis — 1 per suggerimento, mai crediti foto; illimitato su Manager e Professional)."
   },
   "campaigns": {
     "status": {

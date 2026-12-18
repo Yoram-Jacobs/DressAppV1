@@ -3939,7 +3939,13 @@
     "outfitSaved": "アウトフィットを保存しました！",
     "outfitSavedSuccess": "アウトフィットがクローゼットに保存されました！",
     "adjustPieces": "選択を調整",
-    "noOutfitsFound": "完成ルックを生成できませんでした。他のアイテムを選択してみてください。"
+    "noOutfitsFound": "完成ルックを生成できませんでした。他のアイテムを選択してみてください。",
+    "manualPreviewFree": "2Dコーデキャンバス · 0 AIクレジット",
+    "creditsBadge3": "3 AIクレジット",
+    "completeTheLookCredits": "コーデを完成させる (3 AIクレジット)",
+    "insufficientCreditsComplete": "「コーデを完成させる」には3 AIクレジット（1提案につき1クレジット）が必要です。手動の2Dキャンバスプレビューは常に無料です。",
+    "saveManualLook": "コーデを保存",
+    "outerwearTab": "アウター"
   },
   "suitcase": {
     "destPlaceholder": "例：ローマ、東京、ニューヨーク",
@@ -4227,7 +4233,7 @@
     "market_title": "交換＆販売ショップ (マーケットプレイス)",
     "market_p1": "お住まいの地域の他のユーザーと衣服を共有、寄付、レンタル、交換しましょう。",
     "market_step1": "出品の作成: 商品の詳細ページを開き、[目的の編集] を選択して、[販売]、[レンタル]、[交換]、または [寄付] を選択します。",
-    "market_step2": "試着サンドボックス: 購入者は、交換または購入を決定する前に、アバター上で出品商品を自分の服に合わせてテストできます。",
+    "market_step2": "手持ちの服と合わせる（無料）: 出品を開き、2Dコーデキャンバスで自分の服と手動で組み合わせられます（0 AIクレジット）。",
     "closet_page_title": "マイクローゼット",
     "closet_page_p1": "すべての服をひとつの画面でわかりやすく閲覧・整理・管理できます：",
     "closet_view_title": "閲覧とフィルター",
@@ -4587,7 +4593,8 @@
     "group_styling_planning": "スタイリングと計画",
     "group_shopping_community": "買い物とマーケット",
     "group_experts_plans": "専門家とプラン",
-    "group_guides_support": "ガイドとサポート"
+    "group_guides_support": "ガイドとサポート",
+    "market_step3": "コーデを完成させる（AI）: スタイリングルールに沿った3つのコーデを提案します（無料プランは3 AIクレジット／1提案につき1、写真クレジットは消費しません。Manager・Professionalは無制限）。"
   },
   "campaigns": {
     "status": {

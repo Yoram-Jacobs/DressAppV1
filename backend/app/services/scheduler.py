@@ -745,6 +745,12 @@ async def check_scheduler_triggers() -> None:
 
                     if not proposals:
                         logger.info("No proposals generated for user %s, skipping", user_id)
+                        if user_tier == "free":
+                            try:
+                                from app.services.billing_service import refund_user_credits
+                                await refund_user_credits(db, user_id, 1, credit_type="free_daily_quota")
+                            except Exception as ref_exc:
+                                logger.warning("Failed to refund daily_proposal credit for free user %s: %s", user_id, ref_exc)
                         continue
 
                     # Build localized notification title and body for single curated outfit (always for tomorrow)

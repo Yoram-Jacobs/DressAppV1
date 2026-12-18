@@ -3932,7 +3932,13 @@
     "outfitSaved": "Tenue enregistrée !",
     "outfitSavedSuccess": "Tenue enregistrée avec succès dans votre garde-robe !",
     "adjustPieces": "Modifier la sélection",
-    "noOutfitsFound": "Impossible de générer des looks complets. Essayez de sélectionner d'autres pièces."
+    "noOutfitsFound": "Impossible de générer des looks complets. Essayez de sélectionner d'autres pièces.",
+    "manualPreviewFree": "Canevas 2D · 0 crédit IA",
+    "creditsBadge3": "3 crédits IA",
+    "completeTheLookCredits": "Compléter la tenue (3 crédits IA)",
+    "insufficientCreditsComplete": "Il vous faut 3 crédits IA (1 par suggestion) pour Compléter la tenue. L'aperçu manuel sur le canevas 2D est toujours gratuit.",
+    "saveManualLook": "Enregistrer",
+    "outerwearTab": "Veste"
   },
   "suitcase": {
     "destPlaceholder": "ex. Rome, Tokyo, New York",
@@ -4220,7 +4226,7 @@
     "market_title": "La boutique d'échange et de vente (place de marché)",
     "market_p1": "Partagez, donnez, louez ou échangez des vêtements avec d'autres utilisateurs de votre région !",
     "market_step1": "Créer une annonce : ouvrez la page de détails d'un article, sélectionnez Modifier l'intention, puis choisissez À vendre, Louer, Échanger ou Faire un don.",
-    "market_step2": "Essayage virtuel : les acheteurs peuvent tester votre article avec leurs propres vêtements sur leur avatar avant de décider d'échanger ou d'acheter.",
+    "market_step2": "Associer à ma garde-robe (Gratuit) : Ouvrez une annonce et associez-la manuellement à vos vêtements sur le canevas 2D (0 crédit IA).",
     "closet_page_title": "Votre garde-robe",
     "closet_page_p1": "Parcourez, organisez et gérez tous vos vêtements dans une vue claire :",
     "closet_view_title": "Parcourir et filtrer",
@@ -4580,7 +4586,8 @@
     "group_styling_planning": "Style et planification",
     "group_shopping_community": "Achats et marché",
     "group_experts_plans": "Professionnels et offres",
-    "group_guides_support": "Guides et aide"
+    "group_guides_support": "Guides et aide",
+    "market_step3": "Compléter la tenue (IA) : Générez 3 tenues vérifiées selon les règles de style (3 crédits IA en Gratuit — 1 par suggestion, jamais de crédits photo ; illimité en Manager et Professional)."
   },
   "campaigns": {
     "status": {

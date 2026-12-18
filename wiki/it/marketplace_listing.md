@@ -32,3 +32,11 @@ Gli annunci pubblicati compaiono nel feed pubblico del Mercato con il supporto p
 
 - La spedizione fisica, il tracciamento del corriere e gli scambi di persona vengono concordati direttamente tra acquirente e venditore.
 - La vendita e il noleggio richiedono un abbonamento attivo **Manager** o **Professional**.
+
+## Abbina al mio armadio (Style Sandbox)
+
+Apri qualsiasi annuncio e tocca **Abbina al mio armadio**:
+
+- **Verifica taglia e vestibilità**: Confronta automaticamente taglia e genere con il tuo profilo.
+- **Anteprima manuale su canvas 2D (0 crediti IA)**: Abbina l'articolo ai tuoi capi (base, capospalla, pantaloni, scarpe). Anteprima e salvataggio manuale costano **0 crediti IA**.
+- **Completa il look (3 crediti IA su Gratis)**: Genera **3 outfit completi** applicando le regole di stile (meteo, formalità, stratificazione, armonia colori). Consuma **3 crediti IA giornalieri** (1 per suggerimento, mai crediti foto); illimitato su **Manager** e **Professional**.

@@ -12,6 +12,7 @@ Every DressApp account works out of the box with no external API keys required. 
    - Store up to **100 closet items** for free, and expand up to **150 items** by sharing your invite link with friends (+10 free slots for every friend who signs up).
    - Includes **10 daily credits** (accumulating up to **300 credits over 30 days**) for single-item scans, worn-outfit scans, Stylist chats, and Suitcase packing.
    - Includes daily outfit suggestions (1 credit per suggestion from your daily or purchased credit balance).
+   - Includes **Style Sandbox (Style with my Wardrobe)**: manual mix-and-match previews in the **2D Outfit Canvas** cost **0 AI credits**; **Complete The Look** generates 3 rule-checked outfit suggestions and uses **3 daily AI credits** (1 per suggestion — never photo/reconstruction credits).
    - Includes **5 one-time bonus photo credits** at signup to try **Edit photo** touch-ups and reshoots.
    - Single-item and full-outfit photos work right away. **Multi-item closet photos** (hangers, shoe racks, or piles) become available on the Free plan whenever you hold **15 or more photo credits**, so a batch of up to 15 items does not run out of credits midway.
 

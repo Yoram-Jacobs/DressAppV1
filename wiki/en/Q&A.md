@@ -59,7 +59,8 @@ By Day 5, you have **50 core items** in your digital closet and plenty of outfit
 - Full-outfit photo scan (for example, 5 garments detected in one photo): **5 credits** (1 per garment)
 - Stylist chat message: **1 credit**
 - Suitcase packing: **1 credit per garment** added to your trip list
-- Browsing your closet, filtering, editing details, using Outfit Planner, and swapping pieces in a **Daily Look** with **Edit Pieces**: **0 credits (always free)**
+- **Style Sandbox — Complete The Look**: **3 daily AI credits** (1 credit per AI-styled outfit suggestion; never uses photo credits)
+- Browsing your closet, filtering, editing details, using Outfit Planner, **Style Sandbox manual 2D Outfit Canvas previews**, and swapping pieces in a **Daily Look** with **Edit Pieces**: **0 credits (always free)**
 
 ### Q: How can I get more closet space and extra credits for free?
 **A:** Share your personal invite link in **Profile** > **Invite Friends**. Every friend who signs up through your link gives you **+10 permanent free closet slots** (expanding your Free closet up to **150 items**) plus bonus credits.
@@ -129,7 +130,7 @@ For example: *"Build a smart-casual outfit for a rainy autumn dinner using my be
 **A:** When browsing online stores, the **Shopping Assistant** compares the store's size chart with your saved **Body Measurements** to suggest your best size and show how the item pairs with clothes already in your closet.
 
 ### Q: Can I sell, swap, or donate clothes I no longer wear?
-**A:** Yes. In the **Marketplace**, Free accounts can list items for **Swap** or **Donate**, while **Manager** and **Professional** accounts can list items for **Sale**, **Rent**, **Swap**, or **Donate**. Shoppers can also preview how a Marketplace item looks on their avatar alongside their own clothes before buying or swapping.
+**A:** Yes. In the **Marketplace**, Free accounts can list items for **Swap** or **Donate**, while **Manager** and **Professional** accounts can list items for **Sale**, **Rent**, **Swap**, or **Donate**. Shoppers can also open **Style with my Wardrobe** (**Style Sandbox**) on any listing to manually mix and match it in the **2D Outfit Canvas** (**0 AI credits**), or tap **Complete The Look** to generate 3 rule-checked outfit ideas (**3 daily AI credits** on Free — 1 per suggestion, never photo credits; unlimited on Manager & Professional).
 
 ## 6. Privacy, Security & Getting Help
 

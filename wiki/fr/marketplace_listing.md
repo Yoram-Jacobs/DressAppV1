@@ -32,3 +32,11 @@ Les annonces publiées apparaissent dans le fil public du Marché avec prise en 
 
 - L'expédition physique, le suivi du transporteur et les remises en main propre sont organisés directement entre l'acheteur et le vendeur.
 - La vente et la location nécessitent un abonnement actif **Manager** ou **Professional**.
+
+## Associer à ma garde-robe (Style Sandbox)
+
+Ouvrez une annonce du marché et appuyez sur **Associer à ma garde-robe** :
+
+- **Vérification de la taille et de la coupe** : Compare automatiquement la taille et le genre avec votre profil.
+- **Aperçu manuel sur canevas 2D (0 crédit IA)** : Associez l'article à vos vêtements (base, veste, bas, chaussures). Les aperçus et l'enregistrement manuels coûtent **0 crédit IA**.
+- **Compléter la tenue (3 crédits IA en Gratuit)** : Génère **3 tenues complètes** selon les règles de style (météo, formalité, superpositions, harmonie des couleurs). Consomme **3 crédits IA quotidiens** (1 par suggestion, jamais de crédits photo) ; illimité en **Manager** et **Professional**.

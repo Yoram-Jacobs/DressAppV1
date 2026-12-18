@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useClosetStore } from '@/lib/useClosetStore';
 import { useAuth } from '@/lib/auth';
+import { useTierLimits } from '@/hooks/useTierLimits';
 import { api, outfits as outfitsApi } from '@/lib/api';
 import { prewarmOutfits } from '@/lib/useOutfitStore';
 import { bestImageUrl } from '@/lib/itemImage';
@@ -26,9 +27,11 @@ import {
   Palette,
   Layers,
   AlertTriangle,
+  X,
 } from 'lucide-react';
 import AvatarViewer from '@/components/AvatarViewer';
 import { HarmonyBadge } from '@/components/stylist/HarmonyBadge';
+import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -81,21 +84,34 @@ const normCat = (cat) => {
 
 export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, refresh: refreshUser } = useAuth();
+  const { isFree } = useTierLimits();
   const store = useClosetStore();
   const items = store.items || [];
 
   const fitCheck = useMemo(() => checkListingFit(listingItem, user, t), [listingItem, user, t]);
 
-  // Categorize local wardrobe items
-  const localTops = items.filter(
-    (it) => it.category === 'Top' || it.category === 'Outerwear' || it.category === 'Full Body',
+  // Categorize local wardrobe items (4 distinct slots so Outerwear listings can layer over Base Layer Tops)
+  const localTops = useMemo(
+    () => items.filter((it) => ['top', 'dress'].includes(normCat(it.category))),
+    [items],
   );
-  const localBottoms = items.filter((it) => it.category === 'Bottom');
-  const localShoes = items.filter((it) => it.category === 'Footwear');
+  const localOuterwear = useMemo(
+    () => items.filter((it) => normCat(it.category) === 'outerwear'),
+    [items],
+  );
+  const localBottoms = useMemo(
+    () => items.filter((it) => normCat(it.category) === 'bottom'),
+    [items],
+  );
+  const localShoes = useMemo(
+    () => items.filter((it) => normCat(it.category) === 'shoes'),
+    [items],
+  );
 
-  // Selected sandbox styling combination (manual picks)
+  // Selected sandbox styling combination (manual picks — 0 AI credits)
   const [selectedTop, setSelectedTop] = useState(null);
+  const [selectedOuterwear, setSelectedOuterwear] = useState(null);
   const [selectedBottom, setSelectedBottom] = useState(null);
   const [selectedShoe, setSelectedShoe] = useState(null);
 
@@ -117,20 +133,146 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
       setOutfits([]);
       setActiveLookIndex(0);
       setSelectedTop(null);
+      setSelectedOuterwear(null);
       setSelectedBottom(null);
       setSelectedShoe(null);
       setSavedLooks(new Set());
     }
   }, [isOpen, listingItem?.id]);
 
-  // Auto-fill listing item if category matches
-  const listingCategory = listingItem?.category;
-  const isListingTop =
-    listingCategory === 'Top' ||
-    listingCategory === 'Outerwear' ||
-    listingCategory === 'Full Body';
-  const isListingBottom = listingCategory === 'Bottom';
-  const isListingShoe = listingCategory === 'Footwear';
+  // Auto-fill listing item in its exact slot (so Outerwear blazers still allow picking a Base Layer Top)
+  const listingNormCat = normCat(listingItem?.category);
+  const isListingBaseTop = listingNormCat === 'top' || listingNormCat === 'dress';
+  const isListingOuterwear = listingNormCat === 'outerwear';
+  const isListingBottom = listingNormCat === 'bottom';
+  const isListingShoe = listingNormCat === 'shoes';
+  const defaultSandboxTab = !isListingBaseTop
+    ? 'tops'
+    : !isListingBottom
+      ? 'bottoms'
+      : !isListingShoe
+        ? 'shoes'
+        : 'outerwear';
+
+  // Live 2D Outfit Canvas map for manual picks (client-side only, 0 AI credits)
+  const manualPiecesMap = useMemo(() => {
+    const map = {};
+    if (selectedTop) {
+      const slot = normCat(selectedTop.category) === 'dress' ? 'dress' : 'top';
+      map[slot] = {
+        id: selectedTop.id,
+        url: bestImageUrl(selectedTop),
+        title: selectedTop.title || selectedTop.name,
+        category: selectedTop.category,
+        role: slot,
+      };
+    }
+    if (selectedOuterwear) {
+      map.outerwear = {
+        id: selectedOuterwear.id,
+        url: bestImageUrl(selectedOuterwear),
+        title: selectedOuterwear.title || selectedOuterwear.name,
+        category: selectedOuterwear.category,
+        role: 'outerwear',
+      };
+    }
+    if (selectedBottom) {
+      map.bottom = {
+        id: selectedBottom.id,
+        url: bestImageUrl(selectedBottom),
+        title: selectedBottom.title || selectedBottom.name,
+        category: selectedBottom.category,
+        role: 'bottom',
+      };
+    }
+    if (selectedShoe) {
+      map.shoes = {
+        id: selectedShoe.id,
+        url: bestImageUrl(selectedShoe),
+        title: selectedShoe.title || selectedShoe.name,
+        category: selectedShoe.category,
+        role: 'shoes',
+      };
+    }
+    if (listingItem) {
+      const slot = listingNormCat;
+      map[slot] = {
+        id: listingItem.id,
+        url: bestImageUrl(listingItem),
+        title: listingItem.title || listingItem.name,
+        category: listingItem.category,
+        is_listing: true,
+        role: slot,
+      };
+    }
+    return map;
+  }, [listingItem, listingNormCat, selectedTop, selectedOuterwear, selectedBottom, selectedShoe]);
+
+  const manualSelectedPieces = useMemo(() => {
+    const arr = [];
+    if (listingItem) arr.push({ item: listingItem, isListing: true, label: listingItem.title || listingItem.name || 'Listing', onRemove: null });
+    if (selectedTop) arr.push({ item: selectedTop, isListing: false, label: selectedTop.title || selectedTop.name || 'Top', onRemove: () => setSelectedTop(null) });
+    if (selectedOuterwear) arr.push({ item: selectedOuterwear, isListing: false, label: selectedOuterwear.title || selectedOuterwear.name || 'Outerwear', onRemove: () => setSelectedOuterwear(null) });
+    if (selectedBottom) arr.push({ item: selectedBottom, isListing: false, label: selectedBottom.title || selectedBottom.name || 'Bottom', onRemove: () => setSelectedBottom(null) });
+    if (selectedShoe) arr.push({ item: selectedShoe, isListing: false, label: selectedShoe.title || selectedShoe.name || 'Shoes', onRemove: () => setSelectedShoe(null) });
+    return arr;
+  }, [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe]);
+
+  const manualColors = useMemo(() => {
+    const res = [];
+    manualSelectedPieces.forEach(({ item }) => {
+      const firstCol = Array.isArray(item?.colors) ? item.colors[0] : null;
+      const colName = item?.color || (typeof firstCol === 'string' ? firstCol : firstCol?.name);
+      if (colName && !res.some((r) => r.name.toLowerCase() === String(colName).toLowerCase())) {
+        res.push({ name: String(colName) });
+      }
+    });
+    return res;
+  }, [manualSelectedPieces]);
+
+  const hasManualClosetPicks = Boolean(selectedTop || selectedOuterwear || selectedBottom || selectedShoe);
+
+  const handleSaveManualLook = async () => {
+    if (!hasManualClosetPicks) return;
+    setIsSaving(true);
+    try {
+      const garmentsToSave = manualSelectedPieces.map(({ item, isListing }) => ({
+        closet_item_id: isListing ? null : item.id,
+        role: normCat(item.category),
+        title: item.title || item.name || 'Garment',
+        image_url: bestImageUrl(item) || null,
+      }));
+      const saveFn = api.saveOutfit || outfitsApi?.saveOutfit;
+      if (!saveFn) throw new Error('Save outfit API unavailable');
+      await saveFn({
+        name: `Look: ${listingItem?.title || 'Market Style'}`,
+        description: t('sandbox.manualPreviewFree', {
+          defaultValue: '2D Outfit Canvas preview · 0 AI credits',
+        }),
+        source_workflow: 'outfit_canvas',
+        garments: garmentsToSave,
+        usage: {
+          date: new Date().toISOString().split('T')[0],
+          time: '12:00',
+          event_name: listingItem?.title || 'Style Sandbox Look',
+        },
+      });
+      prewarmOutfits({ force: true }).catch(() => {});
+      toast.success(
+        t('sandbox.outfitSavedSuccess', {
+          defaultValue: 'Outfit saved to your closet!',
+        }),
+      );
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.detail ||
+          err?.message ||
+          t('common.error', { defaultValue: 'Failed to save outfit.' }),
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   // Helper to render local item items
   const renderItemSelectorGrid = (list, selected, setSelected) => {
@@ -174,13 +316,16 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
     );
   };
 
-  // Trigger Complete The Look pipeline
+  // Trigger Complete The Look pipeline (3 AI credits on Free plan — 1 per suggestion)
   const handleCompleteTheLook = async () => {
     setLoading(true);
     try {
-      const selectedIds = [selectedTop?.id, selectedBottom?.id, selectedShoe?.id].filter(
-        Boolean,
-      );
+      const selectedIds = [
+        selectedTop?.id,
+        selectedOuterwear?.id,
+        selectedBottom?.id,
+        selectedShoe?.id,
+      ].filter(Boolean);
       const data = await api.completeOutfit({
         listingId: listingItem?.id,
         itemIds: selectedIds,
@@ -193,6 +338,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
         setOutfits(recs.slice(0, 3));
         setActiveLookIndex(0);
         setViewMode('results');
+        refreshUser?.().catch?.(() => {});
       } else {
         toast.info(
           t('sandbox.noOutfitsFound', {
@@ -201,11 +347,25 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
         );
       }
     } catch (err) {
-      toast.error(
-        err?.response?.data?.detail ||
-          err?.message ||
-          t('common.error', { defaultValue: 'Failed to style outfit.' }),
-      );
+      const status = err?.response?.status ?? err?.status;
+      const detail = err?.response?.data?.detail;
+      const isInsufficient =
+        status === 402 ||
+        (detail && typeof detail === 'object' && detail.code === 'insufficient_credits');
+      if (isInsufficient) {
+        toast.error(
+          t('sandbox.insufficientCreditsComplete', {
+            defaultValue:
+              'You need 3 AI credits (1 per suggestion) to run Complete The Look. Manual 2D Outfit Canvas preview is always free.',
+          }),
+        );
+      } else {
+        toast.error(
+          (typeof detail === 'string' ? detail : detail?.message) ||
+            err?.message ||
+            t('common.error', { defaultValue: 'Failed to style outfit.' }),
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -382,7 +542,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
       <DialogContent
         className={cn(
           'rounded-[20px] bg-white border border-border overflow-y-auto max-h-[90vh] transition-all duration-200',
-          viewMode === 'results' ? '!max-w-2xl lg:!max-w-3xl' : '!max-w-xl',
+          '!max-w-2xl lg:!max-w-3xl',
         )}
       >
         {viewMode === 'sandbox' ? (
@@ -418,35 +578,101 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
               </div>
             )}
 
-            <div className="mt-4">
-              {/* Closet Selection Panel */}
-              <div className="flex flex-col justify-between">
-                <Tabs defaultValue={isListingTop ? 'bottoms' : 'tops'} className="w-full flex-1">
-                  <TabsList className="grid grid-cols-3 w-full bg-accent-beige p-0.5 h-10 rounded-[12px] mb-3 text-dark-brand">
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+              {/* Left Column: Live 2D Outfit Canvas Preview (0 AI credits) */}
+              <div className="md:col-span-5 space-y-2.5">
+                <div className="relative w-full aspect-[4/5] bg-[#eae6df] rounded-2xl overflow-hidden border border-border shadow-inner flex items-center justify-center">
+                  <AvatarViewer
+                    shapeParams={user?.avatar_shape_params || {}}
+                    sex={user?.sex || 'female'}
+                    outfitItems={manualPiecesMap}
+                  />
+                  {isFree && (
+                    <Badge
+                      variant="outline"
+                      className="absolute top-2.5 start-2.5 bg-white/95 text-emerald-700 border-emerald-300 shadow-sm text-[10px] font-bold"
+                      data-testid="sandbox-manual-free-badge"
+                    >
+                      {t('sandbox.manualPreviewFree', {
+                        defaultValue: '2D Outfit Canvas · 0 AI credits',
+                      })}
+                    </Badge>
+                  )}
+                </div>
+
+                {/* Selected Pieces Chips */}
+                <div className="flex flex-wrap gap-1.5">
+                  {manualSelectedPieces.map((entry, idx) => (
+                    <div
+                      key={`${entry.item?.id || idx}-${entry.isListing ? 'l' : 'c'}`}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold max-w-full',
+                        entry.isListing
+                          ? 'border-primary-brand bg-primary-shadow text-primary-brand'
+                          : 'border-border bg-white text-dark-brand',
+                      )}
+                    >
+                      {entry.isListing && (
+                        <span className="uppercase text-[9px] font-extrabold">
+                          {t('sandbox.listing', { defaultValue: 'Buy' })} ·
+                        </span>
+                      )}
+                      <span className="truncate max-w-[110px]">{entry.label}</span>
+                      {entry.onRemove && (
+                        <button
+                          type="button"
+                          onClick={entry.onRemove}
+                          className="ms-0.5 hover:text-destructive"
+                          aria-label={t('common.remove', { defaultValue: 'Remove' })}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {manualColors.length > 0 && <HarmonyBadge colors={manualColors} />}
+              </div>
+
+              {/* Right Column: Closet Selection Panel (4 slots) */}
+              <div className="md:col-span-7 flex flex-col justify-between h-full">
+                <Tabs key={defaultSandboxTab} defaultValue={defaultSandboxTab} className="w-full flex-1">
+                  <TabsList className="grid grid-cols-4 w-full bg-accent-beige p-0.5 h-10 rounded-[12px] mb-3 text-dark-brand">
                     <TabsTrigger
                       value="tops"
-                      disabled={isListingTop}
-                      className="text-[10px] font-semibold"
+                      disabled={isListingBaseTop}
+                      className="text-[10px] font-semibold px-1"
                     >
                       {t('taxonomy.role.top', { defaultValue: 'Base Layer' })}
                     </TabsTrigger>
                     <TabsTrigger
+                      value="outerwear"
+                      disabled={isListingOuterwear}
+                      className="text-[10px] font-semibold px-1"
+                    >
+                      {t('sandbox.outerwearTab', { defaultValue: 'Outerwear' })}
+                    </TabsTrigger>
+                    <TabsTrigger
                       value="bottoms"
                       disabled={isListingBottom}
-                      className="text-[10px] font-semibold"
+                      className="text-[10px] font-semibold px-1"
                     >
                       {t('taxonomy.role.bottom', { defaultValue: 'Bottoms' })}
                     </TabsTrigger>
                     <TabsTrigger
                       value="shoes"
                       disabled={isListingShoe}
-                      className="text-[10px] font-semibold"
+                      className="text-[10px] font-semibold px-1"
                     >
                       {t('taxonomy.role.shoes', { defaultValue: 'Shoes' })}
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent value="tops" className="focus-visible:outline-none">
                     {renderItemSelectorGrid(localTops, selectedTop, setSelectedTop)}
+                  </TabsContent>
+                  <TabsContent value="outerwear" className="focus-visible:outline-none">
+                    {renderItemSelectorGrid(localOuterwear, selectedOuterwear, setSelectedOuterwear)}
                   </TabsContent>
                   <TabsContent value="bottoms" className="focus-visible:outline-none">
                     {renderItemSelectorGrid(localBottoms, selectedBottom, setSelectedBottom)}
@@ -455,127 +681,52 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                     {renderItemSelectorGrid(localShoes, selectedShoe, setSelectedShoe)}
                   </TabsContent>
                 </Tabs>
-              </div>
 
-              {/* Canvas Outfit Preview Area */}
-              <div className="flex flex-col items-center justify-center p-3 bg-primary-shadow rounded-[12px] border border-border relative mt-3">
-                <span className="text-[12px] font-bold text-text-brand">
-                  {t('sandbox.canvas', { defaultValue: 'Outfit Canvas' })}
-                </span>
-                <div className="flex items-center gap-2 relative w-full justify-center mt-3">
-                  {/* Top Layer */}
-                  <div className="relative">
-                    {isListingTop ? (
-                      <div className="h-24 w-24 bg-card rounded-[12px] border border-primary-brand p-1 flex flex-col items-center justify-center shadow-md relative">
-                        <span className="absolute top-0.5 end-1.5 text-[8px] font-bold text-primary-brand uppercase tracking-wider">
-                          {t('sandbox.listing', { defaultValue: 'Buy' })}
-                        </span>
-                        <img
-                          src={bestImageUrl(listingItem)}
-                          alt=""
-                          className="max-h-full max-w-full object-contain"
-                        />
-                      </div>
-                    ) : (
-                      <div className="h-24 w-24 bg-card rounded-[12px] border border-border p-1 flex items-center justify-center shadow-sm relative">
-                        {selectedTop ? (
-                          <img
-                            src={bestImageUrl(selectedTop)}
-                            alt=""
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-[9px] text-text-brand text-center">
-                            {t('sandbox.noTop', { defaultValue: 'Select Top' })}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  {/* Bottom Layer */}
-                  <div className="relative">
-                    {isListingBottom ? (
-                      <div className="h-24 w-24 bg-card rounded-[12px] border border-primary-brand p-1 flex flex-col items-center justify-center shadow-md relative">
-                        <span className="absolute top-0.5 end-1.5 text-[8px] font-bold text-primary-brand uppercase tracking-wider">
-                          {t('sandbox.listing', { defaultValue: 'Buy' })}
-                        </span>
-                        <img
-                          src={bestImageUrl(listingItem)}
-                          alt=""
-                          className="max-h-full max-w-full object-contain"
-                        />
-                      </div>
-                    ) : (
-                      <div className="h-24 w-24 bg-card rounded-[12px] border border-border p-1 flex items-center justify-center shadow-sm relative">
-                        {selectedBottom ? (
-                          <img
-                            src={bestImageUrl(selectedBottom)}
-                            alt=""
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-[9px] text-text-brand text-center">
-                            {t('sandbox.noBottom', { defaultValue: 'Select Bottom' })}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  {/* Footwear Layer */}
-                  <div className="relative">
-                    {isListingShoe ? (
-                      <div className="h-24 w-24 bg-card rounded-[12px] border border-primary-brand p-1 flex flex-col items-center justify-center shadow-md relative">
-                        <span className="absolute top-0.5 end-1.5 text-[8px] font-bold text-primary-brand uppercase tracking-wider">
-                          {t('sandbox.listing', { defaultValue: 'Buy' })}
-                        </span>
-                        <img
-                          src={bestImageUrl(listingItem)}
-                          alt=""
-                          className="max-h-full max-w-full object-contain"
-                        />
-                      </div>
-                    ) : (
-                      <div className="h-24 w-24 bg-card rounded-[12px] border border-border p-1 flex items-center justify-center shadow-sm relative">
-                        {selectedShoe ? (
-                          <img
-                            src={bestImageUrl(selectedShoe)}
-                            alt=""
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-[9px] text-text-brand text-center">
-                            {t('sandbox.noShoes', { defaultValue: 'Select Shoes' })}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Complete The Look Action Button */}
-              <div className="mt-4 flex justify-end gap-2">
-                <Button variant="outline" onClick={onClose} disabled={loading}>
-                  {t('common.cancel', { defaultValue: 'Cancel' })}
-                </Button>
-                <Button
-                  onClick={handleCompleteTheLook}
-                  disabled={loading}
-                  className="bg-primary-brand hover:bg-primary-brand/90 text-white font-bold gap-2"
-                  data-testid="complete-the-look-btn"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>{t('sandbox.generatingLooks', { defaultValue: 'Styling complete looks...' })}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      <span>{t('sandbox.completeTheLook', { defaultValue: 'Complete The Look' })}</span>
-                    </>
+                {/* Action Footer */}
+                <div className="mt-4 pt-3 border-t border-border flex flex-wrap items-center justify-end gap-2">
+                  <Button variant="outline" onClick={onClose} disabled={loading || isSaving}>
+                    {t('common.cancel', { defaultValue: 'Cancel' })}
+                  </Button>
+                  {hasManualClosetPicks && (
+                    <Button
+                      variant="outline"
+                      onClick={handleSaveManualLook}
+                      disabled={loading || isSaving}
+                      className="gap-1.5 font-semibold"
+                    >
+                      {isSaving ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <BookmarkPlus className="h-4 w-4" />
+                      )}
+                      <span>{t('sandbox.saveManualLook', { defaultValue: 'Save Look' })}</span>
+                    </Button>
                   )}
-                </Button>
+                  <Button
+                    onClick={handleCompleteTheLook}
+                    disabled={loading || isSaving}
+                    className="bg-primary-brand hover:bg-primary-brand/90 text-white font-bold gap-2"
+                    data-testid="complete-the-look-btn"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>{t('sandbox.generatingLooks', { defaultValue: 'Styling complete looks...' })}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4" />
+                        <span>
+                          {isFree
+                            ? t('sandbox.completeTheLookCredits', {
+                                defaultValue: 'Complete The Look (3 AI credits)',
+                              })
+                            : t('sandbox.completeTheLook', { defaultValue: 'Complete The Look' })}
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -694,6 +845,12 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                       "{currentLook.why || currentLook.rationale || result?.rationale}"
                     </p>
                   </div>
+
+                  {currentLook.aesthetic_evaluation &&
+                    !currentLook.aesthetic_evaluation.is_aesthetic_pass &&
+                    (currentLook.aesthetic_evaluation.issues || []).length > 0 && (
+                      <OutfitAestheticNotice evaluation={currentLook.aesthetic_evaluation} compact />
+                    )}
 
                   {/* Metrics Grid */}
                   <div className="space-y-1.5">

@@ -1571,7 +1571,11 @@ export default function HelpMenu({ initialTab, onClose }) {
                       {t("help.market_p1")}
                     </p>
                     <ul className="space-y-3 pl-1 pr-1">
-                      {[t("help.market_step1"), t("help.market_step2")].map(
+                      {[
+                        t("help.market_step1"),
+                        t("help.market_step2"),
+                        t("help.market_step3"),
+                      ].map(
                         (text, idx) => (
                           <li key={idx} className="flex items-start gap-3">
                             <span className="h-6 w-6 shrink-0 rounded-full bg-primary-shadow flex items-center justify-center text-[12px] font-semibold text-primary-brand">

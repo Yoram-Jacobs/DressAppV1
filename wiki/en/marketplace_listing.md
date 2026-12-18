@@ -32,3 +32,11 @@ Published listings appear in the public Marketplace feed with virtual try-on sup
 
 - Physical shipping, carrier tracking, and in-person handoffs are arranged directly between the buyer and seller.
 - Selling and renting require an active **Manager** or **Professional** subscription.
+
+## Style with my Wardrobe (Style Sandbox)
+
+Open any Marketplace listing and tap **Style with my Wardrobe** to test compatibility before you buy or swap:
+
+- **Fit & Size Compatibility Check**: Automatically compares the listing's size and gender against your saved profile measurements, highlighting mismatches with detailed reasoning.
+- **Manual 2D Outfit Canvas Preview (0 AI credits)**: Mix and match the listing with your own closet items across **Base Layer**, **Outerwear**, **Bottoms**, and **Shoes** right on the live 2D avatar canvas. Manual previews and saving your own combo cost **0 AI credits** for Free users.
+- **Complete The Look (3 AI credits on Free)**: Generates **3 complete outfit suggestions** combining the listing (and any pieces you pinned) with your closet using DressApp's fashion rules knowledge base (weather, formality, modesty, gender, layering, and color harmony). On the Free plan this consumes **3 daily AI credits** (1 AI credit per suggestion — never photo/reconstruction credits); unlimited on **Manager** and **Professional**.

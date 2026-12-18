@@ -3939,7 +3939,13 @@
     "outfitSaved": "造型已保存！",
     "outfitSavedSuccess": "造型已成功保存到你的衣橱！",
     "adjustPieces": "调整选择",
-    "noOutfitsFound": "无法生成完整造型。请尝试选择其他单品。"
+    "noOutfitsFound": "无法生成完整造型。请尝试选择其他单品。",
+    "manualPreviewFree": "2D 穿搭画布 · 0 AI 点数",
+    "creditsBadge3": "3 AI 点数",
+    "completeTheLookCredits": "完善整套穿搭（3 AI 点数）",
+    "insufficientCreditsComplete": "“完善整套穿搭”需要 3 个 AI 点数（每套建议 1 个）。手动 2D 穿搭画布预览始终免费。",
+    "saveManualLook": "保存穿搭",
+    "outerwearTab": "外套"
   },
   "suitcase": {
     "destPlaceholder": "例如：罗马、东京、纽约",
@@ -4227,7 +4233,7 @@
     "market_title": "交换和销售商店（市场）",
     "market_p1": "与您所在地区的其他用户分享、捐赠、租赁或交易衣服！",
     "market_step1": "创建列表：打开商品的详细信息页面，选择“编辑意图”，然后选择“出售”、“出租”、“交换”或“捐赠”。",
-    "market_step2": "试穿沙盒：买家可以在决定交换或购买之前，将您的商品与他们自己的衣服放在自己的头像上进行测试。",
+    "market_step2": "用我的衣橱搭配（免费）：打开任意商品并在 2D 穿搭画布中手动搭配您的现有衣物（消耗 0 AI 点数）。",
     "closet_page_title": "您的衣橱",
     "closet_page_p1": "在清爽直观的界面中浏览、整理并管理您的所有衣物：",
     "closet_view_title": "浏览与筛选",
@@ -4587,7 +4593,8 @@
     "group_styling_planning": "造型与规划",
     "group_shopping_community": "购物与市场",
     "group_experts_plans": "专家与方案",
-    "group_guides_support": "指南与帮助"
+    "group_guides_support": "指南与帮助",
+    "market_step3": "完善整套穿搭（AI）：根据穿搭规则知识库从您的衣橱生成 3 套完整搭配（免费版消耗 3 AI 点数，每套 1 点，不扣照片点数；Manager 与 Professional 无限使用）。"
   },
   "campaigns": {
     "status": {

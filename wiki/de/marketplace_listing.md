@@ -32,3 +32,11 @@ Veröffentlichte Inserate erscheinen im öffentlichen Marktplatz-Feed – inklus
 
 - Physischer Versand, Sendungsverfolgung und persönliche Übergaben werden direkt zwischen Käuferin/Käufer und Verkäuferin/Verkäufer vereinbart.
 - Verkaufen und Vermieten erfordern ein aktives **Manager**- oder **Professional**-Abonnement.
+
+## Mit meiner Garderobe stylen (Style Sandbox)
+
+Öffne ein beliebiges Marktplatz-Angebot und tippe auf **Mit meiner Garderobe stylen**:
+
+- **Passform- & Größenprüfung**: Vergleicht Größe und Geschlecht des Artikels automatisch mit deinem Profil.
+- **Manuelle 2D-Outfit-Canvas-Vorschau (0 KI-Credits)**: Kombiniere das Angebot manuell mit deiner Kleidung (Basisschicht, Jacken, Hosen, Schuhe). Manuelle Vorschauen und Speichern kosten **0 KI-Credits**.
+- **Look vervollständigen (3 KI-Credits im Free-Tarif)**: Erstellt **3 vollständige Outfits** nach DressApps Stilregeln (Wetter, Formalität, Schichten, Farbharmonie). Verbraucht **3 tägliche KI-Credits** (1 pro Vorschlag, niemals Foto-Credits); unbegrenzt mit **Manager** & **Professional**.
