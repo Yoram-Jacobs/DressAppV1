@@ -452,6 +452,7 @@ export default function DressingRoom3D({
   onToggleAvatar,
   focusedSlot,
   standaloneMode = false,
+  embedded = false,
   onItemClick,
   weather = null,
   occasion = 'daily',
@@ -487,7 +488,7 @@ export default function DressingRoom3D({
   }, []);
 
   // Hook mobile back button / hardware Back navigation to close the 3D modal cleanly
-  useModalBack(isDialogOpen, () => handleOpenChange(false));
+  useModalBack(!embedded && isDialogOpen, () => handleOpenChange(false));
 
   const [canvasKey, setCanvasKey] = useState(0);
   const [isContextLost, setIsContextLost] = useState(false);
@@ -1157,53 +1158,42 @@ export default function DressingRoom3D({
     setCameraPreset(null);
   }, []);
 
-  return (
-    <Dialog open={isDialogOpen} onOpenChange={handleOpenChange}>
-      <DialogContent
-        ref={containerRef}
-        className="!fixed !inset-0 !left-0 !top-0 !translate-x-0 !translate-y-0 !w-full !h-full !max-w-none !max-h-none !rounded-none sm:!inset-auto sm:!left-[50%] sm:!top-[50%] sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!w-[96vw] sm:!h-[92vh] sm:!max-h-[92vh] sm:!max-w-6xl sm:!rounded-2xl p-0 overflow-hidden bg-[#FAF7F2] border border-[#E5DFD5] shadow-2xl flex flex-col text-[#1C2024]"
-        data-testid="dressing-room-3d-dialog"
-      >
-        <DialogTitle className="sr-only">
-          {t('dressing_room_3d.title', { defaultValue: '3D Try-On Dressing Room' })}
-        </DialogTitle>
-        <DialogDescription className="sr-only">
-          {t('dressing_room_3d.subtitle', { defaultValue: 'Interactive 360° virtual fitting studio' })}
-        </DialogDescription>
-
-        {/* ─── Top Studio Header Bar (Creamy Luxury Boutique) ─── */}
-        <header className="relative z-20 flex items-center justify-between px-5 py-3.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E8E1D5]">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-primary-brand/10 border border-primary-brand/30 flex items-center justify-center text-primary-brand shadow-sm">
-              <Sparkles className="w-5 h-5 animate-pulse" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-[#1C2024] tracking-wide">
-                  {t('dressing_room_3d.title', { defaultValue: '3D Try-On Dressing Room' })}
-                </h2>
-                <Badge variant="secondary" className="text-[10px] font-semibold bg-primary-brand/10 text-primary-brand border-primary-brand/25">
-                  {!showAvatar
-                    ? t('dressing_room_3d.garment_view_badge', { defaultValue: '3D Garment View' })
-                    : t('dressing_room_3d.avatar_studio_badge', { defaultValue: '360° Avatar Studio' })}
-                </Badge>
-              </div>
-              <p className="text-xs text-[#6B7280] truncate max-w-[280px] sm:max-w-md">
-                {outfitName}
-              </p>
-            </div>
+  const studioContent = (
+    <>
+      {/* ─── Top Studio Header Bar (Creamy Luxury Boutique) ─── */}
+      <header className="relative z-20 flex items-center justify-between px-5 py-3.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E8E1D5]">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary-brand/10 border border-primary-brand/30 flex items-center justify-center text-primary-brand shadow-sm">
+            <Sparkles className="w-5 h-5 animate-pulse" />
           </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-[#1C2024] tracking-wide">
+                {t('dressing_room_3d.title', { defaultValue: '3D Try-On Dressing Room' })}
+              </h2>
+              <Badge variant="secondary" className="text-[10px] font-semibold bg-primary-brand/10 text-primary-brand border-primary-brand/25">
+                {!showAvatar
+                  ? t('dressing_room_3d.garment_view_badge', { defaultValue: '3D Garment View' })
+                  : t('dressing_room_3d.avatar_studio_badge', { defaultValue: '360° Avatar Studio' })}
+              </Badge>
+            </div>
+            <p className="text-xs text-[#6B7280] truncate max-w-[280px] sm:max-w-md">
+              {outfitName}
+            </p>
+          </div>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleFullscreen}
-              className="text-[#6B7280] hover:text-[#111827] hover:bg-[#EFEAE0] rounded-lg h-8 w-8"
-              title={isFullscreen ? t('dressing_room_3d.exit_fullscreen', { defaultValue: 'Exit full screen' }) : t('dressing_room_3d.fullscreen', { defaultValue: 'Full screen' })}
-            >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-            </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleFullscreen}
+            className="text-[#6B7280] hover:text-[#111827] hover:bg-[#EFEAE0] rounded-lg h-8 w-8"
+            title={isFullscreen ? t('dressing_room_3d.exit_fullscreen', { defaultValue: 'Exit full screen' }) : t('dressing_room_3d.fullscreen', { defaultValue: 'Full screen' })}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </Button>
+          {!embedded && (
             <Button
               variant="ghost"
               size="icon"
@@ -1213,11 +1203,12 @@ export default function DressingRoom3D({
             >
               <X className="w-5 h-5" />
             </Button>
-          </div>
-        </header>
+          )}
+        </div>
+      </header>
 
-        {/* ─── Main 3D Viewport & Overlay Controls ─── */}
-        <div className="relative flex-1 w-full h-full overflow-hidden select-none bg-[#FAF7F2]">
+      {/* ─── Main 3D Viewport & Overlay Controls ─── */}
+      <div className="relative flex-1 w-full h-full overflow-hidden select-none bg-[#FAF7F2]">
           <ErrorBoundary
             title={t('dressing_room_3d.errorTitle', { defaultValue: '3D Studio' })}
             description={t('dressing_room_3d.errorDesc', { defaultValue: 'An unexpected 3D loading error occurred. Tap to retry.' })}
@@ -1903,7 +1894,37 @@ export default function DressingRoom3D({
               </div>
             </aside>
           )}
-        </div>
+      </div>
+    </>
+  );
+
+  if (embedded) {
+    if (!isDialogOpen) return null;
+    return (
+      <div
+        ref={containerRef}
+        className="fixed inset-0 w-full h-full overflow-hidden bg-[#FAF7F2] flex flex-col text-[#1C2024]"
+        data-testid="dressing-room-3d-dialog"
+      >
+        {studioContent}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog open={isDialogOpen} onOpenChange={handleOpenChange}>
+      <DialogContent
+        ref={containerRef}
+        className="!fixed !inset-0 !left-0 !top-0 !translate-x-0 !translate-y-0 !w-full !h-full !max-w-none !max-h-none !rounded-none sm:!inset-auto sm:!left-[50%] sm:!top-[50%] sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!w-[96vw] sm:!h-[92vh] sm:!max-h-[92vh] sm:!max-w-6xl sm:!rounded-2xl p-0 overflow-hidden bg-[#FAF7F2] border border-[#E5DFD5] shadow-2xl flex flex-col text-[#1C2024]"
+        data-testid="dressing-room-3d-dialog"
+      >
+        <DialogTitle className="sr-only">
+          {t('dressing_room_3d.title', { defaultValue: '3D Try-On Dressing Room' })}
+        </DialogTitle>
+        <DialogDescription className="sr-only">
+          {t('dressing_room_3d.subtitle', { defaultValue: 'Interactive 360° virtual fitting studio' })}
+        </DialogDescription>
+        {studioContent}
       </DialogContent>
     </Dialog>
   );

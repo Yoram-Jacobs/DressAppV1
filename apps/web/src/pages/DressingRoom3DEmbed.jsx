@@ -62,7 +62,7 @@ export default function DressingRoom3DEmbed() {
   const handleOpenChange = useCallback((isOpen) => {
     if (!isOpen && typeof window !== 'undefined') {
       window.ReactNativeWebView?.postMessage(
-        JSON.stringify({ type: 'DRESSAPP_3D_CLOSE' })
+        JSON.stringify({ type: 'DRESSAPP_3D_CLOSE', userInitiated: true })
       );
     }
   }, []);
@@ -103,6 +103,7 @@ export default function DressingRoom3DEmbed() {
     <div className="min-h-screen w-full bg-[#FAF7F2]" data-testid="dressing-room-3d-embed">
       <DressingRoom3D
         open={true}
+        embedded={true}
         onOpenChange={handleOpenChange}
         onItemClick={handleItemClick}
         outfit={payload.outfit || null}
