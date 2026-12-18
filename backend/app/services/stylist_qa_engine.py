@@ -28,10 +28,16 @@ import re
 from typing import Any
 
 from app.services.gemini_stylist import sanitize_stylist_text
-from app.services.stylist_scheduler_brain import (
+from app.services.garment_scoring import (
+    COLOR_SYNONYMS,
+    RE_SHORTS_TERMS,
+    _item_has_color,
     calculate_garment_style_score,
+    is_predominantly_white_garment,
+    is_shorts_garment,
     norm_category,
 )
+from app.services.outfit_assembler import sort_outfit_items_anatomically
 
 logger = logging.getLogger(__name__)
 
@@ -352,115 +358,6 @@ def _is_church_context(text: str | None) -> bool:
     t = text.lower()
     return _has_keyword(t, _CHURCH_TERMS_13L)
 
-
-COLOR_SYNONYMS: dict[str, set[str]] = {
-    "black": {"black", "שחור", "أسود", "काला", "черный", "黒", "preto", "noir", "schwarz", "nero"},
-    "white": {"white", "לבן", "أبيض", "सफेद", "белый", "白", "branco", "blanc", "weiß", "weiss", "bianco", "ivory", "cream", "שמנת"},
-    "red": {"red", "אדום", "أحمر", "लाल", "красный", "红", "赤", "vermelho", "rouge", "rot", "rosso", "crimson", "scarlet", "burgundy", "בורדו"},
-    "gold": {"gold", "זהב", "ذهب", "सुनहरा", "золотой", "金", "dourado", "or", "oro"},
-    "yellow": {"yellow", "צהוב", "أصفر", "पीला", "желтый", "黄", "amarelo", "jaune", "gelb", "giallo"},
-    "pink": {"pink", "ורוד", "ورדי", "गुलाबी", "розовый", "粉", "rosa", "rose", "fuchsia", "פוקסיה"},
-    "orange": {"orange", "כתום", "ברتقالي", "नारंगी", "оранжевый", "橙", "laranja", "arancione"},
-    "green": {"green", "ירוק", "أخضر", "हरा", "зеленый", "绿", "緑", "verde", "vert", "grün"},
-}
-
-
-def _item_has_color(it: dict[str, Any], target_color_family: str) -> bool:
-    """Check if garment has a color belonging to target family."""
-    syns = COLOR_SYNONYMS.get(target_color_family, {target_color_family})
-    raw_colors = it.get("colors") or it.get("color") or it.get("colour") or []
-    if isinstance(raw_colors, str):
-        raw_colors = [raw_colors]
-    for c in raw_colors:
-        c_name = c.get("name") if isinstance(c, dict) else c
-        c_str = str(c_name or "").lower().strip()
-        if c_str in syns or any(s in c_str for s in syns):
-            return True
-    title_desc = f"{it.get('title') or ''} {it.get('name') or ''} {it.get('description') or ''}".lower()
-    for s in syns:
-        if re.search(rf"\b{re.escape(s)}\b", title_desc):
-            return True
-    return False
-
-
-def is_predominantly_white_garment(item: dict[str, Any]) -> bool:
-    """Return True only if garment is predominantly/solidly white, cream, or off-white.
-
-    Strictly rejects items whose primary color is dark or vibrant (e.g. blue striped shirts,
-    navy polo shirts, grey tops, red shirts, black shirts) even if they contain secondary white trim.
-    """
-    primary_col = str(item.get("color") or item.get("colour") or "").lower().strip()
-    title = str(item.get("title") or item.get("name") or "").lower()
-
-    # If primary color is explicitly non-white / colored, it is NOT white
-    non_white_colors = (
-        "blue", "navy", "black", "red", "green", "brown", "dark", "charcoal", "burgundy", "yellow", "orange", "rust",
-        "כחול", "שחור", "אדום", "ירוק", "חום", "כהה", "בורדו", "צהוב", "כתום", "חלודה",
-    )
-    if any(c in primary_col for c in non_white_colors):
-        return False
-
-    # If title explicitly highlights a non-white color
-    if any(re.search(rf"\b{re.escape(c)}\b", title) for c in (
-        "blue", "navy", "black", "red", "green", "brown", "dark", "grey", "gray",
-        "כחול", "כחולה", "שחור", "שחורה", "אדום", "אדומה", "ירוק", "ירוקה", "חום", "חומה", "אפור", "אפורה",
-    )):
-        return False
-
-    # Check color breakdown percentages if present
-    cols = item.get("colors") or []
-    if isinstance(cols, list) and len(cols) > 0 and isinstance(cols[0], dict):
-        white_pct = 0
-        max_other_pct = 0
-        for c in cols:
-            cname = str(c.get("name") or "").lower()
-            cpct = c.get("pct") or 0
-            if any(w in cname for w in ("white", "off-white", "cream", "ivory", "לבן", "שמנת", "קרם")):
-                white_pct += cpct
-            else:
-                max_other_pct = max(max_other_pct, cpct)
-        if white_pct > 0 and white_pct >= 60 and white_pct >= max_other_pct:
-            return True
-        if white_pct < max_other_pct or white_pct < 50:
-            return False
-
-    # Fallback to _item_has_color
-    return _item_has_color(item, "white")
-
-
-RE_SHORTS_TERMS = re.compile(
-    r"\b("
-    # English (including capris / 3/4-length / pedal pushers / cropped cargo pants)
-    r"shorts\b|short\s+pants|shorts?(?![\s\-_]*(?:sleeves?|sleeved|arm|curt[ao]s?))|bermuda|bermudas|swim\s+trunks|trunks|boardshorts|cut-?offs?|hot\s+pants|"
-    r"capris?|pedal\s+pushers?|3/4[\s\-]*(?:length|pants?|trousers?)|cropped\s+(?:cargo\s+)?(?:pants?|trousers?)|"
-    # Spanish
-    r"pantalones?\s+cortos?|pantal[oó]n\s+corto|pantalones?\s+capri|piratas?|bermudas?|ba[ñn]ador|"
-    # French
-    r"shorts?|pantacourts?|corsaires?|bermudas?|culottes?\s+courtes?|cale[cç]on\s+de\s+bain|"
-    # German
-    r"kurze\s+hosen?|caprihosen?|3/4[\s\-]*hosen?|shorts?|bermudas?|badehosen?|"
-    # Italian
-    r"pantaloncini|pantaloni\s+corti|pinocchietti|pinocchietto|pantaloni\s+capri|shorts?|bermuda|costume\s+da\s+bagno|"
-    # Portuguese
-    r"cal[cç][oõ]es|cal[cç][aã]o|cal[cç]as?\s+capri|cors[aá]rios?|bermudas?|shorts?|"
-    # Dutch
-    r"korte\s+broek|capribroek(?:en)?|driekwartsbroek(?:en)?|shorts?|bermudas?|zwembroek|"
-    # Russian
-    r"шорты|короткие\s+штаны|бермуды|плавки|капри|бриджи|"
-    # Chinese
-    r"短裤|五分裤|七分裤|热裤|沙滩裤|"
-    # Japanese
-    r"ショートパンツ|短パン|ハーフパンツ|カプリパンツ|カプリ|七分丈パンツ|水着|"
-    # Hindi
-    r"शॉर्ट्स|निक्कर|हाफ\s+पैंट|कैपरी"
-    r")\b|"
-    # Hebrew
-    r"(?:מכנסיים\s+קצרים|מכנס\s+קצר|שורטס|ברמודה|מכנסי\s+קצרים|בגד\s+ים|בגדי\s+ים|קפרי|מכנסי\s+קפרי|מכנסי\s+שלושת\s+רבעי|שלושת\s+רבעי)|"
-    # Arabic
-    r"(?:شورت|سروال\s+قصير|بنطال\s+قصير|سراويل\s+قصيرة|برمודה|برمودا|مايوه|ملابس\s+سباحة|كابري|بنطلون\s+كابري|برمودا)",
-    re.IGNORECASE | re.UNICODE,
-)
-
 RE_ANIMAL_PRINT_TERMS = re.compile(
     r"\b("
     # English
@@ -552,34 +449,6 @@ RE_REVEALING_BEACH_TERMS = re.compile(
     r"(?:بدون\s+أكمام|كاشف\s+البطن|تنورة\s+قصيرة|شفاف|بيكيني|ملابس\s+سباحة|شبشب)",
     re.IGNORECASE | re.UNICODE,
 )
-
-
-def is_shorts_garment(it: dict[str, Any], all_text: str = "", role: str | None = None) -> bool:
-    """Return True if garment is shorts, capris/3/4-length pants, short pants, trunks, or beach swimwear."""
-    cat = norm_category(it.get("category"))
-    sub_cat = str(it.get("sub_category") or "").lower().strip()
-    item_type = str(it.get("item_type") or "").lower().strip()
-    cut = str(it.get("cut") or "").lower().strip()
-    if sub_cat in {
-        "shorts", "short_pants", "bermuda", "swimwear", "beachwear", "trunks", "swim_trunks",
-        "boardshorts", "bikini", "hot_pants", "capri", "capris", "cargo capris", "cropped pants", "3/4 pants",
-    } or item_type in {
-        "shorts", "bermuda", "capri", "capris", "cargo capris", "3/4 pants", "pedal pushers",
-    }:
-        return True
-    if cut in {"short", "mini", "capri", "3/4"} and (role == "bottom" or cat == "bottom"):
-        return True
-    if not all_text:
-        all_text = " ".join([
-            str(it.get("title") or ""),
-            str(it.get("name") or ""),
-            str(it.get("description") or ""),
-            str(it.get("category") or ""),
-            str(it.get("sub_category") or ""),
-            str(it.get("item_type") or ""),
-            " ".join(str(t) for t in (it.get("tags") or [])),
-        ]).lower()
-    return bool(RE_SHORTS_TERMS.search(all_text))
 
 
 def has_animal_or_distracted_print(it: dict[str, Any], all_text: str = "") -> bool:
@@ -4569,19 +4438,7 @@ async def evaluate_and_authorize_outfit(
                     roles_present.add("outerwear")
                     replacements_made.append(f"Added complementary outer shell: '{ex_name}'")
 
-        _QA_ROLE_ORDER = {"top": 1, "dress": 2, "full_body": 2, "outerwear": 3, "jacket": 3, "bottom": 4, "shoes": 5, "footwear": 5, "belt": 6, "headwear": 7, "glasses": 8, "bag": 9, "accessory": 10}
-        from app.services.thermal_comfort import is_open_overshirt_midlayer_candidate
-
-        def _qa_sort_key(it: dict[str, Any]) -> tuple[int, int]:
-            r_low = str(it.get("role") or "").lower()
-            base_ord = _QA_ROLE_ORDER.get(r_low, 99)
-            if r_low in ("outerwear", "jacket"):
-                doc = closet_map.get(str(it.get("closet_item_id") or ""), it)
-                is_mid = is_midlayer_outerwear(doc) or is_open_overshirt_midlayer_candidate(doc)
-                return (base_ord, 0 if is_mid else 1)
-            return (base_ord, 0)
-
-        valid_items.sort(key=_qa_sort_key)
+        sort_outfit_items_anatomically(valid_items, raw_by_id=closet_map)
 
         # Sanitize item names and descriptions for target language
         for it in valid_items:

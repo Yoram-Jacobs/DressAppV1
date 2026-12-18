@@ -26,7 +26,7 @@ import {
   extractBodyPhotoAnatomy,
   isClosedOuterwear,
 } from '@/lib/closetGarmentFitter';
-import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import { labelForRole } from '@/lib/taxonomy';
 
@@ -1764,17 +1764,16 @@ export default function AvatarViewer2D({
   }, [outfitItems]);
 
   const hasOuterwear = Boolean(garments.outerwear && garments.outerwear.url);
-  const aestheticEval = useMemo(
-    () =>
-      evaluateOutfitAestheticsClient(garments, {
-        userProfile: user || { sex },
-        weather,
-        occasion,
-        location,
-        closetItems: closetItems || closetStore.getSnapshot().items || [],
-      }),
-    [garments, user, sex, weather, occasion, location, closetItems]
+  const evalClosetItems = useMemo(
+    () => closetItems || closetStore.getSnapshot?.().items || [],
+    [closetItems]
   );
+  const aestheticEval = useOutfitEvaluation(garments, {
+    weather,
+    occasion,
+    location,
+    closetItems: evalClosetItems,
+  });
 
   useEffect(() => {
     onEvaluationChange?.(aestheticEval);

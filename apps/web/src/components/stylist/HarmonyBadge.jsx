@@ -69,6 +69,14 @@ const HUE_MAP = {
   'nude pink': null, oatmeal: null, champagne: null, blond: null,
 };
 
+// Neutral earth / denim / navy tones aligned with backend `_NEUTRAL_COLORS`
+// Checked only in `resolveHue()` so `getCssBackground()` keeps chromatic hex/HSL swatches.
+const HARMONY_NEUTRAL_KEYS = new Set([
+  'brown', 'tan', 'caramel', 'camel', 'chocolate', 'coffee', 'mocha',
+  'olive', 'olive green', 'khaki', 'navy', 'indigo', 'denim', 'taupe',
+  'charcoal', 'charcoal grey', 'sand', 'stone', 'slate',
+]);
+
 /** Normalize any localized or compound color name into an English lookup key. */
 function toEnglishLookupKey(name) {
   if (!name) return '';
@@ -87,11 +95,15 @@ function toEnglishLookupKey(name) {
 function resolveHue(name) {
   if (!name) return null;
   const key = toEnglishLookupKey(name);
+  if (HARMONY_NEUTRAL_KEYS.has(key)) return null;
   // Exact match
   if (key in HUE_MAP) return HUE_MAP[key];
   // Substring match (e.g. "light dusty rose" → "dusty rose")
   for (const [k, h] of Object.entries(HUE_MAP)) {
-    if (key.includes(k)) return h;
+    if (key.includes(k)) {
+      if (HARMONY_NEUTRAL_KEYS.has(k)) return null;
+      return h;
+    }
   }
   return null; // Unknown — treat as achromatic (safe default)
 }
@@ -320,15 +332,39 @@ export function translateColorName(colorName, t) {
  *   colors — array of dominant colour objects, one per outfit item.
  *   Pass the output of the parent's color-collection loop.
  */
-export function HarmonyBadge({ colors }) {
+export function HarmonyBadge({ colors, evaluation = null }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
 
-  const harmony = useMemo(
-    () => computeHarmony(colors?.map((c) => c.name).filter(Boolean)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [colors?.map((c) => c.name).join('|')]
+  const serverHarmony = evaluation?.color_harmony;
+  const serverVerdictValid = Boolean(
+    serverHarmony?.verdict && VERDICT_CONFIG[serverHarmony.verdict]
   );
+
+  const fallbackHarmony = useMemo(
+    () =>
+      serverVerdictValid
+        ? null
+        : computeHarmony(colors?.map((c) => c.name).filter(Boolean)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [serverVerdictValid, colors?.map((c) => c.name).join('|')]
+  );
+
+  const harmony = useMemo(() => {
+    if (serverVerdictValid) {
+      const palette =
+        Array.isArray(serverHarmony.palette) && serverHarmony.palette.length > 0
+          ? serverHarmony.palette
+          : (colors || [])
+              .map((c) => (c?.name ? { name: c.name, hue: resolveHue(c.name) } : null))
+              .filter(Boolean);
+      return {
+        ...serverHarmony,
+        palette,
+      };
+    }
+    return fallbackHarmony;
+  }, [serverVerdictValid, serverHarmony, fallbackHarmony, colors]);
 
   if (!harmony) return null;
 

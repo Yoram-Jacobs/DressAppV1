@@ -618,6 +618,93 @@ def suggest_closet_replacements(
     ]
 
 
+_ISSUE_DIMENSION_MAP: dict[str, str] = {
+    "color_clash": "color",
+    "color_undertone_clash": "color",
+    "suit_shoe_color_clash": "color",
+    "near_miss_separates": "color",
+    "pattern_clash": "pattern",
+    "tight_over_loose_layering": "fit",
+    "fabric_weight_clash": "fit",
+    "hemline_discipline_clash": "fit",
+    "double_volume_clash": "fit",
+    "body_cut_mismatch": "fit",
+    "missing_base_layer": "fit",
+    "wool_without_base_layer": "fit",
+    "weather_thermal_mismatch": "weather",
+    "event_dresscode_mismatch": "event",
+    "footwear_formality_clash": "event",
+    "accessory_formality_clash": "event",
+    "modesty_violation": "event",
+    "location_safety_violation": "location",
+}
+_SEVERITY_PENALTY: dict[str, int] = {"critical": 45, "high": 30, "medium": 18, "low": 10}
+_COLOR_CLASH_CODES = frozenset({"color_clash", "color_undertone_clash", "suit_shoe_color_clash"})
+
+
+def _compute_evaluation_metrics(
+    issues: list[dict[str, Any]],
+    harmony_score: int,
+    *,
+    has_weather: bool,
+    has_event: bool,
+    has_location: bool,
+) -> dict[str, int]:
+    """Derive 6-dimension grading breakdown directly from authoritative evaluation issues."""
+    scores: dict[str, int] = {
+        "color": 100,
+        "pattern": 100,
+        "fit": 100,
+        "weather": 100 if has_weather else 90,
+        "event": 100 if has_event else 85,
+        "location": 100 if has_location else 88,
+    }
+    for iss in issues:
+        dim = _ISSUE_DIMENSION_MAP.get(str(iss.get("code") or ""))
+        if dim:
+            penalty = _SEVERITY_PENALTY.get(str(iss.get("severity") or "medium"), 18)
+            scores[dim] = max(15, scores[dim] - penalty)
+    scores["overall"] = max(0, min(100, int(harmony_score)))
+    return scores
+
+
+def _compute_color_harmony_summary(
+    items: list[dict[str, Any]],
+    issues: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Summarize palette harmony using the same neutral/chromatic vocabulary as color rules."""
+    unique_colors: list[str] = []
+    seen: set[str] = set()
+    for it in items:
+        col = _extract_primary_color(it)
+        if col and col not in seen:
+            seen.add(col)
+            unique_colors.append(col)
+
+    chromatic_colors = [c for c in unique_colors if not _is_neutral_color_val(c)]
+    issue_codes = {str(iss.get("code") or "") for iss in issues}
+
+    if issue_codes & _COLOR_CLASH_CODES:
+        verdict = "clashing"
+        reason = "Competing undertones or colors create visual tension in this pairing."
+    elif "near_miss_separates" in issue_codes or len(chromatic_colors) >= 2:
+        verdict = "neutral"
+        reason = "Balanced contrast across distinct tones."
+    else:
+        verdict = "harmonious"
+        reason = (
+            "Cohesive neutral anchors pair cleanly together."
+            if not chromatic_colors
+            else "Single accent anchored by neutral tones."
+        )
+
+    return {
+        "verdict": verdict,
+        "reason": reason,
+        "palette": [{"name": c} for c in unique_colors],
+    }
+
+
 def evaluate_outfit_aesthetics(
     items: list[dict[str, Any]] | None,
     *,
@@ -632,6 +719,9 @@ def evaluate_outfit_aesthetics(
     items = [it for it in (items or []) if isinstance(it, dict)]
     user_profile = user_profile or {}
     if not items:
+        empty_metrics = _compute_evaluation_metrics(
+            [], 50, has_weather=False, has_event=False, has_location=False
+        )
         return {
             "harmony_score": 50,
             "is_aesthetic_pass": False,
@@ -640,6 +730,8 @@ def evaluate_outfit_aesthetics(
             "active_rule_ids": [],
             "suggested_replacements": {},
             "wardrobe_gap_note": None,
+            "metrics": empty_metrics,
+            "color_harmony": {"verdict": "harmonious", "reason": "", "palette": []},
         }
 
     event_str = " ".join(
@@ -1597,6 +1689,10 @@ def evaluate_outfit_aesthetics(
             if reps:
                 suggested_replacements[iss["code"]] = reps
 
+    has_weather = isinstance(weather, dict) and weather.get("temp_c") is not None
+    has_event = bool(event_str) or (bool(occasion) and str(occasion).lower().strip() not in ("daily", "casual", "everyday", ""))
+    has_location = bool(location_str)
+
     return {
         "harmony_score": clamped_score,
         "is_aesthetic_pass": is_pass,
@@ -1605,6 +1701,14 @@ def evaluate_outfit_aesthetics(
         "active_rule_ids": active_rule_ids,
         "suggested_replacements": suggested_replacements,
         "wardrobe_gap_note": None,
+        "metrics": _compute_evaluation_metrics(
+            issues,
+            clamped_score,
+            has_weather=has_weather,
+            has_event=has_event,
+            has_location=has_location,
+        ),
+        "color_harmony": _compute_color_harmony_summary(items, issues),
     }
 
 
@@ -1634,7 +1738,7 @@ def repair_outfit_aesthetics(
     _item_has_any_tag = None
     violates_description_pairing = None
     if (is_tags_filter and filter_tags) or user_description:
-        from app.services.stylist_scheduler_brain import _item_has_any_tag, violates_description_pairing
+        from app.services.garment_scoring import _item_has_any_tag, violates_description_pairing
 
     user_profile = user_profile or {}
     recent_item_weights = recent_item_weights or {}

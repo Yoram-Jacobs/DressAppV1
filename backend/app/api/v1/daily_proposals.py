@@ -15,15 +15,10 @@ from app.services.auth import get_current_user
 from app.services.styling_context import StylingContext, resolve_user_location
 from app.services.sync_service import broadcast_sync_event
 from app.services.stylist_scheduler_brain import (
-    calculate_garment_style_score,
-    compute_item_rotation_penalties,
-    compute_outfit_harmony_score,
     generate_scheduled_proposals,
-    item_has_any_tag,
     norm_category,
     resolve_scheduler_preferences,
     resolve_user_target_weather,
-    violates_description_pairing,
 )
 
 
@@ -417,15 +412,9 @@ async def update_daily_proposal(
     if not updated_items:
         raise HTTPException(status_code=400, detail="No valid closet items found for update.")
 
-    _ROLE_ORDER = {"top": 1, "dress": 2, "outerwear": 3, "bottom": 4, "shoes": 5, "footwear": 5, "accessory": 6}
+    from app.services.outfit_assembler import sort_outfit_items_anatomically
 
-    def _sort_key(it: dict[str, Any]) -> tuple[int, int]:
-        r = str(it.get("role") or "").lower()
-        doc = docs_by_id.get(str(it.get("closet_item_id") or ""))
-        sub = 0 if r != "outerwear" else (0 if (doc and is_midlayer_outerwear(doc)) else 1)
-        return (_ROLE_ORDER.get(r, 99), sub)
-
-    updated_items.sort(key=_sort_key)
+    sort_outfit_items_anatomically(updated_items, raw_by_id=docs_by_id)
 
     date_str = str(existing.get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d"))
     target_weather: dict[str, Any] | None = None
@@ -674,369 +663,35 @@ async def _generate_and_save_daily_proposal(
     except Exception as ai_exc:
         logger.warning("AI scheduled proposals generation fallback: %s", ai_exc)
 
-    # 2. Smart Diversified Closet Fallback if AI didn't return full outfit
+    # 2. Smart Diversified Closet Fallback via pure Outfit Assembler
     if not ai_generated or len(selected_items) < 2:
-        from app.services.thermal_comfort import (
-            augment_accessories_for_weather,
-            augment_tagged_outerwear_for_weather,
-            augment_tagged_tops_for_layering,
-            is_explicit_rainwear,
-            is_heavy_coat_garment,
-            is_midlayer_outerwear,
-            is_non_warm_headwear,
-            is_rainy_weather,
-            is_sleeveless_garment,
-            is_sleeveless_or_short_tee,
-            is_suit_waistcoat,
-            is_summer_headwear,
-            is_warm_headwear,
-            is_warm_or_long_sleeve_top,
-            is_winter_eligible_headwear,
-            needs_warm_headwear,
-            pick_complementary_layer,
-            rainwear_priority_tier,
-            requires_thermal_layering,
-            score_item_thermal_preference,
-        )
-        from app.services.stylist_scheduler_brain import (
-            _description_mandates_short_sleeve,
-            _effective_garment_role,
-        )
-        from app.services.stylist_qa_engine import is_shorts_garment
-        from app.services.thermal_comfort import is_item_seasonally_allowed, is_open_summer_footwear
+        from app.services.outfit_assembler import assemble_deterministic_outfit
 
         try:
             target_month = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").month
         except Exception:
             target_month = None
 
-        needs_layering, thermal_assessment = requires_thermal_layering(
-            target_weather, occasion=effective_occasion, month=target_month
+        assembled = assemble_deterministic_outfit(
+            items,
+            user_profile=user,
+            weather=target_weather,
+            occasion=effective_occasion,
+            location=location_str,
+            date_str=date_str,
+            filter_tags=filter_tags,
+            is_tags_filter=is_tags_mode,
+            occupation=user.get("occupation"),
+            respect_occupation=sched_ctx.get("respect_occupation", True),
+            user_gender=user_gender,
+            user_description=user_description,
+            recent_item_weights=recent_item_weights,
+            past_item_ids=past_item_ids,
+            month=target_month,
+            accessory_probability=0.35,
         )
-        is_rain = is_rainy_weather(target_weather)
-        target_season = thermal_assessment.target_season if thermal_assessment else None
-        is_winter_or_cold = (
-            str(target_season or "").lower() == "winter"
-            or (thermal_assessment is not None and not thermal_assessment.shorts_allowed)
-        )
-
-        selected_items = []
-        # Categorize items into effective anatomical buckets (hoodies/sweaters/coats -> outerwear)
-        tops = [i for i in items if _effective_garment_role(i) == "top"]
-        bottoms = [i for i in items if _effective_garment_role(i) == "bottom"]
-        shoes = [i for i in items if _effective_garment_role(i) == "shoes"]
-        dresses = [i for i in items if _effective_garment_role(i) == "dress"]
-        outerwear = [i for i in items if _effective_garment_role(i) == "outerwear"]
-        accessories = [i for i in items if _effective_garment_role(i) == "accessory"]
-
-        def _filter_season(pool: list[dict[str, Any]], role_name: str, *, essential: bool) -> list[dict[str, Any]]:
-            if thermal_assessment is None:
-                return pool
-            clean = [
-                it for it in pool
-                if is_item_seasonally_allowed(
-                    it,
-                    target_season,
-                    thermal_assessment,
-                    is_rain=is_rain,
-                    is_shorts=is_shorts_garment(it, role=role_name),
-                )
-            ]
-            if not essential or clean:
-                return clean
-            return [
-                it for it in pool
-                if not (is_winter_or_cold and is_shorts_garment(it, role=role_name))
-                and not ((is_winter_or_cold or is_rain) and is_open_summer_footwear(it))
-            ]
-
-        tops = _filter_season(tops, "top", essential=True)
-        bottoms = _filter_season(bottoms, "bottom", essential=True)
-        shoes = _filter_season(shoes, "shoes", essential=True)
-        dresses = _filter_season(dresses, "dress", essential=False)
-        outerwear = _filter_season(outerwear, "outerwear", essential=False)
-        accessories = _filter_season(accessories, "accessory", essential=False)
-
-        all_outerwear = list(outerwear)
-        all_accessories = list(accessories)
-
-        if is_tags_mode and filter_tags:
-            tagged_tops = [i for i in tops if item_has_any_tag(i, filter_tags)]
-            if tagged_tops:
-                tops = augment_tagged_tops_for_layering(
-                    tagged_tops, tops, has_outerwear=bool(outerwear), needs_layering=needs_layering
-                )
-            tagged_bottoms = [i for i in bottoms if item_has_any_tag(i, filter_tags)]
-            if tagged_bottoms:
-                bottoms = tagged_bottoms
-            tagged_shoes = [i for i in shoes if item_has_any_tag(i, filter_tags)]
-            if tagged_shoes:
-                shoes = tagged_shoes
-            tagged_dresses = [i for i in dresses if item_has_any_tag(i, filter_tags)]
-            dresses = tagged_dresses
-            tagged_outerwear = [i for i in outerwear if item_has_any_tag(i, filter_tags)]
-            if tagged_outerwear or not needs_layering:
-                outerwear = augment_tagged_outerwear_for_weather(
-                    tagged_outerwear, all_outerwear, thermal_assessment, is_rain=is_rain
-                )
-            tagged_accessories = [i for i in accessories if item_has_any_tag(i, filter_tags)]
-            accessories = augment_accessories_for_weather(
-                tagged_accessories, all_accessories, thermal_assessment, is_rain=is_rain
-            )
-
-        # Sort each bucket: heavily penalize recent items, prioritize unworn/fewer wears, matching custom style tag, with date-salted jitter
-        def _fallback_sort_key(item: dict) -> tuple:
-            iid = str(item.get("id") or "")
-            recent_penalty, net_wear_penalty = compute_item_rotation_penalties(
-                item,
-                recent_item_weights,
-                date_str,
-                past_item_ids=past_item_ids,
-            )
-
-            sched_ctx = user.get("scheduler_settings") or {}
-            style_score = calculate_garment_style_score(
-                item,
-                effective_occasion,
-                is_tags_mode=is_tags_mode,
-                occupation=user.get("occupation"),
-                respect_occupation=sched_ctx.get("respect_occupation", True),
-                user_gender=user_gender,
-                description=user_description,
-            )
-            is_general_casual = (
-                not is_tags_mode
-                and not user_description
-                and (not effective_occasion or effective_occasion.lower() in ("casual", "daily", "everyday", "יומיומי"))
-            )
-            normalized_style = min(style_score, 20) if is_general_casual else style_score
-
-            thermal_penalty, thermal_fit_bonus = score_item_thermal_preference(
-                item,
-                _cat(item),
-                thermal_assessment,
-                needs_layering=needs_layering,
-                is_rain=is_rain,
-                is_shorts=is_shorts_garment(item),
-            )
-
-            date_seed = f"{date_str}_{iid}"
-            jitter = (abs(hash(date_seed)) % 1000) / 1000.0
-            return (thermal_penalty, recent_penalty, net_wear_penalty, -thermal_fit_bonus, -normalized_style, jitter)
-
-        tops.sort(key=_fallback_sort_key)
-        bottoms.sort(key=_fallback_sort_key)
-        shoes.sort(key=_fallback_sort_key)
-        dresses.sort(key=_fallback_sort_key)
-        outerwear.sort(key=_fallback_sort_key)
-        accessories.sort(key=_fallback_sort_key)
-
-        if is_rain and outerwear:
-            outerwear.sort(key=lambda c: (rainwear_priority_tier(c), _fallback_sort_key(c)))
-            # Reserve top explicit raincoats at front of ow_pool so fallback beam search always sees them
-            explicit_rains = [o for o in outerwear if is_explicit_rainwear(o)]
-        else:
-            explicit_rains = []
-
-        # Combinatorial Aesthetic Beam Search over top rotation-sorted candidates
-        # Guarantees zero critical/high aesthetic/weather/location/event violations whenever any clean combo exists.
-        ow_pool = list(outerwear)
-        if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
-            light_ow = [o for o in ow_pool if not is_heavy_coat_garment(o)]
-            chilly_morning_coat_ok = bool(
-                thermal_assessment.commute_temp_c is not None
-                and thermal_assessment.commute_temp_c <= 13.0
-            )
-            if user_description and chilly_morning_coat_ok:
-                heavy_ow = [o for o in ow_pool if is_heavy_coat_garment(o)]
-                ow_pool = light_ow + heavy_ow
-            elif light_ow or (not is_rain and not chilly_morning_coat_ok):
-                ow_pool = light_ow
-        if explicit_rains:
-            exp_ids = {o.get("id") for o in explicit_rains}
-            ow_pool = [*explicit_rains, *[o for o in ow_pool if o.get("id") not in exp_ids]]
-
-        top_cands = tops[:8]
-        bot_cands = bottoms[:8]
-        shoe_cands = shoes[:6] if shoes else [None]
-        ow_cands: list[dict | None] = ow_pool[:6] if needs_layering and ow_pool else ([None] + ow_pool[:4])
-        dress_cands = dresses[:5]
-
-        candidate_combos: list[list[dict]] = []
-        for t in top_cands:
-            for b in bot_cands:
-                for s in shoe_cands:
-                    for ow in ow_cands:
-                        combo = [t, b]
-                        if s is not None:
-                            combo.append(s)
-                        if ow is not None:
-                            combo.append(ow)
-                        candidate_combos.append(combo)
-        for d in dress_cands:
-            for s in shoe_cands:
-                for ow in ow_cands:
-                    combo = [d]
-                    if s is not None:
-                        combo.append(s)
-                    if ow is not None:
-                        combo.append(ow)
-                    candidate_combos.append(combo)
-
-        best_combo: list[dict] | None = None
-        best_eval: dict[str, Any] | None = None
-        best_rank: tuple = (-1,)
-
-        for combo in candidate_combos:
-            if user_description and violates_description_pairing(combo, user_description):
-                continue
-            c_eval = evaluate_outfit_aesthetics(
-                combo,
-                user_profile=user,
-                weather=target_weather,
-                location=location_str,
-                occasion=effective_occasion,
-            )
-            rec_hits = sum(1 for it in combo if str(it.get("id") or "") in past_item_ids)
-            total_wears = sum(max(0, int(it.get("wear_count") or 0)) for it in combo)
-            unworn_count = sum(
-                1 for it in combo
-                if max(0, int(it.get("wear_count") or 0)) == 0 and not it.get("last_worn_at")
-            )
-            is_pass = 1 if c_eval["is_aesthetic_pass"] else 0
-            if is_pass:
-                combo_rank = (
-                    1,
-                    -rec_hits,
-                    unworn_count,
-                    -total_wears,
-                    c_eval["harmony_score"],
-                    -len(c_eval["issues"]),
-                    1 if len(combo) >= 3 else 0,
-                )
-            else:
-                combo_rank = (
-                    0,
-                    c_eval["harmony_score"] - rec_hits * 15 - min(total_wears * 4, 80),
-                    unworn_count,
-                    -total_wears,
-                    -len(c_eval["issues"]),
-                    1 if len(combo) >= 3 else 0,
-                    0,
-                )
-            if combo_rank > best_rank:
-                best_rank = combo_rank
-                best_combo = combo
-                best_eval = c_eval
-
-        if best_combo:
-            for it in best_combo:
-                role = _cat(it) or "item"
-                selected_items.append({
-                    "id": it.get("id"),
-                    "closet_item_id": it.get("id"),
-                    "role": role,
-                    "name": it.get("title") or it.get("name") or role.title(),
-                    "category": it.get("category"),
-                    "image_url": _best_img(it),
-                })
-            if best_eval is not None:
-                if not best_eval["is_aesthetic_pass"] and best_eval["issues"] and not best_eval.get("wardrobe_gap_note"):
-                    top_iss = best_eval["issues"][0]
-                    best_eval["wardrobe_gap_note"] = f"Limited closet match ({top_iss['title']}): {top_iss['action']}"
-                proposal_eval = best_eval
-
-            combo_ids = {it.get("id") for it in best_combo if it.get("id")}
-            combo_ow = [it for it in best_combo if _cat(it) == "outerwear"]
-            combo_top = next((it for it in best_combo if _cat(it) == "top"), None)
-            comp_cands = [
-                o for o in outerwear
-                if o.get("id") and o.get("id") not in combo_ids
-                and not is_suit_waistcoat(o, items)
-                and calculate_garment_style_score(
-                    o,
-                    effective_occasion,
-                    is_tags_mode=is_tags_mode,
-                    occupation=user.get("occupation"),
-                    respect_occupation=sched_ctx.get("respect_occupation", True),
-                    user_gender=user_gender,
-                    description=user_description,
-                ) > -50
-                and not (user_description and violates_description_pairing(best_combo + [o], user_description))
-            ]
-            extra_ow = pick_complementary_layer(
-                combo_ow, combo_top, comp_cands, thermal_assessment, is_rain=is_rain
-            )
-            if extra_ow:
-                best_combo = [*best_combo, extra_ow]
-                selected_items.append({
-                    "id": extra_ow.get("id"),
-                    "closet_item_id": extra_ow.get("id"),
-                    "role": "outerwear",
-                    "name": extra_ow.get("title") or extra_ow.get("name") or "Outerwear",
-                    "category": extra_ow.get("category"),
-                    "image_url": _best_img(extra_ow),
-                })
-
-        if accessories:
-            warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
-            acc_candidates = [a for a in accessories if not (warm_hat and is_non_warm_headwear(a))]
-            if warm_hat:
-                acc_candidates.sort(key=lambda a: 0 if is_winter_eligible_headwear(a) else 1)
-            for cand in acc_candidates:
-                if user_description and violates_description_pairing((best_combo or []) + [cand], user_description):
-                    continue
-                force_hat = warm_hat and is_winter_eligible_headwear(cand)
-                if not best_combo or force_hat or random.random() < 0.35:
-                    acc_trial = (best_combo or []) + [cand]
-                    acc_eval = evaluate_outfit_aesthetics(
-                        acc_trial,
-                        user_profile=user,
-                        weather=target_weather,
-                        location=location_str,
-                        occasion=effective_occasion,
-                    )
-                    if not best_eval or acc_eval["harmony_score"] >= best_eval["harmony_score"]:
-                        selected_items.append({
-                            "id": cand.get("id"),
-                            "closet_item_id": cand.get("id"),
-                            "role": "accessory",
-                            "name": cand.get("title") or cand.get("name") or "Accessory",
-                            "category": cand.get("category"),
-                            "image_url": _best_img(cand),
-                        })
-                        proposal_eval = acc_eval
-                        break
-
-        # Ensure a complete at-least-2-item fallback before persisting (e.g. two tops or outerwear+top)
-        if len(selected_items) < 2 and len(items) >= 2:
-            chosen_ids = {str(it.get("id") or it.get("closet_item_id")) for it in selected_items}
-            remaining_sorted = sorted(
-                (i for i in items if str(i.get("id")) not in chosen_ids),
-                key=_fallback_sort_key,
-            )
-            for extra in remaining_sorted:
-                if len(selected_items) >= 2:
-                    break
-                selected_items.append({
-                    "id": extra.get("id"),
-                    "closet_item_id": extra.get("id"),
-                    "role": _cat(extra) or "item",
-                    "name": extra.get("title") or extra.get("name") or "Garment",
-                    "category": extra.get("category"),
-                    "image_url": _best_img(extra),
-                })
-
-        _ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "accessory": 5}
-        _raw_by_id = {str(i.get("id")): i for i in items if i.get("id")}
-
-        def _fallback_role_key(it: dict) -> tuple[int, int]:
-            role = str(it.get("role") or "").lower()
-            doc = _raw_by_id.get(str(it.get("closet_item_id") or it.get("id") or ""))
-            ow_sub = 0 if role != "outerwear" else (0 if (doc and is_midlayer_outerwear(doc)) else 1)
-            return (_ROLE_ORDER.get(role, 99), ow_sub)
-
-        selected_items.sort(key=_fallback_role_key)
+        selected_items = assembled["hydrated_items"]
+        proposal_eval = assembled["evaluation"]
 
         # Generate vibrant title based on selected items & occasion
         user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
@@ -1212,8 +867,8 @@ async def _generate_and_save_daily_proposal(
         }
         for it in repaired_inputs
     ]
-    _ROLE_ORDER = {"top": 1, "dress": 1, "outerwear": 2, "bottom": 3, "shoes": 4, "footwear": 4, "accessory": 5}
-    selected_items.sort(key=lambda it: _ROLE_ORDER.get(str(it.get("role") or "").lower(), 99))
+    from app.services.outfit_assembler import sort_outfit_items_anatomically
+    sort_outfit_items_anatomically(selected_items, raw_by_id=docs_by_id)
     proposal_harmony = int(proposal_eval.get("harmony_score", 85))
     from app.services.stylist_qa_engine import _BARE_LIST_PREFIX_RE, _build_curated_rationale
     if not ai_generated or not proposal_desc or _BARE_LIST_PREFIX_RE.match(proposal_desc.strip()):

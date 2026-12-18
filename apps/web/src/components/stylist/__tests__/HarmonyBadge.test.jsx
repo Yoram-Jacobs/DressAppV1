@@ -1,8 +1,25 @@
 import fs from 'fs';
 import path from 'path';
-import { getCssBackground, translateColorName } from '../HarmonyBadge';
+import React from 'react';
+import '@testing-library/jest-dom';
+import { render, screen } from '@testing-library/react';
+import { HarmonyBadge, computeHarmony, getCssBackground, translateColorName } from '../HarmonyBadge';
 import enLocale from '../../../../../../packages/i18n/locales/en.json';
 import heLocale from '../../../../../../packages/i18n/locales/he.json';
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key, opts) => opts?.defaultValue ?? key,
+    i18n: { language: 'en', dir: () => 'ltr' },
+  }),
+}));
+
+jest.mock('framer-motion', () => ({
+  motion: {
+    div: ({ children, ...props }) => <div {...props}>{children}</div>,
+  },
+  AnimatePresence: ({ children }) => <>{children}</>,
+}));
 
 const VALID_CSS_COLOR_RE = /^(#[0-9a-fA-F]{3,8}|hsl\(\d+,\s*\d+%,\s*\d+%\)|linear-gradient\(.+\))$/;
 
@@ -79,5 +96,32 @@ describe('HarmonyBadge color chip & localization coverage', () => {
         expect(colorMap[k]).toBeTruthy();
       }
     }
+  });
+
+  it('treats brown, navy, olive, and denim as neutral anchors matching backend harmony while preserving swatches', () => {
+    const brownNavy = computeHarmony(['brown', 'navy']);
+    expect(brownNavy).not.toBeNull();
+    expect(brownNavy.verdict).toBe('harmonious');
+    expect(brownNavy.reason).toBe('stylist.harmonyScore.reason.allNeutral');
+    // Visual swatches still render rich navy/brown colors rather than grey
+    expect(getCssBackground('navy')).toBe('#1e3a8a');
+    expect(getCssBackground('brown')).toMatch(VALID_CSS_COLOR_RE);
+  });
+
+  it('prefers backend evaluation.color_harmony over local fallback when valid', () => {
+    render(
+      <HarmonyBadge
+        colors={[{ name: 'red' }, { name: 'green' }]}
+        evaluation={{
+          color_harmony: {
+            verdict: 'harmonious',
+            reason: 'Curated tonal match',
+            palette: [{ name: 'red' }, { name: 'green' }],
+          },
+        }}
+      />
+    );
+    const pill = screen.getByTestId('harmony-badge');
+    expect(pill.className).toContain('bg-emerald-50');
   });
 });

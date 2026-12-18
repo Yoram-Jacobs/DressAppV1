@@ -78,10 +78,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import DressMeShuffler, { detectAccessoryRole, isOuterShellGarment } from '@/components/stylist/DressMeShuffler';
 import OutfitPlannerPane from '@/components/stylist/OutfitPlannerPane';
 import StylistGuidedTour from '@/components/stylist/StylistGuidedTour';
+import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import {
   calculateOutfitValue,
   determineOutfitStyle,
-  calculateOutfitMetrics,
+  extractEvaluationMetrics,
   calculateOverallMatchingGrade,
 } from '@/lib/outfitMetrics';
 import { AttachmentPicker } from '@/components/stylist/AttachmentPicker';
@@ -398,6 +399,25 @@ export default function Stylist() {
   const [schedulingDate, setSchedulingDate] = useStoreState(stylistUIStore, 'schedulingDate');
   const [currentCalendarMonth, setCurrentCalendarMonth] = useStoreState(stylistUIStore, 'currentCalendarMonth');
   const { items: closetItems } = useClosetStore({ prewarm: true });
+  const activeDetailOutfit = activeTab === 'shuffle'
+    ? (selectedSavedOutfit || selectedOutfitForDetail)
+    : (selectedOutfitForDetail || selectedSavedOutfit);
+  const activeDetailGarments = useMemo(
+    () =>
+      Array.isArray(activeDetailOutfit?.garments) && activeDetailOutfit.garments.length > 0
+        ? activeDetailOutfit.garments
+        : (Array.isArray(activeDetailOutfit?.items) ? activeDetailOutfit.items : []),
+    [activeDetailOutfit]
+  );
+  const activeDetailEvaluation = useOutfitEvaluation(activeDetailGarments, {
+    weather: activeDetailOutfit?.weather || null,
+    occasion: activeDetailOutfit?.occasion || activeDetailOutfit?.prompt || 'daily',
+    location: activeDetailOutfit?.usage?.location || null,
+    eventName: activeDetailOutfit?.usage?.event_name || null,
+    closetItems,
+    initialEvaluation: activeDetailOutfit?.aesthetic_evaluation || null,
+    enabled: Boolean(activeDetailOutfit && activeDetailGarments.length > 0),
+  });
   const [isEditingOutfit, setIsEditingOutfit] = useStoreState(stylistUIStore, 'isEditingOutfit');
   const [editOutfitName, setEditOutfitName] = useStoreState(stylistUIStore, 'editOutfitName');
   const [editOutfitDescription, setEditOutfitDescription] = useStoreState(stylistUIStore, 'editOutfitDescription');
@@ -2536,7 +2556,11 @@ export default function Stylist() {
   );
   const renderOutfitDetailPane = (targetOutfit = selectedOutfitForDetail, onCloseDetail = null) => {
     if (!targetOutfit) return null;
-    const detailMetrics = calculateOutfitMetrics(targetOutfit, closetItems);
+    const resolvedDetailEval =
+      (targetOutfit === activeDetailOutfit ? activeDetailEvaluation : null) ||
+      targetOutfit?.aesthetic_evaluation ||
+      null;
+    const detailMetrics = extractEvaluationMetrics(resolvedDetailEval);
     const overallMatchingGrade = calculateOverallMatchingGrade(detailMetrics);
 
     const rawGarments = Array.isArray(targetOutfit?.garments) && targetOutfit.garments.length > 0
@@ -2784,7 +2808,10 @@ export default function Stylist() {
                         {getOutfitName(targetOutfit.name)}
                       </h3>
                       <div className="mt-1">
-                        <HarmonyBadge colors={detailColors.length > 0 ? detailColors : [{ name: 'Neutral' }, { name: 'Earthy' }]} />
+                        <HarmonyBadge
+                          colors={detailColors.length > 0 ? detailColors : [{ name: 'Neutral' }, { name: 'Earthy' }]}
+                          evaluation={resolvedDetailEval}
+                        />
                       </div>
                     </div>
                     {(targetOutfit.description || targetOutfit.prompt) && (

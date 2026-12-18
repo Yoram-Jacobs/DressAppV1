@@ -11,7 +11,7 @@ import {
   resolveOnboardingAvatarFit,
 } from './AvatarViewer2D';
 import { isClosedOuterwear } from '@/lib/closetGarmentFitter';
-import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import { closetStore } from '@/lib/closetStore';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
@@ -233,31 +233,42 @@ export default function OutfitPiecePreview({
   }, [rawMeasurements, effectiveSex]);
 
   const hasDress = Boolean(slots.dress);
+  const evalSlotList = useMemo(
+    () =>
+      [
+        slots.outerwear,
+        slots.top,
+        slots.dress,
+        slots.bottom,
+        slots.shoes,
+        slots.belt,
+        slots.bag,
+        slots.headwear,
+        ...(slots.others || []),
+      ].filter(Boolean),
+    [slots]
+  );
+  const evalClosetItems = useMemo(
+    () => closetItems || closetStore.getSnapshot?.().items || [],
+    [closetItems]
+  );
+  const rawAestheticEval = useOutfitEvaluation(evalSlotList, {
+    weather: weather || outfit?.weather || null,
+    occasion: occasion || outfit?.occasion || 'daily',
+    location: location || null,
+    closetItems: evalClosetItems,
+    initialEvaluation: outfit?.aesthetic_evaluation || null,
+  });
   const aestheticEval = useMemo(() => {
-    const slotList = [
-      slots.outerwear,
-      slots.top,
-      slots.dress,
-      slots.bottom,
-      slots.shoes,
-      slots.belt,
-      slots.bag,
-      slots.headwear,
-      ...(slots.others || []),
-    ].filter(Boolean);
-    const computed = evaluateOutfitAestheticsClient(slotList, {
-      userProfile: effectiveProfile || { sex: effectiveSex },
-      weather: weather || outfit?.weather || null,
-      occasion: occasion || outfit?.occasion || 'daily',
-      location: location || null,
-      closetItems: closetItems || closetStore.getSnapshot?.().items || [],
-    });
     const serverGap = outfit?.aesthetic_evaluation?.wardrobe_gap_note || null;
-    if (serverGap && !computed.wardrobe_gap_note) {
-      return { ...computed, wardrobe_gap_note: serverGap };
+    if (!rawAestheticEval) {
+      return serverGap ? { wardrobe_gap_note: serverGap, issues: [] } : null;
     }
-    return computed;
-  }, [slots, effectiveProfile, effectiveSex, weather, occasion, location, closetItems, outfit]);
+    if (serverGap && !rawAestheticEval.wardrobe_gap_note) {
+      return { ...rawAestheticEval, wardrobe_gap_note: serverGap };
+    }
+    return rawAestheticEval;
+  }, [rawAestheticEval, outfit]);
   const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
   const totalPlaced =
     (slots.headwear ? 1 : 0) +

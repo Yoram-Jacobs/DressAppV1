@@ -26,10 +26,11 @@ import ShareOutfitModal from '@/components/stylist/ShareOutfitModal';
 import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
 import { labelForRole, labelForDressCode } from '@/lib/taxonomy';
 import { formatOutfitTitle, formatOutfitDescription } from '@/lib/outfitLocalization';
+import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import {
   calculateOutfitValue,
   determineOutfitStyle,
-  calculateOutfitMetrics,
+  extractEvaluationMetrics,
   calculateOverallMatchingGrade,
 } from '@/lib/outfitMetrics';
 
@@ -131,9 +132,19 @@ export default function OutfitPlannerPane({
     return buildFallbackOutfitItemsMap(rawGarments, closetItems);
   }, [plannerOutfit?.outfitItems, rawGarments, closetItems]);
 
+  const plannerEvaluation = useOutfitEvaluation(rawGarments, {
+    weather: plannerOutfit?.weather || null,
+    occasion: plannerOutfit?.occasion || plannerOutfit?.prompt || 'daily',
+    location: plannerOutfit?.usage?.location || null,
+    eventName: plannerOutfit?.usage?.event_name || null,
+    closetItems,
+    initialEvaluation: plannerOutfit?.aesthetic_evaluation || null,
+    enabled: hasGarments,
+  });
+
   const detailMetrics = useMemo(
-    () => (hasGarments ? calculateOutfitMetrics(plannerOutfit, closetItems) : null),
-    [hasGarments, plannerOutfit, closetItems]
+    () => (hasGarments ? extractEvaluationMetrics(plannerEvaluation) : null),
+    [hasGarments, plannerEvaluation]
   );
 
   const overallMatchingGrade = useMemo(
@@ -257,6 +268,7 @@ export default function OutfitPlannerPane({
                   <div className="mt-1">
                     <HarmonyBadge
                       colors={detailColors.length > 0 ? detailColors : [{ name: 'Neutral' }, { name: 'Earthy' }]}
+                      evaluation={plannerEvaluation}
                     />
                   </div>
                 </div>

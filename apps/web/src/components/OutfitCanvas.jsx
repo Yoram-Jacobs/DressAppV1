@@ -222,7 +222,7 @@ export function OutfitCanvasPreview({ canvas, onExpand }) {
         </div>
         {outfitColors.length >= 2 && (
           <div className="shrink-0">
-            <HarmonyBadge colors={outfitColors} />
+            <HarmonyBadge colors={outfitColors} evaluation={canvas?.aesthetic_evaluation || null} />
           </div>
         )}
       </div>
@@ -311,7 +311,7 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
           <h2 className="text-[14px] font-semibold text-text-brand">{canvas.summary || t('components.outfitCanvas.your_outfit', { defaultValue: 'Your outfit' })}</h2>
           {outfitColors.length >= 2 && (
             <div className="mt-1.5 mb-1">
-              <HarmonyBadge colors={outfitColors} />
+              <HarmonyBadge colors={outfitColors} evaluation={canvas?.aesthetic_evaluation || null} />
             </div>
           )}
           {canvas.brief && (

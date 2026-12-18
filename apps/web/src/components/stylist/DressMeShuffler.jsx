@@ -39,7 +39,7 @@ import { Label } from '@/components/ui/label';
 import { useDailySuggestionsStore } from '@/lib/dailySuggestionsStore';
 import { useAuth } from '@/lib/auth';
 import { useLocation as useAppLocation } from '@/lib/location';
-import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 
 const DRESS_CODE_OPTIONS = ['all', 'casual', 'smart-casual', 'business', 'formal', 'athletic', 'traditional'];
@@ -861,15 +861,15 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
   }, [currentOutfitPieces]);
 
   // Real-time Aesthetic, Fit-Layering & Context Evaluation
-  const aestheticEval = useMemo(() => {
-    const pieceList = currentOutfitPieces.map(({ item, role }) => ({ ...item, role }));
-    return evaluateOutfitAestheticsClient(pieceList, {
-      userProfile: user || {},
-      weather: effectiveWeather,
-      occasion: selectedStyle === 'all' ? 'daily' : selectedStyle,
-      closetItems: items,
-    });
-  }, [currentOutfitPieces, user, effectiveWeather, selectedStyle, items]);
+  const shufflerPieceList = useMemo(
+    () => currentOutfitPieces.map(({ item, role }) => ({ ...item, role })),
+    [currentOutfitPieces]
+  );
+  const aestheticEval = useOutfitEvaluation(shufflerPieceList, {
+    weather: effectiveWeather,
+    occasion: selectedStyle === 'all' ? 'daily' : selectedStyle,
+    closetItems: items,
+  });
 
   const isAiRationaleFresh = Boolean(aiRationale && aiRationaleOutfitKey && aiRationaleOutfitKey === currentOutfitKey);
 

@@ -95,10 +95,6 @@ export const api = {
     client
       .delete(`/outfits/${encodeURIComponent(outfitId)}`)
       .then((r: any) => r.data),
-  evaluateOutfit: (body: any) =>
-    client
-      .post('/outfits/evaluate', body)
-      .then((r: any) => r.data),
   trackAdImpression: (id: string, token?: string) =>
     client
       .post(`/promotions/impression/${encodeURIComponent(id)}`, token ? { token } : {})

@@ -46,7 +46,7 @@ import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
 import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
 import { closetStore } from '@/lib/closetStore';
 import { resolveNormalizedFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
-import { evaluateOutfitAestheticsClient } from '@/lib/outfitAesthetics';
+import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import { resolveGloveSpec } from '@/lib/gloveBuilder3D';
 import { RE_HAT_BANDANA, RE_HAT_HEADBAND, RE_SKIRT_TERMS, resolveGarmentLength } from '@/lib/garmentBuilder3D';
@@ -1000,16 +1000,21 @@ export default function DressingRoom3D({
     setCollarModeOverride(null);
   }, [itemsSignature, hasNecktie]);
 
-  const aestheticEval = useMemo(() => {
-    const visibleItems = activeGarments.filter(isGarmentVisible);
-    return evaluateOutfitAestheticsClient(visibleItems, {
-      userProfile: effectiveProfile || { sex: activeSex },
-      weather: weather || outfit?.weather || null,
-      occasion: occasion || outfit?.occasion || 'daily',
-      location,
-      closetItems: closetItems || closetStore.getSnapshot?.().items || [],
-    });
-  }, [activeGarments, isGarmentVisible, effectiveProfile, activeSex, weather, outfit, occasion, location, closetItems]);
+  const visibleEvaluationItems = useMemo(
+    () => activeGarments.filter(isGarmentVisible),
+    [activeGarments, isGarmentVisible]
+  );
+  const evalClosetItems = useMemo(
+    () => closetItems || closetStore.getSnapshot?.().items || [],
+    [closetItems]
+  );
+  const aestheticEval = useOutfitEvaluation(visibleEvaluationItems, {
+    weather: weather || outfit?.weather || null,
+    occasion: occasion || outfit?.occasion || 'daily',
+    location,
+    closetItems: evalClosetItems,
+    initialEvaluation: outfit?.aesthetic_evaluation || null,
+  });
 
   const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
 

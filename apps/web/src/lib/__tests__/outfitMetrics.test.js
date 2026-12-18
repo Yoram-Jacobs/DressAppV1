@@ -1,7 +1,7 @@
 import {
   calculateOutfitValue,
   determineOutfitStyle,
-  calculateOutfitMetrics,
+  extractEvaluationMetrics,
   calculateOverallMatchingGrade,
 } from '@/lib/outfitMetrics';
 
@@ -89,24 +89,27 @@ describe('outfitMetrics helpers', () => {
     });
   });
 
-  describe('calculateOutfitMetrics and calculateOverallMatchingGrade', () => {
-    it('returns null metrics and 0 grade when outfit is null', () => {
-      expect(calculateOutfitMetrics(null, closetItems)).toBeNull();
+  describe('extractEvaluationMetrics and calculateOverallMatchingGrade', () => {
+    it('returns null metrics and 0 grade when evaluation is null or missing metrics', () => {
+      expect(extractEvaluationMetrics(null)).toBeNull();
+      expect(extractEvaluationMetrics({})).toBeNull();
       expect(calculateOverallMatchingGrade(null)).toBe(0);
     });
 
-    it('scores neutral solid same-size outfit highly', () => {
-      const outfit = {
-        garments: [
-          { closet_item_id: 'item-1', role: 'top' },
-          { id: 'item-2', role: 'bottom' },
-        ],
-        usage: {
-          event_name: 'Client Lunch',
-          location: 'City Museum',
+    it('extracts canonical 6-dimension metrics and uses backend overall grade', () => {
+      const evalPayload = {
+        harmony_score: 95,
+        metrics: {
+          color: 98,
+          pattern: 95,
+          fit: 98,
+          weather: 92,
+          event: 95,
+          location: 90,
+          overall: 95,
         },
       };
-      const metrics = calculateOutfitMetrics(outfit, closetItems);
+      const metrics = extractEvaluationMetrics(evalPayload);
       expect(metrics).toEqual({
         color: 98,
         pattern: 95,
@@ -114,31 +117,32 @@ describe('outfitMetrics helpers', () => {
         weather: 92,
         event: 95,
         location: 90,
+        overall: 95,
       });
       expect(calculateOverallMatchingGrade(metrics)).toBe(95);
     });
 
-    it('penalizes clashing patterns, mixed sizes, winter+summer seasons, and sporty wear at sensitive locations', () => {
-      const outfit = {
-        items: [
-          { closet_item_id: 'item-1', role: 'top' },
-          { closet_item_id: 'item-3', role: 'bottom' },
-          { closet_item_id: 'item-4', role: 'outerwear' },
-        ],
-        usage: {
-          location: 'Historic Church',
+    it('clamps out-of-range values and falls back to 6-dimension average when overall is omitted', () => {
+      const metrics = extractEvaluationMetrics({
+        metrics: {
+          color: 105,
+          pattern: 65,
+          fit: 85,
+          weather: -5,
+          event: 75,
+          location: 45,
         },
-      };
-      const metrics = calculateOutfitMetrics(outfit, closetItems);
-      expect(metrics).toEqual({
-        color: 90, // black (neutral) + coral + turquoise
-        pattern: 65, // floral + striped (>1 patterned)
-        fit: 85, // M, L, S
-        weather: 60, // winter + summer
-        event: 75,
-        location: 45, // sporty at church
       });
-      expect(calculateOverallMatchingGrade(metrics)).toBe(70);
+      expect(metrics.color).toBe(100);
+      expect(metrics.weather).toBe(0);
+      expect(calculateOverallMatchingGrade({
+        color: 90,
+        pattern: 65,
+        fit: 85,
+        weather: 60,
+        event: 75,
+        location: 45,
+      })).toBe(70);
     });
   });
 });

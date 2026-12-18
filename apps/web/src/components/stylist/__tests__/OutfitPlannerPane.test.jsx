@@ -2,6 +2,14 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { render, screen, fireEvent } from '@testing-library/react';
 import OutfitPlannerPane from '../OutfitPlannerPane';
+import { clearOutfitEvaluationCache } from '@/lib/outfitAesthetics';
+
+const mockEvaluateOutfit = jest.fn(() => Promise.resolve(null));
+jest.mock('@/lib/api', () => ({
+  api: {
+    evaluateOutfit: (...args) => mockEvaluateOutfit(...args),
+  },
+}));
 
 const mockNavigate = jest.fn();
 
@@ -94,8 +102,10 @@ jest.mock('@/components/ui/tabs', () => {
   };
 });
 
-jest.mock('@/components/stylist/HarmonyBadge', () => ({ colors }) => (
-  <div data-testid="mock-harmony-badge">{(colors || []).map((c) => c.name).join(',')}</div>
+jest.mock('@/components/stylist/HarmonyBadge', () => ({ colors, evaluation }) => (
+  <div data-testid="mock-harmony-badge" data-verdict={evaluation?.color_harmony?.verdict || ''}>
+    {(colors || []).map((c) => c.name).join(',')}
+  </div>
 ));
 
 describe('OutfitPlannerPane', () => {
@@ -138,10 +148,30 @@ describe('OutfitPlannerPane', () => {
     weather: 'Sunny, 22°C',
     occasion: 'smart-casual',
     usage: { date: '2026-12-15' },
+    aesthetic_evaluation: {
+      harmony_score: 89,
+      is_aesthetic_pass: true,
+      issues: [],
+      visual_conflicts: [],
+      metrics: {
+        color: 98,
+        pattern: 95,
+        fit: 98,
+        weather: 85,
+        event: 75,
+        location: 80,
+        overall: 89,
+      },
+      color_harmony: {
+        verdict: 'harmonious',
+        reason: 'stylist.harmonyScore.reason.allNeutral',
+      },
+    },
   };
 
   beforeEach(() => {
     jest.clearAllMocks();
+    clearOutfitEvaluationCache();
     mockAvatarViewerProps.length = 0;
     mockShareModalCalls.length = 0;
   });

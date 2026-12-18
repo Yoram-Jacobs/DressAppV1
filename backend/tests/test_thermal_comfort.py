@@ -241,7 +241,7 @@ async def test_ensure_complete_outfit_prevents_bare_tee_in_15c_rain():
     assert roles == ["top", "outerwear", "bottom", "shoes"]
     assert any(it["closet_item_id"] == "coat1" for it in prop_with_coat["items"])
 
-    # 2. Closet has NO outerwear, but has a sweater/sweatshirt -> must swap bare tee to sweater
+    # 2. Closet has NO outer coat, only a knit sweater -> layers sweater as mid-layer/outerwear over base tee
     prop_no_coat = {
         "name": "Rain Look",
         "why": "Rainy work outfit.",
@@ -260,7 +260,28 @@ async def test_ensure_complete_outfit_prevents_bare_tee_in_15c_rain():
     _ensure_complete_outfit(prop_no_coat, closet_with_sweater, weather=rainy_15, lang="en")
     chosen_ids = {it["closet_item_id"] for it in prop_no_coat["items"]}
     assert "sw1" in chosen_ids
-    assert "tee1" not in chosen_ids
+    assert [it["role"] for it in prop_no_coat["items"]] == ["top", "outerwear", "bottom", "shoes"]
+
+    # 3. Closet has NO coat and NO sweater, only a long-sleeve base shirt -> swaps bare tee to long-sleeve top
+    prop_long_sleeve = {
+        "name": "Rain Look",
+        "why": "Rainy work outfit.",
+        "items": [
+            {"closet_item_id": "tee1", "role": "top", "title": "Grey Short-Sleeve T-Shirt"},
+            {"closet_item_id": "jeans1", "role": "bottom", "title": "Black Jeans"},
+            {"closet_item_id": "boots1", "role": "shoes", "title": "Leather Boots"},
+        ],
+    }
+    closet_with_long_sleeve = [
+        {"id": "tee1", "title": "Grey Short-Sleeve T-Shirt", "category": "top"},
+        {"id": "ls1", "title": "Navy Long-Sleeve Cotton Shirt", "category": "top"},
+        {"id": "jeans1", "title": "Black Jeans", "category": "bottom"},
+        {"id": "boots1", "title": "Leather Boots", "category": "shoes"},
+    ]
+    _ensure_complete_outfit(prop_long_sleeve, closet_with_long_sleeve, weather=rainy_15, lang="en")
+    ls_chosen_ids = {it["closet_item_id"] for it in prop_long_sleeve["items"]}
+    assert "ls1" in ls_chosen_ids
+    assert "tee1" not in ls_chosen_ids
 
 
 def test_scheduler_fallback_includes_outerwear_in_15c_rain_tag_mode():

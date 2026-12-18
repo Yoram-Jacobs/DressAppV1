@@ -173,547 +173,64 @@ def _generate_fallback_advice(
     target_date_str: str | None = None,
     description: str | None = None,
 ) -> dict[str, Any]:
-    """Generate outfit recommendations based on closet items and user preferences, with strict category validation and rotation."""
+    """Generate aesthetically evaluated deterministic outfit recommendations via Outfit Assembler."""
     if not closet_items:
         return {
             "reasoning_summary": "No clothing items available in closet.",
-            "outfit_recommendations": []
+            "outfit_recommendations": [],
         }
 
-    from app.services.stylist_scheduler_brain import (
-        norm_category,
-        matches_style_func,
-        matches_season_func,
-        item_has_any_tag,
-        calculate_garment_style_score,
-        compute_item_rotation_penalties,
-        violates_description_pairing,
-        _description_mandates_short_sleeve,
-        _build_hydrated_item,
+    from app.services.outfit_assembler import assemble_deterministic_outfit
+
+    assembled = assemble_deterministic_outfit(
+        closet_items,
+        user_profile={
+            "occupation": occupation,
+            "scheduler_settings": {"respect_occupation": respect_occupation},
+        },
+        weather=weather_ctx,
+        occasion=style_dress_for or "daily",
+        date_str=target_date_str,
+        filter_tags=filter_tags,
+        is_tags_filter=is_tags_filter,
+        occupation=occupation,
+        respect_occupation=respect_occupation,
+        user_description=description,
+        recent_item_weights=recent_item_weights,
+        exclude_item_ids=exclude_item_ids,
+        accessory_probability=1.0,
     )
-    from app.services.thermal_comfort import (
-        augment_accessories_for_weather,
-        augment_tagged_outerwear_for_weather,
-        augment_tagged_tops_for_layering,
-        is_heavy_coat_garment,
-        is_non_warm_headwear,
-        is_rainy_weather,
-        is_sleeveless_garment,
-        is_sleeveless_or_short_tee,
-        is_summer_headwear,
-        needs_warm_headwear,
-        pick_complementary_layer,
-        requires_thermal_layering,
-        score_item_thermal_preference,
-    )
-    from app.services.stylist_qa_engine import is_shorts_garment
-
-    clean_items = []
-    for it in closet_items:
-        c = dict(it)
-        if "_id" in c:
-            c.pop("_id")
-        clean_items.append(c)
-
-    # Determine target season and thermal comfort assessment
-    needs_layering, thermal_assessment = requires_thermal_layering(
-        weather_ctx, occasion=style_dress_for or ""
-    )
-    is_rain = is_rainy_weather(weather_ctx)
-    target_season = thermal_assessment.target_season if thermal_assessment else None
-    if not target_season and weather_ctx:
-        temp = weather_ctx.get("temp_c")
-        if temp is not None:
-            if temp >= 23:
-                target_season = "summer"
-            elif temp <= 15:
-                target_season = "winter"
-            else:
-                target_season = "spring"
-
-    # Bucket items strictly by normalized category
-    tops = [it for it in clean_items if norm_category(it.get("category")) == "top"]
-    bottoms = [it for it in clean_items if norm_category(it.get("category")) == "bottom"]
-    shoes = [it for it in clean_items if norm_category(it.get("category")) == "shoes"]
-    dresses = [it for it in clean_items if norm_category(it.get("category")) == "dress"]
-    outerwear = [it for it in clean_items if norm_category(it.get("category")) == "outerwear"]
-    accessories = [it for it in clean_items if norm_category(it.get("category")) == "accessory"]
-    all_outerwear = list(outerwear)
-    all_accessories = list(accessories)
-
-    # When in strict tag filtering mode:
-    if is_tags_filter and filter_tags:
-        tagged_tops = [it for it in tops if item_has_any_tag(it, filter_tags)]
-        if tagged_tops:
-            tops = augment_tagged_tops_for_layering(
-                tagged_tops, tops, has_outerwear=bool(outerwear), needs_layering=needs_layering
-            )
-        tagged_bottoms = [it for it in bottoms if item_has_any_tag(it, filter_tags)]
-        if tagged_bottoms:
-            bottoms = tagged_bottoms
-        tagged_shoes = [it for it in shoes if item_has_any_tag(it, filter_tags)]
-        if tagged_shoes:
-            shoes = tagged_shoes
-        # Non-essential categories cleared if no tagged items exist (preserving outerwear in cool/rainy weather)
-        tagged_dresses = [it for it in dresses if item_has_any_tag(it, filter_tags)]
-        dresses = tagged_dresses
-        tagged_outerwear = [it for it in outerwear if item_has_any_tag(it, filter_tags)]
-        if tagged_outerwear or not needs_layering:
-            outerwear = augment_tagged_outerwear_for_weather(
-                tagged_outerwear, all_outerwear, thermal_assessment, is_rain=is_rain
-            )
-        tagged_accessories = [it for it in accessories if item_has_any_tag(it, filter_tags)]
-        accessories = augment_accessories_for_weather(
-            tagged_accessories, all_accessories, thermal_assessment, is_rain=is_rain
-        )
-
-    # Check if there is at least one exact case-insensitive tag match in the user's closet
-    has_exact_tag_match = False
-    if style_dress_for:
-        tokens = [t.strip().lower() for t in style_dress_for.replace(";", ",").split(",") if t.strip()]
-        if not tokens:
-            tokens = [style_dress_for.strip().lower()]
-        for it in clean_items:
-            it_tags = [str(t).lower() for t in (it.get("tags") or [])]
-            it_custom = [str(t).lower() for t in (it.get("custom_tags") or [])]
-            it_cultural = [str(t).lower() for t in (it.get("cultural_tags") or [])]
-            combined = it_tags + it_custom + it_cultural
-            if any(tok in combined or any(tok in t for t in combined) for tok in tokens):
-                has_exact_tag_match = True
-                break
-
-    # Score item helper with recency and wear penalties
-    def score_item(it: dict) -> int:
-        score = calculate_garment_style_score(
-            it, 
-            style_dress_for, 
-            is_tags_mode=is_tags_filter,
-            occupation=occupation,
-            respect_occupation=respect_occupation,
-            description=description,
-        )
-        if matches_season_func(it, target_season):
-            score += 10
-        if thermal_assessment is not None:
-            t_pen, t_bonus = score_item_thermal_preference(
-                it,
-                norm_category(it.get("category")),
-                thermal_assessment,
-                needs_layering=needs_layering,
-                is_rain=is_rain,
-                is_shorts=is_shorts_garment(it),
-            )
-            score += t_bonus - t_pen
-
-        recent_penalty, net_wear_penalty = compute_item_rotation_penalties(
-            it,
-            recent_item_weights,
-            target_date_str,
-            past_item_ids={str(eid) for eid in (exclude_item_ids or [])} if exclude_item_ids else None,
-        )
-        score -= recent_penalty + net_wear_penalty
-        return score
-
-    # Sort each bucket: primary by score descending, tie-broken by date-salted rotation hash
-    def bucket_sort_key(it: dict) -> tuple:
-        s = score_item(it)
-        cid = str(it.get("id") or "")
-        date_seed = f"{target_date_str or ''}_{cid}"
-        rot = (abs(hash(date_seed)) % 1000)
-        return (-s, rot)
-
-    tops.sort(key=bucket_sort_key)
-    bottoms.sort(key=bucket_sort_key)
-    shoes.sort(key=bucket_sort_key)
-    dresses.sort(key=bucket_sort_key)
-    outerwear.sort(key=bucket_sort_key)
-    accessories.sort(key=bucket_sort_key)
-
-    all_outfits = []
-
-    def is_formal_tie(acc: dict) -> bool:
-        sub_cat = str(acc.get("sub_category") or "").lower()
-        title = str(acc.get("title") or acc.get("name") or "").lower()
-        tags = [str(t).lower() for t in (acc.get("tags") or [])]
-        return any(w in title for w in ("necktie", "silk tie", "polka dot", "עניבה", "עניבת")) or "tie" in sub_cat or title.strip() == "tie"
-
-    def is_formal_shirt_or_blazer(top: dict) -> bool:
-        title = str(top.get("title") or top.get("name") or "").lower()
-        dc = str(top.get("dress_code") or "").lower()
-        return any(w in title for w in ("button", "dress shirt", "collared", "blazer", "suit", "חולצה מכופתרת", "בלייזר", "חליפה")) or dc in ("business", "formal")
-
-    def _pick_outerwear_for(base_items: list[dict[str, Any]], used_ids: set[str]) -> dict[str, Any] | None:
-        if not needs_layering or not outerwear:
-            return None
-        from app.services.thermal_comfort import (
-            collect_suit_group_ids,
-            is_protective_sleeved_outerwear,
-            is_rain_appropriate_outerwear,
-            is_suit_waistcoat,
-        )
-
-        suit_gids = collect_suit_group_ids(clean_items)
-        has_bare_top = any(is_sleeveless_or_short_tee(it) for it in base_items)
-        cands = [
-            o for o in outerwear
-            if o.get("id") not in used_ids
-            and not is_suit_waistcoat(o, clean_items, suit_group_ids=suit_gids)
-            and (not (is_rain or has_bare_top) or is_protective_sleeved_outerwear(o))
-        ]
-        if description:
-            compat = [o for o in cands if not violates_description_pairing(base_items + [o], description)]
-            if compat:
-                cands = compat
-        if thermal_assessment is not None and not thermal_assessment.heavy_coat_allowed:
-            light = [o for o in cands if not is_heavy_coat_garment(o)]
-            chilly_morning_coat_ok = bool(
-                thermal_assessment.commute_temp_c is not None
-                and thermal_assessment.commute_temp_c <= 13.0
-            )
-            if light or (not is_rain and not chilly_morning_coat_ok):
-                cands = light
-        if is_rain and cands:
-            cands.sort(
-                key=lambda o: (
-                    0 if is_rain_appropriate_outerwear(o) else 1,
-                    -score_item(o),
-                )
-            )
-        return cands[0] if cands else None
-
-    short_mandated = _description_mandates_short_sleeve(description)
-
-    # 1. Two-Piece outfits (Top + Bottom + Shoes, with optional Outerwear/Accessory)
-    for top in tops:
-        top_is_formal = is_formal_shirt_or_blazer(top)
-        for bottom in bottoms:
-            if top.get("id") == bottom.get("id"):
-                continue
-            if description and violates_description_pairing([top, bottom], description):
-                continue
-            for chosen_shoe in (shoes if shoes else [None]):
-                if chosen_shoe and chosen_shoe.get("id") in {top.get("id"), bottom.get("id")}:
-                    continue
-                used_ids = {top.get("id"), bottom.get("id")}
-                if chosen_shoe:
-                    used_ids.add(chosen_shoe.get("id"))
-
-                base_combo = [x for x in (top, bottom, chosen_shoe) if x]
-                if description and violates_description_pairing(base_combo, description):
-                    continue
-                chosen_ow = _pick_outerwear_for(base_combo, used_ids)
-                if chosen_ow:
-                    used_ids.add(chosen_ow.get("id"))
-                full_combo = base_combo + ([chosen_ow] if chosen_ow else [])
-                if description and violates_description_pairing(full_combo, description):
-                    continue
-
-                chosen_ow2 = (
-                    pick_complementary_layer(
-                        [chosen_ow],
-                        top,
-                        [o for o in outerwear if o.get("id") not in used_ids],
-                        thermal_assessment,
-                        is_rain=is_rain,
-                    )
-                    if chosen_ow
-                    else None
-                )
-                if chosen_ow2 and description and violates_description_pairing(full_combo + [chosen_ow2], description):
-                    chosen_ow2 = None
-                if chosen_ow2:
-                    used_ids.add(chosen_ow2.get("id"))
-                    full_combo = [*full_combo, chosen_ow2]
-
-                # Only pick accessories that don't clash (e.g. no neckties on casual T-shirts/shorts)
-                want_warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
-                outfit_accs = [
-                    a for a in accessories
-                    if a.get("id") not in used_ids
-                    and (not is_formal_tie(a) or top_is_formal)
-                    and not (want_warm_hat and is_non_warm_headwear(a))
-                ]
-                chosen_acc = outfit_accs[0] if outfit_accs else None
-
-                # Thermal guard: heavily penalize bare short-sleeve/sleeveless top without outerwear or warm top in cool/rainy weather
-                bare_top_penalty = 0
-                if needs_layering and not chosen_ow and is_sleeveless_or_short_tee(top):
-                    if not (short_mandated and not is_sleeveless_garment(top)):
-                        bare_top_penalty = 500
-
-                score = (
-                    score_item(top)
-                    + score_item(bottom)
-                    + (score_item(chosen_shoe) if chosen_shoe else 0)
-                    + (score_item(chosen_ow) if chosen_ow else 0)
-                    + (score_item(chosen_ow2) if chosen_ow2 else 0)
-                    + (score_item(chosen_acc) if chosen_acc else 0)
-                    - bare_top_penalty
-                )
-                top_clean = top.get("clean_image_url") or top.get("reconstructed_image_url") or top.get("cutout_url") or top.get("thumbnail_data_url") or top.get("image_url")
-                bottom_clean = bottom.get("clean_image_url") or bottom.get("reconstructed_image_url") or bottom.get("cutout_url") or bottom.get("thumbnail_data_url") or bottom.get("image_url")
-                
-                items = [
-                    {
-                        "role": "top",
-                        "category": top.get("category") or "Top",
-                        "sub_category": top.get("sub_category") or top.get("item_type") or "",
-                        "title": top.get("title") or top.get("name") or "Top",
-                        "name": top.get("name") or top.get("title") or "Top",
-                        "description": top.get("title") or top.get("name") or "Top",
-                        "color": top.get("color") or "",
-                        "clean_image_url": top_clean,
-                        "image_url": top_clean,
-                        "thumbnail_data_url": top.get("thumbnail_data_url") or top_clean,
-                        "id": top.get("id"),
-                        "closet_item_id": top.get("id")
-                    },
-                ]
-                if chosen_ow:
-                    items.append(_build_hydrated_item(chosen_ow, "outerwear"))
-                if chosen_ow2:
-                    items.append(_build_hydrated_item(chosen_ow2, "outerwear"))
-                items.append({
-                        "role": "bottom",
-                        "category": bottom.get("category") or "Bottom",
-                        "sub_category": bottom.get("sub_category") or bottom.get("item_type") or "",
-                        "title": bottom.get("title") or bottom.get("name") or "Bottom",
-                        "name": bottom.get("name") or bottom.get("title") or "Bottom",
-                        "description": bottom.get("title") or bottom.get("name") or "Bottom",
-                        "color": bottom.get("color") or "",
-                        "clean_image_url": bottom_clean,
-                        "image_url": bottom_clean,
-                        "thumbnail_data_url": bottom.get("thumbnail_data_url") or bottom_clean,
-                        "id": bottom.get("id"),
-                        "closet_item_id": bottom.get("id")
-                    })
-                if chosen_shoe:
-                    shoe_clean = chosen_shoe.get("clean_image_url") or chosen_shoe.get("reconstructed_image_url") or chosen_shoe.get("cutout_url") or chosen_shoe.get("thumbnail_data_url") or chosen_shoe.get("image_url")
-                    items.append({
-                        "role": "shoes",
-                        "category": chosen_shoe.get("category") or "Footwear",
-                        "sub_category": chosen_shoe.get("sub_category") or chosen_shoe.get("item_type") or "",
-                        "title": chosen_shoe.get("title") or chosen_shoe.get("name") or "Shoes",
-                        "name": chosen_shoe.get("name") or chosen_shoe.get("title") or "Shoes",
-                        "description": chosen_shoe.get("title") or chosen_shoe.get("name") or "Shoes",
-                        "color": chosen_shoe.get("color") or "",
-                        "clean_image_url": shoe_clean,
-                        "image_url": shoe_clean,
-                        "thumbnail_data_url": chosen_shoe.get("thumbnail_data_url") or shoe_clean,
-                        "id": chosen_shoe.get("id"),
-                        "closet_item_id": chosen_shoe.get("id")
-                    })
-                if chosen_acc:
-                    acc_clean = chosen_acc.get("clean_image_url") or chosen_acc.get("reconstructed_image_url") or chosen_acc.get("cutout_url") or chosen_acc.get("thumbnail_data_url") or chosen_acc.get("image_url")
-                    items.append({
-                        "role": "accessory",
-                        "category": chosen_acc.get("category") or "Accessory",
-                        "sub_category": chosen_acc.get("sub_category") or chosen_acc.get("item_type") or "",
-                        "title": chosen_acc.get("title") or chosen_acc.get("name") or "Accessory",
-                        "name": chosen_acc.get("name") or chosen_acc.get("title") or "Accessory",
-                        "description": chosen_acc.get("title") or chosen_acc.get("name") or "Accessory",
-                        "color": chosen_acc.get("color") or "",
-                        "clean_image_url": acc_clean,
-                        "image_url": acc_clean,
-                        "thumbnail_data_url": chosen_acc.get("thumbnail_data_url") or acc_clean,
-                        "id": chosen_acc.get("id"),
-                        "closet_item_id": chosen_acc.get("id")
-                    })
-
-                top_title = top.get("title") or top.get("name") or "Top"
-                bottom_title = bottom.get("title") or bottom.get("name") or "Bottom"
-                vibe_label = style_dress_for.strip() if style_dress_for else ("יומיומי" if lang == "he" else "Daily Casual")
-                if lang == "he":
-                    outfit_name = f"מראה {vibe_label}: {top_title} ו-{bottom_title}"
-                    outfit_why = f"המלצה המבוססת על העדפת הסגנון {vibe_label}"
-                else:
-                    outfit_name = f"{vibe_label} Outfit: {top_title} & {bottom_title}"
-                    outfit_why = f"Recommended based on {vibe_label} style preference"
-                all_outfits.append({
-                    "name": outfit_name,
-                    "items": items,
-                    "why": outfit_why,
-                    "confidence": min(0.95, 0.7 + score / 100),
-                    "_score": score,
-                    "_top_id": top.get("id"),
-                    "_bottom_id": bottom.get("id"),
-                    "_shoe_id": chosen_shoe.get("id") if chosen_shoe else None,
-                })
-
-    # 2. One-Piece outfits (Dress / Overall / Suit / Jumpsuit + Shoes, with optional Accessory)
-    for dress in dresses:
-        dress_is_formal = is_formal_shirt_or_blazer(dress)
-        for chosen_shoe in (shoes if shoes else [None]):
-            if chosen_shoe and chosen_shoe.get("id") == dress.get("id"):
-                continue
-            used_ids = {dress.get("id")}
-            if chosen_shoe:
-                used_ids.add(chosen_shoe.get("id"))
-
-            base_combo = [x for x in (dress, chosen_shoe) if x]
-            chosen_ow = _pick_outerwear_for(base_combo, used_ids)
-            if chosen_ow:
-                used_ids.add(chosen_ow.get("id"))
-
-            want_warm_hat = needs_warm_headwear(thermal_assessment, is_rain=is_rain)
-            outfit_accs = [
-                a for a in accessories
-                if a.get("id") not in used_ids
-                and (not is_formal_tie(a) or dress_is_formal)
-                and not (want_warm_hat and is_non_warm_headwear(a))
-            ]
-            chosen_acc = outfit_accs[0] if outfit_accs else None
-
-            score = (
-                score_item(dress) * 2
-                + (score_item(chosen_shoe) if chosen_shoe else 0)
-                + (score_item(chosen_ow) if chosen_ow else 0)
-                + (score_item(chosen_acc) if chosen_acc else 0)
-            )
-            dress_clean = dress.get("clean_image_url") or dress.get("reconstructed_image_url") or dress.get("cutout_url") or dress.get("thumbnail_data_url") or dress.get("image_url")
-            items = [
-                {
-                    "role": "dress",
-                    "category": dress.get("category") or "Dress",
-                    "sub_category": dress.get("sub_category") or dress.get("item_type") or "",
-                    "title": dress.get("title") or dress.get("name") or "One-Piece",
-                    "name": dress.get("name") or dress.get("title") or "One-Piece",
-                    "description": dress.get("title") or dress.get("name") or "One-Piece",
-                    "color": dress.get("color") or "",
-                    "clean_image_url": dress_clean,
-                    "image_url": dress_clean,
-                    "thumbnail_data_url": dress.get("thumbnail_data_url") or dress_clean,
-                    "id": dress.get("id"),
-                    "closet_item_id": dress.get("id")
-                },
-            ]
-            if chosen_ow:
-                items.append(_build_hydrated_item(chosen_ow, "outerwear"))
-            if chosen_shoe:
-                shoe_clean = chosen_shoe.get("clean_image_url") or chosen_shoe.get("reconstructed_image_url") or chosen_shoe.get("cutout_url") or chosen_shoe.get("thumbnail_data_url") or chosen_shoe.get("image_url")
-                items.append({
-                    "role": "shoes",
-                    "category": chosen_shoe.get("category") or "Footwear",
-                    "sub_category": chosen_shoe.get("sub_category") or chosen_shoe.get("item_type") or "",
-                    "title": chosen_shoe.get("title") or chosen_shoe.get("name") or "Shoes",
-                    "name": chosen_shoe.get("name") or chosen_shoe.get("title") or "Shoes",
-                    "description": chosen_shoe.get("title") or chosen_shoe.get("name") or "Shoes",
-                    "color": chosen_shoe.get("color") or "",
-                    "clean_image_url": shoe_clean,
-                    "image_url": shoe_clean,
-                    "thumbnail_data_url": chosen_shoe.get("thumbnail_data_url") or shoe_clean,
-                    "id": chosen_shoe.get("id"),
-                    "closet_item_id": chosen_shoe.get("id")
-                })
-            if chosen_acc:
-                acc_clean = chosen_acc.get("clean_image_url") or chosen_acc.get("reconstructed_image_url") or chosen_acc.get("cutout_url") or chosen_acc.get("thumbnail_data_url") or chosen_acc.get("image_url")
-                items.append({
-                    "role": "accessory",
-                    "category": chosen_acc.get("category") or "Accessory",
-                    "sub_category": chosen_acc.get("sub_category") or chosen_acc.get("item_type") or "",
-                    "title": chosen_acc.get("title") or chosen_acc.get("name") or "Accessory",
-                    "name": chosen_acc.get("name") or chosen_acc.get("title") or "Accessory",
-                    "description": chosen_acc.get("title") or chosen_acc.get("name") or "Accessory",
-                    "color": chosen_acc.get("color") or "",
-                    "clean_image_url": acc_clean,
-                    "image_url": acc_clean,
-                    "thumbnail_data_url": chosen_acc.get("thumbnail_data_url") or acc_clean,
-                    "id": chosen_acc.get("id"),
-                    "closet_item_id": chosen_acc.get("id")
-                })
-
-            dress_title = dress.get("title") or dress.get("name") or "Outfit"
-            vibe_label = style_dress_for.strip() if style_dress_for else ("יומיומי" if lang == "he" else "Daily Casual")
+    items = assembled["hydrated_items"]
+    recs: list[dict[str, Any]] = []
+    if items:
+        vibe_label = style_dress_for.strip() if style_dress_for else ("יומיומי" if lang == "he" else "Daily Casual")
+        primary = next((it for it in items if it.get("role") in ("top", "dress")), items[0])
+        bottom = next((it for it in items if it.get("role") == "bottom"), None)
+        primary_title = primary.get("title") or primary.get("name") or "Outfit"
+        if bottom:
+            bottom_title = bottom.get("title") or bottom.get("name") or "Bottom"
             if lang == "he":
-                dress_name = f"מראה {vibe_label}: {dress_title}"
-                dress_why = f"המלצה המבוססת על העדפת הסגנון {vibe_label}"
+                outfit_name = f"מראה {vibe_label}: {primary_title} ו-{bottom_title}"
+                outfit_why = f"המלצה המבוססת על העדפת הסגנון {vibe_label}"
             else:
-                dress_name = f"{vibe_label} Look: {dress_title}"
-                dress_why = f"Recommended based on {vibe_label} style preference"
-            all_outfits.append({
-                "name": dress_name,
-                "items": items,
-                "why": dress_why,
-                "confidence": min(0.95, 0.7 + score / 100),
-                "_score": score,
-                "_top_id": dress.get("id"),
-                "_bottom_id": dress.get("id"),
-                "_shoe_id": chosen_shoe.get("id") if chosen_shoe else None,
-            })
+                outfit_name = f"{vibe_label} Outfit: {primary_title} & {bottom_title}"
+                outfit_why = f"Recommended based on {vibe_label} style preference"
+        elif lang == "he":
+            outfit_name = f"מראה {vibe_label}: {primary_title}"
+            outfit_why = f"המלצה המבוססת על העדפת הסגנון {vibe_label}"
+        else:
+            outfit_name = f"{vibe_label} Look: {primary_title}"
+            outfit_why = f"Recommended based on {vibe_label} style preference"
 
-    all_outfits.sort(key=lambda x: x["_score"], reverse=True)
-
-    # Pass 1: Select distinct outfits prioritizing unique tops, unique bottoms, AND unique shoes
-    seen_combos = set()
-    used_top_ids = set()
-    used_bottom_ids = set()
-    used_shoe_ids = set()
-    recs = []
-    
-    for o in all_outfits:
-        item_ids = tuple(sorted([item["closet_item_id"] for item in o["items"] if item.get("closet_item_id")]))
-        top_id = o.get("_top_id")
-        bottom_id = o.get("_bottom_id")
-        shoe_id = o.get("_shoe_id")
-        
-        if item_ids and item_ids not in seen_combos:
-            top_ok = (top_id not in used_top_ids) or (len(used_top_ids) >= len(tops))
-            bottom_ok = (bottom_id not in used_bottom_ids) or (len(used_bottom_ids) >= len(bottoms))
-            shoe_ok = (shoe_id not in used_shoe_ids) or (len(used_shoe_ids) >= len(shoes)) or (shoe_id is None)
-            
-            if top_ok and bottom_ok and shoe_ok:
-                seen_combos.add(item_ids)
-                if top_id:
-                    used_top_ids.add(top_id)
-                if bottom_id:
-                    used_bottom_ids.add(bottom_id)
-                if shoe_id:
-                    used_shoe_ids.add(shoe_id)
-                recs.append(o)
-                if len(recs) >= 1:
-                    break
-
-    # Pass 2: If no distinct outfit found, take first available combo
-    if len(recs) < 1:
-        for o in all_outfits:
-            item_ids = tuple(sorted([item["closet_item_id"] for item in o["items"] if item.get("closet_item_id")]))
-            if item_ids and item_ids not in seen_combos:
-                seen_combos.add(item_ids)
-                recs.append(o)
-                if len(recs) >= 1:
-                    break
-
-    for r in recs:
-        r.pop("_score", None)
-        r.pop("_top_id", None)
-        r.pop("_bottom_id", None)
-        r.pop("_shoe_id", None)
-
-    # Fallback if no full combination found, build the best possible complete outfit
-    if not recs:
-        items = []
-        if tops:
-            t = tops[0]
-            items.append({"role": "top", "title": t.get("title") or "Top", "description": t.get("title") or "Top", "closet_item_id": t["id"]})
-        elif dresses:
-            d = dresses[0]
-            items.append({"role": "dress", "title": d.get("title") or "Dress", "description": d.get("title") or "Dress", "closet_item_id": d["id"]})
-        
-        if bottoms and not dresses:
-            b = bottoms[0]
-            items.append({"role": "bottom", "title": b.get("title") or "Bottom", "description": b.get("title") or "Bottom", "closet_item_id": b["id"]})
-
-        if shoes:
-            sh = shoes[0]
-            items.append({"role": "shoes", "title": sh.get("title") or "Shoes", "description": sh.get("title") or "Shoes", "closet_item_id": sh["id"]})
-
-        if items:
-            recs.append({
-                "name": "מראה יומיומי מומלץ" if lang == "he" else "Daily outfit suggestion",
-                "items": items,
-                "why": "הצעה מותאמת אישית מתוך הפריטים הזמינים בארון שלך" if lang == "he" else "Curated suggestion based on available items in your closet",
-                "confidence": 0.7,
-            })
+        harmony = int(assembled.get("harmony_score", 85))
+        confidence = round(min(0.96, max(0.7, harmony / 100.0)), 2)
+        recs.append({
+            "name": outfit_name,
+            "items": items,
+            "why": outfit_why,
+            "confidence": confidence,
+            "aesthetic_evaluation": assembled["evaluation"],
+        })
 
     reasoning = (
         f"הנה הצעות לבוש שנבחרו מהארון שלך עבור: {style_dress_for or 'יומיומי'}."
@@ -722,7 +239,7 @@ def _generate_fallback_advice(
     )
     return {
         "reasoning_summary": reasoning,
-        "outfit_recommendations": recs
+        "outfit_recommendations": recs,
     }
 
 

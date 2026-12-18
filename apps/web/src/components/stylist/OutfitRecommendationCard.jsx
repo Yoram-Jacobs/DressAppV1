@@ -162,7 +162,7 @@ export function OutfitRecommendationCard({ rec, index, sessionId, onItemClick, o
         {/* F1 — Colour Harmony Score Badge */}
         {outfitColors.length >= 2 && (
           <div className="mt-2">
-            <HarmonyBadge colors={outfitColors} />
+            <HarmonyBadge colors={outfitColors} evaluation={rec?.aesthetic_evaluation || null} />
           </div>
         )}
 
