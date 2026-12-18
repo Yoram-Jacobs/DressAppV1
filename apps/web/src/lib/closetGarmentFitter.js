@@ -405,7 +405,7 @@ export function getGarmentAnatomicalEnvelope(
       if (y <= g.yHip) {
         const pelvisHalfW = bottomMetrics.avatarPelvisHalfWidthAtY(y);
         const t = Math.max(0, Math.min(1, (y - g.yWaist) / Math.max(1, g.yHip - g.yWaist)));
-        const ease = 0.35 + 0.55 * t;
+        const ease = 1.0 + 1.1 * t;
         return pelvisHalfW + ease;
       }
       // 2. Skirt flare below hip
@@ -417,7 +417,7 @@ export function getGarmentAnatomicalEnvelope(
         return w0 + (wEnd - w0) * t;
       }
       // 3. Pants / Jeans / Shorts below hip: follow avatar's outer thigh -> knee -> calf -> ankle
-      const wHipOut = g.wHip + (bottomMetrics.isLoose ? 3.2 : 1.6);
+      const wHipOut = g.wHip + (bottomMetrics.isLoose ? 3.6 : 2.3);
       const wKneeOut = g.wOuterKnee + (bottomMetrics.isLoose ? 5.5 : 2.2);
       const wCalfOut = Math.max(wKneeOut, 44.2) + (bottomMetrics.isLoose ? 4.2 : 2.2);
       const wAnkleOut = g.wOuterAnkle + (bottomMetrics.isLoose ? 5.5 : 2.0);
@@ -1210,6 +1210,58 @@ function medianNumber(values, fallback = 0) {
 }
 
 /**
+ * Computes clean opaque top (`yTop`, `topV`) and bottom (`yBot`, `botV`) bounds for
+ * either the left or right torso half `[xStart..xEnd]` so asymmetric/slumped shoulders
+ * align evenly to the avatar shoulder line while keeping both bottom hems level.
+ */
+export function computeTorsoHalfBounds(croppedAlpha, cropW, cropH, xStart, xEnd) {
+  const full = {
+    yTop: 0,
+    yBot: Math.max(0, cropH - 1),
+    topV: 0,
+    botV: 1,
+  };
+  if (!croppedAlpha || cropW < 4 || cropH < 8) return full;
+
+  const x0Raw = Math.max(0, Math.min(cropW - 1, Math.floor(xStart)));
+  const x1Raw = Math.max(x0Raw, Math.min(cropW - 1, Math.floor(xEnd)));
+  const span = Math.max(1, x1Raw - x0Raw + 1);
+  const pad = Math.floor(span * 0.14);
+  const x0 = Math.min(x1Raw, x0Raw + pad);
+  const x1 = Math.max(x0, x1Raw - pad);
+
+  const tops = [];
+  const bots = [];
+  for (let x = x0; x <= x1; x++) {
+    let firstY = -1;
+    let lastY = -1;
+    for (let y = 0; y < cropH; y++) {
+      if (croppedAlpha[y * cropW + x] > 55) {
+        if (firstY === -1) firstY = y;
+        lastY = y;
+      }
+    }
+    if (firstY !== -1 && lastY > firstY) {
+      tops.push(firstY);
+      bots.push(lastY);
+    }
+  }
+  if (tops.length === 0) return full;
+
+  tops.sort((a, b) => a - b);
+  bots.sort((a, b) => a - b);
+  const yTop = Math.max(0, Math.min(Math.floor(cropH * 0.42), tops[Math.floor(tops.length * 0.25)]));
+  const minBot = Math.max(Math.floor(cropH * 0.65), yTop + Math.max(8, Math.floor(cropH * 0.30)));
+  const yBot = Math.min(cropH - 1, Math.max(minBot, bots[Math.floor(bots.length * 0.75)]));
+  return {
+    yTop,
+    yBot,
+    topV: yTop / Math.max(1, cropH - 1),
+    botV: (yBot + 1) / Math.max(1, cropH),
+  };
+}
+
+/**
  * Separates the central torso core `[torsoLeftX, torsoRightX]` from extended left
  * and right sleeve wings in a flat-lay or wide-A-pose top cutout, and traces each
  * sleeve column-by-column outward from the torso edge to the cuff tip.
@@ -1619,7 +1671,7 @@ export function buildSleeveRetargetQuads(
 
   const waypoints = getCanonicalArmSpine(g, isLooseOrOuterwear);
   const stations = [];
-  const capX = g.x0 + side * (g.wShoulders * 0.72);
+  const capX = g.x0 + side * (g.wShoulders * 0.64);
   const capY = yTop0 + (g.yShoulders - yTop0) * 0.38;
 
   for (let k = 0; k <= segments; k++) {
@@ -1750,7 +1802,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
   const env = getGarmentAnatomicalEnvelope(garment, roleKey, sex);
   let { g, yTop0, yBot0, yCrotchTarget, bottomMetrics, halfWidthAtY } = env;
   if (options.hoodStripped) {
-    yTop0 = g.yShoulders - g.neckHeight * 0.44;
+    yTop0 = g.yShoulders - g.neckHeight * 0.56;
   }
 
   const outCanvas = document.createElement('canvas');
@@ -2033,14 +2085,16 @@ function warpRealGarmentPhotoToDefaultCanvas(
     }
     coreShoulderSpanU = Math.max(0.28, Math.min(0.98, coreShoulderSpanU));
 
-    // Anchor horizontal centerline using the collar/shoulder zone + dominant torso runs
-    // so an asymmetrically extended sleeve on one side never shifts the collar/torso off the spine
+    // Anchor horizontal centerline using dominant torso runs + lower hem when separated wings exist
+    // so an asymmetrically extended sleeve or slumped hood never pulls the torso spine off-center.
     const isHoodieTop = !options.hoodStripped && isHoodieGarment(garment);
     const collarStartFrac = isHoodieTop ? 0.22 : 0.04;
     const collarEndFrac = isHoodieTop ? 0.34 : 0.26;
     const collarCenters = [];
-    for (let s = Math.floor(SLICES * collarStartFrac); s <= Math.floor(SLICES * collarEndFrac); s++) {
-      collarCenters.push(0.5 * (smoothU0[s] + smoothU1[s]));
+    if (innerTorsoCenters.length < 2) {
+      for (let s = Math.floor(SLICES * collarStartFrac); s <= Math.floor(SLICES * collarEndFrac); s++) {
+        collarCenters.push(0.5 * (smoothU0[s] + smoothU1[s]));
+      }
     }
     for (let s = Math.floor(SLICES * 0.78); s <= Math.floor(SLICES * 0.92); s++) {
       collarCenters.push(0.5 * (smoothU0[s] + smoothU1[s]));
@@ -2091,36 +2145,101 @@ function warpRealGarmentPhotoToDefaultCanvas(
       drawWingQuads(sleeveInfo.leftWing, -1);
       drawWingQuads(sleeveInfo.rightWing, 1);
 
-      // Pass 2: Draw ONLY the clean central torso core onto the canonical torso envelope
-      // (eliminates any underarm/sleeve cutout holes or asymmetric per-row crushing)
+      // Pass 2: Draw ONLY the clean central torso core onto the canonical torso envelope,
+      // lifting any slumped shoulder independently per side and eliminating upper-shoulder cutouts.
+      const coreMidX = Math.round(0.5 * (sleeveInfo.torsoLeftX + sleeveInfo.torsoRightX));
+      const midJitterPx = Math.round(sleeveInfo.torsoWidth * 0.06);
+      const centeredMidX = Math.max(coreMidX - midJitterPx, Math.min(coreMidX + midJitterPx, midPhotoX));
       const torsoMidX = Math.max(
         sleeveInfo.torsoLeftX + 2,
-        Math.min(sleeveInfo.torsoRightX - 2, midPhotoX)
+        Math.min(sleeveInfo.torsoRightX - 2, centeredMidX)
       );
       const leftTorsoSrcW = Math.max(1, torsoMidX - sleeveInfo.torsoLeftX);
       const rightTorsoSrcW = Math.max(1, sleeveInfo.torsoRightX - torsoMidX);
+      const leftBounds = computeTorsoHalfBounds(
+        croppedAlpha,
+        cropW,
+        cropH,
+        sleeveInfo.torsoLeftX,
+        torsoMidX
+      );
+      const rightBounds = computeTorsoHalfBounds(
+        croppedAlpha,
+        cropW,
+        cropH,
+        torsoMidX,
+        sleeveInfo.torsoRightX
+      );
       const torsoTargetHalfW =
         Math.max(g.wChest + 6.5, g.wHip + 4.5, g.wShoulders * 0.84) * env.easeMult;
       const torsoHalfDestPx = torsoTargetHalfW * SCALE;
 
+      const scanSliceHorizontalRun = (sxStart, sxEnd, syPx, shPx) => {
+        const y0 = Math.max(0, Math.min(cropH - 1, Math.floor(syPx)));
+        const y1 = Math.max(y0 + 1, Math.min(cropH, Math.ceil(syPx + shPx)));
+        let rMin = -1;
+        let rMax = -1;
+        for (let x = sxStart; x <= sxEnd; x++) {
+          let hit = false;
+          for (let y = y0; y < y1; y++) {
+            if (croppedAlpha[y * cropW + x] > 55) {
+              hit = true;
+              break;
+            }
+          }
+          if (hit) {
+            if (rMin === -1) rMin = x;
+            rMax = x;
+          }
+        }
+        return { rMin, rMax };
+      };
+
       for (let s = 0; s < SLICES; s++) {
         const t0 = s / SLICES;
         const t1 = (s + 1) / SLICES;
-        const v0 = mapSvgFractionToPhotoV(t0);
-        const v1 = mapSvgFractionToPhotoV(t1);
-        const sy = v0 * cropH;
-        const sh = Math.max(1, (v1 - v0) * cropH);
+        const vL0 = leftBounds.topV + t0 * (leftBounds.botV - leftBounds.topV);
+        const vL1 = leftBounds.topV + t1 * (leftBounds.botV - leftBounds.topV);
+        const vR0 = rightBounds.topV + t0 * (rightBounds.botV - rightBounds.topV);
+        const vR1 = rightBounds.topV + t1 * (rightBounds.botV - rightBounds.topV);
+        const syL = vL0 * cropH;
+        const shL = Math.max(1, (vL1 - vL0) * cropH);
+        const syR = vR0 * cropH;
+        const shR = Math.max(1, (vR1 - vR0) * cropH);
         const ySvgTop = yTop0 + t0 * (yBot0 - yTop0);
         const ySvgBot = yTop0 + t1 * (yBot0 - yTop0);
         const dy = ySvgTop * SCALE;
         const dh = (ySvgBot - ySvgTop) * SCALE + 0.95;
 
+        let srcLX = sleeveInfo.torsoLeftX;
+        let srcLW = leftTorsoSrcW;
+        let srcRW = rightTorsoSrcW;
+        if (t0 < 0.38) {
+          const leftRun = scanSliceHorizontalRun(sleeveInfo.torsoLeftX, torsoMidX, syL, shL);
+          if (
+            leftRun.rMin !== -1 &&
+            leftRun.rMin > sleeveInfo.torsoLeftX + leftTorsoSrcW * 0.06 &&
+            torsoMidX - leftRun.rMin >= leftTorsoSrcW * 0.42
+          ) {
+            srcLX = leftRun.rMin;
+            srcLW = Math.max(1, torsoMidX - leftRun.rMin);
+          }
+          const rightRun = scanSliceHorizontalRun(torsoMidX, sleeveInfo.torsoRightX, syR, shR);
+          if (
+            rightRun.rMax !== -1 &&
+            rightRun.rMax < sleeveInfo.torsoRightX - rightTorsoSrcW * 0.06 &&
+            rightRun.rMax - torsoMidX >= rightTorsoSrcW * 0.42
+          ) {
+            srcRW = Math.max(1, rightRun.rMax - torsoMidX);
+          }
+        }
+
         ctx.drawImage(
           cropCanvas,
-          sleeveInfo.torsoLeftX,
-          sy,
-          leftTorsoSrcW,
-          sh,
+          srcLX,
+          syL,
+          srcLW,
+          shL,
           g.x0 * SCALE - torsoHalfDestPx,
           dy,
           torsoHalfDestPx + 0.5,
@@ -2129,9 +2248,9 @@ function warpRealGarmentPhotoToDefaultCanvas(
         ctx.drawImage(
           cropCanvas,
           torsoMidX,
-          sy,
-          rightTorsoSrcW,
-          sh,
+          syR,
+          srcRW,
+          shR,
           g.x0 * SCALE,
           dy,
           torsoHalfDestPx,
@@ -2182,8 +2301,8 @@ function warpRealGarmentPhotoToDefaultCanvas(
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
-      const neckRx = Math.max(7.5, g.wNeck * 0.92) * SCALE;
-      const neckRy = 3.0 * SCALE;
+      const neckRx = Math.max(7.2, g.wNeck * 0.90) * SCALE;
+      const neckRy = 2.6 * SCALE;
       ctx.ellipse(g.x0 * SCALE, (yTop0 - 0.8) * SCALE, neckRx, neckRy, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
@@ -2220,7 +2339,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
   const pelvisPhotoSpanU = pelvisSpanSum / Math.max(1, pelvisSpanCnt);
 
   const waistTargetHalfW = halfWidthAtY(yTop0);
-  const pelvisTargetHalfW = g.wHip + 1.5;
+  const pelvisTargetHalfW = g.wHip + 2.3;
 
   const waistFullSvgWidth = Math.max(
     40,
@@ -2230,6 +2349,12 @@ function warpRealGarmentPhotoToDefaultCanvas(
     44,
     Math.min(156, (2 * pelvisTargetHalfW) / Math.max(0.22, pelvisPhotoSpanU))
   );
+
+  const pelvisCenters = [];
+  for (let s = 0; s <= Math.min(SLICES - 1, sHip + 2); s++) {
+    pelvisCenters.push(0.5 * (smoothU0[s] + smoothU1[s]));
+  }
+  const medianPelvisCenterU = medianNumber(pelvisCenters, 0.5);
 
   for (let s = 0; s < SLICES; s++) {
     const t0 = s / SLICES;
@@ -2269,7 +2394,7 @@ function warpRealGarmentPhotoToDefaultCanvas(
     }
 
     const effectiveCenterU = isPantsOrShorts
-      ? Math.max(0.47, Math.min(0.53, sliceCenterU))
+      ? Math.max(0.38, Math.min(0.62, 0.65 * sliceCenterU + 0.35 * medianPelvisCenterU))
       : sliceCenterU;
     const svgLeftX = g.x0 - effectiveCenterU * fullSliceSvgWidth;
     const dx = svgLeftX * SCALE;
@@ -2906,7 +3031,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v8::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v9::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

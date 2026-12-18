@@ -17,7 +17,7 @@ export const CANONICAL_FEMALE_SNAPSHOT_URL = '/models/avatar_female_canonical.pn
 // Cache rendered 3D WebGL snapshots (`data:image/png;base64,...`) keyed by avatar signature
 // so grids with 40+ Saved Outfit cards can render the 3D avatar instantaneously without
 // exceeding the browser's 8-16 active WebGL context limit.
-const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v11_';
+const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v12_';
 const MAX_LOCAL_SNAPSHOTS = 2;
 
 function purgeLegacySnapshots(storage) {
@@ -679,12 +679,12 @@ export function computeMorphInfluences({
     waist_thin: clamp01(Math.max(shapeParams.waist_thin || 0, dW < 0 ? -dW / 18 : 0)),
     hips_wide: clamp01(Math.max(shapeParams.hips_wide || 0, dHip > 0 ? dHip / 24 : 0)),
     hips_narrow: clamp01(Math.max(shapeParams.hips_narrow || 0, dHip < 0 ? -dHip / 20 : 0)),
-    shoulders_wide: clamp01(dSh > 0 ? dSh / 10 : 0),
-    shoulders_narrow: clamp01(dSh < 0 ? -dSh / 10 : 0),
-    arms_long: clamp01(dArm > 0 ? dArm / 14 : 0),
-    arms_short: clamp01(dArm < 0 ? -dArm / 14 : 0),
-    legs_long: clamp01(dIns > 0 ? dIns / 16 : 0),
-    legs_short: clamp01(dIns < 0 ? -dIns / 16 : 0),
+    shoulders_wide: clamp01(Math.max(shapeParams.shoulders_wide || 0, dSh > 0 ? dSh / 10 : 0)),
+    shoulders_narrow: clamp01(Math.max(shapeParams.shoulders_narrow || 0, dSh < 0 ? -dSh / 10 : 0)),
+    arms_long: clamp01(Math.max(shapeParams.arms_long || 0, dArm > 0 ? dArm / 14 : 0)),
+    arms_short: clamp01(Math.max(shapeParams.arms_short || 0, dArm < 0 ? -dArm / 14 : 0)),
+    legs_long: clamp01(Math.max(shapeParams.legs_long || 0, dIns > 0 ? dIns / 16 : 0)),
+    legs_short: clamp01(Math.max(shapeParams.legs_short || 0, dIns < 0 ? -dIns / 16 : 0)),
     ...hairProps.morphs,
   };
 }

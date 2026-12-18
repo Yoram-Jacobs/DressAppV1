@@ -1000,18 +1000,28 @@ export function FittedGarmentLayer({
         }
       }
 
-      const pLeft = warpDefaultAvatarPoint(vb.x, yWidthAnchor, defaultAnatomy, liveAnatomy);
-      const pRight = warpDefaultAvatarPoint(
+      const pLeftAnchor = warpDefaultAvatarPoint(vb.x, yWidthAnchor, defaultAnatomy, liveAnatomy);
+      const pRightAnchor = warpDefaultAvatarPoint(
         vb.x + vb.width,
         yWidthAnchor,
         defaultAnatomy,
         liveAnatomy
       );
+      const pLeftLocal = warpDefaultAvatarPoint(vb.x, y0Mid, defaultAnatomy, liveAnatomy);
+      const pRightLocal = warpDefaultAvatarPoint(
+        vb.x + vb.width,
+        y0Mid,
+        defaultAnatomy,
+        liveAnatomy
+      );
 
-      const anchorCenter = pLeft.centerX ?? 100;
+      const anchorCenter = pLeftAnchor.centerX ?? 100;
+      const localCenter = pLeftLocal.centerX ?? anchorCenter;
       const sliceCenter = pTop.centerX ?? anchorCenter;
-      const halfSpanL = (anchorCenter - pLeft.x) * layerEaseMultiplier;
-      const halfSpanR = (pRight.x - anchorCenter) * layerEaseMultiplier;
+      const halfSpanL =
+        Math.max(anchorCenter - pLeftAnchor.x, localCenter - pLeftLocal.x) * layerEaseMultiplier;
+      const halfSpanR =
+        Math.max(pRightAnchor.x - anchorCenter, pRightLocal.x - localCenter) * layerEaseMultiplier;
 
       const xLeftLive = sliceCenter - halfSpanL;
       const widthLive = halfSpanL + halfSpanR;
@@ -1192,14 +1202,19 @@ function PointCloudMeshOverlay({ garments = {}, liveAnatomy }) {
           }
         }
         const wHoriz = warpDefaultAvatarPoint(v.svg_x, yWidthAnchor, defAnat, liveAnatomy);
+        const wLocal = warpDefaultAvatarPoint(v.svg_x, v.svg_y, defAnat, liveAnatomy);
         const anchorCx = wHoriz.centerX ?? 100;
+        const localCx = wLocal.centerX ?? anchorCx;
         const sliceCx = wVert.centerX ?? anchorCx;
-        const xAdj = sliceCx + (wHoriz.x - anchorCx) * easeMult;
+        const anchorDelta = wHoriz.x - anchorCx;
+        const localDelta = wLocal.x - localCx;
+        const effDelta = Math.abs(localDelta) > Math.abs(anchorDelta) ? localDelta : anchorDelta;
+        const xAdj = sliceCx + effDelta * easeMult;
         return {
           ...v,
           wx: xAdj,
           wy: wVert.y,
-          scaleX: wHoriz.scaleX,
+          scaleX: Math.max(wHoriz.scaleX, wLocal.scaleX),
           scaleY: wVert.scaleY,
         };
       });
@@ -1435,7 +1450,10 @@ export default function AvatarViewer2D({
     const defaultParams = {
       tall: 0, short: 0, heavy: 0, thin: 0,
       busty: 0, waist_thick: 0, waist_thin: 0,
-      hips_wide: 0, hips_narrow: 0
+      hips_wide: 0, hips_narrow: 0,
+      shoulders_wide: 0, shoulders_narrow: 0,
+      arms_long: 0, arms_short: 0,
+      legs_long: 0, legs_short: 0,
     };
     return { ...defaultParams, ...shapeParams };
   }, [shapeParams]);
@@ -1459,12 +1477,12 @@ export default function AvatarViewer2D({
 
     return {
       height: Number(pm.height || pm.height_cm || pm.length) || (baseH + (tall * 15) - (short * 15)),
-      shoulders: Number(pm.shoulders || pm.shoulders_cm || pm.shoulder) || (baseSh + (heavy * 4) - (thin * 3)),
+      shoulders: Number(pm.shoulders || pm.shoulders_cm || pm.shoulder) || (baseSh + (heavy * 4) - (thin * 3) + ((params.shoulders_wide || 0) * 6) - ((params.shoulders_narrow || 0) * 5)),
       chest: Number(pm.chest || pm.chest_cm || pm.bust) || (baseCh + ((params.busty || 0) * 10) + (heavy * 8) - (thin * 6)),
       waist: Number(pm.waist || pm.waist_cm) || (baseW + ((params.waist_thick || 0) * 10) - ((params.waist_thin || 0) * 8) + (heavy * 6)),
       hip: Number(pm.hips || pm.hip || pm.hips_cm) || (baseHip + ((params.hips_wide || 0) * 10) - ((params.hips_narrow || 0) * 8) + (heavy * 6)),
-      armLength: Number(pm.arm_length || pm.armLength || pm.sleeve) || ((isMale ? 64 : 58) + (tall * 5) - (short * 5)),
-      inseam: Number(pm.inseam || pm.inseam_cm || pm.leg_length) || ((isMale ? 82 : 76) + (tall * 8) - (short * 8)),
+      armLength: Number(pm.arm_length || pm.armLength || pm.sleeve) || ((isMale ? 64 : 58) + (tall * 5) - (short * 5) + ((params.arms_long || 0) * 6) - ((params.arms_short || 0) * 6)),
+      inseam: Number(pm.inseam || pm.inseam_cm || pm.leg_length) || ((isMale ? 82 : 76) + (tall * 8) - (short * 8) + ((params.legs_long || 0) * 8) - ((params.legs_short || 0) * 8)),
       footLength: Number(pm.foot_length || pm.footLength || pm.foot_length_cm) || baseFoot,
       gender: isMale ? 'male' : 'female'
     };

@@ -664,4 +664,23 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
       HTMLCanvasElement.prototype.toDataURL = origToDataURL;
     }
   });
+
+  test('computeMorphInfluences propagates shoulders, arms, and legs morphs directly from shapeParams', () => {
+    const influences = computeMorphInfluences({
+      shapeParams: {
+        shoulders_wide: 0.65,
+        shoulders_narrow: 0.25,
+        arms_long: 0.55,
+        arms_short: 0.15,
+        legs_long: 0.80,
+        legs_short: 0.10,
+      },
+    });
+    expect(influences.shoulders_wide).toBeCloseTo(0.65, 5);
+    expect(influences.shoulders_narrow).toBeCloseTo(0.25, 5);
+    expect(influences.arms_long).toBeCloseTo(0.55, 5);
+    expect(influences.arms_short).toBeCloseTo(0.15, 5);
+    expect(influences.legs_long).toBeCloseTo(0.80, 5);
+    expect(influences.legs_short).toBeCloseTo(0.10, 5);
+  });
 });

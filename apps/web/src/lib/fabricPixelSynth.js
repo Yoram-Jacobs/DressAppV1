@@ -3274,7 +3274,10 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
   // so bottom-corner logos, side pockets, and raglan shoulder panels stay 100% visible!
   const placket = detectFrontPlacketCenter(rgba, w, h, uTorsoL, uTorsoR);
   const uSilMid = (uTorsoL + uTorsoR) * 0.5;
-  const uTorsoCenter = placket ? placket.uCenter : uSilMid;
+  const trunkSpanU = uTorsoR - uTorsoL;
+  const uTorsoCenter = placket
+    ? Math.max(uTorsoL + trunkSpanU * 0.35, Math.min(uTorsoR - trunkSpanU * 0.35, placket.uCenter))
+    : uSilMid;
   const rawHalfSpan = Math.min(uTorsoCenter - uTorsoL, uTorsoR - uTorsoCenter);
   const uTorsoHalf = hasHangingSleeves
     ? Math.max(0.10, Math.min(0.40, rawHalfSpan * 0.78))
@@ -4074,10 +4077,12 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       return best;
     };
 
-    const cavL = Math.max(0, xCenterPx - Math.floor(trunkWPx * 0.16));
-    const cavR = Math.min(w - 1, xCenterPx + Math.floor(trunkWPx * 0.16));
-    const cavMaxY = Math.min(h - 1, Math.floor(h * 0.42));
+    const cavHalfFrac = hasProtrudingHood ? 0.24 : 0.16;
+    const cavL = Math.max(0, xCenterPx - Math.floor(trunkWPx * cavHalfFrac));
+    const cavR = Math.min(w - 1, xCenterPx + Math.floor(trunkWPx * cavHalfFrac));
+    const cavMaxY = Math.min(h - 1, Math.floor(h * (hasProtrudingHood ? 0.38 : 0.42)));
     const cavStartY = Math.max(0, Math.min(cavMaxY, hasProtrudingHood ? yCollarCut : yTorsoTopPx));
+    const minContrastRatio = hasProtrudingHood ? 0.26 : 0.40;
     let yInteriorEnd = -1;
     let cleanStreak = 0;
     for (let y = cavStartY; y <= cavMaxY; y++) {
@@ -4091,7 +4096,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
           contrastOrTrans++;
         }
       }
-      if (samples >= 3 && contrastOrTrans / samples >= 0.40) {
+      if (samples >= 3 && contrastOrTrans / samples >= minContrastRatio) {
         yInteriorEnd = y;
         cleanStreak = 0;
       } else if (samples >= 3) {
@@ -4103,7 +4108,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       yInteriorEnd >= 0 &&
       (hasProtrudingHood ? yInteriorEnd > yCollarCut : yInteriorEnd >= Math.floor(h * 0.14))
     ) {
-      yCollarCut = Math.min(Math.round(h * 0.42), yInteriorEnd);
+      yCollarCut = Math.min(Math.round(h * (hasProtrudingHood ? 0.38 : 0.42)), yInteriorEnd);
       hasProtrudingHood = true;
     }
   }

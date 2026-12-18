@@ -2,6 +2,7 @@ import {
   detectTopTorsoAndSleeves,
   estimateTargetSleeveArmFrac,
   buildSleeveRetargetQuads,
+  computeTorsoHalfBounds,
   getDefaultAvatarFitterGeometry,
   getGarmentAnatomicalEnvelope,
 } from '../closetGarmentFitter';
@@ -222,5 +223,29 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
 
     expect(info.needsSleeveRetarget).toBe(false);
     expect(estimateTargetSleeveArmFrac({ category: 'Top', name: 'Black Tank Top' }, info)).toBe(0);
+  });
+
+  test('computeTorsoHalfBounds independently aligns slumped right shoulder to left shoulder without shifting hem', () => {
+    const W = 160;
+    const H = 100;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      // Left half starts near y = 2%; right half droops to y = 24%; both end at y = 94%
+      if (y >= 2 && y <= 94) {
+        fillRowSpan(alpha, W, H, y, 40, 79);
+      }
+      if (y >= 24 && y <= 94) {
+        fillRowSpan(alpha, W, H, y, 80, 119);
+      }
+    }
+
+    const leftBounds = computeTorsoHalfBounds(alpha, W, H, 40, 80);
+    const rightBounds = computeTorsoHalfBounds(alpha, W, H, 80, 120);
+
+    expect(leftBounds.topV).toBeLessThan(0.05);
+    expect(rightBounds.topV).toBeGreaterThanOrEqual(0.22);
+    expect(rightBounds.topV).toBeLessThanOrEqual(0.28);
+    expect(leftBounds.botV).toBeGreaterThanOrEqual(0.92);
+    expect(rightBounds.botV).toBeGreaterThanOrEqual(0.92);
   });
 });
