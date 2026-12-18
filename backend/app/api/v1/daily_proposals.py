@@ -435,12 +435,19 @@ async def update_daily_proposal(
     user_lang = str(existing.get("language") or user.get("preferred_language") or "en").lower().split("-")[0]
     sched_ctx = user.get("scheduler_settings") or {}
 
+    all_closet_cursor = db.closet_items.find(
+        {"user_id": user["id"]},
+        {"_id": 0},
+    )
+    all_user_closet = [doc async for doc in all_closet_cursor][:500]
+
     eval_res = evaluate_outfit_aesthetics(
         eval_inputs,
         user_profile=user,
         weather=target_weather,
         location=location_str,
         occasion=prefs["effective_style"] or "daily",
+        closet_items=all_user_closet,
     )
 
     old_items = existing.get("items") or []

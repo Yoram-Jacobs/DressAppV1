@@ -2584,6 +2584,163 @@ export default function Stylist() {
     const outfitDateStr = targetOutfit?.usage?.date || targetOutfit?.date || targetOutfit?.proposal_raw?.date || todayDateStr;
     const isTomorrow = outfitDateStr > todayDateStr || Boolean(targetOutfit?.proposal_raw?.is_tomorrow || targetOutfit?.is_tomorrow);
 
+    const handleReplaceDetailOutfitItem = async (targetRole, replacementItem, issue = null) => {
+      const repId = String(replacementItem?.closet_item_id || replacementItem?.id || '').trim();
+      if (!repId) return;
+      const fullItem = (closetItems || []).find((c) => c && (String(c.id) === repId || String(c._id) === repId));
+      const ACCESSORY_ROLES = new Set(['bag', 'headwear', 'hat', 'belt', 'scarf', 'necktie', 'tie', 'watch', 'glasses', 'gloves', 'earrings', 'accessory']);
+      const normSlot = (raw) => {
+        const low = String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+        if (low === 'footwear' || low === 'shoe') return 'shoes';
+        if (low === 'full_body' || low === 'one_piece' || low === 'jumpsuit') return 'dress';
+        if (low === 'outer_layer' || low === 'mid_layer' || low === 'jacket' || low === 'coat') return 'outerwear';
+        return low;
+      };
+      const isMidLayerDoc = (gItem) => {
+        const cid = String(gItem?.closet_item_id || gItem?.id || '');
+        const cDoc = (closetItems || []).find((c) => c && (String(c.id) === cid || String(c._id) === cid)) || gItem;
+        const txt = `${cDoc?.category || ''} ${cDoc?.sub_category || ''} ${cDoc?.item_type || ''} ${cDoc?.title || ''} ${cDoc?.name || ''}`.toLowerCase();
+        return /(hoodie|sweatshirt|sweater|cardigan|pullover|fleece|vest|jacket|coat|blazer|קפוצ'ון|סווטשירט|סוודר|קרדיגן|מעיל|בלייזר|ג'קט|ז'קט)/.test(txt);
+      };
+      const isBaseLayerAddition =
+        replacementItem?.action_type === 'add' ||
+        issue?.code === 'missing_base_layer' ||
+        issue?.code === 'wool_without_base_layer';
+
+      const newEntry = {
+        id: repId,
+        closet_item_id: repId,
+        role: normSlot(targetRole) || 'accessory',
+        title: fullItem?.title || fullItem?.name || replacementItem?.name || 'Garment',
+        image_url: resolveMediaUrl(bestImageUrl(fullItem) || replacementItem?.image_url || ''),
+      };
+
+      const working = rawGarments.map((g) => {
+        const cid = String(g?.closet_item_id || g?.id || '');
+        return {
+          ...g,
+          id: cid || g?.id,
+          closet_item_id: cid || g?.closet_item_id,
+          role: g?.role || 'item',
+        };
+      });
+
+      const normTarget = normSlot(targetRole);
+      let nextGarments;
+      if (isBaseLayerAddition && normTarget === 'top') {
+        nextGarments = working
+          .filter((g) => String(g.closet_item_id || g.id || '') !== repId)
+          .map((g) => {
+            if (normSlot(g.role) === 'top' && isMidLayerDoc(g)) {
+              return { ...g, role: 'outerwear' };
+            }
+            return g;
+          });
+        nextGarments.push({ ...newEntry, role: 'top' });
+      } else {
+        const replacesId = replacementItem?.replaces_item_id ? String(replacementItem.replaces_item_id) : '';
+        const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
+        let replaceIdx = -1;
+        if (replacesId) {
+          replaceIdx = working.findIndex((g) => String(g.closet_item_id || g.id || '') === replacesId);
+        }
+        if (replaceIdx === -1 && affectedSet.size > 0) {
+          replaceIdx = working.findIndex((g) => affectedSet.has(String(g.closet_item_id || g.id || '')));
+        }
+        if (replaceIdx === -1) {
+          replaceIdx = working.findIndex((g) => {
+            const gNorm = normSlot(g.role);
+            if (gNorm === normTarget) return true;
+            if (ACCESSORY_ROLES.has(normTarget) && ACCESSORY_ROLES.has(gNorm)) {
+              const cid = String(g.closet_item_id || g.id || '');
+              const cDoc = (closetItems || []).find((c) => c && (String(c.id) === cid || String(c._id) === cid)) || g;
+              return detectAccessoryRole(cDoc) === normTarget;
+            }
+            return false;
+          });
+        }
+
+        if (replaceIdx !== -1 && replacementItem?.action_type !== 'add') {
+          nextGarments = working
+            .map((g, idx) => (idx === replaceIdx ? { ...newEntry, role: normTarget || g.role } : g))
+            .filter((g, idx, arr) => {
+              const gid = String(g.closet_item_id || g.id || '');
+              return !gid || arr.findIndex((x) => String(x.closet_item_id || x.id || '') === gid) === idx;
+            });
+        } else {
+          nextGarments = working.filter((g) => String(g.closet_item_id || g.id || '') !== repId);
+          nextGarments.push({ ...newEntry, role: normTarget || 'accessory' });
+        }
+      }
+
+      try {
+        if (isDaily && (targetOutfit.proposal_raw?.id || targetOutfit.id) && typeof api.updateDailyProposal === 'function') {
+          const propId = targetOutfit.proposal_raw?.id || targetOutfit.id;
+          const updatedProp = await api.updateDailyProposal(propId, {
+            items: nextGarments.map((g) => ({
+              id: g.closet_item_id,
+              closet_item_id: g.closet_item_id,
+              role: ['outerwear', 'dress', 'top', 'bottom', 'shoes'].includes(normSlot(g.role))
+                ? normSlot(g.role)
+                : 'accessory',
+            })),
+            title: targetOutfit.proposal_raw?.title || targetOutfit.name || undefined,
+          });
+          if (updatedProp) {
+            setSelectedOutfitForDetail(proposalToOutfit(updatedProp, outfitDateStr));
+            prewarmDaily().catch(() => {});
+          }
+          toast.success(
+            isBaseLayerAddition
+              ? t('aesthetics.itemAddedSuccess', { name: newEntry.title, defaultValue: 'Added {{name}} to this outfit!' })
+              : t('aesthetics.itemReplacedSuccess', { name: newEntry.title, defaultValue: 'Swapped in {{name}}!' })
+          );
+          return;
+        }
+
+        const optimisticOutfit = {
+          ...targetOutfit,
+          garments: nextGarments,
+          items: nextGarments,
+          aesthetic_evaluation: null,
+        };
+        upsert(optimisticOutfit);
+        if (selectedSavedOutfit && selectedSavedOutfit.id === targetOutfit.id) {
+          setSelectedSavedOutfit(optimisticOutfit);
+        }
+        if (selectedOutfitForDetail && selectedOutfitForDetail.id === targetOutfit.id) {
+          setSelectedOutfitForDetail(optimisticOutfit);
+        }
+
+        const updated = await api.updateSavedOutfit(targetOutfit.id, {
+          garments: nextGarments.map((g) => ({
+            closet_item_id: g.closet_item_id,
+            role: g.role,
+            title: g.title,
+            image_url: g.image_url,
+          })),
+        });
+        const finalOutfit = updated?.outfit || updated;
+        if (finalOutfit) {
+          upsert(finalOutfit);
+          if (selectedSavedOutfit && selectedSavedOutfit.id === targetOutfit.id) {
+            setSelectedSavedOutfit(finalOutfit);
+          }
+          if (selectedOutfitForDetail && selectedOutfitForDetail.id === targetOutfit.id) {
+            setSelectedOutfitForDetail(finalOutfit);
+          }
+        }
+        toast.success(
+          isBaseLayerAddition
+            ? t('aesthetics.itemAddedSuccess', { name: newEntry.title, defaultValue: 'Added {{name}} to this outfit!' })
+            : t('aesthetics.itemReplacedSuccess', { name: newEntry.title, defaultValue: 'Swapped in {{name}}!' })
+        );
+      } catch (err) {
+        incrementalSync();
+        toast.error(err?.response?.data?.detail || t('aesthetics.itemReplaceFailed', { defaultValue: 'Failed to update outfit piece.' }));
+      }
+    };
+
     return (
       <div className='bg-white rounded-[12px] shadow-[0_12px_36px_rgba(20,30,25,0.06)] p-5'>
         <div className="flex items-center justify-between pb-5 flex-wrap gap-3">
@@ -2745,11 +2902,13 @@ export default function Stylist() {
                 shapeParams={user?.avatar_shape_params || {}}
                 measurements={user?.body_measurements || user?.measurements}
                 skinColor={user?.skin_tone}
+                hair={user?.hair}
                 sex={user?.gender || user?.sex || 'female'}
                 outfitItems={getOutfitPiecesMap(targetOutfit, closetItems)}
                 weather={targetOutfit?.weather || null}
-                occasion={targetOutfit?.prompt || 'daily'}
+                occasion={targetOutfit?.occasion || targetOutfit?.prompt || 'daily'}
                 closetItems={closetItems}
+                onReplaceItem={handleReplaceDetailOutfitItem}
                 interactive={true}
                 enable3DTryOn={false}
                 showAestheticNotice={!targetOutfit?.aesthetic_evaluation?.wardrobe_gap_note}
@@ -2824,8 +2983,9 @@ export default function Stylist() {
                     )}
                     {targetOutfit.aesthetic_evaluation?.wardrobe_gap_note && (
                       <OutfitAestheticNotice
-                        evaluation={targetOutfit.aesthetic_evaluation}
+                        evaluation={resolvedDetailEval || targetOutfit.aesthetic_evaluation}
                         defaultExpanded={true}
+                        onReplaceItem={handleReplaceDetailOutfitItem}
                       />
                     )}
                   </>
@@ -3084,8 +3244,9 @@ export default function Stylist() {
             hair={user?.hair}
             shapeParams={user?.avatar_shape_params || {}}
             weather={targetOutfit?.weather || null}
-            occasion={targetOutfit?.prompt || 'daily'}
+            occasion={targetOutfit?.occasion || targetOutfit?.prompt || 'daily'}
             closetItems={closetItems}
+            onReplaceItem={handleReplaceDetailOutfitItem}
           />
         )}
       </div>

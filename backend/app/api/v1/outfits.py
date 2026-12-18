@@ -777,6 +777,8 @@ class UpdateOutfitUsageIn(BaseModel):
 class UpdateOutfitIn(BaseModel):
     name: str | None = None
     description: str | None = None
+    garments: list[GarmentItemIn] | None = None
+    aesthetic_evaluation: dict[str, Any] | None = None
     usage: UpdateOutfitUsageIn | None = None
     write_to_calendar: bool | None = None
 
@@ -787,39 +789,118 @@ async def update_saved_outfit(
     payload: UpdateOutfitIn,
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Update a saved outfit's metadata (e.g. usage date, name)."""
+    """Update a saved outfit's metadata or garments (re-evaluating aesthetics & replacements)."""
     db = get_db()
     existing = await db.outfits.find_one({"id": outfit_id, "user_id": user["id"]})
     if not existing:
         raise HTTPException(status_code=404, detail="Outfit not found")
-        
-    update_doc = {}
+
+    update_doc: dict[str, Any] = {}
     if payload.name is not None:
         update_doc["name"] = payload.name
 
     if payload.description is not None:
         update_doc["description"] = payload.description
-        
+
     if payload.usage is not None:
         usage = existing.get("usage") or {}
         old_date = usage.get("date")
         usage_payload = payload.usage.model_dump(exclude_unset=True)
         new_date = usage_payload.get("date")
-        
+
         # If rescheduled/scheduled to a new date, increment wear count
         if new_date and new_date != old_date:
             update_doc["use_count"] = existing.get("use_count", 0) + 1
-            
+
         usage.update(usage_payload)
         update_doc["usage"] = usage
-        
+
+    if payload.garments is not None:
+        hydrated_garments: list[dict[str, Any]] = []
+        eval_inputs: list[dict[str, Any]] = []
+        for g in payload.garments:
+            g_dict = g.model_dump()
+            cid = g.closet_item_id or g_dict.get("id")
+            item = None
+            if cid:
+                item = await db.closet_items.find_one({"id": cid, "user_id": user["id"]}, {"_id": 0})
+            title_val = g_dict.get("title")
+            if not item and title_val and title_val != "Garment":
+                item = await db.closet_items.find_one(
+                    {"user_id": user["id"], "title": {"$regex": f"^{re.escape(title_val)}$", "$options": "i"}},
+                    {"_id": 0},
+                )
+            if item:
+                g_dict["closet_item_id"] = item["id"]
+                g_dict["id"] = item["id"]
+                if not g_dict.get("title") or g_dict.get("title") == "Garment":
+                    g_dict["title"] = item.get("title") or item.get("name")
+                variants = item.get("image_variants") or {}
+                webp_large = (variants.get("webp") or {}).get("large") if isinstance(variants, dict) else None
+                pref = item.get("preferred_image_view") or item.get("preferred_view")
+                if pref in ("clean", "original"):
+                    primary_img = item.get("clean_image_url") or item.get("reconstructed_image_url")
+                else:
+                    primary_img = item.get("reconstructed_image_url") or item.get("clean_image_url")
+                best_img = (
+                    primary_img
+                    or g_dict.get("image_url")
+                    or item.get("cutout_url")
+                    or webp_large
+                    or item.get("thumbnail_data_url")
+                    or item.get("image_url")
+                    or item.get("segmented_image_url")
+                    or item.get("original_image_url")
+                )
+                if isinstance(best_img, str) and best_img.startswith("data:image/") and len(best_img) > 15_000:
+                    from app.services.upload_manager import UploadManager
+
+                    best_img = await UploadManager.upload_data_url(best_img)
+                g_dict["image_url"] = best_img
+                g_dict["clean_image_url"] = best_img
+                eval_inputs.append({**item, "role": g_dict.get("role") or item.get("category"), "closet_item_id": item["id"]})
+            else:
+                eval_inputs.append(dict(g_dict))
+            hydrated_garments.append(g_dict)
+
+        update_doc["garments"] = hydrated_garments
+        update_doc["items"] = hydrated_garments
+
+        # Re-evaluate against the user's closet so returned outfit has fresh scores & replacement chips
+        try:
+            from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
+
+            all_closet = await db.closet_items.find({"user_id": user["id"]}, {"_id": 0}).to_list(length=500)
+            usage_ctx = update_doc.get("usage") or existing.get("usage") or {}
+            event_name = usage_ctx.get("event_name")
+            events = [{"title": event_name}] if event_name else None
+            fresh_eval = evaluate_outfit_aesthetics(
+                eval_inputs,
+                user_profile=user,
+                weather=existing.get("weather"),
+                location=usage_ctx.get("location"),
+                occasion=existing.get("occasion") or existing.get("prompt") or "daily",
+                calendar_events=events,
+                closet_items=all_closet,
+            )
+            update_doc["aesthetic_evaluation"] = fresh_eval
+        except Exception as eval_exc:
+            logger.warning("Failed to re-evaluate updated outfit %s: %s", outfit_id, eval_exc)
+            if payload.aesthetic_evaluation is not None:
+                update_doc["aesthetic_evaluation"] = payload.aesthetic_evaluation
+    elif payload.aesthetic_evaluation is not None:
+        update_doc["aesthetic_evaluation"] = payload.aesthetic_evaluation
+
     if update_doc:
         update_doc["updated_at"] = datetime.now(timezone.utc).isoformat()
         await db.outfits.update_one(
             {"id": outfit_id, "user_id": user["id"]},
-            {"$set": update_doc}
+            {"$set": update_doc},
         )
-        
+        if payload.garments is not None:
+            from app.services.sync_service import broadcast_sync_event
+            await broadcast_sync_event(user["id"], "lookbook_updated", {"action": "update", "outfit_id": outfit_id})
+
     res_doc = await db.outfits.find_one({"id": outfit_id, "user_id": user["id"]})
     return _safe_doc(res_doc)
 

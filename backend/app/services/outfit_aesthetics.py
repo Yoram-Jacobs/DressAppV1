@@ -391,10 +391,12 @@ def _norm_role(item: dict[str, Any]) -> str:
     if raw in ("accessory", "accessories"):
         if any(w in title for w in ("belt", "חגורה")):
             return "belt"
-        if any(w in title for w in ("bag", "purse", "tote", "clutch", "backpack", "תיק")):
+        if any(w in title for w in ("bag", "purse", "tote", "clutch", "backpack", "satchel", "crossbody", "briefcase", "duffel", "pouch", "minaudiere", "תיק", "תרמיל", "ילקוט", "קלאץ'", "פאוץ'")):
             return "bag"
-        if any(w in title for w in ("hat", "cap", "fedora", "beanie", "כובע")):
+        if any(w in title for w in ("hat", "cap", "fedora", "beanie", "beret", "trapper", "visor", "bucket", "panama", "balaclava", "כובע", "ברט", "מגבעת")):
             return "headwear"
+        if any(w in title for w in ("scarf", "shawl", "wrap", "צעיף", "מטפחת")):
+            return "scarf"
         if any(w in title for w in ("tie", "bowtie", "bow tie", "necktie", "עניבה", "פפיון")):
             return "necktie"
         return "accessory"
@@ -668,9 +670,10 @@ def suggest_closet_replacements(
     location: str | None = None,
     occasion: str = "daily",
     calendar_events: list[dict[str, Any]] | None = None,
+    current_issues: list[dict[str, Any]] | None = None,
     limit: int = 3,
 ) -> list[dict[str, Any]]:
-    """Find top 1-3 closet candidates for the offending slot that resolve the aesthetic issue."""
+    """Find top 1-3 closet candidates for the offending slot that resolve or reduce the aesthetic issue."""
     if not closet_items:
         return []
 
@@ -679,7 +682,18 @@ def suggest_closet_replacements(
     if not target_role:
         return []
     max_fit_rank = criteria.get("max_fit_rank")
+    issue_code = str(issue.get("code") or "")
+    affected_ids = {str(aid) for aid in (issue.get("affected_item_ids") or []) if aid}
 
+    # Count baseline occurrences of this issue code so multi-item same-code outfits (e.g. capris + cap)
+    # still surface replacements when swapping one item resolves its own warning.
+    if current_issues is not None:
+        baseline_same_code_count = sum(1 for ci in current_issues if str(ci.get("code") or "") == issue_code)
+    else:
+        baseline_same_code_count = 1
+    baseline_same_code_count = max(1, baseline_same_code_count)
+
+    # Track baseline critical/high issue IDs per item so we avoid candidates that introduce new severe problems
     current_ids = {str(it.get("id") or it.get("closet_item_id") or "") for it in outfit_items}
     eligible_closet = filter_modesty_closet_items(
         filter_gender_closet_items(closet_items, (user_profile or {}).get("sex") or (user_profile or {}).get("gender")),
@@ -690,18 +704,61 @@ def suggest_closet_replacements(
     rep_is_rain = is_rainy_weather(weather)
     rep_season = rep_thermal.target_season if rep_thermal else None
 
-    candidates: list[tuple[int, dict[str, Any]]] = []
+    is_base_layer_addition = issue_code in ("missing_base_layer", "wool_without_base_layer") and target_role == "top"
+    has_existing_outerwear = any(_norm_role(it) == "outerwear" for it in outfit_items)
+    is_missing_outerwear_add = (
+        issue_code == "weather_thermal_mismatch"
+        and target_role == "outerwear"
+        and not has_existing_outerwear
+    )
+
+    # Identify which existing item (if any) would be replaced
+    replaces_item: dict[str, Any] | None = None
+    if not is_base_layer_addition and not is_missing_outerwear_add:
+        if affected_ids:
+            replaces_item = next(
+                (
+                    it for it in outfit_items
+                    if str(it.get("id") or it.get("closet_item_id") or "") in affected_ids
+                    and (
+                        _norm_role(it) == target_role
+                        or (target_role in _ACCESSORY_ROLES and _norm_role(it) in _ACCESSORY_ROLES)
+                    )
+                ),
+                None,
+            )
+            if replaces_item is None:
+                replaces_item = next(
+                    (it for it in outfit_items if str(it.get("id") or it.get("closet_item_id") or "") in affected_ids),
+                    None,
+                )
+        if replaces_item is None:
+            replaces_item = next((it for it in outfit_items if _norm_role(it) == target_role), None)
+
+    action_type = "add" if (is_base_layer_addition or is_missing_outerwear_add or replaces_item is None) else "swap"
+    replaces_id = str(replaces_item.get("id") or replaces_item.get("closet_item_id") or "") if (replaces_item and action_type == "swap") else None
+    replaces_name = (replaces_item.get("title") or replaces_item.get("name") or "") if (replaces_item and action_type == "swap") else None
+
+    candidates: list[tuple[int, int, dict[str, Any]]] = []
     for cand in eligible_closet:
         cid = str(cand.get("id") or cand.get("closet_item_id") or "")
         if not cid or cid in current_ids:
             continue
-        cand_role = "outerwear" if is_outer_or_midlayer_garment(cand) else ("top" if is_true_base_top(cand) else _norm_role(cand))
-        if cand_role != target_role and not (target_role == "top" and is_true_base_top(cand)):
-            continue
-        if target_role == "top" and not is_true_base_top(cand):
-            continue
-        if target_role == "outerwear" and not is_outer_or_midlayer_garment(cand) and not is_open_overshirt_midlayer_candidate(cand):
-            continue
+        raw_norm = _norm_role(cand)
+        cand_role = "outerwear" if is_outer_or_midlayer_garment(cand) else ("top" if is_true_base_top(cand) else raw_norm)
+        if target_role in _ACCESSORY_ROLES:
+            if target_role == "accessory":
+                if raw_norm not in _ACCESSORY_ROLES:
+                    continue
+            elif raw_norm != target_role:
+                continue
+        else:
+            if cand_role != target_role and not (target_role == "top" and is_true_base_top(cand)):
+                continue
+            if target_role == "top" and not is_true_base_top(cand):
+                continue
+            if target_role == "outerwear" and not is_outer_or_midlayer_garment(cand) and not is_open_overshirt_midlayer_candidate(cand):
+                continue
         if rep_thermal is not None and not is_item_seasonally_allowed(
             cand,
             rep_season,
@@ -713,7 +770,23 @@ def suggest_closet_replacements(
         if max_fit_rank is not None and classify_garment_fit(cand)["fit_rank"] > int(max_fit_rank):
             continue
 
-        trial = [it for it in outfit_items if _norm_role(it) != target_role] + [{**cand, "role": target_role}]
+        if is_base_layer_addition:
+            # Keep mid-layer hoodies/sweaters intact as outerwear instead of deleting them!
+            trial = [
+                ({**it, "role": "outerwear"} if (_norm_role(it) == "top" and not is_true_base_top(it)) else it)
+                for it in outfit_items
+                if not (_norm_role(it) == "top" and is_true_base_top(it))
+            ] + [{**cand, "role": "top"}]
+        elif is_missing_outerwear_add:
+            trial = list(outfit_items) + [{**cand, "role": "outerwear"}]
+        elif replaces_item is not None:
+            trial = [
+                ({**cand, "role": target_role} if it is replaces_item else it)
+                for it in outfit_items
+            ]
+        else:
+            trial = [it for it in outfit_items if _norm_role(it) != target_role] + [{**cand, "role": target_role}]
+
         trial_eval = evaluate_outfit_aesthetics(
             trial,
             user_profile=user_profile,
@@ -723,11 +796,38 @@ def suggest_closet_replacements(
             calendar_events=calendar_events,
             closet_items=None,
         )
-        if any(i.get("code") == issue.get("code") for i in trial_eval["issues"]):
+        trial_same_code = [i for i in trial_eval["issues"] if str(i.get("code") or "") == issue_code]
+        # Reject if the replacement itself triggers the same issue code
+        if any(cid in {str(aid) for aid in (i.get("affected_item_ids") or [])} for i in trial_same_code):
             continue
-        candidates.append((trial_eval["harmony_score"], cand))
+        # Reject if the same issue code did not actually decrease
+        if len(trial_same_code) >= baseline_same_code_count:
+            continue
+        # Reject if candidate triggers a brand-new critical/high issue involving itself (e.g. modesty or location ban)
+        if any(
+            i.get("severity") in ("critical", "high")
+            and str(i.get("code") or "") != issue_code
+            and cid in {str(aid) for aid in (i.get("affected_item_ids") or [])}
+            and str(i.get("code") or "") in ("location_safety_violation", "modesty_violation", "weather_thermal_mismatch")
+            for i in trial_eval["issues"]
+        ):
+            continue
+        # For same-role checks without explicit item IDs, verify target role is no longer affected by this code
+        if any(
+            target_role in (i.get("affected_roles") or [])
+            and not (i.get("affected_item_ids") or [])
+            for i in trial_same_code
+        ):
+            continue
 
-    candidates.sort(key=lambda pair: pair[0], reverse=True)
+        new_severe_on_cand = sum(
+            1 for i in trial_eval["issues"]
+            if i.get("severity") in ("critical", "high")
+            and cid in {str(aid) for aid in (i.get("affected_item_ids") or [])}
+        )
+        candidates.append((1 if new_severe_on_cand == 0 else 0, trial_eval["harmony_score"], cand))
+
+    candidates.sort(key=lambda trio: (trio[0], trio[1]), reverse=True)
     return [
         {
             "id": str(c.get("id") or c.get("closet_item_id")),
@@ -737,8 +837,11 @@ def suggest_closet_replacements(
             "fit": classify_garment_fit(c)["fit_level"],
             "image_url": c.get("reconstructed_image_url") or c.get("clean_image_url") or c.get("image_url") or c.get("thumbnail_url"),
             "projected_harmony_score": score,
+            "action_type": action_type,
+            **({"replaces_item_id": replaces_id} if replaces_id else {}),
+            **({"replaces_item_name": replaces_name} if replaces_name else {}),
         }
-        for score, c in candidates[:limit]
+        for _clean, score, c in candidates[:limit]
     ]
 
 
@@ -2040,9 +2143,17 @@ def evaluate_outfit_aesthetics(
                 location=location_str,
                 occasion=occasion,
                 calendar_events=calendar_events,
+                current_issues=issues,
             )
             if reps:
-                suggested_replacements[iss["code"]] = reps
+                iss["suggested_replacements"] = reps
+                bucket = suggested_replacements.setdefault(iss["code"], [])
+                seen_rep_ids = {str(r.get("id") or r.get("closet_item_id") or "") for r in bucket}
+                for r in reps:
+                    rid = str(r.get("id") or r.get("closet_item_id") or "")
+                    if rid and rid not in seen_rep_ids:
+                        bucket.append(r)
+                        seen_rep_ids.add(rid)
 
     has_weather = isinstance(weather, dict) and weather.get("temp_c") is not None
     has_event = bool(event_str) or (bool(occasion) and str(occasion).lower().strip() not in ("daily", "casual", "everyday", ""))

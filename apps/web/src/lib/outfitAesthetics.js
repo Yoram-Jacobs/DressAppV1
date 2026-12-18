@@ -254,10 +254,24 @@ export async function evaluateOutfitRemote(items, opts = {}) {
   return promise;
 }
 
+function hasReplacementSuggestions(ev) {
+  if (!ev || typeof ev !== 'object') return false;
+  if (ev.suggested_replacements && typeof ev.suggested_replacements === 'object') {
+    if (Object.values(ev.suggested_replacements).some((arr) => Array.isArray(arr) && arr.length > 0)) {
+      return true;
+    }
+  }
+  if (Array.isArray(ev.issues)) {
+    return ev.issues.some((iss) => Array.isArray(iss?.suggested_replacements) && iss.suggested_replacements.length > 0);
+  }
+  return false;
+}
+
 /**
  * React hook subscribing to backend aesthetic evaluation for an outfit.
  * Immediately uses `initialEvaluation` when its outfit signature matches or returns cached
- * results synchronously, then debounces remote evaluation on changes.
+ * results synchronously, then debounces remote evaluation on changes (or when saved
+ * `initialEvaluation` has issues but lacks hydrated `suggested_replacements`).
  */
 export function useOutfitEvaluation(items, opts = {}) {
   const {
@@ -307,6 +321,14 @@ export function useOutfitEvaluation(items, opts = {}) {
     return enrichEvaluation(initialEvaluation);
   }, [initialEvaluation, initialSignature, itemSignature]);
 
+  const initialNeedsReplacements = Boolean(
+    enrichedInitial &&
+      includeReplacements !== false &&
+      Array.isArray(enrichedInitial.issues) &&
+      enrichedInitial.issues.length > 0 &&
+      !hasReplacementSuggestions(enrichedInitial)
+  );
+
   const cachedSync = useMemo(() => {
     if (!normalizedItems.length) return null;
     return evaluationCache.get(cacheKey) || null;
@@ -321,7 +343,7 @@ export function useOutfitEvaluation(items, opts = {}) {
   latestKeyRef.current = cacheKey;
 
   useEffect(() => {
-    if (!enabled || normalizedItems.length === 0 || enrichedInitial || cachedSync) {
+    if (!enabled || normalizedItems.length === 0 || (enrichedInitial && !initialNeedsReplacements) || cachedSync) {
       return undefined;
     }
 
@@ -354,6 +376,7 @@ export function useOutfitEvaluation(items, opts = {}) {
     cacheKey,
     normalizedItems,
     enrichedInitial,
+    initialNeedsReplacements,
     cachedSync,
     weather,
     occasion,
@@ -364,9 +387,10 @@ export function useOutfitEvaluation(items, opts = {}) {
   ]);
 
   if (!enabled || normalizedItems.length === 0) return null;
-  if (enrichedInitial) return enrichedInitial;
+  if (enrichedInitial && !initialNeedsReplacements) return enrichedInitial;
   if (cachedSync) return cachedSync;
-  return remoteState.key === cacheKey ? remoteState.data : null;
+  if (remoteState.key === cacheKey && remoteState.data) return remoteState.data;
+  return enrichedInitial || null;
 }
 
 export default {

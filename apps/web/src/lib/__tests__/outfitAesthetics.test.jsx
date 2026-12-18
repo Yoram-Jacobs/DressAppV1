@@ -499,6 +499,81 @@ describe('outfitAesthetics HTTP adapter, cache, and UI conflict rendering', () =
     ).toHaveLength(1);
   });
 
+  test('useOutfitEvaluation fetches replacements when initialEvaluation has issues but empty suggested_replacements', async () => {
+    const bareEval = {
+      ...mockConflictEvaluation,
+      suggested_replacements: {},
+      issues: mockConflictEvaluation.issues.map(({ ...rest }) => ({ ...rest })),
+    };
+    mockEvaluateOutfit.mockResolvedValueOnce(mockConflictEvaluation);
+
+    render(
+      <HookHarness
+        items={[looseHoodie, slimClosedJacket]}
+        options={{
+          initialEvaluation: bareEval,
+          debounceMs: 10,
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mockEvaluateOutfit).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  test('OutfitAestheticNotice merges per-issue suggested_replacements across deduplicated warnings and dispatches rep.role', () => {
+    const multiWeatherEval = {
+      harmony_score: 19,
+      is_aesthetic_pass: false,
+      issues: [
+        {
+          code: 'weather_thermal_mismatch',
+          severity: 'high',
+          title: 'Shorts / Capris Too Cold',
+          message: 'One or more items do not match the forecast temperature or rain.',
+          action: 'Replace with full-length trousers.',
+          affected_roles: ['bottom'],
+          affected_item_ids: ['bot-capri'],
+          suggested_replacements: [
+            { id: 'bot-jeans', closet_item_id: 'bot-jeans', role: 'bottom', name: 'Dark Indigo Jeans', action_type: 'swap' },
+          ],
+        },
+        {
+          code: 'weather_thermal_mismatch',
+          severity: 'high',
+          title: 'Summer Hat Unsuitable',
+          message: 'One or more items do not match the forecast temperature or rain.',
+          action: 'Swap to a warm knit beanie.',
+          affected_roles: ['headwear'],
+          affected_item_ids: ['hw-cap'],
+          suggested_replacements: [
+            { id: 'hw-beanie', closet_item_id: 'hw-beanie', role: 'headwear', name: 'Charcoal Knit Beanie', action_type: 'swap' },
+          ],
+        },
+      ],
+      suggested_replacements: {},
+      wardrobe_gap_note: null,
+    };
+
+    const onReplaceItem = jest.fn();
+    render(
+      <OutfitAestheticNotice
+        evaluation={multiWeatherEval}
+        defaultExpanded={true}
+        onReplaceItem={onReplaceItem}
+      />
+    );
+
+    expect(screen.getByTestId('swap-suggestion-bot-jeans')).toBeInTheDocument();
+    expect(screen.getByTestId('swap-suggestion-hw-beanie')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('swap-suggestion-hw-beanie'));
+    expect(onReplaceItem).toHaveBeenCalledTimes(1);
+    expect(onReplaceItem.mock.calls[0][0]).toBe('headwear');
+    expect(onReplaceItem.mock.calls[0][1].id).toBe('hw-beanie');
+  });
+
   test('DressingRoom3D skips outfit evaluation and warnings in standalone single-item mode', async () => {
     const singleHijab = {
       id: 'hijab-1',

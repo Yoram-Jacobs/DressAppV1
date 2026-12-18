@@ -915,20 +915,27 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     };
 
     if (targetRole === 'outerwear') {
+      setIncludeOuterwear(true);
       if (!selectFromList(filteredOuterwears, setOuterwearFocusIdx, setOuterwearSelectedIdx, outerwearApi)) {
+        setIncludeOuterwearShell(true);
         selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi);
       }
     } else if (targetRole === 'outerwear_shell') {
+      setIncludeOuterwearShell(true);
       selectFromList(filteredOuterwearShells, setOuterwearShellFocusIdx, setOuterwearShellSelectedIdx, outerwearShellApi);
     } else if (targetRole === 'top') {
+      setIsFullBodyMode(false);
       selectFromList(filteredTops, setTopFocusIdx, setTopSelectedIdx, topApi);
     } else if (targetRole === 'dress') {
+      setIsFullBodyMode(true);
       selectFromList(filteredFullBodies, setFullBodyFocusIdx, setFullBodySelectedIdx, fullBodyApi);
     } else if (targetRole === 'bottom') {
+      setIsFullBodyMode(false);
       selectFromList(filteredBottoms, setBottomFocusIdx, setBottomSelectedIdx, bottomApi);
     } else if (targetRole === 'shoes') {
       selectFromList(filteredShoes, setShoeFocusIdx, setShoeSelectedIdx, shoeApi);
     } else {
+      setIncludeAccessory(true);
       setAccessorySubFilter('all');
       selectFromList(baseFilteredAccessories, setAccessoryFocusIdx, setAccessorySelectedIdx, accessoryApi);
     }

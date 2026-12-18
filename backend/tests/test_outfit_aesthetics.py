@@ -612,3 +612,85 @@ def test_new_rag_rules_retrieve_correctly():
         rules = retrieve_fashion_axioms(user_text=query, occasion="", top_k=10)
         got = {r.id for r in rules}
         assert expected_id in got, f"Query {query!r} did not retrieve {expected_id!r}; got {got}"
+
+
+def test_multi_issue_cold_outfit_suggests_replacements_for_every_issue():
+    """Reproduces the screenshot scenario: zip hoodie (no base shirt) + cargo capris + grey boots + baseball cap in cold weather."""
+    zip_hoodie = {
+        **_item("ow-hood", "outerwear", "Black Zip Hoodie", color="black", dress_code="casual"),
+        "category": "Outerwear",
+        "sub_category": "hoodie",
+        "season": ["spring", "fall", "winter"],
+    }
+    capris = {
+        **_item("bot-capri", "bottom", "Olive Striped Cargo Capris", color="olive", dress_code="casual"),
+        "category": "Bottom",
+        "sub_category": "capris",
+        "season": ["summer"],
+    }
+    boots = {
+        **_item("sh-boots", "shoes", "Grey Leather Boots", color="grey", dress_code="smart-casual"),
+        "category": "Footwear",
+        "sub_category": "boots",
+        "season": ["fall", "winter"],
+    }
+    baseball_cap = {
+        **_item("hw-cap", "headwear", "Black Embroidered Baseball Cap", color="black", dress_code="casual"),
+        "category": "Accessories",
+        "sub_category": "baseball cap",
+        "season": ["spring", "summer"],
+    }
+
+    # Closet alternatives for every offending slot
+    base_tee = {
+        **_item("top-base", "top", "White Long-Sleeve Cotton Tee", color="white", dress_code="casual"),
+        "category": "Top",
+        "sub_category": "t-shirt",
+        "sleeve_length": "long",
+        "season": ["spring", "fall", "winter"],
+    }
+    warm_pants = {
+        **_item("bot-jeans", "bottom", "Dark Indigo Straight Jeans", color="indigo", dress_code="casual"),
+        "category": "Bottom",
+        "sub_category": "jeans",
+        "season": ["spring", "fall", "winter"],
+    }
+    warm_beanie = {
+        **_item("hw-beanie", "accessory", "Charcoal Knit Wool Beanie", color="charcoal", dress_code="casual"),
+        "category": "Accessories",
+        "sub_category": "beanie",
+        "season": ["fall", "winter"],
+    }
+    sneakers = {
+        **_item("sh-sneak", "shoes", "White Low-Top Sneakers", color="white", dress_code="casual"),
+        "category": "Footwear",
+        "sub_category": "sneakers",
+        "season": ["spring", "summer", "fall", "winter"],
+    }
+
+    closet = [zip_hoodie, capris, boots, baseball_cap, base_tee, warm_pants, warm_beanie, sneakers]
+    res = evaluate_outfit_aesthetics(
+        [zip_hoodie, capris, boots, baseball_cap],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 10, "condition": "Clear"},
+        occasion="daily",
+        closet_items=closet,
+    )
+
+    assert res["is_aesthetic_pass"] is False
+    by_code: dict[str, list[dict[str, Any]]] = {}
+    for iss in res["issues"]:
+        by_code.setdefault(iss["code"], []).append(iss)
+
+    # 1. Missing base layer -> suggests adding White Long-Sleeve Cotton Tee while keeping the hoodie
+    assert "missing_base_layer" in by_code
+    base_reps = by_code["missing_base_layer"][0].get("suggested_replacements") or []
+    assert any(r["id"] == "top-base" and r["action_type"] == "add" for r in base_reps)
+
+    # 2. Multi-item weather_thermal_mismatch (capris + baseball cap) -> BOTH slots get replacements!
+    weather_issues = by_code.get("weather_thermal_mismatch") or []
+    assert len(weather_issues) >= 2
+    weather_merged = res["suggested_replacements"].get("weather_thermal_mismatch") or []
+    weather_rep_ids = {r["id"] for r in weather_merged}
+    assert "bot-jeans" in weather_rep_ids, f"Expected warm trousers replacement; got {weather_merged}"
+    assert "hw-beanie" in weather_rep_ids, f"Expected warm beanie replacement; got {weather_merged}"

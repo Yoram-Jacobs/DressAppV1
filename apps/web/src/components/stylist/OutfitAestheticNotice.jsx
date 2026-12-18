@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ChevronDown, ChevronUp, ArrowRightLeft, Sparkles, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, ArrowRightLeft, Sparkles, CheckCircle2, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { resolveMediaUrl } from '@/lib/itemImage';
 
 const ISSUE_TITLE_KEYS = {
   tight_over_loose_layering: 'aesthetics.issues.tightOverLooseTitle',
@@ -108,6 +109,22 @@ export default function OutfitAestheticNotice({
     return actionKey ? t(actionKey, { defaultValue: iss.action }) : iss.action;
   };
 
+  const mergeReplacements = (lists) => {
+    const out = [];
+    const seen = new Set();
+    for (const list of lists) {
+      if (!Array.isArray(list)) continue;
+      for (const rep of list) {
+        if (!rep) continue;
+        const rid = String(rep.id || rep.closet_item_id || rep.name || '');
+        if (!rid || seen.has(rid)) continue;
+        seen.add(rid);
+        out.push(rep);
+      }
+    }
+    return out;
+  };
+
   const dedupedMap = new Map();
   for (const iss of rawIssues) {
     if (!iss) continue;
@@ -121,6 +138,10 @@ export default function OutfitAestheticNotice({
         affected_roles: Array.isArray(iss.affected_roles)
           ? Array.from(new Set(iss.affected_roles))
           : [],
+        affected_item_ids: Array.isArray(iss.affected_item_ids)
+          ? Array.from(new Set(iss.affected_item_ids.map(String)))
+          : [],
+        suggested_replacements: mergeReplacements([iss.suggested_replacements]),
       });
     } else {
       const existing = dedupedMap.get(dedupeKey);
@@ -128,6 +149,17 @@ export default function OutfitAestheticNotice({
         existing.affected_roles = Array.from(
           new Set([...(existing.affected_roles || []), ...iss.affected_roles])
         );
+      }
+      if (Array.isArray(iss.affected_item_ids) && iss.affected_item_ids.length > 0) {
+        existing.affected_item_ids = Array.from(
+          new Set([...(existing.affected_item_ids || []), ...iss.affected_item_ids.map(String)])
+        );
+      }
+      if (Array.isArray(iss.suggested_replacements) && iss.suggested_replacements.length > 0) {
+        existing.suggested_replacements = mergeReplacements([
+          existing.suggested_replacements,
+          iss.suggested_replacements,
+        ]);
       }
       if (iss.severity === 'critical') {
         existing.severity = 'critical';
@@ -144,6 +176,19 @@ export default function OutfitAestheticNotice({
   const hasLayeringConflict = issues.some((i) => i.code === 'tight_over_loose_layering');
   const hasCritical = issues.some((i) => i.severity === 'critical');
   const replacementsMap = evaluation.suggested_replacements || {};
+
+  const getIssueReplacements = (iss) => {
+    if (!iss) return [];
+    const perIssue = Array.isArray(iss.suggested_replacements) ? iss.suggested_replacements : [];
+    const mapList = Array.isArray(replacementsMap[iss.code]) ? replacementsMap[iss.code] : [];
+    const isBaseLayerIssue = iss.code === 'missing_base_layer' || iss.code === 'wool_without_base_layer';
+    const filteredMap =
+      !isBaseLayerIssue && Array.isArray(iss.affected_roles) && iss.affected_roles.length > 0
+        ? mapList.filter((rep) => !rep?.role || iss.affected_roles.includes(rep.role))
+        : mapList;
+    return mergeReplacements([perIssue, filteredMap.length > 0 ? filteredMap : mapList]);
+  };
+  const firstIssueReps = issues[0] ? getIssueReplacements(issues[0]) : [];
 
   const firstRawIssue = rawIssues[0] || issues[0];
   const localizedGapNote = (() => {
@@ -256,14 +301,18 @@ export default function OutfitAestheticNotice({
       </div>
 
       {/* Issue list (expandable details + quick replacement chips) */}
-      {(expanded || (!compact && issues.length === 1 && defaultExpanded) || Boolean(replacementsMap[issues[0]?.code]?.length)) && (
+      {(expanded || (!compact && issues.length === 1 && defaultExpanded) || firstIssueReps.length > 0) && (
         <div className="mt-2.5 space-y-2 border-t border-amber-200/70 dark:border-amber-800/50 pt-2">
           {(expanded ? issues : issues.slice(0, 1)).map((iss, idx) => {
             const translatedTitle = translateIssueTitle(iss);
             const translatedMessage = translateIssueMessage(iss);
             const translatedAction = translateIssueAction(iss);
-            const reps = replacementsMap[iss.code] || [];
+            const reps = getIssueReplacements(iss);
             const targetRole = iss.suggested_replacement_criteria?.role || iss.affected_roles?.[0];
+            const isAddAction =
+              iss.code === 'missing_base_layer' ||
+              iss.code === 'wool_without_base_layer' ||
+              reps.some((r) => r?.action_type === 'add');
 
             return (
               <div key={`${iss.code}-${idx}`} className="text-[11px] space-y-1">
@@ -282,32 +331,66 @@ export default function OutfitAestheticNotice({
                     {translatedAction}
                   </p>
                 )}
-                {reps.length > 0 && onReplaceItem && targetRole && (
+                {reps.length > 0 && (
                   <div className="ps-3 pt-1 flex flex-wrap items-center gap-1.5">
                     <span className="text-[10px] opacity-75 inline-flex items-center gap-1">
                       <ArrowRightLeft className="w-3 h-3" />
-                      {t('aesthetics.quickSwap', { defaultValue: 'Try instead:' })}
+                      {isAddAction
+                        ? t('aesthetics.quickAdd', { defaultValue: 'Add from closet:' })
+                        : t('aesthetics.quickSwap', { defaultValue: 'Try instead:' })}
                     </span>
-                    {reps.map((rep) => (
-                      <button
-                        key={rep.id || rep.closet_item_id}
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onReplaceItem(targetRole, rep.rawItem || rep, iss);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shadow-xs"
-                        data-testid={`swap-suggestion-${rep.id || rep.closet_item_id}`}
-                      >
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span className="truncate max-w-[140px]">{rep.name}</span>
-                        {rep.fit && (
-                          <span className="text-[9px] px-1 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 uppercase">
-                            {t(`aesthetics.fitLevels.${String(rep.fit).toLowerCase()}`, { defaultValue: rep.fit })}
-                          </span>
-                        )}
-                      </button>
-                    ))}
+                    {reps.map((rep) => {
+                      const repId = rep.id || rep.closet_item_id;
+                      const repRole = rep.role || targetRole;
+                      const thumbUrl = rep.image_url ? resolveMediaUrl(rep.image_url) : null;
+                      const isRepAdd = rep.action_type === 'add' || isAddAction;
+                      const chipInner = (
+                        <>
+                          {thumbUrl ? (
+                            <img
+                              src={thumbUrl}
+                              alt=""
+                              className="w-4 h-4 rounded-sm object-cover shrink-0 bg-stone-100"
+                            />
+                          ) : isRepAdd ? (
+                            <PlusCircle className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          ) : (
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          )}
+                          <span className="truncate max-w-[140px]">{rep.name}</span>
+                          {rep.fit && (
+                            <span className="text-[9px] px-1 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 uppercase">
+                              {t(`aesthetics.fitLevels.${String(rep.fit).toLowerCase()}`, { defaultValue: rep.fit })}
+                            </span>
+                          )}
+                        </>
+                      );
+                      if (onReplaceItem && repRole) {
+                        return (
+                          <button
+                            key={repId || rep.name}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onReplaceItem(repRole, rep.rawItem || rep, iss);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shadow-xs"
+                            data-testid={`swap-suggestion-${repId}`}
+                          >
+                            {chipInner}
+                          </button>
+                        );
+                      }
+                      return (
+                        <span
+                          key={repId || rep.name}
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/85 dark:bg-slate-800/85 border border-amber-300/80 dark:border-amber-700/80 shadow-xs"
+                          data-testid={`swap-suggestion-${repId}`}
+                        >
+                          {chipInner}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
               </div>
