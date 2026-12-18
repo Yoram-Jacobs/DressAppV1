@@ -28,8 +28,10 @@ import {
   Layers,
   AlertTriangle,
   X,
+  Box,
 } from 'lucide-react';
 import AvatarViewer from '@/components/AvatarViewer';
+import DressingRoom3D from '@/components/DressingRoom3D';
 import { HarmonyBadge } from '@/components/stylist/HarmonyBadge';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import { toast } from 'sonner';
@@ -123,6 +125,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   const [activeLookIndex, setActiveLookIndex] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [savedLooks, setSavedLooks] = useState(() => new Set());
+  const [tryOn3DSource, setTryOn3DSource] = useState(null); // null | 'sandbox' | 'results'
 
   // Reset state when opening modal with a new listing item
   useEffect(() => {
@@ -137,6 +140,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
       setSelectedBottom(null);
       setSelectedShoe(null);
       setSavedLooks(new Set());
+      setTryOn3DSource(null);
     }
   }, [isOpen, listingItem?.id]);
 
@@ -538,7 +542,13 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
     currentLook && (savedLooks.has(currentLook.name) || savedLooks.has(activeLookIndex));
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <>
+    <Dialog
+      open={isOpen && !tryOn3DSource}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !tryOn3DSource) onClose();
+      }}
+    >
       <DialogContent
         className={cn(
           'rounded-[20px] bg-white border border-border overflow-y-auto max-h-[90vh] transition-all duration-200',
@@ -598,6 +608,15 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                       })}
                     </Badge>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setTryOn3DSource('sandbox')}
+                    className="absolute top-2.5 end-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
+                    data-testid="sandbox-3d-tryon-btn"
+                  >
+                    <Box className="h-3.5 w-3.5 text-sky-400" />
+                    <span>{t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}</span>
+                  </button>
                 </div>
 
                 {/* Selected Pieces Chips */}
@@ -818,6 +837,15 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                           defaultValue: `Look ${activeLookIndex + 1}`,
                         })}
                     </Badge>
+                    <button
+                      type="button"
+                      onClick={() => setTryOn3DSource('results')}
+                      className="absolute top-2.5 end-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
+                      data-testid="sandbox-3d-tryon-btn"
+                    >
+                      <Box className="h-3.5 w-3.5 text-sky-400" />
+                      <span>{t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}</span>
+                    </button>
                   </div>
                 </div>
 
@@ -1001,5 +1029,53 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
         )}
       </DialogContent>
     </Dialog>
+
+    {tryOn3DSource && (
+      <DressingRoom3D
+        open={Boolean(tryOn3DSource)}
+        onOpenChange={(o) => {
+          if (!o) setTryOn3DSource(null);
+        }}
+        outfit={
+          tryOn3DSource === 'sandbox'
+            ? {
+                name:
+                  listingItem?.title ||
+                  t('sandbox.title', { defaultValue: 'Style Sandbox' }),
+                garments: manualSelectedPieces.map(({ item, isListing }) => ({
+                  id: item.id,
+                  closet_item_id: isListing ? null : item.id,
+                  is_listing: isListing,
+                  role: normCat(item.category),
+                  title: item.title || item.name,
+                  category: item.category,
+                  image_url: bestImageUrl(item),
+                })),
+              }
+            : {
+                name:
+                  currentLook?.name ||
+                  t('sandbox.matchingOutfitsTitle', {
+                    defaultValue: 'Complete The Look',
+                  }),
+                description: currentLook?.why || result?.rationale,
+                garments: resolvedItemsList,
+              }
+        }
+        outfitItems={
+          tryOn3DSource === 'sandbox' ? manualPiecesMap : currentLookPiecesMap
+        }
+        measurements={user?.body_measurements || user?.measurements}
+        sex={user?.gender || user?.sex || 'female'}
+        skinColor={user?.skin_tone}
+        hair={user?.hair}
+        shapeParams={user?.avatar_shape_params || {}}
+        initialShowAvatar={true}
+        standaloneMode={
+          tryOn3DSource === 'sandbox' && manualSelectedPieces.length <= 1
+        }
+      />
+    )}
+    </>
   );
 }
