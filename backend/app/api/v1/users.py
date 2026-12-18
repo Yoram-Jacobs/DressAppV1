@@ -171,11 +171,19 @@ async def get_me(
     nb_state = compute_nano_banana_monthly_state(safe)
     safe["nano_banana_monthly"] = nb_state
 
-    # Mask API keys to keep them secured
+    # Mask API keys to keep them secured and normalize retired Eyes defaults to Gemini 3.5 Flash-Lite
+    from app.services.auth import resolve_user_ai_model
+
+    resolved_model = resolve_user_ai_model(safe)
     if "ai_configuration" in safe and isinstance(safe["ai_configuration"], dict):
         ai_config = dict(safe["ai_configuration"])
-        ai_config.setdefault("selected_provider", "dressapp")
-        ai_config.setdefault("selected_model", "Eyes v1")
+        raw_prov = str(ai_config.get("selected_provider") or "").strip().lower()
+        if not raw_prov or raw_prov in ("dressapp", "eyes"):
+            ai_config["selected_provider"] = "gemini"
+        raw_mode = str(ai_config.get("provider_mode") or "").strip().lower()
+        if not raw_mode or raw_mode in ("dressapp", "eyes"):
+            ai_config["provider_mode"] = "gemini"
+        ai_config["selected_model"] = resolved_model
         ai_config["current_credits"] = computed_credits
         ai_config["onprem_credits_balance"] = onprem_state["onprem_credits_balance"]
         ai_config["onprem_credits_accrued"] = onprem_state["onprem_credits_accrued"]
@@ -195,9 +203,9 @@ async def get_me(
         safe["ai_configuration"] = ai_config
     elif "ai_configuration" not in safe or not safe["ai_configuration"]:
         safe["ai_configuration"] = {
-            "provider_mode": "dressapp",
-            "selected_provider": "dressapp",
-            "selected_model": "Eyes v1",
+            "provider_mode": "gemini",
+            "selected_provider": "gemini",
+            "selected_model": resolved_model,
             "custom_keys": {},
             "current_credits": computed_credits,
             "onprem_credits_balance": onprem_state["onprem_credits_balance"],
@@ -368,11 +376,20 @@ async def update_me(
                 # Encrypt new key
                 merged_keys[key_name] = encrypt_api_key(key_str)
                 
+        from app.services.auth import resolve_user_ai_model
+
+        raw_prov = str(ai_config.get("selected_provider") or existing_config.get("selected_provider") or "gemini").strip().lower()
+        normalized_prov = "gemini" if raw_prov in ("", "dressapp", "eyes") else raw_prov
+        raw_model = ai_config.get("selected_model") or existing_config.get("selected_model") or "gemini-3.5-flash-lite"
+        normalized_model = resolve_user_ai_model(
+            {**user, "ai_configuration": {**existing_config, "selected_model": raw_model}}
+        )
+        normalized_mode = "gemini" if str(provider_mode or "").strip().lower() in ("", "dressapp", "eyes") else provider_mode
         set_ops["ai_configuration"] = {
-            "provider_mode": provider_mode,
+            "provider_mode": normalized_mode,
             "custom_keys": merged_keys,
-            "selected_provider": ai_config.get("selected_provider") or existing_config.get("selected_provider") or "dressapp",
-            "selected_model": ai_config.get("selected_model") or existing_config.get("selected_model") or "Eyes v1",
+            "selected_provider": normalized_prov,
+            "selected_model": normalized_model,
             "current_credits": existing_config.get("current_credits", 1000),
             "credits_used_this_month": existing_config.get("credits_used_this_month", 0),
         }

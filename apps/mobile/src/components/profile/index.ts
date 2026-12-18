@@ -7,7 +7,7 @@ export * from './MeasurementsSection';
 export * from './AvatarSection';
 export * from './StyleProfileSection';
 export * from './HairSection';
-export * from './AIConfiguration';
+export { DEFAULT_PIPER_VOICES_BY_LANG, TTS_VOICES } from '@mobile/lib/voiceConstants';
 export * from './SchedulerSettings';
 export * from './CalendarConnect';
 export * from './LocationCard';

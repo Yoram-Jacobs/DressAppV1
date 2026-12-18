@@ -600,39 +600,18 @@ def resolve_user_custom_key(user: dict[str, Any] | None, provider: str) -> str |
 
 
 def resolve_user_ai_provider(user: dict[str, Any] | None) -> str:
-    """Resolve the AI provider for a user.
-    - Tester group: respects user.ai_configuration.selected_provider (defaults to 'dressapp').
-    - Manager / Professional: defaults to 'gemini' (Hybrid Gemini 3.5 Flash-Lite + 2.5 Flash).
-    - Free: defaults to 'gemini' (Gemini 2.5 Flash-Lite primary with on-premises Eyes quota fallback).
+    """Resolve the active AI provider for a user.
+
+    DressApp Eyes is retired; all runtime tiers standardize on Google Gemini.
     """
-    if user and isinstance(user, dict):
-        if is_tester_user(user):
-            ai_config = user.get("ai_configuration") or {}
-            provider = ai_config.get("selected_provider")
-            if provider and isinstance(provider, str) and provider.strip():
-                return provider.strip().lower()
-            return "dressapp"
-        return "gemini"
     return "gemini"
 
 
 def resolve_user_ai_model(user: dict[str, Any] | None) -> str:
-    """Resolve the active AI model for a user.
-    - Tester group: respects user.ai_configuration.selected_model (defaults to 'Eyes v1').
-    - Manager / Professional: defaults to 'gemini-3.5-flash-lite'.
-    - Free: defaults to 'gemini-2.5-flash-lite'.
+    """Resolve the active AI model for a user, normalizing retired Eyes/legacy models
+    to Google Gemini 3.5 Flash-Lite.
     """
-    if user and isinstance(user, dict):
-        if is_tester_user(user):
-            ai_config = user.get("ai_configuration") or {}
-            selected = ai_config.get("selected_model")
-            if selected and isinstance(selected, str) and selected.strip():
-                return selected.strip()
-            return "Eyes v1"
-        if is_paid_tier_user(user):
-            return getattr(settings, "DEFAULT_STYLIST_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
-        return getattr(settings, "FREE_STYLIST_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
-    return getattr(settings, "FREE_STYLIST_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+    return resolve_user_gemini_model(user)
 
 
 def resolve_user_custom_gemini_api_key(user: dict[str, Any] | None = None) -> str | None:

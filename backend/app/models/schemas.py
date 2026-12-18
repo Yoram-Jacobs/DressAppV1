@@ -137,7 +137,7 @@ from app.models.credit import (
 
 
 
-EYES_DEFAULT_MODEL = "Eyes v1"
+
 
 
 def default_ai_configuration() -> dict[str, Any]:
@@ -149,8 +149,8 @@ def default_ai_configuration() -> dict[str, Any]:
         or "gemini-3.5-flash-lite"
     )
     return {
-        "provider_mode": "dressapp",
-        "selected_provider": "dressapp",
+        "provider_mode": "gemini",
+        "selected_provider": "gemini",
         "selected_model": default_model,
         "custom_keys": {},
         "current_credits": 1000,

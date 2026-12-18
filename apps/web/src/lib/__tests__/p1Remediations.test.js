@@ -1,9 +1,10 @@
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { trendScoutStore, prewarmTrendScout } from '../trendScoutStore';
 import { isTTSSupported, ensureVoicesLoaded, speak, cancelSpeak } from '../speech';
-import { AIConfiguration } from '../../components/profile/AIConfiguration';
 import HelpMenu from '../../components/HelpMenu';
 import { api } from '../api';
 
@@ -177,13 +178,12 @@ describe('P1 Web Remediations', () => {
     expect(screen.queryByText('help.profile_item16_desc')).not.toBeInTheDocument();
   });
 
-  test('QA-19: AIConfiguration exposes only supported DressApp & Google Gemini providers normalized to gemini-3.5-flash-lite', () => {
-    render(<AIConfiguration />);
-    expect(screen.getByText('Google Gemini')).toBeInTheDocument();
-    expect(screen.getByText('gemini-3.5-flash-lite')).toBeInTheDocument();
-    expect(screen.queryByText('OpenAI ChatGPT')).not.toBeInTheDocument();
-    expect(screen.queryByText('Anthropic Claude')).not.toBeInTheDocument();
-    expect(screen.queryByText('DeepSeek')).not.toBeInTheDocument();
-    expect(screen.queryByText('Alibaba Qwen')).not.toBeInTheDocument();
+  test('QA-19: Retired Stylist Settings / DressApp Eyes AIConfiguration section is removed from Profile', () => {
+    const profileSource = fs.readFileSync(
+      path.resolve(__dirname, '../../pages/Profile.jsx'),
+      'utf8',
+    );
+    expect(profileSource).not.toMatch(/AIConfiguration/);
+    expect(fs.existsSync(path.resolve(__dirname, '../../components/profile/AIConfiguration.jsx'))).toBe(false);
   });
 });

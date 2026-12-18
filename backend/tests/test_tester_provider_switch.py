@@ -108,10 +108,16 @@ def test_is_tester_user(tester_user_dressapp, regular_user, manager_user):
 def test_resolve_effective_provider_standardized_on_gemini(
     tester_user_dressapp, tester_user_gemini, regular_user, manager_user
 ):
+    from app.services.auth import resolve_user_ai_model, resolve_user_ai_provider
+
     assert resolve_effective_provider(tester_user_dressapp) == "gemini"
     assert resolve_effective_provider(tester_user_gemini) == "gemini"
     assert resolve_effective_provider(regular_user) == "gemini"
     assert resolve_effective_provider(manager_user) == "gemini"
+
+    for target_user in (tester_user_dressapp, tester_user_gemini, regular_user, manager_user):
+        assert resolve_user_ai_provider(target_user) == "gemini"
+        assert resolve_user_ai_model(target_user) == "gemini-3.5-flash-lite"
 
 
 @pytest.mark.anyio

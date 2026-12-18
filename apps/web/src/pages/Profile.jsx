@@ -17,7 +17,6 @@ import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
 import OnboardingMigrationModal from '@/components/OnboardingMigrationModal';
 import {
   SchedulerSettings,
-  AIConfiguration,
   SubscriptionSettings,
   ShoppingAssistant,
   ImportWardrobeSection,
@@ -53,14 +52,6 @@ export default function Profile() {
   const [migrationInitialApp, setMigrationInitialApp] = useState(null);
   const [migrationInitialStep, setMigrationInitialStep] = useState(null);
 
-
-
-  const isTester = Boolean(
-    user?.subscription?.is_tester ||
-    user?.subscription?.plan_type === 'tester' ||
-    user?.roles?.includes('tester')
-  );
-
   useEffect(() => {
     api.getMe().then((freshUser) => {
       if (freshUser) {
@@ -86,13 +77,6 @@ export default function Profile() {
         document.getElementById('scheduler-settings-section')?.scrollIntoView({ behavior: 'smooth' });
       }, 200);
     }
-    if (isTester && (openParam === 'ai-config' || searchParams.get('tab') === 'ai-config' || location.hash === '#ai-configuration-section' || location.state?.scrollTo === 'ai-configuration-section')) {
-      items.push('ai-config');
-      setCollapsedGroups((prev) => ({ ...prev, subscription: false }));
-      setTimeout(() => {
-        document.getElementById('ai-configuration-section')?.scrollIntoView({ behavior: 'smooth' });
-      }, 200);
-    }
     if (openParam === 'subscription' || location.hash === '#subscription-settings-section') {
       items.push('subscription');
       setCollapsedGroups((prev) => ({ ...prev, subscription: false }));
@@ -103,7 +87,7 @@ export default function Profile() {
     if (items.length > 0) {
       setExpandedItems(items);
     }
-  }, [searchParams, location, isTester]);
+  }, [searchParams, location]);
 
   useEffect(() => {
     if (user?.preferred_language) {
@@ -343,7 +327,7 @@ export default function Profile() {
                       {t('profile.groups.subscription', { defaultValue: 'Subscription' })}
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-secondary text-muted-foreground border border-border">
-                      {isTester ? 5 : 4}
+                      4
                     </span>
                   </div>
                   <span className="text-xs text-text-brand block mt-0.5" dir="auto">
@@ -369,7 +353,6 @@ export default function Profile() {
                       onValueChange={setExpandedItems}
                       className="w-full space-y-4"
                     >
-                      {isTester && <AIConfiguration />}
                       <SubscriptionSettings />
                       <CalendarConnect />
                       <LocationCard />

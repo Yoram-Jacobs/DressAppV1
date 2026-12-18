@@ -65,7 +65,6 @@ import {
   MeasurementsSection,
   StyleProfileSection,
   HairSection,
-  AIConfiguration,
   DEFAULT_PIPER_VOICES_BY_LANG,
   SchedulerSettings,
   CalendarConnect,
@@ -185,11 +184,8 @@ export function ProfileScreen() {
   const [avoidInput, setAvoidInput] = useState('');
   const [preferredDressCode, setPreferredDressCode] = useState('Smart Casual');
 
-  // AI Config State
-  const [selectedProvider, setSelectedProvider] = useState('dressapp');
-  const [selectedModel, setSelectedModel] = useState('Eyes v1');
+  // Voice preference
   const [preferredVoiceId, setPreferredVoiceId] = useState('en_US-ryan-medium');
-  const [customKeys, setCustomKeys] = useState<Record<string, boolean>>({});
 
   // Outfit Scheduler State
   const [schedulerEnabled, setSchedulerEnabled] = useState(true);
@@ -313,22 +309,13 @@ export function ProfileScreen() {
         }
         if (u.style_profile?.preferred_dress_code) setPreferredDressCode(u.style_profile.preferred_dress_code);
 
-        // AI Config
-        const rawProv = u.ai_configuration?.selected_provider || 'dressapp';
-        const resolvedProv = rawProv === 'google_ai' ? 'google_ai' : 'dressapp';
-        setSelectedProvider(resolvedProv);
-        if (resolvedProv === 'google_ai') {
-          setSelectedModel('gemini-3.5-flash-lite');
-        } else {
-          setSelectedModel('Eyes v1');
-        }
+        // Voice preference
         const langKey = (u.preferred_language || 'en').toLowerCase().split('-')[0];
         if (u.preferred_voice_id && !u.preferred_voice_id.startsWith('aura-2-')) {
           setPreferredVoiceId(u.preferred_voice_id);
         } else {
           setPreferredVoiceId(DEFAULT_PIPER_VOICES_BY_LANG[langKey] || 'en_US-ryan-medium');
         }
-        if (u.ai_configuration?.custom_keys) setCustomKeys(u.ai_configuration.custom_keys);
 
         // Outfit Scheduler
         const sched = u.scheduler_settings || {};
@@ -490,83 +477,6 @@ export function ProfileScreen() {
     }));
   };
 
-  const handleSaveApiKey = async (providerId: string, apiKey: string) => {
-    const providersList = ['google_ai', 'openai', 'anthropic', 'deepseek', 'qwen'];
-    const keysPayload: Record<string, any> = {};
-    providersList.forEach((p) => {
-      if (p === providerId) {
-        keysPayload[p] = apiKey;
-      } else if (customKeys[p]) {
-        keysPayload[p] = true;
-      }
-    });
-
-    const payload = {
-      ai_configuration: {
-        provider_mode: 'custom_keys',
-        selected_provider: providerId,
-        selected_model: selectedModel,
-        custom_keys: keysPayload,
-      },
-    };
-    const res = await api.patchMe(payload);
-    if (res?.ai_configuration?.custom_keys) {
-      setCustomKeys(res.ai_configuration.custom_keys);
-    } else {
-      setCustomKeys((prev) => ({ ...prev, [providerId]: true }));
-    }
-  };
-
-  const handleRemoveApiKey = async (providerId: string) => {
-    const providersList = ['google_ai', 'openai', 'anthropic', 'deepseek', 'qwen'];
-    const keysPayload: Record<string, any> = {};
-    providersList.forEach((p) => {
-      if (p === providerId) {
-        keysPayload[p] = '';
-      } else if (customKeys[p]) {
-        keysPayload[p] = true;
-      }
-    });
-
-    const payload = {
-      ai_configuration: {
-        provider_mode: 'custom_keys',
-        selected_provider: providerId,
-        selected_model: selectedModel,
-        custom_keys: keysPayload,
-      },
-    };
-    const res = await api.patchMe(payload);
-    if (res?.ai_configuration?.custom_keys) {
-      setCustomKeys(res.ai_configuration.custom_keys);
-    } else {
-      setCustomKeys((prev) => {
-        const next = { ...prev };
-        delete next[providerId];
-        return next;
-      });
-    }
-  };
-
-  const handleSaveConfig = async (providerId: string, model: string) => {
-    try {
-      const payload = {
-        ai_configuration: {
-          provider_mode: 'custom_keys',
-          selected_provider: providerId,
-          selected_model: model,
-          custom_keys: customKeys,
-        },
-      };
-      const res = await api.patchMe(payload);
-      if (res?.ai_configuration?.custom_keys) {
-        setCustomKeys(res.ai_configuration.custom_keys);
-      }
-    } catch (e) {
-      console.warn('Failed to auto-save AI configuration:', e);
-    }
-  };
-
   const handleSaveAll = async () => {
     if (schedulerEnabled && !canAccessScheduler) {
       showUpgradeAlert(
@@ -636,16 +546,6 @@ export function ProfileScreen() {
           colors_to_avoid: colorsToAvoid,
           preferred_dress_code: preferredDressCode,
         },
-        ...(isTester
-          ? {
-              ai_configuration: {
-                provider_mode: 'custom_keys',
-                selected_provider: selectedProvider,
-                selected_model: selectedModel,
-                custom_keys: customKeys,
-              },
-            }
-          : {}),
         preferred_voice_id: preferredVoiceId,
         scheduler_settings: {
           enabled: canAccessScheduler ? schedulerEnabled : false,
@@ -707,7 +607,6 @@ export function ProfileScreen() {
         if (res.skin_tone !== undefined) {
           setSkinTone(res.skin_tone || '#E0AC69');
         }
-        if (res.ai_configuration?.custom_keys) setCustomKeys(res.ai_configuration.custom_keys);
         if (res.scheduler_settings) {
           const s = res.scheduler_settings;
           if (s.enabled !== undefined) setSchedulerEnabled(Boolean(s.enabled));
@@ -1358,7 +1257,7 @@ export function ProfileScreen() {
                     {t('profile.groups.subscription', { defaultValue: 'Subscription' })}
                   </Text>
                   <View style={[styles.groupCountBadge, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-                    <Text style={[styles.groupCountText, { color: colors.mutedFg }]}>5</Text>
+                    <Text style={[styles.groupCountText, { color: colors.mutedFg }]}>4</Text>
                   </View>
                 </View>
                 {collapsedGroups.subscription ? (
@@ -1370,44 +1269,6 @@ export function ProfileScreen() {
 
               {!collapsedGroups.subscription && (
                 <View style={styles.groupItems}>
-                  {/* 2.1 AI Stylist & Model Settings (Strictly for Tester group) */}
-                  {isTester && (
-                    <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                      <TouchableOpacity
-                        style={styles.sectionHeader}
-                        onPress={() => toggleAccordion('ai')}
-                      >
-                        <View style={styles.sectionTitleRow}>
-                          <Lucide.Cpu size={18} color="#3B82F6" />
-                          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                            {t('profile.sections.aiConfig', { defaultValue: 'AI Stylist & Model Settings' })}
-                          </Text>
-                        </View>
-                        {expandedSection === 'ai' ? (
-                          <Lucide.ChevronUp size={18} color={colors.mutedFg} />
-                        ) : (
-                          <Lucide.ChevronDown size={18} color={colors.mutedFg} />
-                        )}
-                      </TouchableOpacity>
-                      {expandedSection === 'ai' && (
-                        <View style={styles.sectionBody}>
-                          <AIConfiguration
-                            selectedProvider={selectedProvider}
-                            setSelectedProvider={setSelectedProvider}
-                            selectedModel={selectedModel}
-                            setSelectedModel={setSelectedModel}
-                            preferredVoiceId={preferredVoiceId}
-                            setPreferredVoiceId={setPreferredVoiceId}
-                            customKeys={customKeys}
-                            onSaveApiKey={handleSaveApiKey}
-                            onRemoveApiKey={handleRemoveApiKey}
-                            onSaveConfig={handleSaveConfig}
-                          />
-                        </View>
-                      )}
-                    </View>
-                  )}
-
                   {/* 2.2 Subscription & AI Credits */}
                   <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                     <TouchableOpacity

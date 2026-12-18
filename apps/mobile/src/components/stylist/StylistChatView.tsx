@@ -45,7 +45,7 @@ import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { useClosetStore } from '@mobile/lib/stores/closetStore';
 import { userStore } from '@mobile/lib/stores';
-import { DEFAULT_PIPER_VOICES_BY_LANG } from '@mobile/components/profile/AIConfiguration';
+import { DEFAULT_PIPER_VOICES_BY_LANG } from '@mobile/lib/voiceConstants';
 import {
   speakOffline,
   stopOfflineSpeech,
