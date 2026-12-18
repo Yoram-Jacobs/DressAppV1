@@ -32,15 +32,16 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
     }
   });
 
-  test('thoracic upper-back hump is pulled forward while lumbar swayback hollow is filled smoothly and arms stay untouched', () => {
-    // Upper thoracic kyphotic hump peak (y=1.34, z=-0.117) pulls forward (+Z)
+  test('thoracic upper-back hump eases mildly while lumbar lordosis S-curve is preserved and arms stay untouched', () => {
+    // Upper thoracic kyphotic hump peak (y=1.34, z=-0.117) eases gently (+Z) without flattening flat
     const humpDz = normalizeMalePostureDeltaZ(0, 1.34, -0.117);
-    expect(humpDz).toBeGreaterThan(0.020);
+    expect(humpDz).toBeGreaterThan(0.008);
+    expect(humpDz).toBeLessThan(0.020);
 
-    // Concave lumbar swayback hollow (y=1.13, z=-0.059) settles gently backward (-Z)
-    // while keeping pelvis border (y <= 1.02) flat so no backward shelf forms
+    // Lumbar lordosis curve (y=1.13, z=-0.059) is preserved naturally while pelvis border (y <= 1.02) stays untouched
     const lumbarDz = normalizeMalePostureDeltaZ(0, 1.13, -0.059);
-    expect(lumbarDz).toBeLessThan(-0.012);
+    expect(lumbarDz).toBeGreaterThanOrEqual(0);
+    expect(lumbarDz).toBeLessThan(0.008);
     expect(Math.abs(normalizeMalePostureDeltaZ(0, 1.00, -0.090))).toBeLessThan(0.001);
 
     // Outer arms & hands (|x| >= 0.25) remain untouched
@@ -54,7 +55,7 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
     );
   });
 
-  test('normalizeMaleAvatarGeometry smooths hips_narrow and waist_thick pelvis-waist morph deltas without creating a backward step', () => {
+  test('normalizeMaleAvatarGeometry smooths hips_narrow and waist_thick pelvis-waist morph deltas while keeping lumbar S-curve', () => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute(
       'position',
@@ -87,9 +88,10 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
 
     // Glute forward collapse in hips_narrow is attenuated so glutes don't cave behind the waist seam
     expect(hipsNarrowAttr.getZ(0)).toBeLessThan(0.010);
-    // Waist_thick shelf just above underwear rim is tapered while full lumbar waist retains expansion
+    // Waist_thick shelf just above underwear rim is tapered and posterior lumbar curve is preserved
     expect(Math.abs(waistThickAttr.getZ(1))).toBeLessThan(0.010);
-    expect(waistThickAttr.getZ(2)).toBeLessThan(-0.025);
+    expect(waistThickAttr.getZ(2)).toBeGreaterThan(-0.020);
+    expect(waistThickAttr.getZ(2)).toBeLessThan(-0.008);
   });
 
   test('normalizeMaleAvatarGeometry and normalizeMaleAvatarScene are strictly idempotent', () => {
@@ -104,7 +106,7 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
     normalizeMaleAvatarScene(group, true);
     const afterFirst0 = geo.attributes.position.getZ(0);
     const afterFirst1 = geo.attributes.position.getZ(1);
-    expect(afterFirst0).toBeGreaterThan(-0.095);
+    expect(afterFirst0).toBeGreaterThan(-0.108);
     expect(afterFirst1).toBeCloseTo(0.15 + MALE_HEAD_POSTURE_SHIFT_Z, 6);
 
     normalizeMaleAvatarGeometry(geo);
@@ -148,7 +150,7 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
 
     // Headwear aligns over shifted upright male skull center
     const flatCap = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Black Tweed Flat Cap' });
-    expect(flatCap.boundingBox.max.z).toBeCloseTo(0.165, 2);
+    expect(flatCap.boundingBox.max.z).toBeCloseTo(0.170, 2);
   });
 
   test('morphed male Sherwani keeps compact fitted wrist cuffs, prevents forearm poke-through, and preserves stitched shoulder normals', () => {
@@ -794,5 +796,72 @@ describe('Male Avatar Posture Normalization & Synced Garment Fit', () => {
       }
       expect(pokes).toEqual([]);
     }
+  });
+
+  test('normalized male avatar preserves natural S-curve across rest and morphed builds with zero garment back clipping', () => {
+    const maleField = loadRealAvatarField('apps/web/public/models/avatar_male_1.glb', true);
+
+    const minBackZForState = (inf, yLo, yHi) => {
+      let minZ = Infinity;
+      for (const idx of maleField.torsoIndices) {
+        let sx = maleField.basePositions[idx * 3];
+        let sy = maleField.basePositions[idx * 3 + 1];
+        let sz = maleField.basePositions[idx * 3 + 2];
+        for (const [name, w] of Object.entries(inf)) {
+          const arr = maleField.targets[name];
+          if (arr && w) {
+            sx += w * arr[idx * 3];
+            sy += w * arr[idx * 3 + 1];
+            sz += w * arr[idx * 3 + 2];
+          }
+        }
+        if (Math.abs(sx) <= 0.12 && sy >= yLo && sy <= yHi) {
+          minZ = Math.min(minZ, sz);
+        }
+      }
+      return minZ;
+    };
+
+    for (const inf of [{}, { heavy: 0.4, waist_thick: 0.5, hips_narrow: 0.3 }]) {
+      const thoracicZ = minBackZForState(inf, 1.30, 1.38);
+      const lumbarZ = minBackZForState(inf, 1.08, 1.16);
+      const gluteZ = minBackZForState(inf, 0.91, 0.99);
+      expect(thoracicZ).toBeLessThan(lumbarZ - 0.030);
+      expect(gluteZ).toBeLessThan(lumbarZ - 0.040);
+    }
+
+    // Rest-pose male tee, tailored blazer, and slim chinos clear the curved male back & glutes cleanly
+    const tee = createRealisticTopGeometry({ isMale: true, layerOffset: 0.008, sleeveFactor: 0.28, garmentText: 'White Cotton T-Shirt' });
+    const blazer = createRealisticTopGeometry({ isMale: true, layerOffset: 0.022, isOuterwear: true, isOpenFront: true, sleeveFactor: 0.90, garmentText: 'Charcoal Wool Suit Blazer' });
+    const chinos = createRealisticBottomGeometry({ isMale: true, isSkirt: false, isLoose: false, garment: { title: 'Slim Chinos', category: 'Bottoms' }, garmentText: 'Slim Chinos' });
+
+    const checkRestClearance = (geo, yMinCheck, yMaxCheck) => {
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      mesh.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(mesh);
+      const rc = new THREE.Raycaster();
+      const cz = 0.025;
+      const pokes = [];
+      for (const idx of maleField.torsoIndices) {
+        const sx = maleField.basePositions[idx * 3];
+        const sy = maleField.basePositions[idx * 3 + 1];
+        const sz = maleField.basePositions[idx * 3 + 2];
+        if (sz > -0.02 || Math.abs(sx) > 0.16) continue;
+        if (sy < Math.max(yMinCheck, box.min.y + 0.02) || sy > Math.min(yMaxCheck, box.max.y - 0.02)) continue;
+        const aR = Math.hypot(sx, sz - cz);
+        rc.set(new THREE.Vector3(0, sy, cz), new THREE.Vector3(sx / aR, 0, (sz - cz) / aR));
+        const hits = rc.intersectObject(mesh, false);
+        if (hits.length === 0) continue;
+        const gR = hits[hits.length - 1].distance;
+        if (aR - gR > 0.002) {
+          pokes.push({ sy: +sy.toFixed(3), sx: +sx.toFixed(3), sz: +sz.toFixed(3), pokeMm: +((aR - gR) * 1000).toFixed(1) });
+        }
+      }
+      return pokes;
+    };
+
+    expect(checkRestClearance(tee, 1.00, 1.46)).toEqual([]);
+    expect(checkRestClearance(blazer, 0.96, 1.46)).toEqual([]);
+    expect(checkRestClearance(chinos, 0.86, 1.02)).toEqual([]);
   });
 });

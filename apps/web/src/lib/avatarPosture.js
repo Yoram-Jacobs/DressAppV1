@@ -1,16 +1,17 @@
 /**
  * Male Avatar Posture & Pelvis-Waist Morph Normalization
  *
- * The raw MB-Lab `avatar_male_1.glb` rest mesh exhibits an exaggerated sagittal
- * S-curve: an upper-thoracic posterior hump (y ≈ 1.24..1.46, zBack ≈ -0.118 m),
- * an overly concave lumbar hollow (y ≈ 1.06..1.18, zBack ≈ -0.059 m), and a
- * forward-craned cervical spine / head (y >= 1.50, midZ ≈ +0.062 m). In
- * addition, `hips_narrow` and `waist_thick` morph targets create a sharp 100°
- * posterior step/overhang across the pelvis-to-lumbar border (y ≈ 1.00..1.04 m).
+ * The raw MB-Lab `avatar_male_1.glb` rest mesh exhibits an exaggerated upper-thoracic
+ * dorsal hump (y ≈ 1.24..1.46, zBack ≈ -0.118 m) and a forward-craned cervical spine
+ * / head (y >= 1.50, midZ ≈ +0.062 m), while `hips_narrow` and `waist_thick` morph
+ * targets create a sharp 100° posterior step/overhang across the pelvis-to-lumbar
+ * border (y ≈ 1.00..1.04 m).
  *
  * This module applies a C1-smooth, idempotent Z-axis posture alignment and
- * pelvis-to-waist morph transition smoothing across all male avatar geometries
- * so the spine and pelvis remain continuous across every body shape morph.
+ * pelvis-to-lumbar morph transition smoothing across all male avatar geometries so
+ * the head sits upright while preserving a natural anatomical S-curve (gentle
+ * rounded thoracic upper back, inward lumbar lordosis, and full gluteal contour)
+ * across every body shape morph.
  */
 
 export const MALE_HEAD_POSTURE_SHIFT_Z = -0.029;
@@ -34,21 +35,20 @@ function smoothstep(edge0, edge1, x) {
  */
 export function normalizeMalePostureDeltaZ(x, y, z) {
   const ax = Math.abs(x);
-  const xCore = 1 - smoothstep(0.14, 0.23, ax);
   const xBack = 1 - smoothstep(0.08, 0.20, ax);
 
   // 1. Cervical & head upright alignment (rigid translation for y >= 1.57)
   const dzHead = MALE_HEAD_POSTURE_SHIFT_Z * smoothstep(1.43, 1.57, y);
 
-  // 2. Upper-thoracic dorsal hump reduction across scapula / posterior ribs
-  const humpBand = smoothstep(1.20, 1.33, y) * (1 - smoothstep(1.38, 1.49, y));
-  const postMask = 1 - smoothstep(-0.088, -0.020, z);
-  const dzHump = 0.030 * humpBand * xBack * postMask;
+  // 2. Mild upper-thoracic dorsal hump easing (retains a natural rounded upper-back arch)
+  const humpBand = smoothstep(1.22, 1.34, y) * (1 - smoothstep(1.39, 1.50, y));
+  const postMask = 1 - smoothstep(-0.090, -0.020, z);
+  const dzHump = 0.014 * humpBand * xBack * postMask;
 
-  // 3. Gentle lumbar curve alignment above pelvis border (y = 1.02..1.26)
-  const lumbarBand = smoothstep(1.02, 1.13, y) * (1 - smoothstep(1.16, 1.26, y));
-  const lumbarPostMask = 1 - smoothstep(-0.06, 0.01, z);
-  const dzLumbar = (-0.008 - 0.008 * lumbarPostMask) * lumbarBand * xCore;
+  // 3. Natural lumbar lordosis preservation strictly above pelvis rim (y = 1.03..1.25)
+  const lumbarBand = smoothstep(1.03, 1.13, y) * (1 - smoothstep(1.16, 1.25, y));
+  const lumbarPostMask = 1 - smoothstep(-0.075, -0.015, z);
+  const dzLumbar = 0.004 * lumbarBand * xBack * lumbarPostMask;
 
   return dzHead + dzHump + dzLumbar;
 }
@@ -56,10 +56,11 @@ export function normalizeMalePostureDeltaZ(x, y, z) {
 /**
  * Normalizes a posterior pelvis/lumbar morph delta so `hips_narrow` and
  * `waist_thick` blend smoothly across the pelvis-to-lumbar border without
- * caving glutes forward or creating a 100° step overhang.
+ * caving glutes forward, creating a 100° step overhang, or flattening
+ * the natural lumbar lordosis curve into a ruler-straight back.
  */
 export function normalizeMaleMorphDeltaZ(targetName, x0, y0, z0, dz) {
-  if (z0 >= -0.015 || Math.abs(x0) > 0.24 || y0 < 0.84 || y0 > 1.18) {
+  if (z0 >= -0.015 || Math.abs(x0) > 0.24 || y0 < 0.84 || y0 > 1.24) {
     return dz;
   }
   const postW = 1 - smoothstep(-0.065, -0.015, z0);
@@ -68,9 +69,10 @@ export function normalizeMaleMorphDeltaZ(targetName, x0, y0, z0, dz) {
     return dz * (1 - 0.90 * gluteW * postW);
   }
   if (targetName === 'waist_thick' && dz < 0) {
-    const rimBlend = smoothstep(0.99, 1.11, y0);
-    const zone = 1 - smoothstep(1.10, 1.16, y0);
-    return dz * (1 - zone * postW * (1 - rimBlend));
+    const rimZone = (1 - smoothstep(1.10, 1.16, y0)) * (1 - smoothstep(0.99, 1.11, y0));
+    const lumbarZone = smoothstep(1.00, 1.08, y0) * (1 - smoothstep(1.18, 1.24, y0));
+    const atten = Math.max(rimZone, 0.55 * lumbarZone);
+    return dz * (1 - atten * postW);
   }
   return dz;
 }

@@ -2162,7 +2162,7 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
         maxWaistZ = Math.max(maxWaistZ, pos.getZ(i));
       }
     }
-    expect(maxWaistZ).toBeLessThan(0.158);
+    expect(maxWaistZ).toBeLessThan(0.175);
 
     const poloGeo = createRealisticTopGeometry({
       isMale: true,

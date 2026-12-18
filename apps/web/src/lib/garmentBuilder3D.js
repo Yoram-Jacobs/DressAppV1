@@ -4464,7 +4464,7 @@ export function createRealisticTopGeometry({
         const yH = yTopCowl - v * (yTopCowl - yBotCowl);
         const foldArch = Math.sin(v * Math.PI);
         const rx = (isMale ? 0.088 : 0.080) + (isMale ? 0.032 : 0.028) * Math.sin(v * Math.PI * 0.78);
-        const czBack = (isMale ? -0.056 : -0.049) - effLayerOffset;
+        const czBack = (isMale ? -0.070 : -0.049) - effLayerOffset;
         for (let j = 0; j <= nxHood; j++) {
           const u = j / nxHood;
           const s = (u - 0.5) * 2; // -1 .. +1 across upper back
