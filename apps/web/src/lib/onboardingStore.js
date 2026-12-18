@@ -171,6 +171,13 @@ export function localizeStarterItem(item, tFn) {
     original_image_url: isOnboardingAssetUrl(item.original_image_url)
       ? realPhotoUrl
       : item.original_image_url,
+    ...(item.thumbnail_data_url
+      ? {
+          thumbnail_data_url: isOnboardingAssetUrl(item.thumbnail_data_url)
+            ? realPhotoUrl
+            : item.thumbnail_data_url,
+        }
+      : {}),
     avatar_overlay_url: template.avatar_overlay_url || item.avatar_overlay_url || null,
   };
 }

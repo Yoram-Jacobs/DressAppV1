@@ -169,9 +169,10 @@ describe('detectFootwear2DOrientation — 2D Outfit Canvas shoe orientation', ()
     expect(orientation.swapPair).toBe(false);
   });
 
-  test('onboarding w_sneakers_white_navy uses cache-busted ?v=nb2 right-side-up overlay asset', () => {
+  test('onboarding w_sneakers_white_navy uses cache-busted ?v=nb2 right-side-up catalog and overlay assets', () => {
     const entry = ONBOARDING_DATASET_BY_ID.w_sneakers_white_navy;
     expect(entry).toBeTruthy();
+    expect(entry.image_url).toBe('/assets/onboarding/w_sneakers_white_navy_cutout.png?v=nb2');
     expect(entry.avatar_overlay_url).toBe('/assets/onboarding/w_sneakers_white_navy.png?v=nb2');
   });
 });

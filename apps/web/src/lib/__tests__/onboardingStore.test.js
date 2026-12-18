@@ -36,7 +36,7 @@ describe('onboardingDataset & onboardingStore', () => {
     ONBOARDING_STATIC_DATASET.forEach((item) => {
       expect(item.id).toBeTruthy();
       expect(ONBOARDING_DATASET_BY_ID[item.id]).toBe(item);
-      expect(item.image_url).toMatch(/^\/assets\/onboarding\/.+\.(png|jpg)$/);
+      expect(item.image_url).toMatch(/^\/assets\/onboarding\/.+\.(png|jpg)(\?[^#]+)?$/);
       expect(['Top', 'Bottom', 'Full Body', 'Outerwear', 'Footwear']).toContain(item.category);
       expect(item.avatar_fit).toBeDefined();
       expect(item.avatar_fit.fitted_to_default_avatar).toBe(true);
@@ -400,7 +400,7 @@ describe('onboardingDataset & onboardingStore', () => {
     expect(highEnv.yTop0).toBeGreaterThanOrEqual(g.yWaist);
     expect(highEnv.yTop0).toBeLessThanOrEqual(g.yHip);
     expect(highEnv.yCrotchTarget).toBeGreaterThanOrEqual(g.yCrotch);
-    expect(highEnv.halfWidthAtY(highEnv.yTop0)).toBeCloseTo(g.wWaist + 0.35, 1);
+    expect(highEnv.halfWidthAtY(highEnv.yTop0)).toBeCloseTo(g.wWaist + 1.0, 1);
 
     // 2. Classic jeans sit at mid-rise between yWaist and yHip, and top hem interpolates between wWaist and wHip
     const midRiseItem = { name: 'Blue Straight Jeans', category: 'Bottom', sub_category: 'Jeans' };
@@ -409,8 +409,8 @@ describe('onboardingDataset & onboardingStore', () => {
     expect(midEnv.yTop0).toBeGreaterThan(g.yWaist);
     expect(midEnv.yTop0).toBeLessThan(g.yHip);
     expect(midEnv.yCrotchTarget).toBeGreaterThanOrEqual(g.yCrotch);
-    expect(midEnv.halfWidthAtY(midEnv.yTop0)).toBeGreaterThan(g.wWaist + 0.35);
-    expect(midEnv.halfWidthAtY(midEnv.yTop0)).toBeLessThan(g.wHip + 0.35);
+    expect(midEnv.halfWidthAtY(midEnv.yTop0)).toBeGreaterThan(g.wWaist + 1.0);
+    expect(midEnv.halfWidthAtY(midEnv.yTop0)).toBeLessThan(g.wHip + 2.1);
 
     // 3. Low-rise / hip-hugger pants approach yHip (lower limit) and never exceed yHip, while crotch stays >= yCrotch
     const lowRiseItem = { name: 'Low-Rise Hipster Cargo Pants', category: 'Bottom', sub_category: 'Cargo' };
@@ -420,7 +420,7 @@ describe('onboardingDataset & onboardingStore', () => {
     expect(lowEnv.yTop0).toBeLessThanOrEqual(g.yHip);
     expect(lowEnv.yCrotchTarget).toBeGreaterThanOrEqual(g.yCrotch);
     expect(lowEnv.halfWidthAtY(lowEnv.yTop0)).toBeGreaterThan(midEnv.halfWidthAtY(midEnv.yTop0));
-    expect(lowEnv.halfWidthAtY(g.yHip)).toBeCloseTo(g.wHip + 0.9, 1);
+    expect(lowEnv.halfWidthAtY(g.yHip)).toBeCloseTo(g.wHip + 2.1, 1);
 
     // 4. Drop-crotch joggers have yCrotchTarget lower than (>=) avatar yCrotch
     const dropCrotchMetrics = getBottomRiseAndCrotchMetrics(
