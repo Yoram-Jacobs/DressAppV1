@@ -541,4 +541,66 @@ describe('outfitAesthetics HTTP adapter, cache, and UI conflict rendering', () =
     expect(screen.queryByTestId('outfit-aesthetic-badge')).toBeNull();
     expect(screen.queryByTestId('outfit-aesthetic-notice')).toBeNull();
   });
+
+  test('DressingRoom3D preserves complete-outfit evaluation and shows no warnings when hiding outer layers', async () => {
+    mockEvaluateOutfit.mockClear();
+    const trapperHat = {
+      id: 'hat-trapper',
+      category: 'Headwear',
+      sub_category: 'trapper_hat',
+      title: 'Olive Green Trapper Hat',
+      image_url: 'https://example.com/trapper.png',
+    };
+    const rainCoat = {
+      id: 'coat-rain',
+      category: 'Outerwear',
+      sub_category: 'raincoat',
+      title: 'Black Waterproof Raincoat',
+      image_url: 'https://example.com/raincoat.png',
+    };
+    const cleanEval = {
+      harmony_score: 94,
+      is_aesthetic_pass: true,
+      issues: [],
+      suggested_replacements: {},
+      wardrobe_gap_note: null,
+    };
+
+    const { container } = render(
+      <DressingRoom3D
+        open={true}
+        onOpenChange={() => {}}
+        outfit={{
+          id: 'daily-curated-1',
+          name: 'Casual Utility & Graphic Tech Vibe',
+          weather: { temp_c: 8, is_rainy: true },
+          aesthetic_evaluation: cleanEval,
+        }}
+        outfitItems={{
+          top: fittedTee,
+          outerwear: rainCoat,
+          bottom: slimChinos,
+          shoes: leatherLoafers,
+          headwear: trapperHat,
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('rack-item-outerwear')).toBeInTheDocument();
+    });
+
+    const hideOuterBtn = container.querySelector('[data-testid="rack-item-outerwear"] button');
+    const hideHatBtn = container.querySelector('[data-testid="rack-item-headwear"] button');
+    expect(hideOuterBtn).not.toBeNull();
+    expect(hideHatBtn).not.toBeNull();
+    fireEvent.click(hideOuterBtn);
+    fireEvent.click(hideHatBtn);
+
+    await new Promise((r) => setTimeout(r, 250));
+    expect(mockEvaluateOutfit).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('outfit-aesthetic-badge')).toBeNull();
+    expect(screen.queryByTestId('outfit-aesthetic-notice')).toBeNull();
+    expect(screen.queryByTestId('rack-warning-top')).toBeNull();
+  });
 });

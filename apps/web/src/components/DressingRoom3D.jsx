@@ -1001,16 +1001,12 @@ export default function DressingRoom3D({
     setCollarModeOverride(null);
   }, [itemsSignature, hasNecktie]);
 
-  const visibleEvaluationItems = useMemo(
-    () => activeGarments.filter(isGarmentVisible),
-    [activeGarments, isGarmentVisible]
-  );
   const evalClosetItems = useMemo(
     () => closetItems || closetStore.getSnapshot?.().items || [],
     [closetItems]
   );
   const isStandaloneItemView = Boolean(standaloneMode) || (!outfit && activeGarments.length <= 1);
-  const aestheticEval = useOutfitEvaluation(visibleEvaluationItems, {
+  const aestheticEval = useOutfitEvaluation(activeGarments, {
     weather: weather || outfit?.weather || null,
     occasion: occasion || outfit?.occasion || 'daily',
     location,
