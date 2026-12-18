@@ -4,74 +4,9 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { normalizeWeightedTags } from '@/lib/garmentFormModel';
 
-/**
- * Normalizes an array of {name, pct} or string items so that:
- * 1. Every entry is { name: string, pct: number }.
- * 2. Missing, null, or zero percentages are intelligently inferred.
- * 3. Total sum strictly equals 100%.
- */
-export function normalizeWeightedTags(tags) {
-  if (!tags) return [];
-  const arr = Array.isArray(tags) ? tags : [tags];
-  const clean = [];
-  for (const it of arr) {
-    if (typeof it === 'string' && it.trim()) {
-      clean.push({ name: it.trim(), pct: null });
-    } else if (it && typeof it === 'object' && it.name) {
-      const p = it.pct != null && it.pct !== '' && !isNaN(Number(it.pct)) ? Number(it.pct) : null;
-      clean.push({ ...it, pct: p });
-    }
-  }
-  if (!clean.length) return [];
-  if (clean.length === 1) {
-    clean[0].pct = 100;
-    return clean;
-  }
-  const knownSum = clean.reduce((s, c) => s + (c.pct != null && c.pct > 0 ? c.pct : 0), 0);
-  const unassigned = clean.filter((c) => c.pct == null || c.pct <= 0);
-
-  if (unassigned.length === 0 && knownSum === 100) {
-    return clean;
-  }
-
-  if (knownSum > 0 && knownSum < 100 && unassigned.length > 0) {
-    const rem = 100 - knownSum;
-    const share = Math.floor(rem / unassigned.length);
-    let distributed = 0;
-    unassigned.forEach((c, idx) => {
-      if (idx === unassigned.length - 1) {
-        c.pct = rem - distributed;
-      } else {
-        c.pct = share;
-        distributed += share;
-      }
-    });
-    return clean;
-  }
-
-  // All unassigned or invalid sum: distribute sensibly so primary color is dominant
-  if (clean.length === 2) {
-    clean[0].pct = 70;
-    clean[1].pct = 30;
-  } else if (clean.length === 3) {
-    clean[0].pct = 60;
-    clean[1].pct = 25;
-    clean[2].pct = 15;
-  } else if (clean.length === 4) {
-    clean[0].pct = 50;
-    clean[1].pct = 25;
-    clean[2].pct = 15;
-    clean[3].pct = 10;
-  } else {
-    const share = Math.floor(100 / clean.length);
-    const rem = 100 % clean.length;
-    clean.forEach((c, idx) => {
-      c.pct = share + (idx === 0 ? rem : 0);
-    });
-  }
-  return clean;
-}
+export { normalizeWeightedTags };
 
 /**
  * Editable list of weighted (name, %) entries — used for the rich

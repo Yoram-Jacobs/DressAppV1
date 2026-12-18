@@ -5,7 +5,19 @@ logger = logging.getLogger(__name__)
 
 from typing import Any
 
-_VALID_GENDER = {"men", "women", "unisex", "kids"}
+from app.services.garment_taxonomy import (
+    CLOTHING_CATEGORIES_WITH_ANATOMY as _CLOTHING_CATEGORIES_WITH_ANATOMY,
+    FOOTWEAR_ANATOMY_ENUMS as _FOOTWEAR_ANATOMY_ENUMS,
+    FOOTWEAR_HARDWARE_ENUM as _FOOTWEAR_HARDWARE_ENUM,
+    GARMENT_ANATOMY_ENUMS as _GARMENT_ANATOMY_ENUMS,
+    VALID_CONDITION as _VALID_CONDITION,
+    VALID_DRESS_CODE as _VALID_DRESS_CODE,
+    VALID_FIT as _VALID_FIT,
+    VALID_GENDER as _VALID_GENDER,
+    VALID_PATTERN as _VALID_PATTERN,
+    VALID_QUALITY as _VALID_QUALITY,
+    VALID_STATE as _VALID_STATE,
+)
 _GENDER_ALIASES = {
     # English
     "male": "men", "man": "men", "men": "men", "m": "men", "masculine": "men", "gentleman": "men", "gentlemen": "men",
@@ -1050,40 +1062,6 @@ def _sanitize_sandals_and_footwear(res: dict[str, Any]) -> None:
                 res[field] = cleaned.strip()
 
 
-_FOOTWEAR_ANATOMY_ENUMS: dict[str, set[str]] = {
-    "silhouette": {
-        "t_strap", "thong_flipflop", "slide_single", "slide_double",
-        "criss_cross", "ankle_strap", "gladiator", "fisherman",
-        "sport_velcro", "slingback", "wedge_sandal", "closed_shoe",
-    },
-    "sole_type": {
-        "flat_leather", "contoured_cork", "flatform", "wedge",
-        "block_heel", "stiletto", "lug_sole", "athletic",
-    },
-    "toe_style": {
-        "open_round", "open_square", "open_almond", "thong_post",
-        "toe_ring", "peep_toe", "closed_round", "closed_pointed",
-    },
-    "forefoot_strap": {
-        "none", "toe_post_only", "v_thong", "single_band",
-        "double_band", "criss_cross", "multi_thin", "caged",
-    },
-    "instep_strap": {
-        "none", "t_stem", "scalloped_v_collar", "buckle_band",
-        "double_buckle", "criss_cross", "ring_bridge", "caged",
-    },
-    "back_style": {
-        "open_backless", "slingback", "ankle_strap",
-        "open_heel_cup", "closed_heel_counter", "lace_up_calf",
-    },
-    "strap_width": {"delicate", "medium", "wide"},
-}
-_FOOTWEAR_HARDWARE_ENUM: set[str] = {
-    "none", "micro_studs", "metal_ring", "buckle",
-    "ankle_buckle", "chain", "bow", "rhinestones",
-}
-
-
 def _sanitize_footwear_anatomy(res: dict[str, Any]) -> None:
     """Validate and normalize structured ``footwear_anatomy`` metadata."""
     cat_l = str(res.get("category") or "").strip().lower()
@@ -1135,28 +1113,6 @@ def _sanitize_footwear_anatomy(res: dict[str, Any]) -> None:
     cleaned["hardware"] = hw_list
 
     res["footwear_anatomy"] = cleaned
-
-
-_GARMENT_ANATOMY_ENUMS: dict[str, set[str]] = {
-    "hem_landmark": {
-        "cropped", "waist", "high_hip", "hip",
-        "upper_thigh", "mid_thigh", "above_knee", "knee",
-        "below_knee", "mid_calf", "ankle", "floor",
-    },
-    "sleeve_length": {
-        "sleeveless", "cap", "short", "elbow", "three_quarter", "long",
-    },
-    "neckline": {
-        "crew", "v_neck", "scoop", "square", "collar",
-        "mandarin", "turtleneck", "strapless", "sweetheart",
-        "halter", "one_shoulder", "open_lapel",
-    },
-    "silhouette_shape": {
-        "fitted", "straight", "a_line", "flared", "mermaid", "boxy", "draped",
-    },
-    "side_slits": {"none", "short", "knee", "thigh"},
-}
-_CLOTHING_CATEGORIES_WITH_ANATOMY: set[str] = {"top", "bottom", "outerwear", "full body", "dress"}
 
 
 def _sanitize_garment_anatomy(res: dict[str, Any]) -> None:
@@ -2418,8 +2374,8 @@ def _coerce_single_garment(
             res["category"] = "Outerwear"
             cat_lower = "outerwear"
         elif any(w in full_text for w in ("dress", "gown")):
-            res["category"] = "Dress"
-            cat_lower = "dress"
+            res["category"] = "Full Body"
+            cat_lower = "full body"
         elif any(w in full_text for w in ("shoe", "sneaker", "boot", "heel", "sandal")):
             res["category"] = "Footwear"
             cat_lower = "footwear"
@@ -3743,19 +3699,6 @@ def _coerce_single_garment(
 # reject those responses with a 422 at save time, we coerce them to the
 # nearest valid enum value so the auto-fill stays useful and the user
 # can still edit freely.
-_VALID_STATE = {"new", "used"}
-_VALID_CONDITION = {"bad", "fair", "good", "excellent"}
-_VALID_QUALITY = {"budget", "mid", "premium", "luxury"}
-_VALID_GENDER = {"men", "women", "unisex", "kids"}
-_VALID_DRESS_CODE = {
-    "casual", "smart-casual", "business", "formal", "athletic", "traditional",
-}
-_VALID_PATTERN = {
-    "solid", "striped", "plaid", "floral", "herringbone",
-    "polka", "polka-dot", "polka_dot", "paisley", "geometric",
-    "animal_print", "animal-print", "graphic", "tie_dye", "tie-dye", "abstract",
-    "printed", "print", "camouflage", "embroidered",
-}
 _PATTERN_ALIASES = {
     # Structural variants & English
     "polka-dot": "polka_dot",
@@ -4128,7 +4071,6 @@ _DRESS_CODE_ALIASES = {
 }
 
 
-_VALID_FIT = {"slim", "regular", "loose", "oversized", "flared"}
 _FIT_ALIASES = {
     "slim-fit": "slim",
     "slim_fit": "slim",
@@ -5982,8 +5924,8 @@ def _enforce_segformer_category(
         if "skirt" in lbl_low:
             analysis["sub_category"] = "חצאית" if is_he_override else "Skirt"
             analysis["item_type"] = ("חצאית פליסה" if ("pleat" in curr_name_low or "פליסה" in curr_name_low) else "חצאית קלאסית") if is_he_override else ("Pleated Skirt" if "pleat" in curr_name_low else "Classic Skirt")
-            if (analysis.get("gender") or "").lower() not in ("women", "kids", "נשים"):
-                analysis["gender"] = "נשים" if is_he_override else "women"
+            if (analysis.get("gender") or "").lower() not in ("women", "kids"):
+                analysis["gender"] = "women"
         elif "pants" in lbl_low or "trousers" in lbl_low:
             analysis["sub_category"] = "מכנסיים" if is_he_override else "Pants"
             txt_comb = f"{analysis.get('name', '')} {analysis.get('caption', '')} {' '.join(analysis.get('tags') or [])}".lower()

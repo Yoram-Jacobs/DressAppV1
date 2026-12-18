@@ -18,7 +18,6 @@ from app.models.schemas import (
 )
 from app.services import repos
 from app.services.auth import get_current_user
-from app.services.canonical import canonicalize_currency
 from app.services.fees import compute_fees
 from app.services.fashion_clip import fashion_clip_service
 from app.services.image_compression import (
@@ -178,7 +177,7 @@ async def save_closet_item_document(
     eff_tradition = payload.tradition
     eff_gender = payload.gender
     eff_season = payload.season
-    from app.services.vision.wearable_taxonomy import has_specific_hijab_keyword
+    from app.services.garment_taxonomy import has_specific_hijab_keyword
     hijab_blob = f"{payload.sub_category or ''} {payload.item_type or ''} {payload.name or ''} {payload.title or ''} {payload.caption or ''}"
     is_specific_hijab = has_specific_hijab_keyword(hijab_blob)
     if is_specific_hijab:
@@ -664,30 +663,9 @@ async def list_items(
         # lowercase short form from CATEGORIES. Without this map, a
         # user with 113 items can filter by "Shoes" and see zero,
         # because the DB rows are stored as "Footwear".
-        _CATEGORY_SYNONYMS: dict[str, list[str]] = {
-            "top":                ["top", "tops", "base layer", "base_layer"],
-            "base_layer":         ["base layer", "base_layer", "top", "tops"],
-            "base layer":         ["base layer", "base_layer", "top", "tops"],
-            "mid_layer":          ["mid layer", "mid_layer", "outerwear", "top", "tops"],
-            "mid layer":          ["mid layer", "mid_layer", "outerwear", "top", "tops"],
-            "outer_layer":        ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
-            "outer layer":        ["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
-            "outer layer / shell":["outer layer / shell", "outer layer", "outer_layer", "shell", "outerwear"],
-            "outerwear":          ["outerwear", "mid layer", "mid_layer", "outer layer / shell", "outer layer", "outer_layer", "shell"],
-            "bottom":             ["bottom", "bottoms"],
-            "shoes":              ["shoes", "footwear"],
-            "accessory":          ["accessory", "accessories"],
-            "dress":              ["dress", "dresses", "full body"],
-        }
-        requested = (category or "").strip().lower()
-        layer_filter_key: str | None = None
-        if requested in ("base_layer", "base layer"):
-            layer_filter_key = "base_layer"
-        elif requested in ("mid_layer", "mid layer"):
-            layer_filter_key = "mid_layer"
-        elif requested in ("outer_layer", "outer layer", "outer layer / shell"):
-            layer_filter_key = "outer_layer"
-        synonyms = _CATEGORY_SYNONYMS.get(requested, [requested])
+        from app.services.garment_taxonomy import category_filter_synonyms
+
+        synonyms, layer_filter_key = category_filter_synonyms(category)
         # Build a case-insensitive regex that matches any of the
         # accepted variants. Anchored + escaped so partial matches
         # (e.g. "top" matching "topcoat") can't leak through.

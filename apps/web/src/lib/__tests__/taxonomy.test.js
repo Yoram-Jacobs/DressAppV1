@@ -133,19 +133,19 @@ describe('Multilingual Bag and Basket Bag Taxonomy', () => {
   });
 
   test('resolves canonical categories for subcategories and prevents apparel in accessories', () => {
-    // Tops
-    expect(canonicalCategoryForSubCategory('polo_shirt')).toBe('Top');
-    expect(canonicalCategoryForSubCategory('חולצת פולו')).toBe('Top');
-    expect(canonicalCategoryForSubCategory('t_shirt')).toBe('Top');
-    expect(canonicalCategoryForSubCategory('knitwear')).toBe('Top');
-    expect(canonicalCategoryForSubCategory('סוודר')).toBe('Top');
+    // Base Layer & Mid Layer
+    expect(canonicalCategoryForSubCategory('polo_shirt')).toBe('Base Layer');
+    expect(canonicalCategoryForSubCategory('חולצת פולו')).toBe('Base Layer');
+    expect(canonicalCategoryForSubCategory('t_shirt')).toBe('Base Layer');
+    expect(canonicalCategoryForSubCategory('knitwear')).toBe('Mid Layer');
+    expect(canonicalCategoryForSubCategory('סוודר')).toBe('Mid Layer');
 
-    // Outerwear
-    expect(canonicalCategoryForSubCategory('poncho')).toBe('Outerwear');
-    expect(canonicalCategoryForSubCategory('פונצ\'ו')).toBe('Outerwear');
-    expect(canonicalCategoryForSubCategory('cape')).toBe('Outerwear');
-    expect(canonicalCategoryForSubCategory('שכמייה')).toBe('Outerwear');
-    expect(canonicalCategoryForSubCategory('coat')).toBe('Outerwear');
+    // Outer Layer / Shell
+    expect(canonicalCategoryForSubCategory('poncho')).toBe('Outer Layer / Shell');
+    expect(canonicalCategoryForSubCategory('פונצ\'ו')).toBe('Outer Layer / Shell');
+    expect(canonicalCategoryForSubCategory('cape')).toBe('Outer Layer / Shell');
+    expect(canonicalCategoryForSubCategory('שכמייה')).toBe('Outer Layer / Shell');
+    expect(canonicalCategoryForSubCategory('coat')).toBe('Outer Layer / Shell');
 
     // Bottoms
     expect(canonicalCategoryForSubCategory('jeans')).toBe('Bottom');

@@ -25,6 +25,55 @@ export const slug = (value) =>
     .toLowerCase()
     .replace(/\s+/g, '_');
 
+export const CATEGORY_OPTIONS = [
+  'Base Layer',
+  'Mid Layer',
+  'Outer Layer / Shell',
+  'Bottom',
+  'Full Body',
+  'Footwear',
+  'Accessories',
+  'Underwear',
+];
+
+export const DRESS_CODE_OPTIONS = [
+  'casual',
+  'smart-casual',
+  'business',
+  'formal',
+  'athletic',
+  'traditional',
+];
+
+export const GENDER_OPTIONS = ['men', 'women', 'unisex', 'kids'];
+export const SEASON_OPTIONS = ['spring', 'summer', 'fall', 'winter', 'all'];
+export const STATE_OPTIONS = ['new', 'used'];
+export const CONDITION_OPTIONS = ['bad', 'fair', 'good', 'excellent'];
+export const QUALITY_OPTIONS = ['budget', 'mid', 'premium', 'luxury'];
+
+export const PATTERN_OPTIONS = [
+  'solid',
+  'printed',
+  'embroidered',
+  'striped',
+  'plaid',
+  'floral',
+  'herringbone',
+  'polka',
+  'paisley',
+  'geometric',
+  'abstract',
+  'camouflage',
+];
+
+export const INTENT_VALUES = ['own', 'for_sale', 'donate', 'swap', 'rent'];
+
+export const ALL_CURRENCY_OPTIONS = [
+  'USD', 'EUR', 'GBP', 'ILS', 'CAD', 'AUD', 'JPY', 'INR', 'RUB', 'CNY',
+  'BRL', 'MXN', 'CHF', 'AED', 'SAR', 'ZAR', 'SGD', 'HKD', 'SEK', 'NOK',
+  'TRY', 'NZD', 'KRW',
+];
+
 export const FIT_OPTIONS = ['slim', 'regular', 'loose', 'oversized', 'flared'];
 
 const FIT_FALLBACK_EN = {
@@ -134,6 +183,8 @@ export const CANONICAL_CATEGORY_KEYS = {
   'mid_layer': 'mid_layer',
   'mid-layer': 'mid_layer',
   'midlayer': 'mid_layer',
+  'middle layer': 'mid_layer',
+  'middle_layer': 'mid_layer',
   'insulating layer': 'mid_layer',
   'insulating_layer': 'mid_layer',
   'שכבת ביניים': 'mid_layer',
@@ -145,14 +196,19 @@ export const CANONICAL_CATEGORY_KEYS = {
   'capa_intermedia': 'mid_layer',
   'couche intermédiaire': 'mid_layer',
   'couche_intermédiaire': 'mid_layer',
+  'couche intermediaire': 'mid_layer',
+  'couche_intermediaire': 'mid_layer',
   'strato intermedio': 'mid_layer',
   'strato_intermedio': 'mid_layer',
   'tussenlaag': 'mid_layer',
   'camada intermediária': 'mid_layer',
   'camada_intermediária': 'mid_layer',
+  'camada intermediaria': 'mid_layer',
+  'camada_intermediaria': 'mid_layer',
   'средний слой': 'mid_layer',
   'средний_слой': 'mid_layer',
   '中间层': 'mid_layer',
+  'ミドルレイヤー': 'mid_layer',
   'ミッドレイヤー': 'mid_layer',
   'मध्य परत': 'mid_layer',
   'मध्य_परत': 'mid_layer',
@@ -174,25 +230,49 @@ export const CANONICAL_CATEGORY_KEYS = {
   'מעטפת': 'outer_layer',
   'طبقة خارجية / واقية': 'outer_layer',
   'طبقة_خارجية_/_واقية': 'outer_layer',
+  'طبقة خارجية': 'outer_layer',
+  'طبقة_خارجية': 'outer_layer',
   'außenschicht / shell': 'outer_layer',
   'außenschicht_/_shell': 'outer_layer',
+  'aussenschicht_/_shell': 'outer_layer',
   'außenschicht': 'outer_layer',
   'capa exterior / shell': 'outer_layer',
   'capa_exterior_/_shell': 'outer_layer',
+  'capa exterior': 'outer_layer',
+  'capa_exterior': 'outer_layer',
   'couche externe / shell': 'outer_layer',
   'couche_externe_/_shell': 'outer_layer',
+  'couche externe': 'outer_layer',
+  'couche_externe': 'outer_layer',
+  'strato esterno / guscio': 'outer_layer',
+  'strato_esterno_/_guscio': 'outer_layer',
+  'strato esterno': 'outer_layer',
+  'strato_esterno': 'outer_layer',
   'strato esterno / shell': 'outer_layer',
   'strato_esterno_/_shell': 'outer_layer',
   'buitenlaag / shell': 'outer_layer',
   'buitenlaag_/_shell': 'outer_layer',
+  'buitenlaag': 'outer_layer',
   'camada externa / shell': 'outer_layer',
   'camada_externa_/_shell': 'outer_layer',
+  'camada externa': 'outer_layer',
+  'camada_externa': 'outer_layer',
+  'внешний слой / защитная оболочка': 'outer_layer',
+  'внешний_слой_/_защитная_оболочка': 'outer_layer',
+  'внешний слой': 'outer_layer',
+  'внешний_слой': 'outer_layer',
   'внешний слой / шелл': 'outer_layer',
   'внешний_слой_/_шелл': 'outer_layer',
+  '外层 / 防护壳': 'outer_layer',
+  '外层_/_防护壳': 'outer_layer',
+  '外层': 'outer_layer',
   '外层／防护壳层': 'outer_layer',
   'アウターレイヤー／シェル': 'outer_layer',
+  'アウターレイヤー': 'outer_layer',
   'बाहरी परत / शेल': 'outer_layer',
   'बाहरी_परत_/_शेल': 'outer_layer',
+  'बाहरी परत': 'outer_layer',
+  'बाहरी_परत': 'outer_layer',
   // English / standard
   'top': 'top',
   'tops': 'top',
@@ -619,7 +699,6 @@ const CANONICAL_COLORS = {
   'אפור_פחם': 'charcoal',
   'כסף': 'light_grey',
   'ברונזה': 'brown',
-  'חרדל': 'yellow',
   'אפרסק': 'peach',
   'לילך': 'purple',
   'לבנדר': 'lavender',
@@ -699,8 +778,8 @@ export const canonicalColorKey = (code) => {
   const normalized = String(code)
     .trim()
     .toLowerCase()
-    .replace(/[\s\-]+/g, '_')
-    .replace(/[^a-z0-9_א-תа-яё]/g, '');
+    .replace(/[\s-]+/g, '_')
+    .replace(/[^\p{L}\p{M}\p{N}_]/gu, '');
   return CANONICAL_COLORS[normalized] || slug(code);
 };
 
@@ -1059,7 +1138,7 @@ export const canonicalSubCategoryKey = (raw) => {
   if (normalized.includes('jeans') || normalized.includes('jean') || normalized.includes('denim') || normalized.includes('גינס') || normalized.includes('ג׳ינס') || normalized.includes('джинс')) return 'jeans';
   if (normalized.includes('legging') || normalized.includes('טייץ') || normalized.includes('легинс')) return 'leggings';
   if (normalized.includes('sweatpants') || normalized.includes('jogger') || normalized.includes('אימונית') || normalized.includes('טרניניג') || normalized.includes('джоггер')) return 'sweatpants';
-  if (normalized.includes('jumpsuit') || normalized.includes('romper') || normalized.includes('אוברול') || normalized.includes('комביнезон') || normalized.includes('ромпер')) return 'jumpsuits_and_rompers';
+  if (normalized.includes('jumpsuit') || normalized.includes('romper') || normalized.includes('אוברול') || normalized.includes('комбинезон') || normalized.includes('ромпер')) return 'jumpsuits_and_rompers';
   if (normalized.includes('overall') || normalized.includes('dungaree') || normalized.includes('סרבל') || normalized.includes('полукомбинезон')) return 'overalls';
 
   if (normalized.includes('pleated_skirt') || normalized.includes('pleated skirt') || normalized.includes('pleated') || normalized.includes('פליסה') || normalized.includes('плиссирован') || normalized.includes('كسرات') || normalized.includes('plisada') || normalized.includes('plissée') || normalized.includes('plissee')) return 'pleated_skirt';
@@ -1102,13 +1181,28 @@ export const canonicalSubCategoryKey = (raw) => {
 export const canonicalCategoryForSubCategory = (raw) => {
   const canonical = canonicalSubCategoryKey(raw);
   if (!canonical) return null;
-  const baseKeys = new Set(['t_shirts', 'tailored_shirts', 'polo_shirt', 'blouses', 'tank_tops', 'tunics']);
+  const baseKeys = new Set(['t_shirts', 'tailored_shirts', 'polo_shirt', 'blouses', 'tank_tops', 'tunics', 'kurta', 'guayabera']);
   const midKeys = new Set(['sweatshirts', 'knitwear', 'vests']);
-  const bottomKeys = new Set(['jeans', 'trousers', 'cargo_pants', 'shorts', 'sweatpants', 'leggings', 'skirts', 'pleated_skirt', 'a_line_skirt', 'pencil_skirt', 'mini_skirt', 'midi_skirt', 'maxi_skirt']);
+  const bottomKeys = new Set(['jeans', 'trousers', 'cargo_pants', 'shorts', 'sweatpants', 'leggings', 'skirts', 'pleated_skirt', 'a_line_skirt', 'pencil_skirt', 'mini_skirt', 'midi_skirt', 'maxi_skirt', 'dhoti', 'salwar']);
   const outerShellKeys = new Set(['coats', 'jackets', 'blazers', 'capes_and_ponchos', 'shrugs', 'performance_gear']);
-  const fullBodyKeys = new Set(['dress', 'dresses', 'midi_dresses', 'mini_dresses', 'maxi_dresses', 'evening_dresses', 'sundresses', 'wrap_dresses', 'suit', 'jumpsuits_and_rompers', 'overalls', 'cultural_traditional']);
-  const footwearKeys = new Set(['shoes', 'sneakers', 'boots', 'sandals', 'heels', 'flats', 'slippers', 'loafers', 'oxfords', 'oxford_shoes']);
-  const accessoryKeys = new Set(['bags', 'belts', 'headwear', 'scarves_and_wraps', 'gloves', 'jewelry', 'sunglasses', 'wallets', 'ties', 'socks', 'handbag', 'clutch', 'basket_bag']);
+  const fullBodyKeys = new Set([
+    'dress', 'dresses', 'midi_dresses', 'mini_dresses', 'maxi_dresses',
+    'evening_dresses', 'sundresses', 'wrap_dresses', 'suit', 'jumpsuits_and_rompers',
+    'overalls', 'cultural_traditional', 'galabiya', 'kaftan', 'thobe', 'abaya',
+    'sherwani', 'sari', 'lehenga', 'hanbok', 'kimono', 'dirndl',
+  ]);
+  const footwearKeys = new Set([
+    'shoes', 'sneakers', 'boots', 'sandals', 'heels', 'flats',
+    'slippers', 'loafers', 'oxfords', 'oxford_shoes', 'dress_shoes', 'casual_shoes', 'clogs',
+  ]);
+  const accessoryKeys = new Set([
+    'bags', 'belts', 'headwear', 'scarves_and_wraps', 'gloves', 'jewelry',
+    'sunglasses', 'wallets', 'ties', 'socks', 'handbag', 'clutch',
+    'basket_bag', 'basket_bags', 'small_goods', 'hosiery_and_socks',
+    'necklaces', 'earrings', 'bracelets_and_bangles', 'rings', 'watches',
+    'brooches_and_pins', 'body_jewelry',
+    'kippah', 'keffiyeh', 'turban', 'hijab', 'mitpachat', 'shtreimel', 'tarboush', 'rumal',
+  ]);
 
   if (baseKeys.has(canonical)) return 'Base Layer';
   if (midKeys.has(canonical)) return 'Mid Layer';
@@ -1268,17 +1362,19 @@ export const getTaxonomyMismatches = (itemA, itemB) => {
   if (!itemA || !itemB) return [];
   const mismatches = [];
 
-  // Category (normalize common plural/singular or alternative variations)
-  const normCategory = (cat) => {
-    const s = String(cat || '').trim().toLowerCase().replace(/\s+/g, '_');
-    if (s === 'top' || s === 'tops') return 'top';
-    if (s === 'bottom' || s === 'bottoms') return 'bottom';
-    if (s === 'footwear' || s === 'shoes') return 'footwear';
-    if (s === 'accessory' || s === 'accessories') return 'accessories';
-    return s;
+  // Category (resolve 3-layer effective roles and normalize singular/plural aliases)
+  const normCategory = (item) => {
+    if (!item?.category) return '';
+    const key = resolveEffectiveCategoryKey(item);
+    if (key === 'top') return 'base_layer';
+    if (key === 'outerwear') return 'outer_layer';
+    if (key === 'shoes') return 'footwear';
+    if (key === 'accessory') return 'accessories';
+    if (key === 'dress') return 'full_body';
+    return key;
   };
-  const catA = normCategory(itemA.category);
-  const catB = normCategory(itemB.category);
+  const catA = normCategory(itemA);
+  const catB = normCategory(itemB);
   if (catA !== catB) mismatches.push('category');
 
   // Sub-category (compare canonical keys to honor translation equivalent keys like 'shirt' vs 'חולצה')

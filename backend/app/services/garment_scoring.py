@@ -62,60 +62,7 @@ def _stem_kw(w: str) -> str:
         return w[:-1]
     return w
 
-def norm_category(cat: Any) -> str:
-    """Normalize raw clothing categories into standard taxonomy tokens."""
-    s = str(cat or "").strip().lower().replace(" ", "_").replace("-", "_")
-    if s in (
-        "top", "tops", "base_layer", "baselayer", "first_layer", "inner_layer",
-        "shirt", "shirts", "t_shirt", "tshirt", "tshirts",
-        "polo", "sweater", "sweaters", "blouse", "blouses", "hoodie",
-        "hoodies", "tank", "tank_top", "tanktop", "crop_top", "sweatshirt",
-        "cardigan", "knitwear", "topwear", "חלק_עליון", "שכבת_בסיס", "חולצה", "חולצות",
-        "גופייה", "גופיה", "סוודר", "קפוצ'ון", "עליון", "قميص", "بلوزة", "طبقة_أساسية",
-        "basisschicht", "capa_base", "couche_de_base", "आधार_परत", "strato_base",
-        "ベースレイヤー", "basislaag", "camada_base", "базовый_слой", "基础层"
-    ):
-        return "top"
-    if s in (
-        "bottom", "bottoms", "pants", "shorts", "jeans", "skirt", "skirts",
-        "trousers", "joggers", "leggings", "sweatpants", "chinos", "slacks",
-        "bottomwear", "חלק_תחתון", "מכנסיים", "מכנס", "ג'ינס", "שורטס",
-        "חצאית", "תחתון", "טייץ", "טייטס", "ברמודה", "بنطلون", "سروال", "تنورة"
-    ):
-        return "bottom"
-    if s in (
-        "footwear", "shoes", "shoe", "sneakers", "sneaker", "boots", "boot",
-        "sandals", "sandal", "heels", "heel", "loafers", "loafer", "slides",
-        "slippers", "flats", "נעליים", "נעל", "מגפיים", "סנדלים", "כפכפים",
-        "הנעלה", "מוקסינים", "حذاء", "صندل"
-    ):
-        return "shoes"
-    if s in (
-        "dress", "dresses", "jumpsuit", "jumpsuits", "suit", "suits", "overall",
-        "overalls", "dungaree", "dungarees", "full_body", "full_body_suit",
-        "romper", "gown", "tracksuit", "bodysuit", "unitard",
-        "שמלה", "שמלות", "אוברול", "סרבל", "فستان"
-    ):
-        return "dress"
-    if s in (
-        "outerwear", "mid_layer", "midlayer", "middle_layer", "insulating_layer",
-        "outer_layer", "outer_layer_/_shell", "outer_layer_shell", "outer_shell", "shell", "shell_layer",
-        "jacket", "jackets", "coat", "coats", "blazer",
-        "blazers", "parka", "trench", "vest", "overcoat",
-        "עליונית", "שכבת_ביניים", "שכבה_חיצונית_/_מעטפת", "שכבה_חיצונית", "מעטפת",
-        "ז'קט", "ג'קט", "מעיל", "בלייזר", "וסט", "מקטורן",
-        "جاكيت", "معطف", "طبقة_متوسطة", "طبقة_خارجية_/_واقية", "طبقة_خارجية",
-        "zwischenschicht", "capa_intermedia", "couche_intermédiaire", "couche_intermediaire",
-        "strato_intermedio", "tussenlaag", "camada_intermediária", "camada_intermediaria",
-        "средний_слой", "中间层", "ミドルレイヤー", "मध्य_परत",
-        "außenschicht_/_shell", "außenschicht", "capa_exterior_/_shell", "capa_exterior",
-        "couche_externe_/_shell", "couche_externe", "strato_esterno_/_guscio", "strato_esterno",
-        "buitenlaag_/_shell", "buitenlaag", "camada_externa_/_shell", "camada_externa",
-        "внешний_слой_/_защитная_оболочка", "внешний_слой", "外层_/_防护壳", "外层",
-        "アウターレイヤー／シェル", "アウターレイヤー", "बाहरी_परत_/_शेल", "बाहरी_परत"
-    ):
-        return "outerwear"
-    return "accessory"
+from app.services.garment_taxonomy import canonical_dress_code_slug, norm_category
 
 
 _GARMENT_CONCEPT_PATTERNS: dict[str, tuple[str, ...]] = {
@@ -223,33 +170,7 @@ _NO_MIX_DRESS_CODE_RE = re.compile(
 
 def _canonical_dress_code(item: dict[str, Any]) -> str:
     """Normalize an item's explicit dress_code slug (e.g., 'Smart-casual' -> 'smart_casual')."""
-    raw = str(item.get("dress_code") or "").strip().lower()
-    if not raw:
-        return ""
-    norm = raw.replace("-", "_").replace(" ", "_")
-    aliases = {
-        "smart": "smart_casual",
-        "business_casual": "smart_casual",
-        "casual_wear": "casual",
-        "casualwear": "casual",
-        "loungewear": "casual",
-        "lounge": "casual",
-        "sleepwear": "casual",
-        "homewear": "casual",
-        "sport": "sporty",
-        "athletic": "sporty",
-        "active": "sporty",
-        "יומיומי": "casual",
-        "יומיום": "casual",
-        "קזואל": "casual",
-        "בגדי_בית": "casual",
-        "בגדי_פנאי": "casual",
-        "סמארט_קזואל": "smart_casual",
-        "אלגנטי_יומיומי": "smart_casual",
-        "עסקי": "business",
-        "רשמי": "formal",
-    }
-    return aliases.get(norm, norm)
+    return canonical_dress_code_slug(item)
 
 
 def _description_forbids_dress_code_mixing(description: str | None) -> bool:

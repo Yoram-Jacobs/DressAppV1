@@ -14,6 +14,7 @@ export const CATEGORY_OPTIONS = [
   'Full Body',
   'Footwear',
   'Accessories',
+  'Underwear',
 ] as const;
 
 export const SUBCATEGORY_OPTIONS: Record<string, string[]> = {
@@ -49,7 +50,7 @@ export const COLOR_OPTIONS = [
   { name: 'Silver', hex: '#9CA3AF' },
 ];
 
-export const SEASON_OPTIONS = ['spring', 'summer', 'autumn', 'winter', 'all'] as const;
+export const SEASON_OPTIONS = ['spring', 'summer', 'fall', 'winter', 'all'] as const;
 
 export const FORMALITY_OPTIONS = ['casual', 'smart-casual', 'business', 'formal'] as const;
 
@@ -61,7 +62,6 @@ export const DRESS_CODE_OPTIONS = [
   'business',
   'formal',
   'athletic',
-  'loungewear',
   'traditional',
 ] as const;
 
@@ -545,7 +545,7 @@ export const canonicalSubCategoryKey = (raw?: string): string => {
   if (normalized.includes('overall') || normalized.includes('dungaree') || normalized.includes('סרבל') || normalized.includes('полукомбинезон')) return 'overalls';
 
   if (normalized.includes('skirt') || normalized.includes('חצאית') || normalized.includes('חצאיות') || normalized.includes('юбк')) return 'skirts';
-  if (normalized.includes('mini_dress') || normalized.includes('מיני') || normalized.includes('מיני_плать')) return 'mini_dresses';
+  if (normalized.includes('mini_dress') || normalized.includes('מיני') || normalized.includes('мини_плать')) return 'mini_dresses';
   if (normalized.includes('maxi_dress') || normalized.includes('מקסי') || normalized.includes('макси_плать')) return 'maxi_dresses';
   if (normalized.includes('evening_dress') || normalized.includes('gown') || normalized.includes('שמלת_ערב') || normalized.includes('שמלות_ערב') || normalized.includes('вечерн_плать')) return 'evening_dresses';
   if (normalized.includes('midi_dress') || normalized.includes('cocktail_dress') || normalized.includes('מידי') || normalized.includes('миди_плать')) return 'midi_dresses';

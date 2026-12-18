@@ -491,8 +491,8 @@ export function ClosetAddScreen() {
         else if (/business|suit|office|blazer|corporate/.test(fullTextBlob)) finalDressCode = 'business';
         else if (/smart.casual|smart-casual|chic|semi-formal/.test(fullTextBlob)) finalDressCode = 'smart-casual';
         else if (/athletic|gym|workout|running|sport|activewear/.test(fullTextBlob)) finalDressCode = 'athletic';
-        else if (/lounge|sleep|pajama|robe|sweatpants/.test(fullTextBlob)) finalDressCode = 'loungewear';
-        else if (finalDressCode !== 'smart-casual' && finalDressCode !== 'business' && finalDressCode !== 'formal' && finalDressCode !== 'athletic' && finalDressCode !== 'loungewear') {
+        else if (/lounge|sleep|pajama|robe|sweatpants/.test(fullTextBlob)) finalDressCode = 'casual';
+        else if (finalDressCode !== 'smart-casual' && finalDressCode !== 'business' && finalDressCode !== 'formal' && finalDressCode !== 'athletic' && finalDressCode !== 'traditional') {
           finalDressCode = 'casual';
         }
 
@@ -1064,7 +1064,7 @@ export function ClosetAddScreen() {
     const validConditions = ['bad', 'fair', 'good', 'excellent'];
     const validQualities = ['budget', 'mid', 'premium', 'luxury'];
     const validFormalities = ['casual', 'smart-casual', 'business', 'formal'];
-    const validDressCodes = ['casual', 'smart-casual', 'business', 'formal', 'athletic', 'loungewear'];
+    const validDressCodes = ['casual', 'smart-casual', 'business', 'formal', 'athletic', 'traditional'];
     const validGenders = ['men', 'women', 'unisex', 'kids'];
     const validIntents = ['own', 'for_sale', 'donate', 'swap', 'rent'];
 

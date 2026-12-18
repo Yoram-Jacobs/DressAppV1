@@ -363,22 +363,15 @@ class AnalyzeIn(BaseModel):
     in_suitcase: bool | None = None
 
 
-_OPT_GENDER_ALLOWED = {"men", "women", "unisex", "kids"}
-_OPT_DRESS_CODE_ALLOWED = {
-    "casual", "smart-casual", "business", "formal", "athletic", "traditional",
-}
-_OPT_FIT_ALLOWED = {"slim", "regular", "loose", "oversized", "flared"}
-_OPT_STATE_ALLOWED = {"new", "used"}
-_OPT_CONDITION_ALLOWED = {"bad", "fair", "good", "excellent"}
-_OPT_QUALITY_ALLOWED = {"budget", "mid", "premium", "luxury"}
-
-
-def _clean_opt_enum(val: Any, allowed: set[str], default: str | None = None) -> str | None:
-    if isinstance(val, str):
-        norm = val.strip().lower()
-        if norm in allowed:
-            return norm
-    return default
+from app.services.garment_taxonomy import (
+    VALID_CONDITION as _OPT_CONDITION_ALLOWED,
+    VALID_DRESS_CODE as _OPT_DRESS_CODE_ALLOWED,
+    VALID_FIT as _OPT_FIT_ALLOWED,
+    VALID_GENDER as _OPT_GENDER_ALLOWED,
+    VALID_QUALITY as _OPT_QUALITY_ALLOWED,
+    VALID_STATE as _OPT_STATE_ALLOWED,
+    clean_opt_enum as _clean_opt_enum,
+)
 
 
 def _clean_opt_str(val: Any) -> str | None:

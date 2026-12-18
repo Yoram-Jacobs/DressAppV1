@@ -4,7 +4,6 @@ import { useParams, useNavigate, Link, useLocation, useSearchParams } from 'reac
 import { useTranslation } from 'react-i18next';
 const DressingRoom3D = lazy(() => import("@/components/DressingRoom3D"));
 import { resolveGarmentSlot } from '@/lib/garmentClassifier';
-import { isHijabGarment } from '@/lib/hijabTextureSynthesizer';
 import {
   ArrowLeft,
   Sparkles,
@@ -56,7 +55,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { WeightedList, normalizeWeightedTags } from '@/components/WeightedList';
+import { WeightedList } from '@/components/WeightedList';
 import {
   Select,
   SelectContent,
@@ -76,8 +75,6 @@ import {
   labelForCategory,
   labelForItemCategory,
   resolveEffectiveCategoryKey,
-  resolveCanonicalCategoryValue,
-  FIT_OPTIONS,
   labelForFit,
   labelForDressCode,
   labelForGender,
@@ -93,272 +90,30 @@ import {
   getTaxonomyMismatches,
   labelForTag,
 } from '@/lib/taxonomy';
+import {
+  CATEGORY_OPTIONS,
+  DRESS_CODE_OPTIONS,
+  GENDER_OPTIONS,
+  SEASON_OPTIONS,
+  STATE_OPTIONS,
+  CONDITION_OPTIONS,
+  QUALITY_OPTIONS,
+  PATTERN_OPTIONS,
+  INTENT_VALUES as INTENT_OPTIONS,
+  ALL_CURRENCY_OPTIONS,
+  FIT_OPTIONS,
+  toGarmentFormState,
+  buildGarmentPatch,
+  applyFormToOptimisticItem,
+  toggleSeasonSelection,
+} from '@/lib/garmentFormModel';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 import { useTierLimits } from '@/hooks/useTierLimits';
 import { isSTTSupported, startDictationSession } from '@/lib/speech';
-import { deriveSizeFromPreferences } from '@/lib/size_preferences';
-import { localizeStarterItem } from '@/lib/onboardingStore';
 import ItemDetailBanner from "../assets/img/inner6.webp";
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 
-/* -------------------- enum option lists (kept in-file to avoid a cross-page coupling) -------------------- */
-const CATEGORY_OPTIONS = [
-  'Base Layer',
-  'Mid Layer',
-  'Outer Layer / Shell',
-  'Bottom',
-  'Full Body',
-  'Footwear',
-  'Accessories',
-  'Underwear',
-];
-const DRESS_CODE_OPTIONS = [
-  'casual',
-  'smart-casual',
-  'business',
-  'formal',
-  'athletic',
-  'traditional',
-];
-const GENDER_OPTIONS = ['men', 'women', 'unisex', 'kids'];
-const SEASON_OPTIONS = ['spring', 'summer', 'fall', 'winter', 'all'];
-const STATE_OPTIONS = ['new', 'used'];
-const CONDITION_OPTIONS = ['bad', 'fair', 'good', 'excellent'];
-const QUALITY_OPTIONS = ['budget', 'mid', 'premium', 'luxury'];
-const PATTERN_OPTIONS = [
-  'solid',
-  'printed',
-  'embroidered',
-  'striped',
-  'plaid',
-  'floral',
-  'herringbone',
-  'polka',
-  'paisley',
-  'geometric',
-  'abstract',
-  'camouflage',
-];
-const INTENT_OPTIONS = ['own', 'for_sale', 'donate', 'swap', 'rent'];
-const ALL_CURRENCY_OPTIONS = [
-  'USD', 'EUR', 'GBP', 'ILS', 'CAD', 'AUD', 'JPY', 'INR', 'RUB', 'CNY',
-  'BRL', 'MXN', 'CHF', 'AED', 'SAR', 'ZAR', 'SGD', 'HKD', 'SEK', 'NOK',
-  'TRY', 'NZD', 'KRW'
-];
-
-const getDefaultCurrency = () => {
-  try {
-    const locale = (navigator.language || 'en-US').toUpperCase();
-    const country = locale.split('-')[1];
-
-    const countryToCurrency = {
-      US: 'USD', IL: 'ILS', GB: 'GBP', JP: 'JPY', IN: 'INR', RU: 'RUB',
-      CN: 'CNY', TW: 'TWD', HK: 'HKD', CA: 'CAD', AU: 'AUD', NZ: 'NZD',
-      CH: 'CHF', BR: 'BRL', MX: 'MXN', AR: 'ARS', CL: 'CLP', CO: 'COP',
-      PE: 'PEN', UY: 'UYU', ZA: 'ZAR', SG: 'SGD', MY: 'MYR', TH: 'THB',
-      ID: 'IDR', PH: 'PHP', KR: 'KRW', AE: 'AED', SA: 'SAR', EG: 'EGP',
-      TR: 'TRY', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN'
-    };
-
-    if (country && countryToCurrency[country]) {
-      return countryToCurrency[country];
-    }
-
-    const lang = locale.split('-')[0].toLowerCase();
-    const langToCurrency = {
-      he: 'ILS', ja: 'JPY', hi: 'INR', ru: 'RUB', zh: 'CNY',
-      de: 'EUR', fr: 'EUR', it: 'EUR', es: 'EUR', pt: 'EUR', ar: 'AED'
-    };
-
-    return langToCurrency[lang] || 'USD';
-  } catch {
-    return 'USD';
-  }
-};
-const EDITABLE_FIELDS = [
-  'title',
-  'caption',
-  'category',
-  'sub_category',
-  'item_type',
-  'brand',
-  'gender',
-  'dress_code',
-  'fit',
-  'season',
-  'tradition',
-  'size',
-  'color',
-  'colors',
-  'material',
-  'fabric_materials',
-  'pattern',
-  'state',
-  'condition',
-  'quality',
-  'repair_advice',
-  'price_cents',
-  'currency',
-  'marketplace_intent',
-  'formality',
-  'cultural_tags',
-  'tags',
-  'notes',
-  'reconstructed_image_url',
-  'reconstruction_metadata',
-  'clean_image_url',
-  'clean_image_status',
-  'preferred_image_view',
-];
-
-/** Pick the subset of fields we mutate + normalise to a stable shape.
- *
- * When ``user`` is provided and the item has no recorded size, the
- * size field defaults to the user's saved preference for the
- * relevant garment category (e.g. shirt_size for tops). This is
- * applied symmetrically to both the displayed form state AND the
- * `diffPatch` baseline so it never causes a spurious "dirty"
- * indicator — the user has to actually change the size for it to
- * be sent in a PATCH.
- */
-function toFormState(rawItem, user = null, t = null) {
-  const item = localizeStarterItem(rawItem, t) || rawItem || {};
-  // The analyser writes `colors` / `fabric_materials` as `[{name, pct}]`
-  // arrays. We surface them as-is so the WeightedList editor can render
-  // the per-material percentages. The legacy single-string `color` /
-  // `material` fields are kept editable too for backward compat with
-  const rawColors = Array.isArray(item.colors) && item.colors.length > 0
-    ? item.colors
-    : (item.color ? [{ name: item.color, pct: 100 }] : []);
-  const normalisedColors = normalizeWeightedTags(rawColors);
-
-  const rawMaterials = Array.isArray(item.fabric_materials) && item.fabric_materials.length > 0
-    ? item.fabric_materials
-    : (item.material ? [{ name: item.material, pct: 100 }] : []);
-  const normalisedMaterials = normalizeWeightedTags(rawMaterials);
-  const rawSize = item.size || '';
-  // Prefill missing size with the user's stored measurement for the
-  // garment category (Top → shirt_size, Bottom → pants_size, …). The
-  // prefill is treated as the canonical "saved" value here so the
-  // diffPatch baseline matches and the form doesn't immediately
-  // report itself as dirty.
-  const size =
-    rawSize || (user ? deriveSizeFromPreferences(user, item) : '');
-  const isHijabItem = isHijabGarment(item);
-  const rawTradition = String(item.tradition || '').trim();
-  const isHeTradition =
-    (typeof t === 'function' && /[\u0590-\u05ea]/.test(t('itemDetail.edit.tradition', { defaultValue: 'Tradition' }))) ||
-    /[\u0590-\u05ea]/.test(`${item.title || ''} ${item.sub_category || ''} ${item.item_type || ''}`);
-  const tradition = rawTradition || (isHijabItem ? (isHeTradition ? 'איסלאמית' : 'Islamic') : '');
-  const gender = isHijabItem ? 'women' : (item.gender || '');
-  const rawSeasons = Array.isArray(item.season) ? item.season : [];
-  const isLegacyThreeSeasonHijab =
-    isHijabItem &&
-    rawSeasons.length === 3 &&
-    ['spring', 'summer', 'fall'].every((s) => rawSeasons.includes(s)) &&
-    !rawSeasons.includes('winter') &&
-    !rawSeasons.includes('all');
-  const season = isHijabItem && (rawSeasons.length === 0 || isLegacyThreeSeasonHijab)
-    ? ['all']
-    : rawSeasons;
-  return {
-    title: item.title || item.name || '',
-    caption: item.caption || '',
-    category: resolveCanonicalCategoryValue(item) || 'Base Layer',
-    sub_category: item.sub_category || '',
-    item_type: item.item_type || '',
-    brand: item.brand || '',
-    gender,
-    dress_code: item.dress_code || '',
-    fit: item.fit || '',
-    season,
-    tradition,
-    size,
-    color: item.color || '',
-    colors: normalisedColors,
-    material: item.material || '',
-    fabric_materials: normalisedMaterials,
-    pattern: item.pattern || '',
-    state: item.state || '',
-    condition: item.condition || '',
-    quality: item.quality || '',
-    repair_advice: item.repair_advice || '',
-    // Whole-unit pricing in the UI: store the form value in
-    // currency *units* (e.g. ``29`` for ₪29) and let ``diffPatch``
-    // convert back to cents on save. The previous flow exposed raw
-    // cents in the input and re-saved them as cents, which meant
-    // typing "100" intending $100 ended up storing 100 cents = $1
-    // — the symptom users reported as "the system divides my price
-    // by 100". Defaulting to 0 also drops the awkward "—"/empty
-    // initial state.
-    price_cents: Math.round(Number(item.price_cents ?? 0) / 100),
-    currency: item.currency || getDefaultCurrency(),
-    marketplace_intent: item.marketplace_intent || 'own',
-    formality: item.formality || '',
-    cultural_tags: Array.isArray(item.cultural_tags) ? item.cultural_tags : [],
-    tags: Array.isArray(item.tags) ? item.tags : [],
-    notes: item.notes || '',
-    reconstructed_image_url: item.reconstructed_image_url || null,
-    reconstruction_metadata: item.reconstruction_metadata || null,
-    clean_image_url: item.clean_image_url || null,
-    clean_image_status: item.clean_image_status || null,
-    preferred_image_view: item.preferred_image_view || null,
-  };
-}
-/** Compute the PATCH body from a form snapshot: include only the fields
- *  that actually changed from the loaded item. Empty-string fields that
- *  were previously set are translated to ``null`` (clear the field).
- *  Multi-select arrays are sent as the full array whenever they differ.
- */
-function diffPatch(loaded, form, user = null, t = null) {
-  const baseline = toFormState(loaded, user, t);
-  const out = {};
-  for (const key of EDITABLE_FIELDS) {
-    const a = baseline[key];
-    const b = form[key];
-    const isArr = Array.isArray(a) || Array.isArray(b);
-    if (isArr) {
-      const aa = Array.isArray(a) ? a : [];
-      const bb = Array.isArray(b) ? b : [];
-      // Object arrays (`colors`, `fabric_materials`) need a deep
-      // compare — otherwise reference-equality always fails and
-      // `isDirty` is permanently true. JSON.stringify is fine here:
-      // entries are tiny (`{name, pct}`) and key order is stable.
-      const isObjArray = aa.some((v) => v && typeof v === 'object') ||
-        bb.some((v) => v && typeof v === 'object');
-      if (isObjArray) {
-        if (JSON.stringify(aa) !== JSON.stringify(bb)) {
-          out[key] = bb;
-        }
-        continue;
-      }
-      if (aa.length !== bb.length || aa.some((v, i) => v !== bb[i])) {
-        out[key] = bb;
-      }
-      continue;
-    }
-    // price_cents: form holds whole currency units (e.g. ``29`` for
-    // ₪29) — the wire format is cents, so multiply by 100. We also
-    // diff against the loaded value re-projected into the same
-    // whole-unit space so a no-op edit stays out of the patch body.
-    if (key === 'price_cents') {
-      const aUnits = a === '' || a == null ? null : Math.round(Number(a));
-      const bUnits = b === '' || b == null ? null : Math.round(Number(b));
-      if (bUnits !== aUnits) {
-        out[key] = Number.isFinite(bUnits) ? bUnits * 100 : null;
-      }
-      continue;
-    }
-    if ((a || '') !== (b || '')) {
-      out[key] = b === '' ? null : b;
-    }
-  }
-  if (Object.prototype.hasOwnProperty.call(out, 'title')) {
-    out.name = out.title;
-  }
-  return out;
-}
 /* -------------------- generic chip-list editor -------------------- */
 function ChipList({ value, onChange, placeholder, disabled, testidPrefix }) {
   const { t } = useTranslation();
@@ -772,7 +527,7 @@ export default function ItemDetail() {
         return;
       }
       setItem(data);
-      setForm(toFormState(data, user, t));
+      setForm(toGarmentFormState(data, user, t));
       if (data?.preferred_image_view) {
         setShowingOriginal(data.preferred_image_view === 'clean' || data.preferred_image_view === 'original');
       } else {
@@ -795,7 +550,7 @@ export default function ItemDetail() {
   }, []);
 
   const patch = useMemo(
-    () => (item && form ? diffPatch(item, form, user, t) : {}),
+    () => (item && form ? buildGarmentPatch(item, form, user, t) : {}),
     [item, form, user, t],
   );
 
@@ -820,7 +575,7 @@ export default function ItemDetail() {
   // Keep starter capsule item details adapted to the active language when user switches language
   useEffect(() => {
     if (item && !isDirty) {
-      setForm(toFormState(item, user, t));
+      setForm(toGarmentFormState(item, user, t));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language]);
@@ -1001,14 +756,12 @@ export default function ItemDetail() {
     // Find host in the store
     const hostItem = storeItems.find(it => it.id === activeHostId) || item;
 
-    // Update host fields with current form values
-    const updatedHost = {
-      ...hostItem,
-      ...form,
+    // Update host fields with current form values (keeping wire cents in closetStore)
+    const updatedHost = applyFormToOptimisticItem(hostItem, form, {
       group_id: activeHostId,
       group_role: 'host',
-      updated_at: new Date().toISOString()
-    };
+      updated_at: new Date().toISOString(),
+    });
 
     // Compile members list
     const remainingMembers = [];
@@ -1188,7 +941,7 @@ export default function ItemDetail() {
   };
   const onDiscard = () => {
     if (!item) return;
-    setForm(toFormState(item, user, t));
+    setForm(toGarmentFormState(item, user, t));
 
     // Reset group edits
     setDeletedGroupMemberIds(new Set());
@@ -1236,7 +989,7 @@ export default function ItemDetail() {
         image_url: activeImg || undefined,
         language: activeLang,
       });
-      setForm(toFormState(res.item, user, t));
+      setForm(toGarmentFormState(res.item, user, t));
       toast.success(t('itemDetail.reanalyze.success') + " · Press Save to keep changes.");
     } catch (err) {
       const detail = err?.response?.data?.detail;
@@ -1349,7 +1102,7 @@ export default function ItemDetail() {
       });
 
       if (res?.item && (res.action_taken === 'metadata_update' || res.updated_fields)) {
-        setForm(toFormState(res.item, user));
+        setForm(toGarmentFormState(res.item, user, t));
         toast.success(t('itemDetail.reanalyze.success') + " · Press Save to keep changes.");
       }
 
@@ -1440,7 +1193,7 @@ export default function ItemDetail() {
       const res = await api.cleanItemBackground(id, true);
       if (res.applied) {
         toast.success(t('itemDetail.cleanBackground.success'));
-        setForm(toFormState(res.item, user));
+        setForm(toGarmentFormState(res.item, user, t));
         setCleanBackgroundHint('');
       } else {
         toast.warning(res.detail || t('itemDetail.cleanBackground.rejected'));
@@ -1490,7 +1243,7 @@ export default function ItemDetail() {
     try {
       const res = await api.repairItemImage(id, { preview: true });
       if (res?.applied && res.item) {
-        setForm(toFormState(res.item, user));
+        setForm(toGarmentFormState(res.item, user, t));
         toast.success(
           t('item.reshootSuccess', { defaultValue: 'Photo restored.' }),
         );
@@ -2538,7 +2291,12 @@ export default function ItemDetail() {
                   <PillMultiSelect
                     value={form.season}
                     options={SEASON_OPTIONS}
-                    onChange={(v) => setField('season', v)}
+                    onChange={(nextArr) => {
+                      const prev = Array.isArray(form.season) ? form.season : [];
+                      const added = nextArr.find((x) => !prev.includes(x));
+                      const removed = prev.find((x) => !nextArr.includes(x));
+                      setField('season', toggleSeasonSelection(prev, added || removed));
+                    }}
                     testidPrefix="item-edit-field-season"
                     format={(o) => labelForSeason(o, t)}
                   />

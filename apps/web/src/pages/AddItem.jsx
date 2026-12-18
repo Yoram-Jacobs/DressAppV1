@@ -71,14 +71,11 @@ import { useClosetItems } from "@/lib/useClosetStore";
 import { workStore } from "@/lib/workStore";
 import DuplicatePreflightDialog from "@/components/DuplicatePreflightDialog";
 import { DppScanner } from "@/components/DppScanner";
-import { WeightedList, normalizeWeightedTags } from "@/components/WeightedList";
+import { WeightedList } from "@/components/WeightedList";
 import { ScanningPipeline } from "@/components/ScanningPipeline";
 import { useAuth } from "@/lib/auth";
-import { deriveSizeFromPreferences } from "@/lib/size_preferences";
 import {
   labelForCategory,
-  resolveCanonicalCategoryValue,
-  FIT_OPTIONS,
   labelForFit,
   labelForDressCode,
   labelForGender,
@@ -88,15 +85,28 @@ import {
   labelForCondition,
   labelForQuality,
   labelForIntent,
-  labelForItemType,
-  labelForColor,
-  labelForSubCategory,
-  canonicalSubCategoryKey,
-  canonicalCategoryForSubCategory,
   labelForTag,
-  labelForMaterial,
-  slug,
 } from "@/lib/taxonomy";
+import {
+  CATEGORY_OPTIONS,
+  DRESS_CODE_OPTIONS,
+  GENDER_OPTIONS,
+  SEASON_OPTIONS,
+  STATE_OPTIONS,
+  CONDITION_OPTIONS,
+  QUALITY_OPTIONS,
+  PATTERN_OPTIONS,
+  FIT_OPTIONS,
+  INTENT_VALUES,
+  getDefaultCurrency,
+  fmtCents,
+  createBlankGarmentForm,
+  hydrateGarmentFromAnalysis,
+  buildGarmentCreatePayload,
+  buildReceiptLockedFields,
+  formatDetectedGarmentLabel,
+  toggleSeasonSelection,
+} from "@/lib/garmentFormModel";
 import {
   isDrapedClothCandidate,
   detectDrapedClothType,
@@ -109,138 +119,14 @@ import { useTierLimits } from "@/hooks/useTierLimits";
 import ClosetBanner from "../assets/img/inner6.webp";
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 /* -------------------- constants -------------------- */
-const CATEGORY_OPTIONS = [
-  "Base Layer",
-  "Mid Layer",
-  "Outer Layer / Shell",
-  "Bottom",
-  "Full Body",
-  "Footwear",
-  "Accessories",
-  "Underwear",
-];
-const DRESS_CODE_OPTIONS = [
-  "casual",
-  "smart-casual",
-  "business",
-  "formal",
-  "athletic",
-  "traditional",
-];
-const GENDER_OPTIONS = ["men", "women", "unisex", "kids"];
-const SEASON_OPTIONS = ["spring", "summer", "fall", "winter", "all"];
-const STATE_OPTIONS = ["new", "used"];
-const CONDITION_OPTIONS = ["bad", "fair", "good", "excellent"];
-const QUALITY_OPTIONS = ["budget", "mid", "premium", "luxury"];
-const PATTERN_OPTIONS = [
-  "solid",
-  "printed",
-  "embroidered",
-  "striped",
-  "plaid",
-  "floral",
-  "herringbone",
-  "polka",
-  "paisley",
-  "geometric",
-  "abstract",
-  "camouflage",
-];
-const INTENT_OPTIONS = [
-  {
-    value: "own",
-    icon: Shirt,
-    tone: "!bg-slate-900 text-white border-slate-900",
-  },
-  {
-    value: "for_sale",
-    icon: HandCoins,
-    tone: "bg-amber-900 text-white border-amber-900",
-  },
-  {
-    value: "donate",
-    icon: Gift,
-    tone: "bg-emerald-900 text-white border-emerald-900",
-  },
-  {
-    value: "swap",
-    icon: Repeat,
-    tone: "bg-sky-900 text-white border-sky-900",
-  },
-  {
-    value: "rent",
-    icon: Calendar,
-    tone: "bg-indigo-900 text-white border-indigo-900",
-  },
-];
-
-const getDefaultCurrency = () => {
-  try {
-    const locale = (navigator.language || "en-US").toUpperCase();
-    const country = locale.split("-")[1];
-
-    const countryToCurrency = {
-      US: "USD",
-      IL: "ILS",
-      GB: "GBP",
-      JP: "JPY",
-      IN: "INR",
-      RU: "RUB",
-      CN: "CNY",
-      TW: "TWD",
-      HK: "HKD",
-      CA: "CAD",
-      AU: "AUD",
-      NZ: "NZD",
-      CH: "CHF",
-      BR: "BRL",
-      MX: "MXN",
-      AR: "ARS",
-      CL: "CLP",
-      CO: "COP",
-      PE: "PEN",
-      UY: "UYU",
-      ZA: "ZAR",
-      SG: "SGD",
-      MY: "MYR",
-      TH: "THB",
-      ID: "IDR",
-      PH: "PHP",
-      KR: "KRW",
-      AE: "AED",
-      SA: "SAR",
-      EG: "EGP",
-      TR: "TRY",
-      SE: "SEK",
-      NO: "NOK",
-      DK: "DKK",
-      PL: "PLN",
-    };
-
-    if (country && countryToCurrency[country]) {
-      return countryToCurrency[country];
-    }
-
-    const lang = locale.split("-")[0].toLowerCase();
-    const langToCurrency = {
-      he: "ILS",
-      ja: "JPY",
-      hi: "INR",
-      ru: "RUB",
-      zh: "CNY",
-      de: "EUR",
-      fr: "EUR",
-      it: "EUR",
-      es: "EUR",
-      pt: "EUR",
-      ar: "AED",
-    };
-
-    return langToCurrency[lang] || "USD";
-  } catch {
-    return "USD";
-  }
+const INTENT_META = {
+  own: { icon: Shirt, tone: "!bg-slate-900 text-white border-slate-900" },
+  for_sale: { icon: HandCoins, tone: "bg-amber-900 text-white border-amber-900" },
+  donate: { icon: Gift, tone: "bg-emerald-900 text-white border-emerald-900" },
+  swap: { icon: Repeat, tone: "bg-sky-900 text-white border-sky-900" },
+  rent: { icon: Calendar, tone: "bg-indigo-900 text-white border-indigo-900" },
 };
+const INTENT_OPTIONS = INTENT_VALUES.map((value) => ({ value, ...INTENT_META[value] }));
 
 const fileToBase64 = async (file, maxSide = 1280, quality = 0.8) => {
   return new Promise((resolve, reject) => {
@@ -301,1052 +187,8 @@ const fileToBase64 = async (file, maxSide = 1280, quality = 0.8) => {
   });
 };
 
-import { formatCurrency } from "@/lib/currency";
-
-const fmtCents = (cents, cur = "USD") => formatCurrency(cents, cur);
-
-const blankFields = () => ({
-  name: "",
-  title: "",
-  caption: "",
-  category: "",
-  sub_category: "",
-  item_type: "",
-  brand: "",
-  gender: "",
-  dress_code: "",
-  fit: "",
-  season: [],
-  tradition: "",
-  colors: [],
-  fabric_materials: [],
-  pattern: "",
-  state: "",
-  condition: "",
-  quality: "",
-  // Price defaults to 0 (whole-unit display) — was empty before
-  // which surfaced as "—" everywhere downstream and forced users
-  // through an awkward "first time you set a price" path. ``currency``
-  // defaults to USD but ItemDetail lets the user change it later;
-  // the marketplace card now honours whatever's on the item.
-  size: "",
-  price_cents: 0,
-  currency: getDefaultCurrency(),
-  marketplace_intent: "own",
-  repair_advice: "",
-  tags: [],
-  image_quality_status: "",
-  image_quality_reason: "",
-  reconstruction_prompt: "",
-  footwear_anatomy: null,
-  garment_anatomy: null,
-});
-const sanitizeArabicBleedInHebrew = (text) => {
-  if (!text || typeof text !== "string") return text;
-  let s = text;
-  s = s.replace(/\bدرابيه(?:ات)?\b/gi, "כיווצים");
-  s = s.replace(/\bدرابية\b/gi, "כיווצים");
-  s = s.replace(/\bكشكש(?:ة|ات)?\b|\bكشكش(?:ة|ات)?\b/gi, "כיווצים");
-  s = s.replace(/\bمكشكש\b|\bمكشكش\b/gi, "מכווץ");
-  s = s.replace(/\bكورسيه\b/gi, "מחוך");
-  s = s.replace(/\bشيفון\b|\bشيفون\b/gi, "שיפון");
-  s = s.replace(/\bساتان\b/gi, "סאטן");
-  s = s.replace(/\bدانتيل\b/gi, "תחרה");
-  s = s.replace(/\bبليسيه\b/gi, "פליסה");
-  s = s.replace(/\bبليزر\b|\bبليزار\b/gi, "בלייזר");
-  s = s.replace(/\bسحاب\b/gi, "רוכסן");
-  s = s.replace(/\bأزرار\b/gi, "כפתורים");
-  s = s.replace(/\bتطريز\b|\bتطريז\b/gi, "רקמה");
-  s = s.replace(/\bمطرز(?:ة)?\b/gi, "רקום");
-  s = s.replace(/\bياقة\b/gi, "צווארון");
-  s = s.replace(/(^|[^\u0590-\u05ea])מנוספת(?=$|[^\u0590-\u05ea])/gu, '$1מכווצת');
-  s = s.replace(/(^|[^\u0590-\u05ea])מנוסף(?=$|[^\u0590-\u05ea])/gu, '$1מכווץ');
-  s = s.replace(/(^|[^\u0590-\u05ea])מנוספות(?=$|[^\u0590-\u05ea])/gu, '$1מכווצות');
-  s = s.replace(/(^|[^\u0590-\u05ea])מנוספים(?=$|[^\u0590-\u05ea])/gu, '$1מכווצים');
-  // Clean up any remaining rogue Arabic letters
-  s = s.replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]+/g, " ").replace(/\s{2,}/g, " ").trim();
-  return s;
-};
-
-const formatDetectedGarmentLabel = (raw, t) => {
-  if (!raw) return "";
-  const str = String(raw).trim();
-  const slug = str.toLowerCase().replace(/[\s\-]+/g, "_");
-
-  // 1. Direct item_type / sub_category check via labelForItemType
-  const direct = labelForItemType(str, t);
-  if (direct && direct.toLowerCase() !== str.toLowerCase() && direct.toLowerCase() !== slug) {
-    return direct;
-  }
-
-  // 2. Direct sub_category / subcategories lookup
-  const sub = t(`taxonomy.sub_category.${slug}`, { defaultValue: "" });
-  if (sub && sub !== `taxonomy.sub_category.${slug}`) return sub;
-  const subcats = t(`taxonomy.subcategories.${slug}`, { defaultValue: "" });
-  if (subcats && subcats !== `taxonomy.subcategories.${slug}`) return subcats;
-
-  // 3. Plural-to-singular fallback (e.g. 'dresses' -> 'dress', 'heels' -> 'heel')
-  if (slug.endsWith("es")) {
-    const sing = slug.slice(0, -2);
-    const s1 = t(`taxonomy.sub_category.${sing}`, { defaultValue: "" });
-    if (s1 && s1 !== `taxonomy.sub_category.${sing}`) return s1;
-    const s2 = t(`taxonomy.subcategories.${sing}`, { defaultValue: "" });
-    if (s2 && s2 !== `taxonomy.subcategories.${sing}`) return s2;
-    const s3 = t(`taxonomy.categories.${sing}`, { defaultValue: "" });
-    if (s3 && s3 !== `taxonomy.categories.${sing}`) return s3;
-  }
-  if (slug.endsWith("s")) {
-    const sing = slug.slice(0, -1);
-    const s1 = t(`taxonomy.sub_category.${sing}`, { defaultValue: "" });
-    if (s1 && s1 !== `taxonomy.sub_category.${sing}`) return s1;
-    const s2 = t(`taxonomy.subcategories.${sing}`, { defaultValue: "" });
-    if (s2 && s2 !== `taxonomy.subcategories.${sing}`) return s2;
-    const s3 = t(`taxonomy.categories.${sing}`, { defaultValue: "" });
-    if (s3 && s3 !== `taxonomy.categories.${sing}`) return s3;
-  }
-
-  // 4. Category lookup
-  const cat = labelForCategory(slug, t);
-  if (cat && cat.toLowerCase() !== str.toLowerCase() && cat.toLowerCase() !== slug) {
-    return cat;
-  }
-
-  return direct || str;
-};
 
 
-/** Coerce analyze payload into a plain, editable form dict.
- *
- * When ``user`` is provided and the analyser didn't return a usable
- * ``size`` (couldn't read a tag, blank crop, …), we fall back to
- * the user's stored body-measurement preference for the relevant
- * garment category — Top→shirt_size, Bottom→pants_size,
- * Footwear→shoe_size, etc. The user can still type any size they
- * want; this only fills the field instead of leaving it empty.
- */
-const hydrate = (a, user, t, i18n) => {
-  const lang = (i18n?.language || (typeof window !== 'undefined' ? (window.__currentLang || localStorage.getItem('i18nextLng')) : 'en') || 'en').split('-')[0].toLowerCase();
-  const out = {
-    ...blankFields(),
-    ...Object.fromEntries(
-      Object.entries(a || {}).filter(([k]) => k in blankFields()),
-    ),
-  };
-  if (user && (!out.size || String(out.size).trim() === "")) {
-    const pref = deriveSizeFromPreferences(user, out);
-    if (pref) out.size = pref;
-  }
-
-  // Deduplicate initial tags
-  if (Array.isArray(out.tags)) {
-    const seenTags = new Set();
-    out.tags = out.tags.filter((tag) => {
-      if (!tag || typeof tag !== 'string') return false;
-      const clean = tag.trim();
-      if (!clean) return false;
-      const norm = clean.toLowerCase().replace(/[\s\-_]+/g, ' ').replace(/s$/, '');
-      if (seenTags.has(clean.toLowerCase()) || seenTags.has(norm)) return false;
-      seenTags.add(clean.toLowerCase());
-      seenTags.add(norm);
-      return true;
-    });
-  }
-
-  // 1. Sanity check: Subcategory and Item Type cannot be identical to Category or generic "Top"/"Tops"/"Garment"
-  const catLower = String(out.category || '').trim().toLowerCase();
-  let subRaw = String(out.sub_category || '').trim();
-  let itemRaw = String(out.item_type || '').trim();
-
-  const isGenericSub = !subRaw ||
-    subRaw.toLowerCase() === 'top' ||
-    subRaw.toLowerCase() === 'tops' ||
-    subRaw.toLowerCase() === 'garment' ||
-    subRaw.toLowerCase() === 'item' ||
-    subRaw.toLowerCase() === 'clothing' ||
-    subRaw.toLowerCase() === catLower;
-
-  if (isGenericSub) {
-    const itemBlob = `${itemRaw} ${out.name || ''} ${out.title || ''}`.toLowerCase();
-    if (catLower === 'accessories' || catLower === 'accessory') {
-      if (/hat|cap|beanie|trapper|beret|fedora|headwear|כובע/.test(itemBlob)) {
-        subRaw = 'headwear';
-      } else if (/bag|backpack|tote|purse|clutch|תיק/.test(itemBlob)) {
-        subRaw = 'bags';
-      } else if (/belt|חגורה/.test(itemBlob)) {
-        subRaw = 'belts';
-      } else if (/scarf|shawl|wrap|צעיף/.test(itemBlob)) {
-        subRaw = 'scarves_and_wraps';
-      } else if (/glove|mitten|כפפ/.test(itemBlob)) {
-        subRaw = 'gloves';
-      } else {
-        subRaw = 'headwear';
-      }
-    } else if (catLower === 'bottom' || catLower === 'bottoms') {
-      if (/jean|denim|ג׳ינס|גינס/.test(itemBlob)) {
-        subRaw = 'jeans';
-      } else if (/short|שורט/.test(itemBlob)) {
-        subRaw = 'shorts';
-      } else if (/skirt|חצאית/.test(itemBlob)) {
-        subRaw = 'skirt';
-      } else {
-        subRaw = 'trousers';
-      }
-    } else if (catLower === 'outerwear') {
-      if (/coat|מעיל|parka|trench/.test(itemBlob)) {
-        subRaw = 'coats';
-      } else {
-        subRaw = 'jackets';
-      }
-    } else if (catLower === 'footwear' || catLower === 'shoes') {
-      if (/sneaker|running|סניקרס|ספורט/.test(itemBlob)) {
-        subRaw = 'sneakers';
-      } else if (/boot|מגפ/.test(itemBlob)) {
-        subRaw = 'boots';
-      } else if (/sandal|slide|סנדל|כפכפ/.test(itemBlob)) {
-        subRaw = 'sandals';
-      } else {
-        subRaw = 'shoes';
-      }
-    } else if (catLower === 'full body' || catLower === 'dress' || catLower === 'one_piece') {
-      subRaw = 'dress';
-    } else {
-      if (/hoodie|hooded|sweatshirt|קפוצ|סווטשירט|толстовк|худи/.test(itemBlob)) {
-        subRaw = 'sweatshirts';
-      } else if (/t[-_ ]?shirt|tee|טי/.test(itemBlob)) {
-        subRaw = 't_shirts';
-      } else if (/sweater|סוודר|cardigan|pullover/.test(itemBlob)) {
-        subRaw = 'knitwear';
-      } else if (/blouse|בלוזה/.test(itemBlob)) {
-        subRaw = 'blouses';
-      } else if (/polo|פולו/.test(itemBlob)) {
-        subRaw = 'polo_shirts';
-      } else if (/tank|גופיי/.test(itemBlob)) {
-        subRaw = 'tank_tops';
-      } else if (/button[-_ ]?down|מכופתר|oxford|dress shirt/.test(itemBlob)) {
-        subRaw = 'tailored_shirts';
-      } else {
-        subRaw = 't_shirts';
-      }
-    }
-  }
-
-  // Category Integrity Guard: Bags / Backpacks / Totes / Clutches must ALWAYS be Accessories!
-  const fullBagBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''}`.toLowerCase();
-  const isBag = /bag|backpack|tote|purse|handbag|clutch|crossbody|satchel|תיק|תרמיל|ארנק/i.test(fullBagBlob) &&
-    !/sleeping bag|tea bag|garbage bag|punching bag/i.test(fullBagBlob);
-  if (isBag) {
-    out.category = 'Accessories';
-    subRaw = 'bags';
-    if (/skirt|pant|trouser|jean|shirt|dress|חצאית|מכנס|חולצה|שמלה/i.test(itemRaw)) {
-      itemRaw = /tote/i.test(fullBagBlob) ? 'tote_bag' : (/backpack|תרמיל/i.test(fullBagBlob) ? 'backpack' : (/clutch/i.test(fullBagBlob) ? 'clutch' : 'handbag'));
-    }
-  }
-
-  // Category Integrity Guard: Apparel (Polo, Shirt, Knitwear, Sweater, Coat, Jacket, Poncho, Cape, Pants, Skirt, Dress) must NEVER be Accessories!
-  const isApparelInAccessories = !isBag && (catLower === 'accessories' || catLower === 'accessory' || catLower === 'אקססוריז') &&
-    (/polo|פולו|shirt|חולצ|tee|t-shirt|sweater|סוודר|סריג|cardigan|hoodie|קפוצ|jacket|זקט|מעיל|coat|poncho|פונצ|cape|שכמי|pant|מכנס|skirt|חצאית|dress|שמל/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`));
-  if (isApparelInAccessories) {
-    if (/coat|jacket|מעיל|זקט|poncho|פונצ|cape|שכמי/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`)) {
-      out.category = 'Outer Layer / Shell';
-    } else if (/pant|trousers|מכנס|jean|ג׳ינס|גינס|skirt|חצאית/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`)) {
-      out.category = 'Bottom';
-    } else if (/dress|שמל|abaya|עבאיה|jumpsuit/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`)) {
-      out.category = 'Full Body';
-    } else {
-      out.category = 'Base Layer';
-    }
-  }
-
-  if (/polo|פולו/i.test(`${subRaw} ${itemRaw}`)) {
-    subRaw = 'polo_shirts';
-    if (!out.category || out.category.toLowerCase() === 'accessories') {
-      out.category = 'Base Layer';
-    }
-  }
-
-  if (/poncho|cape|פונצ|שכמי/i.test(`${subRaw} ${itemRaw}`)) {
-    subRaw = 'capes_and_ponchos';
-    if (!out.category || out.category.toLowerCase() === 'accessories') {
-      out.category = 'Outer Layer / Shell';
-    }
-  }
-
-  // Cross-consistency: If itemRaw/title is a hoodie/sweatshirt, t-shirt, boots, or bag, align subRaw
-  const fullHoodieBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''}`.toLowerCase();
-  if (/hoodie|hooded|sweatshirt|קפוצ|סווטשירט|толстовк|худи/i.test(fullHoodieBlob) && !/bottom|pant|skirt|shoe|footwear/i.test(String(out.category || ''))) {
-    subRaw = 'sweatshirts';
-    out.category = 'Mid Layer';
-    itemRaw = /zip|רוכסן/i.test(fullHoodieBlob) ? 'zip_hoodie' : 'hoodie';
-  } else if (/t[-_ ]?shirt|tee|חולצת טי/i.test(itemRaw) && !/button[-_ ]?down|מכופתר|hoodie|sweatshirt|קפוצ/i.test(itemRaw)) {
-    if (subRaw.toLowerCase().includes('tailored') || /מכופתר/.test(subRaw) || subRaw.toLowerCase() === 'shirt') {
-      subRaw = 't_shirts';
-    }
-  } else if (/boot|מגפ/i.test(itemRaw)) {
-    subRaw = 'boots';
-  } else if (!/glove|mitten|כפפ/i.test(`${subRaw} ${out.name || ''} ${out.title || ''}`) && (isBag || /bag|backpack|tote|purse|clutch|תיק/i.test(itemRaw) || /bag|backpack|tote|purse|clutch|תיק/i.test(fullBagBlob))) {
-    subRaw = 'bags';
-    out.category = 'Accessories';
-  } else if (/glove|mitten|כפפ/i.test(`${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''}`)) {
-    subRaw = 'gloves';
-    out.category = 'Accessories';
-  }
-  const subCanonical = subRaw.toLowerCase().replace(/[\s\-]+/g, '_');
-  const isGenericItem = !itemRaw || ['top', 'tops', 'bottom', 'bottoms', 'outerwear', 'full body', 'footwear', 'shoes', 'accessories', 'clothing', 'garment', 'item'].includes(String(itemRaw).toLowerCase().trim()) || String(itemRaw).trim().toLowerCase() === String(subRaw).trim().toLowerCase() || String(itemRaw).trim().toLowerCase() === String(catLower).trim().toLowerCase();
-  if (isGenericItem) {
-    if (subCanonical === 't_shirts' || /t[-_ ]?shirt|tee|חולצת טי|חולצות טי/i.test(subRaw)) {
-      itemRaw = 'short_sleeve_t_shirt';
-    } else if (subCanonical === 'tailored_shirts' || /shirt|מכופתרת/i.test(subRaw)) {
-      itemRaw = 'button_down_shirt';
-    } else if (subCanonical === 'blouses' || /blouse|בלוזה/i.test(subRaw)) {
-      itemRaw = 'cap_sleeve_blouse';
-    } else if (subCanonical === 'jeans' || /jeans|ג׳ינס|גינס/i.test(subRaw)) {
-      itemRaw = 'straight_jeans';
-    } else if (subCanonical === 'coats' || /coat|מעיל/i.test(subRaw)) {
-      itemRaw = 'trench_coat';
-    } else if (subCanonical === 'jackets' || /jacket|ג׳קט/i.test(subRaw)) {
-      itemRaw = 'denim_jacket';
-    } else if (subCanonical === 'trousers' || /pants|trousers|מכנס/i.test(subRaw)) {
-      itemRaw = 'chinos';
-    } else if (subCanonical === 'knitwear' || /sweater|סוודר|סריג/i.test(subRaw)) {
-      itemRaw = 'crew_neck_sweater';
-    } else if (subCanonical === 'headwear' || /headwear|כובע/i.test(subRaw)) {
-      itemRaw = /beanie/i.test(itemRaw) ? 'beanie' : (/trapper/i.test(itemRaw) ? 'trapper_hat' : 'beanie');
-    } else if (subCanonical === 'bags' || /bag|תיק/i.test(subRaw)) {
-      itemRaw = 'handbag';
-    } else if (subCanonical === 'belts' || /belt|חגורה/i.test(subRaw)) {
-      itemRaw = 'leather_belt';
-    } else if (subCanonical === 'scarves_and_wraps' || /scarf|צעיף/i.test(subRaw)) {
-      itemRaw = 'knit_scarf';
-    } else if (subCanonical === 'gloves' || /glove|mitten|כפפ/i.test(subRaw)) {
-      const glvHint = `${out.name} ${out.title} ${out.caption}`.toLowerCase();
-      if (/ski|snow|סקי|שלג/i.test(glvHint)) {
-        itemRaw = lang === 'he' ? 'כפפות סקי' : 'ski_gloves';
-      } else if (/sport|athletic|running|touch|ספורט|ריצה|מגע/i.test(glvHint)) {
-        itemRaw = lang === 'he' ? 'כפפות ספורט' : 'athletic_gloves';
-      } else {
-        itemRaw = lang === 'he' ? 'כפפות חורף' : 'gloves';
-      }
-    } else if (subCanonical === 'shoes' || /shoe|נעלי/i.test(subRaw)) {
-      itemRaw = 'casual_shoes';
-    } else if (subCanonical === 'sneakers' || /sneaker|סניקרס/i.test(subRaw)) {
-      itemRaw = 'low_top_sneakers';
-    } else if (subCanonical === 'sandals' || /sandal|סנדל/i.test(subRaw)) {
-      itemRaw = 'flat_sandals';
-    } else if (subCanonical === 'boots' || /boot|מגפ/i.test(subRaw)) {
-      const bootHint = `${out.name} ${out.title} ${out.caption}`.toLowerCase();
-      itemRaw = /(?:knee|thigh|tall|high|over[-_\s]*the[-_\s]*knee|ברך|גבוה|גבוהים|גבוהות|bottes\s*hautes|cuissardes|botas\s*altas)/i.test(bootHint)
-        ? 'tall_boots'
-        : 'ankle_boots';
-    } else {
-      itemRaw = subRaw;
-    }
-  }
-
-  // 2. Fallback pattern: if model returned solid/empty but text indicates embroidered/printed/geometric/stripes/etc.
-  let curPattern = String(out.pattern || '').trim().toLowerCase();
-  if (curPattern === 'embroidery') {
-    out.pattern = 'embroidered';
-    curPattern = 'embroidered';
-  }
-  const fullPatternBlob = `${out.name} ${out.title} ${out.caption} ${(Array.isArray(out.tags) ? out.tags : []).join(' ')}`.toLowerCase();
-  const isGlovesItem = /glove|mitten|כפפ/i.test(`${subRaw} ${itemRaw} ${fullPatternBlob}`);
-  const isCapOrHeadwear = !isGlovesItem && (/cap|hat|headwear|baseball|כובע/.test(fullPatternBlob) || /headwear/i.test(`${out.sub_category}`));
-  const hasTextOrWords = /word|words|letter|letters|lettering|text|slogan|typography|patch|emblem|crest|flag|כיתוב|מילה|אותיות|דגל|סמל/.test(fullPatternBlob);
-  const isExplicitEmbroidered = /embroid|needlework|stitch|רקמ|רקום|תפיר/.test(fullPatternBlob);
-
-  if (isExplicitEmbroidered || (isCapOrHeadwear && hasTextOrWords)) {
-    out.pattern = 'embroidered';
-    curPattern = 'embroidered';
-  } else if (!curPattern || curPattern === 'solid') {
-    if (/camo|camouflage|הסוואה|קמופלאז/.test(fullPatternBlob)) {
-      out.pattern = 'camouflage';
-    } else if (/print|printed|graphic|logo|lettering|artwork|slogan|הדפס|הדפסה|גרפי|לוגו|כיתוב|איור/.test(fullPatternBlob) || hasTextOrWords) {
-      out.pattern = 'printed';
-    } else if (/geometric|גיאומטרי|weave|textured|מרקם|טקסטורה|נקודות|עיגולים|מחורר|dots|eyelet|perforated|waffle|jacquard|pique|subtle/.test(fullPatternBlob)) {
-      out.pattern = 'geometric';
-    } else if (/strip|striped|stripe|פסים/.test(fullPatternBlob)) {
-      out.pattern = 'striped';
-    } else if (/plaid|check|משובץ/.test(fullPatternBlob)) {
-      out.pattern = 'plaid';
-    } else if (/floral|flower|פרח/.test(fullPatternBlob)) {
-      out.pattern = 'floral';
-    }
-  }
-
-  // 3. Fallback price: ensure realistic estimate if 0 or missing
-  if (!out.price_cents || Number(out.price_cents) === 0) {
-    const basePrices = {
-      'Base Layer': 2500,
-      'Mid Layer': 5500,
-      'Outer Layer / Shell': 9500,
-      Top: 2500,
-      Bottom: 4500,
-      Outerwear: 9500,
-      'Full Body': 6500,
-      Footwear: 6000,
-      Accessories: 2500,
-      Underwear: 1500,
-    };
-    out.price_cents = basePrices[out.category] || 2500;
-  }
-
-  const userGenderRaw = String(user?.gender || user?.sex || user?.avatar_gender || '').trim().toLowerCase();
-  const userGenderNorm = (userGenderRaw === 'male' || userGenderRaw === 'men' || userGenderRaw === 'גבר' || userGenderRaw === 'זכר')
-    ? 'men'
-    : ((userGenderRaw === 'female' || userGenderRaw === 'women' || userGenderRaw === 'אישה' || userGenderRaw === 'נקבה')
-      ? 'women'
-      : null);
-
-  const femBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''} ${(Array.isArray(out.tags) ? out.tags : []).join(' ')}`.toLowerCase();
-  const isHijabFeminine =
-    /\b(hijabs?|sheilas?|shaylas?|khimars?|niqabs?|al-?amiras?|jilbabs?|burqas?|burkas?|chadors?)\b/i.test(femBlob) ||
-    /חיג['’׳]?אב|חיגאב|חג['’׳]?אב|ניקאב|ג'ילבאב|חגאב|حجاب|شيلة|خمار|طرحة|نقاب|جلباب/.test(femBlob);
-  const isDistinctlyFem =
-    isHijabFeminine ||
-    /dress|gown|skirt|blouse|bra|bralette|corset|lingerie|heels|pumps|stiletto|peplum|sweetheart|בלוזה|שמלה|חצאית|חזייה|מחוך|עקבים/.test(femBlob);
-  const isDistinctlyMasc = !isHijabFeminine && /tuxedo|boxer|sherwani|thobe|dishdasha|kurta|טוקסידו|בוקסר|שרוואני|קורטה/.test(femBlob);
-
-  // Specific hijabs are worn strictly by women; otherwise visual model gender leads
-  if (isHijabFeminine) {
-    out.gender = 'women';
-  } else if (out.model_gender === 'women' || out.model_gender === 'men') {
-    out.gender = out.model_gender;
-  } else if (isDistinctlyFem) {
-    out.gender = 'women';
-  } else if (isDistinctlyMasc) {
-    out.gender = 'men';
-  } else if (userGenderNorm) {
-    // Primary rule: default to user's profile gender if set for all wardrobe basics
-    out.gender = userGenderNorm;
-  } else if (!out.gender) {
-    out.gender = 'unisex';
-  }
-
-  // Cultural attire dress code and tradition inference
-  const culturalSubKey = canonicalSubCategoryKey(subRaw || itemRaw);
-  const culturalItemKey = canonicalSubCategoryKey(itemRaw || '');
-  const culturalBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''}`;
-  const isIslamicHijab =
-    culturalSubKey === 'hijab' ||
-    culturalItemKey === 'hijab' ||
-    /\b(hijabs?|sheilas?|shaylas?|khimars?|niqabs?|al-?amiras?|jilbabs?|burqas?|burkas?|chadors?)\b/i.test(culturalBlob) ||
-    /חיג['’׳]?אב|חיגאב|חג['’׳]?אב|ניקאב|ג'ילבאב|חגאב|حجاب|شيلة|خمار|طرحة|نقاب|جلباب/.test(culturalBlob);
-
-  const isTraditionalGarment =
-    isIslamicHijab ||
-    [
-      'kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga',
-      'galabiya', 'kaftan', 'thobe', 'abaya', 'hanbok', 'kimono',
-      'dirndl', 'guayabera', 'dhoti', 'salwar', 'kippah', 'keffiyeh',
-      'turban', 'hijab', 'mitpachat', 'shtreimel', 'tarboush', 'rumal'
-    ].includes(culturalSubKey) ||
-    [
-      'kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga',
-      'galabiya', 'kaftan', 'thobe', 'abaya', 'hanbok', 'kimono',
-      'dirndl', 'guayabera', 'dhoti', 'salwar', 'kippah', 'keffiyeh',
-      'turban', 'hijab', 'mitpachat', 'shtreimel', 'tarboush', 'rumal'
-    ].includes(culturalItemKey) ||
-    /קורטה|שרוואני|אצ'קאן|בנדגאלה|כפתן|עבאיה|גלבייה|תוב|סארי|להנגה|הנבוק|קימונו|דירנדל|גוואיאברה/.test(`${subRaw} ${itemRaw}`);
-
-  if (isTraditionalGarment) {
-    if (!out.dress_code || out.dress_code === 'casual') {
-      out.dress_code = 'traditional';
-    }
-    if (!out.tradition) {
-      const langPrefix = (i18n?.language || 'en').split('-')[0].toLowerCase();
-      const isHeLang = langPrefix === 'he' || langPrefix === 'iw';
-      if (isIslamicHijab || ['galabiya', 'thobe', 'abaya'].includes(culturalSubKey) || /עבאיה|גלבייה|תוב/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'איסלאמית' : 'Islamic';
-      } else if (['kurta', 'sherwani', 'achkan', 'bandhgala', 'sari', 'lehenga', 'dhoti', 'salwar', 'turban', 'rumal'].includes(culturalSubKey) || /קורטה|שרוואני|סארי|להנגה/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'הודית' : 'South Asian / Indian';
-      } else if (['kaftan', 'keffiyeh', 'tarboush'].includes(culturalSubKey) || /כפתן|כאפייה/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'ערבית / מזרח תיכונית' : 'Middle Eastern / Arab';
-      } else if (['kippah', 'mitpachat', 'shtreimel'].includes(culturalSubKey) || /כיפה|מטפחת|שטריימל/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'יהודית' : 'Jewish';
-      } else if (['kimono'].includes(culturalSubKey) || /קימונו/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'יפנית' : 'Japanese';
-      } else if (['hanbok'].includes(culturalSubKey) || /הנבוק/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'קוריאנית' : 'Korean';
-      } else if (['dirndl'].includes(culturalSubKey) || /דירנדל/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'בווארית / אלפינית' : 'Bavarian / Alpine';
-      } else if (['guayabera'].includes(culturalSubKey) || /גוואיאברה/.test(`${subRaw} ${itemRaw}`)) {
-        out.tradition = isHeLang ? 'לטינית / קריבית' : 'Latin American / Caribbean';
-      }
-    }
-  }
-
-  // 5. Fallback season: hijabs apply to all seasons; short sleeves / light fabrics are summer
-  const seasons = Array.isArray(out.season) ? out.season : (out.season ? [out.season] : []);
-  if (isIslamicHijab) {
-    out.season = ['all'];
-  } else if (seasons.length === 0 || (seasons.length === 1 && seasons[0] === 'all')) {
-    const seaBlob = `${subRaw} ${itemRaw} ${out.name} ${out.title} ${out.caption}`.toLowerCase();
-    if (/short[- ]sleeve|cap[- ]sleeve|sleeveless|linen|cotton|summer|קיץ|קצר/.test(seaBlob)) {
-      out.season = ['summer'];
-    } else if (/coat|jacket|outerwear|wool|sweater|winter|חורף|מעיל/.test(seaBlob)) {
-      out.season = ['fall', 'winter'];
-    }
-  }
-
-  // 6. Fallback dress code & condition & quality & state
-  if (!out.dress_code) out.dress_code = isTraditionalGarment ? 'traditional' : 'casual';
-  if (!out.fit) out.fit = isTraditionalGarment ? 'loose' : 'regular';
-  if (!out.condition) out.condition = 'good';
-  if (!out.quality) out.quality = 'mid';
-  if (!out.state) out.state = 'used';
-
-  if (t && i18n) {
-    const lang = (i18n.language || 'en').split('-')[0].toLowerCase();
-    const isEn = lang === 'en';
-    if (!isEn) {
-      // Explicit hoodie and sweatshirt normalization
-      const fullGarmentBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''}`.toLowerCase();
-      const isHoodieOrSweatshirt = /hoodie|hooded|sweatshirt|קפוצ|סווטשירט|толстовק|худи/.test(fullGarmentBlob);
-      if (isHoodieOrSweatshirt) {
-        const isZip = /zip|רוכסן/.test(fullGarmentBlob);
-        out.category = 'Mid Layer';
-        out.sub_category = (lang === 'he' || lang === 'iw') ? "סווטשירטים וקפוצ'ונים" : t('taxonomy.sub_category.sweatshirts', { defaultValue: 'Sweatshirts & Hoodies' });
-        out.item_type = isZip
-          ? ((lang === 'he' || lang === 'iw') ? "קפוצ'ון עם רוכסן" : t('taxonomy.item_type.zip_hoodie', { defaultValue: 'Zip hoodie' }))
-          : ((lang === 'he' || lang === 'iw') ? "קפוצ'ון" : t('taxonomy.item_type.hoodie', { defaultValue: 'Hoodie' }));
-      } else {
-        // Localize sub_category and item_type into Hebrew / active language
-        const subKey = canonicalSubCategoryKey(subRaw);
-        const catCanonical = canonicalCategoryForSubCategory(subRaw);
-        if (catCanonical) {
-          const currentCatSlug = typeof slug === 'function'
-            ? slug(out.category)
-            : String(out.category || '').trim().toLowerCase().replace(/\s+/g, '_');
-          if (currentCatSlug === 'accessories' || currentCatSlug === 'accessory' || currentCatSlug === 'אקססוריז') {
-            if (['Base Layer', 'Mid Layer', 'Outer Layer / Shell', 'Bottom'].includes(catCanonical)) {
-              out.category = catCanonical;
-            }
-          }
-        }
-        if (subKey && subKey !== 'other') {
-          const localizedSub = labelForSubCategory(subKey, t);
-          if (localizedSub && localizedSub !== subKey) out.sub_category = localizedSub;
-          else out.sub_category = subRaw;
-        } else {
-          out.sub_category = subRaw;
-        }
-
-        // Localize item_type using labelForItemType first, otherwise keep specific itemRaw
-        const localizedItem = labelForItemType(itemRaw, t);
-        if (localizedItem && localizedItem !== itemRaw && (isEn || !/[a-zA-Z]/.test(localizedItem))) {
-          out.item_type = localizedItem;
-        } else {
-          if (!isEn && /[a-zA-Z]/.test(itemRaw)) {
-            const rawLow = String(itemRaw).toLowerCase();
-            if (rawLow.includes('cargo') && (rawLow.includes('short') || rawLow.includes('קצר'))) {
-              out.item_type = (lang === 'he' || lang === 'iw') ? 'מכנסי דגמ"ח קצרים' : t('taxonomy.item_type.cargo_shorts', { defaultValue: 'Cargo Shorts' });
-            } else if (rawLow.includes('cargo')) {
-              out.item_type = (lang === 'he' || lang === 'iw') ? 'מכנסי דגמ"ח' : t('taxonomy.item_type.cargo_pants', { defaultValue: 'Cargo Pants' });
-            } else if (rawLow.includes('heel') || rawLow.includes('pump')) {
-              out.item_type = (lang === 'he' || lang === 'iw') ? 'נעלי עקב' : t('taxonomy.item_type.heels', { defaultValue: 'Heels' });
-            } else if (rawLow.includes('sweater') || rawLow.includes('knit') || rawLow.includes('sv')) {
-              out.item_type = (lang === 'he' || lang === 'iw') ? 'סוודר סריג' : t('taxonomy.item_type.sweater', { defaultValue: 'Sweater' });
-            } else if (rawLow.includes('jacket')) {
-              out.item_type = (lang === 'he' || lang === 'iw') ? "ז'קט קז'ואל" : t('taxonomy.item_type.casual_jacket', { defaultValue: 'Casual Jacket' });
-            } else {
-              const subKey = canonicalSubCategoryKey(itemRaw);
-              const trySub = labelForSubCategory(subKey, t);
-              out.item_type = (trySub && trySub !== subKey && !/[a-zA-Z]/.test(trySub)) ? trySub : (out.sub_category || itemRaw);
-            }
-          } else {
-            out.item_type = itemRaw;
-          }
-        }
-      }
-
-      // Hard check: ensure sub_category and item_type are NEVER visually identical
-      if (String(out.item_type).trim().toLowerCase() === String(out.sub_category).trim().toLowerCase()) {
-        const subK = canonicalSubCategoryKey(subRaw);
-        if (subK === 'sweatshirts' || /hoodie|sweatshirt|קפוצ|סווטשירט/i.test(out.sub_category || subRaw)) {
-          const isZip = /zip|רוכסן/.test(`${out.caption || ''} ${out.name || ''} ${out.title || ''} ${itemRaw || ''}`.toLowerCase());
-          out.item_type = isZip
-            ? ((lang === 'he' || lang === 'iw') ? "קפוצ'ון עם רוכסן" : t('taxonomy.item_type.zip_hoodie', { defaultValue: 'Zip hoodie' }))
-            : ((lang === 'he' || lang === 'iw') ? "קפוצ'ון" : t('taxonomy.item_type.hoodie', { defaultValue: 'Hoodie' }));
-        } else if (subK === 'basket_bags') {
-          out.item_type = t('taxonomy.item_type.basket_bag', { defaultValue: 'Basket bag' });
-        } else if (subK === 'bags') {
-          out.item_type = t('taxonomy.item_type.handbag', { defaultValue: 'Handbag' });
-        } else if (subK === 't_shirts' || /חולצת טי|חולצות טי|t[-_ ]?shirt/i.test(out.sub_category)) {
-          out.item_type = t('taxonomy.item_type.short_sleeve_t_shirt', { defaultValue: 'Short-sleeve T-shirt' });
-        } else if (subK === 'tailored_shirts' || /מכופתרת|shirt/i.test(out.sub_category)) {
-          out.item_type = t('taxonomy.item_type.button_down_shirt', { defaultValue: 'Button-down shirt' });
-        } else if (subK === 'blouses' || /בלוזה|blouse/i.test(out.sub_category)) {
-          out.item_type = t('taxonomy.item_type.cap_sleeve_blouse', { defaultValue: 'Cap-sleeve blouse' });
-        } else if (subK === 'clogs' || /clog|slide|כפכפ/i.test(out.sub_category)) {
-          out.item_type = t('taxonomy.item_type.platform_clogs', { defaultValue: 'Platform Clogs' });
-        } else if (subK === 'shoes' || subK === 'oxfords' || /shoe|נעלי/i.test(out.sub_category)) {
-          const capOrName = `${out.caption || ''} ${out.name || ''} ${out.title || ''} ${itemRaw || ''}`.toLowerCase();
-          const subLower = String(out.sub_category).toLowerCase();
-          if (/oxford|אוקספורד/.test(capOrName) || subK === 'oxfords') {
-            out.item_type = subLower.includes('אוקספורד') || subLower.includes('oxford')
-              ? ((lang === 'he' || lang === 'iw') ? 'נעלי אוקספורד קלאסיות' : t('taxonomy.item_type.classic_oxford_shoes', { defaultValue: 'Classic Oxford Shoes' }))
-              : t('taxonomy.item_type.oxford_shoes', { defaultValue: 'Oxford Shoes' });
-          } else if (/derby|דרבי/.test(capOrName)) {
-            out.item_type = subLower.includes('דרבי') || subLower.includes('derby')
-              ? ((lang === 'he' || lang === 'iw') ? 'נעלי דרבי קלאסיות' : t('taxonomy.item_type.classic_derby_shoes', { defaultValue: 'Classic Derby Shoes' }))
-              : t('taxonomy.item_type.derby_shoes', { defaultValue: 'Derby Shoes' });
-          } else if (/double[-_ ]monk|דאבל.*מאנק/.test(capOrName)) {
-            out.item_type = t('taxonomy.item_type.double_monk_strap_shoes', { defaultValue: 'Double Monk Strap Shoes' });
-          } else if (/monk|מאנק/.test(capOrName)) {
-            out.item_type = t('taxonomy.item_type.monk_strap_shoes', { defaultValue: 'Monk Strap Shoes' });
-          } else if (/brogue|ברוג/.test(capOrName)) {
-            out.item_type = t('taxonomy.item_type.brogues', { defaultValue: 'Brogues' });
-          } else if (/loafer|לופר|מוקסין/.test(capOrName)) {
-            out.item_type = subLower.includes('לופר') || subLower.includes('loafer')
-              ? ((lang === 'he' || lang === 'iw') ? 'נעלי לופר קלאסיות' : t('taxonomy.item_type.classic_loafers', { defaultValue: 'Classic Loafers' }))
-              : t('taxonomy.item_type.loafers', { defaultValue: 'Loafers' });
-          } else if (/heel|עקב/.test(capOrName)) {
-            out.item_type = subLower.includes('עקב') || subLower.includes('heel')
-              ? ((lang === 'he' || lang === 'iw') ? 'נעלי עקב קלאסיות' : t('taxonomy.item_type.classic_heels', { defaultValue: 'Classic Heels' }))
-              : t('taxonomy.item_type.heels', { defaultValue: 'Heels' });
-          } else if (/dress|אלגנט|formal|business/.test(capOrName) || out.dress_code === 'business' || out.dress_code === 'formal') {
-            out.item_type = t('taxonomy.item_type.dress_shoes', { defaultValue: 'Dress Shoes' });
-          } else {
-            out.item_type = t('taxonomy.item_type.casual_shoes', { defaultValue: 'Casual Shoes' });
-          }
-        } else if (subK === 'sandals' || /sandal|סנדל/i.test(out.sub_category)) {
-          out.item_type = t('taxonomy.item_type.platform_sandals', { defaultValue: 'Platform Sandals' });
-        } else if (subK === 'boots' || /boot|מגפ/i.test(out.sub_category)) {
-          out.item_type = t('taxonomy.item_type.ankle_boots', { defaultValue: 'Ankle Boots' });
-        } else if (subK === 'sneakers' || /sneaker|סניקרס/i.test(out.sub_category)) {
-          out.item_type = t('taxonomy.item_type.low_top_sneakers', { defaultValue: 'Low-top Sneakers' });
-        } else if (subK === 'kurta' || /קורטה|kurta/i.test(out.sub_category)) {
-          out.item_type = (lang === 'he' || lang === 'iw') ? 'קורטה קלאסית' : t('taxonomy.item_type.classic_kurta', { defaultValue: 'Classic Kurta' });
-        } else if (subK === 'sherwani' || /שרוואני|sherwani/i.test(out.sub_category)) {
-          out.item_type = (lang === 'he' || lang === 'iw') ? 'שרוואני קלאסי' : t('taxonomy.item_type.classic_sherwani', { defaultValue: 'Classic Sherwani' });
-        } else {
-          out.item_type = (lang === 'he' || lang === 'iw') ? `${out.sub_category} קלאסי` : `${out.sub_category} (Classic)`;
-        }
-      }
-
-      if (Array.isArray(out.colors) && out.colors.length > 0) {
-        const fullColorBlob = `${out.name} ${out.title} ${out.caption} ${(Array.isArray(out.tags) ? out.tags : []).join(' ')}`.toLowerCase();
-        out.colors = out.colors.map((c) => {
-          let rawName = typeof c === 'string' ? c : c?.name || '';
-          const rawLower = String(rawName).trim().toLowerCase();
-          if (rawLower === 'blue' || rawName === 'כחול') {
-            if (/light[- ]blue|sky[- ]blue|baby[- ]blue|cyan|turquoise|תכלת|כחול בהיר|שמיים/.test(fullColorBlob)) {
-              rawName = 'light_blue';
-            }
-          } else if (rawLower === 'green' || rawName === 'ירוק') {
-            if (/olive|זית/.test(fullColorBlob)) rawName = 'olive';
-            else if (/mint|sage|מנטה/.test(fullColorBlob)) rawName = 'mint';
-          }
-          const localized = labelForColor(rawName, t);
-          const finalName = localized || rawName;
-          return typeof c === 'string' ? { name: finalName, pct: null } : { ...c, name: finalName };
-        });
-      }
-      // Localize materials
-      if (Array.isArray(out.fabric_materials) && out.fabric_materials.length > 0) {
-        out.fabric_materials = out.fabric_materials.map((m) => {
-          const rawName = typeof m === 'string' ? m : m?.name || '';
-          const localized = labelForMaterial(rawName, t);
-          const finalName = localized || rawName;
-          return typeof m === 'string' ? { name: finalName, pct: null } : { ...m, name: finalName };
-        });
-      }
-
-      // Deduplicate and localize tags
-      if (Array.isArray(out.tags) && out.tags.length > 0) {
-        const seen = new Set();
-        const cleanTags = [];
-        const isAccessory = String(out.category || '').toLowerCase() === 'accessories';
-        const excluded = new Set([
-          String(out.category || '').toLowerCase(),
-          String(out.sub_category || '').toLowerCase(),
-          String(out.item_type || '').toLowerCase(),
-          'clothing', 'garment', 'fashion', 'apparel',
-          "women's footwear", "womens footwear", "men's footwear", "mens footwear",
-          "women's clothing", "womens clothing", "men's clothing", "mens clothing",
-          "footwear"
-        ]);
-        if (!isAccessory) {
-          ['rings', 'ring', 'טבעות', 'טבעת', 'кольца', 'кольцо', 'earrings', 'earring', 'עגילים', 'עגיל', 'necklaces', 'necklace', 'שרשראות', 'שרשרת', 'bracelets', 'bracelet', 'צמידים', 'צמיד'].forEach((j) => excluded.add(j));
-        }
-        for (const tg of out.tags) {
-          if (!tg) continue;
-          const rawLow = String(tg).trim().toLowerCase();
-          if (!isAccessory && (rawLow === 'rings' || rawLow === 'ring' || rawLow === 'טבעות' || rawLow === 'טבעת')) {
-            continue;
-          }
-          const localizedTg = labelForTag(tg, t) || tg;
-          const k = String(localizedTg).trim().toLowerCase();
-          if (!k || seen.has(k) || excluded.has(k)) continue;
-          // In Hebrew/non-Latin mode, drop tags that still contain Latin characters to prevent English leaks
-          if (['he', 'iw', 'ar', 'ru', 'zh', 'ja', 'hi'].includes(lang) && /[a-zA-Z]/.test(localizedTg)) {
-            continue;
-          }
-          seen.add(k);
-          cleanTags.push(localizedTg);
-        }
-        out.tags = cleanTags;
-      }
-
-      const rawTitle = (out.title || out.name || '').trim();
-      const hasTargetScript = (lang === 'he' || lang === 'iw')
-        ? /[\u0590-\u05FF]/.test(rawTitle)
-        : (lang === 'ar')
-        ? /[\u0600-\u06FF]/.test(rawTitle)
-        : (lang === 'ru')
-        ? /[\u0400-\u04FF]/.test(rawTitle)
-        : (lang === 'zh')
-        ? /[\u4e00-\u9fff]/.test(rawTitle)
-        : (lang === 'ja')
-        ? /[\u3040-\u30ff\u4e00-\u9fff]/.test(rawTitle)
-        : (lang === 'hi')
-        ? /[\u0900-\u097f]/.test(rawTitle)
-        : false;
-      const isNonLatinLang = ['he', 'iw', 'ar', 'ru', 'zh', 'ja', 'hi'].includes(lang);
-      const hasLatin = /[a-zA-Z]/.test(rawTitle);
-      const isGenericName = !rawTitle
-        || /^(בגד(\s|$)|garment(\s|$)|clothing(\s|$))/i.test(rawTitle)
-        || /^(בגד ירוק|בגד חום|בגד שחור|בגד לבן|בגד כחול|בגד אפור|בגד צהוב|בגד אדום)$/.test(rawTitle);
-
-      const needsSynthesis = isNonLatinLang
-        ? (!hasTargetScript || hasLatin || isGenericName)
-        : (isGenericName || (!isEn && (rawTitle.toLowerCase().includes('garment') || rawTitle.toLowerCase().includes('clothing'))));
-
-      if (needsSynthesis) {
-        const itemTypeRaw = out.item_type || out.sub_category || out.label || '';
-        const localizedItem = labelForItemType(itemTypeRaw, t);
-        const subCatKey = canonicalSubCategoryKey(out.sub_category || itemTypeRaw);
-        const localizedSub = labelForSubCategory(subCatKey, t);
-
-        const isGoodNoun = (val) => {
-          if (!val) return false;
-          const s = String(val).trim();
-          if (/^(garment|clothing|item|apparel|בגד|פריט)$/i.test(s)) return false;
-          if (isNonLatinLang && /[a-zA-Z]/.test(s)) return false;
-          return true;
-        };
-
-        let baseNoun = isGoodNoun(localizedItem) ? localizedItem : (isGoodNoun(localizedSub) ? localizedSub : '');
-
-        const cat = String(out.category || '').toLowerCase();
-        const captionBlob = `${out.caption || ''} ${itemTypeRaw} ${out.sub_category || ''}`.toLowerCase();
-        if (lang === 'he' || lang === 'iw') {
-          if (cat === 'footwear' || /shoe|footwear|sneaker|נעלי|סנדל|מגפ/.test(subCatKey)) {
-            if (/אוקספורד|oxford/.test(captionBlob)) baseNoun = 'נעלי אוקספורד';
-            else if (/דרבי|derby/.test(captionBlob)) baseNoun = 'נעלי דרבי';
-            else if (/דאבל.*מאנק|double.*monk/.test(captionBlob)) baseNoun = 'נעלי דאבל מאנק סטרפ';
-            else if (/מאנק|monk/.test(captionBlob)) baseNoun = 'נעלי מאנק סטרפ';
-            else if (/ברוג|brogue/.test(captionBlob)) baseNoun = 'נעלי ברוג';
-            else if (/מוקסין|לופר|loafer/.test(captionBlob)) baseNoun = 'נעלי לופר';
-            else if (/עקב|heel/.test(captionBlob)) baseNoun = 'נעלי עקב';
-            else if (/סנדל|sandal/.test(captionBlob)) baseNoun = 'סנדלים';
-            else if (/מגפ|boot/.test(captionBlob)) baseNoun = 'מגפיים';
-            else if (/סניקר|sneaker/.test(captionBlob)) baseNoun = 'סניקרס';
-            else if (!baseNoun || baseNoun === 'בגד') baseNoun = 'נעליים';
-          } else if (cat === 'bottom' || /pant|skirt|bottom|מכנסי|חצאי/.test(subCatKey)) {
-            if (/פליסה|pleated/.test(captionBlob) || /חצאי|skirt/.test(captionBlob)) baseNoun = 'חצאית פליסה';
-            else if (/צ'ינו|chino/.test(captionBlob)) baseNoun = "מכנסי צ'ינו";
-            else if (/טרנינג|ג'וגר|פוטר|sweat|jogger/.test(captionBlob)) baseNoun = 'מכנסי טרנינג';
-            else if (/ג'ינס|גינס|denim|jean/.test(captionBlob)) baseNoun = "ג'ינס";
-            else if (/קצר|short/.test(captionBlob)) baseNoun = 'מכנסיים קצרים';
-            else if (!baseNoun || baseNoun === 'בגד') baseNoun = 'מכנסיים';
-          } else if (cat === 'top' || /shirt|top|blouse|חולצ|בלוז|סוודר/.test(subCatKey)) {
-            if (/קורטה|kurta/.test(captionBlob) || subCatKey === 'kurta') baseNoun = 'קורטה';
-            else if (/שרוואני|sherwani/.test(captionBlob) || subCatKey === 'sherwani') baseNoun = 'שרוואני';
-            else if (/פולו|polo/.test(captionBlob)) baseNoun = 'חולצת פולו';
-            else if (/מכופתרת|button[-_ ]?down/.test(captionBlob)) baseNoun = 'חולצה מכופתרת';
-            else if (/בלוז|blouse/.test(captionBlob)) baseNoun = 'בלוזה';
-            else if (/(?:^|[^\u0590-\u05ea])(חולצת טי|חולצת-טי|טי)(?:$|[^\u0590-\u05ea])|tee\b|t-shirt\b/.test(captionBlob) && !/kurta|קורטה/.test(subCatKey)) baseNoun = 'חולצת טי';
-            else if (/סוודר|סריג|sweater|knit/.test(captionBlob)) baseNoun = 'סוודר';
-            else if (/גופיי|tank/.test(captionBlob)) baseNoun = 'גופייה';
-            else if (!baseNoun || baseNoun === 'בגד') baseNoun = 'חולצה';
-          } else if (cat === 'outerwear' || /coat|jacket|outerwear|מעיל|ז'קט/.test(subCatKey)) {
-            if (/טרנץ'|trench/.test(captionBlob)) baseNoun = "מעיל טרנץ'";
-            else if (/ז'קט|jacket/.test(captionBlob)) baseNoun = "ז'קט";
-            else if (!baseNoun || baseNoun === 'בגד') baseNoun = 'מעיל';
-          } else if (cat === 'accessories' || /bag|glass|belt|accessory|accessories|תיק|משקפ|חגור/.test(subCatKey)) {
-            if (/משקפ|sunglass|glasses/.test(captionBlob)) baseNoun = 'משקפי שמש';
-            else if (/חגור|belt/.test(captionBlob)) baseNoun = 'חגורה';
-            else if (/צעיף|scarf/.test(captionBlob)) baseNoun = 'צעיף';
-            else if (/כובע|hat|cap|beanie/.test(captionBlob)) baseNoun = 'כובע';
-            else if (/כיסוי מזוודה|suitcase/.test(captionBlob) || /תיק|bag/.test(captionBlob)) baseNoun = 'תיק יד';
-            else if (!baseNoun || baseNoun === 'בגד') baseNoun = 'תיק יד';
-          } else if (!baseNoun || baseNoun === 'בגד') {
-            baseNoun = 'פריט אופנה';
-          }
-        }
-
-        const primaryColor = (typeof out.colors?.[0] === 'string' ? out.colors[0] : out.colors?.[0]?.name) || '';
-        const cleanColor = isNonLatinLang
-          ? ((!/[a-zA-Z]/.test(primaryColor)) ? primaryColor : '')
-          : primaryColor;
-
-        const parts = [];
-        if (lang === 'he' || lang === 'iw') {
-          if (baseNoun) parts.push(baseNoun);
-          if (cleanColor && !baseNoun.includes(cleanColor)) {
-            let agreedColor = cleanColor;
-            const isFemSing = (baseNoun.endsWith('ה') || baseNoun.endsWith('ת')) && !baseNoun.endsWith('ות') && !['נעליים', 'מגפיים', 'סנדלים'].includes(baseNoun);
-            const isFemPlur = baseNoun.endsWith('ות') || ['נעליים', 'נעלי אוקספורד', 'נעלי דרבי', 'נעלי לופר', 'נעלי מאנק סטרפ', 'נעלי ברוג', 'נעלי עקב', 'נעליים שטוחות', 'נעלי קז\'ואל', 'נעליים אלגנטיות', 'סניקרס'].includes(baseNoun);
-            const isMascPlur = baseNoun.endsWith('ים') || ['מכנסיים', 'מכנסי טרנינג', 'מכנסי ג\'וגר', 'מכנסי צ\'ינו', 'מכנסיים קצרים', 'מוקסינים', 'לופרים', 'מגפיים', 'מגפונים', 'כפכפים', 'קבקבים', 'משקפי שמש', 'סנדלים'].includes(baseNoun);
-            if (isFemSing) {
-              if (agreedColor === 'ירוק') agreedColor = 'ירוקה';
-              else if (agreedColor === 'לבן') agreedColor = 'לבנה';
-              else if (agreedColor === 'שחור') agreedColor = 'שחורה';
-              else if (agreedColor === 'אפור') agreedColor = 'אפורה';
-              else if (agreedColor === 'צהוב') agreedColor = 'צהובה';
-              else if (agreedColor === 'אדום') agreedColor = 'אדומה';
-              else if (agreedColor === 'חום') agreedColor = 'חומה';
-              else if (agreedColor === 'כחול') agreedColor = 'כחולה';
-              else if (agreedColor === 'ורוד') agreedColor = 'ורודה';
-              else if (agreedColor === 'כתום') agreedColor = 'כתומה';
-              else if (agreedColor === 'סגול') agreedColor = 'סגולה';
-            } else if (isFemPlur) {
-              if (agreedColor === 'ירוק') agreedColor = 'ירוקות';
-              else if (agreedColor === 'לבן') agreedColor = 'לבנות';
-              else if (agreedColor === 'שחור') agreedColor = 'שחורות';
-              else if (agreedColor === 'אפור') agreedColor = 'אפורות';
-              else if (agreedColor === 'צהוב') agreedColor = 'צהובות';
-              else if (agreedColor === 'אדום') agreedColor = 'אדומות';
-              else if (agreedColor === 'חום') agreedColor = 'חומות';
-              else if (agreedColor === 'כחול') agreedColor = 'כחולות';
-              else if (agreedColor === 'ורוד') agreedColor = 'ורודות';
-              else if (agreedColor === 'כתום') agreedColor = 'כתומות';
-              else if (agreedColor === 'סגול') agreedColor = 'סגולות';
-            } else if (isMascPlur) {
-              if (agreedColor === 'ירוק') agreedColor = 'ירוקים';
-              else if (agreedColor === 'לבן') agreedColor = 'לבנים';
-              else if (agreedColor === 'שחור') agreedColor = 'שחורים';
-              else if (agreedColor === 'אפור') agreedColor = 'אפורים';
-              else if (agreedColor === 'צהוב') agreedColor = 'צהובים';
-              else if (agreedColor === 'אדום') agreedColor = 'אדומים';
-              else if (agreedColor === 'חום') agreedColor = 'חומים';
-              else if (agreedColor === 'כחול') agreedColor = 'כחולים';
-              else if (agreedColor === 'ורוד') agreedColor = 'ורודים';
-              else if (agreedColor === 'כתום') agreedColor = 'כתומים';
-              else if (agreedColor === 'סגול') agreedColor = 'סגולים';
-            }
-            parts.push(agreedColor);
-          }
-          if (/עור|leather/.test(`${out.caption || ''} ${(out.fabric_materials || []).map(m => m.name || m).join(' ')}`) && ['נעלי אוקספורד', 'נעלי דרבי', 'נעלי לופר', 'נעלי עקב', 'נעליים', 'תיק', 'ז\'קט'].includes(baseNoun) && !parts.includes('מעור')) {
-            parts.push('מעור');
-          }
-        } else if (lang === 'ar' || ['es', 'fr', 'it', 'pt'].includes(lang)) {
-          // Romance and Arabic: Noun + Adjective
-          if (baseNoun) parts.push(baseNoun);
-          if (cleanColor && !baseNoun.toLowerCase().includes(cleanColor.toLowerCase())) parts.push(cleanColor);
-        } else {
-          // Germanic, Slavic, Asian: Adjective + Noun
-          if (cleanColor && !baseNoun.toLowerCase().includes(cleanColor.toLowerCase())) parts.push(cleanColor);
-          if (baseNoun) parts.push(baseNoun);
-        }
-
-        if (parts.length > 0) {
-          out.title = parts.join(' ');
-          out.name = parts.join(' ');
-        }
-      }
-
-      if (!isEn) {
-        const capStr = String(out.caption || '').trim();
-        const hasTargetCap = (lang === 'he' || lang === 'iw')
-          ? /[\u0590-\u05FF]/.test(capStr)
-          : (lang === 'ar')
-          ? /[\u0600-\u06FF]/.test(capStr)
-          : (lang === 'ru')
-          ? /[\u0400-\u04FF]/.test(capStr)
-          : (lang === 'zh')
-          ? /[\u4e00-\u9fff]/.test(capStr)
-          : (lang === 'ja')
-          ? /[\u3040-\u30ff\u4e00-\u9fff]/.test(capStr)
-          : (lang === 'hi')
-          ? /[\u0900-\u097f]/.test(capStr)
-          : true;
-        const capHasEnglishBleed = isNonLatinLang
-          ? /[a-zA-Z]{3,}/.test(capStr)
-          : /for (?:formal|business|casual|evening)|wear\.|garment|clothing/i.test(capStr);
-
-        if ((!hasTargetCap || capHasEnglishBleed) && capStr) {
-          const title = out.title || out.name;
-          if (lang === 'he' || lang === 'iw') {
-            const cat = String(out.category || '').toLowerCase();
-            const cues = [];
-            const comb = `${capStr} ${(out.tags || []).join(' ')}`.toLowerCase();
-            if (/hood|קפוצ'ון/.test(comb)) cues.push("עם קפוצ'ון");
-            if (/zip|רוכסן/.test(comb)) cues.push(cues.length ? "ורוכסן קדמי" : "עם רוכסן קדמי");
-            if (/cargo|pocket|דגמ\"ח|כיסים/.test(comb)) cues.push(cues.length ? "וכיסים שימושיים" : "עם כיסים שימושיים");
-            if (/camo|הסוואה/.test(comb) && !title?.includes('הסוואה')) cues.push("בהדפס הסוואה");
-            if (/knit|סריג|סרוג/.test(comb) && !title?.includes('סריג')) cues.push("במרקם סרוג נעים");
-            if (/heel|עקב/.test(comb) && !title?.includes('עקב')) cues.push("עם עקב אלגנטי");
-            const cueText = cues.length ? ` ${cues.join(' ')}` : '';
-            if (/קורטה|שרוואני|כפתן|עבאיה|סארי|להנגה/.test(title)) {
-              out.caption = `${title}${cueText} בעיצוב מסורתי אלגנטי ומרשים.`;
-            } else if (cat === 'outerwear' || /מעיל|ז'קט/.test(title)) {
-              out.caption = `${title}${cueText} מושלם לעונות הקרירות ולהשלמת המראה.`;
-            } else if (cat === 'footwear' || /נעלי|מוקסין|סנדל|מגפ|סניקרס/.test(title)) {
-              out.caption = `${title}${cueText} המשלב נוחות וסטייל לכל הופעה.`;
-            } else if (/מכנסי|דגמ\"ח|חצאית|ג'ינס/.test(title)) {
-              out.caption = `${title}${cueText} בעיצוב יומיומי מחמיא ונוח.`;
-            } else {
-              out.caption = `${title || 'פריט אופנה'}${cueText} בעיצוב איכותי להשלמת המראה.`;
-            }
-          } else {
-            out.caption = `${title || 'Classic wardrobe item'}.`;
-          }
-        }
-        if (lang === 'he' || lang === 'iw') {
-          if (out.caption) out.caption = sanitizeArabicBleedInHebrew(out.caption);
-          if (out.name) out.name = sanitizeArabicBleedInHebrew(out.name);
-          if (out.title) out.title = sanitizeArabicBleedInHebrew(out.title);
-          if (Array.isArray(out.tags)) {
-            out.tags = out.tags.map((tag) => (typeof tag === 'string' ? sanitizeArabicBleedInHebrew(tag) : tag)).filter(Boolean);
-          }
-        }
-      }
-    } else {
-      // English: format canonical keys into proper display labels (e.g. 'tailored_shirts' -> 'Tailored Shirts', 'headwear' -> 'Headwear')
-      const fullGarmentBlob = `${subRaw} ${itemRaw} ${out.name || ''} ${out.title || ''} ${out.caption || ''}`.toLowerCase();
-      const isHoodieOrSweatshirt = /hoodie|hooded|sweatshirt|קפוצ|סווטשירט|толстовк|худи/.test(fullGarmentBlob);
-      if (isHoodieOrSweatshirt && !/bottom|pant|skirt|shoe|footwear/i.test(String(out.category || ''))) {
-        const isZip = /zip|רוכסן/.test(fullGarmentBlob);
-        out.category = 'Mid Layer';
-        out.sub_category = t('taxonomy.sub_category.sweatshirts', { defaultValue: 'Sweatshirts & Hoodies' });
-        out.item_type = isZip
-          ? t('taxonomy.item_type.zip_hoodie', { defaultValue: 'Zip hoodie' })
-          : t('taxonomy.item_type.hoodie', { defaultValue: 'Hoodie' });
-      } else {
-        const subKey = canonicalSubCategoryKey(subRaw);
-        if (subKey && subKey !== 'other') {
-          const formattedSub = labelForSubCategory(subKey, t);
-          out.sub_category = (formattedSub && formattedSub !== subKey) ? formattedSub : subRaw;
-        } else {
-          out.sub_category = subRaw;
-        }
-
-        const formattedItem = labelForItemType(itemRaw, t);
-        if (formattedItem && formattedItem !== itemRaw) {
-          out.item_type = formattedItem;
-        } else {
-          out.item_type = itemRaw;
-        }
-      }
-
-      // Check for foreign language bleed in English mode (e.g. Spanish terms from model)
-      const foreignBleedPattern = /\b(zapatos?|tacón|tacon|de tacón|en ante|con tira|al tobillo|tiras finas|vestido|camisa|pantalón|pantalones|falda|chaqueta|abrigo|sandalias?|botas?|elegantes?|para mujer|para hombre)\b/i;
-      const hasForeignBleed = foreignBleedPattern.test(out.name || '') || foreignBleedPattern.test(out.title || '') || foreignBleedPattern.test(out.caption || '');
-
-      const foreignToEnMap = {
-        'negro': 'Black', 'negra': 'Black', 'blanco': 'White', 'blanca': 'White',
-        'gris': 'Grey', 'azul': 'Blue', 'rojo': 'Red', 'roja': 'Red',
-        'verde': 'Green', 'amarillo': 'Yellow', 'amarilla': 'Yellow',
-        'marrón': 'Brown', 'marron': 'Brown', 'beige': 'Beige',
-        'rosa': 'Pink', 'morado': 'Purple', 'naranja': 'Orange',
-        'ante': 'Suede', 'gamuza': 'Suede', 'caucho': 'Rubber', 'goma': 'Rubber',
-        'cuero': 'Leather', 'charol': 'Patent Leather', 'terciopelo': 'Velvet',
-        'satén': 'Satin', 'saten': 'Satin', 'lona': 'Canvas', 'pana': 'Corduroy'
-      };
-
-      if (Array.isArray(out.colors)) {
-        out.colors = out.colors.map((c) => {
-          const rawN = typeof c === 'string' ? c : c?.name || '';
-          const normN = String(rawN).trim().toLowerCase();
-          if (foreignToEnMap[normN]) {
-            const repl = foreignToEnMap[normN];
-            return typeof c === 'string' ? repl : { ...c, name: repl };
-          }
-          return c;
-        });
-      }
-
-      if (Array.isArray(out.fabric_materials)) {
-        out.fabric_materials = out.fabric_materials.map((m) => {
-          const rawM = typeof m === 'string' ? m : m?.name || '';
-          const normM = String(rawM).trim().toLowerCase();
-          if (foreignToEnMap[normM]) {
-            const repl = foreignToEnMap[normM];
-            return typeof m === 'string' ? repl : { ...m, name: repl };
-          }
-          return m;
-        });
-      }
-
-      if (hasForeignBleed) {
-        const colStr = (Array.isArray(out.colors) && out.colors[0]?.name) || '';
-        const matStr = (Array.isArray(out.fabric_materials) && out.fabric_materials[0]?.name) || '';
-        const itypeStr = out.item_type || out.sub_category || 'Garment';
-        const parts = [colStr, matStr, itypeStr].filter(Boolean);
-        const synthTitle = parts.join(' ');
-        if (foreignBleedPattern.test(out.name || '') || !out.name) {
-          out.name = synthTitle;
-        }
-        if (foreignBleedPattern.test(out.title || '') || !out.title) {
-          out.title = synthTitle;
-        }
-        if (foreignBleedPattern.test(out.caption || '')) {
-          out.caption = `Elegant ${synthTitle.toLowerCase()} featuring a refined silhouette.`;
-        }
-      }
-    }
-  } else {
-    out.sub_category = subRaw;
-    out.item_type = itemRaw;
-  }
-
-  // Always guarantee valid percentages summing strictly to 100%
-  if (Array.isArray(out.colors) && out.colors.length > 0) {
-    out.colors = normalizeWeightedTags(out.colors);
-  } else if (a?.color || out.color) {
-    const colName = (t ? labelForColor(out.color || a?.color, t) : null) || out.color || a?.color;
-    out.colors = normalizeWeightedTags([{ name: colName, pct: 100 }]);
-  }
-  if (Array.isArray(out.fabric_materials) && out.fabric_materials.length > 0) {
-    out.fabric_materials = normalizeWeightedTags(out.fabric_materials);
-  }
-
-  const replaceNude = (str) => {
-    if (!str || typeof str !== 'string') return str;
-    return str
-      .replace(/(^|[^\u0590-\u05ea])(בצבע|בגוון)\s*ניוד(?=$|[^\u0590-\u05ea])/gu, "$1$2 בז' בהיר")
-      .replace(/(^|[^\u0590-\u05ea])ניוד(?=$|[^\u0590-\u05ea])/gu, "$1בז' בהיר")
-      .replace(/\bnude\b/gi, (lang === 'he' || lang === 'iw') ? "בז' בהיר" : "Light Beige")
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-  };
-
-  const isHeContext = (lang === 'he' || lang === 'iw') || /[\u0590-\u05FF]/.test(`${out.name || ''} ${out.title || ''} ${out.caption || ''} ${out.color || ''}`);
-
-  if (isHeContext) {
-    const sanitizeHebrewHallucinations = (str) => {
-      if (!str || typeof str !== 'string') return str;
-      return str
-        .replace(/(^|[^\u0590-\u05ea])מנוספת(?=$|[^\u0590-\u05ea])/gu, '$1מכווצת')
-        .replace(/(^|[^\u0590-\u05ea])מנוסף(?=$|[^\u0590-\u05ea])/gu, '$1מכווץ')
-        .replace(/(^|[^\u0590-\u05ea])מנוספות(?=$|[^\u0590-\u05ea])/gu, '$1מכווצות')
-        .replace(/(^|[^\u0590-\u05ea])מנוספים(?=$|[^\u0590-\u05ea])/gu, '$1מכווצים');
-    };
-
-    if (out.name) out.name = sanitizeHebrewHallucinations(out.name);
-    if (out.title) out.title = sanitizeHebrewHallucinations(out.title);
-    if (out.caption) out.caption = sanitizeHebrewHallucinations(out.caption);
-    if (out.name) out.name = replaceNude(out.name);
-    if (out.title) out.title = replaceNude(out.title);
-    if (out.caption) out.caption = replaceNude(out.caption);
-    if (out.color) out.color = replaceNude(out.color);
-    if (Array.isArray(out.colors)) {
-      out.colors = out.colors.map((c) => {
-        if (!c) return c;
-        if (typeof c === 'string') return { name: replaceNude(c), pct: 100 };
-        return { ...c, name: replaceNude(c.name) };
-      });
-    }
-    if (Array.isArray(out.tags)) {
-      out.tags = out.tags.map((t) => (typeof t === 'string' ? replaceNude(t) : t)).filter(Boolean);
-    }
-  }
-
-  out.category = resolveCanonicalCategoryValue({ ...out, sub_category: out.sub_category || subRaw, item_type: out.item_type || itemRaw }) || out.category || 'Base Layer';
-  return out;
-};
 
 /* -------------------- Stepper Component -------------------- */
 function Stepper({ cards, saving, bgBatch }) {
@@ -1998,7 +840,7 @@ export default function AddItem() {
       base64: hasImage ? first.crop_base64 : null,
       status: "ready",
       progress: 100,
-      fields: hydrate(analysis, user, t, i18n),
+      fields: hydrateGarmentFromAnalysis(analysis, user, t, i18n),
       error: null,
       label:
         analysis.sub_category ||
@@ -2409,22 +1251,20 @@ export default function AddItem() {
         base64Preview && base64Preview.startsWith("data:image/svg+xml");
       const hasImage = !!(base64Preview && !isSvg);
 
-      const receiptLockedFields = [
-        name ? "title" : null,
-        brand ? "brand" : null,
-        size ? "size" : null,
-        priceCents || priceCents === 0 ? "price_cents" : null,
-        priceCents || priceCents === 0 ? "purchase_price_cents" : null,
-        category ? "category" : null,
-        colors && colors.length ? "colors" : null,
-        colors && colors.length ? "color" : null,
-        gender ? "gender" : null,
-        "state",
-      ].filter(Boolean);
+      const receiptLockedFields = buildReceiptLockedFields({
+        name,
+        brand,
+        size,
+        price_cents: priceCents,
+        category,
+        colors,
+        gender,
+        state: "new",
+      });
 
       const payload = {
         title: name || t("addItem.unnamedGarment", { defaultValue: "Unnamed Garment" }),
-        category: category || "Top",
+        category: category || "Base Layer",
         item_type: !hasImage && item_type ? item_type : undefined,
         brand: brand || "Generic",
         size: size || "",
@@ -2628,22 +1468,11 @@ export default function AddItem() {
             item.base64Image.startsWith("data:image/svg+xml");
           const hasImage = !!(item.base64Image && !isSvg);
 
-          const receiptLockedFields = [
-            item.name ? "title" : null,
-            item.brand ? "brand" : null,
-            item.size ? "size" : null,
-            item.price_cents || item.price_cents === 0 ? "price_cents" : null,
-            item.price_cents || item.price_cents === 0
-              ? "purchase_price_cents"
-              : null,
-            item.category ? "category" : null,
-            item.colors && item.colors.length ? "colors" : null,
-            item.colors && item.colors.length ? "color" : null,
-          ].filter(Boolean);
+          const receiptLockedFields = buildReceiptLockedFields(item);
 
           const payload = {
             title: item.name || t("addItem.unnamedGarment", { defaultValue: "Unnamed Garment" }),
-            category: item.category || "Top",
+            category: item.category || "Base Layer",
             brand: item.brand || "Generic",
             size: item.size || "",
             price_cents: item.price_cents || 0,
@@ -3057,7 +1886,7 @@ export default function AddItem() {
         base64: b64,
         status: "scanning", // scanning | ready | error | saving | saved
         progress: 4,
-        fields: blankFields(),
+        fields: createBlankGarmentForm(user),
         error: null,
         label: null,
         // Phase Z2 — fingerprint passthrough. Stored on the card so
@@ -3178,7 +2007,7 @@ export default function AddItem() {
             cropBase64: cropB64 || undefined,
             mime,
             file: null,
-            fields: hydrate(analysis, user, t, i18n),
+            fields: hydrateGarmentFromAnalysis(analysis, user, t, i18n),
             useReconstructed: recValidated,
             reconstructedB64: recValidated ? rec.image_b64 : null,
             reconstructionMeta: recValidated
@@ -3239,7 +2068,7 @@ export default function AddItem() {
 
           try {
             const created = await api.createItem(
-              buildCreatePayload(cardLike, isSuitcase, activeLang),
+              buildGarmentCreatePayload(cardLike, { inSuitcase: isSuitcase, language: activeLang, user }),
             );
             if (created && created.id) {
               try {
@@ -3528,7 +2357,7 @@ export default function AddItem() {
         useReconstructed: false,
         status: "scanning",
         progress: 60,
-        fields: hydrate({}, user),
+        fields: hydrateGarmentFromAnalysis({}, user, t, i18n),
         error: null,
         label: meta.label || null,
         potentialDuplicate: null,
@@ -3594,7 +2423,7 @@ export default function AddItem() {
               status: "ready",
               progress: 100,
               label: origCard.label || "Garment",
-              fields: origCard.fields || hydrate({}, user),
+              fields: origCard.fields || hydrateGarmentFromAnalysis({}, user, t, i18n),
             });
             workStore.completeAnalyze(origCard.id);
           }
@@ -3669,7 +2498,7 @@ export default function AddItem() {
                 progress: 100,
                 serverItemId: frame.item_id || null,
                 saved: !!frame.saved,
-                fields: hydrate(frame.analysis || {}, user, t, i18n),
+                fields: hydrateGarmentFromAnalysis(frame.analysis || {}, user, t, i18n),
                 label:
                   frame.analysis?.sub_category ||
                   frame.analysis?.item_type ||
@@ -3879,7 +2708,7 @@ export default function AddItem() {
                 progress: 100,
                 serverItemId: match.item_id || null,
                 saved: !!match.saved,
-                fields: hydrate(analysis, user, t, i18n),
+                fields: hydrateGarmentFromAnalysis(analysis, user, t, i18n),
                 label:
                   analysis.sub_category ||
                   analysis.item_type ||
@@ -3914,7 +2743,7 @@ export default function AddItem() {
                 : cp.previewUrl,
               status: "error",
               progress: 0,
-              fields: cp.fields || hydrate({}, user, t, i18n),
+              fields: cp.fields || hydrateGarmentFromAnalysis({}, user, t, i18n),
               error: t("addItem.analyzeFailed", {
                 defaultValue: "Analysis failed",
               }),
@@ -4155,7 +2984,7 @@ export default function AddItem() {
         continue;
       }
       try {
-        const body = buildCreatePayload(card, isSuitcase, activeLang);
+        const body = buildGarmentCreatePayload(card, { inSuitcase: isSuitcase, language: activeLang, user });
         if (!body.title)
           throw new Error(
             t("addItem.titleRequired", { defaultValue: "Title is required" }),
@@ -4220,7 +3049,7 @@ export default function AddItem() {
         name: body.name || body.title,
         title: body.title,
         caption: body.caption || null,
-        category: body.category || "Top",
+        category: body.category || "Base Layer",
         sub_category: body.sub_category || null,
         item_type: body.item_type || null,
         brand: body.brand || null,
@@ -4912,7 +3741,7 @@ export default function AddItem() {
               // background" UX while still requiring an explicit user
               // confirmation for each duplicate.
               try {
-                await api.createItem(buildCreatePayload(card, isSuitcase, activeLang));
+                await api.createItem(buildGarmentCreatePayload(card, { inSuitcase: isSuitcase, language: activeLang, user }));
                 setCards((prev) => prev.filter((c) => c.id !== cardId));
                 setBgBatch((b) =>
                   b
@@ -7245,16 +6074,7 @@ function SeasonPicker({ idPrefix, fields, onChange, disabled }) {
   const { t } = useTranslation();
   const active = new Set(fields.season || []);
   const toggle = (s) => {
-    const next = new Set(active);
-    if (s === "all") {
-      next.clear();
-      next.add("all");
-    } else {
-      next.delete("all");
-      if (next.has(s)) next.delete(s);
-      else next.add(s);
-    }
-    onChange({ season: Array.from(next) });
+    onChange({ season: toggleSeasonSelection(fields.season, s) });
   };
   const labelId = `${idPrefix}-season`;
   return (
@@ -7395,107 +6215,6 @@ function TagsEditor({ idPrefix, items, onChange, disabled }) {
         </div>
       </div>
     </div>
-  );
-}
-
-/* -------------------- payload builder -------------------- */
-function buildCreatePayload(card, inSuitcase = false, language = null) {
-  const f = card.fields || {};
-  const asBase64 = card.cropBase64 || card.base64;
-  // Drop empty/falsy optional keys to satisfy enum validators on the backend.
-  const body = {
-    source:
-      f.marketplace_intent && f.marketplace_intent !== "own"
-        ? "Shared"
-        : "Private",
-    name: f.name || undefined,
-    title: f.name || f.title || "Unnamed garment",
-    caption: f.caption || undefined,
-    category: f.category || "Top",
-    sub_category: f.sub_category || undefined,
-    item_type: f.item_type || undefined,
-    brand: f.brand || undefined,
-    gender: f.gender || undefined,
-    dress_code: f.dress_code || undefined,
-    fit: f.fit || undefined,
-    season: f.season || [],
-    tradition: f.tradition || undefined,
-    size: f.size || undefined,
-    color: (f.colors && f.colors[0]?.name) || undefined,
-    colors: (f.colors || []).filter((c) => c.name),
-    fabric_materials: (f.fabric_materials || []).filter((c) => c.name),
-    pattern: f.pattern || undefined,
-    state: f.state || undefined,
-    condition: f.condition || undefined,
-    quality: f.quality || undefined,
-    repair_advice: f.repair_advice || undefined,
-    price_cents:
-      f.price_cents === "" || f.price_cents == null ? 0 : Number(f.price_cents),
-    currency: f.currency || getDefaultCurrency(),
-    marketplace_intent: f.marketplace_intent || "own",
-    tags: f.tags || [],
-    image_base64: asBase64 || undefined,
-    crop_base64: card.cropBase64 || undefined,
-    image_mime: asBase64
-      ? card.cropMime || card.mime || card.file?.type || "image/jpeg"
-      : undefined,
-    // Phase Q: forward the reconstructed image when the user kept it
-    reconstructed_image_b64:
-      card.useReconstructed && card.reconstructedB64
-        ? card.reconstructedB64
-        : undefined,
-    reconstruction_metadata:
-      card.useReconstructed && card.reconstructionMeta
-        ? card.reconstructionMeta
-        : undefined,
-    // Phase V6: preserve DPP provenance imported via QR scan.
-    dpp_data: card.dppData || undefined,
-    // Phase Z2 — photo fingerprint passthrough so future uploads of
-    // the same JPEG get caught by the Phase-Z3 client-side duplicate
-    // check (was /closet/preflight before), and the closet card knows
-    // whether to paint the red ⭐ overlay.
-    source_sha256: card.sourceSha256 || undefined,
-    source_phash: card.sourcePhash || undefined,
-    source_color_sig: card.sourceColorSig || undefined,
-    source_filename: card.sourceFilename || undefined,
-    source_size_bytes:
-      typeof card.sourceSizeBytes === "number"
-        ? card.sourceSizeBytes
-        : undefined,
-    is_duplicate: (card.isDuplicate || card.duplicateConfirmed) ? true : undefined,
-    in_suitcase: inSuitcase ? true : undefined,
-    // Phase O.6 — flag the backend so it skips the synchronous
-    // SegFormer cutout (the photo is already bbox-cropped to a single
-    // garment) and queues rembg as a BackgroundTask that populates
-    // ``clean_image_url`` asynchronously. Legacy clients that didn't
-    // receive ``one_pass: true`` on the /analyze response simply omit
-    // the field and keep the existing synchronous SegFormer path.
-    from_one_pass: card.fromOnePass ? true : undefined,
-    // Patch 8 (May 2026) — same code path as ``from_one_pass`` but
-    // signals that we came through the *legacy* (multi-crop SegFormer)
-    // /analyze flow with rembg deferred. The backend queues
-    // ``_run_background_matte`` either way.
-    defer_matte: card.deferMatte ? true : undefined,
-    needs_reconstruction: card.needsReconstruction ? true : undefined,
-    reconstruction_reasons:
-      card.reconstructionReasons && card.reconstructionReasons.length
-        ? card.reconstructionReasons
-        : undefined,
-    image_quality_status:
-      f.image_quality_status || card.imageQualityStatus || undefined,
-    image_quality_reason:
-      f.image_quality_reason || card.imageQualityReason || undefined,
-    reconstruction_prompt:
-      f.reconstruction_prompt || card.reconstructionPrompt || undefined,
-    footwear_anatomy:
-      f.footwear_anatomy || card.footwearAnatomy || undefined,
-    garment_anatomy:
-      f.garment_anatomy || card.garmentAnatomy || undefined,
-    language: language || undefined,
-  };
-  // Strip undefined to keep payload clean (Pydantic `extra=forbid` still accepts unset fields).
-  return Object.fromEntries(
-    Object.entries(body).filter(([, v]) => v !== undefined),
   );
 }
 

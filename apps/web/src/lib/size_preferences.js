@@ -77,7 +77,7 @@ export function deriveSizeFromPreferences(user, item) {
     cat === 'bottom' ||
     cat === 'bottoms' ||
     cat === 'מכנסיים' ||
-    /pants|jeans|trouser|short|legging|מכנסי|ג'?ינס/.test(blob)
+    /pants|jeans|trouser|\bshorts\b|legging|מכנסי|ג'?ינס/.test(blob)
   ) {
     return pick('pants_size');
   }
