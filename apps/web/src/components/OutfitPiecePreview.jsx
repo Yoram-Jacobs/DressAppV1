@@ -481,6 +481,7 @@ export default function OutfitPiecePreview({
         {/* Headwear -> zIndex 50 */}
         {slots.headwear && (
           <FittedHeadwearOverlay
+            key={`preview-headwear-${slots.headwear.id || slots.headwear.imageUrl}`}
             garment={slots.headwear}
             liveAnatomy={liveAnatomy}
             alt={slots.headwear.title || slots.headwear.name || ''}

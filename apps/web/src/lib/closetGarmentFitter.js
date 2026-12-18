@@ -2801,7 +2801,8 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
   }
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
-  const cacheKey = `v6::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
+  const cacheKey = `v7::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
@@ -3988,7 +3989,8 @@ export function fitHeadwearForAvatar2D(garment, loadedImg = null, liveAnatomy = 
   const imgW = loadedImg ? (loadedImg.naturalWidth || loadedImg.width || 0) : 0;
   const imgH = loadedImg ? (loadedImg.naturalHeight || loadedImg.height || 0) : 0;
   const srcUrl = garment?.clean_image_url || garment?.image_url || garment?.imageUrl || garment?.url || '';
-  const cacheKey = `v3::${srcUrl}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
+  const loadedImgSrc = loadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
+  const cacheKey = `v4::${srcUrl}::${loadedImgSrc}::${isMale ? 'M' : 'F'}::${kind}::${yHeadTop.toFixed(1)}::${yChin.toFixed(1)}::${cx.toFixed(1)}::${imgW}x${imgH}`;
   if (fittedHeadwear2DCache.has(cacheKey)) {
     return fittedHeadwear2DCache.get(cacheKey);
   }

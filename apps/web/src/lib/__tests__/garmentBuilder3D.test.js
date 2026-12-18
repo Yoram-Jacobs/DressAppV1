@@ -39,6 +39,7 @@ import {
   applyAvatarMorphsToGeometry,
 } from '../avatarMorphField';
 import { resolveBottomLength } from '../garmentSilhouette';
+import { resolveGarmentMetadataText } from '../garmentClassifier';
 import {
   MODERN_UNDERWEAR_CACHE_KEY,
   patchModernUnderwearShaderSource,
@@ -374,6 +375,24 @@ describe('Parametric Photo-Silhouette Dress & Bottom 3D Builders', () => {
     expect(beanieUvs.getY(beanieApexIdx)).toBeLessThanOrEqual(0.76); // never reaches upper white/grey background corners
     expect(beanieUvs.getX(beanieApexIdx)).toBeGreaterThan(0.45);
     expect(beanieUvs.getX(beanieApexIdx)).toBeLessThan(0.55);
+
+    const pomBeanieItem = {
+      name: 'Multicolor Patterned Pom Pom Beanie',
+      title: 'Multicolor Patterned Pom Pom Beanie',
+      caption: 'A playful winter beanie with a pom-pom, ear flaps, and Nordic patterns.',
+      category: 'Accessories',
+      sub_category: 'Headwear',
+      item_type: 'Beanie',
+      tags: ['beanie', 'pom-pom', 'winter', 'nordic', 'accessories'],
+    };
+    const pomBeanie = createRealisticHeadwearGeometry({
+      isMale: true,
+      garmentText: resolveGarmentMetadataText(pomBeanieItem),
+      garment: pomBeanieItem,
+    });
+    expect(pomBeanie.userData.hatKind).toBe('beanie');
+    // Top pom-pom extends cleanly above a plain cuffless beanie crown
+    expect(pomBeanie.boundingBox.max.y).toBeGreaterThan(beanie.boundingBox.max.y + 0.025);
 
     const flatCap = createRealisticHeadwearGeometry({ isMale: true, garmentText: 'Black Tweed Flat Cap' });
     expect(flatCap.userData.hatKind).toBe('flat_cap');

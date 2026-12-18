@@ -733,29 +733,36 @@ export function FittedHeadwearOverlay({
     [garment]
   );
 
-  const [loadedImg, setLoadedImg] = useState(
-    () => (effectiveUrl && loadedOnboardingImageCache.get(effectiveUrl)) || null
-  );
+  const [loadedImgEntry, setLoadedImgEntry] = useState(() => ({
+    url: effectiveUrl || '',
+    img: (effectiveUrl && loadedOnboardingImageCache.get(effectiveUrl)) || null,
+  }));
+  const loadedImg = !effectiveUrl
+    ? null
+    : loadedImgEntry.url === effectiveUrl
+      ? loadedImgEntry.img
+      : (loadedOnboardingImageCache.get(effectiveUrl) || null);
 
   useEffect(() => {
     if (!effectiveUrl || typeof Image === 'undefined') {
-      if (!effectiveUrl) setLoadedImg(null);
+      if (!effectiveUrl) setLoadedImgEntry({ url: '', img: null });
       return;
     }
     if (loadedOnboardingImageCache.has(effectiveUrl)) {
-      setLoadedImg(loadedOnboardingImageCache.get(effectiveUrl));
+      setLoadedImgEntry({ url: effectiveUrl, img: loadedOnboardingImageCache.get(effectiveUrl) });
       return;
     }
+    setLoadedImgEntry({ url: effectiveUrl, img: null });
     let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       loadedOnboardingImageCache.set(effectiveUrl, img);
-      if (!cancelled) setLoadedImg(img);
+      if (!cancelled) setLoadedImgEntry({ url: effectiveUrl, img });
     };
     img.onerror = () => {
       loadedOnboardingImageCache.set(effectiveUrl, null);
-      if (!cancelled) setLoadedImg(null);
+      if (!cancelled) setLoadedImgEntry({ url: effectiveUrl, img: null });
     };
     img.src = effectiveUrl;
     return () => {
@@ -846,12 +853,21 @@ export function FittedGarmentLayer({
 }) {
   const canvasRef = useRef(null);
   const effectiveUrl = useMemo(() => resolveEffectiveGarmentUrl(garment), [garment]);
-  const [loadedImg, setLoadedImg] = useState(
-    () => (effectiveUrl && loadedOnboardingImageCache.get(effectiveUrl)) || null
-  );
-  const [imgDone, setImgDone] = useState(
-    () => Boolean(effectiveUrl && loadedOnboardingImageCache.has(effectiveUrl))
-  );
+  const [loadedEntry, setLoadedEntry] = useState(() => ({
+    url: effectiveUrl || '',
+    img: (effectiveUrl && loadedOnboardingImageCache.get(effectiveUrl)) || null,
+    done: Boolean(effectiveUrl && loadedOnboardingImageCache.has(effectiveUrl)),
+  }));
+  const loadedImg = !effectiveUrl
+    ? null
+    : loadedEntry.url === effectiveUrl
+      ? loadedEntry.img
+      : (loadedOnboardingImageCache.get(effectiveUrl) || null);
+  const imgDone = !effectiveUrl
+    ? true
+    : loadedEntry.url === effectiveUrl
+      ? loadedEntry.done
+      : Boolean(loadedOnboardingImageCache.has(effectiveUrl));
   const [redrawCounter, setRedrawCounter] = useState(0);
 
   // Redraw canvas whenever returning from 3D dressing room, window refocus, or visibility change
@@ -885,27 +901,25 @@ export function FittedGarmentLayer({
     let mounted = true;
     const src = effectiveUrl;
     if (!src) {
-      setImgDone(true);
+      setLoadedEntry({ url: '', img: null, done: true });
       return;
     }
     if (loadedOnboardingImageCache.has(src)) {
-      setLoadedImg(loadedOnboardingImageCache.get(src));
-      setImgDone(true);
+      setLoadedEntry({ url: src, img: loadedOnboardingImageCache.get(src), done: true });
       return;
     }
+    setLoadedEntry({ url: src, img: null, done: false });
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       loadedOnboardingImageCache.set(src, img);
       if (mounted) {
-        setLoadedImg(img);
-        setImgDone(true);
+        setLoadedEntry({ url: src, img, done: true });
       }
     };
     img.onerror = () => {
       if (mounted) {
-        setLoadedImg(null);
-        setImgDone(true);
+        setLoadedEntry({ url: src, img: null, done: true });
       }
     };
     img.src = src;
@@ -1894,6 +1908,7 @@ export default function AvatarViewer2D({
     if (roleKey === 'headwear') {
       return (
         <FittedHeadwearOverlay
+          key={`fitted-headwear-${garment.id || garment.url || garment.name}`}
           garment={garment}
           liveAnatomy={liveAnatomy}
           alt={altText}

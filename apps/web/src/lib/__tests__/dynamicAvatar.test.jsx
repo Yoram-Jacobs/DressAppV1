@@ -12,6 +12,7 @@ import {
   analyzeHeadwearContour,
   fitHeadwearForAvatar2D,
 } from '@/lib/closetGarmentFitter';
+import { FittedHeadwearOverlay } from '@/components/AvatarViewer2D';
 import { useProfileForm } from '@/components/profile/useProfileForm';
 import { renderHook, act } from '@testing-library/react';
 import AvatarViewer from '@/components/AvatarViewer';
@@ -187,34 +188,43 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
   });
 
   test('DynamicAvatar interactive mode enables touch-zone pointer events for 360 drag and rotate', () => {
+    const origWebGL = window.WebGLRenderingContext;
+    const origPointerEvent = window.PointerEvent;
     window.WebGLRenderingContext = function () {};
     window.PointerEvent = window.MouseEvent;
-    render(
-      <DynamicAvatar
-        height={170}
-        waist={72}
-        gender="female"
-        interactive={true}
-      />
-    );
+    try {
+      render(
+        <DynamicAvatar
+          height={170}
+          waist={72}
+          gender="female"
+          interactive={true}
+        />
+      );
 
-    const touchZone = screen.getByTestId('interactive-avatar-touch-zone');
-    expect(touchZone).toBeInTheDocument();
-    expect(touchZone.className).toContain('pointer-events-auto');
-    expect(touchZone.className).toContain('cursor-grab');
+      const touchZone = screen.getByTestId('interactive-avatar-touch-zone');
+      expect(touchZone).toBeInTheDocument();
+      expect(touchZone.className).toContain('pointer-events-auto');
+      expect(touchZone.className).toContain('cursor-grab');
 
-    // Simulate drag gesture
-    fireEvent.pointerDown(touchZone, { clientX: 100, pointerId: 1 });
-    fireEvent.pointerMove(touchZone, { clientX: 150, pointerId: 1 });
-    fireEvent.pointerUp(touchZone, { pointerId: 1 });
+      // Simulate drag gesture
+      fireEvent.pointerDown(touchZone, { clientX: 100, pointerId: 1 });
+      fireEvent.pointerMove(touchZone, { clientX: 150, pointerId: 1 });
+      fireEvent.pointerUp(touchZone, { pointerId: 1 });
 
-    // Reset rotation button appears when rotated
-    const resetBtn = screen.getByTestId('reset-avatar-rotation-btn');
-    expect(resetBtn).toBeInTheDocument();
+      // Reset rotation button appears when rotated
+      const resetBtn = screen.getByTestId('reset-avatar-rotation-btn');
+      expect(resetBtn).toBeInTheDocument();
 
-    // Clicking reset rotation clears rotation and hides button
-    fireEvent.click(resetBtn);
-    expect(screen.queryByTestId('reset-avatar-rotation-btn')).toBeNull();
+      // Clicking reset rotation clears rotation and hides button
+      fireEvent.click(resetBtn);
+      expect(screen.queryByTestId('reset-avatar-rotation-btn')).toBeNull();
+    } finally {
+      if (origWebGL === undefined) delete window.WebGLRenderingContext;
+      else window.WebGLRenderingContext = origWebGL;
+      if (origPointerEvent === undefined) delete window.PointerEvent;
+      else window.PointerEvent = origPointerEvent;
+    }
   });
 
   test('computeMorphInfluences accurately calculates morph weights', () => {
@@ -485,5 +495,173 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(parseFloat(femaleFit.box.widthPct)).toBeLessThan(21);
     // Box height accommodates pom-pom + cords instead of crushing the hat flat
     expect(parseFloat(maleFit.box.heightPct)).toBeGreaterThan(8.5);
+  });
+
+  it('isolates fittedHeadwear2DCache by loaded image src when two hats share identical natural dimensions', () => {
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origToDataURL = HTMLCanvasElement.prototype.toDataURL;
+    HTMLCanvasElement.prototype.getContext = function getContextMock() {
+      const canvas = this;
+      return {
+        drawImage(srcObj) {
+          canvas.__drawnImgSrc = srcObj?.__drawnImgSrc || srcObj?.src || '';
+        },
+        getImageData(_x, _y, w, h) {
+          const data = new Uint8ClampedArray(w * h * 4);
+          for (let i = 3; i < data.length; i += 4) data[i] = 255;
+          return { data, width: w, height: h };
+        },
+        putImageData() {},
+        save() {},
+        restore() {},
+        translate() {},
+        rotate() {},
+        clearRect() {},
+      };
+    };
+    HTMLCanvasElement.prototype.toDataURL = function toDataURLMock() {
+      return `data:image/png;base64,${encodeURIComponent(this.__drawnImgSrc || 'empty')}`;
+    };
+
+    try {
+      const maleAnatomy = getFullAvatarAnatomy({ height: 178, gender: 'male' });
+      const trapperGarment = {
+        id: 'hat-trapper-1',
+        name: 'Olive Green Trapper Hat',
+        title: 'Olive Green Trapper Hat',
+        item_type: 'Trapper Hat',
+        clean_image_url: 'https://example.com/hat-trapper.png',
+      };
+      const fakePompomImg = {
+        src: 'https://example.com/hat-pompom.png',
+        naturalWidth: 768,
+        naturalHeight: 1024,
+        width: 768,
+        height: 1024,
+      };
+      const fakeTrapperImg = {
+        src: 'https://example.com/hat-trapper.png',
+        naturalWidth: 768,
+        naturalHeight: 1024,
+        width: 768,
+        height: 1024,
+      };
+
+      const staleMixed = fitHeadwearForAvatar2D(trapperGarment, fakePompomImg, maleAnatomy);
+      const cleanTrapper = fitHeadwearForAvatar2D(trapperGarment, fakeTrapperImg, maleAnatomy);
+
+      expect(staleMixed.canvas).toBeTruthy();
+      expect(cleanTrapper.canvas).toBeTruthy();
+      expect(cleanTrapper).not.toBe(staleMixed);
+      expect(cleanTrapper.canvas.toDataURL()).toContain('hat-trapper.png');
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      HTMLCanvasElement.prototype.toDataURL = origToDataURL;
+    }
+  });
+
+  it('never passes stale loadedImg across headwear switches of the same 768x1024 size in FittedHeadwearOverlay', () => {
+    const OriginalImage = global.Image;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origToDataURL = HTMLCanvasElement.prototype.toDataURL;
+    const pendingImages = [];
+    const drawnSrcs = [];
+
+    class MockImage {
+      constructor() {
+        this._src = '';
+        this.naturalWidth = 768;
+        this.naturalHeight = 1024;
+        this.width = 768;
+        this.height = 1024;
+        this.onload = null;
+        this.onerror = null;
+      }
+      set src(val) {
+        this._src = val;
+        pendingImages.push(this);
+      }
+      get src() {
+        return this._src;
+      }
+    }
+
+    HTMLCanvasElement.prototype.getContext = function getContextMock() {
+      const canvas = this;
+      return {
+        drawImage(srcObj) {
+          const resolvedSrc = srcObj?.__drawnImgSrc || srcObj?.src || '';
+          canvas.__drawnImgSrc = resolvedSrc;
+          if (srcObj?.src) drawnSrcs.push(resolvedSrc);
+        },
+        getImageData(_x, _y, w, h) {
+          const data = new Uint8ClampedArray(w * h * 4);
+          for (let i = 3; i < data.length; i += 4) data[i] = 255;
+          return { data, width: w, height: h };
+        },
+        putImageData() {},
+        save() {},
+        restore() {},
+        translate() {},
+        rotate() {},
+        clearRect() {},
+      };
+    };
+    HTMLCanvasElement.prototype.toDataURL = function toDataURLMock() {
+      return `data:image/png;base64,${encodeURIComponent(this.__drawnImgSrc || 'empty')}`;
+    };
+    global.Image = MockImage;
+
+    try {
+      const maleAnatomy = getFullAvatarAnatomy({ height: 178, gender: 'male' });
+      const pompomHat = {
+        id: 'ecf6109b-3246-41db-9d0a-f0c3ceea7146',
+        name: 'Multicolor Patterned Pom Pom Beanie',
+        title: 'Multicolor Patterned Pom Pom Beanie',
+        item_type: 'Beanie',
+        clean_image_url: '/static/uploads/items/2026/12/08/6d2882f053754fd491fb492b7def80fa.png',
+      };
+      const trapperHat = {
+        id: '80e03574-584e-4b7d-b955-24761dae3726',
+        name: 'Olive Green Trapper Hat',
+        title: 'Olive Green Trapper Hat',
+        item_type: 'Trapper Hat',
+        clean_image_url: '/static/uploads/items/2026/12/07/5e0ac7951c634b278aadfe61b1ed1663.png',
+      };
+
+      const { rerender, container } = render(
+        <FittedHeadwearOverlay garment={pompomHat} liveAnatomy={maleAnatomy} alt="Headwear" />
+      );
+
+      expect(pendingImages).toHaveLength(1);
+      act(() => {
+        pendingImages[0].onload?.();
+      });
+
+      const imgElAfterPom = container.querySelector('[data-testid="fitted-headwear-overlay"] img');
+      expect(imgElAfterPom?.getAttribute('src')).toContain('6d2882f053754fd491fb492b7def80fa');
+
+      drawnSrcs.length = 0;
+      rerender(<FittedHeadwearOverlay garment={trapperHat} liveAnatomy={maleAnatomy} alt="Headwear" />);
+
+      // Before Hat B finishes loading, Hat A's pixels must NEVER be drawn for Hat B
+      expect(drawnSrcs).not.toContain(pompomHat.clean_image_url);
+      const imgElDuringTransition = container.querySelector('[data-testid="fitted-headwear-overlay"] img');
+      expect(imgElDuringTransition?.getAttribute('src')).not.toContain('6d2882f053754fd491fb492b7def80fa');
+
+      // Once Hat B finishes loading, its rendered image must come from Hat B's pixels (not cached Hat A)
+      expect(pendingImages).toHaveLength(2);
+      act(() => {
+        pendingImages[1].onload?.();
+      });
+
+      const imgElAfterTrapper = container.querySelector('[data-testid="fitted-headwear-overlay"] img');
+      expect(imgElAfterTrapper?.getAttribute('src')).toContain('5e0ac7951c634b278aadfe61b1ed1663');
+      expect(imgElAfterTrapper?.getAttribute('src')).not.toContain('6d2882f053754fd491fb492b7def80fa');
+    } finally {
+      global.Image = OriginalImage;
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      HTMLCanvasElement.prototype.toDataURL = origToDataURL;
+    }
   });
 });
