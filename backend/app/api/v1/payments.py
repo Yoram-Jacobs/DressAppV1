@@ -297,7 +297,7 @@ async def create_topup(
             custom_id=topup.id,
         )
     except paypal_client.PayPalError as exc:
-        raise HTTPException(502, {"paypal_error": str(exc.body)}) from exc
+        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
     doc["paypal_order_id"] = order["id"]
     await db.credit_topups.insert_one(doc)
     return {"topup_id": topup.id, "order_id": order["id"], "amount_cents": amount_cents, "currency": currency}
@@ -336,7 +336,7 @@ async def capture_topup(
         await db.credit_topups.update_one(
             {"id": topup_id}, {"$set": {"status": "failed", "updated_at": _now_iso()}}
         )
-        raise HTTPException(502, {"paypal_error": str(exc.body)}) from exc
+        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
 
     captures = (
         (captured.get("purchase_units") or [{}])[0]
@@ -472,7 +472,7 @@ async def listing_buy_create(
             custom_id=listing_id,
         )
     except paypal_client.PayPalError as exc:
-        raise HTTPException(502, {"paypal_error": str(exc.body)}) from exc
+        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
 
     paypal_order_id = order["id"]
     payment_url = next(
@@ -569,7 +569,7 @@ async def listing_buy_capture(
         await db.transactions.update_one(
             {"id": tx["id"]}, {"$set": {"status": "failed", "updated_at": _now_iso()}}
         )
-        raise HTTPException(502, {"paypal_error": str(exc.body)}) from exc
+        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
 
     is_captured, capture_id, _payer, reason = paypal_client.verify_capture_result(
         captured,

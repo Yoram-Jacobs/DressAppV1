@@ -15,6 +15,7 @@ Responsibilities:
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import time
 import uuid
@@ -44,6 +45,48 @@ class PayPalError(RuntimeError):
         self.status = status
         self.body = body
         super().__init__(message or f"PayPal API error {status}: {body}")
+
+
+def format_http_error_detail(exc: PayPalError) -> dict[str, str]:
+    """Return a structured, user-safe FastAPI HTTPException detail dict."""
+    parsed: dict[str, Any] = {}
+    if isinstance(exc.body, dict):
+        parsed = exc.body
+    elif isinstance(exc.body, str):
+        try:
+            obj = json.loads(exc.body)
+            if isinstance(obj, dict):
+                parsed = obj
+        except Exception:  # noqa: BLE001
+            parsed = {}
+
+    raw_error = str(exc.body)[:300]
+    err_code = str(parsed.get("error") or "").lower()
+    if exc.status == 401 or err_code == "invalid_client":
+        return {
+            "code": "paypal_auth_failed",
+            "message": (
+                "PayPal checkout is temporarily unavailable due to a payment gateway "
+                "authentication error. Please try again later or contact support."
+            ),
+            "paypal_error": raw_error,
+        }
+    if exc.status == 503:
+        return {
+            "code": "paypal_not_configured",
+            "message": "PayPal checkout is not currently configured.",
+            "paypal_error": raw_error,
+        }
+    detail_msg = (
+        parsed.get("message")
+        or parsed.get("error_description")
+        or "PayPal could not process this request right now. Please try again."
+    )
+    return {
+        "code": "paypal_error",
+        "message": str(detail_msg),
+        "paypal_error": raw_error,
+    }
 
 
 class _TokenCache:
@@ -121,6 +164,19 @@ async def _get_access_token() -> str:
             )
             _token_cache.set(_MOCK_TOKEN, 3600)
             return _MOCK_TOKEN
+        if resp.status_code == 401:
+            logger.error(
+                "PayPal OAuth failed with 401 invalid_client (env=%s, base=%s). "
+                "Verify PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET match PAYPAL_ENV.",
+                settings.PAYPAL_ENV,
+                settings.paypal_api_base,
+            )
+        else:
+            logger.warning(
+                "PayPal OAuth failed with status %s (env=%s)",
+                resp.status_code,
+                settings.PAYPAL_ENV,
+            )
         raise PayPalError(resp.status_code, resp.text)
     data = resp.json()
     _token_cache.set(data["access_token"], int(data.get("expires_in", 3600)))

@@ -38,7 +38,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { bestImageUrl } from '@/lib/itemImage';
 import { useAuth } from '@/lib/auth';
-import { PayPalCheckoutButton } from '@/lib/paypal';
+import { PayPalCheckoutButton, extractPayPalErrorMessage } from '@/lib/paypal';
 import PricingBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 import { formatCurrency } from '@/lib/currency';
@@ -130,7 +130,12 @@ export default function ListingDetail() {
   };
 
   const onBuyError = (err) => {
-    toast.error(err?.response?.data?.detail || t('market.purchaseFailed'));
+    toast.error(
+      extractPayPalErrorMessage(
+        err,
+        t('market.purchaseFailed', { defaultValue: 'Could not complete payment.' }),
+      ),
+    );
   };
 
   if (loading) {
@@ -448,13 +453,14 @@ export default function ListingDetail() {
                         // transactions page after a successful payment.
                         <div data-testid="listing-donate-wrapper">
                           <PayPalCheckoutButton
+                            currency={fm.currency}
                             createOrder={async () => {
                               const tx = await api.claimDonation(id, Number(listing.shipping_fee_cents));
                               const orderId = tx?.paypal?.order_id;
                               if (!orderId) {
                                 throw new Error('Donation claim did not return a PayPal order.');
                               }
-                              return { order_id: orderId, ctx: { tx_id: tx.id } };
+                              return { order_id: orderId, tx_id: tx.id };
                             }}
                             captureOrder={async ({ order_id, ctx }) => {
                               return api.captureDonationShipping(ctx.tx_id, order_id);
@@ -469,7 +475,10 @@ export default function ListingDetail() {
                             }}
                             onError={(err) => {
                               toast.error(
-                                err?.response?.data?.detail || 'PayPal payment failed.',
+                                extractPayPalErrorMessage(
+                                  err,
+                                  t('market.purchaseFailed', { defaultValue: 'PayPal payment failed.' }),
+                                ),
                               );
                             }}
                             amountLabel={`Pay ${fmt(listing.shipping_fee_cents, fm.currency)} shipping`}
@@ -530,6 +539,7 @@ export default function ListingDetail() {
                       className={sandboxOpen ? "invisible pointer-events-none" : ""}
                     >
                       <PayPalCheckoutButton
+                        currency={fm.currency}
                         createOrder={createOrder}
                         captureOrder={captureOrder}
                         onSuccess={onBuySuccess}

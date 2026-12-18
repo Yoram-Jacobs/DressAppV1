@@ -424,7 +424,7 @@ async def claim_donation(
                 custom_id=tx.id,
             )
         except paypal_client.PayPalError as exc:
-            raise HTTPException(502, {"paypal_error": str(exc.body)}) from exc
+            raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
         tx.paypal = PayPalPointer(order_id=order["id"])
         order_info = {
             "order_id": order["id"],
@@ -493,7 +493,7 @@ async def capture_donation_shipping(
                 "updated_at": _now_iso(),
             }},
         )
-        raise HTTPException(502, {"paypal_error": str(exc.body)}) from exc
+        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
 
     capture = (
         (captured.get("purchase_units") or [{}])[0]

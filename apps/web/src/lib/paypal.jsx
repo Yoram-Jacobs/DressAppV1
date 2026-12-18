@@ -14,9 +14,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
-import { PayPalScriptProvider, PayPalButtons } from '@paypal/react-paypal-js';
+import {
+  DISPATCH_ACTION,
+  PayPalButtons,
+  PayPalScriptProvider,
+  usePayPalScriptReducer,
+} from '@paypal/react-paypal-js';
 import { Button } from '@/components/ui/button';
 import { Loader2, CreditCard } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -82,6 +88,98 @@ export function usePayPal() {
   return ctx?.config || null;
 }
 
+const NOISY_PAYPAL_SDK_ERROR_RE =
+  /detected popup close|expected an order id|window closed|cannot read propert/i;
+
+export function extractPayPalErrorMessage(err, fallback = 'PayPal payment failed.') {
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (detail && typeof detail === 'object') {
+    if (typeof detail.message === 'string' && detail.message.trim()) {
+      return detail.message;
+    }
+    if (typeof detail.paypal_error === 'string' && detail.paypal_error.trim()) {
+      return fallback;
+    }
+  }
+  if (
+    typeof err?.message === 'string' &&
+    err.message.trim() &&
+    !NOISY_PAYPAL_SDK_ERROR_RE.test(err.message)
+  ) {
+    return err.message;
+  }
+  return fallback;
+}
+
+function PayPalSmartButtonsSynced({
+  currency,
+  defaultCurrency,
+  disabled,
+  className,
+  testId,
+  handleCreate,
+  handleApprove,
+  handleSdkError,
+}) {
+  const [{ options, isPending, isRejected }, dispatch] = usePayPalScriptReducer();
+  const effectiveCurrency = (currency || defaultCurrency || 'USD').toUpperCase();
+
+  useEffect(() => {
+    const currentCurrency = (options?.currency || '').toUpperCase();
+    if (options?.clientId && currentCurrency !== effectiveCurrency) {
+      dispatch({
+        type: DISPATCH_ACTION.RESET_OPTIONS,
+        value: { ...options, currency: effectiveCurrency },
+      });
+    }
+  }, [dispatch, effectiveCurrency, options]);
+
+  if (isRejected) {
+    return (
+      <div
+        className={`rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-900 ${className}`}
+        data-testid={`${testId}-sdk-error`}
+      >
+        PayPal checkout failed to load. Please refresh and try again.
+      </div>
+    );
+  }
+
+  if (isPending || (options?.currency || '').toUpperCase() !== effectiveCurrency) {
+    return (
+      <div
+        className={`flex h-10 items-center justify-center rounded-full border border-border bg-secondary/50 ${className}`}
+        data-testid={`${testId}-loading`}
+      >
+        <Loader2 className="h-4 w-4 animate-spin text-text-brand" />
+      </div>
+    );
+  }
+
+  return (
+    <div className={className} data-testid={testId}>
+      <PayPalButtons
+        forceReRender={[effectiveCurrency, disabled]}
+        style={{
+          layout: 'horizontal',
+          color: 'gold',
+          shape: 'pill',
+          label: 'paypal',
+          tagline: false,
+          height: 40,
+        }}
+        disabled={disabled}
+        createOrder={handleCreate}
+        onApprove={handleApprove}
+        onError={handleSdkError}
+      />
+    </div>
+  );
+}
+
 /**
  * PayPalCheckoutButton
  *
@@ -93,6 +191,7 @@ export function usePayPal() {
  *      function that hits backend to capture the order.
  *  - onSuccess: (result) => void
  *  - onError?: (err) => void
+ *  - currency?: string — ISO currency code for this checkout (e.g. USD, ILS, EUR).
  *  - amountLabel?: string — fallback label for the mock button.
  *  - disabled?: boolean
  */
@@ -101,6 +200,7 @@ export function PayPalCheckoutButton({
   captureOrder,
   onSuccess,
   onError,
+  currency,
   amountLabel = 'Pay with PayPal',
   disabled = false,
   className = 'w-full',
@@ -108,24 +208,46 @@ export function PayPalCheckoutButton({
 }) {
   const config = usePayPal();
   const [busy, setBusy] = useState(false);
-  const [ctx, setCtx] = useState(null);
+  const ctxRef = useRef(null);
+  const createErrorHandledRef = useRef(false);
 
   const handleCreate = useCallback(async () => {
-    const res = await createOrder();
-    setCtx(res);
-    return res?.order_id;
-  }, [createOrder]);
+    createErrorHandledRef.current = false;
+    try {
+      const res = await createOrder();
+      if (!res?.order_id) {
+        throw new Error('Could not initialize PayPal order.');
+      }
+      ctxRef.current = res;
+      return res.order_id;
+    } catch (err) {
+      createErrorHandledRef.current = true;
+      onError?.(err);
+      throw err;
+    }
+  }, [createOrder, onError]);
 
   const handleApprove = useCallback(
     async (data) => {
       try {
-        const out = await captureOrder({ order_id: data.orderID, ctx });
+        const out = await captureOrder({ order_id: data.orderID, ctx: ctxRef.current });
         onSuccess?.(out);
       } catch (err) {
         onError?.(err);
       }
     },
-    [captureOrder, ctx, onSuccess, onError],
+    [captureOrder, onSuccess, onError],
+  );
+
+  const handleSdkError = useCallback(
+    (err) => {
+      if (createErrorHandledRef.current) {
+        createErrorHandledRef.current = false;
+        return;
+      }
+      onError?.(err);
+    },
+    [onError],
   );
 
   // MOCK MODE: no real PayPal SDK — just run create/capture sequentially.
@@ -172,21 +294,15 @@ export function PayPalCheckoutButton({
 
   // Real PayPal Smart Buttons
   return (
-    <div className={className} data-testid={testId}>
-      <PayPalButtons
-        style={{
-          layout: 'horizontal',
-          color: 'gold',
-          shape: 'pill',
-          label: 'paypal',
-          tagline: false,
-          height: 40,
-        }}
-        disabled={disabled}
-        createOrder={handleCreate}
-        onApprove={handleApprove}
-        onError={(err) => onError?.(err)}
-      />
-    </div>
+    <PayPalSmartButtonsSynced
+      currency={currency}
+      defaultCurrency={config.default_currency}
+      disabled={disabled}
+      className={className}
+      testId={testId}
+      handleCreate={handleCreate}
+      handleApprove={handleApprove}
+      handleSdkError={handleSdkError}
+    />
   );
 }

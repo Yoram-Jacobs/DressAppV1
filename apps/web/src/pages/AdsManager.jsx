@@ -33,7 +33,7 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { PayPalCheckoutButton } from '@/lib/paypal';
+import { PayPalCheckoutButton, extractPayPalErrorMessage } from '@/lib/paypal';
 import { Wallet } from 'lucide-react';
 import PrivacyBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
@@ -645,7 +645,12 @@ function TopupDialog({ open, onOpenChange, currency, onCurrencyChange, onTopped 
   };
 
   const onError = (err) => {
-    toast.error(err?.response?.data?.detail || t('ads.saveFailed'));
+    toast.error(
+      extractPayPalErrorMessage(
+        err,
+        t('ads.saveFailed', { defaultValue: 'Payment failed. Please try again.' }),
+      ),
+    );
   };
 
   const amountLabel =
@@ -711,6 +716,7 @@ function TopupDialog({ open, onOpenChange, currency, onCurrencyChange, onTopped 
           )}
           <div className="">
             <PayPalCheckoutButton
+              currency={currency}
               createOrder={createOrder}
               captureOrder={captureOrder}
               onSuccess={onSuccess}

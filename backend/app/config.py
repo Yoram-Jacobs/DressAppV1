@@ -113,6 +113,16 @@ _IS_DEV_OR_TEST = (
 )
 
 
+def _clean_env_secret(val: str | None) -> str | None:
+    """Strip whitespace and matching surrounding quotes from env secrets."""
+    if not val:
+        return None
+    cleaned = val.strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ('"', "'"):
+        cleaned = cleaned[1:-1].strip()
+    return cleaned or None
+
+
 class Settings:
     # --- infra ---
     APP_ENV: str = _current_app_env() or ("test" if _is_test_process() else "development")
@@ -338,7 +348,9 @@ class Settings:
 
     # --- PayPal (Phase 4P) ---
     # Toggle sandbox vs live via PAYPAL_ENV. Base URLs resolve accordingly.
-    PAYPAL_ENV: str = (os.environ.get("PAYPAL_ENV") or "sandbox").lower()
+    PAYPAL_ENV: str = (
+        (os.environ.get("PAYPAL_ENV") or "sandbox").strip().strip('"').strip("'").lower()
+    )
     PAYPAL_SANDBOX_CLIENT_ID: str | None = (
         os.environ.get("PAYPAL_SANDBOX_CLIENT_ID") or None
     )
@@ -578,7 +590,7 @@ class Settings:
             if self.PAYPAL_ENV == "live"
             else self.PAYPAL_SANDBOX_CLIENT_ID
         )
-        return val or os.environ.get("PAYPAL_CLIENT_ID") or None
+        return _clean_env_secret(val or os.environ.get("PAYPAL_CLIENT_ID"))
 
     @property
     def paypal_secret(self) -> str | None:
@@ -587,7 +599,9 @@ class Settings:
             if self.PAYPAL_ENV == "live"
             else self.PAYPAL_SANDBOX_SECRET
         )
-        return val or os.environ.get("PAYPAL_CLIENT_SECRET") or os.environ.get("PAYPAL_SECRET") or None
+        return _clean_env_secret(
+            val or os.environ.get("PAYPAL_CLIENT_SECRET") or os.environ.get("PAYPAL_SECRET")
+        )
 
     @property
     def paypal_webhook_id(self) -> str | None:
@@ -596,7 +610,7 @@ class Settings:
             if self.PAYPAL_ENV == "live"
             else self.PAYPAL_SANDBOX_WEBHOOK_ID
         )
-        return val or os.environ.get("PAYPAL_WEBHOOK_ID") or None
+        return _clean_env_secret(val or os.environ.get("PAYPAL_WEBHOOK_ID"))
 
     @property
     def paypal_api_base(self) -> str:
