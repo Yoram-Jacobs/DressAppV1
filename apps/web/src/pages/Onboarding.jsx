@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
@@ -188,6 +188,7 @@ export default function Onboarding() {
     city: null,
   });
   const [savingAuthenticated, setSavingAuthenticated] = useState(false);
+  const userCustomizedCapsuleRef = useRef(false);
 
   const step = draft.step || 1;
   const progressPct = PROGRESS_BY_STEP[step] || 20;
@@ -204,6 +205,7 @@ export default function Onboarding() {
       aesthetics: draft.aesthetics,
       conservativeness: draft.conservativeness,
       occupation: draft.occupation,
+      weather: weatherInfo,
     });
     const defaultMeas =
       newSex === 'male'
@@ -271,22 +273,39 @@ export default function Onboarding() {
     draft.sex,
   ]);
 
-  // Fetch local weather on Step 4 (soft fallback if guest or geolocation declined)
+  // Fetch live local weather on mount so capsule auto-selection & Step 4 preview reflect real conditions
   useEffect(() => {
-    if (step !== 4) return;
-    // Ensure draft is persisted in localStorage before the user clicks the Step 4 Google OAuth button
-    saveOnboardingDraft(draft, draft);
     let cancelled = false;
     const fetchWeather = async () => {
       try {
-        if (typeof api.getWeather === 'function') {
-          const w = await api.getWeather();
+        const getWeatherFn = api.getWeather || api.misc?.getWeather;
+        if (typeof getWeatherFn === 'function') {
+          const w = await getWeatherFn();
           const rawTemp = w?.temp_c ?? w?.temperature_c;
           if (!cancelled && typeof rawTemp === 'number') {
-            setWeatherInfo({
+            const nextWeather = {
               tempC: Math.round(rawTemp),
               condition: w.condition || 'Clear',
               city: w.city || null,
+            };
+            const persistedWeather = {
+              temp_c: nextWeather.tempC,
+              condition: nextWeather.condition,
+              city: nextWeather.city,
+            };
+            setWeatherInfo(nextWeather);
+            setDraft((prev) => {
+              const patch = { weather: persistedWeather };
+              if (!userCustomizedCapsuleRef.current && (prev.step || 1) < 3) {
+                patch.starter_item_ids = autoSelectStarterCapsule({
+                  sex: prev.sex,
+                  aesthetics: prev.aesthetics,
+                  conservativeness: prev.conservativeness,
+                  occupation: prev.occupation,
+                  weather: persistedWeather,
+                });
+              }
+              return saveOnboardingDraft(patch, prev);
             });
           }
         }
@@ -298,6 +317,12 @@ export default function Onboarding() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // Ensure draft is persisted in localStorage before the user clicks the Step 4 Google OAuth button
+  useEffect(() => {
+    if (step !== 4) return;
+    saveOnboardingDraft(draft, draft);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
@@ -326,8 +351,8 @@ export default function Onboarding() {
   );
 
   const assembledOutfit = useMemo(
-    () => assembleStarterOutfit(draft.starter_item_ids, weatherInfo.tempC, t),
-    [draft.starter_item_ids, weatherInfo.tempC, t]
+    () => assembleStarterOutfit(draft.starter_item_ids, weatherInfo, t),
+    [draft.starter_item_ids, weatherInfo, t]
   );
 
   const [showStep2Garments, setShowStep2Garments] = useState(true);
@@ -360,6 +385,7 @@ export default function Onboarding() {
       aesthetics: next,
       conservativeness: draft.conservativeness,
       occupation: draft.occupation,
+      weather: weatherInfo,
     });
     updateDraft({ aesthetics: next, starter_item_ids: nextAutoIds });
   };
@@ -372,6 +398,7 @@ export default function Onboarding() {
   };
 
   const toggleStarterItem = (itemId) => {
+    userCustomizedCapsuleRef.current = true;
     const curr = Array.isArray(draft.starter_item_ids) ? draft.starter_item_ids : [];
     const next = curr.includes(itemId)
       ? curr.filter((x) => x !== itemId)
@@ -385,6 +412,7 @@ export default function Onboarding() {
       aesthetics: draft.aesthetics,
       conservativeness: draft.conservativeness,
       occupation: draft.occupation,
+      weather: weatherInfo,
     });
     updateDraft({ starter_item_ids: autoIds });
     toast.success(
@@ -435,6 +463,7 @@ export default function Onboarding() {
         closetStore,
         currentUser: user,
         draft,
+        weather: weatherInfo,
         t,
       });
       if (updatedUser) {

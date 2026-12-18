@@ -720,3 +720,28 @@ def test_maybe_upgrade_bare_hebrew_proposal_description_with_comma():
     assert not upgraded["description"].startswith("מראה מותאם אישית, הכולל")
     assert "מראה מותאם אישית הכולל" not in upgraded["description"]
     fake_col.update_one.assert_awaited_once()
+
+
+def test_save_outfit_in_accepts_optional_weather_occasion_and_evaluation():
+    """SaveOutfitIn must accept optional weather, occasion, and aesthetic_evaluation and default them to None."""
+    from app.api.v1.outfits import GarmentItemIn, SaveOutfitIn
+
+    bare = SaveOutfitIn(
+        name="Minimal Look",
+        garments=[GarmentItemIn(closet_item_id="i1", role="top", title="White Shirt")],
+    )
+    assert bare.weather is None
+    assert bare.occasion is None
+    assert bare.aesthetic_evaluation is None
+
+    enriched = SaveOutfitIn(
+        name="My First AI Look",
+        prompt="onboarding_starter_capsule",
+        garments=[GarmentItemIn(closet_item_id="i1", role="top", title="White Shirt")],
+        weather={"temp_c": 14, "condition": "Clear", "city": "Tel Aviv"},
+        occasion="daily",
+        aesthetic_evaluation={"harmony_score": 94, "is_aesthetic_pass": True, "issues": []},
+    )
+    assert enriched.weather == {"temp_c": 14, "condition": "Clear", "city": "Tel Aviv"}
+    assert enriched.occasion == "daily"
+    assert enriched.aesthetic_evaluation["harmony_score"] == 94

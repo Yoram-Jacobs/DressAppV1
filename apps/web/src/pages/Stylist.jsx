@@ -947,6 +947,9 @@ export default function Stylist() {
         source_workflow: 'manual',
         prompt: 'onboarding_starter_capsule',
         garments: parsed.garments,
+        ...(parsed.weather ? { weather: parsed.weather } : {}),
+        occasion: parsed.occasion || 'daily',
+        ...(parsed.aesthetic_evaluation ? { aesthetic_evaluation: parsed.aesthetic_evaluation } : {}),
         usage: {
           date: todayStr,
           time: '08:00',

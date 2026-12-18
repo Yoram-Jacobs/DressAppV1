@@ -482,6 +482,160 @@ describe('onboardingDataset & onboardingStore', () => {
     const singleResult = analyzeFootwearCutout(singleMask, singleW, singleH);
     expect(singleResult.isPaired).toBe(false);
   });
+
+  test('autoSelectStarterCapsule and assembleStarterOutfit enforce winter seasonality and base-layer rules', () => {
+    const winterWeather = { temp_c: 14, condition: 'Clear', month: 12 };
+
+    // Women modest/traditional + minimalist in winter must avoid non-winter footwear & sleeveless dress and layer a base top
+    const autoWomenWinter = autoSelectStarterCapsule({
+      sex: 'female',
+      aesthetics: ['traditional', 'modest', 'minimalist'],
+      conservativeness: 'high',
+      weather: winterWeather,
+    });
+    expect(autoWomenWinter).toHaveLength(4);
+    expect(autoWomenWinter).not.toContain('w_loafers_black');
+    expect(autoWomenWinter).not.toContain('w_sandals_wedge_black');
+    expect(autoWomenWinter).not.toContain('w_dress_sheath_black');
+
+    const womenOutfit = assembleStarterOutfit(autoWomenWinter, winterWeather);
+    expect(womenOutfit.isSuitable).toBe(true);
+    expect(womenOutfit.issues).toEqual([]);
+    expect(womenOutfit.avatarOutfitItems.top).toBeDefined();
+
+    // Men in winter must include a true base top (never bare knit sweater without a shirt underneath)
+    const autoMenWinter = autoSelectStarterCapsule({
+      sex: 'male',
+      aesthetics: ['smart_casual', 'minimalist'],
+      weather: winterWeather,
+    });
+    expect(autoMenWinter).toHaveLength(4);
+    const menOutfit = assembleStarterOutfit(autoMenWinter, winterWeather);
+    expect(menOutfit.isSuitable).toBe(true);
+    expect(menOutfit.issues).toEqual([]);
+    expect(menOutfit.avatarOutfitItems.top).toBeDefined();
+  });
+
+  test('assembleStarterOutfit layers base top under traditional full-body garment and rejects bare knit mid-layer', () => {
+    const fullBodyLayered = assembleStarterOutfit(
+      ['w_abaya_black', 'w_top_white_longsleeve', 'w_heels_pumps_black', 'w_trousers_tailored_grey'],
+      { temp_c: 20, condition: 'Clear', month: 10 }
+    );
+    expect(fullBodyLayered.mode).toBe('full_body');
+    expect(fullBodyLayered.isSuitable).toBe(true);
+    expect(fullBodyLayered.avatarOutfitItems.dress.id).toBe('w_abaya_black');
+    expect(fullBodyLayered.avatarOutfitItems.top.id).toBe('w_top_white_longsleeve');
+    expect(fullBodyLayered.avatarOutfitItems.shoes.id).toBe('w_heels_pumps_black');
+
+    const knitValidation = validateStarterSelection([
+      'm_sweater_shawl_knit',
+      'm_jeans_dark_indigo',
+      'm_boots_chelsea_brown',
+      'm_chinos_beige',
+    ]);
+    expect(knitValidation.counts.baseTop).toBe(0);
+    expect(knitValidation.hasSeparatesPath).toBe(false);
+    expect(knitValidation.isComplete).toBe(false);
+
+    const knitWithBase = assembleStarterOutfit(
+      ['m_sweater_shawl_knit', 'm_tshirt_white_crew', 'm_jeans_dark_indigo', 'm_boots_chelsea_brown'],
+      { temp_c: 14, condition: 'Clear', month: 12 }
+    );
+    expect(knitWithBase.isSuitable).toBe(true);
+    expect(knitWithBase.avatarOutfitItems.top.id).toBe('m_tshirt_white_crew');
+    expect(knitWithBase.avatarOutfitItems.outerwear.id).toBe('m_sweater_shawl_knit');
+  });
+
+  test('assembleStarterOutfit avoids Oct 23 unsuitable sleeveless dress + summer/fall loafers when winter-valid separates exist', () => {
+    const winterWeather = { temp_c: 14, condition: 'Clear', month: 12 };
+    const chosen = assembleStarterOutfit(
+      [
+        'w_dress_sheath_black',
+        'w_blazer_suit_black',
+        'w_loafers_black',
+        'w_top_white_longsleeve',
+        'w_trousers_tailored_grey',
+        'w_heels_pumps_black',
+      ],
+      winterWeather
+    );
+    expect(chosen.mode).toBe('separates');
+    expect(chosen.isSuitable).toBe(true);
+    const chosenIds = chosen.outfitPieces.map((p) => p.id);
+    expect(chosenIds).toContain('w_top_white_longsleeve');
+    expect(chosenIds).toContain('w_trousers_tailored_grey');
+    expect(chosenIds).toContain('w_blazer_suit_black');
+    expect(chosenIds).toContain('w_heels_pumps_black');
+    expect(chosenIds).not.toContain('w_dress_sheath_black');
+    expect(chosenIds).not.toContain('w_loafers_black');
+  });
+
+  test('flushOnboardingDraftToBackend repairs failing starter outfit using live weather + backend evaluateOutfit', async () => {
+    const createCalls = [];
+    const evalCalls = [];
+    const mockApi = {
+      patchMe: async (patch) => ({ id: 'u-repair', ...patch }),
+      getWeather: async () => ({ temp_c: 14, condition: 'Clear', city: 'Tel Aviv' }),
+      createItem: async (payload) => {
+        createCalls.push(payload);
+        return { id: `seeded-${createCalls.length}`, ...payload };
+      },
+      evaluateOutfit: async ({ items, weather }) => {
+        evalCalls.push({
+          urls: items.map((i) => i.clean_image_url || i.image_url),
+          temp: weather?.temp_c,
+        });
+        const urls = items.map((i) => i.clean_image_url || i.image_url || '');
+        const hasBaseTop = urls.some((u) => /longsleeve|tshirt|shirt|blouse/i.test(u));
+        const hasBadWinterPiece = urls.some((u) =>
+          /w_dress_sheath_black|w_loafers_black|w_sandals_wedge_black/i.test(u)
+        );
+        const pass = hasBaseTop && !hasBadWinterPiece;
+        return {
+          harmony_score: pass ? 94 : 39,
+          is_aesthetic_pass: pass,
+          issues: pass ? [] : [{ code: 'missing_base_layer', severity: 'high' }],
+        };
+      },
+    };
+    const mockClosetStore = {
+      getSnapshot: () => ({ items: [] }),
+      upsert: jest.fn(),
+    };
+
+    const result = await flushOnboardingDraftToBackend({
+      api: mockApi,
+      closetStore: mockClosetStore,
+      currentUser: { id: 'u-repair' },
+      draft: {
+        step: 4,
+        sex: 'female',
+        aesthetics: ['business', 'minimalist'],
+        conservativeness: 'moderate',
+        measurements: { height_cm: 168, weight_kg: 60, waist_cm: 70, foot_length_cm: 24 },
+        predicted_sizes: { shoulders: 38, chest: 88, hip: 94 },
+        starter_item_ids: [
+          'w_dress_sheath_black',
+          'w_blazer_suit_black',
+          'w_loafers_black',
+          'w_sandals_wedge_black',
+        ],
+      },
+    });
+
+    expect(result.flushed).toBe(true);
+    expect(evalCalls.length).toBeGreaterThanOrEqual(2);
+    expect(evalCalls.every((c) => c.temp === 14)).toBe(true);
+    // Initial 4 items were seeded plus missing weather-safe staples needed to pass evaluateOutfit
+    expect(createCalls.length).toBeGreaterThan(4);
+
+    const saved = JSON.parse(sessionStorage.getItem(ONBOARDING_FIRST_OUTFIT_KEY));
+    expect(saved.weather).toEqual({ temp_c: 14, condition: 'Clear', city: 'Tel Aviv' });
+    expect(saved.aesthetic_evaluation?.is_aesthetic_pass).toBe(true);
+    expect(saved.aesthetic_evaluation?.harmony_score).toBe(94);
+    const savedUrls = saved.garments.map((g) => g.clean_image_url);
+    expect(savedUrls.some((u) => /longsleeve|tshirt|shirt|blouse/i.test(u))).toBe(true);
+  });
 });
 
 

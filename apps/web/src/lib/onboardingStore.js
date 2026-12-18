@@ -388,14 +388,281 @@ export function getStarterCapsuleForUser({
   return scored.map((entry) => entry.item);
 }
 
+const STARTER_MID_OUTER_RE =
+  /\b(sweater|sweatshirt|hoodie|cardigan|vest|waistcoat|knitwear|pullover|blazer|coat|jacket|trench|achkan|overshirt|shacket)\b/i;
+const STARTER_HEAVY_COAT_RE =
+  /\b(trench\s*coat|overcoat|parka|puffer|wool\s*coat|heavy\s*coat|winter\s*coat|down\s*coat|down\s*jacket|peacoat|duffle\s*coat|anorak|shearling)\b/i;
+const STARTER_SWEATER_KNIT_RE =
+  /\b(sweater|cardigan|hoodie|pullover|sweatshirt|fleece|knitwear|knit|jumper|turtleneck)\b/i;
+const STARTER_OPEN_FOOTWEAR_RE =
+  /\b(sandal|sandals|slide|slides|flip[-\s]?flop|flip[-\s]?flops|mule|mules)\b/i;
+const STARTER_SLEEVELESS_RE =
+  /\b(sleeveless|tank\s*top|camisole|halter|strapless)\b/i;
+const STARTER_TRADITIONAL_FULLBODY_RE =
+  /\b(abaya|galabiya|jalabiya|kaftan|caftan|thobe|thawb|kurta|kimono|saree|sari)\b/i;
+const STARTER_THERMAL_INSULATING_RE =
+  /\b(wool|cashmere|fleece|thermal|merino|shearling|quilted)\b/i;
+const STARTER_RAIN_RE = /\b(rain|rainy|drizzle|shower|storm|thunderstorm|wet)\b/i;
+const STARTER_WIND_COOL_RE = /\b(wind|windy|breeze|breezy|overcast|shade|fog|mist)\b/i;
+const STARTER_SUNNY_RE = /\b(clear|sunny|sun|sunshine|bright)\b/i;
+
+function getCanonicalTemplate(item) {
+  if (!item || typeof item !== 'object') return {};
+  return findStarterTemplateForItem(item) || item;
+}
+
+function getCanonicalItemText(item) {
+  const tmpl = getCanonicalTemplate(item);
+  return [
+    tmpl.id,
+    tmpl.name,
+    tmpl.title,
+    tmpl.caption,
+    tmpl.category,
+    tmpl.sub_category,
+    tmpl.item_type,
+    tmpl.material,
+    tmpl.dress_code,
+    ...(Array.isArray(tmpl.tags) ? tmpl.tags : []),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
+export function isStarterOuterOrMidLayer(item) {
+  const tmpl = getCanonicalTemplate(item);
+  const cat = String(tmpl.category || '').trim().toLowerCase();
+  if (cat === 'outerwear' || cat === 'mid layer' || cat === 'mid_layer' || cat === 'outer layer') {
+    return true;
+  }
+  if (cat !== 'top') return false;
+  const subText = [tmpl.sub_category, tmpl.item_type, tmpl.name, tmpl.title]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return STARTER_MID_OUTER_RE.test(subText);
+}
+
+export function isStarterTrueBaseTop(item) {
+  const tmpl = getCanonicalTemplate(item);
+  const cat = String(tmpl.category || '').trim().toLowerCase();
+  if (cat !== 'top' && cat !== 'base layer' && cat !== 'base_layer') return false;
+  return !isStarterOuterOrMidLayer(tmpl);
+}
+
+function isStarterHeavyCoat(item) {
+  return STARTER_HEAVY_COAT_RE.test(getCanonicalItemText(item));
+}
+
+function isStarterSweaterOrKnit(item) {
+  const tmpl = getCanonicalTemplate(item);
+  const text = [tmpl.sub_category, tmpl.item_type, tmpl.name, tmpl.title]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return STARTER_SWEATER_KNIT_RE.test(text);
+}
+
+function isStarterOpenSummerFootwear(item) {
+  return STARTER_OPEN_FOOTWEAR_RE.test(getCanonicalItemText(item));
+}
+
+function isStarterSleeveless(item) {
+  return STARTER_SLEEVELESS_RE.test(getCanonicalItemText(item));
+}
+
+function isStarterTraditionalFullBody(item) {
+  return STARTER_TRADITIONAL_FULLBODY_RE.test(getCanonicalItemText(item));
+}
+
+function isStarterThermallySelfInsulatingFullBody(item) {
+  const tmpl = getCanonicalTemplate(item);
+  const matText = [tmpl.material, tmpl.name, tmpl.title].filter(Boolean).join(' ').toLowerCase();
+  return STARTER_THERMAL_INSULATING_RE.test(matText);
+}
+
+function isStarterWarmTop(item) {
+  const tmpl = getCanonicalTemplate(item);
+  if (isStarterOuterOrMidLayer(tmpl)) return true;
+  const text = getCanonicalItemText(tmpl);
+  return /\b(long[-\s]?sleeve|turtleneck|flannel|thermal|kurta|tunic)\b/i.test(text);
+}
+
+function starterFullBodyRequiresBaseLayer(item, weatherCtx) {
+  if (isStarterThermallySelfInsulatingFullBody(item)) return false;
+  if (isStarterTraditionalFullBody(item)) return true;
+  return Boolean(
+    weatherCtx &&
+      (weatherCtx.band === 'cold_full' ||
+        weatherCtx.band === 'cool_layered' ||
+        weatherCtx.isWinterCtx ||
+        weatherCtx.isRain)
+  );
+}
+
+function getAcclimatizationForMonth(monthNum) {
+  const m = Number(monthNum);
+  if (m === 12 || m === 1 || m === 2) return 'winter';
+  if (m >= 3 && m <= 5) return 'spring';
+  if (m >= 6 && m <= 8) return 'summer';
+  if (m >= 9 && m <= 11) return 'autumn';
+  return 'spring';
+}
+
+export function normalizeOnboardingWeather(weatherInput = 20, options = {}) {
+  if (weatherInput && typeof weatherInput === 'object' && weatherInput.__normalized) {
+    return weatherInput;
+  }
+  const isBareNumber = typeof weatherInput === 'number' && Number.isFinite(weatherInput);
+  if (isBareNumber || weatherInput === null || weatherInput === undefined) {
+    const rawTempC = isBareNumber ? weatherInput : 20;
+    const band =
+      rawTempC > 22
+        ? 'warm_shorts'
+        : rawTempC >= 18
+          ? 'crossover'
+          : rawTempC >= 14
+            ? 'cool_layered'
+            : 'cold_full';
+    const targetSeason =
+      rawTempC <= 14 ? 'winter' : rawTempC >= 23 ? 'summer' : rawTempC <= 19 ? 'fall' : 'spring';
+    const heavyCoatAllowed = rawTempC <= 14;
+    const needsLayering = rawTempC <= 19;
+    return {
+      __normalized: true,
+      temp_c: rawTempC,
+      tempC: rawTempC,
+      effectiveTempC: rawTempC,
+      condition: 'Clear',
+      city: null,
+      isRain: false,
+      band,
+      targetSeason,
+      heavyCoatAllowed,
+      needsLayering,
+      isWinterCtx: targetSeason === 'winter' || band === 'cold_full',
+      isHotCtx: band === 'warm_shorts',
+    };
+  }
+
+  const w = typeof weatherInput === 'object' ? weatherInput : {};
+  const candidateTemp = w.temp_c ?? w.tempC ?? w.temperature_c ?? w.temperature;
+  const rawTempC = Number.isFinite(Number(candidateTemp)) ? Number(candidateTemp) : 20;
+  const condition = String(w.condition || w.weather_condition || 'Clear').trim() || 'Clear';
+  const city = w.city || w.location || null;
+  const monthCandidate = w.month ?? options.month;
+  const month =
+    Number.isFinite(Number(monthCandidate)) && Number(monthCandidate) >= 1 && Number(monthCandidate) <= 12
+      ? Number(monthCandidate)
+      : new Date().getMonth() + 1;
+
+  const condLower = condition.toLowerCase();
+  const isRain = STARTER_RAIN_RE.test(condLower) || Boolean(w.is_rain || w.rain);
+  const hasWindOrCloud = isRain || STARTER_WIND_COOL_RE.test(condLower);
+  const sunWindShift = hasWindOrCloud
+    ? -3
+    : STARTER_SUNNY_RE.test(condLower) && rawTempC <= 22
+      ? 3
+      : 0;
+  const acclimatization = getAcclimatizationForMonth(month);
+  const seasonShift = acclimatization === 'spring' ? 1.5 : acclimatization === 'autumn' ? -1.5 : 0;
+  const effectiveTempC = Math.round((rawTempC + sunWindShift + seasonShift) * 10) / 10;
+
+  let band;
+  let targetSeason;
+  let heavyCoatAllowed;
+  let needsLayering;
+
+  if (effectiveTempC > 22.0) {
+    band = 'warm_shorts';
+    targetSeason = 'summer';
+    heavyCoatAllowed = false;
+    needsLayering = isRain;
+  } else if (effectiveTempC >= 18.0) {
+    band = 'crossover';
+    targetSeason =
+      acclimatization === 'winter' && rawTempC <= 20
+        ? 'winter'
+        : acclimatization === 'autumn'
+          ? 'fall'
+          : 'spring';
+    heavyCoatAllowed = false;
+    needsLayering = isRain;
+  } else if (effectiveTempC >= 14.0) {
+    band = 'cool_layered';
+    targetSeason =
+      acclimatization === 'winter' ? 'winter' : acclimatization === 'autumn' ? 'fall' : 'spring';
+    heavyCoatAllowed = false;
+    needsLayering = true;
+  } else {
+    band = 'cold_full';
+    targetSeason = 'winter';
+    heavyCoatAllowed = true;
+    needsLayering = true;
+  }
+
+  return {
+    __normalized: true,
+    temp_c: rawTempC,
+    tempC: rawTempC,
+    effectiveTempC,
+    condition,
+    city,
+    isRain,
+    band,
+    targetSeason,
+    heavyCoatAllowed,
+    needsLayering,
+    isWinterCtx: targetSeason === 'winter' || band === 'cold_full',
+    isHotCtx: band === 'warm_shorts',
+  };
+}
+
+export function isStarterItemSeasonallyAllowed(item, weatherCtx) {
+  if (!item || !weatherCtx) return true;
+  const tmpl = getCanonicalTemplate(item);
+
+  if (
+    isStarterOpenSummerFootwear(tmpl) &&
+    (weatherCtx.isWinterCtx || weatherCtx.isRain || weatherCtx.effectiveTempC < 18)
+  ) {
+    return false;
+  }
+  if (weatherCtx.isHotCtx && (isStarterHeavyCoat(tmpl) || isStarterSweaterOrKnit(tmpl))) {
+    return false;
+  }
+  if (!weatherCtx.heavyCoatAllowed && isStarterHeavyCoat(tmpl)) {
+    return false;
+  }
+  if (weatherCtx.isWinterCtx && isStarterSleeveless(tmpl)) {
+    return false;
+  }
+
+  const seasons = Array.isArray(tmpl.season)
+    ? tmpl.season.map((s) => String(s || '').toLowerCase().trim()).filter(Boolean)
+    : [];
+  const normSeasons = new Set(seasons.map((s) => (s === 'autumn' ? 'fall' : s)));
+  if (
+    normSeasons.size > 0 &&
+    !normSeasons.has('all') &&
+    ['spring', 'summer', 'fall', 'winter'].includes(weatherCtx.targetSeason)
+  ) {
+    if (!normSeasons.has(weatherCtx.targetSeason)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Dual-Path Outfit Completeness Validator:
  * A user's Starter Capsule selection is valid when they pick >= 4 items
  * that form at least one complete head-to-toe outfit via EITHER:
  *   - Path A (Full-Body / One-Piece / Cultural): >= 1 Full Body + >= 1 Footwear (4+ items total)
- *   - Path B (Separates / Suit): >= 1 Top + >= 1 Bottom (Trousers or Skirt) + >= 1 Footwear (4+ items total)
+ *   - Path B (Separates / Suit): >= 1 True Base Top + >= 1 Bottom (Trousers or Skirt) + >= 1 Footwear (4+ items total)
  */
-export function validateStarterSelection(selectedIds = []) {
+export function validateStarterSelection(selectedIds = [], weatherInput = null) {
   const uniqueIds = Array.from(new Set(selectedIds || []));
   const items = uniqueIds
     .map((id) => ONBOARDING_DATASET_BY_ID[id])
@@ -404,6 +671,7 @@ export function validateStarterSelection(selectedIds = []) {
   const counts = {
     fullBody: 0,
     top: 0,
+    baseTop: 0,
     bottom: 0,
     outerwear: 0,
     footwear: 0,
@@ -412,14 +680,17 @@ export function validateStarterSelection(selectedIds = []) {
   items.forEach((item) => {
     const cat = String(item.category || '').toLowerCase();
     if (cat === 'full body' || cat === 'dress') counts.fullBody += 1;
-    else if (cat === 'top') counts.top += 1;
-    else if (cat === 'bottom') counts.bottom += 1;
+    else if (cat === 'top') {
+      counts.top += 1;
+      if (isStarterTrueBaseTop(item)) counts.baseTop += 1;
+      else counts.outerwear += 1;
+    } else if (cat === 'bottom') counts.bottom += 1;
     else if (cat === 'outerwear') counts.outerwear += 1;
     else if (cat === 'footwear') counts.footwear += 1;
   });
 
   const hasFullBodyPath = counts.fullBody >= 1 && counts.footwear >= 1;
-  const hasSeparatesPath = counts.top >= 1 && counts.bottom >= 1 && counts.footwear >= 1;
+  const hasSeparatesPath = counts.baseTop >= 1 && counts.bottom >= 1 && counts.footwear >= 1;
   const hasMinCount = items.length >= 4;
   const isComplete = hasMinCount && (hasFullBodyPath || hasSeparatesPath);
 
@@ -428,13 +699,24 @@ export function validateStarterSelection(selectedIds = []) {
     if (counts.fullBody >= 1) {
       if (counts.footwear === 0) missingHints.push('footwear');
     } else {
-      if (counts.top === 0 && counts.fullBody === 0) missingHints.push('top_or_fullbody');
+      if (counts.baseTop === 0 && counts.fullBody === 0) missingHints.push('top_or_fullbody');
       if (counts.bottom === 0 && counts.fullBody === 0) missingHints.push('bottom');
       if (counts.footwear === 0) missingHints.push('footwear');
     }
   }
   if (items.length < 4) {
     missingHints.push(`min_items_${4 - items.length}`);
+  }
+
+  const suitabilityWarnings = [];
+  if (weatherInput !== null && weatherInput !== undefined) {
+    const preview = assembleStarterOutfit(uniqueIds, weatherInput);
+    (preview.issues || []).forEach((iss) => {
+      const code = iss === 'missing_base_layer' ? 'missing_base_layer' : 'seasonal_mismatch';
+      if (!suitabilityWarnings.includes(code)) {
+        suitabilityWarnings.push(code);
+      }
+    });
   }
 
   return {
@@ -444,33 +726,45 @@ export function validateStarterSelection(selectedIds = []) {
     hasSeparatesPath,
     counts,
     missingHints,
+    suitabilityWarnings,
     items,
   };
 }
 
 /**
- * Automatically selects 4 harmonious items for the user's style DNA that
- * satisfy the Dual-Path Outfit Completeness rules.
+ * Automatically selects 4 harmonious items for the user's style DNA and live weather
+ * that satisfy the Dual-Path Outfit Completeness, base-layer, and seasonal rules.
  */
 export function autoSelectStarterCapsule({
   sex = 'female',
   aesthetics = [],
   conservativeness = 'moderate',
   occupation = '',
+  weather = 20,
 } = {}) {
   const ranked = getStarterCapsuleForUser({ sex, aesthetics, conservativeness, occupation });
+  const weatherCtx = normalizeOnboardingWeather(weather);
   const aestheticSet = new Set((aesthetics || []).map((a) => String(a).toLowerCase()));
 
-  const fullBodies = ranked.filter((i) => i.category === 'Full Body');
-  const tops = ranked.filter((i) => i.category === 'Top');
-  const bottoms = ranked.filter((i) => i.category === 'Bottom');
-  const outerwears = ranked.filter((i) => i.category === 'Outerwear');
-  const footwears = ranked.filter((i) => i.category === 'Footwear');
+  const preferAllowed = (bucket) => {
+    const allowed = bucket.filter((i) => isStarterItemSeasonallyAllowed(i, weatherCtx));
+    return allowed.length > 0 ? allowed : bucket;
+  };
+
+  const fullBodiesAll = ranked.filter((i) => i.category === 'Full Body');
+  const allowedFullBodies = fullBodiesAll.filter((i) => isStarterItemSeasonallyAllowed(i, weatherCtx));
+  const baseTops = preferAllowed(ranked.filter((i) => isStarterTrueBaseTop(i)));
+  const bottoms = preferAllowed(ranked.filter((i) => i.category === 'Bottom'));
+  const outerwears = preferAllowed(
+    ranked.filter((i) => i.category === 'Outerwear' || isStarterOuterOrMidLayer(i))
+  );
+  const footwears = preferAllowed(ranked.filter((i) => i.category === 'Footwear'));
 
   const prefersFullBodyFirst =
-    aestheticSet.has('traditional') ||
-    aestheticSet.has('modest') ||
-    aestheticSet.has('dresses_skirts');
+    (aestheticSet.has('traditional') ||
+      aestheticSet.has('modest') ||
+      aestheticSet.has('dresses_skirts')) &&
+    allowedFullBodies.length > 0;
 
   const selected = [];
   const pushUnique = (item) => {
@@ -479,19 +773,34 @@ export function autoSelectStarterCapsule({
     }
   };
 
-  if (prefersFullBodyFirst && fullBodies.length > 0) {
-    pushUnique(fullBodies[0]);
+  if (prefersFullBodyFirst) {
+    pushUnique(allowedFullBodies[0]);
     pushUnique(footwears[0]);
-    pushUnique(tops[0]);
-    pushUnique(bottoms[0]);
+    // Include a true base top so traditional garments & cool/winter dresses always have a base layer
+    pushUnique(baseTops[0]);
+    if (weatherCtx.needsLayering && outerwears[0]) {
+      pushUnique(outerwears[0]);
+    } else {
+      pushUnique(bottoms[0]);
+    }
   } else {
-    pushUnique(tops[0]);
+    pushUnique(baseTops[0]);
     pushUnique(bottoms[0]);
     pushUnique(footwears[0]);
-    pushUnique(outerwears[0] || fullBodies[0]);
+    if (weatherCtx.needsLayering && outerwears[0]) {
+      pushUnique(outerwears[0]);
+    } else if (weatherCtx.isHotCtx) {
+      pushUnique(baseTops[1] || bottoms[1] || allowedFullBodies[0] || outerwears[0]);
+    } else {
+      pushUnique(outerwears[0] || allowedFullBodies[0] || baseTops[1]);
+    }
   }
 
-  for (const item of ranked) {
+  const rankedAllowedFirst = [
+    ...ranked.filter((i) => isStarterItemSeasonallyAllowed(i, weatherCtx)),
+    ...ranked,
+  ];
+  for (const item of rankedAllowedFirst) {
     if (selected.length >= 4) break;
     pushUnique(item);
   }
@@ -499,28 +808,8 @@ export function autoSelectStarterCapsule({
   return selected;
 }
 
-/**
- * Assembles a complete head-to-toe outfit from the user's selected starter items,
- * returning both `avatarOutfitItems` (keyed by slot for `<AvatarViewer />`) and
- * `outfitPieces` (ordered list of full garment objects for UI cards & `/stylist`).
- */
-export function assembleStarterOutfit(selectedIds = [], weatherTempC = 20, tFn = null) {
-  const items = (selectedIds || [])
-    .map((id) => ONBOARDING_DATASET_BY_ID[id])
-    .filter(Boolean)
-    .map((tmpl) => localizeStarterItem(tmpl, tFn));
-
-  const fullBodies = items.filter((i) => i.category === 'Full Body');
-  const tops = items.filter((i) => i.category === 'Top');
-  const bottoms = items.filter((i) => i.category === 'Bottom');
-  const outerwears = items.filter((i) => i.category === 'Outerwear');
-  const footwears = items.filter((i) => i.category === 'Footwear');
-
-  const isCoolWeather = typeof weatherTempC === 'number' && weatherTempC <= 19;
-  const avatarOutfitItems = {};
-  const outfitPieces = [];
-
-  const toAvatarEntry = (item, role) => ({
+function toStarterAvatarEntry(item, role) {
+  return {
     id: item.id,
     closet_item_id: item.id,
     role,
@@ -537,44 +826,248 @@ export function assembleStarterOutfit(selectedIds = [], weatherTempC = 20, tFn =
     original_image_url: item.image_url,
     avatar_overlay_url: item.avatar_overlay_url || null,
     avatar_fit: item.avatar_fit || null,
+  };
+}
+
+function evaluateStarterCandidate(pieces, tmplById, weatherCtx, firstMainCategory) {
+  let score = 100;
+  const issues = [];
+  const dress = pieces.dress ? tmplById[pieces.dress.id] : null;
+  const top = pieces.top ? tmplById[pieces.top.id] : null;
+  const bottom = pieces.bottom ? tmplById[pieces.bottom.id] : null;
+  const outerwear = pieces.outerwear ? tmplById[pieces.outerwear.id] : null;
+  const shoes = pieces.shoes ? tmplById[pieces.shoes.id] : null;
+
+  const presentTmpls = [dress, top, bottom, outerwear, shoes].filter(Boolean);
+  presentTmpls.forEach((tmpl) => {
+    if (!isStarterItemSeasonallyAllowed(tmpl, weatherCtx)) {
+      if (!weatherCtx.heavyCoatAllowed && isStarterHeavyCoat(tmpl)) {
+        score -= 25;
+        issues.push('heavy_coat_too_warm');
+      } else {
+        score -= 25;
+        issues.push('seasonal_mismatch');
+      }
+    }
   });
 
-  const firstMainItem = items.find((i) =>
-    ['Full Body', 'Top', 'Bottom'].includes(i.category)
-  );
-  const useFullBody =
-    fullBodies.length > 0 &&
-    (tops.length === 0 || bottoms.length === 0 || firstMainItem?.category === 'Full Body');
-
-  if (useFullBody) {
-    const dressItem = fullBodies[0];
-    avatarOutfitItems.dress = toAvatarEntry(dressItem, 'dress');
-    outfitPieces.push(dressItem);
-  } else {
-    if (tops[0]) {
-      avatarOutfitItems.top = toAvatarEntry(tops[0], 'top');
-      outfitPieces.push(tops[0]);
-    }
-    if (bottoms[0]) {
-      avatarOutfitItems.bottom = toAvatarEntry(bottoms[0], 'bottom');
-      outfitPieces.push(bottoms[0]);
-    }
+  const hasBaseTop = Boolean(top && isStarterTrueBaseTop(top));
+  if ((outerwear || (top && isStarterOuterOrMidLayer(top))) && !hasBaseTop && !dress) {
+    score -= 25;
+    issues.push('missing_base_layer');
+  }
+  if (dress && starterFullBodyRequiresBaseLayer(dress, weatherCtx) && !hasBaseTop) {
+    score -= 22;
+    issues.push('missing_base_layer');
   }
 
-  if (outerwears[0] && (isCoolWeather || !useFullBody || outerwears[0].dress_code === 'business')) {
-    avatarOutfitItems.outerwear = toAvatarEntry(outerwears[0], 'outerwear');
-    outfitPieces.push(outerwears[0]);
+  const hasWarmTopOrFullBody =
+    (top && isStarterWarmTop(top)) || (dress && isStarterThermallySelfInsulatingFullBody(dress));
+  if (weatherCtx.needsLayering && !outerwear && !hasWarmTopOrFullBody) {
+    score -= 22;
+    issues.push('missing_thermal_layer');
   }
 
-  if (footwears[0]) {
-    avatarOutfitItems.shoes = toAvatarEntry(footwears[0], 'shoes');
-    outfitPieces.push(footwears[0]);
+  // Deterministic tie-breakers (< 5 points total so they never override a rule violation)
+  if (firstMainCategory === 'Full Body' && dress) {
+    score += 3;
+  } else if (firstMainCategory !== 'Full Body' && top && bottom) {
+    score += 1;
+  }
+  if (outerwear && !dress && !isStarterHeavyCoat(outerwear)) {
+    score += 2;
+  }
+
+  if (dress && shoes) {
+    const dressFormal = ['formal', 'business'].includes(String(dress.dress_code || '').toLowerCase());
+    const shoeCasual = String(shoes.dress_code || '').toLowerCase() === 'casual';
+    if (dressFormal && shoeCasual) {
+      score -= 8;
+    }
   }
 
   return {
-    avatarOutfitItems,
-    outfitPieces,
-    mode: useFullBody ? 'full_body' : 'separates',
+    score,
+    issues: Array.from(new Set(issues)),
+  };
+}
+
+/**
+ * Generates and ranks candidate complete outfits from `selectedIds` under `weatherInput`
+ * using the same seasonal, thermal, and base-layer rules as the backend evaluator.
+ */
+export function getStarterOutfitCandidates(selectedIds = [], weatherInput = 20, tFn = null) {
+  const weatherCtx = normalizeOnboardingWeather(weatherInput);
+  const rawTemplates = [];
+  const localizedItems = [];
+  const orderIndex = {};
+  const tmplById = {};
+
+  (selectedIds || []).forEach((id, idx) => {
+    const tmpl = ONBOARDING_DATASET_BY_ID[id];
+    if (!tmpl || tmplById[id]) return;
+    tmplById[id] = tmpl;
+    orderIndex[id] = idx;
+    rawTemplates.push(tmpl);
+    localizedItems.push(localizeStarterItem(tmpl, tFn));
+  });
+
+  const fullBodies = localizedItems.filter((i) => tmplById[i.id]?.category === 'Full Body');
+  const baseTops = localizedItems.filter((i) => isStarterTrueBaseTop(tmplById[i.id]));
+  const midLayerTops = localizedItems.filter(
+    (i) => tmplById[i.id]?.category === 'Top' && isStarterOuterOrMidLayer(tmplById[i.id])
+  );
+  const bottoms = localizedItems.filter((i) => tmplById[i.id]?.category === 'Bottom');
+  const outerwears = [
+    ...localizedItems.filter((i) => tmplById[i.id]?.category === 'Outerwear'),
+    ...midLayerTops,
+  ];
+  const footwears = localizedItems.filter((i) => tmplById[i.id]?.category === 'Footwear');
+
+  const firstMainItem = rawTemplates.find((i) =>
+    ['Full Body', 'Top', 'Bottom'].includes(i.category)
+  );
+  const firstMainCategory = firstMainItem?.category || null;
+
+  const candidates = [];
+  const pushCandidate = (pieces, mode) => {
+    const avatarOutfitItems = {};
+    const outfitPieces = [];
+    if (pieces.dress) {
+      avatarOutfitItems.dress = toStarterAvatarEntry(pieces.dress, 'dress');
+      outfitPieces.push(pieces.dress);
+    }
+    if (pieces.top) {
+      avatarOutfitItems.top = toStarterAvatarEntry(pieces.top, 'top');
+      outfitPieces.push(pieces.top);
+    }
+    if (pieces.bottom) {
+      avatarOutfitItems.bottom = toStarterAvatarEntry(pieces.bottom, 'bottom');
+      outfitPieces.push(pieces.bottom);
+    }
+    if (pieces.outerwear) {
+      avatarOutfitItems.outerwear = toStarterAvatarEntry(pieces.outerwear, 'outerwear');
+      outfitPieces.push(pieces.outerwear);
+    }
+    if (pieces.shoes) {
+      avatarOutfitItems.shoes = toStarterAvatarEntry(pieces.shoes, 'shoes');
+      outfitPieces.push(pieces.shoes);
+    }
+
+    const { score, issues } = evaluateStarterCandidate(
+      pieces,
+      tmplById,
+      weatherCtx,
+      firstMainCategory
+    );
+    const rankSum = outfitPieces.reduce((sum, p) => sum + (orderIndex[p.id] ?? 0), 0);
+
+    candidates.push({
+      avatarOutfitItems,
+      outfitPieces,
+      mode,
+      score,
+      rankSum,
+      isSuitable: issues.length === 0,
+      issues,
+      weather: {
+        temp_c: weatherCtx.tempC,
+        condition: weatherCtx.condition,
+        city: weatherCtx.city,
+      },
+    });
+  };
+
+  const outerOptions = [null, ...outerwears.slice(0, 4)];
+  const shoeOptions = footwears.length > 0 ? footwears.slice(0, 3) : [null];
+
+  // Path A: Separates (baseTop + bottom + optional outerwear + footwear)
+  if (baseTops.length > 0 && bottoms.length > 0) {
+    baseTops.slice(0, 3).forEach((top) => {
+      bottoms.slice(0, 3).forEach((bottom) => {
+        outerOptions.forEach((outer) => {
+          if (outer && outer.id === top.id) return;
+          shoeOptions.forEach((shoes) => {
+            pushCandidate({ top, bottom, outerwear: outer, shoes }, 'separates');
+          });
+        });
+      });
+    });
+  } else if (midLayerTops.length > 0 && bottoms.length > 0) {
+    // User only selected a mid-layer knit/sweater without a base top
+    bottoms.slice(0, 2).forEach((bottom) => {
+      shoeOptions.forEach((shoes) => {
+        pushCandidate({ top: midLayerTops[0], bottom, outerwear: null, shoes }, 'separates');
+      });
+    });
+  }
+
+  // Path B: Full-Body (dress/abaya/kaftan/suit + optional layered baseTop + optional outerwear + footwear)
+  if (fullBodies.length > 0) {
+    fullBodies.slice(0, 3).forEach((dress) => {
+      const dressTmpl = tmplById[dress.id];
+      const needsBase = starterFullBodyRequiresBaseLayer(dressTmpl, weatherCtx);
+      const baseOptions =
+        needsBase && baseTops.length > 0 ? [baseTops[0], null] : [null];
+      baseOptions.forEach((baseTop) => {
+        outerOptions.forEach((outer) => {
+          shoeOptions.forEach((shoes) => {
+            pushCandidate(
+              { dress, top: baseTop, outerwear: outer, shoes },
+              'full_body'
+            );
+          });
+        });
+      });
+    });
+  }
+
+  // Fallback if selection is incomplete (e.g., partial draft preview)
+  if (candidates.length === 0 && localizedItems.length > 0) {
+    pushCandidate(
+      {
+        top: baseTops[0] || midLayerTops[0] || null,
+        bottom: bottoms[0] || null,
+        outerwear: outerwears[0] || null,
+        shoes: footwears[0] || null,
+      },
+      'separates'
+    );
+  }
+
+  candidates.sort((a, b) => b.score - a.score || a.rankSum - b.rankSum);
+  return candidates;
+}
+
+/**
+ * Assembles the highest-scoring weather- and rule-compliant head-to-toe outfit
+ * from the user's selected starter items.
+ */
+export function assembleStarterOutfit(selectedIds = [], weatherInput = 20, tFn = null) {
+  const weatherCtx = normalizeOnboardingWeather(weatherInput);
+  const candidates = getStarterOutfitCandidates(selectedIds, weatherCtx, tFn);
+  if (candidates.length > 0) {
+    const best = candidates[0];
+    return {
+      avatarOutfitItems: best.avatarOutfitItems,
+      outfitPieces: best.outfitPieces,
+      mode: best.mode,
+      weather: best.weather,
+      isSuitable: best.isSuitable,
+      issues: best.issues,
+    };
+  }
+  return {
+    avatarOutfitItems: {},
+    outfitPieces: [],
+    mode: 'separates',
+    weather: {
+      temp_c: weatherCtx.tempC,
+      condition: weatherCtx.condition,
+      city: weatherCtx.city,
+    },
+    isSuitable: false,
+    issues: ['incomplete_selection'],
   };
 }
 
@@ -589,6 +1082,7 @@ export async function flushOnboardingDraftToBackend({
   closetStore,
   currentUser,
   draft: explicitDraft,
+  weather: explicitWeather,
   t: explicitT,
 } = {}) {
   const draft = explicitDraft || getOnboardingDraft();
@@ -726,100 +1220,243 @@ export async function flushOnboardingDraftToBackend({
     }
   }
 
-  // 2. Seed selected Starter Capsule items (idempotent: skip items already in closet)
+  // 2. Resolve live weather context so seeded outfits match real conditions
+  const extractWeatherObj = (raw) => {
+    if (!raw || typeof raw !== 'object') return null;
+    const candidateTemp = raw.temp_c ?? raw.tempC ?? raw.temperature_c ?? raw.temperature;
+    if (!Number.isFinite(Number(candidateTemp))) return null;
+    return {
+      temp_c: Math.round(Number(candidateTemp)),
+      condition: raw.condition || raw.weather_condition || 'Clear',
+      city: raw.city || raw.location || null,
+    };
+  };
+
+  let resolvedWeather = extractWeatherObj(explicitWeather) || extractWeatherObj(draft.weather);
+  const getWeatherFn = api.getWeather || api.misc?.getWeather;
+  if (!resolvedWeather && typeof getWeatherFn === 'function') {
+    try {
+      const liveW = await getWeatherFn();
+      resolvedWeather = extractWeatherObj(liveW);
+    } catch {
+      // non-fatal fallback below
+    }
+  }
+  if (!resolvedWeather) {
+    resolvedWeather = { temp_c: 20, condition: 'Clear', city: null };
+  }
+
+  // 3. Seed selected Starter Capsule items (idempotent: skip items already in closet)
   const selectedIds = Array.from(new Set(draft.starter_item_ids || []));
   const existingClosetItems =
     (typeof closetStore?.getSnapshot === 'function' && closetStore.getSnapshot()?.items) || [];
   const seededItems = [];
   const idMap = {};
+  const seededByTemplateId = {};
+  const createItemFn = api.createItem || api.closet?.createItem;
 
-  if (selectedIds.length > 0 && typeof api.createItem === 'function') {
-    for (const starterId of selectedIds) {
-      const template = ONBOARDING_DATASET_BY_ID[starterId];
-      if (!template) continue;
+  const seedTemplateIfNeeded = async (starterId) => {
+    if (!starterId) return null;
+    if (idMap[starterId]) return seededByTemplateId[starterId] || { id: idMap[starterId] };
+    const template = ONBOARDING_DATASET_BY_ID[starterId];
+    if (!template) return null;
 
-      const existingMatch = Array.isArray(existingClosetItems)
-        ? existingClosetItems.find(
-            (ci) =>
-              ci &&
-              (ci.clean_image_url === template.image_url ||
-                ci.original_image_url === template.image_url ||
-                (ci.is_starter_capsule && (ci.title === template.title || ci.name === template.name)))
-          )
-        : null;
+    const existingMatch = Array.isArray(existingClosetItems)
+      ? existingClosetItems.find(
+          (ci) =>
+            ci &&
+            (ci.clean_image_url === template.image_url ||
+              ci.original_image_url === template.image_url ||
+              (ci.is_starter_capsule && (ci.title === template.title || ci.name === template.name)))
+        )
+      : null;
 
-      if (existingMatch) {
-        idMap[starterId] = existingMatch.id || existingMatch._id;
-        continue;
-      }
+    if (existingMatch) {
+      const matchId = existingMatch.id || existingMatch._id;
+      idMap[starterId] = matchId;
+      seededByTemplateId[starterId] = existingMatch;
+      return existingMatch;
+    }
 
-      try {
-        const localized = localizeStarterItem(template, translate);
-        const created = await api.createItem({
-          source: 'Private',
-          name: localized.name,
-          title: localized.title,
-          caption: localized.caption,
-          category: template.category,
-          sub_category: localized.sub_category,
-          item_type: localized.item_type,
-          gender: template.gender,
-          dress_code: template.dress_code,
-          season: template.season,
-          color: localized.color,
-          colors: localized.colors,
-          material: localized.material,
-          fabric_materials: localized.fabric_materials,
-          pattern: template.pattern,
-          tags: Array.from(new Set(['starter_capsule', ...(template.tags || [])])),
-          original_image_url: template.image_url,
-          clean_image_url: template.image_url,
-          clean_image_status: 'ready',
-          is_starter_capsule: true,
-        });
-        if (created) {
-          seededItems.push(created);
-          idMap[starterId] = created.id || created._id;
-          if (closetStore) {
-            if (typeof closetStore.upsert === 'function') {
-              closetStore.upsert(created);
-            } else if (typeof closetStore.upsertItem === 'function') {
-              closetStore.upsertItem(created);
-            }
+    if (typeof createItemFn !== 'function') return null;
+
+    try {
+      const localized = localizeStarterItem(template, translate);
+      const created = await createItemFn({
+        source: 'Private',
+        name: localized.name,
+        title: localized.title,
+        caption: localized.caption,
+        category: template.category,
+        sub_category: localized.sub_category,
+        item_type: localized.item_type,
+        gender: template.gender,
+        dress_code: template.dress_code,
+        season: template.season,
+        color: localized.color,
+        colors: localized.colors,
+        material: localized.material,
+        fabric_materials: localized.fabric_materials,
+        pattern: template.pattern,
+        tags: Array.from(new Set(['starter_capsule', ...(template.tags || [])])),
+        original_image_url: template.image_url,
+        clean_image_url: template.image_url,
+        clean_image_status: 'ready',
+        is_starter_capsule: true,
+      });
+      if (created) {
+        seededItems.push(created);
+        idMap[starterId] = created.id || created._id;
+        seededByTemplateId[starterId] = created;
+        if (closetStore) {
+          if (typeof closetStore.upsert === 'function') {
+            closetStore.upsert(created);
+          } else if (typeof closetStore.upsertItem === 'function') {
+            closetStore.upsertItem(created);
           }
         }
-      } catch (err) {
-        console.warn(`Failed seeding starter item ${starterId}:`, err);
+        return created;
       }
+    } catch (err) {
+      console.warn(`Failed seeding starter item ${starterId}:`, err);
+    }
+    return null;
+  };
+
+  if (selectedIds.length > 0 && typeof createItemFn === 'function') {
+    for (const starterId of selectedIds) {
+      await seedTemplateIfNeeded(starterId);
     }
   }
 
-  // 3. Save assembled first outfit to sessionStorage so /stylist loads it on arrival
+  // 4. Assemble, validate against backend RAG rules when available, & store first outfit
   try {
-    const assembled = assembleStarterOutfit(selectedIds, 20, translate);
+    const evaluateFn = api.evaluateOutfit || api.outfits?.evaluateOutfit;
+    const buildEvalItems = (candidate) =>
+      Object.entries(candidate.avatarOutfitItems || {}).map(([slot, entry]) => {
+        const tmpl = ONBOARDING_DATASET_BY_ID[entry.id] || {};
+        const seededDoc = seededByTemplateId[entry.id] || {};
+        const realId = idMap[entry.id] || entry.id;
+        return {
+          ...tmpl,
+          ...seededDoc,
+          id: realId,
+          closet_item_id: realId,
+          role: entry.role || slot,
+          category: seededDoc.category || tmpl.category || entry.category,
+          sub_category: seededDoc.sub_category || entry.sub_category || tmpl.sub_category,
+          item_type: seededDoc.item_type || entry.item_type || tmpl.item_type,
+          title: seededDoc.title || entry.title || entry.name,
+          name: seededDoc.name || entry.name || entry.title,
+          season: seededDoc.season || tmpl.season,
+          material: seededDoc.material || tmpl.material,
+          dress_code: seededDoc.dress_code || tmpl.dress_code,
+          tags: seededDoc.tags || tmpl.tags,
+        };
+      });
+
+    const evaluateCandidateWithBackend = async (candidate) => {
+      if (typeof evaluateFn !== 'function' || !candidate) return null;
+      try {
+        return await evaluateFn({
+          items: buildEvalItems(candidate),
+          weather: resolvedWeather,
+          occasion: 'daily',
+          include_replacements: false,
+        });
+      } catch {
+        return null;
+      }
+    };
+
+    const initialCandidates = getStarterOutfitCandidates(selectedIds, resolvedWeather, translate);
+    let chosenCandidate = initialCandidates[0] || null;
+    let finalEval = null;
+
+    if (typeof evaluateFn === 'function' && initialCandidates.length > 0) {
+      let bestPassing = null;
+      let bestOverall = null;
+      for (const cand of initialCandidates.slice(0, 6)) {
+        const ev = await evaluateCandidateWithBackend(cand);
+        if (!ev) continue;
+        if (!bestOverall || (ev.harmony_score ?? 0) > (bestOverall.ev.harmony_score ?? 0)) {
+          bestOverall = { cand, ev };
+        }
+        if (ev.is_aesthetic_pass) {
+          bestPassing = { cand, ev };
+          break;
+        }
+      }
+
+      if (bestPassing) {
+        chosenCandidate = bestPassing.cand;
+        finalEval = bestPassing.ev;
+      } else {
+        // User's selected starter pieces could not form a compliant outfit for live weather:
+        // seed only the missing weather-safe staples from autoSelectStarterCapsule and re-evaluate.
+        const fallbackIds = autoSelectStarterCapsule({
+          sex: draft.sex || currentUser?.sex || 'female',
+          aesthetics: draft.aesthetics,
+          conservativeness: draft.conservativeness,
+          occupation: draft.occupation,
+          weather: resolvedWeather,
+        });
+        const missingFallbackIds = fallbackIds.filter((fid) => !selectedIds.includes(fid));
+        for (const fid of missingFallbackIds) {
+          await seedTemplateIfNeeded(fid);
+        }
+        const augmentedIds = Array.from(new Set([...selectedIds, ...missingFallbackIds]));
+        const repairedCandidates = getStarterOutfitCandidates(
+          augmentedIds,
+          resolvedWeather,
+          translate
+        );
+        for (const cand of repairedCandidates.slice(0, 8)) {
+          const ev = await evaluateCandidateWithBackend(cand);
+          if (!ev) continue;
+          if (!bestOverall || (ev.harmony_score ?? 0) > (bestOverall.ev.harmony_score ?? 0)) {
+            bestOverall = { cand, ev };
+          }
+          if (ev.is_aesthetic_pass) {
+            bestPassing = { cand, ev };
+            break;
+          }
+        }
+        if (bestPassing) {
+          chosenCandidate = bestPassing.cand;
+          finalEval = bestPassing.ev;
+        } else if (bestOverall) {
+          chosenCandidate = bestOverall.cand;
+          finalEval = bestOverall.ev;
+        }
+      }
+    }
+
     const mappedAvatarItems = {};
     const garments = [];
-    Object.entries(assembled.avatarOutfitItems || {}).forEach(([slot, entry]) => {
-      const realId = idMap[entry.id] || entry.id;
-      const mapped = {
-        ...entry,
-        id: realId,
-        closet_item_id: realId,
-      };
-      mappedAvatarItems[slot] = mapped;
-      garments.push({
-        closet_item_id: realId,
-        role: entry.role || slot,
-        category: entry.category,
-        sub_category: entry.sub_category,
-        item_type: entry.item_type,
-        title: entry.title || entry.name,
-        name: entry.name || entry.title,
-        image_url: entry.image_url,
-        clean_image_url: entry.image_url,
-        avatar_fit: entry.avatar_fit || null,
-      });
-    });
+    Object.entries((chosenCandidate && chosenCandidate.avatarOutfitItems) || {}).forEach(
+      ([slot, entry]) => {
+        const realId = idMap[entry.id] || entry.id;
+        const mapped = {
+          ...entry,
+          id: realId,
+          closet_item_id: realId,
+        };
+        mappedAvatarItems[slot] = mapped;
+        garments.push({
+          closet_item_id: realId,
+          role: entry.role || slot,
+          category: entry.category,
+          sub_category: entry.sub_category,
+          item_type: entry.item_type,
+          title: entry.title || entry.name,
+          name: entry.name || entry.title,
+          image_url: entry.image_url,
+          clean_image_url: entry.image_url,
+          avatar_fit: entry.avatar_fit || null,
+        });
+      }
+    );
     if (typeof window !== 'undefined' && Object.keys(mappedAvatarItems).length > 0) {
       const firstOutfitName = translate
         ? translate('onboarding.firstOutfitTitle', { defaultValue: 'My First AI Look' })
@@ -830,6 +1467,9 @@ export async function flushOnboardingDraftToBackend({
           name: firstOutfitName,
           avatarOutfitItems: mappedAvatarItems,
           garments,
+          weather: resolvedWeather,
+          occasion: 'daily',
+          aesthetic_evaluation: finalEval || null,
           createdAt: new Date().toISOString(),
         })
       );

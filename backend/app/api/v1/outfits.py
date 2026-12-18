@@ -43,6 +43,9 @@ class SaveOutfitIn(BaseModel):
     prompt: str | None = None
     garments: list[GarmentItemIn]
     usage: OutfitUsageIn | None = None
+    weather: dict[str, Any] | None = None
+    occasion: str | None = None
+    aesthetic_evaluation: dict[str, Any] | None = None
     is_fallback: bool | None = None
     write_to_calendar: bool = False
 
@@ -250,6 +253,12 @@ async def save_outfit(
         "updated_at": now,
         "is_fallback": payload.is_fallback or False,
     }
+    if payload.weather is not None:
+        doc["weather"] = payload.weather
+    if payload.occasion is not None:
+        doc["occasion"] = payload.occasion
+    if payload.aesthetic_evaluation is not None:
+        doc["aesthetic_evaluation"] = payload.aesthetic_evaluation
 
     # Insert Saved Outfit
     await db.outfits.insert_one(doc)
