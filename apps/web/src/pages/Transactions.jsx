@@ -16,8 +16,8 @@
  * per session; all filtering is client-side to keep the UI snappy and
  * reduce API churn.
  */
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -110,8 +110,35 @@ export default function Transactions() {
   const { items, loading, invalidate } = useCachedList(transactionsStore, { role: 'all', limit: 200 }, {
     autoRefresh: true,
   });
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeKind, setActiveKind] = useState('all');
   const [statusFilter, setStatusFilter] = useState([]);
+
+  useEffect(() => {
+    const paymentStatus = searchParams.get('payment_status');
+    if (!paymentStatus) return;
+
+    if (paymentStatus === 'success') {
+      toast.success(
+        t('market.paymentReceivedProcessing', {
+          defaultValue: 'Payment submitted! Your transaction will update once confirmed.',
+        }),
+      );
+      invalidate();
+    } else if (paymentStatus === 'failed') {
+      toast.error(
+        t('market.purchaseFailed', {
+          defaultValue: 'Payment was not completed. Please try again.',
+        }),
+      );
+    }
+
+    const next = new URLSearchParams(searchParams);
+    next.delete('payment_status');
+    next.delete('tx_id');
+    next.delete('listing_id');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, invalidate, t]);
 
   const refresh = async () => {
     invalidate();

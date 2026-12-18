@@ -14,6 +14,7 @@ Everything PayPal-related lives here:
 from __future__ import annotations
 
 import logging
+import secrets
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional
@@ -432,8 +433,177 @@ async def capture_topup(
 
 
 # ------------------------------------------------------------------
-# Marketplace buy
+# Marketplace buy (Atzmai Sachir checkout + 7% commission ledger)
 # ------------------------------------------------------------------
+async def finalize_marketplace_payment(
+    db: Any,
+    tx: dict[str, Any],
+    listing_id: str,
+    capture_id: str,
+    *,
+    provider: str = "atzmai",
+) -> dict[str, Any]:
+    """Atomically finalize a confirmed marketplace purchase and schedule seller payout."""
+    now = _now_iso()
+    claim = await db.transactions.update_one(
+        {"id": tx["id"], "status": {"$in": ["pending", "capturing", "failed"]}},
+        {
+            "$set": {
+                "status": "paid",
+                "paid_at": now,
+                "commission_recorded_via": provider,
+                "atzmai.status": "COMPLETED",
+                "atzmai.captured_at": now,
+                "paypal.capture_id": capture_id,
+                "paypal.status": "COMPLETED",
+                "paypal.captured_at": now,
+                "updated_at": now,
+            }
+        },
+    )
+    if getattr(claim, "modified_count", 1) == 0:
+        return await db.transactions.find_one({"id": tx["id"]}, {"_id": 0}) or tx
+
+    resolved_listing_id = listing_id or tx.get("listing_id", "")
+    if resolved_listing_id:
+        await db.listings.update_one(
+            {"id": resolved_listing_id},
+            {"$set": {"status": "sold", "updated_at": now}},
+        )
+
+    # Try to schedule seller net payout. If PayPal Payouts credentials are absent
+    # or rejected, record PENDING_MANUAL for reconciliation without failing capture.
+    seller = await db.users.find_one(
+        {"id": tx["seller_id"]}, {"_id": 0, "paypal_receiver_email": 1}
+    )
+    seller_email = (seller or {}).get("paypal_receiver_email")
+    seller_net = int((tx.get("financial") or {}).get("seller_net_cents") or 0)
+    if seller_email and seller_net > 0:
+        if paypal_client.has_real_credentials() or settings.allow_mock_payments():
+            sender_batch_id = f"payout_{tx['id']}"[:30]
+            try:
+                payout = await paypal_client.create_payout(
+                    sender_batch_id=sender_batch_id,
+                    receiver_email=seller_email,
+                    amount_cents=seller_net,
+                    currency=tx["currency"],
+                    note=f"DressApp payout for listing {resolved_listing_id[:8]}",
+                    sender_item_id=tx["id"][:30],
+                )
+                batch = (payout.get("batch_header") or {}).get("payout_batch_id")
+                await db.transactions.update_one(
+                    {"id": tx["id"]},
+                    {
+                        "$set": {
+                            "paypal.payout_batch_id": batch,
+                            "paypal.payout_item_id": tx["id"][:30],
+                            "paypal.payout_status": "PENDING",
+                            "updated_at": _now_iso(),
+                        }
+                    },
+                )
+            except paypal_client.PayPalError as exc:
+                logger.warning("Payout failed for %s: %s", tx["id"], exc.body)
+                await db.transactions.update_one(
+                    {"id": tx["id"]},
+                    {
+                        "$set": {
+                            "paypal.payout_status": "PENDING_MANUAL",
+                            "payout_target_email": seller_email,
+                            "payout_amount_cents": seller_net,
+                            "updated_at": _now_iso(),
+                        }
+                    },
+                )
+        else:
+            await db.transactions.update_one(
+                {"id": tx["id"]},
+                {
+                    "$set": {
+                        "paypal.payout_status": "PENDING_MANUAL",
+                        "payout_target_email": seller_email,
+                        "payout_amount_cents": seller_net,
+                        "updated_at": _now_iso(),
+                    }
+                },
+            )
+    elif seller_net > 0:
+        await db.transactions.update_one(
+            {"id": tx["id"]},
+            {
+                "$set": {
+                    "paypal.payout_status": "AWAITING_SELLER_EMAIL",
+                    "payout_amount_cents": seller_net,
+                    "updated_at": _now_iso(),
+                }
+            },
+        )
+
+    final = await db.transactions.find_one({"id": tx["id"]}, {"_id": 0}) or tx
+
+    # Marketplace celebration emails — fire AFTER the transaction is
+    # safely persisted as paid. Best-effort: never roll back a capture.
+    try:
+        from app.services import email_service as es
+
+        seller_full = await db.users.find_one({"id": tx["seller_id"]}, {"_id": 0})
+        buyer_full = await db.users.find_one({"id": tx["buyer_id"]}, {"_id": 0})
+        listing_doc = await db.listings.find_one({"id": resolved_listing_id}, {"_id": 0})
+        item_doc: dict[str, Any] = {}
+        if listing_doc and listing_doc.get("closet_item_id"):
+            item_doc = (
+                await db.closet_items.find_one(
+                    {"id": listing_doc["closet_item_id"]},
+                    {
+                        "_id": 0,
+                        "title": 1, "brand": 1,
+                        "reconstructed_image_url": 1,
+                        "reconstruct_image_url": 1,
+                        "clean_image_url": 1,
+                        "thumbnail_data_url": 1,
+                        "image_url": 1,
+                        "cutout_url": 1,
+                        "segmented_image_url": 1,
+                        "original_image_url": 1,
+                        "images": 1,
+                    },
+                )
+                or {}
+            )
+        item_doc.setdefault("title", (listing_doc or {}).get("title"))
+        item_doc.setdefault("brand", (listing_doc or {}).get("brand"))
+        item_doc.setdefault("reconstructed_image_url", (listing_doc or {}).get("reconstructed_image_url"))
+        item_doc.setdefault("clean_image_url", (listing_doc or {}).get("clean_image_url"))
+        if (listing_doc or {}).get("images"):
+            item_doc.setdefault("images", listing_doc["images"])
+
+        gross = int((tx.get("financial") or {}).get("gross_cents") or 0)
+        net = int((tx.get("financial") or {}).get("seller_net_cents") or 0)
+        currency = tx.get("currency", "USD")
+        is_rental = (listing_doc or {}).get("mode") == "rent"
+
+        if seller_full and seller_full.get("email"):
+            await es.sale_seller(
+                to=seller_full["email"],
+                seller=seller_full, buyer=buyer_full or {}, item=item_doc,
+                gross_cents=gross, seller_net_cents=net, currency=currency,
+                is_rental=is_rental,
+            )
+        if buyer_full and buyer_full.get("email"):
+            attachments = await es.fetch_invoice_and_receipt_attachments(gross)
+            await es.sale_buyer(
+                to=buyer_full["email"],
+                buyer=buyer_full, seller=seller_full or {}, item=item_doc,
+                gross_cents=gross, currency=currency,
+                is_rental=is_rental,
+                attachments=attachments,
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("post-sale email dispatch failed for %s: %s", tx["id"], exc)
+
+    return final
+
+
 @buy_router.post("/{listing_id}/buy")
 async def listing_buy_create(
     listing_id: str, user: dict = Depends(get_current_user)
@@ -456,49 +626,77 @@ async def listing_buy_create(
     total_cents = list_price_cents + shipping_cents
     currency = listing["financial_metadata"].get("currency", "USD").upper()
 
-    from app.services import paypal_client
-    description = f"{listing.get('title','DressApp item')}"[:127]
-    redirect_url = f"{settings.APP_PUBLIC_URL}/transactions?sub_status=success&token={listing_id}"
-    cancel_url = f"{settings.APP_PUBLIC_URL}/transactions?sub_status=cancel&token={listing_id}"
-
-    try:
-        order = await paypal_client.create_order(
-            amount_cents=total_cents,
-            currency=currency,
-            reference_id=f"listing:{listing_id}",
-            description=description,
-            return_url=redirect_url,
-            cancel_url=cancel_url,
-            custom_id=listing_id,
-        )
-    except paypal_client.PayPalError as exc:
-        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
-
-    paypal_order_id = order["id"]
-    payment_url = next(
-        (link["href"] for link in order.get("links", []) if link["rel"] == "approve"),
-        None,
-    )
-    if not payment_url and order.get("mock"):
-        payment_url = redirect_url + f"&order_id={paypal_order_id}"
+    from app.services import atzmai_client
 
     tx_id = f"tx_{uuid.uuid4().hex[:16]}"
+    webhook_token = secrets.token_urlsafe(24)
     financial = _platform_fee_math(list_price_cents)
     financial.gross_cents = total_cents  # bookkeeping: total charged to buyer
     kind = "rent" if listing.get("mode") == "rent" else "buy"
-    
+
+    description = f"{listing.get('title', 'DressApp item')}"[:127]
+    items = [{"amount": round(list_price_cents / 100.0, 2), "description": description}]
+    if shipping_cents > 0:
+        items.append({"amount": round(shipping_cents / 100.0, 2), "description": "Shipping"})
+
+    redirect_url = f"{settings.APP_PUBLIC_URL}/transactions?payment_status=success&tx_id={tx_id}&listing_id={listing_id}"
+    fail_redirect_url = f"{settings.APP_PUBLIC_URL}/transactions?payment_status=failed&tx_id={tx_id}&listing_id={listing_id}"
+    callback_url = f"{settings.APP_PUBLIC_URL}/api/v1/atzmai/webhook?token={webhook_token}"
+    customer_name = (
+        f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+        or user.get("display_name")
+        or user.get("email", "DressApp User").split("@")[0]
+    )
+    phone = user.get("phone") or "0500000000"
+
+    try:
+        resp = await atzmai_client.generate_payment_link(
+            items=items,
+            customer_name=customer_name,
+            email=user["email"],
+            phone=phone,
+            language="he",
+            redirect_url=redirect_url,
+            fail_redirect_url=fail_redirect_url,
+            callback_url=callback_url,
+            atzmai_client_id=user["id"],
+            currency=currency,
+        )
+    except atzmai_client.AtzmaiError as exc:
+        raise HTTPException(502, atzmai_client.format_http_error_detail(exc)) from exc
+
+    body_data = resp.get("body") if isinstance(resp, dict) else {}
+    if not isinstance(body_data, dict):
+        body_data = {}
+    atzmai_payment_id = body_data.get("atzmai_payment_id")
+    payment_url = body_data.get("url")
+    if not atzmai_payment_id or not payment_url:
+        raise HTTPException(
+            502,
+            {
+                "code": "atzmai_error",
+                "message": "Invalid response from Atzmai Sachir payment gateway.",
+                "atzmai_error": str(resp)[:300],
+            },
+        )
+
+    now = _now_iso()
     topup_doc = {
         "id": tx_id,
-        "atzmai_payment_id": paypal_order_id,
+        "atzmai_payment_id": atzmai_payment_id,
+        "webhook_token": webhook_token,
+        "payment_provider": "atzmai",
         "user_id": user["id"],
         "amount_cents": total_cents,
+        "platform_fee_cents": financial.platform_fee_cents,
+        "seller_net_cents": financial.seller_net_cents,
         "currency": currency,
         "type": "marketplace",
         "listing_id": listing_id,
         "status": "pending",
         "payment_url": payment_url,
-        "created_at": _now_iso(),
-        "updated_at": _now_iso()
+        "created_at": now,
+        "updated_at": now,
     }
     await db.atzmai_topups.insert_one(topup_doc)
 
@@ -509,22 +707,34 @@ async def listing_buy_create(
         "seller_id": listing["seller_id"],
         "kind": kind,
         "currency": currency,
+        "payment_provider": "atzmai",
         "financial": financial.model_dump(),
-        "paypal": {"order_id": paypal_order_id},
+        "atzmai": {
+            "payment_id": atzmai_payment_id,
+            "payment_url": payment_url,
+            "platform_fee_cents": financial.platform_fee_cents,
+            "status": "PENDING",
+        },
+        "paypal": {"order_id": atzmai_payment_id},
         "status": "pending",
         "shipping_fee_cents": shipping_cents,
-        "created_at": _now_iso(),
-        "updated_at": _now_iso()
+        "created_at": now,
+        "updated_at": now,
     }
     await db.transactions.insert_one(tx_doc)
-    
+
     return {
-        "order_id": paypal_order_id,
+        "provider": "atzmai",
+        "order_id": atzmai_payment_id,
+        "atzmai_payment_id": atzmai_payment_id,
         "transaction_id": tx_id,
         "amount_cents": total_cents,
         "list_price_cents": list_price_cents,
         "shipping_fee_cents": shipping_cents,
+        "platform_fee_cents": financial.platform_fee_cents,
+        "seller_net_cents": financial.seller_net_cents,
         "currency": currency,
+        "payment_url": payment_url,
         "approve_url": payment_url,
     }
 
@@ -535,10 +745,15 @@ async def listing_buy_capture(
     order_id: str,
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
-    from app.services import paypal_client
+    from app.services import atzmai_client
+
     db = get_db()
     tx = await db.transactions.find_one(
-        {"paypal.order_id": order_id, "listing_id": listing_id, "buyer_id": user["id"]},
+        {
+            "$or": [{"atzmai.payment_id": order_id}, {"paypal.order_id": order_id}],
+            "listing_id": listing_id,
+            "buyer_id": user["id"],
+        },
         {"_id": 0},
     )
     if not tx:
@@ -550,7 +765,25 @@ async def listing_buy_capture(
     if not topup:
         raise HTTPException(404, "Payment record not found")
 
-    # Atomically claim capture lock to prevent concurrent double-capture / double-payout
+    is_atzmai = tx.get("payment_provider") == "atzmai" or topup.get("payment_provider") == "atzmai"
+    if is_atzmai:
+        if topup.get("status") != "captured" and not atzmai_client.is_mock_mode():
+            raise HTTPException(402, "Payment has not been confirmed by Atzmai Sachir yet.")
+        if atzmai_client.is_mock_mode() and topup.get("status") != "captured":
+            await db.atzmai_topups.update_one(
+                {"atzmai_payment_id": order_id, "user_id": user["id"]},
+                {"$set": {"status": "captured", "updated_at": _now_iso()}},
+            )
+        final = await finalize_marketplace_payment(
+            db,
+            tx,
+            listing_id,
+            capture_id=f"atz_cap_{order_id[:12]}",
+            provider="atzmai",
+        )
+        return {"ok": True, "transaction": final}
+
+    # Legacy PayPal Orders v2 capture flow for pre-migration orders.
     lock_res = await db.transactions.update_one(
         {"id": tx["id"], "buyer_id": user["id"], "status": {"$in": ["pending", "failed"]}},
         {"$set": {"status": "capturing", "updated_at": _now_iso()}},
@@ -581,7 +814,7 @@ async def listing_buy_capture(
     if is_captured:
         await db.atzmai_topups.update_one(
             {"atzmai_payment_id": order_id, "user_id": user["id"]},
-            {"$set": {"status": "captured", "updated_at": _now_iso()}}
+            {"$set": {"status": "captured", "updated_at": _now_iso()}},
         )
 
     if not is_captured:
@@ -590,129 +823,13 @@ async def listing_buy_capture(
         )
         raise HTTPException(400, f"Listing payment has not been captured yet ({reason})")
 
-    capture_id = capture_id or f"pay_cap_{uuid.uuid4().hex[:12]}"
-    
-    await db.transactions.update_one(
-        {"id": tx["id"]},
-        {
-            "$set": {
-                "status": "paid",
-                "paid_at": _now_iso(),
-                "paypal.capture_id": capture_id,
-                "paypal.status": "COMPLETED",
-                "paypal.captured_at": _now_iso(),
-                "updated_at": _now_iso(),
-            }
-        },
+    final = await finalize_marketplace_payment(
+        db,
+        tx,
+        listing_id,
+        capture_id=capture_id or f"pay_cap_{uuid.uuid4().hex[:12]}",
+        provider="paypal",
     )
-    await db.listings.update_one(
-        {"id": listing_id},
-        {"$set": {"status": "sold", "updated_at": _now_iso()}},
-    )
-
-    # Try to schedule seller payout. If the seller has no PayPal email, we
-    # record the intent and leave it to admin to reconcile.
-    seller = await db.users.find_one(
-        {"id": tx["seller_id"]}, {"_id": 0, "paypal_receiver_email": 1}
-    )
-    seller_email = (seller or {}).get("paypal_receiver_email")
-    seller_net = int(tx["financial"]["seller_net_cents"])
-    if seller_email and seller_net > 0:
-        sender_batch_id = f"payout_{tx['id']}"[:30]
-        try:
-            payout = await paypal_client.create_payout(
-                sender_batch_id=sender_batch_id,
-                receiver_email=seller_email,
-                amount_cents=seller_net,
-                currency=tx["currency"],
-                note=f"DressApp payout for listing {listing_id[:8]}",
-                sender_item_id=tx["id"][:30],
-            )
-            batch = (payout.get("batch_header") or {}).get("payout_batch_id")
-            await db.transactions.update_one(
-                {"id": tx["id"]},
-                {
-                    "$set": {
-                        "paypal.payout_batch_id": batch,
-                        "paypal.payout_item_id": tx["id"][:30],
-                        "paypal.payout_status": "PENDING",
-                        "updated_at": _now_iso(),
-                    }
-                },
-            )
-        except paypal_client.PayPalError as exc:
-            logger.warning("Payout failed for %s: %s", tx["id"], exc.body)
-            await db.transactions.update_one(
-                {"id": tx["id"]},
-                {"$set": {"paypal.payout_status": "FAILED", "updated_at": _now_iso()}},
-            )
-
-    final = await db.transactions.find_one({"id": tx["id"]}, {"_id": 0})
-
-    # Marketplace celebration emails — fire AFTER the transaction is
-    # safely persisted as paid. Best-effort: a failure here must
-    # never roll back a successful capture or surface a 500 to the
-    # buyer, so we wrap the whole block.
-    try:
-        from app.services import email_service as es
-
-        seller_full = await db.users.find_one({"id": tx["seller_id"]}, {"_id": 0})
-        buyer_full = await db.users.find_one({"id": tx["buyer_id"]}, {"_id": 0})
-        listing_doc = await db.listings.find_one({"id": listing_id}, {"_id": 0})
-        item_doc: dict[str, Any] = {}
-        if listing_doc and listing_doc.get("closet_item_id"):
-            item_doc = (
-                await db.closet_items.find_one(
-                    {"id": listing_doc["closet_item_id"]},
-                    {
-                        "_id": 0,
-                        "title": 1, "brand": 1,
-                        "reconstructed_image_url": 1,
-                        "reconstruct_image_url": 1,
-                        "clean_image_url": 1,
-                        "thumbnail_data_url": 1,
-                        "image_url": 1,
-                        "cutout_url": 1,
-                        "segmented_image_url": 1,
-                        "original_image_url": 1,
-                        "images": 1,
-                    },
-                )
-                or {}
-            )
-        # Fall back to listing fields if we couldn't load the closet item
-        item_doc.setdefault("title", (listing_doc or {}).get("title"))
-        item_doc.setdefault("brand", (listing_doc or {}).get("brand"))
-        item_doc.setdefault("reconstructed_image_url", (listing_doc or {}).get("reconstructed_image_url"))
-        item_doc.setdefault("clean_image_url", (listing_doc or {}).get("clean_image_url"))
-        if (listing_doc or {}).get("images"):
-            item_doc.setdefault("images", listing_doc["images"])
-
-        gross = int(tx["financial"]["gross_cents"])
-        net = int(tx["financial"]["seller_net_cents"])
-        currency = tx.get("currency", "USD")
-
-        is_rental = (listing_doc or {}).get("mode") == "rent"
-
-        if seller_full and seller_full.get("email"):
-            await es.sale_seller(
-                to=seller_full["email"],
-                seller=seller_full, buyer=buyer_full or {}, item=item_doc,
-                gross_cents=gross, seller_net_cents=net, currency=currency,
-                is_rental=is_rental,
-            )
-        if buyer_full and buyer_full.get("email"):
-            attachments = await es.fetch_invoice_and_receipt_attachments(gross)
-            await es.sale_buyer(
-                to=buyer_full["email"],
-                buyer=buyer_full, seller=seller_full or {}, item=item_doc,
-                gross_cents=gross, currency=currency,
-                is_rental=is_rental,
-                attachments=attachments,
-            )
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("post-sale email dispatch failed for %s: %s", tx["id"], exc)
-
     return {"ok": True, "transaction": final}
 
 

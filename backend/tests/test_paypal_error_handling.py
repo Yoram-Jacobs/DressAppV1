@@ -80,32 +80,21 @@ def test_format_http_error_detail_not_configured() -> None:
 
 
 @pytest.mark.asyncio
-async def test_listing_buy_create_returns_structured_502_on_401() -> None:
-    class _FakeListings:
-        async def find_one(self, query, proj=None):
-            return {
-                "id": "listing-1",
-                "seller_id": "seller-1",
-                "status": "active",
-                "title": "Test Coat",
-                "mode": "sale",
-                "shipping_fee_cents": 0,
-                "financial_metadata": {"list_price_cents": 20000, "currency": "USD"},
-            }
-
+async def test_create_topup_returns_structured_502_on_401() -> None:
     class _FakeDB:
-        listings = _FakeListings()
+        pass
 
     err = paypal_client.PayPalError(
         401,
         '{"error":"invalid_client","error_description":"Client Authentication failed"}',
     )
+    payload = payments.TopupIn(pack="10", currency="USD")
     with (
         patch.object(payments, "get_db", return_value=_FakeDB()),
         patch.object(paypal_client, "create_order", new=AsyncMock(side_effect=err)),
     ):
         with pytest.raises(HTTPException) as exc_info:
-            await payments.listing_buy_create("listing-1", user={"id": "buyer-1"})
+            await payments.create_topup(payload, user={"id": "buyer-1"})
 
     assert exc_info.value.status_code == 502
     assert isinstance(exc_info.value.detail, dict)

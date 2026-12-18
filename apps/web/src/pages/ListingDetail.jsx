@@ -33,6 +33,7 @@ import {
   Trash2,
   AlertTriangle,
   CheckCircle2,
+  CreditCard,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -58,6 +59,7 @@ export default function ListingDetail() {
   const [swapOpen, setSwapOpen] = useState(false);
   const [donateSubmitting, setDonateSubmitting] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [buying, setBuying] = useState(false);
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [fitDialogOpen, setFitDialogOpen] = useState(false);
@@ -110,32 +112,26 @@ export default function ListingDetail() {
       .finally(() => setLoading(false));
   }, [id, nav, t]);
 
-  const createOrder = async () => {
-    const res = await api.listingBuyCreate(id);
-    return { order_id: res.order_id, transaction_id: res.transaction_id };
-  };
-
-  const captureOrder = async ({ order_id }) => {
-    const res = await api.listingBuyCapture(id, order_id);
-    return res;
-  };
-
-  const onBuySuccess = (res) => {
-    toast.success(t('market.purchased'));
-    if (res?.transaction?.id) {
-      nav(`/transactions#tx-${res.transaction.id}`);
-    } else {
-      nav('/transactions');
+  const handleBuyNow = async () => {
+    setBuying(true);
+    try {
+      const res = await api.listingBuyCreate(id);
+      const checkoutUrl = res?.payment_url || res?.approve_url;
+      if (!checkoutUrl) {
+        throw new Error(
+          t('market.purchaseFailed', { defaultValue: 'Could not start checkout.' }),
+        );
+      }
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      toast.error(
+        extractPayPalErrorMessage(
+          err,
+          t('market.purchaseFailed', { defaultValue: 'Could not complete payment.' }),
+        ),
+      );
+      setBuying(false);
     }
-  };
-
-  const onBuyError = (err) => {
-    toast.error(
-      extractPayPalErrorMessage(
-        err,
-        t('market.purchaseFailed', { defaultValue: 'Could not complete payment.' }),
-      ),
-    );
   };
 
   if (loading) {
@@ -534,29 +530,36 @@ export default function ListingDetail() {
                       )}
                     </>
                   ) : (
-                    <div
-                      data-testid="listing-buy-wrapper"
-                      className={sandboxOpen ? "invisible pointer-events-none" : ""}
-                    >
-                      <PayPalCheckoutButton
-                        currency={fm.currency}
-                        createOrder={createOrder}
-                        captureOrder={captureOrder}
-                        onSuccess={onBuySuccess}
-                        onError={onBuyError}
-                        amountLabel={listing.mode === 'rent'
-                          ? t('market.rentFor', {
-                            price: fmt(fm.list_price_cents, fm.currency),
-                          })
-                          : t('market.buyFor', {
-                            price: fmt(fm.list_price_cents, fm.currency),
-                          })
-                        }
+                    <div data-testid="listing-buy-wrapper">
+                      <Button
+                        type="button"
                         className="w-full"
-                        testId="listing-buy-button"
-                      />
+                        disabled={buying}
+                        onClick={handleBuyNow}
+                        data-testid="listing-buy-button"
+                      >
+                        {buying ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            {t('common.loading', { defaultValue: 'Processing…' })}
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="h-4 w-4" />
+                            {listing.mode === 'rent'
+                              ? t('market.rentFor', {
+                                price: fmt(fm.list_price_cents, fm.currency),
+                              })
+                              : t('market.buyFor', {
+                                price: fmt(fm.list_price_cents, fm.currency),
+                              })}
+                          </>
+                        )}
+                      </Button>
                       <p className="text-[12px] text-text-brand text-center mt-2 font-semibold italic">
-                        {t('credits.paypalDisclosure')}
+                        {t('market.atzmaiCheckoutDisclosure', {
+                          defaultValue: 'Secure checkout via Atzmai Sachir. Includes 7% DressApp platform fee; seller receives net payout.',
+                        })}
                       </p>
                     </div>
                   )}

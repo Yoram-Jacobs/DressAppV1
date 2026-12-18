@@ -274,28 +274,26 @@ async def atzmai_webhook(
                 )
 
         elif tx_type == "marketplace":
-            # Marketplace listing purchase
-            tx = await db.transactions.find_one({"paypal.order_id": atzmai_payment_id})
+            # Marketplace listing purchase — share atomic finalization + payout/email logic.
+            tx = await db.transactions.find_one(
+                {
+                    "$or": [
+                        {"atzmai.payment_id": atzmai_payment_id},
+                        {"paypal.order_id": atzmai_payment_id},
+                    ]
+                },
+                {"_id": 0},
+            )
             if tx:
-                listing_id = topup.get("listing_id")
-                await db.transactions.update_one(
-                    {"id": tx["id"]},
-                    {
-                        "$set": {
-                            "status": "paid",
-                            "paid_at": _now_iso(),
-                            "paypal.capture_id": f"atz_cap_{uuid.uuid4().hex[:12]}",
-                            "paypal.status": "COMPLETED",
-                            "paypal.captured_at": _now_iso(),
-                            "updated_at": _now_iso(),
-                        }
-                    }
+                from app.api.v1.payments import finalize_marketplace_payment
+
+                listing_id = topup.get("listing_id") or tx.get("listing_id", "")
+                await finalize_marketplace_payment(
+                    db,
+                    tx,
+                    listing_id,
+                    capture_id=f"atz_cap_{atzmai_payment_id[:12]}",
+                    provider="atzmai",
                 )
-                # Mark listing sold
-                if listing_id:
-                    await db.listings.update_one(
-                        {"id": listing_id},
-                        {"$set": {"status": "sold", "updated_at": _now_iso()}}
-                    )
 
     return {"ok": True, "status": new_status}

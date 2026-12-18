@@ -12,6 +12,22 @@ class AtzmaiError(Exception):
         self.body = body
         super().__init__(f"Atzmai API error {status_code}: {body}")
 
+
+def format_http_error_detail(exc: AtzmaiError) -> Dict[str, str]:
+    """Return a structured, user-safe FastAPI HTTPException detail dict."""
+    msg = "Payment gateway could not process this request right now. Please try again."
+    if isinstance(exc.body, dict):
+        raw_msg = exc.body.get("message") or exc.body.get("error_description")
+        if isinstance(raw_msg, list):
+            raw_msg = ", ".join(str(x) for x in raw_msg if x)
+        if isinstance(raw_msg, str) and raw_msg.strip():
+            msg = raw_msg.strip()
+    return {
+        "code": "atzmai_error",
+        "message": msg,
+        "atzmai_error": str(exc.body)[:300],
+    }
+
 def _headers() -> Dict[str, str]:
     return {
         "x-api-key": settings.ATZMAI_API_KEY,
@@ -38,19 +54,38 @@ def is_mock_mode() -> bool:
         return False
     return settings.PAYPAL_MOCK_MODE or not has_real_credentials()
 
-async def get_usd_to_ils_rate() -> float:
-    """Fetch USD to ILS exchange rate using a public API. Fallback to 3.70."""
+_FALLBACK_TO_ILS_RATES: Dict[str, float] = {
+    "USD": 3.70,
+    "EUR": 4.00,
+    "GBP": 4.70,
+    "AUD": 2.40,
+    "CAD": 2.70,
+}
+
+
+async def get_currency_to_ils_rate(currency: str) -> float:
+    """Fetch {currency} to ILS exchange rate using a public API with safe fallbacks."""
+    cur = (currency or "ILS").upper()
+    if cur == "ILS":
+        return 1.0
+    fallback = _FALLBACK_TO_ILS_RATES.get(cur, 3.70)
     try:
         async with httpx.AsyncClient() as client:
-            resp = await client.get("https://open.er-api.com/v6/latest/USD", timeout=5.0)
+            resp = await client.get(f"https://open.er-api.com/v6/latest/{cur}", timeout=5.0)
             if resp.status_code == 200:
                 data = resp.json()
                 rate = data.get("rates", {}).get("ILS")
                 if rate:
                     return float(rate)
     except Exception as e:
-        logger.warning(f"Failed to fetch live USD to ILS exchange rate: {e}. Using fallback 3.70.")
-    return 3.70
+        logger.warning(f"Failed to fetch live {cur} to ILS exchange rate: {e}. Using fallback {fallback}.")
+    return fallback
+
+
+async def get_usd_to_ils_rate() -> float:
+    """Fetch USD to ILS exchange rate using a public API. Fallback to 3.70."""
+    return await get_currency_to_ils_rate("USD")
+
 
 async def generate_payment_link(
     items: List[Dict[str, Any]],
@@ -64,17 +99,20 @@ async def generate_payment_link(
     atzmai_client_id: Optional[str] = None,
     currency: str = "USD",
 ) -> Dict[str, Any]:
-    if currency.upper() == "USD":
-        rate = await get_usd_to_ils_rate()
-        logger.info(f"Converting USD to ILS at rate {rate} for generate_payment_link")
+    cur = (currency or "ILS").upper()
+    if cur != "ILS":
+        rate = await get_currency_to_ils_rate(cur)
+        logger.info(f"Converting {cur} to ILS at rate {rate} for generate_payment_link")
         new_items = []
         for item in items:
             new_items.append({
                 **item,
                 "amount": round(item.get("amount", 0) * rate, 2),
-                "description": f"{item.get('description', '')} (Converted USD->ILS)"
+                "description": f"{item.get('description', '')} (Converted {cur}->ILS)"
             })
         items = new_items
+        currency = "ILS"
+    else:
         currency = "ILS"
 
     if is_mock_mode():

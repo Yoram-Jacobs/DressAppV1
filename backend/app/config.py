@@ -402,17 +402,32 @@ class Settings:
     )
 
     # --- Atzmai Sachir (Payment Gate) ---
-    ATZMAI_API_KEY: str = os.environ.get(
-        "ATZMAI_API_KEY",
-        "test_api_key_public" if _IS_DEV_OR_TEST else "",
+    ATZMAI_API_KEY: str = (
+        os.environ.get(
+            "ATZMAI_API_KEY",
+            "test_api_key_public" if _IS_DEV_OR_TEST else "",
+        )
+        or ""
+    ).strip()
+    ATZMAI_CLIENT_SECRET: str = (
+        os.environ.get(
+            "ATZMAI_CLIENT_SECRET",
+            "clientSecret" if _IS_DEV_OR_TEST else "",
+        )
+        or ""
+    ).strip()
+    ATZMAI_BASE_URL: str = (
+        (
+            os.environ.get("ATZMAI_BASE_URL")
+            or "https://externalapi.atzmai.co.il/api"
+        )
+        .strip()
+        .rstrip("/")
     )
-    ATZMAI_CLIENT_SECRET: str = os.environ.get(
-        "ATZMAI_CLIENT_SECRET",
-        "clientSecret" if _IS_DEV_OR_TEST else "",
-    )
-    ATZMAI_BASE_URL: str = os.environ.get("ATZMAI_BASE_URL", "https://externalapi.atzmai.botlee.com/api")
     ATZMAI_AGENT_ID: int = int(os.environ.get("ATZMAI_AGENT_ID", "123"))
-    ATZMAI_WEBHOOK_SECRET: str = os.environ.get("ATZMAI_WEBHOOK_SECRET", "")
+    ATZMAI_WEBHOOK_SECRET: str = (
+        os.environ.get("ATZMAI_WEBHOOK_SECRET", "") or ""
+    ).strip()
 
     # --- Phase V: Clothing parser + matting (commercial-safe, MIT models) ---
     # Primary clothing segmentation model (per-class parser).
