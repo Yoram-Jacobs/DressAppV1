@@ -5490,7 +5490,8 @@
     "termsOfUse": "利用規約",
     "rights": "無断転載を禁じます。贅沢なエコ仕様に設計されています。",
     "bestPractices": "ベストプラクティス",
-    "qaFaq": "よくある質問"
+    "qaFaq": "よくある質問",
+    "contactUs": "お問い合わせ"
   },
   "scanner": {
     "tabFile": "画像をアップロードする"

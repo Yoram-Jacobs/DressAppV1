@@ -317,14 +317,15 @@ export const Footer = () => {
               </li>
 
               <li>
-                <Link
-                  to={getFeatureLink("/me")}
+                <a
+                  href="mailto:dev@dressapp.co"
+                  data-testid="footer-contact-us"
                   className="text-sm text-white/60 no-underline transition-smooth duration-200 hover:text-white"
                 >
-                  {t("nav.settings", {
-                    defaultValue: "Account Settings",
+                  {t("footer.contactUs", {
+                    defaultValue: "Contact Us",
                   })}
-                </Link>
+                </a>
               </li>
             </ul>
           </div>
