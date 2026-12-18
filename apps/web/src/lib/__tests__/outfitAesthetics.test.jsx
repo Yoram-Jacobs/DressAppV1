@@ -451,4 +451,94 @@ describe('outfitAesthetics HTTP adapter, cache, and UI conflict rendering', () =
     fireEvent.click(screen.getByTestId('toggle-conflict-highlight-btn'));
     expect(screen.getByTestId('mock-garment-mesh-outerwear')).toHaveAttribute('data-highlight', 'false');
   });
+
+  test('OutfitAestheticNotice deduplicates identical localized weather_thermal_mismatch warnings', () => {
+    const duplicateWeatherEval = {
+      harmony_score: 30,
+      is_aesthetic_pass: false,
+      issues: [
+        {
+          code: 'weather_thermal_mismatch',
+          severity: 'high',
+          title: 'Weather Mismatch',
+          message: 'One or more items do not match the forecast temperature or rain.',
+          action: 'Adjust warm layers, hat, or waterproof shoes to match the forecast.',
+          affected_roles: ['top'],
+        },
+        {
+          code: 'weather_thermal_mismatch',
+          severity: 'high',
+          title: 'Weather Mismatch',
+          message: 'One or more items do not match the forecast temperature or rain.',
+          action: 'Adjust warm layers, hat, or waterproof shoes to match the forecast.',
+          affected_roles: ['headwear'],
+        },
+      ],
+      suggested_replacements: {},
+      wardrobe_gap_note: null,
+    };
+
+    const { rerender } = render(
+      <OutfitAestheticNotice evaluation={duplicateWeatherEval} compact={true} />
+    );
+
+    expect(screen.getByTestId('outfit-aesthetic-badge')).toHaveTextContent('Needs Attention (1)');
+
+    rerender(
+      <OutfitAestheticNotice
+        evaluation={duplicateWeatherEval}
+        compact={false}
+        defaultExpanded={true}
+      />
+    );
+
+    expect(screen.getByTestId('outfit-aesthetic-notice')).toBeInTheDocument();
+    expect(screen.getAllByText('Weather Mismatch')).toHaveLength(1);
+    expect(
+      screen.getAllByText('One or more items do not match the forecast temperature or rain.')
+    ).toHaveLength(1);
+  });
+
+  test('DressingRoom3D skips outfit evaluation and warnings in standalone single-item mode', async () => {
+    const singleHijab = {
+      id: 'hijab-1',
+      category: 'Headwear',
+      sub_category: 'hijab',
+      title: 'Black Jersey Hijab',
+      image_url: 'https://example.com/hijab.png',
+    };
+
+    const { rerender } = render(
+      <DressingRoom3D
+        open={true}
+        onOpenChange={() => {}}
+        outfitItems={{ headwear: singleHijab }}
+        standaloneMode={true}
+        initialShowAvatar={false}
+        focusedSlot="headwear"
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('dressing-room-3d-dialog')).toBeInTheDocument();
+    });
+    await new Promise((r) => setTimeout(r, 250));
+    expect(mockEvaluateOutfit).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('outfit-aesthetic-badge')).toBeNull();
+    expect(screen.queryByTestId('outfit-aesthetic-notice')).toBeNull();
+
+    // Even without explicit standaloneMode flag, a single garment with no outfit skips evaluation
+    rerender(
+      <DressingRoom3D
+        open={true}
+        onOpenChange={() => {}}
+        outfitItems={{ headwear: singleHijab }}
+      />
+    );
+
+    await new Promise((r) => setTimeout(r, 250));
+    expect(mockEvaluateOutfit).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('outfit-aesthetic-badge')).toBeNull();
+    expect(screen.queryByTestId('outfit-aesthetic-notice')).toBeNull();
+  });
 });

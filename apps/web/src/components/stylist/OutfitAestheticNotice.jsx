@@ -81,14 +81,8 @@ export default function OutfitAestheticNotice({
   const [expanded, setExpanded] = useState(defaultExpanded);
 
   if (!evaluation) return null;
-  const issues = Array.isArray(evaluation.issues) ? evaluation.issues : [];
+  const rawIssues = Array.isArray(evaluation.issues) ? evaluation.issues : [];
   const gapNote = evaluation.wardrobe_gap_note || null;
-
-  if (issues.length === 0 && !gapNote) return null;
-
-  const hasLayeringConflict = issues.some((i) => i.code === 'tight_over_loose_layering');
-  const hasCritical = issues.some((i) => i.severity === 'critical');
-  const replacementsMap = evaluation.suggested_replacements || {};
 
   const translateIssueTitle = (iss) => {
     if (!iss) return '';
@@ -114,12 +108,53 @@ export default function OutfitAestheticNotice({
     return actionKey ? t(actionKey, { defaultValue: iss.action }) : iss.action;
   };
 
+  const dedupedMap = new Map();
+  for (const iss of rawIssues) {
+    if (!iss) continue;
+    const translatedTitle = translateIssueTitle(iss);
+    const translatedMessage = translateIssueMessage(iss);
+    const translatedAction = translateIssueAction(iss);
+    const dedupeKey = `${iss.code || ''}::${translatedTitle}::${translatedMessage}::${translatedAction}`;
+    if (!dedupedMap.has(dedupeKey)) {
+      dedupedMap.set(dedupeKey, {
+        ...iss,
+        affected_roles: Array.isArray(iss.affected_roles)
+          ? Array.from(new Set(iss.affected_roles))
+          : [],
+      });
+    } else {
+      const existing = dedupedMap.get(dedupeKey);
+      if (Array.isArray(iss.affected_roles) && iss.affected_roles.length > 0) {
+        existing.affected_roles = Array.from(
+          new Set([...(existing.affected_roles || []), ...iss.affected_roles])
+        );
+      }
+      if (iss.severity === 'critical') {
+        existing.severity = 'critical';
+      }
+      if (!existing.suggested_replacement_criteria && iss.suggested_replacement_criteria) {
+        existing.suggested_replacement_criteria = iss.suggested_replacement_criteria;
+      }
+    }
+  }
+  const issues = Array.from(dedupedMap.values());
+
+  if (issues.length === 0 && !gapNote) return null;
+
+  const hasLayeringConflict = issues.some((i) => i.code === 'tight_over_loose_layering');
+  const hasCritical = issues.some((i) => i.severity === 'critical');
+  const replacementsMap = evaluation.suggested_replacements || {};
+
+  const firstRawIssue = rawIssues[0] || issues[0];
   const localizedGapNote = (() => {
     if (!gapNote) return null;
-    if (issues[0] && gapNote === `Limited closet match (${issues[0].title}): ${issues[0].action}`) {
+    if (
+      firstRawIssue &&
+      gapNote === `Limited closet match (${firstRawIssue.title}): ${firstRawIssue.action}`
+    ) {
       return t('aesthetics.wardrobeGapAuto', {
-        title: translateIssueTitle(issues[0]),
-        action: translateIssueAction(issues[0]),
+        title: translateIssueTitle(firstRawIssue),
+        action: translateIssueAction(firstRawIssue),
         defaultValue: 'Limited closet match ({{title}}): {{action}}',
       });
     }
@@ -236,8 +271,11 @@ export default function OutfitAestheticNotice({
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0" />
                   <span className="[unicode-bidi:plaintext]">{translatedTitle}</span>
                 </div>
-                {iss.code !== 'tight_over_loose_layering' && translatedMessage && idx > 0 && (
-                  <p className="opacity-80 ps-3 leading-snug [unicode-bidi:plaintext]">{translatedMessage}</p>
+                {iss.code !== 'tight_over_loose_layering' &&
+                  translatedMessage &&
+                  idx > 0 &&
+                  translatedMessage !== translateIssueMessage(issues[0]) && (
+                    <p className="opacity-80 ps-3 leading-snug [unicode-bidi:plaintext]">{translatedMessage}</p>
                 )}
                 {translatedAction && (
                   <p className="ps-3 font-medium text-amber-900 dark:text-amber-200 leading-snug [unicode-bidi:plaintext]">

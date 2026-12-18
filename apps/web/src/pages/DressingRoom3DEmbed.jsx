@@ -89,6 +89,16 @@ export default function DressingRoom3DEmbed() {
     );
   }
 
+  const outfitItemCount = Object.values(payload.outfitItems || {}).filter(Boolean).length;
+  const resolvedStandaloneMode =
+    typeof payload.standaloneMode === 'boolean'
+      ? payload.standaloneMode
+      : !payload.outfit && outfitItemCount <= 1;
+  const resolvedInitialShowAvatar =
+    typeof payload.initialShowAvatar === 'boolean'
+      ? payload.initialShowAvatar
+      : !resolvedStandaloneMode;
+
   return (
     <div className="min-h-screen w-full bg-[#FAF7F2]" data-testid="dressing-room-3d-embed">
       <DressingRoom3D
@@ -102,8 +112,12 @@ export default function DressingRoom3DEmbed() {
         skinColor={payload.skinColor}
         hair={payload.hair}
         shapeParams={payload.shapeParams || {}}
-        occasion={payload.occasion || 'daily'}
+        occasion={resolvedStandaloneMode ? undefined : (payload.occasion || 'daily')}
         closetItems={payload.closetItems || []}
+        initialShowAvatar={resolvedInitialShowAvatar}
+        standaloneMode={resolvedStandaloneMode}
+        focusedSlot={payload.focusedSlot}
+        weather={resolvedStandaloneMode ? null : payload.weather}
       />
     </div>
   );

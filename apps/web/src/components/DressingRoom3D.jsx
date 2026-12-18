@@ -1008,12 +1008,14 @@ export default function DressingRoom3D({
     () => closetItems || closetStore.getSnapshot?.().items || [],
     [closetItems]
   );
+  const isStandaloneItemView = Boolean(standaloneMode) || (!outfit && activeGarments.length <= 1);
   const aestheticEval = useOutfitEvaluation(visibleEvaluationItems, {
     weather: weather || outfit?.weather || null,
     occasion: occasion || outfit?.occasion || 'daily',
     location,
     closetItems: evalClosetItems,
     initialEvaluation: outfit?.aesthetic_evaluation || null,
+    enabled: !isStandaloneItemView,
   });
 
   const tightOverLooseConflict = aestheticEval?.tightOverLooseConflict || null;
@@ -1773,7 +1775,7 @@ export default function DressingRoom3D({
           </div>
 
           {/* ─── Aesthetic & Layering Conflict HUD Overlay ─── */}
-          {aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
+          {!isStandaloneItemView && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
             <div className="absolute bottom-20 start-4 z-30 max-w-xs sm:max-w-sm pointer-events-auto">
               <OutfitAestheticNotice
                 evaluation={aestheticEval}
