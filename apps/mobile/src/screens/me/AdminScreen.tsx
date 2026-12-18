@@ -32,6 +32,39 @@ import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { useAdminStore, adminStore } from '@mobile/lib/stores/adminStore';
 import { api, campaignApi } from '@mobile/lib/api';
+import { SUPPORTED_LANGUAGES } from '@mobile/lib/i18n';
+
+const MOBILE_LANG_MAP = Object.fromEntries(
+  SUPPORTED_LANGUAGES.map((l) => [l.code, l])
+);
+
+function formatMobileUserCountry(u: any): string {
+  const raw = u?.country || u?.address?.country || u?.home_location?.country || '';
+  const trimmed = String(raw).trim();
+  return trimmed || '—';
+}
+
+function formatMobileUserLanguage(u: any): string {
+  const raw = u?.language || u?.preferred_language || u?.locale || '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '—';
+  const baseCode = trimmed.split(/[-_]/)[0].toLowerCase();
+  const meta = MOBILE_LANG_MAP[baseCode];
+  return meta ? `${meta.nativeName} (${meta.code.toUpperCase()})` : trimmed;
+}
+
+function formatMobileUserGender(u: any, t: any): string {
+  const raw = u?.gender || u?.sex || '';
+  const norm = String(raw).trim().toLowerCase();
+  if (!norm) return '—';
+  if (norm === 'male' || norm === 'men' || norm === 'm') {
+    return t('profile.sex_male', { defaultValue: 'Male' });
+  }
+  if (norm === 'female' || norm === 'women' || norm === 'f') {
+    return t('profile.sex_female', { defaultValue: 'Female' });
+  }
+  return String(raw).trim();
+}
 
 type AdminTab =
   | 'overview'
@@ -308,15 +341,43 @@ export function AdminScreen() {
                 key={u.id || idx}
                 style={[styles.userRow, { backgroundColor: colors.card, borderColor: colors.border }]}
               >
-                <View style={styles.userInfo}>
-                  <Text style={[styles.userName, { color: colors.foreground }]}>
-                    {u.display_name || u.email}
+                <View style={styles.userHeaderRow}>
+                  <View style={styles.userInfo}>
+                    <Text style={[styles.userName, { color: colors.foreground }]}>
+                      {u.display_name || u.email}
+                    </Text>
+                    <Text style={[styles.userEmail, { color: colors.mutedFg }]}>{u.email}</Text>
+                  </View>
+                  <Text style={[styles.userRole, { color: colors.accent }]}>
+                    {(u.roles || []).join(', ') || 'User'}
                   </Text>
-                  <Text style={[styles.userEmail, { color: colors.mutedFg }]}>{u.email}</Text>
                 </View>
-                <Text style={[styles.userRole, { color: colors.accent }]}>
-                  {(u.roles || []).join(', ') || 'User'}
-                </Text>
+                <View style={[styles.userMetaColumns, { borderTopColor: colors.border }]}>
+                  <View style={styles.userMetaCol}>
+                    <Text style={[styles.userMetaLabel, { color: colors.mutedFg }]}>
+                      {t('profile.country', { defaultValue: 'Country' })}
+                    </Text>
+                    <Text style={[styles.userMetaValue, { color: colors.foreground }]} numberOfLines={1}>
+                      {formatMobileUserCountry(u)}
+                    </Text>
+                  </View>
+                  <View style={styles.userMetaCol}>
+                    <Text style={[styles.userMetaLabel, { color: colors.mutedFg }]}>
+                      {t('profile.language', { defaultValue: 'Language' })}
+                    </Text>
+                    <Text style={[styles.userMetaValue, { color: colors.foreground }]} numberOfLines={1}>
+                      {formatMobileUserLanguage(u)}
+                    </Text>
+                  </View>
+                  <View style={styles.userMetaCol}>
+                    <Text style={[styles.userMetaLabel, { color: colors.mutedFg }]}>
+                      {t('addItem.gender', { defaultValue: 'Gender' })}
+                    </Text>
+                    <Text style={[styles.userMetaValue, { color: colors.foreground }]} numberOfLines={1}>
+                      {formatMobileUserGender(u, t)}
+                    </Text>
+                  </View>
+                </View>
               </View>
             ))}
           </View>
@@ -501,13 +562,37 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
   },
   userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
     padding: spacing[3],
     borderRadius: radii.lg,
     borderWidth: 1,
     marginBottom: spacing[2],
+    gap: spacing[2],
+  },
+  userHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[2],
+  },
+  userMetaColumns: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    paddingTop: spacing[2],
+    gap: spacing[2],
+  },
+  userMetaCol: {
+    flex: 1,
+  },
+  userMetaLabel: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 10,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  userMetaValue: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
   },
   userInfo: {
     flex: 1,

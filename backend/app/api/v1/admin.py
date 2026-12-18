@@ -214,6 +214,20 @@ async def get_funnel_endpoint(_: dict = Depends(require_admin)) -> dict[str, Any
     return await get_funnel_metrics(db, now, users_total, items_total)
 
 
+def _normalize_user_demographics(doc: dict[str, Any]) -> None:
+    """Populate normalized top-level country, language, and gender fields on admin user records."""
+    addr = doc.get("address") if isinstance(doc.get("address"), dict) else {}
+    home_loc = doc.get("home_location") if isinstance(doc.get("home_location"), dict) else {}
+    raw_country = doc.get("country") or addr.get("country") or home_loc.get("country")
+    doc["country"] = str(raw_country).strip() if raw_country else None
+
+    raw_language = doc.get("preferred_language") or doc.get("locale")
+    doc["language"] = str(raw_language).strip() if raw_language else None
+
+    raw_gender = doc.get("gender") or doc.get("sex")
+    doc["gender"] = str(raw_gender).strip().lower() if raw_gender else None
+
+
 # -------------------- users --------------------
 @router.get("/users")
 async def list_users(
@@ -292,8 +306,10 @@ async def list_users(
         doc["calendar_connected"] = bool(
             (doc.get("google_calendar_tokens") or {}).get("refresh_token")
         )
-        # never leak the raw tokens object
+        # never leak raw OAuth/calendar tokens
         doc.pop("google_calendar_tokens", None)
+        doc.pop("google_oauth", None)
+        _normalize_user_demographics(doc)
 
         # add AI configuration and billing fields
         from app.services.credit_manager import modular_credits_to_usd

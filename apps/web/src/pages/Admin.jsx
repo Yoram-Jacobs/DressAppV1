@@ -24,6 +24,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import PrivacyBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 import { formatCurrency } from '@/lib/currency';
+import {
+  formatUserCountry,
+  formatUserLanguage,
+  formatUserGender,
+} from '@/lib/adminUserFormatters';
 const fmtCents = (cents, cur = 'USD') => formatCurrency(cents, cur);
 const fmtNum = (n) => new Intl.NumberFormat('en-US').format(n || 0);
 const PROVIDER_TONE = {
@@ -837,8 +842,8 @@ function TrendScoutSection() {
   );
 }
 // -------------------- Users --------------------
-function UsersSection() {
-  const { t } = useTranslation();
+export function UsersSection() {
+  const { t, i18n } = useTranslation();
   const { users: items, usersTotal: total, usersQuery } = useAdminStore();
   const [q, setQ] = useState(usersQuery || '');
 
@@ -895,6 +900,15 @@ function UsersSection() {
                   <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand">
                     {t('auth.displayName', { defaultValue: 'Display name' })}
                   </TableHead>
+                  <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand" data-testid="admin-users-col-country">
+                    {t('profile.country', { defaultValue: 'Country' })}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand" data-testid="admin-users-col-language">
+                    {t('profile.language', { defaultValue: 'Language' })}
+                  </TableHead>
+                  <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand" data-testid="admin-users-col-gender">
+                    {t('addItem.gender', { defaultValue: 'Gender' })}
+                  </TableHead>
                   <TableHead className="whitespace-nowrap px-4 py-3 text-[11px] font-bold uppercase tracking-wide text-text-brand">
                     {t('pages.admin.roles')}
                   </TableHead>
@@ -936,9 +950,9 @@ function UsersSection() {
               </TableHeader>
               <TableBody>
                 {items === null ? (
-                  <TableRow><TableCell colSpan={15} className="px-4 py-4"><Skeleton className="h-8 w-full" /></TableCell></TableRow>
+                  <TableRow><TableCell colSpan={18} className="px-4 py-4"><Skeleton className="h-8 w-full" /></TableCell></TableRow>
                 ) : items.length === 0 ? (
-                  <TableRow><TableCell colSpan={15} className="text-center text-[12px] text-text-brand py-6">{t('pages.admin.no_users_match')}</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={18} className="text-center text-[12px] text-text-brand py-6">{t('pages.admin.no_users_match')}</TableCell></TableRow>
                 ) : items.map((u) => {
                   const isAdmin = (u.roles || []).includes('admin');
                   const sub = u.subscription || {};
@@ -965,6 +979,9 @@ function UsersSection() {
                     >
                       <TableCell className="whitespace-nowrap text-text-brand text-[12px] px-4 py-3 max-w-[220px] truncate" title={u.email}>{u.email}</TableCell>
                       <TableCell className="whitespace-nowrap text-text-brand text-[12px] px-4 py-3">{u.display_name}</TableCell>
+                      <TableCell className="whitespace-nowrap text-text-brand text-[12px] px-4 py-3" data-testid="admin-users-cell-country">{formatUserCountry(u, i18n.language)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-text-brand text-[12px] px-4 py-3" data-testid="admin-users-cell-language">{formatUserLanguage(u)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-text-brand text-[12px] px-4 py-3" data-testid="admin-users-cell-gender">{formatUserGender(u, t)}</TableCell>
                       <TableCell className="whitespace-nowrap px-4 py-3">
                         {(u.roles || []).map((r) => (
                           <Badge key={r} variant="outline" className="text-[11px] me-1">{r}</Badge>
