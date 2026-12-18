@@ -279,12 +279,12 @@ export default function OutfitPlannerPane({
                   </p>
                 )}
 
-                {plannerOutfit?.aesthetic_evaluation &&
-                  ((Array.isArray(plannerOutfit.aesthetic_evaluation.issues) &&
-                    plannerOutfit.aesthetic_evaluation.issues.length > 0) ||
-                    plannerOutfit.aesthetic_evaluation.wardrobe_gap_note) && (
+                {(plannerEvaluation || plannerOutfit?.aesthetic_evaluation) &&
+                  ((Array.isArray((plannerEvaluation || plannerOutfit?.aesthetic_evaluation).issues) &&
+                    (plannerEvaluation || plannerOutfit?.aesthetic_evaluation).issues.length > 0) ||
+                    (plannerEvaluation || plannerOutfit?.aesthetic_evaluation).wardrobe_gap_note) && (
                     <OutfitAestheticNotice
-                      evaluation={plannerOutfit.aesthetic_evaluation}
+                      evaluation={plannerEvaluation || plannerOutfit?.aesthetic_evaluation}
                       defaultExpanded={true}
                       onReplaceItem={onReplaceItem}
                     />

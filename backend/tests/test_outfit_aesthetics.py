@@ -356,3 +356,111 @@ def test_non_wool_hoodie_without_base_layer_emits_missing_base_layer():
     codes = {i["code"] for i in res["issues"]}
     assert "missing_base_layer" in codes
     assert "wool_without_base_layer" not in codes
+
+
+def test_formal_patent_heels_with_casual_hoodie_jeans_emits_footwear_and_color_clashes():
+    hoodie = {
+        **_item("ow-hoodie", "outerwear", "קפוצ'ון עם רוכסן אפור", color="אפור", dress_code="casual"),
+        "sub_category": "סווטשירטים וקפוצ'ונים",
+        "item_type": "קפוצ'ון עם רוכסן",
+        "season": ["spring", "fall", "winter"],
+        "tags": ["עם קפוצ'ון", "רוכסן", "יומיומי", "אתלטי"],
+    }
+    base_tee = {
+        **_item("top-tee", "top", "חולצת בייסיק לבנה עם שרוול ארוך", color="לבן", dress_code="casual"),
+        "sub_category": "חולצות טי",
+        "season": ["spring", "summer", "fall", "winter"],
+    }
+    jeans = {
+        **_item("bot-jeans", "bottom", "ג'ינס כחול קלאסי בגזרה ישרה", color="כחול", dress_code="casual"),
+        "sub_category": "ג'ינס",
+        "season": ["spring", "summer", "fall", "winter"],
+    }
+    patent_heels = {
+        **_item("sh-patent", "shoes", "נעלי עקב לכה בורדו", color="בורדו", dress_code="formal"),
+        "sub_category": "עקבים",
+        "item_type": "נעלי עקב",
+        "season": ["spring", "fall", "winter"],
+        "tags": ["לכה", "מחודד", "אלגנט", "ערב"],
+    }
+    sneakers = {
+        **_item("sh-sneakers", "shoes", "סניקרס נמוכות בלבן וכחול נייבי", color="לבן", dress_code="casual"),
+        "sub_category": "סניקרס",
+        "season": ["spring", "summer", "fall", "winter"],
+    }
+
+    res = evaluate_outfit_aesthetics(
+        [hoodie, base_tee, jeans, patent_heels],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 16, "condition": "Clear"},
+        occasion="daily",
+        closet_items=[hoodie, base_tee, jeans, patent_heels, sneakers],
+    )
+    codes = {i["code"] for i in res["issues"]}
+    assert "footwear_formality_clash" in codes
+    assert "color_clash" in codes
+    assert res["is_aesthetic_pass"] is False
+    assert res["color_harmony"]["verdict"] == "clashing"
+    assert res["metrics"]["color"] <= 70
+    assert res["metrics"]["event"] <= 70
+    assert res["suggested_replacements"]["footwear_formality_clash"][0]["id"] == "sh-sneakers"
+
+    # Control 1: Swapping to casual white sneakers passes cleanly
+    clean_res = evaluate_outfit_aesthetics(
+        [hoodie, base_tee, jeans, sneakers],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 16, "condition": "Clear"},
+        occasion="daily",
+    )
+    assert clean_res["is_aesthetic_pass"] is True
+    assert clean_res["issues"] == []
+    assert clean_res["color_harmony"]["verdict"] == "harmonious"
+
+
+def test_smart_casual_blazer_jeans_and_business_heels_and_anchored_burgundy_do_not_false_positive():
+    # Control 2: Elevated smart-casual look (blazer + shirt + jeans + business heels)
+    blazer = _item("ow-blz", "outerwear", "Black Business Blazer", color="black", dress_code="business", fit="fitted")
+    shirt = _item("t-sh", "top", "White Button Shirt", color="white", dress_code="business", fit="fitted")
+    jeans = _item("b-jn", "bottom", "Dark Indigo Straight Jeans", color="indigo", dress_code="casual")
+    heels = _item("s-hl", "shoes", "Classic Black Closed-Toe Court Heels", color="black", dress_code="business")
+    res_elevated = evaluate_outfit_aesthetics(
+        [blazer, shirt, jeans, heels],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 16, "condition": "Clear"},
+    )
+    assert "footwear_formality_clash" not in {i["code"] for i in res_elevated["issues"]}
+
+    # Control 3: Anchored burgundy (navy trousers + burgundy top + burgundy shoes, or all-neutral + burgundy shoes)
+    navy_trousers = _item("b-nav", "bottom", "Navy Tailored Trousers", color="navy", dress_code="business")
+    burgundy_top = _item("t-bur", "top", "Burgundy Silk Blouse", color="burgundy", dress_code="business")
+    burgundy_shoes = _item("s-bur", "shoes", "Burgundy Leather Loafers", color="burgundy", dress_code="smart-casual")
+    res_anchored = evaluate_outfit_aesthetics(
+        [burgundy_top, navy_trousers, burgundy_shoes],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 18, "condition": "Clear"},
+    )
+    assert "color_clash" not in {i["code"] for i in res_anchored["issues"]}
+
+    grey_top = _item("t-gry", "top", "Grey Cashmere Knit Top", color="grey", dress_code="smart-casual")
+    black_pant = _item("b-blk", "bottom", "Black Chinos", color="black", dress_code="smart-casual")
+    res_neutral_accent = evaluate_outfit_aesthetics(
+        [grey_top, black_pant, burgundy_shoes],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 18, "condition": "Clear"},
+    )
+    assert "color_clash" not in {i["code"] for i in res_neutral_accent["issues"]}
+
+
+def test_formal_evening_garment_with_athletic_hoodie_emits_dresscode_mismatch():
+    gown = _item("dr-gown", "dress", "Black Evening Silk Gown", color="black", dress_code="formal")
+    hoodie = _item("ow-hd", "outerwear", "Grey Zip Hoodie", color="grey", dress_code="casual")
+    boots = _item("s-bt", "shoes", "Black Chelsea Boots", color="black", dress_code="smart-casual")
+
+    res = evaluate_outfit_aesthetics(
+        [gown, hoodie, boots],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 18, "condition": "Clear"},
+        occasion="daily",
+    )
+    assert "event_dresscode_mismatch" in {i["code"] for i in res["issues"]}
+    assert res["is_aesthetic_pass"] is False

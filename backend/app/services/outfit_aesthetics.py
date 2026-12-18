@@ -232,6 +232,60 @@ def _is_neutral_color_val(color_str: str) -> bool:
         return False
     return col in _NEUTRAL_COLORS or any(n in col for n in _NEUTRAL_COLORS)
 
+_ANALOGOUS_HUE_FAMILIES: frozenset[frozenset[str]] = frozenset({
+    frozenset({"blue_cobalt", "teal_cyan"}),
+    frozenset({"blue_cobalt", "purple_violet"}),
+    frozenset({"green_emerald", "teal_cyan"}),
+    frozenset({"red_burgundy", "pink_rose"}),
+    frozenset({"red_burgundy", "orange_rust"}),
+    frozenset({"orange_rust", "yellow_gold"}),
+    frozenset({"purple_violet", "pink_rose"}),
+})
+
+_FORMAL_EVENING_PATENT_TERMS = (
+    "patent", "patent leather", "stiletto", "stilettos", "evening", "gala",
+    "black tie", "black-tie", "tuxedo", "tailcoat", "ballgown", "ball gown",
+    "evening gown", "evening dress", "balmoral", "wholecut", "opera pump",
+    "לכה", "ערב", "שמלת ערב", "חליפת ערב", "סטילטו", "טוקסידו",
+    "سهرة", "لامع", "توكسيدو", "كعب عالي",
+)
+
+_ATHLETIC_LOUNGE_TERMS = (
+    "hoodie", "sweatshirt", "sweatpant", "sweatpants", "joggers", "tracksuit",
+    "track pant", "gym", "workout", "activewear", "sporty",
+    "running shoe", "running shoes", "flip-flop", "flip-flops", "slides",
+    "קפוצ'ון", "סווטשירט", "טרנינג", "ספורט", "אימון", "כפכפים",
+    "هودي", "سويت شيرت", "رياضي",
+)
+
+
+def classify_garment_formality_tier(item: dict[str, Any]) -> int:
+    """Classify garment formality tier from 1 (athletic/lounge) to 5 (formal/evening/patent)."""
+    if not isinstance(item, dict):
+        return 2
+    dc = str(item.get("dress_code") or item.get("formality") or "").strip().lower().replace("-", "_").replace(" ", "_")
+    text = _item_text(item)
+    role = _norm_role(item)
+
+    if dc in ("athletic", "sport", "sporty", "activewear", "loungewear", "gym"):
+        return 1
+    if dc in ("formal", "black_tie", "evening", "gala"):
+        return 5
+    if _has_any(text, _ATHLETIC_LOUNGE_TERMS):
+        return 1
+    if _has_any(text, _FORMAL_EVENING_PATENT_TERMS) and (role == "shoes" or any(w in text for w in ("tuxedo", "tailcoat", "gown", "evening dress", "black tie", "טוקסידו", "שמלת ערב"))):
+        return 5
+    if dc in ("business", "business_formal", "office", "professional"):
+        return 4
+    if dc in ("smart_casual", "business_casual", "semi_formal", "classic"):
+        return 3
+    if any(w in text for w in ("suit", "blazer", "dress shirt", "trouser", "slacks", "pump", "pumps", "heels", "חליפה", "בלייזר", "עקב", "עקבים")) and not any(w in text for w in ("hoodie", "sweatpant", "joggers", "sneaker", "קפוצ'ון")):
+        return 4
+    if any(w in text for w in ("chino", "chinos", "loafer", "loafers", "chelsea boot", "cardigan", "sweater", "polo", "blouse", "midi skirt", "צ'ינו", "מוקסינים", "קרדיגן", "סוודר")):
+        return 3
+    return 2
+
+
 _HIGH_FORMALITY_SLOTS = ("oxford", "balmoral", "wholecut", "pump", "heels", "stiletto", "tuxedo", "tailcoat", "gown", "suit", "blazer", "pantsuit", "skirt suit", "חליפה", "עקבים", "שמלת ערב")
 _CASUAL_ATHLETIC_ITEMS = ("sneaker", "sneakers", "trainer", "gym", "sweatpant", "sweatpants", "joggers", "tracksuit", "hoodie", "flip-flop", "flip-flops", "flip flop", "flip flops", "slides", "graphic tee", "backpack", "סניקרס", "קפוצ'ון", "טרנינג", "כפכפים", "תרמיל")
 _CAMO_KEYWORDS = ("camo", "camouflage", "הסוואה", "צבאי", "مموّه", "تمويه")
@@ -910,6 +964,9 @@ def evaluate_outfit_aesthetics(
         for w in ("vivaha", "hindu wedding", "diwali", "sangeet", "baraat", "holi", "mimouna", "aso ebi", "quinceanera")
     )
 
+    shoes_list = by_role.get("shoes", [])
+    bottoms_list = by_role.get("bottom", [])
+
     if not is_festive_cultural and len(accent_families) >= 2 and (
         len(accent_families) >= 3 or (is_multilayer_look and len(neutral_items) < 2)
     ):
@@ -927,6 +984,38 @@ def evaluate_outfit_aesthetics(
             )
         )
         score -= 18
+    elif (
+        not is_festive_cultural
+        and len(accent_families) == 2
+        and frozenset(accent_families) not in _ANALOGOUS_HUE_FAMILIES
+        and shoes_list
+    ):
+        shoe = shoes_list[0]
+        shoe_col = _extract_primary_color(shoe)
+        if shoe_col and not _is_neutral_color_val(shoe_col):
+            shoe_fam = _accent_hue_family(shoe_col)
+            same_fam_items = [it for it, col in accent_items if _accent_hue_family(col) == shoe_fam]
+            other_fam_items = [
+                it for it, col in accent_items
+                if _accent_hue_family(col) != shoe_fam and _norm_role(it) != "shoes"
+            ]
+            if len(same_fam_items) == 1 and other_fam_items:
+                shoe_id = str(shoe.get("id") or shoe.get("closet_item_id") or "")
+                other_id = str(other_fam_items[0].get("id") or other_fam_items[0].get("closet_item_id") or "")
+                issues.append(
+                    _build_issue(
+                        code="color_clash",
+                        severity="high",
+                        rule_id="rule_women_color_rule_of_three" if is_female else "rule_color_60_30_10",
+                        title="Unanchored Competing Accent Footwear",
+                        message=f"'{shoe.get('title') or shoe.get('name') or 'Shoes'}' ({shoe_col}) introduces an unanchored competing accent color against the outfit's other chromatic pieces.",
+                        action="Swap to neutral footwear (white, black, grey, navy, or tan) or echo the shoe color in a top or accessory.",
+                        affected_roles=["shoes", _norm_role(other_fam_items[0])],
+                        affected_item_ids=[x for x in (shoe_id, other_id) if x],
+                        replacement_role="shoes",
+                    )
+                )
+                score -= 16
 
     has_warm_neutral = any(any(wn in c for wn in _WARM_NEUTRALS) for _, c in colors_by_item)
     has_cool_neutral = any(any(cn in c for cn in _COOL_NEUTRALS) for _, c in colors_by_item)
@@ -947,8 +1036,6 @@ def evaluate_outfit_aesthetics(
         score -= 8
 
     # Suit-to-shoe & separates rules (particularly critical for tailored looks / men)
-    shoes_list = by_role.get("shoes", [])
-    bottoms_list = by_role.get("bottom", [])
     if shoes_list and (bottoms_list or outer_candidates):
         shoe = shoes_list[0]
         shoe_col = _extract_primary_color(shoe)
@@ -1336,6 +1423,57 @@ def evaluate_outfit_aesthetics(
                 )
             )
             score -= 18
+
+    if shoes_list and not any(i["code"] == "footwear_formality_clash" for i in issues):
+        shoe = shoes_list[0]
+        shoe_id = str(shoe.get("id") or shoe.get("closet_item_id") or "")
+        shoe_tier = classify_garment_formality_tier(shoe)
+        non_shoe_tiers = [(it, classify_garment_formality_tier(it)) for it in items if _norm_role(it) != "shoes"]
+        has_athletic_lounge = any(tier <= 1 for _, tier in non_shoe_tiers)
+        all_casual_or_athletic = len(non_shoe_tiers) >= 2 and all(tier <= 2 for _, tier in non_shoe_tiers)
+        if shoe_tier >= 5 and (has_athletic_lounge or all_casual_or_athletic):
+            issues.append(
+                _build_issue(
+                    code="footwear_formality_clash",
+                    severity="high",
+                    rule_id="rule_women_footwear_leg_elongation" if is_female else "rule_men_footwear_formality_ladder",
+                    title="Formal Footwear Paired with Casual Outfit",
+                    message=f"Formal/evening footwear ('{shoe.get('title') or shoe.get('name') or 'Shoes'}') clashes sharply with casual/athletic garments.",
+                    action="Swap to casual footwear (sneakers, casual boots, flats, or loafers) that matches the outfit's dress code.",
+                    affected_roles=["shoes"],
+                    affected_item_ids=[shoe_id] if shoe_id else [],
+                    replacement_role="shoes",
+                )
+            )
+            score -= 20
+
+    # Extreme non-shoe cross-garment formality clash (e.g. evening gown/tuxedo + hoodie/sweatpants)
+    formal_clothes = [it for it in items if _norm_role(it) != "shoes" and classify_garment_formality_tier(it) >= 5]
+    athletic_items = [it for it in items if classify_garment_formality_tier(it) <= 1]
+    if (
+        formal_clothes
+        and athletic_items
+        and not any(i["code"] in ("footwear_formality_clash", "event_dresscode_mismatch") for i in issues)
+    ):
+        casual_count = sum(1 for it in items if classify_garment_formality_tier(it) <= 2)
+        formal_count = sum(1 for it in items if classify_garment_formality_tier(it) >= 4)
+        offender = athletic_items[0] if formal_count > casual_count else formal_clothes[0]
+        offender_role = _norm_role(offender)
+        offender_id = str(offender.get("id") or offender.get("closet_item_id") or "")
+        issues.append(
+            _build_issue(
+                code="event_dresscode_mismatch",
+                severity="high",
+                rule_id="rule_women_dresscode_business_tiers" if is_female else "rule_men_dresscode_business_formal_interview",
+                title="Conflicting Formality Levels Across Outfit",
+                message="Formal evening/tailored pieces clash directly with athletic or loungewear garments.",
+                action="Align all pieces to a cohesive casual, smart-casual, or formal dress code.",
+                affected_roles=[offender_role],
+                affected_item_ids=[offender_id] if offender_id else [],
+                replacement_role=offender_role,
+            )
+        )
+        score -= 18
 
     # Belt vs shoe leather color sync
     if "belt" in by_role and shoes_list:
