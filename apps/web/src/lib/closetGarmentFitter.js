@@ -26,6 +26,11 @@
  */
 
 import { getDefaultAvatarAnatomy } from '@/components/DynamicAvatar';
+import {
+  createShoeOpacityPredicate,
+  analyzeShoeBoxOrientation,
+  resolvePairOrientationConsensus,
+} from './footwearOrientation';
 
 const SVG_W = 200;
 const SVG_H = 450;
@@ -1012,6 +1017,80 @@ export function analyzeFootwearCutout(croppedAlpha, cropW, cropH) {
 }
 
 /**
+ * Determines whether 2D footwear cutout boxes are upside down (overhead top-down
+ * wearer POV with `toeUp === true`) so 2D Outfit Canvas rotates each shoe 180 deg
+ * and swaps left/right pair slots onto the front-facing avatar's feet.
+ */
+export function detectFootwear2DOrientation(cropRgba, cropW, cropH, shoeAnalysis, garment = null) {
+  const neutral = {
+    flipLeft180: false,
+    flipRight180: false,
+    swapPair: false,
+    flipSingle180: false,
+  };
+  if (!cropRgba || cropW < 8 || cropH < 8) {
+    return neutral;
+  }
+  if (!shoeAnalysis?.isPaired && cropW / Math.max(1, cropH) > 1.25) {
+    return neutral;
+  }
+
+  const isOpaque = createShoeOpacityPredicate(cropRgba, cropW, cropH);
+  const bootText = [
+    garment?.sub_category,
+    garment?.subcategory,
+    garment?.item_name,
+    garment?.name,
+    garment?.category,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const isBoot = /\bboot(s|ie|ies)?\b/i.test(bootText);
+
+  const shouldFlipBox = (boxInfo) =>
+    Boolean(boxInfo?.toeUp && !boxInfo.isFrontThreeQuarter && (!isBoot || boxInfo.hasOverheadCavity));
+
+  if (shoeAnalysis?.isPaired) {
+    const toRegionBox = (box) => ({
+      px0: Math.max(0, box.x),
+      py0: Math.max(0, box.y),
+      px1: Math.min(cropW - 1, box.x + box.w - 1),
+      py1: Math.min(cropH - 1, box.y + box.h - 1),
+    });
+    const analyzed = [
+      toRegionBox(shoeAnalysis.leftBox),
+      toRegionBox(shoeAnalysis.rightBox),
+    ].map((rb) => analyzeShoeBoxOrientation(cropRgba, cropW, cropH, rb, isOpaque));
+    resolvePairOrientationConsensus(analyzed);
+
+    const flipLeft180 = shouldFlipBox(analyzed[0]);
+    const flipRight180 = shouldFlipBox(analyzed[1]);
+    return {
+      flipLeft180,
+      flipRight180,
+      swapPair: flipLeft180 && flipRight180,
+      flipSingle180: false,
+      boxes: analyzed,
+    };
+  }
+
+  const single = analyzeShoeBoxOrientation(
+    cropRgba,
+    cropW,
+    cropH,
+    { px0: 0, py0: 0, px1: cropW - 1, py1: cropH - 1 },
+    isOpaque
+  );
+  return {
+    flipLeft180: false,
+    flipRight180: false,
+    swapPair: false,
+    flipSingle180: shouldFlipBox(single),
+    boxes: [single],
+  };
+}
+
+/**
  * Detects and crops off a protruding hood dome at the top of a hoodie cutout so
  * 2D anterior rendering starts cleanly at the collar/shoulder junction (matching
  * the 3D Dressing Room anterior view) without colliding with the avatar's neck/chin.
@@ -1702,40 +1781,65 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const dy = effectiveYTop0 * SCALE;
     const dh = Math.max(8, (yBot0 - effectiveYTop0) * SCALE);
 
+    const cropRgba =
+      options.cropRgba ||
+      cropCanvas.getContext('2d', { willReadFrequently: true })?.getImageData(0, 0, cropW, cropH)?.data ||
+      null;
+    const orientation = detectFootwear2DOrientation(cropRgba, cropW, cropH, shoeAnalysis, garment);
+
+    const drawOrientedShoe = (sx, sy, sw, sh, dstX, dstY, dstW, dstH, flipX = false, flipY = false) => {
+      if (!flipX && !flipY) {
+        ctx.drawImage(cropCanvas, sx, sy, sw, sh, dstX, dstY, dstW, dstH);
+        return;
+      }
+      ctx.save();
+      ctx.translate(dstX + dstW * 0.5, dstY + dstH * 0.5);
+      ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+      ctx.drawImage(cropCanvas, sx, sy, sw, sh, -dstW * 0.5, -dstH * 0.5, dstW, dstH);
+      ctx.restore();
+    };
+
     if (shoeAnalysis.isPaired) {
       const { leftBox, rightBox } = shoeAnalysis;
-      // Draw ONLY the left shoe from the pair onto the avatar's left foot
-      ctx.drawImage(
-        cropCanvas,
-        leftBox.x,
-        leftBox.y,
-        leftBox.w,
-        leftBox.h,
-        dxLeft,
-        dy,
-        shoeW,
-        dh
-      );
-      // Draw ONLY the right shoe from the pair onto the avatar's right foot
-      ctx.drawImage(
-        cropCanvas,
-        rightBox.x,
-        rightBox.y,
-        rightBox.w,
-        rightBox.h,
-        dxRight,
-        dy,
-        shoeW,
-        dh
-      );
+      if (orientation.swapPair) {
+        // Wearer-POV top-down pair: rotating 180 deg puts collars at the top ankle
+        // and swaps wearer-right/left into viewer-left/right feet on the front-facing avatar.
+        drawOrientedShoe(rightBox.x, rightBox.y, rightBox.w, rightBox.h, dxLeft, dy, shoeW, dh, true, true);
+        drawOrientedShoe(leftBox.x, leftBox.y, leftBox.w, leftBox.h, dxRight, dy, shoeW, dh, true, true);
+      } else {
+        drawOrientedShoe(
+          leftBox.x,
+          leftBox.y,
+          leftBox.w,
+          leftBox.h,
+          dxLeft,
+          dy,
+          shoeW,
+          dh,
+          orientation.flipLeft180,
+          orientation.flipLeft180
+        );
+        drawOrientedShoe(
+          rightBox.x,
+          rightBox.y,
+          rightBox.w,
+          rightBox.h,
+          dxRight,
+          dy,
+          shoeW,
+          dh,
+          orientation.flipRight180,
+          orientation.flipRight180
+        );
+      }
+    } else if (orientation.flipSingle180) {
+      // Single upside-down shoe: rotate 180 deg onto right foot and mirror across centerline onto left foot.
+      drawOrientedShoe(0, 0, cropW, cropH, dxRight, dy, shoeW, dh, true, true);
+      drawOrientedShoe(0, 0, cropW, cropH, dxLeft, dy, shoeW, dh, false, true);
     } else {
-      // Single shoe in photo: draw onto right foot and mirror onto left foot
-      ctx.drawImage(cropCanvas, 0, 0, cropW, cropH, dxRight, dy, shoeW, dh);
-      ctx.save();
-      ctx.translate((g.x0 - footIn) * SCALE, dy);
-      ctx.scale(-1, 1);
-      ctx.drawImage(cropCanvas, 0, 0, cropW, cropH, 0, 0, shoeW, dh);
-      ctx.restore();
+      // Single upright shoe in photo: draw onto right foot and mirror onto left foot.
+      drawOrientedShoe(0, 0, cropW, cropH, dxRight, dy, shoeW, dh, false, false);
+      drawOrientedShoe(0, 0, cropW, cropH, dxLeft, dy, shoeW, dh, true, false);
     }
     return outCanvas;
   }
@@ -2802,7 +2906,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v7::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v8::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }
@@ -2894,7 +2998,10 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
               garment,
               roleKey,
               sex,
-              { hoodStripped }
+              {
+                hoodStripped,
+                cropRgba: activeCropCanvas === cropCanvas ? cropData : null,
+              }
             );
             if (fullCanvas400x900) {
               fitMode = 'photo_contour';
