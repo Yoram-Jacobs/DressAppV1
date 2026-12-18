@@ -4676,5 +4676,282 @@
     },
     "priority": 9,
     "example": "Smooth cotton base tucked cleanly at the waistband -> textured flannel or fine knit -> structured field jacket or overcoat anchored in navy + grey neutrals with one olive accent."
+  },
+  {
+    "id": "rule_occasion_date_night",
+    "category": "occasion_dress_code",
+    "title": "Date Night & Romantic Evening Calibration",
+    "rule_statement": "Aim for relaxed polish slightly elevated over everyday wear, favoring richer post-6pm tones (burgundy, navy, black, emerald), soft tactile fabrics (silk, fine knit, suede), and one focal statement piece.",
+    "negative_constraint": "Avoid athletic sweatpants, hoodies, gym bags, worn running shoes, or overly stiff corporate suiting.",
+    "criteria": {
+      "dress_codes": ["date-night", "smart-casual", "cocktail"],
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"],
+      "tags": ["date_night", "romantic", "evening", "dinner", "smart_elevated"]
+    },
+    "priority": 9,
+    "example": "Silk wrap blouse or crisp open-collar knit shirt with dark tailored trousers or midi skirt, suede boots or sleek loafers, and a compact structured bag."
+  },
+  {
+    "id": "rule_occasion_brunch_daytime",
+    "category": "occasion_dress_code",
+    "title": "Brunch & Daytime Social Dress Code",
+    "rule_statement": "Choose effortless, light-reflective daytime looks in breathable natural fibers (cotton, linen, poplin, lightweight knit) and soft/neutral palettes paired with clean daytime footwear and a neat everyday bag.",
+    "negative_constraint": "Avoid evening gowns, tuxedos, patent stilettos, heavy sequined clutches, gym wear, or rubber slides.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "brunch"],
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "headwear"],
+      "tags": ["brunch", "daytime", "cafe", "weekend_polish"]
+    },
+    "priority": 8,
+    "example": "Cream poplin shirt or airy midi dress with light-wash straight jeans or soft woven tote, tan leather loafers or clean white leather sneakers."
+  },
+  {
+    "id": "rule_occasion_athleisure_street",
+    "category": "occasion_dress_code",
+    "title": "Athleisure & Elevated Errand Polish",
+    "rule_statement": "Build cohesive athleisure from matching tonal technical knits or fleece anchored in neutrals, elevated with one structured third piece (trench, bomber, denim jacket, or clean minimalist sneakers).",
+    "negative_constraint": "Do not pair athletic joggers, leggings, or hoodies with formal patent leather shoes, evening clutches, silk neckties, or tuxedo tailoring.",
+    "criteria": {
+      "dress_codes": ["athleisure", "casual"],
+      "primary_roles": ["top", "bottom", "outerwear", "shoes", "bag", "headwear"],
+      "tags": ["athleisure", "errands", "sporty_casual", "off_duty"]
+    },
+    "priority": 8,
+    "example": "Charcoal matching crewneck and slim joggers with a crisp white base tee, structured camel trench or matte bomber, minimalist white leather sneakers, and a sleek crossbody."
+  },
+  {
+    "id": "rule_occasion_activewear_gym",
+    "category": "occasion_dress_code",
+    "title": "Activewear & Performance Training Standards",
+    "rule_statement": "Prioritize moisture-wicking, stretchable performance fabrics, supportive closed-toe athletic sneakers, and utilitarian gym bags suited to movement, sweat, and ventilation across every worn layer.",
+    "negative_constraint": "Never mix formal shoes, patent leather, wool blazers, silk blouses, dress trousers, evening jewelry, or rigid leather bags into workout outfits.",
+    "criteria": {
+      "dress_codes": ["activewear", "athletic", "gym"],
+      "primary_roles": ["top", "bottom", "outerwear", "shoes", "bag", "headwear"],
+      "tags": ["activewear", "gym", "workout", "training", "performance"]
+    },
+    "priority": 9,
+    "example": "Breathable tech tee or fitted sports top, moisture-wicking shorts or leggings, cushioned running shoes, and a nylon duffel bag."
+  },
+  {
+    "id": "rule_occasion_streetwear_urban",
+    "category": "occasion_dress_code",
+    "title": "Streetwear & Urban Silhouette Balance",
+    "rule_statement": "Balance intentionally oversized tops or outerwear with cleaner tapered or straight bottoms (or vice versa), anchor the palette in 2 neutrals, and let 1-2 hero items (jacket, graphic tee, sneakers, or cap) lead.",
+    "negative_constraint": "Avoid pairing formal eveningwear, patent dress pumps, or uncoordinated neon logos across every category at once.",
+    "criteria": {
+      "dress_codes": ["streetwear", "casual"],
+      "primary_roles": ["top", "bottom", "outerwear", "shoes", "bag", "headwear"],
+      "tags": ["streetwear", "urban", "relaxed", "contemporary"]
+    },
+    "priority": 8,
+    "example": "Washed black boxy tee under a structured olive work jacket, relaxed straight ecru carpenter trousers, retro low-top sneakers, and a clean twill cap."
+  },
+  {
+    "id": "rule_occasion_resort_vacation",
+    "category": "occasion_dress_code",
+    "title": "Resort, Cruise & Tropical Vacation Attire",
+    "rule_statement": "Focus on breezy linen, cotton gauze, viscose, and open weaves in sunlit neutrals or coastal hues; transition smoothly from daytime espadrilles/sandals to evening Resort Chic with refined flats, loafers, or woven accessories.",
+    "negative_constraint": "Avoid heavy winter wool coats, bulky fleece, stiff corporate suiting, neckties, and chunky winter boots in warm resort climates.",
+    "criteria": {
+      "dress_codes": ["resort", "vacation", "beach", "smart-casual"],
+      "min_temp_c": 20.0,
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "headwear"],
+      "tags": ["resort", "vacation", "tropical", "cruise", "summer_escape"]
+    },
+    "priority": 8,
+    "example": "Relaxed ivory linen camp-collar shirt with navy drawstring trousers, tan leather sandals or suede loafers, and a raffia tote or sun hat."
+  },
+  {
+    "id": "rule_occasion_airport_travel",
+    "category": "occasion_dress_code",
+    "title": "Airport & Long-Haul Travel Layering",
+    "rule_statement": "Use breathable, wrinkle-resistant layers (merino knit, cotton tee, packable overshirt/jacket) for cabin temperature swings, comfortable stretch bottoms, easy slip-on closed shoes, and a hands-free structured carry-on/crossbody.",
+    "negative_constraint": "Avoid rigid tight denim, stilettos, noisy oversized metal jewelry, complex buckled boots, or delicate easily creased silk/linen.",
+    "criteria": {
+      "dress_codes": ["travel", "airport", "casual", "smart-casual"],
+      "primary_roles": ["top", "bottom", "outerwear", "shoes", "bag", "accessory"],
+      "tags": ["airport", "travel", "flight", "commute", "comfort"]
+    },
+    "priority": 8,
+    "example": "Breathable white tee layered under a merino cardigan and lightweight trench/bomber, dark stretch knit trousers, slip-on leather sneakers, and a soft crossbody."
+  },
+  {
+    "id": "rule_occasion_creative_gallery",
+    "category": "occasion_dress_code",
+    "title": "Creative, Studio & Art Gallery Dress Code",
+    "rule_statement": "Express personality through sculptural silhouettes, rich texture pairings (bouclé, brushed wool, raw denim, leather), or one bold color/artistic accessory while grounding the overall outfit in cohesive proportions.",
+    "negative_constraint": "Avoid wearing sloppy gymwear or pairing clashing random themes without a unifying neutral, silhouette, or intentional color thread.",
+    "criteria": {
+      "dress_codes": ["creative", "smart-casual", "cocktail"],
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"],
+      "tags": ["creative", "gallery", "studio", "arts", "startup", "expressive"]
+    },
+    "priority": 7,
+    "example": "Architectural charcoal wide-leg trousers, fitted black mock-neck, textured rust suede jacket or sculptural tote, and sleek leather ankle boots."
+  },
+  {
+    "id": "rule_occasion_lounge_wfh",
+    "category": "occasion_dress_code",
+    "title": "Loungewear & Elevated Work-From-Home",
+    "rule_statement": "Prioritize soft natural knits and matching lounge co-ords that feel effortless off-camera while keeping a neat neckline, crisp collar, or subtle knit cardigan waist-up for impromptu video calls.",
+    "negative_constraint": "Avoid worn, stained, stretched-out sleepwear, or pairing harsh rigid formal shoes/evening accessories with lounge bottoms.",
+    "criteria": {
+      "dress_codes": ["lounge", "loungewear", "wfh", "casual"],
+      "primary_roles": ["top", "bottom", "outerwear", "shoes"],
+      "tags": ["lounge", "loungewear", "wfh", "home", "co_ord", "relaxed"]
+    },
+    "priority": 7,
+    "example": "Matching oatmeal ribbed knit set with a clean crewneck or lightweight draped cardigan and soft leather house mules."
+  },
+  {
+    "id": "rule_occasion_formality_ladder_1_to_5",
+    "category": "occasion_dress_code",
+    "title": "Universal 1-to-5 Formality Ladder (All Categories)",
+    "rule_statement": "Rank every item across all categories on one ladder: 1 Athletic/Lounge, 2 Casual, 3 Smart/Business Casual, 4 Business Formal/Tailored, 5 Black Tie/Evening Patent. Keep core outfit pieces within 1 tier (max 2 for deliberate high-low).",
+    "negative_constraint": "Never mix Tier 5 evening/patent pieces (shoes, clutches, satin/sequin items, tuxedos) with Tier 1-2 casual/athletic outfits, or Tier 1 gym/cap pieces with Tier 4-5 tailored wear.",
+    "criteria": {
+      "dress_codes": ["activewear", "athletic", "casual", "smart-casual", "business", "semi-formal", "cocktail", "formal", "black-tie", "white-tie"],
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "headwear", "belt", "scarf", "necktie", "accessory"],
+      "tags": ["formality", "formality_ladder", "all_categories", "dress_code_coherence"]
+    },
+    "priority": 10,
+    "example": "Tier 1 hoodie + Tier 2 jeans + Tier 2 sneakers works; adding Tier 5 patent heels or a beaded evening clutch breaks the formality ladder."
+  },
+  {
+    "id": "rule_color_three_color_cap",
+    "category": "color_harmony",
+    "title": "The 3-Color Maximum Rule (All Categories)",
+    "rule_statement": "Keep the entire outfit—including tops, bottoms, outerwear, dresses, footwear, bags, headwear, belts, and scarves—within at most 3 distinct hue families (typically 2 neutrals plus 1 accent color).",
+    "negative_constraint": "Do not introduce a 4th competing chromatic hue or an unanchored single-item accent in shoes, bags, hats, outerwear, or belts.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business", "formal", "date-night", "brunch", "streetwear"],
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "headwear", "belt", "scarf", "accessory"],
+      "tags": ["3-color", "three_color", "color_cap", "palette_cohesion"]
+    },
+    "priority": 9,
+    "example": "White tee + blue denim + grey hoodie (neutrals/denim) pairs cleanly with white or navy shoes; adding an unanchored red bag or hat breaks cohesion."
+  },
+  {
+    "id": "rule_color_60_30_10_all_categories",
+    "category": "color_harmony",
+    "title": "60-30-10 Proportion Across Every Category",
+    "rule_statement": "Assign 60% visual area to the dominant anchor (dress, suit, coat, or trousers+top), 30% to a supporting garment/layer, and 10% accent focused across cohesive small items (shoes, bag, hat, belt, scarf, or jewelry).",
+    "negative_constraint": "Do not split visual weight evenly between competing bright hues or scatter mismatched accent colors across shoes, bag, and headwear.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business", "formal", "date-night", "brunch"],
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "headwear", "belt", "scarf", "accessory"],
+      "tags": ["60-30-10", "color_ratio", "accent_balance", "all_categories"]
+    },
+    "priority": 9,
+    "example": "60% Charcoal wool trousers and coat, 30% Crisp cream knit top, 10% Burgundy leather bag echoed with burgundy loafers."
+  },
+  {
+    "id": "rule_color_sandwich_bookending_universal",
+    "category": "color_harmony",
+    "title": "Universal Sandwich & Color Bookending (All Categories)",
+    "rule_statement": "Echo a garment's color, tone, or leather finish across separated categories—top or outerwear matched to footwear, bag matched to belt or headwear—to frame the midsection and anchor any bold accent.",
+    "negative_constraint": "Avoid leaving a single saturated accent piece (whether shoe, bag, hat, jacket, or belt) visually stranded with zero matching echo or neutral bridge.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business", "streetwear", "date-night"],
+      "primary_roles": ["top", "bottom", "outerwear", "shoes", "bag", "headwear", "belt", "scarf"],
+      "tags": ["sandwich", "sandwich_rule", "bookending", "color_echo"]
+    },
+    "priority": 8,
+    "example": "Burgundy silk top + navy tailored trousers + burgundy loafers (or cognac belt + cognac boots) bookends the palette intentionally."
+  },
+  {
+    "id": "rule_color_inclusive_undertone_monk_scale",
+    "category": "color_harmony",
+    "title": "Inclusive Skin-Tone & Undertone Harmony (Monk 1-10)",
+    "rule_statement": "Match color value and undertone across the full Monk Skin Tone spectrum (1-10): rich jewel tones, warm terracotta, cobalt, emerald, gold, and crisp ivory elevate deeper tones (Monk 6-10) without defaulting to fair-skin rules.",
+    "negative_constraint": "Do not prescribe washed-out pastel beige or dusty grey near the face universally without checking contrast and undertone warmth.",
+    "criteria": {
+      "primary_roles": ["top", "dress", "outerwear", "scarf", "headwear"],
+      "tags": ["undertone", "seasonal_color", "monk_scale", "inclusive_color", "skin_tone"]
+    },
+    "priority": 8,
+    "example": "Deep warm undertone (Monk 8) glows in rich terracotta, mustard gold, espresso, and cream; deep cool undertone shines in cobalt, magenta, emerald, and optic white."
+  },
+  {
+    "id": "rule_color_seasonal_spring_autumn_warm",
+    "category": "color_harmony",
+    "title": "Seasonal Color Analysis: Warm Flow (Spring & Autumn)",
+    "rule_statement": "Spring (warm, bright/clear) excels in coral, warm ivory, turquoise, camel, and bright navy. Autumn (warm, muted/rich) excels in olive, rust, terracotta, mustard, espresso, and warm gold hardware near the face.",
+    "negative_constraint": "Avoid harsh icy blue-white, cool slate grey, or stark silver jewelry directly beside the face for strong warm undertones unless bridged.",
+    "criteria": {
+      "primary_roles": ["top", "dress", "outerwear", "scarf", "headwear"],
+      "tags": ["seasonal_color", "undertone", "spring", "autumn", "warm_undertone"]
+    },
+    "priority": 7,
+    "example": "Warm Autumn: Olive field jacket over warm cream knit, camel trousers, espresso suede boots, and brushed gold accessories."
+  },
+  {
+    "id": "rule_color_seasonal_summer_winter_cool",
+    "category": "color_harmony",
+    "title": "Seasonal Color Analysis: Cool Flow (Summer & Winter)",
+    "rule_statement": "Summer (cool, soft/muted) excels in dusty rose, slate blue, soft navy, heather grey, and taupe. Winter (cool, high-contrast/clear) excels in optic white, true black, burgundy, emerald, cobalt, and silver/platinum hardware.",
+    "negative_constraint": "Avoid muddy yellow-orange, camel, or warm mustard directly under the chin for distinctly cool undertones.",
+    "criteria": {
+      "primary_roles": ["top", "dress", "outerwear", "scarf", "headwear"],
+      "tags": ["seasonal_color", "undertone", "summer", "winter", "cool_undertone"]
+    },
+    "priority": 7,
+    "example": "Cool Winter: Crisp optic white shirt beneath true black tailored blazer, charcoal trousers, burgundy accent scarf/loafer, and silver watch."
+  },
+  {
+    "id": "rule_style_universal_third_piece",
+    "category": "silhouette_proportion",
+    "title": "Universal Third-Piece Elevation Rule",
+    "rule_statement": "A base top and bottom (or single dress) forms a canvas; adding one intentional third piece—blazer, cardigan, jacket, vest, scarf, structured belt, hat, or hero bag—completes the silhouette and elevates every dress code.",
+    "negative_constraint": "Avoid piling 4+ competing statement layers or oversized accessories at once, which overwhelms the frame and creates visual noise.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business", "date-night", "brunch", "streetwear", "travel"],
+      "primary_roles": ["outerwear", "belt", "scarf", "bag", "headwear", "accessory"],
+      "tags": ["third_piece", "third piece", "layering", "styling_formula", "elevation"]
+    },
+    "priority": 8,
+    "example": "White tee + straight blue jeans elevated with a navy blazer, crisp silk neck scarf, or camel trench coat."
+  },
+  {
+    "id": "rule_silhouette_kibbe_line_harmony",
+    "category": "silhouette_proportion",
+    "title": "Kibbe-Inspired Body-Line & Fabric Structure Harmony",
+    "rule_statement": "Echo natural skeletal lines in garment cut and drape: angular/Yang frames shine in crisp structured tailoring and clean geometry; soft/Yin frames shine in fluid drape, waist shaping, and rounded seams; balanced frames blend both.",
+    "negative_constraint": "Avoid burying soft rounded lines under stiff boxy un-tailored armor, or draping overly ruffled flimsy fabrics onto sharp angular shoulders.",
+    "criteria": {
+      "primary_roles": ["top", "bottom", "dress", "outerwear"],
+      "tags": ["kibbe", "body_line", "structure_vs_drape", "silhouette"]
+    },
+    "priority": 7,
+    "example": "Soft fluid frame: draped silk wrap top with tailored tapered trousers; angular frame: crisp double-breasted structured blazer with straight wool trousers."
+  },
+  {
+    "id": "rule_texture_material_formality_all_categories",
+    "category": "texture_material",
+    "title": "Material-Finish Formality Alignment (All Categories)",
+    "rule_statement": "Fabric finish sets formality across every category: matte fleece/jersey/canvas/nylon reads casual (1-2), twill/suede/knit/denim reads smart casual (3), worsted wool/smooth leather reads business (4), patent/satin/velvet/sequin reads formal (5).",
+    "negative_constraint": "Never mix extreme high-shine evening finishes (patent leather, satin clutch, sequined top) or rough gym nylon (windbreaker, mesh cap, rubber slides) with opposing dress-code categories.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business", "cocktail", "formal", "black-tie"],
+      "primary_roles": ["top", "bottom", "dress", "outerwear", "shoes", "bag", "headwear", "belt", "scarf"],
+      "tags": ["material_formality", "patent", "satin", "fleece", "texture", "all_categories"]
+    },
+    "priority": 9,
+    "example": "Matte canvas backpack + fleece hoodie + denim jeans stay aligned at Tier 1-2; glossy patent leather pumps or a satin evening clutch belong with Tier 4-5 tailoring."
+  },
+  {
+    "id": "rule_accessories_universal_cohesion",
+    "category": "occasion_dress_code",
+    "title": "Cross-Category Accessory Formality & Accent Sync",
+    "rule_statement": "Treat bags, headwear, belts, scarves, ties, and watches as full outfit citizens: match their formality tier to the garments, sync leather/metal finishes where visible, and anchor any chromatic accessory to the outfit's accent or neutrals.",
+    "negative_constraint": "Avoid baseball caps with tailored suits, gym backpacks with evening gowns, sequined clutches with casual hoodies, or mismatched black/brown dress leathers.",
+    "criteria": {
+      "dress_codes": ["casual", "smart-casual", "business", "cocktail", "formal", "black-tie", "date-night", "brunch"],
+      "primary_roles": ["bag", "headwear", "belt", "scarf", "necktie", "watch", "accessory", "shoes"],
+      "tags": ["accessories", "bag", "headwear", "belt", "scarf", "all_categories", "cohesion"]
+    },
+    "priority": 9,
+    "example": "Black leather belt, structured black crossbody, silver watch, and black loafers anchor a navy-and-white smart-casual outfit."
   }
 ]

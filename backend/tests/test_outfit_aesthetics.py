@@ -464,3 +464,151 @@ def test_formal_evening_garment_with_athletic_hoodie_emits_dresscode_mismatch():
     )
     assert "event_dresscode_mismatch" in {i["code"] for i in res["issues"]}
     assert res["is_aesthetic_pass"] is False
+
+
+def test_rules_apply_to_all_categories_bag_headwear_scarf_outerwear():
+    # 1. Evening sequined red clutch on casual hoodie + jeans + sneakers -> accessory_formality_clash + color_clash on bag
+    hoodie = _item("ow-h", "outerwear", "Grey Zip Hoodie", color="grey", dress_code="casual")
+    tee = _item("t-w", "top", "White Long-Sleeve Tee", color="white", dress_code="casual")
+    jeans = _item("b-j", "bottom", "Blue Straight Jeans", color="blue", dress_code="casual")
+    sneakers = _item("s-sn", "shoes", "White Low-Top Sneakers", color="white", dress_code="casual")
+    red_clutch = _item("bg-cl", "bag", "Red Sequined Evening Clutch", color="red", dress_code="formal")
+    canvas_tote = _item("bg-tt", "bag", "Beige Canvas Tote Bag", color="beige", dress_code="casual")
+
+    res_bag = evaluate_outfit_aesthetics(
+        [hoodie, tee, jeans, sneakers, red_clutch],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 16, "condition": "Clear"},
+        occasion="daily",
+        closet_items=[hoodie, tee, jeans, sneakers, red_clutch, canvas_tote],
+    )
+    bag_issues = {i["code"]: i for i in res_bag["issues"]}
+    assert "accessory_formality_clash" in bag_issues
+    assert bag_issues["accessory_formality_clash"]["affected_roles"] == ["bag"]
+    assert "color_clash" in bag_issues
+    assert bag_issues["color_clash"]["replacement_role"] if "replacement_role" in bag_issues["color_clash"] else bag_issues["color_clash"]["affected_roles"][0] == "bag"
+    assert res_bag["suggested_replacements"]["accessory_formality_clash"][0]["id"] == "bg-tt"
+
+    # Control: swapping to neutral casual tote passes cleanly
+    res_bag_clean = evaluate_outfit_aesthetics(
+        [hoodie, tee, jeans, sneakers, canvas_tote],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 16, "condition": "Clear"},
+        occasion="daily",
+    )
+    assert res_bag_clean["is_aesthetic_pass"] is True
+
+    # 2. Baseball cap with tailored business suit -> accessory_formality_clash on headwear
+    suit_jacket = _item("ow-sj", "outerwear", "Navy Tailored Suit Blazer", color="navy", dress_code="business")
+    dress_shirt = _item("t-ds", "top", "White Dress Shirt", color="white", dress_code="business")
+    suit_pants = _item("b-sp", "bottom", "Navy Suit Trousers", color="navy", dress_code="business")
+    oxfords = _item("s-ox", "shoes", "Black Leather Oxfords", color="black", dress_code="business")
+    baseball_cap = _item("hw-cap", "headwear", "Black Baseball Cap", color="black", dress_code="casual")
+
+    res_cap = evaluate_outfit_aesthetics(
+        [suit_jacket, dress_shirt, suit_pants, oxfords, baseball_cap],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 18, "condition": "Clear"},
+        occasion="business",
+    )
+    cap_issues = {i["code"]: i for i in res_cap["issues"]}
+    assert "accessory_formality_clash" in cap_issues
+    assert "headwear" in cap_issues["accessory_formality_clash"]["affected_roles"]
+
+    # 3. Unanchored accent on outerwear/bag without clashing shoe (burgundy top + burgundy bag passes)
+    burg_top = _item("t-bur", "top", "Burgundy Silk Blouse", color="burgundy", dress_code="business")
+    navy_pants = _item("b-nav", "bottom", "Navy Tailored Trousers", color="navy", dress_code="business")
+    burg_bag = _item("bg-bur", "bag", "Burgundy Leather Satchel", color="burgundy", dress_code="business")
+    res_anchored_bag = evaluate_outfit_aesthetics(
+        [burg_top, navy_pants, burg_bag],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 18, "condition": "Clear"},
+    )
+    assert "color_clash" not in {i["code"] for i in res_anchored_bag["issues"]}
+
+    # 4. Bold patterned scarf + bold floral top -> pattern_clash
+    floral_top = _item("t-fl", "top", "Floral Printed Blouse", color="white", pattern="floral")
+    plaid_scarf = _item("sc-pl", "scarf", "Bold Plaid Wool Scarf", color="navy", pattern="plaid")
+    black_pants = _item("b-blk", "bottom", "Black Straight Trousers", color="black")
+    res_scarf = evaluate_outfit_aesthetics(
+        [floral_top, black_pants, plaid_scarf],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 15, "condition": "Clear"},
+    )
+    assert "pattern_clash" in {i["code"] for i in res_scarf["issues"]}
+
+
+def test_new_modern_occasion_dress_code_guards():
+    hoodie = _item("ow-hd", "outerwear", "Grey Hoodie", color="grey", dress_code="casual")
+    tee = _item("t-w", "top", "White Cotton Tee", color="white", dress_code="casual")
+    jeans = _item("b-j", "bottom", "Dark Jeans", color="indigo", dress_code="casual")
+    sneakers = _item("s-sn", "shoes", "White Sneakers", color="white", dress_code="casual")
+
+    res_dn = evaluate_outfit_aesthetics(
+        [hoodie, tee, jeans, sneakers],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 18, "condition": "Clear"},
+        occasion="date night",
+    )
+    assert "event_dresscode_mismatch" in {i["code"] for i in res_dn["issues"]}
+
+    tux = _item("ow-tx", "outerwear", "Black Tuxedo Jacket", color="black", dress_code="formal")
+    res_brunch = evaluate_outfit_aesthetics(
+        [tux, tee, jeans, sneakers],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 22, "condition": "Clear"},
+        occasion="brunch",
+    )
+    assert "event_dresscode_mismatch" in {i["code"] for i in res_brunch["issues"]}
+
+    blazer = _item("ow-blz", "outerwear", "Navy Structured Blazer", color="navy", dress_code="business")
+    res_gym = evaluate_outfit_aesthetics(
+        [blazer, tee, jeans, sneakers],
+        user_profile={"sex": "male"},
+        weather={"temp_c": 20, "condition": "Clear"},
+        occasion="gym workout",
+    )
+    assert "event_dresscode_mismatch" in {i["code"] for i in res_gym["issues"]}
+
+    coat = _item("ow-wc", "outerwear", "Heavy Wool Overcoat", color="charcoal", dress_code="business")
+    res_resort = evaluate_outfit_aesthetics(
+        [coat, tee, jeans, sneakers],
+        user_profile={"sex": "female"},
+        weather={"temp_c": 27, "condition": "Clear"},
+        occasion="resort vacation",
+    )
+    assert "event_dresscode_mismatch" in {i["code"] for i in res_resort["issues"]}
+
+
+def test_new_rag_rules_retrieve_correctly():
+    from app.services import fashion_rules_rag
+    from app.services.fashion_rules_rag import initialize_rules_cache, retrieve_fashion_axioms
+
+    fashion_rules_rag._RULES_CACHE.clear()
+    fashion_rules_rag._RULES_BY_ID.clear()
+    initialize_rules_cache()
+
+    cases = [
+        ("date night dinner", "rule_occasion_date_night"),
+        ("sunday brunch outfit", "rule_occasion_brunch_daytime"),
+        ("athleisure errands", "rule_occasion_athleisure_street"),
+        ("gym workout training", "rule_occasion_activewear_gym"),
+        ("urban streetwear look", "rule_occasion_streetwear_urban"),
+        ("tropical resort vacation", "rule_occasion_resort_vacation"),
+        ("airport flight outfit", "rule_occasion_airport_travel"),
+        ("wfh loungewear", "rule_occasion_lounge_wfh"),
+        ("art gallery creative", "rule_occasion_creative_gallery"),
+        ("3-color outfit balance", "rule_color_three_color_cap"),
+        ("60-30-10 color ratio", "rule_color_60_30_10_all_categories"),
+        ("sandwich bookending rule", "rule_color_sandwich_bookending_universal"),
+        ("seasonal color warm autumn undertone", "rule_color_seasonal_spring_autumn_warm"),
+        ("seasonal color cool winter undertone", "rule_color_seasonal_summer_winter_cool"),
+        ("monk skin tone undertone", "rule_color_inclusive_undertone_monk_scale"),
+        ("third piece styling formula", "rule_style_universal_third_piece"),
+        ("kibbe body line harmony", "rule_silhouette_kibbe_line_harmony"),
+        ("patent leather formality accessory", "rule_occasion_formality_ladder_1_to_5"),
+    ]
+    for query, expected_id in cases:
+        rules = retrieve_fashion_axioms(user_text=query, occasion="", top_k=10)
+        got = {r.id for r in rules}
+        assert expected_id in got, f"Query {query!r} did not retrieve {expected_id!r}; got {got}"

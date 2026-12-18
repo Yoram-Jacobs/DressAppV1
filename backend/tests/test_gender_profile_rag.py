@@ -28,7 +28,7 @@ def ensure_fresh_rules_cache():
 
 def test_seed_contains_all_validated_rules():
     rules = get_all_rules()
-    assert len(rules) == 172
+    assert len(rules) == 193
 
     ids = [r.id for r in rules]
     assert len(ids) == len(set(ids))

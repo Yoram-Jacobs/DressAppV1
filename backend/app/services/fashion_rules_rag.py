@@ -941,7 +941,8 @@ def retrieve_fashion_axioms(
             add_rule("rule_psychology_warmth_competence_navy")
             add_rule("rule_tailoring_proportions_collar_button")
             add_rule("rule_accessories_leather_hardware_sync")
-    elif any(w in text_corpus for w in ("date", "romantic", "sexy", "cocktail", "יציאה", "דייט", "alluring")):
+    elif any(w in text_corpus for w in ("date night", "date-night", "date", "romantic", "sexy", "יציאה", "דייט", "alluring")):
+        add_rule("rule_occasion_date_night")
         if is_female:
             add_rule("rule_psychology_singular_reveal")
             add_rule("rule_women_style_one_bold_focal")
@@ -951,13 +952,42 @@ def retrieve_fashion_axioms(
         else:
             add_rule("rule_psychology_singular_reveal")
             add_rule("rule_occasion_smart_casual")
+    elif any(w in text_corpus for w in ("cocktail", "קוקטייל")):
+        add_rule("rule_occasion_formality_ladder_1_to_5")
+        add_rule("rule_texture_material_formality_all_categories")
+        add_rule("rule_accessories_universal_cohesion")
+    elif any(w in text_corpus for w in ("brunch", "בראנץ'", "בראנץ")):
+        if is_female and any(w in text_corpus for w in ("smart-casual", "smart casual", "business casual")):
+            add_rule("rule_women_dresscode_casual_smart_casual")
+            add_rule("rule_women_style_third_piece_rule")
+        elif is_male and any(w in text_corpus for w in ("smart-casual", "smart casual", "business casual")):
+            add_rule("rule_men_dresscode_smart_business_casual")
+            add_rule("rule_men_style_odd_jacket_separates_contrast")
+        add_rule("rule_occasion_brunch_daytime")
+        add_rule("rule_style_universal_third_piece")
+    elif any(w in text_corpus for w in ("athleisure", "off-duty", "off duty", "אתלטי קז'ואל")):
+        add_rule("rule_occasion_athleisure_street")
+        add_rule("rule_occasion_formality_ladder_1_to_5")
+    elif any(w in text_corpus for w in ("activewear", "gym", "workout", "training", "fitness", "חדר כושר", "אימון", "כושר")):
+        add_rule("rule_occasion_activewear_gym")
+        add_rule("rule_occasion_formality_ladder_1_to_5")
+    elif any(w in text_corpus for w in ("streetwear", "street style", "urban", "סטריט", "סטריטוור")):
+        add_rule("rule_occasion_streetwear_urban")
+        add_rule("rule_color_three_color_cap")
+    elif any(w in text_corpus for w in ("resort", "vacation", "cruise", "tropical", "beach", "חופשה", "ריזורט", "חוף")):
+        add_rule("rule_occasion_resort_vacation")
+    elif any(w in text_corpus for w in ("airport", "flight", "long-haul", "travel outfit", "שדה תעופה", "טיסה", "נסיעה")):
+        add_rule("rule_occasion_airport_travel")
+    elif any(w in text_corpus for w in ("loungewear", "lounge", "wfh", "work from home", "עבודה מהבית", "בבית")):
+        add_rule("rule_occasion_lounge_wfh")
     elif any(w in text_corpus for w in ("kid", "child", "children", "baby", "infant", "toddler", "ילד", "ילדה", "תינוק", "ילדים")):
         add_rule("rule_pediatric_textile_sensory_safety")
-    elif any(w in text_corpus for w in ("creative", "tech", "startup", "agency", "nonconformity", "sneaker")):
+    elif any(w in text_corpus for w in ("creative", "gallery", "studio", "tech", "startup", "agency", "nonconformity", "sneaker", "גלריה", "יצירתי")):
+        add_rule("rule_occasion_creative_gallery")
         add_rule("rule_style_creative_nonconformity")
         if is_female:
             add_rule("rule_women_style_wrong_shoe_theory")
-    elif any(w in text_corpus for w in ("smart-casual", "smart casual", "business casual", "dinner", "brunch", "מסעדה")):
+    elif any(w in text_corpus for w in ("smart-casual", "smart casual", "business casual", "dinner", "מסעדה")):
         if is_female:
             add_rule("rule_women_dresscode_casual_smart_casual")
             add_rule("rule_women_style_third_piece_rule")
@@ -966,11 +996,13 @@ def retrieve_fashion_axioms(
             add_rule("rule_men_style_odd_jacket_separates_contrast")
         else:
             add_rule("rule_occasion_smart_casual")
+        add_rule("rule_style_universal_third_piece")
     elif any(w in text_corpus for w in ("casual", "weekend", "everyday", "קז'ואל", "יומיום")):
         if is_female:
             add_rule("rule_women_dresscode_casual_smart_casual")
         elif is_male:
             add_rule("rule_men_dresscode_casual_weekend")
+        add_rule("rule_occasion_formality_ladder_1_to_5")
 
     # -------------------------------------------------------------
     # 3a. User Profile Personalization (Gender-Gated)
@@ -1046,8 +1078,29 @@ def retrieve_fashion_axioms(
         add_rule("rule_pattern_scale_contrast")
         add_rule("rule_pattern_geometric_contrast")
 
-    if any(w in text_corpus for w in ("season", "palette", "undertone", "12-season", "עונה", "גוון עור", "winter", "autumn", "spring", "summer")):
+    if any(w in text_corpus for w in ("season", "palette", "undertone", "12-season", "seasonal color", "monk", "עונה", "גוון עור", "winter", "autumn", "spring", "summer")):
         add_rule("rule_color_12_season_flow")
+        add_rule("rule_color_inclusive_undertone_monk_scale")
+        if any(w in text_corpus for w in ("spring", "autumn", "warm undertone", "warm tone", "אביב", "סתיו")):
+            add_rule("rule_color_seasonal_spring_autumn_warm")
+        if any(w in text_corpus for w in ("summer", "winter", "cool undertone", "cool tone", "קיץ", "חורף")):
+            add_rule("rule_color_seasonal_summer_winter_cool")
+
+    # Universal cross-category styling & formality framework cues
+    if _has_keyword(text_corpus, ("3-color", "three color", "three-color", "color cap", "שלושה צבעים")):
+        add_rule("rule_color_three_color_cap")
+    if _has_keyword(text_corpus, ("60-30-10", "color ratio", "accent balance")):
+        add_rule("rule_color_60_30_10_all_categories")
+    if _has_keyword(text_corpus, ("sandwich", "bookend", "bookending", "color echo")):
+        add_rule("rule_color_sandwich_bookending_universal")
+    if _has_keyword(text_corpus, ("third piece", "3rd piece", "third-piece", "שלישי")):
+        add_rule("rule_style_universal_third_piece")
+    if _has_keyword(text_corpus, ("kibbe", "body line", "body-line", "yin", "yang")):
+        add_rule("rule_silhouette_kibbe_line_harmony")
+    if _has_keyword(text_corpus, ("formality", "dress code", "patent", "satin", "sequin", "accessory", "accessories", "bag", "clutch", "hat", "cap", "לכה", "תיק", "כובע")):
+        add_rule("rule_occasion_formality_ladder_1_to_5")
+        add_rule("rule_texture_material_formality_all_categories")
+        add_rule("rule_accessories_universal_cohesion")
 
     # 3b. Wardrobe Essentials / Missing Basic Items / Closet Audit RAG Rules
     conv_hist = user_profile.get("conversation_history") if isinstance(user_profile, dict) else None
