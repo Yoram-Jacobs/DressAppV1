@@ -3985,7 +3985,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
 
   // Detect protruding hood dome & contrasting hood-interior / neck-tag cavity (`vHoodCollarTop`)
   // so 3D front chest UVs start cleanly at the neckline/collar seam without projecting the rear hood onto the chest.
-  const hoodScanMaxY = Math.min(h - 1, Math.floor(h * 0.56));
+  const hoodScanMaxY = Math.min(h - 1, Math.floor(h * 0.68));
   const rawSpanU = new Float64Array(hoodScanMaxY + 1);
   for (let y = 0; y <= hoodScanMaxY; y++) {
     if (rowMinX[y] >= 0 && rowMaxX[y] > rowMinX[y]) {
@@ -4004,15 +4004,25 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     }
     spanU[y] = cnt > 0 ? sum / cnt : 0;
   }
+  let yHoodStart = Math.floor(h * 0.03);
+  const hoodStartLim = Math.min(hoodScanMaxY, Math.floor(h * 0.22));
+  for (let y = 0; y <= hoodStartLim; y++) {
+    if (spanU[y] >= 0.06) {
+      yHoodStart = y;
+      break;
+    }
+  }
   const bodySpans = [];
-  for (let y = Math.floor(h * 0.30); y <= Math.min(hoodScanMaxY, Math.floor(h * 0.54)); y++) {
+  for (let y = Math.floor(h * 0.36); y <= Math.min(hoodScanMaxY, Math.floor(h * 0.64)); y++) {
     if (spanU[y] > 0.15) bodySpans.push(spanU[y]);
   }
   bodySpans.sort((a, b) => a - b);
   const bodySpanU = bodySpans.length > 0 ? bodySpans[Math.floor(bodySpans.length * 0.75)] : 0.85;
   const hoodTopSpans = [];
-  for (let y = Math.floor(h * 0.03); y <= Math.min(hoodScanMaxY, Math.floor(h * 0.12)); y++) {
-    if (spanU[y] > 0.02) hoodTopSpans.push(spanU[y]);
+  const hoodTopY0 = Math.min(hoodScanMaxY, yHoodStart + Math.floor(h * 0.02));
+  const hoodTopY1 = Math.min(hoodScanMaxY, yHoodStart + Math.floor(h * 0.12));
+  for (let y = hoodTopY0; y <= hoodTopY1; y++) {
+    if (spanU[y] >= 0.06) hoodTopSpans.push(spanU[y]);
   }
   hoodTopSpans.sort((a, b) => a - b);
   const hoodTopSpanU = hoodTopSpans.length > 0 ? hoodTopSpans[Math.floor(hoodTopSpans.length * 0.5)] : 0;
@@ -4020,9 +4030,10 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
   let hasProtrudingHood = false;
   let yCollarCut = yTorsoTopPx;
   if (hoodTopSpanU > 0.05 && hoodTopSpanU < bodySpanU * 0.68) {
-    const flareTarget = hoodTopSpanU + 0.35 * (bodySpanU - hoodTopSpanU);
+    const flareTarget = hoodTopSpanU + 0.30 * (bodySpanU - hoodTopSpanU);
     let yFlare = -1;
-    for (let y = Math.floor(h * 0.08); y <= Math.min(hoodScanMaxY, Math.floor(h * 0.44)); y++) {
+    const flareScanStart = Math.max(yHoodStart + Math.floor(h * 0.06), Math.floor(h * 0.08));
+    for (let y = flareScanStart; y <= Math.min(hoodScanMaxY, Math.floor(h * 0.48)); y++) {
       if (spanU[y] >= flareTarget) {
         yFlare = y;
         break;
@@ -4030,20 +4041,20 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     }
     if (yFlare >= 0) {
       let minHoodSpanU = hoodTopSpanU;
-      for (let y = Math.floor(h * 0.04); y <= yFlare; y++) {
+      for (let y = Math.max(yHoodStart, Math.floor(h * 0.04)); y <= yFlare; y++) {
         if (spanU[y] > 0.05 && spanU[y] < minHoodSpanU) {
           minHoodSpanU = spanU[y];
         }
       }
       const cutThreshold = minHoodSpanU + 0.16 * (bodySpanU - minHoodSpanU);
       let yCutRaw = Math.round(h * 0.20);
-      for (let y = yFlare; y >= Math.floor(h * 0.08); y--) {
+      for (let y = yFlare; y >= Math.max(yHoodStart, Math.floor(h * 0.08)); y--) {
         if (spanU[y] > 0 && spanU[y] <= cutThreshold) {
           yCutRaw = y;
           break;
         }
       }
-      yCollarCut = Math.max(Math.round(h * 0.14), Math.min(Math.round(h * 0.36), yCutRaw));
+      yCollarCut = Math.max(Math.round(h * 0.14), Math.min(Math.round(h * 0.44), Math.max(yCutRaw, yFlare)));
       hasProtrudingHood = true;
     }
   }
@@ -4080,7 +4091,7 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     const cavHalfFrac = hasProtrudingHood ? 0.24 : 0.16;
     const cavL = Math.max(0, xCenterPx - Math.floor(trunkWPx * cavHalfFrac));
     const cavR = Math.min(w - 1, xCenterPx + Math.floor(trunkWPx * cavHalfFrac));
-    const cavMaxY = Math.min(h - 1, Math.floor(h * (hasProtrudingHood ? 0.38 : 0.42)));
+    const cavMaxY = Math.min(h - 1, Math.floor(h * (hasProtrudingHood ? 0.44 : 0.42)));
     const cavStartY = Math.max(0, Math.min(cavMaxY, hasProtrudingHood ? yCollarCut : yTorsoTopPx));
     const minContrastRatio = hasProtrudingHood ? 0.26 : 0.40;
     let yInteriorEnd = -1;
@@ -4108,13 +4119,13 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       yInteriorEnd >= 0 &&
       (hasProtrudingHood ? yInteriorEnd > yCollarCut : yInteriorEnd >= Math.floor(h * 0.14))
     ) {
-      yCollarCut = Math.min(Math.round(h * (hasProtrudingHood ? 0.38 : 0.42)), yInteriorEnd);
+      yCollarCut = Math.min(Math.round(h * (hasProtrudingHood ? 0.44 : 0.42)), yInteriorEnd);
       hasProtrudingHood = true;
     }
   }
 
   const vHoodCollarTop = hasProtrudingHood
-    ? Math.max(0.56, Math.min(0.86, 1.0 - (yCollarCut + Math.max(2, Math.round(h * 0.015))) / h))
+    ? Math.max(0.52, Math.min(0.86, 1.0 - (yCollarCut + Math.max(2, Math.round(h * 0.015))) / h))
     : null;
 
   return {

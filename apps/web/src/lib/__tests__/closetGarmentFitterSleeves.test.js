@@ -3,6 +3,7 @@ import {
   estimateTargetSleeveArmFrac,
   buildSleeveRetargetQuads,
   computeTorsoHalfBounds,
+  stripProtrudingHoodFromCrop,
   getDefaultAvatarFitterGeometry,
   getGarmentAnatomicalEnvelope,
 } from '../closetGarmentFitter';
@@ -247,5 +248,35 @@ describe('closetGarmentFitter wide-sleeve and asymmetric top retargeting', () =>
     expect(rightBounds.topV).toBeLessThanOrEqual(0.28);
     expect(leftBounds.botV).toBeGreaterThanOrEqual(0.92);
     expect(rightBounds.botV).toBeGreaterThanOrEqual(0.92);
+  });
+
+  test('stripProtrudingHoodFromCrop removes thin hanger hook and tall left-slumped hood down to shoulder flare', () => {
+    const W = 200;
+    const H = 200;
+    const alpha = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const ny = y / H;
+      if (ny < 0.08) {
+        // 1.5%-wide hanger hook at top
+        fillRowSpan(alpha, W, H, y, 80, 83);
+      } else if (ny < 0.36) {
+        // Tall left-shifted protruding hood dome (~22% width)
+        fillRowSpan(alpha, W, H, y, 62, 108);
+      } else if (ny < 0.48) {
+        // Shoulders flare symmetrically across torso [0.27..0.79]
+        const t = (ny - 0.36) / 0.12;
+        const x0 = Math.round(58 - t * 14);
+        const x1 = Math.round(142 + t * 24);
+        fillRowSpan(alpha, W, H, y, x0, x1);
+      } else if (ny <= 0.90) {
+        // Central torso + spread sleeves
+        fillRowSpan(alpha, W, H, y, 54, 158);
+      }
+    }
+
+    const res = stripProtrudingHoodFromCrop(null, alpha, W, H);
+    expect(res.hoodStripped).toBe(true);
+    expect(res.yCut).toBeGreaterThanOrEqual(Math.floor(H * 0.35));
+    expect(res.yCut).toBeLessThanOrEqual(Math.ceil(H * 0.41));
   });
 });

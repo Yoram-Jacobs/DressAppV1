@@ -1095,12 +1095,12 @@ export function detectFootwear2DOrientation(cropRgba, cropW, cropH, shoeAnalysis
  * 2D anterior rendering starts cleanly at the collar/shoulder junction (matching
  * the 3D Dressing Room anterior view) without colliding with the avatar's neck/chin.
  */
-function stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH) {
-  if (!cropCanvas || !croppedAlpha || cropW < 24 || cropH < 32) {
-    return { cropCanvas, croppedAlpha, cropW, cropH, hoodStripped: false };
+export function stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH) {
+  if (!croppedAlpha || cropW < 24 || cropH < 32) {
+    return { cropCanvas, croppedAlpha, cropW, cropH, yCut: 0, hoodStripped: false };
   }
 
-  const maxScanY = Math.min(cropH - 1, Math.floor(cropH * 0.56));
+  const maxScanY = Math.min(cropH - 1, Math.floor(cropH * 0.68));
   const rawSpanU = new Float64Array(maxScanY + 1);
   for (let y = 0; y <= maxScanY; y++) {
     const rowOff = y * cropW;
@@ -1128,8 +1128,18 @@ function stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH) {
     spanU[y] = cnt > 0 ? sum / cnt : 0;
   }
 
+  // Skip thin hanger hooks / strap stalks at the top edge before locating the hood cap.
+  let yHoodStart = Math.floor(cropH * 0.03);
+  const hoodStartLim = Math.min(maxScanY, Math.floor(cropH * 0.22));
+  for (let y = 0; y <= hoodStartLim; y++) {
+    if (spanU[y] >= 0.08) {
+      yHoodStart = y;
+      break;
+    }
+  }
+
   const bodySpans = [];
-  for (let y = Math.floor(cropH * 0.30); y <= Math.min(maxScanY, Math.floor(cropH * 0.54)); y++) {
+  for (let y = Math.floor(cropH * 0.36); y <= Math.min(maxScanY, Math.floor(cropH * 0.66)); y++) {
     if (spanU[y] > 0.15) bodySpans.push(spanU[y]);
   }
   bodySpans.sort((a, b) => a - b);
@@ -1137,8 +1147,10 @@ function stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH) {
     bodySpans.length > 0 ? bodySpans[Math.floor(bodySpans.length * 0.75)] : 0.85;
 
   const hoodTopSpans = [];
-  for (let y = Math.floor(cropH * 0.03); y <= Math.min(maxScanY, Math.floor(cropH * 0.12)); y++) {
-    if (spanU[y] > 0.02) hoodTopSpans.push(spanU[y]);
+  const hoodTopY0 = Math.min(maxScanY, yHoodStart + Math.floor(cropH * 0.02));
+  const hoodTopY1 = Math.min(maxScanY, yHoodStart + Math.floor(cropH * 0.12));
+  for (let y = hoodTopY0; y <= hoodTopY1; y++) {
+    if (spanU[y] >= 0.06) hoodTopSpans.push(spanU[y]);
   }
   hoodTopSpans.sort((a, b) => a - b);
   const hoodTopSpanU =
@@ -1146,13 +1158,15 @@ function stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH) {
 
   // Only strip when a narrow protruding hood cap actually exists above wider shoulders
   if (!hoodTopSpanU || hoodTopSpanU <= 0.05 || hoodTopSpanU >= bodySpanU * 0.68) {
-    return { cropCanvas, croppedAlpha, cropW, cropH, hoodStripped: false };
+    return { cropCanvas, croppedAlpha, cropW, cropH, yCut: 0, hoodStripped: false };
   }
 
-  const flareTarget = hoodTopSpanU + 0.35 * (bodySpanU - hoodTopSpanU);
+  const flareTarget = hoodTopSpanU + 0.30 * (bodySpanU - hoodTopSpanU);
   let yFlare = Math.floor(cropH * 0.24);
   let foundFlare = false;
-  for (let y = Math.floor(cropH * 0.08); y <= Math.min(maxScanY, Math.floor(cropH * 0.42)); y++) {
+  const flareScanStart = Math.max(yHoodStart + Math.floor(cropH * 0.06), Math.floor(cropH * 0.10));
+  const flareScanEnd = Math.min(maxScanY, Math.floor(cropH * 0.48));
+  for (let y = flareScanStart; y <= flareScanEnd; y++) {
     if (spanU[y] >= flareTarget) {
       yFlare = y;
       foundFlare = true;
@@ -1160,45 +1174,40 @@ function stripProtrudingHoodFromCrop(cropCanvas, croppedAlpha, cropW, cropH) {
     }
   }
   if (!foundFlare) {
-    return { cropCanvas, croppedAlpha, cropW, cropH, hoodStripped: false };
-  }
-
-  let minHoodSpanU = hoodTopSpanU;
-  for (let y = Math.floor(cropH * 0.04); y <= yFlare; y++) {
-    if (spanU[y] > 0.05 && spanU[y] < minHoodSpanU) {
-      minHoodSpanU = spanU[y];
-    }
-  }
-
-  const cutThreshold = minHoodSpanU + 0.16 * (bodySpanU - minHoodSpanU);
-  let yCutRaw = Math.round(cropH * 0.20);
-  for (let y = yFlare; y >= Math.floor(cropH * 0.08); y--) {
-    if (spanU[y] > 0 && spanU[y] <= cutThreshold) {
-      yCutRaw = y;
-      break;
-    }
+    return { cropCanvas, croppedAlpha, cropW, cropH, yCut: 0, hoodStripped: false };
   }
 
   const yCut = Math.max(
     Math.round(cropH * 0.10),
-    Math.min(Math.round(cropH * 0.32), yCutRaw)
+    Math.min(Math.round(cropH * 0.44), yFlare)
   );
   const newH = Math.max(16, cropH - yCut);
+  const trimmedAlpha = croppedAlpha.subarray(yCut * cropW, (yCut + newH) * cropW);
+  if (!cropCanvas || typeof document === 'undefined') {
+    return {
+      cropCanvas: cropCanvas || null,
+      croppedAlpha: trimmedAlpha,
+      cropW,
+      cropH: newH,
+      yCut,
+      hoodStripped: true,
+    };
+  }
   const trimmedCanvas = document.createElement('canvas');
   trimmedCanvas.width = cropW;
   trimmedCanvas.height = newH;
   const trimmedCtx = trimmedCanvas.getContext('2d', { willReadFrequently: true });
   if (!trimmedCtx) {
-    return { cropCanvas, croppedAlpha, cropW, cropH, hoodStripped: false };
+    return { cropCanvas, croppedAlpha, cropW, cropH, yCut: 0, hoodStripped: false };
   }
   trimmedCtx.drawImage(cropCanvas, 0, yCut, cropW, newH, 0, 0, cropW, newH);
-  const trimmedAlpha = croppedAlpha.subarray(yCut * cropW, (yCut + newH) * cropW);
 
   return {
     cropCanvas: trimmedCanvas,
     croppedAlpha: trimmedAlpha,
     cropW,
     cropH: newH,
+    yCut,
     hoodStripped: true,
   };
 }
@@ -3031,7 +3040,7 @@ export function fitClosetGarmentToDefaultAvatar(garment, loadedImg, roleKey = 't
 
   const hasLoadedImg = Boolean(loadedImg && (loadedImg.naturalWidth || loadedImg.width) > 16);
   const loadedImgSrc = hasLoadedImg ? String(loadedImg.currentSrc || loadedImg.src || '') : '';
-  const cacheKey = `v9::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
+  const cacheKey = `v10::${sex}::${roleKey}::img:${hasLoadedImg ? 1 : 0}::${loadedImgSrc}::${garment.id || ''}::${garment.url || ''}::${garment.category || ''}::${garment.sub_category || ''}::${garment.color || ''}`;
   if (fittedClosetGarmentCache.has(cacheKey)) {
     return fittedClosetGarmentCache.get(cacheKey);
   }

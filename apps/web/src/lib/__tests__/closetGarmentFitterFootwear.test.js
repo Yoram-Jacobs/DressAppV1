@@ -2,6 +2,7 @@ import {
   analyzeFootwearCutout,
   detectFootwear2DOrientation,
 } from '../closetGarmentFitter';
+import { ONBOARDING_DATASET_BY_ID } from '../onboardingDataset';
 
 function makeImageBuffer(w, h, paintPixel) {
   const rgba = new Uint8ClampedArray(w * h * 4);
@@ -166,5 +167,11 @@ describe('detectFootwear2DOrientation — 2D Outfit Canvas shoe orientation', ()
     expect(orientation.flipLeft180).toBe(false);
     expect(orientation.flipRight180).toBe(false);
     expect(orientation.swapPair).toBe(false);
+  });
+
+  test('onboarding w_sneakers_white_navy uses cache-busted ?v=nb2 right-side-up overlay asset', () => {
+    const entry = ONBOARDING_DATASET_BY_ID.w_sneakers_white_navy;
+    expect(entry).toBeTruthy();
+    expect(entry.avatar_overlay_url).toBe('/assets/onboarding/w_sneakers_white_navy.png?v=nb2');
   });
 });

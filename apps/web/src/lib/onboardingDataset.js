@@ -15825,7 +15825,7 @@ export const ONBOARDING_STATIC_DATASET = [
       "sporty"
     ],
     "image_url": "/assets/onboarding/w_sneakers_white_navy_cutout.png",
-    "avatar_overlay_url": "/assets/onboarding/w_sneakers_white_navy.png?v=nb1",
+    "avatar_overlay_url": "/assets/onboarding/w_sneakers_white_navy.png?v=nb2",
     "is_starter_capsule": true,
     "avatar_fit": {
       "fitted_to_default_avatar": true,
