@@ -4,7 +4,7 @@
  * Thin typed Mobile re-export shim for @dressapp/api-client taxonomy.
  */
 import type { TFunction } from 'i18next';
-import * as shared from '@dressapp/api-client/src/taxonomy.js';
+import * as shared from '@dressapp/api-client';
 
 export const CATEGORY_OPTIONS = shared.CATEGORY_OPTIONS as readonly string[];
 export const SUBCATEGORY_OPTIONS = shared.SUBCATEGORY_OPTIONS as Record<string, string[]>;

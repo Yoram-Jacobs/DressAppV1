@@ -2,7 +2,7 @@
  * Thin Web re-export shim for @dressapp/api-client taxonomy.
  * Preserves automatic document.documentElement.dir === 'rtl' fallback for labelForFit.
  */
-import { labelForFit as _sharedLabelForFit } from '@dressapp/api-client/src/taxonomy.js';
+import { labelForFit as _sharedLabelForFit } from '@dressapp/api-client';
 
 export {
   slug,
@@ -55,7 +55,7 @@ export {
   labelForProfession,
   makeLabeledOptions,
   getTaxonomyMismatches,
-} from '@dressapp/api-client/src/taxonomy.js';
+} from '@dressapp/api-client';
 
 export const labelForFit = (value, t, isRtl) => {
   const rtl = isRtl !== undefined

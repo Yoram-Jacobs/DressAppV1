@@ -9,7 +9,7 @@ import {
   hydrateGarmentFromAnalysis as _sharedHydrate,
   toGarmentFormState as _sharedToFormState,
   buildGarmentPatch as _sharedBuildPatch,
-} from '@dressapp/api-client/src/garmentFormModel.js';
+} from '@dressapp/api-client';
 
 export {
   ALL_CURRENCY_OPTIONS,
@@ -36,7 +36,7 @@ export {
   buildReceiptLockedFields,
   applyFormToOptimisticItem,
   buildGarmentCreatePayload,
-} from '@dressapp/api-client/src/garmentFormModel.js';
+} from '@dressapp/api-client';
 
 export const fmtCents = (cents, currency = 'USD') =>
   _sharedFmtCents(cents, currency, formatCurrency);

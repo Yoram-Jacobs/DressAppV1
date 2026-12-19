@@ -6,4 +6,4 @@ export {
   buildUnicodeTermRegex,
   hasUnicodeTerm,
   unicodeBoundaryRegex,
-} from '@dressapp/api-client/src/unicodeMatch.js';
+} from '@dressapp/api-client';
