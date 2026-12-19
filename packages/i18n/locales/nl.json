@@ -4181,7 +4181,8 @@
     "customDurationPlaceholder": "Voer aantal dagen in (1–365)",
     "customDurationInvalid": "Voer een reisduur tussen 1 en 365 dagen in.",
     "customPurposePlaceholder": "bijv. skivakantie, cruise, fotoreis",
-    "customPurposeRequired": "Voer een aangepast reisdoel in."
+    "customPurposeRequired": "Voer een aangepast reisdoel in.",
+    "requiredForLabel": "Vereist voor"
   },
   "scanning": {
     "bounds": "Kledinggrenzen detecteren...",
@@ -6515,5 +6516,22 @@
       "woolWithoutBaseLayerAction": "Draag een licht katoenen T-shirt, ondershirt of aansluitend overhemd onder de wollen trui."
     },
     "saveAnyway": "Toch opslaan"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "{adj} {tags} Outfit",
+      "tag_desc": "Zorgvuldig geselecteerd uit je kledingstukken met de tag '{tags}'.",
+      "occasion": "{adj} {occasion} Look",
+      "occasion_desc": "Geselecteerd op basis van je voorkeur voor '{occasion}', het weer en kastbalans.",
+      "default": "Stijlvolle Dagelijkse Look",
+      "default_desc": "Geselecteerd op basis van je stijlprofiel, het weer en kastbalans.",
+      "adjs": [
+        "Stijlvolle",
+        "Moderne",
+        "Elegante",
+        "Frisse",
+        "Vlotte"
+      ]
+    }
   }
 }

@@ -254,14 +254,14 @@ def set_nested(data, key, value):
     curr[parts[-1]] = value
 
 # Load canonical English
-with open("apps/web/src/locales/en.json", "r", encoding="utf-8-sig") as f:
+with open("packages/i18n/locales/en.json", "r", encoding="utf-8-sig") as f:
     en_data = json.load(f)
 
 for lang in LANGUAGES:
     if lang == "en":
         target_data = en_data
     else:
-        target_path = f"apps/web/src/locales/{lang}.json"
+        target_path = f"packages/i18n/locales/{lang}.json"
         with open(target_path, "r", encoding="utf-8-sig") as f:
             target_data = json.load(f)
             
@@ -270,10 +270,6 @@ for lang in LANGUAGES:
             if val:
                 set_nested(target_data, key, val)
                 
-    with open(f"apps/web/src/locales/{lang}.json", "w", encoding="utf-8") as f:
-        json.dump(target_data, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-        
     os.makedirs("packages/i18n/locales", exist_ok=True)
     with open(f"packages/i18n/locales/{lang}.json", "w", encoding="utf-8") as f:
         json.dump(target_data, f, indent=2, ensure_ascii=False)

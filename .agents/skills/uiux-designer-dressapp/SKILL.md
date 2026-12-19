@@ -303,7 +303,7 @@ Never apply to text-heavy reading areas.
 ## 16. i18next & RTL Compliance Audit
 
 DressApp supports **12 locales** via `react-i18next`, configured in `frontend/src/lib/i18n.js`.
-Strings live in `frontend/src/locales/{code}.json` (flat-namespaced, dot-path keys like `closet.tagSelected`).
+Strings live in `packages/i18n/locales/{code}.json` (flat-namespaced, dot-path keys like `closet.tagSelected`).
 `he` and `ar` are RTL (`SUPPORTED_LANGUAGES` / `RTL_LANGUAGES` in `i18n.js`). Direction is applied
 globally via `document.documentElement.setAttribute('dir', ...)` in `App.js` and `LanguageSync.jsx` —
 so **page-level dir is already handled**; violations live at the component/string level.

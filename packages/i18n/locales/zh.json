@@ -4181,7 +4181,8 @@
     "customDurationPlaceholder": "输入天数（1–365）",
     "customDurationInvalid": "请输入 1 到 365 天之间的行程天数。",
     "customPurposePlaceholder": "例如：滑雪旅行、邮轮、摄影之旅",
-    "customPurposeRequired": "请输入自定义旅行目的。"
+    "customPurposeRequired": "请输入自定义旅行目的。",
+    "requiredForLabel": "所需用于"
   },
   "scanning": {
     "bounds": "检测服装边界...",
@@ -6511,5 +6512,21 @@
       "woolWithoutBaseLayerAction": "建议在羊毛毛衣里面搭配一件轻薄的纯棉T恤、打底衫或修身衬衫以提高舒适度。"
     },
     "saveAnyway": "仍然保存"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "精选{tags}穿搭",
+      "tag_desc": "严格精选自带有标签“{tags}”的衣橱单品。",
+      "occasion": "精选{occasion}穿搭",
+      "occasion_desc": "根据您的“{occasion}”偏好、天气状况和衣橱协调度精选。",
+      "default": "优雅日常穿搭",
+      "default_desc": "根据您的风格档案、天气状况和衣橱协调度精选。",
+      "adjs": [
+        "优雅",
+        "利落",
+        "时尚",
+        "舒适"
+      ]
+    }
   }
 }

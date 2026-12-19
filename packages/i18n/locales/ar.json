@@ -4178,7 +4178,8 @@
     "customDurationPlaceholder": "أدخل عدد الأيام (1–365)",
     "customDurationInvalid": "يرجى إدخال مدة رحلة بين 1 و365 يوماً.",
     "customPurposePlaceholder": "مثل: رحلة تزلج، رحلة بحرية، جولة تصوير",
-    "customPurposeRequired": "يرجى إدخال غرض مخصص للرحلة."
+    "customPurposeRequired": "يرجى إدخال غرض مخصص للرحلة.",
+    "requiredForLabel": "مطلوب لـ"
   },
   "scanning": {
     "bounds": "جارٍ تحديد حدود قطعة الملابس...",
@@ -6511,5 +6512,21 @@
       "woolWithoutBaseLayerAction": "أضف تي شيرت قطني خفيف أو قميص داخلي تحت سترة الصوف لراحة أكبر."
     },
     "saveAnyway": "حفظ على أي حال"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "إطلالة {tags} أنيقة",
+      "tag_desc": "مختارة بعناية من خزانة ملابسك الموسومة بـ '{tags}'.",
+      "occasion": "إطلالة {occasion} متميزة",
+      "occasion_desc": "مختارة وفقاً لتفضيل '{occasion}' وحالة الطقس وتناسق الخزانة.",
+      "default": "إطلالة يومية مميزة",
+      "default_desc": "مختارة وفقاً لأسلوبك وحالة الطقس وتناسق خزانة ملابسك.",
+      "adjs": [
+        "أنيقة",
+        "عصرية",
+        "مريحة",
+        "متناسقة"
+      ]
+    }
   }
 }

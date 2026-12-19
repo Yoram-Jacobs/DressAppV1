@@ -253,7 +253,6 @@ locales_data = {
 
 directories = [
     Path("packages/i18n/locales"),
-    Path("apps/web/src/locales"),
 ]
 
 for d in directories:

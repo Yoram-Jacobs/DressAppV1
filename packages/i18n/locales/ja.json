@@ -4181,7 +4181,8 @@
     "customDurationPlaceholder": "日数を入力（1〜365）",
     "customDurationInvalid": "1〜365日の範囲で旅行日数を入力してください。",
     "customPurposePlaceholder": "例：スキー旅行、クルーズ、撮影ツアー",
-    "customPurposeRequired": "カスタムの旅行目的を入力してください。"
+    "customPurposeRequired": "カスタムの旅行目的を入力してください。",
+    "requiredForLabel": "必要な用途:"
   },
   "scanning": {
     "bounds": "衣服の境界を検出しています...",
@@ -6512,5 +6513,21 @@
       "woolWithoutBaseLayerAction": "快適に着るために、ウールセーターの下に薄手のコットンTシャツやインナーを重ねてください。"
     },
     "saveAnyway": "このまま保存"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "洗練された{tags}スタイル",
+      "tag_desc": "「{tags}」タグの付いたクローゼットのアイテムから厳選しました。",
+      "occasion": "洗練された{occasion}スタイル",
+      "occasion_desc": "「{occasion}」のお好み、天候、クローゼットの調和に合わせて厳選しました。",
+      "default": "上質なデイリースタイル",
+      "default_desc": "スタイルプロファイル、天候、クローゼットの調和に合わせて厳選しました。",
+      "adjs": [
+        "洗練された",
+        "爽やかな",
+        "上品な",
+        "快適な"
+      ]
+    }
   }
 }

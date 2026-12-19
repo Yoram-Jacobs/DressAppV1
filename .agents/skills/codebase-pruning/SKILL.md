@@ -112,7 +112,7 @@ wsl ssh root@178.105.144.142 "docker compose -f /srv/AI-Stylist/deploy/docker-co
   exec -T backend python -m py_compile <file> && echo OK"
 
 # 3. Validate JSON locale files
-npx -y jsonlint frontend/src/locales/<lang>.json
+npx -y jsonlint packages/i18n/locales/<lang>.json
 
 # 4. Git commit with structured message
 git add <files>; git commit -m "refactor: <description>"

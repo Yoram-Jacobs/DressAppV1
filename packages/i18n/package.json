@@ -6,7 +6,8 @@
   "types": "src/index.d.ts",
   "files": [
     "src",
-    "locales"
+    "locales",
+    "languages.json"
   ],
   "dependencies": {
     "i18next": "^27.2.12",

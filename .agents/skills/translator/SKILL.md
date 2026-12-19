@@ -47,7 +47,7 @@ Determine what needs translation:
 | Source Type | Location | Target Location |
 |-------------|----------|-----------------|
 | Wiki markdown | `wiki/en/{topic}.md` | `wiki/{lang}/{topic}.md` + `apps/web/public/wiki/{lang}/{topic}.md` |
-| JSON locale keys | `apps/web/src/locales/en.json` (or `frontend/src/locales/en.json`) | `apps/web/src/locales/{lang}.json` |
+| JSON locale keys | `packages/i18n/locales/en.json` | `packages/i18n/locales/{lang}.json` |
 | User manual | `User-manual.md` | `User-manual_{lang}.md` (if applicable) |
 | Help menu (Layer 1) | `HelpMenu.jsx` keys in `en.json` | Same JSON files, all locales |
 
@@ -170,8 +170,8 @@ Rules:
 - After translating, scan the translated text and fix typos, miswording, broken sentences, grammar mistakes, and incorrect meaning
 - Maintain proper JSON indent and valid syntax
 
-Source: apps/web/src/locales/en.json (keys: {key_list})
-Target: apps/web/src/locales/{lang}.json
+Source: packages/i18n/locales/en.json (keys: {key_list})
+Target: packages/i18n/locales/{lang}.json
 ```
 
 ### For User Manuals
@@ -241,7 +241,7 @@ After completing translation, report:
 **Files Updated**:
 - wiki/{lang}/{topic}.md (x12)
 - apps/web/public/wiki/{lang}/{topic}.md (x12)
-- apps/web/src/locales/{lang}.json (if applicable)
+- packages/i18n/locales/{lang}.json (if applicable)
 
 **Quality Scan**: Verified free of typos, miswording, broken sentences, grammar mistakes, incorrect meaning, and RTL structure corruption.
 **Validation**: All files validated successfully.

@@ -321,13 +321,12 @@ describe('Parametric Hooded 3D Garments (Hood-On / Hood-Off)', () => {
     expect(screen.queryByTestId('toggle-hood-mode-btn')).toBeNull();
   });
 
-  test('All 13 locale files in web and i18n package define dressing_room_3d.hood_on and hood_off', () => {
+  test('All 13 canonical locale files in packages/i18n define dressing_room_3d.hood_on and hood_off', () => {
     const fs = require('fs');
     const path = require('path');
     const langs = ['ar', 'de', 'en', 'es', 'fr', 'he', 'hi', 'it', 'ja', 'nl', 'pt', 'ru', 'zh'];
 
     for (const baseDir of [
-      path.resolve(__dirname, '../../locales'),
       path.resolve(__dirname, '../../../../../packages/i18n/locales'),
     ]) {
       for (const lang of langs) {

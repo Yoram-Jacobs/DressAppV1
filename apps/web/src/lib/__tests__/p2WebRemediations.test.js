@@ -91,7 +91,7 @@ jest.mock('@/components/ui/progress', () => {
 import Pricing from '../../pages/Pricing';
 
 describe('P2 Web & Locale Remediations', () => {
-  test('BUG-I18N-01: all 92 AboutUs keys & pricing.startFree exist in all 13 locales (web & packages)', () => {
+  test('BUG-I18N-01: all 92 AboutUs keys & pricing.startFree exist in all 13 canonical locales', () => {
     const aboutSrc = fs.readFileSync(
       path.resolve(__dirname, '../../pages/AboutUs.jsx'),
       'utf8'
@@ -102,7 +102,6 @@ describe('P2 Web & Locale Remediations', () => {
 
     const langs = ['en', 'he', 'ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'nl', 'pt', 'ru', 'zh'];
     const roots = [
-      path.resolve(__dirname, '../../locales'),
       path.resolve(__dirname, '../../../../../packages/i18n/locales'),
     ];
     for (const root of roots) {

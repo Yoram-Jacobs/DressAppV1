@@ -35,7 +35,7 @@ Runs ESLint audits across JS/JSX source files.
   * **Fresh Start Mode**: Displays only Height, Weight, Waist size, and Foot Length. Completing these fields queries the backend size regression endpoint to populate calculated measurements.
   * **Edit Mode**: Displays all 10 physical body dimensions. Modifying any of the 4 basic parameters recalculates the other 6 immediately with a 400ms debounce.
 * **`src/pages/Profile.jsx`**: Handles SaaS AI billing preferences (Credits vs. Personal keys for Gemini, Claude, OpenAI), scheduler daily notification limits, and premium subscriptions integration via PayPal REST APIs.
-* **`src/locales/`**: Multi-language dictionaries supporting English, Hebrew, Arabic, Hindi, Spanish, French, German, Italian, Japanese, Portuguese, Russian, Dutch, and Chinese.
+* **`src/lib/i18n.js`**: Thin web adapter over `@dressapp/i18n` (`packages/i18n/locales/` and `packages/i18n/languages.json`), supporting English, Hebrew, Arabic, Hindi, Spanish, French, German, Italian, Japanese, Portuguese, Russian, Dutch, and Chinese.
 
 ---
 

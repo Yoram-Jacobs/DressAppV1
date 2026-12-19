@@ -4174,7 +4174,8 @@
     "customDurationPlaceholder": "Entrez le nombre de jours (1–365)",
     "customDurationInvalid": "Veuillez saisir une durée de voyage entre 1 et 365 jours.",
     "customPurposePlaceholder": "ex. séjour au ski, croisière, voyage photo",
-    "customPurposeRequired": "Veuillez saisir un objectif de voyage personnalisé."
+    "customPurposeRequired": "Veuillez saisir un objectif de voyage personnalisé.",
+    "requiredForLabel": "Requis pour"
   },
   "scanning": {
     "bounds": "Détection des limites des vêtements...",
@@ -6504,5 +6505,22 @@
       "woolWithoutBaseLayerAction": "Ajoutez un t-shirt léger en coton, un maillot de corps ou une chemise ajustée sous le pull en laine."
     },
     "saveAnyway": "Enregistrer quand même"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "Tenue {tags} {adj}",
+      "tag_desc": "Sélectionnée avec soin parmi vos pièces étiquetées '{tags}'.",
+      "occasion": "Look {occasion} {adj}",
+      "occasion_desc": "Sélectionné selon votre préférence '{occasion}', la météo et l'harmonie du dressing.",
+      "default": "Look Quotidien Soigné",
+      "default_desc": "Sélectionné selon votre profil de style, la météo et l'harmonie du dressing.",
+      "adjs": [
+        "Élégant",
+        "Moderne",
+        "Chic",
+        "Raffiné",
+        "Confortable"
+      ]
+    }
   }
 }

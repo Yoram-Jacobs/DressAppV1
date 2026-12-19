@@ -4181,7 +4181,8 @@
     "customDurationPlaceholder": "Inserisci il numero di giorni (1–365)",
     "customDurationInvalid": "Inserisci una durata del viaggio compresa tra 1 e 365 giorni.",
     "customPurposePlaceholder": "es. settimana bianca, crociera, tour fotografico",
-    "customPurposeRequired": "Inserisci uno scopo di viaggio personalizzato."
+    "customPurposeRequired": "Inserisci uno scopo di viaggio personalizzato.",
+    "requiredForLabel": "Richiesto per"
   },
   "scanning": {
     "bounds": "Rilevamento dei limiti degli indumenti...",
@@ -6511,5 +6512,22 @@
       "woolWithoutBaseLayerAction": "Aggiungi una t-shirt leggera in cotone o una camicia aderente sotto il maglione di lana per maggiore comfort."
     },
     "saveAnyway": "Salva comunque"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "Outfit {tags} {adj}",
+      "tag_desc": "Selezionato attentamente dai tuoi capi contrassegnati come '{tags}'.",
+      "occasion": "Look {occasion} {adj}",
+      "occasion_desc": "Selezionato in base alla tua preferenza '{occasion}', al meteo e all'armonia del guardaroba.",
+      "default": "Look Quotidiano Impeccabile",
+      "default_desc": "Selezionato in base al tuo profilo di stile, al meteo e all'armonia del guardaroba.",
+      "adjs": [
+        "Elegante",
+        "Raffinato",
+        "Moderno",
+        "Chic",
+        "Impeccabile"
+      ]
+    }
   }
 }

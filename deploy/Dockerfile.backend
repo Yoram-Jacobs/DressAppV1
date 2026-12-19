@@ -55,7 +55,8 @@ RUN pip install --no-cache-dir trimesh==5.2.5
 
 # --- Application code ------------------------------------------------
 COPY backend/ ./backend/
-COPY apps/web/src/locales/ /app/frontend/src/locales/
+COPY packages/i18n/languages.json /app/packages/i18n/languages.json
+COPY packages/i18n/locales/ /app/packages/i18n/locales/
 COPY wiki/ /app/wiki/
 
 # Pre-create the model-cache mountpoint with writable perms.

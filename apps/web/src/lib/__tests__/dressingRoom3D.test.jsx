@@ -303,7 +303,7 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
   test('Locale JSON files all contain required dressing_room_3d keys', () => {
     const fs = require('fs');
     const path = require('path');
-    const localesDir = path.resolve(__dirname, '../../locales');
+    const localesDir = path.resolve(__dirname, '../../../../../packages/i18n/locales');
     const langCodes = ['en', 'he', 'ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'nl', 'pt', 'ru', 'zh'];
 
     const requiredKeys = [
@@ -921,8 +921,8 @@ describe('3D Try-On Dressing Room Unit Tests', () => {
     expect(maleBlazer.boundingBox.min.x).toBeGreaterThanOrEqual(-0.47);
 
     // Locale files include hood & watch keys and no longer include removed mesh_tailored/mesh_photo keys
-    const heLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../locales/he.json'), 'utf8'));
-    const enLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../locales/en.json'), 'utf8'));
+    const heLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../packages/i18n/locales/he.json'), 'utf8'));
+    const enLocale = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../../packages/i18n/locales/en.json'), 'utf8'));
     expect(heLocale.dressing_room_3d.mesh_tailored).toBeUndefined();
     expect(heLocale.dressing_room_3d.mesh_photo).toBeUndefined();
     expect(heLocale.dressing_room_3d.hood_on).toBe('כובע חבוש');

@@ -4174,7 +4174,8 @@
     "customDurationPlaceholder": "Anzahl Tage eingeben (1–365)",
     "customDurationInvalid": "Bitte gib eine Reisedauer zwischen 1 und 365 Tagen ein.",
     "customPurposePlaceholder": "z. B. Skiurlaub, Kreuzfahrt, Fotoreise",
-    "customPurposeRequired": "Bitte gib einen eigenen Reisezweck ein."
+    "customPurposeRequired": "Bitte gib einen eigenen Reisezweck ein.",
+    "requiredForLabel": "Erforderlich für"
   },
   "scanning": {
     "bounds": "Kleidungsgrenzen erkennen...",
@@ -6504,5 +6505,22 @@
       "woolWithoutBaseLayerAction": "Trage ein leichtes Baumwoll-T-Shirt, Unterhemd oder schmales Hemd unter dem Wollpullover."
     },
     "saveAnyway": "Trotzdem speichern"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "{adj} {tags}-Outfit",
+      "tag_desc": "Sorgfältig ausgewählt aus deinen Kleidungsstücken mit dem Tag '{tags}'.",
+      "occasion": "{adj} {occasion}-Look",
+      "occasion_desc": "Ausgewählt basierend auf deiner Vorliebe '{occasion}', dem Wetter und deiner Garderobe.",
+      "default": "Stilvoller Alltagslook",
+      "default_desc": "Ausgewählt basierend auf deinem Stilprofil, dem Wetter und deiner Garderobe.",
+      "adjs": [
+        "Stilvolles",
+        "Modernes",
+        "Elegantes",
+        "Lässiges",
+        "Klassisches"
+      ]
+    }
   }
 }

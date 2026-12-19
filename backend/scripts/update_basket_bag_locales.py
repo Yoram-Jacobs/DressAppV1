@@ -134,7 +134,7 @@ TRANSLATIONS = {
     },
 }
 
-DIRS = ["apps/web/src/locales", "packages/i18n/locales"]
+DIRS = ["packages/i18n/locales"]
 
 def update_locales():
     for lang, trans in TRANSLATIONS.items():

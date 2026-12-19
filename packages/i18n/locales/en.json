@@ -4170,7 +4170,8 @@
     "customDurationPlaceholder": "Enter number of days (1–365)",
     "customDurationInvalid": "Please enter a trip length between 1 and 365 days.",
     "customPurposePlaceholder": "e.g. Ski trip, Cruise, Photography tour",
-    "customPurposeRequired": "Please enter a custom trip purpose."
+    "customPurposeRequired": "Please enter a custom trip purpose.",
+    "requiredForLabel": "Required for"
   },
   "scanning": {
     "bounds": "Detecting Garment Bounds...",
@@ -6493,5 +6494,26 @@
       "woolWithoutBaseLayerAction": "Add a light cotton T-shirt, undershirt, or fitted shirt underneath the wool sweater for comfort."
     },
     "saveAnyway": "Save Anyway"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "{adj} {tags} Outfit",
+      "tag_desc": "Curated strictly from your closet items tagged '{tags}'.",
+      "occasion": "{adj} {occasion} Look",
+      "occasion_desc": "Curated based on your '{occasion}' preference, weather conditions, and closet harmony.",
+      "default": "{adj} Everyday Look",
+      "default_desc": "Curated based on your style profile, weather conditions, and closet harmony.",
+      "adjs": [
+        "Effortless",
+        "Crisp",
+        "Polished",
+        "Modern",
+        "Refined",
+        "Relaxed",
+        "Vibrant",
+        "Chic",
+        "Smart"
+      ]
+    }
   }
 }

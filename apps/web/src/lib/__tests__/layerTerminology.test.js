@@ -94,7 +94,7 @@ describe('3-Layer Clothing Terminology (Base Layer, Mid Layer, Outer Layer / She
 
   test('all 13 supported locale JSONs define Base Layer, Mid Layer, and Outer Layer / Shell keys', () => {
     const repoRoot = path.resolve(__dirname, '../../../../..');
-    for (const dirRel of ['packages/i18n/locales', 'apps/web/src/locales']) {
+    for (const dirRel of ['packages/i18n/locales']) {
       for (const lang of SUPPORTED_LANGS) {
         const jsonPath = path.join(repoRoot, dirRel, `${lang}.json`);
         const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));

@@ -4,8 +4,8 @@ import {
   formatOutfitTitle,
   formatOutfitDescription,
 } from '../outfitLocalization';
-import heLocale from '../../locales/he.json';
-import enLocale from '../../locales/en.json';
+import heLocale from '../../../../../packages/i18n/locales/he.json';
+import enLocale from '../../../../../packages/i18n/locales/en.json';
 
 function createTranslator(localeData) {
   return function t(key, options = {}) {

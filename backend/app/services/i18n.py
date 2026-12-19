@@ -1,27 +1,29 @@
-"""Backend i18n service — single source of truth across frontend & backend.
+"""Backend i18n service — single source of truth across web, mobile, and backend.
 
-This module reads the locale JSON files that ship with the React frontend
-(``/app/frontend/src/locales/*.json``) at process start, so there is no
-duplicated dictionary on the server. Anything the user sees in their chosen
-language on the web app can be rendered the same way on the server (system
-emails, stylist prompts, push notifications, …).
+This module reads the canonical locale JSON files and language metadata from
+``packages/i18n/`` (``/app/packages/i18n/`` inside Docker) at process start, so
+there is no duplicated dictionary on the server. Anything the user sees in their
+chosen language on web or mobile can be rendered the same way on the server
+(system emails, stylist prompts, daily proposals, push notifications, …).
 
 Public API
 ----------
-- ``SUPPORTED_LANGUAGES``  – list[dict] mirroring the frontend metadata.
+- ``SUPPORTED_LANGUAGES``  – list[dict] loaded from ``packages/i18n/languages.json``.
 - ``LANG_NAMES``           – dict[str, str] mapping ISO code -> English name.
 - ``RTL_LANGUAGES``        – set[str] of right-to-left language codes.
 - ``available_languages()``– list[str] of loaded locale codes.
 - ``is_rtl(code)``         – bool
 - ``has_language(code)``   – bool, case-insensitive
-- ``t(key, lang='en', **vars)``    – translate a dotted key with interpolation
-                                     and English fallback.
-- ``language_directive(code)``     – build the LLM "OUTPUT LANGUAGE = X" block
-                                     that the stylist services prepend to
-                                     system prompts.
+- ``t(key, lang='en', **vars)`` – translate a dotted key with interpolation
+                                  and English fallback.
+- ``t_list(key, lang='en')``    – resolve a dotted key to a list[str] with
+                                  English fallback.
+- ``language_directive(code)``  – build the LLM "OUTPUT LANGUAGE = X" block
+                                  that the stylist services prepend to
+                                  system prompts.
 
 The module is safe to import multiple times — locale files are loaded once
-at first import. Hot-reload during development picks up frontend edits on
+at first import. Hot-reload during development picks up locale edits on
 the next backend restart (supervisor restart).
 """
 from __future__ import annotations
@@ -36,41 +38,58 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Locale source — the frontend JSON files are the canonical store.
+# Locale source — packages/i18n is the canonical store across all platforms.
 # ---------------------------------------------------------------------------
+
+_DOCKER_LOCALES_DIR = Path("/app/packages/i18n/locales")
+_REPO_I18N_DIR = Path(__file__).resolve().parents[3] / "packages" / "i18n"
+
 
 def _resolve_locales_dir() -> Path:
     explicit = os.environ.get("DRESSAPP_LOCALES_DIR")
     if explicit:
         return Path(explicit).resolve()
-    docker_dir = Path("/app/frontend/src/locales")
-    if docker_dir.is_dir():
-        return docker_dir.resolve()
-    repo_dir = Path(__file__).resolve().parents[3] / "apps" / "web" / "src" / "locales"
+    if _DOCKER_LOCALES_DIR.is_dir():
+        return _DOCKER_LOCALES_DIR.resolve()
+    repo_dir = _REPO_I18N_DIR / "locales"
     if repo_dir.is_dir():
         return repo_dir.resolve()
-    return docker_dir
+    return _DOCKER_LOCALES_DIR
 
 
 # Allow override via env var, falling back cleanly from Docker path to monorepo path.
 LOCALES_DIR = _resolve_locales_dir()
 
-# Mirrors SUPPORTED_LANGUAGES in /app/frontend/src/lib/i18n.js — keep in sync.
-SUPPORTED_LANGUAGES: list[dict[str, str]] = [
-    {"code": "en", "native_name": "English",          "english_name": "English",              "dir": "ltr"},
-    {"code": "he", "native_name": "עברית",            "english_name": "Hebrew",               "dir": "rtl"},
-    {"code": "ar", "native_name": "العربية",          "english_name": "Arabic",               "dir": "rtl"},
-    {"code": "es", "native_name": "Español",          "english_name": "Spanish",              "dir": "ltr"},
-    {"code": "fr", "native_name": "Français",         "english_name": "French",               "dir": "ltr"},
-    {"code": "de", "native_name": "Deutsch",          "english_name": "German",               "dir": "ltr"},
-    {"code": "it", "native_name": "Italiano",         "english_name": "Italian",              "dir": "ltr"},
-    {"code": "pt", "native_name": "Português",        "english_name": "Portuguese",           "dir": "ltr"},
-    {"code": "nl", "native_name": "Nederlands",       "english_name": "Dutch",                "dir": "ltr"},
-    {"code": "ru", "native_name": "Русский",          "english_name": "Russian",              "dir": "ltr"},
-    {"code": "zh", "native_name": "中文（简体）",       "english_name": "Chinese (Simplified)", "dir": "ltr"},
-    {"code": "ja", "native_name": "日本語",            "english_name": "Japanese",             "dir": "ltr"},
-    {"code": "hi", "native_name": "हिन्दी",           "english_name": "Hindi",                "dir": "ltr"},
-]
+
+def _load_supported_languages() -> list[dict[str, str]]:
+    """Load canonical language metadata from packages/i18n/languages.json."""
+    candidates = [
+        LOCALES_DIR.parent / "languages.json",
+        Path("/app/packages/i18n/languages.json"),
+        _REPO_I18N_DIR / "languages.json",
+    ]
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8-sig"))
+            if isinstance(raw, list) and raw:
+                return [
+                    {
+                        "code": item["code"],
+                        "native_name": item["nativeName"],
+                        "english_name": item["englishName"],
+                        "dir": item["dir"],
+                    }
+                    for item in raw
+                ]
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            log.error("i18n: failed to load language metadata from %s: %s", path, exc)
+    log.error("i18n: languages.json not found (searched %s)", [str(p) for p in candidates])
+    return []
+
+
+SUPPORTED_LANGUAGES: list[dict[str, str]] = _load_supported_languages()
 
 LANG_NAMES: dict[str, str] = {
     item["code"]: item["english_name"] for item in SUPPORTED_LANGUAGES
@@ -200,6 +219,25 @@ def t(key: str, lang: str | None = "en", /, **variables: Any) -> str:
         return key  # last-resort: give the caller something printable
 
     return _interpolate(value, variables)
+
+
+def t_list(key: str, lang: str | None = "en", /) -> list[str]:
+    """Resolve a dotted i18n key to a list of non-empty strings.
+
+    Falls back to English when the key is missing, not a list, or empty in
+    the requested language. Returns ``[]`` if missing from both.
+    """
+    code = (lang or "en").lower()
+    for candidate in (code, "en"):
+        tree = _TRANSLATIONS.get(candidate) or {}
+        value = _resolve(tree, key)
+        if isinstance(value, list):
+            items = [str(x) for x in value if isinstance(x, str) and x.strip()]
+            if items:
+                return items
+        if candidate == "en":
+            break
+    return []
 
 
 # ---------------------------------------------------------------------------

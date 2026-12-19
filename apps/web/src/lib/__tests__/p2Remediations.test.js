@@ -2,7 +2,9 @@ import fs from 'fs';
 import path from 'path';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
-const PKG_LOCALES = path.join(REPO_ROOT, 'packages/i18n/locales');
+const PKG_I18N_DIR = path.join(REPO_ROOT, 'packages/i18n');
+const PKG_LOCALES = path.join(PKG_I18N_DIR, 'locales');
+const PKG_LANGUAGES = path.join(PKG_I18N_DIR, 'languages.json');
 const WEB_LOCALES = path.join(REPO_ROOT, 'apps/web/src/locales');
 const WIKI_DIR = path.join(REPO_ROOT, 'wiki');
 const PUB_WIKI_DIR = path.join(REPO_ROOT, 'apps/web/public/wiki');
@@ -10,33 +12,71 @@ const LEGAL_DIR = path.join(REPO_ROOT, 'apps/web/public/legal');
 
 const LANGS = ['en', 'he', 'ar', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'ru', 'zh', 'ja', 'hi'];
 
-function flattenKeys(obj, prefix = '', out = new Set()) {
+function flattenLeafEntries(obj, prefix = '', out = {}) {
   for (const [k, v] of Object.entries(obj || {})) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (v && typeof v === 'object' && !Array.isArray(v)) {
-      flattenKeys(v, key, out);
+      flattenLeafEntries(v, key, out);
     } else {
-      out.add(key);
+      out[key] = v;
     }
   }
   return out;
 }
 
-describe('P2 Remediations — i18n, Wiki Sync, and Legal Version Parity', () => {
-  test('packages/i18n and apps/web/src/locales share 100% key parity across all 13 languages', () => {
-    const enJson = JSON.parse(fs.readFileSync(path.join(WEB_LOCALES, 'en.json'), 'utf8'));
-    const enKeys = flattenKeys(enJson);
+function extractPlaceholders(value) {
+  if (typeof value !== 'string') return '';
+  return [...value.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort().join(',');
+}
+
+describe('P2 Remediations — Canonical i18n, Wiki Sync, and Legal Version Parity', () => {
+  test('packages/i18n is the sole canonical locale tree across all 13 languages', () => {
+    // Shadow duplicate tree must never reappear
+    expect(fs.existsSync(WEB_LOCALES)).toBe(false);
+
+    // Shared language metadata lists all 13 supported languages
+    const meta = JSON.parse(fs.readFileSync(PKG_LANGUAGES, 'utf8'));
+    expect(meta.map((l) => l.code).sort()).toEqual([...LANGS].sort());
+
+    const enJson = JSON.parse(fs.readFileSync(path.join(PKG_LOCALES, 'en.json'), 'utf8'));
+    const enLeaves = flattenLeafEntries(enJson);
+    const enKeys = Object.keys(enLeaves);
+    const fallbackStringKeys = ['tag', 'tag_desc', 'occasion', 'occasion_desc', 'default', 'default_desc'];
 
     for (const lang of LANGS) {
-      const pkgRaw = fs.readFileSync(path.join(PKG_LOCALES, `${lang}.json`), 'utf8');
-      const webRaw = fs.readFileSync(path.join(WEB_LOCALES, `${lang}.json`), 'utf8');
-      const pkgJson = JSON.parse(pkgRaw);
-      const webJson = JSON.parse(webRaw);
-      expect(webJson).toEqual(pkgJson);
+      const raw = fs.readFileSync(path.join(PKG_LOCALES, `${lang}.json`), 'utf8');
+      const json = JSON.parse(raw);
+      const leaves = flattenLeafEntries(json);
 
-      const webKeys = flattenKeys(webJson);
-      const missingFromEn = [...enKeys].filter((k) => !webKeys.has(k));
+      // 100% key coverage relative to English
+      const missingFromEn = enKeys.filter((k) => !(k in leaves));
       expect({ lang, missingFromEn }).toEqual({ lang, missingFromEn: [] });
+
+      // Zero empty string leaf values
+      const emptyKeys = Object.entries(leaves)
+        .filter(([, v]) => typeof v === 'string' && !v.trim())
+        .map(([k]) => k);
+      expect({ lang, emptyKeys }).toEqual({ lang, emptyKeys: [] });
+
+      // Exact {{var}} placeholder parity with English
+      const placeholderMismatches = enKeys.filter(
+        (k) => extractPlaceholders(enLeaves[k]) !== extractPlaceholders(leaves[k])
+      );
+      expect({ lang, placeholderMismatches }).toEqual({ lang, placeholderMismatches: [] });
+
+      // Absorbed dailyProposal.fallback strings & adjective list
+      const fb = json.dailyProposal?.fallback;
+      expect(fb).toBeDefined();
+      for (const fk of fallbackStringKeys) {
+        expect(typeof fb[fk]).toBe('string');
+        expect(fb[fk].trim().length).toBeGreaterThan(0);
+      }
+      expect(Array.isArray(fb.adjs)).toBe(true);
+      expect(fb.adjs.length).toBeGreaterThan(0);
+      for (const adj of fb.adjs) {
+        expect(typeof adj).toBe('string');
+        expect(adj.trim().length).toBeGreaterThan(0);
+      }
     }
   });
 

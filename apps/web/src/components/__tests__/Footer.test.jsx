@@ -41,11 +41,10 @@ describe('Footer Contact Us link', () => {
     expect(screen.queryByText('Account Settings')).not.toBeInTheDocument();
   });
 
-  test('defines footer.contactUs across all 13 locales in packages/i18n and apps/web', () => {
+  test('defines footer.contactUs across all 13 canonical locales in packages/i18n', () => {
     const langs = ['ar', 'de', 'en', 'es', 'fr', 'he', 'hi', 'it', 'ja', 'nl', 'pt', 'ru', 'zh'];
     const roots = [
       path.resolve(__dirname, '../../../../../packages/i18n/locales'),
-      path.resolve(__dirname, '../../locales'),
     ];
     for (const root of roots) {
       for (const lang of langs) {

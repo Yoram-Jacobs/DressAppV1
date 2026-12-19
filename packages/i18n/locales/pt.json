@@ -4181,7 +4181,8 @@
     "customDurationPlaceholder": "Digite o número de dias (1–365)",
     "customDurationInvalid": "Digite uma duração de viagem entre 1 e 365 dias.",
     "customPurposePlaceholder": "ex.: viagem de esqui, cruzeiro, tour fotográfico",
-    "customPurposeRequired": "Digite um objetivo de viagem personalizado."
+    "customPurposeRequired": "Digite um objetivo de viagem personalizado.",
+    "requiredForLabel": "Necessário para"
   },
   "scanning": {
     "bounds": "Detectando Limites de Vestuário...",
@@ -6511,5 +6512,22 @@
       "woolWithoutBaseLayerAction": "Adicione uma camiseta leve de algodão ou camisa ajustada sob o suéter de lã para mais conforto."
     },
     "saveAnyway": "Salvar mesmo assim"
+  },
+  "dailyProposal": {
+    "fallback": {
+      "tag": "Look {tags} {adj}",
+      "tag_desc": "Selecionado estritamente das suas peças etiquetadas como '{tags}'.",
+      "occasion": "Look {occasion} {adj}",
+      "occasion_desc": "Selecionado com base na sua preferência '{occasion}', clima e harmonia do closet.",
+      "default": "Look Diário Elegante",
+      "default_desc": "Selecionado com base no seu perfil de estilo, clima e harmonia do closet.",
+      "adjs": [
+        "Elegante",
+        "Moderno",
+        "Sofisticado",
+        "Confortável",
+        "Chic"
+      ]
+    }
   }
 }

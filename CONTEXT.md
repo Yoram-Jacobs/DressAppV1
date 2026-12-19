@@ -26,8 +26,8 @@ graph TD
 * **Key Components:** [`clothing_parser.py`](backend/app/services/clothing_parser.py), [`background_matting.py`](backend/app/services/background_matting.py), [`dpp_parser.py`](backend/app/services/dpp_parser.py), [`gemini_image_service.py`](backend/app/services/gemini_image_service.py).
 
 ### 3. AI Stylist & Audio Context
-* **Responsibility:** Outfit generation, conversational text/voice interfaces (Deepgram STT/TTS, local Piper), weather-based rules, and Google Calendar event integration.
-* **Key Components:** [`gemini_stylist.py`](backend/app/services/gemini_stylist.py), [`outfit_composer.py`](backend/app/services/outfit_composer.py), [`calendar_service.py`](backend/app/services/calendar_service.py).
+* **Responsibility:** Outfit generation, conversational text/voice interfaces (Deepgram STT/TTS, local Piper), weather-based rules, and Google Calendar event integration. All cross-platform localization (Web, Mobile, Backend, including daily proposal fallbacks) resolves through the canonical `packages/i18n/` store (see [ADR-0008](docs/adr/0008-single-canonical-i18n-tree.md)).
+* **Key Components:** [`gemini_stylist.py`](backend/app/services/gemini_stylist.py), [`outfit_composer.py`](backend/app/services/outfit_composer.py), [`calendar_service.py`](backend/app/services/calendar_service.py), [`i18n.py`](backend/app/services/i18n.py).
 
 ### 4. Marketplace Context
 * **Responsibility:** Swap & sell listings, geo-fenced search queries, item listings, and secure transaction workflows.
@@ -60,6 +60,7 @@ graph TD
 | **Listing** | Marketplace | A closet item designated by a user for sale, trade, or donation on the community feed. |
 | **Ad Campaign** | Experts | A self-serve advertisement set up by an expert stylist or business, billing daily via PayPal for home feed ad placement. |
 | **Credits** | Billing | Pre-purchased virtual currency used to pay for premium stylist actions (such as high-quality outfit generation or Nano Banana image inpainting). |
+| **Canonical i18n Store** | Shared / Platform | The single locale module (`packages/i18n/` — `languages.json` and 13 `locales/*.json` files) consumed by Web, Mobile, and Backend via thin platform adapters ([ADR-0008](docs/adr/0008-single-canonical-i18n-tree.md)). |
 | **PaymentCheckout** | Billing | The deep module (`payment_checkout.py`) coordinating hosted checkout initiation, webhook auth, capture locking, idempotent fulfillment, and seller payouts behind gateway and payout ports. |
 | **CheckoutSession** | Billing | A pending or settled hosted payment record linking a DressApp domain action (subscription, credit pack, ad top-up, marketplace purchase, or expert campaign) to an external gateway payment reference and webhook token. |
 | **GarmentVisuals** | Closet / Visuals | The deep module (`garment_visuals.py`) managing decoding, matting, fallback recovery, compression, and thumbnailing. |

@@ -1,24 +1,11 @@
 import i18nBase from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import languagesMeta from '../languages.json';
 
 // ---------------------------------------------------------------------------
-// Language metadata — single source of truth for web and mobile.
+// Language metadata — single source of truth for web, mobile, and backend.
 // ---------------------------------------------------------------------------
-export const SUPPORTED_LANGUAGES = [
-  { code: 'en', nativeName: 'English',     englishName: 'English',             dir: 'ltr' },
-  { code: 'he', nativeName: 'עברית',      englishName: 'Hebrew',              dir: 'rtl' },
-  { code: 'ar', nativeName: 'العربية',    englishName: 'Arabic',              dir: 'rtl' },
-  { code: 'es', nativeName: 'Español',     englishName: 'Spanish',             dir: 'ltr' },
-  { code: 'fr', nativeName: 'Français',    englishName: 'French',              dir: 'ltr' },
-  { code: 'de', nativeName: 'Deutsch',     englishName: 'German',              dir: 'ltr' },
-  { code: 'it', nativeName: 'Italiano',    englishName: 'Italian',             dir: 'ltr' },
-  { code: 'pt', nativeName: 'Português',   englishName: 'Portuguese',          dir: 'ltr' },
-  { code: 'nl', nativeName: 'Nederlands',  englishName: 'Dutch',               dir: 'ltr' },
-  { code: 'ru', nativeName: 'Русский',     englishName: 'Russian',             dir: 'ltr' },
-  { code: 'zh', nativeName: '中文（简体）', englishName: 'Chinese (Simplified)', dir: 'ltr' },
-  { code: 'ja', nativeName: '日本語',      englishName: 'Japanese',            dir: 'ltr' },
-  { code: 'hi', nativeName: 'हिन्दी',     englishName: 'Hindi',               dir: 'ltr' },
-];
+export const SUPPORTED_LANGUAGES = languagesMeta;
 
 export const RTL_LANGUAGES = new Set(
   SUPPORTED_LANGUAGES.filter((l) => l.dir === 'rtl').map((l) => l.code)
