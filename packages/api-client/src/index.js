@@ -335,4 +335,12 @@ export {
   removeOutfitItem,
   mergeIncrementalOutfits,
 } from './outfitStoreCore.js';
+export {
+  WORK_POLL_INTERVAL_MS,
+  WORK_MIN_POLL_GAP_MS,
+  WORK_ITEM_POLL_TIMEOUT_MS,
+  isItemWorkPending,
+  summarizeWorkJobs,
+  pruneCompletedWorkJobs,
+} from './workStoreCore.js';
 
