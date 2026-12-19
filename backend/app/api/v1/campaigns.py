@@ -40,20 +40,13 @@ router = APIRouter(prefix="/campaigns", tags=["campaigns"])
 # ---------------------------------------------------------------------------
 # Fashion-category allow-list
 # ---------------------------------------------------------------------------
-FASHION_CATEGORIES = {
-    "boutique", "tailor", "stylist", "designer", "personal shopper",
-    "clothing repair", "alterations", "shoe repair", "fashion consultant",
-    "accessories", "jewellery", "jewelry", "vintage", "secondhand",
-    "consignment", "luxury fashion", "streetwear", "activewear",
-    "sustainable fashion", "denim", "knitwear", "leather goods",
-    "bridal", "swimwear", "lingerie", "menswear", "womenswear",
-    "kidswear", "childrenswear", "hats", "scarves", "bags", "belts"
-}
-
-
-def _is_fashion_category(cat: str) -> bool:
-    c = cat.lower().strip()
-    return any(allowed in c or c in allowed for allowed in FASHION_CATEGORIES)
+from app.services.campaign_billing import (
+    FASHION_CATEGORIES,
+    calc_campaign_fee_cents as _calc_fee_cents,
+    check_paypal_connected as _check_paypal_connected,
+    is_approved_expert as _is_expert,
+    is_fashion_category as _is_fashion_category,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -68,39 +61,6 @@ def _strip(doc: dict[str, Any]) -> dict[str, Any]:
     doc = dict(doc)
     doc.pop("_id", None)
     return doc
-
-
-def _is_expert(user: dict[str, Any]) -> bool:
-    prof = user.get("professional") or {}
-    return bool(
-        prof.get("is_professional")
-        and prof.get("approval_status") == "approved"
-    )
-
-
-async def _check_paypal_connected(user: dict, db) -> bool:
-    """True iff the expert has paypal_receiver_email set OR has any prior captured PayPal credit topup."""
-    if user.get("paypal_receiver_email"):
-        return True
-    # Check for any previously captured PayPal topup (means they've used the PayPal SDK before)
-    prior = await db.credit_topups.find_one(
-        {"user_id": user["id"], "status": "captured"}, {"_id": 0, "id": 1}
-    )
-    return prior is not None
-
-
-def _calc_fee_cents(start_date: str | None, end_date: str | None) -> int:
-    """$1.00 USD per day. Minimum 1 day. Returns cents."""
-    if not start_date or not end_date:
-        return 100  # minimum $1.00 for open-ended
-    try:
-        from datetime import date
-        s = date.fromisoformat(start_date)
-        e = date.fromisoformat(end_date)
-        days = max(1, (e - s).days)
-        return days * 100  # $1.00 per day in cents
-    except Exception:
-        return 100
 
 
 async def _get_campaign_or_404(campaign_id: str) -> dict[str, Any]:
