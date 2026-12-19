@@ -62,35 +62,12 @@ _APP_URL_ENV = os.environ.get("APP_PUBLIC_URL", "").strip().rstrip("/") or None
 _APP_URL_FALLBACK = "https://dressapp.co"
 
 
-def _derive_app_url(request: Request | None) -> str:
-    """Resolve the public origin for outbound email links + redirects.
-
-    Always returns a fully-qualified origin with no trailing slash.
-    """
-    if _APP_URL_ENV:
-        return _APP_URL_ENV
-    if request is not None:
-        # Honour common reverse-proxy headers first so ingress-routed
-        # requests report https even when uvicorn itself speaks http.
-        headers = request.headers
-        proto = (
-            headers.get("x-forwarded-proto")
-            or request.url.scheme
-            or "https"
-        ).split(",")[0].strip()
-        host = (
-            headers.get("x-forwarded-host")
-            or headers.get("host")
-            or request.url.hostname
-            or ""
-        ).split(",")[0].strip()
-        if host:
-            return f"{proto}://{host}".rstrip("/")
-    return _APP_URL_FALLBACK
-
-
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+from app.services.transaction_lifecycle import (
+    build_action_url as _action_url,
+    derive_app_url as _derive_app_url,
+    load_listing_item_snapshot as _load_listing_item,
+    now_iso as _now_iso,
+)
 
 
 # -----------------------------------------------------------------
@@ -98,45 +75,6 @@ def _now_iso() -> str:
 # -----------------------------------------------------------------
 async def _load_user(db, user_id: str) -> dict[str, Any] | None:
     return await db.users.find_one({"id": user_id}, {"_id": 0})
-
-
-async def _load_listing_item(db, listing: dict) -> dict[str, Any]:
-    """Load the closet-item doc behind a listing for email rendering.
-
-    Always returns a dict, falling back to listing fields if the closet
-    record is missing (legacy listings without a linked item).
-    """
-    item: dict[str, Any] = {}
-    if listing.get("closet_item_id"):
-        item = await db.closet_items.find_one(
-            {"id": listing["closet_item_id"]},
-            {
-                "_id": 0,
-                "title": 1, "brand": 1,
-                "reconstructed_image_url": 1,
-                "reconstruct_image_url": 1,
-                "clean_image_url": 1,
-                "thumbnail_data_url": 1,
-                "image_url": 1,
-                "cutout_url": 1,
-                "segmented_image_url": 1,
-                "original_image_url": 1,
-                "images": 1,
-            },
-        ) or {}
-    item.setdefault("title", listing.get("title"))
-    item.setdefault("brand", listing.get("brand"))
-    item.setdefault("reconstructed_image_url", listing.get("reconstructed_image_url"))
-    item.setdefault("clean_image_url", listing.get("clean_image_url"))
-    if listing.get("images"):
-        item.setdefault("images", listing.get("images"))
-    return item
-
-
-def _action_url(token: str, decision: str, *, request: Request | None = None) -> str:
-    base = _derive_app_url(request)
-    qs = urlencode({"token": token, "decision": decision})
-    return f"{base}/api/v1/transactions/action?{qs}"
 
 
 def _landing_redirect(
