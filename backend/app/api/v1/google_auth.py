@@ -886,44 +886,9 @@ async def _handle_login_callback(
         # 3) Find-or-create the user (auto-link by email per decision 2a).
         if existing:
             user_doc = existing
-            patch: dict[str, Any] = {}
-            # Autofill profile fields that are still empty — mirrors the same
-            # logic used by ``calendar_service.persist_tokens_for_user`` so the
-            # behaviour is consistent regardless of which path is taken.
-            if userinfo.get("given_name") and not user_doc.get("first_name"):
-                patch["first_name"] = userinfo["given_name"]
-            if userinfo.get("family_name") and not user_doc.get("last_name"):
-                patch["last_name"] = userinfo["family_name"]
-            if userinfo.get("name") and not user_doc.get("display_name"):
-                patch["display_name"] = userinfo["name"]
-            if userinfo.get("picture") and not user_doc.get("avatar_url"):
-                patch["avatar_url"] = userinfo["picture"]
-            if userinfo.get("locale") and not user_doc.get("locale"):
-                patch["locale"] = userinfo["locale"]
-                
-            # Autofill extended contact info from Google People API if empty or missing
-            if extended_profile.get("date_of_birth") and (not user_doc.get("date_of_birth") or user_doc.get("date_of_birth") == ""):
-                patch["date_of_birth"] = extended_profile["date_of_birth"]
-            if extended_profile.get("phone") and (not user_doc.get("phone") or user_doc.get("phone") == ""):
-                patch["phone"] = extended_profile["phone"]
-            if extended_profile.get("sex") and (not user_doc.get("sex") or user_doc.get("sex") == ""):
-                patch["sex"] = extended_profile["sex"]
+            from app.services.google_identity import build_profile_merge_patch
 
-            if extended_profile.get("address"):
-                google_addr = extended_profile["address"]
-                existing_addr = user_doc.get("address") or {}
-                
-                addr_patch = {}
-                for sub_k in ["line1", "line2", "city", "region", "postal_code", "country"]:
-                    g_val = google_addr.get(sub_k)
-                    e_val = existing_addr.get(sub_k)
-                    if g_val and (not e_val or e_val == ""):
-                        addr_patch[sub_k] = g_val
-                
-                if addr_patch:
-                    merged_addr = dict(existing_addr)
-                    merged_addr.update(addr_patch)
-                    patch["address"] = merged_addr
+            patch: dict[str, Any] = build_profile_merge_patch(user_doc, userinfo, extended_profile)
 
             # Re-apply admin allow-list on every Google login — same idempotent
             # behaviour as email/password login.
@@ -981,9 +946,14 @@ async def _handle_login_callback(
             await repos.insert(db.users, user_doc)
             logger.info("google sign-in: created new user email=%s id=%s", email, new_user.id)
 
-        # 4) Persist tokens for the user to mark as Google-connected and enable profile sync.
+        # 4) Persist tokens passing already-fetched userinfo + People profile (no duplicate Google API calls).
         try:
-            await calendar_service.persist_tokens_for_user(user_doc["id"], tokens)
+            await calendar_service.persist_tokens_for_user(
+                user_doc["id"],
+                tokens,
+                userinfo=userinfo,
+                extended_profile=extended_profile,
+            )
         except Exception:  # noqa: BLE001
             logger.exception("Google token persist failed during sign-in")
             if with_calendar:
@@ -1138,7 +1108,9 @@ async def sync_profile_from_google(
             scopes=token_scopes,
         )
         if not creds.valid and creds.refresh_token:
-            creds.refresh(GoogleAuthRequest())
+            from app.services.google_identity import refresh_credentials_async
+
+            await refresh_credentials_async(creds, GoogleAuthRequest)
             db = get_db()
             await db.users.update_one(
                 {"id": user["id"]},

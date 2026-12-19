@@ -378,15 +378,22 @@ class CalendarService:
         }
 
     async def persist_tokens_for_user(
-        self, user_id: str, tokens: dict[str, Any]
+        self,
+        user_id: str,
+        tokens: dict[str, Any],
+        *,
+        userinfo: dict[str, Any] | None = None,
+        extended_profile: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        userinfo: dict[str, Any] = {}
-        if tokens.get("access_token"):
+        from app.services.google_identity import build_profile_merge_patch
+
+        resolved_userinfo: dict[str, Any] = dict(userinfo) if userinfo is not None else {}
+        if userinfo is None and tokens.get("access_token"):
             try:
-                userinfo = await self.fetch_userinfo(tokens["access_token"])
+                resolved_userinfo = await self.fetch_userinfo(tokens["access_token"])
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Failed to fetch Google userinfo: %s", exc)
-        doc = self._tokens_to_doc(tokens, userinfo.get("email"))
+        doc = self._tokens_to_doc(tokens, resolved_userinfo.get("email"))
 
         # Log granted scopes at DEBUG for normal sign-ins unless People API scopes were granted.
         granted_scopes = (doc.get("scope") or "").split()
@@ -428,42 +435,15 @@ class CalendarService:
             if prev_refresh:
                 doc["refresh_token"] = encrypt_secret(prev_refresh)
 
-        # Autofill profile fields that are still empty. This gives users a
-        # populated Profile page on first Google connect without silently
-        # overwriting anything they already set.
-        profile_patch: dict[str, Any] = {}
-        if userinfo.get("given_name") and not existing.get("first_name"):
-            profile_patch["first_name"] = userinfo["given_name"]
-        if userinfo.get("family_name") and not existing.get("last_name"):
-            profile_patch["last_name"] = userinfo["family_name"]
-        if userinfo.get("name") and not existing.get("display_name"):
-            profile_patch["display_name"] = userinfo["name"]
-        if userinfo.get("picture") and not existing.get("avatar_url"):
-            profile_patch["avatar_url"] = userinfo["picture"]
-        if userinfo.get("locale") and not existing.get("locale"):
-            profile_patch["locale"] = userinfo["locale"]
-
-        # If People API scopes were granted, auto-fill demographics as well
-        if any(s in granted_scopes for s in PEOPLE_SCOPES):
+        # Autofill profile fields that are still empty using the single canonical merge rule.
+        resolved_extended: dict[str, Any] = dict(extended_profile) if extended_profile is not None else {}
+        if extended_profile is None and any(s in granted_scopes for s in PEOPLE_SCOPES):
             try:
-                extended = await self.fetch_people_profile(tokens["access_token"])
-                if extended:
-                    if extended.get("date_of_birth") and not existing.get("date_of_birth"):
-                        profile_patch["date_of_birth"] = extended["date_of_birth"]
-                    if extended.get("phone") and not existing.get("phone"):
-                        profile_patch["phone"] = extended["phone"]
-                    if extended.get("sex") and not existing.get("sex"):
-                        profile_patch["sex"] = extended["sex"]
-                    if extended.get("address"):
-                        existing_addr = existing.get("address") or {}
-                        g_addr = extended["address"]
-                        merged = {
-                            k: g_addr.get(k) or existing_addr.get(k) or ""
-                            for k in ["line1", "line2", "city", "region", "postal_code", "country"]
-                        }
-                        profile_patch["address"] = merged
+                resolved_extended = await self.fetch_people_profile(tokens["access_token"]) or {}
             except Exception as e:
                 logger.warning("Failed to auto-fetch People profile in persist_tokens: %s", e)
+
+        profile_patch = build_profile_merge_patch(existing, resolved_userinfo, resolved_extended)
 
         update_doc: dict[str, Any] = {"google_calendar_tokens": doc, **profile_patch}
         await db.users.update_one({"id": user_id}, {"$set": update_doc})
@@ -604,8 +584,9 @@ class CalendarService:
             scopes=token_scopes,
         )
         if not creds.valid and creds.refresh_token:
-            # The library does a sync HTTP call; this is acceptable here.
-            creds.refresh(GoogleAuthRequest())
+            from app.services.google_identity import refresh_credentials_async
+
+            await refresh_credentials_async(creds, GoogleAuthRequest)
             # Persist encrypted refreshed token for subsequent calls.
             db = get_db()
             await db.users.update_one(
