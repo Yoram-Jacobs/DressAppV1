@@ -7,6 +7,13 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const LOCALES_DIR = path.resolve(__dirname, '../../../../packages/i18n/locales');
+const ALL_LOCALES = ['en', 'he', 'ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'nl', 'pt', 'ru', 'zh'];
 
 import {
   CATEGORY_ORDER,
@@ -57,8 +64,37 @@ describe('Suitcase Modesty & Safety Filters', () => {
     assert.equal(res.danger, '');
   });
 
-  it('contains all 13 translated welcome messages', () => {
-    assert.equal(KNOWN_WELCOME_MESSAGES.size, 13);
+  it('contains all 13 canonical locale suitcase.welcomeChat messages', () => {
+    for (const lang of ALL_LOCALES) {
+      const json = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, `${lang}.json`), 'utf8'));
+      const welcome = json?.suitcase?.welcomeChat;
+      assert.ok(welcome, `Missing suitcase.welcomeChat in ${lang}.json`);
+      assert.ok(
+        KNOWN_WELCOME_MESSAGES.has(welcome),
+        `KNOWN_WELCOME_MESSAGES missing canonical ${lang} welcomeChat: ${welcome}`
+      );
+    }
+  });
+
+  it('defines all 7 3D Studio & aesthetics i18n keys in all 13 locales', () => {
+    const required = [
+      ['dressing_room_3d', 'fallback_2d'],
+      ['dressing_room_3d', 'fallback_2d_full'],
+      ['dressing_room_3d', 'errorTitle'],
+      ['dressing_room_3d', 'errorDesc'],
+      ['aesthetics', 'toggleHighlight'],
+      ['aesthetics', 'affectedItems'],
+      ['aesthetics', 'quickAdd'],
+    ];
+    for (const lang of ALL_LOCALES) {
+      const json = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, `${lang}.json`), 'utf8'));
+      for (const [sec, key] of required) {
+        assert.ok(
+          typeof json?.[sec]?.[key] === 'string' && json[sec][key].trim().length > 0,
+          `Missing ${sec}.${key} in ${lang}.json`
+        );
+      }
+    }
   });
 });
 

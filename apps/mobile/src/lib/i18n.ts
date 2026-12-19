@@ -33,10 +33,15 @@ i18n.use(initReactI18next);
 export async function hydrateLanguage(): Promise<void> {
   try {
     const stored = await AsyncStorage.getItem(LANG_KEY);
-    const targetLang = stored || 'he';
-    if (targetLang !== i18n.language) {
-      await i18n.changeLanguage(targetLang);
-      await applyRtl(targetLang);
+    if (stored) {
+      const raw = stored.split('-')[0].trim().toLowerCase();
+      const norm = raw === 'iw' ? 'he' : raw;
+      if (norm && norm !== i18n.language) {
+        await i18n.changeLanguage(norm);
+      }
+      if (norm) {
+        await applyRtl(norm);
+      }
     }
   } catch {
     // ignore

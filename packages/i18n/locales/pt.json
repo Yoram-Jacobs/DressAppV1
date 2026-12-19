@@ -6199,7 +6199,11 @@
     "bandana_full": "Bandana completa",
     "bandana_folded": "Faixa dobrada",
     "bandana_full_tooltip": "Bandana de cobertura total — toque para dobrar em faixa",
-    "bandana_folded_tooltip": "Faixa dobrada — toque para bandana de cobertura total"
+    "bandana_folded_tooltip": "Faixa dobrada — toque para bandana de cobertura total",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "Mudar para pré-visualização 2D",
+    "errorTitle": "Estúdio 3D",
+    "errorDesc": "Ocorreu um erro inesperado ao carregar o 3D. Toque para tentar novamente."
   },
   "dressingRoom": {
     "title": "Provador 3D",
@@ -6517,7 +6521,10 @@
       "woolWithoutBaseLayerMessage": "Este look não inclui uma camada base. Usar um suéter de lã diretamente sobre a pele pode causar desconforto.",
       "woolWithoutBaseLayerAction": "Adicione uma camiseta leve de algodão ou camisa ajustada sob o suéter de lã para mais conforto."
     },
-    "saveAnyway": "Salvar mesmo assim"
+    "saveAnyway": "Salvar mesmo assim",
+    "toggleHighlight": "Destacar peças afetadas",
+    "affectedItems": "Causado por:",
+    "quickAdd": "Adicionar do armário:"
   },
   "dailyProposal": {
     "fallback": {

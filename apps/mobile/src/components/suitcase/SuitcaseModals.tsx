@@ -28,6 +28,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { isRtl as isRtlLang } from '@mobile/lib/i18n';
 import { fonts } from '@mobile/theme/tokens';
 import { labelForCategory, labelForRole } from '@mobile/lib/taxonomy';
 import {
@@ -81,7 +82,7 @@ export function AddFromClosetModal({
 }: AddFromClosetModalProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState(initialCategory || 'all');
@@ -336,7 +337,7 @@ export function FullScreenOutfitModal({
 }: FullScreenOutfitModalProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   const isModalVisible = visible ?? !!outfit;
   if (!outfit || !isModalVisible) return null;
@@ -595,7 +596,7 @@ export function SimulateLocationModal({
 }: SimulateLocationModalProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
@@ -689,7 +690,7 @@ export function ArchiveDetailModal({
 }: ArchiveDetailModalProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   const archiveMissingItems = useMemo(
     () => (archive ? extractMissingItems(archive) : []),

@@ -6259,7 +6259,11 @@
     "bandana_full": "בנדנה מלאה",
     "bandana_folded": "בנדנה מקופלת",
     "bandana_full_tooltip": "בנדנה מלאה — לחץ לקיפול כסרט ראש",
-    "bandana_folded_tooltip": "בנדנה מקופלת — לחץ לכיסוי ראש מלא"
+    "bandana_folded_tooltip": "בנדנה מקופלת — לחץ לכיסוי ראש מלא",
+    "fallback_2d": "דו-ממד",
+    "fallback_2d_full": "עבור לתצוגת דו-ממד",
+    "errorTitle": "סטודיו תלת-ממד",
+    "errorDesc": "אירעה שגיאה בלתי צפויה בטעינת התלת-ממד. הקש כדי לנסות שוב."
   },
   "dressingRoom": {
     "title": "חדר מדידה בתלת-ממד",
@@ -6577,7 +6581,10 @@
       "woolWithoutBaseLayerMessage": "האאוטפיט הזה אינו כולל שכבת בסיס. לבישת סוודר צמר ישירות על הגוף עלולה לגרום לאי-נוחות.",
       "woolWithoutBaseLayerAction": "הוסיפו חולצת טי קלה מכותנה, גופייה או חולצה צמודה מתחת לסוודר הצמר לנוחות מרבית."
     },
-    "saveAnyway": "שמירה בכל זאת"
+    "saveAnyway": "שמירה בכל זאת",
+    "toggleHighlight": "הדגש פריטים מושפעים",
+    "affectedItems": "נגרם על ידי:",
+    "quickAdd": "הוסף מהארון:"
   },
   "dailyProposal": {
     "fallback": {

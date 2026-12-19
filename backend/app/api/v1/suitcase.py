@@ -124,8 +124,38 @@ def get_safety_knowledge(query_text: str | None = None, max_chars: int | None = 
 
 
 
+_FOREIGN_SCRIPT_RES: dict[str, re.Pattern[str]] = {
+    "he": re.compile(r"[\u0590-\u05FF]"),
+    "ar": re.compile(r"[\u0600-\u06FF]"),
+    "ru": re.compile(r"[\u0400-\u04FF]"),
+    "hi": re.compile(r"[\u0900-\u097F]"),
+    "ja": re.compile(r"[\u3040-\u30FF\u4E00-\u9FFF]"),
+    "zh": re.compile(r"[\u4E00-\u9FFF]"),
+}
+
+
+def _has_foreign_script(text: str | None, target_lang: str | None) -> bool:
+    """Return True when text contains a non-Latin script foreign to target_lang."""
+    if not text or not isinstance(text, str):
+        return False
+    code = (target_lang or "en").lower().split("-")[0]
+    if code == "iw":
+        code = "he"
+    for script_lang, pattern in _FOREIGN_SCRIPT_RES.items():
+        if script_lang == code:
+            continue
+        # Japanese routinely uses Kanji (shared with Chinese)
+        if code == "ja" and script_lang == "zh":
+            continue
+        if pattern.search(text):
+            return True
+    return False
+
+
 def get_suitcase_language_directive(code: str | None) -> str:
     code = (code or "en").lower().split("-")[0]
+    if code == "iw":
+        code = "he"
     name = LANG_NAMES.get(code, "English")
     return (
         f"\n\nCRITICAL LANGUAGE DIRECTIVE: The user's interface language is {name} ('{code}').\n"
@@ -138,7 +168,7 @@ def get_suitcase_language_directive(code: str | None) -> str:
         f"- Cultural guidelines ('cultural_guidelines')\n"
         f"- Danger zone warnings ('danger_zones_info')\n"
         f"- Local fashion store recommendations rationale ('local_fashion_stores[].why')\n"
-        f"Even if user closet items or destination names are in English, DO NOT write explanations, reasons, or descriptions in English. Write them in {name}.\n"
+        f"Even if user closet items, calendar events, notes, or destination names are in another language (e.g. Hebrew, Arabic, English, etc.), DO NOT copy foreign-language text into your response — translate and write ALL human-facing text strictly in natural, idiomatic {name} ('{code}').\n"
         f"Keep ONLY technical schema keys and enum values in English ('top', 'bottom', 'outerwear', 'shoes', 'accessory', 'dress', 'morning', 'afternoon', 'evening', 'all_day', 'closet', 'missing')."
     )
 
@@ -630,6 +660,7 @@ class AddSuitcaseItemIn(BaseModel):
 
 class EnterLocationIn(BaseModel):
     location: str
+    language: str | None = None
 
 
 class SuitcaseChatIn(BaseModel):
@@ -1162,10 +1193,21 @@ async def pack_suitcase(
             match = find_closet_match(item, clean_closet, alias_map=alias_map)
 
             if match:
+                ai_desc = (item.get("description") or "").strip()
+                raw_match_title = (match.get("title") or "").strip()
+                if (
+                    raw_match_title
+                    and _has_foreign_script(raw_match_title, target_lang)
+                    and ai_desc
+                    and not _has_foreign_script(ai_desc, target_lang)
+                ):
+                    display_title = ai_desc
+                else:
+                    display_title = raw_match_title or ai_desc or "Closet item"
+
                 item["closet_item_id"] = match["id"]
                 item["status"] = "closet"
-                if match.get("title"):
-                    item["description"] = match.get("title")
+                item["description"] = display_title
 
                 item["thumbnail_data_url"] = match.get("thumbnail_data_url")
                 item["reconstructed_image_url"] = match.get("reconstructed_image_url")
@@ -1177,7 +1219,7 @@ async def pack_suitcase(
                     packed_closet_ids.add(match["id"])
                     packing_list.append({
                         "id": match["id"],
-                        "title": match.get("title") or "Closet item",
+                        "title": display_title,
                         "category": match.get("category"),
                         "checked": False,
                         "is_missing": False,
@@ -1320,6 +1362,7 @@ async def pack_suitcase(
             preferred_style=body.preferred_style,
             events=events,
             repaired_out_ids=repaired_out_ids,
+            language=target_lang,
         )
         analysis["outfits"] = outfits
         if clean_closet_by_id:
@@ -1866,12 +1909,17 @@ async def enter_suitcase_location(
     """Triggered when user enters a location (danger zone/holy place). Sends appropriate outfit advice push alerts."""
     db = get_db()
     safety_context = get_safety_knowledge(query_text=body.location, max_chars=2500)
+    target_lang = (body.language or user.get("preferred_language") or "en").lower().split("-")[0]
+    if target_lang == "iw":
+        target_lang = "he"
+    lang_name = LANG_NAMES.get(target_lang, "English")
 
     prompt = (
         f"You are a travel modesty and safety advisor. Given the user's location '{body.location}', "
         f"determine if it is a danger modesty zone (where inappropriate outfit can lead to court-martial/death, like Iran) "
         f"or a holy/cultural place (e.g. temples, churches, mosques) that requires specific modest outfits.\n"
         f"Use the attached guidelines:\n{safety_context}\n\n"
+        f"CRITICAL LANGUAGE REQUIREMENT: Write 'alert_title' and 'alert_body' strictly in natural, idiomatic {lang_name} ('{target_lang}').\n\n"
         f"Respond ONLY with a JSON object in this format:\n"
         f'{{"is_danger_zone": boolean, "is_holy_place": boolean, "alert_title": string, "alert_body": string}}'
     )
@@ -1887,6 +1935,7 @@ async def enter_suitcase_location(
         api_key=user_api_key,
         model=user_model,
         user=user,
+        skip_translation=True,
     )
     res = _parse_suitcase_json(resp_str)
 

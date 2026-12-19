@@ -1615,7 +1615,10 @@ function Suitcase() {
     if (!simLocation) return;
     setSimulating(true);
     try {
-      const res = await api.enterSuitcaseLocation({ location: simLocation });
+      const res = await api.enterSuitcaseLocation({
+        location: simLocation,
+        language: (i18n.language || "en").split("-")[0],
+      });
       if (res.status === "success") {
         toast.info(
           t("suitcase.locationEnteredMsg", {

@@ -6199,7 +6199,11 @@
     "bandana_full": "باندانا كاملة",
     "bandana_folded": "باندانا مطوية",
     "bandana_full_tooltip": "باندانا تغطي الرأس بالكامل — اضغط للطي كعصابة",
-    "bandana_folded_tooltip": "عصابة مطوية — اضغط لتغطية الرأس بالكامل"
+    "bandana_folded_tooltip": "عصابة مطوية — اضغط لتغطية الرأس بالكامل",
+    "fallback_2d": "ثنائي الأبعاد",
+    "fallback_2d_full": "التبديل إلى معاينة ثنائية الأبعاد",
+    "errorTitle": "استوديو ثلاثي الأبعاد",
+    "errorDesc": "حدث خطأ غير متوقع أثناء تحميل العرض ثلاثي الأبعاد. اضغط لإعادة المحاولة."
   },
   "dressingRoom": {
     "title": "غرفة قياس ثلاثية الأبعاد",
@@ -6517,7 +6521,10 @@
       "woolWithoutBaseLayerMessage": "لا يتضمن هذا الطقم طبقة أساسية. ارتداء سترة صوف مباشرة على الجسم قد يسبب عدم الراحة.",
       "woolWithoutBaseLayerAction": "أضف تي شيرت قطني خفيف أو قميص داخلي تحت سترة الصوف لراحة أكبر."
     },
-    "saveAnyway": "حفظ على أي حال"
+    "saveAnyway": "حفظ على أي حال",
+    "toggleHighlight": "تمييز القطع المتأثرة",
+    "affectedItems": "بسبب:",
+    "quickAdd": "إضافة من الخزانة:"
   },
   "dailyProposal": {
     "fallback": {

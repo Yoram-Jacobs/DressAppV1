@@ -6196,7 +6196,11 @@
     "bandana_full": "Bandana completa",
     "bandana_folded": "Banda doblada",
     "bandana_full_tooltip": "Bandana de cobertura total — toca para doblar como cinta",
-    "bandana_folded_tooltip": "Cinta doblada — toca para cobertura total"
+    "bandana_folded_tooltip": "Cinta doblada — toca para cobertura total",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "Cambiar a vista previa 2D",
+    "errorTitle": "Estudio 3D",
+    "errorDesc": "Ocurrió un error inesperado al cargar el estudio 3D. Toca para reintentar."
   },
   "dressingRoom": {
     "title": "Probador 3D",
@@ -6514,7 +6518,10 @@
       "woolWithoutBaseLayerMessage": "Este atuendo no incluye una capa base. Usar un suéter de lana directamente sobre el cuerpo puede causar incomodidad.",
       "woolWithoutBaseLayerAction": "Añade una camiseta ligera de algodón o una camisa ajustada debajo del suéter de lana para mayor comodidad."
     },
-    "saveAnyway": "Guardar de todos modos"
+    "saveAnyway": "Guardar de todos modos",
+    "toggleHighlight": "Resaltar prendas afectadas",
+    "affectedItems": "Causado por:",
+    "quickAdd": "Añadir del armario:"
   },
   "dailyProposal": {
     "fallback": {

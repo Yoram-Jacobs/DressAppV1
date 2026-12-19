@@ -6199,7 +6199,11 @@
     "bandana_full": "Bandana completa",
     "bandana_folded": "Fascia piegata",
     "bandana_full_tooltip": "Bandana a copertura totale — tocca per piegarla a fascia",
-    "bandana_folded_tooltip": "Fascia piegata — tocca per bandana a copertura totale"
+    "bandana_folded_tooltip": "Fascia piegata — tocca per bandana a copertura totale",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "Passa all'anteprima 2D",
+    "errorTitle": "Studio 3D",
+    "errorDesc": "Si è verificato un errore imprevisto durante il caricamento 3D. Tocca per riprovare."
   },
   "dressingRoom": {
     "title": "Camerino 3D",
@@ -6517,7 +6521,10 @@
       "woolWithoutBaseLayerMessage": "Questo outfit non include uno strato base. Indossare un maglione di lana direttamente a contatto con la pelle può causare fastidio.",
       "woolWithoutBaseLayerAction": "Aggiungi una t-shirt leggera in cotone o una camicia aderente sotto il maglione di lana per maggiore comfort."
     },
-    "saveAnyway": "Salva comunque"
+    "saveAnyway": "Salva comunque",
+    "toggleHighlight": "Evidenzia i capi interessati",
+    "affectedItems": "Causato da:",
+    "quickAdd": "Aggiungi dall'armadio:"
   },
   "dailyProposal": {
     "fallback": {

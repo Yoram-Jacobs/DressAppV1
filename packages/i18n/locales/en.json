@@ -6181,7 +6181,11 @@
     "bandana_full": "Full Bandana",
     "bandana_folded": "Folded Band",
     "bandana_full_tooltip": "Full-crown bandana — tap to fold as headband",
-    "bandana_folded_tooltip": "Folded headband — tap for full-crown bandana"
+    "bandana_folded_tooltip": "Folded headband — tap for full-crown bandana",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "Switch to 2D Preview",
+    "errorTitle": "3D Studio",
+    "errorDesc": "An unexpected 3D loading error occurred. Tap to retry."
   },
   "dressingRoom": {
     "title": "3D Dressing Room",
@@ -6499,7 +6503,10 @@
       "woolWithoutBaseLayerMessage": "This outfit does not include a base layer. Wearing a wool sweater directly against the body might cause discomfort.",
       "woolWithoutBaseLayerAction": "Add a light cotton T-shirt, undershirt, or fitted shirt underneath the wool sweater for comfort."
     },
-    "saveAnyway": "Save Anyway"
+    "saveAnyway": "Save Anyway",
+    "toggleHighlight": "Highlight affected items",
+    "affectedItems": "Caused by:",
+    "quickAdd": "Add from closet:"
   },
   "dailyProposal": {
     "fallback": {

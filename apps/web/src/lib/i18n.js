@@ -10,9 +10,28 @@
  */
 import { createI18n, SUPPORTED_LANGUAGES, RTL_LANGUAGES, isRtl } from '@dressapp/i18n';
 
+const SUPPORTED_CODES = new Set(SUPPORTED_LANGUAGES.map((l) => l.code));
+
+const normalizeLangCode = (raw) => {
+  if (!raw || typeof raw !== 'string') return null;
+  let code = raw.split('-')[0].trim().toLowerCase();
+  if (code === 'iw') code = 'he';
+  return SUPPORTED_CODES.has(code) ? code : null;
+};
+
 const i18n = createI18n({
   getStoredLang: () => {
-    try { return localStorage.getItem('dressapp.lang'); } catch { return null; }
+    try {
+      if (typeof window !== 'undefined' && window.location?.search) {
+        const param = new URLSearchParams(window.location.search).get('lang');
+        const fromQuery = normalizeLangCode(param);
+        if (fromQuery) {
+          try { localStorage.setItem('dressapp.lang', fromQuery); } catch { /* ignore */ }
+          return fromQuery;
+        }
+      }
+      return localStorage.getItem('dressapp.lang');
+    } catch { return null; }
   },
   setStoredLang: (lang) => {
     try { localStorage.setItem('dressapp.lang', lang); } catch { /* ignore */ }

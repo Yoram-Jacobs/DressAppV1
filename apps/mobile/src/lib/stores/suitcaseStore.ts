@@ -122,6 +122,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   content?: string;
+  isWelcome?: boolean;
 }
 
 export type SuitcaseViewState = 'gathering' | 'reviewing' | 'active';
@@ -299,7 +300,7 @@ class SuitcaseStore {
         const existingMsgs = this._state.messages;
         const nextMsgs: ChatMessage[] =
           existingMsgs.length === 0
-            ? [{ role: 'assistant', text: welcomeText }]
+            ? [{ role: 'assistant', text: welcomeText, isWelcome: true }]
             : [...existingMsgs];
 
         if (language) {
@@ -323,7 +324,7 @@ class SuitcaseStore {
         const existingMsgs = this._state.messages;
         const nextMsgs: ChatMessage[] =
           existingMsgs.length === 0
-            ? [{ role: 'assistant', text: welcomeText }]
+            ? [{ role: 'assistant', text: welcomeText, isWelcome: true }]
             : existingMsgs;
 
         this._state = {
@@ -346,10 +347,10 @@ class SuitcaseStore {
     if (
       msgs.length === 1 &&
       msgs[0]?.role === 'assistant' &&
-      KNOWN_WELCOME_MESSAGES.has(msgs[0].text) &&
+      (msgs[0].isWelcome || KNOWN_WELCOME_MESSAGES.has(msgs[0].text)) &&
       msgs[0].text !== welcomeText
     ) {
-      msgs[0] = { ...msgs[0], text: welcomeText };
+      msgs[0] = { ...msgs[0], text: welcomeText, isWelcome: true };
     }
   }
 
@@ -358,14 +359,17 @@ class SuitcaseStore {
     if (
       msgs.length === 1 &&
       msgs[0]?.role === 'assistant' &&
-      KNOWN_WELCOME_MESSAGES.has(msgs[0].text) &&
+      (msgs[0].isWelcome || KNOWN_WELCOME_MESSAGES.has(msgs[0].text)) &&
       msgs[0].text !== welcomeText
     ) {
-      msgs[0] = { ...msgs[0], text: welcomeText };
+      msgs[0] = { ...msgs[0], text: welcomeText, isWelcome: true };
       this._state = { ...this._state, messages: msgs };
       this._emit();
     } else if (msgs.length === 0 && welcomeText) {
-      this._state = { ...this._state, messages: [{ role: 'assistant', text: welcomeText }] };
+      this._state = {
+        ...this._state,
+        messages: [{ role: 'assistant', text: welcomeText, isWelcome: true }],
+      };
       this._emit();
     }
   };

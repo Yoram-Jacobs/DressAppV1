@@ -672,6 +672,166 @@ def curate_and_repair_suitcase_outfits(
     return outfits, repaired_out_ids
 
 
+_LOCALIZED_EXPANSION_COPY: dict[str, dict[str, Any]] = {
+    "en": {
+        "day": "Day {n}: {vibe}",
+        "reasoning": "Versatile capsule combination adapted for Day {n}.",
+        "vibes": [
+            "City Exploration & Sightseeing",
+            "Casual City Stroll",
+            "Cultural Afternoon Tour",
+            "Evening Dinner & Leisure",
+            "Relaxed Day Outfit",
+            "Travel & Departure Capsule",
+        ],
+    },
+    "he": {
+        "day": "יום {n}: {vibe}",
+        "reasoning": "שילוב קפסולה רב-תכליתי המותאם ליום {n}.",
+        "vibes": [
+            "סיור וגילוי העיר",
+            "טיול עירוני נינוח",
+            "סיור תרבות אחר הצהריים",
+            "ארוחת ערב ובילוי",
+            "לוק יומי נינוח",
+            "קפסולת נסיעה ועזיבה",
+        ],
+    },
+    "ar": {
+        "day": "اليوم {n}: {vibe}",
+        "reasoning": "تنسيق عملي متعدد الاستخدامات مخصص لليوم {n}.",
+        "vibes": [
+            "استكشاف المدينة والمعالم",
+            "نزهة يومية مريحة",
+            "جولة ثقافية بعد الظهر",
+            "عشاء وأمسية هادئة",
+            "إطلالة نهارية مريحة",
+            "إطلالة السفر والمغادرة",
+        ],
+    },
+    "es": {
+        "day": "Día {n}: {vibe}",
+        "reasoning": "Combinación cápsula versátil adaptada para el Día {n}.",
+        "vibes": [
+            "Exploración Urbana",
+            "Paseo Casual por la Ciudad",
+            "Visita Cultural de Tarde",
+            "Cena y Ocio Nocturno",
+            "Look Relajado de Día",
+            "Cápsula de Viaje y Salida",
+        ],
+    },
+    "fr": {
+        "day": "Jour {n} : {vibe}",
+        "reasoning": "Combinaison capsule polyvalente adaptée au Jour {n}.",
+        "vibes": [
+            "Exploration Urbaine",
+            "Balade Décontractée",
+            "Visite Culturelle l'Après-midi",
+            "Dîner et Soirée",
+            "Tenue Décontractée de Jour",
+            "Capsule Voyage et Départ",
+        ],
+    },
+    "de": {
+        "day": "Tag {n}: {vibe}",
+        "reasoning": "Vielseitige Kapsel-Kombination für Tag {n}.",
+        "vibes": [
+            "Stadtentdeckung & Sightseeing",
+            "Lässiger Stadtbummel",
+            "Kulturtour am Nachmittag",
+            "Abendessen & Freizeit",
+            "Entspanntes Tagesoutfit",
+            "Reise- & Abreise-Kapsel",
+        ],
+    },
+    "it": {
+        "day": "Giorno {n}: {vibe}",
+        "reasoning": "Combinazione capsule versatile adattata per il Giorno {n}.",
+        "vibes": [
+            "Esplorazione della Città",
+            "Passeggiata Casual",
+            "Tour Culturale Pomeridiano",
+            "Cena e Tempo Libero",
+            "Outfit Giornaliero Rilassato",
+            "Capsule Viaggio e Partenza",
+        ],
+    },
+    "pt": {
+        "day": "Dia {n}: {vibe}",
+        "reasoning": "Combinação cápsula versátil adaptada para o Dia {n}.",
+        "vibes": [
+            "Exploração Urbana",
+            "Passeio Casual pela Cidade",
+            "Tour Cultural à Tarde",
+            "Jantar e Lazer Noturno",
+            "Look Diurno Descontraído",
+            "Cápsula de Viagem e Partida",
+        ],
+    },
+    "ru": {
+        "day": "День {n}: {vibe}",
+        "reasoning": "Универсальная капсульная комбинация на День {n}.",
+        "vibes": [
+            "Прогулка и осмотр города",
+            "Повседневная городская прогулка",
+            "Дневная культурная программа",
+            "Ужин и вечерний отдых",
+            "Расслабленный дневной образ",
+            "Капсула для дороги и отъезда",
+        ],
+    },
+    "nl": {
+        "day": "Dag {n}: {vibe}",
+        "reasoning": "Veelzijdige capsule-combinatie aangepast voor Dag {n}.",
+        "vibes": [
+            "Stadsverkenning & Sightseeing",
+            "Ontspannen Stadswandeling",
+            "Culturele Middagtour",
+            "Diner & Avondprogramma",
+            "Ontspannen Dagoutfit",
+            "Reis- & Vertrekcapsule",
+        ],
+    },
+    "hi": {
+        "day": "दिन {n}: {vibe}",
+        "reasoning": "दिन {n} के लिए अनुकूलित बहुमुखी कैप्सूल संयोजन।",
+        "vibes": [
+            "शहर की सैर और दर्शनीय स्थल",
+            "आरामदायक शहर भ्रमण",
+            "दोपहर का सांस्कृतिक दौरा",
+            "रात्रिभोज और अवकाश",
+            "आरामदायक दिन का पहनावा",
+            "यात्रा और प्रस्थान कैप्सूल",
+        ],
+    },
+    "ja": {
+        "day": "{n}日目：{vibe}",
+        "reasoning": "{n}日目に合わせた着回ししやすいカプセルコーデ。",
+        "vibes": [
+            "街歩き・観光",
+            "カジュアルな街散策",
+            "午後の文化ツアー",
+            "ディナー・夜の時間",
+            "リラックスデイコーデ",
+            "移動・出発用カプセル",
+        ],
+    },
+    "zh": {
+        "day": "第{n}天：{vibe}",
+        "reasoning": "专为第{n}天搭配的百搭胶囊造型。",
+        "vibes": [
+            "城市探索与观光",
+            "轻松城市漫步",
+            "午后文化之旅",
+            "晚餐与休闲时光",
+            "轻松日常穿搭",
+            "出行与返程胶囊",
+        ],
+    },
+}
+
+
 def expand_suitcase_outfits_for_trip_days(
     outfits: list[dict[str, Any]],
     clean_closet: list[dict[str, Any]],
@@ -685,6 +845,7 @@ def expand_suitcase_outfits_for_trip_days(
     preferred_style: str | None = None,
     events: list[dict[str, Any]] | None = None,
     repaired_out_ids: set[str] | None = None,
+    language: str | None = "en",
 ) -> list[dict[str, Any]]:
     """Expand base outfits across all trip days without introducing aesthetic conflicts."""
     if not outfits:
@@ -694,16 +855,14 @@ def expand_suitcase_outfits_for_trip_days(
     clean_closet_by_id = {str(c["id"]): c for c in clean_closet if c.get("id")}
     excluded_ids = set(repaired_out_ids or set())
 
+    lang_code = (language or "en").lower().split("-")[0]
+    if lang_code == "iw":
+        lang_code = "he"
+    copy_bundle = _LOCALIZED_EXPANSION_COPY.get(lang_code) or _LOCALIZED_EXPANSION_COPY["en"]
+    vibe_titles = copy_bundle["vibes"]
+
     base_count = len(outfits)
     time_cycle = ["morning", "afternoon", "evening", "all_day"]
-    vibe_titles = [
-        "City Exploration & Sightseeing",
-        "Casual City Stroll",
-        "Cultural Afternoon Tour",
-        "Evening Dinner & Leisure",
-        "Relaxed Day Outfit",
-        "Travel & Departure Capsule",
-    ]
 
     _, thermal_assessment = requires_thermal_layering(weather, occasion=purpose or "casual", month=dep_dt.month)
     is_rain = is_rainy_weather(weather)
@@ -750,8 +909,12 @@ def expand_suitcase_outfits_for_trip_days(
         cloned = copy.deepcopy(outfits[day_idx % base_count])
         cloned["date"] = day_date
         cloned["time_to_wear"] = time_cycle[day_idx % len(time_cycle)]
-        cloned["outfit_name"] = f"Day {day_idx + 1}: {vibe_titles[day_idx % len(vibe_titles)]}"
-        cloned["reasoning"] = f"Versatile capsule combination adapted for Day {day_idx + 1}."
+        day_num = day_idx + 1
+        cloned["outfit_name"] = copy_bundle["day"].format(
+            n=day_num,
+            vibe=vibe_titles[day_idx % len(vibe_titles)],
+        )
+        cloned["reasoning"] = copy_bundle["reasoning"].format(n=day_num)
         cloned.pop("occasion", None)
 
         outfit_occasion = infer_suitcase_outfit_occasion(
@@ -858,11 +1021,16 @@ def rebuild_suitcase_packing_list(
     clean_closet_by_id: dict[str, dict[str, Any]],
     existing_packing_list: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Rebuild the packing checklist from final curated + expanded outfits, preserving missing items."""
+    """Rebuild the packing checklist from final curated + expanded outfits, preserving missing items and localized titles."""
     missing_entries = [
         p for p in (existing_packing_list or [])
         if isinstance(p, dict) and p.get("is_missing")
     ]
+    existing_titles_by_id: dict[str, str] = {}
+    for p in existing_packing_list or []:
+        if isinstance(p, dict) and not p.get("is_missing") and p.get("id") and p.get("title"):
+            existing_titles_by_id[str(p["id"])] = str(p["title"]).strip()
+
     rebuilt: list[dict[str, Any]] = []
     packed_ids: set[str] = set()
     for outfit in outfits:
@@ -875,5 +1043,9 @@ def rebuild_suitcase_packing_list(
             if cid and str(cid) in clean_closet_by_id and str(cid) not in packed_ids:
                 scid = str(cid)
                 packed_ids.add(scid)
-                rebuilt.append(_to_packing_entry(clean_closet_by_id[scid], checked=False))
+                entry = _to_packing_entry(clean_closet_by_id[scid], checked=False)
+                preferred_title = existing_titles_by_id.get(scid) or str(it.get("description") or "").strip()
+                if preferred_title:
+                    entry["title"] = preferred_title
+                rebuilt.append(entry)
     return rebuilt + missing_entries

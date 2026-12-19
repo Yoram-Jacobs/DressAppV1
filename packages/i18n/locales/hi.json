@@ -6199,7 +6199,11 @@
     "bandana_full": "फुल बंडाना",
     "bandana_folded": "मुड़ा हुआ बैंड",
     "bandana_full_tooltip": "पूरा सिर ढकने वाला बंडाना — हेडबैंड के लिए मोड़ने हेतु टैप करें",
-    "bandana_folded_tooltip": "मुड़ा हुआ हेडबैंड — पूरे बंडाना के लिए टैप करें"
+    "bandana_folded_tooltip": "मुड़ा हुआ हेडबैंड — पूरे बंडाना के लिए टैप करें",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "2D पूर्वावलोकन पर स्विच करें",
+    "errorTitle": "3D स्टूडियो",
+    "errorDesc": "3D लोड करते समय एक अप्रत्याशित त्रुटि हुई। पुनः प्रयास करने के लिए टैप करें।"
   },
   "dressingRoom": {
     "title": "3D ड्रेसिंग रूम",
@@ -6517,7 +6521,10 @@
       "woolWithoutBaseLayerMessage": "इस आउटफिट में बेस लेयर शामिल नहीं है। ऊनी स्वेटर को सीधे शरीर पर पहनने से असुविधा हो सकती है।",
       "woolWithoutBaseLayerAction": "आराम के लिए ऊनी स्वेटर के नीचे हल्की कॉटन टी-शर्ट या इनर शर्ट पहनें।"
     },
-    "saveAnyway": "फिर भी सहेजें"
+    "saveAnyway": "फिर भी सहेजें",
+    "toggleHighlight": "प्रभावित आइटम हाइलाइट करें",
+    "affectedItems": "कारण:",
+    "quickAdd": "वार्डरोब से जोड़ें:"
   },
   "dailyProposal": {
     "fallback": {

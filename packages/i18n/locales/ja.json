@@ -6200,7 +6200,11 @@
     "bandana_full": "フルバンダナ",
     "bandana_folded": "折りたたみバンド",
     "bandana_full_tooltip": "頭全体を覆うバンダナ — タップしてヘアバンド風に折りたたむ",
-    "bandana_folded_tooltip": "折りたたみバンド — タップして頭全体カバーに切替"
+    "bandana_folded_tooltip": "折りたたみバンド — タップして頭全体カバーに切替",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "2Dプレビューに切り替え",
+    "errorTitle": "3Dスタジオ",
+    "errorDesc": "3Dの読み込み中に予期しないエラーが発生しました。タップして再試行してください。"
   },
   "dressingRoom": {
     "title": "3D試着室",
@@ -6518,7 +6522,10 @@
       "woolWithoutBaseLayerMessage": "このコーデにはベースレイヤーが含まれていません。ウールセーターを素肌に直接着ると不快感が生じることがあります。",
       "woolWithoutBaseLayerAction": "快適に着るために、ウールセーターの下に薄手のコットンTシャツやインナーを重ねてください。"
     },
-    "saveAnyway": "このまま保存"
+    "saveAnyway": "このまま保存",
+    "toggleHighlight": "該当アイテムをハイライト",
+    "affectedItems": "原因:",
+    "quickAdd": "クローゼットから追加:"
   },
   "dailyProposal": {
     "fallback": {

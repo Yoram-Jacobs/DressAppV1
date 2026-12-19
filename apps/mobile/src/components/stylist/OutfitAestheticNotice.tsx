@@ -19,6 +19,7 @@ import { Image } from 'expo-image';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { isRtl as isRtlLang } from '@mobile/lib/i18n';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
 import { labelForRole } from '@mobile/lib/taxonomy';
@@ -123,9 +124,9 @@ export function OutfitAestheticNotice({
   outfitItems = null,
   closetItems = null,
 }: OutfitAestheticNoticeProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isDark } = useTheme();
-  const isRtl = I18nManager.isRTL;
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
   const [expanded, setExpanded] = useState(defaultExpanded);
 
   if (!evaluation) return null;

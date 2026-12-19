@@ -6199,7 +6199,11 @@
     "bandana_full": "全包头巾",
     "bandana_folded": "折叠发带",
     "bandana_full_tooltip": "全包头式头巾 — 点击折叠为发带",
-    "bandana_folded_tooltip": "折叠发带 — 点击切换全包头巾"
+    "bandana_folded_tooltip": "折叠发带 — 点击切换全包头巾",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "切换到2D预览",
+    "errorTitle": "3D试衣间",
+    "errorDesc": "加载3D视图时发生意外错误。点击重试。"
   },
   "dressingRoom": {
     "title": "3D试衣间",
@@ -6517,7 +6521,10 @@
       "woolWithoutBaseLayerMessage": "这套穿搭没有包含打底衫。将羊毛毛衣直接贴身穿着可能会引起不适。",
       "woolWithoutBaseLayerAction": "建议在羊毛毛衣里面搭配一件轻薄的纯棉T恤、打底衫或修身衬衫以提高舒适度。"
     },
-    "saveAnyway": "仍然保存"
+    "saveAnyway": "仍然保存",
+    "toggleHighlight": "高亮显示相关单品",
+    "affectedItems": "原因：",
+    "quickAdd": "从衣橱添加："
   },
   "dailyProposal": {
     "fallback": {

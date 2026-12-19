@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { WebView, WebViewMessageEvent } from 'react-native-webview';
+import { useTranslation } from 'react-i18next';
 import {
   buildEmbedBootstrapScript,
   buildEmbedUpdateScript,
@@ -7,6 +8,7 @@ import {
   resolveEmbedUrl,
   serializeEmbedPayload,
 } from '@dressapp/api-client';
+import { isRtl } from '@mobile/lib/i18n';
 
 export interface EmbedChannelDescriptor {
   readonly path: string;
@@ -23,6 +25,11 @@ export interface UseEmbedBridgeWebViewOptions {
   logTag?: string;
 }
 
+function normalizeLang(raw?: string | null): string {
+  const base = String(raw || 'en').split('-')[0].trim().toLowerCase();
+  return base === 'iw' ? 'he' : base || 'en';
+}
+
 export function useEmbedBridgeWebView({
   channel,
   payload,
@@ -31,6 +38,7 @@ export function useEmbedBridgeWebView({
   maxAutoRetries = 1,
   logTag = 'EmbedBridgeWebView',
 }: UseEmbedBridgeWebViewOptions) {
+  const { i18n } = useTranslation();
   const webViewRef = useRef<WebView>(null);
   const autoRetryCountRef = useRef(0);
 
@@ -38,21 +46,38 @@ export function useEmbedBridgeWebView({
   const [hasError, setHasError] = useState(false);
   const [webViewKey, setWebViewKey] = useState(0);
 
-  const embedUrl = useMemo(
-    () => resolveEmbedUrl(channel, process.env.EXPO_PUBLIC_BACKEND_URL),
-    [channel]
+  const activeLang = normalizeLang(payload?.language || i18n.language);
+
+  const embedUrl = useMemo(() => {
+    const base = resolveEmbedUrl(channel, process.env.EXPO_PUBLIC_BACKEND_URL);
+    const sep = base.includes('?') ? '&' : '?';
+    return `${base}${sep}lang=${encodeURIComponent(activeLang)}`;
+  }, [channel, activeLang]);
+
+  const effectivePayload = useMemo(
+    () => (payload?.language ? payload : { ...payload, language: activeLang }),
+    [payload, activeLang]
   );
 
-  const serializedPayload = useMemo(() => serializeEmbedPayload(payload), [payload]);
+  const serializedPayload = useMemo(
+    () => serializeEmbedPayload(effectivePayload),
+    [effectivePayload]
+  );
+
+  const langSyncPrefix = useMemo(() => {
+    const langJson = JSON.stringify(activeLang);
+    const dirJson = JSON.stringify(isRtl(activeLang) ? 'rtl' : 'ltr');
+    return `try{localStorage.setItem('dressapp.lang',${langJson});document.documentElement.setAttribute('lang',${langJson});document.documentElement.setAttribute('dir',${dirJson});}catch(e){}`;
+  }, [activeLang]);
 
   const injectedBeforeContentLoaded = useMemo(
-    () => buildEmbedBootstrapScript(channel, serializedPayload),
-    [channel, serializedPayload]
+    () => `${langSyncPrefix}${buildEmbedBootstrapScript(channel, serializedPayload)}`,
+    [langSyncPrefix, channel, serializedPayload]
   );
 
   const postPayloadScript = useMemo(
-    () => buildEmbedUpdateScript(channel, serializedPayload),
-    [channel, serializedPayload]
+    () => `${langSyncPrefix}${buildEmbedUpdateScript(channel, serializedPayload)}`,
+    [langSyncPrefix, channel, serializedPayload]
   );
 
   useEffect(() => {

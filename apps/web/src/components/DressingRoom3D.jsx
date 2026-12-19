@@ -1167,11 +1167,6 @@ export default function DressingRoom3D({
               <h2 className="text-sm sm:text-base font-bold text-[#1C2024] tracking-wide">
                 {t('dressing_room_3d.title', { defaultValue: '3D Try-On Dressing Room' })}
               </h2>
-              <Badge variant="secondary" className="text-[10px] font-semibold bg-primary-brand/10 text-primary-brand border-primary-brand/25">
-                {!showAvatar
-                  ? t('dressing_room_3d.garment_view_badge', { defaultValue: '3D Garment View' })
-                  : t('dressing_room_3d.avatar_studio_badge', { defaultValue: '360° Avatar Studio' })}
-              </Badge>
             </div>
             <p className="text-xs text-[#6B7280] truncate max-w-[280px] sm:max-w-md">
               {outfitName}

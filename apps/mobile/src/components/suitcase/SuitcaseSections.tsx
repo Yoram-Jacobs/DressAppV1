@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { isRtl as isRtlLang } from '@mobile/lib/i18n';
 import { fonts } from '@mobile/theme/tokens';
 import { labelForCategory, labelForRole } from '@mobile/lib/taxonomy';
 import {
@@ -60,7 +61,7 @@ export function ModestySafetyBanner({
   missingNotes?: string;
 }) {
   const { t, i18n } = useTranslation();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   const { cultural, danger } = useMemo(
     () => separateModestyAndSafety(culturalGuidelines, dangerZonesInfo, missingNotes),
@@ -122,7 +123,7 @@ function AccordionCard({
 }) {
   const { i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
   const [expanded, setExpanded] = useState(defaultExpanded);
 
   return (
@@ -176,7 +177,7 @@ export function OutfitsAccordionSection({
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   if (!Array.isArray(outfits) || outfits.length === 0) return null;
 
@@ -390,7 +391,7 @@ export function ChecklistAccordionSection({
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   const grouped = useMemo(() => {
     const map: Record<string, SuitcaseItem[]> = {};
@@ -699,7 +700,7 @@ export function LocalAdvisorAccordionSection({
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   if (!Array.isArray(stores) || stores.length === 0) return null;
 
@@ -762,7 +763,7 @@ export function LocalAdvisorAccordionSection({
 export function MissingItemsAccordionSection({ data }: { data: any }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   const missingItems = useMemo(() => extractMissingItems(data), [data]);
 

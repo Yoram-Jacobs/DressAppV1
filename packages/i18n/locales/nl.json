@@ -6203,7 +6203,11 @@
     "bandana_full": "Volledige bandana",
     "bandana_folded": "Gevouwen band",
     "bandana_full_tooltip": "Volledige bandana — tik om als hoofdband te vouwen",
-    "bandana_folded_tooltip": "Gevouwen hoofdband — tik voor volledige bandana"
+    "bandana_folded_tooltip": "Gevouwen hoofdband — tik voor volledige bandana",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "Schakel over naar 2D-voorbeeld",
+    "errorTitle": "3D-studio",
+    "errorDesc": "Er is een onverwachte fout opgetreden bij het laden van 3D. Tik om opnieuw te proberen."
   },
   "dressingRoom": {
     "title": "3D-paskamer",
@@ -6521,7 +6525,10 @@
       "woolWithoutBaseLayerMessage": "Deze outfit bevat geen basislaag. Een wollen trui direct op het lichaam dragen kan oncomfortabel aanvoelen.",
       "woolWithoutBaseLayerAction": "Draag een licht katoenen T-shirt, ondershirt of aansluitend overhemd onder de wollen trui."
     },
-    "saveAnyway": "Toch opslaan"
+    "saveAnyway": "Toch opslaan",
+    "toggleHighlight": "Markeer betrokken items",
+    "affectedItems": "Veroorzaakt door:",
+    "quickAdd": "Toevoegen uit kast:"
   },
   "dailyProposal": {
     "fallback": {

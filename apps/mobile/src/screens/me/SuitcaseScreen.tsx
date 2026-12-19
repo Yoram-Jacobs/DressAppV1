@@ -36,6 +36,7 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
+import { isRtl as isRtlLang } from '@mobile/lib/i18n';
 import {
   SuitcaseArchive,
   SuitcaseOutfit,
@@ -101,7 +102,7 @@ function renderPurposeIcon(purpose: string, color: string) {
 
 export function SuitcaseScreen() {
   const { t, i18n } = useTranslation();
-  const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
 
@@ -843,7 +844,10 @@ export function SuitcaseScreen() {
     if (!simLocation.trim()) return;
     setSimulating(true);
     try {
-      const res = await api.enterSuitcaseLocation({ location: simLocation.trim() });
+      const res = await api.enterSuitcaseLocation({
+        location: simLocation.trim(),
+        language: (i18n.language || 'en').split('-')[0].toLowerCase(),
+      });
       const analysis = res?.analysis;
       Alert.alert(
         t('suitcase.gpsSimulatorTrigger', { defaultValue: 'GPS Location Simulation' }),

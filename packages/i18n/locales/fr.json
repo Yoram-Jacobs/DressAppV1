@@ -6192,7 +6192,11 @@
     "bandana_full": "Bandana complet",
     "bandana_folded": "Bandeau plié",
     "bandana_full_tooltip": "Bandana couvrant — appuyez pour plier en bandeau",
-    "bandana_folded_tooltip": "Bandeau plié — appuyez pour le bandana complet"
+    "bandana_folded_tooltip": "Bandeau plié — appuyez pour le bandana complet",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "Passer à l'aperçu 2D",
+    "errorTitle": "Studio 3D",
+    "errorDesc": "Une erreur inattendue est survenue lors du chargement 3D. Appuyez pour réessayer."
   },
   "dressingRoom": {
     "title": "Cabine d'essayage 3D",
@@ -6510,7 +6514,10 @@
       "woolWithoutBaseLayerMessage": "Cette tenue ne comprend pas de couche de base. Porter un pull en laine directement sur la peau peut causer de l’inconfort.",
       "woolWithoutBaseLayerAction": "Ajoutez un t-shirt léger en coton, un maillot de corps ou une chemise ajustée sous le pull en laine."
     },
-    "saveAnyway": "Enregistrer quand même"
+    "saveAnyway": "Enregistrer quand même",
+    "toggleHighlight": "Mettre en évidence les pièces concernées",
+    "affectedItems": "Causé par :",
+    "quickAdd": "Ajouter du dressing :"
   },
   "dailyProposal": {
     "fallback": {

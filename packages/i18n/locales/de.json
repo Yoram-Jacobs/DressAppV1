@@ -6192,7 +6192,11 @@
     "bandana_full": "Volles Bandana",
     "bandana_folded": "Gefaltetes Band",
     "bandana_full_tooltip": "Vollflächiges Bandana — tippen für Stirnband-Faltung",
-    "bandana_folded_tooltip": "Gefaltetes Stirnband — tippen für volles Bandana"
+    "bandana_folded_tooltip": "Gefaltetes Stirnband — tippen für volles Bandana",
+    "fallback_2d": "2D",
+    "fallback_2d_full": "Zur 2D-Vorschau wechseln",
+    "errorTitle": "3D-Studio",
+    "errorDesc": "Beim Laden der 3D-Ansicht ist ein unerwarteter Fehler aufgetreten. Tippen zum Wiederholen."
   },
   "dressingRoom": {
     "title": "3D-Umkleidekabine",
@@ -6510,7 +6514,10 @@
       "woolWithoutBaseLayerMessage": "Dieses Outfit enthält keine Basisschicht. Einen Wollpullover direkt auf der Haut zu tragen, kann unangenehm sein.",
       "woolWithoutBaseLayerAction": "Trage ein leichtes Baumwoll-T-Shirt, Unterhemd oder schmales Hemd unter dem Wollpullover."
     },
-    "saveAnyway": "Trotzdem speichern"
+    "saveAnyway": "Trotzdem speichern",
+    "toggleHighlight": "Betroffene Teile hervorheben",
+    "affectedItems": "Verursacht durch:",
+    "quickAdd": "Aus Kleiderschrank hinzufügen:"
   },
   "dailyProposal": {
     "fallback": {
