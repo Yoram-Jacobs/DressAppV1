@@ -1,47 +1,50 @@
-"""Tests for atomic POST /suitcase/items/swap endpoint."""
+"""Interface-level tests for SuitcaseService.swap_item via in-memory repo adapter (ADR-0014)."""
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
-
 import pytest
-from fastapi import HTTPException
 
-from app.api.v1.suitcase import SwapSuitcaseItemIn, swap_suitcase_item
+from app.services.suitcase_service import (
+    SuitcaseNotFoundError,
+    SuitcasePorts,
+    SuitcaseService,
+)
 
 
-def _make_mock_db(active_suitcase: dict | None, closet_docs: list[dict]):
-    closet_updates: list[tuple[dict, dict]] = []
-    suitcase_updates: list[tuple[dict, dict]] = []
+class _InMemorySuitcaseRepo:
+    def __init__(self, active_suitcase: dict | None, closet_docs: list[dict]):
+        self.active_suitcase = dict(active_suitcase) if active_suitcase else None
+        self.closet_docs = [dict(d) for d in closet_docs]
+        self.suitcase_updates: list[dict] = []
+        self.closet_flag_updates: list[tuple[list[str], bool]] = []
 
-    async def find_closet(query, proj=None):
-        ids = query.get("id", {}).get("$in", [])
-        uid = query.get("user_id")
+    async def get_active_suitcase(self, user_id: str):
+        if self.active_suitcase and self.active_suitcase.get("user_id") == user_id:
+            return dict(self.active_suitcase)
+        return None
+
+    async def find_closet_item(self, user_id: str, item_id: str):
         return next(
-            (dict(d) for d in closet_docs if d.get("id") in ids and d.get("user_id") == uid),
+            (dict(d) for d in self.closet_docs if str(d.get("id")) == str(item_id) and d.get("user_id") == user_id),
             None,
         )
 
-    async def update_closet(query, update):
-        closet_updates.append((query, update))
+    async def update_suitcase_fields(self, suitcase_id: str, user_id: str, fields: dict):
+        self.suitcase_updates.append(fields)
+        if self.active_suitcase and self.active_suitcase.get("id") == suitcase_id:
+            self.active_suitcase.update(fields)
 
-    async def find_suitcase(query):
-        if active_suitcase and active_suitcase.get("user_id") == query.get("user_id"):
-            return dict(active_suitcase)
-        return None
+    async def set_closet_items_in_suitcase(self, user_id: str, item_ids: list[str], *, in_suitcase: bool, now_iso: str):
+        self.closet_flag_updates.append((list(item_ids), in_suitcase))
 
-    async def update_suitcase(query, update):
-        suitcase_updates.append((query, update))
 
-    db = MagicMock()
-    db.closet_items.find_one = AsyncMock(side_effect=find_closet)
-    db.closet_items.update_one = AsyncMock(side_effect=update_closet)
-    db.suitcases.find_one = AsyncMock(side_effect=find_suitcase)
-    db.suitcases.update_one = AsyncMock(side_effect=update_suitcase)
-    return db, closet_updates, suitcase_updates
+def _make_service(active_suitcase: dict | None, closet_docs: list[dict]):
+    repo = _InMemorySuitcaseRepo(active_suitcase, closet_docs)
+    service = SuitcaseService(ports=SuitcasePorts(repo=repo))
+    return service, repo
 
 
 @pytest.mark.anyio
-async def test_swap_suitcase_scope_replaces_checklist_and_all_outfits():
+async def test_swap_suitcase_scope_replaces_all_outfits_and_clears_stale_evaluation():
     user = {"id": "u1"}
     closet = [
         {"id": "old-top", "user_id": "u1", "title": "Blue Shirt", "category": "top"},
@@ -56,17 +59,23 @@ async def test_swap_suitcase_scope_replaces_checklist_and_all_outfits():
             {"id": "bot-1", "title": "Navy Chinos", "category": "bottom", "checked": False},
         ],
         "outfits": [
-            {"outfit_name": "Day 1", "items": [{"closet_item_id": "old-top", "role": "top", "description": "Blue Shirt"}]},
-            {"outfit_name": "Day 2", "items": [{"closet_item_id": "old-top", "role": "top", "description": "Blue Shirt"}]},
+            {
+                "outfit_name": "Day 1",
+                "aesthetic_evaluation": {"issues": [{"code": "stale_issue"}]},
+                "items": [{"closet_item_id": "old-top", "role": "top", "description": "Blue Shirt"}],
+            },
+            {
+                "outfit_name": "Day 2",
+                "aesthetic_evaluation": {"issues": [{"code": "stale_issue_2"}]},
+                "items": [{"closet_item_id": "old-top", "role": "top", "description": "Blue Shirt"}],
+            },
         ],
     }
-    db, closet_updates, suitcase_updates = _make_mock_db(suitcase, closet)
+    service, repo = _make_service(suitcase, closet)
 
-    with patch("app.api.v1.suitcase.get_db", return_value=db):
-        res = await swap_suitcase_item(
-            SwapSuitcaseItemIn(old_item_id="old-top", new_item_id="new-top", scope="suitcase"),
-            user=user,
-        )
+    res = await service.swap_item(
+        user, old_item_id="old-top", new_item_id="new-top", scope="suitcase"
+    )
 
     assert res["status"] == "success"
     assert res["removed_old_from_suitcase"] is True
@@ -74,13 +83,14 @@ async def test_swap_suitcase_scope_replaces_checklist_and_all_outfits():
     assert [p["id"] for p in updated["packing_list"]] == ["new-top", "bot-1"]
     assert updated["packing_list"][0]["checked"] is True
     assert all(o["items"][0]["closet_item_id"] == "new-top" for o in updated["outfits"])
-    assert len(suitcase_updates) == 1
-    assert any(u[1]["$set"].get("in_suitcase") is True and "new-top" in u[0]["id"]["$in"] for u in closet_updates)
-    assert any(u[1]["$set"].get("in_suitcase") is False and "old-top" in u[0]["id"]["$in"] for u in closet_updates)
+    assert all("aesthetic_evaluation" not in o for o in updated["outfits"])
+    assert len(repo.suitcase_updates) == 1
+    assert (["new-top"], True) in repo.closet_flag_updates
+    assert (["old-top"], False) in repo.closet_flag_updates
 
 
 @pytest.mark.anyio
-async def test_swap_outfit_scope_keeps_shared_item_and_removes_unshared_item():
+async def test_swap_outfit_scope_keeps_shared_item_and_clears_only_modified_outfit_eval():
     user = {"id": "u1"}
     closet = [
         {"id": "shared-top", "user_id": "u1", "title": "Grey Tee", "category": "top"},
@@ -94,39 +104,41 @@ async def test_swap_outfit_scope_keeps_shared_item_and_removes_unshared_item():
             {"id": "shared-top", "title": "Grey Tee", "category": "top", "checked": True},
         ],
         "outfits": [
-            {"outfit_name": "Day 1", "items": [{"closet_item_id": "shared-top", "role": "top"}]},
-            {"outfit_name": "Day 2", "items": [{"closet_item_id": "shared-top", "role": "top"}]},
+            {
+                "outfit_name": "Day 1",
+                "aesthetic_evaluation": {"issues": [{"code": "clear_me"}]},
+                "items": [{"closet_item_id": "shared-top", "role": "top"}],
+            },
+            {
+                "outfit_name": "Day 2",
+                "aesthetic_evaluation": {"issues": [{"code": "keep_me"}]},
+                "items": [{"closet_item_id": "shared-top", "role": "top"}],
+            },
         ],
     }
-    db, closet_updates, _ = _make_mock_db(shared_sc, closet)
+    service, repo = _make_service(shared_sc, closet)
 
-    with patch("app.api.v1.suitcase.get_db", return_value=db):
-        res = await swap_suitcase_item(
-            SwapSuitcaseItemIn(
-                old_item_id="shared-top",
-                new_item_id="new-top",
-                scope="outfit",
-                outfit_index=0,
-                piece_index=0,
-            ),
-            user=user,
-        )
+    res = await service.swap_item(
+        user,
+        old_item_id="shared-top",
+        new_item_id="new-top",
+        scope="outfit",
+        outfit_index=0,
+        piece_index=0,
+    )
 
     assert res["removed_old_from_suitcase"] is False
     ids = [p["id"] for p in res["suitcase"]["packing_list"]]
     assert ids == ["shared-top", "new-top"]
     assert res["suitcase"]["outfits"][0]["items"][0]["closet_item_id"] == "new-top"
+    assert "aesthetic_evaluation" not in res["suitcase"]["outfits"][0]
     assert res["suitcase"]["outfits"][1]["items"][0]["closet_item_id"] == "shared-top"
-    assert not any(u[1]["$set"].get("in_suitcase") is False and "shared-top" in u[0]["id"]["$in"] for u in closet_updates)
+    assert res["suitcase"]["outfits"][1]["aesthetic_evaluation"] == {"issues": [{"code": "keep_me"}]}
+    assert (["shared-top"], False) not in repo.closet_flag_updates
 
 
 @pytest.mark.anyio
-async def test_swap_missing_replacement_raises_404():
-    db, _, _ = _make_mock_db({"id": "sc-1", "user_id": "u1"}, [])
-    with patch("app.api.v1.suitcase.get_db", return_value=db):
-        with pytest.raises(HTTPException) as exc:
-            await swap_suitcase_item(
-                SwapSuitcaseItemIn(old_item_id="old-1", new_item_id="nope"),
-                user={"id": "u1"},
-            )
-    assert exc.value.status_code == 404
+async def test_swap_missing_replacement_raises_not_found():
+    service, _ = _make_service({"id": "sc-1", "user_id": "u1"}, [])
+    with pytest.raises(SuitcaseNotFoundError):
+        await service.swap_item({"id": "u1"}, old_item_id="old-1", new_item_id="nope")

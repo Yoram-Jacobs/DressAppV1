@@ -19,13 +19,14 @@ import {
   PURPOSE_OPTIONS,
   addDaysIso,
   computeTripDays,
-  extractMissingItemsPure,
+  extractMissingItems as extractMissingItemsPure,
   findClosetMatch,
+  formatRecommendationSource as formatRecommendationSourceShared,
   getGroupedCategory,
   isValidIsoDate,
   normalizeDateString,
   todayIsoDate,
-} from '@mobile/lib/suitcasePure';
+} from '@dressapp/api-client';
 
 export {
   CATEGORY_ORDER,
@@ -62,20 +63,7 @@ export function formatTimeToWear(time: string | undefined | null, t: TFunction):
 }
 
 export function formatRecommendationSource(source: string | undefined | null, t: TFunction): string {
-  if (!source || typeof source !== 'string') return '';
-  const trimmed = source.trim();
-  if (trimmed.startsWith('Marketplace Suggestion:')) {
-    const rest = trimmed.replace('Marketplace Suggestion:', '').trim();
-    return `${t('suitcase.marketplaceSuggestion', { defaultValue: 'Marketplace Suggestion' })}: ${rest}`;
-  }
-  if (trimmed.startsWith('Local Store:')) {
-    const rest = trimmed.replace('Local Store:', '').trim();
-    return `${t('suitcase.localStore', { defaultValue: 'Local Store' })}: ${rest}`;
-  }
-  if (trimmed === 'Local Shopping Advice') {
-    return t('suitcase.localShoppingAdvice', { defaultValue: 'Local Shopping Advice' });
-  }
-  return trimmed;
+  return formatRecommendationSourceShared(source, t);
 }
 
 export function formatReasonNeeded(reason: string | undefined | null, t: TFunction): string {

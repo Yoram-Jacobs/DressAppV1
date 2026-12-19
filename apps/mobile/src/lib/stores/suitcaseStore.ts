@@ -13,7 +13,7 @@ import {
   cleanPrefix,
   deduplicateSentences,
   separateModestyAndSafety,
-} from '@mobile/lib/suitcasePure';
+} from '@dressapp/api-client';
 
 export {
   KNOWN_WELCOME_MESSAGES,

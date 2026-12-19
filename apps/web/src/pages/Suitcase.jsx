@@ -56,8 +56,11 @@ import { useModalBack } from "@/lib/useModalBack";
 import AvatarViewer from "@/components/AvatarViewer2D";
 import DressingRoom3D from "@/components/DressingRoom3D";
 import OutfitAestheticNotice from "@/components/stylist/OutfitAestheticNotice";
-import { buildSuitcaseOutfitItemsMap, buildSuitcase3DOutfit } from "@/lib/suitcase3D";
 import {
+  CATEGORY_ORDER,
+  getGroupedCategory,
+  buildSuitcaseOutfitItemsMap,
+  buildSuitcase3DOutfit,
   applySuitcaseChecklistSwap,
   applySuitcaseOutfitPieceSwap,
 } from "@dressapp/api-client";
@@ -120,28 +123,6 @@ function findClosetMatch(item, closetItems) {
   }
 
   return null;
-}
-
-const CATEGORY_ORDER = [
-  "top",
-  "bottom",
-  "dress",
-  "outerwear",
-  "shoes",
-  "accessory",
-  "other",
-];
-
-function getGroupedCategory(category) {
-  if (!category) return "other";
-  const cat = category.toLowerCase().trim();
-  if (cat.includes("top")) return "top";
-  if (cat.includes("bottom")) return "bottom";
-  if (cat.includes("dress") || cat.includes("full body")) return "dress";
-  if (cat.includes("outerwear")) return "outerwear";
-  if (cat.includes("shoe") || cat.includes("footwear")) return "shoes";
-  if (cat.includes("access")) return "accessory";
-  return "other";
 }
 
 export function formatTimeToWear(time, t) {

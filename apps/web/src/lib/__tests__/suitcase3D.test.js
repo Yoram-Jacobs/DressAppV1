@@ -1,4 +1,4 @@
-import { buildSuitcaseOutfitItemsMap, buildSuitcase3DOutfit } from '../suitcase3D';
+import { buildSuitcaseOutfitItemsMap, buildSuitcase3DOutfit } from '@dressapp/api-client';
 
 const closetItems = [
   {

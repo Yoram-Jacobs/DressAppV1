@@ -23,13 +23,13 @@ import {
   cleanPrefix,
   computeTripDays,
   deduplicateSentences,
-  extractMissingItemsPure,
+  extractMissingItems as extractMissingItemsPure,
   findClosetMatch,
   getGroupedCategory,
   isValidIsoDate,
   normalizeDateString,
   separateModestyAndSafety,
-} from '../lib/suitcasePure.ts';
+} from '../../../../packages/api-client/src/suitcaseModel.js';
 
 describe('Suitcase Modesty & Safety Filters', () => {
   it('strips AI section prefixes cleanly', () => {

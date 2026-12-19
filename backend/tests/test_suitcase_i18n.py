@@ -9,7 +9,10 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.api.v1.suitcase import _has_foreign_script, get_suitcase_language_directive
+from app.services.suitcase_safety import (
+    get_suitcase_language_directive,
+    has_foreign_script as _has_foreign_script,
+)
 from app.services.suitcase_curator import (
     expand_suitcase_outfits_for_trip_days,
     rebuild_suitcase_packing_list,

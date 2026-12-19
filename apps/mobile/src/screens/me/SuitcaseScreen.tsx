@@ -45,6 +45,7 @@ import {
 } from '@mobile/lib/stores/suitcaseStore';
 import { closetStore, useClosetStore } from '@mobile/lib/stores/closetStore';
 import { useUserStore } from '@mobile/lib/stores';
+import { buildSuitcaseChatPayload, buildSuitcasePackPayload } from '@dressapp/api-client';
 import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
 import { buildSuitcase3DData } from '@mobile/components/suitcase/SuitcaseOutfitCanvas';
 import { PageHeroBanner } from '@mobile/components/common';
@@ -425,15 +426,19 @@ export function SuitcaseScreen() {
     setNotes(newNotes);
     setRefining(true);
     try {
-      const res = await api.packSuitcase({
-        destinations: dDest,
-        purpose: dPurp,
-        departure_time: `${dDep}T09:00:00Z`,
-        return_time: `${dRet}T20:00:00Z`,
-        preferred_style: dStyle,
-        notes: newNotes,
-        language: i18n.language,
-      });
+      const res = await api.packSuitcase(
+        buildSuitcasePackPayload({
+          destinations: dDest,
+          purpose: dPurp,
+          departure_time: `${dDep}T09:00:00Z`,
+          return_time: `${dRet}T20:00:00Z`,
+          preferred_style: dStyle,
+          notes: newNotes,
+          current_outfits: packingData?.outfits,
+          current_packing_list: packingData?.packing_list,
+          language: i18n.language,
+        })
+      );
       const normalizedList = Array.isArray(res?.packing_list)
         ? res.packing_list.filter(Boolean).map(normalizePackingChecklistItem)
         : [];
@@ -883,23 +888,18 @@ export function SuitcaseScreen() {
     setChatLoading(true);
 
     try {
-      const res = await api.suitcaseChat({
-        message: trimmed,
-        history: newMsgs.slice(-6).map((m) => ({
-          role: m.role,
-          content: m.text || m.content || '',
-        })),
-        active_context: {
-          view_state: viewState,
+      const res = await api.suitcaseChat(
+        buildSuitcaseChatPayload({
           destinations,
           purpose,
           preferred_style: preferredStyle,
           departure_time: departureTime,
           return_time: returnTime,
           notes,
-        },
-        language: i18n.language,
-      });
+          message: trimmed,
+          language: i18n.language,
+        })
+      );
 
       suitcaseStore.setMessages((prev) => [
         ...prev,
@@ -939,15 +939,19 @@ export function SuitcaseScreen() {
           try {
             const safeDep = nextDep || todayIsoDate();
             const safeRet = nextRet || addDaysIso(safeDep, 5);
-            const gen = await api.packSuitcase({
-              destinations: nextDest,
-              purpose: nextPurpose,
-              departure_time: `${safeDep}T09:00:00Z`,
-              return_time: `${safeRet}T20:00:00Z`,
-              preferred_style: nextStyle,
-              notes: nextNotes,
-              language: i18n.language,
-            });
+            const gen = await api.packSuitcase(
+              buildSuitcasePackPayload({
+                destinations: nextDest,
+                purpose: nextPurpose,
+                departure_time: `${safeDep}T09:00:00Z`,
+                return_time: `${safeRet}T20:00:00Z`,
+                preferred_style: nextStyle,
+                notes: nextNotes,
+                current_outfits: activeSuitcase?.outfits,
+                current_packing_list: activeSuitcase?.packing_list,
+                language: i18n.language,
+              })
+            );
             const normalizedList = Array.isArray(gen?.packing_list)
               ? gen.packing_list.filter(Boolean).map(normalizePackingChecklistItem)
               : [];
