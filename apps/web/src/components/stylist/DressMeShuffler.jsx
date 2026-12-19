@@ -770,19 +770,22 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     }
   };
 
-  // Compile active outfit pieces for save & preview
+  // Compile active outfit pieces for save & preview.
+  // Intentionally reads `*SelectedIdx` (not `*FocusIdx`) so spinning/browsing
+  // carousels never re-renders the avatar or re-runs aesthetic evaluation until
+  // the user explicitly clicks and selects a garment (or runs Auto / loads a proposal).
   const currentOutfitPieces = useMemo(() => {
     const list = [];
 
     // Outerwear (Mid Layer / primary outerwear)
-    if (includeOuterwear && filteredOuterwears.length > 0) {
-      const it = filteredOuterwears[outerwearFocusIdx % filteredOuterwears.length];
+    if (includeOuterwear && outerwearSelectedIdx != null && filteredOuterwears.length > 0) {
+      const it = filteredOuterwears[outerwearSelectedIdx % filteredOuterwears.length];
       if (it) list.push({ item: it, role: 'outerwear', roleKey: 'outerwear' });
     }
 
     // Outer Layer / Shell (optional 2nd outerwear layer, e.g. raincoat/coat over hoodie)
-    if (includeOuterwearShell && filteredOuterwearShells.length > 0) {
-      const shellIt = filteredOuterwearShells[outerwearShellFocusIdx % filteredOuterwearShells.length];
+    if (includeOuterwearShell && outerwearShellSelectedIdx != null && filteredOuterwearShells.length > 0) {
+      const shellIt = filteredOuterwearShells[outerwearShellSelectedIdx % filteredOuterwearShells.length];
       const alreadySame = list.some((p) => p.role === 'outerwear' && p.item?.id === shellIt?.id);
       if (shellIt && !alreadySame) {
         list.push({ item: shellIt, role: 'outerwear', roleKey: 'outerwear_shell' });
@@ -791,30 +794,30 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
     // 2. Full Body vs Separates
     if (isFullBodyMode) {
-      if (filteredFullBodies.length > 0) {
-        const it = filteredFullBodies[fullBodyFocusIdx % filteredFullBodies.length];
+      if (fullBodySelectedIdx != null && filteredFullBodies.length > 0) {
+        const it = filteredFullBodies[fullBodySelectedIdx % filteredFullBodies.length];
         if (it) list.push({ item: it, role: 'dress', roleKey: 'dress' });
       }
     } else {
-      if (filteredTops.length > 0) {
-        const it = filteredTops[topFocusIdx % filteredTops.length];
+      if (topSelectedIdx != null && filteredTops.length > 0) {
+        const it = filteredTops[topSelectedIdx % filteredTops.length];
         if (it) list.push({ item: it, role: 'top', roleKey: 'top' });
       }
-      if (filteredBottoms.length > 0) {
-        const it = filteredBottoms[bottomFocusIdx % filteredBottoms.length];
+      if (bottomSelectedIdx != null && filteredBottoms.length > 0) {
+        const it = filteredBottoms[bottomSelectedIdx % filteredBottoms.length];
         if (it) list.push({ item: it, role: 'bottom', roleKey: 'bottom' });
       }
     }
 
     // Shoes
-    if (filteredShoes.length > 0) {
-      const it = filteredShoes[shoeFocusIdx % filteredShoes.length];
+    if (shoeSelectedIdx != null && filteredShoes.length > 0) {
+      const it = filteredShoes[shoeSelectedIdx % filteredShoes.length];
       if (it) list.push({ item: it, role: 'shoes', roleKey: 'shoes' });
     }
 
     // 4. Accessories (specific anatomical role: watch, headwear, glasses, belt, etc.)
-    if (includeAccessory && filteredAccessories.length > 0) {
-      const it = filteredAccessories[accessoryFocusIdx % filteredAccessories.length];
+    if (includeAccessory && accessorySelectedIdx != null && filteredAccessories.length > 0) {
+      const it = filteredAccessories[accessorySelectedIdx % filteredAccessories.length];
       if (it) {
         const role = detectAccessoryRole(it);
         list.push({ item: it, role, roleKey: role });
@@ -823,13 +826,13 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
     return list;
   }, [
-    includeOuterwear, filteredOuterwears, outerwearFocusIdx,
-    includeOuterwearShell, filteredOuterwearShells, outerwearShellFocusIdx,
-    isFullBodyMode, filteredFullBodies, fullBodyFocusIdx,
-    filteredTops, topFocusIdx,
-    filteredBottoms, bottomFocusIdx,
-    filteredShoes, shoeFocusIdx,
-    includeAccessory, filteredAccessories, accessoryFocusIdx
+    includeOuterwear, filteredOuterwears, outerwearSelectedIdx,
+    includeOuterwearShell, filteredOuterwearShells, outerwearShellSelectedIdx,
+    isFullBodyMode, filteredFullBodies, fullBodySelectedIdx,
+    filteredTops, topSelectedIdx,
+    filteredBottoms, bottomSelectedIdx,
+    filteredShoes, shoeSelectedIdx,
+    includeAccessory, filteredAccessories, accessorySelectedIdx
   ]);
 
   // Construct AvatarViewer map
@@ -1085,10 +1088,9 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       if (isOptional && !isIncluded && onToggleInclude) {
         onToggleInclude(true);
       }
-      if (itemIdx === focusIdx) {
-        setIdx(itemIdx);
-        setActiveFloaterItemId(item.id);
-      } else {
+      setIdx(itemIdx);
+      setActiveFloaterItemId(item.id);
+      if (itemIdx !== focusIdx) {
         api?.scrollTo(itemIdx);
       }
     };
