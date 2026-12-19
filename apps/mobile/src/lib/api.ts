@@ -14,7 +14,7 @@ import { createApiClient, buildApi } from '@dressapp/api-client';
 import type { NavigationContainerRef } from '@react-navigation/native';
 import { CommonActions } from '@react-navigation/native';
 import type { RootStackParamList } from '@mobile/navigation/types';
-import { emitAuthChange } from './authEvents';
+import { emitAuthChange, markSignedOut } from './authEvents';
 import { createMobileSyncManager } from './syncClient';
 
 export const TOKEN_KEY = 'dressapp.token';
@@ -30,9 +30,12 @@ export function setNavigationRef(ref: NavigationContainerRef<RootStackParamList>
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL ?? 'https://dressapp.co';
 
 let _cachedToken: string | null = null;
+let _tokenGeneration = 0;
 
-// Eagerly pre-hydrate token on startup
+// Eagerly pre-hydrate token on startup (guarded against concurrent setToken/clearToken)
+const _bootGen = _tokenGeneration;
 SecureStore.getItemAsync(TOKEN_KEY).then((t) => {
+  if (_tokenGeneration !== _bootGen) return;
   _cachedToken = t;
   if (t) emitAuthChange(true);
 }).catch(() => {});
@@ -41,21 +44,27 @@ const { client, API_BASE, tokenStore, userStore } = createApiClient({
   // ── Token storage (SecureStore + In-Memory Cache) ─────────────────────
   getToken: () => {
     if (_cachedToken) return _cachedToken;
+    const reqGen = _tokenGeneration;
     return SecureStore.getItemAsync(TOKEN_KEY)
       .then((t) => {
+        if (_tokenGeneration !== reqGen) return _cachedToken;
         _cachedToken = t;
         return t;
       })
       .catch(() => null);
   },
   setToken: async (t: string) => {
+    _tokenGeneration++;
     _cachedToken = t;
     await SecureStore.setItemAsync(TOKEN_KEY, t);
     emitAuthChange(true);
   },
   clearToken: async () => {
+    _tokenGeneration++;
     _cachedToken = null;
+    markSignedOut();
     await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await AsyncStorage.removeItem(USER_KEY).catch(() => {});
     emitAuthChange(false);
   },
 

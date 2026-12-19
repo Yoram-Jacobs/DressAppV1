@@ -20,7 +20,7 @@ export function useTierLimits() {
 
   const canCreateCampaign = isProfessional;
   const canAccessTrendScout = !isFree;
-  const canAccessScheduler = !isFree;
+  const canAccessScheduler = true; // Free users can use daily outfit suggestions (1 AI credit per suggestion)
   const canAccessMigration = !isFree;
 
   const minClusterCredits = 15;

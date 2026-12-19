@@ -67,6 +67,7 @@ import {
   labelForIntent,
   labelForPattern,
   labelForState,
+  isHijabGarment,
 } from '@mobile/lib/taxonomy';
 import { useClosetStore, closetStore } from '@mobile/lib/stores/closetStore';
 import { marketplaceStore } from '@mobile/lib/stores/marketplaceStore';
@@ -77,6 +78,7 @@ import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
 import { WeightedList, WeightedItem } from '@mobile/components/WeightedList';
 import { ItemAIAnalysisCard, ReanalyzeChatTurn } from '@mobile/components/itemDetail/ItemAIAnalysisCard';
 import { ItemOutfitPairings, PairedOutfit } from '@mobile/components/itemDetail/ItemOutfitPairings';
+import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
 import { PageHeroBanner } from '@mobile/components/common';
 import { useTierLimits } from '@mobile/hooks/useTierLimits';
 
@@ -121,7 +123,7 @@ interface ItemFormState {
   image_variants?: any;
 }
 
-function toFormState(data: any, user?: any): ItemFormState {
+function toFormState(data: any, user?: any, t?: any): ItemFormState {
   const normalisedColors: WeightedItem[] = Array.isArray(data?.colors) && data.colors.length > 0
     ? data.colors.map((c: any) => ({
         name: typeof c === 'string' ? c.trim() : (c.name || '').trim(),
@@ -154,6 +156,31 @@ function toFormState(data: any, user?: any): ItemFormState {
     resolvedSize = deriveSizeFromPreferences(user, { category: cat, sub_category: subCat, item_type: itemType });
   }
 
+  const isHijabItem = isHijabGarment(data);
+  const rawTradition = String(data?.tradition || '').trim();
+  const isHeTradition =
+    (typeof t === 'function' && /[\u0590-\u05ea]/.test(t('itemDetail.edit.tradition', { defaultValue: 'Tradition' }))) ||
+    /[\u0590-\u05ea]/.test(`${data?.title || ''} ${subCat} ${itemType}`);
+  const tradition = rawTradition || (isHijabItem ? (isHeTradition ? 'איסלאמית' : 'Islamic') : '');
+  const gender = isHijabItem ? 'women' : (data?.gender || 'unisex');
+  const rawSeasons: string[] = Array.isArray(data?.season)
+    ? data.season.map((s: any) => String(s).toLowerCase())
+    : data?.season
+    ? [String(data.season).toLowerCase()]
+    : [];
+  const isLegacyThreeSeasonHijab =
+    isHijabItem &&
+    rawSeasons.length === 3 &&
+    ['spring', 'summer'].every((s) => rawSeasons.includes(s)) &&
+    (rawSeasons.includes('fall') || rawSeasons.includes('autumn')) &&
+    !rawSeasons.includes('winter') &&
+    !rawSeasons.includes('all');
+  const season = isHijabItem && (rawSeasons.length === 0 || isLegacyThreeSeasonHijab)
+    ? ['all']
+    : rawSeasons.length > 0
+    ? rawSeasons
+    : ['all'];
+
   return {
     title: data?.title || data?.name || '',
     brand: data?.brand || '',
@@ -161,11 +188,11 @@ function toFormState(data: any, user?: any): ItemFormState {
     category: cat,
     sub_category: subCat,
     item_type: itemType,
-    gender: data?.gender || 'unisex',
+    gender,
     dress_code: data?.dress_code || validFormality,
     formality: validFormality,
-    season: Array.isArray(data?.season) ? data.season : data?.season ? [data.season] : ['all'],
-    tradition: data?.tradition || '',
+    season,
+    tradition,
     size: resolvedSize,
     color: data?.color || (normalisedColors[0]?.name || ''),
     colors: normalisedColors,
@@ -237,6 +264,7 @@ export function ItemDetailScreen() {
 
   // Modal Pickers
   const [activeModal, setActiveModal] = useState<string | null>(null);
+  const [show3DModal, setShow3DModal] = useState(false);
 
   // Chip input draft states
   const [tagDraft, setTagDraft] = useState('');
@@ -343,7 +371,7 @@ export function ItemDetailScreen() {
         }
         const currentActive = activeViewId || cached.id;
         setActiveViewId(currentActive);
-        const parsed = toFormState(cached, user);
+        const parsed = toFormState(cached, user, t);
         setForm(parsed);
         setOriginalForm(parsed);
         if (cached.preferred_image_view) {
@@ -373,7 +401,7 @@ export function ItemDetailScreen() {
         const targetId = validActive ? currentActive : data.id;
         setActiveViewId(targetId);
         const activeTarget = targetId === data.id ? data : (members.find((m: any) => m.id === targetId) || data);
-        const parsed = toFormState(activeTarget, user);
+        const parsed = toFormState(activeTarget, user, t);
         setForm(parsed);
         setOriginalForm(parsed);
         if (data.preferred_image_view) {
@@ -396,7 +424,7 @@ export function ItemDetailScreen() {
   const handleSelectViewPiece = (piece: any) => {
     if (!piece || piece.id === activeViewId) return;
     setActiveViewId(piece.id);
-    const parsed = toFormState(piece, user);
+    const parsed = toFormState(piece, user, t);
     setForm(parsed);
     setOriginalForm(parsed);
   };
@@ -1011,6 +1039,45 @@ export function ItemDetailScreen() {
   // Show clean_image_url on 'Original crop' (!viewingCutout), or AI-repaired image on 'AI-repaired' (viewingCutout)
   const currentImg = viewingCutout ? aiRepairedUrl : originalCropUrl;
 
+  const standaloneSlot = useMemo(() => {
+    const src = activeGarment || item || {};
+    const blob = `${form.category || ''} ${form.sub_category || ''} ${form.item_type || ''} ${form.title || ''} ${src.category || ''} ${src.sub_category || ''}`.toLowerCase();
+    if (isHijabGarment({ ...src, ...form })) return 'headwear';
+    if (/(footwear|shoe|sneaker|boot|sandal|heel|loafer|oxford|slipper)/.test(blob)) return 'shoes';
+    if (/(headwear|hat|cap|beanie|beret|bandana|turban|kippah|keffiyeh|shtreimel)/.test(blob)) return 'headwear';
+    if (/(glasses|sunglass|eyewear)/.test(blob)) return 'glasses';
+    if (/(full body|dress|gown|jumpsuit|romper|abaya|kaftan|galabiya|thobe|sari)/.test(blob)) return 'dress';
+    if (/(outerwear|outer layer|coat|jacket|blazer|trench|parka|windbreaker|puffer|cardigan|hoodie)/.test(blob)) return 'outerwear';
+    if (/(bottom|pant|trouser|jean|short|skirt|legging)/.test(blob)) return 'bottom';
+    if (/\bbelt\b/.test(blob)) return 'belt';
+    if (/(bag|tote|purse|backpack|clutch|wallet)/.test(blob)) return 'bag';
+    if (/(accessor|scarf|jewelry|watch|tie|glove)/.test(blob)) return 'accessory';
+    return 'top';
+  }, [activeGarment, item, form]);
+
+  const standalone3DItems = useMemo(() => {
+    if (!currentImg) return {};
+    const src = activeGarment || item || {};
+    return {
+      [standaloneSlot]: {
+        ...src,
+        id: src.id || itemId,
+        name: form.title || src.name || src.title || form.sub_category || 'Garment',
+        title: form.title || src.title || src.name || form.sub_category || 'Garment',
+        category: form.category || src.category,
+        sub_category: form.sub_category || src.sub_category,
+        item_type: form.item_type || src.item_type,
+        color: form.color || src.color,
+        colors: form.colors,
+        pattern: form.pattern || src.pattern,
+        url: currentImg,
+        image_url: currentImg,
+        clean_image_url: cleanCutoutUrl || currentImg,
+        reconstructed_image_url: reconstructedUrl || undefined,
+      },
+    };
+  }, [currentImg, activeGarment, item, itemId, form, standaloneSlot, cleanCutoutUrl, reconstructedUrl]);
+
   const timesWorn = item?.wear_count || item?.times_worn || 0;
   const priceUnits = form.price_cents || 0;
   const costPerWear = priceUnits > 0 ? priceUnits / Math.max(1, timesWorn) : 0;
@@ -1134,6 +1201,19 @@ export function ItemDetailScreen() {
               >
                 <Lucide.Wand2 size={13} color={colors.foreground} />
                 <Text style={[styles.heroActionText, { color: colors.foreground }]}>{t('itemDetail.cleanBackground.cta', { defaultValue: 'Repair' })}</Text>
+              </TouchableOpacity>
+            )}
+
+            {Boolean(currentImg) && (
+              <TouchableOpacity
+                style={[styles.heroActionBtn, styles.heroActionBtn3D]}
+                onPress={() => setShow3DModal(true)}
+                testID="item-detail-3d-tryon-btn"
+              >
+                <Lucide.Box size={13} color="#38BDF8" />
+                <Text style={styles.heroActionText3D}>
+                  {t('dressingRoom.view3D', { defaultValue: '3D View' })}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -2164,6 +2244,21 @@ export function ItemDetailScreen() {
         onSelect={(v) => setField('marketplace_intent', v)}
         onClose={() => setActiveModal(null)}
       />
+
+      <DressingRoom3DModal
+        visible={show3DModal}
+        onClose={() => setShow3DModal(false)}
+        outfit={null}
+        outfitItems={standalone3DItems}
+        measurements={user?.body_measurements || user?.measurements}
+        sex={user?.gender || user?.sex || 'female'}
+        skinColor={user?.skin_tone || '#E0AC69'}
+        hair={user?.hair}
+        shapeParams={user?.avatar_shape_params || {}}
+        initialShowAvatar={false}
+        standaloneMode={true}
+        focusedSlot={standaloneSlot}
+      />
     </SafeAreaView>
   );
 }
@@ -2256,9 +2351,13 @@ const styles = StyleSheet.create({
   heroActionOverlay: {
     position: 'absolute',
     bottom: spacing.md,
+    left: spacing.sm,
+    right: spacing.sm,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   heroActionBtn: {
     flexDirection: 'row',
@@ -2273,6 +2372,15 @@ const styles = StyleSheet.create({
   heroActionText: {
     fontFamily: fonts.bodySemiBold,
     fontSize: fontSizes.xs,
+  },
+  heroActionBtn3D: {
+    backgroundColor: '#111315',
+    borderColor: '#111315',
+  },
+  heroActionText3D: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+    color: '#FFFFFF',
   },
   cutoutToggleWrap: {
     position: 'absolute',

@@ -161,11 +161,15 @@ function setState(updater: (prev: ClosetRepoState) => ClosetRepoState) {
 }
 
 // Hydrate from storage immediately on module load
+let _generation = 0;
 (async () => {
+  const bootGen = _generation;
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (_generation !== bootGen) return;
     if (raw) {
       const data = JSON.parse(raw);
+      if (_generation !== bootGen) return;
       if (data && Array.isArray(data.items)) {
         _state = {
           ..._state,
@@ -178,9 +182,11 @@ function setState(updater: (prev: ClosetRepoState) => ClosetRepoState) {
         return;
       }
     }
+    if (_generation !== bootGen) return;
     _state.isLoaded = true;
     notify();
   } catch {
+    if (_generation !== bootGen) return;
     _state.isLoaded = true;
     notify();
   }
@@ -245,6 +251,7 @@ export const closetRepo = {
     if (!options.force && this.isFresh()) return;
     if (_inFlightSync) return _inFlightSync;
 
+    const reqGen = _generation;
     const shouldShowLoading = _state.items.length === 0 && _state.lastFullSync === 0;
     if (shouldShowLoading) {
       setState((prev) => ({ ...prev, loading: true, error: null }));
@@ -253,6 +260,7 @@ export const closetRepo = {
     _inFlightSync = (async () => {
       try {
         const data = await api.listCloset({ limit: 500 });
+        if (_generation !== reqGen) return;
         const rawList = Array.isArray(data) ? data : data?.items || [];
         const items: ClosetItem[] = rawList.map((it: any) => ({
           ...it,
@@ -269,6 +277,7 @@ export const closetRepo = {
           error: null,
         }));
       } catch (err: any) {
+        if (_generation !== reqGen) return;
         setState((prev) => ({
           ...prev,
           loading: false,
@@ -438,14 +447,18 @@ export const closetRepo = {
   },
 
   reset(): void {
-    setState(() => ({
+    _generation++;
+    _inFlightSync = null;
+    _state = {
       items: [],
       total: 0,
       loading: false,
       isLoaded: false,
       error: null,
       lastFullSync: 0,
-    }));
+    };
+    AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+    notify();
   },
 };
 

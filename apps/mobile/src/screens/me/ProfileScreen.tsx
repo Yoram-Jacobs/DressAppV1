@@ -48,16 +48,15 @@ import * as Lucide from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
-import { api, client, tokenStore, emitAuthChange } from '@mobile/lib/api';
+import { api, client, tokenStore } from '@mobile/lib/api';
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
-import { userStore } from '@mobile/lib/stores';
+import { userStore, resetAllStores } from '@mobile/lib/stores';
 import { closetStore, closetRepo } from '@mobile/lib/stores/closetStore';
 import { applyRtl } from '@mobile/lib/rtl';
 import { HelpFloater } from '@mobile/components/help';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import { PageHeroBanner } from '@mobile/components/common';
-import { useTierLimits } from '@mobile/hooks/useTierLimits';
 import type { MeStackParamList } from '@mobile/navigation/types';
 
 import {
@@ -101,7 +100,6 @@ export function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<MeNavProp>();
   const { colors, isDark, toggle } = useTheme();
-  const { canAccessScheduler, showUpgradeAlert } = useTierLimits();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -478,14 +476,6 @@ export function ProfileScreen() {
   };
 
   const handleSaveAll = async () => {
-    if (schedulerEnabled && !canAccessScheduler) {
-      showUpgradeAlert(
-        t('common.features.scheduler', { defaultValue: 'Schedule & push notifications' }),
-        false,
-        () => navigation.navigate('Pricing' as any)
-      );
-      return;
-    }
     setSaving(true);
     try {
       const payload: any = {
@@ -548,7 +538,7 @@ export function ProfileScreen() {
         },
         preferred_voice_id: preferredVoiceId,
         scheduler_settings: {
-          enabled: canAccessScheduler ? schedulerEnabled : false,
+          enabled: schedulerEnabled,
           time: morningTime,
           frequency: schedulerFrequency,
           style_option: schedulerStyleOption,
@@ -665,8 +655,8 @@ export function ProfileScreen() {
           text: t('profile.signOut', { defaultValue: 'Sign Out' }),
           style: 'destructive',
           onPress: async () => {
+            resetAllStores();
             await tokenStore.clear();
-            emitAuthChange(false);
           },
         },
       ]

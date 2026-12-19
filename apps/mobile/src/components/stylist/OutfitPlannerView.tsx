@@ -13,7 +13,7 @@
  *   - Saved Outfits 2-column canvas directly beneath the Outfit Planner Pane
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -36,12 +36,13 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api, share as shareApi } from '@mobile/lib/api';
-import { useClosetStore, useOutfitStore, outfitStore, useUserStore, userStore } from '@mobile/lib/stores';
+import { useClosetStore, useOutfitStore, outfitStore, useUserStore, userStore, dailySuggestionsStore } from '@mobile/lib/stores';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
 import { labelForRole, labelForColor, labelForDressCode } from '@mobile/lib/taxonomy';
-import { DynamicAvatarSvg } from '@mobile/components/DynamicAvatarSvg';
+import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
 import { HarmonyBadge, computeHarmony } from '@mobile/components/stylist/HarmonyBadge';
 import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
+import { OutfitAestheticNotice } from '@mobile/components/stylist/OutfitAestheticNotice';
 import type { StylistStackParamList } from '@mobile/navigation/types';
 
 export interface PlannerSlotItem {
@@ -64,6 +65,9 @@ interface SlotConfig {
 interface OutfitPlannerViewProps {
   onTryOn?: (slots: PlannerSlotItem[]) => void;
   onSelectSavedOutfit?: (outfit: any) => void;
+  editingProposal?: any | null;
+  onClearEditingProposal?: () => void;
+  onDailyUpdateSuccess?: () => void;
 }
 
 const INITIAL_SLOT_DEFS = [
@@ -159,18 +163,43 @@ function buildPlannerOutfitTitle(
   const connector = t('stylist.colorConnector', { defaultValue: ' & ' });
   const colorStr = localizedColors.join(connector);
 
+  const vibes = entries.map(({ slot, closetItem }) => {
+    const dc = String(closetItem?.dress_code || closetItem?.formality || '').toLowerCase().trim();
+    const itemBlob = `${slot.item?.name || ''} ${closetItem?.sub_category || ''} ${closetItem?.item_type || ''} ${Array.isArray(closetItem?.tags) ? closetItem.tags.join(' ') : ''}`.toLowerCase();
+    if (dc === 'athletic' || /(hoodie|sweat|sneaker|athletic|sport|jogger|קפוצ'ון|סווטשירט|סניקרס|טרנינג|אתלטי)/i.test(itemBlob)) {
+      return 'sporty';
+    }
+    if (dc === 'formal' || /(tuxedo|gown|patent|stiletto|ערב|טוקסידו|לכה)/i.test(itemBlob)) {
+      return 'formal';
+    }
+    if (dc === 'business' || /(suit|blazer|oxford|dress shirt|trouser|חליפה|בלייזר)/i.test(itemBlob)) {
+      return 'formal';
+    }
+    if (dc === 'smart-casual' || dc === 'smart_casual') {
+      return 'classic';
+    }
+    if (/(denim|jean|jacket|trench|classic|ג'ינס)/i.test(itemBlob)) {
+      return 'classic';
+    }
+    return 'casual';
+  });
+
+  const vibeCounts: Record<string, number> = {};
+  vibes.forEach((v) => {
+    vibeCounts[v] = (vibeCounts[v] || 0) + 1;
+  });
+  let vibeKey = Object.keys(vibeCounts).sort((a, b) => vibeCounts[b] - vibeCounts[a])[0] || 'casual';
+  if ((vibeCounts.casual || 0) + (vibeCounts.sporty || 0) > (vibeCounts.formal || 0) && vibeKey === 'formal') {
+    vibeKey = (vibeCounts.sporty || 0) >= (vibeCounts.casual || 0) ? 'sporty' : 'casual';
+  }
+
   const blob = entries
     .map(({ slot, closetItem }) => `${slot.item?.name || ''} ${closetItem?.sub_category || ''} ${closetItem?.dress_code || ''}`.toLowerCase())
     .join(' ');
 
-  let vibeKey = 'casual';
-  if (/(hoodie|sweat|sneaker|athletic|sport|jogger)/i.test(blob)) vibeKey = 'sporty';
-  else if (/(suit|blazer|formal|oxford|dress shirt|heel)/i.test(blob)) vibeKey = 'formal';
-  else if (/(denim|jean|jacket|trench|classic)/i.test(blob)) vibeKey = 'classic';
-
   let seasonKey = 'daily';
-  if (/(shorts|sandal|tank|swim|linen)/i.test(blob)) seasonKey = 'summer';
-  else if (/(coat|wool|puffer|parka|boot|sweater)/i.test(blob)) seasonKey = 'winter';
+  if (/(shorts|sandal|tank|swim|linen|שורטס|סנדל)/i.test(blob)) seasonKey = 'summer';
+  else if (/(coat|wool|puffer|parka|boot|sweater|מעיל|צמר|סוודר|מגפ)/i.test(blob)) seasonKey = 'winter';
 
   const suffixKey = vibeKey === 'sporty' ? 'workout' : vibeKey === 'formal' ? 'attire' : 'hangout';
   const vibe = t(`stylist.vibe.${vibeKey}`, { defaultValue: vibeKey.charAt(0).toUpperCase() + vibeKey.slice(1) });
@@ -261,7 +290,7 @@ function computePlannerMetrics(
 
   // Pattern Matching
   const nonSolidPatterns = patterns.filter((p) => p && p !== 'solid' && p !== 'plain');
-  const patternScore = nonSolidPatterns.length > 1 ? 65 : nonSolidPatterns.length === 1 ? 88 : 96;
+  let patternScore = nonSolidPatterns.length > 1 ? 65 : nonSolidPatterns.length === 1 ? 88 : 96;
 
   // Body Fitting
   let fitScore = 90;
@@ -285,8 +314,9 @@ function computePlannerMetrics(
   if (dressCodes.length > 1) {
     const uniqueDC = Array.from(new Set(dressCodes));
     const hasFormal = uniqueDC.some((d) => d === 'formal' || d === 'business');
-    const hasSporty = uniqueDC.some((d) => d === 'athletic' || d === 'loungewear');
-    if (hasFormal && hasSporty) {
+    const hasSporty = uniqueDC.some((d) => d === 'athletic');
+    const hasCasual = uniqueDC.some((d) => d === 'casual');
+    if (hasFormal && (hasSporty || hasCasual)) {
       occasionScore = 58;
     } else if (uniqueDC.length === 1) {
       occasionScore = 95;
@@ -295,9 +325,23 @@ function computePlannerMetrics(
     }
   }
 
-  const overallGrade = Math.round(
+  let overallGrade = Math.round(
     (colorScore + patternScore + fitScore + weatherScore + occasionScore) / 5
   );
+
+  // Sync authoritative backend RAG evaluation scores when available
+  if (aestheticEval?.metrics && typeof aestheticEval.metrics === 'object') {
+    const srv = aestheticEval.metrics;
+    if (typeof srv.color === 'number') colorScore = srv.color;
+    if (typeof srv.pattern === 'number') patternScore = srv.pattern;
+    if (typeof srv.fit === 'number') fitScore = srv.fit;
+    if (typeof srv.weather === 'number') weatherScore = srv.weather;
+    if (typeof srv.event === 'number') occasionScore = srv.event;
+    if (typeof srv.overall === 'number') overallGrade = srv.overall;
+    else if (typeof aestheticEval.harmony_score === 'number') overallGrade = aestheticEval.harmony_score;
+  } else if (typeof aestheticEval?.harmony_score === 'number') {
+    overallGrade = aestheticEval.harmony_score;
+  }
 
   return {
     dominantStyle,
@@ -311,7 +355,13 @@ function computePlannerMetrics(
   };
 }
 
-export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlannerViewProps) {
+export function OutfitPlannerView({
+  onTryOn,
+  onSelectSavedOutfit,
+  editingProposal = null,
+  onClearEditingProposal,
+  onDailyUpdateSuccess,
+}: OutfitPlannerViewProps) {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<StylistStackParamList>>();
@@ -327,6 +377,8 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
   const [hasInitialized, setHasInitialized] = useState(false);
   const [paneSubTab, setPaneSubTab] = useState<'pieces' | 'metrics'>('pieces');
   const [show3DModal, setShow3DModal] = useState(false);
+  const [showAllSwapLayers, setShowAllSwapLayers] = useState(false);
+  const lastLoadedTokenRef = useRef<number | null>(null);
 
   const resolvedBodyPhoto = resolveImageUrl(user?.body_photo_url || avatarParams?.body_photo_url);
   const [avatarMode, setAvatarMode] = useState<'photo' | 'mannequin'>(
@@ -359,17 +411,86 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
   // Swap Item Modal
   const [pickerSlotKey, setPickerSlotKey] = useState<string | null>(null);
   const [aestheticEval, setAestheticEval] = useState<any | null>(null);
+  const [liveWeather, setLiveWeather] = useState<any | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const rawLoc: any = (user as any)?.home_location || (user as any)?.location || (user as any)?.address;
+    const lat = rawLoc && typeof rawLoc === 'object' ? (rawLoc.lat ?? rawLoc.latitude) : undefined;
+    const lng = rawLoc && typeof rawLoc === 'object' ? (rawLoc.lng ?? rawLoc.lon ?? rawLoc.longitude) : undefined;
+    const params = lat != null && lng != null ? { lat, lng } : {};
+    (api as any)
+      .getWeather?.(params)
+      ?.then((res: any) => {
+        if (!cancelled && res && typeof res === 'object') {
+          setLiveWeather(res);
+        }
+      })
+      ?.catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [(user as any)?.id, (user as any)?.home_location, (user as any)?.location, (user as any)?.address]);
+
+  const activeWeather = useMemo(
+    () => editingProposal?.weather || liveWeather || null,
+    [editingProposal?.weather, liveWeather]
+  );
+
+  const activeLocation = useMemo(() => {
+    const proposalLoc = editingProposal?.usage?.location || editingProposal?.location;
+    if (typeof proposalLoc === 'string' && proposalLoc.trim()) return proposalLoc.trim();
+    const weatherLoc = [liveWeather?.city, liveWeather?.country]
+      .filter((v) => typeof v === 'string' && v.trim() && v.trim() !== 'Local')
+      .map((v) => v.trim())
+      .join(', ');
+    if (weatherLoc) return weatherLoc;
+    const userLoc: any = (user as any)?.location;
+    if (typeof userLoc === 'string' && userLoc.trim()) return userLoc.trim();
+    const homeLoc: any = (user as any)?.home_location;
+    const fallbackLoc = [
+      homeLoc?.city || (typeof userLoc === 'object' ? userLoc?.city : null) || (user as any)?.city,
+      homeLoc?.country || (typeof userLoc === 'object' ? userLoc?.country : null) || (user as any)?.country,
+    ]
+      .filter((v) => typeof v === 'string' && v.trim())
+      .map((v) => v.trim())
+      .join(', ');
+    return fallbackLoc || undefined;
+  }, [editingProposal?.usage?.location, editingProposal?.location, liveWeather, user]);
+
+  const activeOccasion = editingProposal?.occasion || 'daily';
+  const activeEventName =
+    editingProposal?.event_name ||
+    editingProposal?.eventName ||
+    editingProposal?.event_title ||
+    undefined;
 
   useEffect(() => {
     const activeItems = slots
       .filter((s) => s.item)
-      .map((s) => ({
-        id: s.item!.id,
-        closet_item_id: s.item!.id,
-        role: s.key === 'accessories' ? 'accessory' : s.key,
-        title: s.item!.name,
-        category: s.item!.category,
-      }));
+      .map((s) => {
+        const it = s.item!;
+        const ci = closetItems.find((c: any) => c && (c.id === it.id || c._id === it.id));
+        return {
+          id: it.id,
+          closet_item_id: it.id,
+          role: s.key === 'accessories' ? 'accessory' : s.key === 'footwear' ? 'shoes' : s.key,
+          title: it.name,
+          name: it.name,
+          category: ci?.category || it.category,
+          sub_category: ci?.sub_category || (ci as any)?.subcategory,
+          color: extractItemColor(ci) || it.color,
+          colors: ci?.colors,
+          pattern: ci?.pattern,
+          material: (ci as any)?.material || (Array.isArray(ci?.fabric_materials) ? ci.fabric_materials.map((m: any) => m?.name || m).join(', ') : undefined),
+          fit: (ci as any)?.fit || (ci as any)?.avatar_fit?.fit_level,
+          cut: (ci as any)?.cut,
+          silhouette: (ci as any)?.silhouette,
+          sleeve_length: (ci as any)?.sleeve_length,
+          dress_code: ci?.dress_code || ci?.formality,
+          tags: Array.isArray(ci?.tags) ? ci.tags : undefined,
+        };
+      });
     if (activeItems.length < 2) {
       setAestheticEval(null);
       return;
@@ -377,7 +498,14 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
     let cancelled = false;
     const timer = setTimeout(() => {
       api
-        .evaluateOutfit({ items: activeItems, occasion: 'daily' })
+        .evaluateOutfit({
+          items: activeItems,
+          occasion: activeOccasion,
+          include_replacements: true,
+          ...(activeWeather ? { weather: activeWeather } : {}),
+          ...(activeLocation ? { location: activeLocation } : {}),
+          ...(activeEventName ? { event_name: activeEventName } : {}),
+        })
         .then((res: any) => {
           if (!cancelled) setAestheticEval(res);
         })
@@ -389,7 +517,7 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [slots]);
+  }, [slots, closetItems, activeWeather, activeLocation, activeOccasion, activeEventName]);
 
   const toSlotItem = (item: any, fallbackRole: string): PlannerSlotItem => ({
     id: item.id,
@@ -400,7 +528,7 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
     image_url: resolveSlotItemImage(item),
   });
 
-  const handleApplyReplacement = (targetRole: string, rep: any) => {
+  const handleApplyReplacement = (targetRole: string, rep: any, issue?: any) => {
     const cid = rep?.closet_item_id || rep?.id;
     if (!cid) return;
     const matchedCloset = closetItems.find((i: any) => i && (i.id === cid || i._id === cid));
@@ -412,30 +540,121 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
         : targetRole === 'dress'
         ? 'top'
         : 'accessories';
-    setSlots((prev) =>
-      prev.map((slot) =>
-        slot.key === slotKey
-          ? {
-              ...slot,
-              item: {
-                id: cid,
-                name: rep.name || matchedCloset?.name || matchedCloset?.title || slot.role,
-                category: matchedCloset?.category || slot.role,
-                brand: matchedCloset?.brand,
-                color: extractItemColor(matchedCloset) || extractItemColor(rep),
-                image_url:
-                  (matchedCloset && resolveSlotItemImage(matchedCloset)) ||
-                  resolveImageUrl(rep.image_url || matchedCloset?.clean_image_url || matchedCloset?.image_url),
-              },
-            }
-          : slot
-      )
-    );
+    const isBaseLayerAdd =
+      targetRole === 'top' &&
+      (rep?.action_type === 'add' ||
+        issue?.code === 'missing_base_layer' ||
+        issue?.code === 'wool_without_base_layer');
+    const newItemObj: PlannerSlotItem = {
+      id: cid,
+      name: rep.name || matchedCloset?.name || matchedCloset?.title || targetRole,
+      category: matchedCloset?.category || targetRole,
+      brand: matchedCloset?.brand,
+      color: extractItemColor(matchedCloset) || extractItemColor(rep),
+      image_url:
+        (matchedCloset && resolveSlotItemImage(matchedCloset)) ||
+        resolveImageUrl(rep.image_url || matchedCloset?.clean_image_url || matchedCloset?.image_url),
+    };
+    setSlots((prev) => {
+      const topSlot = prev.find((s) => s.key === 'top');
+      const outerSlot = prev.find((s) => s.key === 'outerwear');
+      const shouldPromoteTopToOuter =
+        isBaseLayerAdd &&
+        topSlot?.item &&
+        !outerSlot?.item &&
+        /(hoodie|sweatshirt|sweater|cardigan|pullover|fleece|vest|jacket|coat|blazer|קפוצ'ון|סווטשירט|סוודר|קרדיגן|מעיל|בלייזר|ג'קט|ז'קט)/i.test(
+          `${topSlot.item.category || ''} ${topSlot.item.name || ''}`
+        );
+      return prev.map((slot) => {
+        if (shouldPromoteTopToOuter && slot.key === 'outerwear' && topSlot?.item) {
+          return { ...slot, item: topSlot.item };
+        }
+        if (slot.key === slotKey) {
+          return { ...slot, item: newItemObj };
+        }
+        return slot;
+      });
+    });
   };
+
+  const swapTargetSlotSet = useMemo(() => {
+    const targets = editingProposal?.id ? editingProposal?.swapTargets : null;
+    if (!Array.isArray(targets) || targets.length === 0) return null;
+    return new Set(
+      targets.map((tgt: any) => String(tgt?.slotType || tgt?.role || '').toLowerCase()).filter(Boolean)
+    );
+  }, [editingProposal]);
+
+  const mapProposalItemToSlotKey = (g: any, closetItem?: any): string => {
+    const role = String(g?.role || g?.category || closetItem?.category || '').toLowerCase();
+    const nameBlob = `${role} ${closetItem?.category || ''} ${closetItem?.sub_category || ''} ${g?.name || g?.title || ''}`.toLowerCase();
+    if (/(footwear|shoe|sneaker|boot|sandal|heel|loafer|נעליים|סניקרס|حذاء)/.test(nameBlob)) return 'footwear';
+    if (/(outerwear|outer_layer|coat|jacket|blazer|parka|trench|cardigan|hoodie|mid_layer|מעיל|ז'קט|ג'קט|معطف|جاكيت)/.test(nameBlob)) {
+      return 'outerwear';
+    }
+    if (/(bottom|pant|short|jean|skirt|trouser|מכנסיים|חצאית|ג'ינס|بنطال)/.test(nameBlob)) return 'bottom';
+    if (/(headwear|hat|cap|beanie|glasses|sunglass|belt|bag|accessory|accessories|כובע|משקפ|חגור|תיק|قبعة|حزام)/.test(nameBlob)) {
+      return 'accessories';
+    }
+    return 'top';
+  };
+
+  // Hydrate planner slots when editing a daily proposal in-place
+  useEffect(() => {
+    const token = editingProposal?.loadToken;
+    if (!editingProposal || !token || lastLoadedTokenRef.current === token) return;
+    if (!closetItems || closetItems.length === 0) return;
+    lastLoadedTokenRef.current = token;
+    setShowAllSwapLayers(false);
+
+    const rawItems = editingProposal.items || editingProposal.garments || [];
+    const bySlot: Record<string, PlannerSlotItem | null> = {
+      outerwear: null,
+      top: null,
+      bottom: null,
+      footwear: null,
+      accessories: null,
+    };
+
+    rawItems.forEach((g: any) => {
+      const cid = g?.closet_item_id || g?.id;
+      const matched = closetItems.find(
+        (ci: any) => ci && (ci.id === cid || ci._id === cid || String(ci.id) === String(cid))
+      );
+      const slotKey = mapProposalItemToSlotKey(g, matched);
+      if (!bySlot[slotKey]) {
+        if (matched) {
+          bySlot[slotKey] = toSlotItem(matched, slotKey);
+        } else if (cid) {
+          bySlot[slotKey] = {
+            id: String(cid),
+            name: g?.name || g?.title || slotKey,
+            category: g?.category || g?.role || slotKey,
+            color: extractItemColor(g),
+            image_url: resolveImageUrl(g?.clean_image_url || g?.image_url || g?.thumbnail_data_url),
+          };
+        }
+      }
+    });
+
+    const targets: any[] = Array.isArray(editingProposal?.swapTargets) ? editingProposal.swapTargets : [];
+    const targetedSet = targets.length > 0 ? new Set(targets.map((x) => String(x?.slotType || '').toLowerCase())) : null;
+
+    setSlots(
+      INITIAL_SLOT_DEFS.map((def) => ({
+        key: def.key,
+        role: def.role,
+        icon: def.icon,
+        item: bySlot[def.key],
+        locked: targetedSet ? !targetedSet.has(def.key) : false,
+      }))
+    );
+    setHasInitialized(true);
+  }, [editingProposal, closetItems]);
 
   // Initialize slots from cached closet items once available
   useEffect(() => {
-    if (hasInitialized || !closetItems || closetItems.length === 0) return;
+    if (hasInitialized || editingProposal?.loadToken || !closetItems || closetItems.length === 0) return;
 
     const top = closetItems.find((i) => matchesSlotCategory(i, 'top')) || closetItems[0];
     const bottom = closetItems.find((i) => matchesSlotCategory(i, 'bottom')) || closetItems[1] || closetItems[0];
@@ -628,6 +847,31 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
     if (saving) return;
     setSaving(true);
     try {
+      if (editingProposal?.id) {
+        const itemsPayload = activeSlotEntries.map(({ slot, closetItem }) => {
+          const it = slot.item!;
+          return {
+            closet_item_id: it.id,
+            id: it.id,
+            role: slot.key === 'footwear' ? 'shoes' : slot.key === 'accessories' ? 'accessory' : slot.key,
+            category: closetItem?.category || it.category,
+            name: it.name,
+            title: it.name,
+            image_url: resolveImageUrl(it.image_url) || it.image_url || '',
+          };
+        });
+        await dailySuggestionsStore.update(editingProposal.id, {
+          items: itemsPayload,
+          garments: itemsPayload,
+        });
+        Alert.alert(
+          t('common.success', { defaultValue: 'Saved' }),
+          t('stylist.dailyLookUpdated', { defaultValue: 'Daily look updated!' })
+        );
+        onDailyUpdateSuccess?.();
+        return;
+      }
+
       const saved = await api.saveOutfit({
         name: liveOutfitTitle,
         description: t('stylist.assembledViaCanvas', { defaultValue: 'Assembled via Outfit Planner Canvas' }),
@@ -727,6 +971,52 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
 
   return (
     <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {/* Daily In-Place Edit Banner */}
+      {Boolean(editingProposal?.id) && (
+        <View style={[styles.editingBanner, { backgroundColor: `${colors.primary}12`, borderColor: colors.primary }]}>
+          <View style={[styles.editingBannerTop, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.editingBannerTitle, { color: colors.foreground }]}>
+                {t('stylist.editingDailyLookTitle', {
+                  date: editingProposal.date || '',
+                  defaultValue: 'Editing Daily Look',
+                })}
+              </Text>
+              <Text style={[styles.editingBannerSub, { color: colors.mutedFg }]}>
+                {swapTargetSlotSet && !showAllSwapLayers
+                  ? t('stylist.showingSelectedSwapSlots', {
+                      defaultValue: 'Showing selected piece slots to swap. Tap any piece to replace it.',
+                    })
+                  : t('stylist.editingDailyLookSub', {
+                      defaultValue: 'Swap pieces below and save to update this day’s outfit.',
+                    })}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => onClearEditingProposal?.()}
+              style={[styles.editingCancelBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
+            >
+              <Text style={[styles.editingCancelText, { color: colors.foreground }]}>
+                {t('common.cancel', { defaultValue: 'Cancel' })}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {Boolean(swapTargetSlotSet) && (
+            <TouchableOpacity
+              onPress={() => setShowAllSwapLayers((prev) => !prev)}
+              style={[styles.showAllSlotsBtn, { borderColor: colors.primary }]}
+            >
+              <Text style={[styles.showAllSlotsText, { color: colors.primary }]}>
+                {showAllSwapLayers
+                  ? t('stylist.showSelectedOnly', { defaultValue: 'Show selected layers only' })
+                  : t('stylist.showAllLayers', { defaultValue: 'Show all outfit layers' })}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
       {/* Canvas Top Bar */}
       <View style={[styles.canvasHeader, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={{ flex: 1 }}>
@@ -758,7 +1048,9 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
 
       {/* Layering Slots List */}
       <View style={styles.slotsContainer}>
-        {slots.map((slot) => {
+        {slots
+          .filter((slot) => !swapTargetSlotSet || showAllSwapLayers || swapTargetSlotSet.has(slot.key))
+          .map((slot) => {
           const SlotIcon = slot.icon;
           const isNone = slot.item === null;
 
@@ -851,53 +1143,15 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
       </View>
 
       {/* Aesthetic & Layering Conflict Soft Warning Banner */}
-      {aestheticEval && Array.isArray(aestheticEval.issues) && aestheticEval.issues.length > 0 && (
-        <View style={styles.aestheticBanner}>
-          <View style={[styles.aestheticHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-            <Lucide.AlertTriangle size={16} color="#B45309" />
-            <Text style={styles.aestheticHeading}>
-              {t('aesthetics.needsAttentionHeading', { defaultValue: 'Outfit Needs Attention' })}
-            </Text>
-          </View>
-          <Text style={styles.aestheticBody}>
-            {aestheticEval.issues[0].code === 'tight_over_loose_layering'
-              ? t('aesthetics.tightOverLooseSummary', {
-                  defaultValue:
-                    'This outfit does not look balanced: wearing a tight outer layer over a loose inner garment causes bunching. Replace the loose garment with a tighter one that will not interfere with the garment above it.',
-                })
-              : aestheticEval.issues[0].message}
-          </Text>
-          {aestheticEval.issues[0].action && aestheticEval.issues[0].code !== 'tight_over_loose_layering' && (
-            <Text style={styles.aestheticAction}>{aestheticEval.issues[0].action}</Text>
-          )}
-          {(() => {
-            const firstIssue = aestheticEval.issues[0];
-            const reps = aestheticEval.suggested_replacements?.[firstIssue.code] || [];
-            const role = firstIssue.suggested_replacement_criteria?.role || firstIssue.affected_roles?.[0];
-            if (!reps.length || !role) return null;
-            return (
-              <View style={[styles.swapChipsRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-                <Text style={styles.swapChipsLabel}>
-                  {t('aesthetics.quickSwap', { defaultValue: 'Try instead:' })}
-                </Text>
-                {reps.slice(0, 3).map((rep: any) => (
-                  <TouchableOpacity
-                    key={rep.id || rep.closet_item_id}
-                    style={styles.swapChipBtn}
-                    onPress={() => handleApplyReplacement(role, rep)}
-                  >
-                    <Text style={styles.swapChipText} numberOfLines={1}>
-                      {rep.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            );
-          })()}
-        </View>
-      )}
+      <OutfitAestheticNotice
+        evaluation={aestheticEval}
+        defaultExpanded={true}
+        outfitItems={liveOutfitItemsMap}
+        closetItems={closetItems}
+        onReplaceItem={handleApplyReplacement}
+      />
 
-      {/* Save Look Button (above Outfit Planner Pane) */}
+      {/* Save Look / Update Daily Look Button (above Outfit Planner Pane) */}
       <View style={styles.bottomActionsRow}>
         <TouchableOpacity
           style={[
@@ -916,7 +1170,9 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
             <>
               <Lucide.BookmarkCheck size={16} color="#FFF" />
               <Text style={styles.saveLookBtnText}>
-                {aestheticEval?.issues?.length > 0
+                {editingProposal?.id
+                  ? t('stylist.saveDailyChanges', { defaultValue: 'Save Daily Look' })
+                  : aestheticEval?.issues?.length > 0
                   ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
                   : t('stylist.saveLook', { defaultValue: 'Save Look' })}
               </Text>
@@ -961,7 +1217,7 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
             }}
             activeOpacity={0.85}
           >
-            <Lucide.Sparkles size={14} color="#38BDF8" />
+            <Lucide.Box size={14} color="#38BDF8" />
             <Text style={styles.pane3DPillText}>
               {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
             </Text>
@@ -1006,115 +1262,33 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
             </View>
           )}
 
-          <View style={styles.avatarViewport}>
-            {avatarMode === 'photo' && resolvedBodyPhoto ? (
-              <Image source={{ uri: resolvedBodyPhoto }} style={styles.realBodyPhoto} resizeMode="contain" />
-            ) : (
-              <DynamicAvatarSvg
-                height={avatarParams?.height || 170}
-                shoulders={avatarParams?.shoulders || 40}
-                chest={avatarParams?.chest || 90}
-                waist={avatarParams?.waist || 72}
-                hip={avatarParams?.hip || 96}
-                armLength={avatarParams?.armLength || 60}
-                inseam={avatarParams?.inseam || 78}
-                skinColor={avatarParams?.skinTone || avatarParams?.skinColor || user?.skin_tone || '#C68642'}
-                gender={avatarParams?.gender || user?.sex || user?.gender || 'female'}
-                width={200}
-                showGuideLines={false}
-              />
-            )}
-
-            {/* Live Layered Garments driven directly by slots */}
-            {accessoryLayer?.layer === 'headwear' && accessoryLayer.url && (
-              <View style={styles.garmentHeadwear} pointerEvents="none">
-                <Image source={{ uri: accessoryLayer.url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {accessoryLayer?.layer === 'glasses' && accessoryLayer.url && (
-              <View style={styles.garmentGlasses} pointerEvents="none">
-                <Image source={{ uri: accessoryLayer.url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {topIsDress && slotMap.top?.item.image_url ? (
-              <View style={styles.garmentDress} pointerEvents="none">
-                <Image
-                  source={{ uri: resolveImageUrl(slotMap.top.item.image_url) }}
-                  style={styles.garmentImg}
-                  resizeMode="contain"
-                />
-              </View>
-            ) : (
-              <>
-                {slotMap.top?.item.image_url && (
-                  <View style={styles.garmentTop} pointerEvents="none">
-                    <Image
-                      source={{ uri: resolveImageUrl(slotMap.top.item.image_url) }}
-                      style={styles.garmentImg}
-                      resizeMode="contain"
-                    />
-                  </View>
-                )}
-
-                {slotMap.bottom?.item.image_url && (
-                  <View style={styles.garmentBottom} pointerEvents="none">
-                    <Image
-                      source={{ uri: resolveImageUrl(slotMap.bottom.item.image_url) }}
-                      style={styles.garmentImg}
-                      resizeMode="contain"
-                    />
-                  </View>
-                )}
-              </>
-            )}
-
-            {accessoryLayer?.layer === 'belt' && accessoryLayer.url && (
-              <View style={styles.garmentBelt} pointerEvents="none">
-                <Image source={{ uri: accessoryLayer.url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {slotMap.outerwear?.item.image_url && (
-              <View style={styles.garmentOuterwear} pointerEvents="none">
-                <Image
-                  source={{ uri: resolveImageUrl(slotMap.outerwear.item.image_url) }}
-                  style={styles.garmentImg}
-                  resizeMode="contain"
-                />
-              </View>
-            )}
-
-            {slotMap.footwear?.item.image_url && (
-              <View style={styles.garmentShoes} pointerEvents="none">
-                <Image
-                  source={{ uri: resolveImageUrl(slotMap.footwear.item.image_url) }}
-                  style={styles.garmentImg}
-                  resizeMode="contain"
-                />
-              </View>
-            )}
-
-            {accessoryLayer?.layer === 'accessory' && accessoryLayer.url && (
-              <View style={styles.garmentAccessory} pointerEvents="none">
-                <Image source={{ uri: accessoryLayer.url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {accessoryLayer?.layer === 'bag' && accessoryLayer.url && (
-              <View style={styles.garmentBag} pointerEvents="none">
-                <Image source={{ uri: accessoryLayer.url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-          </View>
+          <FittedAvatarStage
+            height={430}
+            avatarMode={avatarMode}
+            bodyPhotoUrl={resolvedBodyPhoto}
+            bgColor={isDark ? '#18181b' : '#f4f4f5'}
+            outfitItems={liveOutfitItemsMap}
+            closetItems={closetItems}
+            measurements={user?.body_measurements || user?.measurements || avatarParams}
+            sex={user?.gender || user?.sex || avatarParams?.gender || 'female'}
+            skinColor={user?.skin_tone || avatarParams?.skinTone || avatarParams?.skinColor || '#E0AC69'}
+            hair={user?.hair || avatarParams?.hair}
+            shapeParams={user?.avatar_shape_params || avatarParams?.shape_params || avatarParams || {}}
+          />
         </View>
 
         {/* Live Outfit Title + HarmonyBadge */}
         <Text style={[styles.paneOutfitTitle, { color: colors.foreground }]}>
           {liveOutfitTitle}
         </Text>
-        <HarmonyBadge colors={paletteColors} />
+        <HarmonyBadge colors={paletteColors} evaluation={aestheticEval} />
+        <OutfitAestheticNotice
+          evaluation={aestheticEval}
+          defaultExpanded={true}
+          outfitItems={liveOutfitItemsMap}
+          closetItems={closetItems}
+          onReplaceItem={handleApplyReplacement}
+        />
 
         {/* Segmented Control: Pieces / Metrics */}
         <View style={[styles.segmentedWrap, { backgroundColor: colors.secondary }]}>
@@ -1346,12 +1520,14 @@ export function OutfitPlannerView({ onTryOn, onSelectSavedOutfit }: OutfitPlanne
         }}
         outfit={liveOutfitObj}
         outfitItems={liveOutfitItemsMap}
+        closetItems={closetItems}
         measurements={user?.body_measurements || user?.measurements || avatarParams}
         sex={user?.gender || user?.sex || avatarParams?.gender || 'female'}
         skinColor={user?.skin_tone || avatarParams?.skinTone || avatarParams?.skinColor || '#E0AC69'}
         hair={user?.hair || avatarParams?.hair}
         shapeParams={user?.avatar_shape_params || avatarParams?.shape_params || avatarParams || {}}
-        occasion="daily"
+        occasion={activeOccasion}
+        weather={activeWeather || undefined}
       />
 
       {/* Item Picker Bottom Modal */}
@@ -1593,8 +1769,9 @@ const styles = StyleSheet.create({
   stageBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.xs,
     borderRadius: radii.xl,
+    overflow: 'hidden',
     direction: 'ltr',
   },
   avatarModeSwitchRow: {
@@ -1616,115 +1793,6 @@ const styles = StyleSheet.create({
   avatarModeBtnText: {
     fontSize: 11,
     fontFamily: fonts.bodyMedium,
-  },
-  avatarViewport: {
-    width: 240,
-    height: 410,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    direction: 'ltr',
-  },
-  realBodyPhoto: {
-    width: 210,
-    height: 400,
-    position: 'absolute',
-    top: 5,
-    zIndex: 1,
-  },
-  garmentImg: {
-    width: '100%',
-    height: '100%',
-  },
-  garmentHeadwear: {
-    position: 'absolute',
-    top: 4,
-    left: 82,
-    width: 76,
-    height: 76,
-    zIndex: 30,
-    direction: 'ltr',
-  },
-  garmentGlasses: {
-    position: 'absolute',
-    top: 44,
-    left: 96,
-    width: 48,
-    height: 22,
-    zIndex: 28,
-    direction: 'ltr',
-  },
-  garmentDress: {
-    position: 'absolute',
-    top: 62,
-    left: 24,
-    width: 192,
-    height: 240,
-    zIndex: 20,
-    direction: 'ltr',
-  },
-  garmentTop: {
-    position: 'absolute',
-    top: 60,
-    left: 28,
-    width: 184,
-    height: 150,
-    zIndex: 20,
-    direction: 'ltr',
-  },
-  garmentBottom: {
-    position: 'absolute',
-    top: 158,
-    left: 48,
-    width: 144,
-    height: 165,
-    zIndex: 10,
-    direction: 'ltr',
-  },
-  garmentBelt: {
-    position: 'absolute',
-    top: 156,
-    left: 62,
-    width: 116,
-    height: 22,
-    zIndex: 21,
-    direction: 'ltr',
-  },
-  garmentOuterwear: {
-    position: 'absolute',
-    top: 58,
-    left: 18,
-    width: 204,
-    height: 168,
-    zIndex: 22,
-    direction: 'ltr',
-  },
-  garmentShoes: {
-    position: 'absolute',
-    bottom: 2,
-    left: 40,
-    width: 160,
-    height: 68,
-    zIndex: 15,
-    direction: 'ltr',
-  },
-  garmentAccessory: {
-    position: 'absolute',
-    top: 64,
-    left: 86,
-    width: 68,
-    height: 68,
-    zIndex: 25,
-    direction: 'ltr',
-  },
-  garmentBag: {
-    position: 'absolute',
-    top: 165,
-    left: 145,
-    width: 80,
-    height: 88,
-    zIndex: 25,
-    direction: 'ltr',
   },
   paneOutfitTitle: {
     fontFamily: fonts.displayBold,
@@ -2038,5 +2106,47 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#92400E',
     maxWidth: 140,
+  },
+  editingBanner: {
+    borderRadius: radii.xl,
+    borderWidth: 1.5,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  editingBannerTop: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  editingBannerTitle: {
+    fontFamily: fonts.displayBold,
+    fontSize: fontSizes.sm,
+  },
+  editingBannerSub: {
+    fontFamily: fonts.body,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  editingCancelBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  editingCancelText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+  },
+  showAllSlotsBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  showAllSlotsText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
   },
 });

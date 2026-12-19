@@ -36,6 +36,7 @@ import { useMarketplaceStore, ListingItem, TransactionItem } from '@mobile/lib/s
 import { labelForCategory, labelForIntent, labelForCondition } from '@mobile/lib/taxonomy';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
 import { getSearchNeedles } from '@mobile/lib/fashionSynonyms';
+import { getCardFitBadge } from '@mobile/lib/fitCompatibility';
 import { HelpFloater } from '@mobile/components/help';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
@@ -87,6 +88,7 @@ export function MarketplaceScreen() {
   const [activeMainTab, setActiveMainTab] = useState<'browse' | 'my_listings' | 'transactions'>('browse');
   const [activeIntent, setActiveIntent] = useState<string>('all');
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [fitsMeOnly, setFitsMeOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -125,7 +127,7 @@ export function MarketplaceScreen() {
   const loadData = useCallback(async (force = false) => {
     if (activeMainTab === 'browse') {
       if (force || browseItems.length === 0) {
-        await fetchBrowse();
+        await fetchBrowse(fitsMeOnly ? { fits_me: true } : {}, { force });
       }
     } else if (activeMainTab === 'my_listings') {
       if (force || myListings.length === 0) {
@@ -136,7 +138,15 @@ export function MarketplaceScreen() {
         await fetchTransactions({ force });
       }
     }
-  }, [activeMainTab, browseItems.length, myListings.length, transactions.length, fetchBrowse, fetchMyListings, fetchTransactions]);
+  }, [activeMainTab, browseItems.length, myListings.length, transactions.length, fitsMeOnly, fetchBrowse, fetchMyListings, fetchTransactions]);
+
+  const handleToggleFitsMe = useCallback(() => {
+    setFitsMeOnly((prev) => {
+      const next = !prev;
+      fetchBrowse(next ? { fits_me: true } : {}, { force: true });
+      return next;
+    });
+  }, [fetchBrowse]);
 
   useEffect(() => {
     loadData();
@@ -179,6 +189,13 @@ export function MarketplaceScreen() {
       list = list.filter((it) => matchesCategory(it.category, activeCategory));
     }
 
+    // Filter by Fits Me when active (defense-in-depth with server fits_me=true)
+    if (fitsMeOnly) {
+      list = list.filter(
+        (it: any) => !it.fit_match || it.fit_match.fits_me_eligible === true
+      );
+    }
+
     // Filter by Search text
     if (searchQuery.trim()) {
       const needles = getSearchNeedles(searchQuery);
@@ -202,7 +219,7 @@ export function MarketplaceScreen() {
       }
     }
     return list;
-  }, [browseItems, activeIntent, activeCategory, searchQuery]);
+  }, [browseItems, activeIntent, activeCategory, fitsMeOnly, searchQuery]);
 
   const s = makeStyles(colors);
 
@@ -218,6 +235,7 @@ export function MarketplaceScreen() {
 
     const isFree = item.listing_type === 'donate' || item.price_cents === 0;
     const isSwap = item.listing_type === 'swap';
+    const fitBadge = getCardFitBadge(item, t);
 
     let priceTag = '—';
     if (isFree) {
@@ -262,6 +280,25 @@ export function MarketplaceScreen() {
               {labelForIntent(item.listing_type, t) || item.listing_type || 'Sale'}
             </Text>
           </View>
+          {fitBadge ? (
+            <View
+              style={[
+                s.typeBadge,
+                {
+                  right: undefined,
+                  left: 8,
+                  backgroundColor:
+                    fitBadge.tone === 'match'
+                      ? 'rgba(5, 150, 105, 0.92)'
+                      : fitBadge.tone === 'close'
+                      ? 'rgba(217, 119, 6, 0.92)'
+                      : 'rgba(225, 29, 72, 0.9)',
+                },
+              ]}
+            >
+              <Text style={s.typeBadgeText}>{fitBadge.label}</Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={s.cardInfo}>
@@ -423,6 +460,29 @@ export function MarketplaceScreen() {
               }
             }}
           >
+            <TouchableOpacity
+              style={[
+                s.filterChip,
+                {
+                  flexDirection: 'row',
+                  gap: 5,
+                  backgroundColor: fitsMeOnly ? '#059669' : colors.card,
+                  borderColor: fitsMeOnly ? '#059669' : colors.border,
+                },
+              ]}
+              onPress={handleToggleFitsMe}
+              activeOpacity={0.8}
+            >
+              <Lucide.Ruler size={13} color={fitsMeOnly ? '#FFF' : colors.primary} />
+              <Text
+                style={[
+                  s.filterChipText,
+                  { color: fitsMeOnly ? '#FFF' : colors.primary },
+                ]}
+              >
+                {t('market.fitsMeFilter', { defaultValue: 'Fits Me' })}
+              </Text>
+            </TouchableOpacity>
             {INTENT_MODES.map((mode) => {
               const isSelected = activeIntent === mode.id;
               return (

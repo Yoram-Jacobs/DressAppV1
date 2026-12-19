@@ -23,6 +23,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   I18nManager,
+  Switch,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,10 +36,23 @@ import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
 import { useClosetStore, ClosetItem } from '@mobile/lib/stores/closetStore';
+import { marketplaceStore } from '@mobile/lib/stores/marketplaceStore';
 import { labelForCategory, labelForCondition } from '@mobile/lib/taxonomy';
 import { getItemImageUrl } from '@mobile/lib/imageUtils';
 
 const LISTING_TYPES = ['sale', 'swap', 'donate', 'rent'] as const;
+const CONDITIONS = ['new', 'like_new', 'good', 'fair'] as const;
+type ListingCondition = (typeof CONDITIONS)[number];
+
+function deriveCondition(raw?: unknown): ListingCondition {
+  const s = String(raw || '').toLowerCase().trim();
+  if (s === 'new' || s.includes('new with tag') || s.includes('nwt')) return 'new';
+  if (s === 'like_new' || s.includes('like') || s.includes('excellent') || s.includes('mint')) {
+    return 'like_new';
+  }
+  if (s === 'fair' || s.includes('worn') || s.includes('vintage')) return 'fair';
+  return 'good';
+}
 
 export function CreateListingScreen() {
   const { t } = useTranslation();
@@ -53,14 +67,24 @@ export function CreateListingScreen() {
   const [currency, setCurrency] = useState('USD');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
+  const [size, setSize] = useState('');
+  const [condition, setCondition] = useState<ListingCondition>('like_new');
+  const [fitsSellerBody, setFitsSellerBody] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  const selectedItem = closet.items.find((it) => it.id === selectedItemId) || null;
 
   // Auto-fill when item selected
   const handleSelectItem = (item: ClosetItem) => {
+    const anyItem = item as any;
     setSelectedItemId(item.id);
     if (!title) setTitle(item.title || item.name || '');
-    if (item.price && !price) setPrice(String(item.price));
-    if (item.description && !description) setDescription(item.description);
+    if (anyItem.price && !price) setPrice(String(anyItem.price));
+    if (anyItem.description && !description) setDescription(anyItem.description);
+    if (anyItem.size) setSize(String(anyItem.size));
+    if (anyItem.condition || anyItem.wear) {
+      setCondition(deriveCondition(anyItem.condition || anyItem.wear));
+    }
   };
 
   const handleSubmit = async () => {
@@ -75,23 +99,48 @@ export function CreateListingScreen() {
 
     setSubmitting(true);
     try {
-      const priceCents = price ? Math.round(parseFloat(price) * 100) : 0;
+      const parsedPrice = parseFloat(price);
+      const priceCents = Number.isFinite(parsedPrice) ? Math.max(0, Math.round(parsedPrice * 100)) : 0;
+      const listPriceCents = listingType === 'donate' || listingType === 'swap' ? 0 : priceCents;
+      const mode = listingType === 'sale' ? 'sell' : listingType;
       const curMatch = String(currency || 'USD').trim().toUpperCase().match(/\b[A-Z]{3}\b/);
       const safeCurrency = curMatch ? curMatch[0] : 'USD';
-      await (api as any).createListing({
-        item_id: selectedItemId,
+      const anySelected = selectedItem as any;
+      const chosenImg = selectedItem ? getItemImageUrl(selectedItem) : null;
+
+      await api.createListing({
+        closet_item_id: selectedItemId,
+        source: 'Shared',
+        mode,
         title: title.trim(),
-        listing_type: listingType,
-        price_cents: priceCents,
+        description: description.trim() || null,
+        category: anySelected?.category || 'Top',
+        gender: anySelected?.gender || null,
+        size: size.trim() || anySelected?.size || null,
+        condition,
+        images: chosenImg ? [chosenImg] : [],
+        location: location.trim() ? { city: location.trim() } : null,
+        list_price_cents: listPriceCents,
+        shipping_fee_cents: 0,
         currency: safeCurrency,
-        description: description.trim() || undefined,
-        location: location.trim() || undefined,
+        fits_seller_body: fitsSellerBody,
       });
+
+      marketplaceStore.fetchBrowse({}, { force: true }).catch(() => {});
+      marketplaceStore.fetchMyListings(true).catch(() => {});
 
       Alert.alert(t('common.success', { defaultValue: 'Listed!' }), t('market.listingPublished', { defaultValue: 'Your item is now live on the marketplace.' }));
       handleBack();
     } catch (err: any) {
-      Alert.alert(t('common.error', { defaultValue: 'Error' }), err?.response?.data?.detail || 'Failed to create listing.');
+      const detail = err?.response?.data?.detail;
+      const message = Array.isArray(detail)
+        ? detail
+            .map((d: any) => (typeof d === 'string' ? d : d?.msg || JSON.stringify(d)))
+            .join('\n')
+        : typeof detail === 'string'
+        ? detail
+        : err?.message || 'Failed to create listing.';
+      Alert.alert(t('common.error', { defaultValue: 'Error' }), message);
     } finally {
       setSubmitting(false);
     }
@@ -247,6 +296,48 @@ export function CreateListingScreen() {
           ) : null}
 
           <TextInput
+            label={t('addItem.size', { defaultValue: 'Size (e.g. M, EU 40, US 8)' })}
+            value={size}
+            onChangeText={setSize}
+            mode="outlined"
+            style={styles.textInput}
+            outlineColor={colors.border}
+            activeOutlineColor={colors.accent}
+          />
+
+          <Text style={[styles.sectionHeading, { color: colors.mutedFg }]}>
+            {t('createListing.conditionField', { defaultValue: 'CONDITION' })}
+          </Text>
+          <View style={styles.typeRow}>
+            {CONDITIONS.map((cond) => {
+              const isSelected = condition === cond;
+              return (
+                <TouchableOpacity
+                  key={cond}
+                  style={[
+                    styles.typeBtn,
+                    {
+                      backgroundColor: isSelected ? colors.primary : colors.card,
+                      borderColor: isSelected ? colors.primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => setCondition(cond)}
+                >
+                  <Text
+                    style={[
+                      styles.typeBtnText,
+                      { color: isSelected ? colors.primaryFg : colors.foreground },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {labelForCondition(cond, t)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TextInput
             label={t('market.location', { defaultValue: 'City / Pickup Location' })}
             value={location}
             onChangeText={setLocation}
@@ -267,6 +358,40 @@ export function CreateListingScreen() {
             outlineColor={colors.border}
             activeOutlineColor={colors.accent}
           />
+
+          <View
+            style={[
+              styles.feeCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                flexDirection: I18nManager.isRTL ? 'row-reverse' : 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: spacing[3],
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: fonts.bodyBold, fontSize: fontSizes.xs, color: colors.foreground }}>
+                {t('market.fitsSellerBodyLabel', {
+                  defaultValue: 'This item fits my body measurements',
+                })}
+              </Text>
+              <Text style={{ fontFamily: fonts.body, fontSize: 11, color: colors.mutedFg, marginTop: 2 }}>
+                {t('market.fitsSellerBodyHint', {
+                  defaultValue:
+                    'Helps buyers match across CN, EU, and US sizes without sharing your exact measurements.',
+                })}
+              </Text>
+            </View>
+            <Switch
+              value={fitsSellerBody}
+              onValueChange={setFitsSellerBody}
+              trackColor={{ false: colors.border, true: colors.primary }}
+              thumbColor="#fff"
+            />
+          </View>
 
           {/* Submit CTA */}
           <TouchableOpacity

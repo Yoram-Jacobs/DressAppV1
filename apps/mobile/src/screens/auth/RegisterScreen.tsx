@@ -36,8 +36,11 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api, tokenStore } from '@mobile/lib/api';
-import { emitAuthChange } from '@mobile/lib/authEvents';
+import { emitAuthChange, isAuthUrlConsumed, markAuthUrlConsumed } from '@mobile/lib/authEvents';
+import { resetAllStores } from '@mobile/lib/stores';
 import type { AuthStackParamList } from '@mobile/navigation/types';
+
+const OAUTH_RETURN_URL = 'dressapp://auth/callback';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -58,24 +61,51 @@ export default function RegisterScreen() {
     setBusy(true);
     try {
       const storedRef = await AsyncStorage.getItem('dressapp_ref_id').catch(() => null);
-      const data = await api.googleLoginStart({ mobile: true, ref: storedRef || '' });
+      const data = await api.googleLoginStart({
+        mobile: true,
+        returnUrl: OAUTH_RETURN_URL,
+        ref: storedRef || '',
+      });
       if (!data?.authorization_url) {
         throw new Error('No authorization URL returned from server.');
       }
       const result = await WebBrowser.openAuthSessionAsync(
         data.authorization_url,
-        'dressapp://auth/callback',
+        OAUTH_RETURN_URL,
+        { preferEphemeralSession: true },
       );
 
       if (result.type === 'success' && result.url) {
-        const fragment = result.url.split('#')[1] ?? '';
-        const params = new URLSearchParams(fragment);
-        const token = params.get('token');
-        const errCode = params.get('error');
+        if (isAuthUrlConsumed(result.url)) return;
+        markAuthUrlConsumed(result.url);
+
+        let token: string | null = null;
+        let errCode: string | null = null;
+        if (result.url.includes('#')) {
+          const fragment = result.url.split('#')[1] ?? '';
+          const params = new URLSearchParams(fragment);
+          token = params.get('token');
+          errCode = params.get('error');
+        }
+        if (!token && result.url.includes('?')) {
+          const query = result.url.split('?')[1]?.split('#')[0] ?? '';
+          const params = new URLSearchParams(query);
+          token = params.get('token');
+          errCode = params.get('error');
+        }
+        if (!token) {
+          const m = result.url.match(/[?&#]token=([^&#]+)/);
+          if (m) token = decodeURIComponent(m[1]);
+        }
+        if (!errCode) {
+          const m = result.url.match(/[?&#]error=([^&#]+)/);
+          if (m) errCode = decodeURIComponent(m[1]);
+        }
 
         if (errCode) throw new Error(errCode);
         if (!token) throw new Error('No token received from sign-up.');
 
+        resetAllStores();
         await tokenStore.set(token);
         emitAuthChange(true);
       }

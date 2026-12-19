@@ -45,7 +45,7 @@ export function RootNavigator() {
   useEffect(() => {
     if (isLoading) return;
     if (isAuthenticated) {
-      prewarmAllStores().catch(() => {});
+      prewarmAllStores({ force: true }).catch(() => {});
     } else {
       resetAllStores();
     }

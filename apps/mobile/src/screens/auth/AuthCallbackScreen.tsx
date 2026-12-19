@@ -44,7 +44,15 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { tokenStore } from '@mobile/lib/api';
-import { emitAuthChange } from '@mobile/lib/authEvents';
+import {
+  emitAuthChange,
+  hasCheckedInitialAuthUrl,
+  hasSignedOutInSession,
+  isAuthUrlConsumed,
+  markAuthUrlConsumed,
+  markInitialAuthUrlChecked,
+} from '@mobile/lib/authEvents';
+import { resetAllStores } from '@mobile/lib/stores';
 import type { AuthStackParamList } from '@mobile/navigation/types';
 
 type CallbackNavProp = NativeStackNavigationProp<AuthStackParamList, 'AuthCallback'>;
@@ -65,6 +73,9 @@ export default function AuthCallbackScreen({ route }: { route?: { params?: Recor
 
     const processUrlOrParams = (rawUrl?: string | null, routeParams?: Record<string, string>) => {
       try {
+        if (rawUrl && isAuthUrlConsumed(rawUrl)) {
+          return false;
+        }
         let token = routeParams?.token;
         let errCode = routeParams?.error;
 
@@ -89,13 +100,16 @@ export default function AuthCallbackScreen({ route }: { route?: { params?: Recor
         }
 
         if (errCode) {
+          if (rawUrl) markAuthUrlConsumed(rawUrl);
           setErrorMsg(errCode);
           return true;
         }
         if (token) {
+          if (rawUrl) markAuthUrlConsumed(rawUrl);
           try {
             WebBrowser.dismissBrowser();
           } catch {}
+          resetAllStores();
           Promise.resolve(tokenStore.set(token)).then(() => {
             emitAuthChange(true);
           });
@@ -116,19 +130,26 @@ export default function AuthCallbackScreen({ route }: { route?: { params?: Recor
       return;
     }
 
-    // 2. Check initial launch URL
+    // 2. Check initial launch URL (guarded against replay after sign-out)
     let timer: ReturnType<typeof setTimeout> | null = null;
 
-    Linking.getInitialURL().then((initialUrl) => {
-      if (initialUrl && processUrlOrParams(initialUrl)) {
-        return;
-      }
+    if (!hasSignedOutInSession() && !hasCheckedInitialAuthUrl()) {
+      markInitialAuthUrlChecked();
+      Linking.getInitialURL().then((initialUrl) => {
+        if (initialUrl && processUrlOrParams(initialUrl)) {
+          return;
+        }
 
-      // If no initial URL processed, wait briefly for incoming URL event
+        // If no initial URL processed, wait briefly for incoming URL event
+        timer = setTimeout(() => {
+          setErrorMsg((prev) => (prev === null ? 'missing_token' : prev));
+        }, 2000);
+      });
+    } else {
       timer = setTimeout(() => {
         setErrorMsg((prev) => (prev === null ? 'missing_token' : prev));
       }, 2000);
-    });
+    }
 
     // 3. Listen for incoming deep link events while app is open
     const subscription = Linking.addEventListener('url', ({ url }) => {

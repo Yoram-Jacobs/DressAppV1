@@ -3,7 +3,7 @@
     "name": "DressApp",
     "slug": "dressapp",
     "owner": "krembo",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -28,7 +28,7 @@
         "backgroundColor": "#FAF8F5"
       },
       "package": "com.project.dressapp",
-      "versionCode": 11,
+      "versionCode": 12,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",

@@ -12,6 +12,7 @@ import { useSyncExternalStore, useEffect } from 'react';
 export interface ListingItem {
   id: string;
   user_id?: string;
+  seller_id?: string;
   closet_item_id?: string;
   title: string;
   description?: string;
@@ -21,6 +22,7 @@ export interface ListingItem {
   status?: 'active' | 'sold' | 'draft' | 'cancelled';
   condition?: string;
   category?: string;
+  gender?: string;
   brand?: string;
   size?: string;
   image_url?: string;
@@ -33,6 +35,8 @@ export interface ListingItem {
   source?: string;
   mode?: string;
   is_retail?: boolean;
+  fits_seller_body?: boolean;
+  fit_match?: any;
   financial_metadata?: any;
 }
 
@@ -144,6 +148,7 @@ function normalizeListing(it: any): ListingItem {
   return {
     id: String(it.id || it._id || `listing_${Date.now()}_${Math.random()}`),
     user_id: it.seller_id || it.user_id,
+    seller_id: it.seller_id || it.user_id,
     closet_item_id: it.closet_item_id,
     title: String(it.title || 'Untitled'),
     description: String(it.description || ''),
@@ -151,6 +156,7 @@ function normalizeListing(it: any): ListingItem {
     status: it.status || 'active',
     condition: it.condition || 'good',
     category: it.category || 'Top',
+    gender: it.gender || undefined,
     brand: it.brand || '',
     size: it.size || '',
     price_cents: typeof it.price_cents === 'number' ? it.price_cents : (it.financial_metadata?.list_price_cents ?? 0),
@@ -165,6 +171,8 @@ function normalizeListing(it: any): ListingItem {
     source: it.source || (it.is_retail ? 'Retail' : 'Shared'),
     mode: it.mode || it.listing_type || 'sell',
     is_retail: it.source === 'Retail' || !!it.is_retail,
+    fits_seller_body: it.fits_seller_body,
+    fit_match: it.fit_match,
     financial_metadata: it.financial_metadata,
   };
 }

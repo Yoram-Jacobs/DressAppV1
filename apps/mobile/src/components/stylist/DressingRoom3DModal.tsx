@@ -33,13 +33,25 @@ export interface DressingRoom3DModalProps {
   hair?: any;
   shapeParams?: Record<string, any>;
   occasion?: string;
+  closetItems?: any[];
+  initialShowAvatar?: boolean;
+  standaloneMode?: boolean;
+  focusedSlot?: string;
+  weather?: any;
+  inline?: boolean;
 }
 
 /**
  * Full-screen 3D Try-On Modal powered by the web `/embed/3d-tryon` Three.js studio.
- * Injects serialized outfit/avatar payload into the WebView and supports 2D fallback & retry.
+ * Only mounts the native Modal & WebView while `visible` is true to guarantee a fresh
+ * Fabric Modal and Chromium renderer per open without stale hidden-dialog closes.
  */
-export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.Element {
+export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.Element | null {
+  if (!props.visible) return null;
+  return <DressingRoom3DModalContent {...props} />;
+}
+
+function DressingRoom3DModalContent(props: DressingRoom3DModalProps): React.JSX.Element {
   const {
     visible,
     onClose,
@@ -52,11 +64,18 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
     hair,
     shapeParams,
     occasion,
+    closetItems,
+    initialShowAvatar,
+    standaloneMode,
+    focusedSlot,
+    weather,
+    inline = false,
   } = props;
 
   const { t } = useTranslation();
   const { colors, fonts } = useTheme();
   const webViewRef = useRef<WebView>(null);
+  const autoRetryCountRef = useRef(0);
 
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -69,8 +88,22 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
     }
   }, [visible]);
 
+  const compactClosetItems = useMemo(() => {
+    if (!Array.isArray(closetItems) || closetItems.length === 0) return undefined;
+    return closetItems.slice(0, 120).map((it: any) => {
+      if (!it || typeof it !== 'object') return it;
+      const {
+        thumbnail_data_url,
+        placeholder_data_url,
+        image_data_url,
+        ...rest
+      } = it;
+      return rest;
+    });
+  }, [closetItems]);
+
   const serializedPayload = useMemo(() => {
-    const payload = {
+    const payload: Record<string, any> = {
       outfit: outfit ?? null,
       outfitItems: outfitItems ?? {},
       measurements: measurements ?? null,
@@ -78,23 +111,37 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
       skinColor,
       hair,
       shapeParams: shapeParams || {},
-      occasion: occasion || 'daily',
     };
+    if (!standaloneMode) {
+      payload.occasion = occasion || 'daily';
+      if (weather) payload.weather = weather;
+    }
+    if (compactClosetItems) payload.closetItems = compactClosetItems;
+    if (typeof initialShowAvatar === 'boolean') payload.initialShowAvatar = initialShowAvatar;
+    if (typeof standaloneMode === 'boolean') payload.standaloneMode = standaloneMode;
+    if (focusedSlot) payload.focusedSlot = focusedSlot;
     return JSON.stringify(payload)
       .replace(/</g, '\\u003c')
       .replace(/\u2028/g, '\\u2028')
       .replace(/\u2029/g, '\\u2029');
-  }, [outfit, outfitItems, measurements, sex, skinColor, hair, shapeParams, occasion]);
+  }, [outfit, outfitItems, measurements, sex, skinColor, hair, shapeParams, occasion, compactClosetItems, initialShowAvatar, standaloneMode, focusedSlot, weather]);
+
+  const standaloneNoticeGuardScript = useMemo(() => {
+    if (standaloneMode) {
+      return `try{var sid='dressapp-standalone-hide-eval';if(!document.getElementById(sid)){var root=document.head||document.documentElement;if(root){var st=document.createElement('style');st.id=sid;st.textContent='[data-testid="outfit-aesthetic-badge"],[data-testid="outfit-aesthetic-notice"]{display:none !important;}';root.appendChild(st);}}}catch(e){}`;
+    }
+    return `try{var old=document.getElementById('dressapp-standalone-hide-eval');if(old&&old.parentNode){old.parentNode.removeChild(old);}}catch(e){}`;
+  }, [standaloneMode]);
 
   const injectedBeforeContentLoaded = useMemo(
-    () => `window.__DRESSAPP_3D_PAYLOAD__ = ${serializedPayload}; true;`,
-    [serializedPayload]
+    () => `window.__DRESSAPP_3D_PAYLOAD__ = ${serializedPayload};${standaloneNoticeGuardScript} true;`,
+    [serializedPayload, standaloneNoticeGuardScript]
   );
 
   const postPayloadScript = useMemo(
     () =>
-      `(function(){try{var p=${serializedPayload};window.__DRESSAPP_3D_PAYLOAD__=p;window.postMessage({type:'DRESSAPP_3D_PAYLOAD',payload:p},'*');}catch(e){}})();true;`,
-    [serializedPayload]
+      `(function(){try{var p=${serializedPayload};window.__DRESSAPP_3D_PAYLOAD__=p;window.postMessage({type:'DRESSAPP_3D_PAYLOAD',payload:p},'*');}catch(e){}${standaloneNoticeGuardScript}})();true;`,
+    [serializedPayload, standaloneNoticeGuardScript]
   );
 
   useEffect(() => {
@@ -108,19 +155,39 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
     webViewRef.current?.injectJavaScript(postPayloadScript);
   }, [postPayloadScript]);
 
-  const handleError = useCallback(() => {
+  const handleError = useCallback((event: any) => {
+    console.warn('[DressingRoom3DModal] WebView error:', event?.nativeEvent?.description || event?.nativeEvent);
     setIsLoading(false);
     setHasError(true);
   }, []);
 
-  const handleHttpError = useCallback((event: { nativeEvent: { statusCode: number } }) => {
+  const handleHttpError = useCallback((event: { nativeEvent: { statusCode: number; description?: string } }) => {
     if (event.nativeEvent.statusCode >= 400) {
+      console.warn(
+        '[DressingRoom3DModal] WebView HTTP error:',
+        event.nativeEvent.statusCode,
+        event.nativeEvent.description
+      );
+      setIsLoading(false);
+      setHasError(true);
+    }
+  }, []);
+
+  const handleRenderProcessGone = useCallback((event: any) => {
+    console.warn('[DressingRoom3DModal] WebView render process terminated:', event?.nativeEvent);
+    if (autoRetryCountRef.current < 1) {
+      autoRetryCountRef.current += 1;
+      setHasError(false);
+      setIsLoading(true);
+      setWebViewKey((k) => k + 1);
+    } else {
       setIsLoading(false);
       setHasError(true);
     }
   }, []);
 
   const handleRetry = useCallback(() => {
+    autoRetryCountRef.current = 0;
     setHasError(false);
     setIsLoading(true);
     setWebViewKey((k) => k + 1);
@@ -137,7 +204,11 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
         const raw = event?.nativeEvent?.data;
         const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
         if (data?.type === 'DRESSAPP_3D_CLOSE') {
-          onClose();
+          if (data?.userInitiated === true) {
+            onClose();
+          } else {
+            console.warn('[DressingRoom3DModal] Ignored non-user-initiated DRESSAPP_3D_CLOSE message');
+          }
         }
       } catch {
         // Ignore non-JSON postMessage traffic
@@ -146,12 +217,11 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
     [onClose]
   );
 
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        edges={['top', 'bottom']}
-      >
+  const studioContent = (
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top', 'bottom']}
+    >
         <View
           style={[
             styles.header,
@@ -162,8 +232,8 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
           ]}
         >
           <View style={styles.headerTitleWrap}>
-            <View style={[styles.iconBadge, { backgroundColor: `${colors.primary}1A` }]}>
-              <Lucide.Sparkles size={16} color={colors.primary} />
+            <View style={[styles.iconBadge, { backgroundColor: '#111315' }]}>
+              <Lucide.Box size={16} color="#38BDF8" />
             </View>
             <Text
               style={[
@@ -172,7 +242,9 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
               ]}
               numberOfLines={1}
             >
-              {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+              {standaloneMode
+                ? t('dressingRoom.view3D', { defaultValue: '3D View' })
+                : t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
             </Text>
           </View>
 
@@ -298,6 +370,8 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
                 onMessage={handleMessage}
                 onError={handleError}
                 onHttpError={handleHttpError}
+                onRenderProcessGone={handleRenderProcessGone}
+                onContentProcessDidTerminate={handleRenderProcessGone}
               />
 
               {isLoading && (
@@ -327,6 +401,21 @@ export function DressingRoom3DModal(props: DressingRoom3DModalProps): React.JSX.
           )}
         </View>
       </SafeAreaView>
+  );
+
+  if (inline) {
+    return studioContent;
+  }
+
+  return (
+    <Modal
+      visible={true}
+      animationType="slide"
+      hardwareAccelerated={true}
+      statusBarTranslucent={true}
+      onRequestClose={onClose}
+    >
+      {studioContent}
     </Modal>
   );
 }

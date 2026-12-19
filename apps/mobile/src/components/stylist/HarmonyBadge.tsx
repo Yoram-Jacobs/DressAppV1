@@ -25,15 +25,16 @@ import { View, Text, TouchableOpacity, StyleSheet, I18nManager } from 'react-nat
 import { useTranslation } from 'react-i18next';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { useTheme } from '@mobile/theme';
-import { labelForColor } from '@mobile/lib/taxonomy';
+import { labelForColor, canonicalColorKey } from '@mobile/lib/taxonomy';
 
 // ---------------------------------------------------------------------------
 // Colour name → HSL hue lookup (0..360). Only hue matters for harmony.
 // Achromatic colours map to null (excluded from arc distance calculation).
 // ---------------------------------------------------------------------------
 const HUE_MAP: Record<string, number | null> = {
-  // Reds
+  // Reds & Wines
   red: 0, scarlet: 5, crimson: 348, coral: 16, tomato: 9, vermilion: 9,
+  burgundy: 345, maroon: 345, wine: 345, bordeaux: 345, oxblood: 345,
   // Oranges
   orange: 30, amber: 38, apricot: 25, peach: 28, tangerine: 20, burnt_orange: 18,
   'burnt orange': 18,
@@ -58,7 +59,7 @@ const HUE_MAP: Record<string, number | null> = {
   pink: 340, rose: 350, blush: 345, hot_pink: 330, 'hot pink': 330,
   salmon: 15, dusty_rose: 348, 'dusty rose': 348, 'bubblegum pink': 342,
   // Browns
-  brown: 25, tan: 35, caramel: 33, chocolate: 20, rust: 12, sienna: 15,
+  brown: 25, tan: 35, caramel: 33, camel: 34, chocolate: 20, rust: 12, sienna: 15,
   terracotta: 14, chestnut: 17, cinnamon: 22, coffee: 22, mocha: 21,
   'burnt sienna': 15,
   // Achromatics → null (excluded)
@@ -69,13 +70,34 @@ const HUE_MAP: Record<string, number | null> = {
   charcoal: null, 'dark grey': null, 'dark gray': null, 'light grey': null, 'light gray': null,
 };
 
+const HARMONY_NEUTRAL_KEYS = new Set([
+  'brown', 'tan', 'caramel', 'camel', 'chocolate', 'coffee', 'mocha',
+  'olive', 'olive green', 'khaki', 'navy', 'indigo', 'denim', 'taupe',
+  'charcoal', 'charcoal grey', 'sand', 'stone', 'slate',
+]);
+
+function toEnglishLookupKey(name?: string): string {
+  if (!name) return '';
+  const raw = name.toLowerCase().trim().replace(/[_\s]+/g, ' ');
+  if (raw in HUE_MAP) return raw;
+  const canonical = canonicalColorKey(name);
+  if (canonical) {
+    return canonical.replace(/_/g, ' ');
+  }
+  return raw;
+}
+
 /** Resolve a colour name to its hue (0..360) or null for achromatic. */
 function resolveHue(name?: string): number | null {
   if (!name) return null;
-  const key = name.toLowerCase().trim().replace(/[_s]+/g, ' ');
+  const key = toEnglishLookupKey(name);
+  if (HARMONY_NEUTRAL_KEYS.has(key)) return null;
   if (key in HUE_MAP) return HUE_MAP[key];
   for (const [k, h] of Object.entries(HUE_MAP)) {
-    if (key.includes(k)) return h;
+    if (key.includes(k)) {
+      if (HARMONY_NEUTRAL_KEYS.has(k)) return null;
+      return h;
+    }
   }
   return null;
 }
@@ -182,24 +204,36 @@ const EXACT_HEX_MAP: Record<string, string> = {
   'olive green': '#556b2f',
   'dark green': '#1b4332',
   red: '#ef4444',
+  burgundy: '#722f37',
+  maroon: '#800000',
+  wine: '#722f37',
+  bordeaux: '#6d1a36',
+  oxblood: '#4a0000',
   pink: '#ec4899',
   purple: '#a855f7',
   brown: '#8b4513',
   tan: '#d2b48c',
+  taupe: '#8b7d7b',
+  sand: '#d6c6a5',
+  camel: '#c19a6b',
   yellow: '#eab308',
   orange: '#f97316',
   blue: '#3b82f6',
   'light blue': '#93c5fd',
+  'sky blue': '#38bdf8',
+  teal: '#14b8a6',
+  emerald: '#10b981',
+  sage: '#8fa882',
   denim: '#224263',
 };
 
 function getVisualColor(colorName?: string): string {
   if (!colorName) return '#d1d5db';
-  const c = colorName.toLowerCase().trim().replace(/[_s]+/g, ' ');
+  const c = toEnglishLookupKey(colorName);
 
   if (c in EXACT_HEX_MAP) return EXACT_HEX_MAP[c];
 
-  const lookupKey = c.replace(' ', '_');
+  const lookupKey = c.replace(/\s+/g, '_');
   const hue = HUE_MAP[lookupKey] ?? HUE_MAP[c] ?? null;
   if (hue !== null) {
     return `hsl(${hue}, 65%, 52%)`;
@@ -231,9 +265,10 @@ function translateColorName(colorName: string, t: any): string {
 
 interface HarmonyBadgeProps {
   colors: Array<{ name: string; hex?: string } | string>;
+  evaluation?: any;
 }
 
-export function HarmonyBadge({ colors }: HarmonyBadgeProps) {
+export function HarmonyBadge({ colors, evaluation = null }: HarmonyBadgeProps) {
   const { t } = useTranslation();
   const { isDark } = useTheme();
   const [expanded, setExpanded] = useState(true);
@@ -244,7 +279,30 @@ export function HarmonyBadge({ colors }: HarmonyBadgeProps) {
       .filter((n): n is string => Boolean(n));
   }, [colors]);
 
-  const harmony = useMemo(() => computeHarmony(colorNames), [colorNames]);
+  const fallbackHarmony = useMemo(() => computeHarmony(colorNames), [colorNames]);
+
+  const harmony = useMemo(() => {
+    const serverHarmony = evaluation?.color_harmony;
+    const v = serverHarmony?.verdict;
+    if (v === 'harmonious' || v === 'neutral' || v === 'clashing') {
+      const palette =
+        Array.isArray(serverHarmony.palette) && serverHarmony.palette.length > 0
+          ? serverHarmony.palette
+          : colorNames.map((n) => ({ name: n, hue: resolveHue(n) }));
+      const mappedReasonKey =
+        v === 'clashing'
+          ? 'stylist.harmonyScore.reason.clashing'
+          : v === 'neutral'
+          ? 'stylist.harmonyScore.reason.balanced'
+          : fallbackHarmony?.reason || 'stylist.harmonyScore.reason.allNeutral';
+      return {
+        verdict: v as 'harmonious' | 'neutral' | 'clashing',
+        reason: mappedReasonKey,
+        palette,
+      };
+    }
+    return fallbackHarmony;
+  }, [evaluation, colorNames, fallbackHarmony]);
 
   if (!harmony || colorNames.length === 0) return null;
 
@@ -310,7 +368,7 @@ export function HarmonyBadge({ colors }: HarmonyBadgeProps) {
       {expanded && (
         <View style={[styles.expandedBox, { backgroundColor: badgeBg, borderColor: badgeBorder }]}>
           <View style={styles.swatchRow}>
-            {harmony.palette.map((c, i) => {
+            {harmony.palette.map((c: { name: string; hue?: number | null }, i: number) => {
               const bg = getVisualColor(c.name);
               const displayName = translateColorName(c.name, t);
               return (

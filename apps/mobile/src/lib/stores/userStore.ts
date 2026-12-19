@@ -90,6 +90,7 @@ let _state: UserState = {
   error: null,
   lastSync: 0,
 };
+let _generation = 0;
 
 const listeners = new Set<() => void>();
 
@@ -117,10 +118,13 @@ function setState(updater: (prev: UserState) => UserState) {
 
 // Hydrate from AsyncStorage on startup
 (async () => {
+  const bootGen = _generation;
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (_generation !== bootGen) return;
     if (raw) {
       const data = JSON.parse(raw);
+      if (_generation !== bootGen) return;
       if (data && (data.user || data.avatarParams)) {
         _state = {
           ..._state,
@@ -153,12 +157,14 @@ export const userStore = {
       return _state;
     }
 
+    const reqGen = _generation;
     setState((prev) => ({ ...prev, loading: !prev.user, error: null }));
     try {
       const [meRes, avatarRes] = await Promise.allSettled([
         api.getMe(),
         api.getAvatarParams ? api.getAvatarParams() : Promise.resolve(null),
       ]);
+      if (_generation !== reqGen) return _state;
 
       const user = meRes.status === 'fulfilled' ? meRes.value : _state.user;
       const avatarParams = avatarRes.status === 'fulfilled' ? avatarRes.value : (user?.avatar_shape_params || _state.avatarParams);
@@ -172,6 +178,7 @@ export const userStore = {
         error: null,
       }));
     } catch (err: any) {
+      if (_generation !== reqGen) return _state;
       setState((prev) => ({
         ...prev,
         loading: false,
@@ -215,6 +222,7 @@ export const userStore = {
   },
 
   reset(): void {
+    _generation++;
     _state = {
       user: null,
       avatarParams: null,

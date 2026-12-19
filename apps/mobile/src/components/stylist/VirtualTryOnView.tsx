@@ -27,11 +27,13 @@ import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
-import { DynamicAvatarSvg } from '@mobile/components/DynamicAvatarSvg';
+import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
 import { HarmonyBadge } from '@mobile/components/stylist/HarmonyBadge';
+import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
+import { OutfitAestheticNotice } from '@mobile/components/stylist/OutfitAestheticNotice';
 import { api } from '@mobile/lib/api';
 import { useClosetStore, closetStore } from '@mobile/lib/stores/closetStore';
-import { useUserStore } from '@mobile/lib/stores';
+import { useUserStore, outfitStore } from '@mobile/lib/stores';
 import { resolveImageUrl, getItemImageUrl } from '@mobile/lib/imageUtils';
 import { labelForRole } from '@mobile/lib/taxonomy';
 
@@ -232,10 +234,10 @@ export function VirtualTryOnView({
   const [editNameInput, setEditNameInput] = useState('');
 
   const [subTab, setSubTab] = useState<'pieces' | 'metrics'>('pieces');
+  const [show3DModal, setShow3DModal] = useState(false);
 
   const [avatarParams, setAvatarParams] = useState<any>({
-    gender: 'male',
-    skinTone: '#C68642',
+    skinTone: '#E0AC69',
     height: 170,
     chest: 90,
     waist: 72,
@@ -348,9 +350,128 @@ export function VirtualTryOnView({
     });
   }, [activeOutfit, outfitData, closetItems, t]);
 
+  const [localGarments, setLocalGarments] = useState<TryOnItem[] | null>(null);
+  const [evaluatedAesthetics, setEvaluatedAesthetics] = useState<any>(null);
+
+  useEffect(() => {
+    setLocalGarments(null);
+    setEvaluatedAesthetics(outfitData?.aesthetic_evaluation || null);
+  }, [outfitData?.id]);
+
+  const effectiveGarmentList = localGarments || garmentList;
+
+  useEffect(() => {
+    if (!effectiveGarmentList || effectiveGarmentList.length < 2) return;
+    const baseEval = outfitData?.aesthetic_evaluation;
+    const hasExistingReps =
+      baseEval?.suggested_replacements &&
+      Object.values(baseEval.suggested_replacements).some((arr: any) => Array.isArray(arr) && arr.length > 0);
+    if (!localGarments && baseEval && (!Array.isArray(baseEval.issues) || baseEval.issues.length === 0 || hasExistingReps)) {
+      return;
+    }
+    let cancelled = false;
+    const itemsPayload = effectiveGarmentList.map((g: any) => {
+      const cid = g?.closet_item_id || g?.id;
+      const ci = closetItems.find((c: any) => c && (c.id === cid || c._id === cid));
+      return {
+        id: cid ? String(cid) : undefined,
+        closet_item_id: cid ? String(cid) : undefined,
+        role: g?.role || ci?.category,
+        category: ci?.category || g?.category,
+        sub_category: ci?.sub_category || g?.sub_category,
+        title: ci?.title || ci?.name || g?.name,
+        color: ci?.color || g?.color,
+        pattern: ci?.pattern,
+        material: ci?.material,
+        fit: (ci as any)?.fit,
+        dress_code: ci?.dress_code,
+        tags: Array.isArray(ci?.tags) ? ci.tags : undefined,
+      };
+    });
+    api
+      .evaluateOutfit({
+        items: itemsPayload,
+        occasion: outfitData?.occasion || outfitData?.prompt || 'daily',
+        weather: outfitData?.weather || undefined,
+        include_replacements: true,
+      })
+      .then((res: any) => {
+        if (!cancelled && res) setEvaluatedAesthetics(res);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveGarmentList, localGarments, closetItems, outfitData]);
+
+  const handleTryOnReplaceItem = async (targetRole: string, rep: any, issue?: any) => {
+    const repId = String(rep?.closet_item_id || rep?.id || '').trim();
+    if (!repId) return;
+    const fullItem: any = closetItems.find((c: any) => c && (String(c.id) === repId || String(c._id) === repId));
+    const isBaseAdd =
+      targetRole === 'top' &&
+      (rep?.action_type === 'add' || issue?.code === 'missing_base_layer' || issue?.code === 'wool_without_base_layer');
+    const newEntry: TryOnItem = {
+      id: repId,
+      closet_item_id: repId,
+      name: fullItem?.title || fullItem?.name || rep?.name || targetRole,
+      sub_category: fullItem?.sub_category || fullItem?.title || rep?.name,
+      role: targetRole,
+      category: fullItem?.category || targetRole,
+      color: extractColorFromGarment(rep, fullItem),
+      image_url: resolveImageUrl((fullItem && getItemImageUrl(fullItem)) || rep?.image_url),
+    };
+    let nextList: TryOnItem[];
+    if (isBaseAdd) {
+      nextList = effectiveGarmentList
+        .filter((g: TryOnItem) => String(g.closet_item_id || g.id) !== repId)
+        .map((g: TryOnItem) => {
+          const txt = `${g.category || ''} ${g.name || ''}`.toLowerCase();
+          if (String(g.role || '').toLowerCase() === 'top' && /(hoodie|sweatshirt|sweater|cardigan|pullover|fleece|vest|jacket|coat|blazer|קפוצ'ון|סווטשירט|סוודר|קרדיגן|מעיל|בלייזר)/.test(txt)) {
+            return { ...g, role: 'outerwear' };
+          }
+          return g;
+        });
+      nextList.push({ ...newEntry, role: 'top' });
+    } else {
+      const replacesId = rep?.replaces_item_id ? String(rep.replaces_item_id) : '';
+      const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
+      let idx = replacesId ? effectiveGarmentList.findIndex((g: TryOnItem) => String(g.closet_item_id || g.id) === replacesId) : -1;
+      if (idx === -1 && affectedSet.size > 0) {
+        idx = effectiveGarmentList.findIndex((g: TryOnItem) => affectedSet.has(String(g.closet_item_id || g.id)));
+      }
+      if (idx === -1) {
+        idx = effectiveGarmentList.findIndex((g: TryOnItem) => String(g.role || '').toLowerCase() === String(targetRole).toLowerCase());
+      }
+      nextList =
+        idx !== -1 && rep?.action_type !== 'add'
+          ? effectiveGarmentList.map((g: TryOnItem, i: number) => (i === idx ? newEntry : g))
+          : [...effectiveGarmentList.filter((g: TryOnItem) => String(g.closet_item_id || g.id) !== repId), newEntry];
+    }
+    setLocalGarments(nextList);
+    if (outfitData?.id) {
+      try {
+        const updated = await api.updateSavedOutfit(outfitData.id, {
+          garments: nextList.map((g) => ({
+            closet_item_id: g.closet_item_id || g.id,
+            role: g.role,
+            title: g.name,
+            image_url: g.image_url,
+          })),
+        });
+        if (updated) {
+          outfitStore.upsert(updated);
+          if (updated.aesthetic_evaluation) setEvaluatedAesthetics(updated.aesthetic_evaluation);
+        }
+      } catch {
+        // Optimistic preview remains visible
+      }
+    }
+  };
+
   const garmentsMap = useMemo(() => {
     const map: Record<string, TryOnItem> = {};
-    garmentList.forEach((g: TryOnItem) => {
+    effectiveGarmentList.forEach((g: TryOnItem) => {
       const targetId = g.closet_item_id || g.id;
       const closetItem: any = closetItems.find(
         (it: any) => it && (it.id === targetId || it._id === targetId || String(it.id) === String(targetId))
@@ -359,13 +480,47 @@ export function VirtualTryOnView({
       map[slot] = g;
     });
     return map;
-  }, [garmentList, closetItems]);
+  }, [effectiveGarmentList, closetItems]);
 
   const paletteColors = useMemo(() => {
     return garmentList.map((g: TryOnItem) => ({
       name: g.color || 'Neutral',
     }));
   }, [garmentList]);
+
+  const modalOutfitItems = useMemo(() => {
+    const map: Record<string, any> = {};
+    Object.entries(garmentsMap).forEach(([slot, g]) => {
+      const targetId = g.closet_item_id || g.id;
+      const closetItem: any = closetItems.find(
+        (it: any) => it && (it.id === targetId || it._id === targetId || String(it.id) === String(targetId))
+      );
+      const resolvedUrl = resolveImageUrl(g.image_url) || (closetItem && getItemImageUrl(closetItem));
+      map[slot] = {
+        ...(closetItem || {}),
+        ...(g || {}),
+        id: targetId,
+        closet_item_id: targetId,
+        url: resolvedUrl,
+        image_url: resolvedUrl,
+        clean_image_url: resolveImageUrl(closetItem?.clean_image_url) || resolvedUrl,
+        reconstructed_image_url: resolveImageUrl(closetItem?.reconstructed_image_url),
+      };
+    });
+    return map;
+  }, [garmentsMap, closetItems]);
+
+  const effectiveGender = user?.sex || user?.gender || avatarParams?.gender || 'female';
+
+  const visibleModalOutfitItems = useMemo(() => {
+    const filtered: Record<string, any> = {};
+    Object.entries(modalOutfitItems).forEach(([slot, item]) => {
+      if (visibleLayers[slot] !== false) {
+        filtered[slot] = item;
+      }
+    });
+    return filtered;
+  }, [modalOutfitItems, visibleLayers]);
 
   const toggleLayer = (slot: string) => {
     setVisibleLayers((prev) => ({ ...prev, [slot]: !prev[slot] }));
@@ -455,40 +610,66 @@ export function VirtualTryOnView({
       {/* ── Main Fitting Card ──────────────────────────────────────────────── */}
       <View style={[styles.mainCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         
-        {/* Top Actions: Back / Share / Delete */}
-        <View style={styles.topActionsRow}>
+        {/* Top Actions: Back / 3D Try-On / Share / Delete */}
+        <View style={[styles.topActionsRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
           <TouchableOpacity
             style={[styles.actionBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
             onPress={onBack}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back', { defaultValue: 'Back' })}
           >
-            <Lucide.ArrowLeft size={16} color={colors.foreground} />
-            <Text style={[styles.actionBtnText, { color: colors.foreground }]}>
+            {isRtl ? (
+              <Lucide.ArrowRight size={15} color={colors.foreground} />
+            ) : (
+              <Lucide.ArrowLeft size={15} color={colors.foreground} />
+            )}
+            <Text style={[styles.actionBtnText, { color: colors.foreground }]} numberOfLines={1}>
               {t('common.back', { defaultValue: 'Back' })}
             </Text>
           </TouchableOpacity>
 
-          <View style={styles.rightActions}>
+          <View style={[styles.rightActions, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
             <TouchableOpacity
-              style={[styles.actionBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
-              onPress={handleShare}
-              activeOpacity={0.8}
+              style={styles.pill3DBtn}
+              onPress={() => setShow3DModal(true)}
+              activeOpacity={0.85}
+              testID="virtual-tryon-3d-btn"
+              accessibilityRole="button"
+              accessibilityLabel={t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
             >
-              <Lucide.Share2 size={15} color={colors.foreground} />
-              <Text style={[styles.actionBtnText, { color: colors.foreground }]}>
-                {t('common.share', { defaultValue: 'Share' })}
+              <Lucide.Box size={14} color="#38BDF8" />
+              <Text style={styles.pill3DBtnText} numberOfLines={1}>
+                {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.deleteBtn, { backgroundColor: '#ef4444' }]}
+              style={[styles.iconCircleBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+              onPress={handleShare}
+              activeOpacity={0.8}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.share', { defaultValue: 'Share' })}
+            >
+              <Lucide.Share2 size={16} color={colors.foreground} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.iconCircleBtn,
+                {
+                  backgroundColor: isDark ? 'rgba(239,68,68,0.18)' : '#FEE2E2',
+                  borderColor: isDark ? 'rgba(239,68,68,0.4)' : '#FCA5A5',
+                },
+              ]}
               onPress={handleDelete}
               activeOpacity={0.8}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.delete', { defaultValue: 'Delete' })}
             >
-              <Lucide.Trash2 size={15} color="#FFF" />
-              <Text style={styles.deleteBtnText}>
-                {t('common.delete', { defaultValue: 'Delete' })}
-              </Text>
+              <Lucide.Trash2 size={16} color={isDark ? '#F87171' : '#DC2626'} />
             </TouchableOpacity>
           </View>
         </View>
@@ -542,92 +723,19 @@ export function VirtualTryOnView({
             </View>
           )}
 
-          <View style={styles.avatarViewport}>
-            {avatarMode === 'photo' && resolvedBodyPhoto ? (
-              <Image
-                source={{ uri: resolvedBodyPhoto }}
-                style={styles.realBodyPhoto}
-                resizeMode="contain"
-              />
-            ) : (
-              <DynamicAvatarSvg
-                height={avatarParams.height || 170}
-                shoulders={avatarParams.shoulders || 40}
-                chest={avatarParams.chest || 90}
-                waist={avatarParams.waist || 72}
-                hip={avatarParams.hip || 96}
-                armLength={avatarParams.armLength || 60}
-                inseam={avatarParams.inseam || 78}
-                skinColor={avatarParams.skinTone || avatarParams.skinColor || user?.skin_tone || '#C68642'}
-                gender={avatarParams.gender || user?.sex || 'male'}
-                width={220}
-                showGuideLines={false}
-              />
-            )}
-
-            {/* ── Garment Layer Overlays ─────────────────────────────────── */}
-            {garmentsMap.headwear?.image_url && visibleLayers.headwear !== false && (
-              <View style={styles.garmentHeadwear} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.headwear.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {garmentsMap.glasses?.image_url && visibleLayers.glasses !== false && (
-              <View style={styles.garmentGlasses} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.glasses.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {garmentsMap.dress?.image_url && visibleLayers.dress !== false ? (
-              <View style={styles.garmentDress} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.dress.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            ) : (
-              <>
-                {garmentsMap.top?.image_url && visibleLayers.top !== false && (
-                  <View style={styles.garmentTop} pointerEvents="none">
-                    <Image source={{ uri: garmentsMap.top.image_url }} style={styles.garmentImg} resizeMode="contain" />
-                  </View>
-                )}
-
-                {garmentsMap.bottom?.image_url && visibleLayers.bottom !== false && (
-                  <View style={styles.garmentBottom} pointerEvents="none">
-                    <Image source={{ uri: garmentsMap.bottom.image_url }} style={styles.garmentImg} resizeMode="contain" />
-                  </View>
-                )}
-              </>
-            )}
-
-            {garmentsMap.belt?.image_url && visibleLayers.belt !== false && (
-              <View style={styles.garmentBelt} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.belt.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {garmentsMap.outerwear?.image_url && visibleLayers.outerwear !== false && (
-              <View style={styles.garmentOuterwear} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.outerwear.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {garmentsMap.shoes?.image_url && visibleLayers.shoes !== false && (
-              <View style={styles.garmentShoes} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.shoes.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {garmentsMap.accessory?.image_url && visibleLayers.accessory !== false && (
-              <View style={styles.garmentAccessory} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.accessory.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-
-            {garmentsMap.bag?.image_url && visibleLayers.bag !== false && (
-              <View style={styles.garmentBag} pointerEvents="none">
-                <Image source={{ uri: garmentsMap.bag.image_url }} style={styles.garmentImg} resizeMode="contain" />
-              </View>
-            )}
-          </View>
+          <FittedAvatarStage
+            height={450}
+            avatarMode={avatarMode}
+            bodyPhotoUrl={resolvedBodyPhoto}
+            bgColor={isDark ? '#18181b' : '#f4f4f5'}
+            outfitItems={visibleModalOutfitItems}
+            closetItems={closetItems}
+            measurements={user?.body_measurements || user?.measurements || avatarParams}
+            sex={effectiveGender}
+            skinColor={avatarParams?.skinTone || avatarParams?.skinColor || user?.skin_tone || '#E0AC69'}
+            hair={user?.hair || avatarParams?.hair}
+            shapeParams={user?.avatar_shape_params || avatarParams?.shape_params || avatarParams || {}}
+          />
         </View>
 
         {/* ── Outfit Title & Edit Pencil ───────────────────────────────────── */}
@@ -648,7 +756,16 @@ export function VirtualTryOnView({
         </View>
 
         {/* ── Harmonious Palette Banner ────────────────────────────────────── */}
-        <HarmonyBadge colors={paletteColors} />
+        <HarmonyBadge colors={paletteColors} evaluation={evaluatedAesthetics || outfitData?.aesthetic_evaluation} />
+
+        {/* ── Aesthetic & Layering Warning Notice ─────────────────────────── */}
+        <OutfitAestheticNotice
+          evaluation={evaluatedAesthetics || outfitData?.aesthetic_evaluation}
+          compact={true}
+          outfitItems={effectiveGarmentList}
+          closetItems={closetItems}
+          onReplaceItem={handleTryOnReplaceItem}
+        />
 
         {/* ── Occasion & Date Metadata ─────────────────────────────────────── */}
         <View style={styles.metaCol}>
@@ -890,6 +1007,25 @@ export function VirtualTryOnView({
           </View>
         </View>
       </Modal>
+
+      <DressingRoom3DModal
+        visible={show3DModal}
+        onClose={() => setShow3DModal(false)}
+        outfit={{
+          ...(outfitData || {}),
+          name: currentName,
+          garments: effectiveGarmentList,
+        }}
+        outfitItems={modalOutfitItems}
+        closetItems={closetItems}
+        measurements={user?.body_measurements || user?.measurements || avatarParams}
+        sex={effectiveGender}
+        skinColor={avatarParams?.skinTone || avatarParams?.skinColor || user?.skin_tone || '#E0AC69'}
+        hair={user?.hair || avatarParams?.hair}
+        shapeParams={user?.avatar_shape_params || avatarParams?.shape_params || avatarParams || {}}
+        occasion={outfitData?.occasion || 'daily'}
+        weather={outfitData?.weather || undefined}
+      />
     </ScrollView>
   );
 }
@@ -909,16 +1045,18 @@ const styles = StyleSheet.create({
   },
   topActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.xs,
     marginBottom: spacing.xs,
   },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    height: 36,
+    gap: 5,
+    paddingHorizontal: spacing.sm + 4,
     borderRadius: radii.full,
     borderWidth: 1,
   },
@@ -929,20 +1067,30 @@ const styles = StyleSheet.create({
   rightActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    flexShrink: 1,
+    gap: spacing.xs,
   },
-  deleteBtn: {
+  pill3DBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
+    height: 36,
+    gap: 5,
+    paddingHorizontal: spacing.sm + 4,
     borderRadius: radii.full,
+    backgroundColor: '#111315',
   },
-  deleteBtnText: {
-    color: '#FFF',
-    fontFamily: fonts.bodySemiBold,
+  pill3DBtnText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodyBold,
     fontSize: fontSizes.xs,
+  },
+  iconCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   stageBox: {
     alignItems: 'center',
@@ -971,115 +1119,6 @@ const styles = StyleSheet.create({
   avatarModeBtnText: {
     fontSize: 11,
     fontFamily: fonts.bodyMedium,
-  },
-  avatarViewport: {
-    width: 240,
-    height: 450,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    direction: 'ltr',
-  },
-  realBodyPhoto: {
-    width: 220,
-    height: 440,
-    position: 'absolute',
-    top: 5,
-    zIndex: 1,
-  },
-  garmentImg: {
-    width: '100%',
-    height: '100%',
-  },
-  garmentHeadwear: {
-    position: 'absolute',
-    top: 5,
-    left: 80,
-    width: 80,
-    height: 80,
-    zIndex: 30,
-    direction: 'ltr',
-  },
-  garmentGlasses: {
-    position: 'absolute',
-    top: 48,
-    left: 96,
-    width: 48,
-    height: 22,
-    zIndex: 28,
-    direction: 'ltr',
-  },
-  garmentDress: {
-    position: 'absolute',
-    top: 68,
-    left: 20,
-    width: 200,
-    height: 260,
-    zIndex: 20,
-    direction: 'ltr',
-  },
-  garmentTop: {
-    position: 'absolute',
-    top: 66,
-    left: 25,
-    width: 190,
-    height: 160,
-    zIndex: 20,
-    direction: 'ltr',
-  },
-  garmentBottom: {
-    position: 'absolute',
-    top: 170,
-    left: 45,
-    width: 150,
-    height: 180,
-    zIndex: 10,
-    direction: 'ltr',
-  },
-  garmentBelt: {
-    position: 'absolute',
-    top: 168,
-    left: 60,
-    width: 120,
-    height: 24,
-    zIndex: 21,
-    direction: 'ltr',
-  },
-  garmentOuterwear: {
-    position: 'absolute',
-    top: 64,
-    left: 15,
-    width: 210,
-    height: 180,
-    zIndex: 22,
-    direction: 'ltr',
-  },
-  garmentShoes: {
-    position: 'absolute',
-    bottom: 2,
-    left: 35,
-    width: 170,
-    height: 75,
-    zIndex: 15,
-    direction: 'ltr',
-  },
-  garmentAccessory: {
-    position: 'absolute',
-    top: 68,
-    left: 85,
-    width: 70,
-    height: 70,
-    zIndex: 25,
-    direction: 'ltr',
-  },
-  garmentBag: {
-    position: 'absolute',
-    top: 175,
-    left: 145,
-    width: 85,
-    height: 95,
-    zIndex: 25,
-    direction: 'ltr',
   },
   titleRow: {
     flexDirection: 'row',

@@ -6,6 +6,7 @@
  */
 
 import { api } from '@mobile/lib/api';
+import { userStore } from '@mobile/lib/stores/userStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
@@ -118,8 +119,28 @@ export const dailySuggestionsStore = {
     setState((prev) => ({ ...prev, loading: !prev.suggestion, error: null }));
     try {
       let data: any = null;
+      let proposalErr: any = null;
       if ((api as any).getDailyProposal) {
-        data = await (api as any).getDailyProposal().catch(() => null);
+        data = await (api as any).getDailyProposal().catch((e: any) => {
+          proposalErr = e;
+          return null;
+        });
+      }
+      const pStatus = proposalErr?.response?.status ?? proposalErr?.status;
+      const pDetail = proposalErr?.response?.data?.detail;
+      if (
+        pStatus === 402 ||
+        (pDetail && typeof pDetail === 'object' && pDetail.code === 'insufficient_credits')
+      ) {
+        setState((prev) => ({
+          ...prev,
+          loading: false,
+          error:
+            (typeof pDetail === 'string' ? pDetail : pDetail?.message) ||
+            proposalErr?.message ||
+            'Insufficient AI credits',
+        }));
+        return;
       }
       if (!data || !data.items || data.items.length === 0) {
         data = await api.plannerScout({ occasion: 'daily' });
@@ -158,16 +179,46 @@ export const dailySuggestionsStore = {
           lastFetch: Date.now(),
           error: null,
         }));
+        userStore.prewarm({ force: true }).catch(() => {});
       }
       return data;
     } catch (err: any) {
+      const status = err?.response?.status ?? err?.status;
+      const detail = err?.response?.data?.detail;
+      const isInsufficient =
+        status === 402 ||
+        Boolean(err?.isInsufficientCredits) ||
+        (detail && typeof detail === 'object' && detail.code === 'insufficient_credits');
+
       setState((prev) => ({
         ...prev,
         loading: false,
-        error: err?.message || 'Failed to generate new look',
+        error:
+          (typeof detail === 'string' ? detail : detail?.message) ||
+          err?.message ||
+          'Failed to generate new look',
       }));
+      if (isInsufficient) {
+        throw err;
+      }
       return null;
     }
+  },
+
+  async update(proposalId: string, body: any): Promise<DailyOutfitSuggestion | null> {
+    if (!proposalId) return null;
+    if ((api as any).updateDailyProposal) {
+      const updated = await (api as any).updateDailyProposal(proposalId, body);
+      if (updated) {
+        setState((prev) => ({
+          ...prev,
+          suggestion: updated,
+          lastFetch: Date.now(),
+        }));
+      }
+      return updated;
+    }
+    return null;
   },
 
   async act(action: string, proposalId?: string, date?: string): Promise<any> {
@@ -209,6 +260,7 @@ export function useDailySuggestionsStore() {
     prewarm: dailySuggestionsStore.prewarm.bind(dailySuggestionsStore),
     generate: dailySuggestionsStore.generate.bind(dailySuggestionsStore),
     act: dailySuggestionsStore.act.bind(dailySuggestionsStore),
+    update: dailySuggestionsStore.update.bind(dailySuggestionsStore),
     reset: dailySuggestionsStore.reset.bind(dailySuggestionsStore),
   };
 }

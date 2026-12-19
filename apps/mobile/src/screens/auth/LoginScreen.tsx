@@ -37,8 +37,32 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api, tokenStore } from '@mobile/lib/api';
-import { emitAuthChange } from '@mobile/lib/authEvents';
+import {
+  emitAuthChange,
+  hasCheckedInitialAuthUrl,
+  hasSignedOutInSession,
+  isAuthUrlConsumed,
+  markAuthUrlConsumed,
+  markInitialAuthUrlChecked,
+} from '@mobile/lib/authEvents';
+import { resetAllStores } from '@mobile/lib/stores';
 import type { AuthStackParamList } from '@mobile/navigation/types';
+
+const OAUTH_RETURN_URL = 'dressapp://auth/callback';
+
+function decodeJwtEmail(token: string): string {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return 'unknown';
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    const json = atob(b64 + pad);
+    const parsed = JSON.parse(json);
+    return typeof parsed?.email === 'string' ? parsed.email : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
 
 // Ensure the browser session is dismissed when the app regains focus (iOS).
 WebBrowser.maybeCompleteAuthSession();
@@ -59,9 +83,8 @@ export default function LoginScreen() {
 
   // ── Process OAuth token from URL (either openAuthSessionAsync or OS deep link) ──
   const processAuthUrl = async (url: string) => {
-    if (!url) return false;
+    if (!url || isAuthUrlConsumed(url)) return false;
     try {
-      console.log('[LoginScreen] Processing auth URL:', url);
       let token: string | null = null;
       let errCode: string | null = null;
 
@@ -89,13 +112,17 @@ export default function LoginScreen() {
       }
 
       if (errCode) {
+        markAuthUrlConsumed(url);
         Alert.alert(t('common.error', { defaultValue: 'Error' }), errCode);
         return true;
       }
       if (token) {
+        markAuthUrlConsumed(url);
+        console.log('[LoginScreen] Authenticated account:', decodeJwtEmail(token));
         try {
           WebBrowser.dismissBrowser();
         } catch {}
+        resetAllStores();
         await tokenStore.set(token);
         emitAuthChange(true);
         return true;
@@ -120,8 +147,11 @@ export default function LoginScreen() {
       processAuthUrl(url);
     };
 
-    // Check initial cold launch URL
-    Linking.getInitialURL().then(handleUrl);
+    // Only inspect cold-boot initial URL once per launch, and never after explicit sign-out
+    if (!hasSignedOutInSession() && !hasCheckedInitialAuthUrl()) {
+      markInitialAuthUrlChecked();
+      Linking.getInitialURL().then(handleUrl);
+    }
 
     // Listen for incoming URLs while app is open
     const sub = Linking.addEventListener('url', ({ url }) => handleUrl(url));
@@ -134,7 +164,7 @@ export default function LoginScreen() {
     if (busy) return;
     setBusy(true);
     try {
-      const returnUrl = Linking.createURL('auth/callback');
+      const returnUrl = OAUTH_RETURN_URL;
       console.log('[LoginScreen] OAuth returnUrl:', returnUrl);
       const storedRef = await AsyncStorage.getItem('dressapp_ref_id').catch(() => null);
       const data = await api.googleLoginStart({ mobile: true, returnUrl, ref: storedRef || '' });
@@ -146,6 +176,7 @@ export default function LoginScreen() {
       const result = await WebBrowser.openAuthSessionAsync(
         data.authorization_url,
         returnUrl,
+        { preferEphemeralSession: true },
       );
 
       if (result.type === 'success' && result.url) {

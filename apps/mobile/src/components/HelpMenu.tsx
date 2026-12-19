@@ -405,7 +405,11 @@ const SECTIONS: HelpSection[] = [
       },
       {
         key: 'help.market_step2',
-        fallback: 'Virtual Try-On: Shoppers can test how your item looks on their own avatar alongside their existing clothes before buying or swapping.',
+        fallback: 'Style with my Wardrobe (Free): Open any listing and mix and match it with your closet items in the 2D Outfit Canvas preview (uses 0 AI credits).',
+      },
+      {
+        key: 'help.market_step3',
+        fallback: 'Complete The Look (AI): Generate 3 rule-checked outfit ideas from your closet around the listing (uses 3 AI credits on Free — 1 per suggestion, never photo credits; unlimited on Manager & Professional).',
       },
     ],
   },

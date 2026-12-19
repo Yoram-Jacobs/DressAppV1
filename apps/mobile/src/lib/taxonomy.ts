@@ -283,10 +283,156 @@ export const labelForIntent = (code?: string, t?: TFunction): string => {
   return fallback(t, `addItem.intent_${normalized}`, fallback(t, `taxonomy.intent.${normalized}`, map[normalized] || code));
 };
 
+const MOBILE_CANONICAL_COLORS: Record<string, string> = {
+  // English & aliases
+  light_gray: 'light_grey',
+  gray: 'grey',
+  dark_gray: 'charcoal',
+  dark_grey: 'charcoal',
+  charcoal_grey: 'charcoal',
+  charcoal_gray: 'charcoal',
+  navy_blue: 'navy',
+  dark_blue: 'navy',
+  offwhite: 'off_white',
+  champagne: 'champagne_gold',
+  terracotta: 'terracotta_brown',
+  sage: 'sage_green',
+  olive_green: 'olive',
+  sky: 'sky_blue',
+  cobalt_blue: 'cobalt',
+  crimson_red: 'crimson',
+  royal_blue: 'blue',
+  bordeaux: 'burgundy',
+  oxblood: 'burgundy',
+  wine: 'burgundy',
+  maroon: 'burgundy',
+  // Hebrew
+  לבן: 'white',
+  שחור: 'black',
+  אפור: 'grey',
+  אפור_בהיר: 'light_grey',
+  אפור_כהה: 'charcoal',
+  אפור_פחם: 'charcoal',
+  אפור_עכבר: 'charcoal',
+  אפור_חום: 'taupe',
+  בורדו: 'burgundy',
+  חום: 'brown',
+  חום_שוקולד: 'chocolate',
+  חום_ערמוני: 'burgundy',
+  כחול: 'blue',
+  תכלת: 'light_blue',
+  כחול_בהיר: 'light_blue',
+  כחול_שמיים: 'sky_blue',
+  שמיים: 'sky_blue',
+  ציאן: 'cyan',
+  טורקיז: 'turquoise',
+  כחול_ירקרק: 'teal',
+  כחול_כהה: 'navy',
+  כחול_נייבי: 'navy',
+  כחול_קובלט: 'cobalt',
+  'ג׳ינס': 'denim',
+  "ג'ינס": 'denim',
+  גינס: 'denim',
+  אינדיגו: 'indigo',
+  ירוק: 'green',
+  מרווה: 'sage_green',
+  ירוק_מרווה: 'sage_green',
+  ירוק_יער: 'forest_green',
+  ירוק_כהה: 'forest_green',
+  אזמרגד: 'emerald',
+  מנטה: 'mint',
+  ירוק_מנטה: 'mint',
+  ירוק_זית: 'olive',
+  זית: 'olive',
+  ליים: 'lime',
+  צהוב: 'yellow',
+  חרדל: 'mustard',
+  ענבר: 'amber',
+  כתום: 'orange',
+  חלודה: 'rust',
+  אפרסק: 'peach',
+  ורוד: 'pink',
+  ורוד_פוקסיה: 'hot_pink',
+  סומק: 'blush',
+  ורוד_עתיק: 'dusty_rose',
+  סלמון: 'salmon',
+  סגול: 'purple',
+  לילך: 'purple',
+  לבנדר: 'lavender',
+  שזיף: 'purple',
+  אדום: 'red',
+  שני: 'scarlet',
+  ארגמן: 'crimson',
+  בז: 'beige',
+  "בז'": 'beige',
+  'בז׳': 'beige',
+  ניוד: 'beige',
+  שנהב: 'ivory',
+  לבן_שבור: 'off_white',
+  קרם: 'cream',
+  שמנת: 'cream',
+  קאמל: 'camel',
+  שזוף: 'tan',
+  חאקי: 'khaki',
+  חול: 'sand',
+  זהב: 'gold',
+  כסף: 'silver',
+  // Arabic
+  أحمر: 'red',
+  احمر: 'red',
+  أزرق: 'blue',
+  ازرق: 'blue',
+  أسود: 'black',
+  اسود: 'black',
+  أبيض: 'white',
+  ابيض: 'white',
+  رمادي: 'grey',
+  أخضر: 'green',
+  اخضر: 'green',
+  بني: 'brown',
+  بيج: 'beige',
+  كحلي: 'navy',
+  عنابي: 'burgundy',
+  أصفر: 'yellow',
+  برتقالي: 'orange',
+  وردي: 'pink',
+  بنفسجي: 'purple',
+  // European common
+  rouge: 'red',
+  rojo: 'red',
+  rot: 'red',
+  rosso: 'red',
+  vermelho: 'red',
+  бордовый: 'burgundy',
+  бордо: 'burgundy',
+  красный: 'red',
+  синий: 'blue',
+  голубой: 'light_blue',
+  темно_синий: 'navy',
+  белый: 'white',
+  черный: 'black',
+  чёрный: 'black',
+  серый: 'grey',
+  коричневый: 'brown',
+  бежевый: 'beige',
+  зеленый: 'green',
+};
+
+export const canonicalColorKey = (code?: string): string => {
+  if (!code) return '';
+  const s = slug(code).replace(/['’׳"]/g, '');
+  const rawSlug = slug(code);
+  return (
+    MOBILE_CANONICAL_COLORS[rawSlug] ||
+    MOBILE_CANONICAL_COLORS[s] ||
+    rawSlug
+  );
+};
+
 export const labelForColor = (code?: string, t?: TFunction): string => {
   if (!code) return '';
   if (!t) return code;
-  let colorSlug = slug(code);
+  let colorSlug = canonicalColorKey(code);
   if (colorSlug === 'navy_blue' || colorSlug === 'dark_blue') colorSlug = 'navy';
   else if (colorSlug === 'light_blue' || colorSlug === 'sky_blue') colorSlug = 'blue';
   else if (colorSlug === 'off_white') colorSlug = 'cream';
@@ -613,5 +759,30 @@ export const getTaxonomyMismatches = (itemA: any, itemB: any): string[] => {
 
   return mismatches;
 };
+
+/**
+ * Matches Islamic headscarves/hijabs across English, Hebrew, Arabic, Russian, and Hindi.
+ */
+export const isHijabGarment = (item?: any): boolean => {
+  if (!item || typeof item !== 'object') return false;
+  const blob = [
+    item.sub_category,
+    item.subcategory,
+    item.item_type,
+    item.title,
+    item.name,
+    item.caption,
+    ...(Array.isArray(item.tags) ? item.tags : []),
+    ...(Array.isArray(item.cultural_tags) ? item.cultural_tags : []),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return (
+    /\b(hijabs?|sheilas?|shaylas?|khimars?|niqabs?|al-?amiras?|jilbabs?|burqas?|burkas?|chadors?)\b/i.test(blob) ||
+    /חיג['’׳]?אב|חיגאב|חג['’׳]?אב|ניקאב|ג'ילבאב|חגאב|حجاب|شيلة|خمار|طرحة|نقاب|جلباب|хиджаб|हिजाब/.test(blob)
+  );
+};
+
 
 

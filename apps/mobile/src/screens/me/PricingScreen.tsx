@@ -72,7 +72,9 @@ export function PricingScreen() {
         Alert.alert(t('common.error', { defaultValue: 'Error' }), t('pricing.errorRedirect', { defaultValue: 'Could not obtain checkout URL.' }));
       }
     } catch (err: any) {
-      Alert.alert(t('common.error', { defaultValue: 'Error' }), err?.message || t('pricing.subscribeError', { defaultValue: 'Failed to initiate subscription.' }));
+      const detail = err?.response?.data?.detail;
+      const msg = typeof detail === 'string' ? detail : detail?.message || err?.message || t('pricing.subscribeError', { defaultValue: 'Failed to initiate subscription.' });
+      Alert.alert(t('common.error', { defaultValue: 'Error' }), msg);
     } finally {
       setLoadingAction(null);
     }
@@ -92,13 +94,15 @@ export function PricingScreen() {
       } else {
         Alert.alert(
           t('common.error', { defaultValue: 'Error' }),
-          t('pricing.purchasePackError', { defaultValue: 'Could not start PayPal checkout for credit pack.' })
+          t('pricing.purchasePackError', { defaultValue: 'Could not start checkout for credit pack.' })
         );
       }
     } catch (err: any) {
+      const detail = err?.response?.data?.detail;
+      const msg = typeof detail === 'string' ? detail : detail?.message || err?.message || t('pricing.purchasePackError', { defaultValue: 'Failed to purchase credit pack.' });
       Alert.alert(
         t('common.error', { defaultValue: 'Error' }),
-        err?.response?.data?.detail || err?.message || t('pricing.purchasePackError', { defaultValue: 'Failed to purchase credit pack.' })
+        msg
       );
     } finally {
       setLoadingAction(null);

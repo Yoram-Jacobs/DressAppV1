@@ -33,9 +33,16 @@ import { labelForDressCode } from '@mobile/lib/taxonomy';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
 import { api } from '@mobile/lib/api';
 import { useTierLimits } from '@mobile/hooks/useTierLimits';
+import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
+import { OutfitAestheticNotice } from '@mobile/components/stylist/OutfitAestheticNotice';
 
 interface DailySuggestionViewProps {
   onTryOn?: (outfit: any) => void;
+  onEditInPlanner?: (
+    proposal: any,
+    dateStr: string,
+    swapTargets?: Array<{ slotType: string; closetItemId?: string; index: number }>
+  ) => void;
 }
 
 // ─── Slot Resolution Helper (Multilingual + Category Priority) ─────────────
@@ -445,14 +452,14 @@ const getStyleLabel = (styleOpt: string | undefined, customStyle: string | undef
   return labelForDressCode(styleOpt, t);
 };
 
-export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
+export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestionViewProps) {
   const { t, i18n } = useTranslation();
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<any>();
   const isRtl = I18nManager.isRTL;
 
   const { items: closetItems } = useClosetStore({ prewarm: true });
-  const { user } = useUserStore();
+  const { user, avatarParams } = useUserStore();
   const { items: outfits } = useOutfitStore({ prewarm: true });
   const {
     suggestion: dailyProposal,
@@ -462,14 +469,16 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
     prewarm: prewarmDaily,
   } = useDailySuggestionsStore();
 
-  const { canAccessScheduler } = useTierLimits();
+  const { isFree } = useTierLimits();
   const [generatingDaily, setGeneratingDaily] = useState(false);
   const [currentCalendarMonth, setCurrentCalendarMonth] = useState<Date>(new Date());
+  const [isSelectingSwapPieces, setIsSelectingSwapPieces] = useState(false);
+  const [selectedSwapKeys, setSelectedSwapKeys] = useState<string[]>([]);
+  const [show3DModal, setShow3DModal] = useState(false);
 
   useEffect(() => {
-    if (!canAccessScheduler) return;
     prewarmDaily().catch(() => {});
-  }, [canAccessScheduler, prewarmDaily]);
+  }, [prewarmDaily]);
 
   // Format month name header
   const monthHeader = useMemo(() => {
@@ -516,6 +525,208 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
   const isTomorrow = proposalDate > todayStr;
   const targetOutfit = useMemo(() => getOutfitForDate(proposalDate), [getOutfitForDate, proposalDate]);
 
+  useEffect(() => {
+    setIsSelectingSwapPieces(false);
+    setSelectedSwapKeys([]);
+  }, [activeProposal?.id, targetOutfit?.id]);
+
+  const activeDailyGarments = useMemo(
+    () => targetOutfit?.garments || targetOutfit?.items || activeProposal?.items || activeProposal?.garments || [],
+    [targetOutfit, activeProposal]
+  );
+
+  const [evaluatedAesthetics, setEvaluatedAesthetics] = useState<any>(null);
+
+  useEffect(() => {
+    if (!activeDailyGarments || activeDailyGarments.length < 2) {
+      setEvaluatedAesthetics(null);
+      return;
+    }
+    const baseEval = targetOutfit?.aesthetic_evaluation || activeProposal?.aesthetic_evaluation;
+    const hasExistingReps =
+      baseEval?.suggested_replacements &&
+      Object.values(baseEval.suggested_replacements).some((arr: any) => Array.isArray(arr) && arr.length > 0);
+    if (baseEval && (!Array.isArray(baseEval.issues) || baseEval.issues.length === 0 || hasExistingReps)) {
+      setEvaluatedAesthetics(baseEval);
+      return;
+    }
+    let cancelled = false;
+    const itemsPayload = activeDailyGarments.map((g: any) => {
+      const cid = g?.closet_item_id || g?.id;
+      const ci = closetItems.find((c: any) => c && (c.id === cid || c._id === cid));
+      return {
+        id: cid ? String(cid) : undefined,
+        closet_item_id: cid ? String(cid) : undefined,
+        role: g?.role || ci?.category,
+        category: ci?.category || g?.category,
+        sub_category: ci?.sub_category || g?.sub_category,
+        title: ci?.title || ci?.name || g?.title || g?.name,
+        color: ci?.color || g?.color,
+        pattern: ci?.pattern || g?.pattern,
+        material: ci?.material || g?.material,
+        fit: (ci as any)?.fit,
+        dress_code: ci?.dress_code || g?.dress_code,
+        tags: Array.isArray(ci?.tags) ? ci.tags : undefined,
+      };
+    });
+    api
+      .evaluateOutfit({
+        items: itemsPayload,
+        occasion: targetOutfit?.occasion || targetOutfit?.prompt || 'daily',
+        weather: targetOutfit?.weather || undefined,
+        include_replacements: true,
+      })
+      .then((res: any) => {
+        if (!cancelled && res) setEvaluatedAesthetics(res);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDailyGarments, closetItems, targetOutfit, activeProposal]);
+
+  const handleDailyReplaceItem = useCallback(
+    async (targetRole: string, rep: any, issue?: any) => {
+      const repId = String(rep?.closet_item_id || rep?.id || '').trim();
+      if (!repId) return;
+      const fullItem = closetItems.find((c: any) => c && (String(c.id) === repId || String(c._id) === repId));
+      const isBaseAdd =
+        targetRole === 'top' &&
+        (rep?.action_type === 'add' || issue?.code === 'missing_base_layer' || issue?.code === 'wool_without_base_layer');
+      const working = activeDailyGarments.map((g: any) => {
+        const cid = String(g?.closet_item_id || g?.id || '');
+        return { ...g, id: cid || g?.id, closet_item_id: cid || g?.closet_item_id, role: g?.role || 'item' };
+      });
+      const newEntry = {
+        id: repId,
+        closet_item_id: repId,
+        role: targetRole,
+        title: fullItem?.title || fullItem?.name || rep?.name || 'Garment',
+        image_url: (fullItem && getItemImageUrl(fullItem)) || rep?.image_url || '',
+      };
+      let nextGarments: any[];
+      if (isBaseAdd) {
+        nextGarments = working
+          .filter((g: any) => String(g.closet_item_id || g.id || '') !== repId)
+          .map((g: any) => {
+            const gRole = String(g.role || '').toLowerCase();
+            const cDoc = closetItems.find((c: any) => c && String(c.id) === String(g.closet_item_id || g.id)) || g;
+            const txt = `${cDoc?.category || ''} ${cDoc?.sub_category || ''} ${cDoc?.title || ''} ${cDoc?.name || ''}`.toLowerCase();
+            if (gRole === 'top' && /(hoodie|sweatshirt|sweater|cardigan|pullover|fleece|vest|jacket|coat|blazer|קפוצ'ון|סווטשירט|סוודר|קרדיגן|מעיל|בלייזר)/.test(txt)) {
+              return { ...g, role: 'outerwear' };
+            }
+            return g;
+          });
+        nextGarments.push({ ...newEntry, role: 'top' });
+      } else {
+        const replacesId = rep?.replaces_item_id ? String(rep.replaces_item_id) : '';
+        const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
+        let idx = replacesId ? working.findIndex((g: any) => String(g.closet_item_id || g.id || '') === replacesId) : -1;
+        if (idx === -1 && affectedSet.size > 0) {
+          idx = working.findIndex((g: any) => affectedSet.has(String(g.closet_item_id || g.id || '')));
+        }
+        if (idx === -1) {
+          idx = working.findIndex((g: any) => String(g.role || '').toLowerCase() === String(targetRole).toLowerCase());
+        }
+        if (idx !== -1 && rep?.action_type !== 'add') {
+          nextGarments = working.map((g: any, i: number) => (i === idx ? newEntry : g));
+        } else {
+          nextGarments = [...working.filter((g: any) => String(g.closet_item_id || g.id || '') !== repId), newEntry];
+        }
+      }
+      try {
+        if (targetOutfit?.id) {
+          const updated = await api.updateSavedOutfit(targetOutfit.id, {
+            garments: nextGarments.map((g: any) => ({
+              closet_item_id: g.closet_item_id,
+              role: g.role,
+              title: g.title,
+              image_url: g.image_url,
+            })),
+          });
+          if (updated) {
+            outfitStore.upsert(updated);
+            if (updated.aesthetic_evaluation) setEvaluatedAesthetics(updated.aesthetic_evaluation);
+          }
+        } else if (activeProposal?.id && typeof api.updateDailyProposal === 'function') {
+          const updatedProp = await api.updateDailyProposal(activeProposal.id, {
+            items: nextGarments.map((g: any) => ({
+              id: g.closet_item_id,
+              closet_item_id: g.closet_item_id,
+              role: ['outerwear', 'dress', 'top', 'bottom', 'shoes'].includes(g.role) ? g.role : 'accessory',
+            })),
+          });
+          if (updatedProp?.aesthetic_evaluation) setEvaluatedAesthetics(updatedProp.aesthetic_evaluation);
+        }
+      } catch (err: any) {
+        Alert.alert(t('common.error', { defaultValue: 'Error' }), err?.message || t('aesthetics.itemReplaceFailed', { defaultValue: 'Failed to update outfit piece.' }));
+      }
+    },
+    [activeDailyGarments, closetItems, targetOutfit, activeProposal, t]
+  );
+
+  const dailyOutfitItemsMap = useMemo(() => {
+    const map: Record<string, any> = {};
+    activeDailyGarments.forEach((g: any) => {
+      const cid = g?.closet_item_id || g?.id;
+      const cItem = closetItems.find((it: any) => it && (it.id === cid || it._id === cid));
+      const slot = resolveSlot(g.role, g.category, g.name, cItem);
+      const rawUrl =
+        (cItem && getItemImageUrl(cItem)) ||
+        cItem?.reconstructed_image_url ||
+        cItem?.clean_image_url ||
+        g.image_url ||
+        g.clean_image_url ||
+        cItem?.image_url;
+      const resolvedUrl = resolveImageUrl(rawUrl);
+      map[slot] = {
+        ...(cItem || {}),
+        ...(g || {}),
+        id: cid || g?.id,
+        closet_item_id: cid,
+        name: g?.name || g?.title || cItem?.name || cItem?.title || slot,
+        title: g?.title || g?.name || cItem?.title || cItem?.name || slot,
+        url: resolvedUrl,
+        image_url: resolvedUrl,
+        clean_image_url: resolveImageUrl(cItem?.clean_image_url || g?.clean_image_url) || resolvedUrl,
+        reconstructed_image_url: resolveImageUrl(cItem?.reconstructed_image_url || g?.reconstructed_image_url),
+      };
+    });
+    return map;
+  }, [activeDailyGarments, closetItems]);
+
+  const toPlannerSlotType = useCallback((resolvedSlot: string): string => {
+    if (resolvedSlot === 'shoes') return 'footwear';
+    if (resolvedSlot === 'dress' || resolvedSlot === 'top') return 'top';
+    if (resolvedSlot === 'outerwear') return 'outerwear';
+    if (resolvedSlot === 'bottom') return 'bottom';
+    return 'accessories';
+  }, []);
+
+  const handleConfirmSwapSelected = useCallback(() => {
+    const sourceProp = activeProposal || targetOutfit;
+    if (!sourceProp || selectedSwapKeys.length === 0) return;
+    const swapTargets = selectedSwapKeys
+      .map((pieceKey) => {
+        const idx = parseInt(pieceKey.split(':')[0], 10);
+        const g = activeDailyGarments[idx];
+        if (!g) return null;
+        const cid = g?.closet_item_id || g?.id;
+        const cItem = closetItems.find((it: any) => it && (it.id === cid || it._id === cid));
+        const slotType = toPlannerSlotType(resolveSlot(g.role, g.category, g.name, cItem));
+        return {
+          slotType,
+          closetItemId: cid ? String(cid) : undefined,
+          index: idx,
+        };
+      })
+      .filter(Boolean) as Array<{ slotType: string; closetItemId?: string; index: number }>;
+
+    setIsSelectingSwapPieces(false);
+    setSelectedSwapKeys([]);
+    onEditInPlanner?.(sourceProp, proposalDate, swapTargets);
+  }, [activeProposal, targetOutfit, selectedSwapKeys, activeDailyGarments, closetItems, toPlannerSlotType, onEditInPlanner, proposalDate]);
+
   const formattedProposalDate = useMemo(() => {
     try {
       if (proposalDate) {
@@ -541,10 +752,39 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
         );
       }
     } catch (err: any) {
-      Alert.alert(
-        t('common.error', { defaultValue: 'Error' }),
-        t('common.failedToLoad', { defaultValue: 'Failed to refresh look.' })
-      );
+      const status = err?.response?.status ?? err?.status;
+      const detail = err?.response?.data?.detail;
+      const isInsufficient =
+        status === 402 ||
+        Boolean(err?.isInsufficientCredits) ||
+        (detail && typeof detail === 'object' && detail.code === 'insufficient_credits');
+
+      if (isInsufficient) {
+        Alert.alert(
+          t('credits.insufficientTitle', { defaultValue: 'Out of AI Credits' }),
+          isFree
+            ? t('credits.insufficientDailyFree', {
+                defaultValue:
+                  'Each new daily suggestion uses 1 AI credit. Upgrade your plan or wait for your daily credits to replenish.',
+              })
+            : t('credits.insufficientDailyPaid', {
+                defaultValue: 'Insufficient AI credits to generate a new daily suggestion.',
+              }),
+          [
+            { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+            {
+              text: t('common.upgrade', { defaultValue: 'Upgrade' }),
+              onPress: () => navigation.navigate('Pricing'),
+            },
+          ]
+        );
+      } else {
+        Alert.alert(
+          t('common.error', { defaultValue: 'Error' }),
+          (typeof detail === 'string' ? detail : detail?.message) ||
+            t('common.failedToLoad', { defaultValue: 'Failed to refresh look.' })
+        );
+      }
     } finally {
       setGeneratingDaily(false);
     }
@@ -592,32 +832,6 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
       console.warn('Failed to wear daily proposal:', err);
     }
   };
-
-  if (!canAccessScheduler) {
-    return (
-      <View style={styles.lockedContainer}>
-        <View style={[styles.lockedCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={[styles.lockedIconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.12)' }]}>
-            <Lucide.Crown size={32} color="#f59e0b" />
-          </View>
-          <Text style={[styles.lockedTitle, { color: colors.foreground }]}>
-            {t('stylist.dailySuggestion', { defaultValue: 'Daily Suggestions' })}
-          </Text>
-          <Text style={[styles.lockedDesc, { color: colors.mutedFg }]}>
-            {t('stylist.upgradeForDailySuggestionsDesc', { defaultValue: 'Upgrade to Manager or Professional to unlock Daily Suggestions.' })}
-          </Text>
-          <TouchableOpacity
-            style={[styles.lockedUpgradeBtn, { backgroundColor: colors.primary }]}
-            onPress={() => navigation.navigate('Pricing')}
-          >
-            <Text style={[styles.lockedUpgradeBtnText, { color: colors.primaryFg }]}>
-              {t('common.upgrade', { defaultValue: 'Upgrade' })}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  }
 
   // ── Render Monthly Calendar View ──────────────────────────────────────────
   const schedulerEnabled = user?.scheduler_settings?.enabled ?? true;
@@ -742,9 +956,56 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
             </View>
           ) : (
             <>
+              {/* Piece selection action bar */}
+              {isSelectingSwapPieces && activeDailyGarments.length > 0 && (
+                <View
+                  style={[
+                    styles.swapSelectionBar,
+                    { backgroundColor: colors.secondary, borderColor: colors.border, flexDirection: isRtl ? 'row-reverse' : 'row' },
+                  ]}
+                  testID="piece-selection-action-bar"
+                >
+                  <Text style={[styles.swapSelectionHint, { color: colors.accent }]}>
+                    {t('stylist.selectPiecesToSwapHint', { defaultValue: 'Tap one or more pieces to swap:' })}
+                  </Text>
+                  <View style={[styles.swapSelectionActions, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                    <TouchableOpacity
+                      style={[
+                        styles.swapConfirmBtn,
+                        {
+                          backgroundColor: selectedSwapKeys.length > 0 ? colors.primary : colors.muted,
+                          opacity: selectedSwapKeys.length > 0 ? 1 : 0.55,
+                        },
+                      ]}
+                      disabled={selectedSwapKeys.length === 0}
+                      onPress={handleConfirmSwapSelected}
+                      testID="confirm-swap-pieces-btn"
+                    >
+                      <Text style={styles.swapConfirmBtnText}>
+                        {t('stylist.swapSelectedPieces', {
+                          count: selectedSwapKeys.length,
+                          defaultValue: `Swap Selected (${selectedSwapKeys.length})`,
+                        })}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.swapCancelBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
+                      onPress={() => {
+                        setIsSelectingSwapPieces(false);
+                        setSelectedSwapKeys([]);
+                      }}
+                    >
+                      <Text style={[styles.swapCancelBtnText, { color: colors.foreground }]}>
+                        {t('common.cancel', { defaultValue: 'Cancel' })}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
               {/* Garments Thumbnail Strip */}
               {(() => {
-                const itemsToRender = targetOutfit?.garments || targetOutfit?.items || activeProposal?.items || activeProposal?.garments || [];
+                const itemsToRender = activeDailyGarments;
                 if (itemsToRender.length === 0) return null;
                 return (
                   <ScrollView
@@ -763,18 +1024,47 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
                         g.clean_image_url ||
                         cItem?.image_url;
                       const img = resolveImageUrl(rawUrl);
+                      const pieceKey = `${idx}:${cid || g?.role || idx}`;
+                      const isSelectedForSwap = isSelectingSwapPieces && selectedSwapKeys.includes(pieceKey);
 
                       return (
                         <TouchableOpacity
                           key={idx}
-                          style={[styles.garmentThumbCard, { borderColor: colors.border, backgroundColor: colors.background }]}
+                          style={[
+                            styles.garmentThumbCard,
+                            {
+                              borderColor: isSelectedForSwap ? colors.primary : colors.border,
+                              backgroundColor: isSelectedForSwap ? `${colors.primary}12` : colors.background,
+                              borderWidth: isSelectedForSwap ? 1.5 : 1,
+                            },
+                          ]}
                           onPress={() => {
+                            if (isSelectingSwapPieces) {
+                              setSelectedSwapKeys((prev) =>
+                                prev.includes(pieceKey) ? prev.filter((k) => k !== pieceKey) : [...prev, pieceKey]
+                              );
+                              return;
+                            }
                             if (onTryOn) {
                               onTryOn(targetOutfit || activeProposal);
                             }
                           }}
                           activeOpacity={0.8}
                         >
+                          {isSelectingSwapPieces && (
+                            <View
+                              style={[
+                                styles.pieceSelectCircle,
+                                {
+                                  backgroundColor: isSelectedForSwap ? colors.primary : colors.card,
+                                  borderColor: isSelectedForSwap ? colors.primary : colors.mutedFg,
+                                },
+                              ]}
+                              testID={`piece-select-circle-${idx}`}
+                            >
+                              {isSelectedForSwap && <Lucide.Check size={11} color="#FFFFFF" strokeWidth={3} />}
+                            </View>
+                          )}
                           <View style={styles.garmentThumbWrap}>
                             {img ? (
                               <Image source={{ uri: img }} style={styles.garmentImg} contentFit="contain" />
@@ -792,20 +1082,14 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
                 );
               })()}
 
-              {/* Wardrobe Gap / Sparse-Closet Notice */}
-              {(() => {
-                const gapNote =
-                  targetOutfit?.aesthetic_evaluation?.wardrobe_gap_note ||
-                  activeProposal?.aesthetic_evaluation?.wardrobe_gap_note ||
-                  null;
-                if (!gapNote) return null;
-                return (
-                  <View style={styles.gapNoticeBox}>
-                    <Lucide.AlertTriangle size={14} color="#B45309" />
-                    <Text style={styles.gapNoticeText}>{gapNote}</Text>
-                  </View>
-                );
-              })()}
+              {/* Aesthetic Warnings & Wardrobe Gap Notice */}
+              <OutfitAestheticNotice
+                evaluation={evaluatedAesthetics || targetOutfit?.aesthetic_evaluation || activeProposal?.aesthetic_evaluation}
+                compact={true}
+                outfitItems={activeDailyGarments}
+                closetItems={closetItems}
+                onReplaceItem={handleDailyReplaceItem}
+              />
 
               {/* Action Buttons Row */}
               <View style={styles.todayActionsRow}>
@@ -824,6 +1108,49 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
                     {t('stylist.tryOnAvatar', { defaultValue: 'Try On' })}
                   </Text>
                 </TouchableOpacity>
+
+                {/* Branded 3D Try-On Pill */}
+                {activeDailyGarments.length > 0 && (
+                  <TouchableOpacity
+                    style={styles.pill3DBtn}
+                    onPress={() => setShow3DModal(true)}
+                    activeOpacity={0.85}
+                    testID="daily-3d-tryon-btn"
+                  >
+                    <Lucide.Box size={14} color="#38BDF8" />
+                    <Text style={styles.pill3DBtnText}>
+                      {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Edit Pieces (Circle Select -> Planner Swap) */}
+                {onEditInPlanner && activeDailyGarments.length > 0 && (
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      isSelectingSwapPieces
+                        ? { backgroundColor: `${colors.primary}1A`, borderColor: colors.primary }
+                        : { backgroundColor: colors.secondary, borderColor: colors.border },
+                    ]}
+                    onPress={() => {
+                      setSelectedSwapKeys([]);
+                      setIsSelectingSwapPieces((prev) => !prev);
+                    }}
+                    activeOpacity={0.8}
+                    testID="daily-edit-pieces-btn"
+                  >
+                    <Lucide.Pencil size={14} color={isSelectingSwapPieces ? colors.primary : colors.foreground} />
+                    <Text
+                      style={[
+                        styles.actionBtnText,
+                        { color: isSelectingSwapPieces ? colors.primary : colors.foreground },
+                      ]}
+                    >
+                      {t('stylist.editPiecesInPlanner', { defaultValue: 'Edit Pieces' })}
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
                 {/* New Look Button */}
                 <TouchableOpacity
@@ -1021,6 +1348,26 @@ export function DailySuggestionView({ onTryOn }: DailySuggestionViewProps) {
           })}
         </View>
       </View>
+
+      <DressingRoom3DModal
+        visible={show3DModal}
+        onClose={() => setShow3DModal(false)}
+        onFallback2D={() => {
+          setShow3DModal(false);
+          if (onTryOn && (targetOutfit || activeProposal)) {
+            onTryOn(targetOutfit || activeProposal);
+          }
+        }}
+        outfit={targetOutfit || activeProposal || null}
+        outfitItems={dailyOutfitItemsMap}
+        closetItems={closetItems}
+        measurements={user?.body_measurements || user?.measurements || avatarParams}
+        sex={user?.gender || user?.sex || avatarParams?.gender || 'female'}
+        skinColor={user?.skin_tone || avatarParams?.skinTone || avatarParams?.skinColor || '#E0AC69'}
+        hair={user?.hair || avatarParams?.hair}
+        shapeParams={user?.avatar_shape_params || avatarParams?.shape_params || avatarParams || {}}
+        occasion="daily"
+      />
     </ScrollView>
   );
 }
@@ -1312,52 +1659,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  lockedContainer: {
-    padding: spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 350,
-  },
-  lockedCard: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    padding: spacing.xl,
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  lockedIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
-  },
-  lockedTitle: {
-    fontFamily: fonts.displayBold,
-    fontSize: fontSizes.lg,
-    textAlign: 'center',
-  },
-  lockedDesc: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: fontSizes.sm,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  lockedUpgradeBtn: {
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderRadius: radii.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lockedUpgradeBtnText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.sm,
-  },
   gapNoticeBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1376,6 +1677,70 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     color: '#92400E',
     lineHeight: 17,
+  },
+  swapSelectionBar: {
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+  },
+  swapSelectionHint: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11.5,
+  },
+  swapSelectionActions: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  swapConfirmBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+  },
+  swapConfirmBtnText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+  },
+  swapCancelBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  swapCancelBtnText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+  },
+  pieceSelectCircle: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  pill3DBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+    backgroundColor: '#111315',
+  },
+  pill3DBtnText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+    color: '#FFFFFF',
   },
 });
 

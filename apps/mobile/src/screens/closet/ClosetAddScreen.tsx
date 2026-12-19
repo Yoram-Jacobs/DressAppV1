@@ -83,6 +83,7 @@ import {
   labelForPattern,
   labelForGender,
   labelForIntent,
+  isHijabGarment,
 } from '@mobile/lib/taxonomy';
 import type { ClosetStackParamList } from '@mobile/navigation/types';
 
@@ -137,6 +138,7 @@ export interface GarmentCard {
     marketplace_intent?: string;
     caption?: string;
     notes?: string;
+    tradition?: string;
     tags?: string[];
     cultural_tags?: string[];
   };
@@ -472,7 +474,18 @@ export function ClosetAddScreen() {
           }
         }
 
-        // 5. Season derivation (versatile everyday wear defaults to 'all' seasons)
+        const isHijabItem = isHijabGarment({
+          sub_category: subCatName,
+          item_type: subCatName,
+          title: itemName,
+          caption: detectedCaption,
+          tags: Array.isArray(analysis.tags) ? analysis.tags : [],
+        });
+        const isIslamicGarment =
+          isHijabItem ||
+          /\b(abaya|galabiya|thobe)\b|עבאיה|גלבייה|תוב|عباية|جلابية|ثوب/i.test(fullTextBlob);
+
+        // 5. Season derivation (versatile everyday wear & hijabs default to 'all' seasons)
         const rawSeason = Array.isArray(analysis.season) && analysis.season.length > 0
           ? analysis.season
           : (analysis.season ? [analysis.season] : (Array.isArray(item.season) && item.season.length > 0 ? item.season : []));
@@ -480,7 +493,7 @@ export function ClosetAddScreen() {
         
         const isEverydayBasic = /t-shirt|tee|jeans|hoodie|sweatshirt|sneaker|polo|belt|bag|trouser|pants/.test(`${subCatName} ${catName}`.toLowerCase());
         const hasAllSeasonKeywords = /everyday|year-round|all season|all-season|versatile|daily|essential|layering/.test(fullTextBlob);
-        if (normalizedSeason.length === 0 || normalizedSeason.includes('all') || (isEverydayBasic && (hasAllSeasonKeywords || normalizedSeason.length <= 1))) {
+        if (isHijabItem || normalizedSeason.length === 0 || normalizedSeason.includes('all') || (isEverydayBasic && (hasAllSeasonKeywords || normalizedSeason.length <= 1))) {
           normalizedSeason = ['all'];
         }
         const finalSeason = normalizedSeason.length > 0 ? normalizedSeason : ['all'];
@@ -497,7 +510,7 @@ export function ClosetAddScreen() {
         }
 
         // 7. Gender
-        let finalGender = String(analysis.gender || item.gender || '').toLowerCase();
+        let finalGender = isHijabItem ? 'women' : String(analysis.gender || item.gender || '').toLowerCase();
         if (!finalGender || (finalGender !== 'men' && finalGender !== 'women' && finalGender !== 'kids')) {
           if (/women|female|ladies|dress|skirt|blouse|bra|heels/.test(fullTextBlob)) finalGender = 'women';
           else if (/men|male|gentleman/.test(fullTextBlob)) finalGender = 'men';
@@ -539,9 +552,16 @@ export function ClosetAddScreen() {
         }
         const finalTags = Array.from(smartTagsSet).filter(Boolean);
 
+        const langPrefix = (i18n?.language || 'en').split('-')[0].toLowerCase();
+        const isHeLang = langPrefix === 'he' || langPrefix === 'iw';
+        const finalTradition =
+          analysis.tradition ||
+          item.tradition ||
+          (isIslamicGarment ? (isHeLang ? 'איסלאמית' : 'Islamic') : '');
+
         const finalCulturalTags: string[] = Array.isArray(analysis.cultural_tags)
           ? analysis.cultural_tags.filter((t: any) => typeof t === 'string' && t.trim()).map((t: string) => t.trim())
-          : (Array.isArray(item.cultural_tags) ? item.cultural_tags : (analysis.tradition ? [analysis.tradition] : []));
+          : (Array.isArray(item.cultural_tags) ? item.cultural_tags : (finalTradition ? [finalTradition] : []));
 
         const rawReconUrl =
           analysis.reconstructed_image_url ||
@@ -616,6 +636,7 @@ export function ClosetAddScreen() {
             marketplace_intent: analysis.marketplace_intent || item.marketplace_intent || 'own',
             caption: detectedCaption,
             notes: (analysis.notes || detectedCaption).trim(),
+            tradition: finalTradition || undefined,
             tags: finalTags,
             cultural_tags: finalCulturalTags,
           },
@@ -1115,6 +1136,7 @@ export function ClosetAddScreen() {
           marketplace_intent: validIntents.includes(fields.marketplace_intent || '') ? (fields.marketplace_intent as any) : 'own',
           caption: fields.caption?.trim() || fields.notes?.trim() || undefined,
           notes: fields.notes?.trim() || fields.caption?.trim() || undefined,
+          tradition: fields.tradition?.trim() || undefined,
           tags: Array.isArray(fields.tags) && fields.tags.length > 0 ? fields.tags : undefined,
           cultural_tags: Array.isArray(fields.cultural_tags) && fields.cultural_tags.length > 0 ? fields.cultural_tags : undefined,
           image_base64: card.cropBase64 || card.base64 || undefined,

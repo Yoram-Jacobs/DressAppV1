@@ -34,7 +34,6 @@ import { VirtualTryOnView, TryOnItem } from '@mobile/components/stylist/VirtualT
 import { HelpFloater } from '@mobile/components/help';
 import { PageHeroBanner } from '@mobile/components/common';
 import { resolveImageUrl } from '@mobile/lib/imageUtils';
-import { useTierLimits } from '@mobile/hooks/useTierLimits';
 
 type StylistTab = 'chat' | 'daily' | 'planner' | 'tryon';
 
@@ -43,7 +42,6 @@ export function StylistScreen() {
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<StylistStackParamList, 'Stylist'>>();
   const route = useRoute<any>();
-  const { canAccessScheduler } = useTierLimits();
 
   const [activeTab, setActiveTab] = useState<StylistTab>(route.params?.tab || 'chat');
   const [previousTab, setPreviousTab] = useState<StylistTab>('daily');
@@ -52,6 +50,7 @@ export function StylistScreen() {
   );
   const [tryOnOutfitData, setTryOnOutfitData] = useState<any>(route.params?.outfit || null);
   const [tryOnOutfit, setTryOnOutfit] = useState<TryOnItem[]>([]);
+  const [editingProposal, setEditingProposal] = useState<any | null>(null);
 
   React.useEffect(() => {
     if (route.params?.previousScreen || route.params?.fromScreen) {
@@ -145,6 +144,22 @@ export function StylistScreen() {
     setPreviousScreen(null);
     setPreviousTab('planner');
     setActiveTab('tryon');
+  };
+
+  const handleEditProposalInPlanner = (
+    proposal: any,
+    targetDateStr: string,
+    swapTargets?: Array<{ slotType: string; closetItemId?: string; index: number }>
+  ) => {
+    if (!proposal) return;
+    const sourceProp = proposal.proposal_raw || proposal;
+    setEditingProposal({
+      ...sourceProp,
+      date: targetDateStr || sourceProp.date,
+      swapTargets: Array.isArray(swapTargets) && swapTargets.length > 0 ? swapTargets : null,
+      loadToken: Date.now(),
+    });
+    setActiveTab('planner');
   };
 
   const handleBack = () => {
@@ -258,9 +273,6 @@ export function StylistScreen() {
                 >
                   {tab.label}
                 </Text>
-                {tab.id === 'daily' && !canAccessScheduler && (
-                  <Lucide.Crown size={12} color={isSelected ? '#fef08a' : '#f59e0b'} style={{ marginStart: 4 }} />
-                )}
               </TouchableOpacity>
             );
           })}
@@ -274,6 +286,7 @@ export function StylistScreen() {
         )}
         {activeTab === 'daily' && (
           <DailySuggestionView
+            onEditInPlanner={handleEditProposalInPlanner}
             onTryOn={(outfit: any) => {
               const outfitObj = outfit?.garments || outfit?.items ? outfit : { name: 'Daily Look', garments: outfit };
               const garments = outfitObj.garments || outfitObj.items || [];
@@ -300,6 +313,12 @@ export function StylistScreen() {
           <OutfitPlannerView
             onTryOn={handleSelectPlannerForTryOn}
             onSelectSavedOutfit={handleSelectSavedOutfitFromPlanner}
+            editingProposal={editingProposal}
+            onClearEditingProposal={() => setEditingProposal(null)}
+            onDailyUpdateSuccess={() => {
+              setEditingProposal(null);
+              setActiveTab('daily');
+            }}
           />
         )}
         {activeTab === 'tryon' && (

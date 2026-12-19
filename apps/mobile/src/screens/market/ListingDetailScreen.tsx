@@ -21,8 +21,10 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  I18nManager,
 } from 'react-native';
 import { Image } from 'expo-image';
+import * as WebBrowser from 'expo-web-browser';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -35,6 +37,10 @@ import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens'
 import { api } from '@mobile/lib/api';
 import { labelForCondition, labelForCategory } from '@mobile/lib/taxonomy';
 import { SwapPickerModal } from '@mobile/components/SwapPickerModal';
+import { FitCompatibilityModal } from '@mobile/components/market/FitCompatibilityModal';
+import { StyleSandboxModal } from '@mobile/components/market/StyleSandboxModal';
+import { checkListingFit } from '@mobile/lib/fitCompatibility';
+import { useUserStore } from '@mobile/lib/stores';
 import { marketplaceStore } from '@mobile/lib/stores/marketplaceStore';
 import { getItemImageUrl, resolveImageUrl } from '@mobile/lib/imageUtils';
 import type { MarketStackParamList } from '@mobile/navigation/types';
@@ -65,10 +71,12 @@ const formatLocation = (loc: any): string => {
 };
 
 export function ListingDetailScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<ListingDetailNavProp>();
   const route = useRoute<ListingDetailRouteProp>();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const isRTL = I18nManager.isRTL || i18n.dir() === 'rtl';
+  const { user: storeUser } = useUserStore();
 
   const listingId = (route.params as any)?.listingId || (route.params as any)?.id;
 
@@ -87,6 +95,23 @@ export function ListingDetailScreen() {
   const [acting, setActing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [swapModalOpen, setSwapModalOpen] = useState(false);
+  const [fitDialogOpen, setFitDialogOpen] = useState(false);
+  const [sandboxOpen, setSandboxOpen] = useState(false);
+
+  const effectiveUser = currentUser || storeUser;
+
+  const fitCheck = useMemo(
+    () => checkListingFit(listing, effectiveUser, t),
+    [listing, effectiveUser, t]
+  );
+
+  const handleOpenSandbox = () => {
+    if (fitCheck.hasMismatch) {
+      setFitDialogOpen(true);
+    } else {
+      setSandboxOpen(true);
+    }
+  };
 
   const load = useCallback(async () => {
     if (!listingId) return;
@@ -152,15 +177,25 @@ export function ListingDetailScreen() {
         const txId = result?.transaction?.id || result?.transaction_id || result?.id || listing.id;
         navigation.navigate('TransactionLanding', { transactionId: txId });
       } else {
-        // Buy / Rent flow
+        // Buy / Rent flow via Atzmai Sachir hosted checkout
         const order = await (api as any).listingBuyCreate(listing.id);
         const txId = order?.transaction?.id || order?.transaction_id || order?.id || listing.id;
+        const checkoutUrl = order?.payment_url || order?.approve_url;
+        if (checkoutUrl) {
+          await WebBrowser.openBrowserAsync(checkoutUrl);
+          await load();
+        }
         navigation.navigate('TransactionLanding', { transactionId: txId });
       }
     } catch (err: any) {
+      const detail = err?.response?.data?.detail;
+      const errMsg =
+        typeof detail === 'string'
+          ? detail
+          : detail?.message || err?.message || t('market.purchaseFailed', { defaultValue: 'Action failed' });
       Alert.alert(
         t('common.error', { defaultValue: 'Error' }),
-        err?.response?.data?.detail || err?.message || t('market.purchaseFailed', { defaultValue: 'Action failed' })
+        errMsg
       );
     } finally {
       setActing(false);
@@ -239,7 +274,7 @@ export function ListingDetailScreen() {
   }
 
   const fm = listing.financial_metadata || {};
-  const isOwner = currentUser?.id && (listing.seller_id === currentUser.id || listing.user_id === currentUser.id);
+  const isOwner = effectiveUser?.id && (listing.seller_id === effectiveUser.id || listing.user_id === effectiveUser.id);
   const mainImage = getItemImageUrl(listing) || resolveImageUrl(
     (Array.isArray(listing.images) && listing.images[0]) ||
     listing.image_url ||
@@ -441,7 +476,7 @@ export function ListingDetailScreen() {
                   {t('market.processingFee', { defaultValue: 'Payment Processing' })}
                 </Text>
                 <Text style={[s.feeValue, { color: colors.mutedFg }]}>
-                  − {formatPrice(fm.stripe_processing_fee_fixed_cents || 30, fm.currency)} + 2.9%
+                  − {formatPrice(fm.processing_fee_fixed_cents ?? fm.stripe_processing_fee_fixed_cents ?? 30, fm.currency)} + {fm.processing_fee_percent ?? fm.stripe_processing_fee_percent ?? 2.9}%
                 </Text>
               </View>
               <View style={s.feeRow}>
@@ -527,6 +562,181 @@ export function ListingDetailScreen() {
               </Text>
             </View>
           )}
+
+          {/* Fit Compatibility Banner & Style with my Wardrobe CTA */}
+          {effectiveUser && !isOwner ? (
+            <View style={s.sandboxActionsWrap}>
+              {fitCheck.hasMismatch || fitCheck.isCloseFit ? (
+                <View
+                  style={[
+                    s.fitBannerWarn,
+                    {
+                      backgroundColor: isDark ? 'rgba(120, 53, 15, 0.32)' : '#fffbeb',
+                      borderColor: isDark ? 'rgba(217, 119, 6, 0.5)' : '#fcd34d',
+                    },
+                  ]}
+                >
+                  <View style={[s.fitBannerRow, { flexDirection: isRTL ? 'row-reverse' : 'row' }]}>
+                    <Lucide.AlertTriangle
+                      size={16}
+                      color={isDark ? '#fbbf24' : '#d97706'}
+                      style={s.fitBannerIcon}
+                    />
+                    <View style={s.fitBannerBody}>
+                      <View
+                        style={[
+                          s.fitBannerHeaderRow,
+                          { flexDirection: isRTL ? 'row-reverse' : 'row' },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            s.fitBannerTitle,
+                            {
+                              color: isDark ? '#fde68a' : '#78350f',
+                              textAlign: isRTL ? 'right' : 'left',
+                            },
+                          ]}
+                        >
+                          {fitCheck.title}
+                          {fitCheck.isMeasurementMatch
+                            ? ` · ${t('market.fitCheck.basedOnMeasurements', {
+                                defaultValue: 'Based on body measurements',
+                              })}`
+                            : ''}
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => setFitDialogOpen(true)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <Text
+                            style={[
+                              s.fitBannerLink,
+                              { color: isDark ? '#fcd34d' : '#92400e' },
+                            ]}
+                          >
+                            {t('market.fitCheck.viewReasoning', { defaultValue: 'View reasoning' })}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                      <Text
+                        style={[
+                          s.fitBannerDesc,
+                          {
+                            color: isDark ? '#fcd34d' : '#92400e',
+                            textAlign: isRTL ? 'right' : 'left',
+                          },
+                        ]}
+                      >
+                        {fitCheck.reasoning}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ) : !fitCheck.hasMissingData ? (
+                <View
+                  style={[
+                    s.fitBannerOk,
+                    {
+                      backgroundColor: isDark ? 'rgba(6, 78, 59, 0.25)' : '#ecfdf5',
+                      borderColor: isDark ? 'rgba(16, 185, 129, 0.4)' : '#6ee7b7',
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                    },
+                  ]}
+                >
+                  <Lucide.CheckCircle2 size={16} color={isDark ? '#34d399' : '#059669'} />
+                  <Text
+                    style={[
+                      s.fitBannerOkText,
+                      {
+                        color: isDark ? '#a7f3d0' : '#065f46',
+                        textAlign: isRTL ? 'right' : 'left',
+                      },
+                    ]}
+                  >
+                    {fitCheck.isMeasurementMatch
+                      ? t('market.fitCheck.greatFitMatchBanner', {
+                          defaultValue: 'Great Fit Match · Based on body measurements',
+                        })
+                      : fitCheck.title ||
+                        t('market.fitCheck.fitMatchVerified', {
+                          defaultValue: 'Size & gender match your wardrobe profile',
+                        })}
+                  </Text>
+                  {fitCheck.isMeasurementMatch ? (
+                    <TouchableOpacity
+                      onPress={() => setFitDialogOpen(true)}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      <Text
+                        style={[
+                          s.fitBannerLink,
+                          { color: isDark ? '#6ee7b7' : '#047857' },
+                        ]}
+                      >
+                        {t('market.fitCheck.viewReasoning', { defaultValue: 'View reasoning' })}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ) : null}
+              {!fitCheck.isMeasurementMatch &&
+              Array.isArray(fitCheck.missingBuyerFields) &&
+              fitCheck.missingBuyerFields.length > 0 ? (
+                <View
+                  style={[
+                    s.fitBannerOk,
+                    {
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : colors.secondary,
+                      borderColor: colors.border,
+                      flexDirection: isRTL ? 'row-reverse' : 'row',
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      s.fitBannerDesc,
+                      {
+                        color: colors.mutedFg,
+                        flex: 1,
+                        textAlign: isRTL ? 'right' : 'left',
+                      },
+                    ]}
+                  >
+                    {t('market.fitCheck.addMeasurementsPrompt', {
+                      defaultValue:
+                        'Add your body measurements in Profile for accurate cross-brand matching.',
+                    })}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() =>
+                      (navigation as any).navigate('MeTab', { screen: 'Profile' })
+                    }
+                  >
+                    <Text
+                      style={[
+                        s.fitBannerLink,
+                        { color: colors.primary },
+                      ]}
+                    >
+                      {t('market.fitCheck.updateProfile', { defaultValue: 'Update Profile' })}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+
+              <TouchableOpacity
+                style={[s.sandboxBtn, { backgroundColor: colors.primary }]}
+                onPress={handleOpenSandbox}
+                activeOpacity={0.85}
+              >
+                <Lucide.Sparkles size={18} color="#FFF" />
+                <Text style={s.sandboxBtnText}>
+                  {t('market.styleSandboxBtn', { defaultValue: 'Style with my Wardrobe' })}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
         {/* Similar Listings */}
@@ -588,6 +798,24 @@ export function ListingDetailScreen() {
             navigation.navigate('TransactionLanding', { transactionId: tx.id });
           }
         }}
+      />
+
+      {/* Fit & Size Compatibility Modal */}
+      <FitCompatibilityModal
+        open={fitDialogOpen}
+        onClose={() => setFitDialogOpen(false)}
+        onProceed={() => setSandboxOpen(true)}
+        onUpdateProfile={() => (navigation as any).navigate('MeTab', { screen: 'Profile' })}
+        fitCheck={fitCheck}
+        listingTitle={listing.title}
+      />
+
+      {/* Style with my Wardrobe (Style Sandbox) Modal */}
+      <StyleSandboxModal
+        open={sandboxOpen}
+        onClose={() => setSandboxOpen(false)}
+        listingItem={listing}
+        user={effectiveUser}
       />
     </SafeAreaView>
   );
@@ -846,6 +1074,74 @@ const s = StyleSheet.create({
   },
   actionsContainer: {
     marginTop: spacing[1],
+    gap: spacing[3],
+  },
+  sandboxActionsWrap: {
+    gap: spacing[2.5],
+  },
+  fitBannerWarn: {
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    padding: spacing[3],
+  },
+  fitBannerRow: {
+    alignItems: 'flex-start',
+    gap: spacing[2],
+  },
+  fitBannerIcon: {
+    marginTop: 2,
+  },
+  fitBannerBody: {
+    flex: 1,
+    gap: 4,
+  },
+  fitBannerHeaderRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing[2],
+    flexWrap: 'wrap',
+  },
+  fitBannerTitle: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+    flexShrink: 1,
+  },
+  fitBannerLink: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 11,
+    textDecorationLine: 'underline',
+  },
+  fitBannerDesc: {
+    fontFamily: fonts.body,
+    fontSize: 11.5,
+    lineHeight: 17,
+  },
+  fitBannerOk: {
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    paddingHorizontal: spacing[3],
+    paddingVertical: spacing[2.5],
+    alignItems: 'center',
+    gap: spacing[2],
+  },
+  fitBannerOkText: {
+    flex: 1,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs,
+  },
+  sandboxBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 48,
+    borderRadius: radii.xl,
+    gap: 8,
+    ...shadows.sm,
+  },
+  sandboxBtnText: {
+    color: '#FFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.sm,
   },
   mainCtaBtn: {
     flexDirection: 'row',
