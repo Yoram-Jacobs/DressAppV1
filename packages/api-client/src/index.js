@@ -275,4 +275,11 @@ export {
   mapRouteToTopic,
   createWikiLoader,
 } from './helpCatalog.js';
+export {
+  DEFAULT_FRESH_MS,
+  isFallbackStylistReply,
+  classifyStylistError,
+  hydrateStylistHistoryMessages,
+  createStylistSessionStore,
+} from './stylistSession.js';
 

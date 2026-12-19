@@ -43,6 +43,10 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
+import {
+  classifyStylistError,
+  isFallbackStylistReply,
+} from '@dressapp/api-client';
 import { useClosetStore } from '@mobile/lib/stores/closetStore';
 import { userStore } from '@mobile/lib/stores';
 import { DEFAULT_PIPER_VOICES_BY_LANG } from '@mobile/lib/voiceConstants';
@@ -854,17 +858,24 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
       formData.append('include_calendar', 'true');
       if (sessionId) formData.append('session_id', sessionId);
 
+      const tempVoiceMsgId = `msg_${Date.now()}`;
       setMessages((prev) => [
         ...prev,
         {
-          id: `msg_${Date.now()}`,
+          id: tempVoiceMsgId,
           role: 'user',
           content: `🎙️ ${t('stylist.voiceNote', { defaultValue: 'Voice note' })}`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
 
-      const res = await api.stylist(formData);
+      let res: any;
+      try {
+        res = await api.stylist(formData);
+      } catch (voiceErr: any) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempVoiceMsgId));
+        throw voiceErr;
+      }
       if (res?.session) {
         setSessionId(res.session.id);
         setSessions((prev) => [res.session, ...prev.filter((s) => s.id !== res.session.id)]);
@@ -874,11 +885,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
       const outfitRecs = advice?.outfit_recommendations || res?.outfits || [];
       const rawText = advice?.spoken_reply || advice?.reasoning_summary || res?.reply || res?.text || '';
 
-      const isFallbackError =
-        rawText.toLowerCase().includes('trouble putting that recommendation together') ||
-        rawText.toLowerCase().includes('rephrasing') ||
-        rawText.includes('התקשיתי בהרכבת ההמלצה') ||
-        rawText.includes('משكلة في إعداد التوصية');
+      const isFallbackError = isFallbackStylistReply(rawText);
 
       const content = isFallbackError
         ? t('stylist.errorAdvice', {
@@ -900,9 +907,12 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
         },
       ]);
     } catch (err: any) {
+      const classified = classifyStylistError(err);
       Alert.alert(
-        t('common.error', { defaultValue: 'Error' }),
-        err?.response?.data?.detail || err?.message || t('stylist.audioProcessFailed', { defaultValue: 'Could not process audio.' })
+        classified.isQuotaExceeded
+          ? t('pricing.creditsRequiredTitle', { defaultValue: 'Credits Required' })
+          : t('common.error', { defaultValue: 'Error' }),
+        classified.detail || t('stylist.audioProcessFailed', { defaultValue: 'Could not process audio.' })
       );
     } finally {
       setLoading(false);
