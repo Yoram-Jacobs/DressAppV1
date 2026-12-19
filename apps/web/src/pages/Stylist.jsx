@@ -2760,6 +2760,8 @@ export default function Stylist() {
                       <OutfitAestheticNotice
                         evaluation={resolvedDetailEval || targetOutfit.aesthetic_evaluation}
                         defaultExpanded={true}
+                        outfitItems={getOutfitPiecesMap(targetOutfit, closetItems)}
+                        closetItems={closetItems}
                         onReplaceItem={handleReplaceDetailOutfitItem}
                       />
                     )}

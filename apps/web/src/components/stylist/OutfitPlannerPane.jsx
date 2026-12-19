@@ -233,6 +233,8 @@ export default function OutfitPlannerPane({
                     <OutfitAestheticNotice
                       evaluation={plannerEvaluation || plannerOutfit?.aesthetic_evaluation}
                       defaultExpanded={true}
+                      outfitItems={rawGarments}
+                      closetItems={closetItems}
                       onReplaceItem={onReplaceItem}
                     />
                   )}

@@ -306,6 +306,91 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
     [currentLook, resolvedItemsList, items, listingItem],
   );
 
+  const handleReplaceManualPiece = (targetRole, replacementItem) => {
+    if (!replacementItem) return;
+    const repId = String(replacementItem?.closet_item_id || replacementItem?.id || '');
+    const newDoc =
+      (repId && items.find((c) => String(c.id) === repId)) ||
+      replacementItem?.rawItem ||
+      replacementItem;
+    if (!newDoc) return;
+    const roleLow = String(targetRole || newDoc.category || '').toLowerCase();
+    if (roleLow.includes('outer') || roleLow.includes('jacket') || roleLow.includes('coat') || roleLow.includes('blazer')) {
+      setSelectedOuterwear(newDoc);
+    } else if (roleLow.includes('bottom') || roleLow.includes('pant') || roleLow.includes('jean') || roleLow.includes('skirt')) {
+      setSelectedBottom(newDoc);
+    } else if (roleLow.includes('shoe') || roleLow.includes('footwear') || roleLow.includes('boot') || roleLow.includes('sneaker')) {
+      setSelectedShoe(newDoc);
+    } else {
+      setSelectedTop(newDoc);
+    }
+  };
+
+  const handleReplaceResultPiece = (targetRole, replacementItem, issue = null) => {
+    if (!replacementItem || !currentLook) return;
+    const repId = String(replacementItem?.closet_item_id || replacementItem?.id || '');
+    const newDoc =
+      (repId && items.find((c) => String(c.id) === repId)) ||
+      replacementItem?.rawItem ||
+      replacementItem;
+    if (!newDoc) return;
+    const roleLow = String(targetRole || newDoc.category || 'top').toLowerCase();
+    const isAddAction =
+      replacementItem?.action_type === 'add' ||
+      issue?.code === 'missing_base_layer' ||
+      issue?.code === 'wool_without_base_layer';
+    const replacesId = replacementItem?.replaces_item_id ? String(replacementItem.replaces_item_id) : '';
+    const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
+    const listingId = listingItem?.id != null ? String(listingItem.id) : '';
+
+    const buildEntry = (roleVal) => ({
+      closet_item_id: newDoc.id,
+      id: newDoc.id,
+      role: roleVal,
+      category: newDoc.category || roleVal,
+      title: newDoc.title || newDoc.name || 'Garment',
+      name: newDoc.name || newDoc.title || 'Garment',
+      image_url: bestImageUrl(newDoc) || newDoc.image_url || null,
+      is_listing: false,
+    });
+
+    setOutfits((prev) =>
+      prev.map((look, idx) => {
+        if (idx !== activeLookIndex || !look) return look;
+        const lookItems = Array.isArray(look.items) ? [...look.items] : [];
+        let targetIdx = -1;
+        if (!isAddAction) {
+          if (replacesId) {
+            targetIdx = lookItems.findIndex(
+              (p) => !p?.is_listing && String(p?.closet_item_id || p?.id || '') === replacesId && String(p?.closet_item_id || p?.id || '') !== listingId,
+            );
+          }
+          if (targetIdx === -1 && affectedSet.size > 0) {
+            targetIdx = lookItems.findIndex(
+              (p) => !p?.is_listing && affectedSet.has(String(p?.closet_item_id || p?.id || '')) && String(p?.closet_item_id || p?.id || '') !== listingId,
+            );
+          }
+          if (targetIdx === -1) {
+            targetIdx = lookItems.findIndex(
+              (p) => !p?.is_listing && String(p?.role || p?.category || '').toLowerCase() === roleLow && String(p?.closet_item_id || p?.id || '') !== listingId,
+            );
+          }
+        }
+
+        if (targetIdx >= 0) {
+          const prevPiece = lookItems[targetIdx];
+          lookItems[targetIdx] = buildEntry(prevPiece?.role || roleLow);
+        } else {
+          lookItems.push(buildEntry(roleLow));
+        }
+
+        const nextLook = { ...look, items: lookItems };
+        delete nextLook.aesthetic_evaluation;
+        return nextLook;
+      }),
+    );
+  };
+
   // Handle saving the current outfit
   const handleSaveOutfit = async (look) => {
     if (!look) return;
@@ -402,6 +487,9 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                     shapeParams={user?.avatar_shape_params || {}}
                     sex={user?.sex || 'female'}
                     outfitItems={manualPiecesMap}
+                    closetItems={items}
+                    enable3DTryOn={false}
+                    onReplaceItem={handleReplaceManualPiece}
                   />
                   {isFree && (
                     <Badge
@@ -417,7 +505,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                   <button
                     type="button"
                     onClick={() => setTryOn3DSource('sandbox')}
-                    className="absolute top-2.5 end-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
+                    className="absolute top-2.5 end-2.5 z-[70] inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
                     data-testid="sandbox-3d-tryon-btn"
                   >
                     <Box className="h-3.5 w-3.5 text-sky-400" />
@@ -635,6 +723,10 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                       shapeParams={user?.avatar_shape_params || {}}
                       sex={user?.sex || 'female'}
                       outfitItems={currentLookPiecesMap}
+                      closetItems={items}
+                      initialEvaluation={currentLook.aesthetic_evaluation || null}
+                      enable3DTryOn={false}
+                      onReplaceItem={handleReplaceResultPiece}
                     />
                     <Badge className="absolute top-2.5 start-2.5 bg-white/95 text-dark-brand border border-border shadow-sm text-[10px] font-bold">
                       {currentLook.name ||
@@ -646,7 +738,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                     <button
                       type="button"
                       onClick={() => setTryOn3DSource('results')}
-                      className="absolute top-2.5 end-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
+                      className="absolute top-2.5 end-2.5 z-[70] inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
                       data-testid="sandbox-3d-tryon-btn"
                     >
                       <Box className="h-3.5 w-3.5 text-sky-400" />
@@ -683,7 +775,13 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                   {currentLook.aesthetic_evaluation &&
                     !currentLook.aesthetic_evaluation.is_aesthetic_pass &&
                     (currentLook.aesthetic_evaluation.issues || []).length > 0 && (
-                      <OutfitAestheticNotice evaluation={currentLook.aesthetic_evaluation} compact />
+                      <OutfitAestheticNotice
+                        evaluation={currentLook.aesthetic_evaluation}
+                        compact
+                        outfitItems={currentLookPiecesMap}
+                        closetItems={items}
+                        onReplaceItem={handleReplaceResultPiece}
+                      />
                     )}
 
                   {/* Metrics Grid */}
@@ -857,6 +955,10 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
         })}
         outfitItems={
           tryOn3DSource === 'sandbox' ? manualPiecesMap : currentLookPiecesMap
+        }
+        closetItems={items}
+        onReplaceItem={
+          tryOn3DSource === 'sandbox' ? handleReplaceManualPiece : handleReplaceResultPiece
         }
         measurements={user?.body_measurements || user?.measurements}
         sex={user?.gender || user?.sex || 'female'}

@@ -508,10 +508,16 @@ export default function OutfitPiecePreview({
 
       </div>
       {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
-        <div className="absolute bottom-2 start-2 end-2 z-[60] pointer-events-auto">
+        <div
+          className="absolute bottom-2 start-2 end-2 z-[60] max-h-[85%] overflow-y-auto pointer-events-auto"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           <OutfitAestheticNotice
             evaluation={aestheticEval}
             compact={true}
+            outfitItems={evalSlotList}
+            closetItems={evalClosetItems}
             onReplaceItem={onReplaceItem}
           />
         </div>

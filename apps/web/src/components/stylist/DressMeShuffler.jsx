@@ -1691,6 +1691,8 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             <OutfitAestheticNotice
               evaluation={aestheticEval}
               defaultExpanded={true}
+              outfitItems={shufflerPieceList}
+              closetItems={items}
               onReplaceItem={handleReplaceSlotItem}
               className="mt-4"
             />
