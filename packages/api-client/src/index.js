@@ -293,4 +293,15 @@ export {
   isDuplicateMatch,
   findDuplicatesInCloset,
 } from './duplicateDetection.js';
+export {
+  CLOSET_FRESH_MS,
+  CLOSET_MIN_INC_SYNC_MS,
+  isClosetStoreFresh,
+  sortClosetItemsDesc,
+  upsertClosetItem,
+  removeClosetItem,
+  removeClosetItems,
+  mergeIncrementalClosetItems,
+  computeClosetSlotSummary,
+} from './closetStoreCore.js';
 
