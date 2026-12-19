@@ -4165,7 +4165,12 @@
     "missingGarment": "Missing garment",
     "defaultOutfitName": "Outfit",
     "modestyAlertLabel": "Modesty & Dress Code:",
-    "safetyAlertLabel": "Safety & Security:"
+    "safetyAlertLabel": "Safety & Security:",
+    "custom": "Custom",
+    "customDurationPlaceholder": "Enter number of days (1–365)",
+    "customDurationInvalid": "Please enter a trip length between 1 and 365 days.",
+    "customPurposePlaceholder": "e.g. Ski trip, Cruise, Photography tour",
+    "customPurposeRequired": "Please enter a custom trip purpose."
   },
   "scanning": {
     "bounds": "Detecting Garment Bounds...",

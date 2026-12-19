@@ -4163,7 +4163,12 @@
     "missingGarment": "Vêtement manquant",
     "defaultOutfitName": "Tenue",
     "modestyAlertLabel": "Consignes de décence et code vestimentaire :",
-    "safetyAlertLabel": "Sécurité et précautions :"
+    "safetyAlertLabel": "Sécurité et précautions :",
+    "custom": "Personnalisé",
+    "customDurationPlaceholder": "Entrez le nombre de jours (1–365)",
+    "customDurationInvalid": "Veuillez saisir une durée de voyage entre 1 et 365 jours.",
+    "customPurposePlaceholder": "ex. séjour au ski, croisière, voyage photo",
+    "customPurposeRequired": "Veuillez saisir un objectif de voyage personnalisé."
   },
   "scanning": {
     "bounds": "Détection des limites des vêtements...",

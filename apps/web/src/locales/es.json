@@ -4163,7 +4163,12 @@
     "missingGarment": "Prenda faltante",
     "defaultOutfitName": "Conjunto",
     "modestyAlertLabel": "Pautas de modestia y código de vestimenta:",
-    "safetyAlertLabel": "Seguridad y precauciones:"
+    "safetyAlertLabel": "Seguridad y precauciones:",
+    "custom": "Personalizado",
+    "customDurationPlaceholder": "Introduce número de días (1–365)",
+    "customDurationInvalid": "Introduce una duración del viaje entre 1 y 365 días.",
+    "customPurposePlaceholder": "p. ej., viaje de esquí, crucero, tour fotográfico",
+    "customPurposeRequired": "Introduce un propósito de viaje personalizado."
   },
   "scanning": {
     "bounds": "Detección de límites de prendas...",

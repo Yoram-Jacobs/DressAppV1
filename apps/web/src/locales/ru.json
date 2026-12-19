@@ -4172,7 +4172,12 @@
     "missingGarment": "Недостающий предмет одежды",
     "defaultOutfitName": "Наряд",
     "modestyAlertLabel": "Правила скромности и дресс-код:",
-    "safetyAlertLabel": "Безопасность и меры предосторожности:"
+    "safetyAlertLabel": "Безопасность и меры предосторожности:",
+    "custom": "Другое",
+    "customDurationPlaceholder": "Введите количество дней (1–365)",
+    "customDurationInvalid": "Укажите длительность поездки от 1 до 365 дней.",
+    "customPurposePlaceholder": "напр., лыжная поездка, круиз, фототур",
+    "customPurposeRequired": "Укажите свою цель поездки."
   },
   "scanning": {
     "bounds": "Обнаружение границ одежды...",

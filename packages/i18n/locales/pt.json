@@ -4176,7 +4176,12 @@
     "missingGarment": "Peça de roupa em falta",
     "defaultOutfitName": "Look",
     "modestyAlertLabel": "Diretrizes de modéstia e código de vestuário:",
-    "safetyAlertLabel": "Segurança e precauções:"
+    "safetyAlertLabel": "Segurança e precauções:",
+    "custom": "Personalizado",
+    "customDurationPlaceholder": "Digite o número de dias (1–365)",
+    "customDurationInvalid": "Digite uma duração de viagem entre 1 e 365 dias.",
+    "customPurposePlaceholder": "ex.: viagem de esqui, cruzeiro, tour fotográfico",
+    "customPurposeRequired": "Digite um objetivo de viagem personalizado."
   },
   "scanning": {
     "bounds": "Detectando Limites de Vestuário...",

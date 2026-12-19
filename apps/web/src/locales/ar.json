@@ -4167,7 +4167,12 @@
     "missingGarment": "قطعة ملابس مفقودة",
     "defaultOutfitName": "طقم ملابس",
     "modestyAlertLabel": "إرشادات الحشمة وقواعد اللباس:",
-    "safetyAlertLabel": "تنبيهات السلامة والأمان:"
+    "safetyAlertLabel": "تنبيهات السلامة والأمان:",
+    "custom": "مخصص",
+    "customDurationPlaceholder": "أدخل عدد الأيام (1–365)",
+    "customDurationInvalid": "يرجى إدخال مدة رحلة بين 1 و365 يوماً.",
+    "customPurposePlaceholder": "مثل: رحلة تزلج، رحلة بحرية، جولة تصوير",
+    "customPurposeRequired": "يرجى إدخال غرض مخصص للرحلة."
   },
   "scanning": {
     "bounds": "جارٍ تحديد حدود قطعة الملابس...",

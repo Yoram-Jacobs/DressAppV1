@@ -4170,7 +4170,12 @@
     "missingGarment": "लापता परिधान",
     "defaultOutfitName": "पहनावा",
     "modestyAlertLabel": "विनम्रता और ड्रेस कोड दिशानिर्देश:",
-    "safetyAlertLabel": "सुरक्षा और सावधानियां:"
+    "safetyAlertLabel": "सुरक्षा और सावधानियां:",
+    "custom": "कस्टम",
+    "customDurationPlaceholder": "दिनों की संख्या दर्ज करें (1–365)",
+    "customDurationInvalid": "कृपया 1 से 365 दिनों के बीच की यात्रा अवधि दर्ज करें।",
+    "customPurposePlaceholder": "जैसे स्की ट्रिप, क्रूज़, फ़ोटोग्राफ़ी टूर",
+    "customPurposeRequired": "कृपया यात्रा का कस्टम उद्देश्य दर्ज करें।"
   },
   "scanning": {
     "bounds": "परिधान सीमा का पता लगाया जा रहा है...",

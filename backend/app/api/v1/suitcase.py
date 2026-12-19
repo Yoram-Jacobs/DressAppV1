@@ -9,7 +9,7 @@ import re
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.db.database import get_db
@@ -754,9 +754,9 @@ async def suitcase_chat(
     chat_axioms = retrieve_fashion_axioms(
         user_profile=user,
         user_text=chat_corpus,
-        top_k=3,
+        top_k=5,
     )
-    chat_axioms_text = format_rules_for_prompt(chat_axioms, max_chars_per_rule=180)
+    chat_axioms_text = format_rules_for_prompt(chat_axioms, max_chars_per_rule=260)
     safety_chat_snippet = get_safety_knowledge(query_text=chat_corpus, max_chars=1400)
     rag_parts = [p for p in (chat_axioms_text, safety_chat_snippet) if p]
     rag_section = f"\nDestination Dress Code & Cultural Axioms (RAG):\n" + "\n\n".join(rag_parts) + "\n\n" if rag_parts else ""
@@ -1074,9 +1074,9 @@ async def pack_suitcase(
         occasion=body.purpose or first_evt,
         user_text=trip_corpus,
         closet_summary=clean_closet,
-        top_k=4,
+        top_k=6,
     )
-    rag_axioms_text = format_rules_for_prompt(suitcase_axioms, max_chars_per_rule=200)
+    rag_axioms_text = format_rules_for_prompt(suitcase_axioms, max_chars_per_rule=280)
 
     # 6. Select compact, balanced closet pool with short alias IDs ('1', '2', ...)
     from app.services.user_preferences import render_user_preferences
@@ -1184,7 +1184,7 @@ async def pack_suitcase(
                 continue
             role = _normalize_suitcase_item_role(item.get("role"))
             item["role"] = role
-            match = find_closet_match(item, closet_items, alias_map=alias_map)
+            match = find_closet_match(item, clean_closet, alias_map=alias_map)
 
             if match:
                 item["closet_item_id"] = match["id"]
@@ -1276,11 +1276,99 @@ async def pack_suitcase(
                         new_items.append(orig_it)
                 outfit["items"] = new_items
 
+    # 7b-2. Post-generation deterministic RAG aesthetic validation & auto-repair
+    # (same outfit_aesthetics engine used by Stylist and Marketplace Style Sandbox).
+    repaired_out_ids: set[str] = set()
+    if outfits and clean_closet:
+        try:
+            from app.services.outfit_aesthetics import repair_outfit_aesthetics
+            from app.services.stylist_scheduler_brain import norm_category
+
+            clean_closet_by_id = {
+                str(c["id"]): c for c in clean_closet if c.get("id")
+            }
+
+            def _to_suitcase_item(c_item: dict[str, Any], fallback_role: str = "top") -> dict[str, Any]:
+                cat_norm = norm_category(c_item.get("category"))
+                role = _normalize_suitcase_item_role(cat_norm or fallback_role)
+                return {
+                    "role": role,
+                    "description": c_item.get("title") or c_item.get("name") or role,
+                    "closet_item_id": c_item["id"],
+                    "status": "closet",
+                    "thumbnail_data_url": c_item.get("thumbnail_data_url"),
+                    "reconstructed_image_url": c_item.get("reconstructed_image_url"),
+                    "clean_image_url": c_item.get("clean_image_url"),
+                    "segmented_image_url": c_item.get("segmented_image_url"),
+                    "original_image_url": c_item.get("original_image_url"),
+                }
+
+            for outfit in outfits:
+                closet_objs: list[dict[str, Any]] = []
+                seen_ids: set[str] = set()
+                non_closet_items: list[dict[str, Any]] = []
+                for it in outfit.get("items") or []:
+                    if not isinstance(it, dict):
+                        continue
+                    cid = it.get("closet_item_id")
+                    if cid and str(cid) in clean_closet_by_id:
+                        scid = str(cid)
+                        if scid not in seen_ids:
+                            seen_ids.add(scid)
+                            closet_objs.append(clean_closet_by_id[scid])
+                    else:
+                        non_closet_items.append(it)
+
+                if closet_objs:
+                    before_ids = {str(c["id"]) for c in closet_objs if c.get("id")}
+                    repaired_objs, eval_res = repair_outfit_aesthetics(
+                        closet_objs,
+                        clean_closet,
+                        user_profile=user,
+                        weather=weather_ctx if isinstance(weather_ctx, dict) else None,
+                        location=eff_destinations,
+                        occasion=str(outfit.get("occasion") or eff_purpose or "daily"),
+                        calendar_events=events,
+                    )
+                    after_ids = {str(c["id"]) for c in repaired_objs if c.get("id")}
+                    repaired_out_ids.update(before_ids - after_ids)
+                    outfit["items"] = [_to_suitcase_item(c) for c in repaired_objs] + non_closet_items
+                    outfit["aesthetic_evaluation"] = eval_res
+
+            # Rebuild packing_list from final repaired outfits (preserving missing entries)
+            missing_entries = [p for p in packing_list if p.get("is_missing")]
+            rebuilt_packing: list[dict[str, Any]] = []
+            packed_closet_ids = set()
+            for outfit in outfits:
+                for it in outfit.get("items") or []:
+                    cid = it.get("closet_item_id")
+                    if cid and str(cid) in clean_closet_by_id and str(cid) not in packed_closet_ids:
+                        c_item = clean_closet_by_id[str(cid)]
+                        packed_closet_ids.add(str(cid))
+                        rebuilt_packing.append({
+                            "id": c_item["id"],
+                            "title": c_item.get("title") or "Closet item",
+                            "category": c_item.get("category"),
+                            "checked": False,
+                            "is_missing": False,
+                            "recommendation_source": None,
+                            "recommendation_url": None,
+                            "thumbnail_data_url": c_item.get("thumbnail_data_url"),
+                            "reconstructed_image_url": c_item.get("reconstructed_image_url"),
+                            "clean_image_url": c_item.get("clean_image_url"),
+                            "segmented_image_url": c_item.get("segmented_image_url"),
+                            "original_image_url": c_item.get("original_image_url"),
+                        })
+            packing_list = rebuilt_packing + missing_entries
+            repaired_out_ids -= packed_closet_ids
+        except Exception as repair_exc:  # noqa: BLE001
+            logger.warning("Suitcase RAG aesthetic repair skipped: %s", repair_exc)
+
     # Ensure packing list contains essential closet pieces if still sparse
     if clean_closet and len(packing_list) < 4:
         for c_item in clean_closet[:8]:
             c_id = c_item.get("id")
-            if c_id and c_id not in packed_closet_ids:
+            if c_id and c_id not in packed_closet_ids and str(c_id) not in repaired_out_ids:
                 packed_closet_ids.add(c_id)
                 packing_list.append({
                     "id": c_id,

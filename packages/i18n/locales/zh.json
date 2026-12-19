@@ -4176,7 +4176,12 @@
     "missingGarment": "缺少衣物",
     "defaultOutfitName": "穿搭",
     "modestyAlertLabel": "着装体面与礼仪规范：",
-    "safetyAlertLabel": "安全与防范提示："
+    "safetyAlertLabel": "安全与防范提示：",
+    "custom": "自定义",
+    "customDurationPlaceholder": "输入天数（1–365）",
+    "customDurationInvalid": "请输入 1 到 365 天之间的行程天数。",
+    "customPurposePlaceholder": "例如：滑雪旅行、邮轮、摄影之旅",
+    "customPurposeRequired": "请输入自定义旅行目的。"
   },
   "scanning": {
     "bounds": "检测服装边界...",

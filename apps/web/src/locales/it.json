@@ -4170,7 +4170,12 @@
     "missingGarment": "Capo mancante",
     "defaultOutfitName": "Completo",
     "modestyAlertLabel": "Linee guida di modestia e codice di abbigliamento:",
-    "safetyAlertLabel": "Sicurezza e precauzioni:"
+    "safetyAlertLabel": "Sicurezza e precauzioni:",
+    "custom": "Personalizzato",
+    "customDurationPlaceholder": "Inserisci il numero di giorni (1–365)",
+    "customDurationInvalid": "Inserisci una durata del viaggio compresa tra 1 e 365 giorni.",
+    "customPurposePlaceholder": "es. settimana bianca, crociera, tour fotografico",
+    "customPurposeRequired": "Inserisci uno scopo di viaggio personalizzato."
   },
   "scanning": {
     "bounds": "Rilevamento dei limiti degli indumenti...",

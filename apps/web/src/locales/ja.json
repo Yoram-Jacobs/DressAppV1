@@ -4170,7 +4170,12 @@
     "missingGarment": "不足している衣服",
     "defaultOutfitName": "コーディネート",
     "modestyAlertLabel": "露出制限・服装規定：",
-    "safetyAlertLabel": "安全・防犯上の注意事項："
+    "safetyAlertLabel": "安全・防犯上の注意事項：",
+    "custom": "カスタム",
+    "customDurationPlaceholder": "日数を入力（1〜365）",
+    "customDurationInvalid": "1〜365日の範囲で旅行日数を入力してください。",
+    "customPurposePlaceholder": "例：スキー旅行、クルーズ、撮影ツアー",
+    "customPurposeRequired": "カスタムの旅行目的を入力してください。"
   },
   "scanning": {
     "bounds": "衣服の境界を検出しています...",

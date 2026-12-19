@@ -4170,7 +4170,12 @@
     "missingGarment": "Ontbrekend kledingstuk",
     "defaultOutfitName": "Outfit",
     "modestyAlertLabel": "Bescheidenheid & kledingvoorschriften:",
-    "safetyAlertLabel": "Veiligheid en voorzorgsmaatregelen:"
+    "safetyAlertLabel": "Veiligheid en voorzorgsmaatregelen:",
+    "custom": "Aangepast",
+    "customDurationPlaceholder": "Voer aantal dagen in (1–365)",
+    "customDurationInvalid": "Voer een reisduur tussen 1 en 365 dagen in.",
+    "customPurposePlaceholder": "bijv. skivakantie, cruise, fotoreis",
+    "customPurposeRequired": "Voer een aangepast reisdoel in."
   },
   "scanning": {
     "bounds": "Kledinggrenzen detecteren...",

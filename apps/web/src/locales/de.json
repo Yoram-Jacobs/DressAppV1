@@ -4163,7 +4163,12 @@
     "missingGarment": "Fehlendes Kleidungsstück",
     "defaultOutfitName": "Outfit",
     "modestyAlertLabel": "Bescheidenheit & Kleiderordnung:",
-    "safetyAlertLabel": "Sicherheit & Vorsichtsmaßnahmen:"
+    "safetyAlertLabel": "Sicherheit & Vorsichtsmaßnahmen:",
+    "custom": "Benutzerdefiniert",
+    "customDurationPlaceholder": "Anzahl Tage eingeben (1–365)",
+    "customDurationInvalid": "Bitte gib eine Reisedauer zwischen 1 und 365 Tagen ein.",
+    "customPurposePlaceholder": "z. B. Skiurlaub, Kreuzfahrt, Fotoreise",
+    "customPurposeRequired": "Bitte gib einen eigenen Reisezweck ein."
   },
   "scanning": {
     "bounds": "Kleidungsgrenzen erkennen...",
