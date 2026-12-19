@@ -33,6 +33,16 @@ Published listings appear in the public Marketplace feed with virtual try-on sup
 - Physical shipping, carrier tracking, and in-person handoffs are arranged directly between the buyer and seller.
 - Selling and renting require an active **Manager** or **Professional** subscription.
 
+## Measurement-Based Size Matching
+
+Clothing sizes vary widely between brands and regions (for example, a Chinese **M** is often closer to a European **S** or US **XS**). DressApp automatically matches Marketplace items to you using **body measurements** instead of relying on tags alone:
+
+- **How It Works**: When both the seller and buyer have saved body measurements in **Profile** (`height`, `weight`, `chest`, `waist`, `hip`, or `foot_length` for shoes), DressApp converts both sets to metric (`cm` / `kg`) and calculates a privacy-safe fit verdict (**Great Fit Match**, **Close Fit**, or **Size Mismatch**).
+- **Seller Privacy**: Exact seller measurements are **never** shown to buyers or returned by public APIs. Buyers only see relative fit statuses and directional hints (such as *"Similar fit"* or *"Slightly smaller"*).
+- **Fits Me Filter & Grid Badges**: Toggle **Fits Me** in the Marketplace browse filters to show only items matching your body measurements (or size labels when measurement matching isn't available). Listing cards also display compact **Fits You**, **Close Fit**, or **Size Mismatch** badges.
+- **Listing Opt-Out**: When creating a listing, sellers can uncheck **"This item fits my body measurements"** if they are selling a gift, someone else's garment, or an item that never fit them. Brand/retail listings and mismatched-gender listings also automatically fall back to standard label comparison.
+- **Fallback**: If either user is missing measurements, DressApp falls back smoothly to standard regional size-label matching and prompts you to update your Profile measurements.
+
 ## Style with my Wardrobe (Style Sandbox)
 
 Open any Marketplace listing and tap **Style with my Wardrobe** to test compatibility before you buy or swap:

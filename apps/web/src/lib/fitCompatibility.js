@@ -243,6 +243,208 @@ export function compareSizes(listingSizeRaw, userSizeRaw, category = '') {
  * @param {function} t - i18next translation function
  * @returns {object} Fit compatibility assessment with localized reasoning
  */
+const DIMENSION_LABELS = {
+  height: ['market.fitCheck.dimHeight', 'Height'],
+  weight: ['market.fitCheck.dimWeight', 'Weight'],
+  chest: ['market.fitCheck.dimChest', 'Chest'],
+  waist: ['market.fitCheck.dimWaist', 'Waist'],
+  hip: ['market.fitCheck.dimHip', 'Hip'],
+  foot_length: ['market.fitCheck.dimFootLength', 'Foot Length'],
+};
+
+const DELTA_BAND_LABELS = {
+  within_tolerance: ['market.fitCheck.deltaMatch', 'Similar fit'],
+  slightly_smaller: ['market.fitCheck.deltaSlightlySmaller', 'Slightly smaller'],
+  slightly_larger: ['market.fitCheck.deltaSlightlyLarger', 'Slightly larger'],
+  much_smaller: ['market.fitCheck.deltaMuchSmaller', 'Much smaller'],
+  much_larger: ['market.fitCheck.deltaMuchLarger', 'Much larger'],
+};
+
+export function getCardFitBadge(listing, t = (k, opts) => opts?.defaultValue || k) {
+  const fm = listing?.fit_match;
+  if (!fm) return null;
+  if (fm.method === 'accessory_exempt') {
+    return null;
+  }
+  if (fm.status === 'match') {
+    return {
+      tone: 'match',
+      method: fm.method,
+      label: t('market.fitCheck.badgeFitsYou', { defaultValue: 'Fits You' }),
+    };
+  }
+  if (fm.status === 'close') {
+    return {
+      tone: 'close',
+      method: fm.method,
+      label: t('market.fitCheck.badgeCloseFit', { defaultValue: 'Close Fit' }),
+    };
+  }
+  if (fm.status === 'mismatch') {
+    return {
+      tone: 'mismatch',
+      method: fm.method,
+      label: t('market.fitCheck.badgeMismatch', { defaultValue: 'Size Mismatch' }),
+    };
+  }
+  return null;
+}
+
+function buildMeasurementFitResult(listing, user, fm, t) {
+  const listingGender = inferListingGender(listing);
+  const userSex = user?.sex ? (user.sex.toLowerCase() === 'female' ? 'women' : 'men') : null;
+  const rawCat = listing.category || 'Garment';
+  const categoryLabel = t(`taxonomy.categories.${rawCat.toLowerCase()}`, { defaultValue: rawCat });
+  const listingSize = listing.size || '';
+  const userSize = deriveSizeFromPreferences(user, listing);
+
+  const listingGenderText = listingGender
+    ? t(`market.fitCheck.gender${listingGender.charAt(0).toUpperCase() + listingGender.slice(1)}`, {
+        defaultValue: listingGender,
+      })
+    : t('market.fitCheck.genderNotSpecified', { defaultValue: 'Not specified' });
+
+  const userGenderText = userSex
+    ? t(`market.fitCheck.gender${userSex.charAt(0).toUpperCase() + userSex.slice(1)}`, {
+        defaultValue: userSex,
+      })
+    : t('market.fitCheck.genderNotSpecified', { defaultValue: 'Not specified' });
+
+  const dimensions = Array.isArray(fm.dimensions)
+    ? fm.dimensions.map((d) => {
+        const [labelKey, labelDef] = DIMENSION_LABELS[d.key] || [d.key, d.key];
+        const [bandKey, bandDef] = DELTA_BAND_LABELS[d.delta_band] || [d.delta_band, d.delta_band];
+        return {
+          ...d,
+          label: t(labelKey, { defaultValue: labelDef }),
+          deltaLabel: t(bandKey, { defaultValue: bandDef }),
+        };
+      })
+    : [];
+
+  const status = fm.status || 'match';
+  const hasGenderMismatch = fm.gender_match === false;
+  const hasMismatch = status === 'mismatch';
+  const isCloseFit = status === 'close';
+  const hasSizeMismatch = hasMismatch && !hasGenderMismatch;
+  const reasoningPoints = [];
+
+  if (hasGenderMismatch) {
+    const gKey =
+      fm.gender_reason === 'men_on_women'
+        ? 'reasoningMenOnWomen'
+        : fm.gender_reason === 'women_on_men'
+        ? 'reasoningWomenOnMen'
+        : 'reasoningKids';
+    reasoningPoints.push({
+      type: 'gender',
+      title: t('market.fitCheck.genderMismatch', { defaultValue: 'Gender Mismatch' }),
+      text: t(`market.fitCheck.${gKey}`, {
+        defaultValue:
+          gKey === 'reasoningMenOnWomen'
+            ? "This garment is tailored for Men's proportions, while your profile is Female. Proportions may differ."
+            : gKey === 'reasoningWomenOnMen'
+            ? "This garment is tailored for Women's proportions, while your profile is Male. Proportions may differ."
+            : 'This item is sized for children/kids and will not fit adult dimensions.',
+      }),
+    });
+  }
+
+  let title = t('market.fitCheck.measurementMatchTitle', {
+    defaultValue: 'Great Fit Match',
+  });
+  let summary = t('market.fitCheck.measurementMatchSummary', {
+    defaultValue:
+      "Based on seller and buyer body measurements (more accurate than regional CN/EU/US size tags).",
+  });
+
+  if (hasGenderMismatch) {
+    title = t('market.fitCheck.genderMismatch', { defaultValue: 'Gender Mismatch' });
+    summary = reasoningPoints[0]?.text || summary;
+  } else if (hasMismatch) {
+    title = t('market.fitCheck.measurementMismatchTitle', {
+      defaultValue: 'Size Mismatch',
+    });
+    summary =
+      fm.direction === 'likely_too_small'
+        ? t('market.fitCheck.measurementTooSmall', {
+            defaultValue: "The seller's measurements are noticeably smaller than yours — this item will likely fit too tight.",
+          })
+        : fm.direction === 'likely_too_large'
+        ? t('market.fitCheck.measurementTooLarge', {
+            defaultValue: "The seller's measurements are noticeably larger than yours — this item will likely fit loose or oversized.",
+          })
+        : t('market.fitCheck.measurementMixed', {
+            defaultValue: "Your body measurements differ from the seller's across key dimensions.",
+          });
+  } else if (isCloseFit) {
+    title = t('market.fitCheck.measurementCloseTitle', {
+      defaultValue: 'Close Fit',
+    });
+    summary =
+      fm.direction === 'likely_too_small'
+        ? t('market.fitCheck.measurementCloseSnug', {
+            defaultValue: "Close to your body measurements — may fit slightly snug.",
+          })
+        : fm.direction === 'likely_too_large'
+        ? t('market.fitCheck.measurementCloseRelaxed', {
+            defaultValue: "Close to your body measurements — may fit slightly relaxed.",
+          })
+        : t('market.fitCheck.measurementCloseGeneral', {
+            defaultValue: "Close to your body measurements — check the breakdown below.",
+          });
+  }
+
+  reasoningPoints.push({
+    type: status === 'match' ? 'info' : 'size',
+    title,
+    text: summary,
+  });
+
+  const missingBuyerFields = Array.isArray(fm.missing_buyer_fields)
+    ? fm.missing_buyer_fields
+    : [];
+
+  return {
+    isCompatible: !hasMismatch,
+    hasMismatch,
+    hasGenderMismatch,
+    hasSizeMismatch,
+    hasMissingData: false,
+    isMeasurementMatch: true,
+    isCloseFit,
+    fitMethod: fm.method,
+    fitStatus: status,
+    fitScore: typeof fm.score === 'number' ? fm.score : null,
+    fitDirection: fm.direction || null,
+    dimensions,
+    fallbackReason: null,
+    missingBuyerFields,
+    listingGender,
+    userGender: userSex,
+    listingGenderText,
+    userGenderText,
+    listingSize: listingSize || t('market.fitCheck.genderNotSpecified', { defaultValue: 'Not specified' }),
+    userSize: userSize || t('market.fitCheck.genderNotSpecified', { defaultValue: 'Not specified' }),
+    category: categoryLabel,
+    reasoning: summary,
+    reasoningPoints,
+    title,
+    badgeVariant: hasMismatch ? 'destructive' : 'outline',
+    badgeLabel: title,
+  };
+}
+
+/**
+ * Check size and gender fit between a marketplace listing and an authenticated user.
+ * Uses server-computed privacy-safe body-measurement matching when available,
+ * falling back cleanly to regional size-label comparison.
+ *
+ * @param {object} listing - The marketplace listing object
+ * @param {object} user - The authenticated user object (from useAuth())
+ * @param {function} t - i18next translation function
+ * @returns {object} Fit compatibility assessment with localized reasoning
+ */
 export function checkListingFit(listing, user, t = (k, opts) => opts?.defaultValue || k) {
   if (!listing) {
     return {
@@ -251,8 +453,39 @@ export function checkListingFit(listing, user, t = (k, opts) => opts?.defaultVal
       hasGenderMismatch: false,
       hasSizeMismatch: false,
       hasMissingData: false,
+      isMeasurementMatch: false,
+      isCloseFit: false,
+      fitMethod: null,
+      fitStatus: null,
+      fitScore: null,
+      dimensions: [],
+      missingBuyerFields: [],
       reasoning: '',
       reasoningPoints: [],
+    };
+  }
+
+  const serverFit = listing.fit_match;
+  if (serverFit && serverFit.method === 'body_measurements') {
+    return buildMeasurementFitResult(listing, user, serverFit, t);
+  }
+  if (serverFit && serverFit.method === 'accessory_exempt') {
+    return {
+      isCompatible: serverFit.gender_match !== false,
+      hasMismatch: serverFit.gender_match === false,
+      hasGenderMismatch: serverFit.gender_match === false,
+      hasSizeMismatch: false,
+      hasMissingData: false,
+      isMeasurementMatch: false,
+      isCloseFit: false,
+      fitMethod: 'accessory_exempt',
+      fitStatus: serverFit.status || 'match',
+      fitScore: serverFit.score ?? 100,
+      dimensions: [],
+      missingBuyerFields: [],
+      reasoning: '',
+      reasoningPoints: [],
+      title: t('market.fitCheck.accessoryExempt', { defaultValue: 'One-size / accessory item' }),
     };
   }
 
@@ -407,6 +640,16 @@ export function checkListingFit(listing, user, t = (k, opts) => opts?.defaultVal
     hasGenderMismatch,
     hasSizeMismatch,
     hasMissingData,
+    isMeasurementMatch: false,
+    isCloseFit: false,
+    fitMethod: 'label_fallback',
+    fitStatus: hasMismatch ? 'mismatch' : (hasMissingData ? 'fallback' : 'match'),
+    fitScore: null,
+    dimensions: [],
+    fallbackReason: listing?.fit_match?.fallback_reason || null,
+    missingBuyerFields: Array.isArray(listing?.fit_match?.missing_buyer_fields)
+      ? listing.fit_match.missing_buyer_fields
+      : [],
     listingGender,
     userGender: userSex,
     listingGenderText,

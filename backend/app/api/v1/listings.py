@@ -28,6 +28,7 @@ from app.services.auth import get_current_user, get_current_user_optional
 from app.services.fashion_clip import fashion_clip_service
 from app.services.fashion_synonyms import get_search_needles
 from app.services.fees import compute_fees
+from app.services.fit_matching import compute_listing_fit_match
 import math
 import re
 
@@ -193,6 +194,9 @@ class CreateListingIn(BaseModel):
     # "free / local pickup only". Capped nowhere on the backend;
     # product copy nudges users toward 0 for donations.
     shipping_fee_cents: int = Field(default=0, ge=0)
+    # Whether the garment fits the seller's own body measurements.
+    # Sellers can disable this when listing gifts or ill-fitting items.
+    fits_seller_body: bool = True
 
     @field_validator("category", mode="before")
     @classmethod
@@ -220,6 +224,7 @@ class UpdateListingIn(BaseModel):
     ships_to: list[str] | None = None
     list_price_cents: int | None = None
     shipping_fee_cents: int | None = Field(default=None, ge=0)
+    fits_seller_body: bool | None = None
     status: ListingStatus | None = None
 
     @field_validator("category", mode="before")
@@ -414,6 +419,7 @@ async def create_listing(
         ships_to=payload.ships_to,
         financial_metadata=financial,
         shipping_fee_cents=payload.shipping_fee_cents,
+        fits_seller_body=False if payload.source == "Brand" else payload.fits_seller_body,
     )
 
     doc = listing.model_dump()
@@ -435,6 +441,53 @@ async def create_listing(
     return doc
 
 
+_SELLER_FIT_PROJECTION = {
+    "_id": 0,
+    "id": 1,
+    "body_measurements": 1,
+    "units": 1,
+    "sex": 1,
+    "gender": 1,
+}
+
+
+async def _hydrate_fit_matches(
+    db: Any, docs: list[dict[str, Any]], viewer: dict[str, Any] | None
+) -> None:
+    """Batch-fetch seller measurement projections (private, in-memory only) and
+    attach privacy-safe ``fit_match`` verdicts onto each listing dict.
+    """
+    if not viewer or not viewer.get("id") or not docs:
+        return
+    viewer_id = viewer["id"]
+    seller_ids = list(
+        {
+            str(d.get("seller_id"))
+            for d in docs
+            if d.get("seller_id") and d.get("seller_id") != viewer_id
+        }
+    )
+    seller_map: dict[str, dict[str, Any]] = {}
+    if seller_ids:
+        try:
+            cursor = db.users.find(
+                {"id": {"$in": seller_ids}}, _SELLER_FIT_PROJECTION
+            )
+            async for sdoc in cursor:
+                sid = sdoc.get("id")
+                if sid:
+                    seller_map[str(sid)] = sdoc
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("fit_match batch seller fetch failed: %s", exc)
+    for d in docs:
+        sid = d.get("seller_id")
+        if not sid or sid == viewer_id:
+            continue
+        fit = compute_listing_fit_match(d, seller_map.get(str(sid)), viewer)
+        if fit is not None:
+            d["fit_match"] = fit
+
+
 @router.get("")
 async def browse_listings(
     source: ListingSource | None = Query(default=None),
@@ -445,6 +498,7 @@ async def browse_listings(
     min_price_cents: int | None = Query(default=None, ge=0),
     max_price_cents: int | None = Query(default=None, ge=0),
     status: ListingStatus = Query(default="active"),
+    fits_me: bool = Query(default=False),
     limit: int = Query(default=30, le=100),
     skip: int = Query(default=0, ge=0),
     lat: float | None = Query(default=None, ge=-90, le=90),
@@ -487,6 +541,58 @@ async def browse_listings(
     # Geo-ranked browse: only run $geoNear if a specific radius filter is requested.
     # Otherwise, run a standard find so that listings with location=None are not excluded.
     use_geo = lat is not None and lng is not None and radius_km is not None
+    apply_fits_me = bool(fits_me and user and user.get("id"))
+
+    if apply_fits_me:
+        # Exclude viewer's own listings from "Fits Me" buyer browse
+        if not seller_id:
+            query["seller_id"] = {"$ne": user["id"]}
+        candidate_cap = 500
+        if use_geo:
+            geo_near_opts = {
+                "near": {"type": "Point", "coordinates": [lng, lat]},
+                "distanceField": "distance_m",
+                "query": query,
+                "spherical": True,
+            }
+            if radius_km:
+                geo_near_opts["maxDistance"] = radius_km * 1000
+            pipeline = [
+                {"$geoNear": geo_near_opts},
+                {"$limit": candidate_cap},
+                {"$project": {"_id": 0}},
+            ]
+            cursor = db.listings.aggregate(pipeline)
+            candidates: list[dict[str, Any]] = []
+            async for doc in cursor:
+                if "distance_m" in doc:
+                    doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
+                _sanitize_listing_browse_doc(doc)
+                candidates.append(doc)
+        else:
+            candidates = await repos.find_many(
+                db.listings, query, sort=[("created_at", -1)], limit=candidate_cap, skip=0
+            )
+            for doc in candidates:
+                if lat is not None and lng is not None:
+                    dist = calculate_distance_km(doc.get("location"), lat, lng)
+                    if dist is not None:
+                        doc["distance_km"] = dist
+                _sanitize_listing_browse_doc(doc)
+        await _hydrate_fit_matches(db, candidates, user)
+        matched = [
+            d
+            for d in candidates
+            if isinstance(d.get("fit_match"), dict)
+            and d["fit_match"].get("fits_me_eligible") is True
+        ]
+        total = len(matched)
+        return {
+            "items": matched[skip : skip + limit],
+            "total": total,
+            "limit": limit,
+            "skip": skip,
+        }
 
     if use_geo:
         geo_near_opts = {
@@ -510,6 +616,7 @@ async def browse_listings(
                 doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
             _sanitize_listing_browse_doc(doc)
             items.append(doc)
+        await _hydrate_fit_matches(db, items, user)
         total = await repos.count(db.listings, query)
         return {"items": items, "total": total, "limit": limit, "skip": skip}
 
@@ -524,6 +631,7 @@ async def browse_listings(
                 doc["distance_km"] = dist
         _sanitize_listing_browse_doc(doc)
 
+    await _hydrate_fit_matches(db, items, user)
     total = await repos.count(db.listings, query)
     return {"items": items, "total": total, "limit": limit, "skip": skip}
 
@@ -538,6 +646,7 @@ async def browse_listings_stream(
     min_price_cents: int | None = Query(default=None, ge=0),
     max_price_cents: int | None = Query(default=None, ge=0),
     status: ListingStatus = Query(default="active"),
+    fits_me: bool = Query(default=False),
     limit: int = Query(default=30, le=100),
     skip: int = Query(default=0, ge=0),
     lat: float | None = Query(default=None, ge=-90, le=90),
@@ -613,16 +722,87 @@ async def browse_listings_stream(
         )
 
     use_geo = lat is not None and lng is not None and radius_km is not None
-
-    # Note on `user`: the optional auth dependency is consumed for
-    # parity with the JSON endpoint (future filters may want to know
-    # the viewer, e.g. to hide their own listings). Currently unused
-    # so we silence the lint.
-    _ = user
+    apply_fits_me = bool(fits_me and user and user.get("id"))
 
     async def gen():
         emitted = 0
+        seller_cache: dict[str, dict[str, Any] | None] = {}
+
+        async def _attach_fit_single(doc: dict[str, Any]) -> None:
+            if not user or not user.get("id"):
+                return
+            sid = doc.get("seller_id")
+            if not sid or sid == user["id"]:
+                return
+            sid_key = str(sid)
+            if sid_key not in seller_cache:
+                try:
+                    seller_cache[sid_key] = await db.users.find_one(
+                        {"id": sid_key}, _SELLER_FIT_PROJECTION
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("fit_match stream seller fetch failed: %s", exc)
+                    seller_cache[sid_key] = None
+            fit = compute_listing_fit_match(doc, seller_cache.get(sid_key), user)
+            if fit is not None:
+                doc["fit_match"] = fit
+
         try:
+            if apply_fits_me:
+                if not seller_id:
+                    query["seller_id"] = {"$ne": user["id"]}
+                candidate_cap = 500
+                if use_geo:
+                    geo_near_opts = {
+                        "near": {"type": "Point", "coordinates": [lng, lat]},
+                        "distanceField": "distance_m",
+                        "query": query,
+                        "spherical": True,
+                    }
+                    if radius_km:
+                        geo_near_opts["maxDistance"] = radius_km * 1000
+                    pipeline = [
+                        {"$geoNear": geo_near_opts},
+                        {"$limit": candidate_cap},
+                        {"$project": {"_id": 0}},
+                    ]
+                    cursor = db.listings.aggregate(pipeline, allowDiskUse=True)
+                    candidates: list[dict[str, Any]] = []
+                    async for doc in cursor:
+                        if "distance_m" in doc:
+                            doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
+                        _sanitize_listing_browse_doc(doc)
+                        candidates.append(doc)
+                else:
+                    candidates = await repos.find_many(
+                        db.listings, query, sort=[("created_at", -1)], limit=candidate_cap, skip=0
+                    )
+                    for doc in candidates:
+                        if lat is not None and lng is not None:
+                            dist = calculate_distance_km(doc.get("location"), lat, lng)
+                            if dist is not None:
+                                doc["distance_km"] = dist
+                        _sanitize_listing_browse_doc(doc)
+                await _hydrate_fit_matches(db, candidates, user)
+                matched = [
+                    d
+                    for d in candidates
+                    if isinstance(d.get("fit_match"), dict)
+                    and d["fit_match"].get("fits_me_eligible") is True
+                ]
+                yield (
+                    json.dumps(
+                        {"type": "start", "total": len(matched), "geo": start_geo}
+                    )
+                    + "\n"
+                )
+                for doc in matched[skip : skip + limit]:
+                    yield json.dumps({"type": "item", "data": doc}) + "\n"
+                    emitted += 1
+                    await asyncio.sleep(0)
+                yield json.dumps({"type": "done", "emitted": emitted}) + "\n"
+                return
+
             # Total is computed once up-front so the client can size its
             # skeleton grid before listings start streaming in.
             total = await repos.count(db.listings, query)
@@ -653,6 +833,7 @@ async def browse_listings_stream(
                     if "distance_m" in doc:
                         doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
                     _sanitize_listing_browse_doc(doc)
+                    await _attach_fit_single(doc)
                     yield (
                         json.dumps({"type": "item", "data": doc}) + "\n"
                     )
@@ -672,6 +853,7 @@ async def browse_listings_stream(
                         if dist is not None:
                             doc["distance_km"] = dist
                     _sanitize_listing_browse_doc(doc)
+                    await _attach_fit_single(doc)
                     yield (
                         json.dumps({"type": "item", "data": doc}) + "\n"
                     )
@@ -701,7 +883,10 @@ async def browse_listings_stream(
 
 
 @router.get("/{listing_id}")
-async def get_listing(listing_id: str) -> dict[str, Any]:
+async def get_listing(
+    listing_id: str,
+    user: dict | None = Depends(get_current_user_optional),
+) -> dict[str, Any]:
     db = get_db()
     listing = await repos.find_one(db.listings, {"id": listing_id})
     if not listing:
@@ -726,9 +911,11 @@ async def get_listing(listing_id: str) -> dict[str, Any]:
     #      pop-up sale at a different address).
     #   2. The seller's ``home_location`` (broader fallback).
     #   3. The seller's ``address`` city/country (last resort).
-    # Email/phone are deliberately NOT exposed here — buyers learn
-    # those after a successful transaction via the post-sale email.
+    # Email/phone/body_measurements are deliberately NOT exposed here —
+    # buyers learn contact details after a successful transaction, and
+    # raw body measurements are used strictly in-memory for fit_match.
     seller_pub: dict[str, Any] = {}
+    seller: dict[str, Any] | None = None
     try:
         seller = await db.users.find_one(
             {"id": listing.get("seller_id")},
@@ -740,6 +927,10 @@ async def get_listing(listing_id: str) -> dict[str, Any]:
                 "first_name": 1,
                 "home_location": 1,
                 "address": 1,
+                "body_measurements": 1,
+                "units": 1,
+                "sex": 1,
+                "gender": 1,
             },
         )
         if seller:
@@ -781,6 +972,9 @@ async def get_listing(listing_id: str) -> dict[str, Any]:
         except Exception:
             pass
     listing["seller_public"] = seller_pub
+    fit_match = compute_listing_fit_match(listing, seller, user)
+    if fit_match is not None:
+        listing["fit_match"] = fit_match
     _sanitize_listing_browse_doc(listing)
     return listing
 

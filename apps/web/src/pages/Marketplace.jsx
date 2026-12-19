@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { SourceTagBadge } from '@/components/SourceTagBadge';
-import { MapPin, CheckCircle2, Clock, XCircle, Package, Receipt, Search, X } from 'lucide-react';
+import { MapPin, CheckCircle2, Clock, XCircle, Package, Receipt, Search, X, Ruler } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { StreamingProgressChip } from '@/components/StreamingProgressChip';
 import { api } from '@/lib/api';
@@ -31,6 +31,7 @@ import market5 from "@/assets/img/market5.webp";
 import ClosetBanner from "../assets/img/inner6.webp";
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 import { formatCurrency } from '@/lib/currency';
+import { getCardFitBadge } from '@/lib/fitCompatibility';
 const fmt = (cents, cur = "USD") => formatCurrency(cents, cur);
 
 // Status → color/icon mapping shared by the inline transactions table
@@ -89,7 +90,7 @@ const CATEGORIES = [
 ];
 const RADIUS_OPTIONS = ["any", "5", "25", "50", "200"];
 
-const INITIAL_FILTERS = { source: "all", category: "all", radius: "any", search: "" };
+const INITIAL_FILTERS = { source: "all", category: "all", radius: "any", search: "", fitsMe: false };
 
 function MarketplaceItemImage({ item, t }) {
   const [hasError, setHasError] = useState(false);
@@ -118,6 +119,7 @@ function MarketplaceItemImage({ item, t }) {
 
 export default function Marketplace() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const loc = useAppLocation();
   const [rawFilters, setFilters] = useLocalStorageSync(
     "dressapp.marketplace.filters",
@@ -168,6 +170,7 @@ export default function Marketplace() {
       params.mode = _INTENT_TO_MODE[filters.source];
     }
     if (filters.category !== "all") params.category = filters.category;
+    if (filters.fitsMe && user?.id) params.fits_me = true;
     if (filters.search && filters.search.trim()) {
       let s = filters.search.trim();
       if (s.startsWith("#")) s = s.slice(1).trim();
@@ -183,8 +186,10 @@ export default function Marketplace() {
   }, [
     filters.source,
     filters.category,
+    filters.fitsMe,
     filters.radius,
     filters.search,
+    user?.id,
     loc?.coords?.lat,
     loc?.coords?.lng,
   ]);
@@ -464,6 +469,45 @@ export default function Marketplace() {
                     </Select>
                   </div>
 
+                  <div className="mb-4">
+                    <button
+                      type="button"
+                      data-testid="market-fits-me-toggle"
+                      onClick={() => {
+                        if (!user) {
+                          toast.info(
+                            t("market.fitsMeSignIn", {
+                              defaultValue: "Sign in and add your body measurements in Profile to filter by fit.",
+                            })
+                          );
+                          return;
+                        }
+                        setFilters((f) => ({ ...f, fitsMe: !f.fitsMe }));
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        filters.fitsMe && user
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                          : "bg-white text-[var(--primary-color)] border-[rgba(31,92,69,0.25)] hover:bg-[var(--primary-shadow)]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Ruler className="h-3.5 w-3.5" />
+                        <span>{t("market.fitsMeFilter", { defaultValue: "Fits Me" })}</span>
+                      </span>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${
+                          filters.fitsMe && user
+                            ? "bg-white/20 text-white"
+                            : "bg-[var(--primary-shadow)] text-[var(--primary-color)]"
+                        }`}
+                      >
+                        {filters.fitsMe && user
+                          ? t("common.on", { defaultValue: "ON" })
+                          : t("common.off", { defaultValue: "OFF" })}
+                      </span>
+                    </button>
+                  </div>
+
                   <div className="mb-0">
                     <label className="text-[14px] font-semibold mb-[8px] text-text-brand block">
                       {t("market.distance", { defaultValue: "Distance" })}
@@ -507,6 +551,7 @@ export default function Marketplace() {
                   {(filters.source !== "all" ||
                     filters.category !== "all" ||
                     filters.radius !== "any" ||
+                    Boolean(filters.fitsMe) ||
                     Boolean(filters.search)) && (
                       <button
                         type="button"
@@ -550,7 +595,10 @@ export default function Marketplace() {
                         4: "4 Columns (Dense)",
                       }}
                     />
-                    {displayItems.map((l) => (
+                    {displayItems.map((l) => {
+                      const fitBadge =
+                        user && l.seller_id !== user.id ? getCardFitBadge(l, t) : null;
+                      return (
                       <div key={l.id}>
                         <Link
                           to={`/market/${l.id}`}
@@ -566,6 +614,20 @@ export default function Marketplace() {
                                   mode={l.mode}
                                 />
                               </div>
+                              {fitBadge && (
+                                <span
+                                  data-testid="marketplace-card-fit-badge"
+                                  className={`absolute top-2.5 right-2.5 z-[2] text-[9px] font-extrabold px-2 py-1 rounded-full shadow-sm ${
+                                    fitBadge.tone === "match"
+                                      ? "bg-emerald-600 text-white"
+                                      : fitBadge.tone === "close"
+                                      ? "bg-amber-500 text-white"
+                                      : "bg-rose-600/90 text-white"
+                                  }`}
+                                >
+                                  {fitBadge.label}
+                                </span>
+                              )}
                               {l.condition && (
                                 <span className="absolute bottom-2.5 right-2.5 z-[2] bg-white text-[var(--primary-color)] text-[10px] font-extrabold px-2.5 py-1.5 rounded-full">
                                   {labelForCondition(l.condition, t)}
@@ -649,7 +711,8 @@ export default function Marketplace() {
                           </div>
                         </Link>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
                 {(loading ||

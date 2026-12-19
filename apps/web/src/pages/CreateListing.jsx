@@ -115,6 +115,7 @@ export default function CreateListing() {
     // must be shipped (e.g. across continents).
     shipping_fee_cents: 0,
     shipping_fee_input: '',
+    fits_seller_body: true,
   });
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -178,6 +179,7 @@ export default function CreateListing() {
         images: [],
         list_price_cents: Number(form.list_price_cents) || 0,
         shipping_fee_cents: Number(form.shipping_fee_cents) || 0,
+        fits_seller_body: form.source === 'Retail' ? false : Boolean(form.fits_seller_body),
         currency: 'USD',
       };
       const linked = closet.find((c) => c.id === form.closet_item_id);
@@ -420,6 +422,34 @@ export default function CreateListing() {
                     {t('pages.createListing.leave_at')} <strong>0</strong> {t('pages.createListing.to_encourage_neighbours_to_meet')}
                   </p>
                 </div>
+
+                {form.source !== 'Retail' && (
+                  <label
+                    className="flex items-start gap-2.5 p-3 rounded-[12px] border border-border bg-secondary/10 cursor-pointer"
+                    data-testid="listing-fits-seller-body-row"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.fits_seller_body)}
+                      onChange={(e) => setForm({ ...form, fits_seller_body: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 rounded accent-[var(--primary-color)]"
+                      data-testid="listing-fits-seller-body-checkbox"
+                    />
+                    <span className="text-xs leading-snug">
+                      <span className="font-bold text-dark-brand block">
+                        {t('market.fitsSellerBodyLabel', {
+                          defaultValue: 'This item fits my body measurements',
+                        })}
+                      </span>
+                      <span className="text-text-brand font-medium">
+                        {t('market.fitsSellerBodyHint', {
+                          defaultValue:
+                            'Helps buyers match across CN, EU, and US sizes without sharing your exact measurements. Uncheck for gifts or ill-fitting items.',
+                        })}
+                      </span>
+                    </span>
+                  </label>
+                )}
                 <Button type="submit" disabled={busy || !form.title} className="w-full" data-testid="listing-publish-button">
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : t('createListing.publish')}
                 </Button>

@@ -565,12 +565,45 @@ class Listing(BaseDoc):
     status: ListingStatus = "active"
     views: int = 0
     favorites: int = 0
+    # Privacy-preserving measurement matching opt-in: defaults to True for
+    # personal closet items; sellers can turn this off if selling a gift,
+    # an item that never fit them, or someone else's garment.
+    fits_seller_body: bool = True
     # ``auto_created=True`` marks listings created automatically when
     # a closet item is shared. The frontend uses this flag to display
     # a "Complete listing" CTA on the closet card, prompting the
     # user to refine price / mode / description before serious
     # browsing happens.
     auto_created: bool = False
+
+
+class FitDimensionMatch(BaseModel):
+    key: Literal["height", "weight", "chest", "waist", "hip", "foot_length"]
+    role: Literal["primary", "secondary"]
+    status: Literal["match", "close", "mismatch"]
+    direction: Literal["similar", "smaller", "larger"]
+    delta_band: Literal[
+        "within_tolerance",
+        "slightly_smaller",
+        "slightly_larger",
+        "much_smaller",
+        "much_larger",
+    ]
+
+
+class FitMatchResult(BaseModel):
+    method: Literal["body_measurements", "label_fallback", "accessory_exempt"]
+    status: Literal["match", "close", "mismatch", "fallback"]
+    score: int | None = None
+    direction: Literal["similar", "likely_too_small", "likely_too_large", "mixed"] | None = None
+    gender_match: bool | None = None
+    gender_reason: str | None = None
+    category_group: str | None = None
+    fits_me_eligible: bool = False
+    fallback_reason: str | None = None
+    missing_buyer_fields: list[str] = Field(default_factory=list)
+    missing_seller_fields: list[str] = Field(default_factory=list)
+    dimensions: list[FitDimensionMatch] = Field(default_factory=list)
 
 
 # ------------------------- Transactions -------------------------
