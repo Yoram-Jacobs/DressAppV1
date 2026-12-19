@@ -73,6 +73,11 @@ import { useClosetStore, closetStore } from '@mobile/lib/stores/closetStore';
 import { marketplaceStore } from '@mobile/lib/stores/marketplaceStore';
 import { closetRepo } from '@mobile/lib/repositories/closetRepository';
 import { useUserStore } from '@mobile/lib/stores';
+import {
+  ALL_CURRENCY_OPTIONS,
+  getDefaultCurrency,
+  normalizePatternCode,
+} from '@dressapp/api-client';
 import { deriveSizeFromPreferences } from '@mobile/lib/size_preferences';
 import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
 import { WeightedList, WeightedItem } from '@mobile/components/WeightedList';
@@ -83,7 +88,6 @@ import { PageHeroBanner } from '@mobile/components/common';
 import { useTierLimits } from '@mobile/hooks/useTierLimits';
 
 const STATE_OPTIONS = ['new', 'used'] as const;
-const ALL_CURRENCY_OPTIONS = ['ILS', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'CHF', 'AED', 'SAR'];
 
 interface ItemFormState {
   title: string;
@@ -196,14 +200,14 @@ function toFormState(data: any, user?: any, t?: any): ItemFormState {
     size: resolvedSize,
     color: data?.color || (normalisedColors[0]?.name || ''),
     colors: normalisedColors,
-    pattern: data?.pattern || 'solid',
+    pattern: normalizePatternCode(data?.pattern || 'solid') || 'solid',
     fabric_materials: normalisedMaterials,
     state: data?.state || 'used',
     condition: data?.condition || 'good',
     quality: data?.quality || 'mid',
     repair_advice: data?.repair_advice || '',
     price_cents: Math.round(Number(data?.price_cents ?? (data?.price ? data.price * 100 : 0)) / 100),
-    currency: data?.currency || 'USD',
+    currency: data?.currency || getDefaultCurrency(user),
     marketplace_intent: data?.marketplace_intent || data?.intent || 'own',
     tags: Array.isArray(data?.tags) ? data.tags : [],
     cultural_tags: Array.isArray(data?.cultural_tags) ? data.cultural_tags : [],
@@ -755,12 +759,12 @@ export function ItemDetailScreen() {
           pct: typeof m.pct === 'number' ? m.pct : undefined,
         }));
 
-      const updates: any = {
+      const fullUpdates: Record<string, any> = {
         title: form.title.trim() || undefined,
         name: form.title.trim() || undefined,
         brand: form.brand.trim() || undefined,
         caption: form.caption.trim() || undefined,
-        category: form.category || 'Top',
+        category: form.category || 'Base Layer',
         sub_category: form.sub_category.trim() || undefined,
         item_type: form.item_type.trim() || undefined,
         gender: form.gender || undefined,
@@ -775,7 +779,7 @@ export function ItemDetailScreen() {
         size: form.size.trim() || undefined,
         color: form.color.trim() || formattedColors[0]?.name || undefined,
         colors: formattedColors.length > 0 ? formattedColors : undefined,
-        pattern: form.pattern || undefined,
+        pattern: form.pattern ? normalizePatternCode(form.pattern) : undefined,
         fabric_materials: formattedMaterials.length > 0 ? formattedMaterials : undefined,
         material: formattedMaterials[0]?.name || undefined,
         state: form.state || undefined,
@@ -783,7 +787,7 @@ export function ItemDetailScreen() {
         quality: form.quality || undefined,
         repair_advice: form.repair_advice.trim() || undefined,
         price_cents: form.price_cents != null ? Math.round(Number(form.price_cents) * 100) : undefined,
-        currency: form.currency || 'USD',
+        currency: form.currency || getDefaultCurrency(user),
         marketplace_intent: form.marketplace_intent || 'own',
         tags: form.tags,
         cultural_tags: form.cultural_tags,
@@ -791,6 +795,70 @@ export function ItemDetailScreen() {
         reconstructed_image_url: form.reconstructed_image_url || undefined,
         preferred_image_view: viewingCutout ? 'reconstructed' : 'clean',
       };
+
+      // Dirty-diff PATCH: only transmit fields that actually changed so untouched attributes are never overwritten.
+      const updates: Record<string, any> = {};
+      if (originalForm) {
+        const prevColors = JSON.stringify(
+          (originalForm.colors || [])
+            .filter((c) => c && c.name?.trim())
+            .map((c) => ({ name: c.name.trim(), pct: typeof c.pct === 'number' ? c.pct : undefined }))
+        );
+        const nextColors = JSON.stringify(formattedColors);
+        const prevMaterials = JSON.stringify(
+          (originalForm.fabric_materials || [])
+            .filter((m) => m && m.name?.trim())
+            .map((m) => ({ name: m.name.trim(), pct: typeof m.pct === 'number' ? m.pct : undefined }))
+        );
+        const nextMaterials = JSON.stringify(formattedMaterials);
+        const check = (key: string, prevVal: any, nextVal: any) => {
+          if (JSON.stringify(prevVal) !== JSON.stringify(nextVal) && fullUpdates[key] !== undefined) {
+            updates[key] = fullUpdates[key];
+          }
+        };
+        check('title', (originalForm.title || '').trim(), (form.title || '').trim());
+        if ('title' in updates && fullUpdates.name !== undefined) updates.name = fullUpdates.name;
+        check('brand', (originalForm.brand || '').trim(), (form.brand || '').trim());
+        check('caption', (originalForm.caption || '').trim(), (form.caption || '').trim());
+        check('category', originalForm.category || 'Base Layer', form.category || 'Base Layer');
+        check('sub_category', (originalForm.sub_category || '').trim(), (form.sub_category || '').trim());
+        check('item_type', (originalForm.item_type || '').trim(), (form.item_type || '').trim());
+        check('gender', originalForm.gender || '', form.gender || '');
+        check('dress_code', originalForm.dress_code || '', form.dress_code || '');
+        check('formality', originalForm.formality || '', form.formality || '');
+        check('season', originalForm.season || [], form.season || []);
+        check('tradition', (originalForm.tradition || '').trim(), (form.tradition || '').trim());
+        check('size', (originalForm.size || '').trim(), (form.size || '').trim());
+        check('color', (originalForm.color || '').trim(), (form.color || '').trim());
+        if (prevColors !== nextColors && fullUpdates.colors !== undefined) updates.colors = fullUpdates.colors;
+        check('pattern', normalizePatternCode(originalForm.pattern || ''), normalizePatternCode(form.pattern || ''));
+        if (prevMaterials !== nextMaterials && fullUpdates.fabric_materials !== undefined) {
+          updates.fabric_materials = fullUpdates.fabric_materials;
+          if (fullUpdates.material !== undefined) updates.material = fullUpdates.material;
+        }
+        check('state', originalForm.state || '', form.state || '');
+        check('condition', originalForm.condition || '', form.condition || '');
+        check('quality', originalForm.quality || '', form.quality || '');
+        check('repair_advice', (originalForm.repair_advice || '').trim(), (form.repair_advice || '').trim());
+        check('price_cents', originalForm.price_cents, form.price_cents);
+        check('currency', originalForm.currency || '', form.currency || '');
+        check('marketplace_intent', originalForm.marketplace_intent || 'own', form.marketplace_intent || 'own');
+        check('tags', originalForm.tags || [], form.tags || []);
+        check('cultural_tags', originalForm.cultural_tags || [], form.cultural_tags || []);
+        check('notes', (originalForm.notes || '').trim(), (form.notes || '').trim());
+        check('reconstructed_image_url', originalForm.reconstructed_image_url || null, form.reconstructed_image_url || null);
+        const origView = (originalForm as any).preferred_image_view;
+        if (origView && origView !== fullUpdates.preferred_image_view) {
+          updates.preferred_image_view = fullUpdates.preferred_image_view;
+        }
+      } else {
+        Object.assign(updates, fullUpdates);
+      }
+
+      if (Object.keys(updates).length === 0) {
+        setSaving(false);
+        return;
+      }
 
       await api.patchItem(itemId, updates);
       await prewarm({ force: true });

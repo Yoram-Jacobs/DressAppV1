@@ -63,6 +63,11 @@ import {
 } from '@mobile/lib/duplicateDetection';
 import { deriveSizeFromPreferences } from '@mobile/lib/size_preferences';
 import {
+  getDefaultCurrency,
+  normalizePatternCode,
+  resolveDefaultGarmentSource,
+} from '@dressapp/api-client';
+import {
   CATEGORY_OPTIONS,
   SUBCATEGORY_OPTIONS,
   resolveCanonicalCategoryValue,
@@ -327,7 +332,7 @@ export function ClosetAddScreen() {
         condition: 'good',
         quality: 'mid',
         price: '',
-        currency: 'USD',
+        currency: getDefaultCurrency(currentUser),
         marketplace_intent: 'own',
         caption: '',
         notes: '',
@@ -632,7 +637,7 @@ export function ClosetAddScreen() {
             condition: analysis.condition || item.condition || 'good',
             quality: analysis.quality || item.quality || 'mid',
             price: analysis.price ? String(analysis.price) : (item.price ? String(item.price) : ''),
-            currency: analysis.currency || item.currency || 'USD',
+            currency: analysis.currency || item.currency || getDefaultCurrency(currentUser),
             marketplace_intent: analysis.marketplace_intent || item.marketplace_intent || 'own',
             caption: detectedCaption,
             notes: (analysis.notes || detectedCaption).trim(),
@@ -977,7 +982,7 @@ export function ClosetAddScreen() {
             condition: 'good',
             quality: 'mid',
             price: it.price ? String(it.price) : '',
-            currency: it.currency || 'USD',
+            currency: it.currency || getDefaultCurrency(currentUser),
             marketplace_intent: 'own',
             caption: it.description || it.caption || '',
             notes: it.notes || it.description || '',
@@ -1063,8 +1068,9 @@ export function ClosetAddScreen() {
               .filter((m) => m.name)
           : [];
 
+        const resolvedIntent = validIntents.includes(fields.marketplace_intent || '') ? (fields.marketplace_intent as any) : 'own';
         const payload: any = {
-          source: 'Private',
+          source: resolveDefaultGarmentSource(resolvedIntent),
           name: itemName,
           title: itemName,
           category: fields.category || 'Base Layer',
@@ -1076,15 +1082,15 @@ export function ClosetAddScreen() {
           brand: fields.brand?.trim() || undefined,
           size: fields.size?.trim() || undefined,
           price_cents: fields.price ? Math.round(parseFloat(fields.price) * 100) : undefined,
-          currency: fields.currency || 'USD',
+          currency: fields.currency || getDefaultCurrency(currentUser),
           season: fields.season && fields.season.length > 0 ? fields.season : ['all'],
           formality: validFormalities.includes(fields.formality || '') ? (fields.formality as any) : undefined,
           dress_code: validDressCodes.includes(fields.dress_code || '') ? (fields.dress_code as any) : undefined,
-          pattern: fields.pattern?.trim() || undefined,
+          pattern: fields.pattern?.trim() ? normalizePatternCode(fields.pattern) : undefined,
           gender: validGenders.includes(fields.gender || '') ? (fields.gender as any) : undefined,
           condition: validConditions.includes(fields.condition || '') ? (fields.condition as any) : undefined,
           quality: validQualities.includes(fields.quality || '') ? (fields.quality as any) : undefined,
-          marketplace_intent: validIntents.includes(fields.marketplace_intent || '') ? (fields.marketplace_intent as any) : 'own',
+          marketplace_intent: resolvedIntent,
           caption: fields.caption?.trim() || fields.notes?.trim() || undefined,
           notes: fields.notes?.trim() || fields.caption?.trim() || undefined,
           tradition: fields.tradition?.trim() || undefined,
