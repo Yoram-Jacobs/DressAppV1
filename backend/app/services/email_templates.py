@@ -27,6 +27,7 @@ def _wrap(content_html: str, *, preheader: str = "", lang: str = "en") -> str:
     """Wrap inner content in the standard email skeleton (RTL-aware for he/ar)."""
     short_lang = (lang or "en").lower().split("-")[0]
     dir_attr = "rtl" if short_lang in ("he", "ar") else "ltr"
+    safe_preheader = html.escape(str(preheader), quote=True)
     return f"""\
 <!doctype html>
 <html lang="{short_lang}" dir="{dir_attr}">
@@ -36,7 +37,7 @@ def _wrap(content_html: str, *, preheader: str = "", lang: str = "en") -> str:
 <title>{_BRAND_NAME}</title>
 </head>
 <body dir="{dir_attr}" style="margin:0;padding:0;background:{_BG};font-family:Helvetica,Arial,sans-serif;color:#222;direction:{dir_attr};">
-<span style="display:none!important;font-size:1px;color:{_BG};opacity:0;">{preheader}</span>
+<span style="display:none!important;font-size:1px;color:{_BG};opacity:0;">{safe_preheader}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{_BG};padding:24px 0;">
   <tr><td align="center">
     <table role="presentation" width="600" cellpadding="0" cellspacing="0"
@@ -72,14 +73,21 @@ def _wrap(content_html: str, *, preheader: str = "", lang: str = "en") -> str:
 
 def _btn(label: str, href: str, *, color: str = _BRAND_COLOR) -> str:
     """Bullet-proof email button — uses tables for outlook compatibility."""
+    raw_href = str(href or "").strip()
+    low_href = raw_href.lower()
+    if low_href and not low_href.startswith(("https://", "http://", "mailto:")):
+        raw_href = "#"
+    safe_href = html.escape(raw_href, quote=True)
+    safe_label = html.escape(str(label), quote=True)
+    safe_color = html.escape(str(color), quote=True)
     return (
         f'<table role="presentation" cellpadding="0" cellspacing="0" '
         f'style="margin:16px 0;"><tr>'
-        f'<td bgcolor="{color}" style="border-radius:8px;">'
-        f'<a href="{href}" target="_blank" '
+        f'<td bgcolor="{safe_color}" style="border-radius:8px;">'
+        f'<a href="{safe_href}" target="_blank" '
         f'style="display:inline-block;padding:12px 24px;color:#ffffff;'
         f'font-weight:600;text-decoration:none;font-size:14px;'
-        f'border-radius:8px;">{label}</a>'
+        f'border-radius:8px;">{safe_label}</a>'
         f'</td></tr></table>'
     )
 
@@ -147,7 +155,6 @@ def render_subscription_expiry_html(
     """Render an RTL-aware HTML email for trial and subscription expiry reminders."""
     safe_heading = html.escape(heading)
     safe_body = html.escape(body_text)
-    safe_cta = html.escape(cta_label)
     warning_block = ""
     if warning_text:
         safe_warn = html.escape(warning_text)
@@ -160,6 +167,6 @@ def render_subscription_expiry_html(
         f'<h1 style="margin:0 0 14px;font-size:22px;color:{_BRAND_COLOR};">{safe_heading}</h1>'
         f'<p style="margin:0 0 12px;font-size:15px;line-height:1.6;">{safe_body}</p>'
         f'{warning_block}'
-        f'{_btn(safe_cta, cta_href, color=_ACCENT)}'
+        f'{_btn(cta_label, cta_href, color=_ACCENT)}'
     )
     return _wrap(content, preheader=preheader or heading, lang=lang)

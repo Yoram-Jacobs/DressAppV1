@@ -23,10 +23,20 @@ def test_wrap_handles_ltr_and_rtl_locales():
 
 
 def test_btn_renders_table_based_cta():
-    html_out = _btn("Open", "https://dressapp.co/closet", color="#123456")
+    html_out = _btn("Open & Go", "https://dressapp.co/closet", color="#123456")
     assert 'bgcolor="#123456"' in html_out
     assert 'href="https://dressapp.co/closet"' in html_out
-    assert ">Open</a>" in html_out
+    assert ">Open &amp; Go</a>" in html_out
+
+    unsafe_btn = _btn('<script>x</script>', "javascript:alert(1)", color='red" onclick="x')
+    assert "&lt;script&gt;x&lt;/script&gt;" in unsafe_btn
+    assert 'href="#"' in unsafe_btn
+    assert 'onclick="' not in unsafe_btn
+    assert "&quot;" in unsafe_btn
+
+    wrapped = _wrap("<p>Hi</p>", preheader='Hello "<script>alert(1)</script>"')
+    assert "<script>" not in wrapped
+    assert "&lt;script&gt;" in wrapped
 
 
 def test_contact_block_escapes_html_and_degrades_gracefully():

@@ -32,6 +32,10 @@ def test_validate_safe_ad_url():
         ad_delivery.validate_safe_ad_url("javascript:alert(1)")
     with pytest.raises(ValueError):
         ad_delivery.validate_safe_ad_url("ftp://example.com/file")
+    with pytest.raises(ValueError):
+        ad_delivery.validate_safe_ad_url("//evil.example/phish", allow_relative_static=True)
+    with pytest.raises(ValueError):
+        ad_delivery.validate_safe_ad_url("/\\evil.example/phish", allow_relative_static=True)
 
 
 def test_mint_and_consume_token_prevents_replay():

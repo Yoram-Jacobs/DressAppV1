@@ -50,6 +50,8 @@ def validate_safe_ad_url(value: str | None, *, allow_relative_static: bool = Fal
     if low.startswith(("javascript:", "data:", "vbscript:", "file:")):
         raise ValueError("Unsupported or unsafe URL scheme")
     if allow_relative_static and cleaned.startswith("/"):
+        if cleaned.startswith(("//", "/\\")):
+            raise ValueError("Protocol-relative URLs are not allowed")
         return cleaned
     if not low.startswith(("https://", "http://")):
         raise ValueError("URL must start with https:// or http://")

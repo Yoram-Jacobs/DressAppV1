@@ -6,6 +6,8 @@ clear, loud failure at application startup so we never silently mock providers.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
 import secrets
@@ -21,7 +23,11 @@ logger = logging.getLogger(__name__)
 ROOT_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT_DIR / ".env")
 
-_LEGACY_DEFAULT_JWT_SECRET = "dressapp_jwt_secret_xK9mQ2nP4vR7sT8uW"
+# SHA-256 digest of the removed legacy default secret so we still reject it
+# without keeping the plaintext literal in source (CWE-798).
+_LEGACY_DEFAULT_JWT_SECRET_SHA256 = (
+    "473b74e3efd392a11d370403fc08e6c43d383c7735f19f84c729528638162986"
+)
 _EPHEMERAL_DEV_JWT_SECRET: str | None = None
 
 
@@ -56,7 +62,8 @@ def _resolve_jwt_secret() -> str:
     """Resolve JWT signing secret, failing closed in production when unset or default."""
     global _EPHEMERAL_DEV_JWT_SECRET
     raw = (os.environ.get("JWT_SECRET") or "").strip()
-    if raw and raw != _LEGACY_DEFAULT_JWT_SECRET:
+    raw_digest = hashlib.sha256(raw.encode("utf-8")).hexdigest() if raw else ""
+    if raw and not hmac.compare_digest(raw_digest, _LEGACY_DEFAULT_JWT_SECRET_SHA256):
         return raw
 
     app_env = _current_app_env()
