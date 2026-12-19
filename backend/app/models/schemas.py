@@ -598,6 +598,19 @@ class FitMatchResult(BaseModel):
     direction: Literal["similar", "likely_too_small", "likely_too_large", "mixed"] | None = None
     gender_match: bool | None = None
     gender_reason: str | None = None
+    listing_gender: Literal["men", "women", "unisex", "kids"] | None = None
+    buyer_gender: Literal["men", "women", "unisex", "kids"] | None = None
+    size_match: bool | None = None
+    size_difference: Literal[
+        "exact",
+        "one_size",
+        "too_large",
+        "too_small",
+        "different",
+        "missing_listing",
+        "missing_user",
+    ] | None = None
+    buyer_size: str | None = None
     category_group: str | None = None
     fits_me_eligible: bool = False
     fallback_reason: str | None = None

@@ -250,22 +250,43 @@ def normalize_measurements_to_metric(
 
 
 def classify_category_group(category: str | None) -> str:
-    """Map canonical or synonym category labels into a fit-matching tolerance group."""
+    """Map canonical or synonym category labels (incl. Hebrew) into a fit-matching tolerance group."""
     c = str(category or "").strip().lower().replace("_", " ").replace("-", " ")
     if not c:
         return "top"
-    if any(k in c for k in ("accessory", "accessories", "headwear", "hat", "cap", "bag", "scarf", "belt", "jewel", "sunglass", "watch", "glove", "beanie")):
+    if any(k in c for k in (
+        "accessory", "accessories", "headwear", "hat", "cap", "bag", "scarf", "belt",
+        "jewel", "sunglass", "watch", "glove", "beanie",
+        "אקססורי", "כובע", "תיק", "צעיף", "חגורה", "שעון", "משקפ", "כפפ",
+    )):
         return "accessory"
-    if any(k in c for k in ("footwear", "shoe", "sneaker", "boot", "sandal", "heel", "loafer", "flat", "slipper", "trainer")):
+    if any(k in c for k in (
+        "footwear", "shoe", "sneaker", "boot", "sandal", "heel", "loafer", "flat", "slipper", "trainer",
+        "נעליים", "נעל", "סניקרס", "מגף", "סנדל",
+    )):
         return "footwear"
-    if any(k in c for k in ("underwear", "bra", "brief", "boxer", "lingerie", "sock", "intimate")):
+    if any(k in c for k in (
+        "underwear", "bra", "brief", "boxer", "lingerie", "sock", "intimate",
+        "הלבשה תחתונה", "חזייה", "חזי", "תחתונ", "גרב",
+    )):
         return "underwear"
-    if any(k in c for k in ("full body", "fullbody", "dress", "jumpsuit", "romper", "one piece", "suit", "overall", "gown")):
+    if any(k in c for k in (
+        "full body", "fullbody", "dress", "jumpsuit", "romper", "one piece", "suit", "overall", "gown",
+        "שמלה", "אוברול", "חליפה", "גוף מלא",
+    )):
         return "full_body"
-    if any(k in c for k in ("bottom", "pant", "jean", "trouser", "short", "skirt", "legging", "chino", "jogger")):
+    if any(k in c for k in (
+        "bottom", "pant", "jean", "trouser", "short", "skirt", "legging", "chino", "jogger",
+        "מכנסיים", "מכנס", "ג'ינס", "גינס", "חצאית", "שורט",
+    )):
         return "bottom"
-    if any(k in c for k in ("outer layer", "outerwear", "shell", "coat", "jacket", "parka", "blazer", "trench", "puffer", "windbreaker")):
+    if any(k in c for k in (
+        "outer layer", "outerwear", "shell", "coat", "jacket", "parka", "blazer", "trench", "puffer", "windbreaker",
+        "עליונית", "מעיל", "ז'קט", "זקט", "שכבה חיצונית",
+    )):
         return "outer_layer"
+    if any(k in c for k in ("חלק עליון", "חולצה", "שכבת בסיס", "שכבת ביניים", "סוודר")):
+        return "top"
     return "top"
 
 
@@ -354,59 +375,103 @@ def _parse_system_num(raw: str | None) -> tuple[str | None, float | None]:
         return (sys_code, None)
 
 
+def _pick_first_str(mapping: dict[str, Any], *keys: str) -> str | None:
+    for k in keys:
+        v = mapping.get(k)
+        if v is not None:
+            s = str(v).strip()
+            if s:
+                return s
+    return None
+
+
 def _derive_buyer_label_size(buyer: dict[str, Any], group: str) -> str | None:
-    bm = buyer.get("body_measurements")
+    bm = buyer.get("body_measurements") or buyer.get("measurements")
     if not isinstance(bm, dict):
         return None
     if group == "footwear":
-        return str(bm.get("shoe_size") or "").strip() or None
+        return _pick_first_str(bm, "shoe_size", "shoe_size_eu", "shoe_size_us", "footwear_size")
     if group == "bottom":
-        return str(bm.get("pants_size") or bm.get("shirt_size") or "").strip() or None
+        return _pick_first_str(bm, "pants_size", "shirt_size")
     if group == "full_body":
-        return str(bm.get("dress_size") or bm.get("shirt_size") or bm.get("pants_size") or "").strip() or None
+        return _pick_first_str(bm, "dress_size", "shirt_size", "pants_size")
     if group == "underwear":
-        return str(bm.get("bra_size") or bm.get("shirt_size") or bm.get("pants_size") or "").strip() or None
-    return str(bm.get("shirt_size") or "").strip() or None
+        buyer_sex = normalize_gender(buyer.get("sex") or buyer.get("gender"))
+        if buyer_sex == "women":
+            return _pick_first_str(bm, "bra_size", "shirt_size", "pants_size")
+        return _pick_first_str(bm, "shirt_size", "pants_size")
+    return _pick_first_str(bm, "shirt_size")
 
 
-def _compare_labels_eligible(listing_size: str | None, buyer_size: str | None, group: str) -> bool:
-    """Lightweight server-side label comparison used ONLY for fits_me filtering on fallback items."""
+def compare_labels(
+    listing_size: str | None,
+    buyer_size: str | None,
+    group: str = "top",
+) -> dict[str, Any]:
+    """Canonical size-label comparison with strict <= 0.5 numeric tolerance (Option A).
+
+    Returns ``{"match": bool | None, "difference": str}`` where ``difference`` is one of:
+    ``exact``, ``one_size``, ``too_large``, ``too_small``, ``different``,
+    ``missing_listing``, ``missing_user``.
+    """
     ls = str(listing_size or "").strip()
     bs = str(buyer_size or "").strip()
-    if not ls or not bs:
-        return False
+    if not ls:
+        return {"match": None, "difference": "missing_listing"}
+    if not bs:
+        return {"match": None, "difference": "missing_user"}
     if ls.lower() in _ONE_SIZE_STRINGS or bs.lower() in _ONE_SIZE_STRINGS:
-        return True
+        return {"match": True, "difference": "one_size"}
     if ls.upper() == bs.upper():
-        return True
+        return {"match": True, "difference": "exact"}
 
     lr = _parse_letter_range(ls)
     br = _parse_letter_range(bs)
     if lr is not None and br is not None:
-        return not (lr[1] < br[0] or lr[0] > br[1])
+        if lr[0] <= br[1] and br[0] <= lr[1]:
+            return {"match": True, "difference": "exact"}
+        return {
+            "match": False,
+            "difference": "too_large" if lr[0] > br[1] else "too_small",
+        }
 
     lsys, lnum = _parse_system_num(ls)
     bsys, bnum = _parse_system_num(bs)
     if lnum is not None and bnum is not None:
-        if group == "footwear":
+        if lsys and bsys and lsys == bsys:
+            l_comp, b_comp = lnum, bnum
+        elif group == "footwear":
             def _shoe_us(sys_c: str | None, val: float) -> float:
                 if sys_c == "EU" or (sys_c is None and 32.0 <= val <= 50.0):
                     return val - 33.0
                 if sys_c == "UK":
                     return val + 1.0
                 return val
-            return abs(_shoe_us(lsys, lnum) - _shoe_us(bsys, bnum)) <= 0.5
-        if lsys in ("EU", "IT", "FR"):
-            lnum = lnum - 32.0
-        elif lsys == "UK":
-            lnum = lnum - 4.0
-        if bsys in ("EU", "IT", "FR"):
-            bnum = bnum - 32.0
-        elif bsys == "UK":
-            bnum = bnum - 4.0
-        return abs(lnum - bnum) <= 1.0
 
-    return False
+            l_comp = _shoe_us(lsys, lnum)
+            b_comp = _shoe_us(bsys, bnum)
+        else:
+            def _apparel_us(sys_c: str | None, val: float, other_sys: str | None, other_val: float) -> float:
+                if sys_c in ("EU", "IT", "FR"):
+                    return val - 32.0
+                if sys_c == "UK":
+                    return val - 4.0
+                if sys_c is None and 32.0 <= val <= 56.0 and (other_sys in ("US", "UK") or other_val < 24.0):
+                    return val - 32.0
+                return val
+
+            l_comp = _apparel_us(lsys, lnum, bsys, bnum)
+            b_comp = _apparel_us(bsys, bnum, lsys, lnum)
+
+        # Canonical Option A tolerance: <= 0.5 for both footwear and apparel
+        if abs(l_comp - b_comp) <= 0.5:
+            return {"match": True, "difference": "exact"}
+        return {
+            "match": False,
+            "difference": "too_large" if l_comp > b_comp else "too_small",
+        }
+
+    return {"match": False, "difference": "different"}
 
 
 def _evaluate_dimension(
@@ -488,9 +553,15 @@ def compute_listing_fit_match(
         missing_seller: list[str] | None = None,
     ) -> dict[str, Any]:
         buyer_label = _derive_buyer_label_size(buyer, group)
-        label_ok = _compare_labels_eligible(listing.get("size"), buyer_label, group)
-        fits_me_eligible = (gender_match is not False) and label_ok
-        status: FitStatus = "mismatch" if gender_match is False else "fallback"
+        label_res = compare_labels(listing.get("size"), buyer_label, group)
+        size_match = label_res["match"]
+        size_difference = label_res["difference"]
+        fits_me_eligible = (gender_match is not False) and (size_match is True)
+        status: FitStatus = (
+            "mismatch"
+            if (gender_match is False or size_match is False)
+            else "fallback"
+        )
         return {
             "method": "label_fallback",
             "status": status,
@@ -498,6 +569,11 @@ def compute_listing_fit_match(
             "direction": None,
             "gender_match": gender_match,
             "gender_reason": gender_reason,
+            "listing_gender": listing_gender,
+            "buyer_gender": buyer_sex,
+            "size_match": size_match,
+            "size_difference": size_difference,
+            "buyer_size": buyer_label,
             "category_group": group,
             "fits_me_eligible": fits_me_eligible,
             "fallback_reason": reason,
@@ -515,6 +591,11 @@ def compute_listing_fit_match(
             "direction": "similar",
             "gender_match": gender_match,
             "gender_reason": gender_reason,
+            "listing_gender": listing_gender,
+            "buyer_gender": buyer_sex,
+            "size_match": True,
+            "size_difference": "one_size",
+            "buyer_size": None,
             "category_group": group,
             "fits_me_eligible": gender_match is not False,
             "fallback_reason": None,
@@ -666,6 +747,16 @@ def compute_listing_fit_match(
         else:
             direction = "similar"
 
+    size_match_val: bool | None = (status != "mismatch") if gender_match is not False else None
+    if status == "match":
+        size_diff_val = "exact"
+    elif direction == "likely_too_small":
+        size_diff_val = "too_small"
+    elif direction == "likely_too_large":
+        size_diff_val = "too_large"
+    else:
+        size_diff_val = "different"
+
     return {
         "method": "body_measurements",
         "status": status,
@@ -673,6 +764,11 @@ def compute_listing_fit_match(
         "direction": direction,
         "gender_match": gender_match,
         "gender_reason": gender_reason,
+        "listing_gender": listing_gender,
+        "buyer_gender": buyer_sex,
+        "size_match": size_match_val,
+        "size_difference": size_diff_val,
+        "buyer_size": _derive_buyer_label_size(buyer, group),
         "category_group": group,
         "fits_me_eligible": fits_me_eligible,
         "fallback_reason": None,

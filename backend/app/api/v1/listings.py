@@ -488,25 +488,18 @@ async def _hydrate_fit_matches(
             d["fit_match"] = fit
 
 
-@router.get("")
-async def browse_listings(
-    source: ListingSource | None = Query(default=None),
-    category: str | None = Query(default=None),
-    mode: ListingMode | None = Query(default=None),
-    seller_id: str | None = Query(default=None),
-    search: str | None = Query(default=None),
-    min_price_cents: int | None = Query(default=None, ge=0),
-    max_price_cents: int | None = Query(default=None, ge=0),
-    status: ListingStatus = Query(default="active"),
-    fits_me: bool = Query(default=False),
-    limit: int = Query(default=30, le=100),
-    skip: int = Query(default=0, ge=0),
-    lat: float | None = Query(default=None, ge=-90, le=90),
-    lng: float | None = Query(default=None, ge=-180, le=180),
-    radius_km: float | None = Query(default=None, ge=1, le=20037),
-    user: dict | None = Depends(get_current_user_optional),
+def _build_listing_browse_query(
+    *,
+    status: ListingStatus,
+    source: ListingSource | None,
+    category: str | None,
+    mode: ListingMode | None,
+    seller_id: str | None,
+    search: str | None,
+    min_price_cents: int | None,
+    max_price_cents: int | None,
 ) -> dict[str, Any]:
-    db = get_db()
+    """Build the canonical MongoDB filter shared by browse and NDJSON stream routes."""
     query: dict[str, Any] = {"status": status}
     if source:
         query["source"] = source
@@ -537,6 +530,122 @@ async def browse_listings(
         query.setdefault("financial_metadata.list_price_cents", {})["$lte"] = (
             max_price_cents
         )
+    return query
+
+
+def _build_geo_near_opts(
+    query: dict[str, Any],
+    lat: float,
+    lng: float,
+    radius_km: float | None,
+) -> dict[str, Any]:
+    geo_near_opts: dict[str, Any] = {
+        "near": {"type": "Point", "coordinates": [lng, lat]},
+        "distanceField": "distance_m",
+        "query": query,
+        "spherical": True,
+    }
+    if radius_km:
+        geo_near_opts["maxDistance"] = radius_km * 1000
+    return geo_near_opts
+
+
+def _decorate_listing_doc(
+    doc: dict[str, Any],
+    lat: float | None,
+    lng: float | None,
+    *,
+    from_geo_near: bool,
+) -> dict[str, Any]:
+    """Attach distance_km and strip private browse fields from a listing doc."""
+    if from_geo_near:
+        if "distance_m" in doc:
+            doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
+    elif lat is not None and lng is not None:
+        dist = calculate_distance_km(doc.get("location"), lat, lng)
+        if dist is not None:
+            doc["distance_km"] = dist
+    _sanitize_listing_browse_doc(doc)
+    return doc
+
+
+async def _fetch_fits_me_candidates(
+    db: Any,
+    query: dict[str, Any],
+    *,
+    user: dict[str, Any],
+    seller_id: str | None,
+    use_geo: bool,
+    lat: float | None,
+    lng: float | None,
+    radius_km: float | None,
+    candidate_cap: int = 500,
+    allow_disk_use: bool = False,
+) -> list[dict[str, Any]]:
+    """Fetch, decorate, fit-hydrate, and filter listings eligible for ``fits_me=true``."""
+    scoped_query = dict(query)
+    if not seller_id:
+        scoped_query["seller_id"] = {"$ne": user["id"]}
+
+    if use_geo and lat is not None and lng is not None:
+        pipeline = [
+            {"$geoNear": _build_geo_near_opts(scoped_query, lat, lng, radius_km)},
+            {"$limit": candidate_cap},
+            {"$project": {"_id": 0}},
+        ]
+        cursor = (
+            db.listings.aggregate(pipeline, allowDiskUse=True)
+            if allow_disk_use
+            else db.listings.aggregate(pipeline)
+        )
+        candidates: list[dict[str, Any]] = []
+        async for doc in cursor:
+            candidates.append(_decorate_listing_doc(doc, lat, lng, from_geo_near=True))
+    else:
+        candidates = await repos.find_many(
+            db.listings, scoped_query, sort=[("created_at", -1)], limit=candidate_cap, skip=0
+        )
+        for doc in candidates:
+            _decorate_listing_doc(doc, lat, lng, from_geo_near=False)
+
+    await _hydrate_fit_matches(db, candidates, user)
+    return [
+        d
+        for d in candidates
+        if isinstance(d.get("fit_match"), dict)
+        and d["fit_match"].get("fits_me_eligible") is True
+    ]
+
+
+@router.get("")
+async def browse_listings(
+    source: ListingSource | None = Query(default=None),
+    category: str | None = Query(default=None),
+    mode: ListingMode | None = Query(default=None),
+    seller_id: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    min_price_cents: int | None = Query(default=None, ge=0),
+    max_price_cents: int | None = Query(default=None, ge=0),
+    status: ListingStatus = Query(default="active"),
+    fits_me: bool = Query(default=False),
+    limit: int = Query(default=30, le=100),
+    skip: int = Query(default=0, ge=0),
+    lat: float | None = Query(default=None, ge=-90, le=90),
+    lng: float | None = Query(default=None, ge=-180, le=180),
+    radius_km: float | None = Query(default=None, ge=1, le=20037),
+    user: dict | None = Depends(get_current_user_optional),
+) -> dict[str, Any]:
+    db = get_db()
+    query = _build_listing_browse_query(
+        status=status,
+        source=source,
+        category=category,
+        mode=mode,
+        seller_id=seller_id,
+        search=search,
+        min_price_cents=min_price_cents,
+        max_price_cents=max_price_cents,
+    )
 
     # Geo-ranked browse: only run $geoNear if a specific radius filter is requested.
     # Otherwise, run a standard find so that listings with location=None are not excluded.
@@ -544,67 +653,26 @@ async def browse_listings(
     apply_fits_me = bool(fits_me and user and user.get("id"))
 
     if apply_fits_me:
-        # Exclude viewer's own listings from "Fits Me" buyer browse
-        if not seller_id:
-            query["seller_id"] = {"$ne": user["id"]}
-        candidate_cap = 500
-        if use_geo:
-            geo_near_opts = {
-                "near": {"type": "Point", "coordinates": [lng, lat]},
-                "distanceField": "distance_m",
-                "query": query,
-                "spherical": True,
-            }
-            if radius_km:
-                geo_near_opts["maxDistance"] = radius_km * 1000
-            pipeline = [
-                {"$geoNear": geo_near_opts},
-                {"$limit": candidate_cap},
-                {"$project": {"_id": 0}},
-            ]
-            cursor = db.listings.aggregate(pipeline)
-            candidates: list[dict[str, Any]] = []
-            async for doc in cursor:
-                if "distance_m" in doc:
-                    doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
-                _sanitize_listing_browse_doc(doc)
-                candidates.append(doc)
-        else:
-            candidates = await repos.find_many(
-                db.listings, query, sort=[("created_at", -1)], limit=candidate_cap, skip=0
-            )
-            for doc in candidates:
-                if lat is not None and lng is not None:
-                    dist = calculate_distance_km(doc.get("location"), lat, lng)
-                    if dist is not None:
-                        doc["distance_km"] = dist
-                _sanitize_listing_browse_doc(doc)
-        await _hydrate_fit_matches(db, candidates, user)
-        matched = [
-            d
-            for d in candidates
-            if isinstance(d.get("fit_match"), dict)
-            and d["fit_match"].get("fits_me_eligible") is True
-        ]
-        total = len(matched)
+        matched = await _fetch_fits_me_candidates(
+            db,
+            query,
+            user=user,
+            seller_id=seller_id,
+            use_geo=use_geo,
+            lat=lat,
+            lng=lng,
+            radius_km=radius_km,
+        )
         return {
             "items": matched[skip : skip + limit],
-            "total": total,
+            "total": len(matched),
             "limit": limit,
             "skip": skip,
         }
 
-    if use_geo:
-        geo_near_opts = {
-            "near": {"type": "Point", "coordinates": [lng, lat]},
-            "distanceField": "distance_m",
-            "query": query,
-            "spherical": True,
-        }
-        if radius_km:
-            geo_near_opts["maxDistance"] = radius_km * 1000
+    if use_geo and lat is not None and lng is not None:
         pipeline = [
-            {"$geoNear": geo_near_opts},
+            {"$geoNear": _build_geo_near_opts(query, lat, lng, radius_km)},
             {"$skip": skip},
             {"$limit": limit},
             {"$project": {"_id": 0}},
@@ -612,24 +680,13 @@ async def browse_listings(
         cursor = db.listings.aggregate(pipeline)
         items: list[dict[str, Any]] = []
         async for doc in cursor:
-            if "distance_m" in doc:
-                doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
-            _sanitize_listing_browse_doc(doc)
-            items.append(doc)
-        await _hydrate_fit_matches(db, items, user)
-        total = await repos.count(db.listings, query)
-        return {"items": items, "total": total, "limit": limit, "skip": skip}
-
-    items = await repos.find_many(
-        db.listings, query, sort=[("created_at", -1)], limit=limit, skip=skip
-    )
-    # Calculate distance in Python for any listings that do have location info
-    for doc in items:
-        if lat is not None and lng is not None:
-            dist = calculate_distance_km(doc.get("location"), lat, lng)
-            if dist is not None:
-                doc["distance_km"] = dist
-        _sanitize_listing_browse_doc(doc)
+            items.append(_decorate_listing_doc(doc, lat, lng, from_geo_near=True))
+    else:
+        items = await repos.find_many(
+            db.listings, query, sort=[("created_at", -1)], limit=limit, skip=skip
+        )
+        for doc in items:
+            _decorate_listing_doc(doc, lat, lng, from_geo_near=False)
 
     await _hydrate_fit_matches(db, items, user)
     total = await repos.count(db.listings, query)
@@ -654,74 +711,24 @@ async def browse_listings_stream(
     radius_km: float | None = Query(default=None, ge=1, le=20037),
     user: dict | None = Depends(get_current_user_optional),
 ):
-    # Geo-ranked browse: only run $geoNear if a specific radius filter is requested.
-    # Otherwise, run a standard find so that listings with location=None are not excluded.
-    use_geo = lat is not None and lng is not None and radius_km is not None
-    
-    # Indicate to client whether coordinates are available in start event
-    start_geo = lat is not None and lng is not None
     """**NDJSON-streaming** counterpart to ``GET /listings``.
 
-    Same filters, same ranking (incl. geo ``$geoNear``), but each
-    matching listing is emitted as a separate JSON line so the
-    Marketplace grid can paint listings as they arrive instead of
-    waiting for the full result set. Time-to-first-listing on a cold
-    geo query drops from ~400-700 ms to ~150 ms on the Hetzner box
-    measured in production.
-
-    Wire format
-    ===========
-    ``application/x-ndjson``. One JSON object per line:
-
-      * ``{"type":"start", "total":N, "geo":bool}`` — total count
-        (pre-pagination) the client should expect to fill its grid.
-        ``geo=true`` when the query ran through ``$geoNear`` so the
-        client knows to expect ``distance_km`` on each item.
-      * ``{"type":"item", "data": {...listing...}}`` — one full
-        listing document per line. ``data`` is the exact same shape
-        the JSON endpoint returns inside its ``items`` array, so
-        the client can append directly to the same render path.
-      * ``{"type":"done", "emitted":N}`` — how many ``item`` lines
-        were actually sent (≤ ``limit``); lets the client distinguish
-        "fewer-than-page-size results" from "stream truncated".
-
-    The new ``api.streamListings`` helper on the frontend consumes
-    this directly into ``marketplaceStore.browseProgress`` and
-    splices each item onto the visible grid.
+    Same filters, same ranking (incl. geo ``$geoNear``), same fit matching,
+    emitted as newline-delimited JSON objects: ``start``, ``item``, ``done``.
     """
-    db = get_db()
-    query: dict[str, Any] = {"status": status}
-    if source:
-        query["source"] = source
-    cat_filter = _build_category_filter(category)
-    if cat_filter:
-        query["category"] = cat_filter
-    if mode:
-        query["mode"] = mode
-    if seller_id:
-        query["seller_id"] = seller_id
-    if search:
-        needles = get_search_needles(search)
-        if needles:
-            rgx = "|".join(re.escape(n) for n in needles)
-            query["$or"] = [
-                {"title": {"$regex": rgx, "$options": "i"}},
-                {"description": {"$regex": rgx, "$options": "i"}},
-                {"brand": {"$regex": rgx, "$options": "i"}},
-                {"category": {"$regex": rgx, "$options": "i"}},
-                {"tags": {"$regex": rgx, "$options": "i"}},
-                {"cultural_tags": {"$regex": rgx, "$options": "i"}},
-            ]
-    if min_price_cents is not None:
-        query.setdefault("financial_metadata.list_price_cents", {})["$gte"] = (
-            min_price_cents
-        )
-    if max_price_cents is not None:
-        query.setdefault("financial_metadata.list_price_cents", {})["$lte"] = (
-            max_price_cents
-        )
-
     use_geo = lat is not None and lng is not None and radius_km is not None
+    start_geo = lat is not None and lng is not None
+    db = get_db()
+    query = _build_listing_browse_query(
+        status=status,
+        source=source,
+        category=category,
+        mode=mode,
+        seller_id=seller_id,
+        search=search,
+        min_price_cents=min_price_cents,
+        max_price_cents=max_price_cents,
+    )
     apply_fits_me = bool(fits_me and user and user.get("id"))
 
     async def gen():
@@ -749,47 +756,17 @@ async def browse_listings_stream(
 
         try:
             if apply_fits_me:
-                if not seller_id:
-                    query["seller_id"] = {"$ne": user["id"]}
-                candidate_cap = 500
-                if use_geo:
-                    geo_near_opts = {
-                        "near": {"type": "Point", "coordinates": [lng, lat]},
-                        "distanceField": "distance_m",
-                        "query": query,
-                        "spherical": True,
-                    }
-                    if radius_km:
-                        geo_near_opts["maxDistance"] = radius_km * 1000
-                    pipeline = [
-                        {"$geoNear": geo_near_opts},
-                        {"$limit": candidate_cap},
-                        {"$project": {"_id": 0}},
-                    ]
-                    cursor = db.listings.aggregate(pipeline, allowDiskUse=True)
-                    candidates: list[dict[str, Any]] = []
-                    async for doc in cursor:
-                        if "distance_m" in doc:
-                            doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
-                        _sanitize_listing_browse_doc(doc)
-                        candidates.append(doc)
-                else:
-                    candidates = await repos.find_many(
-                        db.listings, query, sort=[("created_at", -1)], limit=candidate_cap, skip=0
-                    )
-                    for doc in candidates:
-                        if lat is not None and lng is not None:
-                            dist = calculate_distance_km(doc.get("location"), lat, lng)
-                            if dist is not None:
-                                doc["distance_km"] = dist
-                        _sanitize_listing_browse_doc(doc)
-                await _hydrate_fit_matches(db, candidates, user)
-                matched = [
-                    d
-                    for d in candidates
-                    if isinstance(d.get("fit_match"), dict)
-                    and d["fit_match"].get("fits_me_eligible") is True
-                ]
+                matched = await _fetch_fits_me_candidates(
+                    db,
+                    query,
+                    user=user,
+                    seller_id=seller_id,
+                    use_geo=use_geo,
+                    lat=lat,
+                    lng=lng,
+                    radius_km=radius_km,
+                    allow_disk_use=True,
+                )
                 yield (
                     json.dumps(
                         {"type": "start", "total": len(matched), "geo": start_geo}
@@ -803,8 +780,6 @@ async def browse_listings_stream(
                 yield json.dumps({"type": "done", "emitted": emitted}) + "\n"
                 return
 
-            # Total is computed once up-front so the client can size its
-            # skeleton grid before listings start streaming in.
             total = await repos.count(db.listings, query)
             yield (
                 json.dumps(
@@ -813,32 +788,14 @@ async def browse_listings_stream(
                 + "\n"
             )
 
-            if use_geo:
-                geo_near_opts = {
-                    "near": {"type": "Point", "coordinates": [lng, lat]},
-                    "distanceField": "distance_m",
-                    "query": query,
-                    "spherical": True,
-                }
-                if radius_km:
-                    geo_near_opts["maxDistance"] = radius_km * 1000
+            if use_geo and lat is not None and lng is not None:
                 pipeline = [
-                    {"$geoNear": geo_near_opts},
+                    {"$geoNear": _build_geo_near_opts(query, lat, lng, radius_km)},
                     {"$skip": skip},
                     {"$limit": limit},
                     {"$project": {"_id": 0}},
                 ]
                 cursor = db.listings.aggregate(pipeline, allowDiskUse=True)
-                async for doc in cursor:
-                    if "distance_m" in doc:
-                        doc["distance_km"] = round(doc["distance_m"] / 1000, 1)
-                    _sanitize_listing_browse_doc(doc)
-                    await _attach_fit_single(doc)
-                    yield (
-                        json.dumps({"type": "item", "data": doc}) + "\n"
-                    )
-                    emitted += 1
-                    await asyncio.sleep(0)
             else:
                 cursor = (
                     db.listings.find(query, {"_id": 0})
@@ -847,25 +804,15 @@ async def browse_listings_stream(
                     .skip(skip)
                     .limit(limit)
                 )
-                async for doc in cursor:
-                    if lat is not None and lng is not None:
-                        dist = calculate_distance_km(doc.get("location"), lat, lng)
-                        if dist is not None:
-                            doc["distance_km"] = dist
-                    _sanitize_listing_browse_doc(doc)
-                    await _attach_fit_single(doc)
-                    yield (
-                        json.dumps({"type": "item", "data": doc}) + "\n"
-                    )
-                    emitted += 1
-                    # Yield to the loop every row so the bytes actually
-                    # leave the box one-by-one instead of being coalesced
-                    # into one big TCP write at the end.
-                    await asyncio.sleep(0)
 
-            yield (
-                json.dumps({"type": "done", "emitted": emitted}) + "\n"
-            )
+            async for doc in cursor:
+                _decorate_listing_doc(doc, lat, lng, from_geo_near=use_geo)
+                await _attach_fit_single(doc)
+                yield json.dumps({"type": "item", "data": doc}) + "\n"
+                emitted += 1
+                await asyncio.sleep(0)
+
+            yield json.dumps({"type": "done", "emitted": emitted}) + "\n"
         except Exception as exc:
             logger.error("Error in browse_listings_stream for query %s: %s", query, exc, exc_info=True)
             yield (

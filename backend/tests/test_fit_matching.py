@@ -6,7 +6,11 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.services.fit_matching import (
+    classify_category_group,
+    compare_labels,
     compute_listing_fit_match,
+    infer_listing_gender,
+    normalize_gender,
     normalize_measurements_to_metric,
 )
 
@@ -384,13 +388,97 @@ async def test_listings_api_privacy_and_fits_me_filter(monkeypatch):
         assert bdata["total"] == 1
         assert [x["id"] for x in bdata["items"]] == ["lst-match"]
 
-        # 3. Stream with fits_me=true emits accurate start.total and only matching item
+        # 3. Stream with fits_me=true emits accurate start.total and identical fit_match verdicts
         r_stream = await ac.get("/api/v1/listings/stream?fits_me=true")
         assert r_stream.status_code == 200
         events = [json.loads(ln) for ln in r_stream.text.strip().splitlines() if ln.strip()]
         assert events[0]["type"] == "start"
-        assert events[0]["total"] == 1
-        emitted_ids = [ev["data"]["id"] for ev in events if ev["type"] == "item"]
-        assert emitted_ids == ["lst-match"]
+        assert events[0]["total"] == bdata["total"] == 1
+        stream_items = [ev["data"] for ev in events if ev["type"] == "item"]
+        assert [x["id"] for x in stream_items] == [x["id"] for x in bdata["items"]] == ["lst-match"]
+        assert stream_items[0]["fit_match"] == bdata["items"][0]["fit_match"]
         assert events[-1]["type"] == "done"
         assert events[-1]["emitted"] == 1
+
+
+def test_gender_and_hebrew_category_classification():
+    assert normalize_gender("men's") == "men"
+    assert normalize_gender("MALE") == "men"
+    assert normalize_gender("female") == "women"
+    assert normalize_gender("Women") == "women"
+    assert normalize_gender("Unisex") == "unisex"
+    assert normalize_gender("kids") == "kids"
+    assert normalize_gender("unknown") is None
+
+    assert infer_listing_gender({"title": "Vintage Men's Leather Jacket"}) == "men"
+    assert infer_listing_gender({"title": "Elegant Floral Summer Dress for Women"}) == "women"
+    assert infer_listing_gender({"tags": ["unisex", "cotton"]}) == "unisex"
+    assert infer_listing_gender({"title": "Toddler Denim Overalls"}) == "kids"
+
+    assert classify_category_group("חלק עליון") == "top"
+    assert classify_category_group("מכנסיים") == "bottom"
+    assert classify_category_group("נעליים") == "footwear"
+    assert classify_category_group("שמלה") == "full_body"
+    assert classify_category_group("עליונית") == "outer_layer"
+    assert classify_category_group("כובע") == "accessory"
+
+
+def test_compare_labels_option_a_strict_tolerance():
+    # Exact / letter ranges / composite / one size
+    assert compare_labels("M", "M") == {"match": True, "difference": "exact"}
+    assert compare_labels("xl", "XL") == {"match": True, "difference": "exact"}
+    assert compare_labels("XXL", "2XL") == {"match": True, "difference": "exact"}
+    assert compare_labels("L", "M") == {"match": False, "difference": "too_large"}
+    assert compare_labels("S", "XL") == {"match": False, "difference": "too_small"}
+    assert compare_labels("M/L", "M", "top") == {"match": True, "difference": "exact"}
+    assert compare_labels("M/L", "XS", "top") == {"match": False, "difference": "too_large"}
+    assert compare_labels("M", "6 / M", "full_body") == {"match": True, "difference": "exact"}
+    assert compare_labels("One Size", "M") == {"match": True, "difference": "one_size"}
+    assert compare_labels("OS", "32") == {"match": True, "difference": "one_size"}
+
+    # Footwear EU/US conversion (<= 0.5)
+    assert compare_labels("EU 42", "US 9", "footwear") == {"match": True, "difference": "exact"}
+    assert compare_labels("42", "9", "footwear") == {"match": True, "difference": "exact"}
+    assert compare_labels("EU 44", "US 9", "footwear") == {"match": False, "difference": "too_large"}
+
+    # Option A strict <= 0.5 tolerance for apparel numeric sizes
+    assert compare_labels("32", "32", "bottom") == {"match": True, "difference": "exact"}
+    assert compare_labels("34", "32", "bottom") == {"match": False, "difference": "too_large"}
+    assert compare_labels("US 9", "US 8", "bottom") == {"match": False, "difference": "too_large"}
+    assert compare_labels("EU 38", "EU 39", "bottom") == {"match": False, "difference": "too_small"}
+    assert compare_labels("9.5", "10", "footwear") == {"match": True, "difference": "exact"}
+    assert compare_labels("9", "10", "footwear") == {"match": False, "difference": "too_small"}
+
+    # Missing inputs
+    assert compare_labels("", "M") == {"match": None, "difference": "missing_listing"}
+    assert compare_labels("M", "") == {"match": None, "difference": "missing_user"}
+
+
+def test_enriched_label_fallback_verdict_fields():
+    # Gender + size mismatch on fallback listing
+    res_both = compute_listing_fit_match(
+        {"id": "l1", "seller_id": "s1", "source": "Brand", "category": "Bottom", "gender": "men", "size": "36"},
+        seller=None,
+        buyer={"id": "b1", "sex": "female", "body_measurements": {"pants_size": "30"}},
+    )
+    assert res_both["method"] == "label_fallback"
+    assert res_both["status"] == "mismatch"
+    assert res_both["gender_match"] is False
+    assert res_both["gender_reason"] == "men_on_women"
+    assert res_both["listing_gender"] == "men"
+    assert res_both["buyer_gender"] == "women"
+    assert res_both["size_match"] is False
+    assert res_both["size_difference"] == "too_large"
+    assert res_both["buyer_size"] == "30"
+    assert res_both["fits_me_eligible"] is False
+
+    # Hebrew category + matching range label
+    res_he = compute_listing_fit_match(
+        {"id": "l2", "seller_id": "s1", "source": "Brand", "category": "חלק עליון", "gender": "men", "size": "M/L"},
+        seller=None,
+        buyer={"id": "b2", "sex": "male", "body_measurements": {"shirt_size": "M"}},
+    )
+    assert res_he["size_match"] is True
+    assert res_he["size_difference"] == "exact"
+    assert res_he["gender_match"] is True
+    assert res_he["fits_me_eligible"] is True

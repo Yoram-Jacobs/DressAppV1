@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { compareSizes, checkListingFit } from '../fitCompatibility';
+import { checkListingFit } from '../fitCompatibility';
 import { deriveSizeFromPreferences } from '../size_preferences';
 
 jest.mock('@react-three/fiber', () => ({
@@ -19,21 +19,32 @@ jest.mock('three', () => ({
 import { getFullAvatarAnatomy } from '../../components/DynamicAvatar';
 
 describe('P1 Sizing, Fit Compatibility & 2D ANSUR II Calibration', () => {
-  test('BUG-ML-05: compareSizes handles EU/US footwear conversion, M/L ranges, composite labels, and Hebrew categories', () => {
-    expect(compareSizes('EU 42', 'US 9', 'Footwear')).toEqual({ match: true, difference: 'exact' });
-    expect(compareSizes('42', '9', 'shoes')).toEqual({ match: true, difference: 'exact' });
-    expect(compareSizes('EU 44', 'US 9', 'Footwear')).toEqual({ match: false, difference: 'too_large' });
-    expect(compareSizes('M/L', 'M', 'Top')).toEqual({ match: true, difference: 'exact' });
-    expect(compareSizes('M/L', 'XS', 'Top')).toEqual({ match: false, difference: 'too_large' });
-    expect(compareSizes('M', '6 / M', 'Dress')).toEqual({ match: true, difference: 'exact' });
-
+  test('BUG-ML-05: deriveSizeFromPreferences handles Hebrew categories and checkListingFit formats server fit_match', () => {
     const user = {
       sex: 'male',
       body_measurements: { shirt_size: 'M', shoe_size_us: '9' },
     };
     expect(deriveSizeFromPreferences(user, { category: 'חלק עליון' })).toBe('M');
     expect(deriveSizeFromPreferences(user, { category: 'Footwear' })).toBe('9');
-    const fit = checkListingFit({ category: 'חלק עליון', size: 'M/L', gender: 'men' }, user);
+    const fit = checkListingFit(
+      {
+        category: 'חלק עליון',
+        size: 'M/L',
+        gender: 'men',
+        fit_match: {
+          method: 'label_fallback',
+          status: 'fallback',
+          gender_match: true,
+          listing_gender: 'men',
+          buyer_gender: 'men',
+          size_match: true,
+          size_difference: 'exact',
+          buyer_size: 'M',
+          fits_me_eligible: true,
+        },
+      },
+      user
+    );
     expect(fit.isCompatible).toBe(true);
     expect(fit.hasSizeMismatch).toBe(false);
   });

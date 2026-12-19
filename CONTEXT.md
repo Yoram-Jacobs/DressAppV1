@@ -30,8 +30,8 @@ graph TD
 * **Key Components:** [`gemini_stylist.py`](backend/app/services/gemini_stylist.py), [`outfit_composer.py`](backend/app/services/outfit_composer.py), [`calendar_service.py`](backend/app/services/calendar_service.py), [`i18n.py`](backend/app/services/i18n.py).
 
 ### 4. Marketplace Context
-* **Responsibility:** Swap & sell listings, geo-fenced search queries, item listings, and secure transaction workflows.
-* **Key Components:** [`listings.py`](backend/app/api/v1/listings.py), [`marketplace_search.py`](backend/app/services/marketplace_search.py).
+* **Responsibility:** Swap & sell listings, geo-fenced search queries, item listings, backend-authoritative privacy-safe fit matching (see [ADR-0009](docs/adr/0009-backend-authoritative-fit-matching.md)), and secure transaction workflows.
+* **Key Components:** [`listings.py`](backend/app/api/v1/listings.py), [`marketplace_search.py`](backend/app/services/marketplace_search.py), [`fit_matching.py`](backend/app/services/fit_matching.py), [`fitPresenter.js`](packages/api-client/src/fitPresenter.js).
 
 ### 5. Experts & Advertising Campaigns Context
 * **Responsibility:** Directory of vetted tailors/stylists, self-serve promo campaign management, performance reports, and daily $1.00 USD ad ticker placement.
@@ -58,6 +58,7 @@ graph TD
 | **DPP (Digital Product Passport)**| Closet | Standard-compliant product metadata (fabric composition, brand traceability, care instructions) parsed from QR codes. |
 | **Stylist Session** | Stylist | An active chat session (text or voice) where outfit recommendations are tailored to the user's local weather and calendar events. |
 | **Listing** | Marketplace | A closet item designated by a user for sale, trade, or donation on the community feed. |
+| **FitMatching / FitMatchResult** | Marketplace | The backend-authoritative module (`fit_matching.py`) and privacy-safe verdict schema (`listing.fit_match`) evaluating body measurements, label fallback (`<= 0.5` numeric tolerance), and accessory exemption, formatted on Web & Mobile via `@dressapp/api-client`'s thin `fitPresenter.js` ([ADR-0009](docs/adr/0009-backend-authoritative-fit-matching.md)). |
 | **Ad Campaign** | Experts | A self-serve advertisement set up by an expert stylist or business, billing daily via PayPal for home feed ad placement. |
 | **Credits** | Billing | Pre-purchased virtual currency used to pay for premium stylist actions (such as high-quality outfit generation or Nano Banana image inpainting). |
 | **Canonical i18n Store** | Shared / Platform | The single locale module (`packages/i18n/` — `languages.json` and 13 `locales/*.json` files) consumed by Web, Mobile, and Backend via thin platform adapters ([ADR-0008](docs/adr/0008-single-canonical-i18n-tree.md)). |

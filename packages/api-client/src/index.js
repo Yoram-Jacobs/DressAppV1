@@ -98,4 +98,6 @@ export { calendar, misc, campaignApi, sync, syncManager };
 // Streaming utilities
 // ============================================================
 export { streamNdjson } from './streamNdjson.js';
+export { presentListingFit, checkListingFit, getCardFitBadge } from './fitPresenter.js';
+export { deriveSizeFromPreferences } from './sizePreferences.js';
 
