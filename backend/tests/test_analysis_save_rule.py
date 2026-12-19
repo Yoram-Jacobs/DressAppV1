@@ -51,7 +51,7 @@ async def test_analyze_does_not_save_to_closet_by_default():
          patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
-         patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock) as mock_save:
+         patch("app.services.closet_item_lifecycle.save_closet_item_document", new_callable=AsyncMock) as mock_save:
 
         resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
         # Read the streamed frames
@@ -111,7 +111,7 @@ async def test_analyze_saves_only_when_explicitly_requested():
          patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
-         patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock, return_value=saved_doc) as mock_save:
+         patch("app.services.closet_item_lifecycle.save_closet_item_document", new_callable=AsyncMock, return_value=saved_doc) as mock_save:
 
         resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
         frames = []
@@ -165,7 +165,7 @@ async def test_batch_sync_does_not_save_by_default():
          patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
-         patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock) as mock_save:
+         patch("app.services.closet_item_lifecycle.save_closet_item_document", new_callable=AsyncMock) as mock_save:
 
         resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
         body_bytes = b"".join([chunk async for chunk in resp.body_iterator])
@@ -281,7 +281,7 @@ async def test_analyze_auto_save_persists_after_client_disconnect():
          patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, side_effect=dup_side_effect), \
-         patch("app.api.v1.closet.items.save_closet_item_document", side_effect=fake_save):
+         patch("app.services.closet_item_lifecycle.save_closet_item_document", side_effect=fake_save):
 
         resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
         gen = resp.body_iterator
@@ -345,7 +345,7 @@ async def test_analyze_auto_save_skips_exact_duplicate_even_after_disconnect():
          patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value={"id": "existing-1", "title": "Exact Dup Tee", "match_reason": "visual_hash_exact"}), \
-         patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock) as mock_save:
+         patch("app.services.closet_item_lifecycle.save_closet_item_document", new_callable=AsyncMock) as mock_save:
 
         resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
         gen = resp.body_iterator
@@ -402,7 +402,7 @@ async def test_analyze_passes_wait_for_matte_and_defer_matte_frame_flag():
          patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
-         patch("app.api.v1.closet.items.save_closet_item_document", side_effect=fake_save):
+         patch("app.services.closet_item_lifecycle.save_closet_item_document", side_effect=fake_save):
 
         resp = await analyze_item_image(payload=payload, request=mock_request, user=user)
         async for _ in resp.body_iterator:
@@ -424,7 +424,7 @@ async def test_defer_matte_prevents_pseudo_png_promotion_and_queues_bg_matte():
     import io
     from PIL import Image
     from app.api.v1.closet.common import CreateItemIn
-    from app.api.v1.closet.items import save_closet_item_document
+    from app.services.closet_item_lifecycle import save_closet_item_document
     from app.services.encoder_pipeline import process_image_pipeline
 
     buf = io.BytesIO()
@@ -458,9 +458,9 @@ async def test_defer_matte_prevents_pseudo_png_promotion_and_queues_bg_matte():
         def add_task(self, fn, *args):
             scheduled_bg.append((fn.__name__, args))
 
-    with patch("app.api.v1.closet.items.get_db", return_value=mock_db), \
-         patch("app.api.v1.closet.items.repos.insert", side_effect=fake_insert), \
-         patch("app.api.v1.closet.items.fashion_clip_service", None), \
+    with patch("app.services.closet_item_lifecycle.get_db", return_value=mock_db), \
+         patch("app.services.closet_item_lifecycle.repos.insert", side_effect=fake_insert), \
+         patch("app.services.closet_item_lifecycle.fashion_clip_service", None), \
          patch("app.services.upload_manager.UploadManager.upload_data_url", new_callable=AsyncMock, return_value="/static/uploads/raw.png"), \
          patch("app.services.thumbnails.ensure_thumbnail_and_placeholder", new_callable=AsyncMock, return_value=("thumb", "ph")), \
          patch("app.services.sync_service.broadcast_sync_event", new_callable=AsyncMock):

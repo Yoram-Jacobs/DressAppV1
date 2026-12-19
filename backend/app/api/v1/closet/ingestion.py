@@ -38,298 +38,6 @@ from app.api.v1.closet.common import (
 router = APIRouter()
 
 # hallucinations).
-class PreflightPhotoIn(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    image_base64: str | None = None
-    # SHA-256 hex digest of the raw file bytes (64 lowercase chars).
-    # Catches exact-byte re-uploads.
-    sha256: str | None = None
-    # 16-char hex aHash. Catches visually-identical re-uploads even
-    # after JPEG re-compression / resizing. Optional — the frontend
-    # computes it via canvas + the in-browser hashing helper.
-    phash: str | None = None
-    # Phase Z2.2 — 48-char hex colour signature (4 quadrants × 3
-    # channels). Used together with ``phash`` so two same-shape
-    # garments of *different* colours (e.g. navy vs grey shorts) are
-    # not mis-flagged as duplicates. Optional; absence = phash-only
-    # behaviour.
-    color_sig: str | None = None
-    # Optional, surfaced back to the UI so the dialog can show
-    # "IMG_1742.jpg looks like a duplicate of …".
-    filename: str | None = None
-    size_bytes: int | None = None
-
-
-class PreflightIn(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    photos: list[PreflightPhotoIn] = Field(default_factory=list, max_length=200)
-
-
-@router.post("/preflight")
-async def preflight_duplicates(
-    payload: PreflightIn, user: dict = Depends(get_current_user)
-) -> dict[str, Any]:
-    """**DEPRECATED — kept mounted as a fallback for older clients.**
-
-    As of Phase Z3, modern clients run this lookup locally against the
-    cached ``closetStore`` (see ``frontend/src/lib/duplicateDetection.js``)
-    and never call this endpoint on the hot path. Slated for removal
-    after one or two release cycles — track via the
-    ``Z3-preflight-removal`` backlog item in ``docs/chat_summary.md``.
-    The endpoint also doubled as the opportunistic phash/color-sig
-    backfill site; that backfill now relies on natural traffic to the
-    ``POST /closet/{id}/photo`` and ``POST /closet`` paths, both of
-    which compute fresh signatures and persist them server-side.
-
-    Return any closet entries that already carry one of the supplied
-    SHA-256 / aHash values. The response is structured for direct
-    rendering by the duplicate-confirm dialog: each match carries the
-    existing item's id, title, ``thumbnail_data_url`` and the incoming
-    photo's filename so the UI can show side-by-side previews.
-
-    Matching strategy (cheapest first):
-      1. ``source_sha256`` exact match — catches re-uploads of the
-         exact JPEG bytes for items uploaded after Phase Z2 shipped.
-      2. ``source_phash`` Hamming distance \u2264 6 bits — catches
-         visual duplicates including legacy items whose original
-         bytes were never stored. We lazily compute and persist the
-         phash for any closet item that doesn't have one yet, so the
-         backfill happens in the background as users use the app.
-    """
-    import hashlib
-    from app.services.image_hash import (
-        average_hash,
-        color_signature,
-        compute_signatures,
-        is_duplicate_match,
-    )
-
-    for p in payload.photos:
-        if getattr(p, "image_base64", None):
-            try:
-                raw_b64 = p.image_base64
-                if raw_b64.startswith("data:"):
-                    raw_b64 = raw_b64.split(",", 1)[1]
-                img_bytes = base64.b64decode(raw_b64)
-                if not p.sha256:
-                    p.sha256 = hashlib.sha256(img_bytes).hexdigest()
-                if not p.phash:
-                    p.phash = average_hash(img_bytes)
-                if not p.color_sig:
-                    p.color_sig = color_signature(img_bytes)
-            except Exception as exc:
-                logger.warning("Failed to compute hash for preflight photo: %r", exc)
-
-    # Surface every hit so we can confirm via prod logs when client
-    # traffic to this endpoint has dropped to zero — that's the
-    # signal that it's safe to delete in the Z3 removal pass.
-    logger.warning(
-        "DEPRECATED endpoint hit: POST /closet/preflight user=%s photos=%d "
-        "(client should use lib/duplicateDetection.js instead)",
-        user.get("id"), len(payload.photos or []),
-    )
-
-    db = get_db()
-    if not payload.photos:
-        return {"matches": []}
-
-    sha_set = {p.sha256 for p in payload.photos if p.sha256}
-    has_any_fp = bool(sha_set) or any(p.phash for p in payload.photos)
-    if not has_any_fp:
-        return {"matches": []}
-
-    # Single round-trip: pull the user's whole closet (id + hash
-    # fields + a thumbnail for the dialog). Even at 500+ items this
-    # is sub-100 ms on a warm Mongo and the projection keeps the
-    # payload small.
-    cursor = db.closet_items.find(
-        {"user_id": user["id"]},
-        {
-            "_id": 0,
-            "id": 1,
-            "title": 1,
-            "name": 1,
-            "item_type": 1,
-            "sub_category": 1,
-            "color": 1,
-            "thumbnail_data_url": 1,
-            "clean_image_url": 1,
-            "image_variants": 1,
-            "source_sha256": 1,
-            "source_phash": 1,
-            "source_color_sig": 1,
-            "source_filename": 1,
-            "source_size_bytes": 1,
-            "is_duplicate": 1,
-        },
-    )
-
-    candidates: list[dict[str, Any]] = []
-    async for row in cursor:
-        candidates.append(row)
-
-    # Lazy phash + colour-sig backfill, **bounded by both row count
-    # and wall-clock** so a large closet (300+ items) with big inline
-    # thumbnails doesn't block the upload flow on a multi-second PIL
-    # decode storm. Each row that's missing a hash contributes
-    # ~30–500 ms (the decode dominates and scales with thumbnail size,
-    # which on production can be a multi-MB original image). An
-    # uncapped backfill on a 300-item closet measured ~3 minutes in
-    # production — turning a 1 s upload pre-flight into a UX-breaking
-    # wait.
-    #
-    # We process up to ``_BACKFILL_CAP_PER_REQUEST`` rows OR
-    # ``_BACKFILL_TIME_BUDGET_S`` seconds, whichever comes first
-    # (iteration order = Mongo insertion order, i.e. most recent
-    # uploads first). Rows we skip stay un-backfilled this round and
-    # are picked up on subsequent calls. Net: monotonic convergence
-    # with bounded latency.
-    _BACKFILL_CAP_PER_REQUEST = 50
-    _BACKFILL_TIME_BUDGET_S = 5.0
-    import time as _time
-    _start = _time.monotonic()
-    backfill_writes: list[tuple[str, dict[str, str]]] = []
-    backfill_remaining = 0
-    for row in candidates:
-        patch: dict[str, str] = {}
-        needs_phash = not row.get("source_phash")
-        needs_color = not row.get("source_color_sig")
-        if not needs_phash and not needs_color:
-            continue
-        if (
-            len(backfill_writes) >= _BACKFILL_CAP_PER_REQUEST
-            or (_time.monotonic() - _start) >= _BACKFILL_TIME_BUDGET_S
-        ):
-            backfill_remaining += 1
-            continue
-        src = (
-            # Use clean_image_url as the authoritative single-source ground truth.
-            _get_item_image_url(row)
-        )
-        if not src:
-            continue
-        # Decode ONCE per row and produce whichever signature(s) the
-        # row is missing. Halves request latency on large closets vs
-        # decoding twice.
-        ph_new, cs_new = compute_signatures(src)
-        if needs_phash and ph_new:
-            row["source_phash"] = ph_new
-            patch["source_phash"] = ph_new
-        if needs_color and cs_new:
-            row["source_color_sig"] = cs_new
-            patch["source_color_sig"] = cs_new
-        if patch:
-            backfill_writes.append((row["id"], patch))
-    if backfill_remaining:
-        logger.info(
-            "preflight: backfilled %d rows in %.2fs; %d more deferred (user=%s)",
-            len(backfill_writes), _time.monotonic() - _start,
-            backfill_remaining, user["id"],
-        )
-    # Persist backfilled hashes in one bulk update so future
-    # /preflight calls skip the recompute.
-    if backfill_writes:
-        try:
-            from pymongo import UpdateOne
-
-            ops = [
-                UpdateOne(
-                    {"id": item_id, "user_id": user["id"]},
-                    {"$set": patch},
-                )
-                for item_id, patch in backfill_writes
-            ]
-            await db.closet_items.bulk_write(ops, ordered=False)
-        except Exception:  # noqa: BLE001
-            # Backfill is best-effort; if Mongo write fails the user
-            # still gets a correct response, we just recompute next
-            # time.
-            pass
-
-    # Resolve matches using the colour-aware ``is_duplicate_match``
-    # helper. The helper requires shape similarity AND colour
-    # proximity — the fix for "navy shorts mis-flagged as a duplicate
-    # of grey shorts of the same cut" reported on dressapp.co. When
-    # either side lacks a colour signature we fall back to phash-only
-    # for backwards compatibility (relevant only during the brief
-    # window between deploy and the lazy backfill catching up).
-    matches: list[dict[str, Any]] = []
-    seen_per_photo: set[str] = set()
-    for p in payload.photos:
-        existing_match: dict[str, Any] | None = None
-        # Pass 1: exact byte match — fastest, zero false-positive.
-        if p.sha256:
-            existing_match = next(
-                (
-                    r
-                    for r in candidates
-                    if r.get("source_sha256") == p.sha256
-                ),
-                None,
-            )
-        # Pass 2: shape + colour. Pick the best (lowest-Hamming) row
-        # among those that satisfy both gates.
-        if existing_match is None and p.phash:
-            from app.services.image_hash import (
-                DEFAULT_HAMMING_THRESHOLD,
-                hamming_distance,
-            )
-            best_dist = DEFAULT_HAMMING_THRESHOLD + 1
-            for r in candidates:
-                if not is_duplicate_match(
-                    p.sha256,
-                    r.get("source_sha256"),
-                    p.phash,
-                    r.get("source_phash"),
-                    p.color_sig,
-                    r.get("source_color_sig"),
-                ):
-                    continue
-                d = hamming_distance(p.phash, r.get("source_phash"))
-                if d < best_dist:
-                    best_dist = d
-                    existing_match = r
-
-        if existing_match is None:
-            continue
-        # De-dupe across the same incoming photo (a bytewise dup of
-        # itself would otherwise appear twice if both sha256 and
-        # phash matched).
-        key = f"{p.sha256 or ''}|{p.phash or ''}"
-        if key in seen_per_photo:
-            continue
-        seen_per_photo.add(key)
-
-        matches.append(
-            {
-                "sha256": p.sha256,
-                "phash": p.phash,
-                "filename": p.filename,
-                "size_bytes": p.size_bytes,
-                "existing": {
-                    "id": existing_match.get("id"),
-                    "title": existing_match.get("title")
-                    or existing_match.get("name")
-                    or "Existing item",
-                    "item_type": existing_match.get("item_type"),
-                    "sub_category": existing_match.get("sub_category"),
-                    "color": existing_match.get("color"),
-                    "thumbnail_data_url": (
-                        existing_match.get("clean_image_url")
-                        or existing_match.get("thumbnail_data_url")
-                        or existing_match.get("cutout_url")
-                        or existing_match.get("image_url")
-                        or existing_match.get("segmented_image_url")
-                        or existing_match.get("original_image_url")
-                    ),
-                    "is_duplicate": bool(existing_match.get("is_duplicate")),
-                },
-            }
-        )
-    return {"matches": matches}
-
-
-
 class AnalyzeIn(BaseModel):
     model_config = ConfigDict(extra="ignore")
     image_base64: str | None = None
@@ -679,7 +387,7 @@ async def analyze_item_image(
     )
 
     from app.services.closet_ingestion import CreditsLedger, stream_analyze_outfit
-    from app.api.v1.closet.items import save_closet_item_document
+    from app.services.closet_item_lifecycle import save_closet_item_document
 
     async def _refund_raw(amt: int) -> None:
         if amt <= 0:
@@ -1649,61 +1357,30 @@ async def reanalyze_item(
             user_gender=resolve_garment_gender(user),
         )
 
-    from app.services.credit_manager import charge_credits
-    if not await charge_credits(db, user, cost=1, operation="reanalyze_item", raise_on_insufficient=False):
-        raise HTTPException(
-            status_code=402,
-            detail={
-                "code": "daily_ai_limit_reached",
-                "message": "Daily AI operation limit of 10 requests reached. Upgrade your plan to use more AI actions.",
-                "feature": "moreAiActions",
-            }
-        )
+    from app.services.closet_ingestion import reanalyze_single_item
+    from app.services.garment_assistant import AssistantError, GarmentAssistantPorts, GarmentAssistantService
 
     valid_image_url = image_url if isinstance(image_url, str) and image_url.strip() else None
     image_url_to_analyze: str | None = valid_image_url or _get_item_image_url(item)
-    if not image_url_to_analyze:
-        raise HTTPException(
-            400,
-            "Item has no stored image to re-analyse. "
-            "Replace the photo first.",
+    assistant = GarmentAssistantService(
+        GarmentAssistantPorts(
+            db=db,
+            read_image_bytes_fn=_read_image_bytes_from_url,
+            reanalyze_fn=reanalyze_single_item,
         )
-    raw = await _read_image_bytes_from_url(image_url_to_analyze)
-    if not raw:
-        raise HTTPException(400, "Stored image is empty")
-
-    from app.services.closet_ingestion import reanalyze_single_item
-
+    )
     try:
-        update_doc = await reanalyze_single_item(
-            raw,
-            vision_service=vision_service,
+        return await assistant.reanalyze_garment(
             user=user,
+            item=item,
+            image_url=image_url_to_analyze,
+            vision_service=vision_service,
             language=language,
-            existing_doc=item,
             fill_empty_only=fill_empty_only,
             analyze_lock=_ANALYZE_LOCK,
         )
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Re-analyse failed: %r", exc)
-        raise HTTPException(
-            503,
-            "Garment analyzer is temporarily unavailable. Please try again.",
-        ) from exc
-
-    if update_doc is None:
-        raise HTTPException(
-            422,
-            "We couldn't identify a garment in the stored photo. "
-            "Try replacing it with a clearer, well-lit shot.",
-        )
-
-    updated_item = {**item, **update_doc}
-
-    return {
-        "item": updated_item,
-        "updated_fields": update_doc if update_doc else None,
-    }
+    except AssistantError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=exc.headers) from exc
 
 
 
@@ -1901,35 +1578,18 @@ async def chat_analyse_item(
         else:
             user_lang = "en"
 
+    from app.services.garment_assistant import AssistantError, GarmentAssistantPorts, GarmentAssistantService
     from app.services.credit_manager import get_user_tier
 
     user_tier = get_user_tier(user)
-
-    # Free users have 5 free Nano Banana generative inferences from onboarding.
-    # When exhausted, prompt them to upgrade immediately before any Gemini calls.
-    if user_tier == "free":
-        raw_buckets = user.get("credit_buckets") or []
-        now_iso = datetime.now(timezone.utc).isoformat()
-        available_credits = 0
-        for b in raw_buckets:
-            b_type = b.get("type") if isinstance(b, dict) else getattr(b, "type", "free")
-            b_amount = b.get("amount") if isinstance(b, dict) else getattr(b, "amount", 0)
-            b_expires = b.get("expires_at") if isinstance(b, dict) else getattr(b, "expires_at", None)
-            if b_type == "free" and b_expires and now_iso > b_expires:
-                continue
-            available_credits += b_amount
-
-        if available_credits < 1:
-            exhaustion_msg = _get_localized_closet_msg("credits_exhausted_free", user_lang)
-            raise HTTPException(
-                status_code=402,
-                detail={
-                    "code": "credits_exhausted",
-                    "message": exhaustion_msg,
-                    "feature": "generative_inpainting",
-                },
-                headers={"X-Credit-Status": "exhausted", "X-Credit-Exhaustion-Key": "credits.exhausted_free"},
-            )
+    _assistant = GarmentAssistantService(GarmentAssistantPorts(db=db))
+    try:
+        _assistant.ensure_free_tier_credits(
+            user,
+            exhaustion_message=_get_localized_closet_msg("credits_exhausted_free", user_lang),
+        )
+    except AssistantError as _ae:
+        raise HTTPException(status_code=_ae.status_code, detail=_ae.detail, headers=_ae.headers) from _ae
 
     low_msg = user_msg.lower().strip()
     is_direct_reconstruct = any(
@@ -2064,7 +1724,7 @@ async def chat_analyse_item(
                 system_prompt=system_prompt,
                 image_b64_jpeg=raw_b64,
                 response_mime_type="application/json",
-                model="gemini-3.5-flash-lite",
+                model=_assistant.model,
                 api_key=user_api_key,
                 force_provider="gemini",
                 user=user,
@@ -2136,81 +1796,44 @@ async def chat_analyse_item(
     updated_doc: dict[str, Any] = {}
 
     if action == "image_edit":
-        from app.services.credit_manager import charge_credits, get_credit_exhaustion_info
-        if not await charge_credits(db, user, cost=1, operation="chat_image_edit", raise_on_insufficient=False):
-            exhaustion = get_credit_exhaustion_info(user)
-            exhaustion_msg = _get_localized_closet_msg("credits_exhausted_free", user_lang) if user_tier == "free" else (_get_localized_closet_msg(exhaustion["code"], user_lang) or exhaustion["message"])
-            raise HTTPException(
-                status_code=402,
-                detail={
-                    "code": "credits_exhausted",
-                    "message": exhaustion_msg,
-                    "feature": "generative_inpainting",
-                },
-                headers={"X-Credit-Status": exhaustion["code"], "X-Credit-Exhaustion-Key": exhaustion["i18n_key"]},
+        from app.services.auth import resolve_user_custom_gemini_api_key
+        custom_gemini_key = resolve_user_custom_gemini_api_key(user)
+        edit_prompt = decision.get("image_edit_prompt") or user_msg
+        chat_assistant = GarmentAssistantService(
+            GarmentAssistantPorts(db=db, image_provider_factory=get_image_provider)
+        )
+        try:
+            chat_edit_out = await chat_assistant.run_chat_image_edit(
+                user=user,
+                item=item,
+                raw_bytes=raw,
+                edit_prompt=edit_prompt,
+                user_tier=user_tier,
+                user_lang=user_lang,
+                custom_gemini_key=custom_gemini_key,
+                localize_msg_fn=_get_localized_closet_msg,
             )
+        except AssistantError as _ae:
+            raise HTTPException(status_code=_ae.status_code, detail=_ae.detail, headers=_ae.headers) from _ae
+
+        if not chat_edit_out["ok"]:
+            reply = chat_edit_out["reply"]
+            action = chat_edit_out["action"]
         else:
-            from app.services.auth import resolve_user_custom_gemini_api_key
-            custom_gemini_key = resolve_user_custom_gemini_api_key(user)
-            try:
-                img_provider = get_image_provider(user_custom_gemini_key=custom_gemini_key, provider_override="gemini")
-            except Exception as prov_err:
-                logger.warning("No image generation provider available: %s", prov_err)
-                img_provider = None
-
-            if img_provider is None:
-                reply = "Image editing service temporarily unavailable."
-                action = "clarification"
+            edit_res = chat_edit_out["edit_res"]
+            res_b64 = base64.b64encode(edit_res.image_bytes).decode("ascii")
+            mime = edit_res.mime_type
+            image_url_out = f"data:{mime};base64,{res_b64}"
+            from app.services.garment_visuals import GarmentVisuals
+            clean_image_url_out = await GarmentVisuals.ensure_transparent_cutout(res_b64, skip_clip_check=True)
+            if clean_image_url_out:
+                final_img = clean_image_url_out
             else:
-                try:
-                    edit_prompt = decision.get("image_edit_prompt") or user_msg
-                    edit_res = await img_provider.edit_image(
-                        image_bytes=raw,
-                        prompt=edit_prompt,
-                        strength=0.45,
-                        garment_metadata={
-                            "title": item.get("title"),
-                            "category": item.get("category"),
-                            "color": item.get("color"),
-                            "material": item.get("material"),
-                            "pattern": item.get("pattern"),
-                            "brand": item.get("brand"),
-                        },
-                    )
-                    res_b64 = base64.b64encode(edit_res.image_bytes).decode("ascii")
-                    mime = edit_res.mime_type
-                    image_url_out = f"data:{mime};base64,{res_b64}"
-
-                    # Unbind generated garment from background (transparent clean cutout, already fitted to 900x1200 card)
-                    from app.services.garment_visuals import GarmentVisuals
-                    clean_image_url_out = await GarmentVisuals.ensure_transparent_cutout(res_b64, skip_clip_check=True)
-
-                    # Update in-memory reconstructed_image_url & clean_image_url
-                    # Always prefer the transparent clean cutout so clothes layer perfectly without background boxes
-                    if clean_image_url_out:
-                        final_img = clean_image_url_out
-                    else:
-                        from app.services.vision.image import fit_image_data_url_to_card
-                        final_img = fit_image_data_url_to_card(image_url_out)
-                    updated_doc["reconstructed_image_url"] = final_img
-                    # Do NOT overwrite clean_image_url (preserving the original cutout)
-                    image_url_out = final_img
-                    updated_doc["reconstruction_metadata"] = {
-                        "method": f"{edit_res.provider}_chat",
-                        "prompt": edit_prompt,
-                        "model": edit_res.model_name,
-                        "provider": edit_res.provider,
-                        "latency_ms": edit_res.latency_ms,
-                        "updated_at": datetime.now(timezone.utc).isoformat(),
-                    }
-                except Exception as edit_exc:
-                    logger.warning("Image edit failed in chat_analyse: %s", edit_exc)
-                    exc_str = str(edit_exc).lower()
-                    if "spending cap" in exc_str or "resource_exhausted" in exc_str or "quota" in exc_str or "429" in exc_str:
-                        reply = _get_localized_closet_msg("image_edit_quota_exceeded", user_lang)
-                    else:
-                        reply = _get_localized_closet_msg("image_edit_failed", user_lang, user_msg=user_msg)
-                    action = "clarification"
+                from app.services.vision.image import fit_image_data_url_to_card
+                final_img = fit_image_data_url_to_card(image_url_out)
+            updated_doc["reconstructed_image_url"] = final_img
+            image_url_out = final_img
+            updated_doc["reconstruction_metadata"] = GarmentAssistantService.build_reconstruction_metadata(edit_res, edit_prompt)
 
     elif action == "metadata_update":
         meta_updates = decision.get("metadata_updates") or {}
@@ -2298,38 +1921,31 @@ async def repair_item_image(
     crop_url = _get_item_image_url(item)
     crop_bytes = await _read_image_bytes_from_url(crop_url) if crop_url else b""
 
-    from app.services.credit_manager import charge_credits, get_credit_exhaustion_info
-    if not await charge_credits(db, user, cost=1, operation="repair_item_crop", raise_on_insufficient=False):
-        exhaustion = get_credit_exhaustion_info(user)
-        raise HTTPException(
-            status_code=402,
-            detail={
-                "code": "credits_exhausted",
-                "message": exhaustion["message"],
-                "feature": "generative_inpainting",
-            },
-            headers={"X-Credit-Status": "exhausted", "X-Credit-Exhaustion-Key": exhaustion["i18n_key"], "X-I18n-Key": exhaustion["i18n_key"]},
-        )
+    from app.services.garment_assistant import AssistantError, GarmentAssistantPorts, GarmentAssistantService
 
-    out = await reconstruct(
-        crop_bytes,
-        analysis,
-        reasons=["manual_repair"] + (["with_hint"] if payload.user_hint else []),
-        validate=not payload.force,
-        api_key=custom_gemini_key,
-        user=user,
+    repair_assistant = GarmentAssistantService(
+        GarmentAssistantPorts(db=db, reconstruct_fn=reconstruct)
     )
-    if out is None:
-        raise HTTPException(
-            502, "Reconstruction service unavailable. Please try again later."
+    try:
+        repair_result = await repair_assistant.repair_garment_image(
+            user=user,
+            item=item,
+            crop_bytes=crop_bytes,
+            analysis=analysis,
+            reasons=["manual_repair"] + (["with_hint"] if payload.user_hint else []),
+            validate=not payload.force,
+            api_key=custom_gemini_key,
         )
-    if not out.get("validated"):
+    except AssistantError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=exc.headers) from exc
+
+    out = repair_result["reconstruction"]
+    if not repair_result["applied"]:
         return {
             "item": item,
             "reconstruction": out,
             "applied": False,
-            "detail": out.get("rejected_reason")
-            or "Reconstructor produced an off-category image; keep the existing one.",
+            "detail": repair_result["detail"],
         }
 
     from app.services.garment_visuals import GarmentVisuals
@@ -2412,57 +2028,25 @@ async def edit_item_image(
     source_bytes = await _read_image_bytes_from_url(source_url)
     if not source_bytes:
         raise HTTPException(400, "Failed to retrieve source image bytes")
-    if img_provider is None:
-        raise HTTPException(503, "Image generation service not configured")
-    try:
-        from app.services.credit_manager import charge_credits, get_credit_exhaustion_info
-        if not await charge_credits(db, user, cost=1, operation="edit_item_image", raise_on_insufficient=False):
-            exhaustion = get_credit_exhaustion_info(user)
-            raise HTTPException(
-                status_code=402,
-                detail={
-                    "code": "credits_exhausted",
-                    "message": exhaustion["message"],
-                    "feature": "generative_inpainting",
-                },
-                headers={"X-Credit-Status": "exhausted", "X-Credit-Exhaustion-Key": exhaustion["i18n_key"], "X-I18n-Key": exhaustion["i18n_key"]},
-            )
-
-        edit_res = await img_provider.edit_image(
-            source_bytes,
-            prompt,
-            garment_metadata={
-                "title": item.get("title"),
-                "category": item.get("category"),
-                "color": item.get("color"),
-                "material": item.get("material"),
-                "pattern": item.get("pattern"),
-                "brand": item.get("brand"),
-            },
-        )
-        import base64
-        res_b64 = base64.b64encode(edit_res.image_bytes).decode("ascii")
-        edit = {
-            "image_b64": res_b64,
-            "mime_type": edit_res.mime_type,
-            "model_used": edit_res.model_name,
-            "provider": edit_res.provider,
-        }
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Image edit failed for item %s: %s", item_id, exc)
-        raise HTTPException(
-            503,
-            "Image generation is temporarily unavailable. Please try again shortly.",
-        ) from exc
-    # Unbind generated clean image from background (transparent clean cutout)
+    from app.services.garment_assistant import AssistantError, GarmentAssistantPorts, GarmentAssistantService
     from app.services.garment_visuals import GarmentVisuals
 
-    variant_url = await GarmentVisuals.upload_visual_url(
-        f"data:{edit.get('mime_type', 'image/png')};base64,{edit['image_b64']}",
-        fit_to_card=True,
-        max_dim=1024,
-        quality=75,
+    edit_assistant = GarmentAssistantService(
+        GarmentAssistantPorts(db=db, upload_visual_fn=GarmentVisuals.upload_visual_url)
     )
+    try:
+        edit_out = await edit_assistant.edit_garment_image(
+            user=user,
+            item=item,
+            source_bytes=source_bytes,
+            prompt=prompt,
+            img_provider=img_provider,
+        )
+    except AssistantError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=exc.headers) from exc
+
+    variant_url = edit_out["variant_url"]
+    edit = {"model_used": edit_out["model_used"], "provider": edit_out["provider"]}
     raw_cutout = await GarmentVisuals.ensure_transparent_cutout(edit["image_b64"])
     clean_variant_url = (
         await GarmentVisuals.upload_visual_url(raw_cutout, fit_to_card=False, max_dim=1024, quality=75)
