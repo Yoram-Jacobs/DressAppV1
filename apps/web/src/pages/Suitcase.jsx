@@ -11,6 +11,7 @@ import {
   Send,
   Trash2,
   ArrowLeft,
+  ArrowLeftRight,
   RefreshCw,
   Archive,
   Sparkles,
@@ -53,6 +54,12 @@ import { labelForCategory, labelForRole } from "@/lib/taxonomy";
 import { useAuth } from "@/lib/auth";
 import { useModalBack } from "@/lib/useModalBack";
 import AvatarViewer from "@/components/AvatarViewer";
+import DressingRoom3D from "@/components/DressingRoom3D";
+import { buildSuitcaseOutfitItemsMap, buildSuitcase3DOutfit } from "@/lib/suitcase3D";
+import {
+  applySuitcaseChecklistSwap,
+  applySuitcaseOutfitPieceSwap,
+} from "@dressapp/api-client";
 import {
   Accordion,
   AccordionItem,
@@ -277,32 +284,25 @@ function OutfitCanvas({
   outfit,
   className = "",
   onClick,
+  onOpen3D = null,
   t,
   excludeRoles = [],
+  weather = null,
+  location = null,
+  occasion = "travel",
+  showAestheticNotice = true,
 }) {
   const closet = useClosetStore({ prewarm: true });
   const { user } = useAuth();
 
-  const outfitItemsMap = useMemo(() => {
-    if (!outfit || !Array.isArray(outfit.items)) return {};
-    const res = {};
-    outfit.items.filter(Boolean).forEach((item, idx) => {
-      const role = item.role || item.category || 'item';
-      if (!excludeRoles.includes(role)) {
-        const match = findClosetMatch(item, closet.items);
-        if (match) {
-          const key = `${role}_${idx}`;
-          res[key] = {
-            ...match,
-            role: item.role || match.role || match.category,
-            category: match.category || item.category,
-            name: match.name || match.title || item.name || item.title || item.description
-          };
-        }
-      }
-    });
-    return res;
-  }, [outfit, closet.items, excludeRoles]);
+  const outfitItemsMap = useMemo(
+    () =>
+      buildSuitcaseOutfitItemsMap(outfit, closet.items, {
+        findMatch: findClosetMatch,
+        excludeRoles,
+      }),
+    [outfit, closet.items, excludeRoles],
+  );
 
   const hasImages = useMemo(() => {
     return Object.values(outfitItemsMap).some((item) => bestImageUrl(item));
@@ -339,6 +339,12 @@ function OutfitCanvas({
           shapeParams={user?.avatar_shape_params || {}}
           sex={user?.sex || "female"}
           outfitItems={outfitItemsMap}
+          weather={weather}
+          location={location || outfit?.location || null}
+          occasion={outfit?.occasion || occasion || "travel"}
+          closetItems={closet.items}
+          initialEvaluation={excludeRoles.length === 0 ? (outfit?.aesthetic_evaluation || null) : null}
+          showAestheticNotice={showAestheticNotice && excludeRoles.length === 0}
         />
       </div>
       <div className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-all flex items-center justify-center opacity-0 hover:opacity-100 z-20">
@@ -347,6 +353,20 @@ function OutfitCanvas({
           {t("suitcase.viewFullScreen", { defaultValue: "View Try-On" })}
         </div>
       </div>
+      {typeof onOpen3D === "function" && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen3D();
+          }}
+          className="absolute top-2.5 end-2.5 z-30 inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
+          data-testid="suitcase-card-3d-tryon-btn"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+          <span>{t("dressing_room_3d.open_button", { defaultValue: "3D Try-On" })}</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -354,6 +374,7 @@ function OutfitCanvas({
 function Suitcase() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const closet = useClosetStore({ prewarm: true });
 
   const suitcaseStoreState = useSuitcaseStore({ prewarm: true });
@@ -375,6 +396,29 @@ function Suitcase() {
 
   // Full screen view state
   const [fullscreenOutfit, setFullscreenOutfit] = useState(null);
+  const [tryOn3DOutfit, setTryOn3DOutfit] = useState(null);
+  const tryOn3DData = useMemo(
+    () =>
+      tryOn3DOutfit
+        ? buildSuitcase3DOutfit(tryOn3DOutfit, closet.items, {
+            findMatch: findClosetMatch,
+            bestImage: bestImageUrl,
+            fallbackTitle: t("suitcase.defaultOutfitName", { defaultValue: "Outfit" }),
+          })
+        : null,
+    [tryOn3DOutfit, closet.items, t],
+  );
+  const fullscreen3DHasVisuals = useMemo(
+    () =>
+      Boolean(
+        fullscreenOutfit &&
+          buildSuitcase3DOutfit(fullscreenOutfit, closet.items, {
+            findMatch: findClosetMatch,
+            bestImage: bestImageUrl,
+          }).hasVisualItems,
+      ),
+    [fullscreenOutfit, closet.items],
+  );
   const [, setRefining] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(
     !suitcaseStoreState.lastFullSync,
@@ -461,6 +505,7 @@ function Suitcase() {
   // Closet item selectors for adding/replacing garments
   const [closetDialogOpen, setClosetDialogOpen] = useState(false);
   const [dialogFilterCategory, setDialogFilterCategory] = useState(null);
+  const [swapTarget, setSwapTarget] = useState(null);
   const [deletedCategories, setDeletedCategories] = useState(new Set());
 
   const alreadyPackedIds = useMemo(() => {
@@ -480,7 +525,8 @@ function Suitcase() {
   // Archives
   const [selectedArchive, setSelectedArchive] = useState(null);
 
-  useModalBack(!!fullscreenOutfit, () => setFullscreenOutfit(null));
+  useModalBack(!!tryOn3DOutfit, () => setTryOn3DOutfit(null));
+  useModalBack(!!fullscreenOutfit && !tryOn3DOutfit, () => setFullscreenOutfit(null));
   useModalBack(showSimModal, () => setShowSimModal(false));
   useModalBack(!!selectedArchive, () => setSelectedArchive(null));
   useModalBack(closetDialogOpen, () => setClosetDialogOpen(false));
@@ -825,6 +871,7 @@ function Suitcase() {
                 .join("\n\n"),
               local_fashion_stores: packed.local_fashion_stores || [],
               missing_items: packed.missing_items || [],
+              weather_context: packed.weather_context || null,
             });
 
             if (saveRes.status === "success") {
@@ -1013,6 +1060,10 @@ function Suitcase() {
         missing_notes: currentMissingNotes || "",
         local_fashion_stores: currentLocalStores || [],
         missing_items: currentMissingItems || [],
+        weather_context:
+          packingData?.weather_context ||
+          activeSuitcase?.weather_context ||
+          null,
       });
 
       if (res.status === "success") {
@@ -1241,6 +1292,201 @@ function Suitcase() {
       console.error("Failed to sync added closet item to active suitcase", e);
     }
     setClosetDialogOpen(false);
+  };
+
+  const openSwapForChecklistItem = (item) => {
+    const label = formatChecklistItemTitle(item.title, item.is_missing, t, item.category);
+    setSwapTarget({
+      mode: "checklist",
+      item,
+      label,
+      currentItemId: item?.id ? String(item.id) : "",
+      allowAlreadyPacked: false,
+    });
+    setDialogFilterCategory(getGroupedCategory(item.category) || "all");
+    setClosetDialogOpen(true);
+  };
+
+  const openSwapForOutfitPiece = (outfit, pieceIndex, piece) => {
+    const isActiveView = viewState === "active";
+    const list = isActiveView ? activeSuitcase?.outfits || [] : packingData?.outfits || [];
+    const outfitIndex = list.findIndex(
+      (o) => o === outfit || (o?.outfit_name === outfit?.outfit_name && o?.date === outfit?.date),
+    );
+    if (outfitIndex === -1) return;
+    const match = findClosetMatch(piece, closet.items);
+    const label = piece?.description || piece?.title || piece?.name || match?.title || labelForRole(piece?.role || "other", t);
+    setSwapTarget({
+      mode: "outfit",
+      outfitIndex,
+      pieceIndex,
+      piece,
+      outfit,
+      label,
+      currentItemId: String(match?.id || piece?.closet_item_id || piece?.id || ""),
+      allowAlreadyPacked: true,
+    });
+    setDialogFilterCategory(getGroupedCategory(piece?.role || match?.category || piece?.category) || "all");
+    setClosetDialogOpen(true);
+  };
+
+  const executeSuitcaseSwap = async (target, newItem) => {
+    if (!target || !newItem) return;
+    const isActiveView = viewState === "active";
+    const source = isActiveView ? activeSuitcase : packingData;
+    if (!source) return;
+
+    const result =
+      target.mode === "outfit"
+        ? applySuitcaseOutfitPieceSwap(
+            { packingList: source.packing_list || [], outfits: source.outfits || [] },
+            { outfitIndex: target.outfitIndex, pieceIndex: target.pieceIndex, oldPiece: target.piece },
+            newItem,
+            { defaultChecked: isActiveView },
+          )
+        : applySuitcaseChecklistSwap(
+            { packingList: source.packing_list || [], outfits: source.outfits || [] },
+            target.item,
+            newItem,
+            { preserveChecked: true },
+          );
+
+    const refreshOpenOutfit = (nextOutfits) => {
+      if (target.mode === "outfit" && nextOutfits[target.outfitIndex]) {
+        const updated = nextOutfits[target.outfitIndex];
+        if (fullscreenOutfit) setFullscreenOutfit(updated);
+        if (tryOn3DOutfit) setTryOn3DOutfit(updated);
+      } else if (fullscreenOutfit || tryOn3DOutfit) {
+        const matchFn = (ref) =>
+          ref && nextOutfits.find((o) => o?.outfit_name === ref.outfit_name && o?.date === ref.date);
+        if (fullscreenOutfit) {
+          const nextFull = matchFn(fullscreenOutfit);
+          if (nextFull) setFullscreenOutfit(nextFull);
+        }
+        if (tryOn3DOutfit) {
+          const next3D = matchFn(tryOn3DOutfit);
+          if (next3D) setTryOn3DOutfit(next3D);
+        }
+      }
+    };
+
+    setClosetDialogOpen(false);
+    setSwapTarget(null);
+
+    if (!isActiveView) {
+      setPackingData({
+        ...packingData,
+        packing_list: result.packing_list,
+        outfits: result.outfits,
+      });
+      refreshOpenOutfit(result.outfits);
+      toast.success(
+        t("suitcase.itemSwappedSuccess", {
+          item: newItem.title || newItem.name || "Garment",
+          defaultValue: "Swapped in {{item}}!",
+        }),
+      );
+      return;
+    }
+
+    const prevSuitcase = activeSuitcase;
+    setActiveSuitcase({
+      ...activeSuitcase,
+      packing_list: result.packing_list,
+      outfits: result.outfits,
+    });
+    refreshOpenOutfit(result.outfits);
+
+    const newClosetDoc = closet.items.find((it) => String(it.id) === String(result.newItemId));
+    const newEntry = result.packing_list.find((p) => String(p.id) === String(result.newItemId));
+    if (newClosetDoc && newEntry?.checked) {
+      closet.upsert({ ...newClosetDoc, in_suitcase: true });
+    }
+    if (result.replacedItemId && result.replacedItemId !== result.newItemId && result.removedOldFromSuitcase) {
+      const oldStillPacked = result.packing_list.some((p) => String(p.id) === String(result.replacedItemId));
+      if (!oldStillPacked) {
+        const oldDoc = closet.items.find((it) => String(it.id) === String(result.replacedItemId));
+        if (oldDoc) closet.upsert({ ...oldDoc, in_suitcase: false });
+      }
+    }
+
+    try {
+      const res = await api.swapSuitcaseItem({
+        old_item_id: target.mode === "outfit"
+          ? (target.piece?.closet_item_id || target.piece?.id || null)
+          : (target.item?.id || target.item?.closet_item_id || null),
+        old_item_title: target.mode === "outfit"
+          ? (target.piece?.title || target.piece?.name || target.piece?.description || null)
+          : (target.item?.title || target.item?.name || null),
+        new_item_id: String(newItem.id),
+        scope: target.mode === "outfit" ? "outfit" : "suitcase",
+        outfit_index: target.mode === "outfit" ? target.outfitIndex : null,
+        piece_index: target.mode === "outfit" ? target.pieceIndex : null,
+      });
+      if (res?.suitcase) {
+        setActiveSuitcase(res.suitcase);
+        refreshOpenOutfit(res.suitcase.outfits || result.outfits);
+      }
+      toast.success(
+        t("suitcase.itemSwappedSuccess", {
+          item: newItem.title || newItem.name || "Garment",
+          defaultValue: "Swapped in {{item}}!",
+        }),
+      );
+    } catch (e) {
+      console.error("Failed to swap suitcase item", e);
+      setActiveSuitcase(prevSuitcase);
+      refreshOpenOutfit(prevSuitcase?.outfits || []);
+      toast.error(
+        t("suitcase.swapItemError", {
+          defaultValue: "Failed to swap item.",
+        }),
+      );
+    }
+  };
+
+  const handleSwapClosetItem = async (newItem) => {
+    await executeSuitcaseSwap(swapTarget, newItem);
+  };
+
+  const handleDressingRoom3DReplace = async (targetRole, replacementItem, issue = null) => {
+    if (!tryOn3DOutfit || !replacementItem) return;
+    const repId = String(replacementItem?.closet_item_id || replacementItem?.id || "").trim();
+    if (!repId) return;
+    const newClosetDoc = closet.items.find((c) => String(c.id) === repId);
+    if (!newClosetDoc) return;
+    const isActiveView = viewState === "active";
+    const list = isActiveView ? activeSuitcase?.outfits || [] : packingData?.outfits || [];
+    const outfitIndex = list.findIndex(
+      (o) =>
+        o === tryOn3DOutfit ||
+        (o?.outfit_name === tryOn3DOutfit?.outfit_name && o?.date === tryOn3DOutfit?.date),
+    );
+    if (outfitIndex === -1) return;
+    const pieces = Array.isArray(list[outfitIndex]?.items) ? list[outfitIndex].items : [];
+    const replacesId = replacementItem?.replaces_item_id ? String(replacementItem.replaces_item_id) : "";
+    const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
+    let pieceIndex = replacesId
+      ? pieces.findIndex((p) => String(p?.closet_item_id || p?.id || "") === replacesId)
+      : -1;
+    if (pieceIndex === -1 && affectedSet.size > 0) {
+      pieceIndex = pieces.findIndex((p) => affectedSet.has(String(p?.closet_item_id || p?.id || "")));
+    }
+    if (pieceIndex === -1) {
+      const lowRole = String(targetRole || "").toLowerCase();
+      pieceIndex = pieces.findIndex((p) => String(p?.role || p?.category || "").toLowerCase() === lowRole);
+    }
+    if (pieceIndex === -1) return;
+    await executeSuitcaseSwap(
+      {
+        mode: "outfit",
+        outfitIndex,
+        pieceIndex,
+        piece: pieces[pieceIndex],
+        outfit: list[outfitIndex],
+      },
+      newClosetDoc,
+    );
   };
 
   // Toggle item packed status in active suitcase
@@ -1859,7 +2105,11 @@ function Suitcase() {
                                         onClick={() =>
                                           setFullscreenOutfit(outfit)
                                         }
+                                        onOpen3D={() => setTryOn3DOutfit(outfit)}
                                         t={t}
+                                        weather={packingData?.weather_context || activeSuitcase?.weather_context || null}
+                                        location={outfit.location || activeSuitcase?.destinations || destinations}
+                                        occasion={outfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
                                       />
                                       <CardContent>
                                         <div className="">
@@ -2118,6 +2368,17 @@ function Suitcase() {
                                                       })}
                                                     </Badge>
                                                   ) : null}
+                                                  <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    onClick={() => openSwapForChecklistItem(item)}
+                                                    title={t("suitcase.swapItem", { defaultValue: "Swap" })}
+                                                    aria-label={t("suitcase.swapItem", { defaultValue: "Swap" })}
+                                                    data-testid="suitcase-swap-item-btn"
+                                                    className="text-primary-brand hover:bg-primary-brand/10 rounded-lg shrink-0"
+                                                  >
+                                                    <ArrowLeftRight className="h-4 w-4" />
+                                                  </Button>
                                                   <Button
                                                     variant="ghost"
                                                     size="icon"
@@ -2534,7 +2795,11 @@ function Suitcase() {
                                       <OutfitCanvas
                                         outfit={outfit}
                                         onClick={() => setFullscreenOutfit(outfit)}
+                                        onOpen3D={() => setTryOn3DOutfit(outfit)}
                                         t={t}
+                                        weather={activeSuitcase?.weather_context || packingData?.weather_context || null}
+                                        location={outfit.location || activeSuitcase?.destinations || destinations}
+                                        occasion={outfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
                                       />
                                       <CardContent>
                                         <div className="">
@@ -2745,6 +3010,17 @@ function Suitcase() {
                                                   })}
                                                 </Badge>
                                               )}
+                                              <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                onClick={() => openSwapForChecklistItem(item)}
+                                                title={t("suitcase.swapItem", { defaultValue: "Swap" })}
+                                                aria-label={t("suitcase.swapItem", { defaultValue: "Swap" })}
+                                                data-testid="suitcase-swap-item-btn"
+                                                className="text-primary-brand hover:bg-primary-brand/10 rounded-lg"
+                                              >
+                                                <ArrowLeftRight className="h-4 w-4" />
+                                              </Button>
                                               <Button
                                                 variant="ghost"
                                                 size="icon"
@@ -3153,9 +3429,9 @@ function Suitcase() {
         </Dialog>
         {/* ARCHIVE DETAIL MODAL */}
         <Dialog
-          open={!!selectedArchive}
+          open={!!selectedArchive && !tryOn3DOutfit}
           onOpenChange={(open) => {
-            if (!open) setSelectedArchive(null);
+            if (!open && !tryOn3DOutfit) setSelectedArchive(null);
           }}
         >
           {selectedArchive && (
@@ -3235,9 +3511,25 @@ function Suitcase() {
                             <span className="font-semibold">{outfit.date}</span>
                             <span className="font-semibold">{formatTimeToWear(outfit.time_to_wear, t)}</span>
                           </div>
-                          <h5 className="text-[12px] font-bold text-dark-bold">
-                            {outfit.outfit_name}
-                          </h5>
+                          <div className="flex items-center justify-between gap-2">
+                            <h5 className="text-[12px] font-bold text-dark-bold">
+                              {outfit.outfit_name}
+                            </h5>
+                            {buildSuitcase3DOutfit(outfit, closet.items, {
+                              findMatch: findClosetMatch,
+                              bestImage: bestImageUrl,
+                            }).hasVisualItems && (
+                              <button
+                                type="button"
+                                onClick={() => setTryOn3DOutfit(outfit)}
+                                className="inline-flex items-center gap-1 rounded-full bg-[#111315] hover:bg-[var(--primary-color)] text-white px-2.5 py-0.5 text-[10px] font-bold transition-colors shrink-0 cursor-pointer"
+                                data-testid="suitcase-archive-3d-tryon-btn"
+                              >
+                                <Sparkles className="h-3 w-3 text-sky-400" />
+                                <span>{t("dressing_room_3d.open_button", { defaultValue: "3D Try-On" })}</span>
+                              </button>
+                            )}
+                          </div>
                           <ul className="text-[12px] space-y-0.5 text-text-brand font-semibold mt-1.5 list-disc list-inside">
                             {(Array.isArray(outfit?.items) ? outfit.items : [])
                               .filter(Boolean)
@@ -3330,8 +3622,10 @@ function Suitcase() {
         </Dialog>
         {/* Full screen outfit view */}
         <Dialog
-          open={!!fullscreenOutfit}
-          onOpenChange={() => setFullscreenOutfit(null)}
+          open={!!fullscreenOutfit && !tryOn3DOutfit && !closetDialogOpen}
+          onOpenChange={(open) => {
+            if (!open && !tryOn3DOutfit && !closetDialogOpen) setFullscreenOutfit(null);
+          }}
         >
           <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
             {fullscreenOutfit && (
@@ -3378,6 +3672,10 @@ function Suitcase() {
                               excludeRoles={["top", "dress"]}
                               className="border-none hover:opacity-100 cursor-default"
                               t={t}
+                              weather={packingData?.weather_context || activeSuitcase?.weather_context || null}
+                              location={fullscreenOutfit.location || activeSuitcase?.destinations || destinations}
+                              occasion={fullscreenOutfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
+                              showAestheticNotice={false}
                             />
                           </div>
                           <div className="rounded-2xl border border-border overflow-hidden bg-muted/10 relative flex items-center justify-center shadow-sm w-full">
@@ -3386,6 +3684,10 @@ function Suitcase() {
                               excludeRoles={["outerwear"]}
                               className="border-none hover:opacity-100 cursor-default"
                               t={t}
+                              weather={packingData?.weather_context || activeSuitcase?.weather_context || null}
+                              location={fullscreenOutfit.location || activeSuitcase?.destinations || destinations}
+                              occasion={fullscreenOutfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
+                              showAestheticNotice={false}
                             />
                           </div>
                         </>
@@ -3398,6 +3700,9 @@ function Suitcase() {
                           outfit={fullscreenOutfit}
                           className="border-none hover:opacity-100 cursor-default"
                           t={t}
+                          weather={packingData?.weather_context || activeSuitcase?.weather_context || null}
+                          location={fullscreenOutfit.location || activeSuitcase?.destinations || destinations}
+                          occasion={fullscreenOutfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
                         />
                       </div>
                     );
@@ -3447,22 +3752,35 @@ function Suitcase() {
                               </p>
                             </div>
                           </div>
-                          <Badge
-                            className={
-                              "hidden md:inline-flex " +
-                              (item.status === "closet"
-                                ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                : "bg-amber-100 text-amber-800 hover:bg-amber-200")
-                            }
-                          >
-                            {item.status === "closet"
-                              ? t("suitcase.inClosetBadge", {
-                                defaultValue: "In Closet",
-                              })
-                              : t("suitcase.missingBadge", {
-                                defaultValue: "Missing",
-                              })}
-                          </Badge>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Badge
+                              className={
+                                "hidden md:inline-flex " +
+                                (item.status === "closet"
+                                  ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                  : "bg-amber-100 text-amber-800 hover:bg-amber-200")
+                              }
+                            >
+                              {item.status === "closet"
+                                ? t("suitcase.inClosetBadge", {
+                                  defaultValue: "In Closet",
+                                })
+                                : t("suitcase.missingBadge", {
+                                  defaultValue: "Missing",
+                                })}
+                            </Badge>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openSwapForOutfitPiece(fullscreenOutfit, idx, item)}
+                              data-testid="suitcase-outfit-swap-piece-btn"
+                              className="h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 border-primary-brand/30 text-primary-brand hover:bg-primary-brand/10"
+                            >
+                              <ArrowLeftRight className="h-3 w-3" />
+                              <span>{t("suitcase.swapItem", { defaultValue: "Swap" })}</span>
+                            </Button>
+                          </div>
                         </div>
                       );
                     })}
@@ -3480,7 +3798,17 @@ function Suitcase() {
                     </div>
                   )}
                 </div>
-                <DialogFooter>
+                <DialogFooter className="gap-2 sm:gap-2">
+                  <Button
+                    type="button"
+                    disabled={!fullscreen3DHasVisuals}
+                    onClick={() => setTryOn3DOutfit(fullscreenOutfit)}
+                    className="group rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-5 py-2 shadow-xs !bg-[#111315] !text-white border border-[#111315] hover:!bg-[var(--primary-color)] hover:!border-[var(--primary-color)] transition-all disabled:opacity-50"
+                    data-testid="suitcase-modal-3d-tryon-btn"
+                  >
+                    <Sparkles className="!h-3.5 !w-3.5 text-sky-400 group-hover:text-sky-300 transition-colors" />
+                    <span>{t("dressing_room_3d.open_button", { defaultValue: "3D Try-On" })}</span>
+                  </Button>
                   <Button onClick={() => setFullscreenOutfit(null)}>
                     {t("suitcase.close", { defaultValue: "Close" })}
                   </Button>
@@ -3492,11 +3820,36 @@ function Suitcase() {
         {/* ADD FROM CLOSET DIALOG */}
         <AddFromClosetDialog
           open={closetDialogOpen}
-          onOpenChange={setClosetDialogOpen}
+          onOpenChange={(nextOpen) => {
+            setClosetDialogOpen(nextOpen);
+            if (!nextOpen) setSwapTarget(null);
+          }}
           initialCategory={dialogFilterCategory}
-          onSelect={handleAddFromCloset}
+          onSelect={swapTarget ? handleSwapClosetItem : handleAddFromCloset}
           alreadyPackedIds={alreadyPackedIds}
+          swapTarget={swapTarget}
         />
+        {tryOn3DOutfit && tryOn3DData && (
+          <DressingRoom3D
+            open={Boolean(tryOn3DOutfit)}
+            onOpenChange={(open) => {
+              if (!open) setTryOn3DOutfit(null);
+            }}
+            outfit={tryOn3DData.outfit}
+            outfitItems={tryOn3DData.outfitItems}
+            measurements={user?.body_measurements || user?.measurements}
+            sex={user?.gender || user?.sex || "female"}
+            skinColor={user?.skin_tone}
+            hair={user?.hair}
+            shapeParams={user?.avatar_shape_params || {}}
+            weather={activeSuitcase?.weather_context || packingData?.weather_context || null}
+            location={tryOn3DOutfit?.location || activeSuitcase?.destinations || destinations || null}
+            occasion={tryOn3DOutfit?.occasion || activeSuitcase?.preferred_style || preferredStyle || "travel"}
+            closetItems={closet.items}
+            onReplaceItem={handleDressingRoom3DReplace}
+            initialShowAvatar={true}
+          />
+        )}
       </section>
     </>
   );
@@ -3508,6 +3861,7 @@ function AddFromClosetDialog({
   initialCategory,
   onSelect,
   alreadyPackedIds,
+  swapTarget = null,
 }) {
   const { t } = useTranslation();
   const closet = useClosetStore({ prewarm: true });
@@ -3554,16 +3908,27 @@ function AddFromClosetDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="rounded-[20px] max-w-xl max-h-[80vh] flex flex-col p-5">
         <DialogTitle className="flex items-center gap-2">
-          <Luggage className="h-5 w-5 text-primary-brand" />
-          {t("suitcase.addFromClosetHeader", {
-            defaultValue: "Add Garment from Closet",
-          })}
+          {swapTarget ? (
+            <ArrowLeftRight className="h-5 w-5 text-primary-brand" />
+          ) : (
+            <Luggage className="h-5 w-5 text-primary-brand" />
+          )}
+          {swapTarget
+            ? t("suitcase.swapItemHeader", { defaultValue: "Swap Garment" })
+            : t("suitcase.addFromClosetHeader", {
+                defaultValue: "Add Garment from Closet",
+              })}
         </DialogTitle>
         <DialogDescription>
-          {t("suitcase.addFromClosetDesc", {
-            defaultValue:
-              "Choose a garment from your closet to pack in your suitcase.",
-          })}
+          {swapTarget
+            ? t("suitcase.swapItemDesc", {
+                item: swapTarget.label,
+                defaultValue: "Choose a replacement from your closet for {{item}}.",
+              })
+            : t("suitcase.addFromClosetDesc", {
+                defaultValue:
+                  "Choose a garment from your closet to pack in your suitcase.",
+              })}
         </DialogDescription>
         {/* Filters and search bar */}
         <div className="space-y-3 my-2">
@@ -3605,11 +3970,17 @@ function AddFromClosetDialog({
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {filteredItems.map((item) => (
+              {filteredItems.map((item) => {
+                const isCurrent = Boolean(
+                  swapTarget?.currentItemId && String(item.id) === String(swapTarget.currentItemId),
+                );
+                const isDisabled =
+                  isCurrent || (!swapTarget?.allowAlreadyPacked && alreadyPackedIds.has(item.id));
+                return (
                 <div
                   key={item.id}
-                  onClick={() => onSelect(item)}
-                  className={`group relative cursor-pointer border border-border bg-card rounded-[12px] overflow-hidden shadow-sm transition-all ${alreadyPackedIds.has(item.id)
+                  onClick={() => !isDisabled && onSelect(item)}
+                  className={`group relative cursor-pointer border border-border bg-card rounded-[12px] overflow-hidden shadow-sm transition-all ${isDisabled
                     ? "opacity-55 pointer-events-none"
                     : "hover:border-primary-brand"
                     }`}
@@ -3624,11 +3995,15 @@ function AddFromClosetDialog({
                     ) : (
                       <ShoppingBag className="h-8 w-8 text-text-brand" />
                     )}
-                    {alreadyPackedIds.has(item.id) && (
+                    {isCurrent ? (
+                      <Badge className="absolute top-2 end-2 bg-dark-brand/90 text-white">
+                        {t("suitcase.currentBadge", { defaultValue: "Current" })}
+                      </Badge>
+                    ) : alreadyPackedIds.has(item.id) ? (
                       <Badge className="absolute top-2 end-2 bg-primary/95 text-white">
                         {t("suitcase.packedBadge", { defaultValue: "Packed" })}
                       </Badge>
-                    )}
+                    ) : null}
                   </div>
                   <div className="p-2 border-t border-border bg-card/60 backdrop-blur-sm">
                     <p className="text-[12px] font-bold truncate text-dark-brand">
@@ -3639,7 +4014,8 @@ function AddFromClosetDialog({
                     </p>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

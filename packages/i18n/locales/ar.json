@@ -4179,7 +4179,13 @@
     "customDurationInvalid": "يرجى إدخال مدة رحلة بين 1 و365 يوماً.",
     "customPurposePlaceholder": "مثل: رحلة تزلج، رحلة بحرية، جولة تصوير",
     "customPurposeRequired": "يرجى إدخال غرض مخصص للرحلة.",
-    "requiredForLabel": "مطلوب لـ"
+    "requiredForLabel": "مطلوب لـ",
+    "swapItem": "استبدال",
+    "swapItemHeader": "استبدال قطعة",
+    "swapItemDesc": "اختر بديلاً من خزانتك بدلاً من {{item}}.",
+    "itemSwappedSuccess": "تم الاستبدال بـ {{item}}!",
+    "swapItemError": "فشل استبدال القطعة.",
+    "currentBadge": "الحالي"
   },
   "scanning": {
     "bounds": "جارٍ تحديد حدود قطعة الملابس...",

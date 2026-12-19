@@ -9,6 +9,7 @@ export const suitcase = {
   approveSuitcase: (body) => client.post('/suitcase/approve', body).then((r) => r.data),
   updateSuitcaseItemPackStatus: (body) => client.post('/suitcase/items/pack-status', body).then((r) => r.data),
   deleteSuitcaseItem: (itemId) => client.delete(`/suitcase/items/${itemId}`).then((r) => r.data),
+  swapSuitcaseItem: (body) => client.post('/suitcase/items/swap', body).then((r) => r.data),
   enterSuitcaseLocation: (body) => client.post('/suitcase/enter-location', body).then((r) => r.data),
   getSuitcaseArchive: () => client.get('/suitcase/archive').then((r) => r.data),
   deleteSuitcaseArchives: (ids) => client.delete(`/suitcase/archive?ids=${ids.join(',')}`).then((r) => r.data),

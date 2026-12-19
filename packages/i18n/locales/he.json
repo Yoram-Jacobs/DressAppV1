@@ -4232,7 +4232,13 @@
     "customDurationInvalid": "אנא הזן משך טיול בין 1 ל-365 ימים.",
     "customPurposePlaceholder": "לדוגמה: חופשת סקי, שייט, טיול צילום",
     "customPurposeRequired": "אנא הזן מטרת נסיעה מותאמת אישית.",
-    "requiredForLabel": "נדרש עבור"
+    "requiredForLabel": "נדרש עבור",
+    "swapItem": "החלף",
+    "swapItemHeader": "החלפת פריט",
+    "swapItemDesc": "בחר פריט חלופי מהארון שלך במקום {{item}}.",
+    "itemSwappedSuccess": "{{item}} הוחלף בהצלחה!",
+    "swapItemError": "החלפת הפריט נכשלה.",
+    "currentBadge": "נוכחי"
   },
   "scanning": {
     "bounds": "מזהה את גבולות הבגד...",

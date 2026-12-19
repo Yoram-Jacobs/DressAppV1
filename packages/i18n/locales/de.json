@@ -4175,7 +4175,13 @@
     "customDurationInvalid": "Bitte gib eine Reisedauer zwischen 1 und 365 Tagen ein.",
     "customPurposePlaceholder": "z. B. Skiurlaub, Kreuzfahrt, Fotoreise",
     "customPurposeRequired": "Bitte gib einen eigenen Reisezweck ein.",
-    "requiredForLabel": "Erforderlich für"
+    "requiredForLabel": "Erforderlich für",
+    "swapItem": "Tauschen",
+    "swapItemHeader": "Kleidungsstück tauschen",
+    "swapItemDesc": "Wähle einen Ersatz aus deinem Kleiderschrank für {{item}}.",
+    "itemSwappedSuccess": "Gegen {{item}} getauscht!",
+    "swapItemError": "Tausch fehlgeschlagen.",
+    "currentBadge": "Aktuell"
   },
   "scanning": {
     "bounds": "Kleidungsgrenzen erkennen...",

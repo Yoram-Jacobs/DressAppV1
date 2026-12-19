@@ -4182,7 +4182,13 @@
     "customDurationInvalid": "कृपया 1 से 365 दिनों के बीच की यात्रा अवधि दर्ज करें।",
     "customPurposePlaceholder": "जैसे स्की ट्रिप, क्रूज़, फ़ोटोग्राफ़ी टूर",
     "customPurposeRequired": "कृपया यात्रा का कस्टम उद्देश्य दर्ज करें।",
-    "requiredForLabel": "इसके लिए आवश्यक:"
+    "requiredForLabel": "इसके लिए आवश्यक:",
+    "swapItem": "बदलें",
+    "swapItemHeader": "कपड़ा बदलें",
+    "swapItemDesc": "{{item}} के लिए अपनी अलमारी से दूसरा कपड़ा चुनें।",
+    "itemSwappedSuccess": "{{item}} से बदला गया!",
+    "swapItemError": "कपड़ा बदलने में विफल।",
+    "currentBadge": "वर्तमान"
   },
   "scanning": {
     "bounds": "परिधान सीमा का पता लगाया जा रहा है...",

@@ -4182,7 +4182,13 @@
     "customDurationInvalid": "Inserisci una durata del viaggio compresa tra 1 e 365 giorni.",
     "customPurposePlaceholder": "es. settimana bianca, crociera, tour fotografico",
     "customPurposeRequired": "Inserisci uno scopo di viaggio personalizzato.",
-    "requiredForLabel": "Richiesto per"
+    "requiredForLabel": "Richiesto per",
+    "swapItem": "Sostituisci",
+    "swapItemHeader": "Sostituisci capo",
+    "swapItemDesc": "Scegli un capo sostitutivo dal tuo armadio per {{item}}.",
+    "itemSwappedSuccess": "Sostituito con {{item}}!",
+    "swapItemError": "Sostituzione non riuscita.",
+    "currentBadge": "Attuale"
   },
   "scanning": {
     "bounds": "Rilevamento dei limiti degli indumenti...",

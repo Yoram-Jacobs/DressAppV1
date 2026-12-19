@@ -4182,7 +4182,13 @@
     "customDurationInvalid": "请输入 1 到 365 天之间的行程天数。",
     "customPurposePlaceholder": "例如：滑雪旅行、邮轮、摄影之旅",
     "customPurposeRequired": "请输入自定义旅行目的。",
-    "requiredForLabel": "所需用于"
+    "requiredForLabel": "所需用于",
+    "swapItem": "替换",
+    "swapItemHeader": "替换衣物",
+    "swapItemDesc": "从衣橱中选择 {{item}} 的替代品。",
+    "itemSwappedSuccess": "已替换为 {{item}}！",
+    "swapItemError": "替换衣物失败。",
+    "currentBadge": "当前"
   },
   "scanning": {
     "bounds": "检测服装边界...",

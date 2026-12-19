@@ -166,11 +166,13 @@ export function OutfitsAccordionSection({
   closetItems,
   isReviewing,
   onSelectOutfit,
+  onOpen3D,
 }: {
   outfits: SuitcaseOutfit[];
   closetItems: any[];
   isReviewing: boolean;
   onSelectOutfit: (outfit: SuitcaseOutfit) => void;
+  onOpen3D?: (outfit: SuitcaseOutfit) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -222,11 +224,32 @@ export function OutfitsAccordionSection({
                     >
                       {buildOutfitDisplayTitle(outfit, idx, t)}
                     </Text>
-                    <View style={[styles.viewBadge, { backgroundColor: `${colors.primary}15` }]}>
-                      <Lucide.Maximize2 size={11} color={colors.primary} />
-                      <Text style={[styles.viewBadgeText, { color: colors.primary }]}>
-                        {t('suitcase.viewFullScreen', { defaultValue: 'View Try-On' })}
-                      </Text>
+                    <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+                      {onOpen3D &&
+                        pieces.some((p) => {
+                          const m = findClosetMatch(p, closetItems);
+                          return Boolean(resolveSuitcaseItemImage(m) || resolveSuitcaseItemImage(p));
+                        }) && (
+                          <TouchableOpacity
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              onOpen3D(outfit);
+                            }}
+                            activeOpacity={0.8}
+                            style={[styles.viewBadge, { backgroundColor: '#111315' }]}
+                          >
+                            <Lucide.Sparkles size={11} color="#38BDF8" />
+                            <Text style={[styles.viewBadgeText, { color: '#FFFFFF' }]}>
+                              {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      <View style={[styles.viewBadge, { backgroundColor: `${colors.primary}15` }]}>
+                        <Lucide.Maximize2 size={11} color={colors.primary} />
+                        <Text style={[styles.viewBadgeText, { color: colors.primary }]}>
+                          {t('suitcase.viewFullScreen', { defaultValue: 'View Try-On' })}
+                        </Text>
+                      </View>
                     </View>
                   </View>
 
@@ -346,6 +369,7 @@ export function ChecklistAccordionSection({
   deletedCategories,
   onToggleItem,
   onDeleteItem,
+  onSwapItem,
   onOpenAddFromCloset,
   onQuickAddClosetItem,
   onAddPurchase,
@@ -358,6 +382,7 @@ export function ChecklistAccordionSection({
   deletedCategories: Set<string>;
   onToggleItem: (itemId: string, currentChecked: boolean) => void;
   onDeleteItem: (itemId: string) => void;
+  onSwapItem?: (item: SuitcaseItem) => void;
   onOpenAddFromCloset: (category: string) => void;
   onQuickAddClosetItem: (closetItem: any) => void;
   onAddPurchase?: () => void;
@@ -587,6 +612,17 @@ export function ChecklistAccordionSection({
                           </Text>
                         ) : null}
                       </View>
+
+                      {onSwapItem ? (
+                        <TouchableOpacity
+                          onPress={() => onSwapItem(item)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={{ padding: 4 }}
+                          accessibilityLabel={t('suitcase.swapItem', { defaultValue: 'Swap' })}
+                        >
+                          <Lucide.ArrowLeftRight size={16} color={colors.primary} />
+                        </TouchableOpacity>
+                      ) : null}
 
                       <TouchableOpacity
                         onPress={() => onDeleteItem(String(item.id))}

@@ -4184,7 +4184,13 @@
     "customDurationInvalid": "Укажите длительность поездки от 1 до 365 дней.",
     "customPurposePlaceholder": "напр., лыжная поездка, круиз, фототур",
     "customPurposeRequired": "Укажите свою цель поездки.",
-    "requiredForLabel": "Требуется для"
+    "requiredForLabel": "Требуется для",
+    "swapItem": "Заменить",
+    "swapItemHeader": "Заменить вещь",
+    "swapItemDesc": "Выберите замену из гардероба для {{item}}.",
+    "itemSwappedSuccess": "Заменено на {{item}}!",
+    "swapItemError": "Не удалось заменить вещь.",
+    "currentBadge": "Текущий"
   },
   "scanning": {
     "bounds": "Обнаружение границ одежды...",

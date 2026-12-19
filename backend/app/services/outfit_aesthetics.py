@@ -2200,8 +2200,10 @@ def repair_outfit_aesthetics(
     user_description: str | None = None,
     locked_item_ids: set[str] | list[str] | None = None,
     max_passes: int = 4,
+    require_zero_issues: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Iteratively repair aesthetic/contextual violations using eligible closet garments."""
+    _OPTIONAL_DROP_ROLES = {"accessory", "headwear", "glasses", "belt", "bag", "scarf"}
     locked_set = {str(x) for x in (locked_item_ids or []) if x}
     _item_has_any_tag = None
     violates_description_pairing = None
@@ -2242,8 +2244,53 @@ def repair_outfit_aesthetics(
         calendar_events=calendar_events,
     )
 
+    def _rank_eval(trial_eval: dict[str, Any], rec_tier: int, unworn_pref: int, cand_wears: int) -> tuple:
+        num_issues = len(trial_eval["issues"])
+        if require_zero_issues:
+            return (
+                1 if num_issues == 0 else 0,
+                1 if trial_eval["is_aesthetic_pass"] else 0,
+                -num_issues,
+                trial_eval["harmony_score"],
+                rec_tier,
+                unworn_pref,
+                -cand_wears,
+            )
+        if trial_eval["is_aesthetic_pass"]:
+            return (
+                1,
+                rec_tier,
+                unworn_pref,
+                -cand_wears,
+                trial_eval["harmony_score"],
+                -num_issues,
+            )
+        return (
+            0,
+            trial_eval["harmony_score"],
+            rec_tier,
+            unworn_pref,
+            -cand_wears,
+            -num_issues,
+        )
+
+    def _improves_eval(trial_eval: dict[str, Any]) -> bool:
+        trial_issues = len(trial_eval["issues"])
+        cur_issues = len(evaluation["issues"])
+        if require_zero_issues:
+            return (
+                trial_issues < cur_issues
+                or (trial_issues == cur_issues and trial_eval["harmony_score"] > evaluation["harmony_score"])
+                or (not evaluation["is_aesthetic_pass"] and trial_eval["is_aesthetic_pass"])
+            )
+        return (
+            trial_eval["is_aesthetic_pass"]
+            or trial_eval["harmony_score"] > evaluation["harmony_score"]
+            or trial_issues < cur_issues
+        )
+
     for _ in range(max_passes):
-        if evaluation["is_aesthetic_pass"] or not evaluation["issues"]:
+        if (not evaluation["issues"]) if require_zero_issues else (evaluation["is_aesthetic_pass"] or not evaluation["issues"]):
             break
 
         improved = False
@@ -2288,17 +2335,8 @@ def repair_outfit_aesthetics(
                                     closet_items=eligible_closet,
                                 )
                                 cand_wears = max(0, int(bc.get("wear_count") or 0))
-                                rank_key = (
-                                    1 if trial_eval["is_aesthetic_pass"] else 0,
-                                    trial_eval["harmony_score"],
-                                    -cand_wears,
-                                    -(len(trial_eval["issues"])),
-                                )
-                                if (
-                                    trial_eval["is_aesthetic_pass"]
-                                    or trial_eval["harmony_score"] > evaluation["harmony_score"]
-                                    or len(trial_eval["issues"]) < len(evaluation["issues"])
-                                ) and rank_key > best_rank_key:
+                                rank_key = _rank_eval(trial_eval, 0, 0, cand_wears)
+                                if _improves_eval(trial_eval) and rank_key > best_rank_key:
                                     best_rank_key = rank_key
                                     best_trial = added
                                     best_eval = trial_eval
@@ -2370,47 +2408,61 @@ def repair_outfit_aesthetics(
                     )
                     cand_wears = max(0, int(cand.get("wear_count") or 0))
                     unworn_pref = 1 if (cand_wears == 0 and not cand.get("last_worn_at")) else 0
-                    if trial_eval["is_aesthetic_pass"]:
-                        rank_key = (
-                            1,
-                            rec_tier,
-                            unworn_pref,
-                            -cand_wears,
-                            trial_eval["harmony_score"],
-                            -(len(trial_eval["issues"])),
-                        )
-                    else:
-                        rank_key = (
-                            0,
-                            trial_eval["harmony_score"],
-                            rec_tier,
-                            unworn_pref,
-                            -cand_wears,
-                            -(len(trial_eval["issues"])),
-                        )
-                    improves = (
-                        trial_eval["is_aesthetic_pass"]
-                        or trial_eval["harmony_score"] > evaluation["harmony_score"]
-                        or len(trial_eval["issues"]) < len(evaluation["issues"])
-                    )
-                    if improves and rank_key > best_rank_key:
+                    rank_key = _rank_eval(trial_eval, rec_tier, unworn_pref, cand_wears)
+                    if _improves_eval(trial_eval) and rank_key > best_rank_key:
                         best_rank_key = rank_key
                         best_trial = replaced
                         best_eval = trial_eval
 
-                # If optional outerwear itself causes the conflict and weather doesn't require it, try dropping outerwear
+                # Evaluate dropping optional conflicting accessories (headwear/scarf/belt/glasses/bag/accessory)
+                allow_drop_eval = (not best_trial) or (require_zero_issues and best_eval is not None and len(best_eval["issues"]) > 0)
+                if allow_drop_eval and role in _OPTIONAL_DROP_ROLES and not is_target_locked:
+                    dropped = [x for idx, x in enumerate(current) if idx != target_idx]
+                    if len(dropped) >= 2:
+                        drop_eval = evaluate_outfit_aesthetics(
+                            dropped,
+                            user_profile=user_profile,
+                            weather=weather,
+                            location=location,
+                            occasion=occasion,
+                            calendar_events=calendar_events,
+                        )
+                        drop_issues = len(drop_eval["issues"])
+                        cur_issues = len(evaluation["issues"])
+                        drop_improves = (
+                            drop_issues < cur_issues
+                            or (
+                                drop_eval["harmony_score"] > evaluation["harmony_score"]
+                                and drop_issues <= cur_issues
+                                and (drop_eval["is_aesthetic_pass"] or not evaluation["is_aesthetic_pass"])
+                            )
+                        )
+                        if drop_improves:
+                            drop_rank = _rank_eval(drop_eval, 0, 0, 0)
+                            if best_trial is None or drop_rank > best_rank_key:
+                                best_rank_key = drop_rank
+                                best_trial = dropped
+                                best_eval = drop_eval
+
+                # If optional outerwear itself causes the conflict (or redundant multi-layer outerwear), try dropping it
+                outerwear_count = sum(1 for x in current if _norm_role(x) == "outerwear")
+                can_drop_outerwear = (not needs_layering and iss["code"] in ("tight_over_loose_layering", "weather_thermal_mismatch", "near_miss_separates")) or (outerwear_count > 1)
                 if (
-                    not best_trial
+                    allow_drop_eval
                     and role == "outerwear"
-                    and not needs_layering
-                    and iss["code"] in ("tight_over_loose_layering", "weather_thermal_mismatch", "near_miss_separates")
+                    and not is_target_locked
+                    and can_drop_outerwear
                 ):
-                    dropped = [
-                        x for x in current
-                        if _norm_role(x) != "outerwear"
-                        or bool(x.get("is_listing"))
-                        or (str(x.get("closet_item_id") or x.get("id") or "") in locked_set)
-                    ]
+                    dropped = (
+                        [x for idx, x in enumerate(current) if idx != target_idx]
+                        if outerwear_count > 1
+                        else [
+                            x for x in current
+                            if _norm_role(x) != "outerwear"
+                            or bool(x.get("is_listing"))
+                            or (str(x.get("closet_item_id") or x.get("id") or "") in locked_set)
+                        ]
+                    )
                     if len(dropped) < len(current) and len(dropped) >= 2:
                         drop_eval = evaluate_outfit_aesthetics(
                             dropped,
@@ -2420,9 +2472,21 @@ def repair_outfit_aesthetics(
                             occasion=occasion,
                             calendar_events=calendar_events,
                         )
-                        if drop_eval["harmony_score"] > evaluation["harmony_score"]:
-                            best_trial = dropped
-                            best_eval = drop_eval
+                        drop_issues = len(drop_eval["issues"])
+                        cur_issues = len(evaluation["issues"])
+                        drop_improves = (
+                            (outerwear_count > 1 and (
+                                drop_issues < cur_issues
+                                or (drop_eval["harmony_score"] > evaluation["harmony_score"] and drop_issues <= cur_issues and (drop_eval["is_aesthetic_pass"] or not evaluation["is_aesthetic_pass"]))
+                            ))
+                            or (outerwear_count <= 1 and drop_eval["harmony_score"] > evaluation["harmony_score"] and drop_issues <= cur_issues)
+                        )
+                        if drop_improves:
+                            drop_rank = _rank_eval(drop_eval, 0, 0, 0)
+                            if best_trial is None or drop_rank > best_rank_key:
+                                best_rank_key = drop_rank
+                                best_trial = dropped
+                                best_eval = drop_eval
 
             if best_trial is not None and best_eval is not None:
                 current = best_trial

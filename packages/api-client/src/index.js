@@ -116,4 +116,12 @@ export {
   buildCompletedLookSavePayload,
   buildSandbox3DOutfit,
 } from './sandboxModel.js';
+export {
+  matchesSuitcaseItem,
+  buildChecklistEntryFromClosetItem,
+  buildOutfitPieceFromClosetItem,
+  isItemStillUsedInOutfits,
+  applySuitcaseChecklistSwap,
+  applySuitcaseOutfitPieceSwap,
+} from './suitcaseSwap.js';
 

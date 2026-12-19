@@ -4182,7 +4182,13 @@
     "customDurationInvalid": "Voer een reisduur tussen 1 en 365 dagen in.",
     "customPurposePlaceholder": "bijv. skivakantie, cruise, fotoreis",
     "customPurposeRequired": "Voer een aangepast reisdoel in.",
-    "requiredForLabel": "Vereist voor"
+    "requiredForLabel": "Vereist voor",
+    "swapItem": "Wisselen",
+    "swapItemHeader": "Kledingstuk wisselen",
+    "swapItemDesc": "Kies een vervanging uit je kast voor {{item}}.",
+    "itemSwappedSuccess": "Gewisseld voor {{item}}!",
+    "swapItemError": "Wisselen mislukt.",
+    "currentBadge": "Huidig"
   },
   "scanning": {
     "bounds": "Kledinggrenzen detecteren...",

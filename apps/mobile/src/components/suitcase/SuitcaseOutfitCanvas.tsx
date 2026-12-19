@@ -1,16 +1,16 @@
 /**
  * apps/mobile/src/components/suitcase/SuitcaseOutfitCanvas.tsx
  *
- * Layered outfit preview over the canonical 3D avatar (mirrors Web OutfitCanvas in Suitcase.jsx).
+ * Layered outfit preview over the canonical `FittedAvatarStage` (`AvatarViewer` / `AvatarViewer2D`
+ * via `/embed/avatar-stage`, matching the rest of mobile and Web Suitcase).
  * Supports regular cards, full-screen try-on modal, and side-by-side split views
  * (hideOuterwear / hideInner) when outfits pair outerwear with a base top/dress.
  */
 
 import React, { useMemo } from 'react';
 import { View, StyleSheet, Text } from 'react-native';
-import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import { DynamicAvatarSvg } from '@mobile/components/DynamicAvatarSvg';
+import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
 import { useUserStore } from '@mobile/lib/stores';
 import {
   findClosetMatch,
@@ -26,19 +26,16 @@ interface SuitcaseOutfitCanvasProps {
   hideInner?: boolean;
 }
 
-const SLOT_ORDER = [
-  'shoes',
-  'bottom',
-  'dress',
-  'top',
-  'belt',
-  'outerwear',
-  'headwear',
-  'glasses',
-  'accessory',
-] as const;
-
-type GarmentSlot = (typeof SLOT_ORDER)[number];
+type GarmentSlot =
+  | 'shoes'
+  | 'bottom'
+  | 'dress'
+  | 'top'
+  | 'belt'
+  | 'outerwear'
+  | 'headwear'
+  | 'glasses'
+  | 'accessory';
 
 export function resolveOutfitPieceSlot(piece: any, closetMatch?: any): GarmentSlot {
   const cCat = (closetMatch?.category || '').toLowerCase().trim();
@@ -199,17 +196,175 @@ export function resolveOutfitPieceSlot(piece: any, closetMatch?: any): GarmentSl
   return 'top';
 }
 
-const SLOT_PERCENT_STYLES: Record<GarmentSlot, any> = {
-  headwear: { top: '1.1%', left: '33.3%', width: '33.3%', height: '17.8%', zIndex: 30 },
-  glasses: { top: '10.6%', left: '40%', width: '20%', height: '4.9%', zIndex: 28 },
-  dress: { top: '15.1%', left: '8.3%', width: '83.3%', height: '57.8%', zIndex: 20 },
-  top: { top: '14.6%', left: '10.4%', width: '79.2%', height: '35.6%', zIndex: 20 },
-  bottom: { top: '37.8%', left: '18.8%', width: '62.5%', height: '40%', zIndex: 10 },
-  belt: { top: '37.3%', left: '25%', width: '50%', height: '5.3%', zIndex: 21 },
-  outerwear: { top: '14.2%', left: '6.3%', width: '87.5%', height: '40%', zIndex: 22 },
-  shoes: { bottom: '0.5%', left: '14.6%', width: '70.8%', height: '16.7%', zIndex: 15 },
-  accessory: { top: '15.1%', left: '35.4%', width: '29.2%', height: '15.6%', zIndex: 26 },
-};
+export function buildSuitcase3DData(
+  outfit: any,
+  closetItems: any[] = [],
+  fallbackTitle = 'Outfit'
+): {
+  outfitPayload: {
+    id: string;
+    name: string;
+    description: string;
+    garments: any[];
+  };
+  outfitItems: Record<string, any>;
+  hasVisualItems: boolean;
+} {
+  const pieces = Array.isArray(outfit?.items)
+    ? outfit.items
+    : Array.isArray(outfit?.garments)
+      ? outfit.garments
+      : [];
+  const outfitItems: Record<string, any> = {};
+  const garments: any[] = [];
+
+  pieces.filter(Boolean).forEach((piece: any, idx: number) => {
+    const match = findClosetMatch(piece, closetItems);
+    const slot = resolveOutfitPieceSlot(piece, match);
+    const img = resolveSuitcaseItemImage(match) || resolveSuitcaseItemImage(piece);
+    if (!match || !img) return;
+    const key = `${slot}_${idx}`;
+    const resolvedId = match.id || piece.closet_item_id || piece.id;
+    const title = match.title || match.name || piece.title || piece.name || piece.description || 'Garment';
+    outfitItems[key] = {
+      ...match,
+      id: resolvedId,
+      closet_item_id: resolvedId,
+      role: slot,
+      category: match.category || piece.category || slot,
+      name: title,
+      title,
+      url: img,
+      image_url: img,
+      clean_image_url: match.clean_image_url || img,
+      reconstructed_image_url: match.reconstructed_image_url || null,
+    };
+    garments.push({
+      id: resolvedId,
+      closet_item_id: resolvedId,
+      role: slot,
+      category: match.category || piece.category || slot,
+      title,
+      image_url: img,
+      clean_image_url: match.clean_image_url || img,
+      reconstructed_image_url: match.reconstructed_image_url || null,
+    });
+  });
+
+  return {
+    outfitPayload: {
+      id: String(outfit?.id || `suitcase-${outfit?.date || 'look'}-${outfit?.outfit_name || 'outfit'}`),
+      name: outfit?.outfit_name || outfit?.name || fallbackTitle,
+      description: outfit?.reasoning || outfit?.description || '',
+      garments,
+    },
+    outfitItems,
+    hasVisualItems: garments.length > 0,
+  };
+}
+
+export function buildSuitcaseStageOutfitItems(
+  items: any[] = [],
+  closetItems: any[] = [],
+  options: { hideOuterwear?: boolean; hideInner?: boolean } = {}
+): {
+  outfitItems: Record<string, any>;
+  matchedClosetItems: any[];
+  hasAnyImage: boolean;
+} {
+  const { hideOuterwear = false, hideInner = false } = options;
+  const outfitItems: Record<string, any> = {};
+  const matchedById = new Map<string, any>();
+  const referencedGroupIds = new Set<string>();
+
+  (items || []).filter(Boolean).forEach((item: any, idx: number) => {
+    const closetMatch = findClosetMatch(item, closetItems);
+    const slot = resolveOutfitPieceSlot(item, closetMatch);
+    if (hideOuterwear && slot === 'outerwear') return;
+    if (hideInner && (slot === 'top' || slot === 'dress')) return;
+
+    const uri = resolveSuitcaseItemImage(closetMatch) || resolveSuitcaseItemImage(item);
+    if (!uri) return;
+
+    const resolvedId =
+      closetMatch?.id ||
+      closetMatch?._id ||
+      item.closet_item_id ||
+      item.id ||
+      item._id ||
+      `piece-${idx}`;
+    const title =
+      closetMatch?.title ||
+      closetMatch?.name ||
+      item.title ||
+      item.name ||
+      item.description ||
+      slot;
+    const groupId = closetMatch?.group_id || item.group_id || null;
+
+    const entry = {
+      ...(closetMatch || {}),
+      ...item,
+      id: resolvedId,
+      closet_item_id: resolvedId,
+      role: slot,
+      category: closetMatch?.category || item.category || slot,
+      sub_category:
+        closetMatch?.sub_category ||
+        closetMatch?.subcategory ||
+        item.sub_category ||
+        item.subcategory ||
+        '',
+      item_type: closetMatch?.item_type || item.item_type || '',
+      title,
+      name: title,
+      url: uri,
+      image_url: uri,
+      clean_image_url: closetMatch?.clean_image_url || item.clean_image_url || uri,
+      reconstructed_image_url:
+        closetMatch?.reconstructed_image_url || item.reconstructed_image_url || null,
+      segmented_image_url:
+        closetMatch?.segmented_image_url || item.segmented_image_url || null,
+      original_image_url:
+        closetMatch?.original_image_url || item.original_image_url || null,
+      color: closetMatch?.color || item.color || '',
+      hex_color: closetMatch?.hex_color || item.hex_color || '',
+      colors: closetMatch?.colors || item.colors || null,
+      pattern: closetMatch?.pattern || item.pattern || '',
+      material: closetMatch?.material || item.material || '',
+      avatar_fit: closetMatch?.avatar_fit || item.avatar_fit || null,
+      ...(groupId ? { group_id: groupId } : {}),
+    };
+
+    const key = !outfitItems[slot] ? slot : `${slot}_${idx}`;
+    outfitItems[key] = entry;
+
+    if (closetMatch) {
+      matchedById.set(String(closetMatch.id || closetMatch._id || resolvedId), closetMatch);
+    }
+    if (groupId) {
+      referencedGroupIds.add(String(groupId));
+    }
+  });
+
+  if (referencedGroupIds.size > 0 && Array.isArray(closetItems)) {
+    for (const c of closetItems) {
+      if (!c || typeof c !== 'object') continue;
+      if (c.group_id && referencedGroupIds.has(String(c.group_id))) {
+        const cid = String(c.id || c._id || '');
+        if (cid && !matchedById.has(cid)) {
+          matchedById.set(cid, c);
+        }
+      }
+    }
+  }
+
+  return {
+    outfitItems,
+    matchedClosetItems: Array.from(matchedById.values()),
+    hasAnyImage: Object.keys(outfitItems).length > 0,
+  };
+}
 
 export function SuitcaseOutfitCanvas({
   items = [],
@@ -222,24 +377,18 @@ export function SuitcaseOutfitCanvas({
   const { colors } = useTheme();
   const { user, avatarParams } = useUserStore();
 
-  const resolvedSlots = useMemo(() => {
-    const map: Partial<Record<GarmentSlot, string>> = {};
-    for (const item of items || []) {
-      const closetMatch = findClosetMatch(item, closetItems);
-      const slot = resolveOutfitPieceSlot(item, closetMatch);
-      if (hideOuterwear && slot === 'outerwear') continue;
-      if (hideInner && (slot === 'top' || slot === 'dress')) continue;
-      const uri = resolveSuitcaseItemImage(closetMatch) || resolveSuitcaseItemImage(item);
-      if (uri && !map[slot]) {
-        map[slot] = uri;
-      }
-    }
-    return map;
-  }, [items, closetItems, hideOuterwear, hideInner]);
+  const { outfitItems: stageOutfitItems, matchedClosetItems, hasAnyImage } = useMemo(
+    () =>
+      buildSuitcaseStageOutfitItems(items, closetItems, {
+        hideOuterwear,
+        hideInner,
+      }),
+    [items, closetItems, hideOuterwear, hideInner]
+  );
 
   const height = Math.round(width * 2.25);
-  const avatarW = Math.round(width * 0.9167);
-  const hasAnyImage = Object.keys(resolvedSlots).length > 0;
+  const rawUser = user as Record<string, any> | null;
+  const rawAvatar = avatarParams as Record<string, any> | null;
 
   return (
     <View
@@ -253,39 +402,22 @@ export function SuitcaseOutfitCanvas({
         },
       ]}
     >
-      <DynamicAvatarSvg
-        height={avatarParams?.height || 170}
-        shoulders={avatarParams?.shoulders || 40}
-        chest={avatarParams?.chest || 90}
-        waist={avatarParams?.waist || 72}
-        hip={avatarParams?.hip || 96}
-        armLength={avatarParams?.armLength || 60}
-        inseam={avatarParams?.inseam || 78}
+      <FittedAvatarStage
+        height={height}
+        avatarMode="mannequin"
+        bgColor={colors.cardOffWhite}
+        outfitItems={stageOutfitItems}
+        closetItems={matchedClosetItems}
+        measurements={rawUser?.body_measurements || rawUser?.measurements || avatarParams}
+        sex={rawUser?.gender || rawUser?.sex || rawAvatar?.gender || 'female'}
         skinColor={
-          avatarParams?.skinTone || avatarParams?.skinColor || user?.skin_tone || '#C68642'
+          rawUser?.skin_tone ?? rawAvatar?.skinTone ?? rawAvatar?.skinColor ?? '#E0AC69'
         }
-        gender={avatarParams?.gender || user?.sex || 'female'}
-        width={avatarW}
-        showGuideLines={false}
+        hair={rawUser?.hair || rawAvatar?.hair}
+        shapeParams={
+          rawUser?.avatar_shape_params || rawAvatar?.shape_params || rawAvatar || {}
+        }
       />
-
-      {SLOT_ORDER.map((slot) => {
-        const uri = resolvedSlots[slot];
-        if (!uri) return null;
-        return (
-          <View
-            key={slot}
-            style={[styles.overlayLayer, SLOT_PERCENT_STYLES[slot]]}
-            pointerEvents="none"
-          >
-            <Image
-              source={{ uri }}
-              style={styles.overlayImg}
-              contentFit="contain"
-            />
-          </View>
-        );
-      })}
 
       {!hasAnyImage && (
         <View style={styles.emptyPill}>
@@ -307,14 +439,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
     direction: 'ltr',
-  },
-  overlayLayer: {
-    position: 'absolute',
-    direction: 'ltr',
-  },
-  overlayImg: {
-    width: '100%',
-    height: '100%',
   },
   emptyPill: {
     position: 'absolute',

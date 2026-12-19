@@ -4182,7 +4182,13 @@
     "customDurationInvalid": "1〜365日の範囲で旅行日数を入力してください。",
     "customPurposePlaceholder": "例：スキー旅行、クルーズ、撮影ツアー",
     "customPurposeRequired": "カスタムの旅行目的を入力してください。",
-    "requiredForLabel": "必要な用途:"
+    "requiredForLabel": "必要な用途:",
+    "swapItem": "交換",
+    "swapItemHeader": "アイテムを交換",
+    "swapItemDesc": "{{item}} の代わりにクローゼットから選択してください。",
+    "itemSwappedSuccess": "{{item}} に交換しました！",
+    "swapItemError": "アイテムの交換に失敗しました。",
+    "currentBadge": "現在"
   },
   "scanning": {
     "bounds": "衣服の境界を検出しています...",

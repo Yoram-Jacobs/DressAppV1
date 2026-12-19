@@ -148,6 +148,13 @@ GEMINI_SUITCASE_SYSTEM_PROMPT = (
     "Your goals are:\n"
     "1. Select appropriate clothing from the user's Closet honoring weather, duration, scheduled calendar events/activities during the trip. You MUST translate and understand calendar event titles if they are in another language (e.g. Hebrew like 'יום טרקים' = trekking day, 'ארוחת ערב חגיגית' = festive/gala dinner) and design outfits specifically for each day's scheduled activities (e.g., activewear/comfortable athletic shoes for active/trekking days, formalwear/dressy clothes for festive dinners/gala events, modest long-sleeved/ankle-length attire for mosque or temple visits, or comfortable travel outfits for flight days), while respecting cultural conventions, and strictly adhering to the user's personal style preferences, aesthetic, and outfit-generation rules.\n"
     "2. Minimize the load: select versatile garments that can be recombined into different outfits (e.g. reuse jeans, shirts, jackets, shoes across multiple days).\n"
+    "2b. Strict styling & compatibility rules (inspect each item's fit, formality, dress_code, material, pattern, color, season, and warmth): "
+    "never pair athletic/cycling windbreakers or gym wear with tailored trousers or dress boots; "
+    "never layer hoodies over collared polo shirts or dress shirts; "
+    "never put tight/slim outerwear over bulky/loose tops; "
+    "avoid near-miss dark separates (e.g. navy blazer over black trousers) when cleaner pairings exist; "
+    "match shoe and accessory formality to the outfit; "
+    "and do not add optional scarves/hats/caps that clash in formality or season.\n"
     "3. In 'cultural_guidelines', detail modesty and dress codes (covering shoulders, knees, chest, sacred sites). In 'danger_zones_info', detail safety and security precautions (pickpocketing, night cautions) using the provided Safety Context.\n"
     "4. Alert if crucial items are missing.\n"
     "5. Recommend shopping advisor local store recommendations (recommend top 3 fashion stores in the destination area where the user can buy missing items).\n"
@@ -490,66 +497,25 @@ async def _fast_geocode_destination(destinations: str) -> tuple[float | None, fl
 def _select_suitcase_closet_pool(
     clean_closet: list[dict[str, Any]],
     max_items: int = 45,
+    *,
+    weather: dict[str, Any] | None = None,
+    purpose: str | None = None,
+    preferred_style: str | None = None,
+    user_profile: dict[str, Any] | None = None,
+    month: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Select a diverse, category-balanced subset of closet items with compact integer alias IDs ('1', '2', ...).
+    """Select a weather/style-ranked, category-balanced closet subset with compact alias IDs."""
+    from app.services.suitcase_curator import select_suitcase_closet_pool
 
-    Prevents large closets (100+ items with 36-char UUIDs) from bloating context
-    and speeds up Gemini generation.
-    """
-    from app.services.stylist_scheduler_brain import norm_category
-
-    buckets: dict[str, list[dict[str, Any]]] = {
-        "top": [],
-        "bottom": [],
-        "shoes": [],
-        "outerwear": [],
-        "dress": [],
-        "accessory": [],
-        "other": [],
-    }
-    for it in clean_closet:
-        c = norm_category(it.get("category"))
-        if c not in buckets:
-            c = "other"
-        buckets[c].append(it)
-
-    selected: list[dict[str, Any]] = []
-    bucket_order = ["top", "bottom", "shoes", "outerwear", "dress", "accessory", "other"]
-    idx = 0
-    while len(selected) < max_items:
-        added_in_round = False
-        for b_name in bucket_order:
-            b_list = buckets[b_name]
-            if idx < len(b_list) and len(selected) < max_items:
-                selected.append(b_list[idx])
-                added_in_round = True
-        if not added_in_round:
-            break
-        idx += 1
-
-    compact_pool: list[dict[str, Any]] = []
-    alias_map: dict[str, dict[str, Any]] = {}
-    for i, it in enumerate(selected, start=1):
-        alias_id = str(i)
-        alias_map[alias_id] = it
-        real_id = str(it.get("id") or "")
-        if real_id:
-            alias_map[real_id] = it
-        entry: dict[str, Any] = {
-            "id": alias_id,
-            "title": (it.get("title") or it.get("name") or "Item")[:55],
-            "category": it.get("category") or "",
-        }
-        if it.get("sub_category"):
-            entry["sub_category"] = it.get("sub_category")
-        col = it.get("color")
-        if col:
-            entry["color"] = col if isinstance(col, str) else str(col)[:30]
-        if it.get("material"):
-            entry["material"] = str(it.get("material"))[:25]
-        compact_pool.append(entry)
-
-    return compact_pool, alias_map
+    return select_suitcase_closet_pool(
+        clean_closet,
+        max_items=max_items,
+        weather=weather,
+        purpose=purpose,
+        preferred_style=preferred_style,
+        user_profile=user_profile,
+        month=month,
+    )
 
 
 def _parse_suitcase_json(raw: str) -> dict[str, Any]:
@@ -643,6 +609,7 @@ class SuitcaseApproveIn(BaseModel):
     danger_zones_info: str | None = None
     local_fashion_stores: list[dict[str, Any]] | None = None
     missing_items: list[dict[str, Any]] | None = None
+    weather_context: dict[str, Any] | None = None
 
 
 class PackStatusIn(BaseModel):
@@ -1084,7 +1051,15 @@ async def pack_suitcase(
 
     target_lang = (body.language or user.get("preferred_language") or "en").lower().split("-")[0]
     max_closet_pool = 48
-    compact_pool, alias_map = _select_suitcase_closet_pool(clean_closet, max_items=max_closet_pool)
+    compact_pool, alias_map = _select_suitcase_closet_pool(
+        clean_closet,
+        max_items=max_closet_pool,
+        weather=weather_ctx if isinstance(weather_ctx, dict) else None,
+        purpose=body.purpose,
+        preferred_style=body.preferred_style,
+        user_profile=user,
+        month=dep_dt.month,
+    )
 
     lang_directive = get_suitcase_language_directive(target_lang)
     base_suitcase_prompt = GEMINI_SUITCASE_SYSTEM_PROMPT
@@ -1276,90 +1251,36 @@ async def pack_suitcase(
                         new_items.append(orig_it)
                 outfit["items"] = new_items
 
-    # 7b-2. Post-generation deterministic RAG aesthetic validation & auto-repair
-    # (same outfit_aesthetics engine used by Stylist and Marketplace Style Sandbox).
+    # 7b-2. Post-generation deterministic RAG aesthetic validation, zero-issue repair & fallback
+    # (uses the same outfit_aesthetics & outfit_assembler engines as Stylist and Marketplace).
+    from app.services.suitcase_curator import (
+        curate_and_repair_suitcase_outfits,
+        expand_suitcase_outfits_for_trip_days,
+        rebuild_suitcase_packing_list,
+        sanitize_weather_context,
+    )
+
+    clean_closet_by_id = {
+        str(c["id"]): c for c in clean_closet if c.get("id")
+    }
     repaired_out_ids: set[str] = set()
     if outfits and clean_closet:
         try:
-            from app.services.outfit_aesthetics import repair_outfit_aesthetics
-            from app.services.stylist_scheduler_brain import norm_category
-
-            clean_closet_by_id = {
-                str(c["id"]): c for c in clean_closet if c.get("id")
+            outfits, repaired_out_ids = curate_and_repair_suitcase_outfits(
+                outfits,
+                clean_closet,
+                user_profile=user,
+                weather=weather_ctx if isinstance(weather_ctx, dict) else None,
+                location=eff_destinations,
+                purpose=eff_purpose,
+                preferred_style=body.preferred_style,
+                events=events,
+                month=dep_dt.month,
+            )
+            packing_list = rebuild_suitcase_packing_list(outfits, clean_closet_by_id, packing_list)
+            packed_closet_ids = {
+                str(p["id"]) for p in packing_list if isinstance(p, dict) and not p.get("is_missing") and p.get("id")
             }
-
-            def _to_suitcase_item(c_item: dict[str, Any], fallback_role: str = "top") -> dict[str, Any]:
-                cat_norm = norm_category(c_item.get("category"))
-                role = _normalize_suitcase_item_role(cat_norm or fallback_role)
-                return {
-                    "role": role,
-                    "description": c_item.get("title") or c_item.get("name") or role,
-                    "closet_item_id": c_item["id"],
-                    "status": "closet",
-                    "thumbnail_data_url": c_item.get("thumbnail_data_url"),
-                    "reconstructed_image_url": c_item.get("reconstructed_image_url"),
-                    "clean_image_url": c_item.get("clean_image_url"),
-                    "segmented_image_url": c_item.get("segmented_image_url"),
-                    "original_image_url": c_item.get("original_image_url"),
-                }
-
-            for outfit in outfits:
-                closet_objs: list[dict[str, Any]] = []
-                seen_ids: set[str] = set()
-                non_closet_items: list[dict[str, Any]] = []
-                for it in outfit.get("items") or []:
-                    if not isinstance(it, dict):
-                        continue
-                    cid = it.get("closet_item_id")
-                    if cid and str(cid) in clean_closet_by_id:
-                        scid = str(cid)
-                        if scid not in seen_ids:
-                            seen_ids.add(scid)
-                            closet_objs.append(clean_closet_by_id[scid])
-                    else:
-                        non_closet_items.append(it)
-
-                if closet_objs:
-                    before_ids = {str(c["id"]) for c in closet_objs if c.get("id")}
-                    repaired_objs, eval_res = repair_outfit_aesthetics(
-                        closet_objs,
-                        clean_closet,
-                        user_profile=user,
-                        weather=weather_ctx if isinstance(weather_ctx, dict) else None,
-                        location=eff_destinations,
-                        occasion=str(outfit.get("occasion") or eff_purpose or "daily"),
-                        calendar_events=events,
-                    )
-                    after_ids = {str(c["id"]) for c in repaired_objs if c.get("id")}
-                    repaired_out_ids.update(before_ids - after_ids)
-                    outfit["items"] = [_to_suitcase_item(c) for c in repaired_objs] + non_closet_items
-                    outfit["aesthetic_evaluation"] = eval_res
-
-            # Rebuild packing_list from final repaired outfits (preserving missing entries)
-            missing_entries = [p for p in packing_list if p.get("is_missing")]
-            rebuilt_packing: list[dict[str, Any]] = []
-            packed_closet_ids = set()
-            for outfit in outfits:
-                for it in outfit.get("items") or []:
-                    cid = it.get("closet_item_id")
-                    if cid and str(cid) in clean_closet_by_id and str(cid) not in packed_closet_ids:
-                        c_item = clean_closet_by_id[str(cid)]
-                        packed_closet_ids.add(str(cid))
-                        rebuilt_packing.append({
-                            "id": c_item["id"],
-                            "title": c_item.get("title") or "Closet item",
-                            "category": c_item.get("category"),
-                            "checked": False,
-                            "is_missing": False,
-                            "recommendation_source": None,
-                            "recommendation_url": None,
-                            "thumbnail_data_url": c_item.get("thumbnail_data_url"),
-                            "reconstructed_image_url": c_item.get("reconstructed_image_url"),
-                            "clean_image_url": c_item.get("clean_image_url"),
-                            "segmented_image_url": c_item.get("segmented_image_url"),
-                            "original_image_url": c_item.get("original_image_url"),
-                        })
-            packing_list = rebuilt_packing + missing_entries
             repaired_out_ids -= packed_closet_ids
         except Exception as repair_exc:  # noqa: BLE001
             logger.warning("Suitcase RAG aesthetic repair skipped: %s", repair_exc)
@@ -1385,71 +1306,27 @@ async def pack_suitcase(
                     "original_image_url": c_item.get("original_image_url"),
                 })
 
-    # 7c. Multi-day expansion & diversification: rotate pieces, times, and outfit names
+    # 7c. Multi-day expansion & diversification (conflict-checked, zero stale evaluations)
     if outfits and trip_days > len(outfits):
-        import copy
-        from app.services.stylist_scheduler_brain import norm_category
-        base_count = len(outfits)
-        time_cycle = ["morning", "afternoon", "evening", "all_day"]
-        vibe_titles = [
-            "City Exploration & Sightseeing",
-            "Casual Medina Stroll",
-            "Cultural Afternoon Tour",
-            "Evening Dinner & Leisure",
-            "Relaxed Day Outfit",
-            "Travel & Departure Capsule",
-        ]
-
-        extra_tops = [it for it in clean_closet if norm_category(it.get("category")) == "top"]
-        extra_bottoms = [it for it in clean_closet if norm_category(it.get("category")) == "bottom"]
-
-        for day_idx in range(trip_days):
-            day_date = (dep_dt + timedelta(days=day_idx)).strftime("%Y-%m-%d")
-            if day_idx < base_count:
-                outfits[day_idx]["date"] = day_date
-            else:
-                cloned = copy.deepcopy(outfits[day_idx % base_count])
-                cloned["date"] = day_date
-                # Diversify time of day
-                cloned["time_to_wear"] = time_cycle[day_idx % len(time_cycle)]
-                # Diversify outfit title
-                title_template = vibe_titles[day_idx % len(vibe_titles)]
-                cloned["outfit_name"] = f"Day {day_idx + 1}: {title_template}"
-                cloned["reasoning"] = f"Versatile capsule combination adapted for Day {day_idx + 1}."
-
-                # Rotate garments if multiple pieces exist in wardrobe
-                if extra_tops and len(extra_tops) > 1:
-                    alt_top = extra_tops[day_idx % len(extra_tops)]
-                    for itm in cloned.get("items") or []:
-                        if itm.get("role") == "top":
-                            itm["closet_item_id"] = alt_top["id"]
-                            itm["status"] = "closet"
-                            itm["description"] = alt_top.get("title") or alt_top.get("name") or "Top"
-                            itm["thumbnail_data_url"] = alt_top.get("thumbnail_data_url")
-                            itm["reconstructed_image_url"] = alt_top.get("reconstructed_image_url")
-                            itm["clean_image_url"] = alt_top.get("clean_image_url")
-                            itm["segmented_image_url"] = alt_top.get("segmented_image_url")
-                            itm["original_image_url"] = alt_top.get("original_image_url")
-                            if alt_top["id"] not in packed_closet_ids:
-                                packed_closet_ids.add(alt_top["id"])
-                                packing_list.append({
-                                    "id": alt_top["id"],
-                                    "title": alt_top.get("title") or "Closet item",
-                                    "category": alt_top.get("category") or "top",
-                                    "checked": False,
-                                    "is_missing": False,
-                                    "recommendation_source": None,
-                                    "recommendation_url": None,
-                                    "thumbnail_data_url": alt_top.get("thumbnail_data_url"),
-                                    "reconstructed_image_url": alt_top.get("reconstructed_image_url"),
-                                    "clean_image_url": alt_top.get("clean_image_url"),
-                                    "segmented_image_url": alt_top.get("segmented_image_url"),
-                                    "original_image_url": alt_top.get("original_image_url"),
-                                })
-                            break
-
-                outfits.append(cloned)
+        outfits = expand_suitcase_outfits_for_trip_days(
+            outfits,
+            clean_closet,
+            trip_days=trip_days,
+            dep_dt=dep_dt,
+            user_profile=user,
+            weather=weather_ctx if isinstance(weather_ctx, dict) else None,
+            location=eff_destinations,
+            purpose=eff_purpose,
+            preferred_style=body.preferred_style,
+            events=events,
+            repaired_out_ids=repaired_out_ids,
+        )
         analysis["outfits"] = outfits
+        if clean_closet_by_id:
+            packing_list = rebuild_suitcase_packing_list(outfits, clean_closet_by_id, packing_list)
+            packed_closet_ids = {
+                str(p["id"]) for p in packing_list if isinstance(p, dict) and not p.get("is_missing") and p.get("id")
+            }
 
     # 7d. Extract missing items with concrete garment descriptions and fetch marketplace suggestions
     seen_missing_keys = {
@@ -1559,6 +1436,7 @@ async def pack_suitcase(
         "packing_list": packing_list,
         "local_fashion_stores": analysis.get("local_fashion_stores") or [],
         "missing_items": missing_items,
+        "weather_context": sanitize_weather_context(weather_ctx),
         "credits_consumed": curated_garment_count,
     }
 
@@ -1595,6 +1473,7 @@ async def approve_suitcase(
         "missing_notes": clean_missing_notes,
         "local_fashion_stores": body.local_fashion_stores or [],
         "missing_items": body.missing_items or [],
+        "weather_context": body.weather_context,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
@@ -1734,6 +1613,250 @@ async def delete_suitcase_item(
         )
 
     return {"status": "success"}
+
+
+class SwapSuitcaseItemIn(BaseModel):
+    old_item_id: str | None = None
+    old_item_title: str | None = None
+    new_item_id: str
+    scope: str = "suitcase"  # "suitcase" | "outfit"
+    outfit_index: int | None = None
+    piece_index: int | None = None
+
+
+def _matches_suitcase_entry(entry: dict[str, Any] | None, old_id: str | None, old_title: str | None) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    entry_id = entry.get("closet_item_id") or entry.get("id")
+    if old_id and entry_id is not None and str(entry_id) == str(old_id):
+        return True
+    if old_title:
+        norm_old = old_title.strip().lower()
+        norm_entry = str(entry.get("title") or entry.get("name") or entry.get("description") or "").strip().lower()
+        if norm_old and norm_entry == norm_old:
+            entry_cid = str(entry.get("closet_item_id")) if entry.get("closet_item_id") else ""
+            if not entry_cid or not old_id or entry_cid == str(old_id):
+                return True
+    return False
+
+
+def _build_checklist_swap_entry(closet_doc: dict[str, Any], *, checked: bool) -> dict[str, Any]:
+    return {
+        "id": str(closet_doc["id"]),
+        "title": closet_doc.get("title") or closet_doc.get("name") or "Closet item",
+        "category": closet_doc.get("category") or "other",
+        "checked": bool(checked),
+        "is_missing": False,
+        "recommendation_source": None,
+        "recommendation_url": None,
+        "thumbnail_data_url": closet_doc.get("thumbnail_data_url"),
+        "reconstructed_image_url": closet_doc.get("reconstructed_image_url"),
+        "clean_image_url": closet_doc.get("clean_image_url"),
+        "segmented_image_url": closet_doc.get("segmented_image_url"),
+        "original_image_url": closet_doc.get("original_image_url"),
+    }
+
+
+def _build_outfit_swap_piece(closet_doc: dict[str, Any], *, fallback_role: str = "item") -> dict[str, Any]:
+    cid = str(closet_doc["id"])
+    title = closet_doc.get("title") or closet_doc.get("name") or "Garment"
+    img = (
+        closet_doc.get("reconstructed_image_url")
+        or closet_doc.get("clean_image_url")
+        or closet_doc.get("image_url")
+        or closet_doc.get("thumbnail_data_url")
+    )
+    return {
+        "closet_item_id": cid,
+        "id": cid,
+        "role": fallback_role or closet_doc.get("category") or "item",
+        "name": title,
+        "title": title,
+        "description": title,
+        "category": closet_doc.get("category") or fallback_role or "item",
+        "status": "closet",
+        "is_missing": False,
+        "image_url": img,
+        "clean_image_url": closet_doc.get("clean_image_url") or img,
+        "reconstructed_image_url": closet_doc.get("reconstructed_image_url"),
+        "thumbnail_data_url": closet_doc.get("thumbnail_data_url"),
+    }
+
+
+@router.post("/items/swap")
+async def swap_suitcase_item(
+    body: SwapSuitcaseItemIn, user: dict = Depends(get_current_user)
+) -> dict[str, Any]:
+    """Atomically swap an item in the active suitcase (checklist + outfits) and sync closet in_suitcase flags."""
+    db = get_db()
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    new_id_query: list[Any] = [body.new_item_id]
+    if str(body.new_item_id).isdigit():
+        new_id_query.append(int(body.new_item_id))
+    new_doc = await db.closet_items.find_one(
+        {"id": {"$in": new_id_query}, "user_id": user["id"]},
+        {"_id": 0},
+    )
+    if not new_doc:
+        raise HTTPException(status_code=404, detail="Replacement closet item not found")
+
+    active_s = await db.suitcases.find_one({"user_id": user["id"], "status": {"$ne": "completed"}})
+    if not active_s:
+        raise HTTPException(status_code=404, detail="No active suitcase found")
+
+    new_id_str = str(new_doc["id"])
+    old_id_str = str(body.old_item_id) if body.old_item_id else None
+    old_title = body.old_item_title
+
+    packing_list: list[dict[str, Any]] = [dict(p) for p in (active_s.get("packing_list") or []) if isinstance(p, dict)]
+    outfits: list[dict[str, Any]] = [dict(o) for o in (active_s.get("outfits") or []) if isinstance(o, dict)]
+
+    removed_old = True
+    is_outfit_scope = (
+        body.scope == "outfit"
+        and body.outfit_index is not None
+        and body.piece_index is not None
+        and 0 <= body.outfit_index < len(outfits)
+    )
+
+    if is_outfit_scope:
+        target_outfit = dict(outfits[body.outfit_index])  # type: ignore[index]
+        target_pieces = [dict(p) for p in (target_outfit.get("items") or [])]
+        if 0 <= body.piece_index < len(target_pieces):  # type: ignore[operator]
+            old_piece = target_pieces[body.piece_index]  # type: ignore[index]
+            if not old_id_str:
+                old_id_str = str(old_piece.get("closet_item_id") or old_piece.get("id") or "") or None
+            if not old_title:
+                old_title = old_piece.get("title") or old_piece.get("name") or old_piece.get("description")
+            target_pieces[body.piece_index] = _build_outfit_swap_piece(  # type: ignore[index]
+                new_doc,
+                fallback_role=str(old_piece.get("role") or old_piece.get("category") or "item"),
+            )
+            target_outfit["items"] = target_pieces
+            outfits[body.outfit_index] = target_outfit  # type: ignore[index]
+
+        still_used = any(
+            _matches_suitcase_entry(p, old_id_str, old_title)
+            for o in outfits
+            for p in (o.get("items") or o.get("garments") or [])
+        )
+        removed_old = not still_used
+
+        next_packing_list: list[dict[str, Any]] = []
+        replaced = False
+        has_new = False
+        if not still_used:
+            for p in packing_list:
+                p_id = str(p.get("id") or p.get("closet_item_id") or "")
+                if _matches_suitcase_entry(p, old_id_str, old_title):
+                    if not replaced and not has_new:
+                        next_packing_list.append(_build_checklist_swap_entry(new_doc, checked=bool(p.get("checked", True))))
+                        replaced = True
+                        has_new = True
+                    continue
+                if p_id == new_id_str:
+                    if has_new:
+                        continue
+                    has_new = True
+                next_packing_list.append(p)
+            if not replaced and not has_new:
+                next_packing_list.append(_build_checklist_swap_entry(new_doc, checked=True))
+        else:
+            for p in packing_list:
+                if str(p.get("id") or p.get("closet_item_id") or "") == new_id_str:
+                    has_new = True
+                next_packing_list.append(p)
+            if not has_new:
+                next_packing_list.append(_build_checklist_swap_entry(new_doc, checked=True))
+        packing_list = next_packing_list
+    else:
+        was_checked = False
+        for p in packing_list:
+            if _matches_suitcase_entry(p, old_id_str, old_title):
+                was_checked = bool(p.get("checked", False))
+                break
+
+        next_packing_list = []
+        replaced = False
+        has_new = False
+        for p in packing_list:
+            p_id = str(p.get("id") or p.get("closet_item_id") or "")
+            if _matches_suitcase_entry(p, old_id_str, old_title):
+                if not replaced and not has_new:
+                    next_packing_list.append(_build_checklist_swap_entry(new_doc, checked=was_checked))
+                    replaced = True
+                    has_new = True
+                continue
+            if p_id == new_id_str:
+                if has_new:
+                    continue
+                has_new = True
+                next_packing_list.append({**p, "checked": True} if was_checked else p)
+                continue
+            next_packing_list.append(p)
+        if not replaced and not has_new:
+            next_packing_list.append(_build_checklist_swap_entry(new_doc, checked=was_checked))
+        packing_list = next_packing_list
+
+        updated_outfits: list[dict[str, Any]] = []
+        for o in outfits:
+            o_copy = dict(o)
+            if isinstance(o.get("items"), list):
+                o_copy["items"] = [
+                    _build_outfit_swap_piece(new_doc, fallback_role=str(p.get("role") or p.get("category") or "item"))
+                    if _matches_suitcase_entry(p, old_id_str, old_title)
+                    else p
+                    for p in o["items"]
+                ]
+            if isinstance(o.get("garments"), list):
+                o_copy["garments"] = [
+                    _build_outfit_swap_piece(new_doc, fallback_role=str(p.get("role") or p.get("category") or "item"))
+                    if _matches_suitcase_entry(p, old_id_str, old_title)
+                    else p
+                    for p in o["garments"]
+                ]
+            updated_outfits.append(o_copy)
+        outfits = updated_outfits
+
+    cleaned_packing = strip_base64_images(packing_list)
+    cleaned_outfits = strip_base64_images(outfits)
+
+    await db.suitcases.update_one(
+        {"id": active_s["id"], "user_id": user["id"]},
+        {"$set": {"packing_list": cleaned_packing, "outfits": cleaned_outfits, "updated_at": now_iso}},
+    )
+
+    # Sync closet in_suitcase flags
+    new_entry = next((p for p in cleaned_packing if str(p.get("id") or "") == new_id_str), None)
+    if new_entry and new_entry.get("checked"):
+        await db.closet_items.update_one(
+            {"id": {"$in": new_id_query}, "user_id": user["id"]},
+            {"$set": {"in_suitcase": True, "updated_at": now_iso}},
+        )
+
+    if old_id_str and old_id_str != new_id_str:
+        old_still_packed = any(str(p.get("id") or "") == old_id_str for p in cleaned_packing)
+        if not old_still_packed:
+            old_id_query: list[Any] = [old_id_str]
+            if old_id_str.isdigit():
+                old_id_query.append(int(old_id_str))
+            await db.closet_items.update_one(
+                {"id": {"$in": old_id_query}, "user_id": user["id"]},
+                {"$set": {"in_suitcase": False, "updated_at": now_iso}},
+            )
+
+    clean_suitcase = {
+        **{k: v for k, v in active_s.items() if k != "_id"},
+        "packing_list": cleaned_packing,
+        "outfits": cleaned_outfits,
+        "updated_at": now_iso,
+    }
+    return {
+        "status": "success",
+        "suitcase": clean_suitcase,
+        "removed_old_from_suitcase": removed_old,
+    }
 
 
 @router.post("/enter-location")

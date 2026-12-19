@@ -63,6 +63,11 @@ interface AddFromClosetModalProps {
   alreadyPackedIds: Set<string>;
   initialCategory?: string;
   onSelectClosetItem: (item: any) => void;
+  swapTarget?: {
+    label: string;
+    currentItemId?: string;
+    allowAlreadyPacked?: boolean;
+  } | null;
 }
 
 export function AddFromClosetModal({
@@ -72,6 +77,7 @@ export function AddFromClosetModal({
   alreadyPackedIds,
   initialCategory = 'all',
   onSelectClosetItem,
+  swapTarget = null,
 }: AddFromClosetModalProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -110,12 +116,19 @@ export function AddFromClosetModal({
           <View style={[styles.modalHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-                {t('suitcase.addFromClosetHeader', { defaultValue: 'Add Garment from Closet' })}
+                {swapTarget
+                  ? t('suitcase.swapItemHeader', { defaultValue: 'Swap Garment' })
+                  : t('suitcase.addFromClosetHeader', { defaultValue: 'Add Garment from Closet' })}
               </Text>
               <Text style={[styles.modalSub, { color: colors.mutedFg }]}>
-                {t('suitcase.addFromClosetDesc', {
-                  defaultValue: 'Choose a garment from your closet to pack in your suitcase.',
-                })}
+                {swapTarget
+                  ? t('suitcase.swapItemDesc', {
+                      item: swapTarget.label,
+                      defaultValue: `Choose a replacement from your closet for ${swapTarget.label}.`,
+                    })
+                  : t('suitcase.addFromClosetDesc', {
+                      defaultValue: 'Choose a garment from your closet to pack in your suitcase.',
+                    })}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -216,11 +229,16 @@ export function AddFromClosetModal({
               keyExtractor={(item) => String(item.id || item._id)}
               contentContainerStyle={{ paddingBottom: 20, gap: 8 }}
               renderItem={({ item }) => {
-                const isAlreadyPacked = alreadyPackedIds.has(String(item.id || item._id));
+                const itemIdStr = String(item.id || item._id);
+                const isCurrent = Boolean(
+                  swapTarget?.currentItemId && itemIdStr === String(swapTarget.currentItemId)
+                );
+                const isAlreadyPacked = alreadyPackedIds.has(itemIdStr);
+                const isDisabled = isCurrent || (!swapTarget?.allowAlreadyPacked && isAlreadyPacked);
                 const thumb = resolveSuitcaseItemImage(item);
                 return (
                   <TouchableOpacity
-                    disabled={isAlreadyPacked}
+                    disabled={isDisabled}
                     onPress={() => onSelectClosetItem(item)}
                     activeOpacity={0.75}
                     style={[
@@ -228,7 +246,7 @@ export function AddFromClosetModal({
                       {
                         backgroundColor: colors.cardOffWhite,
                         borderColor: colors.border,
-                        opacity: isAlreadyPacked ? 0.55 : 1,
+                        opacity: isDisabled ? 0.55 : 1,
                         flexDirection: isRtl ? 'row-reverse' : 'row',
                       },
                     ]}
@@ -266,12 +284,20 @@ export function AddFromClosetModal({
                         {item.color ? ` · ${item.color}` : ''}
                       </Text>
                     </View>
-                    {isAlreadyPacked ? (
+                    {isCurrent ? (
+                      <View style={[styles.badgeChip, { backgroundColor: colors.foreground }]}>
+                        <Text style={[styles.badgeChipText, { color: colors.background }]}>
+                          {t('suitcase.currentBadge', { defaultValue: 'Current' })}
+                        </Text>
+                      </View>
+                    ) : isAlreadyPacked ? (
                       <View style={[styles.badgeChip, { backgroundColor: `${colors.primary}20` }]}>
                         <Text style={[styles.badgeChipText, { color: colors.primary }]}>
                           {t('suitcase.packedBadge', { defaultValue: 'Packed' })}
                         </Text>
                       </View>
+                    ) : swapTarget ? (
+                      <Lucide.ArrowLeftRight size={18} color={colors.primary} />
                     ) : (
                       <Lucide.PlusCircle size={20} color={colors.primary} />
                     )}
@@ -290,25 +316,36 @@ export function AddFromClosetModal({
 // 2. FullScreenOutfitModal
 // ─────────────────────────────────────────────────────────────────────────────
 interface FullScreenOutfitModalProps {
+  visible?: boolean;
   outfit: SuitcaseOutfit | null;
   onClose: () => void;
   closetItems: any[];
   onNavigateToItem: (itemId: string) => void;
+  onOpen3D?: (outfit: SuitcaseOutfit) => void;
+  onSwapPiece?: (outfit: SuitcaseOutfit, pieceIndex: number, piece: any) => void;
 }
 
 export function FullScreenOutfitModal({
+  visible,
   outfit,
   onClose,
   closetItems,
   onNavigateToItem,
+  onOpen3D,
+  onSwapPiece,
 }: FullScreenOutfitModalProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
 
-  if (!outfit) return null;
+  const isModalVisible = visible ?? !!outfit;
+  if (!outfit || !isModalVisible) return null;
 
   const pieces = outfit.items || outfit.garments || [];
+  const hasVisualItems = pieces.some((p) => {
+    const m = findClosetMatch(p, closetItems);
+    return Boolean(resolveSuitcaseItemImage(m) || resolveSuitcaseItemImage(p));
+  });
   const hasOuterwear = pieces.some((p) => {
     const m = findClosetMatch(p, closetItems);
     return resolveOutfitPieceSlot(p, m) === 'outerwear';
@@ -323,7 +360,7 @@ export function FullScreenOutfitModal({
   const splitCanvasWidth = Math.min(148, Math.round((SCREEN_WIDTH - 96) / 2));
 
   return (
-    <Modal visible={!!outfit} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={isModalVisible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalBackdrop}>
         <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={[styles.modalHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
@@ -341,6 +378,26 @@ export function FullScreenOutfitModal({
                   .join(' · ')}
               </Text>
             </View>
+            {onOpen3D && hasVisualItems && (
+              <TouchableOpacity
+                onPress={() => onOpen3D(outfit)}
+                activeOpacity={0.85}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  backgroundColor: '#111315',
+                  paddingHorizontal: 11,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                }}
+              >
+                <Lucide.Sparkles size={13} color="#38BDF8" />
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
+                  {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+                </Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
@@ -461,6 +518,31 @@ export function FullScreenOutfitModal({
                           {pieceTitle}
                         </Text>
                       </View>
+                      {onSwapPiece && (
+                        <TouchableOpacity
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            onSwapPiece(outfit, idx, p);
+                          }}
+                          activeOpacity={0.75}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            borderColor: `${colors.primary}40`,
+                            backgroundColor: `${colors.primary}10`,
+                          }}
+                        >
+                          <Lucide.ArrowLeftRight size={12} color={colors.primary} />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
+                            {t('suitcase.swapItem', { defaultValue: 'Swap' })}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                       {closetMatch?.id && <Lucide.ChevronRight size={16} color={colors.mutedFg} />}
                     </TouchableOpacity>
                   );
@@ -591,15 +673,19 @@ export function SimulateLocationModal({
 // 4. ArchiveDetailModal
 // ─────────────────────────────────────────────────────────────────────────────
 interface ArchiveDetailModalProps {
+  visible?: boolean;
   archive: SuitcaseArchive | null;
   onClose: () => void;
   closetItems: any[];
+  onOpen3D?: (outfit: SuitcaseOutfit) => void;
 }
 
 export function ArchiveDetailModal({
+  visible,
   archive,
   onClose,
   closetItems,
+  onOpen3D,
 }: ArchiveDetailModalProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -610,13 +696,14 @@ export function ArchiveDetailModal({
     [archive]
   );
 
-  if (!archive) return null;
+  const isModalVisible = visible ?? !!archive;
+  if (!archive || !isModalVisible) return null;
 
   const dep = normalizeDateString(archive.departure_time);
   const ret = normalizeDateString(archive.return_time);
 
   return (
-    <Modal visible={!!archive} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={isModalVisible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.modalBackdrop}>
         <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={[styles.modalHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
@@ -688,9 +775,35 @@ export function ArchiveDetailModal({
                           { backgroundColor: colors.cardOffWhite, borderColor: colors.border },
                         ]}
                       >
-                        <Text style={[styles.pieceTitle, { color: colors.primary }]}>
-                          {buildOutfitDisplayTitle(outfit, idx, t)}
-                        </Text>
+                        <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <Text style={[styles.pieceTitle, { color: colors.primary, flex: 1 }]} numberOfLines={1}>
+                            {buildOutfitDisplayTitle(outfit, idx, t)}
+                          </Text>
+                          {onOpen3D &&
+                            pieces.some((p) => {
+                              const m = findClosetMatch(p, closetItems);
+                              return Boolean(resolveSuitcaseItemImage(m) || resolveSuitcaseItemImage(p));
+                            }) && (
+                              <TouchableOpacity
+                                onPress={() => onOpen3D(outfit)}
+                                activeOpacity={0.8}
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  backgroundColor: '#111315',
+                                  paddingHorizontal: 9,
+                                  paddingVertical: 4,
+                                  borderRadius: 999,
+                                }}
+                              >
+                                <Lucide.Sparkles size={11} color="#38BDF8" />
+                                <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }}>
+                                  {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                        </View>
                         <Text style={[styles.closetPickMeta, { color: colors.mutedFg, marginBottom: 8 }]}>
                           {outfit.date ? `${normalizeDateString(outfit.date)} · ` : ''}
                           {outfit.location ? `${outfit.location} · ` : ''}

@@ -4175,7 +4175,13 @@
     "customDurationInvalid": "Introduce una duración del viaje entre 1 y 365 días.",
     "customPurposePlaceholder": "p. ej., viaje de esquí, crucero, tour fotográfico",
     "customPurposeRequired": "Introduce un propósito de viaje personalizado.",
-    "requiredForLabel": "Necesario para"
+    "requiredForLabel": "Necesario para",
+    "swapItem": "Cambiar",
+    "swapItemHeader": "Cambiar prenda",
+    "swapItemDesc": "Elige un reemplazo de tu armario para {{item}}.",
+    "itemSwappedSuccess": "¡Cambiado por {{item}}!",
+    "swapItemError": "No se pudo cambiar la prenda.",
+    "currentBadge": "Actual"
   },
   "scanning": {
     "bounds": "Detección de límites de prendas...",

@@ -117,7 +117,7 @@ async def test_suitcase_pack_applies_rag_and_repairs_formal_shoes(monkeypatch):
 
     # Return aliases mapped reliably by forcing deterministic alias order:
     # We intercept _select_suitcase_closet_pool to preserve closet order.
-    def _ordered_pool(items, max_items=48):
+    def _ordered_pool(items, max_items=48, **_kwargs):
         pool = []
         alias_map = {}
         for idx, it in enumerate(items[:max_items], start=1):
@@ -166,7 +166,7 @@ async def test_suitcase_pack_applies_rag_and_repairs_formal_shoes(monkeypatch):
     import inspect
 
     src = inspect.getsource(suitcase_mod.pack_suitcase)
-    assert "repair_outfit_aesthetics" in src
+    assert "curate_and_repair_suitcase_outfits" in src or "repair_outfit_aesthetics" in src
     assert "find_closet_match(item, clean_closet" in src
     assert "top_k=6" in src
 

@@ -94,6 +94,16 @@ export function categorizeClosetForSandbox(items = []) {
   };
 }
 
+/**
+ * @param {object} [params]
+ * @param {any} [params.listingItem]
+ * @param {any} [params.selectedTop]
+ * @param {any} [params.selectedOuterwear]
+ * @param {any} [params.selectedBottom]
+ * @param {any} [params.selectedShoe]
+ * @param {(item: any) => any} [params.getImageUrl]
+ * @param {boolean} [params.includeFullItem]
+ */
 export function buildManualPiecesMap({
   listingItem = null,
   selectedTop = null,
@@ -136,6 +146,18 @@ export function buildManualPiecesMap({
   return map;
 }
 
+/**
+ * @param {object} [params]
+ * @param {any} [params.listingItem]
+ * @param {any} [params.selectedTop]
+ * @param {any} [params.selectedOuterwear]
+ * @param {any} [params.selectedBottom]
+ * @param {any} [params.selectedShoe]
+ * @param {(() => void) | null} [params.onClearTop]
+ * @param {(() => void) | null} [params.onClearOuterwear]
+ * @param {(() => void) | null} [params.onClearBottom]
+ * @param {(() => void) | null} [params.onClearShoe]
+ */
 export function buildManualSelectedPieces({
   listingItem = null,
   selectedTop = null,
@@ -337,6 +359,15 @@ export function extractCompletedLookColors(
   return res;
 }
 
+/**
+ * @param {object} [params]
+ * @param {any} [params.listingItem]
+ * @param {any} [params.selectedTop]
+ * @param {any} [params.selectedOuterwear]
+ * @param {any} [params.selectedBottom]
+ * @param {any} [params.selectedShoe]
+ * @param {number} [params.limit]
+ */
 export function buildCompleteOutfitRequest({
   listingItem = null,
   selectedTop = null,
@@ -358,6 +389,14 @@ export function buildCompleteOutfitRequest({
   };
 }
 
+/**
+ * @param {object} [params]
+ * @param {any} [params.listingItem]
+ * @param {any[]} [params.manualSelectedPieces]
+ * @param {string} [params.description]
+ * @param {string} [params.date]
+ * @param {(item: any) => any} [params.getImageUrl]
+ */
 export function buildManualLookSavePayload({
   listingItem = null,
   manualSelectedPieces = [],
@@ -384,6 +423,14 @@ export function buildManualLookSavePayload({
   };
 }
 
+/**
+ * @param {object} [params]
+ * @param {any} [params.look]
+ * @param {any} [params.listingItem]
+ * @param {any[]} [params.resolvedItemsList]
+ * @param {string} [params.fallbackDescription]
+ * @param {string} [params.date]
+ */
 export function buildCompletedLookSavePayload({
   look,
   listingItem = null,
@@ -410,6 +457,18 @@ export function buildCompletedLookSavePayload({
   };
 }
 
+/**
+ * @param {object} [params]
+ * @param {any} [params.source]
+ * @param {any} [params.listingItem]
+ * @param {any[]} [params.manualSelectedPieces]
+ * @param {any} [params.currentLook]
+ * @param {any[]} [params.resolvedItemsList]
+ * @param {any} [params.resultRationale]
+ * @param {string} [params.fallbackSandboxTitle]
+ * @param {string} [params.fallbackResultsTitle]
+ * @param {(item: any) => any} [params.getImageUrl]
+ */
 export function buildSandbox3DOutfit({
   source,
   listingItem = null,

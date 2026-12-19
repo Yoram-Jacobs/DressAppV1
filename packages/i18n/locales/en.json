@@ -4171,7 +4171,13 @@
     "customDurationInvalid": "Please enter a trip length between 1 and 365 days.",
     "customPurposePlaceholder": "e.g. Ski trip, Cruise, Photography tour",
     "customPurposeRequired": "Please enter a custom trip purpose.",
-    "requiredForLabel": "Required for"
+    "requiredForLabel": "Required for",
+    "swapItem": "Swap",
+    "swapItemHeader": "Swap Garment",
+    "swapItemDesc": "Choose a replacement from your closet for {{item}}.",
+    "itemSwappedSuccess": "Swapped in {{item}}!",
+    "swapItemError": "Failed to swap item.",
+    "currentBadge": "Current"
   },
   "scanning": {
     "bounds": "Detecting Garment Bounds...",

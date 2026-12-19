@@ -1432,6 +1432,7 @@ export default function AvatarViewer2D({
   onReplaceItem = null,
   showAestheticNotice = true,
   onEvaluationChange = null,
+  initialEvaluation = null,
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -1805,6 +1806,7 @@ export default function AvatarViewer2D({
     occasion,
     location,
     closetItems: evalClosetItems,
+    initialEvaluation,
   });
 
   useEffect(() => {

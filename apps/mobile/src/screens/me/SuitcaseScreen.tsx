@@ -43,20 +43,29 @@ import {
   useSuitcaseStore,
 } from '@mobile/lib/stores/suitcaseStore';
 import { closetStore, useClosetStore } from '@mobile/lib/stores/closetStore';
+import { useUserStore } from '@mobile/lib/stores';
+import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DModal';
+import { buildSuitcase3DData } from '@mobile/components/suitcase/SuitcaseOutfitCanvas';
 import { PageHeroBanner } from '@mobile/components/common';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
 import {
+  formatChecklistItemTitle,
   PURPOSE_OPTIONS,
   addDaysIso,
   computeCountdownText,
   computeTripDays,
+  findClosetMatch,
   getGroupedCategory,
   isValidIsoDate,
   normalizeDateString,
   normalizePackingChecklistItem,
   todayIsoDate,
 } from '@mobile/lib/suitcaseHelpers';
+import {
+  applySuitcaseChecklistSwap,
+  applySuitcaseOutfitPieceSwap,
+} from '@dressapp/api-client';
 import {
   AddFromClosetModal,
   ArchiveDetailModal,
@@ -98,6 +107,7 @@ export function SuitcaseScreen() {
 
   const suitcaseState = useSuitcaseStore();
   const { items: closetItems } = useClosetStore({ prewarm: true });
+  const { user } = useUserStore();
 
   const {
     activeSuitcase,
@@ -139,7 +149,30 @@ export function SuitcaseScreen() {
   // Modals
   const [closetDialogOpen, setClosetDialogOpen] = useState(false);
   const [dialogFilterCategory, setDialogFilterCategory] = useState<string>('all');
+  const [swapTarget, setSwapTarget] = useState<{
+    mode: 'checklist' | 'outfit';
+    item?: any;
+    outfitIndex?: number;
+    pieceIndex?: number;
+    piece?: any;
+    outfit?: SuitcaseOutfit;
+    label: string;
+    currentItemId?: string;
+    allowAlreadyPacked?: boolean;
+  } | null>(null);
   const [fullscreenOutfit, setFullscreenOutfit] = useState<SuitcaseOutfit | null>(null);
+  const [tryOn3DOutfit, setTryOn3DOutfit] = useState<SuitcaseOutfit | null>(null);
+  const tryOn3DData = useMemo(
+    () =>
+      tryOn3DOutfit
+        ? buildSuitcase3DData(
+            tryOn3DOutfit,
+            closetItems,
+            t('suitcase.defaultOutfitName', { defaultValue: 'Outfit' })
+          )
+        : null,
+    [tryOn3DOutfit, closetItems, t]
+  );
   const [showSimModal, setShowSimModal] = useState(false);
   const [simLocation, setSimLocation] = useState('');
   const [simulating, setSimulating] = useState(false);
@@ -253,6 +286,10 @@ export function SuitcaseScreen() {
   // Android hardware back closes open modals first
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (tryOn3DOutfit) {
+        setTryOn3DOutfit(null);
+        return true;
+      }
       if (closetDialogOpen) {
         setClosetDialogOpen(false);
         return true;
@@ -272,7 +309,7 @@ export function SuitcaseScreen() {
       return false;
     });
     return () => sub.remove();
-  }, [closetDialogOpen, fullscreenOutfit, showSimModal, selectedArchive]);
+  }, [tryOn3DOutfit, closetDialogOpen, fullscreenOutfit, showSimModal, selectedArchive]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -454,6 +491,7 @@ export function SuitcaseScreen() {
         cultural_guidelines: packingData.cultural_guidelines || '',
         local_fashion_stores: packingData.local_fashion_stores || [],
         missing_items: packingData.missing_items || [],
+        weather_context: packingData.weather_context || null,
       });
 
       const savedSuitcase = res?.suitcase || {
@@ -469,6 +507,7 @@ export function SuitcaseScreen() {
         cultural_guidelines: packingData.cultural_guidelines || '',
         local_fashion_stores: packingData.local_fashion_stores || [],
         missing_items: packingData.missing_items || [],
+        weather_context: packingData.weather_context || null,
         is_active: true,
       };
 
@@ -656,6 +695,149 @@ export function SuitcaseScreen() {
     }
   };
 
+  const openSwapForChecklistItem = (item: any) => {
+    const label = formatChecklistItemTitle(item.title, item.is_missing, t, item.category);
+    setSwapTarget({
+      mode: 'checklist',
+      item,
+      label,
+      currentItemId: item?.id ? String(item.id) : '',
+      allowAlreadyPacked: false,
+    });
+    setDialogFilterCategory(getGroupedCategory(item.category) || 'all');
+    setClosetDialogOpen(true);
+  };
+
+  const openSwapForOutfitPiece = (outfit: SuitcaseOutfit, pieceIndex: number, piece: any) => {
+    const isActiveView = viewState === 'active';
+    const list = isActiveView ? activeSuitcase?.outfits || [] : packingData?.outfits || [];
+    const outfitIndex = list.findIndex(
+      (o) => o === outfit || (o?.outfit_name === outfit?.outfit_name && o?.date === outfit?.date)
+    );
+    if (outfitIndex === -1) return;
+    const match = findClosetMatch(piece, closetItems);
+    const label = piece?.description || piece?.title || piece?.name || match?.title || String(piece?.role || 'item');
+    setSwapTarget({
+      mode: 'outfit',
+      outfitIndex,
+      pieceIndex,
+      piece,
+      outfit,
+      label,
+      currentItemId: String(match?.id || piece?.closet_item_id || piece?.id || ''),
+      allowAlreadyPacked: true,
+    });
+    setDialogFilterCategory(getGroupedCategory(piece?.role || match?.category || piece?.category) || 'all');
+    setClosetDialogOpen(true);
+  };
+
+  const handleSwapClosetItem = async (newItem: any) => {
+    if (!swapTarget || !newItem) return;
+    const target = swapTarget;
+    const isActiveView = viewState === 'active';
+    const source = isActiveView ? activeSuitcase : packingData;
+    if (!source) return;
+
+    const result: any =
+      target.mode === 'outfit'
+        ? applySuitcaseOutfitPieceSwap(
+            { packingList: source.packing_list || [], outfits: source.outfits || [] },
+            {
+              outfitIndex: target.outfitIndex!,
+              pieceIndex: target.pieceIndex!,
+              oldPiece: target.piece,
+            },
+            newItem,
+            { defaultChecked: isActiveView }
+          )
+        : applySuitcaseChecklistSwap(
+            { packingList: source.packing_list || [], outfits: source.outfits || [] },
+            target.item,
+            newItem,
+            { preserveChecked: true }
+          );
+
+    const refreshOpenOutfit = (nextOutfits: SuitcaseOutfit[]) => {
+      if (target.mode === 'outfit' && target.outfitIndex !== undefined && nextOutfits[target.outfitIndex]) {
+        const updated = nextOutfits[target.outfitIndex];
+        if (fullscreenOutfit) setFullscreenOutfit(updated);
+        if (tryOn3DOutfit) setTryOn3DOutfit(updated);
+      } else if (fullscreenOutfit || tryOn3DOutfit) {
+        const findRef = (ref: SuitcaseOutfit | null) =>
+          ref ? nextOutfits.find((o) => o?.outfit_name === ref.outfit_name && o?.date === ref.date) : null;
+        const nextFull = findRef(fullscreenOutfit);
+        if (nextFull) setFullscreenOutfit(nextFull);
+        const next3D = findRef(tryOn3DOutfit);
+        if (next3D) setTryOn3DOutfit(next3D);
+      }
+    };
+
+    setClosetDialogOpen(false);
+    setSwapTarget(null);
+
+    if (!isActiveView && packingData) {
+      suitcaseStore.setPackingData({
+        ...packingData,
+        packing_list: result.packing_list,
+        outfits: result.outfits,
+      });
+      refreshOpenOutfit(result.outfits);
+      return;
+    }
+
+    if (!activeSuitcase) return;
+    const prevSuitcase = activeSuitcase;
+    suitcaseStore.updateActiveSuitcase({
+      ...activeSuitcase,
+      packing_list: result.packing_list,
+      outfits: result.outfits,
+    });
+    refreshOpenOutfit(result.outfits);
+
+    const newClosetDoc = closetItems.find((it) => String(it.id) === String(result.newItemId));
+    const newEntry = result.packing_list.find((p: any) => String(p.id) === String(result.newItemId));
+    if (newClosetDoc && newEntry?.checked) {
+      closetStore.upsert({ ...newClosetDoc, in_suitcase: true });
+    }
+    if (result.replacedItemId && result.replacedItemId !== result.newItemId && result.removedOldFromSuitcase) {
+      const oldStillPacked = result.packing_list.some(
+        (p: any) => String(p.id) === String(result.replacedItemId)
+      );
+      if (!oldStillPacked) {
+        const oldDoc = closetItems.find((it) => String(it.id) === String(result.replacedItemId));
+        if (oldDoc) closetStore.upsert({ ...oldDoc, in_suitcase: false });
+      }
+    }
+
+    try {
+      const res: any = await (api as any).swapSuitcaseItem({
+        old_item_id:
+          target.mode === 'outfit'
+            ? target.piece?.closet_item_id || target.piece?.id || null
+            : target.item?.id || target.item?.closet_item_id || null,
+        old_item_title:
+          target.mode === 'outfit'
+            ? target.piece?.title || target.piece?.name || target.piece?.description || null
+            : target.item?.title || target.item?.name || null,
+        new_item_id: String(newItem.id || newItem._id),
+        scope: target.mode === 'outfit' ? 'outfit' : 'suitcase',
+        outfit_index: target.mode === 'outfit' ? target.outfitIndex : null,
+        piece_index: target.mode === 'outfit' ? target.pieceIndex : null,
+      });
+      if (res?.suitcase) {
+        suitcaseStore.updateActiveSuitcase(res.suitcase);
+        refreshOpenOutfit(res.suitcase.outfits || result.outfits);
+      }
+    } catch {
+      suitcaseStore.updateActiveSuitcase(prevSuitcase);
+      refreshOpenOutfit(prevSuitcase.outfits || []);
+      Alert.alert(
+        t('suitcase.errorTitle', { defaultValue: 'Error' }),
+        t('suitcase.swapItemError', { defaultValue: 'Failed to swap item.' })
+      );
+    }
+  };
+
   // GPS Simulator
   const handleSimulateLocation = async () => {
     if (!simLocation.trim()) return;
@@ -778,6 +960,7 @@ export function SuitcaseScreen() {
               cultural_guidelines: gen?.cultural_guidelines || '',
               local_fashion_stores: gen?.local_fashion_stores || [],
               missing_items: gen?.missing_items || [],
+              weather_context: gen?.weather_context || null,
             });
             suitcaseStore.updateActiveSuitcase(
               approvedRes?.suitcase || {
@@ -1287,6 +1470,7 @@ export function SuitcaseScreen() {
                       closetItems={closetItems}
                       isReviewing
                       onSelectOutfit={setFullscreenOutfit}
+                      onOpen3D={setTryOn3DOutfit}
                     />
 
                     <ChecklistAccordionSection
@@ -1297,6 +1481,7 @@ export function SuitcaseScreen() {
                       deletedCategories={deletedCategories}
                       onToggleItem={handleToggleChecklistItem}
                       onDeleteItem={handleDeleteChecklistItem}
+                      onSwapItem={openSwapForChecklistItem}
                       onOpenAddFromCloset={(cat) => {
                         setDialogFilterCategory(cat);
                         setClosetDialogOpen(true);
@@ -1428,6 +1613,7 @@ export function SuitcaseScreen() {
                       closetItems={closetItems}
                       isReviewing={false}
                       onSelectOutfit={setFullscreenOutfit}
+                      onOpen3D={setTryOn3DOutfit}
                     />
 
                     <ChecklistAccordionSection
@@ -1438,6 +1624,7 @@ export function SuitcaseScreen() {
                       deletedCategories={deletedCategories}
                       onToggleItem={handleToggleChecklistItem}
                       onDeleteItem={handleDeleteChecklistItem}
+                      onSwapItem={openSwapForChecklistItem}
                       onOpenAddFromCloset={(cat) => {
                         setDialogFilterCategory(cat);
                         setClosetDialogOpen(true);
@@ -1662,18 +1849,25 @@ export function SuitcaseScreen() {
       {/* Modals */}
       <AddFromClosetModal
         visible={closetDialogOpen}
-        onClose={() => setClosetDialogOpen(false)}
+        onClose={() => {
+          setClosetDialogOpen(false);
+          setSwapTarget(null);
+        }}
         closetItems={closetItems}
         alreadyPackedIds={alreadyPackedIds}
         initialCategory={dialogFilterCategory}
-        onSelectClosetItem={handleAddFromCloset}
+        onSelectClosetItem={swapTarget ? handleSwapClosetItem : handleAddFromCloset}
+        swapTarget={swapTarget}
       />
 
       <FullScreenOutfitModal
+        visible={Boolean(fullscreenOutfit && !tryOn3DOutfit && !closetDialogOpen)}
         outfit={fullscreenOutfit}
         onClose={() => setFullscreenOutfit(null)}
         closetItems={closetItems}
         onNavigateToItem={navigateToItemDetail}
+        onOpen3D={setTryOn3DOutfit}
+        onSwapPiece={openSwapForOutfitPiece}
       />
 
       <SimulateLocationModal
@@ -1686,9 +1880,31 @@ export function SuitcaseScreen() {
       />
 
       <ArchiveDetailModal
+        visible={Boolean(selectedArchive && !tryOn3DOutfit)}
         archive={selectedArchive}
         onClose={() => setSelectedArchive(null)}
         closetItems={closetItems}
+        onOpen3D={setTryOn3DOutfit}
+      />
+
+      <DressingRoom3DModal
+        visible={Boolean(tryOn3DOutfit && tryOn3DData)}
+        onClose={() => setTryOn3DOutfit(null)}
+        onFallback2D={() => {
+          if (tryOn3DOutfit) setFullscreenOutfit(tryOn3DOutfit);
+          setTryOn3DOutfit(null);
+        }}
+        outfit={tryOn3DData?.outfitPayload ?? null}
+        outfitItems={tryOn3DData?.outfitItems ?? {}}
+        measurements={user?.body_measurements || user?.measurements}
+        sex={user?.gender || user?.sex || 'female'}
+        skinColor={user?.skin_tone ?? undefined}
+        hair={user?.hair}
+        shapeParams={user?.avatar_shape_params || {}}
+        weather={activeSuitcase?.weather_context || packingData?.weather_context || null}
+        occasion={tryOn3DOutfit?.occasion || activeSuitcase?.preferred_style || preferredStyle || 'travel'}
+        closetItems={closetItems}
+        initialShowAvatar={true}
       />
     </SafeAreaView>
   );
