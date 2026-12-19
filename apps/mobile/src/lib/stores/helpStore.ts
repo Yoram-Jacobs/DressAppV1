@@ -6,8 +6,13 @@
 
 import { useSyncExternalStore } from 'react';
 import { api } from '@mobile/lib/api';
+import { createWikiLoader } from '@dressapp/api-client';
 import { HELP_TOPICS, mapRouteToTopic } from '@mobile/lib/helpTopics';
-import { getBundledWiki } from '@mobile/lib/bundledWiki';
+
+const wikiLoader = createWikiLoader({
+  fetchDoc: (lang: string, slug: string) => api.getWiki(lang, slug),
+  fallbackLang: 'en',
+});
 
 export interface HelpState {
   isOpen: boolean;
@@ -103,60 +108,22 @@ export const helpStore = {
     emit();
 
     try {
-      // 1. Fast local bundled wiki guide
-      const bundled = getBundledWiki(language, topic.wiki);
-      if (bundled) {
-        state = {
-          ...state,
-          loadingGuide: false,
-          guideContent: bundled,
-          viewingGuide: true,
-        };
-        emit();
-        return;
-      }
-
-      // 2. Try fetching from backend /api/v1/wiki/{lang}/{wiki}
-      const wikiDoc = await api.getWiki(language, topic.wiki).catch(() => null);
-      if (wikiDoc) {
-        state = {
-          ...state,
-          loadingGuide: false,
-          guideContent: wikiDoc,
-          viewingGuide: true,
-        };
-        emit();
-        return;
-      }
-
-      // 3. Fallback to English bundled wiki
-      const fallbackBundled = getBundledWiki('en', topic.wiki);
-      if (fallbackBundled) {
-        state = {
-          ...state,
-          loadingGuide: false,
-          guideContent: fallbackBundled,
-          viewingGuide: true,
-        };
-        emit();
-        return;
-      }
-
-      // 4. Default fallback text
+      const wikiDoc = await wikiLoader.load(language, topic.wiki);
       state = {
         ...state,
         loadingGuide: false,
-        guideContent: `# ${topic.defaultLabel}\n\nPlease visit the DressApp Wiki for full documentation on this feature.`,
+        guideContent:
+          wikiDoc
+          || `# ${topic.defaultLabel}\n\nPlease visit the DressApp Wiki for full documentation on this feature.`,
         viewingGuide: true,
       };
       emit();
     } catch (err) {
       console.warn('Failed to load wiki guide:', err);
-      const fallbackBundled = getBundledWiki('en', topic?.wiki || topicId);
       state = {
         ...state,
         loadingGuide: false,
-        guideContent: fallbackBundled || `# ${topic.defaultLabel}\n\nCould not load detailed guide at this moment.`,
+        guideContent: `# ${topic.defaultLabel}\n\nCould not load detailed guide at this moment.`,
         viewingGuide: true,
       };
       emit();

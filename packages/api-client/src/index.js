@@ -269,4 +269,10 @@ export {
   applyFormToOptimisticItem,
   buildGarmentCreatePayload,
 } from './garmentFormModel.js';
+export {
+  HELP_TOPIC_GROUPS,
+  HELP_TOPICS,
+  mapRouteToTopic,
+  createWikiLoader,
+} from './helpCatalog.js';
 
