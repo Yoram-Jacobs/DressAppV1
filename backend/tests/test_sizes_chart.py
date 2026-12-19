@@ -10,12 +10,16 @@ Verifies:
 3. Lower-body garments (pants, jeans, skirts) evaluate waist and hip.
 """
 
-from app.api.v1.sizes import (
+from app.services.size_chart_matcher import (
     _detect_category,
     _heuristic_match,
     _MEASUREMENT_ALIASES,
-    _clean_shared_url,
-    _detect_store_name,
+)
+from app.services.size_chart_service import (
+    SizeChartPorts,
+    SizeChartService,
+    clean_shared_url as _clean_shared_url,
+    detect_store_name as _detect_store_name,
 )
 
 
@@ -169,14 +173,21 @@ async def test_analyze_url_endpoint():
     L    | 100-106    | 86-92
     """
 
-    with patch("app.api.v1.sizes._extract_product_from_url", new_callable=AsyncMock) as mock_extract:
-        mock_extract.return_value = (mock_product, mock_chart, None)
-        payload = AnalyzeUrlIn(url="Check this out! https://www.zara.com/us/en/linen-shirt-p123.html?utm_source=app")
-        res = await analyze_url(payload=payload, user=mock_user)
-        assert res.product.title == "Linen Blend Overshirt"
-        assert res.product.brand == "Zara"
-        assert res.recommendation.recommended_size == "M"
-        assert "chest" in res.recommendation.matched_columns
+    service = SizeChartService(
+        ports=SizeChartPorts(
+            fetch_product_fn=AsyncMock(return_value=(mock_product.model_dump(), mock_chart, None)),
+            credit_charger=AsyncMock(),
+            activity_recorder=lambda *a, **kw: None,
+        )
+    )
+    res = await service.analyze_url(
+        user=mock_user,
+        url="Check this out! https://www.zara.com/us/en/linen-shirt-p123.html?utm_source=app",
+    )
+    assert res["product"]["title"] == "Linen Blend Overshirt"
+    assert res["product"]["brand"] == "Zara"
+    assert res["recommendation"]["recommended_size"] == "M"
+    assert "chest" in res["recommendation"]["matched_columns"]
 
 
 

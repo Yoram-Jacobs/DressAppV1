@@ -240,7 +240,7 @@ async def test_p1_complete_outfit_uses_async_embed_text_and_listing_embedding() 
 # 4. BUG-ML-05: Deterministic women's shirts, bust/hip dress, and clamped bra size
 # ---------------------------------------------------------------------------
 def test_p1_deterministic_womens_shirt_dress_and_bra_sizes() -> None:
-    from app.api.v1.sizes import (
+    from app.services.body_sizing import (
         compute_recommended_sizes,
         get_bra_size,
         get_womens_dress_size_us,
