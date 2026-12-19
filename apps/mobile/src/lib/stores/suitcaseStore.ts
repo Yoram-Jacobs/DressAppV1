@@ -1,268 +1,474 @@
 /**
  * apps/mobile/src/lib/stores/suitcaseStore.ts
  *
- * Suitcase packing assistant state store for DressApp mobile.
- * Parity with apps/web/src/lib/suitcaseStore.js.
+ * Singleton store for DressApp's Suitcase planner (active trip, AI packing list,
+ * proposed outfits, modesty/safety notes, assistant chat, and travel archives).
+ * Mirrors apps/web/src/lib/suitcaseStore.js for full cross-platform parity.
  */
 
 import { useSyncExternalStore } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { api } from '../api';
+import { api } from '@mobile/lib/api';
+import {
+  KNOWN_WELCOME_MESSAGES,
+  cleanPrefix,
+  deduplicateSentences,
+  separateModestyAndSafety,
+} from '@mobile/lib/suitcasePure';
 
-const FRESH_MS = 5 * 60 * 1000; // 5 minutes
-const STORAGE_KEY = 'dressapp_suitcase_store_state';
+export {
+  KNOWN_WELCOME_MESSAGES,
+  cleanPrefix,
+  deduplicateSentences,
+  separateModestyAndSafety,
+};
 
 export interface SuitcaseItem {
-  id?: string;
+  id: string;
+  title?: string;
   name?: string;
   category?: string;
+  sub_category?: string;
+  role?: string;
+  status?: 'closet' | 'missing' | string;
+  closet_item_id?: string;
+  color?: string;
+  brand?: string;
+  size?: string;
+  price?: number;
   count?: number;
+  checked?: boolean;
   packed?: boolean;
   is_packed?: boolean;
-  image_url?: string;
-  thumbnail_data_url?: string;
-  closet_item_id?: string;
-  title?: string;
-  role?: string;
+  is_missing?: boolean;
+  description?: string;
+  recommendation_source?: string | null;
+  recommendation_url?: string | null;
+  thumbnail_data_url?: string | null;
+  reconstructed_image_url?: string | null;
+  clean_image_url?: string | null;
+  segmented_image_url?: string | null;
+  original_image_url?: string | null;
+  image_url?: string | null;
+  [key: string]: any;
 }
 
 export interface SuitcaseOutfit {
-  day?: number;
+  outfit_name?: string;
+  time_to_wear?: string;
+  location?: string;
+  date?: string;
   occasion?: string;
-  items?: SuitcaseItem[];
+  day?: number;
+  reasoning?: string;
   harmony_score?: number;
+  items?: SuitcaseItem[];
+  garments?: SuitcaseItem[];
+  [key: string]: any;
+}
+
+export interface SuitcaseStoreLocation {
+  name: string;
+  address_or_area?: string;
+  why?: string;
+}
+
+export interface MissingSuitcaseItem {
+  role?: string;
+  description: string;
+  reason_needed?: string;
 }
 
 export interface PackingData {
+  destinations?: string;
+  purpose?: string;
+  departure_time?: string;
+  return_time?: string;
+  preferred_style?: string;
+  notes?: string;
   packing_list?: SuitcaseItem[];
   outfits?: SuitcaseOutfit[];
   danger_zones_info?: string;
   cultural_guidelines?: string;
-  local_fashion_stores?: any[];
-  missing_items?: any[];
+  missing_notes?: string;
+  local_fashion_stores?: SuitcaseStoreLocation[];
+  missing_items?: MissingSuitcaseItem[];
+  [key: string]: any;
 }
 
-export interface SuitcaseChatMessage {
+export interface ActiveSuitcase extends PackingData {
+  id?: string;
+  status?: string;
+  is_active?: boolean;
+}
+
+export interface SuitcaseArchive {
+  id: string;
+  destination?: string;
+  destinations?: string;
+  departure_time?: string;
+  return_time?: string;
+  purpose?: string;
+  preferred_style?: string;
+  notes?: string;
+  outfits?: SuitcaseOutfit[];
+  missing_items?: MissingSuitcaseItem[];
+  packing_list?: SuitcaseItem[];
+  created_at?: string;
+  [key: string]: any;
+}
+
+export interface ChatMessage {
+  id?: string;
   role: 'user' | 'assistant';
   text: string;
+  content?: string;
 }
 
-export interface ActiveSuitcase {
-  id?: string;
-  destination?: string;
-  start_date?: string;
-  end_date?: string;
-  days?: number;
+export type SuitcaseViewState = 'gathering' | 'reviewing' | 'active';
+
+export interface SuitcaseFormDraft {
+  destinations?: string;
   purpose?: string;
-  status?: string;
-  packing_list?: SuitcaseItem[];
-  outfits?: SuitcaseOutfit[];
-  messages?: SuitcaseChatMessage[];
-  missing_notes?: string;
-  cultural_guidelines?: string;
-  danger_zones_info?: string;
-  local_fashion_stores?: any[];
-  missing_items?: any[];
-  items?: SuitcaseItem[];
+  departure_time?: string;
+  return_time?: string;
+  preferred_style?: string;
+  notes?: string;
+  days?: string | number;
+  [key: string]: any;
 }
 
-export interface SuitcaseStoreState {
+interface SuitcaseState {
   activeSuitcase: ActiveSuitcase | null;
-  viewState: 'gathering' | 'reviewing' | 'active';
   packingData: PackingData | null;
-  messages: SuitcaseChatMessage[];
-  archives: any[];
+  viewState: SuitcaseViewState;
+  messages: ChatMessage[];
+  archives: SuitcaseArchive[];
+  formDraft: SuitcaseFormDraft;
   loading: boolean;
   archiveLoading: boolean;
-  error: any | null;
-  lastFullSync: number;
+  initialized: boolean;
+  error: string | null;
+  prewarm: (t?: any, language?: string) => Promise<void>;
+  refreshArchives: () => Promise<void>;
+  syncWelcomeMessage: (welcomeText: string) => void;
+  setViewState: (v: SuitcaseViewState) => void;
+  setActiveSuitcase: (val: ActiveSuitcase | null) => void;
+  setPackingData: (val: PackingData | null) => void;
+  setFormDraft: (draft: Partial<SuitcaseFormDraft>) => void;
+  setMessages: (msgs: ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])) => void;
+  setArchives: (archs: SuitcaseArchive[]) => void;
+  setArchiveLoading: (val: boolean) => void;
+  updateActiveSuitcase: (val: ActiveSuitcase | null) => void;
+  reset: () => void;
 }
 
-const defaultWelcomeMessage = (t?: any): SuitcaseChatMessage[] => [
-  {
-    role: 'assistant',
-    text: t
+class SuitcaseStore {
+  private _state: Omit<
+    SuitcaseState,
+    | 'prewarm'
+    | 'refreshArchives'
+    | 'syncWelcomeMessage'
+    | 'setViewState'
+    | 'setActiveSuitcase'
+    | 'setPackingData'
+    | 'setFormDraft'
+    | 'setMessages'
+    | 'setArchives'
+    | 'setArchiveLoading'
+    | 'updateActiveSuitcase'
+    | 'reset'
+  > = {
+    activeSuitcase: null,
+    packingData: null,
+    viewState: 'gathering',
+    messages: [],
+    archives: [],
+    formDraft: {
+      destinations: '',
+      purpose: 'pleasure',
+      departure_time: '',
+      return_time: '',
+      preferred_style: '',
+      notes: '',
+    },
+    loading: false,
+    archiveLoading: false,
+    initialized: false,
+    error: null,
+  };
+
+  private _listeners = new Set<() => void>();
+  private _prewarmPromise: Promise<void> | null = null;
+  private _cachedSnapshot: SuitcaseState | null = null;
+
+  private _emit() {
+    this._cachedSnapshot = null;
+    this._listeners.forEach((l) => l());
+  }
+
+  subscribe = (listener: () => void) => {
+    this._listeners.add(listener);
+    return () => {
+      this._listeners.delete(listener);
+    };
+  };
+
+  getSnapshot = (): SuitcaseState => {
+    if (!this._cachedSnapshot) {
+      this._cachedSnapshot = {
+        ...this._state,
+        prewarm: this.prewarm,
+        refreshArchives: this.refreshArchives,
+        syncWelcomeMessage: this.syncWelcomeMessage,
+        setViewState: this.setViewState,
+        setActiveSuitcase: this.setActiveSuitcase,
+        setPackingData: this.setPackingData,
+        setFormDraft: this.setFormDraft,
+        setMessages: this.setMessages,
+        setArchives: this.setArchives,
+        setArchiveLoading: this.setArchiveLoading,
+        updateActiveSuitcase: this.updateActiveSuitcase,
+        reset: this.reset,
+      };
+    }
+    return this._cachedSnapshot;
+  };
+
+  private _defaultWelcome = (t?: any) =>
+    t
       ? t('suitcase.welcomeChat', {
           defaultValue:
             'Hello! I am your Suitcase Assistant. Where are we traveling, and what is the plan? You can use the inputs above or simply chat with me.',
         })
-      : 'Hello! I am your Suitcase Assistant. Where are we traveling, and what is the plan? You can use the inputs above or simply chat with me.',
-  },
-];
+      : 'Hello! I am your Suitcase Assistant. Where are we traveling, and what is the plan? You can use the inputs above or simply chat with me.';
 
-let _state: SuitcaseStoreState = {
-  activeSuitcase: null,
-  viewState: 'gathering',
-  packingData: null,
-  messages: defaultWelcomeMessage(),
-  archives: [],
-  loading: false,
-  archiveLoading: false,
-  error: null,
-  lastFullSync: 0,
-};
+  prewarm = async (t?: any, language?: string) => {
+    if (this._prewarmPromise) return this._prewarmPromise;
 
-const _listeners = new Set<() => void>();
+    this._prewarmPromise = (async () => {
+      this._state = { ...this._state, loading: !this._state.initialized, error: null };
+      this._emit();
 
-function _notify() {
-  _listeners.forEach((fn) => {
-    try {
-      fn();
-    } catch {
-      /* ignore */
-    }
-  });
-}
+      try {
+        const res = await api.getSuitcaseActive();
 
-function _set(patch: Partial<SuitcaseStoreState>) {
-  _state = { ..._state, ...patch };
-  AsyncStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      activeSuitcase: _state.activeSuitcase,
-      viewState: _state.viewState,
-      packingData: _state.packingData,
-      messages: _state.messages,
-      archives: _state.archives,
-      lastFullSync: _state.lastFullSync,
-    })
-  ).catch(console.warn);
-  _notify();
-}
+        let nextView: SuitcaseViewState = this._state.viewState;
+        let nextActive: ActiveSuitcase | null = null;
+        const nextForm: SuitcaseFormDraft = { ...this._state.formDraft };
 
-// Hydrate from AsyncStorage on startup
-AsyncStorage.getItem(STORAGE_KEY).then((raw) => {
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      _state = {
-        ..._state,
-        ...parsed,
-        loading: false,
-        archiveLoading: false,
-        error: null,
-      };
-      _notify();
-    } catch {
-      /* ignore */
+        if (res && res.active && res.suitcase) {
+          const s = { ...res.suitcase };
+          const isPlanningOnly =
+            s.status === 'planning' ||
+            (Array.isArray(s.packing_list) && s.packing_list.length === 0 && !s.is_active);
+
+          if (isPlanningOnly) {
+            nextActive = null;
+            nextView = 'gathering';
+            if (s.destinations) nextForm.destinations = s.destinations;
+            if (s.purpose) nextForm.purpose = s.purpose;
+            if (s.departure_time) nextForm.departure_time = s.departure_time;
+            if (s.return_time) nextForm.return_time = s.return_time;
+            if (s.preferred_style) nextForm.preferred_style = s.preferred_style;
+            if (s.notes) nextForm.notes = s.notes;
+          } else {
+            const { cultural, danger } = separateModestyAndSafety(
+              s.cultural_guidelines,
+              s.danger_zones_info,
+              s.missing_notes
+            );
+            s.cultural_guidelines = cultural;
+            s.danger_zones_info = danger;
+            nextActive = s;
+            nextView = 'active';
+            if (s.destinations) nextForm.destinations = s.destinations;
+            if (s.purpose) nextForm.purpose = s.purpose;
+            if (s.departure_time) nextForm.departure_time = s.departure_time;
+            if (s.return_time) nextForm.return_time = s.return_time;
+            if (s.preferred_style) nextForm.preferred_style = s.preferred_style;
+            if (s.notes) nextForm.notes = s.notes;
+          }
+        } else {
+          nextActive = null;
+          if (this._state.viewState !== 'reviewing') {
+            nextView = 'gathering';
+          }
+        }
+
+        const welcomeText = this._defaultWelcome(t);
+        const existingMsgs = this._state.messages;
+        const nextMsgs: ChatMessage[] =
+          existingMsgs.length === 0
+            ? [{ role: 'assistant', text: welcomeText }]
+            : [...existingMsgs];
+
+        if (language) {
+          this.syncWelcomeMessageInternal(nextMsgs, welcomeText);
+        }
+
+        this._state = {
+          ...this._state,
+          activeSuitcase: nextActive,
+          viewState: nextView,
+          formDraft: nextForm,
+          messages: nextMsgs,
+          loading: false,
+          initialized: true,
+        };
+        this._emit();
+
+        this.refreshArchives().catch(() => {});
+      } catch (err: any) {
+        const welcomeText = this._defaultWelcome(t);
+        const existingMsgs = this._state.messages;
+        const nextMsgs: ChatMessage[] =
+          existingMsgs.length === 0
+            ? [{ role: 'assistant', text: welcomeText }]
+            : existingMsgs;
+
+        this._state = {
+          ...this._state,
+          messages: nextMsgs,
+          loading: false,
+          initialized: true,
+          error: err?.message || 'Failed to prewarm suitcase',
+        };
+        this._emit();
+      } finally {
+        this._prewarmPromise = null;
+      }
+    })();
+
+    return this._prewarmPromise;
+  };
+
+  private syncWelcomeMessageInternal(msgs: ChatMessage[], welcomeText: string) {
+    if (
+      msgs.length === 1 &&
+      msgs[0]?.role === 'assistant' &&
+      KNOWN_WELCOME_MESSAGES.has(msgs[0].text) &&
+      msgs[0].text !== welcomeText
+    ) {
+      msgs[0] = { ...msgs[0], text: welcomeText };
     }
   }
-});
 
-export const suitcaseStore = {
-  getSnapshot(): SuitcaseStoreState {
-    return _state;
-  },
-
-  subscribe(fn: () => void): () => void {
-    _listeners.add(fn);
-    return () => _listeners.delete(fn);
-  },
-
-  async prewarm({ force = false, t = null }: { force?: boolean; t?: any } = {}) {
-    if (!force && _state.loading) return _state;
-    if (!force && _state.lastFullSync && Date.now() - _state.lastFullSync < FRESH_MS) {
-      return _state;
+  syncWelcomeMessage = (welcomeText: string) => {
+    const msgs = [...this._state.messages];
+    if (
+      msgs.length === 1 &&
+      msgs[0]?.role === 'assistant' &&
+      KNOWN_WELCOME_MESSAGES.has(msgs[0].text) &&
+      msgs[0].text !== welcomeText
+    ) {
+      msgs[0] = { ...msgs[0], text: welcomeText };
+      this._state = { ...this._state, messages: msgs };
+      this._emit();
+    } else if (msgs.length === 0 && welcomeText) {
+      this._state = { ...this._state, messages: [{ role: 'assistant', text: welcomeText }] };
+      this._emit();
     }
+  };
 
-    const isSingleWelcome =
-      _state.messages.length === 0 ||
-      (_state.messages.length === 1 && _state.messages[0].role === 'assistant');
-    const initialMessages = isSingleWelcome ? defaultWelcomeMessage(t) : _state.messages;
-    _set({ messages: initialMessages, loading: true, archiveLoading: true, error: null });
-
+  refreshArchives = async () => {
+    this._state = { ...this._state, archiveLoading: true };
+    this._emit();
     try {
-      const [activeRes, archiveRes] = await Promise.all([
-        (api as any).getSuitcaseActive().catch(() => ({ active: false })),
-        (api as any).getSuitcaseArchive().catch(() => []),
-      ]);
-
-      const activeSuitcase = activeRes.active ? activeRes.suitcase : null;
-      const viewState = activeRes.active ? activeRes.suitcase.status || 'active' : 'gathering';
-      const archives = archiveRes || [];
-      const messages =
-        activeSuitcase && activeSuitcase.messages && activeSuitcase.messages.length > 0
-          ? activeSuitcase.messages
-          : defaultWelcomeMessage(t);
-
-      let packingData: PackingData | null = null;
-      if (activeSuitcase) {
-        packingData = {
-          packing_list: activeSuitcase.packing_list || activeSuitcase.items || [],
-          outfits: activeSuitcase.outfits || [],
-          danger_zones_info: activeSuitcase.danger_zones_info || '',
-          cultural_guidelines: activeSuitcase.cultural_guidelines || '',
-          local_fashion_stores: activeSuitcase.local_fashion_stores || [],
-          missing_items: activeSuitcase.missing_items || [],
-        };
-      }
-
-      _set({
-        activeSuitcase,
-        viewState,
-        archives,
-        messages,
-        packingData,
-        lastFullSync: Date.now(),
-      });
-    } catch (err) {
-      _set({ error: err });
-    } finally {
-      _set({ loading: false, archiveLoading: false });
-    }
-    return _state;
-  },
-
-  updateViewState(viewState: 'gathering' | 'reviewing' | 'active') {
-    _set({ viewState });
-  },
-
-  updateActiveSuitcase(activeSuitcase: ActiveSuitcase | null) {
-    let packingData = _state.packingData;
-    if (activeSuitcase) {
-      packingData = {
-        packing_list: activeSuitcase.packing_list || activeSuitcase.items || [],
-        outfits: activeSuitcase.outfits || [],
-        danger_zones_info: activeSuitcase.danger_zones_info || '',
-        cultural_guidelines: activeSuitcase.cultural_guidelines || '',
-        local_fashion_stores: activeSuitcase.local_fashion_stores || [],
-        missing_items: activeSuitcase.missing_items || [],
+      const arch = await api.getSuitcaseArchive();
+      this._state = {
+        ...this._state,
+        archives: Array.isArray(arch) ? arch : [],
+        archiveLoading: false,
       };
+    } catch {
+      this._state = { ...this._state, archiveLoading: false };
     }
-    _set({ activeSuitcase, packingData });
-  },
+    this._emit();
+  };
 
-  updatePackingData(packingData: PackingData | null) {
-    _set({ packingData });
-  },
+  setViewState = (viewState: SuitcaseViewState) => {
+    this._state = { ...this._state, viewState };
+    this._emit();
+  };
 
-  updateMessages(messages: SuitcaseChatMessage[]) {
-    _set({ messages });
-  },
+  setActiveSuitcase = (val: ActiveSuitcase | null) => {
+    this.updateActiveSuitcase(val);
+  };
 
-  updateArchives(archives: any[]) {
-    _set({ archives });
-  },
+  setPackingData = (val: PackingData | null) => {
+    this._state = { ...this._state, packingData: val };
+    this._emit();
+  };
 
-  reset(t?: any) {
-    _set({
+  setFormDraft = (draft: Partial<SuitcaseFormDraft>) => {
+    this._state = { ...this._state, formDraft: { ...this._state.formDraft, ...draft } };
+    this._emit();
+  };
+
+  setMessages = (msgs: ChatMessage[] | ((prev: ChatMessage[]) => ChatMessage[])) => {
+    const next = typeof msgs === 'function' ? msgs(this._state.messages) : msgs;
+    this._state = { ...this._state, messages: next };
+    this._emit();
+  };
+
+  setArchives = (archives: SuitcaseArchive[]) => {
+    this._state = { ...this._state, archives };
+    this._emit();
+  };
+
+  setArchiveLoading = (archiveLoading: boolean) => {
+    this._state = { ...this._state, archiveLoading };
+    this._emit();
+  };
+
+  updateActiveSuitcase = (val: ActiveSuitcase | null) => {
+    if (!val) {
+      this._state = { ...this._state, activeSuitcase: null };
+      this._emit();
+      return;
+    }
+    const { cultural, danger } = separateModestyAndSafety(
+      val.cultural_guidelines,
+      val.danger_zones_info,
+      val.missing_notes
+    );
+    this._state = {
+      ...this._state,
+      activeSuitcase: {
+        ...val,
+        cultural_guidelines: cultural,
+        danger_zones_info: danger,
+      },
+    };
+    this._emit();
+  };
+
+  reset = () => {
+    this._state = {
       activeSuitcase: null,
-      viewState: 'gathering',
       packingData: null,
-      messages: defaultWelcomeMessage(t),
+      viewState: 'gathering',
+      messages: [],
       archives: [],
+      formDraft: {
+        destinations: '',
+        purpose: 'pleasure',
+        departure_time: '',
+        return_time: '',
+        preferred_style: '',
+        notes: '',
+      },
       loading: false,
       archiveLoading: false,
+      initialized: false,
       error: null,
-      lastFullSync: 0,
-    });
-  },
-};
+    };
+    this._emit();
+  };
+}
 
-export function useSuitcaseStore(): SuitcaseStoreState {
-  return useSyncExternalStore(
-    suitcaseStore.subscribe,
-    suitcaseStore.getSnapshot,
-    suitcaseStore.getSnapshot
-  );
+export const suitcaseStore = new SuitcaseStore();
+
+export function useSuitcaseStore(): SuitcaseState {
+  return useSyncExternalStore(suitcaseStore.subscribe, suitcaseStore.getSnapshot);
 }

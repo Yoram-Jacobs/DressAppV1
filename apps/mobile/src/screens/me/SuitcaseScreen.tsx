@@ -1,795 +1,2032 @@
 /**
  * apps/mobile/src/screens/me/SuitcaseScreen.tsx
  *
- * Full-featured Suitcase & Travel Packing Assistant — 100% parity with apps/web/src/pages/Suitcase.jsx.
- * Features:
- *   - Destination & trip duration setup (3, 5, 7, 10, 14 days)
- *   - Purpose selector (Vacation, Business, City Break, Event/Wedding, Hiking/Active)
- *   - Live destination weather forecast card with packing advice
- *   - AI Wardrobe Packing Recommendation by category (Tops, Bottoms, Layers, Shoes)
- *   - Interactive luggage checklist with "Packed" checkoff counters and progress bar
- *   - Chat with Suitcase AI Assistant
- *   - 13-language i18next support with zero hardcoded text
+ * Full-featured Suitcase & Travel Packing Assistant — full parity with apps/web/src/pages/Suitcase.jsx.
+ * Supports:
+ *   - Top tabs: Active Trip ('suitcase') & Traveling Archive ('archive') with multi-select delete
+ *   - 3-state trip workflow: 'gathering' -> 'reviewing' -> 'active' + Reset / Unpack
+ *   - Debounced planning auto-save, date entry + quick duration chips, all 5 trip purposes
+ *   - Modesty & Safety Alert Banner, Outfits w/ 3D Avatar Layering + Full-Screen Split Modal
+ *   - Categorized Packing Checklist w/ Add from Closet, Replacement Suggestions, Add Purchase, Closet Sync
+ *   - Local Shopping Advisor (Top 3) + Missing Clothing Items Gaps + GPS Location Simulator
+ *   - Conversational Suitcase AI Assistant with auto-field sync and live regeneration
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  I18nManager,
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  I18nManager,
-  BackHandler,
+  View,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
-import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
+import { fonts } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
-import { useSuitcaseStore, suitcaseStore, SuitcaseItem } from '@mobile/lib/stores/suitcaseStore';
-import { useClosetStore } from '@mobile/lib/stores/closetStore';
+import {
+  SuitcaseArchive,
+  SuitcaseOutfit,
+  suitcaseStore,
+  useSuitcaseStore,
+} from '@mobile/lib/stores/suitcaseStore';
+import { closetStore, useClosetStore } from '@mobile/lib/stores/closetStore';
+import { PageHeroBanner } from '@mobile/components/common';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
-import { PageHeroBanner } from '@mobile/components/common';
+import {
+  PURPOSE_OPTIONS,
+  addDaysIso,
+  computeCountdownText,
+  computeTripDays,
+  getGroupedCategory,
+  isValidIsoDate,
+  normalizeDateString,
+  normalizePackingChecklistItem,
+  todayIsoDate,
+} from '@mobile/lib/suitcaseHelpers';
+import {
+  AddFromClosetModal,
+  ArchiveDetailModal,
+  FullScreenOutfitModal,
+  SimulateLocationModal,
+} from '@mobile/components/suitcase/SuitcaseModals';
+import {
+  ChecklistAccordionSection,
+  LocalAdvisorAccordionSection,
+  MissingItemsAccordionSection,
+  ModestySafetyBanner,
+  OutfitsAccordionSection,
+} from '@mobile/components/suitcase/SuitcaseSections';
 
-const PURPOSES = [
-  { id: 'vacation', labelKey: 'suitcase.vacation', fallback: '🏖️ Vacation / Leisure' },
-  { id: 'business', labelKey: 'suitcase.business', fallback: '💼 Business & Meetings' },
-  { id: 'city_break', labelKey: 'suitcase.cityBreak', fallback: '🏙️ City Break' },
-  { id: 'wedding', labelKey: 'suitcase.event', fallback: '🥂 Formal / Wedding' },
-  { id: 'active', labelKey: 'suitcase.active', fallback: '🏔️ Hiking & Active' },
-] as const;
+const QUICK_DURATIONS = [3, 5, 7, 10, 14] as const;
 
-const DURATIONS = [3, 5, 7, 10, 14] as const;
+function renderPurposeIcon(purpose: string, color: string) {
+  switch (purpose) {
+    case 'business':
+      return <Lucide.Briefcase size={15} color={color} />;
+    case 'pleasure':
+      return <Lucide.Umbrella size={15} color={color} />;
+    case 'safari':
+      return <Lucide.Compass size={15} color={color} />;
+    case 'camping':
+      return <Lucide.Tent size={15} color={color} />;
+    case 'tracking':
+      return <Lucide.Mountain size={15} color={color} />;
+    default:
+      return <Lucide.Briefcase size={15} color={color} />;
+  }
+}
 
 export function SuitcaseScreen() {
   const { t, i18n } = useTranslation();
   const isRtl = I18nManager.isRTL || i18n.language === 'he' || i18n.language === 'ar';
   const { colors } = useTheme();
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
+
   const suitcaseState = useSuitcaseStore();
   const { items: closetItems } = useClosetStore({ prewarm: true });
 
-  const [destination, setDestination] = useState(suitcaseState.activeSuitcase?.destination || 'Paris, France');
-  const [selectedDuration, setSelectedDuration] = useState<number>(suitcaseState.activeSuitcase?.days || 5);
-  const [selectedPurpose, setSelectedPurpose] = useState<string>(suitcaseState.activeSuitcase?.purpose || 'vacation');
-  const [loading, setLoading] = useState(false);
+  const {
+    activeSuitcase,
+    packingData,
+    viewState,
+    messages,
+    archives,
+    archiveLoading,
+    formDraft,
+    loading,
+  } = suitcaseState;
+
+  const [activeTab, setActiveTab] = useState<'suitcase' | 'archive'>('suitcase');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Chat state
-  const [chatInput, setChatInput] = useState('');
-  const [chatting, setChatting] = useState(false);
+  // Gathering Form Fields (hydrated from store formDraft)
+  const [destinations, setDestinations] = useState(formDraft?.destinations || '');
+  const [purpose, setPurpose] = useState(formDraft?.purpose || 'pleasure');
+  const [departureTime, setDepartureTime] = useState(
+    normalizeDateString(formDraft?.departure_time)
+  );
+  const [returnTime, setReturnTime] = useState(normalizeDateString(formDraft?.return_time));
+  const [preferredStyle, setPreferredStyle] = useState(formDraft?.preferred_style || '');
+  const [notes, setNotes] = useState(formDraft?.notes || '');
 
-  // Fast Scroll to Top floater state & scroll restoration
+  // Action & Loading states
+  const [packingLoading, setPackingLoading] = useState(false);
+  const [refining, setRefining] = useState(false);
+  const [deletingAction, setDeletingAction] = useState(false);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [deletedCategories, setDeletedCategories] = useState<Set<string>>(() => new Set());
+
+  // Archive selection states
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedArchives, setSelectedArchives] = useState<string[]>([]);
+  const [selectedArchive, setSelectedArchive] = useState<SuitcaseArchive | null>(null);
+
+  // Modals
+  const [closetDialogOpen, setClosetDialogOpen] = useState(false);
+  const [dialogFilterCategory, setDialogFilterCategory] = useState<string>('all');
+  const [fullscreenOutfit, setFullscreenOutfit] = useState<SuitcaseOutfit | null>(null);
+  const [showSimModal, setShowSimModal] = useState(false);
+  const [simLocation, setSimLocation] = useState('');
+  const [simulating, setSimulating] = useState(false);
+
+  // Scroll + Focus Refs
   const scrollViewRef = useRef<ScrollView>(null);
+  const chatInputRef = useRef<TextInput>(null);
   const { onScroll: onRestorationScroll, scrollToTop: restorationScrollToTop } =
     useScreenScrollRestoration('Suitcase', scrollViewRef);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasHydratedRef = useRef(false);
 
-  const handleScroll = (e: any) => {
-    onRestorationScroll(e);
-    const y = e?.nativeEvent?.contentOffset?.y ?? 0;
-    if (y > 250 && !showScrollTop) {
-      setShowScrollTop(true);
-    } else if (y <= 250 && showScrollTop) {
-      setShowScrollTop(false);
+  const handleScroll = useCallback(
+    (e: any) => {
+      onRestorationScroll(e);
+      const y = e?.nativeEvent?.contentOffset?.y ?? 0;
+      setShowScrollTop((prev) => (y > 250 ? (prev ? prev : true) : prev ? false : prev));
+    },
+    [onRestorationScroll]
+  );
+
+  // Prewarm store on mount
+  useEffect(() => {
+    suitcaseStore.prewarm(t, i18n.language);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync language changes to default welcome chat message
+  useEffect(() => {
+    const welcome = t('suitcase.welcomeChat', {
+      defaultValue:
+        'Hello! I am your Suitcase Assistant. Where are we traveling, and what is the plan? You can use the inputs above or simply chat with me.',
+    });
+    suitcaseStore.syncWelcomeMessage(welcome);
+  }, [i18n.language, t]);
+
+  // Keep form synchronized when store hydrates from backend
+  useEffect(() => {
+    if (!suitcaseState.initialized) return;
+    if (!hasHydratedRef.current) {
+      hasHydratedRef.current = true;
+      if (formDraft?.destinations) setDestinations(formDraft.destinations);
+      if (formDraft?.purpose) setPurpose(formDraft.purpose);
+      if (formDraft?.departure_time) setDepartureTime(normalizeDateString(formDraft.departure_time));
+      if (formDraft?.return_time) setReturnTime(normalizeDateString(formDraft.return_time));
+      if (formDraft?.preferred_style) setPreferredStyle(formDraft.preferred_style);
+      if (formDraft?.notes) setNotes(formDraft.notes);
     }
-  };
+  }, [suitcaseState.initialized, formDraft]);
 
-  const handleBack = useCallback(() => {
-    try {
-      if (navigation.canGoBack()) {
-        navigation.goBack();
-      } else {
-        (navigation as any).navigate('Profile');
-      }
-    } catch {
-      try {
-        (navigation as any).navigate('Profile');
-      } catch {
-        // no-op
-      }
-    }
-  }, [navigation]);
+  // Keep store draft updated on field edits
+  useEffect(() => {
+    suitcaseStore.setFormDraft({
+      destinations,
+      purpose,
+      departure_time: departureTime,
+      return_time: returnTime,
+      preferred_style: preferredStyle,
+      notes,
+    });
+  }, [destinations, purpose, departureTime, returnTime, preferredStyle, notes]);
 
+  // Debounced auto-save during 'gathering' phase (matches Web Suitcase.jsx)
+  useEffect(() => {
+    if (viewState !== 'gathering' || !suitcaseState.initialized) return;
+    const hasMeaningfulInput =
+      destinations.trim() !== '' ||
+      departureTime !== '' ||
+      returnTime !== '' ||
+      preferredStyle.trim() !== '' ||
+      notes.trim() !== '';
+    if (!hasMeaningfulInput) return;
+
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(() => {
+      api
+        .saveSuitcaseActive({
+          destinations: destinations || '',
+          purpose: purpose || 'pleasure',
+          departure_time: departureTime
+            ? `${normalizeDateString(departureTime)}T09:00:00Z`
+            : new Date().toISOString(),
+          return_time: returnTime
+            ? `${normalizeDateString(returnTime)}T20:00:00Z`
+            : addDaysIso(todayIsoDate(), 5) + 'T20:00:00Z',
+          preferred_style: preferredStyle || '',
+          notes: notes || '',
+          packing_list: [],
+          outfits: [],
+          status: 'planning',
+          is_active: false,
+        })
+        .catch(() => {});
+    }, 1200);
+
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  }, [
+    viewState,
+    suitcaseState.initialized,
+    destinations,
+    purpose,
+    departureTime,
+    returnTime,
+    preferredStyle,
+    notes,
+  ]);
+
+  // Android hardware back closes open modals first
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      handleBack();
-      return true;
+      if (closetDialogOpen) {
+        setClosetDialogOpen(false);
+        return true;
+      }
+      if (fullscreenOutfit) {
+        setFullscreenOutfit(null);
+        return true;
+      }
+      if (showSimModal) {
+        setShowSimModal(false);
+        return true;
+      }
+      if (selectedArchive) {
+        setSelectedArchive(null);
+        return true;
+      }
+      return false;
     });
-    return () => {
-      sub.remove();
-    };
-  }, [handleBack]);
+    return () => sub.remove();
+  }, [closetDialogOpen, fullscreenOutfit, showSimModal, selectedArchive]);
 
-  useEffect(() => {
-    suitcaseStore.prewarm({ t });
-  }, [t]);
-
-  const onRefresh = async () => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await suitcaseStore.prewarm({ force: true, t });
-    setRefreshing(false);
+    try {
+      await suitcaseStore.prewarm(t, i18n.language);
+      await suitcaseStore.refreshArchives();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [t, i18n.language]);
+
+  const navigateToItemDetail = useCallback(
+    (itemId: string) => {
+      navigation.navigate('ItemDetail', { itemId });
+    },
+    [navigation]
+  );
+
+  const navigateToAddPurchase = useCallback(() => {
+    navigation.navigate('ClosetTab', { screen: 'ClosetAdd' });
+  }, [navigation]);
+
+  // Quick duration pill handler — populates departure (if needed) + returnTime ISO string
+  const selectedDaysCount = useMemo(
+    () => computeTripDays(departureTime, returnTime),
+    [departureTime, returnTime]
+  );
+
+  const handleSelectQuickDuration = (days: number) => {
+    const start = isValidIsoDate(departureTime) ? normalizeDateString(departureTime) : todayIsoDate();
+    if (!isValidIsoDate(departureTime)) setDepartureTime(start);
+    setReturnTime(addDaysIso(start, days));
   };
 
-  const handleGeneratePackingList = async () => {
-    if (!destination.trim()) {
+  // Pack / Generate curation ('gathering' -> 'reviewing')
+  const handlePack = async (override?: any) => {
+    const dDest = (override?.destinations ?? destinations).trim();
+    const dDep = normalizeDateString(override?.departure_time ?? departureTime);
+    const dRet = normalizeDateString(override?.return_time ?? returnTime);
+    const dPurp = override?.purpose ?? purpose;
+    const dStyle = override?.preferred_style ?? preferredStyle;
+    const dNotes = override?.notes ?? notes;
+
+    if (!dDest) {
       Alert.alert(
-        t('common.error', { defaultValue: 'Error' }),
-        t('suitcase.destRequired', { defaultValue: 'Please enter a destination.' })
+        t('suitcase.destinationRequired', { defaultValue: 'Destination required' }),
+        t('suitcase.fillDestination', { defaultValue: 'Please fill in Destinations.' })
+      );
+      return;
+    }
+    if (!isValidIsoDate(dDep)) {
+      Alert.alert(
+        t('suitcase.tripDates', { dep: '', ret: '', defaultValue: 'Trip Dates' }),
+        t('suitcase.fillDeparture', { defaultValue: 'Please select a Departure date (YYYY-MM-DD).' })
+      );
+      return;
+    }
+    if (!isValidIsoDate(dRet)) {
+      Alert.alert(
+        t('suitcase.tripDates', { dep: '', ret: '', defaultValue: 'Trip Dates' }),
+        t('suitcase.fillReturn', { defaultValue: 'Please select a Return date (YYYY-MM-DD).' })
       );
       return;
     }
 
-    setLoading(true);
+    setPackingLoading(true);
     try {
-      const now = new Date();
-      const depTime = now.toISOString();
-      const retDate = new Date(now.getTime() + selectedDuration * 24 * 60 * 60 * 1000);
-      const retTime = retDate.toISOString();
-
-      const res = await (api as any).packSuitcase?.({
-        destinations: destination,
-        purpose: selectedPurpose,
-        preferred_style: 'casual chic',
-        departure_time: depTime,
-        return_time: retTime,
-        duration_days: selectedDuration,
+      const res = await api.packSuitcase({
+        destinations: dDest,
+        purpose: dPurp,
+        departure_time: `${dDep}T09:00:00Z`,
+        return_time: `${dRet}T20:00:00Z`,
+        preferred_style: dStyle,
+        notes: dNotes,
+        language: i18n.language,
       });
 
-      if (res) {
-        const rawList = res.packing_list || res.items || [];
-        const items: SuitcaseItem[] = rawList.map((it: any, idx: number) => ({
-          id: it.id || `pack_${idx}`,
-          name: it.title || it.name || it.item_name || 'Garment',
-          category: it.category || 'Tops',
-          count: it.count || 1,
-          packed: Boolean(it.checked || it.packed),
-          image_url:
-            it.image_url ||
-            it.thumbnail_data_url ||
-            it.clean_image_url ||
-            it.reconstructed_image_url ||
-            it.original_image_url,
-        }));
+      const normalizedList = Array.isArray(res?.packing_list)
+        ? res.packing_list.filter(Boolean).map(normalizePackingChecklistItem)
+        : [];
 
-        suitcaseStore.updateActiveSuitcase({
-          destination,
-          days: selectedDuration,
-          purpose: selectedPurpose,
-          status: 'active',
-          packing_list: items,
-          missing_notes: [
-            res.cultural_guidelines,
-            res.danger_zones_info,
-            res.weather?.advice,
-          ].filter(Boolean).join('\n\n'),
-        });
-
-        // Also persist/approve to backend so web and database stay synchronized
-        try {
-          await (api as any).approveSuitcase?.({
-            destinations: destination,
-            purpose: selectedPurpose,
-            preferred_style: 'casual chic',
-            departure_time: depTime,
-            return_time: retTime,
-            outfits: res.outfits || [],
-            packing_list: res.packing_list || items,
-            missing_notes: [
-              res.cultural_guidelines,
-              res.danger_zones_info,
-            ].filter(Boolean).join('\n\n'),
-            local_fashion_stores: res.local_fashion_stores || [],
-            missing_items: res.missing_items || [],
-          });
-        } catch {
-          // Non-blocking auto-approval
-        }
-      }
+      suitcaseStore.setPackingData({
+        ...res,
+        packing_list: normalizedList,
+      });
+      setDeletedCategories(new Set());
+      suitcaseStore.setViewState('reviewing');
     } catch (e: any) {
-      const errorMsg =
-        e?.response?.data?.detail?.[0]?.msg ||
-        e?.response?.data?.detail ||
-        e?.response?.data?.message ||
-        e?.message ||
-        t('suitcase.generateListError', { defaultValue: 'Failed to generate packing list.' });
       Alert.alert(
-        t('common.error', { defaultValue: 'Error' }),
-        typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg)
+        t('suitcase.errorTitle', { defaultValue: 'Suitcase Error' }),
+        e?.message || t('suitcase.packError', { defaultValue: 'Stylist packing generator failed. Check your API configuration.' })
       );
     } finally {
-      setLoading(false);
+      setPackingLoading(false);
     }
   };
 
-  const handleTogglePack = async (idx: number) => {
-    const active = suitcaseState.activeSuitcase;
-    if (!active?.packing_list) return;
-    const updated = [...active.packing_list];
-    const newPacked = !updated[idx].packed;
-    updated[idx] = { ...updated[idx], packed: newPacked };
-    suitcaseStore.updateActiveSuitcase({ ...active, packing_list: updated });
+  // Refine plan during 'reviewing'
+  const handleRefine = async (guidanceText: string, overrideFields?: any) => {
+    if (!guidanceText.trim()) return;
+    const dDest = (overrideFields?.destinations ?? destinations).trim();
+    const dPurp = overrideFields?.purpose ?? purpose;
+    const dDep = normalizeDateString(overrideFields?.departure_time ?? departureTime) || todayIsoDate();
+    const dRet =
+      normalizeDateString(overrideFields?.return_time ?? returnTime) || addDaysIso(dDep, 5);
+    const dStyle = overrideFields?.preferred_style ?? preferredStyle;
+    const baseNotes = overrideFields?.notes ?? notes;
 
-    const itemId = updated[idx].id;
-    if (itemId) {
-      try {
-        await (api as any).updateSuitcaseItemPackStatus?.({
-          packed_ids: newPacked ? [itemId] : [],
-          unpacked_ids: !newPacked ? [itemId] : [],
-        });
-      } catch {
-        // Non-blocking sync
-      }
-    }
-  };
-
-  const handleSendChat = async () => {
-    if (!chatInput.trim() || chatting) return;
-    const msg = chatInput.trim();
-    setChatInput('');
-    setChatting(true);
-
-    const currentMsgs = suitcaseState.messages;
-    suitcaseStore.updateMessages([...currentMsgs, { role: 'user', text: msg }]);
-
+    const newNotes = baseNotes
+      ? `${baseNotes}\nRefinement: ${guidanceText.trim()}`
+      : guidanceText.trim();
+    setNotes(newNotes);
+    setRefining(true);
     try {
-      const now = new Date();
-      const depTime = now.toISOString();
-      const retDate = new Date(now.getTime() + selectedDuration * 24 * 60 * 60 * 1000);
-      const retTime = retDate.toISOString();
+      const res = await api.packSuitcase({
+        destinations: dDest,
+        purpose: dPurp,
+        departure_time: `${dDep}T09:00:00Z`,
+        return_time: `${dRet}T20:00:00Z`,
+        preferred_style: dStyle,
+        notes: newNotes,
+        language: i18n.language,
+      });
+      const normalizedList = Array.isArray(res?.packing_list)
+        ? res.packing_list.filter(Boolean).map(normalizePackingChecklistItem)
+        : [];
+      suitcaseStore.setPackingData({ ...res, packing_list: normalizedList });
+      setDeletedCategories(new Set());
+      suitcaseStore.setViewState('reviewing');
+      Alert.alert(
+        t('suitcase.title', { defaultValue: 'Suitcase' }),
+        t('suitcase.refined', { defaultValue: 'Packing list refined with your updates!' })
+      );
+    } catch {
+      Alert.alert(
+        t('suitcase.errorTitle', { defaultValue: 'Error' }),
+        t('suitcase.refineError', { defaultValue: 'Refinement failed.' })
+      );
+    } finally {
+      setRefining(false);
+    }
+  };
 
-      const res = await (api as any).suitcaseChat?.({
-        message: msg,
-        destinations: destination,
-        purpose: selectedPurpose,
-        preferred_style: 'casual chic',
-        departure_time: depTime,
-        return_time: retTime,
+  const handleRefineClick = () => {
+    suitcaseStore.setMessages((prev) => [
+      ...prev,
+      {
+        role: 'assistant',
+        text: t('suitcase.askRefineGuidance', {
+          defaultValue: 'What would you like to refine in your packing list?',
+        }),
+      },
+    ]);
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+      chatInputRef.current?.focus();
+    }, 150);
+  };
+
+  // Approve & Lock active suitcase ('reviewing' -> 'active')
+  const handleApprove = async () => {
+    if (!packingData) return;
+    const dep = normalizeDateString(departureTime) || todayIsoDate();
+    const ret = normalizeDateString(returnTime) || addDaysIso(dep, 5);
+    try {
+      const res = await api.approveSuitcase({
+        destinations,
+        purpose,
+        departure_time: `${dep}T09:00:00Z`,
+        return_time: `${ret}T20:00:00Z`,
+        preferred_style: preferredStyle,
+        notes,
+        packing_list: (packingData.packing_list || []).map((p) => ({
+          ...p,
+          checked: Boolean(p.checked),
+        })),
+        outfits: packingData.outfits || [],
+        danger_zones_info: packingData.danger_zones_info || '',
+        cultural_guidelines: packingData.cultural_guidelines || '',
+        local_fashion_stores: packingData.local_fashion_stores || [],
+        missing_items: packingData.missing_items || [],
       });
 
-      const reply =
-        res?.reply ||
-        res?.text ||
-        t('suitcase.chatFallback', {
-          defaultValue: 'I have updated your packing list suggestions accordingly.',
-        });
-      suitcaseStore.updateMessages([
-        ...currentMsgs,
-        { role: 'user', text: msg },
-        { role: 'assistant', text: reply },
+      const savedSuitcase = res?.suitcase || {
+        destinations,
+        purpose,
+        departure_time: `${dep}T09:00:00Z`,
+        return_time: `${ret}T20:00:00Z`,
+        preferred_style: preferredStyle,
+        notes,
+        packing_list: packingData.packing_list || [],
+        outfits: packingData.outfits || [],
+        danger_zones_info: packingData.danger_zones_info || '',
+        cultural_guidelines: packingData.cultural_guidelines || '',
+        local_fashion_stores: packingData.local_fashion_stores || [],
+        missing_items: packingData.missing_items || [],
+        is_active: true,
+      };
+
+      suitcaseStore.updateActiveSuitcase(savedSuitcase);
+      suitcaseStore.setViewState('active');
+
+      // Sync packed items in closetStore
+      for (const p of packingData.packing_list || []) {
+        if (p?.checked && p.id) {
+          const cItem = closetItems.find((it) => String(it.id) === String(p.id));
+          if (cItem) closetStore.upsert({ ...cItem, in_suitcase: true });
+        }
+      }
+
+      Alert.alert(
+        t('suitcase.title', { defaultValue: 'Suitcase' }),
+        t('suitcase.approved', { defaultValue: 'Suitcase approved and packed!' })
+      );
+    } catch {
+      Alert.alert(
+        t('suitcase.errorTitle', { defaultValue: 'Error' }),
+        t('suitcase.approveError', { defaultValue: 'Approve failed' })
+      );
+    }
+  };
+
+  // Reset ('reviewing') or Unpack ('active') -> 'gathering'
+  const handleUnpackOrReset = () => {
+    const isUnpack = viewState === 'active';
+    Alert.alert(
+      isUnpack
+        ? t('suitcase.unpackSuitcase', { defaultValue: 'Unpack Suitcase' })
+        : t('suitcase.resetTrip', { defaultValue: 'Reset' }),
+      isUnpack
+        ? t('suitcase.unpackedSuccess', {
+            defaultValue: 'Unpack all items back to your closet and archive this trip?',
+          })
+        : t('suitcase.resetBtn', { defaultValue: 'Reset current packing plan?' }),
+      [
+        { text: t('common.cancel', { defaultValue: 'Cancel' }), style: 'cancel' },
+        {
+          text: t('common.confirm', { defaultValue: 'Confirm' }),
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingAction(true);
+            try {
+              await api.deleteSuitcaseActive({ is_unpack: isUnpack });
+              for (const item of closetItems) {
+                if (item.in_suitcase) closetStore.upsert({ ...item, in_suitcase: false });
+              }
+              closetStore.refresh({ force: true }).catch(() => {});
+              suitcaseStore.updateActiveSuitcase(null);
+              suitcaseStore.setPackingData(null);
+              setDestinations('');
+              setPurpose('pleasure');
+              setDepartureTime('');
+              setReturnTime('');
+              setPreferredStyle('');
+              setNotes('');
+              setDeletedCategories(new Set());
+              suitcaseStore.setViewState('gathering');
+              suitcaseStore.refreshArchives().catch(() => {});
+
+              if (isUnpack) {
+                Alert.alert(
+                  t('suitcase.title', { defaultValue: 'Suitcase' }),
+                  t('suitcase.unpackedSuccess', {
+                    defaultValue: 'Welcome back! Suitcase contents moved to Closet.',
+                  })
+                );
+              }
+            } catch {
+              Alert.alert(
+                t('suitcase.errorTitle', { defaultValue: 'Error' }),
+                t('suitcase.unpackError', { defaultValue: 'Unpack failed.' })
+              );
+            } finally {
+              setDeletingAction(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // Checklist Item Handlers (for both reviewing & active states)
+  const handleToggleChecklistItem = async (itemId: string, currentChecked: boolean) => {
+    if (viewState === 'reviewing') {
+      if (!packingData || !Array.isArray(packingData.packing_list)) return;
+      suitcaseStore.setPackingData({
+        ...packingData,
+        packing_list: packingData.packing_list
+          .filter(Boolean)
+          .map((p) => (String(p.id) === itemId ? { ...p, checked: !currentChecked } : p)),
+      });
+      return;
+    }
+
+    if (!activeSuitcase || !Array.isArray(activeSuitcase.packing_list)) return;
+    const updatedList = activeSuitcase.packing_list
+      .filter(Boolean)
+      .map((p) => (String(p.id) === itemId ? { ...p, checked: !currentChecked } : p));
+    suitcaseStore.updateActiveSuitcase({ ...activeSuitcase, packing_list: updatedList });
+
+    const cItem = closetItems.find((it) => String(it.id) === itemId);
+    if (cItem) closetStore.upsert({ ...cItem, in_suitcase: !currentChecked });
+
+    try {
+      await api.updateSuitcaseItemPackStatus({
+        packed_ids: !currentChecked ? [itemId] : [],
+        unpacked_ids: currentChecked ? [itemId] : [],
+      });
+    } catch {
+      // Keep UI responsive even on transient failure
+    }
+  };
+
+  const handleDeleteChecklistItem = async (itemId: string) => {
+    if (viewState === 'reviewing') {
+      if (!packingData || !Array.isArray(packingData.packing_list)) return;
+      const toDelete = packingData.packing_list.find((it) => String(it?.id) === itemId);
+      if (toDelete) {
+        setDeletedCategories((prev) => new Set(prev).add(getGroupedCategory(toDelete.category)));
+      }
+      suitcaseStore.setPackingData({
+        ...packingData,
+        packing_list: packingData.packing_list.filter(
+          (it) => it && String(it.id) !== itemId
+        ),
+      });
+      return;
+    }
+
+    try {
+      await api.deleteSuitcaseItem(itemId);
+      const cItem = closetItems.find((it) => String(it.id) === itemId);
+      if (cItem) closetStore.upsert({ ...cItem, in_suitcase: false });
+      await suitcaseStore.prewarm(t, i18n.language);
+      closetStore.refresh({ force: true }).catch(() => {});
+    } catch {
+      Alert.alert(
+        t('suitcase.errorTitle', { defaultValue: 'Error' }),
+        t('suitcase.deleteItemError', { defaultValue: 'Delete item failed.' })
+      );
+    }
+  };
+
+  const handleAddFromCloset = async (item: any) => {
+    const itemId = String(item.id || item._id);
+    const newEntry = normalizePackingChecklistItem({
+      id: itemId,
+      title: item.title || item.name || 'Closet item',
+      category: item.category,
+      checked: viewState === 'active',
+      is_missing: false,
+      thumbnail_data_url: item.thumbnail_data_url || null,
+      reconstructed_image_url: item.reconstructed_image_url || null,
+      clean_image_url: item.clean_image_url || null,
+      segmented_image_url: item.segmented_image_url || null,
+      original_image_url: item.original_image_url || null,
+    });
+
+    if (viewState === 'active' && activeSuitcase) {
+      if ((activeSuitcase.packing_list || []).some((p) => String(p.id) === itemId)) return;
+      suitcaseStore.updateActiveSuitcase({
+        ...activeSuitcase,
+        packing_list: [...(activeSuitcase.packing_list || []), newEntry],
+      });
+      const cItem = closetItems.find((it) => String(it.id) === itemId);
+      if (cItem) closetStore.upsert({ ...cItem, in_suitcase: true });
+      setClosetDialogOpen(false);
+      try {
+        await api.updateSuitcaseItemPackStatus({ packed_ids: [itemId], unpacked_ids: [] });
+      } catch {}
+      return;
+    }
+
+    if (packingData && Array.isArray(packingData.packing_list)) {
+      if (packingData.packing_list.some((p) => String(p.id) === itemId)) return;
+      suitcaseStore.setPackingData({
+        ...packingData,
+        packing_list: [...packingData.packing_list, newEntry],
+      });
+      setClosetDialogOpen(false);
+    }
+  };
+
+  // GPS Simulator
+  const handleSimulateLocation = async () => {
+    if (!simLocation.trim()) return;
+    setSimulating(true);
+    try {
+      const res = await api.enterSuitcaseLocation({ location: simLocation.trim() });
+      const analysis = res?.analysis;
+      Alert.alert(
+        t('suitcase.gpsSimulatorTrigger', { defaultValue: 'GPS Location Simulation' }),
+        t('suitcase.locationEnteredMsg', {
+          location: simLocation.trim(),
+          isDanger: analysis?.is_danger_zone ? 'YES' : 'NO',
+          isHoly: analysis?.is_holy_place ? 'YES' : 'NO',
+          defaultValue: `Location entered: ${simLocation.trim()}. Danger Zone: ${
+            analysis?.is_danger_zone ? 'YES' : 'NO'
+          }, Holy Place: ${analysis?.is_holy_place ? 'YES' : 'NO'}`,
+        })
+      );
+      setShowSimModal(false);
+      setSimLocation('');
+      await suitcaseStore.prewarm(t, i18n.language);
+    } catch {
+      Alert.alert(
+        t('suitcase.errorTitle', { defaultValue: 'Error' }),
+        t('suitcase.simulationError', { defaultValue: 'Simulation failed.' })
+      );
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  // Suitcase AI Chat handler (supports field syncing + auto-regeneration across all 3 states)
+  const handleSendChat = async () => {
+    const trimmed = chatInput.trim();
+    if (!trimmed || chatLoading) return;
+    setChatInput('');
+    const newMsgs = [...messages, { role: 'user' as const, text: trimmed }];
+    suitcaseStore.setMessages(newMsgs);
+    setChatLoading(true);
+
+    try {
+      const res = await api.suitcaseChat({
+        message: trimmed,
+        history: newMsgs.slice(-6).map((m) => ({
+          role: m.role,
+          content: m.text || m.content || '',
+        })),
+        active_context: {
+          view_state: viewState,
+          destinations,
+          purpose,
+          preferred_style: preferredStyle,
+          departure_time: departureTime,
+          return_time: returnTime,
+          notes,
+        },
+        language: i18n.language,
+      });
+
+      suitcaseStore.setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: res?.reply || t('suitcase.chatFallback', { defaultValue: 'Updated your plan.' }) },
       ]);
-    } catch (e: any) {
-      const errorMsg =
-        e?.response?.data?.detail?.[0]?.msg ||
-        e?.response?.data?.detail ||
-        e?.response?.data?.message ||
-        t('suitcase.chatContactError', {
-          defaultValue: 'Error contacting Suitcase Assistant. Please try again.',
-        });
-      suitcaseStore.updateMessages([
-        ...currentMsgs,
-        { role: 'user', text: msg },
+
+      const nextDest = res?.destinations ?? destinations;
+      const nextPurpose = res?.purpose ?? purpose;
+      const nextStyle = res?.preferred_style ?? preferredStyle;
+      const nextDep = res?.departure_time ? normalizeDateString(res.departure_time) : departureTime;
+      const nextRet = res?.return_time ? normalizeDateString(res.return_time) : returnTime;
+      const nextNotes = res?.notes ?? notes;
+
+      if (res?.destinations) setDestinations(nextDest);
+      if (res?.purpose) setPurpose(nextPurpose);
+      if (res?.preferred_style) setPreferredStyle(nextStyle);
+      if (res?.departure_time) setDepartureTime(nextDep);
+      if (res?.return_time) setReturnTime(nextRet);
+      if (res?.notes) setNotes(nextNotes);
+
+      if (res?.should_regenerate) {
+        const merged = {
+          destinations: nextDest,
+          purpose: nextPurpose,
+          preferred_style: nextStyle,
+          departure_time: nextDep,
+          return_time: nextRet,
+          notes: nextNotes,
+        };
+
+        if (viewState === 'gathering') {
+          await handlePack(merged);
+        } else if (viewState === 'reviewing') {
+          await handleRefine(trimmed, merged);
+        } else if (viewState === 'active') {
+          setPackingLoading(true);
+          try {
+            const safeDep = nextDep || todayIsoDate();
+            const safeRet = nextRet || addDaysIso(safeDep, 5);
+            const gen = await api.packSuitcase({
+              destinations: nextDest,
+              purpose: nextPurpose,
+              departure_time: `${safeDep}T09:00:00Z`,
+              return_time: `${safeRet}T20:00:00Z`,
+              preferred_style: nextStyle,
+              notes: nextNotes,
+              language: i18n.language,
+            });
+            const normalizedList = Array.isArray(gen?.packing_list)
+              ? gen.packing_list.filter(Boolean).map(normalizePackingChecklistItem)
+              : [];
+            const approvedRes = await api.approveSuitcase({
+              destinations: nextDest,
+              purpose: nextPurpose,
+              departure_time: `${safeDep}T09:00:00Z`,
+              return_time: `${safeRet}T20:00:00Z`,
+              preferred_style: nextStyle,
+              notes: nextNotes,
+              packing_list: normalizedList,
+              outfits: gen?.outfits || [],
+              danger_zones_info: gen?.danger_zones_info || '',
+              cultural_guidelines: gen?.cultural_guidelines || '',
+              local_fashion_stores: gen?.local_fashion_stores || [],
+              missing_items: gen?.missing_items || [],
+            });
+            suitcaseStore.updateActiveSuitcase(
+              approvedRes?.suitcase || {
+                ...gen,
+                destinations: nextDest,
+                purpose: nextPurpose,
+                departure_time: `${safeDep}T09:00:00Z`,
+                return_time: `${safeRet}T20:00:00Z`,
+                preferred_style: nextStyle,
+                notes: nextNotes,
+                packing_list: normalizedList,
+                is_active: true,
+              }
+            );
+            setDeletedCategories(new Set());
+            Alert.alert(
+              t('suitcase.title', { defaultValue: 'Suitcase' }),
+              t('suitcase.activeRefined', { defaultValue: 'Suitcase outfits & packing list updated!' })
+            );
+          } catch {
+            Alert.alert(
+              t('suitcase.errorTitle', { defaultValue: 'Error' }),
+              t('suitcase.activeRefineError', { defaultValue: 'Failed to update outfits.' })
+            );
+          } finally {
+            setPackingLoading(false);
+          }
+        }
+      }
+    } catch {
+      suitcaseStore.setMessages((prev) => [
+        ...prev,
         {
           role: 'assistant',
-          text: typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg),
+          text: t('suitcase.chatError', {
+            defaultValue: 'Sorry, I had trouble parsing that. Please try typing again!',
+          }),
         },
       ]);
     } finally {
-      setChatting(false);
+      setChatLoading(false);
     }
   };
 
-  const packingList = suitcaseState.activeSuitcase?.packing_list || [];
-  const packedCount = packingList.filter((it) => it.packed).length;
-  const totalCount = packingList.length;
-  const packedPct = totalCount > 0 ? Math.round((packedCount / totalCount) * 100) : 0;
+  // Multi-select Archive Deletion
+  const handleToggleSelectArchive = (id: string) => {
+    setSelectedArchives((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleDeleteSelectedArchives = async () => {
+    if (selectedArchives.length === 0) return;
+    setDeletingAction(true);
+    try {
+      await api.deleteSuitcaseArchives(selectedArchives);
+      setSelectedArchives([]);
+      setIsSelectionMode(false);
+      await suitcaseStore.refreshArchives();
+      Alert.alert(
+        t('suitcase.tabArchive', { defaultValue: 'Archive' }),
+        t('suitcase.archivesDeleted', { defaultValue: 'Archives deleted successfully.' })
+      );
+    } catch {
+      Alert.alert(
+        t('suitcase.errorTitle', { defaultValue: 'Error' }),
+        t('suitcase.archiveDeleteError', { defaultValue: 'Failed to delete archives.' })
+      );
+    } finally {
+      setDeletingAction(false);
+    }
+  };
+
+  const currentChecklist = useMemo(() => {
+    if (viewState === 'reviewing') return packingData?.packing_list || [];
+    if (viewState === 'active') return activeSuitcase?.packing_list || [];
+    return [];
+  }, [viewState, packingData, activeSuitcase]);
+
+  const alreadyPackedIds = useMemo(
+    () => new Set(currentChecklist.filter(Boolean).map((p) => String(p.id))),
+    [currentChecklist]
+  );
+
+  const countdownText = useMemo(
+    () =>
+      computeCountdownText(
+        activeSuitcase?.departure_time,
+        activeSuitcase?.return_time,
+        t
+      ),
+    [activeSuitcase, t]
+  );
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* ── Editorial Hero Banner ───────────────────────────────────── */}
-      <PageHeroBanner
-        image={require('@mobile/assets/img/inner6.webp')}
-        minHeight={150}
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]} edges={['bottom']}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 72 : 0}
       >
-        <View style={styles.bannerHeader}>
-          <View style={styles.bannerTopRow}>
-            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn}>
-              <Lucide.ArrowLeft
-                size={18}
-                color="#FFFFFF"
-                style={isRtl ? { transform: [{ scaleX: -1 }] } : undefined}
-              />
-            </TouchableOpacity>
-            <View style={{ flex: 1 }}>
+        <ScrollView
+          ref={scrollViewRef}
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.primary}
+            />
+          }
+        >
+          {/* Hero Banner */}
+          <PageHeroBanner image={require('@mobile/assets/img/inner6.webp')} minHeight={150}>
+            <View style={styles.bannerHeader}>
               <Text
                 style={[styles.bannerTitle, { textAlign: isRtl ? 'right' : 'left' }]}
                 numberOfLines={1}
               >
                 {t('suitcase.headerTitle', { defaultValue: "DressApp's Suitcase" })}
               </Text>
-            </View>
-          </View>
-
-          <Text
-            style={[styles.bannerSubtitle, { textAlign: isRtl ? 'right' : 'left' }]}
-            numberOfLines={2}
-          >
-            {t('suitcase.subtitleText', {
-              defaultValue: 'Traveling AI modular planner and safety advisor.',
-            })}
-          </Text>
-        </View>
-      </PageHeroBanner>
-
-      <ScrollView
-        ref={scrollViewRef}
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        onScroll={handleScroll}
-        scrollEventThrottle={16}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
-      >
-        {/* ── Trip Setup Card ────────────────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.cardHeaderRow}>
-            <Lucide.Luggage size={20} color={colors.accent} />
-            <Text style={[styles.cardTitle, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
-              {t('suitcase.planTrip', { defaultValue: 'Plan Your Travel Packing' })}
-            </Text>
-          </View>
-
-          {/* Destination */}
-          <Text style={[styles.inputLabel, { color: colors.mutedFg, textAlign: isRtl ? 'right' : 'left' }]}>
-            {t('suitcase.destinationLabel', { defaultValue: 'DESTINATION' })}
-          </Text>
-          <View style={[styles.inputRow, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-            <Lucide.MapPin size={16} color={colors.accent} />
-            <TextInput
-              style={[
-                styles.textInput,
-                { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' },
-              ]}
-              value={destination}
-              onChangeText={setDestination}
-              placeholder={t('suitcase.destPlaceholder', { defaultValue: 'e.g. Rome, Tokyo, New York' })}
-              placeholderTextColor={colors.mutedFg}
-            />
-          </View>
-
-          {/* Duration Days */}
-          <Text style={[styles.inputLabel, { color: colors.mutedFg, textAlign: isRtl ? 'right' : 'left' }]}>
-            {t('suitcase.durationLabel', { defaultValue: 'TRIP LENGTH (DAYS)' })}
-          </Text>
-          <View style={styles.durationRow}>
-            {DURATIONS.map((d) => (
-              <TouchableOpacity
-                key={d}
-                style={[
-                  styles.durationBtn,
-                  {
-                    backgroundColor: selectedDuration === d ? colors.primary : colors.secondary,
-                    borderColor: colors.border,
-                  },
-                ]}
-                onPress={() => setSelectedDuration(d)}
+              <Text
+                style={[styles.bannerSubtitle, { textAlign: isRtl ? 'right' : 'left' }]}
+                numberOfLines={2}
               >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[
-                    styles.durationText,
-                    { color: selectedDuration === d ? colors.primaryFg : colors.foreground },
-                  ]}
-                >
-                  {t('suitcase.durationDays', { count: d, defaultValue: `${d}d` })}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {/* Purpose */}
-          <Text style={[styles.inputLabel, { color: colors.mutedFg, textAlign: isRtl ? 'right' : 'left' }]}>
-            {t('suitcase.purposeLabel', { defaultValue: 'OCCASION / PURPOSE' })}
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.purposeScroll}>
-            {PURPOSES.map((p) => (
-              <TouchableOpacity
-                key={p.id}
-                style={[
-                  styles.purposeBtn,
-                  {
-                    backgroundColor: selectedPurpose === p.id ? colors.accent : colors.secondary,
-                    borderColor: colors.border,
-                  },
-                ]}
-                onPress={() => setSelectedPurpose(p.id)}
-              >
-                <Text
-                  style={[
-                    styles.purposeBtnText,
-                    { color: selectedPurpose === p.id ? '#fff' : colors.foreground },
-                  ]}
-                >
-                  {t(p.labelKey, { defaultValue: p.fallback })}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-          {/* Pack Button */}
-          <TouchableOpacity
-            style={[styles.packBtn, { backgroundColor: colors.accent }]}
-            onPress={handleGeneratePackingList}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <>
-                <Lucide.Sparkles size={16} color="#fff" />
-                <Text style={styles.packBtnText}>
-                  {t('suitcase.generateList', { defaultValue: 'Generate Packing List' })}
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* ── Active Packing Checklist ───────────────────────────────── */}
-        {packingList.length > 0 ? (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.cardHeaderRow}>
-              <Lucide.CheckSquare size={20} color={colors.accent} />
-              <Text style={[styles.cardTitle, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
-                {t('suitcase.packingList', { defaultValue: 'Luggage Checklist' })} ({packedCount}/{totalCount})
+                {t('suitcase.subtitleText', {
+                  defaultValue: 'Traveling AI modular planner and safety advisor.',
+                })}
               </Text>
             </View>
+          </PageHeroBanner>
 
-            {/* Progress bar */}
-            <View style={[styles.progressBg, { backgroundColor: colors.muted }]}>
-              <View style={[styles.progressFill, { width: `${packedPct}%`, backgroundColor: colors.accent }]} />
-            </View>
+          <View style={styles.container}>
+            {/* Top Back + Action Header Row */}
+            <View style={[styles.topActionRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+              <TouchableOpacity
+                onPress={() => navigation.goBack()}
+                style={[styles.backBtn, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
+              >
+                {isRtl ? (
+                  <Lucide.ArrowRight size={17} color={colors.foreground} />
+                ) : (
+                  <Lucide.ArrowLeft size={17} color={colors.foreground} />
+                )}
+                <Text style={[styles.backText, { color: colors.foreground }]}>
+                  {t('common.back', { defaultValue: 'Back' })}
+                </Text>
+              </TouchableOpacity>
 
-            <View style={styles.checklist}>
-              {packingList.map((item, idx) => (
+              {activeTab === 'suitcase' && viewState !== 'gathering' && (
                 <TouchableOpacity
-                  key={idx}
-                  style={[
-                    styles.checkRow,
-                    {
-                      backgroundColor: item.packed ? colors.secondary : 'transparent',
-                      borderColor: colors.border,
-                    },
-                  ]}
-                  onPress={() => handleTogglePack(idx)}
-                  activeOpacity={0.8}
+                  onPress={handleUnpackOrReset}
+                  disabled={deletingAction}
+                  style={styles.destructiveBtn}
                 >
-                  <View
-                    style={[
-                      styles.checkBox,
-                      {
-                        backgroundColor: item.packed ? colors.accent : 'transparent',
-                        borderColor: item.packed ? colors.accent : colors.border,
-                      },
-                    ]}
-                  >
-                    {item.packed ? <Lucide.Check size={14} color="#fff" /> : null}
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.checkName,
-                      {
-                        color: item.packed ? colors.mutedFg : colors.foreground,
-                        textAlign: isRtl ? 'right' : 'left',
-                        textDecorationLine: item.packed ? 'line-through' : 'none',
-                      },
-                    ]}
-                  >
-                    {item.name}
-                  </Text>
-
-                  <Text style={[styles.checkCat, { color: colors.mutedFg }]}>
-                    {item.category}
+                  <Lucide.Trash2 size={14} color="#FFF" />
+                  <Text style={styles.destructiveBtnText}>
+                    {viewState === 'active'
+                      ? t('suitcase.unpackSuitcase', { defaultValue: 'Unpack Suitcase' })
+                      : t('suitcase.resetTrip', { defaultValue: 'Reset' })}
                   </Text>
                 </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        ) : null}
+              )}
 
-        {/* ── Suitcase AI Chat Assistant ─────────────────────────────── */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.cardHeaderRow}>
-            <Lucide.MessageSquare size={20} color={colors.accent} />
-            <Text style={[styles.cardTitle, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
-              {t('suitcase.assistantChat', { defaultValue: 'Suitcase Packing Assistant' })}
-            </Text>
-          </View>
-
-          <View style={styles.chatBox}>
-            {suitcaseState.messages.map((msg, i) => {
-              const isWelcome = i === 0 && msg.role === 'assistant';
-              return (
-                <View
-                  key={i}
-                  style={[
-                    styles.chatBubble,
-                    msg.role === 'user'
-                      ? [styles.userBubble, { backgroundColor: colors.primary }]
-                      : [styles.assistantBubble, { backgroundColor: colors.secondary }],
-                  ]}
-                >
-                  <Text
+              {activeTab === 'archive' && archives.length > 0 && (
+                <View style={[styles.archiveActionBtns, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setIsSelectionMode((prev) => !prev);
+                      setSelectedArchives([]);
+                    }}
                     style={[
-                      styles.chatText,
-                      {
-                        color: msg.role === 'user' ? colors.primaryFg : colors.foreground,
-                        textAlign: isRtl ? 'right' : 'left',
-                      },
+                      styles.outlineChipBtn,
+                      { borderColor: colors.border, backgroundColor: colors.card },
                     ]}
                   >
-                    {isWelcome ? t('suitcase.welcomeChat', { defaultValue: msg.text }) : msg.text}
+                    <Text style={[styles.outlineChipBtnText, { color: colors.foreground }]}>
+                      {isSelectionMode
+                        ? t('common.cancel', { defaultValue: 'Cancel' })
+                        : t('common.select', { defaultValue: 'Select' })}
+                    </Text>
+                  </TouchableOpacity>
+                  {isSelectionMode && selectedArchives.length > 0 && (
+                    <TouchableOpacity
+                      onPress={handleDeleteSelectedArchives}
+                      disabled={deletingAction}
+                      style={styles.destructiveBtn}
+                    >
+                      <Lucide.Trash2 size={14} color="#FFF" />
+                      <Text style={styles.destructiveBtnText}>
+                        {t('common.delete', { defaultValue: 'Delete' })} ({selectedArchives.length})
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+            </View>
+
+            {/* Top Segmented Tabs */}
+            <View
+              style={[
+                styles.tabsBar,
+                { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isRtl ? 'row-reverse' : 'row' },
+              ]}
+            >
+              <TouchableOpacity
+                onPress={() => {
+                  setActiveTab('suitcase');
+                  setIsSelectionMode(false);
+                  setSelectedArchives([]);
+                }}
+                style={[
+                  styles.tabPill,
+                  activeTab === 'suitcase' && { backgroundColor: colors.primary },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabPillText,
+                    { color: activeTab === 'suitcase' ? '#FFF' : colors.foreground },
+                  ]}
+                >
+                  {t('suitcase.tabTrip', { defaultValue: 'Active Trip' })}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setActiveTab('archive')}
+                style={[
+                  styles.tabPill,
+                  activeTab === 'archive' && { backgroundColor: colors.primary },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabPillText,
+                    { color: activeTab === 'archive' ? '#FFF' : colors.foreground },
+                  ]}
+                >
+                  {t('suitcase.tabArchive', { defaultValue: 'Traveling Archive' })}
+                  {archives.length > 0 ? ` (${archives.length})` : ''}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {loading && !suitcaseState.initialized ? (
+              <View style={styles.centerLoader}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text style={[styles.loaderText, { color: colors.mutedFg }]}>
+                  {t('suitcase.loadingSuitcase', { defaultValue: 'Loading your suitcase...' })}
+                </Text>
+              </View>
+            ) : activeTab === 'suitcase' ? (
+              <View style={{ gap: 16 }}>
+                {/* ─── STATE 1: GATHERING FORM ─── */}
+                {viewState === 'gathering' && (
+                  <View
+                    style={[
+                      styles.card,
+                      { backgroundColor: colors.card, borderColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.cardTitle, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+                      {t('suitcase.planNewTrip', { defaultValue: 'Plan a New Trip' })}
+                    </Text>
+                    <Text style={[styles.cardSub, { color: colors.mutedFg, textAlign: isRtl ? 'right' : 'left' }]}>
+                      {t('suitcase.planNewTripDesc', {
+                        defaultValue: 'Enter your trip details to build a custom packing list from your closet.',
+                      })}
+                    </Text>
+
+                    {/* Destinations */}
+                    <View style={styles.fieldGroup}>
+                      <Text style={[styles.fieldLabel, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+                        {t('suitcase.destinationsLabel', { defaultValue: 'Destinations *' })}
+                      </Text>
+                      <TextInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: colors.secondary,
+                            borderColor: colors.border,
+                            color: colors.foreground,
+                            textAlign: isRtl ? 'right' : 'left',
+                          },
+                        ]}
+                        placeholder={t('suitcase.destinationsPlaceholder', {
+                          defaultValue: 'e.g. Rome, Vatican City, Tehran',
+                        })}
+                        placeholderTextColor={colors.mutedFg}
+                        value={destinations}
+                        onChangeText={setDestinations}
+                      />
+                    </View>
+
+                    {/* Purpose */}
+                    <View style={styles.fieldGroup}>
+                      <Text style={[styles.fieldLabel, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+                        {t('suitcase.purposeLabel', { defaultValue: 'Purpose *' })}
+                      </Text>
+                      <View style={[styles.purposeWrap, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                        {PURPOSE_OPTIONS.map((pOpt) => {
+                          const active = purpose === pOpt;
+                          return (
+                            <TouchableOpacity
+                              key={pOpt}
+                              onPress={() => setPurpose(pOpt)}
+                              style={[
+                                styles.purposeChip,
+                                {
+                                  backgroundColor: active ? colors.primary : colors.secondary,
+                                  borderColor: active ? colors.primary : colors.border,
+                                  flexDirection: isRtl ? 'row-reverse' : 'row',
+                                },
+                              ]}
+                            >
+                              {renderPurposeIcon(pOpt, active ? '#FFF' : colors.primary)}
+                              <Text
+                                style={[
+                                  styles.purposeChipText,
+                                  { color: active ? '#FFF' : colors.foreground },
+                                ]}
+                              >
+                                {t(`suitcase.purpose_${pOpt}`, { defaultValue: pOpt })}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    {/* Departure & Return Dates + Quick Duration Helpers */}
+                    <View style={[styles.datesRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                      <View style={[styles.fieldGroup, { flex: 1 }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+                          {t('suitcase.departureTimeLabel', { defaultValue: 'Departure Date *' })}
+                        </Text>
+                        <TextInput
+                          style={[
+                            styles.input,
+                            {
+                              backgroundColor: colors.secondary,
+                              borderColor: colors.border,
+                              color: colors.foreground,
+                              textAlign: isRtl ? 'right' : 'left',
+                            },
+                          ]}
+                          placeholder="YYYY-MM-DD"
+                          placeholderTextColor={colors.mutedFg}
+                          value={departureTime}
+                          onChangeText={setDepartureTime}
+                          keyboardType="numbers-and-punctuation"
+                          maxLength={10}
+                        />
+                      </View>
+                      <View style={[styles.fieldGroup, { flex: 1 }]}>
+                        <Text style={[styles.fieldLabel, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+                          {t('suitcase.returnTimeLabel', { defaultValue: 'Return Date *' })}
+                        </Text>
+                        <TextInput
+                          style={[
+                            styles.input,
+                            {
+                              backgroundColor: colors.secondary,
+                              borderColor: colors.border,
+                              color: colors.foreground,
+                              textAlign: isRtl ? 'right' : 'left',
+                            },
+                          ]}
+                          placeholder="YYYY-MM-DD"
+                          placeholderTextColor={colors.mutedFg}
+                          value={returnTime}
+                          onChangeText={setReturnTime}
+                          keyboardType="numbers-and-punctuation"
+                          maxLength={10}
+                        />
+                      </View>
+                    </View>
+
+                    {/* Quick Duration Chips */}
+                    <View style={[styles.quickDurRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                      {QUICK_DURATIONS.map((d) => {
+                        const active = selectedDaysCount === d;
+                        return (
+                          <TouchableOpacity
+                            key={d}
+                            onPress={() => handleSelectQuickDuration(d)}
+                            style={[
+                              styles.quickDurChip,
+                              {
+                                backgroundColor: active ? `${colors.primary}20` : colors.secondary,
+                                borderColor: active ? colors.primary : colors.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.quickDurText,
+                                { color: active ? colors.primary : colors.mutedFg },
+                              ]}
+                            >
+                              {t('suitcase.durationDays', { count: d, defaultValue: `${d}d` })}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {/* Preferred Style */}
+                    <View style={styles.fieldGroup}>
+                      <Text style={[styles.fieldLabel, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+                        {t('suitcase.preferredStyleLabel', { defaultValue: 'Preferred Style' })}
+                      </Text>
+                      <TextInput
+                        style={[
+                          styles.input,
+                          {
+                            backgroundColor: colors.secondary,
+                            borderColor: colors.border,
+                            color: colors.foreground,
+                            textAlign: isRtl ? 'right' : 'left',
+                          },
+                        ]}
+                        placeholder={t('suitcase.stylePlaceholder', {
+                          defaultValue: 'e.g. casual modesty, smart-casual, chic',
+                        })}
+                        placeholderTextColor={colors.mutedFg}
+                        value={preferredStyle}
+                        onChangeText={setPreferredStyle}
+                      />
+                    </View>
+
+                    {/* Trip Notes & Activity Guidelines */}
+                    <View style={styles.fieldGroup}>
+                      <Text style={[styles.fieldLabel, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
+                        {t('suitcase.tripNotesLabel', {
+                          defaultValue: 'Trip Notes & Activity Guidelines',
+                        })}
+                      </Text>
+                      <TextInput
+                        style={[
+                          styles.textArea,
+                          {
+                            backgroundColor: colors.secondary,
+                            borderColor: colors.border,
+                            color: colors.foreground,
+                            textAlign: isRtl ? 'right' : 'left',
+                          },
+                        ]}
+                        placeholder={t('suitcase.notesPlaceholder', {
+                          defaultValue:
+                            'e.g. attending gala on day 2, beach activities, mosque visit planned',
+                        })}
+                        placeholderTextColor={colors.mutedFg}
+                        value={notes}
+                        onChangeText={setNotes}
+                        multiline
+                        numberOfLines={3}
+                      />
+                    </View>
+
+                    {/* Pack Suitcase CTA */}
+                    <TouchableOpacity
+                      onPress={() => handlePack()}
+                      disabled={packingLoading}
+                      activeOpacity={0.85}
+                      style={[
+                        styles.primaryCta,
+                        { backgroundColor: colors.primary, opacity: packingLoading ? 0.7 : 1 },
+                      ]}
+                    >
+                      {packingLoading ? (
+                        <View style={styles.ctaInner}>
+                          <ActivityIndicator size="small" color="#FFF" />
+                          <Text style={styles.primaryCtaText}>
+                            {t('suitcase.packButtonLoading', {
+                              defaultValue: 'Generative packing model curating wardrobe...',
+                            })}
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={styles.ctaInner}>
+                          <Lucide.Sparkles size={18} color="#FFF" />
+                          <Text style={styles.primaryCtaText}>
+                            {t('suitcase.packButton', { defaultValue: 'Pack Suitcase' })}
+                          </Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* ─── STATE 2: REVIEWING PACKING PROPOSAL ─── */}
+                {viewState === 'reviewing' && packingData && (
+                  <View style={{ gap: 14 }}>
+                    <ModestySafetyBanner
+                      culturalGuidelines={packingData.cultural_guidelines}
+                      dangerZonesInfo={packingData.danger_zones_info}
+                      missingNotes={packingData.missing_notes}
+                    />
+
+                    <OutfitsAccordionSection
+                      outfits={packingData.outfits || []}
+                      closetItems={closetItems}
+                      isReviewing
+                      onSelectOutfit={setFullscreenOutfit}
+                    />
+
+                    <ChecklistAccordionSection
+                      packingList={packingData.packing_list || []}
+                      closetItems={closetItems}
+                      isReviewing
+                      alreadyPackedIds={alreadyPackedIds}
+                      deletedCategories={deletedCategories}
+                      onToggleItem={handleToggleChecklistItem}
+                      onDeleteItem={handleDeleteChecklistItem}
+                      onOpenAddFromCloset={(cat) => {
+                        setDialogFilterCategory(cat);
+                        setClosetDialogOpen(true);
+                      }}
+                      onQuickAddClosetItem={handleAddFromCloset}
+                      onNavigateToItem={navigateToItemDetail}
+                    />
+
+                    <LocalAdvisorAccordionSection stores={packingData.local_fashion_stores} />
+
+                    <MissingItemsAccordionSection data={packingData} />
+
+                    {/* Approve + Refine Action Buttons */}
+                    <View style={[styles.reviewActionsRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                      <TouchableOpacity
+                        onPress={handleApprove}
+                        disabled={refining || packingLoading}
+                        style={[styles.primaryCta, { backgroundColor: colors.primary, flex: 1 }]}
+                      >
+                        <Text style={styles.primaryCtaText}>
+                          {t('suitcase.approveButton', { defaultValue: 'Approve' })}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={handleRefineClick}
+                        disabled={refining || packingLoading}
+                        style={[
+                          styles.secondaryCta,
+                          { borderColor: colors.border, backgroundColor: colors.card, flex: 1 },
+                        ]}
+                      >
+                        <Lucide.Sparkles size={16} color={colors.primary} />
+                        <Text style={[styles.secondaryCtaText, { color: colors.foreground }]}>
+                          {refining
+                            ? t('suitcase.refining', { defaultValue: 'Refining...' })
+                            : t('suitcase.refineButton', { defaultValue: 'Refine' })}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                {/* ─── STATE 3: ACTIVE TRIP WORKSPACE ─── */}
+                {viewState === 'active' && activeSuitcase && (
+                  <View style={{ gap: 14 }}>
+                    {/* KPI Summary Cards */}
+                    <View style={{ gap: 10 }}>
+                      <View
+                        style={[
+                          styles.kpiCard,
+                          { backgroundColor: colors.card, borderColor: colors.border, flexDirection: isRtl ? 'row-reverse' : 'row' },
+                        ]}
+                      >
+                        <View style={[styles.kpiIcon, { backgroundColor: `${colors.accent}18` }]}>
+                          <Lucide.MapPin size={20} color={colors.accent} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.kpiLabel, { color: colors.mutedFg }]}>
+                            {t('suitcase.destinationsCard', { defaultValue: 'Destinations' })}
+                          </Text>
+                          <Text style={[styles.kpiVal, { color: colors.foreground }]} numberOfLines={1}>
+                            {activeSuitcase.destinations}
+                          </Text>
+                        </View>
+                        <TouchableOpacity
+                          onPress={() => setShowSimModal(true)}
+                          style={[styles.gpsTriggerChip, { borderColor: colors.primary }]}
+                        >
+                          <Lucide.Navigation size={13} color={colors.primary} />
+                          <Text style={[styles.gpsTriggerText, { color: colors.primary }]}>
+                            {t('suitcase.gpsSimulatorTrigger', { defaultValue: 'Simulate GPS Location' })}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={[styles.kpiSplitRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                        <View
+                          style={[
+                            styles.kpiCard,
+                            { backgroundColor: colors.card, borderColor: colors.border, flex: 1, flexDirection: isRtl ? 'row-reverse' : 'row' },
+                          ]}
+                        >
+                          <View style={[styles.kpiIcon, { backgroundColor: 'rgba(245, 158, 11, 0.14)' }]}>
+                            <Lucide.Calendar size={18} color="#F59E0B" />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.kpiLabel, { color: colors.mutedFg }]}>
+                              {t('suitcase.statusCard', { defaultValue: 'Status' })}
+                            </Text>
+                            <Text style={[styles.kpiValSmall, { color: colors.foreground }]} numberOfLines={2}>
+                              {countdownText}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View
+                          style={[
+                            styles.kpiCard,
+                            { backgroundColor: colors.card, borderColor: colors.border, flex: 1, flexDirection: isRtl ? 'row-reverse' : 'row' },
+                          ]}
+                        >
+                          <View style={[styles.kpiIcon, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+                            <Lucide.Briefcase size={18} color="#10B981" />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.kpiLabel, { color: colors.mutedFg }]}>
+                              {t('suitcase.stylePurposeCard', { defaultValue: 'Style & Purpose' })}
+                            </Text>
+                            <Text style={[styles.kpiValSmall, { color: colors.foreground }]} numberOfLines={2}>
+                              {t(`suitcase.purpose_${activeSuitcase.purpose}`, {
+                                defaultValue: activeSuitcase.purpose || '',
+                              })}
+                              {activeSuitcase.preferred_style ? ` · ${activeSuitcase.preferred_style}` : ''}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+
+                    <ModestySafetyBanner
+                      culturalGuidelines={activeSuitcase.cultural_guidelines}
+                      dangerZonesInfo={activeSuitcase.danger_zones_info}
+                      missingNotes={activeSuitcase.missing_notes}
+                    />
+
+                    <OutfitsAccordionSection
+                      outfits={activeSuitcase.outfits || []}
+                      closetItems={closetItems}
+                      isReviewing={false}
+                      onSelectOutfit={setFullscreenOutfit}
+                    />
+
+                    <ChecklistAccordionSection
+                      packingList={activeSuitcase.packing_list || []}
+                      closetItems={closetItems}
+                      isReviewing={false}
+                      alreadyPackedIds={alreadyPackedIds}
+                      deletedCategories={deletedCategories}
+                      onToggleItem={handleToggleChecklistItem}
+                      onDeleteItem={handleDeleteChecklistItem}
+                      onOpenAddFromCloset={(cat) => {
+                        setDialogFilterCategory(cat);
+                        setClosetDialogOpen(true);
+                      }}
+                      onQuickAddClosetItem={handleAddFromCloset}
+                      onAddPurchase={navigateToAddPurchase}
+                      onNavigateToItem={navigateToItemDetail}
+                    />
+
+                    <LocalAdvisorAccordionSection stores={activeSuitcase.local_fashion_stores} />
+
+                    <MissingItemsAccordionSection data={activeSuitcase} />
+                  </View>
+                )}
+
+                {/* ─── SUITCASE ASSISTANT CHAT (Always visible on Active Trip tab) ─── */}
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={[styles.chatHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                    <Lucide.Sparkles size={18} color={colors.primary} />
+                    <Text style={[styles.cardTitle, { color: colors.foreground }]}>
+                      {t('suitcase.chatHeader', { defaultValue: 'Suitcase Assistant Chat' })}
+                    </Text>
+                  </View>
+                  <Text style={[styles.cardSub, { color: colors.mutedFg, textAlign: isRtl ? 'right' : 'left' }]}>
+                    {t('suitcase.chatDesc', {
+                      defaultValue: "Tell me updates about your trip and I'll adjust the fields.",
+                    })}
+                  </Text>
+
+                  <View style={styles.chatMessagesWrap}>
+                    {messages.map((msg, idx) => {
+                      const isUser = msg.role === 'user';
+                      return (
+                        <View
+                          key={idx}
+                          style={[
+                            styles.chatBubble,
+                            isUser
+                              ? [styles.chatBubbleUser, { backgroundColor: colors.primary }]
+                              : [styles.chatBubbleBot, { backgroundColor: colors.secondary, borderColor: colors.border }],
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.chatBubbleText,
+                              {
+                                color: isUser ? '#FFF' : colors.foreground,
+                                textAlign: isRtl ? 'right' : 'left',
+                              },
+                            ]}
+                          >
+                            {msg.text || msg.content}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                    {(chatLoading || refining) && (
+                      <View
+                        style={[
+                          styles.chatBubble,
+                          styles.chatBubbleBot,
+                          { backgroundColor: colors.secondary, borderColor: colors.border },
+                        ]}
+                      >
+                        <View style={styles.ctaInner}>
+                          <ActivityIndicator size="small" color={colors.primary} />
+                          <Text style={[styles.chatBubbleText, { color: colors.mutedFg }]}>
+                            {refining
+                              ? t('suitcase.refining', { defaultValue: 'Refining...' })
+                              : t('suitcase.chatLoading', {
+                                  defaultValue: 'Parsing travel requirements...',
+                                })}
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={[styles.chatComposerRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                    <TextInput
+                      ref={chatInputRef}
+                      style={[
+                        styles.chatInput,
+                        {
+                          backgroundColor: colors.secondary,
+                          borderColor: colors.border,
+                          color: colors.foreground,
+                          textAlign: isRtl ? 'right' : 'left',
+                        },
+                      ]}
+                      placeholder={t('suitcase.chatInputPlaceholder', {
+                        defaultValue: 'e.g. Change dates to June 20-25',
+                      })}
+                      placeholderTextColor={colors.mutedFg}
+                      value={chatInput}
+                      onChangeText={setChatInput}
+                      onSubmitEditing={handleSendChat}
+                      returnKeyType="send"
+                    />
+                    <TouchableOpacity
+                      onPress={handleSendChat}
+                      disabled={chatLoading || !chatInput.trim()}
+                      style={[
+                        styles.chatSendBtn,
+                        {
+                          backgroundColor: colors.primary,
+                          opacity: chatLoading || !chatInput.trim() ? 0.5 : 1,
+                        },
+                      ]}
+                    >
+                      <Lucide.Send size={17} color="#FFF" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              /* ─── TRAVELING ARCHIVE TAB ─── */
+              <View
+                style={[
+                  styles.card,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <View style={[styles.chatHeaderRow, { flexDirection: isRtl ? 'row-reverse' : 'row', marginBottom: 8 }]}>
+                  <Lucide.Archive size={18} color={colors.primary} />
+                  <Text style={[styles.cardTitle, { color: colors.foreground }]}>
+                    {t('suitcase.tripPackingArchives', { defaultValue: 'Trip Packing Archives' })}
                   </Text>
                 </View>
-              );
-            })}
-          </View>
 
-          <View style={styles.chatInputRow}>
-            <TextInput
-              style={[
-                styles.chatInput,
-                {
-                  backgroundColor: colors.secondary,
-                  color: colors.foreground,
-                  textAlign: isRtl ? 'right' : 'left',
-                },
-              ]}
-              value={chatInput}
-              onChangeText={setChatInput}
-              placeholder={t('suitcase.askPlaceholder', { defaultValue: 'Ask packing advice…' })}
-              placeholderTextColor={colors.mutedFg}
-              onSubmitEditing={handleSendChat}
-            />
-            <TouchableOpacity
-              onPress={handleSendChat}
-              disabled={chatting || !chatInput.trim()}
-              style={[styles.sendBtn, { backgroundColor: colors.accent }]}
-            >
-              {chatting ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <Lucide.Send
-                  size={16}
-                  color="#fff"
-                  style={isRtl ? { transform: [{ scaleX: -1 }] } : undefined}
-                />
-              )}
-            </TouchableOpacity>
+                {archiveLoading && archives.length === 0 ? (
+                  <ActivityIndicator size="large" color={colors.primary} style={{ marginVertical: 24 }} />
+                ) : archives.length === 0 ? (
+                  <Text style={[styles.cardSub, { color: colors.mutedFg, textAlign: 'center', marginVertical: 24 }]}>
+                    {t('suitcase.noArchives', {
+                      defaultValue: 'No archived travel packing lists found. Start a trip to archive it!',
+                    })}
+                  </Text>
+                ) : (
+                  <View style={{ gap: 10 }}>
+                    {archives.map((arch) => {
+                      const selected = selectedArchives.includes(arch.id);
+                      const dep = normalizeDateString(arch.departure_time);
+                      const ret = normalizeDateString(arch.return_time);
+                      return (
+                        <TouchableOpacity
+                          key={arch.id}
+                          onPress={() => {
+                            if (isSelectionMode) {
+                              handleToggleSelectArchive(arch.id);
+                            } else {
+                              setSelectedArchive(arch);
+                            }
+                          }}
+                          activeOpacity={0.78}
+                          style={[
+                            styles.archiveCard,
+                            {
+                              backgroundColor: colors.cardOffWhite,
+                              borderColor: selected ? colors.primary : colors.border,
+                              borderWidth: selected ? 2 : 1,
+                              flexDirection: isRtl ? 'row-reverse' : 'row',
+                            },
+                          ]}
+                        >
+                          {isSelectionMode && (
+                            <View style={{ marginTop: 2 }}>
+                              {selected ? (
+                                <Lucide.CheckSquare size={20} color={colors.primary} />
+                              ) : (
+                                <Lucide.Square size={20} color={colors.mutedFg} />
+                              )}
+                            </View>
+                          )}
+                          <View style={{ flex: 1, gap: 4 }}>
+                            <View style={[styles.topActionRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+                              <Text style={[styles.archiveTitle, { color: colors.foreground, flex: 1 }]}>
+                                {arch.destination || arch.destinations}
+                              </Text>
+                              <Text style={[styles.archiveBadge, { color: colors.primary }]}>
+                                {t(`suitcase.purpose_${arch.purpose}`, {
+                                  defaultValue: arch.purpose || '',
+                                })}
+                              </Text>
+                            </View>
+                            <Text style={[styles.archiveMeta, { color: colors.mutedFg }]}>
+                              {t('suitcase.tripDates', {
+                                dep,
+                                ret,
+                                defaultValue: 'Trip dates: {{dep}} to {{ret}}',
+                              })}
+                            </Text>
+                            <Text style={[styles.archiveNotes, { color: colors.mutedFg }]} numberOfLines={1}>
+                              {arch.notes ||
+                                t('suitcase.archiveNoNotes', { defaultValue: 'No notes.' })}
+                            </Text>
+                          </View>
+                          {!isSelectionMode && (
+                            <Lucide.ChevronRight size={18} color={colors.mutedFg} />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            )}
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
-      {/* ── Fast Scroll To Top Floater ─────────────────────────────── */}
       <ScrollToTopFloater
         visible={showScrollTop}
         onPress={() => restorationScrollToTop()}
+      />
+
+      {/* Modals */}
+      <AddFromClosetModal
+        visible={closetDialogOpen}
+        onClose={() => setClosetDialogOpen(false)}
+        closetItems={closetItems}
+        alreadyPackedIds={alreadyPackedIds}
+        initialCategory={dialogFilterCategory}
+        onSelectClosetItem={handleAddFromCloset}
+      />
+
+      <FullScreenOutfitModal
+        outfit={fullscreenOutfit}
+        onClose={() => setFullscreenOutfit(null)}
+        closetItems={closetItems}
+        onNavigateToItem={navigateToItemDetail}
+      />
+
+      <SimulateLocationModal
+        visible={showSimModal}
+        onClose={() => setShowSimModal(false)}
+        simLocation={simLocation}
+        setSimLocation={setSimLocation}
+        simulating={simulating}
+        onSimulate={handleSimulateLocation}
+      />
+
+      <ArchiveDetailModal
+        archive={selectedArchive}
+        onClose={() => setSelectedArchive(null)}
+        closetItems={closetItems}
       />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
+  safe: { flex: 1 },
+  scrollContent: { paddingBottom: 40 },
   bannerHeader: {
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[1],
-    paddingBottom: spacing[3],
-  },
-  bannerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  bannerBackBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.full,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
+    justifyContent: 'flex-end',
+    flex: 1,
+    gap: 6,
   },
   bannerTitle: {
-    fontFamily: fonts.displayBold,
-    fontSize: 20,
-    fontWeight: '700',
     color: '#FFFFFF',
+    fontSize: 22,
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
   },
   bannerSubtitle: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 13,
     fontFamily: fonts.body,
-    fontSize: 12,
     lineHeight: 18,
-    color: 'rgba(255, 255, 255, 0.7)',
-    marginTop: 4,
   },
-  scroll: {
-    padding: spacing[4],
-    paddingBottom: spacing[12],
-    gap: spacing[4],
+  container: {
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    gap: 14,
+  },
+  topActionRow: {
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  backBtn: {
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+  },
+  backText: {
+    fontSize: 14,
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
+  },
+  destructiveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  destructiveBtnText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '700',
+  },
+  archiveActionBtns: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  outlineChipBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  outlineChipBtnText: {
+    fontSize: 12,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '600',
+  },
+  tabsBar: {
+    borderRadius: 999,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
+  },
+  tabPill: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabPillText: {
+    fontSize: 13,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '700',
+  },
+  centerLoader: {
+    paddingVertical: 48,
+    alignItems: 'center',
+    gap: 12,
+  },
+  loaderText: {
+    fontSize: 13,
+    fontFamily: fonts.body,
   },
   card: {
-    borderRadius: radii.xl,
+    borderRadius: 18,
     borderWidth: 1,
-    padding: spacing[4],
-    gap: spacing[3],
-    ...shadows.sm,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
+    padding: 16,
+    gap: 12,
   },
   cardTitle: {
-    fontFamily: fonts.displayBold,
-    fontSize: fontSizes.base,
-  },
-  inputLabel: {
+    fontSize: 16,
     fontFamily: fonts.bodyBold,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    fontWeight: '700',
   },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    height: 42,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    paddingHorizontal: spacing[3],
-  },
-  textInput: {
-    flex: 1,
+  cardSub: {
+    fontSize: 12,
     fontFamily: fonts.body,
-    fontSize: fontSizes.sm,
   },
-  durationRow: {
+  fieldGroup: {
+    gap: 6,
+  },
+  fieldLabel: {
+    fontSize: 12,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '700',
+  },
+  input: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    height: 44,
+    fontSize: 14,
+    fontFamily: fonts.body,
+  },
+  textArea: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 76,
+    textAlignVertical: 'top',
+    fontSize: 14,
+    fontFamily: fonts.body,
+  },
+  purposeWrap: {
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  purposeChip: {
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  purposeChipText: {
+    fontSize: 12,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '600',
+  },
+  datesRow: {
+    gap: 10,
+  },
+  quickDurRow: {
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  quickDurChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  quickDurText: {
+    fontSize: 11,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '700',
+  },
+  primaryCta: {
+    borderRadius: 999,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  primaryCtaText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
+  },
+  ctaInner: {
     flexDirection: 'row',
-    gap: spacing[2],
+    alignItems: 'center',
+    gap: 8,
   },
-  durationBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: radii.full,
+  secondaryCta: {
+    borderRadius: 999,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  durationText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.xs,
-  },
-  purposeScroll: {
-    height: 48,
-    alignItems: 'center',
-    gap: spacing[2],
-  },
-  purposeBtn: {
-    height: 36,
-    paddingHorizontal: spacing[3.5],
-    borderRadius: radii.full,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  purposeBtnText: {
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.xs,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
-  packBtn: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 46,
-    borderRadius: radii.full,
-    marginTop: spacing[2],
+    marginTop: 4,
   },
-  packBtnText: {
-    color: '#fff',
+  secondaryCtaText: {
+    fontSize: 14,
     fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.sm,
+    fontWeight: '700',
   },
-  progressBg: {
-    height: 6,
-    borderRadius: radii.full,
-    overflow: 'hidden',
+  reviewActionsRow: {
+    gap: 10,
   },
-  progressFill: {
-    height: '100%',
-    borderRadius: radii.full,
-  },
-  checklist: {
-    gap: spacing[2],
-  },
-  checkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing[2.5],
-    borderRadius: radii.lg,
+  kpiCard: {
+    borderRadius: 14,
     borderWidth: 1,
-    gap: spacing[3],
+    padding: 12,
+    alignItems: 'center',
+    gap: 10,
   },
-  checkBox: {
-    width: 20,
-    height: 20,
-    borderRadius: radii.sm,
-    borderWidth: 1.5,
+  kpiSplitRow: {
+    gap: 10,
+  },
+  kpiIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkName: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: fontSizes.xs,
-    flex: 1,
-  },
-  checkCat: {
-    fontFamily: fonts.body,
+  kpiLabel: {
     fontSize: 10,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '700',
+    textTransform: 'uppercase',
   },
-  chatBox: {
-    gap: spacing[2],
-    maxHeight: 240,
+  kpiVal: {
+    fontSize: 15,
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
+  },
+  kpiValSmall: {
+    fontSize: 12,
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
+  },
+  gpsTriggerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  gpsTriggerText: {
+    fontSize: 11,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '700',
+  },
+  chatHeaderRow: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  chatMessagesWrap: {
+    gap: 8,
+    marginVertical: 4,
   },
   chatBubble: {
-    padding: spacing[3],
-    borderRadius: radii.lg,
-    maxWidth: '85%',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+    maxWidth: '88%',
   },
-  userBubble: {
+  chatBubbleUser: {
     alignSelf: 'flex-end',
+    borderBottomRightRadius: 4,
   },
-  assistantBubble: {
+  chatBubbleBot: {
     alignSelf: 'flex-start',
+    borderBottomLeftRadius: 4,
+    borderWidth: 1,
   },
-  chatText: {
+  chatBubbleText: {
+    fontSize: 13,
     fontFamily: fonts.body,
-    fontSize: fontSizes.xs,
-    lineHeight: fontSizes.xs * 1.4,
+    lineHeight: 19,
   },
-  chatInputRow: {
-    flexDirection: 'row',
-    gap: spacing[2],
-    marginTop: spacing[2],
+  chatComposerRow: {
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
   },
   chatInput: {
     flex: 1,
-    height: 40,
-    borderRadius: radii.lg,
-    paddingHorizontal: spacing[3],
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    fontSize: 13,
     fontFamily: fonts.body,
-    fontSize: fontSizes.xs,
   },
-  sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.lg,
+  chatSendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  archiveCard: {
+    borderRadius: 14,
+    padding: 12,
+    alignItems: 'center',
+    gap: 10,
+  },
+  archiveTitle: {
+    fontSize: 14,
+    fontFamily: fonts.bodyBold,
+    fontWeight: '700',
+  },
+  archiveBadge: {
+    fontSize: 11,
+    fontFamily: fonts.bodyMedium,
+    fontWeight: '700',
+    textTransform: 'capitalize',
+  },
+  archiveMeta: {
+    fontSize: 12,
+    fontFamily: fonts.body,
+  },
+  archiveNotes: {
+    fontSize: 11,
+    fontFamily: fonts.body,
   },
 });

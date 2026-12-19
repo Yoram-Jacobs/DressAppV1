@@ -66,6 +66,7 @@ export interface ClosetItem {
   group_id?: string | null;
   group_role?: 'host' | 'member' | null;
   group_members?: ClosetItem[];
+  in_suitcase?: boolean;
   created_at?: string;
   updated_at?: string;
 }
