@@ -1,72 +1,10 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ChevronDown, ChevronUp, ArrowRightLeft, Sparkles, CheckCircle2, PlusCircle } from 'lucide-react';
+import { presentOutfitAestheticNotice } from '@dressapp/api-client';
 import { cn } from '@/lib/utils';
 import { resolveMediaUrl } from '@/lib/itemImage';
 import { labelForRole } from '@/lib/taxonomy';
-
-const ISSUE_TITLE_KEYS = {
-  tight_over_loose_layering: 'aesthetics.issues.tightOverLooseTitle',
-  fabric_weight_clash: 'aesthetics.issues.fabricWeightTitle',
-  hemline_discipline_clash: 'aesthetics.issues.hemlineDisciplineTitle',
-  color_clash: 'aesthetics.issues.colorClashTitle',
-  color_undertone_clash: 'aesthetics.issues.colorUndertoneTitle',
-  suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashTitle',
-  near_miss_separates: 'aesthetics.issues.nearMissSeparatesTitle',
-  pattern_clash: 'aesthetics.issues.patternClashTitle',
-  double_volume_clash: 'aesthetics.issues.doubleVolumeTitle',
-  body_cut_mismatch: 'aesthetics.issues.bodyCutTitle',
-  footwear_formality_clash: 'aesthetics.issues.footwearClashTitle',
-  accessory_formality_clash: 'aesthetics.issues.accessoryClashTitle',
-  missing_base_layer: 'aesthetics.issues.missingBaseLayerTitle',
-  wool_without_base_layer: 'aesthetics.issues.woolWithoutBaseLayerTitle',
-  weather_thermal_mismatch: 'aesthetics.issues.weatherMismatchTitle',
-  location_safety_violation: 'aesthetics.issues.locationSafetyTitle',
-  event_dresscode_mismatch: 'aesthetics.issues.eventDresscodeTitle',
-  modesty_violation: 'aesthetics.issues.modestyTitle',
-};
-
-const ISSUE_MESSAGE_KEYS = {
-  tight_over_loose_layering: 'aesthetics.tightOverLooseSummary',
-  fabric_weight_clash: 'aesthetics.issues.fabricWeightMessage',
-  hemline_discipline_clash: 'aesthetics.issues.hemlineDisciplineMessage',
-  color_clash: 'aesthetics.issues.colorClashMessage',
-  color_undertone_clash: 'aesthetics.issues.colorUndertoneMessage',
-  suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashMessage',
-  near_miss_separates: 'aesthetics.issues.nearMissSeparatesMessage',
-  pattern_clash: 'aesthetics.issues.patternClashMessage',
-  double_volume_clash: 'aesthetics.issues.doubleVolumeMessage',
-  body_cut_mismatch: 'aesthetics.issues.bodyCutMessage',
-  footwear_formality_clash: 'aesthetics.issues.footwearClashMessage',
-  accessory_formality_clash: 'aesthetics.issues.accessoryClashMessage',
-  missing_base_layer: 'aesthetics.issues.missingBaseLayerMessage',
-  wool_without_base_layer: 'aesthetics.issues.woolWithoutBaseLayerMessage',
-  weather_thermal_mismatch: 'aesthetics.issues.weatherMismatchMessage',
-  location_safety_violation: 'aesthetics.issues.locationSafetyMessage',
-  event_dresscode_mismatch: 'aesthetics.issues.eventDresscodeMessage',
-  modesty_violation: 'aesthetics.issues.modestyMessage',
-};
-
-const ISSUE_ACTION_KEYS = {
-  tight_over_loose_layering: 'aesthetics.issues.tightOverLooseAction',
-  fabric_weight_clash: 'aesthetics.issues.fabricWeightAction',
-  hemline_discipline_clash: 'aesthetics.issues.hemlineDisciplineAction',
-  color_clash: 'aesthetics.issues.colorClashAction',
-  color_undertone_clash: 'aesthetics.issues.colorUndertoneAction',
-  suit_shoe_color_clash: 'aesthetics.issues.suitShoeClashAction',
-  near_miss_separates: 'aesthetics.issues.nearMissSeparatesAction',
-  pattern_clash: 'aesthetics.issues.patternClashAction',
-  double_volume_clash: 'aesthetics.issues.doubleVolumeAction',
-  body_cut_mismatch: 'aesthetics.issues.bodyCutAction',
-  footwear_formality_clash: 'aesthetics.issues.footwearClashAction',
-  accessory_formality_clash: 'aesthetics.issues.accessoryClashAction',
-  missing_base_layer: 'aesthetics.issues.missingBaseLayerAction',
-  wool_without_base_layer: 'aesthetics.issues.woolWithoutBaseLayerAction',
-  weather_thermal_mismatch: 'aesthetics.issues.weatherMismatchAction',
-  location_safety_violation: 'aesthetics.issues.locationSafetyAction',
-  event_dresscode_mismatch: 'aesthetics.issues.eventDresscodeAction',
-  modesty_violation: 'aesthetics.issues.modestyAction',
-};
 
 /**
  * Displays deterministic outfit aesthetic, layering-fit, and contextual warnings
@@ -84,183 +22,26 @@ export default function OutfitAestheticNotice({
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(defaultExpanded);
 
-  if (!evaluation) return null;
-  const rawIssues = Array.isArray(evaluation.issues) ? evaluation.issues : [];
-  const gapNote = evaluation.wardrobe_gap_note || null;
+  const vm = presentOutfitAestheticNotice(evaluation, {
+    t,
+    labelForRole,
+    outfitItems,
+    closetItems,
+  });
+  if (!vm) return null;
 
-  const translateIssueTitle = (iss) => {
-    if (!iss) return '';
-    const titleKey = ISSUE_TITLE_KEYS[iss.code];
-    return titleKey ? t(titleKey, { defaultValue: iss.title }) : iss.title;
-  };
-
-  const translateIssueMessage = (iss) => {
-    if (!iss) return '';
-    if (iss.code === 'tight_over_loose_layering') {
-      return t('aesthetics.tightOverLooseSummary', {
-        defaultValue:
-          'This outfit does not look balanced: wearing a tight outer layer over a loose inner garment causes bunching. Replace the loose garment with a tighter one that will not interfere with the garment above it.',
-      });
-    }
-    const msgKey = ISSUE_MESSAGE_KEYS[iss.code];
-    return msgKey ? t(msgKey, { defaultValue: iss.message }) : iss.message;
-  };
-
-  const translateIssueAction = (iss) => {
-    if (!iss) return '';
-    const actionKey = ISSUE_ACTION_KEYS[iss.code];
-    return actionKey ? t(actionKey, { defaultValue: iss.action }) : iss.action;
-  };
-
-  const mergeReplacements = (lists) => {
-    const out = [];
-    const seen = new Set();
-    for (const list of lists) {
-      if (!Array.isArray(list)) continue;
-      for (const rep of list) {
-        if (!rep) continue;
-        const rid = String(rep.id || rep.closet_item_id || rep.name || '');
-        if (!rid || seen.has(rid)) continue;
-        seen.add(rid);
-        out.push(rep);
-      }
-    }
-    return out;
-  };
-
-  const dedupedMap = new Map();
-  for (const iss of rawIssues) {
-    if (!iss) continue;
-    const translatedTitle = translateIssueTitle(iss);
-    const translatedMessage = translateIssueMessage(iss);
-    const translatedAction = translateIssueAction(iss);
-    const dedupeKey = `${iss.code || ''}::${translatedTitle}::${translatedMessage}::${translatedAction}`;
-    if (!dedupedMap.has(dedupeKey)) {
-      dedupedMap.set(dedupeKey, {
-        ...iss,
-        affected_roles: Array.isArray(iss.affected_roles)
-          ? Array.from(new Set(iss.affected_roles))
-          : [],
-        affected_item_ids: Array.isArray(iss.affected_item_ids)
-          ? Array.from(new Set(iss.affected_item_ids.map(String)))
-          : [],
-        suggested_replacements: mergeReplacements([iss.suggested_replacements]),
-      });
-    } else {
-      const existing = dedupedMap.get(dedupeKey);
-      if (Array.isArray(iss.affected_roles) && iss.affected_roles.length > 0) {
-        existing.affected_roles = Array.from(
-          new Set([...(existing.affected_roles || []), ...iss.affected_roles])
-        );
-      }
-      if (Array.isArray(iss.affected_item_ids) && iss.affected_item_ids.length > 0) {
-        existing.affected_item_ids = Array.from(
-          new Set([...(existing.affected_item_ids || []), ...iss.affected_item_ids.map(String)])
-        );
-      }
-      if (Array.isArray(iss.suggested_replacements) && iss.suggested_replacements.length > 0) {
-        existing.suggested_replacements = mergeReplacements([
-          existing.suggested_replacements,
-          iss.suggested_replacements,
-        ]);
-      }
-      if (iss.severity === 'critical') {
-        existing.severity = 'critical';
-      }
-      if (!existing.suggested_replacement_criteria && iss.suggested_replacement_criteria) {
-        existing.suggested_replacement_criteria = iss.suggested_replacement_criteria;
-      }
-    }
-  }
-  const issues = Array.from(dedupedMap.values());
-
-  if (issues.length === 0 && !gapNote) return null;
-
-  const hasLayeringConflict = issues.some((i) => i.code === 'tight_over_loose_layering');
-  const hasCritical = issues.some((i) => i.severity === 'critical');
-  const replacementsMap = evaluation.suggested_replacements || {};
-
-  const getIssueReplacements = (iss) => {
-    if (!iss) return [];
-    const perIssue = Array.isArray(iss.suggested_replacements) ? iss.suggested_replacements : [];
-    const mapList = Array.isArray(replacementsMap[iss.code]) ? replacementsMap[iss.code] : [];
-    const isBaseLayerIssue = iss.code === 'missing_base_layer' || iss.code === 'wool_without_base_layer';
-    const filteredMap =
-      !isBaseLayerIssue && Array.isArray(iss.affected_roles) && iss.affected_roles.length > 0
-        ? mapList.filter((rep) => !rep?.role || iss.affected_roles.includes(rep.role))
-        : mapList;
-    return mergeReplacements([perIssue, filteredMap.length > 0 ? filteredMap : mapList]);
-  };
-  const firstIssueReps = issues[0] ? getIssueReplacements(issues[0]) : [];
-
-  const itemLookup = (() => {
-    const byId = new Map();
-    const register = (item) => {
-      if (!item || typeof item !== 'object') return;
-      const ids = [item.id, item._id, item.closet_item_id]
-        .filter((v) => v != null && String(v).trim() !== '')
-        .map(String);
-      ids.forEach((id) => {
-        if (!byId.has(id)) byId.set(id, item);
-      });
-    };
-    if (Array.isArray(outfitItems)) {
-      outfitItems.forEach(register);
-    } else if (outfitItems && typeof outfitItems === 'object') {
-      Object.values(outfitItems).forEach(register);
-    }
-    if (Array.isArray(closetItems)) {
-      closetItems.forEach(register);
-    }
-    return byId;
-  })();
-
-  const resolveAffectedItems = (iss) => {
-    if (!iss) return [];
-    const out = [];
-    const seen = new Set();
-    const ids = Array.isArray(iss.affected_item_ids) ? iss.affected_item_ids : [];
-    ids.forEach((rawId) => {
-      const id = String(rawId || '').trim();
-      if (!id) return;
-      const matched = itemLookup.get(id);
-      if (!matched) return;
-      const label = String(matched.title || matched.name || matched.description || '').trim();
-      if (!label) return;
-      const key = `${id}:${label.toLowerCase()}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      out.push({ key, label });
-    });
-    if (out.length === 0 && Array.isArray(iss.affected_roles)) {
-      iss.affected_roles.forEach((role) => {
-        const cleanRole = String(role || '').trim();
-        if (!cleanRole) return;
-        const label = labelForRole(cleanRole, t);
-        const key = `role:${cleanRole.toLowerCase()}`;
-        if (seen.has(key) || !label) return;
-        seen.add(key);
-        out.push({ key, label });
-      });
-    }
-    return out;
-  };
-
-  const firstRawIssue = rawIssues[0] || issues[0];
-  const localizedGapNote = (() => {
-    if (!gapNote) return null;
-    if (
-      firstRawIssue &&
-      gapNote === `Limited closet match (${firstRawIssue.title}): ${firstRawIssue.action}`
-    ) {
-      return t('aesthetics.wardrobeGapAuto', {
-        title: translateIssueTitle(firstRawIssue),
-        action: translateIssueAction(firstRawIssue),
-        defaultValue: 'Limited closet match ({{title}}): {{action}}',
-      });
-    }
-    return gapNote;
-  })();
+  const {
+    issues,
+    hasLayeringConflict,
+    hasCritical,
+    localizedGapNote,
+    firstIssueReplacements: firstIssueReps,
+    translateIssueTitle,
+    translateIssueMessage,
+    translateIssueAction,
+    getIssueReplacements,
+    resolveAffectedItems,
+  } = vm;
 
   if (compact && !expanded) {
     return (

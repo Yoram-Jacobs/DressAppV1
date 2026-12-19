@@ -34,6 +34,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { isMidLayerGarment, normalizeOutfitSlotRole } from '@dressapp/api-client';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { api, share as shareApi } from '@mobile/lib/api';
 import { useClosetStore, useOutfitStore, outfitStore, useUserStore, userStore, dailySuggestionsStore } from '@mobile/lib/stores';
@@ -532,16 +533,17 @@ export function OutfitPlannerView({
     const cid = rep?.closet_item_id || rep?.id;
     if (!cid) return;
     const matchedCloset = closetItems.find((i: any) => i && (i.id === cid || i._id === cid));
+    const normRole = normalizeOutfitSlotRole(targetRole);
     const slotKey =
-      targetRole === 'outerwear' || targetRole === 'top' || targetRole === 'bottom'
-        ? targetRole
-        : targetRole === 'shoes'
+      normRole === 'outerwear' || normRole === 'top' || normRole === 'bottom'
+        ? normRole
+        : normRole === 'shoes'
         ? 'footwear'
-        : targetRole === 'dress'
+        : normRole === 'dress'
         ? 'top'
         : 'accessories';
     const isBaseLayerAdd =
-      targetRole === 'top' &&
+      normRole === 'top' &&
       (rep?.action_type === 'add' ||
         issue?.code === 'missing_base_layer' ||
         issue?.code === 'wool_without_base_layer');
@@ -562,9 +564,7 @@ export function OutfitPlannerView({
         isBaseLayerAdd &&
         topSlot?.item &&
         !outerSlot?.item &&
-        /(hoodie|sweatshirt|sweater|cardigan|pullover|fleece|vest|jacket|coat|blazer|קפוצ'ון|סווטשירט|סוודר|קרדיגן|מעיל|בלייזר|ג'קט|ז'קט)/i.test(
-          `${topSlot.item.category || ''} ${topSlot.item.name || ''}`
-        );
+        isMidLayerGarment(topSlot.item, closetItems);
       return prev.map((slot) => {
         if (shouldPromoteTopToOuter && slot.key === 'outerwear' && topSlot?.item) {
           return { ...slot, item: topSlot.item };

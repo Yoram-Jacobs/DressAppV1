@@ -63,6 +63,8 @@ import {
   buildSuitcase3DOutfit,
   applySuitcaseChecklistSwap,
   applySuitcaseOutfitPieceSwap,
+  normalizeOutfitSlotRole,
+  resolveOutfitPieceIndex,
 } from "@dressapp/api-client";
 import {
   Accordion,
@@ -1461,18 +1463,13 @@ function Suitcase() {
     );
     if (outfitIndex === -1) return;
     const pieces = Array.isArray(list[outfitIndex]?.items) ? list[outfitIndex].items : [];
-    const replacesId = replacementItem?.replaces_item_id ? String(replacementItem.replaces_item_id) : "";
-    const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
-    let pieceIndex = replacesId
-      ? pieces.findIndex((p) => String(p?.closet_item_id || p?.id || "") === replacesId)
-      : -1;
-    if (pieceIndex === -1 && affectedSet.size > 0) {
-      pieceIndex = pieces.findIndex((p) => affectedSet.has(String(p?.closet_item_id || p?.id || "")));
-    }
-    if (pieceIndex === -1) {
-      const lowRole = String(targetRole || "").toLowerCase();
-      pieceIndex = pieces.findIndex((p) => String(p?.role || p?.category || "").toLowerCase() === lowRole);
-    }
+    const pieceIndex = resolveOutfitPieceIndex(
+      pieces,
+      normalizeOutfitSlotRole(targetRole),
+      replacementItem,
+      issue,
+      { closetItems: closet.items },
+    );
     if (pieceIndex === -1) return;
     await executeSuitcaseSwap(
       {

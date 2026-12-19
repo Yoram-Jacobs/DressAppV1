@@ -31,6 +31,7 @@ import {
   buildManualLookSavePayload,
   buildCompletedLookSavePayload,
   buildSandbox3DOutfit,
+  replaceOutfitPiece,
 } from '@dressapp/api-client';
 import {
   ImageOff,
@@ -335,56 +336,37 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
       replacementItem;
     if (!newDoc) return;
     const roleLow = String(targetRole || newDoc.category || 'top').toLowerCase();
-    const isAddAction =
-      replacementItem?.action_type === 'add' ||
-      issue?.code === 'missing_base_layer' ||
-      issue?.code === 'wool_without_base_layer';
-    const replacesId = replacementItem?.replaces_item_id ? String(replacementItem.replaces_item_id) : '';
-    const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
     const listingId = listingItem?.id != null ? String(listingItem.id) : '';
-
-    const buildEntry = (roleVal) => ({
-      closet_item_id: newDoc.id,
-      id: newDoc.id,
-      role: roleVal,
-      category: newDoc.category || roleVal,
-      title: newDoc.title || newDoc.name || 'Garment',
-      name: newDoc.name || newDoc.title || 'Garment',
-      image_url: bestImageUrl(newDoc) || newDoc.image_url || null,
-      is_listing: false,
-    });
 
     setOutfits((prev) =>
       prev.map((look, idx) => {
         if (idx !== activeLookIndex || !look) return look;
-        const lookItems = Array.isArray(look.items) ? [...look.items] : [];
-        let targetIdx = -1;
-        if (!isAddAction) {
-          if (replacesId) {
-            targetIdx = lookItems.findIndex(
-              (p) => !p?.is_listing && String(p?.closet_item_id || p?.id || '') === replacesId && String(p?.closet_item_id || p?.id || '') !== listingId,
-            );
-          }
-          if (targetIdx === -1 && affectedSet.size > 0) {
-            targetIdx = lookItems.findIndex(
-              (p) => !p?.is_listing && affectedSet.has(String(p?.closet_item_id || p?.id || '')) && String(p?.closet_item_id || p?.id || '') !== listingId,
-            );
-          }
-          if (targetIdx === -1) {
-            targetIdx = lookItems.findIndex(
-              (p) => !p?.is_listing && String(p?.role || p?.category || '').toLowerCase() === roleLow && String(p?.closet_item_id || p?.id || '') !== listingId,
-            );
-          }
-        }
-
-        if (targetIdx >= 0) {
-          const prevPiece = lookItems[targetIdx];
-          lookItems[targetIdx] = buildEntry(prevPiece?.role || roleLow);
-        } else {
-          lookItems.push(buildEntry(roleLow));
-        }
-
-        const nextLook = { ...look, items: lookItems };
+        const lookItems = Array.isArray(look.items) ? look.items : [];
+        const lockedItemIds = [
+          listingId,
+          ...lookItems
+            .filter((p) => p?.is_listing)
+            .map((p) => String(p?.closet_item_id || p?.id || '')),
+        ].filter(Boolean);
+        const { nextGarments } = replaceOutfitPiece(
+          lookItems,
+          roleLow,
+          { ...replacementItem, id: newDoc.id, closet_item_id: newDoc.id, name: newDoc.name || newDoc.title },
+          { issue, closetItems: items, lockedItemIds, bestImage: bestImageUrl },
+        );
+        const nextLook = {
+          ...look,
+          items: nextGarments.map((g) =>
+            String(g.closet_item_id || g.id) === String(newDoc.id) && !g.is_listing
+              ? {
+                  ...g,
+                  category: newDoc.category || g.role,
+                  name: newDoc.name || newDoc.title || 'Garment',
+                  is_listing: false,
+                }
+              : g
+          ),
+        };
         delete nextLook.aesthetic_evaluation;
         return nextLook;
       }),

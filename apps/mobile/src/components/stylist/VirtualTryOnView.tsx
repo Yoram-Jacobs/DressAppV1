@@ -26,6 +26,8 @@ import { useNavigation } from '@react-navigation/native';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
+import { replaceOutfitPiece, resolveGarmentSlot } from '@dressapp/api-client';
+import { evaluateMobileOutfit } from '@mobile/hooks/useOutfitEvaluation';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
 import { HarmonyBadge } from '@mobile/components/stylist/HarmonyBadge';
@@ -57,100 +59,7 @@ interface VirtualTryOnViewProps {
   onDeleteSuccess?: () => void;
 }
 
-const resolveSlot = (role?: string, category?: string, name?: string, closetItem?: any): string => {
-  const cCat = (closetItem?.category || '').toLowerCase().trim();
-  const cSub = (closetItem?.sub_category || closetItem?.subcategory || closetItem?.item_type || '').toLowerCase().trim();
-  const r = (role || category || '').toLowerCase().trim().replace(/[\s_-]+/g, '_');
-  const n = `${name || ''} ${closetItem?.name || ''} ${closetItem?.title || ''}`.toLowerCase().trim();
-
-  // 1. Footwear / Shoes (Checked first so shoes/sneakers are never mistaken for tops or accessories)
-  if (
-    cCat.includes('footwear') || cCat.includes('shoe') || cSub.includes('shoe') || cSub.includes('sneaker') ||
-    r.includes('shoe') || r.includes('footwear') || r.includes('sneaker') || r.includes('boot') || r.includes('sandal') || r.includes('heel') ||
-    n.includes('shoes') || n.includes('sneakers') || n.includes('boots') || n.includes('sandals') || n.includes('heels') ||
-    n.includes('נעליים') || n.includes('סניקרס') || n.includes('סנדלים') || n.includes('מגפיים') || n.includes('עקבים') || n.includes('כפכפים') ||
-    n.includes('حذاء') || n.includes('أحذية') || n.includes('صندل') || n.includes('بوت')
-  ) {
-    return 'shoes';
-  }
-
-  // 2. Headwear
-  if (
-    cCat.includes('headwear') || cCat.includes('hat') || cSub.includes('hat') || cSub.includes('cap') ||
-    r.includes('headwear') || r.includes('hat') || r.includes('cap') || r.includes('beanie') ||
-    n.includes('hat') || n.includes('cap') || n.includes('beanie') || n.includes('bandana') || n.includes('beret') ||
-    n.includes('כובע') || n.includes('בנדנה') || n.includes('קסקט') || n.includes('קובע') || n.includes('ברט') || n.includes('قبعة')
-  ) {
-    return 'headwear';
-  }
-
-  // 3. Glasses / Eyewear
-  if (
-    cCat.includes('glasses') || cCat.includes('eyewear') || cSub.includes('glasses') ||
-    r.includes('glass') || r.includes('sunglass') || r.includes('eyewear') ||
-    n.includes('glasses') || n.includes('sunglasses') || n.includes('משקפיים') || n.includes('משקפי שמש') || n.includes('نظارات')
-  ) {
-    return 'glasses';
-  }
-
-  // 4. Dress / One-piece
-  if (
-    cCat.includes('dress') || cCat.includes('gown') || cCat.includes('jumpsuit') || cSub.includes('dress') ||
-    r.includes('dress') || r.includes('gown') || r.includes('jumpsuit') ||
-    n.includes('dress') || n.includes('gown') || n.includes('jumpsuit') || n.includes('שמלה') || n.includes('אוברול') || n.includes('סרבל') || n.includes('فستان')
-  ) {
-    return 'dress';
-  }
-
-  // 5. Outerwear / Jackets / Hoodies
-  if (
-    cCat.includes('outerwear') || cCat.includes('jacket') || cCat.includes('coat') || cSub.includes('jacket') || cSub.includes('coat') ||
-    r.includes('outerwear') || r.includes('jacket') || r.includes('coat') || r.includes('blazer') || r.includes('hoodie') || r.includes('cardigan') ||
-    n.includes('jacket') || n.includes('coat') || n.includes('blazer') || n.includes('hoodie') || n.includes('cardigan') ||
-    n.includes('מעיל') || n.includes('ז\'קט') || n.includes('ג\'קט') || n.includes('בלייזר') || n.includes('קרדיגן') || n.includes('סווטשירט') ||
-    n.includes('سترة') || n.includes('معطف') || n.includes('جاكيت')
-  ) {
-    return 'outerwear';
-  }
-
-  // 6. Bottoms / Pants / Shorts / Skirts
-  if (
-    cCat.includes('bottom') || cCat.includes('pant') || cCat.includes('short') || cSub.includes('pant') || cSub.includes('short') || cSub.includes('skirt') || cSub.includes('jean') ||
-    r.includes('bottom') || r.includes('pant') || r.includes('short') || r.includes('jean') || r.includes('skirt') || r.includes('trouser') ||
-    n.includes('pants') || n.includes('shorts') || n.includes('jeans') || n.includes('skirt') || n.includes('trousers') || n.includes('cargo') ||
-    n.includes('מכנסיים') || n.includes('שורטס') || n.includes('חצאית') || n.includes('ברמודה') || n.includes('ג\'ינס') || n.includes('טייץ') ||
-    n.includes('بنطال') || n.includes('سروال') || n.includes('تنورة') || n.includes('شورت')
-  ) {
-    return 'bottom';
-  }
-
-  // 7. Belt
-  if (cCat.includes('belt') || cSub.includes('belt') || r.includes('belt') || n.includes('belt') || n.includes('חגורה') || n.includes('חגורת') || n.includes('حزام')) {
-    return 'belt';
-  }
-
-  // 8. Bag
-  if (
-    cCat.includes('bag') || cSub.includes('bag') || cSub.includes('tote') || cSub.includes('purse') ||
-    r.includes('bag') || r.includes('purse') || r.includes('backpack') ||
-    n.includes('bag') || n.includes('purse') || n.includes('backpack') || n.includes('tote') || n.includes('clutch') ||
-    n.includes('תיק') || n.includes('תרמיל') || n.includes('ארנק') || n.includes('حقيبة')
-  ) {
-    return 'bag';
-  }
-
-  // 9. Tops
-  if (
-    cCat.includes('top') || cCat.includes('shirt') || cSub.includes('shirt') || cSub.includes('tee') || cSub.includes('top') ||
-    r.includes('top') || r.includes('upper') || r.includes('shirt') || r.includes('tee') || r.includes('blouse') || r.includes('polo') ||
-    n.includes('shirt') || n.includes('tee') || n.includes('t-shirt') || n.includes('top') || n.includes('polo') || n.includes('blouse') || n.includes('tank') ||
-    n.includes('חולצה') || n.includes('טי שירט') || n.includes('גופייה') || n.includes('פולו') || n.includes('סוודר') || n.includes('قميص') || n.includes('تي شيرت')
-  ) {
-    return 'top';
-  }
-
-  return 'accessory';
-};
+const resolveSlot = resolveGarmentSlot;
 
 function extractColorFromGarment(g: any, closetItem?: any): string {
   // 1. Direct color on closetItem
@@ -370,31 +279,14 @@ export function VirtualTryOnView({
       return;
     }
     let cancelled = false;
-    const itemsPayload = effectiveGarmentList.map((g: any) => {
-      const cid = g?.closet_item_id || g?.id;
-      const ci = closetItems.find((c: any) => c && (c.id === cid || c._id === cid));
-      return {
-        id: cid ? String(cid) : undefined,
-        closet_item_id: cid ? String(cid) : undefined,
-        role: g?.role || ci?.category,
-        category: ci?.category || g?.category,
-        sub_category: ci?.sub_category || g?.sub_category,
-        title: ci?.title || ci?.name || g?.name,
-        color: ci?.color || g?.color,
-        pattern: ci?.pattern,
-        material: ci?.material,
-        fit: (ci as any)?.fit,
-        dress_code: ci?.dress_code,
-        tags: Array.isArray(ci?.tags) ? ci.tags : undefined,
-      };
-    });
-    api
-      .evaluateOutfit({
-        items: itemsPayload,
-        occasion: outfitData?.occasion || outfitData?.prompt || 'daily',
-        weather: outfitData?.weather || undefined,
-        include_replacements: true,
-      })
+    evaluateMobileOutfit(effectiveGarmentList, {
+      closetItems,
+      occasion: outfitData?.occasion || outfitData?.prompt || 'daily',
+      weather: outfitData?.weather || null,
+      location: outfitData?.location || outfitData?.usage?.location || null,
+      eventName: outfitData?.event_name || outfitData?.usage?.event_name || null,
+      includeReplacements: true,
+    })
       .then((res: any) => {
         if (!cancelled && res) setEvaluatedAesthetics(res);
       })
@@ -408,46 +300,23 @@ export function VirtualTryOnView({
     const repId = String(rep?.closet_item_id || rep?.id || '').trim();
     if (!repId) return;
     const fullItem: any = closetItems.find((c: any) => c && (String(c.id) === repId || String(c._id) === repId));
-    const isBaseAdd =
-      targetRole === 'top' &&
-      (rep?.action_type === 'add' || issue?.code === 'missing_base_layer' || issue?.code === 'wool_without_base_layer');
-    const newEntry: TryOnItem = {
-      id: repId,
-      closet_item_id: repId,
-      name: fullItem?.title || fullItem?.name || rep?.name || targetRole,
-      sub_category: fullItem?.sub_category || fullItem?.title || rep?.name,
-      role: targetRole,
-      category: fullItem?.category || targetRole,
-      color: extractColorFromGarment(rep, fullItem),
-      image_url: resolveImageUrl((fullItem && getItemImageUrl(fullItem)) || rep?.image_url),
-    };
-    let nextList: TryOnItem[];
-    if (isBaseAdd) {
-      nextList = effectiveGarmentList
-        .filter((g: TryOnItem) => String(g.closet_item_id || g.id) !== repId)
-        .map((g: TryOnItem) => {
-          const txt = `${g.category || ''} ${g.name || ''}`.toLowerCase();
-          if (String(g.role || '').toLowerCase() === 'top' && /(hoodie|sweatshirt|sweater|cardigan|pullover|fleece|vest|jacket|coat|blazer|קפוצ'ון|סווטשירט|סוודר|קרדיגן|מעיל|בלייזר)/.test(txt)) {
-            return { ...g, role: 'outerwear' };
-          }
-          return g;
-        });
-      nextList.push({ ...newEntry, role: 'top' });
-    } else {
-      const replacesId = rep?.replaces_item_id ? String(rep.replaces_item_id) : '';
-      const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
-      let idx = replacesId ? effectiveGarmentList.findIndex((g: TryOnItem) => String(g.closet_item_id || g.id) === replacesId) : -1;
-      if (idx === -1 && affectedSet.size > 0) {
-        idx = effectiveGarmentList.findIndex((g: TryOnItem) => affectedSet.has(String(g.closet_item_id || g.id)));
-      }
-      if (idx === -1) {
-        idx = effectiveGarmentList.findIndex((g: TryOnItem) => String(g.role || '').toLowerCase() === String(targetRole).toLowerCase());
-      }
-      nextList =
-        idx !== -1 && rep?.action_type !== 'add'
-          ? effectiveGarmentList.map((g: TryOnItem, i: number) => (i === idx ? newEntry : g))
-          : [...effectiveGarmentList.filter((g: TryOnItem) => String(g.closet_item_id || g.id) !== repId), newEntry];
-    }
+    const { nextGarments } = replaceOutfitPiece(effectiveGarmentList, targetRole, rep, {
+      issue,
+      closetItems,
+      bestImage: (it: any) => (it ? getItemImageUrl(it) : '') || '',
+      resolveUrl: resolveImageUrl,
+    });
+    const nextList: TryOnItem[] = nextGarments.map((g: any) => {
+      if (String(g.closet_item_id || g.id) !== repId) return g;
+      return {
+        ...g,
+        name: g.title || fullItem?.title || fullItem?.name || rep?.name || targetRole,
+        sub_category: fullItem?.sub_category || fullItem?.title || rep?.name,
+        category: fullItem?.category || g.role,
+        color: extractColorFromGarment(rep, fullItem),
+        image_url: resolveImageUrl((fullItem && getItemImageUrl(fullItem)) || rep?.image_url),
+      };
+    });
     setLocalGarments(nextList);
     if (outfitData?.id) {
       try {

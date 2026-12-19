@@ -161,4 +161,33 @@ export {
   formatEmbedOutboundMessage,
   createInMemoryEmbedTransport,
 } from './embedBridge.js';
+export {
+  ACCESSORY_ROLES,
+  normalizeOutfitSlotRole,
+  resolveGarmentSlot,
+  findClosetItem,
+  isMidLayerGarment,
+  hydrateOutfitPieces,
+  buildOutfitItemsMap,
+  extractOutfitDetailColors,
+  proposalToOutfit,
+  resolveOutfitPieceIndex,
+  replaceOutfitPiece,
+  filterCompatibleClosetCandidates,
+  buildOutfitSavePayload,
+  buildDailyProposalUpdatePayload,
+} from './outfitComposition.js';
+export {
+  AESTHETIC_ISSUE_TITLE_KEYS,
+  AESTHETIC_ISSUE_MESSAGE_KEYS,
+  AESTHETIC_ISSUE_ACTION_KEYS,
+  normalizeEvaluationPayloadItems,
+  extractTightOverLooseConflict,
+  enrichOutfitEvaluation,
+  buildEvaluationItemSignature,
+  buildEvaluationCacheKey,
+  hasReplacementSuggestions,
+  createOutfitEvaluationClient,
+  presentOutfitAestheticNotice,
+} from './outfitAesthetics.js';
 
