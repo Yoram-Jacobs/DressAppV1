@@ -304,4 +304,35 @@ export {
   mergeIncrementalClosetItems,
   computeClosetSlotSummary,
 } from './closetStoreCore.js';
+export {
+  flagEmoji,
+  localisedCountryName,
+  COUNTRIES,
+  resolveCountry,
+  toCountryCode,
+} from './countries.js';
+export {
+  normalizeCurrency,
+  formatCurrency,
+} from './currency.js';
+export {
+  MARKETPLACE_BROWSE_STALE_MS,
+  MARKETPLACE_MINE_STALE_MS,
+  MARKETPLACE_TX_STALE_MS,
+  DEFAULT_BROWSE_FILTERS,
+  normalizeBrowseFilterKey,
+  isMarketplaceSlotFresh,
+  upsertListingItem,
+  removeListingItem,
+  filterActiveListings,
+} from './marketplaceStoreCore.js';
+export {
+  OUTFIT_FRESH_MS,
+  OUTFIT_MIN_INC_SYNC_MS,
+  isOutfitStoreFresh,
+  sortOutfitsDesc,
+  upsertOutfitItem,
+  removeOutfitItem,
+  mergeIncrementalOutfits,
+} from './outfitStoreCore.js';
 

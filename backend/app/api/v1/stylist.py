@@ -34,36 +34,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/stylist", tags=["stylist"])
 
 
-def _safe_session(session: dict) -> dict:
-    """Strip Mongo _id to keep the payload JSON-safe and sanitize titles."""
-    res = {k: v for k, v in session.items() if k != "_id"}
-    title = res.get("title")
-    snippet = str(res.get("snippet") or "").strip()
-    from app.services.session_titles import _fallback_title, clean_title
-
-    if not title or not isinstance(title, str) or title.strip() in (
-        "Untitled chat",
-        "שיחה ללא שם",
-        "New conversation",
-        "Style advice",
-    ):
-        if snippet:
-            res["title"] = _fallback_title(snippet)
-    elif any(
-        bad in title.lower()
-        for bad in (
-            '"action"',
-            '"text"',
-            'action":',
-            'text":',
-            '{"',
-            '"}',
-            "אצ'ו",
-            "מדריך אבזרי לבוש",
-        )
-    ):
-        res["title"] = clean_title(title, fallback_query=snippet or "Style advice")
-    return res
+from app.services.outfit_router_helpers import safe_stylist_session as _safe_session
 
 
 # ---------------------------------------------------------------------------

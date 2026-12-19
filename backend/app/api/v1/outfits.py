@@ -63,8 +63,7 @@ class ScheduledProposalIn(BaseModel):
     session_id: str | None = None
 
 
-def _safe_doc(doc: dict) -> dict:
-    return {k: v for k, v in doc.items() if k != "_id"}
+from app.services.outfit_router_helpers import safe_outfit_doc as _safe_doc
 
 
 @router.get("")
