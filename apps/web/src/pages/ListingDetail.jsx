@@ -39,7 +39,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { bestImageUrl } from '@/lib/itemImage';
 import { useAuth } from '@/lib/auth';
-import { PayPalCheckoutButton, extractPayPalErrorMessage } from '@/lib/paypal';
+import { PayPalProvider, PayPalCheckoutButton, extractPayPalErrorMessage } from '@/lib/paypal';
 import PricingBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 import { formatCurrency } from '@/lib/currency';
@@ -448,39 +448,41 @@ export default function ListingDetail() {
                         // so we can fire-and-forget navigate to the
                         // transactions page after a successful payment.
                         <div data-testid="listing-donate-wrapper">
-                          <PayPalCheckoutButton
-                            currency={fm.currency}
-                            createOrder={async () => {
-                              const tx = await api.claimDonation(id, Number(listing.shipping_fee_cents));
-                              const orderId = tx?.paypal?.order_id;
-                              if (!orderId) {
-                                throw new Error('Donation claim did not return a PayPal order.');
-                              }
-                              return { order_id: orderId, tx_id: tx.id };
-                            }}
-                            captureOrder={async ({ order_id, ctx }) => {
-                              return api.captureDonationShipping(ctx.tx_id, order_id);
-                            }}
-                            onSuccess={(res) => {
-                              toast.success(
-                                'Shipping paid. Donor will get an email to confirm the hand-off.',
-                              );
-                              const txId = res?.transaction?.id;
-                              if (txId) nav(`/transactions#tx-${txId}`);
-                              else nav('/transactions');
-                            }}
-                            onError={(err) => {
-                              toast.error(
-                                extractPayPalErrorMessage(
-                                  err,
-                                  t('market.purchaseFailed', { defaultValue: 'PayPal payment failed.' }),
-                                ),
-                              );
-                            }}
-                            amountLabel={`Pay ${fmt(listing.shipping_fee_cents, fm.currency)} shipping`}
-                            className="w-full"
-                            testId="listing-donate-button"
-                          />
+                          <PayPalProvider>
+                            <PayPalCheckoutButton
+                              currency={fm.currency}
+                              createOrder={async () => {
+                                const tx = await api.claimDonation(id, Number(listing.shipping_fee_cents));
+                                const orderId = tx?.paypal?.order_id;
+                                if (!orderId) {
+                                  throw new Error('Donation claim did not return a PayPal order.');
+                                }
+                                return { order_id: orderId, tx_id: tx.id };
+                              }}
+                              captureOrder={async ({ order_id, ctx }) => {
+                                return api.captureDonationShipping(ctx.tx_id, order_id);
+                              }}
+                              onSuccess={(res) => {
+                                toast.success(
+                                  'Shipping paid. Donor will get an email to confirm the hand-off.',
+                                );
+                                const txId = res?.transaction?.id;
+                                if (txId) nav(`/transactions#tx-${txId}`);
+                                else nav('/transactions');
+                              }}
+                              onError={(err) => {
+                                toast.error(
+                                  extractPayPalErrorMessage(
+                                    err,
+                                    t('market.purchaseFailed', { defaultValue: 'PayPal payment failed.' }),
+                                  ),
+                                );
+                              }}
+                              amountLabel={`Pay ${fmt(listing.shipping_fee_cents, fm.currency)} shipping`}
+                              className="w-full"
+                              testId="listing-donate-button"
+                            />
+                          </PayPalProvider>
                           <p className="text-[12px] text-text-brand text-center mt-2 font-semibold italic">
                             {t('pages.listingDetail.donations_are_free_youre_only')}
                           </p>

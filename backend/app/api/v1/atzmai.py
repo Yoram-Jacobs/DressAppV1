@@ -181,7 +181,7 @@ async def atzmai_webhook(
         amount_cents = int(topup["amount_cents"])
         tx_type = topup.get("type", "topup")
 
-        if tx_type in ("topup", "ai_credits"):
+        if tx_type == "topup":
             logger.warning(
                 "Retired Atzmai webhook tx_type=%s for payment %s; skipping legacy crediting",
                 tx_type,
@@ -191,7 +191,79 @@ async def atzmai_webhook(
 
         user_record = await db.users.find_one({"id": user_id})
 
-        if tx_type == "campaign_daily":
+        if tx_type == "ai_credits":
+            from app.api.v1.ai_credits import finalize_ai_credit_purchase
+
+            purchase = await db.ai_credit_purchases.find_one(
+                {
+                    "$or": [
+                        {"id": topup.get("purchase_id") or topup.get("id")},
+                        {"atzmai_payment_id": atzmai_payment_id},
+                        {"paypal_order_id": atzmai_payment_id},
+                    ]
+                }
+            )
+            if purchase:
+                await finalize_ai_credit_purchase(db, purchase)
+                if user_record:
+                    import asyncio
+
+                    asyncio.create_task(
+                        trigger_success_email(
+                            user_record=user_record,
+                            amount_cents=amount_cents,
+                            currency=currency,
+                            credits_purchased=int(purchase.get("credits") or 0),
+                            atzmai_payment_id=atzmai_payment_id,
+                        )
+                    )
+
+        elif tx_type == "ad_topup":
+            from app.api.v1.payments import finalize_ad_credit_topup
+
+            topup_rec = await db.credit_topups.find_one(
+                {
+                    "$or": [
+                        {"id": topup.get("topup_id") or topup.get("id")},
+                        {"atzmai_payment_id": atzmai_payment_id},
+                        {"paypal_order_id": atzmai_payment_id},
+                    ]
+                },
+                {"_id": 0},
+            )
+            if topup_rec:
+                await finalize_ad_credit_topup(
+                    db,
+                    topup_rec,
+                    capture_id=f"atz_cap_{atzmai_payment_id[:12]}",
+                    user=user_record,
+                )
+
+        elif tx_type == "campaign_submit":
+            from app.api.v1.campaigns import finalize_campaign_submission
+
+            campaign_id = topup.get("campaign_id")
+            if campaign_id:
+                await finalize_campaign_submission(
+                    db,
+                    campaign_id,
+                    atzmai_payment_id,
+                    payer_email=(user_record or {}).get("email") or "",
+                )
+
+        elif tx_type == "campaign_extend":
+            from app.api.v1.campaigns import finalize_campaign_extension
+
+            campaign_id = topup.get("campaign_id")
+            if campaign_id:
+                await finalize_campaign_extension(
+                    db,
+                    campaign_id,
+                    atzmai_payment_id,
+                    new_end_date=topup.get("new_end_date"),
+                )
+
+        elif tx_type == "campaign_daily":
             # Campaign daily running payment capture
             campaign_id = topup.get("campaign_id")
             today = datetime.now(timezone.utc).date().isoformat()
@@ -216,60 +288,20 @@ async def atzmai_webhook(
                 )
 
         elif tx_type == "subscription":
-            # Subscription upgrade
-            tier = topup.get("tier", "manager")
-            if tier == "pro":
-                tier = "manager"
-            elif tier == "business":
-                tier = "professional"
-            if not tier:
-                tier = "manager"
+            from app.api.v1.payments import activate_subscription_from_topup
 
-            plan_type = topup.get("plan_type", "monthly")
-
-            duration_days = 365 if plan_type == "yearly" else 30
-            from datetime import timedelta
-            now_iso = _now_iso()
-            expires_at = (datetime.now(timezone.utc) + timedelta(days=duration_days)).isoformat()
-
-            sub_doc = {
-                "is_active": True,
-                "plan_type": plan_type,
-                "tier": tier,
-                "stripe_subscription_id": None,
-                "paypal_subscription_id": None,
-                "atzmai_subscription_id": atzmai_payment_id,
-                "expires_at": expires_at,
-                "last_credit_cycle_start": now_iso,
-                "cancelled_at": None,
-            }
-
-            await db.users.update_one(
-                {"id": user_id},
-                {
-                    "$set": {
-                        "subscription": sub_doc,
-                        "updated_at": now_iso,
-                    }
-                }
-            )
-
-            from app.services.billing_service import restore_plan_demotion_items
-            from app.services.credit_manager import ensure_monthly_subscription_credits
-            await restore_plan_demotion_items(db, user_id)
-            refreshed_user = await db.users.find_one({"id": user_id})
+            await activate_subscription_from_topup(db, topup, user_id)
+            refreshed_user = await db.users.find_one({"id": user_id}) or user_record
             if refreshed_user:
-                await ensure_monthly_subscription_credits(refreshed_user, db)
-
-            if refreshed_user or user_record:
                 import asyncio
+
                 asyncio.create_task(
                     trigger_success_email(
-                        user_record=refreshed_user or user_record,
+                        user_record=refreshed_user,
                         amount_cents=amount_cents,
                         currency=currency,
                         credits_purchased=0,
-                        atzmai_payment_id=atzmai_payment_id
+                        atzmai_payment_id=atzmai_payment_id,
                     )
                 )
 

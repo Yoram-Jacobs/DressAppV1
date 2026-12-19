@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import HTTPException
 
-from app.api.v1 import payments
+from app.api.v1 import transactions
 from app.config import Settings, _clean_env_secret
 from app.services import paypal_client
 
@@ -80,21 +80,32 @@ def test_format_http_error_detail_not_configured() -> None:
 
 
 @pytest.mark.asyncio
-async def test_create_topup_returns_structured_502_on_401() -> None:
+async def test_donation_shipping_returns_structured_502_on_paypal_401() -> None:
     class _FakeDB:
-        pass
+        listings = object()
 
+    listing = {
+        "id": "listing-don-1",
+        "seller_id": "donor-1",
+        "status": "active",
+        "mode": "donate",
+        "title": "Free Scarf",
+        "shipping_fee_cents": 1000,
+        "financial_metadata": {"currency": "USD"},
+    }
     err = paypal_client.PayPalError(
         401,
         '{"error":"invalid_client","error_description":"Client Authentication failed"}',
     )
-    payload = payments.TopupIn(pack="10", currency="USD")
+    payload = transactions.DonateClaimIn(listing_id="listing-don-1", handling_fee_cents=1000)
     with (
-        patch.object(payments, "get_db", return_value=_FakeDB()),
+        patch.object(transactions, "get_db", return_value=_FakeDB()),
+        patch.object(transactions.repos, "find_one", new=AsyncMock(return_value=listing)),
+        patch.object(paypal_client, "is_configured", return_value=True),
         patch.object(paypal_client, "create_order", new=AsyncMock(side_effect=err)),
     ):
         with pytest.raises(HTTPException) as exc_info:
-            await payments.create_topup(payload, user={"id": "buyer-1"})
+            await transactions.claim_donation(payload, request=object(), user={"id": "recipient-1"})
 
     assert exc_info.value.status_code == 502
     assert isinstance(exc_info.value.detail, dict)

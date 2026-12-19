@@ -1,8 +1,9 @@
-"""PayPal REST v2 client service.
+"""PayPal REST v2 client service (Marketplace buyer/seller flows only).
 
-Hand-rolled httpx client because `paypalcheckoutsdk` is deprecated
-(GitHub archived 2024) and the officially-recommended Python "server-sdk"
-is still in beta. REST v2 is stable and well-documented.
+All DressApp platform revenue (subscriptions, AI credit packs, ad credit top-ups,
+and expert campaigns) is routed through Atzmai Sachir. This client is retained
+strictly for marketplace buyer/seller flows (seller payouts to
+``paypal_receiver_email`` and optional donation-shipping checkout).
 
 Responsibilities:
 - Resolve env (sandbox|live) + auth credentials
@@ -469,88 +470,6 @@ async def verify_webhook_signature(
         return resp.get("verification_status") == "SUCCESS"
     except PayPalError:
         return False
-
-
-async def create_subscription(
-    plan_id: str,
-    return_url: str | None = None,
-    cancel_url: str | None = None,
-) -> dict[str, Any]:
-    token = await _get_access_token()
-    if _is_mock_token(token) or (plan_id.startswith("P-MOCK") and settings.allow_mock_payments()):
-        if not settings.allow_mock_payments():
-            raise PayPalError(400, "Mock PayPal subscriptions are disabled outside dev/test")
-        mock_sub_id = f"MOCK-SUB-{uuid.uuid4().hex[:14].upper()}"
-        logger.info("[PAYPAL MOCK] create_subscription %s → %s", plan_id, mock_sub_id)
-        checkout_href = (
-            f"{return_url}&token={mock_sub_id}"
-            if return_url
-            else f"https://www.sandbox.paypal.com/checkoutnow?token={mock_sub_id}"
-        )
-        return {
-            "id": mock_sub_id,
-            "status": "APPROVAL_PENDING",
-            "links": [
-                {
-                    "href": checkout_href,
-                    "rel": "approve",
-                    "method": "GET",
-                }
-            ],
-        }
-
-    body: dict[str, Any] = {
-        "plan_id": plan_id,
-    }
-    ctx: dict[str, Any] = {}
-    if return_url:
-        ctx["return_url"] = return_url
-    if cancel_url:
-        ctx["cancel_url"] = cancel_url
-    if ctx:
-        body["application_context"] = ctx
-
-    return await _request("POST", "/v1/billing/subscriptions", json=body)
-
-
-async def get_subscription(subscription_id: str) -> dict[str, Any]:
-    token = await _get_access_token()
-    if _is_mock_token(token) or subscription_id.startswith("MOCK-"):
-        from datetime import datetime, timezone, timedelta
-        next_billing = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
-        return {
-            "id": subscription_id,
-            "status": "ACTIVE",
-            "plan_id": "P-MOCK",
-            "subscriber": {
-                "email_address": "mock-subscriber@example.com",
-            },
-            "billing_info": {
-                "next_billing_time": next_billing,
-            },
-        }
-
-    return await _request("GET", f"/v1/billing/subscriptions/{subscription_id}")
-
-
-async def cancel_subscription(
-    subscription_id: str, reason: str = "User request"
-) -> dict[str, Any]:
-    token = await _get_access_token()
-    if _is_mock_token(token) or subscription_id.startswith("MOCK-"):
-        logger.info("[PAYPAL MOCK] cancel_subscription %s", subscription_id)
-        return {
-            "id": subscription_id,
-            "status": "CANCELLED",
-        }
-
-    body = {"reason": reason}
-    return await _request(
-        "POST",
-        f"/v1/billing/subscriptions/{subscription_id}/cancel",
-        json=body,
-        expect_status=(204,),
-    )
 
 
 def public_config() -> dict[str, Any]:

@@ -113,14 +113,20 @@ export default function Pricing() {
         try {
           await api.captureSubscription(token);
           toast.success(t('pricing.subscriptionActivated', { defaultValue: 'Subscription activated successfully!' }));
+        } catch (err) {
+          if (err?.response?.status === 402) {
+            toast.info(t('pricing.subscriptionConfirming', { defaultValue: 'Payment submitted! Your subscription will activate momentarily.' }));
+          } else {
+            toast.error(t('pricing.subscriptionActivateError', { defaultValue: 'Error activating subscription.' }));
+          }
+        } finally {
           searchParams.delete('sub_status');
           searchParams.delete('token');
           setSearchParams(searchParams);
-          const pricingRes = await api.getPricingInfo();
-          setPricingData(pricingRes);
-        } catch {
-          toast.error(t('pricing.subscriptionActivateError', { defaultValue: 'Error activating subscription.' }));
-        } finally {
+          try {
+            const pricingRes = await api.getPricingInfo();
+            setPricingData(pricingRes);
+          } catch {}
           setSubBusy(false);
         }
       };
@@ -135,14 +141,20 @@ export default function Pricing() {
         try {
           await api.aiCreditsCapture(token);
           toast.success(t('pricing.purchaseSuccessToast', { defaultValue: 'Credits purchased successfully!' }));
+        } catch (err) {
+          if (err?.response?.status === 402) {
+            toast.info(t('pricing.creditsConfirming', { defaultValue: 'Payment submitted! Your credits will appear momentarily.' }));
+          } else {
+            toast.error(t('pricing.captureFailed', { defaultValue: 'Failed to confirm transaction.' }));
+          }
+        } finally {
           searchParams.delete('credit_status');
           searchParams.delete('token');
           setSearchParams(searchParams);
-          const pricingRes = await api.getPricingInfo();
-          setPricingData(pricingRes);
-        } catch {
-          toast.error(t('pricing.captureFailed', { defaultValue: 'Failed to confirm transaction.' }));
-        } finally {
+          try {
+            const pricingRes = await api.getPricingInfo();
+            setPricingData(pricingRes);
+          } catch {}
           setSubBusy(false);
         }
       };

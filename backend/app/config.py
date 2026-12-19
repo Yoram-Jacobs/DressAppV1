@@ -428,6 +428,11 @@ class Settings:
     ATZMAI_WEBHOOK_SECRET: str = (
         os.environ.get("ATZMAI_WEBHOOK_SECRET", "") or ""
     ).strip()
+    # Atzmai Sachir's payment link API handles customer invoicing natively.
+    # Leave False unless your API key has explicit invoice/receipt read scopes.
+    ATZMAI_FETCH_INVOICE_PDFS: bool = os.environ.get(
+        "ATZMAI_FETCH_INVOICE_PDFS", "false"
+    ).lower() in ("true", "1", "yes")
 
     # --- Phase V: Clothing parser + matting (commercial-safe, MIT models) ---
     # Primary clothing segmentation model (per-class parser).

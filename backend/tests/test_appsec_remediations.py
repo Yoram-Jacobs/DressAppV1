@@ -215,48 +215,19 @@ async def test_subscription_capture_enforces_ownership_and_paypal_verification()
             await payments.capture_subscription("ncp_fake_123", user={"id": "owner-1"})
         assert ncp_exc.value.status_code == 403
 
-        # Incomplete PayPal capture -> 402
-        with (
-            patch.object(payments.paypal_client, "has_real_credentials", return_value=True),
-            patch.object(
-                payments.paypal_client,
-                "capture_order",
-                new=AsyncMock(return_value={"status": "PENDING"}),
-            ),
-        ):
+        # Unconfirmed Atzmai subscription -> 402 outside dev/test mock mode
+        with patch("app.services.atzmai_client.is_mock_mode", return_value=False):
             with pytest.raises(HTTPException) as pend_exc:
                 await payments.capture_subscription("ORDER-SUB-REAL-1", user={"id": "owner-1"})
             assert pend_exc.value.status_code == 402
 
-        # Completed PayPal capture succeeds & provisions tier
-        with (
-            patch.object(payments.paypal_client, "has_real_credentials", return_value=True),
-            patch.object(
-                payments.paypal_client,
-                "capture_order",
-                new=AsyncMock(
-                    return_value={
-                        "purchase_units": [
-                            {
-                                "payments": {
-                                    "captures": [
-                                        {
-                                            "id": "CAP-SUB-1",
-                                            "status": "COMPLETED",
-                                            "amount": {"currency_code": "USD", "value": "15.00"},
-                                        }
-                                    ]
-                                }
-                            }
-                        ]
-                    }
-                ),
-            ),
-        ):
-            res = await payments.capture_subscription("ORDER-SUB-REAL-1", user={"id": "owner-1"})
+        # Webhook-confirmed Atzmai subscription returns already_captured idempotently
+        fake_db.atzmai_topups.docs[0]["status"] = "captured"
+        fake_db.users.docs[0]["subscription"] = {"is_active": True, "tier": "professional"}
+        res = await payments.capture_subscription("ORDER-SUB-REAL-1", user={"id": "owner-1"})
         assert res["ok"] is True
+        assert res["already_captured"] is True
         assert res["subscription"]["tier"] == "professional"
-        assert fake_db.users.docs[0]["subscription"]["tier"] == "professional"
 
 
 @pytest.mark.anyio

@@ -5,7 +5,6 @@ import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider } from '@/lib/auth';
 import { LocationProvider } from '@/lib/location';
-import { PayPalProvider } from '@/lib/paypal';
 import { AppLayout } from '@/components/AppLayout';
 import { PublicLegalLayout } from '@/components/PublicLegalLayout';
 import { PublicOnly } from '@/components/PublicOnly';
@@ -149,7 +148,6 @@ function App() {
       <HelmetProvider>
         <AuthProvider>
           <LocationProvider>
-            <PayPalProvider>
               <ErrorBoundary>
                 <Suspense fallback={<PageLoadingFallback />}>
                   <Routes>
@@ -217,7 +215,6 @@ function App() {
                   </Routes>
                 </Suspense>
               </ErrorBoundary>
-            </PayPalProvider>
           </LocationProvider>
         </AuthProvider>
       </HelmetProvider>

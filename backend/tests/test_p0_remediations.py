@@ -386,13 +386,24 @@ async def test_qa01_qa02_ai_credit_purchase_and_capture_guards() -> None:
             await ac.create_purchase(bad_payload, user=user)
         assert exc_info.value.status_code == 400
 
-    # Lookup by paypal_order_id + non-COMPLETED rejection + completed capture via atomic lock
+    # Lookup by paypal_order_id / atzmai_payment_id + unconfirmed rejection (402) + confirmed capture via atomic lock
+    fake_db.atzmai_topups = _FakeCollection()
     fake_db.ai_credit_purchases.docs.append(
         {
             "id": "ai_pur_123",
             "user_id": "buyer-1",
             "credits": 50,
-            "paypal_order_id": "PP-ORDER-999",
+            "atzmai_payment_id": "ATZ-ORDER-999",
+            "paypal_order_id": "ATZ-ORDER-999",
+            "status": "pending",
+        }
+    )
+    fake_db.atzmai_topups.docs.append(
+        {
+            "id": "ai_pur_123",
+            "user_id": "buyer-1",
+            "atzmai_payment_id": "ATZ-ORDER-999",
+            "type": "ai_credits",
             "status": "pending",
         }
     )
@@ -400,42 +411,29 @@ async def test_qa01_qa02_ai_credit_purchase_and_capture_guards() -> None:
     with (
         patch.object(ac, "get_db", return_value=fake_db),
         patch.object(ac.settings, "PAYPAL_MOCK_MODE", False),
-        patch.object(ac.paypal_client, "is_configured", return_value=True),
-        patch.object(
-            ac.paypal_client,
-            "capture_order",
-            new=AsyncMock(return_value={"status": "PENDING"}),
-        ),
+        patch.object(ac.atzmai_client, "is_mock_mode", return_value=False),
     ):
         with pytest.raises(HTTPException) as not_done:
-            await ac.capture_purchase("PP-ORDER-999", user=user)
+            await ac.capture_purchase("ATZ-ORDER-999", user=user)
         assert not_done.value.status_code == 402
         assert fake_db.ai_credit_purchases.docs[0]["status"] == "pending"
 
+    fake_db.atzmai_topups.docs[0]["status"] = "captured"
     add_paid_mock = AsyncMock(return_value=True)
     with (
         patch.object(ac, "get_db", return_value=fake_db),
         patch.object(ac.settings, "PAYPAL_MOCK_MODE", False),
-        patch.object(ac.paypal_client, "is_configured", return_value=True),
-        patch.object(
-            ac.paypal_client,
-            "capture_order",
-            new=AsyncMock(
-                return_value={
-                    "purchase_units": [{"payments": {"captures": [{"id": "CAP1", "status": "COMPLETED"}]}}]
-                }
-            ),
-        ),
+        patch.object(ac.atzmai_client, "is_mock_mode", return_value=False),
         patch("app.services.credit_manager.add_paid_credits", add_paid_mock),
     ):
-        ok_res = await ac.capture_purchase("PP-ORDER-999", user=user)
+        ok_res = await ac.capture_purchase("ATZ-ORDER-999", user=user)
         assert ok_res["success"] is True
         assert ok_res["credits_added"] == 50
         assert fake_db.ai_credit_purchases.docs[0]["status"] == "captured"
         add_paid_mock.assert_awaited_once_with("buyer-1", 50)
 
         # Replay returns already_captured without double-crediting
-        replay = await ac.capture_purchase("PP-ORDER-999", user=user)
+        replay = await ac.capture_purchase("ATZ-ORDER-999", user=user)
         assert replay["already_captured"] is True
         assert add_paid_mock.await_count == 1
 
@@ -445,11 +443,13 @@ async def test_qa02_capture_topup_has_db_and_enforces_completed_and_lock() -> No
     import app.api.v1.payments as pay_api
 
     fake_db = _FakeDB()
+    fake_db.atzmai_topups = _FakeCollection()
     fake_db.credit_topups.docs.append(
         {
             "id": "topup-1",
             "user_id": "buyer-1",
-            "paypal_order_id": "PP-TOP-1",
+            "atzmai_payment_id": "ATZ-TOP-1",
+            "paypal_order_id": "ATZ-TOP-1",
             "amount_cents": 500,
             "currency": "USD",
             "status": "pending",
@@ -458,11 +458,7 @@ async def test_qa02_capture_topup_has_db_and_enforces_completed_and_lock() -> No
 
     with (
         patch.object(pay_api, "get_db", return_value=fake_db),
-        patch.object(
-            pay_api.paypal_client,
-            "capture_order",
-            new=AsyncMock(return_value={"status": "PENDING"}),
-        ),
+        patch.object(pay_api.atzmai_client, "is_mock_mode", return_value=False),
     ):
         res = await pay_api.capture_topup("topup-1", user={"id": "buyer-1"})
         assert res["ok"] is False

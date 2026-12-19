@@ -868,7 +868,10 @@ async def fetch_invoice_and_receipt_attachments(amount_cents: int) -> list:
     """Fetch invoice and receipt PDF attachment paths from Atzmai Sachir API for the given transaction amount."""
     from app.services import atzmai_client
     from app.config import settings
-    
+
+    if not settings.ATZMAI_FETCH_INVOICE_PDFS:
+        return []
+
     agent_id = settings.ATZMAI_AGENT_ID
     attachments = []
     try:

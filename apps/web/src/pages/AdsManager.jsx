@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Loader2,
@@ -33,8 +33,7 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { PayPalCheckoutButton, extractPayPalErrorMessage } from '@/lib/paypal';
-import { Wallet } from 'lucide-react';
+import { Wallet, CreditCard } from 'lucide-react';
 import PrivacyBanner from '../assets/img/inner6.webp';
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
 import noexpert from "../assets/img/noexpert.svg";
@@ -62,12 +61,27 @@ const DEFAULT_CAMPAIGN = {
 export default function AdsManager() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const isPro = !!user?.professional?.is_professional;
+
+  useEffect(() => {
+    const topupStatus = searchParams.get('topup_status');
+    if (!topupStatus) return;
+    if (topupStatus === 'success') {
+      toast.success(t('credits.toppedUp', { defaultValue: 'Payment submitted! Credits will reflect momentarily.' }));
+    } else if (topupStatus === 'failed') {
+      toast.error(t('ads.saveFailed', { defaultValue: 'Payment was not completed. Please try again.' }));
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('topup_status');
+    next.delete('topup_id');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, t]);
 
   const load = async () => {
     try {
@@ -600,8 +614,7 @@ function TopupDialog({ open, onOpenChange, currency, onCurrencyChange, onTopped 
   const { t } = useTranslation();
   const [pack, setPack] = useState('25');
   const [custom, setCustom] = useState('');
-  const [, setTopup] = useState(null); // { topup_id, amount_cents, currency }
-  const [phase, setPhase] = useState('idle'); // idle | success
+  const [phase, setPhase] = useState('idle'); // idle | busy | success
   const presets = [
     { id: '10', label: '$10' },
     { id: '25', label: '$25' },
@@ -613,7 +626,6 @@ function TopupDialog({ open, onOpenChange, currency, onCurrencyChange, onTopped 
     if (!open) {
       setPack('25');
       setCustom('');
-      setTopup(null);
       setPhase('idle');
     }
   }, [open]);
@@ -622,35 +634,28 @@ function TopupDialog({ open, onOpenChange, currency, onCurrencyChange, onTopped 
   const canPay =
     pack !== 'custom' ? true : customCents >= 100 && customCents <= 100000;
 
-  const createOrder = async () => {
-    const body = { pack, currency };
-    if (pack === 'custom') body.custom_amount_cents = customCents;
-    const res = await api.creditsTopupCreate(body);
-    setTopup(res);
-    return { order_id: res.order_id, topup_id: res.topup_id };
-  };
-
-  const captureOrder = async ({ ctx }) => {
-    const res = await api.creditsTopupCapture(ctx.topup_id);
-    return res;
-  };
-
-  const onSuccess = async (res) => {
-    setPhase('success');
-    toast.success(t('credits.toppedUp'));
-    onTopped?.();
-    // Auto-close after a short pause
-    setTimeout(() => onOpenChange(false), 1200);
-    return res;
-  };
-
-  const onError = (err) => {
-    toast.error(
-      extractPayPalErrorMessage(
-        err,
-        t('ads.saveFailed', { defaultValue: 'Payment failed. Please try again.' }),
-      ),
-    );
+  const handleCheckout = async () => {
+    if (!canPay || phase === 'busy') return;
+    setPhase('busy');
+    try {
+      const body = { pack, currency };
+      if (pack === 'custom') body.custom_amount_cents = customCents;
+      const res = await api.creditsTopupCreate(body);
+      const checkoutUrl = res?.payment_url || res?.approve_url;
+      if (!checkoutUrl) {
+        throw new Error(t('ads.saveFailed', { defaultValue: 'Could not start checkout.' }));
+      }
+      onTopped?.();
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      const detail = err?.response?.data?.detail;
+      const msg =
+        typeof detail === 'string' && detail.trim()
+          ? detail
+          : detail?.message || err?.message || t('ads.saveFailed', { defaultValue: 'Payment failed. Please try again.' });
+      toast.error(msg);
+      setPhase('idle');
+    }
   };
 
   const amountLabel =
@@ -715,18 +720,24 @@ function TopupDialog({ open, onOpenChange, currency, onCurrencyChange, onTopped 
             </div>
           )}
           <div className="">
-            <PayPalCheckoutButton
-              currency={currency}
-              createOrder={createOrder}
-              captureOrder={captureOrder}
-              onSuccess={onSuccess}
-              onError={onError}
-              amountLabel={amountLabel}
-              disabled={!canPay || phase === 'success'}
-              testId="topup-paypal-button"
-            />
+            <Button
+              type="button"
+              onClick={handleCheckout}
+              disabled={!canPay || phase === 'busy' || phase === 'success'}
+              className="w-full rounded-xl bg-brand text-brand-foreground hover:bg-brand/90 font-semibold shadow-sm"
+              data-testid="topup-checkout-button"
+            >
+              {phase === 'busy' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4 me-2" />
+                  {amountLabel}
+                </>
+              )}
+            </Button>
             <div className="text-[12px] text-text-brand font-semibold mt-2 text-center">
-              {t('credits.paypalDisclosure')}
+              {t('credits.atzmaiDisclosure', { defaultValue: 'Secure checkout via Atzmai Sachir. Invoice & receipt issued automatically.' })}
             </div>
           </div>
         </div>

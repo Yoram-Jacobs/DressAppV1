@@ -29,7 +29,7 @@ from app.models.schemas import (
     TransactionFinancial,
     UserCredits,
 )
-from app.services import paypal_client
+from app.services import atzmai_client, paypal_client
 from app.services.auth import get_current_user
 from app.services.credit_manager import CREDIT_PACK_PRICES, add_paid_credits, credits_for_amount_cents
 
@@ -260,6 +260,89 @@ async def topup_history(
     return {"items": items, "total": len(items)}
 
 
+async def finalize_ad_credit_topup(
+    db: Any,
+    topup: dict[str, Any],
+    capture_id: str,
+    *,
+    user: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Atomically finalize an Atzmai-confirmed ad credit top-up and increment balances."""
+    topup_id = topup["id"]
+    now = _now_iso()
+    claim = await db.credit_topups.update_one(
+        {"id": topup_id, "status": {"$in": ["pending", "capturing", "failed"]}},
+        {
+            "$set": {
+                "status": "captured",
+                "atzmai_capture_id": capture_id,
+                "captured_at": now,
+                "updated_at": now,
+            }
+        },
+    )
+    if getattr(claim, "modified_count", 1) == 0:
+        return await db.credit_topups.find_one({"id": topup_id}, {"_id": 0}) or topup
+
+    user_id = topup["user_id"]
+    currency = topup.get("currency", "USD")
+    amount_cents = int(topup.get("amount_cents") or 0)
+
+    await db.user_credits.update_one(
+        {"user_id": user_id, "currency": currency},
+        {
+            "$inc": {"balance_cents": amount_cents},
+            "$setOnInsert": {
+                "id": str(uuid.uuid4()),
+                "user_id": user_id,
+                "currency": currency,
+                "created_at": now,
+            },
+            "$set": {"updated_at": now},
+        },
+        upsert=True,
+    )
+
+    pack_key = topup.get("pack")
+    credits_purchased = credits_for_amount_cents(amount_cents, pack_key)
+    await add_paid_credits(user_id, credits_purchased)
+
+    user_record = user or await db.users.find_one({"id": user_id}, {"_id": 0}) or {}
+    ai_config = (user_record.get("ai_configuration") or {})
+    await db.users.update_one(
+        {"id": user_id},
+        {
+            "$inc": {"ai_configuration.current_credits": credits_purchased},
+            "$set": {
+                "ai_configuration.credits_used_this_month": 0,
+                "ai_configuration.provider_mode": ai_config.get("provider_mode") or "standard",
+                "ai_configuration.selected_provider": ai_config.get("selected_provider") or "google_ai",
+                "ai_configuration.selected_model": ai_config.get("selected_model") or settings.DEFAULT_STYLIST_MODEL,
+            },
+        },
+    )
+
+    if user_record.get("email"):
+        import asyncio
+        from app.services.email_service import send_thank_you_payment, fetch_invoice_and_receipt_attachments
+
+        async def _send_receipt() -> None:
+            attachments = await fetch_invoice_and_receipt_attachments(amount_cents)
+            await send_thank_you_payment(
+                to=user_record["email"],
+                user=user_record,
+                amount_cents=amount_cents,
+                currency=currency,
+                credits_purchased=credits_purchased,
+                transaction_id=capture_id or topup_id,
+                attachments=attachments,
+            )
+
+        asyncio.create_task(_send_receipt())
+
+    return await db.credit_topups.find_one({"id": topup_id}, {"_id": 0}) or topup
+
+
 @credits_router.post("/topup")
 async def create_topup(
     payload: TopupIn, user: dict = Depends(get_current_user)
@@ -288,20 +371,87 @@ async def create_topup(
         pack=payload.pack,
     )
     doc = topup.model_dump()
+    webhook_token = secrets.token_urlsafe(24)
+    redirect_url = f"{settings.APP_PUBLIC_URL}/ads?topup_status=success&topup_id={topup.id}"
+    fail_redirect_url = f"{settings.APP_PUBLIC_URL}/ads?topup_status=failed&topup_id={topup.id}"
+    callback_url = f"{settings.APP_PUBLIC_URL}/api/v1/atzmai/webhook?token={webhook_token}"
+    customer_name = (
+        f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+        or user.get("display_name")
+        or (user.get("email") or "DressApp User").split("@")[0]
+    )
 
     try:
-        order = await paypal_client.create_order(
-            amount_cents=amount_cents,
+        resp = await atzmai_client.generate_payment_link(
+            items=[
+                {
+                    "amount": round(amount_cents / 100.0, 2),
+                    "description": f"DressApp Ad Credit Top-Up ({currency} {amount_cents/100:.2f})",
+                }
+            ],
+            customer_name=customer_name,
+            email=user.get("email") or "customer@dressapp.co",
+            phone=user.get("phone") or "0500000000",
+            language="he",
+            redirect_url=redirect_url,
+            fail_redirect_url=fail_redirect_url,
+            callback_url=callback_url,
+            atzmai_client_id=user["id"],
             currency=currency,
-            reference_id=f"topup:{topup.id}",
-            description=f"DressApp AI credit pack top-up ({currency} {amount_cents/100:.2f})",
-            custom_id=topup.id,
         )
-    except paypal_client.PayPalError as exc:
-        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
-    doc["paypal_order_id"] = order["id"]
+    except atzmai_client.AtzmaiError as exc:
+        raise HTTPException(502, atzmai_client.format_http_error_detail(exc)) from exc
+
+    body_data = resp.get("body") if isinstance(resp, dict) else {}
+    if not isinstance(body_data, dict):
+        body_data = {}
+    atzmai_payment_id = body_data.get("atzmai_payment_id")
+    payment_url = body_data.get("url")
+    if not atzmai_payment_id or not payment_url:
+        raise HTTPException(
+            502,
+            {
+                "code": "atzmai_error",
+                "message": "Invalid response from Atzmai Sachir payment gateway.",
+                "atzmai_error": str(resp)[:300],
+            },
+        )
+
+    now = _now_iso()
+    doc["atzmai_payment_id"] = atzmai_payment_id
+    doc["paypal_order_id"] = atzmai_payment_id  # backward-compatible lookup field
+    doc["payment_provider"] = "atzmai"
+    doc["payment_url"] = payment_url
     await db.credit_topups.insert_one(doc)
-    return {"topup_id": topup.id, "order_id": order["id"], "amount_cents": amount_cents, "currency": currency}
+
+    await db.atzmai_topups.insert_one(
+        {
+            "id": topup.id,
+            "atzmai_payment_id": atzmai_payment_id,
+            "webhook_token": webhook_token,
+            "payment_provider": "atzmai",
+            "user_id": user["id"],
+            "amount_cents": amount_cents,
+            "currency": currency,
+            "type": "ad_topup",
+            "topup_id": topup.id,
+            "status": "pending",
+            "payment_url": payment_url,
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
+
+    return {
+        "provider": "atzmai",
+        "topup_id": topup.id,
+        "order_id": atzmai_payment_id,
+        "atzmai_payment_id": atzmai_payment_id,
+        "amount_cents": amount_cents,
+        "currency": currency,
+        "payment_url": payment_url,
+        "approve_url": payment_url,
+    }
 
 
 @credits_router.post("/topup/{topup_id}/capture")
@@ -316,9 +466,9 @@ async def capture_topup(
         raise HTTPException(404, "Topup not found")
     if topup.get("status") == "captured":
         return {"ok": True, "already_captured": True, "topup": topup}
-    order_id = topup.get("paypal_order_id")
+    order_id = topup.get("atzmai_payment_id") or topup.get("paypal_order_id")
     if not order_id:
-        raise HTTPException(400, "Topup has no PayPal order id")
+        raise HTTPException(400, "Topup has no payment order id")
 
     # Atomically claim capture lock to prevent concurrent double-crediting
     lock_res = await db.credit_topups.update_one(
@@ -331,99 +481,39 @@ async def capture_topup(
             return {"ok": True, "already_captured": True, "topup": latest}
         raise HTTPException(409, "Topup capture is already in progress")
 
-    try:
-        captured = await paypal_client.capture_order(order_id)
-    except paypal_client.PayPalError as exc:
+    atzmai_doc = await db.atzmai_topups.find_one(
+        {"atzmai_payment_id": order_id, "user_id": user["id"]}
+    )
+    is_confirmed = bool(atzmai_doc and atzmai_doc.get("status") == "captured") or atzmai_client.is_mock_mode()
+
+    if not is_confirmed:
         await db.credit_topups.update_one(
-            {"id": topup_id}, {"$set": {"status": "failed", "updated_at": _now_iso()}}
+            {"id": topup_id},
+            {"$set": {"status": "pending", "updated_at": _now_iso()}},
         )
-        raise HTTPException(502, paypal_client.format_http_error_detail(exc)) from exc
-
-    captures = (
-        (captured.get("purchase_units") or [{}])[0]
-        .get("payments", {})
-        .get("captures", [])
-    )
-    first_capture = captures[0] if captures and isinstance(captures[0], dict) else {}
-    ok, capture_id, payer_email, _reason = paypal_client.verify_capture_result(
-        captured,
-        expected_amount_cents=int(topup.get("amount_cents") or 0),
-        expected_currency=str(topup.get("currency") or "USD"),
-        allow_mock=settings.allow_mock_payments(),
-    )
-    if not ok and not captures and first_capture == {} and captured.get("mock") and settings.allow_mock_payments():
-        ok = str(captured.get("status") or "").upper() == "COMPLETED"
-
-    new_status = "captured" if ok else "pending"
-    await db.credit_topups.update_one(
-        {"id": topup_id},
-        {
-            "$set": {
-                "status": new_status,
-                "paypal_capture_id": capture_id,
-                "captured_at": _now_iso(),
-                "payer_email": payer_email,
-                "updated_at": _now_iso(),
-            }
-        },
-    )
-
-    if new_status == "captured":
-        # Credit balance atomically.
-        await db.user_credits.update_one(
-            {"user_id": user["id"], "currency": topup["currency"]},
-            {
-                "$inc": {"balance_cents": int(topup["amount_cents"])},
-                "$setOnInsert": {
-                    "id": str(uuid.uuid4()),
-                    "user_id": user["id"],
-                    "currency": topup["currency"],
-                    "created_at": _now_iso(),
-                },
-                "$set": {"updated_at": _now_iso()},
+        final = await db.credit_topups.find_one({"id": topup_id}, {"_id": 0})
+        balance = await _get_or_create_credits(db, user["id"], topup["currency"])
+        return {
+            "ok": False,
+            "topup": final,
+            "balance": {
+                "currency": balance["currency"],
+                "balance_cents": balance.get("balance_cents", 0),
             },
-            upsert=True,
+        }
+
+    if atzmai_doc and atzmai_doc.get("status") != "captured" and atzmai_client.is_mock_mode():
+        await db.atzmai_topups.update_one(
+            {"atzmai_payment_id": order_id, "user_id": user["id"]},
+            {"$set": {"status": "captured", "updated_at": _now_iso()}},
         )
 
-        # Update user's profile credits and credit bucket with purchased paid credits
-        pack_key = topup.get("pack")
-        credits_purchased = credits_for_amount_cents(int(topup["amount_cents"]), pack_key)
-        await add_paid_credits(user["id"], credits_purchased)
-
-        ai_config = user.get("ai_configuration") or {}
-        await db.users.update_one(
-            {"id": user["id"]},
-            {
-                "$inc": {"ai_configuration.current_credits": credits_purchased},
-                "$set": {
-                    "ai_configuration.credits_used_this_month": 0,
-                    "ai_configuration.provider_mode": ai_config.get("provider_mode") or "standard",
-                    "ai_configuration.selected_provider": ai_config.get("selected_provider") or "google_ai",
-                    "ai_configuration.selected_model": ai_config.get("selected_model") or settings.DEFAULT_STYLIST_MODEL,
-                },
-            },
-        )
-
-        # Dispatch localized thank-you receipt email
-        import asyncio
-        from app.services.email_service import send_thank_you_payment, fetch_invoice_and_receipt_attachments
-        async def fetch_and_send():
-            attachments = await fetch_invoice_and_receipt_attachments(int(topup["amount_cents"]))
-            await send_thank_you_payment(
-                to=user["email"],
-                user=user,
-                amount_cents=int(topup["amount_cents"]),
-                currency=topup["currency"],
-                credits_purchased=credits_purchased,
-                transaction_id=capture_id or topup_id,
-                attachments=attachments,
-            )
-        asyncio.create_task(fetch_and_send())
-
-    final = await db.credit_topups.find_one({"id": topup_id}, {"_id": 0})
+    final = await finalize_ad_credit_topup(
+        db, topup, capture_id=f"atz_cap_{order_id[:12]}", user=user
+    )
     balance = await _get_or_create_credits(db, user["id"], topup["currency"])
     return {
-        "ok": new_status == "captured",
+        "ok": True,
         "topup": final,
         "balance": {
             "currency": balance["currency"],
@@ -844,6 +934,55 @@ class SubscribeIn(BaseModel):
     cancel_url: str | None = None
  
  
+async def activate_subscription_from_topup(
+    db: Any,
+    topup: dict[str, Any],
+    user_id: str,
+) -> tuple[dict[str, Any], int]:
+    """Activate a user's membership subscription from a confirmed Atzmai payment."""
+    from datetime import timedelta
+
+    plan_type = topup.get("plan_type") or "monthly"
+    duration_days = 365 if plan_type == "yearly" else 30
+    now_iso = _now_iso()
+    expires_at = (datetime.now(timezone.utc) + timedelta(days=duration_days)).isoformat()
+
+    tier = topup.get("tier", "manager")
+    if tier == "pro":
+        tier = "manager"
+    elif tier == "business":
+        tier = "professional"
+    if not tier:
+        tier = "manager"
+
+    atzmai_sub_id = topup.get("atzmai_payment_id") or topup.get("id")
+    sub_doc = {
+        "is_active": True,
+        "plan_type": plan_type,
+        "tier": tier,
+        "stripe_subscription_id": None,
+        "paypal_subscription_id": None,
+        "atzmai_subscription_id": atzmai_sub_id,
+        "expires_at": expires_at,
+        "last_credit_cycle_start": now_iso,
+        "cancelled_at": None,
+    }
+
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"subscription": sub_doc, "updated_at": now_iso}},
+    )
+
+    from app.services.billing_service import restore_plan_demotion_items
+    from app.services.credit_manager import ensure_monthly_subscription_credits
+
+    restored_count = await restore_plan_demotion_items(db, user_id)
+    user_record = await db.users.find_one({"id": user_id})
+    if user_record:
+        await ensure_monthly_subscription_credits(user_record, db)
+    return sub_doc, restored_count
+
+
 @paypal_router.post("/subscribe")
 async def create_subscription_order(
     payload: SubscribeIn,
@@ -867,55 +1006,65 @@ async def create_subscription_order(
     amount = prices.get(tier, prices["manager"])[payload.plan_type]
     amount_cents = int(round(amount * 100))
 
-    validated_return = validate_app_redirect_url(payload.return_url, "return_url")
-    validated_cancel = validate_app_redirect_url(payload.cancel_url, "cancel_url")
+    validated_return = validate_app_redirect_url(
+        payload.return_url, "return_url", allow_mobile_schemes=True
+    )
     redirect_url = validated_return or f"{settings.APP_PUBLIC_URL}/profile?sub_status=success"
-    cancel_url = validated_cancel or f"{settings.APP_PUBLIC_URL}/profile?sub_status=cancel"
 
     sub_record_id = f"sub_{uuid.uuid4().hex[:16]}"
-    paypal_order_id = f"MOCK-SUB-{uuid.uuid4().hex[:12].upper()}"
-    payment_url = (
-        f"{redirect_url}&token={paypal_order_id}"
-        if "?" in redirect_url
-        else f"{redirect_url}?token={paypal_order_id}"
+    webhook_token = secrets.token_urlsafe(24)
+    sep = "&" if "?" in redirect_url else "?"
+    redirect_with_token = f"{redirect_url}{sep}token={sub_record_id}"
+    callback_url = f"{settings.APP_PUBLIC_URL}/api/v1/atzmai/webhook?token={webhook_token}"
+    customer_name = (
+        f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+        or user.get("display_name")
+        or (user.get("email") or "DressApp User").split("@")[0]
     )
+    recurring_period = 4 if payload.plan_type == "yearly" else 3
+    payments_count = 12 if payload.plan_type == "yearly" else 999
+    start_date = datetime.now(timezone.utc).strftime("%d/%m/%Y")
 
-    if not settings.allow_mock_payments():
-        if not paypal_client.has_real_credentials():
-            raise HTTPException(
-                503,
-                "PayPal is not configured for subscription checkout.",
-            )
-        try:
-            order = await paypal_client.create_order(
-                amount_cents=amount_cents,
-                currency="USD",
-                reference_id=f"sub:{tier}:{payload.plan_type}:{sub_record_id}",
-                description=f"DressApp {tier.title()} Plan ({payload.plan_type})",
-                return_url=redirect_url,
-                cancel_url=cancel_url,
-                custom_id=sub_record_id,
-            )
-            paypal_order_id = order["id"]
-            approve_href = None
-            for link in order.get("links", []):
-                if link.get("rel") == "approve":
-                    approve_href = link.get("href")
-                    break
-            if not approve_href:
-                raise HTTPException(502, "PayPal order did not return an approval link")
-            payment_url = approve_href
-        except HTTPException:
-            raise
-        except Exception as exc:
-            logger.error("PayPal create_order failed for subscription: %s", exc)
-            raise HTTPException(502, f"PayPal error: {exc}") from exc
+    try:
+        resp = await atzmai_client.generate_recurring_payment_link(
+            amount=amount,
+            description=f"DressApp {tier.title()} Plan ({payload.plan_type})",
+            email=user.get("email") or "customer@dressapp.co",
+            phone=user.get("phone") or "0500000000",
+            customer_name=customer_name,
+            recurring_period=recurring_period,
+            payments_count=payments_count,
+            start_date=start_date,
+            redirect_url=redirect_with_token,
+            callback_url=callback_url,
+            atzmai_client_id=user["id"],
+            currency="USD",
+        )
+    except atzmai_client.AtzmaiError as exc:
+        raise HTTPException(502, atzmai_client.format_http_error_detail(exc)) from exc
+
+    body_data = resp.get("body") if isinstance(resp, dict) else {}
+    if not isinstance(body_data, dict):
+        body_data = {}
+    atzmai_payment_id = body_data.get("atzmai_payment_id")
+    payment_url = body_data.get("url")
+    if not atzmai_payment_id or not payment_url:
+        raise HTTPException(
+            502,
+            {
+                "code": "atzmai_error",
+                "message": "Invalid response from Atzmai Sachir recurring payment gateway.",
+                "atzmai_error": str(resp)[:300],
+            },
+        )
 
     db = get_db()
+    now = _now_iso()
     topup_doc = {
         "id": sub_record_id,
-        "atzmai_payment_id": paypal_order_id,
-        "paypal_order_id": paypal_order_id,
+        "atzmai_payment_id": atzmai_payment_id,
+        "webhook_token": webhook_token,
+        "payment_provider": "atzmai",
         "user_id": user["id"],
         "amount_cents": amount_cents,
         "currency": "USD",
@@ -924,16 +1073,18 @@ async def create_subscription_order(
         "plan_type": payload.plan_type,
         "status": "pending",
         "payment_url": payment_url,
-        "created_at": _now_iso(),
-        "updated_at": _now_iso(),
+        "created_at": now,
+        "updated_at": now,
     }
-
     await db.atzmai_topups.insert_one(topup_doc)
 
     return {
-        "subscription_id": paypal_order_id,
+        "provider": "atzmai",
+        "subscription_id": atzmai_payment_id,
+        "record_id": sub_record_id,
         "status": "APPROVAL_PENDING",
         "approve_url": payment_url,
+        "payment_url": payment_url,
     }
 
 
@@ -942,11 +1093,15 @@ async def capture_subscription(
     subscription_id: str,
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
-    from datetime import datetime, timezone, timedelta
-
     db = get_db()
     topup = await db.atzmai_topups.find_one(
-        {"atzmai_payment_id": subscription_id, "user_id": user["id"]}
+        {
+            "$or": [
+                {"atzmai_payment_id": subscription_id},
+                {"id": subscription_id},
+            ],
+            "user_id": user["id"],
+        }
     )
     if not topup:
         raise HTTPException(404, "Subscription transaction not found")
@@ -955,111 +1110,42 @@ async def capture_subscription(
         existing_sub = (await db.users.find_one({"id": user["id"]}, {"_id": 0, "subscription": 1}) or {}).get("subscription") or {}
         return {"ok": True, "already_captured": True, "subscription": existing_sub}
 
-    is_mock_order = subscription_id.startswith("MOCK-") or subscription_id.startswith("mock_") or subscription_id.startswith("ncp_")
+    is_mock_order = (
+        subscription_id.startswith("MOCK-")
+        or subscription_id.startswith("mock_")
+        or subscription_id.startswith("ncp_")
+    )
     if is_mock_order and not settings.allow_mock_payments():
         raise HTTPException(403, "Unverified or mock subscription tokens are disabled outside dev/test")
 
-    # Atomically claim capture lock to prevent concurrent duplicate provisioning
+    if not atzmai_client.is_mock_mode():
+        raise HTTPException(
+            402,
+            "Subscription payment has not been confirmed by Atzmai Sachir yet.",
+        )
+
+    lookup_key = topup.get("atzmai_payment_id") or subscription_id
     lock_res = await db.atzmai_topups.update_one(
-        {"atzmai_payment_id": subscription_id, "user_id": user["id"], "status": {"$in": ["pending", "failed"]}},
-        {"$set": {"status": "capturing", "updated_at": _now_iso()}},
+        {"atzmai_payment_id": lookup_key, "user_id": user["id"], "status": {"$in": ["pending", "failed"]}},
+        {"$set": {"status": "captured", "captured_at": _now_iso(), "updated_at": _now_iso()}},
     )
     if getattr(lock_res, "modified_count", 1) == 0:
         raise HTTPException(409, "Subscription capture is already in progress")
 
-    capture_id: str | None = None
-    if not settings.allow_mock_payments():
-        if not paypal_client.has_real_credentials():
-            await db.atzmai_topups.update_one(
-                {"atzmai_payment_id": subscription_id, "user_id": user["id"]},
-                {"$set": {"status": "failed", "updated_at": _now_iso()}},
-            )
-            raise HTTPException(503, "PayPal is not configured to capture subscription")
-        try:
-            captured = await paypal_client.capture_order(subscription_id)
-        except Exception as exc:
-            await db.atzmai_topups.update_one(
-                {"atzmai_payment_id": subscription_id, "user_id": user["id"]},
-                {"$set": {"status": "failed", "updated_at": _now_iso()}},
-            )
-            raise HTTPException(502, f"PayPal capture failed: {exc}") from exc
-
-        ok, capture_id, _payer, reason = paypal_client.verify_capture_result(
-            captured,
-            expected_amount_cents=int(topup.get("amount_cents") or 0),
-            expected_currency=str(topup.get("currency") or "USD"),
-            allow_mock=False,
-        )
-        if not ok:
-            await db.atzmai_topups.update_one(
-                {"atzmai_payment_id": subscription_id, "user_id": user["id"]},
-                {"$set": {"status": "pending", "updated_at": _now_iso()}},
-            )
-            raise HTTPException(402, f"Subscription payment has not been captured ({reason})")
-
-    await db.atzmai_topups.update_one(
-        {"atzmai_payment_id": subscription_id, "user_id": user["id"]},
-        {
-            "$set": {
-                "status": "captured",
-                "paypal_capture_id": capture_id,
-                "captured_at": _now_iso(),
-                "updated_at": _now_iso(),
-            }
-        },
-    )
-        
-    duration_days = 365 if topup["plan_type"] == "yearly" else 30
-    expires_at = (datetime.now(timezone.utc) + timedelta(days=duration_days)).isoformat()
-    
-    tier = topup.get("tier", "manager")
-    if tier == "pro":
-        tier = "manager"
-    elif tier == "business":
-        tier = "professional"
-    if not tier:
-        tier = "manager"
-
-    sub_doc = {
-        "is_active": True,
-        "plan_type": topup["plan_type"],
-        "tier": tier,
-        "stripe_subscription_id": None,
-        "paypal_subscription_id": None,
-        "atzmai_subscription_id": subscription_id,
-        "expires_at": expires_at,
-        "last_credit_cycle_start": _now_iso(),
-        "cancelled_at": None,
-    }
-    
-    await db.users.update_one(
-        {"id": user["id"]},
-        {
-            "$set": {
-                "subscription": sub_doc,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-        },
-    )
-
-    # Immediately provision the 100 non-cumulative monthly AI credits & restore archived items
-    from app.services.billing_service import restore_plan_demotion_items
-    from app.services.credit_manager import ensure_monthly_subscription_credits
-    restored_count = await restore_plan_demotion_items(db, user["id"])
+    sub_doc, restored_count = await activate_subscription_from_topup(db, topup, user["id"])
     user_record = await db.users.find_one({"id": user["id"]})
-    if user_record:
-        await ensure_monthly_subscription_credits(user_record, db)
     if user_record:
         try:
             from app.api.v1.atzmai import trigger_success_email
             import asyncio
+
             asyncio.create_task(
                 trigger_success_email(
                     user_record=user_record,
                     amount_cents=int(topup["amount_cents"]),
                     currency=topup.get("currency", "USD"),
                     credits_purchased=0,
-                    atzmai_payment_id=subscription_id
+                    atzmai_payment_id=lookup_key,
                 )
             )
         except Exception as e:
@@ -1072,17 +1158,13 @@ async def capture_subscription(
 async def cancel_subscription_endpoint(
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
-    from app.services import paypal_client
     from app.services.billing_service import demote_user_to_free_plan
 
     sub_info = user.get("subscription") or {}
-    sub_id = sub_info.get("atzmai_subscription_id") or sub_info.get("paypal_subscription_id")
+    sub_id = sub_info.get("atzmai_subscription_id")
     if sub_id:
         try:
-            if sub_info.get("atzmai_subscription_id"):
-                await atzmai_client.cancel_subscription(sub_id)
-            else:
-                await paypal_client.cancel_subscription(sub_id)
+            await atzmai_client.cancel_subscription(sub_id)
         except Exception as exc:
             logger.warning("External subscription cancellation warning for %s: %s", sub_id, exc)
 

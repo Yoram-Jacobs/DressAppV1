@@ -12,6 +12,8 @@ Everything AI-credit-related lives here:
 from __future__ import annotations
 
 import logging
+import secrets
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Literal, Dict
 
@@ -22,7 +24,7 @@ from app.db.database import get_db
 from app.models.schemas import User
 from app.models.credit import prune_expired_buckets
 
-from app.services import paypal_client
+from app.services import atzmai_client
 from app.services.auth import get_current_user, get_current_user_optional
 from app.services.credit_manager import CREDIT_PACK_PRICES
 from app.services.pricing import apply_credit_rollover as apply_daily_allocation
@@ -76,16 +78,12 @@ def _now_iso() -> str:
 
 
 def _require_configured() -> None:
-    if not paypal_client.is_configured():
+    if not atzmai_client.has_real_credentials() and not atzmai_client.is_mock_mode():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             {
-                "code": "paypal_not_configured",
-                "message": (
-                    "PayPal is not configured on this environment. Add "
-                    "PAYPAL_SANDBOX_CLIENT_ID + PAYPAL_SANDBOX_SECRET "
-                    "to /app/backend/.env and restart."
-                ),
+                "code": "atzmai_not_configured",
+                "message": "Atzmai Sachir payment gateway is not configured on this environment.",
             },
         )
 
@@ -262,15 +260,55 @@ async def get_balance(
     }
 
 
+async def finalize_ai_credit_purchase(
+    db: Any,
+    purchase: dict[str, Any],
+) -> dict[str, Any]:
+    """Atomically provision paid AI credits from a confirmed Atzmai payment."""
+    purchase_id = purchase["id"]
+    user_id = purchase["user_id"]
+    credits_to_add = int(purchase["credits"])
+
+    lock_res = await db.ai_credit_purchases.update_one(
+        {"id": purchase_id, "user_id": user_id, "status": {"$in": ["pending", "failed"]}},
+        {"$set": {"status": "capturing", "updated_at": _now_iso()}},
+    )
+    if getattr(lock_res, "modified_count", 1) == 0:
+        latest = await db.ai_credit_purchases.find_one({"id": purchase_id, "user_id": user_id}) or {}
+        if latest.get("status") == "captured":
+            return {"success": True, "already_captured": True, "credits_added": latest.get("credits", credits_to_add)}
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Purchase capture is already in progress")
+
+    from app.services.credit_manager import add_paid_credits
+
+    credited = await add_paid_credits(user_id, credits_to_add)
+    if not credited:
+        await db.ai_credit_purchases.update_one(
+            {"id": purchase_id},
+            {"$set": {"status": "failed", "updated_at": _now_iso()}},
+        )
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to provision paid credits")
+
+    now = _now_iso()
+    await db.ai_credit_purchases.update_one(
+        {"id": purchase_id},
+        {"$set": {"status": "captured", "captured_at": now, "updated_at": now}},
+    )
+
+    return {
+        "success": True,
+        "purchase_id": purchase_id,
+        "credits_added": credits_to_add,
+        "message": f"Successfully added {credits_to_add} AI credits to your account!",
+    }
+
+
 @ai_credits_router.post("/purchase")
 async def create_purchase(
     payload: AiCreditPurchaseIn,
     user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    """Create PayPal order for purchasing AI credit packs (10 for $3, 50 for $12, 100 for $20)."""
-    import uuid
-    from app.services import paypal_client
-
+    """Create an Atzmai Sachir checkout link for AI credit packs (10 for $3, 50 for $12, 100 for $20)."""
     currency = payload.currency.upper()
     pack = payload.pack
     amount_cents = _CREDIT_PACK_PRICES_CENTS.get(pack, 300)
@@ -280,42 +318,56 @@ async def create_purchase(
     validated_cancel = _validate_checkout_redirect_url(payload.cancel_url, "cancel_url")
 
     purchase_id = f"ai_pur_{uuid.uuid4().hex[:16]}"
+    webhook_token = secrets.token_urlsafe(24)
     description = f"DressApp AI Credit Pack ({credits_amount} credits)"
 
-    db = get_db()
-    approve_url = (
-        f"{validated_return}{'&' if '?' in validated_return else '?'}token={purchase_id}"
-        if validated_return
-        else f"{settings.APP_PUBLIC_URL}/pricing?credit_status=success&token={purchase_id}"
+    base_return = validated_return or f"{settings.APP_PUBLIC_URL}/pricing?credit_status=success"
+    sep = "&" if "?" in base_return else "?"
+    redirect_url = f"{base_return}{sep}token={purchase_id}"
+    fail_redirect_url = validated_cancel or f"{settings.APP_PUBLIC_URL}/pricing?credit_status=cancel"
+    callback_url = f"{settings.APP_PUBLIC_URL}/api/v1/atzmai/webhook?token={webhook_token}"
+    customer_name = (
+        f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+        or user.get("display_name")
+        or (user.get("email") or "DressApp User").split("@")[0]
     )
-    cancel_url = validated_cancel or f"{settings.APP_PUBLIC_URL}/pricing?credit_status=cancel"
-    order_id = f"mock_{purchase_id}"
 
-    if not settings.allow_mock_payments():
-        if not paypal_client.has_real_credentials():
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="PayPal is not configured for live credit purchases.",
-            )
-        try:
-            order = await paypal_client.create_order(
-                amount_cents=amount_cents,
-                currency=currency,
-                reference_id=f"aipack:{purchase_id}",
-                description=description,
-                return_url=validated_return or f"{settings.APP_PUBLIC_URL}/pricing?credit_status=success",
-                cancel_url=cancel_url,
-                custom_id=purchase_id,
-            )
-            order_id = order["id"]
-            for link in order.get("links", []):
-                if link.get("rel") == "approve":
-                    approve_url = link.get("href")
-                    break
-        except Exception as exc:
-            logger.error("PayPal create order failed for credit pack: %s", exc)
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"PayPal error: {exc}")
+    try:
+        resp = await atzmai_client.generate_payment_link(
+            items=[{"amount": round(amount_cents / 100.0, 2), "description": description}],
+            customer_name=customer_name,
+            email=user.get("email") or "customer@dressapp.co",
+            phone=user.get("phone") or "0500000000",
+            language="he",
+            redirect_url=redirect_url,
+            fail_redirect_url=fail_redirect_url,
+            callback_url=callback_url,
+            atzmai_client_id=user["id"],
+            currency=currency,
+        )
+    except atzmai_client.AtzmaiError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            detail=atzmai_client.format_http_error_detail(exc),
+        ) from exc
 
+    body_data = resp.get("body") if isinstance(resp, dict) else {}
+    if not isinstance(body_data, dict):
+        body_data = {}
+    order_id = body_data.get("atzmai_payment_id")
+    approve_url = body_data.get("url")
+    if not order_id or not approve_url:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            detail={
+                "code": "atzmai_error",
+                "message": "Invalid response from Atzmai Sachir payment gateway.",
+                "atzmai_error": str(resp)[:300],
+            },
+        )
+
+    db = get_db()
+    now = _now_iso()
     doc = {
         "id": purchase_id,
         "user_id": user["id"],
@@ -323,18 +375,42 @@ async def create_purchase(
         "credits": credits_amount,
         "amount_cents": amount_cents,
         "currency": currency,
-        "paypal_order_id": order_id,
+        "atzmai_payment_id": order_id,
+        "paypal_order_id": order_id,  # backward-compatible lookup field
+        "payment_provider": "atzmai",
+        "payment_url": approve_url,
         "status": "pending",
-        "created_at": _now_iso(),
-        "updated_at": _now_iso(),
+        "created_at": now,
+        "updated_at": now,
     }
     await db.ai_credit_purchases.insert_one(doc)
 
+    await db.atzmai_topups.insert_one(
+        {
+            "id": purchase_id,
+            "atzmai_payment_id": order_id,
+            "webhook_token": webhook_token,
+            "payment_provider": "atzmai",
+            "user_id": user["id"],
+            "amount_cents": amount_cents,
+            "currency": currency,
+            "type": "ai_credits",
+            "purchase_id": purchase_id,
+            "credits": credits_amount,
+            "status": "pending",
+            "payment_url": approve_url,
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
+
     return {
         "success": True,
+        "provider": "atzmai",
         "purchase_id": purchase_id,
         "order_id": order_id,
         "approve_url": approve_url,
+        "payment_url": approve_url,
         "credits": credits_amount,
         "amount_cents": amount_cents,
     }
@@ -345,11 +421,15 @@ async def capture_purchase(
     purchase_id: str,
     user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    """Capture payment and provision paid credits that never expire."""
+    """Confirm Atzmai payment and provision paid credits that never expire."""
     db = get_db()
     purchase = await db.ai_credit_purchases.find_one(
         {
-            "$or": [{"id": purchase_id}, {"paypal_order_id": purchase_id}],
+            "$or": [
+                {"id": purchase_id},
+                {"atzmai_payment_id": purchase_id},
+                {"paypal_order_id": purchase_id},
+            ],
             "user_id": user["id"],
         }
     )
@@ -359,18 +439,7 @@ async def capture_purchase(
     if purchase.get("status") == "captured":
         return {"success": True, "already_captured": True, "credits_added": purchase["credits"]}
 
-    # Atomically acquire capture lock so concurrent requests cannot double-credit
-    lock_res = await db.ai_credit_purchases.update_one(
-        {"id": purchase["id"], "user_id": user["id"], "status": {"$in": ["pending", "failed"]}},
-        {"$set": {"status": "capturing", "updated_at": _now_iso()}},
-    )
-    if getattr(lock_res, "modified_count", 1) == 0:
-        latest = await db.ai_credit_purchases.find_one({"id": purchase["id"], "user_id": user["id"]}) or {}
-        if latest.get("status") == "captured":
-            return {"success": True, "already_captured": True, "credits_added": latest.get("credits", purchase["credits"])}
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="Purchase capture is already in progress")
-
-    order_id = purchase.get("paypal_order_id") or ""
+    order_id = purchase.get("atzmai_payment_id") or purchase.get("paypal_order_id") or ""
     is_mock_order = order_id.startswith("mock_") or order_id.startswith("MOCK-")
     if is_mock_order and not settings.allow_mock_payments():
         await db.ai_credit_purchases.update_one(
@@ -379,63 +448,26 @@ async def capture_purchase(
         )
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Mock payment orders are disabled outside dev/test")
 
-    if not settings.allow_mock_payments():
-        if not paypal_client.is_configured() or not order_id:
-            await db.ai_credit_purchases.update_one(
-                {"id": purchase["id"]},
-                {"$set": {"status": "failed", "updated_at": _now_iso()}},
-            )
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="PayPal verification is required to capture credit purchases",
-            )
-        try:
-            captured = await paypal_client.capture_order(order_id)
-        except Exception as exc:
-            await db.ai_credit_purchases.update_one(
-                {"id": purchase["id"]},
-                {"$set": {"status": "failed", "updated_at": _now_iso()}},
-            )
-            logger.error("PayPal capture error for credit pack %s: %s", purchase_id, exc)
-            raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"PayPal capture failed: {exc}")
-
-        ok, _, _, reason = paypal_client.verify_capture_result(
-            captured,
-            expected_amount_cents=int(purchase.get("amount_cents") or 0),
-            expected_currency=str(purchase.get("currency") or "USD"),
-            allow_mock=False,
-        )
-        if not ok:
-            await db.ai_credit_purchases.update_one(
-                {"id": purchase["id"]},
-                {"$set": {"status": "pending", "updated_at": _now_iso()}},
-            )
-            raise HTTPException(
-                status.HTTP_402_PAYMENT_REQUIRED,
-                detail=f"PayPal capture did not complete ({reason})",
-            )
-
-    credits_to_add = int(purchase["credits"])
-    from app.services.credit_manager import add_paid_credits
-    credited = await add_paid_credits(user["id"], credits_to_add)
-    if not credited:
-        await db.ai_credit_purchases.update_one(
-            {"id": purchase["id"]},
-            {"$set": {"status": "failed", "updated_at": _now_iso()}},
-        )
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to provision paid credits")
-
-    await db.ai_credit_purchases.update_one(
-        {"id": purchase["id"]},
-        {"$set": {"status": "captured", "captured_at": _now_iso(), "updated_at": _now_iso()}}
+    atzmai_doc = await db.atzmai_topups.find_one(
+        {
+            "$or": [{"atzmai_payment_id": order_id}, {"id": purchase["id"]}],
+            "user_id": user["id"],
+        }
     )
+    is_confirmed = bool(atzmai_doc and atzmai_doc.get("status") == "captured") or atzmai_client.is_mock_mode()
+    if not is_confirmed:
+        raise HTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            detail="Payment has not been confirmed by Atzmai Sachir yet.",
+        )
 
-    return {
-        "success": True,
-        "purchase_id": purchase["id"],
-        "credits_added": credits_to_add,
-        "message": f"Successfully added {credits_to_add} AI credits to your account!",
-    }
+    if atzmai_doc and atzmai_doc.get("status") != "captured" and atzmai_client.is_mock_mode():
+        await db.atzmai_topups.update_one(
+            {"id": atzmai_doc["id"], "user_id": user["id"]},
+            {"$set": {"status": "captured", "updated_at": _now_iso()}},
+        )
+
+    return await finalize_ai_credit_purchase(db, purchase)
 
 
 @ai_credits_router.get("/history")
