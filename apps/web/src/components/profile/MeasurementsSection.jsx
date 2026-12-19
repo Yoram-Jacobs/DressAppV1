@@ -249,7 +249,7 @@ export function MeasurementsSection({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {num('height', t('profile.measurements.height'))}
             {num('weight', t('profile.measurements.weight'), 'wt')}
             {num('waist', t('profile.measurements.waist'))}
@@ -297,7 +297,7 @@ export function MeasurementsSection({
                       })}
                 </Button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 {num('shoulders', t('profile.measurements.shoulders'), 'len', true)}
                 {num('chest', t('profile.measurements.chest'), 'len', true)}
                 {num('hip', t('profile.measurements.hip'), 'len', true)}
@@ -312,7 +312,7 @@ export function MeasurementsSection({
                   })}
                 </span>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 ${isFemaleProp ? 'lg:grid-cols-5' : 'lg:grid-cols-3'}`}>
                 {txt('shirt_size', t('profile.measurements.shirtSize'))}
                 {txt('pants_size', t('profile.measurements.pantsSize'))}
                 {txt('shoe_size', t('profile.measurements.shoeSize'))}

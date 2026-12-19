@@ -323,7 +323,10 @@ function OutfitCanvas({
       <div className="absolute inset-0 pointer-events-none">
         <AvatarViewer
           shapeParams={user?.avatar_shape_params || {}}
+          measurements={user?.body_measurements || user?.measurements}
+          hair={user?.hair}
           sex={user?.sex || "female"}
+          skinColor={user?.skin_tone}
           outfitItems={outfitItemsMap}
           weather={weather}
           location={location || outfit?.location || null}

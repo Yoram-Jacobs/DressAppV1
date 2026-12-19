@@ -76,7 +76,7 @@ describe('DynamicAvatar immediate custom snapshot & un-shrunk pelvis protection'
     expect(getCachedSnapshot(sig, true)).toBeNull();
 
     const fakePng = 'data:image/png;base64,' + 'X'.repeat(9000);
-    window.localStorage.setItem(`avatar_snap_v13_${sig}`, fakePng);
+    window.localStorage.setItem(`avatar_snap_v14_${sig}`, fakePng);
     expect(getCachedSnapshot(sig, true)).toBe(fakePng);
   });
 

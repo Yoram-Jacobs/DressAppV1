@@ -118,14 +118,14 @@ def calculate_shape_parameters(measurements: Dict[str, Any], sex: str = "female"
 
     gender_key = "male" if str(sex or measurements.get("gender", "female")).lower() in ("male", "m", "man", "men") else "female"
     defaults = get_default_measurements(gender_key)
+    baseline_weight = 78.0 if gender_key == "male" else 62.0
     height = _safe_float(measurements.get("height"), defaults["height"])
-    weight = _safe_float(measurements.get("weight"), 65.0)
+    weight = _safe_float(measurements.get("weight"), baseline_weight)
     chest = _safe_float(measurements.get("chest") or measurements.get("bust"), defaults["chest"])
     waist = _safe_float(measurements.get("waist"), defaults["waist"])
     hips = _safe_float(measurements.get("hips") or measurements.get("hip"), defaults["hips"])
 
     baseline_height = defaults["height"]
-    baseline_weight = 65.0
     baseline_chest = defaults["chest"]
     baseline_waist = defaults["waist"]
     baseline_hips = defaults["hips"]

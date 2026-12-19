@@ -2107,6 +2107,8 @@ export default function Home() {
                     <div className="absolute inset-0">
                       <AvatarViewer
                         shapeParams={user?.avatar_shape_params || {}}
+                        measurements={user?.body_measurements || user?.measurements}
+                        hair={user?.hair}
                         sex={user?.sex || "female"}
                         skinColor={user?.skin_tone}
                         outfitItems={stylistPreviewOutfitItems}

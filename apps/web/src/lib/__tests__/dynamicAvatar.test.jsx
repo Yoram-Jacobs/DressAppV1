@@ -683,4 +683,34 @@ describe('DynamicAvatar & AvatarViewer old avatar removal', () => {
     expect(influences.legs_long).toBeCloseTo(0.80, 5);
     expect(influences.legs_short).toBeCloseTo(0.10, 5);
   });
+
+  test('computeMorphInfluences gives explicit measurements strict precedence over stale opposing shapeParams', () => {
+    const influences = computeMorphInfluences({
+      height: 192,
+      chest: 90,
+      waist: 74,
+      hip: 88,
+      shoulders: 40,
+      armLength: 60,
+      inseam: 78,
+      isMale: true,
+      shapeParams: {
+        short: 0.8,
+        heavy: 0.7,
+        waist_thick: 0.9,
+        hips_wide: 0.6,
+        shoulders_wide: 0.5,
+      },
+    });
+    expect(influences.tall).toBeGreaterThan(0);
+    expect(influences.short).toBe(0);
+    expect(influences.thin).toBeGreaterThan(0);
+    expect(influences.heavy).toBe(0);
+    expect(influences.waist_thin).toBeGreaterThan(0);
+    expect(influences.waist_thick).toBe(0);
+    expect(influences.hips_narrow).toBeGreaterThan(0);
+    expect(influences.hips_wide).toBe(0);
+    expect(influences.shoulders_narrow).toBeGreaterThan(0);
+    expect(influences.shoulders_wide).toBe(0);
+  });
 });

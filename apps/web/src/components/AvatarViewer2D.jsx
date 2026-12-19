@@ -1476,7 +1476,7 @@ export default function AvatarViewer2D({
     const heavy = params.heavy || 0;
     const thin = params.thin || 0;
 
-    const pm = providedMeasurements || (!Object.values(params).some((v) => Number(v) > 0) ? (user?.body_measurements || user?.measurements || {}) : {});
+    const pm = providedMeasurements || user?.body_measurements || user?.measurements || {};
 
     return {
       height: Number(pm.height || pm.height_cm || pm.length) || (baseH + (tall * 15) - (short * 15)),

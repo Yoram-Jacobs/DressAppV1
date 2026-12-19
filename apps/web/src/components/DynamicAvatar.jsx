@@ -17,7 +17,7 @@ export const CANONICAL_FEMALE_SNAPSHOT_URL = '/models/avatar_female_canonical.pn
 // Cache rendered 3D WebGL snapshots (`data:image/png;base64,...`) keyed by avatar signature
 // so grids with 40+ Saved Outfit cards can render the 3D avatar instantaneously without
 // exceeding the browser's 8-16 active WebGL context limit.
-const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v13_';
+const SNAPSHOT_STORAGE_PREFIX = 'avatar_snap_v14_';
 const MAX_LOCAL_SNAPSHOTS = 2;
 
 function purgeLegacySnapshots(storage) {
@@ -656,35 +656,51 @@ export function computeMorphInfluences({
   const baseIns = isMale ? 82 : 76;
 
   const clamp01 = (v, max = 1.35) => Math.max(0, Math.min(max, Number(v) || 0));
+  const hasNum = (v) => v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) > 0;
 
-  const dH = (Number(height) || baseH) - baseH;
-  const dSh = (Number(shoulders) || baseSh) - baseSh;
-  const dCh = (Number(chest) || baseCh) - baseCh;
-  const dW = (Number(waist) || baseW) - baseW;
-  const dHip = (Number(hip) || baseHip) - baseHip;
-  const dArm = (Number(armLength) || baseArm) - baseArm;
-  const dIns = (Number(inseam) || baseIns) - baseIns;
+  const hasH = hasNum(height);
+  const hasSh = hasNum(shoulders);
+  const hasCh = hasNum(chest);
+  const hasW = hasNum(waist);
+  const hasHip = hasNum(hip);
+  const hasArm = hasNum(armLength);
+  const hasIns = hasNum(inseam);
 
-  // Aggregate overall mass deviation from chest + waist + hip
-  const massDelta = (dCh / 24 + dW / 22 + dHip / 24) / 3;
+  const dH = hasH ? Number(height) - baseH : 0;
+  const dSh = hasSh ? Number(shoulders) - baseSh : 0;
+  const dCh = hasCh ? Number(chest) - baseCh : 0;
+  const dW = hasW ? Number(waist) - baseW : 0;
+  const dHip = hasHip ? Number(hip) - baseHip : 0;
+  const dArm = hasArm ? Number(armLength) - baseArm : 0;
+  const dIns = hasIns ? Number(inseam) - baseIns : 0;
+
+  // Aggregate overall mass deviation from whichever girth measurements are provided
+  const girthTerms = [];
+  if (hasCh) girthTerms.push(dCh / 24);
+  if (hasW) girthTerms.push(dW / 22);
+  if (hasHip) girthTerms.push(dHip / 24);
+  const hasGirth = girthTerms.length > 0;
+  const massDelta = hasGirth ? girthTerms.reduce((a, b) => a + b, 0) / girthTerms.length : 0;
   const hairProps = resolveHairProperties(hair, isMale);
 
+  // Explicit body measurements take strict precedence over stale `shapeParams` so editing
+  // measurements never mixes with old opposing morph weights (e.g. tall + short together).
   return {
-    tall: clamp01(Math.max(shapeParams.tall || 0, dH > 0 ? dH / 32 : 0)),
-    short: clamp01(Math.max(shapeParams.short || 0, dH < 0 ? -dH / 32 : 0)),
-    heavy: clamp01(Math.max(shapeParams.heavy || 0, massDelta > 0 ? massDelta * 0.85 : 0)),
-    thin: clamp01(Math.max(shapeParams.thin || 0, massDelta < 0 ? -massDelta * 0.85 : 0)),
-    busty: clamp01(Math.max(shapeParams.busty || 0, dCh > 0 ? dCh / 22 : 0)),
-    waist_thick: clamp01(Math.max(shapeParams.waist_thick || 0, dW > 0 ? dW / 24 : 0)),
-    waist_thin: clamp01(Math.max(shapeParams.waist_thin || 0, dW < 0 ? -dW / 18 : 0)),
-    hips_wide: clamp01(Math.max(shapeParams.hips_wide || 0, dHip > 0 ? dHip / 24 : 0)),
-    hips_narrow: clamp01(Math.max(shapeParams.hips_narrow || 0, dHip < 0 ? -dHip / 20 : 0)),
-    shoulders_wide: clamp01(Math.max(shapeParams.shoulders_wide || 0, dSh > 0 ? dSh / 10 : 0)),
-    shoulders_narrow: clamp01(Math.max(shapeParams.shoulders_narrow || 0, dSh < 0 ? -dSh / 10 : 0)),
-    arms_long: clamp01(Math.max(shapeParams.arms_long || 0, dArm > 0 ? dArm / 14 : 0)),
-    arms_short: clamp01(Math.max(shapeParams.arms_short || 0, dArm < 0 ? -dArm / 14 : 0)),
-    legs_long: clamp01(Math.max(shapeParams.legs_long || 0, dIns > 0 ? dIns / 16 : 0)),
-    legs_short: clamp01(Math.max(shapeParams.legs_short || 0, dIns < 0 ? -dIns / 16 : 0)),
+    tall: clamp01(hasH ? (dH > 0 ? dH / 32 : 0) : (shapeParams.tall || 0)),
+    short: clamp01(hasH ? (dH < 0 ? -dH / 32 : 0) : (shapeParams.short || 0)),
+    heavy: clamp01(hasGirth ? (massDelta > 0 ? massDelta * 0.85 : 0) : (shapeParams.heavy || 0)),
+    thin: clamp01(hasGirth ? (massDelta < 0 ? -massDelta * 0.85 : 0) : (shapeParams.thin || 0)),
+    busty: clamp01(hasCh ? (dCh > 0 ? dCh / 22 : 0) : (shapeParams.busty || 0)),
+    waist_thick: clamp01(hasW ? (dW > 0 ? dW / 24 : 0) : (shapeParams.waist_thick || 0)),
+    waist_thin: clamp01(hasW ? (dW < 0 ? -dW / 18 : 0) : (shapeParams.waist_thin || 0)),
+    hips_wide: clamp01(hasHip ? (dHip > 0 ? dHip / 24 : 0) : (shapeParams.hips_wide || 0)),
+    hips_narrow: clamp01(hasHip ? (dHip < 0 ? -dHip / 20 : 0) : (shapeParams.hips_narrow || 0)),
+    shoulders_wide: clamp01(hasSh ? (dSh > 0 ? dSh / 10 : 0) : (shapeParams.shoulders_wide || 0)),
+    shoulders_narrow: clamp01(hasSh ? (dSh < 0 ? -dSh / 10 : 0) : (shapeParams.shoulders_narrow || 0)),
+    arms_long: clamp01(hasArm ? (dArm > 0 ? dArm / 14 : 0) : (shapeParams.arms_long || 0)),
+    arms_short: clamp01(hasArm ? (dArm < 0 ? -dArm / 14 : 0) : (shapeParams.arms_short || 0)),
+    legs_long: clamp01(hasIns ? (dIns > 0 ? dIns / 16 : 0) : (shapeParams.legs_long || 0)),
+    legs_short: clamp01(hasIns ? (dIns < 0 ? -dIns / 16 : 0) : (shapeParams.legs_short || 0)),
     ...hairProps.morphs,
   };
 }
@@ -1275,14 +1291,24 @@ export default function DynamicAvatar({
     setIsWebGLFrameReady(true);
   }, []);
 
-  // Slot Management Lifecycle
+  // Slot Management Lifecycle — interactive canvases stay mounted across live measurement
+  // edits so morph targets update instantaneously without tearing down the WebGL context.
   useEffect(() => {
+    if (!interactive) return undefined;
+    acquireSlot();
+    return () => {
+      releaseSlot();
+    };
+  }, [canUseWebGL, interactive, acquireSlot, releaseSlot]);
+
+  useEffect(() => {
+    if (interactive) return undefined;
     let isMounted = true;
-    const needsWebGL = interactive || !getCachedSnapshot(avatarSignature, isMale);
+    const needsWebGL = !getCachedSnapshot(avatarSignature, isMale);
 
     const handleSlotAttempt = () => {
       if (!isMounted) return;
-      if (interactive || !getCachedSnapshot(avatarSignature, isMale)) {
+      if (!getCachedSnapshot(avatarSignature, isMale)) {
         acquireSlot();
       }
     };
