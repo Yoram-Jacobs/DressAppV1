@@ -1,44 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import { api, campaignApi } from './api';
+import {
+  ADMIN_CACHE_LIFETIME_MS,
+  createInitialAdminState,
+  isAdminSliceFresh,
+} from '@dressapp/api-client';
 
-const CACHE_LIFETIME = 5 * 60 * 1000; // 5 minutes
+const CACHE_LIFETIME = ADMIN_CACHE_LIFETIME_MS; // 5 minutes
 
-let _state = {
-  overview: null,
-  providersSummary: null,
-  llmUsage: null,
-  trends: null,
-  users: null,
-  usersQuery: '',
-  usersTotal: 0,
-  listings: null,
-  listingsStatus: '',
-  transactions: null,
-  transactionsStatus: '',
-  system: null,
-  campaigns: null,
-  campaignsStatus: 'pending_approval',
-
-  // timestamps
-  lastOverviewSync: 0,
-  lastProvidersSync: 0,
-  lastTrendsSync: 0,
-  lastUsersSync: 0,
-  lastListingsSync: 0,
-  lastTransactionsSync: 0,
-  lastSystemSync: 0,
-  lastCampaignsSync: 0,
-
-  // loading states
-  loadingOverview: false,
-  loadingProviders: false,
-  loadingTrends: false,
-  loadingUsers: false,
-  loadingListings: false,
-  loadingTransactions: false,
-  loadingSystem: false,
-  loadingCampaigns: false,
-};
+let _state = createInitialAdminState();
 
 const _listeners = new Set();
 
@@ -64,7 +34,7 @@ export const adminStore = {
   },
 
   async loadOverview({ force = false } = {}) {
-    const isFresh = _state.overview && (Date.now() - _state.lastOverviewSync < CACHE_LIFETIME);
+    const isFresh = isAdminSliceFresh(_state.overview, _state.lastOverviewSync, Date.now(), CACHE_LIFETIME);
     if (!force && isFresh) return _state.overview;
 
     _set({ loadingOverview: true });
@@ -81,7 +51,7 @@ export const adminStore = {
   },
 
   async loadProviders({ force = false } = {}) {
-    const isFresh = _state.providersSummary && _state.llmUsage && (Date.now() - _state.lastProvidersSync < CACHE_LIFETIME);
+    const isFresh = isAdminSliceFresh(_state.providersSummary && _state.llmUsage, _state.lastProvidersSync, Date.now(), CACHE_LIFETIME);
     if (!force && isFresh) return { summary: _state.providersSummary, usage: _state.llmUsage };
 
     _set({ loadingProviders: true });
@@ -99,7 +69,7 @@ export const adminStore = {
   },
 
   async loadTrends({ force = false } = {}) {
-    const isFresh = _state.trends && (Date.now() - _state.lastTrendsSync < CACHE_LIFETIME);
+    const isFresh = isAdminSliceFresh(_state.trends, _state.lastTrendsSync, Date.now(), CACHE_LIFETIME);
     if (!force && isFresh) return _state.trends;
 
     _set({ loadingTrends: true });

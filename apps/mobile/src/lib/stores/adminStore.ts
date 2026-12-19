@@ -7,8 +7,13 @@
 
 import { useSyncExternalStore } from 'react';
 import { api, campaignApi } from '../api';
+import {
+  ADMIN_CACHE_LIFETIME_MS,
+  createInitialAdminState,
+  isAdminSliceFresh,
+} from '@dressapp/api-client';
 
-const CACHE_LIFETIME = 5 * 60 * 1000; // 5 minutes
+const CACHE_LIFETIME = ADMIN_CACHE_LIFETIME_MS; // 5 minutes
 
 export interface AdminState {
   overview: any | null;
@@ -45,40 +50,7 @@ export interface AdminState {
   loadingCampaigns: boolean;
 }
 
-let _state: AdminState = {
-  overview: null,
-  providersSummary: null,
-  llmUsage: null,
-  trends: null,
-  users: null,
-  usersQuery: '',
-  usersTotal: 0,
-  listings: null,
-  listingsStatus: '',
-  transactions: null,
-  transactionsStatus: '',
-  system: null,
-  campaigns: null,
-  campaignsStatus: 'pending_approval',
-
-  lastOverviewSync: 0,
-  lastProvidersSync: 0,
-  lastTrendsSync: 0,
-  lastUsersSync: 0,
-  lastListingsSync: 0,
-  lastTransactionsSync: 0,
-  lastSystemSync: 0,
-  lastCampaignsSync: 0,
-
-  loadingOverview: false,
-  loadingProviders: false,
-  loadingTrends: false,
-  loadingUsers: false,
-  loadingListings: false,
-  loadingTransactions: false,
-  loadingSystem: false,
-  loadingCampaigns: false,
-};
+let _state: AdminState = createInitialAdminState();
 
 const _listeners = new Set<() => void>();
 
@@ -104,7 +76,7 @@ export const adminStore = {
   },
 
   async loadOverview({ force = false }: { force?: boolean } = {}) {
-    const isFresh = _state.overview && (Date.now() - _state.lastOverviewSync < CACHE_LIFETIME);
+    const isFresh = isAdminSliceFresh(_state.overview, _state.lastOverviewSync, Date.now(), CACHE_LIFETIME);
     if (!force && isFresh) return _state.overview;
 
     _set({ loadingOverview: true });

@@ -360,4 +360,9 @@ export {
   isDailySuggestionsFresh,
   extractProposalList,
 } from './dailySuggestionsStoreCore.js';
+export {
+  ADMIN_CACHE_LIFETIME_MS,
+  createInitialAdminState,
+  isAdminSliceFresh,
+} from './adminStoreCore.js';
 
