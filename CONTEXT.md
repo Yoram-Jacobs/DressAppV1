@@ -38,8 +38,8 @@ graph TD
 * **Key Components:** [`campaign_service.py`](backend/app/services/campaign_service.py), [`professional_matcher.py`](backend/app/services/professional_matcher.py).
 
 ### 6. Billing, Credits & Payments Context
-* **Responsibility:** Processing transactions, PayPal integration, credit balance ledger, and invoice management.
-* **Key Components:** [`paypal_client.py`](backend/app/services/paypal_client.py), [`pricing.py`](backend/app/services/pricing.py).
+* **Responsibility:** Processing checkout sessions, Atzmai Sachir hosted links/recurring billing, PayPal seller payouts and fee-exempt donation shipping, credit balance ledger, and invoice management (see [ADR-0007](docs/adr/0007-unified-payment-checkout.md)).
+* **Key Components:** [`payment_checkout.py`](backend/app/services/payment_checkout.py), [`atzmai_client.py`](backend/app/services/atzmai_client.py), [`paypal_client.py`](backend/app/services/paypal_client.py), [`fees.py`](backend/app/services/fees.py), [`pricing.py`](backend/app/services/pricing.py).
 
 ### 7. Trend Scout & Autonomous Fashion Intelligence Context
 * **Responsibility:** Multi-channel global/domestic trend discovery across 7 channels (Local News, Runway, Street Style, Sustainability, Influencers, Vintage, Care & Repairs), anti-commerce/anti-paywall verification, demographic ranking, multi-lingual Gemini localization across 13 locales, and 1-tap "Style with My Closet" AI Stylist handoff.
@@ -60,6 +60,8 @@ graph TD
 | **Listing** | Marketplace | A closet item designated by a user for sale, trade, or donation on the community feed. |
 | **Ad Campaign** | Experts | A self-serve advertisement set up by an expert stylist or business, billing daily via PayPal for home feed ad placement. |
 | **Credits** | Billing | Pre-purchased virtual currency used to pay for premium stylist actions (such as high-quality outfit generation or Nano Banana image inpainting). |
+| **PaymentCheckout** | Billing | The deep module (`payment_checkout.py`) coordinating hosted checkout initiation, webhook auth, capture locking, idempotent fulfillment, and seller payouts behind gateway and payout ports. |
+| **CheckoutSession** | Billing | A pending or settled hosted payment record linking a DressApp domain action (subscription, credit pack, ad top-up, marketplace purchase, or expert campaign) to an external gateway payment reference and webhook token. |
 | **GarmentVisuals** | Closet / Visuals | The deep module (`garment_visuals.py`) managing decoding, matting, fallback recovery, compression, and thumbnailing. |
 | **Cutout / Clean Image** | Closet / Visuals | An isolated, transparent PNG asset (`clean_image_url`) guaranteed to have zero background for seamless layering on avatars and canvases. |
 | **Transparency Invariant** | Closet / Visuals | Architectural rule enforcing that all inpainting and clean assets store transparent PNGs without background bonding boxes. |

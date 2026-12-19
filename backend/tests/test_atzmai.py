@@ -50,27 +50,16 @@ async def test_atzmai_client_mock_methods():
 
 
 @pytest.mark.anyio
-async def test_create_topup_endpoint():
-    # Test POST /api/v1/atzmai/topup
+async def test_create_topup_endpoint_removed():
+    # Retired POST /api/v1/atzmai/topup stub has been deleted (Q9)
     mock_user = {"id": "test_user_id", "email": "test@user.com", "first_name": "Test"}
     app.dependency_overrides[get_current_user] = lambda: mock_user
-
-    mock_db = AsyncMock()
-    mock_db.atzmai_topups = AsyncMock()
-    mock_db.atzmai_topups.insert_one = AsyncMock()
-
     try:
-        with patch("app.api.v1.atzmai.get_db", return_value=mock_db):
-            response = client.post(
-                "/api/v1/atzmai/topup",
-                json={
-                    "pack": "10",
-                    "method": "regular"
-                }
-            )
-            assert response.status_code == 400
-            data = response.json()
-            assert "detail" in data
+        response = client.post(
+            "/api/v1/atzmai/topup",
+            json={"pack": "10", "method": "regular"},
+        )
+        assert response.status_code in (404, 405)
     finally:
         app.dependency_overrides.clear()
 
@@ -161,7 +150,7 @@ async def test_webhook_subscription_provisions_credits_and_restores_items():
     with patch("app.api.v1.atzmai.get_db", return_value=mock_db), \
          patch("app.services.billing_service.restore_plan_demotion_items", new_callable=AsyncMock) as mock_restore, \
          patch("app.services.credit_manager.ensure_monthly_subscription_credits", new_callable=AsyncMock) as mock_credits, \
-         patch("app.api.v1.atzmai.trigger_success_email", new_callable=AsyncMock):
+         patch("app.services.payment_checkout.trigger_success_email", new_callable=AsyncMock):
         response = client.post(
             "/api/v1/atzmai/webhook",
             json={"atzmai_payment_id": "sub_pay_1", "status": "completed"},
@@ -199,7 +188,8 @@ async def test_atzmai_client_invoices_receipts():
 async def test_fetch_invoice_and_receipt_attachments():
     from app.services.email_service import fetch_invoice_and_receipt_attachments
     # Test fetch_invoice_and_receipt_attachments under mock conditions (amount: $10.00 / 1000 cents)
-    attachments = await fetch_invoice_and_receipt_attachments(1000)
+    with patch("app.config.settings.ATZMAI_FETCH_INVOICE_PDFS", True):
+        attachments = await fetch_invoice_and_receipt_attachments(1000)
     assert len(attachments) == 2
     assert attachments[0]["filename"] == "invoice_100001.pdf"
     assert attachments[0]["path"] == "https://example.com/mock-invoice.pdf"

@@ -105,44 +105,13 @@ export default function MyCampaigns() {
 
   const isExpert = user?.professional?.is_professional;
 
-  // useEffect(() => {
-  //   if (!isExpert) return;
-  //   campaignApi
-  //     .listMyCampaigns({ limit: 50 })
-  //     .then((res) => setCampaigns(res.items || []))
-  //     .catch(() => {})
-  //     .finally(() => setLoading(false));
-  // }, [isExpert]);
   useEffect(() => {
     if (!isExpert) return;
-    // TEMPORARY: listMyCampaigns not implemented yet
-    setCampaigns([
-      {
-        id: '1',
-        title: 'Summer Sale Campaign',
-        business_name: 'My Business',
-        category: 'Restaurant',
-        status: 'active',
-        discount_pct: 20,
-        end_date: '2026-12-31',
-        analytics: { views: 150 },
-        billing: {
-          payment_status: 'paid',
-          total_fee_cents: 3000,
-          total_days: 30,
-        },
-      },
-      {
-        id: '2',
-        title: 'Winter Promo',
-        business_name: 'My Business',
-        category: 'Retail',
-        status: 'draft',
-        discount_pct: 10,
-        analytics: { views: 0 },
-      },
-    ]);
-    setLoading(false);
+    campaignApi
+      .listMyCampaigns({ limit: 50 })
+      .then((res) => setCampaigns(res.items || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, [isExpert]);
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -199,13 +168,6 @@ export default function MyCampaigns() {
   }, [searchParams, setSearchParams, t]);
 
   const handleSubmit = async (id) => {
-    // Check PayPal connection client-side
-    const hasPayPal = !!(user?.paypal_receiver_email);
-    if (!hasPayPal) {
-      setPaypalRequired(true);
-      return;
-    }
-
     setSubmittingCampaignId(id);
     setSubmitPhase('creating_order');
     setActionId(id);

@@ -187,10 +187,25 @@ async def ensure_indexes() -> None:
     await db.credit_topups.create_index(
         [("paypal_order_id", 1)], unique=True, sparse=True
     )
+    await db.credit_topups.create_index(
+        [("atzmai_payment_id", 1)], unique=True, sparse=True
+    )
     # Phase 4P — AI credit purchases
     await db.ai_credit_purchases.create_index([("user_id", 1), ("created_at", -1)])
     await db.ai_credit_purchases.create_index(
         [("paypal_order_id", 1)], unique=True, sparse=True
+    )
+    await db.ai_credit_purchases.create_index(
+        [("atzmai_payment_id", 1)], unique=True, sparse=True
+    )
+    # Unified Atzmai checkout sessions
+    await db.atzmai_topups.create_index(
+        [("atzmai_payment_id", 1)], unique=True, sparse=True
+    )
+    await db.transactions.create_index(
+        [("atzmai.payment_id", 1)],
+        unique=True,
+        partialFilterExpression={"atzmai.payment_id": {"$type": "string"}},
     )
     # Wave 2: swap + donate transactions never touch PayPal, so
     # ``paypal.order_id`` is explicitly null for them. ``sparse=True``

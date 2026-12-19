@@ -35,14 +35,10 @@ async def test_bill_ended_campaign():
          
         await bill_ended_campaign(campaign, mock_db)
         
-        # Verify active days = 5 total days - 1 paused day = 4 days
-        # amount_usd = 4.00 USD = 400 cents
-        mock_db.atzmai_topups.insert_one.assert_called_once()
-        inserted_doc = mock_db.atzmai_topups.insert_one.call_args[0][0]
-        assert inserted_doc["amount_cents"] == 400
-        assert inserted_doc["currency"] == "USD"
-        assert inserted_doc["campaign_id"] == "test_camp_123"
-        
+        # Verify no synthetic ncp_end_* capture doc is written to atzmai_topups (prepaid campaigns)
+        mock_db.atzmai_topups.insert_one.assert_not_called()
+        mock_db.atzmai_topups.update_one.assert_not_called()
+
         # Check update to campaign billing fields
         mock_db.experts_campaigns.update_one.assert_called_once()
         update_args = mock_db.experts_campaigns.update_one.call_args[0][1]

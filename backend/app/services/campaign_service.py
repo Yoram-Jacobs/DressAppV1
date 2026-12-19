@@ -436,83 +436,59 @@ async def activate_scheduled_campaigns() -> None:
 
 
 async def bill_ended_campaign(campaign: dict[str, Any], db: Any) -> None:
-    """Bill the expert when their campaign is completed (either expired or cancelled)."""
+    """Send final summary invoice email when a prepaid campaign completes (expired or cancelled)."""
     try:
-        from app.config import settings
-        from app.services.email_service import send_campaign_billing_invoice, fetch_invoice_and_receipt_attachments
-        import uuid
+        from app.services.email_service import (
+            fetch_invoice_and_receipt_attachments,
+            send_campaign_billing_invoice,
+        )
         import math
-        
+
         campaign_id = campaign.get("id")
         expert_id = campaign.get("expert_id")
-        
-        # Calculate active days
-        activated_at_str = campaign.get("activated_at")
-        if not activated_at_str:
-            activated_at_str = campaign.get("created_at")
-            
+
+        activated_at_str = campaign.get("activated_at") or campaign.get("created_at")
         activated_at = datetime.fromisoformat(activated_at_str.replace("Z", "+00:00"))
         now_dt = datetime.now(timezone.utc)
-        
-        total_paused_days = (campaign.get("billing") or {}).get("total_paused_days", 0)
-        
-        # Calculate duration
+
+        billing = campaign.get("billing") or {}
+        total_paused_days = billing.get("total_paused_days", 0)
         total_seconds = (now_dt - activated_at).total_seconds()
         active_seconds = max(0, total_seconds - (total_paused_days * 86400))
-        active_days = math.ceil(active_seconds / 86400.0)
-        active_days = max(1, active_days)
-        
-        # Get expert record
+        active_days = max(1, math.ceil(active_seconds / 86400.0))
+
         expert = await db.users.find_one({"id": expert_id})
         if not expert:
             logger.warning(f"Could not find expert {expert_id} for campaign {campaign_id} billing.")
             return
-            
-        # Convert $1/day directly (currency is USD)
-        amount_usd = active_days * 1.00
-        amount_cents = int(amount_usd * 100)
-        
-        # Create transaction doc
-        paypal_payment_id = f"ncp_end_{uuid.uuid4().hex[:12].upper()}"
-        topup_doc = {
-            "id": f"camp_pay_{uuid.uuid4().hex[:12]}",
-            "atzmai_payment_id": paypal_payment_id,
-            "user_id": expert_id,
-            "campaign_id": campaign_id,
-            "amount_cents": amount_cents,
-            "currency": "USD",
-            "type": "campaign_final",
-            "status": "pending",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.atzmai_topups.insert_one(topup_doc)
-        
-        # Auto-capture mock campaign billing
-        await db.atzmai_topups.update_one(
-            {"atzmai_payment_id": paypal_payment_id},
-            {"$set": {"status": "captured", "captured_at": datetime.now(timezone.utc).isoformat()}}
+
+        # Campaigns are prepaid upfront via Atzmai Sachir; reuse the recorded fee & payment reference
+        # instead of minting a synthetic payment capture record.
+        amount_cents = int(billing.get("total_fee_cents") or (active_days * 100))
+        transaction_id = (
+            billing.get("atzmai_capture_id")
+            or billing.get("atzmai_payment_id")
+            or billing.get("paypal_order_id")
+            or campaign_id
         )
-        
-        # Update campaign billing fields
+
         await db.experts_campaigns.update_one(
             {"id": campaign_id},
-            {"$set": {
-                "billing.payment_status": "paid",
-                "billing.total_active_days": active_days,
-                "billing.total_fee_cents": amount_cents,
-                "billing.final_payment_id": paypal_payment_id,
-                "updated_at": datetime.now(timezone.utc).isoformat()
-            }}
+            {
+                "$set": {
+                    "billing.total_active_days": active_days,
+                    "billing.total_fee_cents": amount_cents,
+                    "updated_at": now_dt.isoformat(),
+                }
+            },
         )
-        
-        # Send invoice + receipt PDFs
+
         attachments = []
         try:
             attachments = await fetch_invoice_and_receipt_attachments(amount_cents)
         except Exception as e:
             logger.error(f"Failed to fetch attachments: {e}")
-            
+
         try:
             await send_campaign_billing_invoice(
                 to=expert["email"],
@@ -521,13 +497,13 @@ async def bill_ended_campaign(campaign: dict[str, Any], db: Any) -> None:
                 amount_cents=amount_cents,
                 currency="USD",
                 active_days=active_days,
-                transaction_id=paypal_payment_id,
-                attachments=attachments
+                transaction_id=transaction_id,
+                attachments=attachments,
             )
-            logger.info(f"Campaign final invoice and email sent for campaign {campaign_id}")
+            logger.info(f"Campaign final summary invoice email sent for campaign {campaign_id}")
         except Exception as e:
             logger.error(f"Failed to send campaign billing email: {e}")
-            
+
     except Exception as e:
         logger.error(f"Error in bill_ended_campaign: {e}")
 

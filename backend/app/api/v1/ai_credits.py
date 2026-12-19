@@ -265,42 +265,9 @@ async def finalize_ai_credit_purchase(
     purchase: dict[str, Any],
 ) -> dict[str, Any]:
     """Atomically provision paid AI credits from a confirmed Atzmai payment."""
-    purchase_id = purchase["id"]
-    user_id = purchase["user_id"]
-    credits_to_add = int(purchase["credits"])
+    from app.services.payment_checkout import default_checkout
 
-    lock_res = await db.ai_credit_purchases.update_one(
-        {"id": purchase_id, "user_id": user_id, "status": {"$in": ["pending", "failed"]}},
-        {"$set": {"status": "capturing", "updated_at": _now_iso()}},
-    )
-    if getattr(lock_res, "modified_count", 1) == 0:
-        latest = await db.ai_credit_purchases.find_one({"id": purchase_id, "user_id": user_id}) or {}
-        if latest.get("status") == "captured":
-            return {"success": True, "already_captured": True, "credits_added": latest.get("credits", credits_to_add)}
-        raise HTTPException(status.HTTP_409_CONFLICT, detail="Purchase capture is already in progress")
-
-    from app.services.credit_manager import add_paid_credits
-
-    credited = await add_paid_credits(user_id, credits_to_add)
-    if not credited:
-        await db.ai_credit_purchases.update_one(
-            {"id": purchase_id},
-            {"$set": {"status": "failed", "updated_at": _now_iso()}},
-        )
-        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to provision paid credits")
-
-    now = _now_iso()
-    await db.ai_credit_purchases.update_one(
-        {"id": purchase_id},
-        {"$set": {"status": "captured", "captured_at": now, "updated_at": now}},
-    )
-
-    return {
-        "success": True,
-        "purchase_id": purchase_id,
-        "credits_added": credits_to_add,
-        "message": f"Successfully added {credits_to_add} AI credits to your account!",
-    }
+    return await default_checkout.finalize_ai_credit_purchase(db, purchase)
 
 
 @ai_credits_router.post("/purchase")
@@ -309,6 +276,8 @@ async def create_purchase(
     user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Create an Atzmai Sachir checkout link for AI credit packs (10 for $3, 50 for $12, 100 for $20)."""
+    from app.services.payment_checkout import default_checkout
+
     currency = payload.currency.upper()
     pack = payload.pack
     amount_cents = _CREDIT_PACK_PRICES_CENTS.get(pack, 300)
@@ -318,55 +287,27 @@ async def create_purchase(
     validated_cancel = _validate_checkout_redirect_url(payload.cancel_url, "cancel_url")
 
     purchase_id = f"ai_pur_{uuid.uuid4().hex[:16]}"
-    webhook_token = secrets.token_urlsafe(24)
     description = f"DressApp AI Credit Pack ({credits_amount} credits)"
 
     base_return = validated_return or f"{settings.APP_PUBLIC_URL}/pricing?credit_status=success"
     sep = "&" if "?" in base_return else "?"
     redirect_url = f"{base_return}{sep}token={purchase_id}"
     fail_redirect_url = validated_cancel or f"{settings.APP_PUBLIC_URL}/pricing?credit_status=cancel"
-    callback_url = f"{settings.APP_PUBLIC_URL}/api/v1/atzmai/webhook?token={webhook_token}"
-    customer_name = (
-        f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
-        or user.get("display_name")
-        or (user.get("email") or "DressApp User").split("@")[0]
-    )
-
-    try:
-        resp = await atzmai_client.generate_payment_link(
-            items=[{"amount": round(amount_cents / 100.0, 2), "description": description}],
-            customer_name=customer_name,
-            email=user.get("email") or "customer@dressapp.co",
-            phone=user.get("phone") or "0500000000",
-            language="he",
-            redirect_url=redirect_url,
-            fail_redirect_url=fail_redirect_url,
-            callback_url=callback_url,
-            atzmai_client_id=user["id"],
-            currency=currency,
-        )
-    except atzmai_client.AtzmaiError as exc:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            detail=atzmai_client.format_http_error_detail(exc),
-        ) from exc
-
-    body_data = resp.get("body") if isinstance(resp, dict) else {}
-    if not isinstance(body_data, dict):
-        body_data = {}
-    order_id = body_data.get("atzmai_payment_id")
-    approve_url = body_data.get("url")
-    if not order_id or not approve_url:
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            detail={
-                "code": "atzmai_error",
-                "message": "Invalid response from Atzmai Sachir payment gateway.",
-                "atzmai_error": str(resp)[:300],
-            },
-        )
 
     db = get_db()
+    session = await default_checkout.initiate_session(
+        db,
+        "ai_credits",
+        user=user,
+        amount_cents=amount_cents,
+        currency=currency,
+        record_id=purchase_id,
+        redirect_url=redirect_url,
+        fail_redirect_url=fail_redirect_url,
+        items=[{"amount": round(amount_cents / 100.0, 2), "description": description}],
+        extra_doc={"purchase_id": purchase_id, "credits": credits_amount},
+    )
+
     now = _now_iso()
     doc = {
         "id": purchase_id,
@@ -375,42 +316,22 @@ async def create_purchase(
         "credits": credits_amount,
         "amount_cents": amount_cents,
         "currency": currency,
-        "atzmai_payment_id": order_id,
-        "paypal_order_id": order_id,  # backward-compatible lookup field
+        "atzmai_payment_id": session.payment_id,
         "payment_provider": "atzmai",
-        "payment_url": approve_url,
+        "payment_url": session.payment_url,
         "status": "pending",
         "created_at": now,
         "updated_at": now,
     }
     await db.ai_credit_purchases.insert_one(doc)
 
-    await db.atzmai_topups.insert_one(
-        {
-            "id": purchase_id,
-            "atzmai_payment_id": order_id,
-            "webhook_token": webhook_token,
-            "payment_provider": "atzmai",
-            "user_id": user["id"],
-            "amount_cents": amount_cents,
-            "currency": currency,
-            "type": "ai_credits",
-            "purchase_id": purchase_id,
-            "credits": credits_amount,
-            "status": "pending",
-            "payment_url": approve_url,
-            "created_at": now,
-            "updated_at": now,
-        }
-    )
-
     return {
         "success": True,
         "provider": "atzmai",
         "purchase_id": purchase_id,
-        "order_id": order_id,
-        "approve_url": approve_url,
-        "payment_url": approve_url,
+        "order_id": session.payment_id,
+        "approve_url": session.payment_url,
+        "payment_url": session.payment_url,
         "credits": credits_amount,
         "amount_cents": amount_cents,
     }
@@ -422,6 +343,8 @@ async def capture_purchase(
     user: dict = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """Confirm Atzmai payment and provision paid credits that never expire."""
+    from app.services.payment_checkout import default_checkout
+
     db = get_db()
     purchase = await db.ai_credit_purchases.find_one(
         {
@@ -440,34 +363,29 @@ async def capture_purchase(
         return {"success": True, "already_captured": True, "credits_added": purchase["credits"]}
 
     order_id = purchase.get("atzmai_payment_id") or purchase.get("paypal_order_id") or ""
-    is_mock_order = order_id.startswith("mock_") or order_id.startswith("MOCK-")
-    if is_mock_order and not settings.allow_mock_payments():
-        await db.ai_credit_purchases.update_one(
-            {"id": purchase["id"]},
-            {"$set": {"status": "failed", "updated_at": _now_iso()}},
+    try:
+        await default_checkout.confirm_session_capture(
+            db,
+            lookup_id=order_id,
+            user_id=user["id"],
+            fallback_record_id=purchase["id"],
+            require_session_doc=False,
+            raise_if_unconfirmed=True,
+            unconfirmed_detail="Payment has not been confirmed by Atzmai Sachir yet.",
         )
-        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Mock payment orders are disabled outside dev/test")
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            await db.ai_credit_purchases.update_one(
+                {"id": purchase["id"]},
+                {"$set": {"status": "failed", "updated_at": _now_iso()}},
+            )
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                detail="Mock payment orders are disabled outside dev/test",
+            ) from exc
+        raise
 
-    atzmai_doc = await db.atzmai_topups.find_one(
-        {
-            "$or": [{"atzmai_payment_id": order_id}, {"id": purchase["id"]}],
-            "user_id": user["id"],
-        }
-    )
-    is_confirmed = bool(atzmai_doc and atzmai_doc.get("status") == "captured") or atzmai_client.is_mock_mode()
-    if not is_confirmed:
-        raise HTTPException(
-            status.HTTP_402_PAYMENT_REQUIRED,
-            detail="Payment has not been confirmed by Atzmai Sachir yet.",
-        )
-
-    if atzmai_doc and atzmai_doc.get("status") != "captured" and atzmai_client.is_mock_mode():
-        await db.atzmai_topups.update_one(
-            {"id": atzmai_doc["id"], "user_id": user["id"]},
-            {"$set": {"status": "captured", "updated_at": _now_iso()}},
-        )
-
-    return await finalize_ai_credit_purchase(db, purchase)
+    return await default_checkout.finalize_ai_credit_purchase(db, purchase)
 
 
 @ai_credits_router.get("/history")
@@ -610,7 +528,7 @@ async def upgrade_subscription(
     """Retired unverified subscription upgrade endpoint (Wave 1 security hardening)."""
     raise HTTPException(
         status_code=status.HTTP_410_GONE,
-        detail="Direct unverified subscription upgrade has been retired. Use /api/v1/paypal/subscribe checkout.",
+        detail="Direct unverified subscription upgrade has been retired. Use /api/v1/subscriptions checkout.",
     )
 
 

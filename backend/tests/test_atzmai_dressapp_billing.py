@@ -165,7 +165,7 @@ async def test_subscription_create_and_webhook_use_atzmai_recurring() -> None:
         patch.object(atzmai_client, "is_mock_mode", return_value=False),
         patch("app.services.billing_service.restore_plan_demotion_items", new=AsyncMock(return_value=0)),
         patch("app.services.credit_manager.ensure_monthly_subscription_credits", new=AsyncMock(return_value=None)),
-        patch.object(atzmai_api, "trigger_success_email", new=AsyncMock(return_value=None)),
+        patch("app.services.payment_checkout.trigger_success_email", new=AsyncMock(return_value=None)),
     ):
         wh_res = await atzmai_api.atzmai_webhook(
             atzmai_api.AtzmaiCallbackPayload(atzmai_payment_id="atz_sub_1", status="completed"),
@@ -212,7 +212,7 @@ async def test_ai_credit_pack_create_and_webhook_use_atzmai() -> None:
         patch.object(atzmai_api, "get_db", return_value=fake_db),
         patch.object(atzmai_client, "is_mock_mode", return_value=False),
         patch("app.services.credit_manager.add_paid_credits", new=add_paid),
-        patch.object(atzmai_api, "trigger_success_email", new=AsyncMock(return_value=None)),
+        patch("app.services.payment_checkout.trigger_success_email", new=AsyncMock(return_value=None)),
     ):
         wh_res = await atzmai_api.atzmai_webhook(
             atzmai_api.AtzmaiCallbackPayload(atzmai_payment_id="atz_pack_1", status="completed"),
@@ -257,7 +257,7 @@ async def test_ad_credit_topup_create_and_webhook_use_atzmai() -> None:
     with (
         patch.object(atzmai_api, "get_db", return_value=fake_db),
         patch.object(atzmai_client, "is_mock_mode", return_value=False),
-        patch.object(payments, "add_paid_credits", new=AsyncMock(return_value=True)),
+        patch("app.services.credit_manager.add_paid_credits", new=AsyncMock(return_value=True)),
         patch("app.services.email_service.send_thank_you_payment", new=AsyncMock(return_value=None)),
     ):
         wh_res = await atzmai_api.atzmai_webhook(
@@ -268,7 +268,8 @@ async def test_ad_credit_topup_create_and_webhook_use_atzmai() -> None:
 
     assert wh_res["ok"] is True
     assert fake_db.credit_topups.docs[0]["status"] == "captured"
-    assert fake_db.user_credits.docs[0]["balance_cents"] == 300
+    assert "paypal_order_id" not in fake_db.credit_topups.docs[0]
+    assert fake_db.user_credits.docs[0]["balance_cents"] == 1000
 
 
 @pytest.mark.asyncio

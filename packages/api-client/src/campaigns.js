@@ -7,6 +7,9 @@ export const campaignApi = {
   /** Create a new campaign (Expert only) */
   createCampaign: (data) => client.post('/campaigns', data).then((r) => r.data),
 
+  /** List the signed-in Expert's own campaigns */
+  listMyCampaigns: (params) => client.get('/campaigns/mine', { params }).then((r) => r.data),
+
   /** Get single campaign detail */
   getCampaign: (id) => client.get(`/campaigns/${id}`).then((r) => r.data),
 

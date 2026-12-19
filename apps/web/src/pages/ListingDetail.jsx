@@ -354,7 +354,10 @@ export default function ListingDetail() {
                     </dt>
                     <dd>{fmt(fm.list_price_cents, fm.currency)}</dd>
                   </div>
-                  <div className="flex justify-between text-[14px] font-semibold text-text-brand"><dt className="text-text-brand">{t('market.processingFee')}</dt><dd>− {fmt(fm.stripe_processing_fee_fixed_cents, fm.currency)} + 2.9%</dd></div>
+                  <div className="flex justify-between text-[14px] font-semibold text-text-brand">
+                    <dt className="text-text-brand">{t('market.processingFee')}</dt>
+                    <dd>− {fmt(fm.processing_fee_fixed_cents ?? fm.stripe_processing_fee_fixed_cents ?? 30, fm.currency)} + {fm.processing_fee_percent ?? fm.stripe_processing_fee_percent ?? 2.9}%</dd>
+                  </div>
                   <div className="flex justify-between text-[14px] font-semibold text-text-brand"><dt className="text-text-brand">{t('market.platformFee')} (7%)</dt><dd>− {fmt(fm.platform_fee_cents || Math.round((fm.list_price_cents || 0) * 0.07), fm.currency)}</dd></div>
                   <div className="flex justify-between font-medium border-t border-border pt-2 text-[14px] font-semibold text-text-brand"><dt>{t('market.sellerNet')}</dt><dd>{fmt(fm.estimated_seller_net_cents, fm.currency)}</dd></div>
                 </dl>

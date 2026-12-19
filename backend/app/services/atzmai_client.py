@@ -1,4 +1,5 @@
 import logging
+import time
 import uuid
 from typing import Any, Dict, List, Optional
 import httpx
@@ -62,12 +63,24 @@ _FALLBACK_TO_ILS_RATES: Dict[str, float] = {
     "CAD": 2.70,
 }
 
+_FX_CACHE_TTL_SECONDS: float = 3600.0
+_FX_CACHE: Dict[str, tuple[float, float]] = {}
+
+
+def clear_fx_cache() -> None:
+    """Clear the in-memory FX-to-ILS cache (useful in tests)."""
+    _FX_CACHE.clear()
+
 
 async def get_currency_to_ils_rate(currency: str) -> float:
-    """Fetch {currency} to ILS exchange rate using a public API with safe fallbacks."""
+    """Fetch {currency} to ILS exchange rate with a 1-hour in-memory TTL cache."""
     cur = (currency or "ILS").upper()
     if cur == "ILS":
         return 1.0
+    now = time.monotonic()
+    cached = _FX_CACHE.get(cur)
+    if cached is not None and (now - cached[1]) < _FX_CACHE_TTL_SECONDS:
+        return cached[0]
     fallback = _FALLBACK_TO_ILS_RATES.get(cur, 3.70)
     try:
         async with httpx.AsyncClient() as client:
@@ -76,7 +89,9 @@ async def get_currency_to_ils_rate(currency: str) -> float:
                 data = resp.json()
                 rate = data.get("rates", {}).get("ILS")
                 if rate:
-                    return float(rate)
+                    rate_val = float(rate)
+                    _FX_CACHE[cur] = (rate_val, now)
+                    return rate_val
     except Exception as e:
         logger.warning(f"Failed to fetch live {cur} to ILS exchange rate: {e}. Using fallback {fallback}.")
     return fallback
@@ -178,15 +193,19 @@ async def generate_recurring_payment_link(
     recurring_period: int,  # 1 - Daily, 2 - Weekly, 3 - Monthly, 4 - Yearly
     payments_count: int,
     start_date: str,  # Format DD/MM/YYYY
+    language: str = "he",
     redirect_url: Optional[str] = None,
     callback_url: Optional[str] = None,
     atzmai_client_id: Optional[str] = None,
     currency: str = "USD",
 ) -> Dict[str, Any]:
-    if currency.upper() == "USD":
-        rate = await get_usd_to_ils_rate()
-        logger.info(f"Converting USD to ILS at rate {rate} for generate_recurring_payment_link")
+    cur = (currency or "ILS").upper()
+    if cur != "ILS":
+        rate = await get_currency_to_ils_rate(cur)
+        logger.info(f"Converting {cur} to ILS at rate {rate} for generate_recurring_payment_link")
         amount = round(amount * rate, 2)
+        currency = "ILS"
+    else:
         currency = "ILS"
 
     if is_mock_mode():
@@ -225,6 +244,7 @@ async def generate_recurring_payment_link(
         "recurringPeriod": recurring_period,
         "paymentsCount": payments_count,
         "startDate": start_date,
+        "language": language,
         "currency": currency.upper(),
         "currencyCode": currency.upper(),
         "currencyId": 2 if currency.upper() == "USD" else 1,
@@ -254,10 +274,13 @@ async def generate_bit_payment_link(
     atzmai_client_id: Optional[str] = None,
     currency: str = "USD",
 ) -> Dict[str, Any]:
-    if currency.upper() == "USD":
-        rate = await get_usd_to_ils_rate()
-        logger.info(f"Converting USD to ILS at rate {rate} for generate_bit_payment_link")
+    cur = (currency or "ILS").upper()
+    if cur != "ILS":
+        rate = await get_currency_to_ils_rate(cur)
+        logger.info(f"Converting {cur} to ILS at rate {rate} for generate_bit_payment_link")
         amount = round(amount * rate, 2)
+        currency = "ILS"
+    else:
         currency = "ILS"
 
     if is_mock_mode():

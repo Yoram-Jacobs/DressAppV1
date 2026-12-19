@@ -434,95 +434,54 @@ async def submit_campaign(
         total_days = 1
 
     from app.config import settings
-    from app.services import atzmai_client
+    from app.services.payment_checkout import default_checkout
 
     record_id = f"camp_{uuid.uuid4().hex[:14]}"
-    webhook_token = secrets.token_urlsafe(24)
-    redirect_url = (
-        f"{settings.APP_PUBLIC_URL}/campaigns/mine?campaign_status=success&campaign_id={campaign_id}&token={record_id}"
+    session = await default_checkout.initiate_session(
+        db,
+        "campaign_submit",
+        user=user,
+        amount_cents=fee_cents,
+        currency="USD",
+        record_id=record_id,
+        redirect_url=f"{settings.APP_PUBLIC_URL}/campaigns/mine?campaign_status=success&campaign_id={campaign_id}&token={record_id}",
+        fail_redirect_url=f"{settings.APP_PUBLIC_URL}/campaigns/mine?campaign_status=cancel",
+        items=[
+            {
+                "amount": round(fee_cents / 100.0, 2),
+                "description": f"DressApp Expert Campaign ({total_days} days)",
+            }
+        ],
+        extra_doc={"campaign_id": campaign_id},
+        customer_fallback="Expert",
+        email_fallback="expert@dressapp.co",
     )
-    fail_redirect_url = f"{settings.APP_PUBLIC_URL}/campaigns/mine?campaign_status=cancel"
-    callback_url = f"{settings.APP_PUBLIC_URL}/api/v1/atzmai/webhook?token={webhook_token}"
-    customer_name = (
-        f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
-        or user.get("display_name")
-        or (user.get("email") or "Expert").split("@")[0]
-    )
-
-    try:
-        resp = await atzmai_client.generate_payment_link(
-            items=[
-                {
-                    "amount": round(fee_cents / 100.0, 2),
-                    "description": f"DressApp Expert Campaign ({total_days} days)",
-                }
-            ],
-            customer_name=customer_name,
-            email=user.get("email") or "expert@dressapp.co",
-            phone=user.get("phone") or "0500000000",
-            language="he",
-            redirect_url=redirect_url,
-            fail_redirect_url=fail_redirect_url,
-            callback_url=callback_url,
-            atzmai_client_id=user["id"],
-            currency="USD",
-        )
-    except atzmai_client.AtzmaiError as exc:
-        raise HTTPException(502, atzmai_client.format_http_error_detail(exc)) from exc
-
-    body_data = resp.get("body") if isinstance(resp, dict) else {}
-    if not isinstance(body_data, dict):
-        body_data = {}
-    order_id = body_data.get("atzmai_payment_id")
-    approve_url = body_data.get("url")
-    if not order_id or not approve_url:
-        raise HTTPException(502, "Invalid response from Atzmai Sachir payment gateway")
 
     now = _now_iso()
-
-    # Track Atzmai payment for webhook verification
-    await db.atzmai_topups.insert_one(
-        {
-            "id": record_id,
-            "atzmai_payment_id": order_id,
-            "webhook_token": webhook_token,
-            "payment_provider": "atzmai",
-            "user_id": user["id"],
-            "amount_cents": fee_cents,
-            "currency": "USD",
-            "type": "campaign_submit",
-            "campaign_id": campaign_id,
-            "status": "pending",
-            "payment_url": approve_url,
-            "created_at": now,
-            "updated_at": now,
-        }
-    )
-
-    # Store payment order + billing info on campaign (status stays draft until confirmed)
     await db.experts_campaigns.update_one(
         {"id": campaign_id},
-        {"$set": {
-            "billing.atzmai_payment_id": order_id,
-            "billing.paypal_order_id": order_id,
-            "billing.payment_provider": "atzmai",
-            "billing.total_days": total_days,
-            "billing.total_fee_cents": fee_cents,
-            "billing.payment_status": "pending",
-            "updated_at": now,
-        }},
+        {
+            "$set": {
+                "billing.atzmai_payment_id": session.payment_id,
+                "billing.payment_provider": "atzmai",
+                "billing.total_days": total_days,
+                "billing.total_fee_cents": fee_cents,
+                "billing.payment_status": "pending",
+                "updated_at": now,
+            }
+        },
     )
 
     return {
         "provider": "atzmai",
-        "order_id": order_id,
-        "atzmai_payment_id": order_id,
+        "order_id": session.payment_id,
+        "atzmai_payment_id": session.payment_id,
         "fee_cents": fee_cents,
         "currency": "USD",
         "total_days": total_days,
-        "approve_url": approve_url,
-        "payment_url": approve_url,
-        "mock": atzmai_client.is_mock_mode(),
+        "approve_url": session.payment_url,
+        "payment_url": session.payment_url,
+        "mock": session.is_mock,
     }
 
 
@@ -533,52 +492,11 @@ async def finalize_campaign_submission(
     payer_email: str = "",
 ) -> dict[str, Any]:
     """Atomically transition a paid campaign draft/rejected into pending_approval."""
-    campaign = await db.experts_campaigns.find_one({"id": campaign_id})
-    if not campaign:
-        return {"status": "missing"}
-    if campaign.get("status") not in ("draft", "rejected"):
-        return {"status": campaign.get("status"), "already_submitted": True}
+    from app.services.payment_checkout import default_checkout
 
-    now = _now_iso()
-    capture_id = f"atz_cap_{order_id[:12]}"
-    lock_res = await db.experts_campaigns.update_one(
-        {
-            "id": campaign_id,
-            "status": {"$in": ["draft", "rejected"]},
-            "billing.paypal_order_id": order_id,
-        },
-        {"$set": {
-            "status": "pending_approval",
-            "submitted_at": now,
-            "rejection_reason": None,
-            "billing.paypal_capture_id": capture_id,
-            "billing.atzmai_capture_id": capture_id,
-            "billing.payer_email": payer_email,
-            "billing.paid_at": now,
-            "billing.payment_status": "paid",
-            "updated_at": now,
-        }},
+    return await default_checkout.finalize_campaign_submission(
+        db, campaign_id, order_id, payer_email=payer_email
     )
-    if getattr(lock_res, "modified_count", 1) == 0:
-        raise HTTPException(409, "Campaign was already submitted or modified concurrently")
-
-    import asyncio
-    from app.services.email_service import campaign_submission_alert
-
-    owner = await db.users.find_one({"id": campaign.get("expert_id")}, {"_id": 0}) or {}
-    expert_name = owner.get("display_name") or payer_email or owner.get("email") or "Expert"
-    expert_email = owner.get("email") or payer_email
-    fee_cents = campaign.get("billing", {}).get("total_fee_cents", 0)
-    updated_campaign = _strip(await db.experts_campaigns.find_one({"id": campaign_id}, {"_id": 0}))
-    asyncio.create_task(
-        campaign_submission_alert(
-            campaign=updated_campaign,
-            expert_name=expert_name,
-            expert_email=expert_email,
-            fee_cents=fee_cents,
-        )
-    )
-    return {"status": "pending_approval", "submitted_at": now, "capture_id": capture_id}
 
 
 @router.post("/{campaign_id}/submit/capture")
@@ -588,14 +506,13 @@ async def submit_capture(
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Verify Atzmai payment for campaign submission, then move to pending_approval."""
-    from app.config import settings
-    from app.services import atzmai_client
+    from app.services.payment_checkout import default_checkout
 
     campaign = await _get_campaign_or_404(campaign_id)
     if campaign["expert_id"] != user["id"]:
         raise HTTPException(403, "Not the campaign owner")
     billing = campaign.get("billing") or {}
-    if billing.get("paypal_order_id") != body.order_id and billing.get("atzmai_payment_id") != body.order_id:
+    if billing.get("atzmai_payment_id") != body.order_id and billing.get("paypal_order_id") != body.order_id:
         raise HTTPException(400, "Order ID mismatch")
     if campaign["status"] not in ("draft", "rejected"):
         raise HTTPException(422, "Campaign is not in a submittable state")
@@ -605,7 +522,9 @@ async def submit_capture(
         {
             "id": {"$ne": campaign_id},
             "$or": [
+                {"billing.atzmai_payment_id": body.order_id, "billing.payment_status": "paid"},
                 {"billing.paypal_order_id": body.order_id, "billing.payment_status": "paid"},
+                {"billing.extension_history.atzmai_payment_id": body.order_id},
                 {"billing.extension_history.paypal_order_id": body.order_id},
             ],
         },
@@ -614,28 +533,17 @@ async def submit_capture(
     if replayed:
         raise HTTPException(409, "Payment order ID has already been applied to another campaign")
 
-    is_mock_order = body.order_id.startswith("MOCK-") or body.order_id.startswith("mock_") or body.order_id.startswith("ncp_")
-    if is_mock_order and not settings.allow_mock_payments():
-        raise HTTPException(403, "Unverified or mock payment order IDs are rejected")
-
-    atzmai_doc = await db.atzmai_topups.find_one(
-        {
-            "$or": [{"atzmai_payment_id": body.order_id}, {"id": body.order_id}],
-            "user_id": user["id"],
-        }
+    await default_checkout.confirm_session_capture(
+        db,
+        lookup_id=body.order_id,
+        user_id=user["id"],
+        require_session_doc=False,
+        raise_if_unconfirmed=True,
+        unconfirmed_detail="Campaign payment has not been confirmed by Atzmai Sachir yet.",
     )
-    is_confirmed = bool(atzmai_doc and atzmai_doc.get("status") == "captured") or atzmai_client.is_mock_mode()
-    if not is_confirmed:
-        raise HTTPException(402, "Campaign payment has not been confirmed by Atzmai Sachir yet.")
 
-    if atzmai_doc and atzmai_doc.get("status") != "captured" and atzmai_client.is_mock_mode():
-        await db.atzmai_topups.update_one(
-            {"id": atzmai_doc["id"], "user_id": user["id"]},
-            {"$set": {"status": "captured", "updated_at": _now_iso()}},
-        )
-
-    effective_order_id = billing.get("paypal_order_id") or body.order_id
-    return await finalize_campaign_submission(
+    effective_order_id = billing.get("atzmai_payment_id") or billing.get("paypal_order_id") or body.order_id
+    return await default_checkout.finalize_campaign_submission(
         db, campaign_id, effective_order_id, payer_email=user.get("email") or ""
     )
 
@@ -646,10 +554,7 @@ async def extend_campaign(
     body: ExtendIn,
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Create a PayPal order for extending the campaign end date.
-    Extension is auto-approved (no admin review needed).
-    Expert must complete the PayPal SDK flow then call /extend/capture.
-    """
+    """Create an Atzmai checkout link for extending the campaign end date."""
     campaign = await _get_campaign_or_404(campaign_id)
     if campaign["expert_id"] != user["id"]:
         raise HTTPException(403, "Not the campaign owner")
@@ -669,98 +574,61 @@ async def extend_campaign(
     extra_fee_cents = extra_days * 100  # $1.00 per day
 
     from app.config import settings
-    from app.services import atzmai_client
-
-    record_id = f"ext_{uuid.uuid4().hex[:14]}"
-    webhook_token = secrets.token_urlsafe(24)
-    redirect_url = (
-        f"{settings.APP_PUBLIC_URL}/campaigns/mine?ext_status=success&campaign_id={campaign_id}&new_end_date={body.new_end_date}&token={record_id}"
-    )
-    fail_redirect_url = f"{settings.APP_PUBLIC_URL}/campaigns/mine?ext_status=cancel"
-    callback_url = f"{settings.APP_PUBLIC_URL}/api/v1/atzmai/webhook?token={webhook_token}"
-    customer_name = (
-        f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
-        or user.get("display_name")
-        or (user.get("email") or "Expert").split("@")[0]
-    )
-
-    try:
-        resp = await atzmai_client.generate_payment_link(
-            items=[
-                {
-                    "amount": round(extra_fee_cents / 100.0, 2),
-                    "description": f"DressApp Campaign Extension (+{extra_days} days)",
-                }
-            ],
-            customer_name=customer_name,
-            email=user.get("email") or "expert@dressapp.co",
-            phone=user.get("phone") or "0500000000",
-            language="he",
-            redirect_url=redirect_url,
-            fail_redirect_url=fail_redirect_url,
-            callback_url=callback_url,
-            atzmai_client_id=user["id"],
-            currency="USD",
-        )
-    except atzmai_client.AtzmaiError as exc:
-        raise HTTPException(502, atzmai_client.format_http_error_detail(exc)) from exc
-
-    body_data = resp.get("body") if isinstance(resp, dict) else {}
-    if not isinstance(body_data, dict):
-        body_data = {}
-    order_id = body_data.get("atzmai_payment_id")
-    approve_url = body_data.get("url")
-    if not order_id or not approve_url:
-        raise HTTPException(502, "Invalid response from Atzmai Sachir payment gateway")
+    from app.services.payment_checkout import default_checkout
 
     db = get_db()
-    now = _now_iso()
-    await db.atzmai_topups.insert_one(
-        {
-            "id": record_id,
-            "atzmai_payment_id": order_id,
-            "webhook_token": webhook_token,
-            "payment_provider": "atzmai",
-            "user_id": user["id"],
-            "amount_cents": extra_fee_cents,
-            "currency": "USD",
-            "type": "campaign_extend",
+    record_id = f"ext_{uuid.uuid4().hex[:14]}"
+    session = await default_checkout.initiate_session(
+        db,
+        "campaign_extend",
+        user=user,
+        amount_cents=extra_fee_cents,
+        currency="USD",
+        record_id=record_id,
+        redirect_url=f"{settings.APP_PUBLIC_URL}/campaigns/mine?ext_status=success&campaign_id={campaign_id}&new_end_date={body.new_end_date}&token={record_id}",
+        fail_redirect_url=f"{settings.APP_PUBLIC_URL}/campaigns/mine?ext_status=cancel",
+        items=[
+            {
+                "amount": round(extra_fee_cents / 100.0, 2),
+                "description": f"DressApp Campaign Extension (+{extra_days} days)",
+            }
+        ],
+        extra_doc={
             "campaign_id": campaign_id,
             "new_end_date": body.new_end_date,
             "extra_days": extra_days,
-            "status": "pending",
-            "payment_url": approve_url,
-            "created_at": now,
-            "updated_at": now,
-        }
+        },
+        customer_fallback="Expert",
+        email_fallback="expert@dressapp.co",
     )
 
-    # Store pending extension info
+    now = _now_iso()
     await db.experts_campaigns.update_one(
         {"id": campaign_id},
-        {"$set": {
-            "_pending_extension": {
-                "new_end_date": body.new_end_date,
-                "extra_days": extra_days,
-                "extra_fee_cents": extra_fee_cents,
-                "atzmai_payment_id": order_id,
-                "paypal_order_id": order_id,
-            },
-            "updated_at": now,
-        }},
+        {
+            "$set": {
+                "_pending_extension": {
+                    "new_end_date": body.new_end_date,
+                    "extra_days": extra_days,
+                    "extra_fee_cents": extra_fee_cents,
+                    "atzmai_payment_id": session.payment_id,
+                },
+                "updated_at": now,
+            }
+        },
     )
 
     return {
         "provider": "atzmai",
-        "order_id": order_id,
-        "atzmai_payment_id": order_id,
+        "order_id": session.payment_id,
+        "atzmai_payment_id": session.payment_id,
         "extra_days": extra_days,
         "extra_fee_cents": extra_fee_cents,
         "currency": "USD",
         "new_end_date": body.new_end_date,
-        "approve_url": approve_url,
-        "payment_url": approve_url,
-        "mock": atzmai_client.is_mock_mode(),
+        "approve_url": session.payment_url,
+        "payment_url": session.payment_url,
+        "mock": session.is_mock,
     }
 
 
@@ -771,56 +639,11 @@ async def finalize_campaign_extension(
     new_end_date: str | None = None,
 ) -> dict[str, Any]:
     """Atomically apply a confirmed campaign extension payment."""
-    campaign = await db.experts_campaigns.find_one({"id": campaign_id})
-    if not campaign:
-        return {"ok": False, "reason": "missing"}
-    pending = campaign.get("_pending_extension") or {}
-    if pending.get("paypal_order_id") != order_id and pending.get("atzmai_payment_id") != order_id:
-        return {"ok": True, "already_applied": True}
+    from app.services.payment_checkout import default_checkout
 
-    extra_days = int(pending.get("extra_days") or 1)
-    extra_fee = int(pending.get("extra_fee_cents") or 100)
-    effective_end_date = pending.get("new_end_date") or new_end_date or campaign.get("end_date")
-    capture_id = f"atz_cap_ext_{order_id[:12]}"
-    now = _now_iso()
-
-    extension_record = {
-        "new_end_date": effective_end_date,
-        "extra_days": extra_days,
-        "extra_fee_cents": extra_fee,
-        "atzmai_payment_id": order_id,
-        "paypal_order_id": order_id,
-        "paypal_capture_id": capture_id,
-        "captured_at": now,
-    }
-
-    lock_res = await db.experts_campaigns.update_one(
-        {
-            "id": campaign_id,
-            "_pending_extension.paypal_order_id": pending.get("paypal_order_id"),
-        },
-        {
-            "$set": {
-                "end_date": effective_end_date,
-                "_pending_extension": None,
-                "updated_at": now,
-            },
-            "$inc": {
-                "billing.total_days": extra_days,
-                "billing.total_fee_cents": extra_fee,
-            },
-            "$push": {"billing.extension_history": extension_record},
-        },
+    return await default_checkout.finalize_campaign_extension(
+        db, campaign_id, order_id, new_end_date=new_end_date
     )
-    if getattr(lock_res, "modified_count", 1) == 0:
-        raise HTTPException(409, "Extension order already captured")
-
-    return {
-        "ok": True,
-        "new_end_date": effective_end_date,
-        "extra_days": extra_days,
-        "capture_id": capture_id,
-    }
 
 
 @router.post("/{campaign_id}/extend/capture")
@@ -830,22 +653,23 @@ async def extend_capture(
     user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Verify the Atzmai extension payment, then update end_date."""
-    from app.config import settings
-    from app.services import atzmai_client
+    from app.services.payment_checkout import default_checkout
 
     campaign = await _get_campaign_or_404(campaign_id)
     if campaign["expert_id"] != user["id"]:
         raise HTTPException(403, "Not the campaign owner")
 
     pending = campaign.get("_pending_extension") or {}
-    if pending.get("paypal_order_id") != body.order_id and pending.get("atzmai_payment_id") != body.order_id:
+    if pending.get("atzmai_payment_id") != body.order_id and pending.get("paypal_order_id") != body.order_id:
         raise HTTPException(400, "Order ID mismatch — call /extend first")
 
     db = get_db()
     replayed = await db.experts_campaigns.find_one(
         {
             "$or": [
+                {"billing.atzmai_payment_id": body.order_id, "billing.payment_status": "paid", "id": {"$ne": campaign_id}},
                 {"billing.paypal_order_id": body.order_id, "billing.payment_status": "paid", "id": {"$ne": campaign_id}},
+                {"billing.extension_history.atzmai_payment_id": body.order_id},
                 {"billing.extension_history.paypal_order_id": body.order_id},
             ]
         },
@@ -854,28 +678,17 @@ async def extend_capture(
     if replayed:
         raise HTTPException(409, "Payment order ID has already been redeemed")
 
-    is_mock_order = body.order_id.startswith("MOCK-") or body.order_id.startswith("mock_") or body.order_id.startswith("ncp_")
-    if is_mock_order and not settings.allow_mock_payments():
-        raise HTTPException(403, "Unverified or mock payment order IDs are rejected")
-
-    atzmai_doc = await db.atzmai_topups.find_one(
-        {
-            "$or": [{"atzmai_payment_id": body.order_id}, {"id": body.order_id}],
-            "user_id": user["id"],
-        }
+    await default_checkout.confirm_session_capture(
+        db,
+        lookup_id=body.order_id,
+        user_id=user["id"],
+        require_session_doc=False,
+        raise_if_unconfirmed=True,
+        unconfirmed_detail="Extension payment has not been confirmed by Atzmai Sachir yet.",
     )
-    is_confirmed = bool(atzmai_doc and atzmai_doc.get("status") == "captured") or atzmai_client.is_mock_mode()
-    if not is_confirmed:
-        raise HTTPException(402, "Extension payment has not been confirmed by Atzmai Sachir yet.")
 
-    if atzmai_doc and atzmai_doc.get("status") != "captured" and atzmai_client.is_mock_mode():
-        await db.atzmai_topups.update_one(
-            {"id": atzmai_doc["id"], "user_id": user["id"]},
-            {"$set": {"status": "captured", "updated_at": _now_iso()}},
-        )
-
-    effective_order_id = pending.get("paypal_order_id") or body.order_id
-    return await finalize_campaign_extension(
+    effective_order_id = pending.get("atzmai_payment_id") or pending.get("paypal_order_id") or body.order_id
+    return await default_checkout.finalize_campaign_extension(
         db, campaign_id, effective_order_id, new_end_date=body.new_end_date
     )
 

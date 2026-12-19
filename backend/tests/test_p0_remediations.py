@@ -441,6 +441,7 @@ async def test_qa01_qa02_ai_credit_purchase_and_capture_guards() -> None:
 @pytest.mark.anyio
 async def test_qa02_capture_topup_has_db_and_enforces_completed_and_lock() -> None:
     import app.api.v1.payments as pay_api
+    from app.services import atzmai_client as atz_mod
 
     fake_db = _FakeDB()
     fake_db.atzmai_topups = _FakeCollection()
@@ -458,7 +459,7 @@ async def test_qa02_capture_topup_has_db_and_enforces_completed_and_lock() -> No
 
     with (
         patch.object(pay_api, "get_db", return_value=fake_db),
-        patch.object(pay_api.atzmai_client, "is_mock_mode", return_value=False),
+        patch.object(atz_mod, "is_mock_mode", return_value=False),
     ):
         res = await pay_api.capture_topup("topup-1", user={"id": "buyer-1"})
         assert res["ok"] is False
