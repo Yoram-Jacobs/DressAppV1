@@ -282,4 +282,15 @@ export {
   hydrateStylistHistoryMessages,
   createStylistSessionStore,
 } from './stylistSession.js';
+export {
+  HAMMING_THRESHOLD,
+  HAMMING_THRESHOLD_STRICT,
+  COLOR_THRESHOLD,
+  HAMMING_SENTINEL,
+  COLOR_SENTINEL,
+  hammingDistance,
+  colorDistance,
+  isDuplicateMatch,
+  findDuplicatesInCloset,
+} from './duplicateDetection.js';
 
