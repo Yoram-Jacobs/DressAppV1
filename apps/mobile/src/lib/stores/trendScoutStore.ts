@@ -8,7 +8,11 @@
 import { api } from '@mobile/lib/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore, useEffect } from 'react';
-import { toCountryCode } from '@mobile/lib/country';
+import {
+  buildTrendCacheKey,
+  isTrendCacheFresh,
+  collectTrendCardsForContext,
+} from '@dressapp/api-client';
 
 export interface TrendCard {
   id: string;
@@ -46,28 +50,11 @@ const _cacheByKey = new Map<string, { cards: TrendCard[]; lastFetch: number; cac
 const _inFlightByKey = new Map<string, Promise<void>>();
 
 function buildCacheKey(language?: string | null, country?: string | null, gender?: string | null): string {
-  const lang = (language || 'en').toString().split('-')[0].toLowerCase();
-  const ctry = country ? toCountryCode(country) : '';
-  const gen = (gender || 'all').toString().toLowerCase();
-  return `${lang}:${ctry}:${gen}`;
+  return buildTrendCacheKey(language, country, gender);
 }
 
 function collectCardsForContext(language?: string | null, country?: string | null): TrendCard[] {
-  const targetPrefix = `${(language || 'en').toString().split('-')[0].toLowerCase()}:${country ? toCountryCode(country) : ''}:`;
-  const merged: TrendCard[] = [];
-  const seen = new Set<string>();
-  for (const [k, entry] of _cacheByKey.entries()) {
-    if (!k.startsWith(targetPrefix)) continue;
-    const entryGender = entry.gender && entry.gender !== 'all' ? entry.gender : undefined;
-    for (const c of entry.cards) {
-      const normalized = entryGender && !c.gender ? { ...c, gender: entryGender } : c;
-      const dedupId = normalized.id || `${normalized.gender || ''}:${normalized.source_url || normalized.headline || ''}`;
-      if (dedupId && seen.has(dedupId)) continue;
-      if (dedupId) seen.add(dedupId);
-      merged.push(normalized);
-    }
-  }
-  return merged;
+  return collectTrendCardsForContext(_cacheByKey.entries(), language, country) as TrendCard[];
 }
 
 let _state: TrendScoutState = {
@@ -140,7 +127,7 @@ export const trendScoutStore = {
     const key = buildCacheKey(language, country, gender);
     const cached = _cacheByKey.get(key);
     if (cached) {
-      return cached.cachedDate === today && Date.now() - cached.lastFetch < FRESH_MS && cached.cards.length > 0;
+      return isTrendCacheFresh(cached, today, Date.now(), FRESH_MS) && cached.cards.length > 0;
     }
     const timeFresh = Date.now() - _state.lastFetch < FRESH_MS && _state.cards.length > 0;
     const genderMatch = !gender || (_state as any).cachedGender === gender;

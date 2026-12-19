@@ -9,6 +9,7 @@ import { api } from '@mobile/lib/api';
 import { userStore } from '@mobile/lib/stores/userStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { isDailySuggestionsFresh } from '@dressapp/api-client';
 
 export interface AestheticEvaluation {
   harmony_score?: number;
@@ -108,7 +109,7 @@ export const dailySuggestionsStore = {
   },
 
   isFresh(): boolean {
-    return Date.now() - _state.lastFetch < FRESH_MS && _state.suggestion !== null;
+    return isDailySuggestionsFresh(_state.lastFetch, Date.now(), FRESH_MS) && _state.suggestion !== null;
   },
 
   async prewarm(options: { force?: boolean } = {}): Promise<void> {

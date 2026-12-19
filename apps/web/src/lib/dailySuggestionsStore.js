@@ -5,8 +5,14 @@
  */
 import { useSyncExternalStore } from 'react';
 import { api, userStore } from '@/lib/api';
+import {
+  DAILY_SUGGESTIONS_FRESH_MS,
+  hasDailyProposalAccess as _hasDailyProposalAccess,
+  isDailySuggestionsFresh,
+  extractProposalList,
+} from '@dressapp/api-client';
 
-const FRESH_MS = 15 * 60 * 1000; // 15 minutes cache window
+const FRESH_MS = DAILY_SUGGESTIONS_FRESH_MS; // 15 minutes cache window
 
 /**
  * Check if the user has access to daily proposals/scheduler.
@@ -15,7 +21,7 @@ const FRESH_MS = 15 * 60 * 1000; // 15 minutes cache window
  * are permitted to use daily outfit suggestions.
  */
 export function hasDailyProposalAccess(user) {
-  return Boolean(user && typeof user === 'object' && Object.keys(user).length > 0);
+  return _hasDailyProposalAccess(user);
 }
 
 let _state = {
@@ -53,7 +59,7 @@ export const dailySuggestionsStore = {
   },
 
   async prewarm({ force = false } = {}) {
-    if (!force && _state.lastSync && Date.now() - _state.lastSync < FRESH_MS) {
+    if (!force && isDailySuggestionsFresh(_state.lastSync, Date.now(), FRESH_MS)) {
       return _state;
     }
     _set({ loading: true, error: null });
@@ -78,9 +84,7 @@ export const dailySuggestionsStore = {
       ]);
 
       const dailyProposal = dailyPropRes.status === 'fulfilled' ? dailyPropRes.value : null;
-      const proposals = Array.isArray(dailyProposal?.all_proposals) && dailyProposal.all_proposals.length > 0
-        ? dailyProposal.all_proposals
-        : (dailyProposal ? [dailyProposal] : []);
+      const proposals = extractProposalList(dailyProposal);
       const calendarConnected = calStatus.status === 'fulfilled' ? !!calStatus.value?.connected : false;
       const notifications = notifRes.status === 'fulfilled' ? (notifRes.value?.notifications || []) : [];
       const calendarEvents = calEventsRes.status === 'fulfilled' ? (calEventsRes.value?.events || []) : [];

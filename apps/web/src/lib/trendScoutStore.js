@@ -5,9 +5,16 @@
  */
 import { useSyncExternalStore, useMemo } from 'react';
 import { api } from '@/lib/api';
+import {
+  TREND_SCOUT_FRESH_MS,
+  TREND_SCOUT_ERROR_COOLDOWN_MS,
+  buildTrendCacheKey,
+  isTrendCacheFresh,
+  collectTrendCardsForContext,
+} from '@dressapp/api-client';
 
-const FRESH_MS = 15 * 60 * 1000; // 15 minutes cache window
-const ERROR_COOLDOWN_MS = 15 * 1000; // 15 seconds cooldown on errors to prevent retry flooding
+const FRESH_MS = TREND_SCOUT_FRESH_MS; // 15 minutes cache window
+const ERROR_COOLDOWN_MS = TREND_SCOUT_ERROR_COOLDOWN_MS; // 15 seconds cooldown on errors to prevent retry flooding
 
 let _state = {
   cards: [],
@@ -27,28 +34,11 @@ const _lastErrorByKey = new Map();
 const _listeners = new Set();
 
 function _buildCacheKey(language, country, gender) {
-  const lang = (language || 'en').toString().split('-')[0].toLowerCase();
-  const ctry = (country || '').toString().toUpperCase();
-  const gen = (gender || 'all').toString().toLowerCase();
-  return `${lang}:${ctry}:${gen}`;
+  return buildTrendCacheKey(language, country, gender);
 }
 
 function _collectCardsForContext(language, country) {
-  const targetPrefix = `${(language || 'en').toString().split('-')[0].toLowerCase()}:${(country || '').toString().toUpperCase()}:`;
-  const merged = [];
-  const seen = new Set();
-  for (const [k, entry] of _cacheByKey.entries()) {
-    if (!k.startsWith(targetPrefix)) continue;
-    const entryGender = entry.gender && entry.gender !== 'all' ? entry.gender : null;
-    for (const card of entry.cards || []) {
-      const normalized = entryGender && !card?.gender ? { ...card, gender: entryGender } : card;
-      const dedupId = normalized?.id || `${normalized?.gender || ''}:${normalized?.source_url || normalized?.headline || ''}`;
-      if (dedupId && seen.has(dedupId)) continue;
-      if (dedupId) seen.add(dedupId);
-      merged.push(normalized);
-    }
-  }
-  return merged;
+  return collectTrendCardsForContext(_cacheByKey.entries(), language, country);
 }
 
 function _notify() {
@@ -89,7 +79,7 @@ export const trendScoutStore = {
 
     const today = new Date().toISOString().slice(0, 10);
     const cached = _cacheByKey.get(key);
-    if (!force && cached && cached.lastDate === today && Date.now() - cached.lastSync < FRESH_MS) {
+    if (!force && isTrendCacheFresh(cached, today, Date.now(), FRESH_MS)) {
       _set({
         cards: _collectCardsForContext(language, country),
         lastLanguage: language,

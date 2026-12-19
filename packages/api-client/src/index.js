@@ -343,4 +343,21 @@ export {
   summarizeWorkJobs,
   pruneCompletedWorkJobs,
 } from './workStoreCore.js';
+export {
+  FASHION_SYNONYMS,
+  getSearchNeedles,
+} from './fashionSynonyms.js';
+export {
+  TREND_SCOUT_FRESH_MS,
+  TREND_SCOUT_ERROR_COOLDOWN_MS,
+  buildTrendCacheKey,
+  isTrendCacheFresh,
+  collectTrendCardsForContext,
+} from './trendScoutStoreCore.js';
+export {
+  DAILY_SUGGESTIONS_FRESH_MS,
+  hasDailyProposalAccess,
+  isDailySuggestionsFresh,
+  extractProposalList,
+} from './dailySuggestionsStoreCore.js';
 
