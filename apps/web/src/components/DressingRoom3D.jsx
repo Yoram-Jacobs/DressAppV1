@@ -1763,10 +1763,12 @@ export default function DressingRoom3D({
 
           {/* ─── Aesthetic & Layering Conflict HUD Overlay ─── */}
           {!isStandaloneItemView && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
-            <div className="absolute bottom-20 start-4 z-30 max-w-xs sm:max-w-sm pointer-events-auto">
+            <div className="absolute bottom-20 start-4 z-30 max-w-xs sm:max-w-sm max-h-[60%] overflow-y-auto pointer-events-auto">
               <OutfitAestheticNotice
                 evaluation={aestheticEval}
                 compact={true}
+                outfitItems={activeGarments}
+                closetItems={evalClosetItems}
                 onReplaceItem={onReplaceItem}
               />
             </div>
@@ -1911,6 +1913,7 @@ export default function DressingRoom3D({
     <Dialog open={isDialogOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         ref={containerRef}
+        onFocusOutside={(e) => e.preventDefault()}
         className="!fixed !inset-0 !left-0 !top-0 !translate-x-0 !translate-y-0 !w-full !h-full !max-w-none !max-h-none !rounded-none sm:!inset-auto sm:!left-[50%] sm:!top-[50%] sm:!-translate-x-1/2 sm:!-translate-y-1/2 sm:!w-[96vw] sm:!h-[92vh] sm:!max-h-[92vh] sm:!max-w-6xl sm:!rounded-2xl p-0 overflow-hidden bg-[#FAF7F2] border border-[#E5DFD5] shadow-2xl flex flex-col text-[#1C2024]"
         data-testid="dressing-room-3d-dialog"
       >

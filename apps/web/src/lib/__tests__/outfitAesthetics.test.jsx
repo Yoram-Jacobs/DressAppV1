@@ -678,4 +678,45 @@ describe('outfitAesthetics HTTP adapter, cache, and UI conflict rendering', () =
     expect(screen.queryByTestId('outfit-aesthetic-notice')).toBeNull();
     expect(screen.queryByTestId('rack-warning-top')).toBeNull();
   });
+
+  test('OutfitAestheticNotice Details expands without bubbling and shows affected offending item names', () => {
+    const parentCardClick = jest.fn();
+    const evaluation = {
+      harmony_score: 62,
+      is_aesthetic_pass: false,
+      issues: [
+        {
+          code: 'color_clash',
+          severity: 'medium',
+          title: 'Dark near-miss separates',
+          message: 'Navy blazer over black trousers can look mismatched.',
+          action: 'Swap the navy blazer or black trousers.',
+          affected_roles: ['outerwear', 'bottom'],
+          affected_item_ids: ['blazer-navy', 'trousers-black'],
+        },
+      ],
+      suggested_replacements: {},
+      wardrobe_gap_note: null,
+    };
+
+    render(
+      <div onClick={parentCardClick} data-testid="parent-card">
+        <OutfitAestheticNotice
+          evaluation={evaluation}
+          compact={true}
+          outfitItems={[
+            { closet_item_id: 'blazer-navy', role: 'outerwear', title: 'Navy Single-Button Blazer' },
+            { closet_item_id: 'trousers-black', role: 'bottom', title: 'Black Slim-Fit Trousers' },
+          ]}
+        />
+      </div>
+    );
+
+    fireEvent.click(screen.getByText('Details'));
+    expect(parentCardClick).not.toHaveBeenCalled();
+    expect(screen.getByTestId('outfit-aesthetic-notice')).toBeInTheDocument();
+    const pills = screen.getAllByTestId('affected-item-pill').map((el) => el.textContent);
+    expect(pills).toEqual(['Navy Single-Button Blazer', 'Black Slim-Fit Trousers']);
+    expect(screen.queryByTestId('outfit-aesthetic-badge')).toBeNull();
+  });
 });

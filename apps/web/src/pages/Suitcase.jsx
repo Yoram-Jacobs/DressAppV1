@@ -55,6 +55,7 @@ import { useAuth } from "@/lib/auth";
 import { useModalBack } from "@/lib/useModalBack";
 import AvatarViewer from "@/components/AvatarViewer";
 import DressingRoom3D from "@/components/DressingRoom3D";
+import OutfitAestheticNotice from "@/components/stylist/OutfitAestheticNotice";
 import { buildSuitcaseOutfitItemsMap, buildSuitcase3DOutfit } from "@/lib/suitcase3D";
 import {
   applySuitcaseChecklistSwap,
@@ -291,6 +292,8 @@ function OutfitCanvas({
   location = null,
   occasion = "travel",
   showAestheticNotice = true,
+  onReplaceItem = null,
+  onEvaluationChange = null,
 }) {
   const closet = useClosetStore({ prewarm: true });
   const { user } = useAuth();
@@ -334,7 +337,7 @@ function OutfitCanvas({
       className={`relative aspect-[4/3] w-full bg-muted/20 border-b border-border overflow-hidden cursor-pointer hover:opacity-95 transition-opacity ${className}`}
       onClick={handleClick}
     >
-      <div className="absolute inset-0 pointer-events-none z-10">
+      <div className="absolute inset-0 pointer-events-none">
         <AvatarViewer
           shapeParams={user?.avatar_shape_params || {}}
           sex={user?.sex || "female"}
@@ -345,22 +348,29 @@ function OutfitCanvas({
           closetItems={closet.items}
           initialEvaluation={excludeRoles.length === 0 ? (outfit?.aesthetic_evaluation || null) : null}
           showAestheticNotice={showAestheticNotice && excludeRoles.length === 0}
+          enable3DTryOn={false}
+          onReplaceItem={onReplaceItem}
+          onEvaluationChange={onEvaluationChange}
         />
       </div>
-      <div className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-all flex items-center justify-center opacity-0 hover:opacity-100 z-20">
-        <div className="bg-white text-[12px] text-dark-brand font-bold px-2 py-1 rounded-full shadow-md flex items-center gap-1.5 pointer-events-auto">
-          <Sparkles className="h-3 w-3 text-primary-brand" />
-          {t("suitcase.viewFullScreen", { defaultValue: "View Try-On" })}
+      {typeof onClick === "function" && (
+        <div className="absolute inset-0 bg-black/0 hover:bg-black/10 transition-all flex items-center justify-center opacity-0 hover:opacity-100 pointer-events-none z-20">
+          <div className="bg-white text-[12px] text-dark-brand font-bold px-2 py-1 rounded-full shadow-md flex items-center gap-1.5">
+            <Sparkles className="h-3 w-3 text-primary-brand" />
+            {t("suitcase.viewFullScreen", { defaultValue: "View Try-On" })}
+          </div>
         </div>
-      </div>
+      )}
       {typeof onOpen3D === "function" && (
         <button
           type="button"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
+            e.preventDefault();
             e.stopPropagation();
             onOpen3D();
           }}
-          className="absolute top-2.5 end-2.5 z-30 inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
+          className="absolute top-2.5 end-2.5 z-[70] inline-flex items-center gap-1.5 rounded-full bg-[#111315]/90 hover:bg-[#111315] text-white px-2.5 py-1 text-[10px] font-bold shadow-md transition-colors cursor-pointer"
           data-testid="suitcase-card-3d-tryon-btn"
         >
           <Sparkles className="h-3.5 w-3.5 text-sky-400" />
@@ -396,7 +406,11 @@ function Suitcase() {
 
   // Full screen view state
   const [fullscreenOutfit, setFullscreenOutfit] = useState(null);
+  const [fullscreenEval, setFullscreenEval] = useState(null);
   const [tryOn3DOutfit, setTryOn3DOutfit] = useState(null);
+  useEffect(() => {
+    setFullscreenEval(null);
+  }, [fullscreenOutfit]);
   const tryOn3DData = useMemo(
     () =>
       tryOn3DOutfit
@@ -525,8 +539,10 @@ function Suitcase() {
   // Archives
   const [selectedArchive, setSelectedArchive] = useState(null);
 
-  useModalBack(!!tryOn3DOutfit, () => setTryOn3DOutfit(null));
-  useModalBack(!!fullscreenOutfit && !tryOn3DOutfit, () => setFullscreenOutfit(null));
+  // DressingRoom3D manages its own useModalBack hook when open.
+  useModalBack(!!fullscreenOutfit, () => {
+    if (!tryOn3DOutfit && !closetDialogOpen) setFullscreenOutfit(null);
+  });
   useModalBack(showSimModal, () => setShowSimModal(false));
   useModalBack(!!selectedArchive, () => setSelectedArchive(null));
   useModalBack(closetDialogOpen, () => setClosetDialogOpen(false));
@@ -1449,8 +1465,8 @@ function Suitcase() {
     await executeSuitcaseSwap(swapTarget, newItem);
   };
 
-  const handleDressingRoom3DReplace = async (targetRole, replacementItem, issue = null) => {
-    if (!tryOn3DOutfit || !replacementItem) return;
+  const handleOutfitAestheticReplace = async (targetOutfit, targetRole, replacementItem, issue = null) => {
+    if (!targetOutfit || !replacementItem) return;
     const repId = String(replacementItem?.closet_item_id || replacementItem?.id || "").trim();
     if (!repId) return;
     const newClosetDoc = closet.items.find((c) => String(c.id) === repId);
@@ -1459,8 +1475,8 @@ function Suitcase() {
     const list = isActiveView ? activeSuitcase?.outfits || [] : packingData?.outfits || [];
     const outfitIndex = list.findIndex(
       (o) =>
-        o === tryOn3DOutfit ||
-        (o?.outfit_name === tryOn3DOutfit?.outfit_name && o?.date === tryOn3DOutfit?.date),
+        o === targetOutfit ||
+        (o?.outfit_name === targetOutfit?.outfit_name && o?.date === targetOutfit?.date),
     );
     if (outfitIndex === -1) return;
     const pieces = Array.isArray(list[outfitIndex]?.items) ? list[outfitIndex].items : [];
@@ -1487,6 +1503,10 @@ function Suitcase() {
       },
       newClosetDoc,
     );
+  };
+
+  const handleDressingRoom3DReplace = async (targetRole, replacementItem, issue = null) => {
+    await handleOutfitAestheticReplace(tryOn3DOutfit, targetRole, replacementItem, issue);
   };
 
   // Toggle item packed status in active suitcase
@@ -2110,6 +2130,9 @@ function Suitcase() {
                                         weather={packingData?.weather_context || activeSuitcase?.weather_context || null}
                                         location={outfit.location || activeSuitcase?.destinations || destinations}
                                         occasion={outfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
+                                        onReplaceItem={(role, rep, iss) =>
+                                          handleOutfitAestheticReplace(outfit, role, rep, iss)
+                                        }
                                       />
                                       <CardContent>
                                         <div className="">
@@ -2800,6 +2823,9 @@ function Suitcase() {
                                         weather={activeSuitcase?.weather_context || packingData?.weather_context || null}
                                         location={outfit.location || activeSuitcase?.destinations || destinations}
                                         occasion={outfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
+                                        onReplaceItem={(role, rep, iss) =>
+                                          handleOutfitAestheticReplace(outfit, role, rep, iss)
+                                        }
                                       />
                                       <CardContent>
                                         <div className="">
@@ -3703,11 +3729,37 @@ function Suitcase() {
                           weather={packingData?.weather_context || activeSuitcase?.weather_context || null}
                           location={fullscreenOutfit.location || activeSuitcase?.destinations || destinations}
                           occasion={fullscreenOutfit.occasion || activeSuitcase?.preferred_style || preferredStyle || activeSuitcase?.purpose || purpose || "travel"}
+                          showAestheticNotice={false}
+                          onEvaluationChange={setFullscreenEval}
+                          onReplaceItem={(role, rep, iss) =>
+                            handleOutfitAestheticReplace(fullscreenOutfit, role, rep, iss)
+                          }
                         />
                       </div>
                     );
                   })()}
                 </div>
+                {(() => {
+                  const effectiveFullscreenEval =
+                    fullscreenEval || fullscreenOutfit?.aesthetic_evaluation || null;
+                  const hasNotice =
+                    effectiveFullscreenEval &&
+                    ((Array.isArray(effectiveFullscreenEval.issues) &&
+                      effectiveFullscreenEval.issues.length > 0) ||
+                      Boolean(effectiveFullscreenEval.wardrobe_gap_note));
+                  if (!hasNotice) return null;
+                  return (
+                    <OutfitAestheticNotice
+                      evaluation={effectiveFullscreenEval}
+                      defaultExpanded={true}
+                      outfitItems={fullscreenOutfit.items}
+                      closetItems={closet.items}
+                      onReplaceItem={(role, rep, iss) =>
+                        handleOutfitAestheticReplace(fullscreenOutfit, role, rep, iss)
+                      }
+                    />
+                  );
+                })()}
                 {/* Item List & Reasoning */}
                 <div className="space-y-4 flex-1">
                   <h4 className="text-[14px] font-bold text-dark-brand">

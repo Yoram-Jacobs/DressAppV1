@@ -2254,10 +2254,16 @@ export default function AvatarViewer2D({
 
       {/* Aesthetic / Layering Warning Overlay — pinned at bottom above all z-[50] garment/headwear layers */}
       {showAestheticNotice && aestheticEval && (aestheticEval.issues.length > 0 || aestheticEval.wardrobe_gap_note) && (
-        <div className="absolute bottom-2.5 start-2.5 end-2.5 z-[60] pointer-events-auto">
+        <div
+          className="absolute bottom-2.5 start-2.5 end-2.5 z-[60] max-h-[85%] overflow-y-auto pointer-events-auto"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           <OutfitAestheticNotice
             evaluation={aestheticEval}
             compact={true}
+            outfitItems={garments}
+            closetItems={evalClosetItems}
             onReplaceItem={onReplaceItem}
           />
         </div>

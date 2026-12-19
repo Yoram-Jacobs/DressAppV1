@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, ChevronDown, ChevronUp, ArrowRightLeft, Sparkles, CheckCircle2, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { resolveMediaUrl } from '@/lib/itemImage';
+import { labelForRole } from '@/lib/taxonomy';
 
 const ISSUE_TITLE_KEYS = {
   tight_over_loose_layering: 'aesthetics.issues.tightOverLooseTitle',
@@ -77,6 +78,8 @@ export default function OutfitAestheticNotice({
   className = '',
   onReplaceItem = null,
   defaultExpanded = false,
+  outfitItems = null,
+  closetItems = null,
 }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -190,6 +193,59 @@ export default function OutfitAestheticNotice({
   };
   const firstIssueReps = issues[0] ? getIssueReplacements(issues[0]) : [];
 
+  const itemLookup = (() => {
+    const byId = new Map();
+    const register = (item) => {
+      if (!item || typeof item !== 'object') return;
+      const ids = [item.id, item._id, item.closet_item_id]
+        .filter((v) => v != null && String(v).trim() !== '')
+        .map(String);
+      ids.forEach((id) => {
+        if (!byId.has(id)) byId.set(id, item);
+      });
+    };
+    if (Array.isArray(outfitItems)) {
+      outfitItems.forEach(register);
+    } else if (outfitItems && typeof outfitItems === 'object') {
+      Object.values(outfitItems).forEach(register);
+    }
+    if (Array.isArray(closetItems)) {
+      closetItems.forEach(register);
+    }
+    return byId;
+  })();
+
+  const resolveAffectedItems = (iss) => {
+    if (!iss) return [];
+    const out = [];
+    const seen = new Set();
+    const ids = Array.isArray(iss.affected_item_ids) ? iss.affected_item_ids : [];
+    ids.forEach((rawId) => {
+      const id = String(rawId || '').trim();
+      if (!id) return;
+      const matched = itemLookup.get(id);
+      if (!matched) return;
+      const label = String(matched.title || matched.name || matched.description || '').trim();
+      if (!label) return;
+      const key = `${id}:${label.toLowerCase()}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ key, label });
+    });
+    if (out.length === 0 && Array.isArray(iss.affected_roles)) {
+      iss.affected_roles.forEach((role) => {
+        const cleanRole = String(role || '').trim();
+        if (!cleanRole) return;
+        const label = labelForRole(cleanRole, t);
+        const key = `role:${cleanRole.toLowerCase()}`;
+        if (seen.has(key) || !label) return;
+        seen.add(key);
+        out.push({ key, label });
+      });
+    }
+    return out;
+  };
+
   const firstRawIssue = rawIssues[0] || issues[0];
   const localizedGapNote = (() => {
     if (!gapNote) return null;
@@ -209,8 +265,22 @@ export default function OutfitAestheticNotice({
   if (compact && !expanded) {
     return (
       <div
+        role="button"
+        tabIndex={0}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setExpanded(true);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            e.stopPropagation();
+            setExpanded(true);
+          }
+        }}
         className={cn(
-          'inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-md border',
+          'inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-md border cursor-pointer',
           hasCritical
             ? 'bg-rose-600 text-white border-rose-700'
             : 'bg-amber-50 dark:bg-amber-950 text-amber-950 dark:text-amber-100 border-amber-300 dark:border-amber-700',
@@ -230,6 +300,7 @@ export default function OutfitAestheticNotice({
         )}
         <button
           type="button"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             setExpanded(true);
@@ -244,6 +315,8 @@ export default function OutfitAestheticNotice({
 
   return (
     <div
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
       className={cn(
         'w-full rounded-xl border p-3 text-start shadow-lg transition-all',
         hasCritical
@@ -307,6 +380,7 @@ export default function OutfitAestheticNotice({
             const translatedTitle = translateIssueTitle(iss);
             const translatedMessage = translateIssueMessage(iss);
             const translatedAction = translateIssueAction(iss);
+            const affectedItems = resolveAffectedItems(iss);
             const reps = getIssueReplacements(iss);
             const targetRole = iss.suggested_replacement_criteria?.role || iss.affected_roles?.[0];
             const isAddAction =
@@ -320,6 +394,22 @@ export default function OutfitAestheticNotice({
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0" />
                   <span className="[unicode-bidi:plaintext]">{translatedTitle}</span>
                 </div>
+                {affectedItems.length > 0 && (
+                  <div className="ps-3 flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] opacity-75">
+                      {t('aesthetics.affectedItems', { defaultValue: 'Caused by:' })}
+                    </span>
+                    {affectedItems.map((aff) => (
+                      <span
+                        key={aff.key}
+                        className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-white/80 dark:bg-slate-800/80 border border-amber-300/80 dark:border-amber-700/80 [unicode-bidi:plaintext]"
+                        data-testid="affected-item-pill"
+                      >
+                        {aff.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {iss.code !== 'tight_over_loose_layering' &&
                   translatedMessage &&
                   idx > 0 &&
