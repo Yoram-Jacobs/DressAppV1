@@ -7,18 +7,18 @@
  * Falls back cleanly to `DynamicAvatarSvg` if WebView fails to load offline.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import {
+  EMBED_CHANNELS,
+  compactEmbedClosetItems,
+  compactEmbedOutfitItems,
+} from '@dressapp/api-client';
 
 import { useTheme } from '@mobile/theme';
 import { DynamicAvatarSvg } from '@mobile/components/DynamicAvatarSvg';
-
-const RAW_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL ?? 'https://dressapp.co';
-const WEB_BASE_URL =
-  RAW_BACKEND_URL.replace(/\/+$/, '').replace(/\/api(?:\/v1)?$/i, '').replace(/\/+$/, '') ||
-  'https://dressapp.co';
-const EMBED_AVATAR_STAGE_URL = `${WEB_BASE_URL}/embed/avatar-stage`;
+import { useEmbedBridgeWebView } from '@mobile/hooks/useEmbedBridgeWebView';
 
 export interface FittedAvatarStageProps {
   height?: number;
@@ -32,43 +32,6 @@ export interface FittedAvatarStageProps {
   skinColor?: string;
   hair?: any;
   shapeParams?: Record<string, any>;
-}
-
-function hasRemoteImageUrl(item: any): boolean {
-  if (!item || typeof item !== 'object') return false;
-  const candidates = [
-    item.url,
-    item.image_url,
-    item.clean_image_url,
-    item.cutout_url,
-    item.reconstructed_image_url,
-    item.reconstruct_image_url,
-    item.segmented_image_url,
-    item.original_image_url,
-  ];
-  return candidates.some(
-    (u) => typeof u === 'string' && (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/'))
-  );
-}
-
-function sanitizeOutfitItems(items: Record<string, any>): Record<string, any> {
-  if (!items || typeof items !== 'object') return {};
-  const cleaned: Record<string, any> = {};
-  Object.entries(items).forEach(([slot, item]) => {
-    if (!item || typeof item !== 'object') return;
-    if (hasRemoteImageUrl(item)) {
-      const {
-        thumbnail_data_url: _t,
-        placeholder_data_url: _p,
-        image_data_url: _d,
-        ...rest
-      } = item;
-      cleaned[slot] = rest;
-    } else {
-      cleaned[slot] = item;
-    }
-  });
-  return cleaned;
 }
 
 export function FittedAvatarStage({
@@ -85,34 +48,19 @@ export function FittedAvatarStage({
   shapeParams,
 }: FittedAvatarStageProps): React.JSX.Element {
   const { colors } = useTheme();
-  const webViewRef = useRef<WebView>(null);
-  const autoRetryCountRef = useRef(0);
-
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [webViewKey, setWebViewKey] = useState(0);
 
   const compactOutfitItems = useMemo(
-    () => sanitizeOutfitItems(outfitItems),
+    () => compactEmbedOutfitItems(outfitItems),
     [outfitItems]
   );
 
-  const compactClosetItems = useMemo(() => {
-    if (!Array.isArray(closetItems) || closetItems.length === 0) return [];
-    return closetItems.slice(0, 120).map((it: any) => {
-      if (!it || typeof it !== 'object') return it;
-      const {
-        thumbnail_data_url: _t,
-        placeholder_data_url: _p,
-        image_data_url: _d,
-        ...rest
-      } = it;
-      return rest;
-    });
-  }, [closetItems]);
+  const compactClosetItems = useMemo(
+    () => compactEmbedClosetItems(closetItems, 120),
+    [closetItems]
+  );
 
-  const serializedPayload = useMemo(() => {
-    const payload: Record<string, any> = {
+  const payload = useMemo(
+    () => ({
       outfitItems: compactOutfitItems,
       closetItems: compactClosetItems,
       measurements: measurements ?? {},
@@ -123,72 +71,37 @@ export function FittedAvatarStage({
       bodyPhotoUrl: avatarMode === 'photo' ? bodyPhotoUrl || null : null,
       useBodyPhoto: avatarMode === 'photo' && Boolean(bodyPhotoUrl),
       bgColor: bgColor || 'transparent',
-    };
-    return JSON.stringify(payload)
-      .replace(/</g, '\\u003c')
-      .replace(/\u2028/g, '\\u2028')
-      .replace(/\u2029/g, '\\u2029');
-  }, [
-    compactOutfitItems,
-    compactClosetItems,
-    measurements,
-    sex,
-    skinColor,
-    hair,
-    shapeParams,
-    avatarMode,
-    bodyPhotoUrl,
-    bgColor,
-  ]);
-
-  const injectedBeforeContentLoaded = useMemo(
-    () => `window.__DRESSAPP_AVATAR_STAGE_PAYLOAD__ = ${serializedPayload}; true;`,
-    [serializedPayload]
+    }),
+    [
+      compactOutfitItems,
+      compactClosetItems,
+      measurements,
+      sex,
+      skinColor,
+      hair,
+      shapeParams,
+      avatarMode,
+      bodyPhotoUrl,
+      bgColor,
+    ]
   );
 
-  const postPayloadScript = useMemo(
-    () =>
-      `(function(){try{var p=${serializedPayload};window.__DRESSAPP_AVATAR_STAGE_PAYLOAD__=p;window.postMessage({type:'DRESSAPP_AVATAR_STAGE_PAYLOAD',payload:p},'*');}catch(e){}})();true;`,
-    [serializedPayload]
-  );
-
-  useEffect(() => {
-    if (!hasError && !isLoading) {
-      webViewRef.current?.injectJavaScript(postPayloadScript);
-    }
-  }, [hasError, isLoading, postPayloadScript]);
-
-  const handleLoadEnd = useCallback(() => {
-    setIsLoading(false);
-    webViewRef.current?.injectJavaScript(postPayloadScript);
-  }, [postPayloadScript]);
-
-  const handleError = useCallback((event: any) => {
-    console.warn('[FittedAvatarStage] WebView error:', event?.nativeEvent?.description || event?.nativeEvent);
-    setIsLoading(false);
-    setHasError(true);
-  }, []);
-
-  const handleHttpError = useCallback((event: { nativeEvent: { statusCode: number } }) => {
-    if (event.nativeEvent.statusCode >= 400) {
-      console.warn('[FittedAvatarStage] WebView HTTP error:', event.nativeEvent.statusCode);
-      setIsLoading(false);
-      setHasError(true);
-    }
-  }, []);
-
-  const handleRenderProcessGone = useCallback((event: any) => {
-    console.warn('[FittedAvatarStage] WebView render process gone:', event?.nativeEvent);
-    if (autoRetryCountRef.current < 1) {
-      autoRetryCountRef.current += 1;
-      setHasError(false);
-      setIsLoading(true);
-      setWebViewKey((k) => k + 1);
-    } else {
-      setIsLoading(false);
-      setHasError(true);
-    }
-  }, []);
+  const {
+    webViewRef,
+    embedUrl,
+    isLoading,
+    hasError,
+    webViewKey,
+    injectedBeforeContentLoaded,
+    handleLoadEnd,
+    handleError,
+    handleHttpError,
+    handleRenderProcessGone,
+  } = useEmbedBridgeWebView({
+    channel: EMBED_CHANNELS.AVATAR_STAGE,
+    payload,
+    logTag: 'FittedAvatarStage',
+  });
 
   if (hasError) {
     return (
@@ -229,7 +142,7 @@ export function FittedAvatarStage({
       <WebView
         key={`avatar-stage-wv-${webViewKey}`}
         ref={webViewRef}
-        source={{ uri: EMBED_AVATAR_STAGE_URL }}
+        source={{ uri: embedUrl }}
         style={[styles.webView, { backgroundColor: bgColor || 'transparent' }]}
         scrollEnabled={false}
         overScrollMode="never"

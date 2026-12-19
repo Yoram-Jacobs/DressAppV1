@@ -1,5 +1,4 @@
 import React, { useMemo } from 'react';
-import { bestImageUrl, resolveMediaUrl } from '@/lib/itemImage';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { userStore } from '@/lib/api';
@@ -13,78 +12,8 @@ import {
 import { isClosedOuterwear } from '@/lib/closetGarmentFitter';
 import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import { closetStore } from '@/lib/closetStore';
+import { normalizeOutfitPiecePreviewSlots } from '@/lib/garmentStageNormalizer';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
-
-/**
- * Normalizes an outfit piece to get its transparent studio image URL.
- */
-function getPieceImageUrl(piece) {
-  if (!piece) return null;
-  const best = bestImageUrl(piece);
-  if (best) return best;
-  const raw =
-    piece.imageUrl ||
-    piece.url ||
-    piece.image ||
-    piece.cutout_url ||
-    piece.reconstruct_image_url ||
-    piece.reconstructed_image_url ||
-    piece.clean_image_url ||
-    piece.segmented_image_url ||
-    piece.image_url ||
-    piece.thumbnail_data_url ||
-    piece.photo_url ||
-    null;
-  return resolveMediaUrl(raw);
-}
-
-/**
- * Resolves a piece's anatomical clothing role (top, bottom, shoes, dress, outerwear, etc.)
- */
-function categorizePiece(piece, roleHint = '') {
-  if (!piece) return 'accessory';
-  const role = String(piece.role || roleHint || '').toLowerCase().trim();
-  if (role === 'top' || role === 'upper' || role === 'shirt') return 'top';
-  if (role === 'bottom' || role === 'lower' || role === 'pants' || role === 'trousers' || role === 'skirt') return 'bottom';
-  if (role === 'shoes' || role === 'shoe' || role === 'footwear') return 'shoes';
-  if (role === 'dress' || role === 'dresses' || role === 'full_body' || role === 'one_piece') return 'dress';
-  if (role === 'outerwear' || role === 'jacket' || role === 'coat' || role === 'blazer') return 'outerwear';
-  if (role === 'headwear' || role === 'hat' || role === 'cap') return 'headwear';
-  if (role === 'bag' || role === 'bags') return 'bag';
-  if (role === 'belt') return 'belt';
-
-  const category = String(piece.category || '').toLowerCase().trim();
-  const subCategory = String(piece.sub_category || '').toLowerCase().trim();
-  const title = String(piece.name || piece.title || '').toLowerCase().trim();
-  const text = `${category} ${subCategory} ${title}`;
-
-  if (/\b(dresses?|gowns?|jumpsuits?|rompers?|overalls?|one_piece|שמלה|שמלות|אוברול|فستان)\b/i.test(text)) {
-    return 'dress';
-  }
-  if (/\b(jackets?|coats?|blazers?|parkas?|vests?|מעיל|ז'קט|ג'קט|בלייזר|וסט|جاكيت|معطف)\b/i.test(text)) {
-    return 'outerwear';
-  }
-  if (/\b(shoes?|sneakers?|boots?|sandals?|heels?|loafers?|slippers?|נעליים|סניקרס|מגפיים|סנדלים|עקבים|מוקסינים|חذاء|أحذية)\b/i.test(text)) {
-    return 'shoes';
-  }
-  if (/\b(pants?|jeans?|trousers?|shorts?|skirts?|joggers?|sweatpants?|מכנסיים|מכנס|ג'ינס|שורטס|חצאית|טייץ|טרנינג|بنطال|تنورة)\b/i.test(text)) {
-    return 'bottom';
-  }
-  if (/\b(shirts?|tees?|t-shirts?|tops?|blouses?|sweaters?|hoodies?|polos?|חולצה|חולצות|גופייה|סוודר|קפוצ'ון|סריג|قميص|بلوزة|كنزة)\b/i.test(text)) {
-    return 'top';
-  }
-  if (/\b(hats?|caps?|beanies?|berets?|כובע|קסקט|ברט|קובע|קפלוש|טמבל|כיפה|טרבוש|قبعة)\b/i.test(text)) {
-    return 'headwear';
-  }
-  if (/\b(bags?|backpacks?|totes?|purses?|תיק|ארנק|תרמיל|ילקוט|حقيبة|شنطة)\b/i.test(text)) {
-    return 'bag';
-  }
-  if (/\b(belts?|חגורה|חגורות|حزام)\b/i.test(text)) {
-    return 'belt';
-  }
-
-  return 'accessory';
-}
 
 /**
  * OutfitPiecePreview
@@ -153,69 +82,21 @@ export default function OutfitPiecePreview({
     storedUser?.avatar_shape_params ||
     {};
 
-  // Extract and categorize items into slots
-  const slots = useMemo(() => {
-    const rawList = [];
+  const evalClosetItems = useMemo(
+    () => closetItems || closetStore.getSnapshot?.().items || [],
+    [closetItems]
+  );
 
-    if (outfitItems && typeof outfitItems === 'object') {
-      Object.entries(outfitItems).forEach(([key, val]) => {
-        if (val) rawList.push({ piece: val, roleHint: key.split('_')[0] });
-      });
-    } else if (outfit) {
-      const garments = Array.isArray(outfit.garments) && outfit.garments.length > 0
-        ? outfit.garments
-        : (Array.isArray(outfit.items) ? outfit.items : []);
-      garments.forEach((g) => {
-        if (g) rawList.push({ piece: g, roleHint: g.role || g.category });
-      });
-    }
-
-    const categorized = {
-      headwear: null,
-      outerwear: null,
-      top: null,
-      dress: null,
-      bottom: null,
-      shoes: null,
-      bag: null,
-      belt: null,
-      others: [],
-    };
-
-    rawList.forEach(({ piece, roleHint }) => {
-      const slot = categorizePiece(piece, roleHint);
-      const url = getPieceImageUrl(piece);
-      if (!url) return;
-
-      const itemData = {
-        ...piece,
-        url: url,
-        imageUrl: url,
-      };
-
-      if (slot === 'dress') {
-        if (!categorized.dress) categorized.dress = itemData;
-      } else if (slot === 'top') {
-        if (!categorized.top) categorized.top = itemData;
-      } else if (slot === 'bottom') {
-        if (!categorized.bottom) categorized.bottom = itemData;
-      } else if (slot === 'shoes') {
-        if (!categorized.shoes) categorized.shoes = itemData;
-      } else if (slot === 'outerwear') {
-        if (!categorized.outerwear) categorized.outerwear = itemData;
-      } else if (slot === 'headwear') {
-        if (!categorized.headwear) categorized.headwear = itemData;
-      } else if (slot === 'bag') {
-        if (!categorized.bag) categorized.bag = itemData;
-      } else if (slot === 'belt') {
-        if (!categorized.belt) categorized.belt = itemData;
-      } else {
-        categorized.others.push(itemData);
-      }
-    });
-
-    return categorized;
-  }, [outfit, outfitItems]);
+  // Extract and categorize items into slots via unified garmentStageNormalizer
+  const slots = useMemo(
+    () =>
+      normalizeOutfitPiecePreviewSlots({
+        outfit,
+        outfitItems,
+        allClosetItems: evalClosetItems,
+      }),
+    [outfit, outfitItems, evalClosetItems]
+  );
 
   const liveAnatomy = useMemo(() => {
     const isMale = effectiveSex === 'male';
@@ -247,10 +128,6 @@ export default function OutfitPiecePreview({
         ...(slots.others || []),
       ].filter(Boolean),
     [slots]
-  );
-  const evalClosetItems = useMemo(
-    () => closetItems || closetStore.getSnapshot?.().items || [],
-    [closetItems]
   );
   const rawAestheticEval = useOutfitEvaluation(evalSlotList, {
     weather: weather || outfit?.weather || null,

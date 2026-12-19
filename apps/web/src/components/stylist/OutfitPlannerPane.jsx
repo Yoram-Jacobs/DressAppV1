@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import AvatarViewer from '@/components/AvatarViewer';
+import AvatarViewer from '@/components/AvatarViewer2D';
 import DressingRoom3D from '@/components/DressingRoom3D';
 import HarmonyBadge from '@/components/stylist/HarmonyBadge';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';

@@ -53,7 +53,7 @@ import { toast } from "sonner";
 import { labelForCategory, labelForRole } from "@/lib/taxonomy";
 import { useAuth } from "@/lib/auth";
 import { useModalBack } from "@/lib/useModalBack";
-import AvatarViewer from "@/components/AvatarViewer";
+import AvatarViewer from "@/components/AvatarViewer2D";
 import DressingRoom3D from "@/components/DressingRoom3D";
 import OutfitAestheticNotice from "@/components/stylist/OutfitAestheticNotice";
 import { buildSuitcaseOutfitItemsMap, buildSuitcase3DOutfit } from "@/lib/suitcase3D";

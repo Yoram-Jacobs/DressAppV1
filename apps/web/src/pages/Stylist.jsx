@@ -73,7 +73,7 @@ import { useTierLimits } from '@/hooks/useTierLimits';
 import { WaveformAudioPlayer } from '@/components/WaveformAudioPlayer';
 import { ConversationSidebar } from '@/components/stylist/ConversationSidebar';
 import { OutfitCanvasMessage } from '@/components/OutfitCanvas';
-import AvatarViewer from '@/components/AvatarViewer';
+import AvatarViewer from '@/components/AvatarViewer2D';
 import OutfitPiecePreview from '@/components/OutfitPiecePreview';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import DressingRoom3D from '@/components/DressingRoom3D';

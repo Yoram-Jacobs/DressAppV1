@@ -1,5 +1,5 @@
 import React from 'react';
-import AvatarViewer from './AvatarViewer';
+import AvatarViewer from './AvatarViewer2D';
 import OutfitPiecePreview from './OutfitPiecePreview';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';

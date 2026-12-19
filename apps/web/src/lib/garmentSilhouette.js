@@ -1,4 +1,4 @@
-import { resolveGarmentLength } from './garmentBuilder3D.js';
+import { resolveGarmentLength } from './garmentLengthProfile.js';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from './unicodeMatch.js';
 
 /**

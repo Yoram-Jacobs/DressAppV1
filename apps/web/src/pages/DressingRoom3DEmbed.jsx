@@ -1,79 +1,34 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
+import { EMBED_CHANNELS } from '@dressapp/api-client';
+import { useEmbedBridgeReceiver } from '@/lib/useEmbedBridgeReceiver';
 import DressingRoom3D from '@/components/DressingRoom3D';
-
-function readInitialPayload() {
-  if (typeof window === 'undefined') return null;
-  const candidate = window.__DRESSAPP_3D_PAYLOAD__;
-  return candidate && typeof candidate === 'object' ? candidate : null;
-}
 
 /**
  * Chromeless standalone 3D Dressing Room page for mobile WebView embedding (`/embed/3d-tryon`).
- * Receives outfit & avatar payload via `window.__DRESSAPP_3D_PAYLOAD__` or postMessage
- * `{ type: 'DRESSAPP_3D_PAYLOAD', payload }` and emits `DRESSAPP_3D_CLOSE` when closed.
+ * Receives outfit & avatar payload via the unified DressApp embed bridge and emits
+ * `DRESSAPP_3D_CLOSE` / `DRESSAPP_3D_ITEM_CLICK` back to the host.
  */
 export default function DressingRoom3DEmbed() {
   const { t } = useTranslation();
-  const [payload, setPayload] = useState(readInitialPayload);
-  const lastSerializedRef = useRef('');
+  const { payload, postToHost } = useEmbedBridgeReceiver(EMBED_CHANNELS.DRESSING_ROOM_3D);
 
-  const applyPayload = useCallback((nextPayload) => {
-    if (!nextPayload || typeof nextPayload !== 'object') return;
-    try {
-      const serialized = JSON.stringify(nextPayload);
-      if (serialized === lastSerializedRef.current) return;
-      lastSerializedRef.current = serialized;
-    } catch {
-      // Proceed even if payload contains non-serializable fields
-    }
-    setPayload(nextPayload);
-  }, []);
-
-  useEffect(() => {
-    const initial = readInitialPayload();
-    if (initial) {
-      applyPayload(initial);
-    }
-
-    const handleMessage = (event) => {
-      let data = event?.data;
-      if (typeof data === 'string') {
-        try {
-          data = JSON.parse(data);
-        } catch {
-          return;
-        }
+  const handleOpenChange = useCallback(
+    (isOpen) => {
+      if (!isOpen) {
+        postToHost('DRESSAPP_3D_CLOSE', { userInitiated: true });
       }
-      if (data && data.type === 'DRESSAPP_3D_PAYLOAD' && data.payload) {
-        applyPayload(data.payload);
-      }
-    };
+    },
+    [postToHost]
+  );
 
-    window.addEventListener('message', handleMessage);
-    document.addEventListener('message', handleMessage);
-    return () => {
-      window.removeEventListener('message', handleMessage);
-      document.removeEventListener('message', handleMessage);
-    };
-  }, [applyPayload]);
-
-  const handleOpenChange = useCallback((isOpen) => {
-    if (!isOpen && typeof window !== 'undefined') {
-      window.ReactNativeWebView?.postMessage(
-        JSON.stringify({ type: 'DRESSAPP_3D_CLOSE', userInitiated: true })
-      );
-    }
-  }, []);
-
-  const handleItemClick = useCallback((item) => {
-    if (typeof window !== 'undefined') {
-      window.ReactNativeWebView?.postMessage(
-        JSON.stringify({ type: 'DRESSAPP_3D_ITEM_CLICK', itemId: item?.id || null })
-      );
-    }
-  }, []);
+  const handleItemClick = useCallback(
+    (item) => {
+      postToHost('DRESSAPP_3D_ITEM_CLICK', { itemId: item?.id || null });
+    },
+    [postToHost]
+  );
 
   if (!payload) {
     return (

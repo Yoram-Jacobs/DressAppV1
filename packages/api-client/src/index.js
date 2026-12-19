@@ -124,4 +124,19 @@ export {
   applySuitcaseChecklistSwap,
   applySuitcaseOutfitPieceSwap,
 } from './suitcaseSwap.js';
+export {
+  EMBED_CHANNELS,
+  resolveEmbedBaseUrl,
+  resolveEmbedUrl,
+  hasRemoteImageUrl,
+  compactEmbedGarment,
+  compactEmbedOutfitItems,
+  compactEmbedClosetItems,
+  serializeEmbedPayload,
+  buildEmbedBootstrapScript,
+  buildEmbedUpdateScript,
+  parseEmbedInboundMessage,
+  formatEmbedOutboundMessage,
+  createInMemoryEmbedTransport,
+} from './embedBridge.js';
 

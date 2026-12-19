@@ -148,7 +148,7 @@ jest.mock('../../ui/switch', () => ({
   ),
 }));
 
-jest.mock('../../AvatarViewer', () => {
+jest.mock('../../AvatarViewer2D', () => {
   return function MockAvatarViewer() {
     return <div data-testid="mock-avatar-viewer" />;
   };

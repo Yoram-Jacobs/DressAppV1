@@ -1,7 +1,7 @@
 import { Camera } from 'lucide-react';
 import { AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { PhotoSlot } from './primitives.jsx';
-import AvatarViewer from '../AvatarViewer.jsx';
+import AvatarViewer from '../AvatarViewer2D.jsx';
 import SkinTonePicker, { normalizeSkinTone } from '../SkinTonePicker.jsx';
 
 export function PhotosSection({ form, setField, t, user }) {

@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { GoogleAuthButton } from '@/components/GoogleAuthButton';
 import SkinTonePicker from '@/components/SkinTonePicker';
-import AvatarViewer from '@/components/AvatarViewer';
+import AvatarViewer from '@/components/AvatarViewer2D';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { closetStore } from '@/lib/closetStore';

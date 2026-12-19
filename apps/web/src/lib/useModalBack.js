@@ -32,14 +32,15 @@ export function useModalBack(isOpen, onClose) {
       isPushed = false;
     }
 
-    const handlePopState = () => {
+    const handlePopState = (event) => {
       if (pendingProgrammaticPops > 0) {
         pendingProgrammaticPops -= 1;
         return;
       }
 
       const topId = activeModalStack[activeModalStack.length - 1];
-      const currentStateId = window.history.state?.modalId;
+      const currentStateId =
+        event && 'state' in event ? event.state?.modalId : window.history.state?.modalId;
       if (topId !== myId || currentStateId === myId) {
         return;
       }
@@ -63,6 +64,10 @@ export function useModalBack(isOpen, onClose) {
         isPushed = false;
         if (window.history.state && window.history.state.modalId === myId) {
           pendingProgrammaticPops += 1;
+          // Auto-clear on next tick in case a test/mocked history.back() never dispatches popstate
+          setTimeout(() => {
+            if (pendingProgrammaticPops > 0) pendingProgrammaticPops -= 1;
+          }, 50);
           try {
             window.history.back();
           } catch {

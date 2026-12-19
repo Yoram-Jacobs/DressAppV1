@@ -70,7 +70,7 @@ import stepOpenImg from "../assets/img/connect.png";
 import stepConnectImg from "../assets/img/guide.png";
 import stepMatchBaseImg from "../assets/img/given.png";
 import stepInstallImg from "../assets/img/start.png";
-import AvatarViewer from "@/components/AvatarViewer";
+import AvatarViewer from "@/components/AvatarViewer2D";
 import added1 from "../assets/img/added1.jpg";
 import added2 from "../assets/img/added2.jpg";
 import added3 from "../assets/img/added3.jpg";

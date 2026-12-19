@@ -45,7 +45,7 @@ import {
   X,
   Box,
 } from 'lucide-react';
-import AvatarViewer from '@/components/AvatarViewer';
+import AvatarViewer from '@/components/AvatarViewer2D';
 import DressingRoom3D from '@/components/DressingRoom3D';
 import { HarmonyBadge } from '@/components/stylist/HarmonyBadge';
 import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';

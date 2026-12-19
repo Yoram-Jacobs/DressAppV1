@@ -43,7 +43,7 @@ import { ItemFloater } from "@/components/stylist/ItemFloater";
 import { bestImageUrl } from "@/lib/itemImage";
 import { closetStore } from "@/lib/closetStore";
 import { labelForRole } from "@/lib/taxonomy";
-import AvatarViewer from "@/components/AvatarViewer";
+import AvatarViewer from "@/components/AvatarViewer2D";
 import { prewarmOutfits } from "@/lib/useOutfitStore";
 
 /**

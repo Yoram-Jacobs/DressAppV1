@@ -33,7 +33,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 const mockAvatarViewerProps = [];
-jest.mock('@/components/AvatarViewer', () => (props) => {
+jest.mock('@/components/AvatarViewer2D', () => (props) => {
   mockAvatarViewerProps.push(props);
   return (
     <div

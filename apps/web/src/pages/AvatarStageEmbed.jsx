@@ -1,61 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { Loader2 } from 'lucide-react';
-import AvatarViewer from '@/components/AvatarViewer';
-
-function readInitialPayload() {
-  if (typeof window === 'undefined') return null;
-  const candidate = window.__DRESSAPP_AVATAR_STAGE_PAYLOAD__;
-  return candidate && typeof candidate === 'object' ? candidate : null;
-}
+import { EMBED_CHANNELS } from '@dressapp/api-client';
+import { useEmbedBridgeReceiver } from '@/lib/useEmbedBridgeReceiver';
+import AvatarViewer2D from '@/components/AvatarViewer2D';
 
 /**
  * Chromeless dynamic 3D MBLab Avatar + anatomical garment draping stage for mobile WebView
- * embedding (`/embed/avatar-stage`). Receives avatar & outfit payload via
- * `window.__DRESSAPP_AVATAR_STAGE_PAYLOAD__` or postMessage `{ type: 'DRESSAPP_AVATAR_STAGE_PAYLOAD', payload }`.
+ * embedding (`/embed/avatar-stage`). Receives avatar & outfit payload via the unified
+ * DressApp embed bridge.
  */
 export default function AvatarStageEmbed() {
-  const [payload, setPayload] = useState(readInitialPayload);
-  const lastSerializedRef = useRef('');
-
-  const applyPayload = useCallback((nextPayload) => {
-    if (!nextPayload || typeof nextPayload !== 'object') return;
-    try {
-      const serialized = JSON.stringify(nextPayload);
-      if (serialized === lastSerializedRef.current) return;
-      lastSerializedRef.current = serialized;
-    } catch {
-      // Proceed even if payload contains non-serializable fields
-    }
-    setPayload(nextPayload);
-  }, []);
-
-  useEffect(() => {
-    const initial = readInitialPayload();
-    if (initial) {
-      applyPayload(initial);
-    }
-
-    const handleMessage = (event) => {
-      let data = event?.data;
-      if (typeof data === 'string') {
-        try {
-          data = JSON.parse(data);
-        } catch {
-          return;
-        }
-      }
-      if (data && data.type === 'DRESSAPP_AVATAR_STAGE_PAYLOAD' && data.payload) {
-        applyPayload(data.payload);
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    document.addEventListener('message', handleMessage);
-    return () => {
-      window.removeEventListener('message', handleMessage);
-      document.removeEventListener('message', handleMessage);
-    };
-  }, [applyPayload]);
+  const { payload } = useEmbedBridgeReceiver(EMBED_CHANNELS.AVATAR_STAGE);
 
   const bgColor = payload?.bgColor || 'transparent';
 
@@ -77,7 +32,7 @@ export default function AvatarStageEmbed() {
       style={{ backgroundColor: bgColor }}
       data-testid="avatar-stage-embed"
     >
-      <AvatarViewer
+      <AvatarViewer2D
         shapeParams={payload.shapeParams || {}}
         measurements={payload.measurements || {}}
         sex={payload.sex || 'female'}

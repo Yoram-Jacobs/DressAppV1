@@ -15,7 +15,7 @@ import {
 import { FittedHeadwearOverlay } from '@/components/AvatarViewer2D';
 import { useProfileForm } from '@/components/profile/useProfileForm';
 import { renderHook, act } from '@testing-library/react';
-import AvatarViewer from '@/components/AvatarViewer';
+import AvatarViewer from '@/components/AvatarViewer2D';
 import OutfitPiecePreview from '@/components/OutfitPiecePreview';
 import OutfitAvatarViewer from '@/components/OutfitAvatarViewer';
 
