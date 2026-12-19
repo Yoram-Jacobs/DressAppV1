@@ -24,9 +24,13 @@ _safe_analysis = closet_service.safe_analysis
 router = APIRouter()
 
 
-def _is_invalid_api_key_error(exc: Exception) -> bool:
-    msg = str(exc)
-    return "API_KEY_INVALID" in msg or "API key not valid" in msg
+from app.services.receipt_ingestion import (
+    DEFAULT_RECEIPT_MODEL,
+    call_gemini_vision_with_fallback,
+    is_invalid_api_key_error as _is_invalid_api_key_error,
+    resolve_retail_referer,
+    sanitize_product_url,
+)
 
 
 async def _call_gemini_vision(
@@ -37,36 +41,15 @@ async def _call_gemini_vision(
     response_mime_type: str | None = None,
     temperature: float | None = None,
 ) -> str:
-    """Invoke Gemini vision with user key resolution and platform key fallback on invalid custom key."""
-    from app.config import settings
-    from app.services.gemini_client import get_gemini_client
-
-    user_api_key = resolve_user_gemini_api_key(user)
-    user_model = resolve_user_gemini_model(user)
-    gemini = get_gemini_client(user=user, api_key=user_api_key)
-    try:
-        return await gemini.vision(
-            user_parts=user_parts,
-            system=system,
-            response_mime_type=response_mime_type,
-            temperature=temperature,
-            model=user_model,
-        )
-    except Exception as exc:
-        server_key = settings.GEMINI_API_KEY
-        if server_key and user_api_key != server_key and _is_invalid_api_key_error(exc):
-            logger.warning(
-                "Custom Gemini API key rejected during receipt processing; retrying with platform GEMINI_API_KEY."
-            )
-            fallback_gemini = get_gemini_client(api_key=server_key)
-            return await fallback_gemini.vision(
-                user_parts=user_parts,
-                system=system,
-                response_mime_type=response_mime_type,
-                temperature=temperature,
-                model=user_model,
-            )
-        raise
+    """Delegate Gemini vision invocation to ReceiptIngestion (developer-fixed gemini-3.5-flash)."""
+    return await call_gemini_vision_with_fallback(
+        user,
+        user_parts=user_parts,
+        system=system,
+        response_mime_type=response_mime_type,
+        temperature=temperature,
+        model=DEFAULT_RECEIPT_MODEL,
+    )
 
 # -------------------------------------------------------------------
 class FetchImageUrlIn(BaseModel):
@@ -84,34 +67,10 @@ async def fetch_image_url(
     from bs4 import BeautifulSoup
     import base64
 
-    clean_url = payload.url.strip()
-    try:
-        parsed = urlparse(clean_url)
-        qsl = parse_qsl(parsed.query, keep_blank_values=True)
-        clean_qsl = [
-            (k, v) for k, v in qsl
-            if not k.lower().startswith("utm_") and k.lower() not in ("cto_pld", "fbclid", "gclid")
-        ]
-        # Only rewrite if tracking params were actually stripped, preserving macros like $n_640w$
-        if len(clean_qsl) < len(qsl):
-            query = urlencode(clean_qsl)
-            url = urlunparse(parsed._replace(query=query))
-        else:
-            url = clean_url
-    except Exception:
-        url = clean_url
-
+    url = sanitize_product_url(payload.url)
     parsed = urlparse(url)
     domain = parsed.netloc.lower()
-    referer = f"{parsed.scheme}://{parsed.netloc}/"
-    if "asos" in domain:
-        referer = "https://www.asos.com/"
-    elif "zara" in domain:
-        referer = "https://www.zara.com/"
-    elif "hm.com" in domain:
-        referer = "https://www2.hm.com/"
-    elif "mango" in domain:
-        referer = "https://shop.mango.com/"
+    referer = resolve_retail_referer(domain, parsed.scheme)
 
     headers = {
         "User-Agent": (

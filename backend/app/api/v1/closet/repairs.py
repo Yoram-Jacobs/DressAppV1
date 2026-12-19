@@ -84,17 +84,9 @@ async def repair_hashes_stream(
     # in memory for a 2000-item closet. We do NOT need the heavy
     # ``thumbnail_data_url`` here because the policy is to **never**
     # hash from it (see module docstring above).
-    proj = {
-        "_id": 0,
-        "id": 1,
-        "clean_image_url": 1,
-        "cutout_url": 1,
-        "reconstructed_image_url": 1,
-        "original_image_url": 1,
-        "segmented_image_url": 1,
-        "source_phash": 1,
-        "source_color_sig": 1,
-    }
+    from app.services.closet_repair_runner import build_repair_hash_projection
+
+    proj = build_repair_hash_projection()
     rows: list[dict[str, Any]] = []
     async for r in db.closet_items.find(
         {"user_id": user["id"]}, proj
