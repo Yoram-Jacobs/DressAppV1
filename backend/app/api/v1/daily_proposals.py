@@ -573,11 +573,9 @@ async def _generate_and_save_daily_proposal(
         )
 
     # Deduct 1 AI credit only after confirming eligible closet inventory
-    from app.services.billing_service import deduct_user_credits, refund_user_credits, get_user_tier
-    from app.services.credit_manager import make_insufficient_credits_exception
+    from app.services.credit_manager import charge_credits
 
-    if not await deduct_user_credits(db, user, cost=1, operation="daily_proposal"):
-        raise make_insufficient_credits_exception(user, cost=1)
+    charge_receipt = await charge_credits(db, user, cost=1, operation="daily_proposal")
 
     target_weather = ctx.weather
 
@@ -728,8 +726,7 @@ async def _generate_and_save_daily_proposal(
 
     if len(selected_items) < 2:
         try:
-            if get_user_tier(user) == "free":
-                await refund_user_credits(db, user["id"], 1, credit_type="free_daily_quota")
+            await charge_receipt.refund()
         except Exception as ref_err:
             logger.warning("Failed to refund credit after empty proposal selection: %s", ref_err)
         raise HTTPException(

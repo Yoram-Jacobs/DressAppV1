@@ -535,7 +535,7 @@ async def test_qa03_scheduler_does_not_drain_credits_before_schedule_match() -> 
     deduct_mock = AsyncMock(return_value=True)
     with (
         patch.object(sched_mod, "get_db", return_value=fake_db),
-        patch("app.services.billing_service.deduct_user_credits", deduct_mock),
+        patch("app.services.credit_manager.deduct_user_credits", deduct_mock),
     ):
         await sched_mod.check_scheduler_triggers()
         deduct_mock.assert_not_awaited()
@@ -558,7 +558,7 @@ def test_qa07_stylist_reserves_credit_before_llm_and_refunds_on_error() -> None:
         patch.object(stylist_api, "get_or_create_active_session", AsyncMock(return_value={"id": "sess-1", "turns": 0})),
         patch.object(stylist_api, "recent_messages", AsyncMock(return_value=[])),
         patch("app.db.database.get_db", return_value=fake_db),
-        patch("app.services.billing_service.deduct_user_credits", AsyncMock(return_value=False)),
+        patch("app.services.credit_manager.deduct_user_credits", AsyncMock(return_value=False)),
         patch.object(stylist_api, "append_message", append_mock),
         patch.object(stylist_api, "run_stylist_session_turn", session_turn_mock),
     ):
@@ -573,9 +573,9 @@ def test_qa07_stylist_reserves_credit_before_llm_and_refunds_on_error() -> None:
         patch.object(stylist_api, "get_or_create_active_session", AsyncMock(return_value={"id": "sess-1", "turns": 0})),
         patch.object(stylist_api, "recent_messages", AsyncMock(return_value=[])),
         patch("app.db.database.get_db", return_value=fake_db),
-        patch("app.services.billing_service.deduct_user_credits", AsyncMock(return_value=True)),
-        patch("app.services.billing_service.get_user_tier", return_value="free"),
-        patch("app.services.billing_service.refund_user_credits", refund_mock),
+        patch("app.services.credit_manager.deduct_user_credits", AsyncMock(return_value=True)),
+        patch("app.services.credit_manager.get_user_tier", return_value="free"),
+        patch("app.services.credit_manager.refund_user_credits", refund_mock),
         patch.object(stylist_api, "append_message", AsyncMock(return_value={"id": "m1"})),
         patch.object(stylist_api, "run_stylist_session_turn", AsyncMock(side_effect=RuntimeError("LLM down"))),
     ):

@@ -320,11 +320,9 @@ async def extract_pdf_text(
 
         # Deduct AI credits for the OCR model call
         from app.db.database import get_db
-        from app.services.billing_service import deduct_user_credits
+        from app.services.credit_manager import charge_credits
         db = get_db()
-        if not await deduct_user_credits(db, user, cost=1):
-            from app.services.credit_manager import make_insufficient_credits_exception
-            raise make_insufficient_credits_exception(user, cost=1)
+        await charge_credits(db, user, cost=1, operation="dpp_receipt")
 
         # Try Gemini Multimodal OCR first
         try:
@@ -618,11 +616,9 @@ async def parse_receipt(
 
     async def run_ocr():
         from app.db.database import get_db
-        from app.services.billing_service import deduct_user_credits
+        from app.services.credit_manager import charge_credits
         db = get_db()
-        if not await deduct_user_credits(db, user, cost=1):
-            from app.services.credit_manager import make_insufficient_credits_exception
-            raise make_insufficient_credits_exception(user, cost=1)
+        await charge_credits(db, user, cost=1, operation="dpp_receipt")
 
         response_text = await _call_gemini_vision(
             user,

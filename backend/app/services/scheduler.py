@@ -20,8 +20,13 @@ from app.services.push_service import send_push_notification
 from app.services.stylist_scheduler_brain import generate_scheduled_proposals
 from app.services.i18n import t
 from app.services.campaign_service import activate_scheduled_campaigns, expire_overdue_campaigns
-from app.services.pricing import expire_old_free_credits, check_trial_expiration, cleanup_expired_trials  # Import our new credit and trial cleanup functions
-from app.services.credit_manager import get_user_tier
+from app.services.credit_manager import (
+    charge_credits,
+    check_trial_expiration,
+    cleanup_expired_trials,
+    expire_old_free_credits,
+    get_user_tier,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -645,6 +650,7 @@ async def check_scheduler_triggers() -> None:
                         continue
 
                 # Free tier users consume 1 AI credit ONLY when eligible to fire now and closet has items
+                charge_receipt = None
                 if user_tier == "free":
                     try:
                         cnt_op = db.closet_items.count_documents({"user_id": user_id, "is_duplicate": {"$ne": True}})
@@ -655,8 +661,10 @@ async def check_scheduler_triggers() -> None:
                                 continue
                     except Exception:
                         pass
-                    from app.services.billing_service import deduct_user_credits
-                    if not await deduct_user_credits(db, user, cost=1, operation="daily_proposal"):
+                    charge_receipt = await charge_credits(
+                        db, user, cost=1, operation="daily_proposal", raise_on_insufficient=False
+                    )
+                    if not charge_receipt:
                         logger.info("Skipping daily scheduled proposal for free user %s due to insufficient credits.", user_id)
                         continue
 
@@ -745,10 +753,9 @@ async def check_scheduler_triggers() -> None:
 
                     if not proposals:
                         logger.info("No proposals generated for user %s, skipping", user_id)
-                        if user_tier == "free":
+                        if charge_receipt is not None:
                             try:
-                                from app.services.billing_service import refund_user_credits
-                                await refund_user_credits(db, user_id, 1, credit_type="free_daily_quota")
+                                await charge_receipt.refund()
                             except Exception as ref_exc:
                                 logger.warning("Failed to refund daily_proposal credit for free user %s: %s", user_id, ref_exc)
                         continue

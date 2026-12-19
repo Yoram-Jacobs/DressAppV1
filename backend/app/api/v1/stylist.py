@@ -219,12 +219,10 @@ async def stylist_endpoint(
 
     # Pre-check and reserve 1 AI credit BEFORE running LLM/Vision/TTS calls
     from app.db.database import get_db
-    from app.services.billing_service import deduct_user_credits, get_user_tier, refund_user_credits
-    from app.services.credit_manager import make_insufficient_credits_exception
+    from app.services.credit_manager import charge_credits
 
     db = get_db()
-    if not await deduct_user_credits(db, user, cost=1, operation="stylist_chat"):
-        raise make_insufficient_credits_exception(user, cost=1)
+    charge_receipt = await charge_credits(db, user, cost=1, operation="stylist_chat")
 
     user_msg_doc = await append_message(
         session_id=session["id"],
@@ -251,11 +249,10 @@ async def stylist_endpoint(
     # Phase S — render user preferences once (cheap, ~1ms) so we can
     # both inject them into the LLM prompt AND echo the applied keys.
     async def _refund_reserved_credit() -> None:
-        if get_user_tier(user) == "free":
-            try:
-                await refund_user_credits(db, user["id"], 1, credit_type="free_daily_quota")
-            except Exception as ref_exc:  # noqa: BLE001
-                logger.warning("Failed to refund stylist credit for user %s: %s", user.get("id"), ref_exc)
+        try:
+            await charge_receipt.refund()
+        except Exception as ref_exc:  # noqa: BLE001
+            logger.warning("Failed to refund stylist credit for user %s: %s", user.get("id"), ref_exc)
 
     try:
         advice = await run_stylist_session_turn(
@@ -579,10 +576,8 @@ async def planner_scout_endpoint(
     db = get_db()
     
     # 1. Billing check & deduction
-    from app.services.billing_service import deduct_user_credits
-    if not await deduct_user_credits(db, user, cost=1):
-        from app.services.credit_manager import make_insufficient_credits_exception
-        raise make_insufficient_credits_exception(user, cost=1)
+    from app.services.credit_manager import charge_credits
+    await charge_credits(db, user, cost=1, operation="stylist_suggest")
 
     # 2. Grounded styling context (weather, calendar, projected & set-hydrated wardrobe)
     from app.services.stylist_scheduler_brain import norm_category as _brain_norm_category

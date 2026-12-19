@@ -163,7 +163,7 @@ async def test_subscription_create_and_webhook_use_atzmai_recurring() -> None:
     with (
         patch.object(atzmai_api, "get_db", return_value=fake_db),
         patch.object(atzmai_client, "is_mock_mode", return_value=False),
-        patch("app.services.billing_service.restore_plan_demotion_items", new=AsyncMock(return_value=0)),
+        patch("app.services.credit_manager.restore_plan_demotion_items", new=AsyncMock(return_value=0)),
         patch("app.services.credit_manager.ensure_monthly_subscription_credits", new=AsyncMock(return_value=None)),
         patch("app.services.payment_checkout.trigger_success_email", new=AsyncMock(return_value=None)),
     ):

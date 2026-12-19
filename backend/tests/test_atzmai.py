@@ -148,7 +148,7 @@ async def test_webhook_subscription_provisions_credits_and_restores_items():
     mock_db.users.update_one = AsyncMock()
 
     with patch("app.api.v1.atzmai.get_db", return_value=mock_db), \
-         patch("app.services.billing_service.restore_plan_demotion_items", new_callable=AsyncMock) as mock_restore, \
+         patch("app.services.credit_manager.restore_plan_demotion_items", new_callable=AsyncMock) as mock_restore, \
          patch("app.services.credit_manager.ensure_monthly_subscription_credits", new_callable=AsyncMock) as mock_credits, \
          patch("app.services.payment_checkout.trigger_success_email", new_callable=AsyncMock):
         response = client.post(

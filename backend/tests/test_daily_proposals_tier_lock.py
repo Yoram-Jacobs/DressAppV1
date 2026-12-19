@@ -124,7 +124,7 @@ async def test_generate_daily_proposal_consumes_one_credit():
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
          patch("app.services.styling_context.get_db", return_value=mock_db), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock) as mock_deduct, \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock) as mock_deduct, \
          patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])), \
          patch("app.api.v1.daily_proposals.generate_scheduled_proposals", new_callable=AsyncMock, return_value={"outfit_recommendations": []}):
 
@@ -170,7 +170,7 @@ async def test_generate_daily_proposal_skips_deduction_when_closet_empty():
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
          patch("app.services.styling_context.get_db", return_value=mock_db), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock) as mock_deduct:
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock) as mock_deduct:
 
         with pytest.raises(HTTPException) as exc_info:
             await _generate_and_save_daily_proposal(user, target_date, force=True)
@@ -217,7 +217,7 @@ async def test_generate_daily_proposal_fails_when_credits_exhausted():
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
          patch("app.services.styling_context.get_db", return_value=mock_db), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock) as mock_deduct, \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock) as mock_deduct, \
          patch("app.services.credit_manager.make_insufficient_credits_exception") as mock_make_exc:
 
         mock_deduct.return_value = False
@@ -244,7 +244,7 @@ async def test_get_daily_proposal_returns_existing_without_credit_deduction():
     mock_db.daily_proposals.find_one = AsyncMock(return_value=existing_prop)
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock) as mock_deduct:
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock) as mock_deduct:
 
         res = await get_daily_proposal(date="2026-11-12", user=user)
         assert res["id"] == "prop_123"
@@ -391,8 +391,8 @@ async def test_daily_proposal_empty_selection_refunds_free_daily_quota():
 
     with patch("app.api.v1.daily_proposals.get_db", return_value=mock_db), \
          patch("app.services.styling_context.get_db", return_value=mock_db), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
-         patch("app.services.billing_service.refund_user_credits", new_callable=AsyncMock) as mock_refund, \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.refund_user_credits", new_callable=AsyncMock) as mock_refund, \
          patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])), \
          patch("app.api.v1.daily_proposals.generate_scheduled_proposals", new_callable=AsyncMock, return_value={"outfit_recommendations": []}), \
          patch("app.services.outfit_assembler.assemble_deterministic_outfit", return_value={"hydrated_items": [{"id": "c_top_1"}], "evaluation": {}}):

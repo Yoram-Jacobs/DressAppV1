@@ -19,7 +19,7 @@ graph TD
 
 ### 1. User & Quota Context
 * **Responsibility:** User profiles, preferences (e.g., physical sizing), and subscription tier limits (150 garments ceiling for free tier, custom invite referral tracking).
-* **Key Components:** [`schemas.py:User`](backend/app/models/schemas.py), [`quota_manager.py`](backend/app/services/quota_manager.py).
+* **Key Components:** [`schemas.py:User`](backend/app/models/schemas.py), [`credit_manager.py`](backend/app/services/credit_manager.py) ([ADR-0010](docs/adr/0010-deep-credit-ledger.md)).
 
 ### 2. Closet & Ingestion Context
 * **Responsibility:** Adding garments, background matting (`rembg`), clothing category segmentation (`SegFormer`), DPP QR parsing, conversational re-analysis (The Eyes via on-premise `Qwen2.5-VL-3B-Instruct`, see [ADR-0005](docs/adr/0005-eyes-vision-model-migration-qwen2-5-vl.md)), and generative inpainting/editing via Nano Banana (`gemini-3.1-flash-lite-image`).
@@ -39,7 +39,7 @@ graph TD
 
 ### 6. Billing, Credits & Payments Context
 * **Responsibility:** Processing checkout sessions, Atzmai Sachir hosted links/recurring billing, PayPal seller payouts and fee-exempt donation shipping, credit balance ledger, and invoice management (see [ADR-0007](docs/adr/0007-unified-payment-checkout.md)).
-* **Key Components:** [`payment_checkout.py`](backend/app/services/payment_checkout.py), [`atzmai_client.py`](backend/app/services/atzmai_client.py), [`paypal_client.py`](backend/app/services/paypal_client.py), [`fees.py`](backend/app/services/fees.py), [`pricing.py`](backend/app/services/pricing.py).
+* **Key Components:** [`payment_checkout.py`](backend/app/services/payment_checkout.py), [`atzmai_client.py`](backend/app/services/atzmai_client.py), [`paypal_client.py`](backend/app/services/paypal_client.py), [`fees.py`](backend/app/services/fees.py), [`credit_manager.py`](backend/app/services/credit_manager.py).
 
 ### 7. Trend Scout & Autonomous Fashion Intelligence Context
 * **Responsibility:** Multi-channel global/domestic trend discovery across 7 channels (Local News, Runway, Street Style, Sustainability, Influencers, Vintage, Care & Repairs), anti-commerce/anti-paywall verification, demographic ranking, multi-lingual Gemini localization across 13 locales, and 1-tap "Style with My Closet" AI Stylist handoff.
@@ -61,6 +61,7 @@ graph TD
 | **FitMatching / FitMatchResult** | Marketplace | The backend-authoritative module (`fit_matching.py`) and privacy-safe verdict schema (`listing.fit_match`) evaluating body measurements, label fallback (`<= 0.5` numeric tolerance), and accessory exemption, formatted on Web & Mobile via `@dressapp/api-client`'s thin `fitPresenter.js` ([ADR-0009](docs/adr/0009-backend-authoritative-fit-matching.md)). |
 | **Ad Campaign** | Experts | A self-serve advertisement set up by an expert stylist or business, billing daily via PayPal for home feed ad placement. |
 | **Credits** | Billing | Pre-purchased virtual currency used to pay for premium stylist actions (such as high-quality outfit generation or Nano Banana image inpainting). |
+| **CreditLedger / CreditChargeReceipt** | Billing / Quota | The deep module (`credit_manager.py`) owning tier resolution, pool selection, bucket spending, 402 shaping, and scoped full/partial refunds via `charge_credits()` → `receipt.refund()` ([ADR-0010](docs/adr/0010-deep-credit-ledger.md)). |
 | **Canonical i18n Store** | Shared / Platform | The single locale module (`packages/i18n/` — `languages.json` and 13 `locales/*.json` files) consumed by Web, Mobile, and Backend via thin platform adapters ([ADR-0008](docs/adr/0008-single-canonical-i18n-tree.md)). |
 | **PaymentCheckout** | Billing | The deep module (`payment_checkout.py`) coordinating hosted checkout initiation, webhook auth, capture locking, idempotent fulfillment, and seller payouts behind gateway and payout ports. |
 | **CheckoutSession** | Billing | A pending or settled hosted payment record linking a DressApp domain action (subscription, credit pack, ad top-up, marketplace purchase, or expert campaign) to an external gateway payment reference and webhook token. |

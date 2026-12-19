@@ -48,7 +48,7 @@ async def test_analyze_does_not_save_to_closet_by_default():
     mock_vision.analyze_outfits_stream = mock_streamer
 
     with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
          patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock) as mock_save:
@@ -108,7 +108,7 @@ async def test_analyze_saves_only_when_explicitly_requested():
     saved_doc = {"id": "saved-doc-999", "title": "Vintage Striped Linen Shirt", "category": "top"}
 
     with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
          patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock, return_value=saved_doc) as mock_save:
@@ -162,7 +162,7 @@ async def test_batch_sync_does_not_save_by_default():
     mock_vision.analyze_outfits_stream = mock_streamer
 
     with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
          patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock) as mock_save:
@@ -278,7 +278,7 @@ async def test_analyze_auto_save_persists_after_client_disconnect():
     ]
 
     with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, side_effect=dup_side_effect), \
          patch("app.api.v1.closet.items.save_closet_item_document", side_effect=fake_save):
@@ -342,7 +342,7 @@ async def test_analyze_auto_save_skips_exact_duplicate_even_after_disconnect():
     mock_vision.analyze_outfits_stream = mock_streamer
 
     with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value={"id": "existing-1", "title": "Exact Dup Tee", "match_reason": "visual_hash_exact"}), \
          patch("app.api.v1.closet.items.save_closet_item_document", new_callable=AsyncMock) as mock_save:
@@ -399,7 +399,7 @@ async def test_analyze_passes_wait_for_matte_and_defer_matte_frame_flag():
         return {"id": "saved-hat-1", "title": item_in.title, "category": item_in.category}
 
     with patch("app.api.v1.closet.ingestion.get_garment_vision_service", return_value=mock_vision), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
          patch("app.api.v1.closet.ingestion.get_db", return_value=MagicMock()), \
          patch("app.api.v1.closet.ingestion.find_potential_duplicate", new_callable=AsyncMock, return_value=None), \
          patch("app.api.v1.closet.items.save_closet_item_document", side_effect=fake_save):

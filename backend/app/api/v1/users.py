@@ -501,8 +501,8 @@ async def update_me(
                 set_ops["avatar_url"] = set_ops["face_photo_url"]
                 continue
 
-            from app.services.billing_service import deduct_user_credits
-            if not await deduct_user_credits(db, user, cost=1):
+            from app.services.credit_manager import charge_credits
+            if not await charge_credits(db, user, cost=1, operation="user_ai", raise_on_insufficient=False):
                 raise HTTPException(
                     status_code=402,
                     detail="Daily AI operation limit of 10 requests reached. Please upgrade to continue."

@@ -103,8 +103,8 @@ async def save_closet_item_document(
             )
 
         if (payload.image_base64 or payload.crop_base64) and not getattr(payload, "from_one_pass", False):
-            from app.services.billing_service import deduct_user_credits
-            if not await deduct_user_credits(db, user, cost=1, operation="add_item"):
+            from app.services.credit_manager import charge_credits
+            if not await charge_credits(db, user, cost=1, operation="add_item", raise_on_insufficient=False):
                 raise HTTPException(
                     status_code=402,
                     detail={

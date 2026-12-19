@@ -622,11 +622,13 @@ async def analyze_item_image(
     if eff_mode not in ("auto", "single", "multi", "mass"):
         eff_mode = "auto" if payload.multi else "single"
 
-    from app.services.billing_service import deduct_user_credits
     from app.services.credit_manager import (
         MIN_CLUSTER_RECONSTRUCTION_CREDITS,
         NANO_BANANA_MONTHLY_LIMIT,
         can_use_cluster_pipeline,
+        charge_credits,
+        deduct_user_credits,
+        refund_user_credits,
         compute_nano_banana_monthly_state,
         get_available_reconstruction_credits,
         get_user_tier,
@@ -670,9 +672,11 @@ async def analyze_item_image(
         nb_remaining = get_available_reconstruction_credits(user)
 
     cost = len(raw_list) if (not payload.cutout_only and eff_mode != "mass") else 0
-    if cost > 0 and not await deduct_user_credits(db, user, cost=cost):
-        from app.services.credit_manager import make_insufficient_credits_exception
-        raise make_insufficient_credits_exception(user, cost=cost)
+    charge_receipt = (
+        await charge_credits(db, user, cost=cost, operation="analyze_outfit")
+        if cost > 0
+        else None
+    )
 
     from app.services.closet_ingestion import CreditsLedger, stream_analyze_outfit
     from app.api.v1.closet.items import save_closet_item_document
@@ -681,24 +685,13 @@ async def analyze_item_image(
         if amt <= 0:
             return
         try:
-            latest_usage = await db.token_usage.find_one(
-                {"user_id": user["id"]},
-                sort=[("created_at", -1)],
-            )
-            credit_type = (
-                "paid"
-                if (latest_usage and latest_usage.get("credit_type") == "paid")
-                else "free"
-            )
-            from app.services.billing_service import refund_user_credits
-
-            await refund_user_credits(db, user["id"], amount=amt, credit_type=credit_type)
-            logger.info(
-                "Refunded %d %s credits to user %s due to analysis failure/skip",
-                amt,
-                credit_type,
-                user["id"],
-            )
+            rem = amt
+            if charge_receipt is not None and charge_receipt.remaining_refundable > 0:
+                rem -= await charge_receipt.refund(amt)
+            if rem > 0:
+                fallback_pool = charge_receipt.pool if charge_receipt is not None else "free_daily_quota"
+                await refund_user_credits(db, user["id"], amount=rem, credit_type=fallback_pool)
+            logger.info("Refunded %d credits to user %s due to analysis failure/skip", amt, user["id"])
         except Exception as refund_err:
             logger.error("Failed to refund credits: %s", refund_err)
 
@@ -932,11 +925,11 @@ async def polish_crop(
     This is called by the client to complete or reconstruct a bad, distorted,
     or low-resolution image using Gemini Nano Banana.
     """
-    from app.services.billing_service import deduct_user_credits, get_credit_exhaustion_info
+    from app.services.credit_manager import charge_credits, get_credit_exhaustion_info
     from app.db.database import get_db
 
     db = get_db()
-    if not await deduct_user_credits(db, user, cost=1, operation="polish_crop"):
+    if not await charge_credits(db, user, cost=1, operation="polish_crop", raise_on_insufficient=False):
         exhaustion = get_credit_exhaustion_info(user)
         raise HTTPException(
             status_code=402,
@@ -1376,8 +1369,8 @@ async def clean_item_background(
     if not item:
         raise HTTPException(404, "Item not found")
 
-    from app.services.billing_service import deduct_user_credits
-    if not await deduct_user_credits(db, user, cost=1, operation="clean_background"):
+    from app.services.credit_manager import charge_credits
+    if not await charge_credits(db, user, cost=1, operation="clean_background", raise_on_insufficient=False):
         raise HTTPException(
             status_code=402,
             detail={
@@ -1656,8 +1649,8 @@ async def reanalyze_item(
             user_gender=resolve_garment_gender(user),
         )
 
-    from app.services.billing_service import deduct_user_credits
-    if not await deduct_user_credits(db, user, cost=1, operation="reanalyze_item"):
+    from app.services.credit_manager import charge_credits
+    if not await charge_credits(db, user, cost=1, operation="reanalyze_item", raise_on_insufficient=False):
         raise HTTPException(
             status_code=402,
             detail={
@@ -2143,8 +2136,8 @@ async def chat_analyse_item(
     updated_doc: dict[str, Any] = {}
 
     if action == "image_edit":
-        from app.services.billing_service import deduct_user_credits, get_credit_exhaustion_info
-        if not await deduct_user_credits(db, user, cost=1, operation="chat_image_edit"):
+        from app.services.credit_manager import charge_credits, get_credit_exhaustion_info
+        if not await charge_credits(db, user, cost=1, operation="chat_image_edit", raise_on_insufficient=False):
             exhaustion = get_credit_exhaustion_info(user)
             exhaustion_msg = _get_localized_closet_msg("credits_exhausted_free", user_lang) if user_tier == "free" else (_get_localized_closet_msg(exhaustion["code"], user_lang) or exhaustion["message"])
             raise HTTPException(
@@ -2305,8 +2298,8 @@ async def repair_item_image(
     crop_url = _get_item_image_url(item)
     crop_bytes = await _read_image_bytes_from_url(crop_url) if crop_url else b""
 
-    from app.services.billing_service import deduct_user_credits, get_credit_exhaustion_info
-    if not await deduct_user_credits(db, user, cost=1, operation="repair_item_crop"):
+    from app.services.credit_manager import charge_credits, get_credit_exhaustion_info
+    if not await charge_credits(db, user, cost=1, operation="repair_item_crop", raise_on_insufficient=False):
         exhaustion = get_credit_exhaustion_info(user)
         raise HTTPException(
             status_code=402,
@@ -2422,8 +2415,8 @@ async def edit_item_image(
     if img_provider is None:
         raise HTTPException(503, "Image generation service not configured")
     try:
-        from app.services.billing_service import deduct_user_credits, get_credit_exhaustion_info
-        if not await deduct_user_credits(db, user, cost=1, operation="edit_item_image"):
+        from app.services.credit_manager import charge_credits, get_credit_exhaustion_info
+        if not await charge_credits(db, user, cost=1, operation="edit_item_image", raise_on_insufficient=False):
             exhaustion = get_credit_exhaustion_info(user)
             raise HTTPException(
                 status_code=402,

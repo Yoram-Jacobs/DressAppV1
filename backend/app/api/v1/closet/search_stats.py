@@ -217,10 +217,8 @@ async def complete_outfit(
     # uses On-Premises AI credits, never AI reconstruction credit_buckets).
     requested_looks = max(1, min(3, int(payload.limit or 3))) if listing_anchor else 1
     credit_cost = requested_looks
-    from app.services.billing_service import deduct_user_credits, refund_user_credits, get_user_tier
-    if not await deduct_user_credits(db, user, cost=credit_cost, operation="complete_outfit"):
-        from app.services.credit_manager import make_insufficient_credits_exception
-        raise make_insufficient_credits_exception(user, cost=credit_cost)
+    from app.services.credit_manager import charge_credits
+    charge_receipt = await charge_credits(db, user, cost=credit_cost, operation="complete_outfit")
 
     by_id = {a["id"]: a for a in fetched}
     user_anchors = [by_id[i] for i in payload.item_ids if i in by_id]
@@ -957,16 +955,11 @@ async def complete_outfit(
             return [_sanitize(x) for x in obj]
         return obj
 
-    # Proportional refund for Free users if fewer suggestions than charged were returned
+    # Proportional refund if fewer suggestions than charged were returned
     actual_looks = len(outfit_recommendations)
-    if get_user_tier(user) == "free" and actual_looks < credit_cost:
+    if actual_looks < credit_cost:
         try:
-            await refund_user_credits(
-                db,
-                user["id"],
-                credit_cost - actual_looks,
-                credit_type="free_daily_quota",
-            )
+            await charge_receipt.refund(credit_cost - actual_looks)
         except Exception as ref_exc:  # noqa: BLE001
             logger.warning("Failed to refund shortfall credits for complete_outfit: %s", ref_exc)
 

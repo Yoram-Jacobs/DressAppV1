@@ -218,7 +218,7 @@ async def test_p1_complete_outfit_uses_async_embed_text_and_listing_embedding() 
         patch("app.api.v1.closet.search_stats.get_db", return_value=fake_db),
         patch("app.api.v1.closet.search_stats.repos", fake_repos),
         patch("app.api.v1.closet.search_stats.fashion_clip_service", mock_clip),
-        patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True),
+        patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True),
         patch("app.services.gemini_stylist.get_gemini_stylist_service", MagicMock(return_value=None)),
     ):
         res = await complete_outfit(
@@ -318,7 +318,7 @@ async def test_p1_daily_proposal_uses_live_weather_and_deterministic_harmony() -
 
     with (
         patch("app.api.v1.daily_proposals.get_db", return_value=fake_db),
-        patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True),
+        patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True),
         patch("app.api.v1.daily_proposals.resolve_user_target_weather", new_callable=AsyncMock, return_value=mock_weather),
         patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])),
         patch("app.api.v1.daily_proposals.generate_scheduled_proposals", new_callable=AsyncMock, return_value={"outfit_recommendations": []}),
@@ -333,7 +333,7 @@ async def test_p1_daily_proposal_uses_live_weather_and_deterministic_harmony() -
 
     with (
         patch("app.api.v1.daily_proposals.get_db", return_value=fake_db),
-        patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True),
+        patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True),
         patch("app.api.v1.daily_proposals.resolve_user_target_weather", new_callable=AsyncMock, return_value=None),
         patch("app.services.stylist_scheduler_brain.get_recent_wardrobe_history", new_callable=AsyncMock, return_value=({}, [])),
         patch("app.api.v1.daily_proposals.generate_scheduled_proposals", new_callable=AsyncMock, return_value={"outfit_recommendations": []}),

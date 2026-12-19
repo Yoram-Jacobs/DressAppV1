@@ -1705,10 +1705,8 @@ async def analyze_chart(
     if source in ("gemini-text", "gemini-vision") or (parsed is None and source != "heuristic"):
         try:
             from app.db.database import get_db
-            from app.services.billing_service import deduct_user_credits
-            if not await deduct_user_credits(get_db(), user, cost=1):
-                from app.services.credit_manager import make_insufficient_credits_exception
-                raise make_insufficient_credits_exception(user, cost=1)
+            from app.services.credit_manager import charge_credits
+            await charge_credits(get_db(), user, cost=1, operation="size_parse")
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001

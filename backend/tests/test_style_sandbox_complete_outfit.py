@@ -280,8 +280,8 @@ async def test_free_user_refunded_proportionally_on_shortfall():
          patch("app.api.v1.closet.search_stats.repos.find_many", side_effect=fake_find_many), \
          patch("app.api.v1.closet.search_stats.fashion_clip_service", None), \
          patch("app.services.gemini_stylist.get_gemini_stylist_service", return_value=None), \
-         patch("app.services.billing_service.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
-         patch("app.services.billing_service.refund_user_credits", new_callable=AsyncMock) as mock_refund:
+         patch("app.services.credit_manager.deduct_user_credits", new_callable=AsyncMock, return_value=True), \
+         patch("app.services.credit_manager.refund_user_credits", new_callable=AsyncMock) as mock_refund:
 
         res = await complete_outfit(
             CompleteOutfitIn(listing_id=listing["id"], item_ids=[], limit=3),

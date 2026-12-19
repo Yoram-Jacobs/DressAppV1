@@ -10,6 +10,7 @@ Consolidates:
 from __future__ import annotations
 import asyncio
 import contextvars
+from dataclasses import dataclass, field
 import logging
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -990,6 +991,288 @@ async def ensure_monthly_subscription_credits(user_record: dict, db: Any) -> dic
     return user_record
 
 
+_LAST_DEDUCT_META: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+    "credit_last_deduct_meta", default=None
+)
+
+FREE_CLOSET_LIMIT = 100
+
+
+def _is_generative_operation(operation: str | None) -> bool:
+    if operation in (
+        "mass_reconstruct",
+        "polish_crop",
+        "chat_image_edit",
+        "repair_item_crop",
+        "edit_item_image",
+        "reconstruct",
+        "generative_inpainting",
+    ):
+        return True
+    return bool(operation) and any(
+        k in operation
+        for k in (
+            "image_edit",
+            "reconstruct",
+            "repair_item",
+            "inpainting",
+            "polish_crop",
+            "mass_reconstruct",
+        )
+    )
+
+
+def _resolve_charge_pool(tier: str, operation: str | None) -> str:
+    is_gen = _is_generative_operation(operation)
+    if tier in ("manager", "professional"):
+        return "nano_banana_monthly" if is_gen else "subscription"
+    return "free" if is_gen else "free_daily_quota"
+
+
+@dataclass
+class CreditChargeReceipt:
+    """Scoped receipt returned by ``charge_credits()``.
+
+    Hides tier resolution and pool names from callers; calling ``await receipt.refund(amount)``
+    returns credits strictly to the exact pool that was charged, clamped against over-refunds,
+    and acts as a safe no-op for unlimited subscription operations.
+    """
+
+    db: Any
+    user_id: str
+    tier: str
+    pool: str
+    amount_charged: int
+    operation: str
+    refunded_amount: int = 0
+    spent_details: list[dict[str, Any]] = field(default_factory=list)
+    also_decrement_nano_banana: bool = False
+
+    @property
+    def remaining_refundable(self) -> int:
+        return max(0, self.amount_charged - self.refunded_amount)
+
+    async def refund(self, amount: int | None = None) -> int:
+        req = (
+            self.remaining_refundable
+            if amount is None
+            else min(max(0, int(amount)), self.remaining_refundable)
+        )
+        if req <= 0 or self.pool == "subscription":
+            return 0
+        await refund_user_credits(self.db, self.user_id, req, credit_type=self.pool)
+        if self.also_decrement_nano_banana:
+            await refund_user_credits(
+                self.db, self.user_id, req, credit_type="nano_banana_monthly"
+            )
+        self.refunded_amount += req
+        return req
+
+
+async def charge_credits(
+    db_connection: Any,
+    user: dict,
+    cost: float = 1.0,
+    operation: str | None = None,
+    *,
+    raise_on_insufficient: bool = True,
+) -> CreditChargeReceipt | None:
+    """Charge credits behind the deep ledger interface and return a refund-capable receipt.
+
+    Encapsulates tier resolution, generative vs analytical pool selection,
+    token-usage logging, and HTTP 402 shaping.
+    """
+    req_int = max(1, int(round(cost)))
+    token = _LAST_DEDUCT_META.set(None)
+    try:
+        ok = await deduct_user_credits(
+            db_connection, user, cost=cost, operation=operation
+        )
+        meta = _LAST_DEDUCT_META.get()
+    finally:
+        _LAST_DEDUCT_META.reset(token)
+
+    if not ok:
+        if raise_on_insufficient:
+            raise make_insufficient_credits_exception(user, cost=req_int)
+        return None
+
+    user_id = str(user.get("id") or "")
+    if meta:
+        tier = str(meta["tier"])
+        pool = str(meta["pool"])
+        spent_details = list(meta.get("spent_details") or [])
+        also_nb = bool(meta.get("generative_free"))
+    else:
+        tier = get_user_tier(user)
+        pool = _resolve_charge_pool(tier, operation)
+        spent_details = []
+        also_nb = tier == "free" and _is_generative_operation(operation)
+
+    db = db_connection if db_connection is not None else get_db()
+    return CreditChargeReceipt(
+        db=db,
+        user_id=user_id,
+        tier=tier,
+        pool=pool,
+        amount_charged=req_int,
+        operation=operation or "ai_operation",
+        spent_details=spent_details,
+        also_decrement_nano_banana=also_nb,
+    )
+
+
+async def spend_user_credit_buckets(
+    db_connection: Any,
+    user_id: str,
+    required_credits: int,
+    operation: str = "ai_operation",
+) -> Dict[str, Any]:
+    """Spend directly from a user's FIFO credit buckets inside the ledger module."""
+    db = db_connection if db_connection is not None else get_db()
+    user_record = await db.users.find_one({"id": user_id})
+    if not user_record:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    u_model = User.parse_obj(user_record)
+    if u_model.total_credits < required_credits:
+        return {
+            "success": False,
+            "error": "Insufficient credits",
+            "message": f"You need {required_credits} credits but only have {u_model.total_credits} available.",
+            "required": required_credits,
+            "available": u_model.total_credits,
+        }
+
+    success, spent_details = u_model.spend_credits(required_credits, operation)
+    if not success:
+        return {"success": False, "error": "Failed to spend credits"}
+
+    cleaned_buckets = [b.dict() for b in prune_expired_buckets(u_model.credit_buckets)]
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"credit_buckets": cleaned_buckets}},
+    )
+
+    meter = TokenMeter(user_id, operation)
+    meter.input_tokens = 0
+    meter.output_tokens = 0
+    meter.provider = "system"
+    meter.credits_consumed = required_credits
+    meter.credit_type_used = "free" if any(d["type"] == "free" for d in spent_details) else "paid"
+    await meter._save_token_usage(0, 0, db_connection=db)
+    bind_usage_context(user_id, operation, usage_id=meter.id, db=db)
+
+    return {
+        "success": True,
+        "operation": operation,
+        "credits_used": required_credits,
+        "details": spent_details,
+        "message": f"Successfully used {required_credits} credits for {operation}",
+    }
+
+
+async def apply_credit_rollover(user_id: str) -> dict:
+    """Grant a 10-credit 30-day free rollover bucket inside the ledger module."""
+    try:
+        db = get_db()
+        user_record = await db.users.find_one({"id": user_id})
+        if not user_record:
+            return {"success": False, "error": "User not found"}
+        u_model = User.parse_obj(user_record)
+        u_model.add_credit_bucket(amount=10, credit_type="free", days_until_expiry=30)
+        await db.users.update_one(
+            {"id": user_id},
+            {"$set": {"credit_buckets": [b.dict() for b in prune_expired_buckets(u_model.credit_buckets)]}},
+        )
+        return {"success": True, "credits_allocated": 10}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+
+async def demote_user_to_free_plan(
+    db_connection: Any,
+    user: dict,
+) -> Dict[str, Any]:
+    """Demote a Manager/Professional user to the Free plan and soft-archive excess
+    items beyond the active capacity limit (100, or up to 150 with referral bonus),
+    preserving archived items and earned capacity bonuses for future upgrades.
+    """
+    user_id = user["id"]
+    now_iso = datetime.now(timezone.utc).isoformat()
+    bonus = user.get("closet_capacity_bonus", 0)
+    effective_limit = min(150, FREE_CLOSET_LIMIT + bonus)
+
+    cursor = db_connection.closet_items.find(
+        {"user_id": user_id, "archived": {"$ne": True}},
+        {"_id": 0, "id": 1, "created_at": 1},
+    ).sort([("created_at", -1), ("_id", -1)])
+    all_items = await cursor.to_list(length=10000)
+
+    archived_count = 0
+    if len(all_items) > effective_limit:
+        older_ids = [it["id"] for it in all_items[effective_limit:] if it.get("id")]
+        if older_ids:
+            arch_res = await db_connection.closet_items.update_many(
+                {"user_id": user_id, "id": {"$in": older_ids}},
+                {
+                    "$set": {
+                        "archived": True,
+                        "archived_reason": "plan_demotion",
+                        "archived_at": now_iso,
+                        "updated_at": now_iso,
+                    }
+                },
+            )
+            archived_count = int(getattr(arch_res, "modified_count", len(older_ids)))
+
+    remaining_count = min(len(all_items), effective_limit)
+
+    await db_connection.users.update_one(
+        {"id": user_id},
+        {
+            "$set": {
+                "subscription.plan_type": "free",
+                "subscription.tier": "free",
+                "subscription.is_active": False,
+                "subscription.cancelled_at": now_iso,
+                "ai_configuration.subscription.plan_type": "free",
+                "ai_configuration.subscription.is_active": False,
+                "ai_configuration.ai_monthly_limit": 20,
+                "updated_at": now_iso,
+            }
+        },
+    )
+
+    return {
+        "ok": True,
+        "success": True,
+        "plan_type": "free",
+        "archived_closet_items_count": archived_count,
+        "removed_closet_items_count": archived_count,
+        "remaining_closet_items_count": remaining_count,
+        "free_closet_limit": FREE_CLOSET_LIMIT,
+        "effective_closet_limit": effective_limit,
+        "message": (
+            f"Demoted to Free plan. Retained {remaining_count} active items "
+            f"and archived {archived_count} older closet items (restored automatically on upgrade)."
+        ),
+    }
+
+
+async def restore_plan_demotion_items(db_connection: Any, user_id: str) -> int:
+    """Restore closet items that were soft-archived on a previous free-plan demotion."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    res = await db_connection.closet_items.update_many(
+        {"user_id": user_id, "archived": True, "archived_reason": "plan_demotion"},
+        {
+            "$set": {"archived": False, "updated_at": now_iso},
+            "$unset": {"archived_reason": "", "archived_at": ""},
+        },
+    )
+    return int(getattr(res, "modified_count", 0))
+
+
 async def deduct_user_credits(
     db_connection: Any,
     user: dict,
@@ -1009,29 +1292,7 @@ async def deduct_user_credits(
 
         user_tier = get_user_tier(user_record)
         req_int = max(1, int(round(cost)))
-
-        is_generative = operation in (
-            "mass_reconstruct",
-            "polish_crop",
-            "chat_image_edit",
-            "repair_item_crop",
-            "edit_item_image",
-            "reconstruct",
-            "generative_inpainting",
-        ) or (
-            bool(operation)
-            and any(
-                k in operation
-                for k in (
-                    "image_edit",
-                    "reconstruct",
-                    "repair_item",
-                    "inpainting",
-                    "polish_crop",
-                    "mass_reconstruct",
-                )
-            )
-        )
+        is_generative = _is_generative_operation(operation)
 
         # 1. Professional and Manager tiers:
         #    - Analytical / non-generative operations: unlimited.
@@ -1041,9 +1302,14 @@ async def deduct_user_credits(
                 monthly_ok = await check_and_increment_nano_banana_monthly(db, user_id, req_int)
                 if not monthly_ok:
                     return False
-            await _log_billing_token_usage(
-                db, user_id, operation, req_int, "nano_banana_monthly" if is_generative else "subscription"
-            )
+            pool = "nano_banana_monthly" if is_generative else "subscription"
+            await _log_billing_token_usage(db, user_id, operation, req_int, pool)
+            _LAST_DEDUCT_META.set({
+                "tier": user_tier,
+                "pool": pool,
+                "spent_details": [],
+                "generative_free": False,
+            })
             return True
 
         # 2. Free tier users:
@@ -1057,6 +1323,12 @@ async def deduct_user_credits(
                 daily_ok = await check_and_increment_daily_request(db, user_id, req_int)
             if daily_ok:
                 await _log_billing_token_usage(db, user_id, operation, req_int, "free_daily_quota")
+                _LAST_DEDUCT_META.set({
+                    "tier": user_tier,
+                    "pool": "free_daily_quota",
+                    "spent_details": [],
+                    "generative_free": False,
+                })
                 return True
             logger.info("User %s on Free plan has exhausted their cumulative On-Premises AI credits.", user_id)
             return False
@@ -1086,13 +1358,20 @@ async def deduct_user_credits(
                     {"$set": {"credit_buckets": clean_buckets}}
                 )
                 await check_and_increment_nano_banana_monthly(db, user_id, req_int)
+                pool = spent_details[0].get("type", "free") if spent_details else "free"
                 await _log_billing_token_usage(
                     db,
                     user_id,
                     operation,
                     req_int,
-                    spent_details[0].get("type", "free") if spent_details else "free",
+                    pool,
                 )
+                _LAST_DEDUCT_META.set({
+                    "tier": user_tier,
+                    "pool": pool,
+                    "spent_details": spent_details,
+                    "generative_free": True,
+                })
                 return True
 
         logger.info(
@@ -1485,7 +1764,6 @@ async def check_trial_expiration(user_id: str) -> dict:
         expires_at = datetime.fromisoformat(expires_at_str.replace("Z", "+00:00"))
         now = datetime.now(timezone.utc)
         if now > expires_at:
-            from app.services.billing_service import demote_user_to_free_plan
             from app.services.subscription_notifications import notify_plan_demoted
 
             prior_tier = (

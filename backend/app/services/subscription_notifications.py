@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from app.db.database import get_db
-from app.services.billing_service import FREE_CLOSET_LIMIT
+from app.services.credit_manager import FREE_CLOSET_LIMIT
 from app.services.email_service import _APP_URL, render_subscription_expiry_html
 from app.services.notification_provider import (
     resend_email_provider,

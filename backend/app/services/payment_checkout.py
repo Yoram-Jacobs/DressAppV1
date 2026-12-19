@@ -1035,8 +1035,10 @@ class PaymentCheckout:
             {"$set": {"subscription": sub_doc, "updated_at": now_iso}},
         )
 
-        from app.services.billing_service import restore_plan_demotion_items
-        from app.services.credit_manager import ensure_monthly_subscription_credits
+        from app.services.credit_manager import (
+            ensure_monthly_subscription_credits,
+            restore_plan_demotion_items,
+        )
 
         restored_count = await restore_plan_demotion_items(db, user_id)
         user_record = await db.users.find_one({"id": user_id})
@@ -1050,7 +1052,7 @@ class PaymentCheckout:
         user: dict[str, Any],
     ) -> dict[str, Any]:
         """Cancel external recurring billing (best-effort) and demote user to Free plan."""
-        from app.services.billing_service import demote_user_to_free_plan
+        from app.services.credit_manager import demote_user_to_free_plan
 
         sub_info = user.get("subscription") or {}
         sub_id = sub_info.get("atzmai_subscription_id")

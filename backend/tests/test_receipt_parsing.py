@@ -117,7 +117,7 @@ async def test_parse_receipt_succeeds_when_user_has_undecryptable_custom_key():
     with patch("app.services.auth.settings.JWT_SECRET", "new-jwt-secret-value"), \
          patch("app.config.settings.GEMINI_API_KEY", "platform-gemini-key"), \
          patch("app.services.auth.settings.GEMINI_API_KEY", "platform-gemini-key"), \
-         patch("app.services.billing_service.deduct_user_credits", new=AsyncMock(return_value=True)), \
+         patch("app.services.credit_manager.deduct_user_credits", new=AsyncMock(return_value=True)), \
          patch("app.services.gemini_client.GeminiClient", FakeGeminiClient), \
          patch("app.api.v1.closet.dpp_receipts.get_garment_vision_service", return_value=None):
         result = await parse_receipt(text=None, url=None, file=upload, user=tester_user)
@@ -175,7 +175,7 @@ async def test_parse_receipt_retries_with_platform_key_on_invalid_custom_key():
     with patch("app.services.auth.settings.JWT_SECRET", "stable-secret"), \
          patch("app.config.settings.GEMINI_API_KEY", "platform-gemini-key"), \
          patch("app.services.auth.settings.GEMINI_API_KEY", "platform-gemini-key"), \
-         patch("app.services.billing_service.deduct_user_credits", new=AsyncMock(return_value=True)), \
+         patch("app.services.credit_manager.deduct_user_credits", new=AsyncMock(return_value=True)), \
          patch("app.services.gemini_client.GeminiClient", FakeGeminiClient), \
          patch("app.api.v1.closet.dpp_receipts.get_garment_vision_service", return_value=None):
         result = await parse_receipt(text="Zara Cotton Poplin Shirt M $49.90", url=None, file=None, user=tester_user)
@@ -188,7 +188,7 @@ async def test_parse_receipt_retries_with_platform_key_on_invalid_custom_key():
 @pytest.mark.anyio
 async def test_parse_receipt_preserves_http_exception_status():
     user = {"id": "usr-1", "email": "u@example.com", "roles": ["user"]}
-    with patch("app.services.billing_service.deduct_user_credits", new=AsyncMock(return_value=False)), \
+    with patch("app.services.credit_manager.deduct_user_credits", new=AsyncMock(return_value=False)), \
          patch("app.services.credit_manager.make_insufficient_credits_exception", return_value=HTTPException(402, "No credits")):
         with pytest.raises(HTTPException) as exc_info:
             await parse_receipt(text="Receipt text", url=None, file=None, user=user)
@@ -341,7 +341,7 @@ async def test_parse_receipt_respects_language_and_user_preferred_language():
 
     with patch("app.config.settings.GEMINI_API_KEY", "platform-gemini-key"), \
          patch("app.services.auth.settings.GEMINI_API_KEY", "platform-gemini-key"), \
-         patch("app.services.billing_service.deduct_user_credits", new=AsyncMock(return_value=True)), \
+         patch("app.services.credit_manager.deduct_user_credits", new=AsyncMock(return_value=True)), \
          patch("app.services.gemini_client.GeminiClient", FakeGeminiClient), \
          patch("app.api.v1.closet.dpp_receipts.get_garment_vision_service", return_value=None):
         # 1) Explicit language param ("he-IL" normalized to "he")

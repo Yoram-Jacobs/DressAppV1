@@ -26,9 +26,17 @@ from app.models.credit import prune_expired_buckets
 
 from app.services import atzmai_client
 from app.services.auth import get_current_user, get_current_user_optional
-from app.services.credit_manager import CREDIT_PACK_PRICES
-from app.services.pricing import apply_credit_rollover as apply_daily_allocation
-from app.services.token_meter import TokenMeter
+from app.services.credit_manager import (
+    CREDIT_PACK_PRICES,
+    TokenMeter,
+    apply_credit_rollover as apply_daily_allocation,
+    check_quota_status,
+    check_trial_expiration,
+    get_quota_config,
+    spend_user_credit_buckets,
+    start_business_trial,
+    start_pro_trial,
+)
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -431,55 +439,11 @@ async def use_credits(
         
         # Get user record
         user_record = await db.users.find_one({"id": user["id"]})
-        if not user_record:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, detail="User not found")
-        
-        # Convert to User model for bucket spending
-        u_model = User.parse_obj(user_record)
-        
-        # Check if we have enough credits
-        if u_model.total_credits < request.required_credits:
-            return {
-                "success": False,
-                "error": "Insufficient credits",
-                "message": f"You need {request.required_credits} credits but only have {u_model.total_credits} available.",
-                "required": request.required_credits,
-                "available": u_model.total_credits,
-            }
-        
-        # Spend from buckets
-        success, spent_details = u_model.spend_credits(request.required_credits, request.operation)
-        
-        if not success:
-            return {"success": False, "error": "Failed to spend credits"}
-        
-        # Update database — prune zero-amount expired free buckets on the way out.
-        user_record["credit_buckets"] = [b.dict() for b in prune_expired_buckets(u_model.credit_buckets)]
-        await db.users.update_one(
-            {"id": user["id"]},
-            {"$set": {"credit_buckets": user_record["credit_buckets"]}}
+        return await spend_user_credit_buckets(
+            db, user["id"], request.required_credits, request.operation
         )
-        
-        # Log each expenditure as a token_usage record
-        from app.services.credit_manager import bind_usage_context
-        from app.services.token_meter import TokenMeter
-        meter = TokenMeter(user["id"], request.operation)
-        meter.input_tokens = 0
-        meter.output_tokens = 0
-        meter.provider = "system"
-        meter.credits_consumed = request.required_credits
-        meter.credit_type_used = "free" if any(d["type"] == "free" for d in spent_details) else "paid"
-
-        await meter._save_token_usage(0, 0, db_connection=db)
-        bind_usage_context(user["id"], request.operation, usage_id=meter.id, db=db)
-        
-        return {
-            "success": True,
-            "operation": request.operation,
-            "credits_used": request.required_credits,
-            "details": spent_details,
-            "message": f"Successfully used {request.required_credits} credits for {request.operation}",
-        }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error using credits: {str(e)}")
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
@@ -541,7 +505,7 @@ async def rollover_credits_compat(user: dict = Depends(get_current_user)) -> Dic
     """Compat wrapper - now actually allocates daily free credits instead of just resetting counters."""
     # Apply daily free allocation (new behavior)
     try:
-        result = await apply_daily_allocation(user)
+        result = await apply_daily_allocation(user["id"])
         result["message"] = f"Daily free credits allocated: {result.get('credits_allocated', 10)} credits (expire in 30 days)"
         return result
     except Exception as e:
@@ -633,7 +597,6 @@ async def get_status(
     user: dict = Depends(get_current_user)
 ) -> Dict[str, Any]:
     """Get current credit quota status with actionable messages for frontend."""
-    from app.services.quota_manager import check_quota_status
     try:
         return await check_quota_status(user)
     except Exception as e:
@@ -644,7 +607,6 @@ async def get_status(
 @quota_router.get("/config")
 async def get_config() -> Dict[str, Any]:
     """Get global quota configuration thresholds for frontend UI rendering."""
-    from app.services.quota_manager import get_quota_config
     try:
         return await get_quota_config()
     except Exception as e:

@@ -142,7 +142,7 @@ async def test_suitcase_pack_applies_rag_and_repairs_formal_shoes(monkeypatch):
     monkeypatch.setattr(suitcase_mod.calendar_service, "get_events_between", _fake_cal, raising=False)
     monkeypatch.setattr(suitcase_mod.calendar_service, "get_events_for_range", _fake_cal, raising=False)
 
-    import app.services.billing_service as billing_mod
+    import app.services.credit_manager as billing_mod
 
     async def _fake_deduct(*args, **kwargs):
         return True

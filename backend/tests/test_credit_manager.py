@@ -107,3 +107,231 @@ async def test_pure_credit_domain_bucket_calculations():
     assert buckets[0].amount == 40
     assert buckets[0].type == "paid"
 
+
+
+# ============================================================================
+# Deep Credit Ledger (`charge_credits` / `CreditChargeReceipt`) Tests
+# ============================================================================
+
+class _LedgerFakeCollection:
+    def __init__(self, docs=None):
+        self.docs = [dict(d) for d in (docs or [])]
+
+    def _match(self, doc, query):
+        for k, v in query.items():
+            if k == "$or":
+                if not any(self._match(doc, c) for c in v):
+                    return False
+                continue
+            parts = k.split(".")
+            cur = doc
+            for p in parts:
+                cur = cur.get(p) if isinstance(cur, dict) else None
+            if isinstance(v, dict):
+                if "$ne" in v and cur == v["$ne"]:
+                    return False
+                if "$in" in v and cur not in v["$in"]:
+                    return False
+                if "$lt" in v and not (cur is not None and cur < v["$lt"]):
+                    return False
+                if "$lte" in v and not (cur is not None and cur <= v["$lte"]):
+                    return False
+            elif cur != v:
+                return False
+        return True
+
+    def _set_path(self, doc, path, val):
+        parts = path.split(".")
+        cur = doc
+        for p in parts[:-1]:
+            cur = cur.setdefault(p, {})
+        cur[parts[-1]] = val
+
+    async def find_one(self, query, proj=None, sort=None):
+        for d in self.docs:
+            if self._match(d, query):
+                return dict(d)
+        return None
+
+    async def insert_one(self, doc):
+        self.docs.append(dict(doc))
+
+    async def update_one(self, query, update, upsert=False):
+        for d in self.docs:
+            if self._match(d, query):
+                for k, v in update.get("$set", {}).items():
+                    self._set_path(d, k, v)
+                for k, v in update.get("$inc", {}).items():
+                    parts = k.split(".")
+                    cur = d
+                    for p in parts[:-1]:
+                        cur = cur.setdefault(p, {})
+                    cur[parts[-1]] = (cur.get(parts[-1]) or 0) + v
+                for k in update.get("$unset", {}).keys():
+                    parts = k.split(".")
+                    cur = d
+                    for p in parts[:-1]:
+                        cur = cur.get(p) if isinstance(cur, dict) else None
+                    if isinstance(cur, dict):
+                        cur.pop(parts[-1], None)
+                return type("R", (), {"modified_count": 1})()
+        return type("R", (), {"modified_count": 0})()
+
+    async def update_many(self, query, update):
+        count = 0
+        for d in self.docs:
+            if self._match(d, query):
+                for k, v in update.get("$set", {}).items():
+                    self._set_path(d, k, v)
+                for k in update.get("$unset", {}).keys():
+                    d.pop(k, None)
+                count += 1
+        return type("R", (), {"modified_count": count})()
+
+    def find(self, query, proj=None):
+        docs = [dict(d) for d in self.docs if self._match(d, query)]
+        class _Cur:
+            def sort(self, *a, **kw):
+                return self
+            async def to_list(self, length=None):
+                return docs
+        return _Cur()
+
+
+class _LedgerFakeDB:
+    def __init__(self, users=None, closet_items=None):
+        self.users = _LedgerFakeCollection(users)
+        self.closet_items = _LedgerFakeCollection(closet_items)
+        self.token_usage = _LedgerFakeCollection([])
+
+
+@pytest.mark.anyio
+async def test_charge_credits_free_analytical_partial_refund_and_clamp():
+    from fastapi import HTTPException
+    today = datetime.now(timezone.utc).date().isoformat()
+    fake_db = _LedgerFakeDB(users=[{
+        "id": "u-free",
+        "subscription": {"plan_type": "free", "is_active": False},
+        "ai_configuration": {
+            "onprem_cycle_start": today,
+            "onprem_credits_used": 0,
+            "onprem_credits_balance": 10,
+        },
+        "credit_buckets": [],
+    }])
+
+    receipt = await credit_manager.charge_credits(
+        fake_db, fake_db.users.docs[0], cost=3, operation="complete_outfit"
+    )
+    assert receipt is not None
+    assert receipt.pool == "free_daily_quota"
+    assert receipt.amount_charged == 3
+    assert fake_db.users.docs[0]["ai_configuration"]["onprem_credits_used"] == 3
+
+    # Partial refund of 2
+    assert await receipt.refund(2) == 2
+    assert fake_db.users.docs[0]["ai_configuration"]["onprem_credits_used"] == 1
+    assert receipt.remaining_refundable == 1
+
+    # Over-refund clamps strictly to remaining 1
+    assert await receipt.refund(5) == 1
+    assert fake_db.users.docs[0]["ai_configuration"]["onprem_credits_used"] == 0
+    assert await receipt.refund(1) == 0
+
+    # Exhaustion raises HTTP 402
+    fake_db.users.docs[0]["ai_configuration"]["onprem_credits_used"] = 10
+    with pytest.raises(HTTPException) as exc:
+        await credit_manager.charge_credits(fake_db, fake_db.users.docs[0], cost=1, operation="stylist_chat")
+    assert exc.value.status_code == 402
+
+
+@pytest.mark.anyio
+async def test_charge_credits_subscription_unlimited_and_refund_noop():
+    fake_db = _LedgerFakeDB(users=[{
+        "id": "u-pro",
+        "subscription": {"plan_type": "professional", "tier": "professional", "is_active": True},
+        "ai_configuration": {},
+        "credit_buckets": [],
+    }])
+    receipt = await credit_manager.charge_credits(
+        fake_db, fake_db.users.docs[0], cost=2, operation="daily_proposal"
+    )
+    assert receipt.pool == "subscription"
+    assert await receipt.refund() == 0
+    assert len(fake_db.token_usage.docs) == 1
+
+
+@pytest.mark.anyio
+async def test_charge_credits_generative_pools_and_refunds():
+    today = datetime.now(timezone.utc).date().isoformat()
+    # Paid tier generative -> nano_banana_monthly
+    pro_db = _LedgerFakeDB(users=[{
+        "id": "u-pro-gen",
+        "subscription": {"plan_type": "manager", "tier": "manager", "is_active": True},
+        "ai_configuration": {"nano_banana_cycle_start": today, "nano_banana_monthly_used": 2},
+        "credit_buckets": [],
+    }])
+    pro_rec = await credit_manager.charge_credits(
+        pro_db, pro_db.users.docs[0], cost=1, operation="polish_crop"
+    )
+    assert pro_rec.pool == "nano_banana_monthly"
+    assert pro_db.users.docs[0]["ai_configuration"]["nano_banana_monthly_used"] == 3
+    assert await pro_rec.refund() == 1
+    assert pro_db.users.docs[0]["ai_configuration"]["nano_banana_monthly_used"] == 2
+
+    # Free tier generative -> paid/free FIFO bucket + nano_banana_monthly
+    free_db = _LedgerFakeDB(users=[{
+        "id": "u-free-gen",
+        "email": "free-gen@example.com",
+        "subscription": {"plan_type": "free", "is_active": False},
+        "ai_configuration": {"nano_banana_cycle_start": today, "nano_banana_monthly_used": 0},
+        "credit_buckets": [{"amount": 5, "type": "paid", "created_at": datetime.now(timezone.utc).isoformat()}],
+    }])
+    free_rec = await credit_manager.charge_credits(
+        free_db, free_db.users.docs[0], cost=2, operation="repair_item_crop"
+    )
+    assert free_rec.pool == "paid"
+    assert free_rec.also_decrement_nano_banana is True
+    assert free_db.users.docs[0]["ai_configuration"]["nano_banana_monthly_used"] == 2
+    assert await free_rec.refund(1) == 1
+    assert free_db.users.docs[0]["ai_configuration"]["nano_banana_monthly_used"] == 1
+
+
+@pytest.mark.anyio
+async def test_absorbed_helpers_and_ai_credits_bug_fixes():
+    from pathlib import Path
+    import app.api.v1.ai_credits as ai_credits_api
+
+    # 1. Shallow forwarding modules are deleted
+    services_dir = Path(__file__).resolve().parents[1] / "app" / "services"
+    for deleted in ("quota_manager.py", "token_meter.py", "pricing.py", "billing_service.py"):
+        assert not (services_dir / deleted).exists(), f"{deleted} should be deleted"
+
+    # 2. Missing trial imports in ai_credits.py are fixed (no NameError)
+    assert callable(ai_credits_api.start_pro_trial)
+    assert callable(ai_credits_api.start_business_trial)
+    assert callable(ai_credits_api.check_trial_expiration)
+
+    # 3. spend_user_credit_buckets handles /ai-credits/use cleanly inside ledger
+    fake_db = _LedgerFakeDB(users=[{
+        "id": "u-spend",
+        "email": "spend@example.com",
+        "credit_buckets": [{"amount": 4, "type": "paid", "created_at": datetime.now(timezone.utc).isoformat()}],
+    }])
+    res = await credit_manager.spend_user_credit_buckets(fake_db, "u-spend", 3, "custom_op")
+    assert res["success"] is True
+    assert res["credits_used"] == 3
+    assert fake_db.users.docs[0]["credit_buckets"][0]["amount"] == 1
+
+    # 4. apply_credit_rollover accepts user_id string and allocates 10 free credits
+    with patch.object(credit_manager, "get_db", return_value=fake_db):
+        roll = await credit_manager.apply_credit_rollover("u-spend")
+    assert roll["success"] is True
+    assert roll["credits_allocated"] == 10
+
+    # 5. Demote & restore live directly on credit_manager
+    fake_db.users.docs[0]["subscription"] = {"plan_type": "manager", "is_active": True}
+    fake_db.closet_items.docs = [{"id": f"it-{i}", "user_id": "u-spend", "archived": False, "created_at": f"2026-01-{i+1:02d}"} for i in range(2)]
+    dem = await credit_manager.demote_user_to_free_plan(fake_db, fake_db.users.docs[0])
+    assert dem["ok"] is True
+    assert await credit_manager.restore_plan_demotion_items(fake_db, "u-spend") == 0

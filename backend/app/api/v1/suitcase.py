@@ -1539,8 +1539,8 @@ async def pack_suitcase(
         or len(packing_list),
     )
     try:
-        from app.services.billing_service import deduct_user_credits
-        if not await deduct_user_credits(db, user, cost=curated_garment_count, operation="suitcase_pack"):
+        from app.services.credit_manager import charge_credits
+        if not await charge_credits(db, user, cost=curated_garment_count, operation="suitcase_pack", raise_on_insufficient=False):
             raise HTTPException(
                 status_code=402,
                 detail=f"Insufficient On-Premises AI credits ({curated_garment_count} credits required to curate {curated_garment_count} suitcase garments).",
