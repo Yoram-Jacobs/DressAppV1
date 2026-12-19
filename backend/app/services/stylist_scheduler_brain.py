@@ -1391,39 +1391,7 @@ def _ensure_complete_outfit(
         if note_str not in why:
             prop["why"] = (why + f" {note_str}").strip()
 
-    if items_mutated:
-        try:
-            from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
-
-            final_ids = {
-                str(it.get("closet_item_id") or "").strip()
-                for it in sanitized_items
-                if isinstance(it, dict) and str(it.get("closet_item_id") or "").strip()
-            }
-            removed_items = [
-                it for cid, it in original_items_by_id.items() if cid not in final_ids
-            ]
-            added_items = [
-                it for it in sanitized_items
-                if isinstance(it, dict)
-                and str(it.get("closet_item_id") or "").strip()
-                and str(it.get("closet_item_id") or "").strip() not in original_items_by_id
-            ]
-            synchronize_outfit_why_narrative(
-                prop,
-                sanitized_items,
-                ["Replaced inappropriate/unwarm outerwear or top"] if removed_items else [],
-                style_dress_for or "",
-                lang=lang,
-                removed_items=removed_items,
-                added_items=added_items,
-                weather=weather,
-                location=location,
-                occupation=occupation if respect_occupation else None,
-                filter_tags=filter_tags,
-            )
-        except Exception as sync_exc:  # noqa: BLE001
-            logger.debug("Why narrative sync skipped in _ensure_complete_outfit: %s", sync_exc)
+    # Deferred to single-pass reconcile_outfit_narrative at end of proposal assembly.
 
 
 def _get_scheduler_stylist_service(user: dict[str, Any]):
@@ -2169,25 +2137,7 @@ async def generate_scheduled_proposals(
                         item["title"] = replacement.get("title") or replacement.get("name")
                         item["name"] = replacement.get("name") or replacement.get("title")
                         tag_added_items.append(dict(item))
-            if tag_removed_items:
-                try:
-                    from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
-
-                    synchronize_outfit_why_narrative(
-                        prop,
-                        prop.get("items") or [],
-                        ["Enforced strict tag filter"],
-                        style_dress_for or "",
-                        lang=user_lang,
-                        removed_items=tag_removed_items,
-                        added_items=tag_added_items,
-                        weather=weather,
-                        location=location_info or None,
-                        occupation=user_occupation if respect_occupation else None,
-                        filter_tags=filter_tags,
-                    )
-                except Exception as sync_exc:  # noqa: BLE001
-                    logger.debug("Tag guardrail narrative sync skipped: %s", sync_exc)
+            # Narrative reconciliation deferred to single-pass reconcile_outfit_narrative below.
 
         # Enforce free-text Description pairing & uniform dress-code prohibitions
         desc_mutated = False
@@ -2238,40 +2188,7 @@ async def generate_scheduled_proposals(
                 month=target_date_obj.month,
             ):
                 desc_mutated = True
-        if desc_mutated:
-            try:
-                from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
-
-                after_desc_items = prop.get("items") or []
-                after_desc_ids = {
-                    str(it.get("closet_item_id") or "").strip()
-                    for it in after_desc_items
-                    if isinstance(it, dict) and str(it.get("closet_item_id") or "").strip()
-                }
-                desc_removed = [
-                    it for cid, it in before_desc_items_by_id.items() if cid not in after_desc_ids
-                ]
-                desc_added = [
-                    it for it in after_desc_items
-                    if isinstance(it, dict)
-                    and str(it.get("closet_item_id") or "").strip()
-                    and str(it.get("closet_item_id") or "").strip() not in before_desc_items_by_id
-                ]
-                synchronize_outfit_why_narrative(
-                    prop,
-                    after_desc_items,
-                    ["Enforced description dress-code and pairing constraints"] if desc_removed else [],
-                    style_dress_for or "",
-                    lang=user_lang,
-                    removed_items=desc_removed,
-                    added_items=desc_added,
-                    weather=weather,
-                    location=location_info or None,
-                    occupation=user_occupation if respect_occupation else None,
-                    filter_tags=filter_tags,
-                )
-            except Exception as sync_exc:  # noqa: BLE001
-                logger.debug("Description narrative sync skipped: %s", sync_exc)
+        # Description guardrail narrative reconciliation deferred to single-pass call below.
 
         # Deterministic Aesthetic & Contextual Gate + Auto-Repair
         from app.services.outfit_aesthetics import repair_outfit_aesthetics
@@ -2309,36 +2226,33 @@ async def generate_scheduled_proposals(
             }
             for it in repaired_items
         ]
-        try:
-            from app.services.stylist_qa_engine import synchronize_outfit_why_narrative
+        from app.services.outfit_guardrails import reconcile_outfit_narrative
 
-            after_rep_ids = {
-                str(it.get("closet_item_id") or "").strip()
-                for it in prop["items"]
-                if str(it.get("closet_item_id") or "").strip()
-            }
-            rep_removed = [it for cid, it in before_rep_by_id.items() if cid not in after_rep_ids]
-            rep_added = [
-                it for it in prop["items"]
-                if str(it.get("closet_item_id") or "").strip()
-                and str(it.get("closet_item_id") or "").strip() not in before_rep_by_id
-            ]
-            # Always run narrative sync on final items so bare templates or aesthetic swaps become rich rationales
-            synchronize_outfit_why_narrative(
-                prop,
-                prop["items"],
-                ["Adjusted items during aesthetic repair"] if rep_removed else [],
-                style_dress_for or "",
-                lang=user_lang,
-                removed_items=rep_removed,
-                added_items=rep_added,
-                weather=weather,
-                location=location_info or None,
-                occupation=user_occupation if respect_occupation else None,
-                filter_tags=filter_tags,
-            )
-        except Exception as rep_sync_exc:  # noqa: BLE001
-            logger.debug("Post-repair narrative sync skipped: %s", rep_sync_exc)
+        after_rep_ids = {
+            str(it.get("closet_item_id") or "").strip()
+            for it in prop["items"]
+            if str(it.get("closet_item_id") or "").strip()
+        }
+        rep_removed = [it for cid, it in before_rep_by_id.items() if cid not in after_rep_ids]
+        rep_added = [
+            it for it in prop["items"]
+            if str(it.get("closet_item_id") or "").strip()
+            and str(it.get("closet_item_id") or "").strip() not in before_rep_by_id
+        ]
+        # Single-pass narrative reconciliation on final items (replaces 4x intermediate syncs).
+        reconcile_outfit_narrative(
+            prop,
+            prop["items"],
+            ["Adjusted items during aesthetic repair"] if rep_removed else [],
+            style_dress_for or "",
+            lang=user_lang,
+            removed_items=rep_removed,
+            added_items=rep_added,
+            weather=weather,
+            location=location_info or None,
+            occupation=user_occupation if respect_occupation else None,
+            filter_tags=filter_tags,
+        )
         prop["aesthetic_evaluation"] = eval_res
         prop["confidence"] = round(max(0.55, min(0.99, eval_res["harmony_score"] / 100.0)), 2)
     
