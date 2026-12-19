@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import logging
-import random
-import uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -11,9 +9,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db.database import get_db
-from app.services import i18n
 from app.services.auth import get_current_user
-from app.services.styling_context import StylingContext, resolve_user_location
+from app.services.daily_proposal_service import (
+    find_active_daily_proposal,
+    generate_and_save_daily_proposal,
+    maybe_upgrade_bare_proposal_description,
+    resolve_user_dates,
+)
+from app.services.styling_context import resolve_user_location
 from app.services.sync_service import broadcast_sync_event
 from app.services.stylist_scheduler_brain import (
     generate_scheduled_proposals,
@@ -74,124 +77,35 @@ def check_scheduler_access(user: dict) -> None:
     return
 
 
-async def _maybe_upgrade_bare_proposal_description(
-    db: Any, doc: dict[str, Any] | None, user: dict[str, Any]
-) -> dict[str, Any] | None:
-    """Replace legacy bare item-list descriptions (e.g. 'Curated outfit, including ...') with rich curated rationale."""
-    if not doc or not isinstance(doc, dict) or not doc.get("items"):
-        return doc
-    desc = str(doc.get("description") or "").strip()
-    try:
-        from app.services.stylist_qa_engine import _BARE_LIST_PREFIX_RE, _build_curated_rationale
-
-        if desc and not _BARE_LIST_PREFIX_RE.match(desc):
-            return doc
-        user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
-        sched_ctx = (user or {}).get("scheduler_settings") or {}
-        home_loc = (user or {}).get("home_location") or {}
-        loc_str = home_loc.get("city") or home_loc.get("address") if isinstance(home_loc, dict) else None
-        weather_ctx = (
-            {
-                "temp_c": doc.get("temperature"),
-                "condition": doc.get("weather_summary") or "",
-                "description": doc.get("weather_summary") or "",
-            }
-            if (doc.get("temperature") is not None or doc.get("weather_summary"))
-            else None
-        )
-        built = _build_curated_rationale(
-            doc.get("items") or [],
-            doc.get("occasion") or doc.get("title") or "",
-            lang=user_lang,
-            weather=weather_ctx,
-            location=loc_str,
-            occupation=user.get("occupation") if sched_ctx.get("respect_occupation", True) else None,
-            filter_tags=sched_ctx.get("filter_tags") if sched_ctx.get("tags_mode") else None,
-        )
-        if built and built != desc:
-            doc["description"] = built
-            if doc.get("id"):
-                await db.daily_proposals.update_one(
-                    {"id": doc["id"], "user_id": user["id"]},
-                    {"$set": {"description": built}},
-                )
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("Upgrade bare proposal description skipped: %s", exc)
-    return doc
+_maybe_upgrade_bare_proposal_description = maybe_upgrade_bare_proposal_description
 
 
 @router.get("/daily-proposal")
 async def get_daily_proposal(
     date: str | None = None,
-    user: dict = Depends(get_current_user)
+    user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Get the active scheduled daily outfit proposal for the user across all devices.
-    
+
     If date is explicitly requested, returns the proposal for that date.
     Otherwise checks tomorrow's proposal first (the upcoming scheduled look to prepare for),
     then today's proposal, or generates for tomorrow.
     """
     check_scheduler_access(user)
     db = get_db()
-    sched = user.get("scheduler_settings") or {}
-    user_tz = sched.get("timezone") or "UTC"
-    try:
-        from zoneinfo import ZoneInfo
-        from datetime import timedelta
-        local_now = datetime.now(timezone.utc).astimezone(ZoneInfo(user_tz))
-    except Exception:
-        from datetime import timedelta
-        local_now = datetime.now(timezone.utc)
-
-    today_str = local_now.strftime("%Y-%m-%d")
-    tomorrow_str = (local_now + timedelta(days=1)).strftime("%Y-%m-%d")
-
-    user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
-
-    # 1. If explicit date passed, return proposal for that date
+    lookup = await find_active_daily_proposal(db, user, date=date, upgrade_bare_description=True)
+    doc = lookup["proposal"]
     if date:
-        doc = await db.daily_proposals.find_one(
-            {"user_id": user["id"], "date": date, "dismissed": {"$ne": True}},
-            {"_id": 0},
-            sort=[("worn", -1), ("created_at", -1)],
-        )
-        if doc and len(doc.get("items") or []) > 0:
-            doc = await _maybe_upgrade_bare_proposal_description(db, doc, user)
+        if doc:
             return doc
         return await _generate_and_save_daily_proposal(user, date, force=False)
 
-    # 2. Check tomorrow's proposal (pushed the day before for advance prep)
-    tom_doc = await db.daily_proposals.find_one(
-        {"user_id": user["id"], "date": tomorrow_str, "dismissed": {"$ne": True}},
-        {"_id": 0},
-        sort=[("worn", -1), ("created_at", -1)],
-    )
-    if tom_doc and len(tom_doc.get("items") or []) > 0:
-        tom_doc = await _maybe_upgrade_bare_proposal_description(db, tom_doc, user)
-
-    # 3. Check today's proposal (e.g. prepared yesterday for today)
-    today_doc = await db.daily_proposals.find_one(
-        {"user_id": user["id"], "date": today_str, "dismissed": {"$ne": True}},
-        {"_id": 0},
-        sort=[("worn", -1), ("created_at", -1)],
-    )
-    if today_doc and len(today_doc.get("items") or []) > 0:
-        today_doc = await _maybe_upgrade_bare_proposal_description(db, today_doc, user)
-
-    all_proposals = [p for p in [today_doc, tom_doc] if p and len(p.get("items") or []) > 0]
-
-    if tom_doc and len(tom_doc.get("items") or []) > 0:
-        res = dict(tom_doc)
-        res["all_proposals"] = all_proposals
+    if doc:
+        res = dict(doc)
+        res["all_proposals"] = lookup["all_proposals"]
         return res
 
-    if today_doc and len(today_doc.get("items") or []) > 0:
-        res = dict(today_doc)
-        res["all_proposals"] = all_proposals
-        return res
-
-    # 4. If neither exists, generate for tomorrow
-    gen_res = await _generate_and_save_daily_proposal(user, tomorrow_str, force=False)
+    gen_res = await _generate_and_save_daily_proposal(user, lookup["tomorrow_str"], force=False)
     if gen_res and isinstance(gen_res, dict):
         gen_res["all_proposals"] = [gen_res]
     return gen_res
@@ -204,17 +118,7 @@ async def generate_daily_proposal(
 ) -> dict[str, Any]:
     """Generate or regenerate daily proposal for tomorrow (or specified date)."""
     check_scheduler_access(user)
-    sched = user.get("scheduler_settings") or {}
-    user_tz = sched.get("timezone") or "UTC"
-    try:
-        from zoneinfo import ZoneInfo
-        from datetime import timedelta
-        local_now = datetime.now(timezone.utc).astimezone(ZoneInfo(user_tz))
-    except Exception:
-        from datetime import timedelta
-        local_now = datetime.now(timezone.utc)
-
-    tomorrow_str = (local_now + timedelta(days=1)).strftime("%Y-%m-%d")
+    _, tomorrow_str = resolve_user_dates(user)
     target_date = body.date or tomorrow_str
 
     res = await _generate_and_save_daily_proposal(user, target_date, force=body.force, occasion=body.occasion)
@@ -521,311 +425,12 @@ async def _generate_and_save_daily_proposal(
     force: bool = False,
     occasion: str = "daily",
 ) -> dict[str, Any]:
-    """Helper to pick or generate a smart, diverse outfit from closet and store it in daily_proposals."""
-    db = get_db()
-    effective_occasion = _resolve_effective_style(user, occasion)
-    
-    # Check if valid existing exists unless force=True
-    if not force:
-        existing = await db.daily_proposals.find_one(
-            {"user_id": user["id"], "date": date_str, "dismissed": {"$ne": True}},
-            {"_id": 0},
-            sort=[("created_at", -1)],
-        )
-        if existing and len(existing.get("items") or []) > 0:
-            return existing
-
-    prefs = resolve_scheduler_preferences(user, occasion=occasion)
-    is_tags_mode = prefs["is_tags_filter"]
-    filter_tags = prefs["filter_tags"]
-    user_description = prefs["description"]
-
-    # Gather items already used in today's proposals to enforce multi-day / Same-day rotation
-    past_item_ids: set[str] = set()
-    past_proposals_cursor = db.daily_proposals.find({"user_id": user["id"], "date": date_str})
-    past_proposals = [doc async for doc in past_proposals_cursor]
-    for pdp in past_proposals:
-        for it in (pdp.get("items") or []):
-            if it.get("id"):
-                past_item_ids.add(str(it["id"]))
-            if it.get("closet_item_id"):
-                past_item_ids.add(str(it["closet_item_id"]))
-
-    # Build unified context ONCE (single projected closet read, set-hydration, weather, calendar, rotation)
-    ctx = await StylingContext.build(
+    """Thin wrapper forwarding router-level db/generator references to DailyProposalService."""
+    return await generate_and_save_daily_proposal(
         user,
-        intent="daily_proposal",
-        occasion=effective_occasion,
-        target_date=date_str,
-        include_weather=True,
-        include_calendar=True,
-        include_rotation=True,
-        lookback_days=14,
-        exclude_item_ids=past_item_ids,
-        filter_tags=filter_tags,
-        is_tags_filter=is_tags_mode,
-        description=user_description,
+        date_str,
+        force=force,
+        occasion=occasion,
+        db=get_db(),
+        generator=generate_scheduled_proposals,
     )
-    if len(ctx.all_garments) < 2:
-        raise HTTPException(
-            status_code=400,
-            detail="closet_empty: At least 2 closet items are required to generate a daily proposal.",
-        )
-
-    # Deduct 1 AI credit only after confirming eligible closet inventory
-    from app.services.credit_manager import charge_credits
-
-    charge_receipt = await charge_credits(db, user, cost=1, operation="daily_proposal")
-
-    target_weather = ctx.weather
-
-    if force:
-        # On 'New Look', mark previous proposals for today as replaced and unwear them
-        await db.daily_proposals.update_many(
-            {"user_id": user["id"], "date": date_str},
-            {"$set": {"worn": False, "replaced": True, "dismissed": True}},
-        )
-
-    recent_item_weights = dict(ctx.recent_item_weights)
-    past_item_ids.update(recent_item_weights.keys())
-    items = list(ctx.eligible_garments)
-
-    def _cat(i: dict) -> str:
-        return norm_category(i.get("category"))
-
-    def _best_img(i: dict) -> str | None:
-        from app.services.styling_context import resolve_best_item_image
-        return resolve_best_item_image(i)
-
-    from app.services.outfit_aesthetics import evaluate_outfit_aesthetics, repair_outfit_aesthetics
-
-    user_lang = ctx.language
-    user_gender = ctx.user_gender
-    location_str = ctx.location
-    sched_ctx = user.get("scheduler_settings") or {}
-
-    # 1. Try AI-powered recommendation first (curates 1 daily outfit; reuses preloaded StylingContext)
-    selected_items: list[dict[str, Any]] = []
-    proposal_title = "Look of the Day"
-    proposal_desc = "Curated based on your style profile, weather conditions, and closet harmony."
-    proposal_harmony = 94
-    proposal_eval: dict[str, Any] | None = None
-
-    ai_generated = False
-    try:
-        scheduler_res = await generate_scheduled_proposals(
-            user,
-            style_dress_for=effective_occasion,
-            weather=target_weather,
-            calendar_events=ctx.calendar_events,
-            exclude_item_ids=past_item_ids,
-            target_date=date_str,
-            filter_tags=filter_tags,
-            is_tags_filter=is_tags_mode,
-            description=user_description,
-            styling_context=ctx,
-        )
-        recs = scheduler_res.get("outfit_recommendations") or []
-        if recs:
-            chosen_rec = recs[0]
-            proposal_title = chosen_rec.get("name") or proposal_title
-            proposal_desc = chosen_rec.get("why") or proposal_desc
-            proposal_eval = chosen_rec.get("aesthetic_evaluation")
-            confidence = chosen_rec.get("confidence")
-            if confidence:
-                proposal_harmony = min(99, max(80, int(confidence * 100)))
-
-            item_map = {item["id"]: item for item in items}
-            cids = [it.get("closet_item_id") for it in chosen_rec.get("items", []) if it.get("closet_item_id")]
-            missing_cids = [c for c in cids if c not in item_map]
-            if missing_cids:
-                missing_docs = [d async for d in db.closet_items.find({"id": {"$in": missing_cids}})]
-                for d in missing_docs:
-                    item_map[d["id"]] = d
-
-            for it in chosen_rec.get("items", []):
-                cid = it.get("closet_item_id") or it.get("id")
-                closet_doc = item_map.get(cid)
-                if closet_doc:
-                    selected_items.append({
-                        "id": closet_doc.get("id"),
-                        "closet_item_id": closet_doc.get("id"),
-                        "role": it.get("role") or _cat(closet_doc) or "item",
-                        "name": closet_doc.get("title") or closet_doc.get("name") or it.get("description") or "Garment",
-                        "category": closet_doc.get("category"),
-                        "image_url": _best_img(closet_doc),
-                    })
-                elif it.get("image_url") or it.get("clean_image_url"):
-                    selected_items.append({
-                        "id": cid,
-                        "closet_item_id": cid,
-                        "role": it.get("role") or "item",
-                        "name": it.get("title") or it.get("name") or it.get("description") or "Garment",
-                        "category": it.get("category") or "Item",
-                        "image_url": it.get("clean_image_url") or it.get("image_url"),
-                    })
-            if len(selected_items) >= 2:
-                ai_generated = True
-    except Exception as ai_exc:
-        logger.warning("AI scheduled proposals generation fallback: %s", ai_exc)
-
-    # 2. Smart Diversified Closet Fallback via pure Outfit Assembler
-    if not ai_generated or len(selected_items) < 2:
-        from app.services.outfit_assembler import assemble_deterministic_outfit
-
-        try:
-            target_month = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").month
-        except Exception:
-            target_month = None
-
-        assembled = assemble_deterministic_outfit(
-            items,
-            user_profile=user,
-            weather=target_weather,
-            occasion=effective_occasion,
-            location=location_str,
-            date_str=date_str,
-            filter_tags=filter_tags,
-            is_tags_filter=is_tags_mode,
-            occupation=user.get("occupation"),
-            respect_occupation=sched_ctx.get("respect_occupation", True),
-            user_gender=user_gender,
-            user_description=user_description,
-            recent_item_weights=recent_item_weights,
-            past_item_ids=past_item_ids,
-            month=target_month,
-            accessory_probability=0.35,
-        )
-        selected_items = assembled["hydrated_items"]
-        proposal_eval = assembled["evaluation"]
-
-        # Generate vibrant title based on selected items & occasion
-        user_lang = ((user or {}).get("preferred_language") or "en").lower().split("-")[0]
-
-        adjs = i18n.t_list("dailyProposal.fallback.adjs", user_lang) or ["Effortless"]
-        adj = random.choice(adjs)
-        if is_tags_mode and filter_tags:
-            tag_label = ", ".join(filter_tags)
-            proposal_title = i18n.t("dailyProposal.fallback.tag", user_lang, adj=adj, tags=tag_label)
-            proposal_desc = i18n.t("dailyProposal.fallback.tag_desc", user_lang, tags=tag_label)
-        elif effective_occasion and effective_occasion not in ("casual", "daily", "default"):
-            proposal_title = i18n.t(
-                "dailyProposal.fallback.occasion",
-                user_lang,
-                adj=adj,
-                occasion=effective_occasion.title(),
-            )
-            proposal_desc = i18n.t(
-                "dailyProposal.fallback.occasion_desc",
-                user_lang,
-                occasion=effective_occasion,
-            )
-        else:
-            proposal_title = i18n.t("dailyProposal.fallback.default", user_lang, adj=adj)
-            proposal_desc = i18n.t("dailyProposal.fallback.default_desc", user_lang)
-
-    if len(selected_items) < 2:
-        try:
-            await charge_receipt.refund()
-        except Exception as ref_err:
-            logger.warning("Failed to refund credit after empty proposal selection: %s", ref_err)
-        raise HTTPException(
-            status_code=400,
-            detail="closet_empty: Not enough compatible closet items to assemble an outfit.",
-        )
-
-    docs_by_id = {str(it.get("id")): it for it in items if it.get("id")}
-    score_inputs = [
-        {**docs_by_id.get(str(sel.get("id") or sel.get("closet_item_id") or ""), {}), **sel}
-        for sel in selected_items
-    ]
-    repaired_inputs, proposal_eval = repair_outfit_aesthetics(
-        score_inputs,
-        items,
-        user_profile=user,
-        weather=target_weather,
-        location=location_str,
-        occasion=effective_occasion,
-        recent_item_weights=recent_item_weights,
-        filter_tags=filter_tags,
-        is_tags_filter=is_tags_mode,
-        user_description=user_description,
-    )
-    selected_items = [
-        {
-            "id": it.get("id") or it.get("closet_item_id"),
-            "closet_item_id": it.get("closet_item_id") or it.get("id"),
-            "role": it.get("role") or _cat(it) or "item",
-            "name": it.get("title") or it.get("name") or "Garment",
-            "category": it.get("category"),
-            "image_url": it.get("image_url") or _best_img(it),
-        }
-        for it in repaired_inputs
-    ]
-    from app.services.outfit_assembler import sort_outfit_items_anatomically
-    sort_outfit_items_anatomically(selected_items, raw_by_id=docs_by_id)
-    proposal_harmony = int(proposal_eval.get("harmony_score", 85))
-    from app.services.stylist_qa_engine import _BARE_LIST_PREFIX_RE, _build_curated_rationale
-    if not ai_generated or not proposal_desc or _BARE_LIST_PREFIX_RE.match(proposal_desc.strip()):
-        try:
-            sched_ctx = user.get("scheduler_settings") or {}
-            built_desc = _build_curated_rationale(
-                selected_items,
-                effective_occasion or "",
-                lang=user_lang,
-                weather=target_weather,
-                location=location_str,
-                occupation=user.get("occupation") if sched_ctx.get("respect_occupation", True) else None,
-                filter_tags=filter_tags if is_tags_mode else None,
-            )
-            if built_desc:
-                proposal_desc = built_desc
-        except Exception as desc_exc:  # noqa: BLE001
-            logger.debug("Fallback curated rationale build skipped: %s", desc_exc)
-    if proposal_eval.get("wardrobe_gap_note"):
-        proposal_desc = f"{proposal_desc} {proposal_eval['wardrobe_gap_note']}".strip()
-
-    weather_summary_val: str | None = None
-    temp_val: int | None = None
-    if isinstance(target_weather, dict):
-        raw_desc = target_weather.get("description") or target_weather.get("condition")
-        if raw_desc:
-            weather_summary_val = str(raw_desc).strip()
-        if target_weather.get("temp_c") is not None:
-            try:
-                temp_val = round(float(target_weather["temp_c"]))
-            except (TypeError, ValueError):
-                temp_val = None
-
-    proposal = {
-        "id": f"prop_{uuid.uuid4().hex[:12]}",
-        "user_id": user["id"],
-        "date": date_str,
-        "language": user_lang,
-        "title": proposal_title,
-        "description": proposal_desc,
-        "weather_summary": weather_summary_val,
-        "temperature": temp_val,
-        "items": selected_items,
-        "harmony_score": proposal_harmony,
-        "aesthetic_evaluation": proposal_eval,
-        "worn": False,
-        "liked": False,
-        "dismissed": False,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-    
-    await db.daily_proposals.insert_one(proposal)
-
-    suggested_cids = [it.get("id") or it.get("closet_item_id") for it in selected_items if it.get("id") or it.get("closet_item_id")]
-    if suggested_cids:
-        try:
-            await db.closet_items.update_many(
-                {"id": {"$in": suggested_cids}, "user_id": user["id"]},
-                {"$set": {"last_suggested_at": date_str, "updated_at": datetime.now(timezone.utc).isoformat()}}
-            )
-        except Exception as sug_err:
-            logger.warning("Failed to update last_suggested_at on closet items: %s", sug_err)
-
-    return {k: v for k, v in proposal.items() if k != "_id"}

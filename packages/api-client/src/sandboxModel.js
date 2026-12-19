@@ -1,0 +1,443 @@
+/**
+ * packages/api-client/src/sandboxModel.js
+ *
+ * Pure, cross-platform Style Sandbox model shared by Web (StyleSandbox.jsx)
+ * and Mobile (StyleSandboxModal.tsx). Zero framework or runtime dependencies.
+ */
+
+const TOP_CATEGORIES = new Set([
+  'top', 'tops', 'shirt', 'shirts', 't_shirt', 'tshirt', 'tshirts',
+  'polo', 'sweater', 'sweaters', 'blouse', 'blouses', 'hoodie',
+  'tank', 'tank_top', 'tanktop', 'crop_top', 'sweatshirt',
+  'cardigan', 'knitwear', 'topwear',
+]);
+
+const BOTTOM_CATEGORIES = new Set([
+  'bottom', 'bottoms', 'pants', 'shorts', 'jeans', 'skirt', 'skirts',
+  'trousers', 'joggers', 'leggings', 'sweatpants', 'chinos', 'slacks',
+  'bottomwear',
+]);
+
+const SHOE_CATEGORIES = new Set([
+  'footwear', 'shoes', 'shoe', 'sneakers', 'sneaker', 'boots', 'boot',
+  'sandals', 'sandal', 'heels', 'heel', 'loafers', 'loafer', 'slides',
+  'slippers', 'flats',
+]);
+
+const DRESS_CATEGORIES = new Set([
+  'dress', 'dresses', 'jumpsuit', 'jumpsuits', 'suit', 'suits', 'overall',
+  'overalls', 'full_body', 'full_body_suit', 'romper', 'gown',
+]);
+
+const OUTERWEAR_CATEGORIES = new Set([
+  'outerwear', 'jacket', 'jackets', 'coat', 'coats', 'blazer', 'blazers',
+  'parka', 'overcoat', 'vest',
+]);
+
+const HEADWEAR_CATEGORIES = new Set([
+  'hat', 'hats', 'cap', 'caps', 'beanie', 'headwear',
+]);
+
+const defaultGetImageUrl = (item) =>
+  item?.clean_image_url ||
+  item?.cutout_url ||
+  item?.reconstructed_image_url ||
+  (Array.isArray(item?.images) && item.images[0]) ||
+  item?.image_url ||
+  item?.thumbnail_data_url ||
+  null;
+
+const defaultResolveUrl = (url) => url || null;
+
+const defaultDate = () => new Date().toISOString().split('T')[0];
+
+export function normalizeSandboxCategory(cat) {
+  const s = String(cat || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  if (TOP_CATEGORIES.has(s)) return 'top';
+  if (BOTTOM_CATEGORIES.has(s)) return 'bottom';
+  if (SHOE_CATEGORIES.has(s)) return 'shoes';
+  if (DRESS_CATEGORIES.has(s)) return 'dress';
+  if (OUTERWEAR_CATEGORIES.has(s)) return 'outerwear';
+  if (HEADWEAR_CATEGORIES.has(s)) return 'headwear';
+  return 'accessory';
+}
+
+export function getListingSlotFlags(listingItem) {
+  const listingNormCat = normalizeSandboxCategory(listingItem?.category);
+  return {
+    listingNormCat,
+    isListingBaseTop: listingNormCat === 'top' || listingNormCat === 'dress',
+    isListingOuterwear: listingNormCat === 'outerwear',
+    isListingBottom: listingNormCat === 'bottom',
+    isListingShoe: listingNormCat === 'shoes',
+  };
+}
+
+export function getDefaultSandboxTab(listingItem, { pluralKeys = true } = {}) {
+  const { isListingBaseTop, isListingBottom, isListingShoe } = getListingSlotFlags(listingItem);
+  if (!isListingBaseTop) return pluralKeys ? 'tops' : 'top';
+  if (!isListingBottom) return pluralKeys ? 'bottoms' : 'bottom';
+  if (!isListingShoe) return 'shoes';
+  return 'outerwear';
+}
+
+export function categorizeClosetForSandbox(items = []) {
+  const list = Array.isArray(items) ? items : [];
+  return {
+    tops: list.filter((it) => ['top', 'dress'].includes(normalizeSandboxCategory(it?.category))),
+    outerwear: list.filter((it) => normalizeSandboxCategory(it?.category) === 'outerwear'),
+    bottoms: list.filter((it) => normalizeSandboxCategory(it?.category) === 'bottom'),
+    shoes: list.filter((it) => normalizeSandboxCategory(it?.category) === 'shoes'),
+  };
+}
+
+export function buildManualPiecesMap({
+  listingItem = null,
+  selectedTop = null,
+  selectedOuterwear = null,
+  selectedBottom = null,
+  selectedShoe = null,
+  getImageUrl = defaultGetImageUrl,
+  includeFullItem = false,
+} = {}) {
+  const map = {};
+  const addSlot = (slot, item, extra = {}) => {
+    if (!item) return;
+    const img = getImageUrl(item);
+    const entry = {
+      ...(includeFullItem ? item : {}),
+      id: item.id,
+      url: img,
+      title: item.title || item.name,
+      category: item.category || slot,
+      role: slot,
+      ...extra,
+    };
+    if (includeFullItem) {
+      entry.image_url = img;
+    }
+    map[slot] = entry;
+  };
+
+  if (selectedTop) {
+    const slot = normalizeSandboxCategory(selectedTop.category) === 'dress' ? 'dress' : 'top';
+    addSlot(slot, selectedTop);
+  }
+  if (selectedOuterwear) addSlot('outerwear', selectedOuterwear);
+  if (selectedBottom) addSlot('bottom', selectedBottom);
+  if (selectedShoe) addSlot('shoes', selectedShoe);
+  if (listingItem) {
+    const slot = normalizeSandboxCategory(listingItem.category);
+    addSlot(slot, listingItem, { is_listing: true });
+  }
+  return map;
+}
+
+export function buildManualSelectedPieces({
+  listingItem = null,
+  selectedTop = null,
+  selectedOuterwear = null,
+  selectedBottom = null,
+  selectedShoe = null,
+  onClearTop = null,
+  onClearOuterwear = null,
+  onClearBottom = null,
+  onClearShoe = null,
+} = {}) {
+  const arr = [];
+  if (listingItem) {
+    arr.push({
+      item: listingItem,
+      isListing: true,
+      label: listingItem.title || listingItem.name || 'Listing',
+      onRemove: null,
+    });
+  }
+  if (selectedTop) {
+    arr.push({
+      item: selectedTop,
+      isListing: false,
+      label: selectedTop.title || selectedTop.name || 'Top',
+      onRemove: onClearTop,
+    });
+  }
+  if (selectedOuterwear) {
+    arr.push({
+      item: selectedOuterwear,
+      isListing: false,
+      label: selectedOuterwear.title || selectedOuterwear.name || 'Outerwear',
+      onRemove: onClearOuterwear,
+    });
+  }
+  if (selectedBottom) {
+    arr.push({
+      item: selectedBottom,
+      isListing: false,
+      label: selectedBottom.title || selectedBottom.name || 'Bottom',
+      onRemove: onClearBottom,
+    });
+  }
+  if (selectedShoe) {
+    arr.push({
+      item: selectedShoe,
+      isListing: false,
+      label: selectedShoe.title || selectedShoe.name || 'Shoes',
+      onRemove: onClearShoe,
+    });
+  }
+  return arr;
+}
+
+export function extractSandboxColors(selectedPieces = []) {
+  const res = [];
+  (selectedPieces || []).forEach(({ item }) => {
+    const firstCol = Array.isArray(item?.colors) ? item.colors[0] : null;
+    const colName = item?.color || (typeof firstCol === 'string' ? firstCol : firstCol?.name);
+    if (colName && !res.some((r) => r.name.toLowerCase() === String(colName).toLowerCase())) {
+      res.push({ name: String(colName) });
+    }
+  });
+  return res;
+}
+
+export function resolveCompletedLookPieces(
+  look,
+  closetItems = [],
+  listingItem = null,
+  { getImageUrl = defaultGetImageUrl, resolveUrl = defaultResolveUrl } = {}
+) {
+  if (!look) return [];
+  const items = Array.isArray(closetItems) ? closetItems : [];
+  const list = [];
+  const seenIds = new Set();
+
+  if (listingItem) {
+    if (listingItem.id != null) seenIds.add(String(listingItem.id));
+    list.push({
+      id: listingItem.id,
+      title: listingItem.title || listingItem.name || 'Marketplace Item',
+      role: normalizeSandboxCategory(listingItem.category),
+      category: listingItem.category,
+      image_url: getImageUrl(listingItem),
+      is_listing: true,
+      price: listingItem.price,
+    });
+  }
+
+  (look.items || []).forEach((it) => {
+    const cid = it.closet_item_id || it.id;
+    if (
+      it.is_listing ||
+      (listingItem && (cid === listingItem.id || it.title === listingItem.title))
+    ) {
+      return;
+    }
+    if (cid != null && seenIds.has(String(cid))) return;
+    if (cid != null) seenIds.add(String(cid));
+
+    const ci = items.find((x) => x.id === cid);
+    const resolvedImg = it.image_url ? resolveUrl(it.image_url) || it.image_url : ci ? getImageUrl(ci) : null;
+    list.push({
+      id: cid,
+      title: it.title || it.name || it.description || ci?.title || ci?.name || 'Garment',
+      role: normalizeSandboxCategory(it.role || it.category || ci?.category),
+      category: ci?.category || it.role,
+      image_url: resolvedImg,
+      is_listing: false,
+    });
+  });
+
+  return list;
+}
+
+export function buildCompletedLookPiecesMap(
+  look,
+  closetItems = [],
+  listingItem = null,
+  { getImageUrl = defaultGetImageUrl, resolveUrl = defaultResolveUrl, includeFullItem = false } = {}
+) {
+  if (!look) return {};
+  const items = Array.isArray(closetItems) ? closetItems : [];
+  const map = {};
+
+  (look.items || []).forEach((it) => {
+    const slot = normalizeSandboxCategory(it.role || it.category);
+    const ci = items.find((x) => x.id === it.closet_item_id);
+    const rawItImg = it.image_url ? resolveUrl(it.image_url) || it.image_url : null;
+    const img = it.is_listing
+      ? getImageUrl(listingItem) || rawItImg
+      : rawItImg || (ci ? getImageUrl(ci) : null);
+
+    const entry = {
+      ...(includeFullItem && ci ? ci : {}),
+      id: it.closet_item_id || it.id || (it.is_listing ? listingItem?.id : null),
+      url: img,
+      title: it.title || it.name || it.description || (includeFullItem ? ci?.title || ci?.name : undefined),
+      is_listing: Boolean(it.is_listing),
+      role: slot,
+    };
+    if (includeFullItem) {
+      entry.image_url = img;
+      entry.category = it.category || ci?.category || slot;
+    }
+    map[slot] = entry;
+  });
+
+  if (listingItem) {
+    const listingSlot = normalizeSandboxCategory(listingItem.category);
+    if (!map[listingSlot] || !map[listingSlot].is_listing) {
+      const listingImg = getImageUrl(listingItem);
+      const entry = {
+        ...(includeFullItem ? listingItem : {}),
+        id: listingItem.id,
+        url: listingImg,
+        title: listingItem.title || listingItem.name,
+        is_listing: true,
+        role: listingSlot,
+      };
+      if (includeFullItem) {
+        entry.image_url = listingImg;
+        entry.category = listingItem.category || listingSlot;
+      }
+      map[listingSlot] = entry;
+    }
+  }
+
+  return map;
+}
+
+export function extractCompletedLookColors(
+  look,
+  resolvedItemsList = [],
+  closetItems = [],
+  listingItem = null
+) {
+  if (!look) return [];
+  const items = Array.isArray(closetItems) ? closetItems : [];
+  const res = [];
+  if (Array.isArray(look.color_palette) && look.color_palette.length > 0) {
+    look.color_palette.forEach((c) => {
+      if (c && typeof c === 'string') {
+        res.push({ name: c });
+      }
+    });
+  }
+  (resolvedItemsList || []).forEach((it) => {
+    const ci = items.find((x) => x.id === it.id);
+    const firstCol = Array.isArray(ci?.colors) ? ci.colors[0] : null;
+    const firstColName = typeof firstCol === 'string' ? firstCol : firstCol?.name;
+    const colName = ci?.color || firstColName || (it.is_listing ? listingItem?.color : null);
+    if (colName && !res.some((r) => r.name.toLowerCase() === String(colName).toLowerCase())) {
+      res.push({ name: String(colName) });
+    }
+  });
+  return res;
+}
+
+export function buildCompleteOutfitRequest({
+  listingItem = null,
+  selectedTop = null,
+  selectedOuterwear = null,
+  selectedBottom = null,
+  selectedShoe = null,
+  limit = 3,
+} = {}) {
+  const itemIds = [
+    selectedTop?.id,
+    selectedOuterwear?.id,
+    selectedBottom?.id,
+    selectedShoe?.id,
+  ].filter(Boolean);
+  return {
+    listingId: listingItem?.id,
+    itemIds,
+    limit,
+  };
+}
+
+export function buildManualLookSavePayload({
+  listingItem = null,
+  manualSelectedPieces = [],
+  description = '2D Outfit Canvas preview · 0 AI credits',
+  date,
+  getImageUrl = defaultGetImageUrl,
+} = {}) {
+  const garments = (manualSelectedPieces || []).map(({ item, isListing }) => ({
+    closet_item_id: isListing ? null : item.id,
+    role: normalizeSandboxCategory(item.category),
+    title: item.title || item.name || 'Garment',
+    image_url: getImageUrl(item) || null,
+  }));
+  return {
+    name: `Look: ${listingItem?.title || 'Market Style'}`,
+    description,
+    source_workflow: 'outfit_canvas',
+    garments,
+    usage: {
+      date: date || defaultDate(),
+      time: '12:00',
+      event_name: listingItem?.title || 'Style Sandbox Look',
+    },
+  };
+}
+
+export function buildCompletedLookSavePayload({
+  look,
+  listingItem = null,
+  resolvedItemsList = [],
+  fallbackDescription = 'AI-curated look incorporating marketplace listing with wardrobe.',
+  date,
+} = {}) {
+  const garments = (resolvedItemsList || []).map((it) => ({
+    closet_item_id: it.is_listing ? null : it.id,
+    role: it.role || 'item',
+    title: it.title,
+    image_url: it.image_url || null,
+  }));
+  return {
+    name: look?.name || `Look: ${listingItem?.title || 'Market Style'}`,
+    description: look?.why || look?.rationale || fallbackDescription,
+    source_workflow: 'complete_outfit',
+    garments,
+    usage: {
+      date: date || defaultDate(),
+      time: '12:00',
+      event_name: look?.name || 'Complete The Look',
+    },
+  };
+}
+
+export function buildSandbox3DOutfit({
+  source,
+  listingItem = null,
+  manualSelectedPieces = [],
+  currentLook = null,
+  resolvedItemsList = [],
+  resultRationale = null,
+  fallbackSandboxTitle = 'Style Sandbox',
+  fallbackResultsTitle = 'Complete The Look',
+  getImageUrl = defaultGetImageUrl,
+} = {}) {
+  if (source === 'sandbox') {
+    return {
+      name: listingItem?.title || fallbackSandboxTitle,
+      garments: (manualSelectedPieces || []).map(({ item, isListing }) => ({
+        id: item.id,
+        closet_item_id: isListing ? null : item.id,
+        is_listing: isListing,
+        role: normalizeSandboxCategory(item.category),
+        title: item.title || item.name,
+        category: item.category,
+        image_url: getImageUrl(item),
+      })),
+    };
+  }
+  return {
+    name: currentLook?.name || fallbackResultsTitle,
+    description: currentLook?.why || resultRationale,
+    garments: resolvedItemsList,
+  };
+}

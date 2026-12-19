@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useStoreState } from '@/lib/createSimpleStore';
 import { stylistUIStore } from '@/lib/stylistUIStore';
-import { shufflerUIStore } from '@/lib/shufflerUIStore';
+import { shufflerUIStore, requestShufflerSlotReplacement } from '@/lib/shufflerUIStore';
+import {
+  buildOutfitItemsMap,
+  buildOutfitSavePayload,
+  buildDailyProposalUpdatePayload,
+  extractOutfitDetailColors,
+  proposalToOutfit as buildProposalOutfit,
+  replaceOutfitPiece,
+} from '@/lib/outfitComposition';
+import { PieceThumbnail, OutfitMetricsPanel } from '@/components/stylist/OutfitDetailShared';
 import { useTranslation } from 'react-i18next';
 import {
   Mic,
@@ -80,8 +89,6 @@ import OutfitPlannerPane from '@/components/stylist/OutfitPlannerPane';
 import StylistGuidedTour from '@/components/stylist/StylistGuidedTour';
 import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
 import {
-  calculateOutfitValue,
-  determineOutfitStyle,
   extractEvaluationMetrics,
   calculateOverallMatchingGrade,
 } from '@/lib/outfitMetrics';
@@ -108,37 +115,8 @@ import {
   speak,
   cancelSpeak,
 } from '@/lib/speech';
-import { Layers, Footprints, Tag } from 'lucide-react';
 import ClosetBanner from "../assets/img/inner6.webp";
 import { PageHeroBanner } from '@/components/ui/PageHeroBanner';
-// role → icon mapping 
-const roleIcon = (role) => {
-  const key = (role || '').toLowerCase();
-  if (key.includes('top') || key.includes('shirt')) return <Shirt />;
-  if (key.includes('bottom') || key.includes('pant') || key.includes('jean')) return <Layers />;
-  if (key.includes('shoe') || key.includes('sneaker')) return <Footprints />;
-  if (key.includes('outer') || key.includes('jacket')) return <ShirtIcon />;
-  return <Tag />;
-};
-
-const PieceThumbnail = ({ imgUrl, alt, role }) => {
-  const [error, setError] = useState(false);
-  if (!imgUrl || error) {
-    return (
-      <div className="w-full h-full flex items-center justify-center text-[var(--primary-color)]">
-        {roleIcon(role)}
-      </div>
-    );
-  }
-  return (
-    <img
-      src={imgUrl}
-      alt={alt || ''}
-      className="w-full h-full object-cover"
-      onError={() => setError(true)}
-    />
-  );
-};
 const base64ToUrl = (b64, mime = 'audio/mpeg') => {
   if (!b64) return null;
   const bin = atob(b64);
@@ -163,87 +141,19 @@ const formatMonthDay = (date, t) => {
   return `${monthStr} ${date.getDate()}`;
 };
 
-const getOutfitPiecesMap = (o, closetItems = []) => {
-  const map = {};
-  const garments = Array.isArray(o?.garments) && o.garments.length > 0 ? o.garments : (Array.isArray(o?.items) ? o.items : []);
-  if (Array.isArray(garments)) {
-    garments.forEach((g, idx) => {
-      if (g) {
-        let img = g.image_url || g.clean_image_url || g.thumbnail_data_url;
-        let cid = g.closet_item_id || g.id;
-        let matchedCi = null;
-        if (Array.isArray(closetItems) && closetItems.length > 0) {
-          const ci = closetItems.find(c =>
-            (cid && (c.id === cid || c._id === cid)) ||
-            (g.title && (c.title === g.title || c.name === g.title))
-          );
-          if (ci) {
-            img = bestImageUrl(ci) || img;
-            cid = cid || ci.id;
-            matchedCi = ci;
-          }
-        }
-        const localizedCi = matchedCi ? localizeStarterItem(matchedCi) : localizeStarterItem(g);
-        const role = g.role || g.category || 'item';
-        const key = `${role}_${idx}`;
-        map[key] = {
-          id: cid,
-          closet_item_id: cid,
-          image_url: img,
-          reconstructed_image_url: matchedCi?.reconstructed_image_url || matchedCi?.reconstruct_image_url || g.reconstructed_image_url || g.reconstruct_image_url || null,
-          clean_image_url: matchedCi?.clean_image_url || g.clean_image_url || img,
-          role: role,
-          category: matchedCi?.category || g.category,
-          sub_category: localizedCi?.sub_category || matchedCi?.sub_category || g.sub_category,
-          name: localizedCi?.name || localizedCi?.title || matchedCi?.name || matchedCi?.title || g.name || g.title,
-          title: localizedCi?.title || localizedCi?.name || matchedCi?.title || matchedCi?.name || g.title || g.name,
-          item_type: localizedCi?.item_type || matchedCi?.item_type || g.item_type,
-          avatar_fit: matchedCi?.avatar_fit || g.avatar_fit || null,
-        };
-      }
-    });
-  }
-  return map;
-};
-const getRecommendationPiecesMap = (rec, closetItems) => {
-  const map = {};
-  if (Array.isArray(rec?.items)) {
-    rec.items.forEach((item, idx) => {
-      if (item) {
-        const closetItem = (closetItems || []).find(c => c.id === item.closet_item_id);
-        const role = item.role || closetItem?.category || 'item';
-        const key = `${role}_${idx}`;
-        if (closetItem) {
-          const localizedCi = localizeStarterItem(closetItem);
-          map[key] = {
-            id: closetItem.id,
-            closet_item_id: closetItem.id,
-            image_url: bestImageUrl(closetItem) || closetItem.image_url,
-            clean_image_url: closetItem.clean_image_url,
-            cutout_url: closetItem.cutout_url,
-            segmented_image_url: closetItem.segmented_image_url,
-            thumbnail_data_url: closetItem.thumbnail_data_url,
-            reconstructed_image_url: closetItem.reconstructed_image_url,
-            original_image_url: closetItem.original_image_url,
-            image_variants: closetItem.image_variants,
-            role: role,
-            category: closetItem.category,
-            sub_category: localizedCi?.sub_category || closetItem.sub_category,
-            name: localizedCi?.name || localizedCi?.title || closetItem.name || closetItem.title,
-            title: localizedCi?.title || localizedCi?.name || closetItem.title || closetItem.name,
-            item_type: localizedCi?.item_type || closetItem.item_type
-          };
-        } else {
-          map[key] = {
-            ...item,
-            role: role
-          };
-        }
-      }
-    });
-  }
-  return map;
-};
+const getOutfitPiecesMap = (o, closetItems = []) =>
+  buildOutfitItemsMap(o, closetItems, {
+    indexedKeys: true,
+    bestImage: bestImageUrl,
+    localizeItem: localizeStarterItem,
+  });
+
+const getRecommendationPiecesMap = (rec, closetItems = []) =>
+  buildOutfitItemsMap(rec?.items || [], closetItems, {
+    indexedKeys: true,
+    bestImage: bestImageUrl,
+    localizeItem: localizeStarterItem,
+  });
 
 const getWeekdayName = (day, locale) => {
   const days = {
@@ -391,7 +301,6 @@ export default function Stylist() {
   const [calendarStartDate, setCalendarStartDate] = useStoreState(stylistUIStore, 'calendarStartDate');
   const [selectedOutfitForDetail, setSelectedOutfitForDetail] = useStoreState(stylistUIStore, 'selectedOutfitForDetail');
   const [plannerOutfit, setPlannerOutfit] = useState(null);
-  const plannerReplaceRef = useRef(null);
   const [selectedSavedOutfit, setSelectedSavedOutfit] = useState(null);
   const [shareDetailModalOpen, setShareDetailModalOpen] = useStoreState(stylistUIStore, 'shareDetailModalOpen');
   const [detailDressingRoomOpen, setDetailDressingRoomOpen] = useState(false);
@@ -691,65 +600,33 @@ export default function Stylist() {
     return 'tomorrow';
   });
 
-  const proposalToOutfit = useCallback((prop, dateStr) => {
-    if (!prop) return null;
-    const rawItems = prop.items || prop.garments || [];
-    const targetDate = prop?.date || prop?.usage?.date || dateStr || formatLocalDate(new Date());
-    const outfitName = prop.outfit_name || prop.title || prop.name || 'Look of the Day';
-    return {
-      id: prop.id || `prop_${Date.now()}`,
-      isDailyProposal: true,
-      name: outfitName,
-      title: outfitName,
-      description: prop.description || prop.why || 'Curated based on your style profile, weather conditions, and closet harmony.',
-      prompt: prop.style_preference || 'casual',
-      source_workflow: 'scheduled',
-      garments: rawItems.map(it => {
-        const cid = it.closet_item_id || it.id;
-        const ci = (closetItems || []).find(c => c && (c.id === cid || c._id === cid));
-        return {
-          closet_item_id: cid,
-          role: it.role,
-          title: it.name || it.title || it.description || ci?.title || ci?.name || 'Garment',
-          image_url: resolveMediaUrl(bestImageUrl(ci) || it.image_url || it.clean_image_url || ci?.image_url || ''),
-        };
-      }),
-      items: rawItems,
-      usage: {
-        date: targetDate,
-        time: '08:00',
-      },
-      harmony_score: prop.harmony_score || 94,
-      proposal_raw: prop,
-    };
-  }, [closetItems]);
+  const proposalToOutfit = useCallback((prop, dateStr) =>
+    buildProposalOutfit(prop, closetItems, {
+      dateStr,
+      formatDate: formatLocalDate,
+      resolveUrl: resolveMediaUrl,
+      bestImage: bestImageUrl,
+    }),
+  [closetItems]);
 
   const handleWearDailyProposal = useCallback(async (prop) => {
     const todayDateStr = formatLocalDate(new Date());
     const targetDateStr = prop?.date || prop?.usage?.date || prop?.proposal_raw?.date || todayDateStr;
     const isTomorrow = targetDateStr > todayDateStr;
     const rawItems = prop.items || prop.garments || [];
-    const body = {
+    const body = buildOutfitSavePayload({
       name: prop.outfit_name || prop.title || prop.name || (isTomorrow ? "Tomorrow's Look" : 'Look of the Day'),
       description: prop.description || (isTomorrow ? 'Tomorrow style suggestion' : 'Daily style suggestion'),
-      source_workflow: 'scheduled',
+      sourceWorkflow: 'scheduled',
       prompt: prop.prompt || user?.scheduler_settings?.style_dress_for || 'casual',
-      garments: rawItems.map(it => {
-        const cid = it.closet_item_id || it.id;
-        const ci = (closetItems || []).find(c => c && (c.id === cid || c._id === cid));
-        return {
-          closet_item_id: cid,
-          role: it.role,
-          title: it.name || it.title || it.description || ci?.title || ci?.name || 'Garment',
-          image_url: resolveMediaUrl(bestImageUrl(ci) || it.image_url || it.clean_image_url || ci?.image_url || ''),
-        };
-      }),
-      usage: {
-        date: targetDateStr,
-        time: '08:00',
-      },
-      is_fallback: false,
-    };
+      items: rawItems,
+      closetItems,
+      date: targetDateStr,
+      time: '08:00',
+      isFallback: false,
+      resolveUrl: resolveMediaUrl,
+      bestImage: bestImageUrl,
+    });
 
     try {
       const saved = await api.saveOutfit(body);
@@ -1014,29 +891,20 @@ export default function Stylist() {
       displayName = `${displayName} (Fallback)`;
     }
 
-    const body = {
+    const body = buildOutfitSavePayload({
       name: displayName,
       description: rec.why || '',
-      source_workflow: isEvent ? 'event' : 'scheduled',
+      sourceWorkflow: isEvent ? 'event' : 'scheduled',
       prompt: isEvent ? (eventDetails.prompt || 'Event') : (user?.scheduler_settings?.style_dress_for || 'casual'),
-      garments: (rec.items || []).map((it) => {
-        const cid = it.closet_item_id || it.id;
-        const ci = (closetItems || []).find((c) => c && (c.id === cid || c._id === cid));
-        return {
-          closet_item_id: cid,
-          role: it.role,
-          title: it.description || it.title || it.name,
-          image_url: (ci ? bestImageUrl(ci) : null) || bestImageUrl(it) || it.clean_image_url || it.image_url || '',
-        };
-      }),
-      usage: {
-        date: targetDate,
-        time: isEvent ? (eventDetails.time || '12:00') : (user?.scheduler_settings?.time || '08:00'),
-        location: isEvent ? eventDetails.location : null,
-        event_name: isEvent ? eventDetails.event_name : null,
-      },
-      is_fallback: messageOrNotif?.payload?.is_fallback || false,
-    };
+      items: rec.items || [],
+      closetItems,
+      date: targetDate,
+      time: isEvent ? (eventDetails.time || '12:00') : (user?.scheduler_settings?.time || '08:00'),
+      location: isEvent ? eventDetails.location : null,
+      eventName: isEvent ? eventDetails.event_name : null,
+      isFallback: messageOrNotif?.payload?.is_fallback || false,
+      bestImage: bestImageUrl,
+    });
 
     try {
       const saved = await api.saveOutfit(body);
@@ -1150,28 +1018,20 @@ export default function Stylist() {
       displayName = `${displayName} (Fallback)`;
     }
 
-    const body = {
+    const body = buildOutfitSavePayload({
       name: displayName,
-      source_workflow: isEvent ? 'event' : 'scheduled',
+      description: null,
+      sourceWorkflow: isEvent ? 'event' : 'scheduled',
       prompt: isEvent ? 'Event' : (user?.scheduler_settings?.style_dress_for || 'casual'),
-      garments: (rec.items || []).map((it) => {
-        const cid = it.closet_item_id || it.id;
-        const ci = (closetItems || []).find((c) => c && (c.id === cid || c._id === cid));
-        return {
-          closet_item_id: cid,
-          role: it.role,
-          title: it.description || it.title || it.name,
-          image_url: (ci ? bestImageUrl(ci) : null) || bestImageUrl(it) || it.clean_image_url || it.image_url || '',
-        };
-      }),
-      usage: {
-        date: targetDate,
-        time: user?.scheduler_settings?.time || '08:00',
-        location: null,
-        event_name: null,
-      },
-      is_fallback: isFallback,
-    };
+      items: rec.items || [],
+      closetItems,
+      date: targetDate,
+      time: user?.scheduler_settings?.time || '08:00',
+      location: null,
+      eventName: null,
+      isFallback,
+      bestImage: bestImageUrl,
+    });
 
     try {
       const saved = await api.saveOutfit(body);
@@ -2570,14 +2430,7 @@ export default function Stylist() {
       ? targetOutfit.garments
       : (Array.isArray(targetOutfit?.items) ? targetOutfit.items : []);
 
-    const detailColors = rawGarments
-      .map((g) => {
-        const cid = g?.closet_item_id || g?.id;
-        const item = closetItems.find((it) => it && (it.id === cid || it._id === cid));
-        const name = g?.color || item?.color || (Array.isArray(item?.colors) && item.colors[0]?.name) || null;
-        return name ? { name } : null;
-      })
-      .filter(Boolean);
+    const detailColors = extractOutfitDetailColors(rawGarments, closetItems);
 
     const isDaily = Boolean(targetOutfit.isDailyProposal);
     const todayDateStr = formatLocalDate(new Date());
@@ -2585,107 +2438,29 @@ export default function Stylist() {
     const isTomorrow = outfitDateStr > todayDateStr || Boolean(targetOutfit?.proposal_raw?.is_tomorrow || targetOutfit?.is_tomorrow);
 
     const handleReplaceDetailOutfitItem = async (targetRole, replacementItem, issue = null) => {
-      const repId = String(replacementItem?.closet_item_id || replacementItem?.id || '').trim();
-      if (!repId) return;
-      const fullItem = (closetItems || []).find((c) => c && (String(c.id) === repId || String(c._id) === repId));
-      const ACCESSORY_ROLES = new Set(['bag', 'headwear', 'hat', 'belt', 'scarf', 'necktie', 'tie', 'watch', 'glasses', 'gloves', 'earrings', 'accessory']);
-      const normSlot = (raw) => {
-        const low = String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-        if (low === 'footwear' || low === 'shoe') return 'shoes';
-        if (low === 'full_body' || low === 'one_piece' || low === 'jumpsuit') return 'dress';
-        if (low === 'outer_layer' || low === 'mid_layer' || low === 'jacket' || low === 'coat') return 'outerwear';
-        return low;
-      };
-      const isMidLayerDoc = (gItem) => {
-        const cid = String(gItem?.closet_item_id || gItem?.id || '');
-        const cDoc = (closetItems || []).find((c) => c && (String(c.id) === cid || String(c._id) === cid)) || gItem;
-        const txt = `${cDoc?.category || ''} ${cDoc?.sub_category || ''} ${cDoc?.item_type || ''} ${cDoc?.title || ''} ${cDoc?.name || ''}`.toLowerCase();
-        return /(hoodie|sweatshirt|sweater|cardigan|pullover|fleece|vest|jacket|coat|blazer|קפוצ'ון|סווטשירט|סוודר|קרדיגן|מעיל|בלייזר|ג'קט|ז'קט)/.test(txt);
-      };
-      const isBaseLayerAddition =
-        replacementItem?.action_type === 'add' ||
-        issue?.code === 'missing_base_layer' ||
-        issue?.code === 'wool_without_base_layer';
-
-      const newEntry = {
-        id: repId,
-        closet_item_id: repId,
-        role: normSlot(targetRole) || 'accessory',
-        title: fullItem?.title || fullItem?.name || replacementItem?.name || 'Garment',
-        image_url: resolveMediaUrl(bestImageUrl(fullItem) || replacementItem?.image_url || ''),
-      };
-
-      const working = rawGarments.map((g) => {
-        const cid = String(g?.closet_item_id || g?.id || '');
-        return {
-          ...g,
-          id: cid || g?.id,
-          closet_item_id: cid || g?.closet_item_id,
-          role: g?.role || 'item',
-        };
-      });
-
-      const normTarget = normSlot(targetRole);
-      let nextGarments;
-      if (isBaseLayerAddition && normTarget === 'top') {
-        nextGarments = working
-          .filter((g) => String(g.closet_item_id || g.id || '') !== repId)
-          .map((g) => {
-            if (normSlot(g.role) === 'top' && isMidLayerDoc(g)) {
-              return { ...g, role: 'outerwear' };
-            }
-            return g;
-          });
-        nextGarments.push({ ...newEntry, role: 'top' });
-      } else {
-        const replacesId = replacementItem?.replaces_item_id ? String(replacementItem.replaces_item_id) : '';
-        const affectedSet = new Set((issue?.affected_item_ids || []).map(String));
-        let replaceIdx = -1;
-        if (replacesId) {
-          replaceIdx = working.findIndex((g) => String(g.closet_item_id || g.id || '') === replacesId);
+      const { nextGarments, newEntry, isBaseLayerAddition } = replaceOutfitPiece(
+        rawGarments,
+        targetRole,
+        replacementItem,
+        {
+          issue,
+          closetItems,
+          detectAccessoryRoleFn: detectAccessoryRole,
+          resolveUrl: resolveMediaUrl,
+          bestImage: bestImageUrl,
         }
-        if (replaceIdx === -1 && affectedSet.size > 0) {
-          replaceIdx = working.findIndex((g) => affectedSet.has(String(g.closet_item_id || g.id || '')));
-        }
-        if (replaceIdx === -1) {
-          replaceIdx = working.findIndex((g) => {
-            const gNorm = normSlot(g.role);
-            if (gNorm === normTarget) return true;
-            if (ACCESSORY_ROLES.has(normTarget) && ACCESSORY_ROLES.has(gNorm)) {
-              const cid = String(g.closet_item_id || g.id || '');
-              const cDoc = (closetItems || []).find((c) => c && (String(c.id) === cid || String(c._id) === cid)) || g;
-              return detectAccessoryRole(cDoc) === normTarget;
-            }
-            return false;
-          });
-        }
-
-        if (replaceIdx !== -1 && replacementItem?.action_type !== 'add') {
-          nextGarments = working
-            .map((g, idx) => (idx === replaceIdx ? { ...newEntry, role: normTarget || g.role } : g))
-            .filter((g, idx, arr) => {
-              const gid = String(g.closet_item_id || g.id || '');
-              return !gid || arr.findIndex((x) => String(x.closet_item_id || x.id || '') === gid) === idx;
-            });
-        } else {
-          nextGarments = working.filter((g) => String(g.closet_item_id || g.id || '') !== repId);
-          nextGarments.push({ ...newEntry, role: normTarget || 'accessory' });
-        }
-      }
+      );
+      if (!newEntry) return;
 
       try {
         if (isDaily && (targetOutfit.proposal_raw?.id || targetOutfit.id) && typeof api.updateDailyProposal === 'function') {
           const propId = targetOutfit.proposal_raw?.id || targetOutfit.id;
-          const updatedProp = await api.updateDailyProposal(propId, {
-            items: nextGarments.map((g) => ({
-              id: g.closet_item_id,
-              closet_item_id: g.closet_item_id,
-              role: ['outerwear', 'dress', 'top', 'bottom', 'shoes'].includes(normSlot(g.role))
-                ? normSlot(g.role)
-                : 'accessory',
-            })),
-            title: targetOutfit.proposal_raw?.title || targetOutfit.name || undefined,
-          });
+          const updatedProp = await api.updateDailyProposal(
+            propId,
+            buildDailyProposalUpdatePayload(nextGarments, {
+              title: targetOutfit.proposal_raw?.title || targetOutfit.name,
+            })
+          );
           if (updatedProp) {
             setSelectedOutfitForDetail(proposalToOutfit(updatedProp, outfitDateStr));
             prewarmDaily().catch(() => {});
@@ -3169,62 +2944,12 @@ export default function Stylist() {
                     </div>
                   </TabsContent>
                   <TabsContent value="metrics" className="w-full">
-                    {/* Stat cards */}
-                    <div className="grid grid-cols-3 max-[480px]:grid-cols-1 gap-3 mb-[15px]">
-                      <div className="bg-white rounded-[12px] p-[15px] border border-[#ccc] transition-all duration-180 hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.08)]">
-                        <div className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#7c837e] mb-1">
-                          {t('outfits.styleLabel', { defaultValue: 'Style' })}
-                        </div>
-                        <div className="text-base font-bold text-[#1c1f1d]">
-                          {labelForDressCode(determineOutfitStyle(targetOutfit, closetItems).toLowerCase(), t)}
-                        </div>
-                      </div>
-                      <div className="bg-white rounded-[12px] p-[15px] border border-[#ccc] transition-all duration-180 hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.08)]">
-                        <div className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#7c837e] mb-1">
-                          {t('outfits.wornLabel', { defaultValue: 'Times Worn' })}
-                        </div>
-                        <div className="text-base font-bold text-[#1c1f1d]">
-                          {targetOutfit.use_count || 0}
-                        </div>
-                      </div>
-                      <div className="bg-white rounded-[12px] p-[15px] border border-[#ccc] transition-all duration-180 hover:border-[var(--primary-color)] hover:shadow-[0_4px_14px_rgba(31,107,92,0.08)]">
-                        <div className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#7c837e] mb-1">
-                          {t('outfits.valueLabel', { defaultValue: 'Total Value' })}
-                        </div>
-                        <div className="text-base font-bold text-[#1c1f1d]">
-                          {t('common.currencyFormat', { defaultValue: '${{val}}', val: calculateOutfitValue(targetOutfit, closetItems).toFixed(2) })}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Progress bars */}
-                    <div className="flex flex-col gap-[18px]">
-                      {[
-                        { label: t('outfits.metrics.color', { defaultValue: 'Color Matching' }), val: detailMetrics?.color || 0 },
-                        { label: t('outfits.metrics.pattern', { defaultValue: 'Pattern Matching' }), val: detailMetrics?.pattern || 0 },
-                        { label: t('outfits.metrics.fit', { defaultValue: 'Body Fitting' }), val: detailMetrics?.fit || 0 },
-                        { label: t('outfits.metrics.weather', { defaultValue: 'Match to Weather' }), val: detailMetrics?.weather || 0 },
-                        { label: t('outfits.metrics.event', { defaultValue: 'Match to Event' }), val: detailMetrics?.event || 0 },
-                        { label: t('outfits.metrics.location', { defaultValue: 'Match to Location' }), val: detailMetrics?.location || 0 }
-                      ].map((m, idx) => (
-                        <div key={idx} className="flex flex-col gap-1.5">
-                          <div className="flex justify-between items-baseline">
-                            <span className="text-[12px] font-medium text-text-brand">{m.label}</span>
-                            <span className="text-[12px] font-bold text-dark-brand tabular-nums">{m.val}%</span>
-                          </div>
-                          <div className="h-1.5 w-full bg-[var(--accent-beige)] rounded-full overflow-hidden">
-                            <div
-                              className={cn(
-                                "h-full rounded-full bg-[var(--primary-color)] transition-[width] duration-600 ease-in-out",
-                                m.val < 50 && "!bg-[#7fb0a3]",
-                                m.val >= 50 && m.val < 80 && "!bg-[#4e9382]"
-                              )}
-                              style={{ width: `${m.val}%` }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <OutfitMetricsPanel
+                      outfit={targetOutfit}
+                      closetItems={closetItems}
+                      detailMetrics={detailMetrics}
+                      t={t}
+                    />
                   </TabsContent>
                 </Tabs>
               </div>
@@ -3354,13 +3079,12 @@ export default function Stylist() {
                       }}
                       onOpenCalendar={() => setCalendarModalOpen(true)}
                       onOutfitChange={setPlannerOutfit}
-                      replaceSlotRef={plannerReplaceRef}
                     />
                     <OutfitPlannerPane
                       plannerOutfit={plannerOutfit}
                       closetItems={closetItems}
                       user={user}
-                      onReplaceItem={(role, item) => plannerReplaceRef.current?.(role, item)}
+                      onReplaceItem={requestShufflerSlotReplacement}
                     />
                     <section className='bg-white p-5 mt-5 shadow-sm border border-border rounded-[12px]'>
                       <div className="w-full">

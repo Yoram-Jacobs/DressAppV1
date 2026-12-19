@@ -18,6 +18,21 @@ import { prewarmOutfits } from '@/lib/useOutfitStore';
 import { bestImageUrl } from '@/lib/itemImage';
 import { checkListingFit } from '@/lib/fitCompatibility';
 import {
+  getListingSlotFlags,
+  getDefaultSandboxTab,
+  categorizeClosetForSandbox,
+  buildManualPiecesMap,
+  buildManualSelectedPieces,
+  extractSandboxColors,
+  resolveCompletedLookPieces,
+  buildCompletedLookPiecesMap,
+  extractCompletedLookColors,
+  buildCompleteOutfitRequest,
+  buildManualLookSavePayload,
+  buildCompletedLookSavePayload,
+  buildSandbox3DOutfit,
+} from '@dressapp/api-client';
+import {
   ImageOff,
   Sparkles,
   Check,
@@ -37,53 +52,6 @@ import OutfitAestheticNotice from '@/components/stylist/OutfitAestheticNotice';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
-const normCat = (cat) => {
-  const s = String(cat || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_');
-  if (
-    [
-      'top', 'tops', 'shirt', 'shirts', 't_shirt', 'tshirt', 'tshirts',
-      'polo', 'sweater', 'sweaters', 'blouse', 'blouses', 'hoodie',
-      'tank', 'tank_top', 'tanktop', 'crop_top', 'sweatshirt',
-      'cardigan', 'knitwear', 'topwear',
-    ].includes(s)
-  ) return 'top';
-  if (
-    [
-      'bottom', 'bottoms', 'pants', 'shorts', 'jeans', 'skirt', 'skirts',
-      'trousers', 'joggers', 'leggings', 'sweatpants', 'chinos', 'slacks',
-      'bottomwear',
-    ].includes(s)
-  ) return 'bottom';
-  if (
-    [
-      'footwear', 'shoes', 'shoe', 'sneakers', 'sneaker', 'boots', 'boot',
-      'sandals', 'sandal', 'heels', 'heel', 'loafers', 'loafer', 'slides',
-      'slippers', 'flats',
-    ].includes(s)
-  ) return 'shoes';
-  if (
-    [
-      'dress', 'dresses', 'jumpsuit', 'jumpsuits', 'suit', 'suits', 'overall',
-      'overalls', 'full_body', 'full_body_suit', 'romper', 'gown',
-    ].includes(s)
-  ) return 'dress';
-  if (
-    [
-      'outerwear', 'jacket', 'jackets', 'coat', 'coats', 'blazer', 'blazers',
-      'parka', 'overcoat', 'vest',
-    ].includes(s)
-  ) return 'outerwear';
-  if (
-    [
-      'hat', 'hats', 'cap', 'caps', 'beanie', 'headwear',
-    ].includes(s)
-  ) return 'headwear';
-  return 'accessory';
-};
-
 export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   const { t } = useTranslation();
   const { user, refresh: refreshUser } = useAuth();
@@ -94,22 +62,12 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   const fitCheck = useMemo(() => checkListingFit(listingItem, user, t), [listingItem, user, t]);
 
   // Categorize local wardrobe items (4 distinct slots so Outerwear listings can layer over Base Layer Tops)
-  const localTops = useMemo(
-    () => items.filter((it) => ['top', 'dress'].includes(normCat(it.category))),
-    [items],
-  );
-  const localOuterwear = useMemo(
-    () => items.filter((it) => normCat(it.category) === 'outerwear'),
-    [items],
-  );
-  const localBottoms = useMemo(
-    () => items.filter((it) => normCat(it.category) === 'bottom'),
-    [items],
-  );
-  const localShoes = useMemo(
-    () => items.filter((it) => normCat(it.category) === 'shoes'),
-    [items],
-  );
+  const {
+    tops: localTops,
+    outerwear: localOuterwear,
+    bottoms: localBottoms,
+    shoes: localShoes,
+  } = useMemo(() => categorizeClosetForSandbox(items), [items]);
 
   // Selected sandbox styling combination (manual picks — 0 AI credits)
   const [selectedTop, setSelectedTop] = useState(null);
@@ -145,94 +103,49 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   }, [isOpen, listingItem?.id]);
 
   // Auto-fill listing item in its exact slot (so Outerwear blazers still allow picking a Base Layer Top)
-  const listingNormCat = normCat(listingItem?.category);
-  const isListingBaseTop = listingNormCat === 'top' || listingNormCat === 'dress';
-  const isListingOuterwear = listingNormCat === 'outerwear';
-  const isListingBottom = listingNormCat === 'bottom';
-  const isListingShoe = listingNormCat === 'shoes';
-  const defaultSandboxTab = !isListingBaseTop
-    ? 'tops'
-    : !isListingBottom
-      ? 'bottoms'
-      : !isListingShoe
-        ? 'shoes'
-        : 'outerwear';
+  const {
+    isListingBaseTop,
+    isListingOuterwear,
+    isListingBottom,
+    isListingShoe,
+  } = getListingSlotFlags(listingItem);
+  const defaultSandboxTab = getDefaultSandboxTab(listingItem, { pluralKeys: true });
 
   // Live 2D Outfit Canvas map for manual picks (client-side only, 0 AI credits)
-  const manualPiecesMap = useMemo(() => {
-    const map = {};
-    if (selectedTop) {
-      const slot = normCat(selectedTop.category) === 'dress' ? 'dress' : 'top';
-      map[slot] = {
-        id: selectedTop.id,
-        url: bestImageUrl(selectedTop),
-        title: selectedTop.title || selectedTop.name,
-        category: selectedTop.category,
-        role: slot,
-      };
-    }
-    if (selectedOuterwear) {
-      map.outerwear = {
-        id: selectedOuterwear.id,
-        url: bestImageUrl(selectedOuterwear),
-        title: selectedOuterwear.title || selectedOuterwear.name,
-        category: selectedOuterwear.category,
-        role: 'outerwear',
-      };
-    }
-    if (selectedBottom) {
-      map.bottom = {
-        id: selectedBottom.id,
-        url: bestImageUrl(selectedBottom),
-        title: selectedBottom.title || selectedBottom.name,
-        category: selectedBottom.category,
-        role: 'bottom',
-      };
-    }
-    if (selectedShoe) {
-      map.shoes = {
-        id: selectedShoe.id,
-        url: bestImageUrl(selectedShoe),
-        title: selectedShoe.title || selectedShoe.name,
-        category: selectedShoe.category,
-        role: 'shoes',
-      };
-    }
-    if (listingItem) {
-      const slot = listingNormCat;
-      map[slot] = {
-        id: listingItem.id,
-        url: bestImageUrl(listingItem),
-        title: listingItem.title || listingItem.name,
-        category: listingItem.category,
-        is_listing: true,
-        role: slot,
-      };
-    }
-    return map;
-  }, [listingItem, listingNormCat, selectedTop, selectedOuterwear, selectedBottom, selectedShoe]);
+  const manualPiecesMap = useMemo(
+    () =>
+      buildManualPiecesMap({
+        listingItem,
+        selectedTop,
+        selectedOuterwear,
+        selectedBottom,
+        selectedShoe,
+        getImageUrl: bestImageUrl,
+        includeFullItem: false,
+      }),
+    [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe],
+  );
 
-  const manualSelectedPieces = useMemo(() => {
-    const arr = [];
-    if (listingItem) arr.push({ item: listingItem, isListing: true, label: listingItem.title || listingItem.name || 'Listing', onRemove: null });
-    if (selectedTop) arr.push({ item: selectedTop, isListing: false, label: selectedTop.title || selectedTop.name || 'Top', onRemove: () => setSelectedTop(null) });
-    if (selectedOuterwear) arr.push({ item: selectedOuterwear, isListing: false, label: selectedOuterwear.title || selectedOuterwear.name || 'Outerwear', onRemove: () => setSelectedOuterwear(null) });
-    if (selectedBottom) arr.push({ item: selectedBottom, isListing: false, label: selectedBottom.title || selectedBottom.name || 'Bottom', onRemove: () => setSelectedBottom(null) });
-    if (selectedShoe) arr.push({ item: selectedShoe, isListing: false, label: selectedShoe.title || selectedShoe.name || 'Shoes', onRemove: () => setSelectedShoe(null) });
-    return arr;
-  }, [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe]);
+  const manualSelectedPieces = useMemo(
+    () =>
+      buildManualSelectedPieces({
+        listingItem,
+        selectedTop,
+        selectedOuterwear,
+        selectedBottom,
+        selectedShoe,
+        onClearTop: () => setSelectedTop(null),
+        onClearOuterwear: () => setSelectedOuterwear(null),
+        onClearBottom: () => setSelectedBottom(null),
+        onClearShoe: () => setSelectedShoe(null),
+      }),
+    [listingItem, selectedTop, selectedOuterwear, selectedBottom, selectedShoe],
+  );
 
-  const manualColors = useMemo(() => {
-    const res = [];
-    manualSelectedPieces.forEach(({ item }) => {
-      const firstCol = Array.isArray(item?.colors) ? item.colors[0] : null;
-      const colName = item?.color || (typeof firstCol === 'string' ? firstCol : firstCol?.name);
-      if (colName && !res.some((r) => r.name.toLowerCase() === String(colName).toLowerCase())) {
-        res.push({ name: String(colName) });
-      }
-    });
-    return res;
-  }, [manualSelectedPieces]);
+  const manualColors = useMemo(
+    () => extractSandboxColors(manualSelectedPieces),
+    [manualSelectedPieces],
+  );
 
   const hasManualClosetPicks = Boolean(selectedTop || selectedOuterwear || selectedBottom || selectedShoe);
 
@@ -240,27 +153,18 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
     if (!hasManualClosetPicks) return;
     setIsSaving(true);
     try {
-      const garmentsToSave = manualSelectedPieces.map(({ item, isListing }) => ({
-        closet_item_id: isListing ? null : item.id,
-        role: normCat(item.category),
-        title: item.title || item.name || 'Garment',
-        image_url: bestImageUrl(item) || null,
-      }));
       const saveFn = api.saveOutfit || outfitsApi?.saveOutfit;
       if (!saveFn) throw new Error('Save outfit API unavailable');
-      await saveFn({
-        name: `Look: ${listingItem?.title || 'Market Style'}`,
-        description: t('sandbox.manualPreviewFree', {
-          defaultValue: '2D Outfit Canvas preview · 0 AI credits',
+      await saveFn(
+        buildManualLookSavePayload({
+          listingItem,
+          manualSelectedPieces,
+          description: t('sandbox.manualPreviewFree', {
+            defaultValue: '2D Outfit Canvas preview · 0 AI credits',
+          }),
+          getImageUrl: bestImageUrl,
         }),
-        source_workflow: 'outfit_canvas',
-        garments: garmentsToSave,
-        usage: {
-          date: new Date().toISOString().split('T')[0],
-          time: '12:00',
-          event_name: listingItem?.title || 'Style Sandbox Look',
-        },
-      });
+      );
       prewarmOutfits({ force: true }).catch(() => {});
       toast.success(
         t('sandbox.outfitSavedSuccess', {
@@ -324,17 +228,16 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   const handleCompleteTheLook = async () => {
     setLoading(true);
     try {
-      const selectedIds = [
-        selectedTop?.id,
-        selectedOuterwear?.id,
-        selectedBottom?.id,
-        selectedShoe?.id,
-      ].filter(Boolean);
-      const data = await api.completeOutfit({
-        listingId: listingItem?.id,
-        itemIds: selectedIds,
-        limit: 3,
-      });
+      const data = await api.completeOutfit(
+        buildCompleteOutfitRequest({
+          listingItem,
+          selectedTop,
+          selectedOuterwear,
+          selectedBottom,
+          selectedShoe,
+          limit: 3,
+        }),
+      );
 
       setResult(data);
       const recs = data?.outfit_recommendations || data?.recommendations || [];
@@ -379,142 +282,45 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
   const currentLook = outfits[activeLookIndex] || null;
 
   // Resolve pieces for the active recommendation
-  const resolvedItemsList = useMemo(() => {
-    if (!currentLook) return [];
-    const list = [];
-    const seenIds = new Set();
-
-    // 1. Marketplace listing item
-    if (listingItem) {
-      seenIds.add(listingItem.id);
-      list.push({
-        id: listingItem.id,
-        title: listingItem.title || listingItem.name || 'Marketplace Item',
-        role: normCat(listingItem.category),
-        category: listingItem.category,
-        image_url: bestImageUrl(listingItem),
-        is_listing: true,
-        price: listingItem.price,
-      });
-    }
-
-    // 2. Closet items recommended in look
-    (currentLook.items || []).forEach((it) => {
-      const cid = it.closet_item_id || it.id;
-      if (
-        it.is_listing ||
-        (listingItem && (cid === listingItem.id || it.title === listingItem.title))
-      ) {
-        return;
-      }
-      if (cid && seenIds.has(cid)) return;
-      if (cid) seenIds.add(cid);
-
-      const ci = items.find((x) => x.id === cid);
-      list.push({
-        id: cid,
-        title: it.title || it.name || it.description || ci?.title || ci?.name || 'Garment',
-        role: normCat(it.role || it.category || ci?.category),
-        category: ci?.category || it.role,
-        image_url: it.image_url || (ci ? bestImageUrl(ci) : null),
-        is_listing: false,
-      });
-    });
-
-    return list;
-  }, [currentLook, items, listingItem]);
+  const resolvedItemsList = useMemo(
+    () =>
+      resolveCompletedLookPieces(currentLook, items, listingItem, {
+        getImageUrl: bestImageUrl,
+      }),
+    [currentLook, items, listingItem],
+  );
 
   // Construct outfit pieces map for AvatarViewer2D
-  const currentLookPiecesMap = useMemo(() => {
-    if (!currentLook) return {};
-    const map = {};
-
-    // Map items from look
-    (currentLook.items || []).forEach((it) => {
-      const slot = normCat(it.role || it.category);
-      const ci = items.find((x) => x.id === it.closet_item_id);
-      const img = it.is_listing
-        ? bestImageUrl(listingItem) || it.image_url
-        : it.image_url || (ci ? bestImageUrl(ci) : null);
-
-      map[slot] = {
-        id: it.closet_item_id || it.id || (it.is_listing ? listingItem?.id : null),
-        url: img,
-        title: it.title || it.name || it.description,
-        is_listing: !!it.is_listing,
-        role: slot,
-      };
-    });
-
-    // Ensure the marketplace listingItem is definitely rendered in its slot
-    if (listingItem) {
-      const listingSlot = normCat(listingItem.category);
-      if (!map[listingSlot] || !map[listingSlot].is_listing) {
-        map[listingSlot] = {
-          id: listingItem.id,
-          url: bestImageUrl(listingItem),
-          title: listingItem.title || listingItem.name,
-          is_listing: true,
-          role: listingSlot,
-        };
-      }
-    }
-
-    return map;
-  }, [currentLook, items, listingItem]);
+  const currentLookPiecesMap = useMemo(
+    () =>
+      buildCompletedLookPiecesMap(currentLook, items, listingItem, {
+        getImageUrl: bestImageUrl,
+        includeFullItem: false,
+      }),
+    [currentLook, items, listingItem],
+  );
 
   // Extract colors for HarmonyBadge & Color Palette
-  const lookColors = useMemo(() => {
-    if (!currentLook) return [];
-    const res = [];
-    if (Array.isArray(currentLook.color_palette) && currentLook.color_palette.length > 0) {
-      currentLook.color_palette.forEach((c) => {
-        if (c && typeof c === 'string') {
-          res.push({ name: c });
-        }
-      });
-    }
-    resolvedItemsList.forEach((it) => {
-      const ci = items.find((x) => x.id === it.id);
-      const colName =
-        ci?.color ||
-        (Array.isArray(ci?.colors) && ci.colors[0]?.name) ||
-        (it.is_listing ? listingItem?.color : null);
-      if (colName && !res.some((r) => r.name.toLowerCase() === colName.toLowerCase())) {
-        res.push({ name: colName });
-      }
-    });
-    return res;
-  }, [currentLook, resolvedItemsList, items, listingItem]);
+  const lookColors = useMemo(
+    () => extractCompletedLookColors(currentLook, resolvedItemsList, items, listingItem),
+    [currentLook, resolvedItemsList, items, listingItem],
+  );
 
   // Handle saving the current outfit
   const handleSaveOutfit = async (look) => {
     if (!look) return;
     setIsSaving(true);
     try {
-      const garmentsToSave = resolvedItemsList.map((it) => ({
-        closet_item_id: it.is_listing ? null : it.id,
-        role: it.role || 'item',
-        title: it.title,
-        image_url: it.image_url || null,
-      }));
-
-      const payload = {
-        name: look.name || `Look: ${listingItem?.title || 'Market Style'}`,
-        description:
-          look.why ||
+      const payload = buildCompletedLookSavePayload({
+        look,
+        listingItem,
+        resolvedItemsList,
+        fallbackDescription:
           result?.rationale ||
           t('sandbox.matchingOutfitsDesc', {
             defaultValue: 'AI-curated look incorporating marketplace listing with wardrobe.',
           }),
-        source_workflow: 'complete_outfit',
-        garments: garmentsToSave,
-        usage: {
-          date: new Date().toISOString().split('T')[0],
-          time: '12:00',
-          event_name: look.name || 'Complete The Look',
-        },
-      };
+      });
 
       const saveFn = api.saveOutfit || outfitsApi?.saveOutfit;
       if (!saveFn) throw new Error('Save outfit API unavailable');
@@ -1036,32 +842,19 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
         onOpenChange={(o) => {
           if (!o) setTryOn3DSource(null);
         }}
-        outfit={
-          tryOn3DSource === 'sandbox'
-            ? {
-                name:
-                  listingItem?.title ||
-                  t('sandbox.title', { defaultValue: 'Style Sandbox' }),
-                garments: manualSelectedPieces.map(({ item, isListing }) => ({
-                  id: item.id,
-                  closet_item_id: isListing ? null : item.id,
-                  is_listing: isListing,
-                  role: normCat(item.category),
-                  title: item.title || item.name,
-                  category: item.category,
-                  image_url: bestImageUrl(item),
-                })),
-              }
-            : {
-                name:
-                  currentLook?.name ||
-                  t('sandbox.matchingOutfitsTitle', {
-                    defaultValue: 'Complete The Look',
-                  }),
-                description: currentLook?.why || result?.rationale,
-                garments: resolvedItemsList,
-              }
-        }
+        outfit={buildSandbox3DOutfit({
+          source: tryOn3DSource,
+          listingItem,
+          manualSelectedPieces,
+          currentLook,
+          resolvedItemsList,
+          resultRationale: result?.rationale,
+          fallbackSandboxTitle: t('sandbox.title', { defaultValue: 'Style Sandbox' }),
+          fallbackResultsTitle: t('sandbox.matchingOutfitsTitle', {
+            defaultValue: 'Complete The Look',
+          }),
+          getImageUrl: bestImageUrl,
+        })}
         outfitItems={
           tryOn3DSource === 'sandbox' ? manualPiecesMap : currentLookPiecesMap
         }

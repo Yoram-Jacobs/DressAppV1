@@ -775,74 +775,31 @@ async def check_scheduler_triggers() -> None:
                         item_names=item_names,
                     )
 
-                    # Persist curated proposal to daily_proposals collection for tomorrow (target_date_str)
+                    # Persist curated proposal canonically via DailyProposalService
                     prop_id = None
                     try:
                         if not items:
                             raise ValueError("Skipping persistence of empty daily proposal")
-                        import uuid
-                        from app.services.stylist_scheduler_brain import compute_outfit_harmony_score
+                        from app.services.daily_proposal_service import persist_daily_proposal
 
-                        prop_id = f"prop_{uuid.uuid4().hex[:12]}"
-                        up_many_op = db.daily_proposals.update_many(
-                            {"user_id": user_id, "date": target_date_str},
-                            {"$set": {"replaced": True, "dismissed": True}},
+                        precomputed_eval = prop.get("aesthetic_evaluation")
+                        saved_prop = await persist_daily_proposal(
+                            db,
+                            user=user,
+                            date_str=target_date_str,
+                            items=items,
+                            title=outfit_name,
+                            description=prop.get("why") or "Curated based on your style profile, tomorrow's weather conditions, and closet harmony.",
+                            weather=target_weather,
+                            occasion=style_option,
+                            location=getattr(ctx, "location", None),
+                            precomputed_eval=precomputed_eval,
+                            already_repaired=isinstance(precomputed_eval, dict) and "harmony_score" in precomputed_eval,
+                            ai_generated=True,
+                            replace_existing=True,
+                            unwear_existing=False,
                         )
-                        if inspect.isawaitable(up_many_op):
-                            await up_many_op
-                        sched_weather_desc = (
-                            (target_weather.get("description") or target_weather.get("condition"))
-                            if isinstance(target_weather, dict)
-                            else None
-                        )
-                        sched_temp = None
-                        if isinstance(target_weather, dict) and target_weather.get("temp_c") is not None:
-                            try:
-                                sched_temp = round(float(target_weather["temp_c"]))
-                            except (TypeError, ValueError):
-                                sched_temp = None
-                        prop_doc = {
-                            "id": prop_id,
-                            "user_id": user_id,
-                            "date": target_date_str,
-                            "language": (user_lang or "en").lower().split("-")[0],
-                            "title": outfit_name,
-                            "description": prop.get("why") or "Curated based on your style profile, tomorrow's weather conditions, and closet harmony.",
-                            "weather_summary": sched_weather_desc,
-                            "temperature": sched_temp,
-                            "items": [
-                                {
-                                    "id": it.get("closet_item_id") or it.get("id"),
-                                    "closet_item_id": it.get("closet_item_id") or it.get("id"),
-                                    "role": it.get("role") or it.get("category") or "item",
-                                    "name": it.get("title") or it.get("name") or it.get("description") or "Garment",
-                                    "category": it.get("category") or it.get("role"),
-                                    "image_url": it.get("clean_image_url") or it.get("image_url") or it.get("thumbnail_data_url"),
-                                }
-                                for it in items
-                            ],
-                            "harmony_score": compute_outfit_harmony_score(items, weather=target_weather, occasion=style_option),
-                            "worn": False,
-                            "liked": False,
-                            "dismissed": False,
-                            "created_at": datetime.now(timezone.utc).isoformat(),
-                            "updated_at": datetime.now(timezone.utc).isoformat(),
-                        }
-                        ins_op = db.daily_proposals.insert_one(prop_doc)
-                        if inspect.isawaitable(ins_op):
-                            await ins_op
-
-                        suggested_cids = [it.get("id") or it.get("closet_item_id") for it in prop_doc.get("items", []) if it.get("id") or it.get("closet_item_id")]
-                        if suggested_cids:
-                            try:
-                                cl_op = db.closet_items.update_many(
-                                    {"id": {"$in": suggested_cids}, "user_id": user_id},
-                                    {"$set": {"last_suggested_at": target_date_str, "updated_at": datetime.now(timezone.utc).isoformat()}}
-                                )
-                                if inspect.isawaitable(cl_op):
-                                    await cl_op
-                            except Exception as sug_err:
-                                logger.warning("Failed to update last_suggested_at in scheduler: %s", sug_err)
+                        prop_id = saved_prop.get("id")
                     except Exception as p_save_err:
                         logger.warning("Failed to save scheduled daily proposal to db: %s", p_save_err)
 

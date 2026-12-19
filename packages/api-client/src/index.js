@@ -100,4 +100,20 @@ export { calendar, misc, campaignApi, sync, syncManager };
 export { streamNdjson } from './streamNdjson.js';
 export { presentListingFit, checkListingFit, getCardFitBadge } from './fitPresenter.js';
 export { deriveSizeFromPreferences } from './sizePreferences.js';
+export {
+  normalizeSandboxCategory,
+  getListingSlotFlags,
+  getDefaultSandboxTab,
+  categorizeClosetForSandbox,
+  buildManualPiecesMap,
+  buildManualSelectedPieces,
+  extractSandboxColors,
+  resolveCompletedLookPieces,
+  buildCompletedLookPiecesMap,
+  extractCompletedLookColors,
+  buildCompleteOutfitRequest,
+  buildManualLookSavePayload,
+  buildCompletedLookSavePayload,
+  buildSandbox3DOutfit,
+} from './sandboxModel.js';
 

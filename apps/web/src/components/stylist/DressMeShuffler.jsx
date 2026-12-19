@@ -18,7 +18,8 @@ import {
   Sparkle
 } from 'lucide-react';
 import { useStoreState } from '@/lib/createSimpleStore';
-import { shufflerUIStore } from '@/lib/shufflerUIStore';
+import { shufflerUIStore, clearShufflerSlotReplacement } from '@/lib/shufflerUIStore';
+import { buildDailyProposalUpdatePayload, buildOutfitSavePayload } from '@/lib/outfitComposition';
 import { useClosetItems } from '@/lib/useClosetStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -89,7 +90,7 @@ export function isOuterShellGarment(it) {
     || /(מעיל גשם|מעיל רוח|מעיל|ז'קט|ג'קט|בלייזר|פארקה|שכבה חיצונית)/.test(blob);
 }
 
-export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, onOpenCalendar, onOutfitChange, replaceSlotRef }) {
+export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, onOpenCalendar, onOutfitChange }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const appLocation = useAppLocation();
@@ -136,6 +137,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
   const [includeAccessory, setIncludeAccessory] = useStoreState(shufflerUIStore, 'includeAccessory');
   const [accessorySubFilter, setAccessorySubFilter] = useStoreState(shufflerUIStore, 'accessorySubFilter');
   const [editingProposal, setEditingProposal] = useStoreState(shufflerUIStore, 'editingProposal');
+  const [pendingSlotReplacement] = useStoreState(shufflerUIStore, 'pendingSlotReplacement');
   const [showAllSwapLayers, setShowAllSwapLayers] = useState(false);
 
   const swapTargetSlots = useMemo(() => {
@@ -942,10 +944,12 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
   };
 
   useEffect(() => {
-    if (replaceSlotRef) {
-      replaceSlotRef.current = handleReplaceSlotItem;
+    if (pendingSlotReplacement?.item) {
+      handleReplaceSlotItem(pendingSlotReplacement.role, pendingSlotReplacement.item);
+      clearShufflerSlotReplacement();
     }
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSlotReplacement?.token]);
 
   const plannerSnapshot = useMemo(() => {
     const rawItemsList = currentOutfitPieces.map((g) => g.item);
@@ -1000,15 +1004,10 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     setSaving(true);
     try {
       if (editingProposal?.id && updateDailyProposalAction) {
-        const proposalItems = currentOutfitPieces.map(({ item, role }) => ({
-          closet_item_id: item.id,
-          id: item.id,
-          role: ['outerwear', 'dress', 'top', 'bottom', 'shoes'].includes(role) ? role : 'accessory',
-        }));
-        const updatedProp = await updateDailyProposalAction(editingProposal.id, {
-          items: proposalItems,
-          title: editingProposal.title || undefined,
-        });
+        const updatedProp = await updateDailyProposalAction(
+          editingProposal.id,
+          buildDailyProposalUpdatePayload(currentOutfitPieces, { title: editingProposal.title })
+        );
         toast.success(t('stylist.dailyProposalUpdated', { defaultValue: 'Daily suggestion updated!' }));
         const targetDate = updatedProp?.date || editingProposal.date;
         setEditingProposal(null);
@@ -1021,23 +1020,18 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       const rawItemsList = currentOutfitPieces.map(g => g.item);
       const descriptiveTitle = generateDescriptiveOutfitTitle(rawItemsList, t);
       const descriptiveDesc = generateDescriptiveOutfitDescription(rawItemsList, t);
-      const body = {
+      const body = buildOutfitSavePayload({
         name: descriptiveTitle,
         description: descriptiveDesc,
-        source_workflow: 'scheduled',
+        sourceWorkflow: 'scheduled',
         prompt: 'shuffled',
-        garments: currentOutfitPieces.map(({ item, role }) => ({
-          closet_item_id: item.id,
-          role: role,
-          title: item.name || item.title || ''
-        })),
-        usage: {
-          date: new Date().toISOString().split('T')[0],
-          time: '12:00',
-          location: null,
-          event_name: t('stylist.shuffledLook', { defaultValue: 'Shuffled Look' })
-        }
-      };
+        items: currentOutfitPieces,
+        date: new Date().toISOString().split('T')[0],
+        time: '12:00',
+        location: null,
+        eventName: t('stylist.shuffledLook', { defaultValue: 'Shuffled Look' }),
+        includeImageUrl: false,
+      });
 
       await api.saveOutfit(body);
       toast.success(t('stylist.outfitSaved', { defaultValue: 'Outfit saved to your diary!' }));

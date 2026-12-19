@@ -644,52 +644,27 @@ async def webpush_test(
     today_str = local_now.strftime("%Y-%m-%d")
     tomorrow_str = (local_now + timedelta(days=1)).strftime("%Y-%m-%d")
 
+    from app.services.daily_proposal_service import (
+        find_active_daily_proposal,
+        generate_and_save_daily_proposal,
+        has_proposal_language_mismatch,
+    )
+
     # Find the active daily proposal (tomorrow first, then today)
     prop = None
     if not force_gen:
-        prop = await db.daily_proposals.find_one(
-            {"user_id": user["id"], "date": tomorrow_str, "dismissed": {"$ne": True}},
-            {"_id": 0},
-            sort=[("worn", -1), ("created_at", -1)],
-        )
-        target_date_str = tomorrow_str
-        is_next_day = True
-        if not prop or not prop.get("items"):
-            prop = await db.daily_proposals.find_one(
-                {"user_id": user["id"], "date": today_str, "dismissed": {"$ne": True}},
-                {"_id": 0},
-                sort=[("worn", -1), ("created_at", -1)],
-            )
-            target_date_str = today_str
-            is_next_day = False
+        lookup = await find_active_daily_proposal(db, user, upgrade_bare_description=False)
+        prop = lookup["proposal"]
+        target_date_str = lookup["target_date"]
+        is_next_day = lookup["is_next_day"]
     else:
         target_date_str = tomorrow_str
         is_next_day = True
 
     # If still no proposal or language mismatch, regenerate
-    prop_lang = prop.get("language") if prop else None
-    has_lang_mismatch = bool(prop and prop_lang and prop_lang != user_lang)
-    if not has_lang_mismatch and prop:
-        title = prop.get("title") or ""
-        has_he = any('\u0590' <= ch <= '\u05ea' for ch in title)
-        has_ar = any('\u0600' <= ch <= '\u06ff' for ch in title)
-        has_ru = any('\u0400' <= ch <= '\u04ff' for ch in title)
-        has_zh = any('\u4e00' <= ch <= '\u9fff' for ch in title)
-        has_ja = any(('\u3040' <= ch <= '\u30ff') or ('\u4e00' <= ch <= '\u9fff') for ch in title)
-        if user_lang == "he" and not has_he:
-            has_lang_mismatch = True
-        elif user_lang == "ar" and not has_ar:
-            has_lang_mismatch = True
-        elif user_lang == "ru" and not has_ru:
-            has_lang_mismatch = True
-        elif user_lang in ("zh", "ja") and not (has_zh or has_ja):
-            has_lang_mismatch = True
-        elif user_lang not in ("he", "ar") and (has_he or has_ar):
-            has_lang_mismatch = True
-
+    has_lang_mismatch = has_proposal_language_mismatch(prop, user_lang)
     if force_gen or not prop or not prop.get("items") or has_lang_mismatch:
-        from app.api.v1.daily_proposals import _generate_and_save_daily_proposal
-        prop = await _generate_and_save_daily_proposal(user, tomorrow_str, force=True)
+        prop = await generate_and_save_daily_proposal(user, tomorrow_str, force=True, db=db)
         target_date_str = tomorrow_str
         is_next_day = True
     outfit_name = prop.get("outfit_name") or prop.get("title") or "Daily Look"

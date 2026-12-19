@@ -6,7 +6,7 @@ export const shufflerUIStore = createSimpleStore({
   selectedTag: '',
   showSuggestions: false,
   coords: null,
-  weatherSummary: '',
+  weather: '',
   weatherData: null,
   includeCalendar: false,
   calendarEvents: [],
@@ -33,6 +33,7 @@ export const shufflerUIStore = createSimpleStore({
   includeAccessory: false,
   accessorySubFilter: 'all',
   editingProposal: null,
+  pendingSlotReplacement: null,
   activeFloaterItemId: null,
   isSpinning: false,
   saving: false
@@ -43,16 +44,18 @@ export const shufflerUIStore = createSimpleStore({
     'tagInput',
     'selectedTag',
     'coords',
-    'weatherSummary',
+    'weather',
     'includeCalendar',
     'calendarEvents',
     'outerwearFocusIdx',
+    'outerwearShellFocusIdx',
     'topFocusIdx',
     'fullBodyFocusIdx',
     'bottomFocusIdx',
     'shoeFocusIdx',
     'accessoryFocusIdx',
     'outerwearSelectedIdx',
+    'outerwearShellSelectedIdx',
     'topSelectedIdx',
     'fullBodySelectedIdx',
     'bottomSelectedIdx',
@@ -60,6 +63,23 @@ export const shufflerUIStore = createSimpleStore({
     'accessorySelectedIdx',
     'isFullBodyMode',
     'includeOuterwear',
-    'includeAccessory'
+    'includeOuterwearShell',
+    'includeAccessory',
+    'accessorySubFilter'
   ]
 });
+
+export function requestShufflerSlotReplacement(role, item) {
+  if (!item) return;
+  shufflerUIStore.set({
+    pendingSlotReplacement: {
+      role,
+      item,
+      token: Date.now() + Math.random()
+    }
+  });
+}
+
+export function clearShufflerSlotReplacement() {
+  shufflerUIStore.set({ pendingSlotReplacement: null });
+}
