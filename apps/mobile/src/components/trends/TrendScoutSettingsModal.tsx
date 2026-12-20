@@ -270,8 +270,13 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                   {t('trends.styleFieldHint', { defaultValue: 'Enter any aesthetic to customize web crawler priorities.' })}
                 </Text>
 
-                {/* Preset Chips */}
-                <View style={styles.chipsRow}>
+                {/* Preset Chips (single-line horizontal scroll) */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipsScrollContent}
+                  style={styles.chipsScroll}
+                >
                   {SUGGESTED_STYLES.map((st) => {
                     const localizedLabel = t(`trends.styles.${st.id}`, { defaultValue: st.label });
                     const isSelected = customStyle.toLowerCase() === st.label.toLowerCase() || customStyle.toLowerCase() === localizedLabel.toLowerCase();
@@ -279,6 +284,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                       <TouchableOpacity
                         key={st.id}
                         onPress={() => setCustomStyle(localizedLabel)}
+                        hitSlop={{ top: 6, bottom: 6, left: 3, right: 3 }}
                         style={[
                           styles.chip,
                           {
@@ -298,7 +304,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                       </TouchableOpacity>
                     );
                   })}
-                </View>
+                </ScrollView>
               </View>
 
               {/* Social Media Section */}
@@ -571,21 +577,23 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     marginTop: 2,
   },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
+  chipsScroll: {
     marginTop: spacing.xs,
   },
+  chipsScrollContent: {
+    flexDirection: 'row',
+    gap: 5,
+    paddingVertical: 2,
+  },
   chip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.md,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.full,
     borderWidth: 1,
   },
   chipText: {
     fontFamily: fonts.bodyMedium,
-    fontSize: fontSizes.xs,
+    fontSize: 11,
   },
   platformsList: {
     gap: spacing.xs,

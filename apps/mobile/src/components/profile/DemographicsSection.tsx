@@ -12,7 +12,7 @@
  *   - Framed borders selection feedback throughout
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -23,6 +23,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
+import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import { CompactSelectField } from './CompactSettingsControls';
 
 const GENDER_OPTIONS = ['female', 'male'];
 const MARITAL_STATUS_OPTIONS = ['single', 'married', 'divorced', 'widowed'];
@@ -81,7 +83,8 @@ export function DemographicsSection({
   syncingGoogle,
 }: DemographicsProps) {
   const { t } = useTranslation();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const [pickerOpen, setPickerOpen] = useState<'gender' | 'marital' | null>(null);
 
   return (
     <View style={styles.container}>
@@ -197,89 +200,64 @@ export function DemographicsSection({
         </View>
       </View>
 
-      {/* Gender Identity Chips */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.gender', { defaultValue: 'Gender Identity' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {GENDER_OPTIONS.map((g) => {
-            const isSelected = (gender || '').toLowerCase() === g.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={g}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setGender(g)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {g === 'female' ? `👗 ${t('taxonomy.gender.female', { defaultValue: 'Female' })}` : `👔 ${t('taxonomy.gender.male', { defaultValue: 'Male' })}`}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+      {/* Gender Identity & Marital Status (compact 2-col dropdowns) */}
+      <View style={styles.row}>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.gender', { defaultValue: 'Gender Identity' })}
+            valueLabel={
+              gender
+                ? gender.toLowerCase() === 'female'
+                  ? t('taxonomy.gender.female', { defaultValue: 'Female' })
+                  : t('taxonomy.gender.male', { defaultValue: 'Male' })
+                : ''
+            }
+            placeholder={t('profile.gender', { defaultValue: 'Gender' })}
+            onPress={() => setPickerOpen('gender')}
+          />
+        </View>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.maritalStatus', { defaultValue: 'Marital Status' })}
+            valueLabel={
+              maritalStatus
+                ? t(`profile.status_${maritalStatus.toLowerCase()}`, {
+                    defaultValue: maritalStatus.charAt(0).toUpperCase() + maritalStatus.slice(1),
+                  })
+                : ''
+            }
+            placeholder={t('profile.maritalStatus', { defaultValue: 'Status' })}
+            onPress={() => setPickerOpen('marital')}
+          />
         </View>
       </View>
 
-      {/* Marital Status Chips (replaces pronouns) */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.maritalStatus', { defaultValue: 'Marital Status' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {MARITAL_STATUS_OPTIONS.map((s) => {
-            const isSelected = (maritalStatus || '').toLowerCase() === s.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={s}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setMaritalStatus(s)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {t(`profile.status_${s}`, { defaultValue: s.charAt(0).toUpperCase() + s.slice(1) })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      <TaxonomySelectModal
+        visible={pickerOpen === 'gender'}
+        title={t('profile.gender', { defaultValue: 'Gender Identity' })}
+        selectedValue={(gender || '').toLowerCase()}
+        options={GENDER_OPTIONS.map((g) => ({
+          value: g,
+          label:
+            g === 'female'
+              ? t('taxonomy.gender.female', { defaultValue: 'Female' })
+              : t('taxonomy.gender.male', { defaultValue: 'Male' }),
+        }))}
+        onSelect={setGender}
+        onClose={() => setPickerOpen(null)}
+      />
+
+      <TaxonomySelectModal
+        visible={pickerOpen === 'marital'}
+        title={t('profile.maritalStatus', { defaultValue: 'Marital Status' })}
+        selectedValue={(maritalStatus || '').toLowerCase()}
+        options={MARITAL_STATUS_OPTIONS.map((s) => ({
+          value: s,
+          label: t(`profile.status_${s}`, { defaultValue: s.charAt(0).toUpperCase() + s.slice(1) }),
+        }))}
+        onSelect={setMaritalStatus}
+        onClose={() => setPickerOpen(null)}
+      />
 
       {/* City & Country */}
       <View style={styles.row}>

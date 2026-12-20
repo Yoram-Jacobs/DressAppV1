@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
-import { Bell, Loader2, X, Plus, Check } from 'lucide-react';
+import { Bell, Loader2, X, Plus, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { labelForDressCode } from '@/lib/taxonomy';
 import { useClosetStore } from '@/lib/useClosetStore';
 import { Badge } from '@/components/ui/badge';
@@ -68,6 +68,7 @@ export function SchedulerSettings() {
     return [];
   });
   const [tagDraft, setTagDraft] = useState('');
+  const [showClosetTags, setShowClosetTags] = useState(false);
 
   const isDirtyRef = useRef(false);
   const editVersionRef = useRef(0);
@@ -670,14 +671,14 @@ export function SchedulerSettings() {
                 })}
               </p>
 
-              {/* Selected Tags Badges */}
+              {/* Selected Tags Badges (compact single-line horizontal scroll) */}
               {selectedTags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                <div className="flex flex-nowrap gap-1 pt-1 overflow-x-auto pb-0.5">
                   {selectedTags.map((tag) => (
                     <Badge
                       key={tag}
                       variant="secondary"
-                      className="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 bg-primary-brand/15 text-primary-brand border border-primary-brand/30"
+                      className="shrink-0 whitespace-nowrap px-2 py-0.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 bg-primary-brand/15 text-primary-brand border border-primary-brand/30"
                     >
                       <span>{tag}</span>
                       <button
@@ -693,29 +694,54 @@ export function SchedulerSettings() {
                 </div>
               )}
 
-              {/* Available Closet Tags Chips */}
-              {availableClosetTags.filter(t => !selectedTags.some(st => st.toLowerCase() === t.toLowerCase())).length > 0 && (
-                <div className="pt-1">
-                  <div className="text-[11px] text-text-brand font-medium mb-1.5">
-                    {t('profile.availableTags', { defaultValue: 'From your closet:' })}
+              {/* Available Closet Tags (collapsed by default; auto-filters while typing) */}
+              {(() => {
+                const unselected = availableClosetTags.filter(
+                  (tg) => !selectedTags.some((st) => st.toLowerCase() === tg.toLowerCase())
+                );
+                if (unselected.length === 0) return null;
+                const query = tagDraft.trim().toLowerCase();
+                const filtered = query
+                  ? unselected.filter((tg) => tg.toLowerCase().includes(query))
+                  : unselected;
+                const isOpen = showClosetTags || Boolean(query);
+
+                return (
+                  <div className="pt-0.5">
+                    {!query && (
+                      <button
+                        type="button"
+                        onClick={() => setShowClosetTags((prev) => !prev)}
+                        className="inline-flex items-center gap-1 text-[11px] text-text-brand hover:text-primary-brand font-medium transition-colors"
+                      >
+                        <span>
+                          {t('profile.availableTags', { defaultValue: 'From your closet:' })} ({unselected.length})
+                        </span>
+                        {isOpen ? (
+                          <ChevronUp className="h-3 w-3" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3" />
+                        )}
+                      </button>
+                    )}
+                    {isOpen && filtered.length > 0 && (
+                      <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto pt-1.5 pr-1">
+                        {filtered.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => addTag(tag)}
+                            className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-secondary/10 hover:bg-primary-brand/20 hover:text-primary-brand text-muted-foreground border border-border/80 transition-colors inline-flex items-center gap-1"
+                          >
+                            <Plus className="h-2.5 w-2.5 opacity-60" />
+                            {tag}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
-                    {availableClosetTags
-                      .filter(t => !selectedTags.some(st => st.toLowerCase() === t.toLowerCase()))
-                      .map((tag) => (
-                        <button
-                          key={tag}
-                          type="button"
-                          onClick={() => addTag(tag)}
-                          className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-secondary/10 hover:bg-primary-brand/20 hover:text-primary-brand text-muted-foreground border border-border/80 transition-colors inline-flex items-center gap-1"
-                        >
-                          <Plus className="h-2.5 w-2.5 opacity-60" />
-                          {tag}
-                        </button>
-                      ))}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           </div>
         )}

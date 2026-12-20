@@ -1,7 +1,9 @@
 /**
  * apps/mobile/src/components/TaxonomySelectModal.tsx
  *
- * Bottom-sheet / modal picker for taxonomy fields.
+ * Bottom-sheet / modal picker for taxonomy and settings fields.
+ * Supports both single-select (default, auto-closes on pick) and multi-select
+ * (`multiSelect={true}` with checkboxes and Done button).
  */
 
 import React from 'react';
@@ -12,13 +14,13 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  I18nManager,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
+import { isRtl as isRtlLang } from '@mobile/lib/i18n';
 
 export interface Option {
   label: string;
@@ -32,7 +34,10 @@ export interface TaxonomySelectModalProps {
   options: Option[];
   selectedValue?: string;
   selectedId?: string;
-  onSelect: (value: string) => void;
+  onSelect?: (value: string) => void;
+  multiSelect?: boolean;
+  selectedValues?: string[];
+  onToggleValue?: (value: string) => void;
   onClose: () => void;
 }
 
@@ -43,13 +48,21 @@ export function TaxonomySelectModal({
   selectedValue,
   selectedId,
   onSelect,
+  multiSelect = false,
+  selectedValues = [],
+  onToggleValue,
   onClose,
 }: TaxonomySelectModalProps) {
   const currentVal = selectedValue ?? selectedId;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const isRtl = I18nManager.isRTL;
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
   const s = makeStyles(colors);
+
+  const selectedSet = React.useMemo(
+    () => new Set((selectedValues || []).map((v) => String(v))),
+    [selectedValues]
+  );
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -58,7 +71,10 @@ export function TaxonomySelectModal({
         <SafeAreaView style={s.sheetContainer} edges={['bottom']}>
           <View style={s.sheet}>
             <View style={[s.header, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-              <Text style={s.title}>{title}</Text>
+              <Text style={s.title}>
+                {title}
+                {multiSelect && selectedSet.size > 0 ? ` (${selectedSet.size})` : ''}
+              </Text>
               <TouchableOpacity onPress={onClose} style={s.closeBtn}>
                 <Lucide.X size={20} color={colors.mutedFg} />
               </TouchableOpacity>
@@ -67,7 +83,9 @@ export function TaxonomySelectModal({
             <ScrollView contentContainerStyle={s.list} showsVerticalScrollIndicator={false}>
               {options.map((opt) => {
                 const optVal = opt.value ?? opt.id ?? '';
-                const isSelected = currentVal === optVal;
+                const isSelected = multiSelect
+                  ? selectedSet.has(optVal)
+                  : currentVal === optVal;
                 return (
                   <TouchableOpacity
                     key={optVal}
@@ -77,23 +95,47 @@ export function TaxonomySelectModal({
                       { flexDirection: isRtl ? 'row-reverse' : 'row' },
                     ]}
                     onPress={() => {
-                      onSelect(optVal);
-                      onClose();
+                      if (multiSelect) {
+                        onToggleValue?.(optVal);
+                      } else {
+                        onSelect?.(optVal);
+                        onClose();
+                      }
                     }}
                     activeOpacity={0.7}
                   >
-                    <Text style={[s.optionText, isSelected && s.selectedOptionText]}>
+                    <Text
+                      style={[
+                        s.optionText,
+                        isSelected && s.selectedOptionText,
+                        { textAlign: isRtl ? 'right' : 'left' },
+                      ]}
+                    >
                       {opt.label}
                     </Text>
-                    {isSelected && (
+                    {isSelected ? (
                       <View style={s.checkBadge}>
                         <Lucide.Check size={14} color="#FFF" />
                       </View>
-                    )}
+                    ) : multiSelect ? (
+                      <View style={s.emptyCheckBadge} />
+                    ) : null}
                   </TouchableOpacity>
                 );
               })}
             </ScrollView>
+
+            {multiSelect && (
+              <TouchableOpacity
+                style={[s.doneBtn, { backgroundColor: colors.primary }]}
+                onPress={onClose}
+                activeOpacity={0.85}
+              >
+                <Text style={s.doneBtnText}>
+                  {t('common.done', { defaultValue: 'Done' })}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         </SafeAreaView>
       </View>
@@ -115,7 +157,7 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) =>
       backgroundColor: c.card,
       borderTopLeftRadius: radii['2xl'],
       borderTopRightRadius: radii['2xl'],
-      maxHeight: '70%',
+      maxHeight: '72%',
     },
     sheet: {
       padding: spacing[5],
@@ -143,10 +185,10 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) =>
     optionRow: {
       justifyContent: 'space-between',
       alignItems: 'center',
-      paddingVertical: spacing[3],
-      paddingHorizontal: spacing[4],
+      paddingVertical: spacing[2.5],
+      paddingHorizontal: spacing[3.5],
       borderRadius: radii.xl,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderColor: 'transparent',
       backgroundColor: c.secondary + '60',
     },
@@ -171,7 +213,26 @@ const makeStyles = (c: ReturnType<typeof useTheme>['colors']) =>
       backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
-      marginLeft: 8,
+      marginHorizontal: 6,
+    },
+    emptyCheckBadge: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 1.5,
+      borderColor: c.border,
+      marginHorizontal: 6,
+    },
+    doneBtn: {
+      borderRadius: radii.full,
+      paddingVertical: spacing[3],
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: spacing[1],
+    },
+    doneBtnText: {
+      fontFamily: fonts.bodyBold,
+      fontSize: fontSizes.sm,
+      color: '#FFFFFF',
     },
   });
-

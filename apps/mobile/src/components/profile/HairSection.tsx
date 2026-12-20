@@ -9,17 +9,18 @@
  *   - Framed borders selection feedback
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
+import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import { CompactSelectField } from './CompactSettingsControls';
 
 const HAIR_LENGTHS = ['short', 'medium', 'long'];
 const HAIR_TYPES = ['straight', 'wavy', 'curly', 'coily'];
@@ -46,93 +47,70 @@ export function HairSection({
   setHairStyle,
 }: HairSectionProps) {
   const { t } = useTranslation();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const [pickerOpen, setPickerOpen] = useState<'length' | 'type' | null>(null);
 
   return (
     <View style={styles.container}>
-      {/* Hair Length */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.hairFields.length', { defaultValue: 'Hair Length' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {HAIR_LENGTHS.map((len) => {
-            const isSelected = (hairLength || '').toLowerCase() === len.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={len}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setHairLength(len)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {t(`profile.hairFields.length_${len}`, { defaultValue: len.charAt(0).toUpperCase() + len.slice(1) })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+      {/* Hair Length & Hair Type (compact 2-col dropdowns matching web) */}
+      <View style={styles.row}>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.hairFields.length', { defaultValue: 'Hair Length' })}
+            valueLabel={
+              hairLength
+                ? t(`profile.hairFields.length_${hairLength.toLowerCase()}`, {
+                    defaultValue: hairLength.charAt(0).toUpperCase() + hairLength.slice(1),
+                  })
+                : ''
+            }
+            placeholder={t('profile.hairFields.length', { defaultValue: 'Hair Length' })}
+            onPress={() => setPickerOpen('length')}
+          />
+        </View>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.hairFields.type', { defaultValue: 'Hair Type' })}
+            valueLabel={
+              hairType
+                ? t(`profile.hairFields.type_${hairType.toLowerCase()}`, {
+                    defaultValue: hairType.charAt(0).toUpperCase() + hairType.slice(1),
+                  })
+                : ''
+            }
+            placeholder={t('profile.hairFields.type', { defaultValue: 'Hair Type' })}
+            onPress={() => setPickerOpen('type')}
+          />
         </View>
       </View>
 
-      {/* Hair Type */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.hairFields.type', { defaultValue: 'Hair Type' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {HAIR_TYPES.map((type) => {
-            const isSelected = (hairType || '').toLowerCase() === type.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={type}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setHairType(type)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {t(`profile.hairFields.type_${type}`, { defaultValue: type.charAt(0).toUpperCase() + type.slice(1) })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      <TaxonomySelectModal
+        visible={pickerOpen === 'length'}
+        title={t('profile.hairFields.length', { defaultValue: 'Hair Length' })}
+        selectedValue={(hairLength || '').toLowerCase()}
+        options={HAIR_LENGTHS.map((len) => ({
+          value: len,
+          label: t(`profile.hairFields.length_${len}`, {
+            defaultValue: len.charAt(0).toUpperCase() + len.slice(1),
+          }),
+        }))}
+        onSelect={setHairLength}
+        onClose={() => setPickerOpen(null)}
+      />
+
+      <TaxonomySelectModal
+        visible={pickerOpen === 'type'}
+        title={t('profile.hairFields.type', { defaultValue: 'Hair Type' })}
+        selectedValue={(hairType || '').toLowerCase()}
+        options={HAIR_TYPES.map((type) => ({
+          value: type,
+          label: t(`profile.hairFields.type_${type}`, {
+            defaultValue: type.charAt(0).toUpperCase() + type.slice(1),
+          }),
+        }))}
+        onSelect={setHairType}
+        onClose={() => setPickerOpen(null)}
+      />
 
       {/* Hair Color & Hair Style Inputs */}
       <View style={styles.row}>

@@ -4,12 +4,14 @@
  * Fashion Aesthetics, Fit preferences, and Style Archetype profile section.
  */
 
-import React from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
+import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import { CompactSelectField, MultiSelectSummaryRow } from './CompactSettingsControls';
 
 interface StyleProfileProps {
   selectedAesthetics: string[];
@@ -56,7 +58,8 @@ export function StyleProfileSection({
   setPreferredDressCode,
 }: StyleProfileProps) {
   const { t } = useTranslation();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const [pickerOpen, setPickerOpen] = useState<'aesthetics' | 'fit' | 'dressCode' | null>(null);
 
   const handleAddAvoidColor = () => {
     const trimmed = avoidInput.trim();
@@ -72,135 +75,68 @@ export function StyleProfileSection({
 
   return (
     <View style={styles.container}>
-      {/* Aesthetics */}
+      {/* Aesthetics (1-row multi-select summary + sheet) */}
       <View style={styles.field}>
         <Text style={[styles.label, { color: colors.foreground }]}>
           {t('profile.styleAesthetics', { defaultValue: 'Your Favorite Fashion Aesthetics & Vibes' })}
         </Text>
-        <Text style={[styles.hint, { color: colors.mutedFg }]}>
-          {t('profile.aestheticsHint', { defaultValue: 'Select styles that resonate with you to guide the AI Stylist.' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {AESTHETIC_OPTIONS.map((style) => {
-            const isSelected = selectedAesthetics.includes(style);
-            return (
-              <TouchableOpacity
-                key={style}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => toggleAesthetic(style)}
-              >
-                {isSelected && <Lucide.Sparkles size={11} color={colors.accent} style={{ marginRight: 4 }} />}
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {style}
-                </Text>
-              </TouchableOpacity>
-            );
+        <MultiSelectSummaryRow
+          selectedItems={selectedAesthetics}
+          placeholder={t('profile.aestheticsHint', {
+            defaultValue: 'Select styles that resonate with you to guide the AI Stylist.',
           })}
+          onPress={() => setPickerOpen('aesthetics')}
+          maxPreview={2}
+        />
+      </View>
+
+      {/* Fit Preference & Default Dress Code (compact 2-col dropdowns) */}
+      <View style={styles.row}>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.fitPreference', { defaultValue: 'Fit Preference' })}
+            valueLabel={fitPreference}
+            placeholder={t('profile.fitPreference', { defaultValue: 'Select fit' })}
+            onPress={() => setPickerOpen('fit')}
+          />
+        </View>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.defaultDressCode', { defaultValue: 'Dress Code' })}
+            valueLabel={preferredDressCode}
+            placeholder={t('profile.defaultDressCode', { defaultValue: 'Select dress code' })}
+            onPress={() => setPickerOpen('dressCode')}
+          />
         </View>
       </View>
 
-      {/* Fit Preference */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.fitPreference', { defaultValue: 'Preferred Clothing Silhouette / Fit' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {FIT_OPTIONS.map((fit) => {
-            const isSelected = fitPreference === fit;
-            return (
-              <TouchableOpacity
-                key={fit}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setFitPreference(fit)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {fit}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      <TaxonomySelectModal
+        visible={pickerOpen === 'aesthetics'}
+        title={t('profile.styleAesthetics', { defaultValue: 'Fashion Aesthetics' })}
+        multiSelect
+        selectedValues={selectedAesthetics}
+        options={AESTHETIC_OPTIONS.map((style) => ({ value: style, label: style }))}
+        onToggleValue={toggleAesthetic}
+        onClose={() => setPickerOpen(null)}
+      />
 
-      {/* Preferred Dress Code */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.defaultDressCode', { defaultValue: 'Default Daily Dress Code' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {DRESS_CODES.map((dc) => {
-            const isSelected = preferredDressCode === dc;
-            return (
-              <TouchableOpacity
-                key={dc}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setPreferredDressCode(dc)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {dc}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      <TaxonomySelectModal
+        visible={pickerOpen === 'fit'}
+        title={t('profile.fitPreference', { defaultValue: 'Preferred Clothing Silhouette / Fit' })}
+        selectedValue={fitPreference}
+        options={FIT_OPTIONS.map((fit) => ({ value: fit, label: fit }))}
+        onSelect={setFitPreference}
+        onClose={() => setPickerOpen(null)}
+      />
+
+      <TaxonomySelectModal
+        visible={pickerOpen === 'dressCode'}
+        title={t('profile.defaultDressCode', { defaultValue: 'Default Daily Dress Code' })}
+        selectedValue={preferredDressCode}
+        options={DRESS_CODES.map((dc) => ({ value: dc, label: dc }))}
+        onSelect={setPreferredDressCode}
+        onClose={() => setPickerOpen(null)}
+      />
 
       {/* Colors to Avoid */}
       <View style={styles.field}>
@@ -228,19 +164,26 @@ export function StyleProfileSection({
         </View>
 
         {colorsToAvoid.length > 0 && (
-          <View style={styles.avoidChipsRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.avoidScrollContent}
+          >
             {colorsToAvoid.map((col) => (
               <View
                 key={col}
                 style={[styles.avoidChip, { backgroundColor: 'rgba(239, 68, 68, 0.12)', borderColor: 'rgba(239, 68, 68, 0.3)' }]}
               >
                 <Text style={[styles.avoidChipText, { color: '#EF4444' }]}>{col}</Text>
-                <TouchableOpacity onPress={() => handleRemoveAvoidColor(col)}>
-                  <Lucide.X size={13} color="#EF4444" />
+                <TouchableOpacity
+                  onPress={() => handleRemoveAvoidColor(col)}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                >
+                  <Lucide.X size={11} color="#EF4444" />
                 </TouchableOpacity>
               </View>
             ))}
-          </View>
+          </ScrollView>
         )}
       </View>
     </View>
@@ -249,7 +192,19 @@ export function StyleProfileSection({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.lg,
+    gap: spacing.md,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  halfField: {
+    flex: 1,
+  },
+  avoidScrollContent: {
+    flexDirection: 'row',
+    gap: 5,
+    paddingTop: 4,
   },
   field: {
     gap: 4,
@@ -312,13 +267,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: radii.full,
     borderWidth: 1,
   },
   avoidChipText: {
     fontFamily: fonts.bodySemiBold,
-    fontSize: fontSizes.xs,
+    fontSize: 11,
   },
 });

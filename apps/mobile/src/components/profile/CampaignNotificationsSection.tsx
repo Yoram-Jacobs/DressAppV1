@@ -13,13 +13,13 @@ import React from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   Switch,
   StyleSheet,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
+import { SegmentedControl } from './CompactSettingsControls';
 
 const FREQUENCIES = [
   { id: 'instant', label: 'Instant' },
@@ -60,92 +60,38 @@ export function CampaignNotificationsSection({
   toggleChannel,
 }: CampaignProps) {
   const { t } = useTranslation();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
 
   return (
     <View style={styles.container}>
-      {/* Frequency Chips */}
+      {/* Frequency (single-row segmented control) */}
       <View style={styles.field}>
         <Text style={[styles.label, { color: colors.foreground }]}>
           {t('campaigns.notifications.frequencyLabel', { defaultValue: 'Alert Frequency' })}
         </Text>
-        <View style={styles.chipsContainer}>
-          {FREQUENCIES.map((f) => {
-            const isSelected = (frequency || '').toLowerCase() === f.id.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={f.id}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setFrequency(f.id)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {t(`campaigns.notifications.freq_${f.id}`, { defaultValue: f.label })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <SegmentedControl
+          value={frequency}
+          onChange={setFrequency}
+          options={FREQUENCIES.map((f) => ({
+            value: f.id,
+            label: t(`campaigns.notifications.freq_${f.id}`, { defaultValue: f.label }),
+          }))}
+        />
       </View>
 
-      {/* Max Distance Radius */}
+      {/* Max Distance Radius (single-row segmented control) */}
       <View style={styles.field}>
         <Text style={[styles.label, { color: colors.foreground }]}>
           {t('campaigns.notifications.distanceLabel', { defaultValue: 'Maximum Discovery Radius' })}
         </Text>
-        <View style={styles.chipsContainer}>
-          {DISTANCES.map((d) => {
-            const isSelected = String(maxDistance) === d.id;
-            return (
-              <TouchableOpacity
-                key={d.id}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setMaxDistance(d.id)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {t(`campaigns.notifications.dist_${d.id}`, { defaultValue: d.label })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <SegmentedControl
+          value={String(maxDistance)}
+          onChange={setMaxDistance}
+          options={DISTANCES.map((d) => ({
+            value: d.id,
+            label: t(`campaigns.notifications.dist_${d.id}`, { defaultValue: d.label }),
+          }))}
+        />
       </View>
 
       {/* Notification Channel Switches */}

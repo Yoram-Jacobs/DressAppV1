@@ -14,6 +14,7 @@
 
 import React, { useState, useMemo } from 'react';
 import {
+  ScrollView,
   View,
   Text,
   TextInput,
@@ -26,6 +27,8 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { useClosetStore } from '@mobile/lib/stores';
+import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import { CompactSelectField, SegmentedControl } from './CompactSettingsControls';
 
 const FREQUENCIES = [
   { id: 'everyday', label: 'Everyday' },
@@ -96,6 +99,8 @@ export function SchedulerSettings({
 
   const { items: closetItems } = useClosetStore({ prewarm: true });
   const [tagDraft, setTagDraft] = useState('');
+  const [styleModalOpen, setStyleModalOpen] = useState(false);
+  const [showClosetTags, setShowClosetTags] = useState(false);
 
   const activeDescription = description !== undefined ? description : customStyle;
   const handleDescriptionChange = setDescription || setCustomStyle;
@@ -189,89 +194,47 @@ export function SchedulerSettings({
         </View>
       </View>
 
-      {/* Frequency Selector */}
+      {/* Frequency (single-row segmented control) */}
       <View style={styles.field}>
         <Text style={[styles.label, { color: colors.foreground }]}>
           {t('profile.frequency', { defaultValue: 'Frequency' })}
         </Text>
-        <View style={styles.chipsContainer}>
-          {FREQUENCIES.map((f) => {
-            const isSelected = (frequency || '').toLowerCase() === f.id.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={f.id}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setFrequency(f.id)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {t(`profile.scheduler.${f.id}`, { defaultValue: f.label })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <SegmentedControl
+          value={frequency}
+          onChange={setFrequency}
+          options={FREQUENCIES.map((f) => ({
+            value: f.id,
+            label: t(`profile.scheduler.${f.id}`, { defaultValue: f.label }),
+          }))}
+        />
       </View>
 
-      {/* Style Option Selector */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.defaultStyle', { defaultValue: 'Outfit Style Preference' })}
-        </Text>
-        <View style={styles.chipsContainer}>
-          {STYLES.map((st) => {
-            const isSelected = (styleOption || '').toLowerCase() === st.id.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={st.id}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setStyleOption(st.id)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {t(`profile.scheduler.${st.id}`, { defaultValue: st.label })}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      {/* Outfit Style Preference (compact dropdown modal) */}
+      <CompactSelectField
+        label={t('profile.defaultStyle', { defaultValue: 'Outfit Style Preference' })}
+        valueLabel={(() => {
+          const hit = STYLES.find(
+            (st) => st.id.toLowerCase() === (styleOption || '').toLowerCase()
+          );
+          return hit
+            ? t(`profile.scheduler.${hit.id}`, { defaultValue: hit.label })
+            : styleOption || '';
+        })()}
+        placeholder={t('profile.defaultStyle', { defaultValue: 'Select style' })}
+        onPress={() => setStyleModalOpen(true)}
+      />
+
+      <TaxonomySelectModal
+        visible={styleModalOpen}
+        title={t('profile.defaultStyle', { defaultValue: 'Outfit Style Preference' })}
+        selectedValue={styleOption}
+        options={STYLES.map((st) => ({
+          value: st.id,
+          label: t(`profile.scheduler.${st.id}`, { defaultValue: st.label }),
+        }))}
+        onSelect={setStyleOption}
+        onClose={() => setStyleModalOpen(false)}
+      />
 
       {/* Description Free-Text Field (Always Visible) */}
       <View style={styles.field}>
@@ -353,16 +316,23 @@ export function SchedulerSettings({
           })}
         </Text>
 
-        {/* Selected Tags */}
+        {/* Selected Tags (compact single-line horizontal scroll) */}
         {selectedTags.length > 0 && (
-          <View style={[styles.chipsContainer, { marginTop: spacing.xs }]}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tagsScrollContent}
+            style={{ marginTop: 4 }}
+          >
             {selectedTags.map((tag) => (
               <View
                 key={tag}
                 style={[
                   styles.chip,
                   {
-                    backgroundColor: 'rgba(31, 111, 107, 0.16)',
+                    backgroundColor: isDark
+                      ? 'rgba(35, 139, 130, 0.22)'
+                      : 'rgba(31, 111, 107, 0.12)',
                     borderColor: colors.accent,
                     borderWidth: 1,
                     flexDirection: 'row',
@@ -374,46 +344,75 @@ export function SchedulerSettings({
                 <Text style={[styles.chipText, { color: colors.foreground, fontFamily: fonts.bodyBold }]}>
                   {tag}
                 </Text>
-                <TouchableOpacity onPress={() => removeTag(tag)}>
-                  <Lucide.X size={12} color={colors.mutedFg} />
+                <TouchableOpacity
+                  onPress={() => removeTag(tag)}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                >
+                  <Lucide.X size={11} color={colors.mutedFg} />
                 </TouchableOpacity>
               </View>
             ))}
-          </View>
+          </ScrollView>
         )}
 
-        {/* Available Closet Tags */}
-        {availableClosetTags.filter((t) => !selectedTags.some((st) => st.toLowerCase() === t.toLowerCase())).length > 0 && (
-          <View style={{ marginTop: spacing.xs + 2 }}>
-            <Text style={{ fontSize: 11, color: colors.mutedFg, marginBottom: 4, fontFamily: fonts.bodyMedium }}>
-              {t('profile.availableTags', { defaultValue: 'From your closet:' })}
-            </Text>
-            <View style={styles.chipsContainer}>
-              {availableClosetTags
-                .filter((t) => !selectedTags.some((st) => st.toLowerCase() === t.toLowerCase()))
-                .map((tag) => (
-                  <TouchableOpacity
-                    key={tag}
-                    onPress={() => addTag(tag)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: colors.secondary,
-                        borderColor: colors.border,
-                        borderWidth: 1,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 2,
-                      },
-                    ]}
-                  >
-                    <Lucide.Plus size={10} color={colors.mutedFg} />
-                    <Text style={[styles.chipText, { color: colors.mutedFg }]}>{tag}</Text>
-                  </TouchableOpacity>
-                ))}
+        {/* Available Closet Tags (collapsed by default; auto-filters while typing) */}
+        {(() => {
+          const unselected = availableClosetTags.filter(
+            (tg) => !selectedTags.some((st) => st.toLowerCase() === tg.toLowerCase())
+          );
+          if (unselected.length === 0) return null;
+          const query = tagDraft.trim().toLowerCase();
+          const filtered = query
+            ? unselected.filter((tg) => tg.toLowerCase().includes(query))
+            : unselected;
+          const isOpen = showClosetTags || Boolean(query);
+
+          return (
+            <View style={{ marginTop: 6 }}>
+              {!query && (
+                <TouchableOpacity
+                  onPress={() => setShowClosetTags((prev) => !prev)}
+                  hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                >
+                  <Text style={{ fontSize: 11, color: colors.mutedFg, fontFamily: fonts.bodyMedium }}>
+                    {t('profile.availableTags', { defaultValue: 'From your closet:' })} ({unselected.length})
+                  </Text>
+                  {isOpen ? (
+                    <Lucide.ChevronUp size={13} color={colors.mutedFg} />
+                  ) : (
+                    <Lucide.ChevronDown size={13} color={colors.mutedFg} />
+                  )}
+                </TouchableOpacity>
+              )}
+              {isOpen && filtered.length > 0 && (
+                <View style={[styles.chipsContainer, { marginTop: 6 }]}>
+                  {filtered.map((tag) => (
+                    <TouchableOpacity
+                      key={tag}
+                      onPress={() => addTag(tag)}
+                      hitSlop={{ top: 5, bottom: 5, left: 3, right: 3 }}
+                      style={[
+                        styles.chip,
+                        {
+                          backgroundColor: colors.secondary,
+                          borderColor: colors.border,
+                          borderWidth: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 3,
+                        },
+                      ]}
+                    >
+                      <Lucide.Plus size={10} color={colors.mutedFg} />
+                      <Text style={[styles.chipText, { color: colors.mutedFg }]}>{tag}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
             </View>
-          </View>
-        )}
+          );
+        })()}
       </View>
 
       {/* Environment & Sync Toggles */}
@@ -528,18 +527,23 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.sm,
     fontFamily: fonts.body,
   },
+  tagsScrollContent: {
+    flexDirection: 'row',
+    gap: 5,
+    paddingVertical: 1,
+  },
   chipsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xs,
+    gap: 5,
   },
   chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: radii.full,
   },
   chipText: {
-    fontSize: fontSizes.xs,
+    fontSize: 11,
   },
   togglesList: {
     gap: spacing.xs,

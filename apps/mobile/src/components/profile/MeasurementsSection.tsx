@@ -22,6 +22,8 @@ import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
 import { api } from '@mobile/lib/api';
+import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import { CompactSelectField } from './CompactSettingsControls';
 
 export interface MeasurementsProps {
   height: string;
@@ -97,6 +99,7 @@ export function MeasurementsSection({
   const { colors, isDark } = useTheme();
   const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
   const [predicting, setPredicting] = useState(false);
+  const [sizePicker, setSizePicker] = useState<'top' | 'bottom' | null>(null);
   const [predictedSuccess, setPredictedSuccess] = useState(false);
   const lastCallRef = useRef('');
 
@@ -352,89 +355,43 @@ export function MeasurementsSection({
         </TouchableOpacity>
       </View>
 
-      {/* Standard Recommended Top Size */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.standardTopSize', { defaultValue: 'Standard Top / Shirt Size' })}
-        </Text>
-        <View style={styles.sizeChips}>
-          {TOP_SIZES.map((sz) => {
-            const isSelected = topSize === sz;
-            return (
-              <TouchableOpacity
-                key={sz}
-                style={[
-                  styles.sizeChip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setTopSize(sz)}
-              >
-                <Text
-                  style={[
-                    styles.sizeChipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {sz}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+      {/* Standard Top & Bottom Sizes (compact 2-col dropdowns) */}
+      <View style={styles.row}>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.standardTopSize', { defaultValue: 'Standard Top / Shirt Size' })}
+            valueLabel={topSize}
+            placeholder={t('profile.selectSize', { defaultValue: 'Select size' })}
+            onPress={() => setSizePicker('top')}
+          />
+        </View>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.standardBottomSize', { defaultValue: 'Standard Bottom / Waist Size' })}
+            valueLabel={bottomSize}
+            placeholder={t('profile.selectSize', { defaultValue: 'Select size' })}
+            onPress={() => setSizePicker('bottom')}
+          />
         </View>
       </View>
 
-      {/* Standard Recommended Bottom Size */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.standardBottomSize', { defaultValue: 'Standard Bottom / Waist Size' })}
-        </Text>
-        <View style={styles.sizeChips}>
-          {BOTTOM_SIZES.map((sz) => {
-            const isSelected = bottomSize === sz;
-            return (
-              <TouchableOpacity
-                key={sz}
-                style={[
-                  styles.sizeChip,
-                  {
-                    backgroundColor: isSelected
-                      ? isDark
-                        ? 'rgba(35, 139, 130, 0.22)'
-                        : 'rgba(31, 111, 107, 0.12)'
-                      : colors.secondary,
-                    borderColor: isSelected ? colors.accent : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => setBottomSize(sz)}
-              >
-                <Text
-                  style={[
-                    styles.sizeChipText,
-                    {
-                      color: isSelected ? colors.foreground : colors.mutedFg,
-                      fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                    },
-                  ]}
-                >
-                  {sz}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
+      <TaxonomySelectModal
+        visible={sizePicker === 'top'}
+        title={t('profile.standardTopSize', { defaultValue: 'Standard Top / Shirt Size' })}
+        selectedValue={topSize}
+        options={TOP_SIZES.map((sz) => ({ value: sz, label: sz }))}
+        onSelect={setTopSize}
+        onClose={() => setSizePicker(null)}
+      />
+
+      <TaxonomySelectModal
+        visible={sizePicker === 'bottom'}
+        title={t('profile.standardBottomSize', { defaultValue: 'Standard Bottom / Waist Size' })}
+        selectedValue={bottomSize}
+        options={BOTTOM_SIZES.map((sz) => ({ value: sz, label: sz }))}
+        onSelect={setBottomSize}
+        onClose={() => setSizePicker(null)}
+      />
 
       {/* Detailed Body Measurements */}
       <Text style={[styles.subSectionTitle, { color: colors.foreground }]}>

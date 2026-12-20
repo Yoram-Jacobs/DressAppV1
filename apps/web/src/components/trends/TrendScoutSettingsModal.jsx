@@ -251,8 +251,8 @@ export function TrendScoutSettingsModal({ open, onOpenChange, onRefreshTriggered
               <p className="text-[11px] text-text-brand font-semibold">
                 {t('trends.styleFieldHint', { defaultValue: 'Enter any style or aesthetic to override your closet baseline and guide web discovery.' })}
               </p>
-              {/* Preset Chips */}
-              <div className="flex flex-wrap gap-1.5 pt-1">
+              {/* Preset Chips (single-line horizontal scroll) */}
+              <div className="flex flex-nowrap gap-1.5 pt-1 overflow-x-auto pb-1 no-scrollbar">
                 {SUGGESTED_STYLES.map((style) => {
                   const localizedLabel = t(`trends.styles.${style.id}`, { defaultValue: style.label });
                   const isSelected = customStyle.toLowerCase() === style.label.toLowerCase() || customStyle.toLowerCase() === localizedLabel.toLowerCase();
@@ -261,10 +261,10 @@ export function TrendScoutSettingsModal({ open, onOpenChange, onRefreshTriggered
                       key={style.id}
                       type="button"
                       onClick={() => setCustomStyle(localizedLabel)}
-                      className={`text-xs px-2.5 py-1 rounded-lg font-semibold border transition-all ${
+                      className={`shrink-0 whitespace-nowrap text-[11px] px-2.5 py-1 rounded-full font-semibold border transition-all ${
                         isSelected
                           ? 'border-primary-brand bg-primary-brand text-white'
-                          : 'border-border bg-white text-text-brand'
+                          : 'border-border bg-white text-text-brand hover:border-primary-brand/50'
                       }`}
                     >
                       {localizedLabel}

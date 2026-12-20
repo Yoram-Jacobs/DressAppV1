@@ -13,12 +13,11 @@
  *   - Framed borders selection feedback throughout
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   Switch,
   StyleSheet,
 } from 'react-native';
@@ -26,6 +25,8 @@ import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
+import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
+import { MultiSelectSummaryRow } from './CompactSettingsControls';
 
 const SPECIALTIES_LIST = [
   'Personal Shopping',
@@ -87,7 +88,8 @@ export function ProfessionalSection({
   toggleSpecialty,
 }: ProfessionalProps) {
   const { t } = useTranslation();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const [specialtiesModalOpen, setSpecialtiesModalOpen] = useState(false);
 
   return (
     <View style={styles.container}>
@@ -244,47 +246,28 @@ export function ProfessionalSection({
             </View>
           </View>
 
-          {/* Styling Specialties */}
+          {/* Styling Specialties (1-row multi-select summary + modal) */}
           <View style={styles.field}>
             <Text style={[styles.label, { color: colors.foreground }]}>
               {t('profile.specialties', { defaultValue: 'Styling Specialties' })}
             </Text>
-            <View style={styles.chipsContainer}>
-              {SPECIALTIES_LIST.map((spec) => {
-                const isSelected = specialties.includes(spec);
-                return (
-                  <TouchableOpacity
-                    key={spec}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: isSelected
-                          ? isDark
-                            ? 'rgba(35, 139, 130, 0.22)'
-                            : 'rgba(31, 111, 107, 0.12)'
-                          : colors.secondary,
-                        borderColor: isSelected ? colors.accent : colors.border,
-                        borderWidth: isSelected ? 2 : 1,
-                      },
-                    ]}
-                    onPress={() => toggleSpecialty(spec)}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        {
-                          color: isSelected ? colors.foreground : colors.mutedFg,
-                          fontFamily: isSelected ? fonts.bodyBold : fonts.bodyMedium,
-                        },
-                      ]}
-                    >
-                      {spec}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <MultiSelectSummaryRow
+              selectedItems={specialties}
+              placeholder={t('profile.specialties', { defaultValue: 'Select styling specialties' })}
+              onPress={() => setSpecialtiesModalOpen(true)}
+              maxPreview={2}
+            />
           </View>
+
+          <TaxonomySelectModal
+            visible={specialtiesModalOpen}
+            title={t('profile.specialties', { defaultValue: 'Styling Specialties' })}
+            multiSelect
+            selectedValues={specialties}
+            options={SPECIALTIES_LIST.map((spec) => ({ value: spec, label: spec }))}
+            onToggleValue={toggleSpecialty}
+            onClose={() => setSpecialtiesModalOpen(false)}
+          />
         </View>
       )}
     </View>
