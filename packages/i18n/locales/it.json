@@ -134,7 +134,8 @@
     "unknownError": "Errore sconosciuto.",
     "active": "Attivo",
     "toggleItem": "Attiva/disattiva capo",
-    "voicePrompt": "Comando vocale"
+    "voicePrompt": "Comando vocale",
+    "skipToContent": "Vai al contenuto principale"
   },
   "auth": {
     "welcomeBack": "Bentornato",

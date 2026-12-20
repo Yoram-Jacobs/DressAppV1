@@ -134,7 +134,8 @@
     "unknownError": "Onbekende fout.",
     "active": "Actief",
     "toggleItem": "Item wisselen",
-    "voicePrompt": "Spraakopdracht"
+    "voicePrompt": "Spraakopdracht",
+    "skipToContent": "Ga naar hoofdinhoud"
   },
   "auth": {
     "welcomeBack": "Welkom terug",

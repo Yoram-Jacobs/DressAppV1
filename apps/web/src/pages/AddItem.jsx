@@ -3620,7 +3620,7 @@ export default function AddItem() {
                                 shadow-none outline-none
                                 placeholder:text-gray-400
                                 focus:border-primary-brand
-                                focus:outline-none
+                                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
                                 focus:ring-0
                                 focus-visible:outline-none
                                 focus-visible:ring-0"
@@ -3881,7 +3881,7 @@ export default function AddItem() {
                   ref={uploadDropzoneRef}
                   className="w-full border-2 border-dashed border-border rounded-[12px] p-10 max-[480px]:p-5 bg-white flex flex-col items-center text-center cursor-pointer hover:bg-card/85 transition-colors"
                   data-testid="add-item-dropzone"
-                  onClick={pickFilesWithMemory}
+                  onClick={pickFilesWithMemory} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
@@ -4112,7 +4112,7 @@ export default function AddItem() {
                             shadow-none outline-none
                             placeholder:text-gray-400
                             focus:border-primary-brand
-                            focus:outline-none
+                            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
                             focus:ring-0
                             focus-visible:outline-none
                             focus-visible:ring-0
@@ -4152,7 +4152,7 @@ export default function AddItem() {
                                   });
                                 },
                               })
-                            }
+                            } role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             className="border-2 border-dashed border-border hover:border-primary-brand hover:bg-accent-beige rounded-[12px] p-6 flex flex-col items-center justify-center cursor-pointer transition-smooth duration-300 group min-h-[160px]"
                           >
                             <input
@@ -4200,7 +4200,7 @@ export default function AddItem() {
                                         shadow-none outline-none
                                         placeholder:text-gray-400
                                         focus:border-primary-brand
-                                        focus:outline-none
+                                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
                                         focus:ring-0
                                         focus-visible:outline-none
                                         focus-visible:ring-0"
@@ -4640,7 +4640,7 @@ export default function AddItem() {
                             {closetItemsFiltered.map((it) => (
                               <div
                                 key={it.id}
-                                onClick={() => handleLinkItem(it)}
+                                onClick={() => handleLinkItem(it)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                 className="flex items-center gap-3 p-2 rounded-xl border border-border/60 hover:border-[hsl(var(--accent))] hover:bg-secondary/40 cursor-pointer transition-colors"
                               >
                                 <div className="w-10 h-10 rounded-lg bg-secondary/20 overflow-hidden shrink-0 border border-border/40 flex items-center justify-center">
@@ -4789,7 +4789,7 @@ export default function AddItem() {
                     />
                     <label
                       htmlFor="quick-confirm-mode"
-                      className="relative w-8 h-4 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[hsl(var(--accent))] cursor-pointer"
+                      className="relative w-8 h-4 bg-muted peer-focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-[hsl(var(--accent))] cursor-pointer"
                     />
                     <label
                       htmlFor="quick-confirm-mode"
@@ -5435,7 +5435,7 @@ function ItemCard({
                   <button
                     type="button"
                     onClick={() => toggleSection("basic")}
-                    className="w-full flex items-center justify-between p-3 bg-yellow-shadow mb-5 rounded-[8px] transition-colors text-start focus:outline-none"
+                    className="w-full flex items-center justify-between p-3 bg-yellow-shadow mb-5 rounded-[8px] transition-colors text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
                   >
                     <div className="flex-1 min-w-0 pe-2">
                       <span className="text-[12px] font-bold text-dark-brand">
@@ -5498,7 +5498,7 @@ function ItemCard({
                   <button
                     type="button"
                     onClick={() => toggleSection("styling")}
-                    className="w-full flex items-center justify-between p-3 bg-yellow-shadow mb-5 rounded-[8px] transition-colors text-start focus:outline-none"
+                    className="w-full flex items-center justify-between p-3 bg-yellow-shadow mb-5 rounded-[8px] transition-colors text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
                   >
                     <div className="flex-1 min-w-0 pe-2">
                       <span className="text-[12px] font-bold text-dark-brand">
@@ -5580,7 +5580,7 @@ function ItemCard({
                   <button
                     type="button"
                     onClick={() => toggleSection("care")}
-                    className="w-full flex items-center justify-between p-3 bg-yellow-shadow mb-5 rounded-[8px] transition-colors text-start focus:outline-none"
+                    className="w-full flex items-center justify-between p-3 bg-yellow-shadow mb-5 rounded-[8px] transition-colors text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
                   >
                     <div className="flex-1 min-w-0 pe-2">
                       <span className="text-[12px] font-bold text-dark-brand">

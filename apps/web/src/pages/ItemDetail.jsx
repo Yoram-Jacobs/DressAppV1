@@ -1859,7 +1859,7 @@ export default function ItemDetail() {
                         <div
                           onClick={() => {
                             setActiveViewIdState(gItem.id);
-                          }}
+                          }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                           className={`relative flex-shrink-0 group w-24 !h-[130px] rounded-[12px] overflow-hidden border cursor-pointer transition-all shadow-sm ${isActive
                             ? 'border-primary-brand'
                             : 'border-border'
@@ -1993,7 +1993,7 @@ export default function ItemDetail() {
                           {filteredCandidates.map((cItem) => (
                             <div
                               key={cItem.id}
-                              onClick={() => handleSelectClosetItem(cItem.id)}
+                              onClick={() => handleSelectClosetItem(cItem.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                               className="group flex flex-col rounded-[12px] border border-border overflow-hidden cursor-pointer hover:border-primary-brand transition-all  shadow-sm"
                             >
                               <div className="aspect-[3/4] bg-accent-beige relative overflow-hidden flex items-center justify-center">
@@ -2861,6 +2861,7 @@ export default function ItemDetail() {
                   <Button
                     type="button"
                     size="icon"
+                    aria-label={t('common.send', { defaultValue: 'Send' })}
                     className="h-7 w-7 rounded-lg shrink-0 bg-primary-brand text-white"
                     onClick={() => onSendReanalyzePrompt()}
                     disabled={!reanalyzePrompt.trim() || reanalyzeChatBusy || analyzing}
@@ -2992,7 +2993,7 @@ export default function ItemDetail() {
                         {pairedOutfits.map((o) => (
                           <div
                             key={o.id}
-                            onClick={() => nav('/stylist', { state: { selectedOutfitId: o.id, tab: 'outfits' } })}
+                            onClick={() => nav('/stylist', { state: { selectedOutfitId: o.id, tab: 'outfits' } })} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             className="group rounded-xl border border-border overflow-hidden bg-white hover:border-primary-brand hover:shadow-md cursor-pointer transition-all p-2.5 flex flex-col gap-2"
                           >
                             <div className="aspect-[4/3] rounded-lg bg-secondary/50 overflow-hidden flex items-center justify-center">

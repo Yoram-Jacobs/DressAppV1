@@ -429,7 +429,7 @@ export default function MigrationStepShowcase({ t, setIsMigrationModalOpen }) {
                                             </div>
                                             <span
                                                 className="text-xs font-bold text-primary-brand underline cursor-pointer whitespace-nowrap"
-                                                onClick={handleTriggerMigration}
+                                                onClick={handleTriggerMigration} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                             >
                                                 {t("home.migration.testRun", {
                                                     defaultValue: "Try Live Import",

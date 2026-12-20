@@ -134,7 +134,8 @@
     "unknownError": "不明なエラー。",
     "active": "有効",
     "toggleItem": "アイテムを切り替え",
-    "voicePrompt": "音声プロンプト"
+    "voicePrompt": "音声プロンプト",
+    "skipToContent": "メインコンテンツへスキップ"
   },
   "auth": {
     "welcomeBack": "おかえりなさい",

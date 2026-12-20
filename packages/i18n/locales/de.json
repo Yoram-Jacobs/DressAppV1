@@ -134,7 +134,8 @@
     "unknownError": "Unbekannter Fehler.",
     "active": "Aktiv",
     "toggleItem": "Artikel umschalten",
-    "voicePrompt": "Sprachbefehl"
+    "voicePrompt": "Sprachbefehl",
+    "skipToContent": "Zum Hauptinhalt springen"
   },
   "auth": {
     "welcomeBack": "Willkommen zurück",

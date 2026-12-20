@@ -1250,7 +1250,7 @@ export default function WardrobeStats() {
                           <h3 className="font-bold text-[20px] mb-2 text-dark-brand">
                             {actionType === 'sell' ? t('wardrobeStats.sustainability.selectToSell', { defaultValue: 'Select items to sell' }) : t('wardrobeStats.sustainability.selectToDonate', { defaultValue: 'Select items to donate' })}
                           </h3>
-                          <Button variant="ghost" size="icon" onClick={() => { setActionType(null); setSelectedItemIds([]); }} className="h-8 w-8 text-text-brand hover:bg-primary-shadow rounded-full">
+                          <Button variant="ghost" size="icon" aria-label={t('common.close', { defaultValue: 'Close' })} onClick={() => { setActionType(null); setSelectedItemIds([]); }} className="h-8 w-8 text-text-brand hover:bg-primary-shadow rounded-full">
                             <X className="h-4 w-4" />
                           </Button>
                         </div>
@@ -1261,8 +1261,11 @@ export default function WardrobeStats() {
                             return (
                               <div key={item.id} className="flex items-center gap-3 bg-white rounded-[12px] p-3 border border-border">
                                 <button
+                                  type="button"
+                                  aria-label={t('common.toggleItem', { defaultValue: 'Toggle item' })}
+                                  aria-pressed={isSelected}
                                   onClick={() => toggleSelection(item.id)}
-                                  className="text-brand focus:outline-none shrink-0"
+                                  className="text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1 shrink-0"
                                 >
                                   {isSelected ? (
                                     <CheckSquare className="h-5 w-5 fill-white text-primary-brand" />
@@ -1275,13 +1278,13 @@ export default function WardrobeStats() {
                                   src={bestImageUrl(item) || 'https://via.placeholder.com/150'}
                                   alt={item.title}
                                   className="h-10 w-10 bg-accent-beige rounded-full object-contain shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
-                                  onClick={() => navigate(`/closet/${item.id}`)}
+                                  onClick={() => navigate(`/closet/${item.id}`)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                 />
 
                                 <div className="min-w-0 flex-1">
                                   <div
                                     className="cursor-pointer hover:underline text-dark-brand"
-                                    onClick={() => navigate(`/closet/${item.id}`)}
+                                    onClick={() => navigate(`/closet/${item.id}`)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                   >
                                     <p className="text-[12px] font-semibold truncate">{item.title || t('common.untitled', { defaultValue: 'Untitled' })}</p>
                                   </div>

@@ -134,7 +134,8 @@
     "unknownError": "Erreur inconnue.",
     "active": "Actif",
     "toggleItem": "Basculer l’article",
-    "voicePrompt": "Commande vocale"
+    "voicePrompt": "Commande vocale",
+    "skipToContent": "Aller au contenu principal"
   },
   "auth": {
     "welcomeBack": "Bon retour",

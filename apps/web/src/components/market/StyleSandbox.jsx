@@ -201,7 +201,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
           return (
             <div
               key={it.id}
-              onClick={() => setSelected(isSelected ? null : it)}
+              onClick={() => setSelected(isSelected ? null : it)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
               className={`p-2 rounded-[12px] border cursor-pointer flex items-center gap-2 transition-all select-none ${
                 isSelected
                   ? 'border-primary-brand bg-primary-shadow'

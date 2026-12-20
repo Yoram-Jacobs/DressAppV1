@@ -718,6 +718,8 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
         </View>
 
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t('common.edit', { defaultValue: 'Edit' })}
           style={[styles.editSchedulerBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
           onPress={() => navigation.navigate('MeTab', { screen: 'Profile' })}
           activeOpacity={0.8}
@@ -975,6 +977,8 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
         {/* Calendar Navigation Header */}
         <View style={styles.calendarHeaderRow}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('calendar.todayBtn', { defaultValue: 'Today' })}
             style={[styles.todayBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
             onPress={() => setCurrentCalendarMonth(new Date())}
             activeOpacity={0.8}
@@ -986,6 +990,8 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
 
           <View style={[styles.monthNavGroup, { borderColor: colors.border }]}>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('calendar.prevMonthAria', { defaultValue: 'Previous month' })}
               style={styles.monthNavArrow}
               onPress={() =>
                 setCurrentCalendarMonth(
@@ -999,6 +1005,8 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
             <Text style={[styles.monthNavTitle, { color: colors.foreground }]}>{monthHeader}</Text>
 
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('calendar.nextMonthAria', { defaultValue: 'Next month' })}
               style={styles.monthNavArrow}
               onPress={() =>
                 setCurrentCalendarMonth(
@@ -1030,6 +1038,9 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
             return (
               <TouchableOpacity
                 key={idx}
+                accessibilityRole="button"
+                accessibilityLabel={dayOutfit?.name ? `${dayStr} — ${dayOutfit.name}` : dayStr}
+                accessibilityState={{ selected: isToday }}
                 style={[
                   styles.dayCell,
                   {

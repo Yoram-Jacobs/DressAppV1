@@ -51,6 +51,9 @@ export function SegmentedControl({
         return (
           <TouchableOpacity
             key={opt.value}
+            accessibilityRole="tab"
+            accessibilityLabel={opt.label}
+            accessibilityState={{ selected: isSelected }}
             style={[
               styles.segItem,
               isSelected && {
@@ -111,6 +114,8 @@ export function CompactSelectField({
         </Text>
       ) : null}
       <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel={hasValue ? `${label || placeholder || ''}: ${valueLabel}` : (label || placeholder || '')}
         style={[
           styles.selectTrigger,
           {

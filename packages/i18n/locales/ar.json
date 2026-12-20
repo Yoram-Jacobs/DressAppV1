@@ -134,7 +134,8 @@
     "unknownError": "خطأ غير معروف.",
     "active": "نشط",
     "toggleItem": "تبديل حالة القطعة",
-    "voicePrompt": "أمر صوتي"
+    "voicePrompt": "أمر صوتي",
+    "skipToContent": "انتقل إلى المحتوى الرئيسي"
   },
   "auth": {
     "welcomeBack": "مرحبًا بعودتك",

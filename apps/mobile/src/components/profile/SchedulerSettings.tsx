@@ -405,6 +405,8 @@ export function SchedulerSettings({
                   {filtered.map((tag) => (
                     <TouchableOpacity
                       key={tag}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('common.add', { defaultValue: 'Add' })} ${tag}`}
                       onPress={() => addTag(tag)}
                       hitSlop={{ top: 5, bottom: 5, left: 3, right: 3 }}
                       style={[

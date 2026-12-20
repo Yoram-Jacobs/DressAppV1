@@ -134,7 +134,8 @@
     "unknownError": "Неизвестная ошибка.",
     "active": "Активно",
     "toggleItem": "Переключить элемент",
-    "voicePrompt": "Голосовой запрос"
+    "voicePrompt": "Голосовой запрос",
+    "skipToContent": "Перейти к основному содержимому"
   },
   "auth": {
     "welcomeBack": "С возвращением",

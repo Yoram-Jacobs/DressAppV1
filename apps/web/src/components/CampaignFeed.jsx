@@ -127,7 +127,7 @@ export function CampaignFeed() {
           data-testid="campaign-feed-empty"
         >
           <div className="relative flex items-center justify-center mb-5">
-            <img src={market5} className="h-[250px] object-cover" />
+            <img src={market5} alt="" aria-hidden="true" className="h-[250px] object-cover" />
           </div>
           <div className="flex justify-center items-center">
             <div className="text-center">

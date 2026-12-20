@@ -134,7 +134,8 @@
     "unknownError": "Unknown error.",
     "active": "Active",
     "toggleItem": "Toggle item",
-    "voicePrompt": "Voice prompt"
+    "voicePrompt": "Voice prompt",
+    "skipToContent": "Skip to main content"
   },
   "auth": {
     "welcomeBack": "Welcome back",

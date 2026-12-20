@@ -370,8 +370,9 @@ export function TrendScoutSettingsModal({ open, onOpenChange, onRefreshTriggered
                   <span>{t('trends.connectModalTitle', { defaultValue: 'Connect' })} {connectingPlatform.name}</span>
                   <button
                     type="button"
+                    aria-label={t('common.remove', { defaultValue: 'Remove' })}
                     onClick={() => setConnectingPlatform(null)}
-                    className="text-primary-brand hover:text-dark-brand text-xs"
+                    className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center text-primary-brand hover:text-dark-brand text-xs"
                   >
                     ✕
                   </button>

@@ -94,6 +94,12 @@ export const TopNav = () => {
       data-testid="top-nav"
       className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-border shadow-xs"
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-primary-brand focus:text-white focus:font-semibold focus:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+      >
+        {t('common.skipToContent', { defaultValue: 'Skip to main content' })}
+      </a>
       {/* Desktop Header */}
       <div className="hidden md:flex px-[40px] py-3 h-18 items-center justify-between gap-6">
         <Link

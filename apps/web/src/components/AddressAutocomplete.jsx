@@ -217,7 +217,7 @@ export function AddressAutocomplete({
                   'group flex cursor-pointer items-start gap-2 rounded-[8px] py-2 px-2 text-[12px]',
                   'hover:bg-primary-brand focus-visible:bg-primary-brand',
                 )}
-                onClick={() => handlePick(item)}
+                onClick={() => handlePick(item)} role="option" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                 data-testid={`${testid}-suggestion`}
               >
                 <MapPin className="h-4 w-4 shrink-0 text-primary-brand group-hover:text-white" />

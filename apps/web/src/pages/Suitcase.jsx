@@ -298,7 +298,7 @@ function OutfitCanvas({
     return (
       <div
         className={`relative aspect-[4/3] bg-muted/45 flex flex-col items-center justify-center border-b border-border text-text-brand ${className}`}
-        onClick={onClick}
+        onClick={onClick} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
       >
         <ShoppingBag className="h-8 w-8 mb-2 opacity-40" />
         <span className="text-xs">
@@ -318,7 +318,7 @@ function OutfitCanvas({
   return (
     <div
       className={`relative aspect-[4/3] w-full bg-muted/20 border-b border-border overflow-hidden cursor-pointer hover:opacity-95 transition-opacity ${className}`}
-      onClick={handleClick}
+      onClick={handleClick} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
     >
       <div className="absolute inset-0 pointer-events-none">
         <AvatarViewer
@@ -2290,7 +2290,7 @@ function Suitcase() {
                                                         item.checked,
                                                       )
                                                     }
-                                                    className="focus:outline-none shrink-0"
+                                                    className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1 shrink-0"
                                                     aria-label={t('common.toggleItem', { defaultValue: 'Toggle item' })}
                                                   >
                                                     {item.checked ? (
@@ -2310,7 +2310,7 @@ function Suitcase() {
                                                         navigate(
                                                           `/closet/${closetMatch.id}`,
                                                         )
-                                                      }
+                                                      } role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                                     />
                                                   ) : (
                                                     <div className="h-9 w-9 rounded-full border border-border bg-muted flex items-center justify-center shrink-0">
@@ -2344,7 +2344,7 @@ function Suitcase() {
                                                         navigate(
                                                           `/closet/${closetMatch.id}`,
                                                         )
-                                                      }
+                                                      } role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                                     >
                                                       <p
                                                         className={`text-[12px] font-semibold text-text-brand truncate ${item.checked ? "line-through text-text-brand" : ""}`}
@@ -2389,6 +2389,7 @@ function Suitcase() {
                                                   <Button
                                                     variant="ghost"
                                                     size="icon"
+                                                    aria-label={t('common.delete', { defaultValue: 'Delete' })}
                                                     onClick={() =>
                                                       handleDeleteReviewedItem(
                                                         item.id,
@@ -2442,6 +2443,7 @@ function Suitcase() {
                                                   <Button
                                                     size="icon"
                                                     variant="ghost"
+                                                    aria-label={t('common.add', { defaultValue: 'Add' })}
                                                     className="h-7 w-7 rounded-full bg-primary-shadow text-primary-brand shrink-0"
                                                     onClick={() =>
                                                       handleAddFromCloset(
@@ -2938,13 +2940,16 @@ function Suitcase() {
                                           >
                                             <div className="flex items-center gap-3 min-w-0 flex-1">
                                               <button
+                                                type="button"
+                                                aria-label={t('common.toggleItem', { defaultValue: 'Toggle item' })}
+                                                aria-pressed={Boolean(item.checked)}
                                                 onClick={() =>
                                                   handleTogglePackItem(
                                                     item.id,
                                                     item.checked,
                                                   )
                                                 }
-                                                className="focus:outline-none shrink-0"
+                                                className="focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1 shrink-0"
                                               >
                                                 {item.checked ? (
                                                   <CheckSquare className="h-5 w-5 text-primary-brand" />
@@ -2964,7 +2969,7 @@ function Suitcase() {
                                                     navigate(
                                                       `/closet/${closetMatch.id}`,
                                                     )
-                                                  }
+                                                  } role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                                 />
                                               ) : (
                                                 <div className="h-9 w-9 rounded-full border border-border  bg-muted flex items-center justify-center shrink-0">
@@ -2980,7 +2985,7 @@ function Suitcase() {
                                                     navigate(
                                                       `/closet/${closetMatch.id}`,
                                                     )
-                                                  }
+                                                  } role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                                 >
                                                   <p
                                                     className={`text-[12px] font-semibold text-text-brand truncate ${item.checked ? "line-through text-text-brand" : ""}`}
@@ -3034,6 +3039,7 @@ function Suitcase() {
                                               <Button
                                                 variant="ghost"
                                                 size="icon"
+                                                aria-label={t('common.delete', { defaultValue: 'Delete' })}
                                                 onClick={() =>
                                                   handleDeleteActiveItem(
                                                     item.id,
@@ -3274,6 +3280,7 @@ function Suitcase() {
                       <Button
                         type="submit"
                         size="icon"
+                        aria-label={t('common.send', { defaultValue: 'Send' })}
                         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--primary-color)] p-0 text-white shadow-[var(--primary-shadow)] transition-all duration-300 hover:-translate-y-[2px] hover:bg-[var(--primary-hover)]"
                         disabled={chatLoading}
                       >
@@ -3771,7 +3778,7 @@ function Suitcase() {
                                 onClick={() => {
                                   setFullscreenOutfit(null);
                                   navigate(`/closet/${closetMatch.id}`);
-                                }}
+                                }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                               />
                             ) : (
                               <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
@@ -4015,7 +4022,7 @@ function AddFromClosetDialog({
                 return (
                 <div
                   key={item.id}
-                  onClick={() => !isDisabled && onSelect(item)}
+                  onClick={() => !isDisabled && onSelect(item)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                   className={`group relative cursor-pointer border border-border bg-card rounded-[12px] overflow-hidden shadow-sm transition-all ${isDisabled
                     ? "opacity-55 pointer-events-none"
                     : "hover:border-primary-brand"

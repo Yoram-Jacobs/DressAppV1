@@ -1036,8 +1036,9 @@ export default function MigrationHub() {
                     </div>
                     <button
                       type="button"
+                      aria-label={t('common.favorite', { defaultValue: 'Favorite' })}
                       onClick={() => toggleSavePlatform(platform.id)}
-                      className="text-amber-500 hover:text-slate-400"
+                      className="min-w-[24px] min-h-[24px] inline-flex items-center justify-center text-amber-500 hover:text-slate-400"
                     >
                       <Star className="w-3.5 h-3.5 fill-amber-500" />
                     </button>

@@ -1206,6 +1206,8 @@ export function OutfitPlannerView({
           ]}
           onPress={() => handleSaveOutfit('update')}
           disabled={saving}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: saving }}
           testID="planner-save-btn"
         >
           {saving ? (
@@ -1242,6 +1244,9 @@ export function OutfitPlannerView({
             ]}
             onPress={() => handleSaveOutfit('as_new')}
             disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={t('stylist.saveAsNewOutfit', { defaultValue: 'Save as New' })}
+            accessibilityState={{ disabled: saving }}
             testID="planner-save-as-new-btn"
           >
             <Lucide.CopyPlus size={15} color={colors.foreground} />
@@ -1257,6 +1262,9 @@ export function OutfitPlannerView({
         {/* Top Action Bar: ONLY Share & 3D Try-On */}
         <View style={[styles.paneTopBar, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('common.share', { defaultValue: 'Share' })}
+            accessibilityState={{ disabled: sharing }}
             style={[styles.paneShareBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
             onPress={handleShareLiveLook}
             disabled={sharing}

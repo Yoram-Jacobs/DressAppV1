@@ -43,7 +43,7 @@ export default function SkinTonePicker({ value = DEFAULT_SKIN_TONE, onChange, cl
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 p-1 rounded-full bg-white border border-border transition-colors shadow-sm focus:outline-none"
+        className="flex items-center gap-2 p-1 rounded-full bg-white border border-border transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
         aria-label={t('components.skinTonePicker.selectSkinTone', { defaultValue: 'Select Skin Tone' })}
       >
         <span
@@ -62,6 +62,8 @@ export default function SkinTonePicker({ value = DEFAULT_SKIN_TONE, onChange, cl
               <button
                 key={item.id}
                 type="button"
+                aria-label={item.id}
+                aria-pressed={isSelected}
                 onClick={() => {
                   onChange(item.color);
                   setIsOpen(false);

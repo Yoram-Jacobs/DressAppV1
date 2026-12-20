@@ -134,7 +134,8 @@
     "unknownError": "अज्ञात त्रुटि।",
     "active": "सक्रिय",
     "toggleItem": "आइटम टॉगल करें",
-    "voicePrompt": "वॉइस प्रॉम्प्ट"
+    "voicePrompt": "वॉइस प्रॉम्प्ट",
+    "skipToContent": "मुख्य सामग्री पर जाएं"
   },
   "auth": {
     "welcomeBack": "वापसी पर स्वागत है",

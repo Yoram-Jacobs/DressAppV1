@@ -137,7 +137,8 @@
     "unknownError": "שגיאה לא ידועה.",
     "active": "פעיל",
     "toggleItem": "החלפת מצב פריט",
-    "voicePrompt": "פקודה קולית"
+    "voicePrompt": "פקודה קולית",
+    "skipToContent": "דלג לתוכן הראשי"
   },
   "auth": {
     "welcomeBack": "ברוך שובך",

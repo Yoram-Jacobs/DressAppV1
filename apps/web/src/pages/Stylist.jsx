@@ -2451,6 +2451,7 @@ export default function Stylist() {
             <Button
               size="icon"
               variant="default"
+              aria-label={t('common.send', { defaultValue: 'Send' })}
               onClick={() => sendTurn({})}
               disabled={busy || (!text.trim() && !imageFile && extraImages.length === 0)}
               className="h-9 w-9 rounded-full bg-[var(--primary-color)] text-white hover:bg-[var(--primary-hover)]"
@@ -2957,7 +2958,7 @@ export default function Stylist() {
                                   returnToOutfitId: targetOutfit.id
                                 }
                               });
-                            }}
+                            }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             className={cn(
                               "bg-white rounded-[12px] p-3.5 flex items-center gap-3 cursor-pointer transition-all duration-180 group border",
                               isEditingOutfit
@@ -3173,7 +3174,7 @@ export default function Stylist() {
                                   {t('stylist.savedOutfits', { defaultValue: 'Saved Outfits' })}
                                 </h3>
                                 {outfits.length > 0 && (
-                                  <Badge variant="secondary" className="w-fit text-xs font-semibold px-2.5 py-0.5 rounded-full" dir="auto">
+                                  <Badge variant="secondary" role="status" aria-live="polite" className="w-fit text-xs font-semibold px-2.5 py-0.5 rounded-full" dir="auto">
                                     {canvasSearchQuery
                                       ? t('stylist.calendar.resultsCount', {
                                           count: filteredCanvasOutfits.length,
@@ -3641,7 +3642,7 @@ export default function Stylist() {
                                               } else if (effectiveProposal) {
                                                 setSelectedOutfitForDetail(proposalToOutfit(effectiveProposal, targetDateStr));
                                               }
-                                            }}
+                                            }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                             className="flex items-center gap-2 p-2 rounded-[12px] border border-border hover:border-primary-brand hover:bg-primary-shadow cursor-pointer transition-colors"
                                           >
                                             <div className="w-10 h-10 rounded-full bg-accent-beige overflow-hidden shrink-0 border border-border flex items-center justify-center">
@@ -3727,6 +3728,7 @@ export default function Stylist() {
                                 return (
                                   <div
                                     key={idx}
+                                    aria-label={dayStr}
                                     onClick={() => {
                                       if (dayOutfit) {
                                         setSelectedOutfitForDetail(dayOutfit);
@@ -3734,7 +3736,7 @@ export default function Stylist() {
                                       } else {
                                         setSchedulingDate(dayStr);
                                       }
-                                    }}
+                                    }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                     className={cn(
                                       "relative rounded-[12px] border p-1 flex flex-col justify-between transition-all duration-200 select-none cursor-pointer group bg-card min-h-[60px] sm:min-h-[90px] hover:border-border-accent-beige hover:shadow-sm",
                                       isCurrentMonth ? "border-accent-beige" : "border-border opacity-40 bg-muted/5",
@@ -3928,7 +3930,7 @@ export default function Stylist() {
                     <div
                       key={dayStr}
                       ref={isToday ? todayRef : null}
-                      onClick={() => setSchedulingDate(dayStr)}
+                      onClick={() => setSchedulingDate(dayStr)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                       className={cn(
                         "flex-1 min-w-[130px] sm:min-w-0 rounded-[12px] border p-3 flex flex-col items-center justify-between text-center transition-all duration-300 bg-white select-none cursor-pointer hover:border-primary-brand hover:shadow-sm",
                         isToday ? "border-primary-brand shadow-sm" : "border-border"
@@ -4043,7 +4045,7 @@ export default function Stylist() {
                             setIsEditingOutfit(false);
                           }
                           setSchedulingDate(null);
-                        }}
+                        }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                         className="flex flex-col items-center rounded-[12px] border border-border hover:border-primary-brand cursor-pointer text-center group transition-all relative overflow-hidden"
                       >
                         <div className="w-full aspect-[4/5] bg-accent-beige overflow-hidden relative shrink-0">
@@ -4090,7 +4092,7 @@ export default function Stylist() {
                               if (!isAlreadyScheduled) {
                                 handleAssignOutfitToDate(o.id, schedulingDate);
                               }
-                            }}
+                            }} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                             className={cn(
                               "flex flex-col items-center rounded-[12px] border border-border hover:border-primary-brand cursor-pointer text-center group transition-all relative overflow-hidden",
                               isAlreadyScheduled ? "border-primary-brand bg-primary-shadow cursor-default hover:border-primary-brand hover:bg-primary-shadow" : "border-border"

@@ -41,7 +41,7 @@ html, body, #root {
     --secondary-foreground: 240 10% 12%;
 
     --muted: 240 5% 94%;
-    --muted-foreground: 240 5% 45%;
+    --muted-foreground: 240 5% 40%;
 
     --accent: 174 44% 33%;
     --accent-foreground: 0 0% 100%;
@@ -49,14 +49,14 @@ html, body, #root {
     --brand: 153 49% 24%;
     --brand-foreground: 0 0% 100%;
 
-    --accent-green: 142 71% 45%;
+    --accent-green: 142 71% 29%;
     --accent-lilac: 270 60% 90%;
 
     --destructive: 0 72% 52%;
     --destructive-foreground: 0 0% 100%;
 
     --border: 240 6% 90%;
-    --input: 240 6% 90%;
+    --input: 240 5% 56%;
     --ring: 153 49% 24%;
 
     --radius: 1.25rem;
@@ -139,6 +139,10 @@ html, body, #root {
   }
   body {
     @apply bg-background text-foreground;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
   }
 }
 

@@ -773,6 +773,8 @@ export function VirtualTryOnView({
                   setIsEditingOutfit(true);
                 }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.edit', { defaultValue: 'Edit' })}
                 testID="detail-edit-outfit-btn"
               >
                 <Lucide.Pencil size={13} color="#FFFFFF" />
@@ -819,6 +821,8 @@ export function VirtualTryOnView({
         {/* ── Segmented Control: Pieces vs Metrics ─────────────────────────── */}
         <View style={[styles.segmentedWrap, { backgroundColor: colors.secondary }]}>
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityState={{ selected: subTab === 'pieces' }}
             style={[styles.segmentBtn, subTab === 'pieces' && [styles.segmentBtnActive, { backgroundColor: colors.card }]]}
             onPress={() => setSubTab('pieces')}
             activeOpacity={0.8}
@@ -829,6 +833,8 @@ export function VirtualTryOnView({
           </TouchableOpacity>
 
           <TouchableOpacity
+            accessibilityRole="tab"
+            accessibilityState={{ selected: subTab === 'metrics' }}
             style={[styles.segmentBtn, subTab === 'metrics' && [styles.segmentBtnActive, { backgroundColor: colors.card }]]}
             onPress={() => setSubTab('metrics')}
             activeOpacity={0.8}
@@ -866,6 +872,8 @@ export function VirtualTryOnView({
                     },
                   ]}
                   disabled={selectedSwapKeys.length === 0}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: selectedSwapKeys.length === 0 }}
                   onPress={handleConfirmSwapSelected}
                   testID="confirm-swap-pieces-btn"
                 >

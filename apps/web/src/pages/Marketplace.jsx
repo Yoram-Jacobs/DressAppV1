@@ -402,8 +402,9 @@ export default function Marketplace() {
                       {filters.search ? (
                         <button
                           type="button"
+                          aria-label={t('common.clear', { defaultValue: 'Clear' })}
                           onClick={() => setFilters((f) => ({ ...f, search: "" }))}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary p-0.5"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[24px] min-h-[24px] inline-flex items-center justify-center text-text-muted hover:text-text-primary p-0.5"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -732,7 +733,7 @@ export default function Marketplace() {
                   >
                     <div className="p-20">
                       <div className="relative flex items-center justify-center mb-5">
-                        <img src={market5} className="h-[250px] object-cover" />
+                        <img src={market5} alt="" aria-hidden="true" className="h-[250px] object-cover" />
                       </div>
                       <div className="flex justify-center items-center">
                         <div className="text-center">

@@ -423,7 +423,7 @@ export function OutfitCanvasMessage({ canvas, sessionId = null }) {
       {open && (
         <div
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setOpen(false)}
+          onClick={() => setOpen(false)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
           data-testid="outfit-canvas-modal"
         >
           <div

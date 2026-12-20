@@ -1179,9 +1179,13 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             </div>
           ) : isOptional ? (
             <div className="flex items-center gap-2 ms-auto">
-              <span className="text-xs font-medium text-text-brand select-none cursor-pointer" onClick={() => onToggleInclude?.(!isIncluded)}>
+              <button
+                type="button"
+                className="text-xs font-medium text-text-brand select-none cursor-pointer bg-transparent border-0 p-0"
+                onClick={() => onToggleInclude?.(!isIncluded)}
+              >
                 {isIncluded ? t('common.enabled', { defaultValue: 'Included' }) : t('common.optional', { defaultValue: 'Optional' })}
-              </span>
+              </button>
               <Switch
                 checked={isIncluded}
                 onCheckedChange={onToggleInclude}
@@ -1233,10 +1237,10 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                               handleItemClick(itemIdx, item);
                             }
                           }}
-                          className={`absolute top-[5px] end-[5px] w-5 h-5 rounded-full border-2 flex items-center justify-center z-[5] transition-all cursor-pointer ${
+                          className={`absolute top-[5px] end-[5px] w-6 h-6 rounded-full border-2 flex items-center justify-center z-[5] transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-[#2f6e51] border-[#2f6e51] shadow-[0_2px_4px_rgba(0,0,0,0.15)]'
-                              : 'bg-white/95 border-[#b5b1a7] hover:border-[#2f6e51] shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
+                              : 'bg-white/95 border-[#6b655c] hover:border-[#2f6e51] shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
                           }`}
                         >
                           {isSelected && (
@@ -1253,7 +1257,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                             draggable={false}
                           />
                         ) : (
-                          <div className="text-center text-[#b5b1a7] p-1">
+                          <div className="text-center text-[#6b655c] p-1">
                             <ImageOff className="!h-3.5 !w-3.5 mx-auto" />
                             <span className="text-[8px] block whitespace-nowrap overflow-hidden text-ellipsis px-0.5 max-w-[60px] mx-auto">
                               {item.name || item.title || t('common.garment', { defaultValue: 'Garment' })}
@@ -1267,7 +1271,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
               ) : (
                 <CarouselItem className="ps-2.5 basis-full flex items-center justify-center cursor-pointer">
                   <div className="relative h-[92px] w-[92px] bg-accent-beige rounded-[12px] overflow-hidden flex items-center justify-center border-[1.5px] border-dashed border-[#d8d4cb] select-none">
-                    <div className="text-center p-2 text-[#b5b1a7]">
+                    <div className="text-center p-2 text-[#6b655c]">
                       <ImageOff className="!h-3.5 !w-3.5 mx-auto" />
                       <span className="text-[9px] block font-semibold">{t('common.noResults')}</span>
                     </div>
@@ -1416,11 +1420,13 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                 />
                 {tagInput && (
                   <button
+                    type="button"
+                    aria-label={t('common.clear', { defaultValue: 'Clear' })}
                     onClick={() => {
                       setTagInput('');
                       setSelectedTag('');
                     }}
-                    className="absolute end-3 text-primary-brand bg-transparent border-none cursor-pointer flex hover:text-[#1a1a1a]"
+                    className="absolute end-3 min-w-[24px] min-h-[24px] items-center justify-center text-primary-brand bg-transparent border-none cursor-pointer flex hover:text-[#1a1a1a]"
                   >
                     <X className="!h-3.5 !w-3.5" />
                   </button>

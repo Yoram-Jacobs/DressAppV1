@@ -712,7 +712,7 @@ export default function ShoppingHub() {
               placeholder={t('shoppingHub.addressBarPlaceholder', {
                 defaultValue: 'Enter or paste product URL...',
               })}
-              className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg ps-8 pe-3 py-1.5 focus:outline-none focus:border-primary-brand"
+              className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg ps-8 pe-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1 focus:border-primary-brand"
             />
           </div>
           <Button
@@ -1221,8 +1221,9 @@ export default function ShoppingHub() {
               {query && (
                 <button
                   type="button"
+                  aria-label={t('common.clear', { defaultValue: 'Clear' })}
                   onClick={() => setQuery('')}
-                  className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-dark-brand p-1"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 min-w-[24px] min-h-[24px] inline-flex items-center justify-center text-muted-foreground hover:text-dark-brand p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>

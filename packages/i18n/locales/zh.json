@@ -134,7 +134,8 @@
     "unknownError": "未知错误。",
     "active": "已启用",
     "toggleItem": "切换单品",
-    "voicePrompt": "语音提示"
+    "voicePrompt": "语音提示",
+    "skipToContent": "跳转到主要内容"
   },
   "auth": {
     "welcomeBack": "欢迎回来",

@@ -134,7 +134,8 @@
     "unknownError": "Erro desconhecido.",
     "active": "Ativo",
     "toggleItem": "Alternar item",
-    "voicePrompt": "Comando de voz"
+    "voicePrompt": "Comando de voz",
+    "skipToContent": "Ir para o conteúdo principal"
   },
   "auth": {
     "welcomeBack": "Bem-vindo de volta",

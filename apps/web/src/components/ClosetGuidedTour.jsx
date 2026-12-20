@@ -812,7 +812,7 @@ export default function ClosetGuidedTour({
           {!spotlightRect && (
             <div
               className="fixed inset-0 bg-slate-950/70 backdrop-blur-[1px] transition-opacity"
-              onClick={handleCloseTour}
+              onClick={handleCloseTour} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
             />
           )}
 

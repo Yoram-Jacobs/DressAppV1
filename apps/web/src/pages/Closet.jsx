@@ -1195,7 +1195,7 @@ export default function Closet() {
                       shadow-none outline-none
                       placeholder:text-gray-400
                       focus:border-primary-brand
-                      focus:outline-none
+                      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
                       focus:ring-0
                       focus-visible:outline-none
                       focus-visible:ring-0
@@ -1815,7 +1815,7 @@ export default function Closet() {
               border bg-white p-0 text-left
               shadow-none
               transition-all duration-200
-              focus:outline-none
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
 
               ${isSelected
                           ? `

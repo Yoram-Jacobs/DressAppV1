@@ -1,5 +1,6 @@
 import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useEffect, useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TopNav } from '@/components/TopNav';
 import { BottomTabs } from '@/components/BottomTabs';
 import { LanguageSync } from '@/components/LanguageSync';
@@ -35,6 +36,28 @@ function urlBase64ToUint8Array(base64String) {
 
 export const AppLayout = () => {
   const location = useLocation();
+  const { t } = useTranslation();
+  const [routeAnnouncement, setRouteAnnouncement] = useState('');
+
+  useEffect(() => {
+    const p = location.pathname;
+    let pageLabel = t('brand', { defaultValue: 'DressApp' });
+    if (p.startsWith('/closet')) pageLabel = t('nav.closet', { defaultValue: 'Closet' });
+    else if (p.startsWith('/stylist')) pageLabel = t('nav.stylist', { defaultValue: 'Stylist' });
+    else if (p.startsWith('/market') || p.startsWith('/listings')) pageLabel = t('nav.market', { defaultValue: 'Market' });
+    else if (p.startsWith('/experts')) pageLabel = t('nav.experts', { defaultValue: 'Experts' });
+    else if (p.startsWith('/pricing')) pageLabel = t('nav.pricing', { defaultValue: 'Pricing' });
+    else if (p.startsWith('/profile')) pageLabel = t('nav.profile', { defaultValue: 'Profile' });
+    else if (p.startsWith('/suitcase')) pageLabel = t('nav.suitcase', { defaultValue: 'Suitcase' });
+    else if (p.startsWith('/stats')) pageLabel = t('nav.stats', { defaultValue: 'Wardrobe Insights' });
+    else if (p.startsWith('/trends')) pageLabel = t('nav.trends', { defaultValue: 'Trend Scout' });
+    else if (p.startsWith('/admin')) pageLabel = t('nav.admin', { defaultValue: 'Admin' });
+    else if (p.startsWith('/home') || p === '/') pageLabel = t('nav.home', { defaultValue: 'Home' });
+    const brandName = t('brand', { defaultValue: 'DressApp' });
+    const nextTitle = pageLabel === brandName ? brandName : `${pageLabel} — ${brandName}`;
+    document.title = nextTitle;
+    setRouteAnnouncement(pageLabel);
+  }, [location.pathname, t]);
   const { user, loading, refresh } = useAuth();
   const { canAccessMigration } = useTierLimits();
   const lastPushSyncKeyRef = useRef(null);
@@ -218,6 +241,9 @@ export const AppLayout = () => {
 
   return (
     <div className="page-shell">
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {routeAnnouncement}
+      </div>
       <LanguageSync />
       <TopNav />
       <LocationBanner />
