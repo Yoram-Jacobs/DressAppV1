@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TextInput, Switch, TouchableOpacity } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, TextInput, Switch, TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
 import { useTheme } from '@mobile/theme';
@@ -137,19 +137,26 @@ export function ShoppingAssistant({
             </View>
 
             {preferredStores.length > 0 && (
-              <View style={styles.storeChipsRow}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.storeChipsRow}
+              >
                 {preferredStores.map((store) => (
                   <View
                     key={store}
                     style={[styles.storeChip, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                   >
                     <Text style={[styles.storeChipText, { color: colors.foreground }]}>{store}</Text>
-                    <TouchableOpacity onPress={() => handleRemoveStore(store)}>
-                      <Lucide.X size={13} color={colors.mutedFg} />
+                    <TouchableOpacity
+                      onPress={() => handleRemoveStore(store)}
+                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                    >
+                      <Lucide.X size={11} color={colors.mutedFg} />
                     </TouchableOpacity>
                   </View>
                 ))}
-              </View>
+              </ScrollView>
             )}
           </View>
         </>
@@ -160,13 +167,13 @@ export function ShoppingAssistant({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.md,
+    padding: spacing.sm,
     borderRadius: radii.lg,
     borderWidth: 1,
   },
@@ -247,21 +254,20 @@ const styles = StyleSheet.create({
   },
   storeChipsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 6,
+    gap: 5,
+    marginTop: 4,
   },
   storeChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: radii.full,
     borderWidth: 1,
   },
   storeChipText: {
     fontFamily: fonts.bodyMedium,
-    fontSize: fontSizes.xs,
+    fontSize: 11,
   },
 });

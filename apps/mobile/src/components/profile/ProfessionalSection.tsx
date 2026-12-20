@@ -112,46 +112,61 @@ export function ProfessionalSection({
 
       {isStylist && (
         <View style={styles.formFields}>
-          {/* Profession Title */}
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>
-              {t('profile.professional.profession', { defaultValue: 'Profession' })}
-            </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-              value={profession}
-              onChangeText={setProfession}
-              placeholder={t('profile.professional.professionPlaceholder', { defaultValue: 'e.g. Certified Wardrobe Stylist, Color Consultant' })}
-              placeholderTextColor={colors.mutedFg}
-            />
+          {/* Profession Title & Business Name (compact 2-col row) */}
+          <View style={styles.row}>
+            <View style={styles.halfField}>
+              <Text style={[styles.label, { color: colors.foreground }]}>
+                {t('profile.professional.profession', { defaultValue: 'Profession' })}
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
+                value={profession}
+                onChangeText={setProfession}
+                placeholder={t('profile.professional.professionPlaceholder', { defaultValue: 'e.g. Wardrobe Stylist' })}
+                placeholderTextColor={colors.mutedFg}
+              />
+            </View>
+            <View style={styles.halfField}>
+              <Text style={[styles.label, { color: colors.foreground }]}>
+                {t('profile.professional.businessName', { defaultValue: 'Business Name' })}
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
+                value={businessName}
+                onChangeText={setBusinessName}
+                placeholder={t('profile.professional.businessNamePlaceholder', { defaultValue: 'e.g. Studio Atelier' })}
+                placeholderTextColor={colors.mutedFg}
+              />
+            </View>
           </View>
 
-          {/* Business Name */}
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>
-              {t('profile.professional.businessName', { defaultValue: 'Business Name' })}
-            </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-              value={businessName}
-              onChangeText={setBusinessName}
-              placeholder={t('profile.professional.businessNamePlaceholder', { defaultValue: 'e.g. Studio Atelier Style' })}
-              placeholderTextColor={colors.mutedFg}
-            />
-          </View>
-
-          {/* Business Address */}
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>
-              {t('profile.professional.businessAddress', { defaultValue: 'Business Address' })}
-            </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-              value={businessAddress}
-              onChangeText={setBusinessAddress}
-              placeholder={t('profile.professional.businessAddressPlaceholder', { defaultValue: '123 Fashion Blvd, Suite 400, Paris' })}
-              placeholderTextColor={colors.mutedFg}
-            />
+          {/* Business Address & Website (compact 2-col row) */}
+          <View style={styles.row}>
+            <View style={styles.halfField}>
+              <Text style={[styles.label, { color: colors.foreground }]}>
+                {t('profile.professional.businessAddress', { defaultValue: 'Business Address' })}
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
+                value={businessAddress}
+                onChangeText={setBusinessAddress}
+                placeholder={t('profile.professional.businessAddressPlaceholder', { defaultValue: '123 Fashion Blvd' })}
+                placeholderTextColor={colors.mutedFg}
+              />
+            </View>
+            <View style={styles.halfField}>
+              <Text style={[styles.label, { color: colors.foreground }]}>
+                {t('profile.professional.businessWebsite', { defaultValue: 'Website URL' })}
+              </Text>
+              <TextInput
+                style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
+                value={businessWebsite}
+                onChangeText={setBusinessWebsite}
+                placeholder="https://myatelier.com"
+                autoCapitalize="none"
+                placeholderTextColor={colors.mutedFg}
+              />
+            </View>
           </View>
 
           {/* Business Phone & Email */}
@@ -183,21 +198,6 @@ export function ProfessionalSection({
                 placeholderTextColor={colors.mutedFg}
               />
             </View>
-          </View>
-
-          {/* Business Website URL */}
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.foreground }]}>
-              {t('profile.professional.businessWebsite', { defaultValue: 'Business Website URL' })}
-            </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-              value={businessWebsite}
-              onChangeText={setBusinessWebsite}
-              placeholder="https://myatelier.com"
-              autoCapitalize="none"
-              placeholderTextColor={colors.mutedFg}
-            />
           </View>
 
           {/* Short description */}
@@ -276,7 +276,7 @@ export function ProfessionalSection({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   switchRow: {
     flexDirection: 'row',
@@ -300,8 +300,8 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
   },
   formFields: {
-    gap: spacing.sm,
-    marginTop: spacing.xs,
+    gap: spacing.xs + 2,
+    marginTop: 2,
   },
   field: {
     gap: 4,
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: fontSizes.sm,
     fontFamily: fonts.body,
-    minHeight: 65,
+    minHeight: 52,
     textAlignVertical: 'top',
   },
   chipsContainer: {

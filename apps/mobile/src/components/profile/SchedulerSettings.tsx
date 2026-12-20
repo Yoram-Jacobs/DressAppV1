@@ -177,19 +177,36 @@ export function SchedulerSettings({
         />
       </View>
 
-      {/* Customizable Delivery Time */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.deliveryTime', { defaultValue: 'Delivery Time (Notification Time)' })}
-        </Text>
-        <View style={styles.timeInputRow}>
-          <Lucide.Clock size={16} color={colors.mutedFg} />
-          <TextInput
-            style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border, flex: 1 }]}
-            value={time}
-            onChangeText={setTime}
-            placeholder="07:30"
-            placeholderTextColor={colors.mutedFg}
+      {/* Delivery Time & Outfit Style Preference (compact 2-col row matching web) */}
+      <View style={styles.row}>
+        <View style={styles.halfField}>
+          <Text style={[styles.label, { color: colors.foreground }]}>
+            {t('profile.deliveryTime', { defaultValue: 'Delivery Time' })}
+          </Text>
+          <View style={styles.timeInputRow}>
+            <Lucide.Clock size={14} color={colors.mutedFg} />
+            <TextInput
+              style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border, flex: 1 }]}
+              value={time}
+              onChangeText={setTime}
+              placeholder="07:30"
+              placeholderTextColor={colors.mutedFg}
+            />
+          </View>
+        </View>
+        <View style={styles.halfField}>
+          <CompactSelectField
+            label={t('profile.defaultStyle', { defaultValue: 'Style / Dress For' })}
+            valueLabel={(() => {
+              const hit = STYLES.find(
+                (st) => st.id.toLowerCase() === (styleOption || '').toLowerCase()
+              );
+              return hit
+                ? t(`profile.scheduler.${hit.id}`, { defaultValue: hit.label })
+                : styleOption || '';
+            })()}
+            placeholder={t('profile.defaultStyle', { defaultValue: 'Select style' })}
+            onPress={() => setStyleModalOpen(true)}
           />
         </View>
       </View>
@@ -208,21 +225,6 @@ export function SchedulerSettings({
           }))}
         />
       </View>
-
-      {/* Outfit Style Preference (compact dropdown modal) */}
-      <CompactSelectField
-        label={t('profile.defaultStyle', { defaultValue: 'Outfit Style Preference' })}
-        valueLabel={(() => {
-          const hit = STYLES.find(
-            (st) => st.id.toLowerCase() === (styleOption || '').toLowerCase()
-          );
-          return hit
-            ? t(`profile.scheduler.${hit.id}`, { defaultValue: hit.label })
-            : styleOption || '';
-        })()}
-        placeholder={t('profile.defaultStyle', { defaultValue: 'Select style' })}
-        onPress={() => setStyleModalOpen(true)}
-      />
 
       <TaxonomySelectModal
         visible={styleModalOpen}
@@ -248,7 +250,7 @@ export function SchedulerSettings({
               backgroundColor: colors.secondary,
               color: colors.foreground,
               borderColor: colors.border,
-              minHeight: 72,
+              minHeight: 56,
               textAlignVertical: 'top',
             },
           ]}
@@ -446,36 +448,30 @@ export function SchedulerSettings({
           />
         </View>
 
-        <View style={[styles.toggleItem, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-          <View style={styles.toggleTextCol}>
-            <Text style={[styles.toggleLabel, { color: colors.foreground }]}>
-              {t('profile.weatherSync', { defaultValue: 'Weather Synchronization' })}
-            </Text>
-            <Text style={[styles.toggleSub, { color: colors.mutedFg }]}>
-              {t('profile.weatherSyncDesc', { defaultValue: 'Adjust recommendations dynamically for rain, temperature, and sun.' })}
+        <View style={styles.row}>
+          <View style={[styles.toggleTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+            <Switch
+              value={weatherSync}
+              onValueChange={setWeatherSync}
+              trackColor={{ false: colors.border, true: colors.accent }}
+              style={styles.compactSwitch}
+            />
+            <Text style={[styles.toggleLabel, { color: colors.foreground, flex: 1 }]} numberOfLines={2}>
+              {t('profile.weatherSync', { defaultValue: 'Weather Sync' })}
             </Text>
           </View>
-          <Switch
-            value={weatherSync}
-            onValueChange={setWeatherSync}
-            trackColor={{ false: colors.border, true: colors.accent }}
-          />
-        </View>
 
-        <View style={[styles.toggleItem, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-          <View style={styles.toggleTextCol}>
-            <Text style={[styles.toggleLabel, { color: colors.foreground }]}>
-              {t('profile.calendarSync', { defaultValue: 'Calendar Event Sync' })}
-            </Text>
-            <Text style={[styles.toggleSub, { color: colors.mutedFg }]}>
-              {t('profile.calendarSyncDesc', { defaultValue: 'Sync outfits with meetings and upcoming calendar schedules.' })}
+          <View style={[styles.toggleTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+            <Switch
+              value={calendarSync}
+              onValueChange={setCalendarSync}
+              trackColor={{ false: colors.border, true: colors.accent }}
+              style={styles.compactSwitch}
+            />
+            <Text style={[styles.toggleLabel, { color: colors.foreground, flex: 1 }]} numberOfLines={2}>
+              {t('profile.calendarSync', { defaultValue: 'Calendar Sync' })}
             </Text>
           </View>
-          <Switch
-            value={calendarSync}
-            onValueChange={setCalendarSync}
-            trackColor={{ false: colors.border, true: colors.accent }}
-          />
         </View>
       </View>
     </View>
@@ -484,7 +480,29 @@ export function SchedulerSettings({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.md,
+    gap: spacing.sm,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+    alignItems: 'flex-end',
+  },
+  halfField: {
+    flex: 1,
+    gap: 4,
+  },
+  toggleTile: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.xs + 2,
+    paddingVertical: 6,
+    borderRadius: radii.md,
+    borderWidth: 1,
+  },
+  compactSwitch: {
+    transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }],
   },
   switchRow: {
     flexDirection: 'row',
@@ -552,7 +570,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
     borderRadius: radii.md,
     borderWidth: 1,
     gap: spacing.sm,

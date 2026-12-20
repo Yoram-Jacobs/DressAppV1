@@ -131,18 +131,33 @@ export function DemographicsSection({
         </View>
       </View>
 
-      {/* Display Name */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.displayName', { defaultValue: 'Display Name / Handle' })}
-        </Text>
-        <TextInput
-          style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-          value={displayName}
-          onChangeText={setDisplayName}
-          placeholder={t('profile.handlePlaceholder', { defaultValue: '@yourhandle' })}
-          placeholderTextColor={colors.mutedFg}
-        />
+      {/* Display Name & Phone (compact 2-col row) */}
+      <View style={styles.row}>
+        <View style={styles.halfField}>
+          <Text style={[styles.label, { color: colors.foreground }]}>
+            {t('profile.displayName', { defaultValue: 'Display Name' })}
+          </Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
+            value={displayName}
+            onChangeText={setDisplayName}
+            placeholder={t('profile.handlePlaceholder', { defaultValue: '@yourhandle' })}
+            placeholderTextColor={colors.mutedFg}
+          />
+        </View>
+        <View style={styles.halfField}>
+          <Text style={[styles.label, { color: colors.foreground }]}>
+            {t('profile.phone', { defaultValue: 'Phone Number' })}
+          </Text>
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+            placeholder={t('profile.phonePlaceholder', { defaultValue: '+1 555-0199' })}
+            placeholderTextColor={colors.mutedFg}
+          />
+        </View>
       </View>
 
       {/* Email (read-only) */}
@@ -154,21 +169,6 @@ export function DemographicsSection({
           style={[styles.input, { backgroundColor: colors.muted, color: colors.mutedFg, borderColor: colors.border }]}
           value={email}
           editable={false}
-        />
-      </View>
-
-      {/* Phone */}
-      <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.phone', { defaultValue: 'Phone Number' })}
-        </Text>
-        <TextInput
-          style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
-          placeholder={t('profile.phonePlaceholder', { defaultValue: '+1 555-0199' })}
-          placeholderTextColor={colors.mutedFg}
         />
       </View>
 
@@ -292,7 +292,7 @@ export function DemographicsSection({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   googleSyncBtn: {
     paddingVertical: spacing.sm,

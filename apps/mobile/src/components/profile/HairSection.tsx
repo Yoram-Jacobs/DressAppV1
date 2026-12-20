@@ -145,7 +145,7 @@ export function HairSection({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   row: {
     flexDirection: 'row',

@@ -1957,7 +1957,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.sm,
   },
   accordionsWrap: {
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   groupContainer: {
     gap: spacing.xs,
@@ -1966,11 +1966,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 4,
     borderRadius: radii.xl,
     borderWidth: 1,
-    marginBottom: spacing.xs,
+    marginBottom: 2,
   },
   groupHeaderLeft: {
     flexDirection: 'row',
@@ -1978,9 +1978,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   groupIconCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1991,7 +1991,7 @@ const styles = StyleSheet.create({
   },
   groupCountBadge: {
     paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: radii.full,
     borderWidth: 1,
   },
@@ -2000,10 +2000,10 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
   },
   groupItems: {
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   sectionCard: {
-    borderRadius: radii.xl,
+    borderRadius: radii.lg,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -2011,8 +2011,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.sm,
   },
   sectionTitleRow: {
     flexDirection: 'row',
@@ -2030,8 +2030,8 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   sectionBody: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.sm + 2,
+    paddingBottom: spacing.sm + 2,
     paddingTop: spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(0,0,0,0.05)',

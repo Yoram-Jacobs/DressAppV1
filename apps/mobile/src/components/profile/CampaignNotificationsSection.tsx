@@ -94,23 +94,24 @@ export function CampaignNotificationsSection({
         />
       </View>
 
-      {/* Notification Channel Switches */}
-      <View style={styles.channelsList}>
+      {/* Notification Channel Switches (compact 2-col grid matching web) */}
+      <View style={styles.channelsGrid}>
         {CHANNELS.map((ch) => {
           const isEnabled = channels[ch.key] ?? true;
           return (
             <View
               key={ch.key}
-              style={[styles.channelItem, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+              style={[styles.channelTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}
             >
-              <Text style={[styles.channelLabel, { color: colors.foreground }]}>
-                {t(`campaigns.notifications.${ch.labelKey}`, { defaultValue: ch.defaultLabel })}
-              </Text>
               <Switch
                 value={isEnabled}
                 onValueChange={() => toggleChannel(ch.key)}
                 trackColor={{ false: colors.border, true: colors.accent }}
+                style={styles.compactSwitch}
               />
+              <Text style={[styles.channelLabel, { color: colors.foreground }]} numberOfLines={2}>
+                {t(`campaigns.notifications.${ch.labelKey}`, { defaultValue: ch.defaultLabel })}
+              </Text>
             </View>
           );
         })}
@@ -121,10 +122,10 @@ export function CampaignNotificationsSection({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
   },
   field: {
-    gap: spacing.xs,
+    gap: 4,
   },
   label: {
     fontFamily: fonts.bodyBold,
@@ -143,23 +144,30 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: fontSizes.xs,
   },
-  channelsList: {
+  channelsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.xs,
-    marginTop: 4,
+    marginTop: 2,
   },
-  channelItem: {
+  channelTile: {
+    width: '48%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 8,
+    gap: 6,
+    paddingHorizontal: spacing.xs + 2,
+    paddingVertical: 6,
     borderRadius: radii.md,
     borderWidth: 1,
   },
+  compactSwitch: {
+    transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }],
+  },
   channelLabel: {
     fontFamily: fonts.bodyMedium,
-    fontSize: fontSizes.xs,
+    fontSize: 11,
+    lineHeight: 14,
     flex: 1,
-    paddingRight: spacing.sm,
   },
 });
