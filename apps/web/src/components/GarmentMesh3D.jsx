@@ -31,6 +31,10 @@ import {
   createRealisticBottomGeometry,
   createRealisticTopGeometry,
   createRealisticHeadwearGeometry,
+  createRealisticJumpsuitGeometry,
+  createRealisticCapeGeometry,
+  createRealisticSwimwearGeometry,
+  createRealisticSocksGeometry,
 } from '@/lib/garmentBuilder3D';
 import { buildUnicodeTermRegex, hasUnicodeTerm } from '@/lib/unicodeMatch';
 import {
@@ -62,6 +66,11 @@ import {
   resolveBackSynthesisProfile,
   detectSleeveStyle,
   detectNecklineStyle,
+  detectBottomRise,
+  detectClosureStyle,
+  detectSleeveCutStyle,
+  detectGraphicPlacement,
+  detectGarmentArchetypeSubtype,
   resolveGarmentSlot,
   resolveGarmentMetadataText,
   resolveMaterialPBRProps,
@@ -80,6 +89,27 @@ import {
   createAnatomicalAccessoryGeometry,
   resolveShellFit,
 } from '@/lib/anatomicalGarmentGeometry';
+
+const JUMPSUIT_SUBTYPES = new Set(['jumpsuit', 'romper', 'overalls']);
+const CAPE_SUBTYPES = new Set(['cape', 'poncho', 'shawl']);
+const SWIMWEAR_SUBTYPES = new Set(['swimsuit', 'bikini', 'bodysuit']);
+const SOCKS_SUBTYPES = new Set(['socks', 'tights']);
+const JEWELRY_NECKWEAR_SUBTYPES = new Set([
+  'bowtie',
+  'scarf',
+  'necklace',
+  'choker',
+  'earrings',
+  'bracelet',
+  'ring',
+]);
+const BOTTOM_RISE_OFFSETS = {
+  high: 0.04,
+  mid: 0,
+  low: -0.045,
+};
+const RE_CUFFED_HEM = /(?:^|[^\p{L}\p{N}])(?:cuffed|turn[-\s]?up|rolled\s+hem|קיפול|מכפלת\s+מקופלת|مكفف|revers|umschlag|dobladillo\s+vuelto|risvolto)(?=$|[^\p{L}\p{N}])/iu;
+const RE_PLEATED = /(?:^|[^\p{L}\p{N}])(?:pleated|pleats?|accordion|פליסה|קפלים|כפלים|مطوي|بليسيه|plisado|plissé|plissée|plissee|falten|pieghettato|плиссированн|плиссе|百褶|プリーツ|플리츠|प्लीटेड)(?=$|[^\p{L}\p{N}])/iu;
 
 const DEFAULT_GARMENT_TEXTURE_STATE = {
   texture: null,
@@ -426,6 +456,37 @@ export function GarmentMeshCore({
   const metadataText = useMemo(() => resolveGarmentMetadataText(garment), [garment]);
   const rawSlot = resolveGarmentSlot(garment, slot || garment?.slot);
   const garmentText = metadataText;
+  const archetypeSubtype = useMemo(
+    () => detectGarmentArchetypeSubtype({ garmentText, rawSlot, garment }),
+    [garmentText, rawSlot, garment]
+  );
+  const isJumpsuitArchetype =
+    JUMPSUIT_SUBTYPES.has(archetypeSubtype) &&
+    ['dress', 'outerwear', 'bottom', 'accessory'].includes(rawSlot);
+  const isCapeArchetype =
+    CAPE_SUBTYPES.has(archetypeSubtype) &&
+    ['outerwear', 'necktie', 'accessory', 'top', 'dress'].includes(rawSlot);
+  const isSwimwearArchetype =
+    SWIMWEAR_SUBTYPES.has(archetypeSubtype) && rawSlot === 'dress';
+  const isSocksArchetype =
+    SOCKS_SUBTYPES.has(archetypeSubtype) && ['accessory', 'bottom'].includes(rawSlot);
+  const isJewelryNeckwearArchetype =
+    JEWELRY_NECKWEAR_SUBTYPES.has(archetypeSubtype) &&
+    [
+      'necktie',
+      'watch',
+      'accessory',
+      'jewelry',
+      'neckwear',
+      'accessories',
+      'scarf',
+      'bowtie',
+      'necklace',
+      'choker',
+      'earrings',
+      'bracelet',
+      'ring',
+    ].includes(rawSlot);
   const backSynthProfile = useMemo(
     () => resolveBackSynthesisProfile({ garmentText, rawSlot, patternLabel }),
     [garmentText, rawSlot, patternLabel]
@@ -614,6 +675,134 @@ export function GarmentMeshCore({
     // Morph-driven reshaping is applied afterwards via the avatar morph field
     const yShift = 0;
     const rxShift = Number.isFinite(extraLayerOffset) ? extraLayerOffset : 0;
+    const anatomy = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
+    const silhouetteShape = anatomy?.silhouette_shape || null;
+    const sideSlits = anatomy?.side_slits || null;
+    const closureStyle = detectClosureStyle({ garmentText, garment });
+    const hasFrontOpening =
+      typeof anatomy?.has_front_opening === 'boolean'
+        ? anatomy.has_front_opening
+        : (['button_up', 'zip_up', 'open_front', 'wrap'].includes(closureStyle) ? true : null);
+    const sleeveCutStyle = detectSleeveCutStyle({ garmentText, garment });
+    const graphicPlacement = detectGraphicPlacement({ garmentText, garment });
+    const bottomRise = detectBottomRise({ garmentText, garment });
+    const riseOffset = BOTTOM_RISE_OFFSETS[bottomRise] ?? 0;
+    const cuffedHem = Boolean(anatomy?.cuffed_hem || anatomy?.cuffedHem || RE_CUFFED_HEM.test(garmentText));
+    const pleated = Boolean(anatomy?.pleated || anatomy?.pleat_style || RE_PLEATED.test(garmentText));
+
+    // 0a. SOCKS & TIGHTS
+    if (isSocksArchetype) {
+      return createRealisticSocksGeometry({
+        isMale,
+        subtype: archetypeSubtype,
+        layerOffset: (archetypeSubtype === 'tights' ? LAYER_COLLISION_OFFSETS.base_top : 0.0025) + rxShift,
+        garmentText,
+        garment,
+        getTorsoSlice,
+        getLegSlice,
+      });
+    }
+
+    // 0b. CAPE, PONCHO & SHAWL
+    if (isCapeArchetype) {
+      const coatDelta = LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear;
+      const baseCapeOff = isOverCoat
+        ? LAYER_COLLISION_OFFSETS.outer_coat
+        : (hasOverCoat ? LAYER_COLLISION_OFFSETS.mid_layer + 0.003 : LAYER_COLLISION_OFFSETS.outerwear);
+      const extraCapeShift = isOverCoat ? Math.max(0, rxShift - coatDelta) : rxShift;
+      return createRealisticCapeGeometry({
+        isMale,
+        subtype: archetypeSubtype,
+        yTop: shellFit?.yTop,
+        yBottom: shellFit?.yBottom,
+        layerOffset: baseCapeOff + extraCapeShift,
+        silhouetteShape,
+        sideSlits,
+        closureStyle,
+        hasFrontOpening,
+        isHooded: itemIsHooded,
+        garmentText,
+        garment,
+        shellMask,
+        aspect,
+        getTorsoSlice,
+        getLegSlice,
+      });
+    }
+
+    // 0c. JUMPSUIT, ROMPER & OVERALLS
+    if (isJumpsuitArchetype) {
+      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'dress', aspect, garment });
+      const necklineStyle = detectNecklineStyle({ garmentText, garment });
+      const isExplicitSleeveless = sleeveStyle.type === 'sleeveless';
+      const hasJumpSleeves =
+        !isExplicitSleeveless &&
+        archetypeSubtype !== 'overalls' &&
+        (autoHasSleeves || sleeveStyle.factor >= 0.45 || Boolean(apparelSilhouette?.sleeveFromMask));
+      const isConflictingJump = Boolean(layeringConflict && layeringConflict.inner_role === 'dress');
+      const jumpGeo = createRealisticJumpsuitGeometry({
+        isMale,
+        subtype: archetypeSubtype,
+        hasSleeves: hasJumpSleeves && (!hasOuterwear || isConflictingJump),
+        sleeveFactor: (hasOuterwear && !isConflictingJump) || isExplicitSleeveless
+          ? 0
+          : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        sleeveCutStyle,
+        necklineStyle,
+        layerOffset: (isConflictingJump ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017) : LAYER_COLLISION_OFFSETS.mid_layer) + rxShift,
+        riseOffset,
+        cuffedHem,
+        pleated,
+        closureStyle,
+        hasFrontOpening,
+        silhouetteShape,
+        sideSlits,
+        graphicPlacement,
+        garmentText,
+        garment,
+        shellMask,
+        aspect,
+        fitProfile,
+        topUvLayout,
+        fabricTileInfo,
+        getTorsoSlice,
+        getLegSlice,
+      });
+      if (isConflictingJump && jumpGeo) {
+        applyLayeringBunchingDisplacement(jumpGeo, 0.011);
+      }
+      return jumpGeo;
+    }
+
+    // 0d. SWIMWEAR, BIKINI & BODYSUIT
+    if (isSwimwearArchetype) {
+      const sleeveStyle = detectSleeveStyle({ garmentText, rawSlot: 'dress', aspect, garment });
+      const necklineStyle = detectNecklineStyle({ garmentText, garment });
+      const isExplicitSleeveless = sleeveStyle.type === 'sleeveless';
+      const hasSwimSleeves =
+        !isExplicitSleeveless &&
+        archetypeSubtype !== 'bikini' &&
+        (sleeveStyle.factor >= 0.45 || Boolean(apparelSilhouette?.sleeveFromMask));
+      return createRealisticSwimwearGeometry({
+        isMale,
+        subtype: archetypeSubtype,
+        necklineStyle,
+        hasSleeves: hasSwimSleeves,
+        sleeveFactor: isExplicitSleeveless ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        sleeveCutStyle,
+        layerOffset: LAYER_COLLISION_OFFSETS.base_top + rxShift,
+        riseOffset,
+        silhouetteShape,
+        closureStyle,
+        garmentText,
+        garment,
+        shellMask,
+        aspect,
+        topUvLayout,
+        getTorsoSlice,
+        getLegSlice,
+      });
+    }
 
     // 1. TOP (Parametric Photo-Silhouette Tops, Corsets, Bustiers, Strapless & Hoodies)
     if (rawSlot === 'top') {
@@ -658,6 +847,12 @@ export function GarmentMeshCore({
         fitProfile,
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
+        sleeveCutStyle,
+        silhouetteShape,
+        sideSlits,
+        closureStyle,
+        hasFrontOpening,
+        graphicPlacement,
         topUvLayout,
         fabricTileInfo,
         getTorsoSlice,
@@ -718,6 +913,12 @@ export function GarmentMeshCore({
         fitProfile,
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
+        sleeveCutStyle,
+        silhouetteShape,
+        sideSlits,
+        closureStyle,
+        hasFrontOpening,
+        graphicPlacement,
         topUvLayout,
         fabricTileInfo,
         getTorsoSlice,
@@ -753,6 +954,13 @@ export function GarmentMeshCore({
         fitProfile,
         silhouetteProfile: apparelSilhouette,
         necklineStyle,
+        sleeveCutStyle,
+        silhouetteShape,
+        sideSlits,
+        closureStyle,
+        hasFrontOpening,
+        pleated,
+        graphicPlacement,
         topUvLayout,
         fabricTileInfo,
         getTorsoSlice,
@@ -788,6 +996,13 @@ export function GarmentMeshCore({
         aspect,
         fitProfile,
         silhouetteProfile: apparelSilhouette,
+        riseOffset,
+        cuffedHem,
+        pleated,
+        silhouetteShape,
+        sideSlits,
+        closureStyle,
+        hasFrontOpening,
         hasBootShoe,
         bootCollarY: hasBootShoe ? (Number(shoeCollar) || (shoeKind === 'boot' ? 0.40 : 0.15)) : 0,
         getTorsoSlice,
@@ -853,7 +1068,7 @@ export function GarmentMeshCore({
       });
     }
 
-    // 8. ACCESSORIES (watch, necktie/scarf, belt, glasses)
+    // 8. ACCESSORIES (watch, necktie/scarf/bowtie/jewelry, belt, glasses)
     const coatBoost = hasCoatLayer && rawSlot !== 'belt' ? (LAYER_COLLISION_OFFSETS.outer_coat - LAYER_COLLISION_OFFSETS.outerwear) : 0;
     const accessoryLayerOffset =
       (rawSlot === 'necktie'
@@ -861,7 +1076,8 @@ export function GarmentMeshCore({
         : rawSlot === 'belt'
           ? LAYER_COLLISION_OFFSETS.belt
           : LAYER_COLLISION_OFFSETS.outer_accessory) + coatBoost;
-    return createAnatomicalAccessoryGeometry(rawSlot, {
+    const accessorySlot = isJewelryNeckwearArchetype ? archetypeSubtype : rawSlot;
+    return createAnatomicalAccessoryGeometry(accessorySlot, {
       isMale,
       layerOffset: accessoryLayerOffset + rxShift,
       hasBottom,
@@ -873,13 +1089,18 @@ export function GarmentMeshCore({
       aspect,
       beltSpec,
       beltLayout,
+      subtype: isJewelryNeckwearArchetype ? archetypeSubtype : undefined,
     });
-  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer]);
+  }, [visible, rawSlot, garmentText, isMale, hasOuterwear, hasBottom, hasTop, hasNecktie, hasCollaredTop, collarMode, shoeKind, shoeCollar, autoHasSleeves, aspect, solidU, solidV, topUvLayout, fabricTileInfo, footwearSpec, effectiveShoeLayout, bagSpec, gloveSpec, gloveLayout, beltSpec, beltLayout, headwearLayout, bandanaStyle, hasHoodOn, isStandalone, shellMask, shellFit, fitProfile, apparelSilhouette, garment, extraLayerOffset, itemIsHooded, hoodMode, layeringConflict, isOverCoat, hasOverCoat, hasSleevedOverCoat, hasCoatLayer, archetypeSubtype, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   const geometry = useMemo(() => {
-    const isRigidAccessory = rawSlot === 'headwear' || rawSlot === 'glasses';
+    const isRigidAccessory =
+      rawSlot === 'headwear' ||
+      rawSlot === 'glasses' ||
+      archetypeSubtype === 'earrings' ||
+      Boolean(baseGeometry?.userData?.isRigidAnchor);
     const upperHasArmSleeves =
-      ['top', 'outerwear', 'dress'].includes(rawSlot) &&
+      (['top', 'outerwear', 'dress'].includes(rawSlot) || isJumpsuitArchetype || isSwimwearArchetype) &&
       (baseGeometry?.userData?.hasSleeves === true ||
         (baseGeometry?.userData?.hasSleeves === undefined &&
           Boolean(baseGeometry?.userData?.yTop) &&
@@ -891,6 +1112,8 @@ export function GarmentMeshCore({
           includeArms:
             rawSlot === 'watch' ||
             rawSlot === 'gloves' ||
+            archetypeSubtype === 'bracelet' ||
+            archetypeSubtype === 'ring' ||
             upperHasArmSleeves ||
             (rawSlot === 'bag' &&
               bagSpec &&
@@ -898,12 +1121,16 @@ export function GarmentMeshCore({
               bagSpec.kind !== 'backpack' &&
               bagSpec.kind !== 'belt_bag'),
           rigidAnchor: isRigidAccessory,
-          exactLowerBody: rawSlot === 'shoes' || (rawSlot === 'bottom' && !shellFit?.isSkirt),
+          exactLowerBody:
+            rawSlot === 'shoes' ||
+            isSocksArchetype ||
+            isJumpsuitArchetype ||
+            (rawSlot === 'bottom' && !shellFit?.isSkirt),
           minClearance: rawSlot === 'outerwear' ? (isOverCoat ? 0.029 : (hasOverCoat ? 0.015 : 0.022)) : undefined,
         });
     // Footwear follows the heeled foot pose applied to the avatar
     return rawSlot === 'shoes' ? poseGeometry(morphed, footPose) : morphed;
-  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect, garment, isOverCoat, hasOverCoat]);
+  }, [baseGeometry, morphField, morphInfluences, rawSlot, bagSpec, footPose, isStandalone, shellFit?.isSkirt, apparelSilhouette, autoHasSleeves, garmentText, aspect, garment, isOverCoat, hasOverCoat, archetypeSubtype, isSocksArchetype, isJumpsuitArchetype, isSwimwearArchetype]);
 
   const heelGeometry = useMemo(
     () => (rawSlot === 'shoes' && visible && footwearSpec && footwearSpec.heelHeight >= 0.02
@@ -972,7 +1199,36 @@ export function GarmentMeshCore({
 
   const isTuckableTop = checkTuckableTop(rawSlot, garmentText);
   const shouldTuck = isTuckableTop && hasBottom;
-  const isOpaqueSlot = ['top', 'outerwear', 'dress', 'bottom', 'shoes', 'bag', 'belt', 'necktie', 'watch', 'headwear', 'gloves'].includes(rawSlot);
+  const isOpaqueSlot =
+    isSocksArchetype ||
+    isCapeArchetype ||
+    isJumpsuitArchetype ||
+    isSwimwearArchetype ||
+    isJewelryNeckwearArchetype ||
+    [
+      'top',
+      'outerwear',
+      'dress',
+      'bottom',
+      'shoes',
+      'bag',
+      'belt',
+      'necktie',
+      'watch',
+      'headwear',
+      'gloves',
+      'accessory',
+      'jewelry',
+      'neckwear',
+      'accessories',
+      'bowtie',
+      'scarf',
+      'necklace',
+      'choker',
+      'earrings',
+      'bracelet',
+      'ring',
+    ].includes(rawSlot);
 
   const hasLapelProfileAttr = Boolean(baseGeometry?.attributes?.aLapelProfile);
   const collarLapelConfig = useMemo(() => {
@@ -996,7 +1252,12 @@ export function GarmentMeshCore({
 
   const fallbackMaterials = useMemo(() => {
     const fallbackCol = dominantColor && dominantColor !== '#ffffff' && dominantColor !== '#222226' && dominantColor !== '#18181B' ? dominantColor : '#CBD5E1';
-    const isCoreClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
+    const isCoreClothing =
+      ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot) ||
+      isSocksArchetype ||
+      isCapeArchetype ||
+      isJumpsuitArchetype ||
+      isSwimwearArchetype;
     const owBias = isOverCoat ? -9 : (hasOverCoat ? -6 : -7);
     const slotBias = rawSlot === 'outerwear' ? owBias : (rawSlot === 'belt' ? -5 : (rawSlot === 'bottom' ? -4 : (shouldTuck ? -1 : -2)));
     const totalBias = slotBias - (renderOrderOffset || 0) * 2;
@@ -1026,7 +1287,7 @@ export function GarmentMeshCore({
       ? (shoeTextures?.upperTexture || filledTexture || opaqueTexture || texture)
       : rawSlot === 'headwear'
         ? ((isHijab && hijabTexture) || headwearAtlasTexture || filledTexture || opaqueTexture || texture)
-        : ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'gloves'].includes(rawSlot)
+        : (isCoreClothing || isJewelryNeckwearArchetype || ['top', 'outerwear', 'dress', 'bottom', 'bag', 'belt', 'necktie', 'watch', 'gloves', 'accessory'].includes(rawSlot))
           ? (filledTexture || opaqueTexture || texture)
           : texture) || null;
     const frontCol = rawSlot === 'shoes'
@@ -1226,7 +1487,7 @@ export function GarmentMeshCore({
       }
     }
     return [frontMat, backMat, fabricTileMat, collarMat];
-  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat]);
+  }, [filledTexture, opaqueTexture, texture, headwearAtlasTexture, hijabTexture, isHijab, multiViewBeltStrapTexture, backTexture, fabricTileTexture, collarTexture, hoodTexture, itemIsHooded, backSource, dominantColor, pbrProps, rawSlot, isOpaqueSlot, shouldTuck, shoeLayout, shoeTextures, footwearSpec, bagLayout, bagSpec, gloveLayout, beltLayout, beltSpec, beltStrapTexture, renderOrderOffset, layeringConflict, showConflictHighlight, hasActiveCollarShader, isOverCoat, hasOverCoat, isSocksArchetype, isCapeArchetype, isJumpsuitArchetype, isSwimwearArchetype, isJewelryNeckwearArchetype]);
 
   useEffect(() => {
     if (!hasActiveCollarShader) return;
@@ -1244,8 +1505,35 @@ export function GarmentMeshCore({
 
   if (!visible || !garment) return null;
 
-  const isAccessory = ['belt', 'glasses', 'watch', 'headwear', 'gloves', 'bag', 'jewelry', 'necktie', 'scarf', 'accessory'].includes(rawSlot);
-  const isClothing = ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot);
+  const isClothing =
+    ['top', 'outerwear', 'dress', 'bottom'].includes(rawSlot) ||
+    isSocksArchetype ||
+    isCapeArchetype ||
+    isJumpsuitArchetype ||
+    isSwimwearArchetype;
+  const isAccessory =
+    !isClothing &&
+    (isJewelryNeckwearArchetype ||
+      [
+        'belt',
+        'glasses',
+        'watch',
+        'headwear',
+        'gloves',
+        'bag',
+        'jewelry',
+        'neckwear',
+        'accessories',
+        'necktie',
+        'scarf',
+        'bowtie',
+        'necklace',
+        'choker',
+        'earrings',
+        'bracelet',
+        'ring',
+        'accessory',
+      ].includes(rawSlot));
   if (!textureReady && !isAccessory) return null;
   if (!isAccessory && !isClothing && !texture && !filledTexture && !opaqueTexture) return null;
 

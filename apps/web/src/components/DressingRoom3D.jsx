@@ -35,6 +35,7 @@ import { useGLTF } from '@react-three/drei';
 import GarmentMesh3D, { useShoePhotoLayout } from './GarmentMesh3D';
 import {
   LAYER_COLLISION_OFFSETS,
+  detectGarmentArchetypeSubtype,
   normalizeGarmentRole,
   resolveGarmentRenderOrder,
   resolveGarmentMetadataText,
@@ -116,6 +117,10 @@ function isGarmentItemNecktie(garment) {
   const rawSlot = resolveGarmentSlot(garment, garment.slot);
   if (rawSlot !== 'necktie') return false;
   const metaText = resolveGarmentMetadataText(garment) || garment.name || garment.title || '';
+  const subtype = detectGarmentArchetypeSubtype({ garmentText: metaText, rawSlot, garment });
+  if (['scarf', 'shawl', 'necklace', 'choker', 'earrings', 'bracelet', 'ring'].includes(subtype)) {
+    return false;
+  }
   return !/(?:scarf|shawl|wrap|stole|pashmina|צעיף|שאל|מטפחת)/i.test(metaText);
 }
 
@@ -269,6 +274,17 @@ export const GARMENT_CAMERA_TARGETS = {
   glasses: { target: [0, 1.62, 0], pos: [0, 1.64, 0.85] },
   gloves: { target: [0, 0.89, 0.02], pos: [0, 0.93, 0.68] },
   bag: { target: [-0.24, 0.82, 0.04], pos: [-0.30, 0.88, 1.20] },
+  jumpsuit: { target: [0, 0.88, 0], pos: [0, 0.96, 2.35] },
+  cape: { target: [0, 1.05, 0], pos: [0, 1.12, 2.15] },
+  swimsuit: { target: [0, 1.05, 0], pos: [0, 1.10, 1.85] },
+  socks: { target: [0, 0.16, 0], pos: [0, 0.24, 0.95] },
+  bowtie: { target: [0, 1.38, 0], pos: [0, 1.40, 0.78] },
+  scarf: { target: [0, 1.34, 0], pos: [0, 1.36, 1.00] },
+  necklace: { target: [0, 1.34, 0], pos: [0, 1.36, 0.82] },
+  choker: { target: [0, 1.42, 0], pos: [0, 1.44, 0.72] },
+  earrings: { target: [0, 1.56, 0], pos: [0, 1.58, 0.68] },
+  bracelet: { target: [0.39, 0.99, 0.02], pos: [0.48, 1.04, 0.58] },
+  ring: { target: [0.40, 0.89, 0.02], pos: [0.48, 0.94, 0.50] },
   accessory: { target: [0, 1.15, 0], pos: [0, 1.20, 1.25] },
   full: { target: [0, 0.85, 0], pos: [0, 0.96, 2.82] },
 };
@@ -651,8 +667,11 @@ export default function DressingRoom3D({
           v.pattern,
           v.heel_height,
           v.sole_type,
+          v.garment_anatomy ? JSON.stringify(v.garment_anatomy) : '',
+          v.footwear_anatomy ? JSON.stringify(v.footwear_anatomy) : '',
           (v.view_urls || []).join(','),
           (v.group_members || []).map((m) => m?.id).join(','),
+          (v.group_items || []).map((m) => m?.id || m?.url).join(','),
         ].join('~')
       : `${k}~${v}`))
     .join('|');
@@ -785,8 +804,11 @@ export default function DressingRoom3D({
         pattern: g.pattern || closetMatch?.pattern || '',
         heel_height: g.heel_height,
         sole_type: g.sole_type,
-        footwear_anatomy: g.footwear_anatomy || closetMatch?.footwear_anatomy || null,
-        garment_anatomy: g.garment_anatomy || closetMatch?.garment_anatomy || null,
+        footwear_anatomy: g.footwear_anatomy || g.item?.footwear_anatomy || g.closet_item?.footwear_anatomy || closetMatch?.footwear_anatomy || null,
+        garment_anatomy: g.garment_anatomy || g.item?.garment_anatomy || g.closet_item?.garment_anatomy || closetMatch?.garment_anatomy || null,
+        group_items: Array.isArray(g.group_items)
+          ? g.group_items
+          : (Array.isArray(closetMatch?.group_items) ? closetMatch.group_items : []),
         extraViews,
         extraViewMeta,
         rawItem: g,
@@ -875,6 +897,20 @@ export default function DressingRoom3D({
   const coveredZones = useMemo(() => {
     const visibleGarments = activeGarments.filter(isGarmentVisible);
     const visibleSlots = new Set(visibleGarments.map((g) => g.slot));
+    const visibleSubtypes = new Set(
+      visibleGarments.map((g) =>
+        detectGarmentArchetypeSubtype({
+          garmentText: resolveGarmentMetadataText(g),
+          rawSlot: g.slot,
+          garment: g,
+        })
+      )
+    );
+    const hasJumpsuit = ['jumpsuit', 'romper', 'overalls'].some((st) => visibleSubtypes.has(st));
+    const hasSwimwear = ['swimsuit', 'bikini', 'bodysuit'].some((st) => visibleSubtypes.has(st));
+    const hasCape = ['cape', 'poncho', 'shawl'].some((st) => visibleSubtypes.has(st));
+    const hasSocks = ['socks', 'tights'].some((st) => visibleSubtypes.has(st));
+    const hasJewelry = ['necklace', 'choker', 'earrings', 'bracelet', 'ring'].some((st) => visibleSubtypes.has(st));
     const upperGarmentTexts = visibleGarments
       .filter((g) => ['top', 'outerwear', 'dress'].includes(g.slot))
       .map((g) => resolveGarmentMetadataText(g));
@@ -887,11 +923,26 @@ export default function DressingRoom3D({
 
     let bottomMinY = Infinity;
     visibleGarments
-      .filter((g) => g.slot === 'bottom' || g.slot === 'dress')
+      .filter((g) => {
+        if (g.slot === 'bottom' || g.slot === 'dress') return true;
+        const st = detectGarmentArchetypeSubtype({
+          garmentText: resolveGarmentMetadataText(g),
+          rawSlot: g.slot,
+          garment: g,
+        });
+        return ['jumpsuit', 'romper', 'overalls', 'tights'].includes(st);
+      })
       .forEach((g) => {
         const txt = resolveGarmentMetadataText(g);
+        const st = detectGarmentArchetypeSubtype({ garmentText: txt, rawSlot: g.slot, garment: g });
         let minY = 0.10;
-        if (g.slot === 'dress') {
+        if (st === 'jumpsuit' || st === 'overalls' || st === 'tights') {
+          minY = 0.08;
+        } else if (st === 'romper') {
+          minY = isMale ? 0.56 : 0.54;
+        } else if (st === 'swimsuit' || st === 'bikini' || st === 'bodysuit') {
+          minY = isMale ? 0.72 : 0.70;
+        } else if (g.slot === 'dress') {
           minY = resolveGarmentLength({ garment: g, garmentText: txt, slot: 'dress', isMale })?.yBottom ?? 0.48;
         } else {
           const isSkirt = hasUnicodeTerm(txt, RE_SKIRT_TERMS);
@@ -926,6 +977,11 @@ export default function DressingRoom3D({
       hasOuterwear: visibleSlots.has('outerwear'),
       hasDress: visibleSlots.has('dress'),
       hasBottom: visibleSlots.has('bottom'),
+      hasJumpsuit,
+      hasSwimwear,
+      hasCape,
+      hasSocks,
+      hasJewelry,
       hasShoes: visibleSlots.has('shoes'),
       hasGloves: visibleSlots.has('gloves'),
       gloveStyle: gloveSpec?.style || 'regular',
@@ -1122,7 +1178,22 @@ export default function DressingRoom3D({
     if (visibleGarments.length > 1) {
       return 'full';
     }
-    const slot = visibleGarments[0]?.slot || activeGarments[0]?.slot || 'full';
+    const singleGarment = visibleGarments[0] || activeGarments[0];
+    const slot = singleGarment?.slot || 'full';
+    if (singleGarment) {
+      const subtype = detectGarmentArchetypeSubtype({
+        garmentText: resolveGarmentMetadataText(singleGarment),
+        rawSlot: slot,
+        garment: singleGarment,
+      });
+      if (['jumpsuit', 'romper', 'overalls'].includes(subtype)) return 'jumpsuit';
+      if (['cape', 'poncho', 'shawl'].includes(subtype)) return 'cape';
+      if (['swimsuit', 'bikini', 'bodysuit'].includes(subtype) && slot === 'dress') return 'swimsuit';
+      if (['socks', 'tights'].includes(subtype)) return 'socks';
+      if (GARMENT_CAMERA_TARGETS[subtype] && ['bowtie', 'scarf', 'necklace', 'choker', 'earrings', 'bracelet', 'ring'].includes(subtype)) {
+        return subtype;
+      }
+    }
     if (slot === 'headwear' && coveredZones.hasHijab) return 'hijab';
     return slot;
   }, [focusedSlot, activeGarments, isGarmentVisible, coveredZones.hasHijab]);
