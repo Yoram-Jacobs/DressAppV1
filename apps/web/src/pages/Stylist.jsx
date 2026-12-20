@@ -30,6 +30,7 @@ import {
   TrendingUp,
   ShoppingBag,
   RefreshCw,
+  Repeat2,
   Trash2,
   MapPin,
   Bell,
@@ -170,6 +171,8 @@ const getFrequencyLabel = (freq, weekday, lang, t) => {
       return t('pages.admin.daily_utc', { defaultValue: 'Everyday' }).split(' ')[0].replace(':', '');
     case 'every_other_day':
       return t('profile.everyOtherDay', { defaultValue: 'Every Other Day' });
+    case 'three_times_a_week':
+      return t('profile.threeTimesAWeek', { defaultValue: 'Three Times a Week' });
     case 'twice_a_week':
       return t('profile.twiceAWeek', { defaultValue: 'Twice a Week' });
     case 'on_weekday': {
@@ -634,7 +637,10 @@ export default function Stylist() {
     try {
       const saved = await api.saveOutfit(body);
       const savedOutfit = saved?.outfit || saved;
-      upsert(savedOutfit);
+      const createdList = Array.isArray(saved?.created_outfits) && saved.created_outfits.length > 0
+        ? saved.created_outfits
+        : [savedOutfit];
+      createdList.forEach((o) => { if (o) upsert(o); });
       
       const propId = prop.id || prop.proposal_raw?.id;
       if (propId && actDailyProposal) {
@@ -1073,7 +1079,10 @@ export default function Stylist() {
     try {
       const saved = await api.saveOutfit(body);
       const savedOutfit = saved?.outfit || saved;
-      upsert(savedOutfit);
+      const createdList = Array.isArray(saved?.created_outfits) && saved.created_outfits.length > 0
+        ? saved.created_outfits
+        : [savedOutfit];
+      createdList.forEach((o) => { if (o) upsert(o); });
       toast.success(t('stylist.outfitSaved', { defaultValue: 'Outfit saved and scheduled!' }));
       return savedOutfit;
     } catch (err) {
@@ -3732,13 +3741,25 @@ export default function Stylist() {
                                       isToday && "border-primary-brand ring-1 ring-primary-brand bg-primary-shadow"
                                     )}
                                   >
-                                    {/* Day Number */}
-                                    <span className={cn(
-                                      "text-[10px] sm:text-xs font-bold self-start px-0.5 rounded-full min-w-[18px] h-[18px] flex items-center justify-center",
-                                      isToday ? "bg-primary-brand text-white" : "text-dark-brand"
-                                    )}>
-                                      {date.getDate()}
-                                    </span>
+                                    {/* Day Number & Multi-day Repeat Indicator */}
+                                    <div className="flex items-center justify-between w-full">
+                                      <span className={cn(
+                                        "text-[10px] sm:text-xs font-bold self-start px-0.5 rounded-full min-w-[18px] h-[18px] flex items-center justify-center",
+                                        isToday ? "bg-primary-brand text-white" : "text-dark-brand"
+                                      )}>
+                                        {date.getDate()}
+                                      </span>
+                                      {dayOutfit?.is_carryover && (
+                                        <span
+                                          className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary-shadow text-primary-brand"
+                                          title={t('calendar.multiDayCarryover', { defaultValue: 'Repeated from scheduled outfit' })}
+                                          aria-label={t('calendar.multiDayCarryover', { defaultValue: 'Repeated from scheduled outfit' })}
+                                          data-testid={`calendar-carryover-badge-${dayStr}`}
+                                        >
+                                          <Repeat2 className="h-2.5 w-2.5" />
+                                        </span>
+                                      )}
+                                    </div>
 
                                     {/* Outfit Thumbnail */}
                                     <div className="w-full flex-grow aspect-[4/5] rounded-[12px] overflow-hidden relative flex items-center justify-center bg-accent-beige">

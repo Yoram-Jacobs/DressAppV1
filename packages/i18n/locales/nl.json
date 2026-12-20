@@ -2522,7 +2522,8 @@
       "bridal_styling": "Bruidsstyling",
       "editorial_commercial": "Editorial & commercieel",
       "sustainable_vintage": "Duurzaam & vintage"
-    }
+    },
+    "threeTimesAWeek": "Drie keer per week"
   },
   "admin": {
     "title": "Beheerder",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "Opgeslagen als geplande outfit voor morgen!",
     "today": "Vandaag",
     "tomorrow": "Morgen",
-    "permissionRequired": "Toestemming vereist"
+    "permissionRequired": "Toestemming vereist",
+    "multiDayCarryover": "Herhaald van geplande outfit"
   },
   "seo": {
     "defaultTitle": "DressApp: Jouw digitale kledingkast en stylist",

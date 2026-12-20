@@ -339,6 +339,8 @@ const getFrequencyLabel = (freq: string | undefined, weekday: string | undefined
       return t('pages.admin.daily_utc', { defaultValue: 'Everyday' }).split(' ')[0].replace(':', '');
     case 'every_other_day':
       return t('profile.everyOtherDay', { defaultValue: 'Every Other Day' });
+    case 'three_times_a_week':
+      return t('profile.threeTimesAWeek', { defaultValue: 'Three Times a Week' });
     case 'twice_a_week':
       return t('profile.twiceAWeek', { defaultValue: 'Twice a Week' });
     case 'on_weekday': {
@@ -641,10 +643,13 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
         is_fallback: false,
       };
 
-      const saved = await api.saveOutfit(savedOutfitBody);
-      if (saved) {
-        outfitStore.upsert(saved);
-      }
+      const saved: any = await api.saveOutfit(savedOutfitBody);
+      const createdList = Array.isArray(saved?.created_outfits) && saved.created_outfits.length > 0
+        ? saved.created_outfits
+        : (saved ? [saved] : []);
+      createdList.forEach((o: any) => {
+        if (o) outfitStore.upsert(o);
+      });
       await actDaily('wear', activeProposal.id, targetDate);
       Alert.alert(
         t('stylist.title', { defaultValue: 'Your Stylist' }),
@@ -1047,16 +1052,21 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                 }}
                 activeOpacity={dayOutfit ? 0.7 : 1}
               >
-                {/* Day Number */}
-                <View style={[styles.dayNumWrap, isToday && { backgroundColor: colors.accent }]}>
-                  <Text
-                    style={[
-                      styles.dayNumText,
-                      { color: isToday ? '#FFF' : colors.foreground },
-                    ]}
-                  >
-                    {date.getDate()}
-                  </Text>
+                {/* Day Number & Multi-day Repeat Indicator */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <View style={[styles.dayNumWrap, isToday && { backgroundColor: colors.accent }]}>
+                    <Text
+                      style={[
+                        styles.dayNumText,
+                        { color: isToday ? '#FFF' : colors.foreground },
+                      ]}
+                    >
+                      {date.getDate()}
+                    </Text>
+                  </View>
+                  {(dayOutfit as any)?.is_carryover && (
+                    <Lucide.Repeat2 size={9} color={colors.accent} />
+                  )}
                 </View>
 
                 {/* Day Outfit Avatar Thumbnail / Empty State */}

@@ -19,6 +19,57 @@ from app.services.trend_scout import run_trend_scout, weekly_trend_scout_refresh
 from app.services.push_service import send_push_notification
 from app.services.stylist_scheduler_brain import generate_scheduled_proposals
 from app.services.i18n import t
+logger = logging.getLogger(__name__) if "logger" in globals() else logging.getLogger(__name__)
+
+_WEEKDAYS_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+
+def compute_scheduled_outfit_span_dates(
+    start_date_str: str,
+    frequency: str | None,
+    weekday: str | None = None,
+) -> list[str]:
+    """Return consecutive YYYY-MM-DD dates covered by a scheduled outfit until the next scheduled day.
+
+    Multi-day frequencies:
+    - ``every_other_day``: start date + next day (2 days).
+    - ``three_times_a_week``: scheduled weekdays {base, base+2, base+4} mod 7 -> fill until next scheduled day.
+    - ``twice_a_week``: scheduled weekdays {base, base+3} mod 7 -> fill until next scheduled day.
+    Single-day frequencies (``everyday``, ``on_weekday``, ``weekdays``, ``weekends``, etc.): ``[start_date_str]``.
+    """
+    if not start_date_str:
+        return []
+    try:
+        start_dt = datetime.strptime(start_date_str[:10], "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return [start_date_str]
+
+    freq = (frequency or "everyday").strip().lower()
+    if freq == "every_other_day":
+        return [
+            start_dt.strftime("%Y-%m-%d"),
+            (start_dt + timedelta(days=1)).strftime("%Y-%m-%d"),
+        ]
+
+    if freq in ("twice_a_week", "three_times_a_week"):
+        chosen = (weekday or "monday").strip().lower()
+        base_idx = _WEEKDAYS_ORDER.index(chosen) if chosen in _WEEKDAYS_ORDER else 0
+        if freq == "twice_a_week":
+            scheduled_indices = {base_idx, (base_idx + 3) % 7}
+        else:
+            scheduled_indices = {base_idx, (base_idx + 2) % 7, (base_idx + 4) % 7}
+
+        span: list[str] = [start_dt.strftime("%Y-%m-%d")]
+        for offset in range(1, 7):
+            candidate = start_dt + timedelta(days=offset)
+            if candidate.weekday() in scheduled_indices:
+                break
+            span.append(candidate.strftime("%Y-%m-%d"))
+        return span
+
+    return [start_dt.strftime("%Y-%m-%d")]
+
+
 from app.services.campaign_service import activate_scheduled_campaigns, expire_overdue_campaigns
 from app.services.credit_manager import (
     charge_credits,
@@ -640,6 +691,15 @@ async def check_scheduler_triggers() -> None:
                     base_idx = weekdays_order.index(chosen_weekday) if chosen_weekday in weekdays_order else 0
                     second_day = weekdays_order[(base_idx + 3) % 7]
                     if current_day_str not in (chosen_weekday, second_day):
+                        continue
+                if frequency == "three_times_a_week":
+                    base_idx = weekdays_order.index(chosen_weekday) if chosen_weekday in weekdays_order else 0
+                    scheduled_days = {
+                        weekdays_order[base_idx],
+                        weekdays_order[(base_idx + 2) % 7],
+                        weekdays_order[(base_idx + 4) % 7],
+                    }
+                    if current_day_str not in scheduled_days:
                         continue
                 if frequency == "every_other_day":
                     yesterday_local_str = (local_now - timedelta(days=1)).strftime("%Y-%m-%d")

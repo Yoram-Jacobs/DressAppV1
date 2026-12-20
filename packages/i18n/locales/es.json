@@ -2522,7 +2522,8 @@
       "bridal_styling": "Estilismo nupcial",
       "editorial_commercial": "Editorial y comercial",
       "sustainable_vintage": "Sostenible y vintage"
-    }
+    },
+    "threeTimesAWeek": "Tres veces por semana"
   },
   "admin": {
     "title": "Administrador",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "¡Guardado como look programado para mañana!",
     "today": "Hoy",
     "tomorrow": "Mañana",
-    "permissionRequired": "Permiso requerido"
+    "permissionRequired": "Permiso requerido",
+    "multiDayCarryover": "Repetido de un conjunto programado"
   },
   "seo": {
     "defaultTitle": "DressApp: Tu armario digital y estilista personal",

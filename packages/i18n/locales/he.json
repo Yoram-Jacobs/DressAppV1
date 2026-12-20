@@ -2535,7 +2535,8 @@
       "bridal_styling": "סטיילינג לכלות",
       "editorial_commercial": "צילומי אופנה ומסחרי",
       "sustainable_vintage": "אופנה בת קיימא ווינטג'"
-    }
+    },
+    "threeTimesAWeek": "שלוש פעמים בשבוע"
   },
   "admin": {
     "title": "ניהול",
@@ -2667,7 +2668,8 @@
     "scheduledTomorrowSuccess": "נשמר כלוק המתוזמן למחר!",
     "today": "היום",
     "tomorrow": "מחר",
-    "permissionRequired": "נדרשת הרשאה"
+    "permissionRequired": "נדרשת הרשאה",
+    "multiDayCarryover": "המשך לוק מתוזמן"
   },
   "seo": {
     "defaultTitle": "DressApp: הארון הדיגיטלי והסטייליסט שלכם",

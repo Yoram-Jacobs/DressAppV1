@@ -2522,7 +2522,8 @@
       "bridal_styling": "ブライダルスタイリング",
       "editorial_commercial": "エディトリアル＆コマーシャル",
       "sustainable_vintage": "サステナブル＆ヴィンテージ"
-    }
+    },
+    "threeTimesAWeek": "週3回"
   },
   "admin": {
     "title": "管理",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "明日のコーディネートとして保存しました！",
     "today": "今日",
     "tomorrow": "明日",
-    "permissionRequired": "権限が必要です"
+    "permissionRequired": "権限が必要です",
+    "multiDayCarryover": "予定コーデからの継続"
   },
   "seo": {
     "defaultTitle": "DressApp: デジタルクローゼット＆パーソナルスタイリスト",

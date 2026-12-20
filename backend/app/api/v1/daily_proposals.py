@@ -172,23 +172,34 @@ async def act_on_daily_proposal(
         if not res:
             raise HTTPException(status_code=404, detail="Proposal not found")
 
-    # Update closet items wear_count and last_worn_at on wear/unwear
+    # Update closet items wear_count and last_worn_at on wear/unwear.
+    # If a scheduled outfit already exists for this date (created by save_outfit, which
+    # already incremented wear_count for single/multi-day spans), skip duplicate +1 here.
     if body.action == "wear":
-        worn_item_ids = [it.get("id") or it.get("closet_item_id") for it in (res.get("items") or []) if it.get("id") or it.get("closet_item_id")]
-        if worn_item_ids:
-            try:
-                await db.closet_items.update_many(
-                    {"id": {"$in": worn_item_ids}, "user_id": user["id"]},
-                    {
-                        "$inc": {"wear_count": 1},
-                        "$set": {
-                            "last_worn_at": today_str,
-                            "updated_at": datetime.now(timezone.utc).isoformat(),
+        existing_scheduled = None
+        try:
+            existing_scheduled = await db.outfits.find_one(
+                {"user_id": user["id"], "usage.date": today_str, "source_workflow": "scheduled"},
+                {"id": 1},
+            )
+        except Exception as chk_err:
+            logger.debug("Could not check existing scheduled outfit for wear dedupe: %s", chk_err)
+        if not existing_scheduled:
+            worn_item_ids = [it.get("id") or it.get("closet_item_id") for it in (res.get("items") or []) if it.get("id") or it.get("closet_item_id")]
+            if worn_item_ids:
+                try:
+                    await db.closet_items.update_many(
+                        {"id": {"$in": worn_item_ids}, "user_id": user["id"]},
+                        {
+                            "$inc": {"wear_count": 1},
+                            "$set": {
+                                "last_worn_at": today_str,
+                                "updated_at": datetime.now(timezone.utc).isoformat(),
+                            }
                         }
-                    }
-                )
-            except Exception as w_err:
-                logger.warning("Failed to increment wear count for items: %s", w_err)
+                    )
+                except Exception as w_err:
+                    logger.warning("Failed to increment wear count for items: %s", w_err)
     elif body.action == "unwear":
         unworn_item_ids = [it.get("id") or it.get("closet_item_id") for it in (res.get("items") or []) if it.get("id") or it.get("closet_item_id")]
         if unworn_item_ids:

@@ -516,7 +516,7 @@ export function SchedulerSettings() {
                 data-testid="scheduler-respect-occupation-switch"
               />
             </div>
-            <div className={`grid grid-cols-1 gap-3 ${frequency === 'on_weekday' ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
+            <div className={`grid grid-cols-1 gap-3 ${['on_weekday', 'twice_a_week', 'three_times_a_week'].includes(frequency) ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
               <div className="">
                 <Label htmlFor="s-freq">{t('profile.notificationFrequency', { defaultValue: 'Frequency' })}</Label>
                 <Select
@@ -531,12 +531,13 @@ export function SchedulerSettings() {
                   <SelectContent>
                     <SelectItem value="everyday">{t('profile.everyday', { defaultValue: 'Everyday' })}</SelectItem>
                     <SelectItem value="every_other_day">{t('profile.everyOtherDay', { defaultValue: 'Every Other Day' })}</SelectItem>
+                    <SelectItem value="three_times_a_week">{t('profile.threeTimesAWeek', { defaultValue: 'Three Times a Week' })}</SelectItem>
                     <SelectItem value="twice_a_week">{t('profile.twiceAWeek', { defaultValue: 'Twice a Week' })}</SelectItem>
                     <SelectItem value="on_weekday">{t('profile.onWeekday', { defaultValue: 'On Weekday' })}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              {frequency === 'on_weekday' && (
+              {['on_weekday', 'twice_a_week', 'three_times_a_week'].includes(frequency) && (
                 <div className="">
                   <Label htmlFor="s-day">{t('profile.chooseDay', { defaultValue: 'Choose Day' })}</Label>
                   <Select

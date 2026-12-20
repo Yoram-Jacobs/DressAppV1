@@ -2522,7 +2522,8 @@
       "bridal_styling": "Свадебный стайлинг",
       "editorial_commercial": "Эдиториал и коммерция",
       "sustainable_vintage": "Устойчивая мода и винтаж"
-    }
+    },
+    "threeTimesAWeek": "Три раза в неделю"
   },
   "admin": {
     "title": "Админ",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "Сохранено как запланированный образ на завтра!",
     "today": "Сегодня",
     "tomorrow": "Завтра",
-    "permissionRequired": "Требуется разрешение"
+    "permissionRequired": "Требуется разрешение",
+    "multiDayCarryover": "Продолжение запланированного образа"
   },
   "seo": {
     "defaultTitle": "DressApp: ваш цифровой гардероб и стилист",

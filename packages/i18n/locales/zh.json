@@ -2522,7 +2522,8 @@
       "bridal_styling": "新娘造型",
       "editorial_commercial": "杂志与商业拍摄",
       "sustainable_vintage": "可持续与复古"
-    }
+    },
+    "threeTimesAWeek": "每周三次"
   },
   "admin": {
     "title": "管理",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "已保存为明日穿搭！",
     "today": "今天",
     "tomorrow": "明天",
-    "permissionRequired": "需要权限"
+    "permissionRequired": "需要权限",
+    "multiDayCarryover": "延续自计划穿搭"
   },
   "seo": {
     "defaultTitle": "DressApp：您的数字衣橱与个人造型师",

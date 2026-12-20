@@ -2522,7 +2522,8 @@
       "bridal_styling": "تنسيق العرائس",
       "editorial_commercial": "تحريري وتجاري",
       "sustainable_vintage": "مستدام وفينتاج"
-    }
+    },
+    "threeTimesAWeek": "ثلاث مرات في الأسبوع"
   },
   "admin": {
     "title": "الإدارة",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "تم الحفظ كزي مجدول للغد!",
     "today": "اليوم",
     "tomorrow": "غداً",
-    "permissionRequired": "مطلوب إذن"
+    "permissionRequired": "مطلوب إذن",
+    "multiDayCarryover": "مكرر من إطلالة مجدولة"
   },
   "seo": {
     "defaultTitle": "DressApp: خزانتكم الرقمية ومنسّقكم الشخصي",

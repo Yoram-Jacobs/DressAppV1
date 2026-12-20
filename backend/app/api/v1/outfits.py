@@ -259,28 +259,96 @@ async def save_outfit(
     if payload.aesthetic_evaluation is not None:
         doc["aesthetic_evaluation"] = payload.aesthetic_evaluation
 
-    # Insert Saved Outfit
-    await db.outfits.insert_one(doc)
+    # Determine multi-day carryover dates for scheduled outfits (e.g., twice / three times a week, every other day)
+    carryover_dates: list[str] = []
+    if (payload.source_workflow or "custom") == "scheduled" and payload.usage and payload.usage.date:
+        from app.services.scheduler import compute_scheduled_outfit_span_dates
 
-    # Update Closet Items: increment wear count and set last_worn_at
+        sched = user.get("scheduler_settings") or {}
+        span_dates = compute_scheduled_outfit_span_dates(
+            worn_date,
+            sched.get("frequency"),
+            sched.get("weekday"),
+        )
+        if len(span_dates) > 1:
+            future_dates = span_dates[1:]
+            existing_dates: set[str] = set()
+            try:
+                cur = db.outfits.find(
+                    {"user_id": user["id"], "usage.date": {"$in": future_dates}},
+                    {"usage.date": 1, "_id": 0},
+                )
+                if hasattr(cur, "__aiter__"):
+                    async for existing in cur:
+                        ex_date = (existing.get("usage") or {}).get("date")
+                        if ex_date:
+                            existing_dates.add(str(ex_date))
+                elif hasattr(cur, "to_list"):
+                    res_list = cur.to_list(length=len(future_dates))
+                    if hasattr(res_list, "__await__"):
+                        res_list = await res_list
+                    for existing in (res_list or []):
+                        ex_date = (existing.get("usage") or {}).get("date")
+                        if ex_date:
+                            existing_dates.add(str(ex_date))
+            except Exception as ex_err:
+                logger.debug("Could not check existing future outfits for span fill: %s", ex_err)
+            for cand_date in future_dates:
+                if cand_date in existing_dates:
+                    break
+                carryover_dates.append(cand_date)
+
+    actual_dates = [worn_date, *carryover_dates]
+    carryover_docs: list[dict[str, Any]] = []
+    if carryover_dates:
+        doc["span_group_id"] = outfit_id
+        doc["span_dates"] = actual_dates
+        doc["is_carryover"] = False
+        for carry_date in carryover_dates:
+            c_doc = {
+                **doc,
+                "id": str(uuid.uuid4()),
+                "usage": {**usage_dict, "date": carry_date},
+                "span_group_id": outfit_id,
+                "parent_outfit_id": outfit_id,
+                "span_dates": actual_dates,
+                "is_carryover": True,
+                "use_count": 1,
+            }
+            carryover_docs.append(c_doc)
+
+    # Insert Saved Outfit (and linked carryover days, if any)
+    await db.outfits.insert_one(doc)
+    for c_doc in carryover_docs:
+        await db.outfits.insert_one(c_doc)
+
+    # Update Closet Items: increment wear count by the actual number of days worn and set last_worn_at
     closet_item_ids = [g.closet_item_id for g in payload.garments if g.closet_item_id]
     if closet_item_ids:
-        # Update last_worn_at to usage date (or current date as fallback)
         await db.closet_items.update_many(
             {"id": {"$in": closet_item_ids}, "user_id": user["id"]},
             {
-                "$inc": {"wear_count": 1},
+                "$inc": {"wear_count": len(actual_dates)},
                 "$set": {
-                    "last_worn_at": worn_date,
+                    "last_worn_at": actual_dates[-1],
                     "updated_at": now,
                 },
             },
         )
 
-    logger.info("Saved outfit id=%s user_id=%s", outfit_id, user["id"])
+    logger.info(
+        "Saved outfit id=%s user_id=%s days=%d (%s)",
+        outfit_id,
+        user["id"],
+        len(actual_dates),
+        ",".join(actual_dates),
+    )
     from app.services.sync_service import broadcast_sync_event
     await broadcast_sync_event(user["id"], "lookbook_updated", {"action": "create", "outfit_id": outfit_id})
-    return _safe_doc(doc)
+    result = _safe_doc(doc)
+    if carryover_docs:
+        result["created_outfits"] = [_safe_doc(d) for d in [doc, *carryover_docs]]
+    return result
 
 
 @router.delete("/{outfit_id}")

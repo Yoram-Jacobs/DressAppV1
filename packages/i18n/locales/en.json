@@ -2522,7 +2522,8 @@
       "bridal_styling": "Bridal Styling",
       "editorial_commercial": "Editorial & Commercial",
       "sustainable_vintage": "Sustainable & Vintage"
-    }
+    },
+    "threeTimesAWeek": "Three Times a Week"
   },
   "admin": {
     "title": "Admin",
@@ -2654,7 +2655,8 @@
     "selectSavedOutfit": "Select Saved Outfit",
     "today": "Today",
     "tomorrow": "Tomorrow",
-    "permissionRequired": "Permission Required"
+    "permissionRequired": "Permission Required",
+    "multiDayCarryover": "Repeated from scheduled outfit"
   },
   "seo": {
     "defaultTitle": "DressApp: Your digital closet and stylist",

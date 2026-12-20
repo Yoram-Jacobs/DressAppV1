@@ -2522,7 +2522,8 @@
       "bridal_styling": "Stylisme mariée",
       "editorial_commercial": "Éditorial & commercial",
       "sustainable_vintage": "Durable & vintage"
-    }
+    },
+    "threeTimesAWeek": "Trois fois par semaine"
   },
   "admin": {
     "title": "Administrateur",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "Enregistré comme tenue programmée pour demain !",
     "today": "Aujourd’hui",
     "tomorrow": "Demain",
-    "permissionRequired": "Autorisation requise"
+    "permissionRequired": "Autorisation requise",
+    "multiDayCarryover": "Reconduit depuis la tenue planifiée"
   },
   "seo": {
     "defaultTitle": "DressApp : Votre dressing numérique et styliste",

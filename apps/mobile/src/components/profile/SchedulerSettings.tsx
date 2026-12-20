@@ -31,9 +31,11 @@ import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
 import { CompactSelectField, SegmentedControl } from './CompactSettingsControls';
 
 const FREQUENCIES = [
-  { id: 'everyday', label: 'Everyday' },
-  { id: 'workdays', label: 'Workdays' },
-  { id: 'weekly', label: 'Weekly' },
+  { id: 'everyday', labelKey: 'profile.everyday', defaultLabel: 'Everyday' },
+  { id: 'every_other_day', labelKey: 'profile.everyOtherDay', defaultLabel: 'Every Other Day' },
+  { id: 'three_times_a_week', labelKey: 'profile.threeTimesAWeek', defaultLabel: 'Three Times a Week' },
+  { id: 'twice_a_week', labelKey: 'profile.twiceAWeek', defaultLabel: 'Twice a Week' },
+  { id: 'on_weekday', labelKey: 'profile.onWeekday', defaultLabel: 'On Weekday' },
 ];
 
 const STYLES = [
@@ -100,6 +102,7 @@ export function SchedulerSettings({
   const { items: closetItems } = useClosetStore({ prewarm: true });
   const [tagDraft, setTagDraft] = useState('');
   const [styleModalOpen, setStyleModalOpen] = useState(false);
+  const [freqModalOpen, setFreqModalOpen] = useState(false);
   const [showClosetTags, setShowClosetTags] = useState(false);
 
   const activeDescription = description !== undefined ? description : customStyle;
@@ -211,20 +214,30 @@ export function SchedulerSettings({
         </View>
       </View>
 
-      {/* Frequency (single-row segmented control) */}
+      {/* Frequency selector */}
       <View style={styles.field}>
-        <Text style={[styles.label, { color: colors.foreground }]}>
-          {t('profile.frequency', { defaultValue: 'Frequency' })}
-        </Text>
-        <SegmentedControl
-          value={frequency}
-          onChange={setFrequency}
-          options={FREQUENCIES.map((f) => ({
-            value: f.id,
-            label: t(`profile.scheduler.${f.id}`, { defaultValue: f.label }),
-          }))}
+        <CompactSelectField
+          label={t('profile.frequency', { defaultValue: 'Frequency' })}
+          valueLabel={(() => {
+            const hit = FREQUENCIES.find((f) => f.id === (frequency || 'everyday'));
+            return hit ? t(hit.labelKey, { defaultValue: hit.defaultLabel }) : frequency || '';
+          })()}
+          placeholder={t('profile.frequency', { defaultValue: 'Frequency' })}
+          onPress={() => setFreqModalOpen(true)}
         />
       </View>
+
+      <TaxonomySelectModal
+        visible={freqModalOpen}
+        title={t('profile.frequency', { defaultValue: 'Frequency' })}
+        selectedValue={frequency || 'everyday'}
+        options={FREQUENCIES.map((f) => ({
+          value: f.id,
+          label: t(f.labelKey, { defaultValue: f.defaultLabel }),
+        }))}
+        onSelect={setFrequency}
+        onClose={() => setFreqModalOpen(false)}
+      />
 
       <TaxonomySelectModal
         visible={styleModalOpen}

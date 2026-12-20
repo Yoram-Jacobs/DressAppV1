@@ -2522,7 +2522,8 @@
       "bridal_styling": "Braut-Styling",
       "editorial_commercial": "Editorial & Werbung",
       "sustainable_vintage": "Nachhaltig & Vintage"
-    }
+    },
+    "threeTimesAWeek": "Dreimal pro Woche"
   },
   "admin": {
     "title": "Admin",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "Als geplantes Outfit für morgen gespeichert!",
     "today": "Heute",
     "tomorrow": "Morgen",
-    "permissionRequired": "Berechtigung erforderlich"
+    "permissionRequired": "Berechtigung erforderlich",
+    "multiDayCarryover": "Aus geplantem Outfit fortgesetzt"
   },
   "seo": {
     "defaultTitle": "DressApp: Ihr digitaler Kleiderschrank und Stylist",

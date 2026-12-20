@@ -2522,7 +2522,8 @@
       "bridal_styling": "ब्राइडल स्टाइलिंग",
       "editorial_commercial": "एडिटोरियल और कमर्शियल",
       "sustainable_vintage": "सस्टेनेबल और विंटेज"
-    }
+    },
+    "threeTimesAWeek": "सप्ताह में तीन बार"
   },
   "admin": {
     "title": "व्यवस्थापक",
@@ -2654,7 +2655,8 @@
     "scheduledTomorrowSuccess": "कल के शेड्यूल किए गए आउटफिट के रूप में सहेजा गया!",
     "today": "आज",
     "tomorrow": "कल",
-    "permissionRequired": "अनुमति आवश्यक है"
+    "permissionRequired": "अनुमति आवश्यक है",
+    "multiDayCarryover": "निर्धारित आउटफ़िट से दोहराया गया"
   },
   "seo": {
     "defaultTitle": "DressApp: आपकी डिजिटल अलमारी और स्टाइलिस्ट",
