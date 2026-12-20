@@ -239,6 +239,8 @@ async def create_listing(
         sub_category=(closet_item or {}).get("sub_category") or (closet_item or {}).get("subcategory"),
         item_type=(closet_item or {}).get("item_type"),
         sleeve_length=(closet_item or {}).get("sleeve_length"),
+        footwear_anatomy=(closet_item or {}).get("footwear_anatomy"),
+        garment_anatomy=(closet_item or {}).get("garment_anatomy"),
         group_id=(closet_item or {}).get("group_id"),
         group_role=(closet_item or {}).get("group_role"),
         group_items=group_items_snapshot,
@@ -672,6 +674,8 @@ async def get_listing(
         or not listing.get("group_items")
         or not listing.get("sub_category")
         or not listing.get("item_type")
+        or not listing.get("garment_anatomy")
+        or not listing.get("footwear_anatomy")
     ):
         try:
             closet_item = await repos.find_one(db.closet_items, {"id": listing["closet_item_id"]})
@@ -686,6 +690,10 @@ async def get_listing(
                     listing["item_type"] = closet_item.get("item_type")
                 if not listing.get("sleeve_length") and closet_item.get("sleeve_length"):
                     listing["sleeve_length"] = closet_item.get("sleeve_length")
+                if not listing.get("garment_anatomy") and closet_item.get("garment_anatomy"):
+                    listing["garment_anatomy"] = closet_item.get("garment_anatomy")
+                if not listing.get("footwear_anatomy") and closet_item.get("footwear_anatomy"):
+                    listing["footwear_anatomy"] = closet_item.get("footwear_anatomy")
                 if not listing.get("group_id") and closet_item.get("group_id"):
                     listing["group_id"] = closet_item.get("group_id")
                 if not listing.get("group_role") and closet_item.get("group_role"):

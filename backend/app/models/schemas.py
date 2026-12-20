@@ -537,6 +537,8 @@ class Listing(BaseDoc):
     sub_category: str | None = None
     item_type: str | None = None
     sleeve_length: str | None = None
+    footwear_anatomy: FootwearAnatomy | dict[str, Any] | None = None
+    garment_anatomy: GarmentAnatomy | dict[str, Any] | None = None
     group_id: str | None = None
     group_role: Literal["host", "member"] | None = None
     group_items: list[dict[str, Any]] = Field(default_factory=list)
