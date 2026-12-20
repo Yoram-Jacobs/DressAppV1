@@ -369,7 +369,7 @@ export const RE_DRESS_STRAPLESS = buildUnicodeTermRegex([
   'strapless', 'tube', 'bandeau', 'bustier', 'corset', 'sweetheart',
   'סטרפלס', 'בנדו', 'קורסט', 'מחוך', 'בוסטייה', 'טיוב', 'לב',
   'sans bretelles', 'trägerlos', 'palabra de honor', 'sin tirantes',
-  'בדון حمالات', 'без бретелей', '抹胸', 'チューブトップ', '오프숄더',
+  'بدون حمالات', 'без бретелей', '抹胸', 'チューブトップ', '오프숄더',
 ]);
 
 export const RE_DRESS_HALTER = buildUnicodeTermRegex([

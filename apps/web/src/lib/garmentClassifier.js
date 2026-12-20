@@ -106,19 +106,25 @@ export function inferRoleFromName(title) {
   if (!text) return null;
   // 1. Wearable core apparel (outerwear, dress, bottom, top, shoes) takes precedence
   // over accessory details (e.g. "מעיל טרנץ' עם חגורה", "belted trench coat", "dress with tie", "pants with belt").
-  if (/(?:^|[^\p{L}\p{N}])(?:overcoat|trench|coat|coats|jacket|jackets|blazer|blazers|cardigan|cardigans|parka|parkas|windbreaker|bomber|overshirt|[הו]?(?:מעיל|ז['’׳]קט|ג['’׳]קט|טרנץ['’׳]?|בלייזר|קרדיגן))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'outerwear';
-  if (/(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuit|jumpsuits|romper|rompers|kaftan|caftan|abaya|anarkali|saree|sari|lehenga|thobe|galabiya|jalabiya|achkan|sherwani|kurta\s+set|[הו]?(?:שמלה|שמלת|אוברול|סרבל|גלבייה|גלביה|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה))(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|watch)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
-  if (/(?:^|[^\p{L}\p{N}])(?:pants|jeans|trousers|chinos?|cargo|shorts|skirt|skirts|leggings|joggers|slacks|sweatpants|[הו]?(?:מכנס(?:יים|י)?|ג['’]ינס|חצאית|חצאיות|שורטס|טייץ))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
+  if (/(?:^|[^\p{L}\p{N}])(?:overcoat|trench|coat|coats|jacket|jackets|blazer|blazers|cardigan|cardigans|parka|parkas|windbreaker|bomber|overshirt|cape|capes|poncho|ponchos|[הו]?(?:מעיל|ז['’׳]קט|ג['’׳]קט|טרנץ['’׳]?|בלייזר|קרדיגן|שכמי[הת]|פונצ['’׳]?ו)|عباءة\s*كاب|كاب|بونشو|capa|manteau\s*cape|umhang|mantella|накидка|пончо|斗篷|披肩外套|ケープ|ポンチョ|케이프|판초|केप|पोंचो)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'outerwear';
+  if (/(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuit|jumpsuits|romper|rompers|overalls?|bodysuit|bodysuits|one[-\s]?piece\s+swimsuit|swimsuit|swimsuits|bathing\s+suit|maillot|kaftan|caftan|abaya|anarkali|saree|sari|lehenga|thobe|galabiya|jalabiya|achkan|sherwani|kurta\s+set|[הו]?(?:שמלה|שמלת|אוברול|סרבל|בגד\s*גוף|בגד\s*ים|גלבייה|גלביה|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה)|جمبسوت|رومبر|سالوبيت|بودي\s*سوت|مايوه|ملابس\s*سباحة)(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|tights|watch)|swim\s+(?:trunks|shorts|briefs))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
+  if (/(?:^|[^\p{L}\p{N}])(?:bikini\s+top|swim\s+top)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
+  if (/(?:^|[^\p{L}\p{N}])(?:bikini\s+bottoms?|swim\s+(?:trunks|shorts|briefs)|board\s*shorts?)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
+  if (/(?:^|[^\p{L}\p{N}])(?:bikini|bikinis|ביקיני|بيكيني|biquíni|бикини|比基尼|ビキニ|비키니|बिकिनी)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'dress';
+  if (/(?:^|[^\p{L}\p{N}])(?:pants|jeans|trousers|chinos?|cargo|shorts|skirt|skirts|leggings|tights|pantyhose|stockings?|joggers|slacks|sweatpants|[הו]?(?:מכנס(?:יים|י)?|ג['’]ינס|חצאית|חצאיות|שורטס|טייץ|גרביונ(?:ים)?)|كولون|جوارب\s*طويلة|collants?|strumpfhose|collant|meia-?calça|panty|колготки|裤袜|连裤袜|丝袜|タイツ|パンスト|타이츠|스타킹|टाइट्स)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bottom';
   if (/(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tees?|shirt|shirts|blouse|blouses|sweater|sweaters|hoodie|hoodies|sweatshirt|sweatshirts|pullover|pullovers|polo|tank|camisole|kurta|kurti|tunic|[הו]?(?:חולצ(?:ה|ת|ות)?|סוודר(?:ים)?|גופי(?:ה|יה|ית|יות)|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
   if (/(?:^|[^\p{L}\p{N}])(?:shoes?|footwear|sneakers?|boots?|sandals?|loafers?|heels?|flats?(?!\s*(?:cap|hat|brim|crown|front|lay|knit))|[הו]?(?:הנעלה|נעליים|נעלי|מגפיים|מגפי|מגפונים|סנדלים))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'shoes';
+  if (/(?:^|[^\p{L}\p{N}])(?:socks?|ankle\s*socks?|crew\s*socks?|knee\s*socks?|no-?show\s*socks?|footies|[הו]?(?:גרביים|גרבי|גרב)|جورب|جوارب|calcetines?|chaussettes?|socken|calzini|calze|meias?|sokken|носки|袜子|短袜|长袜|靴下|ソックス|양말|मोज़े|मोजे)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
+  if (/(?:^|[^\p{L}\p{N}])(?:earrings?|studs?|hoops?(?:\s+earrings?)?|drop\s+earrings?|[הו]?(?:עגיל(?:ים)?)|أقراط|حلق|pendientes?|aretes?|boucles?\s*d['’]oreilles?|ohrringe?|orecchini|brincos?|oorbellen|серьги|сережки|耳环|耳钉|ピアス|イヤリング|귀걸이|झुमके|इयररिंग्स?)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
+  if (/(?:^|[^\p{L}\p{N}])(?:rings?|signet\s+ring|band\s+ring|cocktail\s+ring|[הו]?(?:טבעת|טבעות)|خاتم|خواتم|anillo|bague|anello|anel|кольцо|кольца|戒指|指环|指輪|リング|반지|अंगूठी)(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:ring\s+spun|o-?ring|d-?ring|key\s*ring)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'accessory';
   if (/(?:^|[^\p{L}\p{N}])(?:hats?|caps?|headwear|beanies?|berets?|bandanas?|bandannas?|do-?rags?|durags?|kerchiefs?|headbands?|head\s*bands?|sweatbands?|hairbands?|hair\s*bands?|visors?|snapbacks?|skullcaps?|toques?|tuques?|watch\s*cap|fedoras?|trilby|panama|bowler|derby|boater|sun\s*hat|cowboy|stetson|western\s*hat|ranch\s*hat|outback|cattleman|kippahs?|yarmulkes?|newsboy|gatsby|cabbie|flat\s*cap|driver\s*cap|driving\s*cap|ivy\s*cap|scally|duckbill|baker\s*boy|hair\s*scarf|head\s*scarf|headscarf|headscarves|head\s*wrap|headwrap|turban|hijabs?|khimar|shayla|al-?amira|chador|niqab|jilbab|tichel|mitpachat|[הו]?(?:כובע|מגבעת|פדורה|קאובוי|באולר|דרבי|מצחייה|קסקט|מטפחת|כיסוי\s*ראש|טורבן|טיכל|כיפה|ברט|בנדנה|בנדנות|סרט\s*ראש|סרט\s*זיעה|קשת|חיג['’׳]?אב|חג['’׳]?אב)|حجاب|خمار|شيلة|طرحة|히잡)(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'headwear';
   if (/(?:^|[^\p{L}\p{N}])(?:glasses|sunglasses|eyewear|[הו]?משקפ(?:יים|י))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'glasses';
   if (/(?:^|[^\p{L}\p{N}])(?:bags?|purse|tote|backpack|handbag|satchel|crossbody|[הו]?(?:תיק|ארנק))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'bag';
   if (isGloveText(text)) return 'gloves';
   if (/(?:^|[^\p{L}\p{N}])(?:wristwatch|smartwatch|watch|watches|timepiece|bracelet|bracelets|bangle|[הו]?(?:שעון\s+יד|שעון|צמיד))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'watch';
-  if (/(?:^|[^\p{L}\p{N}])(?:necktie|bow\s*tie|bowtie|cravat|necklace|pendant|choker|scarf|scarves|shawl|stole|pashmina|tie(?!\s*(?:dye|front|waist|belt|up|shoe))|[הו]?(?:עניבה|עניבת|פפיון|שרשרת|צעיף|צעיפים|שאל))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'necktie';
+  if (/(?:^|[^\p{L}\p{N}])(?:necktie|bow\s*tie|bowtie|cravat|necklace|pendant|choker|scarf|scarves|shawl|stole|pashmina|tie(?!\s*(?:dye|front|waist|belt|up|shoe))|[הו]?(?:עניבה|עניבת|פפיון|שרשרת|צ['’׳]?וקר|צעיף|צעיפים|שאל))(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'necktie';
   if (/(?:^|[^\p{L}\p{N}])(?:belts?|[הו]?(?:חגורה|חגורת))(?=$|[^\p{L}\p{N}])/iu.test(text) && !/(?:^|[^\p{L}\p{N}])belt\s*(?:bag|loop)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
-    if (/(?:^|[^\p{L}\p{N}])(?:trench|coat|jacket|blazer|dress|pants|trousers|shirt|[הו]?(?:מעיל|טרנץ|שמלה|מכנס|חולצה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return null;
+    if (/(?:^|[^\p{L}\p{N}])(?:trench|coat|jacket|blazer|dress|jumpsuit|romper|overalls|cape|poncho|robe|pants|trousers|shirt|[הו]?(?:מעיל|טרנץ|שמלה|אוברול|סרבל|שכמיה|חלוק|מכנס|חולצה))(?=$|[^\p{L}\p{N}])/iu.test(text)) return null;
     return 'belt';
   }
   if (/(?:^|[^\p{L}\p{N}])jersey(?=$|[^\p{L}\p{N}])/iu.test(text)) return 'top';
@@ -156,19 +162,25 @@ function normalizeDeclaredGarmentRole(role, category, title) {
     r === 'outerwear' || r === 'coat' || r === 'jacket' ||
     r === 'mid_layer' || r === 'mid layer' || r === 'mid-layer' ||
     r === 'outer_layer' || r === 'outer layer' || r === 'outer layer / shell' ||
-    r === 'shell' || r === 'shell_layer'
+    r === 'shell' || r === 'shell_layer' ||
+    r === 'cape' || r === 'poncho'
   ) return 'outerwear';
-  if (r === 'dress' || r === 'full_body' || r === 'one_piece') return 'dress';
-  if (r === 'bottom' || r === 'pants' || r === 'skirt' || r === 'shorts') return 'bottom';
+  if (
+    r === 'dress' || r === 'full_body' || r === 'one_piece' ||
+    r === 'jumpsuit' || r === 'romper' || r === 'overalls' ||
+    r === 'swimsuit' || r === 'swimwear' || r === 'bikini' || r === 'bodysuit'
+  ) return 'dress';
+  if (r === 'bottom' || r === 'pants' || r === 'skirt' || r === 'shorts' || r === 'tights') return 'bottom';
   if (r === 'top' || r === 'shirt' || r === 'base_layer' || r === 'base layer' || r === 'base-layer') return 'top';
   if (r === 'shoes' || r === 'footwear') return 'shoes';
   if (r === 'gloves' || r === 'glove' || r === 'mittens' || r === 'mitten') return 'gloves';
-  if (r === 'watch' || r === 'wristwatch') return 'watch';
-  if (r === 'necktie' || r === 'tie' || r === 'necklace' || r === 'scarf') return 'necktie';
+  if (r === 'watch' || r === 'wristwatch' || r === 'bracelet') return 'watch';
+  if (r === 'necktie' || r === 'tie' || r === 'bowtie' || r === 'bow_tie' || r === 'necklace' || r === 'choker' || r === 'scarf' || r === 'shawl') return 'necktie';
   if (r === 'headwear' || r === 'hat' || r === 'hijab') return 'headwear';
   if (r === 'glasses') return 'glasses';
   if (r === 'belt') return 'belt';
   if (r === 'bag') return 'bag';
+  if (r === 'socks' || r === 'sock' || r === 'earrings' || r === 'earring' || r === 'ring' || r === 'jewelry') return 'accessory';
 
   // 1b. Specific Accessories (Gloves, Headscarf/Headwrap, Wristwatch, Necktie, Belt) checked before general tops/outerwear
   if (isGloveText(text)) {
@@ -180,26 +192,26 @@ function normalizeDeclaredGarmentRole(role, category, title) {
   if (/(?:(?:^|[^\p{L}\p{N}])(?:wristwatch|smartwatch|watch|watches|timepiece|bracelet|bracelets|bangle|montre|uhr|reloj|orologio|שעון\s*יד|שעון|צמיד|ساعة|часы)(?=$|[^\p{L}\p{N}])|手表|腕表|腕時計|시계|손목시계)/iu.test(text)) {
     return 'watch';
   }
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:necktie|bow\s*tie|bowtie|cravat|necklace|pendant|choker|neck\s*scarf|scarf|scarves|shawl|stole|pashmina|cravate|collier|krawatte|halskette|corbata|collar|cravatta|collana|écharpe|echarpe|bufanda|schal|sciarpa|tie(?!\s*(?:dye|front|waist|belt|up|shoe))|עניבה|עניבת|פפיון|שרשרת|צעיף|צעיפים|שאל|ושאל|ربطة\s*عنق|قلادة|وشاح|галстук|ожерелье|шарф)(?=$|[^\p{L}\p{N}])|领带|项链|围巾|ネクタイ|ネックレス|マフラー|넥타이|목걸이|스카프|목도리)/iu.test(text)) {
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:necktie|bow\s*tie|bowtie|cravat|necklace|pendant|choker|neck\s*scarf|scarf|scarves|shawl|stole|pashmina|cravate|collier|krawatte|halskette|corbata|collar|cravatta|collana|écharpe|echarpe|bufanda|schal|sciarpa|tie(?!\s*(?:dye|front|waist|belt|up|shoe))|עניבה|עניבת|פפיון|שרשרת|צ['’׳]?וקר|צעיף|צעיפים|שאל|ושאל|ربطة\s*عنق|ربطة\s*فراشة|قلادة|شوكر|وشاح|شال|галстук|бабочка|ожерелье|чокер|шарф|платок|шаль)(?=$|[^\p{L}\p{N}])|领带|领结|项链|项圈|围巾|披肩|ネクタイ|蝶ネクタイ|ネックレス|チョーカー|マフラー|ショール|넥타이|보타이|목걸이|초커|스카프|목도리|숄)/iu.test(text)) {
     return 'necktie';
   }
-  const hasCoreClothingKeywords = /(?:^|[^\p{L}\p{N}])(?:outerwear|jacket|jackets|coat|coats|blazer|blazers|cardigan|parka|overcoat|trench|windbreaker|bomber|shrug|bolero|dress|dresses|gown|jumpsuit|romper|pants|jeans|trousers|shorts|skirt|skirts|leggings|top|tops|shirt|shirts|blouse|sweater|hoodie|tee|tees|hat|cap|headwear|beanie|bandana|bandanna|headband|sweatband|[הו]?(?:מעיל|ז['’]קט|ג['’]קט|בלייזר|עליונית|קרדיגן|שמלה|שמלת|מכנסיים|מכנס|חצאית|שורטס|חולצה|חולצת|כובע|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}])/iu.test(text);
+  const hasCoreClothingKeywords = /(?:(?:^|[^\p{L}\p{N}])(?:outerwear|jacket|jackets|coat|coats|blazer|blazers|cardigan|parka|overcoat|trench|windbreaker|bomber|shrug|bolero|cape|capes|poncho|ponchos|dress|dresses|gown|jumpsuit|romper|overalls|bodysuit|swimsuit|bikini|pants|jeans|trousers|shorts|skirt|skirts|leggings|tights|top|tops|shirt|shirts|blouse|sweater|hoodie|tee|tees|hat|cap|headwear|beanie|bandana|bandanna|headband|sweatband|[הו]?(?:מעיל|ז['’]קט|ג['’]קט|בלייזר|עליונית|קרדיגן|שכמי[הת]|פונצ['’׳]?ו|שמלה|שמלת|אוברול|סרבל|בגד\s*גוף|בגד\s*ים|ביקיני|מכנסיים|מכנס|חצאית|שורטס|גרביונ(?:ים)?|חולצה|חולצת|כובע|קורטה|כורטה|קורטי|טוניקה))(?=$|[^\p{L}\p{N}]))/iu.test(text);
   if (/(?:(?:^|[^\p{L}\p{N}])(?:belts?|cinturón|cinturon|ceinture|gürtel|guertel|cintura|cinto|riem|[הו]?(?:חגורה|חגורות|חגורת)|חגור|حزام|пояс|ремень)(?=$|[^\p{L}\p{N}])|腰带|皮带|ベルト|बेल्ट|벨트|허리띠)/iu.test(text) && !hasCoreClothingKeywords) {
     return 'belt';
   }
 
   // 2. Multi-lingual Outerwear (checked BEFORE general tops/bottoms)
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:outerwear|mid\s*layer|outer\s*layer|shell\s*layer|jackets?|coats?|blazers?|cardigans?|parkas?|overcoats?|trench|windbreakers?|bombers?|shrugs?|boleros?|ropa de abrigo|cazadora|chaleco|capa\s*intermedia|capa\s*exterior|vêtements?\s*d['’]extérieur|couche\s*intermédiaire|couche\s*externe|veste|manteau|gilet|outdoor-bekleidung|oberbekleidung|zwischenschicht|außenschicht|jacke|mantel|weste|capispalla|strato\s*intermedio|strato\s*esterno|giacca|cappotto|casacos e jaquetas|camada\s*intermediária|camada\s*externa|agasalho|jaqueta|casaco|cardigã|buitenmode|tussenlaag|buitenlaag|[הו]?(?:מעיל|ז['’]קט|ג['’]קט|בלייזר|עליונית|קרדיגן|שכבת\s*ביניים|שכבה\s*חיצונית|מעטפת)|וסט|ملابس\s*خارجية|طبقة\s*متوسطة|طبقة\s*خارجية|معطف|سترة|جاكيت|بليزر|كارديجان|верхняя\s*одежда|средний\s*слой|внешний\s*слой|куртка|пальто|пиджак|блейзер|кардиган)(?=$|[^\p{L}\p{N}])|外套|大衣|夹克|西装|开衫|中间层|外层|アウター|コート|ブレザー|カーディガン|ミッドレイヤー|アウターレイヤー|आउटरवियर|जैकेट|कोट|ब्लेज़र|मध्य\s*परत|बाहरी\s*परत|아우터|재킷|코트|블레이저|가디건)/iu.test(text)) {
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:outerwear|mid\s*layer|outer\s*layer|shell\s*layer|jackets?|coats?|blazers?|cardigans?|parkas?|overcoats?|trench|windbreakers?|bombers?|shrugs?|boleros?|capes?|ponchos?|ropa de abrigo|cazadora|chaleco|capa\s*intermedia|capa\s*exterior|capa|vêtements?\s*d['’]extérieur|couche\s*intermédiaire|couche\s*externe|veste|manteau|gilet|outdoor-bekleidung|oberbekleidung|zwischenschicht|außenschicht|jacke|mantel|weste|umhang|capispalla|strato\s*intermedio|strato\s*esterno|giacca|cappotto|mantella|casacos e jaquetas|camada\s*intermediária|camada\s*externa|agasalho|jaqueta|casaco|cardigã|buitenmode|tussenlaag|buitenlaag|[הו]?(?:מעיל|ז['’]קט|ג['’]קט|בלייזר|עליונית|קרדיגן|שכמי[הת]|פונצ['’׳]?ו|שכבת\s*ביניים|שכבה\s*חיצונית|מעטפת)|וסט|ملابس\s*خارجية|طبقة\s*متوسطة|طبقة\s*خارجية|معطف|سترة|جاكيت|بليزر|كارديجان|كاب|بونشو|верхняя\s*одежда|средний\s*слой|внешний\s*слой|куртка|пальто|пиджак|блейзер|кардиган|накидка|пончо)(?=$|[^\p{L}\p{N}])|外套|大衣|夹克|西装|开衫|斗篷|斗蓬|披肩外套|中间层|外层|アウター|コート|ブレザー|カーディガン|ケープ|ポンチョ|ミッドレイヤー|アウターレイヤー|आउटरवियर|जैकेट|कोट|ब्लेज़र|केप|पोंचो|मध्य\s*परत|बाहरी\s*परत|아우터|재킷|코트|블레이저|가디건|케이프|판초)/iu.test(text)) {
     return 'outerwear';
   }
 
-  // 3. Multi-lingual Dress & Full Body (including cultural attire)
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuits?|rompers?|overalls?|one_piece|full_body|abaya|kaftan|caftan|thobe|achkan|saree|sari|lehenga|anarkali|kurti|kimono|hanbok|kurta\s+set|cuerpo entero|vestido|mono|corps entier|robe|combinaison|ganzkörper|kleid|completi e abiti|abito|tuta|corpo inteiro|macacão|volledig lichaam|jurk|שמלה|שמלת|שמלות|אוברול|סרבל|חלוק|גלבייה|גלביה|חלק\s*שלם|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה|תוב|قطعة\s*كاملة|فستان|جمبسوت|عباية|قفطان|ثوب|جلابية|полный\s*образ|плать[ея]|комбинезон)(?=$|[^\p{L}\p{N}])|连体|套装|连衣裙|裙装|ワンピース|ドレス|オールインワン|फुल बॉडी|साड़ी|लहंगा|드레스|원피스|점프수트)/iu.test(text) && !/(?:^|[^\p{L}\p{N}])dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|watch)(?=$|[^\p{L}\p{N}])/iu.test(text)) {
+  // 3. Multi-lingual Dress & Full Body (including cultural attire, swimwear, bodysuit)
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:dress|dresses|gown|gowns|jumpsuits?|rompers?|overalls?|bodysuits?|swimsuits?|bikinis?|bathing\s*suits?|one_piece|full_body|abaya|kaftan|caftan|thobe|achkan|saree|sari|lehenga|anarkali|kurti|kimono|hanbok|kurta\s+set|cuerpo entero|vestido|mono|traje\s*de\s*baño|corps entier|robe|combinaison|maillot\s*de\s*bain|ganzkörper|kleid|badeanzug|completi e abiti|abito|tuta|costume\s*da\s*bagno|corpo inteiro|macacão|maiô|volledig lichaam|jurk|badpak|שמלה|שמלת|שמלות|אוברול|סרבל|בגד\s*גוף|בגד\s*ים|ביקיני|חלוק|גלבייה|גלביה|חלק\s*שלם|עבאיה|כפתן|סארי|להנגה|שרוואני|סט\s+קורטה|תוב|قطعة\s*كاملة|فستان|جمبسوت|رومبر|سالوبيت|بودي\s*سوت|مايوه|بيكيني|عباية|قفطان|ثوب|جلابية|полный\s*образ|плать[ея]|комбинезон|боди|купальник|бикини)(?=$|[^\p{L}\p{N}])|连体|套装|连衣裙|裙装|泳衣|比基尼|紧身衣|ワンピース|ドレス|オールインワン|水着|ビキニ|ボディスーツ|फुल बॉडी|साड़ी|लहंगा|स्विमसूट|बिकिनी|드레스|원피스|점프수트|수영복|비키니|바디수트)/iu.test(text) && !/(?:^|[^\p{L}\p{N}])(?:dress\s+(?:shirt|shirts|pants|trousers|shoes|socks|tights|watch)|swim\s+(?:trunks|shorts|briefs)|bikini\s+(?:top|bottom))(?=$|[^\p{L}\p{N}])/iu.test(text)) {
     return 'dress';
   }
 
-  // 4. Multi-lingual Bottoms (pants, jeans, skirts, shorts, leggings)
-  if (/(?:(?:^|[^\p{L}\p{N}])(?:bottom|bottoms|pants|jeans|trousers|shorts|skirts?|leggings|sweatpants|joggers|slacks|chinos?|inferior|parte inferior|pantalón|pantalones|falda|vaqueros|bas|pantalon|jupe|jean|unterteil|unterschicht|hose|rock|pantaloni|gonna|partes de baixo|calça|calças|saia|onderkleding|(?:hot|booty|board|cargo|denim|chino|khaki|athletic|running|bermuda)\s+short|[הו]?(?:חלק\s*תחתון|תחתון|מכנסיים|מכנסי|מכנס|חצאית|חצאיות|ג['’]ינס|שורטס|טייץ|דגמ["״]ח|ברמודה)|قطعة\s*سفلية|الطبقة\s*السفلية|بنطال|بنطلون|تنورة|شورت|جينز|низ|брюки|штаны|юбка|шорты|джинсы)(?=$|[^\p{L}\p{N}])|下装|下层|裤子|长裤|短裤|裙子|半身裙|牛仔裤|ボトムス|ズボン|スカート|बॉटम्स|पतलून|पेंट|सलवार|पायजामा|जींस|하의|바지|팬츠|청바지|스커트|치마|반바지)/iu.test(text)) {
+  // 4. Multi-lingual Bottoms (pants, jeans, skirts, shorts, leggings, tights)
+  if (/(?:(?:^|[^\p{L}\p{N}])(?:bottom|bottoms|pants|jeans|trousers|shorts|skirts?|leggings|tights|pantyhose|stockings?|sweatpants|joggers|slacks|chinos?|bikini\s+bottoms?|swim\s+(?:trunks|shorts|briefs)|inferior|parte inferior|pantalón|pantalones|falda|vaqueros|bas|pantalon|jupe|jean|collants?|unterteil|unterschicht|hose|rock|strumpfhose|pantaloni|gonna|partes de baixo|calça|calças|saia|meia-?calça|onderkleding|panty|(?:hot|booty|board|cargo|denim|chino|khaki|athletic|running|bermuda)\s+short|[הו]?(?:חלק\s*תחתון|תחתון|מכנסיים|מכנסי|מכנס|חצאית|חצאיות|ג['’]ינס|שורטס|טייץ|גרביונ(?:ים)?|דגמ["״]ח|ברמודה)|قطعة\s*سفلية|الطبقة\s*السفلية|بنطال|بنطلون|تنورة|شورت|جينز|كولون|низ|брюки|штаны|юбка|шорты|джинсы|колготки)(?=$|[^\p{L}\p{N}])|下装|下层|裤子|长裤|短裤|裙子|半身裙|牛仔裤|裤袜|连裤袜|ボトムス|ズボン|スカート|タイツ|बॉटम्स|पतलून|पेंट|सलवार|पायजामा|जींस|टाइट्स|하의|바지|팬츠|청바지|스커트|치마|반바지|타이츠)/iu.test(text)) {
     return 'bottom';
   }
 
@@ -270,9 +282,185 @@ export function resolveBackSynthesisProfile({ garmentText = '', rawSlot = 'top',
   };
 }
 
+const RE_SLEEVE_SLEEVELESS = buildUnicodeTermRegex([
+  // en
+  'sleeveless', 'no sleeves', 'without sleeves', 'tank', 'tank top', 'tanktop', 'singlet', 'vest', 'waistcoat', 'gilet',
+  'tube', 'tube top', 'camisole', 'cami', 'halter', 'strapless', 'corset', 'bustier', 'bandeau', 'sweetheart', 'spaghetti strap', 'spaghetti straps',
+  // he
+  'גופיה', 'גופייה', 'גופית', 'גופיית', 'גופיות', 'הגופיה', 'הגופייה', 'הגופית', 'הגופיית',
+  'וסט', 'ווסט', 'אפודה', 'סטרפלס', 'קורסט', 'מחוך', 'בוסטייה', 'בנדו', 'טיוב',
+  'ללא שרוולים', 'בלי שרוולים', 'חסר שרוולים', 'כתפיות דקות',
+  // ar
+  'بدون أكمام', 'بلا أكمام', 'دون أكمام', 'بدون حمالات', 'كت', 'توب بدون أكمام', 'قميص بدون أكمام', 'كورسيه', 'كاميسول', 'تانك توب',
+  // es
+  'sin mangas', 'tirantes', 'camiseta de tirantes', 'sin tirantes', 'palabra de honor', 'chaleco', 'corsé', 'camisola', 'top de tirantes',
+  // fr
+  'sans manches', 'débardeur', 'caraco', 'bustier', 'sans bretelles', 'gilet', 'corset', 'dos nu', 'fines bretelles',
+  // de
+  'ärmellos', 'ärmelloses', 'ärmellose', 'ohne ärmel', 'tanktop', 'trägertop', 'unterhemd', 'weste', 'trägerlos', 'korsett', 'spaghettiträger',
+  // it
+  'senza maniche', 'smanicato', 'smanicata', 'canotta', 'canottiera', 'senza spalline', 'corsetto', 'bustino', 'top con spalline',
+  // pt
+  'sem mangas', 'regata', 'alcinha', 'camisola de alças', 'sem alças', 'tomara que caia', 'colete', 'corpete', 'espartilho',
+  // nl
+  'mouwloos', 'mouwloze', 'zonder mouwen', 'tanktop', 'hemdje', 'spaghettibandjes', 'strapless', 'korset', 'topje zonder mouwen',
+  // ru
+  'без рукавов', 'майка', 'топ на бретелях', 'на бретелях', 'без бретелей', 'жилет', 'жилетка', 'корсет', 'бюстье', 'камисоль',
+  // zh
+  '无袖', '背心', '吊带', '吊带衫', '抹胸', '无肩带', '马甲', '小背心', '紧身胸衣',
+  // ja
+  'ノースリーブ', '袖なし', 'タンクトップ', 'キャミソール', 'ベアトップ', 'ストラップレス', 'ベスト', 'コルセット',
+  // ko
+  '민소매', '슬리브리스', '탱크탑', '나시', '캐미솔', '끈나시', '스트랩리스', '조끼', '베스트', '코르셋',
+  // hi
+  'बिना आस्तीन', 'स्लीवलेस', 'टैंक टॉप', 'कैमिसोल', 'कैमी', 'स्ट्रैपलेस', 'कॉर्सेट', 'वेस्ट', 'बिना बाजू',
+]);
+
+const RE_SLEEVE_CAP = buildUnicodeTermRegex([
+  // en
+  'cap sleeve', 'cap-sleeve', 'cap_sleeve', 'cap sleeves',
+  // he
+  'שרוול כנף', 'שרוול קפון', 'שרוולי כנף',
+  // ar
+  'كم كاب', 'أكمام كاب', 'كم قصير جداً',
+  // es
+  'manga casquillo', 'mangas casquillo', 'manga japonesa',
+  // fr
+  'mancheron', 'manche mancheron', 'manches mancheron',
+  // de
+  'flügelärmel', 'kappenärmel', 'überschnittene ärmel',
+  // it
+  'manica ad aletta', 'manica a cappello', 'maniche ad aletta',
+  // pt
+  'manga japonesa', 'manga cap',
+  // nl
+  'kapmouw', 'kapmouwtje', 'kapmouwen',
+  // ru
+  'рукав-крылышко', 'крылышко', 'короткий рукав-крылышко',
+  // zh
+  '飞袖', '包肩袖', '盖袖',
+  // ja
+  'フレンチスリーブ', 'キャップスリーブ',
+  // ko
+  '캡소매', '캡 소매',
+  // hi
+  'कैप स्लीव', 'कैप आस्तीन',
+]);
+
+const RE_SLEEVE_THREE_QUARTER = buildUnicodeTermRegex([
+  // en
+  '3/4', '3/4 sleeve', '3/4-sleeve', 'three-quarter', 'three quarter', 'three_quarter', 'elbow sleeve', 'elbow-sleeve', 'elbow length', 'elbow-length', 'mid sleeve', 'mid-sleeve',
+  // he
+  'שרוול 3/4', 'שרוולי 3/4', 'שרוול שלושת רבעי', 'שלושת רבעי', 'שרוול מרפק', 'עד המרפק',
+  // ar
+  'ثلاثة أرباع', 'ثلاث أرباع', 'كم 3/4', 'كم ثلاث أرباع', 'كم ثلاثة أرباع', 'أكمام ثلاثة أرباع', 'كم إلى المرفق', 'كم حتى الكوع', 'إلى الكوع',
+  // es
+  'manga tres cuartos', 'tres cuartos', 'manga 3/4', 'mangas 3/4', 'manga al codo', 'hasta el codo',
+  // fr
+  'manches trois-quarts', 'manche trois-quarts', 'trois-quarts', 'manches 3/4', 'manche 3/4', 'manche coude', 'au coude',
+  // de
+  'dreiviertelarm', 'dreiviertelärmel', '3/4-arm', '3/4 arm', '3/4-ärmel', '3/4 ärmel', 'ellbogenärmel', 'ellbogenlang', 'halbarm lang',
+  // it
+  'manica a tre quarti', 'maniche a tre quarti', 'tre quarti', 'manica 3/4', 'maniche 3/4', 'manica al gomito',
+  // pt
+  'manga três quartos', 'três quartos', 'tres quartos', 'manga 3/4', 'mangas 3/4', 'manga até o cotovelo',
+  // nl
+  'driekwartmouw', 'driekwart mouw', 'driekwartmouwen', '3/4 mouw', '3/4-mouw', 'elleboogmouw',
+  // ru
+  'рукав три четверти', 'три четверти', 'рукав 3/4', 'рукава 3/4', 'рукав до локтя', 'до локтя',
+  // zh
+  '七分袖', '中袖', '五分袖', '3/4袖', '及肘袖', '肘袖',
+  // ja
+  '七分袖', '7分袖', '五分袖', '5分袖', '3/4袖', '肘丈', 'ひじ丈',
+  // ko
+  '7부소매', '7부 소매', '7부', '칠부', '5부소매', '5부', '오부', '3/4소매', '팔꿈치 소매',
+  // hi
+  'तीन-चौथाई आस्तीन', 'तीन चौथाई आस्तीन', '3/4 आस्तीन', '3/4 स्लीव', 'थ्री-क्वार्टर', 'कोहनी तक आस्तीन', 'एल्बो स्लीव',
+]);
+
+const RE_SLEEVE_SHORT = buildUnicodeTermRegex([
+  // en
+  't-shirt', 'tshirt', 't shirt', 'tee', 'tees', 'polo', 'short sleeve', 'short-sleeve', 'short_sleeve', 'short sleeved', 'short-sleeved', 'half sleeve', 'half-sleeve',
+  // he
+  'חולצת טריקו', 'חולצת טי', 'טי שירט', 'טי-שירט', 'טישרט', 'טישירט', 'פולו', 'שרוול קצר', 'שרוולים קצרים', 'חולצה קצרה', 'שרוול חצי',
+  // ar
+  'نصف كم', 'كم قصير', 'أكمام قصيرة', 'بأكمام قصيرة', 'تيشيرت', 'تي شيرت', 'تي-شيرت', 'بولو',
+  // es
+  'manga corta', 'mangas cortas', 'media manga', 'camiseta', 'playera', 'remera', 'polo',
+  // fr
+  'manches courtes', 'manche courte', 't-shirt', 'tee-shirt', 'polo', 'demi-manches',
+  // de
+  'kurzarm', 'kurze ärmel', 'kurzärmelig', 'halbarm', 't-shirt', 'poloshirt', 'polohemd',
+  // it
+  'manica corta', 'maniche corte', 'mezza manica', 't-shirt', 'maglietta', 'polo',
+  // pt
+  'manga curta', 'mangas curtas', 'meia manga', 'camiseta', 't-shirt', 'polo',
+  // nl
+  'korte mouw', 'korte mouwen', 't-shirt', 'poloshirt', 'polo',
+  // ru
+  'короткий рукав', 'короткие рукава', 'с коротким рукавом', 'с короткими рукавами', 'футболка', 'поло',
+  // zh
+  '短袖', '半袖', 't恤', 't恤衫', 'polo衫', '保罗衫',
+  // ja
+  '半袖', 'ショートスリーブ', 'tシャツ', 'ティーシャツ', 'ポロシャツ', 'ポロ',
+  // ko
+  '반팔', '반소매', '숏슬리브', '티셔츠', '반팔티', '폴로',
+  // hi
+  'हाफ स्लीव', 'छोटी आस्तीन', 'शॉर्ट स्लीव', 'टी-शर्ट', 'टी शर्ट', 'पोलो', 'आधी आस्तीन',
+]);
+
+const RE_SLEEVE_LONG_EXPLICIT = buildUnicodeTermRegex([
+  // en
+  'long sleeve', 'long-sleeve', 'long_sleeve', 'long-sleeved', 'long sleeved', 'long_sleeved', 'longsleeve', 'full sleeve', 'full-sleeve', 'full length sleeve',
+  // he
+  'שרוול ארוך', 'שרוולים ארוכים', 'חולצה ארוכה', 'ארוך שרוול',
+  // ar
+  'كم طويل', 'أكمام طويلة', 'بأكمام طويلة', 'كم كامل',
+  // es
+  'manga larga', 'mangas largas', 'de manga larga',
+  // fr
+  'manches longues', 'manche longue', 'à manches longues',
+  // de
+  'langarm', 'lange ärmel', 'langärmelig', 'langärmlig',
+  // it
+  'manica lunga', 'maniche lunghe', 'a maniche lunghe',
+  // pt
+  'manga longa', 'mangas longas', 'mangas compridas', 'manga comprida',
+  // nl
+  'lange mouw', 'lange mouwen', 'met lange mouwen',
+  // ru
+  'длинный рукав', 'длинные рукава', 'с длинным рукавом', 'с длинными рукавами', 'лонгслив',
+  // zh
+  '长袖', '全袖', '长袖衫',
+  // ja
+  '長袖', 'ロングスリーブ', 'ロンt',
+  // ko
+  '긴팔', '긴소매', '롱슬리브', '긴팔티',
+  // hi
+  'फुल स्लीव', 'लंबी आस्तीन', 'लॉन्ग स्लीव', 'पूरी आस्तीन', 'पूरी बाजू',
+]);
+
+const RE_SLEEVE_LONG_GARMENTS = buildUnicodeTermRegex([
+  'sweater', 'pullover', 'cardigan', 'blazer', 'coat', 'jacket', 'hoodie', 'sweatshirt',
+  'סוודר', 'בלייזר', "ג'קט", "ז'קט", 'ג׳קט', 'ז׳קט', 'מעיל', 'קרדיגן', "קפוצ'ון", 'קפוצ׳ון', 'סווטשירט',
+  'سويتر', 'بليزر', 'جاكيت', 'معطف', 'كارديجان', 'هودي', 'كنزة',
+  'suéter', 'sudadera', 'chaqueta', 'abrigo', 'cárdigan',
+  'pull', 'sweat', 'manteau', 'cardigan',
+  'strickjacke', 'jacke', 'mantel', 'sakko',
+  'maglione', 'felpa', 'giacca', 'cappotto',
+  'moletom', 'jaqueta', 'casaco', 'cardigã',
+  'trui', 'jas', 'jasje', 'colbert',
+  'свитер', 'джемпер', 'худи', 'толстовка', 'куртка', 'пальто', 'пиджак', 'блейзер', 'кардиган',
+  '毛衣', '卫衣', '针织衫', '夹克', '大衣', '外套', '西装', '开衫',
+  'セーター', 'ニット', 'パーカー', 'スウェット', 'ジャケット', 'コート', 'ブレザー', 'カーディガン',
+  '스웨터', '니트', '맨투맨', '후드', '재킷', '코트', '블레이저', '가디건',
+  'स्वेटर', 'हुडी', 'जैकेट', 'कोट', 'ब्लेज़र', 'कार्डिगन',
+]);
+
 /**
  * Detects sleeve style and relative arm-coverage factor (0.0 = sleeveless, 1.0 = wrist)
- * using garment taxonomy, multilingual name/description tokens, slot role, and silhouette aspect ratio.
+ * using garment taxonomy, multilingual name/description tokens (all 13 DressApp locales + ko),
+ * slot role, and silhouette aspect ratio.
  */
 export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0, garment = null } = {}) {
   const gaSleeve = garment?.garment_anatomy?.sleeve_length || garment?.rawItem?.garment_anatomy?.sleeve_length;
@@ -285,81 +473,31 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
   const text = (garmentText || '').toLowerCase();
 
   // 1. Explicit sleeveless keywords (highest precedence)
-  const isExplicitSleeveless =
-    text.includes('sleeveless') ||
-    text.includes('tank') ||
-    text.includes('vest') ||
-    text.includes('tube') ||
-    text.includes('camisole') ||
-    text.includes('halter') ||
-    text.includes('strapless') ||
-    text.includes('corset') ||
-    text.includes('bustier') ||
-    text.includes('bandeau') ||
-    text.includes('sweetheart') ||
-    text.includes('גופי') ||
-    text.includes('גופיה') ||
-    text.includes('גופייה') ||
-    text.includes('גופית') ||
-    text.includes('וסט') ||
-    text.includes('סטרפלס') ||
-    text.includes('קורסט') ||
-    text.includes('מחוך') ||
-    text.includes('בוסטייה') ||
-    text.includes('בנדו') ||
-    text.includes('טיוב') ||
-    text.includes('ללא שרוולים') ||
-    text.includes('sin mangas') ||
-    text.includes('sans manches') ||
-    text.includes('ärmellos') ||
-    text.includes('بدון أكمام');
-
-  if (isExplicitSleeveless) {
+  if (hasUnicodeTerm(text, RE_SLEEVE_SLEEVELESS)) {
     return { type: 'sleeveless', factor: 0.0 };
   }
 
-  // 1b. Explicit short sleeve / T-shirt / polo keywords (prioritize before generic shirt)
-  const isExplicitShort =
-    text.includes('t-shirt') ||
-    text.includes('tshirt') ||
-    text.includes('t shirt') ||
-    text.includes('tee') ||
-    text.includes('polo') ||
-    text.includes('short sleeve') ||
-    text.includes('short-sleeve') ||
-    text.includes('short_sleeve') ||
-    text.includes('חולצת טריקו') ||
-    text.includes('חולצת טי') ||
-    text.includes('טישרט') ||
-    text.includes('שרוול קצר') ||
-    text.includes('שרוולים קצרים') ||
-    text.includes('חולצה קצרה') ||
-    text.includes('manga corta') ||
-    text.includes('manches courtes') ||
-    text.includes('kurzarm') ||
-    text.includes('نصف كم') ||
-    text.includes('أكمام قصيرة');
+  const hasExplicitLongTokens = hasUnicodeTerm(text, RE_SLEEVE_LONG_EXPLICIT);
+  const isThreeQuarter = hasUnicodeTerm(text, RE_SLEEVE_THREE_QUARTER);
+  const isCapSleeve = hasUnicodeTerm(text, RE_SLEEVE_CAP);
+  const isExplicitShort = hasUnicodeTerm(text, RE_SLEEVE_SHORT);
 
-  const hasExplicitLongTokens =
-    text.includes('long sleeve') ||
-    text.includes('long-sleeve') ||
-    text.includes('long_sleeve') ||
-    text.includes('long-sleeved') ||
-    text.includes('long sleeved') ||
-    text.includes('long_sleeved') ||
-    text.includes('longsleeve') ||
-    text.includes('שרוול ארוך') ||
-    text.includes('שרוולים ארוכים') ||
-    text.includes('manga larga') ||
-    text.includes('manches longues') ||
-    text.includes('langarm') ||
-    text.includes('كم طويل');
+  // 2. Explicit three-quarter / elbow sleeve
+  if (isThreeQuarter && !hasExplicitLongTokens) {
+    return { type: 'three_quarter', factor: 0.65 };
+  }
 
+  // 3. Explicit cap sleeve
+  if (isCapSleeve && !hasExplicitLongTokens) {
+    return { type: 'cap', factor: 0.18 };
+  }
+
+  // 4. Explicit short sleeve / T-shirt / polo (prioritize before generic shirt/button-down)
   if (isExplicitShort && !hasExplicitLongTokens) {
     return { type: 'short', factor: 0.50 };
   }
 
-  // 2. Long sleeve keywords / Outerwear / Knitwear (higher precedence than generic category keywords)
+  // 5. Long sleeve keywords / Outerwear / Knitwear / Cultural sleeved archetypes
   const isExplicitLong =
     rawSlot === 'outerwear' ||
     hasExplicitLongTokens ||
@@ -367,38 +505,7 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
     hasUnicodeTerm(text, RE_ROBE_ARCHETYPE) ||
     hasUnicodeTerm(text, RE_SLEEVED_CULTURAL_ARCHETYPE) ||
     hasUnicodeTerm(text, RE_TUNIC_CUT) ||
-    text.includes('sweater') ||
-    text.includes('pullover') ||
-    text.includes('cardigan') ||
-    text.includes('blazer') ||
-    text.includes('coat') ||
-    text.includes('jacket') ||
-    text.includes('hoodie') ||
-    text.includes('sweatshirt') ||
-    text.includes('kurta') ||
-    text.includes('sherwani') ||
-    text.includes('achkan') ||
-    text.includes('robe') ||
-    text.includes('bathrobe') ||
-    text.includes('dressing gown') ||
-    text.includes('kimono') ||
-    text.includes('kaftan') ||
-    text.includes('caftan') ||
-    text.includes('thobe') ||
-    text.includes('galabiya') ||
-    text.includes('abaya') ||
-    text.includes('tunic') ||
-    text.includes('kurti') ||
-    text.includes('קורטה') ||
-    text.includes('כורטה') ||
-    text.includes('חלוק') ||
-    text.includes('קימונו') ||
-    text.includes('כפתן') ||
-    text.includes('עבאיה') ||
-    text.includes('טוניקה') ||
-    text.includes('كورتا') ||
-    text.includes('قفطان') ||
-    text.includes('عباية') ||
+    hasUnicodeTerm(text, RE_SLEEVE_LONG_GARMENTS) ||
     (!text.includes('short') && !text.includes('polo') && !text.includes('פולו') && !text.includes('קצר') && !text.includes('cort') && !text.includes('kurz') && (
       text.includes('button-down') ||
       text.includes('button down') ||
@@ -409,72 +516,10 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
       text.includes('מכופתרת') ||
       text.includes('חולצה מכופתרת') ||
       text.includes('חולצה אלגנטית')
-    )) ||
-    text.includes('סוודר') ||
-    text.includes('בלייזר') ||
-    text.includes("ג'קט") ||
-    text.includes("ז'קט") ||
-    text.includes('מעיל') ||
-    text.includes('קרדיגן') ||
-    text.includes("קפוצ'ון") ||
-    text.includes('שרוול ארוך') ||
-    text.includes('שרוולים ארוכים') ||
-    text.includes('manga larga') ||
-    text.includes('manches longues') ||
-    text.includes('langarm') ||
-    text.includes('كم طويل');
+    ));
 
   if (isExplicitLong) {
     return { type: 'long', factor: 1.0 };
-  }
-
-  // 3. Three-quarter sleeve keywords
-  const isThreeQuarter =
-    text.includes('3/4') ||
-    text.includes('three-quarter') ||
-    text.includes('three quarter') ||
-    text.includes('שרוול 3/4') ||
-    text.includes('שרוול שלושת רבעי');
-
-  if (isThreeQuarter) {
-    return { type: 'three_quarter', factor: 0.65 };
-  }
-
-  // 4. Cap sleeve keywords
-  const isCapSleeve =
-    text.includes('cap sleeve') ||
-    text.includes('cap-sleeve') ||
-    text.includes('שרוול כנף') ||
-    text.includes('שרוול קפון');
-
-  if (isCapSleeve) {
-    return { type: 'cap', factor: 0.18 };
-  }
-
-  // 5. Short sleeve / T-shirt / polo keywords
-  const isShortSleeve =
-    text.includes('t-shirt') ||
-    text.includes('tshirt') ||
-    text.includes('t shirt') ||
-    text.includes('tee') ||
-    text.includes('polo') ||
-    text.includes('short sleeve') ||
-    text.includes('short-sleeve') ||
-    text.includes('short_sleeve') ||
-    text.includes('חולצת טריקו') ||
-    text.includes('חולצת טי') ||
-    text.includes('טישרט') ||
-    text.includes('שרוול קצר') ||
-    text.includes('שרוולים קצרים') ||
-    text.includes('חולצה קצרה') ||
-    text.includes('manga corta') ||
-    text.includes('manches courtes') ||
-    text.includes('kurzarm') ||
-    text.includes('نصف كم') ||
-    text.includes('أكمام قصيرة');
-
-  if (isShortSleeve) {
-    return { type: 'short', factor: 0.50 };
   }
 
   // 6. Silhouette aspect ratio fallback
@@ -485,6 +530,652 @@ export function detectSleeveStyle({ garmentText = '', rawSlot = '', aspect = 1.0
   } else {
     return { type: 'long', factor: 1.0 };
   }
+}
+
+// ─── Bottom Rise, Closure, Sleeve Cut, Graphic Placement & Archetype Classifiers ───
+
+const RE_RISE_HIGH = buildUnicodeTermRegex([
+  'high-rise', 'high rise', 'high_rise', 'high-waisted', 'high waisted', 'high waist', 'high-waist', 'hi-rise',
+  'גזרה גבוהה', 'מותן גבוהה', 'מותן גבוה',
+  'خصر عالٍ', 'خصر عالي', 'خصر مرتفع',
+  'tiro alto', 'cintura alta',
+  'taille haute',
+  'high-waist', 'hoher bund', 'hohe taille', 'hochbund',
+  'vita alta',
+  'hoge taille',
+  'высокая посадка', 'высокая талия', 'завышенная талия',
+  '高腰', 'ハイウエスト', 'ハイライズ', '하이웨이스트', '하이라이즈', 'हाई-राइज़', 'हाई वेस्ट',
+]);
+
+const RE_RISE_LOW = buildUnicodeTermRegex([
+  'low-rise', 'low rise', 'low_rise', 'low-waisted', 'low waisted', 'low waist', 'low-waist', 'hip-hugger', 'hip hugger',
+  'גזרה נמוכה', 'מותן נמוכה', 'מותן נמוך',
+  'خصر منخفض', 'خصر واطي',
+  'tiro bajo', 'cintura baja',
+  'taille basse',
+  'niedriger bund', 'hüfthose', 'hüfthoch', 'low-waist',
+  'vita bassa',
+  'cintura baixa',
+  'lage taille',
+  'низкая посадка', 'низкая талия', 'заниженная талия',
+  '低腰', 'ローライズ', 'ローウエスト', '로우라이즈', '로우웨이스트', 'लो-राइज़', 'लो वेस्ट',
+]);
+
+const RE_RISE_MID = buildUnicodeTermRegex([
+  'mid-rise', 'mid rise', 'mid_rise', 'mid-waisted', 'mid waisted', 'mid waist', 'mid-waist', 'regular rise', 'medium rise',
+  'גזרה בינונית', 'גזרה רגילה', 'מותן בינונית',
+  'خصر متوسط', 'خصر عادي',
+  'tiro medio', 'cintura media',
+  'taille normale', 'taille moyenne',
+  'mittlere bundhöhe', 'normalbund', 'mid-waist',
+  'vita media',
+  'cintura média', 'cintura media',
+  'middelhoge taille',
+  'средняя посадка', 'средняя талия',
+  '中腰', 'ミッドライズ', '미드라이즈', 'मिड-राइज़', 'मिड वेस्ट',
+]);
+
+/**
+ * Detects bottom garment waistline rise.
+ * @returns {'high' | 'mid' | 'low'}
+ */
+export function detectBottomRise({ garmentText = '', garment = null } = {}) {
+  const raw = garment?.rawItem || {};
+  const structured = String(
+    garment?.garment_anatomy?.rise ||
+    raw?.garment_anatomy?.rise ||
+    garment?.rise ||
+    raw?.rise ||
+    ''
+  ).toLowerCase().trim();
+  if (structured === 'high' || structured === 'high_rise' || structured === 'high-rise') return 'high';
+  if (structured === 'low' || structured === 'low_rise' || structured === 'low-rise') return 'low';
+  if (structured === 'mid' || structured === 'mid_rise' || structured === 'mid-rise' || structured === 'medium' || structured === 'regular') return 'mid';
+
+  const meta = garment ? resolveGarmentMetadataText(garment) : '';
+  const text = `${garmentText} ${meta}`.toLowerCase();
+  if (hasUnicodeTerm(text, RE_RISE_HIGH)) return 'high';
+  if (hasUnicodeTerm(text, RE_RISE_LOW)) return 'low';
+  if (hasUnicodeTerm(text, RE_RISE_MID)) return 'mid';
+  return 'mid';
+}
+
+const RE_CLOSURE_ZIP = buildUnicodeTermRegex([
+  'zip-up', 'zip up', 'zip_up', 'zip-front', 'zip front', 'zipper', 'zipped', 'full-zip', 'full zip', 'half-zip', 'half zip', 'quarter-zip', 'quarter zip', '1/4 zip',
+  'רוכסן', "ריצ'רץ'", 'ריצרץ', 'עם רוכסן', 'סגירת רוכסן',
+  'سحاب', 'سوستة', 'بسحاب',
+  'cremallera', 'cierre', 'con cremallera',
+  'fermeture éclair', 'zippé', 'zippée',
+  'reißverschluss', 'zipper', 'mit reißverschluss',
+  'cerniera', 'zip',
+  'zíper', 'ziper',
+  'rits', 'ritssluiting',
+  'молния', 'на молнии', 'зип', 'зипка',
+  '拉链', '半拉链', '全拉链',
+  'ジップ', 'ジップアップ', 'ファスナー', 'ハーフジップ',
+  '지퍼', '집업', '하프집업',
+  'ज़िप', 'जिप', 'ज़िप-अप',
+]);
+
+const RE_CLOSURE_WRAP = buildUnicodeTermRegex([
+  'wrap', 'wrap-front', 'wrap front', 'wrap dress', 'wrap top', 'surplice', 'cache-coeur', 'cache-cœur',
+  'מעטפת', 'שמלת מעטפת', 'חולצת מעטפת', 'חצאית מעטפת',
+  'لف', 'فستان لف', 'تصميم لف',
+  'cruzado', 'cruzada', 'envolvente',
+  'portefeuille', 'croisé', 'croisée',
+  'wickel', 'wickelkleid', 'wickeloptik',
+  'incrociato', 'incrociata', 'a portafoglio', 'avvolgente',
+  'transpassado', 'transpassada', 'envelope',
+  'overslag', 'wikkel',
+  'запах', 'на запах', 'с запахом',
+  '裹身', '围裹', '系带裹身',
+  'ラップ', 'カシュクール',
+  '랩', '랩원피스',
+  'रैप',
+]);
+
+const RE_CLOSURE_DRAWSTRING = buildUnicodeTermRegex([
+  'drawstring', 'drawcord', 'lace-up', 'lace up', 'tie-front', 'tie front', 'tie waist', 'self-tie', 'corded',
+  'שרוך', 'שרוכים', 'קשירה', 'עם קשירה', 'חוט קשירה',
+  'رباط', 'برباط', 'ربطة أمامية',
+  'cordón', 'cordon', 'lazada',
+  'cordon de serrage', 'à nouer', 'lacets',
+  'kordelzug', 'bindegürtel', 'schnürung',
+  'coulisse', 'lacci', 'da annodare',
+  'cordão', 'amarração',
+  'trekkoord', 'veter',
+  'кулиска', 'на завязках', 'шнуровка',
+  '抽绳', '系带', '绑带',
+  'ドローストリング', '紐', 'レースアップ',
+  '드로스트링', '스트링', '끈 조절',
+  'ड्रॉस्ट्रिंग', 'डोरी',
+]);
+
+const RE_CLOSURE_OPEN_FRONT = buildUnicodeTermRegex([
+  'open-front', 'open front', 'open_front', 'no closure', 'drape front', 'waterfall front', 'unbuttoned', 'shrug', 'bolero', 'duster', 'cape', 'poncho',
+  'פתוח מלפנים', 'פתוח', 'ללא סגירה', 'פרונט פתוח', 'שכמיה',
+  'مفتوح من الأمام', 'مفتوح', 'بدون إغلاق',
+  'abierto', 'abierta', 'sin cierre',
+  'ouvert', 'ouverte', 'sans fermeture',
+  'offen', 'offene front', 'ohne verschluss',
+  'aperto', 'aperta', 'senza chiusura',
+  'aberto', 'aberta', 'sem fechamento',
+  'open voorkant', 'zonder sluiting',
+  'открытый перед', 'без застежки', 'нараспашку',
+  '开襟', '敞开', '无扣', '斗篷',
+  'オープンフロント', '前開き', 'ボタンなし',
+  '오픈프론트', '오픈형',
+  'ओपन फ्रंट', 'खुला आगे',
+]);
+
+const RE_CLOSURE_BUTTON = buildUnicodeTermRegex([
+  'button-up', 'button up', 'button_up', 'button-down', 'button down', 'button_down', 'button-front', 'button front', 'buttoned', 'buttons',
+  'double-breasted', 'double breasted', 'single-breasted', 'single breasted', 'oxford shirt', 'dress shirt', 'henley', 'polo placket', 'snap button', 'snaps',
+  'מכופתר', 'מכופתרת', 'כפתורים', 'עם כפתורים', 'שורה כפולה', 'סגירת כפתורים', 'תיקתקים',
+  'أزرار', 'بأزرار', 'صف مزدوج', 'أزرار أمامية',
+  'botones', 'abotonado', 'abotonada', 'con botones', 'doble botonadura',
+  'boutonné', 'boutonnée', 'boutons', 'double boutonnage',
+  'knopfleiste', 'geknöpft', 'knöpfe', 'zweireihig',
+  'bottoni', 'abbottonato', 'abbottonata', 'doppiopetto',
+  'botões', 'abotoado', 'abotoada',
+  'knopen', 'knoopsluiting', 'knopenrij',
+  'пуговицы', 'на пуговицах', 'двубортный', 'кнопки',
+  '纽扣', '单排扣', '双排扣', '按扣', '排扣',
+  'ボタン', '前ボタン', 'ダブルブレスト',
+  '단추', '버튼업', '버튼다운', '더블브레스트',
+  'बटन', 'बटन-अप', 'बटन-डाउन',
+]);
+
+/**
+ * Detects garment front closure mechanism.
+ * @returns {'button_up' | 'zip_up' | 'wrap' | 'pullover' | 'open_front' | 'drawstring'}
+ */
+export function detectClosureStyle({ garmentText = '', garment = null } = {}) {
+  const raw = garment?.rawItem || {};
+  const ga = garment?.garment_anatomy || raw?.garment_anatomy || null;
+  const structured = String(
+    ga?.closure_style || ga?.closure || garment?.closure_style || garment?.closure || raw?.closure_style || raw?.closure || ''
+  ).toLowerCase().trim().replace(/[-\s]+/g, '_');
+
+  if (structured) {
+    if (['zip_up', 'zip', 'zipper', 'full_zip', 'half_zip', 'quarter_zip', 'zip_front'].includes(structured)) return 'zip_up';
+    if (['button_up', 'button_down', 'buttons', 'button', 'button_front', 'double_breasted', 'single_breasted', 'snaps'].includes(structured)) return 'button_up';
+    if (['wrap', 'surplice', 'wrap_front'].includes(structured)) return 'wrap';
+    if (['drawstring', 'drawcord', 'tie', 'lace_up', 'tie_front'].includes(structured)) return 'drawstring';
+    if (['open_front', 'open', 'no_closure', 'drape_front'].includes(structured)) return 'open_front';
+    if (['pullover', 'slip_on', 'none', 'closed'].includes(structured)) return 'pullover';
+  }
+
+  const meta = garment ? resolveGarmentMetadataText(garment) : '';
+  const text = `${garmentText} ${meta}`.toLowerCase();
+
+  if (hasUnicodeTerm(text, RE_CLOSURE_ZIP)) return 'zip_up';
+  if (hasUnicodeTerm(text, RE_CLOSURE_WRAP)) return 'wrap';
+  if (hasUnicodeTerm(text, RE_CLOSURE_DRAWSTRING)) return 'drawstring';
+  if (hasUnicodeTerm(text, RE_CLOSURE_OPEN_FRONT)) return 'open_front';
+  if (hasUnicodeTerm(text, RE_CLOSURE_BUTTON)) return 'button_up';
+  if (ga?.has_front_opening === true) return 'open_front';
+  return 'pullover';
+}
+
+const RE_SLEEVE_CUT_COLD_SHOULDER = buildUnicodeTermRegex([
+  'cold-shoulder', 'cold shoulder', 'cold_shoulder', 'open shoulder', 'cutout shoulder', 'cut-out shoulder',
+  'כתפיים פתוחות', 'כתף גזורה', 'כתף חתוכה',
+  'كتف مكشوف', 'أكتاف مفتوحة',
+  'hombros abiertos', 'hombro descubierto',
+  'épaule dénudée', 'épaules ouvertes',
+  'cut-out schulter', 'offene schulter',
+  'spalle tagliate', 'spalla scoperta',
+  'ombro vazado', 'ombro aberto',
+  'open schouder',
+  'вырез на плече', 'открытые плечи вырез',
+  '挖肩', '露肩袖', '冷肩',
+  'オープンショルダー', '肩開き',
+  '콜드숄더', '트임 어깨',
+  'कोल्ड शोल्डर', 'ओपन शोल्डर',
+]);
+
+const RE_SLEEVE_CUT_RAGLAN = buildUnicodeTermRegex([
+  'raglan', 'raglan sleeve', 'baseball sleeve', 'baseball tee',
+  'רגלן', 'שרוול רגלן', 'שרוולי רגלן',
+  'راجلان', 'كم راجلان',
+  'ranglán', 'raglán', 'manga ranglán',
+  'raglanärmel',
+  'manica raglan',
+  'manga raglan',
+  'raglanmouw',
+  'реглан', 'рукав реглан',
+  '插肩袖', '插肩',
+  'ラグラン', 'ラグランスリーブ',
+  '래글런', '나그랑',
+  'रैगलन',
+]);
+
+const RE_SLEEVE_CUT_PUFF = buildUnicodeTermRegex([
+  'puff', 'puff sleeve', 'puffed sleeve', 'puffed', 'balloon sleeve', 'balloon', 'bubble sleeve', 'leg of mutton', 'blouson sleeve',
+  'שרוול תפוח', 'שרוולים תפוחים', 'תפוח', 'שרוול בלון', 'נפוח',
+  'كم منفوخ', 'أكمام منفوخة', 'كم بالون',
+  'manga abullonada', 'abullonada', 'manga globo',
+  'manche bouffante', 'manches bouffantes', 'manche ballon',
+  'puffärmel', 'ballonärmel',
+  'manica a sbuffo', 'manica a palloncino',
+  'manga bufante', 'manga balão',
+  'pofmouw', 'ballonmouw',
+  'рукав-фонарик', 'пышный рукав', 'рукав баллон',
+  '泡泡袖', '灯笼袖', '公主袖',
+  'パフスリーブ', 'バルーンスリーブ', 'ボリューム袖',
+  '퍼프', '퍼프소매', '벌룬소매',
+  'पफ स्लीव', 'बैलून स्लीव',
+]);
+
+const RE_SLEEVE_CUT_BELL = buildUnicodeTermRegex([
+  'bell sleeve', 'bell-sleeve', 'bell_sleeve', 'flared sleeve', 'flare sleeve', 'trumpet sleeve', 'bishop sleeve', 'flutter sleeve', 'butterfly sleeve', 'batwing', 'dolman',
+  'שרוול פעמון', 'שרוולי פעמון', 'שרוול מתרחב', 'שרוול עטלף', 'שרוול פרפר',
+  'أكمام جرس', 'كم جرس', 'كم واسع', 'كم فراشة',
+  'manga campana', 'manga acampanada', 'manga murciélago',
+  'manche cloche', 'manche évasée', 'manche papillon',
+  'glockenärmel', 'trompetenärmel', 'fledermausärmel',
+  'manica a campana', 'manica svasata', 'manica a pipistrello',
+  'manga sino', 'manga boca de sino',
+  'trompetmouw', 'vlindermouw',
+  'рукав-колокол', 'расклешенный рукав', 'летучая мышь',
+  '喇叭袖', '荷叶袖', '蝙蝠袖', '灯笼宽袖',
+  'ベルスリーブ', 'フレアスリーブ', 'ドルマンスリーブ',
+  '벨소매', '플레어소매', '나팔소매',
+  'बेल स्लीव', 'फ्लेयर्ड स्लीव',
+]);
+
+/**
+ * Detects sleeve structural cut/silhouette.
+ * @returns {'standard' | 'raglan' | 'puff' | 'bell' | 'cap' | 'cold_shoulder'}
+ */
+export function detectSleeveCutStyle({ garmentText = '', garment = null } = {}) {
+  const raw = garment?.rawItem || {};
+  const ga = garment?.garment_anatomy || raw?.garment_anatomy || null;
+  const structured = String(
+    ga?.sleeve_cut || ga?.sleeve_style || garment?.sleeve_cut || raw?.sleeve_cut || ''
+  ).toLowerCase().trim().replace(/[-\s]+/g, '_');
+
+  if (['standard', 'raglan', 'puff', 'bell', 'cap', 'cold_shoulder'].includes(structured)) {
+    return structured;
+  }
+
+  const meta = garment ? resolveGarmentMetadataText(garment) : '';
+  const text = `${garmentText} ${meta}`.toLowerCase();
+
+  if (hasUnicodeTerm(text, RE_SLEEVE_CUT_COLD_SHOULDER)) return 'cold_shoulder';
+  if (hasUnicodeTerm(text, RE_SLEEVE_CUT_RAGLAN)) return 'raglan';
+  if (hasUnicodeTerm(text, RE_SLEEVE_CUT_PUFF)) return 'puff';
+  if (hasUnicodeTerm(text, RE_SLEEVE_CUT_BELL)) return 'bell';
+  if (ga?.sleeve_length === 'cap' || hasUnicodeTerm(text, RE_SLEEVE_CAP)) return 'cap';
+  return 'standard';
+}
+
+const RE_GRAPHIC_ALL_OVER = buildUnicodeTermRegex([
+  'all-over print', 'all over print', 'allover print', 'all-over', 'allover', 'aop', 'full print', 'repeating print', 'sublimation',
+  'floral', 'striped', 'stripes', 'plaid', 'checkered', 'gingham', 'tartan', 'polka dot', 'polka dots', 'camo', 'camouflage', 'tie-dye', 'tie dye', 'leopard', 'zebra', 'animal print', 'paisley', 'herringbone', 'houndstooth', 'argyle', 'geometric print',
+  'הדפס מלא', 'הדפס על כל', 'פסים', 'משובץ', 'משבצות', 'פרחוני', 'מנוקד', 'נקודות', 'מנומר', 'הסוואה',
+  'طباعة كاملة', 'مخطط', 'منقط', 'مشجر', 'مربعات', 'تمويه',
+  'estampado integral', 'estampado completo', 'rayas', 'cuadros', 'floral', 'lunares',
+  'imprimé intégral', 'rayé', 'carreaux', 'fleuri', 'pois',
+  'allover-print', 'gestreift', 'kariert', 'geblümt', 'gepunktet',
+  'stampa integrale', 'righe', 'quadri', 'floreale', 'pois',
+  'estampa total', 'listrado', 'xadrez', 'floral', 'poá',
+  'all-over print', 'gestreept', 'geruit', 'gebloemd',
+  'сплошной принт', 'в полоску', 'в клетку', 'цветочный', 'в горошек',
+  '满印', '满版', '条纹', '格子', '碎花', '波点', '迷彩', '扎染',
+  '総柄', 'ストライプ', 'ボーダー', 'チェック', '花柄', 'ドット', '迷彩',
+  '올오버', '스트라이프', '체크', '플로럴', '도트', '카모',
+  'ऑल-ओवर', 'धारीदार', 'चेक्ड', 'फ्लोरल',
+]);
+
+const RE_GRAPHIC_CHEST_LEFT = buildUnicodeTermRegex([
+  'left chest', 'chest left', 'left-chest', 'pocket logo', 'left pocket', 'chest pocket logo',
+  'חזה שמאל', 'בצד שמאל בחזה', 'כיס שמאל', 'לוגו קטן בשמאל',
+  'صدر أيسر', 'الصدر الأيسر', 'جيب أيسر',
+  'pecho izquierdo', 'bolsillo izquierdo',
+  'poitrine gauche', 'poche gauche',
+  'brust links', 'linke brust',
+  'petto sinistro', 'taschino sinistro',
+  'peito esquerdo',
+  'linkerborst',
+  'слева на груди', 'левый карман',
+  '左胸', '左胸口', '左胸口袋',
+  '左胸', '左胸ポケット', 'ワンポイント左胸',
+  '왼쪽 가슴', '좌측 가슴',
+  'बाएं सीने', 'लेफ्ट चेस्ट',
+]);
+
+const RE_GRAPHIC_CHEST_RIGHT = buildUnicodeTermRegex([
+  'right chest', 'chest right', 'right-chest', 'right pocket logo',
+  'חזה ימין', 'בצד ימין בחזה', 'כיס ימין',
+  'صدر أيمن', 'الصدر الأيمن',
+  'pecho derecho',
+  'poitrine droite',
+  'brust rechts', 'rechte brust',
+  'petto destro',
+  'peito direito',
+  'rechterborst',
+  'справа на груди',
+  '右胸', '右胸口',
+  '右胸',
+  '오른쪽 가슴', '우측 가슴',
+  'दाएं सीने', 'राइट चेस्ट',
+]);
+
+const RE_GRAPHIC_BACK = buildUnicodeTermRegex([
+  'back print', 'back-print', 'back graphic', 'rear print', 'print on back', 'graphic on back', 'back logo', 'large back', 'back artwork',
+  'הדפס בגב', 'הדפס גב', 'גרפיקה בגב', 'הדפס אחורי', 'לוגו בגב',
+  'طباعة خلفية', 'طباعة على الظهر', 'على الظهر',
+  'estampado espalda', 'estampado trasero', 'espalda estampada',
+  'imprimé dos', 'imprimé au dos', 'logo dos',
+  'rückenprint', 'rückendruck', 'backprint',
+  'stampa schiena', 'stampa posteriore',
+  'estampa costas', 'estampa nas costas',
+  'rugprint', 'opdruk rug',
+  'принт на спине', 'рисунок на спине',
+  '背后印花', '后背印花', '背印',
+  'バックプリント', '背面プリント',
+  '등판 프린트', '백프린트', '등 프린트',
+  'बैक प्रिंट', 'पीठ पर प्रिंट',
+]);
+
+const RE_GRAPHIC_HEM = buildUnicodeTermRegex([
+  'hem print', 'hem logo', 'hem tag', 'bottom hem logo', 'lower print', 'border print', 'hem graphic',
+  'הדפס בשוליים', 'לוגו בתחתית', 'הדפס בתחתית', 'תווית שוליים',
+  'طباعة عند الحافة', 'شعار الحافة',
+  'bajo estampado', 'estampado bajo',
+  'ourlet imprimé', 'imprimé bas',
+  'saumprint', 'saumlogo',
+  'stampa orlo',
+  'estampa barra', 'na barra',
+  'zoomprint',
+  'принт по низу', 'по краю',
+  '下摆印花', '裙摆印花', '底边印花',
+  '裾プリント', '裾ロゴ',
+  '밑단 프린트', '밑단 로고',
+  'हेम प्रिंट', 'बॉर्डर प्रिंट',
+]);
+
+const RE_GRAPHIC_CHEST_CENTER = buildUnicodeTermRegex([
+  'graphic tee', 'graphic shirt', 'graphic top', 'graphic hoodie', 'graphic sweatshirt', 'graphic',
+  'front print', 'front graphic', 'center chest', 'chest print', 'chest graphic', 'chest logo', 'logo tee', 'logo shirt', 'wordmark', 'slogan tee', 'band tee', 'printed logo', 'print front', 'emblem',
+  'הדפס קדמי', 'הדפס בחזה', 'לוגו בחזה', 'חולצת הדפס', 'עם הדפס', 'הדפס', 'לוגו', 'כיתוב',
+  'طباعة أمامية', 'شعار أمامي', 'تيشيرت مطبوع', 'مطبوع',
+  'estampado frontal', 'estampado pecho', 'camiseta gráfica', 'logotipo frontal',
+  'imprimé devant', 'imprimé poitrine', 't-shirt graphique',
+  'frontprint', 'frontdruck', 'brustprint', 'logoshirt', 'grafikshirt',
+  'stampa frontale', 'stampa petto', 't-shirt grafica',
+  'estampa frontal', 'camiseta estampada',
+  'voorprint', 'borstprint',
+  'принт на груди', 'принт спереди', 'графическая футболка', 'логотип',
+  '胸前印花', '正面印花', '印花t恤', '图案t恤', '字母印花',
+  'フロントプリント', '胸プリント', 'ロゴt', 'グラフィックt',
+  '프론트 프린트', '가슴 프린트', '그래픽 티셔츠', '로고 티셔츠',
+  'फ्रंट प्रिंट', 'ग्राफिक टी', 'चेस्ट प्रिंट', 'लोगो टी',
+]);
+
+/**
+ * Detects graphic / logo / print placement on a garment.
+ * @returns {'chest_center' | 'chest_left' | 'chest_right' | 'back' | 'all_over' | 'hem' | 'none'}
+ */
+export function detectGraphicPlacement({ garmentText = '', garment = null } = {}) {
+  const raw = garment?.rawItem || {};
+  const ga = garment?.garment_anatomy || raw?.garment_anatomy || null;
+  const structured = String(
+    ga?.graphic_placement || garment?.graphic_placement || raw?.graphic_placement || ''
+  ).toLowerCase().trim().replace(/[-\s]+/g, '_');
+
+  if (['chest_center', 'chest_left', 'chest_right', 'back', 'all_over', 'hem', 'none'].includes(structured)) {
+    return structured;
+  }
+
+  const meta = garment ? resolveGarmentMetadataText(garment) : '';
+  const text = `${garmentText} ${meta}`.toLowerCase();
+
+  if (hasUnicodeTerm(text, RE_GRAPHIC_CHEST_LEFT)) return 'chest_left';
+  if (hasUnicodeTerm(text, RE_GRAPHIC_CHEST_RIGHT)) return 'chest_right';
+  if (hasUnicodeTerm(text, RE_GRAPHIC_BACK)) return 'back';
+  if (hasUnicodeTerm(text, RE_GRAPHIC_HEM)) return 'hem';
+  if (hasUnicodeTerm(text, RE_GRAPHIC_ALL_OVER)) return 'all_over';
+  if (hasUnicodeTerm(text, RE_GRAPHIC_CHEST_CENTER)) return 'chest_center';
+  return 'none';
+}
+
+const ARCHETYPE_SUBTYPE_MATCHERS = [
+  // Jewelry & neckwear (specific before generic)
+  ['bowtie', buildUnicodeTermRegex([
+    'bow tie', 'bow-tie', 'bowtie', 'butterfly tie',
+    'פפיון', 'עניבת פרפר',
+    'ربطة فراشة', 'فيونكة',
+    'pajarita', 'corbata de moño', 'nœud papillon', 'fliege', 'papillon', 'gravata borboleta', 'vlinderdas', 'бабочка', 'галстук-бабочка',
+    '领结', '蝶ネクタイ', '보타이', '나비넥타이', 'बो टाई',
+  ])],
+  ['choker', buildUnicodeTermRegex([
+    'choker', 'choker necklace', 'collar necklace',
+    "צ'וקר", 'צ׳וקר', 'קולר צוואר',
+    'شوكر', 'عقد ضيق',
+    'gargantilla', 'ras du cou', 'choker-kette', 'girocollo gioiello', 'gargantilha', 'чокер',
+    '项圈', '颈链', 'チョーカー', '초커', 'चोकर',
+  ])],
+  ['necklace', buildUnicodeTermRegex([
+    'necklace', 'pendant', 'locket', 'chain necklace', 'pearl necklace', 'beaded necklace', 'statement necklace', 'collar',
+    'שרשרת', 'תליון', 'ענק',
+    'قلادة', 'عقد', 'سلسلة',
+    'collar', 'colgante', 'collier', 'pendentif', 'halskette', 'kette', 'collana', 'ciondolo', 'colar', 'ketting', 'ожерелье', 'колье', 'кулон', 'подвеска',
+    '项链', '吊坠', 'ネックレス', 'ペンダント', '목걸이', '펜던트', 'हार', 'नेकलेस', 'पेंडेंट',
+  ])],
+  ['earrings', buildUnicodeTermRegex([
+    'earring', 'earrings', 'stud earrings', 'hoop earrings', 'drop earrings', 'dangle earrings', 'chandelier earrings',
+    'עגיל', 'עגילים',
+    'أقراط', 'قرط', 'حلق',
+    'pendientes', 'aretes', "boucles d'oreilles", 'boucle d’oreille', 'ohrringe', 'ohrring', 'orecchini', 'brincos', 'oorbellen', 'серьги', 'сережки', 'серьга',
+    '耳环', '耳钉', '耳坠', 'ピアス', 'イヤリング', '귀걸이', 'इयररिंग्स', 'झुमके', 'बालियां',
+  ])],
+  ['bracelet', buildUnicodeTermRegex([
+    'bracelet', 'bracelets', 'bangle', 'bangles', 'cuff bracelet', 'tennis bracelet', 'charm bracelet', 'anklet',
+    'צמיד', 'צמידים',
+    'سوار', 'أساور',
+    'pulsera', 'brazalete', 'bracelet', 'jonc', 'armband', 'armreif', 'bracciale', 'braccialetto', 'pulseira', 'armband', 'браслет',
+    '手链', '手镯', 'ブレスレット', 'バングル', '팔찌', '뱅글', 'ब्रेसलेट', 'कंगन',
+  ])],
+  ['ring', buildUnicodeTermRegex([
+    'ring', 'rings', 'signet ring', 'cocktail ring', 'wedding band', 'engagement ring', 'band ring',
+    'טבעת', 'טבעות',
+    'خاتم', 'خواتم',
+    'anillo', 'sortija', 'bague', 'anneau', 'anello', 'anel', 'кольцо', 'кольца', 'перстень',
+    '戒指', '指环', '指輪', 'リング', '반지', 'अंगूठी',
+  ])],
+  ['scarf', buildUnicodeTermRegex([
+    'scarf', 'scarves', 'neck scarf', 'silk scarf', 'wool scarf', 'knit scarf', 'muffler', 'snood', 'neckerchief',
+    'צעיף', 'צעיפים',
+    'وشاح', 'سكارف',
+    'bufanda', 'fular', 'écharpe', 'echarpe', 'schal', 'sciarpa', 'cachecol', 'sjaal', 'шарф', 'кашне',
+    '围巾', '丝巾', 'マフラー', 'スカーフ', '스카프', '목도리', 'स्कार्फ', 'मफलर',
+  ])],
+  ['shawl', buildUnicodeTermRegex([
+    'shawl', 'shawls', 'stole', 'pashmina', 'wrap shawl',
+    'שאל', 'שכמייה דקה', 'פשמינה',
+    'شال', 'شالات',
+    'chal', 'pashmina', 'châle', 'stola', 'scialle', 'xale', 'sjaal omslag', 'шаль', 'палантин', 'пашмина',
+    '披肩', '羊绒披肩', 'ショール', 'ストール', '숄', '파슈미나', 'शॉल', 'दुपट्टा',
+  ])],
+  ['necktie', buildUnicodeTermRegex([
+    'necktie', 'cravat', 'tie',
+    'עניבה', 'עניבת',
+    'ربطة عنق',
+    'corbata', 'cravate', 'krawatte', 'cravatta', 'gravata', 'stropdas', 'галстук',
+    '领带', 'ネクタイ', '넥타이', 'टाई',
+  ])],
+  // One-piece full-body / swimwear
+  ['jumpsuit', buildUnicodeTermRegex([
+    'jumpsuit', 'jumpsuits', 'catsuit', 'boiler suit', 'boilersuit', 'flight suit', 'unitard',
+    'אוברול', 'ג׳אמפסוט', "ג'אמפסוט",
+    'جمبسوت', 'أفرول',
+    'mono', 'combinaison', 'overall', 'tuta', 'macacão', 'комбинезон',
+    '连体裤', '工装连体裤', 'ジャンプスーツ', 'オールインワン', '점프수트', 'जंपसूट',
+  ])],
+  ['romper', buildUnicodeTermRegex([
+    'romper', 'rompers', 'playsuit', 'playsuits',
+    'רומפר', 'אוברול קצר', 'פלייסוט',
+    'رومبر', 'أفرول قصير',
+    'mono corto', 'combishort', 'romper suit', 'pagliaccetto', 'macaquinho', 'ромпер', 'комбинезон-шорты',
+    '连体短裤', 'ロンパース', '롬퍼', 'रोम्पर',
+  ])],
+  ['overalls', buildUnicodeTermRegex([
+    'overalls', 'dungarees', 'bib overalls', 'pinafore', 'shortalls',
+    'סרבל', 'סרבל ג׳ינס', "סרבל ג'ינס",
+    'سالوبيت', 'أفرول بحمالات',
+    'peto', 'salopette', 'latzhose', 'salopette', 'jardineira', 'tuinbroek', 'комбинезон на лямках', 'сарафан-комбинезон',
+    '背带裤', '工装背带裤', 'オーバーオール', 'サロペット', '오버올', '멜빵바지', 'ओवरऑल',
+  ])],
+  ['bikini', buildUnicodeTermRegex([
+    'bikini', 'bikinis', 'two-piece swimsuit', 'bikini top', 'bikini bottom', 'bandeau bikini',
+    'ביקיני',
+    'بيكيني',
+    'bikini', 'biquíni', 'бикини',
+    '比基尼', 'ビキニ', '비키니', 'बिकिनी',
+  ])],
+  ['swimsuit', buildUnicodeTermRegex([
+    'swimsuit', 'swimsuits', 'swimwear', 'bathing suit', 'one-piece swimsuit', 'maillot', 'tankini', 'monokini', 'swim trunks', 'board shorts',
+    'בגד ים', 'בגדי ים', 'מונוקיני', 'טנקיני',
+    'مايوه', 'ملابس سباحة',
+    'traje de baño', 'bañador', 'maillot de bain', 'badeanzug', 'costume da bagno', 'maiô', 'badpak', 'купальник',
+    '泳衣', '泳装', '水着', 'ワンピース水着', '수영복', '스윔수트', 'स्विमसूट',
+  ])],
+  ['bodysuit', buildUnicodeTermRegex([
+    'bodysuit', 'bodysuits', 'leotard', 'teddy',
+    'בגד גוף',
+    'بودي سوت', 'ليوتارد',
+    'body', 'bodysuit', 'leotardo', 'justaucorps', 'боди', 'леотард',
+    '紧身衣', '连体衣', 'ボディスーツ', 'レオタード', '바디수트', '보디슈트', 'बॉडीसूट',
+  ])],
+  // Capes / Ponchos
+  ['cape', buildUnicodeTermRegex([
+    'cape', 'capes', 'capelet', 'cloak', 'mantle',
+    'שכמיה', 'שכמייה', 'שכמיית',
+    'كاب', 'رداء',
+    'capa', 'cape', 'umhang', 'mantella', 'накидка', 'кейп', 'плащ-накидка',
+    '斗篷', '披风', 'ケープ', 'マント', '케이프', '망토', 'केप',
+  ])],
+  ['poncho', buildUnicodeTermRegex([
+    'poncho', 'ponchos', 'ruana',
+    'פונצ׳ו', "פונצ'ו", 'פונצו',
+    'بونشو',
+    'poncho', 'пончо',
+    '斗篷披肩', '墨西哥披风', 'ポンチョ', '판초', 'पोंचो',
+  ])],
+  // Legwear / Hosiery
+  ['tights', buildUnicodeTermRegex([
+    'tights', 'pantyhose', 'stockings', 'sheer tights', 'opaque tights', 'fishnets', 'fishnet tights',
+    'גרביונים', 'גרביון',
+    'كولون', 'جوارب طويلة', 'شراب طويل',
+    'medias', 'leotardos', 'collants', 'collant', 'strumpfhose', 'calze', 'meia-calça', 'panty', 'колготки', 'чулки',
+    '连裤袜', '裤袜', '丝袜', '打底袜', 'タイツ', 'パンスト', 'ストッキング', '타이츠', '스타킹', 'टाइट्स',
+  ])],
+  ['socks', buildUnicodeTermRegex([
+    'socks', 'sock', 'ankle socks', 'crew socks', 'knee socks', 'no-show socks', 'thigh-high socks', 'footies', 'compression socks',
+    'גרביים', 'גרב', 'גרבי',
+    'جوارب', 'جورب', 'شراب',
+    'calcetines', 'chaussettes', 'socken', 'strümpfe', 'calzini', 'meias', 'sokken', 'носки', 'гольфы',
+    '袜子', '短袜', '中筒袜', '长筒袜', '靴下', 'ソックス', '양말', 'मोज़े', 'मोजे',
+  ])],
+  // Existing accessory archetypes
+  ['hijab', buildUnicodeTermRegex([
+    'hijab', 'khimar', 'shayla', 'niqab', 'chador', 'al-amira', 'tichel', 'mitpachat',
+    "חיג'אב", 'חיג׳אב', 'כיסוי ראש', 'טיכל',
+    'حجاب', 'خمار', 'شيلة', 'نقاب',
+    '히잡', 'ヒジャブ', 'हिजाब',
+  ])],
+  ['gloves', GLOVE_ROLE_REGEX],
+  ['watch', buildUnicodeTermRegex([
+    'wristwatch', 'smartwatch', 'watch', 'watches', 'timepiece',
+    'שעון יד', 'שעון', 'ساعة', 'montre', 'uhr', 'reloj', 'orologio', 'часы', '手表', '腕時計', '시계',
+  ])],
+  ['belt', buildUnicodeTermRegex([
+    'belt', 'belts', 'waist belt', 'leather belt',
+    'חגורה', 'חגורת', 'حزام', 'cinturón', 'ceinture', 'gürtel', 'cintura', 'cinto', 'riem', 'пояс', 'ремень', '腰带', 'ベルト', '벨트',
+  ])],
+  ['bag', buildUnicodeTermRegex([
+    'bag', 'purse', 'tote', 'backpack', 'handbag', 'clutch', 'satchel', 'crossbody',
+    'תיק', 'ארנק', 'תרמיל', 'حقيبة', 'شنطة', 'bolso', 'mochila', 'sac', 'tasche', 'borsa', 'сумка', 'рюкзак', '包', 'バッグ', '가방',
+  ])],
+  ['glasses', buildUnicodeTermRegex([
+    'glasses', 'sunglasses', 'eyewear', 'spectacles',
+    'משקפיים', 'משקפי', 'نظارات', 'gafas', 'lunettes', 'brille', 'occhiali', 'очки', '眼镜', '眼鏡', 'サングラス', '안경',
+  ])],
+  // Footwear subtypes
+  ['boots', buildUnicodeTermRegex(['boot', 'boots', 'chelsea', 'ankle boot', 'combat boot', 'מגפיים', 'מגפי', 'מגפונים', 'جزمة', 'ботинки', 'сапоги', '靴子', 'ブーツ', '부츠'])],
+  ['sandals', buildUnicodeTermRegex(['sandal', 'sandals', 'flip-flop', 'slide', 'slides', 'סנדלים', 'כפכפים', 'صندل', 'сандалии', '凉鞋', 'サンダル', '샌들'])],
+  ['heels', buildUnicodeTermRegex(['heels', 'heel', 'stiletto', 'pumps', 'wedge', 'עקבים', 'סטילטו', 'كعب', 'туфли на каблуке', '高跟鞋', 'ヒール', '힐'])],
+  ['sneakers', buildUnicodeTermRegex(['sneaker', 'sneakers', 'trainer', 'running shoe', 'סניקרס', 'נעלי ספורט', 'кроссовки', '运动鞋', 'スニーカー', '스니커즈'])],
+  // Core apparel subtypes
+  ['kurta', RE_KURTA_ARCHETYPE],
+  ['kaftan', RE_SLEEVED_CULTURAL_ARCHETYPE],
+  ['robe', RE_ROBE_ARCHETYPE],
+  ['skirt', RE_SKIRT_TERMS],
+  ['shorts', RE_SHORTS_TERMS],
+  ['dress', buildUnicodeTermRegex(['dress', 'gown', 'sarafan', 'שמלה', 'שמלת', 'فستان', 'vestido', 'robe', 'kleid', 'abito', 'платье', '连衣裙', 'ドレス', '원피스'])],
+  ['pants', buildUnicodeTermRegex(['pants', 'jeans', 'trousers', 'chinos', 'cargo', 'leggings', 'joggers', 'slacks', 'sweatpants', 'מכנסיים', 'מכנס', "ג'ינס", 'טייץ', 'بنطال', 'جينز', 'pantalón', 'pantalon', 'hose', 'pantaloni', 'брюки', 'джинсы', '裤子', '牛仔裤', 'ズボン', '바지'])],
+  ['hoodie', buildUnicodeTermRegex(['hoodie', 'hoodies', 'sweatshirt', "קפוצ'ון", 'קפוצ׳ון', 'סווטשירט', 'هودي', 'sudadera', 'худи', '卫衣', 'パーカー', '후드'])],
+  ['cardigan', buildUnicodeTermRegex(['cardigan', 'קרדיגן', 'كارديجان', 'cárdigan', 'strickjacke', 'кардиган', '开衫', 'カーディガン', '가디건'])],
+  ['blazer', buildUnicodeTermRegex(['blazer', 'suit jacket', 'tuxedo', 'בלייזר', 'מקטורן', 'بليزر', 'sakko', 'americana', 'пиджак', 'блейзер', '西装', 'ブレザー', '블레이저'])],
+  ['coat', buildUnicodeTermRegex(['overcoat', 'trench', 'coat', 'parka', 'anorak', 'raincoat', 'puffer', 'מעיל', 'טרנץ', 'פארקה', 'معطف', 'manteau', 'mantel', 'abrigo', 'cappotto', 'пальто', 'плащ', '大衣', '风衣', 'コート', '코트'])],
+  ['jacket', buildUnicodeTermRegex(['jacket', 'bomber', 'biker', 'windbreaker', 'denim jacket', "ג'קט", "ז'קט", 'ג׳קט', 'ז׳קט', 'בומבר', 'جاكيت', 'chaqueta', 'veste', 'jacke', 'giacca', 'куртка', '夹克', 'ジャケット', '재킷'])],
+  ['vest', buildUnicodeTermRegex(['vest', 'waistcoat', 'gilet', 'וסט', 'ווסט', 'אפודה', 'chaleco', 'weste', 'жилет', '马甲', 'ベスト', '조끼'])],
+  ['sweater', buildUnicodeTermRegex(['sweater', 'pullover', 'jumper', 'knit', 'סוודר', 'סריג', 'سويتر', 'كنزة', 'suéter', 'maglione', 'свитер', '毛衣', 'セーター', '스웨터'])],
+  ['tank', buildUnicodeTermRegex(['tank', 'tank top', 'camisole', 'cami', 'singlet', 'tube top', 'bandeau', 'גופיה', 'גופייה', 'גופית', 'تانك', 'débardeur', 'canotta', 'regata', 'майка', '背心', '吊带', 'タンクトップ', '탱크탑'])],
+  ['tshirt', buildUnicodeTermRegex(['t-shirt', 'tshirt', 't shirt', 'tee', 'polo', 'טי שירט', 'טישרט', 'פולו', 'تي شيرت', 'camiseta', 'футболка', 't恤', 'tシャツ', '티셔츠'])],
+  ['shirt', buildUnicodeTermRegex(['shirt', 'blouse', 'oxford', 'button-down', 'button-up', 'חולצה', 'מכופתרת', 'בלוזה', 'قميص', 'camisa', 'chemise', 'hemd', 'camicia', 'рубашка', 'блузка', '衬衫', 'シャツ', '셔츠'])],
+];
+
+/**
+ * Classifies the fine-grained garment / accessory archetype subtype so 3D geometry builders
+ * and Dressing Room coverage logic can dispatch cleanly without colliding on broad slots.
+ */
+export function detectGarmentArchetypeSubtype({ garmentText = '', rawSlot = '', garment = null } = {}) {
+  const raw = garment?.rawItem || {};
+  const identity = garment ? resolveGarmentIdentityText(garment) : '';
+  const primaryHay = `${garmentText} ${identity}`.toLowerCase();
+  const fullHay = garment ? `${primaryHay} ${resolveGarmentMetadataText(garment)}`.toLowerCase() : primaryHay;
+  const r = String(rawSlot || garment?.slot || raw?.slot || '').toLowerCase().trim();
+
+  // Structured anatomy / explicit item_type check first when exact match
+  const gaSub = String(garment?.garment_anatomy?.archetype || raw?.garment_anatomy?.archetype || '').toLowerCase().trim();
+  const directKnown = new Set([
+    'jumpsuit', 'romper', 'overalls', 'socks', 'tights', 'cape', 'poncho', 'shawl',
+    'swimsuit', 'bikini', 'bodysuit', 'necklace', 'choker', 'earrings', 'bracelet', 'ring',
+    'bowtie', 'scarf', 'necktie', 'watch', 'belt', 'bag', 'glasses', 'gloves', 'hijab',
+  ]);
+  if (directKnown.has(gaSub)) return gaSub;
+
+  const checkHay = (hay) => {
+    if (!hay) return null;
+    for (const [subtype, regex] of ARCHETYPE_SUBTYPE_MATCHERS) {
+      // Avoid matching "ring spun" / "o-ring" / "key ring" as jewelry ring
+      if (subtype === 'ring' && /(?:^|[^\p{L}\p{N}])(?:ring\s+spun|o-?ring|d-?ring|key\s*ring)(?=$|[^\p{L}\p{N}])/iu.test(hay)) {
+        continue;
+      }
+      // Avoid matching shirt "collar" as necklace
+      if (subtype === 'necklace' && !/(?:necklace|pendant|locket|chain|pearl|beaded|statement\s+necklace|שרשרת|תליון|قلادة|collier|halskette|collana|colar|ketting|ожерелье|колье|项链|ネックレス|목걸이|हार|नेकलेस)/iu.test(hay)) {
+        continue;
+      }
+      if (hasUnicodeTerm(hay, regex)) return subtype;
+    }
+    return null;
+  };
+
+  const fromPrimary = checkHay(primaryHay);
+  if (fromPrimary) return fromPrimary;
+
+  if (directKnown.has(r)) return r;
+
+  const fromFull = checkHay(fullHay);
+  if (fromFull) return fromFull;
+
+  if (r === 'headwear') return 'headwear';
+  if (r === 'shoes') return 'shoes';
+  return 'standard';
 }
 
 // ─── Neckline & Collar Style Resolution ───
@@ -730,15 +1421,20 @@ export function resolveGarmentRenderOrder(rawSlot, garmentText = '', isTucked = 
   switch (rawSlot) {
     case 'top':
       return isTucked ? 5 : 8;
+    case 'socks':
+      return 6;
     case 'bottom':
       return 7;
     case 'dress':
       return 9;
     case 'necktie':
-      return /(?:scarf|shawl|wrap|stole|pashmina|צעיף|שאל|מטפחת)/i.test(garmentText) ? 16 : 10;
+      return /(?:scarf|shawl|wrap|stole|pashmina|צעיף|שאל|מטפחת|وشاح|شال|шарф|шаль|围巾|披肩|マフラー|ショール|스카프|숄)/i.test(garmentText) ? 16 : 10;
     case 'belt':
       return 11;
     case 'outerwear':
+      if (/(?:^|[^\p{L}\p{N}])(?:cape|capes|poncho|ponchos|שכמי[הת]|פונצ['’׳]?ו|كاب|بونشو|кейп|пончо|斗篷|ケープ|ポンチョ|케이프|판초)(?=$|[^\p{L}\p{N}])/iu.test(garmentText)) {
+        return 12.5;
+      }
       return (isOuterwearCoatShell(garmentText) && !isOuterwearMidLayer(garmentText)) ? 12.5 : 12;
     case 'shoes':
       return /(?:boot|chelsea|מגפיים|מגפי)/i.test(garmentText) ? 14 : 13;
@@ -748,7 +1444,11 @@ export function resolveGarmentRenderOrder(rawSlot, garmentText = '', isTucked = 
     case 'headwear':
     case 'gloves':
     case 'bag':
+      return 16;
     case 'accessory':
+      if (/(?:^|[^\p{L}\p{N}])(?:socks?|ankle\s*socks?|crew\s*socks?|knee\s*socks?|גרביים|גרב|جوارب|calcetines?|chaussettes?|socken|calzini|meias?|sokken|носки|袜子|靴下|양말|मोज़े)(?=$|[^\p{L}\p{N}])/iu.test(garmentText)) {
+        return 6;
+      }
       return 16;
     default:
       return 10;
