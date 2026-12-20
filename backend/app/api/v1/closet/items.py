@@ -307,6 +307,58 @@ async def list_items(
                     it.pop(img_key, None)
             if isinstance(it.get("image_url"), str) and it["image_url"].startswith("data:"):
                 it["image_url"] = it["thumbnail_data_url"]
+
+    # Attach compact ``group_members`` summaries to grouped host items so the
+    # 3D Dressing Room receives real back/side view photos straight from the
+    # closet list snapshot without extra per-item round trips.
+    host_group_ids = list({it["group_id"] for it in items if it.get("group_id")})
+    if host_group_ids:
+        member_docs = await repos.find_many(
+            db.closet_items,
+            {
+                "user_id": user["id"],
+                "archived": {"$ne": True},
+                "group_id": {"$in": host_group_ids},
+                "group_role": "member",
+            },
+            sort=[("created_at", 1)],
+            limit=2000,
+            projection={
+                "_id": 0,
+                "id": 1,
+                "group_id": 1,
+                "group_role": 1,
+                "category": 1,
+                "sub_category": 1,
+                "item_type": 1,
+                "view_angle": 1,
+                "caption": 1,
+                "clean_image_url": 1,
+                "reconstructed_image_url": 1,
+                "image_url": 1,
+                "thumbnail_data_url": 1,
+            },
+        )
+        members_by_group: dict[str, list[dict[str, Any]]] = {}
+        for m in member_docs:
+            gid = m.get("group_id")
+            if not gid:
+                continue
+            thumb = m.get("thumbnail_data_url")
+            if isinstance(thumb, str) and thumb:
+                for img_key in ("clean_image_url", "reconstructed_image_url", "image_url"):
+                    val = m.get(img_key)
+                    if isinstance(val, str) and val.startswith("data:") and len(val) > 200_000:
+                        m.pop(img_key, None)
+            members_by_group.setdefault(gid, []).append(m)
+        for it in items:
+            gid = it.get("group_id")
+            if gid:
+                host_id = it.get("id")
+                it["group_members"] = [
+                    m for m in members_by_group.get(gid, []) if m.get("id") != host_id
+                ]
+
     if layer_filtered_total is not None:
         total = layer_filtered_total
     elif not (source or category or search or marketplace_intent or updated_after):

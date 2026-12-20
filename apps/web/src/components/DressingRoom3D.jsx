@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
-import { userStore } from '@/lib/api';
+import { userStore, closet as closetApi } from '@/lib/api';
 import { isMaleGender } from '@/lib/gender';
 import {
   X,
@@ -44,7 +44,7 @@ import {
 } from '@/lib/garmentClassifier';
 import { preloadGarmentTextures } from '@/lib/garmentTextureLoader';
 import { computeMorphInfluences, resolveHairProperties } from './DynamicAvatar';
-import { resolveEffectiveGarmentUrl } from '@/lib/itemImage';
+import { resolveEffectiveGarmentUrl, resolveMediaUrl } from '@/lib/itemImage';
 import { closetStore } from '@/lib/closetStore';
 import { resolveNormalizedFootwearSpec, computeFootPose } from '@/lib/footwearFitting';
 import { useOutfitEvaluation } from '@/lib/outfitAesthetics';
@@ -638,6 +638,8 @@ export default function DressingRoom3D({
 
   const controlsRef = useRef(null);
   const containerRef = useRef(null);
+  const [hydratedGroupMembers, setHydratedGroupMembers] = useState({});
+  const hydratedFetchedRef = useRef(new Set());
 
   // Parents (e.g. ItemDetail) rebuild the items object on every render. Key the
   // normalized garments on a content signature so the 3D scene is not re-created
@@ -715,10 +717,11 @@ export default function DressingRoom3D({
       };
       const pushView = (u, fieldHint = '') => {
         if (!u) return;
-        const resolved = typeof u === 'string'
+        const rawResolved = typeof u === 'string'
           ? u
           : (resolveEffectiveGarmentUrl(u) || u.clean_image_url || u.url || u.image_url);
-        if (!resolved) return;
+        if (!rawResolved) return;
+        const resolved = resolveMediaUrl(rawResolved) || rawResolved;
         const hint = extractHint(u, fieldHint);
         if (!seenViews.has(resolved)) {
           seenViews.add(resolved);
@@ -771,6 +774,13 @@ export default function DressingRoom3D({
         if (closetMatch.top_image_url) pushView(closetMatch.top_image_url, 'top');
       }
       const effectiveGroupId = g.group_id || closetMatch?.group_id;
+      const hydratedMembers = hydratedGroupMembers[itemId];
+      if (Array.isArray(hydratedMembers) && hydratedMembers.length > 0) {
+        hydratedMembers.forEach((m) => {
+          if (!m || m.id === g.id || m.id === itemId) return;
+          pushView(m);
+        });
+      }
       if (effectiveGroupId && allClosetItems.length > 0) {
         allClosetItems.forEach((sibling) => {
           const sibId = sibling.id || sibling._id;
@@ -826,7 +836,37 @@ export default function DressingRoom3D({
     list.sort((a, b) => resolveGarmentRenderOrder(a.slot, resolveGarmentMetadataText(a)) - resolveGarmentRenderOrder(b.slot, resolveGarmentMetadataText(b)));
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemsSignature]);
+  }, [itemsSignature, hydratedGroupMembers]);
+
+  // Hydrate group_members from GET /closet/{id} if a grouped item arrived from a
+  // stale IndexedDB closetStore snapshot without its back/side companion views.
+  useEffect(() => {
+    let cancelled = false;
+    const toFetch = activeGarments.filter((g) => {
+      const gid = g.rawItem?.group_id;
+      if (!gid || !g.id) return false;
+      if (Array.isArray(g.extraViews) && g.extraViews.length > 0) return false;
+      if (hydratedFetchedRef.current.has(g.id)) return false;
+      return true;
+    });
+    if (toFetch.length === 0) return undefined;
+    toFetch.forEach((g) => {
+      hydratedFetchedRef.current.add(g.id);
+      Promise.resolve(closetApi?.getItem?.(g.id))
+        .then((res) => {
+          if (cancelled || !Array.isArray(res?.group_members) || res.group_members.length === 0) return;
+          setHydratedGroupMembers((prev) => (
+            prev[g.id] ? prev : { ...prev, [g.id]: res.group_members }
+          ));
+        })
+        .catch(() => {
+          // Leave in fetched ref to avoid retry loops on offline/404 items
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeGarments]);
 
   const isGarmentVisible = useCallback(
     (g) => {
