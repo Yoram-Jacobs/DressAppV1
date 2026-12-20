@@ -6,6 +6,7 @@ import {
   estimateTargetSleeveArmFrac,
   fitClosetGarmentToDefaultAvatar,
 } from '../closetGarmentFitter';
+import { buildSandbox3DOutfit } from '@dressapp/api-client';
 
 function makeTankTopRgba(w = 120, h = 150, { withChestHole = true } = {}) {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -269,5 +270,73 @@ describe('Tank top 2D & 3D rendering regressions', () => {
     } finally {
       HTMLCanvasElement.prototype.getContext = origGetContext;
     }
+  });
+
+  test('straight tank top with mask-inferred aline profile does not flare into trapezoid skirting, while explicit a_line still flares', () => {
+    const measureHalfWidth = (geo, yMin, yMax) => {
+      const pos = geo.attributes.position;
+      let maxAbsX = 0;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y >= yMin && y <= yMax) {
+          const ax = Math.abs(pos.getX(i));
+          if (ax > maxAbsX) maxAbsX = ax;
+        }
+      }
+      return maxAbsX;
+    };
+
+    const straightGeo = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: false,
+      sleeveFactor: 0,
+      garmentText: 'גופיית כתף רחבה כתום Tank Top',
+      silhouetteProfile: { skirtShape: 'aline', hemToHip: 1.15 },
+      aspect: 0.80,
+    });
+    const straightChestW = measureHalfWidth(straightGeo, 1.24, 1.36);
+    const straightHemW = measureHalfWidth(straightGeo, 0.90, 1.00);
+    expect(straightHemW).toBeLessThanOrEqual(straightChestW + 0.015);
+
+    const flaredGeo = createRealisticTopGeometry({
+      isMale: true,
+      hasSleeves: false,
+      sleeveFactor: 0,
+      garmentText: 'גופיית כתף רחבה כתום Tank Top',
+      silhouetteShape: 'a_line',
+      aspect: 0.80,
+    });
+    const flaredHemW = measureHalfWidth(flaredGeo, 0.90, 1.00);
+    expect(flaredHemW).toBeGreaterThan(straightHemW + 0.01);
+  });
+
+  test('buildSandbox3DOutfit preserves group_items, images, view_urls, garment_anatomy, and sub_category', () => {
+    const listingWithGroup = {
+      id: 'listing-tank-1',
+      closet_item_id: 'f1e9cdb1-c9f9-4423-a017-23473a1f42b8',
+      title: 'גופיית כתף רחבה כתום',
+      category: 'Top',
+      sub_category: 'Tank Top',
+      image_url: 'https://cdn.example/front.png',
+      images: ['https://cdn.example/front.png', 'https://cdn.example/back.png'],
+      view_urls: ['https://cdn.example/back.png'],
+      group_items: [
+        { id: 'sibling-back', url: 'https://cdn.example/back.png', view_angle: 'back' },
+      ],
+      garment_anatomy: { sleeve_length: 'sleeveless', silhouette_shape: 'straight' },
+    };
+
+    const outfit = buildSandbox3DOutfit({
+      source: 'sandbox',
+      listingItem: listingWithGroup,
+      manualSelectedPieces: [{ item: listingWithGroup, isListing: true }],
+    });
+    expect(outfit.garments).toHaveLength(1);
+    const g = outfit.garments[0];
+    expect(g.group_items).toEqual(listingWithGroup.group_items);
+    expect(g.images).toEqual(listingWithGroup.images);
+    expect(g.view_urls).toEqual(listingWithGroup.view_urls);
+    expect(g.garment_anatomy).toEqual(listingWithGroup.garment_anatomy);
+    expect(g.sub_category).toBe('Tank Top');
   });
 });

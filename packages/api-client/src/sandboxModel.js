@@ -484,8 +484,9 @@ export function buildSandbox3DOutfit({
     return {
       name: listingItem?.title || fallbackSandboxTitle,
       garments: (manualSelectedPieces || []).map(({ item, isListing }) => ({
+        ...item,
         id: item.id,
-        closet_item_id: isListing ? null : item.id,
+        closet_item_id: item.closet_item_id || (isListing ? null : item.id),
         is_listing: isListing,
         role: normalizeSandboxCategory(item.category),
         title: item.title || item.name,

@@ -711,8 +711,6 @@ export default function DressingRoom3D({
           u.side,
           u.view,
           u.caption,
-          u.title,
-          u.name,
         ].filter(Boolean).join(' ').trim();
       };
       const pushView = (u, fieldHint = '') => {
@@ -760,6 +758,14 @@ export default function DressingRoom3D({
       if (closetMatch) {
         (Array.isArray(closetMatch.view_urls) ? closetMatch.view_urls : []).forEach((u) => pushView(u));
         (Array.isArray(closetMatch.additional_images) ? closetMatch.additional_images : []).forEach((u) => pushView(u));
+        (Array.isArray(closetMatch.group_members) ? closetMatch.group_members : []).forEach((m) => {
+          if (!m || m.id === g.id || m.id === itemId) return;
+          pushView(m);
+        });
+        (Array.isArray(closetMatch.group_items) ? closetMatch.group_items : []).forEach((m) => {
+          if (!m || m.id === g.id || m.id === itemId) return;
+          pushView(m);
+        });
         if (closetMatch.back_image_url) pushView(closetMatch.back_image_url, 'back');
         if (closetMatch.side_image_url) pushView(closetMatch.side_image_url, 'side');
         if (closetMatch.top_image_url) pushView(closetMatch.top_image_url, 'top');

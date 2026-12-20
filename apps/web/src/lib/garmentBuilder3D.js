@@ -2839,6 +2839,12 @@ export function createRealisticTopGeometry({
     || ((isKurta || isRobe || isHoodieSweatshirtCut) ? 'straight' : (anatomyTopShape || profile?.skirtShape || fitProfile?.fit || 'regular'));
   const isBoxyCut = shape === 'boxy';
   const isDrapedCut = shape === 'draped';
+  const isExplicitFlaredTop =
+    explicitTopShape === 'aline' ||
+    explicitTopShape === 'flared' ||
+    anatomyTopShape === 'aline' ||
+    anatomyTopShape === 'flared' ||
+    (!isOuterwear && hasUnicodeTerm(fullText, RE_ALINE_FLARE_CUT));
   const isExplicitFittedShape = explicitTopShape === 'pencil' || anatomyTopShape === 'pencil';
   const isSlimFitCut = isExplicitFittedShape || (!isBoxyCut && !isDrapedCut && (fitProfile?.fit === 'slim' || /\bslim(?:[-\s]?fit)?\b|tailored|fitted|צמוד|מחויט/i.test(cutText)));
   const isRelaxedTopCut =
@@ -3077,7 +3083,7 @@ export function createRealisticTopGeometry({
       const belowHipFrac = clamp((yHipTop - y) / Math.max(0.08, yHipTop - yBottom), 0, 1);
       targetRx = Math.max(targetRx, hipRefRxTop * (1.02 + 0.04 * belowHipFrac));
     }
-    if ((shape === 'aline' || shape === 'flared') && !isTucked && y < yWaist) {
+    if (isExplicitFlaredTop && !isTucked && y < yWaist) {
       const belowWaistFrac = clamp((yWaist - y) / Math.max(0.08, yWaist - yBottom), 0, 1);
       targetRx += 0.026 * belowWaistFrac;
     } else if (isBoxyCut && !isTucked && y < yBust) {
