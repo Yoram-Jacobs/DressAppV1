@@ -1534,3 +1534,59 @@ export function isHoodedGarment({
   }
   return has(COAT_OR_JACKET_KEYWORDS) && (text.includes('hood') || text.includes('קפוצ'));
 }
+
+/**
+ * Classifies a sibling inside a closet `group_id` as either:
+ *   - `{ kind: 'view', slot: hostSlot }` when it is another camera angle (back/side/top)
+ *     of the same garment (e.g. front + back tank top, 4 angles of a hat), OR
+ *   - `{ kind: 'set_piece', slot }` when it is a distinct garment belonging to a multi-piece
+ *     set/outfit (e.g. 3-piece suit: Blazer + Formal Vest + Dress Pants).
+ */
+export function classifyGroupMemberRole(hostItem = null, memberItem = null, hostSlot = '') {
+  const effHostSlot = String(hostSlot || resolveGarmentSlot(hostItem, hostItem?.category || '') || 'top').toLowerCase();
+  if (!memberItem || typeof memberItem === 'string') {
+    return { kind: 'view', slot: effHostSlot };
+  }
+
+  const hostText = resolveGarmentMetadataText(hostItem || {});
+  const memberText = resolveGarmentMetadataText(memberItem);
+  const hostSubtype = detectGarmentArchetypeSubtype({
+    garmentText: hostText,
+    rawSlot: effHostSlot,
+    garment: hostItem,
+  });
+  const memberRawSlot = String(
+    resolveGarmentSlot(memberItem, memberItem?.category || '') || ''
+  ).toLowerCase();
+  const memberSubtype = detectGarmentArchetypeSubtype({
+    garmentText: memberText,
+    rawSlot: memberRawSlot,
+    garment: memberItem,
+  });
+
+  // 1. Distinct garment slot (e.g. bottom Dress Pants grouped with outerwear Blazer)
+  if (memberRawSlot && memberRawSlot !== effHostSlot) {
+    return { kind: 'set_piece', slot: memberRawSlot };
+  }
+
+  // 2. Formal vest stored under category "Outerwear" grouped with a blazer/jacket/coat:
+  //    render the vest inside the outerwear layer as slot 'top' (renderOrder 8, hasOuterwear=true)
+  if (
+    memberSubtype === 'vest' &&
+    effHostSlot === 'outerwear' &&
+    hostSubtype !== 'vest'
+  ) {
+    return { kind: 'set_piece', slot: 'top' };
+  }
+
+  // 3. Symmetrical case: blazer/jacket/coat grouped under a vest host
+  if (
+    hostSubtype === 'vest' &&
+    memberRawSlot === 'outerwear' &&
+    ['blazer', 'jacket', 'coat'].includes(memberSubtype)
+  ) {
+    return { kind: 'set_piece', slot: 'outerwear' };
+  }
+
+  return { kind: 'view', slot: effHostSlot };
+}

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 const DressingRoom3D = lazy(() => import("@/components/DressingRoom3D"));
-import { resolveGarmentSlot } from '@/lib/garmentClassifier';
+import { classifyGroupMemberRole, resolveGarmentSlot } from '@/lib/garmentClassifier';
 import {
   ArrowLeft,
   Sparkles,
@@ -1347,9 +1347,10 @@ export default function ItemDetail() {
   );
   const studio3DItems = (() => {
     if (!mergedItem) return {};
-    // The 3D model always represents the whole item group: the host defines the
-    // garment identity (category / type) and its photo is the front view; every
-    // other group photo (back / side) is handed to the viewer to remove guesswork.
+    // The 3D model always represents the whole item group:
+    //   • same-garment angles (back / side / top) are handed in `view_urls`,
+    //   • distinct set pieces (e.g. Blazer + Formal Vest + Dress Pants) are
+    //     placed in their own outfit slots so the full suit renders together.
     const hostView = currentGroupItems.find((x) => x.id === hostIdState) || null;
     const base = isViewingHost || !hostView
       ? mergedItem
@@ -1359,18 +1360,36 @@ export default function ItemDetail() {
     );
     const frontImage = (isViewingHost || !hostView ? preferredImage : imageOf(hostView))
       || base.image_url;
-    const memberViews = currentGroupItems
-      .filter((x) => x.id !== (hostView?.id || id))
-      .map(imageOf)
-      .filter((u) => u && u !== frontImage);
     const normSlot = resolveGarmentSlot(base, base.category || 'top') || 'top';
-    const itemLike = {
+    const hostKeyId = hostView?.id || id;
+    const memberViews = [];
+    const result = {};
+
+    currentGroupItems
+      .filter((x) => x && x.id !== hostKeyId)
+      .forEach((member) => {
+        const memberImg = imageOf(member);
+        if (!memberImg) return;
+        const memberRole = classifyGroupMemberRole(base, member, normSlot);
+        if (memberRole.kind === 'set_piece' && !result[memberRole.slot] && memberRole.slot !== normSlot) {
+          result[memberRole.slot] = {
+            ...member,
+            image_url: memberImg,
+            clean_image_url: memberImg,
+            view_urls: [],
+          };
+        } else if (memberImg !== frontImage) {
+          memberViews.push(memberImg);
+        }
+      });
+
+    result[normSlot] = {
       ...base,
       image_url: frontImage,
       clean_image_url: frontImage,
       view_urls: memberViews,
     };
-    return { [normSlot]: itemLike };
+    return result;
   })();
   // "Repair photo" CTA visibility:
   //   • the one-pass /analyze response asked us to advise it
@@ -3075,7 +3094,7 @@ export default function ItemDetail() {
               measurements={user?.body_measurements || user?.measurements}
               initialShowAvatar={false}
               standaloneMode={true}
-              focusedSlot={Object.keys(studio3DItems)[0] || 'top'}
+              focusedSlot={Object.keys(studio3DItems).length > 1 ? 'full' : (Object.keys(studio3DItems)[0] || 'top')}
             />
           </Suspense>
         )}

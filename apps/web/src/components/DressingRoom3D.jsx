@@ -35,6 +35,7 @@ import { useGLTF } from '@react-three/drei';
 import GarmentMesh3D, { useShoePhotoLayout } from './GarmentMesh3D';
 import {
   LAYER_COLLISION_OFFSETS,
+  classifyGroupMemberRole,
   detectGarmentArchetypeSubtype,
   normalizeGarmentRole,
   resolveGarmentRenderOrder,
@@ -685,6 +686,67 @@ export default function DressingRoom3D({
     const list = [];
     const entries = Object.entries(activeItemsRef.current || {});
     const allClosetItems = (closetStore?.getSnapshot?.()?.items || []).filter(Boolean);
+    const expandedPieceIds = new Set();
+    const explicitSlots = new Set();
+    entries.forEach(([slotKey, item]) => {
+      if (!item) return;
+      const g = typeof item === 'object' ? item : { id: item, slot: slotKey };
+      const eid = g.id || g._id || g.closet_item_id;
+      if (eid) expandedPieceIds.add(eid);
+      explicitSlots.add(resolveGarmentSlot(g, slotKey));
+    });
+
+    const buildNormalizedGarment = (obj, slotVal, extra = {}) => {
+      const objId = obj.id || obj._id || obj.closet_item_id;
+      const match = objId
+        ? allClosetItems.find((it) => (it.id || it._id) === objId)
+        : null;
+      const rawUrl = resolveEffectiveGarmentUrl(obj) || obj.clean_image_url || obj.url || obj.image_url;
+      let resolvedUrl = rawUrl ? (resolveMediaUrl(rawUrl) || rawUrl) : '';
+      if (typeof resolvedUrl === 'string') {
+        const m = resolvedUrl.match(/^\/assets\/onboarding\/([wm]_[a-z0-9_]+)\.png(\?.*)?$/i);
+        if (m && !/_cutout$/i.test(m[1])) {
+          resolvedUrl = `/assets/onboarding/${m[1]}_cutout.png${m[2] || ''}`;
+        }
+      }
+      return {
+        slot: slotVal,
+        id: objId || slotVal,
+        name: obj.name || obj.title || match?.name || match?.title || obj.caption || slotVal,
+        url: resolvedUrl,
+        category: obj.category || match?.category || slotVal,
+        sub_category: obj.sub_category || obj.subcategory || match?.sub_category || '',
+        subcategory: obj.subcategory || obj.sub_category || match?.subcategory || '',
+        item_type: obj.item_type || obj.itemType || match?.item_type || '',
+        itemType: obj.itemType || obj.item_type || match?.itemType || '',
+        caption: obj.caption || obj.description || '',
+        description: obj.description || obj.caption || '',
+        material: obj.material || obj.fabric || '',
+        fabric: obj.fabric || obj.material || '',
+        fabric_materials: obj.fabric_materials || match?.fabric_materials || [],
+        fit: obj.fit || match?.fit || obj.cut || '',
+        cut: obj.cut || obj.fit || '',
+        silhouette: obj.silhouette || match?.silhouette || '',
+        sleeve_length: obj.sleeve_length || match?.sleeve_length || '',
+        dress_code: obj.dress_code || match?.dress_code || '',
+        title: obj.title || match?.title || obj.name || '',
+        color: obj.color || match?.color || '',
+        colors: obj.colors || match?.colors || null,
+        length: obj.length || '',
+        pattern: obj.pattern || match?.pattern || '',
+        heel_height: obj.heel_height,
+        sole_type: obj.sole_type,
+        footwear_anatomy: obj.footwear_anatomy || obj.item?.footwear_anatomy || obj.closet_item?.footwear_anatomy || match?.footwear_anatomy || null,
+        garment_anatomy: obj.garment_anatomy || obj.item?.garment_anatomy || obj.closet_item?.garment_anatomy || match?.garment_anatomy || null,
+        group_items: Array.isArray(obj.group_items)
+          ? obj.group_items
+          : (Array.isArray(match?.group_items) ? match.group_items : []),
+        extraViews: [],
+        extraViewMeta: {},
+        rawItem: obj,
+        ...extra,
+      };
+    };
 
     entries.forEach(([slotKey, item]) => {
       if (!item) return;
@@ -744,31 +806,37 @@ export default function DressingRoom3D({
       if (g.side_view_url) pushView(g.side_view_url, 'side');
       if (g.profile_image_url) pushView(g.profile_image_url, 'side');
       if (g.top_image_url) pushView(g.top_image_url, 'top');
-      (Array.isArray(g.group_members) ? g.group_members : []).forEach((m) => {
-        if (!m || m.id === g.id) return;
-        pushView(m);
-      });
-      (Array.isArray(g.group_items) ? g.group_items : []).forEach((m) => {
-        if (!m || m.id === g.id) return;
-        pushView(m);
-      });
+      const handleGroupMember = (m) => {
+        if (!m) return;
+        const mId = typeof m === 'object' ? (m.id || m._id || m.closet_item_id) : null;
+        if (mId && (mId === g.id || mId === itemId)) return;
+        const memberRole = classifyGroupMemberRole(g, m, normSlot);
+        if (memberRole.kind === 'set_piece') {
+          if (mId && expandedPieceIds.has(mId)) return;
+          if (explicitSlots.has(memberRole.slot)) return;
+          const piece = buildNormalizedGarment(m, memberRole.slot);
+          if (!piece.url) return;
+          if (mId) expandedPieceIds.add(mId);
+          explicitSlots.add(memberRole.slot);
+          list.push(piece);
+        } else {
+          pushView(m);
+        }
+      };
+
+      const itemId = g.id || g._id || g.closet_item_id;
+      (Array.isArray(g.group_members) ? g.group_members : []).forEach(handleGroupMember);
+      (Array.isArray(g.group_items) ? g.group_items : []).forEach(handleGroupMember);
 
       // Also check closetStore for item group siblings with the same garment role/category
-      const itemId = g.id || g._id || g.closet_item_id;
       const closetMatch = itemId
         ? allClosetItems.find((it) => (it.id || it._id) === itemId)
         : null;
       if (closetMatch) {
         (Array.isArray(closetMatch.view_urls) ? closetMatch.view_urls : []).forEach((u) => pushView(u));
         (Array.isArray(closetMatch.additional_images) ? closetMatch.additional_images : []).forEach((u) => pushView(u));
-        (Array.isArray(closetMatch.group_members) ? closetMatch.group_members : []).forEach((m) => {
-          if (!m || m.id === g.id || m.id === itemId) return;
-          pushView(m);
-        });
-        (Array.isArray(closetMatch.group_items) ? closetMatch.group_items : []).forEach((m) => {
-          if (!m || m.id === g.id || m.id === itemId) return;
-          pushView(m);
-        });
+        (Array.isArray(closetMatch.group_members) ? closetMatch.group_members : []).forEach(handleGroupMember);
+        (Array.isArray(closetMatch.group_items) ? closetMatch.group_items : []).forEach(handleGroupMember);
         if (closetMatch.back_image_url) pushView(closetMatch.back_image_url, 'back');
         if (closetMatch.side_image_url) pushView(closetMatch.side_image_url, 'side');
         if (closetMatch.top_image_url) pushView(closetMatch.top_image_url, 'top');
@@ -776,59 +844,22 @@ export default function DressingRoom3D({
       const effectiveGroupId = g.group_id || closetMatch?.group_id;
       const hydratedMembers = hydratedGroupMembers[itemId];
       if (Array.isArray(hydratedMembers) && hydratedMembers.length > 0) {
-        hydratedMembers.forEach((m) => {
-          if (!m || m.id === g.id || m.id === itemId) return;
-          pushView(m);
-        });
+        hydratedMembers.forEach(handleGroupMember);
       }
       if (effectiveGroupId && allClosetItems.length > 0) {
         allClosetItems.forEach((sibling) => {
           const sibId = sibling.id || sibling._id;
           if (!sibling || sibId === itemId) return;
           if (sibling.group_id !== effectiveGroupId && sibId !== effectiveGroupId) return;
-          const sibSlot = resolveGarmentSlot(sibling, sibling.category || slotKey);
-          if (sibSlot === normSlot) {
-            pushView(sibling);
-          }
+          handleGroupMember(sibling);
         });
       }
 
-      list.push({
-        slot: normSlot,
-        id: g.id || g.closet_item_id || slotKey,
-        name: g.name || g.title || g.caption || slotKey,
+      list.push(buildNormalizedGarment(g, normSlot, {
         url: frontUrl,
-        category: g.category || slotKey,
-        sub_category: g.sub_category || g.subcategory || closetMatch?.sub_category || '',
-        subcategory: g.subcategory || g.sub_category || closetMatch?.subcategory || '',
-        item_type: g.item_type || g.itemType || closetMatch?.item_type || '',
-        itemType: g.itemType || g.item_type || closetMatch?.itemType || '',
-        caption: g.caption || g.description || '',
-        description: g.description || g.caption || '',
-        material: g.material || g.fabric || '',
-        fabric: g.fabric || g.material || '',
-        fabric_materials: g.fabric_materials || closetMatch?.fabric_materials || [],
-        fit: g.fit || closetMatch?.fit || g.cut || '',
-        cut: g.cut || g.fit || '',
-        silhouette: g.silhouette || closetMatch?.silhouette || '',
-        sleeve_length: g.sleeve_length || closetMatch?.sleeve_length || '',
-        dress_code: g.dress_code || closetMatch?.dress_code || '',
-        title: g.title || closetMatch?.title || g.name || '',
-        color: g.color || closetMatch?.color || '',
-        colors: g.colors || closetMatch?.colors || null,
-        length: g.length || '',
-        pattern: g.pattern || closetMatch?.pattern || '',
-        heel_height: g.heel_height,
-        sole_type: g.sole_type,
-        footwear_anatomy: g.footwear_anatomy || g.item?.footwear_anatomy || g.closet_item?.footwear_anatomy || closetMatch?.footwear_anatomy || null,
-        garment_anatomy: g.garment_anatomy || g.item?.garment_anatomy || g.closet_item?.garment_anatomy || closetMatch?.garment_anatomy || null,
-        group_items: Array.isArray(g.group_items)
-          ? g.group_items
-          : (Array.isArray(closetMatch?.group_items) ? closetMatch.group_items : []),
         extraViews,
         extraViewMeta,
-        rawItem: g,
-      });
+      }));
     });
 
     // Sort active garments in physical real-world overlay order:
@@ -1215,12 +1246,17 @@ export default function DressingRoom3D({
   const outfitName = outfit?.name || t('dressing_room_3d.default_outfit', { defaultValue: 'Current Outfit' });
 
   const primarySlot = useMemo(() => {
+    const visibleGarments = activeGarments.filter(isGarmentVisible);
+    const hasUpperPiece = visibleGarments.some((g) => g.slot === 'top' || g.slot === 'outerwear');
+    const hasLowerPiece = visibleGarments.some((g) => g.slot === 'bottom');
+    if (hasUpperPiece && hasLowerPiece) {
+      return 'full';
+    }
     const normFocused = focusedSlot ? (normalizeGarmentRole(focusedSlot, focusedSlot, focusedSlot) || focusedSlot) : null;
     if (normFocused && GARMENT_CAMERA_TARGETS[normFocused]) {
       if (normFocused === 'headwear' && coveredZones.hasHijab) return 'hijab';
       return normFocused;
     }
-    const visibleGarments = activeGarments.filter(isGarmentVisible);
     if (visibleGarments.length > 1) {
       return 'full';
     }

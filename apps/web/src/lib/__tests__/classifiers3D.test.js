@@ -11,6 +11,7 @@ import {
   normalizeGarmentRole,
   resolveGarmentSlot,
   resolveGarmentRenderOrder,
+  classifyGroupMemberRole,
 } from '@/lib/garmentClassifier';
 import { RE_DRESS_STRAPLESS } from '@/lib/garmentLengthProfile';
 
@@ -288,5 +289,63 @@ describe('classifiers3D — detectGarmentArchetypeSubtype & slot routing', () =>
     expect(resolveGarmentRenderOrder('outerwear', 'Wool winter cape')).toBe(12.5);
     expect(resolveGarmentRenderOrder('necktie', 'وشاح صوفي')).toBe(16);
     expect(resolveGarmentRenderOrder('accessory', 'Gold signet ring')).toBe(16);
+  });
+
+  test('classifyGroupMemberRole separates 3-piece suit set members from same-garment POV angles', () => {
+    const blazerHost = {
+      id: 'blazer-1',
+      name: "Men's Black Business Blazer",
+      title: "Men's Black Business Blazer",
+      category: 'Outerwear',
+      sub_category: 'Blazer',
+      item_type: 'Business Blazer',
+    };
+    const dressPants = {
+      id: 'pants-1',
+      name: "Men's Charcoal Gray Dress Pants",
+      title: "Men's Charcoal Gray Dress Pants",
+      category: 'Bottom',
+      sub_category: 'Pants',
+      item_type: 'Dress pants',
+    };
+    const formalVest = {
+      id: 'vest-1',
+      name: 'Black V-neck Formal Vest',
+      title: 'Black V-neck Formal Vest',
+      category: 'Outerwear',
+      sub_category: 'Vest',
+      item_type: 'Formal Vest',
+    };
+    expect(classifyGroupMemberRole(blazerHost, dressPants, 'outerwear')).toEqual({
+      kind: 'set_piece',
+      slot: 'bottom',
+    });
+    expect(classifyGroupMemberRole(blazerHost, formalVest, 'outerwear')).toEqual({
+      kind: 'set_piece',
+      slot: 'top',
+    });
+    expect(classifyGroupMemberRole(formalVest, blazerHost, 'outerwear')).toEqual({
+      kind: 'set_piece',
+      slot: 'outerwear',
+    });
+
+    const tankHost = {
+      id: 'tank-1',
+      title: 'גופיית כתף רחבה כתום',
+      category: 'Top',
+      sub_category: 'Tank Top',
+      item_type: 'גופיית ספורט בסיסית',
+    };
+    const tankBack = {
+      id: 'tank-2',
+      title: 'Orange Backstage Pass Tank Top',
+      category: 'Top',
+      sub_category: 'T-shirt',
+      item_type: 'Tank top',
+    };
+    expect(classifyGroupMemberRole(tankHost, tankBack, 'top')).toEqual({
+      kind: 'view',
+      slot: 'top',
+    });
   });
 });

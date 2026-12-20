@@ -45,11 +45,14 @@ def test_list_items_attaches_compact_group_members_and_excludes_members_from_top
     huge_data_url = "data:image/png;base64," + ("A" * 210_000)
     member_doc = {
         "id": "member-back-1",
+        "name": "Orange Backstage Pass Tank Top",
+        "title": "Orange Backstage Pass Tank Top",
         "group_id": "host-1",
         "group_role": "member",
         "category": "Top",
         "sub_category": "T-shirt",
         "item_type": "Tank top",
+        "color": "Orange",
         "view_angle": "back",
         "caption": "Back view of orange tank top",
         "clean_image_url": "/static/uploads/items/back.png",
@@ -97,6 +100,8 @@ def test_list_items_attaches_compact_group_members_and_excludes_members_from_top
     assert len(host["group_members"]) == 1
     gm = host["group_members"][0]
     assert gm["id"] == "member-back-1"
+    assert gm["name"] == "Orange Backstage Pass Tank Top"
+    assert gm["title"] == "Orange Backstage Pass Tank Top"
     assert gm["clean_image_url"] == "/static/uploads/items/back.png"
     assert gm["view_angle"] == "back"
     assert gm["caption"] == "Back view of orange tank top"

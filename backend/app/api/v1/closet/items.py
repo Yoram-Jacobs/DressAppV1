@@ -326,17 +326,23 @@ async def list_items(
             projection={
                 "_id": 0,
                 "id": 1,
+                "name": 1,
+                "title": 1,
                 "group_id": 1,
                 "group_role": 1,
                 "category": 1,
                 "sub_category": 1,
                 "item_type": 1,
+                "color": 1,
+                "colors": 1,
                 "view_angle": 1,
                 "caption": 1,
                 "clean_image_url": 1,
                 "reconstructed_image_url": 1,
                 "image_url": 1,
                 "thumbnail_data_url": 1,
+                "garment_anatomy": 1,
+                "footwear_anatomy": 1,
             },
         )
         members_by_group: dict[str, list[dict[str, Any]]] = {}
