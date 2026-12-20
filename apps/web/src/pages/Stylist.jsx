@@ -3309,6 +3309,9 @@ export default function Stylist() {
                                 {filteredCanvasOutfits.map((o) => (
                                   <Card
                                     key={o.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label={o.name || t('stylist.savedOutfit', { defaultValue: 'Saved outfit' })}
                                     draggable="true"
                                     onDragStart={(e) => {
                                       e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'saved', id: o.id }));
@@ -3316,6 +3319,13 @@ export default function Stylist() {
                                     onClick={() => {
                                       setSelectedSavedOutfit(o);
                                       setIsEditingOutfit(false);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.target !== e.currentTarget) return;
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        e.currentTarget.click();
+                                      }
                                     }}
                                     className="relative overflow-hidden rounded-[12px] bg-white border border-border shadow-sm hover:shadow-md transition-smooth cursor-pointer"
                                   >

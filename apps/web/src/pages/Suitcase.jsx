@@ -3317,6 +3317,9 @@ function Suitcase() {
                   return (
                     <Card
                       key={idx}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={arch.name || arch.destination || t('suitcase.archivedTrip', { defaultValue: 'Archived trip' })}
                       onClick={() => {
                         if (isSelectionMode) {
                           setSelectedArchives((prev) =>
@@ -3326,6 +3329,13 @@ function Suitcase() {
                           );
                         } else {
                           setSelectedArchive(arch);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.currentTarget.click();
                         }
                       }}
                       className={`relative rounded-[12px] border bg-white shadow-sm transition-all cursor-pointer overflow-hidden ${isSelected
