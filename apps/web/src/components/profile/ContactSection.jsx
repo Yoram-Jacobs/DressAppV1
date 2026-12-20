@@ -58,16 +58,16 @@ export function ContactSection({
           )}
         </div>
       </AccordionTrigger>
-      <AccordionContent className="border-t border-border space-y-3 pt-3 pb-0 mt-3">
+      <AccordionContent className="border-t border-border space-y-2.5 pt-3 pb-0 mt-2.5">
         {googleConnected && !(form.phone || form.address.line1 || form.address.city) && (
-          <div className="flex items-center gap-2 p-3 rounded-xl bg-[hsl(217_91%_97%)] dark:bg-[hsl(217_30%_15%)] border border-[hsl(217_91%_85%)] dark:border-[hsl(217_30%_25%)] mb-3">
+          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[hsl(217_91%_97%)] dark:bg-[hsl(217_30%_15%)] border border-[hsl(217_91%_85%)] dark:border-[hsl(217_30%_25%)] mb-2">
             <Sparkles className="h-4 w-4 text-[hsl(217_91%_56%)] shrink-0" />
             <span className="text-xs text-[hsl(217_91%_30%)] dark:text-[hsl(217_91%_75%)]">
               {t('profile.googleConnectedSyncHint', { defaultValue: 'Connected via Google — sync to auto-fill empty fields from your Google profile.' })}
             </span>
           </div>
         )}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3 gap-y-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <Field label={t('profile.phone')} htmlFor="f-phone">
             <Input
               id="f-phone"

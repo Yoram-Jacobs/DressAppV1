@@ -300,7 +300,7 @@ export default function Profile() {
               </div>
             </button>
             {!collapsedGroups.identity && (
-              <div className="p-4 border-t border-border bg-accent-beige/20 animate-in fade-in duration-200">
+              <div className="p-3 border-t border-border bg-accent-beige/20 animate-in fade-in duration-200">
                 <ProfileDetailsCard />
               </div>
             )}
@@ -344,14 +344,14 @@ export default function Profile() {
               </div>
             </button>
             {!collapsedGroups.subscription && (
-              <div className="p-4 border-t border-border bg-accent-beige/20 animate-in fade-in duration-200">
+              <div className="p-3 border-t border-border bg-accent-beige/20 animate-in fade-in duration-200">
                 <Card className="rounded-[12px] border border-border bg-white shadow-sm" data-testid="profile-subscription-card">
-                  <CardContent className="p-5 space-y-4">
+                  <CardContent className="p-3 sm:p-4 space-y-2.5">
                     <Accordion
                       type="multiple"
                       value={expandedItems}
                       onValueChange={setExpandedItems}
-                      className="w-full space-y-4"
+                      className="w-full grid grid-cols-1 md:grid-cols-2 gap-2.5 items-start [&>[data-state=open]]:col-span-full"
                     >
                       <SubscriptionSettings />
                       <CalendarConnect />
@@ -401,14 +401,14 @@ export default function Profile() {
               </div>
             </button>
             {!collapsedGroups.more && (
-              <div className="p-4 border-t border-border bg-accent-beige/20 animate-in fade-in duration-200">
+              <div className="p-3 border-t border-border bg-accent-beige/20 animate-in fade-in duration-200">
                 <Card className="rounded-[12px] border border-border bg-white shadow-sm" data-testid="profile-more-card">
-                  <CardContent className="p-5 space-y-4">
+                  <CardContent className="p-3 sm:p-4 space-y-2.5">
                     <Accordion
                       type="multiple"
                       value={expandedItems}
                       onValueChange={setExpandedItems}
-                      className="w-full space-y-4"
+                      className="w-full grid grid-cols-1 md:grid-cols-2 gap-2.5 items-start [&>[data-state=open]]:col-span-full"
                     >
                       <SchedulerSettings />
                       <InviteFriendsButton />

@@ -34,9 +34,9 @@ export function ProfessionalSection({ form, setField, t }) {
           </div>
         </div>
       </AccordionTrigger>
-      <AccordionContent className="border-t border-border space-y-3 pt-4 pb-0 mt-3">
-        <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-[12px] border border-border p-3 bg-yellow-shadow">
+      <AccordionContent className="border-t border-border space-y-2.5 pt-3 pb-0 mt-2.5">
+        <div className="space-y-3">
+          <div className="flex items-center gap-3 rounded-[12px] border border-border p-2.5 bg-yellow-shadow">
             <Switch
               checked={form.professional.is_professional}
               onCheckedChange={(v) =>
@@ -67,7 +67,7 @@ export function ProfessionalSection({ form, setField, t }) {
 
           {form.professional.is_professional && (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 <Field label={t('profile.professional.profession')}>
                   <Input
                     value={form.professional.profession}

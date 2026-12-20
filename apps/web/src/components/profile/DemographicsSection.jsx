@@ -21,7 +21,7 @@ export function DemographicsSection({ form, setField, t, googleConnected, syncGo
           <div className="p-2.5 rounded-xl bg-[hsl(18_78%_94%)] text-[hsl(18_78%_56%)] dark:bg-[hsl(18_30%_18%)] dark:text-[hsl(18_78%_70%)] shrink-0 transition-transform duration-200">
             <Fingerprint className="h-5 w-5" />
           </div>
-          <div>
+          <div className="flex-1 min-w-0">
             <span className="text-[13px] font-bold block text-dark-brand">
               {t('profile.sections.demographics')}
             </span>
@@ -51,8 +51,8 @@ export function DemographicsSection({ form, setField, t, googleConnected, syncGo
           )}
         </div>
       </AccordionTrigger>
-      <AccordionContent className="border-t border-border space-y-3 pt-3 pb-0 mt-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <AccordionContent className="border-t border-border space-y-2.5 pt-3 pb-0 mt-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <Field label={t('profile.sex')}>
             <Select
               value={form.sex || ''}

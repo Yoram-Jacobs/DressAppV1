@@ -463,13 +463,13 @@ export function SchedulerSettings() {
           </div>
         </div>
       </AccordionTrigger>
-      <AccordionContent className="border-t border-border space-y-3 pt-4 pb-0 mt-3">
-        <div className="flex items-center justify-between gap-3 p-3 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start">
-          <div className="space-y-1">
-            <div className="font-semibold text-[14px] text-dark-brand">{t('profile.enableSchedulerProposals', { defaultValue: 'Enable Scheduler Proposals' })}</div>
-            <div className="text-[12px] text-text-brand font-semibold text-start">
+      <AccordionContent className="border-t border-border space-y-2.5 pt-3 pb-0 mt-2.5">
+        <div className="flex items-center justify-between gap-3 p-2.5 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start">
+          <div className="space-y-0.5">
+            <div className="font-semibold text-[13px] text-dark-brand">{t('profile.enableSchedulerProposals', { defaultValue: 'Enable Scheduler Proposals' })}</div>
+            <div className="text-[11px] text-text-brand font-semibold text-start">
               {t('profile.receivePushReminders', { defaultValue: 'Receive customized daily outfit proposals.' })}
-              <span className="block text-[11px] text-primary-brand mt-0.5 font-medium">
+              <span className="ms-1.5 text-[11px] text-primary-brand font-medium">
                 {t('profile.schedulerCreditNote', { defaultValue: 'Each daily proposal consumes 1 AI credit.' })}
               </span>
             </div>
@@ -485,15 +485,15 @@ export function SchedulerSettings() {
           />
         </div>
         {enabled && (
-          <div className="space-y-3 text-start">
-            <div className="flex items-center justify-between gap-3 p-3 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start">
-              <div className="space-y-1">
+          <div className="space-y-2.5 text-start">
+            <div className="flex items-center justify-between gap-3 p-2.5 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start">
+              <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-semibold text-[14px] text-dark-brand">
+                  <span className="font-semibold text-[13px] text-dark-brand">
                     {t('profile.enableOccupation', { defaultValue: 'Match to Occupation' })}
                   </span>
                   {user?.occupation ? (
-                    <Badge variant="secondary" className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-brand/10 text-primary-brand border border-primary-brand/20">
+                    <Badge variant="secondary" className="px-2 py-0 rounded-full text-[11px] font-semibold bg-primary-brand/10 text-primary-brand border border-primary-brand/20">
                       {t('profile.currentOccupation', { defaultValue: 'Current' })}: {user.occupation}
                     </Badge>
                   ) : (
@@ -502,7 +502,7 @@ export function SchedulerSettings() {
                     </span>
                   )}
                 </div>
-                <div className="text-[12px] text-text-brand font-semibold text-start">
+                <div className="text-[11px] text-text-brand font-semibold text-start">
                   {t('profile.enableOccupationDesc', { defaultValue: "Tailor outfit recommendations to your job's demands (e.g., tailored suits for lawyers, rugged workwear for construction builders)." })}
                 </div>
               </div>
@@ -516,7 +516,7 @@ export function SchedulerSettings() {
                 data-testid="scheduler-respect-occupation-switch"
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className={`grid grid-cols-1 gap-3 ${frequency === 'on_weekday' ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
               <div className="">
                 <Label htmlFor="s-freq">{t('profile.notificationFrequency', { defaultValue: 'Frequency' })}</Label>
                 <Select
@@ -572,8 +572,6 @@ export function SchedulerSettings() {
                   }}
                 />
               </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="">
                 <Label htmlFor="s-style">{t('profile.styleDressFor', { defaultValue: 'Style / Dress For' })}</Label>
                 <Select
@@ -746,16 +744,13 @@ export function SchedulerSettings() {
           </div>
         )}
         {pushSupported && (
-          <div className="space-y-2.5 p-3 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start">
-            <div className="flex items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="font-semibold text-[14px] text-dark-brand">{t('profile.browserPushAlerts', { defaultValue: 'Push Alerts' })}</div>
-                <div className="text-[12px] text-text-brand font-semibold text-start">{t('profile.receiveDirectBrowserAlerts', { defaultValue: 'Receive alerts on this device.' })}</div>
-              </div>
-              <Switch checked={pushEnabled} onCheckedChange={handlePushToggle} disabled={busy} />
+          <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 bg-yellow-shadow rounded-[12px] border border-border shadow-sm text-start">
+            <div className="space-y-0.5 flex-1 min-w-[180px]">
+              <div className="font-semibold text-[13px] text-dark-brand">{t('profile.browserPushAlerts', { defaultValue: 'Push Alerts' })}</div>
+              <div className="text-[11px] text-text-brand font-semibold text-start">{t('profile.receiveDirectBrowserAlerts', { defaultValue: 'Receive alerts on this device.' })}</div>
             </div>
-            {pushEnabled && (
-              <div className="flex justify-end pt-1 border-t border-border/40">
+            <div className="flex items-center gap-2.5 shrink-0">
+              {pushEnabled && (
                 <Button
                   type="button"
                   variant="outline"
@@ -772,11 +767,12 @@ export function SchedulerSettings() {
                   )}
                   <span>{t('profile.sendTestPushAlert', { defaultValue: 'Send Test Alert' })}</span>
                 </Button>
-              </div>
-            )}
+              )}
+              <Switch checked={pushEnabled} onCheckedChange={handlePushToggle} disabled={busy} />
+            </div>
           </div>
         )}
-        <div className="text-[12px] text-text-brand p-3 bg-white rounded-full border border-primary-brand text-start">
+        <div className="text-[11px] text-text-brand px-3 py-1.5 bg-white rounded-lg border border-primary-brand/60 text-start">
           {t('profile.phoneWarning', { defaultValue: '* Configure phone number under CONTACT to receive push alerts.' })}
         </div>
         <div className="flex justify-end items-center min-h-[32px]">

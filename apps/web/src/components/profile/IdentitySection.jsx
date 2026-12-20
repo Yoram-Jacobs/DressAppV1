@@ -25,8 +25,8 @@ export function IdentitySection({ form, setField, t, user }) {
           </div>
         </div>
       </AccordionTrigger>
-      <AccordionContent className="border-t border-border space-y-3 pt-3 pb-0 mt-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-y-0 gap-x-3">
+      <AccordionContent className="border-t border-border space-y-2.5 pt-3 pb-0 mt-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <div>
             <Label htmlFor="f-first">{t('profile.firstName')}</Label>
             <Input

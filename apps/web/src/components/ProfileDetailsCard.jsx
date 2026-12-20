@@ -67,7 +67,7 @@ export function ProfileDetailsCard() {
 
   return (
     <Card className="rounded-[12px] border border-border bg-white shadow-sm h-full" data-testid="profile-details-card">
-      <CardContent className="p-5 space-y-4">
+      <CardContent className="p-3 sm:p-4 space-y-3">
         <div className='flex items-center justify-between'>
           <div className=''>
             <div className="text-[12px] text-text-brand font-semibold">
@@ -130,7 +130,7 @@ export function ProfileDetailsCard() {
             )}
           </div>
         </div>
-        <Accordion type="multiple" defaultValue={[]} className="w-full space-y-4">
+        <Accordion type="multiple" defaultValue={[]} className="w-full grid grid-cols-1 md:grid-cols-2 gap-2.5 items-start [&>[data-state=open]]:col-span-full">
           <IdentitySection form={form} setField={setField} t={t} user={user} />
           <ContactSection
             form={form}

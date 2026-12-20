@@ -32,9 +32,9 @@ export function CampaignNotificationsSection({ form, setCampaignPref, t }) {
           </div>
         </div>
       </AccordionTrigger>
-      <AccordionContent className="border-t border-border space-y-3 pt-4 pb-0 mt-3">
-        <div className="space-y-4" data-testid="campaign-notif-section">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <AccordionContent className="border-t border-border space-y-2.5 pt-3 pb-0 mt-2.5">
+        <div className="space-y-3" data-testid="campaign-notif-section">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <Field label={t('campaigns.notifications.frequencyLabel', { defaultValue: 'Frequency' })}>
               <Select
                 value={form.scheduler_settings.campaign_notification_prefs.notification_frequency}
@@ -68,7 +68,7 @@ export function CampaignNotificationsSection({ form, setCampaignPref, t }) {
             </Field>
           </div>
 
-          <div className="space-y-3 mt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {[
               ['local_fashion_push', 'localFashionPush'],
               ['local_fashion_email', 'localFashionEmail'],
@@ -78,14 +78,14 @@ export function CampaignNotificationsSection({ form, setCampaignPref, t }) {
               ['luxury_promos', 'luxuryPromos'],
               ['personal_stylist', 'personalstylist']
             ].map(([key, i18nKey]) => (
-              <div key={key} className="flex items-start gap-3 rounded-[12px] border border-border p-3 bg-white">
+              <div key={key} className="flex items-center gap-2.5 rounded-[10px] border border-border px-2.5 py-2 bg-white">
                 <Switch
                   checked={form.scheduler_settings.campaign_notification_prefs[key]}
                   onCheckedChange={(v) => setCampaignPref(key, !!v)}
                   data-testid={'campaign-toggle-' + key}
                 />
-                <div className="flex-1 mt-0.5">
-                  <div className="font-semibold text-[12px] text-text-brand">
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-[12px] text-text-brand leading-tight">
                     {t('campaigns.notifications.' + i18nKey)}
                   </div>
                 </div>
