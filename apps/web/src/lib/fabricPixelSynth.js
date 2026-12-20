@@ -3168,7 +3168,11 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
       } else if (sigRuns.length === 2 && crossesCenter && y >= Math.floor(h * 0.30)) {
         const other = bestIdx === 0 ? sigRuns[1] : sigRuns[0];
         if (other[1] < w * 0.34 || other[0] > w * 0.66) {
-          twoRunTrunkRows.push({ trunk: best, wingOnRight: other[0] > best[1] });
+          twoRunTrunkRows.push({
+            trunk: best,
+            other,
+            wingOnRight: other[0] > best[1],
+          });
           separatedTrunkRows.push(best);
         }
       } else if (sigRuns.length === 1 && y >= Math.floor(h * 0.66) && crossesCenter) {
@@ -3182,6 +3186,27 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
   let uTorsoL;
   let uTorsoR;
 
+  const hemLMed = lowerHemTrunkRows.length >= 4
+    ? pickPct(lowerHemTrunkRows.map((r) => r[0]).sort((a, b) => a - b), 0.50)
+    : null;
+  const hemRMed = lowerHemTrunkRows.length >= 4
+    ? pickPct(lowerHemTrunkRows.map((r) => r[1]).sort((a, b) => a - b), 0.50)
+    : null;
+  // Filter out 2-run splits caused by an interior chest alpha hole (e.g. erased white logo ink)
+  // rather than an external hanging sleeve: if the outer edge of `other` stays inside the
+  // continuous lower hem below it, the row is a single trunk split internally by a hole.
+  const externalTwoRunRows = (hemLMed !== null && hemRMed !== null)
+    ? twoRunTrunkRows.filter((r) => (
+        r.wingOnRight
+          ? r.other[1] > hemRMed + w * 0.04
+          : r.other[0] < hemLMed - w * 0.04
+      ))
+    : twoRunTrunkRows;
+  const isInteriorHoleSplitOnly =
+    hemLMed !== null &&
+    twoRunTrunkRows.length > 0 &&
+    externalTwoRunRows.length === 0;
+
   const minTwoRunCount = lowerHemTrunkRows.length >= 8
     ? Math.max(4, Math.floor(lowerHemTrunkRows.length * 0.25))
     : 4;
@@ -3194,32 +3219,30 @@ export function extractTopPhotoUvLayout(rgba, w, h) {
     const useSpreadQuantile = wideLeft && wideRight && (w / Math.max(1, h)) >= 0.72;
     uTorsoL = pickPct(ls, useSpreadQuantile ? 0.50 : 0.60) / w;
     uTorsoR = pickPct(rs, useSpreadQuantile ? 0.50 : 0.40) / w;
-  } else if (twoRunTrunkRows.length >= minTwoRunCount) {
+  } else if (externalTwoRunRows.length >= minTwoRunCount) {
     // Only one sleeve separated: check against lower-hem single-run rows so a merged opposite sleeve
     // or upper collar/armhole notch never pulls uTorsoL/uTorsoR and shifts center collars/buttons sideways!
-    const ls = twoRunTrunkRows.map((r) => r.trunk[0]).sort((a, b) => a - b);
-    const rs = twoRunTrunkRows.map((r) => r.trunk[1]).sort((a, b) => a - b);
+    const ls = externalTwoRunRows.map((r) => r.trunk[0]).sort((a, b) => a - b);
+    const rs = externalTwoRunRows.map((r) => r.trunk[1]).sort((a, b) => a - b);
     let xTL = pickPct(ls, 0.60);
     let xTR = pickPct(rs, 0.40);
-    const rightWingCount = twoRunTrunkRows.filter((r) => r.wingOnRight).length;
-    const leftWingCount = twoRunTrunkRows.length - rightWingCount;
-    if (lowerHemTrunkRows.length >= 4) {
-      const hemL = pickPct(lowerHemTrunkRows.map((r) => r[0]).sort((a, b) => a - b), 0.50);
-      const hemR = pickPct(lowerHemTrunkRows.map((r) => r[1]).sort((a, b) => a - b), 0.50);
-      if (rightWingCount > leftWingCount && hemL - xTL > w * 0.05) {
-        xTL = hemL;
-      } else if (leftWingCount > rightWingCount && xTR - hemR > w * 0.05) {
-        xTR = hemR;
+    const rightWingCount = externalTwoRunRows.filter((r) => r.wingOnRight).length;
+    const leftWingCount = externalTwoRunRows.length - rightWingCount;
+    if (hemLMed !== null && hemRMed !== null) {
+      if (rightWingCount > leftWingCount && hemLMed - xTL > w * 0.05) {
+        xTL = hemLMed;
+      } else if (leftWingCount > rightWingCount && xTR - hemRMed > w * 0.05) {
+        xTR = hemRMed;
       }
-      if (Math.abs((xTL + xTR) * 0.5 - (hemL + hemR) * 0.5) > w * 0.035) {
-        if (xTL - hemL > w * 0.05) xTL = hemL;
-        if (hemR - xTR > w * 0.05) xTR = hemR;
+      if (Math.abs((xTL + xTR) * 0.5 - (hemLMed + hemRMed) * 0.5) > w * 0.035) {
+        if (xTL - hemLMed > w * 0.05) xTL = hemLMed;
+        if (hemRMed - xTR > w * 0.05) xTR = hemRMed;
       }
     }
     uTorsoL = xTL / w;
     uTorsoR = xTR / w;
   } else {
-    const useSepRows = separatedTrunkRows.length >= minTwoRunCount;
+    const useSepRows = !isInteriorHoleSplitOnly && separatedTrunkRows.length >= minTwoRunCount;
     const sourceRows = useSepRows
       ? separatedTrunkRows
       : (lowerHemTrunkRows.length >= 4 ? lowerHemTrunkRows : allWaistRows);

@@ -1549,10 +1549,12 @@ export function detectTopTorsoAndSleeves(croppedAlpha, cropW, cropH, topCenterU 
  * from multilingual garment metadata combined with measured wing geometry.
  */
 export function estimateTargetSleeveArmFrac(garment = {}, sleeveInfo = null) {
-  const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.sleeve_length || ''}`.toLowerCase();
+  const anatomySleeve = String(garment?.garment_anatomy?.sleeve_length || '').toLowerCase();
+  if (anatomySleeve === 'sleeveless') return 0;
+  const text = `${garment.name || ''} ${garment.title || ''} ${garment.sub_category || ''} ${garment.item_type || ''} ${garment.category || ''} ${garment.sleeve_length || ''} ${anatomySleeve}`.toLowerCase();
 
   if (
-    /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank|vest|gilet|camisole|strapless|tube\s*top|bandeau|[הו]?(?:גופייה|גופיה|וסט)|ללא\s*שרוולים)(?=$|[^\p{L}\p{N}])|无袖|ノースリーブ|민소매)/iu.test(
+    /(?:(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|vest|gilet|camisole|cami|halter|strapless|tube\s*top|bandeau|muscle\s*tee|[הו]?(?:גופייה|גופיה|גופיית|גופיות|וסט)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])|无袖|ノースリーブ|민소매)/iu.test(
       text
     )
   ) {
@@ -2027,41 +2029,10 @@ function warpRealGarmentPhotoToDefaultCanvas(
     roleKey === 'dress' ||
     roleKey === 'full_body'
   ) {
-    const minRunW = Math.max(2, Math.floor(cropW * 0.035));
-    const innerTorsoSpans = [];
-    const innerTorsoCenters = [];
-    const scanY0 = Math.floor(cropH * 0.28);
-    const scanY1 = Math.floor(cropH * 0.82);
-    for (let y = scanY0; y <= scanY1; y += Math.max(1, Math.floor((scanY1 - scanY0) / 28))) {
-      const rowOff = y * cropW;
-      const runs = [];
-      let inRun = false;
-      let r0 = 0;
-      for (let x = 0; x < cropW; x++) {
-        if (croppedAlpha[rowOff + x] > 55) {
-          if (!inRun) {
-            inRun = true;
-            r0 = x;
-          }
-        } else if (inRun) {
-          if (x - r0 >= minRunW) runs.push({ start: r0, end: x - 1 });
-          inRun = false;
-        }
-      }
-      if (inRun && cropW - r0 >= minRunW) runs.push({ start: r0, end: cropW - 1 });
-      // Top/Outerwear with visible gap(s) separating one or both sleeves from the main torso
-      if (runs.length >= 2) {
-        const dominantRun = runs.reduce((best, cur) =>
-          cur.end - cur.start > best.end - best.start ? cur : best
-        );
-        const domCenter = 0.5 * (dominantRun.start + dominantRun.end) / Math.max(1, cropW - 1);
-        const domSpan = (dominantRun.end - dominantRun.start + 1) / Math.max(1, cropW - 1);
-        if (domCenter >= 0.25 && domCenter <= 0.78 && domSpan >= 0.25 && domSpan <= 0.85) {
-          innerTorsoSpans.push(domSpan);
-          innerTorsoCenters.push(domCenter);
-        }
-      }
-    }
+    const isExplicitSleeveless =
+      roleKey === 'top' &&
+      (String(garment?.garment_anatomy?.sleeve_length || '').toLowerCase() === 'sleeveless' ||
+        estimateTargetSleeveArmFrac(garment, null) === 0);
 
     let upperMaxSpanU = 0;
     for (let s = Math.floor(SLICES * 0.10); s <= Math.floor(SLICES * 0.44); s++) {
@@ -2078,8 +2049,72 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const lowerBodySpanU =
       lowerSpans.length > 0 ? lowerSpans[Math.floor(lowerSpans.length * 0.5)] : 0.68;
 
+    const minRunW = Math.max(2, Math.floor(cropW * 0.035));
+    const innerTorsoSpans = [];
+    const innerTorsoCenters = [];
+    if (!isExplicitSleeveless) {
+      const scanY0 = Math.floor(cropH * 0.28);
+      const scanY1 = Math.floor(cropH * 0.82);
+      const hemL = [];
+      const hemR = [];
+      for (let s = Math.floor(SLICES * 0.66); s <= Math.floor(SLICES * 0.86); s++) {
+        if (smoothU1[s] - smoothU0[s] > 0.18) {
+          hemL.push(smoothU0[s]);
+          hemR.push(smoothU1[s]);
+        }
+      }
+      hemL.sort((a, b) => a - b);
+      hemR.sort((a, b) => a - b);
+      const hasHemBounds = hemL.length >= 2 && hemR.length >= 2;
+      const hemU0 = hasHemBounds ? hemL[Math.floor(hemL.length * 0.5)] : 0;
+      const hemU1 = hasHemBounds ? hemR[Math.floor(hemR.length * 0.5)] : 1;
+
+      for (let y = scanY0; y <= scanY1; y += Math.max(1, Math.floor((scanY1 - scanY0) / 28))) {
+        const rowOff = y * cropW;
+        const runs = [];
+        let inRun = false;
+        let r0 = 0;
+        for (let x = 0; x < cropW; x++) {
+          if (croppedAlpha[rowOff + x] > 55) {
+            if (!inRun) {
+              inRun = true;
+              r0 = x;
+            }
+          } else if (inRun) {
+            if (x - r0 >= minRunW) runs.push({ start: r0, end: x - 1 });
+            inRun = false;
+          }
+        }
+        if (inRun && cropW - r0 >= minRunW) runs.push({ start: r0, end: cropW - 1 });
+        // Top/Outerwear with visible gap(s) separating one or both sleeves from the main torso
+        if (runs.length >= 2) {
+          // Guard against interior chest alpha holes (e.g. erased white logo ink) inside the torso:
+          // if the outer extent of all runs stays inside the continuous lower hem, skip this row.
+          const rowOuterU0 = runs[0].start / Math.max(1, cropW - 1);
+          const rowOuterU1 = runs[runs.length - 1].end / Math.max(1, cropW - 1);
+          const insideHem =
+            hasHemBounds &&
+            rowOuterU0 >= hemU0 - 0.04 &&
+            rowOuterU1 <= hemU1 + 0.04;
+          if (insideHem) continue;
+
+          const dominantRun = runs.reduce((best, cur) =>
+            cur.end - cur.start > best.end - best.start ? cur : best
+          );
+          const domCenter = 0.5 * (dominantRun.start + dominantRun.end) / Math.max(1, cropW - 1);
+          const domSpan = (dominantRun.end - dominantRun.start + 1) / Math.max(1, cropW - 1);
+          if (domCenter >= 0.25 && domCenter <= 0.78 && domSpan >= 0.25 && domSpan <= 0.85) {
+            innerTorsoSpans.push(domSpan);
+            innerTorsoCenters.push(domCenter);
+          }
+        }
+      }
+    }
+
     let coreShoulderSpanU = lowerBodySpanU;
-    if (innerTorsoSpans.length >= 2) {
+    if (isExplicitSleeveless) {
+      coreShoulderSpanU = Math.max(0.65, Math.min(0.98, Math.max(lowerBodySpanU, upperMaxSpanU * 0.90)));
+    } else if (innerTorsoSpans.length >= 2) {
       innerTorsoSpans.sort((a, b) => a - b);
       coreShoulderSpanU = innerTorsoSpans[Math.floor(innerTorsoSpans.length * 0.5)] * 1.03;
     } else if (upperMaxSpanU > lowerBodySpanU * 1.12) {
@@ -2113,10 +2148,13 @@ function warpRealGarmentPhotoToDefaultCanvas(
     const topCenterU =
       collarCenters.length > 0 ? collarCenters[Math.floor(collarCenters.length * 0.5)] : 0.5;
 
-    const targetShoulderHalfW = (g.wShoulders + 4.0) * env.easeMult + 2.2;
+    const targetShoulderHalfW = isExplicitSleeveless
+      ? Math.max(g.wChest, g.wShoulders * 0.72) * env.easeMult + 1.0
+      : (g.wShoulders + 4.0) * env.easeMult + 2.2;
+    const maxSvgWidth = isExplicitSleeveless ? Math.max(56, g.wShoulders * 1.75) : 168;
     const shoulderFullSvgWidth = Math.max(
-      52,
-      Math.min(168, (2 * targetShoulderHalfW) / coreShoulderSpanU)
+      isExplicitSleeveless ? 44 : 52,
+      Math.min(maxSvgWidth, (2 * targetShoulderHalfW) / coreShoulderSpanU)
     );
 
     const midPhotoX = Math.max(1, Math.min(cropW - 1, Math.round(topCenterU * cropW)));
@@ -2854,7 +2892,7 @@ export function renderProceduralBezierFittedGarment(garment, roleKey, sex = 'fem
     }
   } else {
     // 'top'
-    const isShortSleeve = /(?:^|[^\p{L}\p{N}])(?:t-shirt|tee|polo|short\s*sleeve|tank|[הו]?(?:חולצת\s*טי|גופייה|גופיה))(?=$|[^\p{L}\p{N}])/iu.test(text);
+    const isShortSleeve = /(?:^|[^\p{L}\p{N}])(?:t-shirt|tee|polo|short\s*sleeve|tank(?:\s*tops?)?|singlet|camisole|cami|halter|muscle\s*tee|[הו]?(?:חולצת\s*טי|גופייה|גופיה|גופיית|גופיות)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])/iu.test(text);
     const isLongline = /(?:^|[^\p{L}\p{N}])(?:tunic|kurta|longline|[הו]?(?:טוניקה|קורטה))(?=$|[^\p{L}\p{N}])/iu.test(text);
     const hemY = isLongline ? g.yCrotch + 26.0 : g.yHip + 3.0;
     const polys = buildTorsoAndSleevesPolys({

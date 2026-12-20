@@ -1184,10 +1184,10 @@ export function classifyInteriorAlphaHoles(imageData, options = {}) {
       cutoutReason = 'non_apparel_loop';
     } else if (
       preserveNeckKeyhole &&
-      y0 < height * 0.28 &&
-      ny < 0.26 &&
-      nx >= 0.25 &&
-      nx <= 0.75 &&
+      y0 < height * 0.18 &&
+      ny < 0.21 &&
+      nx >= 0.36 &&
+      nx <= 0.64 &&
       areaRatio >= 0.004
     ) {
       cutoutReason = 'neck_keyhole';
@@ -2171,13 +2171,15 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
   let beltLayout = null;
   let headwearLayout = null;
   let topUvLayout = null;
+  let layoutHoleClass = null;
   try {
+    const rawSlotLower = String(backSynthOptions?.rawSlot || 'top').toLowerCase();
     const layoutData = cleanCropImgData ? cleanCropImgData.data : cropCtx.getImageData(0, 0, effW, effH).data;
     shoeLayout = extractShoePhotoLayout(layoutData, effW, effH);
     bagLayout = extractBagPhotoLayout(layoutData, effW, effH, dominantColor);
     gloveLayout = extractGlovePhotoLayout(layoutData, effW, effH);
     beltLayout = extractBeltPhotoLayout(layoutData, effW, effH, dominantColor);
-    if (String(backSynthOptions?.rawSlot || '').toLowerCase() === 'headwear') {
+    if (rawSlotLower === 'headwear') {
       const N_BINS = 20;
       const binLums = Array.from({ length: N_BINS }, () => []);
       const binMinX = new Float32Array(N_BINS).fill(1);
@@ -2245,7 +2247,33 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
       };
     }
     if (aspect > 0.35) {
-      topUvLayout = extractTopPhotoUvLayout(layoutData, effW, effH);
+      let layoutDataForTop = layoutData;
+      if (!NON_APPAREL_HOLE_SLOTS.has(rawSlotLower)) {
+        layoutHoleClass = classifyInteriorAlphaHoles(
+          { data: layoutData, width: effW, height: effH },
+          {
+            dominantColor,
+            rawSlot: rawSlotLower || 'top',
+            preserveNeckKeyhole: rawSlotLower !== 'bottom',
+          }
+        );
+        if (layoutHoleClass.inkHoles.length > 0) {
+          layoutDataForTop = new Uint8ClampedArray(layoutData);
+          const ids = layoutHoleClass.inkHoleIds;
+          for (let p = 0; p < ids.length; p++) {
+            const id = ids[p];
+            if (!id) continue;
+            const hole = layoutHoleClass.inkHoles[id - 1];
+            if (!hole) continue;
+            const o = p * 4;
+            layoutDataForTop[o] = hole.fillRgb[0];
+            layoutDataForTop[o + 1] = hole.fillRgb[1];
+            layoutDataForTop[o + 2] = hole.fillRgb[2];
+            layoutDataForTop[o + 3] = 255;
+          }
+        }
+      }
+      topUvLayout = extractTopPhotoUvLayout(layoutDataForTop, effW, effH);
     }
   } catch {
     // Keep default layout
@@ -2360,7 +2388,7 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     // Restore rembg-erased white chest ink / interior bright logos before margin filling
     // so they remain crisp ink instead of becoming transparent holes or background cloth fills.
     const fillImg = fctx.getImageData(0, 0, effW, effH);
-    const holeClass = classifyInteriorAlphaHoles(fillImg, {
+    const holeClass = layoutHoleClass || classifyInteriorAlphaHoles(fillImg, {
       dominantColor,
       rawSlot: backSynthOptions?.rawSlot || 'top',
       preserveNeckKeyhole: backSynthOptions?.rawSlot !== 'bottom',

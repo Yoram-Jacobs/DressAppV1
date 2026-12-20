@@ -352,6 +352,26 @@ function resolveTorsoFrontUvSpan({
     }
   }
 
+  // Guard sleeveless garments (tank tops, camisoles, vests) against interior alpha holes or
+  // erroneous sleeve splits that narrow/skew the torso UV box and clip chest graphics (e.g. BACKSTAGE).
+  const isSkewedOrNarrowSleeveless =
+    !effHasSleeves &&
+    !topUvLayout?.placketDetected &&
+    hasL &&
+    hasR &&
+    ((topUvLayout.uTorsoR - topUvLayout.uTorsoL) < 0.70 || Math.abs(uCenter - 0.5) > 0.10);
+  if (isSkewedOrNarrowSleeveless) {
+    const safeHalf = Number.isFinite(defaultHalf) ? clamp(defaultHalf, 0.36, 0.46) : 0.44;
+    return {
+      uCenter: 0.5,
+      uHalf: safeHalf,
+      uHalfLeft: safeHalf,
+      uHalfRight: safeHalf,
+      uMin: 0.5 - safeHalf,
+      uMax: 0.5 + safeHalf,
+    };
+  }
+
   let uHalf;
   const spreadSleeves = topUvLayout && topUvLayout.hasHangingSleeves === false;
   const maxAllowedHalf = spreadSleeves ? 0.46 : 0.44;
