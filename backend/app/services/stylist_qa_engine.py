@@ -610,6 +610,10 @@ def validate_garment_against_negative_constraints(
     neg_constraint = getattr(rule, "negative_constraint", None) or (rule.get("negative_constraint") if isinstance(rule, dict) else "")
     if not neg_constraint:
         return True, None
+    # The formality ladder rule is a general reference table mentioning "black tie" in prose,
+    # not an active Black Tie gala ban — never purge casual jeans/sneakers because of it.
+    if rule_id == "rule_occasion_formality_ladder_1_to_5":
+        return True, None
 
     all_text = " ".join([
         str(it.get("title") or ""),

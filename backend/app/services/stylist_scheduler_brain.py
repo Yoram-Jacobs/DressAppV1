@@ -201,6 +201,8 @@ async def get_rotation_prioritized_closet(
     target_date: str | None = None,
     description: str | None = None,
     preloaded_items: list[dict[str, Any]] | None = None,
+    calendar_events: list[dict[str, Any]] | None = None,
+    user_profile: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch closet items prioritized for rotation, matching tag restrictions and weather/season.
 
@@ -484,25 +486,35 @@ async def get_rotation_prioritized_closet(
     from app.services.fashion_rules_rag import is_mourning_or_funeral_context, retrieve_fashion_axioms
     from app.services.stylist_qa_engine import filter_candidate_closet_by_axioms
 
-    ritual_context_text = f"{style_dress_for or ''} {description or ''}".strip()
+    event_context_str = " ".join(
+        str(ev.get("summary") or ev.get("title") or "") + " " + str(ev.get("description") or "")
+        for ev in (calendar_events or [])
+        if isinstance(ev, dict)
+    ).strip()
+    ritual_context_text = " ".join(
+        p for p in [style_dress_for or "", event_context_str, description or ""] if p
+    ).strip()
     is_mourning_prompt = is_mourning_or_funeral_context(ritual_context_text)
-    if ritual_context_text:
+    if ritual_context_text or weather or user_profile:
         cand_axioms = retrieve_fashion_axioms(
+            user_profile=user_profile,
             weather=weather,
-            occasion=style_dress_for or "",
+            occasion=f"{style_dress_for or ''} {event_context_str}".strip(),
             user_text=description,
-            top_k=6,
+            top_k=8,
         )
-        neg_axioms = [ax for ax in cand_axioms if getattr(ax, "negative_constraints", None)]
+        neg_axioms = [ax for ax in cand_axioms if getattr(ax, "negative_constraint", None)]
         if neg_axioms:
             for cat_key in list(buckets.keys()):
                 if buckets[cat_key]:
-                    buckets[cat_key] = filter_candidate_closet_by_axioms(
+                    compliant_bucket, _purged = filter_candidate_closet_by_axioms(
                         buckets[cat_key],
                         neg_axioms,
-                        user_text=ritual_context_text,
+                        user_profile=user_profile,
                         user_gender=user_gender,
                     )
+                    if compliant_bucket or is_mourning_prompt or cat_key in ("outerwear", "accessory", "dress"):
+                        buckets[cat_key] = compliant_bucket
 
     # Disqualify incompatible garments (style_score <= -50) when context/gender/occasion is specified
     for cat_key in list(buckets.keys()):
@@ -1450,18 +1462,15 @@ def _enforce_description_pairing_guardrail(
         range(len(items)),
         key=lambda i: (0 if (item_dcs[i] and dominant_dc and item_dcs[i] != dominant_dc) else 1, i),
     )
-    used_ids = {str(it.get("closet_item_id") or it.get("id") or "") for it in items}
+    working_items = list(items)
+    mutated = False
+    used_ids = {str(it.get("closet_item_id") or it.get("id") or "") for it in working_items}
 
-    for idx in indices_ordered:
-        it = items[idx]
-        cid = it.get("closet_item_id") or it.get("id")
-        c_item = raw_by_id.get(cid)
-        if not c_item:
-            continue
-        c_role = _effective_garment_role(c_item)
-        candidates = [
+    def _build_candidates_for_idx(idx_val: int, item_obj: dict[str, Any], cid_val: Any, c_item_obj: dict[str, Any]) -> list[dict[str, Any]]:
+        c_role = _effective_garment_role(c_item_obj)
+        cands = [
             x for x in raw_closet
-            if x.get("id") != cid
+            if x.get("id") != cid_val
             and str(x.get("id") or "") not in used_ids
             and _effective_garment_role(x) == c_role
             and (
@@ -1484,7 +1493,7 @@ def _enforce_description_pairing_guardrail(
                 suit_group_ids=suit_group_ids,
             ) > -50
         ]
-        candidates.sort(
+        cands.sort(
             key=lambda cand: (
                 *compute_item_rotation_penalties(cand),
                 -calculate_garment_style_score(
@@ -1498,37 +1507,103 @@ def _enforce_description_pairing_guardrail(
                 ),
             ),
         )
-        for cand in candidates:
-            trial = list(items)
-            cand_img = (
-                cand.get("clean_image_url")
-                or cand.get("reconstructed_image_url")
-                or cand.get("cutout_url")
-                or cand.get("image_url")
-                or it.get("image_url")
+        return cands
+
+    def _make_replacement_entry(orig_it: dict[str, Any], cand: dict[str, Any]) -> dict[str, Any]:
+        cand_img = (
+            cand.get("clean_image_url")
+            or cand.get("reconstructed_image_url")
+            or cand.get("cutout_url")
+            or cand.get("image_url")
+            or orig_it.get("image_url")
+        )
+        return {
+            **orig_it,
+            "id": cand["id"],
+            "closet_item_id": cand["id"],
+            "dress_code": cand.get("dress_code"),
+            "title": cand.get("title") or cand.get("name") or orig_it.get("title"),
+            "name": cand.get("name") or cand.get("title") or orig_it.get("name"),
+            "description": cand.get("title") or cand.get("name") or orig_it.get("description"),
+            "clean_image_url": cand_img,
+            "image_url": cand_img,
+            "thumbnail_data_url": cand.get("thumbnail_data_url") or cand_img,
+        }
+
+    # Pass 1: Multi-item uniform dress-code unification (handles 2+ non-dominant items without deadlocking)
+    if _description_forbids_dress_code_mixing(description) and dominant_dc:
+        for idx in indices_ordered:
+            if not violates_description_pairing(working_items, description, raw_by_id):
+                break
+            it = working_items[idx]
+            cid = it.get("closet_item_id") or it.get("id")
+            c_item = raw_by_id.get(cid)
+            if not c_item:
+                continue
+            cur_dc = _canonical_dress_code({**c_item, **it})
+            if not cur_dc or cur_dc == dominant_dc:
+                continue
+            cur_non_dom = sum(
+                1 for x in working_items
+                if (
+                    dc := _canonical_dress_code({**raw_by_id.get(str(x.get("closet_item_id") or x.get("id") or ""), {}), **x})
+                ) and dc != dominant_dc
             )
-            trial[idx] = {
-                **it,
-                "id": cand["id"],
-                "closet_item_id": cand["id"],
-                "dress_code": cand.get("dress_code"),
-                "title": cand.get("title") or cand.get("name") or it.get("title"),
-                "name": cand.get("name") or cand.get("title") or it.get("name"),
-                "description": cand.get("title") or cand.get("name") or it.get("description"),
-                "clean_image_url": cand_img,
-                "image_url": cand_img,
-                "thumbnail_data_url": cand.get("thumbnail_data_url") or cand_img,
-            }
-            if not violates_description_pairing(trial, description, raw_by_id):
-                prop["items"] = trial
-                logger.info(
-                    "Enforced description pairing guardrail: replaced %s (%s) with %s (%s)",
-                    cid,
-                    c_item.get("title"),
-                    cand["id"],
-                    cand.get("title"),
+            candidates = [
+                cand for cand in _build_candidates_for_idx(idx, it, cid, c_item)
+                if _canonical_dress_code(cand) == dominant_dc
+            ]
+            for cand in candidates:
+                trial = list(working_items)
+                trial[idx] = _make_replacement_entry(it, cand)
+                trial_non_dom = sum(
+                    1 for x in trial
+                    if (
+                        dc := _canonical_dress_code({**raw_by_id.get(str(x.get("closet_item_id") or x.get("id") or ""), {}), **x})
+                    ) and dc != dominant_dc
                 )
-                return True
+                if not violates_description_pairing(trial, description, raw_by_id) or trial_non_dom < cur_non_dom:
+                    used_ids.discard(str(cid or ""))
+                    used_ids.add(str(cand["id"]))
+                    working_items = trial
+                    mutated = True
+                    logger.info(
+                        "Enforced uniform dress-code guardrail: replaced %s (%s, %s) with %s (%s, %s)",
+                        cid,
+                        c_item.get("title"),
+                        cur_dc,
+                        cand["id"],
+                        cand.get("title"),
+                        dominant_dc,
+                    )
+                    break
+
+    # Pass 2: Single-item replacement for any remaining pairing prohibition
+    if violates_description_pairing(working_items, description, raw_by_id):
+        for idx in indices_ordered:
+            it = working_items[idx]
+            cid = it.get("closet_item_id") or it.get("id")
+            c_item = raw_by_id.get(cid)
+            if not c_item:
+                continue
+            candidates = _build_candidates_for_idx(idx, it, cid, c_item)
+            for cand in candidates:
+                trial = list(working_items)
+                trial[idx] = _make_replacement_entry(it, cand)
+                if not violates_description_pairing(trial, description, raw_by_id):
+                    prop["items"] = trial
+                    logger.info(
+                        "Enforced description pairing guardrail: replaced %s (%s) with %s (%s)",
+                        cid,
+                        c_item.get("title"),
+                        cand["id"],
+                        cand.get("title"),
+                    )
+                    return True
+
+    if mutated:
+        prop["items"] = working_items
+        return True
     return False
 
 
@@ -1638,6 +1713,8 @@ async def generate_scheduled_proposals(
         "recent_item_weights": recent_item_weights,
         "target_date": target_date_str,
         "description": user_description,
+        "calendar_events": calendar_events,
+        "user_profile": user,
     }
     if styling_context is not None:
         prioritize_kwargs["preloaded_items"] = styling_context.eligible_garments
@@ -2215,6 +2292,7 @@ async def generate_scheduled_proposals(
             filter_tags=filter_tags,
             is_tags_filter=is_tags_filter,
             user_description=user_description,
+            month=target_date_obj.month,
         )
         prop["items"] = [
             {

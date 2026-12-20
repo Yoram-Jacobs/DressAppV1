@@ -2201,21 +2201,61 @@ def repair_outfit_aesthetics(
     locked_item_ids: set[str] | list[str] | None = None,
     max_passes: int = 4,
     require_zero_issues: bool = False,
+    month: int | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Iteratively repair aesthetic/contextual violations using eligible closet garments."""
     _OPTIONAL_DROP_ROLES = {"accessory", "headwear", "glasses", "belt", "bag", "scarf"}
     locked_set = {str(x) for x in (locked_item_ids or []) if x}
     _item_has_any_tag = None
+    _canonical_dress_code = None
     violates_description_pairing = None
     if (is_tags_filter and filter_tags) or user_description:
-        from app.services.garment_scoring import _item_has_any_tag, violates_description_pairing
+        from app.services.garment_scoring import (
+            _canonical_dress_code,
+            _item_has_any_tag,
+            violates_description_pairing,
+        )
 
     user_profile = user_profile or {}
     recent_item_weights = recent_item_weights or {}
+    event_str = " ".join(
+        str(e.get("summary") or e.get("title") or "") + " " + str(e.get("description") or "")
+        for e in (calendar_events or [])
+        if isinstance(e, dict)
+    ).strip()
     eligible_closet = filter_modesty_closet_items(
         filter_gender_closet_items(candidate_closet, user_profile.get("sex") or user_profile.get("gender")),
         user_profile.get("modesty_level"),
     )
+
+    # Filter repair candidate pool by retrieved RAG negative-constraint axioms
+    if event_str or occasion or user_description or weather or user_profile:
+        try:
+            from app.services.fashion_rules_rag import is_mourning_or_funeral_context
+            from app.services.stylist_qa_engine import filter_candidate_closet_by_axioms
+
+            repair_axioms = retrieve_fashion_axioms(
+                user_profile=user_profile,
+                weather=weather,
+                occasion=f"{occasion or ''} {event_str}".strip(),
+                user_text=user_description,
+                top_k=8,
+            )
+            neg_axioms = [ax for ax in repair_axioms if getattr(ax, "negative_constraint", None)]
+            if neg_axioms and eligible_closet:
+                is_mourning_ctx = is_mourning_or_funeral_context(
+                    f"{occasion or ''} {event_str} {user_description or ''}".strip()
+                )
+                compliant_closet, _purged = filter_candidate_closet_by_axioms(
+                    eligible_closet,
+                    neg_axioms,
+                    user_profile=user_profile,
+                )
+                if compliant_closet or is_mourning_ctx:
+                    eligible_closet = compliant_closet
+        except Exception as rag_exc:  # noqa: BLE001
+            logger.debug("Repair RAG pre-filter skipped: %s", rag_exc)
+
     eligible_ids = {str(it.get("id") or "") for it in eligible_closet if it.get("id")}
 
     # Prune any ineligible items first if eligible replacements exist
@@ -2231,7 +2271,12 @@ def repair_outfit_aesthetics(
                 continue
         current.append(dict(it))
 
-    needs_layering, repair_thermal = requires_thermal_layering(weather, occasion=occasion)
+    needs_layering, repair_thermal = requires_thermal_layering(
+        weather,
+        occasion=occasion,
+        user_text=event_str,
+        month=month,
+    )
     repair_is_rain = is_rainy_weather(weather)
     repair_season = repair_thermal.target_season if repair_thermal else None
 
@@ -2362,6 +2407,12 @@ def repair_outfit_aesthetics(
                 if is_target_locked:
                     continue
 
+                cur_violates_desc = bool(user_description and violates_description_pairing(current, user_description))
+                cur_distinct_dcs = (
+                    len({_canonical_dress_code(x) for x in current if _canonical_dress_code(x)})
+                    if (_canonical_dress_code is not None and user_description)
+                    else 0
+                )
                 for cand in eligible_closet:
                     cid = str(cand.get("id") or "")
                     if not cid or cid in current_ids:
@@ -2391,7 +2442,12 @@ def repair_outfit_aesthetics(
                         for idx, x in enumerate(current)
                     ]
                     if user_description and violates_description_pairing(replaced, user_description):
-                        continue
+                        if not cur_violates_desc:
+                            continue
+                        if _canonical_dress_code is not None:
+                            rep_distinct_dcs = len({_canonical_dress_code(x) for x in replaced if _canonical_dress_code(x)})
+                            if rep_distinct_dcs > cur_distinct_dcs:
+                                continue
 
                     trial_eval = evaluate_outfit_aesthetics(
                         replaced,
