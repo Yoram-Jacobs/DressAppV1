@@ -19,6 +19,13 @@ import {
 } from './garmentClassifier';
 import { hasUnicodeTerm } from './unicodeMatch';
 import { createRealisticBeltGeometry } from './beltBuilder3D';
+import {
+  JEWELRY_AND_NECKWEAR_SUBTYPES,
+  normalizeAccessorySubtype,
+  createJewelryOrNeckwearGeometry,
+} from './jewelryAndNeckwear3D';
+
+export { JEWELRY_AND_NECKWEAR_SUBTYPES };
 
 /**
  * Creates 3D accessory geometry mapped directly to its anatomical anchor on the avatar:
@@ -27,7 +34,11 @@ import { createRealisticBeltGeometry } from './beltBuilder3D';
  *  - 'necktie': Contoured collar band + knot + tapered front blade hanging from the
  *               neckline (y = 1.50 M / 1.44 F) down to the beltline (y = 1.06 M / 1.04 F),
  *               or outer scarf/shawl at Layer 8 (+0.019m) over outerwear.
- *  - 'belt': 360° contoured elliptical strap (`deformWeight = 1.0`) + flat rigid front buckle
+ *  - 'bowtie', 'scarf', 'necklace', 'choker', 'earrings', 'bracelet', 'ring':
+ *      Watertight 3D jewelry & neckwear geometries delegated to `jewelryAndNeckwear3D.js`
+ *      (also reachable via `opts.subtype` or generic `rawSlot` values `'jewelry'`, `'neckwear'`,
+ *      `'accessory'`, `'accessories'`).
+ *  - 'belt' (default fallback): 360° contoured elliptical strap (`deformWeight = 1.0`) + flat rigid front buckle
  *            (`deformWeight = 0.0`) around the waistline (y = 1.08 M / 1.05 F), dynamically
  *            wrapping active bottom (`+0.002m` over Layer 3) or bare avatar/dress (`+0.011m`).
  *  - 'headwear': Rigid crown dome + visor/brim on the head (`deformWeight = 0.0`).
@@ -49,8 +60,32 @@ export function createAnatomicalAccessoryGeometry(
     aspect = 1.0,
     beltSpec = null,
     beltLayout = null,
+    subtype = '',
+    side = null,
+    dropLength = null,
+    bandWidth = null,
+    pendant = undefined,
   } = {}
 ) {
+  const jewelrySubtype = normalizeAccessorySubtype(type, { subtype, garmentText });
+  if (jewelrySubtype) {
+    return createJewelryOrNeckwearGeometry(jewelrySubtype, {
+      isMale,
+      layerOffset,
+      hasBottom,
+      hasOuterwear,
+      hasTop,
+      hasCollaredTop,
+      collarOpen,
+      garmentText,
+      aspect,
+      side,
+      dropLength,
+      bandWidth,
+      pendant,
+    });
+  }
+
   const geo = new THREE.BufferGeometry();
   const verts = [];
   const uvs = [];
