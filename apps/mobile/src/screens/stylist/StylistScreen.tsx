@@ -147,15 +147,34 @@ export function StylistScreen() {
   };
 
   const handleEditProposalInPlanner = (
-    proposal: any,
+    target: any,
     targetDateStr: string,
-    swapTargets?: Array<{ slotType: string; closetItemId?: string; index: number }>
+    swapTargets?: Array<{ slotType: string; closetItemId?: string; index: number }>,
+    overrides?: { name?: string; description?: string }
   ) => {
-    if (!proposal) return;
-    const sourceProp = proposal.proposal_raw || proposal;
+    if (!target) return;
+    const isDailySource = Boolean(target.isDailyProposal || target.proposal_raw);
+    const sourceObj = isDailySource ? (target.proposal_raw || target) : target;
+    const normalizedItems =
+      Array.isArray(target.garments) && target.garments.length > 0
+        ? target.garments
+        : Array.isArray(sourceObj.items)
+          ? sourceObj.items
+          : Array.isArray(sourceObj.garments)
+            ? sourceObj.garments
+            : [];
+    const resolvedTitle = overrides?.name ?? sourceObj.title ?? sourceObj.name ?? target.name ?? '';
+    const resolvedDesc = overrides?.description ?? sourceObj.description ?? target.description ?? '';
     setEditingProposal({
-      ...sourceProp,
-      date: targetDateStr || sourceProp.date,
+      ...sourceObj,
+      id: sourceObj.id || target.id,
+      sourceType: isDailySource ? 'daily_proposal' : 'saved_outfit',
+      title: resolvedTitle,
+      name: resolvedTitle,
+      description: resolvedDesc,
+      items: normalizedItems,
+      garments: normalizedItems,
+      date: targetDateStr || sourceObj.date || target?.usage?.date,
       swapTargets: Array.isArray(swapTargets) && swapTargets.length > 0 ? swapTargets : null,
       loadToken: Date.now(),
     });
@@ -319,6 +338,25 @@ export function StylistScreen() {
               setEditingProposal(null);
               setActiveTab('daily');
             }}
+            onSavedOutfitUpdateSuccess={(updatedOutfit) => {
+              setEditingProposal(null);
+              if (updatedOutfit) {
+                setTryOnOutfitData(updatedOutfit);
+                const raw = updatedOutfit.garments ?? updatedOutfit.items ?? [];
+                setTryOnOutfit(
+                  (raw as any[]).map((g: any, idx: number) => ({
+                    id: g.id || g.closet_item_id || `try_${idx}`,
+                    closet_item_id: g.closet_item_id || g.id,
+                    name: g.name || g.title,
+                    role: g.role || g.category,
+                    category: g.category || g.role,
+                    sub_category: g.sub_category || g.subcategory,
+                    color: g.color || (Array.isArray(g.colors) && g.colors[0]?.name) || undefined,
+                    image_url: resolveImageUrl(g.clean_image_url || g.image_url || g.thumbnail_data_url),
+                  }))
+                );
+              }
+            }}
           />
         )}
         {activeTab === 'tryon' && (
@@ -328,6 +366,7 @@ export function StylistScreen() {
             onBack={handleBack}
             onOpenAvatarSettings={() => navigation.navigate('Avatar')}
             onDeleteSuccess={handleBack}
+            onEditInPlanner={handleEditProposalInPlanner}
           />
         )}
       </View>

@@ -381,8 +381,6 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
   const { isFree } = useTierLimits();
   const [generatingDaily, setGeneratingDaily] = useState(false);
   const [currentCalendarMonth, setCurrentCalendarMonth] = useState<Date>(new Date());
-  const [isSelectingSwapPieces, setIsSelectingSwapPieces] = useState(false);
-  const [selectedSwapKeys, setSelectedSwapKeys] = useState<string[]>([]);
   const [show3DModal, setShow3DModal] = useState(false);
 
   useEffect(() => {
@@ -433,11 +431,6 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
   const proposalDate = activeProposal?.date || todayStr;
   const isTomorrow = proposalDate > todayStr;
   const targetOutfit = useMemo(() => getOutfitForDate(proposalDate), [getOutfitForDate, proposalDate]);
-
-  useEffect(() => {
-    setIsSelectingSwapPieces(false);
-    setSelectedSwapKeys([]);
-  }, [activeProposal?.id, targetOutfit?.id]);
 
   const activeDailyGarments = useMemo(
     () => targetOutfit?.garments || targetOutfit?.items || activeProposal?.items || activeProposal?.garments || [],
@@ -546,37 +539,17 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
     return map;
   }, [activeDailyGarments, closetItems]);
 
-  const toPlannerSlotType = useCallback((resolvedSlot: string): string => {
-    if (resolvedSlot === 'shoes') return 'footwear';
-    if (resolvedSlot === 'dress' || resolvedSlot === 'top') return 'top';
-    if (resolvedSlot === 'outerwear') return 'outerwear';
-    if (resolvedSlot === 'bottom') return 'bottom';
-    return 'accessories';
-  }, []);
-
-  const handleConfirmSwapSelected = useCallback(() => {
-    const sourceProp = activeProposal || targetOutfit;
-    if (!sourceProp || selectedSwapKeys.length === 0) return;
-    const swapTargets = selectedSwapKeys
-      .map((pieceKey) => {
-        const idx = parseInt(pieceKey.split(':')[0], 10);
-        const g = activeDailyGarments[idx];
-        if (!g) return null;
-        const cid = g?.closet_item_id || g?.id;
-        const cItem = closetItems.find((it: any) => it && (it.id === cid || it._id === cid));
-        const slotType = toPlannerSlotType(resolveSlot(g.role, g.category, g.name, cItem));
-        return {
-          slotType,
-          closetItemId: cid ? String(cid) : undefined,
-          index: idx,
-        };
-      })
-      .filter(Boolean) as Array<{ slotType: string; closetItemId?: string; index: number }>;
-
-    setIsSelectingSwapPieces(false);
-    setSelectedSwapKeys([]);
-    onEditInPlanner?.(sourceProp, proposalDate, swapTargets);
-  }, [activeProposal, targetOutfit, selectedSwapKeys, activeDailyGarments, closetItems, toPlannerSlotType, onEditInPlanner, proposalDate]);
+  const activeTryOnTarget = useMemo(() => {
+    if (targetOutfit) return targetOutfit;
+    if (!activeProposal) return null;
+    return {
+      ...activeProposal,
+      name: activeProposal.title || (activeProposal as any).name || (activeProposal as any).outfit_name,
+      date: proposalDate,
+      isDailyProposal: true,
+      proposal_raw: activeProposal,
+    };
+  }, [targetOutfit, activeProposal, proposalDate]);
 
   const formattedProposalDate = useMemo(() => {
     try {
@@ -807,53 +780,6 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
             </View>
           ) : (
             <>
-              {/* Piece selection action bar */}
-              {isSelectingSwapPieces && activeDailyGarments.length > 0 && (
-                <View
-                  style={[
-                    styles.swapSelectionBar,
-                    { backgroundColor: colors.secondary, borderColor: colors.border, flexDirection: isRtl ? 'row-reverse' : 'row' },
-                  ]}
-                  testID="piece-selection-action-bar"
-                >
-                  <Text style={[styles.swapSelectionHint, { color: colors.accent }]}>
-                    {t('stylist.selectPiecesToSwapHint', { defaultValue: 'Tap one or more pieces to swap:' })}
-                  </Text>
-                  <View style={[styles.swapSelectionActions, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-                    <TouchableOpacity
-                      style={[
-                        styles.swapConfirmBtn,
-                        {
-                          backgroundColor: selectedSwapKeys.length > 0 ? colors.primary : colors.muted,
-                          opacity: selectedSwapKeys.length > 0 ? 1 : 0.55,
-                        },
-                      ]}
-                      disabled={selectedSwapKeys.length === 0}
-                      onPress={handleConfirmSwapSelected}
-                      testID="confirm-swap-pieces-btn"
-                    >
-                      <Text style={styles.swapConfirmBtnText}>
-                        {t('stylist.swapSelectedPieces', {
-                          count: selectedSwapKeys.length,
-                          defaultValue: `Swap Selected (${selectedSwapKeys.length})`,
-                        })}
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.swapCancelBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
-                      onPress={() => {
-                        setIsSelectingSwapPieces(false);
-                        setSelectedSwapKeys([]);
-                      }}
-                    >
-                      <Text style={[styles.swapCancelBtnText, { color: colors.foreground }]}>
-                        {t('common.cancel', { defaultValue: 'Cancel' })}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-
               {/* Garments Thumbnail Strip */}
               {(() => {
                 const itemsToRender = activeDailyGarments;
@@ -875,8 +801,6 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                         g.clean_image_url ||
                         cItem?.image_url;
                       const img = resolveImageUrl(rawUrl);
-                      const pieceKey = `${idx}:${cid || g?.role || idx}`;
-                      const isSelectedForSwap = isSelectingSwapPieces && selectedSwapKeys.includes(pieceKey);
 
                       return (
                         <TouchableOpacity
@@ -884,38 +808,18 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                           style={[
                             styles.garmentThumbCard,
                             {
-                              borderColor: isSelectedForSwap ? colors.primary : colors.border,
-                              backgroundColor: isSelectedForSwap ? `${colors.primary}12` : colors.background,
-                              borderWidth: isSelectedForSwap ? 1.5 : 1,
+                              borderColor: colors.border,
+                              backgroundColor: colors.background,
+                              borderWidth: 1,
                             },
                           ]}
                           onPress={() => {
-                            if (isSelectingSwapPieces) {
-                              setSelectedSwapKeys((prev) =>
-                                prev.includes(pieceKey) ? prev.filter((k) => k !== pieceKey) : [...prev, pieceKey]
-                              );
-                              return;
-                            }
-                            if (onTryOn) {
-                              onTryOn(targetOutfit || activeProposal);
+                            if (onTryOn && activeTryOnTarget) {
+                              onTryOn(activeTryOnTarget);
                             }
                           }}
                           activeOpacity={0.8}
                         >
-                          {isSelectingSwapPieces && (
-                            <View
-                              style={[
-                                styles.pieceSelectCircle,
-                                {
-                                  backgroundColor: isSelectedForSwap ? colors.primary : colors.card,
-                                  borderColor: isSelectedForSwap ? colors.primary : colors.mutedFg,
-                                },
-                              ]}
-                              testID={`piece-select-circle-${idx}`}
-                            >
-                              {isSelectedForSwap && <Lucide.Check size={11} color="#FFFFFF" strokeWidth={3} />}
-                            </View>
-                          )}
                           <View style={styles.garmentThumbWrap}>
                             {img ? (
                               <Image source={{ uri: img }} style={styles.garmentImg} contentFit="contain" />
@@ -948,8 +852,8 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                 <TouchableOpacity
                   style={[styles.actionBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                   onPress={() => {
-                    if (onTryOn) {
-                      onTryOn(targetOutfit || activeProposal);
+                    if (onTryOn && activeTryOnTarget) {
+                      onTryOn(activeTryOnTarget);
                     }
                   }}
                   activeOpacity={0.8}
@@ -971,34 +875,6 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                     <Lucide.Box size={14} color="#38BDF8" />
                     <Text style={styles.pill3DBtnText}>
                       {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {/* Edit Pieces (Circle Select -> Planner Swap) */}
-                {onEditInPlanner && activeDailyGarments.length > 0 && (
-                  <TouchableOpacity
-                    style={[
-                      styles.actionBtn,
-                      isSelectingSwapPieces
-                        ? { backgroundColor: `${colors.primary}1A`, borderColor: colors.primary }
-                        : { backgroundColor: colors.secondary, borderColor: colors.border },
-                    ]}
-                    onPress={() => {
-                      setSelectedSwapKeys([]);
-                      setIsSelectingSwapPieces((prev) => !prev);
-                    }}
-                    activeOpacity={0.8}
-                    testID="daily-edit-pieces-btn"
-                  >
-                    <Lucide.Pencil size={14} color={isSelectingSwapPieces ? colors.primary : colors.foreground} />
-                    <Text
-                      style={[
-                        styles.actionBtnText,
-                        { color: isSelectingSwapPieces ? colors.primary : colors.foreground },
-                      ]}
-                    >
-                      {t('stylist.editPiecesInPlanner', { defaultValue: 'Edit Pieces' })}
                     </Text>
                   </TouchableOpacity>
                 )}

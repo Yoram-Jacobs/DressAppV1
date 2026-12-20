@@ -69,6 +69,7 @@ interface OutfitPlannerViewProps {
   editingProposal?: any | null;
   onClearEditingProposal?: () => void;
   onDailyUpdateSuccess?: () => void;
+  onSavedOutfitUpdateSuccess?: (outfit: any) => void;
 }
 
 const INITIAL_SLOT_DEFS = [
@@ -362,6 +363,7 @@ export function OutfitPlannerView({
   editingProposal = null,
   onClearEditingProposal,
   onDailyUpdateSuccess,
+  onSavedOutfitUpdateSuccess,
 }: OutfitPlannerViewProps) {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
@@ -836,7 +838,10 @@ export function OutfitPlannerView({
     return map;
   }, [activeSlotEntries]);
 
-  const handleSaveOutfit = async () => {
+  const isEditingSavedOutfit = Boolean(editingProposal?.id && editingProposal?.sourceType === 'saved_outfit');
+  const isEditingDailyProposal = Boolean(editingProposal?.id && !isEditingSavedOutfit);
+
+  const handleSaveOutfit = async (saveMode: 'update' | 'as_new' = 'update') => {
     if (activeSlots.length === 0) {
       Alert.alert(
         t('common.error', { defaultValue: 'Empty Look' }),
@@ -847,28 +852,58 @@ export function OutfitPlannerView({
     if (saving) return;
     setSaving(true);
     try {
-      if (editingProposal?.id) {
-        const itemsPayload = activeSlotEntries.map(({ slot, closetItem }) => {
-          const it = slot.item!;
-          return {
-            closet_item_id: it.id,
-            id: it.id,
-            role: slot.key === 'footwear' ? 'shoes' : slot.key === 'accessories' ? 'accessory' : slot.key,
-            category: closetItem?.category || it.category,
-            name: it.name,
-            title: it.name,
-            image_url: resolveImageUrl(it.image_url) || it.image_url || '',
-          };
-        });
+      const itemsPayload = activeSlotEntries.map(({ slot, closetItem }) => {
+        const it = slot.item!;
+        return {
+          closet_item_id: it.id,
+          id: it.id,
+          role: slot.key === 'footwear' ? 'shoes' : slot.key === 'accessories' ? 'accessory' : slot.key,
+          category: closetItem?.category || it.category,
+          name: it.name,
+          title: it.name,
+          image_url: resolveImageUrl(it.image_url) || it.image_url || '',
+        };
+      });
+
+      if (isEditingDailyProposal && saveMode !== 'as_new') {
         await dailySuggestionsStore.update(editingProposal.id, {
           items: itemsPayload,
           garments: itemsPayload,
+          title: editingProposal.title || editingProposal.name || undefined,
+          description: editingProposal.description !== undefined ? editingProposal.description : undefined,
         });
         Alert.alert(
           t('common.success', { defaultValue: 'Saved' }),
-          t('stylist.dailyLookUpdated', { defaultValue: 'Daily look updated!' })
+          t('stylist.dailyProposalUpdated', { defaultValue: 'Daily suggestion updated!' })
         );
         onDailyUpdateSuccess?.();
+        return;
+      }
+
+      if (isEditingSavedOutfit && saveMode !== 'as_new') {
+        const updated = await api.updateSavedOutfit(editingProposal.id, {
+          name: editingProposal.name || editingProposal.title || undefined,
+          description: editingProposal.description !== undefined ? editingProposal.description : undefined,
+          garments: itemsPayload.map((g) => ({
+            closet_item_id: g.closet_item_id,
+            role: g.role,
+            title: g.title,
+            image_url: g.image_url,
+          })),
+          aesthetic_evaluation: aestheticEval || undefined,
+        });
+        const finalOutfit = updated?.outfit || updated;
+        if (finalOutfit?.id) {
+          outfitStore.upsert(finalOutfit);
+        } else {
+          await outfitStore.prewarm({ force: true }).catch(() => {});
+        }
+        Alert.alert(
+          t('common.success', { defaultValue: 'Saved' }),
+          t('outfits.editSuccess', { defaultValue: 'Outfit updated successfully!' })
+        );
+        onClearEditingProposal?.();
+        onSavedOutfitUpdateSuccess?.(finalOutfit);
         return;
       }
 
@@ -876,7 +911,7 @@ export function OutfitPlannerView({
         name: liveOutfitTitle,
         description: t('stylist.assembledViaCanvas', { defaultValue: 'Assembled via Outfit Planner Canvas' }),
         source_workflow: 'scheduled',
-        prompt: 'Planner Canvas Look',
+        prompt: editingProposal?.prompt || 'Planner Canvas Look',
         garments: activeSlots.map((it) => ({
           closet_item_id: it.id,
           role: it.category || 'item',
@@ -896,6 +931,9 @@ export function OutfitPlannerView({
         });
       } else {
         await outfitStore.prewarm({ force: true }).catch(() => {});
+      }
+      if (editingProposal?.id) {
+        onClearEditingProposal?.();
       }
       Alert.alert(
         t('common.success', { defaultValue: 'Saved' }),
@@ -977,10 +1015,15 @@ export function OutfitPlannerView({
           <View style={[styles.editingBannerTop, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.editingBannerTitle, { color: colors.foreground }]}>
-                {t('stylist.editingDailyLookTitle', {
-                  date: editingProposal.date || '',
-                  defaultValue: 'Editing Daily Look',
-                })}
+                {isEditingSavedOutfit
+                  ? t('stylist.editingSavedOutfitBanner', {
+                      name: editingProposal.name || editingProposal.title || '',
+                      defaultValue: 'Editing Saved Outfit ({{name}}) — swipe to swap pieces',
+                    })
+                  : t('stylist.editingDailyBanner', {
+                      date: editingProposal.date || '',
+                      defaultValue: 'Editing Daily Suggestion ({{date}}) — swipe any carousel to swap pieces',
+                    })}
               </Text>
               <Text style={[styles.editingBannerSub, { color: colors.mutedFg }]}>
                 {swapTargetSlotSet && !showAllSwapLayers
@@ -1009,8 +1052,8 @@ export function OutfitPlannerView({
             >
               <Text style={[styles.showAllSlotsText, { color: colors.primary }]}>
                 {showAllSwapLayers
-                  ? t('stylist.showSelectedOnly', { defaultValue: 'Show selected layers only' })
-                  : t('stylist.showAllLayers', { defaultValue: 'Show all outfit layers' })}
+                  ? t('stylist.focusSelectedLayers', { defaultValue: 'Focus selected' })
+                  : t('stylist.showAllLayers', { defaultValue: 'Show all layers' })}
               </Text>
             </TouchableOpacity>
           )}
@@ -1151,8 +1194,8 @@ export function OutfitPlannerView({
         onReplaceItem={handleApplyReplacement}
       />
 
-      {/* Save Look / Update Daily Look Button (above Outfit Planner Pane) */}
-      <View style={styles.bottomActionsRow}>
+      {/* Save Look / Update Outfit / Save as New Buttons */}
+      <View style={[styles.bottomActionsRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
         <TouchableOpacity
           style={[
             styles.saveLookBtn,
@@ -1161,8 +1204,9 @@ export function OutfitPlannerView({
               opacity: saving ? 0.75 : 1,
             },
           ]}
-          onPress={handleSaveOutfit}
+          onPress={() => handleSaveOutfit('update')}
           disabled={saving}
+          testID="planner-save-btn"
         >
           {saving ? (
             <ActivityIndicator size="small" color="#FFF" />
@@ -1170,15 +1214,42 @@ export function OutfitPlannerView({
             <>
               <Lucide.BookmarkCheck size={16} color="#FFF" />
               <Text style={styles.saveLookBtnText}>
-                {editingProposal?.id
-                  ? t('stylist.saveDailyChanges', { defaultValue: 'Save Daily Look' })
-                  : aestheticEval?.issues?.length > 0
-                  ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
-                  : t('stylist.saveLook', { defaultValue: 'Save Look' })}
+                {isEditingSavedOutfit
+                  ? (aestheticEval?.issues?.length > 0
+                      ? t('stylist.updateSavedOutfitAnyway', { defaultValue: 'Update Outfit Anyway' })
+                      : t('stylist.updateSavedOutfit', { defaultValue: 'Update Outfit' }))
+                  : isEditingDailyProposal
+                    ? (aestheticEval?.issues?.length > 0
+                        ? t('stylist.updateDailyAnyway', { defaultValue: 'Update Daily Look Anyway' })
+                        : t('stylist.updateDailyLook', { defaultValue: 'Update Daily Look' }))
+                    : aestheticEval?.issues?.length > 0
+                      ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
+                      : t('stylist.saveLook', { defaultValue: 'Save Look' })}
               </Text>
             </>
           )}
         </TouchableOpacity>
+
+        {Boolean(editingProposal?.id) && (
+          <TouchableOpacity
+            style={[
+              styles.saveAsNewBtn,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                opacity: saving ? 0.75 : 1,
+              },
+            ]}
+            onPress={() => handleSaveOutfit('as_new')}
+            disabled={saving}
+            testID="planner-save-as-new-btn"
+          >
+            <Lucide.CopyPlus size={15} color={colors.foreground} />
+            <Text style={[styles.saveAsNewBtnText, { color: colors.foreground }]}>
+              {t('stylist.saveAsNewOutfit', { defaultValue: 'Save as New' })}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* ── Live Outfit Planner Pane ─────────────────────────────────────── */}
@@ -1723,6 +1794,20 @@ const styles = StyleSheet.create({
   },
   saveLookBtnText: {
     color: '#FFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs + 1,
+  },
+  saveAsNewBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: radii.full,
+    borderWidth: 1,
+  },
+  saveAsNewBtnText: {
     fontFamily: fonts.bodyBold,
     fontSize: fontSizes.xs + 1,
   },

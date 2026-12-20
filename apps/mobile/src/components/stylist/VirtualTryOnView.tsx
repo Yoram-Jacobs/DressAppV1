@@ -26,7 +26,7 @@ import { useNavigation } from '@react-navigation/native';
 import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
-import { replaceOutfitPiece, resolveGarmentSlot } from '@dressapp/api-client';
+import { buildDailyProposalUpdatePayload, replaceOutfitPiece, resolveGarmentSlot } from '@dressapp/api-client';
 import { evaluateMobileOutfit } from '@mobile/hooks/useOutfitEvaluation';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
 import { FittedAvatarStage } from '@mobile/components/stylist/FittedAvatarStage';
@@ -35,7 +35,7 @@ import { DressingRoom3DModal } from '@mobile/components/stylist/DressingRoom3DMo
 import { OutfitAestheticNotice } from '@mobile/components/stylist/OutfitAestheticNotice';
 import { api } from '@mobile/lib/api';
 import { useClosetStore, closetStore } from '@mobile/lib/stores/closetStore';
-import { useUserStore, outfitStore } from '@mobile/lib/stores';
+import { useUserStore, outfitStore, dailySuggestionsStore } from '@mobile/lib/stores';
 import { resolveImageUrl, getItemImageUrl } from '@mobile/lib/imageUtils';
 import { labelForRole } from '@mobile/lib/taxonomy';
 
@@ -57,6 +57,12 @@ interface VirtualTryOnViewProps {
   onBack?: () => void;
   onOpenAvatarSettings?: () => void;
   onDeleteSuccess?: () => void;
+  onEditInPlanner?: (
+    outfit: any,
+    targetDateStr: string,
+    swapTargets?: Array<{ slotType: string; closetItemId?: string; index: number }>,
+    overrides?: { name?: string; description?: string }
+  ) => void;
 }
 
 const resolveSlot = resolveGarmentSlot;
@@ -130,20 +136,37 @@ export function VirtualTryOnView({
   onBack,
   onOpenAvatarSettings,
   onDeleteSuccess,
+  onEditInPlanner,
 }: VirtualTryOnViewProps) {
   const { t } = useTranslation();
   const { colors, isDark } = useTheme();
   const navigation = useNavigation<any>();
   const isRtl = I18nManager.isRTL;
 
+  const isDailyProposal = Boolean(outfitData?.isDailyProposal || outfitData?.proposal_raw);
   const [currentName, setCurrentName] = useState<string>(
-    outfitData?.name || (outfitData?.created_at ? new Date(outfitData.created_at).toLocaleDateString() : 'Look')
+    outfitData?.name || outfitData?.title || (outfitData?.created_at ? new Date(outfitData.created_at).toLocaleDateString() : 'Look')
   );
-  const [isEditingName, setIsEditingName] = useState(false);
+  const [currentDescription, setCurrentDescription] = useState<string>(
+    outfitData?.description || outfitData?.why || ''
+  );
+  const [isEditingOutfit, setIsEditingOutfit] = useState(false);
   const [editNameInput, setEditNameInput] = useState('');
+  const [editDescInput, setEditDescInput] = useState('');
+  const [selectedSwapKeys, setSelectedSwapKeys] = useState<string[]>([]);
+  const [savingEdits, setSavingEdits] = useState(false);
 
   const [subTab, setSubTab] = useState<'pieces' | 'metrics'>('pieces');
   const [show3DModal, setShow3DModal] = useState(false);
+
+  useEffect(() => {
+    setCurrentName(
+      outfitData?.name || outfitData?.title || (outfitData?.created_at ? new Date(outfitData.created_at).toLocaleDateString() : 'Look')
+    );
+    setCurrentDescription(outfitData?.description || outfitData?.why || '');
+    setIsEditingOutfit(false);
+    setSelectedSwapKeys([]);
+  }, [outfitData?.id, outfitData?.name, outfitData?.title, outfitData?.description]);
 
   const [avatarParams, setAvatarParams] = useState<any>({
     skinTone: '#E0AC69',
@@ -441,18 +464,93 @@ export function VirtualTryOnView({
     );
   };
 
-  const handleSaveRename = async () => {
-    if (!editNameInput.trim()) return;
-    const newName = editNameInput.trim();
-    setCurrentName(newName);
-    setIsEditingName(false);
+  const handleSaveOutfitEdits = async () => {
+    const newName = editNameInput.trim() || currentName;
+    const newDesc = editDescInput.trim();
+    setSavingEdits(true);
     try {
-      if (outfitData?.id) {
-        await api.updateSavedOutfit(outfitData.id, { name: newName }).catch(() => null);
+      if (isDailyProposal) {
+        const proposalId = outfitData?.proposal_raw?.id || outfitData?.id;
+        if (proposalId) {
+          const payload = buildDailyProposalUpdatePayload(effectiveGarmentList, {
+            title: newName,
+            description: newDesc,
+          });
+          await dailySuggestionsStore.update(proposalId, payload);
+        }
+      } else if (outfitData?.id) {
+        const updated = await api.updateSavedOutfit(outfitData.id, {
+          name: newName,
+          description: newDesc,
+        });
+        if (updated) {
+          outfitStore.upsert(updated);
+        }
       }
-    } catch (err) {
-      console.warn('Rename error:', err);
+      setCurrentName(newName);
+      setCurrentDescription(newDesc);
+      setIsEditingOutfit(false);
+      setSelectedSwapKeys([]);
+    } catch (err: any) {
+      Alert.alert(
+        t('common.error', { defaultValue: 'Error' }),
+        err?.message || t('outfits.editFailed', { defaultValue: 'Failed to update outfit.' })
+      );
+    } finally {
+      setSavingEdits(false);
     }
+  };
+
+  const toPlannerSlotType = (resolvedSlot: string): string => {
+    if (resolvedSlot === 'shoes') return 'footwear';
+    if (resolvedSlot === 'dress' || resolvedSlot === 'top') return 'top';
+    if (resolvedSlot === 'outerwear') return 'outerwear';
+    if (resolvedSlot === 'bottom') return 'bottom';
+    return 'accessories';
+  };
+
+  const handleConfirmSwapSelected = () => {
+    if (!onEditInPlanner || selectedSwapKeys.length === 0) return;
+    const swapTargets = selectedSwapKeys
+      .map((pieceKey) => {
+        const idx = parseInt(pieceKey.split(':')[0], 10);
+        const g = garmentList[idx];
+        if (!g) return null;
+        const cid = g.closet_item_id || g.id;
+        const cItem: any = closetItems.find(
+          (it: any) => it && (it.id === cid || it._id === cid || String(it.id) === String(cid))
+        );
+        const slotType = toPlannerSlotType(resolveSlot(g.role, g.category, g.name, cItem));
+        return {
+          slotType,
+          closetItemId: cid ? String(cid) : undefined,
+          index: idx,
+        };
+      })
+      .filter(Boolean) as Array<{ slotType: string; closetItemId?: string; index: number }>;
+
+    const targetDateStr =
+      outfitData?.date ||
+      outfitData?.usage?.date ||
+      outfitData?.proposal_raw?.date ||
+      new Date().toISOString().split('T')[0];
+
+    const payloadOutfit = {
+      ...(outfitData || {}),
+      name: editNameInput.trim() || currentName,
+      title: editNameInput.trim() || currentName,
+      description: editDescInput,
+      garments: effectiveGarmentList,
+      items: effectiveGarmentList,
+      isDailyProposal,
+    };
+
+    setIsEditingOutfit(false);
+    setSelectedSwapKeys([]);
+    onEditInPlanner(payloadOutfit, targetDateStr, swapTargets, {
+      name: editNameInput.trim() || currentName,
+      description: editDescInput,
+    });
   };
 
   const formattedDate = useMemo(() => {
@@ -607,22 +705,89 @@ export function VirtualTryOnView({
           />
         </View>
 
-        {/* ── Outfit Title & Edit Pencil ───────────────────────────────────── */}
-        <View style={styles.titleRow}>
-          <Text style={[styles.outfitNameText, { color: colors.foreground }]}>
-            {currentName}
-          </Text>
-          <TouchableOpacity
-            style={styles.pencilBtn}
-            onPress={() => {
-              setEditNameInput(currentName);
-              setIsEditingName(true);
-            }}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Lucide.Pencil size={18} color={colors.mutedFg} />
-          </TouchableOpacity>
-        </View>
+        {/* ── Outfit Title & Unified Edit Toggle ───────────────────────────── */}
+        {isEditingOutfit ? (
+          <View style={[styles.inlineEditCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+            <Text style={[styles.inlineEditLabel, { color: colors.mutedFg }]}>
+              {t('outfits.editName', { defaultValue: 'Outfit Name' })}
+            </Text>
+            <TextInput
+              style={[styles.modalInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.card }]}
+              value={editNameInput}
+              onChangeText={setEditNameInput}
+              placeholder={t('outfits.namePlaceholder', { defaultValue: 'Outfit name' })}
+              placeholderTextColor={colors.mutedFg}
+            />
+            <Text style={[styles.inlineEditLabel, { color: colors.mutedFg }]}>
+              {t('outfits.editDescription', { defaultValue: 'Description' })}
+            </Text>
+            <TextInput
+              style={[styles.modalInput, styles.descInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.card }]}
+              value={editDescInput}
+              onChangeText={setEditDescInput}
+              placeholder={t('outfits.editDescription', { defaultValue: 'Description' })}
+              placeholderTextColor={colors.mutedFg}
+              multiline
+              numberOfLines={3}
+            />
+            <View style={[styles.modalBtnRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }]}
+                onPress={() => {
+                  setIsEditingOutfit(false);
+                  setSelectedSwapKeys([]);
+                }}
+              >
+                <Text style={[styles.modalBtnText, { color: colors.foreground }]}>
+                  {t('common.cancel', { defaultValue: 'Cancel' })}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, { backgroundColor: colors.primary, opacity: savingEdits ? 0.7 : 1 }]}
+                onPress={handleSaveOutfitEdits}
+                disabled={savingEdits}
+              >
+                {savingEdits ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={[styles.modalBtnText, { color: '#FFF' }]}>
+                    {t('common.save', { defaultValue: 'Save' })}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={[styles.titleRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
+              <Text style={[styles.outfitNameText, { color: colors.foreground }]}>
+                {currentName}
+              </Text>
+              <TouchableOpacity
+                style={[styles.editPillBtn, { backgroundColor: colors.primary }]}
+                onPress={() => {
+                  setEditNameInput(currentName);
+                  setEditDescInput(currentDescription);
+                  setSubTab('pieces');
+                  setSelectedSwapKeys([]);
+                  setIsEditingOutfit(true);
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                testID="detail-edit-outfit-btn"
+              >
+                <Lucide.Pencil size={13} color="#FFFFFF" />
+                <Text style={styles.editPillBtnText}>
+                  {t('common.edit', { defaultValue: 'Edit' })}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {Boolean(currentDescription) && (
+              <Text style={[styles.descriptionText, { color: colors.mutedFg }]}>
+                {currentDescription}
+              </Text>
+            )}
+          </>
+        )}
 
         {/* ── Harmonious Palette Banner ────────────────────────────────────── */}
         <HarmonyBadge colors={paletteColors} evaluation={evaluatedAesthetics || outfitData?.aesthetic_evaluation} />
@@ -681,6 +846,39 @@ export function VirtualTryOnView({
               {t('stylist.fittingLayers', { defaultValue: 'Outfit Fitting Layers' })}
             </Text>
 
+            {isEditingOutfit && onEditInPlanner && garmentList.length > 0 && (
+              <View
+                style={[
+                  styles.swapSelectionBar,
+                  { backgroundColor: colors.secondary, borderColor: colors.border, flexDirection: isRtl ? 'row-reverse' : 'row' },
+                ]}
+                testID="piece-selection-action-bar"
+              >
+                <Text style={[styles.swapSelectionHint, { color: colors.accent }]}>
+                  {t('stylist.selectPiecesToSwapHint', { defaultValue: 'Tap one or more pieces to swap:' })}
+                </Text>
+                <TouchableOpacity
+                  style={[
+                    styles.swapConfirmBtn,
+                    {
+                      backgroundColor: selectedSwapKeys.length > 0 ? colors.primary : colors.muted,
+                      opacity: selectedSwapKeys.length > 0 ? 1 : 0.55,
+                    },
+                  ]}
+                  disabled={selectedSwapKeys.length === 0}
+                  onPress={handleConfirmSwapSelected}
+                  testID="confirm-swap-pieces-btn"
+                >
+                  <Text style={styles.swapConfirmBtnText}>
+                    {t('stylist.swapSelectedPieces', {
+                      count: selectedSwapKeys.length,
+                      defaultValue: `Swap Selected (${selectedSwapKeys.length})`,
+                    })}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             <View style={styles.layersList}>
               {garmentList.map((g: TryOnItem, idx: number) => {
                 const targetId = g.closet_item_id || g.id;
@@ -689,22 +887,41 @@ export function VirtualTryOnView({
                 );
                 const slot = resolveSlot(g.role, g.category, g.name, closetItem);
                 const isVisible = visibleLayers[slot] !== false;
+                const pieceKey = `${idx}:${targetId || g.role || idx}`;
+                const isSelectedForSwap = isEditingOutfit && selectedSwapKeys.includes(pieceKey);
 
                 return (
-                  <View
+                  <TouchableOpacity
                     key={idx}
+                    activeOpacity={isEditingOutfit ? 0.75 : 1}
+                    onPress={() => {
+                      if (!isEditingOutfit) return;
+                      setSelectedSwapKeys((prev) =>
+                        prev.includes(pieceKey) ? prev.filter((k) => k !== pieceKey) : [...prev, pieceKey]
+                      );
+                    }}
                     style={[
                       styles.layerRow,
                       {
-                        backgroundColor: colors.secondary,
-                        borderColor: isVisible ? colors.primary : colors.border,
+                        backgroundColor: isSelectedForSwap ? `${colors.primary}12` : colors.secondary,
+                        borderColor: isEditingOutfit
+                          ? (isSelectedForSwap ? colors.primary : colors.border)
+                          : (isVisible ? colors.primary : colors.border),
                       },
                     ]}
                   >
                     {/* Left: Thumbnail opens ItemDetail */}
                     <TouchableOpacity
                       style={[styles.layerIconBox, { backgroundColor: colors.card }]}
-                      onPress={() => handleOpenItemDetail(g)}
+                      onPress={() => {
+                        if (isEditingOutfit) {
+                          setSelectedSwapKeys((prev) =>
+                            prev.includes(pieceKey) ? prev.filter((k) => k !== pieceKey) : [...prev, pieceKey]
+                          );
+                          return;
+                        }
+                        handleOpenItemDetail(g);
+                      }}
                       activeOpacity={0.7}
                     >
                       {g.image_url ? (
@@ -717,7 +934,15 @@ export function VirtualTryOnView({
                     {/* Middle: Title & Subcategory opens ItemDetail */}
                     <TouchableOpacity
                       style={styles.layerInfoCol}
-                      onPress={() => handleOpenItemDetail(g)}
+                      onPress={() => {
+                        if (isEditingOutfit) {
+                          setSelectedSwapKeys((prev) =>
+                            prev.includes(pieceKey) ? prev.filter((k) => k !== pieceKey) : [...prev, pieceKey]
+                          );
+                          return;
+                        }
+                        handleOpenItemDetail(g);
+                      }}
                       activeOpacity={0.7}
                     >
                       <Text style={[styles.layerRole, { color: colors.accent }]}>
@@ -728,18 +953,33 @@ export function VirtualTryOnView({
                       </Text>
                     </TouchableOpacity>
 
-                    {/* Right: Toggle visibility */}
-                    <TouchableOpacity
-                      style={[styles.layerTogglePill, { backgroundColor: isVisible ? colors.primary : colors.card }]}
-                      onPress={() => toggleLayer(slot)}
-                      activeOpacity={0.8}
-                    >
-                      <Lucide.Eye size={13} color={isVisible ? '#FFF' : colors.mutedFg} />
-                      <Text style={[styles.layerToggleText, { color: isVisible ? '#FFF' : colors.mutedFg }]}>
-                        {isVisible ? t('stylist.fitted', { defaultValue: 'Fitted' }) : t('stylist.hidden', { defaultValue: 'Hidden' })}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                    {/* Right: Selection circle in Edit Mode OR Toggle visibility */}
+                    {isEditingOutfit ? (
+                      <View
+                        style={[
+                          styles.pieceSelectCircle,
+                          {
+                            backgroundColor: isSelectedForSwap ? colors.primary : colors.card,
+                            borderColor: isSelectedForSwap ? colors.primary : colors.mutedFg,
+                          },
+                        ]}
+                        testID={`piece-select-circle-${idx}`}
+                      >
+                        {isSelectedForSwap && <Lucide.Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={[styles.layerTogglePill, { backgroundColor: isVisible ? colors.primary : colors.card }]}
+                        onPress={() => toggleLayer(slot)}
+                        activeOpacity={0.8}
+                      >
+                        <Lucide.Eye size={13} color={isVisible ? '#FFF' : colors.mutedFg} />
+                        <Text style={[styles.layerToggleText, { color: isVisible ? '#FFF' : colors.mutedFg }]}>
+                          {isVisible ? t('stylist.fitted', { defaultValue: 'Fitted' }) : t('stylist.hidden', { defaultValue: 'Hidden' })}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -839,43 +1079,6 @@ export function VirtualTryOnView({
         )}
 
       </View>
-
-      {/* ── Edit Name Modal ────────────────────────────────────────────────── */}
-      <Modal visible={isEditingName} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
-              {t('outfits.editName', { defaultValue: 'Edit Outfit Name' })}
-            </Text>
-            <TextInput
-              style={[styles.modalInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background }]}
-              value={editNameInput}
-              onChangeText={setEditNameInput}
-              placeholder={t('outfits.namePlaceholder', { defaultValue: 'Outfit name' })}
-              placeholderTextColor={colors.mutedFg}
-              autoFocus
-            />
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: colors.secondary }]}
-                onPress={() => setIsEditingName(false)}
-              >
-                <Text style={[styles.modalBtnText, { color: colors.foreground }]}>
-                  {t('common.cancel', { defaultValue: 'Cancel' })}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.modalBtn, { backgroundColor: colors.primary }]}
-                onPress={handleSaveRename}
-              >
-                <Text style={[styles.modalBtnText, { color: '#FFF' }]}>
-                  {t('common.save', { defaultValue: 'Save' })}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       <DressingRoom3DModal
         visible={show3DModal}
@@ -1200,5 +1403,72 @@ const styles = StyleSheet.create({
   modalBtnText: {
     fontFamily: fonts.bodySemiBold,
     fontSize: fontSizes.sm,
+  },
+  editPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+  },
+  editPillBtnText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+  },
+  descriptionText: {
+    fontFamily: fonts.body,
+    fontSize: fontSizes.sm,
+    lineHeight: 20,
+  },
+  inlineEditCard: {
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  inlineEditLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs,
+    marginTop: 2,
+  },
+  descInput: {
+    minHeight: 72,
+    textAlignVertical: 'top',
+  },
+  swapSelectionBar: {
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  swapSelectionHint: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs,
+    flexShrink: 1,
+  },
+  swapConfirmBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+  },
+  swapConfirmBtnText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+  },
+  pieceSelectCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
