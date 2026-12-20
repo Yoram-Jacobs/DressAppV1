@@ -218,8 +218,11 @@ export default function LoginScreen() {
               <Text style={s.taglineTitle}>
                 {t('auth.tagline', { defaultValue: 'Your AI wardrobe' })}
               </Text>
-              <Text style={s.taglineSubtitle} numberOfLines={2}>
-                {t('auth.editorial', { defaultValue: 'Effortless style powered by artificial intelligence.' })}
+              <Text style={s.taglineSubtitle}>
+                {t('auth.editorial', {
+                  defaultValue:
+                    'Digitize your closet, get daily AI outfit ideas, try looks on in 3D, and swap, sell, or donate in one place.',
+                })}
               </Text>
             </View>
           </View>
@@ -317,10 +320,10 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
       bottom: 12,
       left: 12,
       right: 12,
-      backgroundColor: 'rgba(255, 255, 255, 0.92)',
+      backgroundColor: 'rgba(255, 255, 255, 0.94)',
       borderRadius: radii.lg,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
       shadowColor: '#000',
       shadowOpacity: 0.1,
       shadowOffset: { width: 0, height: 2 },
@@ -332,14 +335,14 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) =>
       fontSize: 13,
       fontWeight: '700',
       color: '#1F5C45',
-      marginBottom: 2,
+      marginBottom: 3,
     },
     taglineSubtitle: {
       fontFamily: fonts.bodyMedium,
-      fontSize: 11,
-      fontStyle: 'italic',
-      color: '#666666',
-      lineHeight: 15,
+      fontSize: 11.5,
+      color: '#555555',
+      lineHeight: 16,
+      flexShrink: 1,
     },
 
     // Brand block
