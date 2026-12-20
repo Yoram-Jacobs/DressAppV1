@@ -90,7 +90,7 @@ export function isOuterShellGarment(it) {
     || /(מעיל גשם|מעיל רוח|מעיל|ז'קט|ג'קט|בלייזר|פארקה|שכבה חיצונית)/.test(blob);
 }
 
-export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, onOpenCalendar, onOutfitChange }) {
+export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, onSavedOutfitUpdateSuccess, onOpenCalendar, onOutfitChange }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const appLocation = useAppLocation();
@@ -997,8 +997,11 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     }
   }, [onOutfitChange, plannerSnapshot]);
 
-  // Save Outfit (or update Daily Suggestion in place when editing one)
-  const handleSave = async () => {
+  const isEditingSavedOutfit = Boolean(editingProposal?.id && editingProposal?.sourceType === 'saved_outfit');
+  const isEditingDailyProposal = Boolean(editingProposal?.id && !isEditingSavedOutfit);
+
+  // Save Outfit (update Daily Suggestion or Saved Outfit in place, or save as a new outfit)
+  const handleSave = async (saveMode = 'update') => {
     if (currentOutfitPieces.length === 0) {
       toast.error(t('common.error'));
       return;
@@ -1006,16 +1009,41 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
     setSaving(true);
     try {
-      if (editingProposal?.id && updateDailyProposalAction) {
+      if (isEditingDailyProposal && saveMode !== 'as_new' && updateDailyProposalAction) {
         const updatedProp = await updateDailyProposalAction(
           editingProposal.id,
-          buildDailyProposalUpdatePayload(currentOutfitPieces, { title: editingProposal.title })
+          buildDailyProposalUpdatePayload(currentOutfitPieces, {
+            title: editingProposal.title,
+            description: editingProposal.description,
+          })
         );
         toast.success(t('stylist.dailyProposalUpdated', { defaultValue: 'Daily suggestion updated!' }));
         const targetDate = updatedProp?.date || editingProposal.date;
         setEditingProposal(null);
         if (typeof onDailyUpdateSuccess === 'function' && updatedProp) {
           onDailyUpdateSuccess(updatedProp, targetDate);
+        }
+        return;
+      }
+
+      if (isEditingSavedOutfit && saveMode !== 'as_new') {
+        const garmentsPayload = currentOutfitPieces.map(({ item, role, roleKey }) => ({
+          closet_item_id: item.id,
+          id: item.id,
+          role: role || roleKey,
+          title: item.name || item.title || '',
+        }));
+        const updated = await api.updateSavedOutfit(editingProposal.id, {
+          name: editingProposal.name || editingProposal.title || undefined,
+          description: editingProposal.description !== undefined ? editingProposal.description : undefined,
+          garments: garmentsPayload,
+          aesthetic_evaluation: aestheticEval || undefined,
+        });
+        const finalOutfit = updated?.outfit || updated;
+        toast.success(t('outfits.editSuccess', { defaultValue: 'Outfit updated successfully!' }));
+        setEditingProposal(null);
+        if (typeof onSavedOutfitUpdateSuccess === 'function' && finalOutfit) {
+          onSavedOutfitUpdateSuccess(finalOutfit);
         }
         return;
       }
@@ -1027,7 +1055,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
         name: descriptiveTitle,
         description: descriptiveDesc,
         sourceWorkflow: 'scheduled',
-        prompt: 'shuffled',
+        prompt: editingProposal?.prompt || 'shuffled',
         items: currentOutfitPieces,
         date: new Date().toISOString().split('T')[0],
         time: '12:00',
@@ -1037,6 +1065,9 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       });
 
       await api.saveOutfit(body);
+      if (editingProposal?.id) {
+        setEditingProposal(null);
+      }
       toast.success(t('stylist.outfitSaved', { defaultValue: 'Outfit saved to your diary!' }));
       if (typeof onSaveSuccess === 'function') {
         onSaveSuccess();
@@ -1446,10 +1477,15 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
               <div className="flex items-center gap-2 min-w-0">
                 <CalendarDays className="h-4 w-4 text-[var(--primary-color)] shrink-0" />
                 <div className="text-xs font-semibold text-[var(--dark-color)] truncate">
-                  {t('stylist.editingDailyBanner', {
-                    defaultValue: 'Editing Daily Suggestion ({{date}}) — swipe any carousel to swap pieces',
-                    date: editingProposal.date || '',
-                  })}
+                  {isEditingSavedOutfit
+                    ? t('stylist.editingSavedOutfitBanner', {
+                        defaultValue: 'Editing Saved Outfit ({{name}}) — swipe to swap pieces',
+                        name: editingProposal.name || editingProposal.title || '',
+                      })
+                    : t('stylist.editingDailyBanner', {
+                        defaultValue: 'Editing Daily Suggestion ({{date}}) — swipe any carousel to swap pieces',
+                        date: editingProposal.date || '',
+                      })}
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1701,7 +1737,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
           )}
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-3 mt-5">
+          <div className="flex items-center gap-3 mt-5 flex-wrap sm:flex-nowrap">
             <Button
               onClick={handleShuffle}
               disabled={isSpinning}
@@ -1713,7 +1749,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
             </Button>
 
             <Button
-              onClick={handleSave}
+              onClick={() => handleSave('update')}
               disabled={saving || isSpinning || currentOutfitPieces.length === 0}
               variant="outline"
               data-testid="shuffler-save-btn"
@@ -1726,14 +1762,31 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
               }`}
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
-              {editingProposal?.id
+              {isEditingSavedOutfit
                 ? (aestheticEval?.issues?.length > 0
-                  ? t('stylist.updateDailyAnyway', { defaultValue: 'Update Daily Look Anyway' })
-                  : t('stylist.updateDailyLook', { defaultValue: 'Update Daily Look' }))
-                : (aestheticEval?.issues?.length > 0
-                  ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
-                  : t('common.save', { defaultValue: 'Save Outfit' }))}
+                  ? t('stylist.updateSavedOutfitAnyway', { defaultValue: 'Update Outfit Anyway' })
+                  : t('stylist.updateSavedOutfit', { defaultValue: 'Update Outfit' }))
+                : isEditingDailyProposal
+                  ? (aestheticEval?.issues?.length > 0
+                    ? t('stylist.updateDailyAnyway', { defaultValue: 'Update Daily Look Anyway' })
+                    : t('stylist.updateDailyLook', { defaultValue: 'Update Daily Look' }))
+                  : (aestheticEval?.issues?.length > 0
+                    ? t('aesthetics.saveAnyway', { defaultValue: 'Save Anyway' })
+                    : t('common.save', { defaultValue: 'Save Outfit' }))}
             </Button>
+
+            {editingProposal?.id && (
+              <Button
+                onClick={() => handleSave('as_new')}
+                disabled={saving || isSpinning || currentOutfitPieces.length === 0}
+                variant="outline"
+                data-testid="shuffler-save-as-new-btn"
+                className="w-full h-auto rounded-full px-6 py-3 font-sans text-sm font-semibold shadow-none transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-medium)] border border-black/10 bg-white text-[var(--dark-color)] hover:bg-white hover:text-[var(--primary-color)]"
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Save className="h-4 w-4 me-2" />}
+                {t('stylist.saveAsNewOutfit', { defaultValue: 'Save as New' })}
+              </Button>
+            )}
           </div>
         </div>
       </div>

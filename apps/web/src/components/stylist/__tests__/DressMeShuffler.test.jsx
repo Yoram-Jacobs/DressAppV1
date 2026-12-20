@@ -6,6 +6,7 @@ import { shufflerUIStore } from '../../../lib/shufflerUIStore';
 
 const mockUpdateDailyProposal = jest.fn();
 const mockSaveOutfit = jest.fn();
+const mockUpdateSavedOutfit = jest.fn();
 const mockPrewarmDaily = jest.fn(() => Promise.resolve({ calendarEvents: [] }));
 const mockEmptyCalendarEvents = [];
 
@@ -103,6 +104,7 @@ jest.mock('../../../lib/useClosetStore', () => ({
 jest.mock('../../../lib/api', () => ({
   api: {
     saveOutfit: (...args) => mockSaveOutfit(...args),
+    updateSavedOutfit: (...args) => mockUpdateSavedOutfit(...args),
     getWeather: jest.fn(() => Promise.resolve({ temp: 8, condition: 'Rainy' })),
     closet: { getItems: jest.fn(() => Promise.resolve({ items: [] })) },
     stylist: { checkAesthetics: jest.fn(() => Promise.resolve(null)) },
@@ -418,5 +420,100 @@ describe('DressMeShuffler Daily Proposal Editing', () => {
     expect(sentIds).toEqual(
       expect.arrayContaining(['top-1', 'mid-1', 'shell-1', 'bottom-1', 'shoes-1', 'hat-cap'])
     );
+  });
+
+  test('edits a saved outfit in place via Update Outfit and creates a new outfit via Save as New', async () => {
+    const onSavedOutfitUpdateSuccess = jest.fn();
+    const onSaveSuccess = jest.fn();
+    mockUpdateSavedOutfit.mockResolvedValue({
+      id: 'saved-99',
+      name: 'My Favorite Winter Look',
+      garments: [
+        { closet_item_id: 'top-1', role: 'top' },
+        { closet_item_id: 'hat-cap', role: 'accessory' },
+      ],
+    });
+    mockSaveOutfit.mockResolvedValue({ id: 'saved-new-100' });
+
+    const savedPayload = {
+      id: 'saved-99',
+      sourceType: 'saved_outfit',
+      name: 'My Favorite Winter Look',
+      title: 'My Favorite Winter Look',
+      description: 'Original note',
+      swapTargets: [
+        { closet_item_id: 'hat-beanie', role: 'accessory', slotType: 'accessory', subRole: 'headwear' },
+      ],
+      items: [
+        { closet_item_id: 'top-1', role: 'top', name: 'White Cotton Crewneck Tee', category: 'top' },
+        { closet_item_id: 'bottom-1', role: 'bottom', name: 'Dark Indigo Jeans', category: 'bottom' },
+        { closet_item_id: 'shoes-1', role: 'shoes', name: 'Black Leather Boots', category: 'shoes' },
+        { closet_item_id: 'hat-beanie', role: 'accessory', name: 'Charcoal Wool Beanie', category: 'accessory', sub_category: 'beanie' },
+      ],
+      loadToken: Date.now() + 2,
+    };
+
+    shufflerUIStore.set({ editingProposal: savedPayload });
+
+    const { unmount } = render(
+      <DressMeShuffler
+        closetItems={mockSampleItems}
+        onSavedOutfitUpdateSuccess={onSavedOutfitUpdateSuccess}
+        onSaveSuccess={onSaveSuccess}
+      />
+    );
+
+    expect(await screen.findByTestId('planner-editing-proposal-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('shuffler-save-btn')).toHaveTextContent(/Update Outfit/i);
+    expect(screen.getByTestId('shuffler-save-as-new-btn')).toBeInTheDocument();
+
+    // Swap beanie -> cap and click Update Outfit (in-place PATCH /outfits/saved-99)
+    const capCards = await screen.findAllByText('Summer Canvas Baseball Cap');
+    await act(async () => {
+      fireEvent.click(capCards[0]);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('shuffler-save-btn'));
+    });
+
+    await waitFor(() => {
+      expect(mockUpdateSavedOutfit).toHaveBeenCalledTimes(1);
+    });
+    expect(mockUpdateDailyProposal).not.toHaveBeenCalled();
+    expect(mockSaveOutfit).not.toHaveBeenCalled();
+    expect(mockUpdateSavedOutfit.mock.calls[0][0]).toBe('saved-99');
+    expect(mockUpdateSavedOutfit.mock.calls[0][1].garments.map((g) => g.closet_item_id)).toEqual(
+      expect.arrayContaining(['top-1', 'bottom-1', 'shoes-1', 'hat-cap'])
+    );
+    expect(onSavedOutfitUpdateSuccess).toHaveBeenCalledTimes(1);
+
+    // Reload saved outfit and click "Save as New" -> calls api.saveOutfit (POST /outfits)
+    unmount();
+    shufflerUIStore.reset();
+    shufflerUIStore.set({ editingProposal: { ...savedPayload, loadToken: Date.now() + 3 } });
+
+    render(
+      <DressMeShuffler
+        closetItems={mockSampleItems}
+        onSavedOutfitUpdateSuccess={onSavedOutfitUpdateSuccess}
+        onSaveSuccess={onSaveSuccess}
+      />
+    );
+
+    const capCards2 = await screen.findAllByText('Summer Canvas Baseball Cap');
+    await act(async () => {
+      fireEvent.click(capCards2[0]);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('shuffler-save-as-new-btn'));
+    });
+
+    await waitFor(() => {
+      expect(mockSaveOutfit).toHaveBeenCalledTimes(1);
+    });
+    expect(mockSaveOutfit.mock.calls[0][0].garments.map((g) => g.closet_item_id)).toEqual(
+      expect.arrayContaining(['top-1', 'bottom-1', 'shoes-1', 'hat-cap'])
+    );
+    expect(onSaveSuccess).toHaveBeenCalledTimes(1);
   });
 });

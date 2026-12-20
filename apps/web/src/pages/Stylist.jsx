@@ -588,7 +588,7 @@ export default function Stylist() {
     });
   }, [outfits, canvasSearchQuery, closetItems]);
   const { canAccessScheduler } = useTierLimits();
-  const { notifications: cachedNotifications, dailyProposal, proposals, generate: generateDailyProposalAction, prewarm: prewarmDaily, act: actDailyProposal } = useDailySuggestionsStore();
+  const { notifications: cachedNotifications, dailyProposal, proposals, generate: generateDailyProposalAction, prewarm: prewarmDaily, act: actDailyProposal, update: updateDailyProposalAction } = useDailySuggestionsStore();
   const [generatingDaily, setGeneratingDaily] = useState(false);
   const [matchSelectedDay, setMatchSelectedDay] = useState(() => {
     try {
@@ -660,13 +660,27 @@ export default function Stylist() {
     }
   }, [setNotifications]);
 
-  const handleEditProposalInPlanner = useCallback((prop, targetDateStr, swapTargets = null) => {
-    if (!prop) return;
-    const sourceProp = prop.proposal_raw || prop;
+  const handleEditProposalInPlanner = useCallback((target, targetDateStr, swapTargets = null, overrides = null) => {
+    if (!target) return;
+    const isDailySource = Boolean(target.isDailyProposal || target.proposal_raw);
+    const sourceObj = isDailySource ? (target.proposal_raw || target) : target;
+    const normalizedItems = (Array.isArray(target.garments) && target.garments.length > 0
+      ? target.garments
+      : (Array.isArray(sourceObj.items) ? sourceObj.items : (Array.isArray(sourceObj.garments) ? sourceObj.garments : []))
+    );
+    const resolvedTitle = overrides?.name ?? sourceObj.title ?? sourceObj.name ?? target.name ?? '';
+    const resolvedDesc = overrides?.description ?? sourceObj.description ?? target.description ?? '';
     shufflerUIStore.set({
       editingProposal: {
-        ...sourceProp,
-        date: targetDateStr || sourceProp.date || formatLocalDate(new Date()),
+        ...sourceObj,
+        id: sourceObj.id || target.id,
+        sourceType: isDailySource ? 'daily_proposal' : 'saved_outfit',
+        title: resolvedTitle,
+        name: resolvedTitle,
+        description: resolvedDesc,
+        items: normalizedItems,
+        garments: normalizedItems,
+        date: targetDateStr || sourceObj.date || target?.usage?.date || formatLocalDate(new Date()),
         swapTargets: Array.isArray(swapTargets) && swapTargets.length > 0 ? swapTargets : null,
         loadToken: Date.now(),
       },
@@ -677,14 +691,12 @@ export default function Stylist() {
     }, 60);
   }, [setActiveTab]);
 
-  const [isSelectingSwapPieces, setIsSelectingSwapPieces] = useState(false);
   const [selectedSwapKeys, setSelectedSwapKeys] = useState([]);
   const [detailSubTab, setDetailSubTab] = useState('pieces');
 
   useEffect(() => {
-    setIsSelectingSwapPieces(false);
     setSelectedSwapKeys([]);
-  }, [selectedOutfitForDetail?.id]);
+  }, [selectedOutfitForDetail?.id, selectedSavedOutfit?.id]);
 
   useEffect(() => {
     if (cachedNotifications && cachedNotifications.length > 0) {
@@ -921,6 +933,27 @@ export default function Stylist() {
       : (selectedOutfitForDetail || selectedSavedOutfit);
     if (!target) return;
     try {
+      if (target.isDailyProposal && updateDailyProposalAction) {
+        const proposalId = target.proposal_raw?.id || target.id;
+        const currentGarments = (Array.isArray(target.garments) && target.garments.length > 0)
+          ? target.garments
+          : (target.items || []);
+        const updatedProp = await updateDailyProposalAction(
+          proposalId,
+          buildDailyProposalUpdatePayload(currentGarments, {
+            title: editOutfitName,
+            description: editOutfitDescription,
+          })
+        );
+        if (updatedProp) {
+          setSelectedOutfitForDetail(proposalToOutfit(updatedProp, target?.usage?.date || updatedProp.date));
+        }
+        setIsEditingOutfit(false);
+        setSelectedSwapKeys([]);
+        toast.success(t('stylist.dailyProposalUpdated', { defaultValue: 'Daily suggestion updated!' }));
+        return;
+      }
+
       upsert({ ...target, name: editOutfitName, description: editOutfitDescription });
       const updated = await api.updateSavedOutfit(target.id, {
         name: editOutfitName,
@@ -935,6 +968,7 @@ export default function Stylist() {
         setSelectedOutfitForDetail(finalOutfit);
       }
       setIsEditingOutfit(false);
+      setSelectedSwapKeys([]);
       toast.success(t('outfits.editSuccess', { defaultValue: 'Outfit updated successfully!' }));
     } catch {
       incrementalSync();
@@ -2570,20 +2604,28 @@ export default function Stylist() {
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    setDetailSubTab('pieces');
-                    setSelectedSwapKeys([]);
-                    setIsSelectingSwapPieces((prev) => !prev);
+                    if (isEditingOutfit) {
+                      setIsEditingOutfit(false);
+                      setSelectedSwapKeys([]);
+                    } else {
+                      setEditOutfitName(targetOutfit.name || targetOutfit.title || '');
+                      setEditOutfitDescription(targetOutfit.description || targetOutfit.prompt || '');
+                      setDetailSubTab('pieces');
+                      setSelectedSwapKeys([]);
+                      setIsEditingOutfit(true);
+                    }
                   }}
                   className={cn(
                     "rounded-full h-auto text-xs font-semibold inline-flex items-center gap-1.5 px-4 py-[5px] leading-[22px] !shadow-none border hover:!border-[var(--primary-color)] hover:!text-[var(--primary-color)]",
-                    isSelectingSwapPieces
+                    isEditingOutfit
                       ? "border-[var(--primary-color)] bg-[var(--primary-color)]/10 text-[var(--primary-color)]"
                       : "border-[#666]"
                   )}
-                  data-testid="detail-edit-daily-pieces-btn"
+                  data-testid="detail-edit-outfit-btn"
+                  title={t('common.edit', { defaultValue: 'Edit' })}
                 >
                   <Pencil className="!h-3.5 !w-3.5" />
-                  <span>{t('stylist.editPiecesInPlanner', { defaultValue: 'Edit Pieces' })}</span>
+                  <span>{t('common.edit', { defaultValue: 'Edit' })}</span>
                 </Button>
                 <Button
                   size="sm"
@@ -2623,11 +2665,19 @@ export default function Stylist() {
                   variant="ghost"
                   size="icon"
                   onClick={() => {
-                    setEditOutfitName(targetOutfit.name);
-                    setEditOutfitDescription(targetOutfit.description || targetOutfit.prompt || '');
-                    setIsEditingOutfit(true);
+                    if (isEditingOutfit) {
+                      setIsEditingOutfit(false);
+                      setSelectedSwapKeys([]);
+                    } else {
+                      setEditOutfitName(targetOutfit.name || targetOutfit.title || '');
+                      setEditOutfitDescription(targetOutfit.description || targetOutfit.prompt || '');
+                      setDetailSubTab('pieces');
+                      setSelectedSwapKeys([]);
+                      setIsEditingOutfit(true);
+                    }
                   }}
                   className="!bg-[var(--primary-color)] px-5 py-[5px] rounded-full text-xs leading-[22px] !text-white h-auto w-auto inline-flex !gap-2 hover:!bg-[var(--dark-color)]"
+                  data-testid="detail-edit-outfit-btn"
                   title={t('common.edit', { defaultValue: 'Edit' })}
                 >
                   <Pencil className="!h-3 !w-3" />{t('common.edit', { defaultValue: 'Edit' })}
@@ -2724,7 +2774,10 @@ export default function Stylist() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setIsEditingOutfit(false)}
+                        onClick={() => {
+                          setIsEditingOutfit(false);
+                          setSelectedSwapKeys([]);
+                        }}
                         className="rounded-full h-auto text-xs font-semibold inline-flex items-center gap-2 px-5 py-[5px] leading-[22px] !shadow-none border border-[#666] hover:!border-[var(--primary-color)] hover:!text-[var(--primary-color)]"
                       >
                         {t('common.cancel', { defaultValue: 'Cancel' })}
@@ -2804,7 +2857,7 @@ export default function Stylist() {
                       <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-color)]">
                         {t('outfits.outfitPieces', { defaultValue: 'Outfit Pieces' })}
                       </div>
-                      {isDaily && isSelectingSwapPieces && (
+                      {isEditingOutfit && (
                         <div className="flex items-center gap-2 flex-wrap" data-testid="piece-selection-action-bar">
                           <span className="text-xs font-medium text-[var(--primary-color)]">
                             {t('stylist.selectPiecesToSwapHint', { defaultValue: 'Tap one or more pieces to swap:' })}
@@ -2853,26 +2906,18 @@ export default function Stylist() {
                                   };
                                 })
                                 .filter(Boolean);
-                              setIsSelectingSwapPieces(false);
+                              setIsEditingOutfit(false);
                               setSelectedSwapKeys([]);
-                              handleEditProposalInPlanner(targetOutfit.proposal_raw || targetOutfit, outfitDateStr, swapTargets);
+                              handleEditProposalInPlanner(
+                                targetOutfit,
+                                outfitDateStr,
+                                swapTargets,
+                                { name: editOutfitName, description: editOutfitDescription }
+                              );
                             }}
                             className="h-7 px-3 rounded-full text-xs font-semibold text-white bg-[var(--primary-color)] hover:bg-[var(--dark-color)]"
                           >
                             {t('stylist.swapSelectedPieces', { count: selectedSwapKeys.length, defaultValue: `Swap Selected (${selectedSwapKeys.length})` })}
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            data-testid="cancel-swap-pieces-btn"
-                            onClick={() => {
-                              setIsSelectingSwapPieces(false);
-                              setSelectedSwapKeys([]);
-                            }}
-                            className="h-7 px-2.5 rounded-full text-xs"
-                          >
-                            {t('common.cancel', { defaultValue: 'Cancel' })}
                           </Button>
                         </div>
                       )}
@@ -2883,12 +2928,12 @@ export default function Stylist() {
                         const closetItem = closetItems.find(it => it && (it.id === cid || it._id === cid));
                         const imgUrl = resolveMediaUrl(bestImageUrl(closetItem) || g?.image_url || g?.clean_image_url || closetItem?.image_url);
                         const pieceKey = `${idx}:${cid || g?.role || idx}`;
-                        const isSelectedForSwap = isDaily && isSelectingSwapPieces && selectedSwapKeys.includes(pieceKey);
+                        const isSelectedForSwap = isEditingOutfit && selectedSwapKeys.includes(pieceKey);
                         return (
                           <div
                             key={idx}
                             onClick={() => {
-                              if (isDaily && isSelectingSwapPieces) {
+                              if (isEditingOutfit) {
                                 setSelectedSwapKeys((prev) => (
                                   prev.includes(pieceKey) ? prev.filter((k) => k !== pieceKey) : [...prev, pieceKey]
                                 ));
@@ -2903,7 +2948,7 @@ export default function Stylist() {
                             }}
                             className={cn(
                               "bg-white rounded-[12px] p-3.5 flex items-center gap-3 cursor-pointer transition-all duration-180 group border",
-                              isDaily && isSelectingSwapPieces
+                              isEditingOutfit
                                 ? isSelectedForSwap
                                   ? "border-[var(--primary-color)] bg-[var(--primary-shadow)] shadow-[0_4px_14px_rgba(31,107,92,0.12)]"
                                   : "border-[#ccc] hover:border-[var(--primary-color)]"
@@ -2923,7 +2968,7 @@ export default function Stylist() {
                                 {g.title || g.description || closetItem?.title || closetItem?.name || t('addItem.preflight.untitled', { defaultValue: 'Garment' })}
                               </div>
                             </div>
-                            {isDaily && isSelectingSwapPieces ? (
+                            {isEditingOutfit ? (
                               <span
                                 data-testid={`piece-select-circle-${idx}`}
                                 aria-checked={isSelectedForSwap}
@@ -3078,6 +3123,18 @@ export default function Stylist() {
                           setSelectedOutfitForDetail(proposalToOutfit(updatedProp, targetDateStr || updatedProp.date));
                         }
                         setActiveTab('match');
+                      }}
+                      onSavedOutfitUpdateSuccess={(updatedOutfit) => {
+                        if (updatedOutfit) {
+                          upsert(updatedOutfit);
+                          if (selectedSavedOutfit && selectedSavedOutfit.id === updatedOutfit.id) {
+                            setSelectedSavedOutfit(updatedOutfit);
+                          }
+                          if (selectedOutfitForDetail && selectedOutfitForDetail.id === updatedOutfit.id) {
+                            setSelectedOutfitForDetail(updatedOutfit);
+                          }
+                        }
+                        handleSaveOutfitSuccess();
                       }}
                       onOpenCalendar={() => setCalendarModalOpen(true)}
                       onOutfitChange={setPlannerOutfit}
@@ -3528,24 +3585,6 @@ export default function Stylist() {
                                           <RefreshCw className={cn("!h-3.5 !w-3.5", generatingDaily && "animate-spin")} />
                                           <span>{t('stylist.refreshSuggestion', { defaultValue: 'New Look' })}</span>
                                         </Button>
-                                        {effectiveProposal && (
-                                          <Button
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() => {
-                                              setUserDismissedDetail(false);
-                                              setSelectedOutfitForDetail(proposalToOutfit(effectiveProposal, targetDateStr));
-                                              setDetailSubTab('pieces');
-                                              setSelectedSwapKeys([]);
-                                              setIsSelectingSwapPieces(true);
-                                            }}
-                                            className="rounded-xl flex items-center gap-1.5 shadow-sm text-xs"
-                                            data-testid="daily-edit-pieces-btn"
-                                          >
-                                            <Pencil className="!h-3.5 !w-3.5" />
-                                            <span>{t('stylist.editPiecesInPlanner', { defaultValue: 'Edit Pieces' })}</span>
-                                          </Button>
-                                        )}
                                         {effectiveProposal && (
                                           <Button
                                             size="sm"

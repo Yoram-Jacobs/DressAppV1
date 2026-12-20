@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Dagelijkse look bijwerken",
     "updateDailyAnyway": "Toch bijwerken",
     "addOuterShell": "Buitenlaag",
-    "dailyProposalUpdated": "Dagelijkse suggestie bijgewerkt!"
+    "dailyProposalUpdated": "Dagelijkse suggestie bijgewerkt!",
+    "editingSavedOutfitBanner": "Opgeslagen outfit bewerken ({{name}}) — veeg om items te wisselen",
+    "updateSavedOutfit": "Outfit bijwerken",
+    "updateSavedOutfitAnyway": "Toch bijwerken",
+    "saveAsNewOutfit": "Opslaan als nieuw"
   },
   "outfitCompletion": {
     "cta": "Maak de outfit compleet",

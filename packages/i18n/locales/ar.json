@@ -1512,7 +1512,11 @@
     "updateDailyLook": "تحديث الإطلالة اليومية",
     "updateDailyAnyway": "تحديث الإطلالة على أي حال",
     "addOuterShell": "طبقة خارجية",
-    "dailyProposalUpdated": "تم تحديث الاقتراح اليومي!"
+    "dailyProposalUpdated": "تم تحديث الاقتراح اليومي!",
+    "editingSavedOutfitBanner": "تعديل الإطلالة المحفوظة ({{name}}) — مرّر لتبديل القطع",
+    "updateSavedOutfit": "تحديث الإطلالة",
+    "updateSavedOutfitAnyway": "تحديث الإطلالة على أي حال",
+    "saveAsNewOutfit": "حفظ كإطلالة جديدة"
   },
   "outfitCompletion": {
     "cta": "أكمل الإطلالة",

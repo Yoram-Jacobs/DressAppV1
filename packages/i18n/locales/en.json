@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Update Daily Look",
     "updateDailyAnyway": "Update Daily Look Anyway",
     "addOuterShell": "Outer Shell",
-    "dailyProposalUpdated": "Daily suggestion updated!"
+    "dailyProposalUpdated": "Daily suggestion updated!",
+    "editingSavedOutfitBanner": "Editing Saved Outfit ({{name}}) — swipe to swap pieces",
+    "updateSavedOutfit": "Update Outfit",
+    "updateSavedOutfitAnyway": "Update Outfit Anyway",
+    "saveAsNewOutfit": "Save as New"
   },
   "outfitCompletion": {
     "cta": "Complete the outfit",

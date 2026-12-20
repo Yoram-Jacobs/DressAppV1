@@ -1512,7 +1512,11 @@
     "updateDailyLook": "デイリールックを更新",
     "updateDailyAnyway": "このまま更新する",
     "addOuterShell": "アウターシェル",
-    "dailyProposalUpdated": "デイリー提案を更新しました！"
+    "dailyProposalUpdated": "デイリー提案を更新しました！",
+    "editingSavedOutfitBanner": "保存済みコーデを編集中 ({{name}}) — スワイプしてアイテムを変更",
+    "updateSavedOutfit": "コーデを更新",
+    "updateSavedOutfitAnyway": "このまま更新する",
+    "saveAsNewOutfit": "新規として保存"
   },
   "outfitCompletion": {
     "cta": "コーデを完成",

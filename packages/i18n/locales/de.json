@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Tages-Look aktualisieren",
     "updateDailyAnyway": "Trotzdem aktualisieren",
     "addOuterShell": "Außenschicht",
-    "dailyProposalUpdated": "Tagesvorschlag aktualisiert!"
+    "dailyProposalUpdated": "Tagesvorschlag aktualisiert!",
+    "editingSavedOutfitBanner": "Gespeichertes Outfit bearbeiten ({{name}}) — zum Tauschen wischen",
+    "updateSavedOutfit": "Outfit aktualisieren",
+    "updateSavedOutfitAnyway": "Trotzdem aktualisieren",
+    "saveAsNewOutfit": "Als neu speichern"
   },
   "outfitCompletion": {
     "cta": "Outfit vervollständigen",

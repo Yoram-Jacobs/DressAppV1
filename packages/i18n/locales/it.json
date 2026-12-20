@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Aggiorna look del giorno",
     "updateDailyAnyway": "Aggiorna comunque",
     "addOuterShell": "Strato esterno",
-    "dailyProposalUpdated": "Suggerimento del giorno aggiornato!"
+    "dailyProposalUpdated": "Suggerimento del giorno aggiornato!",
+    "editingSavedOutfitBanner": "Modifica outfit salvato ({{name}}) — scorri per sostituire",
+    "updateSavedOutfit": "Aggiorna outfit",
+    "updateSavedOutfitAnyway": "Aggiorna comunque",
+    "saveAsNewOutfit": "Salva come nuovo"
   },
   "outfitCompletion": {
     "cta": "Completa l'outfit",

@@ -1525,7 +1525,11 @@
     "updateDailyLook": "עדכון הלוק היומי",
     "updateDailyAnyway": "עדכון הלוק בכל זאת",
     "addOuterShell": "שכבה חיצונית",
-    "dailyProposalUpdated": "ההצעה היומית עודכנה!"
+    "dailyProposalUpdated": "ההצעה היומית עודכנה!",
+    "editingSavedOutfitBanner": "עריכת לוק שמור ({{name}}) — החליפו פריטים בקרוסלה",
+    "updateSavedOutfit": "עדכון הלוק",
+    "updateSavedOutfitAnyway": "עדכון הלוק בכל זאת",
+    "saveAsNewOutfit": "שמירה כלוק חדש"
   },
   "outfitCompletion": {
     "cta": "השלם את הלוק",

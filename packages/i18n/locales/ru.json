@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Обновить образ дня",
     "updateDailyAnyway": "Всё равно обновить",
     "addOuterShell": "Верхний слой",
-    "dailyProposalUpdated": "Предложение дня обновлено!"
+    "dailyProposalUpdated": "Предложение дня обновлено!",
+    "editingSavedOutfitBanner": "Редактирование образа ({{name}}) — прокрутите для замены",
+    "updateSavedOutfit": "Обновить образ",
+    "updateSavedOutfitAnyway": "Всё равно обновить",
+    "saveAsNewOutfit": "Сохранить как новый"
   },
   "outfitCompletion": {
     "cta": "Завершить образ",

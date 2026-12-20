@@ -742,20 +742,23 @@ async def update_daily_proposal_doc(
     removed_items = [it for cid, it in old_by_id.items() if cid not in new_ids]
     added_items = [it for it in updated_items if str(it["closet_item_id"]) not in old_by_id]
 
-    sync_rec = {"why": (description if description is not None else existing.get("description")) or ""}
-    reconcile_outfit_narrative(
-        sync_rec,
-        updated_items,
-        ["User replaced items in Outfit Planner"] if removed_items else [],
-        prefs["effective_style"] or "",
-        lang=user_lang,
-        removed_items=removed_items,
-        added_items=added_items,
-        weather=target_weather,
-        location=location_str,
-        occupation=user.get("occupation") if sched_ctx.get("respect_occupation", True) else None,
-        filter_tags=prefs["filter_tags"] if prefs["is_tags_filter"] else None,
-    )
+    if description is not None and not removed_items and not added_items:
+        sync_rec = {"why": str(description).strip()}
+    else:
+        sync_rec = {"why": (description if description is not None else existing.get("description")) or ""}
+        reconcile_outfit_narrative(
+            sync_rec,
+            updated_items,
+            ["User replaced items in Outfit Planner"] if removed_items else [],
+            prefs["effective_style"] or "",
+            lang=user_lang,
+            removed_items=removed_items,
+            added_items=added_items,
+            weather=target_weather,
+            location=location_str,
+            occupation=user.get("occupation") if sched_ctx.get("respect_occupation", True) else None,
+            filter_tags=prefs["filter_tags"] if prefs["is_tags_filter"] else None,
+        )
 
     now_iso = datetime.now(timezone.utc).isoformat()
     update_fields: dict[str, Any] = {

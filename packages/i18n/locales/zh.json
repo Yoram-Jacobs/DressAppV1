@@ -1512,7 +1512,11 @@
     "updateDailyLook": "更新每日穿搭",
     "updateDailyAnyway": "仍然更新",
     "addOuterShell": "外层外套",
-    "dailyProposalUpdated": "每日建议已更新！"
+    "dailyProposalUpdated": "每日建议已更新！",
+    "editingSavedOutfitBanner": "正在编辑已保存穿搭 ({{name}}) — 滑动即可替换单品",
+    "updateSavedOutfit": "更新穿搭",
+    "updateSavedOutfitAnyway": "仍然更新",
+    "saveAsNewOutfit": "另存为新穿搭"
   },
   "outfitCompletion": {
     "cta": "完成搭配",

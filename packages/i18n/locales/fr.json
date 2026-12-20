@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Mettre à jour le look",
     "updateDailyAnyway": "Mettre à jour quand même",
     "addOuterShell": "Couche extérieure",
-    "dailyProposalUpdated": "Suggestion du jour mise à jour !"
+    "dailyProposalUpdated": "Suggestion du jour mise à jour !",
+    "editingSavedOutfitBanner": "Modification de la tenue ({{name}}) — faites défiler pour changer",
+    "updateSavedOutfit": "Mettre à jour la tenue",
+    "updateSavedOutfitAnyway": "Mettre à jour quand même",
+    "saveAsNewOutfit": "Enregistrer comme nouvelle"
   },
   "outfitCompletion": {
     "cta": "Compléter la tenue",

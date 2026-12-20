@@ -1512,7 +1512,11 @@
     "updateDailyLook": "दैनिक लुक अपडेट करें",
     "updateDailyAnyway": "फिर भी अपडेट करें",
     "addOuterShell": "बाहरी परत",
-    "dailyProposalUpdated": "दैनिक सुझाव अपडेट हो गया!"
+    "dailyProposalUpdated": "दैनिक सुझाव अपडेट हो गया!",
+    "editingSavedOutfitBanner": "सहेजे गए आउटफिट का संपादन ({{name}}) — बदलने के लिए स्वाइप करें",
+    "updateSavedOutfit": "आउटफिट अपडेट करें",
+    "updateSavedOutfitAnyway": "फिर भी अपडेट करें",
+    "saveAsNewOutfit": "नए रूप में सहेजें"
   },
   "outfitCompletion": {
     "cta": "आउटफ़िट पूरा करें",

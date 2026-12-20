@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Actualizar look diario",
     "updateDailyAnyway": "Actualizar de todos modos",
     "addOuterShell": "Capa exterior",
-    "dailyProposalUpdated": "¡Sugerencia diaria actualizada!"
+    "dailyProposalUpdated": "¡Sugerencia diaria actualizada!",
+    "editingSavedOutfitBanner": "Editando look guardado ({{name}}) — desliza para cambiar prendas",
+    "updateSavedOutfit": "Actualizar look",
+    "updateSavedOutfitAnyway": "Actualizar de todos modos",
+    "saveAsNewOutfit": "Guardar como nuevo"
   },
   "outfitCompletion": {
     "cta": "Completar el look",

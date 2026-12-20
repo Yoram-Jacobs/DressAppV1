@@ -1512,7 +1512,11 @@
     "updateDailyLook": "Atualizar look diário",
     "updateDailyAnyway": "Atualizar mesmo assim",
     "addOuterShell": "Camada externa",
-    "dailyProposalUpdated": "Sugestão diária atualizada!"
+    "dailyProposalUpdated": "Sugestão diária atualizada!",
+    "editingSavedOutfitBanner": "Editando look salvo ({{name}}) — deslize para trocar peças",
+    "updateSavedOutfit": "Atualizar look",
+    "updateSavedOutfitAnyway": "Atualizar mesmo assim",
+    "saveAsNewOutfit": "Salvar como novo"
   },
   "outfitCompletion": {
     "cta": "Completar o look",

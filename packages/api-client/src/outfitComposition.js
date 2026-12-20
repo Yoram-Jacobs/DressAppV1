@@ -556,7 +556,7 @@ export function buildOutfitSavePayload(opts = {}) {
   return payload;
 }
 
-export function buildDailyProposalUpdatePayload(garments = [], { title } = {}) {
+export function buildDailyProposalUpdatePayload(garments = [], { title, description } = {}) {
   const items = (garments || []).filter(Boolean).map((entry) => {
     const it = entry.item ? entry.item : entry;
     const cid = it.closet_item_id || it.id;
@@ -567,8 +567,12 @@ export function buildDailyProposalUpdatePayload(garments = [], { title } = {}) {
       role: PRIMARY_PROPOSAL_ROLES.has(norm) ? norm : 'accessory',
     };
   });
-  return {
+  const payload = {
     items,
     title: title || undefined,
   };
+  if (description !== undefined && description !== null) {
+    payload.description = description;
+  }
+  return payload;
 }
