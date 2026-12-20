@@ -2477,10 +2477,14 @@ export function createRealisticTopGeometry({
   const effectiveIsHooded = Boolean(isHooded) || hasUnicodeTerm(fullText, RE_HOODED_ITEM);
   const effectiveHoodOn = effectiveIsHooded && hoodMode === 'on';
 
+  const isExplicitSleevelessTop =
+    /(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|camisole|cami|halter|strapless|tube\s*top|bandeau|[הו]?(?:גופי(?:ה|יה|ית|יות)|סטרפלס|מחוך)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
+    !/\b(?:long[-\s]?sleeved?|short[-\s]?sleeved?|with\s+sleeves?)\b|שרוול\s*(?:ארוך|קצר)|שרוולים/i.test(fullText);
   const anatomySleeveFactor = resolveSleeveFactorFromAnatomy(garment);
   const effHasSleeves =
     !isStraplessTop &&
     !isVest &&
+    !isExplicitSleevelessTop &&
     !hasOuterwear &&
     resolvedNeck !== 'halter' &&
     (anatomySleeveFactor != null

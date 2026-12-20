@@ -165,62 +165,18 @@ async def create_listing(
         estimated_seller_net_cents=fees.seller_net_cents,
     )
 
-    # Derive listing images from the linked closet item when the client
-    # didn't already pass them. The closet *list* endpoint deliberately
-    # strips `original_image_url` / `segmented_image_url` to keep the
-    # grid payload small (~200KB instead of ~25MB), so a frontend that
-    # sources `body.images` from the closet list always sees them as
-    # `undefined`. Doing the lookup server-side avoids forcing the
-    # frontend to make an extra full-detail GET before posting.
+    # Derive/merge listing images and item-group metadata from the linked closet item.
+    # Even when the client sends a single cover image, always preserve group siblings
+    # (back/side angles or set members) on the marketplace listing.
     images = list(payload.images or [])
-    if not images and closet_item:
-        group_id = closet_item.get("group_id")
-        if group_id:
-            group_items = await repos.find_many(
-                db.closet_items,
-                {"group_id": group_id, "user_id": user["id"]}
-            )
-            group_items.sort(key=lambda x: 0 if x.get("group_role") == "host" else 1)
-            pref = (closet_item or {}).get("preferred_image_view")
-            flds = (
-                ("clean_image_url", "reconstructed_image_url")
-                if pref in ("clean", "original")
-                else ("reconstructed_image_url", "clean_image_url")
-            )
-            candidate_fields = (
-                *flds,
-                "cutout_url",
-                "thumbnail_data_url",
-                "image_url",
-                "segmented_image_url",
-                "original_image_url",
-            )
-            for g_item in group_items:
-                for fld in candidate_fields:
-                    url = g_item.get(fld)
-                    if isinstance(url, str) and url:
-                        images.append(url)
-                        break
-        else:
-            pref = (closet_item or {}).get("preferred_image_view")
-            flds = (
-                ("clean_image_url", "reconstructed_image_url")
-                if pref in ("clean", "original")
-                else ("reconstructed_image_url", "clean_image_url")
-            )
-            candidate_fields = (
-                *flds,
-                "cutout_url",
-                "thumbnail_data_url",
-                "image_url",
-                "segmented_image_url",
-                "original_image_url",
-            )
-            for fld in candidate_fields:
-                url = closet_item.get(fld)
-                if isinstance(url, str) and url:
-                    images.append(url)
-                    break
+    group_items_snapshot: list[dict[str, Any]] = []
+    if closet_item:
+        from app.services.marketplace_sync import collect_group_members
+
+        g_imgs, group_items_snapshot = await collect_group_members(db, closet_item, user["id"])
+        for url in g_imgs:
+            if isinstance(url, str) and url and url not in images:
+                images.append(url)
 
 
     # Default to seller's home location if not provided
@@ -280,6 +236,12 @@ async def create_listing(
         title=payload.title,
         description=payload.description,
         category=payload.category,
+        sub_category=(closet_item or {}).get("sub_category") or (closet_item or {}).get("subcategory"),
+        item_type=(closet_item or {}).get("item_type"),
+        sleeve_length=(closet_item or {}).get("sleeve_length"),
+        group_id=(closet_item or {}).get("group_id"),
+        group_role=(closet_item or {}).get("group_role"),
+        group_items=group_items_snapshot,
         brand=brand,
         color=color,
         gender=gender,
@@ -703,7 +665,14 @@ async def get_listing(
     except Exception as exc:  # noqa: BLE001
         logger.warning("seller hydrate failed: %s", exc)
     listing = dict(listing)
-    if listing.get("closet_item_id") and (not listing.get("gender") or not listing.get("size")):
+    if listing.get("closet_item_id") and (
+        not listing.get("gender")
+        or not listing.get("size")
+        or not listing.get("group_id")
+        or not listing.get("group_items")
+        or not listing.get("sub_category")
+        or not listing.get("item_type")
+    ):
         try:
             closet_item = await repos.find_one(db.closet_items, {"id": listing["closet_item_id"]})
             if closet_item:
@@ -711,6 +680,28 @@ async def get_listing(
                     listing["gender"] = closet_item.get("gender")
                 if not listing.get("size") and closet_item.get("size"):
                     listing["size"] = closet_item.get("size")
+                if not listing.get("sub_category") and (closet_item.get("sub_category") or closet_item.get("subcategory")):
+                    listing["sub_category"] = closet_item.get("sub_category") or closet_item.get("subcategory")
+                if not listing.get("item_type") and closet_item.get("item_type"):
+                    listing["item_type"] = closet_item.get("item_type")
+                if not listing.get("sleeve_length") and closet_item.get("sleeve_length"):
+                    listing["sleeve_length"] = closet_item.get("sleeve_length")
+                if not listing.get("group_id") and closet_item.get("group_id"):
+                    listing["group_id"] = closet_item.get("group_id")
+                if not listing.get("group_role") and closet_item.get("group_role"):
+                    listing["group_role"] = closet_item.get("group_role")
+                if closet_item.get("group_id") and not listing.get("group_items"):
+                    from app.services.marketplace_sync import collect_group_members
+
+                    g_imgs, g_members = await collect_group_members(
+                        db, closet_item, closet_item.get("user_id") or listing.get("seller_id")
+                    )
+                    listing["group_items"] = g_members
+                    existing_imgs = list(listing.get("images") or [])
+                    for u in g_imgs:
+                        if u and u not in existing_imgs:
+                            existing_imgs.append(u)
+                    listing["images"] = existing_imgs
         except Exception:
             pass
     listing["seller_public"] = seller_pub

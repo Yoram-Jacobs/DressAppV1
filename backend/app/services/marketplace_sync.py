@@ -77,23 +77,49 @@ def _pick_primary_image(item_doc: dict[str, Any]) -> str | None:
     return None
 
 
-async def collect_group_images(db: Any, item_doc: dict[str, Any], user_id: str) -> list[str]:
-    """Collect deduplicated active listing images across a garment's group (host-first)."""
+async def collect_group_members(
+    db: Any, item_doc: dict[str, Any], user_id: str
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Collect deduplicated listing images and lightweight member snapshots across a garment's group (host-first)."""
     images: list[str] = []
+    members: list[dict[str, Any]] = []
     group_id = item_doc.get("group_id")
+    group_docs: list[dict[str, Any]] = []
     if group_id:
-        group_items = await repos.find_many(
+        group_docs = await repos.find_many(
             db.closet_items,
             {"group_id": group_id, "user_id": user_id},
         )
-        group_items.sort(key=lambda x: 0 if x.get("group_role") == "host" else 1)
-        for g_item in group_items:
-            url = _pick_primary_image(g_item)
-            if url and url not in images:
-                images.append(url)
+        group_docs.sort(key=lambda x: 0 if x.get("group_role") == "host" else 1)
+    if not group_docs:
+        group_docs = [item_doc]
+
+    for g_item in group_docs:
+        url = _pick_primary_image(g_item)
+        if url and url not in images:
+            images.append(url)
+        members.append(
+            {
+                "id": g_item.get("id"),
+                "group_role": g_item.get("group_role") or ("host" if g_item.get("id") == item_doc.get("id") else "member"),
+                "category": g_item.get("category"),
+                "sub_category": g_item.get("sub_category") or g_item.get("subcategory"),
+                "item_type": g_item.get("item_type"),
+                "title": g_item.get("title") or g_item.get("name"),
+                "image_url": url,
+                "clean_image_url": g_item.get("clean_image_url"),
+            }
+        )
+
     primary = _pick_primary_image(item_doc)
     if primary and primary not in images:
         images.insert(0, primary)
+    return images, members
+
+
+async def collect_group_images(db: Any, item_doc: dict[str, Any], user_id: str) -> list[str]:
+    """Collect deduplicated active listing images across a garment's group (host-first)."""
+    images, _ = await collect_group_members(db, item_doc, user_id)
     return images
 
 
@@ -102,6 +128,7 @@ def build_listing_projection(
     user: dict[str, Any],
     *,
     group_images: list[str] | None = None,
+    group_items: list[dict[str, Any]] | None = None,
     notes_override: str | None = None,
     mode_override: str | None = None,
     price_override: int | None = None,
@@ -153,6 +180,12 @@ def build_listing_projection(
         title=item_doc.get("name") or item_doc.get("title") or "Untitled",
         description=description,
         category=item_doc.get("category") or "Top",
+        sub_category=item_doc.get("sub_category") or item_doc.get("subcategory"),
+        item_type=item_doc.get("item_type"),
+        sleeve_length=item_doc.get("sleeve_length"),
+        group_id=item_doc.get("group_id"),
+        group_role=item_doc.get("group_role"),
+        group_items=list(group_items) if group_items else [],
         brand=item_doc.get("brand"),
         color=item_doc.get("color"),
         size=item_doc.get("size"),
@@ -184,9 +217,12 @@ async def sync_item_created(
     if intent not in MARKETPLACE_INTENTS:
         return None
 
+    group_images, group_items = await collect_group_members(db, item_doc, user["id"])
     listing_doc = build_listing_projection(
         item_doc,
         user,
+        group_images=group_images,
+        group_items=group_items,
         notes_override=notes_override,
     )
     from app.services.fashion_clip import attach_listing_clip_embedding
@@ -287,11 +323,12 @@ async def sync_item_updated(
                     updated["source"] = "Shared"
                 updated["auto_listing_id"] = existing["id"]
             else:
-                group_images = await collect_group_images(db, updated, user["id"])
+                group_images, group_items = await collect_group_members(db, updated, user["id"])
                 listing_doc = build_listing_projection(
                     updated,
                     user,
                     group_images=group_images,
+                    group_items=group_items,
                     mode_override=chosen_mode,
                     price_override=chosen_price_cents,
                     currency_override=chosen_currency,

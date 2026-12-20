@@ -183,18 +183,34 @@ export default function CreateListing() {
         currency: 'USD',
       };
       const linked = closet.find((c) => c.id === form.closet_item_id);
-      const chosenImg =
-        bestImageUrl(linked) ||
-        linked?.reconstruct_image_url ||
-        linked?.reconstructed_image_url ||
-        linked?.clean_image_url ||
-        linked?.cutout_url ||
-        linked?.thumbnail_data_url ||
-        linked?.image_url ||
-        linked?.segmented_image_url ||
-        linked?.original_image_url;
-      if (chosenImg) {
-        body.images = [chosenImg];
+      const imageOf = (it) =>
+        bestImageUrl(it) ||
+        it?.reconstruct_image_url ||
+        it?.reconstructed_image_url ||
+        it?.clean_image_url ||
+        it?.cutout_url ||
+        it?.thumbnail_data_url ||
+        it?.image_url ||
+        it?.segmented_image_url ||
+        it?.original_image_url;
+      const groupMembers = linked?.group_id
+        ? closet
+            .filter((c) => c && c.group_id === linked.group_id)
+            .sort((a, b) => (a.group_role === 'host' ? 0 : 1) - (b.group_role === 'host' ? 0 : 1))
+        : linked
+          ? [linked]
+          : [];
+      const seenUrls = new Set();
+      const groupImages = [];
+      for (const member of groupMembers) {
+        const u = imageOf(member);
+        if (u && !seenUrls.has(u)) {
+          seenUrls.add(u);
+          groupImages.push(u);
+        }
+      }
+      if (groupImages.length > 0) {
+        body.images = groupImages;
       }
       await api.createListing(body);
       toast.success(t('createListing.created'));

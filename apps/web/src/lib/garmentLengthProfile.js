@@ -109,7 +109,9 @@ export const RE_EXPLICIT_MAXI_LENGTH = buildUnicodeTermRegex([
 
 const RE_SLEEVE_LENGTH_MODIFIERS = /(?:^|[^\p{L}\p{N}])(?:(?:long|short|full|mid|three[-\s]?quarter|3\/4|half|cap|elbow)[-\s]*sleeve(?:d|s)?|שרוולי(?:ם)?\s*(?:ארוכ(?:ים|ות)?|ארוך|קצר(?:ים|ות)?|קצר|באורך\s*מלא|שלושת\s*רבעי|3\/4)|(?:ארוכ(?:ים|ות)?|קצר(?:ים|ות)?)\s*שרוול|كم\s*(?:طويل|قصير)|أكمام\s*(?:طويلة|قصيرة)|بأكمام\s*(?:طويلة|قصيرة)|mangas?\s*(?:largas?|cortas?|longas?|curtas?)|manches?\s*(?:longues?|courtes?)|manic(?:a|he)\s*(?:lung(?:a|he)|cort(?:a|e))|(?:lang|kurz)arm\p{L}*|langärm\p{L}*|lange\s*(?:mouwen|ärmel)|kurze\s*ärmel|длинн\p{L}*\s*рукав\p{L}*|коротк\p{L}*\s*рукав\p{L}*|长袖|短袖|長袖|半袖|긴팔|반팔)(?=$|[^\p{L}\p{N}])/giu;
 
-const RE_STANDARD_SHIRT_OR_TEE = /(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tshirt|tees?|polos?|sweatshirts?|hoodies?|henleys?|pullovers?|sweaters?|blouses?|shirts?|חולצ(?:ה|ת|ות)|טי\s*שירט|סווטשירט|סווטשרט|קפוצ['’׳]?ון|סוודר)(?=$|[^\p{L}\p{N}])/iu;
+const RE_STANDARD_SHIRT_OR_TEE = /(?:^|[^\p{L}\p{N}])(?:t-?shirts?|tshirt|tees?|tanks?|tank\s*tops?|singlets?|camisoles?|camis?|polos?|sweatshirts?|hoodies?|henleys?|pullovers?|sweaters?|blouses?|shirts?|חולצ(?:ה|ת|ות)|גופי(?:ה|יה|ית|יות)|טי\s*שירט|סווטשירט|סווטשרט|קפוצ['’׳]?ון|סוודר)(?=$|[^\p{L}\p{N}])/iu;
+
+const RE_EXPLICIT_SLEEVELESS_PROFILE = /(?:^|[^\p{L}\p{N}])(?:sleeveless|tank(?:\s*tops?)?|singlet|vest|waistcoat|gilet|tube\s*top|camisole|cami|halter|strapless|bandeau|bustier|corset|[הו]?(?:גופי(?:ה|יה|ית|יות)|אפודה|וסט|סטרפלס|מחוך)|ללא\s*שרוולים|sin\s*mangas|sans\s*manches|ärmellos|بدون\s*أكمام)(?=$|[^\p{L}\p{N}])/iu;
 
 export function stripSleeveLengthPhrases(text) {
   return String(text || '').replace(RE_SLEEVE_LENGTH_MODIFIERS, ' ').replace(/\s+/g, ' ').trim();
@@ -735,6 +737,25 @@ export function extractApparelSilhouetteProfile({
     let tL = oMin;
     let tR = oMax;
     if (isUpperBody && rel <= 0.96 && runs.length >= 2) {
+      // Close narrow interior alpha holes (e.g. white chest lettering like "BACKSTAGE" punched out by rembg)
+      // so interior graphic cutouts never split the torso into fake "separated sleeve wings" or collapse trunkW.
+      if (rel >= 0.16) {
+        const mergedRuns = [runs[0]];
+        const maxInteriorHoleGap = nx * 0.10;
+        for (let r = 1; r < runs.length; r++) {
+          const prev = mergedRuns[mergedRuns.length - 1];
+          const cur = runs[r];
+          if (cur[0] - prev[1] <= maxInteriorHoleGap) {
+            mergedRuns[mergedRuns.length - 1] = [prev[0], Math.max(prev[1], cur[1])];
+          } else {
+            mergedRuns.push(cur);
+          }
+        }
+        runs = mergedRuns;
+      }
+    }
+
+    if (isUpperBody && rel <= 0.96 && runs.length >= 2) {
       // Distinguish split straps/neck opening (`rel < 0.22`) from hanging sleeves (`rel 0.22..0.96`)
       if (rel < 0.22 && runs.length === 2) {
         const innerGap = runs[1][0] - runs[0][1];
@@ -931,8 +952,14 @@ export function extractApparelSilhouetteProfile({
   const isOneShoulder = hasUnicodeTerm(fullMeta, RE_ONE_SHOULDER) || shoulderHeightAsym > 0.085;
 
   // Sleeves heuristic from outer wings vs trunk (computed first so sleeved garments are never mistaken for strapless)
+  // Never infer sleeves from alpha mask when the item metadata explicitly says sleeveless/tank/vest/camisole.
+  const gaSleeveLen = String(garment?.garment_anatomy?.sleeve_length || garment?.rawItem?.garment_anatomy?.sleeve_length || '').toLowerCase();
+  const isExplicitlySleeveless =
+    gaSleeveLen === 'sleeveless' ||
+    (RE_EXPLICIT_SLEEVELESS_PROFILE.test(fullMeta) &&
+      !/\b(?:long[-\s]?sleeved?|short[-\s]?sleeved?|with\s+sleeves?)\b|שרוול\s*(?:ארוך|קצר)|שרוולים/i.test(fullMeta));
   let sleeveFromMask = null;
-  if (isUpperBody) {
+  if (isUpperBody && !isExplicitlySleeveless) {
     let wingMaxRel = 0;
     let maxWingScale = 1.0;
     let cuffRelW = 1.0;

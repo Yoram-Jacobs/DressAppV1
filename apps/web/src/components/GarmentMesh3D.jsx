@@ -635,11 +635,12 @@ export function GarmentMeshCore({
             : (hasBottom ? Math.min(LAYER_COLLISION_OFFSETS.mid_layer, 0.0065) : baseTopOff)
       ) + rxShift;
 
+      const isExplicitSleeveless = sleeveStyle.type === 'sleeveless';
       const topGeo = createRealisticTopGeometry({
         isMale,
         isOuterwear: false,
-        hasSleeves: (!hasOuterwear || isConflictingInner) && !isStraplessTop && (sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask)),
-        sleeveFactor: (hasOuterwear && !isConflictingInner) || isStraplessTop ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasSleeves: (!hasOuterwear || isConflictingInner) && !isStraplessTop && !isExplicitSleeveless,
+        sleeveFactor: (hasOuterwear && !isConflictingInner) || isStraplessTop || isExplicitSleeveless ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         hasBottom,
         hasOuterwear,
         isTucked,
@@ -694,11 +695,12 @@ export function GarmentMeshCore({
       const layerOffset = baseOwOff - (isConflictingOuter ? 0.004 : 0) + extraCoatShift;
       const suppressInnerSleeves = Boolean(hasSleevedOverCoat && !isConflictingOuter);
 
+      const isExplicitSleevelessOw = sleeveStyle.type === 'sleeveless';
       return createRealisticTopGeometry({
         isMale,
         isOuterwear: true,
-        hasSleeves: !suppressInnerSleeves && (sleeveStyle.type !== 'sleeveless' || Boolean(apparelSilhouette?.sleeveFromMask)),
-        sleeveFactor: suppressInnerSleeves ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasSleeves: !suppressInnerSleeves && !isExplicitSleevelessOw,
+        sleeveFactor: suppressInnerSleeves || isExplicitSleevelessOw ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         hasBottom,
         hasOuterwear: suppressInnerSleeves,
         isTucked: false,
@@ -730,15 +732,17 @@ export function GarmentMeshCore({
       const hasExplicitDressSleeves =
         hasUnicodeTerm(garmentText, buildUnicodeTermRegex(['sleeve', 'sleeves', 'שרוול', 'שרוולים', 'manche', 'manga', 'ärmel'])) ||
         Boolean(garment?.garment_anatomy?.sleeve_length && garment.garment_anatomy.sleeve_length !== 'sleeveless');
+      const isExplicitSleevelessDress = sleeveStyle.type === 'sleeveless';
       const hasDressSleeves =
-        (sleeveStyle.type !== 'sleeveless' && (autoHasSleeves || hasExplicitDressSleeves || sleeveStyle.factor >= 0.90)) ||
-        Boolean(apparelSilhouette?.sleeveFromMask);
+        !isExplicitSleevelessDress &&
+        ((sleeveStyle.type !== 'sleeveless' && (autoHasSleeves || hasExplicitDressSleeves || sleeveStyle.factor >= 0.90)) ||
+          Boolean(apparelSilhouette?.sleeveFromMask));
 
       const isConflictingDress = Boolean(layeringConflict && layeringConflict.inner_role === 'dress');
       const dressGeo = createRealisticDressGeometry({
         isMale,
-        hasSleeves: (hasDressSleeves && sleeveStyle.type !== 'sleeveless') || Boolean(apparelSilhouette?.sleeveFromMask),
-        sleeveFactor: Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
+        hasSleeves: hasDressSleeves,
+        sleeveFactor: isExplicitSleevelessDress ? 0 : Math.max(sleeveStyle.factor, apparelSilhouette?.sleeveFromMask?.factor || 0),
         yTop: shellFit?.yTop,
         yBottom: shellFit?.yBottom,
         layerOffset: (isConflictingDress ? Math.max(LAYER_COLLISION_OFFSETS.mid_layer, 0.017) : LAYER_COLLISION_OFFSETS.mid_layer) + rxShift,

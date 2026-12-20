@@ -534,6 +534,12 @@ class Listing(BaseDoc):
     title: str
     description: str | None = None
     category: str
+    sub_category: str | None = None
+    item_type: str | None = None
+    sleeve_length: str | None = None
+    group_id: str | None = None
+    group_role: Literal["host", "member"] | None = None
+    group_items: list[dict[str, Any]] = Field(default_factory=list)
     brand: str | None = None
     color: str | None = None
     gender: str | None = None
