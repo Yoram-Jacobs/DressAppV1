@@ -199,7 +199,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                 {t('trends.settingsTitle', { defaultValue: 'Trend Scout Settings' })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" >
               <Lucide.X size={20} color={colors.mutedFg} />
             </TouchableOpacity>
           </View>
@@ -251,7 +251,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                     </Text>
                   </View>
                   {customStyle ? (
-                    <TouchableOpacity onPress={() => setCustomStyle('')}>
+                    <TouchableOpacity onPress={() => setCustomStyle('')} accessibilityRole="button" >
                       <Text style={[styles.resetText, { color: colors.primary }]}>
                         {t('common.clear', { defaultValue: 'Reset' })}
                       </Text>
@@ -265,7 +265,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                   onChangeText={setCustomStyle}
                   placeholder={t('trends.stylePlaceholder', { defaultValue: 'e.g., Vintage, Quiet Luxury...' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('trends.stylePlaceholder', { defaultValue: 'e.g., Vintage, Quiet Luxury...' })} />
                 <Text style={[styles.hintText, { color: colors.mutedFg }]}>
                   {t('trends.styleFieldHint', { defaultValue: 'Enter any aesthetic to customize web crawler priorities.' })}
                 </Text>
@@ -292,7 +292,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                             borderColor: isSelected ? colors.primary : colors.border,
                           },
                         ]}
-                      >
+                      accessibilityRole="button" >
                         <Text
                           style={[
                             styles.chipText,
@@ -366,7 +366,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                                   { backgroundColor: platform.active ? colors.primary : colors.secondary },
                                 ]}
                                 onPress={() => handleTogglePlatform(platform.id)}
-                              >
+                              accessibilityRole="button" >
                                 <Text
                                   style={[
                                     styles.toggleBtnText,
@@ -379,7 +379,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                               <TouchableOpacity
                                 style={styles.disconnectBtn}
                                 onPress={() => handleDisconnect(platform.id)}
-                              >
+                              accessibilityRole="button" >
                                 <Lucide.Unlink size={16} color={colors.mutedFg} />
                               </TouchableOpacity>
                             </View>
@@ -387,7 +387,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                             <TouchableOpacity
                               style={[styles.connectBtn, { borderColor: colors.border }]}
                               onPress={() => handleOpenConnect(platform)}
-                            >
+                            accessibilityRole="button" >
                               <Lucide.Link2 size={13} color={colors.primary} />
                               <Text style={[styles.connectBtnText, { color: colors.primary }]}>
                                 {t('trends.connectAccount', { defaultValue: 'Connect' })}
@@ -414,8 +414,8 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                         placeholder={t('trends.handlePlaceholder', { defaultValue: '@username' })}
                         placeholderTextColor={colors.mutedFg}
                         autoCapitalize="none"
-                      />
-                      <TouchableOpacity style={[styles.saveHandleBtn, { backgroundColor: colors.primary }]} onPress={handleSaveConnect}>
+                      accessibilityLabel={t('trends.handlePlaceholder', { defaultValue: '@username' })} />
+                      <TouchableOpacity style={[styles.saveHandleBtn, { backgroundColor: colors.primary }]} onPress={handleSaveConnect} accessibilityRole="button" >
                         <Text style={[styles.saveHandleBtnText, { color: colors.primaryFg }]}>
                           {t('common.save', { defaultValue: 'Save' })}
                         </Text>
@@ -431,7 +431,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                   style={[styles.secondaryBtn, { borderColor: colors.border }]}
                   onPress={() => handleSave(false)}
                   disabled={saving || refreshing}
-                >
+                accessibilityRole="button" >
                   <Text style={[styles.secondaryBtnText, { color: colors.foreground }]}>
                     {t('common.saveChanges', { defaultValue: 'Save' })}
                   </Text>
@@ -441,7 +441,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                   style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
                   onPress={() => handleSave(true)}
                   disabled={saving || refreshing}
-                >
+                accessibilityRole="button" >
                   {refreshing ? (
                     <ActivityIndicator size="small" color={colors.primaryFg} />
                   ) : (

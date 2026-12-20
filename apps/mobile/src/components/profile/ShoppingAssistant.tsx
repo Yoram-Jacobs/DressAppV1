@@ -89,7 +89,7 @@ export function ShoppingAssistant({
               keyboardType="numeric"
               placeholder="250"
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel="250" />
           </View>
 
           {/* Sustainable filter */}
@@ -127,11 +127,11 @@ export function ShoppingAssistant({
                 placeholder={t('profile.favoriteStoresPlaceholder', { defaultValue: 'e.g. Zara, COS, Arket, Acne Studios' })}
                 placeholderTextColor={colors.mutedFg}
                 onSubmitEditing={handleAddStore}
-              />
+              accessibilityLabel={t('profile.favoriteStoresPlaceholder', { defaultValue: 'e.g. Zara, COS, Arket, Acne Studios' })} />
               <TouchableOpacity
                 style={[styles.addStoreBtn, { backgroundColor: colors.primary }]}
                 onPress={handleAddStore}
-              >
+              accessibilityRole="button" >
                 <Lucide.Plus size={16} color="#FFF" />
               </TouchableOpacity>
             </View>
@@ -151,7 +151,7 @@ export function ShoppingAssistant({
                     <TouchableOpacity
                       onPress={() => handleRemoveStore(store)}
                       hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                    >
+                    accessibilityRole="button" >
                       <Lucide.X size={11} color={colors.mutedFg} />
                     </TouchableOpacity>
                   </View>

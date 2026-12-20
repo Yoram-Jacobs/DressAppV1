@@ -137,7 +137,7 @@ function AccordionCard({
         onPress={() => setExpanded((prev) => !prev)}
         activeOpacity={0.75}
         style={[styles.accordionHeader, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
-      >
+      accessibilityRole="button" >
         <View style={[styles.accordionTitleRow, { flexDirection: isRtl ? 'row-reverse' : 'row', flex: 1 }]}>
           {icon}
           <Text style={[styles.accordionTitle, { color: colors.foreground }]} numberOfLines={1}>
@@ -210,7 +210,7 @@ export function OutfitsAccordionSection({
                   borderColor: colors.border,
                 },
               ]}
-            >
+            accessibilityRole="button" >
               <View style={[styles.outfitCardTop, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
                 <SuitcaseOutfitCanvas items={pieces} closetItems={closetItems} width={96} />
 
@@ -238,7 +238,7 @@ export function OutfitsAccordionSection({
                             }}
                             activeOpacity={0.8}
                             style={[styles.viewBadge, { backgroundColor: '#111315' }]}
-                          >
+                          accessibilityRole="button" >
                             <Lucide.Sparkles size={11} color="#38BDF8" />
                             <Text style={[styles.viewBadgeText, { color: '#FFFFFF' }]}>
                               {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
@@ -434,7 +434,7 @@ export function ChecklistAccordionSection({
               onAddPurchase();
             }}
             style={[styles.addPurchaseBtn, { borderColor: colors.primary }]}
-          >
+          accessibilityRole="button" >
             <Lucide.PlusCircle size={13} color={colors.primary} />
             <Text style={[styles.addPurchaseBtnText, { color: colors.primary }]}>
               {t('suitcase.addPurchase', { defaultValue: 'Add Purchase' })}
@@ -451,7 +451,7 @@ export function ChecklistAccordionSection({
           <TouchableOpacity
             onPress={() => onOpenAddFromCloset('all')}
             style={[styles.addFromClosetCatBtn, { marginTop: 8 }]}
-          >
+          accessibilityRole="button" >
             <Lucide.Plus size={14} color={colors.primary} />
             <Text style={[styles.addFromClosetCatText, { color: colors.primary }]}>
               {t('suitcase.addFromClosetBtn', { defaultValue: 'Add from Closet' })}
@@ -493,7 +493,7 @@ export function ChecklistAccordionSection({
                   <TouchableOpacity
                     onPress={() => onOpenAddFromCloset(catCode)}
                     style={[styles.addFromClosetCatBtn, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
-                  >
+                  accessibilityRole="button" >
                     <Lucide.Plus size={14} color={colors.primary} />
                     <Text style={[styles.addFromClosetCatText, { color: colors.primary }]}>
                       {t('suitcase.addFromClosetBtn', { defaultValue: 'Add from Closet' })}
@@ -524,7 +524,7 @@ export function ChecklistAccordionSection({
                       <TouchableOpacity
                         onPress={() => onToggleItem(String(item.id), checked)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
+                      accessibilityRole="button" >
                         {checked ? (
                           <Lucide.CheckSquare size={22} color={colors.primary} />
                         ) : (
@@ -539,7 +539,7 @@ export function ChecklistAccordionSection({
                           styles.itemAvatar,
                           { backgroundColor: '#FFF', borderColor: colors.border },
                         ]}
-                      >
+                      accessibilityRole="button" >
                         {thumb ? (
                           <Image source={{ uri: thumb }} style={styles.fullImg} contentFit="contain" />
                         ) : (
@@ -629,7 +629,7 @@ export function ChecklistAccordionSection({
                         onPress={() => onDeleteItem(String(item.id))}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         style={{ padding: 4 }}
-                      >
+                      accessibilityRole="button" >
                         <Lucide.Trash2 size={16} color={colors.mutedFg} />
                       </TouchableOpacity>
                     </View>
@@ -665,7 +665,7 @@ export function ChecklistAccordionSection({
                               styles.sugChip,
                               { backgroundColor: colors.card, borderColor: colors.border },
                             ]}
-                          >
+                          accessibilityRole="button" >
                             {sugThumb ? (
                               <Image source={{ uri: sugThumb }} style={styles.sugThumb} contentFit="contain" />
                             ) : (
@@ -735,7 +735,7 @@ export function LocalAdvisorAccordionSection({
                 borderColor: colors.border,
               },
             ]}
-          >
+          accessibilityRole="button" >
             <View style={[styles.rowBetween, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
               <Text style={[styles.storeName, { color: colors.primary, flex: 1 }]}>
                 {store.name}

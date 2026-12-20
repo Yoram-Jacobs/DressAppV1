@@ -113,7 +113,7 @@ export function PricingScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
       {/* ── Top Bar ─────────────────────────────────────────────────── */}
       <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" >
           <Lucide.ArrowLeft size={20} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
@@ -147,7 +147,7 @@ export function PricingScreen() {
           <TouchableOpacity
             style={[styles.cycleBtn, billingCycle === 'monthly' && { backgroundColor: colors.card }]}
             onPress={() => setBillingCycle('monthly')}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.cycleText, { color: billingCycle === 'monthly' ? colors.foreground : colors.mutedFg }]}>
               {t('pricing.monthly', { defaultValue: 'Monthly' })}
             </Text>
@@ -156,7 +156,7 @@ export function PricingScreen() {
           <TouchableOpacity
             style={[styles.cycleBtn, billingCycle === 'annual' && { backgroundColor: colors.card }]}
             onPress={() => setBillingCycle('annual')}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.cycleText, { color: billingCycle === 'annual' ? colors.foreground : colors.mutedFg }]}>
               {t('pricing.annual', { defaultValue: 'Annual' })} (-20%)
             </Text>
@@ -250,7 +250,7 @@ export function PricingScreen() {
             ]}
             onPress={() => handleSubscribe('manager')}
             disabled={currentTier === 'manager' && isSubActive || Boolean(loadingAction)}
-          >
+          accessibilityRole="button" >
             {loadingAction === 'manager' ? (
               <ActivityIndicator size="small" color="#FFF" />
             ) : (
@@ -313,7 +313,7 @@ export function PricingScreen() {
             ]}
             onPress={() => handleSubscribe('professional')}
             disabled={currentTier === 'professional' && isSubActive || Boolean(loadingAction)}
-          >
+          accessibilityRole="button" >
             {loadingAction === 'professional' ? (
               <ActivityIndicator size="small" color="#FFF" />
             ) : (
@@ -342,7 +342,7 @@ export function PricingScreen() {
             style={[styles.packCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             disabled={Boolean(loadingAction)}
             onPress={() => handleBuyCredits('10')}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.packAmount, { color: colors.accent }]}>+10</Text>
             <Text style={[styles.packName, { color: colors.foreground }]}>{t('pricing.starterPack', { defaultValue: 'Starter' })}</Text>
             <Text style={[styles.packPrice, { color: colors.mutedFg }]}>$3.00</Text>
@@ -353,7 +353,7 @@ export function PricingScreen() {
             style={[styles.packCard, { backgroundColor: colors.card, borderColor: colors.accent, borderWidth: 2 }]}
             disabled={Boolean(loadingAction)}
             onPress={() => handleBuyCredits('50')}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.packAmount, { color: colors.accent }]}>+50</Text>
             <Text style={[styles.packName, { color: colors.foreground }]}>{t('pricing.powerPack', { defaultValue: 'Power' })}</Text>
             <Text style={[styles.packPrice, { color: colors.mutedFg }]}>$12.00</Text>
@@ -364,7 +364,7 @@ export function PricingScreen() {
             style={[styles.packCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             disabled={Boolean(loadingAction)}
             onPress={() => handleBuyCredits('100')}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.packAmount, { color: colors.accent }]}>+100</Text>
             <Text style={[styles.packName, { color: colors.foreground }]}>{t('pricing.studioPack', { defaultValue: 'Studio' })}</Text>
             <Text style={[styles.packPrice, { color: colors.mutedFg }]}>$20.00</Text>

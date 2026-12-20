@@ -71,7 +71,7 @@ export function ExtensionConnectScreen() {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
+        accessibilityRole="button" >
           <BackIcon size={22} color={colors.foreground} />
         </TouchableOpacity>
 
@@ -117,7 +117,7 @@ export function ExtensionConnectScreen() {
             <TouchableOpacity
               style={[styles.copyBtn, { backgroundColor: colors.primary }]}
               onPress={handleCopyCode}
-            >
+            accessibilityRole="button" >
               {copied ? <Lucide.Check size={15} color="#FFF" /> : <Lucide.Copy size={15} color="#FFF" />}
               <Text style={styles.copyBtnText}>
                 {copied
@@ -130,7 +130,7 @@ export function ExtensionConnectScreen() {
               style={[styles.regenBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
               onPress={handleRegenerateCode}
               disabled={generating}
-            >
+            accessibilityRole="button" >
               <Lucide.RefreshCw size={14} color={colors.foreground} />
               <Text style={[styles.regenBtnText, { color: colors.foreground }]}>
                 {t('common.regenerate', { defaultValue: 'Refresh' })}

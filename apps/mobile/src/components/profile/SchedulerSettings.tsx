@@ -194,7 +194,7 @@ export function SchedulerSettings({
               onChangeText={setTime}
               placeholder="07:30"
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel="07:30" />
           </View>
         </View>
         <View style={styles.halfField}>
@@ -274,7 +274,9 @@ export function SchedulerSettings({
             defaultValue: 'e.g. Always use short-sleeve T-shirts. Never use shorts with long-sleeve shirts.',
           })}
           placeholderTextColor={colors.mutedFg}
-        />
+        accessibilityLabel={t('profile.schedulerDescriptionPlaceholder', {
+            defaultValue: 'e.g. Always use short-sleeve T-shirts. Never use shorts with long-sleeve shirts.',
+          })} />
         <Text style={[styles.toggleSub, { color: colors.mutedFg }]}>
           {t('profile.schedulerDescriptionDesc', {
             defaultValue: 'Describe desired outfit combinations, sleeve lengths, or items to include or avoid.',
@@ -310,7 +312,7 @@ export function SchedulerSettings({
             placeholder={t('profile.tagsPlaceholder', { defaultValue: 'Type a tag and press Enter (e.g. Work, Summer, Solid)' })}
             placeholderTextColor={colors.mutedFg}
             returnKeyType="done"
-          />
+          accessibilityLabel={t('profile.tagsPlaceholder', { defaultValue: 'Type a tag and press Enter (e.g. Work, Summer, Solid)' })} />
           {tagDraft.trim().length > 0 && (
             <TouchableOpacity
               onPress={() => addTag()}
@@ -320,7 +322,7 @@ export function SchedulerSettings({
                 paddingVertical: spacing.xs + 3,
                 borderRadius: radii.md,
               }}
-            >
+            accessibilityRole="button" >
               <Lucide.Plus size={16} color="#FFFFFF" />
             </TouchableOpacity>
           )}
@@ -362,7 +364,7 @@ export function SchedulerSettings({
                 <TouchableOpacity
                   onPress={() => removeTag(tag)}
                   hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                >
+                accessibilityRole="button" >
                   <Lucide.X size={11} color={colors.mutedFg} />
                 </TouchableOpacity>
               </View>
@@ -389,7 +391,7 @@ export function SchedulerSettings({
                   onPress={() => setShowClosetTags((prev) => !prev)}
                   hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                >
+                accessibilityRole="button" >
                   <Text style={{ fontSize: 11, color: colors.mutedFg, fontFamily: fonts.bodyMedium }}>
                     {t('profile.availableTags', { defaultValue: 'From your closet:' })} ({unselected.length})
                   </Text>

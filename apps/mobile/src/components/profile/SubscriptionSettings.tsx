@@ -190,7 +190,7 @@ export function SubscriptionSettings({
               style={[styles.manageBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
               onPress={onManagePricingPress}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               <Text style={[styles.manageBtnText, { color: colors.foreground }]}>
                 {t('profile.viewAllPlans', { defaultValue: 'View All Plans' })}
               </Text>
@@ -201,7 +201,7 @@ export function SubscriptionSettings({
               onPress={handleCancelSubscription}
               disabled={cancelling}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               {cancelling ? (
                 <ActivityIndicator size="small" color="#EF4444" />
               ) : (
@@ -283,7 +283,7 @@ export function SubscriptionSettings({
               style={[styles.upgradeActionBtn, { backgroundColor: colors.accent }]}
               onPress={onManagePricingPress}
               activeOpacity={0.85}
-            >
+            accessibilityRole="button" >
               <Text style={styles.upgradeActionBtnText}>
                 {t('profile.selectPlanBtn', { defaultValue: 'Choose Membership Plan' })}
               </Text>
@@ -314,7 +314,7 @@ export function SubscriptionSettings({
               ]}
               onPress={handleCopyReferral}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               {copied ? (
                 <>
                   <Lucide.Check size={14} color="#FFF" />

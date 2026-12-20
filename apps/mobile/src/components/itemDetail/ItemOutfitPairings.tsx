@@ -56,7 +56,7 @@ export function ItemOutfitPairings({
           style={[styles.generateBtn, { backgroundColor: colors.primary }]}
           onPress={onGeneratePress}
           disabled={loading}
-        >
+        accessibilityRole="button" >
           {loading ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -84,7 +84,7 @@ export function ItemOutfitPairings({
               style={[styles.outfitCard, { backgroundColor: colors.secondary, borderColor: colors.border }]}
               onPress={() => onOutfitPress?.(outfit)}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               <View style={styles.outfitHeader}>
                 <Text style={[styles.outfitName, { color: colors.foreground }]} numberOfLines={1}>
                   {outfit.name || t('stylist.lookNumber', { defaultValue: 'Look #{{num}}', num: index + 1 })}
@@ -127,7 +127,7 @@ export function ItemOutfitPairings({
           <TouchableOpacity
             style={[styles.emptyPrompt, { backgroundColor: colors.secondary }]}
             onPress={onGeneratePress}
-          >
+          accessibilityRole="button" >
             <Lucide.Sparkles size={16} color={colors.accent} />
             <Text style={[styles.emptyPromptText, { color: colors.foreground }]}>
               {t('itemDetail.clickToGeneratePairings', {

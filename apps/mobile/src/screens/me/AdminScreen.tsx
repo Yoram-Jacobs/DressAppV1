@@ -150,13 +150,13 @@ export function AdminScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
       {/* ── Top Bar ─────────────────────────────────────────────────── */}
       <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" >
           <Lucide.ArrowLeft size={20} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
           {t('admin.title', { defaultValue: 'Admin Console' })}
         </Text>
-        <TouchableOpacity onPress={() => loadCurrentTab(true)} style={styles.refreshBtn}>
+        <TouchableOpacity onPress={() => loadCurrentTab(true)} style={styles.refreshBtn} accessibilityRole="button" >
           <Lucide.RefreshCw size={18} color={colors.accent} />
         </TouchableOpacity>
       </View>
@@ -182,7 +182,7 @@ export function AdminScreen() {
                 },
               ]}
               onPress={() => setActiveTab(tab.id)}
-            >
+            accessibilityRole="button" >
               <Icon size={14} color={isSelected ? colors.primaryFg : colors.foreground} />
               <Text
                 style={[
@@ -301,7 +301,7 @@ export function AdminScreen() {
                   <TouchableOpacity
                     style={[styles.campActionBtn, { backgroundColor: '#10b981' }]}
                     onPress={() => handleApproveCampaign(camp.id)}
-                  >
+                  accessibilityRole="button" >
                     <Text style={styles.campActionText}>
                       {t('common.approve', { defaultValue: 'Approve' })}
                     </Text>
@@ -310,7 +310,7 @@ export function AdminScreen() {
                   <TouchableOpacity
                     style={[styles.campActionBtn, { backgroundColor: '#ef4444' }]}
                     onPress={() => handleRejectCampaign(camp.id)}
-                  >
+                  accessibilityRole="button" >
                     <Text style={styles.campActionText}>
                       {t('common.reject', { defaultValue: 'Reject' })}
                     </Text>
@@ -333,7 +333,7 @@ export function AdminScreen() {
                 value={userQuery}
                 onChangeText={setUserQuery}
                 onSubmitEditing={() => adminStore.loadUsers({ q: userQuery, force: true })}
-              />
+              accessibilityLabel={t('admin.searchUsers', { defaultValue: 'Search user email or name…' })} />
             </View>
 
             {(adminState.users || []).map((u: any, idx: number) => (

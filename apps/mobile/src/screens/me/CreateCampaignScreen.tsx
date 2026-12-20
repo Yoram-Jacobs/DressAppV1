@@ -121,7 +121,7 @@ export function CreateCampaignScreen() {
         <TouchableOpacity
           style={[s.submitBtn, { paddingHorizontal: spacing[6] }]}
           onPress={() => (navigation as any).navigate('Pricing')}
-        >
+        accessibilityRole="button" >
           <Text style={s.submitBtnText}>{t('nav.pricing', { defaultValue: 'View Plans & Upgrade' })}</Text>
         </TouchableOpacity>
       </SafeAreaView>
@@ -151,14 +151,14 @@ export function CreateCampaignScreen() {
           <Controller control={control} name="title" render={({ field: { onChange, value } }) => (
             <TextInput label={t('campaigns.titleLabel', { defaultValue: 'Campaign title *' })} value={value} onChangeText={onChange}
               mode="outlined" outlineColor={colors.border} activeOutlineColor={colors.accent}
-              textColor={colors.foreground} style={s.input} error={!!errors.title} />
+              textColor={colors.foreground} style={s.input} error={!!errors.title} accessibilityLabel={t('campaigns.titleLabel', { defaultValue: 'Campaign title *' })} />
           )} />
           {errors.title && <Text style={s.fieldError}>{errors.title.message}</Text>}
 
           <Controller control={control} name="description" render={({ field: { onChange, value } }) => (
             <TextInput label={t('campaigns.descriptionLabel', { defaultValue: 'Description' })} value={value} onChangeText={onChange}
               mode="outlined" multiline numberOfLines={4} outlineColor={colors.border}
-              activeOutlineColor={colors.accent} textColor={colors.foreground} style={s.input} />
+              activeOutlineColor={colors.accent} textColor={colors.foreground} style={s.input} accessibilityLabel={t('campaigns.descriptionLabel', { defaultValue: 'Description' })} />
           )} />
 
           <Text style={s.sectionLabel}>{t('campaigns.budgetDates', { defaultValue: 'Budget & dates' })}</Text>
@@ -168,7 +168,7 @@ export function CreateCampaignScreen() {
               value={value != null ? String(value) : ''} onChangeText={onChange}
               mode="outlined" keyboardType="numeric" outlineColor={colors.border}
               activeOutlineColor={colors.accent} textColor={colors.foreground} style={s.input}
-              error={!!errors.budget_cents} />
+              error={!!errors.budget_cents} accessibilityLabel={t('campaigns.budgetLabel', { defaultValue: 'Budget (cents, e.g. 5000 = €50)' })} />
           )} />
           {errors.budget_cents && <Text style={s.fieldError}>{errors.budget_cents.message}</Text>}
 
@@ -177,13 +177,13 @@ export function CreateCampaignScreen() {
               <TextInput label={t('campaigns.startDate', { defaultValue: 'Start (YYYY-MM-DD)' })} value={value ?? ''}
                 onChangeText={onChange} mode="outlined" outlineColor={colors.border}
                 activeOutlineColor={colors.accent} textColor={colors.foreground}
-                style={[s.input, s.dateInput]} />
+                style={[s.input, s.dateInput]} accessibilityLabel={t('campaigns.startDate', { defaultValue: 'Start (YYYY-MM-DD)' })} />
             )} />
             <Controller control={control} name="end_date" render={({ field: { onChange, value } }) => (
               <TextInput label={t('campaigns.endDate', { defaultValue: 'End (YYYY-MM-DD)' })} value={value ?? ''}
                 onChangeText={onChange} mode="outlined" outlineColor={colors.border}
                 activeOutlineColor={colors.accent} textColor={colors.foreground}
-                style={[s.input, s.dateInput]} />
+                style={[s.input, s.dateInput]} accessibilityLabel={t('campaigns.endDate', { defaultValue: 'End (YYYY-MM-DD)' })} />
             )} />
           </View>
 
@@ -192,16 +192,16 @@ export function CreateCampaignScreen() {
           <Controller control={control} name="target_audience" render={({ field: { onChange, value } }) => (
             <TextInput label={t('campaigns.targetAudience', { defaultValue: 'Target audience' })} value={value ?? ''} onChangeText={onChange}
               mode="outlined" outlineColor={colors.border} activeOutlineColor={colors.accent}
-              textColor={colors.foreground} style={s.input} />
+              textColor={colors.foreground} style={s.input} accessibilityLabel={t('campaigns.targetAudience', { defaultValue: 'Target audience' })} />
           )} />
 
           <Controller control={control} name="location" render={({ field: { onChange, value } }) => (
             <TextInput label={t('campaigns.location', { defaultValue: 'Location (city, country)' })} value={value ?? ''}
               onChangeText={onChange} mode="outlined" outlineColor={colors.border}
-              activeOutlineColor={colors.accent} textColor={colors.foreground} style={s.input} />
+              activeOutlineColor={colors.accent} textColor={colors.foreground} style={s.input} accessibilityLabel={t('campaigns.location', { defaultValue: 'Location (city, country)' })} />
           )} />
 
-          <TouchableOpacity style={s.submitBtn} onPress={() => { void handleSubmit(onSubmit)(); }}>
+          <TouchableOpacity style={s.submitBtn} onPress={() => { void handleSubmit(onSubmit)(); }} accessibilityRole="button" >
             <Text style={s.submitBtnText}>{t('campaigns.createAndSubmit', { defaultValue: 'Create & submit for approval' })}</Text>
           </TouchableOpacity>
 

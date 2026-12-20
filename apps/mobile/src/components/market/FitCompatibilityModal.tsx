@@ -85,7 +85,7 @@ export function FitCompatibilityModal({
       statusBarTranslucent
     >
       <View style={s.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" />
         <View
           style={[
             s.card,
@@ -506,7 +506,7 @@ export function FitCompatibilityModal({
                         onClose();
                         onUpdateProfile();
                       }}
-                    >
+                    accessibilityRole="button" >
                       <Text
                         style={{
                           fontFamily: fonts.bodyBold,
@@ -530,7 +530,7 @@ export function FitCompatibilityModal({
               style={[s.cancelBtn, { borderColor: colors.border }]}
               onPress={onClose}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               <Text style={[s.cancelBtnText, { color: colors.foreground }]}>
                 {isMatch
                   ? t('common.close', { defaultValue: 'Close' })
@@ -544,7 +544,7 @@ export function FitCompatibilityModal({
                 onProceed();
               }}
               activeOpacity={0.85}
-            >
+            accessibilityRole="button" >
               <Sparkles size={15} color="#FFF" />
               <Text style={s.proceedBtnText}>
                 {isMatch

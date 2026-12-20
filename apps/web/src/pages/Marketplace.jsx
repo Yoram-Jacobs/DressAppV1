@@ -670,7 +670,7 @@ export default function Marketplace() {
                                     </span>
                                   ))}
                                   {((Array.isArray(l.tags) ? l.tags.length : 0) + (Array.isArray(l.cultural_tags) ? l.cultural_tags.length : 0) > 5) && (
-                                    <span className="text-[9px] text-stone-400 self-center">
+                                    <span className="text-[9px] text-stone-600 self-center">
                                       +{((Array.isArray(l.tags) ? l.tags.length : 0) + (Array.isArray(l.cultural_tags) ? l.cultural_tags.length : 0)) - 5}
                                     </span>
                                   )}

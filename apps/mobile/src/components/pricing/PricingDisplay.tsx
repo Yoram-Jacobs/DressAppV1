@@ -176,7 +176,7 @@ export function PricingDisplay({
               styles.cycleOption,
               !isAnnual && [styles.cycleOptionActive, { backgroundColor: colors.card }],
             ]}
-          >
+          accessibilityRole="button" >
             <Text
               style={[
                 styles.cycleOptionText,
@@ -195,7 +195,7 @@ export function PricingDisplay({
               styles.cycleOption,
               isAnnual && [styles.cycleOptionActive, { backgroundColor: colors.card }],
             ]}
-          >
+          accessibilityRole="button" >
             <Text
               style={[
                 styles.cycleOptionText,
@@ -285,7 +285,7 @@ export function PricingDisplay({
                 disabled={isCurrent || subBusy}
                 onPress={() => handleUpgrade(tier.name)}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 {subBusy ? (
                   <ActivityIndicator size="small" color="#FFF" />
                 ) : (
@@ -334,7 +334,7 @@ export function PricingDisplay({
               ]}
               onPress={() => handleBuyCredits?.(pack.credits, pack.price_usd)}
               activeOpacity={0.7}
-            >
+            accessibilityRole="button" >
               <Text style={[styles.packCredits, { color: colors.foreground }]}>
                 {pack.credits}
               </Text>

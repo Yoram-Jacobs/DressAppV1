@@ -238,7 +238,7 @@ export function StylistScreen() {
               <TouchableOpacity
                 style={styles.savedOutfitsBtn}
                 onPress={() => navigation.navigate('Outfits')}
-              >
+              accessibilityRole="button" >
                 <Lucide.BookmarkCheck size={14} color="#FFFFFF" />
                 <Text style={styles.savedOutfitsBtnText}>
                   {t('stylist.savedOutfits', { defaultValue: 'Saved Outfits' })}
@@ -279,7 +279,7 @@ export function StylistScreen() {
                   setActiveTab(tab.id);
                 }}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Icon size={14} color={isSelected ? '#FFFFFF' : colors.mutedFg} />
                 <Text
                   style={[

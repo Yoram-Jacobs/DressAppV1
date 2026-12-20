@@ -61,7 +61,7 @@ export function TransactionsScreen() {
       style={[s.row, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
       onPress={() => navigation.navigate('TransactionLanding', { transactionId: item.id })}
       activeOpacity={0.78}
-    >
+    accessibilityRole="button" >
       <View style={s.rowMain}>
         <Text style={s.rowTitle} numberOfLines={1}>{item.listing_title ?? t('market.transaction', { defaultValue: 'Transaction' })}</Text>
         <Text style={s.rowSub}>

@@ -132,7 +132,7 @@ export function AddFromClosetModal({
                     })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -160,7 +160,9 @@ export function AddFromClosetModal({
               placeholderTextColor={colors.mutedFg}
               value={searchQuery}
               onChangeText={setSearchQuery}
-            />
+            accessibilityLabel={t('suitcase.searchClosetPlaceholder', {
+                defaultValue: 'Search by title, color, brand...',
+              })} />
           </View>
 
           {/* Category filter pills */}
@@ -179,7 +181,7 @@ export function AddFromClosetModal({
                   borderColor: filterCategory === 'all' ? colors.primary : colors.border,
                 },
               ]}
-            >
+            accessibilityRole="button" >
               <Text
                 style={[
                   styles.filterPillText,
@@ -202,7 +204,7 @@ export function AddFromClosetModal({
                       borderColor: active ? colors.primary : colors.border,
                     },
                   ]}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       styles.filterPillText,
@@ -251,7 +253,7 @@ export function AddFromClosetModal({
                         flexDirection: isRtl ? 'row-reverse' : 'row',
                       },
                     ]}
-                  >
+                  accessibilityRole="button" >
                     <View
                       style={[
                         styles.closetPickThumb,
@@ -392,14 +394,14 @@ export function FullScreenOutfitModal({
                   paddingVertical: 7,
                   borderRadius: 999,
                 }}
-              >
+              accessibilityRole="button" >
                 <Lucide.Sparkles size={13} color="#38BDF8" />
                 <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>
                   {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
                 </Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -466,7 +468,7 @@ export function FullScreenOutfitModal({
                           flexDirection: isRtl ? 'row-reverse' : 'row',
                         },
                       ]}
-                    >
+                    accessibilityRole="button" >
                       <View
                         style={[
                           styles.pieceThumb,
@@ -537,7 +539,7 @@ export function FullScreenOutfitModal({
                             borderColor: `${colors.primary}40`,
                             backgroundColor: `${colors.primary}10`,
                           }}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.ArrowLeftRight size={12} color={colors.primary} />
                           <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
                             {t('suitcase.swapItem', { defaultValue: 'Swap' })}
@@ -608,7 +610,7 @@ export function SimulateLocationModal({
                 defaultValue: 'Simulate entering danger zone or holy place',
               })}
             </Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
               <Lucide.X size={18} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -634,12 +636,14 @@ export function SimulateLocationModal({
             placeholderTextColor={colors.mutedFg}
             value={simLocation}
             onChangeText={setSimLocation}
-          />
+          accessibilityLabel={t('suitcase.gpsPlaceholder', {
+              defaultValue: "e.g. Islamic Republic of Iran, St. Peter's Basilica",
+            })} />
           <View style={[styles.dialogFooter, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
             <TouchableOpacity
               onPress={onClose}
               style={[styles.dialogGhostBtn, { borderColor: colors.border }]}
-            >
+            accessibilityRole="button" >
               <Text style={[styles.dialogGhostBtnText, { color: colors.foreground }]}>
                 {t('common.cancel', { defaultValue: 'Cancel' })}
               </Text>
@@ -654,7 +658,7 @@ export function SimulateLocationModal({
                   opacity: simulating || !simLocation.trim() ? 0.5 : 1,
                 },
               ]}
-            >
+            accessibilityRole="button" >
               {simulating ? (
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (
@@ -723,7 +727,7 @@ export function ArchiveDetailModal({
                 })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -797,7 +801,7 @@ export function ArchiveDetailModal({
                                   paddingVertical: 4,
                                   borderRadius: 999,
                                 }}
-                              >
+                              accessibilityRole="button" >
                                 <Lucide.Sparkles size={11} color="#38BDF8" />
                                 <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }}>
                                   {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
@@ -924,7 +928,7 @@ export function ArchiveDetailModal({
             <TouchableOpacity
               onPress={onClose}
               style={[styles.dialogPrimaryBtn, { backgroundColor: colors.primary, marginTop: 6 }]}
-            >
+            accessibilityRole="button" >
               <Text style={styles.dialogPrimaryBtnText}>
                 {t('suitcase.close', { defaultValue: 'Close' })}
               </Text>

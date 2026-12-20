@@ -99,7 +99,7 @@ export function SwapPickerModal({
               })}
             </Text>
           </View>
-          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.secondary }]}>
+          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.secondary }]} accessibilityRole="button" >
             <Lucide.X size={18} color={colors.foreground} />
           </TouchableOpacity>
         </View>
@@ -140,7 +140,7 @@ export function SwapPickerModal({
                   ]}
                   onPress={() => setSelectedId(isSelected ? null : it.id)}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   {img ? (
                     <Image source={{ uri: img }} style={[styles.thumb, { backgroundColor: colors.cardOffWhite }]} resizeMode="contain" />
                   ) : (
@@ -175,7 +175,7 @@ export function SwapPickerModal({
             style={[styles.cancelBtn, { borderColor: colors.border }]}
             onPress={onClose}
             disabled={submitting}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.cancelBtnText, { color: colors.foreground }]}>
               {t('common.cancel', { defaultValue: 'Cancel' })}
             </Text>
@@ -188,7 +188,7 @@ export function SwapPickerModal({
             ]}
             onPress={handleSubmit}
             disabled={!selectedId || submitting}
-          >
+          accessibilityRole="button" >
             {submitting ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (

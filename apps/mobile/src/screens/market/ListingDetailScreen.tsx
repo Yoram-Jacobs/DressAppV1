@@ -266,7 +266,7 @@ export function ListingDetailScreen() {
         <TouchableOpacity
           style={[s.backActionBtn, { backgroundColor: colors.primary }]}
           onPress={handleBack}
-        >
+        accessibilityRole="button" >
           <Text style={s.backActionBtnText}>{t('common.back', { defaultValue: 'Go Back' })}</Text>
         </TouchableOpacity>
       </SafeAreaView>
@@ -302,7 +302,7 @@ export function ListingDetailScreen() {
     <SafeAreaView style={[s.root, { backgroundColor: colors.background }]} edges={['top']}>
       {/* Top App Bar */}
       <View style={[s.topBar, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={handleBack} style={s.iconBtn}>
+        <TouchableOpacity onPress={handleBack} style={s.iconBtn} accessibilityRole="button" >
           <Lucide.ArrowLeft size={22} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[s.topTitle, { color: colors.foreground }]} numberOfLines={1}>
@@ -507,7 +507,7 @@ export function ListingDetailScreen() {
               onPress={handleRemove}
               disabled={removing}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               {removing ? (
                 <ActivityIndicator size="small" color="#ef4444" />
               ) : (
@@ -525,7 +525,7 @@ export function ListingDetailScreen() {
               onPress={handleAction}
               disabled={acting}
               activeOpacity={0.85}
-            >
+            accessibilityRole="button" >
               {acting ? (
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (
@@ -608,7 +608,7 @@ export function ListingDetailScreen() {
                         <TouchableOpacity
                           onPress={() => setFitDialogOpen(true)}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        >
+                        accessibilityRole="button" >
                           <Text
                             style={[
                               s.fitBannerLink,
@@ -667,7 +667,7 @@ export function ListingDetailScreen() {
                     <TouchableOpacity
                       onPress={() => setFitDialogOpen(true)}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    >
+                    accessibilityRole="button" >
                       <Text
                         style={[
                           s.fitBannerLink,
@@ -712,7 +712,7 @@ export function ListingDetailScreen() {
                     onPress={() =>
                       (navigation as any).navigate('MeTab', { screen: 'Profile' })
                     }
-                  >
+                  accessibilityRole="button" >
                     <Text
                       style={[
                         s.fitBannerLink,
@@ -729,7 +729,7 @@ export function ListingDetailScreen() {
                 style={[s.sandboxBtn, { backgroundColor: colors.primary }]}
                 onPress={handleOpenSandbox}
                 activeOpacity={0.85}
-              >
+              accessibilityRole="button" >
                 <Lucide.Sparkles size={18} color="#FFF" />
                 <Text style={s.sandboxBtnText}>
                   {t('market.styleSandboxBtn', { defaultValue: 'Style with my Wardrobe' })}
@@ -765,7 +765,7 @@ export function ListingDetailScreen() {
                     style={[s.simCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                     onPress={() => navigation.push('ListingDetail', { listingId: sim.id })}
                     activeOpacity={0.8}
-                  >
+                  accessibilityRole="button" >
                     <View style={[s.simImgWrap, { backgroundColor: colors.cardOffWhite }]}>
                       {simImg ? (
                         <Image source={{ uri: simImg }} style={s.simImg} resizeMode="contain" />

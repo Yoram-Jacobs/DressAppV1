@@ -226,11 +226,11 @@ export function StyleProfileSection({
             placeholder={t('profile.addColorPlaceholder', { defaultValue: 'e.g. Neon Yellow, Orange' })}
             placeholderTextColor={colors.mutedFg}
             onSubmitEditing={handleAddAvoidColor}
-          />
+          accessibilityLabel={t('profile.addColorPlaceholder', { defaultValue: 'e.g. Neon Yellow, Orange' })} />
           <TouchableOpacity
             style={[styles.addAvoidBtn, { backgroundColor: colors.primary }]}
             onPress={handleAddAvoidColor}
-          >
+          accessibilityRole="button" >
             <Lucide.Plus size={16} color="#FFF" />
           </TouchableOpacity>
         </View>
@@ -250,7 +250,7 @@ export function StyleProfileSection({
                 <TouchableOpacity
                   onPress={() => handleRemoveAvoidColor(col)}
                   hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                >
+                accessibilityRole="button" >
                   <Lucide.X size={11} color="#EF4444" />
                 </TouchableOpacity>
               </View>

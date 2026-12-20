@@ -162,7 +162,7 @@ export function CreateListingScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
       {/* ── Top Bar ─────────────────────────────────────────────────── */}
       <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
+        <TouchableOpacity onPress={handleBack} style={styles.backBtn} accessibilityRole="button" >
           <Lucide.ArrowLeft size={20} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
@@ -194,7 +194,7 @@ export function CreateListingScreen() {
                     },
                   ]}
                   onPress={() => handleSelectItem(it)}
-                >
+                accessibilityRole="button" >
                   {img ? (
                     <Image source={{ uri: img }} style={[styles.itemPickThumb, { backgroundColor: colors.cardOffWhite }]} resizeMode="contain" />
                   ) : (
@@ -229,7 +229,7 @@ export function CreateListingScreen() {
                     },
                   ]}
                   onPress={() => setListingType(type)}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       styles.typeBtnText,
@@ -256,7 +256,7 @@ export function CreateListingScreen() {
             style={styles.textInput}
             outlineColor={colors.border}
             activeOutlineColor={colors.accent}
-          />
+          accessibilityLabel={t('market.listingTitle', { defaultValue: 'Listing Title' })} />
 
           {listingType === 'sale' || listingType === 'rent' ? (
             <View>
@@ -270,7 +270,7 @@ export function CreateListingScreen() {
                   style={[styles.textInput, { flex: 2 }]}
                   outlineColor={colors.border}
                   activeOutlineColor={colors.accent}
-                />
+                accessibilityLabel={t('taxonomy.price', { defaultValue: 'Price' })} />
                 <TextInput
                   label={t('taxonomy.currency', { defaultValue: 'Currency' })}
                   value={currency}
@@ -279,7 +279,7 @@ export function CreateListingScreen() {
                   style={[styles.textInput, { flex: 1 }]}
                   outlineColor={colors.border}
                   activeOutlineColor={colors.accent}
-                />
+                accessibilityLabel={t('taxonomy.currency', { defaultValue: 'Currency' })} />
               </View>
 
               {/* 7% Fee Breakdown banner */}
@@ -303,7 +303,7 @@ export function CreateListingScreen() {
             style={styles.textInput}
             outlineColor={colors.border}
             activeOutlineColor={colors.accent}
-          />
+          accessibilityLabel={t('addItem.size', { defaultValue: 'Size (e.g. M, EU 40, US 8)' })} />
 
           <Text style={[styles.sectionHeading, { color: colors.mutedFg }]}>
             {t('createListing.conditionField', { defaultValue: 'CONDITION' })}
@@ -322,7 +322,7 @@ export function CreateListingScreen() {
                     },
                   ]}
                   onPress={() => setCondition(cond)}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       styles.typeBtnText,
@@ -345,7 +345,7 @@ export function CreateListingScreen() {
             style={styles.textInput}
             outlineColor={colors.border}
             activeOutlineColor={colors.accent}
-          />
+          accessibilityLabel={t('market.location', { defaultValue: 'City / Pickup Location' })} />
 
           <TextInput
             label={t('market.description', { defaultValue: 'Description, condition & sizing notes' })}
@@ -357,7 +357,7 @@ export function CreateListingScreen() {
             style={[styles.textInput, { minHeight: 90 }]}
             outlineColor={colors.border}
             activeOutlineColor={colors.accent}
-          />
+          accessibilityLabel={t('market.description', { defaultValue: 'Description, condition & sizing notes' })} />
 
           <View
             style={[
@@ -398,7 +398,7 @@ export function CreateListingScreen() {
             style={[styles.publishBtn, { backgroundColor: colors.accent }]}
             onPress={handleSubmit}
             disabled={submitting}
-          >
+          accessibilityRole="button" >
             {submitting ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (

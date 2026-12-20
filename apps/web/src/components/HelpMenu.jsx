@@ -875,14 +875,14 @@ export default function HelpMenu({ initialTab, onClose }) {
         <div className="w-full md:w-1/3 max-[480px]:hidden">
           <div className={cn("border-border", isRtl ? "md:border-l md:pl-4" : "md:border-r md:pr-4")}>
             <div>
-              <h6 className="text-base font-extrabold text-foreground mb-2.5">
+              <h2 className="text-base font-extrabold text-foreground mb-2.5">
                 {t("help.tableOfContents", {
                   defaultValue: "Table of Contents",
                 })}
-              </h6>
+              </h2>
             </div>
             <ScrollArea dir={isRtl ? "rtl" : "ltr"}>
-              <nav className="flex flex-col">
+              <nav className="flex flex-col" aria-label={t("help.tableOfContents", { defaultValue: "Table of Contents" })}>
                 {HELP_GROUPS.map((group, groupIdx) => {
                   const groupSections = SECTIONS.filter(
                     (sec) => sec.group === group.id,
@@ -948,7 +948,8 @@ export default function HelpMenu({ initialTab, onClose }) {
             <select
               value={activeTab}
               onChange={(e) => setActiveTab(e.target.value)}
-              className="w-full border border-border rounded-[12px] h-11 px-5 py-2 text-[12px] font-semibold focus:outline-none focus:ring-0 focus:ring-offset-0"
+              aria-label={t("help.tableOfContents", { defaultValue: "Table of Contents" })}
+              className="w-full border border-border rounded-[12px] h-11 px-5 py-2 text-[12px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
             >
               {HELP_GROUPS.map((group) => {
                 const groupSections = SECTIONS.filter(
@@ -1227,9 +1228,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                 )}
                 {activeTab === "closet-page" && (
                   <div className="space-y-4">
-                    <h6 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
+                    <h2 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
                       <Grid className="h-5 w-5" /> {t("help.closet_page_title")}
-                    </h6>
+                    </h2>
                     <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
                       {t("help.closet_page_p1")}
                     </p>
@@ -1256,9 +1257,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                           key={idx}
                           className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
                         >
-                          <h4 className="font-bold text-[14px] text-text-brand">
+                          <h3 className="font-bold text-[14px] text-text-brand">
                             {item.title}
-                          </h4>
+                          </h3>
                           <p className="text-[12px] text-text-brand font-semibold leading-relaxed">
                             {item.desc}
                           </p>
@@ -1269,9 +1270,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                 )}
                 {activeTab === "ai-stylist" && (
                   <div className="space-y-4">
-                    <h6 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
+                    <h2 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
                       <Mic className="h-5 w-5" /> {t("help.stylist_title")}
-                    </h6>
+                    </h2>
                     <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
                       {renderFormattedText(t("help.stylist_p1"))}
                     </p>
@@ -1308,10 +1309,10 @@ export default function HelpMenu({ initialTab, onClose }) {
                 )}
                 {activeTab === "scheduler-push" && (
                   <div className="space-y-4">
-                    <h6 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
+                    <h2 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
                       <Bell className="h-5 w-5 text-foreground" />{" "}
                       {t("help.scheduler_push_title")}
-                    </h6>
+                    </h2>
                     <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
                       {renderFormattedText(t("help.scheduler_push_p1"))}
                     </p>
@@ -1346,10 +1347,10 @@ export default function HelpMenu({ initialTab, onClose }) {
                 )}
                 {activeTab === "profile-matters" && (
                   <div className="space-y-4">
-                    <h6 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
+                    <h2 className="text-[16px] font-bold flex items-center gap-2 text-dark-brand">
                       <User className="h-5 w-5 text-foreground" />{" "}
                       {t("help.profile_title")}
-                    </h6>
+                    </h2>
                     <p className="text-[14px] leading-relaxed text-text-brand font-semibold">
                       {renderFormattedText(t("help.profile_p1"))}
                     </p>
@@ -1375,9 +1376,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                             key={idx}
                             className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
                           >
-                            <h4 className="font-bold text-[14px] text-text-brand">
+                            <h3 className="font-bold text-[14px] text-text-brand">
                               {item.title}
-                            </h4>
+                            </h3>
                             <p
                               className={cn(
                                 "text-[12px] text-text-brand font-semibold leading-relaxed",
@@ -1674,9 +1675,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                           key={idx}
                           className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
                         >
-                          <h4 className="font-bold text-[14px] text-text-brand">
+                          <h3 className="font-bold text-[14px] text-text-brand">
                             {item.title}
-                          </h4>
+                          </h3>
                           <p className="text-[12px] text-text-brand font-semibold leading-relaxed">
                             {item.desc}
                           </p>
@@ -1713,9 +1714,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                           key={idx}
                           className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
                         >
-                          <h4 className="font-bold text-[14px] text-text-brand">
+                          <h3 className="font-bold text-[14px] text-text-brand">
                             {item.title}
-                          </h4>
+                          </h3>
                           <p className="text-[12px] text-text-brand font-semibold leading-relaxed">
                             {item.desc}
                           </p>
@@ -1752,9 +1753,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                           key={idx}
                           className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
                         >
-                          <h4 className="font-bold text-[14px] text-text-brand">
+                          <h3 className="font-bold text-[14px] text-text-brand">
                             {item.title}
-                          </h4>
+                          </h3>
                           <p className="text-[12px] text-text-brand font-semibold leading-relaxed">
                             {item.desc}
                           </p>
@@ -1795,9 +1796,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                           key={idx}
                           className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
                         >
-                          <h4 className="font-bold text-[14px] text-text-brand">
+                          <h3 className="font-bold text-[14px] text-text-brand">
                             {item.title}
-                          </h4>
+                          </h3>
                           <p className="text-[12px] text-text-brand font-semibold leading-relaxed">
                             {item.desc}
                           </p>
@@ -1838,9 +1839,9 @@ export default function HelpMenu({ initialTab, onClose }) {
                           key={idx}
                           className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1"
                         >
-                          <h4 className="font-bold text-[14px] text-text-brand">
+                          <h3 className="font-bold text-[14px] text-text-brand">
                             {item.title}
-                          </h4>
+                          </h3>
                           <p className="text-[12px] text-text-brand font-semibold leading-relaxed">
                             {item.desc}
                           </p>
@@ -1857,10 +1858,10 @@ export default function HelpMenu({ initialTab, onClose }) {
                     </h2>
                     <div className="space-y-4">
                       <div className="p-4 rounded-[12px] border border-yellow-border bg-yellow-shadow space-y-2">
-                        <h4 className="font-bold text-[14px] flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                        <h3 className="font-bold text-[14px] flex items-center gap-2 text-amber-600 dark:text-amber-400">
                           <ShieldAlert className="h-4 w-4 shrink-0" />
                           {renderFormattedText(t("help.trouble_full_q"))}
-                        </h4>
+                        </h3>
                         <p className="text-[12px] text-text-brand font-semibold">
                           {renderFormattedText(t("help.trouble_full_why"))}
                         </p>
@@ -1869,10 +1870,10 @@ export default function HelpMenu({ initialTab, onClose }) {
                         </p>
                       </div>
                       <div className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1">
-                        <h4 className="font-bold text-[14px] text-text-brand flex items-center gap-2">
+                        <h3 className="font-bold text-[14px] text-text-brand flex items-center gap-2">
                           <HelpCircle className="h-4 w-4 text-primary shrink-0" />
                           {renderFormattedText(t("help.trouble_cam_q"))}
-                        </h4>
+                        </h3>
                         <p className="text-[12px] text-text-brand font-semibold">
                           {renderFormattedText(t("help.trouble_cam_why"))}
                         </p>
@@ -1881,10 +1882,10 @@ export default function HelpMenu({ initialTab, onClose }) {
                         </p>
                       </div>
                       <div className="p-3 rounded-[12px] border border-border bg-primary-shadow space-y-1">
-                        <h4 className="font-bold text-[14px] text-text-brand flex items-center gap-2">
+                        <h3 className="font-bold text-[14px] text-text-brand flex items-center gap-2">
                           <HelpCircle className="h-4 w-4 text-primary shrink-0" />
                           {renderFormattedText(t("help.trouble_slow_q"))}
-                        </h4>
+                        </h3>
                         <p className="text-[12px] text-text-brand font-semibold">
                           {renderFormattedText(t("help.trouble_slow_why"))}
                         </p>

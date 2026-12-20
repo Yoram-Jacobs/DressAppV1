@@ -161,7 +161,7 @@ export function DuplicatePreflightDialog({
                             : { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
                         ]}
                         onPress={() => handleRow(m.matchKey, 'skip')}
-                      >
+                      accessibilityRole="button" >
                         <Text
                           style={[
                             styles.choiceBtnText,
@@ -180,7 +180,7 @@ export function DuplicatePreflightDialog({
                             : { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
                         ]}
                         onPress={() => handleRow(m.matchKey, 'add')}
-                      >
+                      accessibilityRole="button" >
                         <Text
                           style={[
                             styles.choiceBtnText,
@@ -203,7 +203,7 @@ export function DuplicatePreflightDialog({
               <TouchableOpacity
                 onPress={skipAll}
                 style={[styles.bulkBtn, { backgroundColor: colors.secondary }]}
-              >
+              accessibilityRole="button" >
                 <Text style={[styles.bulkBtnText, { color: colors.foreground }]}>
                   {t('addItem.preflight.skipAll', { defaultValue: 'Skip all' })}
                 </Text>
@@ -212,7 +212,7 @@ export function DuplicatePreflightDialog({
               <TouchableOpacity
                 onPress={addAll}
                 style={[styles.bulkBtn, { backgroundColor: colors.secondary }]}
-              >
+              accessibilityRole="button" >
                 <Text style={[styles.bulkBtnText, { color: '#ef4444' }]}>
                   {t('addItem.preflight.addAll', { defaultValue: 'Add all anyway' })}
                 </Text>
@@ -222,7 +222,7 @@ export function DuplicatePreflightDialog({
             <TouchableOpacity
               onPress={() => onResolve(decisions)}
               style={[styles.confirmBtn, { backgroundColor: colors.accent }]}
-            >
+            accessibilityRole="button" >
               <Text style={styles.confirmBtnText}>
                 {t('addItem.preflight.confirm', { defaultValue: 'Continue' })}
               </Text>

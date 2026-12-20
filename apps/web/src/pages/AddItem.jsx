@@ -3618,12 +3618,9 @@ export default function AddItem() {
                                 bg-white
                                 text-sm text-gray-900
                                 shadow-none outline-none
-                                placeholder:text-gray-400
+                                placeholder:text-gray-500
                                 focus:border-primary-brand
-                                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
-                                focus:ring-0
-                                focus-visible:outline-none
-                                focus-visible:ring-0"
+                                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
                   />
                 </div>
               </div>
@@ -3891,11 +3888,11 @@ export default function AddItem() {
                   <div className="h-14 w-14 rounded-full bg-accent-beige flex items-center justify-center mb-3">
                     <Eye className="h-6 w-6 text-primary-brand" />
                   </div>
-                  <h6 className="text-[20px] text-dark-brand font-bold max-[480px]:text-[16px]">
+                  <h2 className="text-[20px] text-dark-brand font-bold max-[480px]:text-[16px]">
                     {t("addItem.dropzoneTitle", {
                       defaultValue: "Add photos of your clothes",
                     })}
-                  </h6>
+                  </h2>
                   <p className="text-[14px] text-text-brand font-bold mt-1 max-w-md">
                     {t("addItem.dropzoneBody", {
                       defaultValue:
@@ -4110,12 +4107,9 @@ export default function AddItem() {
                             bg-white
                             text-sm text-gray-900
                             shadow-none outline-none
-                            placeholder:text-gray-400
+                            placeholder:text-gray-500
                             focus:border-primary-brand
                             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
-                            focus:ring-0
-                            focus-visible:outline-none
-                            focus-visible:ring-0
                             min-h-[160px] transition-all duration-300 resize-y p-4"
                             disabled={isExtracting}
                           />
@@ -4198,12 +4192,9 @@ export default function AddItem() {
                                         bg-white
                                         text-sm text-gray-900
                                         shadow-none outline-none
-                                        placeholder:text-gray-400
+                                        placeholder:text-gray-500
                                         focus:border-primary-brand
-                                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
-                                        focus:ring-0
-                                        focus-visible:outline-none
-                                        focus-visible:ring-0"
+                                        focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1"
                             disabled={isExtracting}
                           />
                         )}
@@ -4361,6 +4352,7 @@ export default function AddItem() {
                               <input
                                 type="checkbox"
                                 checked={item.selected}
+                                aria-label={item.name || t("common.select", { defaultValue: "Select item" })}
                                 onChange={() => handleToggleItemSelect(item.id)}
                                 className="h-4 w-4 rounded border-border text-[hsl(var(--accent))] focus:ring-[hsl(var(--accent))]"
                               />
@@ -6178,7 +6170,7 @@ function TagsEditor({ idPrefix, items, onChange, disabled }) {
                   )
                 }
                 disabled={disabled}
-                className="h-4 w-4 rounded-full hover:bg-secondary flex items-center justify-center"
+                className="min-w-[24px] min-h-[24px] rounded-full hover:bg-secondary flex items-center justify-center"
                 aria-label={t("addItem.removeTagAria", { label })}
               >
                 <X className="h-3 w-3" />

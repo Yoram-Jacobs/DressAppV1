@@ -235,7 +235,7 @@ function ActionBtn({ label, onPress, loading, colors, variant = 'primary' }: {
   const bg = variant === 'danger' ? colors.destructive : variant === 'secondary' ? colors.muted : colors.foreground;
   const fg = variant === 'secondary' ? colors.foreground : '#fff';
   return (
-    <TouchableOpacity style={[{ backgroundColor: bg, borderRadius: radii.md, paddingVertical: spacing[3], paddingHorizontal: spacing[4], flex: 1, alignItems: 'center' }, loading ? { opacity: 0.6 } : {}]} onPress={onPress} disabled={loading}>
+    <TouchableOpacity style={[{ backgroundColor: bg, borderRadius: radii.md, paddingVertical: spacing[3], paddingHorizontal: spacing[4], flex: 1, alignItems: 'center' }, loading ? { opacity: 0.6 } : {}]} onPress={onPress} disabled={loading} accessibilityRole="button" >
       {loading ? <ActivityIndicator color={fg} size="small" /> : <Text style={{ fontFamily: 'Manrope_500Medium', fontSize: 14, color: fg }}>{label}</Text>}
     </TouchableOpacity>
   );

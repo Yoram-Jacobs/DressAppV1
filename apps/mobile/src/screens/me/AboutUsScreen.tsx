@@ -575,7 +575,7 @@ export function AboutUsScreen() {
             style={[styles.contactButton, { backgroundColor: colors.primary }]}
             onPress={handleContactFounder}
             activeOpacity={0.85}
-          >
+          accessibilityRole="button" >
             <Lucide.Mail size={18} color="#FFFFFF" style={{ marginEnd: 8 }} />
             <Text style={styles.contactButtonText}>dev@dressapp.co</Text>
           </TouchableOpacity>

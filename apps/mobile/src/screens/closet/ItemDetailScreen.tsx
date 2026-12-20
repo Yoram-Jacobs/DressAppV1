@@ -1168,7 +1168,7 @@ export function ItemDetailScreen() {
       >
         <View style={styles.bannerHeader}>
           <View style={styles.bannerTopRow}>
-            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn} activeOpacity={0.7}>
+            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn} activeOpacity={0.7} accessibilityRole="button" >
               <Lucide.ArrowLeft size={18} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
@@ -1181,7 +1181,7 @@ export function ItemDetailScreen() {
               disabled={saving}
               style={styles.bannerSaveBtn}
               activeOpacity={0.85}
-            >
+            accessibilityRole="button" >
               {saving ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
@@ -1248,14 +1248,14 @@ export function ItemDetailScreen() {
 
           {/* Photo Actions Pill (Take Photo / Replace Photo / Repair Photo) */}
           <View style={styles.heroActionOverlay}>
-            <TouchableOpacity style={[styles.heroActionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={handleTakePhoto}>
+            <TouchableOpacity style={[styles.heroActionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={handleTakePhoto} accessibilityRole="button" >
               <Lucide.Camera size={13} color={colors.foreground} />
               <Text style={[styles.heroActionText, { color: colors.foreground }]}>
                 {t('itemDetail.takePhoto', { defaultValue: t('itemDetail.photo.takeLabel', { defaultValue: 'Take photo' }) })}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.heroActionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={handleReplacePhoto}>
+            <TouchableOpacity style={[styles.heroActionBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={handleReplacePhoto} accessibilityRole="button" >
               <Lucide.Image size={13} color={colors.foreground} />
               <Text style={[styles.heroActionText, { color: colors.foreground }]}>
                 {t('itemDetail.replacePhoto', { defaultValue: t('itemDetail.photo.replaceLabel', { defaultValue: 'Replace photo' }) })}
@@ -1266,7 +1266,7 @@ export function ItemDetailScreen() {
               <TouchableOpacity
                 style={[styles.heroActionBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => setActiveTab('ai')}
-              >
+              accessibilityRole="button" >
                 <Lucide.Wand2 size={13} color={colors.foreground} />
                 <Text style={[styles.heroActionText, { color: colors.foreground }]}>{t('itemDetail.cleanBackground.cta', { defaultValue: 'Repair' })}</Text>
               </TouchableOpacity>
@@ -1277,7 +1277,7 @@ export function ItemDetailScreen() {
                 style={[styles.heroActionBtn, styles.heroActionBtn3D]}
                 onPress={() => setShow3DModal(true)}
                 testID="item-detail-3d-tryon-btn"
-              >
+              accessibilityRole="button" >
                 <Lucide.Box size={13} color="#38BDF8" />
                 <Text style={styles.heroActionText3D}>
                   {t('dressingRoom.view3D', { defaultValue: '3D View' })}
@@ -1292,7 +1292,7 @@ export function ItemDetailScreen() {
               <TouchableOpacity
                 style={[styles.cutoutToggleBtn, viewingCutout && { backgroundColor: colors.accent }]}
                 onPress={() => handleToggleView(true)}
-              >
+              accessibilityRole="button" >
                 {hasReconstruction ? (
                   <Lucide.Wand2 size={11} color={viewingCutout ? '#fff' : colors.mutedFg} />
                 ) : (
@@ -1307,7 +1307,7 @@ export function ItemDetailScreen() {
               <TouchableOpacity
                 style={[styles.cutoutToggleBtn, !viewingCutout && { backgroundColor: colors.accent }]}
                 onPress={() => handleToggleView(false)}
-              >
+              accessibilityRole="button" >
                 <Lucide.Crop size={11} color={!viewingCutout ? '#fff' : colors.mutedFg} />
                 <Text style={[styles.cutoutToggleText, { color: !viewingCutout ? '#fff' : colors.mutedFg }]}>
                   {t('itemDetail.originalCrop', { defaultValue: 'Original crop' })}
@@ -1367,7 +1367,7 @@ export function ItemDetailScreen() {
                     ]}
                     onPress={() => handleSelectViewPiece(piece)}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     {thumb ? (
                       <Image
                         source={{ uri: thumb }}
@@ -1405,7 +1405,7 @@ export function ItemDetailScreen() {
                           handleUngroupMember(piece);
                         }}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
+                      accessibilityRole="button" >
                         <Lucide.X size={10} color={colors.mutedFg} />
                       </TouchableOpacity>
                     )}
@@ -1481,7 +1481,7 @@ export function ItemDetailScreen() {
               style={[styles.galleryAddCard, { borderColor: colors.border, backgroundColor: colors.secondary }]}
               onPress={handleReplacePhoto}
               activeOpacity={0.7}
-            >
+            accessibilityRole="button" >
               <Lucide.Plus size={20} color={colors.mutedFg} />
               <Text style={[styles.galleryAddLabel, { color: colors.mutedFg }]}>
                 {t('addItem.addPhotos', { defaultValue: 'Add photos' })}
@@ -1495,7 +1495,7 @@ export function ItemDetailScreen() {
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'details' && [styles.tabBtnActive, { backgroundColor: colors.card }]]}
             onPress={() => setActiveTab('details')}
-          >
+          accessibilityRole="button" >
             <Lucide.Sliders size={13} color={activeTab === 'details' ? colors.accent : colors.mutedFg} />
             <Text style={[styles.tabText, { color: activeTab === 'details' ? colors.foreground : colors.mutedFg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {t('itemDetail.tabs.details', { defaultValue: 'Details' })}
@@ -1505,7 +1505,7 @@ export function ItemDetailScreen() {
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'ai' && [styles.tabBtnActive, { backgroundColor: colors.card }]]}
             onPress={() => setActiveTab('ai')}
-          >
+          accessibilityRole="button" >
             <Lucide.Sparkles size={13} color={activeTab === 'ai' ? colors.accent : colors.mutedFg} />
             <Text style={[styles.tabText, { color: activeTab === 'ai' ? colors.foreground : colors.mutedFg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {t('itemDetail.tabs.aiAnalysis', { defaultValue: 'Repair' })}
@@ -1515,7 +1515,7 @@ export function ItemDetailScreen() {
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'pairings' && [styles.tabBtnActive, { backgroundColor: colors.card }]]}
             onPress={() => setActiveTab('pairings')}
-          >
+          accessibilityRole="button" >
             <Lucide.Layers size={13} color={activeTab === 'pairings' ? colors.accent : colors.mutedFg} />
             <Text style={[styles.tabText, { color: activeTab === 'pairings' ? colors.foreground : colors.mutedFg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {t('itemDetail.tabs.pairings', { defaultValue: 'Pairings' })}
@@ -1588,7 +1588,7 @@ export function ItemDetailScreen() {
                   onChangeText={(v) => setField('title', v)}
                   placeholder={t('itemDetail.edit.title', { defaultValue: 'Garment title' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.title', { defaultValue: 'Garment title' })} />
               </View>
 
               {/* Brand */}
@@ -1602,7 +1602,7 @@ export function ItemDetailScreen() {
                   onChangeText={(v) => setField('brand', v)}
                   placeholder={t('itemDetail.edit.brand', { defaultValue: 'e.g. Zara, Nike, Uniqlo' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.brand', { defaultValue: 'e.g. Zara, Nike, Uniqlo' })} />
               </View>
 
               {/* Caption */}
@@ -1618,7 +1618,7 @@ export function ItemDetailScreen() {
                   numberOfLines={3}
                   placeholder={t('itemDetail.edit.caption', { defaultValue: 'Describe this garment...' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.caption', { defaultValue: 'Describe this garment...' })} />
               </View>
             </View>
 
@@ -1647,7 +1647,7 @@ export function ItemDetailScreen() {
                   style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                   onPress={() => setActiveModal('category')}
                   activeOpacity={0.7}
-                >
+                accessibilityRole="button" >
                   <Text style={[styles.selectBtnText, { color: colors.foreground }]}>
                     {labelForCategory(form.category, t)}
                   </Text>
@@ -1666,7 +1666,7 @@ export function ItemDetailScreen() {
                   onChangeText={(v) => setField('sub_category', v)}
                   placeholder={t('itemDetail.edit.subCategory', { defaultValue: 'e.g. Shirt, Cargo Shorts, Sneakers' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.subCategory', { defaultValue: 'e.g. Shirt, Cargo Shorts, Sneakers' })} />
                 {Boolean(form.sub_category) && labelForSubCategory(form.sub_category, t) !== form.sub_category && (
                   <Text style={[styles.localizedHint, { color: colors.mutedFg }]}>
                     · {labelForSubCategory(form.sub_category, t)}
@@ -1685,7 +1685,7 @@ export function ItemDetailScreen() {
                   onChangeText={(v) => setField('item_type', v)}
                   placeholder={t('itemDetail.edit.itemType', { defaultValue: 'e.g. Crew-neck t-shirt' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.itemType', { defaultValue: 'e.g. Crew-neck t-shirt' })} />
                 {Boolean(form.item_type) && labelForItemType(form.item_type, t) !== form.item_type && (
                   <Text style={[styles.localizedHint, { color: colors.mutedFg }]}>
                     · {labelForItemType(form.item_type, t)}
@@ -1703,7 +1703,7 @@ export function ItemDetailScreen() {
                     style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                     onPress={() => setActiveModal('gender')}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.selectBtnText, { color: colors.foreground }]}>
                       {labelForGender(form.gender, t)}
                     </Text>
@@ -1719,7 +1719,7 @@ export function ItemDetailScreen() {
                     style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                     onPress={() => setActiveModal('dress_code')}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.selectBtnText, { color: colors.foreground }]}>
                       {labelForDressCode(form.dress_code, t)}
                     </Text>
@@ -1748,7 +1748,7 @@ export function ItemDetailScreen() {
                         ]}
                         onPress={() => toggleSeason(opt)}
                         activeOpacity={0.8}
-                      >
+                      accessibilityRole="button" >
                         <Text style={[styles.pillOptionText, { color: isSelected ? '#FFF' : colors.foreground }]}>
                           {labelForSeason(opt, t)}
                         </Text>
@@ -1769,7 +1769,7 @@ export function ItemDetailScreen() {
                   onChangeText={(v) => setField('tradition', v)}
                   placeholder={t('itemDetail.edit.traditionPlaceholder', { defaultValue: 'arabic, jewish, ...' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.traditionPlaceholder', { defaultValue: 'arabic, jewish, ...' })} />
               </View>
             </View>
 
@@ -1801,13 +1801,13 @@ export function ItemDetailScreen() {
                     onChangeText={(v) => setField('size', v)}
                     placeholder={t('addItem.sizePlaceholder', { defaultValue: 'e.g. L' })}
                     placeholderTextColor={colors.mutedFg}
-                  />
+                  accessibilityLabel={t('addItem.sizePlaceholder', { defaultValue: 'e.g. L' })} />
                   {Boolean(userShoeSize && isFootwear && form.size !== userShoeSize) && (
                     <TouchableOpacity
                       onPress={() => setField('size', userShoeSize)}
                       style={[styles.suggestedSizeBadge, { backgroundColor: isDark ? 'rgba(99,102,241,0.15)' : '#eef2ff' }]}
                       activeOpacity={0.7}
-                    >
+                    accessibilityRole="button" >
                       <Lucide.Sparkles size={10} color={colors.accent} />
                       <Text style={[styles.suggestedSizeText, { color: colors.accent }]}>
                         {t('itemDetail.useProfileShoeSize', { defaultValue: 'From profile: {{size}}', size: userShoeSize })}
@@ -1826,7 +1826,7 @@ export function ItemDetailScreen() {
                     onChangeText={(v) => setField('color', v)}
                     placeholder={t('addItem.colorPlaceholder', { defaultValue: 'e.g. charcoal grey' })}
                     placeholderTextColor={colors.mutedFg}
-                  />
+                  accessibilityLabel={t('addItem.colorPlaceholder', { defaultValue: 'e.g. charcoal grey' })} />
                   {Boolean(form.color) && labelForColor(form.color, t) !== form.color && (
                     <Text style={[styles.localizedHint, { color: colors.mutedFg }]}>
                       · {labelForColor(form.color, t)}
@@ -1844,7 +1844,7 @@ export function ItemDetailScreen() {
                   style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                   onPress={() => setActiveModal('pattern')}
                   activeOpacity={0.7}
-                >
+                accessibilityRole="button" >
                   <Text style={[styles.selectBtnText, { color: colors.foreground }]}>
                     {labelForPattern(form.pattern, t)}
                   </Text>
@@ -1895,7 +1895,7 @@ export function ItemDetailScreen() {
                     style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                     onPress={() => setActiveModal('state')}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.selectBtnText, { color: colors.foreground }]} numberOfLines={1}>
                       {labelForState(form.state, t)}
                     </Text>
@@ -1911,7 +1911,7 @@ export function ItemDetailScreen() {
                     style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                     onPress={() => setActiveModal('condition')}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.selectBtnText, { color: colors.foreground }]} numberOfLines={1}>
                       {labelForCondition(form.condition, t)}
                     </Text>
@@ -1927,7 +1927,7 @@ export function ItemDetailScreen() {
                     style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                     onPress={() => setActiveModal('quality')}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.selectBtnText, { color: colors.foreground }]} numberOfLines={1}>
                       {labelForQuality(form.quality, t)}
                     </Text>
@@ -1949,7 +1949,7 @@ export function ItemDetailScreen() {
                   numberOfLines={2}
                   placeholder={t('itemDetail.edit.repairAdvice', { defaultValue: 'Repair or tailoring notes' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.repairAdvice', { defaultValue: 'Repair or tailoring notes' })} />
               </View>
             </View>
 
@@ -1982,7 +1982,7 @@ export function ItemDetailScreen() {
                     keyboardType="numeric"
                     placeholder="0"
                     placeholderTextColor={colors.mutedFg}
-                  />
+                  accessibilityLabel="0" />
                 </View>
 
                 <View style={styles.flex1}>
@@ -1993,7 +1993,7 @@ export function ItemDetailScreen() {
                     style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                     onPress={() => setActiveModal('currency')}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.selectBtnText, { color: colors.foreground }]}>
                       {form.currency}
                     </Text>
@@ -2009,7 +2009,7 @@ export function ItemDetailScreen() {
                     style={[styles.selectBtn, { backgroundColor: colors.background, borderColor: colors.border }]}
                     onPress={() => setActiveModal('intent')}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.selectBtnText, { color: colors.foreground }]} numberOfLines={1}>
                       {labelForIntent(form.marketplace_intent, t)}
                     </Text>
@@ -2046,7 +2046,7 @@ export function ItemDetailScreen() {
                       onPress={handleAddAllSuggestedTags}
                       style={styles.addSuggestedActionBtn}
                       activeOpacity={0.7}
-                    >
+                    accessibilityRole="button" >
                       <Lucide.Sparkles size={11} color={colors.accent} />
                       <Text style={[styles.addSuggestedActionText, { color: colors.accent }]}>
                         {t('itemDetail.addAllSuggested', { defaultValue: 'Add suggested (+{{count}})', count: suggestedTags.length })}
@@ -2069,7 +2069,7 @@ export function ItemDetailScreen() {
                         style={[styles.suggestedTagChip, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                         onPress={() => handleAddSpecificTag(st)}
                         activeOpacity={0.7}
-                      >
+                      accessibilityRole="button" >
                         <Lucide.Plus size={10} color={colors.accent} />
                         <Text style={[styles.suggestedTagText, { color: colors.foreground }]}>{st}</Text>
                       </TouchableOpacity>
@@ -2082,7 +2082,7 @@ export function ItemDetailScreen() {
                     {form.tags.map((tg) => (
                       <View key={tg} style={[styles.chipPill, { backgroundColor: colors.secondary }]}>
                         <Text style={[styles.chipText, { color: colors.foreground }]}>{tg}</Text>
-                        <TouchableOpacity onPress={() => handleRemoveTag(tg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                        <TouchableOpacity onPress={() => handleRemoveTag(tg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" >
                           <Lucide.X size={12} color={colors.mutedFg} />
                         </TouchableOpacity>
                       </View>
@@ -2097,9 +2097,9 @@ export function ItemDetailScreen() {
                       placeholder={t('itemDetail.edit.tagPlaceholder', { defaultValue: 'add tag' })}
                       placeholderTextColor={colors.mutedFg}
                       returnKeyType="done"
-                    />
+                    accessibilityLabel={t('itemDetail.edit.tagPlaceholder', { defaultValue: 'add tag' })} />
                     {Boolean(tagDraft.trim()) && (
-                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddTag}>
+                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddTag} accessibilityRole="button" >
                         <Lucide.Plus size={14} color="#FFF" />
                       </TouchableOpacity>
                     )}
@@ -2117,7 +2117,7 @@ export function ItemDetailScreen() {
                     {form.cultural_tags.map((ctg) => (
                       <View key={ctg} style={[styles.chipPill, { backgroundColor: colors.secondary }]}>
                         <Text style={[styles.chipText, { color: colors.foreground }]}>{ctg}</Text>
-                        <TouchableOpacity onPress={() => handleRemoveCulturalTag(ctg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                        <TouchableOpacity onPress={() => handleRemoveCulturalTag(ctg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" >
                           <Lucide.X size={12} color={colors.mutedFg} />
                         </TouchableOpacity>
                       </View>
@@ -2132,9 +2132,9 @@ export function ItemDetailScreen() {
                       placeholder={t('itemDetail.edit.culturalTagPlaceholder', { defaultValue: 'add cultural tag' })}
                       placeholderTextColor={colors.mutedFg}
                       returnKeyType="done"
-                    />
+                    accessibilityLabel={t('itemDetail.edit.culturalTagPlaceholder', { defaultValue: 'add cultural tag' })} />
                     {Boolean(culturalTagDraft.trim()) && (
-                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddCulturalTag}>
+                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddCulturalTag} accessibilityRole="button" >
                         <Lucide.Plus size={14} color="#FFF" />
                       </TouchableOpacity>
                     )}
@@ -2155,7 +2155,7 @@ export function ItemDetailScreen() {
                   numberOfLines={3}
                   placeholder={t('itemDetail.edit.notes', { defaultValue: 'Care instructions, personal notes...' })}
                   placeholderTextColor={colors.mutedFg}
-                />
+                accessibilityLabel={t('itemDetail.edit.notes', { defaultValue: 'Care instructions, personal notes...' })} />
               </View>
             </View>
 
@@ -2170,7 +2170,7 @@ export function ItemDetailScreen() {
                   });
                 }}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Lucide.Store size={16} color={colors.foreground} />
                 <Text style={[styles.listForSaleText, { color: colors.foreground }]}>
                   {t('itemDetail.listForSale', { defaultValue: 'List for sale' })}
@@ -2181,7 +2181,7 @@ export function ItemDetailScreen() {
                 style={[styles.deleteCardBtn, { backgroundColor: '#ef4444' }]}
                 onPress={handleDelete}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Lucide.Trash2 size={16} color="#FFF" />
                 <Text style={styles.deleteCardText}>
                   {t('common.delete', { defaultValue: 'Delete' })}
@@ -2198,11 +2198,11 @@ export function ItemDetailScreen() {
       {!keyboardVisible && (
         <View style={styles.floatingToolbarWrap} pointerEvents="box-none">
           <View style={[styles.floatingPill, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <TouchableOpacity onPress={handleBack} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={handleBack} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
               <Lucide.ArrowLeft size={16} color={colors.foreground} />
             </TouchableOpacity>
             <View style={[styles.floatingDivider, { backgroundColor: colors.border }]} />
-            <TouchableOpacity onPress={handleUndo} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity onPress={handleUndo} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
               <Lucide.Undo2 size={16} color={colors.mutedFg} />
             </TouchableOpacity>
             <View style={[styles.floatingDivider, { backgroundColor: colors.border }]} />
@@ -2211,7 +2211,7 @@ export function ItemDetailScreen() {
               disabled={saving}
               style={[styles.floatingSaveBtn, { backgroundColor: colors.accent }]}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
+            accessibilityRole="button" >
               {saving ? (
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (
@@ -2225,7 +2225,7 @@ export function ItemDetailScreen() {
             style={[styles.floatingScrollTopBtn, { backgroundColor: colors.brand || '#9333ea' }]}
             onPress={() => scrollViewRef.current?.scrollTo({ y: 0, animated: true })}
             activeOpacity={0.8}
-          >
+          accessibilityRole="button" >
             <Lucide.ArrowUp size={20} color="#FFF" strokeWidth={2.5} />
           </TouchableOpacity>
         </View>

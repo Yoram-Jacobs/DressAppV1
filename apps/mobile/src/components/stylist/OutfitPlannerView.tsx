@@ -1038,7 +1038,7 @@ export function OutfitPlannerView({
             <TouchableOpacity
               onPress={() => onClearEditingProposal?.()}
               style={[styles.editingCancelBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
-            >
+            accessibilityRole="button" >
               <Text style={[styles.editingCancelText, { color: colors.foreground }]}>
                 {t('common.cancel', { defaultValue: 'Cancel' })}
               </Text>
@@ -1049,7 +1049,7 @@ export function OutfitPlannerView({
             <TouchableOpacity
               onPress={() => setShowAllSwapLayers((prev) => !prev)}
               style={[styles.showAllSlotsBtn, { borderColor: colors.primary }]}
-            >
+            accessibilityRole="button" >
               <Text style={[styles.showAllSlotsText, { color: colors.primary }]}>
                 {showAllSwapLayers
                   ? t('stylist.focusSelectedLayers', { defaultValue: 'Focus selected' })
@@ -1075,7 +1075,7 @@ export function OutfitPlannerView({
           style={[styles.shuffleAllBtn, { backgroundColor: colors.primary }]}
           onPress={handleShuffle}
           disabled={shuffling}
-        >
+        accessibilityRole="button" >
           {shuffling ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -1113,7 +1113,7 @@ export function OutfitPlannerView({
                 style={[styles.slotMainTouch, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
                 onPress={() => setPickerSlotKey(slot.key)}
                 activeOpacity={0.75}
-              >
+              accessibilityRole="button" >
                 <View
                   style={[
                     styles.slotImageWrap,
@@ -1165,7 +1165,7 @@ export function OutfitPlannerView({
                     { borderColor: colors.border },
                   ]}
                   onPress={() => toggleLock(slot.key)}
-                >
+                accessibilityRole="button" >
                   {slot.locked ? (
                     <Lucide.Lock size={15} color={colors.accent} />
                   ) : (
@@ -1176,7 +1176,7 @@ export function OutfitPlannerView({
                 <TouchableOpacity
                   style={[styles.swapBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                   onPress={() => setPickerSlotKey(slot.key)}
-                >
+                accessibilityRole="button" >
                   <Lucide.ArrowRightLeft size={13} color={colors.foreground} />
                 </TouchableOpacity>
               </View>
@@ -1295,7 +1295,7 @@ export function OutfitPlannerView({
               setShow3DModal(true);
             }}
             activeOpacity={0.85}
-          >
+          accessibilityRole="button" >
             <Lucide.Box size={14} color="#38BDF8" />
             <Text style={styles.pane3DPillText}>
               {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
@@ -1316,7 +1316,7 @@ export function OutfitPlannerView({
                 ]}
                 onPress={() => setAvatarMode('photo')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Lucide.Camera size={12} color={avatarMode === 'photo' ? '#fff' : colors.mutedFg} />
                 <Text style={[styles.avatarModeBtnText, { color: avatarMode === 'photo' ? '#fff' : colors.mutedFg }]}>
                   {t('pages.avatarPage.real_photo', { defaultValue: 'Real Photo' })}
@@ -1332,7 +1332,7 @@ export function OutfitPlannerView({
                 ]}
                 onPress={() => setAvatarMode('mannequin')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Lucide.User size={12} color={avatarMode === 'mannequin' ? '#fff' : colors.mutedFg} />
                 <Text style={[styles.avatarModeBtnText, { color: avatarMode === 'mannequin' ? '#fff' : colors.mutedFg }]}>
                   {t('pages.avatarPage.vector_mannequin', { defaultValue: 'Mannequin' })}
@@ -1375,7 +1375,7 @@ export function OutfitPlannerView({
             style={[styles.segmentBtn, paneSubTab === 'pieces' && [styles.segmentBtnActive, { backgroundColor: colors.card }]]}
             onPress={() => setPaneSubTab('pieces')}
             activeOpacity={0.8}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.segmentText, { color: paneSubTab === 'pieces' ? colors.foreground : colors.mutedFg }]}>
               {t('outfits.piecesTab', { defaultValue: 'Pieces' })}
             </Text>
@@ -1385,7 +1385,7 @@ export function OutfitPlannerView({
             style={[styles.segmentBtn, paneSubTab === 'metrics' && [styles.segmentBtnActive, { backgroundColor: colors.card }]]}
             onPress={() => setPaneSubTab('metrics')}
             activeOpacity={0.8}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.segmentText, { color: paneSubTab === 'metrics' ? colors.foreground : colors.mutedFg }]}>
               {`${t('stylist.metricsTabLabel', { defaultValue: 'Metrics' })} · ${metrics.overallGrade}%`}
             </Text>
@@ -1415,7 +1415,7 @@ export function OutfitPlannerView({
                     ]}
                     onPress={() => navigation.navigate('ItemDetail', { itemId: it.id })}
                     activeOpacity={0.75}
-                  >
+                  accessibilityRole="button" >
                     <View style={[styles.panePieceThumbWrap, { backgroundColor: colors.card }]}>
                       {it.image_url ? (
                         <Image source={{ uri: resolveImageUrl(it.image_url) }} style={styles.panePieceThumb} resizeMode="contain" />
@@ -1553,7 +1553,7 @@ export function OutfitPlannerView({
                   style={[styles.savedCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                   onPress={() => onSelectSavedOutfit?.(outfit)}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   <View style={[styles.savedCollageWrap, { backgroundColor: colors.cardOffWhite }]}>
                     {collageGarments.length > 0 ? (
                       <View style={styles.savedCollageGrid}>
@@ -1622,7 +1622,7 @@ export function OutfitPlannerView({
                     : t('closet.unnamedItem', { defaultValue: 'Garment' }),
                 })}
               </Text>
-              <TouchableOpacity onPress={() => setPickerSlotKey(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <TouchableOpacity onPress={() => setPickerSlotKey(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
                 <Lucide.X size={20} color={colors.foreground} />
               </TouchableOpacity>
             </View>
@@ -1646,7 +1646,7 @@ export function OutfitPlannerView({
                         },
                       ]}
                       onPress={() => handleSelectPickerItem(null)}
-                    >
+                    accessibilityRole="button" >
                       <View style={[styles.pickerImgWrap, { backgroundColor: 'rgba(239, 68, 68, 0.08)', borderRadius: radii.full }]}>
                         <Lucide.Ban size={28} color="#ef4444" />
                       </View>
@@ -1665,7 +1665,7 @@ export function OutfitPlannerView({
                   <TouchableOpacity
                     style={[styles.pickerItemCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                     onPress={() => handleSelectPickerItem(item)}
-                  >
+                  accessibilityRole="button" >
                     <View style={[styles.pickerImgWrap, { backgroundColor: colors.cardOffWhite }]}>
                       {img ? (
                         <Image source={{ uri: img }} style={styles.pickerImg} resizeMode="contain" />

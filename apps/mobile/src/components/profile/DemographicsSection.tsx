@@ -94,7 +94,7 @@ export function DemographicsSection({
           style={[styles.googleSyncBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
           onPress={onSyncGoogle}
           disabled={syncingGoogle}
-        >
+        accessibilityRole="button" >
           <Text style={[styles.googleSyncText, { color: colors.accent }]}>
             {syncingGoogle
               ? t('common.loading', { defaultValue: 'Syncing...' })
@@ -115,7 +115,7 @@ export function DemographicsSection({
             onChangeText={setFirstName}
             placeholder={t('profile.firstNamePlaceholder', { defaultValue: 'First name' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.firstNamePlaceholder', { defaultValue: 'First name' })} />
         </View>
         <View style={styles.halfField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -127,7 +127,7 @@ export function DemographicsSection({
             onChangeText={setLastName}
             placeholder={t('profile.lastNamePlaceholder', { defaultValue: 'Last name' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.lastNamePlaceholder', { defaultValue: 'Last name' })} />
         </View>
       </View>
 
@@ -143,7 +143,7 @@ export function DemographicsSection({
             onChangeText={setDisplayName}
             placeholder={t('profile.handlePlaceholder', { defaultValue: '@yourhandle' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.handlePlaceholder', { defaultValue: '@yourhandle' })} />
         </View>
         <View style={styles.halfField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -156,7 +156,7 @@ export function DemographicsSection({
             keyboardType="phone-pad"
             placeholder={t('profile.phonePlaceholder', { defaultValue: '+1 555-0199' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.phonePlaceholder', { defaultValue: '+1 555-0199' })} />
         </View>
       </View>
 
@@ -166,6 +166,7 @@ export function DemographicsSection({
           {t('profile.email', { defaultValue: 'Email Address' })}
         </Text>
         <TextInput
+          accessibilityLabel={t('profile.email', { defaultValue: 'Email Address' })}
           style={[styles.input, { backgroundColor: colors.muted, color: colors.mutedFg, borderColor: colors.border }]}
           value={email}
           editable={false}
@@ -184,7 +185,7 @@ export function DemographicsSection({
             onChangeText={setBirthday}
             placeholder={t('profile.birthdayPlaceholder', { defaultValue: 'YYYY-MM-DD' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.birthdayPlaceholder', { defaultValue: 'YYYY-MM-DD' })} />
         </View>
         <View style={styles.halfField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -196,7 +197,7 @@ export function DemographicsSection({
             onChangeText={setOccupation}
             placeholder={t('profile.occupationPlaceholder', { defaultValue: 'Designer, Engineer, etc.' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.occupationPlaceholder', { defaultValue: 'Designer, Engineer, etc.' })} />
         </View>
       </View>
 
@@ -271,7 +272,7 @@ export function DemographicsSection({
             onChangeText={setCity}
             placeholder={t('profile.cityPlaceholder', { defaultValue: 'Tel Aviv, New York...' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.cityPlaceholder', { defaultValue: 'Tel Aviv, New York...' })} />
         </View>
         <View style={styles.halfField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -283,7 +284,7 @@ export function DemographicsSection({
             onChangeText={setCountry}
             placeholder={t('profile.countryPlaceholder', { defaultValue: 'Israel, USA...' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.countryPlaceholder', { defaultValue: 'Israel, USA...' })} />
         </View>
       </View>
     </View>

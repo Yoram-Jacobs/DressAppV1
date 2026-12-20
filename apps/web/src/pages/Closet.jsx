@@ -1193,12 +1193,9 @@ export default function Closet() {
                       bg-white ps-10 pe-10
                       text-sm text-gray-900
                       shadow-none outline-none
-                      placeholder:text-gray-400
+                      placeholder:text-gray-500
                       focus:border-primary-brand
                       focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1
-                      focus:ring-0
-                      focus-visible:outline-none
-                      focus-visible:ring-0
                       "
                 />
 
@@ -1215,7 +1212,7 @@ export default function Closet() {
                             absolute end-3 top-1/2 z-10
                             flex h-8 w-8 min-h-[32px] min-w-[32px] -translate-y-1/2
                             items-center justify-center
-                            rounded-full text-gray-400
+                            rounded-full text-gray-600
                             transition-colors
                             hover:bg-gray-100 hover:text-gray-700
                           "
@@ -2425,7 +2422,7 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
                 className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gray-50"
                 data-testid="closet-item-dpp-placeholder"
               >
-                <QrCode className="h-10 w-10 text-gray-400" />
+                <QrCode className="h-10 w-10 text-gray-600" />
 
                 <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">
                   {t("closet.dpp", {
@@ -2437,7 +2434,7 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
           }
 
           return (
-            <div className="flex h-full w-full items-center justify-center bg-gray-50 text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-400">
+            <div className="flex h-full w-full items-center justify-center bg-gray-50 text-[10px] font-semibold uppercase tracking-[0.1em] text-gray-600">
               {t("market.noImage")}
             </div>
           );
@@ -2551,9 +2548,9 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
       <CardContent className="p-4">
         {/* TITLE + BADGES */}
         <div className="flex items-start justify-between gap-3">
-          <h6 className="min-w-0 flex-1 text-[14px] font-bold leading-5 text-dark-brand truncate">
+          <h3 className="min-w-0 flex-1 text-[14px] font-bold leading-5 text-dark-brand truncate">
             {item.title}
-          </h6>
+          </h3>
           <div className="flex shrink-0 items-center gap-1.5">
             {isSet && (
               <Badge
@@ -2626,7 +2623,7 @@ function ItemCardInner({ item: rawItem, isSelected, showCheckbox, score, onOpen3
               </span>
             ))}
             {item.tags.length > 3 && (
-              <span className="text-[10px] text-stone-400 font-medium self-center">
+              <span className="text-[10px] text-stone-600 font-medium self-center">
                 +{item.tags.length - 3}
               </span>
             )}

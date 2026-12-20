@@ -1110,7 +1110,7 @@ export function SuitcaseScreen() {
               <TouchableOpacity
                 onPress={() => navigation.goBack()}
                 style={[styles.backBtn, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
-              >
+              accessibilityRole="button" >
                 {isRtl ? (
                   <Lucide.ArrowRight size={17} color={colors.foreground} />
                 ) : (
@@ -1126,7 +1126,7 @@ export function SuitcaseScreen() {
                   onPress={handleUnpackOrReset}
                   disabled={deletingAction}
                   style={styles.destructiveBtn}
-                >
+                accessibilityRole="button" >
                   <Lucide.Trash2 size={14} color="#FFF" />
                   <Text style={styles.destructiveBtnText}>
                     {viewState === 'active'
@@ -1147,7 +1147,7 @@ export function SuitcaseScreen() {
                       styles.outlineChipBtn,
                       { borderColor: colors.border, backgroundColor: colors.card },
                     ]}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[styles.outlineChipBtnText, { color: colors.foreground }]}>
                       {isSelectionMode
                         ? t('common.cancel', { defaultValue: 'Cancel' })
@@ -1159,7 +1159,7 @@ export function SuitcaseScreen() {
                       onPress={handleDeleteSelectedArchives}
                       disabled={deletingAction}
                       style={styles.destructiveBtn}
-                    >
+                    accessibilityRole="button" >
                       <Lucide.Trash2 size={14} color="#FFF" />
                       <Text style={styles.destructiveBtnText}>
                         {t('common.delete', { defaultValue: 'Delete' })} ({selectedArchives.length})
@@ -1187,7 +1187,7 @@ export function SuitcaseScreen() {
                   styles.tabPill,
                   activeTab === 'suitcase' && { backgroundColor: colors.primary },
                 ]}
-              >
+              accessibilityRole="button" >
                 <Text
                   style={[
                     styles.tabPillText,
@@ -1204,7 +1204,7 @@ export function SuitcaseScreen() {
                   styles.tabPill,
                   activeTab === 'archive' && { backgroundColor: colors.primary },
                 ]}
-              >
+              accessibilityRole="button" >
                 <Text
                   style={[
                     styles.tabPillText,
@@ -1264,7 +1264,9 @@ export function SuitcaseScreen() {
                         placeholderTextColor={colors.mutedFg}
                         value={destinations}
                         onChangeText={setDestinations}
-                      />
+                      accessibilityLabel={t('suitcase.destinationsPlaceholder', {
+                          defaultValue: 'e.g. Rome, Vatican City, Tehran',
+                        })} />
                     </View>
 
                     {/* Purpose */}
@@ -1287,7 +1289,7 @@ export function SuitcaseScreen() {
                                   flexDirection: isRtl ? 'row-reverse' : 'row',
                                 },
                               ]}
-                            >
+                            accessibilityRole="button" >
                               {renderPurposeIcon(pOpt, active ? '#FFF' : colors.primary)}
                               <Text
                                 style={[
@@ -1325,7 +1327,7 @@ export function SuitcaseScreen() {
                           onChangeText={setDepartureTime}
                           keyboardType="numbers-and-punctuation"
                           maxLength={10}
-                        />
+                        accessibilityLabel="YYYY-MM-DD" />
                       </View>
                       <View style={[styles.fieldGroup, { flex: 1 }]}>
                         <Text style={[styles.fieldLabel, { color: colors.foreground, textAlign: isRtl ? 'right' : 'left' }]}>
@@ -1347,7 +1349,7 @@ export function SuitcaseScreen() {
                           onChangeText={setReturnTime}
                           keyboardType="numbers-and-punctuation"
                           maxLength={10}
-                        />
+                        accessibilityLabel="YYYY-MM-DD" />
                       </View>
                     </View>
 
@@ -1366,7 +1368,7 @@ export function SuitcaseScreen() {
                                 borderColor: active ? colors.primary : colors.border,
                               },
                             ]}
-                          >
+                          accessibilityRole="button" >
                             <Text
                               style={[
                                 styles.quickDurText,
@@ -1401,7 +1403,9 @@ export function SuitcaseScreen() {
                         placeholderTextColor={colors.mutedFg}
                         value={preferredStyle}
                         onChangeText={setPreferredStyle}
-                      />
+                      accessibilityLabel={t('suitcase.stylePlaceholder', {
+                          defaultValue: 'e.g. casual modesty, smart-casual, chic',
+                        })} />
                     </View>
 
                     {/* Trip Notes & Activity Guidelines */}
@@ -1430,7 +1434,10 @@ export function SuitcaseScreen() {
                         onChangeText={setNotes}
                         multiline
                         numberOfLines={3}
-                      />
+                      accessibilityLabel={t('suitcase.notesPlaceholder', {
+                          defaultValue:
+                            'e.g. attending gala on day 2, beach activities, mosque visit planned',
+                        })} />
                     </View>
 
                     {/* Pack Suitcase CTA */}
@@ -1442,7 +1449,7 @@ export function SuitcaseScreen() {
                         styles.primaryCta,
                         { backgroundColor: colors.primary, opacity: packingLoading ? 0.7 : 1 },
                       ]}
-                    >
+                    accessibilityRole="button" >
                       {packingLoading ? (
                         <View style={styles.ctaInner}>
                           <ActivityIndicator size="small" color="#FFF" />
@@ -1508,7 +1515,7 @@ export function SuitcaseScreen() {
                         onPress={handleApprove}
                         disabled={refining || packingLoading}
                         style={[styles.primaryCta, { backgroundColor: colors.primary, flex: 1 }]}
-                      >
+                      accessibilityRole="button" >
                         <Text style={styles.primaryCtaText}>
                           {t('suitcase.approveButton', { defaultValue: 'Approve' })}
                         </Text>
@@ -1521,7 +1528,7 @@ export function SuitcaseScreen() {
                           styles.secondaryCta,
                           { borderColor: colors.border, backgroundColor: colors.card, flex: 1 },
                         ]}
-                      >
+                      accessibilityRole="button" >
                         <Lucide.Sparkles size={16} color={colors.primary} />
                         <Text style={[styles.secondaryCtaText, { color: colors.foreground }]}>
                           {refining
@@ -1558,7 +1565,7 @@ export function SuitcaseScreen() {
                         <TouchableOpacity
                           onPress={() => setShowSimModal(true)}
                           style={[styles.gpsTriggerChip, { borderColor: colors.primary }]}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.Navigation size={13} color={colors.primary} />
                           <Text style={[styles.gpsTriggerText, { color: colors.primary }]}>
                             {t('suitcase.gpsSimulatorTrigger', { defaultValue: 'Simulate GPS Location' })}
@@ -1736,7 +1743,9 @@ export function SuitcaseScreen() {
                       onChangeText={setChatInput}
                       onSubmitEditing={handleSendChat}
                       returnKeyType="send"
-                    />
+                    accessibilityLabel={t('suitcase.chatInputPlaceholder', {
+                        defaultValue: 'e.g. Change dates to June 20-25',
+                      })} />
                     <TouchableOpacity
                       onPress={handleSendChat}
                       disabled={chatLoading || !chatInput.trim()}
@@ -1747,7 +1756,7 @@ export function SuitcaseScreen() {
                           opacity: chatLoading || !chatInput.trim() ? 0.5 : 1,
                         },
                       ]}
-                    >
+                    accessibilityRole="button" >
                       <Lucide.Send size={17} color="#FFF" />
                     </TouchableOpacity>
                   </View>
@@ -1802,7 +1811,7 @@ export function SuitcaseScreen() {
                               flexDirection: isRtl ? 'row-reverse' : 'row',
                             },
                           ]}
-                        >
+                        accessibilityRole="button" >
                           {isSelectionMode && (
                             <View style={{ marginTop: 2 }}>
                               {selected ? (

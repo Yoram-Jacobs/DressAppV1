@@ -396,7 +396,7 @@ export function TrendScoutScreen() {
           <TouchableOpacity
             style={[styles.upgradeBtn, { backgroundColor: colors.primary, marginTop: spacing[5], paddingHorizontal: spacing[6] }]}
             onPress={() => navigation.navigate('Pricing')}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.upgradeBtnText, { color: colors.primaryFg }]}>
               {t('nav.pricing', { defaultValue: 'View Plans & Upgrade' })}
             </Text>
@@ -413,7 +413,7 @@ export function TrendScoutScreen() {
               selectedGender === 'female' && { backgroundColor: colors.primary, borderColor: colors.primary },
             ]}
             onPress={() => handleGenderSwitch('female')}
-          >
+          accessibilityRole="button" >
             <Text
               style={[
                 styles.genderText,
@@ -429,7 +429,7 @@ export function TrendScoutScreen() {
               selectedGender === 'male' && { backgroundColor: colors.primary, borderColor: colors.primary },
             ]}
             onPress={() => handleGenderSwitch('male')}
-          >
+          accessibilityRole="button" >
             <Text
               style={[
                 styles.genderText,
@@ -488,7 +488,7 @@ export function TrendScoutScreen() {
                 },
               ]}
               onPress={() => setActiveBucket(b.id)}
-            >
+            accessibilityRole="button" >
               <Text
                 style={[
                   styles.bucketPillText,
@@ -563,7 +563,7 @@ export function TrendScoutScreen() {
                 <TouchableOpacity
                   style={[styles.upgradeBtn, { backgroundColor: colors.accent }]}
                   onPress={() => navigation.navigate('Pricing')}
-                >
+                accessibilityRole="button" >
                   <Text style={styles.upgradeBtnText}>
                     {t('pricing.upgradeManager', { defaultValue: 'Upgrade to Manager' })}
                   </Text>

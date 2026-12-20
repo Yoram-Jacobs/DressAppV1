@@ -358,7 +358,7 @@ export function HarmonyBadge({ colors, evaluation = null }: HarmonyBadgeProps) {
         style={[styles.pillBtn, { backgroundColor: badgeBg, borderColor: badgeBorder }]}
         onPress={() => setExpanded((v) => !v)}
         activeOpacity={0.8}
-      >
+      accessibilityRole="button" >
         <View style={[styles.dot, { backgroundColor: dotColor }]} />
         <Text style={[styles.iconText, { color: textColor }]}>{icon}</Text>
         <Text style={[styles.pillLabel, { color: textColor }]}>{label}</Text>

@@ -210,7 +210,7 @@ function DressingRoom3DModalContent(props: DressingRoom3DModalProps): React.JSX.
                   },
                 ]}
                 testID="dressing-room-3d-fallback-2d"
-              >
+              accessibilityRole="button" >
                 <Text
                   style={[
                     styles.fallbackButtonText,
@@ -265,7 +265,7 @@ function DressingRoom3DModalContent(props: DressingRoom3DModalProps): React.JSX.
                   activeOpacity={0.85}
                   style={[styles.primaryAction, { backgroundColor: colors.primary }]}
                   testID="dressing-room-3d-retry"
-                >
+                accessibilityRole="button" >
                   <Lucide.RefreshCw size={15} color={colors.primaryFg} />
                   <Text
                     style={[
@@ -289,7 +289,7 @@ function DressingRoom3DModalContent(props: DressingRoom3DModalProps): React.JSX.
                       },
                     ]}
                     testID="dressing-room-3d-error-fallback-2d"
-                  >
+                  accessibilityRole="button" >
                     <Text
                       style={[
                         styles.secondaryActionText,

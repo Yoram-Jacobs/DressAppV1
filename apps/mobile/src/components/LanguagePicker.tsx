@@ -78,7 +78,7 @@ export function LanguagePicker({ style, testIdSuffix }: LanguagePickerProps) {
           style={styles.modalOverlay}
           activeOpacity={1}
           onPress={() => setModalVisible(false)}
-        >
+        accessibilityRole="button" >
           <View
             style={[
               styles.modalCard,
@@ -89,7 +89,7 @@ export function LanguagePicker({ style, testIdSuffix }: LanguagePickerProps) {
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {t('language.label', { defaultValue: 'Select Language' })}
               </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
+              <TouchableOpacity onPress={() => setModalVisible(false)} accessibilityRole="button" >
                 <Lucide.X size={20} color={colors.mutedFg} />
               </TouchableOpacity>
             </View>
@@ -108,7 +108,7 @@ export function LanguagePicker({ style, testIdSuffix }: LanguagePickerProps) {
                       },
                     ]}
                     onPress={() => handleSelectLanguage(lang.code)}
-                  >
+                  accessibilityRole="button" >
                     <Text
                       style={[
                         styles.langName,

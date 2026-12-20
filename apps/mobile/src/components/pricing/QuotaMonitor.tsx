@@ -83,7 +83,7 @@ export function QuotaMonitor({ quotaStatus, pricingData, onUpgradePress }: Quota
               style={[styles.upgradeBannerBtn, { backgroundColor: colors.destructive }]}
               onPress={onUpgradePress}
               activeOpacity={0.85}
-            >
+            accessibilityRole="button" >
               <Text style={styles.upgradeBannerBtnText}>
                 {t('pricing.upgradeLinkBtn', { defaultValue: 'Upgrade Plan' })}
               </Text>

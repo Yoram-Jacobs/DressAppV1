@@ -84,7 +84,7 @@ export function WeightedList({
               placeholder={placeholder || t('common.name', { defaultValue: 'Name' })}
               placeholderTextColor={colors.mutedFg}
               editable={!disabled}
-            />
+            accessibilityLabel={placeholder || t('common.name', { defaultValue: 'Name' })} />
 
             <TextInput
               style={[
@@ -104,7 +104,7 @@ export function WeightedList({
               placeholder="0"
               placeholderTextColor={colors.mutedFg}
               editable={!disabled}
-            />
+            accessibilityLabel="0" />
 
             <Text style={[styles.pctSymbol, { color: colors.mutedFg }]}>%</Text>
 
@@ -112,7 +112,7 @@ export function WeightedList({
               onPress={() => remove(i)}
               disabled={disabled}
               style={[styles.removeBtn, { backgroundColor: colors.secondary }]}
-            >
+            accessibilityRole="button" >
               <Lucide.Trash2 size={14} color="#ef4444" />
             </TouchableOpacity>
           </View>
@@ -122,7 +122,7 @@ export function WeightedList({
           onPress={add}
           disabled={disabled}
           style={[styles.addBtn, { borderColor: colors.border }]}
-        >
+        accessibilityRole="button" >
           <Lucide.Plus size={14} color={colors.accent} />
           <Text style={[styles.addBtnText, { color: colors.accent }]}>
             {t('addItem.addAction', { defaultValue: 'Add entry' })}

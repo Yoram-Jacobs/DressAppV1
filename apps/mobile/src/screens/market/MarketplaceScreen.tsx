@@ -251,7 +251,7 @@ export function MarketplaceScreen() {
         style={[s.card, { backgroundColor: colors.card, borderColor: colors.border }]}
         onPress={() => navigation.navigate('ListingDetail', { listingId: item.id })}
         activeOpacity={0.8}
-      >
+      accessibilityRole="button" >
         <View style={[s.cardImageWrap, { backgroundColor: colors.cardOffWhite }]}>
           {thumb ? (
             <Image
@@ -377,7 +377,7 @@ export function MarketplaceScreen() {
                 style={s.bannerCreateBtn}
                 onPress={() => navigation.navigate('CreateListing')}
                 activeOpacity={0.85}
-              >
+              accessibilityRole="button" >
                 <Lucide.Plus size={15} color="#FFF" />
                 <Text style={s.bannerCreateBtnText}>{t('market.sell', { defaultValue: 'List Item' })}</Text>
               </TouchableOpacity>
@@ -397,7 +397,7 @@ export function MarketplaceScreen() {
         <TouchableOpacity
           style={[s.mainTabPill, activeMainTab === 'browse' && s.mainTabPillActive]}
           onPress={() => setActiveMainTab('browse')}
-        >
+        accessibilityRole="button" >
           <Lucide.Store size={15} color={activeMainTab === 'browse' ? '#FFFFFF' : colors.mutedFg} />
           <Text style={[s.mainTabLabel, { color: activeMainTab === 'browse' ? '#FFFFFF' : colors.mutedFg }]}>
             {t('market.browse', { defaultValue: 'Browse' })}
@@ -407,7 +407,7 @@ export function MarketplaceScreen() {
         <TouchableOpacity
           style={[s.mainTabPill, activeMainTab === 'my_listings' && s.mainTabPillActive]}
           onPress={() => setActiveMainTab('my_listings')}
-        >
+        accessibilityRole="button" >
           <Lucide.Tag size={15} color={activeMainTab === 'my_listings' ? '#FFFFFF' : colors.mutedFg} />
           <Text style={[s.mainTabLabel, { color: activeMainTab === 'my_listings' ? '#FFFFFF' : colors.mutedFg }]}>
             {t('market.myListings', { defaultValue: 'My Listings' })}
@@ -417,7 +417,7 @@ export function MarketplaceScreen() {
         <TouchableOpacity
           style={[s.mainTabPill, activeMainTab === 'transactions' && s.mainTabPillActive]}
           onPress={() => setActiveMainTab('transactions')}
-        >
+        accessibilityRole="button" >
           <Lucide.Receipt size={15} color={activeMainTab === 'transactions' ? '#FFFFFF' : colors.mutedFg} />
           <Text style={[s.mainTabLabel, { color: activeMainTab === 'transactions' ? '#FFFFFF' : colors.mutedFg }]}>
             {t('market.orders', { defaultValue: 'Orders' })}
@@ -437,9 +437,9 @@ export function MarketplaceScreen() {
                 onChangeText={setSearchQuery}
                 placeholder={t('market.searchPlaceholder', { defaultValue: 'Search listings, brands, styles…' })}
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel={t('market.searchPlaceholder', { defaultValue: 'Search listings, brands, styles…' })} />
               {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" >
                   <Lucide.X size={16} color={colors.mutedFg} />
                 </TouchableOpacity>
               ) : null}
@@ -472,7 +472,7 @@ export function MarketplaceScreen() {
               ]}
               onPress={handleToggleFitsMe}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               <Lucide.Ruler size={13} color={fitsMeOnly ? '#FFF' : colors.primary} />
               <Text
                 style={[
@@ -494,7 +494,7 @@ export function MarketplaceScreen() {
                   ]}
                   onPress={() => setActiveIntent(mode.id)}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       s.filterChipText,
@@ -533,7 +533,7 @@ export function MarketplaceScreen() {
                   ]}
                   onPress={() => setActiveCategory(cat)}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       s.catChipText,
@@ -613,7 +613,7 @@ export function MarketplaceScreen() {
               <TouchableOpacity
                 style={[s.createBtn, { backgroundColor: colors.primary, marginTop: 12 }]}
                 onPress={() => navigation.navigate('CreateListing')}
-              >
+              accessibilityRole="button" >
                 <Text style={s.createBtnText}>{t('market.createFirst', { defaultValue: 'Create a Listing' })}</Text>
               </TouchableOpacity>
             </View>

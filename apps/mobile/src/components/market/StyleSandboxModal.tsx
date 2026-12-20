@@ -463,7 +463,7 @@ export function StyleSandboxModal({
             borderStyle: hasContent ? 'solid' : 'dashed',
           },
         ]}
-      >
+      accessibilityRole="button" >
         {isListingSlot ? (
           <View style={[s.buyBadge, { backgroundColor: colors.primary }]}>
             <Text style={s.buyBadgeText}>
@@ -754,7 +754,7 @@ export function StyleSandboxModal({
                         flexDirection: isRTL ? 'row-reverse' : 'row',
                       },
                     ]}
-                  >
+                  accessibilityRole="button" >
                     {entry.isListing ? (
                       <Text style={[s.pieceChipBuy, { color: colors.primary }]}>
                         {t('sandbox.listing', { defaultValue: 'Buy' })} ·
@@ -788,7 +788,7 @@ export function StyleSandboxModal({
                         tb.disabled ? { opacity: 0.45 } : null,
                       ]}
                       activeOpacity={0.8}
-                    >
+                    accessibilityRole="button" >
                       <Text
                         style={[
                           s.tabBtnText,
@@ -840,7 +840,7 @@ export function StyleSandboxModal({
                             flexDirection: isRTL ? 'row-reverse' : 'row',
                           },
                         ]}
-                      >
+                      accessibilityRole="button" >
                         <View
                           style={[
                             s.gridThumb,
@@ -891,7 +891,7 @@ export function StyleSandboxModal({
                 onPress={hasManualClosetPicks ? handleSaveManualLook : onClose}
                 disabled={loading || isSaving}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 {isSaving ? (
                   <ActivityIndicator size="small" color={colors.foreground} />
                 ) : (
@@ -910,7 +910,7 @@ export function StyleSandboxModal({
                 onPress={handleCompleteTheLook}
                 disabled={loading || isSaving}
                 activeOpacity={0.85}
-              >
+              accessibilityRole="button" >
                 {loading ? (
                   <>
                     <ActivityIndicator size="small" color="#FFF" />
@@ -950,7 +950,7 @@ export function StyleSandboxModal({
                 onPress={() => setViewMode('sandbox')}
                 style={[s.adjustBtn, { backgroundColor: colors.secondary, flexDirection: isRTL ? 'row-reverse' : 'row' }]}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <BackIcon size={15} color={colors.foreground} />
                 <Text style={[s.adjustBtnText, { color: colors.foreground }]} numberOfLines={1}>
                   {t('sandbox.adjustPieces', { defaultValue: 'Adjust Selection' })}
@@ -989,7 +989,7 @@ export function StyleSandboxModal({
                         onPress={() => setActiveLookIndex(idx)}
                         style={[s.lookTabBtn, active ? { backgroundColor: colors.primary } : null]}
                         activeOpacity={0.8}
-                      >
+                      accessibilityRole="button" >
                         <Text
                           style={[
                             s.lookTabText,
@@ -1312,7 +1312,7 @@ export function StyleSandboxModal({
                 style={[s.footerSecondaryBtn, { borderColor: colors.border }]}
                 onPress={() => setViewMode('sandbox')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Text style={[s.footerSecondaryText, { color: colors.foreground }]} numberOfLines={1}>
                   {t('sandbox.adjustPieces', { defaultValue: 'Adjust Selection' })}
                 </Text>
@@ -1328,7 +1328,7 @@ export function StyleSandboxModal({
                 onPress={() => handleSaveOutfit(currentLook)}
                 disabled={isSaving || isCurrentLookSaved || !currentLook}
                 activeOpacity={0.85}
-              >
+              accessibilityRole="button" >
                 {isSaving ? (
                   <>
                     <ActivityIndicator size="small" color="#FFF" />

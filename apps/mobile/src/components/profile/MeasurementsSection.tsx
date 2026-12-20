@@ -212,7 +212,7 @@ export function MeasurementsSection({
               ],
             ]}
             onPress={() => setUnitSystem('metric')}
-          >
+          accessibilityRole="button" >
             <Text
               style={[
                 styles.unitBtnText,
@@ -236,7 +236,7 @@ export function MeasurementsSection({
               ],
             ]}
             onPress={() => setUnitSystem('imperial')}
-          >
+          accessibilityRole="button" >
             <Text
               style={[
                 styles.unitBtnText,
@@ -282,7 +282,7 @@ export function MeasurementsSection({
               keyboardType="numeric"
               placeholder={unitSystem === 'metric' ? '170' : '67'}
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel={unitSystem === 'metric' ? '170' : '67'} />
           </View>
           <View style={styles.halfField}>
             <Text style={[styles.label, { color: colors.foreground }]}>
@@ -295,7 +295,7 @@ export function MeasurementsSection({
               keyboardType="numeric"
               placeholder={unitSystem === 'metric' ? '65' : '143'}
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel={unitSystem === 'metric' ? '65' : '143'} />
           </View>
         </View>
 
@@ -312,7 +312,7 @@ export function MeasurementsSection({
               keyboardType="numeric"
               placeholder={unitSystem === 'metric' ? '74' : '29'}
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel={unitSystem === 'metric' ? '74' : '29'} />
           </View>
           <View style={styles.halfField}>
             <Text style={[styles.label, { color: colors.foreground }]}>
@@ -325,7 +325,7 @@ export function MeasurementsSection({
               keyboardType="numeric"
               placeholder={unitSystem === 'metric' ? '25.5' : '10'}
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel={unitSystem === 'metric' ? '25.5' : '10'} />
           </View>
         </View>
 
@@ -339,7 +339,7 @@ export function MeasurementsSection({
           ]}
           onPress={() => runPredictMeasurements(true)}
           disabled={predicting}
-        >
+        accessibilityRole="button" >
           {predicting ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -411,7 +411,7 @@ export function MeasurementsSection({
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '92' : '36'}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={unitSystem === 'metric' ? '92' : '36'} />
         </View>
         <View style={styles.thirdField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -424,7 +424,7 @@ export function MeasurementsSection({
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '98' : '38'}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={unitSystem === 'metric' ? '98' : '38'} />
         </View>
         <View style={styles.thirdField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -437,7 +437,7 @@ export function MeasurementsSection({
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '40' : '16'}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={unitSystem === 'metric' ? '40' : '16'} />
         </View>
       </View>
 
@@ -454,7 +454,7 @@ export function MeasurementsSection({
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '60' : '24'}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={unitSystem === 'metric' ? '60' : '24'} />
         </View>
         <View style={styles.thirdField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -467,7 +467,7 @@ export function MeasurementsSection({
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '78' : '31'}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={unitSystem === 'metric' ? '78' : '31'} />
         </View>
         <View style={styles.thirdField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -480,7 +480,7 @@ export function MeasurementsSection({
             keyboardType="numeric"
             placeholder={unitSystem === 'metric' ? '102' : '40'}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={unitSystem === 'metric' ? '102' : '40'} />
         </View>
       </View>
 
@@ -496,7 +496,7 @@ export function MeasurementsSection({
             onChangeText={setShoeSize}
             placeholder={t('profile.shoeSizePlaceholder', { defaultValue: 'EU 42 / US 9' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.shoeSizePlaceholder', { defaultValue: 'EU 42 / US 9' })} />
         </View>
 
         {gender === 'female' && setDressSize && (
@@ -510,7 +510,7 @@ export function MeasurementsSection({
               onChangeText={setDressSize}
               placeholder={t('profile.dressSizePlaceholder', { defaultValue: 'US 6 / EU 38' })}
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel={t('profile.dressSizePlaceholder', { defaultValue: 'US 6 / EU 38' })} />
           </View>
         )}
       </View>

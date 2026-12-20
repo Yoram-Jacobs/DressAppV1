@@ -993,6 +993,8 @@ export default function Onboarding() {
                     </div>
                     <input
                       type="range"
+                      aria-label={t('onboarding.step2.height', { defaultValue: 'Height' })}
+                      aria-valuetext={formatLength(draft.measurements?.height_cm)}
                       min={140}
                       max={210}
                       step={1}
@@ -1013,6 +1015,8 @@ export default function Onboarding() {
                     </div>
                     <input
                       type="range"
+                      aria-label={t('onboarding.step2.weight', { defaultValue: 'Weight' })}
+                      aria-valuetext={formatWeight(draft.measurements?.weight_kg)}
                       min={40}
                       max={140}
                       step={1}
@@ -1033,6 +1037,8 @@ export default function Onboarding() {
                     </div>
                     <input
                       type="range"
+                      aria-label={t('onboarding.step2.waist', { defaultValue: 'Waist Circumference' })}
+                      aria-valuetext={formatLength(draft.measurements?.waist_cm)}
                       min={55}
                       max={130}
                       step={1}
@@ -1053,6 +1059,8 @@ export default function Onboarding() {
                     </div>
                     <input
                       type="range"
+                      aria-label={t('onboarding.step2.footLength', { defaultValue: 'Foot Length' })}
+                      aria-valuetext={formatLength(draft.measurements?.foot_length_cm)}
                       min={20}
                       max={32}
                       step={0.5}

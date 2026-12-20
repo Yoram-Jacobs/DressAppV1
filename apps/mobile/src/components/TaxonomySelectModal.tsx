@@ -67,7 +67,7 @@ export function TaxonomySelectModal({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={s.overlay}>
-        <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={onClose} />
+        <TouchableOpacity style={s.backdrop} activeOpacity={1} onPress={onClose} accessibilityRole="button" />
         <SafeAreaView style={s.sheetContainer} edges={['bottom']}>
           <View style={s.sheet}>
             <View style={[s.header, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
@@ -75,7 +75,7 @@ export function TaxonomySelectModal({
                 {title}
                 {multiSelect && selectedSet.size > 0 ? ` (${selectedSet.size})` : ''}
               </Text>
-              <TouchableOpacity onPress={onClose} style={s.closeBtn}>
+              <TouchableOpacity onPress={onClose} style={s.closeBtn} accessibilityRole="button" >
                 <Lucide.X size={20} color={colors.mutedFg} />
               </TouchableOpacity>
             </View>
@@ -103,7 +103,7 @@ export function TaxonomySelectModal({
                       }
                     }}
                     activeOpacity={0.7}
-                  >
+                  accessibilityRole="button" >
                     <Text
                       style={[
                         s.optionText,
@@ -130,7 +130,7 @@ export function TaxonomySelectModal({
                 style={[s.doneBtn, { backgroundColor: colors.primary }]}
                 onPress={onClose}
                 activeOpacity={0.85}
-              >
+              accessibilityRole="button" >
                 <Text style={s.doneBtnText}>
                   {t('common.done', { defaultValue: 'Done' })}
                 </Text>

@@ -274,7 +274,7 @@ export default function AvatarPage() {
         <div className="w-full h-[550px] flex items-center justify-center bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
           <div className="flex flex-col items-center gap-3">
             <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-            <p className="text-slate-400 animate-pulse">{t('pages.avatarPage.generating_your_3d_digital_double', { defaultValue: 'Generating your digital double...' })}</p>
+            <p className="text-slate-600 dark:text-slate-300 animate-pulse">{t('pages.avatarPage.generating_your_3d_digital_double', { defaultValue: 'Generating your digital double...' })}</p>
           </div>
         </div>
       ) : (
@@ -488,6 +488,8 @@ export default function AvatarPage() {
                   </div>
                   <input
                     type="range"
+                    aria-label={t('pages.avatarPage.height', { defaultValue: 'Height' })}
+                    aria-valuetext={`${measurements.height} cm`}
                     min="130"
                     max="215"
                     value={measurements.height}
@@ -504,6 +506,8 @@ export default function AvatarPage() {
                   </div>
                   <input
                     type="range"
+                    aria-label={t('pages.avatarPage.shoulders', { defaultValue: 'Shoulder Width' })}
+                    aria-valuetext={`${measurements.shoulders} cm`}
                     min="28"
                     max="58"
                     value={measurements.shoulders}
@@ -520,6 +524,8 @@ export default function AvatarPage() {
                   </div>
                   <input
                     type="range"
+                    aria-label={t('pages.avatarPage.chest', { defaultValue: 'Chest Circumference' })}
+                    aria-valuetext={`${measurements.chest} cm`}
                     min="65"
                     max="138"
                     value={measurements.chest}
@@ -536,6 +542,8 @@ export default function AvatarPage() {
                   </div>
                   <input
                     type="range"
+                    aria-label={t('pages.avatarPage.waist', { defaultValue: 'Waist Circumference' })}
+                    aria-valuetext={`${measurements.waist} cm`}
                     min="54"
                     max="128"
                     value={measurements.waist}
@@ -552,6 +560,8 @@ export default function AvatarPage() {
                   </div>
                   <input
                     type="range"
+                    aria-label={t('pages.avatarPage.hip', { defaultValue: 'Hip Circumference' })}
+                    aria-valuetext={`${measurements.hip} cm`}
                     min="68"
                     max="148"
                     value={measurements.hip}
@@ -568,6 +578,8 @@ export default function AvatarPage() {
                   </div>
                   <input
                     type="range"
+                    aria-label={t('pages.avatarPage.arm_length', { defaultValue: 'Arm Length' })}
+                    aria-valuetext={`${measurements.armLength} cm`}
                     min="42"
                     max="85"
                     value={measurements.armLength}
@@ -584,6 +596,8 @@ export default function AvatarPage() {
                   </div>
                   <input
                     type="range"
+                    aria-label={t('pages.avatarPage.inseam', { defaultValue: 'Inseam (Leg Length)' })}
+                    aria-valuetext={`${measurements.inseam} cm`}
                     min="52"
                     max="100"
                     value={measurements.inseam}

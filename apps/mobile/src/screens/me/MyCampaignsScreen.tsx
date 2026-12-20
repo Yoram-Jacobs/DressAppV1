@@ -102,7 +102,7 @@ export function MyCampaignsScreen() {
         style={s.card}
         onPress={() => navigation.navigate('CampaignDetail', { campaignId: item.id })}
         activeOpacity={0.8}
-      >
+      accessibilityRole="button" >
         <View style={[s.cardTop, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
           <Text style={s.cardTitle} numberOfLines={2}>{item.title ?? t('campaigns.untitled', { defaultValue: 'Untitled campaign' })}</Text>
           <View style={[s.statusBadge, { backgroundColor: sc.bg }]}>
@@ -122,7 +122,7 @@ export function MyCampaignsScreen() {
           <TouchableOpacity
             style={s.actionBtn}
             onPress={(e) => { e.stopPropagation?.(); handlePauseResume(item); }}
-          >
+          accessibilityRole="button" >
             <Text style={s.actionBtnText}>
               {item.status === 'active' ? '⏸ ' + t('campaigns.pause', { defaultValue: 'Pause' }) : '▶ ' + t('campaigns.resume', { defaultValue: 'Resume' })}
             </Text>
@@ -155,7 +155,7 @@ export function MyCampaignsScreen() {
             }
             navigation.navigate('CreateCampaign');
           }}
-        >
+        accessibilityRole="button" >
           <Text style={s.newBtnText}>＋ {t('campaigns.new', { defaultValue: 'New' })}</Text>
         </TouchableOpacity>
       </View>

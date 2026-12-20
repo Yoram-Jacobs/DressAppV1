@@ -62,7 +62,7 @@ export function ColorPickerChips({
             ]}
             onPress={() => toggleColor(c.name)}
             activeOpacity={0.7}
-          >
+          accessibilityRole="button" >
             <View style={[s.swatch, { backgroundColor: c.hex }]} />
             <Text style={[s.chipText, isSelected && s.selectedChipText]}>
               {translatedName}

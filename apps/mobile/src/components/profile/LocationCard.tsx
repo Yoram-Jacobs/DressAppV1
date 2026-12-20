@@ -117,7 +117,7 @@ export function LocationCard({ city, country, onUpdateLocation }: LocationCardPr
           style={[styles.syncBtn, { backgroundColor: colors.accent }]}
           onPress={handleSyncLocation}
           disabled={syncing}
-        >
+        accessibilityRole="button" >
           {syncing ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (

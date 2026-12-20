@@ -125,7 +125,7 @@ export function InviteFriendsSection({ userId }: InviteProps) {
             ]}
             onPress={() => setActiveTab('web')}
             activeOpacity={0.75}
-          >
+          accessibilityRole="button" >
             <Lucide.Globe size={13} color={activeTab === 'web' ? '#FFF' : colors.mutedFg} />
             <Text
               style={[
@@ -148,7 +148,7 @@ export function InviteFriendsSection({ userId }: InviteProps) {
             ]}
             onPress={() => setActiveTab('playstore')}
             activeOpacity={0.75}
-          >
+          accessibilityRole="button" >
             <Lucide.Smartphone size={13} color={activeTab === 'playstore' ? '#FFF' : colors.mutedFg} />
             <Text
               style={[
@@ -173,7 +173,7 @@ export function InviteFriendsSection({ userId }: InviteProps) {
           style={[styles.shareBtn, { backgroundColor: colors.accent }]}
           onPress={handleShareWeb}
           activeOpacity={0.85}
-        >
+        accessibilityRole="button" >
           <Lucide.Share2 size={15} color="#FFF" />
           <Text style={styles.shareBtnText}>
             {t('profile.shareLink', { defaultValue: 'Share Invite Link' })}
@@ -190,7 +190,7 @@ export function InviteFriendsSection({ userId }: InviteProps) {
           ]}
           onPress={handleShareGooglePlay}
           activeOpacity={0.75}
-        >
+        accessibilityRole="button" >
           <Lucide.Share2 size={14} color={colors.accent} />
           <Text style={[styles.playStoreBtnText, { color: colors.accent }]}>
             {t('profile.shareGooglePlay', { defaultValue: 'Share Google Play Link' })}

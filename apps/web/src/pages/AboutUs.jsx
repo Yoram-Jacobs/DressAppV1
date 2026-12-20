@@ -220,7 +220,7 @@ export default function AboutUs() {
                 <div className="p-4 bg-card/95 border-t border-border">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-sm font-bold text-foreground">Yoram Jacobs</h4>
+                      <h3 className="text-sm font-bold text-foreground">Yoram Jacobs</h3>
                       <p className="text-xs text-muted-foreground">{t('about.portrait_sub', { defaultValue: 'Founder & Chief Architect (Age 59)' })}</p>
                     </div>
                     <Badge variant="secondary" className="caps-label text-[10px] bg-secondary text-foreground">
@@ -392,9 +392,9 @@ export default function AboutUs() {
               >
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-5 w-5 text-accent shrink-0" />
-                  <h4 className="font-display text-base font-bold text-foreground">
+                  <h3 className="font-display text-base font-bold text-foreground">
                     {val.title}
-                  </h4>
+                  </h3>
                 </div>
                 <p className="text-sm text-muted-foreground leading-relaxed ps-7">
                   {val.desc}

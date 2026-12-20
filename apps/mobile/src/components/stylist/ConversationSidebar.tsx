@@ -285,7 +285,7 @@ export function ConversationSidebar({
         }}
         onLongPress={() => setActionSheetSession(session)}
         activeOpacity={0.7}
-      >
+      accessibilityRole="button" >
         {/* Left / Main text info */}
         <View style={styles.sessionMain}>
           <View style={styles.iconWrap}>
@@ -333,7 +333,7 @@ export function ConversationSidebar({
             style={styles.actionIconBtn}
             onPress={() => togglePin(session.id)}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          >
+          accessibilityRole="button" >
             <Lucide.Pin
               size={14}
               color={isPinned ? colors.accent : colors.mutedFg}
@@ -346,7 +346,7 @@ export function ConversationSidebar({
             style={styles.actionIconBtn}
             onPress={() => setActionSheetSession(session)}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          >
+          accessibilityRole="button" >
             <Lucide.MoreVertical size={15} color={colors.mutedFg} />
           </TouchableOpacity>
         </View>
@@ -363,7 +363,7 @@ export function ConversationSidebar({
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         {/* Backdrop */}
-        <Pressable style={styles.backdrop} onPress={onClose} />
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" />
 
         {/* Sliding Drawer */}
         <Animated.View
@@ -394,7 +394,7 @@ export function ConversationSidebar({
                 onClose();
               }}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               <Lucide.Plus size={16} color={colors.primaryFg} style={{ marginRight: 6 }} />
               <Text style={[styles.newConversationBtnText, { color: colors.primaryFg }]}>
                 {t('stylist.newConversation', { defaultValue: 'New conversation' })}
@@ -411,9 +411,9 @@ export function ConversationSidebar({
                 onChangeText={setSearchQuery}
                 returnKeyType="search"
                 autoCapitalize="none"
-              />
+              accessibilityLabel={t('stylist.searchChats', { defaultValue: 'Search conversations...' })} />
               {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
                   <Lucide.X size={14} color={colors.mutedFg} />
                 </TouchableOpacity>
               ) : null}
@@ -485,7 +485,7 @@ export function ConversationSidebar({
                   <TouchableOpacity
                     style={styles.archiveToggle}
                     onPress={() => setShowArchived(!showArchived)}
-                  >
+                  accessibilityRole="button" >
                     <Lucide.Archive size={14} color={colors.mutedFg} />
                     <Text style={[styles.groupHeader, { color: colors.mutedFg, marginBottom: 0 }]}>
                       {t('stylist.archived', { defaultValue: 'ARCHIVED' }).toUpperCase()} ({archivedSessions.length})
@@ -510,7 +510,7 @@ export function ConversationSidebar({
           <Pressable
             style={styles.actionSheetBackdrop}
             onPress={() => setActionSheetSession(null)}
-          />
+          accessibilityRole="button" />
           {actionSheetSession && (
             <View
               style={[
@@ -537,7 +537,7 @@ export function ConversationSidebar({
                 <TouchableOpacity
                   style={[styles.actionSheetItem, { borderBottomColor: colors.border }]}
                   onPress={() => handleStartRename(actionSheetSession)}
-                >
+                accessibilityRole="button" >
                   <Lucide.Edit3 size={18} color={colors.accent} />
                   <Text style={[styles.actionSheetItemText, { color: colors.foreground }]}>
                     {t('stylist.rename', { defaultValue: 'Rename conversation' })}
@@ -551,7 +551,7 @@ export function ConversationSidebar({
                     toggleUnread(actionSheetSession.id);
                     setActionSheetSession(null);
                   }}
-                >
+                accessibilityRole="button" >
                   <Lucide.MessageSquare size={18} color={colors.foreground} />
                   <Text style={[styles.actionSheetItemText, { color: colors.foreground }]}>
                     {unreadIds.includes(actionSheetSession.id)
@@ -567,7 +567,7 @@ export function ConversationSidebar({
                     togglePin(actionSheetSession.id);
                     setActionSheetSession(null);
                   }}
-                >
+                accessibilityRole="button" >
                   <Lucide.Pin size={18} color={colors.foreground} />
                   <Text style={[styles.actionSheetItemText, { color: colors.foreground }]}>
                     {pinnedIds.includes(actionSheetSession.id)
@@ -583,7 +583,7 @@ export function ConversationSidebar({
                     toggleArchive(actionSheetSession.id);
                     setActionSheetSession(null);
                   }}
-                >
+                accessibilityRole="button" >
                   {archivedIds.includes(actionSheetSession.id) ? (
                     <Lucide.ArchiveRestore size={18} color={colors.foreground} />
                   ) : (
@@ -600,7 +600,7 @@ export function ConversationSidebar({
                 <TouchableOpacity
                   style={[styles.actionSheetItem, { borderBottomWidth: 0 }]}
                   onPress={() => confirmDelete(actionSheetSession.id)}
-                >
+                accessibilityRole="button" >
                   <Lucide.Trash2 size={18} color="#EF4444" />
                   <Text style={[styles.actionSheetItemText, { color: '#EF4444' }]}>
                     {t('stylist.deleteChat', { defaultValue: 'Delete conversation' })}
@@ -615,7 +615,7 @@ export function ConversationSidebar({
                   { backgroundColor: colors.background, borderColor: colors.border },
                 ]}
                 onPress={() => setActionSheetSession(null)}
-              >
+              accessibilityRole="button" >
                 <Text style={[styles.actionSheetCancelText, { color: colors.foreground }]}>
                   {t('common.cancel', { defaultValue: 'Cancel' })}
                 </Text>
@@ -633,6 +633,7 @@ export function ConversationSidebar({
               {t('stylist.renamePrompt', { defaultValue: 'Rename conversation' })}
             </Text>
             <TextInput
+              accessibilityLabel={t('stylist.renamePrompt', { defaultValue: 'Rename conversation' })}
               style={[
                 styles.dialogInput,
                 {
@@ -650,7 +651,7 @@ export function ConversationSidebar({
               <TouchableOpacity
                 style={[styles.dialogBtn, { borderColor: colors.border }]}
                 onPress={() => setRenameModalOpen(false)}
-              >
+              accessibilityRole="button" >
                 <Text style={{ color: colors.foreground, fontFamily: fonts.bodyMedium }}>
                   {t('common.cancel', { defaultValue: 'Cancel' })}
                 </Text>
@@ -658,7 +659,7 @@ export function ConversationSidebar({
               <TouchableOpacity
                 style={[styles.dialogBtn, { backgroundColor: colors.accent, borderColor: colors.accent }]}
                 onPress={handleSaveRename}
-              >
+              accessibilityRole="button" >
                 <Text style={{ color: '#FFF', fontFamily: fonts.bodyBold }}>
                   {t('common.save', { defaultValue: 'Save' })}
                 </Text>

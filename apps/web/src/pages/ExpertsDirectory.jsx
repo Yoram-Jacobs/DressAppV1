@@ -220,10 +220,11 @@ export default function ExpertsDirectory() {
                         <SearchIcon className="absolute right-3 top-3 w-4 h-4 text-[var(--text-color)] pointer-events-none" />
                         <input
                           value={draft.q}
+                          aria-label={t('experts.filters.search')}
                           onChange={(e) => setDraft({ ...draft, q: e.target.value })}
                           onKeyDown={(e) => e.key === 'Enter' && apply()}
                           className="
-                            px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-400 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
+                            px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-500 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
                           "
                           placeholder={t('experts.filters.search')}
                           data-testid="experts-filter-search"
@@ -237,11 +238,12 @@ export default function ExpertsDirectory() {
                       <div className="relative">
                         <input
                           list="experts-profession-suggestions"
+                          aria-label={t('experts.filters.profession')}
                           value={draft.profession}
                           onChange={(e) => setDraft({ ...draft, profession: e.target.value })}
                           onKeyDown={(e) => e.key === 'Enter' && apply()}
                           className="
-                           px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-400 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
+                           px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-500 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
                           "
                           placeholder={t('experts.filters.anyProfession')}
                           data-testid="experts-filter-profession"
@@ -260,10 +262,11 @@ export default function ExpertsDirectory() {
                       <div className="relative">
                         <input
                           value={draft.country}
+                          aria-label={t('experts.filters.country')}
                           onChange={(e) => setDraft({ ...draft, country: e.target.value })}
                           onKeyDown={(e) => e.key === 'Enter' && apply()}
                           className="
-                            px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-400 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
+                            px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-500 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
                           "
                           placeholder={t('pages.expertsDirectory.il_us_fr')}
                           data-testid="experts-filter-country"
@@ -277,11 +280,12 @@ export default function ExpertsDirectory() {
                       <div className="relative">
                         <input
                           value={draft.region}
+                          aria-label={t('experts.filters.region')}
                           onChange={(e) => setDraft({ ...draft, region: e.target.value })}
                           onKeyDown={(e) => e.key === 'Enter' && apply()}
                           placeholder={t('experts.filters.region', { defaultValue: 'City or region' })}
                           className="
-                           px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-400 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
+                           px-[12px] py-[6px] mb-[15px] h-11 w-full rounded-[8px] border border-gray-200 bg-white text-sm text-gray-900 shadow-none outline-none transition-[var(--transition-smooth)] placeholder:text-gray-500 focus:border-[var(--primary-color)] focus:shadow-[0_0_0_3px_rgba(31,92,69,0.1)]
                           "
                           data-testid="experts-filter-region"
                         />

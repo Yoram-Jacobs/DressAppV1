@@ -22,6 +22,12 @@ import { Sparkles, AlertTriangle, ShoppingBag, UserRound, X, ImageOff, Share2 } 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import ShareOutfitModal from '@/components/stylist/ShareOutfitModal';
 import HarmonyBadge from '@/components/stylist/HarmonyBadge';
 import { labelForRole } from '@/lib/taxonomy';
@@ -416,24 +422,25 @@ export function OutfitCanvasFull({ canvas, onClose, embedded = false, sessionId 
 
 /** Convenience wrapper: button + modal, all in one. */
 export function OutfitCanvasMessage({ canvas, sessionId = null }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
       <OutfitCanvasPreview canvas={canvas} onExpand={() => setOpen(true)} />
-      {open && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setOpen(false)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          className="max-w-2xl w-full max-h-[88vh] overflow-y-auto p-0 bg-background border border-border rounded-[12px] shadow-xl gap-0 [&>button]:hidden"
           data-testid="outfit-canvas-modal"
         >
-          <div
-            className="bg-background border border-border rounded-[12px] max-w-2xl w-full max-h-[88vh] overflow-y-auto shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <OutfitCanvasFull canvas={canvas} onClose={() => setOpen(false)} sessionId={sessionId} />
-          </div>
-        </div>
-      )}
+          <DialogTitle className="sr-only">
+            {canvas?.summary || t('components.outfitCanvas.your_outfit', { defaultValue: 'Your outfit' })}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {t('components.outfitCanvas.the_look', { defaultValue: 'The look' })}
+          </DialogDescription>
+          <OutfitCanvasFull canvas={canvas} onClose={() => setOpen(false)} sessionId={sessionId} />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

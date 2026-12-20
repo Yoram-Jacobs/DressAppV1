@@ -63,7 +63,7 @@ export function TransactionLandingScreen() {
         <Text style={s.amount}>{(tx.amount_cents / 100).toFixed(2)} {tx.currency ?? '€'}</Text>
       )}
       {isPending && tx?.role === 'buyer' && (
-        <TouchableOpacity style={[s.confirmBtn, acting && s.confirmBtnDisabled]} onPress={handleConfirm} disabled={acting}>
+        <TouchableOpacity style={[s.confirmBtn, acting && s.confirmBtnDisabled]} onPress={handleConfirm} disabled={acting} accessibilityRole="button" >
           {acting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.confirmBtnText}>{t('market.confirmReceipt', { defaultValue: 'Confirm I received the item' })}</Text>}
         </TouchableOpacity>
       )}

@@ -382,7 +382,7 @@ export function AvatarScreen() {
     <SafeAreaView style={s.safeArea} edges={['top']}>
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <View style={s.header}>
-        <TouchableOpacity onPress={handleBack} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <TouchableOpacity onPress={handleBack} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
           <Lucide.ArrowLeft size={22} color={colors.foreground} />
         </TouchableOpacity>
         <View style={s.headerCenter}>
@@ -395,7 +395,7 @@ export function AvatarScreen() {
           onPress={handleSave}
           disabled={saving}
           activeOpacity={0.8}
-        >
+        accessibilityRole="button" >
           {saving ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -461,7 +461,7 @@ export function AvatarScreen() {
                   style={[s.modePill, avatarMode === mode && { backgroundColor: colors.primary, borderColor: colors.primary }]}
                   onPress={() => setAvatarMode(mode)}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   <Text style={[s.modePillLabel, { color: avatarMode === mode ? '#FFF' : colors.foreground }]}>
                     {mode === 'mannequin'
                       ? t('pages.avatarPage.vector_mannequin', { defaultValue: 'Mannequin' })
@@ -491,7 +491,7 @@ export function AvatarScreen() {
                 style={[s.actionBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                 onPress={() => handlePickPhoto(true)}
                 disabled={photoBusy}
-              >
+              accessibilityRole="button" >
                 <Lucide.Camera size={14} color={colors.foreground} />
                 <Text style={[s.actionBtnText, { color: colors.foreground }]}>
                   {t('profile.takePhoto', { defaultValue: 'Camera' })}
@@ -501,7 +501,7 @@ export function AvatarScreen() {
                 style={[s.actionBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                 onPress={() => handlePickPhoto(false)}
                 disabled={photoBusy}
-              >
+              accessibilityRole="button" >
                 <Lucide.Image size={14} color={colors.foreground} />
                 <Text style={[s.actionBtnText, { color: colors.foreground }]}>
                   {bodyPhotoUrl ? t('profile.replacePhoto', { defaultValue: 'Replace' }) : t('avatar.addPhoto', { defaultValue: 'Gallery' })}
@@ -512,7 +512,7 @@ export function AvatarScreen() {
                   style={[s.actionBtn, { backgroundColor: 'rgba(239, 68, 68, 0.1)', borderColor: '#ef4444' }]}
                   onPress={handleRemovePhoto}
                   disabled={photoBusy}
-                >
+                accessibilityRole="button" >
                   <Lucide.Trash2 size={14} color="#ef4444" />
                   <Text style={[s.actionBtnText, { color: '#ef4444' }]}>
                     {t('avatar.removePhoto', { defaultValue: 'Remove' })}
@@ -541,7 +541,7 @@ export function AvatarScreen() {
                   ]}
                   onPress={() => setSkinColor(color)}
                   activeOpacity={0.8}
-                />
+                accessibilityRole="button" />
               );
             })}
           </ScrollView>
@@ -567,7 +567,7 @@ export function AvatarScreen() {
                   ]}
                   onPress={() => setField('gender', g)}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   <Text style={[s.genderBtnText, { color: isSel ? '#FFF' : colors.foreground }]}>
                     {g === 'female'
                       ? t('pages.avatarPage.female', { defaultValue: 'Female' })
@@ -653,7 +653,7 @@ export function AvatarScreen() {
           onPress={handleSave}
           disabled={saving}
           activeOpacity={0.8}
-        >
+        accessibilityRole="button" >
           {saving ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (

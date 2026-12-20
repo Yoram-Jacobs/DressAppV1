@@ -826,7 +826,7 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                             }
                           }}
                           activeOpacity={0.8}
-                        >
+                        accessibilityRole="button" >
                           <View style={styles.garmentThumbWrap}>
                             {img ? (
                               <Image source={{ uri: img }} style={styles.garmentImg} contentFit="contain" />
@@ -864,7 +864,7 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                     }
                   }}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   <Lucide.Shirt size={14} color={colors.foreground} />
                   <Text style={[styles.actionBtnText, { color: colors.foreground }]}>
                     {t('stylist.tryOnAvatar', { defaultValue: 'Try On' })}
@@ -878,7 +878,7 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                     onPress={() => setShow3DModal(true)}
                     activeOpacity={0.85}
                     testID="daily-3d-tryon-btn"
-                  >
+                  accessibilityRole="button" >
                     <Lucide.Box size={14} color="#38BDF8" />
                     <Text style={styles.pill3DBtnText}>
                       {t('dressing_room_3d.open_button', { defaultValue: '3D Try-On' })}
@@ -892,7 +892,7 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                   onPress={handleNewLook}
                   disabled={generatingDaily}
                   activeOpacity={0.8}
-                >
+                accessibilityRole="button" >
                   {generatingDaily ? (
                     <ActivityIndicator size="small" color={colors.foreground} />
                   ) : (
@@ -911,7 +911,7 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
                     style={[styles.actionBtnPrimary, { backgroundColor: colors.accent }]}
                     onPress={handleWearProposal}
                     activeOpacity={0.8}
-                  >
+                  accessibilityRole="button" >
                     <Lucide.CalendarCheck size={14} color="#FFF" />
                     <Text style={styles.actionBtnPrimaryText}>
                       {isTomorrow
@@ -954,7 +954,7 @@ export function DailySuggestionView({ onTryOn, onEditInPlanner }: DailySuggestio
               onPress={handleNewLook}
               disabled={generatingDaily}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               {generatingDaily ? (
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (

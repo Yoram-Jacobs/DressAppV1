@@ -165,7 +165,7 @@ export function CalendarConnect() {
               style={[styles.disconnectBtn, { borderColor: colors.border }]}
               onPress={handleDisconnect}
               disabled={busy}
-            >
+            accessibilityRole="button" >
               <Lucide.Unlink size={15} color={colors.foreground} />
               <Text style={[styles.disconnectBtnText, { color: colors.foreground }]}>
                 {t('calendar.disconnect', { defaultValue: 'Disconnect Calendar' })}
@@ -176,7 +176,7 @@ export function CalendarConnect() {
               style={[styles.connectBtn, { backgroundColor: colors.accent }]}
               onPress={handleConnect}
               disabled={busy}
-            >
+            accessibilityRole="button" >
               {busy ? (
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (

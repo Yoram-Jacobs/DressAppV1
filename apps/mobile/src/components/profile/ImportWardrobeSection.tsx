@@ -345,7 +345,7 @@ export function ImportWardrobeSection() {
           <TouchableOpacity
             style={[styles.upgradeBannerBtn, { backgroundColor: colors.primary }]}
             onPress={() => navigation.navigate('Pricing')}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.upgradeBannerBtnText, { color: colors.primaryFg }]}>
               {t('common.upgrade', { defaultValue: 'Upgrade' })}
             </Text>
@@ -393,7 +393,7 @@ export function ImportWardrobeSection() {
             ]}
             onPress={() => handleStartImport(app)}
             activeOpacity={0.8}
-          >
+          accessibilityRole="button" >
             <Text style={styles.appIcon}>{app.icon}</Text>
             <View style={styles.appInfo}>
               <Text style={[styles.appName, { color: colors.foreground }]}>{app.name}</Text>
@@ -431,7 +431,7 @@ export function ImportWardrobeSection() {
               <TouchableOpacity
                 onPress={() => !uploadingMedia && setModalVisible(false)}
                 style={[styles.closeBtn, { backgroundColor: colors.secondary }]}
-              >
+              accessibilityRole="button" >
                 <Lucide.X size={18} color={colors.foreground} />
               </TouchableOpacity>
             </View>
@@ -444,7 +444,7 @@ export function ImportWardrobeSection() {
                   activeTab === 'screenshots' && { backgroundColor: colors.background },
                 ]}
                 onPress={() => setActiveTab('screenshots')}
-              >
+              accessibilityRole="button" >
                 <Lucide.ImagePlus
                   size={15}
                   color={activeTab === 'screenshots' ? colors.primary : colors.mutedFg}
@@ -466,7 +466,7 @@ export function ImportWardrobeSection() {
                   activeTab === 'webview' && { backgroundColor: colors.background },
                 ]}
                 onPress={() => setActiveTab('webview')}
-              >
+              accessibilityRole="button" >
                 <Lucide.Globe
                   size={15}
                   color={activeTab === 'webview' ? colors.primary : colors.mutedFg}
@@ -506,7 +506,7 @@ export function ImportWardrobeSection() {
                 onPress={handlePickScreenshotsOrVideo}
                 disabled={uploadingMedia}
                 activeOpacity={0.85}
-              >
+              accessibilityRole="button" >
                 <View style={styles.dropzoneIcons}>
                   <Lucide.ImagePlus size={26} color={colors.primary} />
                   <Lucide.Video size={26} color={colors.primary} />
@@ -528,7 +528,7 @@ export function ImportWardrobeSection() {
                         defaultValue: `${mediaAssets.length} closet frames ready to slice`,
                       })}
                     </Text>
-                    <TouchableOpacity onPress={() => setMediaAssets([])} disabled={uploadingMedia}>
+                    <TouchableOpacity onPress={() => setMediaAssets([])} disabled={uploadingMedia} accessibilityRole="button" >
                       <Text style={[styles.clearText, { color: colors.destructive || '#ef4444' }]}>
                         {t('common.clear', { defaultValue: 'Clear' })}
                       </Text>
@@ -559,7 +559,7 @@ export function ImportWardrobeSection() {
                 ]}
                 disabled={mediaAssets.length === 0 || uploadingMedia}
                 onPress={handleSliceAndImport}
-              >
+              accessibilityRole="button" >
                 {uploadingMedia ? (
                   <>
                     <ActivityIndicator size="small" color={colors.primaryFg} />
@@ -626,7 +626,7 @@ export function ImportWardrobeSection() {
                   ]}
                   onPress={handleStartWebViewScan}
                   disabled={webScanning}
-                >
+                accessibilityRole="button" >
                   {webScanning ? (
                     <ActivityIndicator size="small" color={colors.primaryFg} />
                   ) : (

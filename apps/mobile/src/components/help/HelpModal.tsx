@@ -760,7 +760,7 @@ export function HelpModal() {
               ]}
               onPress={() => setTopicDropdownOpen(!topicDropdownOpen)}
               activeOpacity={0.8}
-            >
+            accessibilityRole="button" >
               <Text style={[styles.topicDropdownText, { color: colors.foreground, textAlign }]} numberOfLines={1}>
                 {t(currentTopic.labelKey, { defaultValue: currentTopic.defaultLabel })}
               </Text>
@@ -769,7 +769,7 @@ export function HelpModal() {
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={closeHelp} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity onPress={closeHelp} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -803,7 +803,7 @@ export function HelpModal() {
                               { flexDirection: rowDir },
                             ]}
                             onPress={() => handleTopicSelect(item.id)}
-                          >
+                          accessibilityRole="button" >
                             {renderTopicIcon(item.iconName, 16, isSelected ? colors.primary : colors.mutedFg)}
                             <Text
                               style={[
@@ -831,7 +831,7 @@ export function HelpModal() {
                   style={[styles.backBtn, { backgroundColor: colors.secondary, borderColor: colors.border, flexDirection: rowDir }]}
                   onPress={() => setViewingGuide(false)}
                   activeOpacity={0.7}
-                >
+                accessibilityRole="button" >
                   <Lucide.ArrowLeft size={16} color={colors.foreground} />
                   <Text style={[styles.backBtnText, { color: colors.foreground }]}>
                     {t('help.backToSummary', { defaultValue: 'Back to Summary' })}
@@ -861,7 +861,7 @@ export function HelpModal() {
                 {renderLayer1Cards()}
 
                 <View style={[styles.footerRow, isRtl ? { justifyContent: 'flex-start' } : { justifyContent: 'flex-end' }]}>
-                  <TouchableOpacity style={[styles.learnMoreBtn, { flexDirection: rowDir }]} onPress={handleLearnMore} disabled={loadingGuide} activeOpacity={0.7}>
+                  <TouchableOpacity style={[styles.learnMoreBtn, { flexDirection: rowDir }]} onPress={handleLearnMore} disabled={loadingGuide} activeOpacity={0.7} accessibilityRole="button" >
                     {loadingGuide ? (
                       <ActivityIndicator size="small" color={colors.primary} />
                     ) : (

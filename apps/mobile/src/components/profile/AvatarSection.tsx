@@ -227,7 +227,7 @@ export function AvatarSection({
             onPress={() => setPickerModalType('face')}
             activeOpacity={0.8}
             disabled={processing === 'face'}
-          >
+          accessibilityRole="button" >
             {processing === 'face' ? (
               <View style={styles.photoPlaceholder}>
                 <ActivityIndicator size="small" color={colors.accent} />
@@ -270,7 +270,7 @@ export function AvatarSection({
             onPress={() => setPickerModalType('body')}
             activeOpacity={0.8}
             disabled={processing === 'body'}
-          >
+          accessibilityRole="button" >
             {processing === 'body' ? (
               <View style={styles.photoPlaceholder}>
                 <ActivityIndicator size="small" color={colors.accent} />
@@ -319,7 +319,7 @@ export function AvatarSection({
                       isSelected && [styles.skinCircleSelected, { borderColor: colors.accent }],
                     ]}
                     onPress={() => setSkinTone(hex)}
-                  >
+                  accessibilityRole="button" >
                     {isSelected && <Lucide.Check size={12} color="#FFF" />}
                   </TouchableOpacity>
                 );
@@ -339,7 +339,7 @@ export function AvatarSection({
               <TouchableOpacity
                 style={[styles.avatarTogglePill, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => setViewMode('mannequin')}
-              >
+              accessibilityRole="button" >
                 <Lucide.Layers size={12} color={colors.accent} />
                 <Text style={[styles.avatarToggleText, { color: colors.foreground }]}>
                   {t('avatar.showMannequin', { defaultValue: 'Mannequin' })}
@@ -364,7 +364,7 @@ export function AvatarSection({
                 <TouchableOpacity
                   style={[styles.avatarTogglePill, { backgroundColor: colors.card, borderColor: colors.border }]}
                   onPress={() => setViewMode('real')}
-                >
+                accessibilityRole="button" >
                   <Lucide.User size={12} color={colors.accent} />
                   <Text style={[styles.avatarToggleText, { color: colors.foreground }]}>
                     {t('avatar.showRealBody', { defaultValue: 'Real Body' })}
@@ -389,7 +389,7 @@ export function AvatarSection({
         style={[styles.saveBtn, { backgroundColor: colors.accent }]}
         onPress={handleSaveAvatar}
         disabled={saving}
-      >
+      accessibilityRole="button" >
         {saving ? (
           <ActivityIndicator size="small" color="#FFF" />
         ) : (
@@ -411,12 +411,12 @@ export function AvatarSection({
           style={styles.modalBackdrop}
           activeOpacity={1}
           onPress={() => setPickerModalType(null)}
-        >
+        accessibilityRole="button" >
           <TouchableOpacity
             activeOpacity={1}
             style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={(e) => e.stopPropagation()}
-          >
+          accessibilityRole="button" >
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {pickerModalType === 'face'
@@ -427,7 +427,7 @@ export function AvatarSection({
                 onPress={() => setPickerModalType(null)}
                 style={[styles.modalCloseBtn, { backgroundColor: colors.secondary, borderColor: colors.border, borderWidth: 1 }]}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              >
+              accessibilityRole="button" >
                 <Lucide.X size={18} color={colors.foreground} />
               </TouchableOpacity>
             </View>
@@ -436,7 +436,7 @@ export function AvatarSection({
               <TouchableOpacity
                 style={[styles.modalOptionItem, { borderColor: colors.border }]}
                 onPress={() => pickerModalType && handlePickFromSource(pickerModalType, 'camera')}
-              >
+              accessibilityRole="button" >
                 <View style={[styles.modalOptionIconWrap, { backgroundColor: colors.secondary }]}>
                   <Lucide.Camera size={18} color={colors.accent} />
                 </View>
@@ -448,7 +448,7 @@ export function AvatarSection({
               <TouchableOpacity
                 style={[styles.modalOptionItem, { borderColor: colors.border }]}
                 onPress={() => pickerModalType && handlePickFromSource(pickerModalType, 'library')}
-              >
+              accessibilityRole="button" >
                 <View style={[styles.modalOptionIconWrap, { backgroundColor: colors.secondary }]}>
                   <Lucide.Image size={18} color={colors.accent} />
                 </View>
@@ -461,7 +461,7 @@ export function AvatarSection({
                 <TouchableOpacity
                   style={[styles.modalOptionItem, { borderColor: 'rgba(239,68,68,0.25)' }]}
                   onPress={() => pickerModalType && handleRemovePhoto(pickerModalType)}
-                >
+                accessibilityRole="button" >
                   <View style={[styles.modalOptionIconWrap, { backgroundColor: 'rgba(239,68,68,0.1)' }]}>
                     <Lucide.Trash2 size={18} color="#EF4444" />
                   </View>

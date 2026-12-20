@@ -148,7 +148,7 @@ export function AdTicker({ placement = 'footer', limit = 6, style }: AdTickerPro
           onPress={handlePress}
           activeOpacity={0.8}
           style={styles.adContent}
-        >
+        accessibilityRole="button" >
           {creative.image_url ? (
             <Image source={{ uri: creative.image_url }} style={styles.adImg} />
           ) : null}

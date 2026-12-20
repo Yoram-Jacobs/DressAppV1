@@ -901,6 +901,7 @@ export default function Home() {
   }, [migrationStep]);
   return (
     <>
+      <h1 className="sr-only">DressApp</h1>
       {/* Home-banner-start */}
       <section
         id="home"
@@ -2159,10 +2160,13 @@ export default function Home() {
 
                   <input
                     type="text"
+                    aria-label={t("home.stylistPreview.inputPlaceholder", {
+                      defaultValue: "Tell your stylist what you need…",
+                    })}
                     placeholder={t("home.stylistPreview.inputPlaceholder", {
                       defaultValue: "Tell your stylist what you need…",
                     })}
-                    className="min-w-0 flex-1 border-0 bg-transparent px-1 text-[12px] text-[var(--dark-color)] outline-none placeholder:text-black/40 focus:ring-0"
+                    className="min-w-0 flex-1 border-0 bg-transparent px-1 text-[12px] text-[var(--dark-color)] placeholder:text-black/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-brand focus-visible:ring-offset-1 rounded-md"
                   />
 
                   <button

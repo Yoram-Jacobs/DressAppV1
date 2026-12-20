@@ -186,7 +186,7 @@ export function OutfitsScreen() {
           style={styles.cardHeader}
           onPress={() => setExpanded(isExpanded ? null : item.id)}
           activeOpacity={0.8}
-        >
+        accessibilityRole="button" >
           {/* Garments Preview Thumbnails Grid */}
           <View style={[styles.thumbCollage, { backgroundColor: colors.cardOffWhite }]}>
             {garments.length > 0 ? (
@@ -236,7 +236,7 @@ export function OutfitsScreen() {
               style={styles.headerIconBtn}
               onPress={() => handleDelete(item)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
+            accessibilityRole="button" >
               <Lucide.Trash2 size={16} color={colors.mutedFg} />
             </TouchableOpacity>
 
@@ -293,7 +293,7 @@ export function OutfitsScreen() {
                     previousTab: 'daily',
                   });
                 }}
-              >
+              accessibilityRole="button" >
                 <Lucide.UserCheck size={14} color="#FFF" />
                 <Text style={styles.tryOnBtnText}>{t('outfits.tryOnAvatar', { defaultValue: 'Try on Avatar' })}</Text>
               </TouchableOpacity>
@@ -301,7 +301,7 @@ export function OutfitsScreen() {
               <TouchableOpacity
                 style={[styles.shareBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                 onPress={() => handleShare(item)}
-              >
+              accessibilityRole="button" >
                 <Lucide.Share2 size={14} color={colors.foreground} />
                 <Text style={[styles.shareBtnText, { color: colors.foreground }]}>{t('common.share', { defaultValue: 'Share' })}</Text>
               </TouchableOpacity>
@@ -323,7 +323,7 @@ export function OutfitsScreen() {
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
+          accessibilityRole="button" >
             <BackIcon size={20} color={colors.foreground} />
           </TouchableOpacity>
           <View>
@@ -339,7 +339,7 @@ export function OutfitsScreen() {
         <TouchableOpacity
           style={[styles.avatarBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
           onPress={() => navigation.navigate('Avatar')}
-        >
+        accessibilityRole="button" >
           <Lucide.User size={14} color={colors.foreground} />
           <Text style={[styles.avatarBtnText, { color: colors.foreground }]}>
             {t('outfits.avatarBtn', { defaultValue: 'Avatar' })}
@@ -364,7 +364,7 @@ export function OutfitsScreen() {
           <TouchableOpacity
             style={[styles.createFirstBtn, { backgroundColor: colors.primary }]}
             onPress={() => navigation.navigate('Stylist')}
-          >
+          accessibilityRole="button" >
             <Lucide.Sparkles size={16} color="#FFF" />
             <Text style={styles.createFirstBtnText}>
               {t('outfits.openStylist', { defaultValue: 'Open AI Stylist' })}

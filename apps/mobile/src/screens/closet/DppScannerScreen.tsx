@@ -95,10 +95,10 @@ export function DppScannerScreen() {
         <Text style={s.permIcon}>📷</Text>
         <Text style={s.permTitle}>{t('closetAdd.cameraPermTitle', { defaultValue: 'Camera access needed' })}</Text>
         <Text style={s.permBody}>{t('dpp.cameraPermBody', { defaultValue: 'Allow camera access to scan Digital Product Passport QR codes.' })}</Text>
-        <TouchableOpacity style={s.permBtn} onPress={requestPermission}>
+        <TouchableOpacity style={s.permBtn} onPress={requestPermission} accessibilityRole="button" >
           <Text style={s.permBtnText}>{t('closetAdd.allowCamera', { defaultValue: 'Allow camera' })}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={s.cancelLink}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={s.cancelLink} accessibilityRole="button" >
           <Text style={s.cancelLinkText}>{t('common.cancel', { defaultValue: 'Cancel' })}</Text>
         </TouchableOpacity>
       </SafeAreaView>
@@ -140,7 +140,7 @@ export function DppScannerScreen() {
               <Text style={s.processingText}>{t('dpp.processing', { defaultValue: 'Reading passport…' })}</Text>
             </View>
           )}
-          <TouchableOpacity style={s.cancelBtn} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={s.cancelBtn} onPress={() => navigation.goBack()} accessibilityRole="button" >
             <Text style={s.cancelBtnText}>{t('common.cancel', { defaultValue: 'Cancel' })}</Text>
           </TouchableOpacity>
         </View>

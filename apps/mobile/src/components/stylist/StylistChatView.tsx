@@ -1164,7 +1164,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                           <TouchableOpacity
                             style={[styles.saveOutfitBtn, { backgroundColor: colors.accent }]}
                             onPress={() => handleSaveOutfit(outfit)}
-                          >
+                          accessibilityRole="button" >
                             <Lucide.BookmarkCheck size={14} color="#FFF" />
                             <Text style={styles.saveOutfitBtnText}>
                               {t('stylist.saveLook', { defaultValue: 'Save Look' })}
@@ -1175,7 +1175,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                             <TouchableOpacity
                               style={[styles.tryOnBtn, { backgroundColor: colors.card, borderColor: colors.accent }]}
                               onPress={() => onSelectOutfitForTryOn(outfit)}
-                            >
+                            accessibilityRole="button" >
                               <Lucide.UserCheck size={14} color={colors.accent} />
                               <Text style={[styles.tryOnBtnText, { color: colors.accent }]}>
                                 {t('stylist.virtualFitting', { defaultValue: 'Try On' })}
@@ -1251,7 +1251,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
               style={[styles.shortcutBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={handleTriggerDailySuggestion}
               disabled={loading}
-            >
+            accessibilityRole="button" >
               <Lucide.Sparkles size={13} color={colors.accent} />
               <Text style={[styles.shortcutBtnText, { color: colors.foreground }]}>
                 {t('stylist.dailySuggestion', { defaultValue: 'Daily Suggestion' })}
@@ -1262,7 +1262,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
               style={[styles.shortcutBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={() => setEventModalOpen(true)}
               disabled={loading}
-            >
+            accessibilityRole="button" >
               <Lucide.Calendar size={13} color={colors.accent} />
               <Text style={[styles.shortcutBtnText, { color: colors.foreground }]}>
                 {t('stylist.planEventOutfit', { defaultValue: 'Plan Event Outfit' })}
@@ -1272,7 +1272,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
             <TouchableOpacity
               style={[styles.shortcutBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={handleTrendScoutShortcut}
-            >
+            accessibilityRole="button" >
               <Lucide.TrendingUp size={13} color={colors.accent} />
               <Text style={[styles.shortcutBtnText, { color: colors.foreground }]}>
                 {t('home.trendScout', { defaultValue: 'Trend-Scout' })}
@@ -1282,7 +1282,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
             <TouchableOpacity
               style={[styles.shortcutBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={handleAskProfessionalShortcut}
-            >
+            accessibilityRole="button" >
               <Lucide.UserCheck size={13} color={colors.accent} />
               <Text style={[styles.shortcutBtnText, { color: colors.foreground }]}>
                 {t('experts.askProfessional', { defaultValue: 'Ask a professional' })}
@@ -1324,7 +1324,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                     : t('stylist.photoAttached', { defaultValue: 'Photo for stylist analysis' })}
                 </Text>
               </View>
-              <TouchableOpacity onPress={handleClearAttachment} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <TouchableOpacity onPress={handleClearAttachment} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
                 <Lucide.X size={16} color={colors.mutedFg} />
               </TouchableOpacity>
             </View>
@@ -1368,7 +1368,11 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
               placeholderTextColor={colors.mutedFg}
               multiline
               maxLength={500}
-            />
+            accessibilityLabel={
+                isRecording
+                  ? t('stylist.listening', { defaultValue: 'Listening...' })
+                  : t('stylist.composerPlaceholder', { defaultValue: 'Ask what to wear...' })
+              } />
 
             <TouchableOpacity
               style={[
@@ -1377,7 +1381,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                 { backgroundColor: isRecording ? '#EF4444' : colors.secondary, borderColor: colors.border, borderWidth: 1 },
               ]}
               onPress={isRecording ? stopRecording : startRecording}
-            >
+            accessibilityRole="button" >
               <Lucide.Mic size={18} color={isRecording ? '#FFF' : colors.foreground} />
             </TouchableOpacity>
 
@@ -1388,7 +1392,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
               ]}
               onPress={() => handleSendText()}
               disabled={(!inputQuery.trim() && !attachedImage && !attachedClosetItem) || loading}
-            >
+            accessibilityRole="button" >
               <Lucide.Send
                 size={16}
                 color={inputQuery.trim() || attachedImage || attachedClosetItem ? '#FFF' : colors.mutedFg}
@@ -1412,7 +1416,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   {t('stylist.planEventOutfitTitle', { defaultValue: 'Plan Event Outfit' })}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setEventModalOpen(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <TouchableOpacity onPress={() => setEventModalOpen(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
                 <Lucide.X size={20} color={colors.foreground} />
               </TouchableOpacity>
             </View>
@@ -1432,7 +1436,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   placeholderTextColor={colors.mutedFg}
                   value={eventForm.event_name}
                   onChangeText={(val) => setEventForm((prev) => ({ ...prev, event_name: val }))}
-                />
+                accessibilityLabel={t('stylist.eventNamePlaceholder', { defaultValue: 'e.g. Birthday Party, Dinner, Wedding' })} />
               </View>
 
               {/* Location */}
@@ -1449,7 +1453,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   placeholderTextColor={colors.mutedFg}
                   value={eventForm.location}
                   onChangeText={(val) => setEventForm((prev) => ({ ...prev, location: val }))}
-                />
+                accessibilityLabel={t('stylist.locationPlaceholder', { defaultValue: 'e.g. Rooftop Restaurant, Beach' })} />
               </View>
 
               {/* Date Picker Section */}
@@ -1486,7 +1490,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                           },
                         ]}
                         onPress={() => setEventForm((prev) => ({ ...prev, date: p.val }))}
-                      >
+                      accessibilityRole="button" >
                         <Text style={[styles.presetChipText, { color: isSelected ? '#FFF' : colors.foreground }]}>
                           {p.label}
                         </Text>
@@ -1504,7 +1508,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   placeholderTextColor={colors.mutedFg}
                   value={eventForm.date}
                   onChangeText={(val) => setEventForm((prev) => ({ ...prev, date: val }))}
-                />
+                accessibilityLabel="YYYY-MM-DD" />
               </View>
 
               {/* Time Picker Section */}
@@ -1541,7 +1545,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                           },
                         ]}
                         onPress={() => setEventForm((prev) => ({ ...prev, time: p.val }))}
-                      >
+                      accessibilityRole="button" >
                         <Text style={[styles.presetChipText, { color: isSelected ? '#FFF' : colors.foreground }]}>
                           {p.label}
                         </Text>
@@ -1559,7 +1563,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   placeholderTextColor={colors.mutedFg}
                   value={eventForm.time}
                   onChangeText={(val) => setEventForm((prev) => ({ ...prev, time: val }))}
-                />
+                accessibilityLabel="HH:MM" />
               </View>
 
               {/* Dress Code / Demands */}
@@ -1580,14 +1584,16 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   numberOfLines={3}
                   value={eventForm.prompt}
                   onChangeText={(val) => setEventForm((prev) => ({ ...prev, prompt: val }))}
-                />
+                accessibilityLabel={t('stylist.promptPlaceholder', {
+                    defaultValue: 'Describe what you need e.g. informal outdoor setting, casual chic, warm',
+                  })} />
               </View>
 
               <View style={[styles.modalActionRow, isRtl ? { flexDirection: 'row-reverse' } : { flexDirection: 'row' }]}>
                 <TouchableOpacity
                   style={[styles.modalCancelBtn, { borderColor: colors.border }]}
                   onPress={() => setEventModalOpen(false)}
-                >
+                accessibilityRole="button" >
                   <Text style={[styles.modalCancelText, { color: colors.foreground }]}>
                     {t('common.cancel', { defaultValue: 'Cancel' })}
                   </Text>
@@ -1600,7 +1606,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   ]}
                   onPress={handleTriggerEventProposal}
                   disabled={!eventForm.prompt.trim() || loading}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       styles.modalSubmitText,
@@ -1627,7 +1633,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
             <TouchableOpacity
               style={[styles.pickerOptionRow, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
               onPress={handleTakePhoto}
-            >
+            accessibilityRole="button" >
               <View style={[styles.pickerIconWrap, { backgroundColor: 'rgba(31, 111, 107, 0.12)' }]}>
                 <Lucide.Camera size={22} color={colors.accent} />
               </View>
@@ -1644,7 +1650,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
             <TouchableOpacity
               style={[styles.pickerOptionRow, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
               onPress={handlePickImageLibrary}
-            >
+            accessibilityRole="button" >
               <View style={[styles.pickerIconWrap, { backgroundColor: 'rgba(31, 111, 107, 0.12)' }]}>
                 <Lucide.Image size={22} color={colors.accent} />
               </View>
@@ -1664,7 +1670,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                 setImagePickerModalOpen(false);
                 setClosetPickerModalOpen(true);
               }}
-            >
+            accessibilityRole="button" >
               <View style={[styles.pickerIconWrap, { backgroundColor: 'rgba(31, 111, 107, 0.12)' }]}>
                 <Lucide.Shirt size={22} color={colors.accent} />
               </View>
@@ -1681,7 +1687,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
             <TouchableOpacity
               style={[styles.modalCancelBtn, { borderColor: colors.border, marginTop: 8, alignItems: 'center' }]}
               onPress={() => setImagePickerModalOpen(false)}
-            >
+            accessibilityRole="button" >
               <Text style={[styles.modalCancelText, { color: colors.foreground }]}>
                 {t('common.cancel', { defaultValue: 'Cancel' })}
               </Text>
@@ -1701,7 +1707,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                   {t('stylist.selectClosetItem', { defaultValue: 'Select Closet Item' })}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setClosetPickerModalOpen(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <TouchableOpacity onPress={() => setClosetPickerModalOpen(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
                 <Lucide.X size={20} color={colors.foreground} />
               </TouchableOpacity>
             </View>
@@ -1715,7 +1721,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                 placeholderTextColor={colors.mutedFg}
                 value={closetSearch}
                 onChangeText={setClosetSearch}
-              />
+              accessibilityLabel={t('closet.searchPlaceholder', { defaultValue: 'Search items...' })} />
             </View>
 
             {/* Grid */}
@@ -1734,7 +1740,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
                       key={item.id || item._id}
                       style={[styles.closetItemCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                       onPress={() => handleSelectClosetItem(item)}
-                    >
+                    accessibilityRole="button" >
                       {img ? (
                         <Image source={{ uri: img }} style={[styles.closetItemThumb, { backgroundColor: colors.cardOffWhite }]} resizeMode="contain" />
                       ) : (

@@ -122,7 +122,7 @@ export function OutfitAestheticNotice({
           },
         ]}
         testID="outfit-aesthetic-badge"
-      >
+      accessibilityRole="button" >
         <Lucide.AlertTriangle size={13} color={hasCritical ? '#FFFFFF' : palette.icon} />
         <Text
           style={[
@@ -323,7 +323,7 @@ export function OutfitAestheticNotice({
                             ]}
                             onPress={() => onReplaceItem(repRole, rep.rawItem || rep, iss)}
                             activeOpacity={0.75}
-                          >
+                          accessibilityRole="button" >
                             {chipBody}
                           </TouchableOpacity>
                         );

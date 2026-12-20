@@ -170,7 +170,7 @@ export function HairSection({
             onChangeText={setHairColor}
             placeholder={t('profile.hairColorPlaceholder', { defaultValue: 'e.g. Dark Brown, Blonde' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.hairColorPlaceholder', { defaultValue: 'e.g. Dark Brown, Blonde' })} />
         </View>
         <View style={styles.halfField}>
           <Text style={[styles.label, { color: colors.foreground }]}>
@@ -182,7 +182,7 @@ export function HairSection({
             onChangeText={setHairStyle}
             placeholder={t('profile.hairStylePlaceholder', { defaultValue: 'e.g. Layered Bob, Buzz' })}
             placeholderTextColor={colors.mutedFg}
-          />
+          accessibilityLabel={t('profile.hairStylePlaceholder', { defaultValue: 'e.g. Layered Bob, Buzz' })} />
         </View>
       </View>
     </View>

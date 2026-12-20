@@ -655,7 +655,7 @@ export function VirtualTryOnView({
                 ]}
                 onPress={() => setAvatarMode('photo')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Lucide.Camera size={13} color={avatarMode === 'photo' ? '#fff' : colors.mutedFg} />
                 <Text
                   style={[
@@ -676,7 +676,7 @@ export function VirtualTryOnView({
                 ]}
                 onPress={() => setAvatarMode('mannequin')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <Lucide.User size={13} color={avatarMode === 'mannequin' ? '#fff' : colors.mutedFg} />
                 <Text
                   style={[
@@ -717,7 +717,7 @@ export function VirtualTryOnView({
               onChangeText={setEditNameInput}
               placeholder={t('outfits.namePlaceholder', { defaultValue: 'Outfit name' })}
               placeholderTextColor={colors.mutedFg}
-            />
+            accessibilityLabel={t('outfits.namePlaceholder', { defaultValue: 'Outfit name' })} />
             <Text style={[styles.inlineEditLabel, { color: colors.mutedFg }]}>
               {t('outfits.editDescription', { defaultValue: 'Description' })}
             </Text>
@@ -729,7 +729,7 @@ export function VirtualTryOnView({
               placeholderTextColor={colors.mutedFg}
               multiline
               numberOfLines={3}
-            />
+            accessibilityLabel={t('outfits.editDescription', { defaultValue: 'Description' })} />
             <View style={[styles.modalBtnRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
               <TouchableOpacity
                 style={[styles.modalBtn, { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }]}
@@ -737,7 +737,7 @@ export function VirtualTryOnView({
                   setIsEditingOutfit(false);
                   setSelectedSwapKeys([]);
                 }}
-              >
+              accessibilityRole="button" >
                 <Text style={[styles.modalBtnText, { color: colors.foreground }]}>
                   {t('common.cancel', { defaultValue: 'Cancel' })}
                 </Text>
@@ -746,7 +746,7 @@ export function VirtualTryOnView({
                 style={[styles.modalBtn, { backgroundColor: colors.primary, opacity: savingEdits ? 0.7 : 1 }]}
                 onPress={handleSaveOutfitEdits}
                 disabled={savingEdits}
-              >
+              accessibilityRole="button" >
                 {savingEdits ? (
                   <ActivityIndicator size="small" color="#FFF" />
                 ) : (
@@ -917,7 +917,7 @@ export function VirtualTryOnView({
                           : (isVisible ? colors.primary : colors.border),
                       },
                     ]}
-                  >
+                  accessibilityRole="button" >
                     {/* Left: Thumbnail opens ItemDetail */}
                     <TouchableOpacity
                       style={[styles.layerIconBox, { backgroundColor: colors.card }]}
@@ -931,7 +931,7 @@ export function VirtualTryOnView({
                         handleOpenItemDetail(g);
                       }}
                       activeOpacity={0.7}
-                    >
+                    accessibilityRole="button" >
                       {g.image_url ? (
                         <Image source={{ uri: resolveImageUrl(g.image_url) }} style={styles.layerThumb} resizeMode="contain" />
                       ) : (
@@ -952,7 +952,7 @@ export function VirtualTryOnView({
                         handleOpenItemDetail(g);
                       }}
                       activeOpacity={0.7}
-                    >
+                    accessibilityRole="button" >
                       <Text style={[styles.layerRole, { color: colors.accent }]}>
                         {labelForRole(slot, t, g).toUpperCase()}
                       </Text>
@@ -980,7 +980,7 @@ export function VirtualTryOnView({
                         style={[styles.layerTogglePill, { backgroundColor: isVisible ? colors.primary : colors.card }]}
                         onPress={() => toggleLayer(slot)}
                         activeOpacity={0.8}
-                      >
+                      accessibilityRole="button" >
                         <Lucide.Eye size={13} color={isVisible ? '#FFF' : colors.mutedFg} />
                         <Text style={[styles.layerToggleText, { color: isVisible ? '#FFF' : colors.mutedFg }]}>
                           {isVisible ? t('stylist.fitted', { defaultValue: 'Fitted' }) : t('stylist.hidden', { defaultValue: 'Hidden' })}

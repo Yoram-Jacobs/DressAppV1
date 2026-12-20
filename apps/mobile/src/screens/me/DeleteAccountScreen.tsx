@@ -60,13 +60,13 @@ export function DeleteAccountScreen() {
         activeOutlineColor={colors.destructive}
         textColor={colors.foreground}
         style={s.input}
-      />
+      accessibilityLabel={t('deleteAccount.passwordLabel', { defaultValue: 'Confirm your password (optional)' })} />
 
       <TouchableOpacity
         style={[s.deleteBtn, deleting && s.deleteBtnDisabled]}
         onPress={handleDelete}
         disabled={deleting}
-      >
+      accessibilityRole="button" >
         {deleting
           ? <ActivityIndicator color="#fff" size="small" />
           : <Text style={s.deleteBtnText}>{t('deleteAccount.confirm', { defaultValue: 'Delete my account permanently' })}</Text>}

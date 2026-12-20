@@ -162,7 +162,7 @@ export default function OutfitPiecePreview({
     return (
       <div
         className={cn(
-          'relative w-full h-full flex items-center justify-center bg-stone-100/80 dark:bg-stone-900/40 text-stone-400 text-xs select-none',
+          'relative w-full h-full flex items-center justify-center bg-stone-100/80 dark:bg-stone-900/40 text-stone-600 text-xs select-none',
           className
         )}
         data-testid="outfit-piece-preview-empty"

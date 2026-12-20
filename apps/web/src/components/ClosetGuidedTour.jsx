@@ -399,6 +399,17 @@ export default function ClosetGuidedTour({
     };
   }, [tourOpen, tourStep, updateSpotlight]);
 
+  useEffect(() => {
+    if (!tourOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        handleCloseTour();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tourOpen]);
+
   const handleCloseTour = () => {
     setTourOpen(false);
     try {
@@ -806,6 +817,7 @@ export default function ClosetGuidedTour({
           className="fixed inset-0 z-[120] pointer-events-auto"
           role="dialog"
           aria-modal="true"
+          aria-label={currentTourStep?.badge || t('tour.guidedTour', { defaultValue: 'Guided tour' })}
           data-testid="closet-guided-tour-overlay"
         >
           {/* Dimmed backdrop when no target rect is found */}

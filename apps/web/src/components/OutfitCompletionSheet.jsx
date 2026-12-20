@@ -549,7 +549,7 @@ export function OutfitCompletionSheet({
                           aria-label={t("common.remove", {
                             defaultValue: "Remove",
                           })}
-                          className="absolute -top-1.5 -end-1.5 h-5 w-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-sm z-30"
+                          className="absolute -top-1.5 -end-1.5 h-6 w-6 min-w-[24px] min-h-[24px] rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow-sm z-30"
                           data-testid={`outfit-completion-anchor-remove-${idx}`}
                         >
                           <X className="h-3 w-3" strokeWidth={3} />

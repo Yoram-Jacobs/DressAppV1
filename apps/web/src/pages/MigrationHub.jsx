@@ -519,7 +519,18 @@ export default function MigrationHub() {
   // ═════════════════════════════════════════════════════════════════
   if (activeBrowserApp) {
     return (
-      <div className="fixed inset-0 z-50 bg-white flex flex-col animate-in fade-in duration-200">
+      <div
+        className="fixed inset-0 z-50 bg-white flex flex-col animate-in fade-in duration-200"
+        role="dialog"
+        aria-modal="true"
+        aria-label={activeBrowserApp.name}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            if (agentModalOpen) setAgentModalOpen(false);
+            else setActiveBrowserApp(null);
+          }
+        }}
+      >
         {/* Browser Top Navigation Bar */}
         <div className="bg-slate-900 text-white px-3 py-2 flex items-center justify-between shadow-md shrink-0 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -687,7 +698,12 @@ export default function MigrationHub() {
 
         {/* Migration Agent Bottom Sheet / Modal */}
         {agentModalOpen && (
-          <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
+          <div
+            className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('migrationHub.agentSheetTitle', { name: activeBrowserApp.name, defaultValue: `${activeBrowserApp.name} Wardrobe Migration Agent` })}
+          >
             <Card className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-border bg-white shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
               {/* Sheet Header */}
               <div className="p-4 border-b border-border bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between shrink-0">
@@ -711,6 +727,7 @@ export default function MigrationHub() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setAgentModalOpen(false)}
+                  aria-label={t('common.close', { defaultValue: 'Close' })}
                   className="text-white/80 hover:text-white hover:bg-slate-800 h-8 w-8 p-0 rounded-full"
                 >
                   <X className="w-4 h-4" />
@@ -1103,7 +1120,7 @@ export default function MigrationHub() {
                     <button
                       type="button"
                       onClick={() => toggleSavePlatform(platform.id)}
-                      className="p-1.5 text-slate-400 hover:text-amber-500 rounded-lg hover:bg-slate-50 transition-colors"
+                      className="p-1.5 text-slate-600 hover:text-amber-500 rounded-lg hover:bg-slate-50 transition-colors"
                       title={isSaved ? 'Remove from favorites' : 'Save to favorites'}
                     >
                       <Star className={`w-4 h-4 ${isSaved ? 'text-amber-500 fill-amber-500' : ''}`} />

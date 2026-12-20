@@ -327,6 +327,9 @@ export default function StylistGuidedTour() {
   return (
     <div
       className="fixed inset-0 z-50 overflow-hidden pointer-events-auto select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label={currentStep?.title || t('stylist.tourTitle', { defaultValue: 'Stylist guided tour' })}
       data-testid="stylist-guided-tour-overlay"
     >
       {/* Dimmed backdrop with cutout spotlight */}

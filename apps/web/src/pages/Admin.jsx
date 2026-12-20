@@ -442,10 +442,10 @@ function FunnelHighlights({ funnel }) {
     <div className="bg-white border border-border shadow-sm p-5 rounded-[12px] space-y-4" data-testid="admin-funnel-highlights">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h3 className="font-bold text-dark-brand text-[16px] flex items-center gap-2">
+          <h2 className="font-bold text-dark-brand text-[16px] flex items-center gap-2">
             <Filter className="h-4 w-4 text-primary-brand" />
             {t('admin.funnelTitle', { defaultValue: 'Funnel & Conversion Metrics' })}
-          </h3>
+          </h2>
           <p className="text-[12px] text-text-brand mt-0.5">
             {t('admin.funnelSubtitle', { defaultValue: 'Baseline upload completion rates vs. trial opt-ins & conversion lift' })}
           </p>

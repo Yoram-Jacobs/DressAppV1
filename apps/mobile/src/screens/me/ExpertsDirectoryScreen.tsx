@@ -232,7 +232,7 @@ export function ExpertsDirectoryScreen() {
 
         <View style={[s.links, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
           {item.email ? (
-            <TouchableOpacity style={s.link} onPress={() => Linking.openURL(`mailto:${item.email}`)}>
+            <TouchableOpacity style={s.link} onPress={() => Linking.openURL(`mailto:${item.email}`)} accessibilityRole="button" >
               <Lucide.Mail size={13} color={colors.foreground} />
               <Text style={s.linkText}>{t('experts.email', { defaultValue: 'Email' })}</Text>
             </TouchableOpacity>
@@ -246,7 +246,7 @@ export function ExpertsDirectoryScreen() {
                   console.warn('[Experts] Call error:', err);
                 });
               }}
-            >
+            accessibilityRole="button" >
               <Lucide.Phone size={13} color={colors.foreground} />
               <Text style={s.linkText}>{t('experts.callNow', { defaultValue: 'Call' })}</Text>
             </TouchableOpacity>
@@ -258,7 +258,7 @@ export function ExpertsDirectoryScreen() {
                 const url = item.website!.startsWith('http') ? item.website! : `https://${item.website!}`;
                 Linking.openURL(url);
               }}
-            >
+            accessibilityRole="button" >
               <Lucide.Globe size={13} color={colors.foreground} />
               <Text style={s.linkText}>{t('experts.website', { defaultValue: 'Website' })}</Text>
             </TouchableOpacity>
@@ -282,7 +282,7 @@ export function ExpertsDirectoryScreen() {
         style={s.campaignCard}
         activeOpacity={0.85}
         onPress={() => navigation.navigate('CampaignDetail', { campaignId: item.id })}
-      >
+      accessibilityRole="button" >
         {/* Cover image */}
         <View style={s.campaignCoverWrap}>
           {item.cover_image_url ? (
@@ -406,7 +406,7 @@ export function ExpertsDirectoryScreen() {
             style={[s.tabPill, activeTab === 'experts' && s.tabPillActive, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
             onPress={() => setActiveTab('experts')}
             activeOpacity={0.7}
-          >
+          accessibilityRole="button" >
             <Lucide.UserRound
               size={15}
               color={activeTab === 'experts' ? colors.foreground : colors.mutedFg}
@@ -420,7 +420,7 @@ export function ExpertsDirectoryScreen() {
             style={[s.tabPill, activeTab === 'campaigns' && s.tabPillActive, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
             onPress={() => setActiveTab('campaigns')}
             activeOpacity={0.7}
-          >
+          accessibilityRole="button" >
             <Lucide.Megaphone
               size={15}
               color={activeTab === 'campaigns' ? colors.foreground : colors.mutedFg}
@@ -445,9 +445,9 @@ export function ExpertsDirectoryScreen() {
                 placeholderTextColor={colors.mutedFg}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-              />
+              accessibilityLabel={t('experts.searchPlaceholder', { defaultValue: 'Search by name, city, specialty…' })} />
               {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" >
                   <Lucide.X size={16} color={colors.mutedFg} />
                 </TouchableOpacity>
               ) : null}
@@ -469,7 +469,7 @@ export function ExpertsDirectoryScreen() {
                     key={prof}
                     style={[s.filterChip, isSel && s.filterChipActive]}
                     onPress={() => setSelectedProfession(prof as string)}
-                  >
+                  accessibilityRole="button" >
                     <Text style={[s.filterChipText, isSel && s.filterChipTextActive]}>
                       {labelForProfession(prof, t)}
                     </Text>
@@ -519,7 +519,7 @@ export function ExpertsDirectoryScreen() {
               style={[s.sortButton, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}
               onPress={() => setShowSortModal(true)}
               activeOpacity={0.7}
-            >
+            accessibilityRole="button" >
               <Lucide.SlidersHorizontal size={14} color={colors.foreground} />
               <Text style={s.sortButtonText}>{currentSortLabel}</Text>
               <Lucide.ChevronDown size={14} color={colors.mutedFg} />
@@ -570,7 +570,7 @@ export function ExpertsDirectoryScreen() {
         animationType="fade"
         onRequestClose={() => setShowSortModal(false)}
       >
-        <Pressable style={s.modalOverlay} onPress={() => setShowSortModal(false)}>
+        <Pressable style={s.modalOverlay} onPress={() => setShowSortModal(false)} accessibilityRole="button" >
           <View style={s.modalContent}>
             <Text style={[s.modalTitle, { textAlign: isRtl ? 'right' : 'left' }]}>
               {t('campaigns.feed.sort.title', { defaultValue: 'Sort Campaigns' })}
@@ -589,7 +589,7 @@ export function ExpertsDirectoryScreen() {
                     setCampaignSort(opt.value);
                     setShowSortModal(false);
                   }}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       s.modalOptionText,

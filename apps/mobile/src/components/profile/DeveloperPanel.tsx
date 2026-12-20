@@ -180,7 +180,7 @@ export function DeveloperPanel() {
         <TouchableOpacity
           style={[styles.clearBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
           onPress={handleClearCache}
-        >
+        accessibilityRole="button" >
           <Lucide.Trash2 size={14} color="#EF4444" />
           <Text style={[styles.clearBtnText, { color: '#EF4444' }]}>
             {t('profile.clearCacheBtn', { defaultValue: 'Purge Local App Cache' })}
@@ -222,7 +222,7 @@ export function DeveloperPanel() {
                   ]}
                   onPress={() => setSelectedTestVoice(v.id)}
                   disabled={ttsBusy}
-                >
+                accessibilityRole="button" >
                   <Text
                     style={[
                       styles.voiceChipText,
@@ -249,7 +249,7 @@ export function DeveloperPanel() {
               ]}
               onPress={handleTestPiperTts}
               disabled={ttsBusy}
-            >
+            accessibilityRole="button" >
               {ttsBusy ? (
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (
@@ -261,7 +261,7 @@ export function DeveloperPanel() {
             <TouchableOpacity
               style={[styles.piperSecondaryBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={handleStopPiperTts}
-            >
+            accessibilityRole="button" >
               <Lucide.Square size={12} color={colors.foreground} />
               <Text style={[styles.piperSecondaryBtnText, { color: colors.foreground }]}>{t('profile.devPiperStop')}</Text>
             </TouchableOpacity>
@@ -270,7 +270,7 @@ export function DeveloperPanel() {
               style={[styles.piperSecondaryBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
               onPress={handleClearPiperVoices}
               disabled={ttsBusy}
-            >
+            accessibilityRole="button" >
               <Lucide.Trash2 size={12} color="#EF4444" />
               <Text style={[styles.piperSecondaryBtnText, { color: '#EF4444' }]}>{t('profile.devPiperClearVoices')}</Text>
             </TouchableOpacity>

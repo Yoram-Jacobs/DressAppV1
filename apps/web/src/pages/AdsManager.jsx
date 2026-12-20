@@ -337,7 +337,7 @@ function AdCampaignRow({ campaign: c, onEdit, onToggle, onDelete }) {
         <div className="flex items-start gap-4 flex-wrap md:flex-nowrap">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="font-display text-lg truncate">{c.name}</h3>
+              <h2 className="font-display text-lg truncate">{c.name}</h2>
               <Badge variant="outline" className="rounded-full text-[10px] bg-card">
                 {t(`ads.status_${c.status}`, { defaultValue: c.status })}
               </Badge>

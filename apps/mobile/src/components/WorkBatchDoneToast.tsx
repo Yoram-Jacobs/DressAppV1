@@ -52,7 +52,7 @@ export function WorkBatchDoneToast() {
         ]}
         onPress={handleOpenCloset}
         activeOpacity={0.9}
-      >
+      accessibilityRole="button" >
         <Lucide.Sparkles size={20} color={colors.accent} />
         <View style={styles.textCol}>
           <Text style={[styles.title, { color: colors.foreground }]}>

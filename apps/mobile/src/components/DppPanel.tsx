@@ -168,7 +168,7 @@ export function DppPanel({ dppData }: { dppData?: DppData | null }) {
           style={s.linkBtn}
           onPress={() => Linking.openURL(sourceUrl)}
           activeOpacity={0.7}
-        >
+        accessibilityRole="button" >
           <Text style={s.linkText}>🔗 {t('dpp.panel.viewSource', { defaultValue: 'View Original Passport' })}</Text>
         </TouchableOpacity>
       )}

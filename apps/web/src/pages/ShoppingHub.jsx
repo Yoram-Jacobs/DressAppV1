@@ -616,7 +616,18 @@ export default function ShoppingHub() {
   // ═════════════════════════════════════════════════════════════════
   if (activeBrowserStore) {
     return (
-      <div className="fixed inset-0 z-50 bg-white flex flex-col animate-in fade-in duration-200">
+      <div
+        className="fixed inset-0 z-50 bg-white flex flex-col animate-in fade-in duration-200"
+        role="dialog"
+        aria-modal="true"
+        aria-label={activeBrowserStore.name}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            if (assistantModalOpen) setAssistantModalOpen(false);
+            else setActiveBrowserStore(null);
+          }
+        }}
+      >
         {/* Responsive, Un-truncated Mobile Top Navigation Bar */}
         <div className="bg-slate-900 text-white px-2.5 sm:px-4 py-2 flex items-center justify-between shadow-md shrink-0 border-b border-slate-800 gap-1.5">
           {/* Left: Hub back button & Store identifier */}
@@ -700,6 +711,9 @@ export default function ShoppingHub() {
             <input
               type="text"
               dir="ltr"
+              aria-label={t('shoppingHub.addressBarPlaceholder', {
+                defaultValue: 'Enter or paste product URL...',
+              })}
               value={currentUrl}
               onChange={(e) => setCurrentUrl(e.target.value)}
               onKeyDown={(e) => {
@@ -998,7 +1012,12 @@ export default function ShoppingHub() {
 
         {/* Assistant Bottom Sheet / Modal */}
         {assistantModalOpen && (
-          <div className="fixed inset-0 z-[10000] bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
+          <div
+            className="fixed inset-0 z-[10000] bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${activeBrowserStore.name} ${t('shoppingHub.sizeGuide', { defaultValue: 'Size Assistant' })}`}
+          >
             <Card className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-border bg-white shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
               <div className="p-4 border-b border-border bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5">
@@ -1020,6 +1039,7 @@ export default function ShoppingHub() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setAssistantModalOpen(false)}
+                  aria-label={t('common.close', { defaultValue: 'Close' })}
                   className="text-white/80 hover:text-white hover:bg-slate-700 h-8 w-8 p-0 rounded-full"
                 >
                   <X className="w-4 h-4" />

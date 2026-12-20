@@ -190,7 +190,7 @@ export default function HomeScreen() {
               onPress={() => navigation.navigate('ClosetTab', { screen: 'ClosetAdd' })}
               activeOpacity={0.85}
               testID="home-add-item-button"
-            >
+            accessibilityRole="button" >
               <Lucide.Plus size={16} color="#FACC15" />
               <Text style={s.pulsingAddBtnText}>
                 {t('closet.addItem', { defaultValue: 'Add Item' })}
@@ -223,7 +223,7 @@ export default function HomeScreen() {
               style={[s.ctaBtn, s.ctaBtnPrimary, { backgroundColor: colors.primary }]}
               activeOpacity={0.85}
               onPress={() => navigation.navigate('StylistTab', { screen: 'Stylist' })}
-            >
+            accessibilityRole="button" >
               <Lucide.Sparkles size={16} color="#fff" />
               <Text style={s.ctaBtnPrimaryLabel}>
                 {t('home.askStylist', { defaultValue: 'Ask Stylist' })}
@@ -235,7 +235,7 @@ export default function HomeScreen() {
               style={[s.ctaBtn, s.ctaBtnSecondary, { backgroundColor: colors.card, borderColor: colors.border }]}
               activeOpacity={0.85}
               onPress={() => navigation.navigate('ClosetTab', { screen: 'Closet' })}
-            >
+            accessibilityRole="button" >
               <Text style={[s.ctaBtnSecondaryLabel, { color: colors.foreground }]}>
                 {t('home.openCloset', { defaultValue: 'Open Closet' })} →
               </Text>
@@ -267,7 +267,7 @@ export default function HomeScreen() {
             onPress={() => navigation.navigate('ClosetTab', { screen: 'Closet' })}
             activeOpacity={0.8}
             testID="home-kpi-closet"
-          >
+          accessibilityRole="button" >
             <Text style={[s.kpiLabel, { color: colors.mutedFg }]}>
               {t('home.piecesInCloset', { defaultValue: 'PIECES IN CLOSET' })}
             </Text>
@@ -285,7 +285,7 @@ export default function HomeScreen() {
             onPress={() => navigation.navigate('MarketTab', { screen: 'Marketplace' })}
             activeOpacity={0.8}
             testID="home-kpi-market"
-          >
+          accessibilityRole="button" >
             <Text style={[s.kpiLabel, { color: colors.mutedFg }]}>
               {t('home.activeListings', { defaultValue: 'ACTIVE LISTINGS' })}
             </Text>
@@ -318,7 +318,7 @@ export default function HomeScreen() {
             <TouchableOpacity
               onPress={() => navigation.navigate('MeTab', { screen: 'TrendScout' })}
               style={s.sectionTitleRow}
-            >
+            accessibilityRole="button" >
               <Text style={[s.sectionTitle, { color: colors.foreground }]}>
                 {t('home.trendScout', { defaultValue: 'Trend-Scout' })}
               </Text>
@@ -329,7 +329,7 @@ export default function HomeScreen() {
               <TouchableOpacity
                 onPress={handleAdminForceRefreshTrends}
                 style={[s.adminRefreshBtn, { backgroundColor: colors.secondary }]}
-              >
+              accessibilityRole="button" >
                 <Lucide.RefreshCw size={14} color={colors.foreground} />
               </TouchableOpacity>
             ) : null}
@@ -382,7 +382,7 @@ export default function HomeScreen() {
                         <TouchableOpacity
                           onPress={() => Linking.openURL(card.source_url!).catch(() => {})}
                           style={s.sourceLink}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.ExternalLink size={12} color={colors.accent} />
                           <Text style={[s.sourceText, { color: colors.accent }]} numberOfLines={1}>
                             {card.source_name

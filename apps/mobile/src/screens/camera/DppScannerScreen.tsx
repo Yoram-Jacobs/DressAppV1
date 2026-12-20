@@ -70,7 +70,7 @@ export function DppScannerScreen() {
         <Text style={[styles.permissionText, { color: colors.foreground }]}>
           {t('camera.permissionNeeded', { defaultValue: 'We need your permission to show the camera' })}
         </Text>
-        <TouchableOpacity style={[styles.permissionButton, { backgroundColor: colors.primary }]} onPress={requestPermission}>
+        <TouchableOpacity style={[styles.permissionButton, { backgroundColor: colors.primary }]} onPress={requestPermission} accessibilityRole="button" >
           <Text style={styles.permissionButtonText}>{t('camera.grantPermission', { defaultValue: 'Grant Permission' })}</Text>
         </TouchableOpacity>
       </View>
@@ -138,7 +138,7 @@ export function DppScannerScreen() {
       />
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={styles.topControls}>
-          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()} accessibilityRole="button" >
             <BackIcon size={28} color="#fff" />
           </TouchableOpacity>
         </View>
@@ -227,7 +227,7 @@ export function DppScannerScreen() {
             <TouchableOpacity 
               style={[styles.scanAgainButton, { backgroundColor: colors.primary }]} 
               onPress={hideModal}
-            >
+            accessibilityRole="button" >
               <Lucide.Scan size={20} color="#fff" />
               <Text style={styles.scanAgainText}>{t('dpp.scanAgain', { defaultValue: 'Scan Another' })}</Text>
             </TouchableOpacity>

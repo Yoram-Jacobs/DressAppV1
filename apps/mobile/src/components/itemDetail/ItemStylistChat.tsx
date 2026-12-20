@@ -105,7 +105,7 @@ export function ItemStylistChat({
                 {t('itemDetail.stylistChatTitle', { defaultValue: 'AI Stylist Advice' })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -153,7 +153,7 @@ export function ItemStylistChat({
                 key={idx}
                 style={[styles.promptChip, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                 onPress={() => setInput(p)}
-              >
+              accessibilityRole="button" >
                 <Text style={[styles.promptText, { color: colors.foreground }]} numberOfLines={1}>
                   {p}
                 </Text>
@@ -170,12 +170,12 @@ export function ItemStylistChat({
               placeholder={t('itemDetail.askStylistPlaceholder', { defaultValue: 'Ask for styling advice...' })}
               placeholderTextColor={colors.mutedFg}
               onSubmitEditing={handleSend}
-            />
+            accessibilityLabel={t('itemDetail.askStylistPlaceholder', { defaultValue: 'Ask for styling advice...' })} />
             <TouchableOpacity
               style={[styles.sendBtn, { backgroundColor: colors.primary }]}
               onPress={handleSend}
               disabled={sending}
-            >
+            accessibilityRole="button" >
               <Lucide.Send size={16} color="#FFF" />
             </TouchableOpacity>
           </View>

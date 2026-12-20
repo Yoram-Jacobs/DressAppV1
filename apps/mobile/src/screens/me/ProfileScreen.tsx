@@ -708,7 +708,7 @@ export function ProfileScreen() {
                 style={styles.bannerSaveBtn}
                 onPress={handleSaveAll}
                 disabled={saving}
-              >
+              accessibilityRole="button" >
                 {saving ? (
                   <ActivityIndicator size="small" color="#FFF" />
                 ) : (
@@ -864,7 +864,7 @@ export function ProfileScreen() {
             <TouchableOpacity
               style={[styles.exploreItem, { backgroundColor: colors.secondary }]}
               onPress={() => navigation.navigate('TrendScout' as any)}
-            >
+            accessibilityRole="button" >
               <Lucide.Newspaper size={20} color="#F97316" />
               <Text style={[styles.exploreItemText, { color: colors.foreground }]}>
                 {t('nav.trend_scout', { defaultValue: 'Trend Scout' })}
@@ -874,7 +874,7 @@ export function ProfileScreen() {
             <TouchableOpacity
               style={[styles.exploreItem, { backgroundColor: colors.secondary }]}
               onPress={() => navigation.navigate('Outfits' as any)}
-            >
+            accessibilityRole="button" >
               <Lucide.Calendar size={20} color="#A855F7" />
               <Text style={[styles.exploreItemText, { color: colors.foreground }]}>
                 {t('nav.outfits', { defaultValue: 'Outfits' })}
@@ -884,7 +884,7 @@ export function ProfileScreen() {
             <TouchableOpacity
               style={[styles.exploreItem, { backgroundColor: colors.secondary }]}
               onPress={() => navigation.navigate('ExpertsDirectory' as any)}
-            >
+            accessibilityRole="button" >
               <Lucide.Users size={20} color="#0D9488" />
               <Text style={[styles.exploreItemText, { color: colors.foreground }]}>
                 {t('nav.experts', { defaultValue: 'Experts' })}
@@ -894,7 +894,7 @@ export function ProfileScreen() {
             <TouchableOpacity
               style={[styles.exploreItem, { backgroundColor: colors.secondary }]}
               onPress={() => navigation.navigate('WardrobeStats' as any)}
-            >
+            accessibilityRole="button" >
               <Lucide.TrendingUp size={20} color="#22C55E" />
               <Text style={[styles.exploreItemText, { color: colors.foreground }]}>
                 {t('nav.insights', { defaultValue: 'Wardrobe Insights' })}
@@ -908,7 +908,7 @@ export function ProfileScreen() {
           style={[styles.languageCard, { backgroundColor: colors.card, borderColor: colors.border }]}
           onPress={() => setLangModalOpen(true)}
           activeOpacity={0.8}
-        >
+        accessibilityRole="button" >
           <View style={styles.langLeft}>
             <Lucide.Languages size={18} color={colors.accent} />
             <View>
@@ -941,7 +941,7 @@ export function ProfileScreen() {
                 style={[styles.groupHeader, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => toggleGroup('identity')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <View style={styles.groupHeaderLeft}>
                   <View style={[styles.groupIconCircle, { backgroundColor: colors.secondary }]}>
                     <Lucide.UserCheck size={16} color={colors.accent} />
@@ -967,7 +967,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('demographics')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Fingerprint size={18} color={colors.accent} />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1014,7 +1014,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('measurements')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Ruler size={18} color={colors.accent} />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1071,7 +1071,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('avatar')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Camera size={18} color="#DB2777" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1114,7 +1114,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('hair')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Scissors size={18} color="#D97706" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1148,7 +1148,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('style')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Sparkles size={18} color="#8B5CF6" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1184,7 +1184,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('professional')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Briefcase size={18} color="#6366F1" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1238,7 +1238,7 @@ export function ProfileScreen() {
                 style={[styles.groupHeader, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => toggleGroup('subscription')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <View style={styles.groupHeaderLeft}>
                   <View style={[styles.groupIconCircle, { backgroundColor: 'rgba(234, 179, 8, 0.15)' }]}>
                     <Lucide.Crown size={16} color="#EAB308" />
@@ -1264,7 +1264,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('subscription')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Crown
                           size={18}
@@ -1356,7 +1356,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('payouts')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.CreditCard size={18} color="#10B981" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1384,7 +1384,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('calendar')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Calendar size={18} color="#2563EB" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1409,7 +1409,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('location')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.MapPin size={18} color="#16A34A" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1440,7 +1440,7 @@ export function ProfileScreen() {
                 style={[styles.groupHeader, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => toggleGroup('more')}
                 activeOpacity={0.8}
-              >
+              accessibilityRole="button" >
                 <View style={styles.groupHeaderLeft}>
                   <View style={[styles.groupIconCircle, { backgroundColor: colors.secondary }]}>
                     <Lucide.MoreHorizontal size={16} color={colors.accent} />
@@ -1466,7 +1466,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('scheduler')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Bell size={18} color="#F59E0B" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1513,7 +1513,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('campaigns')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Megaphone size={18} color="#EC4899" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1545,7 +1545,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('shopping')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.ShoppingBag size={18} color="#EC4899" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1581,7 +1581,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('import')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.FolderDown size={18} color="#0EA5E9" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1606,7 +1606,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('invite')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.UserPlus size={18} color="#8B5CF6" />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1631,7 +1631,7 @@ export function ProfileScreen() {
                     <TouchableOpacity
                       style={styles.sectionHeader}
                       onPress={() => toggleAccordion('developer')}
-                    >
+                    accessibilityRole="button" >
                       <View style={styles.sectionTitleRow}>
                         <Lucide.Terminal size={18} color={colors.mutedFg} />
                         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
@@ -1661,7 +1661,7 @@ export function ProfileScreen() {
           style={[styles.mainSaveBtn, { backgroundColor: colors.accent }]}
           onPress={handleSaveAll}
           disabled={saving}
-        >
+        accessibilityRole="button" >
           {saving ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
@@ -1676,26 +1676,26 @@ export function ProfileScreen() {
         <TouchableOpacity
           style={[styles.signOutBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
           onPress={handleSignOut}
-        >
+        accessibilityRole="button" >
           <Lucide.LogOut size={16} color="#EF4444" />
           <Text style={styles.signOutBtnText}>{t('profile.signOut', { defaultValue: 'Sign Out' })}</Text>
         </TouchableOpacity>
 
         {/* Footer Legal & Company Links */}
         <View style={styles.legalRow}>
-          <TouchableOpacity onPress={() => navigation.navigate('AboutUs' as any)}>
+          <TouchableOpacity onPress={() => navigation.navigate('AboutUs' as any)} accessibilityRole="button" >
             <Text style={[styles.legalLink, { color: colors.mutedFg }]}>
               {t('profile.aboutUs', { defaultValue: 'About Us' })}
             </Text>
           </TouchableOpacity>
           <Text style={[styles.legalDot, { color: colors.mutedFg }]}>•</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Privacy' as any)}>
+          <TouchableOpacity onPress={() => navigation.navigate('Privacy' as any)} accessibilityRole="button" >
             <Text style={[styles.legalLink, { color: colors.mutedFg }]}>
               {t('profile.privacyPolicy', { defaultValue: 'Privacy Policy' })}
             </Text>
           </TouchableOpacity>
           <Text style={[styles.legalDot, { color: colors.mutedFg }]}>•</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Terms' as any)}>
+          <TouchableOpacity onPress={() => navigation.navigate('Terms' as any)} accessibilityRole="button" >
             <Text style={[styles.legalLink, { color: colors.mutedFg }]}>
               {t('profile.termsOfService', { defaultValue: 'Terms of Service' })}
             </Text>
@@ -1711,7 +1711,7 @@ export function ProfileScreen() {
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {t('profile.chooseLanguage', { defaultValue: 'Select Language' })}
               </Text>
-              <TouchableOpacity onPress={() => setLangModalOpen(false)}>
+              <TouchableOpacity onPress={() => setLangModalOpen(false)} accessibilityRole="button" >
                 <Lucide.X size={20} color={colors.mutedFg} />
               </TouchableOpacity>
             </View>
@@ -1735,7 +1735,7 @@ export function ProfileScreen() {
                       },
                     ]}
                     onPress={() => handleLanguageSelect(lang.code)}
-                  >
+                  accessibilityRole="button" >
                     <View style={styles.langOptionLeft}>
                       <Text
                         style={[

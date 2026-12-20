@@ -250,7 +250,7 @@ html, body, #root {
 }
 
 /* ----- Accessibility: respect users who prefer reduced motion ----- */
-/* @media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
@@ -259,7 +259,7 @@ html, body, #root {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-} */
+}
 
 /* ----- Accessibility: visible alt-text fallback when an image fails to load ----- */
 img {

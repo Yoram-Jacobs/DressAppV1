@@ -217,7 +217,7 @@ export function AdsManagerScreen() {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
+        accessibilityRole="button" >
           <BackIcon size={22} color={colors.foreground} />
         </TouchableOpacity>
 
@@ -236,7 +236,7 @@ export function AdsManagerScreen() {
             }
             setModalVisible(true);
           }}
-        >
+        accessibilityRole="button" >
           <Lucide.Plus size={15} color="#FFF" />
           <Text style={styles.createBtnText}>{t('common.create', { defaultValue: 'New Ad' })}</Text>
         </TouchableOpacity>
@@ -406,7 +406,7 @@ export function AdsManagerScreen() {
                     <TouchableOpacity
                       style={[styles.toggleStatusBtn, { borderColor: colors.border }]}
                       onPress={() => handleToggleStatus(camp)}
-                    >
+                    accessibilityRole="button" >
                       {isActive ? (
                         <>
                           <Lucide.Pause size={13} color={colors.foreground} />
@@ -426,7 +426,7 @@ export function AdsManagerScreen() {
                     <TouchableOpacity
                       style={[styles.toggleStatusBtn, { borderColor: colors.border, marginLeft: spacing.xs }]}
                       onPress={() => handleDeleteCampaign(camp.id)}
-                    >
+                    accessibilityRole="button" >
                       <Lucide.Trash2 size={13} color="#EF4444" />
                       <Text style={[styles.toggleBtnText, { color: '#EF4444' }]}>
                         {t('common.delete', { defaultValue: 'Delete' })}
@@ -448,7 +448,7 @@ export function AdsManagerScreen() {
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {t('campaigns.createAdTitle', { defaultValue: 'Create New Ad Campaign' })}
               </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
+              <TouchableOpacity onPress={() => setModalVisible(false)} accessibilityRole="button" >
                 <Lucide.X size={20} color={colors.foreground} />
               </TouchableOpacity>
             </View>
@@ -465,7 +465,7 @@ export function AdsManagerScreen() {
                     onChangeText={setName}
                     placeholder={t('campaigns.form.namePlaceholder', { defaultValue: 'e.g. Summer Silk Capsule Spotlight' })}
                     placeholderTextColor={colors.mutedFg}
-                  />
+                  accessibilityLabel={t('campaigns.form.namePlaceholder', { defaultValue: 'e.g. Summer Silk Capsule Spotlight' })} />
                 </View>
 
                 <View style={styles.formField}>
@@ -478,7 +478,7 @@ export function AdsManagerScreen() {
                     onChangeText={setHeadline}
                     placeholder={t('campaigns.form.headlinePlaceholder', { defaultValue: 'e.g. Sustainable Italian Linen Dresses' })}
                     placeholderTextColor={colors.mutedFg}
-                  />
+                  accessibilityLabel={t('campaigns.form.headlinePlaceholder', { defaultValue: 'e.g. Sustainable Italian Linen Dresses' })} />
                 </View>
 
                 <View style={styles.formField}>
@@ -493,7 +493,7 @@ export function AdsManagerScreen() {
                     placeholderTextColor={colors.mutedFg}
                     multiline
                     numberOfLines={3}
-                  />
+                  accessibilityLabel={t('campaigns.form.bodyPlaceholder', { defaultValue: 'Describe your brand offering or styling collection...' })} />
                 </View>
 
                 <View style={styles.row}>
@@ -508,7 +508,7 @@ export function AdsManagerScreen() {
                       keyboardType="numeric"
                       placeholder="20"
                       placeholderTextColor={colors.mutedFg}
-                    />
+                    accessibilityLabel="20" />
                   </View>
                   <View style={styles.halfField}>
                     <Text style={[styles.formLabel, { color: colors.foreground }]}>
@@ -521,7 +521,7 @@ export function AdsManagerScreen() {
                       keyboardType="numeric"
                       placeholder="15"
                       placeholderTextColor={colors.mutedFg}
-                    />
+                    accessibilityLabel="15" />
                   </View>
                 </View>
 
@@ -536,7 +536,7 @@ export function AdsManagerScreen() {
                     placeholder="https://..."
                     placeholderTextColor={colors.mutedFg}
                     autoCapitalize="none"
-                  />
+                  accessibilityLabel="https://..." />
                 </View>
               </View>
             </ScrollView>
@@ -545,7 +545,7 @@ export function AdsManagerScreen() {
               <TouchableOpacity
                 style={[styles.modalCancelBtn, { backgroundColor: colors.secondary }]}
                 onPress={() => setModalVisible(false)}
-              >
+              accessibilityRole="button" >
                 <Text style={[styles.modalCancelText, { color: colors.foreground }]}>
                   {t('common.cancel', { defaultValue: 'Cancel' })}
                 </Text>
@@ -555,7 +555,7 @@ export function AdsManagerScreen() {
                 style={[styles.modalSaveBtn, { backgroundColor: colors.primary }]}
                 onPress={handleCreateCampaign}
                 disabled={saving}
-              >
+              accessibilityRole="button" >
                 {saving ? (
                   <ActivityIndicator size="small" color="#FFF" />
                 ) : (

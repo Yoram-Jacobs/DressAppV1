@@ -124,7 +124,7 @@ export function ProfessionalSection({
                 onChangeText={setProfession}
                 placeholder={t('profile.professional.professionPlaceholder', { defaultValue: 'e.g. Wardrobe Stylist' })}
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel={t('profile.professional.professionPlaceholder', { defaultValue: 'e.g. Wardrobe Stylist' })} />
             </View>
             <View style={styles.halfField}>
               <Text style={[styles.label, { color: colors.foreground }]}>
@@ -136,7 +136,7 @@ export function ProfessionalSection({
                 onChangeText={setBusinessName}
                 placeholder={t('profile.professional.businessNamePlaceholder', { defaultValue: 'e.g. Studio Atelier' })}
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel={t('profile.professional.businessNamePlaceholder', { defaultValue: 'e.g. Studio Atelier' })} />
             </View>
           </View>
 
@@ -152,7 +152,7 @@ export function ProfessionalSection({
                 onChangeText={setBusinessAddress}
                 placeholder={t('profile.professional.businessAddressPlaceholder', { defaultValue: '123 Fashion Blvd' })}
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel={t('profile.professional.businessAddressPlaceholder', { defaultValue: '123 Fashion Blvd' })} />
             </View>
             <View style={styles.halfField}>
               <Text style={[styles.label, { color: colors.foreground }]}>
@@ -165,7 +165,7 @@ export function ProfessionalSection({
                 placeholder="https://myatelier.com"
                 autoCapitalize="none"
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel="https://myatelier.com" />
             </View>
           </View>
 
@@ -182,7 +182,7 @@ export function ProfessionalSection({
                 keyboardType="phone-pad"
                 placeholder="+1 555 019 283"
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel="+1 555 019 283" />
             </View>
             <View style={styles.halfField}>
               <Text style={[styles.label, { color: colors.foreground }]}>
@@ -196,7 +196,7 @@ export function ProfessionalSection({
                 autoCapitalize="none"
                 placeholder="contact@studio.com"
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel="contact@studio.com" />
             </View>
           </View>
 
@@ -213,7 +213,7 @@ export function ProfessionalSection({
               placeholderTextColor={colors.mutedFg}
               multiline
               numberOfLines={3}
-            />
+            accessibilityLabel={t('profile.professional.bioPlaceholder', { defaultValue: 'Describe your styling approach, certifications, and experience...' })} />
           </View>
 
           {/* Hourly Rate & Booking URL */}
@@ -229,7 +229,7 @@ export function ProfessionalSection({
                 placeholder="120"
                 keyboardType="numeric"
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel="120" />
             </View>
             <View style={styles.halfField}>
               <Text style={[styles.label, { color: colors.foreground }]}>
@@ -242,7 +242,7 @@ export function ProfessionalSection({
                 placeholder={t('profile.professional.calendlyPlaceholder', { defaultValue: 'calendly.com/your-name' })}
                 autoCapitalize="none"
                 placeholderTextColor={colors.mutedFg}
-              />
+              accessibilityLabel={t('profile.professional.calendlyPlaceholder', { defaultValue: 'calendly.com/your-name' })} />
             </View>
           </View>
 

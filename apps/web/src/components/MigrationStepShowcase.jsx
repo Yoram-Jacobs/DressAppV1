@@ -308,7 +308,7 @@ export default function MigrationStepShowcase({ t, setIsMigrationModalOpen }) {
                                                                 defaultValue: "DressApp Agent",
                                                             })}
                                                         </p>
-                                                        <p className="text-[9px] text-slate-400">
+                                                        <p className="text-[9px] text-slate-300">
                                                             {t("home.migration.agentWidgetSubtitle", {
                                                                 defaultValue: "Scanning closet…",
                                                             })}{" "}

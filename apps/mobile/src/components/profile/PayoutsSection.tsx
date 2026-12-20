@@ -86,7 +86,7 @@ export function PayoutsSection({ paypalEmail, setPaypalEmail }: PayoutsSectionPr
           keyboardType="email-address"
           autoCapitalize="none"
           placeholderTextColor={colors.mutedFg}
-        />
+        accessibilityLabel={t('components.profileDetailsCard.nameexamplecom', { defaultValue: 'name@example.com' })} />
       </View>
     </View>
   );

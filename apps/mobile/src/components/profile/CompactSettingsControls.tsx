@@ -175,7 +175,7 @@ export function MultiSelectSummaryRow({
       ]}
       onPress={onPress}
       activeOpacity={0.75}
-    >
+    accessibilityRole="button" >
       <View
         style={[
           styles.summaryPills,

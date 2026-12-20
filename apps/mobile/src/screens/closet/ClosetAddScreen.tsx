@@ -1206,7 +1206,7 @@ export function ClosetAddScreen() {
       >
         <View style={styles.bannerHeader}>
           <View style={styles.bannerTopRow}>
-            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn}>
+            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn} accessibilityRole="button" >
               <Lucide.ArrowLeft size={18} color="#FFFFFF" />
             </TouchableOpacity>
 
@@ -1221,7 +1221,7 @@ export function ClosetAddScreen() {
                 onPress={handleSaveAll}
                 disabled={isSaving || readyCount === 0}
                 style={[styles.bannerSaveBtn, { opacity: readyCount === 0 ? 0.5 : 1 }]}
-              >
+              accessibilityRole="button" >
                 {isSaving ? (
                   <ActivityIndicator size="small" color="#FFF" />
                 ) : (
@@ -1326,7 +1326,7 @@ export function ClosetAddScreen() {
                 <TouchableOpacity
                   style={[styles.tabSelectBtn, ingestionTab === 'upload' && [styles.tabSelectBtnActive, { backgroundColor: colors.card }]]}
                   onPress={() => setIngestionTab('upload')}
-                >
+                accessibilityRole="button" >
                   <Lucide.Camera size={15} color={ingestionTab === 'upload' ? colors.accent : colors.mutedFg} />
                   <Text style={[styles.tabSelectBtnText, { color: ingestionTab === 'upload' ? colors.foreground : colors.mutedFg }]}>
                     {t('addItem.tabs.upload', { defaultValue: 'Camera & Photos' })}
@@ -1336,7 +1336,7 @@ export function ClosetAddScreen() {
                 <TouchableOpacity
                   style={[styles.tabSelectBtn, ingestionTab === 'import' && [styles.tabSelectBtnActive, { backgroundColor: colors.card }]]}
                   onPress={() => setIngestionTab('import')}
-                >
+                accessibilityRole="button" >
                   <Lucide.Sparkles size={15} color={ingestionTab === 'import' ? colors.accent : colors.mutedFg} />
                   <Text style={[styles.tabSelectBtnText, { color: ingestionTab === 'import' ? colors.foreground : colors.mutedFg }]}>
                     {t('addItem.tabs.import', { defaultValue: 'Digital Import' })}
@@ -1351,13 +1351,13 @@ export function ClosetAddScreen() {
                     <View style={styles.cameraBox}>
                       <CameraView ref={cameraRef} style={styles.cameraPreview} facing="back" />
                       <View style={styles.cameraControlBar}>
-                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={() => setShowLiveCamera(false)}>
+                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={() => setShowLiveCamera(false)} accessibilityRole="button" >
                           <Lucide.X size={20} color="#FFF" />
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.shutterBtn} onPress={handleCaptureCamera}>
+                        <TouchableOpacity style={styles.shutterBtn} onPress={handleCaptureCamera} accessibilityRole="button" >
                           <View style={styles.shutterInner} />
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={handlePickFromGallery}>
+                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={handlePickFromGallery} accessibilityRole="button" >
                           <Lucide.Image size={20} color="#FFF" />
                         </TouchableOpacity>
                       </View>
@@ -1382,7 +1382,7 @@ export function ClosetAddScreen() {
                         <TouchableOpacity
                           style={[styles.primaryActionBtn, { backgroundColor: colors.accent }]}
                           onPress={handleTakePhoto}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.Camera size={18} color="#FFF" />
                           <Text style={styles.primaryActionBtnText}>{t('addItem.takePhoto', { defaultValue: 'Take Photo' })}</Text>
                         </TouchableOpacity>
@@ -1390,7 +1390,7 @@ export function ClosetAddScreen() {
                         <TouchableOpacity
                           style={[styles.secondaryActionBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                           onPress={handlePickFromGallery}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.Upload size={18} color={colors.foreground} />
                           <Text style={[styles.secondaryActionBtnText, { color: colors.foreground }]}>
                             {t('addItem.uploadPhotos', { defaultValue: 'Upload Photos' })}
@@ -1402,7 +1402,7 @@ export function ClosetAddScreen() {
                           onPress={() => {
                             if (checkClosetSlotLimit()) setUrlModalVisible(true);
                           }}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.Link2 size={18} color={colors.foreground} />
                           <Text style={[styles.secondaryActionBtnText, { color: colors.foreground }]}>
                             {t('addItem.uploadUrl', { defaultValue: 'Web Link' })}
@@ -1415,7 +1415,7 @@ export function ClosetAddScreen() {
                             if (!checkClosetSlotLimit()) return;
                             (navigation as any).navigate('DppScanner');
                           }}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.QrCode size={18} color={colors.foreground} />
                           <Text style={[styles.secondaryActionBtnText, { color: colors.foreground }]}>
                             {t('dpp.nav.scanLabel', { defaultValue: 'Scan DPP' })}
@@ -1453,7 +1453,7 @@ export function ClosetAddScreen() {
                           importMode === m && { backgroundColor: colors.accent, borderColor: colors.accent },
                         ]}
                         onPress={() => setImportMode(m)}
-                      >
+                      accessibilityRole="button" >
                         <Text style={[styles.subModePillText, { color: importMode === m ? '#FFF' : colors.mutedFg }]}>
                           {m === 'text'
                             ? t('addItem.import.modes.text', { defaultValue: 'Paste Text' })
@@ -1492,7 +1492,7 @@ export function ClosetAddScreen() {
                           ]}
                           onPress={handlePickImportFile}
                           activeOpacity={0.7}
-                        >
+                        accessibilityRole="button" >
                           <Lucide.UploadCloud size={36} color={colors.accent} />
                           <Text style={[styles.fileDropzoneTitle, { color: colors.foreground }]}>
                             {t('addItem.import.fileDropzoneTitle', { defaultValue: 'Drag & drop your receipt or invoice' })}
@@ -1537,7 +1537,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={styles.fileActionBtn}
                             onPress={handlePickImportFile}
-                          >
+                          accessibilityRole="button" >
                             <Lucide.RefreshCw size={18} color={colors.accent} />
                           </TouchableOpacity>
                           <TouchableOpacity
@@ -1546,7 +1546,7 @@ export function ClosetAddScreen() {
                               setImportFile(null);
                               setImportFilePreview(null);
                             }}
-                          >
+                          accessibilityRole="button" >
                             <Lucide.X size={18} color={colors.destructive || '#EF4444'} />
                           </TouchableOpacity>
                         </View>
@@ -1570,7 +1570,7 @@ export function ClosetAddScreen() {
                     style={[styles.extractBtn, { backgroundColor: colors.accent }]}
                     onPress={handleDigitalExtract}
                     disabled={isExtractingDigital}
-                  >
+                  accessibilityRole="button" >
                     {isExtractingDigital ? (
                       <ActivityIndicator size="small" color="#FFF" />
                     ) : (
@@ -1604,7 +1604,7 @@ export function ClosetAddScreen() {
                         },
                       ]}
                       onPress={() => setActiveCardIndex(idx)}
-                    >
+                    accessibilityRole="button" >
                       <Text style={[styles.cardSelectChipText, { color: idx === activeCardIndex ? '#FFF' : colors.foreground }]}>
                         {idx + 1}. {c.fields.name || c.label || 'Item'}
                       </Text>
@@ -1637,7 +1637,7 @@ export function ClosetAddScreen() {
                   )}
 
                   {/* Delete Card Button */}
-                  <TouchableOpacity style={styles.deleteCardBtn} onPress={() => removeCard(activeCardIndex)}>
+                  <TouchableOpacity style={styles.deleteCardBtn} onPress={() => removeCard(activeCardIndex)} accessibilityRole="button" >
                     <Lucide.X size={16} color="#FFF" />
                   </TouchableOpacity>
                 </View>
@@ -1660,7 +1660,7 @@ export function ClosetAddScreen() {
                       theme={paperTheme}
                       outlineColor={colors.border}
                       activeOutlineColor={colors.accent}
-                    />
+                    accessibilityLabel={t('addItem.namePlaceholder', { defaultValue: 'e.g. Vintage Denim Jacket' })} />
                   </View>
 
                   {/* Category & Subcategory Row */}
@@ -1672,7 +1672,7 @@ export function ClosetAddScreen() {
                       <TouchableOpacity
                         style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                         onPress={() => setActiveModal('category')}
-                      >
+                      accessibilityRole="button" >
                         <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
                           {labelForCategory(activeCard.fields.category, t) || t('closet.selectCategory', { defaultValue: 'Select Category' })}
                         </Text>
@@ -1695,7 +1695,7 @@ export function ClosetAddScreen() {
                         theme={paperTheme}
                         outlineColor={colors.border}
                         activeOutlineColor={colors.accent}
-                      />
+                      accessibilityLabel={t('addItem.subCatPlaceholder', { defaultValue: 'e.g. Bomber' })} />
                     </View>
                   </View>
 
@@ -1716,7 +1716,7 @@ export function ClosetAddScreen() {
                         theme={paperTheme}
                         outlineColor={colors.border}
                         activeOutlineColor={colors.accent}
-                      />
+                      accessibilityLabel={t('addItem.brandPlaceholder', { defaultValue: "e.g. Levi's" })} />
                     </View>
 
                     <View style={[styles.inputGroup, { flex: 1 }]}>
@@ -1734,7 +1734,7 @@ export function ClosetAddScreen() {
                         theme={paperTheme}
                         outlineColor={colors.border}
                         activeOutlineColor={colors.accent}
-                      />
+                      accessibilityLabel={t('addItem.sizePlaceholder', { defaultValue: 'e.g. M, 32' })} />
                     </View>
                   </View>
 
@@ -1758,7 +1758,7 @@ export function ClosetAddScreen() {
                   <TouchableOpacity
                     style={[styles.accordionHeader, { borderTopColor: colors.border }]}
                     onPress={() => toggleSection('style')}
-                  >
+                  accessibilityRole="button" >
                     <View style={styles.accordionHeaderLeft}>
                       <Lucide.Sparkles size={16} color={colors.accent} />
                       <Text style={[styles.accordionTitle, { color: colors.foreground }]}>
@@ -1776,7 +1776,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                             onPress={() => setActiveModal('season')}
-                          >
+                          accessibilityRole="button" >
                             <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
                               {labelForSeason(activeCard.fields.season?.[0], t) || 'Season'}
                             </Text>
@@ -1789,7 +1789,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                             onPress={() => setActiveModal('formality')}
-                          >
+                          accessibilityRole="button" >
                             <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
                               {labelForFormality(activeCard.fields.formality, t) || 'Formality'}
                             </Text>
@@ -1804,7 +1804,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                             onPress={() => setActiveModal('pattern')}
-                          >
+                          accessibilityRole="button" >
                             <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
                               {labelForPattern(activeCard.fields.pattern, t) || 'Pattern'}
                             </Text>
@@ -1817,7 +1817,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                             onPress={() => setActiveModal('gender')}
-                          >
+                          accessibilityRole="button" >
                             <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
                               {labelForGender(activeCard.fields.gender, t) || 'Gender'}
                             </Text>
@@ -1832,7 +1832,7 @@ export function ClosetAddScreen() {
                   <TouchableOpacity
                     style={[styles.accordionHeader, { borderTopColor: colors.border }]}
                     onPress={() => toggleSection('fabric')}
-                  >
+                  accessibilityRole="button" >
                     <View style={styles.accordionHeaderLeft}>
                       <Lucide.Layers size={16} color={colors.accent} />
                       <Text style={[styles.accordionTitle, { color: colors.foreground }]}>
@@ -1857,7 +1857,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                             onPress={() => setActiveModal('condition')}
-                          >
+                          accessibilityRole="button" >
                             <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
                               {labelForCondition(activeCard.fields.condition, t) || 'Condition'}
                             </Text>
@@ -1870,7 +1870,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={[styles.selectTrigger, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                             onPress={() => setActiveModal('quality')}
-                          >
+                          accessibilityRole="button" >
                             <Text style={[styles.selectTriggerText, { color: colors.foreground }]}>
                               {labelForQuality(activeCard.fields.quality, t) || 'Quality'}
                             </Text>
@@ -1885,7 +1885,7 @@ export function ClosetAddScreen() {
                   <TouchableOpacity
                     style={[styles.accordionHeader, { borderTopColor: colors.border }]}
                     onPress={() => toggleSection('market')}
-                  >
+                  accessibilityRole="button" >
                     <View style={styles.accordionHeaderLeft}>
                       <Lucide.BadgeDollarSign size={16} color={colors.accent} />
                       <Text style={[styles.accordionTitle, { color: colors.foreground }]}>
@@ -1915,7 +1915,7 @@ export function ClosetAddScreen() {
                                 },
                               ]}
                               onPress={() => updateActiveCardFields({ marketplace_intent: ic.value })}
-                            >
+                            accessibilityRole="button" >
                               <IconComp size={14} color={isSelected ? '#FFF' : colors.mutedFg} />
                               <Text style={[styles.intentChipText, { color: isSelected ? '#FFF' : colors.foreground }]}>
                                 {labelForIntent(ic.value, t) || ic.defaultLabel}
@@ -1941,7 +1941,7 @@ export function ClosetAddScreen() {
                               theme={paperTheme}
                               outlineColor={colors.border}
                               activeOutlineColor={colors.accent}
-                            />
+                            accessibilityLabel="0.00" />
                           </View>
 
                           <View style={[styles.inputGroup, { flex: 1 }]}>
@@ -1957,7 +1957,7 @@ export function ClosetAddScreen() {
                               theme={paperTheme}
                               outlineColor={colors.border}
                               activeOutlineColor={colors.accent}
-                            />
+                            accessibilityLabel="USD" />
                           </View>
                         </View>
                       )}
@@ -1968,7 +1968,7 @@ export function ClosetAddScreen() {
                   <TouchableOpacity
                     style={[styles.accordionHeader, { borderTopColor: colors.border }]}
                     onPress={() => toggleSection('notes')}
-                  >
+                  accessibilityRole="button" >
                     <View style={styles.accordionHeaderLeft}>
                       <Lucide.FileText size={16} color={colors.accent} />
                       <Text style={[styles.accordionTitle, { color: colors.foreground }]}>
@@ -1999,7 +1999,7 @@ export function ClosetAddScreen() {
                 <TouchableOpacity
                   style={[styles.addAnotherBtn, { flex: 1, backgroundColor: colors.card, borderColor: colors.border }]}
                   onPress={handleTakePhoto}
-                >
+                accessibilityRole="button" >
                   <Lucide.Camera size={16} color={colors.accent} />
                   <Text style={[styles.addAnotherBtnText, { color: colors.foreground }]}>
                     {t('addItem.takePhoto', { defaultValue: 'Take Photo' })}
@@ -2008,7 +2008,7 @@ export function ClosetAddScreen() {
                 <TouchableOpacity
                   style={[styles.addAnotherBtn, { flex: 1, backgroundColor: colors.card, borderColor: colors.border }]}
                   onPress={handlePickFromGallery}
-                >
+                accessibilityRole="button" >
                   <Lucide.Upload size={16} color={colors.accent} />
                   <Text style={[styles.addAnotherBtnText, { color: colors.foreground }]}>
                     {t('addItem.uploadPhotos', { defaultValue: 'Upload Photos' })}
@@ -2036,7 +2036,7 @@ export function ClosetAddScreen() {
               autoCapitalize="none"
             />
             <View style={styles.modalBtnRow}>
-              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setUrlModalVisible(false)}>
+              <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setUrlModalVisible(false)} accessibilityRole="button" >
                 <Text style={{ color: colors.mutedFg, fontFamily: fonts.bodyMedium }}>{t('common.cancel', { defaultValue: 'Cancel' })}</Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -2049,7 +2049,7 @@ export function ClosetAddScreen() {
                     setUrlInputValue('');
                   }
                 }}
-              >
+              accessibilityRole="button" >
                 <Text style={{ color: '#FFF', fontFamily: fonts.bodyBold }}>{t('common.import', { defaultValue: 'Import' })}</Text>
               </TouchableOpacity>
             </View>

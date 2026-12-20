@@ -762,7 +762,7 @@ export function ClosetScreen() {
             else navigation.navigate('ItemDetail', { itemId: item.id });
           }}
           activeOpacity={0.8}
-        >
+        accessibilityRole="button" >
           {imgUri ? (
             <Image source={{ uri: imgUri }} style={[styles.listThumb, { backgroundColor: colors.cardOffWhite }]} resizeMode="contain" />
           ) : (
@@ -852,7 +852,7 @@ export function ClosetScreen() {
           else navigation.navigate('ItemDetail', { itemId: item.id });
         }}
         activeOpacity={0.85}
-      >
+      accessibilityRole="button" >
         <View style={[styles.gridImgWrap, { backgroundColor: colors.cardOffWhite }]}>
           {imgUri ? (
             <Image source={{ uri: imgUri }} style={[styles.gridImg, { backgroundColor: colors.cardOffWhite }]} resizeMode="contain" />
@@ -948,7 +948,7 @@ export function ClosetScreen() {
                   setSelectMode(!selectMode);
                   if (selectMode) setSelectedIds(new Set());
                 }}
-              >
+              accessibilityRole="button" >
                 <Lucide.CheckSquare
                   size={18}
                   color={selectMode ? '#000000' : '#FFFFFF'}
@@ -970,7 +970,7 @@ export function ClosetScreen() {
               style={styles.suitcaseBtn}
               onPress={() => (navigation as any).navigate('Suitcase')}
               activeOpacity={0.85}
-            >
+            accessibilityRole="button" >
               <Lucide.Luggage size={14} color="#FFFFFF" />
               <Text style={styles.suitcaseBtnText}>
                 {t('suitcase.title', { defaultValue: 'Suitcase' })}
@@ -994,9 +994,13 @@ export function ClosetScreen() {
             placeholderTextColor={colors.mutedFg}
             value={searchQuery}
             onChangeText={handleSearchChange}
-          />
+          accessibilityLabel={
+              searchMode === 'meaning'
+                ? t('closet.searchMeaningPlaceholder', { defaultValue: 'Search by style, vibe, mood…' })
+                : t('closet.searchPlaceholder', { defaultValue: 'Search clothes, brand, color…' })
+            } />
           {searchQuery ? (
-            <TouchableOpacity onPress={() => handleSearchChange('')}>
+            <TouchableOpacity onPress={() => handleSearchChange('')} accessibilityRole="button" >
               <Lucide.X size={16} color={colors.mutedFg} />
             </TouchableOpacity>
           ) : null}
@@ -1017,7 +1021,7 @@ export function ClosetScreen() {
             if (nextMode === 'meaning' && searchQuery) performSemanticSearch(searchQuery);
             else setSemanticResults(null);
           }}
-        >
+        accessibilityRole="button" >
           <Lucide.Sparkles size={14} color={searchMode === 'meaning' ? '#fff' : colors.foreground} />
           <Text
             style={[
@@ -1050,7 +1054,7 @@ export function ClosetScreen() {
                 },
               ]}
               onPress={() => setActiveCategory(cat)}
-            >
+            accessibilityRole="button" >
               <Text
                 style={[
                   styles.filterPillText,
@@ -1083,7 +1087,7 @@ export function ClosetScreen() {
                   },
                 ]}
                 onPress={() => setActiveSource(src)}
-              >
+              accessibilityRole="button" >
                 <Text
                   style={[
                     styles.secFilterChipText,
@@ -1193,7 +1197,7 @@ export function ClosetScreen() {
             style={[styles.retryBtn, { backgroundColor: colors.primary }]}
             onPress={() => refresh({ force: true })}
             testID="closet-retry-button"
-          >
+          accessibilityRole="button" >
             <Lucide.RefreshCw size={16} color={colors.primaryFg} />
             <Text style={[styles.retryBtnText, { color: colors.primaryFg }]}>
               {t('common.retry', { defaultValue: 'Retry' })}
@@ -1222,7 +1226,7 @@ export function ClosetScreen() {
               style={[styles.retryBtn, { backgroundColor: colors.primary, borderRadius: radii.full }]}
               onPress={() => navigation.navigate('ClosetAdd')}
               testID="closet-empty-add-button"
-            >
+            accessibilityRole="button" >
               <Lucide.Plus size={16} color="#FAD459" />
               <Text style={[styles.retryBtnText, { color: colors.primaryFg, fontWeight: '700' }]}>
                 {t('closet.addItem', { defaultValue: 'Add Item' })}
@@ -1239,7 +1243,7 @@ export function ClosetScreen() {
                 setSemanticResults(null);
               }}
               testID="closet-reset-filters-button"
-            >
+            accessibilityRole="button" >
               <Lucide.RotateCcw size={15} color={colors.foreground} />
               <Text style={[styles.retryBtnText, { color: colors.foreground }]}>
                 {t('closet.resetFilters', { defaultValue: 'Reset Filters' })}
@@ -1328,14 +1332,14 @@ export function ClosetScreen() {
               placeholder={t('closet.customTagPlaceholder', { defaultValue: 'e.g. Work, GYM, Swimwear' })}
               placeholderTextColor={colors.mutedFg}
               autoFocus
-            />
+            accessibilityLabel={t('closet.customTagPlaceholder', { defaultValue: 'e.g. Work, GYM, Swimwear' })} />
 
             <View style={[styles.modalBtnRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
               <TouchableOpacity
                 style={[styles.modalCancelBtn, { borderColor: colors.border }]}
                 onPress={() => setTagModalOpen(false)}
                 disabled={tagging}
-              >
+              accessibilityRole="button" >
                 <Text style={[styles.modalCancelText, { color: colors.foreground }]}>
                   {t('common.cancel', { defaultValue: 'Cancel' })}
                 </Text>
@@ -1345,7 +1349,7 @@ export function ClosetScreen() {
                 style={[styles.modalSubmitBtn, { backgroundColor: colors.accent }]}
                 onPress={handleApplyTags}
                 disabled={tagging}
-              >
+              accessibilityRole="button" >
                 {tagging ? (
                   <ActivityIndicator size="small" color="#FFF" />
                 ) : (

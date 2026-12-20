@@ -43,7 +43,7 @@ export function ScanningPipelineScreen() {
         <Text style={[styles.permissionText, { color: colors.foreground }]}>
           {t('camera.permissionNeeded', { defaultValue: 'We need your permission to show the camera' })}
         </Text>
-        <TouchableOpacity style={[styles.permissionButton, { backgroundColor: colors.primary }]} onPress={requestPermission}>
+        <TouchableOpacity style={[styles.permissionButton, { backgroundColor: colors.primary }]} onPress={requestPermission} accessibilityRole="button" >
           <Text style={styles.permissionButtonText}>{t('camera.grantPermission', { defaultValue: 'Grant Permission' })}</Text>
         </TouchableOpacity>
       </View>
@@ -84,10 +84,10 @@ export function ScanningPipelineScreen() {
       <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['bottom']}>
         <Image source={{ uri: photo.uri }} style={styles.previewImage} />
         <View style={[styles.previewOverlay, { backgroundColor: colors.background }]}>
-          <TouchableOpacity style={[styles.actionBtn, { borderColor: colors.border }]} onPress={() => setPhoto(null)}>
+          <TouchableOpacity style={[styles.actionBtn, { borderColor: colors.border }]} onPress={() => setPhoto(null)} accessibilityRole="button" >
             <Text style={[styles.actionBtnText, { color: colors.foreground }]}>{t('camera.retake', { defaultValue: 'Retake' })}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]} onPress={handleUsePhoto}>
+          <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]} onPress={handleUsePhoto} accessibilityRole="button" >
             <Text style={[styles.actionBtnText, { color: '#fff' }]}>{t('camera.usePhoto', { defaultValue: 'Use Photo' })}</Text>
           </TouchableOpacity>
         </View>
@@ -105,20 +105,20 @@ export function ScanningPipelineScreen() {
       />
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={styles.topControls}>
-          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()} accessibilityRole="button" >
             <BackIcon size={28} color="#fff" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconButton} onPress={() => setFlash(f => f === 'on' ? 'off' : 'on')}>
+          <TouchableOpacity style={styles.iconButton} onPress={() => setFlash(f => f === 'on' ? 'off' : 'on')} accessibilityRole="button" >
             {flash === 'on' ? <Lucide.Zap size={28} color="#fff" /> : <Lucide.ZapOff size={28} color="#fff" />}
           </TouchableOpacity>
         </View>
 
         <View style={styles.bottomControls}>
-          <TouchableOpacity style={styles.iconButton} onPress={handlePickGallery}>
+          <TouchableOpacity style={styles.iconButton} onPress={handlePickGallery} accessibilityRole="button" >
             <Lucide.Image size={32} color="#fff" />
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.captureButton} onPress={handleCapture}>
+          <TouchableOpacity style={styles.captureButton} onPress={handleCapture} accessibilityRole="button" >
             <View style={styles.captureInner} />
           </TouchableOpacity>
           

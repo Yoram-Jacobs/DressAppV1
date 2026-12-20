@@ -132,7 +132,7 @@ export function ItemAIAnalysisCard({
             style={[styles.upgradePlanBtn, { backgroundColor: colors.accent }]}
             onPress={onUpgradePress}
             activeOpacity={0.85}
-          >
+          accessibilityRole="button" >
             <Lucide.Crown size={15} color="#FFF" />
             <Text style={styles.upgradePlanBtnText}>
               {t('pricing.upgradeManager', { defaultValue: 'Upgrade to Manager' })}
@@ -167,7 +167,7 @@ export function ItemAIAnalysisCard({
                     borderWidth: 1,
                     borderColor: '#FDE68A',
                   }}
-                >
+                accessibilityRole="button" >
                   <Text style={{ fontSize: 10, fontWeight: '700', color: '#D97706' }}>
                     {aiCredits}
                   </Text>
@@ -192,7 +192,7 @@ export function ItemAIAnalysisCard({
           onPress={onReanalyze}
           disabled={analyzing || chatBusy}
           activeOpacity={0.7}
-        >
+        accessibilityRole="button" >
           {analyzing ? (
             <ActivityIndicator size="small" color={colors.accent} />
           ) : (
@@ -320,7 +320,7 @@ export function ItemAIAnalysisCard({
                           ]}
                           onPress={() => onApplyImage?.(turn.image_url!)}
                           activeOpacity={0.8}
-                        >
+                        accessibilityRole="button" >
                           {appliedImageUrl === turn.image_url ? (
                             <>
                               <Lucide.Check size={14} color="#10B981" />
@@ -396,7 +396,7 @@ export function ItemAIAnalysisCard({
             onPress={() => handleSend(t('itemDetail.reanalyze.promptFillHoles', { defaultValue: 'Fill holes and gaps' }))}
             disabled={chatBusy || analyzing}
             activeOpacity={0.7}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
               {t('itemDetail.reanalyze.promptFillHoles', { defaultValue: 'Fill holes and gaps' })}
             </Text>
@@ -407,7 +407,7 @@ export function ItemAIAnalysisCard({
             onPress={() => handleSend(t('itemDetail.reanalyze.promptReconstruct', { defaultValue: 'Reconstruct the garment' }))}
             disabled={chatBusy || analyzing}
             activeOpacity={0.7}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
               {t('itemDetail.reanalyze.promptReconstruct', { defaultValue: 'Restore full garment' })}
             </Text>
@@ -418,7 +418,7 @@ export function ItemAIAnalysisCard({
             onPress={() => handleSend(t('itemDetail.reanalyze.promptAlignVertically', { defaultValue: 'Align vertically' }))}
             disabled={chatBusy || analyzing}
             activeOpacity={0.7}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
               {t('itemDetail.reanalyze.promptAlignVertically', { defaultValue: 'Align vertically' })}
             </Text>
@@ -429,7 +429,7 @@ export function ItemAIAnalysisCard({
             onPress={() => handleSend(t('itemDetail.reanalyze.promptIsolate', { defaultValue: 'Isolate the garment' }))}
             disabled={chatBusy || analyzing}
             activeOpacity={0.7}
-          >
+          accessibilityRole="button" >
             <Text style={[styles.starterChipText, { color: colors.foreground }]}>
               {t('itemDetail.reanalyze.promptIsolate', { defaultValue: 'Isolate the garment' })}
             </Text>
@@ -465,7 +465,9 @@ export function ItemAIAnalysisCard({
           onFocus={onFocusInput}
           editable={!chatBusy && !analyzing}
           onSubmitEditing={() => handleSend()}
-        />
+        accessibilityLabel={t('itemDetail.reanalyze.promptPlaceholder', {
+            defaultValue: "Describe a fix: 'Remove the hanger', 'Fill in the cut-off sleeve', 'Straighten the collar'...",
+          })} />
 
         <TouchableOpacity
           style={[
@@ -478,7 +480,7 @@ export function ItemAIAnalysisCard({
           onPress={() => handleSend()}
           disabled={!promptInput.trim() || chatBusy || analyzing}
           activeOpacity={0.8}
-        >
+        accessibilityRole="button" >
           {chatBusy ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (
