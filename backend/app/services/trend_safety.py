@@ -9,7 +9,7 @@ import json
 import re
 from datetime import datetime, timezone
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+import urllib.parse
 
 BUCKET_SLUG_ALIASES: dict[str, str] = {
     "ss26-runway": "runway",

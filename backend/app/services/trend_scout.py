@@ -1693,6 +1693,23 @@ async def fashion_scout_feed(
     # Filter out any lingering cards with un-cleaned or broken URLs
     canon = [c for c in canon if _clean_url(c.get("source_url"))]
 
+    # If country-scoped query returned nothing (e.g. country=None or no local cards yet),
+    # fall back to recent global cards for this gender so the feed isn't blank.
+    if not canon:
+        global_cursor = (
+            db.trend_reports.find(
+                {
+                    "gender": target_gender,
+                    "language": {"$in": [None, "en"]},
+                },
+                {"_id": 0},
+            )
+            .sort([("date", -1), ("created_at", -1)])
+            .limit(fetch_limit)
+        )
+        canon = [doc async for doc in global_cursor]
+        canon = [c for c in canon if _clean_url(c.get("source_url"))]
+
     # Deduplicate cards so duplicate source_url or identical non-empty image_url cannot repeat
     deduped_canon: list[dict[str, Any]] = []
     seen_sources: set[str] = set()
@@ -1711,9 +1728,9 @@ async def fashion_scout_feed(
         deduped_canon.append(c)
     canon = deduped_canon
 
-    # If canon is empty, fallback to canonical seed cards
+    # If canon is empty, return empty list gracefully (legacy CANONICAL_SEED_CARDS was removed)
     if not canon:
-        canon = [s for s in CANONICAL_SEED_CARDS if s.get("gender") == target_gender]
+        return []
 
     if user is not None:
         closet_profile = None
