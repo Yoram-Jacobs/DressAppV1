@@ -136,7 +136,7 @@ export function SharedOutfitScreen() {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        accessibilityRole="button" >
+        accessibilityRole="button" accessibilityLabel="Back" >
           <BackIcon size={22} color={colors.foreground} />
         </TouchableOpacity>
 
@@ -144,7 +144,7 @@ export function SharedOutfitScreen() {
           {t('stylist.sharedLook', { defaultValue: 'Shared Outfit' })}
         </Text>
 
-        <TouchableOpacity onPress={handleShare} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" >
+        <TouchableOpacity onPress={handleShare} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Share" >
           <Lucide.Share2 size={20} color={colors.foreground} />
         </TouchableOpacity>
       </View>

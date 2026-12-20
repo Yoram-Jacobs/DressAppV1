@@ -4032,11 +4032,11 @@ export default function AddItem() {
                       <div className="h-14 w-14 rounded-full bg-accent-beige flex items-center justify-center mb-3">
                         <Sparkles className="h-6 w-6 text-primary-brand" />
                       </div>
-                      <h6 className="text-[20px] text-dark-brand font-bold max-[480px]:text-[16px]">
+                      <h3 className="text-[20px] text-dark-brand font-bold max-[480px]:text-[16px]">
                         {t("addItem.import.title", {
                           defaultValue: "Digital Receipt & Email Import",
                         })}
-                      </h6>
+                      </h3>
                       <p className="text-[14px] text-text-brand font-bold mt-2 mb-5 max-w-lg">
                         {t("addItem.import.body", {
                           defaultValue:
@@ -5199,7 +5199,7 @@ function ItemCard({
               </div>
             )}
             {status === "error" && !isBusy && (
-              <div className="absolute bg-rose-50/95 text-rose-900 px-3 py-2 text-xs flex flex-col gap-1.5 border-t border-rose-200">
+              <div role="alert" className="absolute bg-rose-50/95 text-rose-900 px-3 py-2 text-xs flex flex-col gap-1.5 border-t border-rose-200">
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0 text-rose-600" />
                   <span className="flex-1 font-medium">

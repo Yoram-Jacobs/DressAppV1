@@ -105,7 +105,7 @@ export function ItemStylistChat({
                 {t('itemDetail.stylistChatTitle', { defaultValue: 'AI Stylist Advice' })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" >
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -175,7 +175,7 @@ export function ItemStylistChat({
               style={[styles.sendBtn, { backgroundColor: colors.primary }]}
               onPress={handleSend}
               disabled={sending}
-            accessibilityRole="button" >
+            accessibilityRole="button" accessibilityLabel="Send" >
               <Lucide.Send size={16} color="#FFF" />
             </TouchableOpacity>
           </View>

@@ -480,7 +480,7 @@ export function ItemAIAnalysisCard({
           onPress={() => handleSend()}
           disabled={!promptInput.trim() || chatBusy || analyzing}
           activeOpacity={0.8}
-        accessibilityRole="button" >
+        accessibilityRole="button" accessibilityLabel="Send" >
           {chatBusy ? (
             <ActivityIndicator size="small" color="#FFF" />
           ) : (

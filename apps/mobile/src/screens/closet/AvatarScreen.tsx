@@ -382,7 +382,7 @@ export function AvatarScreen() {
     <SafeAreaView style={s.safeArea} edges={['top']}>
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <View style={s.header}>
-        <TouchableOpacity onPress={handleBack} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
+        <TouchableOpacity onPress={handleBack} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Back" >
           <Lucide.ArrowLeft size={22} color={colors.foreground} />
         </TouchableOpacity>
         <View style={s.headerCenter}>
@@ -541,7 +541,7 @@ export function AvatarScreen() {
                   ]}
                   onPress={() => setSkinColor(color)}
                   activeOpacity={0.8}
-                accessibilityRole="button" />
+                accessibilityRole="button" accessibilityLabel="Select color" />
               );
             })}
           </ScrollView>

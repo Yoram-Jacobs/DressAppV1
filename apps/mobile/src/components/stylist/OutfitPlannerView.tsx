@@ -1165,7 +1165,7 @@ export function OutfitPlannerView({
                     { borderColor: colors.border },
                   ]}
                   onPress={() => toggleLock(slot.key)}
-                accessibilityRole="button" >
+                accessibilityRole="button" accessibilityLabel="Toggle lock" >
                   {slot.locked ? (
                     <Lucide.Lock size={15} color={colors.accent} />
                   ) : (
@@ -1176,7 +1176,7 @@ export function OutfitPlannerView({
                 <TouchableOpacity
                   style={[styles.swapBtn, { backgroundColor: colors.secondary, borderColor: colors.border }]}
                   onPress={() => setPickerSlotKey(slot.key)}
-                accessibilityRole="button" >
+                accessibilityRole="button" accessibilityLabel="Swap item" >
                   <Lucide.ArrowRightLeft size={13} color={colors.foreground} />
                 </TouchableOpacity>
               </View>
@@ -1622,7 +1622,7 @@ export function OutfitPlannerView({
                     : t('closet.unnamedItem', { defaultValue: 'Garment' }),
                 })}
               </Text>
-              <TouchableOpacity onPress={() => setPickerSlotKey(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
+              <TouchableOpacity onPress={() => setPickerSlotKey(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close" >
                 <Lucide.X size={20} color={colors.foreground} />
               </TouchableOpacity>
             </View>

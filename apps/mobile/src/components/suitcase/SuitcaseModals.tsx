@@ -132,7 +132,7 @@ export function AddFromClosetModal({
                     })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -401,7 +401,7 @@ export function FullScreenOutfitModal({
                 </Text>
               </TouchableOpacity>
             )}
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -610,7 +610,7 @@ export function SimulateLocationModal({
                 defaultValue: 'Simulate entering danger zone or holy place',
               })}
             </Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={18} color={colors.foreground} />
             </TouchableOpacity>
           </View>
@@ -727,7 +727,7 @@ export function ArchiveDetailModal({
                 })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" >
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>

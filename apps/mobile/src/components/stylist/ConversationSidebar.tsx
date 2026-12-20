@@ -333,7 +333,7 @@ export function ConversationSidebar({
             style={styles.actionIconBtn}
             onPress={() => togglePin(session.id)}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          accessibilityRole="button" >
+          accessibilityRole="button" accessibilityLabel="Pin conversation" >
             <Lucide.Pin
               size={14}
               color={isPinned ? colors.accent : colors.mutedFg}
@@ -346,7 +346,7 @@ export function ConversationSidebar({
             style={styles.actionIconBtn}
             onPress={() => setActionSheetSession(session)}
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          accessibilityRole="button" >
+          accessibilityRole="button" accessibilityLabel="More options" >
             <Lucide.MoreVertical size={15} color={colors.mutedFg} />
           </TouchableOpacity>
         </View>
@@ -363,7 +363,7 @@ export function ConversationSidebar({
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
         {/* Backdrop */}
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" />
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
 
         {/* Sliding Drawer */}
         <Animated.View
@@ -413,7 +413,7 @@ export function ConversationSidebar({
                 autoCapitalize="none"
               accessibilityLabel={t('stylist.searchChats', { defaultValue: 'Search conversations...' })} />
               {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
+                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Close" >
                   <Lucide.X size={14} color={colors.mutedFg} />
                 </TouchableOpacity>
               ) : null}
@@ -510,7 +510,7 @@ export function ConversationSidebar({
           <Pressable
             style={styles.actionSheetBackdrop}
             onPress={() => setActionSheetSession(null)}
-          accessibilityRole="button" />
+          accessibilityRole="button" accessibilityLabel="Close" />
           {actionSheetSession && (
             <View
               style={[

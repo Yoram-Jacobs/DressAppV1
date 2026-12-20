@@ -89,7 +89,7 @@ export function LanguagePicker({ style, testIdSuffix }: LanguagePickerProps) {
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {t('language.label', { defaultValue: 'Select Language' })}
               </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)} accessibilityRole="button" >
+              <TouchableOpacity onPress={() => setModalVisible(false)} accessibilityRole="button" accessibilityLabel="Close" >
                 <Lucide.X size={20} color={colors.mutedFg} />
               </TouchableOpacity>
             </View>

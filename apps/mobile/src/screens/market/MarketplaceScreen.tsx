@@ -439,7 +439,7 @@ export function MarketplaceScreen() {
                 placeholderTextColor={colors.mutedFg}
               accessibilityLabel={t('market.searchPlaceholder', { defaultValue: 'Search listings, brands, styles…' })} />
               {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" >
+                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Close" >
                   <Lucide.X size={16} color={colors.mutedFg} />
                 </TouchableOpacity>
               ) : null}

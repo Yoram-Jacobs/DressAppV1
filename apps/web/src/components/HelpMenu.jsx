@@ -538,6 +538,7 @@ export default function HelpMenu({ initialTab, onClose }) {
           >
             <table
               dir={isRtl ? "rtl" : "ltr"}
+              aria-label={t("help.referenceTable", { defaultValue: "Reference table" })}
               className={cn(
                 "w-full border-collapse text-xs sm:text-sm",
                 isRtl ? "text-right" : "text-left",
@@ -548,6 +549,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                   {headerCells.map((cell, cIdx) => (
                     <th
                       key={cIdx}
+                      scope="col"
                       dir={isRtl ? "rtl" : "ltr"}
                       className={cn(
                         "px-3 py-2 font-bold text-foreground",

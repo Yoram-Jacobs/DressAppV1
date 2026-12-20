@@ -77,7 +77,7 @@ export function OutfitCompletionSheet({
               {t('closet.completeOutfit', { defaultValue: 'Complete Outfit' })}
             </Text>
           </View>
-          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.secondary }]} accessibilityRole="button" >
+          <TouchableOpacity onPress={onClose} style={[styles.closeBtn, { backgroundColor: colors.secondary }]} accessibilityRole="button" accessibilityLabel="Close" >
             <Lucide.X size={18} color={colors.foreground} />
           </TouchableOpacity>
         </View>

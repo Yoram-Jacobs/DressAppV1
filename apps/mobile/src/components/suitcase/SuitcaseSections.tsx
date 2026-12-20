@@ -524,7 +524,7 @@ export function ChecklistAccordionSection({
                       <TouchableOpacity
                         onPress={() => onToggleItem(String(item.id), checked)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button" >
+                      accessibilityRole="button" accessibilityLabel="Stop" >
                         {checked ? (
                           <Lucide.CheckSquare size={22} color={colors.primary} />
                         ) : (
@@ -539,7 +539,7 @@ export function ChecklistAccordionSection({
                           styles.itemAvatar,
                           { backgroundColor: '#FFF', borderColor: colors.border },
                         ]}
-                      accessibilityRole="button" >
+                      accessibilityRole="button" accessibilityLabel="Choose image" >
                         {thumb ? (
                           <Image source={{ uri: thumb }} style={styles.fullImg} contentFit="contain" />
                         ) : (
@@ -629,7 +629,7 @@ export function ChecklistAccordionSection({
                         onPress={() => onDeleteItem(String(item.id))}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         style={{ padding: 4 }}
-                      accessibilityRole="button" >
+                      accessibilityRole="button" accessibilityLabel="Delete" >
                         <Lucide.Trash2 size={16} color={colors.mutedFg} />
                       </TouchableOpacity>
                     </View>

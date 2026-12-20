@@ -643,7 +643,7 @@ export default function MigrationHub() {
 
           {/* Anti-Frame Fallback Card */}
           {iframeError && (
-            <div className="absolute inset-0 flex items-center justify-center p-6 bg-sand/80 backdrop-blur-xs">
+            <div role="alert" className="absolute inset-0 flex items-center justify-center p-6 bg-sand/80 backdrop-blur-xs">
               <Card className="max-w-md w-full rounded-2xl border border-border bg-white shadow-xl p-6 text-center space-y-4">
                 <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto">
                   <ShieldCheck className="w-6 h-6" />

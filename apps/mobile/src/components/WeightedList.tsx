@@ -112,7 +112,7 @@ export function WeightedList({
               onPress={() => remove(i)}
               disabled={disabled}
               style={[styles.removeBtn, { backgroundColor: colors.secondary }]}
-            accessibilityRole="button" >
+            accessibilityRole="button" accessibilityLabel="Delete" >
               <Lucide.Trash2 size={14} color="#ef4444" />
             </TouchableOpacity>
           </View>

@@ -199,7 +199,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                 {t('trends.settingsTitle', { defaultValue: 'Trend Scout Settings' })}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" >
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={20} color={colors.mutedFg} />
             </TouchableOpacity>
           </View>
@@ -379,7 +379,7 @@ export const TrendScoutSettingsModal: React.FC<Props> = ({
                               <TouchableOpacity
                                 style={styles.disconnectBtn}
                                 onPress={() => handleDisconnect(platform.id)}
-                              accessibilityRole="button" >
+                              accessibilityRole="button" accessibilityLabel="Select" >
                                 <Lucide.Unlink size={16} color={colors.mutedFg} />
                               </TouchableOpacity>
                             </View>

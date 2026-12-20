@@ -346,18 +346,21 @@ export default function Transactions() {
               ) : (
                 <div className="rounded-[12px] border border-border overflow-hidden overflow-x-auto" data-testid="transactions-list">
                   <table className="w-full border-collapse min-w-[720px]">
+                    <caption className="sr-only">
+                      {t('pages.transactions.title', { defaultValue: 'Transactions' })}
+                    </caption>
                     <thead>
                       <tr className="border-b border-border bg-primary-shadow">
-                        <th className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                        <th scope="col" className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                           {t('pages.transactions.type', { defaultValue: 'Type' })}
                         </th>
-                        <th className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                        <th scope="col" className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                           {t('pages.transactions.status_label', { defaultValue: 'Status' })}
                         </th>
-                        <th className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                        <th scope="col" className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                           {t('pages.transactions.date', { defaultValue: 'Date' })}
                         </th>
-                        <th className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                        <th scope="col" className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                           {t('pages.transactions.details', { defaultValue: 'Details' })}
                         </th>
                         <th className="text-right text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">

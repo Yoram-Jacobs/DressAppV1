@@ -72,6 +72,7 @@ export function ContactSection({
             <Input
               id="f-phone"
               type="tel"
+              autoComplete="tel"
               value={form.phone}
               onChange={(e) => setField('phone', e.target.value)}
               placeholder={t('profile.phonePlaceholder')}

@@ -1825,12 +1825,12 @@ function Suitcase() {
                     <Card className="rounded-[12px] border border-border bg-white overflow-hidden shadow-sm">
                       <CardContent className="p-5">
                         <div className="">
-                          <h6 className="text-[16px] font-bold text-dark-brand mb-1">
+                          <h2 className="text-[16px] font-bold text-dark-brand mb-1">
                             <i className="fa-solid fa-suitcase-rolling text-primary-brand mr-2"></i>
                             {t("suitcase.planNewTrip", {
                               defaultValue: "Plan a New Trip",
                             })}
-                          </h6>
+                          </h2>
                           <p className="text-[14px] font-semibold text-text-brand mb-4">
                             {t("suitcase.planNewTripDesc", {
                               defaultValue:
@@ -2087,9 +2087,9 @@ function Suitcase() {
                                     >
                                       <CardHeader className="p-3 border-b border-border">
                                         <div className="flex justify-between items-center">
-                                          <h6 className="text-[14px] font-bold text-dark-brand">
+                                          <h4 className="text-[14px] font-bold text-dark-brand">
                                             {outfit.outfit_name}
-                                          </h6>
+                                          </h4>
                                           <Badge className="bg-primary-brand text-white rounded-lg">
                                             {formatTimeToWear(outfit.time_to_wear, t)}
                                           </Badge>
@@ -2153,13 +2153,13 @@ function Suitcase() {
                                                       </div>
                                                     )}
                                                     <div className="">
-                                                      <h6 className="text-[12px] text-dark-brand font-bold">
+                                                      <h5 className="text-[12px] text-dark-brand font-bold">
                                                         {labelForRole(
                                                           item.role,
                                                           t,
                                                           item,
                                                         )}
-                                                      </h6>
+                                                      </h5>
                                                       <p className="text-[12px] text-text-brand font-medium">
                                                         {item.description}
                                                       </p>
@@ -2319,12 +2319,12 @@ function Suitcase() {
                                                   )}
                                                   <div className="flex flex-col min-w-0 flex-1">
                                                     <div className="flex items-center gap-1">
-                                                      <h6 className="text-[12px] font-bold text-text-brand">
+                                                      <h4 className="text-[12px] font-bold text-text-brand">
                                                         {labelForCategory(
                                                           item.category,
                                                           t,
                                                         )}
-                                                      </h6>
+                                                      </h4>
                                                       {closetMatch && (
                                                         <Badge className="bg-yellow-brand text-[10px] text-primary-brand py-[0px]">
                                                           {t(
@@ -2784,9 +2784,9 @@ function Suitcase() {
                                     >
                                       <CardHeader className="p-3 border-b border-border">
                                         <div className="flex justify-between items-center">
-                                          <h6 className="text-[14px] font-bold text-dark-brand">
+                                          <h4 className="text-[14px] font-bold text-dark-brand">
                                             {outfit.outfit_name}
-                                          </h6>
+                                          </h4>
                                           <Badge className="bg-primary-brand text-white rounded-lg">
                                             {formatTimeToWear(outfit.time_to_wear, t)}
                                           </Badge>
@@ -2843,9 +2843,9 @@ function Suitcase() {
                                                       </div>
                                                     )}
                                                     <div className="">
-                                                      <h6 className="text-[12px] text-dark-brand font-bold">
+                                                      <h5 className="text-[12px] text-dark-brand font-bold">
                                                         {labelForRole(item.role, t, item)}
-                                                      </h6>
+                                                      </h5>
                                                       <p className="text-[12px] text-text-brand font-medium">
                                                         {item.description}
                                                       </p>
@@ -3193,12 +3193,12 @@ function Suitcase() {
                 <Card className="h-full flex flex-col rounded-[12px] border border-border bg-white overflow-hidden">
                   {/* Header */}
                   <div className="shrink-0 p-6 border-b border-border">
-                    <h6 className="text-[16px] font-bold text-dark-brand">
+                    <h5 className="text-[16px] font-bold text-dark-brand">
                       <i className="fa-solid fa-wand-sparkles text-primary-brand mr-2"></i>
                       {t("suitcase.chatHeader", {
                         defaultValue: "Suitcase Assistant Chat",
                       })}
-                    </h6>
+                    </h5>
 
                     <p className="text-[14px] font-semibold text-text-brand">
                       {t("suitcase.chatDesc", {
@@ -3476,11 +3476,11 @@ function Suitcase() {
               </DialogDescription>
               <div className="space-y-3">
                 <div>
-                  <h4 className="text-[14px] font-bold text-dark-brand">
+                  <h3 className="text-[14px] font-bold text-dark-brand">
                     {t("suitcase.tripDetailsHeader", {
                       defaultValue: "Trip Details",
                     })}
-                  </h4>
+                  </h3>
                   <p className="text-[12px] font-semibold text-text-brand">
                     {t("suitcase.purposeDisplay", { defaultValue: "Purpose" })}:{" "}
                     <span className="font-semibold capitalize">
@@ -3787,9 +3787,9 @@ function Suitcase() {
                             )}
 
                             <div className="">
-                              <h6 className="text-[12px] text-dark-brand font-bold">
+                              <h5 className="text-[12px] text-dark-brand font-bold">
                                 {labelForRole(item.role, t, item)}
-                              </h6>
+                              </h5>
                               <p className="text-[12px] text-text-brand font-medium">
                                 {item.description}
                               </p>

@@ -150,13 +150,13 @@ export function AdminScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: colors.background }]} edges={['top']}>
       {/* ── Top Bar ─────────────────────────────────────────────────── */}
       <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" >
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back" >
           <Lucide.ArrowLeft size={20} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[styles.topTitle, { color: colors.foreground }]}>
           {t('admin.title', { defaultValue: 'Admin Console' })}
         </Text>
-        <TouchableOpacity onPress={() => loadCurrentTab(true)} style={styles.refreshBtn} accessibilityRole="button" >
+        <TouchableOpacity onPress={() => loadCurrentTab(true)} style={styles.refreshBtn} accessibilityRole="button" accessibilityLabel="Refresh" >
           <Lucide.RefreshCw size={18} color={colors.accent} />
         </TouchableOpacity>
       </View>

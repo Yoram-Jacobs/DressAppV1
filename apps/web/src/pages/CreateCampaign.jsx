@@ -1036,9 +1036,9 @@ export default function CreateCampaign() {
                 <div className="rounded-[12px] bg-primary-shadow border border-primary-shadow p-3 mt-4">
                   <div className="flex items-center text-dark-brand">
                     <DollarSign className="h-4 w-4" />
-                    <h4 className="font-semibold text-sm">
+                    <h3 className="font-semibold text-sm">
                       {t("campaigns.billing.totalFee")}
-                    </h4>
+                    </h3>
                   </div>
                   <div className="text-[25px] font-bold text-primary-brand my-2">
                     ${feeInfo.feeDollars} USD

@@ -1267,12 +1267,12 @@ export default function ShoppingHub() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
-                <h3
+                <h2
                   className="font-bold text-xs uppercase tracking-wider text-dark-brand"
                   dir="auto"
                 >
                   {t('shoppingHub.savedPlatforms', { defaultValue: 'Saved Platforms' })}
-                </h3>
+                </h2>
               </div>
               <span className="text-[11px] text-muted-foreground" dir="auto">
                 {savedStores.length} {t('shoppingHub.pinned', { defaultValue: 'pinned' })}
@@ -1304,7 +1304,7 @@ export default function ShoppingHub() {
                   </div>
 
                   <div className="mt-3">
-                    <h4 className="font-bold text-xs text-dark-brand truncate">{store.name}</h4>
+                    <h3 className="font-bold text-xs text-dark-brand truncate">{store.name}</h3>
                     <span className="text-[10px] text-muted-foreground block truncate">
                       {store.domain}
                     </span>

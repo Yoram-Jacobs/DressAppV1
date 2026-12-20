@@ -1516,11 +1516,11 @@ export default function Onboarding() {
                   {/* Style DNA + AI Size Passport Summary Card */}
                   <div className="rounded-[18px] border border-border bg-white p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-bold text-base text-dark-brand">
+                      <h2 className="font-bold text-base text-dark-brand">
                         {t('onboarding.step4.passportCardTitle', {
                           defaultValue: 'Your Personal Style & Fit Passport',
                         })}
-                      </h3>
+                      </h2>
                       <Badge className="bg-primary-brand/10 text-primary-brand border-none text-xs font-bold">
                         {t('onboarding.step4.freeCreditsBadge', {
                           defaultValue: '+5 free Stylist credits included',

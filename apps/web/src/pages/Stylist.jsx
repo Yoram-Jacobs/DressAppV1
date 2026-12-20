@@ -2807,9 +2807,9 @@ export default function Stylist() {
                 ) : (
                   <>
                     <div className="">
-                      <h3 className="text-xl font-extrabold text-[var(--dark-color)] leading-[30px]">
+                      <h2 className="text-xl font-extrabold text-[var(--dark-color)] leading-[30px]">
                         {getOutfitName(targetOutfit.name)}
-                      </h3>
+                      </h2>
                       <div className="mt-1">
                         <HarmonyBadge
                           colors={detailColors.length > 0 ? detailColors : [{ name: 'Neutral' }, { name: 'Earthy' }]}
@@ -3170,9 +3170,9 @@ export default function Stylist() {
                           <>
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                               <div className="flex items-center gap-2">
-                                <h3 className="text-[20px] font-bold text-[var(--dark-color)]">
+                                <h2 className="text-[20px] font-bold text-[var(--dark-color)]">
                                   {t('stylist.savedOutfits', { defaultValue: 'Saved Outfits' })}
-                                </h3>
+                                </h2>
                                 {outfits.length > 0 && (
                                   <Badge variant="secondary" role="status" aria-live="polite" className="w-fit text-xs font-semibold px-2.5 py-0.5 rounded-full" dir="auto">
                                     {canvasSearchQuery
@@ -3653,7 +3653,7 @@ export default function Stylist() {
                                               )}
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                              <h6 className="text-[12px] font-bold text-dark-brand truncate">{labelForRole(g.role, t, cItem || g)}</h6>
+                                              <h4 className="text-[12px] font-bold text-dark-brand truncate">{labelForRole(g.role, t, cItem || g)}</h4>
                                               <p className="text-[10px] text-text-brand font-semibold truncate">
                                                 {g.name || g.title || cItem?.title || cItem?.name || t('common.garment', { defaultValue: 'Garment' })}
                                               </p>

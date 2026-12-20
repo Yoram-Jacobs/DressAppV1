@@ -329,7 +329,7 @@ export default function HomeScreen() {
               <TouchableOpacity
                 onPress={handleAdminForceRefreshTrends}
                 style={[s.adminRefreshBtn, { backgroundColor: colors.secondary }]}
-              accessibilityRole="button" >
+              accessibilityRole="button" accessibilityLabel="Refresh" >
                 <Lucide.RefreshCw size={14} color={colors.foreground} />
               </TouchableOpacity>
             ) : null}

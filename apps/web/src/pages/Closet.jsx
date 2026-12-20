@@ -2735,6 +2735,7 @@ function SaveFailuresDialog({ failures, onDismiss }) {
                 )}
                 {f.error && (
                   <div
+                    role="alert"
                     className="truncate text-[11px] text-amber-600 dark:text-amber-400"
                     title={f.error}
                   >

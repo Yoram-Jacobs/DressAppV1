@@ -138,7 +138,7 @@ export function DppScannerScreen() {
       />
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={styles.topControls}>
-          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()} accessibilityRole="button" >
+          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back" >
             <BackIcon size={28} color="#fff" />
           </TouchableOpacity>
         </View>

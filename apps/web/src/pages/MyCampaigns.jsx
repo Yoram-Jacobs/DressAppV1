@@ -316,7 +316,7 @@ export default function MyCampaigns() {
           <Card className="bg-white rounded-[12px] border border-border shadow-sm" data-testid="my-campaigns-empty">
             <CardContent className="p-12 text-center">
               <Tag className="h-9 w-9 mx-auto text-primary-brand mb-3" />
-              <h3 className="text-[20px] text-dark-brand font-bold">{t('campaigns.mine.empty.title')}</h3>
+              <h2 className="text-[20px] text-dark-brand font-bold">{t('campaigns.mine.empty.title')}</h2>
               <p className="text-[14px] text-text-brand font-semibold max-w-sm mx-auto">
                 {t('campaigns.mine.empty.body')}
               </p>

@@ -116,6 +116,7 @@ export function ProfessionalSection({ form, setField, t }) {
                 <Field label={t('profile.professional.businessPhone')}>
                   <Input
                     type="tel"
+                    autoComplete="tel"
                     value={form.professional.business.phone}
                     onChange={(e) =>
                       setField('professional', {
@@ -132,6 +133,7 @@ export function ProfessionalSection({ form, setField, t }) {
                 <Field label={t('profile.professional.businessEmail')}>
                   <Input
                     type="email"
+                    autoComplete="email"
                     value={form.professional.business.email}
                     onChange={(e) =>
                       setField('professional', {

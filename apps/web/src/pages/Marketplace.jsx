@@ -648,9 +648,9 @@ export default function Marketplace() {
                                   </span>
                                 )}
                               </div>
-                              <h4 className="text-sm font-bold leading-5 mb-[5px] text-black line-clamp-1">
+                              <h2 className="text-sm font-bold leading-5 mb-[5px] text-black line-clamp-1">
                                 {l.title}
-                              </h4>
+                              </h2>
                               {((Array.isArray(l.tags) && l.tags.length > 0) || (Array.isArray(l.cultural_tags) && l.cultural_tags.length > 0)) && (
                                 <div className="flex flex-wrap gap-1 mt-1 mb-2">
                                   {(Array.isArray(l.tags) ? l.tags : []).slice(0, 3).map((tag, idx) => (
@@ -1009,7 +1009,7 @@ function MyListings() {
                   </span>
                 </div>
                 <div className="p-3 text-center">
-                  <h6 className="text-[14px] font-bold text-dark-brand truncate">{l.title}</h6>
+                  <h3 className="text-[14px] font-bold text-dark-brand truncate">{l.title}</h3>
                 </div>
               </Link>
               <div className="p-3 pt-0 flex justify-center">
@@ -1172,18 +1172,21 @@ function InlineTransactions() {
       ) : (
         <div className="rounded-[12px] border border-border overflow-hidden overflow-x-auto" data-testid="tx-list">
           <table className="w-full border-collapse min-w-[720px]">
+            <caption className="sr-only">
+              {t('transactions.title', { defaultValue: 'Transactions' })}
+            </caption>
             <thead>
               <tr className="border-b border-border bg-primary-shadow">
-                <th className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                <th scope="col" className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                   {t("transactions.listingCol", { defaultValue: "Listing" })}
                 </th>
-                <th className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                <th scope="col" className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                   {t("transactions.statusCol", { defaultValue: "Status" })}
                 </th>
-                <th className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                <th scope="col" className="text-left text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                   {t("transactions.dateCol", { defaultValue: "Date" })}
                 </th>
-                <th className="text-right text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                <th scope="col" className="text-right text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                   {t("transactions.amountCol", { defaultValue: "Amount" })}
                 </th>
               </tr>

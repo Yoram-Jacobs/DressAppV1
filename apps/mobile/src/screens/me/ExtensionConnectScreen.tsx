@@ -71,7 +71,7 @@ export function ExtensionConnectScreen() {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        accessibilityRole="button" >
+        accessibilityRole="button" accessibilityLabel="Back" >
           <BackIcon size={22} color={colors.foreground} />
         </TouchableOpacity>
 

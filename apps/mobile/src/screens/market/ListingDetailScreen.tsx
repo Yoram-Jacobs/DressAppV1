@@ -302,7 +302,7 @@ export function ListingDetailScreen() {
     <SafeAreaView style={[s.root, { backgroundColor: colors.background }]} edges={['top']}>
       {/* Top App Bar */}
       <View style={[s.topBar, { borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={handleBack} style={s.iconBtn} accessibilityRole="button" >
+        <TouchableOpacity onPress={handleBack} style={s.iconBtn} accessibilityRole="button" accessibilityLabel="Back" >
           <Lucide.ArrowLeft size={22} color={colors.foreground} />
         </TouchableOpacity>
         <Text style={[s.topTitle, { color: colors.foreground }]} numberOfLines={1}>

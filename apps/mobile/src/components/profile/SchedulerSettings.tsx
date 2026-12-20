@@ -322,7 +322,7 @@ export function SchedulerSettings({
                 paddingVertical: spacing.xs + 3,
                 borderRadius: radii.md,
               }}
-            accessibilityRole="button" >
+            accessibilityRole="button" accessibilityLabel="Add" >
               <Lucide.Plus size={16} color="#FFFFFF" />
             </TouchableOpacity>
           )}
@@ -364,7 +364,7 @@ export function SchedulerSettings({
                 <TouchableOpacity
                   onPress={() => removeTag(tag)}
                   hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                accessibilityRole="button" >
+                accessibilityRole="button" accessibilityLabel="Remove" >
                   <Lucide.X size={11} color={colors.mutedFg} />
                 </TouchableOpacity>
               </View>

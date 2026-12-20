@@ -1354,9 +1354,9 @@ export default function Home() {
                 </div>
 
                 <div className="min-w-0">
-                  <h6 className="m-0 truncate font-sans text-[10px] font-bold text-white/90 sm:text-[11px]">
+                  <h2 className="m-0 truncate font-sans text-[10px] font-bold text-white/90 sm:text-[11px]">
                     {suggestionTitle}
-                  </h6>
+                  </h2>
 
                   <p className="m-0 truncate font-sans text-[9px] leading-4 text-white/65 sm:text-[10px]">
                     {suggestionSub}
@@ -1436,9 +1436,9 @@ export default function Home() {
                     />
                   </div>
 
-                  <h4 className="relative z-[1] mb-[12px] text-[16px] font-bold leading-[1.3] text-black">
+                  <h3 className="relative z-[1] mb-[12px] text-[16px] font-bold leading-[1.3] text-black">
                     {t(step.titleKey, { defaultValue: step.titleDefault })}
-                  </h4>
+                  </h3>
 
                   <p className="relative z-[1] m-0 text-[14px] leading-[1.7] text-[#68706e]">
                     {t(step.descriptionKey, {
@@ -1836,12 +1836,12 @@ export default function Home() {
                           <step.icon className="h-4 w-4" />
                         </span>
                         <div>
-                          <h6
+                          <h4
                             className={`m-0 mb-0.5 text-[14px] font-bold group-hover:text-primary-brand  ${isActive ? "text-[var(--primary-color)]" : "text-[var(--dark-color)]"
                               }`}
                           >
                             {t(step.titleKey, { defaultValue: step.titleDefault })}
-                          </h6>
+                          </h4>
                           <p className="m-0 text-[12.5px] leading-[1.5] text-[var(--text-color)]">
                             {t(step.descKey, { defaultValue: step.descDefault })}
                           </p>
@@ -2908,9 +2908,9 @@ export default function Home() {
                     </span>
                   </div>
 
-                  <h5 className="m-0 mb-2 text-[17px] font-black text-[var(--dark-color)]">
+                  <h4 className="m-0 mb-2 text-[17px] font-black text-[var(--dark-color)]">
                     {expert.name}
-                  </h5>
+                  </h4>
 
                   <span className="inline-flex rounded-full bg-[var(--primary-shadow)] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.05em] text-[var(--primary-color)]">
                     {t(expert.roleKey, { defaultValue: expert.roleDefault })}

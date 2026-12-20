@@ -191,10 +191,10 @@ export default function ExpertsDirectory() {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                   <div className="md:col-span-12">
                     <div className="flex items-center justify-between lex-wrap gap-2">
-                      <h6 className="text-base font-extrabold text-[var(--dark-color)] mb-0 flex items-center gap-2">
+                      <h2 className="text-base font-extrabold text-[var(--dark-color)] mb-0 flex items-center gap-2">
                         <i className="fa-solid fa-sliders text-[var(--primary-color)] text-sm" />
                         {t('experts.filters.title', { defaultValue: 'Filters' })}
-                      </h6>
+                      </h2>
                       {activeTab === 'experts' && (
                         <span
                           data-testid="experts-count-badge"
@@ -462,7 +462,7 @@ function ExpertCard({ expert }) {
           </span>
         </div>
 
-        <h5 className="text-[var(--dark-color)] font-extrabold text-base mb-2.5">{expert.display_name}</h5>
+        <h3 className="text-[var(--dark-color)] font-extrabold text-base mb-2.5">{expert.display_name}</h3>
 
         <div className="flex flex-wrap items-center justify-center gap-2 mb-3.5">
           {prof.profession && (

@@ -40,6 +40,7 @@ export function PayoutsSection({ form, setField, t }) {
           <Field label={t('profile.payouts.paypalEmail')}>
             <Input
               type="email"
+              autoComplete="email"
               value={form.paypal_receiver_email}
               onChange={(e) =>
                 setField('paypal_receiver_email', e.target.value)

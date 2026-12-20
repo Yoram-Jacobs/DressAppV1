@@ -1168,7 +1168,7 @@ export function ItemDetailScreen() {
       >
         <View style={styles.bannerHeader}>
           <View style={styles.bannerTopRow}>
-            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn} activeOpacity={0.7} accessibilityRole="button" >
+            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Back" >
               <Lucide.ArrowLeft size={18} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={{ flex: 1 }}>
@@ -1405,7 +1405,7 @@ export function ItemDetailScreen() {
                           handleUngroupMember(piece);
                         }}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityRole="button" >
+                      accessibilityRole="button" accessibilityLabel="Close" >
                         <Lucide.X size={10} color={colors.mutedFg} />
                       </TouchableOpacity>
                     )}
@@ -2082,7 +2082,7 @@ export function ItemDetailScreen() {
                     {form.tags.map((tg) => (
                       <View key={tg} style={[styles.chipPill, { backgroundColor: colors.secondary }]}>
                         <Text style={[styles.chipText, { color: colors.foreground }]}>{tg}</Text>
-                        <TouchableOpacity onPress={() => handleRemoveTag(tg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" >
+                        <TouchableOpacity onPress={() => handleRemoveTag(tg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel="Remove" >
                           <Lucide.X size={12} color={colors.mutedFg} />
                         </TouchableOpacity>
                       </View>
@@ -2099,7 +2099,7 @@ export function ItemDetailScreen() {
                       returnKeyType="done"
                     accessibilityLabel={t('itemDetail.edit.tagPlaceholder', { defaultValue: 'add tag' })} />
                     {Boolean(tagDraft.trim()) && (
-                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddTag} accessibilityRole="button" >
+                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddTag} accessibilityRole="button" accessibilityLabel="Add" >
                         <Lucide.Plus size={14} color="#FFF" />
                       </TouchableOpacity>
                     )}
@@ -2117,7 +2117,7 @@ export function ItemDetailScreen() {
                     {form.cultural_tags.map((ctg) => (
                       <View key={ctg} style={[styles.chipPill, { backgroundColor: colors.secondary }]}>
                         <Text style={[styles.chipText, { color: colors.foreground }]}>{ctg}</Text>
-                        <TouchableOpacity onPress={() => handleRemoveCulturalTag(ctg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" >
+                        <TouchableOpacity onPress={() => handleRemoveCulturalTag(ctg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel="Remove" >
                           <Lucide.X size={12} color={colors.mutedFg} />
                         </TouchableOpacity>
                       </View>
@@ -2134,7 +2134,7 @@ export function ItemDetailScreen() {
                       returnKeyType="done"
                     accessibilityLabel={t('itemDetail.edit.culturalTagPlaceholder', { defaultValue: 'add cultural tag' })} />
                     {Boolean(culturalTagDraft.trim()) && (
-                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddCulturalTag} accessibilityRole="button" >
+                      <TouchableOpacity style={[styles.chipAddBtn, { backgroundColor: colors.accent }]} onPress={handleAddCulturalTag} accessibilityRole="button" accessibilityLabel="Add" >
                         <Lucide.Plus size={14} color="#FFF" />
                       </TouchableOpacity>
                     )}
@@ -2198,11 +2198,11 @@ export function ItemDetailScreen() {
       {!keyboardVisible && (
         <View style={styles.floatingToolbarWrap} pointerEvents="box-none">
           <View style={[styles.floatingPill, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <TouchableOpacity onPress={handleBack} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
+            <TouchableOpacity onPress={handleBack} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Back" >
               <Lucide.ArrowLeft size={16} color={colors.foreground} />
             </TouchableOpacity>
             <View style={[styles.floatingDivider, { backgroundColor: colors.border }]} />
-            <TouchableOpacity onPress={handleUndo} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" >
+            <TouchableOpacity onPress={handleUndo} style={styles.floatingPillBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Select" >
               <Lucide.Undo2 size={16} color={colors.mutedFg} />
             </TouchableOpacity>
             <View style={[styles.floatingDivider, { backgroundColor: colors.border }]} />
@@ -2211,7 +2211,7 @@ export function ItemDetailScreen() {
               disabled={saving}
               style={[styles.floatingSaveBtn, { backgroundColor: colors.accent }]}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole="button" >
+            accessibilityRole="button" accessibilityLabel="Back" >
               {saving ? (
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (
@@ -2225,7 +2225,7 @@ export function ItemDetailScreen() {
             style={[styles.floatingScrollTopBtn, { backgroundColor: colors.brand || '#9333ea' }]}
             onPress={() => scrollViewRef.current?.scrollTo({ y: 0, animated: true })}
             activeOpacity={0.8}
-          accessibilityRole="button" >
+          accessibilityRole="button" accessibilityLabel="Send" >
             <Lucide.ArrowUp size={20} color="#FFF" strokeWidth={2.5} />
           </TouchableOpacity>
         </View>

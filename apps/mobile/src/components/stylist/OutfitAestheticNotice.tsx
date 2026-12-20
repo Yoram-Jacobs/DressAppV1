@@ -323,7 +323,7 @@ export function OutfitAestheticNotice({
                             ]}
                             onPress={() => onReplaceItem(repRole, rep.rawItem || rep, iss)}
                             activeOpacity={0.75}
-                          accessibilityRole="button" >
+                          accessibilityRole="button" accessibilityLabel="Swap item" >
                             {chipBody}
                           </TouchableOpacity>
                         );

@@ -191,7 +191,7 @@ export default function Profile() {
       <section className="bg-accent-beige px-[40px] py-[40px] max-[991px]:px-[15px] max-[991px]:py-[30px] max-[767px]:px-[15px] max-[767px]:py-[30px] 
         max-[480px]:px-[15px] max-[480px]:py-[30px]">
         <div className="bg-white rounded-[12px] p-4 shadow-sm border border-border mb-5">
-          <h3 className="text-[16px] text-dark-brand font-bold mb-4">{t('profile.exploreTitle', { defaultValue: 'Explore DressApp' })}</h3>
+          <h2 className="text-[16px] text-dark-brand font-bold mb-4">{t('profile.exploreTitle', { defaultValue: 'Explore DressApp' })}</h2>
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-center">
             {/* Explore Section (Secondary Nav) */}
             <div className="lg:col-span-4" data-testid="explore-card">

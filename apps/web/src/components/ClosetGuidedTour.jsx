@@ -1131,6 +1131,7 @@ export default function ClosetGuidedTour({
                 <Input
                   id="quick-profile-phone"
                   type="tel"
+                  autoComplete="tel"
                   placeholder="+1 555 234 5678"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}

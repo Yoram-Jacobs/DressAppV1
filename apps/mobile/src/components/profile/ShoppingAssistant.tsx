@@ -131,7 +131,7 @@ export function ShoppingAssistant({
               <TouchableOpacity
                 style={[styles.addStoreBtn, { backgroundColor: colors.primary }]}
                 onPress={handleAddStore}
-              accessibilityRole="button" >
+              accessibilityRole="button" accessibilityLabel="Add" >
                 <Lucide.Plus size={16} color="#FFF" />
               </TouchableOpacity>
             </View>
@@ -151,7 +151,7 @@ export function ShoppingAssistant({
                     <TouchableOpacity
                       onPress={() => handleRemoveStore(store)}
                       hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                    accessibilityRole="button" >
+                    accessibilityRole="button" accessibilityLabel="Remove" >
                       <Lucide.X size={11} color={colors.mutedFg} />
                     </TouchableOpacity>
                   </View>

@@ -948,7 +948,7 @@ export function ClosetScreen() {
                   setSelectMode(!selectMode);
                   if (selectMode) setSelectedIds(new Set());
                 }}
-              accessibilityRole="button" >
+              accessibilityRole="button" accessibilityLabel="Back" >
                 <Lucide.CheckSquare
                   size={18}
                   color={selectMode ? '#000000' : '#FFFFFF'}
@@ -1000,7 +1000,7 @@ export function ClosetScreen() {
                 : t('closet.searchPlaceholder', { defaultValue: 'Search clothes, brand, color…' })
             } />
           {searchQuery ? (
-            <TouchableOpacity onPress={() => handleSearchChange('')} accessibilityRole="button" >
+            <TouchableOpacity onPress={() => handleSearchChange('')} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={16} color={colors.mutedFg} />
             </TouchableOpacity>
           ) : null}

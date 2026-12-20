@@ -1950,7 +1950,7 @@ export default function ItemDetail() {
                 <div className="flex-1 flex flex-col min-h-0 space-y-3">
                   {/* Option 1: Upload New View */}
                   <div className="space-y-2 shrink-0">
-                    <h3 className="text-[14px] font-semibold text-text-brand">{t('scanner.tabFile')}</h3>
+                    <h2 className="text-[14px] font-semibold text-text-brand">{t('scanner.tabFile')}</h2>
                     <Button
                       type="button"
                       onClick={() => {

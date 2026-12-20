@@ -1206,7 +1206,7 @@ export function ClosetAddScreen() {
       >
         <View style={styles.bannerHeader}>
           <View style={styles.bannerTopRow}>
-            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn} accessibilityRole="button" >
+            <TouchableOpacity onPress={handleBack} style={styles.bannerBackBtn} accessibilityRole="button" accessibilityLabel="Back" >
               <Lucide.ArrowLeft size={18} color="#FFFFFF" />
             </TouchableOpacity>
 
@@ -1351,13 +1351,13 @@ export function ClosetAddScreen() {
                     <View style={styles.cameraBox}>
                       <CameraView ref={cameraRef} style={styles.cameraPreview} facing="back" />
                       <View style={styles.cameraControlBar}>
-                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={() => setShowLiveCamera(false)} accessibilityRole="button" >
+                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={() => setShowLiveCamera(false)} accessibilityRole="button" accessibilityLabel="Close" >
                           <Lucide.X size={20} color="#FFF" />
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.shutterBtn} onPress={handleCaptureCamera} accessibilityRole="button" >
+                        <TouchableOpacity style={styles.shutterBtn} onPress={handleCaptureCamera} accessibilityRole="button" accessibilityLabel="Select" >
                           <View style={styles.shutterInner} />
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={handlePickFromGallery} accessibilityRole="button" >
+                        <TouchableOpacity style={styles.cameraCancelBtn} onPress={handlePickFromGallery} accessibilityRole="button" accessibilityLabel="Choose image" >
                           <Lucide.Image size={20} color="#FFF" />
                         </TouchableOpacity>
                       </View>
@@ -1537,7 +1537,7 @@ export function ClosetAddScreen() {
                           <TouchableOpacity
                             style={styles.fileActionBtn}
                             onPress={handlePickImportFile}
-                          accessibilityRole="button" >
+                          accessibilityRole="button" accessibilityLabel="Refresh" >
                             <Lucide.RefreshCw size={18} color={colors.accent} />
                           </TouchableOpacity>
                           <TouchableOpacity
@@ -1546,7 +1546,7 @@ export function ClosetAddScreen() {
                               setImportFile(null);
                               setImportFilePreview(null);
                             }}
-                          accessibilityRole="button" >
+                          accessibilityRole="button" accessibilityLabel="Close" >
                             <Lucide.X size={18} color={colors.destructive || '#EF4444'} />
                           </TouchableOpacity>
                         </View>
@@ -1637,7 +1637,7 @@ export function ClosetAddScreen() {
                   )}
 
                   {/* Delete Card Button */}
-                  <TouchableOpacity style={styles.deleteCardBtn} onPress={() => removeCard(activeCardIndex)} accessibilityRole="button" >
+                  <TouchableOpacity style={styles.deleteCardBtn} onPress={() => removeCard(activeCardIndex)} accessibilityRole="button" accessibilityLabel="Remove" >
                     <Lucide.X size={16} color="#FFF" />
                   </TouchableOpacity>
                 </View>

@@ -469,18 +469,21 @@ export function PricingDisplay({
           data-testid="pricing-compare-table"
         >
           <table className="w-full border-collapse min-w-[720px]">
+            <caption className="sr-only">
+              {t('pricing.featureComparisonHeader', { defaultValue: 'Compare Plan Features' })}
+            </caption>
             <thead>
               <tr className="border-b border-border bg-primary-shadow">
-                <th className="text-start text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                <th scope="col" className="text-start text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                   {t('pricing.compareFeatureCol', { defaultValue: 'Features' })}
                 </th>
-                <th className="text-center text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                <th scope="col" className="text-center text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                   {t('pricing.tier.free', { defaultValue: 'Free' })}
                 </th>
-                <th className="text-center text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
+                <th scope="col" className="text-center text-[12px] font-bold uppercase tracking-wide text-text-brand px-4 py-3">
                   {t('pricing.tier.manager', { defaultValue: 'Manager' })}
                 </th>
-                <th className="text-center text-[12px] font-bold uppercase tracking-wide text-primary-brand px-4 py-3">
+                <th scope="col" className="text-center text-[12px] font-bold uppercase tracking-wide text-primary-brand px-4 py-3">
                   {t('pricing.tier.professional', { defaultValue: 'Professional' })}
                 </th>
               </tr>

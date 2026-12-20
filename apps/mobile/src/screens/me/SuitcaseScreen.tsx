@@ -1756,7 +1756,7 @@ export function SuitcaseScreen() {
                           opacity: chatLoading || !chatInput.trim() ? 0.5 : 1,
                         },
                       ]}
-                    accessibilityRole="button" >
+                    accessibilityRole="button" accessibilityLabel="Send" >
                       <Lucide.Send size={17} color="#FFF" />
                     </TouchableOpacity>
                   </View>

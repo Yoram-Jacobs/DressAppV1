@@ -230,7 +230,7 @@ export function StyleProfileSection({
           <TouchableOpacity
             style={[styles.addAvoidBtn, { backgroundColor: colors.primary }]}
             onPress={handleAddAvoidColor}
-          accessibilityRole="button" >
+          accessibilityRole="button" accessibilityLabel="Add" >
             <Lucide.Plus size={16} color="#FFF" />
           </TouchableOpacity>
         </View>
@@ -250,7 +250,7 @@ export function StyleProfileSection({
                 <TouchableOpacity
                   onPress={() => handleRemoveAvoidColor(col)}
                   hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                accessibilityRole="button" >
+                accessibilityRole="button" accessibilityLabel="Remove" >
                   <Lucide.X size={11} color="#EF4444" />
                 </TouchableOpacity>
               </View>

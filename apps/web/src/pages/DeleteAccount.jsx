@@ -94,9 +94,9 @@ export default function DeleteAccount() {
               <div className="flex items-center gap-3 p-4 rounded-xl bg-rose-50 border border-rose-200/50 dark:bg-rose-950/20 dark:border-rose-900/30">
                 <AlertCircle className="h-6 w-6 text-rose-600 dark:text-rose-400 shrink-0" />
                 <div>
-                  <h3 className="text-sm font-bold text-rose-800 dark:text-rose-300">
+                  <h2 className="text-sm font-bold text-rose-800 dark:text-rose-300">
                     {t('common.warning', { defaultValue: 'Warning' })}
-                  </h3>
+                  </h2>
                   <p className="text-xs text-rose-700/90 dark:text-rose-400/90 mt-0.5 leading-relaxed">
                     {t('profile.deleteWarning', { defaultValue: 'You are about to delete your account. This will permanently remove your profile, all your closet items (including photos and metadata), and all your saved outfits.' })}
                   </p>

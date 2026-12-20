@@ -398,7 +398,7 @@ export default function ShareTarget() {
 
           {/* Error Message */}
           {error && !loading && !manualUploading && (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3" data-testid="share-target-error">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3" role="alert" data-testid="share-target-error">
               <div className="flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
                 <div className="space-y-1">
@@ -476,9 +476,9 @@ export default function ShareTarget() {
                         </span>
                       )}
                     </div>
-                    <h3 className="font-bold text-sm text-dark-brand line-clamp-2 leading-tight">
+                    <h2 className="font-bold text-sm text-dark-brand line-clamp-2 leading-tight">
                       {result.product?.title || t('shareTarget.defaultRetailGarment', { defaultValue: 'Retail Garment' })}
-                    </h3>
+                    </h2>
                   </div>
 
                   <div className="flex items-center justify-between pt-2">
@@ -610,9 +610,9 @@ export default function ShareTarget() {
                       <Camera className="w-4 h-4" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-sm text-amber-900">
+                      <h3 className="font-bold text-sm text-amber-900">
                         {t('shareTarget.manualNeededTitle', { defaultValue: 'Size Chart Protected by Retailer' })}
-                      </h4>
+                      </h3>
                       <p className="text-xs text-amber-800 mt-1 leading-relaxed">
                         {result.recommendation?.reasoning ||
                           t('shareTarget.manualNeededDesc', {

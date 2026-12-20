@@ -153,6 +153,7 @@ export default function AuthCallback() {
                 {t('auth.signInFailed')}
               </h1>
               <p
+                role="alert"
                 className="text-[14px] font-semibold text-text-brand break-all mb-2"
                 data-testid="auth-callback-error-message"
               >

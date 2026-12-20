@@ -431,7 +431,7 @@ export function ImportWardrobeSection() {
               <TouchableOpacity
                 onPress={() => !uploadingMedia && setModalVisible(false)}
                 style={[styles.closeBtn, { backgroundColor: colors.secondary }]}
-              accessibilityRole="button" >
+              accessibilityRole="button" accessibilityLabel="Close" >
                 <Lucide.X size={18} color={colors.foreground} />
               </TouchableOpacity>
             </View>

@@ -931,7 +931,7 @@ export function VirtualTryOnView({
                         handleOpenItemDetail(g);
                       }}
                       activeOpacity={0.7}
-                    accessibilityRole="button" >
+                    accessibilityRole="button" accessibilityLabel="Edit layer" >
                       {g.image_url ? (
                         <Image source={{ uri: resolveImageUrl(g.image_url) }} style={styles.layerThumb} resizeMode="contain" />
                       ) : (

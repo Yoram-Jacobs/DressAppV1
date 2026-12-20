@@ -85,7 +85,7 @@ export function FitCompatibilityModal({
       statusBarTranslucent
     >
       <View style={s.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View
           style={[
             s.card,

@@ -642,13 +642,13 @@ export default function WardrobeStats() {
                 {/* Color Breakdown Card */}
                 <Card className="rounded-[12px] border border-border bg-white shadow-sm p-5 flex flex-col">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                    <h6 className="text-[16px] font-bold text-dark-brand">
+                    <h3 className="text-[16px] font-bold text-dark-brand">
                       {breakdownType === 'colors'
                         ? t('stats.colorPalette', { defaultValue: 'Color Palette Breakdown' })
                         : breakdownType === 'materials'
                           ? t('stats.materialsPalette', { defaultValue: 'Materials Breakdown' })
                           : t('stats.categoriesPalette', { defaultValue: 'Subcategories Breakdown' })}
-                    </h6>
+                    </h3>
                     <div className="flex items-center gap-2">
                       <Select value={breakdownType} onValueChange={(val) => { setBreakdownType(val); setIsLegendExpanded(false); }}>
                         <SelectTrigger className="w-[120px] rounded-full h-9">
@@ -768,7 +768,7 @@ export default function WardrobeStats() {
                 {/* Cost-per-Wear Card */}
                 <Card className="rounded-[12px] border border-border bg-white shadow-sm p-5 flex flex-col gap-4">
                   <CardHeader className="p-0">
-                    <h6 className="text-[16px] font-bold text-dark-brand">{t('stats.costPerWear', { defaultValue: 'Cost-per-Wear Leaderboard' })}</h6>
+                    <h4 className="text-[16px] font-bold text-dark-brand">{t('stats.costPerWear', { defaultValue: 'Cost-per-Wear Leaderboard' })}</h4>
                   </CardHeader>
                   <div className="h-[360px] w-full [&_.recharts-surface]:outline-none [&_.recharts-wrapper]:outline-none">
                     {topEfficient5.length > 0 ? (
@@ -883,7 +883,7 @@ export default function WardrobeStats() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                  <Card className="rounded-[12px] lg:col-span-2 border border-border bg-white shadow-sm p-5 flex flex-col gap-4">
                     <CardHeader className="p-0">
-                      <h6 className="text-[16px] font-bold text-dark-brand">{t('wardrobeStats.sustainability.cpwTrendTitle', { defaultValue: 'Cost-per-wear Trend' })}</h6>
+                      <h5 className="text-[16px] font-bold text-dark-brand">{t('wardrobeStats.sustainability.cpwTrendTitle', { defaultValue: 'Cost-per-wear Trend' })}</h5>
                       <p className="text-[14px] font-semibold text-text-brand">{t('wardrobeStats.sustainability.cpwTrendDesc', { defaultValue: 'Your 6-month closet value efficiency.' })}</p>
                     </CardHeader>
                     <CardContent className="p-5 h-[300px]">

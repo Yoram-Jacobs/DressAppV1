@@ -1711,7 +1711,7 @@ export function ProfileScreen() {
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {t('profile.chooseLanguage', { defaultValue: 'Select Language' })}
               </Text>
-              <TouchableOpacity onPress={() => setLangModalOpen(false)} accessibilityRole="button" >
+              <TouchableOpacity onPress={() => setLangModalOpen(false)} accessibilityRole="button" accessibilityLabel="Close" >
                 <Lucide.X size={20} color={colors.mutedFg} />
               </TouchableOpacity>
             </View>

@@ -105,20 +105,20 @@ export function ScanningPipelineScreen() {
       />
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={styles.topControls}>
-          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()} accessibilityRole="button" >
+          <TouchableOpacity style={styles.iconButton} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back" >
             <BackIcon size={28} color="#fff" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconButton} onPress={() => setFlash(f => f === 'on' ? 'off' : 'on')} accessibilityRole="button" >
+          <TouchableOpacity style={styles.iconButton} onPress={() => setFlash(f => f === 'on' ? 'off' : 'on')} accessibilityRole="button" accessibilityLabel="Toggle flash" >
             {flash === 'on' ? <Lucide.Zap size={28} color="#fff" /> : <Lucide.ZapOff size={28} color="#fff" />}
           </TouchableOpacity>
         </View>
 
         <View style={styles.bottomControls}>
-          <TouchableOpacity style={styles.iconButton} onPress={handlePickGallery} accessibilityRole="button" >
+          <TouchableOpacity style={styles.iconButton} onPress={handlePickGallery} accessibilityRole="button" accessibilityLabel="Choose image" >
             <Lucide.Image size={32} color="#fff" />
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.captureButton} onPress={handleCapture} accessibilityRole="button" >
+          <TouchableOpacity style={styles.captureButton} onPress={handleCapture} accessibilityRole="button" accessibilityLabel="Select" >
             <View style={styles.captureInner} />
           </TouchableOpacity>
           

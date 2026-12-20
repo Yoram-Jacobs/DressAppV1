@@ -236,7 +236,7 @@ export function OutfitsScreen() {
               style={styles.headerIconBtn}
               onPress={() => handleDelete(item)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole="button" >
+            accessibilityRole="button" accessibilityLabel="Delete" >
               <Lucide.Trash2 size={16} color={colors.mutedFg} />
             </TouchableOpacity>
 
@@ -323,7 +323,7 @@ export function OutfitsScreen() {
             style={styles.backBtn}
             onPress={() => navigation.goBack()}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityRole="button" >
+          accessibilityRole="button" accessibilityLabel="Back" >
             <BackIcon size={20} color={colors.foreground} />
           </TouchableOpacity>
           <View>

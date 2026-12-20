@@ -447,7 +447,7 @@ export function ExpertsDirectoryScreen() {
                 onChangeText={setSearchQuery}
               accessibilityLabel={t('experts.searchPlaceholder', { defaultValue: 'Search by name, city, specialty…' })} />
               {searchQuery ? (
-                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" >
+                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityRole="button" accessibilityLabel="Close" >
                   <Lucide.X size={16} color={colors.mutedFg} />
                 </TouchableOpacity>
               ) : null}

@@ -769,7 +769,7 @@ export function HelpModal() {
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={closeHelp} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" >
+            <TouchableOpacity onPress={closeHelp} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="Close" >
               <Lucide.X size={20} color={colors.foreground} />
             </TouchableOpacity>
           </View>

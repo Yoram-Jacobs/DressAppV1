@@ -217,7 +217,7 @@ export function AdsManagerScreen() {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        accessibilityRole="button" >
+        accessibilityRole="button" accessibilityLabel="Back" >
           <BackIcon size={22} color={colors.foreground} />
         </TouchableOpacity>
 
@@ -448,7 +448,7 @@ export function AdsManagerScreen() {
               <Text style={[styles.modalTitle, { color: colors.foreground }]}>
                 {t('campaigns.createAdTitle', { defaultValue: 'Create New Ad Campaign' })}
               </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)} accessibilityRole="button" >
+              <TouchableOpacity onPress={() => setModalVisible(false)} accessibilityRole="button" accessibilityLabel="Close" >
                 <Lucide.X size={20} color={colors.foreground} />
               </TouchableOpacity>
             </View>

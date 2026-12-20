@@ -319,7 +319,7 @@ export function AvatarSection({
                       isSelected && [styles.skinCircleSelected, { borderColor: colors.accent }],
                     ]}
                     onPress={() => setSkinTone(hex)}
-                  accessibilityRole="button" >
+                  accessibilityRole="button" accessibilityLabel="Select color" >
                     {isSelected && <Lucide.Check size={12} color="#FFF" />}
                   </TouchableOpacity>
                 );
@@ -427,7 +427,7 @@ export function AvatarSection({
                 onPress={() => setPickerModalType(null)}
                 style={[styles.modalCloseBtn, { backgroundColor: colors.secondary, borderColor: colors.border, borderWidth: 1 }]}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityRole="button" >
+              accessibilityRole="button" accessibilityLabel="Close" >
                 <Lucide.X size={18} color={colors.foreground} />
               </TouchableOpacity>
             </View>
