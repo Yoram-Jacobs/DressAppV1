@@ -467,19 +467,19 @@ export default function AboutUs() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-6 border-t border-border/80 text-xs sm:text-sm">
             <div>
               <span className="text-muted-foreground block">{t('about.fact1_label', { defaultValue: 'Origin' })}</span>
-              <span className="font-semibold text-foreground mt-1 block">December 2019</span>
+              <span className="font-semibold text-foreground mt-1 block">{t('about.fact1_value', { defaultValue: 'December 2019' })}</span>
             </div>
             <div>
               <span className="text-muted-foreground block">{t('about.fact2_label', { defaultValue: 'Inception' })}</span>
-              <span className="font-semibold text-foreground mt-1 block">April 2026</span>
+              <span className="font-semibold text-foreground mt-1 block">{t('about.fact2_value', { defaultValue: 'April 2026' })}</span>
             </div>
             <div>
               <span className="text-muted-foreground block">{t('about.fact3_label', { defaultValue: 'Version 1.0' })}</span>
-              <span className="font-semibold text-foreground mt-1 block">September 2026</span>
+              <span className="font-semibold text-foreground mt-1 block">{t('about.fact3_value', { defaultValue: 'September 2026' })}</span>
             </div>
             <div>
               <span className="text-muted-foreground block">{t('about.fact4_label', { defaultValue: 'Ecosystem' })}</span>
-              <span className="font-semibold text-foreground mt-1 block">Web • Mobile • Extension</span>
+              <span className="font-semibold text-foreground mt-1 block">{t('about.fact4_value', { defaultValue: 'Web • Mobile • Extension' })}</span>
             </div>
           </div>
         </section>

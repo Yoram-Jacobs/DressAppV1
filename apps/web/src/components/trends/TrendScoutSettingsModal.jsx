@@ -213,10 +213,10 @@ export function TrendScoutSettingsModal({ open, onOpenChange, onRefreshTriggered
               </div>
               <div className="flex flex-wrap gap-2 pt-1">
                 <Badge variant="outline" className="text-xs border border-primary-brand bg-white text-primary-brand px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                  <span>{t('trends.leadDressCode', { defaultValue: 'Lead Dress Code' })}: <strong className="ms-1">{closetProfile?.lead_dress_code || 'Casual'}</strong></span>
+                  <span>{t('trends.leadDressCode', { defaultValue: 'Lead Dress Code' })}: <strong className="ms-1">{closetProfile?.lead_dress_code || t('trends.defaultDressCode', { defaultValue: 'Casual' })}</strong></span>
                 </Badge>
                 <Badge variant="outline" className="text-xs border border-primary-brand bg-white text-primary-brand px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                  <span>{t('trends.leadClosetStyle', { defaultValue: 'Closet Style' })}: <strong className="ms-1">{closetProfile?.lead_closet_style || 'Classic'}</strong></span>
+                  <span>{t('trends.leadClosetStyle', { defaultValue: 'Closet Style' })}: <strong className="ms-1">{closetProfile?.lead_closet_style || t('trends.defaultClosetStyle', { defaultValue: 'Classic' })}</strong></span>
                 </Badge>
                 {closetProfile?.effective_style && closetProfile?.effective_style !== closetProfile?.lead_closet_style && (
                   <Badge variant="outline" className="text-xs border border-primary-brand bg-white ttext-primary-brand px-2 py-0.5 rounded-full inline-flex items-center gap-1">

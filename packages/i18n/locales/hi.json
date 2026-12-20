@@ -21,7 +21,8 @@
     "pricing": "कीमतें",
     "trend_scout": "ट्रेंड स्काउट",
     "insights": "वॉर्डरोब अंतर्दृष्टि",
-    "gettingStartedTour": "शुरुआती गाइडेड टूर"
+    "gettingStartedTour": "शुरुआती गाइडेड टूर",
+    "signIn": "साइन इन करें"
   },
   "common": {
     "savePrompt": "परिवर्तन सहेजने के लिए सहेजें पर दबाएं।",
@@ -31,7 +32,7 @@
     "cancel": "रद्द करें",
     "delete": "हटाएं",
     "edit": "संपादित करें",
-    "loading": "लोड हो रहा है",
+    "loading": "लोड हो रहा है...",
     "back": "वापस",
     "next": "आगे",
     "confirm": "पुष्टिकरण",
@@ -59,7 +60,7 @@
     "gotIt": "समझ गया",
     "selectAll": "सभी चुनें",
     "date": "दिनांक",
-    "garment": "कपड़ा",
+    "garment": "परिधान",
     "remove": "हटाएं",
     "share": "साझा करें",
     "time": "समय",
@@ -84,7 +85,7 @@
     "photoLibraryPermissionDesc": "किसी छवि का चयन करने के लिए फोटो लाइब्रेरी पहुंच की आवश्यकता है।",
     "name": "नाम",
     "import": "आयात",
-    "ok": "ठीक है",
+    "ok": "ठीक",
     "somethingWentWrong": "कुछ गलत हो गया",
     "errorTryAgain": "एक अप्रत्याशित रेंडरिंग त्रुटि उत्पन्न हुई. कृपया ताज़ा करें या पुनः प्रयास करें.",
     "dismiss": "नकार देना",
@@ -114,7 +115,26 @@
     "details": "विवरण",
     "toggleDetails": "विवरण दिखाएँ या छिपाएँ",
     "cameraPermissionDesc": "कैमरा अनुमति आवश्यक है।",
-    "processing": "संपीड़ित किया जा रहा है…"
+    "processing": "संपीड़ित किया जा रहा है…",
+    "and": "और",
+    "apps": "प्लेटफ़ॉर्म",
+    "confirming": "पुष्टि हो रही है...",
+    "currencyFormat": "${{val}}",
+    "errorDetails": "त्रुटि विवरण देखें",
+    "later": "बाद में",
+    "off": "बंद",
+    "on": "चालू",
+    "scrollLeft": "बाएं स्क्रॉल करें",
+    "scrollRight": "दाएं स्क्रॉल करें",
+    "scrollToTop": "ऊपर जाएं",
+    "untitled": "बिना शीर्षक",
+    "hide": "छुपाएं",
+    "show": "दिखाएं",
+    "item": "आइटम",
+    "unknownError": "अज्ञात त्रुटि।",
+    "active": "सक्रिय",
+    "toggleItem": "आइटम टॉगल करें",
+    "voicePrompt": "वॉइस प्रॉम्प्ट"
   },
   "auth": {
     "welcomeBack": "वापसी पर स्वागत है",
@@ -148,7 +168,8 @@
     "signInError": "भाग लेना विफल हुआ। कृपया पुन: प्रयास करें।",
     "continueAsGuest": "अतिथि के रूप में अन्वेषण करें",
     "termsBySigningUp": "साइन अप करके आप हमारी सेवा की शर्तों और गोपनीयता नीति से सहमत होते हैं।",
-    "guestLoginError": "अतिथि के रूप में जारी रखने में विफल."
+    "guestLoginError": "अतिथि के रूप में जारी रखने में विफल.",
+    "legalNoticePrefix": "जारी रखकर, आप हमारी शर्तों से सहमत होते हैं:"
   },
   "home": {
     "todayLabel": "आज",
@@ -656,7 +677,10 @@
     "starterBasicBannerDesc": "यह बेसिक आइटम स्टाइलिस्ट, आउटफ़िट कैनवास और सूटकेस में तुरंत काम करता है। इसे कस्टमाइज़ करने या बाज़ार में सूचीबद्ध करने के लिए कभी भी अपनी फ़ोटो जोड़ें।",
     "starterBasicSnapBtn": "मेरी फ़ोटो लें",
     "starterBasicUploadBtn": "फ़ोटो अपलोड करें",
-    "starterBasicMarketplaceBlocked": "मार्केटप्लेस पर लिस्ट करने से पहले कृपया अपने कपड़े की असली फ़ोटो अपलोड करें।"
+    "starterBasicMarketplaceBlocked": "मार्केटप्लेस पर लिस्ट करने से पहले कृपया अपने कपड़े की असली फ़ोटो अपलोड करें।",
+    "resetFilters": "फ़िल्टर और खोज रीसेट करें",
+    "view1Col": "1 कॉलम (बड़ा)",
+    "view4Cols": "4 कॉलम (सघन)"
   },
   "addItem": {
     "namePlaceholder": "उदा. विंटेज डेनिम जैकेट",
@@ -943,7 +967,13 @@
     "cameraPermissionPrompt": "अपने कपड़ों की फ़ोटो लेने के लिए कैमरा अनुमति आवश्यक है।",
     "heroSubtitle": "फ़ोटो लें या रसीद आयात करें, और DressApp हर आइटम को क्रॉप करके उसका विवरण भर देगा।",
     "limitReachedMsg": "आप अपनी मुफ़्त अलमारी क्षमता सीमा तक पहुँच गए हैं। असीमित आइटम के लिए Manager या Professional में अपग्रेड करें।",
-    "limitReachedTitle": "अलमारी सीमा पूरी हुई"
+    "limitReachedTitle": "अलमारी सीमा पूरी हुई",
+    "drapedCloth": {
+      "label": "इस रूप में पहनें",
+      "hijab": "हिजाब",
+      "shawl": "शॉल",
+      "scarf": "दुपट्टा / स्कार्फ़"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1209,7 +1239,13 @@
     "generativeLocked": "मैनेजर और प्रोफेशनल के साथ शामिल। फ़ोटो की कमियां ठीक करें, हैंगर या अनचाही चीज़ें हटाएं, कटे हुए किनारे भरें और आइटम विवरण ताज़ा करें।",
     "generativeFeature1": "तुरंत फ़ोटो टच-अप और पुनः विश्लेषण",
     "generativeFeature2": "स्टूडियो फ़ोटो टच-अप और रीशूट",
-    "generativeFeature3": "कपड़े, फिट और रंग की सटीक पहचान"
+    "generativeFeature3": "कपड़े, फिट और रंग की सटीक पहचान",
+    "composeLookCta": "स्टाइलिस्ट में लुक बनाएं",
+    "description": "विवरण",
+    "noPairingsDesc": "पूर्ण लुक बनाने के लिए इस परिधान को AI स्टाइलिस्ट को भेजें या दैनिक सुझाव सहेजें।",
+    "noPairingsYet": "इस आइटम के साथ अभी तक कोई सहेजा गया आउटफ़िट नहीं है",
+    "pairingsSubtitle": "इस परिधान वाले सहेजे गए संयोजन और स्टाइल",
+    "styleWithAi": "AI से स्टाइल करें"
   },
   "stylist": {
     "heroTitle": "आपका व्यक्तिगत स्टाइलिस्ट",
@@ -1466,7 +1502,9 @@
         "stone_washed_jeans": "स्टोन-वॉश जींस",
         "colorful_summer": "रंग-बिरंगी गर्मी",
         "casual_chic": "कैजुअल चिक"
-      }
+      },
+      "customOutfit": "आउटफ़िट",
+      "untitledOutfit": "सहेजा गया लुक"
     },
     "fallbackQuotaBanner": "जब तक आपका कोटा रीसेट होता है, तब तक बैकअप स्टाइलिंग मोड उपयोग हो रहा है।",
     "fallbackQuotaExhausted": "आपकी अलमारी के रोटेशन का उपयोग हो रहा है",
@@ -1515,7 +1553,9 @@
     "editingSavedOutfitBanner": "सहेजे गए आउटफिट का संपादन ({{name}}) — बदलने के लिए स्वाइप करें",
     "updateSavedOutfit": "आउटफिट अपडेट करें",
     "updateSavedOutfitAnyway": "फिर भी अपडेट करें",
-    "saveAsNewOutfit": "नए रूप में सहेजें"
+    "saveAsNewOutfit": "नए रूप में सहेजें",
+    "emptyPlannerTitle": "अभी तक कोई परिधान नहीं चुना गया है",
+    "emptyPlannerDesc": "अपने क्लोसेट में आइटम जोड़ें या लाइव आउटफ़िट प्रीव्यू के लिए ऊपर से पीस चुनें।"
   },
   "outfitCompletion": {
     "cta": "आउटफ़िट पूरा करें",
@@ -1745,7 +1785,13 @@
     "fitsMeFilter": "मेरे लिए उपयुक्त",
     "fitsMeSignIn": "फ़िट के अनुसार फ़िल्टर करने के लिए साइन इन करें और प्रोफ़ाइल में अपने शरीर के माप जोड़ें।",
     "fitsSellerBodyLabel": "यह आइटम मेरे शरीर के माप से मेल खाता है",
-    "fitsSellerBodyHint": "आपके सटीक माप साझा किए बिना CN, EU और US साइज़ के बीच मिलान करने में खरीदारों की मदद करता है।"
+    "fitsSellerBodyHint": "आपके सटीक माप साझा किए बिना CN, EU और US साइज़ के बीच मिलान करने में खरीदारों की मदद करता है।",
+    "atzmaiCheckoutDisclosure": "Atzmai Sachir द्वारा सुरक्षित भुगतान। 7% DressApp प्लेटफ़ॉर्म शुल्क शामिल; विक्रेता को शुद्ध भुगतान मिलता है।",
+    "clearFilters": "सभी फ़िल्टर हटाएं",
+    "donate": "दान करें",
+    "items": "आइटम",
+    "paymentReceivedProcessing": "भुगतान सबमिट हो गया! पुष्टि होते ही आपका लेन-देन अपडेट हो जाएगा।",
+    "search": "खोज और टैग"
   },
   "createListing": {
     "title": "लिस्टिंग बनाएं",
@@ -2528,7 +2574,20 @@
     "turboCtaClicks": "टर्बो सीटीए क्लिक",
     "funnelPathwayTitle": "बहु-चरणीय रूपांतरण मार्ग",
     "funnelPathwayDesc": "उपयोगकर्ता कैसे मुफ़्त मानक अपलोड से तुरंत टर्बो परीक्षण और सशुल्क सदस्यता तक पहुँचते हैं।",
-    "unlockInstantTurbo": "लेगेसी टर्बो CTA क्लिक"
+    "unlockInstantTurbo": "लेगेसी टर्बो CTA क्लिक",
+    "activeNow": "सक्रिय",
+    "completionRate": "पूर्णता दर",
+    "conversionRateLabel": "दर",
+    "liftShort": "वृद्धि",
+    "stagePaidConverted": "पेड रूपांतरण",
+    "stageTrialOptIns": "ट्रायल ऑप्ट-इन",
+    "stageUploadsCompleted": "पूर्ण",
+    "stageUploadsStarted": "शुरू किए गए अपलोड",
+    "standardQueueAttempts": "सामान्य ~30 सेकंड कतार रन",
+    "userbaseOptIn": "उपयोगकर्ताओं का",
+    "vsBaselinePrefix": "बनाम",
+    "providerActivityTitle": "प्रदाता गतिविधि (पिछली 200 कॉल)",
+    "liveUsageUnavailable": "लाइव उपयोग उपलब्ध नहीं है।"
   },
   "calendar": {
     "connect": "Google कैलेंडर जोड़ें",
@@ -2779,7 +2838,9 @@
       "jewelry": "आभूषण",
       "base_layer": "आधार परत",
       "mid_layer": "मध्य परत",
-      "outer_layer": "बाहरी परत / शेल"
+      "outer_layer": "बाहरी परत / शेल",
+      "gloves": "दस्ताने",
+      "earrings": "झुमके / ईयररिंग्स"
     },
     "dress_code": {
       "casual": "कैज़ुअल",
@@ -2890,7 +2951,9 @@
       "headwear": "टोपी / पगड़ी",
       "base_layer": "आधार परत",
       "mid_layer": "मध्य परत",
-      "outer_layer": "बाहरी परत / शेल"
+      "outer_layer": "बाहरी परत / शेल",
+      "gloves": "दस्ताने",
+      "earrings": "झुमके / ईयररिंग्स"
     },
     "sub_category": {
       "boots": "बूट",
@@ -3427,7 +3490,8 @@
       "ai_for_fashion": "फैशन के लिए एआई",
       "dressapp": "DressApp"
     },
-    "tabBar": "विशेषज्ञ निर्देशिका टैब"
+    "tabBar": "विशेषज्ञ निर्देशिका टैब",
+    "countLabel": "{{count}} विशेषज्ञ"
   },
   "ads": {
     "title": "मेरे विज्ञापन अभियान",
@@ -3500,7 +3564,8 @@
     "paypalDisclosure": "PayPal द्वारा संचालित सुरक्षित चेकआउट। आप PayPal की विंडो में भुगतान स्वीकृत करेंगे, फिर हम तुरंत आपका बैलेंस टॉप अप कर देंगे।",
     "insufficientFunds": "विज्ञापन क्रेडिट समाप्त हो गए हैं, इसलिए आपका अभियान अपने आप रुक गया। फिर शुरू करने के लिए टॉप-अप करें।",
     "exhausted_free": "आपने अपने मुफ़्त फ़ोटो क्रेडिट उपयोग कर लिए हैं। जारी रखने के लिए मैनेजर में अपग्रेड करें या क्रेडिट पैक खरीदें।",
-    "exhausted_paid": "आपने अपने फ़ोटो क्रेडिट उपयोग कर लिए हैं। जारी रखने के लिए क्रेडिट पैक खरीदें।"
+    "exhausted_paid": "आपने अपने फ़ोटो क्रेडिट उपयोग कर लिए हैं। जारी रखने के लिए क्रेडिट पैक खरीदें।",
+    "atzmaiDisclosure": "Atzmai Sachir के माध्यम से सुरक्षित भुगतान। चालान और रसीद स्वतः जारी की जाती है।"
   },
   "dpp": {
     "nav": {
@@ -3577,7 +3642,11 @@
       "could_not_load_your_closet": "आपका क्लोसेट लोड नहीं किया जा सका।",
       "offer_an_item_in_exchange": "बदले में एक आइटम पेश करें",
       "sending": "भेज रहा है…",
-      "swap_proposal_sent_the_lister": "स्वैप प्रस्ताव भेजा गया। लिस्टर को स्वीकार / अस्वीकार लिंक के साथ एक ईमेल मिलेगा।"
+      "swap_proposal_sent_the_lister": "स्वैप प्रस्ताव भेजा गया। लिस्टर को स्वीकार / अस्वीकार लिंक के साथ एक ईमेल मिलेगा।",
+      "pickOneToSwapPrefix": "बदलने के लिए अपने क्लोसेट से एक आइटम चुनें:",
+      "thisListing": "यह लिस्टिंग",
+      "noItemsToOffer": "आपके पास अभी प्रस्ताव देने के लिए कोई आइटम नहीं है।",
+      "proposeSwap": "अदला-बदली का प्रस्ताव दें"
     },
     "seoBase": {
       "a_piece_for_sale_on": "DressApp पर बिक्री के लिए एक आइटम।",
@@ -3662,6 +3731,27 @@
       "go_to_previous_page": "पिछले पृष्ठ पर जाएँ",
       "more_pages": "अधिक पृष्ठ",
       "previous": "पिछला"
+    },
+    "onboardingMigration": {
+      "approxItems": "~{{count}} आइटम"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "रोटेशन रीसेट करें",
+      "resetAvatarRotation": "अवतार रोटेशन रीसेट करें"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "त्वचा का रंग चुनें"
+    },
+    "topNav": {
+      "openHelpMenu": "सहायता मेनू खोलें"
+    },
+    "gridDensity": {
+      "controlLabel": "ग्रिड घनत्व नियंत्रण",
+      "largerCardsTitle": "बड़े कार्ड (पिंच आउट)",
+      "largerCardsLabel": "बड़े कार्ड",
+      "moreCardsTitle": "प्रति पंक्ति अधिक कार्ड (पिंच इन)",
+      "moreCardsLabel": "प्रति पंक्ति अधिक कार्ड",
+      "columnsCount": "{{count}} कॉलम"
     }
   },
   "pages": {
@@ -3680,7 +3770,9 @@
       "status_invalid_title": "लिंक समाप्त हो गया या पहले से उपयोग किया गया है",
       "status_pending_title": "लंबित",
       "status_accepted_body": "दूसरे व्यक्ति को सूचित कर दिया गया है। शिपिंग विवरण के लिए अपना ईमेल जांचें और आइटम पहुंचने पर \"प्राप्ति की पुष्टि करें\" पर टैप करें।",
-      "status_pending_body": "हम दूसरे पक्ष के स्वीकार करने या अस्वीकार करने की प्रतीक्षा कर रहे हैं। जैसे ही वे ऐसा करेंगे हम आपको ईमेल करेंगे।"
+      "status_pending_body": "हम दूसरे पक्ष के स्वीकार करने या अस्वीकार करने की प्रतीक्षा कर रहे हैं। जैसे ही वे ऐसा करेंगे हम आपको ईमेल करेंगे।",
+      "sizeLabel": "साइज़: {{size}}",
+      "conditionLabel": "स्थिति: {{condition}}"
     },
     "admin": {
       "all_providers": "सभी प्रदाता",
@@ -3778,7 +3870,8 @@
       "no_meaningful_matches_found_u2014": "कोई सार्थक मिलान नहीं मिला — अलग शब्दों का प्रयास करें।",
       "selection_actions": "चयन क्रियाएं",
       "showing": "दिखा रहा है",
-      "indexed_items": "इंडेक्स किए गए आइटम।"
+      "indexed_items": "इंडेक्स किए गए आइटम।",
+      "partialDeleteSummary": "{{ok}} हटाए गए, {{failed}} विफल"
     },
     "home": {
       "butter_yellow_rules_milan": "मिलान में बटर येलो का राज",
@@ -3844,7 +3937,9 @@
       "the_extension_id": "एक्सटेंशन आईडी",
       "the_extension_is_signed_in": "एक्सटेंशन इस रूप में साइन इन है",
       "untrusted_extension": "अविश्वसनीय एक्सटेंशन",
-      "you_can_close_this_tab": "आप इस टैब को बंद कर सकते हैं और वापस शॉपिंग साइट पर जा सकते हैं।"
+      "you_can_close_this_tab": "आप इस टैब को बंद कर सकते हैं और वापस शॉपिंग साइट पर जा सकते हैं।",
+      "authBridgeDescription": "यह पेज DressApp शॉपिंग असिस्टेंट एक्सटेंशन का ऑथ ब्रिज है। इसे एक्सटेंशन के पॉपअप (\"Connect DressApp\" बटन) से खोलें।",
+      "notOnAllowListSuffix": "इस डिप्लॉयमेंट की अनुमति सूची में नहीं है। यदि आपने एक्सटेंशन स्वयं इंस्टॉल किया है, तो DressApp व्यवस्थापक से इसे जोड़ने के लिए कहें।"
     },
     "login": {
       "editorial_street_style": "एडिटोरियल स्ट्रीट स्टाइल"
@@ -3963,7 +4058,11 @@
     "men": "पुरुषों",
     "women": "औरत",
     "israelAnchor": "इज़राइल के लिए लंगर डाला गया 🇮🇱",
-    "all": "सभी"
+    "all": "सभी",
+    "socialAccounts": "सोशल मीडिया फ़ीड",
+    "upgradePrompt": "दैनिक AI-क्यूरेटेड फ़ैशन ट्रेंड, रनवे समीक्षाएं और टिकाऊ स्टाइल इनसाइट अनलॉक करने के लिए अपनी सदस्यता अपग्रेड करें।",
+    "defaultDressCode": "कैज़ुअल",
+    "defaultClosetStyle": "क्लासिक"
   },
   "item": {
     "polishingPhoto": "फ़ोटो निखार रहे हैं…",
@@ -4024,7 +4123,20 @@
     "failedUnschedule": "पोशाक का शेड्यूल अनिर्धारित करने में विफल.",
     "editName": "पोशाक का नाम",
     "editDescription": "विवरण",
-    "metricsTabLabel": "मेट्रिक्स"
+    "metricsTabLabel": "मेट्रिक्स",
+    "metrics": {
+      "color": "रंग मिलान",
+      "event": "अवसर के अनुकूल",
+      "fit": "बॉडी फ़िटिंग",
+      "location": "स्थान के अनुकूल",
+      "pattern": "पैटर्न मिलान",
+      "weather": "मौसम के अनुकूल"
+    },
+    "piecesTab": "आइटम",
+    "saved": "सहेजा गया",
+    "styleLabel": "स्टाइल",
+    "valueLabel": "कुल मूल्य",
+    "wornLabel": "कितनी बार पहना"
   },
   "stats": {
     "category": "DressApp अनपैक किया गया",
@@ -4789,7 +4901,8 @@
     "group_shopping_community": "खरीदारी और बाज़ार",
     "group_experts_plans": "विशेषज्ञ और प्लान",
     "group_guides_support": "गाइड और सहायता",
-    "market_step3": "लुक पूरा करें (AI): स्टाइलिंग नियमों के अनुसार अपनी अलमारी से 3 आउटफिट सुझाव बनाएं (फ्री प्लान पर 3 AI क्रेडिट — प्रति सुझाव 1, फोटो क्रेडिट नहीं; Manager और Professional पर असीमित)।"
+    "market_step3": "लुक पूरा करें (AI): स्टाइलिंग नियमों के अनुसार अपनी अलमारी से 3 आउटफिट सुझाव बनाएं (फ्री प्लान पर 3 AI क्रेडिट — प्रति सुझाव 1, फोटो क्रेडिट नहीं; Manager और Professional पर असीमित)।",
+    "modalTitle": "सहायता और उपयोगकर्ता मार्गदर्शिका"
   },
   "campaigns": {
     "status": {
@@ -4932,7 +5045,9 @@
       "review": {
         "title": "समीक्षा और सबमिट करें",
         "note": "आपके अभियान के लाइव होने से पहले DressApp व्यवस्थापक द्वारा इसकी समीक्षा की जाएगी। आपको निर्णय के बारे में सूचित किया जाएगा।"
-      }
+      },
+      "loadDetailsFailed": "अभियान विवरण लोड करने में विफल।",
+      "usdPerCampaign": "USD / अभियान"
     },
     "mine": {
       "title": "मेरे अभियान",
@@ -4947,7 +5062,11 @@
       "empty": {
         "title": "अभी कोई अभियान नहीं है",
         "body": "अपने व्यवसाय के आस-पास के फैशन प्रेमियों तक पहुंचने के लिए अपना पहला स्थानीय प्रचार बनाएं।"
-      }
+      },
+      "extendSuccess": "अभियान बढ़ाया गया!",
+      "percentOff": "{{pct}}% छूट",
+      "usdPerCampaignPerDay": "USD / अभियान / दिन",
+      "capturedFallback": "प्राप्त"
     },
     "billing": {
       "feePerDay": "$1.00 / दिन",
@@ -4973,7 +5092,8 @@
       "extensions": "विस्तार लेनदेन",
       "pausePeriods": "विराम का इतिहास",
       "checkoutTitle": "अभियान भुगतान",
-      "checkoutDesc": "कृपया अपने अभियान शुल्क का भुगतान पूरा करें।"
+      "checkoutDesc": "कृपया अपने अभियान शुल्क का भुगतान पूरा करें।",
+      "checkoutCancelled": "अभियान भुगतान रद्द कर दिया गया।"
     },
     "settings": {
       "title": "अभियान सेटिंग्स",
@@ -5071,7 +5191,8 @@
       "rejectDesc": "कृपया इस अभियान को अस्वीकार करने का कारण बताएं।",
       "reasonPlaceholder": "कारण...",
       "confirmReject": "अस्वीकार करना",
-      "website": "वेबसाइट"
+      "website": "वेबसाइट",
+      "cover": "कवर"
     },
     "adsManagerTitle": "विज्ञापन एवं प्रचार",
     "overview": "विज्ञापनदाता का प्रदर्शन",
@@ -5134,7 +5255,8 @@
     "nameAndHeadlineRequired": "कृपया अभियान का नाम और शीर्षक प्रदान करें।",
     "campaignCreatedSuccess": "अभियान बनाया गया और समीक्षा के लिए कतारबद्ध किया गया!",
     "campaignCreateFailed": "अभियान नहीं बनाया जा सका.",
-    "loading": "विज्ञापन अभियान लोड हो रहे हैं..."
+    "loading": "विज्ञापन अभियान लोड हो रहे हैं...",
+    "upgradePrompt": "विज्ञापन अभियान बनाना प्रोफेशनल टियर सदस्यों के लिए विशेष सुविधा है।"
   },
   "migration": {
     "askTitle": "क्या आपके पास किसी अन्य डिजिटल वार्डरोब ऐप का खाता है?",
@@ -5544,7 +5666,20 @@
     "startFree": "मुफ़्त शुरू करें",
     "creditCostLine1": "1 क्रेडिट = 1 फ़ोटो स्कैन या टच-अप",
     "creditCostLine2": "15+ क्रेडिट = मल्टी-आइटम क्लोज़ेट फ़ोटो अनलॉक करता है",
-    "creditCostFreeNote": "मुख्य स्टाइलिंग और अलमारी पहुंच मुफ़्त हैं।"
+    "creditCostFreeNote": "मुख्य स्टाइलिंग और अलमारी पहुंच मुफ़्त हैं।",
+    "credits": "क्रेडिट",
+    "creditsConfirming": "भुगतान सबमिट हो गया! आपके क्रेडिट कुछ ही क्षणों में दिखेंगे।",
+    "creditsRemaining": "शेष क्रेडिट",
+    "manager": "मैनेजर",
+    "paymentInitFailed": "सदस्यता भुगतान शुरू करने में विफल।",
+    "subscriptionActivateError": "सदस्यता सक्रिय करने में त्रुटि।",
+    "subscriptionActivated": "सदस्यता सफलतापूर्वक सक्रिय हुई!",
+    "subscriptionCancelled": "सदस्यता भुगतान रद्द किया गया।",
+    "subscriptionConfirming": "भुगतान सबमिट हो गया! आपकी सदस्यता कुछ ही क्षणों में सक्रिय होगी।",
+    "subscriptionError": "सदस्यता बनाने में त्रुटि",
+    "toggleBillingCycle": "बिलिंग चक्र बदलें",
+    "perCreditShort": "${{unitPrice}}/क्रे",
+    "dailyQuotaUsage": "{{used}} / {{limit}} अनुरोध"
   },
   "avatar": {
     "savedSuccess": "अवतार और दृश्य प्रोफ़ाइल सहेजी गई!",
@@ -5790,7 +5925,9 @@
       "activeManagerBadge": "आप {{tier}} प्लान पर हैं।",
       "allWornTitle": "100% सक्रिय अलमारी उपयोग!",
       "allWornDesc": "आपने अपनी अलमारी का हर आइटम पहन लिया है। अपनी प्रति-पहनाव लागत कम करने के लिए अपने स्टाइलिस्ट के साथ आउटफ़िट लॉग करते रहें।"
-    }
+    },
+    "estimatedAbbr": "अनुमानित",
+    "loadingImpactData": "प्रभाव डेटा लोड हो रहा है..."
   },
   "onboarding": {
     "stepOf": "चरण {{step}} / 4",
@@ -6223,7 +6360,9 @@
       "m_tshirt_black_crew": "क्रू-नेक टी-शर्ट"
     },
     "firstOutfitTitle": "मेरा पहला लुक",
-    "firstOutfitDesc": "आपकी स्टाइल और फिट कैलिब्रेशन के दौरान तैयार किया गया।"
+    "firstOutfitDesc": "आपकी स्टाइल और फिट कैलिब्रेशन के दौरान तैयार किया गया।",
+    "newToDressApp": "DressApp पर नए हैं?",
+    "startSetupLink": "60 सेकंड में अपना AI स्टाइलिस्ट और 3D अवतार कस्टमाइज़ करें"
   },
   "closetTour": {
     "skipTour": "टूर छोड़ें",
@@ -6403,7 +6542,11 @@
     "invalidUrl": "कृपया एक मान्य उत्पाद URL दर्ज करें (जैसे https://www.zara.com/...)",
     "addError": "अलमारी में आइटम जोड़ने में विफल।",
     "uploadDirectTitle": "क्या आपके पास साइज चार्ट का स्क्रीनशॉट है?",
-    "uploadDirectSubtitle": "अपना साइज़ जांचने के लिए AliExpress, Zara या किसी भी स्टोर के साइज़ चार्ट की फ़ोटो लें या चुनें।"
+    "uploadDirectSubtitle": "अपना साइज़ जांचने के लिए AliExpress, Zara या किसी भी स्टोर के साइज़ चार्ट की फ़ोटो लें या चुनें।",
+    "analyzingScreenshot": "Gemini AI के साथ साइज़ चार्ट स्क्रीनशॉट स्कैन हो रहा है…",
+    "customChartTitle": "साझा किया गया साइज़ चार्ट",
+    "defaultStore": "स्टोर",
+    "defaultRetailGarment": "रिटेल परिधान"
   },
   "shoppingHub": {
     "title": "DressApp शॉपिंग हब",
@@ -6476,7 +6619,11 @@
       "aliexpress": "एशियाई साइज़िंग: आमतौर पर यूरोपीय साइज़ से 1 से 2 साइज़ छोटे होते हैं।",
       "uniqlo": "यूनिकलो की फिटिंग आरामदायक और मानक होती है।",
       "default": "आपके शारीरिक माप के अनुसार मानक अंतरराष्ट्रीय आकार।"
-    }
+    },
+    "openExternal": "नए टैब में खोलें",
+    "openFullSite": "टैब में खोलें",
+    "openInBrowser": "साइन इन करने या पॉप-अप से बचने के लिए नए टैब में खोलें",
+    "defaultSizeM": "साइज़ M"
   },
   "migrationHub": {
     "title": "वॉर्डरोब माइग्रेशन हब",
@@ -6510,7 +6657,8 @@
     "openClosetBtn": "मेरा वॉर्डरोब खोलें",
     "quickScreenshots": "स्क्रीनशॉट और वीडियो बैच अपलोड करें",
     "quickScreenshotsDesc": "क्या आप गैलरी से अपलोड करना पसंद करते हैं? अपने वॉर्डरोब के स्क्रीनशॉट या स्क्रीन रिकॉर्डिंग चुनें।",
-    "openHubBtn": "वॉर्डरोब माइग्रेशन हब खोलें"
+    "openHubBtn": "वॉर्डरोब माइग्रेशन हब खोलें",
+    "syncingToCloset": "✓ क्लोसेट से सिंक हो रहा है"
   },
   "about": {
     "feature6_desc": "डेस्कटॉप क्रोम एक्सटेंशन और मोबाइल शॉपिंग असिस्टेंट जो ऑनलाइन स्टोर के साइज़ चार्ट को स्कैन करते हैं और खरीदारी से पहले सटीक साइज़ की सिफारिश करते हैं।",
@@ -6604,7 +6752,11 @@
     "fact1_label": "शुरुआत",
     "fact2_label": "विकास आरंभ",
     "fact3_label": "संस्करण 1.0",
-    "fact4_label": "किसके लिए निर्मित"
+    "fact4_label": "किसके लिए निर्मित",
+    "fact1_value": "दिसंबर 2019",
+    "fact2_value": "अप्रैल 2026",
+    "fact3_value": "सितंबर 2026",
+    "fact4_value": "वेब • मोबाइल • एक्सटेंशन"
   },
   "aesthetics": {
     "needsAttention": "ध्यान दें",
@@ -6680,7 +6832,10 @@
     "saveAnyway": "फिर भी सहेजें",
     "toggleHighlight": "प्रभावित आइटम हाइलाइट करें",
     "affectedItems": "कारण:",
-    "quickAdd": "वार्डरोब से जोड़ें:"
+    "quickAdd": "वार्डरोब से जोड़ें:",
+    "itemAddedSuccess": "इस आउटफ़िट में {{name}} जोड़ा गया!",
+    "itemReplaceFailed": "आउटफ़िट आइटम अपडेट करने में विफल।",
+    "itemReplacedSuccess": "{{name}} से बदला गया!"
   },
   "dailyProposal": {
     "fallback": {
@@ -6697,5 +6852,16 @@
         "आधुनिक"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "यहाँ हर खरीदारी कपड़ों को लंबे समय तक उपयोग में रखती है। खरीदें, बदलें या प्राप्त करें — टिकाऊ खरीदारी का आपका तरीका।",
+    "title": "लिस्टिंग विवरण"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "PayPal चेकआउट लोड करने में विफल। कृपया रीफ़्रेश करें और पुनः प्रयास करें।",
+    "mockBadge": "(मॉक)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "3D पैरामीट्रिक डबल"
   }
 }

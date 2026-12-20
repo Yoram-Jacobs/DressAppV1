@@ -201,9 +201,9 @@ export default function ExtensionConnect() {
     return (
       <Shell title={t('pages.extensionConnect.dressapp_chrome_extension')}>
         <p className="text-sm text-muted-foreground">
-          This page is the auth bridge for the DressApp shopping
-          assistant extension. Open it from the extension's popup
-          (the &quot;Connect to DressApp&quot; button).
+          {t('pages.extensionConnect.authBridgeDescription', {
+            defaultValue: 'This page is the auth bridge for the DressApp shopping assistant extension. Open it from the extension\'s popup (the "Connect to DressApp" button).',
+          })}
         </p>
         <Button onClick={() => nav('/home')} className="mt-4 rounded-xl">
           {t('pages.extensionConnect.go_to_home')}
@@ -217,8 +217,9 @@ export default function ExtensionConnect() {
       <Shell title={t('pages.extensionConnect.untrusted_extension')} tone="warn">
         <p className="text-sm text-muted-foreground">
           {t('pages.extensionConnect.the_extension_id')} <code className="rounded bg-muted px-1">{extId}</code>{' '}
-          is not on the allow-list for this deployment. If you installed
-          the extension yourself, ask the DressApp admin to add it.
+          {t('pages.extensionConnect.notOnAllowListSuffix', {
+            defaultValue: 'is not on the allow-list for this deployment. If you installed the extension yourself, ask the DressApp admin to add it.',
+          })}
         </p>
       </Shell>
     );
@@ -258,7 +259,7 @@ export default function ExtensionConnect() {
 
   return (
     <Shell title={t('pages.extensionConnect.connection_failed')} tone="warn">
-      <p className="text-sm text-muted-foreground">{error || 'Unknown error.'}</p>
+      <p className="text-sm text-muted-foreground">{error || t('common.unknownError', { defaultValue: 'Unknown error.' })}</p>
       <Button
         onClick={sendToExtension}
         className="mt-4 rounded-xl"

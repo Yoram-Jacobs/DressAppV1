@@ -268,7 +268,7 @@ export default function ShareOutfitModal({ open, onOpenChange, outfit, sessionId
               <div className="flex flex-wrap gap-1 overflow-y-auto max-h-[70%] scrollbar-thin">
                 {items.map((it, idx) => (
                   <span key={idx} className="inline-flex items-center text-[12px] font-semibold bg-white/10 text-text-brand px-2 py-0.5 rounded-full capitalize">
-                    {it.role}: {it.title || it.description || 'Item'}
+                    {it.role}: {it.title || it.description || t('common.item', { defaultValue: 'Item' })}
                   </span>
                 ))}
               </div>

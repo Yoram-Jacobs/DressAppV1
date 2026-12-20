@@ -206,7 +206,7 @@ export default function CreateCampaign() {
           });
         })
         .catch(() => {
-          toast.error("Failed to load campaign details.");
+          toast.error(t('campaigns.create.loadDetailsFailed', { defaultValue: 'Failed to load campaign details.' }));
         });
     }
   }, [editId]);
@@ -1154,7 +1154,7 @@ export default function CreateCampaign() {
               ${feeInfo.feeDollars}
             </span>
             <span className="text-text-brand ml-1 text-[12px]">
-              USD / campaign
+              {t('campaigns.create.usdPerCampaign', { defaultValue: 'USD / campaign' })}
             </span>
           </div>
           <DialogFooter className="gap-2 sm:gap-0">

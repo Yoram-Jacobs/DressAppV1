@@ -2852,7 +2852,7 @@ export default function ItemDetail() {
                         }`}
                       onClick={reanalyzeDictating ? stopPromptDictation : startPromptDictation}
                       disabled={reanalyzeChatBusy || analyzing}
-                      title="Voice prompt"
+                      title={t('common.voicePrompt', { defaultValue: 'Voice prompt' })}
                       data-testid="item-reanalyze-mic-btn"
                     >
                       <Mic className="h-3.5 w-3.5" />

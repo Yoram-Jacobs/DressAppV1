@@ -177,11 +177,11 @@ export default function TransactionLanding() {
 
               <div className="flex flex-wrap gap-2" data-testid="transaction-landing-meta">
                 {listing.size && (
-                  <Badge variant="outline">Size: {listing.size}</Badge>
+                  <Badge variant="outline">{t('pages.transactionLanding.sizeLabel', { size: listing.size, defaultValue: `Size: ${listing.size}` })}</Badge>
                 )}
                 {listing.condition && (
                   <Badge variant="outline">
-                    Condition: {String(listing.condition).replace('_', ' ')}
+                    {t('pages.transactionLanding.conditionLabel', { condition: String(listing.condition).replace('_', ' '), defaultValue: `Condition: ${String(listing.condition).replace('_', ' ')}` })}
                   </Badge>
                 )}
                 {listing.category && (

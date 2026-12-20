@@ -62,7 +62,7 @@ export function QuotaMonitor({ quotaStatus, pricingData }) {
             <div className="space-y-4">
               <div className="flex justify-between items-baseline mb-2 text-xs font-semibold">
                 <span className="text-text-brand">{t('pricing.dailyUsed', { defaultValue: 'Daily limit used' })}</span>
-                <span className="text-primary-brand">{dailyUsed} / 10 requests</span>
+                <span className="text-primary-brand">{t('pricing.dailyQuotaUsage', { used: dailyUsed, limit: 10, defaultValue: `${dailyUsed} / 10 requests` })}</span>
               </div>
               <Progress 
                 value={Math.min(100, (dailyUsed / 10) * 100)} 

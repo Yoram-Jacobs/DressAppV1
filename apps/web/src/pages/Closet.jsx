@@ -937,7 +937,7 @@ export default function Closet() {
       .forEach((it) => store.upsert(it));
     const okCount = ids.length - failedIds.length;
     if (okCount > 0) {
-      toast.message(`Deleted ${okCount}, failed ${failedIds.length}`);
+      toast.message(t('pages.closet.partialDeleteSummary', { ok: okCount, failed: failedIds.length, defaultValue: `Deleted ${okCount}, failed ${failedIds.length}` }));
     } else {
       toast.error(t("pages.closet.could_not_delete_the_selected"));
     }

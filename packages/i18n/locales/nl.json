@@ -21,7 +21,8 @@
     "pricing": "Prijzen",
     "trend_scout": "Trendverkenner",
     "insights": "Kastinzichten",
-    "gettingStartedTour": "Rondleiding starten"
+    "gettingStartedTour": "Rondleiding starten",
+    "signIn": "Inloggen"
   },
   "common": {
     "savePrompt": "Druk op Opslaan om de wijzigingen te behouden.",
@@ -33,7 +34,7 @@
     "cancel": "Annuleren",
     "delete": "Verwijderen",
     "edit": "Bewerking",
-    "loading": "Laden",
+    "loading": "Laden...",
     "back": "Rug",
     "next": "Volgende",
     "confirm": "Bevestigen",
@@ -114,7 +115,26 @@
     "details": "Details",
     "toggleDetails": "Details tonen of verbergen",
     "cameraPermissionDesc": "Cameratoestemming is vereist.",
-    "processing": "Comprimeren…"
+    "processing": "Comprimeren…",
+    "and": "en",
+    "apps": "platformen",
+    "confirming": "Bevestigen...",
+    "currencyFormat": "${{val}}",
+    "errorDetails": "Foutdetails bekijken",
+    "later": "Later",
+    "off": "UIT",
+    "on": "AAN",
+    "scrollLeft": "Naar links scrollen",
+    "scrollRight": "Naar rechts scrollen",
+    "scrollToTop": "Terug naar boven",
+    "untitled": "Naamloos",
+    "hide": "Verbergen",
+    "show": "Tonen",
+    "item": "Item",
+    "unknownError": "Onbekende fout.",
+    "active": "Actief",
+    "toggleItem": "Item wisselen",
+    "voicePrompt": "Spraakopdracht"
   },
   "auth": {
     "welcomeBack": "Welkom terug",
@@ -148,7 +168,8 @@
     "signInError": "Inloggen is mislukt. Probeer het opnieuw.",
     "continueAsGuest": "Ontdek als gast",
     "termsBySigningUp": "Door u aan te melden, gaat u akkoord met onze Servicevoorwaarden en Privacybeleid.",
-    "guestLoginError": "Kan niet doorgaan als gast."
+    "guestLoginError": "Kan niet doorgaan als gast.",
+    "legalNoticePrefix": "Door verder te gaan ga je akkoord met onze"
   },
   "home": {
     "todayLabel": "Vandaag",
@@ -656,7 +677,10 @@
     "starterBasicBannerDesc": "Deze basic werkt direct in Stylist, Outfit-canvas en Koffer. Voeg op elk moment een eigen foto toe om het item aan te passen of op de Marketplace aan te bieden.",
     "starterBasicSnapBtn": "Snap My Photo",
     "starterBasicUploadBtn": "Upload Photo",
-    "starterBasicMarketplaceBlocked": "Upload eerst een echte foto van je kledingstuk voordat je het op de Marketplace plaatst."
+    "starterBasicMarketplaceBlocked": "Upload eerst een echte foto van je kledingstuk voordat je het op de Marketplace plaatst.",
+    "resetFilters": "Filters & zoeken resetten",
+    "view1Col": "1 kolom (Groot)",
+    "view4Cols": "4 kolommen (Compact)"
   },
   "addItem": {
     "namePlaceholder": "bijv. Vintage spijkerjas",
@@ -943,7 +967,13 @@
     "cameraPermissionPrompt": "Cameratoestemming is vereist om je kleding te fotograferen.",
     "heroSubtitle": "Maak een foto of importeer een aankoopbewijs, en DressApp snijdt elk item uit en vult de gegevens in.",
     "limitReachedMsg": "Je hebt de gratis limiet van je kledingkast bereikt. Upgrade naar Manager of Professional voor onbeperkte items.",
-    "limitReachedTitle": "Kastlimiet bereikt"
+    "limitReachedTitle": "Kastlimiet bereikt",
+    "drapedCloth": {
+      "label": "Dragen als",
+      "hijab": "Hijab",
+      "shawl": "Sjaal",
+      "scarf": "Sjaal"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1209,7 +1239,13 @@
     "generativeLocked": "Inbegrepen bij Manager en Professional. Herstel fotofouten, verwijder hangers of losse objecten, vul afgesneden randen aan en vernieuw artikelgegevens.",
     "generativeFeature1": "Directe fotoretouches en heranalyse",
     "generativeFeature2": "Studio-retouches en nieuwe opnames",
-    "generativeFeature3": "Gedetailleerde stof-, pasvorm- en kleurherkenning"
+    "generativeFeature3": "Gedetailleerde stof-, pasvorm- en kleurherkenning",
+    "composeLookCta": "Look maken in Stylist",
+    "description": "Beschrijving",
+    "noPairingsDesc": "Stuur dit kledingstuk naar de AI-stylist voor complete looks of sla dagelijkse suggesties op.",
+    "noPairingsYet": "Nog geen opgeslagen outfits met dit item",
+    "pairingsSubtitle": "Opgeslagen combinaties en stijlen met dit kledingstuk",
+    "styleWithAi": "Stijlen met AI"
   },
   "stylist": {
     "heroTitle": "Jouw persoonlijke Stylist",
@@ -1466,7 +1502,9 @@
         "stone_washed_jeans": "Stone-washed jeans",
         "colorful_summer": "Kleurrijke zomer",
         "casual_chic": "Casual chic"
-      }
+      },
+      "customOutfit": "Outfit",
+      "untitledOutfit": "Opgeslagen look"
     },
     "fallbackQuotaBanner": "Back-up stylingmodus actief totdat je tegoed wordt vernieuwd.",
     "fallbackQuotaExhausted": "Uit je eigen kledingkastrotatie",
@@ -1515,7 +1553,9 @@
     "editingSavedOutfitBanner": "Opgeslagen outfit bewerken ({{name}}) — veeg om items te wisselen",
     "updateSavedOutfit": "Outfit bijwerken",
     "updateSavedOutfitAnyway": "Toch bijwerken",
-    "saveAsNewOutfit": "Opslaan als nieuw"
+    "saveAsNewOutfit": "Opslaan als nieuw",
+    "emptyPlannerTitle": "Nog geen kledingstukken geselecteerd",
+    "emptyPlannerDesc": "Voeg items toe aan je kast of selecteer hierboven kledingstukken voor een livevoorbeeld."
   },
   "outfitCompletion": {
     "cta": "Maak de outfit compleet",
@@ -1745,7 +1785,13 @@
     "fitsMeFilter": "Past mij",
     "fitsMeSignIn": "Log in en voeg je lichaamsmaten toe in Profiel om op pasvorm te filteren.",
     "fitsSellerBodyLabel": "Dit item past bij mijn lichaamsmaten",
-    "fitsSellerBodyHint": "Helpt kopers CN-, EU- en US-maten te vergelijken zonder je exacte maten te delen."
+    "fitsSellerBodyHint": "Helpt kopers CN-, EU- en US-maten te vergelijken zonder je exacte maten te delen.",
+    "atzmaiCheckoutDisclosure": "Veilig afrekenen via Atzmai Sachir. Inclusief 7% DressApp-platformkosten; verkoper ontvangt het nettobedrag.",
+    "clearFilters": "Alle filters wissen",
+    "donate": "Doneren",
+    "items": "items",
+    "paymentReceivedProcessing": "Betaling verzonden! Je transactie wordt bijgewerkt zodra deze is bevestigd.",
+    "search": "Zoeken & tags"
   },
   "createListing": {
     "title": "Maak een vermelding",
@@ -2528,7 +2574,20 @@
     "turboCtaClicks": "Turbo CTA-klikken",
     "funnelPathwayTitle": "Meerstaps conversiepad",
     "funnelPathwayDesc": "Hoe gebruikers evolueren van gratis standaard uploads naar een instant Turbo-proefperiode en betaalde abonnementen.",
-    "unlockInstantTurbo": "Klikken op verouderde Turbo-CTA"
+    "unlockInstantTurbo": "Klikken op verouderde Turbo-CTA",
+    "activeNow": "actief",
+    "completionRate": "voltooiingspercentage",
+    "conversionRateLabel": "ratio",
+    "liftShort": "stijging",
+    "stagePaidConverted": "Betaalde conversie",
+    "stageTrialOptIns": "Proefaanmeldingen",
+    "stageUploadsCompleted": "Voltooid",
+    "stageUploadsStarted": "Gestarte uploads",
+    "standardQueueAttempts": "Standaardwachtrij (~30 s)",
+    "userbaseOptIn": "van gebruikers",
+    "vsBaselinePrefix": "vs.",
+    "providerActivityTitle": "Provideractiviteit (laatste 200 oproepen)",
+    "liveUsageUnavailable": "Live-gebruik niet beschikbaar."
   },
   "calendar": {
     "connect": "Verbind Google Agenda",
@@ -2779,7 +2838,9 @@
       "jewelry": "Sieraden",
       "base_layer": "Basislaag",
       "mid_layer": "Tussenlaag",
-      "outer_layer": "Buitenlaag / Shell"
+      "outer_layer": "Buitenlaag / Shell",
+      "gloves": "Handschoenen",
+      "earrings": "Oorbellen"
     },
     "dress_code": {
       "casual": "Casual",
@@ -2890,7 +2951,9 @@
       "headwear": "Hoofddeksel",
       "base_layer": "Basislaag",
       "mid_layer": "Tussenlaag",
-      "outer_layer": "Buitenlaag / Shell"
+      "outer_layer": "Buitenlaag / Shell",
+      "gloves": "Handschoenen",
+      "earrings": "Oorbellen"
     },
     "sub_category": {
       "boots": "Laarzen",
@@ -3420,7 +3483,8 @@
       "ai_for_fashion": "AI voor Mode",
       "dressapp": "DressApp"
     },
-    "tabBar": "Tabbladen Expert Directory"
+    "tabBar": "Tabbladen Expert Directory",
+    "countLabel": "{{count}} experts"
   },
   "ads": {
     "title": "Mijn advertentiecampagnes",
@@ -3493,7 +3557,8 @@
     "paypalDisclosure": "Veilig afrekenen mogelijk gemaakt door PayPal. U keurt de betaling goed in het PayPal-venster, waarna wij uw saldo onmiddellijk aanvullen.",
     "insufficientFunds": "Je advertentiecredits zijn op, dus je campagne is automatisch gepauzeerd. Vul aan om verder te gaan.",
     "exhausted_free": "Je hebt je gratis fotocredits gebruikt. Upgrade naar Manager of koop een creditpakket om door te gaan.",
-    "exhausted_paid": "Je hebt je fotocredits gebruikt. Koop een creditpakket om door te gaan."
+    "exhausted_paid": "Je hebt je fotocredits gebruikt. Koop een creditpakket om door te gaan.",
+    "atzmaiDisclosure": "Veilig afrekenen via Atzmai Sachir. Factuur en ontvangstbewijs worden automatisch verstrekt."
   },
   "dpp": {
     "nav": {
@@ -3577,7 +3642,11 @@
       "could_not_load_your_closet": "Kan je kast niet laden.",
       "offer_an_item_in_exchange": "Bied een artikel aan in ruil",
       "sending": "Verzenden…",
-      "swap_proposal_sent_the_lister": "Swapvoorstel verzonden. De lijster ontvangt een e-mail met links voor accepteren/weigeren."
+      "swap_proposal_sent_the_lister": "Swapvoorstel verzonden. De lijster ontvangt een e-mail met links voor accepteren/weigeren.",
+      "pickOneToSwapPrefix": "Kies één item uit je kast om te ruilen voor",
+      "thisListing": "deze advertentie",
+      "noItemsToOffer": "Je hebt nog geen items om aan te bieden.",
+      "proposeSwap": "Ruil voorstellen"
     },
     "seoBase": {
       "a_piece_for_sale_on": "Een stuk te koop op DressApp.",
@@ -3662,6 +3731,27 @@
       "go_to_previous_page": "Ga naar de vorige pagina",
       "more_pages": "Meer pagina's",
       "previous": "Vorig"
+    },
+    "onboardingMigration": {
+      "approxItems": "~{{count}} items"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "Rotatie resetten",
+      "resetAvatarRotation": "Avatarrotatie resetten"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "Huidskleur kiezen"
+    },
+    "topNav": {
+      "openHelpMenu": "Helpmenu openen"
+    },
+    "gridDensity": {
+      "controlLabel": "Rasterdichtheid regelen",
+      "largerCardsTitle": "Grotere kaarten (Uitzoomen)",
+      "largerCardsLabel": "Grotere kaarten",
+      "moreCardsTitle": "Meer kaarten per rij (Inzoomen)",
+      "moreCardsLabel": "Meer kaarten per rij",
+      "columnsCount": "{{count}} kolommen"
     }
   },
   "pages": {
@@ -3680,7 +3770,9 @@
       "status_invalid_title": "Link verlopen of al gebruikt",
       "status_pending_title": "In behandeling",
       "status_accepted_body": "De andere persoon is op de hoogte gebracht. Controleer je e-mail voor verzendgegevens en tik op \"Ontvangst bevestigen\" zodra het item aankomt.",
-      "status_pending_body": "We wachten tot de andere partij het accepteert of weigert. We sturen u een e-mail zodra dit het geval is."
+      "status_pending_body": "We wachten tot de andere partij het accepteert of weigert. We sturen u een e-mail zodra dit het geval is.",
+      "sizeLabel": "Maat: {{size}}",
+      "conditionLabel": "Staat: {{condition}}"
     },
     "admin": {
       "all_providers": "Alle aanbieders",
@@ -3778,7 +3870,8 @@
       "no_meaningful_matches_found_u2014": "Geen betekenisvolle overeenkomsten gevonden \\ probeer andere woorden.",
       "selection_actions": "Selectie acties",
       "showing": "Tonen",
-      "indexed_items": "geïndexeerde artikelen."
+      "indexed_items": "geïndexeerde artikelen.",
+      "partialDeleteSummary": "{{ok}} verwijderd, {{failed}} mislukt"
     },
     "home": {
       "butter_yellow_rules_milan": "Botergeel regeert Milaan",
@@ -3844,7 +3937,9 @@
       "the_extension_id": "De extensie-ID",
       "the_extension_is_signed_in": "De extensie is aangemeld als",
       "untrusted_extension": "Niet-vertrouwde extensie",
-      "you_can_close_this_tab": "U kunt dit tabblad sluiten en teruggaan naar de winkelsite."
+      "you_can_close_this_tab": "U kunt dit tabblad sluiten en teruggaan naar de winkelsite.",
+      "authBridgeDescription": "Deze pagina is de auth-bridge voor de DressApp-winkelassistent-extensie. Open deze vanuit de pop-up van de extensie (knop \"Connect DressApp\").",
+      "notOnAllowListSuffix": "staat niet op de lijst met toegestane extensies. Als je de extensie zelf hebt geïnstalleerd, vraag de DressApp-beheerder om deze toe te voegen."
     },
     "login": {
       "editorial_street_style": "Redactionele straatstijl"
@@ -3963,7 +4058,11 @@
     "men": "Heren",
     "women": "Vrouwen",
     "israelAnchor": "Verankerd aan Israël 🇮🇱",
-    "all": "Alle"
+    "all": "Alle",
+    "socialAccounts": "Social media-feeds",
+    "upgradePrompt": "Upgrade je abonnement voor dagelijkse AI-modetrends, catwalkreviews en duurzame stijltips.",
+    "defaultDressCode": "Casual",
+    "defaultClosetStyle": "Klassiek"
   },
   "item": {
     "polishingPhoto": "Foto polijsten…",
@@ -4024,7 +4123,20 @@
     "failedUnschedule": "Kan de planning van de outfit niet ongedaan maken.",
     "editName": "Outfitnaam",
     "editDescription": "Beschrijving",
-    "metricsTabLabel": "Statistieken"
+    "metricsTabLabel": "Statistieken",
+    "metrics": {
+      "color": "Kleurharmonie",
+      "event": "Passend bij gelegenheid",
+      "fit": "Pasvorm",
+      "location": "Passend bij locatie",
+      "pattern": "Patrooncombinatie",
+      "weather": "Passend bij het weer"
+    },
+    "piecesTab": "Items",
+    "saved": "Opgeslagen",
+    "styleLabel": "Stijl",
+    "valueLabel": "Totale waarde",
+    "wornLabel": "Aantal keer gedragen"
   },
   "stats": {
     "category": "DressApp uitgepakt",
@@ -4793,7 +4905,8 @@
     "group_shopping_community": "Winkelen en marktplaats",
     "group_experts_plans": "Professionals en abonnementen",
     "group_guides_support": "Gidsen en hulp",
-    "market_step3": "Maak de look compleet (AI): Genereer 3 op stijlregels getoetste outfits met je kast (3 AI-credits bij Gratis — 1 per suggestie, nooit fotocredits; onbeperkt bij Manager en Professional)."
+    "market_step3": "Maak de look compleet (AI): Genereer 3 op stijlregels getoetste outfits met je kast (3 AI-credits bij Gratis — 1 per suggestie, nooit fotocredits; onbeperkt bij Manager en Professional).",
+    "modalTitle": "Help & gebruikershandleiding"
   },
   "campaigns": {
     "status": {
@@ -4936,7 +5049,9 @@
       "review": {
         "title": "Beoordelen & Indienen",
         "note": "Je campagne wordt beoordeeld door een beheerder van DressApp voordat deze live gaat. Je wordt op de hoogte gesteld van de beslissing."
-      }
+      },
+      "loadDetailsFailed": "Kan campagnedetails niet laden.",
+      "usdPerCampaign": "USD / campagne"
     },
     "mine": {
       "title": "Mijn Campagnes",
@@ -4951,7 +5066,11 @@
       "empty": {
         "title": "Nog Geen Campagnes",
         "body": "Maak je eerste lokale promotie aan om modeliefhebbers in de buurt van je bedrijf te bereiken."
-      }
+      },
+      "extendSuccess": "Campagne verlengd!",
+      "percentOff": "{{pct}}% KORTING",
+      "usdPerCampaignPerDay": "USD / campagne / dag",
+      "capturedFallback": "verwerkt"
     },
     "billing": {
       "feePerDay": "$1.00 / dag",
@@ -4977,7 +5096,8 @@
       "extensions": "Verlengingstransacties",
       "pausePeriods": "Pauzeergeschiedenis",
       "checkoutTitle": "Campagnebetaling",
-      "checkoutDesc": "Voltooi de betaling voor uw campagnekosten."
+      "checkoutDesc": "Voltooi de betaling voor uw campagnekosten.",
+      "checkoutCancelled": "Afrekenen van campagne geannuleerd."
     },
     "settings": {
       "title": "Campagne-instellingen",
@@ -5075,7 +5195,8 @@
       "rejectDesc": "Geef een reden op waarom u deze campagne afwijst.",
       "reasonPlaceholder": "Reden...",
       "confirmReject": "Afwijzen",
-      "website": "Website"
+      "website": "Website",
+      "cover": "Omslag"
     },
     "adsManagerTitle": "Advertenties en promoties",
     "overview": "Prestaties van adverteerders",
@@ -5138,7 +5259,8 @@
     "nameAndHeadlineRequired": "Geef een campagnenaam en kop op.",
     "campaignCreatedSuccess": "Campagne gemaakt en in de wachtrij geplaatst voor beoordeling!",
     "campaignCreateFailed": "Kan campagne niet maken.",
-    "loading": "Advertentiecampagnes laden..."
+    "loading": "Advertentiecampagnes laden...",
+    "upgradePrompt": "Advertentiecampagnes aanmaken is exclusief voor Professional-leden."
   },
   "migration": {
     "askTitle": "Heb je al een account bij een andere kledingkast-app?",
@@ -5548,7 +5670,20 @@
     "startFree": "Gratis starten",
     "creditCostLine1": "1 credit = 1 fotoscan of retouche",
     "creditCostLine2": "15+ credits = ontgrendelt kastfoto's met meerdere items",
-    "creditCostFreeNote": "Basisstyling en toegang tot je kast zijn gratis."
+    "creditCostFreeNote": "Basisstyling en toegang tot je kast zijn gratis.",
+    "credits": "credits",
+    "creditsConfirming": "Betaling verzonden! Je credits verschijnen zo.",
+    "creditsRemaining": "Resterende credits",
+    "manager": "Manager",
+    "paymentInitFailed": "Abonnementsbetaling starten mislukt.",
+    "subscriptionActivateError": "Fout bij het activeren van het abonnement.",
+    "subscriptionActivated": "Abonnement succesvol geactiveerd!",
+    "subscriptionCancelled": "Afrekenen abonnement geannuleerd.",
+    "subscriptionConfirming": "Betaling verzonden! Je abonnement wordt zo geactiveerd.",
+    "subscriptionError": "Fout bij het aanmaken van het abonnement",
+    "toggleBillingCycle": "Factureringscyclus wijzigen",
+    "perCreditShort": "${{unitPrice}}/cr",
+    "dailyQuotaUsage": "{{used}} / {{limit}} verzoeken"
   },
   "avatar": {
     "savedSuccess": "Avatar en visueel profiel opgeslagen!",
@@ -5794,7 +5929,9 @@
       "activeManagerBadge": "Je hebt het {{tier}}-abonnement.",
       "allWornTitle": "100% actief garderobegebruik!",
       "allWornDesc": "Je hebt elk item in je kast gedragen. Blijf outfits loggen met je Stylist om je kosten per dragen te verlagen."
-    }
+    },
+    "estimatedAbbr": "geschat",
+    "loadingImpactData": "Impactgegevens laden..."
   },
   "onboarding": {
     "stepOf": "Stap {{step}} van 4",
@@ -6227,7 +6364,9 @@
       "m_tshirt_black_crew": "T-Shirt met Ronde Hals"
     },
     "firstOutfitTitle": "Mijn eerste look",
-    "firstOutfitDesc": "Samengesteld tijdens uw stijl- en pasvormkalibratie."
+    "firstOutfitDesc": "Samengesteld tijdens uw stijl- en pasvormkalibratie.",
+    "newToDressApp": "Nieuw bij DressApp?",
+    "startSetupLink": "Personaliseer je AI-stylist & 3D-avatar in 60 s"
   },
   "closetTour": {
     "skipTour": "Rondleiding overslaan",
@@ -6407,7 +6546,11 @@
     "invalidUrl": "Voer een geldige product-URL in (bijv. https://www.zara.com/...)",
     "addError": "Toevoegen aan kledingkast mislukt.",
     "uploadDirectTitle": "Heeft u een screenshot van de maattabel?",
-    "uploadDirectSubtitle": "Maak of kies een foto van de maattabel op AliExpress, Zara of een andere winkel om je maat te controleren."
+    "uploadDirectSubtitle": "Maak of kies een foto van de maattabel op AliExpress, Zara of een andere winkel om je maat te controleren.",
+    "analyzingScreenshot": "Maattabel-screenshot scannen met Gemini AI…",
+    "customChartTitle": "Gedeelde maattabel",
+    "defaultStore": "Winkel",
+    "defaultRetailGarment": "Winkelkledingstuk"
   },
   "shoppingHub": {
     "title": "DressApp Shopping Hub",
@@ -6480,7 +6623,11 @@
       "aliexpress": "Aziatische maatvoering: valt meestal 1 tot 2 maten kleiner uit dan Europese maten.",
       "uniqlo": "Uniqlo kleding valt comfortabel en ontspannen volgens internationale standaarden.",
       "default": "Internationale standaardmaten afgestemd op jouw exacte lichaamsmaten."
-    }
+    },
+    "openExternal": "Openen in nieuw tabblad",
+    "openFullSite": "Openen in tabblad",
+    "openInBrowser": "Open in een nieuw tabblad om in te loggen of pop-ups te omzeilen",
+    "defaultSizeM": "Maat M"
   },
   "migrationHub": {
     "title": "Kledingkast Migratie Hub",
@@ -6514,7 +6661,8 @@
     "openClosetBtn": "Open mijn kledingkast",
     "quickScreenshots": "Screenshots & video uploaden",
     "quickScreenshotsDesc": "Liever uploaden vanuit je galerij? Kies screenshots of een schermopname van je kledingkast.",
-    "openHubBtn": "Open Kledingkast Migratie Hub"
+    "openHubBtn": "Open Kledingkast Migratie Hub",
+    "syncingToCloset": "✓ Synchroniseren met kast"
   },
   "about": {
     "feature6_desc": "Desktop Chrome-extensie en mobiele winkelassistent die maattabellen in webwinkels scannen voor persoonlijk maatadvies voordat u koopt.",
@@ -6608,7 +6756,11 @@
     "fact1_label": "Oorsprong",
     "fact2_label": "Start ontwikkeling",
     "fact3_label": "Versie 1.0",
-    "fact4_label": "Gebouwd voor"
+    "fact4_label": "Gebouwd voor",
+    "fact1_value": "December 2019",
+    "fact2_value": "April 2026",
+    "fact3_value": "September 2026",
+    "fact4_value": "Web • Mobiel • Extensie"
   },
   "aesthetics": {
     "needsAttention": "Aandacht nodig",
@@ -6684,7 +6836,10 @@
     "saveAnyway": "Toch opslaan",
     "toggleHighlight": "Markeer betrokken items",
     "affectedItems": "Veroorzaakt door:",
-    "quickAdd": "Toevoegen uit kast:"
+    "quickAdd": "Toevoegen uit kast:",
+    "itemAddedSuccess": "{{name}} is aan deze outfit toegevoegd!",
+    "itemReplaceFailed": "Outfit-item bijwerken mislukt.",
+    "itemReplacedSuccess": "Vervangen door {{name}}!"
   },
   "dailyProposal": {
     "fallback": {
@@ -6702,5 +6857,16 @@
         "Vlotte"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "Elke aankoop houdt kleding langer in omloop. Koop, ruil of claim — jouw manier van duurzaam winkelen.",
+    "title": "Advertentiedetails"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "PayPal-checkout kon niet worden geladen. Vernieuw de pagina en probeer het opnieuw.",
+    "mockBadge": "(test)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "3D parametrische dubbelganger"
   }
 }

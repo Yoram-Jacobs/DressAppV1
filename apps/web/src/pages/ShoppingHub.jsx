@@ -934,7 +934,7 @@ export default function ShoppingHub() {
                       <Badge className="bg-emerald-600 text-white font-bold text-xs">
                         {analysisResult.recommendation?.recommended_size ||
                           analysisResult.recommended_size ||
-                          'Size M'}
+                          t('shoppingHub.defaultSizeM', { defaultValue: 'Size M' })}
                       </Badge>
                     </div>
                     {analysisResult.recommendation?.fit_summary && (
@@ -1112,7 +1112,7 @@ export default function ShoppingHub() {
                       <Badge className="bg-emerald-600 text-white font-bold text-xs">
                         {analysisResult.recommendation?.recommended_size ||
                           analysisResult.recommended_size ||
-                          'Size M'}
+                          t('shoppingHub.defaultSizeM', { defaultValue: 'Size M' })}
                       </Badge>
                     </div>
                     {(analysisResult.recommendation?.reasoning ||

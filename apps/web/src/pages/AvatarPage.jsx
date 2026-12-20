@@ -219,7 +219,7 @@ export default function AvatarPage() {
           <div className="flex items-center gap-2">
             <h1 className="text-3xl font-bold tracking-tight">{t('pages.avatarPage.my_digital_avatar', { defaultValue: 'My Digital Avatar' })}</h1>
             <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5" /> 3D Parametric Double
+              <Sparkles className="w-3.5 h-3.5" /> {t('avatarPage.parametricDoubleBadge', { defaultValue: '3D Parametric Double' })}
             </span>
           </div>
           <p className="text-slate-500 dark:text-slate-400 mt-1">
@@ -366,7 +366,7 @@ export default function AvatarPage() {
                   </span>
                   {bodyPhotoUrl && (
                     <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Active
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {t('common.active', { defaultValue: 'Active' })}
                     </span>
                   )}
                 </div>

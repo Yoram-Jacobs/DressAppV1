@@ -778,7 +778,7 @@ export default function MigrationHub() {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-[11px] font-bold text-dark-brand">
                           <span>{t('migrationHub.harvestedBadge', { count: harvestedItems.length, defaultValue: `${harvestedItems.length} items captured` })}</span>
-                          <span className="text-emerald-600 font-semibold">✓ Syncing to Closet</span>
+                          <span className="text-emerald-600 font-semibold">{t('migrationHub.syncingToCloset', { defaultValue: '✓ Syncing to Closet' })}</span>
                         </div>
                         <div className="flex items-center gap-2 overflow-x-auto pb-2">
                           {harvestedItems.slice(-10).map((item, idx) => (

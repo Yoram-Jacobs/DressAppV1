@@ -189,7 +189,7 @@ export function PricingDisplay({
             onClick={() => setIsAnnual(!isAnnual)}
             className="relative h-6 w-12 bg-secondary rounded-full border border-border p-0.5 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer transition-colors duration-200"
             data-testid="billing-cycle-toggle"
-            aria-label="Toggle billing cycle"
+            aria-label={t('pricing.toggleBillingCycle', { defaultValue: 'Toggle billing cycle' })}
           >
             <motion.div
               layout
@@ -407,7 +407,7 @@ export function PricingDisplay({
                   </div>
                   <div className="flex items-baseline gap-2 mt-1">
                     <span className="text-[20px] font-bold text-primary-brand">${price}</span>
-                    <span className="text-[11px] font-semibold text-text-brand/80">(${unitPrice}/cr)</span>
+                    <span className="text-[11px] font-semibold text-text-brand/80">({t('pricing.perCreditShort', { unitPrice, defaultValue: `$${unitPrice}/cr` })})</span>
                   </div>
                   {cp.credits >= 15 && (
                     <div className="mt-2">

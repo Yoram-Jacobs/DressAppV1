@@ -364,7 +364,7 @@ export default function MyCampaigns() {
                           </div>
                         )}
                         <div className="mt-0.5 flex gap-4 text-[12px] font-semibold text-text-brand">
-                          {c.discount_pct > 0 && <span>{c.discount_pct}% OFF</span>}
+                          {c.discount_pct > 0 && <span>{t('campaigns.mine.percentOff', { pct: c.discount_pct, defaultValue: `${c.discount_pct}% OFF` })}</span>}
                           {c.end_date && (
                             <span>
                               {t('campaigns.detail.until')}: {c.end_date}
@@ -478,7 +478,7 @@ export default function MyCampaigns() {
           </DialogHeader>
           <div className="rounded-lg bg-muted/50 p-3 text-sm text-center">
             <span className="text-2xl font-bold text-[hsl(var(--accent))]">$1.00</span>
-            <span className="text-text-brand ml-1 text-xs">USD / campaign / day</span>
+            <span className="text-text-brand ml-1 text-xs">{t('campaigns.mine.usdPerCampaignPerDay', { defaultValue: 'USD / campaign / day' })}</span>
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setPaypalRequired(false)}>
@@ -593,7 +593,7 @@ export default function MyCampaigns() {
                         </div>
                         <div className="flex justify-between text-[10px] text-text-brand">
                           <span>{new Date(ext.extended_at).toLocaleDateString()}</span>
-                          <span className="font-mono truncate max-w-[120px]">{ext.paypal_capture_id || 'captured'}</span>
+                          <span className="font-mono truncate max-w-[120px]">{ext.paypal_capture_id || t('campaigns.mine.capturedFallback', { defaultValue: 'captured' })}</span>
                         </div>
                       </div>
                     ))}

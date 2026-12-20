@@ -85,9 +85,9 @@ export function SwapPickerModal({
       >
         <DialogTitle>{t('components.swapPickerModal.offer_an_item_in_exchange')}</DialogTitle>
         <DialogDescription>
-          Pick one item from your closet to swap for{' '}
+          {t('components.swapPickerModal.pickOneToSwapPrefix', { defaultValue: 'Pick one item from your closet to swap for' })}{' '}
           <span className="font-medium text-foreground">
-            {listingTitle || 'this listing'}
+            {listingTitle || t('components.swapPickerModal.thisListing', { defaultValue: 'this listing' })}
           </span>
           {t('components.swapPickerModal.the_lister_will_be_emailed')}
         </DialogDescription>
@@ -107,7 +107,7 @@ export function SwapPickerModal({
               data-testid="swap-picker-empty"
             >
               <ShirtIcon className="h-10 w-10 opacity-40" />
-              <div>You don&apos;t have any items to offer yet.</div>
+              <div>{t('components.swapPickerModal.noItemsToOffer', { defaultValue: "You don't have any items to offer yet." })}</div>
               <div className="text-xs">
                 {t('components.swapPickerModal.add_items_to_your_closet')}
               </div>
@@ -195,7 +195,7 @@ export function SwapPickerModal({
                 {t('components.swapPickerModal.sending')}
               </>
             ) : (
-              'Propose swap'
+              t('components.swapPickerModal.proposeSwap', { defaultValue: 'Propose swap' })
             )}
           </Button>
         </DialogFooter>

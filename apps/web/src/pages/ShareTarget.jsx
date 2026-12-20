@@ -468,7 +468,7 @@ export default function ShareTarget() {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <Badge variant="secondary" className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.2">
-                        {result.product?.brand || 'Store'}
+                        {result.product?.brand || t('shareTarget.defaultStore', { defaultValue: 'Store' })}
                       </Badge>
                       {result.product?.garment_type && (
                         <span className="text-[11px] text-muted-foreground capitalize">
@@ -477,7 +477,7 @@ export default function ShareTarget() {
                       )}
                     </div>
                     <h3 className="font-bold text-sm text-dark-brand line-clamp-2 leading-tight">
-                      {result.product?.title || 'Retail Garment'}
+                      {result.product?.title || t('shareTarget.defaultRetailGarment', { defaultValue: 'Retail Garment' })}
                     </h3>
                   </div>
 

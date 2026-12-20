@@ -496,7 +496,7 @@ function FunnelHighlights({ funnel }) {
           <div className="mt-2">
             <div className="text-2xl font-bold text-dark-brand">{conv.trial_conversion_rate || 0}%</div>
             <div className="text-[11px] text-text-brand mt-0.5">
-              vs {conv.baseline_conversion_rate || 0}% {t('admin.baselineConversionRate', { defaultValue: 'baseline free' })}
+              {t('admin.vsBaselinePrefix', { defaultValue: 'vs' })} {conv.baseline_conversion_rate || 0}% {t('admin.baselineConversionRate', { defaultValue: 'baseline free' })}
             </div>
           </div>
         </div>
@@ -638,7 +638,7 @@ function ProvidersInline({ summary }) {
   return (
     <Card className="bg-white border border-border shadow-sm rounded-[12px]">
       <CardContent className="p-5">
-        <h3 className="font-bold text-dark-brand text-[16px] mb-3">Provider activity (last 200 calls)</h3>
+        <h3 className="font-bold text-dark-brand text-[16px] mb-3">{t('admin.providerActivityTitle', { defaultValue: 'Provider activity (last 200 calls)' })}</h3>
         <ProviderTable rows={summary} />
       </CardContent>
     </Card>
@@ -699,7 +699,7 @@ function ProviderTable({ rows }) {
                     <AlertTriangle className="h-3.5 w-3.5 text-rose-700" />
                   )}
                   <span className="truncate max-w-[260px] font-semibold text-text-brand" title={p.last_error || ''}>
-                    {p.last_ok ? 'ok' : (p.last_error || 'error')}
+                    {p.last_ok ? t('common.ok', { defaultValue: 'OK' }) : (p.last_error || t('common.error', { defaultValue: 'Error' }))}
                   </span>
                 </div>
               </TableCell>
@@ -761,7 +761,7 @@ function ProvidersSection() {
                 </pre>
               ) : (
                 <p className="text-[12px] text-text-brand font-semibold mt-2">
-                  {usage.reason || 'Live usage not available.'}{' '}
+                  {usage.reason || t('admin.liveUsageUnavailable', { defaultValue: 'Live usage not available.' })}{' '}
                   {usage.manage_url && (
                     <a className="underline" href={usage.manage_url} target="_blank" rel="noreferrer">
                       {t('pages.admin.manage_in_google_ai_studio', { defaultValue: 'Manage in Google AI Studio' })}

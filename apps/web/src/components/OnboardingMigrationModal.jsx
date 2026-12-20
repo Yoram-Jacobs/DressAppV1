@@ -1063,7 +1063,7 @@ export default function OnboardingMigrationModal({ isOpen, onClose, onFlagUpdate
                       </div>
                     </div>
                     <span className="text-[10px] bg-yellow-shadow px-2.5 py-1 rounded-full font-bold text-dark-brand">
-                      ~{app.defaultItems} items
+                      {t('components.onboardingMigration.approxItems', { count: app.defaultItems, defaultValue: `~${app.defaultItems} items` })}
                     </span>
                   </button>
                 ))}

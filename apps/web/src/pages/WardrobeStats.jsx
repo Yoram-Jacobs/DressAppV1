@@ -816,7 +816,7 @@ export default function WardrobeStats() {
           <TabsContent value="impact" className="space-y-6">
             {!sustainabilityData ? (
               <div className="flex items-center justify-center py-20 text-text-brand">
-                Loading impact data...
+                {t('wardrobeStats.loadingImpactData', { defaultValue: 'Loading impact data...' })}
               </div>
             ) : (
               <>

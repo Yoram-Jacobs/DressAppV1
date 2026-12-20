@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronDown, Check } from 'lucide-react';
 
 export const DEFAULT_SKIN_TONE = '#E0AC69';
@@ -20,6 +21,7 @@ export function normalizeSkinTone(color) {
 }
 
 export default function SkinTonePicker({ value = DEFAULT_SKIN_TONE, onChange, className = '' }) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -42,7 +44,7 @@ export default function SkinTonePicker({ value = DEFAULT_SKIN_TONE, onChange, cl
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 p-1 rounded-full bg-white border border-border transition-colors shadow-sm focus:outline-none"
-        aria-label="Select Skin Tone"
+        aria-label={t('components.skinTonePicker.selectSkinTone', { defaultValue: 'Select Skin Tone' })}
       >
         <span
           className="w-6 h-6 rounded-full border border-border dark:border-white/20 shadow-inner flex items-center justify-center shrink-0 transition-transform active:scale-95"

@@ -21,19 +21,20 @@
     "pricing": "料金プラン",
     "trend_scout": "トレンドスカウト",
     "insights": "ワードローブ分析",
-    "gettingStartedTour": "はじめにガイドツアー"
+    "gettingStartedTour": "はじめにガイドツアー",
+    "signIn": "ログイン"
   },
   "common": {
     "savePrompt": "変更を保持するには「保存」を押してください。",
     "day": "日",
-    "garment": "衣服",
+    "garment": "衣類",
     "save": "保存",
     "saveAll": "保存",
     "saveChanges": "変更を保存",
     "cancel": "キャンセル",
     "delete": "削除",
     "edit": "編集",
-    "loading": "読み込み中",
+    "loading": "読み込み中...",
     "back": "戻る",
     "next": "次へ",
     "confirm": "確認",
@@ -84,7 +85,7 @@
     "photoLibraryPermissionDesc": "画像を選択するにはフォトライブラリへのアクセスが必要です。",
     "name": "名前",
     "import": "インポート",
-    "ok": "わかりました",
+    "ok": "正常",
     "somethingWentWrong": "何か問題が発生しました",
     "errorTryAgain": "予期しないレンダリング エラーが発生しました。更新するか再試行してください。",
     "dismiss": "却下する",
@@ -114,7 +115,26 @@
     "details": "詳細",
     "toggleDetails": "詳細の表示切り替え",
     "cameraPermissionDesc": "カメラの使用権限が必要です。",
-    "processing": "圧縮中…"
+    "processing": "圧縮中…",
+    "and": "および",
+    "apps": "プラットフォーム",
+    "confirming": "確認中...",
+    "currencyFormat": "${{val}}",
+    "errorDetails": "エラー詳細を表示",
+    "later": "あとで",
+    "off": "オフ",
+    "on": "オン",
+    "scrollLeft": "左にスクロール",
+    "scrollRight": "右にスクロール",
+    "scrollToTop": "トップに戻る",
+    "untitled": "無題",
+    "hide": "非表示",
+    "show": "表示",
+    "item": "アイテム",
+    "unknownError": "不明なエラー。",
+    "active": "有効",
+    "toggleItem": "アイテムを切り替え",
+    "voicePrompt": "音声プロンプト"
   },
   "auth": {
     "welcomeBack": "おかえりなさい",
@@ -148,7 +168,8 @@
     "signInError": "サインインに失敗しました。もう一度試してください。",
     "continueAsGuest": "ゲストとして探索する",
     "termsBySigningUp": "サインアップすると、サービス利用規約とプライバシー ポリシーに同意したことになります。",
-    "guestLoginError": "ゲストとして続行できませんでした。"
+    "guestLoginError": "ゲストとして続行できませんでした。",
+    "legalNoticePrefix": "続行することで、次に同意したものとみなされます:"
   },
   "home": {
     "todayLabel": "今日",
@@ -656,7 +677,10 @@
     "starterBasicBannerDesc": "この定番アイテムはスタイリスト、コーディネートキャンバス、スーツケースですぐに使えます。いつでもご自身の写真を追加してカスタマイズしたり、マーケットプレイスに出品したりできます。",
     "starterBasicSnapBtn": "自分の写真を撮る",
     "starterBasicUploadBtn": "写真をアップロード",
-    "starterBasicMarketplaceBlocked": "マーケットプレイスに出品する前に、実際の衣類の写真をアップロードしてください。"
+    "starterBasicMarketplaceBlocked": "マーケットプレイスに出品する前に、実際の衣類の写真をアップロードしてください。",
+    "resetFilters": "フィルターと検索をリセット",
+    "view1Col": "1列（大）",
+    "view4Cols": "4列（コンパクト）"
   },
   "addItem": {
     "namePlaceholder": "例：ヴィンテージデニムジャケット",
@@ -943,7 +967,13 @@
     "cameraPermissionPrompt": "衣類を撮影するにはカメラの権限が必要です。",
     "heroSubtitle": "写真を撮影するかレシートをインポートすると、DressAppが各アイテムを切り抜いて詳細を自動で入力します。",
     "limitReachedMsg": "無料クローゼットの容量上限に達しました。無制限に利用するにはManagerまたはProfessionalへアップグレードしてください。",
-    "limitReachedTitle": "クローゼット上限に到達"
+    "limitReachedTitle": "クローゼット上限に到達",
+    "drapedCloth": {
+      "label": "着用タイプ",
+      "hijab": "ヒジャブ",
+      "shawl": "ショール",
+      "scarf": "スカーフ"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1209,7 +1239,13 @@
     "generativeLocked": "ManagerおよびProfessionalプランに含まれています。写真の見栄えを整えたり、ハンガーや不要な写り込みを消去したり、見切れた部分を補って詳細情報を更新できます。",
     "generativeFeature1": "素早い写真レタッチと再分析",
     "generativeFeature2": "スタジオ品質の写真レタッチと再撮影",
-    "generativeFeature3": "素材・フィット感・色の詳細な読み取り"
+    "generativeFeature3": "素材・フィット感・色の詳細な読み取り",
+    "composeLookCta": "スタイリストでコーデを作成",
+    "description": "説明",
+    "noPairingsDesc": "このアイテムをAIスタイリストに送ってコーデを作成するか、毎日の提案を保存しましょう。",
+    "noPairingsYet": "このアイテムを使った保存済みコーデはまだありません",
+    "pairingsSubtitle": "このアイテムを使った保存済みの組み合わせ",
+    "styleWithAi": "AIでコーデ作成"
   },
   "stylist": {
     "heroTitle": "あなたのパーソナルスタイリスト",
@@ -1466,7 +1502,9 @@
         "stone_washed_jeans": "ウォッシュドジーンズ",
         "colorful_summer": "カラフルな夏",
         "casual_chic": "カジュアルシック"
-      }
+      },
+      "customOutfit": "コーデ",
+      "untitledOutfit": "保存されたコーデ"
     },
     "fallbackQuotaBanner": "上限のリセットまで、バックアップのスタイリングモードを使用しています。",
     "fallbackQuotaExhausted": "クローゼットのローテーションを使用中",
@@ -1515,7 +1553,9 @@
     "editingSavedOutfitBanner": "保存済みコーデを編集中 ({{name}}) — スワイプしてアイテムを変更",
     "updateSavedOutfit": "コーデを更新",
     "updateSavedOutfitAnyway": "このまま更新する",
-    "saveAsNewOutfit": "新規として保存"
+    "saveAsNewOutfit": "新規として保存",
+    "emptyPlannerTitle": "まだアイテムが選択されていません",
+    "emptyPlannerDesc": "クローゼットにアイテムを追加するか、上でアイテムを選んでライブプレビューしましょう。"
   },
   "outfitCompletion": {
     "cta": "コーデを完成",
@@ -1745,7 +1785,13 @@
     "fitsMeFilter": "自分に合うサイズ",
     "fitsMeSignIn": "ログインしてプロフィールに体型データを登録するとフィット感で絞り込めます。",
     "fitsSellerBodyLabel": "この商品は自分の体型に合います",
-    "fitsSellerBodyHint": "正確な数値を公開せずにCN/EU/USサイズ間で購入者のサイズ照合に役立ちます。"
+    "fitsSellerBodyHint": "正確な数値を公開せずにCN/EU/USサイズ間で購入者のサイズ照合に役立ちます。",
+    "atzmaiCheckoutDisclosure": "Atzmai Sachirによる安全な決済。7%のDressApp手数料を含み、出品者に純額が支払われます。",
+    "clearFilters": "すべてのフィルターをクリア",
+    "donate": "譲渡・寄付",
+    "items": "件",
+    "paymentReceivedProcessing": "お支払いを送信しました！確認後に取引が更新されます。",
+    "search": "検索・タグ"
   },
   "createListing": {
     "title": "出品を作成",
@@ -2528,7 +2574,20 @@
     "turboCtaClicks": "ターボCTAクリック数",
     "funnelPathwayTitle": "多段階コンバージョン経路",
     "funnelPathwayDesc": "無料の標準アップロードからインスタントターボのトライアル、有料サブスクリプションへの進捗状況。",
-    "unlockInstantTurbo": "旧 Turbo CTA クリック数"
+    "unlockInstantTurbo": "旧 Turbo CTA クリック数",
+    "activeNow": "アクティブ",
+    "completionRate": "完了率",
+    "conversionRateLabel": "率",
+    "liftShort": "向上",
+    "stagePaidConverted": "有料転換",
+    "stageTrialOptIns": "トライアル登録",
+    "stageUploadsCompleted": "完了",
+    "stageUploadsStarted": "アップロード開始",
+    "standardQueueAttempts": "標準キュー実行（約30秒）",
+    "userbaseOptIn": "全ユーザー中",
+    "vsBaselinePrefix": "比較:",
+    "providerActivityTitle": "プロバイダー活動（直近200件）",
+    "liveUsageUnavailable": "リアルタイム使用状況は利用できません。"
   },
   "calendar": {
     "connect": "Google カレンダーを接続",
@@ -2779,7 +2838,9 @@
       "jewelry": "ジュエリー",
       "base_layer": "ベースレイヤー",
       "mid_layer": "ミドルレイヤー",
-      "outer_layer": "アウターレイヤー／シェル"
+      "outer_layer": "アウターレイヤー／シェル",
+      "gloves": "手袋",
+      "earrings": "イヤリング"
     },
     "dress_code": {
       "casual": "カジュアル",
@@ -2890,7 +2951,9 @@
       "headwear": "ヘッドウェア",
       "base_layer": "ベースレイヤー",
       "mid_layer": "ミドルレイヤー",
-      "outer_layer": "アウターレイヤー／シェル"
+      "outer_layer": "アウターレイヤー／シェル",
+      "gloves": "手袋",
+      "earrings": "イヤリング"
     },
     "sub_category": {
       "boots": "ブーツ",
@@ -3427,7 +3490,8 @@
       "ai_for_fashion": "ファッションAI",
       "dressapp": "DressApp"
     },
-    "tabBar": "エキスパートディレクトリタブ"
+    "tabBar": "エキスパートディレクトリタブ",
+    "countLabel": "{{count}}名の専門家"
   },
   "ads": {
     "title": "広告キャンペーン",
@@ -3500,7 +3564,8 @@
     "paypalDisclosure": "安全な決済はPayPalを使用しています。PayPalのウィンドウで支払いを承認すると、すぐに残高がチャージされます。",
     "insufficientFunds": "広告クレジットが不足したため、キャンペーンは自動的に一時停止されました。再開するにはチャージしてください。",
     "exhausted_free": "無料の写真クレジットを使い切りました。続けるにはManagerへアップグレードするか、クレジットパックをご購入ください。",
-    "exhausted_paid": "写真クレジットを使い切りました。続けるにはクレジットパックをご購入ください。"
+    "exhausted_paid": "写真クレジットを使い切りました。続けるにはクレジットパックをご購入ください。",
+    "atzmaiDisclosure": "Atzmai Sachirによる安全な決済。請求書と領収書は自動発行されます。"
   },
   "dpp": {
     "nav": {
@@ -3577,7 +3642,11 @@
       "could_not_load_your_closet": "クローゼットを読み込めませんでした。",
       "offer_an_item_in_exchange": "交換するアイテムを提示",
       "sending": "送信中…",
-      "swap_proposal_sent_the_lister": "交換提案を送信しました。出品者に、承認/拒否リンクを含むメールが届きます。"
+      "swap_proposal_sent_the_lister": "交換提案を送信しました。出品者に、承認/拒否リンクを含むメールが届きます。",
+      "pickOneToSwapPrefix": "交換するアイテムをクローゼットから1点選んでください:",
+      "thisListing": "この出品",
+      "noItemsToOffer": "提案できるアイテムがまだありません。",
+      "proposeSwap": "交換を提案"
     },
     "seoBase": {
       "a_piece_for_sale_on": "DressAppで販売中のアイテム。",
@@ -3662,6 +3731,27 @@
       "go_to_previous_page": "前のページへ",
       "more_pages": "他のページ",
       "previous": "前へ"
+    },
+    "onboardingMigration": {
+      "approxItems": "約{{count}}点"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "回転をリセット",
+      "resetAvatarRotation": "アバターの回転をリセット"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "肌の色を選択"
+    },
+    "topNav": {
+      "openHelpMenu": "ヘルプメニューを開く"
+    },
+    "gridDensity": {
+      "controlLabel": "グリッド密度コントロール",
+      "largerCardsTitle": "カードを大きく（ピンチアウト）",
+      "largerCardsLabel": "カードを大きく",
+      "moreCardsTitle": "1行のカードを増やす（ピンチイン）",
+      "moreCardsLabel": "1行のカードを増やす",
+      "columnsCount": "{{count}}列"
     }
   },
   "pages": {
@@ -3680,7 +3770,9 @@
       "status_invalid_title": "有効期限切れまたは使用済み",
       "status_pending_title": "保留中",
       "status_accepted_body": "お相手に通知しました。発送の詳細はメールをご確認いただき、商品が到着したら「受取確認」をタップしてください。",
-      "status_pending_body": "相手が承諾するか拒否するかを待っています。完了次第、メールでお知らせします。"
+      "status_pending_body": "相手が承諾するか拒否するかを待っています。完了次第、メールでお知らせします。",
+      "sizeLabel": "サイズ: {{size}}",
+      "conditionLabel": "状態: {{condition}}"
     },
     "admin": {
       "all_providers": "すべてのプロバイダー",
@@ -3778,7 +3870,8 @@
       "no_meaningful_matches_found_u2014": "一致するアイテムが見つかりませんでした。別の言葉をお試しください。",
       "selection_actions": "選択したアイテムの操作",
       "showing": "表示中：",
-      "indexed_items": "個のアイテムをインデックス済み。"
+      "indexed_items": "個のアイテムをインデックス済み。",
+      "partialDeleteSummary": "{{ok}}件削除、{{failed}}件失敗"
     },
     "home": {
       "butter_yellow_rules_milan": "ミラノを席巻するバターイエロー",
@@ -3844,7 +3937,9 @@
       "the_extension_id": "拡張機能ID",
       "the_extension_is_signed_in": "拡張機能にサインイン中のユーザー：",
       "untrusted_extension": "信頼できない拡張機能",
-      "you_can_close_this_tab": "このタブを閉じて、ショッピングサイトに戻ることができます。"
+      "you_can_close_this_tab": "このタブを閉じて、ショッピングサイトに戻ることができます。",
+      "authBridgeDescription": "このページはDressAppショッピングアシスタント拡張機能の認証ブリッジです。拡張機能のポップアップ（「Connect DressApp」ボタン）から開いてください。",
+      "notOnAllowListSuffix": "はこの環境の許可リストに登録されていません。ご自身で拡張機能をインストールした場合は、DressApp管理者に追加を依頼してください。"
     },
     "login": {
       "editorial_street_style": "エディトリアル・ストリートスタイル"
@@ -3963,7 +4058,11 @@
     "men": "男性",
     "women": "女性",
     "israelAnchor": "イスラエルに停泊中🇮🇱",
-    "all": "全て"
+    "all": "全て",
+    "socialAccounts": "SNSフィード",
+    "upgradePrompt": "プランをアップグレードして、AIが毎日厳選するファッショントレンドやランウェイ解説を解放しましょう。",
+    "defaultDressCode": "カジュアル",
+    "defaultClosetStyle": "クラシック"
   },
   "item": {
     "polishingPhoto": "写真を仕上げ中…",
@@ -4024,7 +4123,20 @@
     "failedUnschedule": "衣装のスケジュールを解除できませんでした。",
     "editName": "衣装名",
     "editDescription": "説明",
-    "metricsTabLabel": "メトリクス"
+    "metricsTabLabel": "メトリクス",
+    "metrics": {
+      "color": "カラーマッチ",
+      "event": "イベント適合度",
+      "fit": "シルエット適合",
+      "location": "場所適合度",
+      "pattern": "柄マッチ",
+      "weather": "天気適合度"
+    },
+    "piecesTab": "アイテム",
+    "saved": "保存済み",
+    "styleLabel": "スタイル",
+    "valueLabel": "合計金額",
+    "wornLabel": "着用回数"
   },
   "stats": {
     "category": "DressApp アンパック",
@@ -4789,7 +4901,8 @@
     "group_shopping_community": "買い物とマーケット",
     "group_experts_plans": "専門家とプラン",
     "group_guides_support": "ガイドとサポート",
-    "market_step3": "コーデを完成させる（AI）: スタイリングルールに沿った3つのコーデを提案します（無料プランは3 AIクレジット／1提案につき1、写真クレジットは消費しません。Manager・Professionalは無制限）。"
+    "market_step3": "コーデを完成させる（AI）: スタイリングルールに沿った3つのコーデを提案します（無料プランは3 AIクレジット／1提案につき1、写真クレジットは消費しません。Manager・Professionalは無制限）。",
+    "modalTitle": "ヘルプ・ユーザーガイド"
   },
   "campaigns": {
     "status": {
@@ -4932,7 +5045,9 @@
       "review": {
         "title": "確認して提出",
         "note": "あなたのキャンペーンは公開前にDressApp管理者が審査します。結果については後ほど通知されます。"
-      }
+      },
+      "loadDetailsFailed": "キャンペーン詳細の読み込みに失敗しました。",
+      "usdPerCampaign": "USD / キャンペーン"
     },
     "mine": {
       "title": "マイキャンペーン",
@@ -4947,7 +5062,11 @@
       "empty": {
         "title": "まだキャンペーンはありません",
         "body": "あなたのビジネスの近くのファッション愛好家に届く、最初のローカルプロモーションを作成しましょう。"
-      }
+      },
+      "extendSuccess": "キャンペーンを延長しました！",
+      "percentOff": "{{pct}}% OFF",
+      "usdPerCampaignPerDay": "USD / キャンペーン / 日",
+      "capturedFallback": "決済完了"
     },
     "billing": {
       "feePerDay": "1.00 ドル / 日",
@@ -4973,7 +5092,8 @@
       "extensions": "延長取引",
       "pausePeriods": "一時停止履歴",
       "checkoutTitle": "キャンペーンのお支払い",
-      "checkoutDesc": "キャンペーン料金のお支払いを完了してください。"
+      "checkoutDesc": "キャンペーン料金のお支払いを完了してください。",
+      "checkoutCancelled": "キャンペーン決済をキャンセルしました。"
     },
     "settings": {
       "title": "キャンペーン設定",
@@ -5071,7 +5191,8 @@
       "rejectDesc": "このキャンペーンを拒否する理由を入力してください。",
       "reasonPlaceholder": "理由...",
       "confirmReject": "拒否する",
-      "website": "Webサイト"
+      "website": "Webサイト",
+      "cover": "カバー"
     },
     "adsManagerTitle": "広告とプロモーション",
     "overview": "広告主のパフォーマンス",
@@ -5134,7 +5255,8 @@
     "nameAndHeadlineRequired": "キャンペーン名と見出しを入力してください。",
     "campaignCreatedSuccess": "キャンペーンが作成され、レビューのために待機中です。",
     "campaignCreateFailed": "キャンペーンを作成できませんでした。",
-    "loading": "広告キャンペーンを読み込んでいます..."
+    "loading": "広告キャンペーンを読み込んでいます...",
+    "upgradePrompt": "広告キャンペーンの作成はProfessionalプラン限定の機能です。"
   },
   "styleProfileDesc": "美学、カラーパレットの好み、避けるべきもの、保守性",
   "migration": {
@@ -5545,7 +5667,20 @@
     "startFree": "無料で始める",
     "creditCostLine1": "1 クレジット = 写真スキャンまたはレタッチ 1回",
     "creditCostLine2": "15+ クレジット = 複数アイテムのクローゼット写真を解放",
-    "creditCostFreeNote": "基本的なスタイリングとクローゼット機能は無料で使えます。"
+    "creditCostFreeNote": "基本的なスタイリングとクローゼット機能は無料で使えます。",
+    "credits": "クレジット",
+    "creditsConfirming": "お支払いを送信しました！まもなくクレジットが反映されます。",
+    "creditsRemaining": "残りクレジット",
+    "manager": "マネージャー",
+    "paymentInitFailed": "サブスクリプション決済の開始に失敗しました。",
+    "subscriptionActivateError": "サブスクリプションの有効化エラー。",
+    "subscriptionActivated": "サブスクリプションが有効化されました！",
+    "subscriptionCancelled": "サブスクリプション決済をキャンセルしました。",
+    "subscriptionConfirming": "お支払いを送信しました！まもなくサブスクリプションが有効になります。",
+    "subscriptionError": "サブスクリプションの作成エラー",
+    "toggleBillingCycle": "請求サイクルを切り替え",
+    "perCreditShort": "${{unitPrice}}/cr",
+    "dailyQuotaUsage": "{{used}} / {{limit}} リクエスト"
   },
   "avatar": {
     "savedSuccess": "アバターとビジュアルプロフィールを保存しました!",
@@ -5791,7 +5926,9 @@
       "activeManagerBadge": "現在 {{tier}} プランをご利用中です。",
       "allWornTitle": "ワードローブ稼働率100%達成！",
       "allWornDesc": "クローゼットのすべてのアイテムを着用しました。スタイリストでコーデを記録し続けて、1回あたりの着用コストをさらに下げましょう。"
-    }
+    },
+    "estimatedAbbr": "推定",
+    "loadingImpactData": "環境インパクトデータを読み込み中..."
   },
   "onboarding": {
     "stepOf": "ステップ {{step}} / 4",
@@ -6224,7 +6361,9 @@
       "m_tshirt_black_crew": "クルーネックTシャツ"
     },
     "firstOutfitTitle": "マイファーストルック",
-    "firstOutfitDesc": "スタイルとフィット感の測定中に作成されました。"
+    "firstOutfitDesc": "スタイルとフィット感の測定中に作成されました。",
+    "newToDressApp": "DressAppは初めてですか？",
+    "startSetupLink": "60秒でAIスタイリストと3Dアバターを設定"
   },
   "closetTour": {
     "skipTour": "ツアーをスキップ",
@@ -6404,7 +6543,11 @@
     "invalidUrl": "有効な商品URLを入力してください（例: https://www.zara.com/...）",
     "addError": "クローゼットへの追加に失敗しました。",
     "uploadDirectTitle": "サイズチャートのスクリーンショットはお持ちですか？",
-    "uploadDirectSubtitle": "AliExpress、Zara、その他お好きなショップのサイズ表の写真を撮るか選択して、サイズを確認しましょう。"
+    "uploadDirectSubtitle": "AliExpress、Zara、その他お好きなショップのサイズ表の写真を撮るか選択して、サイズを確認しましょう。",
+    "analyzingScreenshot": "Gemini AIでサイズ表のスクリーンショットを解析中…",
+    "customChartTitle": "共有されたサイズ表",
+    "defaultStore": "ストア",
+    "defaultRetailGarment": "ストア商品"
   },
   "shoppingHub": {
     "title": "DressApp ショッピングハブ",
@@ -6477,7 +6620,11 @@
       "aliexpress": "アジア規格のサイズです。欧米基準より1〜2サイズ小さめになる傾向があります。",
       "uniqlo": "ユニクロはゆったりとした快適なカッティングで、日本・国際標準サイズに適合しています。",
       "default": "あなたの身体測定値に基づいた標準国際サイズです。"
-    }
+    },
+    "openExternal": "新しいタブで開く",
+    "openFullSite": "タブで開く",
+    "openInBrowser": "サインインまたはポップアップ回避のため新しいタブで開きます",
+    "defaultSizeM": "サイズ M"
   },
   "migrationHub": {
     "title": "ワードローブ移行ハブ",
@@ -6511,7 +6658,8 @@
     "openClosetBtn": "マイ・クローゼットを開く",
     "quickScreenshots": "スクショ＆動画の一括アップロード",
     "quickScreenshotsDesc": "カメラロールからの移行をお好みですか？クローゼットのスクリーンショットまたは画面録画を選択してください。",
-    "openHubBtn": "ワードローブ移行ハブを開く"
+    "openHubBtn": "ワードローブ移行ハブを開く",
+    "syncingToCloset": "✓ クローゼットに同期中"
   },
   "about": {
     "feature6_desc": "デスクトップ用 Chrome 拡張機能とモバイルショッピングアシスタントが、ECサイトのサイズ表をスキャンして購入前に最適なサイズを提案します。",
@@ -6605,7 +6753,11 @@
     "fact1_label": "原点",
     "fact2_label": "開発着手",
     "fact3_label": "バージョン1.0",
-    "fact4_label": "対応プラットフォーム"
+    "fact4_label": "対応プラットフォーム",
+    "fact1_value": "2019年12月",
+    "fact2_value": "2026年4月",
+    "fact3_value": "2026年9月",
+    "fact4_value": "Web・モバイル・拡張機能"
   },
   "aesthetics": {
     "needsAttention": "要調整",
@@ -6681,7 +6833,10 @@
     "saveAnyway": "このまま保存",
     "toggleHighlight": "該当アイテムをハイライト",
     "affectedItems": "原因:",
-    "quickAdd": "クローゼットから追加:"
+    "quickAdd": "クローゼットから追加:",
+    "itemAddedSuccess": "{{name}}をこのコーデに追加しました！",
+    "itemReplaceFailed": "コーデのアイテム更新に失敗しました。",
+    "itemReplacedSuccess": "{{name}}に交換しました！"
   },
   "dailyProposal": {
     "fallback": {
@@ -6698,5 +6853,16 @@
         "快適な"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "ここでの購入が服の循環を延ばします。購入・交換・譲受でサステナブルなファッションを楽しみましょう。",
+    "title": "出品詳細"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "PayPal決済の読み込みに失敗しました。ページを更新して再試行してください。",
+    "mockBadge": "(テスト)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "3Dパラメトリックモデル"
   }
 }

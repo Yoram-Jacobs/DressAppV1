@@ -3638,7 +3638,7 @@ export default function Stylist() {
                                             <div className="min-w-0 flex-1">
                                               <h6 className="text-[12px] font-bold text-dark-brand truncate">{labelForRole(g.role, t, cItem || g)}</h6>
                                               <p className="text-[10px] text-text-brand font-semibold truncate">
-                                                {g.name || g.title || cItem?.title || cItem?.name || 'Garment'}
+                                                {g.name || g.title || cItem?.title || cItem?.name || t('common.garment', { defaultValue: 'Garment' })}
                                               </p>
                                             </div>
                                           </div>

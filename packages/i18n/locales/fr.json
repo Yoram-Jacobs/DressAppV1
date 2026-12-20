@@ -21,7 +21,8 @@
     "pricing": "Tarifs",
     "trend_scout": "Éclaireur de tendances",
     "insights": "Aperçus du dressing",
-    "gettingStartedTour": "Visite guidée"
+    "gettingStartedTour": "Visite guidée",
+    "signIn": "Se connecter"
   },
   "common": {
     "savePrompt": "Appuyez sur Enregistrer pour conserver les modifications.",
@@ -32,7 +33,7 @@
     "cancel": "Annuler",
     "delete": "Supprimer",
     "edit": "Modifier",
-    "loading": "Chargement",
+    "loading": "Chargement...",
     "back": "Retour",
     "next": "Suivant",
     "confirm": "Confirmer",
@@ -84,7 +85,7 @@
     "photoLibraryPermissionDesc": "L’accès à la photothèque est nécessaire pour sélectionner une image.",
     "name": "Nom",
     "import": "Importer",
-    "ok": "D'ACCORD",
+    "ok": "OK",
     "somethingWentWrong": "Quelque chose s'est mal passé",
     "errorTryAgain": "Une erreur de rendu inattendue s'est produite. Veuillez actualiser ou réessayer.",
     "dismiss": "Rejeter",
@@ -114,7 +115,26 @@
     "details": "Détails",
     "toggleDetails": "Afficher ou masquer les détails",
     "cameraPermissionDesc": "L’autorisation de la caméra est requise.",
-    "processing": "Compression…"
+    "processing": "Compression…",
+    "and": "et",
+    "apps": "plateformes",
+    "confirming": "Confirmation...",
+    "currencyFormat": "${{val}}",
+    "errorDetails": "Voir les détails de l’erreur",
+    "later": "Plus tard",
+    "off": "NON",
+    "on": "OUI",
+    "scrollLeft": "Faire défiler à gauche",
+    "scrollRight": "Faire défiler à droite",
+    "scrollToTop": "Haut de page",
+    "untitled": "Sans titre",
+    "hide": "Masquer",
+    "show": "Afficher",
+    "item": "Article",
+    "unknownError": "Erreur inconnue.",
+    "active": "Actif",
+    "toggleItem": "Basculer l’article",
+    "voicePrompt": "Commande vocale"
   },
   "auth": {
     "welcomeBack": "Bon retour",
@@ -148,7 +168,8 @@
     "signInError": "La connexion a échoué. Veuillez réessayer.",
     "continueAsGuest": "Explorer en tant qu'invité",
     "termsBySigningUp": "En vous inscrivant, vous acceptez nos conditions d'utilisation et notre politique de confidentialité.",
-    "guestLoginError": "Échec de la poursuite en tant qu'invité."
+    "guestLoginError": "Échec de la poursuite en tant qu'invité.",
+    "legalNoticePrefix": "En continuant, vous acceptez nos"
   },
   "home": {
     "todayLabel": "Aujourd’hui",
@@ -656,7 +677,10 @@
     "starterBasicBannerDesc": "Cet essentiel fonctionne immédiatement dans Styliste, Canevas de tenues et Valise. Ajoutez votre propre photo à tout moment pour le personnaliser ou le mettre en ligne sur la Marketplace.",
     "starterBasicSnapBtn": "Snap My Photo",
     "starterBasicUploadBtn": "Upload Photo",
-    "starterBasicMarketplaceBlocked": "Veuillez importer une vraie photo de votre vêtement avant de le publier sur la Marketplace."
+    "starterBasicMarketplaceBlocked": "Veuillez importer une vraie photo de votre vêtement avant de le publier sur la Marketplace.",
+    "resetFilters": "Réinitialiser les filtres et la recherche",
+    "view1Col": "1 colonne (Grand)",
+    "view4Cols": "4 colonnes (Compact)"
   },
   "addItem": {
     "namePlaceholder": "ex. Veste en jean vintage",
@@ -943,7 +967,13 @@
     "cameraPermissionPrompt": "L'autorisation de l'appareil photo est requise pour photographier vos vêtements.",
     "heroSubtitle": "Prenez une photo ou importez un reçu : DressApp recadre chaque article et renseigne les détails.",
     "limitReachedMsg": "Vous avez atteint la limite gratuite de votre garde-robe. Passez à Manager ou Professional pour des articles illimités.",
-    "limitReachedTitle": "Limite de garde-robe atteinte"
+    "limitReachedTitle": "Limite de garde-robe atteinte",
+    "drapedCloth": {
+      "label": "Porter en",
+      "hijab": "Hijab",
+      "shawl": "Châle",
+      "scarf": "Écharpe"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1209,7 +1239,13 @@
     "generativeLocked": "Inclus avec Manager et Professional. Corrigez les défauts photo, retirez les cintres ou objets gênants, complétez les bords coupés et actualisez les détails de l'article.",
     "generativeFeature1": "Retouches et réanalyse photo instantanées",
     "generativeFeature2": "Retouches et prises de vue studio",
-    "generativeFeature3": "Détection détaillée de la matière, de la coupe et de la couleur"
+    "generativeFeature3": "Détection détaillée de la matière, de la coupe et de la couleur",
+    "composeLookCta": "Créer un look dans le styliste",
+    "description": "Description",
+    "noPairingsDesc": "Envoyez ce vêtement au styliste IA pour créer des tenues complètes ou enregistrez des recommandations quotidiennes.",
+    "noPairingsYet": "Aucune tenue enregistrée avec cet article pour le moment",
+    "pairingsSubtitle": "Associations et styles enregistrés avec ce vêtement",
+    "styleWithAi": "Styler avec l’IA"
   },
   "stylist": {
     "heroTitle": "Votre styliste personnel",
@@ -1466,7 +1502,9 @@
         "stone_washed_jeans": "Jean délavé",
         "colorful_summer": "Été coloré",
         "casual_chic": "Casual chic"
-      }
+      },
+      "customOutfit": "Tenue",
+      "untitledOutfit": "Look enregistré"
     },
     "fallbackQuotaBanner": "Mode de stylisme de secours activé en attendant la réinitialisation de votre quota.",
     "fallbackQuotaExhausted": "Utilisation de la rotation de votre dressing",
@@ -1515,7 +1553,9 @@
     "editingSavedOutfitBanner": "Modification de la tenue ({{name}}) — faites défiler pour changer",
     "updateSavedOutfit": "Mettre à jour la tenue",
     "updateSavedOutfitAnyway": "Mettre à jour quand même",
-    "saveAsNewOutfit": "Enregistrer comme nouvelle"
+    "saveAsNewOutfit": "Enregistrer comme nouvelle",
+    "emptyPlannerTitle": "Aucun vêtement sélectionné pour le moment",
+    "emptyPlannerDesc": "Ajoutez des articles à votre garde-robe ou sélectionnez des pièces ci-dessus pour un aperçu en direct."
   },
   "outfitCompletion": {
     "cta": "Compléter la tenue",
@@ -1745,7 +1785,13 @@
     "fitsMeFilter": "À ma taille",
     "fitsMeSignIn": "Connectez-vous et ajoutez vos mensurations dans le Profil pour filtrer par coupe.",
     "fitsSellerBodyLabel": "Cet article correspond à mes mensurations",
-    "fitsSellerBodyHint": "Aide les acheteurs à comparer les tailles CN, EU et US sans partager vos mesures exactes."
+    "fitsSellerBodyHint": "Aide les acheteurs à comparer les tailles CN, EU et US sans partager vos mesures exactes.",
+    "atzmaiCheckoutDisclosure": "Paiement sécurisé via Atzmai Sachir. Inclut 7 % de frais DressApp ; le vendeur reçoit le montant net.",
+    "clearFilters": "Effacer tous les filtres",
+    "donate": "Donner",
+    "items": "articles",
+    "paymentReceivedProcessing": "Paiement envoyé ! Votre transaction sera mise à jour une fois confirmée.",
+    "search": "Recherche et tags"
   },
   "createListing": {
     "title": "Créer une annonce",
@@ -2528,7 +2574,20 @@
     "turboCtaClicks": "Clics sur le CTA Turbo",
     "funnelPathwayTitle": "Parcours de conversion multi-étapes",
     "funnelPathwayDesc": "Progression des utilisateurs depuis les imports standards gratuits vers l'essai Turbo et l'abonnement payant.",
-    "unlockInstantTurbo": "Clics sur l'ancien bouton Turbo"
+    "unlockInstantTurbo": "Clics sur l'ancien bouton Turbo",
+    "activeNow": "actifs",
+    "completionRate": "taux d’achèvement",
+    "conversionRateLabel": "taux",
+    "liftShort": "hausse",
+    "stagePaidConverted": "Conversion payante",
+    "stageTrialOptIns": "Inscriptions d’essai",
+    "stageUploadsCompleted": "Terminés",
+    "stageUploadsStarted": "Envois démarrés",
+    "standardQueueAttempts": "Exécutions standard (~30 s)",
+    "userbaseOptIn": "de la base utilisateurs",
+    "vsBaselinePrefix": "contre",
+    "providerActivityTitle": "Activité des fournisseurs (200 derniers appels)",
+    "liveUsageUnavailable": "Utilisation en direct indisponible."
   },
   "calendar": {
     "connect": "Connecter Google Calendar",
@@ -2779,7 +2838,9 @@
       "jewelry": "Bijoux",
       "base_layer": "Couche de base",
       "mid_layer": "Couche intermédiaire",
-      "outer_layer": "Couche externe / Shell"
+      "outer_layer": "Couche externe / Shell",
+      "gloves": "Gants",
+      "earrings": "Boucles d’oreilles"
     },
     "dress_code": {
       "casual": "Occasionnel",
@@ -2883,7 +2944,9 @@
       "headwear": "Couvre-chef",
       "base_layer": "Couche de base",
       "mid_layer": "Couche intermédiaire",
-      "outer_layer": "Couche externe / Shell"
+      "outer_layer": "Couche externe / Shell",
+      "gloves": "Gants",
+      "earrings": "Boucles d’oreilles"
     },
     "sub_category": {
       "boots": "Bottes et bottines",
@@ -3420,7 +3483,8 @@
       "ai_for_fashion": "IA pour la mode",
       "dressapp": "DressApp"
     },
-    "tabBar": "Onglets du répertoire des experts"
+    "tabBar": "Onglets du répertoire des experts",
+    "countLabel": "{{count}} experts"
   },
   "ads": {
     "title": "Mes campagnes publicitaires",
@@ -3493,7 +3557,8 @@
     "paypalDisclosure": "Paiement sécurisé par PayPal. Vous approuverez le paiement dans la fenêtre PayPal, puis nous créditerons votre solde instantanément.",
     "insufficientFunds": "Vos crédits publicitaires sont épuisés, votre campagne a donc été mise en pause automatiquement. Rechargez pour la reprendre.",
     "exhausted_free": "Vous avez utilisé vos crédits photo gratuits. Passez à Manager ou achetez un pack de crédits pour continuer.",
-    "exhausted_paid": "Vous avez utilisé vos crédits photo. Achetez un pack de crédits pour continuer."
+    "exhausted_paid": "Vous avez utilisé vos crédits photo. Achetez un pack de crédits pour continuer.",
+    "atzmaiDisclosure": "Paiement sécurisé via Atzmai Sachir. Facture et reçu émis automatiquement."
   },
   "dpp": {
     "nav": {
@@ -3570,7 +3635,11 @@
       "could_not_load_your_closet": "Impossible de charger votre dressing.",
       "offer_an_item_in_exchange": "Proposer un article en échange",
       "sending": "Envoi…",
-      "swap_proposal_sent_the_lister": "Proposition d'échange envoyée. Le vendeur recevra un e-mail avec des liens d'acceptation / refus."
+      "swap_proposal_sent_the_lister": "Proposition d'échange envoyée. Le vendeur recevra un e-mail avec des liens d'acceptation / refus.",
+      "pickOneToSwapPrefix": "Choisissez un article de votre garde-robe à échanger contre",
+      "thisListing": "cette annonce",
+      "noItemsToOffer": "Vous n’avez encore aucun article à proposer.",
+      "proposeSwap": "Proposer un échange"
     },
     "seoBase": {
       "a_piece_for_sale_on": "Une pièce en vente sur DressApp.",
@@ -3655,6 +3724,27 @@
       "go_to_previous_page": "Aller à la page précédente",
       "more_pages": "Plus de pages",
       "previous": "Précédent"
+    },
+    "onboardingMigration": {
+      "approxItems": "~{{count}} articles"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "Réinitialiser la rotation",
+      "resetAvatarRotation": "Réinitialiser la rotation de l’avatar"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "Choisir le teint"
+    },
+    "topNav": {
+      "openHelpMenu": "Ouvrir le menu d’aide"
+    },
+    "gridDensity": {
+      "controlLabel": "Contrôle de densité de la grille",
+      "largerCardsTitle": "Cartes plus grandes (Écarter)",
+      "largerCardsLabel": "Cartes plus grandes",
+      "moreCardsTitle": "Plus de cartes par ligne (Pincer)",
+      "moreCardsLabel": "Plus de cartes par ligne",
+      "columnsCount": "{{count}} colonnes"
     }
   },
   "pages": {
@@ -3673,7 +3763,9 @@
       "status_invalid_title": "Lien expiré ou déjà utilisé",
       "status_pending_title": "En attente",
       "status_accepted_body": "L'autre personne a été informée. Vérifiez vos e-mails pour les détails d'expédition et appuyez sur « Confirmer la réception » une fois l'article arrivé.",
-      "status_pending_body": "Nous attendons que l'autre partie accepte ou refuse. Nous vous enverrons un e-mail dès qu'ils le feront."
+      "status_pending_body": "Nous attendons que l'autre partie accepte ou refuse. Nous vous enverrons un e-mail dès qu'ils le feront.",
+      "sizeLabel": "Taille : {{size}}",
+      "conditionLabel": "État : {{condition}}"
     },
     "admin": {
       "all_providers": "Tous les fournisseurs",
@@ -3771,7 +3863,8 @@
       "no_meaningful_matches_found_u2014": "Aucun résultat trouvé — essayez d'autres mots.",
       "selection_actions": "Actions de sélection",
       "showing": "Affichage de",
-      "indexed_items": "articles indexés."
+      "indexed_items": "articles indexés.",
+      "partialDeleteSummary": "{{ok}} supprimés, {{failed}} échoués"
     },
     "home": {
       "butter_yellow_rules_milan": "Le jaune beurre règne sur Milan",
@@ -3837,7 +3930,9 @@
       "the_extension_id": "L'identifiant de l'extension",
       "the_extension_is_signed_in": "L'extension est connectée en tant que",
       "untrusted_extension": "Extension non fiable",
-      "you_can_close_this_tab": "Vous pouvez fermer cet onglet et retourner sur le site marchand."
+      "you_can_close_this_tab": "Vous pouvez fermer cet onglet et retourner sur le site marchand.",
+      "authBridgeDescription": "Cette page sert de passerelle d’authentification pour l’extension d’achat DressApp. Ouvrez-la depuis la fenêtre de l’extension (bouton « Connect DressApp »).",
+      "notOnAllowListSuffix": "ne figure pas sur la liste autorisée de ce déploiement. Si vous avez installé l’extension vous-même, demandez à l’administrateur DressApp de l’ajouter."
     },
     "login": {
       "editorial_street_style": "Street style éditorial"
@@ -3956,7 +4051,11 @@
     "men": "Hommes",
     "women": "Femmes",
     "israelAnchor": "Ancré en Israël 🇮🇱",
-    "all": "Tous"
+    "all": "Tous",
+    "socialAccounts": "Flux réseaux sociaux",
+    "upgradePrompt": "Passez à une offre supérieure pour débloquer les tendances mode IA quotidiennes et les revues de défilés.",
+    "defaultDressCode": "Décontracté",
+    "defaultClosetStyle": "Classique"
   },
   "item": {
     "polishingPhoto": "Retouche en cours…",
@@ -4017,7 +4116,20 @@
     "failedUnschedule": "Échec de la planification de la tenue.",
     "editName": "Nom de la tenue",
     "editDescription": "Description",
-    "metricsTabLabel": "Métrique"
+    "metricsTabLabel": "Métrique",
+    "metrics": {
+      "color": "Harmonie des couleurs",
+      "event": "Adapté à l’occasion",
+      "fit": "Coupe / Morphologie",
+      "location": "Adapté au lieu",
+      "pattern": "Accord des motifs",
+      "weather": "Adapté à la météo"
+    },
+    "piecesTab": "Pièces",
+    "saved": "Enregistré",
+    "styleLabel": "Style",
+    "valueLabel": "Valeur totale",
+    "wornLabel": "Fois porté"
   },
   "stats": {
     "category": "DressApp Décryptage",
@@ -4782,7 +4894,8 @@
     "group_shopping_community": "Achats et marché",
     "group_experts_plans": "Professionnels et offres",
     "group_guides_support": "Guides et aide",
-    "market_step3": "Compléter la tenue (IA) : Générez 3 tenues vérifiées selon les règles de style (3 crédits IA en Gratuit — 1 par suggestion, jamais de crédits photo ; illimité en Manager et Professional)."
+    "market_step3": "Compléter la tenue (IA) : Générez 3 tenues vérifiées selon les règles de style (3 crédits IA en Gratuit — 1 par suggestion, jamais de crédits photo ; illimité en Manager et Professional).",
+    "modalTitle": "Aide et guide d’utilisation"
   },
   "campaigns": {
     "status": {
@@ -4925,7 +5038,9 @@
       "review": {
         "title": "Réviser & Soumettre",
         "note": "Votre campagne sera examinée par un administrateur de DressApp avant d'être mise en ligne. Vous serez informé de la décision."
-      }
+      },
+      "loadDetailsFailed": "Impossible de charger les détails de la campagne.",
+      "usdPerCampaign": "USD / campagne"
     },
     "mine": {
       "title": "Mes campagnes",
@@ -4940,7 +5055,11 @@
       "empty": {
         "title": "Pas encore de campagne",
         "body": "Créez votre première promotion locale pour toucher les amateurs de mode près de chez vous."
-      }
+      },
+      "extendSuccess": "Campagne prolongée !",
+      "percentOff": "-{{pct}}%",
+      "usdPerCampaignPerDay": "USD / campagne / jour",
+      "capturedFallback": "capturé"
     },
     "billing": {
       "feePerDay": "1,00 $ / jour",
@@ -4966,7 +5085,8 @@
       "extensions": "Transactions de prolongation",
       "pausePeriods": "Historique des pauses",
       "checkoutTitle": "Paiement de la campagne",
-      "checkoutDesc": "Veuillez finaliser le paiement de vos frais de campagne."
+      "checkoutDesc": "Veuillez finaliser le paiement de vos frais de campagne.",
+      "checkoutCancelled": "Paiement de la campagne annulé."
     },
     "settings": {
       "title": "Paramètres de la campagne",
@@ -5064,7 +5184,8 @@
       "rejectDesc": "Veuillez fournir une raison pour laquelle vous refusez cette campagne.",
       "reasonPlaceholder": "Raison...",
       "confirmReject": "Rejeter",
-      "website": "Site web"
+      "website": "Site web",
+      "cover": "Couverture"
     },
     "adsManagerTitle": "Annonces et promotions",
     "overview": "Performances des annonceurs",
@@ -5127,7 +5248,8 @@
     "nameAndHeadlineRequired": "Veuillez fournir un nom et un titre de campagne.",
     "campaignCreatedSuccess": "Campagne créée et mise en file d'attente pour examen !",
     "campaignCreateFailed": "Impossible de créer une campagne.",
-    "loading": "Chargement des campagnes publicitaires..."
+    "loading": "Chargement des campagnes publicitaires...",
+    "upgradePrompt": "La création de campagnes publicitaires est réservée aux membres du forfait Professionnel."
   },
   "migration": {
     "askTitle": "Avez-vous déjà un compte sur une autre application de garde-robe ?",
@@ -5537,7 +5659,20 @@
     "startFree": "Commencer gratuitement",
     "creditCostLine1": "1 crédit = 1 analyse ou retouche photo",
     "creditCostLine2": "15+ crédits = débloque les photos de dressing multi-articles",
-    "creditCostFreeNote": "Le stylisme de base et l'accès au dressing sont gratuits."
+    "creditCostFreeNote": "Le stylisme de base et l'accès au dressing sont gratuits.",
+    "credits": "crédits",
+    "creditsConfirming": "Paiement envoyé ! Vos crédits apparaîtront dans un instant.",
+    "creditsRemaining": "Crédits restants",
+    "manager": "Manager",
+    "paymentInitFailed": "Impossible d’initier le paiement de l’abonnement.",
+    "subscriptionActivateError": "Erreur lors de l’activation de l’abonnement.",
+    "subscriptionActivated": "Abonnement activé avec succès !",
+    "subscriptionCancelled": "Paiement de l’abonnement annulé.",
+    "subscriptionConfirming": "Paiement envoyé ! Votre abonnement sera activé dans un instant.",
+    "subscriptionError": "Erreur lors de la création de l’abonnement",
+    "toggleBillingCycle": "Changer de cycle de facturation",
+    "perCreditShort": "${{unitPrice}}/cr",
+    "dailyQuotaUsage": "{{used}} / {{limit}} requêtes"
   },
   "avatar": {
     "savedSuccess": "Avatar et profil visuel enregistrés !",
@@ -5783,7 +5918,9 @@
       "activeManagerBadge": "Vous utilisez le forfait {{tier}}.",
       "allWornTitle": "100 % d'utilisation active du dressing !",
       "allWornDesc": "Vous avez porté chaque article de votre dressing. Continuez à enregistrer vos tenues avec votre Styliste pour réduire votre coût par port."
-    }
+    },
+    "estimatedAbbr": "est.",
+    "loadingImpactData": "Chargement des données d’impact..."
   },
   "onboarding": {
     "stepOf": "Étape {{step}} sur 4",
@@ -6216,7 +6353,9 @@
       "m_tshirt_black_crew": "T-Shirt à Col Rond"
     },
     "firstOutfitTitle": "Mon premier look",
-    "firstOutfitDesc": "Composé pendant la calibration de votre style et de votre coupe."
+    "firstOutfitDesc": "Composé pendant la calibration de votre style et de votre coupe.",
+    "newToDressApp": "Nouveau sur DressApp ?",
+    "startSetupLink": "Personnalisez votre styliste IA et avatar 3D en 60 s"
   },
   "closetTour": {
     "skipTour": "Passer la visite",
@@ -6396,7 +6535,11 @@
     "invalidUrl": "Veuillez entrer une URL de produit valide (ex. https://www.zara.com/...)",
     "addError": "Échec de l'ajout au dressing.",
     "uploadDirectTitle": "Vous avez une capture d'écran du guide des tailles ?",
-    "uploadDirectSubtitle": "Prenez ou choisissez une photo du guide des tailles d'AliExpress, Zara ou de n'importe quelle boutique pour vérifier votre taille."
+    "uploadDirectSubtitle": "Prenez ou choisissez une photo du guide des tailles d'AliExpress, Zara ou de n'importe quelle boutique pour vérifier votre taille.",
+    "analyzingScreenshot": "Analyse de la capture du guide des tailles avec Gemini AI…",
+    "customChartTitle": "Guide des tailles partagé",
+    "defaultStore": "Boutique",
+    "defaultRetailGarment": "Vêtement de boutique"
   },
   "shoppingHub": {
     "title": "Centre de Shopping DressApp",
@@ -6469,7 +6612,11 @@
       "aliexpress": "Tailles asiatiques : prévoyez généralement 1 à 2 tailles de plus par rapport aux normes européennes.",
       "uniqlo": "Les coupes Uniqlo sont amples et confortables, fidèles aux standards internationaux.",
       "default": "Tailles internationales standards adaptées à vos mensurations physiques."
-    }
+    },
+    "openExternal": "Ouvrir dans un nouvel onglet",
+    "openFullSite": "Ouvrir dans un onglet",
+    "openInBrowser": "Ouvrir dans un nouvel onglet pour vous connecter ou contourner les pop-ups",
+    "defaultSizeM": "Taille M"
   },
   "migrationHub": {
     "title": "Hub de migration de garde-robe",
@@ -6503,7 +6650,8 @@
     "openClosetBtn": "Ouvrir mon dressing",
     "quickScreenshots": "Importer des captures ou vidéos",
     "quickScreenshotsDesc": "Vous préférez importer depuis votre galerie ? Choisissez des captures ou un enregistrement vidéo de votre dressing.",
-    "openHubBtn": "Ouvrir le Hub de migration"
+    "openHubBtn": "Ouvrir le Hub de migration",
+    "syncingToCloset": "✓ Synchronisation avec la garde-robe"
   },
   "about": {
     "feature6_desc": "Extension Chrome pour ordinateur et assistant de shopping mobile analysant les guides des tailles en ligne pour vous recommander la taille idéale avant d'acheter.",
@@ -6597,7 +6745,11 @@
     "fact1_label": "Origine",
     "fact2_label": "Création",
     "fact3_label": "Version 1.0",
-    "fact4_label": "Conçue pour"
+    "fact4_label": "Conçue pour",
+    "fact1_value": "Décembre 2019",
+    "fact2_value": "Avril 2026",
+    "fact3_value": "Septembre 2026",
+    "fact4_value": "Web • Mobile • Extension"
   },
   "aesthetics": {
     "needsAttention": "À ajuster",
@@ -6673,7 +6825,10 @@
     "saveAnyway": "Enregistrer quand même",
     "toggleHighlight": "Mettre en évidence les pièces concernées",
     "affectedItems": "Causé par :",
-    "quickAdd": "Ajouter du dressing :"
+    "quickAdd": "Ajouter du dressing :",
+    "itemAddedSuccess": "{{name}} a été ajouté à cette tenue !",
+    "itemReplaceFailed": "Impossible de mettre à jour la pièce de la tenue.",
+    "itemReplacedSuccess": "Remplacé par {{name}} !"
   },
   "dailyProposal": {
     "fallback": {
@@ -6691,5 +6846,16 @@
         "Confortable"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "Chaque achat prolonge la vie des vêtements. Achetez, échangez ou récupérez de manière durable.",
+    "title": "Détails de l’annonce"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "Le paiement PayPal n’a pas pu se charger. Veuillez actualiser et réessayer.",
+    "mockBadge": "(simulation)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "Double 3D paramétrique"
   }
 }

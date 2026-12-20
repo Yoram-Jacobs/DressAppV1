@@ -314,7 +314,7 @@ export function ConversationSidebar({
             <div className="">
               <Button variant="ghost" size="sm" onClick={() => setShowArchived(!showArchived)} className="w-full flex items-center justify-between text-sm text-[var(--text-color)] rounded-[10px] !p-0 hover:text-[var(--dark-color)]  !transition-none !duration-0 hover:!translate-y-0 hover:!transform-none">
                 <span>{t('stylist.archivedChats', { defaultValue: 'Archived Chats' })} ({archivedSessions.length})</span>
-                <span className="text-[10px]">{showArchived ? 'Hide' : 'Show'}</span>
+                <span className="text-[10px]">{showArchived ? t('common.hide', { defaultValue: 'Hide' }) : t('common.show', { defaultValue: 'Show' })}</span>
               </Button>
               {showArchived && (
                 <div className="flex flex-col gap-2.5 mt-2">

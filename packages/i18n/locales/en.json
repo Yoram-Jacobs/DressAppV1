@@ -21,7 +21,8 @@
     "pricing": "Pricing",
     "trend_scout": "Trend Scout",
     "insights": "Wardrobe Insights",
-    "gettingStartedTour": "Getting Started Tour"
+    "gettingStartedTour": "Getting Started Tour",
+    "signIn": "Sign In"
   },
   "common": {
     "savePrompt": "Press Save to keep changes.",
@@ -33,7 +34,7 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "edit": "Edit",
-    "loading": "Loading",
+    "loading": "Loading...",
     "back": "Back",
     "next": "Next",
     "confirm": "Confirm",
@@ -114,7 +115,26 @@
     "details": "Details",
     "toggleDetails": "Toggle details",
     "cameraPermissionDesc": "Camera permission is required.",
-    "processing": "Compressing..."
+    "processing": "Compressing...",
+    "and": "and",
+    "apps": "platforms",
+    "confirming": "Confirming...",
+    "currencyFormat": "${{val}}",
+    "errorDetails": "View error details",
+    "later": "Later",
+    "off": "OFF",
+    "on": "ON",
+    "scrollLeft": "Scroll left",
+    "scrollRight": "Scroll right",
+    "scrollToTop": "Back to top",
+    "untitled": "Untitled",
+    "hide": "Hide",
+    "show": "Show",
+    "item": "Item",
+    "unknownError": "Unknown error.",
+    "active": "Active",
+    "toggleItem": "Toggle item",
+    "voicePrompt": "Voice prompt"
   },
   "auth": {
     "welcomeBack": "Welcome back",
@@ -148,7 +168,8 @@
     "signInError": "Sign-in failed. Please try again.",
     "continueAsGuest": "Explore as Guest",
     "termsBySigningUp": "By signing up you agree to our Terms of Service and Privacy Policy.",
-    "guestLoginError": "Failed to continue as guest."
+    "guestLoginError": "Failed to continue as guest.",
+    "legalNoticePrefix": "By continuing, you agree to our"
   },
   "home": {
     "todayLabel": "Today",
@@ -656,7 +677,10 @@
     "starterBasicBannerDesc": "This staple works right away in Stylist, Outfit Canvas, and Suitcase. Add your own photo anytime to customize it or list it on the Marketplace.",
     "starterBasicSnapBtn": "Snap My Photo",
     "starterBasicUploadBtn": "Upload Photo",
-    "starterBasicMarketplaceBlocked": "Please upload a real photo of your garment before listing it on the Marketplace."
+    "starterBasicMarketplaceBlocked": "Please upload a real photo of your garment before listing it on the Marketplace.",
+    "resetFilters": "Reset Filters & Search",
+    "view1Col": "1 Column (Large)",
+    "view4Cols": "4 Columns (Dense)"
   },
   "addItem": {
     "namePlaceholder": "e.g. Vintage Denim Jacket",
@@ -943,7 +967,13 @@
     "cameraPermissionPrompt": "Camera permission is required to photograph your clothes.",
     "heroSubtitle": "Take a photo or import a receipt, and DressApp crops each item and fills in the details.",
     "limitReachedMsg": "You have reached your free closet capacity limit. Upgrade to Manager or Professional for unlimited items.",
-    "limitReachedTitle": "Closet Limit Reached"
+    "limitReachedTitle": "Closet Limit Reached",
+    "drapedCloth": {
+      "label": "Wear as",
+      "hijab": "Hijab",
+      "shawl": "Shawl",
+      "scarf": "Scarf"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1209,7 +1239,13 @@
     "generativeLocked": "Included with Manager and Professional. Fix photo flaws, remove hangers or stray objects, fill in cut-off edges, and refresh item details.",
     "generativeFeature1": "Instant photo touch-ups and re-analysis",
     "generativeFeature2": "Studio photo touch-ups and reshoots",
-    "generativeFeature3": "Detailed fabric, fit, and color detection"
+    "generativeFeature3": "Detailed fabric, fit, and color detection",
+    "composeLookCta": "Create Look in Stylist",
+    "description": "Description",
+    "noPairingsDesc": "Send this garment to AI Stylist to generate complete looks, or save daily recommendations.",
+    "noPairingsYet": "No saved outfits with this item yet",
+    "pairingsSubtitle": "Saved combinations and styles featuring this garment",
+    "styleWithAi": "Style with AI"
   },
   "stylist": {
     "suggestedAccessory": "Suggested Accessory",
@@ -1469,7 +1505,9 @@
         "stone_washed_jeans": "Stone-washed jeans",
         "colorful_summer": "Colorful summer",
         "casual_chic": "Casual chic"
-      }
+      },
+      "customOutfit": "Outfit",
+      "untitledOutfit": "Saved Look"
     },
     "fallbackQuotaBanner": "Using backup styling mode while your quota resets.",
     "fallbackQuotaExhausted": "Using your closet rotation",
@@ -1515,7 +1553,9 @@
     "editingSavedOutfitBanner": "Editing Saved Outfit ({{name}}) — swipe to swap pieces",
     "updateSavedOutfit": "Update Outfit",
     "updateSavedOutfitAnyway": "Update Outfit Anyway",
-    "saveAsNewOutfit": "Save as New"
+    "saveAsNewOutfit": "Save as New",
+    "emptyPlannerTitle": "No garments selected yet",
+    "emptyPlannerDesc": "Add items to your closet or select pieces above to preview your outfit live."
   },
   "outfitCompletion": {
     "cta": "Complete the outfit",
@@ -1745,7 +1785,13 @@
     "fitsMeFilter": "Fits Me",
     "fitsMeSignIn": "Sign in and add your body measurements in Profile to filter by fit.",
     "fitsSellerBodyLabel": "This item fits my body measurements",
-    "fitsSellerBodyHint": "Helps buyers match across CN, EU, and US sizes without sharing your exact measurements. Uncheck for gifts or ill-fitting items."
+    "fitsSellerBodyHint": "Helps buyers match across CN, EU, and US sizes without sharing your exact measurements. Uncheck for gifts or ill-fitting items.",
+    "atzmaiCheckoutDisclosure": "Secure checkout via Atzmai Sachir. Includes 7% DressApp platform fee; seller receives net payout.",
+    "clearFilters": "Clear all filters",
+    "donate": "Donate",
+    "items": "items",
+    "paymentReceivedProcessing": "Payment submitted! Your transaction will update once confirmed.",
+    "search": "Search & Tags"
   },
   "createListing": {
     "title": "Create a listing",
@@ -2528,7 +2574,20 @@
     "turboCtaClicks": "Turbo CTA Clicks",
     "funnelPathwayTitle": "Multi-Stage Conversion Pathway",
     "funnelPathwayDesc": "How users progress from free standard upload attempts to instant Turbo trial and paid subscriptions.",
-    "unlockInstantTurbo": "Legacy Turbo CTA clicks"
+    "unlockInstantTurbo": "Legacy Turbo CTA clicks",
+    "activeNow": "active",
+    "completionRate": "completion rate",
+    "conversionRateLabel": "rate",
+    "liftShort": "lift",
+    "stagePaidConverted": "Paid Conversion",
+    "stageTrialOptIns": "Trial Opt-ins",
+    "stageUploadsCompleted": "Completed",
+    "stageUploadsStarted": "Uploads Started",
+    "standardQueueAttempts": "Standard ~30s queue runs",
+    "userbaseOptIn": "of userbase",
+    "vsBaselinePrefix": "vs",
+    "providerActivityTitle": "Provider activity (last 200 calls)",
+    "liveUsageUnavailable": "Live usage not available."
   },
   "calendar": {
     "connect": "Connect Google Calendar",
@@ -2779,7 +2838,9 @@
       "jewelry": "Jewelry",
       "base_layer": "Base Layer",
       "mid_layer": "Mid Layer",
-      "outer_layer": "Outer Layer / Shell"
+      "outer_layer": "Outer Layer / Shell",
+      "gloves": "Gloves",
+      "earrings": "Earrings"
     },
     "dress_code": {
       "casual": "Casual",
@@ -2883,7 +2944,9 @@
       "headwear": "Headwear",
       "base_layer": "Base Layer",
       "mid_layer": "Mid Layer",
-      "outer_layer": "Outer Layer / Shell"
+      "outer_layer": "Outer Layer / Shell",
+      "gloves": "Gloves",
+      "earrings": "Earrings"
     },
     "sub_category": {
       "shoes": "Shoes",
@@ -3413,7 +3476,8 @@
       "ai_for_fashion": "AI for Fashion",
       "dressapp": "DressApp"
     },
-    "tabBar": "Expert Directory tabs"
+    "tabBar": "Expert Directory tabs",
+    "countLabel": "{{count}} experts"
   },
   "ads": {
     "title": "My ad campaigns",
@@ -3486,7 +3550,8 @@
     "paypalDisclosure": "Secure checkout powered by PayPal. You'll approve the payment in PayPal's window, then we top up your balance instantly.",
     "insufficientFunds": "Out of ad credits, so your campaign paused automatically. Top up to resume.",
     "exhausted_free": "You have used your free photo credits. Upgrade to Manager or buy a credit pack to continue.",
-    "exhausted_paid": "You have used your photo credits. Buy a credit pack to continue."
+    "exhausted_paid": "You have used your photo credits. Buy a credit pack to continue.",
+    "atzmaiDisclosure": "Secure checkout via Atzmai Sachir. Invoice & receipt issued automatically."
   },
   "dpp": {
     "nav": {
@@ -3570,7 +3635,11 @@
       "could_not_load_your_closet": "Could not load your closet.",
       "offer_an_item_in_exchange": "Offer an item in exchange",
       "sending": "Sending…",
-      "swap_proposal_sent_the_lister": "Swap proposal sent. The lister will get an email with accept / decline links."
+      "swap_proposal_sent_the_lister": "Swap proposal sent. The lister will get an email with accept / decline links.",
+      "pickOneToSwapPrefix": "Pick one item from your closet to swap for",
+      "thisListing": "this listing",
+      "noItemsToOffer": "You don't have any items to offer yet.",
+      "proposeSwap": "Propose swap"
     },
     "seoBase": {
       "a_piece_for_sale_on": "A piece for sale on DressApp.",
@@ -3655,6 +3724,27 @@
       "go_to_previous_page": "Go to previous page",
       "more_pages": "More pages",
       "previous": "Previous"
+    },
+    "onboardingMigration": {
+      "approxItems": "~{{count}} items"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "Reset rotation",
+      "resetAvatarRotation": "Reset avatar rotation"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "Select Skin Tone"
+    },
+    "topNav": {
+      "openHelpMenu": "Open Help Menu"
+    },
+    "gridDensity": {
+      "controlLabel": "Grid density control",
+      "largerCardsTitle": "Larger cards (Pinch out)",
+      "largerCardsLabel": "Larger cards",
+      "moreCardsTitle": "More cards per row (Pinch in)",
+      "moreCardsLabel": "More cards per row",
+      "columnsCount": "{{count}} Columns"
     }
   },
   "pages": {
@@ -3673,7 +3763,9 @@
       "status_invalid_title": "Link expired or already used",
       "status_pending_title": "Pending",
       "status_accepted_body": "The other person has been notified. Check your email for shipping details and tap \"Confirm receipt\" once the item arrives.",
-      "status_pending_body": "We're waiting on the other party to accept or decline. We'll email you as soon as they do."
+      "status_pending_body": "We're waiting on the other party to accept or decline. We'll email you as soon as they do.",
+      "sizeLabel": "Size: {{size}}",
+      "conditionLabel": "Condition: {{condition}}"
     },
     "admin": {
       "all_providers": "All providers",
@@ -3771,7 +3863,8 @@
       "no_meaningful_matches_found_u2014": "No meaningful matches found \\u2014 try different words.",
       "selection_actions": "Selection actions",
       "showing": "Showing",
-      "indexed_items": "indexed items."
+      "indexed_items": "indexed items.",
+      "partialDeleteSummary": "Deleted {{ok}}, failed {{failed}}"
     },
     "home": {
       "butter_yellow_rules_milan": "Butter yellow rules Milan",
@@ -3837,7 +3930,9 @@
       "the_extension_id": "The extension ID",
       "the_extension_is_signed_in": "The extension is signed in as",
       "untrusted_extension": "Untrusted extension",
-      "you_can_close_this_tab": "You can close this tab and head back to the shopping site."
+      "you_can_close_this_tab": "You can close this tab and head back to the shopping site.",
+      "authBridgeDescription": "This page is the auth bridge for the DressApp shopping assistant extension. Open it from the extension's popup (the \"Connect DressApp\" button).",
+      "notOnAllowListSuffix": "is not on the allow-list for this deployment. If you installed the extension yourself, ask the DressApp admin to add it."
     },
     "login": {
       "editorial_street_style": "Editorial street style"
@@ -3956,7 +4051,11 @@
     "saveAndRefreshInstant": "Save & Instant Refresh",
     "lockedTitle": "Trend Scout is Premium",
     "lockedDesc": "Trend Scout is available on Manager and Professional plans. Upgrade to get daily style feeds, sustainability news, and runway highlights.",
-    "personalizationSettings": "Personalization & Social Feeds"
+    "personalizationSettings": "Personalization & Social Feeds",
+    "socialAccounts": "Social Media Feeds",
+    "upgradePrompt": "Upgrade your subscription to unlock daily AI-curated fashion trends, runway reviews, and sustainable style intelligence.",
+    "defaultDressCode": "Casual",
+    "defaultClosetStyle": "Classic"
   },
   "item": {
     "polishingPhoto": "Polishing photo…",
@@ -4017,7 +4116,20 @@
     "failedUnschedule": "Failed to unschedule outfit.",
     "editName": "Outfit Name",
     "editDescription": "Description",
-    "metricsTabLabel": "Metrics"
+    "metricsTabLabel": "Metrics",
+    "metrics": {
+      "color": "Color Matching",
+      "event": "Match to Event",
+      "fit": "Body Fitting",
+      "location": "Match to Location",
+      "pattern": "Pattern Matching",
+      "weather": "Match to Weather"
+    },
+    "piecesTab": "Pieces",
+    "saved": "Saved",
+    "styleLabel": "Style",
+    "valueLabel": "Total Value",
+    "wornLabel": "Times Worn"
   },
   "stats": {
     "category": "DressApp Unpacked",
@@ -4782,7 +4894,8 @@
     "group_shopping_community": "Shopping & Community",
     "group_experts_plans": "Experts & Plans",
     "group_guides_support": "Guides & Support",
-    "market_step3": "Complete The Look (AI): Generate 3 rule-checked outfit ideas from your closet around the listing (uses 3 AI credits on Free — 1 per suggestion, never photo credits; unlimited on Manager & Professional)."
+    "market_step3": "Complete The Look (AI): Generate 3 rule-checked outfit ideas from your closet around the listing (uses 3 AI credits on Free — 1 per suggestion, never photo credits; unlimited on Manager & Professional).",
+    "modalTitle": "Help & User Guide"
   },
   "campaigns": {
     "status": {
@@ -4925,7 +5038,9 @@
       "review": {
         "title": "Review & Submit",
         "note": "Your campaign will be reviewed by a DressApp administrator before going live. You will be notified of the decision."
-      }
+      },
+      "loadDetailsFailed": "Failed to load campaign details.",
+      "usdPerCampaign": "USD / campaign"
     },
     "mine": {
       "title": "My Campaigns",
@@ -4940,7 +5055,11 @@
       "empty": {
         "title": "No Campaigns Yet",
         "body": "Create your first local promotion to reach fashion enthusiasts near your business."
-      }
+      },
+      "extendSuccess": "Campaign extended!",
+      "percentOff": "{{pct}}% OFF",
+      "usdPerCampaignPerDay": "USD / campaign / day",
+      "capturedFallback": "captured"
     },
     "billing": {
       "feePerDay": "$1.00 / day",
@@ -4966,7 +5085,8 @@
       "extensions": "Extension Transactions",
       "pausePeriods": "Paused History",
       "checkoutTitle": "Campaign Payment",
-      "checkoutDesc": "Please complete the payment for your campaign fee."
+      "checkoutDesc": "Please complete the payment for your campaign fee.",
+      "checkoutCancelled": "Campaign checkout cancelled."
     },
     "settings": {
       "title": "Campaign Settings",
@@ -5064,7 +5184,8 @@
       "rejectDesc": "Please provide a reason for rejecting this campaign.",
       "reasonPlaceholder": "Reason...",
       "confirmReject": "Reject",
-      "website": "Website"
+      "website": "Website",
+      "cover": "Cover"
     },
     "adsManagerTitle": "Ads & Promotions",
     "overview": "Advertiser Performance",
@@ -5127,7 +5248,8 @@
     "nameAndHeadlineRequired": "Please provide a campaign name and headline.",
     "campaignCreatedSuccess": "Campaign created and queued for review!",
     "campaignCreateFailed": "Could not create campaign.",
-    "loading": "Loading ad campaigns..."
+    "loading": "Loading ad campaigns...",
+    "upgradePrompt": "Creating advertisement campaigns is an exclusive feature for Professional tier members."
   },
   "migration": {
     "askTitle": "Do you have an existing digital wardrobe account?",
@@ -5534,7 +5656,20 @@
     "startFree": "Start Free",
     "creditCostLine1": "1 credit = 1 photo scan or touch-up",
     "creditCostLine2": "15+ credits = unlocks multi-item closet photos",
-    "creditCostFreeNote": "Core styling and closet access are free."
+    "creditCostFreeNote": "Core styling and closet access are free.",
+    "credits": "credits",
+    "creditsConfirming": "Payment submitted! Your credits will appear momentarily.",
+    "creditsRemaining": "Credits remaining",
+    "manager": "Manager",
+    "paymentInitFailed": "Failed to initiate subscription payment.",
+    "subscriptionActivateError": "Error activating subscription.",
+    "subscriptionActivated": "Subscription activated successfully!",
+    "subscriptionCancelled": "Subscription checkout cancelled.",
+    "subscriptionConfirming": "Payment submitted! Your subscription will activate momentarily.",
+    "subscriptionError": "Error creating subscription",
+    "toggleBillingCycle": "Toggle billing cycle",
+    "perCreditShort": "${{unitPrice}}/cr",
+    "dailyQuotaUsage": "{{used}} / {{limit}} requests"
   },
   "avatar": {
     "savedSuccess": "Avatar & visual profile saved!",
@@ -5776,7 +5911,9 @@
       "activeManagerBadge": "You are on the {{tier}} plan.",
       "allWornTitle": "100% Active Wardrobe Utilisation!",
       "allWornDesc": "You have worn every item in your closet. Keep logging outfits with your Stylist to lower your cost per wear."
-    }
+    },
+    "estimatedAbbr": "est.",
+    "loadingImpactData": "Loading impact data..."
   },
   "onboarding": {
     "stepOf": "Step {{step}} of 4",
@@ -6209,7 +6346,9 @@
       "m_tshirt_black_crew": "Crew-Neck T-Shirt"
     },
     "firstOutfitTitle": "My First Look",
-    "firstOutfitDesc": "Assembled during your style & fit calibration."
+    "firstOutfitDesc": "Assembled during your style & fit calibration.",
+    "newToDressApp": "New to DressApp?",
+    "startSetupLink": "Personalize your AI Stylist & 3D Avatar in 60s"
   },
   "closetTour": {
     "skipTour": "Skip tour",
@@ -6389,7 +6528,11 @@
     "invalidUrl": "Please enter a valid product URL (e.g. https://www.zara.com/...)",
     "addError": "Failed to add item to closet.",
     "uploadDirectTitle": "Have a Screenshot of the Size Chart?",
-    "uploadDirectSubtitle": "Take or pick a photo of the size chart from AliExpress, Zara, or any store to check your size."
+    "uploadDirectSubtitle": "Take or pick a photo of the size chart from AliExpress, Zara, or any store to check your size.",
+    "analyzingScreenshot": "Scanning size chart screenshot with Gemini AI…",
+    "customChartTitle": "Shared Size Chart",
+    "defaultStore": "Store",
+    "defaultRetailGarment": "Retail Garment"
   },
   "shoppingHub": {
     "title": "DressApp Shopping Hub",
@@ -6462,7 +6605,11 @@
       "aliexpress": "Asian sizing standard. Items typically run 1 to 2 sizes smaller than US/EU sizing.",
       "uniqlo": "Uniqlo cuts are relaxed and comfortable. True to standard Japanese/international sizing.",
       "default": "Standard international sizing matching your physical body measurements."
-    }
+    },
+    "openExternal": "Open in new tab",
+    "openFullSite": "Open in Tab",
+    "openInBrowser": "Open in new tab to sign in or bypass pop-ups",
+    "defaultSizeM": "Size M"
   },
   "migrationHub": {
     "title": "Wardrobe Migration Hub",
@@ -6496,7 +6643,8 @@
     "openClosetBtn": "Open My Closet",
     "quickScreenshots": "Batch Upload Screenshots & Video",
     "quickScreenshotsDesc": "Prefer uploading from camera roll? Select screenshots or screen recording of your closet.",
-    "openHubBtn": "Open Wardrobe Migration Hub"
+    "openHubBtn": "Open Wardrobe Migration Hub",
+    "syncingToCloset": "✓ Syncing to Closet"
   },
   "about": {
     "feature6_desc": "Desktop Chrome extension and mobile shopping assistant that scans product size charts across e-commerce storefronts, delivering instant personalized size confidence before you buy.",
@@ -6590,7 +6738,11 @@
     "fact1_label": "Origin",
     "fact2_label": "Inception",
     "fact3_label": "Version 1.0",
-    "fact4_label": "Built For"
+    "fact4_label": "Built For",
+    "fact1_value": "December 2019",
+    "fact2_value": "April 2026",
+    "fact3_value": "September 2026",
+    "fact4_value": "Web • Mobile • Extension"
   },
   "aesthetics": {
     "needsAttention": "Needs Attention",
@@ -6666,7 +6818,10 @@
     "saveAnyway": "Save Anyway",
     "toggleHighlight": "Highlight affected items",
     "affectedItems": "Caused by:",
-    "quickAdd": "Add from closet:"
+    "quickAdd": "Add from closet:",
+    "itemAddedSuccess": "Added {{name}} to this outfit!",
+    "itemReplaceFailed": "Failed to update outfit piece.",
+    "itemReplacedSuccess": "Swapped in {{name}}!"
   },
   "dailyProposal": {
     "fallback": {
@@ -6688,5 +6843,16 @@
         "Smart"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "Every purchase here keeps clothing in circulation longer. Buy, swap, or claim — your way of shopping sustainably.",
+    "title": "Listing Details"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "PayPal checkout failed to load. Please refresh and try again.",
+    "mockBadge": "(mock)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "3D Parametric Double"
   }
 }

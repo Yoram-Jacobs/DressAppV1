@@ -3,6 +3,7 @@ import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { RotateCcw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { isMaleGender } from '@/lib/gender';
 
 import { normalizeMaleAvatarScene } from '@/lib/avatarPosture';
@@ -1118,6 +1119,7 @@ export default function DynamicAvatar({
   interactive = false,
   children
 }) {
+  const { t } = useTranslation();
   const isMale = isMaleGender(gender);
 
   const anatomy = useMemo(
@@ -1485,8 +1487,8 @@ export default function DynamicAvatar({
           type="button"
           onClick={handleResetRotation}
           className="absolute bottom-2.5 start-2.5 z-30 p-1.5 rounded-full bg-white/90 dark:bg-slate-800/90 shadow border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition-all cursor-pointer"
-          title="Reset rotation"
-          aria-label="Reset avatar rotation"
+          title={t('components.dynamicAvatar.resetRotation', { defaultValue: 'Reset rotation' })}
+          aria-label={t('components.dynamicAvatar.resetAvatarRotation', { defaultValue: 'Reset avatar rotation' })}
           data-testid="reset-avatar-rotation-btn"
         >
           <RotateCcw className="w-3.5 h-3.5" />

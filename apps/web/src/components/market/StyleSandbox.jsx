@@ -216,7 +216,7 @@ export default function StyleSandbox({ isOpen, onClose, listingItem }) {
                 )}
               </div>
               <span className="text-[12px] truncate font-semibold text-dark-brand">
-                {it.name || it.title || 'Garment'}
+                {it.name || it.title || t('common.garment', { defaultValue: 'Garment' })}
               </span>
             </div>
           );

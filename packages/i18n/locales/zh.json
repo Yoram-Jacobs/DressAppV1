@@ -21,19 +21,20 @@
     "pricing": "价格",
     "trend_scout": "潮流探索",
     "insights": "衣橱洞察",
-    "gettingStartedTour": "新手导览之旅"
+    "gettingStartedTour": "新手导览之旅",
+    "signIn": "登录"
   },
   "common": {
     "savePrompt": "点击保存以保留更改。",
     "day": "天",
-    "garment": "服装",
+    "garment": "衣物",
     "save": "保存",
     "saveAll": "保存",
     "saveChanges": "保存更改",
     "cancel": "取消",
     "delete": "删除",
     "edit": "编辑",
-    "loading": "加载中",
+    "loading": "加载中...",
     "back": "返回",
     "next": "下一步",
     "confirm": "确认",
@@ -84,7 +85,7 @@
     "photoLibraryPermissionDesc": "需要访问照片库才能选择图像。",
     "name": "名称",
     "import": "导入",
-    "ok": "好的",
+    "ok": "正常",
     "somethingWentWrong": "出了点问题",
     "errorTryAgain": "发生意外的渲染错误。请刷新或重试。",
     "dismiss": "解雇",
@@ -114,7 +115,26 @@
     "details": "详情",
     "toggleDetails": "展开或收起详情",
     "cameraPermissionDesc": "需要相机权限。",
-    "processing": "正在压缩…"
+    "processing": "正在压缩…",
+    "and": "和",
+    "apps": "个平台",
+    "confirming": "确认中...",
+    "currencyFormat": "${{val}}",
+    "errorDetails": "查看错误详情",
+    "later": "稍后",
+    "off": "关",
+    "on": "开",
+    "scrollLeft": "向左滚动",
+    "scrollRight": "向右滚动",
+    "scrollToTop": "返回顶部",
+    "untitled": "未命名",
+    "hide": "隐藏",
+    "show": "显示",
+    "item": "单品",
+    "unknownError": "未知错误。",
+    "active": "已启用",
+    "toggleItem": "切换单品",
+    "voicePrompt": "语音提示"
   },
   "auth": {
     "welcomeBack": "欢迎回来",
@@ -148,7 +168,8 @@
     "signInError": "登录失败。请再试一次。",
     "continueAsGuest": "以访客身份探索",
     "termsBySigningUp": "注册即表示您同意我们的服务条款和隐私政策。",
-    "guestLoginError": "无法以访客身份继续。"
+    "guestLoginError": "无法以访客身份继续。",
+    "legalNoticePrefix": "继续即表示您同意我们的"
   },
   "home": {
     "todayLabel": "今天",
@@ -656,7 +677,10 @@
     "starterBasicBannerDesc": "这件基础单品可直接在造型师、穿搭画布与行李箱中使用。您可随时添加实物照片来自定义，或上架到市集。",
     "starterBasicSnapBtn": "拍摄我的照片",
     "starterBasicUploadBtn": "上传照片",
-    "starterBasicMarketplaceBlocked": "在发布到闲置市场之前，请先上传该衣物的真实照片。"
+    "starterBasicMarketplaceBlocked": "在发布到闲置市场之前，请先上传该衣物的真实照片。",
+    "resetFilters": "重置筛选和搜索",
+    "view1Col": "1列（大图）",
+    "view4Cols": "4列（紧凑）"
   },
   "addItem": {
     "namePlaceholder": "例如：复古牛仔外套",
@@ -943,7 +967,13 @@
     "cameraPermissionPrompt": "拍摄衣物需要相机权限。",
     "heroSubtitle": "拍张照片或导入购物小票，DressApp 会自动裁剪每件单品并填写详细信息。",
     "limitReachedMsg": "您已达到免费衣橱容量上限。升级到 Manager 或 Professional 即可无限添加。",
-    "limitReachedTitle": "已达衣橱上限"
+    "limitReachedTitle": "已达衣橱上限",
+    "drapedCloth": {
+      "label": "穿戴方式",
+      "hijab": "头巾",
+      "shawl": "披肩",
+      "scarf": "围巾"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1209,7 +1239,13 @@
     "generativeLocked": "包含在 Manager 与 Professional 方案中。可修复照片瑕疵、去除衣架或杂物、补全缺失边缘，并刷新单品详细信息。",
     "generativeFeature1": "快速照片精修与重新分析",
     "generativeFeature2": "棚拍级照片精修与重拍",
-    "generativeFeature3": "精准识别面料、版型与颜色"
+    "generativeFeature3": "精准识别面料、版型与颜色",
+    "composeLookCta": "在造型师中创建穿搭",
+    "description": "描述",
+    "noPairingsDesc": "将此单品发送至AI造型师生成完整穿搭，或保存每日推荐。",
+    "noPairingsYet": "暂无包含此单品的已保存穿搭",
+    "pairingsSubtitle": "包含此单品的已保存搭配与风格",
+    "styleWithAi": "AI 搭配"
   },
   "stylist": {
     "heroTitle": "您的个人造型师",
@@ -1466,7 +1502,9 @@
         "stone_washed_jeans": "磨白牛仔裤",
         "colorful_summer": "缤纷夏日",
         "casual_chic": "休闲时髦"
-      }
+      },
+      "customOutfit": "穿搭",
+      "untitledOutfit": "已保存穿搭"
     },
     "fallbackQuotaBanner": "在您的配额重置前，当前正在使用备用搭配模式。",
     "fallbackQuotaExhausted": "正在使用您的衣橱轮换搭配",
@@ -1515,7 +1553,9 @@
     "editingSavedOutfitBanner": "正在编辑已保存穿搭 ({{name}}) — 滑动即可替换单品",
     "updateSavedOutfit": "更新穿搭",
     "updateSavedOutfitAnyway": "仍然更新",
-    "saveAsNewOutfit": "另存为新穿搭"
+    "saveAsNewOutfit": "另存为新穿搭",
+    "emptyPlannerTitle": "尚未选择衣物",
+    "emptyPlannerDesc": "请先向衣橱添加单品，或在上方选择单品以实时预览穿搭。"
   },
   "outfitCompletion": {
     "cta": "完成搭配",
@@ -1745,7 +1785,13 @@
     "fitsMeFilter": "适合我的尺码",
     "fitsMeSignIn": "登录并在个人资料中填写身材数据即可按合身度筛选。",
     "fitsSellerBodyLabel": "这件商品符合我的身材数据",
-    "fitsSellerBodyHint": "无需公开您的具体数值，即可帮助买家跨国标/欧码/美码精准匹配尺码。"
+    "fitsSellerBodyHint": "无需公开您的具体数值，即可帮助买家跨国标/欧码/美码精准匹配尺码。",
+    "atzmaiCheckoutDisclosure": "通过 Atzmai Sachir 安全结账，含 7% DressApp 平台费，卖家获得净收入。",
+    "clearFilters": "清除所有筛选",
+    "donate": "赠送",
+    "items": "件",
+    "paymentReceivedProcessing": "付款已提交！确认后将更新交易状态。",
+    "search": "搜索与标签"
   },
   "createListing": {
     "title": "创建商品",
@@ -2528,7 +2574,20 @@
     "turboCtaClicks": "Turbo 按钮点击数",
     "funnelPathwayTitle": "多阶段转化路径",
     "funnelPathwayDesc": "用户如何从免费标准上传过渡到极速 Turbo 试用及付费订阅。",
-    "unlockInstantTurbo": "旧版 Turbo CTA 点击次数"
+    "unlockInstantTurbo": "旧版 Turbo CTA 点击次数",
+    "activeNow": "活跃",
+    "completionRate": "完成率",
+    "conversionRateLabel": "比率",
+    "liftShort": "提升",
+    "stagePaidConverted": "付费转化",
+    "stageTrialOptIns": "试用注册",
+    "stageUploadsCompleted": "已完成",
+    "stageUploadsStarted": "已开始上传",
+    "standardQueueAttempts": "标准队列运行（约30秒）",
+    "userbaseOptIn": "占总用户",
+    "vsBaselinePrefix": "对比",
+    "providerActivityTitle": "服务商活动（最近200次调用）",
+    "liveUsageUnavailable": "实时用量暂不可用。"
   },
   "calendar": {
     "connect": "连接 Google Calendar",
@@ -2779,7 +2838,9 @@
       "jewelry": "珠宝",
       "base_layer": "基础层",
       "mid_layer": "中间层",
-      "outer_layer": "外层 / 防护壳"
+      "outer_layer": "外层 / 防护壳",
+      "gloves": "手套",
+      "earrings": "耳环"
     },
     "dress_code": {
       "casual": "休闲",
@@ -2890,7 +2951,9 @@
       "headwear": "帽饰",
       "base_layer": "基础层",
       "mid_layer": "中间层",
-      "outer_layer": "外层 / 防护壳"
+      "outer_layer": "外层 / 防护壳",
+      "gloves": "手套",
+      "earrings": "耳环"
     },
     "sub_category": {
       "boots": "靴子",
@@ -3427,7 +3490,8 @@
       "ai_for_fashion": "时尚AI",
       "dressapp": "DressApp"
     },
-    "tabBar": "专家目录选项卡"
+    "tabBar": "专家目录选项卡",
+    "countLabel": "{{count}} 位专家"
   },
   "ads": {
     "title": "我的广告活动",
@@ -3500,7 +3564,8 @@
     "paypalDisclosure": "安全支付由PayPal提供。您将在PayPal窗口中确认付款,随后我们会即时充值您的余额。",
     "insufficientFunds": "广告积分已用完，您的推广活动已自动暂停。充值后即可恢复。",
     "exhausted_free": "您的免费照片积分已用完。升级至 Manager 或购买积分包即可继续使用。",
-    "exhausted_paid": "您的照片积分已用完。购买积分包即可继续使用。"
+    "exhausted_paid": "您的照片积分已用完。购买积分包即可继续使用。",
+    "atzmaiDisclosure": "通过 Atzmai Sachir 安全结账，自动开具发票与收据。"
   },
   "dpp": {
     "nav": {
@@ -3577,7 +3642,11 @@
       "could_not_load_your_closet": "无法加载衣橱。",
       "offer_an_item_in_exchange": "提供一件商品进行交换",
       "sending": "发送中…",
-      "swap_proposal_sent_the_lister": "交换请求已发送。发布者将收到一封带有接受/拒绝链接的邮件。"
+      "swap_proposal_sent_the_lister": "交换请求已发送。发布者将收到一封带有接受/拒绝链接的邮件。",
+      "pickOneToSwapPrefix": "从衣橱中选择一件单品用于交换：",
+      "thisListing": "此商品",
+      "noItemsToOffer": "您还没有可用于交换的单品。",
+      "proposeSwap": "发起交换"
     },
     "seoBase": {
       "a_piece_for_sale_on": "在 DressApp 上出售的一件商品。",
@@ -3662,6 +3731,27 @@
       "go_to_previous_page": "前往上一页",
       "more_pages": "更多页面",
       "previous": "上一页"
+    },
+    "onboardingMigration": {
+      "approxItems": "约 {{count}} 件"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "重置旋转",
+      "resetAvatarRotation": "重置虚拟形象旋转"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "选择肤色"
+    },
+    "topNav": {
+      "openHelpMenu": "打开帮助菜单"
+    },
+    "gridDensity": {
+      "controlLabel": "网格密度控制",
+      "largerCardsTitle": "更大卡片（双指张开）",
+      "largerCardsLabel": "更大卡片",
+      "moreCardsTitle": "每行更多卡片（双指捏合）",
+      "moreCardsLabel": "每行更多卡片",
+      "columnsCount": "{{count}}列"
     }
   },
   "pages": {
@@ -3680,7 +3770,9 @@
       "status_invalid_title": "链接已过期或已被使用",
       "status_pending_title": "待处理",
       "status_accepted_body": "已通知对方。请查收电子邮件获取寄送详情，并在收到衣物后点击“确认收货”。",
-      "status_pending_body": "我们正在等待对方接受或拒绝。我们会尽快向您发送电子邮件。"
+      "status_pending_body": "我们正在等待对方接受或拒绝。我们会尽快向您发送电子邮件。",
+      "sizeLabel": "尺码：{{size}}",
+      "conditionLabel": "成色：{{condition}}"
     },
     "admin": {
       "all_providers": "所有供应商",
@@ -3778,7 +3870,8 @@
       "no_meaningful_matches_found_u2014": "未找到有效匹配——请尝试其他词汇。",
       "selection_actions": "批量操作",
       "showing": "正在显示",
-      "indexed_items": "件已索引商品。"
+      "indexed_items": "件已索引商品。",
+      "partialDeleteSummary": "已删除 {{ok}} 项，失败 {{failed}} 项"
     },
     "home": {
       "butter_yellow_rules_milan": "黄油色主宰米兰",
@@ -3844,7 +3937,9 @@
       "the_extension_id": "扩展程序 ID",
       "the_extension_is_signed_in": "扩展程序已登录为",
       "untrusted_extension": "不受信任的扩展程序",
-      "you_can_close_this_tab": "你可以关闭此标签页并返回购物网站。"
+      "you_can_close_this_tab": "你可以关闭此标签页并返回购物网站。",
+      "authBridgeDescription": "此页面是 DressApp 购物助手扩展程序的认证桥接页。请从扩展弹窗（“Connect DressApp”按钮）打开。",
+      "notOnAllowListSuffix": "不在此部署的允许列表中。如果您自行安装了该扩展程序，请联系 DressApp 管理员添加。"
     },
     "login": {
       "editorial_street_style": "杂志感街拍"
@@ -3963,7 +4058,11 @@
     "men": "男士",
     "women": "女性",
     "israelAnchor": "立足以色列🇮🇱",
-    "all": "全部"
+    "all": "全部",
+    "socialAccounts": "社交媒体动态",
+    "upgradePrompt": "升级订阅以解锁每日 AI 精选时尚趋势、秀场解读与可持续穿搭洞察。",
+    "defaultDressCode": "休闲",
+    "defaultClosetStyle": "经典"
   },
   "item": {
     "polishingPhoto": "正在优化照片…",
@@ -4024,7 +4123,20 @@
     "failedUnschedule": "无法取消服装安排。",
     "editName": "服装名称",
     "editDescription": "描述",
-    "metricsTabLabel": "指标"
+    "metricsTabLabel": "指标",
+    "metrics": {
+      "color": "色彩搭配",
+      "event": "场合匹配",
+      "fit": "身形贴合",
+      "location": "地点匹配",
+      "pattern": "图案搭配",
+      "weather": "天气匹配"
+    },
+    "piecesTab": "单品",
+    "saved": "已保存",
+    "styleLabel": "风格",
+    "valueLabel": "总价值",
+    "wornLabel": "穿着次数"
   },
   "stats": {
     "category": "DressApp 解构衣橱",
@@ -4789,7 +4901,8 @@
     "group_shopping_community": "购物与市场",
     "group_experts_plans": "专家与方案",
     "group_guides_support": "指南与帮助",
-    "market_step3": "完善整套穿搭（AI）：根据穿搭规则知识库从您的衣橱生成 3 套完整搭配（免费版消耗 3 AI 点数，每套 1 点，不扣照片点数；Manager 与 Professional 无限使用）。"
+    "market_step3": "完善整套穿搭（AI）：根据穿搭规则知识库从您的衣橱生成 3 套完整搭配（免费版消耗 3 AI 点数，每套 1 点，不扣照片点数；Manager 与 Professional 无限使用）。",
+    "modalTitle": "帮助与用户指南"
   },
   "campaigns": {
     "status": {
@@ -4932,7 +5045,9 @@
       "review": {
         "title": "审核并提交",
         "note": "您的活动在上线前将由 DressApp 管理员审核。您会收到关于结果的通知。"
-      }
+      },
+      "loadDetailsFailed": "加载广告活动详情失败。",
+      "usdPerCampaign": "USD / 活动"
     },
     "mine": {
       "title": "我的活动",
@@ -4947,7 +5062,11 @@
       "empty": {
         "title": "暂无活动",
         "body": "创建您的第一个本地促销，吸引您附近的时尚爱好者。"
-      }
+      },
+      "extendSuccess": "广告活动已延期！",
+      "percentOff": "立减 {{pct}}%",
+      "usdPerCampaignPerDay": "USD / 活动 / 天",
+      "capturedFallback": "已扣款"
     },
     "billing": {
       "feePerDay": "$1.00 / 天",
@@ -4973,7 +5092,8 @@
       "extensions": "延期交易",
       "pausePeriods": "暂停记录",
       "checkoutTitle": "活动付款",
-      "checkoutDesc": "请完成竞选费用的支付。"
+      "checkoutDesc": "请完成竞选费用的支付。",
+      "checkoutCancelled": "广告活动结账已取消。"
     },
     "settings": {
       "title": "活动设置",
@@ -5071,7 +5191,8 @@
       "rejectDesc": "请提供拒绝此活动的理由。",
       "reasonPlaceholder": "原因...",
       "confirmReject": "拒绝",
-      "website": "网站"
+      "website": "网站",
+      "cover": "封面"
     },
     "adsManagerTitle": "广告与促销",
     "overview": "广告商表现",
@@ -5134,7 +5255,8 @@
     "nameAndHeadlineRequired": "请提供活动名称和标题。",
     "campaignCreatedSuccess": "营销活动已创建并排队等待审核！",
     "campaignCreateFailed": "无法创建营销活动。",
-    "loading": "正在加载广告活动..."
+    "loading": "正在加载广告活动...",
+    "upgradePrompt": "创建广告活动为专业版会员专属功能。"
   },
   "migration": {
     "askTitle": "您是否拥有其他数字衣橱应用的的账号？",
@@ -5544,7 +5666,20 @@
     "startFree": "免费开始",
     "creditCostLine1": "1 积分 = 1 次照片扫描或精修",
     "creditCostLine2": "15+ 积分 = 解锁多件衣物衣橱照片",
-    "creditCostFreeNote": "核心造型与衣橱管理功能免费使用。"
+    "creditCostFreeNote": "核心造型与衣橱管理功能免费使用。",
+    "credits": "积分",
+    "creditsConfirming": "付款已提交！积分将很快到账。",
+    "creditsRemaining": "剩余积分",
+    "manager": "管理版",
+    "paymentInitFailed": "发起订阅支付失败。",
+    "subscriptionActivateError": "激活订阅时出错。",
+    "subscriptionActivated": "订阅已成功激活！",
+    "subscriptionCancelled": "订阅结账已取消。",
+    "subscriptionConfirming": "付款已提交！订阅将很快激活。",
+    "subscriptionError": "创建订阅时出错",
+    "toggleBillingCycle": "切换计费周期",
+    "perCreditShort": "${{unitPrice}}/积分",
+    "dailyQuotaUsage": "{{used}} / {{limit}} 次请求"
   },
   "avatar": {
     "savedSuccess": "头像和视觉配置文件已保存！",
@@ -5790,7 +5925,9 @@
       "activeManagerBadge": "您当前正在使用 {{tier}} 方案。",
       "allWornTitle": "100% 活跃衣橱利用率！",
       "allWornDesc": "您已经穿遍了衣橱里的每一件衣物。继续用造型师记录穿搭，进一步降低单次穿着成本吧。"
-    }
+    },
+    "estimatedAbbr": "预估",
+    "loadingImpactData": "正在加载环保影响数据..."
   },
   "onboarding": {
     "stepOf": "第 {{step}} / 4 步",
@@ -6223,7 +6360,9 @@
       "m_tshirt_black_crew": "圆领T恤"
     },
     "firstOutfitTitle": "我的第一套造型",
-    "firstOutfitDesc": "在您的风格与版型校准期间搭配完成。"
+    "firstOutfitDesc": "在您的风格与版型校准期间搭配完成。",
+    "newToDressApp": "初次使用 DressApp？",
+    "startSetupLink": "60秒定制您的 AI 造型师和 3D 虚拟形象"
   },
   "closetTour": {
     "skipTour": "跳过导览",
@@ -6403,7 +6542,11 @@
     "invalidUrl": "请输入有效的商品网址（如 https://www.zara.com/...）",
     "addError": "添加商品到衣橱失败。",
     "uploadDirectTitle": "有尺码表的屏幕截图吗？",
-    "uploadDirectSubtitle": "拍摄或选择 AliExpress、Zara 或任意商店的尺码表图片，立即核对您的合身尺码。"
+    "uploadDirectSubtitle": "拍摄或选择 AliExpress、Zara 或任意商店的尺码表图片，立即核对您的合身尺码。",
+    "analyzingScreenshot": "正在使用 Gemini AI 扫描尺码表截图…",
+    "customChartTitle": "分享的尺码表",
+    "defaultStore": "商店",
+    "defaultRetailGarment": "零售服饰"
   },
   "shoppingHub": {
     "title": "DressApp 购物中心",
@@ -6476,7 +6619,11 @@
       "aliexpress": "亚洲尺码标准，通常比欧美标准偏小1至2码。",
       "uniqlo": "优衣库版型舒适宽松，符合国际标准。",
       "default": "根据您的实际体型数据匹配的标准国际尺码。"
-    }
+    },
+    "openExternal": "在新标签页中打开",
+    "openFullSite": "在标签页中打开",
+    "openInBrowser": "在新标签页中打开以登录或绕过弹窗拦截",
+    "defaultSizeM": "M 码"
   },
   "migrationHub": {
     "title": "衣橱数据迁移中心",
@@ -6510,7 +6657,8 @@
     "openClosetBtn": "打开我的衣橱",
     "quickScreenshots": "批量上传截图与视频",
     "quickScreenshotsDesc": "更喜欢从相册上传？请选择您衣橱的截图或屏幕录制视频。",
-    "openHubBtn": "打开衣橱迁移中心"
+    "openHubBtn": "打开衣橱迁移中心",
+    "syncingToCloset": "✓ 正在同步到衣橱"
   },
   "about": {
     "feature6_desc": "电脑端 Chrome 扩展程序与移动端购物助手，能够自动扫描电商网站的尺码表，在购买前为您提供即时且个性化的合身推荐。",
@@ -6604,7 +6752,11 @@
     "fact1_label": "灵感缘起",
     "fact2_label": "正式立项",
     "fact3_label": "1.0 版本",
-    "fact4_label": "适用平台"
+    "fact4_label": "适用平台",
+    "fact1_value": "2019年12月",
+    "fact2_value": "2026年4月",
+    "fact3_value": "2026年9月",
+    "fact4_value": "网页版 • 移动端 • 浏览器扩展"
   },
   "aesthetics": {
     "needsAttention": "需要调整",
@@ -6680,7 +6832,10 @@
     "saveAnyway": "仍然保存",
     "toggleHighlight": "高亮显示相关单品",
     "affectedItems": "原因：",
-    "quickAdd": "从衣橱添加："
+    "quickAdd": "从衣橱添加：",
+    "itemAddedSuccess": "已将 {{name}} 添加到此穿搭！",
+    "itemReplaceFailed": "更新穿搭单品失败。",
+    "itemReplacedSuccess": "已替换为 {{name}}！"
   },
   "dailyProposal": {
     "fallback": {
@@ -6697,5 +6852,16 @@
         "舒适"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "每一次购买都能延长衣物生命周期。购买、交换或申领，践行可持续时尚。",
+    "title": "商品详情"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "PayPal 结账加载失败，请刷新页面后重试。",
+    "mockBadge": "(模拟)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "3D 参数化替身"
   }
 }

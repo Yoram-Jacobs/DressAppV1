@@ -21,19 +21,20 @@
     "pricing": "الأسعار",
     "trend_scout": "مستكشف الصيحات",
     "insights": "إحصاءات الخزانة",
-    "gettingStartedTour": "جولة البدء الإرشادية"
+    "gettingStartedTour": "جولة البدء الإرشادية",
+    "signIn": "تسجيل الدخول"
   },
   "common": {
     "savePrompt": "اضغط على حفظ للاحتفاظ بالتغييرات.",
     "day": "يوم",
-    "garment": "ملابس",
+    "garment": "قطعة ملابس",
     "save": "حفظ",
     "saveAll": "حفظ",
     "saveChanges": "حفظ التغييرات",
     "cancel": "إلغاء",
     "delete": "حذف",
     "edit": "تعديل",
-    "loading": "جارٍ التحميل",
+    "loading": "جارٍ التحميل...",
     "back": "رجوع",
     "next": "التالي",
     "confirm": "تأكيد",
@@ -84,7 +85,7 @@
     "photoLibraryPermissionDesc": "يلزم الوصول إلى مكتبة الصور لتحديد صورة.",
     "name": "الاسم",
     "import": "استيراد",
-    "ok": "موافق",
+    "ok": "سليم",
     "somethingWentWrong": "حدث خطأ ما",
     "errorTryAgain": "حدث خطأ غير متوقع في العرض. يرجى التحديث أو إعادة المحاولة.",
     "dismiss": "رفض",
@@ -114,7 +115,26 @@
     "details": "التفاصيل",
     "toggleDetails": "إظهار أو إخفاء التفاصيل",
     "cameraPermissionDesc": "إذن الكاميرا مطلوب.",
-    "processing": "جارٍ الضغط..."
+    "processing": "جارٍ الضغط...",
+    "and": "و",
+    "apps": "منصات",
+    "confirming": "جارٍ التأكيد...",
+    "currencyFormat": "${{val}}",
+    "errorDetails": "عرض تفاصيل الخطأ",
+    "later": "لاحقاً",
+    "off": "إيقاف",
+    "on": "تشغيل",
+    "scrollLeft": "التمرير لليسار",
+    "scrollRight": "التمرير لليمين",
+    "scrollToTop": "العودة إلى الأعلى",
+    "untitled": "بدون عنوان",
+    "hide": "إخفاء",
+    "show": "إظهار",
+    "item": "قطعة",
+    "unknownError": "خطأ غير معروف.",
+    "active": "نشط",
+    "toggleItem": "تبديل حالة القطعة",
+    "voicePrompt": "أمر صوتي"
   },
   "auth": {
     "welcomeBack": "مرحبًا بعودتك",
@@ -148,7 +168,8 @@
     "signInError": "فشل تسجيل الدخول. يرجى المحاولة مرة أخرى.",
     "continueAsGuest": "استكشف كضيف",
     "termsBySigningUp": "من خلال التسجيل فإنك توافق على شروط الخدمة وسياسة الخصوصية الخاصة بنا.",
-    "guestLoginError": "فشل في الاستمرار كضيف."
+    "guestLoginError": "فشل في الاستمرار كضيف.",
+    "legalNoticePrefix": "بالمتابعة، فإنك توافق على"
   },
   "home": {
     "todayLabel": "اليوم",
@@ -656,7 +677,10 @@
     "starterBasicBannerDesc": "تعمل هذه القطعة الأساسية فوراً في المنسّق ولوحة تنسيق الملابس وحقيبة السفر. يمكنكم إضافة صورتكم الخاصة في أي وقت لتخصيصها أو عرضها في السوق.",
     "starterBasicSnapBtn": "التقاط صورتي",
     "starterBasicUploadBtn": "رفع صورة",
-    "starterBasicMarketplaceBlocked": "يرجى رفع صورة حقيقية لقطعة ملابسك قبل عرضها في السوق."
+    "starterBasicMarketplaceBlocked": "يرجى رفع صورة حقيقية لقطعة ملابسك قبل عرضها في السوق.",
+    "resetFilters": "إعادة تعيين الفلاتر والبحث",
+    "view1Col": "عمود واحد (كبير)",
+    "view4Cols": "4 أعمدة (مكثف)"
   },
   "addItem": {
     "namePlaceholder": "مثال: سترة جينز كلاسيكية",
@@ -943,7 +967,13 @@
     "cameraPermissionPrompt": "مطلوب إذن الكاميرا لتصوير ملابسك.",
     "heroSubtitle": "التقطوا صورة أو استوردوا إيصالاً، ويقوم DressApp بقص كل قطعة وإكمال تفاصيلها.",
     "limitReachedMsg": "لقد وصلت إلى حد السعة المجانية للخزانة. قم بالترقية إلى Manager أو Professional للحصول على قطع غير محدودة.",
-    "limitReachedTitle": "تم الوصول إلى حد الخزانة"
+    "limitReachedTitle": "تم الوصول إلى حد الخزانة",
+    "drapedCloth": {
+      "label": "يُرتدى كـ",
+      "hijab": "حجاب",
+      "shawl": "شال",
+      "scarf": "وشاح"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1209,7 +1239,13 @@
     "generativeLocked": "مشمول في الباقتين الإدارية والاحترافية. أصلحوا عيوب الصور، وأزيلوا العلاقات أو العناصر الزائدة، وأكملوا الحواف المقطوعة، وحدّثوا تفاصيل القطعة.",
     "generativeFeature1": "تحسين فوري للصور وإعادة تحليلها",
     "generativeFeature2": "تحسين الصور وإعادة التصوير بأسلوب الاستوديو",
-    "generativeFeature3": "كشف تفصيلي للقماش والقصّة واللون"
+    "generativeFeature3": "كشف تفصيلي للقماش والقصّة واللون",
+    "composeLookCta": "إنشاء إطلالة في المنسّق",
+    "description": "الوصف",
+    "noPairingsDesc": "أرسل هذه القطعة إلى منسّق الذكاء الاصطناعي لإنشاء إطلالات كاملة، أو احفظ التوصيات اليومية.",
+    "noPairingsYet": "لا توجد إطلالات محفوظة بهذه القطعة بعد",
+    "pairingsSubtitle": "التنسيقات والإطلالات المحفوظة التي تتضمن هذه القطعة",
+    "styleWithAi": "تنسيق بالذكاء الاصطناعي"
   },
   "stylist": {
     "heroTitle": "منسّقكم الشخصي",
@@ -1466,7 +1502,9 @@
         "stone_washed_jeans": "جينز باهت",
         "colorful_summer": "صيف مفعم بالألوان",
         "casual_chic": "كاجوال أنيق"
-      }
+      },
+      "customOutfit": "إطلالة",
+      "untitledOutfit": "إطلالة محفوظة"
     },
     "fallbackQuotaBanner": "يتم استخدام وضع التنسيق الاحتياطي ريثما تتجدد حصتكم.",
     "fallbackQuotaExhausted": "استخدام التدوير من خزانتكم",
@@ -1515,7 +1553,9 @@
     "editingSavedOutfitBanner": "تعديل الإطلالة المحفوظة ({{name}}) — مرّر لتبديل القطع",
     "updateSavedOutfit": "تحديث الإطلالة",
     "updateSavedOutfitAnyway": "تحديث الإطلالة على أي حال",
-    "saveAsNewOutfit": "حفظ كإطلالة جديدة"
+    "saveAsNewOutfit": "حفظ كإطلالة جديدة",
+    "emptyPlannerTitle": "لم يتم اختيار أي ملابس بعد",
+    "emptyPlannerDesc": "أضف قطعاً إلى خزانتك أو اختر قطعاً أعلاه لمعاينة إطلالتك مباشرة."
   },
   "outfitCompletion": {
     "cta": "أكمل الإطلالة",
@@ -1745,7 +1785,13 @@
     "fitsMeFilter": "يناسب مقاسي",
     "fitsMeSignIn": "سجّل الدخول وأضف قياسات جسمك في الملف الشخصي للتصفية حسب الملاءمة.",
     "fitsSellerBodyLabel": "هذه القطعة تناسب قياسات جسمي",
-    "fitsSellerBodyHint": "يساعد المشترين على مطابقة المقاسات بين CN وEU وUS دون مشاركة قياساتك الدقيقة."
+    "fitsSellerBodyHint": "يساعد المشترين على مطابقة المقاسات بين CN وEU وUS دون مشاركة قياساتك الدقيقة.",
+    "atzmaiCheckoutDisclosure": "دفع آمن عبر Atzmai Sachir. يشمل رسوم منصة DressApp بنسبة 7%؛ ويستلم البائع صافي المبلغ.",
+    "clearFilters": "مسح جميع الفلاتر",
+    "donate": "تبرع",
+    "items": "قطع",
+    "paymentReceivedProcessing": "تم إرسال الدفع! سيتم تحديث المعاملة بمجرد التأكيد.",
+    "search": "البحث والوسوم"
   },
   "createListing": {
     "title": "إنشاء إعلان",
@@ -2528,7 +2574,20 @@
     "turboCtaClicks": "نقرات زر التوربو",
     "funnelPathwayTitle": "مسار التحويل متعدد المراحل",
     "funnelPathwayDesc": "كيف يتدرج المستخدمون من محاولات الرفع المجانية إلى تجربة التوربو الفورية والاشتراك المدفوع.",
-    "unlockInstantTurbo": "نقرات زر Turbo القديم"
+    "unlockInstantTurbo": "نقرات زر Turbo القديم",
+    "activeNow": "نشط",
+    "completionRate": "معدل الإكمال",
+    "conversionRateLabel": "معدل",
+    "liftShort": "تحسن",
+    "stagePaidConverted": "التحويل المدفوع",
+    "stageTrialOptIns": "اشتراكات التجربة",
+    "stageUploadsCompleted": "مكتملة",
+    "stageUploadsStarted": "عمليات رفع بدأت",
+    "standardQueueAttempts": "تشغيلات قائمة الانتظار القياسية (~30 ثانية)",
+    "userbaseOptIn": "من إجمالي المستخدمين",
+    "vsBaselinePrefix": "مقابل",
+    "providerActivityTitle": "نشاط المزوّدين (آخر 200 طلب)",
+    "liveUsageUnavailable": "الاستخدام المباشر غير متاح."
   },
   "calendar": {
     "connect": "اربط Google Calendar",
@@ -2779,7 +2838,9 @@
       "jewelry": "مجوهرات",
       "base_layer": "طبقة أساسية",
       "mid_layer": "طبقة متوسطة",
-      "outer_layer": "طبقة خارجية / واقية"
+      "outer_layer": "طبقة خارجية / واقية",
+      "gloves": "قفازات",
+      "earrings": "أقراط"
     },
     "dress_code": {
       "casual": "كاجوال",
@@ -2883,7 +2944,9 @@
       "headwear": "غطاء رأس",
       "base_layer": "طبقة أساسية",
       "mid_layer": "طبقة متوسطة",
-      "outer_layer": "طبقة خارجية / واقية"
+      "outer_layer": "طبقة خارجية / واقية",
+      "gloves": "قفازات",
+      "earrings": "أقراط"
     },
     "sub_category": {
       "boots": "أحذية برقبة (بوات)",
@@ -3413,7 +3476,8 @@
       "ai_for_fashion": "الذكاء الاصطناعي للموضة",
       "dressapp": "DressApp"
     },
-    "tabBar": "علامات تبويب دليل الخبراء"
+    "tabBar": "علامات تبويب دليل الخبراء",
+    "countLabel": "{{count}} خبراء"
   },
   "ads": {
     "title": "حملاتي الإعلانية",
@@ -3486,7 +3550,8 @@
     "paypalDisclosure": "دفع آمن عبر PayPal. تؤكد الدفع في نافذة PayPal، وسنضيف الرصيد فورًا.",
     "insufficientFunds": "نفدت أرصدة الإعلانات، لذلك توقفت حملتكم تلقائياً. اشحنوا الرصيد للاستئناف.",
     "exhausted_free": "لقد استنفدتم أرصدة الصور المجانية. رقّوا إلى الباقة الإدارية أو اشتروا باقة أرصدة للمتابعة.",
-    "exhausted_paid": "لقد استنفدتم أرصدة الصور. اشتروا باقة أرصدة للمتابعة."
+    "exhausted_paid": "لقد استنفدتم أرصدة الصور. اشتروا باقة أرصدة للمتابعة.",
+    "atzmaiDisclosure": "دفع آمن عبر Atzmai Sachir. يتم إصدار الفاتورة والإيصال تلقائياً."
   },
   "language": {
     "change": "تغيير اللغة",
@@ -3570,7 +3635,11 @@
       "could_not_load_your_closet": "تعذر تحميل خزانتك.",
       "offer_an_item_in_exchange": "عرض عنصر للمقايضة",
       "sending": "جارٍ الإرسال…",
-      "swap_proposal_sent_the_lister": "تم إرسال اقتراح المقايضة. سيتلقى صاحب القائمة بريدًا إلكترونيًا يتضمن روابط الموافقة / الرفض."
+      "swap_proposal_sent_the_lister": "تم إرسال اقتراح المقايضة. سيتلقى صاحب القائمة بريدًا إلكترونيًا يتضمن روابط الموافقة / الرفض.",
+      "pickOneToSwapPrefix": "اختر قطعة واحدة من خزانتك للمبادلة مقابل",
+      "thisListing": "هذا الإعلان",
+      "noItemsToOffer": "ليس لديك أي قطع لعرضها بعد.",
+      "proposeSwap": "اقتراح مبادلة"
     },
     "seoBase": {
       "a_piece_for_sale_on": "قطعة للبيع على DressApp.",
@@ -3655,6 +3724,27 @@
       "go_to_previous_page": "الانتقال إلى الصفحة السابقة",
       "more_pages": "صفحات إضافية",
       "previous": "السابق"
+    },
+    "onboardingMigration": {
+      "approxItems": "~{{count}} قطعة"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "إعادة ضبط التدوير",
+      "resetAvatarRotation": "إعادة ضبط تدوير الصورة الرمزية"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "اختر لون البشرة"
+    },
+    "topNav": {
+      "openHelpMenu": "فتح قائمة المساعدة"
+    },
+    "gridDensity": {
+      "controlLabel": "التحكم في كثافة الشبكة",
+      "largerCardsTitle": "بطاقات أكبر (مباعدة الإصبعين)",
+      "largerCardsLabel": "بطاقات أكبر",
+      "moreCardsTitle": "بطاقات أكثر في الصف (تقريب الإصبعين)",
+      "moreCardsLabel": "بطاقات أكثر في الصف",
+      "columnsCount": "{{count}} أعمدة"
     }
   },
   "pages": {
@@ -3673,7 +3763,9 @@
       "status_invalid_title": "انتهت صلاحية الرابط أو تم استخدامه بالفعل",
       "status_pending_title": "قيد الانتظار",
       "status_accepted_body": "تم إشعار الطرف الآخر. راجعوا بريدكم الإلكتروني لتفاصيل الشحن واضغطوا على \"تأكيد الاستلام\" فور وصول القطعة.",
-      "status_pending_body": "وننتظر من الطرف الآخر القبول أو الرفض. سنرسل إليك بريدًا إلكترونيًا بمجرد قيامهم بذلك."
+      "status_pending_body": "وننتظر من الطرف الآخر القبول أو الرفض. سنرسل إليك بريدًا إلكترونيًا بمجرد قيامهم بذلك.",
+      "sizeLabel": "المقاس: {{size}}",
+      "conditionLabel": "الحالة: {{condition}}"
     },
     "admin": {
       "all_providers": "جميع المزودين",
@@ -3771,7 +3863,8 @@
       "no_meaningful_matches_found_u2014": "لم يتم العثور على تطابقات ذات مغزى — جرب كلمات مختلفة.",
       "selection_actions": "إجراءات التحديد",
       "showing": "عرض",
-      "indexed_items": "عناصر مفهرسة."
+      "indexed_items": "عناصر مفهرسة.",
+      "partialDeleteSummary": "تم حذف {{ok}}، فشل {{failed}}"
     },
     "home": {
       "butter_yellow_rules_milan": "الأصفر الزبدي يسيطر على ميلانو",
@@ -3837,7 +3930,9 @@
       "the_extension_id": "معرف الإضافة",
       "the_extension_is_signed_in": "تم تسجيل دخول الإضافة باسم",
       "untrusted_extension": "إضافة غير موثوقة",
-      "you_can_close_this_tab": "يمكنك إغلاق هذه التبويب والعودة إلى موقع التسوق."
+      "you_can_close_this_tab": "يمكنك إغلاق هذه التبويب والعودة إلى موقع التسوق.",
+      "authBridgeDescription": "هذه الصفحة هي جسر المصادقة لإضافة مساعد التسوق من DressApp. افتحها من نافذة الإضافة (زر \"Connect DressApp\").",
+      "notOnAllowListSuffix": "غير مدرج في القائمة المسموح بها لهذا النشر. إذا قمت بتثبيت الإضافة بنفسك، فاطلب من مسؤول DressApp إضافتها."
     },
     "login": {
       "editorial_street_style": "ستريت ستايل تحريري"
@@ -3956,7 +4051,11 @@
     "men": "الرجال",
     "women": "نحيف",
     "israelAnchor": "راسية لإسرائيل 🇮🇱",
-    "all": "الجميع"
+    "all": "الجميع",
+    "socialAccounts": "حسابات التواصل الاجتماعي",
+    "upgradePrompt": "قم بترقية اشتراكك لفتح صيحات الموضة اليومية المختارة بالذكاء الاصطناعي ومراجعات عروض الأزياء.",
+    "defaultDressCode": "كاجوال",
+    "defaultClosetStyle": "كلاسيكي"
   },
   "item": {
     "polishingPhoto": "جارٍ تلميع الصورة…",
@@ -4021,7 +4120,20 @@
     "failedUnschedule": "فشل في إلغاء جدولة الزي.",
     "editName": "اسم الزي",
     "editDescription": "وصف",
-    "metricsTabLabel": "المقاييس"
+    "metricsTabLabel": "المقاييس",
+    "metrics": {
+      "color": "تناسق الألوان",
+      "event": "الملاءمة للمناسبة",
+      "fit": "ملاءمة الجسم",
+      "location": "الملاءمة للموقع",
+      "pattern": "تناسق النقوش",
+      "weather": "الملاءمة للطقس"
+    },
+    "piecesTab": "القطع",
+    "saved": "تم الحفظ",
+    "styleLabel": "النمط",
+    "valueLabel": "القيمة الإجمالية",
+    "wornLabel": "مرات الارتداء"
   },
   "stats": {
     "category": "DressApp تحليل الخزانة",
@@ -4789,7 +4901,8 @@
     "group_shopping_community": "التسوّق والسوق",
     "group_experts_plans": "الخبراء والباقات",
     "group_guides_support": "الأدلة والدعم",
-    "market_step3": "أكمل الإطلالة (AI): أنشئ 3 إطلالات متوافقة مع قواعد التنسيق من خزانتك (يستهلك 3 أرصدة AI في الخطة المجانية — رصيد لكل اقتراح، وليس أرصدة الصور؛ غير محدود في Manager وProfessional)."
+    "market_step3": "أكمل الإطلالة (AI): أنشئ 3 إطلالات متوافقة مع قواعد التنسيق من خزانتك (يستهلك 3 أرصدة AI في الخطة المجانية — رصيد لكل اقتراح، وليس أرصدة الصور؛ غير محدود في Manager وProfessional).",
+    "modalTitle": "المساعدة ودليل المستخدم"
   },
   "campaigns": {
     "status": {
@@ -4932,7 +5045,9 @@
       "review": {
         "title": "مراجعة وإرسال",
         "note": "سيتم مراجعة حملتك بواسطة مسؤول DressApp قبل نشرها. سيتم إشعارك بالقرار."
-      }
+      },
+      "loadDetailsFailed": "فشل تحميل تفاصيل الحملة.",
+      "usdPerCampaign": "USD / حملة"
     },
     "mine": {
       "title": "حملاتي",
@@ -4947,7 +5062,11 @@
       "empty": {
         "title": "لا توجد حملات بعد",
         "body": "أنشئ عرضك المحلي الأول للوصول إلى عشاق الأزياء بالقرب من عملك."
-      }
+      },
+      "extendSuccess": "تم تمديد الحملة!",
+      "percentOff": "خصم {{pct}}%",
+      "usdPerCampaignPerDay": "USD / حملة / يوم",
+      "capturedFallback": "تم التحصيل"
     },
     "billing": {
       "feePerDay": "1.00 دولار / يوم",
@@ -4973,7 +5092,8 @@
       "extensions": "معاملات التمديد",
       "pausePeriods": "سجل الإيقاف المؤقت",
       "checkoutTitle": "دفع الحملة",
-      "checkoutDesc": "يرجى إكمال عملية الدفع لرسوم حملتك."
+      "checkoutDesc": "يرجى إكمال عملية الدفع لرسوم حملتك.",
+      "checkoutCancelled": "تم إلغاء عملية الدفع للحملة."
     },
     "settings": {
       "title": "إعدادات الحملة",
@@ -5071,7 +5191,8 @@
       "rejectDesc": "يرجى تقديم سبب لرفض هذه الحملة.",
       "reasonPlaceholder": "سبب...",
       "confirmReject": "يرفض",
-      "website": "موقع إلكتروني"
+      "website": "موقع إلكتروني",
+      "cover": "غلاف"
     },
     "adsManagerTitle": "الإعلانات والعروض الترويجية",
     "overview": "أداء المعلن",
@@ -5134,7 +5255,8 @@
     "nameAndHeadlineRequired": "يرجى تقديم اسم الحملة والعنوان.",
     "campaignCreatedSuccess": "تم إنشاء الحملة ووضعها في قائمة الانتظار للمراجعة!",
     "campaignCreateFailed": "تعذر إنشاء الحملة.",
-    "loading": "جارٍ تحميل الحملات الإعلانية..."
+    "loading": "جارٍ تحميل الحملات الإعلانية...",
+    "upgradePrompt": "إنشاء الحملات الإعلانية ميزة حصرية لأعضاء الباقة الاحترافية."
   },
   "migration": {
     "askTitle": "هل لديك حساب خزانة ملابس رقمية سابق؟",
@@ -5544,7 +5666,20 @@
     "startFree": "ابدأ مجاناً",
     "creditCostLine1": "رصيد واحد = مسح صورة واحدة أو تحسينها",
     "creditCostLine2": "15+ رصيداً = يفتح صور الخزانة متعددة القطع",
-    "creditCostFreeNote": "التنسيق الأساسي والوصول إلى الخزانة مجانيان."
+    "creditCostFreeNote": "التنسيق الأساسي والوصول إلى الخزانة مجانيان.",
+    "credits": "رصيد",
+    "creditsConfirming": "تم إرسال الدفع! سيظهر رصيدك خلال لحظات.",
+    "creditsRemaining": "الرصيد المتبقي",
+    "manager": "مدير",
+    "paymentInitFailed": "فشل بدء عملية دفع الاشتراك.",
+    "subscriptionActivateError": "خطأ في تفعيل الاشتراك.",
+    "subscriptionActivated": "تم تفعيل الاشتراك بنجاح!",
+    "subscriptionCancelled": "تم إلغاء عملية الدفع للاشتراك.",
+    "subscriptionConfirming": "تم إرسال الدفع! سيتم تفعيل اشتراكك خلال لحظات.",
+    "subscriptionError": "خطأ في إنشاء الاشتراك",
+    "toggleBillingCycle": "تبديل دورة الفوترة",
+    "perCreditShort": "${{unitPrice}}/رصيد",
+    "dailyQuotaUsage": "{{used}} / {{limit}} طلبات"
   },
   "avatar": {
     "savedSuccess": "تم حفظ الصورة الرمزية والملف الشخصي المرئي!",
@@ -5790,7 +5925,9 @@
       "activeManagerBadge": "أنتم على باقة {{tier}}.",
       "allWornTitle": "استغلال نشط للخزانة بنسبة 100%!",
       "allWornDesc": "لقد ارتديتم كل قطعة في خزانتكم. واصلوا تسجيل الإطلالات مع المنسّق لخفض تكلفة الارتداء."
-    }
+    },
+    "estimatedAbbr": "تقديري",
+    "loadingImpactData": "جارٍ تحميل بيانات الأثر البيئي..."
   },
   "onboarding": {
     "stepOf": "الخطوة {{step}} من 4",
@@ -6223,7 +6360,9 @@
       "m_tshirt_black_crew": "قميص قطني بياقة دائرية"
     },
     "firstOutfitTitle": "إطلالتي الأولى",
-    "firstOutfitDesc": "تم تجميعه أثناء معايرة أسلوبك ومقاسك."
+    "firstOutfitDesc": "تم تجميعه أثناء معايرة أسلوبك ومقاسك.",
+    "newToDressApp": "جديد في DressApp؟",
+    "startSetupLink": "خصّص منسّق الذكاء الاصطناعي والصورة الرمزية ثلاثية الأبعاد في 60 ثانية"
   },
   "closetTour": {
     "skipTour": "تخطي الجولة",
@@ -6403,7 +6542,11 @@
     "invalidUrl": "يرجى إدخال رابط منتج صالح (مثل https://www.zara.com/...)",
     "addError": "فشلت إضافة القطعة إلى الخزانة.",
     "uploadDirectTitle": "هل لديك لقطة شاشة لجدول المقاسات؟",
-    "uploadDirectSubtitle": "التقطوا أو اختاروا صورة جدول المقاسات من AliExpress أو Zara أو أي متجر للتحقق من مقاسكم."
+    "uploadDirectSubtitle": "التقطوا أو اختاروا صورة جدول المقاسات من AliExpress أو Zara أو أي متجر للتحقق من مقاسكم.",
+    "analyzingScreenshot": "جارٍ فحص لقطة شاشة جدول المقاسات باستخدام Gemini AI…",
+    "customChartTitle": "جدول مقاسات مشترك",
+    "defaultStore": "متجر",
+    "defaultRetailGarment": "قطعة ملابس من متجر"
   },
   "shoppingHub": {
     "title": "مركز تسوق DressApp",
@@ -6476,7 +6619,11 @@
       "aliexpress": "تعتمد المقاسات الآسيوية، وهي أصغر عادة بمقاس أو مقاسين من المقاسات الأمريكية والأوروبية.",
       "uniqlo": "تصاميم يونيكلو مريحة وفضفاضة وتطابق المقاسات اليابانية والعالمية.",
       "default": "مقاسات قياسية عالمية تطابق قياسات جسمك الفعلية."
-    }
+    },
+    "openExternal": "فتح في علامة تبويب جديدة",
+    "openFullSite": "فتح في تبويب",
+    "openInBrowser": "افتح في علامة تبويب جديدة لتسجيل الدخول أو تجاوز النوافذ المنبثقة",
+    "defaultSizeM": "مقاس M"
   },
   "migrationHub": {
     "title": "مركز نقل الخزانة",
@@ -6510,7 +6657,8 @@
     "openClosetBtn": "فتح خزانتي",
     "quickScreenshots": "رفع دفعة لقطات شاشة وفيديو",
     "quickScreenshotsDesc": "هل تفضل الرفع من معرض الصور؟ حدد لقطات شاشة أو تسجيل شاشة لخزانتك.",
-    "openHubBtn": "فتح مركز نقل الخزانة"
+    "openHubBtn": "فتح مركز نقل الخزانة",
+    "syncingToCloset": "✓ جارٍ المزامنة مع الخزانة"
   },
   "about": {
     "feature6_desc": "إضافة Chrome للكمبيوتر ومساعد تسوق للهاتف المحمول يقومان بمسح جداول المقاسات في المتاجر عبر الإنترنت لتقديم مقاسات موثوقة ومخصصة لك قبل الشراء.",
@@ -6604,7 +6752,11 @@
     "fact1_label": "البداية",
     "fact2_label": "الإنشاء",
     "fact3_label": "الإصدار 1.0",
-    "fact4_label": "مبني من أجل"
+    "fact4_label": "مبني من أجل",
+    "fact1_value": "ديسمبر 2019",
+    "fact2_value": "أبريل 2026",
+    "fact3_value": "سبتمبر 2026",
+    "fact4_value": "ويب • جوال • إضافة متصفح"
   },
   "aesthetics": {
     "needsAttention": "يحتاج إلى انتباه",
@@ -6680,7 +6832,10 @@
     "saveAnyway": "حفظ على أي حال",
     "toggleHighlight": "تمييز القطع المتأثرة",
     "affectedItems": "بسبب:",
-    "quickAdd": "إضافة من الخزانة:"
+    "quickAdd": "إضافة من الخزانة:",
+    "itemAddedSuccess": "تمت إضافة {{name}} إلى هذه الإطلالة!",
+    "itemReplaceFailed": "فشل تحديث قطعة الإطلالة.",
+    "itemReplacedSuccess": "تم التبديل بـ {{name}}!"
   },
   "dailyProposal": {
     "fallback": {
@@ -6697,5 +6852,16 @@
         "متناسقة"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "كل عملية شراء هنا تبقي الملابس قيد الاستخدام لفترة أطول. اشترِ أو بدّل أو احصل مجاناً — طريقتك للتسوق المستدام.",
+    "title": "تفاصيل الإعلان"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "فشل تحميل بوابة دفع PayPal. يُرجى تحديث الصفحة والمحاولة مجدداً.",
+    "mockBadge": "(تجريبي)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "نسخة ثلاثية الأبعاد بارامترية"
   }
 }

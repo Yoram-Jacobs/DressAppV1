@@ -24,7 +24,8 @@
     "trendScout": "סייר הטרנדים",
     "trend_scout": "טרנדים",
     "stats": "תובנות ארון",
-    "gettingStartedTour": "סיור היכרות מודרך"
+    "gettingStartedTour": "סיור היכרות מודרך",
+    "signIn": "התחברות"
   },
   "common": {
     "savePrompt": "לחצו על שמור כדי לשמור את השינויים.",
@@ -34,7 +35,7 @@
     "cancel": "ביטול",
     "delete": "מחק",
     "edit": "ערוך",
-    "loading": "טוען",
+    "loading": "טוען...",
     "back": "חזור",
     "next": "הבא",
     "confirm": "אישור",
@@ -63,14 +64,14 @@
     "gotIt": "הבנתי",
     "date": "תאריך",
     "day": "יום",
-    "garment": "פריט לבוש",
+    "garment": "בגד",
     "remove": "הסר",
     "share": "שתף",
     "time": "שעה",
     "unknownColor": "אחר",
-    "confirming": "מאשר...",
+    "confirming": "מאמת...",
     "untitled": "ללא שם",
-    "currencyFormat": "₪{{val}}",
+    "currencyFormat": "${{val}}",
     "saved": "נשמר",
     "errorOccurred": "אירעה שגיאה. אנא נסה שוב.",
     "addKey": "+ מפתח הוסף",
@@ -90,7 +91,7 @@
     "photoLibraryPermissionDesc": "נדרשת גישה לגלריית התמונות כדי לבחור תמונה.",
     "name": "שם",
     "import": "ייבוא",
-    "ok": "אישור",
+    "ok": "תקין",
     "somethingWentWrong": "משהו השתבש",
     "errorTryAgain": "אירעה שגיאת רינדור בלתי צפויה. אנא רענן או נסה שוב.",
     "dismiss": "התעלם",
@@ -120,7 +121,23 @@
     "details": "פרטים",
     "toggleDetails": "הצג או הסתר פרטים",
     "cameraPermissionDesc": "נדרשת הרשאה לשימוש במצלמה.",
-    "processing": "דוחס..."
+    "processing": "דוחס...",
+    "and": "ו-",
+    "apps": "פלטפורמות",
+    "errorDetails": "הצגת פרטי השגיאה",
+    "later": "אחר כך",
+    "off": "כבוי",
+    "on": "פעיל",
+    "scrollLeft": "גלול שמאלה",
+    "scrollRight": "גלול ימינה",
+    "scrollToTop": "חזרה לראש העמוד",
+    "hide": "הסתר",
+    "show": "הצג",
+    "item": "פריט",
+    "unknownError": "שגיאה לא ידועה.",
+    "active": "פעיל",
+    "toggleItem": "החלפת מצב פריט",
+    "voicePrompt": "פקודה קולית"
   },
   "auth": {
     "welcomeBack": "ברוך שובך",
@@ -154,7 +171,8 @@
     "signInError": "הכניסה נכשלה. אנא נסה שוב.",
     "continueAsGuest": "חקור כאורח",
     "termsBySigningUp": "בהרשמה אתה מסכים לתנאי השירות ולמדיניות הפרטיות שלנו.",
-    "guestLoginError": "ההתחברות כאורח נכשלה."
+    "guestLoginError": "ההתחברות כאורח נכשלה.",
+    "legalNoticePrefix": "בהמשך השימוש, הינך מסכים/ה ל"
   },
   "home": {
     "todayLabel": "היום",
@@ -668,7 +686,10 @@
     "starterBasicBannerDesc": "פריט יסוד זה זמין מיד בסטייליסט, בקנבס הלוקים ובמזוודה. אפשר להוסיף תמונה משלכם בכל עת כדי להתאים אותו אישית או לפרסם אותו בזירת המסחר.",
     "starterBasicSnapBtn": "צילום תמונה שלי",
     "starterBasicUploadBtn": "העלאת תמונה",
-    "starterBasicMarketplaceBlocked": "אנא העלו תמונה אמיתית של הבגד שלכם לפני פרסומו במרקטפלייס."
+    "starterBasicMarketplaceBlocked": "אנא העלו תמונה אמיתית של הבגד שלכם לפני פרסומו במרקטפלייס.",
+    "resetFilters": "איפוס מסננים וחיפוש",
+    "view1Col": "עמודה 1 (גדול)",
+    "view4Cols": "4 עמודות (צפוף)"
   },
   "addItem": {
     "namePlaceholder": "לדוגמה: ז'קט ג'ינס וינטג'",
@@ -955,7 +976,13 @@
     "cameraPermissionPrompt": "נדרשת הרשאת מצלמה כדי לצלם את הבגדים שלך.",
     "heroSubtitle": "צלמו תמונה או ייבאו קבלה, והמערכת חותכת כל פריט ומשלימה את הפרטים.",
     "limitReachedMsg": "הגעת למגבלת הקיבולת של הארון החינמי. שדרג לתוכנית Manager או Professional לפריטים ללא הגבלה.",
-    "limitReachedTitle": "הגעת למגבלת הארון"
+    "limitReachedTitle": "הגעת למגבלת הארון",
+    "drapedCloth": {
+      "label": "לבישה כ",
+      "hijab": "חיג׳אב",
+      "shawl": "שאל",
+      "scarf": "צעיף"
+    }
   },
   "itemDetail": {
     "reanalyze": {
@@ -1222,7 +1249,13 @@
     "generativeLocked": "כלול במסלולי מנהל ומקצועי. תקנו פגמים בתמונה, הסירו קולבים או עצמים מיותרים, השלימו קצוות חתוכים ורעננו פרטי פריט.",
     "generativeFeature1": "ליטוש מיידי וניתוח מחדש של תמונות",
     "generativeFeature2": "ליטוש וצילום סטודיו מחדש",
-    "generativeFeature3": "זיהוי מפורט של בד, גזרה וצבע"
+    "generativeFeature3": "זיהוי מפורט של בד, גזרה וצבע",
+    "composeLookCta": "יצירת לוק בסטייליסט",
+    "description": "תיאור",
+    "noPairingsDesc": "שלחו את הפריט לסטייליסט ה-AI כדי ליצור לוקים שלמים, או שמרו המלצות יומיות.",
+    "noPairingsYet": "עדיין אין לוקים שמורים עם פריט זה",
+    "pairingsSubtitle": "שילובים וסגנונות שמורים הכוללים פריט זה",
+    "styleWithAi": "סגנון עם AI"
   },
   "stylist": {
     "suggestedAccessory": "אקססורי מוצע",
@@ -1485,7 +1518,9 @@
         "stone_washed_jeans": "ג'ינס משופשף",
         "colorful_summer": "קיץ צבעוני",
         "casual_chic": "קז'ואל שיק"
-      }
+      },
+      "customOutfit": "לוק",
+      "untitledOutfit": "לוק שמור"
     },
     "fallbackQuotaBanner": "משתמשים במצב גיבוי לסטיילינג עד שהמכסה תתאפס.",
     "outfitPieces": "פריטי הלוק",
@@ -1528,7 +1563,9 @@
     "editingSavedOutfitBanner": "עריכת לוק שמור ({{name}}) — החליפו פריטים בקרוסלה",
     "updateSavedOutfit": "עדכון הלוק",
     "updateSavedOutfitAnyway": "עדכון הלוק בכל זאת",
-    "saveAsNewOutfit": "שמירה כלוק חדש"
+    "saveAsNewOutfit": "שמירה כלוק חדש",
+    "emptyPlannerTitle": "טרם נבחרו פריטי לבוש",
+    "emptyPlannerDesc": "הוסיפו פריטים לארון או בחרו פריטים למעלה כדי לראות תצוגה מקדימה חיה של הלוק."
   },
   "outfitCompletion": {
     "cta": "השלם את הלוק",
@@ -1638,7 +1675,7 @@
     "syncMarketplace": "סנכרן מהארון",
     "sale": "מכירה",
     "swap": "החלפה",
-    "donate": "תרומה",
+    "donate": "מסירה / תרומה",
     "sell": "פרסום פריט",
     "free": "בחינם",
     "itemRequired": "בחר פריט",
@@ -1760,7 +1797,12 @@
     "fitsMeFilter": "מתאים למידות שלי",
     "fitsMeSignIn": "התחבר והוסף את מידות הגוף בפרופיל כדי לסנן לפי התאמה.",
     "fitsSellerBodyLabel": "הפריט מתאים למידות הגוף שלי",
-    "fitsSellerBodyHint": "מסייע לקונים להתאים מידות בין CN, EU ו-US מבלי לחשוף את המידות המדויקות שלך. בטל סימון עבור מתנות או פריטים שלא מתאימים לך."
+    "fitsSellerBodyHint": "מסייע לקונים להתאים מידות בין CN, EU ו-US מבלי לחשוף את המידות המדויקות שלך. בטל סימון עבור מתנות או פריטים שלא מתאימים לך.",
+    "atzmaiCheckoutDisclosure": "תשלום מאובטח דרך עצמאי שכיר. כולל עמלת פלטפורמה של 7% ל-DressApp; המוכר מקבל את הסכום נטו.",
+    "clearFilters": "ניקוי כל המסננים",
+    "items": "פריטים",
+    "paymentReceivedProcessing": "התשלום נשלח! העסקה תתעדכן לאחר האישור.",
+    "search": "חיפוש ותגיות"
   },
   "createListing": {
     "title": "צור מודעה",
@@ -2545,7 +2587,20 @@
     "turboCtaClicks": "לחיצות על כפתור טורבו",
     "funnelPathwayTitle": "מסלול המרה רב-שלבי",
     "funnelPathwayDesc": "כיצד משתמשים מתקדמים מניסיונות העלאה רגילים לניסיון טורבו ומנוי בתשלום.",
-    "unlockInstantTurbo": "לחיצות על כפתור Turbo ישן"
+    "unlockInstantTurbo": "לחיצות על כפתור Turbo ישן",
+    "activeNow": "פעילים",
+    "completionRate": "שיעור השלמה",
+    "conversionRateLabel": "שיעור",
+    "liftShort": "עלייה",
+    "stagePaidConverted": "המרה לתשלום",
+    "stageTrialOptIns": "הצטרפות לניסיון",
+    "stageUploadsCompleted": "הושלמו",
+    "stageUploadsStarted": "העלאות שהחלו",
+    "standardQueueAttempts": "הרצות תור רגיל (~30 שניות)",
+    "userbaseOptIn": "מכלל המשתמשים",
+    "vsBaselinePrefix": "לעומת",
+    "providerActivityTitle": "פעילות ספקים (200 קריאות אחרונות)",
+    "liveUsageUnavailable": "נתוני שימוש חיים אינם זמינים."
   },
   "calendar": {
     "connect": "חיבור יומן גוגל",
@@ -2798,7 +2853,9 @@
       "jewelry": "תכשיטים",
       "base_layer": "שכבת בסיס",
       "mid_layer": "שכבת ביניים",
-      "outer_layer": "שכבה חיצונית / מעטפת"
+      "outer_layer": "שכבה חיצונית / מעטפת",
+      "gloves": "כפפות",
+      "earrings": "עגילים"
     },
     "dress_code": {
       "casual": "יומיומי",
@@ -2906,7 +2963,9 @@
       "headwear": "כיסוי ראש",
       "base_layer": "שכבת בסיס",
       "mid_layer": "שכבת ביניים",
-      "outer_layer": "שכבה חיצונית / מעטפת"
+      "outer_layer": "שכבה חיצונית / מעטפת",
+      "gloves": "כפפות",
+      "earrings": "עגילים"
     },
     "sub_category": {
       "shoes": "נעליים",
@@ -3437,7 +3496,8 @@
       "ai_for_fashion": "בינה מלאכותית לאופנה",
       "dressapp": "DressApp"
     },
-    "tabBar": "סרגל לשוניות מומחים"
+    "tabBar": "סרגל לשוניות מומחים",
+    "countLabel": "{{count}} מומחים"
   },
   "ads": {
     "title": "קמפיינים שלי",
@@ -3510,7 +3570,8 @@
     "paypalDisclosure": "תשלום מאובטח ב-PayPal. תאשר בחלון של PayPal, והיתרה תיטען מיד.",
     "insufficientFunds": "נגמרו הקרדיטים לפרסום, ולכן הקמפיין הושהה אוטומטית. טענו מחדש כדי להמשיך.",
     "exhausted_free": "ניצלתם את הקרדיטים החינמיים לתמונות. שדרגו למסלול מנהל או רכשו חבילת קרדיטים כדי להמשיך.",
-    "exhausted_paid": "ניצלתם את הקרדיטים לתמונות. רכשו חבילת קרדיטים כדי להמשיך."
+    "exhausted_paid": "ניצלתם את הקרדיטים לתמונות. רכשו חבילת קרדיטים כדי להמשיך.",
+    "atzmaiDisclosure": "תשלום מאובטח דרך עצמאי שכיר. חשבונית וקבלה מופקות אוטומטית."
   },
   "language": {
     "change": "שנה שפה",
@@ -3594,7 +3655,11 @@
       "could_not_load_your_closet": "לא ניתן היה לטעון את הארון שלך.",
       "offer_an_item_in_exchange": "הצע פריט בתמורה",
       "sending": "שולח…",
-      "swap_proposal_sent_the_lister": "הצעת החלפה נשלחה. המפרסם יקבל דוא\"ל עם קישורי אישור / דחייה."
+      "swap_proposal_sent_the_lister": "הצעת החלפה נשלחה. המפרסם יקבל דוא\"ל עם קישורי אישור / דחייה.",
+      "pickOneToSwapPrefix": "בחרו פריט אחד מהארון להחלפה תמורת",
+      "thisListing": "מודעה זו",
+      "noItemsToOffer": "עדיין אין לך פריטים להציע להחלפה.",
+      "proposeSwap": "הצעת החלפה"
     },
     "seoBase": {
       "a_piece_for_sale_on": "פריט למכירה ב-DressApp.",
@@ -3679,6 +3744,27 @@
       "go_to_previous_page": "עבור לעמוד הקודם",
       "more_pages": "עמודים נוספים",
       "previous": "הקודם"
+    },
+    "onboardingMigration": {
+      "approxItems": "~{{count}} פריטים"
+    },
+    "dynamicAvatar": {
+      "resetRotation": "איפוס סיבוב",
+      "resetAvatarRotation": "איפוס סיבוב האווטאר"
+    },
+    "skinTonePicker": {
+      "selectSkinTone": "בחירת גוון עור"
+    },
+    "topNav": {
+      "openHelpMenu": "פתיחת תפריט העזרה"
+    },
+    "gridDensity": {
+      "controlLabel": "שליטה בצפיפות הרשת",
+      "largerCardsTitle": "כרטיסים גדולים יותר (צביטה החוצה)",
+      "largerCardsLabel": "כרטיסים גדולים יותר",
+      "moreCardsTitle": "יותר כרטיסים בשורה (צביטה פנימה)",
+      "moreCardsLabel": "יותר כרטיסים בשורה",
+      "columnsCount": "{{count}} עמודות"
     }
   },
   "pages": {
@@ -3697,7 +3783,9 @@
       "status_invalid_title": "הקישור פג תוקף או שכבר נעשה בו שימוש",
       "status_pending_title": "ממתין",
       "status_accepted_body": "הצד השני קיבל הודעה. בדקו את האימייל לפרטי משלוח ולחצו על \"אישור קבלה\" כשהפריט מגיע.",
-      "status_pending_body": "אנו ממתינים לאישור או דחייה מהצד השני. נשלח אליך עדכון בדוא״ל ברגע שיתקבל מענה."
+      "status_pending_body": "אנו ממתינים לאישור או דחייה מהצד השני. נשלח אליך עדכון בדוא״ל ברגע שיתקבל מענה.",
+      "sizeLabel": "מידה: {{size}}",
+      "conditionLabel": "מצב: {{condition}}"
     },
     "admin": {
       "all_providers": "כל הספקים",
@@ -3795,7 +3883,8 @@
       "no_meaningful_matches_found_u2014": "לא נמצאו התאמות משמעותיות — נסה מילים אחרות.",
       "selection_actions": "פעולות בחירה",
       "showing": "מציג",
-      "indexed_items": "פריטים שאונדקסו."
+      "indexed_items": "פריטים שאונדקסו.",
+      "partialDeleteSummary": "נמחקו {{ok}}, נכשלו {{failed}}"
     },
     "home": {
       "butter_yellow_rules_milan": "צהוב חמאה שולט במילאנו",
@@ -3861,7 +3950,9 @@
       "the_extension_id": "מזהה התוסף",
       "the_extension_is_signed_in": "התוסף מחובר כ-",
       "untrusted_extension": "תוסף לא מהימן",
-      "you_can_close_this_tab": "ניתן לסגור את הלשונית הזו ולחזור לאתר הקניות."
+      "you_can_close_this_tab": "ניתן לסגור את הלשונית הזו ולחזור לאתר הקניות.",
+      "authBridgeDescription": "עמוד זה משמש כגשר אימות עבור תוסף עוזר הקניות של DressApp. פתחו אותו מחלונית התוסף (כפתור \"Connect DressApp\").",
+      "notOnAllowListSuffix": "אינו נמצא ברשימת ההיתרים של פריסה זו. אם התקנתם את התוסף בעצמכם, בקשו ממנהל DressApp להוסיף אותו."
     },
     "login": {
       "editorial_street_style": "סטייל רחוב מערכתי"
@@ -3981,7 +4072,11 @@
     "saveAndRefreshInstant": "שמור ורענן מיד",
     "lockedTitle": "סייר הטרנדים הוא תכונת פרימיום",
     "lockedDesc": "סייר הטרנדים זמין במסלולי מנהל ומקצועי. שדרגו כדי לקבל פיד סגנון יומי, חדשות קיימות ותקצירי תצוגות.",
-    "personalizationSettings": "התאמה אישית ופידים מרשתות חברתיות"
+    "personalizationSettings": "התאמה אישית ופידים מרשתות חברתיות",
+    "socialAccounts": "רשתות חברתיות",
+    "upgradePrompt": "שדרגו את המנוי כדי לפתוח מגמות אופנה יומיות באוצרות AI, סקירות תצוגות אופנה ותובנות סגנון בר-קיימא.",
+    "defaultDressCode": "קז׳ואל",
+    "defaultClosetStyle": "קלאסי"
   },
   "item": {
     "polishingPhoto": "מלטשים את התמונה…",
@@ -4023,14 +4118,14 @@
       "welcomeBackBody": "אל תשכח לכבס את הבגדים מהמזוודה שלך בקרוב כדי לשמור עליהם רעננים!"
     },
     "styleLabel": "סגנון",
-    "wornLabel": "מספר לבישות",
-    "valueLabel": "ערך כולל",
+    "wornLabel": "פעמים שנלבש",
+    "valueLabel": "שווי כולל",
     "piecesTab": "פריטים",
     "metricsTabWithPct": "מדדים={{pct}}%",
     "metrics": {
       "color": "התאמת צבעים",
-      "pattern": "התאמת דוגמה",
-      "fit": "התאמת גזרה",
+      "pattern": "התאמת הדפסים",
+      "fit": "התאמה למבנה הגוף",
       "weather": "התאמה למזג האוויר",
       "event": "התאמה לאירוע",
       "location": "התאמה למיקום"
@@ -4056,7 +4151,8 @@
     "failedUnschedule": "הסרת הלוק מלוח השנה נכשלה.",
     "editName": "שם הלוק",
     "editDescription": "תיאור",
-    "metricsTabLabel": "מדדים"
+    "metricsTabLabel": "מדדים",
+    "saved": "נשמר"
   },
   "stats": {
     "category": "DressApp נתונים",
@@ -4432,7 +4528,9 @@
       "activeManagerBadge": "המסלול שלכם הוא {{tier}}.",
       "allWornTitle": "100% ניצולת ארון פעילה!",
       "allWornDesc": "לבשתם כבר כל פריט בארון שלכם. המשיכו לתעד לוקים עם הסטייליסט כדי להוריד את העלות ללבישה."
-    }
+    },
+    "estimatedAbbr": "הערכה",
+    "loadingImpactData": "טוען נתוני השפעה סביבתית..."
   },
   "help": {
     "title": "מדריך הארון והעזרה",
@@ -4880,7 +4978,8 @@
     "group_shopping_community": "קניות וקהילה",
     "group_experts_plans": "מומחים ומסלולים",
     "group_guides_support": "מדריכים ותמיכה",
-    "market_step3": "השלם את הלוק (AI): צרו 3 הצעות לוק מלאות המבוססות על חוקי הסטיילינג (צורך 3 קרדיטי AI בתוכנית החינמית — קרדיט אחד לכל הצעה, לעולם לא קרדיטי תמונה; ללא הגבלה במנוי Manager ו-Professional)."
+    "market_step3": "השלם את הלוק (AI): צרו 3 הצעות לוק מלאות המבוססות על חוקי הסטיילינג (צורך 3 קרדיטי AI בתוכנית החינמית — קרדיט אחד לכל הצעה, לעולם לא קרדיטי תמונה; ללא הגבלה במנוי Manager ו-Professional).",
+    "modalTitle": "עזרה ומדריך למשתמש"
   },
   "campaigns": {
     "status": {
@@ -5023,7 +5122,9 @@
       "review": {
         "title": "סקור ושלח",
         "note": "הקמפיין שלך ייבדק על ידי מנהל DressApp לפני שיעלה לאוויר. תקבל הודעה על ההחלטה."
-      }
+      },
+      "loadDetailsFailed": "טעינת פרטי הקמפיין נכשלה.",
+      "usdPerCampaign": "USD / קמפיין"
     },
     "mine": {
       "title": "הקמפיינים שלי",
@@ -5038,7 +5139,11 @@
       "empty": {
         "title": "אין קמפיינים עדיין",
         "body": "צור את המבצע המקומי הראשון שלך כדי להגיע לחובבי אופנה בקרבת העסק שלך."
-      }
+      },
+      "extendSuccess": "הקמפיין הוארך בהצלחה!",
+      "percentOff": "{{pct}}% הנחה",
+      "usdPerCampaignPerDay": "USD / קמפיין / יום",
+      "capturedFallback": "נקלט"
     },
     "billing": {
       "feePerDay": "1.00$ ליום",
@@ -5064,7 +5169,8 @@
       "extensions": "עסקאות הארכה",
       "pausePeriods": "היסטוריית השהיות",
       "checkoutTitle": "תשלום עבור קמפיין",
-      "checkoutDesc": "אנא השלם את התשלום עבור עמלת הקמפיין שלך."
+      "checkoutDesc": "אנא השלם את התשלום עבור עמלת הקמפיין שלך.",
+      "checkoutCancelled": "התשלום עבור הקמפיין בוטל."
     },
     "settings": {
       "title": "הגדרות קמפיין",
@@ -5162,7 +5268,8 @@
       "rejectDesc": "אנא ציין סיבה לדחיית קמפיין זה.",
       "reasonPlaceholder": "סיבת הדחייה...",
       "confirmReject": "דחה קמפיין",
-      "website": "אתר אינטרנט"
+      "website": "אתר אינטרנט",
+      "cover": "כריכה"
     },
     "form": {
       "launch": "הפעל קמפיין",
@@ -5225,7 +5332,8 @@
     "nameAndHeadlineRequired": "אנא ספק שם וכותרת למסע הפרסום.",
     "campaignCreatedSuccess": "מסע הפרסום נוצר ונשלח לבדיקה!",
     "campaignCreateFailed": "יצירת מסע הפרסום נכשלה.",
-    "loading": "טוען מסעות פרסום..."
+    "loading": "טוען מסעות פרסום...",
+    "upgradePrompt": "יצירת קמפיינים פרסומיים זמינה למנויי מסלול Professional בלבד."
   },
   "migration": {
     "askTitle": "האם יש לך חשבון באפליקציית ארון דיגיטלי אחרת?",
@@ -5635,7 +5743,20 @@
     "startFree": "התחילו בחינם",
     "creditCostLine1": "קרדיט 1 = סריקת תמונה אחת או ליטוש",
     "creditCostLine2": "15+ קרדיטים = פתיחת צילומי ארון מרובי-פריטים",
-    "creditCostFreeNote": "הסטיילינג הבסיסי והגישה לארון הם בחינם."
+    "creditCostFreeNote": "הסטיילינג הבסיסי והגישה לארון הם בחינם.",
+    "credits": "קרדיטים",
+    "creditsConfirming": "התשלום נשלח! הקרדיטים יופיעו בעוד רגע.",
+    "creditsRemaining": "קרדיטים שנותרו",
+    "manager": "מנהל",
+    "paymentInitFailed": "אתחול תשלום המנוי נכשל.",
+    "subscriptionActivateError": "שגיאה בהפעלת המנוי.",
+    "subscriptionActivated": "המנוי הופעל בהצלחה!",
+    "subscriptionCancelled": "תשלום המנוי בוטל.",
+    "subscriptionConfirming": "התשלום נשלח! המנוי יופעל בעוד רגע.",
+    "subscriptionError": "שגיאה ביצירת המנוי",
+    "toggleBillingCycle": "החלפת מחזור חיוב",
+    "perCreditShort": "${{unitPrice}}/קרדיט",
+    "dailyQuotaUsage": "{{used}} / {{limit}} בקשות"
   },
   "avatar": {
     "savedSuccess": "אווטאר ופרופיל חזותי נשמר!",
@@ -6262,7 +6383,9 @@
       "m_tshirt_black_crew": "חולצת טריקו בצווארון עגול"
     },
     "firstOutfitTitle": "הלוק הראשון שלי",
-    "firstOutfitDesc": "הורכב במהלך כיול הסגנון והמידות שלך."
+    "firstOutfitDesc": "הורכב במהלך כיול הסגנון והמידות שלך.",
+    "newToDressApp": "חדשים ב-DressApp?",
+    "startSetupLink": "התאימו אישית את סטייליסט ה-AI והאווטאר התלת-ממדי ב-60 שניות"
   },
   "closetTour": {
     "skipTour": "דילוג על הסיור",
@@ -6442,7 +6565,11 @@
     "invalidUrl": "אנא הזינו קישור תקין למוצר (לדוגמה: https://www.zara.com/...)",
     "addError": "הוספת הפריט לארון נכשלה.",
     "uploadDirectTitle": "יש לכם צילום מסך של טבלת המידות?",
-    "uploadDirectSubtitle": "צלמו או בחרו תמונה של טבלת המידות מ-AliExpress, מ-Zara או מכל חנות כדי לבדוק את המידה שלכם."
+    "uploadDirectSubtitle": "צלמו או בחרו תמונה של טבלת המידות מ-AliExpress, מ-Zara או מכל חנות כדי לבדוק את המידה שלכם.",
+    "analyzingScreenshot": "סורק את צילום המסך של טבלת המידות עם Gemini AI…",
+    "customChartTitle": "טבלת מידות משותפת",
+    "defaultStore": "חנות",
+    "defaultRetailGarment": "פריט לבוש מחנות"
   },
   "shoppingHub": {
     "title": "מרכז הקניות של DressApp",
@@ -6515,7 +6642,11 @@
       "aliexpress": "תקן מידות אסייתי. הפריטים בדרך כלל קטנים במידה אחת עד שתיים מהתקן המערבי/אירופאי.",
       "uniqlo": "הגזרות של יוניקלו נוחות ומשוחררות. תואם למידות יפניות/בינלאומיות.",
       "default": "מידות בינלאומיות סטנדרטיות התואמות למידות הגוף הפיזיות שלכם."
-    }
+    },
+    "openExternal": "פתיחה בכרטיסייה חדשה",
+    "openFullSite": "פתיחה בטאב",
+    "openInBrowser": "פתחו בכרטיסייה חדשה כדי להתחבר או לעקוף חלונות קופצים",
+    "defaultSizeM": "מידה M"
   },
   "migrationHub": {
     "title": "מרכז העברת מלתחה",
@@ -6549,7 +6680,8 @@
     "openClosetBtn": "פתיחת הארון שלי",
     "quickScreenshots": "העלאה מרוכזת של צילומי מסך ווידאו",
     "quickScreenshotsDesc": "מעדיפים להעלות מגלריית התמונות? בחרו צילומי מסך או הקלטת מסך של הארון.",
-    "openHubBtn": "פתיחת מרכז העברת מלתחה"
+    "openHubBtn": "פתיחת מרכז העברת מלתחה",
+    "syncingToCloset": "✓ מסנכרן לארון"
   },
   "about": {
     "feature6_desc": "תוסף Chrome למחשב ועוזר קניות לנייד הסורקים טבלאות מידות של מותגים באתרי קניות ומעניקים התאמת מידה מותאמת אישית לפני הקנייה.",
@@ -6643,7 +6775,11 @@
     "fact1_label": "מקור הרעיון",
     "fact2_label": "תחילת הפיתוח",
     "fact3_label": "גרסה 1.0",
-    "fact4_label": "נבנה עבור"
+    "fact4_label": "נבנה עבור",
+    "fact1_value": "דצמבר 2019",
+    "fact2_value": "אפריל 2026",
+    "fact3_value": "ספטמבר 2026",
+    "fact4_value": "ווב • מובייל • תוסף לדפדפן"
   },
   "aesthetics": {
     "needsAttention": "דורש תשומת לב",
@@ -6719,7 +6855,10 @@
     "saveAnyway": "שמירה בכל זאת",
     "toggleHighlight": "הדגש פריטים מושפעים",
     "affectedItems": "נגרם על ידי:",
-    "quickAdd": "הוסף מהארון:"
+    "quickAdd": "הוסף מהארון:",
+    "itemAddedSuccess": "הפריט {{name}} נוסף ללוק!",
+    "itemReplaceFailed": "עדכון הפריט בלוק נכשל.",
+    "itemReplacedSuccess": "הוחלף ב-{{name}}!"
   },
   "dailyProposal": {
     "fallback": {
@@ -6737,5 +6876,16 @@
         "סטיילינג מדויק ל"
       ]
     }
+  },
+  "listing": {
+    "subtitle": "כל רכישה כאן משאירה בגדים בשימוש לאורך זמן. קנו, החליפו או קבלו במתנה — הדרך שלכם לקנות באופן בר-קיימא.",
+    "title": "פרטי המודעה"
+  },
+  "paypal": {
+    "checkoutLoadFailed": "טעינת תשלום PayPal נכשלה. אנא רעננו ונסו שוב.",
+    "mockBadge": "(הדמיה)"
+  },
+  "avatarPage": {
+    "parametricDoubleBadge": "כפיל תלת-ממד פרמטרי"
   }
 }

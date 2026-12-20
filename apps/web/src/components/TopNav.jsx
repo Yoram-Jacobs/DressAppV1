@@ -154,7 +154,7 @@ export const TopNav = () => {
             className="rounded-full h-10 w-10 text-dark-brand hover:text-primary-brand hover:bg-primary-shadow transition-colors"
             onClick={() => setHelpOpen(true)}
             data-testid="topnav-help-button"
-            aria-label="Open Help Menu"
+            aria-label={t('components.topNav.openHelpMenu', { defaultValue: 'Open Help Menu' })}
           >
             <HelpCircle className="!h-[30px] !w-[30px]" />
           </Button>
@@ -296,7 +296,7 @@ export const TopNav = () => {
             className="h-9 w-9 rounded-full p-0 text-dark-brand hover:text-primary-brand hover:bg-priamry-shadow"
             onClick={() => setHelpOpen(true)}
             data-testid="mobile-help-button"
-            aria-label="Open Help Menu"
+            aria-label={t('components.topNav.openHelpMenu', { defaultValue: 'Open Help Menu' })}
           >
             <HelpCircle className="h-5 w-5" />
           </Button>

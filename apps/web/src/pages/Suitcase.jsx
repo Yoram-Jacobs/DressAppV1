@@ -2291,7 +2291,7 @@ function Suitcase() {
                                                       )
                                                     }
                                                     className="focus:outline-none shrink-0"
-                                                    aria-label="Toggle item"
+                                                    aria-label={t('common.toggleItem', { defaultValue: 'Toggle item' })}
                                                   >
                                                     {item.checked ? (
                                                       <CheckSquare className="h-5 w-5 text-primary-brand" />
@@ -4043,7 +4043,7 @@ function AddFromClosetDialog({
                   </div>
                   <div className="p-2 border-t border-border bg-card/60 backdrop-blur-sm">
                     <p className="text-[12px] font-bold truncate text-dark-brand">
-                      {item.title || item.name || "Untitled"}
+                      {item.title || item.name || t('common.untitled', { defaultValue: 'Untitled' })}
                     </p>
                     <p className="text-[10px] text-text-brand truncate font-semibold">
                       {labelForCategory(item.category, t)}

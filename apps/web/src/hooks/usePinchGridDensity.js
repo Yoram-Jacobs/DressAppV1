@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useLocalStorageSync } from '@/lib/useLocalStorageSync';
+import { useTranslation } from 'react-i18next';
 import { ZoomIn, ZoomOut, Grid2X2 } from 'lucide-react';
 
 /**
@@ -154,6 +155,7 @@ export function PinchDensityControl({
   className = '',
   labels = {},
 }) {
+  const { t } = useTranslation();
   const canZoomIn = density > min;
   const canZoomOut = density < max;
 
@@ -161,14 +163,14 @@ export function PinchDensityControl({
     <div
       className={`inline-flex items-center gap-1 bg-white dark:bg-card border border-border rounded-full p-1 shadow-2xs ${className}`}
       role="group"
-      aria-label="Grid density control"
+      aria-label={t('components.gridDensity.controlLabel', { defaultValue: 'Grid density control' })}
     >
       <button
         type="button"
         onClick={() => setDensity(density - 1)}
         disabled={!canZoomIn}
-        title="Larger cards (Pinch out)"
-        aria-label="Larger cards"
+        title={t('components.gridDensity.largerCardsTitle', { defaultValue: 'Larger cards (Pinch out)' })}
+        aria-label={t('components.gridDensity.largerCardsLabel', { defaultValue: 'Larger cards' })}
         className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs transition-colors ${
           canZoomIn
             ? 'text-dark-brand hover:bg-secondary active:scale-95'
@@ -186,8 +188,8 @@ export function PinchDensityControl({
         type="button"
         onClick={() => setDensity(density + 1)}
         disabled={!canZoomOut}
-        title="More cards per row (Pinch in)"
-        aria-label="More cards per row"
+        title={t('components.gridDensity.moreCardsTitle', { defaultValue: 'More cards per row (Pinch in)' })}
+        aria-label={t('components.gridDensity.moreCardsLabel', { defaultValue: 'More cards per row' })}
         className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs transition-colors ${
           canZoomOut
             ? 'text-dark-brand hover:bg-secondary active:scale-95'
@@ -204,8 +206,9 @@ export function PinchDensityControl({
  * Floating feedback toast indicating current density when pinching.
  */
 export function PinchFeedbackBadge({ activeDensity, labels = {} }) {
+  const { t } = useTranslation();
   if (activeDensity == null) return null;
-  const text = labels[activeDensity] || `${activeDensity} Columns`;
+  const text = labels[activeDensity] || t('components.gridDensity.columnsCount', { count: activeDensity, defaultValue: `${activeDensity} Columns` });
 
   return (
     <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-in fade-in zoom-in-95 duration-150">

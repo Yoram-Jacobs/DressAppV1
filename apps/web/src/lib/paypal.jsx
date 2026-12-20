@@ -25,6 +25,7 @@ import {
 } from '@paypal/react-paypal-js';
 import { Button } from '@/components/ui/button';
 import { Loader2, CreditCard } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 
 const PayPalCtx = createContext(null);
@@ -124,6 +125,7 @@ function PayPalSmartButtonsSynced({
   handleApprove,
   handleSdkError,
 }) {
+  const { t } = useTranslation();
   const [{ options, isPending, isRejected }, dispatch] = usePayPalScriptReducer();
   const effectiveCurrency = (currency || defaultCurrency || 'USD').toUpperCase();
 
@@ -143,7 +145,7 @@ function PayPalSmartButtonsSynced({
         className={`rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-900 ${className}`}
         data-testid={`${testId}-sdk-error`}
       >
-        PayPal checkout failed to load. Please refresh and try again.
+        {t('paypal.checkoutLoadFailed', { defaultValue: 'PayPal checkout failed to load. Please refresh and try again.' })}
       </div>
     );
   }
@@ -206,6 +208,7 @@ export function PayPalCheckoutButton({
   className = 'w-full',
   testId = 'paypal-checkout-button',
 }) {
+  const { t } = useTranslation();
   const config = usePayPal();
   const [busy, setBusy] = useState(false);
   const ctxRef = useRef(null);
@@ -284,7 +287,7 @@ export function PayPalCheckoutButton({
             <CreditCard className="h-4 w-4 me-2" />
             {amountLabel}
             <span className="ms-2 text-[10px] opacity-70 uppercase tracking-wide">
-              (mock)
+              {t('paypal.mockBadge', { defaultValue: '(mock)' })}
             </span>
           </>
         )}
