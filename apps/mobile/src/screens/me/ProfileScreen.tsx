@@ -1293,15 +1293,32 @@ export function ProfileScreen() {
                           </View>
                           <Text style={[styles.sectionSubtext, { color: colors.mutedFg }]}>
                             {subscription?.is_active && tierName.toLowerCase() !== 'free'
-                              ? t('profile.subActiveSummary', {
-                                  defaultValue: 'Active: {{plan}} plan (Expires: {{date}})',
-                                  plan: (() => {
-                                    const raw = subscription?.tier || tierName;
-                                    const lk = raw.toLowerCase() === 'manage' ? 'manager' : raw.toLowerCase();
-                                    return t(`profile.tiers.${lk}`, { defaultValue: raw.toUpperCase() });
-                                  })(),
-                                  date: subscription?.expires_at ? new Date(subscription.expires_at).toLocaleDateString() : '',
-                                })
+                              ? (() => {
+                                  if (isTester) {
+                                    return t('profile.subTesterSummary', {
+                                      defaultValue: 'Active: Professional Plan (Tester Group - Free)',
+                                    });
+                                  }
+                                  const raw = subscription?.tier || tierName;
+                                  const lk = raw.toLowerCase() === 'manage' ? 'manager' : raw.toLowerCase();
+                                  const planLabel = t(`profile.tiers.${lk}`, { defaultValue: raw.toUpperCase() });
+                                  const rawExp = subscription?.expires_at;
+                                  const parsedExp = rawExp ? new Date(rawExp) : null;
+                                  const dateStr =
+                                    parsedExp && !Number.isNaN(parsedExp.getTime())
+                                      ? parsedExp.toLocaleDateString()
+                                      : '';
+                                  return dateStr
+                                    ? t('profile.subActiveSummary', {
+                                        defaultValue: 'Active: {{plan}} plan (Expires: {{date}})',
+                                        plan: planLabel,
+                                        date: dateStr,
+                                      })
+                                    : t('profile.subActiveNoExpiry', {
+                                        defaultValue: 'Active: {{plan}} plan',
+                                        plan: planLabel,
+                                      });
+                                })()
                               : `${t('profile.subFreeSummary', {
                                   defaultValue: 'Free Plan: {{count}} / {{capacity}} items used',
                                   count: closetCount,
