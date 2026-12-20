@@ -301,6 +301,9 @@ export default function Stylist() {
   const [calendarStartDate, setCalendarStartDate] = useStoreState(stylistUIStore, 'calendarStartDate');
   const [selectedOutfitForDetail, setSelectedOutfitForDetail] = useStoreState(stylistUIStore, 'selectedOutfitForDetail');
   const [plannerOutfit, setPlannerOutfit] = useState(null);
+  const [editingProposal] = useStoreState(shufflerUIStore, 'editingProposal');
+  const hasPlannerGarments = Boolean((plannerOutfit?.garments?.length > 0) || (plannerOutfit?.items?.length > 0));
+  const isActivelyEditingSavedOutfit = Boolean(editingProposal?.id && editingProposal?.sourceType === 'saved_outfit' && hasPlannerGarments);
   const [selectedSavedOutfit, setSelectedSavedOutfit] = useState(null);
   const [shareDetailModalOpen, setShareDetailModalOpen] = useStoreState(stylistUIStore, 'shareDetailModalOpen');
   const [detailDressingRoomOpen, setDetailDressingRoomOpen] = useState(false);
@@ -3139,12 +3142,15 @@ export default function Stylist() {
                       onOpenCalendar={() => setCalendarModalOpen(true)}
                       onOutfitChange={setPlannerOutfit}
                     />
-                    <OutfitPlannerPane
-                      plannerOutfit={plannerOutfit}
-                      closetItems={closetItems}
-                      user={user}
-                      onReplaceItem={requestShufflerSlotReplacement}
-                    />
+                    {hasPlannerGarments && (
+                      <OutfitPlannerPane
+                        plannerOutfit={plannerOutfit}
+                        closetItems={closetItems}
+                        user={user}
+                        onReplaceItem={requestShufflerSlotReplacement}
+                      />
+                    )}
+                    {!isActivelyEditingSavedOutfit && (
                     <section className='bg-white p-5 mt-5 shadow-sm border border-border rounded-[12px]'>
                       <div className="w-full">
                         {selectedSavedOutfit ? (
@@ -3324,6 +3330,7 @@ export default function Stylist() {
                         )}
                       </div>
                     </section>
+                    )}
                   </TabsContent>
                   <TabsContent value="match">
                     {selectedOutfitForDetail ? (

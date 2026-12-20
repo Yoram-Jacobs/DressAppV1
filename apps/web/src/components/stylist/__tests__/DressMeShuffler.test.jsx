@@ -9,6 +9,7 @@ const mockSaveOutfit = jest.fn();
 const mockUpdateSavedOutfit = jest.fn();
 const mockPrewarmDaily = jest.fn(() => Promise.resolve({ calendarEvents: [] }));
 const mockEmptyCalendarEvents = [];
+const mockEmblaApis = [];
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -53,8 +54,12 @@ jest.mock('embla-carousel-react', () => {
               listeners[evt] = listeners[evt].filter((fn) => fn !== cb);
             }
           },
+          __emit: (evt) => {
+            (listeners[evt] || []).forEach((cb) => cb(api));
+          },
           reInit: jest.fn(),
         };
+        mockEmblaApis.push(api);
         ref.current = [jest.fn(), api];
       }
       return ref.current;
@@ -515,5 +520,90 @@ describe('DressMeShuffler Daily Proposal Editing', () => {
       expect.arrayContaining(['top-1', 'bottom-1', 'shoes-1', 'hat-cap'])
     );
     expect(onSaveSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  test('carousel selection circles toggle items, preserve selection across scroll, and Cancel clears selection', async () => {
+    mockEmblaApis.length = 0;
+    const onOutfitChange = jest.fn();
+
+    render(
+      <DressMeShuffler
+        closetItems={mockSampleItems}
+        onOutfitChange={onOutfitChange}
+      />
+    );
+
+    const saveBtn = screen.getByTestId('shuffler-save-btn');
+    expect(saveBtn).toBeDisabled();
+
+    // Unselected item renders a visible selection circle button
+    const topCircles = await screen.findAllByTestId('carousel-select-circle-top-top-1');
+    expect(topCircles[0]).toHaveAttribute('aria-pressed', 'false');
+
+    // Click selection circle -> selects item, emits it on canvas, enables Save
+    await act(async () => {
+      fireEvent.click(topCircles[0]);
+    });
+    expect(topCircles[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(saveBtn).not.toBeDisabled();
+    const lastAfterSelect = onOutfitChange.mock.calls[onOutfitChange.mock.calls.length - 1][0];
+    expect(lastAfterSelect.garments.map((g) => g.closet_item_id)).toContain('top-1');
+
+    // Scrolling any carousel must NOT clear selected items or disable Save
+    await act(async () => {
+      mockEmblaApis.forEach((api) => api.__emit('scroll'));
+    });
+    expect(topCircles[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(saveBtn).not.toBeDisabled();
+    const lastAfterScroll = onOutfitChange.mock.calls[onOutfitChange.mock.calls.length - 1][0];
+    expect(lastAfterScroll.garments.map((g) => g.closet_item_id)).toContain('top-1');
+
+    // Clicking selected circle again deselects the item
+    await act(async () => {
+      fireEvent.click(topCircles[0]);
+    });
+    expect(topCircles[0]).toHaveAttribute('aria-pressed', 'false');
+    expect(saveBtn).toBeDisabled();
+    const lastAfterDeselect = onOutfitChange.mock.calls[onOutfitChange.mock.calls.length - 1][0];
+    expect(lastAfterDeselect.garments).toHaveLength(0);
+  });
+
+  test('cancelling an edited proposal clears selections and emits empty garments', async () => {
+    const onOutfitChange = jest.fn();
+    shufflerUIStore.set({
+      editingProposal: {
+        id: 'saved-cancel-1',
+        sourceType: 'saved_outfit',
+        name: 'Cancel Test Look',
+        items: [
+          { closet_item_id: 'top-1', role: 'top', name: 'White Cotton Crewneck Tee', category: 'top' },
+        ],
+        loadToken: Date.now() + 10,
+      },
+    });
+
+    render(
+      <DressMeShuffler
+        closetItems={mockSampleItems}
+        onOutfitChange={onOutfitChange}
+      />
+    );
+
+    const saveBtn = await screen.findByTestId('shuffler-save-btn');
+    const saveAsNewBtn = screen.getByTestId('shuffler-save-as-new-btn');
+    await waitFor(() => {
+      expect(saveBtn).not.toBeDisabled();
+      expect(saveAsNewBtn).not.toBeDisabled();
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('planner-cancel-edit-proposal-btn'));
+    });
+
+    await waitFor(() => {
+      const lastPayload = onOutfitChange.mock.calls[onOutfitChange.mock.calls.length - 1][0];
+      expect(lastPayload.garments).toHaveLength(0);
+    });
+    expect(screen.queryByTestId('planner-editing-proposal-banner')).not.toBeInTheDocument();
   });
 });

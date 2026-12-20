@@ -329,8 +329,14 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     filteredBottoms.length, filteredShoes.length, filteredAccessories.length
   ]);
 
-  // Global handler to clear selections and close floater when scrolling
+  // Clear only the floater popover while scrolling carousels; keep selected outfit pieces intact
+  // so programmatic scrollTo or browsing other carousels never wipes selections or disables Save/Update.
   const handleStartScroll = () => {
+    setActiveFloaterItemId(null);
+  };
+
+  // Explicitly clear all selected garments across every carousel (used on Cancel / after completing an edit session).
+  const clearAllSelections = () => {
     setOuterwearSelectedIdx(null);
     setOuterwearShellSelectedIdx(null);
     setTopSelectedIdx(null);
@@ -472,12 +478,12 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
     const rawShoes = items.filter(it => isMatchCategory(it, ['footwear', 'shoes', 'shoe']));
     const rawAccessories = items.filter(it => isMatchCategory(it, ['accessories', 'accessory', 'headwear', 'jewelry', 'belt', 'watch', 'hat', 'glasses']));
 
-    const propOw = propItems.filter((it) => String(it?.role || '').toLowerCase() === 'outerwear');
-    const propTop = propItems.find((it) => String(it?.role || '').toLowerCase() === 'top');
-    const propDress = propItems.find((it) => String(it?.role || '').toLowerCase() === 'dress');
-    const propBot = propItems.find((it) => String(it?.role || '').toLowerCase() === 'bottom');
+    const propOw = propItems.filter((it) => ['outerwear', 'mid_layer', 'outer_layer', 'outer_shell', 'shell', 'coat', 'jacket'].includes(String(it?.role || '').toLowerCase()));
+    const propTop = propItems.find((it) => ['top', 'base_layer', 'shirt', 'tops'].includes(String(it?.role || '').toLowerCase()));
+    const propDress = propItems.find((it) => ['dress', 'full_body', 'one_piece'].includes(String(it?.role || '').toLowerCase()));
+    const propBot = propItems.find((it) => ['bottom', 'bottoms'].includes(String(it?.role || '').toLowerCase()));
     const propShoes = propItems.find((it) => ['shoes', 'footwear'].includes(String(it?.role || '').toLowerCase()));
-    const propAcc = propItems.find((it) => ['accessory', 'headwear', 'hat', 'watch', 'glasses', 'bag', 'belt', 'scarf'].includes(String(it?.role || '').toLowerCase()));
+    const propAcc = propItems.find((it) => ['accessory', 'accessories', 'headwear', 'hat', 'watch', 'glasses', 'bag', 'belt', 'scarf', 'gloves', 'earrings'].includes(String(it?.role || '').toLowerCase()));
 
     if (propDress && !propTop) {
       setIsFullBodyMode(true);
@@ -696,19 +702,24 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       // Handle Full Body vs Separates
       if (res.full_body_id) {
         setIsFullBodyMode(true);
+        setTopSelectedIdx(null);
+        setBottomSelectedIdx(null);
         let fbIdx = filteredFullBodies.findIndex(it => it.id === res.full_body_id);
         if (fbIdx === -1) fbIdx = fullBodies.findIndex(it => it.id === res.full_body_id);
         if (fbIdx !== -1) {
           setFullBodyFocusIdx(fbIdx);
+          setFullBodySelectedIdx(fbIdx);
           fullBodyApi?.scrollTo(fbIdx, true);
         }
       } else {
         setIsFullBodyMode(false);
+        setFullBodySelectedIdx(null);
         if (res.top_id) {
           let tIdx = filteredTops.findIndex(it => it.id === res.top_id);
           if (tIdx === -1) tIdx = tops.findIndex(it => it.id === res.top_id);
           if (tIdx !== -1) {
             setTopFocusIdx(tIdx);
+            setTopSelectedIdx(tIdx);
             topApi?.scrollTo(tIdx, true);
           }
         }
@@ -717,6 +728,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
           if (bIdx === -1) bIdx = bottoms.findIndex(it => it.id === res.bottom_id);
           if (bIdx !== -1) {
             setBottomFocusIdx(bIdx);
+            setBottomSelectedIdx(bIdx);
             bottomApi?.scrollTo(bIdx, true);
           }
         }
@@ -728,6 +740,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
         if (oIdx === -1) oIdx = outerwears.findIndex(it => it.id === res.outerwear_id);
         if (oIdx !== -1) {
           setOuterwearFocusIdx(oIdx);
+          setOuterwearSelectedIdx(oIdx);
           outerwearApi?.scrollTo(oIdx, true);
         }
       }
@@ -737,6 +750,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
         if (sIdx === -1) sIdx = shoes.findIndex(it => it.id === res.shoes_id);
         if (sIdx !== -1) {
           setShoeFocusIdx(sIdx);
+          setShoeSelectedIdx(sIdx);
           shoeApi?.scrollTo(sIdx, true);
         }
       }
@@ -747,6 +761,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
         if (aIdx === -1) aIdx = accessories.findIndex(it => it.id === res.accessory_id);
         if (aIdx !== -1) {
           setAccessoryFocusIdx(aIdx);
+          setAccessorySelectedIdx(aIdx);
           accessoryApi?.scrollTo(aIdx, true);
         }
       }
@@ -1020,6 +1035,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
         toast.success(t('stylist.dailyProposalUpdated', { defaultValue: 'Daily suggestion updated!' }));
         const targetDate = updatedProp?.date || editingProposal.date;
         setEditingProposal(null);
+        clearAllSelections();
         if (typeof onDailyUpdateSuccess === 'function' && updatedProp) {
           onDailyUpdateSuccess(updatedProp, targetDate);
         }
@@ -1042,6 +1058,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
         const finalOutfit = updated?.outfit || updated;
         toast.success(t('outfits.editSuccess', { defaultValue: 'Outfit updated successfully!' }));
         setEditingProposal(null);
+        clearAllSelections();
         if (typeof onSavedOutfitUpdateSuccess === 'function' && finalOutfit) {
           onSavedOutfitUpdateSuccess(finalOutfit);
         }
@@ -1067,6 +1084,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
       await api.saveOutfit(body);
       if (editingProposal?.id) {
         setEditingProposal(null);
+        clearAllSelections();
       }
       toast.success(t('stylist.outfitSaved', { defaultValue: 'Outfit saved to your diary!' }));
       if (typeof onSaveSuccess === 'function') {
@@ -1081,13 +1099,6 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
 
   const handleCloseFloater = () => {
     setActiveFloaterItemId(null);
-    setOuterwearSelectedIdx(null);
-    setOuterwearShellSelectedIdx(null);
-    setTopSelectedIdx(null);
-    setFullBodySelectedIdx(null);
-    setBottomSelectedIdx(null);
-    setShoeSelectedIdx(null);
-    setAccessorySelectedIdx(null);
   };
 
   const rowIcons = {
@@ -1193,7 +1204,7 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                 duplicatedList.map((item, itemIdx) => {
                   const imageUrl = bestImageUrl(item);
                   const isFocused = itemIdx === focusIdx && !isRestricted && (!isOptional || isIncluded);
-                  const isSelected = itemIdx === selectedIdx;
+                  const isSelected = selectedIdx !== null && list.length > 0 && (itemIdx % list.length) === (selectedIdx % list.length);
                   return (
                     <CarouselItem
                       key={`${item.id}-${itemIdx}`}
@@ -1207,13 +1218,33 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                             : 'scale-92 opacity-55 z-0 hover:opacity-85'}
                     ${isSelected ? '!border-[#2f6e51] !shadow-[0_4px_14px_rgba(47,110,81,0.16)]' : ''}`}
                       >
-                        {isSelected && (
-                          <span className="absolute top-[5px] right-[5px] w-5 h-5 rounded-full bg-[#2f6e51] flex items-center justify-center z-[5] shadow-[0_2px_4px_rgba(0,0,0,0.15)]">
+                        <button
+                          type="button"
+                          data-testid={`carousel-select-circle-${roleKey}-${item.id}`}
+                          aria-pressed={isSelected}
+                          aria-label={t('common.toggleItem', { defaultValue: 'Toggle item' })}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (isSpinning) return;
+                            if (isSelected) {
+                              setIdx(null);
+                              setActiveFloaterItemId(null);
+                            } else {
+                              handleItemClick(itemIdx, item);
+                            }
+                          }}
+                          className={`absolute top-[5px] end-[5px] w-5 h-5 rounded-full border-2 flex items-center justify-center z-[5] transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#2f6e51] border-[#2f6e51] shadow-[0_2px_4px_rgba(0,0,0,0.15)]'
+                              : 'bg-white/95 border-[#b5b1a7] hover:border-[#2f6e51] shadow-[0_1px_3px_rgba(0,0,0,0.1)]'
+                          }`}
+                        >
+                          {isSelected && (
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                               <path d="M20 6L9 17L4 12" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
-                          </span>
-                        )}
+                          )}
+                        </button>
                         {imageUrl ? (
                           <img
                             src={imageUrl}
@@ -1507,7 +1538,10 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => setEditingProposal(null)}
+                  onClick={() => {
+                    setEditingProposal(null);
+                    clearAllSelections();
+                  }}
                   className="h-7 px-2.5 text-xs rounded-full text-[var(--dark-color)] hover:bg-white/80"
                   data-testid="planner-cancel-edit-proposal-btn"
                 >
@@ -1680,10 +1714,25 @@ export default function DressMeShuffler({ onSaveSuccess, onDailyUpdateSuccess, o
                         key={subType}
                         type="button"
                         onClick={() => {
+                          const currentlySelectedItem = accessorySelectedIdx != null && filteredAccessories.length > 0
+                            ? filteredAccessories[accessorySelectedIdx % filteredAccessories.length]
+                            : null;
+                          const nextList = subType === 'all'
+                            ? baseFilteredAccessories
+                            : baseFilteredAccessories.filter((it) => detectAccessoryRole(it) === subType);
+                          const preservedIdx = currentlySelectedItem
+                            ? nextList.findIndex((it) => it?.id === currentlySelectedItem.id)
+                            : -1;
                           setAccessorySubFilter(subType);
-                          setAccessoryFocusIdx(0);
-                          setAccessorySelectedIdx(null);
-                          accessoryApi?.scrollTo(0, false);
+                          if (preservedIdx !== -1) {
+                            setAccessoryFocusIdx(preservedIdx);
+                            setAccessorySelectedIdx(preservedIdx);
+                            accessoryApi?.scrollTo(preservedIdx, false);
+                          } else {
+                            setAccessoryFocusIdx(0);
+                            setAccessorySelectedIdx(null);
+                            accessoryApi?.scrollTo(0, false);
+                          }
                         }}
                         className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full border transition-colors cursor-pointer ${
                           (accessorySubFilter || 'all') === subType
