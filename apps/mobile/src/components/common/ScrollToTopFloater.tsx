@@ -76,13 +76,8 @@ export function ScrollToTopFloater({
     height: size,
     borderRadius: size / 2,
     backgroundColor: colors.brand || '#9333ea',
+    ...(left !== undefined ? { left } : { right }),
   };
-
-  if (left !== undefined) {
-    dynamicStyle.left = left;
-  } else {
-    dynamicStyle.right = right;
-  }
 
   return (
     <TouchableOpacity

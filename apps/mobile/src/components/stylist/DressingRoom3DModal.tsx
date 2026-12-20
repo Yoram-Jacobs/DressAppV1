@@ -304,7 +304,7 @@ function DressingRoom3DModalContent(props: DressingRoom3DModalProps): React.JSX.
             </View>
           ) : (
             <>
-              <WebView
+              <WebView<{}>
                 key={`dressing-room-3d-wv-${webViewKey}`}
                 ref={webViewRef}
                 source={{ uri: embedUrl }}

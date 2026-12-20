@@ -546,7 +546,7 @@ export function TrendScoutScreen() {
                   </Text>
                 </TouchableOpacity>
               </View>
-            ) : null
+            ) : undefined
           }
           ListFooterComponent={
             !isPaying ? (
@@ -569,7 +569,7 @@ export function TrendScoutScreen() {
                   </Text>
                 </TouchableOpacity>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}

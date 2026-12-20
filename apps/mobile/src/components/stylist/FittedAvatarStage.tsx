@@ -139,7 +139,7 @@ export function FittedAvatarStage({
         { height, backgroundColor: bgColor || 'transparent' },
       ]}
     >
-      <WebView
+      <WebView<{}>
         key={`avatar-stage-wv-${webViewKey}`}
         ref={webViewRef}
         source={{ uri: embedUrl }}

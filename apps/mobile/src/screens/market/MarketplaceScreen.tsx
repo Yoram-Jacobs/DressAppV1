@@ -99,8 +99,8 @@ export function MarketplaceScreen() {
   const [showScrollTop, setShowScrollTop] = useState(false);
 
   // Horizontal chips refs for RTL auto-alignment
-  const intentScrollRef = useRef<ScrollView>(null);
-  const catScrollRef = useRef<ScrollView>(null);
+  const intentScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const catScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const hasScrolledIntentRef = useRef(false);
   const hasScrolledCatRef = useRef(false);
 

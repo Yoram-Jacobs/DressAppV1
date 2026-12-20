@@ -139,7 +139,7 @@ export function StylistChatView({ onSelectOutfitForTryOn }: StylistChatViewProps
     prompt: '',
   });
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 

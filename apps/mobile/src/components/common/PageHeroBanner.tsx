@@ -34,7 +34,7 @@ export function PageHeroBanner({
       {/* Background image */}
       {resolvedSource ? (
         <Image
-          source={resolvedSource}
+          source={resolvedSource as any}
           style={[styles.bgImage, isRtl && styles.rtlFlip]}
           contentFit="cover"
           transition={300}

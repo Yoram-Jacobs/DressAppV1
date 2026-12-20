@@ -31,7 +31,7 @@ export type ViewProps = React.ComponentProps<typeof RNView> & {
 };
 
 export const View = (props: ViewProps) => {
-  return useCssElement(RNView, props, { className: 'style' });
+  return useCssElement(RNView as any, props, { className: 'style' });
 };
 View.displayName = 'CSS(View)';
 
@@ -41,7 +41,7 @@ export type TextProps = React.ComponentProps<typeof RNText> & {
 };
 
 export const Text = (props: TextProps) => {
-  return useCssElement(RNText, props, { className: 'style' });
+  return useCssElement(RNText as any, props, { className: 'style' });
 };
 Text.displayName = 'CSS(Text)';
 

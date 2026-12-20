@@ -138,7 +138,7 @@ export default function HomeScreen() {
   const s = makeStyles(colors);
 
   // Fast Scroll to Top floater state & scroll restoration
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const { onScroll: onRestorationScroll, scrollToTop: restorationScrollToTop } =
     useScreenScrollRestoration('Home', scrollViewRef);
   const [showScrollTop, setShowScrollTop] = useState(false);

@@ -39,7 +39,7 @@ export function useEmbedBridgeWebView({
   logTag = 'EmbedBridgeWebView',
 }: UseEmbedBridgeWebViewOptions) {
   const { i18n } = useTranslation();
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView<{}>>(null);
   const autoRetryCountRef = useRef(0);
 
   const [isLoading, setIsLoading] = useState(true);

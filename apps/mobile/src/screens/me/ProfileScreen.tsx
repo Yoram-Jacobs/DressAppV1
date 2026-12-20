@@ -112,7 +112,7 @@ export function ProfileScreen() {
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
 
   // Fast Scroll to Top floater state & scroll restoration
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const { onScroll: onRestorationScroll, scrollToTop: restorationScrollToTop } =
     useScreenScrollRestoration('Profile', scrollViewRef);
   const [showScrollTop, setShowScrollTop] = useState(false);

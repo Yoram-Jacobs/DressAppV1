@@ -8,9 +8,7 @@
     ],
     "nohoist": [
       "**/nativewind",
-      "**/nativewind/**",
-      "**/react-native-css",
-      "**/react-native-css/**"
+      "**/react-native-css"
     ]
   },
   "devDependencies": {
@@ -27,6 +25,8 @@
   },
   "resolutions": {
     "lightningcss": "1.30.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "reselect": "5.1.1",
     "media-typer": "0.3.0",
     "cross-spawn": "^7.1.2",

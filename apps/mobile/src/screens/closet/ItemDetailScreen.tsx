@@ -239,7 +239,7 @@ export function ItemDetailScreen() {
   const { user } = useUserStore();
   const { isFree, canAccessReanalyzer, aiReconstructionCredits } = useTierLimits();
   const isRtl = I18nManager.isRTL;
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const itemId = route.params?.itemId;
 

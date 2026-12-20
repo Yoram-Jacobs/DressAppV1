@@ -201,7 +201,7 @@ export function CreateCampaignScreen() {
               activeOutlineColor={colors.accent} textColor={colors.foreground} style={s.input} />
           )} />
 
-          <TouchableOpacity style={s.submitBtn} onPress={handleSubmit(onSubmit)}>
+          <TouchableOpacity style={s.submitBtn} onPress={() => { void handleSubmit(onSubmit)(); }}>
             <Text style={s.submitBtnText}>{t('campaigns.createAndSubmit', { defaultValue: 'Create & submit for approval' })}</Text>
           </TouchableOpacity>
 

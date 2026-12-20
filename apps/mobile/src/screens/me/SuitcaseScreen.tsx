@@ -180,8 +180,8 @@ export function SuitcaseScreen() {
   const [simulating, setSimulating] = useState(false);
 
   // Scroll + Focus Refs
-  const scrollViewRef = useRef<ScrollView>(null);
-  const chatInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const chatInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const { onScroll: onRestorationScroll, scrollToTop: restorationScrollToTop } =
     useScreenScrollRestoration('Suitcase', scrollViewRef);
   const [showScrollTop, setShowScrollTop] = useState(false);

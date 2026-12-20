@@ -6,6 +6,7 @@
  */
 
 import { api } from '@mobile/lib/api';
+import { toCountryCode } from '@mobile/lib/country';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore, useEffect } from 'react';
 import {

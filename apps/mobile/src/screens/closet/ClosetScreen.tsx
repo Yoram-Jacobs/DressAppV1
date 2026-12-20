@@ -194,7 +194,7 @@ export function ClosetScreen() {
   const flatListRef = useRef<FlatList>(null);
   const { onScroll: onRestorationScroll, scrollToTop: restorationScrollToTop } =
     useScreenScrollRestoration('Closet', flatListRef);
-  const flatListContainerRef = useRef<View>(null);
+  const flatListContainerRef = useRef<React.ComponentRef<typeof View>>(null);
   const flatListLayoutRef = useRef<{ pageX: number; pageY: number; width: number; height: number } | null>(null);
   const scrollOffsetRef = useRef(0);
   const lastTouchPosRef = useRef({ pageX: 0, pageY: 0 });
@@ -1252,7 +1252,7 @@ export function ClosetScreen() {
           ref={flatListContainerRef}
           style={{ flex: 1 }}
           onLayout={() => {
-            flatListContainerRef.current?.measureInWindow?.((x, y, width, height) => {
+            flatListContainerRef.current?.measureInWindow?.((x: number, y: number, width: number, height: number) => {
               flatListLayoutRef.current = { pageX: x, pageY: y, width, height };
             });
           }}

@@ -175,7 +175,7 @@ export function ImportWardrobeSection() {
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
   // Tab #3 state: In-App WebView Scanner
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView<{}>>(null);
   const [webScanning, setWebScanning] = useState(false);
   const [webFoundCount, setWebFoundCount] = useState(0);
   const [webSavedCount, setWebSavedCount] = useState(0);
@@ -413,7 +413,7 @@ export function ImportWardrobeSection() {
         visible={modalVisible}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => !uploadingMedia && setModalVisible(false)}
+        onRequestClose={() => { if (!uploadingMedia) setModalVisible(false); }}
       >
         <SafeAreaView style={[styles.modalContainer, { backgroundColor: colors.background }]}>
           {/* Modal Header */}
@@ -588,7 +588,7 @@ export function ImportWardrobeSection() {
                 </Text>
               </View>
 
-              <WebView
+              <WebView<{}>
                 ref={webViewRef}
                 source={{ uri: selectedApp.loginUrl }}
                 style={{ flex: 1 }}
