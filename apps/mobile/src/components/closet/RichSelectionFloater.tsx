@@ -1,11 +1,12 @@
 /**
  * apps/mobile/src/components/closet/RichSelectionFloater.tsx
  *
- * Floating multi-action capsule for Closet Studio batch operations.
- * Matches DressApp-web Rich Selection Floater:
+ * In-flow horizontal multi-action bar for Closet Studio batch operations.
+ * Sits directly above the garment grid/list (never overlapping garments,
+ * filter pills, view-mode toggles, or the bottom camera FAB).
  *   - Selected count badge (✔ N)
  *   - Select All / Clear toggle (CheckSquare / Square)
- *   - Complete Outfit AI magic wand (Wand2 / Sparkles)
+ *   - Complete Outfit AI magic wand (Sparkles)
  *   - Group selected items into sets (ListChecks)
  *   - Batch Tag items (Tag)
  *   - Batch Delete items (Trash2)
@@ -18,7 +19,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  I18nManager,
   ActivityIndicator,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,7 @@ import * as Lucide from 'lucide-react-native';
 
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, spacing, radii, shadows } from '@mobile/theme/tokens';
+import { isRtl as isRtlLang } from '@mobile/lib/i18n';
 
 export interface RichSelectionFloaterProps {
   selectedCount: number;
@@ -42,7 +43,7 @@ export interface RichSelectionFloaterProps {
 
 export function RichSelectionFloater({
   selectedCount,
-  totalVisibleCount,
+  totalVisibleCount: _totalVisibleCount,
   isAllSelected,
   onToggleSelectAll,
   onCompleteOutfit,
@@ -52,30 +53,37 @@ export function RichSelectionFloater({
   onClose,
   deleting = false,
 }: RichSelectionFloaterProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, isDark } = useTheme();
-  const isRtl = I18nManager.isRTL;
+  const isRtl = isRtlLang((i18n.language || 'en').split('-')[0].toLowerCase());
 
   const hasSelection = selectedCount > 0;
   const canGroup = selectedCount >= 2;
 
   return (
     <View
+      testID="closet-selection-action-bar"
       style={[
-        styles.floaterContainer,
-        isRtl ? styles.floaterLeft : styles.floaterRight,
+        styles.barContainer,
         {
-          backgroundColor: isDark ? 'rgba(24, 24, 27, 0.94)' : 'rgba(255, 255, 255, 0.94)',
+          flexDirection: isRtl ? 'row-reverse' : 'row',
+          backgroundColor: isDark ? '#18181B' : '#FFFFFF',
           borderColor: colors.border,
         },
       ]}
     >
       {/* 1. Counter Badge */}
       <TouchableOpacity
-        style={styles.countBadge}
+        style={[
+          styles.countBadge,
+          { flexDirection: isRtl ? 'row-reverse' : 'row' },
+        ]}
         onPress={onToggleSelectAll}
         activeOpacity={0.7}
-        accessibilityLabel={t('closet.selectedCount', { count: selectedCount, defaultValue: '{{count}} selected' })}
+        accessibilityLabel={t('closet.selectedCount', {
+          count: selectedCount,
+          defaultValue: '{{count}} selected',
+        })}
       >
         <Lucide.CheckCircle2 size={16} color={colors.accent} />
         <Text style={[styles.countText, { color: colors.foreground }]}>
@@ -85,86 +93,116 @@ export function RichSelectionFloater({
 
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-      {/* 2. Select All / Clear */}
-      <TouchableOpacity
-        style={styles.actionBtn}
-        onPress={onToggleSelectAll}
-        activeOpacity={0.7}
-        accessibilityLabel={isAllSelected ? t('common.clear', { defaultValue: 'Clear' }) : t('common.selectAll', { defaultValue: 'Select All' })}
-      >
-        {isAllSelected ? (
-          <Lucide.Square size={18} color={colors.foreground} />
-        ) : (
-          <Lucide.CheckSquare size={18} color={colors.foreground} />
-        )}
-      </TouchableOpacity>
-
-      {/* 3. Magic Wand (Outfit Completion) */}
-      <TouchableOpacity
-        style={[styles.actionBtn, !hasSelection && styles.disabledBtn]}
-        onPress={onCompleteOutfit}
-        disabled={!hasSelection}
-        activeOpacity={0.7}
-        accessibilityLabel={t('outfitCompletion.cta', { defaultValue: 'Complete Look' })}
-      >
-        <View style={hasSelection ? [styles.iconCircle, { backgroundColor: 'rgba(31, 111, 107, 0.12)' }] : null}>
-          <Lucide.Sparkles
-            size={18}
-            color={hasSelection ? colors.accent : colors.mutedFg}
-          />
-        </View>
-      </TouchableOpacity>
-
-      {/* 4. Group Selected Items (Coordinated Set) */}
-      <TouchableOpacity
-        style={[styles.actionBtn, !canGroup && styles.disabledBtn]}
-        onPress={onGroupSelected}
-        disabled={!canGroup}
-        activeOpacity={0.7}
-        accessibilityLabel={t('closet.groupSelected', { defaultValue: 'Group' })}
-      >
-        <View style={canGroup ? [styles.iconCircle, { backgroundColor: isDark ? '#27272a' : '#f4f4f5' }] : null}>
-          <Lucide.ListChecks
-            size={18}
-            color={canGroup ? colors.foreground : colors.mutedFg}
-          />
-        </View>
-      </TouchableOpacity>
-
-      {/* 5. Batch Tag Items */}
-      <TouchableOpacity
-        style={[styles.actionBtn, !hasSelection && styles.disabledBtn]}
-        onPress={onTagSelected}
-        disabled={!hasSelection}
-        activeOpacity={0.7}
-        accessibilityLabel={t('closet.tagSelected', { defaultValue: 'Tag' })}
-      >
-        <View style={hasSelection ? [styles.iconCircle, { backgroundColor: isDark ? '#27272a' : '#f4f4f5' }] : null}>
-          <Lucide.Tag
-            size={17}
-            color={hasSelection ? colors.foreground : colors.mutedFg}
-          />
-        </View>
-      </TouchableOpacity>
-
-      {/* 6. Batch Delete Items */}
-      <TouchableOpacity
+      {/* Center Action Icons */}
+      <View
         style={[
-          styles.actionBtn,
-          styles.deleteBtn,
-          !hasSelection && styles.disabledDeleteBtn,
+          styles.actionsGroup,
+          { flexDirection: isRtl ? 'row-reverse' : 'row' },
         ]}
-        onPress={onDeleteSelected}
-        disabled={!hasSelection || deleting}
-        activeOpacity={0.8}
-        accessibilityLabel={t('common.delete', { defaultValue: 'Delete' })}
       >
-        {deleting ? (
-          <ActivityIndicator size="small" color="#FFF" />
-        ) : (
-          <Lucide.Trash2 size={17} color="#FFF" />
-        )}
-      </TouchableOpacity>
+        {/* 2. Select All / Clear */}
+        <TouchableOpacity
+          style={styles.actionBtn}
+          onPress={onToggleSelectAll}
+          activeOpacity={0.7}
+          accessibilityLabel={
+            isAllSelected
+              ? t('common.clear', { defaultValue: 'Clear' })
+              : t('common.selectAll', { defaultValue: 'Select All' })
+          }
+        >
+          {isAllSelected ? (
+            <Lucide.Square size={18} color={colors.foreground} />
+          ) : (
+            <Lucide.CheckSquare size={18} color={colors.foreground} />
+          )}
+        </TouchableOpacity>
+
+        {/* 3. Magic Wand (Outfit Completion) */}
+        <TouchableOpacity
+          style={[styles.actionBtn, !hasSelection && styles.disabledBtn]}
+          onPress={onCompleteOutfit}
+          disabled={!hasSelection}
+          activeOpacity={0.7}
+          accessibilityLabel={t('outfitCompletion.cta', { defaultValue: 'Complete Look' })}
+        >
+          <View
+            style={
+              hasSelection
+                ? [styles.iconCircle, { backgroundColor: 'rgba(31, 111, 107, 0.12)' }]
+                : null
+            }
+          >
+            <Lucide.Sparkles
+              size={18}
+              color={hasSelection ? colors.accent : colors.mutedFg}
+            />
+          </View>
+        </TouchableOpacity>
+
+        {/* 4. Group Selected Items (Coordinated Set) */}
+        <TouchableOpacity
+          style={[styles.actionBtn, !canGroup && styles.disabledBtn]}
+          onPress={onGroupSelected}
+          disabled={!canGroup}
+          activeOpacity={0.7}
+          accessibilityLabel={t('closet.groupSelected', { defaultValue: 'Group' })}
+        >
+          <View
+            style={
+              canGroup
+                ? [styles.iconCircle, { backgroundColor: isDark ? '#27272a' : '#f4f4f5' }]
+                : null
+            }
+          >
+            <Lucide.ListChecks
+              size={18}
+              color={canGroup ? colors.foreground : colors.mutedFg}
+            />
+          </View>
+        </TouchableOpacity>
+
+        {/* 5. Batch Tag Items */}
+        <TouchableOpacity
+          style={[styles.actionBtn, !hasSelection && styles.disabledBtn]}
+          onPress={onTagSelected}
+          disabled={!hasSelection}
+          activeOpacity={0.7}
+          accessibilityLabel={t('closet.tagSelected', { defaultValue: 'Tag' })}
+        >
+          <View
+            style={
+              hasSelection
+                ? [styles.iconCircle, { backgroundColor: isDark ? '#27272a' : '#f4f4f5' }]
+                : null
+            }
+          >
+            <Lucide.Tag
+              size={17}
+              color={hasSelection ? colors.foreground : colors.mutedFg}
+            />
+          </View>
+        </TouchableOpacity>
+
+        {/* 6. Batch Delete Items */}
+        <TouchableOpacity
+          style={[
+            styles.actionBtn,
+            styles.deleteBtn,
+            !hasSelection && styles.disabledDeleteBtn,
+          ]}
+          onPress={onDeleteSelected}
+          disabled={!hasSelection || deleting}
+          activeOpacity={0.8}
+          accessibilityLabel={t('common.delete', { defaultValue: 'Delete' })}
+        >
+          {deleting ? (
+            <ActivityIndicator size="small" color="#FFF" />
+          ) : (
+            <Lucide.Trash2 size={17} color="#FFF" />
+          )}
+        </TouchableOpacity>
+      </View>
 
       <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -182,51 +220,52 @@ export function RichSelectionFloater({
 }
 
 const styles = StyleSheet.create({
-  floaterContainer: {
-    position: 'absolute',
-    top: 148,
-    zIndex: 100,
-    width: 52,
-    borderRadius: 26,
+  barContainer: {
+    marginHorizontal: spacing[4],
+    marginTop: spacing[2],
+    marginBottom: spacing[1],
+    paddingHorizontal: spacing[2.5],
+    paddingVertical: 6,
+    borderRadius: radii.full,
     borderWidth: 1,
-    paddingVertical: 8,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    ...shadows.lg,
-    elevation: 8,
-  },
-  floaterRight: {
-    right: 14,
-  },
-  floaterLeft: {
-    left: 14,
+    justifyContent: 'space-between',
+    gap: spacing[2],
+    ...shadows.sm,
+    elevation: 3,
   },
   countBadge: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 3,
+    gap: 4,
+    paddingHorizontal: 4,
+    minWidth: 36,
   },
   countText: {
     fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.xs,
+    fontSize: fontSizes.sm,
   },
   divider: {
-    width: 28,
-    height: 1,
+    width: 1,
+    height: 22,
+  },
+  actionsGroup: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+    gap: 2,
   },
   actionBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 19,
+    borderRadius: 18,
   },
   iconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },

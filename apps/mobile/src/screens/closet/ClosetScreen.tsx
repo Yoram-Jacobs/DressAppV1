@@ -1156,6 +1156,25 @@ export function ClosetScreen() {
         </View>
       </View>
 
+      {/* ── Rich Selection Action Bar (in-flow above grid, zero overlap) ── */}
+      {selectMode && (
+        <RichSelectionFloater
+          selectedCount={selectedIds.size}
+          totalVisibleCount={displayItems.length}
+          isAllSelected={isAllSelected}
+          onToggleSelectAll={handleToggleSelectAll}
+          onCompleteOutfit={() => setCompletionOpen(true)}
+          onGroupSelected={handleGroupSelected}
+          onTagSelected={handleTagSelected}
+          onDeleteSelected={handleBatchDelete}
+          onClose={() => {
+            setSelectedIds(new Set());
+            setSelectMode(false);
+          }}
+          deleting={loading}
+        />
+      )}
+
       {/* ── Garment Grid / List ──────────────────────────────────────── */}
       {(loading || (!isLoaded && items.length === 0)) ? (
         <LoadingVideo message={t('closet.loadingWardrobe', { defaultValue: 'Loading your wardrobe…' })} />
@@ -1269,25 +1288,6 @@ export function ClosetScreen() {
             }
           />
         </View>
-      )}
-
-      {/* ── Rich Selection Floater ────────────────────────────────────── */}
-      {selectMode && (
-        <RichSelectionFloater
-          selectedCount={selectedIds.size}
-          totalVisibleCount={displayItems.length}
-          isAllSelected={isAllSelected}
-          onToggleSelectAll={handleToggleSelectAll}
-          onCompleteOutfit={() => setCompletionOpen(true)}
-          onGroupSelected={handleGroupSelected}
-          onTagSelected={handleTagSelected}
-          onDeleteSelected={handleBatchDelete}
-          onClose={() => {
-            setSelectedIds(new Set());
-            setSelectMode(false);
-          }}
-          deleting={loading}
-        />
       )}
 
       {/* ── Fast Scroll To Top Floater ─────────────────────────────── */}
