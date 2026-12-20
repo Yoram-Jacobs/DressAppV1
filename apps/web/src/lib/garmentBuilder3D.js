@@ -11,6 +11,7 @@ import {
   DEFAULT_TORSO_MALE,
   DEFAULT_LEG_FEMALE,
   DEFAULT_LEG_MALE,
+  getFootAnatomy,
 } from './avatarAnatomyMath';
 import {
   RE_KURTA_ARCHETYPE,
@@ -451,6 +452,7 @@ function appendSideFlankTileStrip({
   yBottomRef: _yBottomRef,
   tileWorldW,
   tileWorldH,
+  ySlitTop = null,
 }) {
   const seamWeldPairs = [];
   // Identify contiguous left (theta < 0) and right (theta > 0) side-flank quad column spans
@@ -521,10 +523,16 @@ function appendSideFlankTileStrip({
 
     for (let i = 0; i < ny; i++) {
       for (let k = 0; k < nColVerts - 1; k++) {
+        const j = jMin + k;
         const a = stripStart + i * nColVerts + k;
         const b = a + 1;
         const c = a + nColVerts;
         const d = c + 1;
+        if (Number.isFinite(ySlitTop)) {
+          const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
+          const yQuadMid = 0.25 * (verts[a * 3 + 1] + verts[b * 3 + 1] + verts[c * 3 + 1] + verts[d * 3 + 1]);
+          if (Math.abs(Math.cos(thetaMid)) < SIDE_SLIT_COS_CUT && yQuadMid < ySlitTop) continue;
+        }
         tileIndices.push(a, c, b, b, c, d);
       }
     }
@@ -740,6 +748,100 @@ function appendTurnedUnderEdgeStrip({
  * Builds a complete, 360° watertight Dress geometry (bodice + neckline cut + skirt + sleeves)
  * sculpted directly from the photographed silhouette and cut parameters.
  */
+const SIDE_SLIT_COS_CUT = 0.17; // ~19° bilateral side slit when side_slits !== 'none'
+
+function resolveAnatomySilhouetteShape(garment, silhouetteShapeArg = null, { isBottom = false, isTop = false } = {}) {
+  const raw = String(
+    silhouetteShapeArg ||
+      garment?.garment_anatomy?.silhouette_shape ||
+      garment?.rawItem?.garment_anatomy?.silhouette_shape ||
+      ''
+  ).toLowerCase().trim();
+  if (!raw) return null;
+  switch (raw) {
+    case 'fitted':
+    case 'slim':
+    case 'bodycon':
+    case 'pencil':
+      return isBottom ? 'slim' : 'pencil';
+    case 'straight':
+    case 'column':
+    case 'regular':
+      return 'straight';
+    case 'a_line':
+    case 'aline':
+      return 'aline';
+    case 'flared':
+    case 'flare':
+    case 'wide':
+      return isBottom ? 'flared' : (isTop ? 'flared' : 'aline');
+    case 'mermaid':
+      return isTop ? 'straight' : 'mermaid';
+    case 'boxy':
+    case 'oversized':
+      return isTop ? 'boxy' : (isBottom ? 'wide' : 'straight');
+    case 'draped':
+    case 'loose':
+      return isTop ? 'draped' : (isBottom ? 'wide' : 'aline');
+    case 'ballgown':
+      return 'ballgown';
+    default:
+      return null;
+  }
+}
+
+function resolveAnatomySideSlits(garment, sideSlitsArg = null) {
+  const raw = String(
+    sideSlitsArg ||
+      garment?.garment_anatomy?.side_slits ||
+      garment?.rawItem?.garment_anatomy?.side_slits ||
+      ''
+  ).toLowerCase().trim();
+  if (raw === 'short' || raw === 'knee' || raw === 'thigh' || raw === 'none') return raw;
+  return 'none';
+}
+
+function resolveSideSlitTopY({ sideSlits, yBottom, yHip, isMale = false }) {
+  if (!sideSlits || sideSlits === 'none') return null;
+  const span = yHip - yBottom;
+  if (span < 0.08) return null;
+  if (sideSlits === 'short') {
+    return clamp(yBottom + Math.min(0.18, Math.max(0.08, span * 0.30)), yBottom + 0.04, yHip - 0.01);
+  }
+  if (sideSlits === 'knee') {
+    return clamp(isMale ? 0.56 : 0.54, yBottom + 0.06, yHip - 0.01);
+  }
+  if (sideSlits === 'thigh') {
+    return clamp(isMale ? 0.74 : 0.72, yBottom + 0.08, yHip - 0.01);
+  }
+  return null;
+}
+
+const FRONT_OPENING_CLOSURES = new Set(['button_up', 'zip_up', 'wrap', 'open_front']);
+
+function resolveHasFrontOpening({ garment = null, closureStyle = null, hasFrontOpeningArg = null, isOuterwear = false, isRobe = false } = {}) {
+  if (typeof hasFrontOpeningArg === 'boolean') return hasFrontOpeningArg;
+  const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
+  const effClosure = String(closureStyle || ga?.closure_style || '').toLowerCase().trim();
+  if (FRONT_OPENING_CLOSURES.has(effClosure)) return true;
+  if (ga?.has_front_opening === true) return true;
+  if (ga?.has_front_opening === false && !isRobe) return false;
+  if (effClosure === 'pullover') return false;
+  return Boolean(isRobe || (isOuterwear && ga?.has_front_opening === true));
+}
+
+const VALID_SLEEVE_CUT_STYLES = new Set(['standard', 'raglan', 'puff', 'bell', 'cap', 'cold_shoulder']);
+
+function resolveNormalizedSleeveCutStyle(sleeveCutStyleArg = null, garment = null) {
+  const raw = String(
+    sleeveCutStyleArg ||
+      garment?.garment_anatomy?.sleeve_cut_style ||
+      garment?.rawItem?.garment_anatomy?.sleeve_cut_style ||
+      'standard'
+  ).toLowerCase().trim();
+  return VALID_SLEEVE_CUT_STYLES.has(raw) ? raw : 'standard';
+}
+
 function resolveSleeveFactorFromAnatomy(garment) {
   const sl = garment?.garment_anatomy?.sleeve_length || garment?.rawItem?.garment_anatomy?.sleeve_length;
   switch (sl) {
@@ -779,7 +881,9 @@ function appendArmSleevesToGeometry({
   effLayerOffset: _effLayerOffset,
   torsoCzAtArmscye = null,
   shellMask = null,
+  sleeveCutStyle = 'standard',
 }) {
+  const cutStyle = VALID_SLEEVE_CUT_STYLES.has(sleeveCutStyle) ? sleeveCutStyle : 'standard';
   const sides = [-1, 1];
   const torsoVertCount = verts.length / 3;
   const minRoofYFilter = isMale ? 1.24 : 1.18;
@@ -852,7 +956,13 @@ function appendArmSleevesToGeometry({
 
   const vCuff = 0.84 - effSleeveFactor * 0.56;
   const useTile = Boolean(fabricTileConfig && tileIndices);
-  const tMax = Math.min(1.0, effSleeveFactor);
+  const rawTMax = Math.min(1.0, effSleeveFactor);
+  const tStart = cutStyle === 'cold_shoulder' ? Math.min(0.18, Math.max(0.08, rawTMax * 0.36)) : 0.0;
+  const tMax = cutStyle === 'cap'
+    ? Math.min(rawTMax, 0.28)
+    : cutStyle === 'cold_shoulder'
+      ? Math.max(rawTMax, tStart + 0.18)
+      : rawTMax;
   let usedWingTrace = false;
   const sleeveSeamPairs = [];
 
@@ -891,12 +1001,21 @@ function appendArmSleevesToGeometry({
     let rSum = 0;
     for (let i = 0; i <= nySleeve; i++) {
       const frac = i / nySleeve;
-      const t = frac * tMax;
+      const t = tStart + frac * (tMax - tStart);
       const sample = sampleArmAt(side, t);
       ringSamples.push(sample);
       const rootTuck = 0.94 + 0.06 * smoothstep(0.0, 0.24, t);
-      const cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
-      rSum += (sample.r + sleeveEase) * rootTuck * cuffScale;
+      let cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
+      let cutRadiusAdd = 0;
+      if (cutStyle === 'puff') {
+        cutRadiusAdd = Math.sin(clamp(frac / 0.88, 0, 1) * Math.PI) * 0.030;
+        cuffScale *= 1 - 0.16 * smoothstep(0.76, 1.0, frac);
+      } else if (cutStyle === 'bell') {
+        cuffScale *= 1 + 0.58 * Math.pow(smoothstep(0.38, 1.0, frac), 1.2);
+      } else if (cutStyle === 'cap') {
+        cuffScale *= 1 - 0.08 * smoothstep(0.65, 1.0, frac);
+      }
+      rSum += (sample.r + sleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
       if (i > 0) {
         const prev = ringSamples[i - 1].pos;
         const cur = sample.pos;
@@ -949,7 +1068,7 @@ function appendArmSleevesToGeometry({
     let nFwd = [0, 0, 1];
     for (let i = 0; i <= nySleeve; i++) {
       const frac = i / nySleeve;
-      const t = frac * tMax;
+      const t = tStart + frac * (tMax - tStart);
       const { pos, tan, r } = ringSamples[i];
       const dotF = nFwd[0] * tan[0] + nFwd[1] * tan[1] + nFwd[2] * tan[2];
       nFwd = [nFwd[0] - dotF * tan[0], nFwd[1] - dotF * tan[1], nFwd[2] - dotF * tan[2]];
@@ -964,19 +1083,39 @@ function appendArmSleevesToGeometry({
       // Flush anatomical shoulder cap: match anterior/posterior Z fullness across armscye
       // so the sleeve merges continuously into the torso without a recessed shoulder step.
       const capBlend = 1 - smoothstep(0.0, 0.30, t);
-      const rootTuck = 0.94 + 0.06 * smoothstep(0.0, 0.24, t);
-      const cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
-      const effR = (r + sleeveEase) * rootTuck * cuffScale;
-      const effRFwd = effR * (1 + 0.10 * capBlend);
-      const effRLat = effR;
+      const rootTuck = cutStyle === 'cold_shoulder'
+        ? 1.0
+        : (0.94 + 0.06 * smoothstep(0.0, 0.24, t));
+      let cuffScale = 1 + (sleeveCuffScale - 1) * smoothstep(0.6, 1.0, frac);
+      let cutRadiusAdd = 0;
+      let raglanLiftY = 0;
+      if (cutStyle === 'puff') {
+        cutRadiusAdd = Math.sin(clamp(frac / 0.88, 0, 1) * Math.PI) * 0.030;
+        cuffScale *= 1 - 0.16 * smoothstep(0.76, 1.0, frac);
+      } else if (cutStyle === 'bell') {
+        cuffScale *= 1 + 0.58 * Math.pow(smoothstep(0.38, 1.0, frac), 1.2);
+      } else if (cutStyle === 'cap') {
+        cuffScale *= 1 - 0.08 * smoothstep(0.65, 1.0, frac);
+      } else if (cutStyle === 'raglan') {
+        raglanLiftY = 0.020 * (1 - smoothstep(0.0, 0.42, frac));
+      }
+      const effR = (r + sleeveEase + cutRadiusAdd) * rootTuck * cuffScale;
+      const effRFwd = effR * (1 + (cutStyle === 'raglan' ? 0.14 : 0.10) * capBlend);
+      const effRLat = effR * (cutStyle === 'raglan' ? (1 + 0.10 * capBlend) : 1.0);
 
       const capClampedVertex = (theta) => {
         const cosT = Math.cos(theta);
         const sinT = Math.sin(theta);
-        const vx = pos[0] + effRFwd * cosT * nFwd[0] + effRLat * sinT * nLatRaw[0];
-        let vy = pos[1] + effRFwd * cosT * nFwd[1] + effRLat * sinT * nLatRaw[1];
-        const vz = pos[2] + effRFwd * cosT * nFwd[2] + effRLat * sinT * nLatRaw[2];
-        if (t < 0.46 && vy > pos[1]) {
+        const puffBoost = cutStyle === 'puff'
+          ? 1.0 + 0.12 * Math.sin(clamp(frac / 0.88, 0, 1) * Math.PI) * (sinT * sinT)
+          : 1.0;
+        const vx = pos[0] + effRFwd * puffBoost * cosT * nFwd[0] + effRLat * puffBoost * sinT * nLatRaw[0];
+        let vy = pos[1] + raglanLiftY + effRFwd * puffBoost * cosT * nFwd[1] + effRLat * puffBoost * sinT * nLatRaw[1];
+        const vz = pos[2] + effRFwd * puffBoost * cosT * nFwd[2] + effRLat * puffBoost * sinT * nLatRaw[2];
+        if (cutStyle === 'cap' && sinT * side < 0) {
+          vy += 0.018 * frac * Math.abs(sinT);
+        }
+        if (cutStyle !== 'cold_shoulder' && cutStyle !== 'puff' && cutStyle !== 'raglan' && t < 0.46 && vy > pos[1]) {
           let localRoofY = -Infinity;
           for (let ri = 0; ri < torsoRoofPts.length; ri++) {
             const tp = torsoRoofPts[ri];
@@ -1204,9 +1343,16 @@ export function createRealisticDressGeometry({
   isMale = false,
   hasSleeves = false,
   sleeveFactor = 0.0,
+  sleeveCutStyle = 'standard',
   yTop = null,
   yBottom = null,
   layerOffset = 0.010,
+  silhouetteShape = null,
+  sideSlits = null,
+  closureStyle = null,
+  hasFrontOpening = null,
+  pleated = false,
+  graphicPlacement = null,
   garmentText = '',
   garment = null,
   shellMask = null,
@@ -1288,19 +1434,36 @@ export function createRealisticDressGeometry({
   }
   const effYBottom = Number.isFinite(yBottom) ? yBottom : lengthInfo.yBottom;
 
-  // Determine lower skirt archetype from photo + keywords + fitProfile
-  let shape = profile?.skirtShape || 'straight';
-  if (hasUnicodeTerm(lowerText, RE_MERMAID_CUT)) shape = 'mermaid';
-  else if (hasUnicodeTerm(lowerText, RE_PENCIL_CUT) || fitProfile?.fit === 'slim') shape = 'pencil';
-  else if (hasUnicodeTerm(lowerText, RE_ALINE_FLARE_CUT) || fitProfile?.fit === 'flared') {
-    shape = (profile?.hemToHip || 1.25) >= 1.50 ? 'ballgown' : 'aline';
+  // Determine lower skirt archetype from explicit prop / anatomy / keywords / photo + fitProfile
+  const explicitDressShape = silhouetteShape ? resolveAnatomySilhouetteShape(garment, silhouetteShape, { isBottom: false }) : null;
+  const anatomyDressShape = resolveAnatomySilhouetteShape(garment, null, { isBottom: false });
+  let shape = explicitDressShape || profile?.skirtShape || 'straight';
+  if (!explicitDressShape) {
+    if (hasUnicodeTerm(lowerText, RE_MERMAID_CUT)) shape = 'mermaid';
+    else if (hasUnicodeTerm(lowerText, RE_PENCIL_CUT) || fitProfile?.fit === 'slim') shape = 'pencil';
+    else if (hasUnicodeTerm(lowerText, RE_ALINE_FLARE_CUT) || fitProfile?.fit === 'flared') {
+      shape = (profile?.hemToHip || 1.25) >= 1.50 ? 'ballgown' : 'aline';
+    } else if (anatomyDressShape) {
+      shape = anatomyDressShape;
+    }
   }
-  if ((isArchetypeLongSleeve || isMale) && shape === 'mermaid' && !hasUnicodeTerm(lowerText, RE_MERMAID_CUT)) {
+  if ((isArchetypeLongSleeve || isMale) && shape === 'mermaid' && !explicitDressShape && !hasUnicodeTerm(lowerText, RE_MERMAID_CUT)) {
     shape = 'straight';
   }
-  if (isArchetypeLongSleeve && shape === 'pencil' && !hasUnicodeTerm(lowerText, RE_PENCIL_CUT)) {
+  if (isArchetypeLongSleeve && shape === 'pencil' && !explicitDressShape && !hasUnicodeTerm(lowerText, RE_PENCIL_CUT)) {
     shape = 'straight';
   }
+
+  const effSideSlits = resolveAnatomySideSlits(garment, sideSlits);
+  const effClosureStyle = closureStyle || ga?.closure_style || null;
+  const effHasFrontOpening = resolveHasFrontOpening({
+    garment,
+    closureStyle: effClosureStyle,
+    hasFrontOpeningArg: hasFrontOpening,
+    isRobe,
+  });
+  const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
+  const effPleated = Boolean(pleated || /\b(?:pleat(?:ed|s)?|accordion)\b|קפלים|פליסה/i.test(lowerText));
 
   // Sleeve setup (structured Vision garment_anatomy + archetype + keyword/cutout wing detection)
   let effSleeveFactor = anatomyDressSleeve != null ? anatomyDressSleeve : (hasSleeves ? sleeveFactor : 0);
@@ -1552,9 +1715,15 @@ export function createRealisticDressGeometry({
       const cosT = Math.cos(theta);
       const isFront = cosT >= 0;
 
-      // Subtle vertical fabric drapery folds when skirt flares away from body
-      const pleatWave = flareAmt > 0.025
-        ? Math.sin(theta * 8) * Math.min(0.016, flareAmt * 0.14) * smoothstep(yHip, effYBottom, yBase)
+      // Vertical fabric drapery folds when skirt flares away from body OR explicit pleated skirt
+      const pleatWave = effPleated && yBase < yWaist
+        ? Math.sin(theta * 14) * 0.015 * smoothstep(yWaist, yHip - 0.06, yBase)
+        : (flareAmt > 0.025
+            ? Math.sin(theta * 8) * Math.min(0.016, flareAmt * 0.14) * smoothstep(yHip, effYBottom, yBase)
+            : 0);
+      // Subtle center-front placket ridge when dress has front button/zip opening
+      const placketBump = effHasFrontOpening && isFront && (effClosureStyle === 'button_up' || effClosureStyle === 'zip_up') && Math.abs(sinT) < 0.07
+        ? 0.0025 * (1 - Math.abs(sinT) / 0.07)
         : 0;
 
       const x = (targetRx + pleatWave * 0.5) * sinT;
@@ -1604,7 +1773,7 @@ export function createRealisticDressGeometry({
         ? (isMale ? 0.010 : 0.007) * smoothstep(isMale ? 1.20 : 1.18, isMale ? 1.32 : 1.28, y)
         : 0;
       const z = isFront
-        ? cz + (targetRzF + bustBulge + pleatWave) * frontCos
+        ? cz + (targetRzF + bustBulge + pleatWave + placketBump) * frontCos
         : cz - (targetRzB + backEase + backScapulaAdd + pleatWave) * backCos;
 
       verts.push(x, y, z);
@@ -1635,6 +1804,8 @@ export function createRealisticDressGeometry({
   const backIndices = [];
   const tileIndices = [];
 
+  const ySlitTop = resolveSideSlitTopY({ sideSlits: effSideSlits, yBottom: effYBottom, yHip, isMale });
+
   for (let i = 0; i < ny; i++) {
     for (let j = 0; j < nx; j++) {
       const a = i * (nx + 1) + j;
@@ -1644,6 +1815,10 @@ export function createRealisticDressGeometry({
       const uFracMid = (j + 0.5) / nx;
       const thetaMid = -Math.PI + uFracMid * 2 * Math.PI;
       const cosMid = Math.cos(thetaMid);
+      if (Number.isFinite(ySlitTop)) {
+        const yQuadMid = 0.25 * (verts[a * 3 + 1] + verts[b * 3 + 1] + verts[c * 3 + 1] + verts[d * 3 + 1]);
+        if (Math.abs(cosMid) < SIDE_SLIT_COS_CUT && yQuadMid < ySlitTop) continue;
+      }
       if (useSideTile) {
         if (cosMid >= SIDE_FLANK_COS_CUT) {
           frontIndices.push(a, c, b, b, c, d);
@@ -1687,6 +1862,7 @@ export function createRealisticDressGeometry({
       effLayerOffset: layerOffset,
       torsoCzAtArmscye: getTorsoSlice(yDressShoulder - 0.04, isMale).cz,
       shellMask,
+      sleeveCutStyle: effSleeveCutStyle,
     });
     hasMappedSleeveUvs = Boolean(sleeveRes?.hasMappedSleeveUvs);
     sleeveEndVertCount = verts.length / 3;
@@ -1705,6 +1881,7 @@ export function createRealisticDressGeometry({
       yBottomRef: effYBottom,
       tileWorldW: tileScale.tileWorldW,
       tileWorldH: tileScale.tileWorldH,
+      ySlitTop,
     });
   }
 
@@ -1749,6 +1926,13 @@ export function createRealisticDressGeometry({
     yTop: effYTop,
     yBottom: effYBottom,
     hasSleeves: hasAppendedSleeves,
+    sleeveCutStyle: effSleeveCutStyle,
+    sideSlits: effSideSlits,
+    ySlitTop,
+    pleated: effPleated,
+    hasFrontOpening: effHasFrontOpening,
+    closureStyle: effClosureStyle,
+    graphicPlacement: graphicPlacement || null,
     hasMappedSleeveUvs,
     hasFabricTileGroup: tileIndices.length > 0,
     armscyeMeta,
@@ -1929,6 +2113,13 @@ export function createRealisticBottomGeometry({
   yTop = null,
   yHem = null,
   layerOffset = 0.007,
+  riseOffset = 0,
+  cuffedHem = false,
+  pleated = false,
+  silhouetteShape = null,
+  sideSlits = null,
+  closureStyle = null,
+  hasFrontOpening = null,
   garmentText = '',
   garment = null,
   shellMask = null,
@@ -1946,8 +2137,23 @@ export function createRealisticBottomGeometry({
   const frontIndices = [];
   const backIndices = [];
 
-  const effYTop = Number.isFinite(yTop) ? yTop : (isMale ? 1.08 : 1.05);
+  const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
+  const effRiseOffset = Number.isFinite(riseOffset) ? clamp(riseOffset, -0.08, 0.08) : 0;
+  const yCrotchRef = isMale ? 0.86 : 0.82;
+  const effYTop = Math.max(
+    yCrotchRef + 0.08,
+    (Number.isFinite(yTop) ? yTop : (isMale ? 1.08 : 1.05)) + effRiseOffset
+  );
   const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.fit || ''} ${garment?.cut || ''}`.toLowerCase();
+  const effPleated = Boolean(pleated || /\b(?:pleat(?:ed|s)?|accordion)\b|קפלים|פליסה/i.test(lowerText));
+  const effCuffedHem = Boolean(cuffedHem);
+  const effSideSlits = resolveAnatomySideSlits(garment, sideSlits);
+  const effClosureStyle = closureStyle || ga?.closure_style || null;
+  const effHasFrontOpening = resolveHasFrontOpening({
+    garment,
+    closureStyle: effClosureStyle,
+    hasFrontOpeningArg: hasFrontOpening,
+  });
 
   const profile =
     silhouetteProfile ||
@@ -1974,11 +2180,17 @@ export function createRealisticBottomGeometry({
     });
     const effYHem = Number.isFinite(yHem) ? yHem : lengthInfo.yBottom;
 
-    let shape = profile?.skirtShape || 'straight';
-    if (hasUnicodeTerm(lowerText, RE_MERMAID_CUT)) shape = 'mermaid';
-    else if (hasUnicodeTerm(lowerText, RE_PENCIL_CUT) || fitProfile?.fit === 'slim') shape = 'pencil';
-    else if (hasUnicodeTerm(lowerText, RE_ALINE_FLARE_CUT) || fitProfile?.fit === 'flared') {
-      shape = (profile?.hemToHip || 1.25) >= 1.50 ? 'ballgown' : 'aline';
+    const explicitSkirtShape = silhouetteShape ? resolveAnatomySilhouetteShape(garment, silhouetteShape, { isBottom: false }) : null;
+    const anatomySkirtShape = resolveAnatomySilhouetteShape(garment, null, { isBottom: false });
+    let shape = explicitSkirtShape || profile?.skirtShape || 'straight';
+    if (!explicitSkirtShape) {
+      if (hasUnicodeTerm(lowerText, RE_MERMAID_CUT)) shape = 'mermaid';
+      else if (hasUnicodeTerm(lowerText, RE_PENCIL_CUT) || fitProfile?.fit === 'slim') shape = 'pencil';
+      else if (hasUnicodeTerm(lowerText, RE_ALINE_FLARE_CUT) || fitProfile?.fit === 'flared') {
+        shape = (profile?.hemToHip || 1.25) >= 1.50 ? 'ballgown' : 'aline';
+      } else if (anatomySkirtShape) {
+        shape = anatomySkirtShape;
+      }
     }
 
     const ny = 28;
@@ -2047,9 +2259,11 @@ export function createRealisticBottomGeometry({
         const cosT = Math.cos(theta);
         const isFront = cosT >= 0;
 
-        const pleatWave = flareAmt > 0.025
-          ? Math.sin(theta * 8) * Math.min(0.015, flareAmt * 0.14) * smoothstep(0.15, 1.0, vNorm)
-          : 0;
+        const pleatWave = effPleated
+          ? Math.sin(theta * 14) * 0.015 * smoothstep(0.06, 0.85, vNorm)
+          : (flareAmt > 0.025
+              ? Math.sin(theta * 8) * Math.min(0.015, flareAmt * 0.14) * smoothstep(0.15, 1.0, vNorm)
+              : 0);
 
         let y = yBase;
         if (profile?.hasAsymmetricHem && vNorm > 0.62) {
@@ -2072,6 +2286,8 @@ export function createRealisticBottomGeometry({
       }
     }
 
+    const yHipSkirt = isMale ? 0.90 : 0.88;
+    const ySlitTopSkirt = resolveSideSlitTopY({ sideSlits: effSideSlits, yBottom: effYHem, yHip: yHipSkirt, isMale });
     for (let i = 0; i < ny; i++) {
       for (let j = 0; j < nx; j++) {
         const a = i * (nx + 1) + j;
@@ -2079,6 +2295,10 @@ export function createRealisticBottomGeometry({
         const c = a + (nx + 1);
         const d = c + 1;
         const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
+        if (Number.isFinite(ySlitTopSkirt)) {
+          const yQuadMid = 0.25 * (verts[a * 3 + 1] + verts[b * 3 + 1] + verts[c * 3 + 1] + verts[d * 3 + 1]);
+          if (Math.abs(Math.cos(thetaMid)) < SIDE_SLIT_COS_CUT && yQuadMid < ySlitTopSkirt) continue;
+        }
         if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
         else backIndices.push(a, c, b, b, c, d);
       }
@@ -2100,6 +2320,13 @@ export function createRealisticBottomGeometry({
       yTop: effYTop,
       yBottom: effYHem,
       isSkirt: true,
+      riseOffset: effRiseOffset,
+      cuffedHem: false,
+      pleated: effPleated,
+      sideSlits: effSideSlits,
+      ySlitTop: ySlitTopSkirt,
+      hasFrontOpening: effHasFrontOpening,
+      closureStyle: effClosureStyle,
     };
     return geo;
   }
@@ -2110,12 +2337,14 @@ export function createRealisticBottomGeometry({
   const effYHem = Number.isFinite(yHem) ? yHem : (isShorts ? (isMale ? 0.58 : 0.54) : (isMale ? 0.11 : 0.10));
   const rawAnkle = isShorts ? Math.min(effYHem, isMale ? 0.62 : 0.58) : Math.min(effYHem, yCrotch - 0.06);
 
+  const explicitBottomShape = silhouetteShape ? resolveAnatomySilhouetteShape(garment, silhouetteShape, { isBottom: true }) : null;
+  const anatomyBottomShape = resolveAnatomySilhouetteShape(garment, null, { isBottom: true });
   const fitMode = fitProfile?.fit || 'regular';
   const photoLegRatio = profile?.legToWaistRatio || null;
   const isExplicitStraight = /(?:^|[^\p{L}\p{N}])(?:straight|regular|classic|relaxed|boyfriend|גזרה\s*ישרה|ישרה|ישר|קלאסי|רגיל)(?=$|[^\p{L}\p{N}])/iu.test(lowerText);
-  const isWidePants = fitMode === 'loose' || fitMode === 'oversized' || (photoLegRatio != null && photoLegRatio >= 0.88);
-  const isFlaredPants = fitMode === 'flared' || hasUnicodeTerm(lowerText, RE_ALINE_FLARE_CUT);
-  const isSlimPants = !isExplicitStraight && (fitMode === 'slim' || (photoLegRatio != null && photoLegRatio <= 0.32));
+  const isWidePants = explicitBottomShape === 'wide' || (!explicitBottomShape && (fitMode === 'loose' || fitMode === 'oversized' || anatomyBottomShape === 'wide' || (photoLegRatio != null && photoLegRatio >= 0.88)));
+  const isFlaredPants = explicitBottomShape === 'flared' || (!explicitBottomShape && (fitMode === 'flared' || anatomyBottomShape === 'flared' || hasUnicodeTerm(lowerText, RE_ALINE_FLARE_CUT)));
+  const isSlimPants = explicitBottomShape === 'slim' || (!explicitBottomShape && !isExplicitStraight && (fitMode === 'slim' || anatomyBottomShape === 'slim' || (photoLegRatio != null && photoLegRatio <= 0.32)));
 
   const isTuckedInBoot = Boolean(hasBootShoe && !isShorts && !isWidePants && !isFlaredPants && bootCollarY >= 0.14);
   const isOverBoot = Boolean(hasBootShoe && !isShorts && (isWidePants || isFlaredPants) && bootCollarY >= 0.14);
@@ -2211,7 +2440,11 @@ export function createRealisticBottomGeometry({
         : legTopCz - legTopRzB * fig8Cos;
 
       const z = (1 - sBlend) * zOval + sBlend * zFig8;
-      verts.push(x, y, z);
+      // Subtle center-front fly placket ridge on zip/button trousers
+      const flyBump = effHasFrontOpening && isFront && (effClosureStyle === 'button_up' || effClosureStyle === 'zip_up') && tPelvis < 0.72 && Math.abs(sinT) < 0.08
+        ? 0.0022 * (1 - Math.abs(sinT) / 0.08)
+        : 0;
+      verts.push(x, y, z + flyBump);
       uvs.push(clamp(uPelvisCenter + uPelvisHalf * sinT, uPelvisMin, uPelvisMax), clamp(vTex, 0.04, 0.92));
     }
   }
@@ -2279,12 +2512,16 @@ export function createRealisticBottomGeometry({
 
       // C1-smooth inward tuck above yCrotch (zero slope at yCrotch so vertex normals stay continuous)
       const overInset = -0.018 * Math.pow(tOver, 2.2);
+      const cuffHeight = isShorts ? 0.032 : 0.048;
+      const cuffBand = effCuffedHem && y <= yAnkle + cuffHeight
+        ? 0.009 * (1 - smoothstep(yAnkle + cuffHeight - 0.008, yAnkle + cuffHeight, y))
+        : 0;
       const innerFactor = isWidePants ? 0.55 : (!isSlimPants ? 0.68 : 0.30);
       const depthFactor = isSlimPants ? 0.72 : 0.85;
-      const rxOuter = Math.max(0.024, minR + outerAdd + bootOutAdd + bootInShift + overInset);
-      const rxInner = Math.max(0.022, Math.min(slice.cx - 0.0005, minR + outerAdd * innerFactor + bootOutAdd + bootInShift + overInset));
-      const rzFront = Math.max(0.026, (slice.rzFront || slice.r) + baseOff + outerAdd * depthFactor + bootOutAdd + bootInShift + overInset);
-      const rzBack = Math.max(0.026, (slice.rzBack || slice.r) + baseOff + outerAdd * depthFactor + bootOutAdd + bootInShift + overInset);
+      const rxOuter = Math.max(0.024, minR + outerAdd + bootOutAdd + bootInShift + overInset + cuffBand);
+      const rxInner = Math.max(0.022, Math.min(slice.cx - 0.0005, minR + outerAdd * innerFactor + bootOutAdd + bootInShift + overInset + cuffBand));
+      const rzFront = Math.max(0.026, (slice.rzFront || slice.r) + baseOff + outerAdd * depthFactor + bootOutAdd + bootInShift + overInset + cuffBand);
+      const rzBack = Math.max(0.026, (slice.rzBack || slice.r) + baseOff + outerAdd * depthFactor + bootOutAdd + bootInShift + overInset + cuffBand);
       const vTex = 0.92 - (pelvisTexSpan + vLeg * (1.0 - pelvisTexSpan)) * 0.88;
       const [uLegMin, uLegMax] = sampleOpaqueUSpan(shellMask, vTex, side === -1 ? 'left_leg' : 'right_leg');
       const uLegCenter = (uLegMin + uLegMax) * 0.5;
@@ -2296,9 +2533,13 @@ export function createRealisticBottomGeometry({
         const cosT = Math.cos(theta);
         const isInnerSide = side * sinT < 0;
         const rxEff = isInnerSide ? rxInner : rxOuter;
+        // Subtle front pressed trouser pleat ridges when pleated === true
+        const thighPleat = effPleated && cosT > 0.35 && y > yAnkle + 0.06
+          ? Math.exp(-Math.pow((Math.abs(sinT) - 0.34) / 0.14, 2)) * 0.0065 * smoothstep(yAnkle + 0.06, yCrotch - 0.08, y)
+          : 0;
         const x = cx + rxEff * sinT;
         const z = cosT >= 0
-          ? cz + rzFront * Math.pow(cosT, 0.90)
+          ? cz + (rzFront + thighPleat) * Math.pow(cosT, 0.90)
           : cz - rzBack * Math.pow(Math.abs(cosT), 0.90);
         verts.push(x, y, z);
 
@@ -2371,6 +2612,13 @@ export function createRealisticBottomGeometry({
     yTop: yWaist,
     yBottom: yAnkle,
     isSkirt: false,
+    riseOffset: effRiseOffset,
+    cuffedHem: effCuffedHem,
+    pleated: effPleated,
+    sideSlits: 'none',
+    ySlitTop: null,
+    hasFrontOpening: effHasFrontOpening,
+    closureStyle: effClosureStyle,
   };
   return geo;
 }
@@ -2388,6 +2636,7 @@ export function createRealisticTopGeometry({
   isOuterwear = false,
   hasSleeves = true,
   sleeveFactor = 1.0,
+  sleeveCutStyle = 'standard',
   hasBottom = false,
   hasOuterwear = false,
   isTucked = false,
@@ -2398,6 +2647,11 @@ export function createRealisticTopGeometry({
   yTop: yTopArg = null,
   yBottom: yBottomArg = null,
   layerOffset = 0.010,
+  silhouetteShape = null,
+  sideSlits = null,
+  closureStyle = null,
+  hasFrontOpening = null,
+  graphicPlacement = null,
   garmentText = '',
   garment = null,
   shellMask = null,
@@ -2470,7 +2724,17 @@ export function createRealisticTopGeometry({
   const isBlazerOrJacket = !hasExplicitLongCoat && hasUnicodeTerm(cutText, RE_BLAZER_JACKET_CUT);
   const isCoatOuter = isOuterwear && !isBlazerOrJacket && (hasExplicitLongCoat || hasUnicodeTerm(cutText, RE_COAT_OUTER_CUT));
   const isTailoredBlazer = isOuterwear && isBlazerOrJacket && /\b(blazer|suit\s*jacket|sport\s*coat|tuxedo)\b|בלייזר|מקטורן/i.test(cutText);
-  const isOpenRobeFront = (isOuterwear || isRobe) && (ga?.has_front_opening === true || isRobe);
+  const effClosureStyle = closureStyle || ga?.closure_style || null;
+  const effHasFrontOpening = resolveHasFrontOpening({
+    garment,
+    closureStyle: effClosureStyle,
+    hasFrontOpeningArg: hasFrontOpening,
+    isOuterwear,
+    isRobe,
+  });
+  const effSideSlits = resolveAnatomySideSlits(garment, sideSlits);
+  const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
+  const isOpenRobeFront = (isOuterwear || isRobe) && (effHasFrontOpening && (effClosureStyle === 'open_front' || effClosureStyle === 'wrap' || ga?.has_front_opening === true || isRobe));
   const resolvedNeckFinal = ((isTailoredBlazer || isOpenRobeFront) && (resolvedNeck === 'crew_neck' || resolvedNeck === 'collared')) ? 'v_neck' : resolvedNeck;
   const isVest = /(?:^|[^\p{L}\p{N}])(?:vest|waistcoat|gilet|ווסט|אפודה)(?=$|[^\p{L}\p{N}])/iu.test(fullText) &&
     !/(?:long sleeve|שרוול ארוך)/iu.test(fullText);
@@ -2549,24 +2813,34 @@ export function createRealisticTopGeometry({
     !isKurta &&
     !isTunic &&
     hasUnicodeTerm(hemCutTop, RE_HOODIE_SWEATSHIRT_CUT);
-  const shape = (isKurta || isRobe || isHoodieSweatshirtCut) ? 'straight' : (profile?.skirtShape || fitProfile?.fit || 'regular');
-  const isSlimFitCut = fitProfile?.fit === 'slim' || /\bslim(?:[-\s]?fit)?\b|tailored|fitted|צמוד|מחויט/i.test(cutText);
+  const explicitTopShape = silhouetteShape ? resolveAnatomySilhouetteShape(garment, silhouetteShape, { isTop: true }) : null;
+  const anatomyTopShape = resolveAnatomySilhouetteShape(garment, null, { isTop: true });
+  const shape = explicitTopShape
+    || ((isKurta || isRobe || isHoodieSweatshirtCut) ? 'straight' : (anatomyTopShape || profile?.skirtShape || fitProfile?.fit || 'regular'));
+  const isBoxyCut = shape === 'boxy';
+  const isDrapedCut = shape === 'draped';
+  const isExplicitFittedShape = explicitTopShape === 'pencil' || anatomyTopShape === 'pencil';
+  const isSlimFitCut = isExplicitFittedShape || (!isBoxyCut && !isDrapedCut && (fitProfile?.fit === 'slim' || /\bslim(?:[-\s]?fit)?\b|tailored|fitted|צמוד|מחויט/i.test(cutText)));
   const isRelaxedTopCut =
     !isTucked &&
     !isStraplessTop &&
     !isSlimFitCut &&
     !isSweetheart &&
     (isOuterwear ||
+      isBoxyCut ||
+      isDrapedCut ||
       effectiveIsHooded ||
       /\b(?:sweatshirt|track\s*jacket|fleece|pullover|sweater|jumper|anorak|windbreaker|bomber|parka)\b|סווטשירט|סווטשרט|קפוצ׳ון/i.test(cutText));
   const rawFitEase =
-    fitProfile?.fit === 'oversized' || isCoatOuter
+    fitProfile?.fit === 'oversized' || isCoatOuter || isBoxyCut
       ? 0.019
-      : isBlazerOrJacket && isSlimFitCut
-        ? 0.011
-        : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
+      : isDrapedCut
+        ? 0.016
+        : isBlazerOrJacket && isSlimFitCut
           ? 0.011
-          : (fitProfile?.fit === 'slim' || isSweetheart ? 0.002 : 0.003);
+          : fitProfile?.fit === 'loose' || fitProfile?.fit === 'relaxed' || isOuterwear
+            ? 0.011
+            : (fitProfile?.fit === 'slim' || isExplicitFittedShape || isSweetheart ? 0.002 : 0.003);
   const fitEase = !isOuterwear && hasOuterwear ? -0.002 : rawFitEase;
 
   const ny = 28;
@@ -2783,6 +3057,13 @@ export function createRealisticTopGeometry({
       const belowHipFrac = clamp((yHipTop - y) / Math.max(0.08, yHipTop - yBottom), 0, 1);
       targetRx = Math.max(targetRx, hipRefRxTop * (1.02 + 0.04 * belowHipFrac));
     }
+    if ((shape === 'aline' || shape === 'flared') && !isTucked && y < yWaist) {
+      const belowWaistFrac = clamp((yWaist - y) / Math.max(0.08, yWaist - yBottom), 0, 1);
+      targetRx += 0.026 * belowWaistFrac;
+    } else if (isBoxyCut && !isTucked && y < yBust) {
+      const boxyFloorRx = chestRefRxTop * 1.02;
+      targetRx = Math.max(targetRx, boxyFloorRx);
+    }
     if (envBelowHip) {
       targetRx = Math.max(targetRx, envBelowHip.rx);
     }
@@ -2915,7 +3196,14 @@ export function createRealisticTopGeometry({
     const frontCos = Math.pow(Math.max(0, cosT), frontExp);
     const backCos = Math.pow(Math.max(0, -cosT), backExp);
     const fitEaseDepth = (lowerTuckFlag ? fitEase * 0.45 * (1 - uTuck) : fitEase * 0.45) * (0.20 + 0.80 * collarDepthFade);
-    const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth, isMale ? 0.068 : 0.062);
+    const topPlacketBump =
+      effHasFrontOpening &&
+      isFront &&
+      (effClosureStyle === 'button_up' || effClosureStyle === 'zip_up') &&
+      absSin < 0.07
+        ? 0.0024 * (1 - absSin / 0.07)
+        : 0;
+    const bodyRzF = Math.max(rawRzF + bustBump + frontPecAdd + fitEaseDepth + topPlacketBump, isMale ? 0.068 : 0.062);
     const bodyRzB = Math.max(rawRzB + backScapulaAdd + backEase + (isOuterwear ? fitEaseDepth : 0), isMale ? 0.064 : 0.058);
     const bodyZ = isFront ? czBase + bodyRzF * frontCos : czBase - bodyRzB * backCos;
     const zTrapPad = ((neckSample || roundCollarZ !== null) && !isFront)
@@ -3146,6 +3434,13 @@ export function createRealisticTopGeometry({
     }
   }
 
+  const yTopSlitLimit = resolveSideSlitTopY({
+    sideSlits: effSideSlits,
+    yBottom,
+    yHip: Math.max(yBottom + 0.10, isMale ? 1.08 : 1.05),
+    isMale,
+  });
+
   for (let i = 0; i < ny; i++) {
     for (let j = 0; j < nx; j++) {
       const a = i * (nx + 1) + j;
@@ -3154,6 +3449,10 @@ export function createRealisticTopGeometry({
       const d = c + 1;
       const thetaMid = -Math.PI + ((j + 0.5) / nx) * 2 * Math.PI;
       const cosMid = Math.cos(thetaMid);
+      if (Number.isFinite(yTopSlitLimit)) {
+        const yQuadMid = 0.25 * (verts[a * 3 + 1] + verts[b * 3 + 1] + verts[c * 3 + 1] + verts[d * 3 + 1]);
+        if (Math.abs(cosMid) < SIDE_SLIT_COS_CUT && yQuadMid < yTopSlitLimit) continue;
+      }
       if (useSideTile) {
         if (cosMid >= SIDE_FLANK_COS_CUT) {
           frontIndices.push(a, c, b, b, c, d);
@@ -3200,6 +3499,7 @@ export function createRealisticTopGeometry({
       effLayerOffset,
       torsoCzAtArmscye: torsoAt(yShoulder - 0.04, isMale).cz,
       shellMask,
+      sleeveCutStyle: effSleeveCutStyle,
     });
     hasMappedSleeveUvs = Boolean(sleeveRes?.hasMappedSleeveUvs);
     if (sleeveRes?.sleeveSeamPairs?.length) {
@@ -3221,6 +3521,7 @@ export function createRealisticTopGeometry({
       yBottomRef: yBottom,
       tileWorldW: tileScale.tileWorldW,
       tileWorldH: tileScale.tileWorldH,
+      ySlitTop: yTopSlitLimit,
     });
   }
   if (sleeveSeamWeldPairs?.length) {
@@ -3888,6 +4189,12 @@ export function createRealisticTopGeometry({
     isHooded: effectiveIsHooded,
     hoodOn: effectiveHoodOn,
     hasSleeves: hasAppendedSleeves,
+    sleeveCutStyle: effSleeveCutStyle,
+    sideSlits: effSideSlits,
+    ySlitTop: yTopSlitLimit,
+    hasFrontOpening: effHasFrontOpening,
+    closureStyle: effClosureStyle,
+    graphicPlacement: graphicPlacement || null,
     hasMappedSleeveUvs,
     hasFabricTileGroup: tileIndices.length > 0,
     armscyeMeta: topArmscyeMeta,
@@ -6405,6 +6712,1129 @@ export function createRealisticHeadwearGeometry({
     yBrim,
     yTop: geo.boundingBox?.max?.y || yBrim + 0.1,
     ...(hijabHemVertStart != null ? { hijabHemVertStart } : {}),
+  };
+  return geo;
+}
+
+// ─── 3. Parametric 3D Jumpsuit / Romper / Overalls Builder ───
+
+/**
+ * Builds a complete, watertight 3D Jumpsuit, Romper, or Overalls geometry combining
+ * a contoured bodice (or overall bib + shoulder straps), smooth pelvis-to-figure-8
+ * transition, bifurcated leg tubes, crotch saddle bridge, and optional sleeves.
+ */
+export function createRealisticJumpsuitGeometry({
+  isMale = false,
+  subtype = 'jumpsuit',
+  hasSleeves = false,
+  sleeveFactor = 0.0,
+  sleeveCutStyle = 'standard',
+  necklineStyle = null,
+  layerOffset = 0.010,
+  riseOffset = 0,
+  cuffedHem = false,
+  pleated = false,
+  closureStyle = null,
+  hasFrontOpening = null,
+  silhouetteShape = null,
+  sideSlits = null,
+  graphicPlacement = null,
+  garmentText = '',
+  garment = null,
+  shellMask = null,
+  aspect = 0.55,
+  fitProfile = null,
+  topUvLayout = null,
+  fabricTileInfo = null,
+  getTorsoSlice = defaultGetTorsoSlice,
+  getLegSlice = defaultGetLegSlice,
+} = {}) {
+  const geo = new THREE.BufferGeometry();
+  const verts = [];
+  const uvs = [];
+  const frontIndices = [];
+  const backIndices = [];
+  const tileIndices = [];
+
+  const normSubtype = String(subtype || 'jumpsuit').toLowerCase().trim();
+  const isRomper = normSubtype === 'romper';
+  const isOveralls = normSubtype === 'overalls';
+  const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
+  const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.cut || ''} ${garment?.fit || ''}`.toLowerCase();
+
+  const resolvedShape =
+    resolveAnatomySilhouetteShape(garment, silhouetteShape, { isBottom: true }) ||
+    (fitProfile?.fit === 'slim' ? 'slim' : (fitProfile?.fit === 'flared' ? 'flared' : (fitProfile?.fit === 'loose' || fitProfile?.fit === 'oversized' ? 'wide' : 'straight')));
+  const isWideLeg = resolvedShape === 'wide';
+  const isFlaredLeg = resolvedShape === 'flared';
+  const isSlimLeg = resolvedShape === 'slim';
+
+  const textNeck = detectNecklineStyleFromText(lowerText);
+  let resolvedNeck = necklineStyle || ga?.neckline || textNeck || 'crew_neck';
+  if (resolvedNeck === 'crew') resolvedNeck = 'crew_neck';
+  if (isOveralls) resolvedNeck = 'square';
+  const isStrapless = resolvedNeck === 'strapless' || resolvedNeck === 'sweetheart';
+
+  const effRiseOffset = Number.isFinite(riseOffset) ? clamp(riseOffset, -0.06, 0.06) : 0;
+  const yCrotch = isMale ? 0.86 : 0.82;
+  const yWaist = (isMale ? 1.08 : 1.05) + effRiseOffset;
+  const yShoulder = isMale ? 1.472 : 1.412;
+  const yTop = isOveralls
+    ? (isMale ? 1.32 : 1.28)
+    : isStrapless
+      ? (isMale ? 1.33 : 1.29)
+      : (resolvedNeck === 'high_neck' ? (isMale ? 1.54 : 1.48) : (isMale ? 1.51 : 1.45));
+  const yHem = isRomper ? (isMale ? 0.58 : 0.54) : (isMale ? 0.11 : 0.10);
+
+  const anatomySleeve = resolveSleeveFactorFromAnatomy(garment);
+  const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
+  const effSleeveFactor = (!isOveralls && !isStrapless && resolvedNeck !== 'halter')
+    ? (anatomySleeve != null ? anatomySleeve : (hasSleeves ? (sleeveFactor || 0.50) : 0))
+    : 0;
+  const effHasSleeves = effSleeveFactor > 0.05;
+
+  const effClosureStyle = closureStyle || ga?.closure_style || null;
+  const effHasFrontOpening = resolveHasFrontOpening({
+    garment,
+    closureStyle: effClosureStyle,
+    hasFrontOpeningArg: hasFrontOpening,
+  });
+  const effSideSlits = resolveAnatomySideSlits(garment, sideSlits);
+  const effCuffedHem = Boolean(cuffedHem);
+  const effPleated = Boolean(pleated || /\b(?:pleat(?:ed|s)?|accordion)\b|קפלים|פליסה/i.test(lowerText));
+  const effLayerOff = clamp(Number.isFinite(layerOffset) ? layerOffset : 0.010, 0.004, 0.030);
+
+  const legTopSlice = getLegSlice(yCrotch, isMale);
+  const hipSeamOff = isSlimLeg ? 0.0095 : Math.max(0.0095, Math.min(effLayerOff, 0.013));
+  const legTopCx = legTopSlice.cx;
+  const legTopCz = legTopSlice.cz;
+  const legTopRxOut = Math.max(0.024, legTopSlice.r + hipSeamOff);
+  const legTopRzF = Math.max(0.026, (legTopSlice.rzFront || legTopSlice.r) + hipSeamOff);
+  const legTopRzB = Math.max(0.026, (legTopSlice.rzBack || legTopSlice.r) + hipSeamOff);
+  const legOuterEdge = legTopCx + legTopRxOut;
+  const easeBonus = isWideLeg ? 0.010 : (isSlimLeg ? 0.0 : 0.004);
+
+  // 1. Continuous Upper Bodice + Pelvis Shell (yTop -> yCrotch)
+  const nyUpper = 30;
+  const nxUpper = 44;
+  for (let i = 0; i <= nyUpper; i++) {
+    const vNorm = i / nyUpper; // 0 = top, 1 = yCrotch
+    const yBase = yTop - vNorm * (yTop - yCrotch);
+    const slice = getTorsoSlice(Math.max(0.65, yBase), isMale);
+    const sPelvisBlend = smoothstep(0.76, 1.0, vNorm);
+    const rxOval = slice.rx + effLayerOff + easeBonus * (1 - sPelvisBlend);
+    const czOval = slice.cz;
+    const rzFOval = (slice.rzFront || slice.rz) + effLayerOff + easeBonus * 0.65 * (1 - sPelvisBlend);
+    const rzBOval = (slice.rzBack || slice.rz) + effLayerOff + easeBonus * 0.65 * (1 - sPelvisBlend);
+    const rx = rxOval * (1 - sPelvisBlend) + legOuterEdge * sPelvisBlend;
+    const vTex = 0.96 - vNorm * 0.48;
+
+    for (let j = 0; j <= nxUpper; j++) {
+      const uFrac = j / nxUpper;
+      const theta = -Math.PI + uFrac * 2 * Math.PI;
+      const sinT = (j === 0 || j === nxUpper) ? 0 : Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const absSin = Math.abs(sinT);
+      const isFront = cosT >= 0;
+
+      let y = yBase;
+      if (isOveralls && yBase > yWaist) {
+        // Taper upper bib sides/back smoothly down to waistband while keeping chest bib raised
+        const aboveWaistT = clamp((yBase - yWaist) / Math.max(0.05, yTop - yWaist), 0, 1);
+        const bibKeep = isFront ? (1 - smoothstep(0.46, 0.72, absSin)) : 0.18 * (1 - smoothstep(0.55, 0.85, absSin));
+        y = yWaist + (yBase - yWaist) * (0.0 + bibKeep * (1.0 - 0.0 * aboveWaistT));
+      } else if (vNorm < 0.22 && !isStrapless) {
+        const collarFade = 1 - smoothstep(0.0, 0.22, vNorm);
+        if (resolvedNeck === 'v_neck' && isFront && absSin < 0.52) {
+          y -= (1 - absSin / 0.52) * 0.125 * collarFade * cosT;
+        } else if (resolvedNeck === 'scoop' && isFront && absSin < 0.55) {
+          const t = absSin / 0.55;
+          y -= (1 - t * t) * 0.088 * collarFade * cosT;
+        } else if (resolvedNeck === 'square' && isFront && absSin < 0.46) {
+          y -= (1 - smoothstep(0.34, 0.46, absSin)) * 0.080 * collarFade * cosT;
+        }
+      }
+
+      const xOval = rx * sinT;
+      const bustBulge = !isMale && y >= 1.15 && y <= 1.32 && isFront ? 0.018 * Math.pow(cosT, 1.4) : 0;
+      const placketBump = effHasFrontOpening && isFront && (effClosureStyle === 'button_up' || effClosureStyle === 'zip_up') && absSin < 0.07
+        ? 0.0024 * (1 - absSin / 0.07)
+        : 0;
+      const zOval = isFront
+        ? czOval + (rzFOval + bustBulge + placketBump) * Math.pow(Math.max(0, cosT), 0.62)
+        : czOval - rzBOval * Math.pow(Math.max(0, -cosT), 0.60);
+
+      // Smooth figure-8 morph matching bifurcated leg tubes at yCrotch
+      const xFig8 = legOuterEdge * sinT;
+      const side = xFig8 >= 0 ? 1 : -1;
+      const dx = xFig8 - side * legTopCx;
+      let fig8Cos;
+      if (Math.abs(xFig8) >= legTopCx) {
+        const sLeg = clamp(dx / Math.max(0.01, legTopRxOut), -1, 1);
+        fig8Cos = Math.sqrt(Math.max(0, 1 - sLeg * sLeg));
+      } else {
+        const uMid = 1 - Math.abs(xFig8) / Math.max(0.01, legTopCx);
+        fig8Cos = 1.0 - 0.04 * uMid * uMid;
+      }
+      const zFig8 = isFront ? legTopCz + legTopRzF * fig8Cos : legTopCz - legTopRzB * fig8Cos;
+      const z = zOval * (1 - sPelvisBlend) + zFig8 * sPelvisBlend;
+
+      verts.push(xOval, y, z);
+      const uT = 0.5 + sinT * 0.42;
+      uvs.push(clamp(uT, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
+    }
+  }
+
+  for (let i = 0; i < nyUpper; i++) {
+    for (let j = 0; j < nxUpper; j++) {
+      const a = i * (nxUpper + 1) + j;
+      const b = a + 1;
+      const c = a + (nxUpper + 1);
+      const d = c + 1;
+      const thetaMid = -Math.PI + ((j + 0.5) / nxUpper) * 2 * Math.PI;
+      if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+      else backIndices.push(a, c, b, b, c, d);
+    }
+  }
+
+  // Optional overall shoulder straps connecting front bib corners over shoulders to back waist
+  if (isOveralls) {
+    const strapHalfW = 0.018;
+    const strapThick = 0.004;
+    const nSeg = 16;
+    for (const side of [-1, 1]) {
+      const strapStart = verts.length / 3;
+      const sx = side * (isMale ? 0.098 : 0.088);
+      for (let i = 0; i <= nSeg; i++) {
+        const t = i / nSeg; // 0 = front bib top, 0.5 = shoulder peak, 1 = back waist
+        let sy;
+        let sz;
+        if (t <= 0.5) {
+          const f = t / 0.5;
+          sy = yTop * (1 - f) + (yShoulder + 0.014) * f;
+          const sl = getTorsoSlice(Math.min(yShoulder, sy), isMale);
+          sz = sl.cz + (sl.rzFront || sl.rz) + effLayerOff + strapThick - f * ((sl.rzFront || sl.rz) * 0.72);
+        } else {
+          const f = (t - 0.5) / 0.5;
+          sy = (yShoulder + 0.014) * (1 - f) + yWaist * f;
+          const sl = getTorsoSlice(Math.min(yShoulder, sy), isMale);
+          sz = sl.cz - (sl.rzBack || sl.rz) - effLayerOff - strapThick + (1 - f) * ((sl.rzBack || sl.rz) * 0.68);
+        }
+        verts.push(sx - strapHalfW, sy, sz, sx + strapHalfW, sy, sz);
+        uvs.push(0.45, 0.90 - t * 0.25, 0.55, 0.90 - t * 0.25);
+      }
+      for (let i = 0; i < nSeg; i++) {
+        const a = strapStart + i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        if (i < nSeg / 2) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, b, c, b, d, c);
+      }
+    }
+  }
+
+  // 2. Bifurcated Leg Tubes (with overlap tuck + optional cuffed hem & front pleats)
+  const nyOverlap = 3;
+  const nyLegBelow = isRomper ? 14 : 22;
+  const nyLeg = nyOverlap + nyLegBelow;
+  const nxLeg = 28;
+  const yLegStart = yCrotch + 0.045;
+  const legTopRadius = legTopSlice.r + Math.max(0.006, Math.min(effLayerOff, 0.010));
+
+  for (const side of [-1, 1]) {
+    const startIdx = verts.length / 3;
+    for (let i = 0; i <= nyLeg; i++) {
+      const y = i <= nyOverlap
+        ? yLegStart - (i / nyOverlap) * (yLegStart - yCrotch)
+        : yCrotch - ((i - nyOverlap) / nyLegBelow) * (yCrotch - yHem);
+      const vLeg = clamp((yCrotch - y) / Math.max(0.06, yCrotch - yHem), 0, 1);
+      const tOver = clamp((y - yCrotch) / Math.max(1e-4, yLegStart - yCrotch), 0, 1);
+      const slice = getLegSlice(Math.min(yCrotch, y), isMale);
+      const cx = side * slice.cx * (1 - 0.12 * tOver * tOver);
+      const cz = slice.cz;
+      const minR = slice.r + hipSeamOff;
+      const seamRamp = 1 - smoothstep(yCrotch - 0.14, yCrotch, y);
+      let outerAdd = 0;
+      if (isWideLeg) {
+        const lowerWideRamp = 0.45 + 0.55 * (1 - smoothstep(0.32, 0.68, y));
+        const straightFloor = Math.max(minR + 0.006, legTopRadius * 0.94);
+        outerAdd = Math.max(0.006, straightFloor - minR) * lowerWideRamp * seamRamp;
+      } else if (isFlaredLeg && y < 0.50) {
+        outerAdd = Math.max(0, (0.50 - y) * 0.24);
+      } else if (!isSlimLeg) {
+        const straightTargetR = Math.max(minR + 0.006, legTopRadius * 0.80);
+        outerAdd = Math.max(0.004, (straightTargetR - minR) * (1 - smoothstep(0.50, 0.78, y))) * seamRamp;
+      }
+      const cuffHeight = isRomper ? 0.032 : 0.048;
+      const cuffBand = effCuffedHem && y <= yHem + cuffHeight
+        ? 0.009 * (1 - smoothstep(yHem + cuffHeight - 0.008, yHem + cuffHeight, y))
+        : 0;
+      const overInset = -0.018 * Math.pow(tOver, 2.2);
+      const innerFactor = isWideLeg ? 0.55 : (!isSlimLeg ? 0.68 : 0.30);
+      const depthFactor = isSlimLeg ? 0.72 : 0.85;
+      const rxOuter = Math.max(0.024, minR + outerAdd + overInset + cuffBand);
+      const rxInner = Math.max(0.022, Math.min(slice.cx - 0.0005, minR + outerAdd * innerFactor + overInset + cuffBand));
+      const rzFront = Math.max(0.026, (slice.rzFront || slice.r) + hipSeamOff + outerAdd * depthFactor + overInset + cuffBand);
+      const rzBack = Math.max(0.026, (slice.rzBack || slice.r) + hipSeamOff + outerAdd * depthFactor + overInset + cuffBand);
+      const vTex = 0.48 - vLeg * 0.44;
+
+      for (let j = 0; j <= nxLeg; j++) {
+        const theta = -Math.PI + (j / nxLeg) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const rxEff = side * sinT < 0 ? rxInner : rxOuter;
+        const thighPleat = effPleated && cosT > 0.35 && y > yHem + 0.05
+          ? Math.exp(-Math.pow((Math.abs(sinT) - 0.34) / 0.14, 2)) * 0.0065 * smoothstep(yHem + 0.05, yCrotch - 0.08, y)
+          : 0;
+        const x = cx + rxEff * sinT;
+        const z = cosT >= 0
+          ? cz + (rzFront + thighPleat) * Math.pow(cosT, 0.90)
+          : cz - rzBack * Math.pow(Math.abs(cosT), 0.90);
+        verts.push(x, y, z);
+        uvs.push(clamp(0.5 + sinT * 0.36, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
+      }
+    }
+    for (let i = 0; i < nyLeg; i++) {
+      for (let j = 0; j < nxLeg; j++) {
+        const a = startIdx + i * (nxLeg + 1) + j;
+        const b = a + 1;
+        const c = a + (nxLeg + 1);
+        const d = c + 1;
+        const thetaMid = -Math.PI + ((j + 0.5) / nxLeg) * 2 * Math.PI;
+        if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  // 3. Crotch Saddle Bridge
+  {
+    const nxCr = 8;
+    const nzCr = 10;
+    const crStart = verts.length / 3;
+    const xSpan = Math.min(0.088, legTopCx * 0.94);
+    const zFrontCr = legTopCz + legTopRzF * 1.02;
+    const zBackCr = legTopCz - legTopRzB * 1.04;
+    for (let iz = 0; iz <= nzCr; iz++) {
+      const tz = iz / nzCr;
+      const z = zFrontCr * (1 - tz) + zBackCr * tz;
+      const saddleArch = Math.pow(Math.sin(tz * Math.PI), 0.72);
+      for (let ix = 0; ix <= nxCr; ix++) {
+        const tx = ix / nxCr;
+        const x = (-0.5 + tx) * 2 * xSpan;
+        const y = (yCrotch + 0.012) - saddleArch * 0.054 + Math.abs(x) * 0.05;
+        verts.push(x, y, z);
+        uvs.push(clamp(0.47 + tx * 0.06, 0.02, 0.98), 0.48);
+      }
+    }
+    for (let iz = 0; iz < nzCr; iz++) {
+      for (let ix = 0; ix < nxCr; ix++) {
+        const a = crStart + iz * (nxCr + 1) + ix;
+        const b = a + 1;
+        const c = a + (nxCr + 1);
+        const d = c + 1;
+        if (iz < nzCr / 2) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  // 4. Optional Sleeves
+  const torsoVertCount = verts.length / 3;
+  let sleeveEndVertCount = torsoVertCount;
+  let hasMappedSleeveUvs = false;
+  let seamWeldPairs = null;
+  if (effHasSleeves) {
+    const shoulderRef = getTorsoSlice(yShoulder, isMale).rx + effLayerOff;
+    const sleeveRes = appendArmSleevesToGeometry({
+      verts,
+      uvs,
+      deformWeights: null,
+      frontIndices,
+      backIndices,
+      tileIndices: fabricTileInfo?.enabled ? tileIndices : null,
+      fabricTileConfig: null,
+      topUvLayout,
+      isMale,
+      effSleeveFactor,
+      sleeveEase: effLayerOff * 0.45 + 0.005,
+      sleeveCuffScale: 1.0,
+      resolvedNeck,
+      yTop,
+      yShoulder,
+      shoulderAcromionRx: shoulderRef,
+      effLayerOffset: effLayerOff,
+      torsoCzAtArmscye: getTorsoSlice(yShoulder - 0.04, isMale).cz,
+      shellMask,
+      sleeveCutStyle: effSleeveCutStyle,
+    });
+    hasMappedSleeveUvs = Boolean(sleeveRes?.hasMappedSleeveUvs);
+    seamWeldPairs = sleeveRes?.sleeveSeamPairs?.length ? new Int32Array(sleeveRes.sleeveSeamPairs) : null;
+    sleeveEndVertCount = verts.length / 3;
+  }
+
+  const allIndices = tileIndices.length > 0
+    ? [...frontIndices, ...backIndices, ...tileIndices]
+    : [...frontIndices, ...backIndices];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
+  geo.clearGroups();
+  geo.addGroup(0, frontIndices.length, 0);
+  geo.addGroup(frontIndices.length, backIndices.length, 1);
+  if (tileIndices.length > 0) {
+    geo.addGroup(frontIndices.length + backIndices.length, tileIndices.length, 2);
+  }
+  geo.computeVertexNormals();
+  const armscyeMeta = effHasSleeves
+    ? {
+        torsoVertCount,
+        sleeveEndVertCount,
+        isMale,
+        shoulderAcromionRx: getTorsoSlice(yShoulder, isMale).rx + effLayerOff,
+        yShoulder,
+        endVertCount: sleeveEndVertCount,
+      }
+    : null;
+  if (effHasSleeves) {
+    geo.userData = { ...(geo.userData || {}), seamWeldPairs };
+    blendSleeveArmscyeNormals(geo, torsoVertCount, armscyeMeta);
+  }
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  geo.userData = {
+    ...(geo.userData || {}),
+    archetype: 'jumpsuit',
+    subtype: isRomper ? 'romper' : (isOveralls ? 'overalls' : 'jumpsuit'),
+    silhouetteShape: resolvedShape,
+    neckline: resolvedNeck,
+    yTop,
+    yBottom: yHem,
+    isSkirt: false,
+    riseOffset: effRiseOffset,
+    cuffedHem: effCuffedHem,
+    pleated: effPleated,
+    sideSlits: effSideSlits,
+    hasFrontOpening: effHasFrontOpening,
+    closureStyle: effClosureStyle,
+    hasSleeves: effHasSleeves,
+    sleeveCutStyle: effSleeveCutStyle,
+    graphicPlacement: graphicPlacement || null,
+    hasMappedSleeveUvs,
+    armscyeMeta,
+    seamWeldPairs,
+  };
+  return geo;
+}
+
+// ─── 4. Parametric 3D Cape / Poncho / Shawl Builder ───
+
+/**
+ * Builds a volumetric, double-walled watertight 3D Cape, Poncho, or Shawl draping cleanly
+ * over the shoulders and upper arms with real thickness and optional front opening / arm slits.
+ */
+export function createRealisticCapeGeometry({
+  isMale = false,
+  subtype = 'cape',
+  yTop: yTopArg = null,
+  yBottom: yBottomArg = null,
+  layerOffset = 0.020,
+  silhouetteShape = null,
+  sideSlits = null,
+  closureStyle = null,
+  hasFrontOpening = null,
+  isHooded: _isHooded = false,
+  garmentText = '',
+  garment = null,
+  shellMask: _shellMask = null,
+  aspect: _aspect = 0.85,
+  getTorsoSlice = defaultGetTorsoSlice,
+  getLegSlice = defaultGetLegSlice,
+} = {}) {
+  const geo = new THREE.BufferGeometry();
+  const verts = [];
+  const uvs = [];
+  const frontIndices = [];
+  const backIndices = [];
+
+  const normSubtype = String(subtype || 'cape').toLowerCase().trim();
+  const isPoncho = normSubtype === 'poncho';
+  const isShawl = normSubtype === 'shawl';
+  const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
+
+  const effClosureStyle = closureStyle || ga?.closure_style || (isPoncho ? 'pullover' : 'open_front');
+  const effHasFrontOpening = typeof hasFrontOpening === 'boolean'
+    ? hasFrontOpening
+    : (isPoncho ? effClosureStyle === 'open_front' : (effClosureStyle !== 'pullover'));
+  const effSideSlits = resolveAnatomySideSlits(garment, sideSlits);
+  const resolvedShape = resolveAnatomySilhouetteShape(garment, silhouetteShape, { isBottom: false }) || (isPoncho ? 'aline' : 'draped');
+
+  const yTop = Number.isFinite(yTopArg)
+    ? yTopArg
+    : (isShawl ? (isMale ? 1.47 : 1.40) : (isMale ? 1.51 : 1.445));
+  const yBottom = Number.isFinite(yBottomArg)
+    ? yBottomArg
+    : (isShawl
+        ? (isMale ? 1.08 : 1.04)
+        : isPoncho
+          ? (isMale ? 0.80 : 0.78)
+          : (isMale ? 0.56 : 0.54));
+  const effOff = clamp(Number.isFinite(layerOffset) ? layerOffset : 0.020, 0.008, 0.045);
+  const clothThick = isShawl ? 0.004 : 0.006;
+
+  const ny = isShawl ? 18 : 26;
+  const nx = 44;
+  const yHip = isMale ? 0.90 : 0.88;
+  const ySlitTop = !isShawl
+    ? resolveSideSlitTopY({ sideSlits: effSideSlits, yBottom, yHip: isMale ? 1.15 : 1.10, isMale })
+    : null;
+
+  // Build outer shell (wall = 0) and inner lining shell (wall = 1) for true volumetric thickness
+  const shellVertCount = (ny + 1) * (nx + 1);
+  for (let wall = 0; wall <= 1; wall++) {
+    const isInner = wall === 1;
+    const thicknessShift = isInner ? -clothThick : 0;
+    for (let i = 0; i <= ny; i++) {
+      const vNorm = i / ny; // 0 = neck/shoulder, 1 = hem
+      const yBase = yTop - vNorm * (yTop - yBottom);
+      const torso = getTorsoSlice(Math.max(0.65, yBase), isMale);
+      const lowerEnv = sampleMinLowerEnvelope(Math.max(0.25, yBase), isMale, effOff, getTorsoSlice, getLegSlice);
+
+      const shoulderClearRx = (isMale ? 0.255 : 0.228) + effOff;
+      let targetRx;
+      if (isShawl) {
+        targetRx = Math.max(torso.rx + effOff, shoulderClearRx * (0.86 + 0.14 * Math.sin(vNorm * Math.PI * 0.7)));
+      } else if (isPoncho) {
+        const neckRx = (isMale ? 0.095 : 0.082) + effOff;
+        const flare = resolvedShape === 'straight' ? 0.30 : 0.42;
+        targetRx = Math.max(lowerEnv.rx, neckRx + (shoulderClearRx * (1.0 + flare * vNorm) - neckRx) * smoothstep(0.0, 0.30, vNorm));
+      } else {
+        const neckRx = (isMale ? 0.088 : 0.076) + effOff;
+        const flare = resolvedShape === 'straight' ? 0.16 : 0.32;
+        targetRx = Math.max(lowerEnv.rx, neckRx + (shoulderClearRx * (1.0 + flare * vNorm) - neckRx) * smoothstep(0.0, 0.28, vNorm));
+      }
+      targetRx = Math.max(0.05, targetRx + thicknessShift);
+      const targetRzF = Math.max(0.05, (isShawl ? (torso.rzFront || torso.rz) + effOff + 0.024 : lowerEnv.rzFront + 0.025 + 0.075 * vNorm) + thicknessShift);
+      const targetRzB = Math.max(0.05, (isShawl ? (torso.rzBack || torso.rz) + effOff + 0.024 : lowerEnv.rzBack + 0.032 + 0.095 * vNorm) + thicknessShift);
+      const cz = isShawl ? torso.cz : lowerEnv.cz;
+      const frontGap = effHasFrontOpening ? ((isShawl ? 0.28 : 0.18) + (isShawl ? 0.08 : 0.20) * vNorm) : 0;
+
+      for (let j = 0; j <= nx; j++) {
+        const uFrac = j / nx;
+        const theta = effHasFrontOpening
+          ? (frontGap + uFrac * (2 * Math.PI - 2 * frontGap))
+          : (-Math.PI + uFrac * 2 * Math.PI);
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const drapeWave = Math.sin(theta * (isShawl ? 8 : 6)) * (isShawl ? 0.009 : 0.014) * smoothstep(0.14, 1.0, vNorm);
+        let y = yBase;
+        if (isPoncho && vNorm > 0.35) {
+          // Authentic poncho diamond V-dip hem: longer at front/back center, lifted at lateral flanks
+          const dipW = smoothstep(0.35, 1.0, vNorm);
+          y += (1 - Math.abs(cosT)) * 0.14 * dipW;
+        } else if (isShawl && Math.abs(cosT) > 0.2) {
+          y -= 0.045 * smoothstep(0.2, 1.0, Math.abs(cosT)) * vNorm;
+        }
+        const x = (targetRx + drapeWave * 0.5) * sinT;
+        const z = cosT >= 0
+          ? cz + (targetRzF + drapeWave) * Math.pow(Math.max(0, cosT), 0.72)
+          : cz - (targetRzB + drapeWave) * Math.pow(Math.max(0, -cosT), 0.72);
+        verts.push(x, y, z);
+        uvs.push(clamp(uFrac, 0.02, 0.98), clamp(0.96 - vNorm * 0.92, 0.02, 0.98));
+      }
+    }
+  }
+
+  for (let i = 0; i < ny; i++) {
+    for (let j = 0; j < nx; j++) {
+      const aO = i * (nx + 1) + j;
+      const bO = aO + 1;
+      const cO = aO + (nx + 1);
+      const dO = cO + 1;
+      const uFracMid = (j + 0.5) / nx;
+      const frontGapMid = effHasFrontOpening ? (isShawl ? 0.32 : 0.28) : 0;
+      const thetaMid = effHasFrontOpening
+        ? (frontGapMid + uFracMid * (2 * Math.PI - 2 * frontGapMid))
+        : (-Math.PI + uFracMid * 2 * Math.PI);
+      const cosMid = Math.cos(thetaMid);
+      if (Number.isFinite(ySlitTop)) {
+        const yQuadMid = 0.25 * (verts[aO * 3 + 1] + verts[bO * 3 + 1] + verts[cO * 3 + 1] + verts[dO * 3 + 1]);
+        if (Math.abs(cosMid) < SIDE_SLIT_COS_CUT && yQuadMid < ySlitTop) continue;
+      }
+      const aI = shellVertCount + aO;
+      const bI = shellVertCount + bO;
+      const cI = shellVertCount + cO;
+      const dI = shellVertCount + dO;
+      const target = cosMid >= 0 ? frontIndices : backIndices;
+      // Outer shell
+      target.push(aO, cO, bO, bO, cO, dO);
+      // Inner shell (reversed winding)
+      target.push(aI, bI, cI, bI, dI, cI);
+    }
+  }
+
+  // Stitch bottom hem edge between outer & inner shells so edge is closed & watertight
+  for (let j = 0; j < nx; j++) {
+    const aO = ny * (nx + 1) + j;
+    const bO = aO + 1;
+    const aI = shellVertCount + aO;
+    const bI = shellVertCount + bO;
+    frontIndices.push(aO, aI, bO, bO, aI, bI);
+  }
+  // Stitch open front edges when hasFrontOpening is true
+  if (effHasFrontOpening) {
+    for (let i = 0; i < ny; i++) {
+      const lO = i * (nx + 1);
+      const lNextO = lO + (nx + 1);
+      const lI = shellVertCount + lO;
+      const lNextI = shellVertCount + lNextO;
+      frontIndices.push(lO, lI, lNextO, lNextO, lI, lNextI);
+      const rO = i * (nx + 1) + nx;
+      const rNextO = rO + (nx + 1);
+      const rI = shellVertCount + rO;
+      const rNextI = shellVertCount + rNextO;
+      frontIndices.push(rO, rNextO, rI, rNextO, rNextI, rI);
+    }
+  }
+
+  const allIndices = [...frontIndices, ...backIndices];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
+  geo.clearGroups();
+  geo.addGroup(0, frontIndices.length, 0);
+  geo.addGroup(frontIndices.length, backIndices.length, 1);
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  geo.userData = {
+    ...(geo.userData || {}),
+    archetype: 'cape',
+    subtype: isPoncho ? 'poncho' : (isShawl ? 'shawl' : 'cape'),
+    silhouetteShape: resolvedShape,
+    yTop,
+    yBottom,
+    hasFrontOpening: effHasFrontOpening,
+    isOpenFront: effHasFrontOpening,
+    closureStyle: effClosureStyle,
+    sideSlits: effSideSlits,
+    ySlitTop,
+  };
+  return geo;
+}
+
+// ─── 5. Parametric 3D Swimwear / Bikini / Bodysuit Builder ───
+
+/**
+ * Builds a snug, anatomically contoured 3D Swimsuit, Bikini (two-piece with open midriff),
+ * or Bodysuit geometry with high-cut leg arches and watertight crotch gusset bridge.
+ */
+export function createRealisticSwimwearGeometry({
+  isMale = false,
+  subtype = 'swimsuit',
+  necklineStyle = null,
+  hasSleeves = false,
+  sleeveFactor = 0.0,
+  sleeveCutStyle = 'standard',
+  layerOffset = 0.005,
+  riseOffset = 0,
+  silhouetteShape = null,
+  closureStyle = null,
+  garmentText = '',
+  garment = null,
+  shellMask = null,
+  aspect = 0.60,
+  topUvLayout = null,
+  getTorsoSlice = defaultGetTorsoSlice,
+  getLegSlice = defaultGetLegSlice,
+} = {}) {
+  const geo = new THREE.BufferGeometry();
+  const verts = [];
+  const uvs = [];
+  const frontIndices = [];
+  const backIndices = [];
+
+  const normSubtype = String(subtype || 'swimsuit').toLowerCase().trim();
+  const isBikini = normSubtype === 'bikini';
+  const isBodysuit = normSubtype === 'bodysuit';
+  const ga = garment?.garment_anatomy || garment?.rawItem?.garment_anatomy || null;
+  const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''} ${garment?.neckline || ''}`.toLowerCase();
+
+  const textNeck = detectNecklineStyleFromText(lowerText);
+  let resolvedNeck = necklineStyle || ga?.neckline || textNeck || (isBikini ? 'strapless' : 'scoop');
+  if (resolvedNeck === 'crew') resolvedNeck = 'crew_neck';
+  const isStrapless = resolvedNeck === 'strapless' || resolvedNeck === 'sweetheart' || isBikini;
+
+  const effOff = clamp(Number.isFinite(layerOffset) ? layerOffset : 0.005, 0.0025, 0.020);
+  const effRiseOffset = Number.isFinite(riseOffset) ? clamp(riseOffset, -0.05, 0.05) : 0;
+  const yCrotch = isMale ? 0.85 : 0.81;
+  const yShoulder = isMale ? 1.472 : 1.412;
+  const effSleeveCutStyle = resolveNormalizedSleeveCutStyle(sleeveCutStyle, garment);
+  const anatomySleeve = resolveSleeveFactorFromAnatomy(garment);
+  const effSleeveFactor = (!isBikini && !isStrapless && resolvedNeck !== 'halter')
+    ? (anatomySleeve != null ? anatomySleeve : (hasSleeves ? (sleeveFactor || 0.50) : 0))
+    : 0;
+  const effHasSleeves = effSleeveFactor > 0.05;
+  const isMaleTrunks = isMale && normSubtype === 'swimsuit' && !effHasSleeves;
+
+  const appendBodyRingGrid = (yHi, yLo, nySeg, nxSeg, vStart, vEnd, { highCutLeg = false, carveNeck = false } = {}) => {
+    const startIdx = verts.length / 3;
+    for (let i = 0; i <= nySeg; i++) {
+      const vNorm = i / nySeg;
+      const vTex = vStart - vNorm * (vStart - vEnd);
+      for (let j = 0; j <= nxSeg; j++) {
+        const theta = -Math.PI + (j / nxSeg) * 2 * Math.PI;
+        const sinT = (j === 0 || j === nxSeg) ? 0 : Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const absSin = Math.abs(sinT);
+        const isFront = cosT >= 0;
+
+        let localTop = yHi;
+        if (carveNeck) {
+          if (resolvedNeck === 'v_neck' && isFront && absSin < 0.52) {
+            localTop -= (1 - absSin / 0.52) * 0.125 * cosT;
+          } else if (resolvedNeck === 'scoop' && isFront && absSin < 0.55) {
+            const t = absSin / 0.55;
+            localTop -= (1 - t * t) * 0.088 * cosT;
+          } else if (resolvedNeck === 'square' && isFront && absSin < 0.46) {
+            localTop -= (1 - smoothstep(0.34, 0.46, absSin)) * 0.080 * cosT;
+          }
+        }
+        let localBot = yLo;
+        if (highCutLeg) {
+          const hipArch = isMale ? 0.055 : 0.128;
+          localBot += hipArch * Math.pow(absSin, 1.35);
+        }
+
+        const y = localTop - vNorm * (localTop - localBot);
+        const sl = getTorsoSlice(Math.max(0.65, y), isMale);
+        const rx = sl.rx + effOff;
+        const rzF = (sl.rzFront || sl.rz) + effOff;
+        const rzB = (sl.rzBack || sl.rz) + effOff;
+        const bustBulge = !isMale && y >= 1.15 && y <= 1.31 && isFront ? 0.014 * Math.pow(cosT, 1.4) : 0;
+        const x = rx * sinT;
+        const z = isFront
+          ? sl.cz + (rzF + bustBulge) * Math.pow(Math.max(0, cosT), 0.62)
+          : sl.cz - rzB * Math.pow(Math.max(0, -cosT), 0.60);
+        verts.push(x, y, z);
+        uvs.push(clamp(0.5 + sinT * 0.44, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
+      }
+    }
+    for (let i = 0; i < nySeg; i++) {
+      for (let j = 0; j < nxSeg; j++) {
+        const a = startIdx + i * (nxSeg + 1) + j;
+        const b = a + 1;
+        const c = a + (nxSeg + 1);
+        const d = c + 1;
+        const thetaMid = -Math.PI + ((j + 0.5) / nxSeg) * 2 * Math.PI;
+        if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  };
+
+  const appendCrotchGusset = (vTex = 0.06) => {
+    const legTop = getLegSlice(yCrotch, isMale);
+    const nxCr = 6;
+    const nzCr = 8;
+    const crStart = verts.length / 3;
+    const xSpan = Math.min(0.056, legTop.cx * 0.60);
+    const zF = legTop.cz + (legTop.rzFront || legTop.r) + effOff;
+    const zB = legTop.cz - (legTop.rzBack || legTop.r) - effOff;
+    for (let iz = 0; iz <= nzCr; iz++) {
+      const tz = iz / nzCr;
+      const z = zF * (1 - tz) + zB * tz;
+      const arch = Math.pow(Math.sin(tz * Math.PI), 0.72);
+      for (let ix = 0; ix <= nxCr; ix++) {
+        const tx = ix / nxCr;
+        const x = (-0.5 + tx) * 2 * xSpan;
+        const y = (yCrotch + 0.008) - arch * 0.046 + Math.abs(x) * 0.04;
+        verts.push(x, y, z);
+        uvs.push(clamp(0.46 + tx * 0.08, 0.02, 0.98), vTex);
+      }
+    }
+    for (let iz = 0; iz < nzCr; iz++) {
+      for (let ix = 0; ix < nxCr; ix++) {
+        const a = crStart + iz * (nxCr + 1) + ix;
+        const b = a + 1;
+        const c = a + (nxCr + 1);
+        const d = c + 1;
+        if (iz < nzCr / 2) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  };
+
+  let yTopOut;
+  let yBotOut;
+  if (isBikini) {
+    const topHi = isMale ? 1.35 : 1.31;
+    const topLo = isMale ? 1.21 : 1.18;
+    const botHi = Math.max(yCrotch + 0.08, (isMale ? 0.98 : 0.95) + effRiseOffset);
+    appendBodyRingGrid(topHi, topLo, 10, 40, 0.96, 0.56, { highCutLeg: false, carveNeck: false });
+    appendBodyRingGrid(botHi, yCrotch, 10, 40, 0.44, 0.06, { highCutLeg: true, carveNeck: false });
+    appendCrotchGusset(0.06);
+    yTopOut = topHi;
+    yBotOut = yCrotch;
+  } else if (isMaleTrunks) {
+    const waistHi = Math.max(yCrotch + 0.08, 1.02 + effRiseOffset);
+    const hemLo = 0.68;
+    appendBodyRingGrid(waistHi, yCrotch, 10, 40, 0.95, 0.55, { highCutLeg: false, carveNeck: false });
+    // Short bifurcated swim trunk legs
+    const nxLeg = 24;
+    const nyLeg = 8;
+    for (const side of [-1, 1]) {
+      const startIdx = verts.length / 3;
+      for (let i = 0; i <= nyLeg; i++) {
+        const t = i / nyLeg;
+        const y = yCrotch - t * (yCrotch - hemLo);
+        const sl = getLegSlice(y, true);
+        const cx = side * sl.cx;
+        const rx = sl.r + effOff + 0.008;
+        const rzF = (sl.rzFront || sl.r) + effOff + 0.008;
+        const rzB = (sl.rzBack || sl.r) + effOff + 0.008;
+        for (let j = 0; j <= nxLeg; j++) {
+          const theta = -Math.PI + (j / nxLeg) * 2 * Math.PI;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          const x = cx + rx * sinT;
+          const z = cosT >= 0 ? sl.cz + rzF * Math.pow(cosT, 0.90) : sl.cz - rzB * Math.pow(Math.abs(cosT), 0.90);
+          verts.push(x, y, z);
+          uvs.push(clamp(0.5 + sinT * 0.35, 0.02, 0.98), clamp(0.55 - t * 0.48, 0.02, 0.98));
+        }
+      }
+      for (let i = 0; i < nyLeg; i++) {
+        for (let j = 0; j < nxLeg; j++) {
+          const a = startIdx + i * (nxLeg + 1) + j;
+          const b = a + 1;
+          const c = a + (nxLeg + 1);
+          const d = c + 1;
+          const thetaMid = -Math.PI + ((j + 0.5) / nxLeg) * 2 * Math.PI;
+          if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+          else backIndices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+    appendCrotchGusset(0.50);
+    yTopOut = waistHi;
+    yBotOut = hemLo;
+  } else {
+    yTopOut = isStrapless ? (isMale ? 1.33 : 1.29) : (isMale ? 1.49 : 1.43);
+    appendBodyRingGrid(yTopOut, yCrotch, 26, 40, 0.96, 0.06, { highCutLeg: true, carveNeck: !isStrapless });
+    appendCrotchGusset(0.06);
+    yBotOut = yCrotch;
+  }
+
+  const torsoVertCount = verts.length / 3;
+  let sleeveEndVertCount = torsoVertCount;
+  let hasMappedSleeveUvs = false;
+  let seamWeldPairs = null;
+  if (effHasSleeves) {
+    const shoulderRef = getTorsoSlice(yShoulder, isMale).rx + effOff;
+    const sleeveRes = appendArmSleevesToGeometry({
+      verts,
+      uvs,
+      deformWeights: null,
+      frontIndices,
+      backIndices,
+      tileIndices: null,
+      fabricTileConfig: null,
+      topUvLayout,
+      isMale,
+      effSleeveFactor,
+      sleeveEase: effOff + 0.002,
+      sleeveCuffScale: 1.0,
+      resolvedNeck,
+      yTop: yTopOut,
+      yShoulder,
+      shoulderAcromionRx: shoulderRef,
+      effLayerOffset: effOff,
+      torsoCzAtArmscye: getTorsoSlice(yShoulder - 0.04, isMale).cz,
+      shellMask,
+      sleeveCutStyle: effSleeveCutStyle,
+    });
+    hasMappedSleeveUvs = Boolean(sleeveRes?.hasMappedSleeveUvs);
+    seamWeldPairs = sleeveRes?.sleeveSeamPairs?.length ? new Int32Array(sleeveRes.sleeveSeamPairs) : null;
+    sleeveEndVertCount = verts.length / 3;
+  }
+
+  const allIndices = [...frontIndices, ...backIndices];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
+  geo.clearGroups();
+  geo.addGroup(0, frontIndices.length, 0);
+  geo.addGroup(frontIndices.length, backIndices.length, 1);
+  geo.computeVertexNormals();
+  const armscyeMeta = effHasSleeves
+    ? {
+        torsoVertCount,
+        sleeveEndVertCount,
+        isMale,
+        shoulderAcromionRx: getTorsoSlice(yShoulder, isMale).rx + effOff,
+        yShoulder,
+        endVertCount: sleeveEndVertCount,
+      }
+    : null;
+  if (effHasSleeves) {
+    geo.userData = { ...(geo.userData || {}), seamWeldPairs };
+    blendSleeveArmscyeNormals(geo, torsoVertCount, armscyeMeta);
+  }
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  geo.userData = {
+    ...(geo.userData || {}),
+    archetype: 'swimwear',
+    subtype: isBikini ? 'bikini' : (isBodysuit ? 'bodysuit' : 'swimsuit'),
+    silhouetteShape: resolveAnatomySilhouetteShape(garment, silhouetteShape, { isTop: true }) || 'fitted',
+    neckline: resolvedNeck,
+    yTop: yTopOut,
+    yBottom: yBotOut,
+    isTwoPiece: isBikini,
+    riseOffset: effRiseOffset,
+    closureStyle: closureStyle || ga?.closure_style || null,
+    hasSleeves: effHasSleeves,
+    sleeveCutStyle: effSleeveCutStyle,
+    hasMappedSleeveUvs,
+    armscyeMeta,
+    seamWeldPairs,
+  };
+  return geo;
+}
+
+// ─── 6. Parametric 3D Socks & Tights Builder ───
+
+/**
+ * Builds watertight paired left/right 3D Socks (`ankle`, `crew`, `knee_high`, `thigh_high`)
+ * or full-length Tights (with snug waistband pelvis shell & crotch gusset) anchored directly
+ * to `getFootAnatomy(isMale)` and `getLegSlice(y, isMale)`.
+ */
+export function createRealisticSocksGeometry({
+  isMale = false,
+  subtype = 'socks',
+  sockHeight = null,
+  layerOffset = 0.0025,
+  garmentText = '',
+  garment = null,
+  getTorsoSlice = defaultGetTorsoSlice,
+  getLegSlice = defaultGetLegSlice,
+} = {}) {
+  const geo = new THREE.BufferGeometry();
+  const verts = [];
+  const uvs = [];
+  const frontIndices = [];
+  const backIndices = [];
+
+  const normSubtype = String(subtype || 'socks').toLowerCase().trim();
+  const isTights = normSubtype === 'tights';
+  const lowerText = `${garmentText} ${garment?.title || ''} ${garment?.name || ''}`.toLowerCase();
+  let effHeight = sockHeight ? String(sockHeight).toLowerCase().trim() : '';
+  if (!isTights && !effHeight) {
+    if (/\b(?:thigh[\s-]?high|over[\s-]?the[\s-]?knee)\b|ירך/i.test(lowerText)) effHeight = 'thigh_high';
+    else if (/\b(?:knee[\s-]?high|knee[\s-]?sock)\b|עד\s*הברך|ברך/i.test(lowerText)) effHeight = 'knee_high';
+    else if (/\b(?:ankle|no[\s-]?show|low[\s-]?cut)\b|קרסול/i.test(lowerText)) effHeight = 'ankle';
+    else effHeight = 'crew';
+  }
+  const yCrotch = isMale ? 0.86 : 0.82;
+  const yShaftTop = isTights
+    ? yCrotch
+    : effHeight === 'thigh_high'
+      ? (isMale ? 0.74 : 0.72)
+      : effHeight === 'knee_high'
+        ? (isMale ? 0.50 : 0.48)
+        : effHeight === 'ankle'
+          ? 0.14
+          : 0.26;
+  const effOff = clamp(Number.isFinite(layerOffset) ? layerOffset : 0.0025, 0.001, 0.012);
+  const foot = getFootAnatomy(isMale);
+  const soleY = Math.max(-0.006, foot.soleBottomY - effOff * 0.25);
+
+  const pushTri = (a, b, c, isFront, flip) => {
+    const arr = isFront ? frontIndices : backIndices;
+    if (flip) arr.push(a, c, b);
+    else arr.push(a, b, c);
+  };
+
+  for (const side of [-1, 1]) {
+    const flip = side < 0;
+
+    // 1. Watertight Foot Enclosure along FOOT_PROFILE (heel -> toe)
+    const fp = foot.profile;
+    const nxFoot = 16;
+    const footStart = verts.length / 3;
+    for (let i = 0; i < fp.length; i++) {
+      const s = fp[i];
+      const tFoot = i / Math.max(1, fp.length - 1);
+      const z = s.z + (i === 0 ? -effOff : (i === fp.length - 1 ? effOff : 0));
+      const cx = side * (0.5 * (s.x0 + s.x1));
+      const rx = 0.5 * (s.x1 - s.x0) + effOff;
+      const yTopFoot = s.top + effOff;
+      const yMid = 0.5 * (yTopFoot + soleY);
+      const ry = Math.max(0.006, 0.5 * (yTopFoot - soleY));
+      for (let j = 0; j <= nxFoot; j++) {
+        const phi = (j / nxFoot) * Math.PI * 2;
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+        const x = cx + side * sinP * rx;
+        const y = cosP >= 0
+          ? yMid + ry * Math.pow(cosP, 0.78)
+          : Math.max(soleY, yMid - ry * Math.pow(-cosP, 0.45));
+        verts.push(x, y, z);
+        uvs.push(clamp(j / nxFoot, 0.02, 0.98), clamp(0.04 + (1 - tFoot) * 0.24, 0.02, 0.98));
+      }
+    }
+    for (let i = 0; i < fp.length - 1; i++) {
+      for (let j = 0; j < nxFoot; j++) {
+        const a = footStart + i * (nxFoot + 1) + j;
+        const b = a + 1;
+        const c = a + (nxFoot + 1);
+        const d = c + 1;
+        const isFront = i >= Math.floor(fp.length * 0.4);
+        pushTri(a, c, b, isFront, flip);
+        pushTri(b, c, d, isFront, flip);
+      }
+    }
+    // Closed heel cap & toe cap poles
+    const heelS = fp[0];
+    const heelPoleIdx = verts.length / 3;
+    verts.push(side * 0.5 * (heelS.x0 + heelS.x1), 0.5 * (heelS.top + soleY), heelS.z - effOff * 1.6);
+    uvs.push(0.5, 0.28);
+    for (let j = 0; j < nxFoot; j++) {
+      pushTri(heelPoleIdx, footStart + j, footStart + j + 1, false, flip);
+    }
+    const lastFootRow = footStart + (fp.length - 1) * (nxFoot + 1);
+    const toeS = fp[fp.length - 1];
+    const toePoleIdx = verts.length / 3;
+    verts.push(side * 0.5 * (toeS.x0 + toeS.x1), 0.5 * (toeS.top + soleY), toeS.z + effOff * 1.6);
+    uvs.push(0.5, 0.02);
+    for (let j = 0; j < nxFoot; j++) {
+      pushTri(toePoleIdx, lastFootRow + j + 1, lastFootRow + j, true, flip);
+    }
+
+    // 2. Leg Shaft Tube (ankle -> yShaftTop, with subtle ribbed cuff band on socks)
+    const nyShaft = Math.max(8, Math.round((yShaftTop - foot.ankleY) * 26));
+    const nxShaft = 20;
+    const shaftStart = verts.length / 3;
+    for (let i = 0; i <= nyShaft; i++) {
+      const t = i / nyShaft;
+      const y = foot.ankleY + t * (yShaftTop - foot.ankleY);
+      const sl = getLegSlice(y, isMale);
+      const cx = side * sl.cx;
+      const cuffRib = !isTights && y >= yShaftTop - 0.028 ? 0.0018 : 0;
+      const rx = sl.r + effOff + cuffRib;
+      const rzF = (sl.rzFront || sl.r) + effOff + cuffRib;
+      const rzB = (sl.rzBack || sl.r) + effOff + cuffRib;
+      const vTex = 0.28 + t * (isTights ? 0.44 : 0.68);
+      for (let j = 0; j <= nxShaft; j++) {
+        const theta = -Math.PI + (j / nxShaft) * 2 * Math.PI;
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const x = cx + rx * sinT;
+        const z = cosT >= 0 ? sl.cz + rzF * Math.pow(cosT, 0.90) : sl.cz - rzB * Math.pow(-cosT, 0.90);
+        verts.push(x, y, z);
+        uvs.push(clamp(j / nxShaft, 0.02, 0.98), clamp(vTex, 0.02, 0.98));
+      }
+    }
+    for (let i = 0; i < nyShaft; i++) {
+      for (let j = 0; j < nxShaft; j++) {
+        const a = shaftStart + i * (nxShaft + 1) + j;
+        const b = a + 1;
+        const c = a + (nxShaft + 1);
+        const d = c + 1;
+        const thetaMid = -Math.PI + ((j + 0.5) / nxShaft) * 2 * Math.PI;
+        const isFront = Math.cos(thetaMid) >= 0;
+        pushTri(a, b, c, isFront, false);
+        pushTri(b, d, c, isFront, false);
+      }
+    }
+  }
+
+  // 3. Tights Waistband Pelvis Shell + Crotch Saddle Bridge
+  const yWaistTop = isTights ? (isMale ? 1.05 : 1.02) : yShaftTop;
+  if (isTights) {
+    const nyPelvis = 10;
+    const nxPelvis = 40;
+    const pelvisStart = verts.length / 3;
+    for (let i = 0; i <= nyPelvis; i++) {
+      const t = i / nyPelvis;
+      const y = yWaistTop - t * (yWaistTop - yCrotch);
+      const sl = getTorsoSlice(y, isMale);
+      const rx = sl.rx + effOff;
+      const rzF = (sl.rzFront || sl.rz) + effOff;
+      const rzB = (sl.rzBack || sl.rz) + effOff;
+      for (let j = 0; j <= nxPelvis; j++) {
+        const theta = -Math.PI + (j / nxPelvis) * 2 * Math.PI;
+        const sinT = (j === 0 || j === nxPelvis) ? 0 : Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const x = rx * sinT;
+        const z = cosT >= 0
+          ? sl.cz + rzF * Math.pow(Math.max(0, cosT), 0.65)
+          : sl.cz - rzB * Math.pow(Math.max(0, -cosT), 0.62);
+        verts.push(x, y, z);
+        uvs.push(clamp(0.5 + sinT * 0.42, 0.02, 0.98), clamp(0.96 - t * 0.24, 0.02, 0.98));
+      }
+    }
+    for (let i = 0; i < nyPelvis; i++) {
+      for (let j = 0; j < nxPelvis; j++) {
+        const a = pelvisStart + i * (nxPelvis + 1) + j;
+        const b = a + 1;
+        const c = a + (nxPelvis + 1);
+        const d = c + 1;
+        const thetaMid = -Math.PI + ((j + 0.5) / nxPelvis) * 2 * Math.PI;
+        if (Math.cos(thetaMid) >= 0) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+    // Crotch bridge
+    const legTop = getLegSlice(yCrotch, isMale);
+    const nxCr = 6;
+    const nzCr = 8;
+    const crStart = verts.length / 3;
+    const xSpan = Math.min(0.080, legTop.cx * 0.90);
+    const zF = legTop.cz + (legTop.rzFront || legTop.r) + effOff;
+    const zB = legTop.cz - (legTop.rzBack || legTop.r) - effOff;
+    for (let iz = 0; iz <= nzCr; iz++) {
+      const tz = iz / nzCr;
+      const z = zF * (1 - tz) + zB * tz;
+      const arch = Math.pow(Math.sin(tz * Math.PI), 0.72);
+      for (let ix = 0; ix <= nxCr; ix++) {
+        const tx = ix / nxCr;
+        const x = (-0.5 + tx) * 2 * xSpan;
+        const y = (yCrotch + 0.010) - arch * 0.048 + Math.abs(x) * 0.04;
+        verts.push(x, y, z);
+        uvs.push(clamp(0.46 + tx * 0.08, 0.02, 0.98), 0.72);
+      }
+    }
+    for (let iz = 0; iz < nzCr; iz++) {
+      for (let ix = 0; ix < nxCr; ix++) {
+        const a = crStart + iz * (nxCr + 1) + ix;
+        const b = a + 1;
+        const c = a + (nxCr + 1);
+        const d = c + 1;
+        if (iz < nzCr / 2) frontIndices.push(a, c, b, b, c, d);
+        else backIndices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  const allIndices = [...frontIndices, ...backIndices];
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(allIndices), 1));
+  geo.clearGroups();
+  geo.addGroup(0, frontIndices.length, 0);
+  geo.addGroup(frontIndices.length, backIndices.length, 1);
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  geo.userData = {
+    ...(geo.userData || {}),
+    archetype: 'socks',
+    subtype: isTights ? 'tights' : 'socks',
+    sockHeight: isTights ? 'waist' : effHeight,
+    yTop: yWaistTop,
+    yBottom: soleY,
   };
   return geo;
 }

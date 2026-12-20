@@ -968,6 +968,301 @@ export function buildBackTexture({ frontCanvas, backCanvas, dominantColor = '#FF
   return tex;
 }
 
+const NON_APPAREL_HOLE_SLOTS = new Set([
+  'bag',
+  'headwear',
+  'hat',
+  'scarf',
+  'accessories',
+  'accessory',
+  'shoes',
+  'footwear',
+  'belt',
+  'gloves',
+  'jewelry',
+  'eyewear',
+]);
+
+function parseDominantHexRgb(dominantColor) {
+  const clean = String(dominantColor || '#FFFFFF').replace('#', '').trim();
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16) || 255,
+      parseInt(clean[1] + clean[1], 16) || 255,
+      parseInt(clean[2] + clean[2], 16) || 255,
+    ];
+  }
+  if (clean.length !== 6) return [255, 255, 255];
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return [
+    Number.isFinite(r) ? r : 255,
+    Number.isFinite(g) ? g : 255,
+    Number.isFinite(b) ? b : 255,
+  ];
+}
+
+/**
+ * Classifies enclosed transparent (`alpha < alphaThreshold`) connected components inside a garment
+ * cutout so `rembg`-erased white chest ink / interior bright logos stay intact on `filledTexture`
+ * while genuine open background cutouts (border background, neck keyholes, sleeve/handle loops)
+ * remain transparent.
+ *
+ * Pure function (no DOM required) operating directly on `{ data, width, height }` / `ImageData`.
+ *
+ * @param {{ data: Uint8ClampedArray|Uint8Array, width: number, height: number }} imageData
+ * @param {Object} [options]
+ * @param {number} [options.alphaThreshold=120]
+ * @param {string} [options.dominantColor='#FFFFFF']
+ * @param {string} [options.rawSlot='top']
+ * @param {boolean} [options.preserveNeckKeyhole=true]
+ * @param {number} [options.maxInkHoleAreaRatio=0.04]
+ * @param {number[]} [options.inkFillRgb]
+ * @returns {{
+ *   inkHoleMask: Uint8Array,
+ *   inkHoleIds: Int32Array,
+ *   backgroundCutoutMask: Uint8Array,
+ *   inkHoles: Array<{ id: number, area: number, areaRatio: number, bounds: { x0: number, y0: number, x1: number, y1: number }, centroid: { x: number, y: number }, fillRgb: [number, number, number], reason: string }>,
+ *   cutoutHoles: Array<{ id: number, area: number, areaRatio: number, bounds: { x0: number, y0: number, x1: number, y1: number }, centroid: { x: number, y: number }, reason: string }>,
+ * }}
+ */
+export function classifyInteriorAlphaHoles(imageData, options = {}) {
+  const width = imageData?.width | 0;
+  const height = imageData?.height | 0;
+  const data = imageData?.data;
+  const total = width * height;
+  if (!data || width <= 0 || height <= 0 || data.length < total * 4) {
+    return {
+      inkHoleMask: new Uint8Array(Math.max(0, total)),
+      inkHoleIds: new Int32Array(Math.max(0, total)),
+      backgroundCutoutMask: new Uint8Array(Math.max(0, total)),
+      inkHoles: [],
+      cutoutHoles: [],
+    };
+  }
+
+  const alphaThreshold = Number.isFinite(options.alphaThreshold) ? options.alphaThreshold : 120;
+  const rawSlot = String(options.rawSlot || 'top').toLowerCase();
+  const preserveNeckKeyhole = options.preserveNeckKeyhole !== false;
+  const maxInkHoleAreaRatio = Number.isFinite(options.maxInkHoleAreaRatio) ? options.maxInkHoleAreaRatio : 0.04;
+  const [domR, domG, domB] = parseDominantHexRgb(options.dominantColor);
+  const domLum = 0.299 * domR + 0.587 * domG + 0.114 * domB;
+  const defaultInkRgb = Array.isArray(options.inkFillRgb) && options.inkFillRgb.length >= 3
+    ? [
+        Math.max(0, Math.min(255, Math.round(options.inkFillRgb[0]))),
+        Math.max(0, Math.min(255, Math.round(options.inkFillRgb[1]))),
+        Math.max(0, Math.min(255, Math.round(options.inkFillRgb[2]))),
+      ]
+    : [244, 244, 246];
+  const isNonApparelSlot = NON_APPAREL_HOLE_SLOTS.has(rawSlot);
+
+  const inkHoleMask = new Uint8Array(total);
+  const inkHoleIds = new Int32Array(total);
+  const backgroundCutoutMask = new Uint8Array(total);
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+
+  // 1. Flood-fill outer background reachable from all 4 canvas borders.
+  let qHead = 0;
+  let qTail = 0;
+  const pushOuter = (p) => {
+    if (visited[p] || data[p * 4 + 3] >= alphaThreshold) return;
+    visited[p] = 1;
+    backgroundCutoutMask[p] = 1;
+    queue[qTail++] = p;
+  };
+  for (let x = 0; x < width; x++) {
+    pushOuter(x);
+    pushOuter((height - 1) * width + x);
+  }
+  for (let y = 1; y < height - 1; y++) {
+    pushOuter(y * width);
+    pushOuter(y * width + (width - 1));
+  }
+  while (qHead < qTail) {
+    const curr = queue[qHead++];
+    const cx = curr % width;
+    const cy = (curr - cx) / width;
+    if (cx > 0) pushOuter(curr - 1);
+    if (cx < width - 1) pushOuter(curr + 1);
+    if (cy > 0) pushOuter(curr - width);
+    if (cy < height - 1) pushOuter(curr + width);
+  }
+
+  // 2. Scan and classify enclosed interior transparent components.
+  const inkHoles = [];
+  const cutoutHoles = [];
+  for (let startP = 0; startP < total; startP++) {
+    if (visited[startP] || data[startP * 4 + 3] >= alphaThreshold) continue;
+
+    visited[startP] = 1;
+    qHead = 0;
+    qTail = 0;
+    queue[qTail++] = startP;
+
+    let sumX = 0;
+    let sumY = 0;
+    let x0 = width;
+    let y0 = height;
+    let x1 = 0;
+    let y1 = 0;
+    let borderR = 0;
+    let borderG = 0;
+    let borderB = 0;
+    let borderCount = 0;
+    let brightFringeR = 0;
+    let brightFringeG = 0;
+    let brightFringeB = 0;
+    let brightFringeCount = 0;
+
+    while (qHead < qTail) {
+      const curr = queue[qHead++];
+      const co = curr * 4;
+      const ca = data[co + 3];
+      const cx = curr % width;
+      const cy = (curr - cx) / width;
+      sumX += cx;
+      sumY += cy;
+      if (cx < x0) x0 = cx;
+      if (cx > x1) x1 = cx;
+      if (cy < y0) y0 = cy;
+      if (cy > y1) y1 = cy;
+
+      if (ca >= 10) {
+        const cr = data[co];
+        const cg = data[co + 1];
+        const cb = data[co + 2];
+        const cLum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+        if (cLum >= 160) {
+          brightFringeR += cr;
+          brightFringeG += cg;
+          brightFringeB += cb;
+          brightFringeCount++;
+        }
+      }
+
+      const checkNeighbor = (np) => {
+        const no = np * 4;
+        const na = data[no + 3];
+        if (na < alphaThreshold) {
+          if (!visited[np]) {
+            visited[np] = 1;
+            queue[qTail++] = np;
+          }
+        } else {
+          borderR += data[no];
+          borderG += data[no + 1];
+          borderB += data[no + 2];
+          borderCount++;
+        }
+      };
+
+      if (cx > 0) checkNeighbor(curr - 1);
+      if (cx < width - 1) checkNeighbor(curr + 1);
+      if (cy > 0) checkNeighbor(curr - width);
+      if (cy < height - 1) checkNeighbor(curr + width);
+    }
+
+    const area = qTail;
+    const areaRatio = area / Math.max(1, total);
+    const bw = x1 - x0 + 1;
+    const bh = y1 - y0 + 1;
+    const cxMean = sumX / Math.max(1, area);
+    const cyMean = sumY / Math.max(1, area);
+    const nx = cxMean / Math.max(1, width);
+    const ny = cyMean / Math.max(1, height);
+    const meanBorderR = borderCount > 0 ? borderR / borderCount : domR;
+    const meanBorderG = borderCount > 0 ? borderG / borderCount : domG;
+    const meanBorderB = borderCount > 0 ? borderB / borderCount : domB;
+    const meanBorderLum = 0.299 * meanBorderR + 0.587 * meanBorderG + 0.114 * meanBorderB;
+    const bounds = { x0, y0, x1, y1 };
+    const centroid = { x: cxMean, y: cyMean };
+
+    let cutoutReason = null;
+    if (isNonApparelSlot) {
+      cutoutReason = 'non_apparel_loop';
+    } else if (
+      preserveNeckKeyhole &&
+      y0 < height * 0.28 &&
+      ny < 0.26 &&
+      nx >= 0.25 &&
+      nx <= 0.75 &&
+      areaRatio >= 0.004
+    ) {
+      cutoutReason = 'neck_keyhole';
+    } else if (areaRatio > maxInkHoleAreaRatio) {
+      cutoutReason = 'too_large_cutout';
+    } else if (rawSlot === 'bottom' && y1 >= height * 0.85 && areaRatio >= 0.003) {
+      cutoutReason = 'bottom_leg_gap';
+    } else if ((nx < 0.24 || nx > 0.76) && bh / Math.max(1, bw) > 1.8 && areaRatio > 0.008) {
+      cutoutReason = 'lateral_sleeve_gap';
+    } else if (borderCount < Math.max(3, Math.floor(Math.sqrt(area) * 0.5))) {
+      cutoutReason = 'unbounded_cutout';
+    } else if (meanBorderLum >= 165 && domLum >= 155 && areaRatio > 0.008) {
+      cutoutReason = 'light_interior_cutout';
+    }
+
+    if (cutoutReason) {
+      for (let k = 0; k < area; k++) {
+        backgroundCutoutMask[queue[k]] = 1;
+      }
+      cutoutHoles.push({
+        id: cutoutHoles.length + 1,
+        area,
+        areaRatio,
+        bounds,
+        centroid,
+        reason: cutoutReason,
+      });
+    } else {
+      let fillRgb;
+      let inkReason = 'erased_bright_ink';
+      if (brightFringeCount >= 2) {
+        fillRgb = [
+          Math.max(0, Math.min(255, Math.round(brightFringeR / brightFringeCount))),
+          Math.max(0, Math.min(255, Math.round(brightFringeG / brightFringeCount))),
+          Math.max(0, Math.min(255, Math.round(brightFringeB / brightFringeCount))),
+        ];
+        inkReason = 'erased_bright_ink_fringe';
+      } else if (meanBorderLum < 165 || domLum < 155) {
+        fillRgb = [defaultInkRgb[0], defaultInkRgb[1], defaultInkRgb[2]];
+      } else {
+        fillRgb = [
+          Math.max(0, Math.min(255, Math.round(meanBorderR))),
+          Math.max(0, Math.min(255, Math.round(meanBorderG))),
+          Math.max(0, Math.min(255, Math.round(meanBorderB))),
+        ];
+        inkReason = 'light_fabric_pinhole';
+      }
+
+      const id = inkHoles.length + 1;
+      for (let k = 0; k < area; k++) {
+        const p = queue[k];
+        inkHoleMask[p] = 1;
+        inkHoleIds[p] = id;
+      }
+      inkHoles.push({
+        id,
+        area,
+        areaRatio,
+        bounds,
+        centroid,
+        fillRgb,
+        reason: inkReason,
+      });
+    }
+  }
+
+  return {
+    inkHoleMask,
+    inkHoleIds,
+    backgroundCutoutMask,
+    inkHoles,
+    cutoutHoles,
+  };
+}
+
 export function buildTextureCacheKey(url, patterned = false, backSynthOptions = {}) {
   const modeKey = `${backSynthOptions?.mode || 'auto'}-${backSynthOptions?.rawSlot || 'top'}-${backSynthOptions?.preserveSurface ? 1 : 0}`;
   return `${url}::${patterned ? 'pat' : 'sol'}::${modeKey}`;
@@ -2062,6 +2357,30 @@ async function loadAndCropTextureUncached(url, patterned, cacheKey, backSynthOpt
     fillCanvas.height = effH;
     const fctx = fillCanvas.getContext('2d', { willReadFrequently: true });
     fctx.drawImage(cropCanvas, 0, 0);
+    // Restore rembg-erased white chest ink / interior bright logos before margin filling
+    // so they remain crisp ink instead of becoming transparent holes or background cloth fills.
+    const fillImg = fctx.getImageData(0, 0, effW, effH);
+    const holeClass = classifyInteriorAlphaHoles(fillImg, {
+      dominantColor,
+      rawSlot: backSynthOptions?.rawSlot || 'top',
+      preserveNeckKeyhole: backSynthOptions?.rawSlot !== 'bottom',
+    });
+    if (holeClass.inkHoles.length > 0) {
+      const fd = fillImg.data;
+      const ids = holeClass.inkHoleIds;
+      for (let p = 0; p < ids.length; p++) {
+        const id = ids[p];
+        if (!id) continue;
+        const hole = holeClass.inkHoles[id - 1];
+        if (!hole) continue;
+        const o = p * 4;
+        fd[o] = hole.fillRgb[0];
+        fd[o + 1] = hole.fillRgb[1];
+        fd[o + 2] = hole.fillRgb[2];
+        fd[o + 3] = 255;
+      }
+      fctx.putImageData(fillImg, 0, 0);
+    }
     fillTransparentCanvasMargins(
       fillCanvas,
       dominantColor,
