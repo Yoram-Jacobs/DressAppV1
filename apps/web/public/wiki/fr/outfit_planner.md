@@ -14,7 +14,7 @@ Le **Planificateur** (situé dans l'onglet **Planificateur** à l'intérieur de 
 
 ## Instructions étape par étape
 
-1. **Ouvrir le Planificateur** : Ouvrez **Styliste** puis passez à l'onglet **Planificateur** (ou ouvrez directement le Planificateur sur Mobile). Pour modifier des articles précis du **Look du jour** d'aujourd'hui ou de demain, touchez **Modifier les pièces** sur la carte ou la vue détaillée du **Look du jour**, cochez les articles à remplacer (`Sélectionnez une ou plusieurs pièces à remplacer :`), puis touchez **Remplacer la sélection** (ou **Annuler**). DressApp ouvre **Planificateur** en affichant uniquement les carrousels des couches sélectionnées tout en conservant intacts tous les autres articles de la suggestion.
+1. **Ouvrir le Planificateur** : Ouvrez **Styliste** puis passez à l'onglet **Planificateur** (ou ouvrez directement le Planificateur sur Mobile). Pour modifier des articles précis du **Look du jour** d'aujourd'hui ou de demain, touchez **Modifier** sur la carte ou la vue détaillée du **Look du jour**, cochez les articles à remplacer (`Sélectionnez une ou plusieurs pièces à remplacer :`), puis touchez **Remplacer la sélection** (ou **Annuler**). DressApp ouvre **Planificateur** en affichant uniquement les carrousels des couches sélectionnées tout en conservant intacts tous les autres articles de la suggestion.
 2. **Définir votre contexte et vos filtres** :
    - Cliquez sur **Voir le planificateur sur 7 jours** pour consulter vos tenues de la semaine, ou activez **Google Agenda** sous **Agenda du jour** afin d'adapter les tenues à votre programme du jour.
    - Affinez votre garde-robe avec **Étiquette** ou **Style** (`Tous les styles`, `Décontracté`, `Chic décontracté`, `Professionnel`, `Formel`, `Sport` ou `Traditionnel`). La météo locale se charge automatiquement.
@@ -34,7 +34,7 @@ Les vêtements sélectionnés se synchronisent immédiatement avec l'aperçu de 
 ## Dépannage
 
 - **Une ligne de catégorie apparaît estompée ou verrouillée** : Vous êtes actuellement dans le mode opposé (**Pièces séparées** vs **Tenue intégrale**). Cliquez sur **Basculer vers ceci** sur la ligne verrouillée pour changer de mode et l'activer.
-- **Seuls certains carrousels de catégories s'affichent** : Vous avez ouvert **Planificateur** depuis **Modifier les pièces** > **Remplacer la sélection**, seules vos couches choisies sont donc affichées. Touchez **Afficher toutes les couches** dans la bannière supérieure pour afficher chaque ligne de catégorie, ou touchez **Uniquement la sélection** pour revenir aux carrousels choisis.
+- **Seuls certains carrousels de catégories s'affichent** : Vous avez ouvert **Planificateur** depuis **Modifier** > **Remplacer la sélection**, seules vos couches choisies sont donc affichées. Touchez **Afficher toutes les couches** dans la bannière supérieure pour afficher chaque ligne de catégorie, ou touchez **Uniquement la sélection** pour revenir aux carrousels choisis.
 - **Automatique n'a pas pu composer de tenue** : Vérifiez que votre dressing contient des hauts, des bas (ou des tenues intégrales) et des chaussures correspondant à vos filtres **Étiquette** et **Style** actifs, et assurez-vous de disposer d'au moins 1 crédit IA.
 - **Les événements du jour n'apparaissent pas** : Activez l'interrupteur **Google Agenda** sous **Agenda du jour** ou reconnectez Google Agenda dans votre **Profil**.
 

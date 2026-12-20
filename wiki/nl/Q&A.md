@@ -13,7 +13,7 @@ De meeste mensen dragen **80% van de tijd maar 20% van hun garderobe**. Kledingk
 - **Snel kast vastleggen**: Maak een foto van één item, een spiegeloutfit van je hele lichaam of meerdere kledingstukken samen, of importeer via een webshoplink, aankoopbewijs, product-QR-tag of een andere garderobe-app. DressApp maakt de achtergrond schoon, scheidt meerdere items en vult Categorie, Kleur, Stof, Pasvorm, Seizoen, Dresscode en Warmte in. Elk account werkt direct zonder dat je API-sleutels nodig hebt.
 - **Spaarsysteem met gratis credits**: Gratis-accounts krijgen **10 dagelijkse credits** (op te sparen tot **300 credits in 30 dagen**) plus **5 eenmalige bonus-fotocredits** bij aanmelding. Door 5 dagen lang 10 items per dag toe te voegen gebruik je **50 credits** om gratis een basiskast van 50 items op te bouwen.
 - **Persoonlijke styling voor het dagelijks leven**: Je Stylist kijkt naar je kast, het lokale weer, agenda-afspraken, voorkeur voor bedekkingsgraad en je lichaamsmaten om complete outfits voor te stellen of ontbrekende basisstukken aan te wijzen.
-- **Dagelijkse outfitsuggestie**: 1 credit per gegenereerde look in het Gratis-abonnement; losse items wisselen in een bestaande **Dagelijkse look** met **Items bewerken** verbruikt 0 extra credits.
+- **Dagelijkse outfitsuggestie**: 1 credit per gegenereerde look in het Gratis-abonnement; losse items wisselen in een bestaande **Dagelijkse look** met **Bewerking** verbruikt 0 extra credits.
 
 ### Abonnementen & functies in één oogopslag
 
@@ -59,7 +59,7 @@ Op dag 5 heb je **50 basisitems** in je digitale kast en volop outfitcombinaties
 - Fotoscan van een volledige outfit (bijvoorbeeld 5 gedetecteerde items op één foto): **5 credits** (1 per item)
 - Stylist-chatbericht: **1 credit**
 - Kofferpaklijst: **1 credit per kledingstuk** dat aan je reislijst wordt toegevoegd
-- Bladeren door je kast, filteren, gegevens bewerken, de Planner gebruiken en items wisselen in een **Dagelijkse look** met **Items bewerken**: **0 credits (altijd gratis)**
+- Bladeren door je kast, filteren, gegevens bewerken, de Planner gebruiken en items wisselen in een **Dagelijkse look** met **Bewerking**: **0 credits (altijd gratis)**
 
 ### V: Hoe krijg ik gratis meer kastruimte en extra credits?
 **A:** Deel je persoonlijke uitnodigingslink via **Profiel** > **Vrienden uitnodigen**. Elke vriend die zich via jouw link registreert levert je **+10 blijvende gratis kastplekken** op (waarmee je Gratis-kast groeit tot **150 items**) plus bonuscredits.
@@ -112,7 +112,7 @@ Bijvoorbeeld: *"Stel een smart-casual outfit samen voor een regenachtig herfstdi
 **A:** Je Stylist past zich aan je vraag aan. Wanneer je vraagt *"Wat moet ik dragen naar..."*, kiest je Stylist alleen kleding die al in je kast hangt en bouwt hij complete outfits die je vandaag kunt dragen of inplannen. Wanneer je vraagt *"Wat ontbreekt er in mijn kast?"*, controleert je Stylist de balans van je kast en stelt hij praktische aanvullingen voor die goed passen bij wat je al bezit.
 
 ### V: Kan ik maar een of twee items in mijn Dagelijkse look wisselen zonder een heel nieuwe outfit te genereren?
-**A:** Ja. Open de kaart of detailweergave van de **Dagelijkse look** van vandaag of morgen in **Stylist**, tik op **Items bewerken**, vink de items aan die je wilt vervangen en tik op **Geselecteerde wisselen** (of **Annuleren**). DressApp opent **Planner** en toont alleen de categorierijen voor die lagen, terwijl de rest van de outfit intact blijft. Veeg om vervangingen te kiezen, tik op **Alle lagen tonen** als je ook andere rijen wilt aanpassen (of op **Alleen selectie** om ze weer te verbergen) en tik op **Dagelijkse look bijwerken** (of **Toch bijwerken** als er een warmte- of laagjeswaarschuwing verschijnt) om ter plekke op te slaan. Handmatig items wisselen kost **0 extra credits** (alleen het genereren van een gloednieuwe dagelijkse suggestie verbruikt 1 credit in het Gratis-abonnement).
+**A:** Ja. Open de kaart of detailweergave van de **Dagelijkse look** van vandaag of morgen in **Stylist**, tik op **Bewerking**, vink de items aan die je wilt vervangen en tik op **Geselecteerde wisselen** (of **Annuleren**). DressApp opent **Planner** en toont alleen de categorierijen voor die lagen, terwijl de rest van de outfit intact blijft. Veeg om vervangingen te kiezen, tik op **Alle lagen tonen** als je ook andere rijen wilt aanpassen (of op **Alleen selectie** om ze weer te verbergen) en tik op **Dagelijkse look bijwerken** (of **Toch bijwerken** als er een warmte- of laagjeswaarschuwing verschijnt) om ter plekke op te slaan. Handmatig items wisselen kost **0 extra credits** (alleen het genereren van een gloednieuwe dagelijkse suggestie verbruikt 1 credit in het Gratis-abonnement).
 
 ### V: Hoe werkt de Kofferplanner?
 **A:** Open **Koffer**, vul je bestemming, reisdata en reistype in (vakantie, zakenreis, weekendje weg). DressApp controleert de weersverwachting en stelt een mix-and-match-paklijst uit je kast samen voor elke dag van je reis.

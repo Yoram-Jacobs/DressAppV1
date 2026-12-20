@@ -14,7 +14,7 @@ O **Planejador** (localizado na aba **Planejador** dentro de **Estilista** na We
 
 ## Instruções Passo a Passo
 
-1. **Abra o Planejador**: Abra **Estilista** e mude para a aba **Planejador** (ou abra o **Planejador** diretamente no Celular). Para editar itens específicos do **Look diário** de hoje ou de amanhã, toque em **Editar peças** no cartão ou na tela de detalhes do **Look diário**, marque os itens que deseja substituir (`Toque em uma ou mais peças para trocar:`) e toque em **Trocar selecionadas** (ou **Cancelar**). O DressApp abre o **Planejador** exibindo apenas os carrosséis das camadas selecionadas, mantendo intactos todos os outros itens da sugestão.
+1. **Abra o Planejador**: Abra **Estilista** e mude para a aba **Planejador** (ou abra o **Planejador** diretamente no Celular). Para editar itens específicos do **Look diário** de hoje ou de amanhã, toque em **Editar** no cartão ou na tela de detalhes do **Look diário**, marque os itens que deseja substituir (`Toque em uma ou mais peças para trocar:`) e toque em **Trocar selecionadas** (ou **Cancelar**). O DressApp abre o **Planejador** exibindo apenas os carrosséis das camadas selecionadas, mantendo intactos todos os outros itens da sugestão.
 2. **Defina seu Contexto e Filtros**:
    - Clique em **Ver planejador de 7 dias** para ver os looks da semana, ou ative o **Google Agenda** em **Agenda de hoje** para alinhar os looks à agenda de hoje.
    - Filtre seu guarda-roupa usando **Etiqueta** ou **Estilo** (`Todos os estilos`, `Casual`, `Esporte fino`, `Negócios`, `Formal`, `Esportivo` ou `Tradicional`). O clima local carrega automaticamente.
@@ -34,7 +34,7 @@ As peças selecionadas sincronizam na hora com a prévia do look e as edições 
 ## Solução de Problemas
 
 - **Uma linha de categoria aparece esmaecida ou bloqueada**: Você está no modo oposto (**Peças separadas** vs. **Corpo inteiro**). Clique em **Mudar para este** na linha bloqueada para trocar de modo e ativá-la.
-- **Apenas alguns carrosséis de categoria aparecem**: Você abriu o **Planejador** a partir de **Editar peças** > **Trocar selecionadas**, então apenas as camadas escolhidas são exibidas. Toque em **Mostrar todas as camadas** no banner superior para exibir todas as fileiras de categoria, ou toque em **Apenas selecionadas** para voltar aos carrosséis selecionados.
+- **Apenas alguns carrosséis de categoria aparecem**: Você abriu o **Planejador** a partir de **Editar** > **Trocar selecionadas**, então apenas as camadas escolhidas são exibidas. Toque em **Mostrar todas as camadas** no banner superior para exibir todas as fileiras de categoria, ou toque em **Apenas selecionadas** para voltar aos carrosséis selecionados.
 - **O Auto não montou um look**: Confirme se seu guarda-roupa possui partes de cima, partes de baixo (ou peças de corpo inteiro) e calçados compatíveis com os filtros ativos de **Etiqueta** e **Estilo**, e verifique se há pelo menos 1 crédito de IA disponível.
 - **Os eventos de hoje não aparecem**: Ative o botão **Google Agenda** em **Agenda de hoje** ou reconecte o Google Agenda no seu **Perfil**.
 

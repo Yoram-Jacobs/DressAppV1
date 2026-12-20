@@ -312,7 +312,7 @@ export function HelpModal() {
             t('help.stylist_step3', { defaultValue: 'Ask any styling question.' }),
             t('help.stylist_step4', { defaultValue: 'Your words appear on the screen as you speak, and your request is sent to the Stylist.' }),
             t('help.stylist_step5', { defaultValue: 'The Stylist checks the local weather, your calendar, and your closet to put together a complete outfit.' }),
-            t('help.stylist_step6', { defaultValue: "Listen to the Stylist's spoken advice, tap **Play Reply** to hear it again, or save the suggested outfit!" }),
+            t('help.stylist_step6', { defaultValue: "Listen to the Stylist's advice, tap **Play Reply** to hear it again, or save the outfit. On any **Daily Look** or saved outfit, tap **Edit** to rename it, update its notes, or circle items to swap for free in **Outfit Planner**." }),
           ],
         );
 
@@ -325,7 +325,7 @@ export function HelpModal() {
             t('help.scheduler_push_step3', { defaultValue: 'Choose your preferred daily style.' }),
             t('help.scheduler_push_step4', { defaultValue: 'Allow notifications when prompted so alerts can reach your device.' }),
             t('help.scheduler_push_step5', { defaultValue: 'Connect your calendar and location so the Stylist knows your plans and local weather.' }),
-            t('help.scheduler_push_step6', { defaultValue: 'Tap your morning notification to view the full outfit and wear it for the day!' }),
+            t('help.scheduler_push_step6', { defaultValue: 'Tap your morning notification to view the outfit. Tap **Wear Today** to use it as is, or tap **Edit** to update its details or circle items to swap for free in **Outfit Planner**.' }),
           ],
         );
 
@@ -386,12 +386,12 @@ export function HelpModal() {
             defaultValue: 'Mix, match, layer, and preview complete outfits tailored to your schedule, weather, and personal style:',
           }),
           [
-            t('help.planner_step1', { defaultValue: 'Open **AI Stylist** and switch to **Outfit Planner** (or tap **Outfit Planner** directly on mobile).' }),
+            t('help.planner_step1', { defaultValue: 'Open **AI Stylist** and switch to **Outfit Planner**. To tweak an existing **Daily Look** or saved outfit, tap **Edit**, circle the pieces you want to replace, and tap **Swap Selected** to open only those layers in the planner.' }),
             t('help.planner_step2', { defaultValue: "Filter garments by **Tag** or **Style**, turn on **Google Calendar** under **Today's Agenda**, or check the **7-Day Planner**." }),
             t('help.planner_step3', { defaultValue: 'Choose **Separates** or **Full Body**, then swipe or tap and **Lock** the 5 slots on mobile.' }),
             t('help.planner_step4', { defaultValue: "Tap **Auto** (1 AI credit) to let your Stylist build a weather- and calendar-ready outfit with **Stylist's Advice**." }),
             t('help.planner_step5', { defaultValue: 'Check any **Needs Attention** warmth or layering tip and compare **With Outerwear** and **Without Outerwear** views.' }),
-            t('help.planner_step6', { defaultValue: 'Tap **Save Outfit** to keep your look, **Share** it, or tap **3D Try-On** to preview it in 3D!' }),
+            t('help.planner_step6', { defaultValue: 'Tap **Save Outfit** to keep a new look, **Share** it, or open **3D Try-On**. When editing an existing outfit, tap **Update Daily Look** or **Update Outfit** to save changes in place, or tap **Save as New** to keep the original and save a new version.' }),
           ],
         );
 

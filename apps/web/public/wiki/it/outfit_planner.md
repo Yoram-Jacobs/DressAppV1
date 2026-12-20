@@ -14,7 +14,7 @@ Il **Pianificatore** (situato nella scheda **Pianificatore** dentro **Stilista I
 
 ## Istruzioni passo dopo passo
 
-1. **Apri il Pianificatore**: Apri **Stilista IA** e passa alla scheda **Pianificatore** (oppure apri direttamente Pianificatore su Mobile). Per modificare capi specifici dal **Look del giorno** di oggi o domani, tocca **Modifica capi** sulla scheda o nella vista dettaglio del **Look del giorno**, seleziona i capi da sostituire (`Seleziona uno o più capi da sostituire:`) e tocca **Sostituisci selezionati** (o **Annulla**). DressApp apre **Pianificatore** mostrando solo i caroselli degli strati selezionati, mantenendo intatti tutti gli altri capi della proposta.
+1. **Apri il Pianificatore**: Apri **Stilista IA** e passa alla scheda **Pianificatore** (oppure apri direttamente Pianificatore su Mobile). Per modificare capi specifici dal **Look del giorno** di oggi o domani, tocca **Modifica** sulla scheda o nella vista dettaglio del **Look del giorno**, seleziona i capi da sostituire (`Seleziona uno o più capi da sostituire:`) e tocca **Sostituisci selezionati** (o **Annulla**). DressApp apre **Pianificatore** mostrando solo i caroselli degli strati selezionati, mantenendo intatti tutti gli altri capi della proposta.
 2. **Imposta contesto e filtri**:
    - Fai clic su **Pianificatore a 7 giorni** per consultare gli outfit settimanali, oppure attiva **Calendario Google** sotto **L'ordine del giorno di oggi** per abbinare gli outfit ai tuoi impegni odierni.
    - Restringi il guardaroba usando **Etichetta** o **Stile** (`Tutti gli stili`, `Casual`, `Elegante-casual`, `Business`, `Formale`, `Sportivo` o `Tradizionale`). Il meteo locale si carica automaticamente.
@@ -34,7 +34,7 @@ I capi selezionati si sincronizzano subito con l'anteprima dell'outfit e le modi
 ## Risoluzione dei problemi
 
 - **Una riga di categoria appare attenuata o bloccata**: Ti trovi attualmente nella modalità opposta (**Separati** vs. **Corpo intero**). Fai clic su **Passa a questo** sulla riga bloccata per cambiare modalità e attivarla.
-- **Compaiono solo alcuni caroselli di categoria**: Hai aperto **Pianificatore** da **Modifica capi** > **Sostituisci selezionati**, quindi vengono mostrati solo gli strati scelti. Tocca **Mostra tutti gli strati** nel banner superiore per mostrare ogni riga di categoria, oppure tocca **Solo selezionati** per tornare ai caroselli selezionati.
+- **Compaiono solo alcuni caroselli di categoria**: Hai aperto **Pianificatore** da **Modifica** > **Sostituisci selezionati**, quindi vengono mostrati solo gli strati scelti. Tocca **Mostra tutti gli strati** nel banner superiore per mostrare ogni riga di categoria, oppure tocca **Solo selezionati** per tornare ai caroselli selezionati.
 - **Automatico non ha composto un outfit**: Assicurati che il tuo armadio contenga parti superiori, parti inferiori (o capi interi) e scarpe compatibili con i filtri **Etichetta** e **Stile** attivi, e verifica di avere almeno 1 credito IA disponibile.
 - **Gli eventi di oggi non compaiono**: Attiva l'interruttore **Calendario Google** sotto **L'ordine del giorno di oggi** oppure ricollega Calendario Google nel tuo **Profilo**.
 

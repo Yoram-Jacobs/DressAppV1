@@ -182,7 +182,7 @@ Combineer, leg in lagen en beoordeel complete outfits met interactieve carrousel
    - *Evenementmatch (Event Match)* (geschiktheid voor de gelegenheid)
    - *Locatiematch (Location Match)* (dresscode- & bescheidenheidsregels)
 7. **Opslaan, Hernoemen, Delen of in 3D Bekijken**: Tik op **Save Outfit** om de look op te slaan, klik op het potloodpictogram om naam of beschrijving te wijzigen, gebruik **Share** om te delen of tik op **3D Try-On** om de outfit in 3D te passen.
-8. **Items wisselen in een Dagelijkse look**: Open de kaart of detailweergave van de **Dagelijkse look** van vandaag of morgen in **Stylist**, tik op **Items bewerken**, vink een of meer items aan (`Tik op een of meer items om te wisselen:`) en tik op **Geselecteerde wisselen** (of **Annuleren**). **Planner** opent en toont alleen de categorierijen voor de lagen die je hebt gekozen, terwijl alle andere items intact blijven. Veeg om vervangingen te kiezen, of tik op **Alle lagen tonen** om elke categorierij weer te geven (en op **Alleen selectie** om weer te versmallen). Tik op **Dagelijkse look bijwerken** (of op **Toch bijwerken** als er een warmte- of laagjesmelding verschijnt) om de bijgewerkte look ter plekke op te slaan (`Dagelijkse suggestie bijgewerkt!`, 0 extra credits).
+8. **Items wisselen in een Dagelijkse look**: Open de kaart of detailweergave van de **Dagelijkse look** van vandaag of morgen in **Stylist**, tik op **Bewerking**, vink een of meer items aan (`Tik op een of meer items om te wisselen:`) en tik op **Geselecteerde wisselen** (of **Annuleren**). **Planner** opent en toont alleen de categorierijen voor de lagen die je hebt gekozen, terwijl alle andere items intact blijven. Veeg om vervangingen te kiezen, of tik op **Alle lagen tonen** om elke categorierij weer te geven (en op **Alleen selectie** om weer te versmallen). Tik op **Dagelijkse look bijwerken** (of op **Toch bijwerken** als er een warmte- of laagjesmelding verschijnt) om de bijgewerkte look ter plekke op te slaan (`Dagelijkse suggestie bijgewerkt!`, 0 extra credits).
 
 ---
 
@@ -222,7 +222,7 @@ Stel dagelijkse stylingmeldingen in om automatisch outfitaanbevelingen te ontvan
 2. Schakel meldingen in, stel een dagelijkse meldingstijd, weekdagfrequentie en stylingfocusthema in.
 3. Elke ochtend controleert de achtergrond-crontaak (`APScheduler`) de weersvoorspellingen en verstuurt een pushmelding.
 4. Tik op de melding op uw apparaat (of bekijk het Meldingencentrum in de webapp) om een voorsteldialoogvenster te openen met 3 gestylede suggesties.
-5. Sla een suggestie rechtstreeks op in je **Garderobedagboek**, of tik op **Items bewerken** bij een **Dagelijkse look** om gekozen items zonder extra credits te wisselen in **Planner**.
+5. Sla een suggestie rechtstreeks op in je **Garderobedagboek**, of tik op **Bewerking** bij een **Dagelijkse look** om gekozen items zonder extra credits te wisselen in **Planner**.
 
 ---
 
@@ -298,7 +298,7 @@ Validatie van systeembeschikbaarheid, financiële boekhouding en beheer van gebr
 - **WebGL-vereiste voor 3D-Studio**: Zowel Web- als Mobiel-3D-voorbeelden vereisen hardware en browsers met WebGL-ondersteuning; oudere apparaten zonder WebGL-ondersteuning dienen het 2D Outfit Planner-voorbeeld te gebruiken.
 - **3D-Achterkanttexturen bij Enkele Foto**: Als een item slechts één voorzijde-foto heeft (en geen gekoppelde achter-/zijfoto's via **Item Group**), synthetiseert de 3D-engine automatisch een nette achterkanttextuur uit de voorstof in plaats van gefotografeerde rugprints te tonen.
 - **Mobiel 3D-Startpunt**: In de mobiele app opent **3D Try-On** vanuit het Outfit Planner-voorbeeld; de zelfstandige **3D View** op individuele itemdetailpagina's is momenteel beschikbaar op Web.
-- **Credits voor de Dagelijkse look**: Een gloednieuwe dagelijkse suggestie genereren gebruikt 1 credit in het Gratis-abonnement, terwijl handmatig losse items wisselen met **Items bewerken** 0 extra credits kost.
+- **Credits voor de Dagelijkse look**: Een gloednieuwe dagelijkse suggestie genereren gebruikt 1 credit in het Gratis-abonnement, terwijl handmatig losse items wisselen met **Bewerking** 0 extra credits kost.
 - **Offline Client-modulaties**: Mobiele offline Piper ONNX-spraaksynthese gebruikt minder stemprofielen dan de server-side Gemini-audiomodule.
 - **Beperkingen op Afbeeldingsgrootte**: Avatar- en profieluploads worden lokaal in de browser gecomprimeerd tot 82% kwaliteit om binnen de MongoDB-documentlimiet van 16 MB te passen.
 - **Bereik van Bonanalyse**: Bij sterk vervaagde, vervormde of handgeschreven kassabonnen kan de gegevensextractie mislukken.

@@ -182,7 +182,7 @@ Combina, superpón en capas y revisa atuendos completos usando carruseles intera
    - *Event Match* (adecuación a la ocasión)
    - *Location Match* (código de vestimenta y reglas de modestia)
 7. **Guarda, Renombra, Comparte o Prueba en 3D**: Toca **Save Outfit** para guardar el look en tu colección, pulsa el icono del lápiz para editar nombre o descripción, usa **Share** para compartirlo o toca **3D Try-On** para verlo en 3D.
-8. **Cambiar prendas en un Look diario**: En la tarjeta o vista de detalle del **Look diario** de hoy o mañana en **Estilista**, toca **Editar prendas**, marca una o más piezas (`Toca una o más prendas para cambiarlas:`) y pulsa **Cambiar seleccionadas** (o **Cancelar**). El **Planificador** se abrirá mostrando solo las filas de categorías de las capas que elegiste mientras mantiene intactas todas las demás prendas. Desliza para elegir reemplazos o toca **Mostrar todas las capas** para ver todas las filas de categorías (y **Solo seleccionadas** para volver a reducir la vista). Toca **Actualizar look diario** (o **Actualizar de todos modos** si aparece un aviso de abrigo o capas) para guardar el atuendo actualizado en el lugar (`¡Sugerencia diaria actualizada!`, 0 créditos adicionales).
+8. **Cambiar prendas en un Look diario**: En la tarjeta o vista de detalle del **Look diario** de hoy o mañana en **Estilista**, toca **Editar**, marca una o más piezas (`Toca una o más prendas para cambiarlas:`) y pulsa **Cambiar seleccionadas** (o **Cancelar**). El **Planificador** se abrirá mostrando solo las filas de categorías de las capas que elegiste mientras mantiene intactas todas las demás prendas. Desliza para elegir reemplazos o toca **Mostrar todas las capas** para ver todas las filas de categorías (y **Solo seleccionadas** para volver a reducir la vista). Toca **Actualizar look diario** (o **Actualizar de todos modos** si aparece un aviso de abrigo o capas) para guardar el atuendo actualizado en el lugar (`¡Sugerencia diaria actualizada!`, 0 créditos adicionales).
 
 ---
 
@@ -222,7 +222,7 @@ Configura alertas diarias de estilismo para recibir recomendaciones de atuendos 
 2. Activa las notificaciones, establece una hora de notificación diaria, la frecuencia semanal y el tema de enfoque de estilo.
 3. Cada mañana, la tarea programada en segundo plano (`APScheduler`) comprueba los pronósticos meteorológicos y envía una notificación push.
 4. Toca la notificación en tu dispositivo (o consulta el Centro de notificaciones de la aplicación web) para abrir un diálogo de propuestas que muestra 3 sugerencias de estilo.
-5. Guarda una sugerencia directamente en tu **Diario de armario** (*Wardrobe Diary*), o toca **Editar prendas** en un **Look diario** para cambiar las piezas seleccionadas en el **Planificador** sin costo adicional de créditos.
+5. Guarda una sugerencia directamente en tu **Diario de armario** (*Wardrobe Diary*), o toca **Editar** en un **Look diario** para cambiar las piezas seleccionadas en el **Planificador** sin costo adicional de créditos.
 
 ---
 
@@ -294,7 +294,7 @@ Validación de disponibilidad del sistema, contabilidad financiera y gestión de
 
 ## 6. Limitaciones
 
-- **Créditos del Look diario**: Generar una sugerencia diaria totalmente nueva usa 1 crédito en el plan Gratuito, mientras que cambiar prendas individuales manualmente con **Editar prendas** usa 0 créditos adicionales.
+- **Créditos del Look diario**: Generar una sugerencia diaria totalmente nueva usa 1 crédito en el plan Gratuito, mientras que cambiar prendas individuales manualmente con **Editar** usa 0 créditos adicionales.
 - **APIs Web Speech del Navegador**: La transcripción nativa de voz a texto está restringida a Chrome y Safari; los demás navegadores recurren a la entrada de texto estándar.
 - **Requisito WebGL para el Estudio 3D**: Tanto las vistas 3D en Web como en Móvil requieren hardware y navegadores compatibles con WebGL; los dispositivos antiguos sin soporte WebGL deben usar la vista previa 2D del Planificador de Atuendos.
 - **Texturas Traseras 3D en Prendas de Una Sola Foto**: Si una prenda solo tiene una foto frontal (y no tiene fotos traseras o laterales vinculadas mediante **Item Group**), el motor 3D sintetiza automáticamente una textura trasera limpia a partir del tejido frontal en lugar de mostrar estampados traseros fotografiados.

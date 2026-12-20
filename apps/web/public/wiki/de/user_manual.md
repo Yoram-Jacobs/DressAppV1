@@ -182,7 +182,7 @@ Kombinieren, schichten und prüfen Sie komplette Outfits über interaktive Karus
    - *Event Match* (Anlass-Eignung)
    - *Location Match* (Dresscode- & Diskretionsprüfung)
 7. **Speichern, Umbenennen, Teilen oder in 3D ansehen**: Tippen Sie auf **Save Outfit**, um den Look zu sichern, klicken Sie auf das Stiftsymbol zum Bearbeiten von Namen oder Beschreibung, nutzen Sie **Share** zum Teilen oder tippen Sie auf **3D Try-On**, um das Outfit in 3D anzuprobieren.
-8. **Teile in einem Tageslook tauschen**: Tippen Sie auf der **Tageslook**-Karte oder in der Detailansicht für heute oder morgen unter **Stylistin** auf **Teile bearbeiten**, wählen Sie ein oder mehrere Teile aus (`Ein oder mehrere Teile zum Tauschen auswählen:`) und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). Der **Planer** öffnet sich und zeigt nur die Kategoriezeilen für die gewählten Schichten an, während alle übrigen Teile erhalten bleiben. Wischen Sie, um Ersatzteile zu wählen, oder tippen Sie auf **Alle Schichten anzeigen**, um alle Kategoriezeilen einzublenden (und **Nur Auswahl anzeigen**, um die Ansicht wieder einzugrenzen). Tippen Sie auf **Tages-Look aktualisieren** (oder **Trotzdem aktualisieren**, falls ein Wärme- oder Layering-Hinweis erscheint), um den aktualisierten Look direkt vor Ort zu speichern (`Tagesvorschlag aktualisiert!`, 0 zusätzliche Credits).
+8. **Teile in einem Tageslook tauschen**: Tippen Sie auf der **Tageslook**-Karte oder in der Detailansicht für heute oder morgen unter **Stylistin** auf **Bearbeiten**, wählen Sie ein oder mehrere Teile aus (`Ein oder mehrere Teile zum Tauschen auswählen:`) und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). Der **Planer** öffnet sich und zeigt nur die Kategoriezeilen für die gewählten Schichten an, während alle übrigen Teile erhalten bleiben. Wischen Sie, um Ersatzteile zu wählen, oder tippen Sie auf **Alle Schichten anzeigen**, um alle Kategoriezeilen einzublenden (und **Nur Auswahl anzeigen**, um die Ansicht wieder einzugrenzen). Tippen Sie auf **Tages-Look aktualisieren** (oder **Trotzdem aktualisieren**, falls ein Wärme- oder Layering-Hinweis erscheint), um den aktualisierten Look direkt vor Ort zu speichern (`Tagesvorschlag aktualisiert!`, 0 zusätzliche Credits).
 
 ---
 
@@ -222,7 +222,7 @@ Richten Sie tägliche Styling-Benachrichtigungen ein, um automatisch Outfit-Empf
 2. Aktivieren Sie Benachrichtigungen, legen Sie eine tägliche Benachrichtigungszeit, die Wochentags-Häufigkeit und das Styling-Fokusthema fest.
 3. Jeden Morgen prüft der Hintergrund-Cron-Task (`APScheduler`) die Wettervorhersage und sendet eine Push-Benachrichtigung.
 4. Tippen Sie auf die Benachrichtigung auf Ihrem Gerät (oder öffnen Sie das Benachrichtigungscenter der Web-App), um einen Vorschlagsdialog mit 3 gestylten Outfit-Vorschlägen anzuzeigen.
-5. Speichern Sie einen Vorschlag direkt in Ihrem **Garderobenkalender (Wardrobe Diary)** oder tippen Sie bei einem **Tageslook** auf **Teile bearbeiten**, um ausgewählte Stücke ohne zusätzliche Credit-Kosten im **Planer** zu tauschen.
+5. Speichern Sie einen Vorschlag direkt in Ihrem **Garderobenkalender (Wardrobe Diary)** oder tippen Sie bei einem **Tageslook** auf **Bearbeiten**, um ausgewählte Stücke ohne zusätzliche Credit-Kosten im **Planer** zu tauschen.
 
 ---
 
@@ -294,7 +294,7 @@ Prüfung der Systemverfügbarkeit, Finanzbuchhaltung und Verwaltung von Nutzerko
 
 ## 6. Einschränkungen
 
-- **Tageslook-Credits**: Das Generieren eines brandneuen täglichen Vorschlags verbraucht im Kostenlos-Tarif 1 Credit, während das manuelle Tauschen einzelner Teile über **Teile bearbeiten** 0 zusätzliche Credits verbraucht.
+- **Tageslook-Credits**: Das Generieren eines brandneuen täglichen Vorschlags verbraucht im Kostenlos-Tarif 1 Credit, während das manuelle Tauschen einzelner Teile über **Bearbeiten** 0 zusätzliche Credits verbraucht.
 - **Web-Speech-APIs im Browser**: Die native Sprache-zu-Text-Transkription ist auf Chrome und Safari beschränkt; andere Browser fallen auf die Standard-Texteingabe zurück.
 - **WebGL-Anforderung für das 3D-Studio**: Sowohl Web- als auch Mobil-3D-Vorschauen erfordern WebGL-fähige Hardware und Browser; ältere Geräte ohne WebGL-Unterstützung sollten die 2D-Outfit-Planer-Vorschau verwenden.
 - **3D-Rückseitentexturen bei Einzelfotos**: Hat ein Artikel nur ein Vorderseitenfoto (und keine über **Item Group** verknüpften Rück-/Seitenfotos), synthetisiert die 3D-Engine automatisch eine saubere Rückseitentextur aus dem Vorderseitenstoff statt fotografierter Rückendrucke anzuzeigen.

@@ -182,7 +182,7 @@ Composez, superposez et examinez des tenues complètes à l'aide de carrousels i
    - *Event Match* (pertinence pour l'occasion)
    - *Location Match* (code vestimentaire et règles de pudeur)
 7. **Enregistrer, renommer, partager ou essayer en 3D** : Touchez **Save Outfit** pour sauvegarder la tenue, cliquez sur l'icône Crayon pour modifier son nom ou sa description, utilisez **Share** pour la partager ou touchez **3D Try-On** pour la visualiser en 3D.
-8. **Remplacer des pièces dans un Look du jour** : Sur la carte ou la vue détaillée du **Look du jour** d'aujourd'hui ou de demain dans **Styliste IA**, touchez **Modifier les pièces**, cochez un ou plusieurs articles (`Sélectionnez une ou plusieurs pièces à remplacer :`), puis touchez **Remplacer la sélection** (ou **Annuler**). **Planificateur** s'ouvre en affichant uniquement les lignes de catégories des couches choisies tout en gardant tous les autres articles intacts. Faites glisser pour choisir des remplacements, ou touchez **Afficher toutes les couches** pour révéler chaque ligne de catégorie (et **Uniquement la sélection** pour réduire à nouveau). Touchez **Mettre à jour le look** (ou **Mettre à jour quand même** si un avis de chaleur ou de superposition apparaît) pour enregistrer le look mis à jour sur place (`Suggestion du jour mise à jour !`, 0 crédit supplémentaire).
+8. **Remplacer des pièces dans un Look du jour** : Sur la carte ou la vue détaillée du **Look du jour** d'aujourd'hui ou de demain dans **Styliste IA**, touchez **Modifier**, cochez un ou plusieurs articles (`Sélectionnez une ou plusieurs pièces à remplacer :`), puis touchez **Remplacer la sélection** (ou **Annuler**). **Planificateur** s'ouvre en affichant uniquement les lignes de catégories des couches choisies tout en gardant tous les autres articles intacts. Faites glisser pour choisir des remplacements, ou touchez **Afficher toutes les couches** pour révéler chaque ligne de catégorie (et **Uniquement la sélection** pour réduire à nouveau). Touchez **Mettre à jour le look** (ou **Mettre à jour quand même** si un avis de chaleur ou de superposition apparaît) pour enregistrer le look mis à jour sur place (`Suggestion du jour mise à jour !`, 0 crédit supplémentaire).
 
 ---
 
@@ -222,7 +222,7 @@ Configurez des alertes de style quotidiennes pour recevoir automatiquement des r
 2. Activez les notifications, définissez une heure de notification quotidienne, la fréquence hebdomadaire et le thème de style privilégié.
 3. Chaque matin, la tâche planifiée en arrière-plan (`APScheduler`) vérifie les prévisions météo et envoie une notification push.
 4. Appuyez sur la notification sur votre appareil (ou consultez le Centre de notifications de l'application web) pour ouvrir une boîte de dialogue présentant 3 suggestions de tenues.
-5. Enregistrez directement une suggestion dans votre **Journal de garde-robe (Wardrobe Diary)**, ou touchez **Modifier les pièces** sur un **Look du jour** pour remplacer les articles sélectionnés dans **Planificateur** sans crédit supplémentaire.
+5. Enregistrez directement une suggestion dans votre **Journal de garde-robe (Wardrobe Diary)**, ou touchez **Modifier** sur un **Look du jour** pour remplacer les articles sélectionnés dans **Planificateur** sans crédit supplémentaire.
 
 ---
 
@@ -298,7 +298,7 @@ Validation de la disponibilité du système, comptabilité financière et gestio
 - **Exigence WebGL pour le studio 3D** : Les aperçus 3D Web et Mobile nécessitent un appareil et un navigateur compatibles WebGL ; les appareils plus anciens sans prise en charge WebGL doivent utiliser l'aperçu 2D du planificateur de tenues.
 - **Textures arrière 3D pour photo unique** : Si un article ne possède qu'une seule photo de face (et aucune photo de dos ou de profil liée via **Item Group**), le moteur 3D synthétise automatiquement une texture arrière propre à partir du tissu de face au lieu d'afficher des motifs arrière photographiés.
 - **Point d'entrée 3D sur Mobile** : Dans l'application mobile, **3D Try-On** s'ouvre depuis l'aperçu du planificateur de tenues ; la **3D View** autonome sur les fiches d'articles individuels est actuellement disponible sur Web.
-- **Crédits du Look du jour** : Générer une toute nouvelle suggestion quotidienne utilise 1 crédit sur le forfait Gratuit, tandis que remplacer des pièces manuellement avec **Modifier les pièces** utilise 0 crédit supplémentaire.
+- **Crédits du Look du jour** : Générer une toute nouvelle suggestion quotidienne utilise 1 crédit sur le forfait Gratuit, tandis que remplacer des pièces manuellement avec **Modifier** utilise 0 crédit supplémentaire.
 - **Modulations clientes hors ligne** : La synthèse vocale mobile hors ligne Piper ONNX utilise moins de profils vocaux que le modèle audio Gemini côté serveur.
 - **Contraintes de taille d'image** : Les téléversements d'avatar et de profil sont compressés localement dans le navigateur à une qualité de 82 % afin de respecter la limite de document de 16 Mo de MongoDB.
 - **Portée de l'analyse des reçus** : Les reçus très flous, déformés ou manuscrits peuvent faire échouer l'extraction des données.

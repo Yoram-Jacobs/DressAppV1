@@ -102,8 +102,8 @@ Sobald Ihre Kleidung in **Ihr Kleiderschrank** liegt, helfen ein paar kurze Gewo
 3. **Sammel-Tags für tägliche Vorschläge nutzen**:
    Sie können mehrere Artikel gleichzeitig auswählen und ihnen allen denselben Tag zuweisen. Für Kleidung, die Sie üblicherweise bei der Arbeit tragen, wählen Sie diese beispielsweise in **Ihr Kleiderschrank** aus, tippen auf das **Etikett**-Symbol, geben „Arbeit“ ein und bestätigen. Diese Tags können Sie anschließend in den Einstellungen für **Tägliche Outfit-Vorschläge** verwenden.
 
-4. **Ihren täglichen Outfit-Vorschlag anpassen**:
-   Ihnen gefällt der Großteil Ihres täglichen Outfit-Vorschlags, aber Sie möchten ein oder mehrere Teile austauschen? Tippen Sie auf **Artikel ersetzen**, wählen Sie die Teile aus, die Sie ändern möchten, während der Rest erhalten bleibt, und wischen Sie durch das Karussell, um sie gegen andere Optionen aus Ihrem Kleiderschrank zu tauschen.
+4. **Tages-Look oder gespeichertes Outfit bearbeiten**:
+   Gefällt Ihnen ein Outfit, aber Sie möchten ein Teil oder die Notizen ändern? Tippen Sie bei jedem **Tages-Look** oder gespeicherten Outfit auf **Bearbeiten**, um Name und Beschreibung anzupassen oder Teile im Kreis auszuwählen. Tippen Sie auf **Ausgewählte tauschen**, um nur diese Schichten im **Outfit-Planer** zu öffnen, wischen Sie für Ersatzteile und tippen Sie auf **Tages-Look aktualisieren** / **Outfit aktualisieren** oder **Als neu speichern**.
 
 ## 6. Stylist-Tipps: So fragen Sie nach besseren Outfits
 

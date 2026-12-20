@@ -102,8 +102,8 @@ Una vez que tu ropa esté en **Tu armario**, unos pocos hábitos rápidos ayudan
 3. **Usar etiquetas en bloque para sugerencias diarias**:
    Puedes seleccionar varias prendas a la vez y asignarles la misma etiqueta a todas. Por ejemplo, para la ropa que sueles usar en el trabajo, selecciónala en **Tu armario**, toca el ícono **Etiqueta**, escribe `"Trabajo"` y confirma. Después podrás usar esas etiquetas en los ajustes de **Sugerencia diaria de atuendo**.
 
-4. **Modificar tu sugerencia diaria de atuendo**:
-   ¿Te gusta la mayor parte de tu sugerencia diaria de atuendo, pero quieres cambiar una o más prendas? Toca **Reemplazar prendas**, selecciona las piezas que quieres cambiar conservando el resto y desliza el carrusel para sustituirlas por otras opciones de tu armario.
+4. **Editar tu look diario o look guardado**:
+   ¿Te gusta el look pero quieres cambiar una prenda o las notas? Toca **Editar** en cualquier **Look diario** o look guardado para cambiar el nombre, actualizar la descripción o marcar el círculo de las prendas a reemplazar. Toca **Cambiar seleccionadas** para abrir solo esas capas en el **Planificador**, desliza para elegir reemplazos y toca **Actualizar look diario** / **Actualizar look** o **Guardar como nuevo**.
 
 ## 6. Consejos para el Estilista: Cómo Pedir Mejores Atuendos
 

@@ -181,8 +181,8 @@ Mix, match, layer, and review complete outfits using interactive carousels, smar
    - *Weather Match* (temperature & season suitability)
    - *Event Match* (occasion appropriateness)
    - *Location Match* (dress-code & modesty suitability)
-7. **Save, Rename, Share, or Preview in 3D**: Tap **Save Outfit** to store the look in your collection, click the Pencil icon to edit its name or description, use **Share** to send it, or tap **3D Try-On** to preview the outfit in 3D.
-8. **Swapping Pieces in a Daily Look**: On today's or tomorrow's **Daily Look** card or detail view in **AI Stylist**, tap **Edit Pieces**, check one or more pieces (`Tap one or more pieces to swap:`), and tap **Swap Selected** (or **Cancel**). **Outfit Planner** opens showing only the category rows for the layers you picked while keeping all other items intact. Swipe to choose replacements, or tap **Show all layers** to reveal every category row (and **Focus selected** to narrow back down). Tap **Update Daily Look** (or **Update Daily Look Anyway** if a warmth or layering notice appears) to save the updated look in place (`Daily suggestion updated!`, 0 extra credits).
+7. **Save, Edit, Share, or Preview in 3D**: Tap **Save Outfit** to store a new look, use **Share** to send it, or tap **3D Try-On** to preview it in 3D.
+8. **Editing a Daily Look or Saved Outfit**: Open any **Daily Look** or saved outfit in **AI Stylist** and tap **Edit**. You can update the name and description right there, or circle the pieces you want to replace and tap **Swap Selected**. **Outfit Planner** opens only the rows for those layers while keeping the rest intact. Swipe to pick replacements, tap **Show all layers** to edit other rows too (**Focus selected** narrows back down), then tap **Update Daily Look** or **Update Outfit** to save in place (0 extra credits) or **Save as New** to keep the original and create a new outfit.
 
 ---
 
@@ -222,7 +222,7 @@ Set daily styling alerts to receive outfit recommendations automatically.
 2. Toggle notifications, set a daily notification time, weekday frequency, and styling focus theme.
 3. Every morning, the background cron task (`APScheduler`) checks weather forecasts and sends a push notification.
 4. Tap the notification on your device (or view the web app's Notification Center) to open a proposal dialog displaying 3 styled suggestions.
-5. Save a suggestion directly to your **Wardrobe Diary**, or tap **Edit Pieces** on a **Daily Look** to swap selected items in **Outfit Planner** at zero extra credit cost.
+5. Save a suggestion directly to your **Wardrobe Diary**, or tap **Edit** on a **Daily Look** to update its details or swap selected items in **Outfit Planner** at zero extra credit cost.
 
 ---
 
@@ -235,7 +235,9 @@ Engage in the peer-to-peer circular fashion marketplace.
   - *Swap*: Mark item open for trade.
   - *Donate*: Publish item for free.
 - **State Synchronization**: Listings propagate to the feed automatically. The client uses `useSyncExternalStore` and IndexedDB caching to load search parameters with zero-latency.
-- **Try-On Sandbox**: Renters/buyers can test-fit a listing against items in their private closet before checking out.
+- **Try-On Sandbox (Style with my Wardrobe)**: Renters/buyers can inspect fit/size compatibility and open the **Style Sandbox** on any listing:
+  - *Manual 2D Outfit Canvas Preview*: Pair the listing with your own closet items across Base Layer, Outerwear, Bottoms, and Shoes directly on the live 2D avatar canvas (**0 AI credits** on Free, Manager, and Professional plans).
+  - *Complete The Look (AI)*: Generates 3 complete head-to-toe looks grounded in DressApp's fashion rules RAG knowledge base (weather, formality, modesty, gender, layering, and color harmony) with locked listing/manual anchors (**3 daily AI credits** on Free — 1 per suggestion, never photo/reconstruction credits; unlimited on Manager and Professional).
 - **Transactional Checkout**:
   - *Purchasing/Renting*: Complete transaction via integrated PayPal buttons. Captured webhooks notify the seller, flip listing state to sold/rented, and log transactions in the ledger minus the 7% platform fee.
   - *Bartering (Swapping)*: Prospective swappers propose trades. Lister receives confirmation emails to accept or decline.
@@ -298,7 +300,7 @@ System liveness validation, financial bookkeeping, and user account management.
 - **WebGL Requirement for 3D Studio**: Both Web and Mobile 3D previews require WebGL-capable hardware/browsers; older devices without WebGL support should use the 2D Outfit Planner preview.
 - **Single-Photo 3D Back Textures**: If an item has only one front photo (and no linked **Item Group** back/side photos), the 3D engine automatically synthesizes a clean back texture from the front fabric rather than showing photographed back prints.
 - **Mobile 3D Entry Point**: On the mobile app, **3D Try-On** opens from the Outfit Planner preview; standalone **3D View** on individual item detail screens is currently available on Web.
-- **Daily Look Credits**: Generating a brand-new daily suggestion uses 1 credit on the Free plan, while swapping individual pieces manually with **Edit Pieces** uses 0 extra credits.
+- **Daily Look Credits**: Generating a brand-new daily suggestion uses 1 credit on the Free plan, while swapping individual pieces manually with **Edit** uses 0 extra credits.
 - **Offline Client Modulations**: Mobile offline Piper ONNX speech synthesis uses fewer voice profiles than the server-side Gemini audio modal.
 - **Image Size Constraints**: Avatar and profile uploads are compressed locally in the browser to 82% quality to fit within the 16MB MongoDB document boundary.
 - **Receipt Parsing Scope**: Highly blurred, distorted, or handwritten receipts may fail data extraction.

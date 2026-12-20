@@ -13,7 +13,7 @@ A maioria das pessoas usa apenas **20% do guarda-roupa em 80% do tempo**. Os arm
 - **Captura Rápida do Guarda-Roupa**: Tire foto de uma peça, de um look completo no espelho ou de várias roupas juntas, ou importe de um link de loja online, recibo, etiqueta QR de produto ou de outro app de guarda-roupa. O DressApp limpa o fundo, separa várias peças e preenche Categoria, Cor, Tecido, Corte, Estação, Código de Vestimenta e Aquecimento. Todas as contas funcionam prontas para uso, sem necessidade de chaves de API.
 - **Sistema Cumulativo de Créditos Gratuitos**: Contas gratuitas recebem **10 créditos diários** (acumulando até **300 créditos em 30 dias**) mais **5 créditos de foto bônus únicos** no cadastro. Adicionar 10 peças por dia durante 5 dias usa **50 créditos** para montar um guarda-roupa base de 50 peças sem custo.
 - **Estilo Pessoal para a Vida Real**: Seu Estilista confere seu guarda-roupa, o clima local, os eventos do calendário, as configurações de discrição e suas medidas para sugerir looks completos ou apontar básicos que faltam.
-- **Sugestão Diária de Look**: 1 crédito por look gerado no plano Gratuito; trocar peças individuais em um **Look diário** existente com **Editar peças** usa 0 créditos extras.
+- **Sugestão Diária de Look**: 1 crédito por look gerado no plano Gratuito; trocar peças individuais em um **Look diário** existente com **Editar** usa 0 créditos extras.
 
 ### Planos e Recursos em Resumo
 
@@ -59,7 +59,7 @@ No Dia 5, você terá **50 peças essenciais** no seu guarda-roupa digital e div
 - Escaneamento de foto de look completo (por exemplo, 5 peças detectadas em uma foto): **5 créditos** (1 por peça)
 - Mensagem no chat do Estilista: **1 crédito**
 - Preparação de Mala: **1 crédito por peça** adicionada à sua lista de viagem
-- Navegar pelo guarda-roupa, filtrar, editar detalhes, usar o Planejador e trocar peças em um **Look diário** com **Editar peças**: **0 créditos (sempre grátis)**
+- Navegar pelo guarda-roupa, filtrar, editar detalhes, usar o Planejador e trocar peças em um **Look diário** com **Editar**: **0 créditos (sempre grátis)**
 
 ### P: Como posso ganhar mais espaço no guarda-roupa e créditos extras de graça?
 **R:** Compartilhe seu link pessoal de convite em **Perfil** > **Convidar Amigos**. Cada amigo que se cadastrar pelo seu link garante **+10 vagas permanentes grátis no guarda-roupa** (expandindo seu guarda-roupa Gratuito até **150 peças**), além de créditos bônus.
@@ -112,7 +112,7 @@ Por exemplo: *"Monte um look esporte fino para um jantar chuvoso de outono usand
 **R:** Seu Estilista se adapta à sua pergunta. Quando você pergunta *"O que devo vestir para..."*, ele escolhe apenas roupas que já estão no seu guarda-roupa e monta looks completos para usar hoje ou agendar. Quando você pergunta *"O que está faltando no meu guarda-roupa?"*, ele analisa o equilíbrio do seu armário e sugere lacunas práticas que combinam bem com o que você já tem.
 
 ### P: Posso trocar apenas uma ou duas peças do meu Look diário sem gerar um look totalmente novo?
-**R:** Sim. No cartão ou na tela de detalhes do **Look diário** de hoje ou de amanhã no **Estilista**, toque em **Editar peças**, marque as peças que deseja substituir e toque em **Trocar selecionadas** (ou **Cancelar**). O DressApp abre o **Planejador** mostrando apenas as fileiras de categoria dessas camadas, mantendo o restante do look intacto. Deslize para escolher substituições, toque em **Mostrar todas as camadas** se quiser ajustar outras fileiras também (ou **Apenas selecionadas** para ocultá-las novamente) e toque em **Atualizar look diário** (ou **Atualizar mesmo assim** se aparecer um aviso de aquecimento ou camadas) para salvar no próprio lugar. Trocar peças manualmente usa **0 créditos extras** (apenas gerar uma nova sugestão diária consome 1 crédito no plano Gratuito).
+**R:** Sim. No cartão ou na tela de detalhes do **Look diário** de hoje ou de amanhã no **Estilista**, toque em **Editar**, marque as peças que deseja substituir e toque em **Trocar selecionadas** (ou **Cancelar**). O DressApp abre o **Planejador** mostrando apenas as fileiras de categoria dessas camadas, mantendo o restante do look intacto. Deslize para escolher substituições, toque em **Mostrar todas as camadas** se quiser ajustar outras fileiras também (ou **Apenas selecionadas** para ocultá-las novamente) e toque em **Atualizar look diário** (ou **Atualizar mesmo assim** se aparecer um aviso de aquecimento ou camadas) para salvar no próprio lugar. Trocar peças manualmente usa **0 créditos extras** (apenas gerar uma nova sugestão diária consome 1 crédito no plano Gratuito).
 
 ### P: Como funciona o Assistente de Mala?
 **R:** Abra **Mala**, informe seu destino, datas da viagem e tipo de viagem (férias, viagem de negócios, fim de semana). O DressApp consulta a previsão do tempo e monta uma lista de bagagem versátil com peças do seu guarda-roupa para cada dia da viagem.

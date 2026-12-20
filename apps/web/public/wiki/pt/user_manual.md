@@ -182,7 +182,7 @@ Combine, sobreponha camadas e revise looks completos usando carrosséis interati
    - *Event Match* (adequação à ocasião)
    - *Location Match* (código de vestimenta e regras de modéstia)
 7. **Salve, Renomeie, Compartilhe ou Prove em 3D**: Toque em **Save Outfit** para salvar o look na coleção, clique no ícone do lápis para editar nome ou descrição, use **Share** para compartilhar ou toque em **3D Try-On** para provar em 3D.
-8. **Trocando peças em um Look diário**: No cartão ou na tela de detalhes do **Look diário** de hoje ou de amanhã no **Estilista**, toque em **Editar peças**, marque uma ou mais peças (`Toque em uma ou mais peças para trocar:`) e toque em **Trocar selecionadas** (ou **Cancelar**). O **Planejador** abre mostrando apenas as fileiras de categoria das camadas escolhidas, mantendo todos os outros itens intactos. Deslize para escolher substituições ou toque em **Mostrar todas as camadas** para exibir todas as fileiras de categoria (e **Apenas selecionadas** para restringir novamente). Toque em **Atualizar look diário** (ou **Atualizar mesmo assim** se aparecer um aviso de aquecimento ou camadas) para salvar o look atualizado no próprio lugar (`Sugestão diária atualizada!`, 0 créditos extras).
+8. **Trocando peças em um Look diário**: No cartão ou na tela de detalhes do **Look diário** de hoje ou de amanhã no **Estilista**, toque em **Editar**, marque uma ou mais peças (`Toque em uma ou mais peças para trocar:`) e toque em **Trocar selecionadas** (ou **Cancelar**). O **Planejador** abre mostrando apenas as fileiras de categoria das camadas escolhidas, mantendo todos os outros itens intactos. Deslize para escolher substituições ou toque em **Mostrar todas as camadas** para exibir todas as fileiras de categoria (e **Apenas selecionadas** para restringir novamente). Toque em **Atualizar look diário** (ou **Atualizar mesmo assim** se aparecer um aviso de aquecimento ou camadas) para salvar o look atualizado no próprio lugar (`Sugestão diária atualizada!`, 0 créditos extras).
 
 ---
 
@@ -222,7 +222,7 @@ Configure alertas diários de estilo para receber recomendações de looks autom
 2. Ative as notificações, defina um horário diário, a frequência semanal e o tema de foco de estilo.
 3. Todas as manhãs, a tarefa agendada em segundo plano (`APScheduler`) verifica a previsão do tempo e envia uma notificação push.
 4. Toque na notificação no seu aparelho (ou veja na Central de Notificações do aplicativo web) para abrir uma janela com 3 sugestões de looks.
-5. Salve uma sugestão diretamente no seu **Diário do Guarda-Roupa** (*Wardrobe Diary*), ou toque em **Editar peças** em um **Look diário** para trocar os itens selecionados no **Planejador** sem custo extra de créditos.
+5. Salve uma sugestão diretamente no seu **Diário do Guarda-Roupa** (*Wardrobe Diary*), ou toque em **Editar** em um **Look diário** para trocar os itens selecionados no **Planejador** sem custo extra de créditos.
 
 ---
 
@@ -298,7 +298,7 @@ Validação de disponibilidade do sistema, escrituração financeira e gerenciam
 - **Requisito WebGL para o Estúdio 3D**: Tanto as prévias 3D na Web quanto no Celular exigem hardware e navegadores compatíveis com WebGL; dispositivos mais antigos sem suporte a WebGL devem usar a prévia 2D do Planejador de Looks.
 - **Texturas Traseiras 3D com Foto Única**: Se uma peça tiver apenas uma foto frontal (e nenhuma foto traseira/lateral vinculada via **Item Group**), o motor 3D sintetiza automaticamente uma textura traseira limpa a partir do tecido frontal em vez de exibir estampas traseiras fotografadas.
 - **Ponto de Entrada 3D no Celular**: No aplicativo móvel, o **3D Try-On** abre pela prévia do Planejador de Looks; a **3D View** independente em telas de detalhes de peças individuais está disponível atualmente na Web.
-- **Créditos do Look diário**: Gerar uma nova sugestão diária usa 1 crédito no plano Gratuito, enquanto trocar peças individuais manualmente com **Editar peças** usa 0 créditos extras.
+- **Créditos do Look diário**: Gerar uma nova sugestão diária usa 1 crédito no plano Gratuito, enquanto trocar peças individuais manualmente com **Editar** usa 0 créditos extras.
 - **Modulações Offline no Cliente**: A síntese de voz offline Piper ONNX em dispositivos móveis utiliza menos perfis de voz do que o módulo de áudio Gemini no servidor.
 - **Restrições de Tamanho de Imagem**: Envios de avatar e perfil são compactados localmente no navegador a 82% de qualidade para caber dentro do limite de documento de 16 MB do MongoDB.
 - **Escopo de Leitura de Recibos**: Recibos muito borrados, distorcidos ou manuscritos podem falhar na extração de dados.

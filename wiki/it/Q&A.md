@@ -13,7 +13,7 @@ La maggior parte delle persone indossa solo il **20% del proprio guardaroba l'80
 - **Acquisizione rapida dell'armadio**: Scatta una foto di un singolo capo, di un outfit completo allo specchio o di più vestiti insieme, oppure importa da un link di un negozio online, una ricevuta, un tag QR di prodotto o un'altra app per il guardaroba. DressApp pulisce lo sfondo, separa più capi e compila Categoria, Colore, Tessuto, Taglio, Stagione, Codice di abbigliamento e Calore. Ogni account funziona subito senza alcuna chiave API richiesta.
 - **Sistema di crediti gratuiti cumulabili**: Gli account Free ottengono **10 crediti giornalieri** (accumulabili fino a **300 crediti in 30 giorni**) più **5 crediti foto bonus una tantum** alla registrazione. Aggiungere 10 capi al giorno per 5 giorni consuma **50 crediti** per creare un armadio essenziale di 50 capi senza costi.
 - **Styling personale per la vita reale**: Il tuo Stilista controlla l'armadio, il meteo locale, gli eventi in calendario, le impostazioni di modestia e le misure per suggerire outfit completi o segnalare i capi base mancanti.
-- **Suggerimento outfit giornaliero**: 1 credito per ogni look generato sul piano Free; sostituire singoli capi su un **Look del giorno** esistente con **Modifica capi** usa 0 crediti aggiuntivi.
+- **Suggerimento outfit giornaliero**: 1 credito per ogni look generato sul piano Free; sostituire singoli capi su un **Look del giorno** esistente con **Modifica** usa 0 crediti aggiuntivi.
 
 ### Piani e funzionalità in breve
 
@@ -59,7 +59,7 @@ Al Giorno 5 avrai **50 capi essenziali** nel tuo armadio digitale e tantissime c
 - Scansione foto di un outfit completo (ad esempio 5 capi rilevati in una foto): **5 crediti** (1 per capo)
 - Messaggio nella chat dello Stilista: **1 credito**
 - Preparazione Valigia: **1 credito per capo** aggiunto alla lista del viaggio
-- Sfoglia armadio, filtri, modifica dettagli, uso del Pianificatore e sostituzione capi in un **Look del giorno** con **Modifica capi**: **0 crediti (sempre gratuito)**
+- Sfoglia armadio, filtri, modifica dettagli, uso del Pianificatore e sostituzione capi in un **Look del giorno** con **Modifica**: **0 crediti (sempre gratuito)**
 
 ### D: Come posso ottenere gratuitamente più spazio nell'armadio e crediti extra?
 **R:** Condividi il tuo link di invito personale in **Profilo** > **Invita amici**. Ogni amico che si registra tramite il tuo link ti regala **+10 slot permanenti e gratuiti nell'armadio** (espandendo il tuo armadio Free fino a **150 capi**) oltre a crediti bonus.
@@ -112,7 +112,7 @@ Ad esempio: *"Crea un outfit elegante-casual per una cena autunnale piovosa usan
 **R:** Il tuo Stilista si adatta alla tua domanda. Quando chiedi *"Cosa dovrei indossare per..."*, lo Stilista sceglie solo capi già presenti nel tuo armadio e crea outfit completi che puoi indossare oggi o programmare. Quando chiedi *"Cosa manca nel mio armadio?"*, lo Stilista valuta l'equilibrio del guardaroba e suggerisce aggiunte pratiche che si abbinano bene a ciò che già possiedi.
 
 ### D: Posso sostituire solo uno o due capi del mio Look del giorno senza generare un intero outfit nuovo?
-**R:** Sì. Sulla scheda o vista dettaglio del **Look del giorno** di oggi o domani in **Stilista**, tocca **Modifica capi**, seleziona i capi da sostituire e tocca **Sostituisci selezionati** (o **Annulla**). DressApp apre **Pianificatore** mostrando solo le righe di categoria di quegli strati, mantenendo intatto il resto dell'outfit. Scorri per scegliere i capi sostitutivi, tocca **Mostra tutti gli strati** se vuoi regolare anche altre righe (o **Solo selezionati** per nasconderle di nuovo), quindi tocca **Aggiorna look del giorno** (oppure **Aggiorna comunque** se compare un avviso di calore o stratificazione) per salvare sul posto. Sostituire capi manualmente utilizza **0 crediti aggiuntivi** (solo generare un nuovo suggerimento giornaliero consuma 1 credito sul piano Free).
+**R:** Sì. Sulla scheda o vista dettaglio del **Look del giorno** di oggi o domani in **Stilista**, tocca **Modifica**, seleziona i capi da sostituire e tocca **Sostituisci selezionati** (o **Annulla**). DressApp apre **Pianificatore** mostrando solo le righe di categoria di quegli strati, mantenendo intatto il resto dell'outfit. Scorri per scegliere i capi sostitutivi, tocca **Mostra tutti gli strati** se vuoi regolare anche altre righe (o **Solo selezionati** per nasconderle di nuovo), quindi tocca **Aggiorna look del giorno** (oppure **Aggiorna comunque** se compare un avviso di calore o stratificazione) per salvare sul posto. Sostituire capi manualmente utilizza **0 crediti aggiuntivi** (solo generare un nuovo suggerimento giornaliero consuma 1 credito sul piano Free).
 
 ### D: Come funziona l'Assistente Valigia?
 **R:** Apri **Valigia**, inserisci destinazione, date di viaggio e tipo di viaggio (vacanza, viaggio di lavoro, weekend fuori porta). DressApp controlla le previsioni meteo e crea dal tuo armadio una lista bagagli abbinabile per ogni giorno del viaggio.

@@ -9,7 +9,7 @@ Configura sugerencias diarias programadas de atuendos adaptadas a tu pronóstico
 ## Requisitos previos
 
 - Prendas guardadas en tu armario de DressApp.
-- Créditos disponibles: cada sugerencia diaria generada consume 1 crédito en el plan **Gratuito** (de tus 10 créditos diarios, acumulables hasta 300 en 30 días). Los planes **Manager** y **Professional** incluyen sugerencias diarias ilimitadas. Cambiar prendas individuales en un **Look diario** existente con **Editar prendas** usa 0 créditos adicionales.
+- Créditos disponibles: cada sugerencia diaria generada consume 1 crédito en el plan **Gratuito** (de tus 10 créditos diarios, acumulables hasta 300 en 30 días). Los planes **Manager** y **Professional** incluyen sugerencias diarias ilimitadas. Cambiar prendas individuales en un **Look diario** existente con **Editar** usa 0 créditos adicionales.
 - Notificaciones push del navegador o del dispositivo móvil activadas para DressApp.
 - Acceso a la ubicación activado o una dirección guardada en **Perfil** para que DressApp pueda consultar tu pronóstico del clima local.
 - Opcional: **Calendario de Google** conectado en **Perfil** > **Suscripción** para combinar atuendos según tu calendario.
@@ -23,7 +23,7 @@ Configura sugerencias diarias programadas de atuendos adaptadas a tu pronóstico
 5. Opcional: escribe preferencias específicas en **Descripción** (por ejemplo, `"Usar siempre camisetas de manga corta"`), o elige **Etiquetas** de tu armario para que los looks diarios se armen solo con piezas etiquetadas.
 6. Activa las **Alertas push**, aprueba el aviso de notificaciones del navegador o dispositivo y toca **Enviar alerta de prueba** para confirmar que las alertas llegan a tu bandeja de notificaciones.
 7. Opcional: abre **Perfil** > **Suscripción** y conecta **Calendario de Google** para que tu look diario refleje los eventos programados. Los cambios se guardan automáticamente.
-8. Para reemplazar prendas individuales en el **Look diario** de hoy o mañana, ábrelo en **Estilista**, toca **Editar prendas**, marca las piezas que quieras cambiar y pulsa **Cambiar seleccionadas** (o **Cancelar**). El **Planificador** se abrirá mostrando solo las filas de categorías de las capas que elegiste, manteniendo intacto el resto del conjunto. Desliza para elegir reemplazos, toca **Mostrar todas las capas** si quieres ajustar otras filas también (o **Solo seleccionadas** para ocultarlas de nuevo) y toca **Actualizar look diario** (0 créditos adicionales).
+8. Para reemplazar prendas individuales en el **Look diario** de hoy o mañana, ábrelo en **Estilista**, toca **Editar**, marca las piezas que quieras cambiar y pulsa **Cambiar seleccionadas** (o **Cancelar**). El **Planificador** se abrirá mostrando solo las filas de categorías de las capas que elegiste, manteniendo intacto el resto del conjunto. Desliza para elegir reemplazos, toca **Mostrar todas las capas** si quieres ajustar otras filas también (o **Solo seleccionadas** para ocultarlas de nuevo) y toca **Actualizar look diario** (0 créditos adicionales).
 
 ## Resultados esperados
 
@@ -39,6 +39,6 @@ A la hora elegida, DressApp envía una alerta push con un atuendo completo de tu
 ## Limitaciones
 
 - En el plan **Gratuito**, la alerta matutina se omite si tu saldo de créditos diarios es cero.
-- Generar un **Look diario** nuevo con **Nuevo look** usa 1 crédito en el plan Gratuito, mientras que cambiar prendas manualmente con **Editar prendas** usa 0 créditos adicionales.
+- Generar un **Look diario** nuevo con **Nuevo look** usa 1 crédito en el plan Gratuito, mientras que cambiar prendas manualmente con **Editar** usa 0 créditos adicionales.
 - Las notificaciones push web dependen de la compatibilidad del navegador y del sistema operativo; algunos dispositivos pausan la entrega push del navegador cuando el ahorro de batería o el bloqueo de notificaciones está activo.
 - Los filtros de **Etiquetas** muy estrechos o las reglas estrictas en **Descripción** reducen el conjunto de prendas elegibles y pueden provocar atuendos repetidos si coinciden pocas piezas.

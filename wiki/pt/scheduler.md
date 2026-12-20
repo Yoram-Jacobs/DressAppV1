@@ -9,7 +9,7 @@ Os **Alertas Matinais de Looks** (disponíveis em **Perfil** > **Mais** > **Agen
 ## Pré-requisitos
 
 - Roupas salvas no seu guarda-roupa do DressApp.
-- Créditos disponíveis: cada sugestão diária gerada consome 1 crédito no plano Gratuito (dos seus 10 créditos diários, acumulando até 300 em 30 dias). Os planos **Manager** e **Professional** incluem sugestões diárias ilimitadas. Trocar peças individuais em um **Look diário** existente com **Editar peças** usa 0 créditos extras.
+- Créditos disponíveis: cada sugestão diária gerada consome 1 crédito no plano Gratuito (dos seus 10 créditos diários, acumulando até 300 em 30 dias). Os planos **Manager** e **Professional** incluem sugestões diárias ilimitadas. Trocar peças individuais em um **Look diário** existente com **Editar** usa 0 créditos extras.
 - Notificações push do navegador ou do celular ativadas para o DressApp.
 - Acesso à localização ativado ou um endereço principal salvo no **Perfil** para que o DressApp consulte a previsão do tempo local.
 - Opcional: **Google Agenda** conectado em **Perfil** > **Assinatura** para looks alinhados ao calendário.
@@ -23,7 +23,7 @@ Os **Alertas Matinais de Looks** (disponíveis em **Perfil** > **Mais** > **Agen
 5. Opcional: informe preferências específicas em **Descrição** (por exemplo, `"Sempre usar camisetas de manga curta"`), ou selecione **Tags** do seu guarda-roupa para que os looks diários usem apenas peças com essas tags.
 6. Ative **Alertas Push**, aprove a solicitação de notificação do navegador ou do aparelho e toque em **Enviar Alerta de Teste** para confirmar que os avisos chegam à sua central de notificações.
 7. Opcional: abra **Perfil** > **Assinatura** e conecte o **Google Agenda** para que seu look diário reflita os eventos agendados. As alterações são salvas automaticamente.
-8. Para substituir itens individuais no **Look diário** de hoje ou de amanhã, abra-o no **Estilista**, toque em **Editar peças**, marque as peças que deseja trocar e toque em **Trocar selecionadas** (ou **Cancelar**). O **Planejador** abre mostrando apenas as fileiras de categoria das camadas escolhidas, mantendo o restante do look intacto. Deslize para escolher substituições, toque em **Mostrar todas as camadas** se quiser ajustar outras fileiras também (ou **Apenas selecionadas** para ocultá-las novamente) e toque em **Atualizar look diário** (0 créditos extras).
+8. Para substituir itens individuais no **Look diário** de hoje ou de amanhã, abra-o no **Estilista**, toque em **Editar**, marque as peças que deseja trocar e toque em **Trocar selecionadas** (ou **Cancelar**). O **Planejador** abre mostrando apenas as fileiras de categoria das camadas escolhidas, mantendo o restante do look intacto. Deslize para escolher substituições, toque em **Mostrar todas as camadas** se quiser ajustar outras fileiras também (ou **Apenas selecionadas** para ocultá-las novamente) e toque em **Atualizar look diário** (0 créditos extras).
 
 ## Resultados Esperados
 
@@ -39,6 +39,6 @@ No horário escolhido, o DressApp envia um alerta push com um look completo do s
 ## Limitações
 
 - No plano Gratuito, o alerta matinal é ignorado se seu saldo de créditos diários estiver zerado.
-- Gerar um novo **Look diário** com **Novo look** usa 1 crédito no plano Gratuito, enquanto trocar peças manualmente com **Editar peças** usa 0 créditos extras.
+- Gerar um novo **Look diário** com **Novo look** usa 1 crédito no plano Gratuito, enquanto trocar peças manualmente com **Editar** usa 0 créditos extras.
 - Notificações push na Web dependem do suporte do navegador e do sistema operacional; alguns aparelhos pausam a entrega pelo navegador quando a economia de bateria ou o bloqueio de notificações está ativo.
 - Filtros restritos de **Tags** ou regras rígidas em **Descrição** reduzem o conjunto de roupas elegíveis e podem gerar looks repetidos se poucas peças corresponderem.

@@ -102,8 +102,8 @@ Una volta che i tuoi vestiti sono in **Il tuo armadio**, poche semplici abitudin
 3. **Usare i tag multipli per i suggerimenti giornalieri**:
    Puoi selezionare più capi contemporaneamente e assegnare lo stesso tag a tutti. Ad esempio, per gli abiti che indossi di solito al lavoro, selezionali in **Il tuo armadio**, tocca l'icona **Etichetta**, digita `"Lavoro"` e conferma. Potrai poi usare quei tag nelle impostazioni del **Suggerimento outfit giornaliero**.
 
-4. **Modificare il suggerimento outfit giornaliero**:
-   Ti piace quasi tutto del suggerimento outfit giornaliero ma vuoi cambiare uno o più capi? Tocca **Sostituisci capi**, seleziona i capi che desideri cambiare mantenendo il resto e scorri il carosello per sostituirli con altre opzioni del tuo armadio.
+4. **Modificare un look del giorno o un outfit salvato**:
+   Ti piace l’outfit ma vuoi cambiare un capo o le note? Tocca **Modifica** su qualsiasi **Look del giorno** o outfit salvato per cambiare nome, descrizione o selezionare il cerchio dei capi da sostituire. Tocca **Sostituisci selezionati** per aprire solo quei livelli nel **Planner Outfit**, scorri per scegliere i sostituti e tocca **Aggiorna look del giorno** / **Aggiorna outfit** o **Salva come nuovo**.
 
 ## 6. Consigli sullo Stilista: come chiedere outfit migliori
 

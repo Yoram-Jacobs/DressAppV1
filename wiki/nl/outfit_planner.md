@@ -14,7 +14,7 @@ Met de **Planner** (te vinden op het tabblad **Planner** in **Stylist** op web, 
 
 ## Stapsgewijze instructies
 
-1. **Open de Planner**: Open **Stylist** en schakel naar het tabblad **Planner** (of open Planner rechtstreeks op mobiel). Om specifieke items uit de **Dagelijkse look** van vandaag of morgen te bewerken, tik je op **Items bewerken** op de kaart of detailweergave van de **Dagelijkse look**, vink je de items aan die je wilt vervangen (`Tik op een of meer items om te wisselen:`) en tik je op **Geselecteerde wisselen** (of **Annuleren**). DressApp opent **Planner** en toont alleen de carrousels voor de geselecteerde lagen terwijl elk ander item in de suggestie intact blijft.
+1. **Open de Planner**: Open **Stylist** en schakel naar het tabblad **Planner** (of open Planner rechtstreeks op mobiel). Om specifieke items uit de **Dagelijkse look** van vandaag of morgen te bewerken, tik je op **Bewerking** op de kaart of detailweergave van de **Dagelijkse look**, vink je de items aan die je wilt vervangen (`Tik op een of meer items om te wisselen:`) en tik je op **Geselecteerde wisselen** (of **Annuleren**). DressApp opent **Planner** en toont alleen de carrousels voor de geselecteerde lagen terwijl elk ander item in de suggestie intact blijft.
 2. **Stel je context & filters in**:
    - Klik op **7-daagse planner bekijken** om je outfits voor de week te bekijken, of schakel **Google Agenda** in onder **Agenda van vandaag** om outfits af te stemmen op je dagprogramma.
    - Verfijn je garderobe met **Label** of **Stijl** (`Alle stijlen`, `Alledaags`, `Slim-casual`, `Zakelijk`, `Formeel`, `Sportief` of `Traditioneel`). Het lokale weer wordt automatisch geladen.
@@ -34,7 +34,7 @@ Geselecteerde kledingstukken worden direct gesynchroniseerd met de outfitpreview
 ## Problemen oplossen
 
 - **Een categorierij lijkt vervaagd of vergrendeld**: Je zit momenteel in de tegenovergestelde modus (**Losse stukken** tegenover **Volledig lichaam**). Klik op **Hiernaar overschakelen** op de vergrendelde rij om van modus te wisselen en deze te activeren.
-- **Er verschijnen maar een paar categoriecarrousels**: Je hebt **Planner** geopend vanuit **Items bewerken** > **Geselecteerde wisselen**, dus alleen je gekozen lagen worden getoond. Tik op **Alle lagen tonen** in de bovenste banner om elke categorierij te zien, of tik op **Alleen selectie** om terug te keren naar je geselecteerde carrousels.
+- **Er verschijnen maar een paar categoriecarrousels**: Je hebt **Planner** geopend vanuit **Bewerking** > **Geselecteerde wisselen**, dus alleen je gekozen lagen worden getoond. Tik op **Alle lagen tonen** in de bovenste banner om elke categorierij te zien, of tik op **Alleen selectie** om terug te keren naar je geselecteerde carrousels.
 - **Auto heeft geen outfit samengesteld**: Controleer of je kast bovenstukken, onderstukken (of items voor het volledige lichaam) en schoenen bevat die overeenkomen met je actieve filters voor **Label** en **Stijl**, en controleer of je ten minste 1 AI-credit beschikbaar hebt.
 - **De afspraken van vandaag ontbreken**: Zet de schakelaar **Google Agenda** aan onder **Agenda van vandaag** of koppel Google Agenda opnieuw in je **Profiel**.
 

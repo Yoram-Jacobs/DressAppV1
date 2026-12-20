@@ -102,8 +102,8 @@ Assim que suas roupas estiverem em **Seu closet**, alguns hábitos rápidos ajud
 3. **Usando Etiquetas em Lote para Sugestões Diárias**:
    Você pode selecionar várias peças de uma vez e atribuir a mesma etiqueta a todas elas. Por exemplo, para roupas que você costuma usar no trabalho, selecione-as em **Seu closet**, toque no ícone **Etiqueta**, digite `"Trabalho"` e confirme. Depois, você poderá usar essas etiquetas nas configurações de **Sugestão Diária de Look**.
 
-4. **Modificando sua Sugestão Diária de Look**:
-   Gostou da maior parte da sugestão diária de look, mas quer trocar uma ou mais peças? Toque em **Substituir Peças**, selecione os itens que deseja mudar mantendo o restante e deslize pelo carrossel para trocá-los por outras opções do seu guarda-roupa.
+4. **Editando seu look diário ou look salvo**:
+   Gostou do look mas quer mudar uma peça ou as notas? Toque em **Editar** em qualquer **Look diário** ou look salvo para alterar nome, descrição ou marcar o círculo das peças que deseja trocar. Toque em **Trocar selecionadas** para abrir apenas essas camadas no **Planejador**, deslize para escolher substitutos e toque em **Atualizar look diário** / **Atualizar look** ou **Salvar como novo**.
 
 ## 6. Dicas do Estilista: Como Pedir Looks Melhores
 

@@ -102,8 +102,8 @@ Once your clothes are in **Your Closet**, a few quick habits help your Stylist b
 3. **Using Bulk Tags for Daily Suggestions**:
    You can select multiple items at once and assign the same tag to all of them. For example, for clothes you usually wear to work, select them in **Your Closet**, tap the **Tag** icon, type `"Work"`, and confirm. You can then use those tags in your **Daily Outfit Suggestion** settings.
 
-4. **Modifying Your Daily Outfit Suggestion**:
-   Like most of your daily outfit suggestion but want to change one or more items? Tap **Replace Items**, select the pieces you want to change while keeping the rest, and swipe through the carousel to swap them for other options from your closet.
+4. **Editing Your Daily Look or Saved Outfits**:
+   Like most of an outfit but want to tweak a piece or its notes? Tap **Edit** on any **Daily Look** or saved outfit to rename it, update the description, or circle the pieces you want to change. Tap **Swap Selected** to open only those layers in **Outfit Planner**, swipe to pick replacements, and tap **Update Daily Look** / **Update Outfit** to save in place or **Save as New** to keep the original and save a new copy.
 
 ## 6. Stylist Tips: How to Ask for Better Outfits
 

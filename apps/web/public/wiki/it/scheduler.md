@@ -9,7 +9,7 @@ Imposta suggerimenti quotidiani programmati per gli outfit in base alle previsio
 ## Prerequisiti
 
 - Vestiti salvati nel tuo armadio DressApp.
-- Crediti disponibili: ogni suggerimento giornaliero generato utilizza 1 credito sul piano Free (dai tuoi 10 crediti giornalieri, accumulabili fino a 300 in 30 giorni). I piani **Manager** e **Professional** includono suggerimenti giornalieri illimitati. Sostituire singoli capi su un **Look del giorno** esistente con **Modifica capi** utilizza 0 crediti aggiuntivi.
+- Crediti disponibili: ogni suggerimento giornaliero generato utilizza 1 credito sul piano Free (dai tuoi 10 crediti giornalieri, accumulabili fino a 300 in 30 giorni). I piani **Manager** e **Professional** includono suggerimenti giornalieri illimitati. Sostituire singoli capi su un **Look del giorno** esistente con **Modifica** utilizza 0 crediti aggiuntivi.
 - Notifiche push del browser o dell'app mobile abilitate per DressApp.
 - Accesso alla Posizione attivo o indirizzo di casa salvato in **Profilo** affinché DressApp possa controllare le previsioni meteo locali.
 - Facoltativo: **Calendario Google** collegato sotto **Profilo** > **Abbonamento** per abbinare gli outfit al calendario.
@@ -23,7 +23,7 @@ Imposta suggerimenti quotidiani programmati per gli outfit in base alle previsio
 5. Facoltativo: inserisci preferenze specifiche in **Descrizione** (ad esempio `"Usa sempre T-shirt a maniche corte"`), oppure scegli i tag (**Etichetta**) dal tuo armadio affinché i look quotidiani attingano solo dai capi etichettati.
 6. Attiva **Avvisi push**, approva la richiesta di notifica del browser o del dispositivo e tocca **Invia avviso di prova** per confermare che gli avvisi arrivino nell'area notifiche.
 7. Facoltativo: apri **Profilo** > **Abbonamento** e collega **Calendario Google** così il look del giorno riflette gli eventi in programma. Le modifiche vengono salvate automaticamente.
-8. Per sostituire singoli capi nel **Look del giorno** di oggi o domani, aprilo in **Stilista**, tocca **Modifica capi**, seleziona i capi da sostituire e tocca **Sostituisci selezionati** (o **Annulla**). **Pianificatore** si apre mostrando solo le righe di categoria degli strati scelti, mantenendo intatto il resto dell'outfit. Scorri per scegliere i capi sostitutivi, tocca **Mostra tutti gli strati** se vuoi regolare anche altre righe (o **Solo selezionati** per nasconderle di nuovo), quindi tocca **Aggiorna look del giorno** (0 crediti aggiuntivi).
+8. Per sostituire singoli capi nel **Look del giorno** di oggi o domani, aprilo in **Stilista**, tocca **Modifica**, seleziona i capi da sostituire e tocca **Sostituisci selezionati** (o **Annulla**). **Pianificatore** si apre mostrando solo le righe di categoria degli strati scelti, mantenendo intatto il resto dell'outfit. Scorri per scegliere i capi sostitutivi, tocca **Mostra tutti gli strati** se vuoi regolare anche altre righe (o **Solo selezionati** per nasconderle di nuovo), quindi tocca **Aggiorna look del giorno** (0 crediti aggiuntivi).
 
 ## Risultati attesi
 
@@ -39,6 +39,6 @@ All'orario scelto, DressApp invia una notifica push con un outfit completo dal t
 ## Limitazioni
 
 - Sul piano Free, un avviso mattutino viene saltato se il saldo dei crediti giornalieri è pari a zero.
-- Generare un nuovo **Look del giorno** con **Nuovo look** consuma 1 credito sul piano Free, mentre sostituire capi manualmente con **Modifica capi** utilizza 0 crediti aggiuntivi.
+- Generare un nuovo **Look del giorno** con **Nuovo look** consuma 1 credito sul piano Free, mentre sostituire capi manualmente con **Modifica** utilizza 0 crediti aggiuntivi.
 - Le notifiche push web dipendono dal supporto del browser e del sistema operativo; alcuni dispositivi sospendono la consegna push del browser quando il risparmio energetico o il blocco delle notifiche sono attivi.
 - Filtri **Etichetta** troppo restrittivi o regole rigide in **Descrizione** riducono il numero di capi idonei e possono portare a outfit ripetuti se pochi articoli corrispondono.

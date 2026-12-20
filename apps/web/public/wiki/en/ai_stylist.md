@@ -9,7 +9,7 @@ The **Stylist** workspace works across **Free**, **Manager** ($10/month or $100/
 ## Prerequisites
 
 - A signed-in DressApp account with clothes saved in your closet (at least a top and bottom, or a dress, plus shoes).
-- Available credits: Free accounts receive 10 daily credits (rolling over up to 300 over 30 days) and use 1 credit per Stylist request or new **Daily Look**; Manager and Professional accounts have unlimited daily styling. Swapping individual pieces on an existing **Daily Look** with **Edit Pieces** uses 0 extra credits.
+- Available credits: Free accounts receive 10 daily credits (rolling over up to 300 over 30 days) and use 1 credit per Stylist request or new **Daily Look**; Manager and Professional accounts have unlimited daily styling. Using **Edit** to swap pieces on an existing **Daily Look** or saved outfit uses 0 extra credits.
 - Optional: Microphone access for voice input, Location access for local weather, and **Google Calendar** connected in **Profile** for schedule-aware looks.
 
 ## Step-by-Step Instructions
@@ -20,7 +20,7 @@ The **Stylist** workspace works across **Free**, **Manager** ($10/month or $100/
 4. Read the Stylist's reply and inspect the suggested outfit card, which pairs items from your closet with **Stylist's Advice** and weather context.
 5. Tap **Play Reply** to hear the spoken audio version in your preferred Stylist voice, save the look to your outfits collection, share it, or open it in the **Outfit Planner** or **3D Try-On** to swap pieces.
 6. Use the session sidebar to switch between past styling conversations or start a new thread.
-7. To change specific items in today's or tomorrow's **Daily Look**, tap **Edit Pieces** on the **Daily Look** card or detail view, check one or more pieces (`Tap one or more pieces to swap:`), and tap **Swap Selected** (or **Cancel**). DressApp opens **Outfit Planner** showing only the category rows for those layers while keeping the rest of the outfit intact. Swipe to pick replacements, or tap **Show all layers** to edit other rows too (and **Focus selected** to narrow back down). Tap **Update Daily Look** (or **Update Daily Look Anyway** if a warmth or layering warning appears) to save in place (`Daily suggestion updated!`, 0 extra credits).
+7. To update today's or tomorrow's **Daily Look** or any saved outfit, tap **Edit**. From there you can rename the outfit, update its notes, or circle the pieces you want to replace and tap **Swap Selected**. **Outfit Planner** opens only the rows for those layers and keeps everything else intact. Swipe to pick replacements, or tap **Show all layers** to adjust other rows too (**Focus selected** narrows back down). Tap **Update Daily Look** or **Update Outfit** to save changes in place (0 extra credits), or **Save as New** to keep the original and save a new version.
 
 ## Expected Results
 
@@ -29,13 +29,13 @@ Voice input transcribes onto the screen as you speak, the Stylist picks compatib
 ## Troubleshooting
 
 - **Microphone does not pick up your voice**: Allow Microphone access for DressApp in your browser or device settings, refresh the page, and use Chrome, Safari, or Edge for speech recognition.
-- **No credits remaining on Free**: Each Free Stylist prompt or **New Look** refresh uses 1 daily credit. Wait for your next daily +10 credit grant (accumulating up to 300 over 30 days) or upgrade to **Manager** or **Professional** for unlimited styling. Swapping pieces on an existing **Daily Look** with **Edit Pieces** uses 0 credits.
+- **No credits remaining on Free**: Each Free Stylist prompt or **New Look** refresh uses 1 daily credit. Wait for your next daily +10 credit grant (accumulating up to 300 over 30 days) or upgrade to **Manager** or **Professional** for unlimited styling. Swapping pieces on an existing **Daily Look** or saved outfit with **Edit** uses 0 credits.
 - **Warmth or layering warning after swapping a Daily Look piece**: Tap a suggested replacement chip for an instant swap, or tap **Update Daily Look Anyway** to save your choice.
 - **Outfits ignore weather, modesty, or events**: Open **Profile** to check that your modesty level, avoided items, home location, and **Google Calendar** link are saved.
 
 ## Limitations
 
 - During temporary cloud capacity spikes, DressApp falls back to your saved closet rotation so you can keep browsing and planning looks without losing work.
-- Generating a brand-new **Daily Look** with **New Look** uses 1 credit on Free, whereas manually swapping pieces with **Edit Pieces** > **Swap Selected** uses 0 extra credits.
+- Generating a brand-new **Daily Look** with **New Look** uses 1 credit on Free, whereas manually swapping pieces with **Edit** > **Swap Selected** uses 0 extra credits.
 - Outfit quality reflects what is already digitized in your closet; a small closet produces fewer distinct combinations.
 - Voice dictation relies on browser and OS speech-recognition support; typing works on every supported browser and device.

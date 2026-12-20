@@ -14,7 +14,7 @@ El **Planificador** (ubicado en la pestaña **Planificador** dentro de **Estilis
 
 ## Instrucciones paso a paso
 
-1. **Abre el Planificador**: Abre **Estilista** y cambia a la pestaña **Planificador** (o abre el Planificador directamente en móvil). Para editar prendas específicas del **Look diario** de hoy o mañana, toca **Editar prendas** en la tarjeta o vista de detalle del **Look diario**, marca las piezas que quieres reemplazar (`Toca una o más prendas para cambiarlas:`) y pulsa **Cambiar seleccionadas** (o **Cancelar**). DressApp abre el **Planificador** mostrando solo los carruseles de las capas seleccionadas mientras mantiene intactas todas las demás prendas de la sugerencia.
+1. **Abre el Planificador**: Abre **Estilista** y cambia a la pestaña **Planificador** (o abre el Planificador directamente en móvil). Para editar prendas específicas del **Look diario** de hoy o mañana, toca **Editar** en la tarjeta o vista de detalle del **Look diario**, marca las piezas que quieres reemplazar (`Toca una o más prendas para cambiarlas:`) y pulsa **Cambiar seleccionadas** (o **Cancelar**). DressApp abre el **Planificador** mostrando solo los carruseles de las capas seleccionadas mientras mantiene intactas todas las demás prendas de la sugerencia.
 2. **Define tu contexto y filtros**:
    - Haz clic en **Ver planificador de 7 días** para revisar tus atuendos semanales, o activa **Calendario de Google** en **La agenda de hoy** para ajustar los conjuntos al horario del día.
    - Filtra tu guardarropa usando **Etiqueta** o **Estilo** (`Todos los estilos`, `Informal`, `Elegante-casual`, `Negocios`, `Formal`, `Deportivo` o `Tradicional`). El clima local se carga automáticamente.
@@ -33,7 +33,7 @@ Las prendas seleccionadas se sincronizan al instante con la vista previa del atu
 
 ## Solución de problemas
 
-- **Solo aparecen algunos carruseles de categorías**: Abriste el **Planificador** desde **Editar prendas** > **Cambiar seleccionadas**, por lo que solo se muestran las capas seleccionadas. Toca **Mostrar todas las capas** en el banner superior para ver todas las filas de categorías, o toca **Solo seleccionadas** para volver a tus carruseles seleccionados.
+- **Solo aparecen algunos carruseles de categorías**: Abriste el **Planificador** desde **Editar** > **Cambiar seleccionadas**, por lo que solo se muestran las capas seleccionadas. Toca **Mostrar todas las capas** en el banner superior para ver todas las filas de categorías, o toca **Solo seleccionadas** para volver a tus carruseles seleccionados.
 - **Una fila de categoría aparece atenuada o bloqueada**: Actualmente estás en el modo opuesto (**Prendas separadas** vs. **Cuerpo entero**). Haz clic en **Cambiar a esto** sobre la fila bloqueada para cambiar de modo y activarla.
 - **Automático no armó un atuendo**: Asegúrate de que tu armario tenga partes superiores, partes inferiores (o prendas de cuerpo entero) y calzado que coincidan con tus filtros activos de **Etiqueta** y **Estilo**, y verifica que tengas al menos 1 crédito de IA disponible.
 - **Faltan los eventos de hoy**: Activa el interruptor de **Calendario de Google** en **La agenda de hoy** o vuelve a conectar Calendario de Google en tu **Perfil**.

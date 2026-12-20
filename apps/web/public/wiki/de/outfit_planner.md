@@ -14,7 +14,7 @@ Der **Outfit-Planer** (im Web im Tab **Outfit-Planer** innerhalb von **KI-Stylis
 
 ## Schritt-für-Schritt-Anleitung
 
-1. **Outfit-Planer öffnen**: Öffnen Sie **KI-Stylist** und wechseln Sie zum Tab **Outfit-Planer** (oder öffnen Sie auf Mobilgeräten direkt den **Outfit-Planer**). Um bestimmte Teile des heutigen oder morgigen **Tageslooks** zu ändern, tippen Sie auf der **Tageslook**-Karte oder in der Detailansicht auf **Teile bearbeiten**, markieren Sie die zu ersetzenden Stücke (`Ein oder mehrere Teile zum Tauschen auswählen:`) und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). DressApp öffnet den **Outfit-Planer** und zeigt nur die Karussells für die gewählten Schichten an, während jedes andere Teil des Vorschlags erhalten bleibt.
+1. **Outfit-Planer öffnen**: Öffnen Sie **KI-Stylist** und wechseln Sie zum Tab **Outfit-Planer** (oder öffnen Sie auf Mobilgeräten direkt den **Outfit-Planer**). Um bestimmte Teile des heutigen oder morgigen **Tageslooks** zu ändern, tippen Sie auf der **Tageslook**-Karte oder in der Detailansicht auf **Bearbeiten**, markieren Sie die zu ersetzenden Stücke (`Ein oder mehrere Teile zum Tauschen auswählen:`) und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). DressApp öffnet den **Outfit-Planer** und zeigt nur die Karussells für die gewählten Schichten an, während jedes andere Teil des Vorschlags erhalten bleibt.
 2. **Kontext & Filter festlegen**:
    - Klicken Sie auf **7-Tage-Planer ansehen**, um Ihre Wochen-Outfits anzuzeigen, oder aktivieren Sie **Google Kalender** unter **Heutige Agenda**, um Outfits auf Ihren heutigen Zeitplan abzustimmen.
    - Grenzen Sie Ihre Garderobe über **Etikett** oder **Stil** (`Alle Stile`, `Lässig`, `Smart-Casual`, `Business`, `Formell`, `Sportlich` oder `Traditionell`) ein. Das lokale Wetter wird automatisch geladen.
@@ -33,7 +33,7 @@ Ausgewählte Kleidungsstücke werden sofort mit der Outfit-Vorschau synchronisie
 
 ## Fehlerbehebung
 
-- **Es erscheinen nur einige Kategorie-Karussells**: Sie haben den **Outfit-Planer** über **Teile bearbeiten** > **Ausgewählte tauschen** geöffnet, sodass nur Ihre ausgewählten Schichten angezeigt werden. Tippen Sie im oberen Banner auf **Alle Schichten anzeigen**, um jede Kategoriezeile einzublenden, oder auf **Nur Auswahl anzeigen**, um zu Ihren ausgewählten Karussells zurückzukehren.
+- **Es erscheinen nur einige Kategorie-Karussells**: Sie haben den **Outfit-Planer** über **Bearbeiten** > **Ausgewählte tauschen** geöffnet, sodass nur Ihre ausgewählten Schichten angezeigt werden. Tippen Sie im oberen Banner auf **Alle Schichten anzeigen**, um jede Kategoriezeile einzublenden, oder auf **Nur Auswahl anzeigen**, um zu Ihren ausgewählten Karussells zurückzukehren.
 - **Eine Kategoriezeile erscheint ausgegraut oder gesperrt**: Sie befinden sich derzeit im entgegengesetzten Modus (**Einzelteile** vs. **Ganzkörper**). Klicken Sie auf **Hierher wechseln** in der gesperrten Zeile, um den Modus zu wechseln und sie zu aktivieren.
 - **Die Automatik hat kein Outfit zusammengestellt**: Vergewissern Sie sich, dass Ihre Garderobe Oberteile, Unterteile (oder Ganzkörper-Teile) und Schuhe enthält, die zu Ihren aktiven **Etikett**- und **Stil**-Filtern passen, und prüfen Sie, ob mindestens 1 KI-Credit verfügbar ist.
 - **Heutige Termine fehlen**: Schalten Sie unter **Heutige Agenda** den Schalter **Google Kalender** ein oder verbinden Sie Google Kalender in Ihrem **Profil** erneut.

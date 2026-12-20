@@ -13,7 +13,7 @@ Most people wear only **20% of their wardrobe 80% of the time**. Closets get clu
 - **Fast Closet Capture**: Take a photo of one item, a full-body mirror outfit, or several clothes together, or import from an online store link, receipt, product QR tag, or another wardrobe app. DressApp cleans the background, separates multiple items, and fills in Category, Color, Fabric, Cut, Season, Dress Code, and Warmth. Every account works out of the box with no API keys required.
 - **Cumulative Free Credit System**: Free accounts get **10 daily credits** (accumulating up to **300 credits over 30 days**) plus **5 one-time bonus photo credits** at signup. Adding 10 items a day over 5 days uses **50 credits** to build a 50-item core closet at no cost.
 - **Personal Styling for Real Life**: Your Stylist checks your closet, local weather, calendar events, modesty settings, and measurements to suggest complete outfits or point out missing basics.
-- **Daily Outfit Suggestion**: 1 credit per generated look on the Free plan; swapping individual pieces on an existing **Daily Look** with **Edit Pieces** uses 0 extra credits.
+- **Daily Outfit Suggestion**: 1 credit per generated look on the Free plan; swapping pieces on an existing **Daily Look** or saved outfit with **Edit** uses 0 extra credits.
 
 ### Plans & Features at a Glance
 
@@ -60,7 +60,7 @@ By Day 5, you have **50 core items** in your digital closet and plenty of outfit
 - Stylist chat message: **1 credit**
 - Suitcase packing: **1 credit per garment** added to your trip list
 - **Style Sandbox — Complete The Look**: **3 daily AI credits** (1 credit per AI-styled outfit suggestion; never uses photo credits)
-- Browsing your closet, filtering, editing details, using Outfit Planner, **Style Sandbox manual 2D Outfit Canvas previews**, and swapping pieces in a **Daily Look** with **Edit Pieces**: **0 credits (always free)**
+- Browsing your closet, filtering, editing details, using Outfit Planner, **Style Sandbox manual 2D Outfit Canvas previews**, and swapping pieces on a **Daily Look** or saved outfit with **Edit**: **0 credits (always free)**
 
 ### Q: How can I get more closet space and extra credits for free?
 **A:** Share your personal invite link in **Profile** > **Invite Friends**. Every friend who signs up through your link gives you **+10 permanent free closet slots** (expanding your Free closet up to **150 items**) plus bonus credits.
@@ -112,8 +112,8 @@ For example: *"Build a smart-casual outfit for a rainy autumn dinner using my be
 ### Q: What is the difference between asking for an outfit and asking for a closet review?
 **A:** Your Stylist adapts to your question. When you ask *"What should I wear to..."*, your Stylist picks only clothes already in your closet and builds complete outfits you can wear today or schedule. When you ask *"What is missing from my closet?"*, your Stylist checks your closet balance and suggests practical gaps that pair well with what you already own.
 
-### Q: Can I swap just one or two pieces in my Daily Look without generating a whole new outfit?
-**A:** Yes. On today's or tomorrow's **Daily Look** card or detail view in **Stylist**, tap **Edit Pieces**, check the pieces you want to replace, and tap **Swap Selected** (or **Cancel**). DressApp opens **Outfit Planner** showing only the category rows for those layers while keeping the rest of the outfit intact. Swipe to pick replacements, tap **Show all layers** if you want to adjust other rows too (or **Focus selected** to hide them again), and tap **Update Daily Look** (or **Update Daily Look Anyway** if a warmth or layering warning appears) to save in place. Manually swapping pieces uses **0 extra credits** (only generating a brand-new daily suggestion uses 1 credit on the Free plan).
+### Q: Can I swap just one or two pieces in my Daily Look or a saved outfit?
+**A:** Yes. Open the **Daily Look** or saved outfit in **Stylist** and tap **Edit**. You can rename it, edit its notes, or circle the pieces you want to change and tap **Swap Selected**. **Outfit Planner** opens only the rows for those layers while keeping the rest of the outfit intact. Swipe to pick replacements, tap **Show all layers** if you want to adjust other rows too, and tap **Update Daily Look** or **Update Outfit** to save in place (or **Save as New** to keep the original and save a copy). Manually swapping pieces uses **0 extra credits**.
 
 ### Q: How does the Suitcase Planner work?
 **A:** Open **Suitcase**, enter your destination, travel dates, and trip type (vacation, business trip, weekend getaway). DressApp checks the weather forecast and builds a mix-and-match packing list from your closet for every day of your trip.

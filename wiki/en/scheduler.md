@@ -9,7 +9,7 @@ Set up scheduled daily outfit suggestions matched to your morning weather foreca
 ## Prerequisites
 
 - Clothes saved in your DressApp closet.
-- Available credits: each generated daily suggestion uses 1 credit on the Free plan (from your 10 daily credits, rolling over up to 300 over 30 days). **Manager** and **Professional** plans include unlimited daily suggestions. Swapping individual pieces on an existing **Daily Look** with **Edit Pieces** uses 0 extra credits.
+- Available credits: each generated daily suggestion uses 1 credit on the Free plan (from your 10 daily credits, rolling over up to 300 over 30 days). **Manager** and **Professional** plans include unlimited daily suggestions. Using **Edit** to swap pieces on an existing **Daily Look** uses 0 extra credits.
 - Browser or mobile push notifications enabled for DressApp.
 - Location access enabled or a home address saved in **Profile** so DressApp can check your local weather forecast.
 - Optional: **Google Calendar** connected under **Profile** > **Subscription** for calendar-aware outfit matching.
@@ -23,7 +23,7 @@ Set up scheduled daily outfit suggestions matched to your morning weather foreca
 5. Optional: enter specific preferences in **Description** (for example, `"Always use short-sleeve T-shirts"`), or pick **Tags** from your closet so daily looks draw only from tagged pieces.
 6. Turn on **Push Alerts**, approve the browser or device notification prompt, and tap **Send Test Alert** to confirm alerts reach your notification tray.
 7. Optional: open **Profile** > **Subscription** and connect **Google Calendar** so your daily look reflects scheduled events. Changes save automatically.
-8. To replace individual items on today's or tomorrow's **Daily Look**, open it in **Stylist**, tap **Edit Pieces**, check the pieces you want to swap, and tap **Swap Selected** (or **Cancel**). **Outfit Planner** opens showing only the category rows for the layers you picked, keeping the rest of the outfit intact. Swipe to choose replacements, tap **Show all layers** if you want to adjust other rows too (or **Focus selected** to hide them again), and tap **Update Daily Look** (0 extra credits).
+8. To update today's or tomorrow's **Daily Look**, open it in **Stylist** and tap **Edit**. You can rename the outfit, change its description, or circle pieces and tap **Swap Selected**. **Outfit Planner** opens only the rows for the layers you picked while keeping the rest intact. Swipe to choose replacements, tap **Show all layers** if you want to adjust other rows too (**Focus selected** narrows back down), and tap **Update Daily Look** (0 extra credits) or **Save as New** to keep a copy.
 
 ## Expected Results
 
@@ -39,6 +39,6 @@ At your chosen time, DressApp sends a push alert with a complete outfit from you
 ## Limitations
 
 - On the Free plan, a morning alert is skipped if your daily credit balance is zero.
-- Generating a fresh **Daily Look** with **New Look** uses 1 credit on the Free plan, while swapping pieces manually with **Edit Pieces** uses 0 extra credits.
+- Generating a fresh **Daily Look** with **New Look** uses 1 credit on the Free plan, while swapping pieces manually with **Edit** uses 0 extra credits.
 - Web push notifications depend on browser and operating system support; some devices pause browser push delivery when battery saver or notification blocking is active.
 - Narrow **Tags** filters or strict **Description** rules reduce the pool of eligible clothes and can lead to repeated outfits if few items match.
