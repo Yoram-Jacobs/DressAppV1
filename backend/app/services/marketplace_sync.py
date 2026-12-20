@@ -183,6 +183,8 @@ def build_listing_projection(
         sub_category=item_doc.get("sub_category") or item_doc.get("subcategory"),
         item_type=item_doc.get("item_type"),
         sleeve_length=item_doc.get("sleeve_length"),
+        footwear_anatomy=item_doc.get("footwear_anatomy"),
+        garment_anatomy=item_doc.get("garment_anatomy"),
         group_id=item_doc.get("group_id"),
         group_role=item_doc.get("group_role"),
         group_items=list(group_items) if group_items else [],
@@ -307,6 +309,16 @@ async def sync_item_updated(
 
                 if existing.get("status") != "active":
                     set_fields["status"] = "active"
+                if "garment_anatomy" in patch or (
+                    updated.get("garment_anatomy") is not None
+                    and not existing.get("garment_anatomy")
+                ):
+                    set_fields["garment_anatomy"] = updated.get("garment_anatomy")
+                if "footwear_anatomy" in patch or (
+                    updated.get("footwear_anatomy") is not None
+                    and not existing.get("footwear_anatomy")
+                ):
+                    set_fields["footwear_anatomy"] = updated.get("footwear_anatomy")
                 await db.listings.update_one({"id": existing["id"]}, {"$set": set_fields})
                 updated_listing_id = existing["id"]
                 if updated.get("source") != "Shared" or not updated.get("auto_listing_id"):
@@ -541,6 +553,8 @@ async def backfill_user_listings(
             "image_variants": 1,
             "group_id": 1,
             "group_role": 1,
+            "footwear_anatomy": 1,
+            "garment_anatomy": 1,
             "auto_listing_id": 1,
             "source": 1,
         },
