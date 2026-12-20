@@ -186,7 +186,7 @@ The Profile page serves as the core control panel for DressApp. Configuration fi
 
 12. **Developer & Administrator Access (Google OAuth)**
     - **Why does it matter?**: Ensures privileged platform governance and diagnostic tools are restricted to verified accounts.
-    - **Subsystem Dependencies**: Gated through Google OAuth (`dressapdeveloper@gmail.com`). Users defined under `ADMIN_EMAILS` in production environment settings are assigned administrative roles (`role: "admin"`).
+    - **Subsystem Dependencies**: Gated through Google OAuth (`dressappdeveloper@gmail.com`). Users defined under `ADMIN_EMAILS` in production environment settings are assigned administrative roles (`role: "admin"`).
 
 ---
 

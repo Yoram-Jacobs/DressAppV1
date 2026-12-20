@@ -671,12 +671,12 @@ class Settings:
     # without DB surgery. The CLI fallback is ``backend/scripts/grant_admin.py``.
     ADMIN_EMAILS: str = os.environ.get(
         "ADMIN_EMAILS",
-        "dressappdeveloper@gmail.com,dressapdeveloper@gmail.com,lokoprod@gmail.com",
+        "dressappdeveloper@gmail.com,lokoprod@gmail.com",
     )
 
     @property
     def admin_emails_set(self) -> set[str]:
-        base = {"dressappdeveloper@gmail.com", "dressapdeveloper@gmail.com", "lokoprod@gmail.com"}
+        base = {"dressappdeveloper@gmail.com", "lokoprod@gmail.com"}
         extra = {
             e.strip().lower()
             for e in (self.ADMIN_EMAILS or "").split(",")
@@ -689,14 +689,13 @@ class Settings:
     # Users in this group automatically receive the 'tester' role and free Professional tier.
     TESTER_EMAILS: str = os.environ.get(
         "TESTER_EMAILS",
-        "dressappdeveloper@gmail.com,dressapdeveloper@gmail.com,maystarboard@gmail.com,lokoprod@gmail.com",
+        "dressappdeveloper@gmail.com,maystarboard@gmail.com,lokoprod@gmail.com",
     )
 
     @property
     def tester_emails_set(self) -> set[str]:
         base = {
             "dressappdeveloper@gmail.com",
-            "dressapdeveloper@gmail.com",
             "maystarboard@gmail.com",
             "lokoprod@gmail.com",
         }

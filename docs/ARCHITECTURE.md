@@ -139,7 +139,7 @@ The stylist provides contextually-grounded outfit suggestions:
 - **Zero-BYOK Multi-Tier LLM Routing (`llm_gateway.py` & `stylist_brain.py`)**:
   - **Manager & Professional Plans — Fast Cloud Engine (Google Gemini 3.5 Flash-Lite)**: Paid subscribers route across all 6 core pipelines (Stylist Brain, Wardrobe Migration, Suitcase Planner, Trend Scout localization, Session Titles, and Closet Ingestion) to Google Gemini (`gemini-3.5-flash-lite`) via `llm_gateway.py` with strict JSON schema enforcement and sub-350ms TTFT.
   - **Free Tier & Quota Safety Net — On-Prem VPS Eyes (`Qwen2.5-VL-3B-Instruct`)**: `dressapp-eyes` container running fine-tuned `Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf` + `mmproj-Qwen2.5-VL-3B-Instruct-f16.gguf` on port 7860 of the Hetzner CPX32 VPS. Serves as the zero-cost engine for Free Tier users and transparently intercepts cloud quota exhaustion (`429` / `RESOURCE_EXHAUSTED`) without raising 500 errors.
-  - **Developer Authentication**: Standardized on Google OAuth sign-in (`dressapdeveloper@gmail.com`) with permanent Admin rights.
+  - **Developer Authentication**: Standardized on Google OAuth sign-in (`dressappdeveloper@gmail.com`) with permanent Admin rights.
 - **Audio Routing**:
   - *Speech-to-Text (STT)*: Routes microphone audio between `dressapp-eyes` (Gemma4 sidecar), direct Gemini 3.5 Flash-Lite multimodal transcription, and client-side browser Web Speech Recognition.
   - *Text-to-Speech (TTS)*: Generates spoken responses using native Gemini Audio (`gemini-3.8-flash-tts`) voice profiles (`puck`, `aoede`, `charon`), falling back to browser `speechSynthesis` on web and local Piper `v1.8.0` (via Sherpa-ONNX `v1.13.x`) on mobile pods.

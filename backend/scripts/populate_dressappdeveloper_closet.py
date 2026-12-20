@@ -758,7 +758,7 @@ async def seed_mongo_if_available():
         import copy
         from app.db.database import get_db
         db = get_db()
-        for target_email in [TARGET_EMAIL, "dressapdeveloper@gmail.com"]:
+        for target_email in [TARGET_EMAIL]:
             u_doc = await db.users.find_one({"email": target_email})
             if u_doc:
                 uid = u_doc["id"]
@@ -775,7 +775,7 @@ async def seed_mongo_if_available():
                     }}
                 )
             else:
-                uid = USER_ID if target_email == TARGET_EMAIL else "user-dressapdeveloper"
+                uid = USER_ID
                 new_u = copy.deepcopy(USER_RECORD)
                 new_u["id"] = uid
                 new_u["email"] = target_email
