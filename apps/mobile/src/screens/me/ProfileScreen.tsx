@@ -695,7 +695,7 @@ export function ProfileScreen() {
               <TouchableOpacity
                 style={styles.bannerThemeBtn}
                 onPress={toggle}
-                accessibilityLabel="Toggle Theme"
+                accessibilityLabel={t('profile.toggleTheme', { defaultValue: 'Toggle Theme' })}
               >
                 {isDark ? (
                   <Lucide.Sun size={17} color="#FAD459" />

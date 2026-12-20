@@ -277,7 +277,9 @@ export default function WardrobeStats() {
     setInviteBusy(true);
     const inviteUrl = user?.id ? `${window.location.origin}/?ref=${user.id}` : `${window.location.origin}/?ref=invite`;
     const playStoreUrl = getGooglePlayAffiliateUrl(user?.id);
-    const bodyText = t('profile.inviteBody', { defaultValue: 'Share your invite link with friends. You both get bonus credits!' });
+    const bodyText = t('profile.inviteShareMessage', {
+      defaultValue: 'Never stare at a full closet thinking "I have nothing to wear" again ✨ I\'ve been using DressApp to organize my wardrobe and put outfits together in seconds. Join with my link and we\'ll both get bonus credits!',
+    });
     const playStoreLabel = t('profile.getOnGooglePlay', { defaultValue: 'Get DressApp on Google Play' });
     const shareMessage = `${bodyText} ${inviteUrl}\n\n${playStoreLabel}: ${playStoreUrl}`;
     const payload = {

@@ -29,13 +29,13 @@ import { TaxonomySelectModal } from '@mobile/components/TaxonomySelectModal';
 import { MultiSelectSummaryRow } from './CompactSettingsControls';
 
 const SPECIALTIES_LIST = [
-  'Personal Shopping',
-  'Wardrobe Audit',
-  'Color Analysis',
-  'Event Styling',
-  'Bridal Styling',
-  'Editorial & Commercial',
-  'Sustainable & Vintage',
+  { value: 'Personal Shopping', key: 'profile.specialtiesList.personal_shopping' },
+  { value: 'Wardrobe Audit', key: 'profile.specialtiesList.wardrobe_audit' },
+  { value: 'Color Analysis', key: 'profile.specialtiesList.color_analysis' },
+  { value: 'Event Styling', key: 'profile.specialtiesList.event_styling' },
+  { value: 'Bridal Styling', key: 'profile.specialtiesList.bridal_styling' },
+  { value: 'Editorial & Commercial', key: 'profile.specialtiesList.editorial_commercial' },
+  { value: 'Sustainable & Vintage', key: 'profile.specialtiesList.sustainable_vintage' },
 ];
 
 interface ProfessionalProps {
@@ -252,7 +252,10 @@ export function ProfessionalSection({
               {t('profile.specialties', { defaultValue: 'Styling Specialties' })}
             </Text>
             <MultiSelectSummaryRow
-              selectedItems={specialties}
+              selectedItems={specialties.map((spec) => {
+                const hit = SPECIALTIES_LIST.find((s) => s.value === spec);
+                return hit ? t(hit.key, { defaultValue: hit.value }) : spec;
+              })}
               placeholder={t('profile.specialties', { defaultValue: 'Select styling specialties' })}
               onPress={() => setSpecialtiesModalOpen(true)}
               maxPreview={2}
@@ -264,7 +267,10 @@ export function ProfessionalSection({
             title={t('profile.specialties', { defaultValue: 'Styling Specialties' })}
             multiSelect
             selectedValues={specialties}
-            options={SPECIALTIES_LIST.map((spec) => ({ value: spec, label: spec }))}
+            options={SPECIALTIES_LIST.map((spec) => ({
+              value: spec.value,
+              label: t(spec.key, { defaultValue: spec.value }),
+            }))}
             onToggleValue={toggleSpecialty}
             onClose={() => setSpecialtiesModalOpen(false)}
           />

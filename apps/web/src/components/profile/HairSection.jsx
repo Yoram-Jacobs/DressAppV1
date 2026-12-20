@@ -8,25 +8,60 @@ import { getDefaultAvatarHair } from '../DynamicAvatar.jsx';
 const HAIR_LENGTH = ['short', 'medium', 'long'];
 const HAIR_TYPE = ['straight', 'wavy', 'curly', 'coily'];
 
+const HAIR_COLOR_KEY_ALIASES = {
+  grey: 'gray',
+  blond: 'blonde',
+};
+
+function normHairKey(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s\-/]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+}
+
+function translateHairColor(raw, t) {
+  const key = HAIR_COLOR_KEY_ALIASES[normHairKey(raw)] || normHairKey(raw);
+  if (key === 'brunette') {
+    return t('profile.hairFields.default_color_female', { defaultValue: 'Brunette' });
+  }
+  if (key === 'dark_brown') {
+    return t('profile.hairFields.default_color_male', { defaultValue: 'Dark Brown' });
+  }
+  if (key) {
+    const k = `profile.hairColors.${key}`;
+    const res = t(k, { defaultValue: '' });
+    if (res && res !== k) return res;
+  }
+  return raw;
+}
+
+function translateHairStyle(raw, t) {
+  const key = normHairKey(raw);
+  if (key === 'karre') {
+    return t('profile.hairFields.default_style_female', { defaultValue: 'Karre' });
+  }
+  if (key === 'short_fashionable') {
+    return t('profile.hairFields.default_style_male', { defaultValue: 'Short Fashionable' });
+  }
+  if (key) {
+    const k = `profile.hairStyles.${key}`;
+    const res = t(k, { defaultValue: '' });
+    if (res && res !== k) return res;
+  }
+  return raw;
+}
+
 export function HairSection({ form, setNested, t }) {
   const isMale = String(form?.sex || '').toLowerCase() === 'male';
   const defaultHair = getDefaultAvatarHair(isMale ? 'male' : 'female');
   const rawColor = form.hair?.color ?? defaultHair.color;
   const rawStyle = form.hair?.style ?? defaultHair.style;
 
-  const displayColor =
-    rawColor === 'Brunette'
-      ? t('profile.hairFields.default_color_female', { defaultValue: 'Brunette' })
-      : rawColor === 'Dark Brown'
-        ? t('profile.hairFields.default_color_male', { defaultValue: 'Dark Brown' })
-        : rawColor;
-
-  const displayStyle =
-    rawStyle === 'Karre'
-      ? t('profile.hairFields.default_style_female', { defaultValue: 'Karre' })
-      : rawStyle === 'Short Fashionable'
-        ? t('profile.hairFields.default_style_male', { defaultValue: 'Short Fashionable' })
-        : rawStyle;
+  const displayColor = translateHairColor(rawColor, t);
+  const displayStyle = translateHairStyle(rawStyle, t);
 
   return (
     <AccordionItem value="hair" className="p-3 border border-border rounded-[12px] bg-white overflow-hidden shadow-sm hover:shadow-[0_4px_20px_-4px_rgba(0,0,0,0.08)] hover:border-primary-brand hover:bg-primary-shadow transition-all duration-300">

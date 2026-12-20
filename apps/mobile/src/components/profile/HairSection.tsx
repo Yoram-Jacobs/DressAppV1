@@ -25,6 +25,52 @@ import { CompactSelectField } from './CompactSettingsControls';
 const HAIR_LENGTHS = ['short', 'medium', 'long'];
 const HAIR_TYPES = ['straight', 'wavy', 'curly', 'coily'];
 
+const HAIR_COLOR_KEY_ALIASES: Record<string, string> = {
+  grey: 'gray',
+  blond: 'blonde',
+};
+
+function normHairKey(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s\-/]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+}
+
+function translateHairColor(raw: string, t: any): string {
+  const key = HAIR_COLOR_KEY_ALIASES[normHairKey(raw)] || normHairKey(raw);
+  if (key === 'brunette') {
+    return t('profile.hairFields.default_color_female', { defaultValue: 'Brunette' });
+  }
+  if (key === 'dark_brown') {
+    return t('profile.hairFields.default_color_male', { defaultValue: 'Dark Brown' });
+  }
+  if (key) {
+    const k = `profile.hairColors.${key}`;
+    const res = t(k, { defaultValue: '' });
+    if (res && res !== k) return res;
+  }
+  return raw;
+}
+
+function translateHairStyle(raw: string, t: any): string {
+  const key = normHairKey(raw);
+  if (key === 'karre') {
+    return t('profile.hairFields.default_style_female', { defaultValue: 'Karre' });
+  }
+  if (key === 'short_fashionable') {
+    return t('profile.hairFields.default_style_male', { defaultValue: 'Short Fashionable' });
+  }
+  if (key) {
+    const k = `profile.hairStyles.${key}`;
+    const res = t(k, { defaultValue: '' });
+    if (res && res !== k) return res;
+  }
+  return raw;
+}
+
 interface HairSectionProps {
   hairLength: string;
   setHairLength: (val: string) => void;
@@ -120,7 +166,7 @@ export function HairSection({
           </Text>
           <TextInput
             style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-            value={hairColor}
+            value={translateHairColor(hairColor, t)}
             onChangeText={setHairColor}
             placeholder={t('profile.hairColorPlaceholder', { defaultValue: 'e.g. Dark Brown, Blonde' })}
             placeholderTextColor={colors.mutedFg}
@@ -132,7 +178,7 @@ export function HairSection({
           </Text>
           <TextInput
             style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
-            value={hairStyle}
+            value={translateHairStyle(hairStyle, t)}
             onChangeText={setHairStyle}
             placeholder={t('profile.hairStylePlaceholder', { defaultValue: 'e.g. Layered Bob, Buzz' })}
             placeholderTextColor={colors.mutedFg}

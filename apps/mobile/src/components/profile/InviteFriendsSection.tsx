@@ -52,7 +52,7 @@ export function InviteFriendsSection({ userId }: InviteProps) {
   const handleShareWeb = async () => {
     try {
       const shareMessage = `${t('profile.inviteShareMessage', {
-        defaultValue: "I'm using DressApp to organize my closet and style outfits with AI! Join here:",
+        defaultValue: 'Never stare at a full closet thinking "I have nothing to wear" again ✨ I\'ve been using DressApp to organize my wardrobe and put outfits together in seconds. Join with my link and we\'ll both get bonus credits!',
       })} ${webInviteUrl}\n\n${t('profile.getOnGooglePlay', { defaultValue: 'Get DressApp on Google Play' })}: ${playStoreInviteUrl}`;
       await Share.share({
         title: t('profile.inviteSubject', { defaultValue: 'Join me on DressApp' }),
@@ -70,7 +70,7 @@ export function InviteFriendsSection({ userId }: InviteProps) {
   const handleShareGooglePlay = async () => {
     try {
       const shareMessage = `${t('profile.invitePlayStoreMessage', {
-        defaultValue: "I'm using DressApp to organize my closet and style outfits with AI! Get it on Google Play:",
+        defaultValue: 'Never stare at a full closet thinking "I have nothing to wear" again ✨ I\'ve been using DressApp to organize my wardrobe and put outfits together in seconds. Get it on Google Play and we\'ll both get bonus credits!',
       })} ${playStoreInviteUrl}`;
       await Share.share({
         title: t('profile.inviteSubject', { defaultValue: 'Join me on DressApp' }),
@@ -106,7 +106,7 @@ export function InviteFriendsSection({ userId }: InviteProps) {
             </Text>
             <Text style={[styles.sub, { color: colors.mutedFg }]}>
               {t('profile.inviteBody', {
-                defaultValue: 'Share your personal referral link to invite friends. You both receive bonus AI credits!',
+                defaultValue: 'Invite friends with your link — you both get bonus credits, and you unlock +10 free closet slots per friend (up to 150 items).',
               })}
             </Text>
           </View>

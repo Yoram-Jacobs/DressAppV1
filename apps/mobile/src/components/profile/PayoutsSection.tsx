@@ -82,7 +82,7 @@ export function PayoutsSection({ paypalEmail, setPaypalEmail }: PayoutsSectionPr
           style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
           value={paypalEmail}
           onChangeText={setPaypalEmail}
-          placeholder="payouts@example.com"
+          placeholder={t('components.profileDetailsCard.nameexamplecom', { defaultValue: 'name@example.com' })}
           keyboardType="email-address"
           autoCapitalize="none"
           placeholderTextColor={colors.mutedFg}

@@ -129,7 +129,7 @@ export function SubscriptionSettings({
       try {
         await Share.share({
           message: t('profile.shareInviteText', {
-            defaultValue: 'Join DressApp to organize your closet and get AI outfits: {{url}}',
+            defaultValue: 'Never stare at a full closet thinking "I have nothing to wear" again ✨ I\'ve been using DressApp to organize my wardrobe and put outfits together in seconds. Join with my link and we\'ll both get bonus credits! {{url}}',
             url: inviteUrl,
           }),
         });

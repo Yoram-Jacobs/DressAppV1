@@ -27,23 +27,68 @@ interface StyleProfileProps {
 }
 
 const AESTHETIC_OPTIONS = [
-  'Minimalist',
-  'Streetwear',
-  'Old Money',
-  'Classic Chic',
-  'Bohemian',
-  'Casual Smart',
-  'Parisian',
-  'Scandinavian',
-  'Y2K & Retro',
-  'Avant-Garde',
-  'Athleisure',
-  'Quiet Luxury',
+  { value: 'Minimalist', key: 'onboarding.aesthetics.minimalist', def: 'Minimalist' },
+  { value: 'Streetwear', key: 'onboarding.aesthetics.streetwear', def: 'Streetwear' },
+  { value: 'Old Money', key: 'profile.styleOptions.old_money', def: 'Old Money' },
+  { value: 'Classic Chic', key: 'profile.styleOptions.classic_chic', def: 'Classic Chic' },
+  { value: 'Bohemian', key: 'profile.styleOptions.bohemian', def: 'Bohemian' },
+  { value: 'Casual Smart', key: 'onboarding.aesthetics.smartCasual', def: 'Casual Smart' },
+  { value: 'Parisian', key: 'profile.styleOptions.parisian', def: 'Parisian' },
+  { value: 'Scandinavian', key: 'profile.styleOptions.scandinavian', def: 'Scandinavian' },
+  { value: 'Y2K & Retro', key: 'profile.styleOptions.y2k_retro', def: 'Y2K & Retro' },
+  { value: 'Avant-Garde', key: 'profile.styleOptions.avant_garde', def: 'Avant-Garde' },
+  { value: 'Athleisure', key: 'profile.styleOptions.athleisure', def: 'Athleisure' },
+  { value: 'Quiet Luxury', key: 'profile.styleOptions.quiet_luxury', def: 'Quiet Luxury' },
 ];
 
-const FIT_OPTIONS = ['Oversized', 'Relaxed', 'Regular', 'Slim / Tailored', 'Skinny'];
+const EXTRA_AESTHETIC_KEY_MAP: Record<string, [string, string]> = {
+  minimalist: ['onboarding.aesthetics.minimalist', 'Minimalist'],
+  smart_casual: ['onboarding.aesthetics.smartCasual', 'Smart-Casual'],
+  casual_smart: ['onboarding.aesthetics.smartCasual', 'Smart-Casual'],
+  business: ['onboarding.aesthetics.business', 'Business & Tailored Suits'],
+  traditional: ['onboarding.aesthetics.traditional', 'Cultural & Traditional'],
+  modest: ['onboarding.aesthetics.modest', 'Modest & Flowing'],
+  dresses_skirts: ['onboarding.aesthetics.dressesSkirts', 'Dresses & Midi/Maxi Skirts'],
+  relaxed: ['onboarding.aesthetics.relaxed', 'Loose & Relaxed Comfort'],
+  classic: ['onboarding.aesthetics.classic', 'Timeless Classic'],
+  streetwear: ['onboarding.aesthetics.streetwear', 'Urban & Streetwear'],
+  old_money: ['profile.styleOptions.old_money', 'Old Money'],
+  classic_chic: ['profile.styleOptions.classic_chic', 'Classic Chic'],
+  bohemian: ['profile.styleOptions.bohemian', 'Bohemian'],
+  parisian: ['profile.styleOptions.parisian', 'Parisian'],
+  scandinavian: ['profile.styleOptions.scandinavian', 'Scandinavian'],
+  y2k_retro: ['profile.styleOptions.y2k_retro', 'Y2K & Retro'],
+  avant_garde: ['profile.styleOptions.avant_garde', 'Avant-Garde'],
+  athleisure: ['profile.styleOptions.athleisure', 'Athleisure'],
+  quiet_luxury: ['profile.styleOptions.quiet_luxury', 'Quiet Luxury'],
+};
 
-const DRESS_CODES = ['Casual', 'Smart Casual', 'Business Casual', 'Cocktail', 'Formal', 'Street'];
+const FIT_OPTIONS = [
+  { value: 'Oversized', key: 'profile.fitOptions.oversized', def: 'Oversized' },
+  { value: 'Relaxed', key: 'profile.fitOptions.relaxed', def: 'Relaxed' },
+  { value: 'Regular', key: 'profile.fitOptions.regular', def: 'Regular' },
+  { value: 'Slim / Tailored', key: 'profile.fitOptions.slim_tailored', def: 'Slim / Tailored' },
+  { value: 'Skinny', key: 'profile.fitOptions.skinny', def: 'Skinny' },
+];
+
+const DRESS_CODES = [
+  { value: 'Casual', key: 'profile.dressCodes.casual', def: 'Casual' },
+  { value: 'Smart Casual', key: 'profile.dressCodes.smart_casual', def: 'Smart Casual' },
+  { value: 'Business Casual', key: 'profile.dressCodes.business_casual', def: 'Business Casual' },
+  { value: 'Cocktail', key: 'profile.dressCodes.cocktail', def: 'Cocktail' },
+  { value: 'Formal', key: 'profile.dressCodes.formal', def: 'Formal' },
+  { value: 'Street', key: 'profile.dressCodes.street', def: 'Street' },
+];
+
+function normToken(s: string): string {
+  return String(s || '')
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, '')
+    .replace(/[\s\-/]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+}
 
 export function StyleProfileSection({
   selectedAesthetics,
@@ -60,6 +105,24 @@ export function StyleProfileSection({
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [pickerOpen, setPickerOpen] = useState<'aesthetics' | 'fit' | 'dressCode' | null>(null);
+
+  const labelForAesthetic = (raw: string) => {
+    const n = normToken(raw);
+    const hit = EXTRA_AESTHETIC_KEY_MAP[n];
+    return hit ? t(hit[0], { defaultValue: hit[1] }) : raw;
+  };
+
+  const labelForFit = (raw: string) => {
+    const n = normToken(raw);
+    const hit = FIT_OPTIONS.find((opt) => normToken(opt.value) === n);
+    return hit ? t(hit.key, { defaultValue: hit.def }) : raw;
+  };
+
+  const labelForDressCode = (raw: string) => {
+    const n = normToken(raw);
+    const hit = DRESS_CODES.find((opt) => normToken(opt.value) === n);
+    return hit ? t(hit.key, { defaultValue: hit.def }) : raw;
+  };
 
   const handleAddAvoidColor = () => {
     const trimmed = avoidInput.trim();
@@ -81,7 +144,7 @@ export function StyleProfileSection({
           {t('profile.styleAesthetics', { defaultValue: 'Your Favorite Fashion Aesthetics & Vibes' })}
         </Text>
         <MultiSelectSummaryRow
-          selectedItems={selectedAesthetics}
+          selectedItems={selectedAesthetics.map(labelForAesthetic)}
           placeholder={t('profile.aestheticsHint', {
             defaultValue: 'Select styles that resonate with you to guide the AI Stylist.',
           })}
@@ -95,7 +158,7 @@ export function StyleProfileSection({
         <View style={styles.halfField}>
           <CompactSelectField
             label={t('profile.fitPreference', { defaultValue: 'Fit Preference' })}
-            valueLabel={fitPreference}
+            valueLabel={fitPreference ? labelForFit(fitPreference) : ''}
             placeholder={t('profile.fitPreference', { defaultValue: 'Select fit' })}
             onPress={() => setPickerOpen('fit')}
           />
@@ -103,7 +166,7 @@ export function StyleProfileSection({
         <View style={styles.halfField}>
           <CompactSelectField
             label={t('profile.defaultDressCode', { defaultValue: 'Dress Code' })}
-            valueLabel={preferredDressCode}
+            valueLabel={preferredDressCode ? labelForDressCode(preferredDressCode) : ''}
             placeholder={t('profile.defaultDressCode', { defaultValue: 'Select dress code' })}
             onPress={() => setPickerOpen('dressCode')}
           />
@@ -115,7 +178,10 @@ export function StyleProfileSection({
         title={t('profile.styleAesthetics', { defaultValue: 'Fashion Aesthetics' })}
         multiSelect
         selectedValues={selectedAesthetics}
-        options={AESTHETIC_OPTIONS.map((style) => ({ value: style, label: style }))}
+        options={AESTHETIC_OPTIONS.map((style) => ({
+          value: style.value,
+          label: t(style.key, { defaultValue: style.def }),
+        }))}
         onToggleValue={toggleAesthetic}
         onClose={() => setPickerOpen(null)}
       />
@@ -124,7 +190,10 @@ export function StyleProfileSection({
         visible={pickerOpen === 'fit'}
         title={t('profile.fitPreference', { defaultValue: 'Preferred Clothing Silhouette / Fit' })}
         selectedValue={fitPreference}
-        options={FIT_OPTIONS.map((fit) => ({ value: fit, label: fit }))}
+        options={FIT_OPTIONS.map((fit) => ({
+          value: fit.value,
+          label: t(fit.key, { defaultValue: fit.def }),
+        }))}
         onSelect={setFitPreference}
         onClose={() => setPickerOpen(null)}
       />
@@ -133,7 +202,10 @@ export function StyleProfileSection({
         visible={pickerOpen === 'dressCode'}
         title={t('profile.defaultDressCode', { defaultValue: 'Default Daily Dress Code' })}
         selectedValue={preferredDressCode}
-        options={DRESS_CODES.map((dc) => ({ value: dc, label: dc }))}
+        options={DRESS_CODES.map((dc) => ({
+          value: dc.value,
+          label: t(dc.key, { defaultValue: dc.def }),
+        }))}
         onSelect={setPreferredDressCode}
         onClose={() => setPickerOpen(null)}
       />
