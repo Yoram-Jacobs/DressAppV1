@@ -55,7 +55,7 @@ async def test_generate_clean_cutout_disables_single_item_when_human_or_other_pr
     raw = _make_asym_image(mode="RGBA", size=(60, 60))
     seen_calls = {}
 
-    async def fake_remove_bg(_b):
+    async def fake_remove_bg(_b, **_kwargs):
         return {"image_png": raw, "provider": "mock", "faithful": True}
 
     def fake_apply_alpha(png_bytes, seg_mask, **kwargs):
@@ -212,3 +212,116 @@ async def test_reanalyze_analyzes_first_rotates_and_splits_secondary_idempotentl
         split_multi_garments=True,
     )
     assert len(inserted) == 1
+
+
+@pytest.mark.anyio
+async def test_generate_clean_cutout_preserves_source_alpha_without_rembg(monkeypatch):
+    raw = _make_asym_image(mode="RGBA", size=(60, 60))
+    rembg_called = False
+
+    async def fail_remove_bg(_b, **_kwargs):
+        nonlocal rembg_called
+        rembg_called = True
+        raise AssertionError("rembg should not run on clean already-transparent source alpha")
+
+    monkeypatch.setattr("app.services.garment_visuals.remove_background", fail_remove_bg)
+    res = await GarmentVisuals.generate_clean_cutout(
+        raw,
+        category="Footwear",
+        use_segformer=False,
+        fit_to_card=False,
+        upload=False,
+    )
+    assert res.clean_image_status == "ready"
+    assert res.provider == "source_alpha"
+    assert rembg_called is False
+
+
+@pytest.mark.anyio
+async def test_generate_clean_cutout_footwear_ignores_hallucinated_skirt_other_mask(monkeypatch):
+    raw = _make_asym_image(mode="RGBA", size=(60, 60))
+    apply_called = False
+
+    def fake_apply_alpha(png_bytes, _seg_mask, **_kwargs):
+        nonlocal apply_called
+        apply_called = True
+        return png_bytes
+
+    monkeypatch.setattr("app.services.clothing_parser.apply_alpha_intersection", fake_apply_alpha)
+
+    shoe_mask = np.zeros((60, 60), dtype=np.uint8)
+    shoe_mask[30:55, 25:55] = 255
+    skirt_mask = np.zeros((60, 60), dtype=np.uint8)
+    skirt_mask[10:40, 10:40] = 255
+
+    parsed = [
+        {"label": "skirt", "category": "bottom", "mask": skirt_mask, "has_human_head": False, "has_human_skin": False, "_human_mask_full": None},
+        {"label": "Shoes", "category": "footwear", "mask": shoe_mask, "has_human_head": False, "has_human_skin": False, "_human_mask_full": None},
+    ]
+
+    res = await GarmentVisuals.generate_clean_cutout(
+        raw,
+        category="Footwear",
+        use_segformer=True,
+        fit_to_card=False,
+        upload=False,
+        parsed_garments=parsed,
+    )
+    assert res.clean_image_status == "ready"
+    assert apply_called is False
+
+
+def test_strip_flatlay_dark_backdrop_removes_grey_towel_keeps_white_shirt():
+    # Outer transparent margin, dark grey towel (90,90,90), bright white shirt center (245,245,245)
+    im = Image.new("RGBA", (120, 160), (0, 0, 0, 0))
+    for y in range(10, 150):
+        for x in range(10, 110):
+            im.putpixel((x, y), (90, 90, 90, 255))
+    for y in range(35, 115):
+        for x in range(30, 90):
+            im.putpixel((x, y), (245, 245, 245, 255))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    out_bytes = GarmentVisuals.strip_flatlay_dark_backdrop(buf.getvalue(), category="Top")
+    out = Image.open(io.BytesIO(out_bytes)).convert("RGBA")
+    # Towel corner must be transparent; white shirt center must stay opaque.
+    assert out.getpixel((15, 15))[3] == 0
+    assert out.getpixel((60, 75))[3] == 255
+
+
+def test_strip_flatlay_dark_backdrop_leaves_black_shirt_alone():
+    im = Image.new("RGBA", (120, 160), (0, 0, 0, 0))
+    for y in range(15, 145):
+        for x in range(15, 105):
+            im.putpixel((x, y), (25, 25, 25, 255))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    raw = buf.getvalue()
+    assert GarmentVisuals.strip_flatlay_dark_backdrop(raw, category="Top") == raw
+
+
+def test_should_split_multi_garment_rejects_standalone_footwear():
+    shoe_mask = np.zeros((100, 100), dtype=np.uint8)
+    shoe_mask[40:80, 40:90] = 255
+    skirt_mask = np.zeros((100, 100), dtype=np.uint8)
+    skirt_mask[10:70, 10:60] = 255
+    segs = [
+        {"label": "skirt", "category": "bottom", "mask": skirt_mask, "has_human_head": False, "has_human_skin": False, "_human_mask_full": None},
+        {"label": "Shoes", "category": "footwear", "mask": shoe_mask, "has_human_head": False, "has_human_skin": False, "_human_mask_full": None},
+    ]
+    assert closet_ingestion._should_split_multi_garment(segs, primary_category="Footwear") is False
+    assert closet_ingestion._should_split_multi_garment(segs, primary_category="Top") is False
+
+
+def test_migration_dedup_and_alpha_preservation():
+    from app.api.v1.closet.migration import _is_migration_duplicate, _normalize_crop_bytes
+
+    known = [{"sha": "sha1", "phash": "0000000000000000", "color_sig": "101010101010101010101010", "remote_url": "https://cdn.example/a.png"}]
+    # Exact remote URL matches
+    assert _is_migration_duplicate(sha="sha2", phash="ffffffffffffffff", color_sig=None, remote_url="https://cdn.example/a.png", known_fps=known) is True
+    # Hamming 4 (previously falsely skipped at threshold=5!) must NOT collide
+    assert _is_migration_duplicate(sha="sha2", phash="000000000000000f", color_sig="101010101010101010101010", remote_url="https://cdn.example/b.png", known_fps=known) is False
+    # Alpha preservation on RGBA PNG normalization
+    rgba_raw = _make_asym_image(mode="RGBA", size=(60, 60))
+    norm_bytes, _ = _normalize_crop_bytes(rgba_raw)
+    assert Image.open(io.BytesIO(norm_bytes)).mode == "RGBA"

@@ -514,6 +514,122 @@ def _normalize_rotation_degrees(value: Any) -> int:
     return deg if deg in (90, 180, 270) else 0
 
 
+async def detect_garment_orientation(
+    raw_bytes: bytes,
+    *,
+    vision_service: Any = None,
+) -> int:
+    """Dedicated lightweight orientation check (0/90/180/270 clockwise).
+
+    Full 17-field garment taxonomy prompts routinely miss upside-down garments
+    (returning ``rotation_degrees: 0``). Asking a focused single-purpose prompt
+    catches upside-down shirts, shorts, and sideways footwear reliably.
+    """
+    if not raw_bytes:
+        return 0
+    gem = None
+    if vision_service is not None and hasattr(vision_service, "_get_gemini"):
+        try:
+            gem = vision_service._get_gemini()
+        except Exception:
+            gem = None
+    if gem is None:
+        try:
+            from app.services.gemini_client import GeminiClient
+
+            gem = GeminiClient()
+        except Exception:
+            return 0
+    try:
+        from app.services.vision.llm import _extract_json
+
+        prompt = (
+            "Look ONLY at the orientation of this garment or shoe photo. "
+            "Where is the TOP of the item (collar/neckline/shoulders for tops, "
+            "waistband/belt loops for bottoms, ankle opening/laces/shaft for shoes/boots) "
+            "and where is the BOTTOM (hem for tops, leg cuffs for bottoms, sole for shoes/boots)? "
+            "If the collar/placket/waistband is at the BOTTOM and the flat hem/cuffs/sole is at the TOP, "
+            "top_is_at='bottom' and rotation_degrees=180. "
+            'Return ONLY JSON: {"top_is_at": "top"|"bottom"|"left"|"right", "rotation_degrees": 0|90|180|270}'
+        )
+        res_text = await gem.vision(
+            user_parts=[prompt, (raw_bytes, "image/png" if raw_bytes[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg")],
+            response_mime_type="application/json",
+            temperature=0.0,
+            max_tokens=128,
+        )
+        parsed = _extract_json(res_text or "")
+        if isinstance(parsed, dict):
+            deg = _normalize_rotation_degrees(parsed.get("rotation_degrees"))
+            if deg in (90, 180, 270):
+                return deg
+            top_at = str(parsed.get("top_is_at") or "").strip().lower()
+            if top_at == "bottom":
+                return 180
+            if top_at == "left":
+                return 90
+            if top_at == "right":
+                return 270
+    except Exception as exc:
+        logger.debug("detect_garment_orientation skipped: %s", exc)
+    return 0
+
+
+_SEG_KIND_TO_CATEGORY: dict[str, str] = {
+    "top": "Top",
+    "bottom": "Bottom",
+    "outerwear": "Outerwear",
+    "dress": "Full Body",
+    "full_body": "Full Body",
+    "footwear": "Footwear",
+    "shoes": "Footwear",
+    "accessory": "Accessories",
+    "headwear": "Accessories",
+    "bag": "Accessories",
+}
+
+
+def _should_split_multi_garment(
+    parsed_garments: list[dict[str, Any]],
+    *,
+    primary_category: str | None,
+) -> bool:
+    """Only split secondary items when a real multi-garment / worn outfit is present.
+
+    Prevents standalone studio boots/shoes (where SegFormer hallucinates ``skirt``
+    or ``pants`` on the boot shaft) from splitting into shredded duplicate items.
+    """
+    if len(parsed_garments) < 2:
+        return False
+    has_human = any(
+        bool(g.get("has_human_head"))
+        or bool(g.get("has_human_skin"))
+        or (
+            g.get("_human_mask_full") is not None
+            and bool(getattr(g.get("_human_mask_full"), "any", lambda: False)())
+        )
+        for g in parsed_garments
+    )
+    prim_norm = (primary_category or "").strip().lower()
+    if prim_norm in ("footwear", "shoes") and not has_human:
+        return False
+    if has_human:
+        return True
+    # Without a detected person, require >=2 meaningful, distinct coarse categories
+    # and never split if one of them is just Footwear + hallucinated bottom fragment.
+    sig_kinds = set()
+    for g in parsed_garments:
+        m = g.get("mask")
+        if m is None:
+            continue
+        try:
+            if int(m.size) > 0 and (int(m.sum()) / float(m.size)) >= 0.04:
+                sig_kinds.add(str(g.get("category") or "").strip().lower())
+        except Exception:
+            continue
+    return len(sig_kinds) >= 2 and not (sig_kinds <= {"footwear", "bottom"})
+
+
 async def _split_secondary_garments(
     *,
     db: Any,
@@ -532,6 +648,10 @@ async def _split_secondary_garments(
     """Create isolated closet_items for secondary garments in a full-body / multi-item photo."""
     if not parent_sha or not parsed_garments or primary_mask is None:
         return []
+    if not _should_split_multi_garment(
+        parsed_garments, primary_category=source_item.get("category")
+    ):
+        return []
     # Idempotency guard: never double-split the same parent photo.
     existing_child = await repos.find_one(
         db.closet_items,
@@ -544,19 +664,7 @@ async def _split_secondary_garments(
     from app.services.garment_visuals import GarmentVisuals
 
     created: list[dict[str, Any]] = []
-    # Map SegFormer coarse kind to DressApp ClosetItem category.
-    kind_to_cat = {
-        "top": "Top",
-        "bottom": "Bottom",
-        "outerwear": "Outerwear",
-        "dress": "Full Body",
-        "full_body": "Full Body",
-        "footwear": "Footwear",
-        "shoes": "Footwear",
-        "accessory": "Accessories",
-        "headwear": "Accessories",
-        "bag": "Accessories",
-    }
+    primary_cat_norm = (source_item.get("category") or "").strip().lower()
 
     for g in parsed_garments:
         mask = g.get("mask")
@@ -567,12 +675,12 @@ async def _split_secondary_garments(
             total = int(mask.size)
         except Exception:
             continue
-        # Require meaningful garment area (>= 2.5% of image) to avoid noisy specks.
-        if total <= 0 or (area / float(total)) < 0.025:
+        # Require meaningful garment area (>= 4% of image) to avoid noisy slivers.
+        if total <= 0 or (area / float(total)) < 0.04:
             continue
 
         sec_kind = str(g.get("category") or "").strip().lower()
-        sec_cat = kind_to_cat.get(sec_kind, "Top")
+        sec_cat = _SEG_KIND_TO_CATEGORY.get(sec_kind, "Top")
         cutout = await GarmentVisuals.generate_clean_cutout(
             upright_raw,
             category=sec_cat,
@@ -588,6 +696,16 @@ async def _split_secondary_garments(
             continue
 
         sec_raw = await reader(cutout.clean_image_url) or upright_raw
+        # Guard against shredded / empty split cutouts (< 4% solid alpha on 900x1200 card).
+        try:
+            from app.services.vision.image import _solid_alpha_coverage
+
+            cov = _solid_alpha_coverage(sec_raw)
+            if cov is not None and cov < 0.04:
+                continue
+        except Exception:
+            pass
+
         if analyze_lock is not None:
             async with analyze_lock:
                 sec_parsed = await vision_service.analyze(
@@ -599,6 +717,10 @@ async def _split_secondary_garments(
             )
         sec_analysis = closet_service.safe_analysis(sec_parsed, language=user_lang)
         if _is_unidentifiable(sec_analysis):
+            continue
+        # Prevent duplicate-category split of the same single studio item (e.g. two Dr. Martens boots).
+        sec_resolved_cat = (sec_analysis.get("category") or sec_cat).strip().lower()
+        if sec_resolved_cat == primary_cat_norm:
             continue
 
         sec_item = ClosetItem(
@@ -713,12 +835,28 @@ async def reanalyze_items_batch(
                 analysis = closet_service.safe_analysis(parsed, language=user_lang)
                 true_category = analysis.get("category") or item_doc.get("category")
 
-                cutout_patch: dict[str, Any] = {}
                 needs_matte = (
                     force_rematte
                     or (matte_missing_clean and not item_doc.get("clean_image_url"))
                     or (matte_missing_clean and rotation_deg in (90, 180, 270))
                 )
+                # Dedicated lightweight orientation check when the 17-field pass returned 0.
+                if needs_matte and rotation_deg == 0:
+                    try:
+                        orient_deg = await detect_garment_orientation(
+                            raw, vision_service=vision_service
+                        )
+                        if orient_deg in (90, 180, 270):
+                            rotation_deg = orient_deg
+                            logger.info(
+                                "Batch reanalyze orientation check rotated item %s by %d deg",
+                                item_id,
+                                rotation_deg,
+                            )
+                    except Exception:
+                        pass
+
+                cutout_patch: dict[str, Any] = {}
                 upright_raw = raw
                 parsed_garments: list[dict[str, Any]] = []
                 primary_mask = None
@@ -756,9 +894,25 @@ async def reanalyze_items_batch(
                             from app.services.closet_service import pick_segformer_mask_for_category
 
                             parsed_garments = await _cp.parse_garments(upright_raw) or []
-                            primary_mask, _ = pick_segformer_mask_for_category(
-                                parsed_garments, true_category
-                            )
+                            # If Gemini flagged a busy full-body/scene photo as Unidentifiable/Accessories,
+                            # rescue the largest real apparel garment detected by SegFormer!
+                            if _is_unidentifiable(analysis) and parsed_garments:
+                                apparel_segs = [
+                                    g for g in parsed_garments
+                                    if str(g.get("category") or "").strip().lower() in ("top", "outerwear", "bottom", "dress", "footwear")
+                                    and g.get("mask") is not None
+                                ]
+                                if apparel_segs:
+                                    best_seg = max(apparel_segs, key=lambda g: int(g["mask"].sum()))
+                                    true_category = _SEG_KIND_TO_CATEGORY.get(
+                                        str(best_seg.get("category") or "").strip().lower(),
+                                        "Top",
+                                    )
+                                    primary_mask = best_seg.get("mask")
+                            if primary_mask is None:
+                                primary_mask, _ = pick_segformer_mask_for_category(
+                                    parsed_garments, true_category
+                                )
                         except Exception as seg_exc:
                             logger.info("Batch reanalyze SegFormer skipped: %s", repr(seg_exc)[:160])
                             parsed_garments = []
@@ -778,13 +932,28 @@ async def reanalyze_items_batch(
                     if cutout.clean_image_url:
                         cutout_patch["clean_image_url"] = cutout.clean_image_url
 
+                # If initial analysis was unidentifiable (e.g. busy background / man + drawers),
+                # re-analyze the freshly stripped cutout so we recover the true garment title/category!
+                if _is_unidentifiable(analysis) and cutout_patch.get("clean_image_url"):
+                    try:
+                        stripped_bytes = await reader(cutout_patch["clean_image_url"])
+                        if stripped_bytes:
+                            if analyze_lock is not None:
+                                async with analyze_lock:
+                                    retry_parsed = await vision_service.analyze(
+                                        stripped_bytes, language=user_lang, user_gender=user_gender
+                                    )
+                            else:
+                                retry_parsed = await vision_service.analyze(
+                                    stripped_bytes, language=user_lang, user_gender=user_gender
+                                )
+                            retry_analysis = closet_service.safe_analysis(retry_parsed, language=user_lang)
+                            if not _is_unidentifiable(retry_analysis):
+                                analysis = retry_analysis
+                    except Exception as retry_exc:
+                        logger.debug("Unidentifiable retry analyze skipped: %s", retry_exc)
+
                 if _is_unidentifiable(analysis):
-                    if cutout_patch:
-                        await repos.update(
-                            db.closet_items,
-                            {"id": item_id, "user_id": user["id"]},
-                            cutout_patch,
-                        )
                     skipped += 1
                     continue
 

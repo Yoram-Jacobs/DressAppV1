@@ -21,7 +21,12 @@ from app.services.auth import get_migration_user
 from app.services.vision import get_garment_vision_service
 from app.services import closet_service
 from app.services.sync_service import broadcast_sync_event
-from app.services.image_hash import average_hash, color_signature, hamming_distance
+from app.services.image_hash import (
+    average_hash,
+    color_signature,
+    hamming_distance,
+    is_duplicate_match,
+)
 from app.services.migration.grid_slicer import extract_tiles_opencv, extract_tiles_grid_geometry
 from app.services.migration.scroller_engine import compute_frame_difference
 from app.api.v1.closet.common import (
@@ -94,53 +99,93 @@ def check_migration_access(user: dict) -> None:
         )
 
 
-def _normalize_crop_bytes_to_jpeg_b64(raw_bytes: bytes) -> tuple[bytes, str] | None:
-    """Normalize arbitrary image bytes to a bounded RGB JPEG (max 640px) and return (jpeg_bytes, base64_str)."""
+def _normalize_crop_bytes(raw_bytes: bytes) -> tuple[bytes, str] | None:
+    """Normalize arbitrary image bytes while PRESERVING alpha transparency.
+
+    Competitor CDNs (e.g. Whering's ``nobg_images``) already ship clean RGBA
+    cutouts. Flattening them onto a white RGB JPEG forces downstream rembg to
+    re-matte already-cut-out garments and shreds dark footwear / white tees.
+    """
     try:
+        from app.services.thumbnails import _has_meaningful_alpha
+
         img = Image.open(io.BytesIO(raw_bytes))
-        if img.mode != "RGB":
-            # Composite transparent PNGs onto a clean white background
-            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-                rgba = img.convert("RGBA")
-                bg = Image.new("RGB", rgba.size, (255, 255, 255))
-                bg.paste(rgba, mask=rgba.split()[3])
-                img = bg
-            else:
-                img = img.convert("RGB")
+        has_alpha = bool(_has_meaningful_alpha(img))
         max_dim = 640
         if max(img.width, img.height) > max_dim:
             ratio = max_dim / float(max(img.width, img.height))
-            img = img.resize((max(1, int(img.width * ratio)), max(1, int(img.height * ratio))), Image.Resampling.LANCZOS)
+            img = img.resize(
+                (max(1, int(img.width * ratio)), max(1, int(img.height * ratio))),
+                Image.Resampling.LANCZOS,
+            )
         buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=85)
-        jpeg_bytes = buf.getvalue()
-        return jpeg_bytes, base64.b64encode(jpeg_bytes).decode("ascii")
+        if has_alpha:
+            img.convert("RGBA").save(buf, format="PNG", optimize=True)
+        else:
+            img.convert("RGB").save(buf, format="JPEG", quality=88)
+        out_bytes = buf.getvalue()
+        return out_bytes, base64.b64encode(out_bytes).decode("ascii")
     except Exception:
         return None
 
 
-async def _load_existing_user_phashes(db, user_id: str) -> list[str]:
-    """Fetch existing perceptual hashes for a user to prevent duplicate imports across batches."""
+def _normalize_crop_bytes_to_jpeg_b64(raw_bytes: bytes) -> tuple[bytes, str] | None:
+    """Back-compat alias preserving alpha when present."""
+    return _normalize_crop_bytes(raw_bytes)
+
+
+async def _load_existing_user_fingerprints(db, user_id: str) -> list[dict[str, str | None]]:
+    """Fetch existing visual fingerprints for a user to deduplicate accurately."""
     try:
         existing_docs = await repos.find_many(
             db.closet_items,
             {"user_id": user_id},
             limit=1000,
         )
-        return [
-            d["source_phash"]
-            for d in existing_docs
-            if isinstance(d, dict) and isinstance(d.get("source_phash"), str) and d.get("source_phash")
-        ]
+        out: list[dict[str, str | None]] = []
+        for d in existing_docs:
+            if not isinstance(d, dict):
+                continue
+            out.append({
+                "sha": d.get("source_sha256"),
+                "phash": d.get("source_phash"),
+                "color_sig": d.get("source_color_sig"),
+                "remote_url": d.get("source_remote_url"),
+            })
+        return out
     except Exception:
         return []
 
 
-def _is_near_duplicate_phash(ph: str | None, known_phashes: list[str], threshold: int = 5) -> bool:
-    if not ph:
-        return False
-    for existing_ph in known_phashes:
-        if hamming_distance(ph, existing_ph) <= threshold:
+def _is_migration_duplicate(
+    *,
+    sha: str | None,
+    phash: str | None,
+    color_sig: str | None,
+    remote_url: str | None,
+    known_fps: list[dict[str, str | None]],
+) -> bool:
+    """Conservative duplicate check that avoids colliding distinct dark/light garments.
+
+    Matches only when:
+      - exact ``source_remote_url`` matches, OR
+      - exact ``source_sha256`` matches, OR
+      - dHash Hamming <= 2 AND color Manhattan <= 100 (or <= 1 without color_sig).
+    """
+    for fp in known_fps:
+        if remote_url and fp.get("remote_url") and remote_url == fp.get("remote_url"):
+            return True
+        if is_duplicate_match(
+            sha,
+            fp.get("sha"),
+            phash,
+            fp.get("phash"),
+            color_sig,
+            fp.get("color_sig"),
+            hamming_threshold=2,
+            hamming_threshold_strict=1,
+            color_threshold=100,
+        ):
             return True
     return False
 
@@ -168,11 +213,15 @@ async def save_migration_crops(
     saved = 0
     skipped = 0
     item_ids: list[str] = []
-    known_phashes = await _load_existing_user_phashes(db, user["id"])
+    known_fps = await _load_existing_user_fingerprints(db, user["id"])
 
     for card in payload.cards:
         crop_b64 = card.get("crop_base64")
         remote_url = card.get("image_url")
+        if remote_url and isinstance(remote_url, str):
+            remote_url = remote_url.strip() or None
+        else:
+            remote_url = None
         crop_raw: bytes | None = None
 
         if crop_b64 and isinstance(crop_b64, str):
@@ -185,11 +234,11 @@ async def save_migration_crops(
             except Exception:
                 crop_raw = None
 
-        if (not crop_raw or len(crop_raw) < 100) and remote_url and isinstance(remote_url, str):
+        if (not crop_raw or len(crop_raw) < 100) and remote_url:
             try:
                 fetched = await _read_image_bytes_from_url(remote_url)
                 if fetched and len(fetched) >= 100:
-                    normalized = _normalize_crop_bytes_to_jpeg_b64(fetched)
+                    normalized = _normalize_crop_bytes(fetched)
                     if normalized:
                         crop_raw, crop_b64 = normalized
             except Exception as exc:
@@ -201,13 +250,36 @@ async def save_migration_crops(
 
         from app.services.garment_visuals import GarmentVisuals
 
+        fp = GarmentVisuals.compute_visual_fingerprints(crop_raw)
+        ph = fp.source_phash
+
+        if _is_migration_duplicate(
+            sha=fp.source_sha256,
+            phash=ph,
+            color_sig=fp.source_color_sig,
+            remote_url=remote_url,
+            known_fps=known_fps,
+        ):
+            skipped += 1
+            continue
+
+        query_conditions = []
+        if remote_url:
+            query_conditions.append({"user_id": user["id"], "source_remote_url": remote_url})
+        if fp.source_sha256:
+            query_conditions.append({"user_id": user["id"], "source_sha256": fp.source_sha256})
+
+        existing = await repos.find_one(db.closet_items, {"$or": query_conditions}) if query_conditions else None
+        if existing:
+            skipped += 1
+            continue
+
         orig_url = await GarmentVisuals.upload_visual_url(
             crop_raw,
             fit_to_card=False,
             max_dim=1024,
-            quality=82,
+            quality=85,
         )
-        fp = GarmentVisuals.compute_visual_fingerprints(crop_raw)
 
         item = ClosetItem(
             user_id=user["id"],
@@ -221,8 +293,8 @@ async def save_migration_crops(
         doc["original_image_url"] = orig_url
         doc["clean_image_url"] = None
         doc["clean_image_status"] = "pending"
-
-        ph = fp.source_phash
+        if remote_url:
+            doc["source_remote_url"] = remote_url
         if ph:
             doc["source_phash"] = ph
         if fp.source_color_sig:
@@ -230,26 +302,24 @@ async def save_migration_crops(
         if fp.source_sha256:
             doc["source_sha256"] = fp.source_sha256
 
-        if _is_near_duplicate_phash(ph, known_phashes, threshold=5):
-            skipped += 1
-            continue
-
-        query_conditions = []
-        if fp.source_sha256:
-            query_conditions.append({"user_id": user["id"], "source_sha256": fp.source_sha256})
-        if ph:
-            query_conditions.append({"user_id": user["id"], "source_phash": ph})
-
-        existing = await repos.find_one(db.closet_items, {"$or": query_conditions}) if query_conditions else None
-        if existing:
-            skipped += 1
-            continue
-
         await repos.insert(db.closet_items, doc)
-        if ph:
-            known_phashes.append(ph)
+        known_fps.append({
+            "sha": fp.source_sha256,
+            "phash": ph,
+            "color_sig": fp.source_color_sig,
+            "remote_url": remote_url,
+        })
         item_ids.append(doc["id"])
         saved += 1
+
+    logger.info(
+        "[migration] save-crops app=%s received=%d saved=%d skipped=%d user=%s",
+        payload.app_name,
+        len(payload.cards),
+        saved,
+        skipped,
+        user.get("id"),
+    )
 
     if saved > 0 and user.get("id"):
         try:
@@ -411,7 +481,7 @@ async def upload_migration_screenshots(
                 continue
         unique_frames.append(frame)
 
-    known_phashes = await _load_existing_user_phashes(db, user["id"])
+    known_fps = await _load_existing_user_fingerprints(db, user["id"])
     saved = 0
     skipped = 0
     total_tiles_detected = 0
@@ -432,7 +502,13 @@ async def upload_migration_screenshots(
 
             fp = GarmentVisuals.compute_visual_fingerprints(crop_raw)
             ph = fp.source_phash
-            if _is_near_duplicate_phash(ph, known_phashes, threshold=5):
+            if _is_migration_duplicate(
+                sha=fp.source_sha256,
+                phash=ph,
+                color_sig=fp.source_color_sig,
+                remote_url=None,
+                known_fps=known_fps,
+            ):
                 skipped += 1
                 continue
 
@@ -463,8 +539,12 @@ async def upload_migration_screenshots(
                 doc["source_sha256"] = fp.source_sha256
 
             await repos.insert(db.closet_items, doc)
-            if ph:
-                known_phashes.append(ph)
+            known_fps.append({
+                "sha": fp.source_sha256,
+                "phash": ph,
+                "color_sig": fp.source_color_sig,
+                "remote_url": None,
+            })
             item_ids.append(doc["id"])
             saved += 1
 

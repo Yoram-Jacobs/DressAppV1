@@ -74,7 +74,11 @@ const WEBVIEW_HARVESTER_SCRIPT = `
       cvs.height = h;
       var ctx = cvs.getContext('2d');
       ctx.drawImage(imgEl, 0, 0, w, h);
-      return cvs.toDataURL('image/jpeg', 0.84).split(',')[1];
+      var s = (imgEl.currentSrc || imgEl.src || '').toLowerCase();
+      if (s.indexOf('nobg') !== -1 || s.indexOf('.png') !== -1 || s.indexOf('webp') !== -1) {
+        return cvs.toDataURL('image/png').split(',')[1];
+      }
+      return cvs.toDataURL('image/jpeg', 0.88).split(',')[1];
     } catch (err) {
       return null;
     }
@@ -329,6 +333,7 @@ export function ImportWardrobeSection() {
   // Tab #3 state: In-App WebView Scanner
   const webViewRef = useRef<WebView<{}>>(null);
   const webSavedCountRef = useRef(0);
+  const webSkippedCountRef = useRef(0);
   const webScanErrorRef = useRef<string | null>(null);
   const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
   const currentWebUrlRef = useRef<string>('');
@@ -375,6 +380,7 @@ export function ImportWardrobeSection() {
     setWebFoundCount(0);
     setWebSavedCount(0);
     webSavedCountRef.current = 0;
+    webSkippedCountRef.current = 0;
     webScanErrorRef.current = null;
     currentWebUrlRef.current = app.loginUrl;
     setModalVisible(true);
@@ -492,6 +498,7 @@ export function ImportWardrobeSection() {
     setWebFoundCount(0);
     setWebSavedCount(0);
     webSavedCountRef.current = 0;
+    webSkippedCountRef.current = 0;
     webScanErrorRef.current = null;
     uploadQueueRef.current = Promise.resolve();
     webViewRef.current?.injectJavaScript(WEBVIEW_HARVESTER_SCRIPT);
@@ -527,9 +534,13 @@ export function ImportWardrobeSection() {
             cards,
           });
           const newlySaved = res?.items_saved ?? 0;
+          const newlySkipped = res?.items_skipped ?? 0;
           if (newlySaved > 0) {
             webSavedCountRef.current += newlySaved;
             setWebSavedCount(webSavedCountRef.current);
+          }
+          if (newlySkipped > 0) {
+            webSkippedCountRef.current += newlySkipped;
           }
         } catch (err: any) {
           webScanErrorRef.current =
@@ -547,6 +558,7 @@ export function ImportWardrobeSection() {
       void uploadQueueRef.current.then(async () => {
         setWebScanning(false);
         const totalSaved = webSavedCountRef.current;
+        const totalSkipped = webSkippedCountRef.current;
         const totalFound = reportedFound || totalSaved;
         const lastError = webScanErrorRef.current;
 
@@ -568,13 +580,15 @@ export function ImportWardrobeSection() {
 
         await (api as any).updateMigrationFlag?.({ migration_flag: 'Migrate' }).catch(() => {});
         await closetStore.refresh({ force: true }).catch(() => {});
+        const baseDesc = t('migration.webviewScanCompleteDesc', {
+          count: totalSaved || totalFound,
+          appName,
+          defaultValue: `Finished scanning ${appName} (${totalSaved || totalFound} garments detected). Your closet is updating now!`,
+        });
+        const detailSuffix = totalSkipped > 0 ? `\n(${totalSaved} saved, ${totalSkipped} skipped as duplicates of ${totalFound} found)` : '';
         Alert.alert(
           t('migration.importCompleteTitle', { defaultValue: 'Wardrobe Imported!' }),
-          t('migration.webviewScanCompleteDesc', {
-            count: totalSaved || totalFound,
-            appName,
-            defaultValue: `Finished scanning ${appName} (${totalSaved || totalFound} garments detected). Your closet is updating now!`,
-          })
+          `${baseDesc}${detailSuffix}`
         );
       });
     }

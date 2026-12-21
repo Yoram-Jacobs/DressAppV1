@@ -236,6 +236,120 @@ class GarmentVisuals:
             return fallback_data_url
 
     @classmethod
+    def strip_flatlay_dark_backdrop(
+        cls,
+        png_bytes: bytes,
+        *,
+        category: str | None = None,
+    ) -> bytes:
+        """Remove a uniform dark/mid-grey towel or sheet surrounding a bright white/light flat-lay garment.
+
+        Strictly gated so it NEVER alters black/dark/grey garments or colored prints:
+          1. Only runs for apparel categories (Top, Outerwear, Bottom, Full Body).
+          2. Central garment core must be predominantly bright neutral white/light (luma>=185, sat<=0.20).
+          3. Outer foreground border pixels touching transparency must be predominantly low-saturation
+             dark/mid grey (40 <= luma <= 165, sat <= 0.20).
+          4. Only flood-fills border-connected grey pixels matching the towel color.
+        """
+        cat_norm = (category or "").strip().lower()
+        if cat_norm in ("footwear", "shoes", "accessories", "accessory", "headwear", "bags", "bag"):
+            return png_bytes
+        try:
+            import numpy as np
+            from scipy import ndimage
+
+            im = Image.open(io.BytesIO(png_bytes)).convert("RGBA")
+            arr = np.array(im)
+            H, W = arr.shape[:2]
+            if H < 32 or W < 32:
+                return png_bytes
+            alpha = arr[:, :, 3]
+            solid = alpha >= 128
+            ys, xs = np.where(solid)
+            if len(ys) < 200:
+                return png_bytes
+            y0, y1 = int(ys.min()), int(ys.max()) + 1
+            x0, x1 = int(xs.min()), int(xs.max()) + 1
+            bh, bw = y1 - y0, x1 - x0
+            if bh < 30 or bw < 30:
+                return png_bytes
+
+            rgb = arr[:, :, :3].astype(np.float32)
+            luma = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
+            cmax = np.maximum(np.maximum(rgb[:, :, 0], rgb[:, :, 1]), rgb[:, :, 2])
+            cmin = np.minimum(np.minimum(rgb[:, :, 0], rgb[:, :, 1]), rgb[:, :, 2])
+            sat = (cmax - cmin) / np.maximum(cmax, 1.0)
+
+            # Foreground perimeter ring: solid pixels within 3px of transparent background
+            eroded = ndimage.binary_erosion(solid, iterations=max(2, min(6, int(min(bh, bw) * 0.02))))
+            ring = solid & (~eroded)
+            ring_luma = luma[ring]
+            ring_sat = sat[ring]
+            if len(ring_luma) < 60:
+                return png_bytes
+            grey_ring_mask = (ring_luma >= 40.0) & (ring_luma <= 165.0) & (ring_sat <= 0.20)
+            if float(grey_ring_mask.mean()) < 0.50:
+                return png_bytes
+
+            # Central core of the garment bbox (white shirt lying on the towel)
+            cy0 = y0 + int(bh * 0.28)
+            cy1 = y0 + int(bh * 0.72)
+            cx0 = x0 + int(bw * 0.28)
+            cx1 = x0 + int(bw * 0.72)
+            core_solid = solid[cy0:cy1, cx0:cx1]
+            if int(core_solid.sum()) < 100:
+                return png_bytes
+            core_luma = luma[cy0:cy1, cx0:cx1][core_solid]
+            core_sat = sat[cy0:cy1, cx0:cx1][core_solid]
+            white_core_frac = float(((core_luma >= 185.0) & (core_sat <= 0.20)).mean())
+            if white_core_frac < 0.35:
+                return png_bytes
+
+            # Towel color estimate from the dark/mid grey perimeter pixels
+            towel_rgb = np.median(rgb[ring][(ring_luma >= 40.0) & (ring_luma <= 165.0) & (ring_sat <= 0.20)], axis=0)
+            dist = np.sqrt(np.sum((rgb - towel_rgb) ** 2, axis=2))
+            cand_bg = solid & (luma <= 178.0) & (sat <= 0.24) & (dist <= 52.0)
+            if not cand_bg.any():
+                return png_bytes
+
+            # Keep only towel components connected to the outer foreground ring
+            labeled, n_lbl = ndimage.label(cand_bg)
+            if n_lbl <= 0:
+                return png_bytes
+            seed_lbls = np.unique(labeled[ring])
+            seed_lbls = seed_lbls[seed_lbls > 0]
+            if len(seed_lbls) == 0:
+                return png_bytes
+            remove_mask = np.isin(labeled, seed_lbls)
+            removed_px = int(remove_mask.sum())
+            solid_px = int(solid.sum())
+            # Safety guard: never strip more than 78% of the foreground or leave < 12%
+            if removed_px < int(0.05 * solid_px) or removed_px > int(0.78 * solid_px):
+                return png_bytes
+
+            # Gently feather 1px edge touching removed towel
+            arr[remove_mask, 3] = 0
+            arr[remove_mask, :3] = 0
+            out = Image.fromarray(arr, mode="RGBA")
+            try:
+                from app.services.background_matting import drop_disconnected_islands
+                out = drop_disconnected_islands(out, min_area_ratio=0.05)
+            except Exception:
+                pass
+            buf = io.BytesIO()
+            out.save(buf, format="PNG", optimize=True)
+            logger.info(
+                "GarmentVisuals stripped dark grey flat-lay backdrop (%d/%d px, white_core=%.2f)",
+                removed_px,
+                solid_px,
+                white_core_frac,
+            )
+            return buf.getvalue()
+        except Exception as exc:
+            logger.debug("GarmentVisuals strip_flatlay_dark_backdrop skipped: %s", exc)
+            return png_bytes
+
+    @classmethod
     async def generate_clean_cutout(
         cls,
         raw_bytes: bytes,
@@ -274,6 +388,8 @@ class GarmentVisuals:
         human_mask = None
         other_mask = None
         matched_label = target_label
+        has_human_skin_flag = False
+        has_human_head_flag = False
         if use_segformer and settings.USE_LOCAL_CLOTHING_PARSER:
             try:
                 from app.services import clothing_parser as _cp
@@ -287,6 +403,9 @@ class GarmentVisuals:
                     if parsed_garments is not None
                     else await _cp.parse_garments(raw_bytes)
                 )
+                if garments:
+                    has_human_skin_flag = any(bool(g.get("has_human_skin")) for g in garments)
+                    has_human_head_flag = any(bool(g.get("has_human_head")) for g in garments)
                 if target_mask is not None and garments:
                     seg_mask = target_mask
                     matched = next((g for g in garments if g.get("mask") is seg_mask), None)
@@ -304,29 +423,54 @@ class GarmentVisuals:
                 seg_mask = None
                 human_mask = None
 
+        has_human = (
+            (human_mask is not None and bool(getattr(human_mask, "any", lambda: False)()))
+            or has_human_head_flag
+        )
+        cat_norm = (category or "").strip().lower()
+        is_footwear_cat = cat_norm in ("footwear", "shoes", "boots", "sneakers", "sandals", "loafers", "heels")
+        # SegFormer-b3-fashion frequently hallucinates 'skirt'/'pants' on standalone boot shafts.
+        # Never subtract other_mask from a standalone Footwear cutout unless a real human wearer
+        # (head/human_mask or skin + multi-garment outfit) is detected!
+        real_other_present = other_mask is not None and bool(getattr(other_mask, "any", lambda: False)())
+        if is_footwear_cat and not has_human and not has_human_skin_flag:
+            other_mask = None
+            real_other_present = False
+
+        # Preserve already-transparent cutouts (e.g. Whering CDN nobg_images RGBA PNGs)
+        # instead of re-running rembg and chewing holes into dark leather boots/shoes or white tees!
+        input_already_transparent = cls.is_transparent_png(raw_bytes)
         provider: str | None = None
         faithful = True
         matted_png: bytes | None = None
-        try:
-            if skip_clip_check:
-                matted_png = await matte_crop(raw_bytes)
-                provider = "matte_crop"
-            else:
-                clean_res = await remove_background(raw_bytes)
-                if isinstance(clean_res, dict):
-                    matted_png = clean_res.get("image_png")
-                    provider = clean_res.get("provider")
-                    faithful = clean_res.get("faithful", True)
-                if not matted_png and fallback_to_matte_crop:
-                    matted_png = await matte_crop(raw_bytes)
-                    provider = provider or "matte_crop"
-        except Exception as exc:
-            logger.warning("GarmentVisuals matting failed: %s", exc)
-            matted_png = None
+        if input_already_transparent:
+            try:
+                buf = io.BytesIO()
+                Image.open(io.BytesIO(raw_bytes)).convert("RGBA").save(buf, format="PNG")
+                matted_png = buf.getvalue()
+                provider = "source_alpha"
+            except Exception:
+                matted_png = None
 
-        has_human = human_mask is not None and bool(getattr(human_mask, "any", lambda: False)())
-        has_other = other_mask is not None and bool(getattr(other_mask, "any", lambda: False)())
-        if matted_png and seg_mask is not None and (has_human or has_other):
+        if not matted_png:
+            try:
+                if skip_clip_check:
+                    matted_png = await matte_crop(raw_bytes, category=category)
+                    provider = "matte_crop"
+                else:
+                    clean_res = await remove_background(raw_bytes, category=category)
+                    if isinstance(clean_res, dict):
+                        matted_png = clean_res.get("image_png")
+                        provider = clean_res.get("provider")
+                        faithful = clean_res.get("faithful", True)
+                    if not matted_png and fallback_to_matte_crop:
+                        matted_png = await matte_crop(raw_bytes, category=category)
+                        provider = provider or "matte_crop"
+            except Exception as exc:
+                logger.warning("GarmentVisuals matting failed: %s", exc)
+                matted_png = None
+
+        if matted_png and seg_mask is not None and (has_human or real_other_present):
             try:
                 from app.services import clothing_parser as _cp
 
@@ -344,6 +488,10 @@ class GarmentVisuals:
                     matted_png = refined
             except Exception as exc:
                 logger.info("GarmentVisuals alpha intersection skipped: %s", repr(exc)[:160])
+
+        # Strip dark/mid-grey towel or sheet surrounding bright white flat-lay garments
+        if matted_png and not is_footwear_cat:
+            matted_png = cls.strip_flatlay_dark_backdrop(matted_png, category=category)
 
         if not matted_png or not cls.is_transparent_png(matted_png):
             if matted_png:
