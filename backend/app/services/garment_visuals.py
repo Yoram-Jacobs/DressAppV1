@@ -290,10 +290,10 @@ class GarmentVisuals:
             ring_sat = sat[ring]
             if len(ring_luma) < 60:
                 return png_bytes
-            # Real grey towels are strictly achromatic (median sat ~0.02, p90 ~0.08);
-            # light-blue denim / cool pastel fabrics sit above sat 0.10.
-            grey_ring_mask = (ring_luma >= 10.0) & (ring_luma <= 155.0) & (ring_sat <= 0.11)
-            dark_ring_mask = (ring_luma >= 8.0) & (ring_luma <= 95.0) & (ring_sat <= 0.11)
+            # Real grey towels are mostly achromatic (median sat ~0.02-0.06);
+            # Bottom/Jeans are already excluded above so we can safely cover cool-lit white polos.
+            grey_ring_mask = (ring_luma >= 10.0) & (ring_luma <= 160.0) & (ring_sat <= 0.13)
+            dark_ring_mask = (ring_luma >= 8.0) & (ring_luma <= 95.0) & (ring_sat <= 0.13)
             grey_ring_frac = float(grey_ring_mask.mean())
             dark_ring_frac = float(dark_ring_mask.mean())
             if grey_ring_frac < 0.50 and dark_ring_frac < 0.15:
@@ -301,7 +301,7 @@ class GarmentVisuals:
 
             # Evaluate white/light garment fabric across top, mid, or bottom bands
             # (white shirts lying on a towel often sit in either half of the towel frame,
-            # and indoor shadow puts white cotton around luma 168-200 instead of pure 240).
+            # and cool indoor white balance puts white cotton around sat 0.15-0.20, luma 168-200).
             cx0 = x0 + int(bw * 0.25)
             cx1 = x0 + int(bw * 0.75)
             band_fracs: list[float] = []
@@ -313,7 +313,7 @@ class GarmentVisuals:
                     continue
                 b_luma = luma[by0:by1, cx0:cx1][b_solid]
                 b_sat = sat[by0:by1, cx0:cx1][b_solid]
-                band_fracs.append(float(((b_luma >= 168.0) & (b_sat <= 0.14)).mean()))
+                band_fracs.append(float(((b_luma >= 168.0) & (b_sat <= 0.22)).mean()))
             if not band_fracs:
                 return png_bytes
             white_core_frac = max(band_fracs)
@@ -329,16 +329,16 @@ class GarmentVisuals:
                 return png_bytes
 
             if is_plain_white_on_towel or is_graphic_white_on_towel:
-                # Any border-connected neutral grey/charcoal pixel (from deep shadow 10 up to mid-grey 162)
+                # Any border-connected neutral grey/charcoal pixel (from deep shadow 0 up to mid-grey 162)
                 towel_rgb = np.median(rgb[ring][grey_ring_mask], axis=0)
                 towel_luma = float(0.299 * towel_rgb[0] + 0.587 * towel_rgb[1] + 0.114 * towel_rgb[2])
                 if towel_luma > 152.0:
                     return png_bytes
-                luma_cap = min(158.0, max(128.0, towel_luma + 46.0))
-                cand_bg = solid & (luma >= 0.0) & (luma <= luma_cap) & (sat <= 0.12)
+                luma_cap = min(162.0, max(130.0, towel_luma + 48.0))
+                cand_bg = solid & (luma >= 0.0) & (luma <= luma_cap) & (sat <= 0.16)
             else:
                 # Residual dark charcoal shadow behind collar/shoulders of an already-stripped white shirt
-                cand_bg = solid & (luma <= 95.0) & (sat <= 0.12)
+                cand_bg = solid & (luma <= 105.0) & (sat <= 0.18)
             if not cand_bg.any():
                 return png_bytes
 
@@ -365,6 +365,21 @@ class GarmentVisuals:
             if fringe.any():
                 arr[fringe, 3] = 0
                 arr[fringe, :3] = 0
+
+            # Also drop disconnected dark achromatic towel islands left around bright white shirts
+            # (e.g. a 30-60% dark charcoal scrap detached from the white crewneck tee body).
+            if white_core_frac >= 0.45:
+                rem_lbl, rem_n = ndimage.label(arr[:, :, 3] >= 128)
+                if rem_n > 1:
+                    sizes = [int((rem_lbl == i).sum()) for i in range(1, rem_n + 1)]
+                    dom_id = int(np.argmax(sizes)) + 1
+                    for i in range(1, rem_n + 1):
+                        if i == dom_id:
+                            continue
+                        comp = rem_lbl == i
+                        if float(np.median(luma[comp])) <= 115.0 and float(np.median(sat[comp])) <= 0.18:
+                            arr[comp, 3] = 0
+                            arr[comp, :3] = 0
             out = Image.fromarray(arr, mode="RGBA")
             try:
                 from app.services.background_matting import drop_disconnected_islands
@@ -506,7 +521,23 @@ class GarmentVisuals:
                 logger.warning("GarmentVisuals matting failed: %s", exc)
                 matted_png = None
 
-        if matted_png and seg_mask is not None and (has_human or real_other_present):
+        # SegFormer-b3-fashion has NO ATR Face/Hair/arm/leg classes, so on worn Top/Outerwear
+        # photos (e.g. a man wearing a yellow t-shirt + shorts) human_mask is None even though
+        # has_human_skin=True and seg_mask covers only a fraction of the solid body!
+        worn_skin_top = False
+        if (not is_footwear_cat) and has_human_skin_flag and seg_mask is not None and matted_png:
+            try:
+                import numpy as np
+
+                m_arr = np.asarray(Image.open(io.BytesIO(matted_png)).convert("RGBA").split()[-1]) >= 128
+                fg_px = int(m_arr.sum())
+                seg_px = int((np.asarray(seg_mask) > 0).sum())
+                if fg_px > 0 and (seg_px / float(fg_px)) < 0.80:
+                    worn_skin_top = True
+            except Exception:
+                pass
+
+        if matted_png and seg_mask is not None and (has_human or real_other_present or worn_skin_top):
             try:
                 from app.services import clothing_parser as _cp
 

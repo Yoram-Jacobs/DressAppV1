@@ -514,6 +514,48 @@ def _normalize_rotation_degrees(value: Any) -> int:
     return deg if deg in (90, 180, 270) else 0
 
 
+def _is_upside_down_top_silhouette(raw_bytes: bytes, category: str | None) -> bool:
+    """Geometric safety check for upside-down short-sleeve tops/polos (RGBA cutouts).
+
+    Upright tops have their widest horizontal span (shoulders + sleeves) in the UPPER
+    half. Upside-down tops place the narrow flat hem at the top and wide sleeves below.
+    """
+    cat_l = (category or "").strip().lower()
+    if cat_l not in ("top", ""):
+        return False
+    try:
+        import io
+        import numpy as np
+        from PIL import Image
+
+        im = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
+        alpha = np.array(im.split()[-1]) >= 128
+        if float(alpha.mean()) > 0.90 or not alpha.any():
+            return False
+        ys, xs = np.where(alpha)
+        y0, y1 = int(ys.min()), int(ys.max()) + 1
+        bh = y1 - y0
+        if bh < 40:
+            return False
+        # Compute per-row foreground span across top 40% vs bottom 40% (skip extreme 6% hem/collar tip).
+        t_start = y0 + int(bh * 0.08)
+        t_end = y0 + int(bh * 0.42)
+        b_start = y0 + int(bh * 0.56)
+        b_end = y0 + int(bh * 0.88)
+        row_widths = []
+        for y in range(y0, y1):
+            rxs = np.where(alpha[y])[0]
+            row_widths.append(int(rxs[-1] - rxs[0] + 1) if len(rxs) else 0)
+        top_w = max(row_widths[t_start - y0 : t_end - y0] or [0])
+        bot_w = max(row_widths[b_start - y0 : b_end - y0] or [0])
+        widest_y = int(np.argmax(row_widths))
+        if top_w > 0 and widest_y >= int(bh * 0.52) and bot_w >= top_w * 1.28:
+            return True
+    except Exception:
+        pass
+    return False
+
+
 async def detect_garment_orientation(
     raw_bytes: bytes,
     *,
@@ -565,6 +607,7 @@ async def detect_garment_orientation(
                     max_tokens=128,
                 )
                 parsed = _extract_json(res_text or "")
+                logger.info("detect_garment_orientation parsed=%s", parsed)
                 if isinstance(parsed, dict):
                     deg = _normalize_rotation_degrees(parsed.get("rotation_degrees"))
                     if deg in (90, 180, 270):
@@ -915,6 +958,12 @@ async def reanalyze_items_batch(
                                 "Batch reanalyze orientation check rotated item %s by %d deg",
                                 item_id,
                                 rotation_deg,
+                            )
+                        elif _is_upside_down_top_silhouette(raw, true_category):
+                            rotation_deg = 180
+                            logger.info(
+                                "Batch reanalyze geometric silhouette check rotated top %s by 180 deg",
+                                item_id,
                             )
                     except Exception as o_exc:
                         logger.warning("Batch reanalyze orientation check failed for %s: %s", item_id, o_exc)

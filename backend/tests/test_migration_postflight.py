@@ -390,3 +390,40 @@ def test_strip_flatlay_dark_backdrop_removes_collar_shadow_and_graphic_towel():
     out2 = Image.open(io.BytesIO(GarmentVisuals.strip_flatlay_dark_backdrop(b2.getvalue(), category="Top"))).convert("RGBA")
     assert out2.getpixel((20, 20))[3] == 0
     assert out2.getpixel((60, 100))[3] == 255
+
+
+def test_is_upside_down_top_silhouette():
+    # Upside-down shirt: narrow hem on top, wide sleeves on bottom
+    im_down = Image.new("RGBA", (120, 140), (0, 0, 0, 0))
+    for y in range(15, 75):
+        for x in range(35, 85):
+            im_down.putpixel((x, y), (20, 20, 20, 255))
+    for y in range(75, 118):
+        for x in range(10, 110):
+            im_down.putpixel((x, y), (20, 20, 20, 255))
+    bd = io.BytesIO()
+    im_down.save(bd, format="PNG")
+    assert closet_ingestion._is_upside_down_top_silhouette(bd.getvalue(), "Top") is True
+
+    # Upright shirt: wide sleeves on top, narrow hem on bottom
+    im_up = im_down.rotate(180)
+    bu = io.BytesIO()
+    im_up.save(bu, format="PNG")
+    assert closet_ingestion._is_upside_down_top_silhouette(bu.getvalue(), "Top") is False
+
+
+def test_strip_flatlay_dark_backdrop_drops_disconnected_dark_towel_island():
+    im = Image.new("RGBA", (140, 160), (0, 0, 0, 0))
+    # Bright white crewneck tee on right
+    for y in range(25, 135):
+        for x in range(55, 125):
+            im.putpixel((x, y), (190, 190, 190, 255))
+    # Large disconnected dark charcoal towel scrap on left
+    for y in range(20, 140):
+        for x in range(10, 42):
+            im.putpixel((x, y), (25, 25, 25, 255))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    out = Image.open(io.BytesIO(GarmentVisuals.strip_flatlay_dark_backdrop(buf.getvalue(), category="Top"))).convert("RGBA")
+    assert out.getpixel((25, 80))[3] == 0
+    assert out.getpixel((90, 80))[3] == 255
