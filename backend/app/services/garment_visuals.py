@@ -252,7 +252,10 @@ class GarmentVisuals:
           4. Only flood-fills border-connected grey pixels matching the towel color.
         """
         cat_norm = (category or "").strip().lower()
-        if cat_norm in ("footwear", "shoes", "accessories", "accessory", "headwear", "bags", "bag"):
+        # Only run the grey-towel stripper on Top / Outerwear (flat-lay shirts on a towel).
+        # Never touch Bottom / Jeans (shaded light-blue denim edges trigger grey+white checks),
+        # Footwear, or Accessories.
+        if cat_norm not in ("top", "outerwear", ""):
             return png_bytes
         try:
             import numpy as np
@@ -287,8 +290,10 @@ class GarmentVisuals:
             ring_sat = sat[ring]
             if len(ring_luma) < 60:
                 return png_bytes
-            grey_ring_mask = (ring_luma >= 10.0) & (ring_luma <= 165.0) & (ring_sat <= 0.20)
-            dark_ring_mask = (ring_luma >= 8.0) & (ring_luma <= 95.0) & (ring_sat <= 0.20)
+            # Real grey towels are strictly achromatic (median sat ~0.02, p90 ~0.08);
+            # light-blue denim / cool pastel fabrics sit above sat 0.10.
+            grey_ring_mask = (ring_luma >= 10.0) & (ring_luma <= 155.0) & (ring_sat <= 0.11)
+            dark_ring_mask = (ring_luma >= 8.0) & (ring_luma <= 95.0) & (ring_sat <= 0.11)
             grey_ring_frac = float(grey_ring_mask.mean())
             dark_ring_frac = float(dark_ring_mask.mean())
             if grey_ring_frac < 0.50 and dark_ring_frac < 0.15:
@@ -308,7 +313,7 @@ class GarmentVisuals:
                     continue
                 b_luma = luma[by0:by1, cx0:cx1][b_solid]
                 b_sat = sat[by0:by1, cx0:cx1][b_solid]
-                band_fracs.append(float(((b_luma >= 168.0) & (b_sat <= 0.22)).mean()))
+                band_fracs.append(float(((b_luma >= 168.0) & (b_sat <= 0.14)).mean()))
             if not band_fracs:
                 return png_bytes
             white_core_frac = max(band_fracs)
@@ -329,11 +334,11 @@ class GarmentVisuals:
                 towel_luma = float(0.299 * towel_rgb[0] + 0.587 * towel_rgb[1] + 0.114 * towel_rgb[2])
                 if towel_luma > 152.0:
                     return png_bytes
-                luma_cap = min(162.0, max(130.0, towel_luma + 48.0))
-                cand_bg = solid & (luma >= 0.0) & (luma <= luma_cap) & (sat <= 0.18)
+                luma_cap = min(158.0, max(128.0, towel_luma + 46.0))
+                cand_bg = solid & (luma >= 0.0) & (luma <= luma_cap) & (sat <= 0.12)
             else:
                 # Residual dark charcoal shadow behind collar/shoulders of an already-stripped white shirt
-                cand_bg = solid & (luma <= 95.0) & (sat <= 0.20)
+                cand_bg = solid & (luma <= 95.0) & (sat <= 0.12)
             if not cand_bg.any():
                 return png_bytes
 
@@ -459,11 +464,12 @@ class GarmentVisuals:
         )
         cat_norm = (category or "").strip().lower()
         is_footwear_cat = cat_norm in ("footwear", "shoes", "boots", "sneakers", "sandals", "loafers", "heels")
-        # SegFormer-b3-fashion frequently hallucinates 'skirt'/'pants' on standalone boot shafts.
-        # Never subtract other_mask from a standalone Footwear cutout unless a real human wearer
-        # (head/human_mask or skin + multi-garment outfit) is detected!
+        # SegFormer-b3-fashion frequently hallucinates 'vest'/'skirt'/'pants' on standalone boot
+        # shafts, and brown/tan leather welt soles trigger false RGB skin flags (has_human_skin=True
+        # with head=False and no human_mask). Never subtract other_mask from Footwear unless a real
+        # human mask or head is detected!
         real_other_present = other_mask is not None and bool(getattr(other_mask, "any", lambda: False)())
-        if is_footwear_cat and not has_human and not has_human_skin_flag:
+        if is_footwear_cat and not has_human:
             other_mask = None
             real_other_present = False
 

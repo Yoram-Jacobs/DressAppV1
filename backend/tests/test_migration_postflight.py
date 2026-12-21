@@ -255,8 +255,8 @@ async def test_generate_clean_cutout_footwear_ignores_hallucinated_skirt_other_m
     skirt_mask[10:40, 10:40] = 255
 
     parsed = [
-        {"label": "skirt", "category": "bottom", "mask": skirt_mask, "has_human_head": False, "has_human_skin": False, "_human_mask_full": None},
-        {"label": "Shoes", "category": "footwear", "mask": shoe_mask, "has_human_head": False, "has_human_skin": False, "_human_mask_full": None},
+        {"label": "vest", "category": "top", "mask": skirt_mask, "has_human_head": False, "has_human_skin": True, "_human_mask_full": None},
+        {"label": "Shoes", "category": "footwear", "mask": shoe_mask, "has_human_head": False, "has_human_skin": True, "_human_mask_full": None},
     ]
 
     res = await GarmentVisuals.generate_clean_cutout(
@@ -269,6 +269,21 @@ async def test_generate_clean_cutout_footwear_ignores_hallucinated_skirt_other_m
     )
     assert res.clean_image_status == "ready"
     assert apply_called is False
+
+
+def test_strip_flatlay_dark_backdrop_ignores_light_blue_jeans():
+    im = Image.new("RGBA", (120, 160), (0, 0, 0, 0))
+    # Shaded light-blue denim border & washed bright thigh
+    for y in range(15, 145):
+        for x in range(25, 95):
+            im.putpixel((x, y), (125, 140, 162, 255))
+    for y in range(30, 120):
+        for x in range(35, 85):
+            im.putpixel((x, y), (175, 192, 212, 255))
+    buf = io.BytesIO()
+    im.save(buf, format="PNG")
+    raw = buf.getvalue()
+    assert GarmentVisuals.strip_flatlay_dark_backdrop(raw, category="Bottom") == raw
 
 
 def test_strip_flatlay_dark_backdrop_removes_grey_towel_keeps_white_shirt():
