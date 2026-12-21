@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent, WebViewNavigation } from 'react-native-webview';
+import { captureRef } from 'react-native-view-shot';
 import * as Lucide from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { normalizeShoppingUrl } from '@dressapp/api-client';
@@ -87,6 +88,8 @@ export function StoreWebViewBrowser({
   const isRtl = I18nManager.isRTL;
 
   const webViewRef = useRef<WebView<{}>>(null);
+  const webWrapRef = useRef<React.ComponentRef<typeof View>>(null);
+  const capturedSnapshotRef = useRef<string | null>(null);
   const lastUrlRef = useRef<string>('');
   const autoResolverRef = useRef<((data: AutoSizeChartData) => void) | null>(null);
   const autoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -256,6 +259,28 @@ export function StoreWebViewBrowser({
     }
   };
 
+  const captureViewportBase64 = async (): Promise<string | null> => {
+    try {
+      if (!webWrapRef.current) return null;
+      const b64 = await captureRef(webWrapRef as any, {
+        format: 'jpg',
+        quality: 0.82,
+        result: 'base64',
+        handleGLSurfaceViewOnAndroid: true,
+      });
+      return typeof b64 === 'string' && b64.length > 100 ? b64 : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const handleFindSizePress = async () => {
+    // Capture an unobstructed snapshot of the live WebView BEFORE opening the sheet
+    // so Stage 3 pixel-vision fallback has a clean image of any open chart/modal.
+    capturedSnapshotRef.current = await captureViewportBase64();
+    setSheetOpen(true);
+  };
+
   const runAutoFindChart = (): Promise<AutoSizeChartData> => {
     return new Promise((resolve) => {
       const empty: AutoSizeChartData = {
@@ -328,7 +353,7 @@ export function StoreWebViewBrowser({
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => setSheetOpen(true)}
+              onPress={handleFindSizePress}
               style={[styles.assistantBtn, { backgroundColor: colors.primary }]}
               accessibilityRole="button"
             >
@@ -434,7 +459,7 @@ export function StoreWebViewBrowser({
           </View>
         ) : null}
 
-        <View style={styles.webWrap}>
+        <View ref={webWrapRef} collapsable={false} style={styles.webWrap}>
           {loadError ? (
             <View style={[styles.errorCardWrap, { backgroundColor: colors.background }]}>
               <View style={[styles.errorCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -556,6 +581,7 @@ export function StoreWebViewBrowser({
             onViewInCloset?.(itemId);
           }}
           runAutoFindChart={runAutoFindChart}
+          getViewportSnapshot={() => capturedSnapshotRef.current}
         />
       </SafeAreaView>
     </Modal>

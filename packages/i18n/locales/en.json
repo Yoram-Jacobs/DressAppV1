@@ -6651,7 +6651,8 @@
     "stageOpening": "Opening size guide…",
     "stageReading": "Reading size chart…",
     "autoOpenedChart": "Auto-opened \"{{label}}\"",
-    "noAutoChartFound": "Couldn't detect an open size chart automatically. Open the store's Size Guide and tap Re-check, or upload a screenshot."
+    "noAutoChartFound": "Couldn't detect an open size chart automatically. Open the store's Size Guide and tap Re-check, or upload a screenshot.",
+    "stageCapturing": "Scanning visible chart…"
   },
   "migrationHub": {
     "title": "Wardrobe Migration Hub",

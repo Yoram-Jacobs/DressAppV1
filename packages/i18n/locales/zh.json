@@ -6665,7 +6665,8 @@
     "stageOpening": "正在打开尺码表…",
     "stageReading": "正在读取尺码表…",
     "autoOpenedChart": "已自动打开“{{label}}”",
-    "noAutoChartFound": "未能自动检测到已打开的尺码表。请在商店中打开尺码指南后点击重试，或上传截图。"
+    "noAutoChartFound": "未能自动检测到已打开的尺码表。请在商店中打开尺码指南后点击重试，或上传截图。",
+    "stageCapturing": "正在扫描可见尺码表…"
   },
   "migrationHub": {
     "title": "衣橱数据迁移中心",

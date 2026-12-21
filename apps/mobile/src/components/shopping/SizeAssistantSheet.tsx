@@ -57,7 +57,7 @@ export interface AutoSizeChartData {
   url?: string;
 }
 
-export type AutoSizeStage = 'locating' | 'opening' | 'reading' | 'matching' | 'done';
+export type AutoSizeStage = 'locating' | 'opening' | 'reading' | 'capturing' | 'matching' | 'done';
 
 interface SizeAssistantSheetProps {
   visible: boolean;
@@ -71,6 +71,7 @@ interface SizeAssistantSheetProps {
   onOpenPricing?: () => void;
   onViewInCloset?: (itemId: string) => void;
   runAutoFindChart: () => Promise<AutoSizeChartData>;
+  getViewportSnapshot?: () => string | null;
 }
 
 async function fetchImageUrlAsBase64(imageUrl: string): Promise<string | null> {
@@ -105,6 +106,7 @@ export function SizeAssistantSheet({
   onOpenPricing,
   onViewInCloset,
   runAutoFindChart,
+  getViewportSnapshot,
 }: SizeAssistantSheetProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -228,7 +230,37 @@ export function SizeAssistantSheet({
         }
       }
 
-      // 3. No DOM chart found — tell the user concisely and surface 1-tap photo upload
+      // 3. Automatic viewport pixel capture (handles canvas/SVG/custom-rendered charts silently!)
+      const snapB64 = getViewportSnapshot?.() || null;
+      if (snapB64) {
+        onStageChange('capturing');
+        const chartRes = await misc.analyzeChart({
+          chart_screenshot_b64: snapB64,
+          garment_type: dom.garmentType || undefined,
+          store: store?.name,
+          page_url: dom.url || currentUrl || store?.url,
+          page_title: dom.pageTitle || undefined,
+          user_preferred_units: units,
+        });
+        if (runId !== autoRunIdRef.current) return;
+        if (chartRes?.recommended_size) {
+          setResult({
+            product: {
+              url: dom.url || currentUrl || store?.url,
+              title: dom.pageTitle || `${store?.name || 'Store'} Item`,
+              brand: store?.name,
+              store: store?.name,
+              image_url: dom.productImage || undefined,
+              garment_type: chartRes?.garment_type || dom.garmentType || undefined,
+            },
+            recommendation: chartRes,
+          });
+          onStageChange('done');
+          return;
+        }
+      }
+
+      // 4. No chart detected — tell the user concisely and surface 1-tap photo upload
       onStageChange('done');
       setShowProfileSizes(true);
       setErrorMsg(
@@ -277,6 +309,8 @@ export function SizeAssistantSheet({
         return t('shoppingHub.stageOpening', { defaultValue: 'Opening size guide…' });
       case 'reading':
         return t('shoppingHub.stageReading', { defaultValue: 'Reading size chart…' });
+      case 'capturing':
+        return t('shoppingHub.stageCapturing', { defaultValue: 'Scanning visible chart…' });
       case 'matching':
         return t('shareTarget.matchingMeasurements', { defaultValue: 'Matching your body measurements…' });
       default:

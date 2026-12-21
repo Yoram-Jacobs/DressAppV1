@@ -6658,7 +6658,8 @@
     "stageOpening": "Öffne Größentabelle…",
     "stageReading": "Lese Größentabelle…",
     "autoOpenedChart": "„{{label}}“ automatisch geöffnet",
-    "noAutoChartFound": "Keine geöffnete Größentabelle automatisch erkannt. Öffne die Größentabelle im Shop und tippe auf Erneut prüfen oder lade einen Screenshot hoch."
+    "noAutoChartFound": "Keine geöffnete Größentabelle automatisch erkannt. Öffne die Größentabelle im Shop und tippe auf Erneut prüfen oder lade einen Screenshot hoch.",
+    "stageCapturing": "Scanne sichtbare Tabelle…"
   },
   "migrationHub": {
     "title": "Garderoben-Migrationszentrale",

@@ -6669,7 +6669,8 @@
     "stageOpening": "Maattabel openen…",
     "stageReading": "Maattabel lezen…",
     "autoOpenedChart": "\"{{label}}\" automatisch geopend",
-    "noAutoChartFound": "Geen geopende maattabel automatisch gevonden. Open de maattabel van de winkel en tik op Opnieuw controleren, of upload een screenshot."
+    "noAutoChartFound": "Geen geopende maattabel automatisch gevonden. Open de maattabel van de winkel en tik op Opnieuw controleren, of upload een screenshot.",
+    "stageCapturing": "Zichtbare tabel scannen…"
   },
   "migrationHub": {
     "title": "Kledingkast Migratie Hub",

@@ -6665,7 +6665,8 @@
     "stageOpening": "Apertura guida alle taglie…",
     "stageReading": "Lettura tabella taglie…",
     "autoOpenedChart": "«{{label}}» aperto automaticamente",
-    "noAutoChartFound": "Impossibile rilevare automaticamente una tabella taglie aperta. Apri la guida taglie del negozio e tocca Riprova, oppure carica uno screenshot."
+    "noAutoChartFound": "Impossibile rilevare automaticamente una tabella taglie aperta. Apri la guida taglie del negozio e tocca Riprova, oppure carica uno screenshot.",
+    "stageCapturing": "Scansione tabella visibile…"
   },
   "migrationHub": {
     "title": "Hub di Migrazione Guardaroba",

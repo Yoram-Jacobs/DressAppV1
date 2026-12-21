@@ -6662,7 +6662,8 @@
     "stageOpening": "Abriendo guía de tallas…",
     "stageReading": "Leyendo tabla de tallas…",
     "autoOpenedChart": "Se abrió \"{{label}}\" automáticamente",
-    "noAutoChartFound": "No se detectó una tabla de tallas abierta automáticamente. Abre la guía de tallas de la tienda y pulsa Reintentar, o sube una captura."
+    "noAutoChartFound": "No se detectó una tabla de tallas abierta automáticamente. Abre la guía de tallas de la tienda y pulsa Reintentar, o sube una captura.",
+    "stageCapturing": "Escaneando la tabla visible…"
   },
   "migrationHub": {
     "title": "Centro de Migración de Armario",

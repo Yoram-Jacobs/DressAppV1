@@ -6658,7 +6658,8 @@
     "stageOpening": "Ouverture du guide des tailles…",
     "stageReading": "Lecture du tableau des tailles…",
     "autoOpenedChart": "« {{label}} » ouvert automatiquement",
-    "noAutoChartFound": "Aucun tableau des tailles ouvert détecté automatiquement. Ouvrez le guide des tailles du magasin et appuyez sur Réessayer, ou envoyez une capture."
+    "noAutoChartFound": "Aucun tableau des tailles ouvert détecté automatiquement. Ouvrez le guide des tailles du magasin et appuyez sur Réessayer, ou envoyez une capture.",
+    "stageCapturing": "Analyse du tableau visible…"
   },
   "migrationHub": {
     "title": "Hub de migration de garde-robe",
