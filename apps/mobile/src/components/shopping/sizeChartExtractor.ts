@@ -29,12 +29,12 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
   };
 
   var GARMENT_RULES = [
-    { re: /\\b(shoes?|sneakers?|boots?|sandals?|loafers?|heels?|flats?|slippers?|trainers?|footwear)\\b/i, type: 'shoes' },
-    { re: /\\b(pants?|trousers?|jeans?|shorts?|leggings?|joggers?|cargo|chinos?|slacks?)\\b/i, type: 'pants' },
-    { re: /\\b(skirts?|skorts?)\\b/i, type: 'skirt' },
-    { re: /\\b(dress|dresses|jumpsuit|romper|gown|playsuit)\\b/i, type: 'dress' },
-    { re: /\\b(jacket|coat|blazer|parka|trench|cardigan|hoodie|sweater|pullover|sweatshirt|vest)\\b/i, type: 'jacket' },
-    { re: /\\b(t-?shirt|tee|shirt|blouse|top|polo|tank|camisole|bodysuit)\\b/i, type: 'shirt' }
+    { re: /(\\b(shoes?|sneakers?|boots?|sandals?|loafers?|heels?|flats?|slippers?|trainers?|footwear)\\b|נעליים|נעל|מגפיים|סניקרס|סנדלים)/i, type: 'shoes' },
+    { re: /(\\b(pants?|trousers?|jeans?|shorts?|leggings?|joggers?|cargo|chinos?|slacks?)\\b|מכנסיים|מכנס|ג'?ינס|שורטס|טייץ)/i, type: 'pants' },
+    { re: /(\\b(skirts?|skorts?)\\b|חצאית|חצאיות)/i, type: 'skirt' },
+    { re: /(\\b(dress|dresses|jumpsuit|romper|gown|playsuit)\\b|שמלה|שמלות|אוברול)/i, type: 'dress' },
+    { re: /(\\b(jacket|coat|blazer|parka|trench|cardigan|hoodie|sweater|pullover|sweatshirt|vest)\\b|ז'?קט|ג'?קט|מעיל|בלייזר|סוודר|קפוצ'?ון|קרדיגן)/i, type: 'jacket' },
+    { re: /(\\b(t-?shirt|tee|shirt|blouse|top|polo|tank|camisole|bodysuit)\\b|חולצה|חולצת|טישירט|טי-שירט|גופייה|פולו)/i, type: 'shirt' }
   ];
 
   // Multi-language size-chart column keywords
@@ -124,11 +124,15 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
     for (var i = 0; i < trs.length; i++) {
       var cells = trs[i].querySelectorAll('th, td');
       var vals = [];
+      var nonEmptyCount = 0;
       for (var j = 0; j < cells.length; j++) {
         var v = cleanCell(cells[j].innerText || cells[j].textContent || '');
-        if (v) vals.push(v);
+        if (v) nonEmptyCount++;
+        vals.push(v); // Keep empty corner cells so H&M/Zara horizontal headers stay aligned!
       }
-      if (vals.length >= 2) out.push(vals.join(' | '));
+      if (nonEmptyCount >= 2) {
+        out.push(vals.join(' | '));
+      }
     }
     return out.join('\\n');
   }

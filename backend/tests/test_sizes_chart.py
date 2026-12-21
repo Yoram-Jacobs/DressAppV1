@@ -311,3 +311,63 @@ def test_shein_vertical_pants_modal_table():
     assert result is not None
     assert result["recommended_size"] in ("XS", "S", "M")
     assert result["recommended_size"] != "BUYER"
+
+
+def test_hm_hebrew_horizontal_chart_never_returns_eur():
+    """H&M Hebrew RTL horizontal table (empty corner cell + EUR/UK rows) must return M, never EUR."""
+    hm_hebrew = """
+     | XS | S | M
+    EUR | 40-42 | 44-46 | 48-50
+    UK | 30R-32R | 34R-36R | 38R-40R
+    חזה בס"מ | 78-86 | 86-94 | 94-102
+    מותניים בס"מ | 66-74 | 74-82 | 82-90
+    """
+    result = _heuristic_match(
+        chart_text=hm_hebrew,
+        measurements={"chest": 96.9, "waist": 84, "hip": 93.6},
+        garment_type="jacket",
+    )
+    assert result is not None
+    assert result["recommended_size"] == "M"
+    assert result["recommended_size"] != "EUR"
+
+
+def test_shein_grey_pants_waist_extended_picks_m_not_xs():
+    """'waist extended' must not overwrite relaxed 'Waist Size' and falsely pick XS."""
+    chart = """
+    Size | Waist Size | waist extended | Hip Size | Inseam
+    XS | 72 | 98 | 98 | 73.4
+    S | 75 | 102 | 102 | 74.2
+    M | 78 | 106 | 106 | 75
+    L | 82 | 111 | 111 | 75.8
+    XL | 86 | 116 | 116 | 76.6
+    XXL | 90 | 121 | 121 | 77.4
+    """
+    result = _heuristic_match(
+        chart_text=chart,
+        measurements={"chest": 96.9, "waist": 84, "hip": 93.6},
+        garment_type="pants",
+    )
+    assert result is not None
+    assert result["recommended_size"] == "M"
+
+
+def test_shein_tracksuit_pants_tab_with_jacket_title_never_returns_xxl_zero_cm():
+    """2-piece tracksuit with title='Hoodie And Sweatpants' (garment_type='jacket') on Pants tab must match waist/hip."""
+    chart = """
+    Size | Waist Size | waist extended | Hip Size | Length
+    XS | 72 | 98 | 104.5 | 101.2
+    S | 75 | 102 | 108.5 | 102.6
+    M | 78 | 106 | 112.5 | 104
+    L | 82 | 111 | 117.5 | 105.4
+    XL | 86 | 116 | 122.5 | 106.8
+    XXL | 90 | 121 | 127.5 | 108.2
+    """
+    result = _heuristic_match(
+        chart_text=chart,
+        measurements={"chest": 96.9, "waist": 84, "hip": 93.6},
+        garment_type="jacket",
+    )
+    assert result is not None
+    assert result["recommended_size"] == "M"
+    assert "0 cm" not in result["reasoning"]

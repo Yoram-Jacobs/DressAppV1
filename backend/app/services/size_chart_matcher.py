@@ -486,44 +486,53 @@ _NUMERIC_SIZE_RANGES = [
 ]
 
 _KNOWN_AREA_KEYWORDS = {
+    # Conversion/system rows (never clothing sizes!)
+    "eur", "eu", "uk", "us", "usa", "fr", "it", "de", "jp", "cn", "au", "ca", "kr", "br", "ru", "intl",
     # Upper
     "chest", "bust", "underbust", "shoulder", "shoulders", "across shoulder",
     "sleeve", "sleeves", "sleeve length", "armhole", "bicep", "wrist", "neck", "collar",
     "pecho", "busto", "hombro", "manga", "brust", "schulter", "ärmel", "poitrine", "épaule", "manche",
+    "petto", "spalla", "manica", "грудь", "плечо", "рукав",
+    "חזה", "כתף", "כתפיים", "שרוול", "צוואר",
+    "胸围", "肩宽", "袖长", "バスト", "肩幅", "袖丈", "الصدر",
     # Lower
-    "waist", "hip", "hips", "inseam", "outseam", "thigh", "rise", "front rise", "back rise",
+    "waist", "waist extended", "hip", "hips", "inseam", "outseam", "thigh", "rise", "front rise", "back rise",
     "cintura", "cadera", "tiro", "muslo", "taille", "hüfte", "bein", "schritt",
+    "vita", "fianchi", "талия", "бедра", "מותן", "מותניים", "ירך", "ירכיים",
+    "腰围", "臀围", "ウエスト", "ヒップ", "الخصر", "الأرداف",
     # Lengths
     "length", "total length", "body length", "dress length", "back length", "center back",
-    "longitud", "largo", "länge", "longueur",
+    "longitud", "largo", "länge", "longueur", "lunghezza", "длина", "אורך", "衣长", "着丈",
     # Footwear
-    "foot", "foot length", "insole", "heel to toe", "longitud pie", "fußlänge",
+    "foot", "foot length", "insole", "heel to toe", "longitud pie", "fußlänge", "אורך כף רגל",
 }
 
 _CORNER_AREA_HINTS = {
     "area", "areas", "measurement", "measurements", "product measurement", "product measurements",
-    "dimension", "dimensions", "medida", "medidas", "maße", "mesure", "mesures",
+    "dimension", "dimensions", "medida", "medidas", "maße", "mesure", "mesures", "מידות",
 }
 
 _CORNER_SIZE_HINTS = {
-    "size", "sizes", "talla", "tallas", "größe", "größen", "taille", "tailles",
+    "size", "sizes", "talla", "tallas", "größe", "größen", "taille", "tailles", "מידה", "מידות", "размер", "尺码", "サイズ", "المقاس",
 }
 
 _RESERVED_AREA_WORDS = {
     "total", "length", "total length", "area", "chest", "bust", "waist", "hip", "hips",
     "shoulder", "shoulders", "sleeve", "sleeves", "inseam", "outseam", "thigh", "neck",
     "cm", "in", "inch", "inches", "size", "sizes", "dimension", "dimensions",
+    "eur", "eu", "uk", "us", "usa", "fr", "it", "de", "es", "jp", "cn", "au", "ca", "kr", "br", "ru", "intl", "int",
+    "asia", "regular", "long", "short", "model", "buyer", "seller", "note", "notes", "fit", "type",
 }
 
 _CANONICAL_AREA_SYNONYMS = {
-    "foot_length": ("foot length", "foot", "insole", "heel to toe", "fußlänge", "longitud pie"),
-    "chest": ("chest", "bust", "underbust", "pecho", "busto", "brust", "poitrine"),
-    "waist": ("waist", "cintura", "taille"),
-    "hip": ("hip", "hips", "cadera", "hüfte"),
-    "shoulder": ("shoulder", "shoulders", "across shoulder", "hombro", "schulter", "épaule"),
-    "inseam": ("inseam", "inside leg", "schritt", "tiro"),
-    "sleeve": ("sleeve", "sleeve length", "manga", "ärmel", "manche"),
-    "length": ("total length", "body length", "dress length", "back length", "center back", "longitud", "largo", "länge", "longueur", "length"),
+    "foot_length": ("foot length", "foot", "insole", "heel to toe", "fußlänge", "longitud pie", "אורך כף רגל", "כף רגל"),
+    "chest": ("chest", "bust", "underbust", "pecho", "busto", "brust", "poitrine", "petto", "грудь", "חזה", "胸围", "バスト", "الصدر"),
+    "waist": ("waist", "cintura", "taille", "vita", "талия", "מותניים", "מותן", "腰围", "ウエスト", "الخصر"),
+    "hip": ("hip", "hips", "cadera", "hüfte", "hanches", "fianchi", "бедра", "ירכיים", "ירך", "臀围", "ヒップ", "الأرداف"),
+    "shoulder": ("shoulder", "shoulders", "across shoulder", "hombro", "schulter", "épaule", "spalla", "плечо", "כתפיים", "כתף", "肩宽", "肩幅"),
+    "inseam": ("inseam", "inside leg", "schritt", "tiro", "מפשעה", "שלב פנימי", "אורך פנימי"),
+    "sleeve": ("sleeve", "sleeve length", "manga", "ärmel", "manche", "manica", "рукав", "שרוול", "袖长", "袖丈"),
+    "length": ("total length", "body length", "dress length", "back length", "center back", "longitud", "largo", "länge", "longueur", "lunghezza", "длина", "אורך", "衣长", "着丈"),
 }
 
 
@@ -553,8 +562,12 @@ def _is_area_token(tok: str) -> bool:
 
 def _normalize_area_field(area_name: str) -> str | None:
     al = area_name.strip().lower()
+    # Ignore stretched/extended variants as separate primary keys so they don't overwrite relaxed waist/hip
+    is_extended = bool(re.search(r"\b(extend(?:ed)?|stretch(?:ed)?|max(?:imum)?)\b", al))
     for canonical, syns in _CANONICAL_AREA_SYNONYMS.items():
         if any(s in al for s in syns):
+            if is_extended and canonical in ("waist", "hip", "chest"):
+                return f"{canonical}_extended"
             return canonical
     return None
 
@@ -601,9 +614,12 @@ def _parse_table_grid(text_or_html: str) -> list[list[str]]:
     grid = []
     for ln in lines:
         if "\t" in ln:
-            cells = [c.strip() for c in ln.split("\t") if c.strip()]
+            cells = [c.strip() for c in ln.split("\t")]
         elif "|" in ln:
-            cells = [c.strip() for c in ln.split("|") if c.strip()]
+            cells = [c.strip() for c in ln.split("|")]
+            # Trim only trailing empty separators, preserving leading empty corner cell (e.g. H&M `| XS | S | M`)
+            while cells and cells[-1] == "":
+                cells.pop()
         elif "  " in ln:
             cells = [c.strip() for c in re.split(r"\s{2,}", ln) if c.strip()]
         else:
@@ -788,19 +804,33 @@ def _match_canonical_sizes(
         return None
 
     # Apparel matching
+    available_fields: set[str] = set()
+    for s in sizes:
+        available_fields.update(s["measurements"].keys())
+
     category = _detect_category(garment_type, "")
     if category == "upper":
-        relevant = [f for f in ("chest", "shoulder") if f in user_vals]
+        relevant = [f for f in ("chest", "shoulder") if f in user_vals and f in available_fields]
+        # 2-piece sets (e.g. Tracksuit "Hoodie And Sweatpants") may open on the Pants tab!
+        if not relevant and any(f in available_fields for f in ("waist", "hip")):
+            category = "lower"
+            relevant = [f for f in ("waist", "hip", "inseam") if f in user_vals and f in available_fields]
     elif category == "lower":
-        relevant = [f for f in ("waist", "hip", "inseam") if f in user_vals]
+        relevant = [f for f in ("waist", "hip", "inseam") if f in user_vals and f in available_fields]
     else:
-        relevant = [f for f in ("chest", "waist", "hip") if f in user_vals]
+        relevant = [f for f in ("chest", "waist", "hip") if f in user_vals and f in available_fields]
 
     if not relevant:
-        relevant = list(user_vals.keys())
+        relevant = [f for f in user_vals.keys() if f in available_fields and f not in ("length", "inseam")]
+
+    # Never guess the last row (e.g. "XXL — 0 cm") when no measurable column matches the user!
+    if not relevant:
+        return None
 
     chosen_i = None
     EASE_CM = 1.5
+    ELASTIC_COMFORT_STRETCH_CM = 7.5
+    ever_checked_any = False
 
     for i, s in enumerate(sizes):
         fits_all = True
@@ -808,16 +838,29 @@ def _match_canonical_sizes(
         for f in relevant:
             if f in s["measurements"]:
                 checked_any = True
+                ever_checked_any = True
                 _, hi = s["measurements"][f]
                 u_val = user_vals[f]
                 if f in ("length", "inseam"):
                     continue
-                if u_val > hi + EASE_CM:
+                ext_key = f"{f}_extended"
+                if ext_key in s["measurements"]:
+                    _, hi_ext = s["measurements"][ext_key]
+                    # For relaxed + extended elastic waistbands (SHEIN tracksuit/formal pants),
+                    # avoid painful over-stretching: require relaxed+7.5cm >= user AND extended >= user.
+                    effective_max = min(hi_ext, hi + ELASTIC_COMFORT_STRETCH_CM)
+                    if u_val > effective_max:
+                        fits_all = False
+                        break
+                elif u_val > hi + EASE_CM:
                     fits_all = False
                     break
         if fits_all and checked_any:
             chosen_i = i
             break
+
+    if not ever_checked_any:
+        return None
 
     if chosen_i is None:
         chosen_i = len(sizes) - 1
@@ -833,7 +876,9 @@ def _match_canonical_sizes(
         alts.append({"size": larger_alt["label"].upper(), "fit": "loose"})
 
     matched_cols = [f for f in relevant if f in chosen["measurements"]]
-    primary_field = matched_cols[0] if matched_cols else "measurements"
+    if not matched_cols:
+        return None
+    primary_field = matched_cols[0]
 
     if len(matched_cols) >= 2:
         reason = (
@@ -881,7 +926,7 @@ def _heuristic_match(
 
     label_re = re.compile(r"^\s*([A-Za-z0-9./-]{1,12})\b")
     HEADER_TOKENS = {
-        "size", "us", "uk", "eu", "cm", "in", "inches", "centimeters", "jp", "cn",
+        "size", "us", "uk", "eu", "eur", "fr", "it", "de", "cm", "in", "inches", "centimeters", "jp", "cn", "au",
     }
     headers: list[str] | None = None
     rows: list[dict[str, Any]] = []
