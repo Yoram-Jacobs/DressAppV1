@@ -107,3 +107,29 @@ async def test_run_background_retail_matte_and_analyze_marks_failed_on_download_
     args = fake_coll.update_one.call_args.args
     assert args[0] == {"id": "item-2"}
     assert args[1]["$set"]["clean_image_status"] == "failed"
+
+
+def test_pick_segformer_mask_prefers_outerwear_jacket_over_inner_tshirt():
+    import numpy as np
+
+    jacket_mask = np.ones((200, 100), dtype=bool)   # area 20000
+    tshirt_mask = np.ones((100, 40), dtype=bool)    # area 4000
+    pants_mask = np.ones((150, 100), dtype=bool)    # area 15000
+    human_mask = np.ones((350, 120), dtype=bool)
+
+    garments = [
+        {"label": "jacket", "category": "outerwear", "mask": jacket_mask, "_human_mask_full": human_mask},
+        {"label": "t-shirt", "category": "top", "mask": tshirt_mask, "_human_mask_full": human_mask},
+        {"label": "pants", "category": "bottom", "mask": pants_mask, "_human_mask_full": human_mask},
+    ]
+
+    picked, _ = closet_service.pick_segformer_mask_for_category(garments, "Outerwear")
+    assert picked is jacket_mask
+
+    # Fallback: when no outerwear mask exists (e.g. sweater), Outerwear falls back to top
+    picked_fb, _ = closet_service.pick_segformer_mask_for_category(garments[1:], "Outerwear")
+    assert picked_fb is tshirt_mask
+
+    # Top still prefers t-shirt over outerwear jacket
+    picked_top, _ = closet_service.pick_segformer_mask_for_category(garments, "Top")
+    assert picked_top is tshirt_mask

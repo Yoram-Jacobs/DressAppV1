@@ -85,6 +85,96 @@ export function SizeResultCard({
   // Only allow saving to Closet when we actually have a garment image (prevents blank "Shared Size Chart" stubs).
   const canAddToCloset = Boolean(onAddToCloset && product?.image_url);
 
+  const translateCol = (col?: string) => {
+    const k = String(col || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const map: Record<string, [string, string]> = {
+      chest: ['profile.chest', 'Chest'],
+      bust: ['shoppingHub.colBust', 'Bust'],
+      waist: ['profile.waist', 'Waist'],
+      hip: ['profile.hips', 'Hips'],
+      hips: ['profile.hips', 'Hips'],
+      shoulder: ['shoppingHub.colShoulder', 'Shoulder'],
+      shoulders: ['shoppingHub.colShoulder', 'Shoulder'],
+      sleeve: ['shoppingHub.colSleeve', 'Sleeve'],
+      inseam: ['shoppingHub.colInseam', 'Inseam'],
+      length: ['shoppingHub.colLength', 'Length'],
+      thigh: ['shoppingHub.colThigh', 'Thigh'],
+      foot_length: ['shoppingHub.colFootLength', 'Foot Length'],
+      foot: ['shoppingHub.colFootLength', 'Foot Length'],
+      neck: ['shoppingHub.colNeck', 'Neck'],
+    };
+    const entry = map[k];
+    return entry ? t(entry[0], { defaultValue: entry[1] }) : (col || '');
+  };
+
+  const translateFit = (fit?: string) => {
+    const k = String(fit || 'alt').trim().toLowerCase();
+    const map: Record<string, [string, string]> = {
+      snug: ['shoppingHub.fitSnug', 'snug'],
+      loose: ['shoppingHub.fitLoose', 'loose'],
+      relaxed: ['shoppingHub.fitRelaxed', 'relaxed'],
+      tight: ['shoppingHub.fitTight', 'tight'],
+      alt: ['shoppingHub.fitAlt', 'alt'],
+    };
+    const entry = map[k];
+    return entry ? t(entry[0], { defaultValue: entry[1] }) : (fit || '');
+  };
+
+  const translateReasoning = (raw?: string) => {
+    if (!raw) return '';
+    let m = raw.match(/^Heuristic match: size (\S+) comfortably accommodates both your ([a-z_ ]+?) \(([0-9.]+) cm\) and ([a-z_ ]+?) \(([0-9.]+) cm\)\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicBoth', {
+        size: m[1],
+        col1: translateCol(m[2]),
+        val1: m[3],
+        col2: translateCol(m[4]),
+        val2: m[5],
+        defaultValue: raw,
+      });
+    }
+    m = raw.match(/^Heuristic match: size (\S+) comfortably accommodates both your top \(([a-z_ ]+?) ([0-9.]+) cm\) and bottom \(([a-z_ ]+?) ([0-9.]+) cm\)\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicBoth', {
+        size: m[1],
+        col1: translateCol(m[2]),
+        val1: m[3],
+        col2: translateCol(m[4]),
+        val2: m[5],
+        defaultValue: raw,
+      });
+    }
+    m = raw.match(/^Heuristic match: size (\S+) fits your ([a-z_ ]+?) \(([0-9.]+) cm\)\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicSingle', { size: m[1], col: translateCol(m[2]), val: m[3], defaultValue: raw });
+    }
+    m = raw.match(/^Heuristic match: your ([a-z_ ]+?) \(([0-9.]+) cm\) fits the (\S+) row\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicRow', { size: m[3], col: translateCol(m[1]), val: m[2], defaultValue: raw });
+    }
+    m = raw.match(/^Heuristic match: your ([a-z_ ]+?) \(([0-9.]+) cm\) is right at the upper edge of the smaller size, so DressApp recommends the slightly bigger size (\S+)\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicEdge', { size: m[3], col: translateCol(m[1]), val: m[2], defaultValue: raw });
+    }
+    m = raw.match(/^Heuristic match: your foot length \(([0-9.]+) cm\) fits size (\S+)\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicFoot', { val: m[1], size: m[2], defaultValue: raw });
+    }
+    m = raw.match(/^Heuristic match: size (\S+) matches your standard shoe size \(([^)]+)\)\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicShoe', { size: m[1], usual: m[2], defaultValue: raw });
+    }
+    m = raw.match(/^Heuristic match: size (\S+) matches your (?:standard|usual) size \(([^)]+)\)\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicUsual', { size: m[1], usual: m[2], defaultValue: raw });
+    }
+    m = raw.match(/^Heuristic match: your measurements fit the (\S+) row\.?$/i);
+    if (m) {
+      return t('shoppingHub.heuristicAllFit', { size: m[1], defaultValue: raw });
+    }
+    return raw;
+  };
+
   const openStoreUrl = () => {
     if (productUrl && /^https?:\/\//i.test(productUrl)) {
       Linking.openURL(productUrl).catch(() => {});
@@ -205,7 +295,7 @@ export function SizeResultCard({
               ]}
             >
               <Text style={[styles.reasoningText, { color: colors.foreground }]}>
-                {rec.reasoning}
+                {translateReasoning(rec.reasoning)}
               </Text>
             </View>
           ) : null}
@@ -230,7 +320,7 @@ export function SizeResultCard({
               {rec.matched_columns?.map((col) => (
                 <View key={col} style={styles.matchedChip}>
                   <Lucide.CheckCircle2 size={11} color="#059669" />
-                  <Text style={styles.matchedChipText}>{col}</Text>
+                  <Text style={styles.matchedChipText}>{translateCol(col)}</Text>
                 </View>
               ))}
               {rec.alternatives?.map((alt, i) => (
@@ -239,7 +329,7 @@ export function SizeResultCard({
                   style={[styles.altChip, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
                   <Text style={[styles.altChipText, { color: colors.mutedFg }]}>
-                    {alt.size} ({alt.fit || 'alt'})
+                    {alt.size} ({translateFit(alt.fit)})
                   </Text>
                 </View>
               ))}

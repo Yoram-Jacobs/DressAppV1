@@ -34,10 +34,21 @@ _CATEGORY_TO_SEGFORMER_KIND: Dict[str, str] = {
     "shirt": "top",
     "shirts": "top",
     "blouse": "top",
-    "outerwear": "top",
-    "jacket": "top",
-    "jackets": "top",
-    "coat": "top",
+    "outerwear": "outerwear",
+    "outer layer": "outerwear",
+    "outer layer / shell": "outerwear",
+    "outer_layer": "outerwear",
+    "mid layer": "outerwear",
+    "mid_layer": "outerwear",
+    "jacket": "outerwear",
+    "jackets": "outerwear",
+    "coat": "outerwear",
+    "coats": "outerwear",
+    "blazer": "outerwear",
+    "blazers": "outerwear",
+    "parka": "outerwear",
+    "trench": "outerwear",
+    "vest": "outerwear",
     "underwear": "top",
     "bottom": "bottom",
     "bottoms": "bottom",
@@ -106,6 +117,12 @@ def pick_segformer_mask_for_category(
 
     if target_kind:
         matches = [g for g in garments if g.get("category") == target_kind]
+        # For Outerwear/Mid Layer (e.g. sweaters/hoodies), fall back to "top" if SegFormer emitted no outerwear mask.
+        if not matches and target_kind == "outerwear":
+            matches = [g for g in garments if g.get("category") == "top"]
+        # For Top, fall back to "outerwear" if SegFormer only emitted an outerwear mask.
+        if not matches and target_kind == "top":
+            matches = [g for g in garments if g.get("category") == "outerwear"]
         if matches:
             best = max(matches, key=_area)
             if _area(best) > 0:
