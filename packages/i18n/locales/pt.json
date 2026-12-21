@@ -6659,7 +6659,13 @@
     "requestStoreSuccess": "Solicitação enviada! Vamos analisar em breve.",
     "requestStoreError": "Não foi possível enviar a solicitação. Tente novamente.",
     "tapChartImage": "Toque em uma imagem de tabela de tamanhos desta página",
-    "blankPageBanner": "{{store}} parece em branco ou bloqueado no navegador integrado. Abra no navegador do celular ou escaneie uma captura."
+    "blankPageBanner": "{{store}} parece em branco ou bloqueado no navegador integrado. Abra no navegador do celular ou escaneie uma captura.",
+    "findMySize": "Meu tamanho",
+    "stageLocating": "Procurando guia de tamanhos…",
+    "stageOpening": "Abrindo guia de tamanhos…",
+    "stageReading": "Lendo tabela de tamanhos…",
+    "autoOpenedChart": "\"{{label}}\" aberto automaticamente",
+    "noAutoChartFound": "Não foi possível detectar uma tabela de tamanhos aberta automaticamente. Abra o guia de tamanhos da loja e toque em Verificar novamente, ou envie uma captura."
   },
   "migrationHub": {
     "title": "Central de Migração de Guarda-Roupa",

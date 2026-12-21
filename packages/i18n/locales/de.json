@@ -6652,7 +6652,13 @@
     "requestStoreSuccess": "Anfrage gesendet! Wir prüfen sie bald.",
     "requestStoreError": "Anfrage konnte nicht gesendet werden. Bitte versuche es erneut.",
     "tapChartImage": "Tippe auf ein Größentabellen-Bild dieser Seite",
-    "blankPageBanner": "{{store}} wirkt im eingebetteten Browser leer oder blockiert. Öffne es im Handy-Browser oder scanne einen Screenshot."
+    "blankPageBanner": "{{store}} wirkt im eingebetteten Browser leer oder blockiert. Öffne es im Handy-Browser oder scanne einen Screenshot.",
+    "findMySize": "Meine Größe",
+    "stageLocating": "Suche Größentabelle…",
+    "stageOpening": "Öffne Größentabelle…",
+    "stageReading": "Lese Größentabelle…",
+    "autoOpenedChart": "„{{label}}“ automatisch geöffnet",
+    "noAutoChartFound": "Keine geöffnete Größentabelle automatisch erkannt. Öffne die Größentabelle im Shop und tippe auf Erneut prüfen oder lade einen Screenshot hoch."
   },
   "migrationHub": {
     "title": "Garderoben-Migrationszentrale",

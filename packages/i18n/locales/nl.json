@@ -6663,7 +6663,13 @@
     "requestStoreSuccess": "Verzoek verzonden! We bekijken het binnenkort.",
     "requestStoreError": "Kon verzoek niet verzenden. Probeer het opnieuw.",
     "tapChartImage": "Tik op een maattabel-afbeelding van deze pagina",
-    "blankPageBanner": "{{store}} lijkt leeg of geblokkeerd in de ingebedde browser. Open in je telefoonbrowser of scan een screenshot."
+    "blankPageBanner": "{{store}} lijkt leeg of geblokkeerd in de ingebedde browser. Open in je telefoonbrowser of scan een screenshot.",
+    "findMySize": "Mijn maat",
+    "stageLocating": "Maattabel zoeken…",
+    "stageOpening": "Maattabel openen…",
+    "stageReading": "Maattabel lezen…",
+    "autoOpenedChart": "\"{{label}}\" automatisch geopend",
+    "noAutoChartFound": "Geen geopende maattabel automatisch gevonden. Open de maattabel van de winkel en tik op Opnieuw controleren, of upload een screenshot."
   },
   "migrationHub": {
     "title": "Kledingkast Migratie Hub",

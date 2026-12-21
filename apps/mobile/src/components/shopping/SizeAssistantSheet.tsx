@@ -1,16 +1,16 @@
 /**
  * apps/mobile/src/components/shopping/SizeAssistantSheet.tsx
  *
- * Clean, single-purpose Size Assistant sheet shown over StoreWebViewBrowser:
- *   - Personalized Brand Size Guide (Top / Bottoms / Footwear) + Brand Fit Tip
- *   - ONE primary action: "Check Current Page Size" (reads structured DOM table
- *     with garment_type & product image preview — no duplicate URL bar!)
- *   - Shows in-page chart image picker ONLY when genuine chart-keyword images exist
- *   - Direct Gallery / Camera screenshot upload right in the sheet (no bouncing
- *     to another screen that repeats the blocked yellow banner!)
+ * Ultra-simple, silent Size Assistant sheet shown over StoreWebViewBrowser:
+ *   - Automatically runs on open: locating & opening the store's Size Guide,
+ *     reading the chart (HTML table, ARIA/div grid, or size-chart <img>),
+ *     and matching it against the user's saved body measurements.
+ *   - Displays ONE clean answer card (Size + Match % + reasoning + alternatives).
+ *   - Only offers manual Choose Photo / Take Photo when auto-detection fails.
+ *   - Keeps Profile Size estimates & Brand Fit Tip compact at the bottom.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -27,10 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Lucide from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  calculateBrandSizes,
-  getBrandFitTipKey,
-} from '@dressapp/api-client';
+import { calculateBrandSizes, getBrandFitTipKey } from '@dressapp/api-client';
 import { closet, misc } from '@mobile/lib/api';
 import { closetStore } from '@mobile/lib/stores/closetStore';
 import { useTheme } from '@mobile/theme';
@@ -48,24 +45,32 @@ export interface ShoppingStoreInfo {
   isFrameProtected?: boolean;
 }
 
-export interface ExtractedDomChartData {
+export interface AutoSizeChartData {
+  found: boolean;
+  autoOpened: boolean;
+  triggerLabel?: string;
   text: string | null;
   imageUrls: string[];
   pageTitle?: string | null;
   productImage?: string | null;
   garmentType?: string | null;
+  url?: string;
 }
+
+export type AutoSizeStage = 'locating' | 'opening' | 'reading' | 'matching' | 'done';
 
 interface SizeAssistantSheetProps {
   visible: boolean;
   store: ShoppingStoreInfo | null;
   currentUrl: string;
   user: any;
+  liveStage: AutoSizeStage;
+  onStageChange: (stage: AutoSizeStage) => void;
   onClose: () => void;
   onOpenMeasurements?: () => void;
   onOpenPricing?: () => void;
   onViewInCloset?: (itemId: string) => void;
-  requestDomChart?: () => Promise<ExtractedDomChartData>;
+  runAutoFindChart: () => Promise<AutoSizeChartData>;
 }
 
 async function fetchImageUrlAsBase64(imageUrl: string): Promise<string | null> {
@@ -93,54 +98,33 @@ export function SizeAssistantSheet({
   store,
   currentUrl,
   user,
+  liveStage,
+  onStageChange,
   onClose,
   onOpenMeasurements,
   onOpenPricing,
   onViewInCloset,
-  requestDomChart,
+  runAutoFindChart,
 }: SizeAssistantSheetProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const isRtl = I18nManager.isRTL;
 
-  const [analyzing, setAnalyzing] = useState(false);
-  const [analyzingImageUrl, setAnalyzingImageUrl] = useState<string | null>(null);
+  const autoRunIdRef = useRef(0);
+
+  const [busy, setBusy] = useState(false);
   const [detectedImages, setDetectedImages] = useState<string[]>([]);
+  const [analyzingImageUrl, setAnalyzingImageUrl] = useState<string | null>(null);
+  const [autoOpenedLabel, setAutoOpenedLabel] = useState<string | null>(null);
   const [pageMeta, setPageMeta] = useState<{ title?: string | null; image?: string | null; garmentType?: string | null }>({});
   const [result, setResult] = useState<SizeAnalysisResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isCreditError, setIsCreditError] = useState(false);
   const [addingToCloset, setAddingToCloset] = useState(false);
   const [addedItem, setAddedItem] = useState<any>(null);
+  const [showProfileSizes, setShowProfileSizes] = useState(false);
 
-  useEffect(() => {
-    if (visible) {
-      setErrorMsg(null);
-      setIsCreditError(false);
-      // Silently scan the open page for genuine chart-keyword images & product metadata
-      if (requestDomChart) {
-        requestDomChart()
-          .then((dom) => {
-            setDetectedImages(Array.isArray(dom?.imageUrls) ? dom.imageUrls : []);
-            setPageMeta({
-              title: dom?.pageTitle || null,
-              image: dom?.productImage || null,
-              garmentType: dom?.garmentType || null,
-            });
-          })
-          .catch(() => setDetectedImages([]));
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, currentUrl]);
-
-  if (!store) return null;
-
-  const brandSizes = calculateBrandSizes(store.id, user);
-  const measurements = user?.body_measurements || user?.measurements || {};
-  const hasMeasurements = brandSizes.hasCustomMeasurements;
-  const fitTipKey = getBrandFitTipKey(store.id);
   const units = user?.profile?.preferred_units === 'in' ? 'in' : 'cm';
 
   const handleApiError = (err: any, fallbackKey: string, fallbackText: string) => {
@@ -160,84 +144,154 @@ export function SizeAssistantSheet({
     }
   };
 
-  const handleCheckCurrentPage = async () => {
-    setAnalyzing(true);
+  const executeSilentFind = async () => {
+    const runId = ++autoRunIdRef.current;
+    setBusy(true);
     setErrorMsg(null);
     setIsCreditError(false);
     setResult(null);
     setAddedItem(null);
+    setDetectedImages([]);
+    setAutoOpenedLabel(null);
+    onStageChange('locating');
 
     try {
-      let domData: ExtractedDomChartData | null = null;
-      if (requestDomChart) {
-        domData = await requestDomChart();
-        setDetectedImages(Array.isArray(domData?.imageUrls) ? domData.imageUrls : []);
-        setPageMeta({
-          title: domData?.pageTitle || null,
-          image: domData?.productImage || null,
-          garmentType: domData?.garmentType || null,
-        });
+      const dom = await runAutoFindChart();
+      if (runId !== autoRunIdRef.current) return;
+
+      const meta = {
+        title: dom.pageTitle || null,
+        image: dom.productImage || null,
+        garmentType: dom.garmentType || null,
+      };
+      setPageMeta(meta);
+      if (dom.autoOpened && dom.triggerLabel) {
+        setAutoOpenedLabel(dom.triggerLabel);
       }
 
-      // 1. Live structured DOM table (e.g. open SHEIN / Zara / ASOS Size Guide modal)
-      if (domData?.text && domData.text.trim().length > 20) {
+      // 1. Structured HTML table or ARIA/div grid → analyze silently!
+      if (dom.text && dom.text.trim().length > 20) {
+        onStageChange('matching');
         const chartRes = await misc.analyzeChart({
-          chart_text: domData.text,
-          garment_type: domData.garmentType || undefined,
-          store: store.name,
-          page_url: currentUrl || store.url,
-          page_title: domData.pageTitle || undefined,
+          chart_text: dom.text,
+          garment_type: dom.garmentType || undefined,
+          store: store?.name,
+          page_url: dom.url || currentUrl || store?.url,
+          page_title: dom.pageTitle || undefined,
           user_preferred_units: units,
         });
+        if (runId !== autoRunIdRef.current) return;
         setResult({
           product: {
-            url: currentUrl || store.url,
-            title: domData.pageTitle || `${store.name} Item`,
-            brand: store.name,
-            store: store.name,
-            image_url: domData.productImage || undefined,
-            garment_type: chartRes?.garment_type || domData.garmentType || undefined,
+            url: dom.url || currentUrl || store?.url,
+            title: dom.pageTitle || `${store?.name || 'Store'} Item`,
+            brand: store?.name,
+            store: store?.name,
+            image_url: dom.productImage || undefined,
+            garment_type: chartRes?.garment_type || dom.garmentType || undefined,
           },
           recommendation: chartRes,
         });
+        onStageChange('done');
         return;
       }
 
-      // 2. Fallback: server URL fetch (only useful for stores with public static size charts)
-      if (currentUrl) {
-        const data = await misc.analyzeUrl({
-          url: currentUrl,
-          title: domData?.pageTitle || undefined,
-          user_preferred_units: units,
-        });
-        setResult(data);
-      } else {
-        setErrorMsg(
-          t('shareTarget.manualNeededDesc', {
-            defaultValue:
-              'Open the Size Guide on this page and tap Check Current Page Size again, or upload a screenshot below.',
-          }),
-        );
+      // 2. Explicit size-chart <img> found (e.g. AliExpress) → analyze top chart image silently!
+      if (Array.isArray(dom.imageUrls) && dom.imageUrls.length > 0) {
+        setDetectedImages(dom.imageUrls);
+        onStageChange('matching');
+        const firstB64 = await fetchImageUrlAsBase64(dom.imageUrls[0]);
+        if (runId !== autoRunIdRef.current) return;
+        if (firstB64) {
+          const chartRes = await misc.analyzeChart({
+            chart_screenshot_b64: firstB64,
+            garment_type: dom.garmentType || undefined,
+            store: store?.name,
+            page_url: dom.url || currentUrl || store?.url,
+            page_title: dom.pageTitle || undefined,
+            user_preferred_units: units,
+          });
+          if (runId !== autoRunIdRef.current) return;
+          setResult({
+            product: {
+              url: dom.url || currentUrl || store?.url,
+              title: dom.pageTitle || `${store?.name || 'Store'} Item`,
+              brand: store?.name,
+              store: store?.name,
+              image_url: dom.productImage || undefined,
+              garment_type: chartRes?.garment_type || dom.garmentType || undefined,
+            },
+            recommendation: chartRes,
+          });
+          onStageChange('done');
+          return;
+        }
       }
+
+      // 3. No DOM chart found — tell the user concisely and surface 1-tap photo upload
+      onStageChange('done');
+      setShowProfileSizes(true);
+      setErrorMsg(
+        t('shoppingHub.noAutoChartFound', {
+          store: store?.name || 'this store',
+          defaultValue:
+            "Couldn't detect an open size chart automatically. Open the store's Size Guide and tap Re-check, or upload a screenshot.",
+        }),
+      );
     } catch (err: any) {
+      if (runId !== autoRunIdRef.current) return;
+      onStageChange('done');
       handleApiError(
         err,
         'shoppingHub.analysisFailed',
-        'Could not find a size chart on this page. Open the Size Guide popup or upload a screenshot below.',
+        'Could not analyze this size chart. Try uploading a screenshot.',
       );
     } finally {
-      setAnalyzing(false);
+      if (runId === autoRunIdRef.current) {
+        setBusy(false);
+      }
     }
   };
 
-  const handleAnalyzeInPageImage = async (imgUrl: string) => {
-    setAnalyzing(true);
+  // Auto-run silently the moment the user taps "Find Size"
+  useEffect(() => {
+    if (visible && store) {
+      executeSilentFind();
+    } else {
+      autoRunIdRef.current++;
+      setBusy(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  if (!store) return null;
+
+  const brandSizes = calculateBrandSizes(store.id, user);
+  const measurements = user?.body_measurements || user?.measurements || {};
+  const hasMeasurements = brandSizes.hasCustomMeasurements;
+  const fitTipKey = getBrandFitTipKey(store.id);
+
+  const stageLabel = (() => {
+    switch (liveStage) {
+      case 'opening':
+        return t('shoppingHub.stageOpening', { defaultValue: 'Opening size guide…' });
+      case 'reading':
+        return t('shoppingHub.stageReading', { defaultValue: 'Reading size chart…' });
+      case 'matching':
+        return t('shareTarget.matchingMeasurements', { defaultValue: 'Matching your body measurements…' });
+      default:
+        return t('shoppingHub.stageLocating', { defaultValue: 'Locating size guide…' });
+    }
+  })();
+
+  const handleAnalyzeSpecificImage = async (imgUrl: string) => {
+    setBusy(true);
     setAnalyzingImageUrl(imgUrl);
     setErrorMsg(null);
     setIsCreditError(false);
     setResult(null);
     setAddedItem(null);
-
+    onStageChange('matching');
     try {
       const b64 = await fetchImageUrlAsBase64(imgUrl);
       if (!b64) {
@@ -268,14 +322,11 @@ export function SizeAssistantSheet({
         recommendation: chartRes,
       });
     } catch (err: any) {
-      handleApiError(
-        err,
-        'shareTarget.chartError',
-        'Could not parse size chart from image. Please try a clearer screenshot.',
-      );
+      handleApiError(err, 'shareTarget.chartError', 'Could not parse size chart from image.');
     } finally {
-      setAnalyzing(false);
+      setBusy(false);
       setAnalyzingImageUrl(null);
+      onStageChange('done');
     }
   };
 
@@ -294,11 +345,12 @@ export function SizeAssistantSheet({
           : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.75 });
 
       if (!res.canceled && res.assets?.[0]?.base64) {
-        setAnalyzing(true);
+        setBusy(true);
         setErrorMsg(null);
         setIsCreditError(false);
         setResult(null);
         setAddedItem(null);
+        onStageChange('matching');
         try {
           const chartRes = await misc.analyzeChart({
             chart_screenshot_b64: res.assets[0].base64,
@@ -320,21 +372,14 @@ export function SizeAssistantSheet({
             recommendation: chartRes,
           });
         } catch (err: any) {
-          handleApiError(
-            err,
-            'shareTarget.chartError',
-            'Could not parse size chart from image. Please try a clearer screenshot.',
-          );
+          handleApiError(err, 'shareTarget.chartError', 'Could not parse size chart from image.');
         } finally {
-          setAnalyzing(false);
+          setBusy(false);
+          onStageChange('done');
         }
       }
     } catch {
-      setErrorMsg(
-        t('shareTarget.chartError', {
-          defaultValue: 'Could not parse size chart from image. Please try a clearer screenshot.',
-        }),
-      );
+      setErrorMsg(t('shareTarget.chartError', { defaultValue: 'Could not parse size chart from image.' }));
     }
   };
 
@@ -380,25 +425,20 @@ export function SizeAssistantSheet({
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.backdropDismiss} activeOpacity={1} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {/* Header */}
+          {/* Compact Header */}
           <View style={[styles.header, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
             <View style={[styles.headerLeft, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
               <View style={styles.sparkleBadge}>
-                <Lucide.Ruler size={16} color="#38BDF8" />
+                <Lucide.Sparkles size={16} color="#38BDF8" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle} numberOfLines={1}>
-                  {t('shoppingHub.storeAssistant', {
-                    store: store.name,
-                    defaultValue: `${store.name} Size Assistant`,
-                  })}
+                  {t('shoppingHub.findMySize', { defaultValue: 'Your Size' })} · {store.name}
                 </Text>
                 <Text style={styles.headerSub} numberOfLines={1}>
                   {hasMeasurements
-                    ? `${t('profile.chest', { defaultValue: 'Chest' })}: ${measurements.chest || '--'}cm · ${t('profile.waist', { defaultValue: 'Waist' })}: ${measurements.waist || '--'}cm`
-                    : t('shoppingHub.noMeasurementsSaved', {
-                        defaultValue: 'No profile measurements saved',
-                      })}
+                    ? `${t('profile.chest', { defaultValue: 'Chest' })} ${measurements.chest || '--'}cm · ${t('profile.waist', { defaultValue: 'Waist' })} ${measurements.waist || '--'}cm`
+                    : t('shoppingHub.noMeasurementsSaved', { defaultValue: 'No profile measurements saved' })}
                 </Text>
               </View>
             </View>
@@ -415,142 +455,65 @@ export function SizeAssistantSheet({
           <ScrollView
             contentContainerStyle={[
               styles.body,
-              { paddingBottom: Math.max(insets.bottom, 20) + 20 },
+              { paddingBottom: Math.max(insets.bottom, 20) + 18 },
             ]}
             showsVerticalScrollIndicator={false}
           >
-            {/* Brand Size Guide 3-col grid */}
-            <View style={styles.sizeGrid}>
-              <View style={[styles.sizeTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-                <Text style={[styles.sizeLabel, { color: colors.mutedFg }]} numberOfLines={1}>
-                  {t('shoppingHub.topSize', { defaultValue: 'Top / Shirt' })}
-                </Text>
-                <Text style={[styles.sizeValue, { color: colors.primary }]}>{brandSizes.topSize}</Text>
-                {brandSizes.chest ? (
-                  <Text style={[styles.sizeHint, { color: colors.mutedFg }]}>{brandSizes.chest}cm</Text>
-                ) : null}
-              </View>
-              <View style={[styles.sizeTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-                <Text style={[styles.sizeLabel, { color: colors.mutedFg }]} numberOfLines={1}>
-                  {t('shoppingHub.bottomSize', { defaultValue: 'Bottoms / Pants' })}
-                </Text>
-                <Text style={[styles.sizeValue, { color: colors.primary }]}>{brandSizes.bottomSize}</Text>
-                {brandSizes.waist ? (
-                  <Text style={[styles.sizeHint, { color: colors.mutedFg }]}>{brandSizes.waist}cm</Text>
-                ) : null}
-              </View>
-              <View style={[styles.sizeTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
-                <Text style={[styles.sizeLabel, { color: colors.mutedFg }]} numberOfLines={1}>
-                  {t('shoppingHub.shoeSize', { defaultValue: 'Footwear' })}
-                </Text>
-                <Text style={[styles.sizeValue, { color: colors.primary }]}>{brandSizes.shoeSize}</Text>
-                {brandSizes.footLength ? (
-                  <Text style={[styles.sizeHint, { color: colors.mutedFg }]}>{brandSizes.footLength}cm</Text>
-                ) : null}
-              </View>
-            </View>
-
-            {/* Brand Fit Advice */}
-            <View
-              style={[
-                styles.tipBox,
-                {
-                  backgroundColor: colors.secondary,
-                  borderColor: colors.border,
-                  flexDirection: isRtl ? 'row-reverse' : 'row',
-                },
-              ]}
-            >
-              <Lucide.Sparkles size={15} color={colors.primary} style={{ marginTop: 2 }} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.tipTitle, { color: colors.foreground }]}>
-                  {t('shoppingHub.fitTip', { defaultValue: 'Brand Fit Advice' })}
-                </Text>
-                <Text style={[styles.tipText, { color: colors.mutedFg }]}>
-                  {t(fitTipKey, {
-                    defaultValue: 'Standard international sizing matching your physical body measurements.',
+            {/* Automatic Progress State */}
+            {busy ? (
+              <View style={[styles.progressBox, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <Text style={[styles.progressTitle, { color: colors.foreground }]}>{stageLabel}</Text>
+                <Text style={[styles.progressSub, { color: colors.mutedFg }]}>
+                  {t('shoppingHub.creditNote', {
+                    defaultValue: 'Uses 1 AI credit only when Gemini reads a size chart. Heuristic matches are free.',
                   })}
                 </Text>
               </View>
-              {!hasMeasurements && onOpenMeasurements ? (
-                <TouchableOpacity onPress={onOpenMeasurements}>
-                  <Text style={[styles.editLink, { color: colors.primary }]}>
-                    {t('shareTarget.editMeasurements', { defaultValue: 'Edit' })}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
+            ) : null}
 
-            {/* ONE Clear Primary Action: Check Current Page Size */}
-            <View style={{ gap: 6 }}>
-              <TouchableOpacity
-                style={[styles.primaryCta, { backgroundColor: colors.primary }]}
-                onPress={handleCheckCurrentPage}
-                disabled={analyzing}
-                accessibilityRole="button"
-              >
-                {analyzing && !analyzingImageUrl ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Lucide.ScanSearch size={16} color="#FFFFFF" />
-                    <Text style={styles.primaryCtaText}>
-                      {t('shoppingHub.checkCurrentPage', { defaultValue: 'Check Current Page Size' })}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              <Text style={[styles.creditNote, { color: colors.mutedFg }]}>
-                {t('shoppingHub.creditNote', {
-                  defaultValue: 'Uses 1 AI credit only when Gemini reads a size chart. Heuristic matches are free.',
-                })}
-              </Text>
-            </View>
-
-            {/* Detected Chart Images — ONLY genuine chart-keyword images */}
-            {detectedImages.length > 0 ? (
-              <View style={styles.chartPickerBlock}>
-                <View style={styles.chartPickerHeader}>
-                  <Lucide.Image size={14} color={colors.primary} />
-                  <Text style={[styles.inputLabel, { color: colors.foreground, flex: 1 }]}>
-                    {t('shoppingHub.tapChartImage', {
-                      defaultValue: 'Tap a size chart image from this page',
+            {/* Clean Result Card */}
+            {!busy && result ? (
+              <View style={{ gap: spacing.xs + 2 }}>
+                {autoOpenedLabel ? (
+                  <Text style={[styles.autoOpenedNote, { color: colors.mutedFg }]}>
+                    ✓ {t('shoppingHub.autoOpenedChart', {
+                      label: autoOpenedLabel,
+                      defaultValue: `Auto-opened "${autoOpenedLabel}"`,
                     })}
                   </Text>
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chartThumbRow}
-                >
+                ) : null}
+                <SizeResultCard
+                  result={result}
+                  fallbackStoreName={store.name}
+                  addingToCloset={addingToCloset}
+                  addedItem={addedItem}
+                  uploadingScreenshot={busy}
+                  onAddToCloset={handleAddToCloset}
+                  onUploadScreenshot={() => pickScreenshot('gallery')}
+                  onViewInCloset={(itemId) => onViewInCloset?.(itemId)}
+                />
+              </View>
+            ) : null}
+
+            {/* Detected Chart Images (only shown if multiple explicit chart images exist) */}
+            {!busy && detectedImages.length > 1 ? (
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.smallLabel, { color: colors.mutedFg }]}>
+                  {t('shoppingHub.tapChartImage', {
+                    defaultValue: 'Other size chart images on this page',
+                  })}
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbRow}>
                   {detectedImages.map((imgUrl) => {
                     const isBusyThis = analyzingImageUrl === imgUrl;
                     return (
                       <TouchableOpacity
                         key={imgUrl}
-                        style={[
-                          styles.chartThumbCard,
-                          {
-                            backgroundColor: colors.secondary,
-                            borderColor: isBusyThis ? colors.primary : colors.border,
-                          },
-                        ]}
-                        onPress={() => handleAnalyzeInPageImage(imgUrl)}
-                        disabled={analyzing}
-                        accessibilityRole="button"
+                        style={[styles.thumbCard, { borderColor: isBusyThis ? colors.primary : colors.border }]}
+                        onPress={() => handleAnalyzeSpecificImage(imgUrl)}
                       >
-                        <Image source={{ uri: imgUrl }} style={styles.chartThumbImg} contentFit="cover" />
-                        {isBusyThis ? (
-                          <View style={styles.thumbOverlay}>
-                            <ActivityIndicator size="small" color="#FFFFFF" />
-                          </View>
-                        ) : (
-                          <View style={[styles.thumbBadge, { backgroundColor: colors.primary }]}>
-                            <Text style={styles.thumbBadgeText}>
-                              {t('shoppingHub.analyzeGarment', { defaultValue: 'Check' })}
-                            </Text>
-                          </View>
-                        )}
+                        <Image source={{ uri: imgUrl }} style={styles.thumbImg} contentFit="cover" />
                       </TouchableOpacity>
                     );
                   })}
@@ -558,19 +521,16 @@ export function SizeAssistantSheet({
               </View>
             ) : null}
 
-            {/* Error State */}
-            {errorMsg ? (
+            {/* Concise Error / Fallback */}
+            {!busy && errorMsg ? (
               <View style={styles.errorBox}>
                 <View style={[styles.errorRow, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
-                  <Lucide.AlertCircle size={16} color="#DC2626" />
+                  <Lucide.AlertCircle size={16} color="#B45309" />
                   <Text style={styles.errorText}>{errorMsg}</Text>
                 </View>
                 {isCreditError && onOpenPricing ? (
-                  <TouchableOpacity
-                    style={[styles.upgradeBtn, { backgroundColor: colors.primary }]}
-                    onPress={onOpenPricing}
-                  >
-                    <Text style={styles.upgradeBtnText}>
+                  <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primary }]} onPress={onOpenPricing}>
+                    <Text style={styles.actionBtnText}>
                       {t('profile.upgradePlan', { defaultValue: 'Get More Credits' })}
                     </Text>
                   </TouchableOpacity>
@@ -578,45 +538,97 @@ export function SizeAssistantSheet({
               </View>
             ) : null}
 
-            {/* Result Card */}
-            {result ? (
-              <SizeResultCard
-                result={result}
-                fallbackStoreName={store.name}
-                addingToCloset={addingToCloset}
-                addedItem={addedItem}
-                uploadingScreenshot={analyzing}
-                onAddToCloset={handleAddToCloset}
-                onUploadScreenshot={() => pickScreenshot('gallery')}
-                onViewInCloset={(itemId) => onViewInCloset?.(itemId)}
-              />
+            {/* Re-check + Manual Upload Row (minimal, clean) */}
+            {!busy ? (
+              <View style={styles.actionsRow}>
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, { backgroundColor: colors.secondary, borderColor: colors.border, flex: 1 }]}
+                  onPress={executeSilentFind}
+                  accessibilityRole="button"
+                >
+                  <Lucide.RotateCw size={14} color={colors.primary} />
+                  <Text style={[styles.secondaryBtnText, { color: colors.foreground }]} numberOfLines={1}>
+                    {t('common.retry', { defaultValue: 'Re-check' })}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, { backgroundColor: colors.secondary, borderColor: colors.border, flex: 1 }]}
+                  onPress={() => pickScreenshot('gallery')}
+                  accessibilityRole="button"
+                >
+                  <Lucide.Upload size={14} color={colors.primary} />
+                  <Text style={[styles.secondaryBtnText, { color: colors.foreground }]} numberOfLines={1}>
+                    {t('shoppingHub.chooseFromGallery', { defaultValue: 'Screenshot' })}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, { backgroundColor: colors.secondary, borderColor: colors.border, width: 44, flex: 0 }]}
+                  onPress={() => pickScreenshot('camera')}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('shoppingHub.takePhoto', { defaultValue: 'Take Photo' })}
+                >
+                  <Lucide.Camera size={15} color={colors.primary} />
+                </TouchableOpacity>
+              </View>
             ) : null}
 
-            {/* Direct Screenshot Upload & Camera — all in one place */}
-            <View style={styles.bottomActionsRow}>
-              <TouchableOpacity
-                style={[styles.scannerBtn, { borderColor: colors.border, backgroundColor: colors.secondary, flex: 1 }]}
-                onPress={() => pickScreenshot('gallery')}
-                disabled={analyzing}
-                accessibilityRole="button"
-              >
-                <Lucide.Upload size={15} color={colors.primary} />
-                <Text style={[styles.scannerBtnText, { color: colors.foreground }]} numberOfLines={1}>
-                  {t('shoppingHub.chooseFromGallery', { defaultValue: 'Choose Photo' })}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.scannerBtn, { borderColor: colors.border, backgroundColor: colors.secondary, flex: 1 }]}
-                onPress={() => pickScreenshot('camera')}
-                disabled={analyzing}
-                accessibilityRole="button"
-              >
-                <Lucide.Camera size={15} color={colors.primary} />
-                <Text style={[styles.scannerBtnText, { color: colors.foreground }]} numberOfLines={1}>
-                  {t('shoppingHub.takePhoto', { defaultValue: 'Take Photo' })}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            {/* Collapsible Profile Sizes & Brand Fit Tip */}
+            <TouchableOpacity
+              style={[styles.collapseToggle, { borderColor: colors.border }]}
+              onPress={() => setShowProfileSizes((v) => !v)}
+            >
+              <Lucide.Ruler size={14} color={colors.mutedFg} />
+              <Text style={[styles.collapseText, { color: colors.mutedFg }]}>
+                {t('shoppingHub.brandSizeGuide', {
+                  store: store.name,
+                  defaultValue: `${store.name} Personalized Size Guide`,
+                })}
+              </Text>
+              {showProfileSizes ? (
+                <Lucide.ChevronUp size={15} color={colors.mutedFg} />
+              ) : (
+                <Lucide.ChevronDown size={15} color={colors.mutedFg} />
+              )}
+            </TouchableOpacity>
+
+            {showProfileSizes ? (
+              <View style={{ gap: spacing.xs + 2 }}>
+                <View style={styles.sizeGrid}>
+                  <View style={[styles.sizeTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+                    <Text style={[styles.sizeLabel, { color: colors.mutedFg }]} numberOfLines={1}>
+                      {t('shoppingHub.topSize', { defaultValue: 'Top / Shirt' })}
+                    </Text>
+                    <Text style={[styles.sizeValue, { color: colors.primary }]}>{brandSizes.topSize}</Text>
+                  </View>
+                  <View style={[styles.sizeTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+                    <Text style={[styles.sizeLabel, { color: colors.mutedFg }]} numberOfLines={1}>
+                      {t('shoppingHub.bottomSize', { defaultValue: 'Bottoms / Pants' })}
+                    </Text>
+                    <Text style={[styles.sizeValue, { color: colors.primary }]}>{brandSizes.bottomSize}</Text>
+                  </View>
+                  <View style={[styles.sizeTile, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+                    <Text style={[styles.sizeLabel, { color: colors.mutedFg }]} numberOfLines={1}>
+                      {t('shoppingHub.shoeSize', { defaultValue: 'Footwear' })}
+                    </Text>
+                    <Text style={[styles.sizeValue, { color: colors.primary }]}>{brandSizes.shoeSize}</Text>
+                  </View>
+                </View>
+                <View style={[styles.tipBox, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+                  <Text style={[styles.tipText, { color: colors.mutedFg }]}>
+                    {t(fitTipKey, {
+                      defaultValue: 'Standard international sizing matching your physical body measurements.',
+                    })}
+                  </Text>
+                  {!hasMeasurements && onOpenMeasurements ? (
+                    <TouchableOpacity onPress={onOpenMeasurements}>
+                      <Text style={[styles.editLink, { color: colors.primary }]}>
+                        {t('shoppingHub.addMeasurements', { defaultValue: 'Add Measurements' })}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
           </ScrollView>
         </View>
       </View>
@@ -634,7 +646,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    maxHeight: '86%',
+    maxHeight: '82%',
     borderTopLeftRadius: radii['2xl'],
     borderTopRightRadius: radii['2xl'],
     borderTopWidth: 1,
@@ -683,7 +695,112 @@ const styles = StyleSheet.create({
   },
   body: {
     padding: spacing.md,
-    gap: spacing.sm + 4,
+    gap: spacing.sm + 2,
+  },
+  progressBox: {
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  progressTitle: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.sm + 1,
+  },
+  progressSub: {
+    fontFamily: fonts.body,
+    fontSize: 11,
+    textAlign: 'center',
+    lineHeight: 15,
+  },
+  autoOpenedNote: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11,
+    paddingHorizontal: 2,
+  },
+  smallLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11,
+  },
+  thumbRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+  },
+  thumbCard: {
+    width: 82,
+    height: 98,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+  },
+  thumbImg: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#FFFFFF',
+  },
+  errorBox: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
+    borderWidth: 1,
+    borderRadius: radii.lg,
+    padding: spacing.sm + 2,
+    gap: spacing.xs + 2,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  errorText: {
+    flex: 1,
+    color: '#78350F',
+    fontFamily: fonts.bodyMedium,
+    fontSize: fontSizes.xs,
+    lineHeight: 16,
+  },
+  actionBtn: {
+    height: 36,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBtnText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: spacing.xs + 2,
+  },
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 40,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+  },
+  secondaryBtnText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs,
+  },
+  collapseToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 2,
+  },
+  collapseText: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 11.5,
   },
   sizeGrid: {
     flexDirection: 'row',
@@ -705,23 +822,12 @@ const styles = StyleSheet.create({
   sizeValue: {
     fontFamily: fonts.displayBold,
     fontSize: fontSizes.md,
-    textAlign: 'center',
-  },
-  sizeHint: {
-    fontFamily: fonts.body,
-    fontSize: 10,
   },
   tipBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.xs + 2,
     borderRadius: radii.lg,
     borderWidth: 1,
     padding: spacing.sm,
-  },
-  tipTitle: {
-    fontFamily: fonts.bodyBold,
-    fontSize: 11,
+    gap: 6,
   },
   tipText: {
     fontFamily: fonts.body,
@@ -731,124 +837,5 @@ const styles = StyleSheet.create({
   editLink: {
     fontFamily: fonts.bodyBold,
     fontSize: 11,
-    paddingHorizontal: 4,
-  },
-  primaryCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    height: 46,
-    borderRadius: radii.lg,
-  },
-  primaryCtaText: {
-    color: '#FFFFFF',
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.sm,
-  },
-  creditNote: {
-    fontFamily: fonts.body,
-    fontSize: 10.5,
-    lineHeight: 14,
-    textAlign: 'center',
-  },
-  chartPickerBlock: {
-    gap: 6,
-  },
-  chartPickerHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  inputLabel: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: fontSizes.xs,
-  },
-  chartThumbRow: {
-    flexDirection: 'row',
-    gap: spacing.xs + 2,
-    paddingVertical: 2,
-  },
-  chartThumbCard: {
-    width: 96,
-    height: 116,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  chartThumbImg: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#FFFFFF',
-  },
-  thumbOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  thumbBadge: {
-    position: 'absolute',
-    bottom: 4,
-    left: 4,
-    right: 4,
-    borderRadius: radii.sm,
-    paddingVertical: 2,
-    alignItems: 'center',
-  },
-  thumbBadgeText: {
-    color: '#FFFFFF',
-    fontFamily: fonts.bodyBold,
-    fontSize: 10,
-  },
-  errorBox: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.sm,
-    gap: spacing.xs + 2,
-  },
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-  },
-  errorText: {
-    flex: 1,
-    color: '#991B1B',
-    fontFamily: fonts.bodyMedium,
-    fontSize: fontSizes.xs,
-    lineHeight: 16,
-  },
-  upgradeBtn: {
-    height: 36,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  upgradeBtnText: {
-    color: '#FFFFFF',
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.xs,
-  },
-  bottomActionsRow: {
-    flexDirection: 'row',
-    gap: spacing.xs + 2,
-  },
-  scannerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    height: 42,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    paddingHorizontal: spacing.sm,
-  },
-  scannerBtnText: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: fontSizes.xs,
   },
 });

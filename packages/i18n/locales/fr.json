@@ -6652,7 +6652,13 @@
     "requestStoreSuccess": "Demande envoyée ! Nous l’examinerons bientôt.",
     "requestStoreError": "Impossible d’envoyer la demande. Veuillez réessayer.",
     "tapChartImage": "Touchez une image de guide des tailles de cette page",
-    "blankPageBanner": "{{store}} semble vide ou bloqué dans le navigateur intégré. Ouvrez-le dans votre navigateur ou scannez une capture."
+    "blankPageBanner": "{{store}} semble vide ou bloqué dans le navigateur intégré. Ouvrez-le dans votre navigateur ou scannez une capture.",
+    "findMySize": "Ma taille",
+    "stageLocating": "Recherche du guide des tailles…",
+    "stageOpening": "Ouverture du guide des tailles…",
+    "stageReading": "Lecture du tableau des tailles…",
+    "autoOpenedChart": "« {{label}} » ouvert automatiquement",
+    "noAutoChartFound": "Aucun tableau des tailles ouvert détecté automatiquement. Ouvrez le guide des tailles du magasin et appuyez sur Réessayer, ou envoyez une capture."
   },
   "migrationHub": {
     "title": "Hub de migration de garde-robe",

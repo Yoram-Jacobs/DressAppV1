@@ -6656,7 +6656,13 @@
     "requestStoreSuccess": "¡Solicitud enviada! La revisaremos pronto.",
     "requestStoreError": "No se pudo enviar la solicitud. Inténtalo de nuevo.",
     "tapChartImage": "Toca una imagen de tabla de tallas de esta página",
-    "blankPageBanner": "{{store}} se ve en blanco o bloqueado en el navegador integrado. Ábrelo en tu navegador o escanea una captura."
+    "blankPageBanner": "{{store}} se ve en blanco o bloqueado en el navegador integrado. Ábrelo en tu navegador o escanea una captura.",
+    "findMySize": "Mi talla",
+    "stageLocating": "Buscando guía de tallas…",
+    "stageOpening": "Abriendo guía de tallas…",
+    "stageReading": "Leyendo tabla de tallas…",
+    "autoOpenedChart": "Se abrió \"{{label}}\" automáticamente",
+    "noAutoChartFound": "No se detectó una tabla de tallas abierta automáticamente. Abre la guía de tallas de la tienda y pulsa Reintentar, o sube una captura."
   },
   "migrationHub": {
     "title": "Centro de Migración de Armario",

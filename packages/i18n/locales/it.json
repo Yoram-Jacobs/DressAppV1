@@ -6659,7 +6659,13 @@
     "requestStoreSuccess": "Richiesta inviata! La esamineremo presto.",
     "requestStoreError": "Impossibile inviare la richiesta. Riprova.",
     "tapChartImage": "Tocca un’immagine della tabella taglie di questa pagina",
-    "blankPageBanner": "{{store}} sembra vuoto o bloccato nel browser integrato. Aprilo nel browser del telefono o scansiona uno screenshot."
+    "blankPageBanner": "{{store}} sembra vuoto o bloccato nel browser integrato. Aprilo nel browser del telefono o scansiona uno screenshot.",
+    "findMySize": "La mia taglia",
+    "stageLocating": "Ricerca guida alle taglie…",
+    "stageOpening": "Apertura guida alle taglie…",
+    "stageReading": "Lettura tabella taglie…",
+    "autoOpenedChart": "«{{label}}» aperto automaticamente",
+    "noAutoChartFound": "Impossibile rilevare automaticamente una tabella taglie aperta. Apri la guida taglie del negozio e tocca Riprova, oppure carica uno screenshot."
   },
   "migrationHub": {
     "title": "Hub di Migrazione Guardaroba",

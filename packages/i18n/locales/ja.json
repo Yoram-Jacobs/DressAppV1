@@ -6660,7 +6660,13 @@
     "requestStoreSuccess": "リクエストを送信しました！確認いたします。",
     "requestStoreError": "リクエストを送信できませんでした。もう一度お試しください。",
     "tapChartImage": "このページのサイズ表画像をタップ",
-    "blankPageBanner": "{{store}} が内蔵ブラウザで空白またはブロックされています。外部ブラウザで開くかスクリーンショットをスキャンしてください。"
+    "blankPageBanner": "{{store}} が内蔵ブラウザで空白またはブロックされています。外部ブラウザで開くかスクリーンショットをスキャンしてください。",
+    "findMySize": "サイズを探す",
+    "stageLocating": "サイズガイドを検索中…",
+    "stageOpening": "サイズガイドを開いています…",
+    "stageReading": "サイズ表を読み取り中…",
+    "autoOpenedChart": "「{{label}}」を自動で開きました",
+    "noAutoChartFound": "開いているサイズ表を自動検出できませんでした。ストアのサイズガイドを開いて再確認をタップするか、スクリーンショットをアップロードしてください。"
   },
   "migrationHub": {
     "title": "ワードローブ移行ハブ",

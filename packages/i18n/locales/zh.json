@@ -6659,7 +6659,13 @@
     "requestStoreSuccess": "请求已发送！我们会尽快审核。",
     "requestStoreError": "发送请求失败，请重试。",
     "tapChartImage": "点击此页面上的尺码表图片",
-    "blankPageBanner": "{{store}} 在内嵌浏览器中显示空白或被拦截。请在手机浏览器中打开或上传截图。"
+    "blankPageBanner": "{{store}} 在内嵌浏览器中显示空白或被拦截。请在手机浏览器中打开或上传截图。",
+    "findMySize": "查找尺码",
+    "stageLocating": "正在查找尺码表…",
+    "stageOpening": "正在打开尺码表…",
+    "stageReading": "正在读取尺码表…",
+    "autoOpenedChart": "已自动打开“{{label}}”",
+    "noAutoChartFound": "未能自动检测到已打开的尺码表。请在商店中打开尺码指南后点击重试，或上传截图。"
   },
   "migrationHub": {
     "title": "衣橱数据迁移中心",

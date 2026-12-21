@@ -6645,7 +6645,13 @@
     "requestStoreSuccess": "Store request sent! We will review it soon.",
     "requestStoreError": "Could not send store request. Please try again.",
     "tapChartImage": "Tap a size chart image from this page",
-    "blankPageBanner": "{{store}} looks blank or blocked inside the embedded browser. Open in your phone browser or scan a screenshot."
+    "blankPageBanner": "{{store}} looks blank or blocked inside the embedded browser. Open in your phone browser or scan a screenshot.",
+    "findMySize": "Find Size",
+    "stageLocating": "Locating size guide…",
+    "stageOpening": "Opening size guide…",
+    "stageReading": "Reading size chart…",
+    "autoOpenedChart": "Auto-opened \"{{label}}\"",
+    "noAutoChartFound": "Couldn't detect an open size chart automatically. Open the store's Size Guide and tap Re-check, or upload a screenshot."
   },
   "migrationHub": {
     "title": "Wardrobe Migration Hub",
