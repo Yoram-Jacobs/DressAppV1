@@ -27,6 +27,7 @@ from app.services.fashion_rules_rag import (
     filter_modesty_closet_items,
     retrieve_fashion_axioms,
 )
+from app.services.garment_scoring import is_shorts_garment
 from app.services.thermal_comfort import (
     assess_thermal_comfort,
     fullbody_requires_base_layer,
@@ -764,7 +765,7 @@ def suggest_closet_replacements(
             rep_season,
             rep_thermal,
             is_rain=rep_is_rain,
-            is_shorts=_has_any(_item_text(cand), _SHORTS_KEYWORDS),
+            is_shorts=is_shorts_garment(cand, role=cand_role),
         ):
             continue
         if max_fit_rank is not None and classify_garment_fit(cand)["fit_rank"] > int(max_fit_rank):
@@ -1570,7 +1571,9 @@ def evaluate_outfit_aesthetics(
         shoe_text = _item_text(shoes_list[0])
         bot_text = _item_text(bottoms_list[0])
         shoe_id = str(shoes_list[0].get("id") or shoes_list[0].get("closet_item_id") or "")
-        if ("oxford" in shoe_text or "balmoral" in shoe_text) and _has_any(bot_text, _JEANS_CHINOS_KEYWORDS + _SHORTS_KEYWORDS):
+        if ("oxford" in shoe_text or "balmoral" in shoe_text) and (
+            _has_any(bot_text, _JEANS_CHINOS_KEYWORDS) or is_shorts_garment(bottoms_list[0], role="bottom")
+        ):
             issues.append(
                 _build_issue(
                     code="footwear_formality_clash",
@@ -1585,7 +1588,7 @@ def evaluate_outfit_aesthetics(
                 )
             )
             score -= 16
-        elif any(w in shoe_text for w in ("chelsea boot", "dress boot", "loafer", "מגפיים", "מוקסינים")) and _has_any(bot_text, _SHORTS_KEYWORDS):
+        elif any(w in shoe_text for w in ("chelsea boot", "dress boot", "loafer", "מגפיים", "מוקסינים")) and is_shorts_garment(bottoms_list[0], role="bottom"):
             issues.append(
                 _build_issue(
                     code="footwear_formality_clash",
@@ -1817,7 +1820,7 @@ def evaluate_outfit_aesthetics(
         has_warm_top = any(is_warm_or_long_sleeve_top(t) for t in tops)
 
         if thermal is not None:
-            if not thermal.shorts_allowed and any(_has_any(_item_text(b), _SHORTS_KEYWORDS) for b in bottoms_list):
+            if not thermal.shorts_allowed and any(is_shorts_garment(b, role="bottom") for b in bottoms_list):
                 issues.append(
                     _build_issue(
                         code="weather_thermal_mismatch",
@@ -1864,7 +1867,7 @@ def evaluate_outfit_aesthetics(
                     thermal.target_season,
                     thermal,
                     is_rain=is_rain,
-                    is_shorts=_has_any(_item_text(it), _SHORTS_KEYWORDS),
+                    is_shorts=is_shorts_garment(it, role=it_role),
                 ):
                     issues.append(
                         _build_issue(
@@ -1956,7 +1959,8 @@ def evaluate_outfit_aesthetics(
         revealing_hits = [
             it for it in items
             if is_sleeveless_garment(it)
-            or _has_any(_item_text(it), _SHORTS_KEYWORDS + ("mini skirt", "crop top", "bikini", "מיני", "חולצת בטן"))
+            or is_shorts_garment(it, role=_norm_role(it))
+            or _has_any(_item_text(it), ("mini skirt", "crop top", "bikini", "מיני", "חולצת בטן"))
         ]
         if revealing_hits:
             issues.append(
@@ -2429,7 +2433,7 @@ def repair_outfit_aesthetics(
                         repair_season,
                         repair_thermal,
                         is_rain=repair_is_rain,
-                        is_shorts=_has_any(_item_text(cand), _SHORTS_KEYWORDS),
+                        is_shorts=is_shorts_garment(cand, role=cand_eff_role),
                     ):
                         continue
                     if is_tags_filter and filter_tags and not _item_has_any_tag(cand, filter_tags):

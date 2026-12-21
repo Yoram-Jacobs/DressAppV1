@@ -1894,7 +1894,10 @@ def _format_added_pieces_sentence(
         return ""
     if base_lang == "he":
         joined = notes[0] if len(notes) == 1 else (", ".join(notes[:-1]) + " ו" + notes[-1])
-        return f"להשלמת ההתאמה לתנאי מזג האוויר נוספה {joined}." if len(notes) == 1 else f"להשלמת ההתאמה לתנאי מזג האוויר נוספו {joined}."
+        if len(notes) == 1:
+            verb = "נוסף" if notes[0].startswith(("פריט ", "מעיל ", "כיסוי ")) else "נוספה"
+            return f"להשלמת ההתאמה לתנאי מזג האוויר {verb} {joined}."
+        return f"להשלמת ההתאמה לתנאי מזג האוויר נוספו {joined}."
     joined = notes[0] if len(notes) == 1 else (", ".join(notes[:-1]) + ", and " + notes[-1])
     return f"Layered with {joined}."
 

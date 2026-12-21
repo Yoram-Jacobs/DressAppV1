@@ -843,3 +843,95 @@ def test_update_saved_outfit_reconciles_stale_caption_on_garment_swap(monkeypatc
     assert "קפוצ'ון עם רוכסן אפור" not in res["description"]
     assert "קפוצ'ון סגול" in res["description"]
     assert "Brown Satin Bomber Jacket" in res["description"]
+
+
+def test_short_sleeve_polo_not_flagged_as_winter_shorts_and_hebrew_verb_agreement():
+    """All-season 'short sleeve' polo must never trigger Out-of-Season Garment shorts check."""
+    from app.services.outfit_aesthetics import evaluate_outfit_aesthetics
+    from app.services.stylist_qa_engine import _format_added_pieces_sentence
+
+    items = [
+        {
+            "id": "polo-1",
+            "closet_item_id": "polo-1",
+            "role": "top",
+            "title": "Dark Grey Contrast Collar Polo",
+            "category": "Top",
+            "sub_category": "Shirt",
+            "dress_code": "smart-casual",
+            "season": ["all"],
+            "tags": ["polo", "short sleeve", "collared", "dark grey"],
+        },
+        {
+            "id": "blazer-1",
+            "closet_item_id": "blazer-1",
+            "role": "outerwear",
+            "title": "Black Single-Breasted Tailored Blazer",
+            "category": "Outerwear",
+            "sub_category": "Blazer",
+            "dress_code": "smart-casual",
+            "season": ["all"],
+            "color": "black",
+        },
+        {
+            "id": "chino-1",
+            "closet_item_id": "chino-1",
+            "role": "bottom",
+            "title": "Burgundy Chino Pants",
+            "category": "Bottom",
+            "sub_category": "Chinos",
+            "dress_code": "smart-casual",
+            "season": ["all"],
+            "color": "burgundy",
+        },
+        {
+            "id": "boot-1",
+            "closet_item_id": "boot-1",
+            "role": "shoes",
+            "title": "Rich Brown Leather Chelsea Boots",
+            "category": "Shoes",
+            "sub_category": "Boots",
+            "dress_code": "smart-casual",
+            "season": ["all"],
+            "color": "brown",
+        },
+    ]
+    ev = evaluate_outfit_aesthetics(
+        items,
+        weather={"temp_c": 16, "morning_temp_c": 10, "condition": "Clear"},
+        occasion="smart-casual",
+    )
+    assert not any(
+        iss.get("rule_id") == "rule_weather_seasonal_compliance"
+        and "polo-1" in (iss.get("affected_item_ids") or [])
+        for iss in ev.get("issues", [])
+    )
+
+    # Actual shorts MUST still be flagged in cold weather
+    shorts_items = [
+        *items[:2],
+        {
+            "id": "shorts-1",
+            "closet_item_id": "shorts-1",
+            "role": "bottom",
+            "title": "Beige Chino Shorts",
+            "category": "Bottom",
+            "sub_category": "Shorts",
+            "dress_code": "smart-casual",
+            "season": ["all"],
+        },
+        items[3],
+    ]
+    ev_shorts = evaluate_outfit_aesthetics(
+        shorts_items,
+        weather={"temp_c": 16, "morning_temp_c": 10, "condition": "Clear"},
+        occasion="smart-casual",
+    )
+    assert any(iss.get("code") == "weather_thermal_mismatch" for iss in ev_shorts.get("issues", []))
+
+    # Masculine Hebrew noun 'פריט משלים' takes 'נוסף', feminine 'שכבת בסיס' takes 'נוספה'
+    he_blazer = _format_added_pieces_sentence([items[1]], lang="he")
+    assert "נוסף פריט משלים" in he_blazer
+    assert "נוספה פריט" not in he_blazer
+    he_top = _format_added_pieces_sentence([items[0]], lang="he")
+    assert "נוספה שכבת בסיס" in he_top
