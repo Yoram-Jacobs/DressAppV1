@@ -53,3 +53,57 @@ def test_safe_analysis():
 
     res_fail_no_title = closet_service.safe_analysis({"colors": "not-a-list"})
     assert res_fail_no_title["title"] == "Unnamed garment"
+
+
+@pytest.mark.anyio
+async def test_run_background_retail_matte_and_analyze_downloads_and_delegates(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    calls = {}
+
+    async def fake_read(url: str):
+        calls["url"] = url
+        return b"raw-img-bytes"
+
+    async def fake_matte_and_analyze(item_id, raw_bytes, category, locked_fields, language=None, user_gender=None):
+        calls["args"] = (item_id, raw_bytes, category, locked_fields, language, user_gender)
+
+    monkeypatch.setattr(closet_service, "read_image_bytes_from_url", fake_read)
+    monkeypatch.setattr(closet_service, "run_background_matte_and_analyze", fake_matte_and_analyze)
+
+    await closet_service.run_background_retail_matte_and_analyze(
+        "item-1",
+        "https://example.com/jacket.jpg",
+        "Outerwear",
+        ["brand", "size"],
+        language="he",
+        user_gender="men",
+    )
+
+    assert calls["url"] == "https://example.com/jacket.jpg"
+    assert calls["args"] == ("item-1", b"raw-img-bytes", "Outerwear", ["brand", "size"], "he", "men")
+
+
+@pytest.mark.anyio
+async def test_run_background_retail_matte_and_analyze_marks_failed_on_download_error(monkeypatch):
+    from unittest.mock import AsyncMock, MagicMock
+
+    fake_coll = MagicMock()
+    fake_coll.update_one = AsyncMock()
+    fake_db = MagicMock()
+    fake_db.closet_items = fake_coll
+
+    monkeypatch.setattr(closet_service, "read_image_bytes_from_url", AsyncMock(return_value=None))
+    monkeypatch.setattr(closet_service, "get_db", lambda: fake_db)
+
+    await closet_service.run_background_retail_matte_and_analyze(
+        "item-2",
+        "https://example.com/missing.jpg",
+        "Top",
+        ["brand"],
+    )
+
+    fake_coll.update_one.assert_awaited_once()
+    args = fake_coll.update_one.call_args.args
+    assert args[0] == {"id": "item-2"}
+    assert args[1]["$set"]["clean_image_status"] == "failed"

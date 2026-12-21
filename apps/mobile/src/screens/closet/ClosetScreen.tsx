@@ -1073,7 +1073,12 @@ export function ClosetScreen() {
       {/* ── Secondary Filters & Layout Switcher ──────────────────────── */}
       <View style={styles.subFilterBar}>
         {/* Source / Intent scroller */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.secondaryFilterScroll}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.secondaryFilterScrollWrap}
+          contentContainerStyle={styles.secondaryFilterScroll}
+        >
           {SOURCES.map((src) => {
             const isSelected = activeSource === src;
             return (
@@ -1517,11 +1522,15 @@ const styles = StyleSheet.create({
   subFilterBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing[2],
     paddingHorizontal: spacing[4],
-    height: 40,
+    height: 44,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#eee',
+  },
+  secondaryFilterScrollWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   secondaryFilterScroll: {
     gap: spacing[1.5],
@@ -1546,6 +1555,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
+    flexShrink: 0,
   },
   viewModeBtn: {
     width: 32,

@@ -480,9 +480,18 @@ async def run_background_matte_and_analyze(
                 eff_gender = resolve_garment_gender(owner)
     eff_lang = eff_lang or "en"
 
+    analyze_bytes = raw_bytes
+    if item_doc.get("clean_image_url"):
+        try:
+            clean_bytes = await read_image_bytes_from_url(item_doc["clean_image_url"])
+            if clean_bytes:
+                analyze_bytes = clean_bytes
+        except Exception:
+            pass
+
     try:
         parsed = await garment_vision_service.analyze(
-            raw_bytes,
+            analyze_bytes,
             language=eff_lang,
             user_gender=eff_gender,
         )
@@ -533,6 +542,20 @@ async def run_background_matte_and_analyze(
         if key in locked:
             continue
         current = item_doc.get(key)
+        if key == "tags" and isinstance(analysis.get("tags"), list):
+            existing_tags = [str(t).strip().lower() for t in (current or []) if str(t).strip()]
+            merged_tags = list(existing_tags)
+            for t in analysis["tags"]:
+                tl = str(t).strip().lower()
+                if tl and tl not in merged_tags:
+                    merged_tags.append(tl)
+            if merged_tags != existing_tags:
+                update_doc["tags"] = merged_tags
+            continue
+        if key == "title" and isinstance(current, str):
+            low_t = current.strip().lower()
+            if "product summary" in low_t or "shared size chart" in low_t or low_t in ("store item", "retail garment"):
+                current = None
         if current or current == 0:
             continue
         update_doc[key] = analysis[key]
@@ -576,6 +599,38 @@ async def run_background_matte_and_analyze(
             "(all analysis fields already populated or locked)",
             item_id,
         )
+
+
+async def run_background_retail_matte_and_analyze(
+    item_id: str,
+    image_url: str,
+    category: Optional[str],
+    locked_fields: List[str],
+    language: Optional[str] = None,
+    user_gender: Optional[str] = None,
+) -> None:
+    """Download a saved retail item's external image safely, matte/isolate it, and run GarmentVision analysis."""
+    raw_bytes = await read_image_bytes_from_url(image_url)
+    if not raw_bytes:
+        logger.warning(
+            "Retail matte+analyze: failed to download image %s for item %s",
+            image_url,
+            item_id,
+        )
+        db = get_db()
+        await db.closet_items.update_one(
+            {"id": item_id},
+            {"$set": {"clean_image_status": "failed", "updated_at": datetime.now(timezone.utc).isoformat()}},
+        )
+        return
+    await run_background_matte_and_analyze(
+        item_id,
+        raw_bytes,
+        category,
+        locked_fields,
+        language=language,
+        user_gender=user_gender,
+    )
 
 async def run_background_reconstruction(
     item_id: str,

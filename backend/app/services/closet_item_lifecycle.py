@@ -423,6 +423,37 @@ async def save_closet_item_document(
             raw_for_bg,
             payload.category,
         )
+    elif payload.source == "Retail" and not doc.get("clean_image_url") and not raw_for_bg:
+        retail_img_url = str(doc.get("original_image_url") or "").strip()
+        if retail_img_url.startswith(("http://", "https://")):
+            from app.services.closet_service import run_background_retail_matte_and_analyze
+            from app.services.translation_service import normalize_lang
+            from app.services.vision import resolve_garment_gender
+
+            user_lang = normalize_lang(
+                (payload.language or "").strip() or (user or {}).get("preferred_language") or "en"
+            )
+            user_gender = resolve_garment_gender(user)
+            retail_locked = ["brand", "size", "price_cents", "currency", "category"]
+            title_low = str(payload.title or "").strip().lower()
+            is_junk_title = (
+                not title_low
+                or "product summary" in title_low
+                or "shared size chart" in title_low
+                or title_low in ("store item", "retail garment", "unknown")
+            )
+            if not is_junk_title:
+                retail_locked.append("title")
+            doc["clean_image_status"] = "pending"
+            _schedule_bg(
+                run_background_retail_matte_and_analyze,
+                item_id_for_bg,
+                retail_img_url,
+                payload.category,
+                retail_locked,
+                user_lang,
+                user_gender,
+            )
     elif payload.from_receipt and not raw_for_bg:
         # Receipt item WITHOUT image → no pipeline at all. The receipt
         # fields are the complete data; nothing to matte or analyse.

@@ -330,11 +330,36 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
     return isJunkProductImg(ogUrl, '') ? '' : ogUrl;
   }
 
+  function pickProductTitle() {
+    var badRe = /^(product summary|skip to|main content|menu|search|home|cart|bag)/i;
+    var candidates = [
+      document.querySelector('#productTitle'),
+      document.querySelector('[data-testid="product-title"]'),
+      document.querySelector('[data-testid="productName"]'),
+      document.querySelector('meta[property="og:title"]'),
+      document.querySelector('meta[name="twitter:title"]')
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      var el = candidates[i];
+      if (!el) continue;
+      var raw = el.tagName === 'META' ? el.getAttribute('content') : (el.innerText || el.textContent);
+      var cleaned = cleanCell(raw || '').replace(/\\s*[\\|–—-]\\s*(amazon|shein|h&m|zara|asos|uniqlo|mango).*$/i, '');
+      if (cleaned && cleaned.length >= 3 && !badRe.test(cleaned)) {
+        return cleaned.slice(0, 140);
+      }
+    }
+    var h1s = document.querySelectorAll('h1');
+    for (var j = 0; j < h1s.length; j++) {
+      var ht = cleanCell(h1s[j].innerText || h1s[j].textContent || '');
+      if (ht && ht.length >= 3 && !badRe.test(ht)) return ht.slice(0, 140);
+    }
+    return cleanCell(document.title || '').slice(0, 140);
+  }
+
   function buildMeta() {
-    var h1El = document.querySelector('h1');
     return {
       url: window.location.href,
-      pageTitle: cleanCell((h1El && h1El.innerText) || document.title || '').slice(0, 140),
+      pageTitle: pickProductTitle(),
       productImage: pickProductImage(),
       garmentType: inferGarmentType()
     };
