@@ -138,7 +138,7 @@ class Settings:
     APP_PUBLIC_URL: str = os.environ.get("APP_PUBLIC_URL", "http://localhost:3000").rstrip("/")
     SOCIAL_INSTAGRAM_URL: str = os.environ.get("SOCIAL_INSTAGRAM_URL", "").strip()
     SOCIAL_TIKTOK_URL: str = os.environ.get("SOCIAL_TIKTOK_URL", "").strip()
-    SOCIAL_PINTEREST_URL: str = os.environ.get("SOCIAL_PINTEREST_URL", "").strip()
+    SOCIAL_YOUTUBE_URL: str = os.environ.get("SOCIAL_YOUTUBE_URL", "").strip()
     SOCIAL_FACEBOOK_URL: str = os.environ.get("SOCIAL_FACEBOOK_URL", "").strip()
 
     def __init__(self) -> None:

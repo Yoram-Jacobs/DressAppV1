@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 const SOCIAL_ITEMS = [
   { key: "instagram", label: "Instagram", icon: "bi-instagram" },
   { key: "tiktok", label: "TikTok", icon: "bi-tiktok" },
-  { key: "pinterest", label: "Pinterest", icon: "bi-pinterest" },
+  { key: "youtube", label: "YouTube", icon: "bi-youtube" },
   { key: "facebook", label: "Facebook", icon: "bi-facebook" },
 ];
 
@@ -24,7 +24,7 @@ export const Footer = () => {
   const [socialLinks, setSocialLinks] = useState({
     instagram: null,
     tiktok: null,
-    pinterest: null,
+    youtube: null,
     facebook: null,
   });
 
@@ -37,7 +37,7 @@ export const Footer = () => {
           setSocialLinks({
             instagram: data.instagram || null,
             tiktok: data.tiktok || null,
-            pinterest: data.pinterest || null,
+            youtube: data.youtube || null,
             facebook: data.facebook || null,
           });
         }

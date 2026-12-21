@@ -53,7 +53,7 @@ async def get_social_links():
     return {
         "instagram": _clean_url(getattr(settings, "SOCIAL_INSTAGRAM_URL", "")),
         "tiktok": _clean_url(getattr(settings, "SOCIAL_TIKTOK_URL", "")),
-        "pinterest": _clean_url(getattr(settings, "SOCIAL_PINTEREST_URL", "")),
+        "youtube": _clean_url(getattr(settings, "SOCIAL_YOUTUBE_URL", "")),
         "facebook": _clean_url(getattr(settings, "SOCIAL_FACEBOOK_URL", "")),
     }
 

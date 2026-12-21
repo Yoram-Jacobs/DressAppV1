@@ -56,7 +56,7 @@ import { applyRtl } from '@mobile/lib/rtl';
 import { HelpFloater } from '@mobile/components/help';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { useScreenScrollRestoration } from '@mobile/hooks/useScreenScrollRestoration';
-import { PageHeroBanner } from '@mobile/components/common';
+import { PageHeroBanner, MobileFooter } from '@mobile/components/common';
 import type { MeStackParamList } from '@mobile/navigation/types';
 
 import {
@@ -1689,26 +1689,8 @@ export function ProfileScreen() {
           <Text style={styles.signOutBtnText}>{t('profile.signOut', { defaultValue: 'Sign Out' })}</Text>
         </TouchableOpacity>
 
-        {/* Footer Legal & Company Links */}
-        <View style={styles.legalRow}>
-          <TouchableOpacity onPress={() => navigation.navigate('AboutUs' as any)} accessibilityRole="button" >
-            <Text style={[styles.legalLink, { color: colors.mutedFg }]}>
-              {t('profile.aboutUs', { defaultValue: 'About Us' })}
-            </Text>
-          </TouchableOpacity>
-          <Text style={[styles.legalDot, { color: colors.mutedFg }]}>•</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Privacy' as any)} accessibilityRole="button" >
-            <Text style={[styles.legalLink, { color: colors.mutedFg }]}>
-              {t('profile.privacyPolicy', { defaultValue: 'Privacy Policy' })}
-            </Text>
-          </TouchableOpacity>
-          <Text style={[styles.legalDot, { color: colors.mutedFg }]}>•</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Terms' as any)} accessibilityRole="button" >
-            <Text style={[styles.legalLink, { color: colors.mutedFg }]}>
-              {t('profile.termsOfService', { defaultValue: 'Terms of Service' })}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {/* Mobile Footer Menu (About, Contact, Experts, Pricing, Legal, Social) */}
+        <MobileFooter />
       </ScrollView>
 
       {/* Language Selection Modal */}
