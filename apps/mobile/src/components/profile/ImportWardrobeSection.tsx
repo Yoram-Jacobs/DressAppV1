@@ -340,6 +340,7 @@ export function ImportWardrobeSection() {
   const [webScanning, setWebScanning] = useState(false);
   const [webFoundCount, setWebFoundCount] = useState(0);
   const [webSavedCount, setWebSavedCount] = useState(0);
+  const [isOnAuthPage, setIsOnAuthPage] = useState(true);
 
   const isAuthUrl = (url: string) => {
     const u = (url || '').toLowerCase();
@@ -383,6 +384,7 @@ export function ImportWardrobeSection() {
     webSkippedCountRef.current = 0;
     webScanErrorRef.current = null;
     currentWebUrlRef.current = app.loginUrl;
+    setIsOnAuthPage(isAuthUrl(app.loginUrl));
     setModalVisible(true);
   };
 
@@ -844,31 +846,33 @@ export function ImportWardrobeSection() {
             </ScrollView>
           ) : (
             <View style={styles.webViewContainer}>
-              <View style={[styles.webViewHintBanner, { backgroundColor: colors.secondary, borderBottomColor: colors.border }]}>
-                <Text style={[styles.webViewHintText, { color: colors.mutedFg }]}>
-                  {t('migration.webviewInstructions', {
-                    appName: selectedApp.name,
-                    defaultValue: `Log in to ${selectedApp.name} below and open your closet page, then tap "Scan & Import Closet".`,
-                  })}
-                </Text>
-                <View style={styles.ssoHintRow}>
-                  <Lucide.Info size={13} color={colors.primary} style={{ marginTop: 1 }} />
-                  <Text style={[styles.ssoHintText, { color: colors.foreground }]}>
-                    {t('migration.webviewSsoHint', {
-                      defaultValue: 'Google/Apple/Facebook login is blocked inside embedded scanners. Use email & password here, or switch to Screenshots / Video.',
+              {isOnAuthPage && (
+                <View style={[styles.webViewHintBanner, { backgroundColor: colors.secondary, borderBottomColor: colors.border }]}>
+                  <Text style={[styles.webViewHintText, { color: colors.mutedFg }]}>
+                    {t('migration.webviewInstructions', {
+                      appName: selectedApp.name,
+                      defaultValue: `Log in to ${selectedApp.name} below and open your closet page, then tap "Scan & Import Closet".`,
                     })}
                   </Text>
-                  <TouchableOpacity
-                    onPress={() => setActiveTab('screenshots')}
-                    style={[styles.ssoSwitchBtn, { borderColor: colors.primary }]}
-                    accessibilityRole="button"
-                  >
-                    <Text style={[styles.ssoSwitchBtnText, { color: colors.primary }]}>
-                      {t('migration.switchToScreenshotsBtn', { defaultValue: 'Use Screenshots / Video' })}
+                  <View style={styles.ssoHintRow}>
+                    <Lucide.Info size={13} color={colors.primary} style={{ marginTop: 1 }} />
+                    <Text style={[styles.ssoHintText, { color: colors.foreground }]}>
+                      {t('migration.webviewSsoHint', {
+                        defaultValue: 'Google/Apple/Facebook login is blocked inside embedded scanners. Use email & password here, or switch to Screenshots / Video.',
+                      })}
                     </Text>
-                  </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setActiveTab('screenshots')}
+                      style={[styles.ssoSwitchBtn, { borderColor: colors.primary }]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={[styles.ssoSwitchBtnText, { color: colors.primary }]}>
+                        {t('migration.switchToScreenshotsBtn', { defaultValue: 'Use Screenshots / Video' })}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              </View>
+              )}
 
               <WebView<{}>
                 ref={webViewRef}
@@ -876,7 +880,9 @@ export function ImportWardrobeSection() {
                 style={{ flex: 1 }}
                 onMessage={handleWebViewMessage}
                 onNavigationStateChange={(navState) => {
-                  currentWebUrlRef.current = navState.url || '';
+                  const nextUrl = navState.url || '';
+                  currentWebUrlRef.current = nextUrl;
+                  setIsOnAuthPage(isAuthUrl(nextUrl));
                 }}
                 onShouldStartLoadWithRequest={(req) => {
                   const url = req?.url || '';
