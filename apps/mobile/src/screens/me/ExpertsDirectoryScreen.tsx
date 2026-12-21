@@ -32,6 +32,7 @@ import { labelForProfession } from '@mobile/lib/taxonomy';
 import { HelpFloater } from '@mobile/components/help';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { api, campaignApi } from '@mobile/lib/api';
+import { resolveImageUrl } from '@mobile/lib/imageUtils';
 
 export interface Professional {
   id: string;
@@ -150,7 +151,7 @@ export function ExpertsDirectoryScreen() {
       return {
         id: p.id || p._id || Math.random().toString(),
         name: dName,
-        avatar_url: p.avatar_url || p.face_photo_url || undefined,
+        avatar_url: resolveImageUrl(p.face_photo_url || p.avatar_url),
         specialty: p.specialty || p.professional?.profession || 'Fashion Stylist',
         bio: p.bio || p.professional?.business?.description || '',
         email: p.email || p.professional?.business?.email || undefined,
@@ -195,7 +196,7 @@ export function ExpertsDirectoryScreen() {
       <View style={s.card}>
         <View style={[s.cardTop, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
           {item.avatar_url ? (
-            <Image source={{ uri: item.avatar_url }} style={s.avatarImg} />
+            <Image source={{ uri: item.avatar_url }} style={s.avatarImg} contentFit="cover" />
           ) : (
             <View style={s.avatar}>
               <Text style={s.avatarText}>{initials}</Text>
@@ -286,7 +287,7 @@ export function ExpertsDirectoryScreen() {
         {/* Cover image */}
         <View style={s.campaignCoverWrap}>
           {item.cover_image_url ? (
-            <Image source={{ uri: item.cover_image_url }} style={s.campaignCoverImg} resizeMode="cover" />
+            <Image source={{ uri: resolveImageUrl(item.cover_image_url) }} style={s.campaignCoverImg} contentFit="cover" />
           ) : (
             <View style={s.campaignCoverPlaceholder}>
               <Lucide.Tag size={32} color={colors.mutedFg} opacity={0.4} />
