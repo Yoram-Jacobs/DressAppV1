@@ -7,6 +7,7 @@ import { Footer } from '../Footer';
 
 jest.mock('react-router-dom', () => ({
   Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
+  useNavigate: () => jest.fn(),
 }));
 
 jest.mock('react-i18next', () => ({
@@ -39,6 +40,14 @@ describe('Footer Contact Us link', () => {
     expect(link).toHaveAttribute('href', 'mailto:dev@dressapp.co');
     expect(link).toHaveTextContent('Contact Us');
     expect(screen.queryByText('Account Settings')).not.toBeInTheDocument();
+  });
+
+  test('does not emit crawlable anchor links to /extension/connect (robots-blocked) or /home (duplicate)', () => {
+    const { container } = render(<Footer />);
+    expect(container.querySelector('a[href="/extension/connect"]')).toBeNull();
+    expect(container.querySelector('a[href="/home"]')).toBeNull();
+    expect(container.querySelector('a[href="/"]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Browser Extension Bridge' })).toBeInTheDocument();
   });
 
   test('defines footer.contactUs across all 13 canonical locales in packages/i18n', () => {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Helmet } from 'react-helmet-async';
 import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
@@ -284,6 +285,15 @@ export default function Pricing() {
   const currentPlanName = user ? (pricingData?.pricing_plan?.plan_type || 'free') : '';
   return (
     <>
+      <Helmet>
+        <title>{t('pricing.meta_title', { defaultValue: 'Pricing & Plans — DressApp' })}</title>
+        <meta
+          name="description"
+          content={t('pricing.meta_desc', { defaultValue: 'Compare DressApp plans and AI credit packs for your digital closet, AI stylist, 3D try-on, and circular fashion marketplace.' })}
+        />
+        <link rel="canonical" href="https://dressapp.co/pricing" />
+        <meta property="og:url" content="https://dressapp.co/pricing" />
+      </Helmet>
       {/* Banner Section */}
       <PageHeroBanner image={PricingBanner}>
         <div className="relative z-10 w-full">

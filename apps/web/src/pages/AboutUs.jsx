@@ -132,6 +132,8 @@ export default function AboutUs() {
           name="description" 
           content={t('about.meta_desc', { defaultValue: 'The story behind DressApp: how a sound engineer’s New Year’s wardrobe crisis sparked an intelligent, sovereign, and circular fashion operating system.' })} 
         />
+        <link rel="canonical" href="https://dressapp.co/about" />
+        <meta property="og:url" content="https://dressapp.co/about" />
       </Helmet>
 
       {/* Decorative Ambient Hero Wash (<20% viewport, no text directly over gradient) */}

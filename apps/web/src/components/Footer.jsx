@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import HelpMenu from "@/components/HelpMenu";
@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 
 export const Footer = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const getFeatureLink = (path) => (user ? path : "/onboarding");
   const currentYear = new Date().getFullYear();
@@ -22,7 +23,7 @@ export const Footer = () => {
           <div className="lg:col-span-3">
             <div className="flex flex-col">
               <Link
-                to="/home"
+                to="/"
                 className="inline-block w-fit text-2xl font-extrabold tracking-tight text-white no-underline transition-opacity duration-200 hover:opacity-80"
               >
                 Dress<span className="text-primary-brand ms-2">App</span>
@@ -284,14 +285,15 @@ export const Footer = () => {
               </li>
 
               <li>
-                <Link
-                  to="/extension/connect"
-                  className="text-sm text-white/60 no-underline transition-smooth duration-200 hover:text-white"
+                <button
+                  type="button"
+                  onClick={() => navigate("/extension/connect")}
+                  className="bg-transparent border-0 p-0 text-start cursor-pointer text-sm text-white/60 no-underline transition-smooth duration-200 hover:text-white"
                 >
                   {t("footer.dppApiSpecs", {
                     defaultValue: "Browser Extension Bridge",
                   })}
-                </Link>
+                </button>
               </li>
 
               <li>

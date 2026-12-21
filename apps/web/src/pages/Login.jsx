@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import { useTranslation } from "react-i18next";
 import { GoogleAuthButton } from "@/components/GoogleAuthButton";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -18,6 +19,10 @@ export default function Login() {
 
   return (
     <div className="relative grid min-h-[100dvh] grid-rows-[auto_1fr] overflow-x-hidden bg-accent-beige md:grid-rows-none md:grid-cols-[3fr_2fr]">
+      <Helmet>
+        <title>{t("auth.metaTitle", { defaultValue: "Sign In — DressApp" })}</title>
+        <meta name="robots" content="noindex, follow" />
+      </Helmet>
       {/* Floating language "bulb" — top-end so guests can flip language
           before signing in. Stays above image + form on every breakpoint. */}
       <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] end-3 z-30 sm:end-4">

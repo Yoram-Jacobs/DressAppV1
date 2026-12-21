@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import {
   Sparkles,
   Check,
@@ -544,9 +545,13 @@ export default function Onboarding() {
       className="min-h-screen bg-accent-beige flex flex-col justify-between p-4 md:p-8"
       data-testid="onboarding-wizard-page"
     >
+      <Helmet>
+        <title>{t('onboarding.metaTitle', { defaultValue: 'Get Started — DressApp' })}</title>
+        <meta name="robots" content="noindex, follow" />
+      </Helmet>
       {/* Top Header Bar */}
       <header className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 sm:gap-4 pb-4">
-        <Link to="/home" className="flex items-center gap-2.5 shrink-0 order-1">
+        <Link to="/" className="flex items-center gap-2.5 shrink-0 order-1">
           <BrandLogo size="md" testId="onboarding-brand-logo" />
         </Link>
 

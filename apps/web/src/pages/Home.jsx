@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import {
@@ -901,6 +902,15 @@ export default function Home() {
   }, [migrationStep]);
   return (
     <>
+      <Helmet>
+        <title>DressApp — Digital Closet, Marketplace &amp; AI Stylist</title>
+        <meta
+          name="description"
+          content="DressApp — your digital closet, community marketplace, 3D try-on dressing room, and AI stylist grounded in your real schedule and weather."
+        />
+        <link rel="canonical" href="https://dressapp.co/" />
+        <meta property="og:url" content="https://dressapp.co/" />
+      </Helmet>
       <h1 className="sr-only">DressApp</h1>
       {/* Home-banner-start */}
       <section
