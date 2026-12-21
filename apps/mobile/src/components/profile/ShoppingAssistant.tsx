@@ -1,15 +1,28 @@
 /**
  * apps/mobile/src/components/profile/ShoppingAssistant.tsx
  *
- * AI Shopping Assistant, Budget & Retail Brand Preferences.
+ * Shopping Assistant section inside Profile:
+ *   1. Web-parity Mobile Size Checker & Shopping Hub launcher card (always visible)
+ *   2. Desktop Chrome Extension reference link (never links to mock PIN screen)
+ *   3. Existing AI Gap Finder, Budget & Preferred Retail Brands preferences
  */
 
 import React from 'react';
-import { ScrollView, View, Text, StyleSheet, TextInput, Switch, TouchableOpacity } from 'react-native';
+import {
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Lucide from 'lucide-react-native';
+import { CHROME_EXTENSION_STORE_URL } from '@dressapp/api-client';
 import { useTheme } from '@mobile/theme';
-import { fonts, fontSizes, spacing, radii } from '@mobile/theme/tokens';
+import { fonts, fontSizes, radii, spacing } from '@mobile/theme/tokens';
 
 interface ShoppingAssistantProps {
   shoppingAssistantEnabled: boolean;
@@ -22,6 +35,8 @@ interface ShoppingAssistantProps {
   setStoreInput: (val: string) => void;
   sustainableOnly: boolean;
   setSustainableOnly: (val: boolean) => void;
+  onOpenShoppingHub?: () => void;
+  onOpenSizeChecker?: () => void;
 }
 
 export function ShoppingAssistant({
@@ -35,6 +50,8 @@ export function ShoppingAssistant({
   setStoreInput,
   sustainableOnly,
   setSustainableOnly,
+  onOpenShoppingHub,
+  onOpenSizeChecker,
 }: ShoppingAssistantProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -53,10 +70,90 @@ export function ShoppingAssistant({
 
   return (
     <View style={styles.container}>
-      {/* Enable Assistant switch */}
-      <View style={[styles.switchRow, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+      {/* Mobile Size Checker & Shopping Hub Launcher Card (Web Parity) */}
+      <View
+        style={[
+          styles.launcherCard,
+          { backgroundColor: colors.secondary, borderColor: colors.primary + '55' },
+        ]}
+      >
+        <View style={styles.launcherHeader}>
+          <View style={[styles.launcherIcon, { backgroundColor: colors.primary }]}>
+            <Lucide.Smartphone size={16} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.launcherTitle, { color: colors.foreground }]}>
+              {t('profile.mobileShareTitle', {
+                defaultValue: 'Mobile Share Sheet & Link Checker',
+              })}
+            </Text>
+          </View>
+          <View style={[styles.readyBadge, { backgroundColor: colors.primary + '1A' }]}>
+            <Text style={[styles.readyBadgeText, { color: colors.primary }]}>
+              {t('profile.mobileReady', { defaultValue: 'Mobile Ready' })}
+            </Text>
+          </View>
+        </View>
+
+        <Text style={[styles.launcherDesc, { color: colors.mutedFg }]}>
+          {t('profile.mobileShareDesc', {
+            defaultValue:
+              'Browse stores in-app with real-time size matching, paste any product link, or scan a size chart screenshot.',
+          })}
+        </Text>
+
+        <View style={styles.launcherButtons}>
+          <TouchableOpacity
+            style={[styles.primaryLaunchBtn, { backgroundColor: colors.primary }]}
+            onPress={onOpenSizeChecker}
+            accessibilityRole="button"
+          >
+            <Lucide.Sparkles size={14} color="#FFFFFF" />
+            <Text style={styles.primaryLaunchText}>
+              {t('profile.openMobileAssistant', { defaultValue: 'Launch Size Checker' })}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.secondaryLaunchBtn,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+            onPress={onOpenShoppingHub}
+            accessibilityRole="button"
+          >
+            <Lucide.Globe size={14} color={colors.primary} />
+            <Text style={[styles.secondaryLaunchText, { color: colors.foreground }]}>
+              {t('shoppingHub.openHub', { defaultValue: 'Shopping Hub' })}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity
+          style={styles.desktopExtLink}
+          onPress={() => Linking.openURL(CHROME_EXTENSION_STORE_URL).catch(() => {})}
+          accessibilityRole="link"
+        >
+          <Lucide.ExternalLink size={12} color={colors.mutedFg} />
+          <Text style={[styles.desktopExtText, { color: colors.mutedFg }]}>
+            {t('profile.chromeStoreTitle', { defaultValue: 'Chrome Web Store Extension' })} ·{' '}
+            {t('profile.addToChrome', { defaultValue: 'Add to Chrome' })}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Enable AI Gap Finder Assistant switch */}
+      <View
+        style={[
+          styles.switchRow,
+          { backgroundColor: colors.secondary, borderColor: colors.border },
+        ]}
+      >
         <View style={styles.switchLabelContainer}>
-          <Lucide.ShoppingBag size={20} color={shoppingAssistantEnabled ? colors.accent : colors.mutedFg} />
+          <Lucide.ShoppingBag
+            size={20}
+            color={shoppingAssistantEnabled ? colors.accent : colors.mutedFg}
+          />
           <View style={styles.switchTexts}>
             <Text style={[styles.switchTitle, { color: colors.foreground }]}>
               {t('profile.shoppingAssistant', { defaultValue: 'AI Shopping & Gap Finder' })}
@@ -80,16 +177,26 @@ export function ShoppingAssistant({
           {/* Monthly Budget */}
           <View style={styles.field}>
             <Text style={[styles.label, { color: colors.foreground }]}>
-              {t('profile.monthlyBudget', { defaultValue: 'Target Monthly Clothing Budget ($ USD)' })}
+              {t('profile.monthlyBudget', {
+                defaultValue: 'Target Monthly Clothing Budget ($ USD)',
+              })}
             </Text>
             <TextInput
-              style={[styles.input, { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border }]}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.secondary,
+                  color: colors.foreground,
+                  borderColor: colors.border,
+                },
+              ]}
               value={monthlyBudget}
               onChangeText={setMonthlyBudget}
               keyboardType="numeric"
               placeholder="250"
               placeholderTextColor={colors.mutedFg}
-            accessibilityLabel="250" />
+              accessibilityLabel="250"
+            />
           </View>
 
           {/* Sustainable filter */}
@@ -100,7 +207,8 @@ export function ShoppingAssistant({
               </Text>
               <Text style={[styles.toggleSubtitle, { color: colors.mutedFg }]}>
                 {t('profile.sustainableFocusDesc', {
-                  defaultValue: 'Filter suggestions for verified eco-friendly, circular, and fair-trade fashion.',
+                  defaultValue:
+                    'Filter suggestions for verified eco-friendly, circular, and fair-trade fashion.',
                 })}
               </Text>
             </View>
@@ -120,18 +228,29 @@ export function ShoppingAssistant({
               <TextInput
                 style={[
                   styles.storeInput,
-                  { backgroundColor: colors.secondary, color: colors.foreground, borderColor: colors.border },
+                  {
+                    backgroundColor: colors.secondary,
+                    color: colors.foreground,
+                    borderColor: colors.border,
+                  },
                 ]}
                 value={storeInput}
                 onChangeText={setStoreInput}
-                placeholder={t('profile.favoriteStoresPlaceholder', { defaultValue: 'e.g. Zara, COS, Arket, Acne Studios' })}
+                placeholder={t('profile.favoriteStoresPlaceholder', {
+                  defaultValue: 'e.g. Zara, COS, Arket, Acne Studios',
+                })}
                 placeholderTextColor={colors.mutedFg}
                 onSubmitEditing={handleAddStore}
-              accessibilityLabel={t('profile.favoriteStoresPlaceholder', { defaultValue: 'e.g. Zara, COS, Arket, Acne Studios' })} />
+                accessibilityLabel={t('profile.favoriteStoresPlaceholder', {
+                  defaultValue: 'e.g. Zara, COS, Arket, Acne Studios',
+                })}
+              />
               <TouchableOpacity
                 style={[styles.addStoreBtn, { backgroundColor: colors.primary }]}
                 onPress={handleAddStore}
-              accessibilityRole="button" accessibilityLabel="Add" >
+                accessibilityRole="button"
+                accessibilityLabel="Add"
+              >
                 <Lucide.Plus size={16} color="#FFF" />
               </TouchableOpacity>
             </View>
@@ -145,13 +264,18 @@ export function ShoppingAssistant({
                 {preferredStores.map((store) => (
                   <View
                     key={store}
-                    style={[styles.storeChip, { backgroundColor: colors.secondary, borderColor: colors.border }]}
+                    style={[
+                      styles.storeChip,
+                      { backgroundColor: colors.secondary, borderColor: colors.border },
+                    ]}
                   >
                     <Text style={[styles.storeChipText, { color: colors.foreground }]}>{store}</Text>
                     <TouchableOpacity
                       onPress={() => handleRemoveStore(store)}
                       hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
-                    accessibilityRole="button" accessibilityLabel="Remove" >
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove"
+                    >
                       <Lucide.X size={11} color={colors.mutedFg} />
                     </TouchableOpacity>
                   </View>
@@ -168,6 +292,91 @@ export function ShoppingAssistant({
 const styles = StyleSheet.create({
   container: {
     gap: spacing.sm,
+  },
+  launcherCard: {
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    padding: spacing.sm + 2,
+    gap: spacing.xs + 2,
+  },
+  launcherHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  launcherIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  launcherTitle: {
+    fontFamily: fonts.bodyBold,
+    fontSize: fontSizes.xs + 1,
+  },
+  readyBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radii.full,
+  },
+  readyBadgeText: {
+    fontFamily: fonts.bodyBold,
+    fontSize: 9.5,
+  },
+  launcherDesc: {
+    fontFamily: fonts.body,
+    fontSize: fontSizes.xs - 0.5,
+    lineHeight: 16,
+  },
+  launcherButtons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs + 2,
+    marginTop: 2,
+  },
+  primaryLaunchBtn: {
+    flex: 1,
+    minWidth: 140,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 36,
+    paddingHorizontal: 10,
+    borderRadius: radii.md,
+  },
+  primaryLaunchText: {
+    color: '#FFFFFF',
+    fontFamily: fonts.bodyBold,
+    fontSize: 11.5,
+  },
+  secondaryLaunchBtn: {
+    flex: 1,
+    minWidth: 120,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 36,
+    paddingHorizontal: 10,
+    borderRadius: radii.md,
+    borderWidth: 1,
+  },
+  secondaryLaunchText: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 11.5,
+  },
+  desktopExtLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingTop: 2,
+  },
+  desktopExtText: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 10.5,
+    textDecorationLine: 'underline',
   },
   switchRow: {
     flexDirection: 'row',

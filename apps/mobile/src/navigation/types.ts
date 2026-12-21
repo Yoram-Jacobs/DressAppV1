@@ -42,6 +42,10 @@ export type MarketStackParamList = {
   TransactionLanding: { transactionId: string };
   Transactions: undefined;
   AdsManager: undefined;
+  ShoppingHub: { initialStoreId?: string; initialUrl?: string } | undefined;
+  ShoppingAssistant:
+    | { initialUrl?: string; initialTitle?: string; initialStore?: string; initialImageUri?: string }
+    | undefined;
 };
 
 // ── Me (Profile) Stack ────────────────────────────────────────────────────
@@ -70,6 +74,10 @@ export type MeStackParamList = {
   Admin: undefined;
   ExtensionConnect: undefined;
   AdsManager: undefined;
+  ShoppingHub: { initialStoreId?: string; initialUrl?: string } | undefined;
+  ShoppingAssistant:
+    | { initialUrl?: string; initialTitle?: string; initialStore?: string; initialImageUri?: string }
+    | undefined;
 };
 
 // ── Main Tabs ─────────────────────────────────────────────────────────────

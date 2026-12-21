@@ -28,7 +28,7 @@ export const HELP_TOPICS = [
   { id: 'scheduler-push', group: 'styling-planning', labelKey: 'help.scheduler_push_title', defaultLabel: 'Daily Suggestions', iconName: 'Bell', wiki: 'scheduler', routeNames: ['DailyLook', 'Scheduler'] },
   { id: 'suitcase', group: 'styling-planning', labelKey: 'help.suitcase_title', defaultLabel: 'Suitcase Packing', iconName: 'MapPin', wiki: 'suitcase_packing', routeNames: ['Suitcase', 'TripPlanner'] },
   { id: 'trend-scout', group: 'shopping-community', labelKey: 'help.trend_scout_title', defaultLabel: 'Trend Scout', iconName: 'TrendingUp', wiki: 'trend_scout', routeNames: ['TrendScout'] },
-  { id: 'shopping-assistant', group: 'shopping-community', labelKey: 'help.shopping_assistant_title', defaultLabel: 'Shopping Assistant', iconName: 'Globe', wiki: 'chrome_extension' },
+  { id: 'shopping-assistant', group: 'shopping-community', labelKey: 'help.shopping_assistant_title', defaultLabel: 'Shopping Assistant', iconName: 'Globe', wiki: 'shopping-assistant', routeNames: ['ShoppingHub', 'ShoppingAssistant', 'ShareTarget'] },
   { id: 'marketplace', group: 'shopping-community', labelKey: 'help.market_title', defaultLabel: 'Marketplace', iconName: 'ShoppingBag', wiki: 'marketplace_listing', routeNames: ['Market', 'MarketTab', 'CreateListing', 'SandboxRoom'] },
   { id: 'experts', group: 'experts-plans', labelKey: 'help.experts_title', defaultLabel: 'Stylists & Experts', iconName: 'UserRound', wiki: 'experts_registry', routeNames: ['Experts', 'Professionals'] },
   { id: 'campaigns', group: 'experts-plans', labelKey: 'help.campaigns_help_title', defaultLabel: 'Campaigns & Ads', iconName: 'Megaphone', wiki: 'campaigns' },
@@ -60,6 +60,7 @@ export function mapRouteToTopic(routeName) {
   if (lower.includes('3d') || lower.includes('dressing') || lower.includes('tryon')) return '3d-dressing-room';
   if (lower.includes('outfit') || lower.includes('planner') || lower.includes('canvas')) return 'dress-up';
   if (lower.includes('suitcase') || lower.includes('trip') || lower.includes('pack')) return 'suitcase';
+  if (lower.includes('shopping') || lower.includes('sharetarget')) return 'shopping-assistant';
   if (lower.includes('market') || lower.includes('listing')) return 'marketplace';
   if (lower.includes('profile') || lower.includes('avatar') || lower.includes('me') || lower.includes('setting')) return 'profile-matters';
   if (lower.includes('stat') || lower.includes('insight')) return 'wardrobe-stats';

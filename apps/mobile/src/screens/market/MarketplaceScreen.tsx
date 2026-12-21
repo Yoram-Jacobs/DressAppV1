@@ -389,6 +389,19 @@ export function MarketplaceScreen() {
               defaultValue: 'Discover pre-loved fashion, list your wardrobe, or connect with nearby buyers and sellers.',
             })}
           </Text>
+
+          <View style={{ flexDirection: isRtl ? 'row-reverse' : 'row', gap: spacing.xs, marginTop: 4 }}>
+            <TouchableOpacity
+              style={[s.bannerCreateBtn, { backgroundColor: 'rgba(15, 23, 42, 0.65)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' }]}
+              onPress={() => navigation.navigate('ShoppingHub')}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={t('shoppingHub.openHub', { defaultValue: 'Shopping Hub' })}
+            >
+              <Lucide.Globe size={14} color="#FFF" />
+              <Text style={s.bannerCreateBtnText}>{t('shoppingHub.openHub', { defaultValue: 'Shopping Hub' })}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </PageHeroBanner>
 

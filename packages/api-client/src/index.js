@@ -101,6 +101,23 @@ export { streamNdjson } from './streamNdjson.js';
 export { presentListingFit, checkListingFit, getCardFitBadge } from './fitPresenter.js';
 export { deriveSizeFromPreferences } from './sizePreferences.js';
 export {
+  SAVED_SHOPPING_STORES_KEY,
+  SHOPPING_FAB_POS_KEY,
+  CHROME_EXTENSION_STORE_URL,
+  STORE_CATEGORIES,
+  CURATED_PLATFORMS,
+  DEFAULT_SAVED_STORE_IDS,
+  getBrandFitTipKey,
+  isUrlString,
+  normalizeShoppingUrl,
+  extractUrlFromText,
+  isProductUrl,
+  extractHostname,
+  matchCuratedPlatform,
+  buildCustomStoreFromUrl,
+  calculateBrandSizes,
+} from './shoppingCatalog.js';
+export {
   normalizeSandboxCategory,
   getListingSlotFlags,
   getDefaultSandboxTab,

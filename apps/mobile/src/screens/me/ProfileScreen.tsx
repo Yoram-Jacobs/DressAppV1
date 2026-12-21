@@ -572,6 +572,12 @@ export function ProfileScreen() {
           },
         },
         paypal_receiver_email: paypalEmail || undefined,
+        shopping_assistant: {
+          enabled: shoppingAssistantEnabled,
+          monthly_budget: Number(monthlyBudget) || undefined,
+          preferred_stores: preferredStores,
+          sustainable_only: sustainableOnly,
+        },
       };
 
       const res = await api.patchMe(payload);
@@ -1571,6 +1577,8 @@ export function ProfileScreen() {
                           setPreferredStores={setPreferredStores}
                           sustainableOnly={sustainableOnly}
                           setSustainableOnly={setSustainableOnly}
+                          onOpenShoppingHub={() => navigation.navigate('ShoppingHub')}
+                          onOpenSizeChecker={() => navigation.navigate('ShoppingAssistant')}
                         />
                       </View>
                     )}

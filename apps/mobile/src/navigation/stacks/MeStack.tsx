@@ -25,6 +25,8 @@ import { CampaignDetailScreen } from '@mobile/screens/me/CampaignDetailScreen';
 import { AdminScreen } from '@mobile/screens/me/AdminScreen';
 import { ExtensionConnectScreen } from '@mobile/screens/me/ExtensionConnectScreen';
 import { AdsManagerScreen } from '@mobile/screens/market/AdsManagerScreen';
+import { ShoppingHubScreen } from '@mobile/screens/me/ShoppingHubScreen';
+import { ShoppingAssistantScreen } from '@mobile/screens/me/ShoppingAssistantScreen';
 
 const Stack = createNativeStackNavigator<MeStackParamList>();
 
@@ -54,6 +56,8 @@ export function MeStack() {
       <Stack.Screen name="Admin" component={AdminScreen} />
       <Stack.Screen name="ExtensionConnect" component={ExtensionConnectScreen} />
       <Stack.Screen name="AdsManager" component={AdsManagerScreen} />
+      <Stack.Screen name="ShoppingHub" component={ShoppingHubScreen} />
+      <Stack.Screen name="ShoppingAssistant" component={ShoppingAssistantScreen} />
     </Stack.Navigator>
   );
 }
