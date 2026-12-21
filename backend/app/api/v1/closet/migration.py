@@ -45,8 +45,11 @@ async def _run_reanalyze_items(
     user: dict,
     job_id: str,
     db,
+    *,
+    force_rematte: bool = False,
+    split_multi_garments: bool = True,
 ) -> None:
-    """Delegate migration re-analysis and missing-cutout matting to ClosetIngestion."""
+    """Delegate migration re-analysis, orientation, matting, and multi-garment splitting."""
     from app.services import closet_ingestion
 
     active_vision = get_garment_vision_service(user=user)
@@ -64,6 +67,8 @@ async def _run_reanalyze_items(
         analyze_lock=_ANALYZE_LOCK,
         read_bytes_fn=_read_image_bytes_from_url,
         matte_missing_clean=True,
+        force_rematte=force_rematte,
+        split_multi_garments=split_multi_garments,
     )
     await asyncio.sleep(60)
     _migration_status.pop(job_id, None)
@@ -500,6 +505,8 @@ async def upload_migration_screenshots(
 
 class MigrationReanalyzeIn(BaseModel):
     app_name: str = "Competitor App"
+    force_rematte: bool = False
+    split_multi_garments: bool = True
 
 
 @router.post("/migration/reanalyze-by-brand")
@@ -533,7 +540,18 @@ async def reanalyze_by_brand(
         "items": [],
     }
 
-    _track_task(asyncio.create_task(_run_reanalyze_items(items, user, job_id, db)))
+    _track_task(
+        asyncio.create_task(
+            _run_reanalyze_items(
+                items,
+                user,
+                job_id,
+                db,
+                force_rematte=payload.force_rematte,
+                split_multi_garments=payload.split_multi_garments,
+            )
+        )
+    )
     return {"job_id": job_id, "total_items": len(items)}
 
 

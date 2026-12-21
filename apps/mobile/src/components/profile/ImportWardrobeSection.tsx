@@ -65,6 +65,7 @@ const WEBVIEW_HARVESTER_SCRIPT = `
 
   var tryImgToBase64 = function(imgEl) {
     try {
+      if (!imgEl.complete || !imgEl.naturalWidth) return null;
       var cvs = document.createElement('canvas');
       var w = Math.min(640, imgEl.naturalWidth || imgEl.width || 300);
       var h = Math.min(640, imgEl.naturalHeight || imgEl.height || 300);
@@ -79,36 +80,143 @@ const WEBVIEW_HARVESTER_SCRIPT = `
     }
   };
 
+  var isInChrome = function(el) {
+    var p = el.parentElement;
+    while (p && p !== document.body) {
+      var tag = (p.tagName || '').toLowerCase();
+      if (tag === 'header' || tag === 'nav' || tag === 'footer') return true;
+      var role = (p.getAttribute && p.getAttribute('role')) || '';
+      if (role === 'banner' || role === 'navigation') return true;
+      p = p.parentElement;
+    }
+    return false;
+  };
+
+  var getImgSrc = function(img) {
+    var raw = img.currentSrc || img.src || img.getAttribute('data-src') || img.getAttribute('data-original') || '';
+    if (!raw && img.srcset) {
+      raw = (img.srcset.split(',')[0] || '').trim().split(/\\s+/)[0] || '';
+    }
+    return raw;
+  };
+
+  var isSkipSrc = function(src) {
+    var s = (src || '').toLowerCase();
+    return (
+      !s ||
+      s.indexOf('data:image/svg') === 0 ||
+      s.indexOf('favicon') !== -1 ||
+      s.indexOf('/logo') !== -1 ||
+      s.indexOf('avatar') !== -1 ||
+      s.indexOf('profile') !== -1 && s.indexOf('icon') !== -1
+    );
+  };
+
+  var findScrollContainer = function(sampleEl) {
+    // 1. Prefer the nearest scrollable ancestor of a real garment image.
+    var p = sampleEl ? sampleEl.parentElement : null;
+    while (p && p !== document.body && p !== document.documentElement) {
+      try {
+        var cs = window.getComputedStyle(p);
+        var oy = (cs.overflowY || '').toLowerCase();
+        if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') && p.scrollHeight > p.clientHeight + 40) {
+          return p;
+        }
+      } catch (e) {}
+      p = p.parentElement;
+    }
+    // 2. Otherwise pick the largest scrollable container in the DOM.
+    var best = null;
+    var bestDelta = 40;
+    var all = document.querySelectorAll('main, section, div');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var delta = el.scrollHeight - el.clientHeight;
+      if (delta <= bestDelta || el.clientHeight < 180) continue;
+      try {
+        var s = window.getComputedStyle(el);
+        var oy2 = (s.overflowY || '').toLowerCase();
+        if (oy2 === 'auto' || oy2 === 'scroll' || oy2 === 'overlay') {
+          best = el;
+          bestDelta = delta;
+        }
+      } catch (e) {}
+    }
+    if (best) return best;
+    return document.scrollingElement || document.documentElement || document.body;
+  };
+
+  var clickLoadMoreIfPresent = function() {
+    var btns = document.querySelectorAll('button, a');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var txt = (b.innerText || b.textContent || '').trim().toLowerCase();
+      if (!txt || txt.length > 30) continue;
+      if (txt === 'load more' || txt === 'show more' || txt === 'view more' || txt === 'see more') {
+        var r = b.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.top < window.innerHeight + 200) {
+          try { b.click(); return true; } catch (e) {}
+        }
+      }
+    }
+    return false;
+  };
+
+  var flushBatch = function(batch, totalFound) {
+    for (var k = 0; k < batch.length; k += 10) {
+      post({
+        type: 'DRESSAPP_WEBVIEW_BATCH',
+        cards: batch.slice(k, k + 10),
+        totalFound: totalFound
+      });
+    }
+  };
+
   (async function() {
     var seen = {};
     var totalFound = 0;
     var idlePasses = 0;
+    var lastGarmentEl = null;
+    var scrollContainer = null;
 
     post({ type: 'DRESSAPP_WEBVIEW_STATUS', phase: 'scanning', found: 0 });
 
-    for (var pass = 0; pass < 35; pass++) {
+    for (var pass = 0; pass < 120; pass++) {
       var batch = [];
       var imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
+
+      // Give lazy-loading images a moment to complete before capturing.
+      var pending = [];
+      for (var w = 0; w < imgs.length; w++) {
+        var im = imgs[w];
+        var rr = im.getBoundingClientRect();
+        if (rr.width >= 55 && rr.height >= 55 && !im.complete) {
+          pending.push(new Promise(function(res) {
+            var done = false;
+            var finish = function() { if (!done) { done = true; res(); } };
+            im.addEventListener('load', finish, { once: true });
+            im.addEventListener('error', finish, { once: true });
+            setTimeout(finish, 400);
+          }));
+        }
+      }
+      if (pending.length > 0) {
+        await Promise.all(pending);
+      }
+
       for (var i = 0; i < imgs.length; i++) {
         var img = imgs[i];
         var r = img.getBoundingClientRect();
         if (r.width < 55 || r.height < 55) continue;
-        var src = img.currentSrc || img.src || '';
-        if (!src || seen[src]) continue;
-
-        var p = img.parentElement;
-        var inChrome = false;
-        while (p && p !== document.body) {
-          var tag = (p.tagName || '').toLowerCase();
-          if (tag === 'header' || tag === 'nav' || tag === 'footer') {
-            inChrome = true;
-            break;
-          }
-          p = p.parentElement;
-        }
-        if (inChrome) continue;
+        if (isInChrome(img)) continue;
+        var src = getImgSrc(img);
+        if (isSkipSrc(src) || seen[src]) continue;
 
         seen[src] = true;
+        lastGarmentEl = img;
+        if (!scrollContainer) {
+          scrollContainer = findScrollContainer(img);
+        }
         var b64 = tryImgToBase64(img);
         batch.push({
           crop_base64: b64 || undefined,
@@ -124,10 +232,13 @@ const WEBVIEW_HARVESTER_SCRIPT = `
           var el = nodes[j];
           var rect = el.getBoundingClientRect();
           if (rect.width < 70 || rect.height < 70 || rect.width > 500 || rect.height > 650) continue;
+          if (isInChrome(el)) continue;
           var bg = window.getComputedStyle(el).backgroundImage || '';
           var m = bg.match(/url\\(["']?(https?:\\/\\/[^"')]+)["']?\\)/i);
-          if (m && m[1] && !seen[m[1]]) {
+          if (m && m[1] && !isSkipSrc(m[1]) && !seen[m[1]]) {
             seen[m[1]] = true;
+            lastGarmentEl = el;
+            if (!scrollContainer) scrollContainer = findScrollContainer(el);
             batch.push({ image_url: m[1], title: '' });
             totalFound++;
           }
@@ -136,14 +247,55 @@ const WEBVIEW_HARVESTER_SCRIPT = `
 
       if (batch.length > 0) {
         idlePasses = 0;
-        post({ type: 'DRESSAPP_WEBVIEW_BATCH', cards: batch, totalFound: totalFound });
+        flushBatch(batch, totalFound);
       } else {
         idlePasses++;
-        if (idlePasses >= 3) break;
+        clickLoadMoreIfPresent();
       }
 
-      window.scrollBy({ top: Math.round(window.innerHeight * 0.72), behavior: 'smooth' });
-      await new Promise(function(res) { setTimeout(res, 950); });
+      if (!scrollContainer) {
+        scrollContainer = findScrollContainer(lastGarmentEl);
+      }
+
+      var prevTop = (scrollContainer && scrollContainer.scrollTop) || window.pageYOffset || 0;
+      var step = Math.max(320, Math.round(((scrollContainer && scrollContainer.clientHeight) || window.innerHeight) * 0.72));
+
+      // Scroll both the detected container and window (instant, so WebView completes before next pass).
+      if (scrollContainer && scrollContainer !== document.body && scrollContainer !== document.documentElement) {
+        try { scrollContainer.scrollTop = scrollContainer.scrollTop + step; } catch (e) {}
+      }
+      try { window.scrollBy(0, step); } catch (e) {}
+
+      var nextTop = (scrollContainer && scrollContainer.scrollTop) || window.pageYOffset || 0;
+      var scrolled = Math.abs(nextTop - prevTop) > 5;
+
+      // Fallback for virtualized / sticky-wrapper layouts: pull last garment card into view.
+      if (!scrolled && lastGarmentEl && lastGarmentEl.scrollIntoView) {
+        try { lastGarmentEl.scrollIntoView({ behavior: 'auto', block: 'end' }); } catch (e) {}
+      }
+
+      // Check if we're truly at the bottom of the scroll container.
+      var atBottom = false;
+      if (scrollContainer) {
+        atBottom = (scrollContainer.scrollTop + scrollContainer.clientHeight) >= (scrollContainer.scrollHeight - 20);
+      }
+      if (!scrolled && atBottom && idlePasses >= 4) {
+        var clicked = clickLoadMoreIfPresent();
+        if (!clicked && idlePasses >= 6) break;
+      } else if (idlePasses >= 8) {
+        break;
+      }
+
+      post({
+        type: 'DRESSAPP_WEBVIEW_STATUS',
+        phase: 'scanning',
+        found: totalFound,
+        pass: pass + 1,
+        scrolled: scrolled,
+        atBottom: atBottom
+      });
+
+      await new Promise(function(res) { setTimeout(res, 1400); });
     }
 
     window.__dressAppScanning = false;
@@ -178,6 +330,7 @@ export function ImportWardrobeSection() {
   const webViewRef = useRef<WebView<{}>>(null);
   const webSavedCountRef = useRef(0);
   const webScanErrorRef = useRef<string | null>(null);
+  const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
   const currentWebUrlRef = useRef<string>('');
   const [webScanning, setWebScanning] = useState(false);
   const [webFoundCount, setWebFoundCount] = useState(0);
@@ -340,10 +493,11 @@ export function ImportWardrobeSection() {
     setWebSavedCount(0);
     webSavedCountRef.current = 0;
     webScanErrorRef.current = null;
+    uploadQueueRef.current = Promise.resolve();
     webViewRef.current?.injectJavaScript(WEBVIEW_HARVESTER_SCRIPT);
   };
 
-  const handleWebViewMessage = async (event: WebViewMessageEvent) => {
+  const handleWebViewMessage = (event: WebViewMessageEvent) => {
     let data: any;
     try {
       data = JSON.parse(event.nativeEvent.data || '{}');
@@ -352,59 +506,77 @@ export function ImportWardrobeSection() {
       return;
     }
 
-    if (data.type === 'DRESSAPP_WEBVIEW_BATCH' && Array.isArray(data.cards)) {
-      setWebFoundCount(data.totalFound || data.cards.length);
-      try {
-        const res = await (api as any).saveMigrationCrops({
-          app_name: selectedApp.name,
-          cards: data.cards,
-        });
-        const newlySaved = res?.items_saved ?? 0;
-        if (newlySaved > 0) {
-          webSavedCountRef.current += newlySaved;
-          setWebSavedCount(webSavedCountRef.current);
-        }
-      } catch (err: any) {
-        webScanErrorRef.current =
-          err?.response?.data?.detail ||
-          err?.message ||
-          t('migration.webviewSaveErrorDesc', {
-            appName: selectedApp.name,
-            defaultValue: `Could not save scanned items from ${selectedApp.name}. Please check your connection and try again.`,
+    if (data.type === 'DRESSAPP_WEBVIEW_STATUS') {
+      if (typeof data.found === 'number') {
+        setWebFoundCount(data.found);
+      }
+      if (__DEV__) {
+        console.log('[MigrationWebView] status:', data);
+      }
+    } else if (data.type === 'DRESSAPP_WEBVIEW_BATCH' && Array.isArray(data.cards)) {
+      if (typeof data.totalFound === 'number') {
+        setWebFoundCount(data.totalFound);
+      }
+      const cards = data.cards;
+      const appName = selectedApp.name;
+      // Serialize uploads so concurrent batches never race and DONE waits for all uploads.
+      uploadQueueRef.current = uploadQueueRef.current.then(async () => {
+        try {
+          const res = await (api as any).saveMigrationCrops({
+            app_name: appName,
+            cards,
           });
-      }
+          const newlySaved = res?.items_saved ?? 0;
+          if (newlySaved > 0) {
+            webSavedCountRef.current += newlySaved;
+            setWebSavedCount(webSavedCountRef.current);
+          }
+        } catch (err: any) {
+          webScanErrorRef.current =
+            err?.response?.data?.detail ||
+            err?.message ||
+            t('migration.webviewSaveErrorDesc', {
+              appName,
+              defaultValue: `Could not save scanned items from ${appName}. Please check your connection and try again.`,
+            });
+        }
+      });
     } else if (data.type === 'DRESSAPP_WEBVIEW_DONE') {
-      setWebScanning(false);
-      const totalSaved = webSavedCountRef.current;
-      const totalFound = data.totalFound || totalSaved;
-      const lastError = webScanErrorRef.current;
+      const appName = selectedApp.name;
+      const reportedFound = data.totalFound || 0;
+      void uploadQueueRef.current.then(async () => {
+        setWebScanning(false);
+        const totalSaved = webSavedCountRef.current;
+        const totalFound = reportedFound || totalSaved;
+        const lastError = webScanErrorRef.current;
 
-      if (lastError && totalSaved === 0) {
-        Alert.alert(t('common.error', { defaultValue: 'Error' }), lastError);
-        return;
-      }
+        if (lastError && totalSaved === 0) {
+          Alert.alert(t('common.error', { defaultValue: 'Error' }), lastError);
+          return;
+        }
 
-      if (totalFound === 0 && totalSaved === 0) {
+        if (totalFound === 0 && totalSaved === 0) {
+          Alert.alert(
+            t('migration.webviewLoginFirstTitle', { defaultValue: 'No Items Found' }),
+            t('migration.webviewZeroFoundDesc', {
+              appName,
+              defaultValue: `No garment images were found on this page of ${appName}. Open your closet grid and try again, or use Screenshots / Video.`,
+            })
+          );
+          return;
+        }
+
+        await (api as any).updateMigrationFlag?.({ migration_flag: 'Migrate' }).catch(() => {});
+        await closetStore.refresh({ force: true }).catch(() => {});
         Alert.alert(
-          t('migration.webviewLoginFirstTitle', { defaultValue: 'No Items Found' }),
-          t('migration.webviewZeroFoundDesc', {
-            appName: selectedApp.name,
-            defaultValue: `No garment images were found on this page of ${selectedApp.name}. Open your closet grid and try again, or use Screenshots / Video.`,
+          t('migration.importCompleteTitle', { defaultValue: 'Wardrobe Imported!' }),
+          t('migration.webviewScanCompleteDesc', {
+            count: totalSaved || totalFound,
+            appName,
+            defaultValue: `Finished scanning ${appName} (${totalSaved || totalFound} garments detected). Your closet is updating now!`,
           })
         );
-        return;
-      }
-
-      await (api as any).updateMigrationFlag?.({ migration_flag: 'Migrate' }).catch(() => {});
-      await closetStore.refresh({ force: true }).catch(() => {});
-      Alert.alert(
-        t('migration.importCompleteTitle', { defaultValue: 'Wardrobe Imported!' }),
-        t('migration.webviewScanCompleteDesc', {
-          count: totalSaved || totalFound,
-          appName: selectedApp.name,
-          defaultValue: `Finished scanning ${selectedApp.name} (${totalSaved || totalFound} garments detected). Your closet is updating now!`,
-        })
-      );
+      });
     }
   };
 

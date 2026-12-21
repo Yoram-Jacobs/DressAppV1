@@ -249,6 +249,10 @@ class GarmentVisuals:
         quality: int = 75,
         upload: bool = True,
         uploader: VisualUploader | None = None,
+        rotation_degrees: int = 0,
+        parsed_garments: list[dict[str, Any]] | None = None,
+        target_mask: Any = None,
+        target_label: str | None = None,
     ) -> CutoutResult:
         """Produce a transparent PNG cutout through the canonical matting pipeline.
 
@@ -258,10 +262,18 @@ class GarmentVisuals:
         if not raw_bytes:
             return CutoutResult(clean_image_url=None, clean_image_status="failed")
 
+        if rotation_degrees in (90, 180, 270):
+            from app.services.vision.image import rotate_image_bytes
+
+            raw_bytes = rotate_image_bytes(raw_bytes, rotation_degrees)
+            # Masks from pre-rotation orientation no longer align.
+            parsed_garments = None
+            target_mask = None
+
         seg_mask = None
         human_mask = None
         other_mask = None
-        matched_label = None
+        matched_label = target_label
         if use_segformer and settings.USE_LOCAL_CLOTHING_PARSER:
             try:
                 from app.services import clothing_parser as _cp
@@ -270,12 +282,23 @@ class GarmentVisuals:
                     pick_segformer_mask_for_category,
                 )
 
-                garments = await _cp.parse_garments(raw_bytes)
-                seg_mask, human_mask = pick_segformer_mask_for_category(garments, category)
+                garments = (
+                    parsed_garments
+                    if parsed_garments is not None
+                    else await _cp.parse_garments(raw_bytes)
+                )
+                if target_mask is not None and garments:
+                    seg_mask = target_mask
+                    matched = next((g for g in garments if g.get("mask") is seg_mask), None)
+                    human_mask = matched.get("_human_mask_full") if matched else None
+                    matched_label = target_label or (matched.get("label") if matched else None)
+                else:
+                    seg_mask, human_mask = pick_segformer_mask_for_category(garments, category)
+                    if seg_mask is not None and garments:
+                        matched = next((g for g in garments if g.get("mask") is seg_mask), None)
+                        matched_label = target_label or (matched.get("label") if matched else None)
                 if seg_mask is not None and garments:
                     other_mask = build_other_garments_mask(garments, seg_mask)
-                    matched = next((g for g in garments if g.get("mask") is seg_mask), None)
-                    matched_label = matched.get("label") if matched else None
             except Exception as exc:
                 logger.info("GarmentVisuals SegFormer skipped: %s", repr(exc)[:160])
                 seg_mask = None
@@ -301,7 +324,9 @@ class GarmentVisuals:
             logger.warning("GarmentVisuals matting failed: %s", exc)
             matted_png = None
 
-        if matted_png and seg_mask is not None and human_mask is not None and getattr(human_mask, "any", lambda: False)():
+        has_human = human_mask is not None and bool(getattr(human_mask, "any", lambda: False)())
+        has_other = other_mask is not None and bool(getattr(other_mask, "any", lambda: False)())
+        if matted_png and seg_mask is not None and (has_human or has_other):
             try:
                 from app.services import clothing_parser as _cp
 
@@ -313,7 +338,7 @@ class GarmentVisuals:
                     human_mask=human_mask,
                     other_mask=other_mask,
                     is_padded_canvas=True,
-                    is_single_item=not (matched_label == "hijab" and other_mask is not None),
+                    is_single_item=False,
                 )
                 if refined:
                     matted_png = refined

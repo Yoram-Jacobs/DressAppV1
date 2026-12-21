@@ -506,6 +506,130 @@ async def reanalyze_single_item(
     return update_doc
 
 
+def _normalize_rotation_degrees(value: Any) -> int:
+    try:
+        deg = int(round(float(value or 0))) % 360
+    except (TypeError, ValueError):
+        return 0
+    return deg if deg in (90, 180, 270) else 0
+
+
+async def _split_secondary_garments(
+    *,
+    db: Any,
+    user: dict[str, Any],
+    source_item: dict[str, Any],
+    upright_raw: bytes,
+    parent_sha: str | None,
+    primary_mask: Any,
+    parsed_garments: list[dict[str, Any]],
+    vision_service: Any,
+    analyze_lock: Any,
+    reader: Callable[[str], Awaitable[bytes | None]],
+    user_lang: str,
+    user_gender: str | None,
+) -> list[dict[str, Any]]:
+    """Create isolated closet_items for secondary garments in a full-body / multi-item photo."""
+    if not parent_sha or not parsed_garments or primary_mask is None:
+        return []
+    # Idempotency guard: never double-split the same parent photo.
+    existing_child = await repos.find_one(
+        db.closet_items,
+        {"user_id": user["id"], "parent_image_sha256": parent_sha},
+    )
+    if existing_child:
+        return []
+
+    from app.models.schemas import ClosetItem
+    from app.services.garment_visuals import GarmentVisuals
+
+    created: list[dict[str, Any]] = []
+    # Map SegFormer coarse kind to DressApp ClosetItem category.
+    kind_to_cat = {
+        "top": "Top",
+        "bottom": "Bottom",
+        "outerwear": "Outerwear",
+        "dress": "Full Body",
+        "full_body": "Full Body",
+        "footwear": "Footwear",
+        "shoes": "Footwear",
+        "accessory": "Accessories",
+        "headwear": "Accessories",
+        "bag": "Accessories",
+    }
+
+    for g in parsed_garments:
+        mask = g.get("mask")
+        if mask is None or mask is primary_mask:
+            continue
+        try:
+            area = int(mask.sum())
+            total = int(mask.size)
+        except Exception:
+            continue
+        # Require meaningful garment area (>= 2.5% of image) to avoid noisy specks.
+        if total <= 0 or (area / float(total)) < 0.025:
+            continue
+
+        sec_kind = str(g.get("category") or "").strip().lower()
+        sec_cat = kind_to_cat.get(sec_kind, "Top")
+        cutout = await GarmentVisuals.generate_clean_cutout(
+            upright_raw,
+            category=sec_cat,
+            use_segformer=True,
+            fallback_to_matte_crop=True,
+            fit_to_card=True,
+            upload=True,
+            parsed_garments=parsed_garments,
+            target_mask=mask,
+            target_label=g.get("label"),
+        )
+        if not cutout.clean_image_url:
+            continue
+
+        sec_raw = await reader(cutout.clean_image_url) or upright_raw
+        if analyze_lock is not None:
+            async with analyze_lock:
+                sec_parsed = await vision_service.analyze(
+                    sec_raw, language=user_lang, user_gender=user_gender
+                )
+        else:
+            sec_parsed = await vision_service.analyze(
+                sec_raw, language=user_lang, user_gender=user_gender
+            )
+        sec_analysis = closet_service.safe_analysis(sec_parsed, language=user_lang)
+        if _is_unidentifiable(sec_analysis):
+            continue
+
+        sec_item = ClosetItem(
+            user_id=user["id"],
+            source=source_item.get("source") or "Private",
+            title=sec_analysis.get("title") or g.get("label") or "Imported garment",
+            category=sec_analysis.get("category") or sec_cat,
+            brand=source_item.get("brand"),
+            clean_image_status=cutout.clean_image_status,
+        )
+        doc = sec_item.model_dump()
+        doc["original_image_url"] = source_item.get("original_image_url")
+        doc["clean_image_url"] = cutout.clean_image_url
+        doc["clean_image_status"] = cutout.clean_image_status
+        doc["parent_image_sha256"] = parent_sha
+        for key in BATCH_ANALYSIS_KEYS:
+            val = sec_analysis.get(key)
+            if val is not None:
+                doc[key] = val
+        c_list = sec_analysis.get("colors") or []
+        if c_list and isinstance(c_list, list) and isinstance(c_list[0], dict) and c_list[0].get("name"):
+            doc["color"] = c_list[0]["name"]
+        m_list = sec_analysis.get("fabric_materials") or []
+        if m_list and isinstance(m_list, list) and isinstance(m_list[0], dict) and m_list[0].get("name"):
+            doc["material"] = m_list[0]["name"]
+
+        await repos.insert(db.closet_items, doc)
+        created.append({"id": doc["id"], "title": doc.get("title"), "split_from": source_item.get("id")})
+    return created
+
+
 async def reanalyze_items_batch(
     db: Any,
     items: list[dict[str, Any]],
@@ -519,6 +643,8 @@ async def reanalyze_items_batch(
     is_group: bool = False,
     group_id: str | None = None,
     matte_missing_clean: bool = False,
+    force_rematte: bool = False,
+    split_multi_garments: bool = False,
 ) -> dict[str, Any]:
     """Unified background re-analysis loop shared across migration and group edits."""
     reader = read_bytes_fn or closet_service.read_image_bytes_from_url
@@ -537,16 +663,30 @@ async def reanalyze_items_batch(
                 continue
             try:
                 variants = item_doc.get("image_variants") or {}
-                image_url = (
-                    item_doc.get("clean_image_url")
-                    or item_doc.get("original_image_url")
-                    or item_doc.get("cutout_url")
-                    or (variants.get("webp") or {}).get("large")
-                    or (variants.get("webp") or {}).get("medium")
-                    or item_doc.get("reconstructed_image_url")
-                    or variants.get("original")
-                    or item_doc.get("image_url")
-                )
+                # When force-rematting (e.g. fixing full-body or upside-down imports),
+                # start from original_image_url so prior bad cutouts don't compound.
+                if force_rematte:
+                    image_url = (
+                        item_doc.get("original_image_url")
+                        or item_doc.get("clean_image_url")
+                        or item_doc.get("cutout_url")
+                        or (variants.get("webp") or {}).get("large")
+                        or (variants.get("webp") or {}).get("medium")
+                        or item_doc.get("reconstructed_image_url")
+                        or variants.get("original")
+                        or item_doc.get("image_url")
+                    )
+                else:
+                    image_url = (
+                        item_doc.get("clean_image_url")
+                        or item_doc.get("original_image_url")
+                        or item_doc.get("cutout_url")
+                        or (variants.get("webp") or {}).get("large")
+                        or (variants.get("webp") or {}).get("medium")
+                        or item_doc.get("reconstructed_image_url")
+                        or variants.get("original")
+                        or item_doc.get("image_url")
+                    )
                 if not image_url:
                     skipped += 1
                     continue
@@ -556,21 +696,7 @@ async def reanalyze_items_batch(
                     skipped += 1
                     continue
 
-                cutout_patch: dict[str, Any] = {}
-                if matte_missing_clean and not item_doc.get("clean_image_url"):
-                    from app.services.garment_visuals import GarmentVisuals
-
-                    cutout = await GarmentVisuals.generate_clean_cutout(
-                        raw,
-                        category=item_doc.get("category"),
-                        use_segformer=True,
-                        fallback_to_matte_crop=True,
-                        upload=True,
-                    )
-                    cutout_patch["clean_image_status"] = cutout.clean_image_status
-                    if cutout.clean_image_url:
-                        cutout_patch["clean_image_url"] = cutout.clean_image_url
-
+                # 1. Analyze FIRST so matting gets the true category and upright rotation_degrees.
                 if analyze_lock is not None:
                     async with analyze_lock:
                         parsed = await vision_service.analyze(
@@ -581,7 +707,77 @@ async def reanalyze_items_batch(
                         raw, language=user_lang, user_gender=user_gender
                     )
 
+                rotation_deg = _normalize_rotation_degrees(
+                    parsed.get("rotation_degrees") if isinstance(parsed, dict) else 0
+                )
                 analysis = closet_service.safe_analysis(parsed, language=user_lang)
+                true_category = analysis.get("category") or item_doc.get("category")
+
+                cutout_patch: dict[str, Any] = {}
+                needs_matte = (
+                    force_rematte
+                    or (matte_missing_clean and not item_doc.get("clean_image_url"))
+                    or (matte_missing_clean and rotation_deg in (90, 180, 270))
+                )
+                upright_raw = raw
+                parsed_garments: list[dict[str, Any]] = []
+                primary_mask = None
+                parent_sha: str | None = None
+
+                if needs_matte:
+                    from app.config import settings
+                    from app.services.garment_visuals import GarmentVisuals
+                    from app.services.vision.image import rotate_image_bytes
+
+                    if rotation_deg in (90, 180, 270):
+                        upright_raw = rotate_image_bytes(raw, rotation_deg)
+                        try:
+                            new_orig = await GarmentVisuals.upload_visual_url(
+                                upright_raw, fit_to_card=False, max_dim=1024, quality=85
+                            )
+                            if new_orig:
+                                cutout_patch["original_image_url"] = new_orig
+                        except Exception as up_exc:
+                            logger.debug("Rotation original upload skipped: %s", up_exc)
+                        new_fp = GarmentVisuals.compute_visual_fingerprints(upright_raw)
+                        parent_sha = new_fp.source_sha256
+                        if new_fp.source_phash:
+                            cutout_patch["source_phash"] = new_fp.source_phash
+                        if new_fp.source_color_sig:
+                            cutout_patch["source_color_sig"] = new_fp.source_color_sig
+                        if new_fp.source_sha256:
+                            cutout_patch["source_sha256"] = new_fp.source_sha256
+                    else:
+                        parent_sha = GarmentVisuals.compute_visual_fingerprints(raw).source_sha256
+
+                    if settings.USE_LOCAL_CLOTHING_PARSER:
+                        try:
+                            from app.services import clothing_parser as _cp
+                            from app.services.closet_service import pick_segformer_mask_for_category
+
+                            parsed_garments = await _cp.parse_garments(upright_raw) or []
+                            primary_mask, _ = pick_segformer_mask_for_category(
+                                parsed_garments, true_category
+                            )
+                        except Exception as seg_exc:
+                            logger.info("Batch reanalyze SegFormer skipped: %s", repr(seg_exc)[:160])
+                            parsed_garments = []
+                            primary_mask = None
+
+                    cutout = await GarmentVisuals.generate_clean_cutout(
+                        upright_raw,
+                        category=true_category,
+                        use_segformer=True,
+                        fallback_to_matte_crop=True,
+                        fit_to_card=True,
+                        upload=True,
+                        parsed_garments=parsed_garments or None,
+                        target_mask=primary_mask,
+                    )
+                    cutout_patch["clean_image_status"] = cutout.clean_image_status
+                    if cutout.clean_image_url:
+                        cutout_patch["clean_image_url"] = cutout.clean_image_url
+
                 if _is_unidentifiable(analysis):
                     if cutout_patch:
                         await repos.update(
@@ -623,6 +819,33 @@ async def reanalyze_items_batch(
                 )
                 imported += 1
                 processed_items.append({"id": item_id, "title": update_doc.get("title")})
+
+                # 2. If this was a full-body / multi-garment photo, split secondary worn items.
+                if (
+                    split_multi_garments
+                    and len(parsed_garments) >= 2
+                    and primary_mask is not None
+                    and parent_sha
+                ):
+                    try:
+                        created_secondary = await _split_secondary_garments(
+                            db=db,
+                            user=user,
+                            source_item={**item_doc, **update_doc},
+                            upright_raw=upright_raw,
+                            parent_sha=parent_sha,
+                            primary_mask=primary_mask,
+                            parsed_garments=parsed_garments,
+                            vision_service=vision_service,
+                            analyze_lock=analyze_lock,
+                            reader=reader,
+                            user_lang=user_lang,
+                            user_gender=user_gender,
+                        )
+                        imported += len(created_secondary)
+                        processed_items.extend(created_secondary)
+                    except Exception as split_exc:
+                        logger.warning("Secondary garment split failed for %s: %s", item_id, split_exc)
             except Exception as exc:
                 logger.warning("Batch reanalyze error for %s: %s", item_id, exc)
                 skipped += 1

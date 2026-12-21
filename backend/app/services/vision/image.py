@@ -256,6 +256,42 @@ def _extract_garment_mask(img: Image.Image) -> np.ndarray:
     return mask
 
 
+def rotate_image_bytes(raw_bytes: bytes, degrees: int) -> bytes:
+    """Apply EXIF transpose and rotate image clockwise by 90/180/270 degrees.
+
+    Returns ``raw_bytes`` unchanged when ``degrees`` is 0 / invalid.
+    Preserves PNG alpha when present; otherwise outputs high-quality JPEG.
+    """
+    if not raw_bytes:
+        return raw_bytes
+    try:
+        deg = int(round(float(degrees or 0))) % 360
+    except (TypeError, ValueError):
+        return raw_bytes
+    # Snap near-right angles only when explicit 90/180/270 is requested.
+    if deg not in (90, 180, 270):
+        return raw_bytes
+    try:
+        from PIL import ImageOps
+
+        img = Image.open(io.BytesIO(raw_bytes))
+        img = ImageOps.exif_transpose(img)
+        has_alpha = img.mode in ("RGBA", "LA") or (
+            img.mode == "P" and "transparency" in img.info
+        )
+        # PIL rotate() is counter-clockwise, so clockwise `deg` is `-deg`.
+        rotated = img.rotate(-deg, expand=True)
+        buf = io.BytesIO()
+        if has_alpha:
+            rotated.convert("RGBA").save(buf, format="PNG")
+        else:
+            rotated.convert("RGB").save(buf, format="JPEG", quality=92)
+        return buf.getvalue()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("rotate_image_bytes(%s) failed: %s", degrees, exc)
+        return raw_bytes
+
+
 def _orient_and_deskew_garment(img: Image.Image, mask: np.ndarray | None = None) -> Image.Image:
     """Keep garment naturally upright.
 
