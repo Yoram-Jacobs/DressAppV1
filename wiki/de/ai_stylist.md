@@ -20,7 +20,7 @@ Der Arbeitsbereich **Stylist** funktioniert in den Tarifen **Kostenlos**, **Mana
 4. Lesen Sie die Antwort des Stylisten und prüfen Sie die vorgeschlagene Outfit-Karte, die Teile aus Ihrer Garderobe mit dem **Rat des Stylisten** und Wetterangaben kombiniert.
 5. Tippen Sie auf **Antwort abspielen**, um die gesprochene Audioversion in Ihrer bevorzugten Stylist-Stimme zu hören, speichern Sie den Look in Ihrer Outfit-Sammlung, teilen Sie ihn oder öffnen Sie ihn im **Outfit-Planer** bzw. in der **3D-Anprobe**, um Teile auszutauschen.
 6. Nutzen Sie die Sitzungs-Seitenleiste, um zwischen früheren Styling-Gesprächen zu wechseln oder ein neues Thema zu beginnen.
-7. Um bestimmte Teile im heutigen oder morgigen **Tageslook** zu ändern, tippen Sie auf der **Tageslook**-Karte oder in der Detailansicht auf **Bearbeiten**, wählen Sie ein oder mehrere Stücke aus (`Ein oder mehrere Teile zum Tauschen auswählen:`) und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). DressApp öffnet den **Outfit-Planer** und zeigt nur die Kategoriezeilen für diese Schichten an, während der Rest des Outfits erhalten bleibt. Wischen Sie, um Ersatzteile auszuwählen, oder tippen Sie auf **Alle Schichten anzeigen**, um auch andere Zeilen zu bearbeiten (und **Nur Auswahl anzeigen**, um die Ansicht wieder einzugrenzen). Tippen Sie auf **Tages-Look aktualisieren** (oder **Trotzdem aktualisieren**, falls ein Wärme- oder Layering-Hinweis erscheint), um direkt vor Ort zu speichern (`Tagesvorschlag aktualisiert!`, 0 zusätzliche Credits).
+7. Zum Bearbeiten des heutigen oder morgigen **Tages-Looks** oder eines gespeicherten Outfits tippen Sie auf **Bearbeiten**. Ändern Sie Name oder Beschreibung, fügen Sie Teile über **Artikel hinzufügen** hinzu (weitere Teile derselben Schicht werden bei Kälte ergänzt, Duplikate sind deaktiviert), entfernen Sie Teile mit **×** oder **Auswahl entfernen** (mindestens 1 Teil bleibt) oder wählen Sie Teile aus und tippen auf **Ausgewählte tauschen**, um nur diese Schichten im **Outfit-Planer** zu öffnen. Tippen Sie auf **Speichern** (oder **Abbrechen**). Im Planer wischen Sie zu Ersatzteilen und tippen auf **Tages-Look aktualisieren** bzw. **Outfit aktualisieren** (0 zusätzliche Credits) oder **Als neu speichern**.
 
 ## Erwartete Ergebnisse
 
@@ -35,7 +35,7 @@ Die Spracheingabe wird beim Sprechen direkt auf dem Bildschirm transkribiert, de
 
 ## Einschränkungen
 
-- Das Generieren eines brandneuen **Tageslooks** mit **Neuer Look** verbraucht im Kostenlos-Tarif 1 Credit, während das manuelle Tauschen von Teilen über **Bearbeiten** > **Ausgewählte tauschen** 0 zusätzliche Credits verbraucht.
+- Ein brandneuer **Tages-Look** über **Neuer Look** verbraucht im Kostenlos-Tarif 1 Credit. Manuelles Hinzufügen, Entfernen und Tauschen über **Bearbeiten** verbraucht 0 zusätzliche Credits.
 - Bei vorübergehenden Auslastungsspitzen in der Cloud greift DressApp automatisch auf Ihre gespeicherte Garderoben-Rotation zurück, damit Sie ohne Verlust Ihrer Arbeit weiter stöbern und Looks planen können.
 - Die Qualität der Outfits spiegelt wider, was bereits in Ihrer Garderobe digitalisiert wurde; ein kleiner Kleiderschrank ergibt weniger unterschiedliche Kombinationen.
 - Das Sprachdiktat hängt von der Spracherkennung des Browsers und Betriebssystems ab; die Texteingabe funktioniert auf jedem unterstützten Browser und Gerät.

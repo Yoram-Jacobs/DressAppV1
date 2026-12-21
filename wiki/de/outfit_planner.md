@@ -14,7 +14,7 @@ Der **Outfit-Planer** (im Web im Tab **Outfit-Planer** innerhalb von **KI-Stylis
 
 ## Schritt-für-Schritt-Anleitung
 
-1. **Outfit-Planer öffnen**: Öffnen Sie **KI-Stylist** und wechseln Sie zum Tab **Outfit-Planer** (oder öffnen Sie auf Mobilgeräten direkt den **Outfit-Planer**). Um bestimmte Teile des heutigen oder morgigen **Tageslooks** zu ändern, tippen Sie auf der **Tageslook**-Karte oder in der Detailansicht auf **Bearbeiten**, markieren Sie die zu ersetzenden Stücke (`Ein oder mehrere Teile zum Tauschen auswählen:`) und tippen Sie auf **Ausgewählte tauschen** (oder **Abbrechen**). DressApp öffnet den **Outfit-Planer** und zeigt nur die Karussells für die gewählten Schichten an, während jedes andere Teil des Vorschlags erhalten bleibt.
+1. **Outfit-Planer öffnen**: Öffnen Sie **KI-Stylist** und wechseln Sie zum **Outfit-Planer** (oder direkt auf Mobilgeräten). Zum Bearbeiten eines **Tages-Looks** oder gespeicherten Outfits tippen Sie auf **Bearbeiten**: Benennen Sie es um, passen Sie Notizen an, fügen Sie mit **Artikel hinzufügen** Teile aus dem Kleiderschrank hinzu (weitere Teile derselben Schicht werden bei Kälte ergänzt, Duplikate sind deaktiviert), entfernen Sie Teile mit **×** oder **Auswahl entfernen** (mindestens 1 Teil bleibt) oder wählen Sie Teile aus und tippen auf **Ausgewählte tauschen**, um nur diese Schichten samt Entwurf im Planer zu öffnen.
 2. **Kontext & Filter festlegen**:
    - Klicken Sie auf **7-Tage-Planer ansehen**, um Ihre Wochen-Outfits anzuzeigen, oder aktivieren Sie **Google Kalender** unter **Heutige Agenda**, um Outfits auf Ihren heutigen Zeitplan abzustimmen.
    - Grenzen Sie Ihre Garderobe über **Etikett** oder **Stil** (`Alle Stile`, `Lässig`, `Smart-Casual`, `Business`, `Formell`, `Sportlich` oder `Traditionell`) ein. Das lokale Wetter wird automatisch geladen.
@@ -40,5 +40,5 @@ Ausgewählte Kleidungsstücke werden sofort mit der Outfit-Vorschau synchronisie
 
 ## Einschränkungen
 
-- Das manuelle Zusammenstellen, Speichern und Tauschen von Teilen (einschließlich der Bearbeitung von Teilen in einem **Tageslook**) verbraucht immer 0 zusätzliche Credits; das Tippen auf **Automatik** verbraucht 1 KI-Credit pro Vorschlag.
+- Das manuelle Zusammenstellen, Speichern, Hinzufügen, Entfernen und Tauschen von Teilen (einschließlich **Tages-Look** und gespeicherter Outfits) verbraucht immer 0 zusätzliche Credits; **Auto** verbraucht 1 KI-Credit pro Vorschlag.
 - Aktive **Etikett**- und **Stil**-Filter blenden nicht passende Kleidungsstücke aus; setzen Sie Ihre Filter zurück, um Ihre gesamte Garderobe zu durchsuchen.

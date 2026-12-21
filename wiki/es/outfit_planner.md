@@ -14,7 +14,7 @@ El **Planificador** (ubicado en la pestaña **Planificador** dentro de **Estilis
 
 ## Instrucciones paso a paso
 
-1. **Abre el Planificador**: Abre **Estilista** y cambia a la pestaña **Planificador** (o abre el Planificador directamente en móvil). Para editar prendas específicas del **Look diario** de hoy o mañana, toca **Editar** en la tarjeta o vista de detalle del **Look diario**, marca las piezas que quieres reemplazar (`Toca una o más prendas para cambiarlas:`) y pulsa **Cambiar seleccionadas** (o **Cancelar**). DressApp abre el **Planificador** mostrando solo los carruseles de las capas seleccionadas mientras mantiene intactas todas las demás prendas de la sugerencia.
+1. **Abre el Planificador**: Abre **Estilista** y cambia a la pestaña **Planificador** (o ábrelo directamente en móvil). Para editar un **Look diario** o look guardado, toca **Editar**: cambia el nombre o las notas, toca **Añadir prenda** para agregar prendas de tu armario (puedes añadir varias prendas en una capa para abrigarte en frío; los duplicados están desactivados), quita prendas con **×** o **Quitar seleccionados** (deja al menos 1 prenda), o marca prendas y toca **Cambiar seleccionadas** para abrir solo esas capas con tu borrador en el planificador.
 2. **Define tu contexto y filtros**:
    - Haz clic en **Ver planificador de 7 días** para revisar tus atuendos semanales, o activa **Calendario de Google** en **La agenda de hoy** para ajustar los conjuntos al horario del día.
    - Filtra tu guardarropa usando **Etiqueta** o **Estilo** (`Todos los estilos`, `Informal`, `Elegante-casual`, `Negocios`, `Formal`, `Deportivo` o `Tradicional`). El clima local se carga automáticamente.
@@ -40,5 +40,5 @@ Las prendas seleccionadas se sincronizan al instante con la vista previa del atu
 
 ## Limitaciones
 
-- Armar, guardar y cambiar prendas manualmente (incluida la edición de piezas en un **Look diario**) siempre usa 0 créditos adicionales; tocar **Automático** consume 1 crédito de IA por cada sugerencia.
+- Armar, guardar, añadir, quitar y cambiar prendas manualmente (incluida la edición de un **Look diario** o look guardado) siempre usa 0 créditos adicionales; tocar **Auto** usa 1 crédito de IA por sugerencia.
 - Los filtros activos de **Etiqueta** y **Estilo** ocultan las prendas que no coinciden; limpia tus filtros para explorar todo tu armario.

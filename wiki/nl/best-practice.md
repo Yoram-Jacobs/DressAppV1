@@ -103,7 +103,7 @@ Zodra je kleding in **Jouw kledingkast** staat, helpen een paar snelle gewoonten
    Je kunt meerdere items tegelijk selecteren en ze allemaal hetzelfde label geven. Voor kleding die je meestal naar je werk draagt, selecteer je deze bijvoorbeeld in **Jouw kledingkast**, tik je op het **Label**-pictogram, typ je "Werk" en bevestig je. Daarna kun je die labels gebruiken in je instellingen voor **Dagelijkse outfitsuggesties**.
 
 4. **Je dagelijkse look of opgeslagen outfit bewerken**:
-   Tevreden over een outfit maar wil je één item of de notities aanpassen? Tik bij elke **Dagelijkse look** of opgeslagen outfit op **Bewerking** om naam en beschrijving te wijzigen of het rondje bij de te vervangen items aan te vinken. Tik op **Geselecteerde wisselen** om alleen die lagen in de **Outfitplanner** te openen, veeg voor vervangers en tik op **Dagelijkse look bijwerken** / **Outfit bijwerken** of **Opslaan als nieuw**.
+   Tik op **Bewerking** bij een **Dagelijkse look** of opgeslagen outfit om naam of beschrijving aan te passen, items toe te voegen met **Item toevoegen** (extra lagen bij kou, dubbele items uitgeschakeld), of te verwijderen met **×** of **Selectie verwijderen** (minstens 1 item blijft). Tik op **Opslaan** of **Annuleren**. Om items te wisselen, vink je ze aan, tik je op **Geselecteerde wisselen** en sla je in **Outfitplanner** op met **Dagelijkse look bijwerken**, **Outfit bijwerken** of **Opslaan als nieuw**.
 
 ## 6. Stylist-tips: Zo vraag je om betere outfits
 

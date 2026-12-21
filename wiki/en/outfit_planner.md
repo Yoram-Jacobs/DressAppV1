@@ -14,7 +14,7 @@ The **Outfit Planner** (the **Outfit Planner** tab inside **AI Stylist** on Web,
 
 ## Step-by-Step Instructions
 
-1. **Open the Outfit Planner**: Open **AI Stylist** and switch to the **Outfit Planner** tab (or open Outfit Planner directly on Mobile). To tweak a **Daily Look** or saved outfit, tap **Edit** to rename it, update its notes, or circle the pieces you want to replace and tap **Swap Selected**. **Outfit Planner** opens only the carousels for those layers while keeping the rest of the outfit intact.
+1. **Open the Outfit Planner**: Open **AI Stylist** and switch to the **Outfit Planner** tab (or open Outfit Planner directly on Mobile). To edit a **Daily Look** or saved outfit, tap **Edit**: rename it, edit its notes, tap **Add Item** to append garments from your closet (multiple items in the same layer are allowed for cold-weather layering, and duplicates are disabled), remove pieces with **×** or **Remove Selected** (keeping at least 1 item), or circle pieces and tap **Swap Selected** to open only those layers in the planner with your draft changes intact.
 2. **Set Your Context & Filters**:
    - Click **View 7-Day Planner** to view your weekly outfits, or turn on **Google Calendar** under **Today's Agenda** to match outfits to today's schedule.
    - Narrow your wardrobe using **Tag** or **Style** (`All Styles`, `Casual`, `Smart-Casual`, `Business`, `Formal`, `Athletic`, or `Traditional`). Local weather loads automatically.
@@ -40,5 +40,5 @@ Selected garments sync immediately with the outfit preview. Edits to a **Daily L
 
 ## Limitations
 
-- Building, saving, and swapping pieces manually (including editing a **Daily Look** or saved outfit) always use 0 extra credits; tapping **Auto** uses 1 AI credit per suggestion.
+- Building, saving, adding, removing, and swapping pieces manually (including editing a **Daily Look** or saved outfit) always use 0 extra credits; tapping **Auto** uses 1 AI credit per suggestion.
 - Active **Tag** and **Style** filters hide non-matching garments; clear your filters to browse your entire closet.

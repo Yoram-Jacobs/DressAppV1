@@ -20,7 +20,7 @@ L'espace **Styliste** fonctionne avec les forfaits **Gratuit**, **Manager** (10 
 4. Lisez la réponse du Styliste et examinez la carte de tenue proposée, qui associe des articles de votre dressing avec les **Conseils du Styliste** et le contexte météo.
 5. Appuyez sur **Lire la réponse** pour écouter la version audio dans la voix de Styliste de votre choix, enregistrez la tenue dans votre collection de tenues, partagez-la ou ouvrez-la dans le **Planificateur** ou dans **Essayage 3D** pour échanger des pièces.
 6. Utilisez le panneau latéral des sessions pour passer d'une conversation passée à une autre ou démarrer un nouveau fil de discussion.
-7. Pour changer certains articles du **Look du jour** d'aujourd'hui ou de demain, touchez **Modifier** sur la carte ou la vue détaillée du **Look du jour**, cochez un ou plusieurs articles (`Sélectionnez une ou plusieurs pièces à remplacer :`), puis touchez **Remplacer la sélection** (ou **Annuler**). DressApp ouvre **Planificateur** en affichant uniquement les lignes de catégories de ces couches tout en conservant le reste de la tenue intact. Faites glisser pour choisir des remplacements, ou touchez **Afficher toutes les couches** pour modifier aussi d'autres lignes (et **Uniquement la sélection** pour réduire à nouveau l'affichage). Touchez **Mettre à jour le look** (ou **Mettre à jour quand même** si un avertissement de chaleur ou de superposition apparaît) pour enregistrer sur place (`Suggestion du jour mise à jour !`, 0 crédit supplémentaire).
+7. Pour mettre à jour le **Look du jour** d'aujourd'hui ou de demain, ou une tenue enregistrée, touchez **Modifier**. Changez le nom ou les notes, ajoutez des pièces avec **Ajouter un article** (les couches en plus s'ajoutent par temps froid, doublons désactivés), retirez-en avec **×** ou **Retirer la sélection** (gardez au moins 1 pièce), ou cochez des pièces et touchez **Remplacer la sélection** pour ouvrir uniquement ces couches dans **Planificateur**. Touchez **Enregistrer** (ou **Annuler**). Dans le planificateur, glissez pour choisir des remplaçantes, puis touchez **Mettre à jour le look** ou **Mettre à jour la tenue** (0 crédit supplémentaire) ou **Enregistrer comme nouvelle**.
 
 ## Résultats attendus
 
@@ -36,6 +36,6 @@ La saisie vocale est transcrite à l'écran pendant que vous parlez, le Styliste
 ## Limites
 
 - Lors des pics temporaires de charge cloud, DressApp bascule automatiquement sur la rotation de votre dressing enregistré afin que vous puissiez continuer à parcourir et planifier des tenues sans perdre votre travail.
-- Générer un tout nouveau **Look du jour** avec **Nouveau look** utilise 1 crédit sur le forfait Gratuit, alors que remplacer des pièces manuellement avec **Modifier** > **Remplacer la sélection** consomme 0 crédit supplémentaire.
+- Générer un nouveau **Look du jour** avec **Nouveau look** utilise 1 crédit en Gratuit, tandis qu'ajouter, retirer ou remplacer des pièces via **Modifier** utilise 0 crédit supplémentaire.
 - La qualité des tenues dépend de ce qui est déjà numérisé dans votre dressing ; un petit dressing offre moins de combinaisons distinctes.
 - La dictée vocale dépend de la prise en charge de la reconnaissance vocale par votre navigateur et votre système d'exploitation ; la saisie au clavier fonctionne sur tous les navigateurs et appareils pris en charge.

@@ -14,7 +14,7 @@ Met de **Planner** (te vinden op het tabblad **Planner** in **Stylist** op web, 
 
 ## Stapsgewijze instructies
 
-1. **Open de Planner**: Open **Stylist** en schakel naar het tabblad **Planner** (of open Planner rechtstreeks op mobiel). Om specifieke items uit de **Dagelijkse look** van vandaag of morgen te bewerken, tik je op **Bewerking** op de kaart of detailweergave van de **Dagelijkse look**, vink je de items aan die je wilt vervangen (`Tik op een of meer items om te wisselen:`) en tik je op **Geselecteerde wisselen** (of **Annuleren**). DressApp opent **Planner** en toont alleen de carrousels voor de geselecteerde lagen terwijl elk ander item in de suggestie intact blijft.
+1. **Open de Planner**: Open **Stylist** en ga naar het tabblad **Outfitplanner** (of open deze direct op mobiel). Tik op **Bewerking** bij een **Dagelijkse look** of opgeslagen outfit: wijzig naam of notities, voeg items toe met **Item toevoegen** (extra items in dezelfde laag worden toegevoegd voor laagjes bij kou en dubbele items zijn uitgeschakeld), verwijder items met **×** of **Selectie verwijderen** (minstens 1 item blijft), of vink rondjes aan en tik op **Geselecteerde wisselen** om alleen die lagen met je concept te openen.
 2. **Stel je context & filters in**:
    - Klik op **7-daagse planner bekijken** om je outfits voor de week te bekijken, of schakel **Google Agenda** in onder **Agenda van vandaag** om outfits af te stemmen op je dagprogramma.
    - Verfijn je garderobe met **Label** of **Stijl** (`Alle stijlen`, `Alledaags`, `Slim-casual`, `Zakelijk`, `Formeel`, `Sportief` of `Traditioneel`). Het lokale weer wordt automatisch geladen.
@@ -40,5 +40,5 @@ Geselecteerde kledingstukken worden direct gesynchroniseerd met de outfitpreview
 
 ## Beperkingen
 
-- Handmatig outfits samenstellen, opslaan en items wisselen (inclusief het bewerken van items in een **Dagelijkse look**) kost altijd 0 extra credits; tikken op **Auto** verbruikt 1 AI-credit per suggestie.
+- Handmatig outfits samenstellen, opslaan, toevoegen, verwijderen en wisselen (ook bij een **Dagelijkse look** of opgeslagen outfit) kost altijd 0 extra credits; **Auto** gebruikt 1 AI-credit per voorstel.
 - Actieve filters voor **Label** en **Stijl** verbergen kledingstukken die niet overeenkomen; wis je filters om door je volledige kast te bladeren.

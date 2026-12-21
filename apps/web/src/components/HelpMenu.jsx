@@ -1449,7 +1449,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                       {[
                         t("help.planner_step1", {
                           defaultValue:
-                            "Open **AI Stylist** and switch to **Outfit Planner**. To tweak an existing **Daily Look** or saved outfit, tap **Edit**, circle the pieces you want to replace, and tap **Swap Selected** to open only those layers in the planner.",
+                            "Open **AI Stylist** and switch to **Outfit Planner**. To edit a **Daily Look** or saved outfit, tap **Edit**: add pieces with **Add Item** (extra items in a layer append for cold-weather layering), remove pieces with **×** or **Remove Selected** (keeping at least one item), or circle pieces and tap **Swap Selected** to open only those layers in the planner.",
                         }),
                         t("help.planner_step2", {
                           defaultValue:
@@ -1469,7 +1469,7 @@ export default function HelpMenu({ initialTab, onClose }) {
                         }),
                         t("help.planner_step6", {
                           defaultValue:
-                            "Tap **Save Outfit** to keep a new look, **Share** it, or open **3D Try-On**. When editing an existing outfit, tap **Update Daily Look** or **Update Outfit** to save changes in place, or tap **Save as New** to keep the original and save a new version.",
+                            "Tap **Save Outfit** to keep a new look, **Share** it, or open **3D Try-On**. When editing inline, tap **Save** to keep your changes (or **Cancel** to discard them); in the planner, tap **Update Daily Look** or **Update Outfit** to save in place, or **Save as New** to keep the original.",
                         }),
                       ].map((text, idx) => (
                         <li key={idx} className="flex items-start gap-3">

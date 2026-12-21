@@ -20,7 +20,7 @@ L'area di lavoro **Stilista** funziona sui piani **Free**, **Manager** (10 $/mes
 4. Leggi la risposta dello Stilista e controlla la scheda outfit suggerita, che abbina capi del tuo armadio con il **Consiglio dello Stilista** e il contesto meteo.
 5. Tocca **Riproduci risposta** per ascoltare la versione audio parlata con la tua voce Stilista preferita, salva il look nella tua raccolta di outfit, condividilo oppure aprilo nel **Pianificatore** o in **Prova 3D** per sostituire qualche capo.
 6. Usa la barra laterale delle sessioni per passare da una conversazione di styling precedente all'altra o avviare una nuova discussione.
-7. Per cambiare capi specifici nel **Look del giorno** di oggi o domani, tocca **Modifica** sulla scheda o nella vista dettaglio del **Look del giorno**, seleziona uno o più capi (`Seleziona uno o più capi da sostituire:`) e tocca **Sostituisci selezionati** (o **Annulla**). DressApp apre **Pianificatore** mostrando solo le righe di categoria di quegli strati, mantenendo intatto il resto dell'outfit. Scorri per scegliere i capi sostitutivi, oppure tocca **Mostra tutti gli strati** per modificare anche altre righe (e **Solo selezionati** per restringere di nuovo la vista). Tocca **Aggiorna look del giorno** (oppure **Aggiorna comunque** se appare un avviso di calore o stratificazione) per salvare sul posto (`Suggerimento del giorno aggiornato!`, 0 crediti aggiuntivi).
+7. Per aggiornare il **Look del giorno** di oggi o domani, o un outfit salvato, tocca **Modifica**. Cambia nome o note, aggiungi capi con **Aggiungi capo** (i capi extra si aggiungono per il freddo e i duplicati sono disattivati), rimuovi capi con **×** o **Rimuovi selezionati** (resta almeno 1 capo), oppure seleziona i capi e tocca **Sostituisci selezionati** per aprire solo quei livelli nel **Planner Outfit**. Tocca **Salva** (o **Annulla**). Nel planner scorri per scegliere i sostituti e tocca **Aggiorna look del giorno** o **Aggiorna outfit** (0 crediti extra) oppure **Salva come nuovo**.
 
 ## Risultati attesi
 
@@ -36,6 +36,6 @@ L'input vocale viene trascritto sullo schermo mentre parli, lo Stilista selezion
 ## Limitazioni
 
 - Durante temporanei picchi di capacità cloud, DressApp passa alla rotazione salvata del tuo armadio così puoi continuare a sfogliare e pianificare look senza perdere il lavoro.
-- Generare un **Look del giorno** nuovo con **Nuovo look** consuma 1 credito su Free, mentre sostituire capi manualmente con **Modifica** > **Sostituisci selezionati** usa 0 crediti aggiuntivi.
+- Generare un nuovo **Look del giorno** con **Nuovo look** consuma 1 credito nel piano Gratuito, mentre aggiungere, rimuovere o sostituire capi da **Modifica** consuma 0 crediti extra.
 - La qualità degli outfit riflette ciò che è già digitalizzato nel tuo armadio; un armadio ridotto produce un numero minore di combinazioni distinte.
 - La dettatura vocale si basa sul supporto al riconoscimento vocale del browser e del sistema operativo; la digitazione funziona su ogni browser e dispositivo supportato.

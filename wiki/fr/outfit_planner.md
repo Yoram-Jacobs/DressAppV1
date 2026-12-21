@@ -14,7 +14,7 @@ Le **Planificateur** (situé dans l'onglet **Planificateur** à l'intérieur de 
 
 ## Instructions étape par étape
 
-1. **Ouvrir le Planificateur** : Ouvrez **Styliste** puis passez à l'onglet **Planificateur** (ou ouvrez directement le Planificateur sur Mobile). Pour modifier des articles précis du **Look du jour** d'aujourd'hui ou de demain, touchez **Modifier** sur la carte ou la vue détaillée du **Look du jour**, cochez les articles à remplacer (`Sélectionnez une ou plusieurs pièces à remplacer :`), puis touchez **Remplacer la sélection** (ou **Annuler**). DressApp ouvre **Planificateur** en affichant uniquement les carrousels des couches sélectionnées tout en conservant intacts tous les autres articles de la suggestion.
+1. **Ouvrir le Planificateur** : Ouvrez **Styliste IA** et passez à l'onglet **Planificateur** (ou ouvrez-le directement sur mobile). Pour modifier un **Look du jour** ou une tenue enregistrée, touchez **Modifier** : changez le nom ou les notes, ajoutez des pièces avec **Ajouter un article** (les pièces supplémentaires d'une couche s'ajoutent pour superposer par temps froid et les doublons sont désactivés), retirez-en avec **×** ou **Retirer la sélection** (gardez au moins 1 pièce), ou cochez des pièces et touchez **Remplacer la sélection** pour ouvrir uniquement ces couches avec votre brouillon.
 2. **Définir votre contexte et vos filtres** :
    - Cliquez sur **Voir le planificateur sur 7 jours** pour consulter vos tenues de la semaine, ou activez **Google Agenda** sous **Agenda du jour** afin d'adapter les tenues à votre programme du jour.
    - Affinez votre garde-robe avec **Étiquette** ou **Style** (`Tous les styles`, `Décontracté`, `Chic décontracté`, `Professionnel`, `Formel`, `Sport` ou `Traditionnel`). La météo locale se charge automatiquement.
@@ -40,5 +40,5 @@ Les vêtements sélectionnés se synchronisent immédiatement avec l'aperçu de 
 
 ## Limites
 
-- Composer, enregistrer et remplacer des pièces manuellement (y compris modifier les pièces d'un **Look du jour**) consomme toujours 0 crédit supplémentaire ; appuyer sur **Automatique** utilise 1 crédit IA par suggestion.
+- Composer, enregistrer, ajouter, retirer et remplacer des pièces manuellement (y compris sur un **Look du jour** ou une tenue enregistrée) utilise toujours 0 crédit supplémentaire ; toucher **Auto** utilise 1 crédit IA par suggestion.
 - Les filtres **Étiquette** et **Style** actifs masquent les vêtements qui ne correspondent pas ; effacez vos filtres pour parcourir l'ensemble de votre dressing.

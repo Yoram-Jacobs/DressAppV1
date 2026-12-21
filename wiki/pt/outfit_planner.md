@@ -14,7 +14,7 @@ O **Planejador** (localizado na aba **Planejador** dentro de **Estilista** na We
 
 ## Instruções Passo a Passo
 
-1. **Abra o Planejador**: Abra **Estilista** e mude para a aba **Planejador** (ou abra o **Planejador** diretamente no Celular). Para editar itens específicos do **Look diário** de hoje ou de amanhã, toque em **Editar** no cartão ou na tela de detalhes do **Look diário**, marque os itens que deseja substituir (`Toque em uma ou mais peças para trocar:`) e toque em **Trocar selecionadas** (ou **Cancelar**). O DressApp abre o **Planejador** exibindo apenas os carrosséis das camadas selecionadas, mantendo intactos todos os outros itens da sugestão.
+1. **Abra o Planejador**: Abra **Estilista** e mude para a aba **Planejador** (ou abra direto no celular). Para editar um **Look diário** ou look salvo, toque em **Editar**: altere o nome ou a descrição, toque em **Adicionar peça** para anexar itens do guarda-roupa (várias peças na mesma camada são permitidas para camadas no frio e itens duplicados ficam desativados), remova com **×** ou **Remover selecionados** (mantenha pelo menos 1 peça), ou marque peças e toque em **Trocar selecionadas** para abrir apenas essas camadas com seu rascunho.
 2. **Defina seu Contexto e Filtros**:
    - Clique em **Ver planejador de 7 dias** para ver os looks da semana, ou ative o **Google Agenda** em **Agenda de hoje** para alinhar os looks à agenda de hoje.
    - Filtre seu guarda-roupa usando **Etiqueta** ou **Estilo** (`Todos os estilos`, `Casual`, `Esporte fino`, `Negócios`, `Formal`, `Esportivo` ou `Tradicional`). O clima local carrega automaticamente.
@@ -40,5 +40,5 @@ As peças selecionadas sincronizam na hora com a prévia do look e as edições 
 
 ## Limitações
 
-- Montar, salvar e trocar peças manualmente (incluindo editar peças em um **Look diário**) consome sempre 0 créditos extras; tocar em **Auto** consome 1 crédito de IA por sugestão.
+- Montar, salvar, adicionar, remover e trocar peças manualmente (inclusive em um **Look diário** ou look salvo) usa sempre 0 créditos extras; **Auto** usa 1 crédito de IA por sugestão.
 - Filtros ativos de **Etiqueta** e **Estilo** ocultam peças que não correspondem; limpe os filtros para navegar por todo o guarda-roupa.

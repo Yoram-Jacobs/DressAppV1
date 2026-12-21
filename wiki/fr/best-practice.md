@@ -103,7 +103,7 @@ Une fois vos vêtements dans **Votre dressing**, quelques habitudes simples aide
    Vous pouvez sélectionner plusieurs articles à la fois et leur attribuer la même étiquette. Par exemple, pour les vêtements que vous portez habituellement au travail, sélectionnez-les dans **Votre dressing**, touchez l'icône **Étiquette**, saisissez « Travail » et confirmez. Vous pourrez ensuite utiliser ces étiquettes dans les paramètres de **Suggestion de tenue quotidienne**.
 
 4. **Modifier un look du jour ou une tenue enregistrée** :
-   La tenue vous plaît mais vous voulez changer une pièce ou les notes ? Touchez **Modifier** sur un **Look du jour** ou une tenue enregistrée pour changer le nom, la description ou cocher les pièces à remplacer. Touchez **Remplacer la sélection** pour ouvrir uniquement ces couches dans le **Planificateur**, faites défiler pour choisir un remplacement, puis touchez **Mettre à jour le look** / **Mettre à jour la tenue** ou **Enregistrer comme nouvelle**.
+   Touchez **Modifier** sur un **Look du jour** ou une tenue enregistrée pour changer le nom ou la description, ajouter des pièces avec **Ajouter un article** (couches en plus pour le froid, doublons désactivés), ou retirer des pièces avec **×** ou **Retirer la sélection** (gardez au moins 1 pièce). Touchez **Enregistrer** ou **Annuler**. Pour remplacer des pièces, cochez-les, touchez **Remplacer la sélection**, puis enregistrez dans **Planificateur** avec **Mettre à jour le look**, **Mettre à jour la tenue** ou **Enregistrer comme nouvelle**.
 
 ## 6. Conseils Styliste : Comment demander de meilleures tenues
 

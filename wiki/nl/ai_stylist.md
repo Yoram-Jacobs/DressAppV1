@@ -20,7 +20,7 @@ De **Stylist**-werkruimte werkt op de abonnementen **Gratis**, **Manager** ($10/
 4. Lees het antwoord van de Stylist en bekijk de voorgestelde outfitkaart, die items uit je kast combineert met **Stylistadvies** en weercontext.
 5. Tik op **Antwoord afspelen** om de gesproken audioversie te horen in jouw gekozen Stylist-stem, sla de look op in je outfitcollectie, deel hem of open hem in de **Planner** of **3D passen** om stukken te wisselen.
 6. Gebruik de sessiezijbalk om tussen eerdere stylinggesprekken te schakelen of een nieuw gesprek te starten.
-7. Om specifieke items in de **Dagelijkse look** van vandaag of morgen aan te passen, tik je op **Bewerking** op de kaart of detailweergave van de **Dagelijkse look**, vink je een of meer items aan (`Tik op een of meer items om te wisselen:`) en tik je op **Geselecteerde wisselen** (of **Annuleren**). DressApp opent **Planner** met alleen de categorierijen voor die lagen, terwijl de rest van de outfit intact blijft. Veeg om vervangingen te kiezen, of tik op **Alle lagen tonen** om ook andere rijen te bewerken (en op **Alleen selectie** om weer te versmallen). Tik op **Dagelijkse look bijwerken** (of op **Toch bijwerken** als er een warmte- of laagjeswaarschuwing verschijnt) om ter plekke op te slaan (`Dagelijkse suggestie bijgewerkt!`, 0 extra credits).
+7. Tik op **Bewerking** om de **Dagelijkse look** van vandaag of morgen of een opgeslagen outfit bij te werken. Pas naam of beschrijving aan, voeg items toe met **Item toevoegen** (extra lagen worden toegevoegd bij kou, dubbele items zijn uitgeschakeld), verwijder items met **×** of **Selectie verwijderen** (minstens 1 item blijft), of vink rondjes aan en tik op **Geselecteerde wisselen** om alleen die lagen in **Outfitplanner** te openen. Tik op **Opslaan** (of **Annuleren**). Kies vervangers in de planner en tik op **Dagelijkse look bijwerken** of **Outfit bijwerken** (0 extra credits), of op **Opslaan als nieuw**.
 
 ## Verwachte resultaten
 
@@ -36,6 +36,6 @@ Spraakinvoer wordt tijdens het spreken uitgeschreven op het scherm, de Stylist k
 ## Beperkingen
 
 - Tijdens tijdelijke pieken in de cloudcapaciteit schakelt DressApp terug naar je opgeslagen kastrotatie zodat je zonder onderbreking kunt blijven bladeren en looks kunt plannen.
-- Een gloednieuwe **Dagelijkse look** genereren met **Nieuwe look** gebruikt 1 credit op Gratis, terwijl handmatig items wisselen met **Bewerking** > **Geselecteerde wisselen** 0 extra credits kost.
+- Een nieuwe **Dagelijkse look** genereren met **Nieuwe look** gebruikt 1 credit op Gratis; handmatig toevoegen, verwijderen en wisselen via **Bewerking** kost 0 extra credits.
 - De kwaliteit van outfits weerspiegelt wat er al in je kast is gedigitaliseerd; een kleine kast levert minder verschillende combinaties op.
 - Spraakdictatie is afhankelijk van browser- en besturingssysteemondersteuning voor spraakherkenning; typen werkt op elke ondersteunde browser en elk ondersteund apparaat.

@@ -103,7 +103,7 @@ Una vez que tu ropa esté en **Tu armario**, unos pocos hábitos rápidos ayudan
    Puedes seleccionar varias prendas a la vez y asignarles la misma etiqueta a todas. Por ejemplo, para la ropa que sueles usar en el trabajo, selecciónala en **Tu armario**, toca el ícono **Etiqueta**, escribe `"Trabajo"` y confirma. Después podrás usar esas etiquetas en los ajustes de **Sugerencia diaria de atuendo**.
 
 4. **Editar tu look diario o look guardado**:
-   ¿Te gusta el look pero quieres cambiar una prenda o las notas? Toca **Editar** en cualquier **Look diario** o look guardado para cambiar el nombre, actualizar la descripción o marcar el círculo de las prendas a reemplazar. Toca **Cambiar seleccionadas** para abrir solo esas capas en el **Planificador**, desliza para elegir reemplazos y toca **Actualizar look diario** / **Actualizar look** o **Guardar como nuevo**.
+   Toca **Editar** en cualquier **Look diario** o look guardado para cambiar el nombre o la descripción, añadir prendas con **Añadir prenda** (las capas extra se agregan para el frío y los duplicados están desactivados), o quitar prendas con **×** o **Quitar seleccionados** (deja al menos 1 prenda). Toca **Guardar** o **Cancelar**. Para cambiar prendas, márcalas, toca **Cambiar seleccionadas** y guarda en el **Planificador** con **Actualizar look diario**, **Actualizar look** o **Guardar como nuevo**.
 
 ## 6. Consejos para el Estilista: Cómo Pedir Mejores Atuendos
 

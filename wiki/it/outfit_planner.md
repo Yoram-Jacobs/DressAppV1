@@ -14,7 +14,7 @@ Il **Pianificatore** (situato nella scheda **Pianificatore** dentro **Stilista I
 
 ## Istruzioni passo dopo passo
 
-1. **Apri il Pianificatore**: Apri **Stilista IA** e passa alla scheda **Pianificatore** (oppure apri direttamente Pianificatore su Mobile). Per modificare capi specifici dal **Look del giorno** di oggi o domani, tocca **Modifica** sulla scheda o nella vista dettaglio del **Look del giorno**, seleziona i capi da sostituire (`Seleziona uno o più capi da sostituire:`) e tocca **Sostituisci selezionati** (o **Annulla**). DressApp apre **Pianificatore** mostrando solo i caroselli degli strati selezionati, mantenendo intatti tutti gli altri capi della proposta.
+1. **Apri il Pianificatore**: Apri **Stilista IA** e passa alla scheda **Planner Outfit** (o aprilo direttamente su mobile). Per modificare un **Look del giorno** o un outfit salvato, tocca **Modifica**: cambia nome o note, tocca **Aggiungi capo** per aggiungere capi dal guardaroba (più capi nello stesso livello si aggiungono per vestirti a strati quando fa freddo e i duplicati sono disattivati), rimuovi capi con **×** o **Rimuovi selezionati** (resta almeno 1 capo), oppure seleziona i capi e tocca **Sostituisci selezionati** per aprire solo quei livelli con la bozza nel planner.
 2. **Imposta contesto e filtri**:
    - Fai clic su **Pianificatore a 7 giorni** per consultare gli outfit settimanali, oppure attiva **Calendario Google** sotto **L'ordine del giorno di oggi** per abbinare gli outfit ai tuoi impegni odierni.
    - Restringi il guardaroba usando **Etichetta** o **Stile** (`Tutti gli stili`, `Casual`, `Elegante-casual`, `Business`, `Formale`, `Sportivo` o `Tradizionale`). Il meteo locale si carica automaticamente.
@@ -40,5 +40,5 @@ I capi selezionati si sincronizzano subito con l'anteprima dell'outfit e le modi
 
 ## Limitazioni
 
-- Creare, salvare e sostituire capi manualmente (inclusa la modifica di capi su un **Look del giorno**) utilizza sempre 0 crediti aggiuntivi; toccare **Automatico** utilizza 1 credito IA per ogni suggerimento.
+- Creare, salvare, aggiungere, rimuovere e sostituire capi manualmente (inclusa la modifica di un **Look del giorno** o outfit salvato) usa sempre 0 crediti extra; **Auto** usa 1 credito IA per proposta.
 - I filtri **Etichetta** e **Stile** attivi nascondono i capi non corrispondenti; azzera i filtri per sfogliare l'intero armadio.

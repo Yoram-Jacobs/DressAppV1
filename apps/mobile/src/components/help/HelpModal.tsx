@@ -386,12 +386,12 @@ export function HelpModal() {
             defaultValue: 'Mix, match, layer, and preview complete outfits tailored to your schedule, weather, and personal style:',
           }),
           [
-            t('help.planner_step1', { defaultValue: 'Open **AI Stylist** and switch to **Outfit Planner**. To tweak an existing **Daily Look** or saved outfit, tap **Edit**, circle the pieces you want to replace, and tap **Swap Selected** to open only those layers in the planner.' }),
+            t('help.planner_step1', { defaultValue: 'Open **AI Stylist** and switch to **Outfit Planner**. To edit a **Daily Look** or saved outfit, tap **Edit**: add pieces with **Add Item** (extra items in a layer append for cold-weather layering), remove pieces with **×** or **Remove Selected** (keeping at least one item), or circle pieces and tap **Swap Selected** to open only those layers in the planner.' }),
             t('help.planner_step2', { defaultValue: "Filter garments by **Tag** or **Style**, turn on **Google Calendar** under **Today's Agenda**, or check the **7-Day Planner**." }),
             t('help.planner_step3', { defaultValue: 'Choose **Separates** or **Full Body**, then swipe or tap and **Lock** the 5 slots on mobile.' }),
             t('help.planner_step4', { defaultValue: "Tap **Auto** (1 AI credit) to let your Stylist build a weather- and calendar-ready outfit with **Stylist's Advice**." }),
             t('help.planner_step5', { defaultValue: 'Check any **Needs Attention** warmth or layering tip and compare **With Outerwear** and **Without Outerwear** views.' }),
-            t('help.planner_step6', { defaultValue: 'Tap **Save Outfit** to keep a new look, **Share** it, or open **3D Try-On**. When editing an existing outfit, tap **Update Daily Look** or **Update Outfit** to save changes in place, or tap **Save as New** to keep the original and save a new version.' }),
+            t('help.planner_step6', { defaultValue: 'Tap **Save Outfit** to keep a new look, **Share** it, or open **3D Try-On**. When editing inline, tap **Save** to keep your changes (or **Cancel** to discard them); in the planner, tap **Update Daily Look** or **Update Outfit** to save in place, or **Save as New** to keep the original.' }),
           ],
         );
 

@@ -20,7 +20,7 @@ El espacio de trabajo de **Estilista** funciona en los planes **Gratuito**, **Ma
 4. Lee la respuesta del Estilista y revisa la tarjeta del atuendo sugerido, que combina prendas de tu armario con los **Consejos del estilista** y el contexto del clima.
 5. Toca **Reproducir respuesta** para escuchar la versión hablada con tu voz de Estilista preferida, guarda el look en tu colección de conjuntos, compártelo o ábrelo en el **Planificador** o en el **Probador 3D** para intercambiar piezas.
 6. Usa la barra lateral de sesiones para cambiar entre conversaciones anteriores o iniciar un hilo nuevo.
-7. Para cambiar prendas específicas en el **Look diario** de hoy o mañana, toca **Editar** en la tarjeta o vista de detalle del **Look diario**, marca una o más piezas (`Toca una o más prendas para cambiarlas:`) y pulsa **Cambiar seleccionadas** (o **Cancelar**). DressApp abre el **Planificador** mostrando solo las filas de categorías de esas capas mientras mantiene intacto el resto del conjunto. Desliza para elegir reemplazos o toca **Mostrar todas las capas** para editar otras filas también (y **Solo seleccionadas** para volver a reducir la vista). Toca **Actualizar look diario** (o **Actualizar de todos modos** si aparece un aviso de abrigo o capas) para guardar en el lugar (`¡Sugerencia diaria actualizada!`, 0 créditos adicionales).
+7. Para actualizar el **Look diario** de hoy o mañana, o cualquier look guardado, toca **Editar**. Cambia el nombre o las notas, añade prendas con **Añadir prenda** (las capas extra se agregan para el frío y los duplicados están desactivados), quita prendas con **×** o **Quitar seleccionados** (deja al menos 1 prenda), o marca prendas y toca **Cambiar seleccionadas** para abrir solo esas capas en el **Planificador**. Toca **Guardar** (o **Cancelar**). En el planificador desliza para elegir reemplazos y toca **Actualizar look diario** o **Actualizar look** (0 créditos extra), o **Guardar como nuevo**.
 
 ## Resultados esperados
 
@@ -35,7 +35,7 @@ La entrada de voz se transcribe en pantalla mientras hablas, el Estilista selecc
 
 ## Limitaciones
 
-- Generar un **Look diario** totalmente nuevo con **Nuevo look** usa 1 crédito en el plan Gratuito, mientras que cambiar prendas manualmente con **Editar** > **Cambiar seleccionadas** usa 0 créditos adicionales.
+- Generar un **Look diario** nuevo con **Nuevo look** usa 1 crédito en Gratis, mientras que añadir, quitar o cambiar prendas manualmente desde **Editar** usa 0 créditos adicionales.
 - Durante picos temporales de capacidad en la nube, DressApp recurre a la rotación guardada de tu armario para que puedas seguir explorando y planificando looks sin perder tu trabajo.
 - La calidad de los atuendos refleja lo que ya está digitalizado en tu armario; un armario pequeño produce menos combinaciones distintas.
 - El dictado por voz depende de la compatibilidad de reconocimiento de voz del navegador y del sistema operativo; escribir funciona en todos los navegadores y dispositivos compatibles.
