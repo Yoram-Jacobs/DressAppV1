@@ -1,14 +1,13 @@
 /**
  * apps/mobile/src/components/shopping/SizeAssistantSheet.tsx
  *
- * Personalized Brand Size Guide & instant page/link/chart-image checker
- * bottom sheet displayed over StoreWebViewBrowser.
- *
- * Supports 3 instant matching paths without leaving the store page:
- *   1. Read HTML size-chart table text from the live WebView DOM
- *   2. Pick a detected in-page size-chart image (AliExpress / SHEIN / Zara!)
- *      → fetched natively (zero CORS) and sent as base64 to Gemini Vision
- *   3. Upload a screenshot directly from gallery/camera or check product URL
+ * Clean, single-purpose Size Assistant sheet shown over StoreWebViewBrowser:
+ *   - Personalized Brand Size Guide (Top / Bottoms / Footwear) + Brand Fit Tip
+ *   - ONE primary action: "Check Current Page Size" (reads structured DOM table
+ *     with garment_type & product image preview — no duplicate URL bar!)
+ *   - Shows in-page chart image picker ONLY when genuine chart-keyword images exist
+ *   - Direct Gallery / Camera screenshot upload right in the sheet (no bouncing
+ *     to another screen that repeats the blocked yellow banner!)
  */
 
 import React, { useEffect, useState } from 'react';
@@ -16,13 +15,10 @@ import {
   ActivityIndicator,
   Alert,
   I18nManager,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -34,7 +30,6 @@ import { useTranslation } from 'react-i18next';
 import {
   calculateBrandSizes,
   getBrandFitTipKey,
-  normalizeShoppingUrl,
 } from '@dressapp/api-client';
 import { closet, misc } from '@mobile/lib/api';
 import { closetStore } from '@mobile/lib/stores/closetStore';
@@ -57,6 +52,8 @@ export interface ExtractedDomChartData {
   text: string | null;
   imageUrls: string[];
   pageTitle?: string | null;
+  productImage?: string | null;
+  garmentType?: string | null;
 }
 
 interface SizeAssistantSheetProps {
@@ -65,7 +62,6 @@ interface SizeAssistantSheetProps {
   currentUrl: string;
   user: any;
   onClose: () => void;
-  onOpenScanner: (url: string, storeName: string) => void;
   onOpenMeasurements?: () => void;
   onOpenPricing?: () => void;
   onViewInCloset?: (itemId: string) => void;
@@ -98,7 +94,6 @@ export function SizeAssistantSheet({
   currentUrl,
   user,
   onClose,
-  onOpenScanner,
   onOpenMeasurements,
   onOpenPricing,
   onViewInCloset,
@@ -109,10 +104,10 @@ export function SizeAssistantSheet({
   const insets = useSafeAreaInsets();
   const isRtl = I18nManager.isRTL;
 
-  const [urlInput, setUrlInput] = useState(currentUrl || '');
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzingImageUrl, setAnalyzingImageUrl] = useState<string | null>(null);
   const [detectedImages, setDetectedImages] = useState<string[]>([]);
+  const [pageMeta, setPageMeta] = useState<{ title?: string | null; image?: string | null; garmentType?: string | null }>({});
   const [result, setResult] = useState<SizeAnalysisResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isCreditError, setIsCreditError] = useState(false);
@@ -121,24 +116,24 @@ export function SizeAssistantSheet({
 
   useEffect(() => {
     if (visible) {
-      setUrlInput(currentUrl || store?.url || '');
       setErrorMsg(null);
       setIsCreditError(false);
-      // Pre-scan page DOM for chart images quietly so AliExpress/etc. show 1-tap chart chips
+      // Silently scan the open page for genuine chart-keyword images & product metadata
       if (requestDomChart) {
         requestDomChart()
           .then((dom) => {
-            if (Array.isArray(dom?.imageUrls) && dom.imageUrls.length > 0) {
-              setDetectedImages(dom.imageUrls);
-            } else {
-              setDetectedImages([]);
-            }
+            setDetectedImages(Array.isArray(dom?.imageUrls) ? dom.imageUrls : []);
+            setPageMeta({
+              title: dom?.pageTitle || null,
+              image: dom?.productImage || null,
+              garmentType: dom?.garmentType || null,
+            });
           })
           .catch(() => setDetectedImages([]));
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, currentUrl, store?.url]);
+  }, [visible, currentUrl]);
 
   if (!store) return null;
 
@@ -165,24 +160,74 @@ export function SizeAssistantSheet({
     }
   };
 
-  const analyzeChartBase64 = async (b64: string, pageTitle?: string | null) => {
-    const chartRes = await misc.analyzeChart({
-      chart_screenshot_b64: b64,
-      store: store.name,
-      page_url: currentUrl || urlInput || undefined,
-      page_title: pageTitle || undefined,
-      user_preferred_units: units,
-    });
-    setResult({
-      product: {
-        url: currentUrl || urlInput || store.url,
-        title: pageTitle || `${store.name} Item`,
-        brand: store.name,
-        store: store.name,
-        garment_type: chartRes?.garment_type || undefined,
-      },
-      recommendation: chartRes,
-    });
+  const handleCheckCurrentPage = async () => {
+    setAnalyzing(true);
+    setErrorMsg(null);
+    setIsCreditError(false);
+    setResult(null);
+    setAddedItem(null);
+
+    try {
+      let domData: ExtractedDomChartData | null = null;
+      if (requestDomChart) {
+        domData = await requestDomChart();
+        setDetectedImages(Array.isArray(domData?.imageUrls) ? domData.imageUrls : []);
+        setPageMeta({
+          title: domData?.pageTitle || null,
+          image: domData?.productImage || null,
+          garmentType: domData?.garmentType || null,
+        });
+      }
+
+      // 1. Live structured DOM table (e.g. open SHEIN / Zara / ASOS Size Guide modal)
+      if (domData?.text && domData.text.trim().length > 20) {
+        const chartRes = await misc.analyzeChart({
+          chart_text: domData.text,
+          garment_type: domData.garmentType || undefined,
+          store: store.name,
+          page_url: currentUrl || store.url,
+          page_title: domData.pageTitle || undefined,
+          user_preferred_units: units,
+        });
+        setResult({
+          product: {
+            url: currentUrl || store.url,
+            title: domData.pageTitle || `${store.name} Item`,
+            brand: store.name,
+            store: store.name,
+            image_url: domData.productImage || undefined,
+            garment_type: chartRes?.garment_type || domData.garmentType || undefined,
+          },
+          recommendation: chartRes,
+        });
+        return;
+      }
+
+      // 2. Fallback: server URL fetch (only useful for stores with public static size charts)
+      if (currentUrl) {
+        const data = await misc.analyzeUrl({
+          url: currentUrl,
+          title: domData?.pageTitle || undefined,
+          user_preferred_units: units,
+        });
+        setResult(data);
+      } else {
+        setErrorMsg(
+          t('shareTarget.manualNeededDesc', {
+            defaultValue:
+              'Open the Size Guide on this page and tap Check Current Page Size again, or upload a screenshot below.',
+          }),
+        );
+      }
+    } catch (err: any) {
+      handleApiError(
+        err,
+        'shoppingHub.analysisFailed',
+        'Could not find a size chart on this page. Open the Size Guide popup or upload a screenshot below.',
+      );
+    } finally {
+      setAnalyzing(false);
+    }
   };
 
   const handleAnalyzeInPageImage = async (imgUrl: string) => {
@@ -203,7 +248,25 @@ export function SizeAssistantSheet({
         );
         return;
       }
-      await analyzeChartBase64(b64);
+      const chartRes = await misc.analyzeChart({
+        chart_screenshot_b64: b64,
+        garment_type: pageMeta.garmentType || undefined,
+        store: store.name,
+        page_url: currentUrl || store.url,
+        page_title: pageMeta.title || undefined,
+        user_preferred_units: units,
+      });
+      setResult({
+        product: {
+          url: currentUrl || store.url,
+          title: pageMeta.title || `${store.name} Item`,
+          brand: store.name,
+          store: store.name,
+          image_url: pageMeta.image || undefined,
+          garment_type: chartRes?.garment_type || pageMeta.garmentType || undefined,
+        },
+        recommendation: chartRes,
+      });
     } catch (err: any) {
       handleApiError(
         err,
@@ -216,23 +279,20 @@ export function SizeAssistantSheet({
     }
   };
 
-  const handleUploadScreenshotHere = async () => {
+  const pickScreenshot = async (mode: 'gallery' | 'camera') => {
     try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(
-          t('common.error', { defaultValue: 'Permission Required' }),
-          t('closet.galleryPermissionDenied', {
-            defaultValue: 'Please allow photo library access to pick a size chart screenshot.',
-          }),
-        );
-        return;
+      if (mode === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) return;
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) return;
       }
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        base64: true,
-        quality: 0.75,
-      });
+      const res =
+        mode === 'camera'
+          ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], base64: true, quality: 0.75 })
+          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.75 });
+
       if (!res.canceled && res.assets?.[0]?.base64) {
         setAnalyzing(true);
         setErrorMsg(null);
@@ -240,7 +300,25 @@ export function SizeAssistantSheet({
         setResult(null);
         setAddedItem(null);
         try {
-          await analyzeChartBase64(res.assets[0].base64);
+          const chartRes = await misc.analyzeChart({
+            chart_screenshot_b64: res.assets[0].base64,
+            garment_type: pageMeta.garmentType || undefined,
+            store: store.name,
+            page_url: currentUrl || store.url,
+            page_title: pageMeta.title || undefined,
+            user_preferred_units: units,
+          });
+          setResult({
+            product: {
+              url: currentUrl || store.url,
+              title: pageMeta.title || `${store.name} Item`,
+              brand: store.name,
+              store: store.name,
+              image_url: pageMeta.image || undefined,
+              garment_type: chartRes?.garment_type || pageMeta.garmentType || undefined,
+            },
+            recommendation: chartRes,
+          });
         } catch (err: any) {
           handleApiError(
             err,
@@ -260,69 +338,8 @@ export function SizeAssistantSheet({
     }
   };
 
-  const handleAnalyze = async (targetUrl?: string, preferDomChart = false) => {
-    const cleanUrl = normalizeShoppingUrl(targetUrl ?? urlInput);
-    if (!cleanUrl) return;
-
-    setAnalyzing(true);
-    setErrorMsg(null);
-    setIsCreditError(false);
-    setResult(null);
-    setAddedItem(null);
-
-    try {
-      let domData: ExtractedDomChartData | null = null;
-      if (preferDomChart && requestDomChart) {
-        domData = await requestDomChart();
-        if (Array.isArray(domData?.imageUrls) && domData.imageUrls.length > 0) {
-          setDetectedImages(domData.imageUrls);
-        }
-      }
-
-      // Path 1: HTML size chart table text in DOM
-      if (domData?.text && domData.text.trim().length > 20) {
-        const chartRes = await misc.analyzeChart({
-          chart_text: domData.text,
-          store: store.name,
-          page_url: cleanUrl,
-          page_title: domData.pageTitle || undefined,
-          user_preferred_units: units,
-        });
-        if (chartRes?.recommended_size) {
-          setResult({
-            product: {
-              url: cleanUrl,
-              title: domData.pageTitle || store.name,
-              brand: store.name,
-              store: store.name,
-              garment_type: chartRes.garment_type || undefined,
-            },
-            recommendation: chartRes,
-          });
-          return;
-        }
-      }
-
-      // Path 2: Server URL fetch (handles stores with public size charts in HTML)
-      const data = await misc.analyzeUrl({
-        url: cleanUrl,
-        title: domData?.pageTitle || undefined,
-        user_preferred_units: units,
-      });
-      setResult(data);
-    } catch (err: any) {
-      handleApiError(
-        err,
-        'shoppingHub.analysisFailed',
-        'Could not auto-fetch size chart for this link. You can upload a size chart screenshot.',
-      );
-    } finally {
-      setAnalyzing(false);
-    }
-  };
-
   const handleAddToCloset = async () => {
-    if (!result?.product) return;
+    if (!result?.product?.image_url) return;
     const { product, recommendation } = result;
     setAddingToCloset(true);
     try {
@@ -336,14 +353,11 @@ export function SizeAssistantSheet({
         currency: product.currency || 'USD',
         source: 'Retail',
         marketplace_intent: 'own',
-        image_url: product.image_url || undefined,
+        image_url: product.image_url,
       });
       setAddedItem(created);
-      if (created?.id) {
-        closetStore.upsert(created);
-      } else {
-        closetStore.refresh().catch(() => {});
-      }
+      if (created?.id) closetStore.upsert(created);
+      else closetStore.refresh().catch(() => {});
       Alert.alert(
         t('common.success', { defaultValue: 'Success' }),
         t('shareTarget.addedSuccess', {
@@ -363,17 +377,14 @@ export function SizeAssistantSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <View style={styles.backdrop}>
         <TouchableOpacity style={styles.backdropDismiss} activeOpacity={1} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {/* Header */}
           <View style={[styles.header, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
             <View style={[styles.headerLeft, { flexDirection: isRtl ? 'row-reverse' : 'row' }]}>
               <View style={styles.sparkleBadge}>
-                <Lucide.Sparkles size={16} color="#38BDF8" />
+                <Lucide.Ruler size={16} color="#38BDF8" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle} numberOfLines={1}>
@@ -404,7 +415,7 @@ export function SizeAssistantSheet({
           <ScrollView
             contentContainerStyle={[
               styles.body,
-              { paddingBottom: Math.max(insets.bottom, 16) + 28 },
+              { paddingBottom: Math.max(insets.bottom, 20) + 20 },
             ]}
             showsVerticalScrollIndicator={false}
           >
@@ -462,7 +473,7 @@ export function SizeAssistantSheet({
                 </Text>
               </View>
               {!hasMeasurements && onOpenMeasurements ? (
-                <TouchableOpacity onPress={() => { onClose(); onOpenMeasurements(); }}>
+                <TouchableOpacity onPress={onOpenMeasurements}>
                   <Text style={[styles.editLink, { color: colors.primary }]}>
                     {t('shareTarget.editMeasurements', { defaultValue: 'Edit' })}
                   </Text>
@@ -470,11 +481,11 @@ export function SizeAssistantSheet({
               ) : null}
             </View>
 
-            {/* One-tap Current Page Size Check */}
-            {currentUrl ? (
+            {/* ONE Clear Primary Action: Check Current Page Size */}
+            <View style={{ gap: 6 }}>
               <TouchableOpacity
                 style={[styles.primaryCta, { backgroundColor: colors.primary }]}
-                onPress={() => handleAnalyze(currentUrl, true)}
+                onPress={handleCheckCurrentPage}
                 disabled={analyzing}
                 accessibilityRole="button"
               >
@@ -489,9 +500,14 @@ export function SizeAssistantSheet({
                   </>
                 )}
               </TouchableOpacity>
-            ) : null}
+              <Text style={[styles.creditNote, { color: colors.mutedFg }]}>
+                {t('shoppingHub.creditNote', {
+                  defaultValue: 'Uses 1 AI credit only when Gemini reads a size chart. Heuristic matches are free.',
+                })}
+              </Text>
+            </View>
 
-            {/* Detected In-Page Size Chart Images (1-tap Gemini Vision — no manual screenshot needed!) */}
+            {/* Detected Chart Images — ONLY genuine chart-keyword images */}
             {detectedImages.length > 0 ? (
               <View style={styles.chartPickerBlock}>
                 <View style={styles.chartPickerHeader}>
@@ -507,7 +523,7 @@ export function SizeAssistantSheet({
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.chartThumbRow}
                 >
-                  {detectedImages.slice(0, 8).map((imgUrl) => {
+                  {detectedImages.map((imgUrl) => {
                     const isBusyThis = analyzingImageUrl === imgUrl;
                     return (
                       <TouchableOpacity
@@ -523,11 +539,7 @@ export function SizeAssistantSheet({
                         disabled={analyzing}
                         accessibilityRole="button"
                       >
-                        <Image
-                          source={{ uri: imgUrl }}
-                          style={styles.chartThumbImg}
-                          contentFit="cover"
-                        />
+                        <Image source={{ uri: imgUrl }} style={styles.chartThumbImg} contentFit="cover" />
                         {isBusyThis ? (
                           <View style={styles.thumbOverlay}>
                             <ActivityIndicator size="small" color="#FFFFFF" />
@@ -546,59 +558,6 @@ export function SizeAssistantSheet({
               </View>
             ) : null}
 
-            {/* Manual URL Input */}
-            <View style={styles.urlBlock}>
-              <Text style={[styles.inputLabel, { color: colors.foreground }]}>
-                {t('shoppingHub.checkGarmentUrl', { defaultValue: 'Have a specific garment link?' })}
-              </Text>
-              <View style={styles.urlRow}>
-                <TextInput
-                  style={[
-                    styles.urlInput,
-                    {
-                      backgroundColor: colors.secondary,
-                      borderColor: colors.border,
-                      color: colors.foreground,
-                    },
-                  ]}
-                  value={urlInput}
-                  onChangeText={setUrlInput}
-                  placeholder={t('shoppingHub.pasteStoreLink', {
-                    store: store.name,
-                    defaultValue: `Paste product link from ${store.name}...`,
-                  })}
-                  placeholderTextColor={colors.mutedFg}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
-                />
-                <TouchableOpacity
-                  style={[
-                    styles.checkBtn,
-                    {
-                      backgroundColor: analyzing || !urlInput.trim() ? colors.muted : colors.accent,
-                    },
-                  ]}
-                  onPress={() => handleAnalyze(urlInput, false)}
-                  disabled={analyzing || !urlInput.trim()}
-                  accessibilityRole="button"
-                >
-                  {analyzing ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.checkBtnText}>
-                      {t('shoppingHub.analyzeGarment', { defaultValue: 'Check Size' })}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.creditNote, { color: colors.mutedFg }]}>
-                {t('shoppingHub.creditNote', {
-                  defaultValue: 'Uses 1 AI credit only when Gemini reads a size chart. Heuristic matches are free.',
-                })}
-              </Text>
-            </View>
-
             {/* Error State */}
             {errorMsg ? (
               <View style={styles.errorBox}>
@@ -609,10 +568,7 @@ export function SizeAssistantSheet({
                 {isCreditError && onOpenPricing ? (
                   <TouchableOpacity
                     style={[styles.upgradeBtn, { backgroundColor: colors.primary }]}
-                    onPress={() => {
-                      onClose();
-                      onOpenPricing();
-                    }}
+                    onPress={onOpenPricing}
                   >
                     <Text style={styles.upgradeBtnText}>
                       {t('profile.upgradePlan', { defaultValue: 'Get More Credits' })}
@@ -631,44 +587,39 @@ export function SizeAssistantSheet({
                 addedItem={addedItem}
                 uploadingScreenshot={analyzing}
                 onAddToCloset={handleAddToCloset}
-                onUploadScreenshot={handleUploadScreenshotHere}
-                onViewInCloset={(itemId) => {
-                  onClose();
-                  onViewInCloset?.(itemId);
-                }}
+                onUploadScreenshot={() => pickScreenshot('gallery')}
+                onViewInCloset={(itemId) => onViewInCloset?.(itemId)}
               />
             ) : null}
 
-            {/* Direct Screenshot Upload & Full Scanner buttons */}
+            {/* Direct Screenshot Upload & Camera — all in one place */}
             <View style={styles.bottomActionsRow}>
               <TouchableOpacity
                 style={[styles.scannerBtn, { borderColor: colors.border, backgroundColor: colors.secondary, flex: 1 }]}
-                onPress={handleUploadScreenshotHere}
+                onPress={() => pickScreenshot('gallery')}
                 disabled={analyzing}
                 accessibilityRole="button"
               >
                 <Lucide.Upload size={15} color={colors.primary} />
                 <Text style={[styles.scannerBtnText, { color: colors.foreground }]} numberOfLines={1}>
-                  {t('shoppingHub.chooseFromGallery', { defaultValue: 'Upload Chart' })}
+                  {t('shoppingHub.chooseFromGallery', { defaultValue: 'Choose Photo' })}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.scannerBtn, { borderColor: colors.border, backgroundColor: colors.secondary, flex: 1 }]}
-                onPress={() => {
-                  onClose();
-                  onOpenScanner(urlInput || currentUrl, store.name);
-                }}
+                onPress={() => pickScreenshot('camera')}
+                disabled={analyzing}
                 accessibilityRole="button"
               >
                 <Lucide.Camera size={15} color={colors.primary} />
                 <Text style={[styles.scannerBtnText, { color: colors.foreground }]} numberOfLines={1}>
-                  {t('shoppingHub.launchUrlChecker', { defaultValue: 'Full Scanner' })}
+                  {t('shoppingHub.takePhoto', { defaultValue: 'Take Photo' })}
                 </Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -683,7 +634,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    maxHeight: '88%',
+    maxHeight: '86%',
     borderTopLeftRadius: radii['2xl'],
     borderTopRightRadius: radii['2xl'],
     borderTopWidth: 1,
@@ -787,13 +738,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: 44,
+    height: 46,
     borderRadius: radii.lg,
   },
   primaryCtaText: {
     color: '#FFFFFF',
     fontFamily: fonts.bodyBold,
     fontSize: fontSizes.sm,
+  },
+  creditNote: {
+    fontFamily: fonts.body,
+    fontSize: 10.5,
+    lineHeight: 14,
+    textAlign: 'center',
   },
   chartPickerBlock: {
     gap: 6,
@@ -802,6 +759,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  inputLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: fontSizes.xs,
   },
   chartThumbRow: {
     flexDirection: 'row',
@@ -840,45 +801,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: fonts.bodyBold,
     fontSize: 10,
-  },
-  urlBlock: {
-    gap: 6,
-  },
-  inputLabel: {
-    fontFamily: fonts.bodySemiBold,
-    fontSize: fontSizes.xs,
-  },
-  urlRow: {
-    flexDirection: 'row',
-    gap: spacing.xs + 2,
-    alignItems: 'center',
-  },
-  urlInput: {
-    flex: 1,
-    height: 40,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    paddingHorizontal: spacing.sm,
-    fontFamily: fonts.body,
-    fontSize: fontSizes.xs,
-    textAlign: 'left',
-  },
-  checkBtn: {
-    height: 40,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.sm + 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkBtnText: {
-    color: '#FFFFFF',
-    fontFamily: fonts.bodyBold,
-    fontSize: fontSizes.xs,
-  },
-  creditNote: {
-    fontFamily: fonts.body,
-    fontSize: 10.5,
-    lineHeight: 14,
   },
   errorBox: {
     backgroundColor: '#FEF2F2',

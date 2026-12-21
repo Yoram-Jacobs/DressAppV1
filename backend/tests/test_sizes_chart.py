@@ -275,3 +275,39 @@ def test_numeric_transposed_chart():
     assert result["recommended_size"] == "40"
     assert result["recommended_size"] != "TOTAL"
     assert result["recommended_size"] != "LENGTH"
+
+
+def test_heuristic_rejects_non_size_words_like_buyer():
+    """Garbage prose tokens (e.g. 'BUYER', 'SELLER', 'MODEL') must never be returned as a size."""
+    noisy_text = """
+    Size | Waist Size | Hip Size
+    Buyer reviews say true to size 84 96
+    Model is wearing 180 78
+    """
+    result = _heuristic_match(
+        chart_text=noisy_text,
+        measurements={"waist": 84, "hip": 94, "chest": 96.9},
+        garment_type="pants",
+    )
+    assert result is None
+
+
+def test_shein_vertical_pants_modal_table():
+    """SHEIN Size Guide modal table (formatted row-by-row with |) must pick the right pants size."""
+    shein_chart = """
+    Size | Waist Size | Hip Size | Inseam | Thigh
+    XS | 74-87 | 112 | 72.4 | 71.8
+    S | 78-91 | 116 | 73.2 | 74.4
+    M | 82-95 | 120 | 74 | 77
+    L | 87-100 | 125 | 74.8 | 80.3
+    XL | 92-105 | 130 | 75.6 | 83.6
+    XXL | 97-110 | 135 | 76.4 | 86.9
+    """
+    result = _heuristic_match(
+        chart_text=shein_chart,
+        measurements={"chest": 96.9, "waist": 84, "hip": 93.6},
+        garment_type="pants",
+    )
+    assert result is not None
+    assert result["recommended_size"] in ("XS", "S", "M")
+    assert result["recommended_size"] != "BUYER"

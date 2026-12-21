@@ -2,23 +2,24 @@
  * apps/mobile/src/components/shopping/StoreWebViewBrowser.tsx
  *
  * Full-screen in-app retailer browser powered by react-native-webview.
- * Fixes from Xiaomi 17T Pro testing:
- *   - Uses a standard mobile Chrome/Safari User-Agent (no Android `; wv)` flag
- *     that causes SHEIN blank pages and breaks retailer login flows).
- *   - Blocks non-http(s) app-scheme redirects (shein://, intent://, etc.)
- *     so stores don't leave the WebView stuck on a blank page.
- *   - Detects blank/stalled/HTTP-error pages honestly and offers 1-tap
- *     "Open in External Browser" or "Upload Size Chart Screenshot".
- *   - Extracts BOTH HTML size-chart table text AND candidate size-chart
- *     <img> URLs (AliExpress renders size charts as images!) for 1-tap
- *     Gemini Vision matching without manual screenshots.
+ * Simplified & hardened after on-device Xiaomi 17T Pro testing:
+ *   - Single top-bar "Check Size" action (no duplicate floating ruler button).
+ *   - Working "Go" button: reloads when URL is unchanged, dismisses keyboard,
+ *     and navigates directly on URL edits.
+ *   - Survives Android WebView renderer crashes & app switching via
+ *     onRenderProcessGone / onContentProcessDidTerminate + AppState health check.
+ *   - Extracts structured row-by-row HTML size-chart tables (e.g. SHEIN Size Guide
+ *     modal) with inferred garment_type, and ONLY returns images matching explicit
+ *     size-chart keywords (never product photos or blank logos).
  */
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   I18nManager,
+  Keyboard,
   Linking,
   Modal,
   Platform,
@@ -36,7 +37,6 @@ import { useTranslation } from 'react-i18next';
 import { normalizeShoppingUrl } from '@dressapp/api-client';
 import { useTheme } from '@mobile/theme';
 import { fonts, fontSizes, radii, spacing } from '@mobile/theme/tokens';
-import { ShoppingFloater } from './ShoppingFloater';
 import {
   SizeAssistantSheet,
   type ExtractedDomChartData,
@@ -48,79 +48,118 @@ const MOBILE_USER_AGENT =
     ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
     : 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.135 Mobile Safari/537.36';
 
-// Safe read-only DOM size-chart extractor: returns table text AND candidate chart <img> URLs.
+// Safe read-only DOM size-chart extractor:
+// 1. Prefers the highest-scoring visible <table> formatted row-by-row with `|`.
+// 2. Falls back to ARIA / size-guide modal grid containers only if no <table> found.
+// 3. Collects ONLY images with explicit size-chart keywords (never product photos).
+// 4. Infers garment_type from page title / h1 so lower/upper/footwear rules match.
 const EXTRACT_SIZE_CHART_JS = `
 (function() {
   try {
-    var candidates = [];
-    var selectors = [
-      'table',
-      '[class*="size-chart"]',
-      '[class*="sizeChart"]',
-      '[class*="size_chart"]',
-      '[class*="size-guide"]',
-      '[class*="sizeGuide"]',
-      '[class*="sizeguide"]',
-      '[id*="size-chart"]',
-      '[id*="size-guide"]',
-      '[role="table"]'
+    var SIZE_WORDS = /(size|bust|chest|waist|hip|hips|inseam|outseam|thigh|shoulder|sleeve|length|foot|insole)/i;
+    var STRICT_CHART_IMG = /(size[-_ ]?chart|size[-_ ]?guide|sizechart|sizeguide|measur(?:e|ement)|spec[-_ ]?table)/i;
+    var GARMENT_RULES = [
+      { re: /\\b(shoes?|sneakers?|boots?|sandals?|loafers?|heels?|flats?|slippers?)\\b/i, type: 'shoes' },
+      { re: /\\b(pants?|trousers?|jeans?|shorts?|leggings?|joggers?|cargo)\\b/i, type: 'pants' },
+      { re: /\\b(skirts?)\\b/i, type: 'skirt' },
+      { re: /\\b(dress|dresses|jumpsuit|romper|gown)\\b/i, type: 'dress' },
+      { re: /\\b(jacket|coat|blazer|parka|trench|cardigan|hoodie|sweater|pullover)\\b/i, type: 'jacket' },
+      { re: /\\b(t-?shirt|tee|shirt|blouse|top|polo|tank|camisole)\\b/i, type: 'shirt' }
     ];
-    var seen = new Set();
-    for (var i = 0; i < selectors.length; i++) {
-      var nodes = document.querySelectorAll(selectors[i]);
-      for (var j = 0; j < nodes.length; j++) {
-        var el = nodes[j];
-        if (!el || seen.has(el)) continue;
-        var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
-        if (rect && (rect.width === 0 || rect.height === 0)) continue;
-        var txt = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
-        if (txt.length >= 25 && /(size|chest|bust|waist|hip|shoulder|length|cm|in\\b|xs|xl)/i.test(txt)) {
-          seen.add(el);
-          candidates.push(txt.slice(0, 4000));
-        }
-        if (candidates.length >= 3) break;
+
+    function inferGarmentType() {
+      var h1 = document.querySelector('h1');
+      var blob = (document.title || '') + ' ' + (h1 ? (h1.innerText || '') : '');
+      for (var i = 0; i < GARMENT_RULES.length; i++) {
+        if (GARMENT_RULES[i].re.test(blob)) return GARMENT_RULES[i].type;
       }
-      if (candidates.length >= 3) break;
+      return '';
     }
 
-    // Collect candidate size-chart image URLs (e.g. AliExpress / SHEIN description charts).
-    var priorityImgs = [];
-    var otherImgs = [];
+    function cleanCell(s) {
+      return (s || '').replace(/\\s+/g, ' ').replace(/\\|/g, '/').replace(/[^\\x20-\\x7E\\u00A0-\\uFFFF]/g, '').trim();
+    }
+
+    function tableToRows(tbl) {
+      var trs = tbl.querySelectorAll('tr');
+      var out = [];
+      for (var i = 0; i < trs.length; i++) {
+        var cells = trs[i].querySelectorAll('th, td');
+        var vals = [];
+        for (var j = 0; j < cells.length; j++) {
+          var v = cleanCell(cells[j].innerText || cells[j].textContent || '');
+          if (v) vals.push(v);
+        }
+        if (vals.length >= 2) {
+          out.push(vals.join(' | '));
+        }
+      }
+      return out.join('\\n');
+    }
+
+    // Score visible HTML tables (modal/dialog tables get a boost — SHEIN opens Size Guide in a modal!)
+    var bestTableText = '';
+    var bestScore = 0;
+    var tables = document.querySelectorAll('table');
+    for (var t = 0; t < tables.length; t++) {
+      var tbl = tables[t];
+      var rect = tbl.getBoundingClientRect ? tbl.getBoundingClientRect() : null;
+      if (rect && (rect.width < 120 || rect.height < 60)) continue;
+      var formatted = tableToRows(tbl);
+      if (formatted.length < 25) continue;
+      var lower = formatted.toLowerCase();
+      var kwMatches = 0;
+      var kws = ['size', 'bust', 'chest', 'waist', 'hip', 'inseam', 'thigh', 'shoulder', 'sleeve', 'length', 'foot', 'insole'];
+      for (var k = 0; k < kws.length; k++) {
+        if (lower.indexOf(kws[k]) >= 0) kwMatches++;
+      }
+      if (kwMatches < 2) continue;
+      var score = kwMatches * 20;
+      if (/\\b(xxs|xs|s|m|l|xl|xxl|2xl|3xl)\\b/i.test(formatted)) score += 30;
+      if (/\\d{2,3}(\\.\\d)?\\s*[-–~]\\s*\\d{2,3}/.test(formatted)) score += 20;
+      if (rect && rect.top >= -100 && rect.top <= window.innerHeight + 100) score += 25;
+      if (score > bestScore) {
+        bestScore = score;
+        bestTableText = formatted.slice(0, 6000);
+      }
+    }
+
+    // Collect ONLY explicit size-chart images (never random product/logo images).
+    var chartImgs = [];
     var seenSrc = new Set();
     var imgs = document.querySelectorAll('img');
-    for (var k = 0; k < imgs.length; k++) {
-      var img = imgs[k];
+    for (var m = 0; m < imgs.length; m++) {
+      var img = imgs[m];
       var src = img.currentSrc || img.src || img.getAttribute('data-src') || '';
-      if (!src || !/^https?:\\/\\//i.test(src)) continue;
-      if (src.startsWith('data:')) continue;
+      if (!src || !/^https?:\\/\\//i.test(src) || src.startsWith('data:')) continue;
       if (/\\.(svg|gif)(\\?|$)/i.test(src)) continue;
       if (seenSrc.has(src)) continue;
-
-      var r = img.getBoundingClientRect ? img.getBoundingClientRect() : { width: 0, height: 0, top: 9999 };
+      var r = img.getBoundingClientRect ? img.getBoundingClientRect() : { width: 0, height: 0 };
       var w = img.naturalWidth || r.width || 0;
       var h = img.naturalHeight || r.height || 0;
-      if (w < 180 || h < 100) continue;
-
-      var meta = ((img.alt || '') + ' ' + (img.title || '') + ' ' + (img.className || '') + ' ' + src).toLowerCase();
+      if (w < 240 || h < 120) continue;
+      var meta = ((img.alt || '') + ' ' + (img.title || '') + ' ' + (img.className || '') + ' ' + src);
+      if (!STRICT_CHART_IMG.test(meta)) continue;
       seenSrc.add(src);
-      var isChartKeyword = /(size|chart|guide|measur|bust|waist|spec|table)/.test(meta);
-      var inViewport = r.top >= -300 && r.top <= window.innerHeight + 300;
-      if (isChartKeyword) {
-        priorityImgs.push(src);
-      } else if (inViewport || (w >= 450 && h >= 220)) {
-        otherImgs.push({ src: src, score: (inViewport ? 1000 : 0) + (w >= 450 ? 200 : 0) + Math.min(h, 800) / 10 });
-      }
+      chartImgs.push(src);
+      if (chartImgs.length >= 6) break;
     }
-    otherImgs.sort(function(a, b) { return b.score - a.score; });
-    var imageUrls = priorityImgs.concat(otherImgs.map(function(x) { return x.src; })).slice(0, 8);
+
+    // Product image fallback (og:image) for SizeResultCard preview
+    var ogImgEl = document.querySelector('meta[property="og:image"]');
+    var productImage = (ogImgEl && ogImgEl.getAttribute('content')) || '';
+    var h1El = document.querySelector('h1');
+    var pageTitle = cleanCell((h1El && h1El.innerText) || document.title || '').slice(0, 140);
 
     if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
       window.ReactNativeWebView.postMessage(JSON.stringify({
         type: 'DRESSAPP_SIZE_CHART_DOM',
         url: window.location.href,
-        pageTitle: document.title || '',
-        text: candidates.join('\\n---\\n').slice(0, 10000),
-        imageUrls: imageUrls
+        pageTitle: pageTitle,
+        productImage: productImage,
+        garmentType: inferGarmentType(),
+        text: bestTableText,
+        imageUrls: chartImgs
       }));
     }
   } catch (e) {
@@ -129,6 +168,8 @@ const EXTRACT_SIZE_CHART_JS = `
         type: 'DRESSAPP_SIZE_CHART_DOM',
         url: '',
         pageTitle: '',
+        productImage: '',
+        garmentType: '',
         text: '',
         imageUrls: []
       }));
@@ -147,7 +188,6 @@ const CHECK_BLANK_PAGE_JS = `
       window.ReactNativeWebView.postMessage(JSON.stringify({
         type: 'DRESSAPP_PAGE_HEALTH',
         isBlank: bodyText.length < 15 && !hasMedia,
-        textLen: bodyText.length,
         url: window.location.href
       }));
     }
@@ -162,7 +202,6 @@ interface StoreWebViewBrowserProps {
   initialUrl?: string;
   user: any;
   onClose: () => void;
-  onOpenScanner: (url: string, storeName: string) => void;
   onOpenMeasurements?: () => void;
   onOpenPricing?: () => void;
   onViewInCloset?: (itemId: string) => void;
@@ -174,7 +213,6 @@ export function StoreWebViewBrowser({
   initialUrl,
   user,
   onClose,
-  onOpenScanner,
   onOpenMeasurements,
   onOpenPricing,
   onViewInCloset,
@@ -184,10 +222,12 @@ export function StoreWebViewBrowser({
   const isRtl = I18nManager.isRTL;
 
   const webViewRef = useRef<WebView<{}>>(null);
+  const lastUrlRef = useRef<string>('');
   const domResolverRef = useRef<((data: ExtractedDomChartData) => void) | null>(null);
   const domTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const blankCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [webViewKey, setWebViewKey] = useState(0);
   const [sourceUrl, setSourceUrl] = useState(initialUrl || store?.url || '');
   const [addressText, setAddressText] = useState(initialUrl || store?.url || '');
   const [currentUrl, setCurrentUrl] = useState(initialUrl || store?.url || '');
@@ -199,9 +239,11 @@ export function StoreWebViewBrowser({
   const [blankWarning, setBlankWarning] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  // Initialize ONLY when opening a new store / modal opens (never clobber live URL on sheet close).
   useEffect(() => {
     if (visible && store) {
       const start = normalizeShoppingUrl(initialUrl || store.url);
+      lastUrlRef.current = start;
       setSourceUrl(start);
       setAddressText(start);
       setCurrentUrl(start);
@@ -210,8 +252,20 @@ export function StoreWebViewBrowser({
       setLoading(true);
       setProgress(0);
       setSheetOpen(false);
+      setWebViewKey((k) => k + 1);
     }
-  }, [visible, store, initialUrl]);
+  }, [visible, store?.id, initialUrl]);
+
+  // Recover if Android killed the WebView renderer while app was backgrounded
+  useEffect(() => {
+    if (!visible) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        scheduleBlankCheck(700);
+      }
+    });
+    return () => sub.remove();
+  }, [visible]);
 
   // Android hardware back navigates WebView history before closing modal
   useEffect(() => {
@@ -240,10 +294,34 @@ export function StoreWebViewBrowser({
 
   if (!store) return null;
 
+  const scheduleBlankCheck = (delayMs = 3500) => {
+    if (blankCheckTimerRef.current) clearTimeout(blankCheckTimerRef.current);
+    blankCheckTimerRef.current = setTimeout(() => {
+      try {
+        webViewRef.current?.injectJavaScript(CHECK_BLANK_PAGE_JS);
+      } catch {
+        // ignore
+      }
+    }, delayMs);
+  };
+
+  const remountCurrentUrl = (targetUrl?: string) => {
+    const clean = normalizeShoppingUrl(targetUrl || lastUrlRef.current || store.url);
+    lastUrlRef.current = clean;
+    setSourceUrl(clean);
+    setCurrentUrl(clean);
+    setAddressText(clean);
+    setLoadError(null);
+    setBlankWarning(false);
+    setLoading(true);
+    setWebViewKey((k) => k + 1);
+  };
+
   const handleNavStateChange = (nav: WebViewNavigation) => {
     setCanGoBack(Boolean(nav.canGoBack));
     setCanGoForward(Boolean(nav.canGoForward));
     if (nav.url && /^https?:\/\//i.test(nav.url)) {
+      lastUrlRef.current = nav.url;
       setCurrentUrl(nav.url);
       setAddressText(nav.url);
     }
@@ -260,31 +338,27 @@ export function StoreWebViewBrowser({
   };
 
   const handleAddressSubmit = () => {
+    Keyboard.dismiss();
     const clean = normalizeShoppingUrl(addressText);
     if (!clean) return;
     setLoadError(null);
     setBlankWarning(false);
-    setSourceUrl(clean);
-    setCurrentUrl(clean);
-    setAddressText(clean);
-  };
-
-  const handleOpenExternal = () => {
-    const target = normalizeShoppingUrl(currentUrl || store.url);
-    if (target) {
-      Linking.openURL(target).catch(() => {});
+    if (clean === sourceUrl || clean === currentUrl) {
+      // Force reload when user taps Go on the same URL (previously a no-op!)
+      webViewRef.current?.reload();
+    } else {
+      lastUrlRef.current = clean;
+      setSourceUrl(clean);
+      setCurrentUrl(clean);
+      setAddressText(clean);
     }
   };
 
-  const scheduleBlankCheck = () => {
-    if (blankCheckTimerRef.current) clearTimeout(blankCheckTimerRef.current);
-    blankCheckTimerRef.current = setTimeout(() => {
-      try {
-        webViewRef.current?.injectJavaScript(CHECK_BLANK_PAGE_JS);
-      } catch {
-        // ignore
-      }
-    }, 3500);
+  const handleOpenExternal = () => {
+    const target = normalizeShoppingUrl(currentUrl || lastUrlRef.current || store.url);
+    if (target) {
+      Linking.openURL(target).catch(() => {});
+    }
   };
 
   const handleMessage = (event: WebViewMessageEvent) => {
@@ -300,9 +374,17 @@ export function StoreWebViewBrowser({
             ? msg.imageUrls.filter((u: any) => typeof u === 'string' && /^https?:\/\//i.test(u))
             : [],
           pageTitle: typeof msg.pageTitle === 'string' ? msg.pageTitle : null,
+          productImage: typeof msg.productImage === 'string' && /^https?:\/\//i.test(msg.productImage)
+            ? msg.productImage
+            : null,
+          garmentType: typeof msg.garmentType === 'string' && msg.garmentType ? msg.garmentType : null,
         });
       } else if (msg?.type === 'DRESSAPP_PAGE_HEALTH') {
-        setBlankWarning(Boolean(msg.isBlank));
+        if (msg.isBlank && !loading) {
+          setBlankWarning(true);
+        } else {
+          setBlankWarning(false);
+        }
       }
     } catch {
       // Ignore non-JSON messages from retailer scripts
@@ -311,7 +393,13 @@ export function StoreWebViewBrowser({
 
   const requestDomChart = (): Promise<ExtractedDomChartData> => {
     return new Promise((resolve) => {
-      const empty: ExtractedDomChartData = { text: null, imageUrls: [], pageTitle: null };
+      const empty: ExtractedDomChartData = {
+        text: null,
+        imageUrls: [],
+        pageTitle: null,
+        productImage: null,
+        garmentType: null,
+      };
       if (!webViewRef.current) {
         resolve(empty);
         return;
@@ -339,7 +427,7 @@ export function StoreWebViewBrowser({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        {/* Top Browser Bar */}
+        {/* Top Browser Bar — single clear "Check Size" button (no duplicate floating ruler!) */}
         <View style={styles.topBar}>
           <View style={styles.topLeft}>
             <TouchableOpacity
@@ -375,9 +463,9 @@ export function StoreWebViewBrowser({
               style={[styles.assistantBtn, { backgroundColor: colors.primary }]}
               accessibilityRole="button"
             >
-              <Lucide.Sparkles size={14} color="#FFFFFF" />
+              <Lucide.Ruler size={14} color="#FFFFFF" />
               <Text style={styles.assistantBtnText} numberOfLines={1}>
-                {t('shoppingHub.sizeGuide', { defaultValue: 'Size Assistant' })}
+                {t('shareTarget.checkSize', { defaultValue: 'Check Size' })}
               </Text>
             </TouchableOpacity>
           </View>
@@ -422,6 +510,7 @@ export function StoreWebViewBrowser({
             />
             <TouchableOpacity
               onPress={() => {
+                Keyboard.dismiss();
                 setLoadError(null);
                 setBlankWarning(false);
                 webViewRef.current?.reload();
@@ -455,17 +544,22 @@ export function StoreWebViewBrowser({
           </View>
         ) : null}
 
-        {/* Blank-Page / Sign-In Fallback Banner */}
+        {/* Blank-Page / Renderer-Crash Recovery Banner */}
         {blankWarning && !loadError ? (
           <View style={styles.blankBanner}>
             <Lucide.Info size={15} color="#92400E" />
             <Text style={styles.blankBannerText} numberOfLines={2}>
               {t('shoppingHub.blankPageBanner', {
                 store: store.name,
-                defaultValue: `${store.name} looks blank or blocked inside the embedded browser. Open in your phone browser or scan a screenshot.`,
+                defaultValue: `${store.name} looks blank. Tap Reload or open in your phone browser.`,
               })}
             </Text>
-            <TouchableOpacity style={styles.blankBannerBtn} onPress={handleOpenExternal}>
+            <TouchableOpacity style={styles.blankBannerBtn} onPress={() => remountCurrentUrl()}>
+              <Text style={styles.blankBannerBtnText}>
+                {t('shoppingHub.reload', { defaultValue: 'Reload' })}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.blankBannerBtn, { backgroundColor: '#0F172A' }]} onPress={handleOpenExternal}>
               <Text style={styles.blankBannerBtnText}>
                 {t('shoppingHub.open', { defaultValue: 'Open' })}
               </Text>
@@ -499,11 +593,7 @@ export function StoreWebViewBrowser({
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.errorBtnOutline, { borderColor: colors.border }]}
-                    onPress={() => {
-                      setLoadError(null);
-                      setBlankWarning(false);
-                      webViewRef.current?.reload();
-                    }}
+                    onPress={() => remountCurrentUrl()}
                     accessibilityRole="button"
                   >
                     <Lucide.RotateCw size={14} color={colors.foreground} />
@@ -511,24 +601,12 @@ export function StoreWebViewBrowser({
                       {t('common.retry', { defaultValue: 'Retry' })}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.errorBtnOutline, { borderColor: colors.border }]}
-                    onPress={() => {
-                      onClose();
-                      onOpenScanner(currentUrl || store.url, store.name);
-                    }}
-                    accessibilityRole="button"
-                  >
-                    <Lucide.Camera size={14} color={colors.primary} />
-                    <Text style={[styles.errorBtnOutlineText, { color: colors.foreground }]}>
-                      {t('shareTarget.uploadScreenshot', { defaultValue: 'Upload Size Chart Screenshot' })}
-                    </Text>
-                  </TouchableOpacity>
                 </View>
               </View>
             </View>
           ) : (
             <WebView<{}>
+              key={webViewKey}
               ref={webViewRef}
               source={{ uri: sourceUrl }}
               userAgent={MOBILE_USER_AGENT}
@@ -554,14 +632,20 @@ export function StoreWebViewBrowser({
               onLoadEnd={() => {
                 setLoading(false);
                 setProgress(1);
-                scheduleBlankCheck();
+                scheduleBlankCheck(3000);
               }}
               onLoadProgress={({ nativeEvent }: { nativeEvent: { progress?: number } }) =>
                 setProgress(nativeEvent.progress || 0)
               }
+              onRenderProcessGone={() => {
+                // Android killed renderer while backgrounded — cleanly remount
+                remountCurrentUrl();
+              }}
+              onContentProcessDidTerminate={() => {
+                remountCurrentUrl();
+              }}
               onHttpError={({ nativeEvent }: { nativeEvent: { statusCode?: number; url?: string } }) => {
                 const code = nativeEvent?.statusCode || 0;
-                // Only show full fallback when main document returns hard block/error
                 if (code >= 400 && nativeEvent?.url && nativeEvent.url.split('?')[0] === currentUrl.split('?')[0]) {
                   if (code === 403 || code === 429 || code === 503) {
                     setBlankWarning(true);
@@ -585,14 +669,6 @@ export function StoreWebViewBrowser({
               )}
             />
           )}
-
-          {/* Draggable Tape-Measure Floater (clears retailer Buy Now bar) */}
-          <ShoppingFloater
-            onPress={() => setSheetOpen(true)}
-            bottomOffset={120}
-            topOffset={12}
-            storageKey="dressapp.shopping_fab_pos.browser"
-          />
         </View>
 
         {/* Size Assistant Bottom Sheet */}
@@ -602,19 +678,18 @@ export function StoreWebViewBrowser({
           currentUrl={currentUrl}
           user={user}
           onClose={() => setSheetOpen(false)}
-          onOpenScanner={(url, storeName) => {
-            onClose();
-            onOpenScanner(url, storeName);
-          }}
           onOpenMeasurements={() => {
+            setSheetOpen(false);
             onClose();
             onOpenMeasurements?.();
           }}
           onOpenPricing={() => {
+            setSheetOpen(false);
             onClose();
             onOpenPricing?.();
           }}
           onViewInCloset={(itemId) => {
+            setSheetOpen(false);
             onClose();
             onViewInCloset?.(itemId);
           }}
@@ -692,7 +767,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     height: 34,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     borderRadius: radii.md,
     flexShrink: 0,
   },
@@ -760,30 +835,30 @@ const styles = StyleSheet.create({
   blankBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     backgroundColor: '#FEF3C7',
     borderBottomWidth: 1,
     borderBottomColor: '#F59E0B',
     paddingHorizontal: spacing.sm,
-    paddingVertical: 8,
+    paddingVertical: 7,
   },
   blankBannerText: {
     flex: 1,
     color: '#78350F',
     fontFamily: fonts.bodyMedium,
     fontSize: 11,
-    lineHeight: 15,
+    lineHeight: 14,
   },
   blankBannerBtn: {
     backgroundColor: '#D97706',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: radii.md,
   },
   blankBannerBtnText: {
     color: '#FFFFFF',
     fontFamily: fonts.bodyBold,
-    fontSize: 11,
+    fontSize: 10.5,
   },
   webWrap: {
     flex: 1,

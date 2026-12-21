@@ -916,6 +916,7 @@ def _heuristic_match(
             or label.lower() == "size:"
             or label.lower() in _RESERVED_AREA_WORDS
             or _is_area_token(label)
+            or not _is_size_token(label)
         ):
             continue
         ranges: list[tuple[float, float]] = []

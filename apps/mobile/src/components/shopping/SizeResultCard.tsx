@@ -82,6 +82,8 @@ export function SizeResultCard({
   const storeName = product?.brand || product?.store || fallbackStoreName || t('shareTarget.defaultStore', { defaultValue: 'Store' });
   const productUrl = product?.url || '';
   const confidencePct = rec?.confidence && rec.confidence > 0 ? Math.round(rec.confidence * 100) : 0;
+  // Only allow saving to Closet when we actually have a garment image (prevents blank "Shared Size Chart" stubs).
+  const canAddToCloset = Boolean(onAddToCloset && product?.image_url);
 
   const openStoreUrl = () => {
     if (productUrl && /^https?:\/\//i.test(productUrl)) {
@@ -245,9 +247,9 @@ export function SizeResultCard({
           ) : null}
 
           {/* Action Buttons */}
-          {!compact && (onAddToCloset || productUrl) ? (
+          {!compact && (canAddToCloset || productUrl) ? (
             <View style={styles.actionsRow}>
-              {onAddToCloset ? (
+              {canAddToCloset ? (
                 <TouchableOpacity
                   style={[
                     styles.actionBtn,

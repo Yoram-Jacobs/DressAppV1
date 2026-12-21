@@ -41,7 +41,6 @@ import { PageHeroBanner } from '@mobile/components/common';
 import { HelpFloater } from '@mobile/components/help';
 import {
   RequestStoreModal,
-  ShoppingFloater,
   StoreWebViewBrowser,
   type ShoppingStoreInfo,
 } from '@mobile/components/shopping';
@@ -486,13 +485,6 @@ export function ShoppingHubScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Draggable Floating Tape Measure → Opens Link & Screenshot Size Checker */}
-      <ShoppingFloater
-        onPress={() => openSizeScanner()}
-        bottomOffset={150}
-        storageKey="dressapp.shopping_fab_pos.hub"
-      />
-
       {/* Full-Screen In-App WebView Retailer Browser */}
       <StoreWebViewBrowser
         visible={Boolean(activeStore)}
@@ -503,7 +495,6 @@ export function ShoppingHubScreen() {
           setActiveStore(null);
           setActiveInitialUrl(undefined);
         }}
-        onOpenScanner={(url, storeName) => openSizeScanner(url, storeName)}
         onOpenMeasurements={navigateToProfile}
         onOpenPricing={navigateToPricing}
         onViewInCloset={navigateToItem}
