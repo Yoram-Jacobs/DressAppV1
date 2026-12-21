@@ -1,9 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import HelpMenu from "@/components/HelpMenu";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+
+const SOCIAL_ITEMS = [
+  { key: "instagram", label: "Instagram", icon: "bi-instagram" },
+  { key: "tiktok", label: "TikTok", icon: "bi-tiktok" },
+  { key: "pinterest", label: "Pinterest", icon: "bi-pinterest" },
+  { key: "facebook", label: "Facebook", icon: "bi-facebook" },
+];
 
 export const Footer = () => {
   const { t } = useTranslation();
@@ -13,6 +21,32 @@ export const Footer = () => {
   const currentYear = new Date().getFullYear();
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTab, setHelpTab] = useState("best-practice");
+  const [socialLinks, setSocialLinks] = useState({
+    instagram: null,
+    tiktok: null,
+    pinterest: null,
+    facebook: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+    api.misc
+      ?.getSocialLinks?.()
+      .then((data) => {
+        if (active && data && typeof data === "object") {
+          setSocialLinks({
+            instagram: data.instagram || null,
+            tiktok: data.tiktok || null,
+            pinterest: data.pinterest || null,
+            facebook: data.facebook || null,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <footer className="bg-black text-white">
@@ -36,47 +70,36 @@ export const Footer = () => {
                 })}
               </p>
 
-              {/* Social Links */}
+              {/* Social Links (drawn from backend /api/v1/social-links) */}
               <div className="mt-6 flex items-center gap-3">
-                <a
-                  href="https://instagram.com"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white/70 no-underline  transition-smooth hover:-translate-y-[3px] hover:bg-primary-brand"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram"
-                >
-                  <i className="bi bi-instagram text-base" />
-                </a>
-
-                <a
-                  href="https://x.com"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white/70 no-underline transition-smooth hover:-translate-y-[3px] hover:bg-primary-brand"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="X"
-                >
-                  <i className="bi bi-twitter-x text-base" />
-                </a>
-
-                <a
-                  href="https://pinterest.com"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white/70 no-underline transition-smooth hover:-translate-y-[3px] hover:bg-primary-brand"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Pinterest"
-                >
-                  <i className="bi bi-pinterest text-base" />
-                </a>
-
-                <a
-                  href="https://linkedin.com"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white/70 no-underline transition-smooth hover:-translate-y-[3px] hover:bg-primary-brand"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="LinkedIn"
-                >
-                  <i className="bi bi-linkedin text-base" />
-                </a>
+                {SOCIAL_ITEMS.map(({ key, label, icon }) => {
+                  const url = socialLinks[key];
+                  if (url && /^https?:\/\//i.test(url)) {
+                    return (
+                      <a
+                        key={key}
+                        href={url}
+                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white/70 no-underline transition-smooth hover:-translate-y-[3px] hover:bg-primary-brand"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={label}
+                      >
+                        <i className={`bi ${icon} text-base`} />
+                      </a>
+                    );
+                  }
+                  return (
+                    <span
+                      key={key}
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-white/30 cursor-default"
+                      aria-label={label}
+                      aria-disabled="true"
+                      title={t("common.comingSoon", { defaultValue: "Coming soon" })}
+                    >
+                      <i className={`bi ${icon} text-base`} />
+                    </span>
+                  );
+                })}
               </div>
             </div>
           </div>

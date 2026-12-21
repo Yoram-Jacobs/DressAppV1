@@ -41,6 +41,23 @@ async def health_check():
     return {"status": "ok"}
 
 
+@api_v1_router.get("/social-links")
+async def get_social_links():
+    """Return configured official DressApp social media URIs (null until live)."""
+    from app.config import settings
+
+    def _clean_url(val: str | None) -> str | None:
+        v = str(val or "").strip()
+        return v if v.startswith(("http://", "https://")) else None
+
+    return {
+        "instagram": _clean_url(getattr(settings, "SOCIAL_INSTAGRAM_URL", "")),
+        "tiktok": _clean_url(getattr(settings, "SOCIAL_TIKTOK_URL", "")),
+        "pinterest": _clean_url(getattr(settings, "SOCIAL_PINTEREST_URL", "")),
+        "facebook": _clean_url(getattr(settings, "SOCIAL_FACEBOOK_URL", "")),
+    }
+
+
 from app.api.v1.internal import verify_internal_token
 from fastapi import Depends
 

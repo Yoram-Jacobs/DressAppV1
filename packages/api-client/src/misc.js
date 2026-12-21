@@ -12,5 +12,6 @@ export const misc = {
   analyzeChart: (body) => client.post('/sizes/analyze-chart', body).then((r) => r.data),
   requestStore: (body) => client.post('/sizes/request-store', body).then((r) => r.data),
   getWeather: (params = {}) => client.get('/weather', { params }).then((r) => r.data),
+  getSocialLinks: () => client.get('/social-links').then((r) => r.data),
 };
 
