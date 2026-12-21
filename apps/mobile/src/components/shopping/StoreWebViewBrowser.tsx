@@ -249,6 +249,8 @@ export function StoreWebViewBrowser({
             ? msg.productImage
             : null,
           garmentType: typeof msg.garmentType === 'string' && msg.garmentType ? msg.garmentType : null,
+          price: typeof msg.price === 'string' && msg.price ? msg.price : null,
+          currency: typeof msg.currency === 'string' && msg.currency ? msg.currency : null,
           url: typeof msg.url === 'string' ? msg.url : currentUrl,
         });
       } else if (msg?.type === 'DRESSAPP_PAGE_HEALTH') {
@@ -291,6 +293,8 @@ export function StoreWebViewBrowser({
         pageTitle: null,
         productImage: null,
         garmentType: null,
+        price: null,
+        currency: null,
         url: currentUrl,
       };
       if (!webViewRef.current) {

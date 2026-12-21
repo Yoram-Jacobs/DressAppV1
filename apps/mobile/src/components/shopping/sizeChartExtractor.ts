@@ -357,12 +357,139 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
     return cleanCell(document.title || '').slice(0, 140);
   }
 
+  function parsePriceNumber(raw) {
+    if (raw === null || raw === undefined) return '';
+    var s = String(raw).replace(/\\s+/g, '').replace(/[^0-9.,]/g, '');
+    if (!s) return '';
+    var lastComma = s.lastIndexOf(',');
+    var lastDot = s.lastIndexOf('.');
+    if (lastComma > lastDot && lastComma >= 0 && s.length - lastComma - 1 <= 2) {
+      s = s.replace(/\\./g, '').replace(',', '.');
+    } else if (lastDot > lastComma && lastDot >= 0) {
+      s = s.replace(/,/g, '');
+    } else if (lastComma >= 0 && lastDot < 0) {
+      s = (s.length - lastComma - 1 <= 2) ? s.replace(',', '.') : s.replace(/,/g, '');
+    }
+    var n = parseFloat(s);
+    if (!isFinite(n) || n <= 0 || n > 100000) return '';
+    return n.toFixed(2).replace(/\\.00$/, '');
+  }
+
+  function detectCurrency(text, fallback) {
+    var t = String(text || '');
+    if (/₪|\\bILS\\b|\\bNIS\\b/i.test(t)) return 'ILS';
+    if (/€|\\bEUR\\b/i.test(t)) return 'EUR';
+    if (/£|\\bGBP\\b/i.test(t)) return 'GBP';
+    if (/\\bCAD\\b|C\\$/i.test(t)) return 'CAD';
+    if (/\\bAUD\\b|A\\$/i.test(t)) return 'AUD';
+    if (/\\bCHF\\b/i.test(t)) return 'CHF';
+    if (/\\bPLN\\b|zł/i.test(t)) return 'PLN';
+    if (/\\bTRY\\b|₺/i.test(t)) return 'TRY';
+    if (/₹|\\bINR\\b/i.test(t)) return 'INR';
+    if (/₽|\\bRUB\\b/i.test(t)) return 'RUB';
+    if (/R\\$|\\bBRL\\b/i.test(t)) return 'BRL';
+    if (/\\bJPY\\b/i.test(t)) return 'JPY';
+    if (/\\bCNY\\b|\\bRMB\\b/i.test(t)) return 'CNY';
+    if (/\\bUSD\\b|US\\$|\\$/i.test(t)) return 'USD';
+    return fallback || '';
+  }
+
+  function pickProductPrice() {
+    // 1. Structured JSON-LD Product schema (most reliable across Zara, H&M, ASOS, Nike, etc.)
+    try {
+      var ldScripts = document.querySelectorAll('script[type="application/ld+json"]');
+      for (var i = 0; i < ldScripts.length; i++) {
+        var txt = ldScripts[i].textContent || '';
+        if (!txt || txt.indexOf('price') < 0) continue;
+        var data = JSON.parse(txt);
+        var queue = Array.isArray(data) ? data.slice() : [data];
+        while (queue.length > 0) {
+          var node = queue.shift();
+          if (!node || typeof node !== 'object') continue;
+          if (Array.isArray(node['@graph'])) {
+            for (var g = 0; g < node['@graph'].length; g++) queue.push(node['@graph'][g]);
+          }
+          var offers = node.offers;
+          if (offers) {
+            var offerList = Array.isArray(offers) ? offers : [offers];
+            for (var o = 0; o < offerList.length; o++) {
+              var of = offerList[o];
+              if (!of || typeof of !== 'object') continue;
+              var pVal = parsePriceNumber(of.price !== undefined ? of.price : of.lowPrice);
+              if (pVal) {
+                var curr = String(of.priceCurrency || '').trim().toUpperCase();
+                return { price: pVal, currency: curr || 'USD' };
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
+    // 2. OpenGraph / schema.org meta tags
+    var pMeta = document.querySelector(
+      'meta[property="product:price:amount"], meta[property="og:price:amount"], meta[itemprop="price"]'
+    );
+    var cMeta = document.querySelector(
+      'meta[property="product:price:currency"], meta[property="og:price:currency"], meta[itemprop="priceCurrency"]'
+    );
+    if (pMeta) {
+      var mp = parsePriceNumber(pMeta.getAttribute('content') || pMeta.innerText || '');
+      if (mp) {
+        var mc = cMeta ? String(cMeta.getAttribute('content') || cMeta.innerText || '').trim().toUpperCase() : '';
+        return { price: mp, currency: mc || detectCurrency(pMeta.innerText, '') || 'USD' };
+      }
+    }
+
+    // 3. Visible price DOM selectors (Amazon, SHEIN, AliExpress, H&M, Zara, generic)
+    var selectors = [
+      '#corePriceDisplay_desktop_feature_div .a-price .a-offscreen',
+      '#corePrice_feature_div .a-price .a-offscreen',
+      '.a-price .a-offscreen',
+      '[data-testid="current-price"]',
+      '[data-testid*="product-price"]',
+      '[class*="price-current"]',
+      '[class*="current-price"]',
+      '[class*="sale-price"]',
+      '[class*="product-price"]',
+      '[class*="ProductPrice"]',
+      '[class*="goods-price"]',
+      '[class*="price--current"]',
+      '[class*="priceValue"]'
+    ];
+    for (var s = 0; s < selectors.length; s++) {
+      var els = document.querySelectorAll(selectors[s]);
+      for (var k = 0; k < els.length; k++) {
+        var el = els[k];
+        if (!el) continue;
+        // Skip strikethrough "was" prices
+        var cls = (typeof el.className === 'string' ? el.className : '') + ' ' + ((el.parentElement && typeof el.parentElement.className === 'string') ? el.parentElement.className : '');
+        if (/strike|old[-_]?price|orig[-_]?price|was[-_]?price|line[-_]?through|before/i.test(cls)) continue;
+        var rawTxt = cleanCell(el.innerText || el.textContent || '');
+        if (!rawTxt || rawTxt.length > 36) continue;
+        var m = rawTxt.match(/([₪€£₹₽₺]|US\\$|C\\$|A\\$|R\\$|\\$|ILS|NIS|EUR|GBP|USD|CAD|AUD|CHF|PLN|TRY|INR|RUB|BRL|JPY|CNY)?\\s*([0-9][0-9.,]{0,11})\\s*([₪€£₹₽₺]|ILS|NIS|EUR|GBP|USD|CAD|AUD|CHF|PLN|TRY|INR|RUB|BRL|JPY|CNY)?/i);
+        if (!m) continue;
+        var num = parsePriceNumber(m[2]);
+        if (!num) continue;
+        var sym = (m[1] || '') + ' ' + (m[3] || '');
+        var cur = detectCurrency(sym, '') || detectCurrency(rawTxt, '');
+        if (cur) {
+          return { price: num, currency: cur };
+        }
+      }
+    }
+    return { price: '', currency: '' };
+  }
+
   function buildMeta() {
+    var priceInfo = pickProductPrice();
     return {
       url: window.location.href,
       pageTitle: pickProductTitle(),
       productImage: pickProductImage(),
-      garmentType: inferGarmentType()
+      garmentType: inferGarmentType(),
+      price: priceInfo.price,
+      currency: priceInfo.currency
     };
   }
 
@@ -377,6 +504,8 @@ export function buildAutoFindSizeChartScript(preferredUnits: 'cm' | 'in' = 'cm')
       pageTitle: meta.pageTitle,
       productImage: meta.productImage,
       garmentType: meta.garmentType,
+      price: meta.price,
+      currency: meta.currency,
       text: res.text || '',
       imageUrls: res.imageUrls || []
     });

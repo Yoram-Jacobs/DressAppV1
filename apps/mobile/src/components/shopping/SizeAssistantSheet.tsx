@@ -54,6 +54,8 @@ export interface AutoSizeChartData {
   pageTitle?: string | null;
   productImage?: string | null;
   garmentType?: string | null;
+  price?: string | null;
+  currency?: string | null;
   url?: string;
 }
 
@@ -119,7 +121,7 @@ export function SizeAssistantSheet({
   const [detectedImages, setDetectedImages] = useState<string[]>([]);
   const [analyzingImageUrl, setAnalyzingImageUrl] = useState<string | null>(null);
   const [autoOpenedLabel, setAutoOpenedLabel] = useState<string | null>(null);
-  const [pageMeta, setPageMeta] = useState<{ title?: string | null; image?: string | null; garmentType?: string | null }>({});
+  const [pageMeta, setPageMeta] = useState<{ title?: string | null; image?: string | null; garmentType?: string | null; price?: string | null; currency?: string | null }>({});
   const [result, setResult] = useState<SizeAnalysisResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isCreditError, setIsCreditError] = useState(false);
@@ -165,6 +167,8 @@ export function SizeAssistantSheet({
         title: dom.pageTitle || null,
         image: dom.productImage || null,
         garmentType: dom.garmentType || null,
+        price: dom.price || null,
+        currency: dom.currency || null,
       };
       setPageMeta(meta);
       if (dom.autoOpened && dom.triggerLabel) {
@@ -190,6 +194,8 @@ export function SizeAssistantSheet({
             brand: store?.name,
             store: store?.name,
             image_url: dom.productImage || undefined,
+            price: dom.price || undefined,
+            currency: dom.currency || undefined,
             garment_type: chartRes?.garment_type || dom.garmentType || undefined,
           },
           recommendation: chartRes,
@@ -221,6 +227,8 @@ export function SizeAssistantSheet({
               brand: store?.name,
               store: store?.name,
               image_url: dom.productImage || undefined,
+              price: dom.price || undefined,
+              currency: dom.currency || undefined,
               garment_type: chartRes?.garment_type || dom.garmentType || undefined,
             },
             recommendation: chartRes,
@@ -251,6 +259,8 @@ export function SizeAssistantSheet({
               brand: store?.name,
               store: store?.name,
               image_url: dom.productImage || undefined,
+              price: dom.price || undefined,
+              currency: dom.currency || undefined,
               garment_type: chartRes?.garment_type || dom.garmentType || undefined,
             },
             recommendation: chartRes,
@@ -351,6 +361,8 @@ export function SizeAssistantSheet({
           brand: store.name,
           store: store.name,
           image_url: pageMeta.image || undefined,
+          price: pageMeta.price || undefined,
+          currency: pageMeta.currency || undefined,
           garment_type: chartRes?.garment_type || pageMeta.garmentType || undefined,
         },
         recommendation: chartRes,
@@ -401,6 +413,8 @@ export function SizeAssistantSheet({
               brand: store.name,
               store: store.name,
               image_url: pageMeta.image || undefined,
+              price: pageMeta.price || undefined,
+              currency: pageMeta.currency || undefined,
               garment_type: chartRes?.garment_type || pageMeta.garmentType || undefined,
             },
             recommendation: chartRes,
