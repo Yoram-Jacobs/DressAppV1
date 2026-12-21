@@ -774,7 +774,7 @@ async def _generate_one(
             res = await gemini_client.search_grounded_text(
                 prompt=grounded_prompt,
                 system=SYSTEM_PROMPT,
-                model="gemini-3.5-flash",
+                model="gemini-3.6-flash",
                 temperature=0.4,
             )
             grounded_sources = res.get("sources", [])
@@ -1450,7 +1450,7 @@ async def _run_trend_scout_internal(
                 "video_url": card.get("video_url"),
                 "dress_code": lead_dress_code,
                 "style": effective_style,
-                "model": "gemini-3.5-flash-grounded",
+                "model": "gemini-3.6-flash-grounded",
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "created_at_dt": datetime.now(timezone.utc),
             }

@@ -4134,7 +4134,7 @@ class GarmentVisionService:
         max_items: int = 12,
     ) -> list[dict[str, Any]]:
         """Stage 1 of the Mass Closet & Pile Pipeline:
-        Uses Gemini 3.5 Flash (`gemini-3.5-flash`, fallback `gemini-3.5-flash-lite`) with
+        Uses Gemini 3.6 Flash (`gemini-3.6-flash`, fallback `gemini-3.5-flash-lite`) with
         `MASS_CATALOG_JSON_SCHEMA` to catalog every distinct garment hanging on a closet
         rod/shelf or lying in a pile on the floor/bed.
 
@@ -4153,7 +4153,7 @@ class GarmentVisionService:
         gem = self._get_gemini() if self.api_key else GeminiClient(api_key=settings.GEMINI_API_KEY)
         t0 = time.perf_counter()
         raw: str | None = None
-        used_model = "gemini-3.5-flash"
+        used_model = "gemini-3.6-flash"
         raw_items: list[Any] = []
         scene_type = "hanging_closet"
 
@@ -4193,7 +4193,7 @@ class GarmentVisionService:
                             break
             return salvaged, scene_salvaged
 
-        for candidate_model in ("gemini-3.5-flash", "gemini-3.5-flash-lite"):
+        for candidate_model in ("gemini-3.6-flash", "gemini-3.5-flash-lite"):
             try:
                 raw = await gem.vision(
                     system=mass_sys,

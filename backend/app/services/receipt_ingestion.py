@@ -1,6 +1,6 @@
 """Receipt, DPP, and product-URL ingestion helpers (ADR-0025).
 
-Centralizes the developer-fixed Gemini model (`gemini-3.5-flash`), invalid-key
+Centralizes the developer-fixed Gemini model (`gemini-3.6-flash`), invalid-key
 fallback retry logic, tracking-parameter URL stripping, and retail Referer
 resolution behind injectable ports so ``dpp_receipts.py`` stays focused on HTTP.
 """
@@ -13,7 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_RECEIPT_MODEL = "gemini-3.5-flash"
+DEFAULT_RECEIPT_MODEL = "gemini-3.6-flash"
 
 _TRACKING_PARAMS = frozenset({"cto_pld", "fbclid", "gclid"})
 

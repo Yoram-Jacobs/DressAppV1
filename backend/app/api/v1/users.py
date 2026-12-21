@@ -316,7 +316,7 @@ async def update_me(
                     from app.services.gemini_client import GeminiClient
                     client = GeminiClient(api_key=key_str)
                     try:
-                        resp = await client.text(user_text="Test connection.", model="gemini-3.5-flash")
+                        resp = await client.text(user_text="Test connection.", model=getattr(settings, "DEFAULT_STYLIST_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite")
                         if not resp:
                             raise ValueError("No response from Google Gemini")
                     except Exception as exc:
@@ -669,7 +669,7 @@ async def validate_api_key(
         from app.services.gemini_client import GeminiClient
         client = GeminiClient(api_key=key)
         try:
-            resp = await client.text(user_text="Test connection.", model="gemini-3.5-flash")
+            resp = await client.text(user_text="Test connection.", model=getattr(settings, "DEFAULT_STYLIST_MODEL", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite")
             if resp:
                 return {
                     "valid": True,

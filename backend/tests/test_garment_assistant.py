@@ -25,8 +25,8 @@ class _FakeReceipt:
 @pytest.mark.anyio
 async def test_default_model_is_developer_fixed_gemini_35_flash():
     svc = GarmentAssistantService(GarmentAssistantPorts())
-    assert DEFAULT_ASSISTANT_MODEL == "gemini-3.5-flash"
-    assert svc.model == "gemini-3.5-flash"
+    assert DEFAULT_ASSISTANT_MODEL == "gemini-3.6-flash"
+    assert svc.model == "gemini-3.6-flash"
 
 
 @pytest.mark.anyio

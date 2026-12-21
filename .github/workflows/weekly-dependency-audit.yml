@@ -134,10 +134,14 @@ jobs:
                       pinned.setdefault(m.group(1).lower(), (m.group(1), m.group(2)))
 
           notes = {
-              "transformers": "Coupled with huggingface_hub, tokenizers, safetensors (5.26.0 reqs huggingface_hub<3.0,>=2.4.0)",
-              "huggingface_hub": "Coupled with transformers==5.26.0",
+              "transformers": "Coupled with huggingface_hub, tokenizers, safetensors (5.27.1 reqs huggingface_hub<3.0,>=2.4.0)",
+              "huggingface_hub": "Coupled with transformers==5.27.1",
               "torch": "Must use CPU wheel index in Dockerfile.backend",
               "torchvision": "Must match CPU torch version",
+              "aioboto3": "Held at 13.3.0; 15.5.0 forces multidict<7.0 (6.7.1 CVEs)",
+              "rembg": "Held at 2.0.91; 2.0.92+ requires Python>=3.12",
+              "scikit-learn": "Held at 1.6.1 for ANSUR II joblib model",
+              "numpy": "Held at 2.4.4; 2.5+ requires Python>=3.12",
           }
 
           def lookup_pypi(pkg: str):
@@ -277,7 +281,7 @@ jobs:
 
             echo "### External Agent Skills (\`skills-lock.json\`)"
             echo '```text'
-            (timeout 90s npx --yes skills check < /dev/null 2>&1 || true) | head -n 100
+            (timeout 90s npx --yes skills check < /dev/null 2>&1 || true) | sed -r 's/\x1B\[[0-9;]*[mK]//g' | head -n 100
             echo '```'
             echo ""
           } > report-js.md
@@ -362,7 +366,7 @@ jobs:
           timeout: '3m0s'
           exit-code: '0'
 
-      - name: Trivy Scan — nginx:1.27-alpine
+      - name: Trivy Scan — nginx:1.30-alpine
         timeout-minutes: 4
         continue-on-error: true
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -371,7 +375,7 @@ jobs:
         with:
           skip-setup-trivy: 'true'
           cache: 'false'
-          image-ref: 'nginx:1.27-alpine'
+          image-ref: 'nginx:1.30-alpine'
           format: 'table'
           output: 'trivy-img-nginx.txt'
           severity: 'CRITICAL,HIGH'
@@ -406,7 +410,7 @@ jobs:
               "Docker Base (mongo:7):trivy-img-mongo.txt" \
               "Docker Base (python:3.11-slim):trivy-img-python.txt" \
               "Docker Base (node:22-bookworm-slim):trivy-img-node.txt" \
-              "Docker Base (nginx:1.27-alpine):trivy-img-nginx.txt" \
+              "Docker Base (nginx:1.30-alpine):trivy-img-nginx.txt" \
               "Docker Base (caddy:2-alpine):trivy-img-caddy.txt"
             do
               label="${pair%%:*}"
@@ -415,7 +419,11 @@ jobs:
               echo ""
               echo '```text'
               if [ -f "$file" ]; then
-                head -n 80 "$file"
+                if [ "$file" = "trivy-fs.txt" ]; then
+                  head -n 55 "$file"
+                else
+                  head -n 80 "$file"
+                fi
               else
                 echo "Scan failed or timed out; report file missing."
               fi
@@ -462,8 +470,8 @@ jobs:
 
             for part in \
               audit-reports/report-python/report-python.md \
-              audit-reports/report-js/report-js.md \
-              audit-reports/report-infra/report-infra.md
+              audit-reports/report-infra/report-infra.md \
+              audit-reports/report-js/report-js.md
             do
               if [ -f "$part" ]; then
                 cat "$part"
@@ -476,8 +484,8 @@ jobs:
 
           - [ ] **Hetzner VPS OS & Docker:** `wsl ssh root@178.105.144.142 "apt update -qq && apt list --upgradable && docker version --format '{{.Server.Version}}'"`
           - [ ] **Expo SDK Health:** `cd apps/mobile && npx expo-doctor && npx expo install --check`
-          - [ ] **External AI Models:** Verify Google Gemini deprecation notices (`gemini-3.5-flash-lite`, `gemini-3.1-flash-lite-image`) & RunPod `flux.2-klein-4b`
-          - [ ] **Store & Extension Policies:** Check Google Play target API / Android SDK deadlines, Apple Xcode / iOS SDK deadlines, and Chrome Web Store Manifest V3 notices
+          - [ ] **External AI Models:** Verify Google Gemini deprecation & pricing notices (`gemini-3.5-flash-lite`, `gemini-3.6-flash`, `gemini-3.8-flash-tts` 2x rate increase Jan 1, 2027, `gemini-3.1-flash-lite-image`) & RunPod `flux.2-klein-4b`
+          - [ ] **Store & Extension Policies:** Check Google Play 16 KB ELF alignment (Feb 1, 2027) & target API deadlines, Apple Xcode 27 / iOS 27 SDK deadline (April 2027), and Chrome Web Store Manifest V3 notices
           MANUAL
           } > weekly-dependency-audit-report.md
 
