@@ -18,6 +18,8 @@ import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
+import { useShareIntentContext } from 'expo-share-intent';
+import { extractUrlFromText } from '@dressapp/api-client';
 import { setNavigationRef } from '@mobile/lib/api';
 import type { RootStackParamList } from './types';
 
@@ -37,6 +39,8 @@ export function RootNavigator() {
   const navRef = useNavigationContainerRef<RootStackParamList>();
   const { isAuthenticated, isLoading } = useAuthState();
   const prevAuthRef = React.useRef<boolean | null>(null);
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext();
+  const lastHandledShareRef = React.useRef<string | null>(null);
 
   // Global cross-device real-time sync
   useUniversalSync(isAuthenticated);
@@ -69,6 +73,60 @@ export function RootNavigator() {
       prevAuthRef.current = isAuthenticated;
     }
   }, [isAuthenticated, isLoading, navRef]);
+
+  // Handle incoming Android/iOS Share Sheet intents imperatively via navRef
+  // (never via React Navigation `linking`, which caused post-OAuth black screen).
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || !hasShareIntent || !navRef.isReady()) {
+      return;
+    }
+
+    const imageFile = shareIntent.files?.find(
+      (f) =>
+        (f.mimeType && f.mimeType.startsWith('image/')) ||
+        /\.(png|jpe?g|webp|heic|heif)$/i.test(f.fileName || f.path || ''),
+    );
+    const rawLink = shareIntent.webUrl || extractUrlFromText(shareIntent.webUrl || '', shareIntent.text || '');
+    const cleanUrl = rawLink && /^https?:\/\//i.test(rawLink) ? rawLink : '';
+    const title = shareIntent.meta?.title || undefined;
+
+    // Ignore DressApp OAuth callbacks if ever routed here
+    if ((shareIntent.webUrl || shareIntent.text || '').includes('dressapp://auth/callback')) {
+      resetShareIntent();
+      return;
+    }
+
+    if (!imageFile?.path && !cleanUrl) {
+      resetShareIntent();
+      return;
+    }
+
+    const shareKey = `${imageFile?.path || ''}|${cleanUrl}|${title || ''}`;
+    if (lastHandledShareRef.current === shareKey) {
+      return;
+    }
+    lastHandledShareRef.current = shareKey;
+
+    const timer = setTimeout(() => {
+      if (navRef.isReady()) {
+        navRef.navigate('Main', {
+          screen: 'MeTab',
+          params: {
+            screen: 'ShoppingAssistant',
+            params: {
+              initialUrl: cleanUrl || undefined,
+              initialTitle: title,
+              initialImageUri: imageFile?.path || undefined,
+            },
+          },
+        });
+      }
+      resetShareIntent();
+      lastHandledShareRef.current = null;
+    }, 120);
+
+    return () => clearTimeout(timer);
+  }, [isLoading, isAuthenticated, hasShareIntent, shareIntent, navRef, resetShareIntent]);
 
   if (isLoading) {
     return (

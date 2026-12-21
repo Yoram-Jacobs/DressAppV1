@@ -13,7 +13,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Clipboard,
   I18nManager,
   KeyboardAvoidingView,
   Platform,
@@ -24,6 +23,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
@@ -139,9 +139,59 @@ export function ShoppingAssistantScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.initialUrl]);
 
+  // Auto-analyze screenshots shared via OS Share Sheet (e.g. Share → DressApp from SHEIN/AliExpress)
+  useEffect(() => {
+    const uri = route.params?.initialImageUri;
+    if (!uri) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        setUploadingChart(true);
+        setErrorMsg(null);
+        setIsCreditError(false);
+        const normalizedUri = /^(file|content|https?):\/\//i.test(uri) ? uri : `file://${uri}`;
+        const res = await fetch(normalizedUri);
+        const blob = await res.blob();
+        const b64 = await new Promise<string | null>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const val = typeof reader.result === 'string' ? reader.result : '';
+            const idx = val.indexOf(',');
+            resolve(idx >= 0 ? val.slice(idx + 1) : val || null);
+          };
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(blob);
+        });
+        if (!cancelled && b64) {
+          await analyzeScreenshotBase64(b64);
+        } else if (!cancelled) {
+          setUploadingChart(false);
+          setErrorMsg(
+            t('shareTarget.chartError', {
+              defaultValue: 'Could not read the shared screenshot. Please pick it from your gallery.',
+            }),
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setUploadingChart(false);
+          setErrorMsg(
+            t('shareTarget.chartError', {
+              defaultValue: 'Could not read the shared screenshot. Please pick it from your gallery.',
+            }),
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.params?.initialImageUri]);
+
   const handlePasteLink = async () => {
     try {
-      const clip = await Clipboard.getString();
+      const clip = await Clipboard.getStringAsync();
       if (!clip || !clip.trim()) {
         Alert.alert(
           t('common.info', { defaultValue: 'Info' }),

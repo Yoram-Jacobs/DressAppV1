@@ -20,8 +20,8 @@ import {
   Alert,
   I18nManager,
   Linking,
-  Clipboard,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
@@ -41,7 +41,7 @@ export function ExtensionConnectScreen() {
   const [generating, setGenerating] = useState(false);
 
   const handleCopyCode = () => {
-    Clipboard.setString(pairingCode);
+    Clipboard.setStringAsync(pairingCode).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     Alert.alert(

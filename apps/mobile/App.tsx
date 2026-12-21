@@ -47,6 +47,7 @@ import {
 } from '@expo-google-fonts/cairo';
 
 import { I18nextProvider } from 'react-i18next';
+import { ShareIntentProvider } from 'expo-share-intent';
 import { ThemeProvider, useTheme } from './src/theme';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import i18n, { hydrateLanguage } from './src/lib/i18n';
@@ -108,13 +109,21 @@ export default function App() {
   }
 
   return (
-    <I18nextProvider i18n={i18n}>
-      <SafeAreaProvider>
-        <ThemeProvider>
-          <AppContent />
-        </ThemeProvider>
-      </SafeAreaProvider>
-    </I18nextProvider>
+    <ShareIntentProvider
+      options={{
+        debug: __DEV__,
+        resetOnBackground: true,
+        scheme: 'dressapp',
+      }}
+    >
+      <I18nextProvider i18n={i18n}>
+        <SafeAreaProvider>
+          <ThemeProvider>
+            <AppContent />
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </I18nextProvider>
+    </ShareIntentProvider>
   );
 }
 
