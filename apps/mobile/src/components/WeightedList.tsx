@@ -26,6 +26,7 @@ interface WeightedListProps {
   placeholder?: string;
   disabled?: boolean;
   testid?: string;
+  formatLabel?: (raw: string) => string;
 }
 
 export function WeightedList({
@@ -36,9 +37,11 @@ export function WeightedList({
   placeholder,
   disabled,
   testid,
+  formatLabel,
 }: WeightedListProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const [focusedIndex, setFocusedIndex] = React.useState<number | null>(null);
 
   const safe = Array.isArray(items) ? items : [];
   const sum = safe.reduce((s, it) => s + (Number(it.pct) || 0), 0);
@@ -79,7 +82,13 @@ export function WeightedList({
                   color: colors.foreground,
                 },
               ]}
-              value={it.name || ''}
+              value={
+                focusedIndex === i || !formatLabel || !it.name
+                  ? it.name || ''
+                  : formatLabel(it.name)
+              }
+              onFocus={() => setFocusedIndex(i)}
+              onBlur={() => setFocusedIndex((cur) => (cur === i ? null : cur))}
               onChangeText={(text) => update(i, { name: text })}
               placeholder={placeholder || t('common.name', { defaultValue: 'Name' })}
               placeholderTextColor={colors.mutedFg}

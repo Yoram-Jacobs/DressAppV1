@@ -59,6 +59,8 @@ import {
   labelForSubCategory,
   labelForItemType,
   labelForColor,
+  labelForMaterial,
+  labelForTag,
   labelForSeason,
   labelForDressCode,
   labelForGender,
@@ -1858,6 +1860,7 @@ export function ItemDetailScreen() {
                 items={form.colors}
                 onChange={(v) => setField('colors', v)}
                 placeholder={t('addItem.colorSlotPlaceholder', { defaultValue: 'Color name' })}
+                formatLabel={(raw) => labelForColor(raw, t)}
               />
 
               {/* Weighted Fabric Materials Breakdown */}
@@ -1866,6 +1869,7 @@ export function ItemDetailScreen() {
                 items={form.fabric_materials}
                 onChange={(v) => setField('fabric_materials', v)}
                 placeholder={t('addItem.fabricSlotPlaceholder', { defaultValue: 'Fabric / Material' })}
+                formatLabel={(raw) => labelForMaterial(raw, t)}
               />
             </View>
 
@@ -2071,7 +2075,7 @@ export function ItemDetailScreen() {
                         activeOpacity={0.7}
                       accessibilityRole="button" >
                         <Lucide.Plus size={10} color={colors.accent} />
-                        <Text style={[styles.suggestedTagText, { color: colors.foreground }]}>{st}</Text>
+                        <Text style={[styles.suggestedTagText, { color: colors.foreground }]}>{labelForTag(st, t)}</Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
@@ -2081,7 +2085,7 @@ export function ItemDetailScreen() {
                   <View style={styles.chipRow}>
                     {form.tags.map((tg) => (
                       <View key={tg} style={[styles.chipPill, { backgroundColor: colors.secondary }]}>
-                        <Text style={[styles.chipText, { color: colors.foreground }]}>{tg}</Text>
+                        <Text style={[styles.chipText, { color: colors.foreground }]}>{labelForTag(tg, t)}</Text>
                         <TouchableOpacity onPress={() => handleRemoveTag(tg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel="Remove" >
                           <Lucide.X size={12} color={colors.mutedFg} />
                         </TouchableOpacity>
@@ -2116,7 +2120,7 @@ export function ItemDetailScreen() {
                   <View style={styles.chipRow}>
                     {form.cultural_tags.map((ctg) => (
                       <View key={ctg} style={[styles.chipPill, { backgroundColor: colors.secondary }]}>
-                        <Text style={[styles.chipText, { color: colors.foreground }]}>{ctg}</Text>
+                        <Text style={[styles.chipText, { color: colors.foreground }]}>{labelForTag(ctg, t)}</Text>
                         <TouchableOpacity onPress={() => handleRemoveCulturalTag(ctg)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel="Remove" >
                           <Lucide.X size={12} color={colors.mutedFg} />
                         </TouchableOpacity>

@@ -1548,6 +1548,10 @@ export const labelForTag = (raw, t) => {
   const genderVal = labelForGender(canonicalKey, t);
   if (genderVal && genderVal !== canonicalKey) return genderVal;
 
+  // 9. Try taxonomy categories (e.g. "outerwear", "bottom", "footwear")
+  const catVal = t(`taxonomy.categories.${canonicalKey}`, { defaultValue: '' });
+  if (catVal && catVal !== `taxonomy.categories.${canonicalKey}`) return catVal;
+
   return raw;
 };
 

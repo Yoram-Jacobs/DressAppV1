@@ -51,7 +51,7 @@ import { HelpFloater } from '@mobile/components/help';
 import { LoadingVideo } from '@mobile/components/common/LoadingVideo';
 import { ScrollToTopFloater } from '@mobile/components/common/ScrollToTopFloater';
 import { PageHeroBanner } from '@mobile/components/common';
-import { labelForCategory, labelForItemCategory, resolveEffectiveCategoryKey, labelForIntent, labelForColor, getTaxonomyMismatches } from '@mobile/lib/taxonomy';
+import { labelForCategory, labelForItemCategory, resolveEffectiveCategoryKey, labelForIntent, labelForColor, labelForTag, getTaxonomyMismatches } from '@mobile/lib/taxonomy';
 import { getItemImageUrl } from '@mobile/lib/imageUtils';
 import { getSearchNeedles } from '@mobile/lib/fashionSynonyms';
 import { useScreenScrollRestoration, resetScreenScroll } from '@mobile/hooks/useScreenScrollRestoration';
@@ -782,7 +782,7 @@ export function ClosetScreen() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                 {item.tags.slice(0, 3).map((tg, idx) => (
                   <View key={idx} style={{ backgroundColor: colors.secondary, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                    <Text style={{ fontSize: 9, color: colors.mutedFg, fontFamily: fonts.body }}>#{tg}</Text>
+                    <Text style={{ fontSize: 9, color: colors.mutedFg, fontFamily: fonts.body }}>#{labelForTag(tg, t)}</Text>
                   </View>
                 ))}
               </View>
@@ -895,7 +895,7 @@ export function ClosetScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3, marginTop: 3 }}>
               {item.tags.slice(0, 2).map((tg, idx) => (
                 <View key={idx} style={{ backgroundColor: colors.secondary, paddingHorizontal: 4, paddingVertical: 1, borderRadius: 4 }}>
-                  <Text style={{ fontSize: 8, color: colors.mutedFg, fontFamily: fonts.body }}>#{tg}</Text>
+                  <Text style={{ fontSize: 8, color: colors.mutedFg, fontFamily: fonts.body }}>#{labelForTag(tg, t)}</Text>
                 </View>
               ))}
               {item.tags.length > 2 ? (
@@ -1266,6 +1266,15 @@ export function ClosetScreen() {
             });
           }}
         >
+          {/* Pinned Item Counter (stays fixed while grid scrolls) */}
+          <View style={[styles.countRow, { borderBottomColor: colors.border }]}>
+            <Text style={[styles.countText, { color: colors.foreground }]}>
+              {t('closet.garmentsCount', {
+                count: displayItems.length,
+                defaultValue: `${displayItems.length} garments`,
+              })}
+            </Text>
+          </View>
           <FlatList
             ref={flatListRef}
             key={`${viewMode}-${numColumns}`}
@@ -1274,16 +1283,6 @@ export function ClosetScreen() {
             renderItem={renderItem}
             numColumns={numColumns}
             contentContainerStyle={styles.listContent}
-            ListHeaderComponent={
-              <View style={styles.countRow}>
-                <Text style={[styles.countText, { color: colors.foreground }]}>
-                  {t('closet.garmentsCount', {
-                    count: displayItems.length,
-                    defaultValue: `${displayItems.length} garments`,
-                  })}
-                </Text>
-              </View>
-            }
             showsVerticalScrollIndicator={false}
             columnWrapperStyle={numColumns > 1 ? { gap: spacing[2], marginBottom: spacing[2] } : undefined}
             onScroll={handleScroll}
@@ -1569,7 +1568,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing[12],
   },
   countRow: {
-    paddingBottom: spacing[3],
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[2.5],
+    paddingBottom: spacing[2],
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   countText: {
     fontFamily: fonts.bodyBold,
